@@ -180,7 +180,9 @@ class RegionPass {
     if (slot == value) {
       return;
     }
-    finder_.marked_ = db::include(finder_.marked_, it.view.area);
+    if (slot == db::kClientDefault) {  // a tile's first mark (it is marked pending, then with its region)
+      finder_.marked_ = db::include(finder_.marked_, it.view.area);
+    }
     if (!two_sided(it.view)) {
       plane.set_client(it.view, value);
       return;
@@ -229,7 +231,9 @@ class RegionPass {
  private:
   [[nodiscard]] const tech::Technology* technology() const { return finder_.technology_; }
 
-  [[nodiscard]] const db::Plane& plane_of(tech::PlaneId plane) const { return *planes_.at(plane); }
+  [[nodiscard]] const db::Plane& plane_of(tech::PlaneId plane) const {
+    return plane < planes_.size() ? *planes_[plane] : cell_.plane(plane);  // cell_.plane() rejects a bad id
+  }
 
   /// Pushes the side `right` of neighbour `nb` when unvisited and
   /// connected; reports the edge. The connectivity test comes first: it
@@ -241,7 +245,9 @@ class RegionPass {
     if (connects_->test(t) && get(it.plane, nb, right) == db::kClientDefault) {
       push(Item{it.plane, nb, right});
     }
-    sink.edge(it, type, t, seg);
+    if (node_pass_) {  // only the node pass's sink reads the edges
+      sink.edge(it, type, t, seg);
+    }
   }
 
   void walk_top(const Item& it, tech::TileType type, TileSink& sink) {

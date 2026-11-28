@@ -237,7 +237,9 @@ void walk_side(detail::Tile* tile, const Rect& strip, std::vector<TileView>& out
   }
   TileView v;
   for (detail::Tile* t = first; Walk::within(t, strip); t = Walk::next(t)) {
-    if (first_view(t, strip, v)) {
+    if (!detail::is_split(t->body)) {
+      out.push_back(detail::view_of(t, 0));  // the common case, without the split-side search
+    } else if (first_view(t, strip, v)) {
       out.push_back(v);
     }
   }
