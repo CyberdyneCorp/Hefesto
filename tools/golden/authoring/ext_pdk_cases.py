@@ -64,6 +64,7 @@ class Library:
     variant: str       # sky130A | gf180mcuD | ihp-sg13g2
     cells: int         # task 2.1's counts
     gds_set: str = ""  # the GDS data set when the library has no .mag files
+    console_masks: tuple[str, ...] = ()  # the EXTRACT case's extra stdout/stderr masks (approved deviations)
 
     @property
     def mag_dir(self) -> str:
@@ -71,7 +72,7 @@ class Library:
 
 
 LIBRARIES = (
-    Library("sky130_fd_sc_hd", "sky130A", 446),
+    Library("sky130_fd_sc_hd", "sky130A", 446, console_masks=("probec-zero-width-warnings",)),  # Q-EXTRACT-36 (h)
     Library("gf180mcu_fd_sc_mcu7t5v0", "gf180mcuD", 229),
     Library("sg13g2_stdcell", "ihp-sg13g2", 84, gds_set="ihp-gds-sc"),
 )
@@ -131,7 +132,8 @@ def extract_case(lib: Library) -> TclCase:
         f"{lib.variant} {lib.name} ({lib.cells} cells, {source}): every cell placed in a wrapper {WRAPPER}, "
         f"extract path {EXT_DIR}, extract all with the PDK's default style: one .ext per cell",
         extract_body(lib), pdk=lib.variant, pdk_cells=[] if lib.gds_set else [lib.mag_dir], external=external,
-        stream_masks=CONSOLE_MASKS[1:], collect=EXT_COLLECT, run_timeout=RUN_TIMEOUT_S, driver=DRIVER,
+        stream_masks=[*CONSOLE_MASKS[1:], *lib.console_masks], collect=EXT_COLLECT, run_timeout=RUN_TIMEOUT_S,
+        driver=DRIVER,
         notes=["PDK case of m7-extraction design D21 (task 17.4): fresh session, the PDK's rc, --trust-pdk, random "
                "seed 1, TZ=UTC, LC_ALL=C.",
                f"Collected: {EXT_DIR}/<cell>.ext per cell and {EXT_DIR}/{WRAPPER}.ext (ext-cap); a differing cell "

@@ -44,13 +44,13 @@ to = "pdk/sky130A/libs.ref/sky130_fd_sc_hd/mag"
 name = "stdout.txt"
 source = "stdout"
 comparator = "magic-console"
-masks = ["magic-stamp-note", "completed-percent", "ext-times", "magic-tech-sections"]
+masks = ["magic-stamp-note", "completed-percent", "ext-times", "magic-tech-sections", "probec-zero-width-warnings"]
 
 [[outputs]]
 name = "stderr.txt"
 source = "stderr"
 comparator = "magic-console"
-masks = ["magic-stamp-note", "completed-percent", "ext-times", "magic-tech-sections"]
+masks = ["magic-stamp-note", "completed-percent", "ext-times", "magic-tech-sections", "probec-zero-width-warnings"]
 
 [[collect]]
 pattern = "*.ext"

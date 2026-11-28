@@ -314,6 +314,11 @@ class WrittenCaseTest(unittest.TestCase):
         self.assertFalse(at_exit.covers("collected/ext/sky130_fd_sc_hd__a21o_1.ext"))
         case = load_case(m7_cases.case_dir(case_id))
         self.assertIn("ext-devres-uninit-width", case.collect[0].masks)
+        # Regression (review of PR #143): the console is masked line by line, not listed as a whole.
+        self.assertFalse(at_exit.covers("stdout.txt") or at_exit.covers("stderr.txt"))
+        for out in case.outputs:
+            if out.name in ("stdout.txt", "stderr.txt"):
+                self.assertIn("probec-zero-width-warnings", out.masks)
 
     def test_a_replayed_pending_case_becomes_a_plain_decided_entry(self):
         case_id = "EXTRACT-PDK-sky130_fd_sc_hd"
@@ -325,7 +330,7 @@ class WrittenCaseTest(unittest.TestCase):
             m7_cases.REPLAYED.clear()
             m7_cases.REPLAYED.update(saved)
         self.assertEqual(dev.deferred, "")
-        self.assertEqual(dev.outputs, ("collected/ext/sky130_fd_sc_hd__probec_p_8.ext", "stdout.txt", "stderr.txt"))
+        self.assertEqual(dev.outputs, ("collected/ext/sky130_fd_sc_hd__probec_p_8.ext",))
 
     def test_exit_check_counts_160_and_lists_only_approved_deviations(self):
         out = io.StringIO()

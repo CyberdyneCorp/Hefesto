@@ -135,16 +135,17 @@ PROBEC_UNINIT_WIDTH = (
     "sky130_fd_sc_hd__probec_p_8: Magic's resistor branch writes an uninitialised width for the two "
     "res_generic_m5 devices that have no boundary estimate (extract/ExtBasic.c:2988-3060; -1123705434 in the "
     "capture, -1406616154 in another run); Hefesto writes 0 (Q-EXTRACT-36 (h), fix in both modes). The "
-    "ext-devres-uninit-width mask hides Magic's value, so Hefesto's 0 differs in that file, and Hefesto reports "
-    "each as 'Resistor has zero width' (stdout 'sky130_fd_sc_hd__probec_p_8: 2 warnings', stderr 'Total of 33 "
-    "warnings.' against 31). The NETLIST-PDK case reads Magic's captured .ext, so its netlists need no deviation")
+    "ext-devres-uninit-width mask hides Magic's value, so Hefesto's 0 differs in that file. Hefesto reports each "
+    "as 'Resistor has zero width' (stdout 'sky130_fd_sc_hd__probec_p_8: 2 warnings', stderr 'Total of 33 "
+    "warnings.' against 31); the probec-zero-width-warnings mask of the case's stdout and stderr hides only those "
+    "lines, so the console stays compared. The NETLIST-PDK case reads Magic's captured .ext, so its netlists need "
+    "no deviation")
 
 # Deferred cases that already carry an approved deviation for some outputs (task 17.7). Until the case enters
 # REPLAYED the entry keeps the deferral for every other output (``deferred_outputs``), so at the M7 exit
 # (``replay.py --milestone M7``) only the decided outputs stay covered; once replayed it is a plain decided entry.
 DECIDED_ONCE_REPLAYED: dict[str, tuple[list[str], str]] = {
-    "EXTRACT-PDK-sky130_fd_sc_hd": (["collected/ext/sky130_fd_sc_hd__probec_p_8.ext", "stdout.txt", "stderr.txt"],
-                                    PROBEC_UNINIT_WIDTH),
+    "EXTRACT-PDK-sky130_fd_sc_hd": (["collected/ext/sky130_fd_sc_hd__probec_p_8.ext"], PROBEC_UNINIT_WIDTH),
 }
 
 # Cases whose expected/ is hand-derived instead of captured, with the approved decision that allows it

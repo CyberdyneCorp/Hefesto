@@ -107,6 +107,15 @@ A case lists masks by name in ``[[outputs]] masks``. Available masks:
     The text after ``Memory used: `` on the first line ``extcheck`` prints (extcheck/extcheck.c:100,
     RunStats of the host's allocator): it becomes ``<masked>``. capability netlist-extcheck
     "Counts and report format" calls the line informative.
+``probec-zero-width-warnings``
+    Hefesto's own count of the two ``Resistor has zero width`` warnings of
+    ``sky130_fd_sc_hd__probec_p_8`` in the console of EXTRACT-PDK-sky130_fd_sc_hd
+    (Q-EXTRACT-36 (h), fix in both modes: Magic writes an uninitialised width
+    and no warning). The line ``sky130_fd_sc_hd__probec_p_8: 2 warnings`` is
+    removed, and the run's total ``Total of 31 warnings.`` (Magic's capture) or
+    ``Total of 33 warnings.`` (Magic's 31 plus those two) becomes
+    ``Total of <31 or 33> warnings.``. Any other per-cell count or total stays
+    compared, so a later warning regression in the library run shows.
 ``prog-name``
     The program name an external program's usage line starts with (m7-extraction design D15, the
     external-command mode): a leading ``extcheck`` or ``hefesto-extcheck``, with or without a
@@ -375,6 +384,17 @@ def mask_ext_devres_uninit_width(data: bytes) -> bytes:
     return _EXT_DEVRES_WIDTH.sub(rb"\1 <uninitialised>", data)
 
 
+# Q-EXTRACT-36 (h) on EXTRACT-PDK-sky130_fd_sc_hd's console: Hefesto warns twice for probec_p_8's zero-width
+# resistors, Magic not at all. Only that cell's count line and the two totals it explains are masked.
+_PROBEC_WARNINGS = re.compile(rb"^sky130_fd_sc_hd__probec_p_8: 2 warnings\r?\n", re.MULTILINE)
+_PROBEC_TOTAL = re.compile(rb"^Total of (?:31|33) warnings\.(\r?)$", re.MULTILINE)
+
+
+def mask_probec_zero_width_warnings(data: bytes) -> bytes:
+    data = _PROBEC_WARNINGS.sub(b"", data)
+    return _PROBEC_TOTAL.sub(rb"Total of <31 or 33> warnings.\1", data)
+
+
 # The external-command roles' programs (goldenlib/external_command.py ROLES).
 _PROG_NAME = re.compile(rb"^(?:\S*/)?(?:hefesto-)?extcheck(?=[:\s]|$)", re.MULTILINE)
 
@@ -410,6 +430,7 @@ _NAMED: dict[str, Mask] = {
     "extcheck-memory": mask_extcheck_memory,
     "prog-name": mask_prog_name,
     "ext-devres-uninit-width": mask_ext_devres_uninit_width,
+    "probec-zero-width-warnings": mask_probec_zero_width_warnings,
 }
 
 
