@@ -113,15 +113,17 @@ void netlist_values(const extflat::Netlist& flat, SimInput& input) {
   input.style_matched = flat.style.has_value();
 }
 
-SimDevice device_of(const extflat::FlatDevice& flat, const NodeIndex& index) {
+// The device's strings move out of `flat`, which the caller drops.
+SimDevice device_of(extflat::FlatDevice& flat, const NodeIndex& index) {
   SimDevice device;
   device.device_class = device_class(flat.device_class).value_or(DeviceClass::subckt);
-  device.type = flat.model;
+  device.type = std::move(flat.model);
   device.lower_left = db::Point{flat.area.x0, flat.area.y0};
-  device.prefix = flat.hier_prefix;
-  for (const extflat::FlatTerminal& term : flat.terminals) {
-    device.terminals.push_back(SimTerminal{find(index, term.node), attribute_text(term.attributes), term.local_node,
-                                           area_perim(term.local_area_perim)});
+  device.prefix = std::move(flat.hier_prefix);
+  device.terminals.reserve(flat.terminals.size());
+  for (extflat::FlatTerminal& term : flat.terminals) {
+    device.terminals.push_back(SimTerminal{find(index, term.node), attribute_text(term.attributes),
+                                           std::move(term.local_node), area_perim(term.local_area_perim)});
   }
   if (!flat.substrate.empty()) {
     const HierName parts = split(flat.substrate);
@@ -146,7 +148,10 @@ SimInput from_netlist(extflat::Netlist netlist) {
       index.emplace(joined(name.name), at);
     }
   });
-  netlist.visit_devices([&](const extflat::FlatDevice& flat) { input.devices.push_back(device_of(flat, index)); });
+  input.devices.reserve(netlist.devices.size());
+  for (extflat::FlatDevice& flat : netlist.devices) {
+    input.devices.push_back(device_of(flat, index));
+  }
   input.caps.reserve(netlist.caps.size());
   for (extflat::FlatCap& cap : netlist.caps) {
     input.caps.push_back(SimCap{std::move(cap.a), std::move(cap.b), cap.cap});

@@ -734,12 +734,17 @@ FlatTerminal Flattener::terminal_out(const std::string& prefix, const Def& def, 
     t.node = name_to_string(scratch_key(prefix, local_key(def, local), false));
   }
   t.length = length;
+  if (attrs) {
+    t.attribute_text = *attrs;
+  }
+  if (!plan_.options.terminal_details) {
+    return t;
+  }
   const std::string_view local_name = local_key(def, local);
   t.local_node.reserve(def.name.size() + 1 + local_name.size());
   t.local_node.append(def.name).append("/").append(local_name);
   t.local_area_perim = local_area_perim(def, local);
   if (attrs) {
-    t.attribute_text = *attrs;
     t.attributes = split_attrs(*attrs);
   }
   return t;
@@ -773,7 +778,8 @@ FlatDevice Flattener::device_out(const HierContext& hc, const Def& def, const De
   out.width = lw.width;
   out.scale = (plan_.scale_changed && def.scale != 1.0F) ? def.scale : 1.0F;
   out.def = def.name;
-  out.def_device = static_cast<std::uint32_t>(&dev - def.devices.data());
+  out.source = ((static_cast<std::uint64_t>(hc.def) + 1) << 32) |
+               static_cast<std::uint64_t>(&dev - def.devices.data());
   return out;
 }
 

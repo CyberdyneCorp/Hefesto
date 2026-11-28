@@ -83,10 +83,11 @@ struct FlatDevice {
   db::Rect local_area{};
   /// The definition the device belongs to.
   std::string def{};
-  /// The device's index in that definition's device table: with `def` it
-  /// names the one Dev every instance of the definition visits (Magic's
-  /// visits share it, and spcnAP's attribute truncation with it).
-  std::uint32_t def_device = 0;
+  /// The one Dev every instance of the definition visits (Magic's visits
+  /// share it, and spcnAP's attribute truncation with it): the definition's
+  /// number plus one in the high 32 bits, the device's index in its device
+  /// table in the low ones; 0 for a device built by hand.
+  std::uint64_t source = 0;
   /// One-level visits only: a terminal is on a killed node (EFHierVisitDevs
   /// reports it and emits the device anyway).
   bool on_killed_node = false;

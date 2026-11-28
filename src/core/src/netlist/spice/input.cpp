@@ -127,8 +127,7 @@ InputDevice device_of(extflat::FlatDevice& flat) {
   dev.resistance = flat.res;
   dev.capacitance = flat.cap;
   dev.scale = flat.scale;
-  dev.source_def = flat.def;
-  dev.source_index = flat.def_device;
+  dev.source = flat.source;
   return dev;
 }
 

@@ -278,6 +278,7 @@ extflat::FlattenOptions flatten_options(const editor::EditorState& editor, const
     options.gnd = gnd->value;
   }
   options.symbols = symbols;
+  options.terminal_details = false;
   return options;
 }
 

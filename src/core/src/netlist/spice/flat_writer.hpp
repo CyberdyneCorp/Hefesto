@@ -20,6 +20,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -81,7 +82,7 @@ class FlatWriter {
   /// of a definition) share their terminal attribute texts, as Magic's
   /// visits share dterm_attrs that spcnAP truncates in place.
   void adopt_shared_attrs(InputDevice& dev) const;
-  void publish_shared_attrs(const InputDevice& dev);
+  void publish_shared_attrs(const InputDevice& dev, const std::vector<std::size_t>& sizes);
 
   // --- device_params.cpp --------------------------------------------------
   [[nodiscard]] const DeviceTypeInfo& type_info(const std::string& type) const;
@@ -113,7 +114,7 @@ class FlatWriter {
   std::string out;
   std::vector<WriteMessage> messages;
   std::vector<InputDevice> devices;      // a copy: spcdevVisit swaps and blanks
-  std::map<std::pair<std::string, std::uint32_t>, std::vector<std::optional<std::string>>> shared_attrs;
+  std::unordered_map<std::uint64_t, std::vector<std::optional<std::string>>> shared_attrs;  // by Dev
   std::vector<float> node_caps;          // efnode_cap, changed by the pi split
   std::vector<NodeClient> clients;
   std::map<std::string, std::size_t, std::less<>> by_alias;

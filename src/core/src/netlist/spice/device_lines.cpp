@@ -463,16 +463,23 @@ bool unmodeled(const InputDevice& dev) {
 }
 
 bool shares_attrs(const FlatWriter& w, const InputDevice& dev) {
-  return w.compat.magic_compat && !w.hier && !dev.source_def.empty();
+  return w.compat.magic_compat && !w.hier && dev.source != 0;
+}
+
+// The attribute lengths of the device's terminals (npos: none).
+std::vector<std::size_t> attr_sizes(const InputDevice& dev) {
+  std::vector<std::size_t> sizes;
+  sizes.reserve(dev.terminals.size());
+  for (const InputTerminal& t : dev.terminals) {
+    sizes.push_back(t.attributes ? t.attributes->size() : std::string::npos);
+  }
+  return sizes;
 }
 
 }  // namespace
 
 void FlatWriter::adopt_shared_attrs(InputDevice& dev) const {
-  if (!shares_attrs(*this, dev)) {
-    return;
-  }
-  const auto it = shared_attrs.find({dev.source_def, dev.source_index});
+  const auto it = shared_attrs.find(dev.source);
   if (it == shared_attrs.end()) {
     return;
   }
@@ -481,16 +488,13 @@ void FlatWriter::adopt_shared_attrs(InputDevice& dev) const {
   }
 }
 
-void FlatWriter::publish_shared_attrs(const InputDevice& dev) {
-  if (!shares_attrs(*this, dev)) {
+// Records the device's attribute texts for the next instance when the
+// visit cut one (`sizes` are the lengths before it).
+void FlatWriter::publish_shared_attrs(const InputDevice& dev, const std::vector<std::size_t>& sizes) {
+  if (attr_sizes(dev) == sizes) {
     return;
   }
-  const bool any = std::any_of(dev.terminals.begin(), dev.terminals.end(),
-                               [](const InputTerminal& t) { return t.attributes.has_value(); });
-  if (!any) {
-    return;
-  }
-  std::vector<std::optional<std::string>>& texts = shared_attrs[{dev.source_def, dev.source_index}];
+  std::vector<std::optional<std::string>>& texts = shared_attrs[dev.source];
   texts.clear();
   for (const InputTerminal& t : dev.terminals) {
     texts.push_back(t.attributes);
@@ -498,9 +502,15 @@ void FlatWriter::publish_shared_attrs(const InputDevice& dev) {
 }
 
 void FlatWriter::device(std::size_t index) {
-  adopt_shared_attrs(devices[index]);
+  InputDevice& dev = devices[index];
+  if (!shares_attrs(*this, dev)) {
+    device_line(index);
+    return;
+  }
+  adopt_shared_attrs(dev);
+  const std::vector<std::size_t> sizes = attr_sizes(dev);
   device_line(index);
-  publish_shared_attrs(devices[index]);
+  publish_shared_attrs(dev, sizes);
 }
 
 void FlatWriter::device_line(std::size_t index) {
