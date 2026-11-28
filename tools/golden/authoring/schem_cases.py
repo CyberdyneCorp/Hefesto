@@ -1242,14 +1242,14 @@ GENERATOR_REASON = ("the PDK generators run in both captures, but Hefesto gives 
 PENDING: dict[str, str] = {
     "SCHEM-NL-05": "top.spice: " + GENERATOR_REASON + " (proposed Q-SCHEM-73, the user); the two line-feed "
                    "differences of round 7 (the S text of test_carry_lookahead and the last device_model block) "
-                   "follow the round-8 'Device models' and 'Subcircuit definitions' LF rules, checked only by "
-                   "the CI PDK leg; " + DIAG_REASON,
+                   "follow the round-8 'Device models' and 'Subcircuit definitions' LF rules (replayed locally "
+                   "with the sky130 set, top.spice first differs at the generators); " + DIAG_REASON,
     "SCHEM-NL-21": "flat mode (CORE, netlister): since round 7 a quoted expression is one field and its tokens "
                    "and the model name get no instance-path prefix, and the exit status matches; "
                    "round 8 removes the blanks inside quoted and braced expressions with xschem-compat ON "
-                   "(nrd='0.29/WN'), suffixes the controlling sources of F and H lines and renames V(...) nodes, "
-                   "checked only by the CI PDK leg; top-flat.spice (18069 lines) differs from xschem's, a "
-                   "190-line uppercase netlist of the MIPS hierarchy made of '* NOCONN' and '*--------BEGIN_' lines (round 8); also "
+                   "(nrd='0.29/WN'), suffixes the controlling sources of F and H lines and renames V(...) nodes; "
+                   "top-flat.spice (18069 lines) differs from xschem's, a 190-line uppercase netlist of the "
+                   "MIPS hierarchy made of '* NOCONN' and '*--------BEGIN_' lines (round 8); also "
                    + GENERATOR_REASON,
     "SCHEM-NL-23": GENERATOR_REASON,
 }

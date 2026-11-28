@@ -283,7 +283,7 @@ M8 exit table (round 8, CMD/GOLDEN, 2026-11-28; branch `m8-round8-cmd` on origin
 | `check_requirement_coverage.py` | `schematic-command` 1/1, `schematic-simulation-integration` 4/4 (3 deferred to M9) | local, 2026-11-28 | yes | — |
 | Gate G1 (outside reviewer of `cleanroom.md`, second spec signature) | not reachable by the round | tasks 1.1, 1.2 | no | the user |
 
-M8 exit table (round 8 integration, 2026-11-28; branch `m8-round8`: DECIDE, CMD, CORE and SHELL merged on origin/main 8afa07cc; local results on macOS with a -Werror macos-debug build; CI run ids are in the PR). It replaces the round-8 CMD table above where they differ:
+M8 exit table (round 8 integration, 2026-11-28; branch `m8-round8`: DECIDE, CMD, CORE and SHELL merged on origin/main 8afa07cc; local results on macOS with a -Werror macos-debug build; CI on PR #142 head 0b0162ce: ci.yml run 46190335089 green on every leg, including the golden and PDK legs, cross-platform determinism and the Schematic-tab captures (tab, selection, field, pan, netlist and keys ok on Linux and macOS); perf.yml 46190335053 and openspec 46190335100 green). It replaces the round-8 CMD table above where they differ:
 
 | Item | Result | Evidence | Holds | Owner of what is open |
 |---|---|---|---|---|
@@ -291,7 +291,7 @@ M8 exit table (round 8 integration, 2026-11-28; branch `m8-round8`: DECIDE, CMD,
 | Golden suite at the exit (`replay.py --milestone M8`) | SCHEM locally: 14 pass, 1 fail (SCHEM-NL-14 `stdout.txt`), 17 skip, 10 deviation | local replay | no | rows below |
 | SCHEM-RT-05 | replays in both modes; moved to `schem_cases.REPLAYED`, its deviation entry removed | `schematic_symbol_test.cpp` "Embedded schematic used as symbol"; local replay | yes | — |
 | SCHEM-NL-05 | the LF rules are in (unit tests pass); replayed locally with the sky130 set, `top.spice` first differs at the generators (line 5023); four sky130 netlist digests changed with the LF rules and were updated from CI (identical on three platforms) | `netlist_test.cpp` LF tests; `schem_cases.PENDING` | no | the user (proposed Q-SCHEM-73), then CORE |
-| SCHEM-NL-21 | flat-mode fields, controlling sources, V(...) nodes and the ON blank removal are in (unit tests pass); the case needs the sky130 xschem set | `netlist_test.cpp` flat tests; `schem_cases.PENDING` | no (until the CI PDK leg shows both files matching) | CI PDK leg, then integration |
+| SCHEM-NL-21 | flat-mode fields, controlling sources, V(...) nodes and the ON blank removal are in (unit tests pass); replayed locally with the sky130 set, `top-flat.spice` still differs (first: an unexpected device `vd1_x1`), so the case stays pending | `netlist_test.cpp` flat tests; `schem_cases.PENDING` | no | CORE (round 9) |
 | SCHEM-NL-14 (`stdout.txt`) | the netlister does not open the `spice_sym_def` `.include` file ("Included subcircuit pin order", round-8 spec) | `schem_cases.REPLAYED_OPEN` | no | CORE (round 9) and the user (proposed Q-SCHEM-74) |
 | SCHEM-NL-23 | waits on proposed Q-SCHEM-73 | `schem_cases.PENDING` | no | the user |
 | Q-SCHEM-68 | recorded approved; the text view and the global-property dialogs are not exit items | `SCHEM.md`, decision table | yes | — |
