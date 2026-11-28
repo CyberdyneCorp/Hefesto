@@ -12,6 +12,7 @@
 #include "hefesto/db/paint.hpp"
 
 #include <algorithm>
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
@@ -388,8 +389,8 @@ namespace {
 // One copied tile, transformed into the target and clipped to `target_area`
 // (a split tile is copied only when it lies wholly inside: clipped triangles
 // are not supported, as documented).
-diag::Status copy_tile(CellDef& target, const tech::Technology& tech, tech::PlaneId id, const TileView& tile,
-                       tech::TileType type, const Transform& transform, const Rect& target_area) {
+diag::Status copy_tile(CellDef& target, tech::PlaneId id, const TileView& tile, const PaintRow& row,
+                       const Transform& transform, const Rect& target_area) {
   const Rect r = apply(transform, tile.area);
   std::optional<TriangleSpec> tri;
   Rect clipped = r;
@@ -403,8 +404,30 @@ diag::Status copy_tile(CellDef& target, const tech::Technology& tech, tech::Plan
     clipped = Rect{std::max(r.x0, target_area.x0), std::max(r.y0, target_area.y0), std::min(r.x1, target_area.x1),
                    std::min(r.y1, target_area.y1)};
   }
-  return apply_row(target, id, clipped, paint_row(tech, id, type), tri);
+  return apply_row(target, id, clipped, row, tri);
 }
+
+// The paint rows of one plane's copy, built once per type (a copy paints
+// few distinct types over many tiles).
+class PaintRowCache {
+ public:
+  PaintRowCache(const tech::Technology& tech, tech::PlaneId plane) : tech_(tech), plane_(plane) {}
+
+  const PaintRow& get(tech::TileType type) {
+    for (const auto& [t, row] : rows_) {
+      if (t == type) {
+        return *row;
+      }
+    }
+    rows_.emplace_back(type, std::make_unique<PaintRow>(paint_row(tech_, plane_, type)));
+    return *rows_.back().second;
+  }
+
+ private:
+  const tech::Technology& tech_;
+  tech::PlaneId plane_;
+  std::vector<std::pair<tech::TileType, std::unique_ptr<PaintRow>>> rows_;
+};
 
 }  // namespace
 
@@ -427,8 +450,9 @@ diag::Status copy_paint(const CellDef& source, const Rect& area, const Transform
       }
       return true;
     });
+    PaintRowCache rows(tech, id);
     for (const auto& [tile, type] : tiles) {
-      if (auto s = copy_tile(target, tech, id, tile, type, transform, target_area); !s.ok()) {
+      if (auto s = copy_tile(target, id, tile, rows.get(type), transform, target_area); !s.ok()) {
         return s;
       }
     }

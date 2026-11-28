@@ -134,7 +134,7 @@ bool try_cell(HardWay& arg, const Scope& s) {
       }
     }
   }
-  reset(def);
+  r.finder.reset_marked(def);
   return ok;
 }
 

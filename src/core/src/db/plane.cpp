@@ -175,46 +175,93 @@ Rect side_strip(const Rect& r, Side side, Coord lo, Coord hi) noexcept {
 
 bool vertical_side(Side side) noexcept { return side == Side::left || side == Side::right; }
 
-/// One side's stitch walk: where it starts (the tile beyond the side at
-/// one end of the strip), the stitch to the next tile, whether that tile
-/// still borders the strip, and whether it runs against the requested
-/// order (increasing y or x).
-struct SideWalk {
-  Point start;
-  detail::Tile* (*next)(const detail::Tile*) noexcept;
-  bool (*within)(const detail::Tile*, const Rect&) noexcept;
-  bool backwards;
+/// One side's stitch walk (Magic's BL/RT, TR/LB, LB/TR, RT/BL loops): where
+/// it starts (the tile beyond the side at one end of the strip), the stitch
+/// to the next tile, whether that tile still borders the strip, and whether
+/// it runs against the requested order (increasing y or x). The steps are
+/// compile-time per side: the region floods call this for every tile side.
+template <Side S>
+struct SideWalk;
+
+template <>
+struct SideWalk<Side::left> {  // BL, then RT upwards
+  static Point start(const Rect& s) noexcept { return {s.x0, s.y0}; }
+  static detail::Tile* corner(const detail::Tile* t, const Rect& s) noexcept {
+    return s.y0 == detail::bottom(t) ? t->bl : nullptr;
+  }
+  static detail::Tile* next(const detail::Tile* t) noexcept { return t->rt; }
+  static bool within(const detail::Tile* t, const Rect& s) noexcept { return detail::bottom(t) < s.y1; }
+  static constexpr bool kBackwards = false;
 };
 
-SideWalk side_walk(Side side, const Rect& strip) noexcept {
-  switch (side) {
-    case Side::left:  // BL, then RT upwards
-      return {Point{strip.x0, strip.y0}, [](const detail::Tile* t) noexcept { return t->rt; },
-              [](const detail::Tile* t, const Rect& s) noexcept { return detail::bottom(t) < s.y1; }, false};
-    case Side::right:  // TR, then LB downwards
-      return {Point{strip.x0, strip.y1 - 1}, [](const detail::Tile* t) noexcept { return t->lb; },
-              [](const detail::Tile* t, const Rect& s) noexcept { return detail::top(t) > s.y0; }, true};
-    case Side::bottom:  // LB, then TR rightwards
-      return {Point{strip.x0, strip.y0}, [](const detail::Tile* t) noexcept { return t->tr; },
-              [](const detail::Tile* t, const Rect& s) noexcept { return detail::left(t) < s.x1; }, false};
-    case Side::top:
-      break;
+template <>
+struct SideWalk<Side::right> {  // TR, then LB downwards
+  static Point start(const Rect& s) noexcept { return {s.x0, s.y1 - 1}; }
+  static detail::Tile* corner(const detail::Tile* t, const Rect& s) noexcept {
+    return s.y1 == detail::top(t) ? t->tr : nullptr;
   }
-  // RT, then BL leftwards
-  return {Point{strip.x1 - 1, strip.y0}, [](const detail::Tile* t) noexcept { return t->bl; },
-          [](const detail::Tile* t, const Rect& s) noexcept { return detail::right(t) > s.x0; }, true};
-}
+  static detail::Tile* next(const detail::Tile* t) noexcept { return t->lb; }
+  static bool within(const detail::Tile* t, const Rect& s) noexcept { return detail::top(t) > s.y0; }
+  static constexpr bool kBackwards = true;
+};
 
-void walk_side(detail::Tile* tile, Side side, const Rect& strip, std::vector<TileView>& out) {
-  const SideWalk walk = side_walk(side, strip);
+template <>
+struct SideWalk<Side::bottom> {  // LB, then TR rightwards
+  static Point start(const Rect& s) noexcept { return {s.x0, s.y0}; }
+  static detail::Tile* corner(const detail::Tile* t, const Rect& s) noexcept {
+    return s.x0 == detail::left(t) ? t->lb : nullptr;
+  }
+  static detail::Tile* next(const detail::Tile* t) noexcept { return t->tr; }
+  static bool within(const detail::Tile* t, const Rect& s) noexcept { return detail::left(t) < s.x1; }
+  static constexpr bool kBackwards = false;
+};
+
+template <>
+struct SideWalk<Side::top> {  // RT, then BL leftwards
+  static Point start(const Rect& s) noexcept { return {s.x1 - 1, s.y0}; }
+  static detail::Tile* corner(const detail::Tile* t, const Rect& s) noexcept {
+    return s.x1 == detail::right(t) ? t->rt : nullptr;
+  }
+  static detail::Tile* next(const detail::Tile* t) noexcept { return t->bl; }
+  static bool within(const detail::Tile* t, const Rect& s) noexcept { return detail::right(t) > s.x0; }
+  static constexpr bool kBackwards = true;
+};
+
+template <Side S>
+void walk_side(detail::Tile* tile, const Rect& strip, std::vector<TileView>& out) {
+  using Walk = SideWalk<S>;
+  // A strip that starts at the tile's corner starts at its corner stitch.
+  detail::Tile* first = Walk::corner(tile, strip);
+  if (first == nullptr) {
+    first = detail::goto_point(tile, Walk::start(strip));
+  }
   TileView v;
-  for (detail::Tile* t = detail::goto_point(tile, walk.start); walk.within(t, strip); t = walk.next(t)) {
-    if (first_view(t, strip, v)) {
+  for (detail::Tile* t = first; Walk::within(t, strip); t = Walk::next(t)) {
+    if (!detail::is_split(t->body)) {
+      out.push_back(detail::view_of(t, 0));  // the common case, without the split-side search
+    } else if (first_view(t, strip, v)) {
       out.push_back(v);
     }
   }
-  if (walk.backwards) {
+  if constexpr (Walk::kBackwards) {
     std::reverse(out.begin(), out.end());
+  }
+}
+
+void walk_side(detail::Tile* tile, Side side, const Rect& strip, std::vector<TileView>& out) {
+  switch (side) {
+    case Side::left:
+      walk_side<Side::left>(tile, strip, out);
+      return;
+    case Side::right:
+      walk_side<Side::right>(tile, strip, out);
+      return;
+    case Side::bottom:
+      walk_side<Side::bottom>(tile, strip, out);
+      return;
+    case Side::top:
+      walk_side<Side::top>(tile, strip, out);
+      return;
   }
 }
 
