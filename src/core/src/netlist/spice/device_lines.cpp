@@ -206,7 +206,7 @@ void output_resistor(const Dev& d, const InputTerminal& t1, const InputTerminal&
   d.w.write_value(d.dev);
   const bool subdone = d.w.settings.format == Dialect::cdl && d.w.write_sub_param(d.dev);
   d.w.out += " " + d.dev.type;
-  d.w.geometry(d.l, d.width, d.dev.scale, dscale);
+  d.w.resistor_geometry(d.l, d.width, d.dev.scale, dscale);
   d.w.write_params(d.dev, d.l, d.width, d.m, subdone);
   multiplier(d);
 }
@@ -371,7 +371,7 @@ void capacitor(const Dev& d) {
   d.w.write_value(d.dev);
   const bool subdone = d.w.settings.format == Dialect::cdl && d.w.write_sub_param(d.dev);
   d.w.out += " " + d.dev.type;
-  d.w.geometry(d.l, d.width, d.dev.scale, 1);
+  d.w.geometry(d.l, d.width, d.dev.scale);
   d.w.write_params(d.dev, d.l, d.width, d.m, subdone);
   multiplier(d);
 }
@@ -421,7 +421,7 @@ void mosfet(const Dev& d) {
     sub = w.substrate(d.dev, true);
   }
   w.out += " " + d.dev.type;
-  w.geometry(d.l, d.width, d.dev.scale, 1);
+  w.geometry(d.l, d.width, d.dev.scale);
   w.write_params(d.dev, d.l, d.width, d.m, false);
   multiplier(d);
   const DeviceTypeInfo& info = w.type_info(d.dev.type);
@@ -462,9 +462,58 @@ bool unmodeled(const InputDevice& dev) {
   return dev.type == "None";
 }
 
+bool shares_attrs(const FlatWriter& w, const InputDevice& dev) {
+  return w.compat.magic_compat && !w.hier && dev.source != 0;
+}
+
+// The attribute lengths of the device's terminals (npos: none).
+std::vector<std::size_t> attr_sizes(const InputDevice& dev) {
+  std::vector<std::size_t> sizes;
+  sizes.reserve(dev.terminals.size());
+  for (const InputTerminal& t : dev.terminals) {
+    sizes.push_back(t.attributes ? t.attributes->size() : std::string::npos);
+  }
+  return sizes;
+}
+
 }  // namespace
 
+void FlatWriter::adopt_shared_attrs(InputDevice& dev) const {
+  const auto it = shared_attrs.find(dev.source);
+  if (it == shared_attrs.end()) {
+    return;
+  }
+  for (std::size_t i = 0; i < dev.terminals.size() && i < it->second.size(); ++i) {
+    dev.terminals[i].attributes = it->second[i];
+  }
+}
+
+// Records the device's attribute texts for the next instance when the
+// visit cut one (`sizes` are the lengths before it).
+void FlatWriter::publish_shared_attrs(const InputDevice& dev, const std::vector<std::size_t>& sizes) {
+  if (attr_sizes(dev) == sizes) {
+    return;
+  }
+  std::vector<std::optional<std::string>>& texts = shared_attrs[dev.source];
+  texts.clear();
+  for (const InputTerminal& t : dev.terminals) {
+    texts.push_back(t.attributes);
+  }
+}
+
 void FlatWriter::device(std::size_t index) {
+  InputDevice& dev = devices[index];
+  if (!shares_attrs(*this, dev)) {
+    device_line(index);
+    return;
+  }
+  adopt_shared_attrs(dev);
+  const std::vector<std::size_t> sizes = attr_sizes(dev);
+  device_line(index);
+  publish_shared_attrs(dev, sizes);
+}
+
+void FlatWriter::device_line(std::size_t index) {
   InputDevice& dev = devices[index];
   if (dev.terminals.empty() || (merging() && killed[index])) {
     return;

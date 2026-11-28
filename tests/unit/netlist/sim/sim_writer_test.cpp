@@ -71,6 +71,15 @@ TEST_CASE("sim header names the units, technology and format",
   CHECK(write(c.input, su).sim == "| units: 5 tech: scmos format: SU\n");
 }
 
+// Regression (NETLIST-PDK-sg13g2_stdcell on macOS, task 17.4): the macOS C
+// library's `%g` of 3000505 keeps a trailing zero (`3.00050e+06`); Magic
+// (glibc) writes `3.0005e+06`, as the device positions of the sg13g2 .sim.
+TEST_CASE("sim numbers are C's %g on every platform", "[cap:netlist-sim][req:File structure and order]") {
+  Circuit c;
+  c.input.scale = 3000505.0F;
+  CHECK(write(c.input).sim == "| units: 3.0005e+06 tech: scmos format: MIT\n");
+}
+
 TEST_CASE("sim records come in device, coupling, resistor, node order",
           "[cap:netlist-sim][req:File structure and order]") {
   Circuit c;

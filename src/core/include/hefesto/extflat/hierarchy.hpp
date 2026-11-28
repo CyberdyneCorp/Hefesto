@@ -145,6 +145,11 @@ struct FlattenOptions {
   /// EF_NOFLATSUBCKT the root's flag is always cleared, as EFFlatBuild does.
   enum class Subcircuits : std::uint8_t { as_read, root_cleared, none };
   Subcircuits subcircuits = Subcircuits::as_read;
+  /// When false, device terminals carry only their node, length and
+  /// attribute text: no split attribute list, local node or local
+  /// area/perimeter (FlatTerminal), and a device no substrate
+  /// area/perimeter. The SPICE writer reads none of them.
+  bool terminal_details = true;
 };
 
 /// EFFlatBuild of the hierarchy with `flags`, then the visits. Flattening

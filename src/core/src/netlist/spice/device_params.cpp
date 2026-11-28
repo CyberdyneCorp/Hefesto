@@ -172,14 +172,41 @@ bool FlatWriter::write_sub_param(const InputDevice& dev) {
   return done;
 }
 
-void FlatWriter::geometry(std::int64_t l, std::int64_t w, float scale, int dscale) {
+// The w/l of a capacitor or transistor line (ext2spice.c:3227-3233,
+// ext2hier.c:1173-1180): `%g` of the float product in scale mode, else the
+// SI value of the double product.
+void FlatWriter::geometry(std::int64_t l, std::int64_t w, float scale) {
   if (es_scale < 0) {
-    out += " w=" + format_g(dbl(static_cast<float>(w) * scale)) +
-           " l=" + format_g(dbl((static_cast<float>(l) * scale) / static_cast<float>(dscale)));
+    out += " w=" + format_g(dbl(static_cast<float>(w) * scale)) + " l=" + format_g(dbl(static_cast<float>(l) * scale));
     return;
   }
   out += " w=" + si(static_cast<float>(1.0E-6 * static_cast<double>(w) * dbl(scale) * dbl(es_scale)));
-  out += " l=" + si(static_cast<float>(1.0E-6 * dbl(static_cast<float>(l) * scale * es_scale) / dscale));
+  out += " l=" + si(static_cast<float>(1.0E-6 * static_cast<double>(l) * dbl(scale) * dbl(es_scale)));
+}
+
+// The w/l of a modeled resistor (esOutputResistor, ext2spice.c:2565-2572;
+// spcHierOutputResistor, ext2hier.c:566-577). The hierarchical writer
+// rounds w to a float before scaling and divides l in float; in scale mode
+// it truncates both to integers with magic-compat ON (Q-NETLIST-19 (b)).
+void FlatWriter::resistor_geometry(std::int64_t l, std::int64_t w, float scale, int dscale) {
+  const float fl = static_cast<float>(l) * scale;
+  const float fw = static_cast<float>(w) * scale;
+  if (es_scale < 0 && hier && compat.magic_compat) {
+    out += " w=" + std::to_string(static_cast<int>(fw)) +
+           " l=" + std::to_string(static_cast<int>(fl / static_cast<float>(dscale)));
+    return;
+  }
+  if (es_scale < 0) {
+    out += " w=" + format_g(dbl(fw)) + " l=" + format_g(dbl(fl / static_cast<float>(dscale)));
+    return;
+  }
+  if (hier) {
+    out += " w=" + si(static_cast<float>(1.0E-6 * dbl(static_cast<float>(w)) * dbl(scale) * dbl(es_scale)));
+    out += " l=" + si(static_cast<float>(1.0E-6 * dbl(fl * es_scale / static_cast<float>(dscale))));
+    return;
+  }
+  out += " w=" + si(static_cast<float>(1.0E-6 * static_cast<double>(w) * dbl(scale) * dbl(es_scale)));
+  out += " l=" + si(static_cast<float>(1.0E-6 * dbl(fl * es_scale) / dscale));
 }
 
 namespace {

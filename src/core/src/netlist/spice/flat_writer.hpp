@@ -15,10 +15,13 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <map>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <unordered_map>
+#include <utility>
 #include <vector>
 
 #include "hefesto/netlist/spice/writer.hpp"
@@ -74,6 +77,12 @@ class FlatWriter {
 
   // --- device_lines.cpp ---------------------------------------------------
   void device(std::size_t index);
+  void device_line(std::size_t index);
+  /// With magic-compat ON a flat run's devices of one Dev (every instance
+  /// of a definition) share their terminal attribute texts, as Magic's
+  /// visits share dterm_attrs that spcnAP truncates in place.
+  void adopt_shared_attrs(InputDevice& dev) const;
+  void publish_shared_attrs(const InputDevice& dev, const std::vector<std::size_t>& sizes);
 
   // --- device_params.cpp --------------------------------------------------
   [[nodiscard]] const DeviceTypeInfo& type_info(const std::string& type) const;
@@ -86,7 +95,8 @@ class FlatWriter {
   void terminal_ap(InputTerminal& term, std::optional<std::size_t> node, std::int32_t res_class, float scale,
                    std::string_view aname, std::string_view pname, float m, std::int64_t w);
   void substrate_ap(std::size_t node, std::int32_t res_class, float scale, float m);
-  void geometry(std::int64_t l, std::int64_t w, float scale, int dscale);
+  void geometry(std::int64_t l, std::int64_t w, float scale);
+  void resistor_geometry(std::int64_t l, std::int64_t w, float scale, int dscale);
 
   // --- merge.cpp ------------------------------------------------------------
   void merge_devices();
@@ -104,6 +114,7 @@ class FlatWriter {
   std::string out;
   std::vector<WriteMessage> messages;
   std::vector<InputDevice> devices;      // a copy: spcdevVisit swaps and blanks
+  std::unordered_map<std::uint64_t, std::vector<std::optional<std::string>>> shared_attrs;  // by Dev
   std::vector<float> node_caps;          // efnode_cap, changed by the pi split
   std::vector<NodeClient> clients;
   std::map<std::string, std::size_t, std::less<>> by_alias;
