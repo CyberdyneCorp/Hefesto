@@ -265,3 +265,23 @@ TEST_CASE("extract style after scalegrid 1 2 converts microns per lambda, then s
     CHECK(s.editor.extract.current->caps.tables.area[*m1.id] == 2.5);
   }
 }
+
+// Both modes (a bug fix): TechLoad converts the extract section's microns
+// with the cifoutput style as read and only then applies the grid's
+// CIFTechOutputScale and ExtTechScale (tech.c:817-826). A `tech load` on a
+// `scalegrid 1 2` grid (sky130A.magicrc) installs the output styles on the
+// half-lambda grid first, so the hook takes them back to lambda before the
+// conversion; with the installed style the area cap was a quarter (0.625).
+TEST_CASE("tech load on a scalegrid 1 2 grid converts microns per lambda, then scales to the grid",
+          "[cap:extract-tech-section][req:Micron conversion]") {
+  for (const bool on : {true, false}) {
+    CAPTURE(on);
+    Session s(on, true, "/w", micron_tech());
+    REQUIRE(s.run("scalegrid 1 2").ok());
+    REQUIRE(s.run("tech load /w/exttest -noprompt").ok());
+    const auto m1 = s.editor.technology->find_type("metal1");
+    REQUIRE(m1.ok());
+    REQUIRE(s.editor.grid.internal == 2 * s.editor.grid.lambda);
+    CHECK(s.editor.extract.current->caps.tables.area[*m1.id] == 2.5);
+  }
+}
