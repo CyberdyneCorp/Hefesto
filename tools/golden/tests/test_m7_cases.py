@@ -298,7 +298,8 @@ class WrittenCaseTest(unittest.TestCase):
                 decided = m7_cases.DECIDED_ONCE_REPLAYED.get(case_id, ([], ""))[0]
                 with self.subTest(case=case_id):
                     self.assertEqual(known[case_id].deferred, "M7")
-                    self.assertEqual(list(known[case_id].outputs), m7_cases.output_names(case_id) + decided)
+                    rest = m7_cases.output_names(case_id)
+                    self.assertEqual(list(known[case_id].outputs), rest + [o for o in decided if o not in rest])
 
     def test_probec_deviation_outlives_the_deferral(self):
         """Task 17.7: Q-EXTRACT-36 (h) covers only probec_p_8's .ext at the M7 exit; the deferral the rest."""
@@ -324,7 +325,7 @@ class WrittenCaseTest(unittest.TestCase):
             m7_cases.REPLAYED.clear()
             m7_cases.REPLAYED.update(saved)
         self.assertEqual(dev.deferred, "")
-        self.assertEqual(dev.outputs, ("collected/ext/sky130_fd_sc_hd__probec_p_8.ext",))
+        self.assertEqual(dev.outputs, ("collected/ext/sky130_fd_sc_hd__probec_p_8.ext", "stdout.txt", "stderr.txt"))
 
     def test_exit_check_counts_160_and_lists_only_approved_deviations(self):
         out = io.StringIO()
