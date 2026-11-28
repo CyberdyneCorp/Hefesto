@@ -543,6 +543,28 @@ TEST_CASE("lines, boxes, arcs and texts on a layer", kGraphics) {
 
 // ---- Labels and ports: symbols from schematics -------------------------------------------------
 
+// M8 round 8 (task 9.2): `symbol fromschematic` failed as not implemented.
+TEST_CASE("symbol fromschematic writes the symbol of an unopened schematic", kLabels) {
+  SchemSession s;
+  new_schematic(s, "amp.sch");
+  run(s, {"label", "-100", "0", "INP", "-kind", "ipin"});
+  run(s, {"label", "100", "0", "OUT", "-kind", "opin"});
+  run(s, {"save"});
+  new_schematic(s, "other.sch");
+  const std::size_t instances = active(s).instances.size();
+  CHECK(run(s, {"symbol", "fromschematic", s.folder().str("amp.sch")}) == s.folder().str("amp.sym"));
+  CHECK(records(s.folder().read("amp.sym"), "B 5 ") ==
+        std::vector<std::string>{"B 5 -82.5 -2.5 -77.5 2.5 {name=INP dir=in}", "B 5 77.5 -2.5 82.5 2.5 {name=OUT dir=out}"});
+  CHECK(active(s).path.filename() == "other.sch");  // the active document is not changed
+  CHECK(active(s).instances.size() == instances);
+  const auto again = s.schematic({"symbol", "fromschematic", s.folder().str("amp.sch")});
+  REQUIRE_FALSE(again.ok());
+  CHECK(again.diagnostics.back().code == "SCHEM-EDIT-007");
+  CHECK(s.schematic({"symbol", "fromschematic", s.folder().str("amp.sch"), "-force"}).ok());
+  CHECK(s.schematic({"symbol", "fromschematic", s.folder().str("none.sch")}).diagnostics.back().code ==
+        "SCHEM-EDIT-006");
+}
+
 TEST_CASE("Make symbol", kLabels) {
   SchemSession s;
   new_schematic(s, "amp.sch");

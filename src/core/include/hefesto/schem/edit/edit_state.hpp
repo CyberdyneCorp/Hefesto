@@ -136,8 +136,15 @@ inline constexpr int kHighlightColours = 8;
 
 // ---- Session -----------------------------------------------------------------
 
+/// "Graphics and text": the current layer of new graphics before it is
+/// changed (as in xschem).
+inline constexpr int kDefaultGraphicsLayer = 4;
+
 struct EditSession {
   SnapSettings snap;
+  /// The current layer of new lines, boxes, arcs and polygons (`schematic
+  /// layer`; used when `-layer` is not given).
+  int layer = kDefaultGraphicsLayer;
   /// "Selection": right-to-left rectangles also select touched objects.
   bool select_touched = true;
   /// "Net highlighting": each new highlight takes the next colour.
