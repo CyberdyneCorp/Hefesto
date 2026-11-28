@@ -170,3 +170,33 @@ TEST_CASE("neighbors of a view without a tile handle searches the strip", WALK) 
   REQUIRE(got.size() == 3);
   CHECK(got[1].type == kM2);
 }
+
+// Regression (review of PR #143): the corner-stitch start of the side walk
+// trusted the view's area to be the tile's rectangle. A view of the tile
+// with a narrower area (here its right half) has its left strip inside the
+// tile; the walk must report what the strip search does (the tile itself),
+// not the tile beyond the real corner.
+TEST_CASE("neighbors of a view narrower than its tile starts from the strip, not the tile's corner", WALK) {
+  db::Plane p;
+  REQUIRE(p.paint({0, 0, 10, 10}, paint_row_of(kM1)).ok());
+  REQUIRE(p.paint({-5, 0, 0, 10}, paint_row_of(kM2)).ok());
+  db::TileView t = db::test::tiles(p, tech::TypeMask::of(kM1)).front();
+  REQUIRE(t.area == Rect{0, 0, 10, 10});
+  std::vector<db::TileView> got;
+  for (const db::Side side : {db::Side::left, db::Side::bottom}) {
+    db::TileView half = t;
+    half.area = side == db::Side::left ? Rect{5, 0, 10, 10} : Rect{0, 5, 10, 10};
+    p.neighbors(half, side, 0, 10, got);
+    CHECK(got == reference_neighbors(p, half, side, 0, 10));
+    REQUIRE(got.size() == 1);
+    CHECK(got[0].type == kM1);
+  }
+  for (const db::Side side : {db::Side::right, db::Side::top}) {
+    db::TileView half = t;
+    half.area = side == db::Side::right ? Rect{0, 0, 5, 10} : Rect{0, 0, 10, 5};
+    p.neighbors(half, side, 0, 10, got);
+    CHECK(got == reference_neighbors(p, half, side, 0, 10));
+    REQUIRE(got.size() == 1);
+    CHECK(got[0].type == kM1);
+  }
+}

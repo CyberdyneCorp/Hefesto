@@ -423,6 +423,7 @@ With Open Question 7 (a):
 | command registrations; UI-G-005 deviation and help | `cmd/`, `ui/magic_help.cpp`, `tests/golden/deviations.toml` | INTEGRATION, GOLDEN |
 | core-include check for `plane_stitch.hpp` | `scripts/check_core_includes.py` | INTEGRATION |
 | Extract button | `src/shell/desktop/src/` top bar | SHELL |
+| extraction speed (R7, task 18.2): `copy_paint` builds each type's paint row once per plane and type (`PaintRowCache`) instead of once per copied tile; `Plane::neighbors` walks each side with compile-time stitch steps, starts at the corner stitch when the strip begins at the tile's own corner (both coordinates checked against the tile, so a view whose area is not the whole tile falls back to the point search; R7 fix pass) and builds a Manhattan neighbour's view without the split-side search | `src/core/src/db/paint.cpp` (`copy_paint`), `src/core/src/db/plane.cpp` (`walk_side`, `SideWalk<S>`); commits 46f52dd1, eea245b5 and the R7 fix pass. Behaviour unchanged: `tests/unit/db/plane_walk_test.cpp` compares every walk with the strip search, a view narrower than its tile included | INTEGRATION (added 2026-11-28 in the R7 fix pass; the MODEL review of both files is still to be recorded, open item) |
 
 ### D21. Golden cases (GOLDEN; Open Questions 4 and 9)
 

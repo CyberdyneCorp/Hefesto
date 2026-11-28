@@ -187,7 +187,7 @@ template <>
 struct SideWalk<Side::left> {  // BL, then RT upwards
   static Point start(const Rect& s) noexcept { return {s.x0, s.y0}; }
   static detail::Tile* corner(const detail::Tile* t, const Rect& s) noexcept {
-    return s.y0 == detail::bottom(t) ? t->bl : nullptr;
+    return s.x1 == detail::left(t) && s.y0 == detail::bottom(t) ? t->bl : nullptr;
   }
   static detail::Tile* next(const detail::Tile* t) noexcept { return t->rt; }
   static bool within(const detail::Tile* t, const Rect& s) noexcept { return detail::bottom(t) < s.y1; }
@@ -198,7 +198,7 @@ template <>
 struct SideWalk<Side::right> {  // TR, then LB downwards
   static Point start(const Rect& s) noexcept { return {s.x0, s.y1 - 1}; }
   static detail::Tile* corner(const detail::Tile* t, const Rect& s) noexcept {
-    return s.y1 == detail::top(t) ? t->tr : nullptr;
+    return s.x0 == detail::right(t) && s.y1 == detail::top(t) ? t->tr : nullptr;
   }
   static detail::Tile* next(const detail::Tile* t) noexcept { return t->lb; }
   static bool within(const detail::Tile* t, const Rect& s) noexcept { return detail::top(t) > s.y0; }
@@ -209,7 +209,7 @@ template <>
 struct SideWalk<Side::bottom> {  // LB, then TR rightwards
   static Point start(const Rect& s) noexcept { return {s.x0, s.y0}; }
   static detail::Tile* corner(const detail::Tile* t, const Rect& s) noexcept {
-    return s.x0 == detail::left(t) ? t->lb : nullptr;
+    return s.y1 == detail::bottom(t) && s.x0 == detail::left(t) ? t->lb : nullptr;
   }
   static detail::Tile* next(const detail::Tile* t) noexcept { return t->tr; }
   static bool within(const detail::Tile* t, const Rect& s) noexcept { return detail::left(t) < s.x1; }
@@ -220,7 +220,7 @@ template <>
 struct SideWalk<Side::top> {  // RT, then BL leftwards
   static Point start(const Rect& s) noexcept { return {s.x1 - 1, s.y0}; }
   static detail::Tile* corner(const detail::Tile* t, const Rect& s) noexcept {
-    return s.x1 == detail::right(t) ? t->rt : nullptr;
+    return s.y0 == detail::top(t) && s.x1 == detail::right(t) ? t->rt : nullptr;
   }
   static detail::Tile* next(const detail::Tile* t) noexcept { return t->bl; }
   static bool within(const detail::Tile* t, const Rect& s) noexcept { return detail::right(t) > s.x0; }
@@ -231,6 +231,8 @@ template <Side S>
 void walk_side(detail::Tile* tile, const Rect& strip, std::vector<TileView>& out) {
   using Walk = SideWalk<S>;
   // A strip that starts at the tile's corner starts at its corner stitch.
+  // Both coordinates are checked against the tile itself, so a view whose
+  // area is not the tile's whole rectangle falls back to the point search.
   detail::Tile* first = Walk::corner(tile, strip);
   if (first == nullptr) {
     first = detail::goto_point(tile, Walk::start(strip));
