@@ -15,11 +15,13 @@
 //   w=-1123705434 reads `w=-5618.52734k` in hierarchical output and
 //   `w=-5618.52686k` in flat output (the captured NETLIST-PDK-sky130 files);
 //   in scale mode the hierarchical writer truncates w and l to integers
-//   with magic-compat ON and writes `%g` with it OFF (Q-NETLIST-19 (b)).
+//   with magic-compat ON and writes `%g` with it OFF (Q-NETLIST-19 (b));
+//   with `resistor tee on` each half has l/2.
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <string>
+#include <string_view>
 
 #include "hefesto/platform/file_system.hpp"
 #include "hefesto/settings/project_settings.hpp"
@@ -57,12 +59,16 @@ constexpr const char* kScaled =
     "device devres rppd 0 0 1 1 25 7 \"None\" \"R\" 0 0 \"A\" 2 0 \"B\" 2 0\n";
 
 struct DiodeCase : Session {
-  explicit DiodeCase(bool magic_compat) {
+  explicit DiodeCase(bool magic_compat, std::string_view grid = {}) {
     write("nltest.tech", golden("NL-FLAT-06/input/nltest.tech"));
     write("antenna.ext", kCell);
     write("res.ext", kResistor);
     write("scaled.ext", kScaled);
     REQUIRE(hefesto::settings::set(project, "magic-compat", magic_compat ? "on" : "off").ok());
+    if (!grid.empty()) {
+      // The grid of the sky130 rc file, whose cells say `scale 1000 1 500000`.
+      REQUIRE(run("scalegrid " + std::string{grid}).ok());
+    }
     REQUIRE(run("tech load /w/nltest -noprompt").ok());
     REQUIRE(run("ext2spice scale off").ok());
   }
@@ -113,7 +119,7 @@ TEST_CASE("A flat diode perimeter keeps Magic's 1e-12 factor with magic-compat O
 
 TEST_CASE("A hierarchical resistor width is rounded to a float before scaling with magic-compat ON",
           "[cap:netlist-spice-devices][req:Resistor lines]") {
-  DiodeCase c{true};
+  DiodeCase c{true, "1000000 2"};
   const std::string hier = c.netlist("on", "res");
   INFO(hier);
   CHECK(has(hier, " rppd w=-5618.52734k l=1.2"));
@@ -124,7 +130,7 @@ TEST_CASE("A hierarchical resistor width is rounded to a float before scaling wi
 
 TEST_CASE("A hierarchical resistor width is rounded to a float before scaling with magic-compat OFF",
           "[cap:netlist-spice-devices][req:Resistor lines]") {
-  DiodeCase c{false};
+  DiodeCase c{false, "1000000 2"};
   const std::string hier = c.netlist("on", "res");
   INFO(hier);
   CHECK(has(hier, " rppd w=-5618.52734k l=1.2"));
@@ -134,16 +140,18 @@ TEST_CASE("A hierarchical scale-mode resistor truncates w and l with magic-compa
           "[cap:netlist-spice-devices][req:Resistor lines]") {
   DiodeCase c{true};
   REQUIRE(c.run("ext2spice scale on").ok());
+  REQUIRE(c.run("ext2spice resistor tee on").ok());
   const std::string text = c.netlist("on", "scaled");
   INFO(text);
-  CHECK(has(text, " rppd w=3 l=6\n"));
+  CHECK(has(text, " rppd w=7 l=12\n"));
 }
 
 TEST_CASE("A hierarchical scale-mode resistor writes %g w and l with magic-compat OFF",
           "[cap:netlist-spice-devices][req:Resistor lines]") {
   DiodeCase c{false};
   REQUIRE(c.run("ext2spice scale on").ok());
+  REQUIRE(c.run("ext2spice resistor tee on").ok());
   const std::string text = c.netlist("on", "scaled");
   INFO(text);
-  CHECK(has(text, " rppd w=3.5 l=6.25\n"));
+  CHECK(has(text, " rppd w=7 l=12.5\n"));
 }

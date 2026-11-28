@@ -80,8 +80,8 @@ TEST_CASE("Only the first instance of a cell writes its terminal attribute area 
   SharedCase c{true};
   const std::string text = c.netlist();
   INFO(text);
-  CHECK(count(text, "as=0.01p ps=0.25u") == 1);
-  CHECK(count(text, "ad=0.005p pd=0.15u") == 1);
+  CHECK(count(text, "as=10f ps=0.25u") == 1);
+  CHECK(count(text, "ad=5f pd=0.15u") == 1);
   // The second instance: its nodes' values, each node and class once.
   CHECK(count(text, "as=0.2351p ps=2.16u") == 1);
   CHECK(count(text, "ad=0.15745p pd=1.175u") == 1);
@@ -92,7 +92,7 @@ TEST_CASE("Every instance of a cell writes its terminal attribute area and perim
   SharedCase c{false};
   const std::string text = c.netlist();
   INFO(text);
-  CHECK(count(text, "as=0.01p ps=0.25u") == 2);
-  CHECK(count(text, "ad=0.005p pd=0.15u") == 2);
+  CHECK(count(text, "as=10f ps=0.25u") == 2);
+  CHECK(count(text, "ad=5f pd=0.15u") == 2);
   CHECK(count(text, "0.2351p") == 0);
 }
