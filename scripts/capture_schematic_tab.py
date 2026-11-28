@@ -55,6 +55,10 @@ PARK = "move 26,700"  # the pointer rests on the empty foot of the tool rail: no
 
 # A resistor whose value takes 4 s of Tcl when netlisted, so the netlist run
 # lasts past kLongRunning (2 s) and the netlist bar shows the Interrupt card.
+# The value holds no brace: an unescaped `}` ends the property string
+# (schematic-file-format "Brace strings"), which cut the round-8 busy loop
+# short (CI run 46157889301: "netlist done in 8 ms, no card"). Tcl's `after`
+# sleeps under the run's progress hook, so the bar repaints meanwhile.
 SLOW_SCHEMATIC = """v {xschem version=3.4.8RC file_version=1.3
 * SPDX-License-Identifier: Apache-2.0
 * Copyright 2026 The Hefesto Authors
@@ -68,7 +72,7 @@ E {}
 N 0 -60 0 -30 {}
 N 0 30 0 60 {}
 C {devices/res.sym} 0 0 0 0 {name=R1
-value="tcleval([set e [expr {[clock milliseconds] + 4000}]; while {[clock milliseconds] < $e} {}]10k)"
+value="tcleval([after 4000]10k)"
 m=1}
 C {devices/gnd.sym} 0 60 0 0 {name=l1 lab=GND}
 C {lab_pin.sym} 0 -60 0 0 {name=p1 sig_type=std_logic lab=A}
