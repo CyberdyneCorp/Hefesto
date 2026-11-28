@@ -100,6 +100,10 @@ REPLAYED: set[str] = {
     # R6 GOLDEN (task 17.2): the audit rows captured in golden-capture run 46042135280. NL-FLAT-20 with the
     # empty line EFArgs prints before the common usage when the tool's parser rejects a flag (R6 integration).
     *extract_cases.AUDIT_IDS, "NL-FLAT-19", "NL-FLAT-20",
+    # R7 integration (task 17.4): the PDK cases with the micron conversion on the lambda grid, the flood-order
+    # substrate sums (EXTCAP) and the netlisters' style units and hierarchical values (SPICE, SIM).
+    "EXTRACT-PDK-gf180mcu_fd_sc_mcu7t5v0", "EXTRACT-PDK-sg13g2_stdcell",
+    *(f"NETLIST-PDK-{lib}" for lib in PDK_LIBS),
 }
 AUDIT_ROWS = (*extract_cases.AUDIT_IDS, "NL-FLAT-19", "NL-FLAT-20")  # task 17.2
 
@@ -131,14 +135,16 @@ PROBEC_UNINIT_WIDTH = (
     "sky130_fd_sc_hd__probec_p_8: Magic's resistor branch writes an uninitialised width for the two "
     "res_generic_m5 devices that have no boundary estimate (extract/ExtBasic.c:2988-3060; -1123705434 in the "
     "capture, -1406616154 in another run); Hefesto writes 0 (Q-EXTRACT-36 (h), fix in both modes). The "
-    "ext-devres-uninit-width mask hides Magic's value, so Hefesto's 0 differs in that file only. The NETLIST-PDK "
-    "case reads Magic's captured .ext, so its netlists need no deviation")
+    "ext-devres-uninit-width mask hides Magic's value, so Hefesto's 0 differs in that file, and Hefesto reports "
+    "each as 'Resistor has zero width' (stdout 'sky130_fd_sc_hd__probec_p_8: 2 warnings', stderr 'Total of 33 "
+    "warnings.' against 31). The NETLIST-PDK case reads Magic's captured .ext, so its netlists need no deviation")
 
 # Deferred cases that already carry an approved deviation for some outputs (task 17.7). Until the case enters
 # REPLAYED the entry keeps the deferral for every other output (``deferred_outputs``), so at the M7 exit
 # (``replay.py --milestone M7``) only the decided outputs stay covered; once replayed it is a plain decided entry.
 DECIDED_ONCE_REPLAYED: dict[str, tuple[list[str], str]] = {
-    "EXTRACT-PDK-sky130_fd_sc_hd": (["collected/ext/sky130_fd_sc_hd__probec_p_8.ext"], PROBEC_UNINIT_WIDTH),
+    "EXTRACT-PDK-sky130_fd_sc_hd": (["collected/ext/sky130_fd_sc_hd__probec_p_8.ext", "stdout.txt", "stderr.txt"],
+                                    PROBEC_UNINIT_WIDTH),
 }
 
 # Cases whose expected/ is hand-derived instead of captured, with the approved decision that allows it
@@ -215,7 +221,7 @@ def _deferred_decided_entry(case_id: str, outputs: list[str], why: str) -> str:
     rest = output_names(case_id)
     table = ", ".join(f'"{name}" = "{MILESTONE}"' for name in rest)
     return (f'[{case_id}]\ndecisions = {casegen._toml_list(DECISIONS[case_id])}\ndeferred = "{MILESTONE}"\n'
-            f'deferred_outputs = {{ {table} }}\n{_outputs_line(rest + outputs)}'
+            f'deferred_outputs = {{ {table} }}\n{_outputs_line(rest + [o for o in outputs if o not in rest])}'
             f'reason = "{deferral_reason(case_id)}. Approved deviation: {why}"\n')
 
 
