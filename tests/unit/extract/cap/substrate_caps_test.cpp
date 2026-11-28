@@ -147,11 +147,12 @@ TEST_CASE("node capacitance is summed in extNodeAreaFunc's flood order, not plan
   // its space-facing sides top, left, bottom, right). Plane order (T, L, R)
   // rounds differently with these values. In the PDK cases this is the
   // near-zero residue of a shielded node: sky130 a221o_1 a_109_297# is 0 in
-  // Magic's order and 1.86517e-14 in plane order.
+  // Magic's order and 1.86517e-14 in plane order. The order is the one
+  // RegionFinder's node pass records (node_tiles()), not a second flood.
   Layout l(style(" areacap metal1 0.01\n perimc metal1 space 0.03\n"));
   paint_pi(l);
-  const auto r = l.extract_all();
-  REQUIRE(r.nodes.size() == 1);
+  const auto nodes = l.substrate_caps_from_finder();
+  REQUIRE(nodes.size() == 1);
   const auto& tables = l.style().caps.tables;
   const double ca = tables.area[l.type("metal1")];
   const double cp = tables.perimeter.at({l.type("metal1"), hefesto::tech::kSpace});
@@ -162,14 +163,16 @@ TEST_CASE("node capacitance is summed in extNodeAreaFunc's flood order, not plan
                                           100 * ca, 10 * cp, 10 * cp, 10 * cp,           // L
                                           150 * ca, 10 * cp, 15 * cp, 10 * cp});         // R
   REQUIRE(magic != plane_order);  // the layout tells the two orders apart
-  CHECK(r.nodes[0].substrate_cap == magic);
+  CHECK(nodes[0].substrate_cap == magic);
+  // Without the recorded order (the stand-in finder) the sum is plane order.
+  CHECK(l.extract_all().nodes[0].substrate_cap == plane_order);
 }
 
-TEST_CASE("every tile of a node is summed once, also with more than one seed",
+TEST_CASE("without the node pass's order every tile of a node is summed once, connected or not",
           "[cap:extract-capacitance][req:Area capacitance to substrate]") {
   // The Π and a lone rectangle given to the same node (as the substrate
-  // node is, from all its tiles at once): the flood from the first seed
-  // does not reach the rectangle, a later seed does.
+  // node is, from all its tiles at once): the plane-order fallback adds
+  // the tiles the node lookup gives the node, connected or not.
   Layout l(style(" areacap metal1 1\n resist metal1 10\n"));
   paint_pi(l);
   l.paint("metal1", {50, 0, 54, 4});

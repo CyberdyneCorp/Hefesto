@@ -34,6 +34,7 @@ Context::Context(const CapInputs& in, NodeRegionList* nodes, CouplingTable* tabl
   }
   halo_ = in.side_halo.value_or(style_->side_halo);
   plane_end_ = std::min(cell_->plane_count(), tech_->plane_count());
+  residues_ = extract::detail::ResidueTable(tech_, plane_end_);
   if (!node_of_) {
     const db::CellDef* cell = cell_;
     const std::size_t count = node_count;
@@ -54,29 +55,8 @@ Node Context::node(tech::PlaneId plane, const db::TileView& tile, bool right_sid
   return node_of_(plane, tile, right_side);
 }
 
-namespace {
-
-constexpr tech::TileType kNoResidue = 0xFFFF;  // not looked up yet
-
-}  // namespace
-
 tech::TileType Context::residue(tech::TileType type, tech::PlaneId plane) const {
-  if (!tech_->is_contact(type)) {
-    return type;
-  }
-  if (type >= tech::kMaxTileTypes || plane >= plane_end_) {
-    return tech_->residue_on(type, plane);
-  }
-  // Technology::residue_on searches the contact's residues on every call;
-  // the capacitance passes ask for the same few pairs millions of times.
-  if (residues_.empty()) {
-    residues_.assign(tech::kMaxTileTypes * plane_end_, kNoResidue);
-  }
-  tech::TileType& slot = residues_[(type * plane_end_) + plane];
-  if (slot == kNoResidue) {
-    slot = tech_->residue_on(type, plane);
-  }
-  return slot;
+  return residues_.get(type, plane);
 }
 
 std::int32_t Context::plane_order(tech::PlaneId plane) const {

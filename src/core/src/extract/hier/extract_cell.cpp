@@ -218,7 +218,9 @@ SubstrateName substrate_naming(const ExtractContext& ctx, const Basic& b, std::o
 diag::Status find_nodes(ExtractContext& ctx, const db::CellDef& cell, Basic& b, CellResult& result) {
   b.finder = RegionFinder(*ctx.technology);
   b.finder.keep_clients = true;
-  auto found = b.finder.find_nodes(cell, *ctx.style, node_pass_options(ctx, cell));
+  NodePassOptions options = node_pass_options(ctx, cell);
+  options.record_tiles = true;  // substrate_caps sums each node in visit order
+  auto found = b.finder.find_nodes(cell, *ctx.style, options);
   if (!found.ok()) {
     return found.error();
   }
@@ -248,6 +250,7 @@ CapInputs cap_inputs(const ExtractContext& ctx, const db::CellDef& cell, const B
   in.technology = ctx.technology;
   in.options = &ctx.options;
   in.node_of = region_node_lookup(b.finder, cell, b.nodes.size());
+  in.node_tiles = b.finder.node_tiles();
   return in;
 }
 

@@ -22,6 +22,7 @@
 #include "hefesto/diag/outcome.hpp"
 #include "hefesto/extract/cap/caps.hpp"
 #include "hefesto/util/function_ref.hpp"
+#include "extract/residue_table.hpp"
 
 namespace hefesto::extract::cap {
 
@@ -105,9 +106,8 @@ class Context {
   NodeRegionList* nodes_ = nullptr;
   CouplingTable* table_ = nullptr;
   bool valid_ = false;
-  // residue() of a contact per (type, plane), filled on first use (kNoResidue
-  // until then); empty until the first contact is looked up.
-  mutable std::vector<tech::TileType> residues_;
+  // residue() of a contact per (type, plane), filled on first use.
+  mutable extract::detail::ResidueTable residues_;
 };
 
 // --- Tile sides (tiles/tile.h split macros) ---
@@ -158,10 +158,6 @@ struct CornerPair {
 /// EXTRACT-CAP-002: an entry point called without a cell, a style or a
 /// technology.
 [[nodiscard]] diag::Status missing_inputs(std::string_view what);
-
-/// The tiles of each node (indexed by node) in extNodeAreaFunc's visit
-/// order (flood_order.cpp); every tile with a node appears exactly once.
-[[nodiscard]] std::vector<std::vector<NodeTile>> flood_order(const Context& ctx, std::size_t node_count);
 
 /// The edge pass (extBasicCouple and its walks) of one plane.
 void couple_plane(const Context& ctx, tech::PlaneId plane, const Kinds& kinds);

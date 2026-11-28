@@ -26,6 +26,7 @@
 #include "hefesto/extract/node/regions.hpp"
 #include "hefesto/extract/tech/style.hpp"
 #include "hefesto/tech/technology.hpp"
+#include "extract/residue_table.hpp"
 
 namespace hefesto::extract {
 
@@ -102,38 +103,6 @@ void set_node_num(NodeRegion& reg, bool& has_reference, const Item& it, tech::Ti
     reg.right_side = right;
   }
 }
-
-/// The residue of a contact type on a plane (DBPlaneToResidue), memoised
-/// for one node pass: Technology::residue_on searches the contact's
-/// residues on every call, and the pass asks for every tile and edge.
-class ResidueCache {
- public:
-  ResidueCache(const tech::Technology* technology, std::size_t plane_count)
-      : technology_(technology), planes_(plane_count) {}
-
-  [[nodiscard]] tech::TileType get(tech::TileType type, tech::PlaneId plane) {
-    if (technology_ == nullptr || !technology_->is_contact(type)) {
-      return type;
-    }
-    if (type >= tech::kMaxTileTypes || plane >= planes_) {
-      return technology_->residue_on(type, plane);
-    }
-    const std::size_t key = static_cast<std::size_t>(plane) * tech::kMaxTileTypes + type;
-    if (table_.empty()) {
-      table_.assign(planes_ * tech::kMaxTileTypes, kUnknown);
-    }
-    if (table_[key] == kUnknown) {
-      table_[key] = technology_->residue_on(type, plane);
-    }
-    return table_[key];
-  }
-
- private:
-  static constexpr tech::TileType kUnknown = 0xFFFFU;  // no type code reaches it (kMaxTileTypes)
-  const tech::Technology* technology_;
-  std::size_t planes_;
-  std::vector<tech::TileType> table_;
-};
 
 /// GEOCLIP of an edge segment, then its length (0 for EDGENULL).
 std::int64_t segment_length(db::Rect r, const std::optional<db::Rect>& clip) {
@@ -418,11 +387,15 @@ class GenericSink final : public TileSink {
 /// extNodeAreaFunc's per-class area and perimeter.
 class NodeSink final : public TileSink {
  public:
-  NodeSink(NodeRegion& reg, const ExtStyle& style, ResidueCache& residues, const std::optional<db::Rect>& clip)
-      : reg_(reg), style_(style), residues_(residues), clip_(clip), area_(style.resist_classes.size()) {}
+  NodeSink(NodeRegion& reg, const ExtStyle& style, detail::ResidueTable& residues, const std::optional<db::Rect>& clip,
+           std::vector<NodeTile>* tiles)
+      : reg_(reg), style_(style), residues_(residues), clip_(clip), tiles_(tiles), area_(style.resist_classes.size()) {}
 
   void tile(const Item& it, tech::TileType type) override {
     set_node_num(reg_, has_reference_, it, type);
+    if (tiles_ != nullptr && type != tech::kSpace) {
+      tiles_->push_back(NodeTile{it.plane, it.view, it.right});
+    }
     const tech::TileType residue = residue_of(type, it.plane);
     const std::int32_t cls = style_.resist_class[residue];
     if (cls >= 0 && static_cast<std::size_t>(cls) < area_.size()) {
@@ -481,8 +454,9 @@ class NodeSink final : public TileSink {
 
   NodeRegion& reg_;
   const ExtStyle& style_;
-  ResidueCache& residues_;
+  detail::ResidueTable& residues_;
   const std::optional<db::Rect>& clip_;
+  std::vector<NodeTile>* tiles_;  // record_tiles: the region's tiles in visit order
   std::vector<ClassArea> area_;
   bool has_reference_ = false;
 };
@@ -567,7 +541,11 @@ class NodePassRun {
   /// extNodeAreaFunc from `seeds` (one region).
   void flood_region(const std::vector<Item>& seeds) {
     found_.emplace_back();
-    NodeSink sink(found_.back(), style_, residues_, options_.clip);
+    std::vector<NodeTile>* tiles = nullptr;
+    if (options_.record_tiles) {
+      tiles = &tiles_.emplace_back();
+    }
+    NodeSink sink(found_.back(), style_, residues_, options_.clip, tiles);
     for (const Item& seed : seeds) {
       pass_.push(seed);
     }
@@ -598,6 +576,9 @@ class NodePassRun {
       subs.reference = {db::kMinusInfinity + 3, db::kMinusInfinity + 3};
       subs.classes.resize(style_.resist_classes.size());
       found_.push_back(std::move(subs));
+      if (options_.record_tiles) {
+        tiles_.emplace_back();
+      }
       pass_.mark_substrate(pass_.next_region());
     }
   }
@@ -618,14 +599,16 @@ class NodePassRun {
   }
 
   [[nodiscard]] std::vector<NodeRegion>&& take() { return std::move(found_); }
+  [[nodiscard]] std::vector<std::vector<NodeTile>>&& take_tiles() { return std::move(tiles_); }
 
  private:
   RegionPass& pass_;
   const db::CellDef& cell_;
   const ExtStyle& style_;
   const NodePassOptions& options_;
-  ResidueCache residues_;
+  detail::ResidueTable residues_;
   std::vector<NodeRegion> found_;
+  std::vector<std::vector<NodeTile>> tiles_;  // parallel to found_ with record_tiles
 };
 
 }  // namespace
@@ -641,6 +624,7 @@ diag::Outcome<NodeRegionList> RegionFinder::find_nodes(const db::CellDef& cell, 
   if (!options.substrate_only) {
     run.scan();
   }
+  node_tiles_ = run.take_tiles();
   clients_live_ = keep_clients;
   if (!keep_clients) {
     reset_marked(cell);

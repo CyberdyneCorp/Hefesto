@@ -214,6 +214,42 @@ TEST_CASE("Substrate seeds make the first region and a tile-less substrate is a 
   CHECK(found.value().back().type == tech::kSpace);
 }
 
+// The visit order EXTCAP sums node capacitance in (extNodeAreaFunc's stack
+// flood): the scan seeds the Π at its bar T; T's bottom side pushes the
+// legs L then R, and the stack pops R first.
+TEST_CASE("record_tiles keeps each region's tiles in the node pass's visit order",
+          "[cap:extract-nodes-and-labels][req:Node connectivity]") {
+  const auto t = case_tech("EX-019");
+  const extract::ExtStyle style = first_style(*t);
+  auto cell = new_cell(*t);
+  paint(*cell, *t, "metal1", {0, 10, 35, 20});
+  paint(*cell, *t, "metal1", {0, 0, 10, 10});
+  paint(*cell, *t, "metal1", {20, 0, 35, 10});
+  paint(*cell, *t, "metal1", {50, 0, 54, 4});
+  const tech::PlaneId well = t->find_plane("well").id.value();
+  extract::NodePassOptions options;
+  options.record_tiles = true;
+  options.substrate_without_tiles = well;
+  extract::RegionFinder finder(*t);
+  auto found = finder.find_nodes(*cell, style, options);
+  REQUIRE(found.ok());
+  REQUIRE(found.value().size() == 3);
+  const auto& tiles = finder.node_tiles();
+  REQUIRE(tiles.size() == 3);  // one entry per region, in discovery order
+  CHECK(tiles[0].empty());     // the tile-less substrate
+  std::vector<db::Rect> pi;
+  for (const extract::NodeTile& tile : tiles[1]) {
+    pi.push_back(tile.tile.area);
+  }
+  CHECK(pi == std::vector<db::Rect>{{0, 10, 35, 20}, {20, 0, 35, 10}, {0, 0, 10, 10}});
+  REQUIRE(tiles[2].size() == 1);
+  CHECK(tiles[2][0].tile.area == db::Rect{50, 0, 54, 4});
+  // Without record_tiles nothing is kept.
+  found = finder.find_nodes(*cell, style, extract::NodePassOptions{});
+  REQUIRE(found.ok());
+  CHECK(finder.node_tiles().empty());
+}
+
 // Q-EXTRACT-36 (a), both modes: the diagonal (int)sqrt(w*w + h*h) of a
 // split tile adds to the class perimeter; Magic squares the sides in int,
 // which overflows past 46340 (undefined behaviour). Computed in 64 bits.

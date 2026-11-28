@@ -38,6 +38,7 @@
 #include <vector>
 
 #include "hefesto/db/geometry.hpp"
+#include "hefesto/db/plane.hpp"
 #include "hefesto/diag/outcome.hpp"
 #include "hefesto/tech/types.hpp"
 
@@ -47,8 +48,6 @@ class ExtStyle;
 
 namespace hefesto::db {
 class CellDef;
-class Plane;
-struct TileView;
 }  // namespace hefesto::db
 
 namespace hefesto::tech {
@@ -131,6 +130,14 @@ struct RegionSeed {
   bool right_side = false;  // the right side of a split tile
 };
 
+/// Added in M7 R7: one tile (side) of a node as the node pass visits it:
+/// the plane, the tile and, for a split tile, which side (TT_SIDE).
+struct NodeTile {
+  tech::PlaneId plane = 0;
+  db::TileView tile;
+  bool right_side = false;
+};
+
 /// Added in M7 R3: the inputs of find_nodes() besides the cell.
 struct NodePassOptions {
   /// extNodeClipArea: area and perimeter outside it are not counted.
@@ -152,6 +159,9 @@ struct NodePassOptions {
   /// slot is unvisited, as DBSrPaintClient does, so the second side of a
   /// split tile is never a seed; OFF also starts one at an unvisited side.
   bool magic_compat = true;
+  /// Added in M7 R7: keep each region's tiles in visit order
+  /// (RegionFinder::node_tiles()), for EXTCAP's substrate capacitance.
+  bool record_tiles = false;
 };
 
 class RegionFinder {
@@ -198,6 +208,14 @@ class RegionFinder {
   /// d - first_region()).
   [[nodiscard]] std::size_t first_region() const noexcept { return first_region_; }
 
+  /// Added in M7 R7: with NodePassOptions::record_tiles, the tiles of each
+  /// region of the last find_nodes() in the order extNodeAreaFunc visits
+  /// them (its stack flood), space sides left out; entry k is region
+  /// first_region() + k, so its NodeRegionList index is node_index(list
+  /// size, k). Empty otherwise. The views stay valid until the cell's
+  /// planes change.
+  [[nodiscard]] const std::vector<std::vector<NodeTile>>& node_tiles() const noexcept { return node_tiles_; }
+
   /// Added in M7 R3: one past the last discovery number handed out.
   [[nodiscard]] std::size_t region_count() const noexcept { return region_count_; }
 
@@ -221,6 +239,7 @@ class RegionFinder {
   std::size_t region_count_ = 0;
   bool clients_live_ = false;  // the slots of the last pass were kept
   db::Rect marked_;             // bounding box of the tiles whose slot a pass set (null: none)
+  std::vector<std::vector<NodeTile>> node_tiles_;  // record_tiles: each region's tiles, discovery order
 
   friend class RegionPass;
 };
