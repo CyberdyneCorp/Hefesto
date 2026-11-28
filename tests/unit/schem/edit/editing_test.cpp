@@ -471,7 +471,7 @@ TEST_CASE("Change value of two resistors: setprop selection, one undo step", kPr
     run(s, {"undo"});
     for (const auto& instance : active(s).instances) CHECK(prop(instance.props, "value") == "1k");
     run(s, {"setprop", "selection", "value"});  // no value: removed from all
-    for (const auto& instance : active(s).instances) CHECK(prop(instance.props, "value").empty());
+    for (const auto& instance : active(s).instances) CHECK(prop(instance.props, "value") == "<none>");
   }
 }
 

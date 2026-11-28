@@ -207,6 +207,9 @@ TEST_CASE("Copy and Paste on the schematic canvas use the platform's chord",
     const Point expected = f.viewport.to_schematic(CanvasPoint{150, 20});
     CHECK(at.paste_at->x == Approx(expected.x));
     CHECK(at.paste_at->y == Approx(expected.y));
+    // `xschem paste` with no point in the editor (Q-SCHEM-72) uses the same point.
+    CHECK(f.input.paste_point(f.viewport).x == Approx(expected.x));
+    CHECK(f.input.paste_point(f.viewport).y == Approx(expected.y));
 
     // Command-C is no copy off macOS; Ctrl-Shift-C is no copy either.
     CHECK_FALSE(f.send(key('C', kModSuper)).copy);

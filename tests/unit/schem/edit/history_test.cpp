@@ -196,7 +196,7 @@ TEST_CASE("descend keeps the parent's unsaved changes and refuses devices", kNav
 }
 
 // M8 round 8: descend took the instance's `schematic` value as written, so
-// `amp_@flavor.sch` named no file and the editor opened `amp.sch` while the
+// `amp_@flavor` named no file and the editor opened `amp.sch` while the
 // netlist wrote `amp_lvt.sch`.
 TEST_CASE("Descend follows the substituted schematic attribute", kNavigation) {
   for (const bool compat : {true, false}) {
@@ -206,11 +206,11 @@ TEST_CASE("Descend follows the substituted schematic attribute", kNavigation) {
     write_cell(s, "amp");
     write_cell(s, "amp_lvt");
     new_schematic(s);
-    run(s, {"place", "amp.sym", "0", "0", "-props", "name=x1 flavor=lvt schematic=amp_@flavor.sch"});
+    run(s, {"place", "amp.sym", "0", "0", "-props", "name=x1 flavor=lvt.sch schematic=amp_@flavor"});
     run(s, {"descend", "x1"});
     CHECK(active(s).path.filename() == "amp_lvt.sch");
     run(s, {"ascend"});
-    run(s, {"place", "amp.sym", "0", "400", "-props", "name=x3 flavor=hvt schematic=amp_@flavor.sch"});
+    run(s, {"place", "amp.sym", "0", "400", "-props", "name=x3 flavor=hvt.sch schematic=amp_@flavor"});
     run(s, {"descend", "x3"});
     CHECK(active(s).path.filename() == "amp.sch");  // names no file: the symbol's own schematic
   }

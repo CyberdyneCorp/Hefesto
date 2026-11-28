@@ -127,6 +127,7 @@ class SchematicView final : public cmd::CommandObserver {
   void interrupt();
   void copy_selection();
   void paste(schem::Point at);
+  void install_paste_hook();
   void tick_netlist();
   void place(std::size_t row);
   void edit_property(std::size_t row);

@@ -179,10 +179,12 @@ SchematicView::SchematicView(ScreenContext& ctx)
   root_.set_accessible_name("Schematic editor");
   breadcrumb_.set_top("No schematic open");
   ctx_.core.dispatcher().add_observer(*this);
+  install_paste_hook();
 }
 
 SchematicView::~SchematicView() {
   ctx_.core.dispatcher().remove_observer(*this);
+  ctx_.core.script_session().editor_hooks.paste_at_pointer = nullptr;
   alive_.reset();  // tasks posted by the worker see the view gone; resolver_ joins it
 }
 
@@ -580,6 +582,19 @@ void SchematicView::tick_netlist() {
 void SchematicView::copy_selection() {
   run(clipboard_.copy_command());  // the observer hands the result to the system clipboard
   clipboard_.end_copy();
+}
+
+// Q-SCHEM-72: `xschem paste` with no point pastes at the pointer. The paste
+// runs clipboard command lines, so it is queued to run after the current
+// command instead of re-entering the dispatcher from inside it.
+void SchematicView::install_paste_hook() {
+  ctx_.core.script_session().editor_hooks.paste_at_pointer = [alive = std::weak_ptr<bool>(alive_), this] {
+    if (alive.expired()) return false;
+    ui::post_task([alive, this] {
+      if (!alive.expired()) paste(input_.paste_point(viewport_));
+    });
+    return true;
+  };
 }
 
 void SchematicView::paste(schem::Point at) {
