@@ -42,10 +42,13 @@ bool opens_directly(std::string_view file) noexcept {
   return file.starts_with("/") || file.starts_with("./") || file.starts_with("../");
 }
 
-// Whether `file` is a file the read can open. With `found->load` the
-// candidate is read at once; a read that fails other than with "no such
-// file" falls back to the size query, so a file that exists but cannot be
-// read is still found (and then fails as unreadable).
+// Whether `file` is a candidate: anything that exists, as before the R7
+// loading probe. With `found->load` the candidate is read at once; a read
+// that fails other than with "no such file" falls back to the existence
+// test, so a path that exists but cannot be read (a directory, a FIFO, no
+// permission) is still found, ends the search and then fails as unreadable
+// ("Cannot read extract file"), rather than letting a later `-p` entry's
+// file stand in for it.
 bool probe(cell::LookupContext& ctx, const std::string& file, FoundFile* found) {
   if (found != nullptr && found->load) {
     auto text = ctx.fs.read_at_most(file, found->max_bytes);
@@ -58,12 +61,12 @@ bool probe(cell::LookupContext& ctx, const std::string& file, FoundFile* found) 
       return false;
     }
   }
-  const auto s = ctx.fs.size(file);
-  if (!s.ok()) {
+  if (!ctx.fs.exists(file)) {
     return false;
   }
   if (found != nullptr) {
-    found->size = s.value();
+    const auto s = ctx.fs.size(file);
+    found->size = s.ok() ? s.value() : 0;  // no size (a directory): read_file reports it unreadable
     found->text.reset();
   }
   return true;

@@ -9,8 +9,11 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
+#include <filesystem>
 #include <optional>
+#include <random>
 #include <string>
+#include <system_error>
 #include <vector>
 
 #include "ext_fixture.hpp"
@@ -363,4 +366,37 @@ TEST_CASE("parameters records report tokens without '='", "[cap:ext-flattening-r
   REQUIRE(f.read("top").ok());
   CHECK(f.texts("EXTFLAT-READ-002") ==
         Strings{"/w/top.ext, line 1: Bad parameter assignment \"w\" for device \"nfet\""});
+}
+
+// Regression (review of PR #143): the R7 loading probe went on to the next
+// `-p` entry when a candidate existed but could not be read, so a directory
+// `a/top.ext` let `b/top.ext` stand in for it. As before R7 (the exists()
+// test), the first existing candidate ends the search and fails as
+// unreadable. Compat-neutral: the lookup's error path.
+TEST_CASE("a directory named like the .ext file ends the -p search and is reported unreadable",
+          "[cap:ext-flattening-read][req:Locating and recursively reading .ext files]") {
+  namespace fs = std::filesystem;
+  struct Scratch {
+    fs::path root = fs::temp_directory_path() / ("hefesto-extdir-" + std::to_string(std::random_device{}()));
+    Scratch(const Scratch&) = delete;
+    Scratch& operator=(const Scratch&) = delete;
+    Scratch() = default;
+    ~Scratch() {
+      std::error_code ec;
+      fs::remove_all(root, ec);
+    }
+  } scratch;
+  fs::create_directories(scratch.root / "a" / "top.ext");
+  fs::create_directories(scratch.root / "b");
+  hefesto::platform::LocalFileSystem local;
+  REQUIRE(local.write_atomic(scratch.root / "b" / "top.ext", "timestamp 1\nnode a 0 0 0 0 m1\n").ok());
+  hefesto::cell::SearchPaths paths{{}, {}, {}};
+  hefesto::cell::PathVariables vars;
+  hefesto::diag::CollectingSink sink;
+  hefesto::cell::LookupContext ctx{local, paths, vars, sink};
+  extflat::ReadOptions options;
+  options.search_path = {(scratch.root / "a").string(), (scratch.root / "b").string()};
+  const auto n = extflat::read_flat(ctx, "top", options);
+  REQUIRE_FALSE(n.ok());
+  CHECK(n.error().text == "Cannot read extract file top.ext");
 }
