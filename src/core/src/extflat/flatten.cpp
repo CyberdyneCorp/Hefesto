@@ -751,6 +751,7 @@ FlatDevice Flattener::device_out(const HierContext& hc, const Def& def, const De
   out.model = dev.type;
   out.area = transform_rect(hc.trans, dev.rect);
   out.local_area = dev.rect;
+  out.terminals.reserve(dev.terms.size());
   for (const DevTerm& term : dev.terms) {
     out.terminals.push_back(terminal_out(hc.prefix, def, term.node, term.length, term.attrs));
   }
@@ -932,21 +933,65 @@ std::vector<FlatNode> Flattener::visit_nodes(bool hier) {
   return out;
 }
 
+// The rank of each of `names` in string order; equal names share a rank.
+std::vector<std::uint32_t> name_ranks(const std::vector<std::string>& names) {
+  std::vector<std::uint32_t> order(names.size());
+  for (std::uint32_t i = 0; i < order.size(); ++i) {
+    order[i] = i;
+  }
+  std::sort(order.begin(), order.end(), [&](std::uint32_t x, std::uint32_t y) { return names[x] < names[y]; });
+  std::vector<std::uint32_t> rank(names.size());
+  for (std::size_t i = 0; i < order.size(); ++i) {
+    const bool same = i > 0 && names[order[i]] == names[order[i - 1]];
+    rank[order[i]] = same ? rank[order[i - 1]] : static_cast<std::uint32_t>(i);
+  }
+  return rank;
+}
+
 // The coupling table in the deterministic order of Q-NETLIST-1: each pair
-// with the smaller name first, the pairs by name.
+// with the smaller name first, the pairs by name. Each node's name is
+// built and ranked once; the pairs sort by rank (equal names share one).
 std::vector<FlatCap> Flattener::visit_caps() const {
-  std::vector<FlatCap> out;
+  std::vector<std::uint32_t> nodes;
+  nodes.reserve(cap_table_.size() * 2);
+  for (const auto& entry : cap_table_) {
+    nodes.push_back(entry.first.first);
+    nodes.push_back(entry.first.second);
+  }
+  std::sort(nodes.begin(), nodes.end());
+  nodes.erase(std::unique(nodes.begin(), nodes.end()), nodes.end());
+  std::vector<std::string> names;
+  names.reserve(nodes.size());
+  for (const std::uint32_t node : nodes) {
+    names.push_back(name_to_string(flat_.name(flat_.node(node).head).key));
+  }
+  const std::vector<std::uint32_t> rank = name_ranks(names);
+  const auto slot = [&](std::uint32_t node) {
+    return static_cast<std::uint32_t>(std::lower_bound(nodes.begin(), nodes.end(), node) - nodes.begin());
+  };
+  struct Pair {
+    std::uint32_t a;
+    std::uint32_t b;
+    float cap;
+  };
+  std::vector<Pair> pairs;
+  pairs.reserve(cap_table_.size());
   for (const auto& [key, cap] : cap_table_) {
-    std::string a = name_to_string(flat_.name(flat_.node(key.first).head).key);
-    std::string b = name_to_string(flat_.name(flat_.node(key.second).head).key);
-    if (b < a) {
+    std::uint32_t a = slot(key.first);
+    std::uint32_t b = slot(key.second);
+    if (rank[b] < rank[a]) {
       std::swap(a, b);
     }
-    out.push_back(FlatCap{std::move(a), std::move(b), static_cast<double>(cap)});
+    pairs.push_back(Pair{a, b, cap});
   }
-  std::sort(out.begin(), out.end(), [](const FlatCap& x, const FlatCap& y) {
-    return x.a != y.a ? x.a < y.a : x.b < y.b;
+  std::sort(pairs.begin(), pairs.end(), [&](const Pair& x, const Pair& y) {
+    return rank[x.a] != rank[y.a] ? rank[x.a] < rank[y.a] : rank[x.b] < rank[y.b];
   });
+  std::vector<FlatCap> out;
+  out.reserve(pairs.size());
+  for (const Pair& p : pairs) {
+    out.push_back(FlatCap{names[p.a], names[p.b], static_cast<double>(p.cap)});
+  }
   return out;
 }
 

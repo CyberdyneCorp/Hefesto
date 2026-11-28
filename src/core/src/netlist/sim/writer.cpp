@@ -21,6 +21,7 @@
 #include <cstdio>
 #include <map>
 #include <set>
+#include <span>
 #include <utility>
 
 namespace hefesto::netlist::sim {
@@ -162,7 +163,7 @@ class Writer {
       }
     }
     for (const SimResist& resist : in_.resists) {
-      out_.sim += "r " + name(resist.a) + " " + name(resist.b) +
+      out_.sim += "r " + path_name(resist.a) + " " + path_name(resist.b) +
                   " " + fmt_g(static_cast<double>(resist.resistance) / 1000.) + "\n";
     }
     for (std::size_t i = 0; i < in_.nodes.size(); ++i) {
@@ -187,6 +188,17 @@ class Writer {
   bool merging() const { return set_.merge != SimMerge::none; }
 
   std::string name(const HierName& hier) { return extflat::name_to_sim(hier, flags_, compat_); }
+
+  // A `/`-separated flat name: the use path as it is, the leaf converted
+  // (name() of its components).
+  std::string path_name(const std::string& path) {
+    const std::size_t slash = path.rfind('/');
+    if (slash == std::string::npos) {
+      return extflat::name_to_sim(std::span<const std::string>{&path, 1}, flags_, compat_);
+    }
+    const std::string leaf = path.substr(slash + 1);
+    return path.substr(0, slash + 1) + extflat::name_to_sim(std::span<const std::string>{&leaf, 1}, flags_, compat_);
+  }
 
   std::string node_name(std::size_t node) { return name(in_.nodes[node].names.front().name); }
 
@@ -516,7 +528,7 @@ class Writer {
     if (c <= static_cast<double>(opt_.cap_threshold)) {
       return;
     }
-    out_.sim += "C " + name(cap.a) + " " + name(cap.b) + " " + fmt_1f(c) + "\n";
+    out_.sim += "C " + path_name(cap.a) + " " + path_name(cap.b) + " " + fmt_1f(c) + "\n";
   }
 
   void node_lines(std::size_t index) {

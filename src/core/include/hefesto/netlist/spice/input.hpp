@@ -177,7 +177,9 @@ void add_type_name(SpiceInput& input, const std::string& type);
 void apply_device_info(SpiceInput& input, std::span<const extract::DeviceInfo> table);
 
 /// The writer's input from a flattened netlist: nodes, devices, couplings
-/// and resistors in the netlist's visit orders.
-[[nodiscard]] SpiceInput from_netlist(const extflat::Netlist& netlist, std::string_view cell);
+/// and resistors in the netlist's visit orders. The netlist is taken by
+/// value: a caller done with it moves it in, and its devices, couplings
+/// and resistors move instead of being copied.
+[[nodiscard]] SpiceInput from_netlist(extflat::Netlist netlist, std::string_view cell);
 
 }  // namespace hefesto::netlist::spice

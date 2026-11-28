@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <string>
 #include <unordered_map>
+#include <utility>
 
 #include "hefesto/netlist/sim/writer.hpp"
 
@@ -133,7 +134,7 @@ SimDevice device_of(const extflat::FlatDevice& flat, const NodeIndex& index) {
 
 }  // namespace
 
-SimInput from_netlist(const extflat::Netlist& netlist) {
+SimInput from_netlist(extflat::Netlist netlist) {
   SimInput input;
   netlist_values(netlist, input);
   NodeIndex index;
@@ -146,10 +147,15 @@ SimInput from_netlist(const extflat::Netlist& netlist) {
     }
   });
   netlist.visit_devices([&](const extflat::FlatDevice& flat) { input.devices.push_back(device_of(flat, index)); });
-  netlist.visit_caps([&](const extflat::FlatCap& cap) { input.caps.push_back(SimCap{split(cap.a), split(cap.b), cap.cap}); });
-  netlist.visit_resists([&](const extflat::FlatResist& resist) {
-    input.resists.push_back(SimResist{split(resist.a), split(resist.b), static_cast<float>(resist.resistance)});
-  });
+  input.caps.reserve(netlist.caps.size());
+  for (extflat::FlatCap& cap : netlist.caps) {
+    input.caps.push_back(SimCap{std::move(cap.a), std::move(cap.b), cap.cap});
+  }
+  input.resists.reserve(netlist.resists.size());
+  for (extflat::FlatResist& resist : netlist.resists) {
+    input.resists.push_back(
+        SimResist{std::move(resist.a), std::move(resist.b), static_cast<float>(resist.resistance)});
+  }
   return input;
 }
 

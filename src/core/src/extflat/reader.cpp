@@ -7,6 +7,7 @@
 #include "reader.hpp"
 
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <span>
 #include <string>
@@ -14,6 +15,7 @@
 #include <vector>
 
 #include "build.hpp"
+#include "hefesto/diag/codes.hpp"
 #include "text.hpp"
 
 namespace hefesto::extflat::detail {
@@ -40,15 +42,29 @@ bool opens_directly(std::string_view file) noexcept {
   return file.starts_with("/") || file.starts_with("./") || file.starts_with("../");
 }
 
-// Whether `file` is a file the read can open, with its size in `size`
-// (the size the read checks against ReadLimits::max_file_bytes, asked once).
-bool probe(cell::LookupContext& ctx, const std::string& file, std::uint64_t* size) {
+// Whether `file` is a file the read can open. With `found->load` the
+// candidate is read at once; a read that fails other than with "no such
+// file" falls back to the size query, so a file that exists but cannot be
+// read is still found (and then fails as unreadable).
+bool probe(cell::LookupContext& ctx, const std::string& file, FoundFile* found) {
+  if (found != nullptr && found->load) {
+    auto text = ctx.fs.read_at_most(file, found->max_bytes);
+    if (text.ok()) {
+      found->size = text.value().size();
+      found->text = std::move(text).value();
+      return true;
+    }
+    if (text.error().code == diag::codes::kPlatformNotFound) {
+      return false;
+    }
+  }
   const auto s = ctx.fs.size(file);
   if (!s.ok()) {
     return false;
   }
-  if (size != nullptr) {
-    *size = s.value();
+  if (found != nullptr) {
+    found->size = s.value();
+    found->text.reset();
   }
   return true;
 }
@@ -56,13 +72,13 @@ bool probe(cell::LookupContext& ctx, const std::string& file, std::uint64_t* siz
 // PaOpen without the library path: `file` itself when it is a path, else
 // the first `<dir>/<file>` of `path` that exists.
 std::optional<std::string> search(cell::LookupContext& ctx, const std::string& file,
-                                  const std::vector<std::string>& path, std::uint64_t* size) {
+                                  const std::vector<std::string>& path, FoundFile* found) {
   if (opens_directly(file)) {
-    return probe(ctx, file, size) ? std::optional{file} : std::nullopt;
+    return probe(ctx, file, found) ? std::optional{file} : std::nullopt;
   }
   if (file.starts_with("~") || file.starts_with("$")) {
     const auto expanded = cell::expand_entry(file, ctx.vars);
-    return expanded && probe(ctx, *expanded, size) ? expanded : std::nullopt;
+    return expanded && probe(ctx, *expanded, found) ? expanded : std::nullopt;
   }
   for (const std::string& entry : path) {
     const auto dir = cell::expand_entry(entry, ctx.vars);
@@ -70,7 +86,7 @@ std::optional<std::string> search(cell::LookupContext& ctx, const std::string& f
       continue;
     }
     std::string candidate = dir->empty() ? file : *dir + "/" + file;
-    if (probe(ctx, candidate, size)) {
+    if (probe(ctx, candidate, found)) {
       return candidate;
     }
   }
@@ -470,21 +486,30 @@ std::vector<std::uint32_t> children_of(const Def& def) {
   return out;
 }
 
+// The probe of a read: load the candidate, one byte past the file limit.
+FoundFile loading_probe(const ReadState& st) {
+  FoundFile found;
+  found.load = true;
+  const std::uint64_t limit = st.options.limits.max_file_bytes;
+  found.max_bytes = limit >= SIZE_MAX ? SIZE_MAX : static_cast<std::size_t>(limit) + 1;
+  return found;
+}
+
 // Reads one found file into `reader`; false (with the failure noted) when
 // it cannot be read.
-bool read_file(ReadState& st, cell::LookupContext& ctx, FileReader& reader, const std::string& path,
-               std::string_view name, std::uint64_t size) {
-  if (size > st.options.limits.max_file_bytes) {
+bool read_file(ReadState& st, FileReader& reader, const std::string& path, std::string_view name,
+               FoundFile& found) {
+  if (found.size > st.options.limits.max_file_bytes) {
     st.fail(codes::kLimit, path + ": file larger than " + std::to_string(st.options.limits.max_file_bytes) + " bytes");
     return false;
   }
-  const auto text = ctx.fs.read(path);
-  if (!text.ok()) {
+  if (!found.text) {
     st.note_failure(cannot_read(name));
     return false;
   }
   st.file = path;
-  reader.read(text.value());
+  reader.read(*found.text);
+  found.text.reset();
   return true;
 }
 
@@ -492,11 +517,11 @@ bool read_file(ReadState& st, cell::LookupContext& ctx, FileReader& reader, cons
 // loop again), then the deferred equivs.
 void read_overlay(ReadState& st, cell::LookupContext& ctx, FileReader& reader, const Def& def) {
   if (st.options.resist_overlay && !st.fatal) {
-    std::uint64_t size = 0;
-    if (const auto overlay = find_ext_file(st.options, ctx, def.name, ".res.ext", &size)) {
+    FoundFile found = loading_probe(st);
+    if (const auto overlay = find_ext_file(st.options, ctx, def.name, ".res.ext", &found)) {
       st.res_names.emplace();
       st.reading_overlay = true;
-      (void)read_file(st, ctx, reader, *overlay, def.name, size);
+      (void)read_file(st, reader, *overlay, def.name, found);
       st.reading_overlay = false;
     }
   }
@@ -510,14 +535,14 @@ DefRead read_def(ReadState& st, cell::LookupContext& ctx, std::uint32_t id, bool
   Def& def = st.defs.at(id);
   def.available = true;
   def.graph.set_compat_attrs(st.magic_compat());
-  std::uint64_t size = 0;
-  const auto path = find_ext_file(st.options, ctx, def.name, ".ext", &size);
+  FoundFile found = loading_probe(st);
+  const auto path = find_ext_file(st.options, ctx, def.name, ".ext", &found);
   if (!path) {
     st.note_failure(cannot_read(def.name));
     return result;
   }
   FileReader reader{st, def, dosubckt, toplevel};
-  if (!read_file(st, ctx, reader, *path, def.name, size)) {
+  if (!read_file(st, reader, *path, def.name, found)) {
     return result;
   }
   result.found = true;
@@ -560,23 +585,23 @@ bool read_next_child(ReadState& st, cell::LookupContext& ctx, std::vector<Frame>
 // efReadDef's three places: the -p path, the loaded cell's directory, and
 // the cell search path when no -p path was given.
 std::optional<std::string> find_ext_file(const ReadOptions& options, cell::LookupContext& ctx, std::string_view name,
-                                         std::string_view suffix, std::uint64_t* size) {
+                                         std::string_view suffix, FoundFile* found) {
   const std::string file = std::string{name} + std::string{suffix};
   const auto& p = options.search_path;
   if (!p.empty()) {
-    if (auto found = search(ctx, file, p, size)) {
-      return found;
+    if (auto hit = search(ctx, file, p, found)) {
+      return hit;
     }
   }
   if (options.cell_directory) {
     if (const auto dir = options.cell_directory(name)) {
-      if (auto found = search(ctx, file, {*dir}, size)) {
-        return found;
+      if (auto hit = search(ctx, file, {*dir}, found)) {
+        return hit;
       }
     }
   }
   if (p.empty()) {
-    return search(ctx, file, ctx.paths.path, size);
+    return search(ctx, file, ctx.paths.path, found);
   }
   return std::nullopt;
 }

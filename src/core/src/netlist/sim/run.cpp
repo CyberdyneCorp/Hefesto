@@ -34,6 +34,7 @@
 #include <sstream>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "hefesto/app/settings_layers.hpp"
@@ -332,7 +333,7 @@ SimSource default_source(editor::EditorState& editor, platform::FileSystem& fs, 
     if (!netlist.ok()) {
       return netlist.error();
     }
-    return from_netlist(netlist.value());
+    return from_netlist(std::move(netlist).value());
   };
 }
 

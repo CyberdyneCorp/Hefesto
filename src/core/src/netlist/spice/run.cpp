@@ -21,6 +21,7 @@
 #include <iterator>
 #include <limits>
 #include <strings.h>
+#include <utility>
 
 #include "netlist/spice/run_impl.hpp"
 #include "netlist/spice/style_units.hpp"
@@ -311,7 +312,7 @@ diag::Outcome<SpiceInput> read_input(editor::EditorState& editor, std::string_vi
   if (!netlist.ok()) {
     return netlist.error();
   }
-  SpiceInput input = from_netlist(netlist.value(), cell);
+  SpiceInput input = from_netlist(std::move(netlist).value(), cell);
   apply_style(input, editor);
   return input;
 }
