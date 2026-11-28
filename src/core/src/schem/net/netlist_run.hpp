@@ -160,7 +160,9 @@ class NetlistRun {
   void collect_device_model(const Level& level, const Placed& instance);
   std::string substitute_parents(std::string_view text, const Parents& parents);
   std::string attribute(const Placed& instance, std::string_view key) const;
-  std::string evaluate_value(const std::string& value, const Placed& instance) const;
+  /// A `tcleval(...)` value evaluated for `instance` (others as they are);
+  /// its trailing line feeds are removed unless `keep_trailing_lf`.
+  std::string evaluate_value(const std::string& value, const Placed& instance, bool keep_trailing_lf = false) const;
   bool pininfo(const Level& level) const;
   void check_instance(const Level& level, const Placed& instance);
   void emit(std::string text, std::string prefix = {}, bool user_code = false);

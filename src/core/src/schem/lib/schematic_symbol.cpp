@@ -20,10 +20,12 @@
 #include "hefesto/schem/lib/schematic_symbol.hpp"
 
 #include <algorithm>
+#include <array>
 #include <deque>
 #include <iterator>
 #include <map>
 #include <set>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -51,12 +53,86 @@ bool kept_text(const TextRecord& text) {
   return !ignored(text.props) && !floater_info(text).floater;
 }
 
+// "Texts of nested levels": the value of `key` for a text placed by the
+// last of `chain`, looked up in its property string and then, as a key, in
+// each enclosing instance's up to level 1 (a non-empty value replaces it).
+// Symbol templates are not searched; an empty value is no value.
+std::optional<std::string> nested_value(std::string_view key, std::span<const InstanceRecord* const> chain) {
+  auto value = get_token(chain.back()->props, key);
+  if (!value || value->empty()) return std::nullopt;
+  for (std::size_t i = chain.size() - 1; i-- > 0;) {
+    auto up = get_token(chain[i]->props, *value);
+    if (up && !up->empty()) value = std::move(up);
+  }
+  return value;
+}
+
+// The reference without folder and extension: `@symname` of a level.
+std::string cell_name(std::string_view reference) {
+  if (const std::size_t slash = reference.rfind('/'); slash != std::string_view::npos) {
+    reference.remove_prefix(slash + 1);
+  }
+  const std::size_t dot = reference.rfind('.');
+  return std::string{dot == std::string_view::npos ? reference : reference.substr(0, dot)};
+}
+
+// `@path`: the names of the instances enclosing the one that placed the
+// text, each followed by `.`.
+std::string nested_path(std::span<const InstanceRecord* const> chain) {
+  std::string path;
+  for (std::size_t i = 0; i + 1 < chain.size(); ++i) path += get_token(chain[i]->props, "name").value_or("") + '.';
+  return path;
+}
+
+std::string translate_token(std::string_view token, std::span<const InstanceRecord* const> chain) {
+  if (token.starts_with("@@") || token.starts_with("@#")) return {};
+  if (token == "@spice_get_voltage" || token == "@spice_get_current") return std::string{token};
+  if (token == "@symname") return cell_name(chain.back()->symbol);
+  if (token == "@path") return nested_path(chain);
+  if (const auto value = nested_value(token.substr(1), chain)) return "%" + *value;
+  return token.front() == '@' ? std::string{} : std::string{token};
+}
+
+bool ends_nested_token(char c) noexcept {
+  return c == ' ' || c == '\t' || c == '\n' || c == '@' || c == '%' || c == '\\';
+}
+
+}  // namespace
+
+std::string translate_nested_text(std::string_view text, std::span<const InstanceRecord* const> chain) {
+  if (chain.empty()) return std::string{text};
+  std::string out;
+  std::size_t i = 0;
+  while (i < text.size()) {
+    const char c = text[i];
+    if (c != '@' && c != '%') {
+      out += c;  // a `\` is kept: it is removed when the text is drawn
+      ++i;
+      continue;
+    }
+    std::size_t end = i + 1;
+    if (c == '@' && end < text.size() && (text[end] == '@' || text[end] == '#')) ++end;
+    while (end < text.size() && !ends_nested_token(text[end])) ++end;
+    out += translate_token(text.substr(i, end - i), chain);
+    i = end;  // the character that ended the token is copied, or starts the next token
+  }
+  return out;
+}
+
+namespace {
+
 // The chain of placements from the level-0 schematic down to the records
 // being added, applied innermost first.
 class Chain {
  public:
-  void push(const InstanceRecord& instance) { placements_.push_back({instance.origin, instance.rotation, instance.flip}); }
-  void pop() { placements_.pop_back(); }
+  void push(const InstanceRecord& instance) {
+    placements_.push_back({instance.origin, instance.rotation, instance.flip});
+    instances_.push_back(&instance);
+  }
+  void pop() {
+    placements_.pop_back();
+    instances_.pop_back();
+  }
   [[nodiscard]] bool empty() const noexcept { return placements_.empty(); }
 
   [[nodiscard]] Point point(Point p) const {
@@ -87,8 +163,10 @@ class Chain {
     return out;
   }
 
+  // A text of a nested level is translated once ("Texts of nested levels").
   [[nodiscard]] TextRecord text(const TextRecord& text) const {
     TextRecord out = text;
+    if (!instances_.empty()) out.text = translate_nested_text(text.text, instances_);
     out.origin = point(text.origin);
     for (auto it = placements_.rbegin(); it != placements_.rend(); ++it) {
       const TextOrientation orientation = transform_text(*it, out.rotation, out.flip);
@@ -100,26 +178,65 @@ class Chain {
 
  private:
   std::vector<Placement> placements_;
+  std::vector<const InstanceRecord*> instances_;  // the placing instances, outermost first
 };
+
+// "Other attributes of a generated pin": the pin instance's property string
+// without `name`, `lab`, `spiceprefix` and `model`, each assignment, removed
+// or kept, followed by the character that ended it. xschem-compat ON also
+// removes keys that are substrings of `lab` and writes kept values decoded;
+// OFF writes kept assignments as they are (standing rule, 2026-11-27).
+std::string other_pin_attributes(std::string_view props, bool xschem_compat) {
+  static constexpr std::array<std::string_view, 4> kRemoved{"name", "lab", "spiceprefix", "model"};
+  std::string out;
+  for (const WrittenProperty& written : written_properties(props)) {
+    const std::string& key = written.property.key;
+    const bool removed = std::find(kRemoved.begin(), kRemoved.end(), key) != kRemoved.end() ||
+                         (xschem_compat && !key.empty() && std::string_view{"lab"}.find(key) != std::string_view::npos);
+    if (!removed && !xschem_compat) out += written.text;
+    if (!removed && xschem_compat) {
+      out += key;
+      if (written.property.has_value) out += "=" + decode_value(written.property.raw_value);
+    }
+    out += written.terminator;
+  }
+  return out;
+}
 
 // The generated pin of a port instance at level 0: a 5x5 layer-5 box
 // centred on its origin, `name=<lab> dir=<d> ` and its other attributes.
-Pin generated_pin(const InstanceRecord& instance, const Symbol& port, std::string_view type) {
+Pin generated_pin(const InstanceRecord& instance, const Symbol& port, std::string_view type, bool xschem_compat) {
   Pin pin;
   pin.name = instance_attribute(instance.props, port, "lab").value_or("");
   pin.direction = std::string{port_direction(type)};
   const Point at = instance.origin;
-  const std::string others = set_token(set_token(instance.props, "name", std::nullopt), "lab", std::nullopt);
   pin.box = {kPinLayer,
              {at.x - kPinHalfSize, at.y - kPinHalfSize},
              {at.x + kPinHalfSize, at.y + kPinHalfSize},
-             "name=" + pin.name + " dir=" + pin.direction + " " + others};
+             "name=" + pin.name + " dir=" + pin.direction + " " + other_pin_attributes(instance.props, xschem_compat)};
   return pin;
+}
+
+// "Pin drawings": what a level-0 pin instance draws one level deeper, in
+// place of its own symbol's graphics, relative to its origin.
+struct PinDrawing {
+  std::vector<std::pair<Point, Point>> lines;  // layer 7
+  Point text_at;
+  int text_flip = 0;
+};
+
+PinDrawing pin_drawing(std::string_view type) {
+  if (type == "ipin") return {{{{10, -2.5}, {12.5, 0}}, {{10, 2.5}, {12.5, 0}}}, {3.75, -16.25}, 0};
+  if (type == "opin") return {{{{-12.5, -2.5}, {-10, 0}}, {{-12.5, 2.5}, {-10, 0}}}, {-3.75, -16.25}, 1};
+  return {{{{-10, -2.5}, {-7.5, 0}}, {{-10, 2.5}, {-7.5, 0}}, {{-12.5, 0}, {-10, -2.5}}, {{-12.5, 0}, {-10, 2.5}}},
+          {-3.75, -16.25},
+          1};
 }
 
 class Flattener {
  public:
-  Flattener(const NestedResolver& nested, FlattenLimits limits) : nested_(nested), limits_(limits) {}
+  Flattener(const NestedResolver& nested, FlattenLimits limits, bool xschem_compat)
+      : nested_(nested), limits_(limits), xschem_compat_(xschem_compat) {}
 
   Document run(const Document& schematic) {
     out_.kind = FileKind::symbol;
@@ -220,10 +337,21 @@ class Flattener {
     if (target.symbol == nullptr) return;
     const std::string type = symbol_type(*target.symbol);
     if (ignored_in_schematic_symbol(type)) return;
+    const bool pin = level == 0 && is_port_type(type);
     chain_.push(instance);
-    add_symbol_graphics(target.symbol->document);
+    if (pin) {
+      add_pin_drawing(type);
+    } else {
+      add_symbol_graphics(target.symbol->document);
+    }
     chain_.pop();
-    if (level == 0 && is_port_type(type)) add_generated_pin(instance, *target.symbol, type);
+    if (pin) add_generated_pin(instance, *target.symbol, type);
+  }
+
+  void add_pin_drawing(std::string_view type) {
+    const PinDrawing drawing = pin_drawing(type);
+    for (const auto& [from, to] : drawing.lines) add(out_.lines, chain_.line({kNestedPinLayer, from, to, ""}));
+    add(out_.texts, chain_.text({"@lab", drawing.text_at, 0, drawing.text_flip, 0.2, 0.2, ""}));
   }
 
   void open(const InstanceRecord& instance, const Document& schematic, int level) {
@@ -255,12 +383,13 @@ class Flattener {
   }
 
   void add_generated_pin(const InstanceRecord& instance, const Symbol& port, std::string_view type) {
-    Pin pin = generated_pin(instance, port, type);
+    Pin pin = generated_pin(instance, port, type, xschem_compat_);
     if (take_slot(flattened_bytes(pin))) generated_pins_.push_back(std::move(pin));
   }
 
   const NestedResolver& nested_;
   FlattenLimits limits_;
+  bool xschem_compat_;
   Document out_;
   Chain chain_;
   std::vector<Pin> own_pins_;
@@ -324,8 +453,8 @@ bool is_graph_box(const BoxRecord& box) {
 
 Symbol schematic_symbol(std::string reference, platform::Path file, const Document& schematic,
                         const NestedResolver& nested, const Symbol* order_from, FlattenReport* report,
-                        FlattenLimits limits) {
-  Flattener flattener(nested, limits);
+                        FlattenLimits limits, bool xschem_compat) {
+  Flattener flattener(nested, limits, xschem_compat);
   Symbol symbol;
   symbol.reference = std::move(reference);
   symbol.file = std::move(file);

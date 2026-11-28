@@ -10,7 +10,10 @@
 
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
+#include <optional>
+#include <span>
 #include <vector>
 
 #include "hefesto/schem/file/document.hpp"
@@ -45,5 +48,24 @@ struct WireSegment {
 /// a coincident endpoint as 1, the count is greater than 1. Each point once,
 /// in wire order.
 [[nodiscard]] std::vector<Point> junction_points(const Document& document);
+
+/// "Cut wire": splits wire `index` at `p`, which must lie in its interior.
+/// The wire keeps its first point and ends at `p`; the second piece, with
+/// the same attributes, is appended. Returns the index of the appended
+/// piece; nullopt (nothing changed) when `p` is not in the interior.
+std::optional<std::size_t> cut_wire(Document& document, std::size_t index, Point p);
+
+/// "Break wires": splits each wire of `wires` at every point where the
+/// endpoint of another wire or one of `pins` touches its interior. The
+/// pieces after the first are appended. Returns the indices of all pieces
+/// of the given wires (each given wire first), ascending.
+std::vector<std::size_t> break_wires(Document& document, std::span<const std::size_t> wires,
+                                     std::span<const Point> pins);
+
+/// "Auto-trim": merges collinear wires that overlap, or touch end to end at
+/// a point no other wire ends at (the earlier wire takes the union and keeps
+/// its attributes, the later one is removed), then splits every wire at the
+/// endpoints of other wires touching its interior (T junctions).
+void trim_wires(Document& document);
 
 }  // namespace hefesto::schem

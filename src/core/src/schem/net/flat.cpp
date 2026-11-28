@@ -12,10 +12,16 @@
 // bytes of output (Q-SCHEM-42, both modes) with warning SCHEM-NET-017; the
 // instances not substituted are kept as their X lines and every other line
 // is still written, so the netlist keeps its `.ends`, `.GLOBAL` and `.end`.
+// In a substituted body, the expression fields (`value=`, `r=`, ...) take
+// the parameter values token by token and rename the nodes of their
+// `V(...)`, as `.save`/`.print`/`.probe` lines do ("Fields of a substituted
+// device line"). With xschem-compat ON the spaces inside `'...'` and
+// `{...}` spans are removed first, as xschem does (standing rule, M8 round 8).
 //
 // Owner: NETLIST.
 
 #include <algorithm>
+#include <array>
 #include <map>
 #include <optional>
 #include <set>
@@ -60,7 +66,7 @@ std::size_t node_count(char kind, std::size_t positional) noexcept {
   switch (detail::ascii_lower(kind)) {
     case 'r': case 'c': case 'l': case 'd': case 'v': case 'i': case 'b': case 'f': case 'h':
       return 2;
-    case 'm': case 'e': case 'g':
+    case 'm': case 'e': case 'g': case 's':
       return 4;
     case 'j':
       return 3;
@@ -136,6 +142,31 @@ DeviceLine parse_device(std::string_view line) {
       std::count_if(device.fields.begin() + 1, device.fields.end(), [](const std::string& f) { return !is_parameter(f); }));
   device.nodes = std::min(node_count(device.fields.front().front(), device.positional), device.positional);
   return device;
+}
+
+bool is_identifier_char(char c) noexcept {
+  return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_';
+}
+
+/// The expression fields whose parameter names are replaced token by token.
+bool is_expression_key(std::string_view key) {
+  static constexpr std::array<std::string_view, 8> kKeys{"value", "vol", "cur", "r", "c", "l", "v", "i"};
+  return std::any_of(kKeys.begin(), kKeys.end(), [&](std::string_view k) { return iequals(k, key); });
+}
+
+/// `text` with every space inside a `'...'` or `{...}` span removed.
+std::string without_quoted_spaces(std::string_view text) {
+  std::string out;
+  out.reserve(text.size());
+  char open = 0;
+  for (const char c : text) {
+    const bool in_span = open != 0 && open != '"';
+    open = next_quote(open, c);
+    if (c != ' ' || !in_span) {
+      out += c;
+    }
+  }
+  return out;
 }
 
 /// The definition an X line instantiates, or nullptr.
@@ -250,6 +281,10 @@ class Flattener {
 
   void line(const ProcessedLine& line, const Scope* scope) {
     const std::string_view head = first_field(line.text);
+    if (scope != nullptr && !line.architecture_code && is_probe_command(head)) {
+      write({renamed_v_nodes(line.text, *scope), false});
+      return;
+    }
     if (line.architecture_code || head.empty() || head.starts_with('*') || head.starts_with('.')) {
       write(line);
       return;
@@ -340,23 +375,102 @@ class Flattener {
     return port != scope.ports.end() ? port->second : scope.path + "_" + net;
   }
 
-  /// A device of a substituted body: name suffixed, nodes mapped,
-  /// parameters whose whole value names a subcircuit parameter replaced.
+  static bool is_probe_command(std::string_view head) {
+    return iequals(head, ".save") || iequals(head, ".print") || iequals(head, ".probe");
+  }
+
+  /// `text` with the nodes inside each `V(...)` renamed as node fields.
+  std::string renamed_v_nodes(std::string_view text, const Scope& scope) const {
+    std::string out;
+    std::size_t at = 0;
+    for (std::size_t i = 0; i + 1 < text.size(); ++i) {
+      const bool starts = (text[i] == 'v' || text[i] == 'V') && text[i + 1] == '(' &&
+                          (i == 0 || !is_identifier_char(text[i - 1]));
+      const std::size_t close = starts ? text.find(')', i + 2) : std::string_view::npos;
+      if (close == std::string_view::npos) {
+        continue;
+      }
+      out.append(text.substr(at, i + 2 - at));
+      out += renamed_node_list(text.substr(i + 2, close - i - 2), scope);
+      at = close;
+      i = close;
+    }
+    return out.append(text.substr(at));
+  }
+
+  /// `a,b` of a `V(a,b)` with each node renamed (blanks around kept).
+  std::string renamed_node_list(std::string_view list, const Scope& scope) const {
+    std::string out;
+    std::size_t start = 0;
+    while (start <= list.size()) {
+      const std::size_t comma = std::min(list.find(',', start), list.size());
+      std::string_view item = list.substr(start, comma - start);
+      const std::size_t first = item.find_first_not_of(" \t");
+      const std::size_t last = item.find_last_not_of(" \t");
+      if (first != std::string_view::npos) {
+        out.append(item.substr(0, first));
+        out += node(std::string{item.substr(first, last - first + 1)}, scope);
+        out.append(item.substr(last + 1));
+      } else {
+        out.append(item);
+      }
+      if (comma < list.size()) out += ',';
+      start = comma + 1;
+    }
+    return out;
+  }
+
+  /// An expression value with every whole-token parameter name of the scope
+  /// replaced by its value (a token is not preceded by a letter, digit or
+  /// `_`, and not followed by one or by `=`).
+  static std::string substituted_tokens(std::string_view value, const Scope& scope) {
+    std::string out;
+    std::size_t i = 0;
+    while (i < value.size()) {
+      if (!is_identifier_char(value[i]) || (i > 0 && is_identifier_char(value[i - 1]))) {
+        out += value[i++];
+        continue;
+      }
+      std::size_t end = i;
+      while (end < value.size() && is_identifier_char(value[end])) ++end;
+      const std::string_view token = value.substr(i, end - i);
+      const auto found = scope.values.find(ascii_lower(token));
+      const bool replace = found != scope.values.end() && (end >= value.size() || value[end] != '=');
+      out += replace ? std::string_view{found->second} : token;
+      i = end;
+    }
+    return out;
+  }
+
+  /// A parameter field of a substituted device line.
+  std::string localised_parameter(const std::string& field, const Scope& scope) const {
+    const std::size_t eq = field.find('=');
+    const std::string_view key = std::string_view{field}.substr(0, eq);
+    const std::string_view value = std::string_view{field}.substr(eq + 1);
+    if (const auto whole = scope.values.find(ascii_lower(value)); whole != scope.values.end()) {
+      return field.substr(0, eq + 1) + whole->second;
+    }
+    if (is_expression_key(key)) {
+      return field.substr(0, eq + 1) + renamed_v_nodes(substituted_tokens(value, scope), scope);
+    }
+    return field;
+  }
+
+  /// A device of a substituted body: name suffixed, nodes mapped, the
+  /// controlling source of `F`/`H` suffixed, parameters substituted.
   void localise(DeviceLine& device, const Scope& scope) const {
     device.fields.front() += "_" + scope.path;
+    const char kind = ascii_lower(device.fields.front().front());
     std::size_t positional = 0;
     for (std::size_t i = 1; i < device.fields.size(); ++i) {
       std::string& field = device.fields[i];
-      if (!is_parameter(field)) {
-        if (positional++ < device.nodes) {
-          field = node(field, scope);
-        }
-        continue;
-      }
-      const std::size_t eq = field.find('=');
-      const auto value = scope.values.find(ascii_lower(std::string_view{field}.substr(eq + 1)));
-      if (value != scope.values.end()) {
-        field = field.substr(0, eq + 1) + value->second;
+      if (is_parameter(field)) {
+        field = localised_parameter(field, scope);
+      } else if (positional < device.nodes) {
+        field = node(field, scope);
+        ++positional;
+      } else if (positional++ == device.nodes && (kind == 'f' || kind == 'h')) {
+        field += "_" + scope.path;
       }
     }
   }
@@ -417,7 +531,14 @@ class Flattener {
 
 }  // namespace
 
-FlatNetlist flatten_netlist(std::span<const ProcessedLine> lines, const FlatLimits& limits) {
+FlatNetlist flatten_netlist(std::span<const ProcessedLine> lines, const FlatLimits& limits,
+                            bool remove_quoted_spaces) {
+  std::vector<ProcessedLine> compact;
+  if (remove_quoted_spaces) {
+    compact.reserve(lines.size());
+    for (const ProcessedLine& line : lines) compact.push_back({without_quoted_spaces(line.text), line.architecture_code});
+    lines = compact;
+  }
   const NetlistSplitter split{lines};
   Flattener flattener{split.definitions, split.globals, limits};
   for (const ProcessedLine& line : split.top) {

@@ -279,6 +279,9 @@ The errors raise a script error and leave the document as it was
 - `SCHEM-EDIT-008`: `schematic: the clipboard holds no schematic objects`,
   from `paste` when the clipboard is empty or its text has no object records
   ("Clipboard").
+- `SCHEM-EDIT-009`: `schematic: no wire at <x> <y>`, from `cut` when no wire
+  has the (snapped, unless `-nosnap`) point in its interior ("Wires", "Cut
+  wire").
 
 ## CMD
 
@@ -397,6 +400,7 @@ fails when the two disagree.
 | `SCHEM-EDIT-006` | error | The schematic or symbol file to descend into does not exist or cannot be read. |
 | `SCHEM-EDIT-007` | error | `schematic symbol make` or `toschematic` would overwrite an existing file (`make -force` overwrites). |
 | `SCHEM-EDIT-008` | error | `schematic paste`: the clipboard holds no schematic objects. |
+| `SCHEM-EDIT-009` | error | `schematic cut`: no wire passes through the given point. |
 | `SCHEM-FILE-001` | warning | A record has a missing or non-numeric field and is skipped. |
 | `SCHEM-FILE-002` | warning | A graphic record has a missing or out-of-range layer and is skipped. |
 | `SCHEM-FILE-003` | warning | The file ends inside a brace string; the field is read as absent. |

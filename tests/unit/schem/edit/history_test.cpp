@@ -195,6 +195,27 @@ TEST_CASE("descend keeps the parent's unsaved changes and refuses devices", kNav
   CHECK(active(s).path.filename() == "res.sym");
 }
 
+// M8 round 8: descend took the instance's `schematic` value as written, so
+// `amp_@flavor.sch` named no file and the editor opened `amp.sch` while the
+// netlist wrote `amp_lvt.sch`.
+TEST_CASE("Descend follows the substituted schematic attribute", kNavigation) {
+  for (const bool compat : {true, false}) {
+    INFO("xschem-compat " << compat);
+    SchemSession s;
+    s.project().compat.xschem_compat = compat;
+    write_cell(s, "amp");
+    write_cell(s, "amp_lvt");
+    new_schematic(s);
+    run(s, {"place", "amp.sym", "0", "0", "-props", "name=x1 flavor=lvt schematic=amp_@flavor.sch"});
+    run(s, {"descend", "x1"});
+    CHECK(active(s).path.filename() == "amp_lvt.sch");
+    run(s, {"ascend"});
+    run(s, {"place", "amp.sym", "0", "400", "-props", "name=x3 flavor=hvt schematic=amp_@flavor.sch"});
+    run(s, {"descend", "x3"});
+    CHECK(active(s).path.filename() == "amp.sch");  // names no file: the symbol's own schematic
+  }
+}
+
 TEST_CASE("descending is limited to 40 levels", kNavigation) {
   SchemSession s;
   // `loop.sch` holds an instance of itself.
@@ -244,6 +265,36 @@ TEST_CASE("Highlight crosses into child", kHilight) {
   CHECK(shown.find("{net IN 0}") != std::string::npos);
   INFO(shown);
   CHECK(shown.find("{net {#net1} 1}") != std::string::npos);  // the unnamed net on pin Y
+}
+
+// M8 round 8: the path element `xinv[2]` matched no instance name, so a
+// highlight made inside an element of a vector instance never showed on the
+// parent, and a parent bit did not cross into the element.
+TEST_CASE("Highlight of a vector element shown on the parent bit", kHilight) {
+  for (const bool compat : {true, false}) {
+    INFO("xschem-compat " << compat);
+    SchemSession s;
+    s.project().compat.xschem_compat = compat;
+    write_cell(s, "inv");
+    new_schematic(s);
+    run(s, {"place", "inv.sym", "0", "0", "-props", "name=xinv[3:0]"});
+    run(s, {"label", "-20", "0", "in[3:0]"});
+    run(s, {"label", "20", "0", "out[3:0]"});
+    CHECK(run(s, {"descend", "xinv[3:0]", "2"}) == ".xinv[2].");
+    run(s, {"hilight", "net", "Y"});
+    run(s, {"ascend"});
+    const std::string shown = run(s, {"hilight", "list"});
+    INFO(shown);
+    CHECK(shown == "{net {out[2]} 0}");
+    // A parent bit crosses into the element connected to it only.
+    run(s, {"hilight", "clear", "all"});
+    run(s, {"hilight", "net", "in[1]"});
+    run(s, {"descend", "xinv[3:0]", "3"});
+    CHECK(run(s, {"hilight", "list"}) == "{net A 0}");
+    run(s, {"ascend"});
+    run(s, {"descend", "xinv[3:0]", "2"});
+    CHECK(run(s, {"hilight", "list"}).empty());
+  }
 }
 
 TEST_CASE("highlights cycle colours, are cleared, and are no undo step", kHilight) {

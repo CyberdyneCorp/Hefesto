@@ -21,4 +21,5 @@ target_sources(hefesto_core PRIVATE
   ${CMAKE_CURRENT_LIST_DIR}/select.cpp
   ${CMAKE_CURRENT_LIST_DIR}/symbol_ops.cpp
   ${CMAKE_CURRENT_LIST_DIR}/transform_ops.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/wire_ops.cpp
   ${CMAKE_CURRENT_LIST_DIR}/wires.cpp)
