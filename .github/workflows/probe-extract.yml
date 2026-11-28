@@ -1,0 +1,71 @@
+# Throwaway probe (never merged): replays the EXTRACT-PDK cases and keeps Hefesto's .ext files.
+name: probe-extract
+on:
+  push:
+    branches: ['probe/**']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      CC: gcc-14
+      CXX: g++-14
+      CMAKE_C_COMPILER_LAUNCHER: ccache
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python3 -m pip install "cmake==3.31.6" "ninja==1.11.1.4"
+      - run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* && sudo apt-get update && sudo apt-get install -y --no-install-recommends libssl-dev
+      - uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: probe-extract-release
+          max-size: 500M
+      - uses: actions/cache@v4
+        with:
+          path: .cache/deps
+          key: deps-probe-extract-${{ hashFiles('cmake/Dependencies.cmake', 'cmake/Tcl.cmake', 'third_party/patches/**') }}
+          restore-keys: deps-
+      - id: keys
+        run: python3 scripts/fetch_pdk.py --cache-info >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v4
+        with:
+          path: ${{ steps.keys.outputs.sky130_path }}
+          key: ${{ steps.keys.outputs.sky130_key }}
+      - uses: actions/cache/restore@v4
+        with:
+          path: ${{ steps.keys.outputs.gf180mcu_path }}
+          key: ${{ steps.keys.outputs.gf180mcu_key }}
+      - uses: actions/cache/restore@v4
+        with:
+          path: ${{ steps.keys.outputs.ihp_path }}
+          key: ${{ steps.keys.outputs.ihp_key }}
+      - uses: actions/cache/restore@v4
+        with:
+          path: ${{ steps.keys.outputs.ihp_gds_sc_path }}
+          key: ${{ steps.keys.outputs.ihp_gds_sc_key }}
+      - run: cmake --preset linux-release -DHEFESTO_BUILD_TESTS=OFF -DHEFESTO_BUILD_DESKTOP=OFF
+      - run: cmake --build build/linux-release --target hefesto-cli
+      - env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 scripts/fetch_pdk.py sky130 gf180mcu ihp ihp-gds-sc --cli build/linux-release/src/cli/hefesto-cli
+      - name: Replay
+        continue-on-error: true
+        run: |
+          python3 tools/golden/replay.py --hefesto-cli build/linux-release/src/cli/hefesto-cli \
+            --json summary.json --keep-raw raw \
+            tests/golden/EXTRACT/cases/EXTRACT-PDK-sky130_fd_sc_hd \
+            tests/golden/EXTRACT/cases/EXTRACT-PDK-gf180mcu_fd_sc_mcu7t5v0 \
+            tests/golden/EXTRACT/cases/EXTRACT-PDK-sg13g2_stdcell > replay.txt 2>&1 || true
+          tail -5 replay.txt
+          cp summary.json replay.txt raw/ || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: probe-raw
+          path: raw/
+          if-no-files-found: warn
