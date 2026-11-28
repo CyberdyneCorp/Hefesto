@@ -33,6 +33,22 @@ TEST_CASE("capture-running arms only once the --input script starts", CAPTURE_RU
   CHECK(shell::capture_running_armed(&player));
 }
 
+// The cancelled-run capture: the Ctrl-C step falls due while `extract all`
+// blocks in pump_script_frame, so a started script plays there; the steps of
+// one that has not started wait for on_frame (the --run script's load).
+TEST_CASE("a started --input script plays while a script blocks, an unstarted one waits", CAPTURE_RUNNING_TAGS) {
+  shell::InputPlayer player(shell::parse_input_script("wait 500; key ctrl+c; wait 100").steps);
+  CHECK_FALSE(shell::plays_while_blocked(&player));
+  CHECK(player.take_due(0.0).empty());
+  CHECK(shell::plays_while_blocked(&player));
+  CHECK(player.take_due(600.0).size() == 1);  // the Ctrl-C
+  CHECK(shell::plays_while_blocked(&player));
+  CHECK(player.take_due(800.0).empty());
+  CHECK(player.done());
+  CHECK_FALSE(shell::plays_while_blocked(&player));
+  CHECK_FALSE(shell::plays_while_blocked(nullptr));
+}
+
 TEST_CASE("capture-running without an input script arms at once", CAPTURE_RUNNING_TAGS) {
   CHECK(shell::capture_running_armed(nullptr));
 }

@@ -88,4 +88,13 @@ class InputPlayer {
   return input == nullptr || input->started();
 }
 
+/// Added in M7 R7: a started --input script keeps playing while a script
+/// blocks (MainWindow::pump_script_frame), so a later step such as the Ctrl-C
+/// of the cancelled-run capture reaches the blocking command as a real key
+/// press would; one that has not started waits for on_frame, so the --run
+/// script's own blocking (a long load) does not take the steps early.
+[[nodiscard]] inline bool plays_while_blocked(const InputPlayer* input) noexcept {
+  return input != nullptr && input->started() && !input->done();
+}
+
 }  // namespace hefesto::shell

@@ -257,6 +257,11 @@ void MainWindow::pump_script_frame() {
   console_panel_->refresh();
   show_script_progress();
   ui::pump_frame();
+  // A step of a started --input script that falls due while a script blocks
+  // (the Ctrl-C of the cancelled-run capture, m7 task 16.1) plays here, as a
+  // real key press arrives through pump_frame: on_frame, which plays the
+  // steps otherwise, does not run until the script returns.
+  if (plays_while_blocked(pending_input_ ? &*pending_input_ : nullptr)) play_pending_input();
   if (card_capture_armed() && console_panel_->card_shown()) {
     card_captured_ = capture(card_capture_);
     card_capture_.clear();
