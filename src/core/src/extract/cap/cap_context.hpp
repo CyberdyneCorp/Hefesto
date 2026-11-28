@@ -105,6 +105,9 @@ class Context {
   NodeRegionList* nodes_ = nullptr;
   CouplingTable* table_ = nullptr;
   bool valid_ = false;
+  // residue() of a contact per (type, plane), filled on first use (kNoResidue
+  // until then); empty until the first contact is looked up.
+  mutable std::vector<tech::TileType> residues_;
 };
 
 // --- Tile sides (tiles/tile.h split macros) ---
