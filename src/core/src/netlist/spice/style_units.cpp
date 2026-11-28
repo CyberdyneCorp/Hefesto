@@ -6,7 +6,7 @@
 
 #include "netlist/spice/style_units.hpp"
 
-#include <cstdint>
+#include "hefesto/diag/sink.hpp"
 
 namespace hefesto::netlist::detail {
 
@@ -20,12 +20,11 @@ std::optional<float> style_units(const editor::EditorState& editor, std::string_
     return std::nullopt;
   }
   // ExtLoadStyle: extTechFinalStyle's conversion, then ExtTechScale(DBLambda[0], DBLambda[1]).
-  extract::ExtStyle style = parsed->micron_convert(editor.mask.output_styles.current_style());
-  if (editor.grid.internal != editor.grid.lambda) {
-    style = style.rescale(static_cast<std::int32_t>(editor.grid.lambda), static_cast<std::int32_t>(editor.grid.internal),
-                          editor.drc.compat_settings());
-  }
-  return style.units_per_lambda;
+  diag::NullSink quiet;  // the load's messages are the `extract style` command's, not the netlister's
+  return parsed
+      ->load_for_grid(editor.mask.output_styles.current_style(), editor.grid.lambda, editor.grid.internal,
+                      editor.drc.compat_settings(), quiet)
+      .units_per_lambda;
 }
 
 }  // namespace hefesto::netlist::detail

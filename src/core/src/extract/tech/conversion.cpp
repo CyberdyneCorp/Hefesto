@@ -360,6 +360,16 @@ ExtStyle ExtStyle::micron_convert(const mask::OutputStyle* style, std::int64_t l
   return micron_convert(unscaled.get(), sink);
 }
 
+ExtStyle ExtStyle::load_for_grid(const mask::OutputStyle* style, std::int64_t lambda, std::int64_t internal,
+                                 const compat::CompatSettings& compat, diag::DiagnosticSink& sink) const {
+  ExtStyle out = micron_convert(style, lambda, internal, compat, sink);
+  if (lambda > 0 && internal > 0 && internal != lambda) {
+    out = out.rescale(detail::saturate_int32(static_cast<double>(lambda)),
+                      detail::saturate_int32(static_cast<double>(internal)), compat);
+  }
+  return out;
+}
+
 ExtStyle detail::micron_convert(const ExtStyle& style, float dscale) {
   return convert(style, dscale, nullptr);
 }

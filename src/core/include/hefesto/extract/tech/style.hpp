@@ -436,6 +436,13 @@ class ExtStyle {
   /// before scaling it), so dscale is microns per lambda on any grid.
   [[nodiscard]] ExtStyle micron_convert(const mask::OutputStyle* style, std::int64_t lambda, std::int64_t internal,
                                         const compat::CompatSettings& compat, diag::DiagnosticSink& sink) const;
+  /// Added in M7 R7: ExtLoadStyle's (and TechLoad's) whole conversion of a
+  /// parsed style for a grid of `internal` units per `lambda`: the
+  /// micron_convert() above, then ExtTechScale(lambda, internal) (rescale).
+  /// The one path of the tech-load hook, `extract style` and the
+  /// netlisters' ExtCompareStyle.
+  [[nodiscard]] ExtStyle load_for_grid(const mask::OutputStyle* style, std::int64_t lambda, std::int64_t internal,
+                                       const compat::CompatSettings& compat, diag::DiagnosticSink& sink) const;
 
   friend bool operator==(const ExtStyle&, const ExtStyle&) = default;
 
