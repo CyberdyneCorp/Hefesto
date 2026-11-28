@@ -24,17 +24,20 @@
 #include <span>
 #include <utility>
 
+#include "netlist/spice/numbers.hpp"
+
 namespace hefesto::netlist::sim {
 
 namespace {
 
 constexpr int kNoResClass = -1;  // NO_RESCLASS
 
-// One printf conversion of Magic's fprintf calls, into a string.
+// One printf conversion of Magic's fprintf calls, into a string. `%g` is
+// the C standard's (std::to_chars, as the SPICE writer formats it): the
+// macOS C library keeps a trailing zero when the sixth digit rounds a tie
+// to even (3000505 prints `3.00050e+06`, glibc and Magic `3.0005e+06`).
 std::string fmt_g(double v) {
-  std::array<char, 64> b{};
-  const int n = std::snprintf(b.data(), b.size(), "%g", v);
-  return std::string(b.data(), static_cast<std::size_t>(std::max(n, 0)));
+  return spice::detail::format_g(v);
 }
 
 std::string fmt_f(double v) {
