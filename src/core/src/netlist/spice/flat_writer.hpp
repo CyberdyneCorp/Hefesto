@@ -86,7 +86,8 @@ class FlatWriter {
   void terminal_ap(InputTerminal& term, std::optional<std::size_t> node, std::int32_t res_class, float scale,
                    std::string_view aname, std::string_view pname, float m, std::int64_t w);
   void substrate_ap(std::size_t node, std::int32_t res_class, float scale, float m);
-  void geometry(std::int64_t l, std::int64_t w, float scale, int dscale);
+  void geometry(std::int64_t l, std::int64_t w, float scale);
+  void resistor_geometry(std::int64_t l, std::int64_t w, float scale, int dscale);
 
   // --- merge.cpp ------------------------------------------------------------
   void merge_devices();

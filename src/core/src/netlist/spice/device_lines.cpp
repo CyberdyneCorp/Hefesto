@@ -206,7 +206,7 @@ void output_resistor(const Dev& d, const InputTerminal& t1, const InputTerminal&
   d.w.write_value(d.dev);
   const bool subdone = d.w.settings.format == Dialect::cdl && d.w.write_sub_param(d.dev);
   d.w.out += " " + d.dev.type;
-  d.w.geometry(d.l, d.width, d.dev.scale, dscale);
+  d.w.resistor_geometry(d.l, d.width, d.dev.scale, dscale);
   d.w.write_params(d.dev, d.l, d.width, d.m, subdone);
   multiplier(d);
 }
@@ -371,7 +371,7 @@ void capacitor(const Dev& d) {
   d.w.write_value(d.dev);
   const bool subdone = d.w.settings.format == Dialect::cdl && d.w.write_sub_param(d.dev);
   d.w.out += " " + d.dev.type;
-  d.w.geometry(d.l, d.width, d.dev.scale, 1);
+  d.w.geometry(d.l, d.width, d.dev.scale);
   d.w.write_params(d.dev, d.l, d.width, d.m, subdone);
   multiplier(d);
 }
@@ -421,7 +421,7 @@ void mosfet(const Dev& d) {
     sub = w.substrate(d.dev, true);
   }
   w.out += " " + d.dev.type;
-  w.geometry(d.l, d.width, d.dev.scale, 1);
+  w.geometry(d.l, d.width, d.dev.scale);
   w.write_params(d.dev, d.l, d.width, d.m, false);
   multiplier(d);
   const DeviceTypeInfo& info = w.type_info(d.dev.type);

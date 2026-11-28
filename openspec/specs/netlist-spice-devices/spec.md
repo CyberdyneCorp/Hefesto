@@ -154,12 +154,17 @@ Compatibility: exact
 - **THEN** with `magic-compat` ON the text is ` pd=16p`
 - **AND** with `magic-compat` OFF it is ` pd=16u`
 
+#### Scenario: Hierarchical SI perimeter factor
+- **GIVEN** `parameters dn a=area p=pj`, a `scale 1000 1 0.5` file outside scale mode, and a diode with `a=8208 p=372` (the gf180mcu antenna cell)
+- **WHEN** it is written in a hierarchical section
+- **THEN** the text is ` pj=1.86u area=0.2052p` with `magic-compat` ON and OFF
+
 ### Requirement: Resistor lines
 A `devres` device SHALL be written as follows. Terminal 0 is the resistor body; terminals 1 and 2 are its ends.
 - **Unmodeled** (type `None`): `R<id> <t1> <t2> %f` of `R/dscale/m`, then parameters.
 - **Modeled**: `R<id> <t1> <t2>`, then for CDL the unnamed value parameters (see below) and the substrate parameter, then ` <type>`, then the geometry:
   - In scale mode, flat: ` w=%g l=%g` of `w·s` and `l·s/dscale`. Hierarchical: with `magic-compat` ON ` w=%d l=%d` of the truncated values, as in Magic; with it OFF ` w=%g l=%g` as in flat mode (Q-NETLIST-19, resolution: compat).
-  - Otherwise: ` w=SI(1e-6·w·s·E) l=SI(1e-6·l·s·E/dscale)`.
+  - Otherwise: ` w=SI(1e-6·w·s·E) l=SI(1e-6·l·s·E/dscale)`. The hierarchical writer rounds w to a float before scaling and divides `l·s·E` by dscale in float, as Magic's ext2hier.c does, in both settings; the flat writer scales the integer w in double precision.
   - Then parameters, then ` M=%g` if m ≠ 1.
 - **Unnamed value parameters**: an `r` or `c` parameter with an empty name SHALL be written as ` SI(value)` right after the terminals. The value is the device resistance for `r` and the capacitance for `c`, except that for `c` in flat mode it depends on the `magic-compat` setting (Q-NETLIST-4, resolution: compat): with it ON (the default) flat mode writes the resistance, as in Magic; with it OFF it writes the capacitance, as hierarchical mode does.
 
@@ -176,6 +181,11 @@ Compatibility: exact
 - **GIVEN** `resistor tee on` and a modeled `rpoly` resistor with body `m`, ends `a` and `b`, W=2 and L=10, in scale mode
 - **WHEN** it is written
 - **THEN** the lines are `R0A m a rpoly w=2 l=5` and `R0B m b rpoly w=2 l=5`
+
+#### Scenario: Hierarchical resistor width rounding
+- **GIVEN** a modeled resistor with w = -1123705434 and l = 240 in a `.ext` file whose lambda gives `l=1.2` (sky130 probec_p_8)
+- **WHEN** it is written outside scale mode
+- **THEN** a hierarchical section writes `w=-5618.52734k l=1.2` and a flat netlist `w=-5618.52686k l=1.2`
 
 #### Scenario: Shorted-port resistors in tee mode with magic-compat ON
 - **GIVEN** `magic-compat` ON, `resistor tee on`, and one cell with two shorted-port resistors `R1` (ports `a`, `a`) and `R2` (ports `b`, `b`)
