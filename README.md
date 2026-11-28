@@ -11,12 +11,12 @@ It is **data-compatible with [Magic VLSI](https://github.com/RTimothyEdwards/mag
 > - **Specs:** 169 capabilities in [`openspec/specs/`](openspec/specs/); every milestone's readiness and requirement coverage are checked in CI ([`docs/roadmap.md`](docs/roadmap.md) has the per-milestone status).
 > - **Layout, DRC and scripting (M1 to M4):** Magic technology files, the corner-stitched database, `.mag` read and write (all 441 sky130 standard cells round-trip byte-identical), Magic's editing command set with undo, connectivity and the wiring tool, Magic's DRC with the background checker, an embedded sandboxed Tcl that runs the sky130A, gf180mcuD and ihp-sg13g2 startup and device scripts unchanged, PCells (Tcl and native C++ generators) and the cell, library and technology managers.
 > - **Interchange (M5, M6):** mask generation with every cifoutput/cifinput operator, GDS and CIF read and write, LEF/DEF and OASIS; every golden case matches Magic or carries an approved deviation.
-> - **Extraction (M7):** `extract` (nodes, capacitance, lumped resistance, devices, substrate, hierarchy), `ext2spice`, `ext2sim`, `extcheck`, `extresist` and antenna checking, with the top bar's Extract button. Still open: PDK standard-cell capacitance matching and extraction speed.
+> - **Extraction (M7):** `extract` (nodes, capacitance, lumped resistance, devices, substrate, hierarchy), `ext2spice`, `ext2sim`, `extcheck`, `extresist` and antenna checking, with the top bar's Extract button. The PDK standard-cell extractions of gf180mcu and sg13g2 and the netlists of all three PDKs now match Magic; still open: one sky130 cell (sdfrbp_1's substrate node name), the `extract` workload's speed (above Magic's instruction count) and the cancelled-run capture.
 > - **Schematic capture (M8):** xschem-compatible schematics and symbols, PDK symbol libraries and Tcl generators, SPICE and LVS netlists, the `schematic`/`xschem` commands and the desktop Schematic tab.
 > - **LVS and simulation (M9):** embedded ngspice in a worker process, deck preparation, results and measurements, layout probing, and the LVS reader, comparison, reduction and property-matching engines; the `lvs` command and the Beta flow are in progress.
 > - **3D (M10):** the 3D tab with layout-layer and mask-layer modes, picking and net highlighting, cross-sections and glTF/STL export (phases 1 and 2 of 3; phase 3 adds the parasitic and current-density overlays).
 > - **Raven go/no-go:** GO (2026-11-10). See [`docs/decisions/raven-go-no-go.md`](docs/decisions/raven-go-no-go.md). Build instructions: [`docs/building.md`](docs/building.md).
-> - **Screenshots:** the running app [at M8](#screenshots-running-app-m8) (Schematic tab), [at M4](#screenshots-running-app-m4) (PCells, managers, Tcl console), [at M3](#screenshots-running-app-m3) (DRC) and [at M2](#screenshots-running-app-m2) (editor), then the [design mockups](#screenshots-design-mockups); the 3D tab is under [3D inspection](#3d-inspection).
+> - **Screenshots:** the running app [at M8](#screenshots-running-app-m8) (Schematic tab), [at M7](#screenshots-running-app-m7) (Extract running), [at M4](#screenshots-running-app-m4) (PCells, managers, Tcl console), [at M3](#screenshots-running-app-m3) (DRC) and [at M2](#screenshots-running-app-m2) (editor), then the [design mockups](#screenshots-design-mockups); the 3D tab is under [3D inspection](#3d-inspection).
 
 ## Features
 
@@ -83,6 +83,16 @@ Captured by CI on macOS from the desktop app (`hefesto --input ... --capture FIL
 An xschem-compatible testbench (`tests/data/schem/devlib/tb/ihp_style_tb.sch`) open in the Schematic tab: the system symbol library with search, the canvas, the properties panel and the Netlist button, which netlists the open schematic through the same path as `schematic netlist`.
 
 ![Schematic tab](docs/images/app/m8-schematic-tab.png)
+
+## Screenshots (running app, M7)
+
+Captured by CI on Linux from the desktop app (`hefesto --input ... --capture-running FILE`, step "Capture the Extract button", run 46155373928).
+
+### Extract running
+
+The top bar's Extract button runs `extract all` on the window's root (a 900 x 900 grid of the EX cases' `exttest` technology); after two seconds the running card shows the elapsed time, the command and its Interrupt button.
+
+![Extract running](docs/images/app/m7-extract-running.png)
 
 ## Screenshots (running app, M4)
 
