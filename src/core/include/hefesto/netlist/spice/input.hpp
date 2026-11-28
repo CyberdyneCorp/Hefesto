@@ -104,6 +104,10 @@ struct InputDevice {
   float capacitance = 0.0F; // dev_cap, femtofarads
   std::vector<std::string> params;  // dev_params: verbatim `name=value`, stored order
   float scale = 1.0F;       // the visit's scale (1 unless .ext scales differ)
+  /// The definition and device-table index of the Dev the visit came from
+  /// (extflat::FlatDevice::def, def_device); empty for a hand-built device.
+  std::string source_def;
+  std::uint32_t source_index = 0;
 };
 
 /// One declared parameter of a device type or a cell (DevParam, from the

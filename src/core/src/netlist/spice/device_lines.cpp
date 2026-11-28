@@ -462,9 +462,48 @@ bool unmodeled(const InputDevice& dev) {
   return dev.type == "None";
 }
 
+bool shares_attrs(const FlatWriter& w, const InputDevice& dev) {
+  return w.compat.magic_compat && !w.hier && !dev.source_def.empty();
+}
+
 }  // namespace
 
+void FlatWriter::adopt_shared_attrs(InputDevice& dev) const {
+  if (!shares_attrs(*this, dev)) {
+    return;
+  }
+  const auto it = shared_attrs.find({dev.source_def, dev.source_index});
+  if (it == shared_attrs.end()) {
+    return;
+  }
+  for (std::size_t i = 0; i < dev.terminals.size() && i < it->second.size(); ++i) {
+    dev.terminals[i].attributes = it->second[i];
+  }
+}
+
+void FlatWriter::publish_shared_attrs(const InputDevice& dev) {
+  if (!shares_attrs(*this, dev)) {
+    return;
+  }
+  const bool any = std::any_of(dev.terminals.begin(), dev.terminals.end(),
+                               [](const InputTerminal& t) { return t.attributes.has_value(); });
+  if (!any) {
+    return;
+  }
+  std::vector<std::optional<std::string>>& texts = shared_attrs[{dev.source_def, dev.source_index}];
+  texts.clear();
+  for (const InputTerminal& t : dev.terminals) {
+    texts.push_back(t.attributes);
+  }
+}
+
 void FlatWriter::device(std::size_t index) {
+  adopt_shared_attrs(devices[index]);
+  device_line(index);
+  publish_shared_attrs(devices[index]);
+}
+
+void FlatWriter::device_line(std::size_t index) {
   InputDevice& dev = devices[index];
   if (dev.terminals.empty() || (merging() && killed[index])) {
     return;

@@ -772,6 +772,7 @@ FlatDevice Flattener::device_out(const HierContext& hc, const Def& def, const De
   out.width = lw.width;
   out.scale = (plan_.scale_changed && def.scale != 1.0F) ? def.scale : 1.0F;
   out.def = def.name;
+  out.def_device = static_cast<std::uint32_t>(&dev - def.devices.data());
   return out;
 }
 
