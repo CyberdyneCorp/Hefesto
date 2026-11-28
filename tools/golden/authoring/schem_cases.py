@@ -1181,7 +1181,7 @@ DIAG_REASON = ("its diagnostics differ in text from xschem's (Hefesto's coded SC
                "'Malformed input' unit tests")
 DIAG_CASES = ("SCHEM-NL-02", "SCHEM-NL-03", "SCHEM-NL-06", "SCHEM-NL-09", "SCHEM-NL-10", "SCHEM-NL-11",
               "SCHEM-NL-12", "SCHEM-NL-13", "SCHEM-NL-14", "SCHEM-NL-16", "SCHEM-NL-18", "SCHEM-NL-20",
-              "SCHEM-NL-22", "SCHEM-RT-02", "SCHEM-RT-06")
+              "SCHEM-NL-22", "SCHEM-RT-02", "SCHEM-RT-06", "SCHEM-SIM-03")
 
 # Approved decisions that keep a case from matching xschem: case id -> (decisions, outputs that differ,
 # reason). The entry stays after the case is replayed; it then keeps only the decided outputs and what
@@ -1224,9 +1224,11 @@ M8_REASON = "hefesto-cli has no schematic reader, netlister or schematic/xschem 
 # Replayed cases whose other outputs still differ: case id -> (milestone, outputs, reason).
 REPLAYED_OPEN: dict[str, tuple[str, list[str], str]] = {
     "SCHEM-NL-14": ("M8", ["stdout.txt"],
-                    "xschem prints 'has_included_subcircuit: error opening file ...' on stdout, a diagnostic "
-                    "Hefesto writes on stderr (SCHEM-NET-*); Q-SCHEM-60 covers stderr.txt only (spec issue for "
-                    "DECIDE: which stream that message belongs to)"),
+                    "xschem prints 'has_included_subcircuit: error opening file /work/x.spice: ...' on stdout; "
+                    "the round-8 stream ruling (schematic-netlisting 'Subcircuit definitions' step 4) has CMD "
+                    "print that line on stdout with xschem-compat ON, but the netlister does not open the "
+                    "spice_sym_def .include file yet, so no line is printed (CORE), and Hefesto resolves x.spice "
+                    "against the schematic's folder (/work/input/x.spice), proposed Q-SCHEM-74 (the user)"),
     "SCHEM-LVS-01": ("M9", ["layout.spice", "lvs.out", "stdout.txt", "stderr.txt"],
                      LATER["SCHEM-LVS-01"][1] + "; stdout.txt holds netgen's comparison report"),
 }
@@ -1255,14 +1257,6 @@ PENDING: dict[str, str] = {
                    "drops the '@lab' texts and pin polygons of the placed ipin/opin symbols, and keeps two blanks "
                    "before '}' in the pin boxes; Hefesto writes the block as built (spec issue for DECIDE in "
                    "round 7, then CORE)",
-    "SCHEM-PR-04": "xschem translate gives '@@P' (the net of pin P) as empty where xschem gives 'net1': the "
-                   "translate context of the xschem command has no per-pin net source (the 'schematic net' option "
-                   "is not implemented; EDIT's connectivity is not reachable from CMD); every other line matches "
-                   "(M8 round 7)",
-    "SCHEM-SIM-03": "'xschem netlist' now returns 1 and writes tb.spice (Q-SCHEM-61 (a), round 7), but "
-                    "'xschem descend' returns the path '.x1.' where xschem returns 1 and 'xschem resolved_net' is "
-                    "not implemented (specified in round 7: schematic-command rows 'xschem descend' and "
-                    "'xschem resolved_net'; implementation round 8)",
 }
 
 
@@ -1318,15 +1312,16 @@ def deviation_block(all_specs: list[Spec]) -> str:
 # Cases whose file outputs and exit status match the capture (M8 round 5, tasks 8.4-8.6 and 10.1;
 # SCHEM-SIM-01's deck in round 6; SCHEM-PR-01 and the xschem sides of NL-22 and RT-06 in round 7;
 # SCHEM-PR-02 and SCHEM-PR-05 at the round-7 integration, with the Q-SCHEM-52 default search path;
-# PR-05 keeps its Q-SCHEM-30 decision for stdout.txt and stderr.txt).
+# PR-05 keeps its Q-SCHEM-30 decision for stdout.txt and stderr.txt; SCHEM-PR-04 (`@@P` pin net) and
+# SCHEM-SIM-03 (`xschem descend` 1/0, `xschem resolved_net`) in round 8).
 REPLAYED: frozenset[str] = frozenset({
     "SCHEM-CMD-01", "SCHEM-CMD-02", "SCHEM-LVS-01",
     "SCHEM-NL-01", "SCHEM-NL-02", "SCHEM-NL-03", "SCHEM-NL-04", "SCHEM-NL-06", "SCHEM-NL-07", "SCHEM-NL-08",
     "SCHEM-NL-09", "SCHEM-NL-10", "SCHEM-NL-11", "SCHEM-NL-12", "SCHEM-NL-13", "SCHEM-NL-14", "SCHEM-NL-15",
     "SCHEM-NL-16", "SCHEM-NL-17", "SCHEM-NL-18", "SCHEM-NL-19", "SCHEM-NL-20", "SCHEM-NL-22",
-    "SCHEM-PR-01", "SCHEM-PR-02", "SCHEM-PR-03", "SCHEM-PR-05",
+    "SCHEM-PR-01", "SCHEM-PR-02", "SCHEM-PR-03", "SCHEM-PR-04", "SCHEM-PR-05",
     "SCHEM-RT-01", "SCHEM-RT-02", "SCHEM-RT-03", "SCHEM-RT-04", "SCHEM-RT-06", "SCHEM-RT-07", "SCHEM-RT-08",
-    "SCHEM-SIM-01", "SCHEM-SIM-02",
+    "SCHEM-SIM-01", "SCHEM-SIM-02", "SCHEM-SIM-03",
 })
 
 

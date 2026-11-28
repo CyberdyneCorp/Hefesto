@@ -261,6 +261,28 @@ M8 exit table (round 7, INTEGRATION, 2026-11-27; branch `m8-round7` = DECIDE + C
 | Coverage (`schematic-command`, `schematic-symbols-and-libraries`) | 1/1, 17/17 | `check_requirement_coverage.py` | yes | — |
 | Gate G1 | open as far as the round knows | tasks 1.1, 1.2 | no | the user |
 
+M8 exit table (round 8, CMD/GOLDEN, 2026-11-28; branch `m8-round8-cmd` on origin/main 8afa07cc, before the round's DECIDE, CORE and SHELL branches merge; task 14.3). Rows not listed keep their round-7 integration result. Q-SCHEM-68 (approved 2026-11-28) moves the property text view and the global-property dialogs past M8; no row of these tables names them, so none is dropped:
+
+| Item | Result | Evidence | Holds | Owner of what is open |
+|---|---|---|---|---|
+| Golden suite as CI runs it (`replay.py`, deviations honoured) | all areas locally: 882 pass, 0 fail, 282 skip (PDK, Magic and xschem-set inputs not fetched locally), 162 deviation; SCHEM: 13 pass, 0 fail, 17 skip, 12 deviation | local replay (macOS, -Werror macos-debug `hefesto-cli`) | yes (CI on the integration PR confirms the PDK legs) | — |
+| Golden suite at the exit (`replay.py --milestone M8`) | SCHEM locally: 13 pass, 2 fail (NL-14 `stdout.txt`, RT-05), 17 skip, 10 deviation; PR-04 now passes, SIM-03 replays with only the Q-SCHEM-60 `stderr.txt` deviation | local replay | no | rows below |
+| SCHEM-PR-04 | replays: `xschem translate` of `@@<pin>` gives the net on the pin (`net1`), through `schem::pin_net` (SIMINT, `schem/sim/vector_name.cpp`) on the level's connectivity | `xschem_hierarchy_test.cpp` "xschem translate gives the net of a pin" (both modes); `schem_cases.REPLAYED` | yes | — |
+| SCHEM-SIM-03 | replays: `xschem descend` returns `1`/`0` without raising, `xschem resolved_net [<net>]` gives the topmost name (`x1.MID`, `IN`, `OUT`); `stderr.txt` holds Hefesto's coded diagnostics and is added to the Q-SCHEM-60 decided cases | `xschem_hierarchy_test.cpp` "Descend result and resolved nets", "Descend with nothing selected", "xschem descend gives 0 without raising when it cannot descend", "resolved_net of the selection"; `schem_cases.REPLAYED`, `DIAG_CASES` | yes | — |
+| SCHEM-PR-05 scenario "Script sets the search path" | implemented: a script's `XSCHEM_LIBRARY_PATH` rebuilds the session's search path before the next lookup (`schematic`, `abs_sym_path`, `rel_sym_path`, `xschem translate`); `schematic path set`/`prepend` publish the variable | `library_path_script_test.cpp` (3 cases) | yes | — |
+| Q-SCHEM-71 (plain `quit` after a failed `xschem netlist`) | implemented, both modes: `QuitRequest::status_given`, `ScriptSession::exit_status_given`; OFF's caught `xschem netlist` error also leaves status 10; `quit <n>` (0 included) is used as given by `hefesto-cli` | `quit_policy_test.cpp` (3 cases), `cli_test.cpp` "plain quit after a failed xschem netlist keeps exit status 10" (one section per mode), `xschem_command_test.cpp` "xschem netlist after a run that reports an error" | yes | — |
+| Q-SCHEM-72 (editor attached) | core side implemented: `ScriptSession::editor_attached` and `editor_hooks` (`ask`, `save_file`, `paste_at_pointer`), `CommandContext::editor_attached()`; the desktop's `CoreSession` sets the flag and installs `ask` and `save_file` (`core_command_sink.cpp`); `pdk_job`'s session stays without an editor. The desktop's interactive Paste hook is not installed yet, so `xschem paste` with no point in the editor raises `SCHEM-CMD-010` "the editor cannot start a paste" | `xschem_editor_test.cpp` (6 cases, fake hooks, both modes where they differ) | partly | SHELL (install `paste_at_pointer` from `SchematicView`) |
+| Q-SCHEM-69 (`saveas` kind word) | test on a symbol document, both modes | `xschem_command_test.cpp` "saveas kind word changes nothing", "saveas with the symbol word" | yes | — |
+| Driver report on stderr (task 8.5 open item) | `schematic netlist`/`xschem netlist` print `driver_report_text` on the process's stderr after a failed headless run with `xschem-compat` ON (`ScriptSession::write_stderr`, set by `hefesto-cli`); OFF only the coded diagnostics | `cli_test.cpp` "a failed headless netlist run prints the driver report on stderr with xschem-compat ON" | yes | — |
+| SCHEM-NL-14 (`stdout.txt`) | the stream ruling (stdout with `xschem-compat` ON) is written by DECIDE, but the netlister does not open a `spice_sym_def` `.include` file, so there is no diagnostic for CMD to map; Hefesto would name `/work/input/x.spice` where xschem names `/work/x.spice` (proposed Q-SCHEM-74) | `schem_cases.REPLAYED_OPEN` | no | CORE (step 4 of "Subcircuit definitions" with a coded warning carrying the path and the reason), then CMD; the user (Q-SCHEM-74) |
+| SCHEM-RT-05, NL-05, NL-21 | not moved: fixed on branch `m8-round8-core` | `schem_cases.PENDING` | no | CORE, then integration moves them |
+| SCHEM-NL-23 | waits on proposed Q-SCHEM-73 | `schem_cases.PENDING` | no | the user |
+| `check_cleanroom.py` | `check_cleanroom: clean` | local, 2026-11-28 | yes | — |
+| `openspec validate --all --strict` | 179 passed, 0 failed | local, 2026-11-28 | yes | — |
+| `check_milestone_readiness.py --milestone M8` | 1 blocking: Q-SCHEM-68 unresolved in `SCHEM.md` on this branch (DECIDE's `m8-round8-decide` records it approved) | local, 2026-11-28 | no (until DECIDE merges) | integration |
+| `check_requirement_coverage.py` | `schematic-command` 1/1, `schematic-simulation-integration` 4/4 (3 deferred to M9) | local, 2026-11-28 | yes | — |
+| Gate G1 (outside reviewer of `cleanroom.md`, second spec signature) | not reachable by the round | tasks 1.1, 1.2 | no | the user |
+
 ## Area contracts
 
 ### FORMAT: `hefesto/schem/file/`
