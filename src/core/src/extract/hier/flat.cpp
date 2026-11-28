@@ -29,7 +29,7 @@ std::unique_ptr<FlatTree> new_flat(const Env& /*env*/, std::size_t plane_count) 
 
 void drop_nodes(FlatTree& flat) {
   if (flat.finder) {
-    reset(*flat.def);
+    flat.finder->reset_marked(*flat.def);
     flat.finder.reset();
   }
   flat.nodes.clear();

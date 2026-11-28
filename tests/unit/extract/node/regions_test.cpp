@@ -80,6 +80,35 @@ TEST_CASE("Every client slot is back at kClientDefault after a pass",
   CHECK(extract::clients_clear(*cell));
 }
 
+TEST_CASE("reset_marked clears the slots of a kept pass, contact images and regions beyond the area included",
+          "[cap:extract-nodes-and-labels][req:Node connectivity]") {
+  const auto t = case_tech("EX-019");
+  const extract::ExtStyle style = first_style(*t);
+  auto cell = new_cell(*t);
+  paint(*cell, *t, "poly", {5, 5, 15, 15});
+  paint(*cell, *t, "m1c", {5, 5, 10, 10});
+  paint(*cell, *t, "metal1", {-100, 0, 10, 10});
+  paint(*cell, *t, "metal1", {200, 200, 210, 210});
+  extract::RegionFinder finder(*t);
+  finder.keep_clients = true;
+  extract::RegionCallbacks callbacks;
+  // Seeds only in a small area: the flood follows the contact and metal1 out of it.
+  auto found = finder.find(*cell, {6, 6, 7, 7}, style.active, extract::ConnectTable{style.node_conn}, callbacks);
+  REQUIRE(found.ok());
+  REQUIRE(found.value().size() == 1);
+  CHECK_FALSE(extract::clients_clear(*cell));
+  finder.reset_marked(*cell);
+  CHECK(extract::clients_clear(*cell));
+  // A second kept pass and a reset with nothing marked are no-ops on clear slots.
+  found = finder.find_nodes(*cell, style, {});
+  REQUIRE(found.ok());
+  CHECK_FALSE(extract::clients_clear(*cell));
+  finder.reset_marked(*cell);
+  CHECK(extract::clients_clear(*cell));
+  finder.reset_marked(*cell);
+  CHECK(extract::clients_clear(*cell));
+}
+
 TEST_CASE("RegionFinder::find floods the generic connectivity with the caller's callbacks",
           "[cap:extract-nodes-and-labels][req:Node connectivity]") {
   const auto t = case_tech("EX-025");

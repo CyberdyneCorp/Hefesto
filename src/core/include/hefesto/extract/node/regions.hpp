@@ -206,6 +206,13 @@ class RegionFinder {
   [[nodiscard]] std::optional<std::size_t> node_of(const db::Plane& plane, const db::TileView& tile,
                                                    std::size_t list_size) const;
 
+  /// Added in M7 R7: ExtResetTiles over what this finder's passes marked:
+  /// every client slot of `cell` under the bounding box of the tiles they
+  /// set goes back to db::kClientDefault (the same slots as reset(cell),
+  /// as only the finder's passes set them, without walking the whole
+  /// planes).
+  void reset_marked(const db::CellDef& cell);
+
  private:
   const tech::Technology* technology_ = nullptr;
   std::vector<std::array<std::uintptr_t, 2>> split_;  // per-side states of two-sided split tiles
@@ -213,6 +220,7 @@ class RegionFinder {
   std::size_t first_region_ = 0;
   std::size_t region_count_ = 0;
   bool clients_live_ = false;  // the slots of the last pass were kept
+  db::Rect marked_;             // bounding box of the tiles whose slot a pass set (null: none)
 
   friend class RegionPass;
 };

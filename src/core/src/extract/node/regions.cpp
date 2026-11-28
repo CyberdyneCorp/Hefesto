@@ -156,12 +156,17 @@ class RegionPass {
  public:
   RegionPass(RegionFinder& finder, const db::CellDef& cell, const std::vector<tech::TypeMask>& connect,
              bool node_pass)
-      : finder_(finder), cell_(cell), connect_(connect), node_pass_(node_pass) {}
+      : finder_(finder), cell_(cell), connect_(connect), node_pass_(node_pass) {
+    planes_.reserve(cell.plane_count());
+    for (std::size_t p = 0; p < cell.plane_count(); ++p) {
+      planes_.push_back(&cell.plane(static_cast<tech::PlaneId>(p)));
+    }
+  }
 
   [[nodiscard]] std::uintptr_t get(const Item& it) const { return get(it.plane, it.view, it.right); }
 
   [[nodiscard]] std::uintptr_t get(tech::PlaneId plane, const db::TileView& v, bool right) const {
-    const std::uintptr_t slot = cell_.plane(plane).client(v);
+    const std::uintptr_t slot = plane_of(plane).client(v);
     if (!two_sided(v) || slot == db::kClientDefault || slot == kPending || (slot & 1U) == 0) {
       return slot;
     }
@@ -170,11 +175,12 @@ class RegionPass {
 
   /// ExtSetRegion.
   void set(const Item& it, std::uintptr_t value) {
-    const db::Plane& plane = cell_.plane(it.plane);
+    const db::Plane& plane = plane_of(it.plane);
     const std::uintptr_t slot = plane.client(it.view);
     if (slot == value) {
       return;
     }
+    finder_.marked_ = db::include(finder_.marked_, it.view.area);
     if (!two_sided(it.view)) {
       plane.set_client(it.view, value);
       return;
@@ -223,21 +229,24 @@ class RegionPass {
  private:
   [[nodiscard]] const tech::Technology* technology() const { return finder_.technology_; }
 
+  [[nodiscard]] const db::Plane& plane_of(tech::PlaneId plane) const { return *planes_.at(plane); }
+
   /// Pushes the side `right` of neighbour `nb` when unvisited and
-  /// connected; reports the edge.
+  /// connected; reports the edge. The connectivity test comes first: it
+  /// is a bit test, the visit state a slot read.
   void neighbour(const Item& it, tech::TileType type, const db::TileView& nb, bool nb_right, const db::Rect& seg,
                  TileSink& sink) {
-    const tech::TileType t = side_type(nb, nb.split && nb_right);
-    const Item next{it.plane, nb, nb.split && nb_right};
-    if (get(next) == db::kClientDefault && mask_of(connect_, type).test(t)) {
-      push(next);
+    const bool right = nb.split && nb_right;
+    const tech::TileType t = side_type(nb, right);
+    if (connects_->test(t) && get(it.plane, nb, right) == db::kClientDefault) {
+      push(Item{it.plane, nb, right});
     }
     sink.edge(it, type, t, seg);
   }
 
   void walk_top(const Item& it, tech::TileType type, TileSink& sink) {
     const db::Rect& a = it.view.area;
-    cell_.plane(it.plane).neighbors(it.view, db::Side::top, a.x0, a.x1, nbrs_);
+    plane_of(it.plane).neighbors(it.view, db::Side::top, a.x0, a.x1, nbrs_);
     for (auto n = nbrs_.rbegin(); n != nbrs_.rend(); ++n) {  // RT, then BL: right to left
       const db::Rect seg{std::max(a.x0, n->area.x0), a.y1, std::min(a.x1, n->area.x1), a.y1};
       neighbour(it, type, *n, !direction(*n), seg, sink);  // SplitBottomType
@@ -246,7 +255,7 @@ class RegionPass {
 
   void walk_left(const Item& it, tech::TileType type, TileSink& sink) {
     const db::Rect& a = it.view.area;
-    cell_.plane(it.plane).neighbors(it.view, db::Side::left, a.y0, a.y1, nbrs_);
+    plane_of(it.plane).neighbors(it.view, db::Side::left, a.y0, a.y1, nbrs_);
     for (const db::TileView& n : nbrs_) {
       const db::Rect seg{a.x0, std::max(a.y0, n.area.y0), a.x0, std::min(a.y1, n.area.y1)};
       neighbour(it, type, n, true, seg, sink);  // SplitRightType
@@ -255,7 +264,7 @@ class RegionPass {
 
   void walk_bottom(const Item& it, tech::TileType type, TileSink& sink) {
     const db::Rect& a = it.view.area;
-    cell_.plane(it.plane).neighbors(it.view, db::Side::bottom, a.x0, a.x1, nbrs_);
+    plane_of(it.plane).neighbors(it.view, db::Side::bottom, a.x0, a.x1, nbrs_);
     for (const db::TileView& n : nbrs_) {
       const db::Rect seg{std::max(a.x0, n.area.x0), a.y0, std::min(a.x1, n.area.x1), a.y0};
       neighbour(it, type, n, direction(n), seg, sink);  // SplitTopType
@@ -264,7 +273,7 @@ class RegionPass {
 
   void walk_right(const Item& it, tech::TileType type, TileSink& sink) {
     const db::Rect& a = it.view.area;
-    cell_.plane(it.plane).neighbors(it.view, db::Side::right, a.y0, a.y1, nbrs_);
+    plane_of(it.plane).neighbors(it.view, db::Side::right, a.y0, a.y1, nbrs_);
     for (auto n = nbrs_.rbegin(); n != nbrs_.rend(); ++n) {  // TR, then LB: top to bottom
       const db::Rect seg{a.x1, std::max(a.y0, n->area.y0), a.x1, std::min(a.y1, n->area.y1)};
       neighbour(it, type, *n, false, seg, sink);  // SplitLeftType
@@ -273,6 +282,7 @@ class RegionPass {
 
   /// The four sides, skipping those a split tile's side does not have.
   void walk_sides(const Item& it, tech::TileType type, TileSink& sink) {
+    connects_ = &mask_of(connect_, type);
     const bool split = it.view.split;
     const bool r = it.right;
     const bool d = direction(it.view);
@@ -372,6 +382,8 @@ class RegionPass {
   const db::CellDef& cell_;
   const std::vector<tech::TypeMask>& connect_;
   bool node_pass_ = false;
+  std::vector<const db::Plane*> planes_;  // the cell's planes by id
+  const tech::TypeMask* connects_ = nullptr;  // the walked tile's connect mask (walk_sides)
   std::vector<Item> stack_;
   std::vector<db::TileView> nbrs_;
 };
@@ -532,7 +544,7 @@ diag::Outcome<NodeRegionList> RegionFinder::find(const db::CellDef& cell, const 
   }
   clients_live_ = keep_clients;
   if (!keep_clients) {
-    reset(cell);
+    reset_marked(cell);
   }
   return to_list(std::move(found));
 }
@@ -625,7 +637,7 @@ diag::Outcome<NodeRegionList> RegionFinder::find_nodes(const db::CellDef& cell, 
   }
   clients_live_ = keep_clients;
   if (!keep_clients) {
-    reset(cell);
+    reset_marked(cell);
   }
   return to_list(run.take());
 }
@@ -650,6 +662,16 @@ std::optional<std::size_t> RegionFinder::node_of(const db::Plane& plane, const d
     return std::nullopt;
   }
   return node_index(list_size, *d - first_region_);
+}
+
+void RegionFinder::reset_marked(const db::CellDef& cell) {
+  if (marked_.is_null()) {
+    return;
+  }
+  for (std::size_t p = tech::kFirstUserPlane; p < cell.plane_count(); ++p) {
+    cell.plane(static_cast<tech::PlaneId>(p)).reset_clients(marked_);
+  }
+  marked_ = db::Rect{};
 }
 
 void reset(const db::CellDef& cell) {
