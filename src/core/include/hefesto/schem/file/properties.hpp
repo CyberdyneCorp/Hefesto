@@ -39,6 +39,21 @@ enum class ValueForm : std::uint8_t {
 /// Splits a property string into its attributes.
 [[nodiscard]] PropertyList parse_properties(std::string_view props);
 
+/// One attribute where it is written: `text` runs from its key to the end
+/// of its value (`a = 1` keeps its blanks), `terminator` is the character
+/// after it (a separator), empty at the end of the string. Both view the
+/// property string given to written_properties().
+struct WrittenProperty {
+  Property property;
+  std::string_view text;
+  std::string_view terminator;
+};
+
+/// The attributes of `props` as written, in order (schematic-symbols-and-
+/// libraries "Schematic used as symbol", "Other attributes of a generated
+/// pin").
+[[nodiscard]] std::vector<WrittenProperty> written_properties(std::string_view props);
+
 /// The value of the first attribute named `key` (exact, case-sensitive);
 /// nullopt when there is none. An attribute without `=` gives the empty
 /// string. The value is never passed to Tcl: a caller that wants

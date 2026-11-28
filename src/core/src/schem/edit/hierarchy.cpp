@@ -20,6 +20,7 @@
 #include <algorithm>
 #include <array>
 #include <string>
+#include <string_view>
 
 #include "hefesto/editor/editor_state.hpp"
 #include "hefesto/schem/edit/hier_path.hpp"
@@ -27,6 +28,7 @@
 #include "hefesto/schem/file/save.hpp"
 #include "hefesto/schem/lib/reference.hpp"
 #include "hefesto/schem/net/bus.hpp"
+#include "hefesto/schem/net/substitute.hpp"
 #include "hefesto/schem/sym/types.hpp"
 #include "internal.hpp"
 
@@ -86,13 +88,46 @@ platform::Path with_sch_extension(const platform::Path& file) {
   return sch;
 }
 
+// The reference without folder and extension (`@symname` of "Schematic
+// resolution", as the netlister replaces it).
+std::string cell_of(std::string_view reference) {
+  if (const std::size_t slash = reference.rfind('/'); slash != std::string_view::npos) {
+    reference.remove_prefix(slash + 1);
+  }
+  const std::size_t dot = reference.rfind('.');
+  return std::string{dot == std::string_view::npos ? reference : reference.substr(0, dot)};
+}
+
+// The `schematic` value of "Schematic resolution": the instance's with its
+// `@` tokens substituted from the instance's attributes, else the symbol's;
+// then `@symname` replaced by the instance's cell name.
+std::string schematic_value(const InstanceRecord& instance, const Symbol& symbol) {
+  std::string value = get_token(instance.props, "schematic").value_or(std::string{});
+  if (!value.empty()) {
+    const PropertyString self{instance.props};
+    const std::array<const PropertySource*, 1> parents{&self};
+    value = substitute_from_parents(value, parents);
+  } else {
+    value = get_token(symbol.property(), "schematic").value_or(std::string{});
+  }
+  const std::string cell = cell_of(instance.symbol);
+  std::string out;
+  std::size_t at = 0;
+  constexpr std::string_view kSymname = "@symname";
+  for (std::size_t hit = value.find(kSymname); hit != std::string::npos; hit = value.find(kSymname, at)) {
+    out.append(value, at, hit - at).append(cell);
+    at = hit + kSymname.size();
+  }
+  return out.append(value, at);
+}
+
 // "Schematic resolution" (schematic-netlisting) for the editor: the
-// instance's `schematic`, else the symbol's, resolved like a symbol
-// reference; else, or when that names no file, the symbol file with `.sch`.
+// instance's `schematic` (substituted), else the symbol's, resolved like a
+// symbol reference; else, or when that names no file, the symbol file with
+// `.sch`.
 platform::Path schematic_file(EditContext& ec, const InstanceRecord& instance, const Symbol& symbol) {
   platform::FileSystem& fs = ec.ctx().services().files;
-  std::string value = get_token(instance.props, "schematic").value_or(std::string{});
-  if (value.empty()) value = get_token(symbol.property(), "schematic").value_or(std::string{});
+  const std::string value = schematic_value(instance, symbol);
   if (!value.empty()) {
     const ResolvedReference found =
         resolve_reference(value, folder_of(ec.doc()), ec.session().search_path, fs);

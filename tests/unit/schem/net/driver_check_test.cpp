@@ -351,6 +351,9 @@ TEST_CASE("the report lists each subcircuit level after the top", DRIVER) {
         "-----------/p/top.sch\n");
 }
 
+// Q-SCHEM-70 (approved 2026-11-28, standing rule): the driver check's bus
+// expansion budget is 4 GiB of its own, separate from the run's (Requirement
+// "Errors and warnings", paragraph "Net driver check"). Shortened here.
 TEST_CASE("the bits of global bus labels take from the driver check's budget", DRIVER) {
   // A global label `A[1:0]` ("A[1],A[0]": 9 bytes) and a plain label
   // `X[1:0]` (9 bytes) with a budget of 20 bytes: the global label's bits
@@ -367,6 +370,7 @@ TEST_CASE("the bits of global bus labels take from the driver check's budget", D
   }
 }
 
+// Q-SCHEM-70 (approved 2026-11-28): the driver check's own budget.
 TEST_CASE("many wide global bus labels stay within the driver check's budget", DRIVER) {
   // Each label would give 1,048,576 names (about 10 MB). With a 64-byte
   // budget none is expanded, so every label stays global and nothing is

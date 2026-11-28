@@ -444,6 +444,52 @@ TEST_CASE("Change value of two resistors", kProps) {
   }
 }
 
+// M8 round 8 (task 9.2): "apply to all selected" is `setprop selection`
+// (schematic-command "Apply a property to all selected instances").
+TEST_CASE("Change value of two resistors: setprop selection, one undo step", kProps) {
+  for (const bool compat : {true, false}) {
+    INFO("xschem-compat " << compat);
+    SchemSession s;
+    s.project().compat.xschem_compat = compat;
+    new_schematic(s);
+    run(s, {"place", "res.sym", "0", "0"});
+    run(s, {"place", "res.sym", "0", "100"});
+    run(s, {"wire", "100", "0", "200", "0"});
+    run(s, {"select", "all"});
+    const auto& history = s.schem().edit.histories[schem::active_document(s.schem())->id].records;
+    const std::size_t steps = history.size();
+    run(s, {"setprop", "selection", "value", "10k"});
+    CHECK(history.size() == steps + 1);
+    for (const auto& instance : active(s).instances) {
+      CHECK(prop(instance.props, "value") == "10k");
+      CHECK(prop(instance.props, "footprint") == "1206");
+    }
+    CHECK(prop(active(s).wires[0].props, "value") == "10k");
+    run(s, {"setprop", "selection", "name", "RX"});  // made unique per instance
+    CHECK(prop(active(s).instances[0].props, "name") != prop(active(s).instances[1].props, "name"));
+    run(s, {"undo"});
+    run(s, {"undo"});
+    for (const auto& instance : active(s).instances) CHECK(prop(instance.props, "value") == "1k");
+    run(s, {"setprop", "selection", "value"});  // no value: removed from all
+    for (const auto& instance : active(s).instances) CHECK(prop(instance.props, "value").empty());
+  }
+}
+
+// The core side of "Field view edits through setprop": each row change is
+// one setprop command and one undo step. Removing the last attribute keeps
+// the separator before it (schematic-file-format "Property strings", rule 5).
+TEST_CASE("Field view edits through setprop", kProps) {
+  SchemSession s;
+  new_schematic(s);
+  run(s, {"place", "res.sym", "0", "0", "-props", "name=R1 value=1k footprint=\"0603 smd\""});
+  const auto& history = s.schem().edit.histories[schem::active_document(s.schem())->id].records;
+  const std::size_t steps = history.size();
+  run(s, {"setprop", "instance", "R1", "value", "2k"});
+  run(s, {"setprop", "instance", "R1", "footprint"});
+  CHECK(active(s).instances[0].props == "name=R1 value=2k ");
+  CHECK(history.size() == steps + 2);
+}
+
 TEST_CASE("an edited instance name stays unique; a key without value is removed", kProps) {
   SchemSession s;
   new_schematic(s);

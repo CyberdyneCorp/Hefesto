@@ -9,10 +9,14 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <chrono>
+#include <fstream>
+#include <iterator>
 #include <map>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "hefesto/diag/sink.hpp"
 #include "hefesto/platform/file_system.hpp"
@@ -90,17 +94,141 @@ TEST_CASE("a schematic used as a symbol takes its K record, graphics and wires",
 }
 
 TEST_CASE("instances inside are drawn transformed and their pin boxes move to layer 7", kSchematicSymbol) {
-  const Library library;
-  const schem::Symbol symbol =
-      schem::schematic_symbol("inv.sch", "/lib/inv.sch", inverter(), library.resolver(), nullptr);
-  // ipin at (100,200) r=1: its line (0,0)-(20,0) becomes (100,200)-(100,220).
-  CHECK(symbol.document.lines[2] == schem::LineRecord{4, {100, 200}, {100, 220}, ""});
-  // opin at (300,200) flipped: (0,0)-(20,0) becomes (300,200)-(280,200).
-  CHECK(symbol.document.lines[3] == schem::LineRecord{4, {300, 200}, {280, 200}, ""});
-  CHECK(symbol.document.lines.size() == 4);  // the logo's line is left out
+  Library library;
+  library.symbols["buf.sym"] = port_symbol("primitive");  // not a port: drawn with its own graphics
+  schem::Document sch;
+  sch.instances.push_back({"buf.sym", {100, 200}, 1, 0, "name=x1"});
+  sch.instances.push_back({"buf.sym", {300, 200}, 0, 1, "name=x2"});
+  sch.instances.push_back({"title.sym", {0, 0}, 0, 0, "name=l1"});  // logo: left out
+  const schem::Symbol symbol = schem::schematic_symbol("s.sch", "/lib/s.sch", sch, library.resolver(), nullptr);
+  REQUIRE(symbol.document.lines.size() == 2);
+  // x1 at (100,200) r=1: its line (0,0)-(20,0) becomes (100,200)-(100,220).
+  CHECK(symbol.document.lines[0] == schem::LineRecord{4, {100, 200}, {100, 220}, ""});
+  // x2 at (300,200) flipped: (0,0)-(20,0) becomes (300,200)-(280,200).
+  CHECK(symbol.document.lines[1] == schem::LineRecord{4, {300, 200}, {280, 200}, ""});
   int nested_pins = 0;
   for (const auto& box : symbol.document.boxes) nested_pins += box.layer == 7 ? 1 : 0;
   CHECK(nested_pins == 2);
+}
+
+// M8 round 8 (SCHEM-RT-05): a level-0 pin instance draws the fixed pin
+// drawing, not its own symbol's line and pin box, in both modes.
+TEST_CASE("pin instances draw the pin drawing instead of their own graphics", kSchematicSymbol) {
+  const Library library;
+  for (const bool compat : {true, false}) {
+    INFO("xschem-compat " << compat);
+    const schem::Symbol symbol = schem::schematic_symbol("inv.sch", "/lib/inv.sch", inverter(), library.resolver(),
+                                                         nullptr, nullptr, {}, compat);
+    const schem::Placement ipin{{100, 200}, 1, 0};
+    const schem::Placement opin{{300, 200}, 0, 1};
+    REQUIRE(symbol.document.lines.size() == 6);  // own line, the wire, two arrows per pin
+    CHECK(symbol.document.lines[2] == schem::LineRecord{7, schem::transform_point(ipin, {10, -2.5}),
+                                                        schem::transform_point(ipin, {12.5, 0}), ""});
+    CHECK(symbol.document.lines[3] == schem::LineRecord{7, schem::transform_point(ipin, {10, 2.5}),
+                                                        schem::transform_point(ipin, {12.5, 0}), ""});
+    CHECK(symbol.document.lines[4] == schem::LineRecord{7, schem::transform_point(opin, {-12.5, -2.5}),
+                                                        schem::transform_point(opin, {-10, 0}), ""});
+    for (const auto& box : symbol.document.boxes) CHECK(box.layer != 7);  // no pin box of the port symbols
+    REQUIRE(symbol.document.texts.size() == 3);
+    CHECK(symbol.document.texts[1].text == "%A");
+    CHECK(symbol.document.texts[1].origin == schem::transform_point(ipin, {3.75, -16.25}));
+    CHECK(symbol.document.texts[2].text == "%Y");
+    CHECK(symbol.document.texts[2].origin == schem::transform_point(opin, {-3.75, -16.25}));
+    const schem::TextOrientation flipped = schem::transform_text(opin, 0, 1);
+    CHECK(symbol.document.texts[2].flip == flipped.flip);
+  }
+}
+
+TEST_CASE("texts of nested levels are translated once", kSchematicSymbol) {
+  const schem::InstanceRecord outer{"blk.sch", {0, 0}, 0, 0, "name=x1 W=WOUT"};
+  const schem::InstanceRecord inner{"lib/res.sym", {0, 0}, 0, 0, "name=R1 value=W m=@m L=\"\""};
+  const std::vector<const schem::InstanceRecord*> one{&inner};
+  const std::vector<const schem::InstanceRecord*> two{&outer, &inner};
+  CHECK(schem::translate_nested_text("@name @value", one) == "%R1 %W");
+  CHECK(schem::translate_nested_text("@value", two) == "%WOUT");   // looked up again as a key of x1
+  CHECK(schem::translate_nested_text("@name", two) == "%R1");      // x1 has no key R1
+  CHECK(schem::translate_nested_text("@nokey=1", one) == "");  // removed: `=1` is part of the token
+  CHECK(schem::translate_nested_text("a @nokey b", one) == "a  b");
+  CHECK(schem::translate_nested_text("%nokey %name", one) == "%nokey %R1");
+  CHECK(schem::translate_nested_text("@@P @#0:net_name x", one) == "  x");
+  CHECK(schem::translate_nested_text("@spice_get_voltage", one) == "@spice_get_voltage");
+  CHECK(schem::translate_nested_text("@symname @path", two) == "res x1.");
+  CHECK(schem::translate_nested_text("@name@value\\n", one) == "%R1%W\\n");
+  CHECK(schem::translate_nested_text("@L", one) == "");  // an empty value is no value
+  CHECK(schem::translate_nested_text("@name", {}) == "@name");  // level 0: unchanged
+}
+
+TEST_CASE("Other attributes of a generated pin, xschem-compat OFF", kSchematicSymbol) {
+  const Library library;
+  schem::Document blk;
+  blk.instances.push_back({"ipin.sym", {0, 0}, 0, 0, "name=p1 lab=IN a=1 sig_type=\"x y\""});
+  const auto pin_props = [&](bool compat) {
+    const schem::Symbol symbol =
+        schem::schematic_symbol("blk.sch", "/lib/blk.sch", blk, library.resolver(), nullptr, nullptr, {}, compat);
+    REQUIRE(symbol.pins.size() == 1);
+    return symbol.pins[0].box.props;
+  };
+  CHECK(pin_props(false) == "name=IN dir=in   a=1 sig_type=\"x y\"");
+  CHECK(pin_props(true) == "name=IN dir=in    sig_type=x y");
+  blk.instances[0].props = "name=p1 lab=IN";
+  CHECK(pin_props(false) == "name=IN dir=in  ");
+  CHECK(pin_props(true) == "name=IN dir=in  ");
+  blk.instances[0].props = "name=p1 lab=IN spiceprefix=X model=m b";
+  CHECK(pin_props(false) == "name=IN dir=in     b");
+  CHECK(pin_props(true) == "name=IN dir=in     ");
+}
+
+namespace {
+
+std::string golden_file(const std::string& relative) {
+  std::ifstream in(std::string{HEFESTO_SOURCE_DIR} + "/tests/golden/SCHEM/cases/SCHEM-RT-05/" + relative,
+                   std::ios::binary);
+  REQUIRE(in);
+  return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+}
+
+// What `schematic save` does to an embed=true instance whose symbol the
+// file does not embed (cmd/document_options.cpp embed_symbols).
+std::string saved_with_blocks(schem::Document document, schem::SymbolCache& cache, const schem::ResolveContext& context) {
+  for (const schem::InstanceRecord& instance : document.instances) {
+    if (instance.props.find("embed=true") == std::string::npos) continue;
+    const bool held = std::any_of(document.embedded.begin(), document.embedded.end(),
+                                  [&](const schem::EmbeddedSymbol& e) { return e.reference == instance.symbol; });
+    if (held) continue;
+    auto block = cache.block_document({instance.symbol}, document, context);
+    REQUIRE(block);
+    document.embedded.push_back({instance.symbol, std::move(*block)});
+  }
+  return schem::write_document(document);
+}
+
+}  // namespace
+
+// Golden case SCHEM-RT-05 (task 7.1/7.2, M8 round 8): the block written for
+// the embed=true instance of block.sch, in both modes.
+TEST_CASE("Embedded schematic used as symbol", "[cap:schematic-symbols-and-libraries][req:Schematic used as symbol]"
+                                               "[cap:schematic-file-format][req:Embedded symbols]") {
+  for (const bool compat : {true, false}) {
+    INFO("xschem-compat " << compat);
+    platform::MemoryFileSystem fs;
+    for (const char* name : {"block.sch", "block_in.sym", "block_out.sym", "block_res.sym", "shape.sym"}) {
+      REQUIRE(fs.write_atomic(std::string{"/work/input/"} + name, golden_file(std::string{"input/"} + name)).ok());
+    }
+    const schem::SearchPath path{{"/work/input"}};
+    schem::ReadOptions options;
+    options.xschem_compat = compat;
+    auto top = schem::read_document(golden_file("input/embed.sch"), options);
+    REQUIRE(top.ok());
+    top.value().path = "/work/input/embed.sch";
+    schem::SymbolCache cache;
+    const schem::ResolveContext context{path, fs, nullptr, compat};
+    const std::string first = saved_with_blocks(top.value(), cache, context);
+    CHECK(first == golden_file("expected/embed.sch"));
+    auto again = schem::read_document(first, options);
+    REQUIRE(again.ok());
+    again.value().path = "/work/out/embed.sch";
+    CHECK(saved_with_blocks(again.value(), cache, context) == golden_file("expected/2-embed.sch"));
+  }
 }
 
 TEST_CASE("pins come from the port instances at their positions", kSchematicSymbol) {

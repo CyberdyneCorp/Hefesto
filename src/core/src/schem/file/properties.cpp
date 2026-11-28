@@ -200,6 +200,24 @@ PropertyList parse_properties(std::string_view props) {
   return out;
 }
 
+std::vector<WrittenProperty> written_properties(std::string_view props) {
+  std::vector<WrittenProperty> out;
+  Scanner scanner{props};
+  AttributeSpan span;
+  while (scanner.next(span)) {
+    WrittenProperty written;
+    written.property.key = std::string{props.substr(span.key_begin, span.key_end - span.key_begin)};
+    written.property.has_value = span.has_value;
+    if (span.has_value) {
+      written.property.raw_value = std::string{props.substr(span.value_begin, span.value_end - span.value_begin)};
+    }
+    written.text = props.substr(span.key_begin, span.end() - span.key_begin);
+    if (span.end() < props.size()) written.terminator = props.substr(span.end(), 1);
+    out.push_back(std::move(written));
+  }
+  return out;
+}
+
 std::string decode_value(std::string_view raw) {
   std::string out;
   out.reserve(raw.size());

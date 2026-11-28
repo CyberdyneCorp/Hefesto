@@ -450,16 +450,14 @@ void NetlistRun::write_definition(const PlannedDefinition& definition) {
   emit(std::string{options_.uppercase_subckt ? ".ENDS" : ".ends"} + "\n\n");
 }
 
-/// The `S` text of a definition's schematic as a user-code block.
+/// The `S` text of a definition's schematic as a user-code block, followed
+/// by a line feed also when it ends in one (SCHEM-NL-05:
+/// test_carry_lookahead.sch, whose `S` text is one line feed).
 void NetlistRun::schematic_user_code(const Document& document) {
   if (document.globals.s.empty()) {
     return;
   }
-  std::string s = document.globals.s;
-  if (!s.ends_with('\n')) {
-    s += '\n';
-  }
-  emit(std::string{kBeginUserCode} + "\n" + s + std::string{kEndUserCode} + "\n");
+  emit(std::string{kBeginUserCode} + "\n" + document.globals.s + "\n" + std::string{kEndUserCode} + "\n");
 }
 
 /// "pin mismatches between a symbol and its schematic": the bits of the
