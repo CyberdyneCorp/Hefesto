@@ -283,6 +283,32 @@ M8 exit table (round 8, CMD/GOLDEN, 2026-11-28; branch `m8-round8-cmd` on origin
 | `check_requirement_coverage.py` | `schematic-command` 1/1, `schematic-simulation-integration` 4/4 (3 deferred to M9) | local, 2026-11-28 | yes | — |
 | Gate G1 (outside reviewer of `cleanroom.md`, second spec signature) | not reachable by the round | tasks 1.1, 1.2 | no | the user |
 
+M8 exit table (round 8 integration, 2026-11-28; branch `m8-round8`: DECIDE, CMD, CORE and SHELL merged on origin/main 8afa07cc; local results on macOS with a -Werror macos-debug build; CI run ids are in the PR). It replaces the round-8 CMD table above where they differ:
+
+| Item | Result | Evidence | Holds | Owner of what is open |
+|---|---|---|---|---|
+| Golden suite as CI runs it (`replay.py`, deviations honoured) | SCHEM locally: 14 pass, 0 fail, 17 skip (xschem PDK sets not fetched locally), 11 deviation; the full local run before RT-05 moved: 882 pass, 1 fail (RT-05 matched while still listed as deferred), 282 skip, 161 deviation | local replay | yes (the CI golden and PDK legs confirm the 17 skipped SCHEM cases) | — |
+| Golden suite at the exit (`replay.py --milestone M8`) | SCHEM locally: 14 pass, 1 fail (SCHEM-NL-14 `stdout.txt`), 17 skip, 10 deviation | local replay | no | rows below |
+| SCHEM-RT-05 | replays in both modes; moved to `schem_cases.REPLAYED`, its deviation entry removed | `schematic_symbol_test.cpp` "Embedded schematic used as symbol"; local replay | yes | — |
+| SCHEM-NL-05 | the LF rules are in (unit tests pass); the case still differs by the generators | `netlist_test.cpp` LF tests; `schem_cases.PENDING` | no | the user (proposed Q-SCHEM-73), then CORE |
+| SCHEM-NL-21 | flat-mode fields, controlling sources, V(...) nodes and the ON blank removal are in (unit tests pass); the case needs the sky130 xschem set | `netlist_test.cpp` flat tests; `schem_cases.PENDING` | no (until the CI PDK leg shows both files matching) | CI PDK leg, then integration |
+| SCHEM-NL-14 (`stdout.txt`) | the netlister does not open the `spice_sym_def` `.include` file ("Included subcircuit pin order", round-8 spec) | `schem_cases.REPLAYED_OPEN` | no | CORE (round 9) and the user (proposed Q-SCHEM-74) |
+| SCHEM-NL-23 | waits on proposed Q-SCHEM-73 | `schem_cases.PENDING` | no | the user |
+| Q-SCHEM-68 | recorded approved; the text view and the global-property dialogs are not exit items | `SCHEM.md`, decision table | yes | — |
+| Q-SCHEM-69, -70, -71 | tested as in the CMD table; Q-SCHEM-70's tests cite it | `xschem_command_test.cpp`, `driver_check_test.cpp`, `quit_policy_test.cpp`, `cli_test.cpp` | yes | — |
+| Q-SCHEM-72 (editor attached) | complete: the desktop also installs `paste_at_pointer` (`SchematicView::install_paste_hook`, queued after the running command) | `xschem_editor_test.cpp` (6 cases), `schematic_input_test.cpp` (`paste_point`); desktop code compiled by the CI desktop legs | yes (once the CI desktop legs compile it) | — |
+| `schematic snap/layer/cut/break/trim/attach` | the option rows reach EDIT's handlers | `schematic_command_test.cpp` "schematic snap, layer, cut, break, trim and attach reach their handlers" | yes | — |
+| Generator standard error (round-8 spec, "Symbol generators") | not implemented | — | no | CORE (round 9) |
+| Schematic-tab conformance rows | pan/zoom, net highlighting, properties rows, value edit and the netlist card pass on Linux and macOS (CI runs 46157889301, 46173062888); the DESIGN-redraw rows and the key-binding sheet row are open | `docs/design/m8-ui-conformance.md` | no | the user (move the redraw rows past M8), SHELL (key sheet) |
+| Tasks | ticked this round: 7.1, 7.2, 9.2; open: 7.4, 8.4, 8.5, 10.1, 10.2, 13.2, 14.3 | `tasks.md` | no | per task |
+| `check_milestone_readiness.py --milestone M8` | `M8: ready` (0 blocking); Q-SCHEM-73 and -74 are proposed and cited by no SHALL | local | yes | — |
+| `openspec validate --all --strict` | 179 passed, 0 failed | local | yes | — |
+| `check_cleanroom.py` | clean | local | yes | — |
+| `check_requirement_coverage.py` (schematic-command, -editing, -file-format, -netlisting, -simulation-integration, -symbols-and-libraries, app-startup) | 92/92 (3 deferred to M9) | local | yes | — |
+| Gate G1 (outside reviewer of `cleanroom.md`, second spec signature; also the round-8 paraphrase review's second signature) | open | tasks 1.1, 1.2 | no | the user |
+
+The exit does not pass this round, so `m8-schematic` is not archived.
+
 ## Area contracts
 
 ### FORMAT: `hefesto/schem/file/`
@@ -373,7 +399,7 @@ The scaffold (tasks.md 5.1–5.3, branch `m8-r1-scaffold`) landed the area, head
 | `schem/{sources.cmake,codes.cpp}` | area sources; the code table assembled from `schem/<sub>/codes.inc` (topics `SCHEM-FILE`, `-SYM`, `-LIB`, `-TCL`, `-NET`, `-EDIT`, `-CMD`, `-SIM`) | SCAFFOLD |
 | `schem/<sub>/{sources.cmake,codes.inc}` for `file sym lib tcl net edit cmd sim` | one source list and code fragment per subdirectory (no codes yet) | the D3 owner |
 | `schem/not_implemented.hpp`, `src/schem/not_implemented.cpp` | `not_implemented(what) -> diag::Diagnostic` (`CORE-NOTIMPL-007`, constant `diag::codes::kSchemNotImplemented`) | SCAFFOLD (removed at M8 exit) |
-| `schem/session.hpp` | `DocumentId`, `OpenDocument {id, document}`, `Session {documents, next_id, symbols, search_path, xschemrc}`; `EditorState::schem` | SCAFFOLD (members: EDIT `documents`/`next_id`, CMD `script` (round 7, Q-SCHEM-61: the script session whose exit status a failed `xschem netlist` sets), SYMLIB the rest) |
+| `schem/session.hpp` | `DocumentId`, `OpenDocument {id, document}`, `Session {documents, next_id, symbols, search_path, xschemrc}`; `EditorState::schem` | SCAFFOLD (members: EDIT `documents`/`next_id`, CMD `script` (round 7, Q-SCHEM-61: the script session whose exit status a failed `xschem netlist` sets); round 8: CMD `last_netlist` (the outcome of the last netlist run, read by `xschem netlist`) and `library_path_text` (the published XSCHEM_LIBRARY_PATH text, SCHEM-PR-05), SYMLIB the rest) |
 | `schem/file/document.hpp` | `FileKind`, `kLayerCount`, `Point`, `LineRecord` (= `BoxRecord`), `ArcRecord`, `PolygonRecord`, `TextRecord`, `WireRecord`, `InstanceRecord`, `GlobalProperties {k,g,v,s,f,e}`, `Document`, `EmbeddedSymbol {reference, symbol}` | FORMAT |
 | `schem/file/read_write.hpp`, `src/schem/file/read_write.cpp` | `kWriterVersion` (`3.4.8RC`), `ReadOptions {kind, xschem_compat, warnings}`, `read_document`, `write_document` | FORMAT |
 | `schem/file/properties.hpp`, `src/schem/file/properties.cpp` | `Property {key, raw_value, has_value}`, `PropertyList`, `ValueForm {decoded, raw}`, `parse_properties`, `get_token`, `set_token` | FORMAT |

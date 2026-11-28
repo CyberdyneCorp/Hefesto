@@ -226,7 +226,7 @@ Compatibility: behavioral
 #### Scenario: Field view edits through setprop
 - **GIVEN** the instance `R1` with the property string `name=R1 value=1k footprint="0603 smd"` shown in the field view on desktop, with `xschem-compat` ON or OFF
 - **WHEN** the user changes the `value` row to `2k`, then clears the `footprint` row
-- **THEN** the field view SHALL first show the rows `name` `R1`, `value` `1k`, `footprint` `0603 smd`; the command lines `schematic setprop instance R1 value 2k` and `schematic setprop instance R1 footprint` SHALL be run and logged; the property string SHALL be `name=R1 value=2k`; and two undo steps SHALL be recorded
+- **THEN** the field view SHALL first show the rows `name` `R1`, `value` `1k`, `footprint` `0603 smd`; the command lines `schematic setprop instance R1 value 2k` and `schematic setprop instance R1 footprint` SHALL be run and logged; the property string SHALL be `name=R1 value=2k ` (with the trailing space: "Property strings" setting rule 5 of capability `schematic-file-format` keeps the separator before a removed key); and two undo steps SHALL be recorded
 
 #### Scenario: Global properties from the command bar in M8
 - **GIVEN** a schematic open on desktop in M8, with `xschem-compat` ON or OFF
@@ -331,7 +331,7 @@ Compatibility: behavioral
 - **THEN** the hierarchy path SHALL end in `.xinv[0].`
 
 #### Scenario: Descend follows the substituted schematic attribute
-- **GIVEN** the symbol `amp.sym` (whose own schematic is `amp.sch`) and its instance `x1` with `flavor=lvt schematic=amp_@flavor.sch`, the files `amp.sch` and `amp_lvt.sch` next to `amp.sym`, with `xschem-compat` ON or OFF
+- **GIVEN** the symbol `amp.sym` (whose own schematic is `amp.sch`) and its instance `x1` with `flavor=lvt.sch schematic=amp_@flavor` (a token ends only before a separator, `@` or `%`, so the token is the end of the value), the files `amp.sch` and `amp_lvt.sch` next to `amp.sym`, with `xschem-compat` ON or OFF
 - **WHEN** the user selects `x1` and descends
 - **THEN** the document descended into SHALL be `amp_lvt.sch`, the schematic the netlist writes as the definition of `x1`'s subcircuit
 
