@@ -18,6 +18,7 @@
 #include <algorithm>
 #include <array>
 #include <charconv>
+#include <iterator>
 #include <map>
 #include <memory>
 #include <string>
@@ -30,6 +31,7 @@
 #include "hefesto/schem/lib/reference.hpp"
 #include "hefesto/schem/net/bus.hpp"
 #include "hefesto/schem/not_implemented.hpp"
+#include "hefesto/schem/sim/deck.hpp"
 #include "hefesto/schem/sym/tokens.hpp"
 #include "hefesto/script/interp.hpp"
 #include "internal.hpp"
@@ -41,14 +43,14 @@ namespace {
 using namespace cmdimpl;
 using Args = std::span<const std::string>;
 
-constexpr std::array<std::string_view, 41> kSubcommands{
+constexpr std::array<std::string_view, 42> kSubcommands{
     "annotate_op", "change_sch_path", "clear",     "copy",           "descend",      "expandlabel",
     "get",         "get_tok",         "getprop",   "go_back",        "hilight_instname", "hilight_netname",
     "instance",    "instance_list",   "load",      "load_new_window", "logic_set",   "netlist",
     "paste",       "place_symbol",    "raw",       "raw_clear",      "raw_read",     "rebuild_connectivity",
-    "redraw",      "reset_caches",    "save",      "saveas",         "search",       "select",
-    "selected_set", "set",            "setprop",   "simulate",       "subst_tok",    "translate",
-    "unhilight_all", "unselect_all",  "update_all_sym_bboxes", "version", "zoom_full"};
+    "redraw",      "reset_caches",    "resolved_net", "save",        "saveas",       "search",
+    "select",      "selected_set",    "set",       "setprop",        "simulate",     "subst_tok",
+    "translate",   "unhilight_all",   "unselect_all", "update_all_sym_bboxes", "version", "zoom_full"};
 
 // The process exit status of a run whose `xschem netlist` reported failure,
 // as xschem's (Q-SCHEM-61; schematic-command "Headless use").
@@ -178,6 +180,7 @@ class Xschem {
         {"raw", &Xschem::raw},                {"raw_clear", &Xschem::m9},
         {"raw_read", &Xschem::m9},            {"rebuild_connectivity", &Xschem::rebuild_connectivity},
         {"redraw", &Xschem::nothing},         {"reset_caches", &Xschem::reset_caches},
+        {"resolved_net", &Xschem::resolved_net},
         {"save", &Xschem::save},              {"saveas", &Xschem::saveas},
         {"search", &Xschem::search},
         {"select", &Xschem::select},          {"selected_set", &Xschem::selected_set},
@@ -201,6 +204,27 @@ class Xschem {
   Document* document() {
     OpenDocument* open = active_document(session_);
     return open == nullptr ? nullptr : &open->document;
+  }
+
+  // An editor window runs the session of the last `schematic` command
+  // (cmd::ScriptSession::editor_attached, Q-SCHEM-72).
+  [[nodiscard]] bool editor_attached() const {
+    return session_.script != nullptr && session_.script->editor_attached;
+  }
+  [[nodiscard]] const cmd::ScriptSession::EditorHooks& hooks() const { return session_.script->editor_hooks; }
+
+  // The editor's save dialog for `doc` (Q-SCHEM-72); nullopt when cancelled
+  // or when the editor installed no dialog.
+  std::optional<platform::Path> choose_save_file(const Document& doc) {
+    if (!hooks().save_file) return std::nullopt;
+    platform::FilePickerRequest request;
+    request.mode = platform::FilePickerRequest::Mode::save;
+    request.title = "Save as";
+    request.initial_directory = doc.path.parent_path();
+    request.initial_file = current_name(doc);
+    const bool symbol = doc.kind == FileKind::symbol;
+    request.file_types = {{symbol ? "xschem symbols" : "xschem schematics", symbol ? "*.sym" : "*.sch"}};
+    return hooks().save_file(request);
   }
 
   // ---- no-ops, M9 and the editor -------------------------------------------
@@ -248,6 +272,7 @@ class Xschem {
     const Document* doc = document();
     if (doc == nullptr) return no_document();
     if (args[0] == "-1") return done(args[1]);
+    (void)follow_script_library_path(interp_, session_, session_files(session_));
     const auto index = instance_index(*doc, args[0]);
     if (!index) return fail(kNoObject, "xschem translate: instance not found");
     const std::size_t i = *index;
@@ -260,6 +285,8 @@ class Xschem {
     context.schematic = doc->path;
     context.top_schematic = doc->path;
     context.warnings = &warnings;
+    // `@@<pin>` and `@#<n>`: the net on the pin (golden case SCHEM-PR-04).
+    context.net = [this, doc, i](PinIndex pin) { return pin_net(session_, *doc, i, pin); };
     std::string text = substitute_text(args[1], context);
     return done_with(std::move(text), warnings.take());
   }
@@ -425,29 +452,41 @@ class Xschem {
     const bool compat = session_compat(session_);
     std::vector<std::string> command{"netlist", (netlist_dir() / name).generic_string()};
     if (compat) command.emplace_back("-force");
+    using Outcome = Session::NetlistOutcome;
+    session_.last_netlist = Outcome::none;
     cmd::CommandResult result = schematic(std::move(command));
     if (result.ok()) return done(0);
-    if (!compat || interrupted(result)) return result;
+    const Outcome outcome = session_.last_netlist;
+    if (outcome == Outcome::none || outcome == Outcome::interrupted) return result;  // raises in both modes
+    // ON: xschem's failure value 1 (also when the file could not be written)
+    // and exit status 10 (Q-SCHEM-61). OFF raises, and a run that reported
+    // an error still leaves exit status 10 for a later plain `quit`
+    // (Q-SCHEM-71, approved 2026-11-28).
+    if (compat || outcome == Outcome::failed) mark_netlist_failed();
+    return compat ? done(1) : result;
+  }
+
+  void mark_netlist_failed() {
     if (session_.script != nullptr && session_.script->exit_status == 0) {
       session_.script->exit_status = kNetlistFailedStatus;
     }
-    return done(1);
-  }
-
-  static bool interrupted(const cmd::CommandResult& result) {
-    return std::any_of(result.diagnostics.begin(), result.diagnostics.end(),
-                       [](const diag::Diagnostic& d) { return d.code == kNetlistInterrupted; });
   }
 
   // `xschem saveas <file> [schematic|symbol]`: `schematic save <file>`
   // without asking; the kind word is accepted and changes nothing (the
   // document is written as the kind it is, whatever the word or the
   // extension). 1 when the file is written, 0 otherwise.
+  // Without `<file>` the editor's save dialog asks for one (Q-SCHEM-72;
+  // cancelled: 0); with no editor it raises.
   cmd::CommandResult saveas(Args args) {
-    if (args.empty()) return needs_editor("saveas");
     if (args.size() > 2) return wrong_args("saveas");
-    if (document() == nullptr) return no_document();
-    return done(schematic({"save", args[0], "-force"}).ok() ? 1 : 0);
+    if (args.empty() && !editor_attached()) return needs_editor("saveas");
+    const Document* doc = document();
+    if (doc == nullptr) return no_document();
+    const std::optional<platform::Path> file =
+        args.empty() ? choose_save_file(*doc) : std::optional<platform::Path>{platform::Path{args[0]}};
+    if (!file) return done(0);
+    return done(schematic({"save", file->generic_string(), "-force"}).ok() ? 1 : 0);
   }
 
   // `xschem clear [force] [schematic|symbol]`: the active document becomes
@@ -461,7 +500,9 @@ class Xschem {
     if (rest.size() > 1) return wrong_args("clear");
     const std::string kind = !rest.empty() && rest[0] == "symbol" ? "symbol" : "schematic";
     if (document() != nullptr) {
-      cmd::CommandResult closed = force ? done() : save_before_clear();
+      bool cancelled = false;
+      cmd::CommandResult closed = force ? done() : save_before_clear(cancelled);
+      if (cancelled) return done();  // the editor's question was cancelled: nothing changes
       if (closed.ok()) closed = schematic({"close", "-discard"});
       if (!closed.ok()) return closed;
     }
@@ -469,13 +510,31 @@ class Xschem {
     return created.ok() ? done() : created;
   }
 
-  // "clear without force": a modified active document is saved first with
-  // xschem-compat ON (one never saved is dropped), refused with it OFF.
-  cmd::CommandResult save_before_clear() {
+  // "clear without force": with an editor a modified document is asked
+  // about; without one it is saved first with xschem-compat ON (one never
+  // saved is dropped), refused with it OFF.
+  cmd::CommandResult save_before_clear(bool& cancelled) {
     const Document& doc = *document();
     if (!doc.modified) return done();
+    if (editor_attached()) return ask_before_clear(doc, cancelled);
     if (!session_compat(session_)) return fail(kUnsaved, "schematic: unsaved changes");
     return doc.path.empty() ? done() : schematic({"save"});
+  }
+
+  // Q-SCHEM-72 (approved 2026-11-28, both modes): the editor asks as it does
+  // before closing a modified document: save (through the save dialog when
+  // the document has no file), discard, or cancel (the default, also when
+  // the editor installed no question).
+  cmd::CommandResult ask_before_clear(const Document& doc, bool& cancelled) {
+    static const std::array<std::string, 3> kAnswers{"save", "discard", "cancel"};
+    const std::string question = "Save the changes to " + current_name(doc) + "?";
+    const std::size_t answer = hooks().ask ? hooks().ask(question, kAnswers, 2) : 2;
+    cancelled = answer > 1;
+    if (answer != 0) return done();
+    if (!doc.path.empty()) return schematic({"save"});
+    const std::optional<platform::Path> file = choose_save_file(doc);
+    cancelled = !file;
+    return file ? schematic({"save", file->generic_string(), "-force"}) : done();
   }
 
   // `xschem instance <sym> <x> <y> <rot> <flip> [<props>]`: `schematic place`.
@@ -497,13 +556,20 @@ class Xschem {
     return copied.ok() ? done() : copied;
   }
 
-  // `xschem paste <x> <y>`: `schematic paste`; without a point it places
-  // interactively, which needs the editor.
+  // `xschem paste <x> <y>`: `schematic paste`; without a point the editor
+  // starts its interactive Paste at the pointer (Q-SCHEM-72), and a run with
+  // no editor raises.
   cmd::CommandResult paste(Args args) {
-    if (args.empty()) return needs_editor("paste");
+    if (args.empty()) return paste_interactive();
     if (args.size() != 2) return wrong_args("paste");
     const cmd::CommandResult pasted = schematic({"paste", args[0], args[1]});
     return pasted.ok() ? done() : pasted;
+  }
+
+  cmd::CommandResult paste_interactive() {
+    if (!editor_attached()) return needs_editor("paste");
+    if (hooks().paste_at_pointer && hooks().paste_at_pointer()) return done();
+    return fail(kXschemNeedsEditor, "xschem paste: the editor cannot start a paste");
   }
 
   cmd::CommandResult go_back(Args args) { return args.empty() ? schematic({"ascend"}) : wrong_args("go_back"); }
@@ -517,8 +583,55 @@ class Xschem {
       if (!selection.ok()) return selection;
       inst = first_selected_instance(selection.value);
     }
-    if (!inst) return fail(kNoObject, "xschem descend: no instance selected");
-    return descend_into(*inst, n);
+    // 1 when it descended, 0 otherwise (nothing selected, not an instance,
+    // no schematic, the depth limit), never raising, in both modes (golden
+    // case SCHEM-SIM-03); `schematic descend` keeps returning the path.
+    if (!inst) return done(0);
+    const cmd::CommandResult result = descend_into(*inst, n);
+    return done_with(result.ok() ? 1 : 0, warnings_of(result));
+  }
+
+  // The warnings of a result, without its errors.
+  static std::vector<diag::Diagnostic> warnings_of(const cmd::CommandResult& result) {
+    std::vector<diag::Diagnostic> warnings;
+    std::copy_if(result.diagnostics.begin(), result.diagnostics.end(), std::back_inserter(warnings),
+                 [](const diag::Diagnostic& d) { return d.severity != diag::Severity::error; });
+    return warnings;
+  }
+
+  // The hierarchy path the session shows (its descents, top first).
+  [[nodiscard]] HierPath current_path() const {
+    HierPath path;
+    for (const HierFrame& frame : session_.edit.hierarchy) path.elements.push_back(frame.element);
+    return path;
+  }
+
+  // `xschem resolved_net [<net>]`: the topmost name of the net of the
+  // current level; without `<net>` the net of the one selected wire, label
+  // or pin, and the empty string for any other selection. Both modes.
+  cmd::CommandResult resolved_net(Args args) {
+    if (args.size() > 1) return wrong_args("resolved_net");
+    const Document* doc = document();
+    if (doc == nullptr) return no_document();
+    const std::string net = args.empty() ? selected_net(*doc) : args[0];
+    if (net.empty()) return done(std::string{});
+    return done(schem::resolved_net(session_, current_path(), net));
+  }
+
+  // The net of the selection when it is exactly one wire, or one instance
+  // with a single pin (a label or a port); empty otherwise.
+  std::string selected_net(const Document& doc) {
+    const cmd::CommandResult selection = schematic({"selection"});
+    const auto* list = std::get_if<cmd::Value::List>(&selection.value.data());
+    if (!selection.ok() || list == nullptr || list->size() != 1) return {};
+    const std::string entry = list->front().to_string();
+    if (entry.rfind("wire ", 0) == 0) {
+      const auto index = parse_int(std::string_view{entry}.substr(5));
+      return index && *index >= 0 ? wire_net(session_, doc, static_cast<std::size_t>(*index)) : std::string{};
+    }
+    if (entry.rfind("instance ", 0) != 0) return {};
+    const auto index = find_instance(doc, entry.substr(9));
+    return index ? single_pin_net(session_, doc, *index) : std::string{};
   }
 
   cmd::CommandResult descend_into(const std::string& inst, long long n) {
@@ -678,8 +791,16 @@ void register_xschem_command(script::Interpreter& interpreter, Session& session)
   auto xschem = std::make_shared<Xschem>(interpreter, session);
   interpreter.define_command("xschem", [xschem](const cmd::Invocation& inv) { return xschem->run(inv); });
   Session* s = &session;
-  interpreter.define_command("abs_sym_path", [s](const cmd::Invocation& inv) { return abs_sym_path(*s, inv); });
-  interpreter.define_command("rel_sym_path", [s](const cmd::Invocation& inv) { return rel_sym_path(*s, inv); });
+  script::Interpreter* interp = &interpreter;
+  // "Seen by scripts": a script's XSCHEM_LIBRARY_PATH applies from the next lookup on.
+  interpreter.define_command("abs_sym_path", [s, interp](const cmd::Invocation& inv) {
+    (void)follow_script_library_path(*interp, *s, session_files(*s));
+    return abs_sym_path(*s, inv);
+  });
+  interpreter.define_command("rel_sym_path", [s, interp](const cmd::Invocation& inv) {
+    (void)follow_script_library_path(*interp, *s, session_files(*s));
+    return rel_sym_path(*s, inv);
+  });
 }
 
 }  // namespace hefesto::schem

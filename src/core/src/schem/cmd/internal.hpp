@@ -23,6 +23,10 @@
 #include "hefesto/schem/lib/xschemrc.hpp"
 #include "hefesto/schem/session.hpp"
 
+namespace hefesto::script {
+class Interpreter;
+}
+
 namespace hefesto::schem::cmdimpl {
 
 // ---- codes (codes.inc) -----------------------------------------------------
@@ -102,6 +106,19 @@ struct ParsedArgs {
 [[nodiscard]] diag::Status evaluate_xschemrc(cmd::CommandContext& ctx, Session& session,
                                              const platform::Path& document_folder,
                                              const std::optional<std::string>& pdk = std::nullopt);
+
+/// The project interpreter's global that holds the search path's text
+/// (schematic-symbols-and-libraries "Seen by scripts").
+inline constexpr std::string_view kLibraryPathVariable = "XSCHEM_LIBRARY_PATH";
+
+/// "Seen by scripts": when a script changed XSCHEM_LIBRARY_PATH in `interp`
+/// since the session's search path was last built, the path is rebuilt
+/// from the new value as an `xschemrc` that sets it would (against the
+/// active document's folder); symbols already cached keep their files.
+/// Called before each symbol lookup a script can reach (every `schematic`
+/// command, `abs_sym_path`, `rel_sym_path`, `xschem translate`). True when
+/// the path changed.
+bool follow_script_library_path(const script::Interpreter& interp, Session& session, platform::FileSystem& fs);
 
 /// The active PDK name: the one the last `xschemrc` evaluation used, else
 /// the project's (env PDK of its interpreter); empty when none.

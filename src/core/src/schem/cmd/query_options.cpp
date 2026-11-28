@@ -236,6 +236,17 @@ cmd::CommandResult interrupted() {
   return fail(kNetlistInterrupted, "schematic: the netlist run was interrupted; no file is written");
 }
 
+// After a failed run with xschem-compat ON and no editor, the driver-check
+// report goes to the process's stderr as xschem prints it (schematic-netlisting
+// "Errors and warnings", paragraph "Report text on stderr"), through the raw
+// channel of the front end (hefesto-cli); the coded diagnostics stay as they are.
+void print_driver_report(cmd::CommandContext& ctx, const NetlistResult& result) {
+  const cmd::ScriptSession& script = ctx.session();
+  if (!result.failed || !ctx.project().compat.xschem_compat || ctx.editor_attached() || !script.write_stderr) return;
+  const std::string report = driver_report_text(result);
+  if (!report.empty()) script.write_stderr(report);
+}
+
 }  // namespace
 
 cmd::CommandResult option_getprop(cmd::CommandContext& ctx, Session& session, std::span<const std::string> args) {
@@ -273,6 +284,8 @@ cmd::CommandResult option_netlist(cmd::CommandContext& ctx, Session& session, st
   const auto options = netlist_options(ctx, parsed.value());
   if (!options || parsed.value().positional.size() > 1) return usage("netlist");
   const NetlistRun run = run_netlist(ctx, session, *options);
+  using Outcome = Session::NetlistOutcome;
+  session.last_netlist = run.interrupted ? Outcome::interrupted : run.result.failed ? Outcome::failed : Outcome::clean;
   if (run.interrupted) return interrupted();
   const NetlistResult& result = run.result;
   const bool to_file = !parsed.value().positional.empty();
@@ -283,6 +296,7 @@ cmd::CommandResult option_netlist(cmd::CommandContext& ctx, Session& session, st
     const auto written = ctx.services().files.write_atomic(absolute_path(parsed.value().positional.front()), result.text);
     if (!written) return fail(written.error());
   }
+  print_driver_report(ctx, result);
   if (result.failed) return fail(kNetlistFailed, error_list(result.diagnostics));
   return cmd::CommandResult::success(to_file ? std::string{} : result.text);
 }

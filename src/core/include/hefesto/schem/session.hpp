@@ -68,6 +68,16 @@ struct Session {
   // status a failed `xschem netlist` sets to 10 with xschem-compat ON
   // (Q-SCHEM-61); nullptr until the first one.
   cmd::ScriptSession* script = nullptr;
+  // CMD: what the last `schematic netlist` run did, which `xschem netlist`
+  // reads (a raised error reaches it only as Tcl text): exit status 10 after
+  // a run that reported an error in both modes (Q-SCHEM-71), and an
+  // interrupted run raises.
+  enum class NetlistOutcome { none, clean, failed, interrupted };
+  NetlistOutcome last_netlist = NetlistOutcome::none;
+  // CMD: the XSCHEM_LIBRARY_PATH text the search path was last built from
+  // (an `xschemrc`, `schematic path set`/`prepend`, or a script's change of
+  // the variable; schematic-symbols-and-libraries "Seen by scripts").
+  std::string library_path_text;
 
   // EDIT: selection, snap, per-document undo history, hierarchy and
   // highlights (schem/edit/edit_state.hpp); never saved.

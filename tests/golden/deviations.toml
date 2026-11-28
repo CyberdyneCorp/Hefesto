@@ -439,11 +439,6 @@ decisions = ["Q-SCHEM-60"]
 outputs = ["stderr.txt"]
 reason = "its diagnostics differ in text from xschem's (Hefesto's coded SCHEM-* warnings against xschem's ERC and loader lines): approved deviation Q-SCHEM-60 for stderr.txt; the files, the exit status and stdout.txt stay compared, and the message texts are covered by the 'Errors and warnings' and 'Malformed input' unit tests"
 
-[SCHEM-PR-04]
-deferred = "M8"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "xschem translate gives '@@P' (the net of pin P) as empty where xschem gives 'net1': the translate context of the xschem command has no per-pin net source (the 'schematic net' option is not implemented; EDIT's connectivity is not reachable from CMD); every other line matches (M8 round 7)"
-
 [SCHEM-PR-05]
 decisions = ["Q-SCHEM-30"]
 outputs = ["stdout.txt", "stderr.txt"]
@@ -499,7 +494,7 @@ decisions = ["Q-SCHEM-60"]
 deferred = "M8"
 deferred_outputs = { "stdout.txt" = "M8" }
 outputs = ["stdout.txt", "stderr.txt"]
-reason = "its diagnostics differ in text from xschem's (Hefesto's coded SCHEM-* warnings against xschem's ERC and loader lines): approved deviation Q-SCHEM-60 for stderr.txt; the files, the exit status and stdout.txt stay compared, and the message texts are covered by the 'Errors and warnings' and 'Malformed input' unit tests; xschem prints 'has_included_subcircuit: error opening file ...' on stdout, a diagnostic Hefesto writes on stderr (SCHEM-NET-*); Q-SCHEM-60 covers stderr.txt only (spec issue for DECIDE: which stream that message belongs to)"
+reason = "its diagnostics differ in text from xschem's (Hefesto's coded SCHEM-* warnings against xschem's ERC and loader lines): approved deviation Q-SCHEM-60 for stderr.txt; the files, the exit status and stdout.txt stay compared, and the message texts are covered by the 'Errors and warnings' and 'Malformed input' unit tests; xschem prints 'has_included_subcircuit: error opening file /work/x.spice: ...' on stdout; the round-8 stream ruling (schematic-netlisting 'Subcircuit definitions' step 4) has CMD print that line on stdout with xschem-compat ON, but the netlister does not open the spice_sym_def .include file yet, so no line is printed (CORE), and Hefesto resolves x.spice against the schematic's folder (/work/input/x.spice), proposed Q-SCHEM-74 (the user)"
 
 [SCHEM-NL-16]
 decisions = ["Q-SCHEM-60"]
@@ -532,9 +527,9 @@ outputs = ["test_generators.spice", "stdout.txt", "stderr.txt", "exitcode.txt"]
 reason = "the PDK generators run in both captures, but Hefesto gives res.tcl(@value) of R3 (value=0.1) the symbol generated for R2 (value=100), so R3 is netlisted as a resistor where xschem writes the shorted label ('* shorted: R3  VDD <--> VDD 0.1', C2 on VDD), and it drops what a generator writes on stderr ('tier node=VDD', 'res value=|100|'), which xschem passes through (CORE, symbol generators)"
 
 [SCHEM-SIM-03]
-deferred = "M8"
-outputs = ["tb.spice", "stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "'xschem netlist' now returns 1 and writes tb.spice (Q-SCHEM-61 (a), round 7), but 'xschem descend' returns the path '.x1.' where xschem returns 1 and 'xschem resolved_net' is not implemented (specified in round 7: schematic-command rows 'xschem descend' and 'xschem resolved_net'; implementation round 8)"
+decisions = ["Q-SCHEM-60"]
+outputs = ["stderr.txt"]
+reason = "its diagnostics differ in text from xschem's (Hefesto's coded SCHEM-* warnings against xschem's ERC and loader lines): approved deviation Q-SCHEM-60 for stderr.txt; the files, the exit status and stdout.txt stay compared, and the message texts are covered by the 'Errors and warnings' and 'Malformed input' unit tests"
 
 [SCHEM-LVS-01]
 deferred = "M9"
