@@ -786,11 +786,7 @@ void MainWindow::append_console(const std::string& line, const std::string& outp
   // M8: a schematic clipboard text (up to 16 MiB) is echoed shortened.
   const std::string command = clipboard_echo(line, line);
   const std::string result = clipboard_echo(line, output);
-  for (const std::string& row : console_lines(command, result)) {
-    console_.add_item(row);
-    if (input_pending()) std::printf("hefesto: console %s\n", row.c_str());  // scripted captures
-  }
-  if (input_pending()) std::fflush(stdout);
+  for (const std::string& row : console_lines(command, result)) console_.add_item(row);
   console_.scroll_to_end();
   if (!tcl_console_) return;
   // M4: GUI commands echo in the Tcl console's transcript.

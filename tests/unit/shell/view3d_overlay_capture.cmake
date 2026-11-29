@@ -31,15 +31,17 @@ endif()
 file(REMOVE_RECURSE "${WORK}")
 file(MAKE_DIRECTORY "${WORK}")
 file(COPY "${_mag}" DESTINATION "${WORK}")
-# Extraction runs in a run of its own: an error or warning raised by
-# `extract all` must not stop the line before render3d, and the 3D window
-# must not be current while the layout is extracted (Q-MISC-82).
+# Extraction runs in a run of its own, so the .ext is on disk before the
+# app that shows the overlay starts, and the 3D window is never current
+# while the layout is extracted (Q-MISC-82).
 set(_extract "load sky130_fd_sc_hd__inv_1; select clear; extract all")
 set(_setup "load sky130_fd_sc_hd__inv_1; magic::render3d")
-set(_common -T "${_tech}" --width 1280 --height 800 --no-vsync --run "${_setup}")
+# _setup holds ';': it is passed as one quoted argument, never through a
+# CMake list (a list would split the --run line at each ';').
+set(_common -T "${_tech}" --width 1280 --height 800 --no-vsync)
 
 function(run_app input capture out_var)
-  execute_process(COMMAND "${APP}" ${_common} --input "${input}" --capture "${capture}" --capture-frames 60
+  execute_process(COMMAND "${APP}" ${_common} --run "${_setup}" --input "${input}" --capture "${capture}" --capture-frames 60
                   WORKING_DIRECTORY "${WORK}" OUTPUT_VARIABLE _out ERROR_VARIABLE _err RESULT_VARIABLE _rc
                   TIMEOUT 240)
   message("${_out}")
@@ -61,12 +63,6 @@ if(NOT EXISTS "${WORK}/sky130_fd_sc_hd__inv_1.ext")
 endif()
 
 run_app("wait 4000" "${WORK}/probe.ppm" _probe)
-if(NOT _probe MATCHES "hefesto: view3d overlay button at")
-  # The wrapper's render3d left no 3D window: try Magic's own command.
-  set(_setup "load sky130_fd_sc_hd__inv_1; specialopen wind3d")
-  set(_common -T "${_tech}" --width 1280 --height 800 --no-vsync --run "${_setup}")
-  run_app("wait 4000" "${WORK}/probe2.ppm" _probe)
-endif()
 if(NOT _probe MATCHES "hefesto: view3d overlay button at ([0-9]+) ([0-9]+) ([0-9]+) ([0-9]+)")
   message(FATAL_ERROR "the probe run did not report the overlay dropdown")
 endif()
