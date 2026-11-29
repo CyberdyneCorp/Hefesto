@@ -29,6 +29,7 @@
 #include <sstream>
 #include <string>
 #include <string_view>
+#include <utility>
 
 #include "hefesto/cmd/all_commands.hpp"
 #include "hefesto/cmd/dispatcher.hpp"
@@ -76,11 +77,17 @@ struct CaseSession {
     ok("addpath " + input.string());
     ok("tech load " + (input / std::string{tech}).string() + " -noprompt");
     ok("load top");
-    if (editor.windows.size() == 0) {
-      hefesto::db::CellDef* top = editor.cells.find("top");
-      REQUIRE(top != nullptr);
-      REQUIRE(editor.windows.open(top, hefesto::view::ScreenRect{0, 0, 511, 483}).ok());
+    ensure_window();
+  }
+
+  /// A layout window on `top` when `load` opened none (headless).
+  void ensure_window() {
+    if (editor.windows.size() != 0) {
+      return;
     }
+    hefesto::db::CellDef* top = editor.cells.find("top");
+    REQUIRE(top != nullptr);
+    REQUIRE(editor.windows.open(top, hefesto::view::ScreenRect{0, 0, 511, 483}).ok());
   }
 
   void ok(const std::string& line) {
@@ -118,19 +125,25 @@ struct CaseSession {
   hefesto::diag::CollectingSink sink;
 };
 
+/// The first differing byte and the number of differing bytes.
+std::pair<std::size_t, std::size_t> compare(const std::string& a, const std::string& b) {
+  std::size_t first = 0;
+  std::size_t differing = 0;
+  for (std::size_t i = 0; i < std::min(a.size(), b.size()); ++i) {
+    if (a[i] != b[i]) {
+      first = differing == 0 ? i : first;
+      ++differing;
+    }
+  }
+  return {first, differing};
+}
+
 void check_image(const std::string& actual, std::string_view id, std::string_view file) {
   const std::string expected = read_file(case_dir(id) / "expected" / std::string{file});
   REQUIRE_FALSE(expected.empty());
   // Binary text is not printed: the header, the size and the first
   // differing byte describe a mismatch.
-  std::size_t first = 0;
-  std::size_t differing = 0;
-  for (std::size_t i = 0; i < std::min(actual.size(), expected.size()); ++i) {
-    if (actual[i] != expected[i]) {
-      first = differing == 0 ? i : first;
-      ++differing;
-    }
-  }
+  const auto [first, differing] = compare(actual, expected);
   INFO(id << " " << file << ": header " << actual.substr(0, actual.find('\n', 3)) << ", " << actual.size()
           << " bytes (expected " << expected.size() << "), " << differing << " differing, first at " << first);
   CHECK(actual.size() == expected.size());
