@@ -163,7 +163,7 @@ void Comparison::State::build() {
   GraphBuilder{*this}.build();
   const auto fail = [this](const Cell& cell, std::string_view what) {
     std::string text = "Circuit " + cell.name + " contains no " + std::string{what} + ".";
-    log.push_back(LogLine{text, false});
+    log.push_back(LogLine{text, true});  // console only (NG-PROP-08, NG-SET-11)
     diagnostics.push_back(diag::make(cmp_codes::kEmptyCircuit, std::move(text)));
   };
   if (graph.devices1 == 0 || graph.devices == graph.devices1) {

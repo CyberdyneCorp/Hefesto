@@ -13,6 +13,8 @@
 #include <algorithm>
 #include <map>
 #include <optional>
+#include <string>
+#include <vector>
 
 #include "hefesto/lvs/hier/codes.hpp"
 #include "hefesto/lvs/net/names.hpp"
@@ -257,19 +259,46 @@ bool black_boxes(RunState& state, CellId cell1, CellId cell2) {
   const Cell& b = state.db2.cells[cell2];
   const bool empty1 = is_black_box(a) && a.instances.empty();
   const bool empty2 = is_black_box(b) && b.instances.empty();
+  // Each pair's log starts with an empty line (the NG-* captures).
   if (empty1 && empty2) {
+    state.log("");
     state.log("Circuit 1 cell " + a.name + " and Circuit 2 cell " + b.name + " are black boxes.");
     return true;
   }
   if (empty2 && !a.instances.empty()) {
+    state.log("");
     state.log("Circuit 2 cell " + b.name + " is a black box; will not flatten Circuit 1");
     return true;
   }
   if (empty1 && !b.instances.empty()) {
+    state.log("");
     state.log("Circuit 1 cell " + a.name + " is a black box; will not flatten Circuit 2");
     return true;
   }
   return false;
+}
+
+/// The log lines that open a compare attempt (the NG-* captures): an empty
+/// line, then `Cell <c> (<f>) disconnected node: <port>` for each port of
+/// either cell whose net reaches no device pin.
+void begin_attempt(RunState& state, CellId cell1, CellId cell2) {
+  state.log("");
+  for (const bool first : {true, false}) {
+    const Cell& cell = state.db(first).cells[first ? cell1 : cell2];
+    std::vector<bool> used(cell.nets.size() + 1, false);
+    for (const auto& instance : cell.instances) {
+      for (const NetId net : instance.connections) {
+        if (net != kNoNet && net < used.size()) {
+          used[net] = true;
+        }
+      }
+    }
+    for (const auto& port : cell.ports) {
+      if (!port.proxy && (port.net == kNoNet || port.net >= used.size() || !used[port.net])) {
+        state.log("Cell " + cell.name + " (" + std::to_string(cell.file) + ") disconnected node: " + port.name);
+      }
+    }
+  }
 }
 
 /// Step 5, with heuristic 4 (zero-valued devices); true when it changed
@@ -296,6 +325,7 @@ void prepare_pair(RunState& state, CellId cell1, CellId cell2, bool top) {
   flatten_unmatched(state, true, cell1);
   flatten_unmatched(state, false, cell2);
   for (std::size_t round = 0; round <= state.options.hierarchy_depth * 4; ++round) {
+    begin_attempt(state, cell1, cell2);
     if (state.halted() || !prematch_round(state, cell1, cell2, top)) {
       return;
     }

@@ -98,7 +98,8 @@ std::uint64_t total(const std::vector<DeviceCount>& devices) {
 
 std::string summary_section(std::string_view cell1, std::string_view cell2, const std::vector<SummaryRow>& rows,
                             const PairReport& counts, const ColumnWidths& widths) {
-  std::string out = "\nSubcircuit summary:\n";
+  // The empty line before the section opens the pair's log (lvs/hier).
+  std::string out = "Subcircuit summary:\n";
   out += header_row(cell1, cell2, widths);
   out += divider(widths, true);
   for (const auto& row : rows) {
