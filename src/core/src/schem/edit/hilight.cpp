@@ -22,6 +22,7 @@
 #include <algorithm>
 #include <array>
 #include <map>
+#include <optional>
 #include <set>
 #include <string>
 
@@ -81,9 +82,11 @@ std::vector<std::pair<std::string, std::string>> pin_nets_of(const DocumentNets&
 // One pin of a vector-instance element: the bits of the pin and, for each,
 // the parent name connected to it through the element ("Vector instances":
 // with pin width w, k names on the parent net and the element at position
-// i from 1, the names at ((l + w*(i-1)) mod k) + 1 for l = 0..w-1).
+// i from 1, the names at ((l + w*(i-1)) mod k) + 1 for l = 0..w-1). `net`
+// is the parent net on the pin as one name (e.g. the bus `in[3:0]`).
 struct ElementPin {
   std::string pin;
+  std::string net;
   std::vector<std::string> pin_bits;
   std::vector<std::string> names;
 };
@@ -95,41 +98,67 @@ std::vector<std::string> bits_or_self(const std::string& name, BusBudget* budget
 }
 
 ElementPin element_pin(const std::string& pin, const std::string& net, std::size_t index, BusBudget* budget) {
-  ElementPin out{pin, bits_or_self(pin, budget), {}};
+  ElementPin out{pin, net, bits_or_self(pin, budget), {}};
   const std::vector<std::string> names = bits_or_self(net, budget);
   const std::size_t width = out.pin_bits.size();
   for (std::size_t l = 0; l < width; ++l) out.names.push_back(names[(l + width * index) % names.size()]);
   return out;
 }
 
+// The position of `element` among the expanded names of instance `name`
+// (a vector instance, possibly of one element such as `x1[0:0]`).
+std::optional<std::size_t> element_index(const std::string& name, const std::string& element, BusBudget* budget) {
+  if (name.find('[') == std::string::npos) return std::nullopt;  // not a vector instance
+  const std::vector<std::string> elements = expand_bus(name, budget);
+  const auto at = std::find(elements.begin(), elements.end(), element);
+  if (at == elements.end()) return std::nullopt;
+  return static_cast<std::size_t>(at - elements.begin());
+}
+
 // The pins of the vector instance that has `element` among its expanded
-// names; empty when no instance of `d` has it.
-std::vector<ElementPin> element_pins(EditContext& ec, const DocumentNets& d, const std::string& element) {
+// names, restricted to the instance named `instance` when that is given
+// (the descended frame knows it); empty when no instance of `d` has it.
+std::vector<ElementPin> element_pins(EditContext& ec, const DocumentNets& d, const std::string& instance,
+                                     const std::string& element) {
   BusBudget* budget = &ec.session().bus_budget;
   std::vector<ElementPin> pins;
   for (std::size_t i = 0; i < d.nets.instances.size() && i < d.naming.pin_nets.size(); ++i) {
     const std::string& name = d.nets.instances[i].name;
-    if (name.find('[') == std::string::npos) continue;  // not a vector instance
-    const std::vector<std::string> elements = expand_bus(name, budget);
-    const auto at = std::find(elements.begin(), elements.end(), element);
-    if (elements.size() < 2 || at == elements.end()) continue;
-    const auto index = static_cast<std::size_t>(at - elements.begin());
+    if (!instance.empty() && name != instance) continue;
+    const std::optional<std::size_t> index = element_index(name, element, budget);
+    if (!index) continue;
     for (std::size_t p = 0; p < d.nets.instances[i].pins.size() && p < d.naming.pin_nets[i].size(); ++p) {
-      pins.push_back(element_pin(d.nets.instances[i].pins[p].name, d.naming.pin_nets[i][p], index, budget));
+      pins.push_back(element_pin(d.nets.instances[i].pins[p].name, d.naming.pin_nets[i][p], *index, budget));
     }
     break;
   }
   return pins;
 }
 
+// The highlighted parent net names with each bus also by its bits, so a
+// whole-bus highlight (`in[3:0]`) reaches the bit an element connects to.
+Shown with_bits(EditContext& ec, const Shown& shown) {
+  Shown out = shown;
+  for (const auto& [key, colour] : shown) {
+    if (key.first || key.second.find('[') == std::string::npos) continue;
+    for (const std::string& bit : expand_bus(key.second, &ec.session().bus_budget)) {
+      out.try_emplace({false, bit}, colour);
+    }
+  }
+  return out;
+}
+
 // Down through a vector element: a child bit is shown when the parent name
-// connected to it through the element is.
+// connected to it through the element is, or the whole parent net on the
+// pin, or a highlighted bus that has that name among its bits.
 void propagate_down_element(EditContext& ec, const DocumentNets& d, const HierFrame& frame, const Shown& parent_shown,
                             Shown& child) {
-  for (const ElementPin& pin : element_pins(ec, d, frame.element)) {
+  const Shown shown = with_bits(ec, parent_shown);
+  for (const ElementPin& pin : element_pins(ec, d, frame.instance, frame.element)) {
+    const auto whole = shown.find({false, pin.net});
     for (std::size_t j = 0; j < pin.names.size(); ++j) {
-      const auto it = parent_shown.find({false, pin.names[j]});
-      if (it != parent_shown.end()) child.try_emplace({false, pin.pin_bits[j]}, it->second);
+      const auto it = whole != shown.end() ? whole : shown.find({false, pin.names[j]});
+      if (it != shown.end()) child.try_emplace({false, pin.pin_bits[j]}, it->second);
     }
   }
 }
@@ -155,7 +184,7 @@ Shown propagate_down(EditContext& ec, const HierFrame& frame, const Shown& paren
 // highlighted child net (the pin, or one of its bits).
 void propagate_up_element(EditContext& ec, const DocumentNets& d, const std::string& element, const Highlight& h,
                           Shown& shown) {
-  for (const ElementPin& pin : element_pins(ec, d, element)) {
+  for (const ElementPin& pin : element_pins(ec, d, "", element)) {
     for (std::size_t j = 0; j < pin.names.size(); ++j) {
       if (h.name == pin.pin || h.name == pin.pin_bits[j]) shown.try_emplace({false, pin.names[j]}, h.colour);
     }

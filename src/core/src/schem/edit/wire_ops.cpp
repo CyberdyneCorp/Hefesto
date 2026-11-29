@@ -3,8 +3,9 @@
 //
 // `snap`, `layer`, `cut`, `break` and `trim` (schematic-command "Subcommand
 // table"; capability schematic-editing "Snap and grid", "Graphics and
-// text", "Wires"). `snap` and `layer` without objects to change are session
-// state, no undo step; the wire operations are one undo step each.
+// text", "Wires"). `snap`, `layer` without selected graphics to move and
+// `trim auto` are session state, no undo step; the wire operations are one
+// undo step each.
 //
 // Owner: EDIT.
 
@@ -124,6 +125,27 @@ cmd::CommandResult break_body(EditContext& ec, std::span<const std::string> args
   return cmd::CommandResult::success(selected_objects(ec));
 }
 
+// `trim auto [on|off]`: the "Auto-trim" setting (session state, default
+// off; no undo step); returns 1 when on, 0 when off.
+cmd::CommandResult trim_auto_body(EditContext& ec, std::span<const std::string> args) {
+  bool& setting = ec.session().edit.auto_trim;
+  if (args.empty() || args[0] != "auto" || args.size() > 2) return usage("trim");
+  if (args.size() == 2) {
+    if (args[1] != "on" && args[1] != "off") return usage("trim");
+    setting = args[1] == "on";
+  }
+  return cmd::CommandResult::success(static_cast<std::int64_t>(setting ? 1 : 0));
+}
+
+// True when the selection holds a line, box, arc or polygon (which `layer
+// <n>` moves: an edit; otherwise only the session's layer is set).
+bool selects_graphics(EditContext& ec) {
+  for (const ObjectRef& ref : ec.selection()) {
+    if (layer_of(ec.doc(), ref) != nullptr) return true;
+  }
+  return false;
+}
+
 // `trim`: "Auto-trim" over the whole document; returns the number of wires.
 cmd::CommandResult trim_body(EditContext& ec, std::span<const std::string> args) {
   if (!args.empty()) return usage("trim");
@@ -142,9 +164,17 @@ cmd::CommandResult op_snap(cmd::CommandContext& ctx, const cmd::Invocation& inv)
   return run_view(ctx, inv, snap_body);
 }
 
+// `layer <n>` is an edit only when it moves selected graphics; setting the
+// session's layer alone works on a read-only document too.
 cmd::CommandResult op_layer(cmd::CommandContext& ctx, const cmd::Invocation& inv) {
-  if (inv.args.size() <= 1) return run_view(ctx, inv, layer_body);
-  return run_edit(ctx, inv, layer_body);
+  bool graphics = false;
+  if (inv.args.size() > 1) {
+    (void)run_view(ctx, inv, [&graphics](EditContext& ec, std::span<const std::string>) {
+      graphics = selects_graphics(ec);
+      return cmd::CommandResult::success();
+    });
+  }
+  return graphics ? run_edit(ctx, inv, layer_body) : run_view(ctx, inv, layer_body);
 }
 
 cmd::CommandResult op_cut(cmd::CommandContext& ctx, const cmd::Invocation& inv) {
@@ -156,6 +186,7 @@ cmd::CommandResult op_break(cmd::CommandContext& ctx, const cmd::Invocation& inv
 }
 
 cmd::CommandResult op_trim(cmd::CommandContext& ctx, const cmd::Invocation& inv) {
+  if (inv.args.size() > 1) return run_view(ctx, inv, trim_auto_body);
   return run_edit(ctx, inv, trim_body);
 }
 

@@ -285,6 +285,7 @@ Exit statuses produced by the application itself SHALL be:
 | 0 | normal `quit`, or a second Ctrl-C while an interrupt is pending |
 | 1 | bad option, display failure, Tcl initialization failure, or end of input on the terminal (Magic's non-Tcl build; informative) |
 | 2 | `minimum` technology failure during initialization |
+| 10 | plain `quit` (or end of script) after an `xschem netlist` run that reported an error (Q-SCHEM-71); with `xschem-compat` OFF also a script stopped by such a run's uncaught error (capability `schematic-command`, Requirement "xschem compatibility command") |
 | 255 | `minimum` technology failure after the startup files |
 
 Compatibility: behavioral

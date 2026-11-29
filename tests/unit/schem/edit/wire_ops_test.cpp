@@ -12,6 +12,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <chrono>
 #include <string>
 #include <utility>
 #include <vector>
@@ -183,6 +184,75 @@ TEST_CASE("trim merges collinear wires and splits at T junctions", kWires) {
   schem::Document again = doc;
   schem::trim_wires(again);
   CHECK(again.wires == doc.wires);  // a trimmed document stays as it is
+}
+
+// M8 round 8 fix: merging erased inside a nested loop and restarted after
+// each merge, each end-to-end merge scanned every wire, and breaking tested
+// every wire against every endpoint, so a crafted document of tens of
+// thousands of wires never finished `trim`. Both modes (no compat switch).
+TEST_CASE("trim and break are not quadratic", kWires) {
+  constexpr int kCount = 40'000;
+  schem::Document doc;
+  for (int i = 0; i < kCount; ++i) doc.wires.push_back({{double(i), 0}, {double(i + 1), 0}, {}});  // one chain
+  for (int i = 0; i < kCount; ++i) doc.wires.push_back({{i + 0.5, 0}, {i + 0.5, 10}, {}});  // T junctions
+  for (int i = 0; i < kCount; ++i) doc.wires.push_back({{0, 20.0 + i}, {5, 20.0 + i}, {}});  // overlapping pairs
+  for (int i = 0; i < kCount; ++i) doc.wires.push_back({{3, 20.0 + i}, {9, 20.0 + i}, {}});
+  const auto start = std::chrono::steady_clock::now();
+  schem::trim_wires(doc);
+  CHECK(std::chrono::steady_clock::now() - start < std::chrono::seconds{20});
+  // The chain is one wire cut at each T: kCount + 1 pieces; the verticals
+  // stay; each overlapping pair is one wire.
+  REQUIRE(doc.wires.size() == static_cast<std::size_t>(3 * kCount + 1));
+  CHECK(doc.wires[0] == schem::WireRecord{{0, 0}, {0.5, 0}, ""});
+  CHECK(doc.wires[2 * kCount] == schem::WireRecord{{0, 20.0 + kCount - 1}, {9, 20.0 + kCount - 1}, ""});
+  CHECK(doc.wires.back() == schem::WireRecord{{kCount - 0.5, 0}, {double(kCount), 0}, ""});
+}
+
+// The merge does not depend on the order of the wires: a third wire ending
+// where two meet keeps them apart, whichever comes first, and a wire that
+// meets the joined run end to end afterwards joins it.
+TEST_CASE("trim merges end to end only where no other wire ends", kWires) {
+  schem::Document doc;
+  doc.wires = {{{0, 0}, {5, 0}, "lab=a"},
+               {{5, 0}, {8, 0}, ""},
+               {{9, 0}, {5, 0}, ""},  // reversed, overlaps the second: they join
+               {{12, 0}, {9, 0}, ""}};
+  schem::trim_wires(doc);
+  REQUIRE(doc.wires.size() == 1);
+  CHECK(doc.wires[0] == schem::WireRecord{{0, 0}, {12, 0}, "lab=a"});
+  schem::Document kept;
+  kept.wires = {{{5, 0}, {5, 7}, ""}, {{5, 0}, {0, 0}, ""}, {{5, 0}, {9, 0}, ""}};
+  schem::trim_wires(kept);
+  CHECK(kept.wires.size() == 3);
+}
+
+// M8 round 8 fix (task 9.2): the Auto-trim setting was specified but not
+// implemented; placing a wire now trims when it is on, in the same undo step.
+TEST_CASE("Auto-trim after placing a wire", kWires) {
+  for (const bool compat : {true, false}) {
+    INFO("xschem-compat " << compat);
+    SchemSession s;
+    s.project().compat.xschem_compat = compat;
+    new_schematic(s);
+    EditOps op(s);
+    CHECK(op.ok({"trim", "auto"}) == "0");  // "Auto-trim off by default"
+    run(s, {"wire", "0", "0", "50", "0"});
+    CHECK(run(s, {"wire", "50", "0", "100", "0"}) == "1");
+    CHECK(active(s).wires.size() == 2);
+    run(s, {"undo"});
+    const std::size_t before = steps(s);
+    CHECK(op.ok({"trim", "auto", "on"}) == "1");
+    CHECK(steps(s) == before);  // a setting: no undo step
+    CHECK(run(s, {"wire", "50", "0", "100", "0"}) == "0");
+    REQUIRE(active(s).wires.size() == 1);
+    CHECK(active(s).wires[0] == schem::WireRecord{{0, 0}, {100, 0}, ""});
+    run(s, {"undo"});  // one step: the placed wire and the trim
+    REQUIRE(active(s).wires.size() == 1);
+    CHECK(active(s).wires[0] == schem::WireRecord{{0, 0}, {50, 0}, ""});
+    CHECK(op.ok({"trim", "auto", "off"}) == "0");
+    CHECK_FALSE(op({"trim", "auto", "maybe"}).ok());
+    CHECK_FALSE(op({"trim", "x"}).ok());
+  }
 }
 
 TEST_CASE("trim through the command is one undo step and returns the wire count", kWires) {

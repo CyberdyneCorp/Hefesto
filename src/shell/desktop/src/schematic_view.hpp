@@ -132,7 +132,6 @@ class SchematicView final : public cmd::CommandObserver {
   void place(std::size_t row);
   void edit_property(std::size_t row);
   void commit_field();
-  void show_field_editor();
   void follow_selection(const cmd::Invocation& invocation, const cmd::CommandResult& result);
   [[nodiscard]] std::optional<std::size_t> instance_index(const std::string& name) const;
   void click_crumb(float x);

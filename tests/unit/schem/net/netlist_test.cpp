@@ -667,6 +667,25 @@ TEST_CASE("flat netlist: controlling sources and saved node voltages", "[cap:sch
   CHECK(flat[4].text == ".save v(x1_n) V(a, b) i(V1)");
 }
 
+// M8 round 8 fix: each `v(` with no `)` after it searched to the end of the
+// line again, quadratic in the number of openings on a crafted `.save`.
+TEST_CASE("flat netlist: unclosed V( openings are linear", "[cap:schematic-netlisting][req:Flat netlist]") {
+  std::string tail;
+  for (int i = 0; i < 400'000; ++i) tail += "v(";
+  const std::vector<schem::ProcessedLine> lines{{"**.subckt top", false},  {"x1 a b blk", false},
+                                                {"**.ends", false},        {".subckt blk p q", false},
+                                                {"R1 p n 1k", false},      {".save v(n) " + tail, false},
+                                                {".ends", false},          {".end", false}};
+  for (const bool on : {true, false}) {
+    INFO("xschem-compat " << on);
+    const auto start = std::chrono::steady_clock::now();
+    const auto flat = schem::flatten_netlist(lines, {}, on).lines;
+    CHECK(std::chrono::steady_clock::now() - start < std::chrono::seconds{10});
+    REQUIRE(flat.size() == 5);
+    CHECK(flat[2].text == ".save v(x1_n) " + tail);
+  }
+}
+
 // SCHEM-NL-21 (gain_stage-flat.spice, M8 round 8): with xschem-compat ON the
 // spaces inside `'...'` and `{...}` spans are removed, as xschem does, so
 // `nrd='0.29 / W_N '` is written `nrd='0.29/W_N'`; OFF keeps them (spec:

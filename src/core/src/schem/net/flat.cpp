@@ -386,9 +386,12 @@ class Flattener {
     for (std::size_t i = 0; i + 1 < text.size(); ++i) {
       const bool starts = (text[i] == 'v' || text[i] == 'V') && text[i + 1] == '(' &&
                           (i == 0 || !is_identifier_char(text[i - 1]));
-      const std::size_t close = starts ? text.find(')', i + 2) : std::string_view::npos;
-      if (close == std::string_view::npos) {
+      if (!starts) {
         continue;
+      }
+      const std::size_t close = text.find(')', i + 2);
+      if (close == std::string_view::npos) {
+        break;  // no `)` further on: no later `V(` closes either (linear on hostile text)
       }
       out.append(text.substr(at, i + 2 - at));
       out += renamed_node_list(text.substr(i + 2, close - i - 2), scope);

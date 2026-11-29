@@ -10,6 +10,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <sstream>
@@ -114,6 +115,23 @@ TEST_CASE("resolved_net of the selection", kXschem) {
   CHECK(caught(s, "xschem unselect_all; xschem select instance R1; xschem resolved_net") == "0 {}");  // two pins
 }
 
+// M8 round 8 fix: any one-pin instance counted as "the one selected label
+// or pin" (a noconn gave its net); only labels and ports do. Both modes.
+TEST_CASE("resolved_net of a selected one-pin symbol that is no label", kXschem) {
+  for (const bool on : {true, false}) {
+    INFO("xschem-compat " << (on ? "ON" : "OFF"));
+    SchemSession s;
+    s.project().compat.xschem_compat = on;
+    tsim::copy_devices(s.folder().path(), {"noconn.sym", "lab_pin.sym"});
+    s.folder().write("nc.sch", "v {xschem version=3.4.8RC file_version=1.3}\nG {}\nK {}\nV {}\nS {}\nE {}\n"
+                               "C {lab_pin.sym} 0 0 0 0 {name=l1 lab=sig}\n"
+                               "C {noconn.sym} 0 0 0 0 {name=n1}\n");
+    REQUIRE(s.schematic({"open", s.folder().str("nc.sch")}).ok());
+    CHECK(caught(s, "xschem unselect_all; xschem select instance l1; xschem resolved_net") == "0 sig");
+    CHECK(caught(s, "xschem unselect_all; xschem select instance n1; xschem resolved_net") == "0 {}");
+  }
+}
+
 // Scenario "Translate with and without an instance", `@@<pin>` line of
 // golden case SCHEM-PR-04. Regression: `@@P` was empty (xschem: `net1`).
 TEST_CASE("xschem translate gives the net of a pin", kXschem) {
@@ -134,5 +152,33 @@ TEST_CASE("xschem translate gives the net of a pin", kXschem) {
     REQUIRE(s.schematic({"open", s.folder().str("top.sch")}).ok());
     CHECK(tcl(s, "xschem translate 0 {@@M}") == "mid");
     CHECK(tcl(s, "xschem translate 0 {@@nosuch}").empty());
+  }
+}
+
+// M8 round 8 fix: each `@@<pin>` token re-read the symbols and rebuilt the
+// connectivity of the whole level; one translate now builds it once.
+TEST_CASE("xschem translate with many pin tokens builds the connectivity once", kXschem) {
+  for (const bool on : {true, false}) {
+    INFO("xschem-compat " << (on ? "ON" : "OFF"));
+    SchemSession s;
+    s.project().compat.xschem_compat = on;
+    tsim::copy_devices(s.folder().path(), {"res.sym", "lab_pin.sym"});
+    std::string sch = "v {xschem version=3.4.8RC file_version=1.3}\nG {}\nK {}\nV {}\nS {}\nE {}\n";
+    for (int i = 0; i < 2000; ++i) {
+      const std::string x = std::to_string(100 * i);
+      sch += "C {res.sym} " + x + " 0 0 0 {name=R" + std::to_string(i) + " value=1k}\n";
+      sch += "C {lab_pin.sym} " + x + " 30 0 0 {name=l" + std::to_string(i) + " lab=n" + std::to_string(i) + "}\n";
+    }
+    s.folder().write("many.sch", sch);
+    REQUIRE(s.schematic({"open", s.folder().str("many.sch")}).ok());
+    std::string tokens;
+    std::string expected;
+    for (int i = 0; i < 2000; ++i) {
+      tokens += "@@M ";
+      expected += "n0 ";
+    }
+    const auto start = std::chrono::steady_clock::now();
+    CHECK(tcl(s, "xschem translate 0 {" + tokens + "}") == expected);
+    CHECK(std::chrono::steady_clock::now() - start < std::chrono::seconds{10});
   }
 }

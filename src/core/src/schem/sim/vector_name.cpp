@@ -22,7 +22,9 @@
 // Owner: SIMINT.
 
 #include <algorithm>
+#include <functional>
 #include <map>
+#include <memory>
 #include <optional>
 #include <set>
 #include <string>
@@ -259,18 +261,32 @@ std::string resolved_net(const Session& session, const HierPath& path, std::stri
   return out + without_hash(name);
 }
 
+std::function<std::string(std::size_t)> pin_net_lookup(const Session& session, const Document& document,
+                                                       std::size_t instance) {
+  // Built on the first call: the symbols read and the level's connectivity.
+  struct State {
+    std::unique_ptr<Symbols> symbols;
+    std::vector<PinIndex> order;
+    std::vector<std::string> nets;  // the instance's pin nets, in pin order
+  };
+  auto state = std::make_shared<State>();
+  return [&session, &document, instance, state](std::size_t pin) -> std::string {
+    if (instance >= document.instances.size()) return {};
+    if (!state->symbols) {
+      state->symbols = std::make_unique<Symbols>(session);
+      state->order = pin_order(state->symbols->of(document.instances[instance], document));
+      LevelNets level = level_nets(document, *state->symbols);
+      if (instance < level.naming.pin_nets.size()) state->nets = std::move(level.naming.pin_nets[instance]);
+    }
+    const auto at = std::find(state->order.begin(), state->order.end(), pin);
+    const auto position = static_cast<std::size_t>(at - state->order.begin());
+    if (at == state->order.end() || position >= state->nets.size()) return {};
+    return without_hash(state->nets[position]);
+  };
+}
+
 std::string pin_net(const Session& session, const Document& document, std::size_t instance, std::size_t pin) {
-  if (instance >= document.instances.size()) return {};
-  Symbols symbols(session);
-  const Symbol& symbol = symbols.of(document.instances[instance], document);
-  const std::vector<PinIndex> order = pin_order(symbol);
-  const auto at = std::find(order.begin(), order.end(), pin);
-  if (at == order.end()) return {};
-  const LevelNets level = level_nets(document, symbols);
-  const auto& nets = level.naming.pin_nets;
-  const auto position = static_cast<std::size_t>(at - order.begin());
-  if (instance >= nets.size() || position >= nets[instance].size()) return {};
-  return without_hash(nets[instance][position]);
+  return pin_net_lookup(session, document, instance)(pin);
 }
 
 std::string wire_net(const Session& session, const Document& document, std::size_t wire) {
@@ -283,6 +299,8 @@ std::string wire_net(const Session& session, const Document& document, std::size
 std::string single_pin_net(const Session& session, const Document& document, std::size_t instance) {
   if (instance >= document.instances.size()) return {};
   Symbols symbols(session);
+  // A label or a port only (not a noconn, probe or other one-pin symbol).
+  if (!is_naming_type(symbol_type(symbols.of(document.instances[instance], document)))) return {};
   const LevelNets level = level_nets(document, symbols);
   const auto& nets = level.naming.pin_nets;
   if (instance >= nets.size() || nets[instance].size() != 1) return {};

@@ -249,6 +249,18 @@ void print_driver_report(cmd::CommandContext& ctx, const NetlistResult& result) 
 
 }  // namespace
 
+std::string evaluated_schematic_value(cmd::CommandContext& ctx, const Session& session, const platform::Path& folder,
+                                      std::string value, const std::string& reference) {
+  if (!value.starts_with("tcleval(")) return value;
+  const std::unique_ptr<TclEnvironment> tcl = tcl_environment(ctx, session, folder);
+  const TclBridge bridge = tcl != nullptr ? tcl->bridge() : TclBridge{};
+  TclContext context;
+  context.owner = "symbol " + reference;
+  value = bridge.evaluate(value, context);
+  while (!value.empty() && value.back() == '\n') value.pop_back();
+  return value;
+}
+
 cmd::CommandResult option_getprop(cmd::CommandContext& ctx, Session& session, std::span<const std::string> args) {
   if (args.empty()) return usage("getprop");
   const auto kind = match_keyword(args[0], kGetpropKinds);

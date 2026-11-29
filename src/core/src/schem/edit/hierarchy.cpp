@@ -122,12 +122,14 @@ std::string schematic_value(const InstanceRecord& instance, const Symbol& symbol
 }
 
 // "Schematic resolution" (schematic-netlisting) for the editor: the
-// instance's `schematic` (substituted), else the symbol's, resolved like a
-// symbol reference; else, or when that names no file, the symbol file with
-// `.sch`.
+// instance's `schematic` (substituted), else the symbol's, evaluated when in
+// `tcleval(...)` form, resolved like a symbol reference; else, or when that
+// names no file, the symbol file with `.sch`.
 platform::Path schematic_file(EditContext& ec, const InstanceRecord& instance, const Symbol& symbol) {
   platform::FileSystem& fs = ec.ctx().services().files;
-  const std::string value = schematic_value(instance, symbol);
+  // A `tcleval(...)` value is evaluated as the netlister does (step 3).
+  const std::string value = cmdimpl::evaluated_schematic_value(ec.ctx(), ec.session(), folder_of(ec.doc()),
+                                                               schematic_value(instance, symbol), instance.symbol);
   if (!value.empty()) {
     const ResolvedReference found =
         resolve_reference(value, folder_of(ec.doc()), ec.session().search_path, fs);

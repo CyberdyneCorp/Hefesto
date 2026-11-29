@@ -778,6 +778,29 @@ TEST_CASE("plain quit after a failed xschem netlist keeps exit status 10",
   }
 }
 
+// Q-SCHEM-75 (proposed 2026-11-28, current behaviour pinned): with
+// xschem-compat OFF an uncaught failing `xschem netlist` stops the script and
+// the run exits 10 (the status the failed netlist run set), not 1, the same
+// status as the ON run and `hefesto-cli --netlist`. An uncaught failing
+// `schematic netlist` still exits 1 in both modes.
+TEST_CASE("an uncaught failed xschem netlist with xschem-compat OFF exits 10",
+          "[cap:app-startup][req:quit command and exit status]") {
+  ScratchDir dir;
+  write_file(dir.path() / "lbl.sym", kLabelSymbol);
+  write_file(dir.path() / "short.sch", two_labels("A", "B"));
+  write_file(dir.path() / "hefesto.project", R"({"format":"hefesto.project","version":1})");
+  const std::string open = "schematic open {" + (dir.path() / "short.sch").string() + "}\n";
+  const std::string project = "--project=" + dir.str();
+  const Run r = run_cli({"--no-log", project, "--setting", "xschem-compat=off", "-c",
+                         open + "xschem netlist\nputs after\nquit 0\n"});
+  INFO(r.err);
+  CHECK(r.out.find("after") == std::string::npos);  // the script stopped
+  CHECK(r.status == cli::kExitNetlistFailed);
+  const Run plain = run_cli({"--no-log", project, "--setting", "xschem-compat=off", "-c",
+                             open + "schematic netlist {" + (dir.path() / "o.spice").string() + "}\n"});
+  CHECK(plain.status == cli::kExitFailure);
+}
+
 // The driver-check report of a failed headless run goes to stderr with
 // xschem-compat ON, as xschem prints it (schematic-netlisting "Errors and
 // warnings", "Report text on stderr"), through the CLI's raw text channel;

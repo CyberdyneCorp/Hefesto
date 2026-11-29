@@ -135,12 +135,20 @@ void resolve_deck_paths(Deck& deck, platform::FileSystem& fs, const platform::Pa
 [[nodiscard]] std::string pin_net(const Session& session, const Document& document, std::size_t instance,
                                   std::size_t pin);
 
+/// pin_net() for many pins of one instance: the returned function reads the
+/// symbols and builds the level's connectivity once, on its first call (one
+/// `xschem translate` with many `@@<pin>` tokens). It refers to `session`
+/// and `document`, which must outlive it.
+[[nodiscard]] std::function<std::string(std::size_t)> pin_net_lookup(const Session& session,
+                                                                     const Document& document, std::size_t instance);
+
 /// The net of wire `wire` of `document` (an automatic name without `#`);
 /// empty for an ignored or missing wire.
 [[nodiscard]] std::string wire_net(const Session& session, const Document& document, std::size_t wire);
 
-/// The net of instance `instance` of `document` when it has exactly one pin
-/// (a label or a port); empty otherwise.
+/// The net of instance `instance` of `document` when it is a label or a port
+/// (type `label`, `ipin`, `opin` or `iopin`) with exactly one pin; empty
+/// otherwise (a `noconn`, a probe or any other one-pin symbol included).
 [[nodiscard]] std::string single_pin_net(const Session& session, const Document& document, std::size_t instance);
 
 }  // namespace hefesto::schem

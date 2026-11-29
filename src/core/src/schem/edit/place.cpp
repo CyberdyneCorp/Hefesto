@@ -20,6 +20,7 @@
 
 #include "hefesto/schem/file/properties.hpp"
 #include "hefesto/schem/lib/reference.hpp"
+#include "hefesto/schem/edit/wires.hpp"
 #include "hefesto/schem/net/connectivity.hpp"
 #include "hefesto/schem/sym/instance.hpp"
 #include "internal.hpp"
@@ -117,6 +118,17 @@ std::string add_instance(EditContext& ec, const NewInstance& request) {
   doc.instances.push_back(std::move(record));
   ec.changed();
   return get_token(doc.instances.back().props, "name").value_or(std::string{});
+}
+
+// After "Auto-trim": the first wire on the line of the placed wire `p1`-`p2`
+// that holds `p1` (the placed wire, the run it joined, or its first piece).
+std::size_t wire_holding(const Document& doc, Point p1, Point p2) {
+  const auto on_line = [&](Point p) { return (p2.x - p1.x) * (p.y - p1.y) == (p2.y - p1.y) * (p.x - p1.x); };
+  for (std::size_t i = 0; i < doc.wires.size(); ++i) {
+    const WireRecord& w = doc.wires[i];
+    if (touches(p1, w.p1, w.p2) && on_line(w.p1) && on_line(w.p2)) return i;
+  }
+  return doc.wires.size() - 1;
 }
 
 cmd::CommandResult index_result(std::size_t size) {
@@ -223,9 +235,14 @@ cmd::CommandResult wire_body(EditContext& ec, std::span<const std::string> args)
   if (!parsed) return fail(parsed.error());
   const auto c = numbers(parsed.value().positional, 0, 4);
   if (parsed.value().positional.size() != 4 || !c) return usage("wire");
-  ec.doc().wires.push_back({{(*c)[0], (*c)[1]}, {(*c)[2], (*c)[3]}, props_flag(parsed.value(), 0)});
+  const Point p1{(*c)[0], (*c)[1]};
+  const Point p2{(*c)[2], (*c)[3]};
+  ec.doc().wires.push_back({p1, p2, props_flag(parsed.value(), 0)});
   ec.changed();
-  return index_result(ec.doc().wires.size());
+  if (!ec.session().edit.auto_trim) return index_result(ec.doc().wires.size());
+  trim_wires(ec.doc());
+  ec.selection().clear();  // indices of wires changed
+  return cmd::CommandResult::success(static_cast<std::int64_t>(wire_holding(ec.doc(), p1, p2)));
 }
 
 constexpr std::array kGraphicFlags{FlagSpec{"-layer", true}, FlagSpec{"-props", true}};

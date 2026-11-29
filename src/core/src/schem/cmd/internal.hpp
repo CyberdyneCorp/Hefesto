@@ -167,4 +167,14 @@ cmd::CommandResult option_check(cmd::CommandContext&, Session&, std::span<const 
 /// the value it is given as written.
 [[nodiscard]] std::string encoded_value(std::string_view value);
 
+/// A `tcleval(...)` `schematic` value evaluated as the netlister evaluates it
+/// ("Schematic resolution" step 3: the session's `tcleval` interpreter for
+/// `folder`, the value owned by symbol `reference`; trailing newlines
+/// removed), so `schematic descend` opens the schematic the netlist writes
+/// (query_options.cpp). Any other value is returned unchanged; without an
+/// editor the evaluation fails as in a run without an interpreter.
+[[nodiscard]] std::string evaluated_schematic_value(cmd::CommandContext& ctx, const Session& session,
+                                                    const platform::Path& folder, std::string value,
+                                                    const std::string& reference);
+
 }  // namespace hefesto::schem::cmdimpl

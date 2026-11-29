@@ -149,6 +149,9 @@ struct EditSession {
   bool select_touched = true;
   /// "Net highlighting": each new highlight takes the next colour.
   bool increment_highlight_colour = true;
+  /// "Wires": the Auto-trim setting (`schematic trim auto on|off`); when on,
+  /// placing a wire is followed by trim_wires() in the same undo step.
+  bool auto_trim = false;
 
   std::map<DocumentId, Selection> selections;
   std::map<DocumentId, DocumentHistory> histories;

@@ -54,7 +54,7 @@ constexpr std::array kOptions{
     SchematicOption{"layer", "layer [<n>]"},
     SchematicOption{"cut", "cut <x> <y> [-nosnap]"},
     SchematicOption{"break", "break"},
-    SchematicOption{"trim", "trim"},
+    SchematicOption{"trim", "trim [auto [on|off]]"},
     SchematicOption{"attach", "attach [-prefix <text>]"},
     SchematicOption{"order", "order <index>"},
     SchematicOption{"clipboard", "clipboard [copy|set <text>]", false},

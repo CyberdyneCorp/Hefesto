@@ -286,7 +286,8 @@ class Xschem {
     context.top_schematic = doc->path;
     context.warnings = &warnings;
     // `@@<pin>` and `@#<n>`: the net on the pin (golden case SCHEM-PR-04).
-    context.net = [this, doc, i](PinIndex pin) { return pin_net(session_, *doc, i, pin); };
+    // One connectivity for all tokens, built on the first.
+    context.net = pin_net_lookup(session_, *doc, i);
     std::string text = substitute_text(args[1], context);
     return done_with(std::move(text), warnings.take());
   }
@@ -618,8 +619,8 @@ class Xschem {
     return done(schem::resolved_net(session_, current_path(), net));
   }
 
-  // The net of the selection when it is exactly one wire, or one instance
-  // with a single pin (a label or a port); empty otherwise.
+  // The net of the selection when it is exactly one wire, or one label or
+  // port instance; empty otherwise.
   std::string selected_net(const Document& doc) {
     const cmd::CommandResult selection = schematic({"selection"});
     const auto* list = std::get_if<cmd::Value::List>(&selection.value.data());

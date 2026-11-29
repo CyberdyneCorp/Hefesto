@@ -62,10 +62,10 @@ The `schematic` options SHALL be:
 | `delete` / `move` / `copy` / `rotate` / `flip` / `flipv` | `move <dx> <dy> [-stretch] [-insertwires]`; `copy <dx> <dy>`; `rotate [-inplace] [<x> <y>]`; `flip [-inplace] [<x> <y>]` | Edit the selection (capability `schematic-editing`) |
 | `align` | `align` | Snap the selection to the grid |
 | `snap` | `snap [<value>\|half\|double]` | Return the snap value of the active document's editor, or set it to a positive value, half or double of it (capability `schematic-editing`, Requirement "Snap and grid"; default 10). Not an undo step. |
-| `layer` | `layer [<n>]` | Return the current layer for new graphics, or set it (0 to 21; default 4; capability `schematic-editing`, Requirement "Graphics and text"). With objects selected, setting it also moves the selected lines, boxes, arcs and polygons to layer `<n>` (one undo step). |
+| `layer` | `layer [<n>]` | Return the current layer for new graphics, or set it (0 to 21; default 4; capability `schematic-editing`, Requirement "Graphics and text"). With lines, boxes, arcs or polygons selected, setting it also moves them to layer `<n>` (one undo step; refused on a read-only document). Otherwise setting it changes only the session's layer: no undo step, allowed on a read-only document. |
 | `cut` | `cut <x> <y> [-nosnap]` | Split the wire under (x, y) at that point, snapped unless `-nosnap` (capability `schematic-editing`, Requirement "Wires", "Cut wire"). Return the indices of the two wires; fail with `schematic: no wire at <x> <y>` when no wire passes through the point. |
 | `break` | `break` | Split the selected wires at every point where another wire's endpoint or an instance pin touches their interior ("Break wires"). Return the selected objects. |
-| `trim` | `trim` | Merge collinear wires that overlap or touch end to end, and split wires at T junctions, over the whole document (the operation the "Auto-trim" setting runs after each wire edit). Return the number of wires. |
+| `trim` | `trim [auto [on\|off]]` | Merge collinear wires that overlap or touch end to end, and split wires at T junctions, over the whole document (the operation the "Auto-trim" setting runs after each wire placed). Return the number of wires. `trim auto` returns the Auto-trim setting (1 on, 0 off; default 0) and `trim auto on\|off` sets it: session state, no undo step, allowed on a read-only document. With Auto-trim on, `wire` returns the index of the first wire on the placed wire's line that holds its first point. |
 | `attach` | `attach [-prefix <text>]` | For the selected instances, place one `lab_pin` at each unconnected pin, named after the pin with the optional prefix (capability `schematic-editing`, Requirement "Labels and ports", "Attach labels to instance"). Return the names of the placed labels. |
 | `order` | `order <index>` | Move the selected objects of each kind, as one block in their order, to position `<index>` (from 0) of their kind's list, or to its end when `<index>` is past it (capability `schematic-editing`, Requirement "Object order"). Return the selected objects. |
 | `clipboard` | `clipboard [copy\|set <text>]` | Without an argument, return the clipboard text; `copy` puts the selected objects on the clipboard and returns the text (with nothing selected the clipboard is unchanged and the result empty); `set` replaces the clipboard text (capability `schematic-editing`, Requirement "Clipboard"). Needs no open document, except `copy`. |
@@ -314,6 +314,11 @@ Compatibility: exact
 - **GIVEN** the same headless script with `xschem-compat` ON or OFF
 - **WHEN** it ends with `quit 3` (or `quit 0`) instead of a plain `quit`
 - **THEN** the process SHALL exit with status 3 (or 0) (Q-SCHEM-71)
+
+#### Scenario: Uncaught failed xschem netlist with xschem-compat OFF
+- **GIVEN** the schematic of golden case SCHEM-NL-22 open in a headless script run by `hefesto-cli`, with `xschem-compat` OFF
+- **WHEN** the script runs `xschem netlist` without `catch`
+- **THEN** the error SHALL stop the script and the process SHALL exit with status 10, the status the failed run set
 
 #### Scenario: get_tok with and without quotes
 - **GIVEN** the property string `name=C4 m=1 device="tantalium capacitor"`, with `xschem-compat` ON or OFF

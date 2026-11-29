@@ -94,7 +94,7 @@ The editor SHALL show a junction dot at a wire endpoint where, counting each oth
 The editor SHALL provide:
 - **Break wires**: split selected wires at every point where another wire's endpoint or an instance pin touches their interior.
 - **Cut wire**: split a wire at the pointer, snapped or not.
-- **Auto-trim** (setting, default off): after each wire edit, merge collinear wires that overlap or touch end to end, and split wires at T junctions.
+- **Auto-trim** (setting, default off): after each wire is placed, in the same undo step, merge collinear wires that overlap, or touch end to end at a point where no other wire ends, and split wires at T junctions. The result SHALL NOT depend on the order of the wires, and a trimmed schematic SHALL be left as it is. Break wires and Cut wire SHALL NOT be followed by it (it would join their pieces again). With a crafted file of many wires it SHALL finish in O(n log n) time.
 
 Compatibility: behavioral
 
@@ -109,6 +109,16 @@ Compatibility: behavioral
 - **GIVEN** wires (0,0)-(100,0) and (50,0)-(50,50)
 - **WHEN** they are drawn
 - **THEN** a junction dot SHALL be drawn at (50,0)
+
+#### Scenario: Auto-trim after placing a wire
+- **GIVEN** Auto-trim on and a wire (0,0)-(50,0)
+- **WHEN** a wire is placed from (50,0) to (100,0)
+- **THEN** the schematic SHALL hold one wire (0,0)-(100,0), and one undo SHALL restore the single wire (0,0)-(50,0)
+
+#### Scenario: Auto-trim off by default
+- **GIVEN** a new session and a wire (0,0)-(50,0)
+- **WHEN** a wire is placed from (50,0) to (100,0)
+- **THEN** the schematic SHALL hold both wires
 
 ### Requirement: Placing instances
 The user SHALL place a symbol by choosing it from a library browser that lists the folders of the search path (capability `schematic-symbols-and-libraries`) and shows a preview. Placement SHALL:
