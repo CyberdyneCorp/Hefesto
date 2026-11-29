@@ -713,6 +713,7 @@ Branch `m10-3d-p3-round1-render` (`render/vulkan` mesh3d, `bench/view3d`; task 1
   - "heat and edge instances are built once per change, not per frame".
   - "project_to_window places a model point where the frame draws it".
 - **Bench.** `bench/view3d/frame.cpp` adds `level1_heat_overlay` (one heat prism per stack layer over the whole region, opaque, coplanar with its layer, `dim_base`) and `level1_edges` (100,000 edges of about 1 % of the region's width, 2 px). The `perf.yml` `view3d-bench` summary lists both. Numbers are in the conformance doc, section "Performance".
+<<<<<<< HEAD
 
 ## As-landed: round 7 SHELL (overlay controls)
 
@@ -759,3 +760,6 @@ Branch `m10-3d-p3-round1-core` (`view3d/overlay`; tasks 15.1 core part, 15.2, 15
 - **Diagnostics.** `VIEW3D-OVERLAY-001` to `-004` (native warnings) in `view3d/overlay/codes.inc`, described in `docs/diagnostics/codes/view3d.md`.
 - **Tests** (`tests/unit/view3d/overlay/`, `[cap:hefesto-3d-visualization][req:Parasitic and field overlays]`): the seven scenarios, each with magic-compat ON and OFF where a mode reaches the code. Inputs: NL-RES-01's restest technology and `wire` cell (a command session from the extract tests' fixture), Magic's captured `wire.ext` and `wire.res.ext`, NL-SIM-05's `inv.res.ext`, Hefesto's own `extract all` of the same cell and of a wire pair with a sidewall rule, and `tests/data/view3d/overlay/couple.ext`. Crafted oversized inputs are generated in the tests. Fuzz target `fuzz_overlay_res_ext` (seed corpus `tests/fuzz/corpus/fuzz_overlay_res_ext/`).
 - **Not done here.** The overlay dropdown, legend drawing and capture (SHELL, RENDER); the headless image test of 15.1 (RENDER); M9's `FieldSource`.
+=======
+- **Build and results.** Local macos-debug build with -Werror and the desktop ON (MoltenVK 1.4.2 on the M3 Pro): `hefesto_render_tests` passes all 98 cases (191,146 assertions), 12 of them the overlay cases above. Release frame numbers on the M3 Pro (synthetic, 1M rectangles, level 1): 46.0 fps with the heat map and 44.7 fps with 100,000 edges, against 47.5 fps without (conformance doc, "Performance"). Cognitive complexity (clang-tidy, threshold 15): no new or changed function is over.
+>>>>>>> m10-3d-p3-round1-render
