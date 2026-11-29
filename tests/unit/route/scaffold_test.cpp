@@ -122,12 +122,15 @@ TEST_CASE("an empty mzrouter section reads no style and derive keeps the given o
   CHECK(sink.snapshot().empty());
 }
 
-TEST_CASE("the maze engine stub fails with CORE-NOTIMPL-010", "[m10-plot-route-scaffold]") {
+TEST_CASE("the maze engine rejects an empty request with ROUTE-MZ-001",
+          "[cap:router-maze][req:Maze router engine interface]") {
   const route::maze::RouteResult result = route::maze::route(route::maze::RouteRequest{});
   CHECK(result.code == route::maze::ResultCode::failure);
   CHECK(result.paint.empty());
   CHECK(result.path.empty());
-  CHECK(is_not_implemented(result.messages));
+  CHECK_FALSE(is_not_implemented(result.messages));
+  REQUIRE(result.messages.size() == 1);
+  CHECK(result.messages[0].code == "ROUTE-MZ-001");
 }
 
 TEST_CASE("save_parameters reports CORE-NOTIMPL-010", "[m10-plot-route-scaffold]") {
