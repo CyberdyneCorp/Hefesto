@@ -88,19 +88,37 @@ Captured locally on macOS from the desktop app during M9 round 4 (no CI capture 
 
 ## Screenshots (running app, M8)
 
-Captured by CI on macOS from the desktop app (`hefesto --input ... --capture FILE`, step "Capture the Schematic tab").
+Captured by CI on macOS from the desktop app (`hefesto --input ... --capture FILE`, step "Capture the Schematic tab", `scripts/capture_schematic_tab.py`; CI run 46238234081). The tab follows the M8 schematic board ([`Schematic.dc.html`](docs/design/mockups/Schematic.dc.html), render [`schematic-m8.png`](docs/images/ui/schematic-m8.png)).
 
 ### Schematic tab
 
-An xschem-compatible testbench (`tests/data/schem/devlib/tb/ihp_style_tb.sch`) open in the Schematic tab: the system symbol library with search, the canvas, the properties panel and the Netlist button, which netlists the open schematic through the same path as `schematic netlist`.
+An xschem-compatible testbench (`tests/data/schem/devlib/tb/ihp_style_tb.sch`) open in the Schematic tab: the system symbol library with search, the hierarchy breadcrumb, the canvas in the schematic palette, the netlist bar, the messages panel and the properties panel.
 
 ![Schematic tab](docs/images/app/m8-schematic-tab.png)
 
-### Field view (round 8)
+### Selection and field view
 
-The same testbench after `schematic select instance R1` and `schematic hilight net IN`: the properties panel shows one row per attribute of R1 (`name`, `value`, `m`), and the field editor under it (Key, Value, "Apply to all selected", Set) runs one `schematic setprop` line per change, or `schematic setprop selection` for every selected object; the highlighted net and instance are drawn on the canvas (CI run 46173062888).
+The same testbench after `schematic select instance R1`, `schematic select wire 0` and `schematic hilight net IN`: the selected resistor and wire are drawn in white with a dashed box, the highlighted net twice as thick in its colour; the properties panel shows one row per attribute of R1 (`name`, `value`, `m`), and the field editor under it (Key, Value, "Apply to all selected", Set) runs one `schematic setprop` line per change, or `schematic setprop selection` for every selected object.
 
-![Schematic field view](docs/images/app/m8-schematic-field-view.png)
+![Schematic selection and field view](docs/images/app/m8-schematic-field-view.png)
+
+### Netlist run
+
+The `n` binding on a resistor whose value takes 4 s of Tcl: the netlist bar shows the Interrupt card while the run goes on; the fit holds the whole value text.
+
+![Schematic netlist run](docs/images/app/m8-schematic-netlist.png)
+
+### Hierarchy and messages
+
+Left, the breadcrumb after descending into `x1` (`top.sch › x1`); right, the messages panel with the error of a failed command and the warning of a missing symbol.
+
+<p><img src="docs/images/app/m8-schematic-hierarchy.png" alt="Schematic breadcrumb after a descend" width="49%"> <img src="docs/images/app/m8-schematic-messages.png" alt="Schematic messages panel" width="49%"></p>
+
+### Key bindings
+
+The key-binding sheet opened from the Schematic tab shows the editor's `schematic` table (xschem-style defaults, rebindable with `macro schematic KEY "TEXT"`).
+
+![Schematic key bindings](docs/images/app/m8-schematic-keys.png)
 
 ## Screenshots (running app, M4)
 

@@ -24,6 +24,7 @@
 #include "hefesto/settings/project_settings.hpp"
 #include "hefesto/shell/key_bindings_sheet.hpp"
 #include "hefesto/shell/schematic_bindings.hpp"
+#include "hefesto/ui/bindings.hpp"
 #include "hefesto/ui/commands.hpp"
 #include "hefesto/ui/line.hpp"
 
@@ -232,4 +233,55 @@ TEST_CASE("attaching keeps bindings the editor's table already has",
   map.attach(editor.macros);
   CHECK(line_of(map, "w") == "schematic wire 0 0 10 0");  // a startup file's binding stays
   CHECK(action_of(map, "m") == "move");                   // the other defaults are added
+}
+
+// Regression (M8 round 9; CI captures `schematic-keys-*` of run 46157889301):
+// the key-binding sheet opened on the current tool's layout table even from
+// the Schematic tab, whose canvas answers the `schematic` table.
+TEST_CASE("the key-binding sheet opened from the Schematic tab shows the schematic table",
+          "[cap:schematic-editing][req:Desktop and touch interaction]") {
+  hefesto::editor::EditorState editor;
+  ui::install_defaults(editor);
+  SchematicKeyMap map;
+  map.attach(editor.macros);
+  const auto names = [](const std::vector<KeyBindingTable>& tables) {
+    std::vector<std::string> out;
+    for (const KeyBindingTable& t : tables) out.push_back(t.name);
+    return out;
+  };
+  const std::vector<std::string> all = names(key_binding_tables(editor.macros));
+  REQUIRE(all.size() > 1);
+  REQUIRE(all.front() != kSchematicTable);
+
+  const std::vector<std::string> schematic = names(key_sheet_tables(editor.macros, true, "box"));
+  CHECK(schematic.front() == kSchematicTable);
+  CHECK(schematic.size() == all.size());  // the other tables are still offered
+  const std::vector<std::string> layout = names(key_sheet_tables(editor.macros, false, "wiring"));
+  CHECK(layout.front() == "wiring");  // on the Layout view: the current tool's table, as before
+  CHECK(names(key_sheet_tables(editor.macros, false, "")) == names(key_sheet_tables(editor.macros, false, "box")));
+}
+
+// Regression (M8 round 9; capture `schematic-keys-macos-arm64-latest` of run
+// 46157889301): the sheet sat over the layout canvas, which the 1024 x 642
+// macOS runner screen left about 680 x 190 px, so its bindings list collapsed
+// to nothing. It now lies over the window, with room for the list.
+TEST_CASE("the key-binding sheet keeps its list on the 1024 px screen",
+          "[cap:hefesto-design-system][req:Screen patterns follow the reference mockups]") {
+  const KeySheetLayout mac = key_sheet_layout(1024.0F, 642.0F);
+  CHECK(mac.fits);
+  CHECK(mac.width == kKeySheetWidth);
+  CHECK(mac.height == kKeySheetHeight);
+  CHECK(mac.list_height >= kKeySheetMinList);
+  CHECK(mac.right == (1024.0F - kKeySheetWidth) / 2.0F);
+  CHECK(mac.top + mac.height <= 642.0F);
+  // The round-8 host: the layout canvas of that screen leaves no list.
+  CHECK_FALSE(key_sheet_layout(680.0F, 190.0F).fits);
+  // A small window shrinks the card to fit, never past its edges.
+  const KeySheetLayout small = key_sheet_layout(500.0F, 460.0F);
+  CHECK(small.width == 500.0F - 2.0F * kKeySheetMargin);
+  CHECK(small.top + small.height <= 460.0F);
+  CHECK(small.list_height >= kKeySheetMinList);
+  const KeySheetLayout none = key_sheet_layout(0.0F, 0.0F);
+  CHECK_FALSE(none.fits);
+  CHECK(none.width == 0.0F);
 }
