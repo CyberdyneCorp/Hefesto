@@ -146,6 +146,16 @@ void add_graphics(const Placer& placer, const schem::Document& document, const s
   }
 }
 
+// The missing-symbol placeholder ("Missing symbols": drawn, with no pins):
+// the core's placeholder symbol has no graphics, so the canvas draws a
+// kPlaceholderHalf box around the instance origin with "?" in it, the
+// same for an instance whose symbol is still being resolved.
+void add_placeholder(const Placer& placer) {
+  constexpr double h = kPlaceholderHalf;
+  placer.rectangle(schem::BoxRecord{4, Point{-h, -h}, Point{h, h}, {}});
+  placer.text(schem::TextRecord{"?", Point{-h / 2.0, -h / 2.0}, 0, 0, 0.4, 0.4, {}}, "?");
+}
+
 void add_instance(SchematicScene& scene, const schem::InstanceRecord& instance, std::size_t index,
                   const SymbolLookup& lookup, const SceneHighlight& highlight, const schem::Symbol* pending) {
   const schem::Symbol& symbol = lookup(instance);
@@ -155,6 +165,7 @@ void add_instance(SchematicScene& scene, const schem::InstanceRecord& instance, 
   const Placer placer{scene, schem::Placement{instance.origin, instance.rotation, instance.flip}, SceneSource::symbol,
                       index, &shown.box};
   add_graphics(placer, symbol.document, &instance);
+  if (shown.box.empty && symbol.placeholder) add_placeholder(placer);
   if (shown.box.empty) placer.grow(instance.origin);  // a symbol without graphics: its origin
   scene.instances.push_back(std::move(shown));
 }

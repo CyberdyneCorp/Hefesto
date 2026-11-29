@@ -213,6 +213,10 @@ inline constexpr double kSelectionPad = 4.0;
 /// the box holds the text).
 inline constexpr double kTextAdvance = 0.6;
 
+/// Half the side of the box drawn for a missing (or still resolving)
+/// symbol, in schematic units (M8 round 9: the placeholder was not drawn).
+inline constexpr double kPlaceholderHalf = 20.0;
+
 /// The box a canvas text covers in schematic units: from its origin (the
 /// top-left corner, as drawn: rotation is not drawn), kTextAdvance x height
 /// per character of the longest line, one height per line. The scene's box

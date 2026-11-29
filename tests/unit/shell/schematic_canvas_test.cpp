@@ -255,3 +255,25 @@ TEST_CASE("the canvas marks the selected instances and wires", "[cap:schematic-e
   CHECK(wire.x2 == Approx(100 + kSelectionPad));
   CHECK(wire.y1 == Approx(30 - kSelectionPad));
 }
+
+// Regression (M8 round 9; capture `schematic-messages-*` of CI run
+// 46235084181): an instance whose symbol is missing was not drawn at all (the
+// core's placeholder symbol has no graphics), against "Missing symbols": the
+// instance SHALL be drawn with a placeholder symbol that has no pins.
+TEST_CASE("a missing symbol is drawn as a placeholder box without pins",
+          "[cap:schematic-symbols-and-libraries][req:Missing symbols]") {
+  schem::Session empty;  // no file system: every reference is missing
+  schem::Document doc;
+  doc.instances.push_back(schem::InstanceRecord{"nosuch.sym", Point{200, 0}, 0, 0, "name=X9"});
+  const SchematicScene scene = build_scene(doc, session_symbol_lookup(empty, doc, nullptr));
+  REQUIRE(scene.instances.size() == 1);
+  CHECK(scene.instances[0].placeholder);
+  REQUIRE(scene.polygons.size() == 1);
+  CHECK(scene.polygons[0].source == SceneSource::symbol);  // not a pin
+  CHECK_FALSE(scene.polygons[0].filled);
+  CHECK(scene.instances[0].box.x1 == Approx(200.0 - kPlaceholderHalf));
+  CHECK(scene.instances[0].box.x2 == Approx(200.0 + kPlaceholderHalf));
+  REQUIRE(scene.texts.size() == 1);
+  CHECK(scene.texts[0].text == "?");
+  CHECK(scene.instance_at(Point{200, 0}) == 0);  // it can be clicked
+}
