@@ -35,7 +35,7 @@ bool finite(db::Coord c) noexcept {
 
 // --- Navigation ------------------------------------------------------------
 
-// GOTOPOINT (tiles/tile.h).
+// GOTOPOINT (tiles/tile.h): the vertical move, then the horizontal one.
 EstimatePlane::Index EstimatePlane::locate(db::Point p, Index tp) const noexcept {
   if (p.y < bottom(tp)) {
     do {
@@ -46,30 +46,37 @@ EstimatePlane::Index EstimatePlane::locate(db::Point p, Index tp) const noexcept
       tp = tiles_[tp].rt;
     }
   }
-  if (p.x < left(tp)) {
+  return p.x < left(tp) ? locate_left(p, tp) : locate_right(p, tp);
+}
+
+// GOTOPOINT's leftward walk.
+EstimatePlane::Index EstimatePlane::locate_left(db::Point p, Index tp) const noexcept {
+  do {
     do {
-      do {
-        tp = tiles_[tp].bl;
-      } while (p.x < left(tp));
-      if (p.y < top(tp)) {
-        break;
-      }
-      do {
-        tp = tiles_[tp].rt;
-      } while (p.y >= top(tp));
+      tp = tiles_[tp].bl;
     } while (p.x < left(tp));
-  } else {
-    while (p.x >= right(tp)) {
-      do {
-        tp = tiles_[tp].tr;
-      } while (p.x >= right(tp));
-      if (p.y >= bottom(tp)) {
-        break;
-      }
-      do {
-        tp = tiles_[tp].lb;
-      } while (p.y < bottom(tp));
+    if (p.y < top(tp)) {
+      break;
     }
+    do {
+      tp = tiles_[tp].rt;
+    } while (p.y >= top(tp));
+  } while (p.x < left(tp));
+  return tp;
+}
+
+// GOTOPOINT's rightward walk.
+EstimatePlane::Index EstimatePlane::locate_right(db::Point p, Index tp) const noexcept {
+  while (p.x >= right(tp)) {
+    do {
+      tp = tiles_[tp].tr;
+    } while (p.x >= right(tp));
+    if (p.y >= bottom(tp)) {
+      break;
+    }
+    do {
+      tp = tiles_[tp].lb;
+    } while (p.y < bottom(tp));
   }
   return tp;
 }
@@ -186,7 +193,7 @@ void EstimatePlane::load(const StripPlane& painted) {
   };
   for (Index s = 0; s < 4; ++s) {
     ETile& t = tiles_[s];
-    t = ETile{sentinels[s].x0, sentinels[s].y0, s, s, s, s, kSentinelType, true, sentinels[s].x1, sentinels[s].y1};
+    t = ETile{sentinels[s].x0, sentinels[s].y0, s, s, s, s, kSentinelType, true, sentinels[s].x1, sentinels[s].y1, 0, 0, {}};
   }
   std::map<std::pair<db::Coord, db::Coord>, Index> by_corner;
   for (const StripTile& t : found) {
@@ -281,8 +288,6 @@ void EstimatePlane::assign_costs(int space_h, int space_v) {
   }
 }
 
-namespace {
-
 // The corner-vertex state of the Dijkstra (mzAssignVertexCosts).
 struct VertexTable {
   std::map<std::pair<db::Coord, db::Coord>, std::uint32_t> index;
@@ -301,6 +306,8 @@ struct VertexTable {
   }
 };
 
+namespace {
+
 // Relaxes the edge from `from` to the vertex at `to` with `rate` per unit.
 void relax(VertexTable& vx, MagicHeap& heap, std::uint32_t from, db::Point to, int rate, Cost distance) {
   if (rate == kIntMax) {
@@ -315,6 +322,45 @@ void relax(VertexTable& vx, MagicHeap& heap, std::uint32_t from, db::Point to, i
 }
 
 }  // namespace
+
+// Up along x = loc.x and right along y = loc.y (from the tile at loc).
+void EstimatePlane::relax_up_right(VertexTable& vx, MagicHeap& heap, std::uint32_t v, Index t_loc) const {
+  const db::Point loc = vx.points[v];
+  if (left(t_loc) == loc.x) {
+    const Index t_left = next_left(t_loc, loc.y);
+    const db::Coord y_above = std::min(top(t_left), top(t_loc));
+    if (y_above <= kMaxFinite) {
+      relax(vx, heap, v, {loc.x, y_above}, std::min(tiles_[t_loc].v, tiles_[t_left].v), Cost{y_above} - loc.y);
+    }
+  }
+  if (bottom(t_loc) == loc.y) {
+    const Index t_below = next_down(t_loc, loc.x);
+    const db::Coord x_right = std::min(right(t_below), right(t_loc));
+    if (x_right <= kMaxFinite) {
+      relax(vx, heap, v, {x_right, loc.y}, std::min(tiles_[t_loc].h, tiles_[t_below].h), Cost{x_right} - loc.x);
+    }
+  }
+}
+
+// Down and left (from the tile at loc - (1,1)).
+void EstimatePlane::relax_down_left(VertexTable& vx, MagicHeap& heap, std::uint32_t v, Index t_loc) const {
+  const db::Point loc = vx.points[v];
+  const Index t_ll = locate({loc.x - 1, loc.y - 1}, t_loc);
+  if (right(t_ll) == loc.x) {
+    const Index t_right = next_right(t_ll, loc.y - 1);
+    const db::Coord y_below = std::max(bottom(t_right), bottom(t_ll));
+    if (y_below >= kMinFinite) {
+      relax(vx, heap, v, {loc.x, y_below}, std::min(tiles_[t_ll].v, tiles_[t_right].v), Cost{loc.y} - y_below);
+    }
+  }
+  if (top(t_ll) == loc.y) {
+    const Index t_above = next_up(t_ll, loc.x - 1);
+    const db::Coord x_left = std::max(left(t_above), left(t_ll));
+    if (x_left >= kMinFinite) {
+      relax(vx, heap, v, {x_left, loc.y}, std::min(tiles_[t_ll].h, tiles_[t_above].h), Cost{loc.x} - x_left);
+    }
+  }
+}
 
 void EstimatePlane::dijkstra(const db::Rect& bounds) {
   VertexTable vx;
@@ -336,39 +382,9 @@ void EstimatePlane::dijkstra(const db::Rect& bounds) {
     if (vx.cost[v] == kCostMax) {
       continue;
     }
-    const db::Point loc = vx.points[v];
-    const Index t_loc = locate(loc, hint_);
-    // Up along x = loc.x and right along y = loc.y (from the tile at loc).
-    if (left(t_loc) == loc.x) {
-      const Index t_left = next_left(t_loc, loc.y);
-      const db::Coord y_above = std::min(top(t_left), top(t_loc));
-      if (y_above <= kMaxFinite) {
-        relax(vx, heap, v, {loc.x, y_above}, std::min(tiles_[t_loc].v, tiles_[t_left].v), Cost{y_above} - loc.y);
-      }
-    }
-    if (bottom(t_loc) == loc.y) {
-      const Index t_below = next_down(t_loc, loc.x);
-      const db::Coord x_right = std::min(right(t_below), right(t_loc));
-      if (x_right <= kMaxFinite) {
-        relax(vx, heap, v, {x_right, loc.y}, std::min(tiles_[t_loc].h, tiles_[t_below].h), Cost{x_right} - loc.x);
-      }
-    }
-    // Down and left (from the tile at loc - (1,1)).
-    const Index t_ll = locate({loc.x - 1, loc.y - 1}, t_loc);
-    if (right(t_ll) == loc.x) {
-      const Index t_right = next_right(t_ll, loc.y - 1);
-      const db::Coord y_below = std::max(bottom(t_right), bottom(t_ll));
-      if (y_below >= kMinFinite) {
-        relax(vx, heap, v, {loc.x, y_below}, std::min(tiles_[t_ll].v, tiles_[t_right].v), Cost{loc.y} - y_below);
-      }
-    }
-    if (top(t_ll) == loc.y) {
-      const Index t_above = next_up(t_ll, loc.x - 1);
-      const db::Coord x_left = std::max(left(t_above), left(t_ll));
-      if (x_left >= kMinFinite) {
-        relax(vx, heap, v, {x_left, loc.y}, std::min(tiles_[t_ll].h, tiles_[t_above].h), Cost{loc.x} - x_left);
-      }
-    }
+    const Index t_loc = locate(vx.points[v], hint_);
+    relax_up_right(vx, heap, v, t_loc);
+    relax_down_left(vx, heap, v, t_loc);
   }
   vertex_costs_.clear();
   vertex_costs_.reserve(vx.points.size());
@@ -553,11 +569,44 @@ Cost EstimatePlane::estimate(db::Point p) const {
   return best;
 }
 
-std::vector<EstimateTile> EstimatePlane::tiles() const {
-  std::vector<EstimateTile> out;
-  for (Index t = 4; t < tiles_.size(); ++t) {
-    out.push_back(EstimateTile{{left(t), bottom(t), right(t), top(t)}, tiles_[t].type, tiles_[t].h, tiles_[t].v,
-                               tiles_[t].est});
+// DBSrPaintArea's walk (database/DBtiles.c:540-640) over TiPlaneRect.
+std::vector<maze::EstimateTile> EstimatePlane::tiles() const {
+  std::vector<maze::EstimateTile> out;
+  const db::Rect rect = db::whole_plane();
+  const auto emit = [&](Index t) {
+    out.push_back(maze::EstimateTile{{left(t), bottom(t), right(t), top(t)}, tiles_[t].type, tiles_[t].h,
+                                     tiles_[t].v, tiles_[t].est});
+  };
+  // Index of the tile the walk moves to next; kNoTile ends the walk.
+  constexpr Index kNoTile = 0xffffffffU;
+  const auto step_right_or_back = [&](Index tp) -> Index {
+    Index next = tiles_[tp].tr;
+    if (left(next) < rect.x1) {
+      while (bottom(next) >= rect.y1) {
+        next = tiles_[next].lb;
+      }
+      if (bottom(next) >= bottom(tp) || bottom(tp) <= rect.y0) {
+        return next;
+      }
+    }
+    while (left(tp) > rect.x0) {
+      if (bottom(tp) <= rect.y0) {
+        return kNoTile;
+      }
+      const Index below = tiles_[tp].lb;
+      tp = tiles_[tp].bl;
+      if (bottom(below) >= bottom(tp) || bottom(tp) <= rect.y0) {
+        return below;
+      }
+    }
+    for (tp = tiles_[tp].lb; right(tp) <= rect.x0; tp = tiles_[tp].tr) {
+    }
+    return top(tp) > rect.y0 ? tp : kNoTile;
+  };
+  Index tp = locate({rect.x0, rect.y1 - 1}, hint_);
+  while (tp != kNoTile && top(tp) > rect.y0) {
+    emit(tp);
+    tp = step_right_or_back(tp);
   }
   return out;
 }

@@ -22,28 +22,17 @@
 #include <vector>
 
 #include "hefesto/db/geometry.hpp"
+#include "hefesto/route/maze/types.hpp"
 #include "route/maze/arith.hpp"
 #include "route/maze/strip_plane.hpp"
 
 namespace hefesto::route::maze::detail {
 
 /// One estimator (Magic's Estimate).
-struct Estimator {
-  db::Coord x0 = 0;
-  db::Coord y0 = 0;
-  Cost cost0 = 0;
-  int h_cost = 0;
-  int v_cost = 0;
-};
+using Estimator = maze::EstimateTerm;
 
-/// A tile of the finished estimate plane, for tests and dumps.
-struct EstimateTile {
-  db::Rect r;
-  tech::TileType type = kFree;
-  int h_cost = 0;
-  int v_cost = 0;
-  std::vector<Estimator> estimators;  // Magic's list order after the trim
-};
+struct VertexTable;  // the corner Dijkstra's vertex state (estimate.cpp)
+class MagicHeap;
 
 class EstimatePlane {
  public:
@@ -56,8 +45,9 @@ class EstimatePlane {
   /// mzEstimatedCost: the cheapest finite estimator at `p`, or COST_MAX.
   [[nodiscard]] Cost estimate(db::Point p) const;
 
-  /// The tiles in creation order (tests and the estimate dump).
-  [[nodiscard]] std::vector<EstimateTile> tiles() const;
+  /// The tiles in the plane's area-enumeration order (DBSrPaintArea over
+  /// TiPlaneRect; the `*mzroute dumpEstimates` order).
+  [[nodiscard]] std::vector<maze::EstimateTile> tiles() const;
   [[nodiscard]] std::size_t bytes() const noexcept;
 
  private:
@@ -90,6 +80,8 @@ class EstimatePlane {
 
   // Navigation (tiles/tile.h).
   [[nodiscard]] Index locate(db::Point p, Index from) const noexcept;
+  [[nodiscard]] Index locate_left(db::Point p, Index tp) const noexcept;
+  [[nodiscard]] Index locate_right(db::Point p, Index tp) const noexcept;
   [[nodiscard]] Index next_right(Index t, db::Coord y) const noexcept;
   [[nodiscard]] Index next_up(Index t, db::Coord x) const noexcept;
   [[nodiscard]] Index next_left(Index t, db::Coord y) const noexcept;
@@ -103,6 +95,8 @@ class EstimatePlane {
   void split_rays(Index point_tile, db::Point p);
   void assign_costs(int space_h, int space_v);
   void dijkstra(const db::Rect& bounds);
+  void relax_up_right(VertexTable& vx, MagicHeap& heap, std::uint32_t v, Index t_loc) const;
+  void relax_down_left(VertexTable& vx, MagicHeap& heap, std::uint32_t v, Index t_loc) const;
   void build_corner_estimators(Index t);
   void build_straight_shots(Index t);
   void add_shot(Index t, Index solid, int dir);
