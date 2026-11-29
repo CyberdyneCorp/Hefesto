@@ -7,6 +7,7 @@
 #include "hefesto/shell/view3d_overlay.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <limits>
@@ -326,7 +327,9 @@ std::optional<OverlayFile> find_file(platform::FileSystem& fs, const cell::Searc
   if (!path) return std::nullopt;
   OverlayFile file{*path, 0};
   if (const auto time = fs.modified_time(*path)) {
-    file.mtime = static_cast<std::int64_t>(time->time_since_epoch().count());
+    // The file clock's rep is long on libstdc++ and __int128 on libc++.
+    using Ticks = std::chrono::duration<std::int64_t, std::nano>;
+    file.mtime = std::chrono::duration_cast<Ticks>(time->time_since_epoch()).count();
   }
   return file;
 }
