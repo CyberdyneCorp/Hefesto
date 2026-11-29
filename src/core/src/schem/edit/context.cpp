@@ -27,6 +27,7 @@
 #include <utility>
 
 #include "hefesto/editor/editor_state.hpp"
+#include "hefesto/schem/net/substitute.hpp"
 #include "hefesto/undo/undo_log.hpp"
 #include "internal.hpp"
 
@@ -178,7 +179,7 @@ ResolveContext EditContext::resolve_context() {
 }
 
 const Symbol& EditContext::symbol(const InstanceRecord& instance) {
-  return session_.symbols.resolve(Reference{instance.symbol}, open_.document, resolve_context());
+  return session_.symbols.resolve(Reference{instance_lookup_reference(instance)}, open_.document, resolve_context());
 }
 
 bool read_only_file(const cmd::CommandContext& ctx, const platform::Path& path) {

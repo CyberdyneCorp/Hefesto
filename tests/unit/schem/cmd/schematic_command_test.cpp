@@ -325,14 +325,26 @@ TEST_CASE("netlist options are checked before the run", kTable) {
   CHECK(SchemSession::message(s.schematic({"netlist", "-buschar"})) == usage);
 }
 
-TEST_CASE("options another workstream implements answer CORE-NOTIMPL-007 until then", kTable) {
-  SchemSession s;
-  open_two_instances(s);
-  for (const auto* option : {"simulate", "annotate", "probe", "export"}) {
-    const auto result = s.schematic({option});
-    CHECK_FALSE(result.ok());
-    CHECK(result.raises);
-    CHECK(result.diagnostics.back().code == "CORE-NOTIMPL-007");
+// Scenario "Simulator options before M9" (paragraph "Options that need the
+// simulator"): the message names M9; nothing changes; both modes.
+TEST_CASE("Simulator options before M9", kTable) {
+  for (const bool compat : {true, false}) {
+    CAPTURE(compat);
+    SchemSession s;
+    s.project().compat.xschem_compat = compat;
+    open_two_instances(s);
+    const std::vector<std::vector<std::string>> calls{{"simulate", "-wait"}, {"annotate", "on"}, {"probe", "-selection"}};
+    for (const auto& call : calls) {
+      const auto result = s.schematic(call);
+      CHECK_FALSE(result.ok());
+      CHECK(result.raises);
+      CHECK(result.diagnostics.back().code == "CORE-NOTIMPL-007");
+      CHECK(SchemSession::message(result) == "not implemented yet: schematic " + call.front() + " (M9)");
+    }
+    const auto caught = s.tcl("list [catch {xschem simulate} msg] $msg");
+    REQUIRE(caught.ok());
+    CHECK(caught.value.to_string() == "1 {not implemented yet: xschem simulation results (M9)}");
+    CHECK_FALSE(s.schem().documents.back().document.modified);
   }
 }
 
