@@ -870,4 +870,44 @@ std::uint64_t JobManager::result_budget() const noexcept {
   return impl_->options.result_budget;
 }
 
+diag::Status JobManager::set_user_limit(std::optional<std::uint32_t> limit) {
+  if (impl_->active != 0 || impl_->loading() != 0) {
+    return diag::make("SIM-ENGINE-040", "a job is running; the engine cannot change now");
+  }
+  PoolInputs pool = impl_->options.pool;
+  pool.user_limit = limit;
+  auto size = worker_pool_size(pool);
+  if (!size.ok()) {
+    return size.error();
+  }
+  impl_->options.pool = pool;
+  impl_->pool_diagnostic.reset();
+  impl_->workers = size.value();
+  // No slot holds a job here (none loads or runs), so dropping the extra
+  // slots only destroys idle engines; their late events fail the slot check.
+  impl_->slots.resize(size.value());
+  return diag::Done{};
+}
+
+diag::Status JobManager::reset_engines() {
+  if (impl_->active != 0 || impl_->loading() != 0) {
+    return diag::make("SIM-ENGINE-040", "a job is running; the engine cannot be reset now");
+  }
+  // An idle slot's generation is 0, so late events of the destroyed engine
+  // (each carries its job's generation) are dropped.
+  for (auto& slot : impl_->slots) {
+    slot.engine.reset();
+  }
+  return diag::Done{};
+}
+
+std::vector<JobId> JobManager::ids() const {
+  std::vector<JobId> out;
+  out.reserve(impl_->records.size());
+  for (const JobRecord& rec : impl_->records) {
+    out.push_back(rec.job.id);
+  }
+  return out;
+}
+
 }  // namespace hefesto::sim

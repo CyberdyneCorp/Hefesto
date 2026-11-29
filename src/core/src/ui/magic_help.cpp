@@ -189,19 +189,26 @@ EntryMatch lookup_entry(std::string_view word, std::string_view entry) noexcept 
 
 }  // namespace
 
-bool magic_lookup_ambiguous(std::string_view client, std::string_view word) noexcept {
-  int prefixes = 0;
+MagicLookup magic_lookup(std::string_view client, std::string_view word) noexcept {
+  MagicLookup out;
   for (const MagicHelpEntry& e : kEntries) {
     if (e.client != client) {
       continue;
     }
     const EntryMatch m = lookup_entry(word, e.text);
     if (m == EntryMatch::exact) {
-      return false;
+      return MagicLookup{MagicLookupStatus::found, e.name};
     }
-    prefixes += m == EntryMatch::prefix ? 1 : 0;
+    if (m == EntryMatch::prefix) {
+      out = out.status == MagicLookupStatus::none ? MagicLookup{MagicLookupStatus::found, e.name}
+                                                  : MagicLookup{MagicLookupStatus::ambiguous, {}};
+    }
   }
-  return prefixes > 1;
+  return out;
+}
+
+bool magic_lookup_ambiguous(std::string_view client, std::string_view word) noexcept {
+  return magic_lookup(client, word).status == MagicLookupStatus::ambiguous;
 }
 
 std::span<const MagicHelpEntry> magic_help_entries() noexcept {

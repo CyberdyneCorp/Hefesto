@@ -23,8 +23,24 @@ inline constexpr std::size_t kCancelInterval = 65536;
 /// The record a device without records contributes to a merge: {M = 1}.
 [[nodiscard]] PropertyRecord unit_record();
 
-/// Appends `from`'s records (or the unit record) and names to `into`.
-void append_records(Instance& into, Instance& from, bool series);
+/// Appends `from`'s records (or a bare marker record), each marked as joined
+/// in series, and names to `into`.
+void append_series(Instance& into, Instance& from);
+
+/// The running state of the parallel merges into one survivor: whether its
+/// records hold a series marker and which record holds its last group
+/// marker. Kept across a group's merges so that merging N devices costs
+/// their record count, not N squared record scans.
+struct ParallelMarks {
+  static constexpr std::size_t kNoRecord = static_cast<std::size_t>(-1);
+  bool ready = false;  ///< false until the survivor's own records are scanned
+  bool series = false;
+  std::size_t last_group = kNoRecord;
+};
+
+/// Appends `from`'s records (or the unit record), with the group markers of
+/// R3-7 b, and names to `into`; `marks` is the survivor's running state.
+void append_parallel(Instance& into, Instance& from, ParallelMarks& marks);
 
 /// Device pins per net (index NetId), counting every connection.
 [[nodiscard]] std::vector<std::uint32_t> net_fanout(const Cell& cell);

@@ -14,6 +14,7 @@
 #include "hefesto/display/styles.hpp"
 #include "hefesto/editor/editor_state.hpp"
 #include "hefesto/render/scene.hpp"
+#include "hefesto/shell/gui_script.hpp"
 #include "hefesto/shell/open_files.hpp"
 #include "hefesto/shell/schematic_clipboard.hpp"
 #include "hefesto/ui/tools.hpp"
@@ -74,7 +75,14 @@ MainWindow::MainWindow(ui::Runtime& runtime, const ShellOptions& options, std::m
   hefesto::ui::state(ctx_.editor()).update_handlers.emplace_back([this](editor::EditorState& ed) {
     if (auto moved = undo_move_message(undo_mark_, ed.undo)) undo_message_ = std::move(moved);
     undo_mark_ = undo_mark(ed.undo);
+    if (lvs_link_) lvs_link_->after_update();  // M9: a layout edit makes the LVS chip stale
   });
+  // M9 (LVSFLOW): `lvs` runs on the background executor while this thread
+  // draws frames; a second `lvs` asks to replace the running run (R3-11).
+  lvs_link_ = std::make_unique<LvsShellLink>(ctx_.editor(), &core.files(), [this](const PromptDialog& dialog) {
+    return window_.run_dialog(dialog, !capture_mode_) == static_cast<int>(kLvsReplaceAnswer) + 1;
+  });
+  lvs_link_->jobs().set_pump([this] { pump_script_frame(); });
   ctx_.run = [this](const std::string& line) { run_line(line); };
   pending_pinch_ = options.pinch;
   pending_drag_ = options.drag;
@@ -288,17 +296,24 @@ void MainWindow::build_top_bar() {
   row.add(spacer, 1.0F);
   build_drc_chip(row);
   build_wiring_chip(row);  // CARRY: "Wiring · tracking"
-  for (const StatusChip& chip : {lvs_chip_m1()}) {
-    auto widget = make_painted(ctx_, [chip](ui::Painter& p, float w, float h, const ThemeTokens& t) {
-      paint::chip(p, w, h, chip, t);
+  {  // M9 (LVSFLOW): the LVS status chip of the shown layout (lvs-command "LVS status chip")
+    auto widget = make_painted(ctx_, [this](ui::Painter& p, float w, float h, const ThemeTokens& t) {
+      paint::chip(p, w, h, lvs_link_->chip(), t);
     });
-    const float chip_width = paint::chip_width(ctx_.runtime, chip);
+    // Wide enough for "■ LVS mismatch (8888)": the bar does not shift.
+    const float chip_width = paint::chip_width(ctx_.runtime, StatusChip{StatusKind::error, "LVS mismatch (8888)"});
     widget->set_size(chip_width, static_cast<float>(kChipHeight));
     chips.width += chip_width;
     chips.widgets.push_back(widget.get());
     widget->set_role(ui::Role::text);
-    widget->set_accessible_name(chip.label());
-    widget->set_tooltip("LVS arrives in M9");
+    widget->set_accessible_name(lvs_link_->chip().label());
+    // The accessible name follows the chip after each post-command update:
+    // a run ends inside its `lvs` command, and an edit makes it stale.
+    hefesto::ui::state(ctx_.editor())
+        .update_handlers.emplace_back([this, chip_widget = widget.get()](editor::EditorState&) {
+          chip_widget->set_accessible_name(lvs_link_->chip().label());
+        });
+    widget->set_tooltip("LVS status of the shown layout (the lvs command); stale after an edit");
     row.add_centered(*widget);
     painted_.push_back(std::move(widget));
   }
@@ -594,6 +609,13 @@ void MainWindow::run_typed_line(const std::string& text) {
 }
 
 void MainWindow::run_line(const std::string& line) {
+  if (const auto taken = lvs_link_->intercept(line)) {  // R3-11: replace, or keep
+    set_message(StatusKind::info, *taken);
+    append_console(line, *taken);
+    dirty_ = true;
+    window_.request_redraw();
+    return;
+  }
   in_command_ = true;
   command_problem_.clear();
   const CommandOutcome outcome = command_model_.submit(line);
@@ -703,6 +725,8 @@ void MainWindow::poll_background() {
   if (drc_link_->serial() != drc_serial_ && !dirty_) refresh_drc();
   if (const auto job = drc_link_->take_finished_job()) post_drc_job_notice(*job);
   if (pending_why_ && !in_command_) show_why_popover();
+  // M9 (R3-11): the `lvs` of a confirmed replacement, once the stopped run ended.
+  if (auto line = lvs_link_->take_ready_line(in_command_ || ScriptInputBlock::active())) run_line(*line);
 }
 
 void MainWindow::run_pending_pinch() {

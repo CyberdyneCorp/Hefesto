@@ -11,6 +11,7 @@
 
 #include <algorithm>
 
+#include "hefesto/lvs/cmd/run_host.hpp"
 #include "hefesto/lvs/report/report.hpp"
 
 namespace hefesto::lvs {
@@ -130,6 +131,11 @@ StatusChip status_chip(const Session& session, std::string_view document, platfo
   }
   chip.text = chip_text(chip.state, chip.mismatched);
   return chip;
+}
+
+StatusChip layout_chip(const Session& session, std::string_view cell, platform::FileSystem* files) {
+  const auto document = chip_document(session, cell);
+  return status_chip(session, document ? std::string_view{*document} : std::string_view{}, files);
 }
 
 }  // namespace hefesto::lvs

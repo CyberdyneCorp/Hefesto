@@ -174,6 +174,9 @@ void PairRun::summary() {
   }
   report_.nets1 = connected_nets(first());
   report_.nets2 = connected_nets(second());
+  if (first().instances.empty() && second().instances.empty()) {
+    return;  // two cells without devices log no summary section (NG-PROP-08)
+  }
   state_.text(summary_section(first().name, second().name, rows, report_, state_.options.widths), false);
 }
 

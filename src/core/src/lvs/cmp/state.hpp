@@ -114,8 +114,17 @@ struct Comparison::State {
   bool cancelled = false;
   bool round_limit_reported = false;
 
-  /// Device pairs already property-checked: circuit-1 vertex -> circuit-2 vertex.
-  std::map<std::uint32_t, std::uint32_t> checked;
+  /// The last property check of a device pair, keyed by its circuit-1
+  /// vertex. A pair that passed is not checked again; one that failed is
+  /// checked again at each verification and its entry replaced (R3-7 a).
+  struct CheckedPair {
+    std::uint32_t partner = 0;
+    PairCheck check;
+  };
+  std::map<std::uint32_t, CheckedPair> checked;
+  /// Circuit-1 vertices in the order their pair was first checked: the
+  /// order of the property report.
+  std::vector<std::uint32_t> checked_order;
   PropertyState property_state = PropertyState::none;
   std::vector<PropertyError> property_errors;
   std::vector<std::string> property_report;
@@ -142,6 +151,9 @@ struct Comparison::State {
   // verify.cpp
   int classify();
   void check_properties();
+  /// Rebuilds property_state, property_report and property_errors from the
+  /// remembered checks.
+  void collect_properties();
   [[nodiscard]] bool port_errors() const;
   [[nodiscard]] std::size_t symmetry_count() const;
   [[nodiscard]] bool properties_match(std::uint32_t a, std::uint32_t b) const;

@@ -36,6 +36,19 @@ std::string_view open_pin_text(OpenPin state) {
   return state == OpenPin::tied_together ? "tied together" : "no connects";
 }
 
+/// The `(<flag>)` of a pin-connection line (R3-7 d, approved 2026-11-28):
+/// 0 for tied together, non-zero for no connects. The NG-* captures do not
+/// show the no-connect value, so it stays 1 until a capture fixes it.
+int open_pin_flag(OpenPin state) {
+  return state == OpenPin::tied_together ? 0 : 1;
+}
+
+/// A value of a type-mismatch line: integer %d, double %g, a string as
+/// written, an expression as `(unresolved expression)`.
+std::string typed_text(const Value& value) {
+  return value.type == PropertyType::expression ? std::string{"(unresolved expression)"} : prop::value_text(value);
+}
+
 OpenPin open_pin(const Instance& instance, std::size_t pin) {
   return pin < instance.open_pins.size() ? instance.open_pins[pin] : OpenPin::none;
 }
@@ -116,7 +129,7 @@ class Checker {
       const OpenPin state = open_pin(*side.instance, pin);
       return "    Circuit" + std::to_string(circuit) + " instance " + std::string{printed_name(side.name)} +
              " pin " + pin_name(side, pin) + " connections are " + std::string{open_pin_text(state)} + " (" +
-             std::to_string(static_cast<int>(state)) + ")";
+             std::to_string(open_pin_flag(state)) + ")";
     };
     mismatch("  Parallelized instances disagree on pin connections.", pin_name(first_, pin));
     out_.report.push_back(line(1, first_));
@@ -171,11 +184,13 @@ class Checker {
 
   /// The lines of one key's mismatch, by the promoted types.
   [[nodiscard]] std::string mismatch_line(const Key& key, const Value& a, const Value& b) const {
-    if (a.type == PropertyType::expression || b.type == PropertyType::expression) {
+    if (a.type == PropertyType::expression && b.type == PropertyType::expression) {
       return " " + key.name + " (unresolved expressions.)";
     }
     if (prop::normal_type(a) != prop::normal_type(b)) {
-      return " " + key.name + " (property type mismatch)";
+      // R3-7 f (approved 2026-11-28; NG-PROP-08): each value as its type
+      // prints it, an unresolved expression as `(unresolved expression)`.
+      return " " + key.name + " circuit1: " + typed_text(a) + "   " + typed_text(b) + "  (property type mismatch)";
     }
     const std::string head = " " + key.name + " circuit1: ";
     if (a.type == PropertyType::string) {
@@ -249,17 +264,21 @@ class Checker {
     return result;
   }
 
-  void dump(int circuit, const Network& network) {
-    out_.report.push_back("Circuit " + std::to_string(circuit) + ":");
+  /// The network dump (R3-7 e, approved 2026-11-28): a header naming the
+  /// circuit and instance, then per record its series marker alone on a
+  /// line and each present property as `  <key> = <value>`.
+  void dump(int circuit, const DeviceSide& side, const Network& network) {
+    out_.report.push_back("Circuit " + std::to_string(circuit) + " instance " + std::string{printed_name(side.name)} +
+                          " network:");
     for (const auto& record : network) {
-      std::string line = " ";
-      line += record.tag.empty() ? "" : "_tag=" + record.tag + " ";
+      if (!record.tag.empty()) {
+        out_.report.push_back(record.tag);
+      }
       for (std::size_t i = 0; i < keys_.list.size(); ++i) {
         if (record.values[i].present) {
-          line += keys_.list[i].name + "=" + prop::value_text(record.values[i]) + " ";
+          out_.report.push_back("  " + keys_.list[i].name + " = " + prop::value_text(record.values[i]));
         }
       }
-      out_.report.push_back(line);
     }
   }
 
@@ -278,8 +297,8 @@ class Checker {
       mismatch(first_larger ? "Circuit 1 parallel/series network does not match Circuit 2"
                             : "Circuit 2 parallel/series network does not match Circuit 1",
                "M");
-      dump(1, one);
-      dump(2, two);
+      dump(1, first_, one);
+      dump(2, second_, two);
       return;
     }
     for (auto& [text, key] : outcome.lines) {

@@ -52,6 +52,7 @@ The setup file named in `lvs` SHALL be evaluated after both netlists are read an
 - An empty name SHALL print `No setup file specified.  Using trivial default setup.` (with surrounding blank lines) and apply `permute default` and `property default`.
 - A name that does not exist and does not contain `nosetup` SHALL print `Error:  Setup file <f> does not exist.` and end the `lvs` command.
 - A missing name that contains `nosetup` SHALL print `No setup file specified.  Continuing without a setup.` and continue with no setup.
+- Both messages above SHALL go to stderr, each preceded and followed by an empty line (NG-SET-02; R3-10 d). In Hefesto the first ends the run with `LVS-SETUP-002` (an input error, headless status 2; R3-9).
 - A file that exists but cannot be opened SHALL print `Error:  Cannot read the setup file <f>`.
 - Otherwise, before evaluation, `Reading setup file <f>` SHALL be printed (with surrounding blank lines).
 Compatibility: exact
@@ -65,6 +66,10 @@ Compatibility: exact
 #### Scenario: Default setup
 - **WHEN** `lvs a.spice b.spice ""` is run
 - **THEN** default permutations and default property handling SHALL be applied
+
+#### Scenario: nosetup and missing setup file on stderr
+- **WHEN** `lvs {layout.spice inv} {schem.spice inv} input/nosetup comp.out` and then `lvs {layout.spice inv} {schem.spice inv} input/foo.tcl comp.out` are run and neither setup file exists
+- **THEN** stderr SHALL be exactly an empty line, `No setup file specified.  Continuing without a setup.`, an empty line, an empty line, `Error:  Setup file input/foo.tcl does not exist.` and an empty line; the first comparison SHALL run with no setup and the second `lvs` SHALL end without comparing (NG-SET-02)
 
 ### Requirement: Cell reference syntax
 Every argument documented as `valid_cellname` SHALL accept the forms below. Circuit 1 and circuit 2 are assigned by `compare` or by the `lvs` command.
@@ -84,7 +89,7 @@ Every argument documented as `valid_cellname` SHALL accept the forms below. Circ
 | Form | Resolves to |
 |---|---|
 | `{cell fnum}` or `{fnum cell}` | `cell` in netlist fnum |
-| `{cell file}` or `{file cell}` | `cell` in the netlist whose top cell is `file`. Whichever element names a top cell is taken as the file. |
+| `{cell file}` or `{file cell}` | `cell` in the netlist whose top cell is `file`. Whichever element names a top cell is taken as the file; when both do, the first element is the file. |
 | `{-circuit1 cell}`, `{-circuit2 cell}`, `{-current cell}`, or the same with the keyword second | `cell` in the netlist of that circuit |
 | `{* cell}` | `cell` in all netlists |
 
@@ -92,9 +97,9 @@ Every argument documented as `valid_cellname` SHALL accept the forms below. Circ
 
 | Condition | Message |
 |---|---|
-| Unknown cell | `No such cell!` (one-word form) or `No such cellname!` (list form) |
+| Unknown cell, one-word form | `No such cell!` |
+| Unknown cell or unknown file number, two-element list form (`{cell fnum}`, `{fnum cell}`) | `No such cell or bad file number!` (R3-10 a) |
 | Cell not present in the named file | `Cell is not in file!` |
-| Unknown file number | `No such file number!` |
 | A circuit keyword used before circuits are assigned | `No circuit has been declared for comparison` |
 | `*` used alone | `Wildcards must be used with a valid cellname` |
 
@@ -107,6 +112,11 @@ Compatibility: exact
 - **WHEN** `property "-circuit1 sky130_fd_pr__nfet_01v8" tolerance {w 0.01}` is evaluated
 - **THEN** the tolerance SHALL be set on (`sky130_fd_pr__nfet_01v8`, 0) only
 
+#### Scenario: Unknown cell or file number in a list
+- **GIVEN** files 0 and 1 are loaded and neither has a cell `nosuch`
+- **WHEN** `property {nosuch 0}`, `property {7 nmos}` and `property nosuch` are evaluated
+- **THEN** the first two SHALL fail with `No such cell or bad file number!` and the third with `No such cell!` (NG-SET-03)
+
 ### Requirement: permute command
 `permute` SHALL declare pairs of interchangeable pins on a device class. Forms:
 
@@ -114,7 +124,7 @@ Compatibility: exact
   - source/drain on every transistor class (nmos, pmos, fet, and their 4-pin forms)
   - end_a/end_b on every resistor class and inductor
 - **`permute transistors`**, **`permute resistors`**, **`permute inductors`**, **`permute capacitors`**: declare only the corresponding pair. The capacitor pair is top/bottom; `permute default` does not include it.
-- **`permute [pins] <valid_cellname> <pin1> <pin2>`**: declare that pair on that cell. On success it SHALL print `Model <c> pin <p1> == <p2>`. If the model is missing it SHALL print `No such model <c>`; if a pin is missing, `No such pin <p> in model <c>`. On either failure it SHALL then print `Unable to permute model <c> pins <p1>, <p2>.`
+- **`permute [pins] <valid_cellname> <pin1> <pin2>`**: declare that pair on that cell. On success it SHALL print `Model <c> pin <p1> == <p2>`. If the model is missing it SHALL print `No such model <c>`; if a pin is missing, `No such pin <p> in model <c>`. On either failure it SHALL then print `Unable to permute model <c> pins <p1>, <p2>.` on stderr (the line before goes to stdout; R3-10 d); the command does not fail.
 - **`permute forget [<valid_cellname> [<pin1> <pin2>]]`**:
   - with no cell, remove all declared pairs from every cell
   - with a cell only, remove all pairs from that cell and print `No permutations on circuit <c>`
@@ -134,6 +144,11 @@ Compatibility: exact
 - **GIVEN** circuit 1 placeholder `sky130_fd_pr__res_generic_po` has ports `1 2 3`
 - **WHEN** `permute "-circuit1 sky130_fd_pr__res_generic_po" 1 2` is evaluated
 - **THEN** ports 1 and 2 SHALL be permutable, and `Model sky130_fd_pr__res_generic_po pin 1 == 2` SHALL be printed
+
+#### Scenario: Missing pin
+- **GIVEN** circuit 1 placeholder `rpl` with ports `1 2`
+- **WHEN** a setup file evaluates `permute "-circuit1 rpl" 1 9`
+- **THEN** stdout SHALL show `No such pin 9 in model rpl`, stderr SHALL show `Unable to permute model rpl pins 1, 9.`, and no setup-file error SHALL be reported for the line (NG-SET-04)
 
 ### Requirement: property default
 `property default` SHALL apply these defaults to every cell currently in the database:
@@ -161,20 +176,31 @@ Compatibility: exact
 |---|---|
 | `key` | A double property with tolerance 0.01, if `key` itself parses as a number (see Q-LVS-6). Otherwise a string property with tolerance 0. |
 | `{key type}` | `integer`: tolerance 0, default 0.<br>`double`: tolerance 0.01.<br>`string`: tolerance 0, exact match. |
-| `{key tol}` | A double property with tolerance `tol`. A non-numeric `tol` is undefined in netgen (see Q-LVS-6). |
-| `{key type tol}` | `integer`: integer tolerance.<br>`double` or `value`: real tolerance.<br>`string`: integer prefix length n (n > 0 compares only the first n characters, case-insensitively).<br>`expression`: an expression-default property. |
+| `{key tol}` | A double property with tolerance `tol`. A non-numeric `tol` is undefined in netgen; Hefesto SHALL fail with `Property <k>: tolerance "<t>" is not a number`, in both modes (Q-LVS-6). |
+| `{key type tol}` | `integer`: integer tolerance.<br>`double` or `value`: real tolerance.<br>`string`: integer prefix length n (n > 0 compares only the first n characters, case-insensitively).<br>`expression`: an expression-default property whose default is the third element's text. |
 
 Type keywords SHALL use unique-prefix matching against `integer double value string expression`.
 
 Adding a key that already exists SHALL print `Device <c> already has property named "<k>"` and keep the old definition. An unknown cell SHALL print `No device <c> found for Property<Type>()`. With a wildcard file and assigned circuits, the property SHALL be added to the cell in both circuits.
 
-`property <valid_cellname>` with no further arguments SHALL return a list of `{key type tolerance}` triples. The type is one of `double value integer expression string`.
+`property <valid_cellname>` with no further arguments SHALL return a list of `{key type tolerance}` triples. The type is one of `double value integer expression string`. The tolerance of an integer property SHALL print as an integer, and that of a double, value or string property as a double, so a string property prints `0.0` or, with a prefix length of 3, `3.0` (NG-SET-06; R3-10 c).
+
+**Option words.** The option word SHALL use unique-prefix matching against `add create remove delete tolerance merge serial series parallel associate derive` (R3-10 c). A third word that matches no option SHALL be taken as the first spec of an implied `add`, and the command SHALL return normally. Its result SHALL be the message `bad option "<word>": must be add, create, remove, delete, tolerance, merge, serial, series, parallel, associate, or derive`, except that a `{key tol}` spec in that position (its second element not a type keyword) SHALL leave an empty result (NG-SET-06).
 Compatibility: exact
 (netgen ref: tcltk/tclnetgen.c:3640-3680, tcltk/tclnetgen.c:3792-3911, base/netgen.c:1125-1260)
 
 #### Scenario: Typed tolerance
 - **WHEN** `property "-circuit2 nfet" add {nf integer 0} {w double 0.02}` is evaluated
 - **THEN** `nf` SHALL be compared exactly as an integer, and `w` SHALL be compared with relative tolerance 0.02
+
+#### Scenario: Implied add and the property list
+- **GIVEN** a cell `cdev` with no properties of interest in file 0
+- **WHEN** `property {cdev 0} add w`, `property {cdev 0} {nf integer}`, `property {cdev 0} {w2 0.02}`, `property {cdev 0} add {m integer 1}`, `property {cdev 0} add {model string 3}`, `property {cdev 0} add w` and `property {cdev 0}` are evaluated
+- **THEN** none SHALL fail; the second SHALL return `bad option "nf integer": must be add, create, remove, delete, tolerance, merge, serial, series, parallel, associate, or derive`, the third an empty result, the sixth SHALL print `Device cdev already has property named "w"`, and the last SHALL return `{nf integer 0} {w string 0.0} {m integer 1} {w2 double 0.02} {model string 3.0}` (NG-SET-06)
+
+#### Scenario: Non-numeric tolerance
+- **WHEN** `property {cdev 0} add {w bogus}` is evaluated
+- **THEN** it SHALL fail with `Property w: tolerance "bogus" is not a number` and add no property
 
 ### Requirement: property remove, tolerance and associate
 `property <c> remove|delete [key …]` SHALL behave as follows:
@@ -191,12 +217,19 @@ Removed properties SHALL no longer be compared, and a missing value for them SHA
 A pair that is not a two-element list SHALL set the result `Not a {key tolerance} pair list.` and continue.
 
 `property <c> associate {key pin} …` SHALL tie a property to a pin, for use with permutable pins (capability `lvs-property-matching`). A bad pair SHALL set `Not a {key pin} pair list.`
+
+**Missing keys.** A `tolerance` or `associate` pair, or a series or parallel `{key combine}` pair, that names a key which is not a property of interest of the cell SHALL print `No property <k> found for device <c>` on stdout and change nothing for that pair. An `associate` pair that names a pin the cell does not have SHALL print `No pin <p> found for device <c>`. The command does not fail.
 Compatibility: exact
 (netgen ref: tcltk/tclnetgen.c:3913-3984, base/netgen.c:1060-1115)
 
 #### Scenario: Remove multiplier
 - **WHEN** `property "-circuit1 sky130_fd_pr__nfet_01v8" delete mult` is evaluated
 - **THEN** property `mult` SHALL be ignored in comparisons of that device in circuit 1
+
+#### Scenario: Tolerance on a missing key
+- **GIVEN** cell `nmos` in file 0 with properties of interest `W`, `L` and `M`
+- **WHEN** `property {nmos 0} tolerance {nf 1}` is evaluated
+- **THEN** `No property nf found for device nmos` SHALL be printed and no property SHALL change
 
 ### Requirement: property series and parallel controls
 `property <c> series|serial|parallel` SHALL control series and parallel combination of a device class.
@@ -277,9 +310,11 @@ With `-unique`, if either name also exists in the other netlist under a differen
 **A wildcard is involved.** The pair SHALL be recorded as a correspondence to apply during hierarchical queue building. See capability `lvs-hierarchy`.
 
 **Messages.**
-- Success: `Device classes <a> and <b> are equivalent.`
-- Unresolvable cell: `Cell to equate does not exist.` with result 0.
-- Both cells in one netlist: `Cells to equate are in the same netlist.` with an error.
+- Success: `Device classes <a> and <b> are equivalent.`, with result `1`.
+- Unresolvable cell: `Cell to equate does not exist.`, then a Tcl error whose result is `0` (R3-10 b).
+- Both cells in one netlist: `Cells to equate are in the same netlist.`, then a Tcl error whose result is `0` (R3-10 b).
+
+The messages SHALL go to stdout; in a setup file the error is then reported as `Error <setupfile>:<line> (ignoring), 0`.
 
 **Pin lists.** The six-word form `equate classes <cellA> <pinsA> <cellB> <pinsB>` SHALL also rename or renumber pins of module or subcircuit cells from paired lists. Both lists SHALL have the same length and SHALL be either all `{name}` or all `{name index}` elements. The errors are:
 - `Device class is not black box or subcircuit!`
@@ -297,6 +332,11 @@ Compatibility: exact
 - **WHEN** `equate classes "-circuit1 XY_inv" "-circuit2 inv"` is evaluated
 - **THEN** instances of `XY_inv` and `inv` SHALL be counted as the same class in the subcircuit summary
 
+#### Scenario: equate classes failures in a setup file
+- **GIVEN** setup-file line 3 `puts [equate classes "-circuit1 nosuch" "-circuit2 inv"]` and line 4 `equate classes "-circuit1 XY_inv" "-circuit1 blk"`
+- **WHEN** the setup file is evaluated
+- **THEN** stdout SHALL show `Cell to equate does not exist.` and `Cells to equate are in the same netlist.`, and stderr SHALL show `Error setup.tcl:3 (ignoring), 0` and `Error setup.tcl:4 (ignoring), 0` (NG-SET-09)
+
 ### Requirement: ignore command
 `ignore class|shorted <valid_cellname>` SHALL record the class in an ignore list. The keyword SHALL use unique-prefix matching against `class shorted`.
 
@@ -311,6 +351,11 @@ Compatibility: exact
 #### Scenario: Ignore fill cells
 - **WHEN** `ignore class "-circuit1 sky130_fd_sc_hd__fill_2"` is evaluated
 - **THEN** no instance of `sky130_fd_sc_hd__fill_2` in circuit 1 SHALL take part in comparison
+
+#### Scenario: ignore commands do not crash
+- **GIVEN** a setup file with `ignore class "-circuit1 fill_2"`, `ignore shorted "-circuit1 decap"`, `ignore shorted "-circuit2 decap"` and `ignore decap`
+- **WHEN** `lvs` evaluates it, with `netgen-compat` ON or OFF
+- **THEN** the run SHALL complete without a crash (netgen 1.5.327 exits with signal 11 on this setup file, NG-SET-10; crash fixes apply in both modes, R3-9)
 
 ### Requirement: model command
 `model <valid_cellname> <class>` SHALL set the class of a cell. `<class>` SHALL use unique-prefix matching against `undefined nmos pmos pnp npn resistor capacitor diode inductor module blackbox xline moscap mosfet bjt subcircuit copy`.
@@ -331,9 +376,9 @@ The cell's port count SHALL be validated as follows; a wrong count SHALL fail wi
 
 **`copy`.** `copy` SHALL take the class of the same-named cell in the other compared circuit. It requires assigned circuits (`Circuits have not been queued for comparison.`). The cell must belong to circuit 1 or circuit 2 (`The referenced netlist is not being compared.`).
 
-**Query.** `model <c>` SHALL return the class as one of `nmos pmos mosfet bipolar npn pnp resistor capacitor subcircuit module blackbox undefined`. Module is reported as `blackbox` when automatic black-boxing is on.
+**Query.** `model <c>` SHALL return the class as one of `nmos pmos mosfet bipolar npn pnp resistor capacitor subcircuit module blackbox undefined`. Module is reported as `blackbox` when automatic black-boxing is on. Diode, inductor, transmission-line and source classes SHALL be reported as `undefined`. A placeholder created for an undefined subcircuit call (capability `lvs-netlist-input`) SHALL be reported as `subcircuit`, whether or not automatic black-boxing is on (NG-SET-11; R3-10 g).
 
-**Black-box switch.** `model blackbox on|off` SHALL set automatic black-boxing of empty subcircuits. `model blackbox` SHALL return its state.
+**Black-box switch.** `model blackbox on|off` SHALL set automatic black-boxing of empty subcircuits and return an empty result. `model blackbox` SHALL return its state as `1` or `0`.
 Compatibility: exact
 (netgen ref: tcltk/tclnetgen.c:1554-1770)
 
@@ -342,8 +387,15 @@ Compatibility: exact
 - **WHEN** `model "-circuit1 rpoly" resistor` is evaluated
 - **THEN** `rpoly` SHALL have class resistor and SHALL be eligible for resistor permutation and series combination
 
+#### Scenario: Placeholder class and black-box state
+- **GIVEN** file 0 calls the undefined subcircuit `blk`
+- **WHEN** `model blackbox`, `model blackbox on`, `model blackbox` and `model {blk 0}` are evaluated
+- **THEN** they SHALL return `0`, an empty result, `1` and `subcircuit` (NG-SET-11)
+
 ### Requirement: global and convert commands
 `global <valid_cellname> <pattern> …` SHALL change every net in the cell's hierarchy whose name matches a pattern (wildcards allowed) to global scope. It SHALL return the number of nets changed.
+
+**Top-level scripts.** Unqualified, `global` and `format` are these commands only where the `netgen` commands are imported (setup-file evaluation and the LVS console mode; capability `lvs-command`, Requirement "netgen command namespace"). At a script's top level elsewhere they name Tcl's own `global` and `format` commands, as netgen 1.5.327 warns at start-up (`Warning: netgen command 'global' use fully-qualified name '::netgen::global'`): there `global {top 0} VDD*` declares Tcl variables, returns an empty result and changes no net (NG-SET-12; R3-10 f). `::netgen::global` always names this command.
 
 `convert <valid_cellname>` SHALL replace each global net of the cell with a local net plus a new port appended at the end of the port list. All parent cells SHALL be connected to the corresponding global net, which is created if missing. Hierarchical comparison SHALL apply `convert` to both compared cells automatically (capability `lvs-hierarchy`).
 Compatibility: behavioral
@@ -353,6 +405,11 @@ Compatibility: behavioral
 - **GIVEN** subcircuit `inv` uses global `VDD` and has ports `A Y`
 - **WHEN** `convert inv` runs
 - **THEN** `inv` SHALL have ports `A Y VDD`, and every instance of `inv` SHALL connect its new pin to the parent's `VDD`
+
+#### Scenario: Unqualified global at a script's top level
+- **GIVEN** a netgen script (not a setup file) that reads a file with cell `top` holding net `VDD2`
+- **WHEN** it evaluates `global {top 0} VDD*` at its top level
+- **THEN** the result SHALL be empty, and `VDD2` SHALL remain a local net of `top` (NG-SET-12)
 
 ### Requirement: flatten command
 `flatten` SHALL take these forms:
@@ -372,7 +429,7 @@ Compatibility: exact
 ### Requirement: Query and output commands available to setup files
 These commands SHALL be available:
 
-**`format [w1 [w2]]`** SHALL set the two report column widths (default 41 and 41). One argument SHALL set both columns. With no arguments it SHALL return `{w1 w2}`. A width ≤ 0 SHALL set the result `Column width cannot be zero or less`, but the widths are still applied (see Q-LVS-16). Column end positions are left = w1 + 2 and right = left + w2 + 3.
+**`format [w1 [w2]]`** SHALL set the two report column widths (default 41 and 41). One argument SHALL set both columns. With no arguments it SHALL return `{w1 w2}`. A width ≤ 0 SHALL set the result `Column width cannot be zero or less` and SHALL NOT be applied: the widths stay as they were, in both `netgen-compat` modes (Q-LVS-16 `Resolution:`). netgen 1.5.327 applies them (`format 0` then reports `0 0`, NG-SET-13); this is a decision deviation, recorded for NG-SET-13 in `tests/golden/deviations.toml` (R3-10 e). A width above 4096 SHALL be refused with `LVS-REPORT-001` (crafted-input limit, R3-8). Column end positions are left = w1 + 2 and right = left + w2 + 3.
 
 **`cells [list] [-all] [-top] [<valid_cellname>]`** SHALL report cells:
 - `list` returns a Tcl list instead of printing
@@ -392,6 +449,11 @@ Compatibility: behavioral
 - **GIVEN** circuit 1 contains `inv` and the primitive `nfet`
 - **WHEN** `cells list -all -circuit1` is evaluated
 - **THEN** the result SHALL be a list containing both `inv` and `nfet`
+
+#### Scenario: Width of zero is refused
+- **GIVEN** a setup file that evaluates `format 50 30`, then `puts [format 0]`, then `puts [format]`
+- **WHEN** it is evaluated by Hefesto
+- **THEN** `Column width cannot be zero or less` SHALL be printed and then `50 30`, where netgen prints `0 0` (decision deviation for NG-SET-13, Q-LVS-16)
 
 ### Requirement: PDK setup files evaluate unchanged
 The installed netgen setup files of the three supported PDKs SHALL evaluate with no error and no warning that the same file does not give in netgen 1.5.327, with `netgen-compat` ON:

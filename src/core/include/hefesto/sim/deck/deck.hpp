@@ -42,6 +42,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -71,6 +72,11 @@ inline constexpr std::size_t kMaxDeckIncludeDepth = 32;
 inline constexpr std::size_t kMaxDeckIncludes = 65536;
 
 enum class ParasiticMode : std::uint8_t { none, c, rc };
+
+/// Added in M9 R4 (SIMCMD): the settings of a testbench that only the `sim`
+/// command reads (analyses as typed, save mode, supplies, sweeps, DOE,
+/// corner sets, Monte Carlo); defined in hefesto/sim/cmd/testbench_state.hpp.
+struct TestbenchExtras;
 
 /// Added in M9 R2: the deck caps in use. Each may be lowered, or raised up
 /// to twice its default (design D18).
@@ -142,6 +148,15 @@ struct Testbench {
   /// "Deck validation and sanitisation": keep `.control` sections (the
   /// forbidden commands stay rejected).
   bool allow_control = false;
+
+  // Added in M9 R4 (SIMCMD):
+  /// The model lines of the PDK descriptor ("Model library resolution"):
+  /// a spice source writes them after the `.param` lines, a raw deck right
+  /// after its title line.
+  std::vector<std::string> model_lines;
+  /// The `sim` command's own settings, shared and immutable: a copy of the
+  /// testbench (an undo snapshot) shares them until a command replaces them.
+  std::shared_ptr<const TestbenchExtras> extras;
 };
 
 /// "Simulation model descriptor in the PDK store".

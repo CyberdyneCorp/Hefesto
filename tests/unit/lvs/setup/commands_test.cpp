@@ -192,8 +192,31 @@ TEST_CASE("model sets and queries classes with port checks", "[cap:lvs-setup-fil
   CHECK(pair.cell(2, "q3").device_class == lvs::DeviceClass::ecap);
   CHECK(logged(state, "0"));
   CHECK(state.auto_blackbox);
-  CHECK(logged(state, "blackbox"));  // a placeholder module reported with automatic black-boxing
+  CHECK(logged(state, "subcircuit"));  // a placeholder, also with automatic black-boxing on
   CHECK(pair.cell(2, "rpoly").device_class == lvs::DeviceClass::resistor);
+}
+
+TEST_CASE("A placeholder reports class subcircuit", "[cap:lvs-setup-file][req:model command]") {
+  // R3-10 g (approved 2026-11-28; NG-SET-11).
+  Pair pair(".subckt top a b\nX1 a b rpoly\n.ends\n");
+  const auto state = pair.ok("puts \"class [model {rpoly 0}]\"\n");
+  CHECK(logged(state, "class subcircuit"));
+}
+
+// Regression (M9 R4 fix pass): with automatic black-boxing on, `model` on a
+// placeholder answered `blackbox`; the spec scenario "Placeholder class and
+// black-box state" (NG-SET-11) has `subcircuit`.
+TEST_CASE("A placeholder reports class subcircuit with automatic black-boxing on",
+          "[cap:lvs-setup-file][req:model command]") {
+  Pair pair(".subckt top a b\nX1 a b blk\n.ends\n");
+  const auto state = pair.ok(
+      "puts \"bb [model blackbox]\"\n"
+      "model blackbox on\n"
+      "puts \"bb [model blackbox]\"\n"
+      "puts \"class [model {blk 0}]\"\n");
+  CHECK(logged(state, "bb 0"));
+  CHECK(logged(state, "bb 1"));
+  CHECK(logged(state, "class subcircuit"));
 }
 
 TEST_CASE("A resistor-modelled placeholder takes resistor permutation", "[cap:lvs-setup-file][req:model command]") {

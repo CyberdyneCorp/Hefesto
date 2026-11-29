@@ -11,6 +11,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <atomic>
+#include <chrono>
 #include <string>
 #include <string_view>
 
@@ -240,6 +241,34 @@ TEST_CASE("A marked record gets S prepended", "[cap:lvs-device-reduction][req:Se
   CHECK(records_text(r.self().instances[0]) == "{value=1k,}{_tag=S+,value=2k,}");
 }
 
+TEST_CASE("A device without records brings only its series marker",
+          "[cap:lvs-device-reduction][req:Series combination]") {
+  // R3-7 c (approved 2026-11-28): not {M=1}, as a parallel merge brings.
+  Reduced r{".subckt c a b\nR1 a m 1k\nR2 m b 2k\n.ends\n"};
+  r.klass("r").flags.series_combinable = true;
+  for (auto& instance : r.self().instances) {
+    instance.properties.clear();
+  }
+  (void)r.run();
+  REQUIRE(r.self().instances.size() == 1);
+  CHECK(records_text(r.self().instances[0]) == "{}{_tag=+,}");
+}
+
+TEST_CASE("A parallel merge encloses series groups", "[cap:lvs-device-reduction][req:Parallel combination]") {
+  // R3-7 b (approved 2026-11-28; OI-2): with series markers present, each
+  // device holding one is enclosed in a group: `(` on its first record, `)`
+  // on the record after it.
+  Reduced r{".subckt top a b\nR1 a m1 1k\nR2 m1 b 2k\nR3 a b 3k\n.ends\n"};
+  r.klass("r").flags.series_combinable = true;
+  (void)r.run();
+  REQUIRE(r.self().instances.size() == 1);
+  CHECK(records_text(r.self().instances[0]) == "{_tag=(,value=1k,}{_tag=+,value=2k,}{_tag=),value=3k,}");
+
+  Reduced plain{".subckt top a b\nR1 a b 1k\nR2 a b 2k\n.ends\n"};
+  (void)plain.run();
+  CHECK(records_text(plain.self().instances[0]) == "{value=1k,}{value=2k,}");
+}
+
 TEST_CASE("Series needs the class flag and the first two pins", "[cap:lvs-device-reduction][req:Series combination]") {
   Reduced off{".subckt c a b\nR1 a m 1k\nR2 m b 2k\n.ends\n"};
   CHECK(off.run().series_merged == 0);
@@ -311,10 +340,10 @@ TEST_CASE("Zero-ohm jumper", "[cap:lvs-device-reduction][req:Zero-valued device 
   bool warned = false;
   for (const auto& line : summary.log) {
     removed = removed || line == "Removing zero-valued device r from cell c (0) makes a better match";
-    warned = warned || line.starts_with("Warning: zero-valued device connects port a to another port");
+    warned = warned || line.starts_with("Warning: zero-valued device connects port b to another port");
   }
   CHECK(removed);
-  CHECK(warned);  // a and b are both ports, and the pair is not the queue top
+  CHECK(warned);  // a and b are both ports, the pair is not the queue top; b does not survive
 }
 
 TEST_CASE("Zero-valued removal needs differing counts", "[cap:lvs-device-reduction][req:Zero-valued device removal]") {
@@ -325,6 +354,44 @@ TEST_CASE("Zero-valued removal needs differing counts", "[cap:lvs-device-reducti
   REQUIRE(one.ok());
   REQUIRE(two.ok());
   CHECK(lvs::remove_zero_valued(db, one.value(), db, two.value(), true).zero_valued_removed == 0);
+}
+
+TEST_CASE("Of two port nets the first port survives", "[cap:lvs-device-reduction][req:Zero-valued device removal]") {
+  // R3-7 h (approved 2026-11-28): the port that comes first in the cell's
+  // port order survives, whatever the terminal order.
+  lvs::NetlistDb db;
+  const auto schematic = lvs::read_netlist(
+      db, lvs::Source{"s.spice", std::string{".subckt c b a x\nR1 a b 0\nM1 a x b b nfet\n.ends\n"}},
+      lvs::Format::spice, {});
+  const auto layout = lvs::read_netlist(
+      db, lvs::Source{"l.spice", std::string{".subckt c b x\nM1 b x b b nfet\n.ends\n"}}, lvs::Format::spice, {});
+  REQUIRE(schematic.ok());
+  REQUIRE(layout.ok());
+  const auto summary = lvs::remove_zero_valued(db, schematic.value(), db, layout.value(), false);
+  CHECK(summary.zero_valued_removed == 1);
+  const auto& cell = db.cells.at(schematic.value());
+  CHECK(cell.find_net("a") == lvs::kNoNet);
+  CHECK(cell.find_net("b") != lvs::kNoNet);
+  CHECK(logged(summary, "Warning: zero-valued device connects port a to another port;  pin matching may be affected."));
+}
+
+TEST_CASE("A zero-valued current source is open", "[cap:lvs-device-reduction][req:Zero-valued device removal]") {
+  // R3-7 h (approved 2026-11-28): it is removed and its nets stay apart.
+  lvs::NetlistDb db;
+  const auto schematic = lvs::read_netlist(
+      db, lvs::Source{"s.spice", std::string{".subckt c a b\nI1 a b 0\nM1 a a b b nfet\n.ends\n"}},
+      lvs::Format::spice, {});
+  const auto layout = lvs::read_netlist(
+      db, lvs::Source{"l.spice", std::string{".subckt c a b\nM1 a a b b nfet\n.ends\n"}}, lvs::Format::spice, {});
+  REQUIRE(schematic.ok());
+  REQUIRE(layout.ok());
+  const auto summary = lvs::remove_zero_valued(db, schematic.value(), db, layout.value(), false);
+  CHECK(summary.zero_valued_removed == 1);
+  const auto& cell = db.cells.at(schematic.value());
+  REQUIRE(cell.instances.size() == 1);
+  CHECK(cell.find_net("a") != lvs::kNoNet);
+  CHECK(cell.find_net("b") != lvs::kNoNet);
+  CHECK(cell.instances[0].connections[0] != cell.instances[0].connections[2]);
 }
 
 // ----------------------------------------------------- merged counts
@@ -404,6 +471,33 @@ TEST_CASE("Many parallel fingers (1M)", "[.][slow][cap:lvs-device-reduction][req
   const auto summary = lvs::reduce(db, cell, {});
   CHECK(summary.parallel_merged == 999'999);
   CHECK(lvs::class_counts(db, cell).at(0).multiplicity == 1'000'000);
+}
+
+// Regression (M9 R4 fix pass): every parallel append rescanned all the
+// survivor's records for a series marker and for an open group, so a group
+// of N devices cost N squared record scans (200 000 fingers: about 2e10 tag
+// lookups), with or without markers. The survivor's running marks make it
+// linear.
+TEST_CASE("Parallel merging is linear in the group size", "[cap:lvs-device-reduction][req:Reduction cost]") {
+  for (const bool marked : {false, true}) {
+    INFO("series markers: " << marked);
+    lvs::NetlistDb db;
+    const auto cell = fingers(db, 200'000);
+    for (auto& instance : db.cells.at(cell).instances) {
+      lvs::PropertyRecord record{lvs::Property{"W", "1"}};
+      if (marked) {
+        record.insert(record.begin(), lvs::Property{"_tag", "+"});
+      }
+      instance.properties.push_back(std::move(record));
+    }
+    const auto start = std::chrono::steady_clock::now();
+    const auto summary = lvs::reduce(db, cell, {});
+    const auto elapsed = std::chrono::steady_clock::now() - start;
+    CHECK(summary.parallel_merged == 199'999);
+    REQUIRE(db.cells.at(cell).instances.size() == 1);
+    CHECK(db.cells.at(cell).instances[0].properties.size() == 200'000);
+    CHECK(elapsed < std::chrono::seconds{10});
+  }
 }
 
 TEST_CASE("Reduction polls the cancel token", "[cap:lvs-device-reduction][req:Reduction cost]") {

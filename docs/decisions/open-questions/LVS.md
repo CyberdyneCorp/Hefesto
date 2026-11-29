@@ -53,7 +53,7 @@ Decision X-2 (tiered bug handling) applies to these entries, behind the `netgen-
 
 ### Q-LVS-6: `property add` single-word and `{key tol}` parsing
 - Kind: quirk
-- Status: approved 2026-11-22 (recommendation in `docs/decisions/m9-decision-table.md`, approved by the user 2026-11-22)
+- Status: approved 2026-11-22 (recommendation in `docs/decisions/m9-decision-table.md`, approved by the user 2026-11-22); capture amendment approved 2026-11-28 (user decision, recommended option; `docs/decisions/m9-decision-table.md` R3-10 c)
 - Magic behavior:
   - A single-word spec is typed by testing whether the *key text* is a number: numeric key → double, otherwise string with tolerance 0. So `property c add w` creates a **string** property `w`, compared exactly.
   - In `{key tol}`, a non-numeric `tol` that is not a type keyword passes an uninitialized tolerance.
@@ -61,6 +61,7 @@ Decision X-2 (tiered bug handling) applies to these entries, behind the `netgen-
 - Options: replicate | fix (single word → string; non-numeric tol → error)
 - Recommendation: replicate the single-word rule, since PDK files may depend on it. Fix the uninitialized tolerance by raising an error (tier 1).
 - Resolution: replicate, with a tier-1 fix — netgen's single-word `property add` rule is copied in both modes; a `{key tol}` tolerance that is not a number raises an error in both modes instead of using an uninitialised value (X-2 tier 1). Approved by the user 2026-11-22.
+- Resolution (amendment, approved 2026-11-28): the `property` option word matches by unique prefix; a third word that is no option is the first spec of an implied `add`, the command returns normally and leaves the bad-option message as its result (empty after a `{key tol}` spec); property lists print the tolerance of string properties as a double (NG-SET-06). `lvs-setup-file` "property add and type declarations" states it. The error for a non-numeric tolerance is `Property <k>: tolerance "<t>" is not a number`. Approved by the user 2026-11-28 (R3-10 c).
 
 ### Q-LVS-7: Relative tolerance for zero or negative values
 - Kind: quirk
@@ -77,11 +78,13 @@ Decision X-2 (tiered bug handling) applies to these entries, behind the `netgen-
 
 ### Q-LVS-8: Inconsistent sort comparators
 - Kind: bug
+- Status: approved 2026-11-07 (X-1 platform-dependent sorts); sort-key amendment approved 2026-11-28 (user decision, recommended option; `docs/decisions/m9-decision-table.md` R3-7 g)
 - Magic behavior: the sort of property records does not define a consistent order (its comparison never answers "less than"), so the resulting order depends on the C library's sort algorithm (glibc merge sort versus BSD/macOS). Series/parallel reconciliation can therefore differ between Linux and macOS netgen builds.
 - Evidence: base/netcmp.c:4246-4280, base/netcmp.c:4413, base/netcmp.c:4599
 - Options: replicate glibc behavior | fix (stable sort with a proper three-way comparator)
 - Recommendation: fix with a stable sort. Capture golden outputs from Linux netgen and note any macOS divergence.
 - Resolution: fix — stable sort with a proper three-way comparator, one order on every platform (platform-dependent sort) (X-1 platform-dependent sorts, 2026-11-07).
+- Resolution (amendment, approved 2026-11-28): the three-way comparator keeps netgen's keys: records whose primary values are equal within tolerance are ordered by the secondary key of the sort table of `lvs-property-matching` "Series/parallel network reconciliation", never by their exact primary values. Approved by the user 2026-11-28 (R3-7 g).
 
 ### Q-LVS-9: Parallel signature uses only the first permutable pair
 - Kind: quirk
@@ -148,6 +151,7 @@ Decision X-2 (tiered bug handling) applies to these entries, behind the `netgen-
 
 ### Q-LVS-16: Column widths: no validation and right-column overflow
 - Kind: bug
+- Status: approved 2026-11-07 (X-2 tier 1); deviation amendment approved 2026-11-28 (user decision, recommended option; `docs/decisions/m9-decision-table.md` R3-10 e)
 - Magic behavior:
   - `format` with a width ≤ 0 reports an error but applies the widths anyway.
   - The right column is truncated at the *left* column width. When w2 < w1, a long right-column entry overruns the line netgen builds (memory corruption or a crash).
@@ -155,6 +159,7 @@ Decision X-2 (tiered bug handling) applies to these entries, behind the `netgen-
 - Options: fix (reject widths ≤ 0; truncate the right column at its own width)
 - Recommendation: fix (tier 1). With default and equal widths the output is identical.
 - Resolution: fix — reject widths ≤ 0 and truncate the right column at its own width (buffer overflow); output is unchanged for default and equal widths (X-2 tier 1, 2026-11-07).
+- Resolution (amendment, approved 2026-11-28): the `Resolution:` above stays, in both modes: a width at or below zero sets `Column width cannot be zero or less` and is not applied. The capture NG-SET-13 shows netgen applying `0 0`; the difference is a decision deviation, recorded for NG-SET-13 in `tests/golden/deviations.toml` (entry written by the LVS implementation team through `tools/golden/authoring/lvs_cases.py`). `lvs-setup-file` "Query and output commands available to setup files" now states Hefesto's behaviour and names the deviation. Approved by the user 2026-11-28 (R3-10 e).
 
 ### Q-LVS-17: Pin-match results −1 and −2 are never produced
 - Kind: quirk
@@ -331,7 +336,7 @@ Decision X-2 (tiered bug handling) applies to these entries, behind the `netgen-
 
 ### Q-LVS-34: LVS threading
 - Kind: platform
-- Status: approved 2026-11-22 (proposed 2026-11-22 by the M9 plan; approved by the user 2026-11-22, `docs/decisions/m9-decision-table.md`)
+- Status: approved 2026-11-22 (proposed 2026-11-22 by the M9 plan; approved by the user 2026-11-22, `docs/decisions/m9-decision-table.md`); second-run amendment approved 2026-11-28 (user decision, recommended option; `docs/decisions/m9-decision-table.md` R3-11)
 - Magic behavior: netgen compares one cell pair at a time on one thread. The `lvs-command` requirement "Execution model" requires a background worker. The `hefesto-architecture` requirement "Concurrency model" requires parallel results to equal single-threaded results.
 - Evidence: `openspec/specs/lvs-command/spec.md` (Requirement "Execution model"); `openspec/specs/hefesto-architecture/spec.md` (Requirement "Concurrency model"); netgen reference manual (http://opencircuitdesign.com/netgen/reference.html)
 - Options:
@@ -340,6 +345,7 @@ Decision X-2 (tiered bug handling) applies to these entries, behind the `netgen-
   - (c) Parallel refinement inside a pair.
 - Recommendation: (a) in M9. The report order and the pseudo-random choices of Q-LVS-4 and Q-LVS-29 stay deterministic without extra work. (b) is a later optimisation that needs no format change.
 - Resolution: platform — option (a): one background worker per LVS run; each cell pair is compared single-threaded in queue order, and the comparison state holds no globals, so pairs can run in parallel later without a format change. Approved by the user 2026-11-22.
+- Resolution (amendment, approved 2026-11-28): one run per document at a time. The headless tool and the core command API refuse a second `lvs` on a document whose run is in progress with `LVS-CMD-008`; the GUI offers to replace the running run after confirmation, through its non-blocking entry; runs are never queued (`lvs-command` "Execution model"). Approved by the user 2026-11-28 (R3-11).
 
 ### Q-LVS-35: LVS performance target
 - Kind: platform

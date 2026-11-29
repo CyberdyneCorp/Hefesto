@@ -123,7 +123,7 @@ class SeriesPass {
     }
     fanout_[net] = 0;
     removed_[net - 1] = true;
-    reduce_detail::append_records(first, second, true);
+    reduce_detail::append_series(first, second);
     dead_[b.instance] = true;
     return true;
   }
