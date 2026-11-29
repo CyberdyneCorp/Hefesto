@@ -17,6 +17,7 @@
 #include <atomic>
 #include <chrono>
 #include <memory>
+#include <mutex>
 #include <stdexcept>
 #include <string>
 #include <thread>
@@ -95,27 +96,42 @@ lvs::LvsJob job_for(std::string document) {
   return job;
 }
 
-/// A host that records what run_job tells it.
+/// A host that records what run_job tells it. run_progress comes from the
+/// worker thread (run_host.hpp), so every record takes the lock; the test
+/// reads `events()` after run_job returned.
 class RecordingHost final : public lvs::RunHost {
  public:
-  std::vector<std::string> events;
   std::shared_ptr<std::atomic<bool>> cancel;
   bool throw_while_waiting = false;
 
+  [[nodiscard]] std::vector<std::string> events() const {
+    const std::lock_guard lock{mutex_};
+    return events_;
+  }
+
   void run_started(std::string_view document, std::shared_ptr<std::atomic<bool>> flag) override {
-    events.push_back("start " + std::string{document});
+    record("start " + std::string{document});
     cancel = std::move(flag);
   }
-  void run_progress(const std::string& text) override { events.push_back("progress " + text); }
+  void run_progress(const std::string& text) override { record("progress " + text); }
   void run_waiting() override {
-    events.emplace_back("waiting");
+    record("waiting");
     if (throw_while_waiting) {
       throw std::runtime_error("pump failed");
     }
   }
   void run_ended(std::string_view document, const lvs::LvsResult& result) override {
-    events.push_back("end " + std::string{document} + (result.clean ? " clean" : " not clean"));
+    record("end " + std::string{document} + (result.clean ? " clean" : " not clean"));
   }
+
+ private:
+  void record(std::string event) {
+    const std::lock_guard lock{mutex_};
+    events_.push_back(std::move(event));
+  }
+
+  mutable std::mutex mutex_;
+  std::vector<std::string> events_;
 };
 
 /// Runs each task on a new thread after a delay, so that the caller waits.
@@ -202,11 +218,12 @@ TEST_CASE("run_job reports to the session's host while the caller waits", "[cap:
   const auto result = lvs::run_job(tasks, session, std::move(job), {});
   REQUIRE(result.ok());
   CHECK(result.value().clean);
-  REQUIRE(host.events.size() >= 4);
-  CHECK(host.events.front() == "start a.spice");
-  CHECK(host.events.back() == "end a.spice clean");
-  CHECK(std::find(host.events.begin(), host.events.end(), "waiting") != host.events.end());
-  CHECK(std::find(host.events.begin(), host.events.end(), "progress 2/2 top vs top") != host.events.end());
+  const auto events = host.events();
+  REQUIRE(events.size() >= 4);
+  CHECK(events.front() == "start a.spice");
+  CHECK(events.back() == "end a.spice clean");
+  CHECK(std::find(events.begin(), events.end(), "waiting") != events.end());
+  CHECK(std::find(events.begin(), events.end(), "progress 2/2 top vs top") != events.end());
   CHECK(own == std::vector<std::string>{"1/2 inv vs inv", "2/2 top vs top"});
   CHECK(host.cancel == session.cancel);
   CHECK_FALSE(session.running);
@@ -222,7 +239,7 @@ TEST_CASE("A host that throws while the caller waits does not end the wait", "[c
   const auto result = lvs::run_job(tasks, session, job_for("a.spice"), {});
   REQUIRE(result.ok());
   CHECK(result.value().clean);
-  CHECK(host.events.back() == "end a.spice clean");
+  CHECK(host.events().back() == "end a.spice clean");
 }
 
 // ------------------------------------------------------------ stale and the chip

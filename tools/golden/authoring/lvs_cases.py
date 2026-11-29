@@ -868,6 +868,8 @@ DEFERRAL_REASON = ("captured from netgen 1.5.327 (m9-lvs-simulation design D19);
                    "status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)")
 TWO_RUNS = ("comp.out is the second lvs run's: after netgen's failed reset the second run reads the netlists "
             "again into files 2 and 3 of the same session, which the lvs command does not do (lvs/cmd session)")
+PDK_UNREPLAYED = ("not replayed yet: no CI leg or local run has the PDK data set this case stages, so the "
+                  "comp outputs were never compared (lvs/hier with the PDK setup file)")
 GROUPING = ("all mismatch fragments of a pair form one class until lvs/cmp exposes its class partition (R3-9)")
 # comp.out/comp.json outputs that do not replay yet (M9 round 4 replay, LVSCORE), with the reason.
 COMP_DEFERRED: dict[str, tuple[tuple[str, ...], str]] = {
@@ -885,6 +887,11 @@ COMP_DEFERRED: dict[str, tuple[tuple[str, ...], str]] = {
     "NG-NAME-03": (("comp.out",), "the reader's 'Binary input' rule stops on a UTF-8 name netgen reads (spec "
                    "versus capture, asked of the LVS spec team)"),
     "NG-PIN-02": (("comp.out",), GROUPING),
+    "NG-PDK-01": (("comp.out", "comp.json"), "netgen writes the placeholder 'Warning: Equate pins:  cell <c> "
+                  "is a placeholder, treated as a black box.' line twice per black-box pair, the lvs flow once "
+                  "(comp.out line 4 on the CI legs that have the sky130-xschem set; lvs/hier black boxes)"),
+    "NG-PDK-02": (("comp.out", "comp.json"), PDK_UNREPLAYED),
+    "NG-PDK-03": (("comp.out", "comp.json"), PDK_UNREPLAYED),
     "NG-PIN-03": (("comp.out",), "a subcell pin missing in one circuit: netgen lists it as (no matching pin) in "
                   "the subcell's pin table (lvs/hier pin matching)"),
     "NG-PIN-04": (("comp.out",), "structural Verilog input (task 6.3, CORE-NOTIMPL-009)"),
