@@ -44,7 +44,6 @@ constexpr float kPadX = 12.0F;
 constexpr float kBarButtonHeight = 28.0F;
 constexpr float kCrumbGap = 18.0F;  // " › " between crumbs
 constexpr int kArcSteps = 24;
-constexpr double kPlaceSnap = 10.0;  // xschem's default snap
 constexpr std::string_view kEmptyHint = "No schematic open: schematic open <file.sch>";
 
 // The schematic palette of the redrawn board (Schematic.dc.html, M8 round 9),
@@ -138,6 +137,18 @@ class RavenClipboard final : public ClipboardHost {
   void set_text(const std::string& text) override { ui::set_clipboard_text(text); }
   [[nodiscard]] std::string text() override { return ui::clipboard_text(); }
 };
+
+// Calls `f` with each UTF-8 code point of `text`.
+template <typename F>
+void for_each_glyph(std::string_view text, F f) {
+  std::size_t i = 0;
+  while (i < text.size()) {
+    std::size_t n = 1;
+    while (i + n < text.size() && (static_cast<unsigned char>(text[i + n]) & 0xC0U) == 0x80U) ++n;
+    f(text.substr(i, n));
+    i += n;
+  }
+}
 
 std::vector<std::string> words_of(const std::string& line) {
   auto words = pcell::split_tcl_list(line);
@@ -235,8 +246,10 @@ void SchematicView::build_library() {
   });
   library_rows_->set_role(ui::Role::list);
   library_rows_->set_accessible_name("Symbols");
-  library_rows_->set_tooltip("Click a symbol to place it at the centre of the view (schematic place)");
+  library_rows_->set_tooltip(
+      "Click a symbol to place it at the centre of the view, or drag it onto the canvas (schematic place)");
   library_rows_->on_click([this](float, float y) { place(static_cast<std::size_t>(std::max(0.0F, y) / kRowHeight)); });
+  library_rows_->on_drag([this](float, float y) { return drag_symbol(y); });
   library_rows_->set_size(-1.0F, kRowHeight);
   library_scroll_.add(*library_rows_);
   ui::Box search_row = ui::Box::vertical();
@@ -270,6 +283,10 @@ void SchematicView::build_centre() {
   stage_.add(*input_viewport_);
   stage_.add(*canvas_);
   stage_.set_accessible_name("Schematic canvas");
+  canvas_drop_ = std::make_unique<ui::DropZone>(
+      stage_, [this](ui::DropZone::Phase phase, float x, float y, std::string_view type, std::string_view data) {
+        return drop_symbol(phase, x, y, type, data);
+      });
 
   build_netlist_bar();
   build_messages();
@@ -392,7 +409,24 @@ std::string SchematicView::state_line() const {
   line += ", " + selection_.summary() + ", depth " + std::to_string(breadcrumb_.depth()) + ", messages " +
           std::to_string(messages_.count(MessageSeverity::error)) + " errors " +
           std::to_string(messages_.count(MessageSeverity::warning)) + " warnings";
-  return line + ", canvas at " + rect_origin(input_viewport_->rect()) + ", rows at " + rect_origin(property_rows_->rect());
+  // M8 round 10: the commands run (keys, Copy and Paste, drag-to-place) and where the library rows are.
+  line += ", commands " + std::to_string(commands_seen_) + " last " + (last_option_.empty() ? "none" : last_option_);
+  if (const auto wire = wire_midpoint(0)) line += ", wire0 at " + *wire;
+  return line + ", library at " + rect_origin(library_rows_->rect()) + ", canvas at " +
+         rect_origin(input_viewport_->rect()) + ", rows at " + rect_origin(property_rows_->rect());
+}
+
+// "640,402": the middle of wire `index` in window units (scripted clicks).
+std::optional<std::string> SchematicView::wire_midpoint(std::size_t index) const {
+  const schem::Session& session = ctx_.editor().schem;
+  if (!has_document_ || session.documents.empty()) return std::nullopt;
+  const std::vector<schem::WireRecord>& wires = session.documents.back().document.wires;
+  if (index >= wires.size()) return std::nullopt;
+  const schem::Point mid{(wires[index].p1.x + wires[index].p2.x) / 2.0, (wires[index].p1.y + wires[index].p2.y) / 2.0};
+  const CanvasPoint at = viewport_.to_canvas(mid);
+  const ui::Rect r = input_viewport_->rect();
+  return std::to_string(std::lround(static_cast<double>(r.x) + at.x)) + "," +
+         std::to_string(std::lround(static_cast<double>(r.y) + at.y));
 }
 
 std::string SchematicView::status_line() const {
@@ -501,6 +535,8 @@ void SchematicView::on_command(const cmd::Invocation& invocation, const cmd::Com
   if (invocation.origin == cmd::Origin::internal) return;  // the view's own reads
   session_stale_ = true;
   if (invocation.name != "schematic") return;
+  ++commands_seen_;
+  last_option_ = invocation.args.empty() ? std::string{} : invocation.args.front();
   follow_selection(invocation, result);
   (void)clipboard_.copied(invocation, result);  // Copy: the text to the system clipboard too
   note_symbol_changes(invocation, result);
@@ -525,13 +561,10 @@ void SchematicView::note_symbol_changes(const cmd::Invocation& invocation, const
   if (option == "save" && !session.documents.empty()) resolver_.forget_file(session.documents.back().document.path);
 }
 
-// `schematic select instance <name>` from anywhere (a click, the command
-// bar, a script): the properties panel shows that instance.
+// `schematic select instance <name>` or `select wire <index>` from anywhere
+// (a click, the command bar, a script): the properties panel shows it.
 void SchematicView::follow_selection(const cmd::Invocation& invocation, const cmd::CommandResult& result) {
-  const std::vector<std::string>& a = invocation.args;
-  if (!result.ok() || a.size() != 3 || a[0] != "select" || a[1] != "instance") return;
-  if (properties_.target() == PropertyTarget::instance && properties_.title() == a[2]) return;
-  properties_.show_instance(a[2]);
+  if (result.ok()) (void)properties_.follow_select(invocation.args);
 }
 
 void SchematicView::invalidate_all() {
@@ -558,17 +591,22 @@ void SchematicView::apply(const SchematicInputResult& result) {
   if (result.paste_at) paste(*result.paste_at);
   if (!result.prompt.empty() && ctx_.prompt) ctx_.prompt(result.prompt);
   if (result.action == "place") search_->focus();
+  if (!result.pre_line.empty()) run(result.pre_line);
   show_input_target(result);
   if (!result.line.empty()) run(result.line);
   if (result.action == "properties") refresh();
 }
 
-// A click that selects an instance, or `q`: the properties panel shows the
-// instance last clicked (read in the next refresh).
+// A click that selects an instance or a wire, or `q`: the properties panel
+// shows the object last clicked (read in the next refresh).
 void SchematicView::show_input_target(const SchematicInputResult& result) {
-  const bool selects = result.line.starts_with("schematic select instance");
+  const bool selects = result.line.starts_with("schematic select ");
   if (!selects && result.action != "properties") return;
-  if (!input_.selected().empty()) properties_.show_instance(input_.selected());
+  if (const auto wire = input_.selected_wire()) {
+    properties_.show_wire(*wire);
+  } else if (!input_.selected().empty()) {
+    properties_.show_instance(input_.selected());
+  }
   session_stale_ = true;
 }
 
@@ -650,9 +688,30 @@ void SchematicView::interrupt() {
 
 void SchematicView::place(std::size_t row) {
   if (!has_document_) return;
-  const schem::Point centre = viewport_.centre();
-  const schem::Point at{std::round(centre.x / kPlaceSnap) * kPlaceSnap, std::round(centre.y / kPlaceSnap) * kPlaceSnap};
-  if (const auto line = library_.place_command(row, at)) run(*line);
+  if (const auto line = library_.place_command(row, snap_place_point(viewport_.centre()))) run(*line);
+}
+
+// Drag-to-place: a drag from a library row carries its reference; the press
+// point comes in window units.
+std::optional<ui::Painted::DragData> SchematicView::drag_symbol(float window_y) const {
+  if (!has_document_) return std::nullopt;
+  const float y = std::max(0.0F, window_y - library_rows_->rect().y);
+  const auto drag = library_.drag_payload(static_cast<std::size_t>(y / kRowHeight));
+  if (!drag) return std::nullopt;
+  return ui::Painted::DragData{drag->type, drag->data, drag->label};
+}
+
+// A library symbol dropped on the canvas is placed where it is dropped
+// (window units to schematic units), through the click path's command.
+bool SchematicView::drop_symbol(ui::DropZone::Phase phase, float x, float y, std::string_view type,
+                                std::string_view data) {
+  if (!has_document_ || type != kSymbolDragType) return false;
+  if (phase != ui::DropZone::Phase::drop) return true;
+  const ui::Rect r = input_viewport_->rect();
+  const schem::Point at = viewport_.to_schematic(CanvasPoint{static_cast<double>(x - r.x), static_cast<double>(y - r.y)});
+  const auto line = drop_place_command(type, data, at);
+  if (line) run(*line);
+  return line.has_value();
 }
 
 void SchematicView::edit_property(std::size_t row) {
@@ -708,11 +767,9 @@ void SchematicView::commit_field() {
 }
 
 void SchematicView::click_crumb(float x) {
-  for (std::size_t i = 0; i < crumb_spans_.size(); ++i) {
-    if (x < crumb_spans_[i].x0 || x > crumb_spans_[i].x1) continue;
-    for (const std::string& line : breadcrumb_.click_commands(i)) run(line);
-    return;
-  }
+  const auto crumb = crumb_at(crumb_spans_, x);
+  if (!crumb) return;
+  for (const std::string& line : breadcrumb_.click_commands(*crumb)) run(line);
 }
 
 void SchematicView::click_netlist_bar(float x) {
@@ -770,11 +827,32 @@ void SchematicView::paint_items(ui::Painter& p, const ThemeTokens& t) const {
   }
   for (const ScenePolygon& poly : scene_.polygons) painter.polygon(poly);
   for (const SceneArc& arc : scene_.arcs) painter.arc(arc);
-  for (const SceneText& text : scene_.texts) {
-    const std::optional<double> size = scene_text_px(text.size, viewport_.zoom());  // follows the zoom
-    if (!size) continue;
-    const auto [x, y] = painter.at(text.origin);
-    p.text_px(TextRole::meta, static_cast<float>(*size), x, y, text.text, text_color(t, text));
+  for (const SceneText& text : scene_.texts) paint_text(p, t, text);
+}
+
+// A text with its rotation and flip (scene_text_lines, M8 round 10): a
+// horizontal line from its corner, or ending there; a vertical line as a
+// column of upright glyphs, each centred in the column.
+void SchematicView::paint_text(ui::Painter& p, const ThemeTokens& t, const SceneText& text) const {
+  const std::optional<double> size = scene_text_px(text.size, viewport_.zoom());  // follows the zoom
+  if (!size) return;
+  const auto px = static_cast<float>(*size);
+  const Rgba color = text_color(t, text);
+  for (const SceneTextLine& line : scene_text_lines(text)) {
+    const CanvasPoint at = viewport_.to_canvas(line.at);
+    auto x = static_cast<float>(at.x);
+    auto y = static_cast<float>(at.y);
+    if (!line.vertical) {
+      if (line.align_end) x -= p.measure_px(TextRole::meta, px, line.text).first;
+      p.text_px(TextRole::meta, px, x, y, line.text, color);
+      continue;
+    }
+    const auto column = static_cast<float>(line.height * viewport_.zoom());
+    const float step = column * static_cast<float>(kVerticalGlyphStep);
+    for_each_glyph(line.text, [&](std::string_view glyph) {
+      p.text_px(TextRole::meta, px, x + (column - p.measure_px(TextRole::meta, px, glyph).first) / 2.0F, y, glyph, color);
+      y += step;
+    });
   }
 }
 

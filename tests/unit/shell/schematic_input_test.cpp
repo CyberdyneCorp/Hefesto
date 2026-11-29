@@ -141,8 +141,59 @@ TEST_CASE("a click selects the instance under the pointer",
   CHECK(f.input.selected() == "R1");
   const SchematicInputResult miss = f.send(pointer(InputKind::pointer_down, 190, 5));
   CHECK(miss.consumed);
-  CHECK(miss.line.empty());
   CHECK_FALSE(f.send(pointer(InputKind::pointer_down, 100, 50, PointerButton::right)).consumed);
+}
+
+// M8 round 10, schematic-editing "Selection": a click added to the selection
+// and a click on empty space cleared nothing. A plain click now replaces the
+// selection, Shift adds, Ctrl removes; empty space clears it.
+TEST_CASE("a plain click replaces the selection, Shift adds and Ctrl removes",
+          "[cap:schematic-editing][req:Selection]") {
+  Fixture f;
+  const SchematicInputResult plain = f.send(pointer(InputKind::pointer_down, 100, 50));
+  CHECK(plain.pre_line == "schematic select clear");
+  CHECK(plain.line == "schematic select instance R1");
+  const SchematicInputResult added = f.send(pointer(InputKind::pointer_down, 100, 50, PointerButton::left, kModShift));
+  CHECK(added.pre_line.empty());
+  CHECK(added.line == "schematic select instance R1");
+  const SchematicInputResult removed = f.send(pointer(InputKind::pointer_down, 100, 50, PointerButton::left, kModCtrl));
+  CHECK(removed.pre_line.empty());
+  CHECK(removed.line == "schematic select instance R1 -remove");
+  const SchematicInputResult empty = f.send(pointer(InputKind::pointer_down, 190, 5));
+  CHECK(empty.consumed);
+  CHECK(empty.pre_line.empty());
+  CHECK(empty.line == "schematic select clear");
+  CHECK(f.input.selected().empty());  // `e` no longer descends into R1
+  CHECK(f.send(key('E')).line.empty());
+  const SchematicInputResult shift_empty = f.send(pointer(InputKind::pointer_down, 190, 5, PointerButton::left, kModShift));
+  CHECK(shift_empty.consumed);
+  CHECK(shift_empty.line.empty());
+}
+
+// M8 round 10: a click on a wire did not select it.
+TEST_CASE("a click on a wire selects it", "[cap:schematic-editing][req:Selection]") {
+  Fixture f;
+  // Wire 0 along y = 30 through R1's pin end, wire 1 along y = 40 (zoom 1: canvas y 80 and 90).
+  f.scene.segments.push_back(SceneSegment{Point{-10, 30}, Point{90, 30}, 0, SceneSource::wire, 0, false});
+  f.scene.segments.push_back(SceneSegment{Point{-90, 40}, Point{90, 40}, 0, SceneSource::wire, 1, false});
+  const SchematicInputResult wire = f.send(pointer(InputKind::pointer_down, 150, 93));  // 3 px off wire 1
+  CHECK(wire.pre_line == "schematic select clear");
+  CHECK(wire.line == "schematic select wire 1");
+  REQUIRE(f.input.selected_wire().has_value());
+  CHECK(*f.input.selected_wire() == 1);
+  CHECK(f.input.selected().empty());
+  CHECK(f.send(key('E')).line.empty());               // a wire has nothing to descend into
+  CHECK(f.send(key('Q')).action == "properties");     // the view shows the wire's properties
+  // On R1's pin end the wire comes first; inside R1's box, off the wire, the instance.
+  CHECK(f.send(pointer(InputKind::pointer_down, 105, 80)).line == "schematic select wire 0");
+  CHECK(f.send(pointer(InputKind::pointer_down, 100, 50)).line == "schematic select instance R1");
+  CHECK_FALSE(f.input.selected_wire().has_value());
+  CHECK(f.send(pointer(InputKind::pointer_down, 150, 97)).line == "schematic select clear");  // 7 px off: missed
+  // The tolerance stays kWirePickPx on screen at any zoom.
+  f.viewport.zoom_at(4.0, CanvasPoint{100, 50});
+  const CanvasPoint on = f.viewport.to_canvas(Point{50, 40});
+  CHECK(f.send(pointer(InputKind::pointer_down, on.x, on.y + 3)).line == "schematic select wire 1");
+  CHECK(f.send(pointer(InputKind::pointer_down, on.x, on.y + 6)).line == "schematic select clear");
 }
 
 TEST_CASE("keys on the schematic canvas run the xschem-style bindings",

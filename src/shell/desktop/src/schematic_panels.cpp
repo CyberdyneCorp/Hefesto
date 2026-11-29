@@ -175,6 +175,27 @@ bool PropertiesPanel::renames(std::string_view key, std::string_view value, bool
   return target_ == PropertyTarget::instance && !all_selected && key == "name" && !value.empty();
 }
 
+bool PropertiesPanel::follow_select(const std::vector<std::string>& args) {
+  if (args.empty() || args[0] != "select") return false;
+  if (args.size() == 2 && args[1] == "clear") return follow_target(PropertyTarget::none, {});
+  if (args.size() != 3) return false;
+  if (args[1] == "instance") return follow_target(PropertyTarget::instance, args[2]);
+  const bool index = !args[2].empty() && std::all_of(args[2].begin(), args[2].end(),
+                                                     [](char c) { return c >= '0' && c <= '9'; });
+  return args[1] == "wire" && index && follow_target(PropertyTarget::wire, args[2]);
+}
+
+// Shows `target` named `name`; none (a cleared selection) empties a panel
+// that shows an instance or a wire. False when nothing changes.
+bool PropertiesPanel::follow_target(PropertyTarget target, const std::string& name) {
+  if (target == PropertyTarget::none && !editable()) return false;
+  if (target == target_ && name == name_) return false;
+  target_ = target;
+  name_ = name;
+  rows_.clear();
+  return true;
+}
+
 void PropertiesPanel::follow_rename(std::string name) {
   if (target_ != PropertyTarget::instance || name.empty()) return;
   name_ = std::move(name);
@@ -212,6 +233,13 @@ void HierarchyBreadcrumb::set_path(std::string_view path) {
     if (end > start) elements_.emplace_back(path.substr(start, end - start));
     start = end + 1;
   }
+}
+
+std::optional<std::size_t> crumb_at(const std::vector<CrumbSpan>& spans, float x) noexcept {
+  for (std::size_t i = 0; i < spans.size(); ++i) {
+    if (x >= spans[i].x0 && x <= spans[i].x1) return i;
+  }
+  return std::nullopt;
 }
 
 std::string breadcrumb_top_label(const schem::Session& session) {

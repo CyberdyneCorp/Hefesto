@@ -8,6 +8,7 @@
 #include <cmath>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "hefesto/shell/input_router.hpp"
 #include "hefesto/shell/manager_views.hpp"
@@ -30,9 +31,21 @@ bool clipboard_chord(const CanvasInput& input, bool macos, int letter) {
   return input.native_key == letter && input.modifiers == (macos ? kModSuper : kModCtrl);
 }
 
+// "Selection": a plain click replaces the selection, Shift adds to it,
+// Ctrl removes from it.
+enum class ClickMode : unsigned char { replace, add, remove };
+
+ClickMode click_mode(std::uint8_t modifiers) {
+  if ((modifiers & kModCtrl) != 0) return ClickMode::remove;
+  if ((modifiers & kModShift) != 0) return ClickMode::add;
+  return ClickMode::replace;
+}
+
 bool pans(const CanvasInput& input) {
   return input.button == PointerButton::middle || (input.modifiers & kModAlt) != 0;
 }
+
+constexpr std::size_t kNoHit = static_cast<std::size_t>(-1);  // SchematicScene::wire_at's npos
 
 constexpr double kPivotSnap = 10.0;  // xschem's default snap, as Place and Paste
 
@@ -54,6 +67,7 @@ void SchematicCanvasInput::reset_view() noexcept {
   user_view_ = false;
   dragging_ = false;
   selected_.clear();
+  selected_wire_.reset();
 }
 
 SchematicInputResult SchematicCanvasInput::handle(const CanvasInput& input, SchematicViewport& viewport,
@@ -96,12 +110,36 @@ SchematicInputResult SchematicCanvasInput::pointer_down(const CanvasInput& input
     return consumed();
   }
   if (input.button != PointerButton::left) return {};
-  const std::size_t hit = scene.instance_at(viewport.to_schematic(CanvasPoint{input.x, input.y}));
-  if (hit >= scene.instances.size() || scene.instances[hit].name.empty()) return consumed();
-  selected_ = scene.instances[hit].name;
+  const ClickMode mode = click_mode(input.modifiers);
   SchematicInputResult r = consumed();
-  r.line = command_line({"schematic", "select", "instance", selected_});
+  const Pick pick = pick_at(viewport.to_schematic(CanvasPoint{input.x, input.y}), viewport, scene);
+  if (pick.kind.empty()) {  // empty space: a plain click clears the selection
+    if (mode != ClickMode::replace) return r;
+    r.line = command_line({"schematic", "select", "clear"});
+    selected_.clear();
+    selected_wire_.reset();
+    return r;
+  }
+  std::vector<std::string> words{"schematic", "select", pick.kind, pick.id};
+  if (mode == ClickMode::remove) words.emplace_back("-remove");
+  if (mode == ClickMode::replace) r.pre_line = command_line({"schematic", "select", "clear"});
+  r.line = command_line(words);
+  if (mode == ClickMode::remove) return r;
+  selected_ = pick.kind == "instance" ? pick.id : std::string{};
+  selected_wire_ = pick.wire;
   return r;
+}
+
+// A wire under the pointer comes first: an instance's pick box holds the
+// ends of the wires at its pins.
+SchematicCanvasInput::Pick SchematicCanvasInput::pick_at(schem::Point at, const SchematicViewport& viewport,
+                                                         const SchematicScene& scene) {
+  if (const std::size_t wire = scene.wire_at(at, kWirePickPx / viewport.zoom()); wire != kNoHit) {
+    return Pick{"wire", std::to_string(wire), wire};
+  }
+  const std::size_t hit = scene.instance_at(at);
+  if (hit >= scene.instances.size() || scene.instances[hit].name.empty()) return {};
+  return Pick{"instance", scene.instances[hit].name, std::nullopt};
 }
 
 SchematicInputResult SchematicCanvasInput::wheel(const CanvasInput& input, SchematicViewport& viewport) {

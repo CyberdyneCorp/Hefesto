@@ -9,6 +9,7 @@
 #include <array>
 #include <cctype>
 #include <charconv>
+#include <cmath>
 #include <utility>
 
 #include "hefesto/app/startup.hpp"
@@ -125,6 +126,23 @@ std::string SymbolLibraryBrowser::title() const {
 std::optional<std::string> SymbolLibraryBrowser::place_command(std::size_t row, schem::Point at) const {
   if (row >= visible_.size()) return std::nullopt;
   return command_line({"schematic", "place", visible_[row].name, coordinate_text(at.x), coordinate_text(at.y)});
+}
+
+std::optional<LibraryDrag> SymbolLibraryBrowser::drag_payload(std::size_t row) const {
+  if (row >= visible_.size()) return std::nullopt;
+  return LibraryDrag{std::string{kSymbolDragType}, visible_[row].name, visible_[row].name};
+}
+
+schem::Point snap_place_point(schem::Point at) noexcept {
+  return schem::Point{std::round(at.x / kPlaceSnap) * kPlaceSnap, std::round(at.y / kPlaceSnap) * kPlaceSnap};
+}
+
+std::optional<std::string> drop_place_command(std::string_view type, std::string_view data, schem::Point at) {
+  if (type != kSymbolDragType || data.empty() || data.find_first_of("\r\n") != std::string_view::npos) {
+    return std::nullopt;
+  }
+  const schem::Point snapped = snap_place_point(at);
+  return command_line({"schematic", "place", std::string{data}, coordinate_text(snapped.x), coordinate_text(snapped.y)});
 }
 
 std::string coordinate_text(double value) {

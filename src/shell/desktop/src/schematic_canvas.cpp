@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cctype>
 #include <charconv>
+#include <cmath>
 #include <optional>
 #include <system_error>
 #include <limits>
@@ -201,6 +202,19 @@ std::size_t SchematicScene::instance_at(Point p) const noexcept {
   return kNone;
 }
 
+std::size_t SchematicScene::wire_at(Point p, double tolerance) const noexcept {
+  std::size_t hit = kNone;
+  for (const SceneSegment& s : segments) {
+    if (s.source != SceneSource::wire) continue;
+    const double dx = s.b.x - s.a.x;
+    const double dy = s.b.y - s.a.y;
+    const double length2 = dx * dx + dy * dy;
+    const double t = length2 > 0.0 ? std::clamp(((p.x - s.a.x) * dx + (p.y - s.a.y) * dy) / length2, 0.0, 1.0) : 0.0;
+    if (std::hypot(p.x - (s.a.x + t * dx), p.y - (s.a.y + t * dy)) <= tolerance) hit = s.index;  // the last drawn wins
+  }
+  return hit;
+}
+
 SchematicScene build_scene(const schem::Document& document, const SymbolLookup& lookup,
                            const SceneHighlight& highlight, const schem::Symbol* pending) {
   SchematicScene scene;
@@ -299,23 +313,90 @@ SelectionMarks selection_marks(const SchematicScene& scene, const std::set<std::
   return marks;
 }
 
-SceneBox scene_text_box(const SceneText& text) noexcept {
-  const double height = (text.size > 0.0 ? text.size : kDefaultTextScale) * kTextUnitHeight;
-  std::size_t lines = 1;
-  std::size_t longest = 0;
-  std::size_t run = 0;
-  for (const char c : text.text) {
-    if (c == '\n') {
-      ++lines;
-      run = 0;
-    } else if ((static_cast<unsigned char>(c) & 0xC0U) != 0x80U) {  // one per UTF-8 code point
-      longest = std::max(longest, ++run);
-    }
+namespace {
+
+// The reading direction (ux, uy) and the line direction (vx, vy) of a text
+// on screen: flipped, then turned 90 degrees clockwise per rotation step
+// (y down: (x, y) becomes (-y, x)).
+struct TextAxes {
+  int ux = 1;
+  int uy = 0;
+  int vx = 0;
+  int vy = 1;
+};
+
+TextAxes text_axes(int rotation, int flip) noexcept {
+  TextAxes a;
+  if (flip != 0) a.ux = -1;
+  const int steps = ((rotation % 4) + 4) % 4;
+  for (int i = 0; i < steps; ++i) a = TextAxes{-a.uy, a.ux, -a.vy, a.vx};
+  return a;
+}
+
+std::size_t code_points(std::string_view line) noexcept {
+  return static_cast<std::size_t>(std::count_if(
+      line.begin(), line.end(), [](char c) { return (static_cast<unsigned char>(c) & 0xC0U) != 0x80U; }));
+}
+
+std::vector<std::string_view> split_lines(std::string_view text) {
+  std::vector<std::string_view> lines;
+  std::size_t start = 0;
+  while (true) {
+    const std::size_t end = text.find('\n', start);
+    lines.push_back(text.substr(start, end == std::string_view::npos ? std::string_view::npos : end - start));
+    if (end == std::string_view::npos) return lines;
+    start = end + 1;
   }
+}
+
+// Line `i` of `count` placed about `anchor` along the axes.
+SceneTextLine place_line(std::string_view line, std::size_t i, std::size_t count, Point anchor, const TextAxes& a,
+                         double height) {
+  SceneTextLine out{std::string{line}, anchor, a.ux == 0, a.ux < 0, code_points(line), height};
+  const auto n = static_cast<double>(i);
+  if (!out.vertical) {  // lines from the top: under the anchor, or above it when the lines run up
+    out.at.y = a.vy > 0 ? anchor.y + n * height : anchor.y - static_cast<double>(count - i) * height;
+    return out;
+  }
+  // Columns from the left: right of the anchor, or left of it when the lines run left.
+  out.at.x = a.vx > 0 ? anchor.x + n * height : anchor.x - (n + 1.0) * height;
+  if (a.uy < 0) out.at.y = anchor.y - static_cast<double>(out.glyphs) * kVerticalGlyphStep * height;
+  return out;
+}
+
+SceneBox line_box(const SceneTextLine& line) noexcept {
+  const auto glyphs = static_cast<double>(line.glyphs);
+  SceneBox box;
+  if (line.vertical) {
+    box.add(line.at);
+    box.add(Point{line.at.x + line.height, line.at.y + glyphs * kVerticalGlyphStep * line.height});
+    return box;
+  }
+  const double width = glyphs * kTextAdvance * line.height;
+  const double x0 = line.align_end ? line.at.x - width : line.at.x;
+  box.add(Point{x0, line.at.y});
+  box.add(Point{x0 + width, line.at.y + line.height});
+  return box;
+}
+
+}  // namespace
+
+std::vector<SceneTextLine> scene_text_lines(const SceneText& text) {
+  const double height = (text.size > 0.0 ? text.size : kDefaultTextScale) * kTextUnitHeight;
+  const TextAxes axes = text_axes(text.rotation, text.flip);
+  const std::vector<std::string_view> lines = split_lines(text.text);
+  std::vector<SceneTextLine> out;
+  out.reserve(lines.size());
+  for (std::size_t i = 0; i < lines.size(); ++i) {
+    out.push_back(place_line(lines[i], i, lines.size(), text.origin, axes, height));
+  }
+  return out;
+}
+
+SceneBox scene_text_box(const SceneText& text) {
   SceneBox box;
   box.add(text.origin);
-  box.add(Point{text.origin.x + static_cast<double>(longest) * kTextAdvance * height,
-                text.origin.y + static_cast<double>(lines) * height});
+  for (const SceneTextLine& line : scene_text_lines(text)) box.add(line_box(line));
   return box;
 }
 

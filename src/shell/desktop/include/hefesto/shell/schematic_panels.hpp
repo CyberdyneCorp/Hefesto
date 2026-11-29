@@ -108,6 +108,13 @@ class PropertiesPanel {
   [[nodiscard]] bool renames(std::string_view key, std::string_view value, bool all_selected) const noexcept;
   /// The instance shown was renamed to `name` (its rows are read again).
   void follow_rename(std::string name);
+  /// A `schematic select instance <name>` or `schematic select wire <index>`
+  /// that succeeded, from anywhere (a click, the command bar, a script):
+  /// the panel shows that object (M8 round 10: a wire was never followed);
+  /// `schematic select clear` empties a panel showing an instance or wire.
+  /// `args` are the command's words after `schematic`; returns whether the
+  /// target changed (other forms, `-remove` and a bad index change nothing).
+  bool follow_select(const std::vector<std::string>& args);
 
   /// The command that sets `key` to `value` on the target (an instance or a
   /// wire); nullopt for none or the schematic, and for an empty key.
@@ -117,6 +124,7 @@ class PropertiesPanel {
 
  private:
   [[nodiscard]] std::vector<std::string> target_words() const;
+  bool follow_target(PropertyTarget target, const std::string& name);
 
   PropertyTarget target_ = PropertyTarget::none;
   std::string name_;  // the instance name, or the wire index
@@ -153,6 +161,16 @@ class HierarchyBreadcrumb {
   std::string top_;
   std::vector<std::string> elements_;
 };
+
+/// Where a crumb is drawn in the breadcrumb bar, in pixels from its left.
+struct CrumbSpan {
+  float x0 = 0.0F;
+  float x1 = 0.0F;
+};
+
+/// The crumb a click at `x` lands on (its index in HierarchyBreadcrumb::
+/// crumbs(), whose click_commands it issues), nullopt between crumbs.
+[[nodiscard]] std::optional<std::size_t> crumb_at(const std::vector<CrumbSpan>& spans, float x) noexcept;
 
 /// The first crumb's label: the file name of the top schematic of the
 /// session's hierarchy (the parent of the first descent), not the active

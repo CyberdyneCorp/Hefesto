@@ -572,3 +572,45 @@ TEST_CASE("the breadcrumb with no schematic open", "[cap:schematic-editing][req:
   hefesto::schem::Session empty;  // not `{}`: aggregate init would copy-initialize the explicit SymbolCache
   CHECK(breadcrumb_top_label(empty) == "No schematic open");
 }
+
+// M8 round 10: a click on a crumb finds the crumb drawn under it and issues
+// one `schematic ascend` per level below it; between crumbs nothing.
+TEST_CASE("a click on a crumb ascends to its level", "[cap:schematic-editing][req:Hierarchy navigation]") {
+  HierarchyBreadcrumb crumbs;
+  crumbs.set_top("top.sch");
+  crumbs.set_path(".x1.xinv[2].");
+  // The three crumbs as paint_crumbs lays them out.
+  const std::vector<CrumbSpan> spans{{12.0F, 60.0F}, {78.0F, 92.0F}, {110.0F, 160.0F}};
+  CHECK(crumb_at(spans, 30.0F) == 0U);
+  CHECK(crumb_at(spans, 78.0F) == 1U);
+  CHECK(crumb_at(spans, 160.0F) == 2U);
+  CHECK_FALSE(crumb_at(spans, 70.0F).has_value());  // the separator between crumbs
+  CHECK_FALSE(crumb_at(spans, 5.0F).has_value());
+  CHECK_FALSE(crumb_at({}, 30.0F).has_value());
+  CHECK(crumbs.click_commands(*crumb_at(spans, 30.0F)) ==
+        std::vector<std::string>{"schematic ascend", "schematic ascend"});
+  CHECK(crumbs.click_commands(*crumb_at(spans, 80.0F)) == std::vector<std::string>{"schematic ascend"});
+  CHECK(crumbs.click_commands(*crumb_at(spans, 120.0F)).empty());  // the current level
+  // After one ascend the path is ".x1.": the top crumb is one ascend away.
+  crumbs.set_path(".x1.");
+  CHECK(crumbs.click_commands(0) == std::vector<std::string>{"schematic ascend"});
+}
+
+// M8 round 10: the properties panel followed `select instance` only, so a
+// wire picked on the canvas (or selected from the command bar) was not shown.
+TEST_CASE("the properties panel follows a selected wire", "[cap:schematic-editing][req:Property editing]") {
+  PropertiesPanel panel;
+  CHECK(panel.follow_select({"select", "wire", "3"}));
+  CHECK(panel.target() == PropertyTarget::wire);
+  CHECK(panel.title() == "Wire 3");
+  CHECK(panel.load_command() == "schematic getprop wire 3");
+  CHECK_FALSE(panel.follow_select({"select", "wire", "3"}));  // already shown
+  CHECK_FALSE(panel.follow_select({"select", "wire", "x"}));
+  CHECK_FALSE(panel.follow_select({"select", "wire", "3", "-remove"}));
+  CHECK(panel.follow_select({"select", "instance", "R1"}));
+  CHECK(panel.title() == "R1");
+  CHECK_FALSE(panel.follow_select({"select", "all"}));
+  CHECK(panel.follow_select({"select", "clear"}));
+  CHECK(panel.target() == PropertyTarget::none);
+  CHECK_FALSE(panel.follow_select({"select", "clear"}));
+}
