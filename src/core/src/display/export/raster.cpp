@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <optional>
 
 namespace hefesto::display::export_detail {
 
@@ -40,21 +41,25 @@ struct Crossing {
   int winding = 0;
 };
 
+/// The crossing of edge p-q with the horizontal line at `yc` (1/16 pixel);
+/// an edge covers [min y, max y), a horizontal edge none.
+std::optional<Crossing> crossing(Pixel16 p, Pixel16 q, std::int64_t yc) {
+  if (p.y == q.y || yc < std::min(p.y, q.y) || yc >= std::max(p.y, q.y)) return std::nullopt;
+  // x = p.x + floor((yc - p.y)(q.x - p.x) / (q.y - p.y)), with a positive divisor.
+  const bool up = q.y > p.y;
+  const Wide num = Wide{yc - p.y} * Wide{q.x - p.x} * (up ? 1 : -1);
+  const Wide den = up ? Wide{q.y - p.y} : Wide{p.y - q.y};
+  const Wide step = num >= 0 ? num / den : -((-num + den - 1) / den);
+  return Crossing{p.x + static_cast<std::int64_t>(step), up ? 1 : -1};
+}
+
 /// The crossings of the contours with the horizontal line at `yc` (1/16
-/// pixel), sorted by x; an edge covers [min y, max y).
+/// pixel), sorted by x.
 std::vector<Crossing> crossings(const std::vector<std::vector<Pixel16>>& contours, std::int64_t yc) {
   std::vector<Crossing> out;
   for (const auto& contour : contours) {
     for (std::size_t i = 0; i < contour.size(); ++i) {
-      const Pixel16 p = contour[i];
-      const Pixel16 q = contour[(i + 1) % contour.size()];
-      if (p.y == q.y || yc < std::min(p.y, q.y) || yc >= std::max(p.y, q.y)) continue;
-      // x = p.x + ⌊(yc − p.y)(q.x − p.x) / (q.y − p.y)⌋, with a positive divisor.
-      const bool up = q.y > p.y;
-      const Wide num = Wide{yc - p.y} * Wide{q.x - p.x} * (up ? 1 : -1);
-      const Wide den = up ? Wide{q.y - p.y} : Wide{p.y - q.y};
-      const Wide step = num >= 0 ? num / den : -((-num + den - 1) / den);
-      out.push_back(Crossing{p.x + static_cast<std::int64_t>(step), up ? 1 : -1});
+      if (const auto c = crossing(contour[i], contour[(i + 1) % contour.size()], yc)) out.push_back(*c);
     }
   }
   std::sort(out.begin(), out.end(), [](const Crossing& a, const Crossing& b) {
@@ -63,15 +68,17 @@ std::vector<Crossing> crossings(const std::vector<std::vector<Pixel16>>& contour
   return out;
 }
 
-void bounds16(const std::vector<std::vector<Pixel16>>& contours, std::int64_t& lo, std::int64_t& hi) {
-  lo = INT64_MAX;
-  hi = INT64_MIN;
+/// The lowest and highest y of the contours' points; false when they have none.
+bool bounds16(const std::vector<std::vector<Pixel16>>& contours, std::int64_t& lo, std::int64_t& hi) {
+  bool any = false;
   for (const auto& contour : contours) {
     for (const Pixel16& p : contour) {
-      lo = std::min(lo, p.y);
-      hi = std::max(hi, p.y);
+      lo = any ? std::min(lo, p.y) : p.y;
+      hi = any ? std::max(hi, p.y) : p.y;
+      any = true;
     }
   }
+  return any;
 }
 
 void draw_runs(Raster& raster, const std::vector<PixelRect>& runs, Rgba8 color) {
@@ -188,7 +195,7 @@ void Raster::fill_triangle(const std::vector<Pixel>& corners, Rgba8 color, const
 void Raster::fill_nonzero(const std::vector<std::vector<Pixel16>>& contours, Rgba8 color) {
   std::int64_t lo = 0;
   std::int64_t hi = 0;
-  bounds16(contours, lo, hi);
+  if (!bounds16(contours, lo, hi)) return;  // no points (a label of spaces): nothing to fill
   const std::int64_t first = std::max<std::int64_t>(ceil_div(lo - 8, 16), 0);
   const std::int64_t last = std::min(ceil_div(hi - 8, 16), height_);
   for (std::int64_t y = first; y < last; ++y) {

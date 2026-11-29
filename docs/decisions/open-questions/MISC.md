@@ -384,6 +384,31 @@ Magic reference: `RTimothyEdwards/magic` @ `fc5daa9e`.
 - Options: (a) always the `7bit` class of the technology's style type, computed at technology load (`.`, then the technology's directory, then the bundled `mos.7bit.dstyle` and `mos.7bit.std.cmap`) | (b) the session's display style set, recomputed when it changes
 - Recommendation: (a). The `Technology` is read before any display style set is installed and is shared by sessions; (a) gives the colours of the captured headless Magic on every platform and display, as plot-output's byte-identity needs. This is what round 0 implements and what plot-output "Platform mechanism of plot output" states; not cited from the spec while pending.
 
+### Q-MISC-110: Font-label text in the SVG view export is written unrotated
+- Kind: platform
+- Status: pending user decision (raised 2026-11-29 by the M10 plot/route round 2 EXPORT workstream)
+- Magic behavior: the display draws a font label's glyphs along its rotated baseline in its own font (`GrFontText` with the label's font, size and rotation); Magic's `plot svg` is Cairo's recording of that drawing, so a rotated font label appears rotated as glyph paths. Hefesto's view export reads the `LayoutScene`, whose `SceneLabel` carries the glyph polygons and the rendered bounding box but neither the rotation nor the font name, so the SVG `text` of a font label cannot carry its angle (design D10 asks for "rotation as integer angle"). The PNG draws the glyph polygons, so it is rotated correctly.
+- Evidence: dbwind/DBWdisplay.c:895-905, graphics/grTCairo3.c:514-580; src/core/include/hefesto/display/scene.hpp `SceneLabel` (no rotation, no font)
+- Options: (a) add `std::int32_t rotation` (the normalised `FontLabelGeometry::rotation`) and the font name to `SceneLabel` (VIEWER's `display/scene.hpp`, filled by `build_scene`) and write `transform="rotate(-r x y)"` with the integer angle and the font name first in `font-family`; until then the text is unrotated at the box's lower-left corner | (b) write the glyph polygons as `path`s in 1/16-pixel integer units under `transform="scale(0.0625)"` instead of `text` | (c) keep the unrotated `text`
+- Recommendation: (a). It keeps the SVG text selectable and byte-identical across platforms (an integer angle, no `sin`/`cos`); (b) puts the platform's `sin`/`cos` results of rotated glyph outlines into the file. Round 2 implements (c) as the interim and documents it in `hefesto-rendering` "View export to SVG and PNG"; the scene field is an open item for VIEWER's file.
+
+### Q-MISC-111: The PNG view export draws no bitmap-font label text or cell names
+- Kind: platform
+- Status: pending user decision (raised 2026-11-29 by the M10 plot/route round 2 EXPORT workstream)
+- Magic behavior: the display draws non-font label text and the unexpanded-cell captions with its bitmap fonts (`GrPutText`, four label sizes and the large font for cell names), so they are part of what `plot svg` records. Hefesto's core has an outline-font rasteriser (`display/font.cpp`, font labels) but no bitmap-font rasteriser: the desktop draws that text with the toolkit. The SVG export writes the text as `text` elements; the PNG export, which has no toolkit, leaves it out (label rectangles, port lines, font-label glyphs and cell boxes are drawn).
+- Evidence: dbwind/DBWdisplay.c:740-760, :1040-1060, graphics/grText.c; src/core/src/display/export/raster.cpp
+- Options: (a) leave the text out of the PNG and document it (round 2) | (b) bundle a small bitmap font (for example a public-domain 8 × 13 font, Magic's four sizes by scaling) and draw the text with the integer scan-converter | (c) draw it with the first loaded outline font
+- Recommendation: (b) when the desktop export dialog (SHELL, R4) needs it; (a) until then. (c) would make the PNG depend on which fonts a technology loads.
+
+### Q-MISC-112: Size and element caps of the view export
+- Kind: bug
+- Status: approved 2026-11-29 (standing rule) (raised 2026-11-29 by the M10 plot/route round 2 EXPORT workstream; approved under the user's standing approval of crafted-input resource limits in both modes, with the recommended value)
+- Magic behavior: Magic has no PNG export and its SVG export is bounded by the window it records. Hefesto's view export takes a requested pixel size and a scene of any size: a 2³¹-pixel PNG side would allocate without bound, and a scene of millions of unmergeable rectangles writes an SVG of hundreds of megabytes.
+- Evidence: design D18 (caps table, "PNG export", "SVG export"); src/core/src/display/export/{png,svg}.cpp
+- Options: (a) PNG sides of 1 to 16 384 pixels (`DISPLAY-EXPORT-001`) and at most 2 000 000 SVG elements, counting XML elements and the subpaths of each `path` (`DISPLAY-EXPORT-002`), nothing written past either | (b) no caps
+- Recommendation: (a), both modes: 16 384 is the largest texture side common GPUs accept and 1 GiB of RGBA; a 512 × 484 window draws far fewer than 2 000 000 elements.
+- Resolution: fix in both modes — the PNG export accepts 1 to 16 384 pixels per side and the SVG export at most 2 000 000 elements (XML elements plus path subpaths); past either it reports `DISPLAY-EXPORT-001` / `DISPLAY-EXPORT-002` and writes nothing (approved 2026-11-29 under the standing approval for input limits).
+
 ## view-3d
 
 ### Q-MISC-70: 3D view clips subcell tiles in the wrong coordinate system

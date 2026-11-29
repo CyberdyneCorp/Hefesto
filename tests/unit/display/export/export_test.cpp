@@ -16,6 +16,7 @@
 #include <fstream>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "hefesto/display/export/export.hpp"
@@ -179,7 +180,7 @@ TEST_CASE("Headless SVG export", kTag) {
   CHECK(contains(svg, R"(<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="512" height="484" viewBox="0 0 512 484")"));
   // metal1: its display colour, through the mask of its stipple pattern.
   CHECK(contains(svg, R"(<pattern id="p0" width="8" height="8" patternUnits="userSpaceOnUse">)"));
-  CHECK(contains(svg, R"(<path fill="#0000ff" mask="url(#m0)" d="M)"));
+  CHECK(contains(svg, R"x(<path fill="#0000ff" mask="url(#m0)" d="M)x"));
   CHECK(contains(svg, ">VDD</text>"));
   CHECK(contains(svg, R"(<rect width="512" height="484" fill="#202020"/>)"));  // the scene's background style
 }
@@ -190,7 +191,9 @@ TEST_CASE("SVG export has integer coordinates, no scripts or external references
   CHECK_FALSE(contains(svg, "href"));
   CHECK_FALSE(contains(svg, "@font-face"));
   std::string body = svg;
-  for (const std::string v : {"version=\"1.0\"", "version=\"1.1\""}) body.erase(body.find(v), v.size());
+  for (const std::string v : {"version=\"1.0\"", "version=\"1.1\"", "http://www.w3.org/2000/svg"}) {
+    body.erase(body.find(v), v.size());
+  }
   CHECK_FALSE(contains(body, "."));  // no decimal point anywhere else: integers only, no file names
   // Merged rectangles: the two abutting tiles (same x range) are one subpath.
   CHECK(contains(svg, R"(d="M0 18h40v30h-40z")"));
@@ -241,16 +244,47 @@ TEST_CASE("SVG export escapes label text and keeps it well formed", kTag) {
   CHECK(contains(svg, ">a&lt;b&amp;&quot;c\xEF\xBF\xBD\xEF\xBF\xBD</text>"));
 }
 
+/// metal1_scene() at 64 x 48, one unit per pixel: the bytes every platform
+/// writes (ci.yml runs this test on Linux x86_64, Linux aarch64 and macOS arm64).
+constexpr std::string_view kMetal1Svg = R"svg(<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="64" height="48" viewBox="0 0 64 48" shape-rendering="crispEdges">
+<defs>
+<pattern id="p0" width="8" height="8" patternUnits="userSpaceOnUse">
+<rect x="2" y="0" width="2" height="1" fill="#ffffff"/>
+<rect x="6" y="0" width="2" height="1" fill="#ffffff"/>
+<rect x="2" y="1" width="2" height="1" fill="#ffffff"/>
+<rect x="6" y="1" width="2" height="1" fill="#ffffff"/>
+<rect x="0" y="2" width="2" height="1" fill="#ffffff"/>
+<rect x="4" y="2" width="2" height="1" fill="#ffffff"/>
+<rect x="0" y="3" width="2" height="1" fill="#ffffff"/>
+<rect x="4" y="3" width="2" height="1" fill="#ffffff"/>
+<rect x="2" y="4" width="2" height="1" fill="#ffffff"/>
+<rect x="6" y="4" width="2" height="1" fill="#ffffff"/>
+<rect x="2" y="5" width="2" height="1" fill="#ffffff"/>
+<rect x="6" y="5" width="2" height="1" fill="#ffffff"/>
+<rect x="0" y="6" width="2" height="1" fill="#ffffff"/>
+<rect x="4" y="6" width="2" height="1" fill="#ffffff"/>
+<rect x="0" y="7" width="2" height="1" fill="#ffffff"/>
+<rect x="4" y="7" width="2" height="1" fill="#ffffff"/>
+</pattern>
+<mask id="m0" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="48"><rect width="64" height="48" fill="url(#p0)"/></mask>
+</defs>
+<rect width="64" height="48" fill="#000000"/>
+<g>
+<path fill="#0000ff" mask="url(#m0)" d="M0 18h40v30h-40z"/>
+<path fill="#0000ff" d="M0 47h41v1h-41zM0 17h41v1h-41zM0 17h1v31h-1zM40 17h1v31h-1z"/>
+</g>
+<g>
+<path fill="#ffffff" d="M10 37h1v1h-1z"/>
+</g>
+</svg>
+)svg";
+
 TEST_CASE("SVG export is byte-identical across runs and platforms", kTag) {
   const std::string a = svg_of("identity", metal1_scene(), options(64, 48));
   const std::string b = svg_of("identity", metal1_scene(), options(64, 48));
   CHECK(a == b);
-  // The same bytes on Linux x86_64, Linux aarch64 and macOS arm64 (ci.yml):
-  // the expected file is committed.
-  std::ifstream in(std::string{HEFESTO_TEST_DATA_DIR} + "/metal1_64x48.svg", std::ios::binary);
-  REQUIRE(in.good());
-  const std::string expected{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
-  CHECK(a == expected);
+  CHECK(a == kMetal1Svg);
 }
 
 TEST_CASE("SVG export stops at the element limit and writes nothing", kTag) {
@@ -401,14 +435,129 @@ TEST_CASE("PNG export draws font label glyphs from their outlines", kTag) {
   CHECK(decode(png_of(scene, options(8, 8))).rgb(2, 1) == 0x000000);
 }
 
+/// metal1_scene() at 64 x 48 as PNG, in hexadecimal: the bytes every platform
+/// writes (no rotated label; zlib 1.3.1 is built from its pinned sources).
+constexpr std::string_view kMetal1PngHex =
+    "89504e470d0a1a0a0000000d49484452000000400000003008020000002e29eb480000007449444154789ced93310a00"
+    "4008c3fcffa7bdd95d2a39121c1c1b68ab444444444444b8f4dd6d0a9cfc3bfc20908fbe5c21bc00be4278817c743730"
+    "05f015c20be4a3bb812980af105e201fdd0d4c017c85f002f9e8a90d743304f015c20be4a3a7364011c057082f908fee"
+    "06a600be4257b7c003346ac05cf5a2231e0000000049454e44ae426082";
+
+namespace {
+
+std::string hex_of(const std::string& bytes) {
+  constexpr std::string_view kDigits = "0123456789abcdef";
+  std::string out;
+  for (const char c : bytes) {
+    const auto v = static_cast<unsigned char>(c);
+    out.push_back(kDigits[v >> 4]);
+    out.push_back(kDigits[v & 15]);
+  }
+  return out;
+}
+
+}  // namespace
+
 TEST_CASE("PNG export is byte-identical across runs and platforms", kTag) {
   const std::string a = png_of(metal1_scene(), options(64, 48));
   const std::string b = png_of(metal1_scene(), options(64, 48));
   CHECK(a == b);
-  std::ofstream(out_dir() / "metal1_64x48.png", std::ios::binary) << a;
-  // No rotated label: the same bytes on all three platforms (ci.yml).
-  std::ifstream in(std::string{HEFESTO_TEST_DATA_DIR} + "/metal1_64x48.png", std::ios::binary);
-  REQUIRE(in.good());
-  const std::string expected{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
-  CHECK(a == expected);
+  CHECK(hex_of(a) == kMetal1PngHex);
+}
+
+TEST_CASE("SVG export replaces malformed UTF-8 and XML non-characters in label text", kTag) {
+  // Regression: overlong forms, surrogates, code points past U+10FFFF and
+  // U+FFFE / U+FFFF were copied through, and an XML parser rejects them.
+  const std::string fffd = "\xEF\xBF\xBD";
+  display::LayoutScene scene = metal1_scene();
+  scene.labels[0].text = std::string{"\xC3\xA9"} +  // U+00E9: kept
+                         "\xC0\xAF" +              // overlong '/': 2 bytes replaced
+                         "\xE0\x80\xAF" +          // overlong: 3
+                         "\xED\xA0\x80" +          // surrogate U+D800: 3
+                         "\xEF\xBF\xBE" +          // U+FFFE: 3
+                         "\xF4\x90\x80\x80" +      // past U+10FFFF: 4
+                         "\xF0\x9F\x98\x80" +      // U+1F600: kept
+                         "\xE2\x82";               // truncated: 2
+  display::ExportOptions o;
+  o.width = 512;
+  o.height = 484;
+  const std::string svg = svg_of("utf8", scene, o);
+  std::string expected = ">\xC3\xA9";
+  for (int i = 0; i < 2 + 3 + 3 + 3 + 4; ++i) expected += fffd;
+  expected += "\xF0\x9F\x98\x80" + fffd + fffd + "</text>";
+  CHECK(contains(svg, expected));
+}
+
+TEST_CASE("PNG export skips a font label whose glyphs have no points", kTag) {
+  // Regression: the glyph bounds started at INT64_MIN and `hi - 8` overflowed
+  // (undefined behaviour, reported by the UBSan job) for a label of spaces.
+  display::LayoutScene scene;
+  display::SceneLabel label;
+  label.text = "  ";
+  label.font_label = true;
+  label.size = 64;
+  label.style = style(0xffff00, display::kStyleLabels);
+  label.outline_polygons = {{}, {}};
+  scene.labels.push_back(label);
+  const Png png = decode(png_of(scene, options(8, 8)));
+  CHECK(png.rgb(3, 3) == 0x000000);
+  scene.labels[0].outline_polygons.clear();
+  CHECK(decode(png_of(scene, options(8, 8))).rgb(3, 3) == 0x000000);
+}
+
+TEST_CASE("SVG writes a font label's text on its rendered box at its pixel height", kTag) {
+  display::LayoutScene scene;
+  display::SceneLabel label;
+  label.text = "clk";
+  label.font_label = true;
+  label.size = 64;  // 8 pixels at one unit per pixel
+  label.style = style(0xffff00, display::kStyleLabels);
+  label.rect = db::Rect{2, 2, 2, 2};
+  label.font_bbox = db::Rect{2, 3, 20, 11};
+  scene.labels.push_back(label);
+  const std::string svg = svg_of("font_label", scene, options(32, 16));
+  CHECK(contains(svg, R"(<text x="2" y="13" font-family="Helvetica, Arial, sans-serif" font-size="8" fill="#ffff00">clk</text>)"));
+  scene.labels[0].size = 32;  // 4 pixels: under the 5-pixel threshold, no text
+  CHECK_FALSE(contains(svg_of("font_label_small", scene, options(32, 16)), "clk"));
+}
+
+TEST_CASE("cross styles draw both diagonals, skipped under 4 pixels", kTag) {
+  display::LayoutScene scene;
+  display::ResolvedStyle x = style(0xff00ff);
+  x.fill = display::FillKind::cross;
+  x.outline = 0xFF;
+  scene.layers.push_back(layer(x, {db::Rect{0, 0, 4, 4}, db::Rect{6, 0, 9, 3}}));
+  const Png png = decode(png_of(scene, options(10, 5)));
+  CHECK(png.rgb(0, 0) == 0xff00ff);  // `/` from (0,0) to (4,4)
+  CHECK(png.rgb(2, 2) == 0xff00ff);
+  CHECK(png.rgb(4, 4) == 0xff00ff);
+  CHECK(png.rgb(0, 4) == 0xff00ff);  // `\` from (0,4) to (4,0)
+  CHECK(png.rgb(3, 1) == 0xff00ff);
+  CHECK(png.rgb(1, 2) == 0x000000);
+  CHECK(png.rgb(7, 1) == 0x000000);  // the 3 x 3 rectangle: no diagonals
+  const std::string svg = svg_of("cross", scene, options(10, 5));
+  CHECK(contains(svg, R"(fill="#ff00ff")"));
+  CHECK_FALSE(contains(svg, "mask="));
+}
+
+TEST_CASE("SVG cell captions are omitted when the box is smaller than BBB", kTag) {
+  display::LayoutScene scene;
+  display::SceneCell cell;
+  cell.bbox = db::Rect{0, 0, 35, 40};  // 35 pixels wide: under the 36 of "BBB"
+  cell.name = "nand2";
+  cell.id = "nand2_0";
+  cell.style = style(0x333333, display::kStyleCellBox);
+  scene.cells.push_back(cell);
+  const std::string svg = svg_of("small_cell", scene, options(64, 48));
+  CHECK(contains(svg, R"(<rect x="0" y="8" width="35" height="40" fill="none" stroke="#333333"/>)"));
+  CHECK_FALSE(contains(svg, "nand2"));
+}
+
+TEST_CASE("SVG bitmap label text needs a scale its font fits", kTag) {
+  // One unit per pixel: 3 x the scale is under the smallest cap height, so no text.
+  CHECK_FALSE(contains(svg_of("tiny_label", metal1_scene(), options(64, 48)), "VDD"));
+  display::ExportOptions o;  // the default fit of 40 x 30 units into 512 x 484
+  o.width = 512;
+  o.height = 484;
+  CHECK(contains(svg_of("fit_label", metal1_scene(), o), "VDD</text>"));
 }

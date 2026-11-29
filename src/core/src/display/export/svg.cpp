@@ -67,18 +67,39 @@ std::string fill_attr(Rgba8 c) {
   return out + " fill-opacity=\"0." + digits + "\"";
 }
 
-/// The length of the UTF-8 sequence starting at `s[i]`, 0 when invalid.
+/// The first byte of a UTF-8 sequence: its length and the range allowed for
+/// the second byte (RFC 3629: no overlong forms, no surrogates, nothing past
+/// U+10FFFF); length 0 for a byte that cannot start one.
+struct Utf8Lead {
+  std::size_t length = 0;
+  unsigned char lo = 0x80;
+  unsigned char hi = 0xBF;
+};
+
+Utf8Lead utf8_lead(unsigned char c) noexcept {
+  if (c >= 0xC2 && c <= 0xDF) return {2, 0x80, 0xBF};
+  if (c == 0xE0) return {3, 0xA0, 0xBF};
+  if (c == 0xED) return {3, 0x80, 0x9F};
+  if (c >= 0xE1 && c <= 0xEF) return {3, 0x80, 0xBF};
+  if (c == 0xF0) return {4, 0x90, 0xBF};
+  if (c == 0xF4) return {4, 0x80, 0x8F};
+  if (c >= 0xF1 && c <= 0xF3) return {4, 0x80, 0xBF};
+  return {};
+}
+
+/// The length of the well-formed UTF-8 sequence starting at `s[i]` that
+/// encodes an XML 1.0 character, 0 otherwise (U+FFFE and U+FFFF are not
+/// XML characters).
 std::size_t utf8_length(std::string_view s, std::size_t i) {
-  const auto c = static_cast<unsigned char>(s[i]);
-  std::size_t n = 0;
-  if (c >= 0xC2 && c <= 0xDF) n = 2;
-  else if (c >= 0xE0 && c <= 0xEF) n = 3;
-  else if (c >= 0xF0 && c <= 0xF4) n = 4;
-  if (n == 0 || i + n > s.size()) return 0;
-  for (std::size_t k = 1; k < n; ++k) {
+  const Utf8Lead lead = utf8_lead(static_cast<unsigned char>(s[i]));
+  if (lead.length == 0 || i + lead.length > s.size()) return 0;
+  const auto second = static_cast<unsigned char>(s[i + 1]);
+  if (second < lead.lo || second > lead.hi) return 0;
+  for (std::size_t k = 2; k < lead.length; ++k) {
     if ((static_cast<unsigned char>(s[i + k]) & 0xC0) != 0x80) return 0;
   }
-  return n;
+  if (s.substr(i, lead.length) == "\xEF\xBF\xBE" || s.substr(i, lead.length) == "\xEF\xBF\xBF") return 0;
+  return lead.length;
 }
 
 /// XML character data: markup characters escaped, control characters and
@@ -105,27 +126,30 @@ std::string escape(std::string_view s) {
   return out;
 }
 
-/// Rectangles clipped to the window, empty ones dropped, and a rectangle
-/// merged into the previous one when the two share their x range and abut
-/// vertically or share their y range and abut horizontally.
+/// Grows `p` by `r` when `r` repeats it, or shares its x range and abuts it
+/// vertically, or shares its y range and abuts it horizontally.
+bool absorb(PixelRect& p, const PixelRect& r) noexcept {
+  if (p == r) return true;  // the four sides of a zero-size label rectangle
+  if (p.x0 == r.x0 && p.x1 == r.x1 && (p.y1 == r.y0 || r.y1 == p.y0)) {
+    p.y0 = std::min(p.y0, r.y0);
+    p.y1 = std::max(p.y1, r.y1);
+    return true;
+  }
+  if (p.y0 == r.y0 && p.y1 == r.y1 && (p.x1 == r.x0 || r.x1 == p.x0)) {
+    p.x0 = std::min(p.x0, r.x0);
+    p.x1 = std::max(p.x1, r.x1);
+    return true;
+  }
+  return false;
+}
+
+/// Rectangles clipped to the window, empty ones dropped, and each one
+/// absorbed into the previous one where it can be.
 std::vector<PixelRect> merged(const PixelMap& map, const std::vector<PixelRect>& rects) {
   std::vector<PixelRect> out;
   for (const PixelRect& raw : rects) {
     const PixelRect r = map.clip(raw);
-    if (r.empty()) continue;
-    if (!out.empty()) {
-      PixelRect& p = out.back();
-      if (p.x0 == r.x0 && p.x1 == r.x1 && (p.y1 == r.y0 || r.y1 == p.y0)) {
-        p.y0 = std::min(p.y0, r.y0);
-        p.y1 = std::max(p.y1, r.y1);
-        continue;
-      }
-      if (p.y0 == r.y0 && p.y1 == r.y1 && (p.x1 == r.x0 || r.x1 == p.x0)) {
-        p.x0 = std::min(p.x0, r.x0);
-        p.x1 = std::max(p.x1, r.x1);
-        continue;
-      }
-    }
+    if (r.empty() || (!out.empty() && absorb(out.back(), r))) continue;
     out.push_back(r);
   }
   return out;
@@ -328,25 +352,36 @@ std::optional<std::int64_t> bitmap_size(std::int64_t scale) {
   return kLabelSizes[k];
 }
 
-/// GrPutText placement: anchored at the side or corner of the label
+/// Where GrPutText puts a label's text: at the side or corner of the label
 /// rectangle named by the justification, TEXTOFFSET pixels away from it.
-void SvgWriter::bitmap_text(const SceneLabel& label) {
-  const std::optional<std::int64_t> size = bitmap_size(map_.scale());
-  if (!size) return;
+struct TextAnchor {
+  std::int64_t x = 0;
+  std::int64_t y = 0;         // y up
+  std::string_view anchor;    // text-anchor
+  std::string_view baseline;  // dominant-baseline
+};
+
+TextAnchor text_anchor(const PixelRect& r, db::Position justification) {
   constexpr std::array<int, 9> kHorizontal = {0, 0, 1, 1, 1, 0, -1, -1, -1};  // GEO_CENTER .. GEO_NORTHWEST
   constexpr std::array<int, 9> kVertical = {0, 1, 1, 0, -1, -1, -1, 0, 1};
-  const auto pos = static_cast<std::size_t>(label.justification >= 0 && label.justification < 9 ? label.justification : 0);
-  const PixelRect r = map_.rect(label.rect);
+  const auto pos = static_cast<std::size_t>(justification >= 0 && justification < 9 ? justification : 0);
   const int hz = kHorizontal[pos];
   const int vt = kVertical[pos];
-  const std::int64_t ax = hz < 0 ? r.x0 - kTextOffset : (hz > 0 ? r.x1 + kTextOffset : (r.x0 + r.x1) / 2);
-  const std::int64_t ay = vt > 0 ? r.y1 + kTextOffset : (vt < 0 ? r.y0 - kTextOffset : (r.y0 + r.y1) / 2);
-  const std::string_view anchor = hz < 0 ? "end" : (hz > 0 ? "start" : "middle");
-  const std::string_view baseline = vt > 0 ? "auto" : (vt < 0 ? "hanging" : "central");
-  if (!element()) return;
-  doc_ += "<text x=\"" + num(ax) + "\" y=\"" + num(top(ay)) + "\" font-family=\"" + std::string{kFontFamily} +
+  TextAnchor a;
+  a.x = hz < 0 ? r.x0 - kTextOffset : (hz > 0 ? r.x1 + kTextOffset : (r.x0 + r.x1) / 2);
+  a.y = vt > 0 ? r.y1 + kTextOffset : (vt < 0 ? r.y0 - kTextOffset : (r.y0 + r.y1) / 2);
+  a.anchor = hz < 0 ? "end" : (hz > 0 ? "start" : "middle");
+  a.baseline = vt > 0 ? "auto" : (vt < 0 ? "hanging" : "central");
+  return a;
+}
+
+void SvgWriter::bitmap_text(const SceneLabel& label) {
+  const std::optional<std::int64_t> size = bitmap_size(map_.scale());
+  if (!size || !element()) return;
+  const TextAnchor a = text_anchor(map_.rect(label.rect), label.justification);
+  doc_ += "<text x=\"" + num(a.x) + "\" y=\"" + num(top(a.y)) + "\" font-family=\"" + std::string{kFontFamily} +
           "\" font-size=\"" + num(*size) + "\"" + fill_attr(export_detail::line_color(label.style)) +
-          " text-anchor=\"" + std::string{anchor} + "\" dominant-baseline=\"" + std::string{baseline} + "\">" +
+          " text-anchor=\"" + std::string{a.anchor} + "\" dominant-baseline=\"" + std::string{a.baseline} + "\">" +
           escape(label.text) + "</text>\n";
 }
 

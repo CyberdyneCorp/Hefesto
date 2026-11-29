@@ -290,3 +290,13 @@ Task 1.3 checked every `(Magic ref: …)` trace of `plot-output`, `router-maze` 
 | `router-maze-iroute` | Route timeout (ADDED) | irCommand.c:1683-1696, signals.c:145-198 | irouter/irCommand.c:1664-1678 (the `-timeout` option), :1695, :1721-1725 (`leaveClean`, which leaves the timer armed), utils/signals.c:124-199 |
 
 The other ADDED requirements of the three capabilities carry Hefesto-decision traces only. The `Evidence:` lines of the open-questions entries were not re-checked.
+
+### Round 2 rows (EXPORT)
+
+Raised 2026-11-29 by the EXPORT workstream (tasks 8.1-8.3); the entries are in `open-questions/MISC.md`.
+
+| ID | Question | Kind | Recommendation | Status |
+|---|---|---|---|---|
+| Q-MISC-110 | Font-label text in the SVG view export is written unrotated | **platform** | (a) Add the rotation and font name to `SceneLabel` (VIEWER) and write the integer angle as `rotate(-r x y)`; until then (c) the unrotated `text` (round 2). | pending user decision (proposed) |
+| Q-MISC-111 | The PNG view export draws no bitmap-font label text or cell names | **platform** | (b) Bundle a small bitmap font for the integer scan-converter when the desktop export dialog needs it; (a) leave the text out of the PNG until then (round 2). | pending user decision (proposed) |
+| Q-MISC-112 | Size and element caps of the view export | **fix** | PNG 1..16 384 pixels per side (`DISPLAY-EXPORT-001`), SVG at most 2 000 000 elements (`DISPLAY-EXPORT-002`), nothing written past either, both modes. | approved 2026-11-29 (standing rule): fix |

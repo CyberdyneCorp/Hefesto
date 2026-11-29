@@ -139,11 +139,18 @@ TEST_CASE("the plot stubs answer CORE-NOTIMPL-010 or their documented values", "
   CHECK(out.str().empty());
 }
 
-TEST_CASE("the view export stubs report CORE-NOTIMPL-010 and write nothing", "[m10-plot-route-scaffold]") {
+// EXPORT landed (tasks 8.1, 8.2): the view export is no stub; its default
+// options have no pixel size, so both writers answer DISPLAY-EXPORT-001 and
+// write nothing (the requirement tests are in tests/unit/display/export/).
+TEST_CASE("the view export is implemented and rejects an empty pixel size", "[m10-plot-route-scaffold]") {
   const hefesto::display::LayoutScene scene;
   const hefesto::display::ExportOptions options;
   std::ostringstream out;
-  CHECK(is_not_implemented(hefesto::display::export_svg(scene, options, out)));
-  CHECK(is_not_implemented(hefesto::display::export_png(scene, options, out)));
+  const auto svg = hefesto::display::export_svg(scene, options, out);
+  const auto png = hefesto::display::export_png(scene, options, out);
+  REQUIRE_FALSE(svg.ok());
+  REQUIRE_FALSE(png.ok());
+  CHECK(svg.error().code == "DISPLAY-EXPORT-001");
+  CHECK(png.error().code == "DISPLAY-EXPORT-001");
   CHECK(out.str().empty());
 }
