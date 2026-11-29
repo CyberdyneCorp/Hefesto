@@ -6,4 +6,10 @@
 # Owner: OVERLAY (P3) (openspec/changes/m10-3d-view/design.md D2/D3). Add new files here.
 
 target_sources(hefesto_core PRIVATE
-  ${CMAKE_CURRENT_LIST_DIR}/overlay.cpp)
+  ${CMAKE_CURRENT_LIST_DIR}/overlay.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/legend.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/geometry.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/internal.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/capacitance.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/resistance.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/field.cpp)

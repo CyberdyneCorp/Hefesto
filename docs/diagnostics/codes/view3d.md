@@ -208,6 +208,31 @@ stay.
 Codes of the overlay datasets and color maps (design D16, P3). Owner:
 OVERLAY.
 
+The overlays read extraction and simulation outputs and never recompute
+them (`src/core/include/hefesto/view3d/overlay/`). `read_capacitance`
+reads the rendered cell's `.ext` files through extflat (the session's
+magic-compat setting, extflat's default read limits); `read_resistance`
+reads its `.res.ext` overlay. The codes are native (Hefesto-only) and the
+same in both magic-compat settings. Caps reached while a scene is built
+(prisms, edges, tile visits) are not diagnostics: the scene is marked
+truncated and carries a notice the screen shows.
+
+- `VIEW3D-OVERLAY-001` (native warning): `No extraction data for the
+  overlay: <cell>.ext could not be read (<reason>); run `extract` on the
+  cell first.` The reason is extflat's (no file found, a format error, a
+  read limit reached). The capacitance and coupling overlays are empty and
+  show the text as their notice ("Overlay without extraction data").
+- `VIEW3D-OVERLAY-002` (native warning): `No resistance network for the
+  overlay: <cell>.res.ext could not be read (<reason>); run `extresist` on
+  the cell first.` The reason is extflat's, or `more than <n> records`
+  (E2: 2^22 records). The resistance-network overlay is empty.
+- `VIEW3D-OVERLAY-003` (native warning): `<cell>.ext: only the first <n>
+  nodes and couplings are shown.` (the E3 cap: 2^22 values per dataset).
+  The excess is dropped.
+- `VIEW3D-OVERLAY-004` (native warning): `<cell>.res.ext: <n> malformed
+  records skipped.` An `rnode`, `resist` or `scale` record with missing or
+  non-numeric (or non-finite) fields is skipped; the others are drawn.
+
 ## Table
 
 The table below is generated from the fragments:
@@ -236,6 +261,10 @@ fails when the two disagree.
 | `VIEW3D-EXPORT-003` | warning | Layout-layer layers with geometry have no physical height (no extract-style height, or no µm scale without an output style), so they are left out of the export (names the layers). |
 | `VIEW3D-EXPORT-004` | error | The 3D window has no model to export (its cell no longer exists); nothing is written. |
 | `VIEW3D-EXPORT-005` | error | The model is too large for the format (a GLB over 4 GiB, or an STL with more than 4294967295 triangles, sizes the format stores in 32 bits); nothing is written. |
+| `VIEW3D-OVERLAY-001` | warning | A capacitance overlay has no extraction data: the cell's `.ext` file cannot be read or flattened (names the file and the reason); the overlay is empty. |
+| `VIEW3D-OVERLAY-002` | warning | The resistance-network overlay has no data: the cell's `.res.ext` file cannot be read (names the file and the reason); the overlay is empty. |
+| `VIEW3D-OVERLAY-003` | warning | An overlay input cap was reached (`.ext` nodes or couplings past the E3 limit of 2^22 values); the excess is dropped and the overlay is incomplete. |
+| `VIEW3D-OVERLAY-004` | warning | Malformed `.res.ext` records (rnode, resist or scale with missing or non-numeric fields) were skipped (gives the count). |
 | `VIEW3D-SECTION-001` | error | The cross-section's cut line is not axis-aligned or has zero length; the section is empty. |
 | `VIEW3D-SECTION-002` | warning | Layers crossed by the cut line have no physical height in layout-layer mode (no extract style, or no µm per internal unit); they are left out of the cross-section (names the layers). |
 | `VIEW3D-STACK-001` | warning | Mask layers of the output style have no `render` height, so they have no physical height and are left out of µm-based output (names the layers; Q-MISC-72). |
