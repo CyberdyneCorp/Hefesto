@@ -34,8 +34,8 @@ namespace hefesto::schem::editimpl {
 
 namespace {
 
-constexpr std::array<std::string_view, 5> kHilightWhat{"net", "selection", "instance", "clear", "list"};
-enum HilightWhat : std::size_t { kNet, kSelection, kInstance, kClear, kList };
+constexpr std::array<std::string_view, 6> kHilightWhat{"net", "selection", "instance", "clear", "list", "wire"};
+enum HilightWhat : std::size_t { kNet, kSelection, kInstance, kClear, kList, kWire };
 
 using Shown = std::map<std::pair<bool, std::string>, int>;  // (instance, name) -> colour
 
@@ -267,8 +267,30 @@ cmd::CommandResult clear(EditContext& ec, std::span<const std::string> rest) {
   return cmd::CommandResult::success();
 }
 
+// `hilight wire <index>...`: the nets of the given wires, as `hilight
+// selection` gives them for selected wires, without touching the selection
+// (`xschem search` with select 0; M8 round 9 fix pass). Every index is
+// checked before any net is added.
+cmd::CommandResult hilight_wires(EditContext& ec, std::span<const std::string> words) {
+  if (words.empty()) return usage("hilight");
+  const DocumentNets d = document_nets(ec);
+  std::set<std::string> nets;
+  for (const std::string& word : words) {
+    const auto index = index_value(word);
+    if (!index || *index >= ec.doc().wires.size()) {
+      return fail(cmdimpl::kNoObject, "schematic: no wire \"" + word + "\"");
+    }
+    if (*index < d.naming.wire_nets.size()) nets.insert(d.naming.wire_nets[*index]);
+  }
+  nets.erase(std::string{});
+  for (const std::string& net : nets) add(ec, net, false);
+  return cmd::CommandResult::success();
+}
+
 cmd::CommandResult hilight_word(EditContext& ec, std::size_t what, std::span<const std::string> rest) {
   switch (what) {
+    case kWire:
+      return hilight_wires(ec, rest);
     case kNet:
       if (rest.size() != 1) return usage("hilight");
       add(ec, rest[0], false);

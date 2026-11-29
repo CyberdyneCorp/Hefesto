@@ -819,6 +819,62 @@ TEST_CASE("a failed headless netlist run prints the driver report on stderr with
   CHECK(off.err.find("undriven node") != std::string::npos);  // the coded diagnostic
 }
 
+// Regression (M8 round-9 integration, SCHEM-NL-14 stdout.txt): the netlister
+// kept xschem's `has_included_subcircuit: ...` line in NetlistResult but no
+// front end printed it. A headless run now prints it on stdout with
+// xschem-compat ON (schematic-netlisting "Subcircuit definitions", paragraph
+// "Included subcircuit pin order", step 4); OFF prints only the coded warning.
+TEST_CASE("a headless netlist run prints the included-subcircuit line on stdout with xschem-compat ON",
+          "[cap:schematic-netlisting][req:Subcircuit definitions]") {
+  ScratchDir dir;
+  write_file(dir.path() / "lbl.sym", kLabelSymbol);
+  write_file(dir.path() / "withdef.sym",
+             "v {xschem version=3.4.8RC file_version=1.3}\n"
+             "K {type=subcircuit format=\"@name @pinlist @symname\" template=\"name=x1\" "
+             "spice_sym_def=\".include x.spice\"}\n"
+             "B 5 -2.5 -2.5 2.5 2.5 {name=A dir=inout}\n"
+             "B 5 97.5 -2.5 102.5 2.5 {name=B dir=inout}\n");
+  write_file(dir.path() / "top.sch", two_labels("N1", "N1") + "C {withdef.sym} 0 0 0 0 {name=x2}\n");
+  const std::string script = "schematic open {" + (dir.path() / "top.sch").string() + "}\ncatch {schematic netlist {" +
+                             (dir.path() / "top.spice").string() + "}}\n";
+  const std::string project = "--project=" + dir.str();
+  const Run on = run_cli({"--no-log", project, "-c", script});
+  INFO(on.out << on.err);
+  CHECK(on.out.find("has_included_subcircuit: error opening file ") != std::string::npos);
+  const Run off = run_cli({"--no-log", project, "--setting", "xschem-compat=off", "-c", script});
+  INFO(off.out << off.err);
+  CHECK(off.out.find("has_included_subcircuit") == std::string::npos);
+  CHECK(off.err.find("SCHEM-NET-022") != std::string::npos);
+}
+
+// Regression (M8 round-9 integration, task 7.4): no front end gave the
+// symbol cache a raw stderr channel, so with xschem-compat ON a generator's
+// stderr came out as SCHEM-LIB-013 warnings. A headless run now copies it to
+// stderr as written (schematic-symbols-and-libraries "Symbol generators",
+// paragraph "Standard error"); OFF keeps the warnings.
+TEST_CASE("a headless run copies a generator's stderr as written with xschem-compat ON",
+          "[cap:schematic-symbols-and-libraries][req:Symbol generators]") {
+  ScratchDir dir;
+  write_file(dir.path() / "gen.tcl",
+             "puts stderr \"gen: making box\"\n"
+             "puts {v {xschem version=3.4.8RC file_version=1.2}}\n"
+             "puts \"K {type=subcircuit format=\\\"@name @pinlist @symname\\\" template=\\\"name=x1\\\"}\"\n"
+             "puts \"B 5 0 0 5 5 {name=p dir=inout}\"\n");
+  write_file(dir.path() / "top.sch",
+             "v {xschem version=3.4.8RC file_version=1.3}\nG {}\nK {}\nV {}\nS {}\nE {}\n"
+             "C {gen.tcl(1)} 0 0 0 0 {name=x1}\n");
+  // The netlist run resolves the symbol, which runs the generator.
+  const std::string script = "schematic open {" + (dir.path() / "top.sch").string() + "}\ncatch {schematic netlist}\n";
+  const std::string project = "--project=" + dir.str();
+  const Run on = run_cli({"--no-log", project, "-c", script});
+  INFO(on.out << on.err);
+  CHECK(on.err.find("gen: making box\n") != std::string::npos);
+  CHECK(on.err.find("generator stderr:") == std::string::npos);
+  const Run off = run_cli({"--no-log", project, "--setting", "xschem-compat=off", "-c", script});
+  INFO(off.out << off.err);
+  CHECK(off.err.find("generator stderr: gen: making box") != std::string::npos);
+}
+
 // ---- M8-D10: the default CAD_ROOT is the install root ----------------------
 
 namespace {

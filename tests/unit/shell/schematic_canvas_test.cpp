@@ -10,6 +10,7 @@
 
 #include <map>
 #include <string>
+#include <vector>
 
 #include "hefesto/compat/compat_settings.hpp"
 #include "hefesto/schem/lib/search_path.hpp"
@@ -193,4 +194,86 @@ TEST_CASE("canvas texts scale with the zoom and the fit",
   const auto fitted = scene_text_px(0.4, view.zoom());
   REQUIRE(fitted.has_value());
   CHECK(*fitted < *at_one);
+}
+
+// Regression (M8 round 9, CI capture `schematic-netlist` of run 46173062888):
+// the fit took only each text's origin, so a long resistor value
+// ("tcleval([after 4000]10k)") ran past the canvas edge. The scene's box now
+// holds every text's extent; an instance's pick box keeps its graphics.
+TEST_CASE("the fit holds whole canvas texts", "[cap:schematic-editing][req:Desktop and touch interaction]") {
+  const SceneText text{"tcleval([after 4000]10k)", Point{20, -10}, 0, 0, 0.4, 0, SceneSource::symbol, 0};
+  const SceneBox box = scene_text_box(text);
+  const double height = 0.4 * kTextUnitHeight;
+  CHECK(box.x1 == Approx(20));
+  CHECK(box.y1 == Approx(-10));
+  CHECK(box.x2 == Approx(20 + 24 * kTextAdvance * height));  // 24 characters
+  CHECK(box.y2 == Approx(-10 + height));
+  // Lines: the longest line and one height per line; UTF-8 counts code points.
+  const SceneBox two = scene_text_box(SceneText{"ab\n€€€", Point{0, 0}, 0, 0, 0.0, 0, SceneSource::graphic, 0});
+  CHECK(two.x2 == Approx(3 * kTextAdvance * kDefaultTextScale * kTextUnitHeight));
+  CHECK(two.y2 == Approx(2 * kDefaultTextScale * kTextUnitHeight));
+
+  schem::Document doc;
+  doc.instances.push_back(schem::InstanceRecord{"r.sym", Point{0, 0}, 0, 0, "name=R1 value=tcleval([after_4000]10k)"});
+  const schem::Symbol symbol = resistor();  // "@name @value" at (10, 0), y scale 0.2
+  const SchematicScene scene = build_scene(doc, [&symbol](const schem::InstanceRecord&) -> const schem::Symbol& {
+    return symbol;
+  });
+  REQUIRE(scene.texts.size() == 1);
+  const SceneBox shown = scene_text_box(scene.texts[0]);
+  CHECK(scene.box.x2 >= shown.x2);  // round 8: the text origin's x, 10
+  CHECK(scene.box.y2 >= shown.y2);
+  CHECK(scene.instances[0].box.x2 == Approx(10));  // the pick box: graphics and the text origin only
+
+  // Fitted into the round-8 capture's canvas (469 x 338 px), the text ends inside it.
+  SchematicViewport view;
+  view.set_size(469, 338);
+  view.fit(scene.box);
+  CHECK(view.to_canvas(Point{shown.x2, shown.y2}).x <= 469.0);
+  CHECK(view.to_canvas(Point{shown.x2, shown.y2}).y <= 338.0);
+}
+
+// M8 round 9 (board Schematic.dc.html): the selected instances and wires are
+// drawn in white with a dashed box; the round-8 canvas marked nothing.
+TEST_CASE("the canvas marks the selected instances and wires", "[cap:schematic-editing][req:Selection]") {
+  const schem::Symbol symbol = resistor();
+  const SchematicScene scene =
+      build_scene(two_resistors(), [&symbol](const schem::InstanceRecord&) -> const schem::Symbol& { return symbol; });
+  const SelectionMarks none = selection_marks(scene, {}, {}, 2);
+  CHECK(none.boxes.empty());
+  CHECK(none.instances == std::vector<bool>{false, false});
+
+  const SelectionMarks marks = selection_marks(scene, {"R2", "nosuch"}, {0, 7}, 2);
+  CHECK(marks.instances == std::vector<bool>{false, true});
+  CHECK(marks.wires == std::vector<bool>{true, false});  // index 7 is past the wires
+  REQUIRE(marks.boxes.size() == 2);
+  const SceneBox& r2 = marks.boxes[0];
+  CHECK(r2.x1 == Approx(scene.instances[1].box.x1 - kSelectionPad));
+  CHECK(r2.x2 == Approx(scene.instances[1].box.x2 + kSelectionPad));
+  const SceneBox& wire = marks.boxes[1];  // wire 0 runs from (0,30) to (100,30)
+  CHECK(wire.x1 == Approx(-kSelectionPad));
+  CHECK(wire.x2 == Approx(100 + kSelectionPad));
+  CHECK(wire.y1 == Approx(30 - kSelectionPad));
+}
+
+// Regression (M8 round 9; capture `schematic-messages-*` of CI run
+// 46235084181): an instance whose symbol is missing was not drawn at all (the
+// core's placeholder symbol has no graphics), against "Missing symbols": the
+// instance SHALL be drawn with a placeholder symbol that has no pins.
+TEST_CASE("a missing symbol is drawn as a placeholder box without pins",
+          "[cap:schematic-symbols-and-libraries][req:Missing symbols]") {
+  schem::Session empty;  // no file system: every reference is missing
+  schem::Document doc;
+  doc.instances.push_back(schem::InstanceRecord{"nosuch.sym", Point{200, 0}, 0, 0, "name=X9"});
+  const SchematicScene scene = build_scene(doc, session_symbol_lookup(empty, doc, nullptr));
+  REQUIRE(scene.instances.size() == 1);
+  CHECK(scene.instances[0].placeholder);
+  REQUIRE(scene.polygons.size() == 1);
+  CHECK(scene.polygons[0].source == SceneSource::symbol);  // not a pin
+  CHECK_FALSE(scene.polygons[0].filled);
+  CHECK(scene.instances[0].box.x1 == Approx(200.0 - kPlaceholderHalf));
+  CHECK(scene.instances[0].box.x2 == Approx(200.0 + kPlaceholderHalf));
+  REQUIRE(scene.texts.size() == 1);
+  CHECK(scene.texts[0].text == "?");
+  CHECK(scene.instance_at(Point{200, 0}) == 0);  // it can be clicked
 }

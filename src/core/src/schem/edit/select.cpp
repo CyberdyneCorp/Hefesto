@@ -24,8 +24,8 @@ namespace hefesto::schem::editimpl {
 
 namespace {
 
-constexpr std::array<std::string_view, 7> kSelectWhat{"instance", "wire", "text", "all", "connected", "area", "clear"};
-enum SelectWhat : std::size_t { kInstance, kWire, kText, kAll, kConnected, kArea, kClear };
+constexpr std::array<std::string_view, 8> kSelectWhat{"instance", "wire", "text", "all", "connected", "area", "clear", "box"};
+enum SelectWhat : std::size_t { kInstance, kWire, kText, kAll, kConnected, kArea, kClear, kBox };
 
 constexpr std::array<ObjectKind, 7> kAllKinds{ObjectKind::line, ObjectKind::box,  ObjectKind::arc,
                                               ObjectKind::polygon, ObjectKind::text, ObjectKind::wire,
@@ -201,6 +201,8 @@ cmd::CommandResult select_word(EditContext& ec, std::size_t what, std::span<cons
       return select_indices(ec, rest, ObjectKind::wire);
     case kText:
       return select_indices(ec, rest, ObjectKind::text);
+    case kBox:
+      return select_indices(ec, rest, ObjectKind::box);
     case kArea:
       return select_area(ec, rest);
     default:

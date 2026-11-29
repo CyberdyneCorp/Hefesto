@@ -17,6 +17,7 @@
 #include "hefesto/editor/editor_state.hpp"
 #include "hefesto/pcell/framework/tcl_list.hpp"
 #include "hefesto/schem/file/properties.hpp"
+#include "hefesto/schem/session.hpp"
 #include "hefesto/script/interp.hpp"
 #include "hefesto/shell/manager_views.hpp"
 #include "hefesto/ui/state.hpp"
@@ -28,6 +29,19 @@ namespace {
 std::string schematic(std::vector<std::string> words) {
   words.insert(words.begin(), "schematic");
   return command_line(words);
+}
+
+// The place of the first dot at or after `from` that is outside brackets
+// ("x1.xinv[2.1]": brackets keep their dots), or path.size().
+std::size_t top_level_dot(std::string_view path, std::size_t from) {
+  int brackets = 0;
+  for (std::size_t i = from; i < path.size(); ++i) {
+    const char c = path[i];
+    if (c == '.' && brackets == 0) return i;
+    if (c == '[') ++brackets;
+    if (c == ']' && brackets > 0) --brackets;
+  }
+  return path.size();
 }
 
 std::string plural(std::size_t n, std::string_view noun) {
@@ -192,19 +206,24 @@ void HierarchyBreadcrumb::set_top(std::string label) {
 
 void HierarchyBreadcrumb::set_path(std::string_view path) {
   elements_.clear();
-  std::string current;
-  int brackets = 0;
-  for (const char c : path) {
-    if (c == '.' && brackets == 0) {
-      if (!current.empty()) elements_.push_back(std::move(current));
-      current.clear();
-      continue;
-    }
-    if (c == '[') ++brackets;
-    if (c == ']' && brackets > 0) --brackets;
-    current += c;
+  std::size_t start = 0;
+  while (start <= path.size()) {
+    const std::size_t end = top_level_dot(path, start);
+    if (end > start) elements_.emplace_back(path.substr(start, end - start));
+    start = end + 1;
   }
-  if (!current.empty()) elements_.push_back(std::move(current));
+}
+
+std::string breadcrumb_top_label(const schem::Session& session) {
+  if (session.documents.empty()) return "No schematic open";
+  const schem::OpenDocument* top = &session.documents.back();  // the active one is last
+  if (!session.edit.hierarchy.empty()) {
+    const schem::DocumentId id = session.edit.hierarchy.front().parent;
+    const auto it = std::find_if(session.documents.begin(), session.documents.end(),
+                                 [id](const schem::OpenDocument& d) { return d.id == id; });
+    if (it != session.documents.end()) top = &*it;
+  }
+  return top->document.path.empty() ? std::string{"untitled.sch"} : top->document.path.filename().string();
 }
 
 std::vector<Crumb> HierarchyBreadcrumb::crumbs() const {
@@ -278,6 +297,33 @@ std::optional<int> NetHighlight::colour(std::string_view name, bool instance) co
   return it == colours_.end() ? std::nullopt : std::optional<int>{it->second};
 }
 
+// --- canvas selection ----------------------------------------------------------------------
+
+std::string CanvasSelection::list_command() {
+  return schematic({"selection"});
+}
+
+void CanvasSelection::set_list(std::string_view output) {
+  instances_.clear();
+  wires_.clear();
+  const auto elements = pcell::split_tcl_list(output);
+  if (!elements) return;
+  for (const std::string& element : elements.value()) {
+    const auto words = pcell::split_tcl_list(element);
+    if (!words || words.value().size() != 2) continue;
+    const std::string& kind = words.value()[0];
+    const std::string& id = words.value()[1];
+    if (kind == "instance") instances_.insert(id);
+    std::size_t index = 0;
+    const auto [end, ec] = std::from_chars(id.data(), id.data() + id.size(), index);
+    if (kind == "wire" && ec == std::errc{} && end == id.data() + id.size()) wires_.insert(index);
+  }
+}
+
+std::string CanvasSelection::summary() const {
+  return "selected " + std::to_string(instances_.size()) + " instances " + std::to_string(wires_.size()) + " wires";
+}
+
 // --- messages ------------------------------------------------------------------------------
 
 Message parse_message(std::string_view line) {
@@ -298,6 +344,15 @@ Message parse_message(std::string_view line) {
   }
   m.text = std::string{rest};
   return m;
+}
+
+std::string_view message_shape(MessageSeverity severity) noexcept {
+  switch (severity) {
+    case MessageSeverity::error: return "■";
+    case MessageSeverity::warning: return "▲";
+    case MessageSeverity::info: break;
+  }
+  return "◆";
 }
 
 CommandOutcome outcome_of(const cmd::CommandResult& result) {
@@ -409,6 +464,19 @@ NetlistButtonView netlist_button(const NetlistAction& action, bool has_document)
                  : action.enabled() ? "Netlist the active schematic (n): schematic netlist -hier"
                                     : "A netlist run is going on: Interrupt (Ctrl-C) stops it";
   return view;
+}
+
+NetlistBarLayout netlist_bar_layout(float bar_width, float pad, float netlist_width, float hint_width,
+                                    float text_width, float interrupt_width) noexcept {
+  NetlistBarLayout out;
+  const float start = pad + netlist_width + pad;
+  const float end = interrupt_width > 0.0F ? bar_width - pad - interrupt_width : bar_width;
+  out.interrupt_x = interrupt_width > 0.0F ? end : -1.0F;
+  // The hint stays while the hint and the whole text fit before the end.
+  out.simulate_hint = start + hint_width + 2.0F * pad + text_width + pad <= end;
+  out.text_x = out.simulate_hint ? start + hint_width + 2.0F * pad : start;
+  out.text_max = std::max(0.0F, end - pad - out.text_x);
+  return out;
 }
 
 bool run_netlist(NetlistAction& action, bool has_document, std::string label,

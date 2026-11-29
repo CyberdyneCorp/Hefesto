@@ -34,6 +34,7 @@
 #include <string_view>
 #include <vector>
 
+#include "hefesto/shell/screen_models.hpp"
 #include "hefesto/ui/input.hpp"
 #include "hefesto/ui/macros.hpp"
 
@@ -93,5 +94,36 @@ class SchematicKeyMap {
   ::hefesto::ui::MacroTables own_;
   ::hefesto::ui::MacroTables* tables_ = &own_;
 };
+
+// --- the key-binding sheet opened from the Schematic tab ------------------------------------
+
+/// The tables of the key-binding sheet's chooser, the one it opens on first
+/// (M8 round 9, task 13.2): the `schematic` table while the Schematic tab is
+/// shown (its keys answer the schematic canvas), otherwise the current
+/// tool's table (`tool`; "box" when empty). The others keep Magic's order.
+[[nodiscard]] std::vector<KeyBindingTable> key_sheet_tables(const ::hefesto::ui::MacroTables& macros,
+                                                            bool schematic_tab, std::string_view tool);
+
+/// Where the key-binding sheet goes and how tall its list is (M8 round 9):
+/// the card is centred across the window below the top bar, at most
+/// kKeySheetWidth x kKeySheetHeight and never taller than the window leaves;
+/// the bindings list gets what the fixed rows (kKeySheetChrome) leave. The
+/// round-8 sheet sat over the layout canvas, which the 1024 x 642 macOS
+/// runner screen (console shown) left about 190 px tall: the list got none.
+struct KeySheetLayout {
+  float width = 0.0F;
+  float height = 0.0F;
+  float right = 0.0F;  // from the window's right edge (Raven's top-right placement)
+  float top = 0.0F;
+  float list_height = 0.0F;
+  bool fits = false;  // a list of at least kKeySheetMinList fits
+};
+inline constexpr float kKeySheetWidth = 640.0F;
+inline constexpr float kKeySheetHeight = 460.0F;
+inline constexpr float kKeySheetTop = 56.0F;       // below the 48 px top bar
+inline constexpr float kKeySheetMargin = 16.0F;    // to the window's other edges
+inline constexpr float kKeySheetChrome = 244.0F;   // title, table row, row buttons, edit row, warning, padding
+inline constexpr float kKeySheetMinList = 120.0F;  // the header and four rows
+[[nodiscard]] KeySheetLayout key_sheet_layout(float window_width, float window_height) noexcept;
 
 }  // namespace hefesto::shell

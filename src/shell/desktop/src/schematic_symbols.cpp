@@ -16,6 +16,7 @@
 
 #include "hefesto/diag/sink.hpp"
 #include "hefesto/schem/lib/symbol_cache.hpp"
+#include "hefesto/schem/net/substitute.hpp"
 #include "hefesto/script/tcl/tcl_interpreter.hpp"
 
 namespace hefesto::shell {
@@ -37,9 +38,11 @@ schem::Document resolution_source(const schem::Document& document) {
 
 std::vector<std::string> document_references(const schem::Document& document) {
   std::vector<std::string> out;
-  std::set<std::string_view> seen;
+  std::set<std::string, std::less<>> seen;
   for (const schem::InstanceRecord& instance : document.instances) {
-    if (seen.insert(instance.symbol).second) out.push_back(instance.symbol);
+    // Looked up as the netlister does (Q-SCHEM-73 prepared; as written today).
+    std::string reference = schem::instance_lookup_reference(instance);
+    if (seen.insert(reference).second) out.push_back(std::move(reference));
   }
   return out;
 }
@@ -238,7 +241,7 @@ std::vector<diag::Diagnostic> SchematicSymbolResolver::take_warnings() {
 
 SymbolLookup SchematicSymbolResolver::lookup() const {
   return [this](const schem::InstanceRecord& instance) -> const schem::Symbol& {
-    const auto it = symbols_.find(instance.symbol);
+    const auto it = symbols_.find(schem::instance_lookup_reference(instance));
     return it == symbols_.end() ? pending_ : it->second;
   };
 }
