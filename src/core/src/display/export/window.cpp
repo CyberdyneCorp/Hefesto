@@ -12,8 +12,13 @@
 #include <algorithm>
 #include <cstdint>
 #include <limits>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
 
 #include "hefesto/diag/diagnostic.hpp"
+#include "hefesto/diag/sink.hpp"
 #include "hefesto/display/export/export.hpp"
 
 namespace hefesto::display {
@@ -33,7 +38,54 @@ db::Coord label_extent_units(const view::LayoutWindow& window) {
   return static_cast<db::Coord>(std::min((capped * kUnit + scale - 1) / scale, kMax));
 }
 
+/// The text of the first `name` found in `dirs`; empty when none is readable.
+std::optional<std::string> first_found(platform::FileSystem& fs, const std::vector<platform::Path>& dirs,
+                                       const std::string& name) {
+  for (const platform::Path& dir : dirs) {
+    if (!fs.exists(dir / name)) {
+      continue;
+    }
+    diag::Outcome<std::string> text = fs.read(dir / name);
+    return text.ok() ? std::optional<std::string>{text.value()} : std::nullopt;
+  }
+  return std::nullopt;
+}
+
 }  // namespace
+
+std::optional<StyleSet> null_display_styles(platform::FileSystem& fs, const tech::Technology& tech,
+                                            const std::vector<platform::Path>& library_dirs, bool magic_compat) {
+  const std::string& family = tech.styles().style_family;
+  if (family.empty()) {
+    return std::nullopt;
+  }
+  std::vector<platform::Path> dirs{platform::Path{"."}};
+  dirs.insert(dirs.end(), tech.styles().search_dirs.begin(), tech.styles().search_dirs.end());
+  dirs.insert(dirs.end(), library_dirs.begin(), library_dirs.end());
+  const std::string cmap_name = family + ".7bit.std.cmap";
+  const std::string dstyle_name = family + ".7bit.dstyle";
+  const std::optional<std::string> cmap = first_found(fs, dirs, cmap_name);
+  const std::optional<std::string> dstyle = cmap ? first_found(fs, dirs, dstyle_name) : std::nullopt;
+  if (!dstyle) {
+    return std::nullopt;
+  }
+  diag::NullSink quiet;
+  diag::Outcome<ColorMap> colors = parse_color_map(*cmap, cmap_name, magic_compat);
+  if (!colors.ok()) {
+    return std::nullopt;
+  }
+  StyleSet set;
+  set.display_class = DisplayClass::bit7;
+  set.colors = std::move(colors).value();
+  diag::Outcome<StyleTable> table = parse_dstyle(*dstyle, dstyle_name, set.colors, magic_compat, quiet,
+                                                 display_plane_mask(DisplayClass::bit7), 5);
+  if (!table.ok()) {
+    return std::nullopt;
+  }
+  set.table = std::move(table).value();
+  set.types = resolve_type_styles(tech, set.table, quiet);
+  return set;
+}
 
 SceneOptions window_scene_options(const view::LayoutWindow& window, bool magic_compat) {
   SceneOptions options;

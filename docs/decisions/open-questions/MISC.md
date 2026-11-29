@@ -441,6 +441,22 @@ Magic reference: `RTimothyEdwards/magic` @ `fc5daa9e`.
 - Recommendation: (a), both modes: 16 384 is the largest texture side common GPUs accept and 1 GiB of RGBA; a 512 × 484 window draws far fewer than 2 000 000 elements.
 - Resolution: fix in both modes — both formats accept 1 to 16 384 pixels per side and the SVG export at most 2 000 000 elements (XML elements plus path subpaths); past either it reports `DISPLAY-EXPORT-001` / `DISPLAY-EXPORT-002` and writes nothing (approved 2026-11-29 under the standing approval for input limits).
 
+### Q-MISC-113: `plot svg` to a file that cannot be created
+- Kind: quirk
+- Status: pending user decision (raised 2026-11-29 by the M10 plot/route round 2 EXPORT workstream; implemented as recommended)
+- Magic behavior: `GrTCairoPlotSVG` passes the name to `cairo_svg_surface_create` and never checks the surface's status: when the file cannot be created (no such directory, no permission) Cairo's surface is in an error state, nothing is written and nothing is reported; the command succeeds.
+- Evidence: graphics/grTCairo1.c:384-401
+- Options: replicate (silent in both modes) | compat (ON silent as Magic; OFF `PLOT-CMD-004` `Couldn't write SVG file "<file>".`, as the other plot formats report)
+- Recommendation: compat (standing rule for behaviours no row covers). Branch point: `plot/cmd/svg_case.cpp` `run_plot_svg`. A write or rename failure after the file is created is `PLOT-IO-001` in both modes (Q-MISC-53).
+
+### Q-MISC-114: MISC-PLOT-12 compares windows of different sizes
+- Kind: platform
+- Status: pending user decision (raised 2026-11-29 by the M10 plot/route round 2 EXPORT workstream)
+- Magic behavior: the captured MISC-PLOT-12 `v.svg` is 815 × 718 (the layout window's Tk drawing area under Xvfb); the case only waits for the window to be visible and does not set its geometry, although design D4 and Q-MISC-52's resolution assume both windows at 512 × 484. Hefesto's headless window has the 512 × 484 frame (`view::kNullScreen`) with its border, caption and scroll bars, so its screen area, which `plot svg` writes as Magic's `w_screenArea` width, is 497 × 469 (`windowpositions` reports `11 11 507 479`; the `-d XR` start-up turns the chrome off only for later windows). The `svg_shape` comparison therefore fails on both numbers.
+- Evidence: tests/golden/MISC/cases/MISC-PLOT-12/expected/v.svg; graphics/grTCairo1.c:380-381; src/core/src/view/window.cpp `inner_area`
+- Options: (a) re-author MISC-PLOT-12 (GOLDEN) so that Magic's layout window is resized to a 512 × 484 drawing area before `plot svg` (Tk `wm geometry` of the layout toplevel, checked with `winfo`) and make Hefesto's first window follow the `-d XR` chrome defaults (VIEWER), so both are 512 × 484 | (b) re-author the case so that both tools print the window's screen area (`windowpositions`) and compare `width`/`height` against it (comparator change) | (c) keep MISC-PLOT-12 as a documented deviation on the two numbers
+- Recommendation: (a); until then the case stays deferred in `deviations.toml`. `plot svg` itself writes the window's screen area in both modes (497 × 469 headless, 512 × 484 for a host-managed 512 × 484 window).
+
 ## view-3d
 
 ### Q-MISC-70: 3D view clips subcell tiles in the wrong coordinate system

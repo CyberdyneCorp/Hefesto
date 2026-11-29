@@ -17,6 +17,7 @@
 
 #include "hefesto/db/cell.hpp"
 #include "hefesto/display/export/export.hpp"
+#include "hefesto/platform/file_system.hpp"
 #include "hefesto/tech/technology.hpp"
 
 namespace display = hefesto::display;
@@ -147,4 +148,10 @@ TEST_CASE("A crafted label extent does not overflow the window's scene area", kT
   CHECK(options.label_extent > 0);
   std::ostringstream out;
   CHECK(display::export_window_svg(window, f.sources(true), out).ok());
+}
+
+TEST_CASE("Null-display styles need a styletype", kTag) {
+  Fixture f;  // the test technology names no styletype: nothing to look for
+  hefesto::platform::MemoryFileSystem fs;
+  CHECK_FALSE(display::null_display_styles(fs, *f.tech, {"/sys"}, true).has_value());
 }

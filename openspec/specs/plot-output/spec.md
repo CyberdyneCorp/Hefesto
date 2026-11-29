@@ -312,6 +312,15 @@ Compatibility: behavioral
 - **WHEN** `plot svg v` fails (for example the document would pass the element limit, `DISPLAY-EXPORT-002`)
 - **THEN** `v.svg` is unchanged and no temporary file is left in its directory
 
+#### Scenario: SVG without display styles
+- **GIVEN** a session with no display styles loaded (a headless session whose display class found no style files)
+- **WHEN** the user runs `plot svg v`
+- **THEN** the technology's styletype is read for Magic's null display (`<styletype>.7bit.dstyle` and its color map, from `.` and the system library path, as `plot pnm` reads them) and the window is drawn with it; when those files are not found either, `DISPLAY-EXPORT-004` is reported and no file is written
+
+#### Scenario: SVG file that cannot be created
+- **WHEN** the user runs `plot svg missing/v` and the directory `missing` does not exist
+- **THEN** with `magic-compat` ON nothing is written and nothing is reported (Magic's Cairo surface fails silently; proposed Q-MISC-113), and with it OFF `PLOT-CMD-004` reports `Couldn't write SVG file "missing/v".`
+
 ### Requirement: Raster printer and legacy plot devices
 
 The `versatec`, `colorversatec`, `gremlin` and `pixels` styles of the technology `plot` section SHALL be accepted for technology-file compatibility and ignored: no error is reported for their lines, whatever they contain, and no output uses them. Hefesto SHALL NOT provide `plot versatec`, `plot gremlin`, `plot pixels`, PNM output to HP RTL/HPGL2 plotters or printer spooling (see Q-MISC-51, Q-MISC-44). For `gremlin` and `pixels` this is what Magic's default build does (both devices are compiled out). For Versatec and HP RTL Hefesto deviates, as a platform decision in both `magic-compat` settings: Magic's default build parses the `versatec` and `colorversatec` lines (reporting malformed ones), provides `plot versatec` and spools raster plots. Informative: Magic's style-line grammar is: `versatec`: `<types> X|B` or `<types>` followed by 16 hexadecimal stipple words ("\"versatec\" lines must have either 2 or 17 fields."); `colorversatec`: `<types> X|B` or `<types> <color> w1 … wn` with color one of `black cyan magenta yellow K C M Y` and n ∈ {1, 2, 4, 8, 16} words repeated to 16; `gremlin`: `<types> X|B|<integer>`; `pixels`: lines ignored; raster plots are written to a temporary file in the `directory` parameter and printed by running the `spoolcommand` with the printer and file names.

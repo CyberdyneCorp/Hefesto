@@ -19,9 +19,12 @@
 #include <optional>
 #include <ostream>
 #include <string_view>
+#include <vector>
 
 #include "hefesto/diag/outcome.hpp"
 #include "hefesto/display/scene.hpp"
+#include "hefesto/display/styles.hpp"
+#include "hefesto/platform/file_system.hpp"
 #include "hefesto/view/window.hpp"
 
 namespace hefesto::display {
@@ -85,6 +88,15 @@ struct WindowSources {
   const FontRegistry* fonts = nullptr;
   bool magic_compat = true;
 };
+
+/// The styles of Magic's null display for `tech`'s styletype, for a session
+/// that loaded no display styles: `<styletype>.7bit.dstyle` and
+/// `<styletype>.7bit.std.cmap`, each the first found in ".", the styletype
+/// directories and `library_dirs` (no cursor glyphs are needed to draw).
+/// Empty when either is missing or does not parse.
+[[nodiscard]] std::optional<StyleSet> null_display_styles(platform::FileSystem& fs, const tech::Technology& tech,
+                                                          const std::vector<platform::Path>& library_dirs,
+                                                          bool magic_compat);
 
 /// The scene options that show `window` as it is drawn: its visible layout
 /// area (the view mapping's surface, grown by the window's label extent),
