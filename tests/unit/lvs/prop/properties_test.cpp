@@ -21,6 +21,7 @@
 #include "hefesto/lvs/net/netlist_db.hpp"
 #include "hefesto/lvs/prop/properties.hpp"
 #include "hefesto/lvs/read/reader.hpp"
+#include "sanitizers.hpp"
 
 namespace {
 
@@ -367,6 +368,7 @@ TEST_CASE("Group markers that enclose no series records are removed",
 // forward pass now decides every group.
 TEST_CASE("Stale group markers are removed in one pass",
           "[cap:lvs-property-matching][req:Series/parallel network reconciliation]") {
+  HEFESTO_SKIP_UNDER_TSAN();
   const Check check{fet({def("W", lvs::PropertyType::real, 0.01)})};
   lvs::Instance grouped = device("M1", {});
   for (int i = 0; i < 100'000; ++i) {

@@ -25,6 +25,7 @@
 #include "hefesto/schem/file/transform.hpp"
 #include "hefesto/schem/lib/schematic_symbol.hpp"
 #include "hefesto/schem/lib/symbol_cache.hpp"
+#include "sanitizers.hpp"
 
 namespace schem = hefesto::schem;
 namespace diag = hefesto::diag;
@@ -463,6 +464,7 @@ constexpr std::chrono::seconds kManyPinsBound{10};
 #endif
 
 TEST_CASE("a .sym with many pins orders the generated pins in near-linear time", kSchematicSymbol) {
+  HEFESTO_SKIP_UNDER_TSAN();
   const Library library;
   constexpr int kPins = 100000;  // quadratic: about 5 x 10^9 name comparisons
   schem::Document sch;
