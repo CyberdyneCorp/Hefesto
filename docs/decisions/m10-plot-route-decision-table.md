@@ -290,3 +290,15 @@ Task 1.3 checked every `(Magic ref: …)` trace of `plot-output`, `router-maze` 
 | `router-maze-iroute` | Route timeout (ADDED) | irCommand.c:1683-1696, signals.c:145-198 | irouter/irCommand.c:1664-1678 (the `-timeout` option), :1695, :1721-1725 (`leaveClean`, which leaves the timer armed), utils/signals.c:124-199 |
 
 The other ADDED requirements of the three capabilities carry Hefesto-decision traces only. The `Evidence:` lines of the open-questions entries were not re-checked.
+
+### Round 2 rows (MAZE)
+
+Raised by the M10 plot/route round 2 MAZE workstream (tasks.md 10.x); entries in [open-questions/LEGACY.md](open-questions/LEGACY.md). Each is implemented as recommended: magic-compat ON copies Magic, OFF the intended behaviour; crashes and resource limits fixed in both modes.
+
+| ID | Question | Kind | Recommendation | Status |
+|---|---|---|---|---|
+| Q-LEGACY-110 | Unexpanded subcells never reach the blockage planes | **compat** | ON: a subcell's bounding box blocks no route type (Magic reads `DBTypePlaneMaskTbl[TT_SUBCELL]` past the table end; LEG-MZ-14 routes through the subcell). OFF: a subcell interacts with every route type, as the SUBCELL spacing column intends. Branch point `route::maze::subcell_blocks_route_types`. | pending user decision |
+| Q-LEGACY-111 | Destination contact walks crash Magic | **fix** | Both modes: the nested contact-walk pass paints the walks it builds (Magic's callback reads its data from the wrong argument and dies, LEG-MZ-15 exit 139). Related to Q-LEGACY-93. | pending user confirmation |
+| Q-LEGACY-112 | Endpoint expansion off adds no start term | **compat** | ON: no start term, the route fails as Magic. OFF: the tiles of connecting types under the start point are the start terms. | pending user decision |
+| Q-LEGACY-113 | Connected-tile marks outlive the route | **fix** | Both modes: the marks live in the route call; the engine keeps no state between calls. | pending user confirmation |
+| Q-LEGACY-114 | Bounds increment below 1 | **fix** (resource limit) | Both modes: the engine uses max(bounds increment, 1); Magic never ends the search. | approved 2026-11-29 (standing rule) |
