@@ -42,13 +42,14 @@ void mark_series(PropertyRecord& record) {
   record.insert(record.begin(), Property{"_tag", "+"});
 }
 
+const Property* tag_of(const PropertyRecord& record) {
+  const auto it = std::find_if(record.begin(), record.end(), [](const Property& p) { return p.key == "_tag"; });
+  return it == record.end() ? nullptr : &*it;
+}
+
 Property* tag_of(PropertyRecord& record) {
-  for (auto& property : record) {
-    if (property.key == "_tag") {
-      return &property;
-    }
-  }
-  return nullptr;
+  const auto it = std::find_if(record.begin(), record.end(), [](const Property& p) { return p.key == "_tag"; });
+  return it == record.end() ? nullptr : &*it;
 }
 
 /// Prepends `marker` to the record's `_tag`, adding one when it has none.
@@ -60,28 +61,40 @@ void prepend_marker(PropertyRecord& record, std::string_view marker) {
   record.insert(record.begin(), Property{"_tag", std::string{marker}});
 }
 
-/// Whether some record carries a series marker.
-bool has_series_marker(std::vector<PropertyRecord>& records) {
-  return std::any_of(records.begin(), records.end(), [](PropertyRecord& record) {
-    const Property* tag = tag_of(record);
-    return tag != nullptr && tag->value.find('+') != std::string::npos;
-  });
+/// Whether the record carries a series marker.
+bool series_marked(const PropertyRecord& record) {
+  const Property* tag = tag_of(record);
+  return tag != nullptr && tag->value.find('+') != std::string::npos;
 }
 
-/// Whether the last group-open marker of `records` has no group-close
-/// marker after it.
-bool open_group(std::vector<PropertyRecord>& records) {
-  for (auto it = records.rbegin(); it != records.rend(); ++it) {
-    if (const Property* tag = tag_of(*it)) {
-      if (tag->value.find(')') != std::string::npos) {
-        return false;
-      }
-      if (tag->value.find('(') != std::string::npos) {
-        return true;
-      }
+/// The group marker of a record: a tag holding `)` closes a group (also
+/// when it opens the next one), else one holding `(` opens one.
+enum class GroupMark { none, open, close };
+
+GroupMark group_mark(const PropertyRecord& record) {
+  const Property* tag = tag_of(record);
+  if (tag == nullptr) {
+    return GroupMark::none;
+  }
+  if (tag->value.find(')') != std::string::npos) {
+    return GroupMark::close;
+  }
+  return tag->value.find('(') != std::string::npos ? GroupMark::open : GroupMark::none;
+}
+
+/// Adds `records[from..]` to the running state.
+void scan_records(const std::vector<PropertyRecord>& records, std::size_t from, ParallelMarks& marks) {
+  for (std::size_t i = from; i < records.size(); ++i) {
+    marks.series = marks.series || series_marked(records[i]);
+    if (group_mark(records[i]) != GroupMark::none) {
+      marks.last_group = i;
     }
   }
-  return false;
+}
+
+/// Whether the last group marker of `records` opens a group.
+bool open_group(const std::vector<PropertyRecord>& records, const ParallelMarks& marks) {
+  return marks.last_group != ParallelMarks::kNoRecord && group_mark(records[marks.last_group]) == GroupMark::open;
 }
 
 /// The group markers of a parallel merge (R3-7 b, approved 2026-11-28): when
@@ -89,18 +102,20 @@ bool open_group(std::vector<PropertyRecord>& records) {
 /// enclosed in a group. `(` opens a group on its first record; `)` on the
 /// next record closes it, and a group at the end of the records stays open
 /// to the end.
-void mark_parallel(Instance& into, Instance& from) {
-  const bool into_series = has_series_marker(into.properties);
-  const bool from_series = has_series_marker(from.properties);
-  if (!into_series && !from_series) {
+void mark_parallel(Instance& into, Instance& from, ParallelMarks& marks) {
+  const bool from_series = std::any_of(from.properties.begin(), from.properties.end(), series_marked);
+  if (!marks.series && !from_series) {
     return;
   }
   const Property* front = tag_of(into.properties.front());
   const bool enclosed = front != nullptr && front->value.starts_with('(');
-  if (into_series && !enclosed && !open_group(into.properties)) {
+  if (marks.series && !enclosed && !open_group(into.properties, marks)) {
     prepend_marker(into.properties.front(), "(");
+    if (marks.last_group == ParallelMarks::kNoRecord) {
+      marks.last_group = 0;
+    }
   }
-  std::string marker = open_group(into.properties) ? ")" : "";
+  std::string marker = open_group(into.properties, marks) ? ")" : "";
   if (from_series) {
     marker += "(";
   }
@@ -109,25 +124,18 @@ void mark_parallel(Instance& into, Instance& from) {
   }
 }
 
-}  // namespace
+/// R3-7 c (approved 2026-11-28): in a series merge a device without records
+/// brings a record holding only its series marker; in a parallel merge it
+/// brings {M = 1}.
+void ensure_record(Instance& instance, bool series) {
+  if (instance.properties.empty()) {
+    instance.properties.push_back(series ? PropertyRecord{} : unit_record());
+  }
+}
 
-void append_records(Instance& into, Instance& from, bool series) {
-  // R3-7 c (approved 2026-11-28): in a series merge a device without records
-  // brings a record holding only its series marker; in a parallel merge it
-  // brings {M = 1}.
-  if (into.properties.empty()) {
-    into.properties.push_back(series ? PropertyRecord{} : unit_record());
-  }
-  if (from.properties.empty()) {
-    from.properties.push_back(series ? PropertyRecord{} : unit_record());
-  }
-  if (!series) {
-    mark_parallel(into, from);
-  }
+/// Moves `from`'s records and names to the end of `into`'s.
+void move_records(Instance& into, Instance& from) {
   for (auto& record : from.properties) {
-    if (series) {
-      mark_series(record);
-    }
     into.properties.push_back(std::move(record));
   }
   from.properties.clear();
@@ -136,6 +144,30 @@ void append_records(Instance& into, Instance& from, bool series) {
     into.merged.push_back(std::move(name));
   }
   from.merged.clear();
+}
+
+}  // namespace
+
+void append_series(Instance& into, Instance& from) {
+  ensure_record(into, true);
+  ensure_record(from, true);
+  for (auto& record : from.properties) {
+    mark_series(record);
+  }
+  move_records(into, from);
+}
+
+void append_parallel(Instance& into, Instance& from, ParallelMarks& marks) {
+  ensure_record(into, false);
+  ensure_record(from, false);
+  if (!marks.ready) {
+    marks.ready = true;
+    scan_records(into.properties, 0, marks);
+  }
+  mark_parallel(into, from, marks);
+  const std::size_t appended = into.properties.size();
+  move_records(into, from);
+  scan_records(into.properties, appended, marks);
 }
 
 std::vector<std::uint32_t> net_fanout(const Cell& cell) {

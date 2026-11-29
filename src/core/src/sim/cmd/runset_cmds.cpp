@@ -478,6 +478,24 @@ Result corners_sets(Call& call, const Testbench& tb) {
   return Result::success(list_value(names));
 }
 
+/// One `-temp`, `-supply` or `-param <p>=<v>` option of `corners define`.
+diag::Status read_corner_option(CornerDefinition& c, const std::string& name, const std::string& value) {
+  if (name == "param") {
+    const auto eq = value.find('=');
+    if (eq == std::string::npos || eq == 0) {
+      return usage_of("corners");
+    }
+    c.params.emplace_back(value.substr(0, eq), value.substr(eq + 1));
+    return kDone;
+  }
+  auto v = parse_sim_number(value);
+  if (!v.ok()) {
+    return v.error();
+  }
+  (name == "temp" ? c.temperature : c.supply) = v.value();
+  return kDone;
+}
+
 /// `<var>=<word>` words, `-temp`, `-supply` and `-param <p>=<v>` of
 /// `corners define`.
 diag::Outcome<CornerDefinition> read_corner(const Args& a) {
@@ -495,19 +513,9 @@ diag::Outcome<CornerDefinition> read_corner(const Args& a) {
     c.words.emplace_back(w.substr(0, eq), w.substr(eq + 1));
   }
   for (const auto& [name, value] : opts->values) {
-    if (name == "param") {
-      const auto eq = value.find('=');
-      if (eq == std::string::npos || eq == 0) {
-        return usage_of("corners");
-      }
-      c.params.emplace_back(value.substr(0, eq), value.substr(eq + 1));
-      continue;
+    if (auto s = read_corner_option(c, name, value); !s.ok()) {
+      return s.error();
     }
-    auto v = parse_sim_number(value);
-    if (!v.ok()) {
-      return v.error();
-    }
-    (name == "temp" ? c.temperature : c.supply) = v.value();
   }
   return c;
 }
@@ -814,37 +822,45 @@ Result run_corner_set(Call& call, const Testbench& tb, bool wait) {
   return Result::success(list_value(ids));
 }
 
+/// `sweep list`: one `<variable> <mode> <levels>` row per dimension.
+Result sweep_list(Call& call) {
+  auto tb = call.require_testbench();
+  if (!tb.ok()) {
+    return Call::fail(tb.error());
+  }
+  std::vector<std::string> rows;
+  for (const SweepDefinition& s : extras_of(*tb.value()).sweeps) {
+    auto levels = sweep_levels(s, kMaxRunSetPoints);
+    rows.push_back(s.variable + " " + sweep_mode_name(s.mode) + " " +
+                   std::to_string(levels.ok() ? levels.value().size() : 0));
+  }
+  return Result::success(list_value(rows));
+}
+
+/// `sweep delete <var>` (`var` set) and `sweep clear` (no `var`).
+Result sweep_remove(Call& call, std::optional<std::string> var) {
+  return call.edit([&](Testbench&, TestbenchExtras& e) -> diag::Status {
+    if (!var) {
+      e.sweeps.clear();
+      return kDone;
+    }
+    const auto n = std::erase_if(e.sweeps, [&](const SweepDefinition& s) { return same_name(s.variable, *var); });
+    return n != 0 ? kDone : diag::make("SIM-RUNSET-004", "Sweep " + *var + " is not a dimension");
+  });
+}
+
 Result sweep_cmd(Call& call) {
   const Args& a = call.args;
   const auto k = a.empty() ? std::nullopt : Call::keyword(a[0], {"add", "delete", "clear", "list"});
   if (!k || (*k == 1 && a.size() != 2) || (*k >= 2 && a.size() != 1)) {
     return call.usage();
   }
-  if (*k == 0) {
-    return sweep_add(call);
+  switch (*k) {
+    case 0: return sweep_add(call);
+    case 1: return sweep_remove(call, a[1]);
+    case 2: return sweep_remove(call, std::nullopt);
+    default: return sweep_list(call);
   }
-  if (*k == 3) {
-    auto tb = call.require_testbench();
-    if (!tb.ok()) {
-      return Call::fail(tb.error());
-    }
-    std::vector<std::string> rows;
-    for (const SweepDefinition& s : extras_of(*tb.value()).sweeps) {
-      auto levels = sweep_levels(s, kMaxRunSetPoints);
-      rows.push_back(s.variable + " " + sweep_mode_name(s.mode) + " " +
-                     std::to_string(levels.ok() ? levels.value().size() : 0));
-    }
-    return Result::success(list_value(rows));
-  }
-  const std::string var = *k == 1 ? a[1] : std::string{};
-  return call.edit([&](Testbench&, TestbenchExtras& e) -> diag::Status {
-    if (*k == 2) {
-      e.sweeps.clear();
-      return kDone;
-    }
-    const auto n = std::erase_if(e.sweeps, [&](const SweepDefinition& s) { return same_name(s.variable, var); });
-    return n != 0 ? kDone : diag::make("SIM-RUNSET-004", "Sweep " + var + " is not a dimension");
-  });
 }
 
 Result doe_cmd(Call& call) {

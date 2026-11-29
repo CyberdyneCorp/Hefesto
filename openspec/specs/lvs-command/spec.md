@@ -147,6 +147,8 @@ Only one LVS run at a time SHALL be in progress per document (R3-11):
 - **GUI.** Starting LVS from the GUI while a run is in progress SHALL ask the user to confirm replacing it. On confirmation the running run SHALL be cancelled (it ends `cancelled`) and the new run SHALL start through the GUI's non-blocking entry. When the user declines, nothing SHALL change.
 
 Runs are never queued.
+
+Interim (M9 round 4): an `lvs` typed in the desktop Console panel while a run is in progress is not yet offered the replace confirmation. The Console holds every line typed during a GUI job, as it does behind a running script, so the line waits and runs as a new run once the running run has ended. This deviation ends when the Console panel routes `lvs` lines through the replace confirmation (open item for the Console panel's owner, SHELL/M8); the command bar already does.
 Compatibility: native
 (Hefesto decision: docs/decisions/product.md#P-5)
 

@@ -76,6 +76,22 @@ std::string section_word(const CornerTable& table, std::string_view corner) {
   return {};
 }
 
+/// The `.include` / `.lib` lines of `family` under the store folder `base`;
+/// empty when one of its model files is missing there.
+std::vector<std::string> root_model_lines(platform::FileSystem& files, const Family& family,
+                                          const std::filesystem::path& base, const std::string& word) {
+  std::vector<std::string> lines;
+  for (const ModelFile& f : family.files) {
+    const std::filesystem::path file = base / f.path;
+    if (!files.exists(file)) {
+      return {};
+    }
+    lines.push_back((f.include ? ".include \"" : ".lib \"") + file.generic_string() + "\"" +
+                    (f.include ? std::string{} : " " + word));
+  }
+  return lines;
+}
+
 }  // namespace
 
 std::vector<std::string> descriptor_model_lines(platform::FileSystem& files, std::string_view pdk,
@@ -88,17 +104,7 @@ std::vector<std::string> descriptor_model_lines(platform::FileSystem& files, std
   }
   const std::string word = section_word(table.value(), corner);
   for (const std::string& root : roots) {
-    const std::filesystem::path base = std::filesystem::path{root} / family->variant;
-    std::vector<std::string> lines;
-    for (const ModelFile& f : family->files) {
-      const std::filesystem::path file = base / f.path;
-      if (!files.exists(file)) {
-        lines.clear();
-        break;
-      }
-      lines.push_back((f.include ? ".include \"" : ".lib \"") + file.generic_string() + "\"" +
-                      (f.include ? std::string{} : " " + word));
-    }
+    auto lines = root_model_lines(files, *family, std::filesystem::path{root} / family->variant, word);
     if (!lines.empty()) {
       store = root;
       return lines;

@@ -307,6 +307,12 @@ void MainWindow::build_top_bar() {
     chips.widgets.push_back(widget.get());
     widget->set_role(ui::Role::text);
     widget->set_accessible_name(lvs_link_->chip().label());
+    // The accessible name follows the chip after each post-command update:
+    // a run ends inside its `lvs` command, and an edit makes it stale.
+    hefesto::ui::state(ctx_.editor())
+        .update_handlers.emplace_back([this, chip_widget = widget.get()](editor::EditorState&) {
+          chip_widget->set_accessible_name(lvs_link_->chip().label());
+        });
     widget->set_tooltip("LVS status of the shown layout (the lvs command); stale after an edit");
     row.add_centered(*widget);
     painted_.push_back(std::move(widget));

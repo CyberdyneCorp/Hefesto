@@ -11,6 +11,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <atomic>
+#include <chrono>
 #include <string>
 #include <string_view>
 
@@ -470,6 +471,33 @@ TEST_CASE("Many parallel fingers (1M)", "[.][slow][cap:lvs-device-reduction][req
   const auto summary = lvs::reduce(db, cell, {});
   CHECK(summary.parallel_merged == 999'999);
   CHECK(lvs::class_counts(db, cell).at(0).multiplicity == 1'000'000);
+}
+
+// Regression (M9 R4 fix pass): every parallel append rescanned all the
+// survivor's records for a series marker and for an open group, so a group
+// of N devices cost N squared record scans (200 000 fingers: about 2e10 tag
+// lookups), with or without markers. The survivor's running marks make it
+// linear.
+TEST_CASE("Parallel merging is linear in the group size", "[cap:lvs-device-reduction][req:Reduction cost]") {
+  for (const bool marked : {false, true}) {
+    INFO("series markers: " << marked);
+    lvs::NetlistDb db;
+    const auto cell = fingers(db, 200'000);
+    for (auto& instance : db.cells.at(cell).instances) {
+      lvs::PropertyRecord record{lvs::Property{"W", "1"}};
+      if (marked) {
+        record.insert(record.begin(), lvs::Property{"_tag", "+"});
+      }
+      instance.properties.push_back(std::move(record));
+    }
+    const auto start = std::chrono::steady_clock::now();
+    const auto summary = lvs::reduce(db, cell, {});
+    const auto elapsed = std::chrono::steady_clock::now() - start;
+    CHECK(summary.parallel_merged == 199'999);
+    REQUIRE(db.cells.at(cell).instances.size() == 1);
+    CHECK(db.cells.at(cell).instances[0].properties.size() == 200'000);
+    CHECK(elapsed < std::chrono::seconds{10});
+  }
 }
 
 TEST_CASE("Reduction polls the cancel token", "[cap:lvs-device-reduction][req:Reduction cost]") {

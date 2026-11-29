@@ -278,9 +278,6 @@ bool black_boxes(RunState& state, CellId cell1, CellId cell2) {
   return false;
 }
 
-/// The log lines that open a compare attempt (the NG-* captures): an empty
-/// line, then `Cell <c> (<f>) disconnected node: <port>` for each port of
-/// either cell whose net reaches no device pin.
 /// Per net number: whether some device pin of `cell` is on the net.
 std::vector<bool> nets_in_use(const Cell& cell) {
   std::vector<bool> used(cell.nets.size() + 1, false);
@@ -294,6 +291,9 @@ std::vector<bool> nets_in_use(const Cell& cell) {
   return used;
 }
 
+/// The `Cell <c> (<f>) disconnected node: <port>` lines of one cell, for
+/// each port whose net reaches no device pin. A compare attempt opens with
+/// an empty line, then these lines for either cell (the NG-* captures).
 void log_disconnected_ports(RunState& state, const Cell& cell) {
   const auto used = nets_in_use(cell);
   for (const auto& port : cell.ports) {

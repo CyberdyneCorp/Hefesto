@@ -159,7 +159,7 @@ A testbench SHALL be saved in the project as `simulations/<testbench>/testbench.
 - extra lines and options
 - the PDK, the corner or sweep, analyses and save mode
 
-Each change made through `sim` SHALL be saved immediately and SHALL be undoable with the editor's undo as one undo step per command (capability `layout-undo`, requirement "Native undo events for Hefesto compound operations"). Testbench edits SHALL NOT change any cell. A testbench name SHALL be one safe path component (1 to 128 bytes, not `.` or `..`, with no `/`, backslash, `:`, space or control character), since it names the folder `simulations/<name>/`; any other name SHALL fail with `SIM-CMD-005` and create nothing (crafted-input limit, both modes). `sim testbench delete <name>` SHALL delete the testbench and its stored jobs, after confirmation in interactive use.
+Each change made through `sim` SHALL be saved immediately and SHALL be undoable with the editor's undo as one undo step per command (capability `layout-undo`, requirement "Native undo events for Hefesto compound operations"). Testbench edits SHALL NOT change any cell. A testbench name SHALL be one safe path component (1 to 128 bytes, not `.` or `..`, with no `/`, backslash, `:`, space or control character), since it names the folder `simulations/<name>/`; any other name SHALL fail with `SIM-CMD-005` and create nothing (crafted-input limit, both modes). A new name that equals an existing testbench's name when ASCII letters are compared without case SHALL fail with `SIM-CMD-005` (`sim testbench: testbench <existing> exists`) and create nothing, in both modes, since the two would share one folder on a case-insensitive file system (macOS, iPadOS). `sim testbench delete <name>` SHALL delete the testbench and its stored jobs, after confirmation in interactive use.
 
 Compatibility: native
 
@@ -169,6 +169,11 @@ Compatibility: native
 - **GIVEN** `sim bind A in` followed by `sim bind A clk`
 - **WHEN** the user undoes once
 - **THEN** `sim bind A` SHALL return `in`
+
+#### Scenario: Testbench names differing only in case
+- **GIVEN** a testbench `tb`
+- **WHEN** `sim testbench new TB` is run
+- **THEN** it SHALL fail with `SIM-CMD-005` and the message `sim testbench: testbench tb exists`, and `sim testbench list` SHALL still return `tb`
 
 ### Requirement: Schematic launcher calls
 A `sim` call made by a schematic launcher (capability `schematic-simulation-integration`, Requirement "Simulation launchers") SHALL run with the launcher's testbench schematic as its circuit source. It SHALL return the same values and errors as the same call typed at the console. It SHALL run in the launcher's sandbox and confirmation context. No `sim` subcommand SHALL answer with a not-implemented diagnostic.

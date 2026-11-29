@@ -348,9 +348,11 @@ TEST_CASE("id and get fail quietly with magic-compat on, as Magic's lookup makes
 // Magic's own tables resolve it; with it off the full registry decides.
 TEST_CASE("a typed abbreviation resolves as in Magic when only a Hefesto command makes it ambiguous",
           "[cap:ui-command-dispatch][req:Command name lookup]") {
-  CHECK(hefesto::ui::magic_lookup_unique("layout", "si") == "sideways");
-  CHECK(hefesto::ui::magic_lookup_unique("layout", "p").empty());
-  CHECK(hefesto::ui::magic_lookup_unique("layout", "getcell") == "getcell");
+  using hefesto::ui::MagicLookupStatus;
+  CHECK(hefesto::ui::magic_lookup("layout", "si").name == "sideways");
+  CHECK(hefesto::ui::magic_lookup("layout", "p").status == MagicLookupStatus::ambiguous);
+  CHECK(hefesto::ui::magic_lookup("layout", "getcell").name == "getcell");
+  CHECK(hefesto::ui::magic_lookup("layout", "qqq").status == MagicLookupStatus::none);
   UiSession s;
   s.registry.replace(named("sideways"), "layout");
   s.registry.replace(named("sim"), "layout");
@@ -363,4 +365,29 @@ TEST_CASE("a typed abbreviation resolves as in Magic when only a Hefesto command
   const auto ambiguous = s.run("si", cmd::Origin::gui);
   REQUIRE_FALSE(ambiguous.ok());
   CHECK(UiSession::first_error(ambiguous) == "UI-DISPATCH-001: That command abbreviation is ambiguous.");
+}
+
+// Regression (M9 R4 fix pass): the `si` resolution ran a command for a word
+// that is ambiguous in one of Magic's tables and unique in the other (`g`
+// ran `grow`, `lo` ran `logcommands`, `p` ran `pushbutton`). Magic's
+// WindSendCommand fails as soon as either table finds the word ambiguous
+// (windows/windSend.c), so with every Magic command registered these stay
+// ambiguous with magic-compat on; with it off the registry decides the same.
+TEST_CASE("a word ambiguous in either of Magic's tables stays ambiguous with magic-compat on",
+          "[cap:ui-command-dispatch][req:Command name lookup]") {
+  UiSession s;
+  for (const auto& e : hefesto::ui::magic_help_entries()) {
+    s.registry.replace(named(std::string{e.name}), std::string{e.client});
+  }
+  s.registry.replace(named("sim"), "layout");
+  for (const char* word : {"g", "lo", "p", "se", "x"}) {
+    INFO(word);
+    const auto r = s.run(word, cmd::Origin::gui);
+    REQUIRE_FALSE(r.ok());
+    CHECK(UiSession::first_error(r) == "UI-DISPATCH-001: That command abbreviation is ambiguous.");
+  }
+  CHECK(s.run("si", cmd::Origin::gui).value.to_string() == "sideways");
+  s.project.compat.magic_compat = false;
+  CHECK_FALSE(s.run("g", cmd::Origin::gui).ok());
+  CHECK_FALSE(s.run("si", cmd::Origin::gui).ok());
 }

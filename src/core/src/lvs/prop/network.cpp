@@ -325,6 +325,16 @@ void erase_first(std::string& tag, char marker) {
   }
 }
 
+/// The first record after `open` that holds a group-close marker (the size
+/// when none), scanning on from `close`; counts in `joins` the records it
+/// passes that join in series.
+std::size_t next_close(const Network& network, std::size_t open, std::size_t close, std::vector<std::size_t>& joins) {
+  for (; close < network.size() && (close <= open || network[close].tag.find(')') == std::string::npos); ++close) {
+    joins[close + 1] = joins[close] + (joins_in_series(network[close].tag) ? 1 : 0);
+  }
+  return close;
+}
+
 /// Step 1 of a round: a leading series marker joins nothing, and a group
 /// whose records no longer join in series loses its group-open marker and
 /// the group-close marker that ends it (R3-7 b).
@@ -334,19 +344,23 @@ void remove_stale_markers(Network& network) {
   }
   std::string& front = network.front().tag;
   std::erase_if(front, [](char c) { return c != '('; });
-  for (std::size_t i = 0; i < network.size(); ++i) {
+  // One forward pass: the group-close marker that ends the group opened at
+  // `i` is the first `)` after it, so `close` only moves forward, and
+  // `joins[k]` counts the records before `k` that join in series as `close`
+  // passed them (a record is passed only once it holds no `)`, and its own
+  // `(` is erased only after every group opened before it is decided).
+  const std::size_t n = network.size();
+  std::vector<std::size_t> joins(n + 1, 0);
+  std::size_t close = 0;
+  for (std::size_t i = 0; i < n; ++i) {
     if (network[i].tag.find('(') == std::string::npos) {
       continue;
     }
-    std::size_t end = i + 1;
-    bool encloses = false;
-    for (; end < network.size() && network[end].tag.find(')') == std::string::npos; ++end) {
-      encloses = encloses || joins_in_series(network[end].tag);
-    }
-    if (!encloses) {
+    close = next_close(network, i, close, joins);
+    if (joins[close] == joins[i + 1]) {
       erase_first(network[i].tag, '(');
-      if (end < network.size()) {
-        erase_first(network[end].tag, ')');
+      if (close < n) {
+        erase_first(network[close].tag, ')');
       }
     }
   }

@@ -102,20 +102,52 @@ CommandResult quiet_ambiguity(const Invocation& invocation) {
   return result;
 }
 
+// The command Magic's WindSendCommand (windows/windSend.c) runs for a typed
+// word, from its lookups in the client's and the `*window` table: none when
+// either table finds the word ambiguous or neither finds it; the one entry
+// found when only one table finds it; and, when both do, the entry the
+// two-entry `ownTable` lookup picks (an exact name beats an abbreviation;
+// still ambiguous when both are abbreviations).
+std::string_view magic_target(const std::string& client, bool window_commands, std::string_view name) {
+  using ui::MagicLookupStatus;
+  const ui::MagicLookup own = client == kWindowClient ? ui::MagicLookup{} : ui::magic_lookup(client, name);
+  const ui::MagicLookup global = window_commands ? ui::magic_lookup(kWindowClient, name) : ui::MagicLookup{};
+  if (own.status == MagicLookupStatus::ambiguous || global.status == MagicLookupStatus::ambiguous) {
+    return {};
+  }
+  if (own.status == MagicLookupStatus::found && global.status == MagicLookupStatus::found) {
+    const NameMatch m = match_name(name, {own.name, global.name});
+    if (m.status != LookupStatus::found) {
+      return {};
+    }
+    return m.index == 0 ? own.name : global.name;
+  }
+  return own.status == MagicLookupStatus::found ? own.name : global.name;
+}
+
 // magic-compat: a typed abbreviation that is ambiguous only because of a
 // command Magic does not have (`si`: Magic's `sideways`, Hefesto's `sim`)
-// resolves as Magic's own tables resolve it. A word Magic resolves in both
-// the client's and the `*window` table keeps the registry's answer.
+// resolves as Magic's own tables resolve it. A word Magic finds ambiguous in
+// either table, or in neither, keeps the registry's answer.
 CommandLookup magic_resolution(const CommandLookup& found, const CommandRegistry& registry, const std::string& word,
                                const std::string& client, bool window_commands) {
-  const std::string_view name = strip_namespace(word);
-  const std::string_view own = client == kWindowClient ? std::string_view{} : ui::magic_lookup_unique(client, name);
-  const std::string_view global = window_commands ? ui::magic_lookup_unique(kWindowClient, name) : std::string_view{};
-  if (own.empty() == global.empty()) {
+  const std::string_view target = magic_target(client, window_commands, strip_namespace(word));
+  if (target.empty()) {
     return found;
   }
-  const CommandLookup exact = registry.resolve(own.empty() ? global : own, client, window_commands, NameLookup::exact);
+  const CommandLookup exact = registry.resolve(target, client, window_commands, NameLookup::exact);
   return exact.status == LookupStatus::found ? exact : found;
+}
+
+// The registry's lookup of the invoked word, with the magic-compat
+// resolution of a word only the registry finds ambiguous.
+CommandLookup resolve_command(const CommandRegistry& registry, const std::string& word, NameLookup mode,
+                              const std::string& client, bool window_commands, bool magic_compat) {
+  const CommandLookup found = registry.resolve(word, client, window_commands, mode);
+  if (found.status == LookupStatus::ambiguous && magic_compat) {
+    return magic_resolution(found, registry, word, client, window_commands);
+  }
+  return found;
 }
 
 }  // namespace
@@ -236,10 +268,8 @@ CommandResult Dispatcher::execute(const Invocation& invocation) {
   const db::Point saved_pixel = editor_ != nullptr ? ui::state(*editor_).pointer_pixel : db::Point{};
   const bool defaulted = place_default_point();
   const std::string client = target_client();
-  CommandLookup found = registry_.resolve(invocation.name, client, window_commands_, name_lookup(invocation.origin));
-  if (found.status == LookupStatus::ambiguous && project_.compat.magic_compat) {
-    found = magic_resolution(found, registry_, invocation.name, client, window_commands_);
-  }
+  const CommandLookup found = resolve_command(registry_, invocation.name, name_lookup(invocation.origin), client,
+                                              window_commands_, project_.compat.magic_compat);
   if (found.status == LookupStatus::found || registry_.find(strip_namespace(invocation.name)) != nullptr) {
     print_command(invocation);
   }

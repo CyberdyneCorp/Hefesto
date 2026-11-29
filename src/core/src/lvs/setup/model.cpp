@@ -181,10 +181,10 @@ cmd::CommandResult model_command(Runtime& runtime, const Words& words) {
   }
   if (words.size() == 1) {
     const Cell& cell = cells.value().targets.front().get();
-    if (cell.flags.placeholder && cell.device_class == DeviceClass::module && !runtime.state().auto_blackbox) {
+    if (cell.flags.placeholder && cell.device_class == DeviceClass::module) {
       // R3-10 g (approved 2026-11-28; NG-SET-11): a placeholder for an
-      // undefined subcircuit call reports class subcircuit (with automatic
-      // black-boxing on it stays `blackbox`).
+      // undefined subcircuit call reports class subcircuit, whether or not
+      // automatic black-boxing is on.
       return cmd::CommandResult::success("subcircuit");
     }
     return cmd::CommandResult::success(std::string{query_name(cell.device_class, runtime.state().auto_blackbox)});

@@ -50,8 +50,12 @@ Result testbench_new(Call& call, const std::string& name) {
     return Call::fail(cmd_codes::kTestbench, "sim testbench: bad testbench name \"" + name + "\"");
   }
   std::vector<Testbench> next = call.session.testbenches;
-  if (std::any_of(next.begin(), next.end(), [&](const Testbench& t) { return t.name == name; })) {
-    return Call::fail(cmd_codes::kTestbench, "sim testbench: testbench " + name + " exists");
+  // A name that differs from an existing one only in letter case would
+  // share its folder on a case-insensitive file system (macOS, iPadOS).
+  const auto taken =
+      std::find_if(next.begin(), next.end(), [&](const Testbench& t) { return same_name(t.name, name); });
+  if (taken != next.end()) {
+    return Call::fail(cmd_codes::kTestbench, "sim testbench: testbench " + taken->name + " exists");
   }
   for (Testbench& t : next) {
     TestbenchExtras e = extras_of(t);
@@ -376,6 +380,20 @@ std::vector<std::string> source_names(const Testbench& tb) {
 
 // --- corner ---
 
+/// SIM-RUNSET-007 for the first section the PDK's corner table does not
+/// have (no table: every section is accepted).
+diag::Status check_sections(const std::optional<CornerTable>& table, const std::vector<std::string>& sections) {
+  if (!table) {
+    return kDone;
+  }
+  for (const std::string& c : sections) {
+    if (table->corner(c) == nullptr) {
+      return diag::make("SIM-RUNSET-007", "sim corner: unknown corner " + c);
+    }
+  }
+  return kDone;
+}
+
 Result corner_sweep(Call& call) {
   const auto opts = parse_options(call.args, 1, {"temp", "supply"}, {});
   if (!opts || opts->positional.size() != 1 || opts->get("temp") == nullptr) {
@@ -388,11 +406,8 @@ Result corner_sweep(Call& call) {
     return Call::fail(!sections.ok() ? sections.error() : !temps.ok() ? temps.error() : supplies.error());
   }
   return call.edit([&](Testbench& tb, TestbenchExtras& e) -> diag::Status {
-    const auto table = corner_table(tb);
-    for (const std::string& c : sections.value()) {
-      if (table && table->corner(c) == nullptr) {
-        return diag::make("SIM-RUNSET-007", "sim corner: unknown corner " + c);
-      }
+    if (auto known = check_sections(corner_table(tb), sections.value()); !known.ok()) {
+      return known;
     }
     auto& sets = e.user_corners.sets;
     std::erase_if(sets, [](const CornerSetDefinition& s) { return s.name == kSweepCornerSet; });

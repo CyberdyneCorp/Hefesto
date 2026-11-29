@@ -249,23 +249,41 @@ cmd::Value list_value(const std::vector<std::string>& items) {
   return cmd::Value{std::move(list)};
 }
 
+namespace {
+
+bool list_space(char c) noexcept {
+  return c == ' ' || c == '\t' || c == '\n';
+}
+
+/// The number of items split_list makes of `word`: with commas, one more
+/// than the commas; with spaces, the runs of other characters (indentation
+/// and repeated separators make no item).
+std::size_t list_items(std::string_view word, bool spaces) noexcept {
+  if (!spaces) {
+    return static_cast<std::size_t>(std::count(word.begin(), word.end(), ',')) + 1;
+  }
+  std::size_t items = 0;
+  bool in_item = false;
+  for (const char c : word) {
+    const bool item = !list_space(c);
+    items += (item && !in_item) ? 1U : 0U;
+    in_item = item;
+  }
+  return items;
+}
+
+}  // namespace
+
 diag::Outcome<std::vector<std::string>> split_list(std::string_view word) {
   const bool spaces = word.find_first_of(" \t\n") != std::string_view::npos;
-  const char sep = spaces ? ' ' : ',';
   // Count before splitting, so a crafted list allocates nothing (SIM-CMD-010).
-  std::size_t items = 1;
-  for (const char c : word) {
-    items += (c == sep || (spaces && (c == '\t' || c == '\n'))) ? 1U : 0U;
-    if (items > kMaxListItems) {
-      return diag::make(cmd_codes::kListLimit,
-                        "sim: list has more than " + std::to_string(kMaxListItems) + " items");
-    }
+  if (list_items(word, spaces) > kMaxListItems) {
+    return diag::make(cmd_codes::kListLimit, "sim: list has more than " + std::to_string(kMaxListItems) + " items");
   }
   std::vector<std::string> out;
   std::string current;
   for (const char c : word) {
-    const bool split = spaces ? (c == ' ' || c == '\t' || c == '\n') : c == ',';
-    if (!split) {
+    if (spaces ? !list_space(c) : c != ',') {
       current += c;
       continue;
     }

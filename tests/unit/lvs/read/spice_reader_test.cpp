@@ -312,22 +312,22 @@ TEST_CASE("the wrong-port-count message names the card's device kind",
     std::string kind;
   };
   const std::vector<Card> cards{
-      {"Q1 c b e x", "x", "BJT"},
-      {"D1 a k x", "x", "diode"},
-      {"C1 a b 1p x", "x", "capacitor"},
-      {"R1 a b 1k x", "x", "resistor"},
-      {"L1 a b 1n x", "x", "inductor"},
-      {"T1 a b c d x", "x", "transmission line"},
-      {"V1 a b 1", "vsrc", "voltage source"},
-      {"I1 a b 1m", "isrc", "current source"},
-      {"E1 a b c d 2", "vcvs", "controlled voltage source"},
+      {"Q1 c b e x", "x", "a BJT"},
+      {"D1 a k x", "x", "a diode"},
+      {"C1 a b 1p x", "x", "a capacitor"},
+      {"R1 a b 1k x", "x", "a resistor"},
+      {"L1 a b 1n x", "x", "an inductor"},  // regression (M9 R4 fix pass): was "for a inductor."
+      {"T1 a b c d x", "x", "a transmission line"},
+      {"V1 a b 1", "vsrc", "a voltage source"},
+      {"I1 a b 1m", "isrc", "a current source"},
+      {"E1 a b c d 2", "vcvs", "a controlled voltage source"},
   };
   for (const auto& [card, model, kind] : cards) {
     Reading r;
     REQUIRE(r.read(".subckt " + model + " p q r s t\n.ends\n" + card + "\n").ok());
     const auto texts = r.texts(codes::kBadlyFormed);
     REQUIRE_FALSE(texts.empty());
-    CHECK(texts.front() == "Device \"" + model + "\" has wrong number of ports for a " + kind + ".");
+    CHECK(texts.front() == "Device \"" + model + "\" has wrong number of ports for " + kind + ".");
   }
 }
 
@@ -382,13 +382,27 @@ TEST_CASE("placeholder for a PDK device", "[cap:lvs-netlist-input][req:SPICE sub
   CHECK(placeholder.flags.placeholder);
   CHECK(placeholder.device_class == lvs::DeviceClass::module);
   CHECK(port_names(placeholder) == Names{"1", "2", "3", "4"});
-  // R3-10 g (approved 2026-11-28; NG-PDK-01): the call's parameters.
-  CHECK(placeholder.properties == std::vector<lvs::PropertyDef>{{"w", lvs::PropertyType::string, 0.0, "1"},
-                                                                {"l", lvs::PropertyType::string, 0.0, "0.15"}});
+  // R3-10 g (approved 2026-11-28; NG-PDK-01): M, then the call's parameters
+  // as string properties without a default.
+  CHECK(placeholder.properties == std::vector<lvs::PropertyDef>{{"M", lvs::PropertyType::integer, 0.0, "1"},
+                                                                {"w", lvs::PropertyType::string, 0.0, ""},
+                                                                {"l", lvs::PropertyType::string, 0.0, ""}});
   const auto& xm1 = instance(r.cell("in.spice"), "sky130_fd_pr__nfet_01v8:M1");
   CHECK(property(xm1, "w") == "1");
   CHECK(r.texts(codes::kUndefinedCell) ==
         Names{"Call to undefined subcircuit sky130_fd_pr__nfet_01v8", "Creating placeholder cell definition."});
+}
+
+// Regression (M9 R4 fix pass): only the call that created a placeholder
+// added its parameters, so a later call's new keys were no properties of
+// interest; and the placeholder lost `M`.
+TEST_CASE("every call to a placeholder adds its new parameters",
+          "[cap:lvs-netlist-input][req:SPICE subcircuit calls and placeholders]") {
+  Reading r;
+  REQUIRE(r.read("X1 a b dev w=1\nX2 a b dev W=2 nf=2 m=1\n").ok());
+  CHECK(r.cell("dev").properties == std::vector<lvs::PropertyDef>{{"M", lvs::PropertyType::integer, 0.0, "1"},
+                                                                  {"w", lvs::PropertyType::string, 0.0, ""},
+                                                                  {"nf", lvs::PropertyType::string, 0.0, ""}});
 }
 
 TEST_CASE("instance name already prefixed", "[cap:lvs-netlist-input][req:SPICE subcircuit calls and placeholders]") {

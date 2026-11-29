@@ -10,6 +10,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <chrono>
 #include <cmath>
 #include <initializer_list>
 #include <string>
@@ -358,6 +359,23 @@ TEST_CASE("Group markers that enclose no series records are removed",
   const Check check{fet({def("W", lvs::PropertyType::real, 0.01)})};
   const auto grouped = device("M1", {{{"_tag", "("}, {"W", "1"}}, {{"_tag", ")"}, {"W", "1"}}});
   CHECK(check.run(grouped, device("M2", {{{"W", "1"}, {"M", "2"}}})).outcome == lvs::PropertyOutcome::match);
+}
+
+// Regression (M9 R4 fix pass): removing stale group markers scanned forward
+// from every group-open marker to the next group-close marker, so a network
+// of N records each opening a group cost N squared steps per round. One
+// forward pass now decides every group.
+TEST_CASE("Stale group markers are removed in one pass",
+          "[cap:lvs-property-matching][req:Series/parallel network reconciliation]") {
+  const Check check{fet({def("W", lvs::PropertyType::real, 0.01)})};
+  lvs::Instance grouped = device("M1", {});
+  for (int i = 0; i < 100'000; ++i) {
+    grouped.properties.push_back(lvs::PropertyRecord{lvs::Property{"_tag", "("}, lvs::Property{"W", "1"}});
+  }
+  const auto wide = device("M2", {{{"W", "1"}, {"M", "100000"}}});
+  const auto start = std::chrono::steady_clock::now();
+  CHECK(check.run(grouped, wide).outcome == lvs::PropertyOutcome::match);
+  CHECK(std::chrono::steady_clock::now() - start < std::chrono::seconds{10});
 }
 
 TEST_CASE("Series records merge by S", "[cap:lvs-property-matching][req:Series/parallel network reconciliation]") {

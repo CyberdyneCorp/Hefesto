@@ -142,6 +142,24 @@ TEST_CASE("Unsafe testbench names are refused in both compat modes",
   }
 }
 
+// Regression (M9 R4 fix pass): `TB` and `tb` were two testbenches sharing
+// simulations/tb/testbench.json on a case-insensitive file system (macOS,
+// iPadOS), so saving one overwrote the other and deleting one removed the
+// other's file.
+TEST_CASE("A testbench name equal to another but for letter case is refused in both compat modes",
+          "[cap:simulation-command][req:Testbench persistence]") {
+  for (const bool compat : {true, false}) {
+    Console c;
+    c.project.compat.magic_compat = compat;
+    c.ok({"testbench", "new", "tb"});
+    CHECK(c.code({"testbench", "new", "TB"}) == codes::kTestbench);
+    CHECK(c.error({"testbench", "new", "Tb"}) == "sim testbench: testbench tb exists");
+    CHECK(c.ok({"testbench", "list"}) == "tb");
+    c.ok({"testbench", "new", "tb2"});
+    CHECK(c.ok({"testbench", "list"}) == "tb tb2");
+  }
+}
+
 // --- Numeric argument syntax ---
 
 TEST_CASE("SPICE suffixes", "[cap:simulation-command][req:Numeric argument syntax]") {
@@ -194,6 +212,21 @@ TEST_CASE("Numbers and lists above the input limits are refused in both compat m
     c.ok({"pdk", "sky130A"});
     CHECK(c.code({"corner", "sweep", "tt", "-temp", list}) == codes::kListLimit);
   }
+}
+
+// Regression (M9 R4 fix pass): the item count before splitting counted
+// every space, tab and newline as a separator, so a short list with long
+// indentation hit the list limit.
+TEST_CASE("Indentation in a space-separated list makes no items",
+          "[cap:simulation-command][req:Numeric argument syntax]") {
+  const std::string indent(sim::kMaxListItems + 10, ' ');
+  CHECK(sim::parse_sim_list(indent + "-40\n" + indent + "27\t\t125" + indent).value() ==
+        std::vector<double>{-40, 27, 125});
+  std::string many = "1";
+  for (std::size_t i = 0; i < sim::kMaxListItems; ++i) {
+    many += "  1";
+  }
+  CHECK(sim::parse_sim_list(many).error().code == codes::kListLimit);
 }
 
 // --- Return values and errors in scripts ---
