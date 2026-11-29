@@ -863,7 +863,8 @@ TEST_CASE("a headless run copies a generator's stderr as written with xschem-com
   write_file(dir.path() / "top.sch",
              "v {xschem version=3.4.8RC file_version=1.3}\nG {}\nK {}\nV {}\nS {}\nE {}\n"
              "C {gen.tcl(1)} 0 0 0 0 {name=x1}\n");
-  const std::string script = "schematic open {" + (dir.path() / "top.sch").string() + "}\n";
+  // The netlist run resolves the symbol, which runs the generator.
+  const std::string script = "schematic open {" + (dir.path() / "top.sch").string() + "}\ncatch {schematic netlist}\n";
   const std::string project = "--project=" + dir.str();
   const Run on = run_cli({"--no-log", project, "-c", script});
   INFO(on.out << on.err);
