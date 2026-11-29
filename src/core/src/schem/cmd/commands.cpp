@@ -11,6 +11,7 @@
 #include "hefesto/schem/cmd/commands.hpp"
 
 #include <algorithm>
+#include <array>
 #include <string>
 #include <vector>
 
@@ -51,7 +52,26 @@ cmd::CommandResult run_option(cmd::CommandContext& ctx, const cmd::Invocation& i
     const std::span<const std::string> args(inv.args.begin() + 1, inv.args.end());
     return handler(ctx, editor.schem, args);
   }
-  return fail(not_implemented("schematic " + std::string{option.name}));
+  // simulate, annotate and probe need the M9 simulator (schematic-command
+  // "Subcommand table", paragraph "Options that need the simulator").
+  static constexpr std::array<std::string_view, 3> kNeedSimulator{"simulate", "annotate", "probe"};
+  const bool m9 = std::ranges::find(kNeedSimulator, option.name) != kNeedSimulator.end();
+  return fail(not_implemented("schematic " + std::string{option.name} + (m9 ? " (M9)" : "")));
+}
+
+// With xschem-compat ON and no editor attached, what a symbol generator
+// writes on stderr goes to the process's stderr as written (schematic-symbols-
+// and-libraries "Symbol generators", paragraph "Standard error"); otherwise
+// the symbol cache reports it as SCHEM-LIB-013 warnings.
+void route_generator_stderr(cmd::CommandContext& ctx, Session& session) {
+  cmd::ScriptSession* script = &ctx.session();
+  if (!ctx.project().compat.xschem_compat || ctx.editor_attached() || !script->write_stderr) {
+    session.symbols.set_generator_stderr(nullptr);
+    return;
+  }
+  session.symbols.set_generator_stderr([script](std::string_view text) {
+    if (script->write_stderr) script->write_stderr(text);
+  });
 }
 
 cmd::CommandResult schematic(cmd::CommandContext& ctx, const cmd::Invocation& inv) {
@@ -61,6 +81,7 @@ cmd::CommandResult schematic(cmd::CommandContext& ctx, const cmd::Invocation& in
   session.compat = &ctx.project().compat;
   session.files = &ctx.services().files;
   session.script = &ctx.session();
+  route_generator_stderr(ctx, session);
   if (const script::Interpreter* interp = editor.value()->script.interp.get()) {
     (void)follow_script_library_path(*interp, session, ctx.services().files);
   }
@@ -100,6 +121,7 @@ OptionHandler cmd_handler(std::string_view option) {
   };
   static constexpr Entry kHandlers[] = {
       {"check", option_check},     {"close", option_close},
+      {"export", option_export},
       {"getprop", option_getprop}, {"help", option_help},
       {"instances", option_instances}, {"netlist", option_netlist},
       {"new", option_new},         {"open", option_open},

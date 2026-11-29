@@ -15,7 +15,12 @@
 //   - Reset table and Load file… issue the model's commands.
 // Every change is a `macro` / `imacro` command run through run_line, so it is
 // logged and replayable. Raven has no modal sheet for custom content; the
-// sheet is a card over the canvas that holds the keyboard while open.
+// sheet is a card that holds the keyboard while open.
+// M8 round 9 (SHELL, openspec/changes/m8-schematic design D3 row): the card
+// lies over the whole window (window_root_), not the layout canvas, so it
+// shows over the Schematic tab too and its list keeps its height on the
+// 1024 px macOS screen (key_sheet_layout); opened from the Schematic tab it
+// shows the `schematic` table first (key_sheet_tables).
 //
 // Owner: CARRY (openspec/changes/m4-scripting/design.md D2).
 
@@ -23,15 +28,13 @@
 
 #include "hefesto/editor/editor_state.hpp"
 #include "hefesto/shell/key_bindings_sheet.hpp"
+#include "hefesto/shell/schematic_bindings.hpp"
 #include "hefesto/ui/tools.hpp"
 #include "main_window.hpp"
 
 namespace hefesto::shell {
 
 namespace {
-
-constexpr float kSheetWidth = 640.0F;
-constexpr float kSheetHeight = 460.0F;
 
 #if defined(__APPLE__)
 constexpr bool kMacos = true;
@@ -68,6 +71,7 @@ void MainWindow::build_key_sheet() {
   key_list_->add_column("Command", 300.0F, 1.0F, false);
   key_list_->add_column("", 70.0F, 0.0F, false);
   key_list_->on_activate([this](int row) { edit_key_row(row); });
+  key_list_->set_min_size(-1.0F, kKeySheetMinList);  // never collapsed by a short window (M8 round 9)
   key_box_.add(*key_list_, 1.0F);
   ui::Box rows = ui::Box::horizontal();
   rows.set_spacing(8.0F);
@@ -119,19 +123,18 @@ void MainWindow::build_key_sheet() {
   key_box_.add(warning);
   inner.set_child(key_box_);
   key_card_->set_child(inner);
-  key_card_->set_size(kSheetWidth, kSheetHeight);
+  key_card_->set_size(kKeySheetWidth, kKeySheetHeight);
   key_card_->set_accessible_name("Key bindings sheet");
-  canvas_->add_overlay(*key_card_);
-  key_card_->set_visible(false);
+  key_card_->set_visible(false);  // over the window from the first open_key_sheet
   key_sheet_.emplace("layout");
 }
 
 void MainWindow::open_key_sheet() {
-  // The current tool's table first: it answers the canvas's keys and buttons.
-  std::vector<KeyBindingTable> tables = key_binding_tables(ctx_.editor().macros);
+  // The current tool's table first: it answers the canvas's keys and buttons
+  // (the `schematic` table while the Schematic tab is shown).
   const hefesto::ui::Tool* tool = ctx_.editor().tools.current();
-  const std::string current = tool != nullptr ? tool->name : std::string("box");
-  std::stable_partition(tables.begin(), tables.end(), [&current](const KeyBindingTable& t) { return t.name == current; });
+  const std::vector<KeyBindingTable> tables =
+      key_sheet_tables(ctx_.editor().macros, schematic_tab_, tool != nullptr ? tool->name : std::string("box"));
   key_tables_.clear();
   std::vector<std::string> labels;
   for (const KeyBindingTable& t : tables) {
@@ -156,8 +159,14 @@ void MainWindow::open_key_sheet() {
   }
   key_table_choice_->set_selected(0);
   select_key_table(key_tables_.front());
-  const ui::Rect area = canvas_->widget().rect();
-  key_card_->place_top_right(std::max(0.0F, (area.width - kSheetWidth) / 2.0F), 32.0F);
+  if (!key_card_hosted_) {  // after build_drop_band put root_ in window_root_: drawn over it
+    window_root_.add(*key_card_);
+    key_card_hosted_ = true;
+  }
+  const ui::Rect area = window_root_.rect();
+  const KeySheetLayout layout = key_sheet_layout(area.width, area.height);
+  key_card_->set_size(layout.width, layout.height);
+  key_card_->place_top_right(layout.right, layout.top);
   key_card_->set_visible(true);
   key_list_->focus();
 }

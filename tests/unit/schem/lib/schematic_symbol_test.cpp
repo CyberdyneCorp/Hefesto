@@ -25,6 +25,7 @@
 #include "hefesto/schem/file/transform.hpp"
 #include "hefesto/schem/lib/schematic_symbol.hpp"
 #include "hefesto/schem/lib/symbol_cache.hpp"
+#include "sanitizers.hpp"
 
 namespace schem = hefesto::schem;
 namespace diag = hefesto::diag;
@@ -447,7 +448,23 @@ TEST_CASE("placed graphics follow FORMAT's orientation transform",
 // Regression: ordering the generated pins like the sibling .sym searched
 // every generated pin for each sibling pin, O(pins^2) on counts taken from
 // hostile files. Pins are now bucketed by name; duplicates keep their order.
+// The wall-clock bound is 10 s; under a sanitizer, which slows the run
+// several times (11.45 s under ThreadSanitizer in CI run 46219518648), 60 s.
+// The quadratic version takes far longer than either.
+#if defined(__SANITIZE_THREAD__) || defined(__SANITIZE_ADDRESS__)
+constexpr std::chrono::seconds kManyPinsBound{60};
+#elif defined(__has_feature)
+#if __has_feature(thread_sanitizer) || __has_feature(address_sanitizer)
+constexpr std::chrono::seconds kManyPinsBound{60};
+#else
+constexpr std::chrono::seconds kManyPinsBound{10};
+#endif
+#else
+constexpr std::chrono::seconds kManyPinsBound{10};
+#endif
+
 TEST_CASE("a .sym with many pins orders the generated pins in near-linear time", kSchematicSymbol) {
+  HEFESTO_SKIP_UNDER_TSAN();
   const Library library;
   constexpr int kPins = 100000;  // quadratic: about 5 x 10^9 name comparisons
   schem::Document sch;
@@ -462,7 +479,7 @@ TEST_CASE("a .sym with many pins orders the generated pins in near-linear time",
   const auto start = std::chrono::steady_clock::now();
   const schem::Symbol symbol = schem::schematic_symbol("big.sch", "/lib/big.sch", sch, library.resolver(), &sibling);
   const auto elapsed = std::chrono::steady_clock::now() - start;
-  CHECK(elapsed < std::chrono::seconds{10});
+  CHECK(elapsed < kManyPinsBound);
   REQUIRE(symbol.pins.size() == kPins + 1);
   CHECK(symbol.pins.front().name == "N" + std::to_string(kPins - 1));
   CHECK(symbol.pins[kPins - 1].name == "N0");

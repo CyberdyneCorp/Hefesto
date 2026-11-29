@@ -13,6 +13,7 @@ add_library(hefesto_render_vk STATIC
   src/headless.cpp
   src/layout_scene.cpp
   src/mesh3d_overlay.cpp
+  src/mesh3d_overlay_passes.cpp
   src/mesh3d_pipelines.cpp
   src/mesh3d_renderer.cpp
   src/mesh3d_shading.cpp

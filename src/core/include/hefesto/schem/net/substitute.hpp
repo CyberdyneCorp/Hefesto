@@ -27,7 +27,9 @@
 #include <vector>
 
 #include "hefesto/diag/diagnostic.hpp"
+#include "hefesto/schem/file/document.hpp"
 #include "hefesto/schem/file/properties.hpp"
+#include "hefesto/schem/lib/generator.hpp"
 #include "hefesto/schem/net/bus.hpp"
 #include "hefesto/schem/tcl/tcl_bridge.hpp"
 
@@ -89,6 +91,13 @@ struct ElementPin {
   const PropertySource* attributes = nullptr;  // the pin box's attributes
 };
 
+/// "Included subcircuit pin order": the ports of the `.subckt` line that a
+/// `spice_sym_def` gives for the instance's cell, lower case, in order.
+struct IncludedPorts {
+  std::string cell;
+  std::vector<std::string> ports;
+};
+
 struct ElementContext {
   const PropertySource* instance = nullptr;  // required
   const PropertySource* symbol = nullptr;    // the symbol property (K record)
@@ -108,6 +117,9 @@ struct ElementContext {
   std::string schname;      // current schematic file name with extension
   std::string topschname;   // @topschname text
   TclContext tcl;           // `path` and `sch_basename` for tcleval
+  /// When set, `@pinlist` writes the pin bits in this port order if every
+  /// port names one, else in pin order with a SCHEM-NET-022 warning.
+  std::optional<IncludedPorts> included;
 };
 
 struct ElementOptions {
@@ -153,6 +165,27 @@ struct ElementText {
 /// Builds the element text of one instance.
 [[nodiscard]] ElementText build_element(const ElementContext& context, const ElementOptions& options,
                                         ElementRunState& state);
+
+/// The reference an instance's symbol is looked up by. With `substitute`
+/// (Q-SCHEM-73 option (a), proposed; lib/generator.hpp
+/// kSubstituteGeneratorTokens) a generator reference `name(args)` has the
+/// instance's `@`/`%` tokens replaced by the instance's values: a token ends
+/// before a blank, `;`, `(`, `)`, `,`, `@`, `%` or a backslash; a backslash
+/// escapes the next character and is removed; an undefined token gives
+/// nothing (`tier.tcl(@lab\)` with `lab=VDD` gives `tier.tcl(VDD)`,
+/// `res.tcl(@value)` with `value=100` gives `res.tcl(100)`).
+/// Otherwise, and for any other reference, `reference` as written.
+[[nodiscard]] std::string symbol_lookup_reference(std::string_view reference, const PropertySource& instance,
+                                                  bool substitute);
+
+/// The reference the symbol of `instance` is looked up by, used at every
+/// per-instance resolve site (netlister, canvas, SVG export, `xschem`
+/// commands, editing) so that all of them agree: symbol_lookup_reference
+/// with the instance's own properties. `substitute` defaults to
+/// kSubstituteGeneratorTokens (Q-SCHEM-73, proposed: false keeps approved
+/// Q-SCHEM-54 and returns `instance.symbol` as written).
+[[nodiscard]] std::string instance_lookup_reference(const InstanceRecord& instance,
+                                                    bool substitute = kSubstituteGeneratorTokens);
 
 /// `@symname` of a symbol reference: without directory and extension, each
 /// run of space, `.`, `(`, `)` and `,` replaced by `_`, a trailing `_`

@@ -127,6 +127,31 @@ TEST_CASE("Truncated binary", "[cap:simulation-analyses-and-results][req:Raw fil
   CHECK(plots.error().text == "result.raw: binary data ends after point 60 of 100");
 }
 
+// Regression (fuzz_sim_raw crash 9eae3f21): a CR between the fields of a
+// variable line was read as the variable's type; the writer put that type
+// last on its line, where a reader drops a CR before the LF, so the written
+// file had a variable line of two fields and did not read back.
+TEST_CASE("A carriage return separates the fields of a variable line",
+          "[cap:simulation-analyses-and-results][req:Raw file format]") {
+  const std::string text =
+      "Title: t\nPlotname: p\nFlags: real\nNo. Variables: 2\nNo. Points: 1\nVariables:\n"
+      "\t0\tv(in)\t\r\tvoltage\n\t1\tv(out)\r\r\tvoltage\r\nValues:\n 0\t1\n\t2\n";
+  const auto plots = sim::parse_raw(text, "cr.raw");
+  REQUIRE(plots.ok());
+  const sim::Plot& plot = plots.value()[0];
+  REQUIRE(plot.vectors.size() == 2);
+  CHECK(plot.vectors[0].name == "v(in)");
+  CHECK(plot.vectors[0].type == "voltage");
+  CHECK(plot.vectors[1].name == "v(out)");
+  CHECK(plot.vectors[1].type == "voltage");
+  const auto written = sim::render_raw({plot}, fixed(true));
+  REQUIRE(written.ok());
+  const auto again = sim::parse_raw(written.value(), "again.raw");
+  REQUIRE(again.ok());
+  REQUIRE(again.value()[0].vectors.size() == 2);
+  CHECK(again.value()[0].vectors[1].real == std::vector<double>{2});
+}
+
 TEST_CASE("Raw import stays within the result budget before allocating",
           "[cap:simulation-analyses-and-results][req:Raw file import]") {
   const std::string text =
