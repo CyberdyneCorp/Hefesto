@@ -1543,7 +1543,10 @@ jobs:
   # workload, under callgrind for Hefesto (GCC 14 Release, debug info, frame pointers) and Magic 8.3.694 (reference
   # image), the two tools' base and op runs side by side (four processes on the runner's four CPUs); extract_gate.py
   # fails when Hefesto's instructions (op minus base) exceed Magic's or, once recorded in bench/extract/baseline.json,
-  # that baseline + 2 %. Each run gets its own copy of the inputs (the runs write .ext files beside the cells).
+  # that baseline + 2 %. A workload with an "interim" entry there and no baseline is gated at that count + 2 % instead
+  # (decision M7-R7-2, approved 2026-11-29: `extract` at the R7 count 143.914e9 + 2 % = 146.792e9; Magic's count
+  # stays in the report and remains the target, design D25). Each run gets its own copy of the inputs (the runs
+  # write .ext files beside the cells).
   # Selected on pull requests by its own path filter. Results: the job summary and the artifact
   # "extract-bench-<workload>" (the callgrind files, from which `extract_gate.py --record` records the baselines).
   extract-bench:
@@ -1749,7 +1752,9 @@ jobs:
   # m7-extraction design D23, tasks 18.1 and 18.2: `extresist all` on the placed-and-routed sky130 DEF block of
   # bench/lefdef/defgen.py (500 cells; the .mag layouts, after `def read` and `extract all`), gated at its own
   # baseline (bench/extresist/baseline.json) + 2 % by bench/lefdef/baseline_gate.py; Magic's count is information.
-  # Hefesto's and Magic's base and op runs run side by side under callgrind.
+  # Hefesto's and Magic's base and op runs run side by side under callgrind. Magic 8.3.694 segfaults in ResScrunchNet
+  # on this block, so the summary reads "Magic count: not available" (decision M7-R7-1, approved 2026-11-29;
+  # extresist_bench.py --magic-count).
   extresist-bench:
     name: extresist instruction gate (callgrind; Magic for information)
     runs-on: ubuntu-24.04
@@ -1899,6 +1904,7 @@ jobs:
           status=0
           python3 bench/lefdef/baseline_gate.py extresist-bench --baseline bench/extresist/baseline.json \
             --tool hefesto --reference magic --workload extresist | tee extresist-bench/gate.txt || status=$?
+          python3 bench/extresist/extresist_bench.py --magic-count extresist-bench | tee -a extresist-bench/gate.txt
           {
             echo "## extresist instruction gate (op minus base, callgrind)"
             echo
