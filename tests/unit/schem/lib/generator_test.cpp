@@ -469,9 +469,11 @@ puts "T {argv=$argv} 0 0 0 0 0.2 0.2 {}"
     REQUIRE(symbols[1]->document.texts.size() == 1);
     CHECK(symbols[1]->document.texts[0].text == "argv=B");
     for (const auto& instance : library.top.instances) CHECK(instance.symbol == "tier.tcl(@lab\\)");
+    library.top.file_version = "1.3";  // a 1.0 document is written with `.sym` references
     const std::string saved = schem::write_document(library.top);  // the token stays in the file
     std::size_t written = 0;
-    for (auto at = saved.find("C {tier.tcl(@lab"); at != std::string::npos; at = saved.find("C {tier.tcl(@lab", at + 1)) {
+    for (auto at = saved.find("C {tier.tcl(@lab\\\\)}"); at != std::string::npos;
+         at = saved.find("C {tier.tcl(@lab\\\\)}", at + 1)) {
       ++written;
     }
     CHECK(written == 3);
