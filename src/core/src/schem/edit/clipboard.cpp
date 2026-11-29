@@ -123,7 +123,7 @@ std::set<std::string, std::less<>> used_references(const Document& doc) {
 // with unique instance names, and selects them. An embedded block of
 // `source` is added only for a reference no instance of the document used
 // before: an embedded block resolves its reference document-wide, so it
-// would redefine the existing instances' symbol (proposed Q-SCHEM-51).
+// would redefine the existing instances' symbol (Q-SCHEM-51, approved 2026-11-25).
 cmd::CommandResult insert_objects(EditContext& ec, const Document& source, Point at) {
   Document& doc = ec.doc();
   const std::set<std::string, std::less<>> used = used_references(doc);

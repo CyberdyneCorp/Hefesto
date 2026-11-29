@@ -81,6 +81,8 @@ constexpr std::array kOptions{
     SchematicOption{"symbol", "symbol make [-force] | symbol pins | symbol fromschematic <file.sch> [-force] | "
                               "symbol toschematic"},
     SchematicOption{"simulate", "simulate [-wait] [-corner <name>]"},
+    SchematicOption{"deck", "deck [<file>]"},
+    SchematicOption{"vector", "vector <net> [-path <hierarchy path>]"},
     SchematicOption{"annotate", "annotate on [<job>]|off"},
     SchematicOption{"probe", "probe [<net>|-selection]"},
     SchematicOption{"export", "export svg|pdf|png <file> [-selection]"},

@@ -257,6 +257,41 @@ TEST_CASE("Auto-trim after placing a wire", kWires) {
   }
 }
 
+// Q-SCHEM-76 (a), approved 2026-11-29 (scenario "Auto-trim not run after
+// break or cut"): Auto-trim follows only the placing of a wire. Cut wire,
+// Break wires and moving the pieces leave them split, where a trim would
+// join them again (end to end at a point where no other wire ends). Both
+// modes.
+TEST_CASE("Auto-trim not run after break or cut", kWires) {
+  for (const bool compat : {true, false}) {
+    INFO("xschem-compat " << compat);
+    SchemSession s;
+    s.project().compat.xschem_compat = compat;
+    new_schematic(s);
+    EditOps op(s);
+    run(s, {"wire", "-100", "0", "100", "0"});
+    run(s, {"place", "res.sym", "-50", "30"});  // pin P at (-50,0)
+    CHECK(op.ok({"trim", "auto", "on"}) == "1");
+    run(s, {"select", "wire", "0"});
+    op.ok({"break"});
+    REQUIRE(active(s).wires.size() == 2);
+    CHECK(active(s).wires[0] == schem::WireRecord{{-100, 0}, {-50, 0}, ""});
+    CHECK(active(s).wires[1] == schem::WireRecord{{-50, 0}, {100, 0}, ""});
+    CHECK(op.ok({"cut", "40", "0"}) == "1 2");
+    REQUIRE(active(s).wires.size() == 3);
+    CHECK(active(s).wires[1] == schem::WireRecord{{-50, 0}, {40, 0}, ""});
+    CHECK(active(s).wires[2] == schem::WireRecord{{40, 0}, {100, 0}, ""});
+    run(s, {"select", "clear"});
+    run(s, {"select", "wire", "2"});
+    run(s, {"move", "0", "10"});
+    run(s, {"move", "0", "-10"});
+    CHECK(active(s).wires.size() == 3);
+    // Placing any wire trims the document, which joins the three pieces.
+    run(s, {"wire", "500", "0", "500", "50"});
+    CHECK(active(s).wires.size() == 2);
+  }
+}
+
 TEST_CASE("trim through the command is one undo step and returns the wire count", kWires) {
   SchemSession s;
   new_schematic(s);
