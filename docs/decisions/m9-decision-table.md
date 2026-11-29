@@ -643,4 +643,4 @@ Recorded by INTEGRATION of round 4 (branch `m9-round4`). Not on either LVS team'
 
 #### R4-7: NG-READ-05 and NG-READ-07 inputs
 - Status: fixed 2026-11-28 by INTEGRATION (golden input bug, not a behaviour decision)
-- Resolution: both `run.tcl` scripts called `readnet cdl ...`, which netgen 1.5.327 rejects (`bad format "cdl"`), so the captures showed no reading at all. `tools/golden/authoring/lvs_cases.py` now writes `readnet spice ...`, the stale `expected/` folders were removed and the cases re-captured by `golden-capture.yml`. R4-3 cites NG-READ-07 for the empty `cells` form; the new capture shows the filled form.
+- Resolution: both `run.tcl` scripts called `readnet cdl ...`, which netgen 1.5.327 rejects (`bad format "cdl"`), so the captures showed no reading at all. `tools/golden/authoring/lvs_cases.py` now writes `readnet spice ...`, the stale `expected/` folders were removed and the cases re-captured by `golden-capture.yml` run 46217278340. R4-3 cites NG-READ-07 for the empty `cells` form; the new capture shows the filled form.
