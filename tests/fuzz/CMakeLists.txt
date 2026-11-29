@@ -60,6 +60,7 @@ set(HEFESTO_FUZZ_TARGETS
   fuzz_ext_netlist      # `.ext` files flattened and written as SPICE and .sim (netlist-spice-*, netlist-sim; m7 design D22)
   fuzz_res_ext_reader   # extresist's `.ext` input model and the `.res.ext` overlay read (extresist-command; m7 design D22)
   fuzz_extract_layout   # decoded layouts extracted, netlisted and run through extresist (extract-*; m7 design D22)
+  fuzz_overlay_res_ext  # the 3D overlay `.res.ext` and `.ext` reads and scenes (hefesto-3d-visualization; m10 task 15.3)
 )
 
 if(HEFESTO_BUILD_FUZZ)
