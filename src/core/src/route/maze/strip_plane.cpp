@@ -14,25 +14,17 @@ namespace hefesto::route::maze::detail {
 db::PaintRow max_row(tech::TileType paint) {
   db::PaintRow row{};
   for (std::size_t have = 0; have < row.size(); ++have) {
-    row[have] = std::max(paint, static_cast<tech::TileType>(have));
+    row[have] = paint == kFree ? kFree : std::max(paint, static_cast<tech::TileType>(have));
   }
   return row;
 }
 
 db::PaintRow bounds_row(tech::TileType paint) {
   db::PaintRow row{};
-  for (std::size_t have = 0; have < row.size(); ++have) {
-    row[have] = paint;
-  }
+  row.fill(paint);
   if (paint != kFree) {
     row[kInBounds] = kInBounds;
   }
-  return row;
-}
-
-db::PaintRow erase_row() {
-  db::PaintRow row{};
-  row.fill(kFree);
   return row;
 }
 
@@ -49,62 +41,49 @@ StripTile StripPlane::view(const db::TileView& t) const noexcept {
 }
 
 void StripPlane::paint(const db::Rect& area, const db::PaintRow& row) {
-  const db::Rect whole = db::whole_plane();
-  const db::Rect clipped{std::max(area.x0, whole.x0), std::max(area.y0, whole.y0), std::min(area.x1, whole.x1),
-                         std::min(area.y1, whole.y1)};
+  const db::Rect clipped = clip(area, db::whole_plane());
   if (clipped.is_null()) {
     return;
   }
   // The clipped area lies inside the usable plane, so paint cannot fail.
   (void)plane_.paint(stored(clipped), row, db::PaintMerge::none);
-  changed_ = true;
 }
 
+namespace {
+
+// Magic's four boundary tiles (TiNewPlane), in stored coordinates.
+db::TileView boundary_tile(db::Point s) noexcept {
+  db::TileView t;
+  t.type = kBoundary;
+  if (s.x < db::kPlaneMin) {
+    t.area = db::Rect{db::kMinusInfinity, db::kMinusInfinity, db::kPlaneMin, db::kInfinity};
+  } else if (s.x >= db::kInfinity) {
+    t.area = db::Rect{db::kInfinity, db::kMinusInfinity, db::kInfinity + 1, db::kInfinity};
+  } else if (s.y >= db::kInfinity) {
+    t.area = db::Rect{db::kMinusInfinity, db::kInfinity, db::kInfinity, db::kInfinity + 1};
+  } else {
+    t.area = db::Rect{db::kMinusInfinity, db::kMinusInfinity, db::kInfinity, db::kPlaneMin};
+  }
+  return t;
+}
+
+}  // namespace
+
 StripTile StripPlane::at(db::Point p) const {
-  return view(plane_.tile_at(stored(p)));
+  db::Point s = stored(p);
+  if (s.x < db::kPlaneMin || s.x >= db::kInfinity || s.y < db::kPlaneMin || s.y >= db::kInfinity) {
+    return view(boundary_tile(s));
+  }
+  // The strip [kPlaneMax, kInfinity) belongs to the tiles along the plane
+  // edge; nothing is ever painted there.
+  s.x = std::min(s.x, db::kPlaneMax - 1);
+  s.y = std::min(s.y, db::kPlaneMax - 1);
+  return view(plane_.tile_at(s));
 }
 
 void StripPlane::enumerate(const db::Rect& area, const tech::TypeMask& types,
                            util::FunctionRef<bool(const StripTile&)> visit) const {
   plane_.enumerate(stored(area), types, [&](const db::TileView& t) { return visit(view(t)); });
-}
-
-namespace {
-
-// The side of the stored (transposed) plane that is `side` in original
-// coordinates: transposing swaps left with bottom and right with top.
-db::Side stored_side(db::Side side, bool vertical) noexcept {
-  if (!vertical) {
-    return side;
-  }
-  switch (side) {
-    case db::Side::left:
-      return db::Side::bottom;
-    case db::Side::right:
-      return db::Side::top;
-    case db::Side::bottom:
-      return db::Side::left;
-    case db::Side::top:
-      return db::Side::right;
-  }
-  return side;
-}
-
-}  // namespace
-
-void StripPlane::neighbors(db::Point inside, db::Side side, std::vector<StripTile>& out) const {
-  out.clear();
-  const db::TileView t = plane_.tile_at(stored(inside));
-  const db::Side s = stored_side(side, vertical_);
-  const bool along_x = s == db::Side::bottom || s == db::Side::top;
-  const db::Coord lo = along_x ? t.area.x0 : t.area.y0;
-  const db::Coord hi = along_x ? t.area.x1 : t.area.y1;
-  std::vector<db::TileView> found;
-  plane_.neighbors(t, s, lo, hi, found);
-  out.reserve(found.size());
-  for (const db::TileView& n : found) {
-    out.push_back(view(n));
-  }
 }
 
 db::Rect StripPlane::bounding_box() const {

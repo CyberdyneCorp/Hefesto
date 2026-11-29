@@ -3,10 +3,12 @@
 //
 // The maze engine's read access to the layout view (Magic's DBTreeSrTiles
 // and DBTreeSrCells over mzRouteUse with the window's expansion mask). A
-// use at depth d below the root (its children at depth 1) is expanded when
-// d <= LayoutView::expansion_depth; an unexpanded use is seen as its
-// bounding box only. Magic's window expansion mask is never zero, so the
-// unexpanded-subcell rules always apply. Nothing here writes the layout.
+// use is expanded as LayoutView says (`expanded`, else its depth against
+// `expansion_depth`); an unexpanded use is seen as its bounding box only.
+// Uses are visited in the use index's area-search order (DBCellSrArea),
+// array elements by row then column. Magic's window expansion mask is
+// never zero, so the unexpanded-subcell rules always apply. Nothing here
+// writes the layout.
 // (Magic ref: database/DBtreesrch.c DBTreeSrTiles, DBTreeSrCells,
 // DBNoTreeSrTiles)
 //

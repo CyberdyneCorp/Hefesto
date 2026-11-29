@@ -7,76 +7,91 @@
 
 #include "route/maze/layout.hpp"
 
-#include <algorithm>
-
+#include "hefesto/db/array_overlap.hpp"
 #include "hefesto/db/hierarchy.hpp"
 #include "hefesto/db/transform.hpp"
+#include "hefesto/db/use_index.hpp"
 
 namespace hefesto::route::maze::detail {
 
 namespace {
 
-struct Walker {
-  const LayoutView& view;
-  const tech::TypeMask* types = nullptr;
-  util::FunctionRef<void(const LayoutTile&)>* tile_visit = nullptr;
-  util::FunctionRef<void(const db::CellUse&, const db::Rect&)>* use_visit = nullptr;
+// A use is searched below when the view expands it; crafted hierarchies
+// deeper than db::kMaxSearchDepth are cut there (no recursion overflow).
+bool expanded(const LayoutView& view, const db::CellUse& use, int depth) {
+  if (static_cast<std::size_t>(depth) >= db::kMaxSearchDepth) {
+    return false;
+  }
+  if (view.expanded) {
+    return view.expanded(use);
+  }
+  return depth <= view.expansion_depth;
+}
 
-  void paint_of(const db::CellDef& def, const db::Transform& to_root, const db::Rect& area) const {
-    const db::Rect local_area = db::canonical(db::apply(db::invert(to_root), area));
+// Calls `body(use, element transform to root)` for every array element of
+// every use of `def` overlapping `local_area` (DBCellSrArea: the use
+// index's BPE_OVERLAP order, elements by row then column).
+template <typename Body>
+void for_each_element(const db::CellDef& def, const db::Transform& to_root, const db::Rect& local_area, Body&& body) {
+  std::vector<db::CellUse*> found;
+  db::uses_overlapping(def, local_area, [&](db::CellUse& use) {
+    found.push_back(&use);
+    return true;
+  });
+  for (const db::CellUse* use : found) {
+    if (use->def == nullptr) {
+      continue;
+    }
+    const db::ElementRange range = db::array_overlap(*use, local_area);
+    for (std::int32_t y = range.ylo; y <= range.yhi; ++y) {
+      for (std::int32_t x = range.xlo; x <= range.xhi; ++x) {
+        body(*use, db::compose(to_root, db::element_transform(*use, x, y)));
+      }
+    }
+  }
+}
+
+struct TileWalker {
+  const LayoutView& view;
+  const tech::TypeMask& types;
+  util::FunctionRef<void(const LayoutTile&)> visit;
+
+  void paint_of(const db::CellDef& def, const db::Transform& to_root, const db::Rect& local_area) const {
     for (std::size_t p = tech::kPlaneDrcCheck; p < def.plane_count(); ++p) {
       const auto plane = static_cast<tech::PlaneId>(p);
-      def.plane(plane).enumerate(local_area, *types, [&](const db::TileView& t) {
-        (*tile_visit)(LayoutTile{db::canonical(db::apply(to_root, t.area)), t.type, &def, plane, t.area});
+      def.plane(plane).enumerate(local_area, types, [&](const db::TileView& t) {
+        visit(LayoutTile{db::canonical(db::apply(to_root, t.area)), t.type, &def, plane, t.area});
         return true;
       });
     }
   }
 
-  // Calls `body(use, element transform to root, element bbox in root)` for
-  // every array element of every use of `def` overlapping `area`.
-  template <typename Body>
-  static void elements(const db::CellDef& def, const db::Transform& to_root, const db::Rect& area, Body&& body) {
-    for (const auto& use : def.uses()) {
-      if (use == nullptr || use->def == nullptr) {
-        continue;
-      }
-      const db::CellUse& u = *use;
-      const std::int32_t x_lo = std::min(u.array.xlo, u.array.xhi);
-      const std::int32_t x_hi = std::max(u.array.xlo, u.array.xhi);
-      const std::int32_t y_lo = std::min(u.array.ylo, u.array.yhi);
-      const std::int32_t y_hi = std::max(u.array.ylo, u.array.yhi);
-      for (std::int32_t y = y_lo; y <= y_hi; ++y) {
-        for (std::int32_t x = x_lo; x <= x_hi; ++x) {
-          const db::Transform t = db::compose(to_root, db::element_transform(u, x, y));
-          const db::Rect bbox = db::canonical(db::apply(t, u.def->bbox()));
-          if (db::overlap(bbox, area)) {
-            body(u, t, bbox);
-          }
-        }
-      }
-    }
-  }
-
-  void tiles(const db::CellDef& def, const db::Transform& to_root, const db::Rect& area, int depth,
-             bool top_only) const {
-    paint_of(def, to_root, area);
+  void walk(const db::CellDef& def, const db::Transform& to_root, const db::Rect& root_area, int depth,
+            bool top_only) const {
+    const db::Rect local_area = db::canonical(db::apply(db::invert(to_root), root_area));
+    paint_of(def, to_root, local_area);
     if (top_only) {
       return;
     }
-    elements(def, to_root, area, [&](const db::CellUse& u, const db::Transform& t, const db::Rect&) {
-      if (depth + 1 <= view.expansion_depth) {
-        tiles(*u.def, t, area, depth + 1, false);
+    for_each_element(def, to_root, local_area, [&](const db::CellUse& u, const db::Transform& t) {
+      if (expanded(view, u, depth + 1)) {
+        walk(*u.def, t, root_area, depth + 1, false);
       }
     });
   }
+};
 
-  void cells(const db::CellDef& def, const db::Transform& to_root, const db::Rect& area, int depth) const {
-    elements(def, to_root, area, [&](const db::CellUse& u, const db::Transform& t, const db::Rect& bbox) {
-      if (depth + 1 <= view.expansion_depth) {
-        cells(*u.def, t, area, depth + 1);
+struct UseWalker {
+  const LayoutView& view;
+  util::FunctionRef<void(const db::CellUse&, const db::Rect&)> visit;
+
+  void walk(const db::CellDef& def, const db::Transform& to_root, const db::Rect& root_area, int depth) const {
+    const db::Rect local_area = db::canonical(db::apply(db::invert(to_root), root_area));
+    for_each_element(def, to_root, local_area, [&](const db::CellUse& u, const db::Transform& t) {
+      if (expanded(view, u, depth + 1)) {
+        walk(*u.def, t, root_area, depth + 1);
       } else {
-        (*use_visit)(u, bbox);
+        visit(u, db::canonical(db::apply(t, u.def->bbox())));
       }
     });
   }
@@ -89,8 +104,8 @@ void search_tiles(const LayoutView& view, const db::Rect& area, const tech::Type
   if (view.root == nullptr || area.x0 > area.x1 || area.y0 > area.y1) {
     return;
   }
-  Walker w{view, &types, &visit, nullptr};
-  w.tiles(*view.root, db::kIdentity, area, 0, top_only);
+  const TileWalker w{view, types, visit};
+  w.walk(*view.root, db::kIdentity, area, 0, top_only);
 }
 
 void search_unexpanded_uses(const LayoutView& view, const db::Rect& area,
@@ -98,8 +113,8 @@ void search_unexpanded_uses(const LayoutView& view, const db::Rect& area,
   if (view.root == nullptr || area.x0 > area.x1 || area.y0 > area.y1) {
     return;
   }
-  Walker w{view, nullptr, nullptr, &visit};
-  w.cells(*view.root, db::kIdentity, area, 0);
+  const UseWalker w{view, visit};
+  w.walk(*view.root, db::kIdentity, area, 0);
 }
 
 }  // namespace hefesto::route::maze::detail

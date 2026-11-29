@@ -5,14 +5,15 @@
 // hint, fence and rotate planes (capability router-maze "Derived search
 // quantities", "Hint, fence and rotate layers").
 // (Magic ref: mzrouter/mzSubrs.c:69-266 mzComputeDerivedParms,
-// mzrouter/mzMain.c:460-551 MZInitRoute, mzrouter/mzHint.c:70-196)
+// mzrouter/mzMain.c:460-551 MZInitRoute, mzrouter/mzHint.c:25-150)
 //
 // Owner: MZ.
 
 #include <algorithm>
 #include <limits>
+#include <tuple>
 
-#include "hefesto/diag/diagnostic.hpp"
+#include "hefesto/db/cell.hpp"
 #include "hefesto/tech/technology.hpp"
 #include "route/maze/engine.hpp"
 #include "route/maze/layout.hpp"
@@ -45,11 +46,11 @@ void Engine::message(std::string_view code, std::string text) {
   result_.messages.push_back(diag::make(code, std::move(text)));
 }
 
-int Engine::spacing_of(const EngineType& t, std::size_t u) const noexcept {
-  return u < t.spacing.size() ? t.spacing[u] : 0;
+bool Engine::connects(tech::TileType a, tech::TileType b) const {
+  return tech_->connects_to(a).test(b);
 }
 
-// The style copy in Magic's list orders.
+// The style copy in Magic's list orders (MZCopyParms keeps them).
 void Engine::load_style() {
   const MazeStyle& style = req_.style;
   std::vector<std::size_t> layer_rt(style.layers.size());
@@ -74,15 +75,21 @@ void Engine::load_style() {
   layers_.resize(style.layers.size());
   for (std::size_t li = 0; li < style.layers.size(); ++li) {
     const RouteLayer& src = style.layers[li];
-    EngineLayer& l = layers_[li];
-    l = EngineLayer{layer_rt[li], src.h_cost, src.v_cost, src.jog_cost, src.hint_cost, src.over_cost,
-                    tech_->home_plane(src.route.type).value_or(0), {}};
+    layers_[li] = EngineLayer{layer_rt[li],     src.h_cost,    src.v_cost,
+                              src.jog_cost,     src.hint_cost, src.over_cost,
+                              tech_->home_plane(src.route.type).value_or(0), {}};
   }
   contacts_.resize(style.contacts.size());
   for (std::size_t ci = 0; ci < style.contacts.size(); ++ci) {
     const RouteContact& src = style.contacts[ci];
     contacts_[ci] = EngineContact{contact_rt[ci], src.layer1, src.layer2, src.cost};
   }
+  link_contacts();
+}
+
+// rl_contactL (reverse contact order) and the active lists of
+// mzComputeDerivedParms (reverse layer and type order).
+void Engine::link_contacts() {
   for (std::size_t ci = contacts_.size(); ci-- > 0;) {
     layers_[contacts_[ci].layer1].contacts.push_back(ci);
     if (contacts_[ci].layer2 != contacts_[ci].layer1) {
@@ -135,8 +142,8 @@ void Engine::compute_bloats() {
   }
 }
 
-// mzBoundingRect without a bounds hint (MazeStyle carries none): the whole
-// plane shrunk by the safe halo.
+// mzBoundingRect without a bounds hint (the iroute styles carry none): the
+// whole plane shrunk by the safe halo.
 void Engine::compute_bounds_rect() {
   int max_width = 0;
   int max_spacing = 0;
@@ -165,22 +172,22 @@ void Engine::compute_derived() {
     }
     bounds_increment_ = min_pitch == std::numeric_limits<int>::max() ? 100 : 30 * min_pitch;
   }
+  // Q-LEGACY-114 (standing rule): a bounds increment below 1 generates no
+  // blockage and the extenders' coverage loop never ends in Magic.
+  bounds_increment_ = std::max(bounds_increment_, 1);
   compute_bounds_rect();
 }
 
 // mzBuildHFR: magnet, fence and rotate paint within mzBoundingRect.
 void Engine::build_hint_planes() {
-  const db::Rect bbox = cell_bbox_;
-  const db::Rect area{std::max(bounds_.x0, bbox.x0), std::max(bounds_.y0, bbox.y0), std::min(bounds_.x1, bbox.x1),
-                      std::min(bounds_.y1, bbox.y1)};
+  const db::Rect area = clip(bounds_, cell_bbox_);
   tech::TypeMask hints;
   hints.set(tech::kMagnet);
   hints.set(tech::kFence);
   hints.set(tech::kRotate);
   const db::PaintRow row = max_row(kHint);
   search_tiles(req_.layout, area, hints, req_.style.top_hints_only, [&](const LayoutTile& t) {
-    const db::Rect r{std::max(t.root.x0, area.x0), std::max(t.root.y0, area.y0), std::min(t.root.x1, area.x1),
-                     std::min(t.root.y1, area.y1)};
+    const db::Rect r = clip(t.root, area);
     if (t.type == tech::kMagnet) {
       h_hint_.paint(r, row);
       v_hint_.paint(r, row);
@@ -199,7 +206,10 @@ void Engine::init_route() {
   load_style();
   compute_derived();
   build_hint_planes();
-  dest_planes_.assign(layers_.size(), StripPlane(false));
+  dest_planes_.clear();
+  for (std::size_t li = 0; li < layers_.size(); ++li) {
+    dest_planes_.emplace_back(false);
+  }
   for (std::size_t li = 0; li < layers_.size(); ++li) {
     dest_plane_order_.push_back(li);
   }
