@@ -2271,6 +2271,19 @@ ov::OverlayScene load_of(ClientSession& s, OverlayKind overlay, double threshold
   return load_overlay(load, sink);
 }
 
+// The fixture cell's `.ext`: metal1 (0,0)-(100,50) and metal2 (20,10)-(60,40),
+// not connected, with their capacitance to ground in aF and a coupling cap.
+constexpr std::string_view kC3dExt = R"(timestamp 0
+version 8.3
+tech v3d
+style default
+scale 1000 1 1
+resistclasses 1000
+node "m1" 0 1500 1 1 metal1 0 0
+node "m2" 0 400 21 11 metal2 0 0
+cap "m1" "m2" 250
+)";
+
 // A scene of two prisms and three edges at absolute coordinates.
 std::shared_ptr<const ov::OverlayScene> synthetic_scene() {
   auto scene = std::make_shared<ov::OverlayScene>();
@@ -2302,7 +2315,10 @@ TEST_CASE("Capacitance heat map: an extracted cell's nets drawn as heat prisms, 
     OverlayFiles found = find_overlay_files(files, s.editor.search_paths, s.editor.path_variables, "c3d");
     CHECK_FALSE(found.ext.has_value());
     CHECK_FALSE(overlay_sources("c3d", found).ext);
-    s.ok("extract all");
+    // The fixture's session has no layout window to run `extract all` in:
+    // c3d.ext as the extractor writes it, one node on each metal (the
+    // window test extracts a sky130 cell for real).
+    REQUIRE(files.write_atomic("c3d.ext", kC3dExt).ok());
     found = find_overlay_files(files, s.editor.search_paths, s.editor.path_variables, "c3d");
     REQUIRE(found.ext.has_value());
     CHECK_FALSE(found.res_ext.has_value());
@@ -2318,6 +2334,14 @@ TEST_CASE("Capacitance heat map: an extracted cell's nets drawn as heat prisms, 
     CHECK(legend.unit == "fF");
     CHECK(legend.title == "Total node capacitance");
     CHECK_FALSE(legend.stops.empty());
+    // Each net's `.ext` total: 0.4 + 0.25 and 1.5 + 0.25 fF.
+    CHECK(scene.legend.min == Catch::Approx(0.65));
+    CHECK(scene.legend.max == Catch::Approx(1.75));
+    // Coupling capacitance: one marker of 0.25 fF, hidden at 0.5 fF.
+    const ov::OverlayScene coupling = load_of(s, OverlayKind::coupling_capacitance);
+    REQUIRE(coupling.edges.size() == 1);
+    CHECK(coupling.edges[0].value == Catch::Approx(0.25));
+    CHECK(load_of(s, OverlayKind::coupling_capacitance, 0.5).edges.empty());
 
     // The frame: prisms copied field by field, the layers dimmed, alpha = opacity.
     Frame frame;
@@ -2329,7 +2353,7 @@ TEST_CASE("Capacitance heat map: an extracted cell's nets drawn as heat prisms, 
     REQUIRE(params.heat_prisms.size() == scene.prisms.size());
     const std::array<double, 2> origin = scene_origin(scene);
     CHECK(params.overlay_origin == origin);
-    CHECK(params.heat_prisms[0].x0 == Catch::Approx(scene.prisms[0].x0 - origin[0]));
+    CHECK(params.heat_prisms[0].x0 == Catch::Approx(static_cast<double>(scene.prisms[0].x0) - origin[0]));
     CHECK(params.heat_prisms[0].z_top == scene.prisms[0].z_top);
     CHECK(params.heat_prisms[0].rgb == scene.prisms[0].rgb);
     CHECK(params.heat_alpha == Catch::Approx(0.8));
