@@ -322,7 +322,7 @@ Compatibility: behavioral
 - **THEN** `Resistance class values don't match:` is reported and reading continues
 
 ### Requirement: Resistance-extraction overlay
-When overlays are requested (the `extresist on` option of the netlisters), the reader SHALL do the following after each `<cell>.ext`. It SHALL search `<cell>.res.ext` in the same three locations, and if found, read it with the same keyword semantics into the same definition. The overlay's own `scale` record applies to it. Every node name that appears in an `rnode` or `resist` record of the overlay SHALL be recorded so that deferred `equiv` statements can be filtered (see Requirement "Equivalence, merge and kill records"). The overlay grammar is defined in capability `extresist-output`.
+When overlays are requested (the `extresist on` option of the netlisters), the reader SHALL do the following after each `<cell>.ext`. It SHALL search `<cell>.res.ext` in the same three locations, and if found, read it with the same keyword semantics into the same definition. The overlay's own `scale` record applies to it. Every node name that appears in an `rnode` or `resist` record of the overlay SHALL be recorded so that deferred `equiv` statements can be filtered (see Requirement "Equivalence, merge and kill records"). The overlay grammar is defined in capability `extresist-output`. A `.res.ext` read on its own, as records (the 3D resistance overlay's read), SHALL be bounded in both `magic-compat` settings by the read's record and token caps (defaults 2^24 records and 2^27 tokens; the 3D overlay passes 2^22 and 2^25): it SHALL fail with `EXTFLAT-READ-009` naming the file at the first record or token past a cap, before that record is kept and without tokenizing the rest of the file (a crafted-input resource limit approved under the standing rule of 2026-11-25; Magic has no cap).
 Compatibility: exact
 (Magic ref: extflat/EFread.c:665-700, extflat/EFread.c:404-412, extflat/EFread.c:610-624)
 
@@ -330,3 +330,8 @@ Compatibility: exact
 - **GIVEN** `extresist on`, `cell.ext` containing `equiv P1 P2` between two ports, and `cell.res.ext` containing `resist "P1" "x.n0" 12.3`
 - **WHEN** the files are read
 - **THEN** `P1` and `P2` remain distinct nodes connected only through the resistor network
+
+#### Scenario: Overlay record cap stops the read
+- **GIVEN** `cell.res.ext` with four records followed by a line longer than the line cap, and a record cap of 3
+- **WHEN** the overlay is read as records
+- **THEN** the read SHALL fail with `EXTFLAT-READ-009` and the text `<path>: more than 3 records`, without reaching the long line
