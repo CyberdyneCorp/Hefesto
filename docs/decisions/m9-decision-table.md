@@ -149,6 +149,7 @@ Recorded by the LVS spec team on branch `m9-round3-decide`. The user approved ea
 - Options: (A) replicate netgen in every row (the specs are `exact`; the LVS implementation team changes the code in round 4, from spec text the spec team writes, and the NG-ALG, NG-RED, NG-PROP and NG-READ captures of task 3.8 pin the texts); (B) keep Hefesto's choices and mark each row `netgen-compat`-OFF behaviour, with netgen's behaviour for ON; (C) row by row.
 - Recommendation: (A) for rows b–f and h–k (output and reduction results that golden cases compare byte for byte); for row a, (A) as well, unless the capture shows the repeated check duplicating report lines, in which case keep Hefesto's choice and document the difference; for row g, (A): the spec's sort table already states it, and Q-LVS-8 asked only for a consistent order. Row d supersedes the 1/2 values of the R2 as-landed note; OI-4 stays open until the user decides.
 - Confirmed and written into the specs this round (no difference found, or no netgen evidence against): `Circuit <c> contains no ...` names the cell; `Netlists do not match.` only for `verify only` and `verify properties`; `restart` forgets property results (netgen's behaviour was not established from the fetched text; written as Hefesto's choice); a port's net is never a no-connect in parallel reduction; a fold keeps `M` (or `S`) on a record with no additive value; records collapse when every unfolded value matches within tolerance; zero-valued removal keeps the port net when one terminal is a port, else pin 0's net; `L`/`T` default models `l`/`t`; a call's extra connections are ignored and missing ones left unconnected; a missing include does not stop the read; warnings and the 100-warning cap counted per file. The Verilog placeholder redefined in SPICE is already specified ("SPICE subcircuit definitions"); `CORE-NOTIMPL-009` there is the interim state until task 6.3.
+- Spec text (round 4, branch `m9-round4-decide`, 2026-11-28): rows a–k written as netgen's behaviour; see "Round 4 spec changes (2026-11-28)" at the end of this file. Row a: the NG-ALG and NG-PROP captures show no duplicated report lines (netgen's checks during verification print nothing; NG-PROP-01 prints its property error once after several verifications), so netgen's behaviour is written: a failed pair is checked again at each verification. Row d: `(0)` with `tied together` and `(1)` with `no connects`, from netgen's no-connect flag value at the spec pin; no committed capture prints the line yet, so a later NG-PROP case should confirm it (OI-4 closed for the spec text). Rows b and c also brought netgen's balancing `)` marker of a series merge and the rule that a series merge marks only the second device's first record into "Series combination", because the markers of row b need them.
 
 ### R3-8: crafted-input limits of round 3 (standing rule)
 - Status: approved 2026-11-27 (user's standing rule of 2026-11-25: new crafted-input resource limits in both modes are approved with the recommended value; recorded by INTEGRATION of round 3)
@@ -167,6 +168,7 @@ Recorded by the LVS spec team on branch `m9-round3-decide`. The user approved ea
 - netgen 1.5.327 exits with signal 11 (exit 139) on the `ignore` commands of NG-SET-10 and on a stray `.ends` before any definition (the first NG-READ-04 input). Hefesto never crashes there, in both modes (crash fixes apply in both modes). NG-SET-10 stays capture-blocked.
 - `lvs` with a setup file that does not exist: `lvs-setup-file` "Setup file evaluation" says it ends the command (`Error:  Setup file <f> does not exist.`). LVSCMD had made it a warning (`LVS-CMD-009`) with default settings; INTEGRATION follows the spec (`LVS-SETUP-002`, headless status 2) and retires `LVS-CMD-009`. A name containing `nosetup` continues without a setup.
 - A non-equivalent pair logs the net and device mismatch reports, then `Netlists do not match.`; until LVSALG exposes its class partition all mismatch fragments of a pair form one class (only the grouping can differ from netgen in canonical comparison).
+- Spec text (round 4, 2026-11-28): scenarios "Stray .ENDS before any definition" (`lvs-netlist-input`) and "ignore commands do not crash" (`lvs-setup-file`); the missing setup file and `LVS-SETUP-002` sentence in `lvs-setup-file` "Setup file evaluation"; the interim grouping paragraphs in `lvs-reports` "Net mismatch report" and "Device mismatch report".
 
 ### R3-10: setup and reader texts where the CI captures differ from the spec (new, for the user)
 - Status: approved 2026-11-28 (user decision, recommended option)
@@ -181,11 +183,13 @@ Recorded by the LVS spec team on branch `m9-round3-decide`. The user approved ea
   - g. LVSREAD: netgen's placeholder for an undefined subcircuit call takes the call's parameters as properties (no `No property w/l` messages in NG-PDK-01) and `model` reports its class as `subcircuit` (NG-SET-11); Hefesto's placeholder has only `M` and class `module`. netgen's `M`-card model lists `W L M` (NG-SET-03, -05) and the `R`-card `r` model only `{value double 0.01}`; Hefesto has `L W M` and `value` plus `M`.
 - Options: (A) the LVS spec team amends the specs to the captured behaviour (a-d, f, g) and the implementation team aligns the code in round 4 (g); for e, keep the `Resolution:` and add the NG-SET-13 deviation entry; (B) keep the spec texts and change the code back.
 - Recommendation: (A); the captures are netgen's observable behaviour and the specs are `exact`.
+- Spec text (round 4, 2026-11-28): a, b, c, d, f in `lvs-setup-file`; g in `lvs-netlist-input` and `lvs-setup-file` "model command"; e as a deviation note in `lvs-setup-file` "Query and output commands available to setup files" and the Q-LVS-16 amendment in `LVS.md`. The captures also show that the built-in primitive capacitor `c` has the same single property `{value double 0.01}` as `r` (NG-READ-06, NG-SET-05); the spec was silent and now says so with g. Item f is explained by netgen's start-up warnings: outside the `netgen` namespace, unqualified `global` (and `format`) are Tcl's own commands.
 
 ### R3-11: a second `lvs` while one is running (review finding 5 of PR #140)
 - Status: approved 2026-11-28 (user decision, recommended option)
 - Question: `lvs-command` "Execution model" says a second `lvs` started while one runs is queued, or replaces the running one after confirmation; the code refuses it with `LVS-CMD-008` (tasks.md 12.1 records the gap).
 - Resolution: the LVS spec team amends "Execution model": the headless and core path refuses a second run with `LVS-CMD-008`; the GUI offers replace-with-confirmation through the non-blocking entry SHELL still has to add (open item O2 of round 3). Approved by the user 2026-11-28.
+- Spec text (round 4, 2026-11-28): `lvs-command` "Execution model" (scenarios "Second lvs refused headless", "GUI replaces the run after confirmation", "GUI keeps the run when declined") and "LVS status chip" (a layout edit sets `LVS stale` whatever the result; a refused second `lvs` leaves the chip; scenario "Edit after a mismatch, then a new run"); amendment of Q-LVS-34 in `LVS.md`.
 
 ### Still awaiting the user personally (not approved)
 - The clean-room roster attestation (`docs/contributing/cleanroom.md` "LVS roster").
@@ -544,3 +548,75 @@ Smaller differences that need no action: `sharedspice.h:1-160` differs only in i
 | 110 | `SIMADV.md` | Q-SIMADV-9 | `src/frontend/inp.c:1831-1834` | `src/frontend/inp.c:1741-1744` | moved |
 | 111 | `SIMADV.md` | Q-SIMADV-10 | `src/frontend/com_measure2.c:55-62` | `src/frontend/com_measure2.c:51-57` | content differs, finding F4 |
 | 112 | `SIMADV.md` | Q-SIMADV-10 | `src/frontend/com_measure2.c:215-262` | `src/frontend/com_measure2.c:207-257` | content differs, finding F4 |
+
+## Round 4 (2026-11-28)
+
+Recorded by the LVS spec team (Q-LVS-30) on branch `m9-round4-decide`. The session read netgen 1.5.327 behaviour only through pinned raw web fetches at `93dcda14` (`base/netcmp.c`, `base/netgen.c`, `base/flatten.c`, `base/spice.c`, `base/objlist.h`, `tcltk/tclnetgen.c`), nothing saved to disk, and the committed black-box captures under `tests/golden/LVS/cases/*/expected/`. No code changed.
+
+### Round 4 decisions raised for the user (not approved)
+
+Task 3.8 asked the spec team to check the spec-silent choices of the LVS implementation team of round 3 (design "As landed (LVSSETUP, GOLDEN LVS inputs; M9 R3)" and "As landed (LVSHIER, LVSREP, LVSCMD; M9 R3)") against netgen. The rows below differ from netgen. The specs keep their text where it already states netgen's behaviour (R4-1, and R4-2 and R4-3, where "Query and output commands available to setup files" lists the commands as available), say "not yet specified" where they would have to choose (R4-4), and the code stays as landed until the user decides.
+
+#### R4-1: what `-current` names
+- Status: raised 2026-11-28, awaiting the user
+- Question: `lvs-setup-file` "Cell reference syntax" says `-current` is the most recently read cell. Hefesto (LVSSETUP) makes it circuit 2's top cell when circuit 2 exists. netgen resolves it to the cell it read last (`readnet`, `readlib`), whatever the compared circuits are. The two differ after a later `readnet` or `readlib`, including one in a setup file (once R4-2 allows it).
+- Options: (A) netgen's rule: the most recently read cell; (B) keep circuit 2's top.
+- Recommendation: (A); the requirement is `exact` and its text already states it.
+
+#### R4-2: `readnet`, `readlib` and `writenet` during setup
+- Status: raised 2026-11-28, awaiting the user
+- Question: Hefesto fails these three commands during setup evaluation. netgen places no restriction on them there. PDK setup files do not use them, but a user setup file can read a library with `readlib`.
+- Options: (A) allow all three as netgen does, through the sandboxed file service; (B) allow `readnet` and `readlib` through the sandboxed file service and keep `writenet` refused (a setup file writes no files), recorded as a decision deviation; (C) keep all three refused.
+- Recommendation: (B); reading through the sandbox keeps netgen's behaviour for the cases that matter, and refusing writes keeps setup evaluation free of side effects on disk (`lvs-setup-file` "Setup evaluation is bounded and cancellable").
+
+#### R4-3: the printed form of `cells`
+- Status: raised 2026-11-28, awaiting the user
+- Question: Hefesto's `cells` (without `list`) prints one cell name per line. netgen prints a header `Hash table: <u> of 1000 bins used; <n> cells total (<r> per bin)` and one line `Cell: <name> (instanced <k> times)` per cell, in hash order, and leaves primitive cells out of the lines while counting them in the header (NG-READ-03: `4 cells total` over three `Cell:` lines; NG-READ-07 shows the empty form).
+- Options: (A) netgen's header and line texts, with the cells in a defined order instead of hash order (as Q-LVS-2 decides for reports); (B) keep one name per line (the spec calls the output informative).
+- Recommendation: (A); the texts are visible in golden stdout, and the order follows the Q-LVS-2 rule.
+
+#### R4-4: zero-valued device between two ports in circuit 2
+- Status: raised 2026-11-28, awaiting the user
+- Question: `lvs-device-reduction` "Zero-valued device removal" applies the same check to both circuits and prints `Warning: zero-valued device connects port <p> to another port;  pin matching may be affected.` before removing a device that joins two ports of a cell that is not the top of the compare queue. netgen does that for circuit 1 only. In circuit 2 the same device (not a current source) is silently kept, so the device counts and the match result can differ with circuit order.
+- Options: (A) replicate netgen's asymmetry (`exact`; golden cases compare the results); (B) replicate it with `netgen-compat` ON and apply the circuit-1 rule to both circuits with it OFF; (C) the circuit-1 rule in both circuits in both modes.
+- Recommendation: (B); the asymmetry changes match results with circuit order, which Hefesto's own mode should not, and ON keeps the golden cases.
+
+### Round 4 notes (standing rule and items not established)
+- Standing rule (undefined behaviour is fixed in both modes; reported, no decision needed): netgen supplies no device name to `Device "<model>" has wrong number of ports for a <kind>.` for the `M`, `Q`, `C`, `D`, `L`, `T`, `I` and `E` cards, so its text there is undefined. `lvs-netlist-input` now says Hefesto prints the model name for every card, in both modes.
+- Checked and written into the specs because netgen agrees, or because the spec only needed netgen's precise rule: `{key expression x}` stores `x` as the default; `No property <k> found for device <c>` for `tolerance`, `associate` and `{key combine}` pairs on a missing key (plus netgen's `No pin <p> found for device <c>` for `associate`); `model` reports diode, inductor, transmission-line and source classes as `undefined`; `model blackbox` returns `1` or `0`; the `Contents of circuit N:` block text (NG-ALG-07); the non-numeric tolerance error text (Hefesto's text under Q-LVS-6; netgen has none); the `format` width cap of 4096 (R3-8); a two-element cell reference takes the first element as the file when both name a top cell (netgen's rule; the LVSSETUP note checks a loaded file name first).
+- Not established from the fetched text, so the specs stay silent: whether `par` and `add` exclude each other within one direction of `property series|parallel`; whether `permute default` declares a pair only when both pins exist; the error of `equate nodes|elements` during setup; the `{name index}` renumbering of the pin-list `equate classes` form and its message; whether `flatten` re-evaluates property expressions; the pin-matching details of LVSHIER (pairing by name when forced, `proxy<name>` ports); the `-noflatten` pattern syntax. Pre-match flattening stays under Q-LVS-11 (behavioural, NG-HIER cases). Each needs a capture case before it can be written.
+- `simulation-analyses-and-results`: no spec text says a job over its result budget ends `cancelled`; "Saved vectors and memory budget" already says `failed` with `SIM-RESULT-011` (design D18, aligned in round 3). Nothing changed.
+
+### Round 4 spec changes (2026-11-28)
+
+Made directly in the living specs on branch `m9-round4-decide`. Scenarios only under existing requirement headings; no heading added, renamed or removed, so tests tag `[req:<heading>]` as before.
+
+| Capability | Requirement | Change | Source |
+|---|---|---|---|
+| `lvs-comparison-algorithm` | Match verification | a failed pair is checked again at each verification; checks print nothing; scenario "Failed pair checked again without repeated lines" | R3-7 a |
+| `lvs-device-reduction` | Parallel combination | item 4: the `(` and `)` group markers; scenarios "Parallel merge of series groups adds group markers", "Parallel merge without series markers adds none" | R3-7 b (OI-2) |
+| `lvs-device-reduction` | Series combination | topology marker steps: a recordless device brings `{_tag=+}` only, only the second device's first record is marked, balancing `)`; scenarios "Device without records joins a series merge", "Only the first record of the second device is marked" | R3-7 c (and b) |
+| `lvs-device-reduction` | Zero-valued device removal | both ports: the first port in port order survives; a current source is an open; circuit-2 port-to-port case not yet specified (R4-4); scenarios "Both nets are ports", "Zero-valued current source is an open" | R3-7 h |
+| `lvs-property-matching` | Value types and promotion | the type-mismatch line; scenario "Type mismatch line" | R3-7 f |
+| `lvs-property-matching` | When properties are checked | failed pairs checked again; `<flag>` is `0` (tied together) or `1` (no connects); scenarios "Pin connection flags", "Failed pair checked at every verification" | R3-7 a, d (OI-4) |
+| `lvs-property-matching` | Series/parallel network reconciliation | the network dump format; the within-tolerance sort rule; scenarios "Network dump", "Within-tolerance records ordered by the secondary key" | R3-7 e, g |
+| `lvs-netlist-input` | SPICE subcircuit definitions | scenario "Stray .ENDS before any definition" | R3-9 |
+| `lvs-netlist-input` | SPICE primitive device cards | `M` model order `W L M`; `r` and `c` hold only `{value double 0.01}`; `V`/`I`/`E` use `vsrc`/`isrc`/`vcvs` and ignore a model token; the `<kind>` words, stderr, model name always printed; scenarios "Source cards use fixed models", "Wrong port count for an inductor model", "Primitive resistor and capacitor property lists", "MOSFET model property order" | R3-7 i, j; R3-10 g |
+| `lvs-netlist-input` | SPICE subcircuit calls and placeholders | a placeholder gains the call's new keys as string properties; `model` reports it as `subcircuit`; scenario "Placeholder takes the call's parameters as properties" | R3-10 g |
+| `lvs-netlist-input` | Globals, includes and parameters | `Error in SPICE file include: No file <f>` on stderr; scenario "Missing include does not stop the read" now names the text | R3-7 k |
+| `lvs-setup-file` | Setup file evaluation | the `nosetup` note and the missing-file error on stderr with empty lines; `LVS-SETUP-002`; scenario "nosetup and missing setup file on stderr" | R3-10 d, R3-9 |
+| `lvs-setup-file` | Cell reference syntax | `No such cell or bad file number!` for the list form; the first element is the file when both name a top cell; scenario "Unknown cell or file number in a list" | R3-10 a; task 3.8 |
+| `lvs-setup-file` | permute command | `Unable to permute ...` on stderr; scenario "Missing pin" | R3-10 d |
+| `lvs-setup-file` | property add and type declarations | unique-prefix option words and the implied-`add` result; tolerance printing of string properties; expression default; non-numeric tolerance error; scenarios "Implied add and the property list", "Non-numeric tolerance" | R3-10 c; Q-LVS-6; task 3.8 |
+| `lvs-setup-file` | property remove, tolerance and associate | missing key and missing pin messages; scenario "Tolerance on a missing key" | task 3.8 |
+| `lvs-setup-file` | equate classes | result `1` on success, Tcl error with result `0` on both failures; scenario "equate classes failures in a setup file" | R3-10 b |
+| `lvs-setup-file` | ignore command | scenario "ignore commands do not crash" | R3-9 |
+| `lvs-setup-file` | model command | `undefined` for diode, inductor, transmission-line and source classes; placeholder reported as `subcircuit`; `model blackbox` returns `1`/`0`; scenario "Placeholder class and black-box state" | R3-10 g; task 3.8 |
+| `lvs-setup-file` | global and convert commands | unqualified `global`/`format` at a script's top level are Tcl's; scenario "Unqualified global at a script's top level" | R3-10 f |
+| `lvs-setup-file` | Query and output commands available to setup files | widths at or below zero not applied (NG-SET-13 decision deviation); cap 4096; scenario "Width of zero is refused" | R3-10 e; R3-8 |
+| `lvs-reports` | Log and console routing | scenario "Contents block text" | task 3.8 (LVSREP choice, agrees) |
+| `lvs-reports` | Net mismatch report; Device mismatch report | interim grouping paragraph | R3-9 |
+| `lvs-command` | Execution model | one run per document; headless and core refuse with `LVS-CMD-008`; GUI replace after confirmation; scenarios "Second lvs refused headless", "GUI replaces the run after confirmation", "GUI keeps the run when declined" | R3-11 |
+| `lvs-command` | LVS status chip | a layout edit sets `LVS stale` whatever the result; a refused `lvs` leaves the chip; scenario "Edit after a mismatch, then a new run" | R3-11 |
+
+Open-questions and review records changed with them: `LVS.md` Q-LVS-6, -8, -16 and -34 (amendment `Status:` and `Resolution` lines); `m9-paraphrase-review.md` (OI-2 and OI-4 closed for the spec text).

@@ -65,6 +65,11 @@ Compatibility: exact
 - **WHEN** `lvs` compares a pair
 - **THEN** `comp.out` SHALL NOT contain `Contents of circuit 1:`, but SHALL contain `Subcircuit summary:`
 
+#### Scenario: Contents block text
+- **GIVEN** both circuits are `nand2` with two pmos and two nmos devices and six nets
+- **WHEN** the pair is compared
+- **THEN** the console SHALL show, after two empty lines, `Contents of circuit 1:  Circuit: 'nand2'`, `Circuit nand2 contains 4 device instances.`, `  Class: pmos                  instances:   2`, `  Class: nmos                  instances:   2`, `Circuit contains 6 nets.`, the same block for circuit 2, an empty line, `Circuit 1 contains 4 devices, Circuit 2 contains 4 devices.` and `Circuit 1 contains 6 nets,    Circuit 2 contains 6 nets.` (NG-ALG-07; the order of the `Class:` lines follows Q-LVS-2), and none of these lines SHALL be in `comp.out`
+
 ### Requirement: Two-column layout
 Side-by-side lines SHALL use two column end positions, L = w1 + 2 and R = L + w2 + 3, where w1 and w2 are the `format` widths (default 41 and 41, giving L = 43 and R = 87).
 
@@ -121,6 +126,8 @@ When a mismatch is found and nets are reported, the log SHALL contain `NET misma
 3. A full divider.
 
 Fragments of the two circuits SHALL be paired to put equal net names side by side where possible.
+
+**Interim grouping (R3-9, confirmed by the user 2026-11-28).** Until the comparison exposes its class partition to the report, Hefesto reports all illegal net fragments of a pair as one class, where netgen writes one block per illegal class (as above; NG-HIER-07 shows two). The canonical golden comparison (Requirement "Canonical golden comparison") sorts fragments within a class, so only the grouping into classes differs from netgen.
 Compatibility: exact
 (netgen ref: base/netcmp.c:834-930, base/netcmp.c:1368-1500, base/netcmp.c:1965-2100)
 
@@ -134,6 +141,8 @@ When devices are reported, the log SHALL contain `DEVICE mismatches: Class fragm
 - An empty line.
 - Fragments, as in the net report but with `Instance: <name>` rows (leading `/` removed) and `(no matching instance)` for an absent side.
 - A full divider.
+
+The interim grouping of Requirement "Net mismatch report" (R3-9) applies to device fragments too.
 
 Each pin row SHALL be `  <pin> = <fanout>`, where fanout is the number of device pins on that pin's net. For a group of permutable pins the row SHALL be `  (<p1>,<p2>…) = (<f1>,<f2>…)`, with fanouts in decreasing order. A pin whose name differs from the instance prefix (`port_match_error`) SHALL be shown in full.
 Compatibility: exact
