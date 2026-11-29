@@ -7,6 +7,7 @@
 # `extract all` and render3d, and turns the 3D tab's overlay dropdown to
 # "Capacitance heat map" through the shell's scripted input (--input), the
 # way the CI Extract-button capture clicks its button:
+#   0. a first run extracts the cell (`extract all`) and must write its .ext;
 #   1. a probe run prints where the dropdown is ("hefesto: view3d overlay
 #      button at X Y W H") and the entries' states after its --input script;
 #   2. a run clicks the dropdown and picks the entry with Down and Return;
@@ -30,7 +31,11 @@ endif()
 file(REMOVE_RECURSE "${WORK}")
 file(MAKE_DIRECTORY "${WORK}")
 file(COPY "${_mag}" DESTINATION "${WORK}")
-set(_setup "load sky130_fd_sc_hd__inv_1; select clear; extract all; magic::render3d")
+# Extraction runs in a run of its own: an error or warning raised by
+# `extract all` must not stop the line before render3d, and the 3D window
+# must not be current while the layout is extracted (Q-MISC-82).
+set(_extract "load sky130_fd_sc_hd__inv_1; select clear; extract all")
+set(_setup "load sky130_fd_sc_hd__inv_1; magic::render3d")
 set(_common -T "${_tech}" --width 1280 --height 800 --no-vsync --run "${_setup}")
 
 function(run_app input capture out_var)
@@ -38,11 +43,22 @@ function(run_app input capture out_var)
                   WORKING_DIRECTORY "${WORK}" OUTPUT_VARIABLE _out ERROR_VARIABLE _err RESULT_VARIABLE _rc
                   TIMEOUT 240)
   message("${_out}")
+  if(NOT _err STREQUAL "")
+    message("stderr: ${_err}")
+  endif()
   if(NOT _rc EQUAL 0)
     message(FATAL_ERROR "hefesto exited with ${_rc}: ${_err}")
   endif()
   set(${out_var} "${_out}" PARENT_SCOPE)
 endfunction()
+
+execute_process(COMMAND "${APP}" -T "${_tech}" --width 1280 --height 800 --no-vsync --run "${_extract}"
+                        --capture "${WORK}/extract.ppm" --capture-frames 30
+                WORKING_DIRECTORY "${WORK}" OUTPUT_VARIABLE _xout ERROR_VARIABLE _xerr RESULT_VARIABLE _xrc
+                TIMEOUT 240)
+if(NOT EXISTS "${WORK}/sky130_fd_sc_hd__inv_1.ext")
+  message(FATAL_ERROR "extract all wrote no sky130_fd_sc_hd__inv_1.ext (exit ${_xrc}): ${_xout} ${_xerr}")
+endif()
 
 run_app("wait 4000" "${WORK}/probe.ppm" _probe)
 if(NOT _probe MATCHES "hefesto: view3d overlay button at ([0-9]+) ([0-9]+) ([0-9]+) ([0-9]+)")
@@ -52,7 +68,7 @@ set(_left "${CMAKE_MATCH_1}")
 math(EXPR _x "${CMAKE_MATCH_1} + ${CMAKE_MATCH_3} / 2")
 math(EXPR _y "${CMAKE_MATCH_2} + ${CMAKE_MATCH_4} / 2")
 math(EXPR _bottom "${CMAKE_MATCH_2} + ${CMAKE_MATCH_4}")
-if(_probe MATCHES "hefesto: view3d overlay entry Capacitance heat map, unavailable")
+if(_probe MATCHES "hefesto: view3d overlay entry Capacitance heat map[^\n]*\\(disabled\\)")
   message(FATAL_ERROR "Capacitance heat map is disabled after extract all (no .ext found)")
 endif()
 
