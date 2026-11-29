@@ -502,6 +502,21 @@ As landed (round R6, branch `m7-round6-decide-perf`): `bench/extract/` (`extract
 
 As landed (round R7, branches `m7-round7-extract`, `m7-round7-netlist` and the integration `m7-round7`): the netlisters meet D23's target, op minus base in 10^9 instructions (Hefesto / Magic, perf.yml run 46189919631): `spice-flat` 1.025 / 1.115, `spice-hier` 1.524 / 1.694, `sim` below Magic as well (zero-copy `.ext` tokenizer, one style lookup per read, reused key buffers, moved flat records). `extract` went from 361.11 to 143.914 against Magic's 98.258 (1.46x). EXTRACT's changes: a sticky-label snapshot per connection pass, memoised contact residues in the node pass, paint rows built once per type and plane in `db::copy_paint`, corner-stitch neighbour walks without the split-side search, and `RegionFinder::reset_marked`. The integration added an exact per-thread cache for `fringe_fraction`'s correctly rounded atan and a per-run residue table in `cap::Context`. Every change leaves the outputs unchanged. The rest of the cost is in the region floods (`db::Plane::neighbors` returns a TileView copy per neighbour, where Magic walks tile pointers), the capacitance passes and connect_trees. Going below Magic needs a stitch-level neighbour visitor in db's public interface. The gate is unchanged (no baseline recorded), pending the user's decision M7-R7-2 (recommended: an interim gate at the R7 count + 2 %).
 
+As landed (round R8, branch `m7-round8-perf`, 2026-11-29; decisions M7-R7-1 and M7-R7-2, both approved 2026-11-29 with the recommended option):
+- **Interim `extract` gate (M7-R7-2 (a)).** `bench/extract/baseline.json` gains an `interim` entry for `extract`: the R7 integration count 143,913,857,031 instructions (perf.yml run 46189919631, head 4fca1592; Magic 98,258,403,773). `extract_gate.py` gates a workload with an interim entry and no recorded baseline at that count + 2 %, here 146,792,134,171 instructions, instead of Magic's count. The report still prints Magic's count and the ratio. `--record` never records a workload that passes only its interim gate, so the gate is not loosened for good. The target stays at or below Magic's count; once `extract` reaches it, `--record` writes its baseline and the interim entry no longer applies.
+- **extresist Magic count (M7-R7-1).** `bench/extresist/baseline.json` records `"magic": "not available (...)"`. `extresist_bench.py --magic-count DIR` prints "Magic count: not available (Magic 8.3.694 segfaults in ResScrunchNet on the bench block, the Q-NETLIST-47 null case; ...)", or Magic's op-minus-base count if a later Magic run writes both profiles. perf.yml's extresist gate step appends that line to the job summary. The gate stays at Hefesto's baseline + 2 % (50,939,876,575 instructions, run 46058621323).
+- **Verification dispatch.** perf.yml run 46286841183 (head 24216e49, round 7 merged with origin/main), op minus base in callgrind instructions (Hefesto / Magic):
+
+| Workload | Hefesto | Magic | Ratio | Gate | Verdict |
+|---|---|---|---|---|---|
+| `extract` | 130,476,810,113 | 98,249,614,124 | 1.33x | interim 146,792,134,171 | met |
+| `spice-flat` | 1,087,793,936 | 1,113,807,848 | 0.98x | Magic's count | met |
+| `spice-hier` | 1,564,498,122 | 1,693,629,964 | 0.92x | Magic's count | met |
+| `sim` | 1,365,007,051 | 1,414,254,002 | 0.97x | Magic's count | met |
+| `extresist` | 48,994,452,987 | not available | - | baseline + 2 %, 51,958,674,106 | met |
+
+  `drc-profile`, `gds-bench`, `lefdef-bench` and `oasis-bench` pass in the same run. Only `extract` needed an interim gate. The three netlister workloads, which are at or below Magic's count, now have baselines recorded in `bench/extract/baseline.json` from that run (`extract_gate.py --record`), so from here on each is gated at its baseline + 2 %: `spice-flat` 1,109,549,814, `spice-hier` 1,595,788,084, `sim` 1,392,307,192. `extract` keeps no baseline.
+
 ### D24. Security review (INTEGRATION; `docs/contributing/security.md`)
 
 Technology files, `.ext` and `.res.ext` files and layouts are attacker-controlled. The review covers:
@@ -533,7 +548,7 @@ Exit list (R6):
 - the determinism job requires EXTRACT and NETLIST and is identical on every leg;
 - every fuzz target replays its seeds on every leg and runs 60 s without a crash;
 - the security findings are fixed or accepted, with every cap decided;
-- the benches meet their gates (Open Question 5);
+- the benches meet their gates (Open Question 5). R8: the `extract` workload meets the interim gate of decision M7-R7-2 (the R7 count + 2 % = 146.792e9 callgrind instructions; 130.477e9 in run 46286841183), and "at or below Magic's count" (98.25e9) remains its target. The netlisters meet Magic's count and now have recorded baselines. extresist meets its baseline + 2 %, and its Magic count is "not available" (M7-R7-1). D23 has the numbers;
 - no `CORE-NOTIMPL` stub remains, and the code is retired;
 - every function is at cognitive complexity 15 or below, or flagged as irreducible with a reason.
 
