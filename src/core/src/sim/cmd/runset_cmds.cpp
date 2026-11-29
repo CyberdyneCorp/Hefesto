@@ -11,6 +11,7 @@
 // Owner: SIMCMD.
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <string>
 #include <utility>
@@ -336,32 +337,30 @@ Result runset_rerun(Call& call) {
 
 // --- sweep ---
 
-diag::Outcome<SweepDefinition> read_sweep(const Args& a) {
-  if (a.size() < 4) {
+diag::Outcome<SweepDefinition> read_list_sweep(const Args& a) {
+  SweepDefinition s;
+  s.variable = a[1];
+  s.mode = SweepDefinition::Mode::list;
+  for (std::size_t i = 3; i < a.size(); ++i) {
+    auto v = parse_sim_list(a[i]);
+    if (!v.ok()) {
+      return v.error();
+    }
+    s.values.insert(s.values.end(), v.value().begin(), v.value().end());
+  }
+  return s;
+}
+
+/// `lin <start> <stop> -points <n>|-step <s>` (mode 0), `dec|oct <start>
+/// <stop> <m>` (modes 1, 2).
+diag::Outcome<SweepDefinition> read_range_sweep(const Args& a, std::size_t mode) {
+  const auto opts = parse_options(a, 3, {"points", "step"}, {});
+  const std::size_t want = mode == 0 ? 2 : 3;
+  if (!opts || opts->positional.size() != want || (mode == 0) != (opts->values.size() == 1)) {
     return usage_of("sweep");
   }
   SweepDefinition s;
   s.variable = a[1];
-  const auto mode = Call::keyword(a[2], {"lin", "dec", "oct", "list"});
-  if (!mode) {
-    return usage_of("sweep");
-  }
-  if (*mode == 3) {
-    s.mode = SweepDefinition::Mode::list;
-    for (std::size_t i = 3; i < a.size(); ++i) {
-      auto v = parse_sim_list(a[i]);
-      if (!v.ok()) {
-        return v.error();
-      }
-      s.values.insert(s.values.end(), v.value().begin(), v.value().end());
-    }
-    return s;
-  }
-  const auto opts = parse_options(a, 3, {"points", "step"}, {});
-  const std::size_t want = *mode == 0 ? 2 : 3;
-  if (!opts || opts->positional.size() != want || (*mode == 0 && opts->values.size() != 1)) {
-    return usage_of("sweep");
-  }
   auto start = parse_sim_number(opts->positional[0]);
   auto stop = parse_sim_number(opts->positional[1]);
   if (!start.ok() || !stop.ok()) {
@@ -369,23 +368,32 @@ diag::Outcome<SweepDefinition> read_sweep(const Args& a) {
   }
   s.start = start.value();
   s.stop = stop.value();
-  if (*mode == 0 && opts->get("step") != nullptr) {
-    auto step = parse_sim_number(*opts->get("step"));
-    if (!step.ok()) {
-      return step.error();
+  if (const std::string* step = opts->get("step")) {
+    auto v = parse_sim_number(*step);
+    if (!v.ok()) {
+      return v.error();
     }
     s.mode = SweepDefinition::Mode::lin_step;
-    s.step = step.value();
+    s.step = v.value();
     return s;
   }
-  auto count = count_arg(*mode == 0 ? opts->get("points") : &opts->positional[2], 0, "points");
+  auto count = count_arg(mode == 0 ? opts->get("points") : &opts->positional[2], 0, "points");
   if (!count.ok()) {
     return count.error();
   }
   s.count = count.value();
-  s.mode = *mode == 0 ? SweepDefinition::Mode::lin_points
-                      : (*mode == 1 ? SweepDefinition::Mode::dec : SweepDefinition::Mode::oct);
+  constexpr std::array<SweepDefinition::Mode, 3> kModes{SweepDefinition::Mode::lin_points, SweepDefinition::Mode::dec,
+                                                        SweepDefinition::Mode::oct};
+  s.mode = kModes[mode];
   return s;
+}
+
+diag::Outcome<SweepDefinition> read_sweep(const Args& a) {
+  const auto mode = a.size() < 4 ? std::nullopt : Call::keyword(a[2], {"lin", "dec", "oct", "list"});
+  if (!mode) {
+    return usage_of("sweep");
+  }
+  return *mode == 3 ? read_list_sweep(a) : read_range_sweep(a, *mode);
 }
 
 std::string sweep_mode_name(SweepDefinition::Mode m) {

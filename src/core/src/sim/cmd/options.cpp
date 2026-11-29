@@ -117,8 +117,20 @@ std::size_t skip_digits(std::string_view w, std::size_t i) {
 
 /// The length of the float at the start of `w` (sign, digits, fraction,
 /// exponent); 0 when there is none.
+/// The end of an exponent `e[+-]digits` at `end`, or `end` when there is none.
+std::size_t exponent_end(std::string_view w, std::size_t end) {
+  if (end >= w.size() || (w[end] != 'e' && w[end] != 'E')) {
+    return end;
+  }
+  std::size_t j = end + 1;
+  if (j < w.size() && (w[j] == '+' || w[j] == '-')) {
+    ++j;
+  }
+  return j < w.size() && is_digit(w[j]) ? skip_digits(w, j) : end;
+}
+
 std::size_t float_length(std::string_view w) {
-  std::size_t i = !w.empty() && (w[0] == '+' || w[0] == '-') ? 1 : 0;
+  const std::size_t i = !w.empty() && (w[0] == '+' || w[0] == '-') ? 1 : 0;
   const std::size_t int_end = skip_digits(w, i);
   std::size_t end = int_end;
   if (end < w.size() && w[end] == '.') {
@@ -127,16 +139,7 @@ std::size_t float_length(std::string_view w) {
   if (int_end == i && end <= int_end + 1) {
     return 0;  // no digit at all
   }
-  if (end < w.size() && (w[end] == 'e' || w[end] == 'E')) {
-    std::size_t j = end + 1;
-    if (j < w.size() && (w[j] == '+' || w[j] == '-')) {
-      ++j;
-    }
-    if (j < w.size() && is_digit(w[j])) {
-      end = skip_digits(w, j);
-    }
-  }
-  return end;
+  return exponent_end(w, end);
 }
 
 /// The scale of the suffix at the start of `rest` and its length; {1, 0}
