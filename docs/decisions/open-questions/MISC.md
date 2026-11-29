@@ -384,6 +384,38 @@ Magic reference: `RTimothyEdwards/magic` @ `fc5daa9e`.
 - Options: (a) always the `7bit` class of the technology's style type, computed at technology load (`.`, then the technology's directory, then the bundled `mos.7bit.dstyle` and `mos.7bit.std.cmap`) | (b) the session's display style set, recomputed when it changes
 - Recommendation: (a). The `Technology` is read before any display style set is installed and is shared by sessions; (a) gives the colours of the captured headless Magic on every platform and display, as plot-output's byte-identity needs. This is what round 0 implements and what plot-output "Platform mechanism of plot output" states; not cited from the spec while pending.
 
+### Q-MISC-100: PostScript resource line compares font names with a shell pattern match
+- Kind: quirk
+- Status: pending user decision (raised 2026-11-29 by the M10 plot/route round 2 PLOT workstream; implemented as recommended)
+- Magic behavior: the `%%DocumentNeededResources:` line lists the name font unless `Match(nameFont, idFont)` and the label font unless it matches either; `Match` is Magic's csh-style pattern matcher, so a font parameter containing `*`, `?`, `[` or `\` is compared as a pattern (e.g. a name font `/Helvetica*` is left out next to the id font `/HelveticaBold`).
+- Evidence: plot/plotPS.c:1206-1213, utils/match.c:47-136
+- Options: replicate | compat (ON pattern match; OFF plain string equality)
+- Recommendation: compat (standing rule: the header text is observable). With `magic-compat` ON the fonts are compared with Magic's pattern match (branch point `plot::ps::fonts_match`, linear-time matcher with the same result); with it OFF a font is left out only when its name equals an earlier one.
+
+### Q-MISC-101: PostScript line ends are swapped through a float
+- Kind: quirk
+- Status: pending user decision (raised 2026-11-29 by the M10 plot/route round 2 PLOT workstream; implemented as recommended)
+- Magic behavior: `plotPSLine` swaps the two ends of a segment whose second y is below the first through `float tmp`, so a relative coordinate beyond 2^24 is rounded to the float grid before it is written.
+- Evidence: plot/plotPS.c:420-425
+- Options: replicate | compat (ON through a float; OFF an exact integer swap)
+- Recommendation: compat. With `magic-compat` ON the swap goes through a float as Magic's does (branch point `plot::ps::swap_line_ends`); with it OFF the swap is exact. No layout below 2^24 internal units across the plotted area sees a difference.
+
+### Q-MISC-102: PostScript instance ids are cut at 99 characters
+- Kind: quirk
+- Status: pending user decision (raised 2026-11-29 by the M10 plot/route round 2 PLOT workstream; implemented as recommended)
+- Magic behavior: `plotPSCell` prints the instance id through `DBPrintUseId` into a 100-byte buffer, so the lock mark, id and array indices are cut to 99 characters.
+- Evidence: plot/plotPS.c:1068, :1100-1101, database/DBcellbox.c:62-107
+- Options: replicate | compat (ON cut at 99 characters; OFF the whole id)
+- Recommendation: compat. With `magic-compat` ON the id is cut at 99 characters as Magic; with it OFF the whole id is written (escaped as every PostScript string, Q-MISC-42).
+
+### Q-MISC-103: PostScript plot before any technology with a `plot` section
+- Kind: bug
+- Status: pending user confirmation (raised 2026-11-29 by the M10 plot/route round 2 PLOT workstream; the crash is fixed in both modes under X-2 tier 1, implemented as recommended)
+- Magic behavior: the three PostScript font parameters are NULL until a technology with a `plot` section is read (`PlotPSTechInit` sets the defaults). Before that, `plot parameters` prints `"(null)"` for them, and `plot postscript` dereferences them in `Match` and exits with signal 11 after creating an empty file (MISC-PLOT-11, exit 139, empty `x.ps`).
+- Evidence: plot/plotPS.c:123-130, :214-219, :1204-1213; tests/golden/MISC/cases/MISC-PLOT-11/expected/exit.txt
+- Options: fix (the defaults `/Helvetica`, `/HelveticaBold`, `/Helvetica` from start-up, in both modes) | replicate the listing's `"(null)"` with magic-compat ON
+- Recommendation: fix in both modes: the fonts have their defaults from start-up, so the listing always shows them and a technology without a `plot` section gives a PostScript file with the header, the prologue and no paint styles. MISC-PLOT-11's PostScript part and exit status become a documented deviation.
+
 ### Q-MISC-110: Font-label text in the SVG view export is written unrotated
 - Kind: platform
 - Status: pending user decision (raised 2026-11-29 by the M10 plot/route round 2 EXPORT workstream)

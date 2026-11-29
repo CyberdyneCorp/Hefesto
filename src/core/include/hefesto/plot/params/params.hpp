@@ -15,6 +15,7 @@
 #include <string>
 #include <string_view>
 
+#include "hefesto/diag/diagnostic.hpp"
 #include "hefesto/diag/outcome.hpp"
 
 namespace hefesto::plot {
@@ -37,11 +38,18 @@ struct Params {
   int pnm_downsample = 0;                   // pnmdownsample
   int pnm_background = 0xff;                // pnmbackground
 
-  /// `plot parameters` with no argument: Magic's listing.
+  /// `plot parameters` with no argument: Magic's listing (the
+  /// HP/Versatec group and `pnmplotRTL` left out, Q-MISC-51 (a)).
   void print(std::ostream& out) const;
-  /// `plot parameters <name> <value>`: unique-prefix match on the name,
-  /// Magic's constraint messages.
+  /// `plot parameters <name> <value>`: Magic's Lookup on the name (unique
+  /// prefix, letters compared without case); an unknown or ambiguous name
+  /// fails with PLOT-PARAM-001 (the caller then prints the listing), a value
+  /// outside its constraint with PLOT-PARAM-002 and Magic's message, the
+  /// parameter unchanged. `pnmmaxmem` accepts 1..4 194 304 KB (Q-MISC-49).
   [[nodiscard]] diag::Status set(std::string_view name, std::string_view value);
 };
+
+/// Whether `d` is set()'s unknown-parameter error (PLOT-PARAM-001).
+[[nodiscard]] bool is_unknown_parameter(const diag::Diagnostic& d) noexcept;
 
 }  // namespace hefesto::plot
