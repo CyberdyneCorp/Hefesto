@@ -4,6 +4,24 @@ User-visible changes to Hefesto, newest first. Milestone details live in
 `openspec/changes/` and `docs/roadmap.md`; this file lists what a user of a
 release notices.
 
+## Unreleased (M10: plotting and routing, round 2)
+
+### Added
+
+- **Plotting.** `plot postscript`, `plot pnm` and `plot svg` write the
+  box area of the layout window, and `plot parameters` lists and sets
+  Magic's plot parameters. PostScript and PNM match Magic 8.3.694 byte
+  for byte; files are written atomically, so a failed or interrupted
+  plot never leaves a partial file. With magic-compat ON a headless PNM
+  plot from display styles is the background only, as Magic's null
+  display writes it; with it OFF it has the display colours.
+- **View export.** The layout view exports to SVG and PNG with integer
+  coordinates and the same bytes on every platform.
+- **Maze router engine and `iroute` parameters.** The maze-routing
+  engine is in the core; `iroute help`, `version`, `verbosity`,
+  `contacts`, `layers`, `search`, `wizard`, `spacings` and
+  `saveParameters` work. `iroute route` follows in the next round.
+
 ## Unreleased (M10: 3D view, phases 1 and 2)
 
 ### Fixed
