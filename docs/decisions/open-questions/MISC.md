@@ -403,11 +403,11 @@ Magic reference: `RTimothyEdwards/magic` @ `fc5daa9e`.
 ### Q-MISC-112: Size and element caps of the view export
 - Kind: bug
 - Status: approved 2026-11-29 (standing rule) (raised 2026-11-29 by the M10 plot/route round 2 EXPORT workstream; approved under the user's standing approval of crafted-input resource limits in both modes, with the recommended value)
-- Magic behavior: Magic has no PNG export and its SVG export is bounded by the window it records. Hefesto's view export takes a requested pixel size and a scene of any size: a 2³¹-pixel PNG side would allocate without bound, and a scene of millions of unmergeable rectangles writes an SVG of hundreds of megabytes.
+- Magic behavior: Magic has no PNG export and its SVG export is bounded by the window it records. Hefesto's view export takes a requested pixel size and a scene of any size: a 2³¹-pixel PNG side would allocate without bound, a 2³¹-pixel SVG side makes each sloped or dashed line yield up to 2³¹ pixel runs, and a scene of millions of unmergeable rectangles writes an SVG of hundreds of megabytes.
 - Evidence: design D18 (caps table, "PNG export", "SVG export"); src/core/src/display/export/{png,svg}.cpp
-- Options: (a) PNG sides of 1 to 16 384 pixels (`DISPLAY-EXPORT-001`) and at most 2 000 000 SVG elements, counting XML elements and the subpaths of each `path` (`DISPLAY-EXPORT-002`), nothing written past either | (b) no caps
+- Options: (a) PNG and SVG sides of 1 to 16 384 pixels (`DISPLAY-EXPORT-001`) and at most 2 000 000 SVG elements, counting XML elements and the subpaths of each `path` (`DISPLAY-EXPORT-002`), nothing written past either | (b) no caps
 - Recommendation: (a), both modes: 16 384 is the largest texture side common GPUs accept and 1 GiB of RGBA; a 512 × 484 window draws far fewer than 2 000 000 elements.
-- Resolution: fix in both modes — the PNG export accepts 1 to 16 384 pixels per side and the SVG export at most 2 000 000 elements (XML elements plus path subpaths); past either it reports `DISPLAY-EXPORT-001` / `DISPLAY-EXPORT-002` and writes nothing (approved 2026-11-29 under the standing approval for input limits).
+- Resolution: fix in both modes — both formats accept 1 to 16 384 pixels per side and the SVG export at most 2 000 000 elements (XML elements plus path subpaths); past either it reports `DISPLAY-EXPORT-001` / `DISPLAY-EXPORT-002` and writes nothing (approved 2026-11-29 under the standing approval for input limits).
 
 ## view-3d
 

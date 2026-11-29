@@ -15,6 +15,8 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <cstdint>
+#include <limits>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -143,17 +145,44 @@ bool absorb(PixelRect& p, const PixelRect& r) noexcept {
   return false;
 }
 
-/// Rectangles clipped to the window, empty ones dropped, and each one
-/// absorbed into the previous one where it can be.
-std::vector<PixelRect> merged(const PixelMap& map, const std::vector<PixelRect>& rects) {
-  std::vector<PixelRect> out;
-  for (const PixelRect& raw : rects) {
-    const PixelRect r = map.clip(raw);
-    if (r.empty() || (!out.empty() && absorb(out.back(), r))) continue;
-    out.push_back(r);
+/// The subpaths of one <path>: rectangles clipped to the window, empty ones
+/// dropped, each absorbed into the previous one where it can be. It holds at
+/// most `budget` rectangles (the elements the document may still have), so
+/// many long lines cannot grow it past the element limit before it is
+/// counted; full() tells that the budget was passed.
+class RunSet {
+ public:
+  RunSet(const PixelMap& map, std::size_t budget) : map_(map), budget_(budget) {}
+
+  void add(const PixelRect& raw) {
+    const PixelRect r = map_.clip(raw);
+    if (full_ || r.empty() || (!rects_.empty() && absorb(rects_.back(), r))) return;
+    if (rects_.size() >= budget_) {
+      full_ = true;
+      return;
+    }
+    rects_.push_back(r);
   }
-  return out;
-}
+  void add(const std::vector<PixelRect>& runs) {
+    for (const PixelRect& r : runs) add(r);
+  }
+  /// The runs of a line from `a` to `b` in `pattern` (export_detail::line_runs).
+  void line(Pixel a, Pixel b, std::int32_t pattern) {
+    scratch_.clear();
+    export_detail::line_runs(map_, a, b, pattern, scratch_);
+    add(scratch_);
+  }
+
+  [[nodiscard]] bool full() const noexcept { return full_; }
+  [[nodiscard]] const std::vector<PixelRect>& rects() const noexcept { return rects_; }
+
+ private:
+  const PixelMap& map_;
+  std::size_t budget_;
+  bool full_ = false;
+  std::vector<PixelRect> rects_;
+  std::vector<PixelRect> scratch_;
+};
 
 class SvgWriter {
  public:
@@ -171,13 +200,18 @@ class SvgWriter {
     count_ += n;
     return !over();
   }
+  /// The elements the document may still have.
+  [[nodiscard]] std::size_t budget() const noexcept { return over() ? 0 : limit_ - count_; }
+  [[nodiscard]] RunSet runs() const { return RunSet(map_, budget()); }
   [[nodiscard]] std::int64_t top(std::int64_t y) const noexcept { return map_.height() - y; }  // y up to y down
 
   void defs(const LayoutScene& scene);
   void pattern(const Stipple& stipple, std::size_t id);
   void layer(const SceneLayer& layer);
-  void runs_path(const std::vector<PixelRect>& runs, Rgba8 color, const std::string& extra = {});
+  void runs_path(const RunSet& runs, Rgba8 color, const std::string& extra = {});
+  void lines_path(const std::vector<PixelRect>& runs, Rgba8 color);
   void triangles_path(const SceneLayer& layer, const std::string& attrs);
+  void cross_path(const SceneLayer& layer);
   void label(const SceneLabel& label);
   void label_text(const SceneLabel& label);
   void bitmap_text(const SceneLabel& label);
@@ -267,8 +301,12 @@ std::string SvgWriter::mask_of(const ResolvedStyle& style) const {
   return " mask=\"url(#m" + num(at) + ")\"";
 }
 
-void SvgWriter::runs_path(const std::vector<PixelRect>& runs, Rgba8 color, const std::string& extra) {
-  const std::vector<PixelRect> rects = merged(map_, runs);
+void SvgWriter::runs_path(const RunSet& runs, Rgba8 color, const std::string& extra) {
+  const std::vector<PixelRect>& rects = runs.rects();
+  if (runs.full()) {
+    count_ = limit_ + 1;  // more subpaths than the document may still have
+    return;
+  }
   if (rects.empty() || !element(1 + rects.size())) return;
   doc_ += "<path" + fill_attr(color) + extra + " d=\"";
   for (const PixelRect& r : rects) {
@@ -278,13 +316,24 @@ void SvgWriter::runs_path(const std::vector<PixelRect>& runs, Rgba8 color, const
   doc_ += "\"/>\n";
 }
 
+void SvgWriter::lines_path(const std::vector<PixelRect>& runs, Rgba8 color) {
+  RunSet set = this->runs();
+  set.add(runs);
+  runs_path(set, color);
+}
+
 void SvgWriter::triangles_path(const SceneLayer& layer, const std::string& attrs) {
   std::string d;
   std::size_t n = 0;
+  const std::size_t budget = this->budget();
   for (const SceneTriangle& t : layer.triangles) {
     const std::vector<Pixel> c = export_detail::triangle_corners(map_, t);
     const PixelRect box = map_.clip(map_.rect(t.bounds));
     if (box.empty()) continue;
+    if (n >= budget) {
+      count_ = limit_ + 1;  // more subpaths than the document may still have
+      return;
+    }
     d += "M" + num(c[0].x) + " " + num(top(c[0].y)) + "L" + num(c[1].x) + " " + num(top(c[1].y)) + "L" +
          num(c[2].x) + " " + num(top(c[2].y)) + "z";
     ++n;
@@ -293,30 +342,36 @@ void SvgWriter::triangles_path(const SceneLayer& layer, const std::string& attrs
   doc_ += "<path" + attrs + " d=\"" + d + "\"/>\n";
 }
 
+/// A `cross` style's diagonals, skipped under kCrossThreshold pixels.
+void SvgWriter::cross_path(const SceneLayer& layer) {
+  RunSet diagonals = runs();
+  for (const db::Rect& r : layer.rects) {
+    const PixelRect p = map_.rect(r);
+    if (diagonals.full()) break;
+    if (p.x1 - p.x0 < export_detail::kCrossThreshold || p.y1 - p.y0 < export_detail::kCrossThreshold) continue;
+    diagonals.line(Pixel{p.x0, p.y0}, Pixel{p.x1, p.y1}, layer.style.outline);
+    diagonals.line(Pixel{p.x0, p.y1}, Pixel{p.x1, p.y0}, layer.style.outline);
+  }
+  runs_path(diagonals, export_detail::line_color(layer.style));
+}
+
 void SvgWriter::layer(const SceneLayer& layer) {
   doc_ += "<g>\n";
   element();
   const ResolvedStyle& style = layer.style;
   if (export_detail::fills(style)) {
-    std::vector<PixelRect> rects;
-    rects.reserve(layer.rects.size());
-    for (const db::Rect& r : layer.rects) rects.push_back(map_.rect(r));
+    RunSet fill = runs();
+    for (const db::Rect& r : layer.rects) fill.add(map_.rect(r));
     const std::string mask = mask_of(style);
-    runs_path(rects, export_detail::fill_color(style), mask);
+    runs_path(fill, export_detail::fill_color(style), mask);
     triangles_path(layer, fill_attr(export_detail::fill_color(style)) + mask);
   } else if (style.fill == FillKind::cross) {
-    std::vector<PixelRect> runs;
-    for (const db::Rect& r : layer.rects) {
-      const PixelRect p = map_.rect(r);
-      if (p.x1 - p.x0 < export_detail::kCrossThreshold || p.y1 - p.y0 < export_detail::kCrossThreshold) continue;
-      export_detail::line_runs(map_, Pixel{p.x0, p.y0}, Pixel{p.x1, p.y1}, style.outline, runs);
-      export_detail::line_runs(map_, Pixel{p.x0, p.y1}, Pixel{p.x1, p.y0}, style.outline, runs);
-    }
-    runs_path(runs, export_detail::line_color(style));
+    cross_path(layer);
   }
-  std::vector<PixelRect> outline;
+  RunSet outline = runs();
   for (const SceneSegment& s : layer.outline) {
-    export_detail::line_runs(map_, map_.point(s.a), map_.point(s.b), style.outline, outline);
+    if (outline.full()) break;
+    outline.line(map_.point(s.a), map_.point(s.b), style.outline);
   }
   runs_path(outline, export_detail::line_color(style));
   doc_ += "</g>\n";
@@ -326,8 +381,8 @@ void SvgWriter::label(const SceneLabel& label) {
   doc_ += "<g>\n";
   element();
   const export_detail::LabelLines lines = export_detail::label_lines(map_, label);
-  runs_path(lines.runs, export_detail::line_color(label.style));
-  runs_path(lines.port_runs, export_detail::line_color(label.port_line_style));
+  lines_path(lines.runs, export_detail::line_color(label.style));
+  lines_path(lines.port_runs, export_detail::line_color(label.port_line_style));
   label_text(label);
   doc_ += "</g>\n";
 }
@@ -426,10 +481,25 @@ void SvgWriter::caption(const std::string& text, std::int64_t x, std::int64_t y,
 
 }  // namespace
 
+ExportOptions window_export_options(const view::ViewMapping& mapping) noexcept {
+  ExportOptions options;
+  // In 64 bits and clamped: a crafted screen area must not overflow (an
+  // inverted one gives a size that is not positive, DISPLAY-EXPORT-001).
+  const auto side = [](std::int32_t lo, std::int32_t hi) {
+    const std::int64_t n = std::int64_t{hi} - std::int64_t{lo} + 1;
+    return static_cast<int>(std::clamp<std::int64_t>(n, 0, std::numeric_limits<int>::max()));
+  };
+  options.width = side(mapping.screen.x0, mapping.screen.x1);
+  options.height = side(mapping.screen.y0, mapping.screen.y1);
+  options.view = mapping;
+  return options;
+}
+
 diag::Status export_svg(const LayoutScene& scene, const ExportOptions& options, std::ostream& out) {
-  if (options.width < 1 || options.height < 1) {
+  if (options.width < 1 || options.height < 1 || options.width > kMaxSvgSide || options.height > kMaxSvgSide) {
     return diag::make(codes::kExportSize, "SVG export size " + std::to_string(options.width) + " x " +
-                                              std::to_string(options.height) + " is not positive; nothing written");
+                                              std::to_string(options.height) + " is outside 1.." +
+                                              std::to_string(kMaxSvgSide) + " pixels per side; nothing written");
   }
   const PixelMap map(scene, options);
   const std::size_t limit = std::min(options.max_elements, kMaxSvgElements);

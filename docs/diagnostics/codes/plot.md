@@ -86,7 +86,7 @@ Codes of the PNM writer (`plot/pnm/`; "PNM rasterisation and file format",
 
 The SVG and PNG view export reports `DISPLAY-EXPORT-*` codes
 ([display.md](display.md)): `DISPLAY-EXPORT-001` for a pixel size that is
-not positive (or a PNG side over 16 384), `DISPLAY-EXPORT-002` for an SVG
+not positive (or a side over 16 384), `DISPLAY-EXPORT-002` for an SVG
 of more than 2 000 000 elements (Q-MISC-112), `DISPLAY-EXPORT-003` when
 zlib fails. `plot svg` reports them through `plot` and writes no file; it
 adds no `PLOT-*` code of its own (file errors are `PLOT-IO-*`, from the

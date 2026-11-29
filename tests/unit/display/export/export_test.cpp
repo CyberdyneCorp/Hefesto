@@ -561,3 +561,71 @@ TEST_CASE("SVG bitmap label text needs a scale its font fits", kTag) {
   o.height = 484;
   CHECK(contains(svg_of("fit_label", metal1_scene(), o), "VDD</text>"));
 }
+
+TEST_CASE("SVG export caps each side at 16 384 pixels", kTag) {
+  // Q-MISC-112: the side bounds the pixel runs one line yields.
+  std::ostringstream out;
+  const auto status = display::export_svg(metal1_scene(), options(16385, 4), out);
+  REQUIRE_FALSE(status.ok());
+  CHECK(status.error().code == "DISPLAY-EXPORT-001");
+  CHECK_FALSE(display::export_svg(metal1_scene(), options(4, 16385), out).ok());
+  CHECK(out.str().empty());
+  CHECK(display::export_svg(metal1_scene(), options(16384, 4), out).ok());
+}
+
+TEST_CASE("SVG export stops collecting line runs at the element limit", kTag) {
+  // 200 dashed lines of 1 000 pixels yield 100 000 runs; with room for 1 000
+  // elements the export stops while collecting them and writes nothing.
+  display::LayoutScene scene;
+  display::ResolvedStyle dashed = style(0x00ffff);
+  dashed.fill = display::FillKind::outline;
+  dashed.outline = 0x55;  // every other pixel
+  display::SceneLayer l = layer(dashed, {});
+  for (int y = 0; y < 200; ++y) l.outline.push_back(display::SceneSegment{{0, y}, {999, y}});
+  scene.layers.push_back(l);
+  display::ExportOptions o = options(1000, 200);
+  o.max_elements = 1000;
+  std::ostringstream out;
+  const auto status = display::export_svg(scene, o, out);
+  REQUIRE_FALSE(status.ok());
+  CHECK(status.error().code == "DISPLAY-EXPORT-002");
+  CHECK(out.str().empty());
+  o.max_elements = 200'000;  // 100 000 runs: svg, background, g, path and the subpaths fit
+  CHECK(display::export_svg(scene, o, out).ok());
+}
+
+TEST_CASE("SVG triangles count against the element limit", kTag) {
+  display::LayoutScene scene;
+  display::SceneLayer l = layer(style(0x00ff00), {});
+  for (int i = 0; i < 10; ++i) {
+    l.triangles.push_back(display::SceneTriangle{db::Rect{4 * i, 0, 4 * i + 4, 4}, db::Diagonal::ne_sw, false});
+  }
+  scene.layers.push_back(l);
+  display::ExportOptions o = options(64, 8);
+  o.max_elements = 13;  // svg, background, g, path: 4 + 10 subpaths = 14
+  std::ostringstream out;
+  const auto status = display::export_svg(scene, o, out);
+  REQUIRE_FALSE(status.ok());
+  CHECK(status.error().code == "DISPLAY-EXPORT-002");
+  o.max_elements = 14;
+  CHECK(display::export_svg(scene, o, out).ok());
+}
+
+TEST_CASE("A window exports at its screen area's pixel size", kTag) {
+  view::ViewMapping m = view::ViewMapping::fit(view::kNullScreen, db::Rect{0, 0, 40, 30});
+  const display::ExportOptions o = display::window_export_options(m);
+  CHECK(o.width == 512);
+  CHECK(o.height == 484);
+  REQUIRE(o.view.has_value());
+  CHECK(o.view->scale == m.scale);
+  // An inverted or overflowing screen area: no positive size, DISPLAY-EXPORT-001.
+  m.screen = view::ScreenRect{10, 0, 0, 483};
+  CHECK(display::window_export_options(m).width == 0);
+  m.screen = view::ScreenRect{-2147483647 - 1, 0, 2147483647, 1};
+  const display::ExportOptions huge = display::window_export_options(m);
+  CHECK(huge.width == 2147483647);
+  std::ostringstream out;
+  const auto status = display::export_svg(metal1_scene(), huge, out);
+  REQUIRE_FALSE(status.ok());
+  CHECK(status.error().code == "DISPLAY-EXPORT-001");
+}

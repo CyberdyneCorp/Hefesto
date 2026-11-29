@@ -20,7 +20,7 @@ EXPORT, `openspec/changes/m10-plot-route/design.md` D10, D18), the view
 export of capability `hefesto-rendering` ("View export to SVG and PNG")
 that `plot svg` uses. Each is an error and the export writes nothing:
 
-- `DISPLAY-EXPORT-001`: the pixel size is not positive, or a PNG side
+- `DISPLAY-EXPORT-001`: the pixel size is not positive, or a side
   exceeds 16 384 pixels (the D18 cap, in both `magic-compat` settings; Q-MISC-112).
 - `DISPLAY-EXPORT-002`: the SVG document would have more than 2 000 000
   elements, counting XML elements and the subpaths of each `<path>` (D18;
@@ -44,7 +44,7 @@ that `plot svg` uses. Each is an error and the export writes nothing:
 | `DISPLAY-DSTYLE-007` | warning | The dstyle file does not define exactly 52 internal styles (rejects the file with magic-compat off). |
 | `DISPLAY-DSTYLE-008` | error | A required dstyle section (display_styles, layout_styles, pale_styles) is missing. |
 | `DISPLAY-DSTYLE-009` | error | The numbers of pale and layout styles differ; the file is rejected. |
-| `DISPLAY-EXPORT-001` | error | The view export's pixel size is not positive, or a PNG side exceeds 16384 pixels; nothing is written. |
+| `DISPLAY-EXPORT-001` | error | The view export's pixel size is not positive, or a side exceeds 16384 pixels; nothing is written. |
 | `DISPLAY-EXPORT-002` | error | The SVG view export would have more than 2000000 elements (XML elements plus path subpaths); nothing is written. |
 | `DISPLAY-EXPORT-003` | error | zlib failed while compressing the PNG view export; nothing is written. |
 | `DISPLAY-FONT-001` | error | An outline font file cannot be found or read. |

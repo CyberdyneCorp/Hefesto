@@ -85,15 +85,24 @@ void draw_runs(Raster& raster, const std::vector<PixelRect>& runs, Rgba8 color) 
   for (const PixelRect& r : runs) raster.fill_rect(r, color, nullptr);
 }
 
+/// Draws the runs of one line at a time, so memory stays bounded by the
+/// window's size whatever the number of lines.
+void draw_line(Raster& raster, const PixelMap& map, Pixel a, Pixel b, std::int32_t pattern, Rgba8 color,
+               std::vector<PixelRect>& scratch) {
+  scratch.clear();
+  line_runs(map, a, b, pattern, scratch);
+  draw_runs(raster, scratch, color);
+}
+
 void draw_cross(Raster& raster, const PixelMap& map, const SceneLayer& layer) {
-  std::vector<PixelRect> runs;
+  const Rgba8 color = line_color(layer.style);
+  std::vector<PixelRect> scratch;
   for (const db::Rect& r : layer.rects) {
     const PixelRect p = map.rect(r);
     if (p.x1 - p.x0 < kCrossThreshold || p.y1 - p.y0 < kCrossThreshold) continue;
-    line_runs(map, Pixel{p.x0, p.y0}, Pixel{p.x1, p.y1}, layer.style.outline, runs);
-    line_runs(map, Pixel{p.x0, p.y1}, Pixel{p.x1, p.y0}, layer.style.outline, runs);
+    draw_line(raster, map, Pixel{p.x0, p.y0}, Pixel{p.x1, p.y1}, layer.style.outline, color, scratch);
+    draw_line(raster, map, Pixel{p.x0, p.y1}, Pixel{p.x1, p.y0}, layer.style.outline, color, scratch);
   }
-  draw_runs(raster, runs, line_color(layer.style));
 }
 
 void draw_layer(Raster& raster, const PixelMap& map, const SceneLayer& layer) {
@@ -105,9 +114,11 @@ void draw_layer(Raster& raster, const PixelMap& map, const SceneLayer& layer) {
   } else if (layer.style.fill == FillKind::cross) {
     draw_cross(raster, map, layer);
   }
-  std::vector<PixelRect> runs;
-  for (const SceneSegment& s : layer.outline) line_runs(map, map.point(s.a), map.point(s.b), layer.style.outline, runs);
-  draw_runs(raster, runs, line_color(layer.style));
+  const Rgba8 color = line_color(layer.style);
+  std::vector<PixelRect> scratch;
+  for (const SceneSegment& s : layer.outline) {
+    draw_line(raster, map, map.point(s.a), map.point(s.b), layer.style.outline, color, scratch);
+  }
 }
 
 void draw_glyphs(Raster& raster, const PixelMap& map, const SceneLabel& label) {
