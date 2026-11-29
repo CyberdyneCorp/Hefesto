@@ -1,0 +1,5 @@
+scale x 1 1
+rnode "a" 0 nan 1 2 0
+resist "a" "b" 1e999
+rnode "ok" 0 1 99999999999 2 0
+resist

@@ -1,0 +1,105 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 The Hefesto Authors
+//
+// The data-binding interface of the field overlays (hefesto-3d-
+// visualization "Parasitic and field overlays": current density from an
+// imported simulation result; reliability-visualization "Overlay datasets"
+// and "3D overlays": ir.drop, ir.current, em.ratio, em.density, em.cut;
+// openspec/changes/m10-3d-view/design.md D16, task 15.4).
+//
+// M9's simulation and reliability results are still landing, so this is
+// the interface only: a FieldSource (implemented by M9 later) hands over a
+// FieldSet of region-keyed samples (a root-coordinate rectangle, the tile
+// type when the region is a tile, the item's key and its value) with the
+// run id, unit and qualifier. field_dataset and field_scene show the
+// values as given ("Values SHALL ... NOT be recomputed"): each sample is
+// one prism over its region at its type's draw heights (the whole drawn
+// stack when it has none), colored on heat_map() over the finite range,
+// except em.ratio, which uses the fixed threshold bands of
+// reliability-visualization "2D heat map" (ratio <= r_warn neutral
+// `text_tertiary`, r_warn < ratio <= 1 `warning`, ratio > 1 `danger`; the
+// intensity ramp within a band is left to the 2D heat map's owner).
+//
+// Owner: OVERLAY (round 7).
+
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "hefesto/db/geometry.hpp"
+#include "hefesto/diag/outcome.hpp"
+#include "hefesto/tech/technology.hpp"
+#include "hefesto/view3d/overlay/geometry.hpp"
+#include "hefesto/view3d/overlay/scene.hpp"
+
+namespace hefesto::view3d::overlay {
+
+/// The field datasets (reliability-visualization names; current density
+/// is hefesto-3d-visualization's).
+enum class FieldQuantity : std::uint8_t { current_density, ir_drop, ir_current, em_ratio, em_density, em_cut };
+
+/// "current.density", "ir.drop", "ir.current", "em.ratio", "em.density",
+/// "em.cut".
+[[nodiscard]] std::string_view quantity_name(FieldQuantity quantity) noexcept;
+
+/// The unit reliability-visualization gives the dataset: "mV", "mA", ""
+/// (dimensionless), "mA/µm", "mA"; current density "mA/µm" (M9 may hand
+/// another unit in FieldSet::unit, which is shown as given).
+[[nodiscard]] std::string_view default_unit(FieldQuantity quantity) noexcept;
+
+/// The overlay a quantity belongs to (current_density, ir_drop for both
+/// IR datasets, electromigration for the three EM datasets).
+[[nodiscard]] OverlayKind overlay_of(FieldQuantity quantity) noexcept;
+
+/// One region-keyed value.
+struct FieldSample {
+  db::Rect area;                        // root coordinates
+  std::optional<tech::TileType> type;   // the tile's type, nullopt for a non-tile region
+  std::string key;                      // node, resistor or item name
+  double value = 0.0;                   // in FieldSet::unit
+};
+
+struct FieldSet {
+  FieldQuantity quantity = FieldQuantity::current_density;
+  std::string run_id;
+  std::string unit;       // empty: default_unit(quantity)
+  std::string qualifier;  // "estimated", "approximate" or empty
+  double warn_ratio = 0.8;  // em.ratio's r_warn (reliability-em-check default 0.8)
+  std::vector<FieldSample> samples;
+};
+
+/// What M9 implements to offer its results to the 3D view.
+class FieldSource {
+ public:
+  FieldSource() = default;
+  FieldSource(const FieldSource&) = default;
+  FieldSource& operator=(const FieldSource&) = default;
+  FieldSource(FieldSource&&) = default;
+  FieldSource& operator=(FieldSource&&) = default;
+  virtual ~FieldSource() = default;
+
+  /// The quantities this source can give.
+  [[nodiscard]] virtual std::vector<FieldQuantity> quantities() const = 0;
+  /// The samples of one quantity, or why there are none.
+  [[nodiscard]] virtual diag::Outcome<FieldSet> load(FieldQuantity quantity) const = 0;
+};
+
+/// The dataset of `set` (keys and values as given, at most `max_values`
+/// of them; run id, unit and qualifier carried; the finite range fitted).
+[[nodiscard]] Dataset field_dataset(const FieldSet& set, std::size_t max_values = kMaxDatasetValues);
+
+/// The scene of `set` (kind overlay_of(set.quantity)).
+[[nodiscard]] OverlayScene field_scene(const MeshModel& mesh, const editor::EditorState& editor,
+                                       const WindowState& window, const FieldSet& set,
+                                       const GeometryOptions& options = {});
+
+/// The em.ratio band color of `ratio` with threshold `warn_ratio`
+/// (kNoDataColor for a non-finite ratio).
+[[nodiscard]] Rgb ratio_color(double ratio, double warn_ratio) noexcept;
+
+}  // namespace hefesto::view3d::overlay
