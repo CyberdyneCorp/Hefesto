@@ -947,7 +947,12 @@ Hefesto SHALL support generators only when the generator is a Tcl script, run in
 - The runs of one session's symbol cache SHALL share a total of 60 s (`kGeneratorTotalTimeLimit`) until the cache is cleared or the symbols are reloaded (Requirement "Symbol cache and reload"), which restores the full 60 s; each run gets at most 10 s or what is left, if less, and once it is spent no generator SHALL run: the reference is a missing symbol and the warning `SCHEM-LIB-012` (`Symbol <reference>: symbol generators ran for their total of 60000 ms; no further generator runs until the symbols are reloaded`) SHALL be reported once.
 - A failed run (Tcl error, a limit above) SHALL be reported once with `SCHEM-LIB-012` and kept as a missing symbol for that reference, so it is not run again until the symbols are reloaded or the generator file is reloaded.
 
-**Standard error** (standing rule for xschem behaviour no Q-row covers, reported to the user 2026-11-28). xschem runs a generator as a child process whose standard error is xschem's own, so what a generator writes there appears on xschem's stderr as written. With `xschem-compat` ON, the text a Tcl generator writes on its standard error (`puts stderr ...`) SHALL be copied to Hefesto's stderr as written, in the order written, without a diagnostic prefix. With `xschem-compat` OFF, each line of it SHALL be reported as a warning diagnostic naming the generator reference (`Symbol <reference>: generator stderr: <line>`). In both modes that text counts toward the run's bound of 268,435,456 bytes of output (paragraph "Limits"), and it never makes the run fail by itself. A generator run that fails also reports `SCHEM-LIB-012` as above.
+**Standard error** (standing rule for xschem behaviour no Q-row covers, reported to the user 2026-11-28; completed in M8 round 9). xschem runs a generator as a child process whose standard error is xschem's own, so what a generator writes there appears on xschem's stderr as written, and xschem neither reads nor bounds it (golden cases SCHEM-NL-21 and NL-23: the sky130 generator `tier.tcl` writes `tier node=VDD` there). With `xschem-compat` ON, the text a Tcl generator writes on its standard error (`puts stderr ...`, with or without `-nonewline`) SHALL be copied to Hefesto's stderr as written, in the order written, without a diagnostic prefix and without adding a line feed. With `xschem-compat` OFF, each line of it SHALL be reported as a warning diagnostic naming the generator reference (`Symbol <reference>: generator stderr: <line>`, the line without its line feed), and nothing SHALL be copied raw. In both modes:
+- the text of one run SHALL be copied (ON) or reported (OFF) when the run ends, before any `SCHEM-LIB-012` of that run;
+- OFF splits the text at each line feed; a last piece with no line feed SHALL be reported as a line of its own, and a line with no characters SHALL NOT be reported; a generator that writes nothing on its standard error SHALL give no output and no diagnostic in either mode;
+- the bytes written on standard error SHALL count, with the symbol text written on standard output, toward the run's bound of 268,435,456 bytes of output (paragraph "Limits"); a run that passes the bound fails as that paragraph says, and only the standard-error text written before the bound was passed SHALL be copied or reported;
+- writing on standard error SHALL never make the run fail by itself; the text of a run that fails (a Tcl error, a limit) SHALL still be copied or reported up to where the run stopped, followed by its `SCHEM-LIB-012` as above;
+- the text appears once per run: a reference whose symbol is cached, or kept as a missing symbol after a failed run, is not run again until the symbols or the generator file are reloaded, so its text is not written again (xschem runs a generator each time it loads the symbol, so its stderr may repeat the same text; that repetition is not reproduced).
 
 **Location** (approved by the user on 2026-11-23, Q-SCHEM-44, decision M8-D7; both modes). A Tcl generator named by an absolute path (`/opt/gen/res.tcl(1k)`) SHALL be run even when its folder is not on the search path. It runs in the same sandbox as every generator: it SHALL read only its own folder and the document's folder, SHALL write nothing and SHALL run no process, and the limits above apply.
 
@@ -974,6 +979,21 @@ Compatibility: behavioral
 - **GIVEN** the Tcl generator `gen.tcl` on the search path, which runs `puts stderr "gen: making box"` and then prints a valid symbol, and an instance with reference `gen.tcl(1)`
 - **WHEN** the reference is resolved with `xschem-compat` ON
 - **THEN** the symbol SHALL be loaded and Hefesto's stderr SHALL hold the line `gen: making box` as written; with `xschem-compat` OFF a warning SHALL report `Symbol gen.tcl(1): generator stderr: gen: making box` and nothing SHALL be copied raw
+
+#### Scenario: Generator stderr without a final line feed
+- **GIVEN** the Tcl generator `gen.tcl` on the search path, which runs `puts stderr "a"`, `puts stderr ""` and `puts -nonewline stderr "b"`, then prints a valid symbol, and an instance with reference `gen.tcl(2)`
+- **WHEN** the reference is resolved with `xschem-compat` ON
+- **THEN** the symbol SHALL be loaded and Hefesto's stderr SHALL receive exactly the bytes `a`, LF, LF, `b`, with no line feed added after `b`; with `xschem-compat` OFF exactly two warnings SHALL be reported, `Symbol gen.tcl(2): generator stderr: a` and then `Symbol gen.tcl(2): generator stderr: b`, and nothing SHALL be copied raw
+
+#### Scenario: Failing generator keeps its stderr
+- **GIVEN** the Tcl generator `bad.tcl` on the search path, which runs `puts stderr "bad: no such size"` and then `error "stop"`, and an instance with reference `bad.tcl(9)`
+- **WHEN** the reference is resolved with `xschem-compat` ON
+- **THEN** Hefesto's stderr SHALL hold the line `bad: no such size`, the instance SHALL be a missing symbol, and `SCHEM-LIB-012` SHALL be reported once, after the copied line; with `xschem-compat` OFF the warning `Symbol bad.tcl(9): generator stderr: bad: no such size` SHALL be reported before the `SCHEM-LIB-012`; resolving the reference again before the symbols are reloaded SHALL neither run the generator nor repeat the text
+
+#### Scenario: Generator stderr counts toward the output bound
+- **GIVEN** a generator run whose output bound is lowered to 64 bytes (a test of the count, not a user setting), and the Tcl generator `noisy.tcl`, which writes 50 bytes on its standard error and then a 30-byte valid symbol on its standard output, with `xschem-compat` ON or OFF
+- **WHEN** the reference `noisy.tcl(1)` is resolved
+- **THEN** the run SHALL fail because its 80 bytes of output pass the bound, the instance SHALL be a missing symbol with `SCHEM-LIB-012`, and the 50 bytes written on standard error before the bound was passed SHALL be copied (ON) or reported (OFF)
 
 #### Scenario: Endless generators share the total time limit
 - **GIVEN** a schematic with 10,000 instances `loop.tcl(1)` to `loop.tcl(10000)` of a Tcl generator that never ends, with `xschem-compat` ON or OFF
