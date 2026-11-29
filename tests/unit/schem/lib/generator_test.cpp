@@ -23,6 +23,7 @@
 
 #include "hefesto/diag/sink.hpp"
 #include "hefesto/platform/file_system.hpp"
+#include "hefesto/schem/file/read_write.hpp"
 #include "hefesto/schem/lib/generator.hpp"
 #include "hefesto/schem/lib/symbol_cache.hpp"
 #include "hefesto/schem/net/substitute.hpp"
@@ -421,29 +422,59 @@ TEST_CASE("M8-D7: an absolute-path generator outside the search path runs in the
   }
 }
 
-// Q-SCHEM-54 (approved 2026-11-27, both modes): no shell processing of the
-// argument text; argv is the text split at `(`, `)`, `,`, spaces and tabs,
-// each word as written (backslashes kept), `@` tokens not substituted.
-TEST_CASE("Generator arguments are not substituted", kGenerators) {
+// Q-SCHEM-54 (approved 2026-11-27, both modes), amended by Q-SCHEM-73 (a)
+// (approved 2026-11-29, both modes): the instance's `@` tokens are
+// substituted into the reference before the lookup (instance_lookup_reference),
+// then argv is split with no shell processing. Instances whose substituted
+// references are equal share one run; the document keeps the reference as
+// written. Both modes agree, so one test covers them.
+TEST_CASE("Generator arguments are substituted per instance", kGenerators) {
   constexpr std::string_view kTier = R"tcl(
+puts stderr "run [lindex $argv 0]"
 puts {v {xschem version=3.4.8RC file_version=1.2}}
 puts "K {type=label}"
-puts "T {argc=$argc first=[string map {\\ BS} [lindex $argv 0]] len=[string length [lindex $argv 0]]} 0 0 0 0 0.2 0.2 {}"
+puts "T {argv=$argv} 0 0 0 0 0.2 0.2 {}"
 )tcl";
+  CHECK(schem::kSubstituteGeneratorTokens);
   for (const bool compat : {true, false}) {
     CAPTURE(compat);
     Library library;
     REQUIRE(library.fs.write_atomic("/lib/tier.tcl", kTier).ok());
-    library.top.instances.push_back(schem::InstanceRecord{});
-    library.top.instances.back().symbol = "tier.tcl(@lab\\)";
-    library.top.instances.back().props = "name=l1 lab=A";
+    for (const char* props : {"name=x1 lab=A", "name=x2 lab=B", "name=x3 lab=A"}) {
+      library.top.instances.push_back(schem::InstanceRecord{"tier.tcl(@lab\\)", {}, 0, 0, props});
+    }
     diag::CollectingSink sink;
     schem::SymbolCache cache;
-    const schem::Symbol& symbol =
-        cache.resolve({"tier.tcl(@lab\\)"}, library.top, {library.path, library.fs, &sink, compat});
-    REQUIRE_FALSE(symbol.placeholder);
-    REQUIRE(symbol.document.texts.size() == 1);
-    CHECK(symbol.document.texts[0].text == "argc=1 first=@labBS len=5");
+    std::string runs;
+    cache.set_generator_stderr([&](std::string_view text) { runs += text; });
+    const schem::ResolveContext context{library.path, library.fs, &sink, compat};
+    std::vector<const schem::Symbol*> symbols;
+    for (const auto& instance : library.top.instances) {
+      symbols.push_back(&cache.resolve({schem::instance_lookup_reference(instance)}, library.top, context));
+    }
+    if (compat) {
+      CHECK(runs == "run A\nrun B\n");  // one raw copy per run
+    } else {
+      const auto lines = with_code(sink.take(), "SCHEM-LIB-013");
+      REQUIRE(lines.size() == 2);  // one warning per run
+      CHECK(lines[0].text == "Symbol tier.tcl(A): generator stderr: run A");
+      CHECK(lines[1].text == "Symbol tier.tcl(B): generator stderr: run B");
+    }
+    REQUIRE_FALSE(symbols[0]->placeholder);
+    REQUIRE_FALSE(symbols[1]->placeholder);
+    CHECK(symbols[0] == symbols[2]);
+    CHECK(symbols[0] != symbols[1]);
+    REQUIRE(symbols[0]->document.texts.size() == 1);
+    CHECK(symbols[0]->document.texts[0].text == "argv=A");
+    REQUIRE(symbols[1]->document.texts.size() == 1);
+    CHECK(symbols[1]->document.texts[0].text == "argv=B");
+    const std::string saved = schem::write_document(library.top);
+    std::size_t written = 0;
+    for (auto at = saved.find("C {tier.tcl(@lab\\)}"); at != std::string::npos;
+         at = saved.find("C {tier.tcl(@lab\\)}", at + 1)) {
+      ++written;
+    }
+    CHECK(written == 3);
   }
   CHECK(schem::parse_generator("tier.tcl(@lab\\)") == schem::GeneratorCall{"tier.tcl", {"@lab\\"}});
   CHECK(schem::parse_generator("res.tcl(1\t2,\t3)") == schem::GeneratorCall{"res.tcl", {"1", "2", "3"}});
@@ -629,21 +660,22 @@ puts "K {type=subcircuit format=\"@name @pinlist @symname\" template=\"name=x1\"
   CHECK(with_code(sink.take(), "SCHEM-LIB-013").empty());
 }
 
-// Q-SCHEM-73 switch (proposed, awaiting the user): the approved default
-// (Q-SCHEM-54) looks a generator reference up as written.
-TEST_CASE("generator reference looked up as written by default", kGenerators) {
-  CHECK_FALSE(schem::kSubstituteGeneratorTokens);
+// Q-SCHEM-73 (a), approved 2026-11-29: by default a generator reference is
+// looked up with the instance's tokens substituted; with the switch off
+// (Q-SCHEM-54 as first approved) it is looked up as written.
+TEST_CASE("generator reference looked up with the instance tokens by default", kGenerators) {
+  CHECK(schem::kSubstituteGeneratorTokens);
   const schem::PropertyString instance{"name=l1 lab=VDD"};
   CHECK(schem::symbol_lookup_reference("tier.tcl(@lab\\)", instance, schem::kSubstituteGeneratorTokens) ==
-        "tier.tcl(@lab\\)");
+        "tier.tcl(VDD)");
   CHECK(schem::symbol_lookup_reference("tier.tcl(@lab\\)", instance, false) == "tier.tcl(@lab\\)");
 }
 
-// Q-SCHEM-73 option (a), ready to flip (the switch set to true): the
+// Q-SCHEM-73 option (a), approved 2026-11-29: the
 // instance's tokens by "Text substitution tokens" (the backslash escapes `)`
 // and is removed, an undefined token gives nothing); other references and
 // references without tokens are unchanged.
-TEST_CASE("Q-SCHEM-73 proposed: generator reference with the instance tokens substituted",
+TEST_CASE("Q-SCHEM-73 approved: generator reference with the instance tokens substituted",
           "[cap:schematic-symbols-and-libraries][req:Symbol generators][Q-SCHEM-73]") {
   const schem::PropertyString instance{"name=R3 value=0.1 lab=VDD"};
   CHECK(schem::symbol_lookup_reference("tier.tcl(@lab\\)", instance, true) == "tier.tcl(VDD)");
@@ -653,15 +685,15 @@ TEST_CASE("Q-SCHEM-73 proposed: generator reference with the instance tokens sub
   CHECK(schem::symbol_lookup_reference("lib/@value.sym", instance, true) == "lib/@value.sym");
 }
 
-// Q-SCHEM-73 prepared (M8 round 9 fix pass): every per-instance resolve site
+// Q-SCHEM-73 (a), approved 2026-11-29: every per-instance resolve site
 // (netlister, canvas, export, xschem commands, editing) looks the symbol up
-// through instance_lookup_reference, so all of them agree once the switch is
-// flipped; by default the reference is used as written.
+// through instance_lookup_reference, so all of them agree; by default the
+// instance's tokens are substituted.
 TEST_CASE("instance lookup reference follows the Q-SCHEM-73 switch",
           "[cap:schematic-symbols-and-libraries][req:Symbol generators][Q-SCHEM-73]") {
   const schem::InstanceRecord instance{"tier.tcl(@lab\\)", {}, 0, 0, "name=l1 lab=VDD"};
-  CHECK(schem::instance_lookup_reference(instance) == "tier.tcl(@lab\\)");
-  CHECK(schem::instance_lookup_reference(instance, true) == "tier.tcl(VDD)");
+  CHECK(schem::instance_lookup_reference(instance) == "tier.tcl(VDD)");
+  CHECK(schem::instance_lookup_reference(instance, false) == "tier.tcl(@lab\\)");
   const schem::InstanceRecord plain{"res.sym", {}, 0, 0, "name=R1 value=@x"};
   CHECK(schem::instance_lookup_reference(plain, true) == "res.sym");
 }
