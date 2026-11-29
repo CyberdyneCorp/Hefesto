@@ -475,3 +475,57 @@ TEST_CASE("Cancel", "[cap:lvs-comparison-algorithm][req:Long-running comparisons
   CHECK(result.diagnostics.back().code == lvs::cmp_codes::kCancelled);
   CHECK_FALSE(logged(result, "Netlists match uniquely."));
 }
+
+// ------------------------------------------------- repeated property checks
+
+namespace {
+
+/// Sets property `key` of instance `name` of circuit 2's top cell.
+void set_property(Pair& pair, std::string_view name, std::string_view key, std::string value) {
+  for (auto& instance : pair.db.cells.at(pair.two).instances) {
+    if (instance.name != name) {
+      continue;
+    }
+    for (auto& property : instance.properties.at(0)) {
+      if (property.key == key) {
+        property.value = std::move(value);
+        return;
+      }
+    }
+  }
+  FAIL("no property " << key << " on " << name);
+}
+
+}  // namespace
+
+TEST_CASE("A failed pair is checked again at each verification",
+          "[cap:lvs-comparison-algorithm][req:Match verification]") {
+  // R3-7 a (approved 2026-11-28): only a pair that passed is skipped. The
+  // NG-* captures show one property block per pair, so a repeated check
+  // replaces the pair's lines instead of adding them again.
+  for (const bool compat : {true, false}) {
+    Pair pair{kInverter, kInverter};
+    set_property(pair, "nfet:2", "W", "2");
+    lvs::CompareOptions options;
+    options.netgen_compat = compat;
+    auto comparison = pair.comparison(options);
+    comparison.converge();
+    CHECK(comparison.verify(lvs::VerifyOption::unique, false).value == -3);
+    const auto errors = comparison.result().property_errors.size();
+    CHECK(errors == 1);
+    CHECK(comparison.verify(lvs::VerifyOption::unique, false).value == -3);
+    CHECK(comparison.result().property_errors.size() == errors);
+    set_property(pair, "nfet:2", "W", "1");
+    CHECK(comparison.verify(lvs::VerifyOption::unique, false).value == 1);
+    CHECK(comparison.result().property_errors.empty());
+  }
+}
+
+TEST_CASE("A pair that passed is not checked again", "[cap:lvs-comparison-algorithm][req:Match verification]") {
+  Pair pair{kInverter, kInverter};
+  auto comparison = pair.comparison();
+  comparison.converge();
+  CHECK(comparison.verify(lvs::VerifyOption::unique, false).value == 1);
+  set_property(pair, "nfet:2", "W", "2");
+  CHECK(comparison.verify(lvs::VerifyOption::unique, false).value == 1);
+}

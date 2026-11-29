@@ -196,6 +196,13 @@ TEST_CASE("model sets and queries classes with port checks", "[cap:lvs-setup-fil
   CHECK(pair.cell(2, "rpoly").device_class == lvs::DeviceClass::resistor);
 }
 
+TEST_CASE("A placeholder reports class subcircuit", "[cap:lvs-setup-file][req:model command]") {
+  // R3-10 g (approved 2026-11-28; NG-SET-11).
+  Pair pair(".subckt top a b\nX1 a b rpoly\n.ends\n");
+  const auto state = pair.ok("puts \"class [model {rpoly 0}]\"\n");
+  CHECK(logged(state, "class subcircuit"));
+}
+
 TEST_CASE("A resistor-modelled placeholder takes resistor permutation", "[cap:lvs-setup-file][req:model command]") {
   Pair pair(".subckt top a b\nX1 a b rpoly\n.ends\n");
   pair.ok("model rpoly resistor\npermute {rpoly 0} 1 2\n");

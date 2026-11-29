@@ -12,7 +12,10 @@
 #include <algorithm>
 #include <charconv>
 #include <map>
+#include <string>
+#include <string_view>
 #include <utility>
+#include <vector>
 
 #include "hefesto/lvs/net/names.hpp"
 #include "lvs/reduce/reduce_internal.hpp"
@@ -39,14 +42,87 @@ void mark_series(PropertyRecord& record) {
   record.insert(record.begin(), Property{"_tag", "+"});
 }
 
+Property* tag_of(PropertyRecord& record) {
+  for (auto& property : record) {
+    if (property.key == "_tag") {
+      return &property;
+    }
+  }
+  return nullptr;
+}
+
+/// Prepends `marker` to the record's `_tag`, adding one when it has none.
+void prepend_marker(PropertyRecord& record, std::string_view marker) {
+  if (Property* tag = tag_of(record)) {
+    tag->value.insert(0, marker);
+    return;
+  }
+  record.insert(record.begin(), Property{"_tag", std::string{marker}});
+}
+
+/// Whether some record carries a series marker.
+bool has_series_marker(std::vector<PropertyRecord>& records) {
+  return std::any_of(records.begin(), records.end(), [](PropertyRecord& record) {
+    const Property* tag = tag_of(record);
+    return tag != nullptr && tag->value.find('+') != std::string::npos;
+  });
+}
+
+/// Whether the last group-open marker of `records` has no group-close
+/// marker after it.
+bool open_group(std::vector<PropertyRecord>& records) {
+  for (auto it = records.rbegin(); it != records.rend(); ++it) {
+    if (const Property* tag = tag_of(*it)) {
+      if (tag->value.find(')') != std::string::npos) {
+        return false;
+      }
+      if (tag->value.find('(') != std::string::npos) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+/// The group markers of a parallel merge (R3-7 b, approved 2026-11-28): when
+/// series markers are present, each device whose records hold one is
+/// enclosed in a group. `(` opens a group on its first record; `)` on the
+/// next record closes it, and a group at the end of the records stays open
+/// to the end.
+void mark_parallel(Instance& into, Instance& from) {
+  const bool into_series = has_series_marker(into.properties);
+  const bool from_series = has_series_marker(from.properties);
+  if (!into_series && !from_series) {
+    return;
+  }
+  const Property* front = tag_of(into.properties.front());
+  const bool enclosed = front != nullptr && front->value.starts_with('(');
+  if (into_series && !enclosed && !open_group(into.properties)) {
+    prepend_marker(into.properties.front(), "(");
+  }
+  std::string marker = open_group(into.properties) ? ")" : "";
+  if (from_series) {
+    marker += "(";
+  }
+  if (!marker.empty()) {
+    prepend_marker(from.properties.front(), marker);
+  }
+}
+
 }  // namespace
 
 void append_records(Instance& into, Instance& from, bool series) {
+  // R3-7 c (approved 2026-11-28): in a series merge a device without records
+  // brings a record holding only its series marker; in a parallel merge it
+  // brings {M = 1}.
   if (into.properties.empty()) {
-    into.properties.push_back(unit_record());
+    into.properties.push_back(series ? PropertyRecord{} : unit_record());
   }
   if (from.properties.empty()) {
-    from.properties.push_back(unit_record());
+    from.properties.push_back(series ? PropertyRecord{} : unit_record());
+  }
+  if (!series) {
+    mark_parallel(into, from);
   }
   for (auto& record : from.properties) {
     if (series) {

@@ -8,6 +8,7 @@
 //
 // Owner: LVSREAD.
 
+#include <algorithm>
 #include <array>
 #include <span>
 #include <utility>
@@ -31,9 +32,10 @@ struct PropertySpec {
   std::string_view default_value;
 };
 
+// R3-10 g (approved 2026-11-28; NG-SET-03, -05, NG-READ-06): W before L.
 constexpr std::array<PropertySpec, 3> kMosProperties{{
-    {"L", PropertyType::real, 0.01, "0"},
     {"W", PropertyType::real, 0.01, "0"},
+    {"L", PropertyType::real, 0.01, "0"},
     {"M", PropertyType::integer, 0.0, "1"},
 }};
 constexpr std::array<PropertySpec, 2> kValueProperties{{
@@ -41,7 +43,7 @@ constexpr std::array<PropertySpec, 2> kValueProperties{{
     {"M", PropertyType::integer, 0.0, "1"},
 }};
 constexpr std::array<PropertySpec, 1> kMultiplier{{{"M", PropertyType::integer, 0.0, "1"}}};
-constexpr std::array<PropertySpec, 1> kBuiltinResistor{{{"value", PropertyType::real, 0.01, "0"}}};
+constexpr std::array<PropertySpec, 1> kBuiltinPrimitive{{{"value", PropertyType::real, 0.01, "0"}}};
 
 struct CardSpec {
   char letter;
@@ -52,22 +54,26 @@ struct CardSpec {
   DeviceClass device_class;
   std::string_view default_model;  // empty: a model is required
   std::span<const PropertySpec> properties;
+  std::string_view kind;  // the word of the wrong-port-count message (R3-7 j)
+  bool fixed_model;       // a model token is ignored (V, I, E; R3-7 i)
 };
 
-// The model of an L, T, V, I or E card without one is the card letter in
-// lower case, as `c` and `r` are for C and R (lvs-netlist-input names only
-// the C and R defaults).
+// L and T cards without a model use `l` and `t`; V, I and E cards always use
+// `vsrc`, `isrc` and `vcvs` (R3-7 i, approved 2026-11-28; NG-READ-06).
 const std::array<CardSpec, 10> kCards{{
-    {'M', 4, true, false, {"drain", "gate", "source", "bulk"}, DeviceClass::fet, "", kMosProperties},
-    {'Q', 3, true, false, {"collector", "base", "emitter", ""}, DeviceClass::bjt, "", kMultiplier},
-    {'D', 2, true, false, {"anode", "cathode", "", ""}, DeviceClass::diode, "", kMultiplier},
-    {'C', 2, false, true, {"top", "bottom", "", ""}, DeviceClass::capacitor, "c", kValueProperties},
-    {'R', 2, false, true, {"end_a", "end_b", "", ""}, DeviceClass::resistor, "r", kValueProperties},
-    {'L', 2, false, true, {"end_a", "end_b", "", ""}, DeviceClass::inductor, "l", kMultiplier},
-    {'T', 4, false, false, {"node1", "node2", "node3", "node4"}, DeviceClass::xline, "t", kMultiplier},
-    {'V', 2, false, true, {"pos", "neg", "", ""}, DeviceClass::vsource, "v", kMultiplier},
-    {'I', 2, false, true, {"pos", "neg", "", ""}, DeviceClass::isource, "i", kMultiplier},
-    {'E', 4, false, true, {"pos", "neg", "ctrlp", "ctrln"}, DeviceClass::module, "e", kMultiplier},
+    {'M', 4, true, false, {"drain", "gate", "source", "bulk"}, DeviceClass::fet, "", kMosProperties, "MOSFET", false},
+    {'Q', 3, true, false, {"collector", "base", "emitter", ""}, DeviceClass::bjt, "", kMultiplier, "BJT", false},
+    {'D', 2, true, false, {"anode", "cathode", "", ""}, DeviceClass::diode, "", kMultiplier, "diode", false},
+    {'C', 2, false, true, {"top", "bottom", "", ""}, DeviceClass::capacitor, "c", kValueProperties, "capacitor",
+     false},
+    {'R', 2, false, true, {"end_a", "end_b", "", ""}, DeviceClass::resistor, "r", kValueProperties, "resistor", false},
+    {'L', 2, false, true, {"end_a", "end_b", "", ""}, DeviceClass::inductor, "l", kMultiplier, "inductor", false},
+    {'T', 4, false, false, {"node1", "node2", "node3", "node4"}, DeviceClass::xline, "t", kMultiplier,
+     "transmission line", false},
+    {'V', 2, false, true, {"pos", "neg", "", ""}, DeviceClass::vsource, "vsrc", kMultiplier, "voltage source", true},
+    {'I', 2, false, true, {"pos", "neg", "", ""}, DeviceClass::isource, "isrc", kMultiplier, "current source", true},
+    {'E', 4, false, true, {"pos", "neg", "ctrlp", "ctrln"}, DeviceClass::module, "vcvs", kMultiplier,
+     "controlled voltage source", true},
 }};
 
 char upper(char c) noexcept {
@@ -110,20 +116,22 @@ std::optional<ParsedCard> parse_card(const CardSpec& spec, const Tokens& tokens)
     card.nodes.emplace_back(tokens[i]);
   }
   bool value_seen = false;
+  std::string ignored;  // a model token on a card whose model is fixed
+  std::string& model = spec.fixed_model ? ignored : card.model;
   for (std::size_t i = 1 + spec.terminals; i < tokens.size(); ++i) {
     const std::string& token = tokens[i];
     if (token.starts_with("$[") && token.ends_with(']') && token.size() > 3) {
-      card.model = token.substr(2, token.size() - 3);
+      model = token.substr(2, token.size() - 3);
     } else if (auto property = key_value(token)) {
       card.record.push_back(std::move(*property));
-    } else if (spec.model_first && card.model.empty()) {
-      card.model = token;
-    } else if (spec.takes_value && !value_seen && card.model.empty() &&
+    } else if (spec.model_first && model.empty()) {
+      model = token;
+    } else if (spec.takes_value && !value_seen && model.empty() &&
                (is_si_number(token) || is_expression_text(token))) {
       card.record.push_back(Property{"value", token});
       value_seen = true;
-    } else if (card.model.empty()) {
-      card.model = token;
+    } else if (model.empty()) {
+      model = token;
     }
   }
   if (card.model.empty()) {
@@ -151,8 +159,7 @@ diag::Status SpiceReader::primitive(FileState& file, const Tokens& tokens) {
   auto model_id = db().find_cell(card->model, file_number());
   if (model_id && cell(*model_id).ports.size() != spec.terminals) {
     warn(file, codes::kBadlyFormed,
-         "Device \"" + card->model + "\" has wrong number of ports for a " +
-             std::string{device_class_name(spec.device_class)} + ".");
+         "Device \"" + card->model + "\" has wrong number of ports for a " + std::string{spec.kind} + ".");
     warn(file, codes::kBadlyFormed, "Badly formed line in input.");
     return diag::Done{};
   }
@@ -162,8 +169,10 @@ diag::Status SpiceReader::primitive(FileState& file, const Tokens& tokens) {
     for (std::size_t i = 0; i < spec.terminals; ++i) {
       model.ports.push_back(Port{std::string{spec.ports.at(i)}, model.add_net(std::string{spec.ports.at(i)}), false});
     }
-    const auto properties = (spec.letter == 'R' && card->default_model) ? std::span<const PropertySpec>{kBuiltinResistor}
-                                                                         : spec.properties;
+    // The built-in primitives `r` and `c` hold only {value double 0.01}
+    // (R3-10 g, approved 2026-11-28; NG-READ-06 shows both).
+    const bool builtin = card->default_model && (spec.letter == 'R' || spec.letter == 'C');
+    const auto properties = builtin ? std::span<const PropertySpec>{kBuiltinPrimitive} : spec.properties;
     for (const auto& property : properties) {
       model.properties.push_back(
           PropertyDef{std::string{property.key}, property.type, property.tolerance, std::string{property.default_value}});
@@ -259,7 +268,16 @@ diag::Status SpiceReader::add_call(FileState& file, const std::string& name, con
     if (nodes.empty()) {
       placeholder.ports.push_back(Port{"", placeholder.add_net(""), true});
     }
-    placeholder.properties.push_back(PropertyDef{"M", PropertyType::integer, 0.0, "1"});
+    // R3-10 g (approved 2026-11-28; NG-PDK-01): the call's parameters are
+    // the placeholder's properties, as string properties with the call's
+    // values as defaults (the form of a `.subckt` header's parameters).
+    for (const auto& parameter : parameters) {
+      const bool known = std::any_of(placeholder.properties.begin(), placeholder.properties.end(),
+                                     [&](const PropertyDef& def) { return names_equal(def.key, parameter.key, true); });
+      if (!known) {
+        placeholder.properties.push_back(PropertyDef{parameter.key, PropertyType::string, 0.0, parameter.value});
+      }
+    }
   }
   const Cell& klass = cell(*class_id);
   const bool proxy_only = klass.ports.size() == 1 && klass.ports.front().proxy;

@@ -46,8 +46,8 @@ PairCheck check_pair(const Comparison::State& state, std::uint32_t a, std::uint3
   return check_device_pair(first, second, property_settings(state));
 }
 
-/// Folds one pair's check into the comparison's property state and logs.
-void record_check(Comparison::State& s, PairCheck check) {
+/// Folds one pair's remembered check into the comparison's property state.
+void record_check(Comparison::State& s, const PairCheck& check) {
   if (check.outcome == PropertyOutcome::failure) {
     // Q-LVS-10 (replicate): netgen's texts and codes are kept; the
     // structured result carries the detail property-check-failed.
@@ -57,15 +57,8 @@ void record_check(Comparison::State& s, PairCheck check) {
   } else if (check.outcome == PropertyOutcome::mismatch) {
     s.property_state = PropertyState::errors;
   }
-  for (auto& line : check.report) {
-    s.property_report.push_back(std::move(line));
-  }
-  for (auto& line : check.console) {
-    s.log.push_back(LogLine{std::move(line), true});
-  }
-  for (auto& error : check.errors) {
-    s.property_errors.push_back(std::move(error));
-  }
+  s.property_report.insert(s.property_report.end(), check.report.begin(), check.report.end());
+  s.property_errors.insert(s.property_errors.end(), check.errors.begin(), check.errors.end());
 }
 
 }  // namespace
@@ -81,12 +74,34 @@ void Comparison::State::check_properties() {
     }
     const auto a = devices.classes[c].members[0];
     const auto b = devices.classes[c].members[1];
-    const auto [it, added] = checked.try_emplace(a, b);
-    if (!added && it->second == b) {
-      continue;  // each pair is checked once
+    const auto [it, added] = checked.try_emplace(a);
+    const bool same_partner = !added && it->second.partner == b;
+    if (same_partner && it->second.check.outcome == PropertyOutcome::match) {
+      continue;  // only a pair that passed is skipped (R3-7 a)
     }
-    it->second = b;
-    record_check(*this, check_pair(*this, a, b));
+    if (added) {
+      checked_order.push_back(a);
+    }
+    PairCheck check = check_pair(*this, a, b);
+    if (!same_partner) {
+      // Console lines are printed when the pair is first checked; checking a
+      // failed pair again prints nothing new (the NG-* captures show one
+      // block per pair).
+      for (const auto& line : check.console) {
+        log.push_back(LogLine{line, true});
+      }
+    }
+    it->second = CheckedPair{b, std::move(check)};
+  }
+  collect_properties();
+}
+
+void Comparison::State::collect_properties() {
+  property_state = PropertyState::none;
+  property_report.clear();
+  property_errors.clear();
+  for (const auto a : checked_order) {
+    record_check(*this, checked.at(a).check);
   }
 }
 
