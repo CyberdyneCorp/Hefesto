@@ -55,6 +55,12 @@ struct LayoutView {
   int expansion_depth = 0;                     // subcell expansion of the reference window
 };
 
+/// Defaults of the setting `router.max-search-memory` (Q-LEGACY-48,
+/// platform (a); IROUTE wires the setting): 1 GiB on desktop, 256 MiB on
+/// iPadOS.
+inline constexpr std::size_t kDefaultSearchMemoryDesktop = std::size_t{1} << 30;
+inline constexpr std::size_t kDefaultSearchMemoryIpados = std::size_t{256} << 20;
+
 /// Run controls that are not part of the style.
 struct RunControls {
   const std::atomic<bool>* cancel = nullptr;  // interrupt or `-timeout`; nullptr = never
@@ -102,11 +108,33 @@ using Cost = std::int64_t;
 /// Why the search loop stopped.
 enum class EndReason : std::uint8_t { none, complete, bloom_limit, interrupted, memory_limit, exhausted };
 
+/// The counters of Magic's mzMakeStatReport at one moment (IROUTE prints
+/// the verbosity-2 lines from them).
+struct StatsSnapshot {
+  std::int64_t blooms = 0;          // mzNumBlooms
+  std::int64_t outside_blooms = 0;  // mzNumOutsideBlooms
+  std::int64_t points_processed = 0;  // mzNumPaths
+  std::int64_t paths_generated = 0;   // mzNumPathsGened
+  std::int64_t block_gen_calls = 0;   // mzBlockGenCalls
+  double block_gen_area = 0.0;        // mzBlockGenArea (sum of integer areas)
+  Cost window_max_to_go = 0;          // mzWindowMaxToGo
+};
+
+/// One complete path as it was found ("PATH #n" at verbosity 2).
+struct Completion {
+  Cost cost = 0;
+  StatsSnapshot at;
+};
+
 struct SearchStats {
   std::int64_t blooms = 0;
   std::int64_t points_processed = 0;
   std::size_t heap_peak = 0;
   EndReason end_reason = EndReason::none;
+  StatsSnapshot final_counts;           // at the end of the search
+  std::vector<Completion> completions;  // in the order found
+  Cost window_width = 0;                // mzWWidth (for the window percentage)
+  std::size_t memory_peak = 0;          // bytes counted against the memory limit
 };
 
 struct RouteResult {
