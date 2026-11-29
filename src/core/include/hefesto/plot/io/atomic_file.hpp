@@ -5,25 +5,36 @@
 // plot-output "Plot output safety and limits"; Q-MISC-53 fix, Q-MISC-55
 // compat; openspec/changes/m10-plot-route/design.md D5, D7, "Area
 // contracts" PLOTCMD). Every plot writer writes through an AtomicFile: a
-// temporary file `.<name>.hefesto-tmp-<pid>-<n>` in the target directory,
-// renamed onto the target by commit() and removed by the destructor when
-// the plot is interrupted or fails.
+// temporary file `.<name>.hefesto-tmp-<tag>-<n>` in the target directory
+// (<tag>: a random per-process tag standing for the process id, which the
+// core cannot read; <n>: a counter), created exclusively, renamed onto the
+// target by commit() and removed by the destructor when the plot is
+// interrupted or fails, so an existing file of the target name is never
+// left half written.
 //
 // Owner: PLOTCMD.
 
 #pragma once
 
 #include <filesystem>
-#include <fstream>
+#include <memory>
+#include <ostream>
 #include <string_view>
 
 #include "hefesto/diag/outcome.hpp"
 
 namespace hefesto::plot {
 
+namespace detail {
+struct AtomicStream;  // the open temporary file and its stream (plot/io/atomic_file.cpp)
+}
+
 class AtomicFile {
  public:
-  AtomicFile() = default;
+  AtomicFile() noexcept;
+  /// Creates `temporary` exclusively (it must not exist) for writing;
+  /// commit() renames it onto `target`. When it cannot be created the
+  /// stream is in a failed state and commit() fails.
   AtomicFile(std::filesystem::path target, std::filesystem::path temporary);
   AtomicFile(AtomicFile&& other) noexcept;
   AtomicFile& operator=(AtomicFile&& other) noexcept;
@@ -32,22 +43,29 @@ class AtomicFile {
   /// Removes the temporary file unless commit() succeeded.
   ~AtomicFile();
 
-  /// The stream the writer writes to.
-  [[nodiscard]] std::ostream& stream() noexcept { return out_; }
+  /// The stream the writer writes to (a failed stream when nothing is open).
+  [[nodiscard]] std::ostream& stream() noexcept;
   [[nodiscard]] const std::filesystem::path& target() const noexcept { return target_; }
-  /// Flushes, syncs and renames the temporary file onto the target.
+  /// The temporary file being written (empty after commit() or discard()).
+  [[nodiscard]] const std::filesystem::path& temporary() const noexcept { return temporary_; }
+  /// Flushes the stream, syncs the file to storage, closes it and renames
+  /// it onto the target. A write error (a failed stream, a full file
+  /// system), a failed sync or a failed rename reports PLOT-IO-001 and
+  /// removes the temporary file; the target is then unchanged.
   [[nodiscard]] diag::Status commit();
-
- private:
+  /// Removes the temporary file now (an interrupted or refused plot); the
+  /// target is unchanged. Also what the destructor does without commit().
   void discard() noexcept;
 
+ private:
   std::filesystem::path target_;
   std::filesystem::path temporary_;
-  std::ofstream out_;
+  std::unique_ptr<detail::AtomicStream> file_;
   bool committed_ = false;
 };
 
-/// Opens a temporary file next to `target`.
+/// Creates the temporary file next to `target`; PLOT-IO-001 when it cannot
+/// be created (no such directory, no permission).
 [[nodiscard]] diag::Outcome<AtomicFile> open_atomic(const std::filesystem::path& target);
 
 /// `path` with `ext` (e.g. ".ps") appended when it has no extension:

@@ -291,6 +291,17 @@ Task 1.3 checked every `(Magic ref: …)` trace of `plot-output`, `router-maze` 
 
 The other ADDED requirements of the three capabilities carry Hefesto-decision traces only. The `Evidence:` lines of the open-questions entries were not re-checked.
 
+### Round 2 rows (PLOT)
+
+Raised 2026-11-29 by the round 2 PLOT workstream (PLOTCMD and PS, tasks 5.x and 6.x) for Magic behaviours no earlier row covers; each is implemented as recommended and waits for the user (details in `open-questions/MISC.md`).
+
+| ID | Question | Kind | Recommendation | Status |
+|---|---|---|---|---|
+| Q-MISC-100 | The PostScript resource line compares font names with a shell pattern match | **compat** | ON: Magic's `Match`. OFF: plain equality. Branch point `plot::ps::fonts_match`. | pending user decision |
+| Q-MISC-101 | PostScript line ends are swapped through a float | **compat** | ON: through a float (coordinates beyond 2^24 rounded). OFF: exact. Branch point `plot::ps::swap_line_ends`. | pending user decision |
+| Q-MISC-102 | PostScript instance ids are cut at 99 characters | **compat** | ON: cut at 99 characters (`DBPrintUseId`'s buffer). OFF: the whole id. | pending user decision |
+| Q-MISC-103 | PostScript plot before any technology with a `plot` section crashes Magic | **fix** | Font defaults from start-up in both modes; no `"(null)"` listing, no crash (MISC-PLOT-11 PostScript part and exit status a documented deviation). | pending user confirmation |
+
 ### Round 2 rows (PNM-IROUTE)
 
 Raised 2026-11-29 by the round 2 PNM and IROUTE workstream; each is implemented as recommended and waits for the user's confirmation.

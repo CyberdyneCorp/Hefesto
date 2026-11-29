@@ -39,7 +39,7 @@ param_cmd  = "parameters" , [ ws , name , ws , value ] ;
 
 ### Requirement: Plot parameters
 
-`plot parameters` SHALL print all parameters, and `plot parameters <name> <value>` SHALL set one, with `<name>` matched by unique prefix (case-sensitive) against the table below; an unknown name reports ""<name>" isn't a valid plot parameter." and prints all parameters; a value violating the constraint reports the message shown and leaves the parameter unchanged.
+`plot parameters` SHALL print all parameters, and `plot parameters <name> <value>` SHALL set one, with `<name>` matched by unique prefix against the table below, letters compared without case (Magic's `Lookup`, whose table is lower case, so `PS_Width` sets `ps_width` and `ps_cellid` is ambiguous); an unknown name reports ""<name>" isn't a valid plot parameter." and prints all parameters; a value violating the constraint reports the message shown and leaves the parameter unchanged.
 
 Compatibility: behavioral
 
@@ -56,7 +56,7 @@ Compatibility: behavioral
 | `ps_width` | 612 | integer > 0, page width in points (8.5 in) |
 | `ps_height` | 792 | integer > 0, page height in points (11 in) |
 | `ps_margin` | 72 | integer ≥ 0, points |
-| `pnmmaxmem` | 65536 | integer 1..4194304, KB of raster memory ("pnmmaxmem must be an integer 1-4194304."; see Q-MISC-49) |
+| `pnmmaxmem` | 65536 | integer 1..4194304, KB of raster memory ("pnmmaxmem must be an integer greater than zero." below 1, as Magic; "pnmmaxmem must be an integer 1-4194304." above 4194304, Q-MISC-49) |
 | `pnmdownsample` | 0 | integer ≥ 0, base-2 log of the downsampling factor |
 | `pnmbackground` | 255 | integer 0..255, background grey level |
 
@@ -69,6 +69,14 @@ Hefesto deviates (Q-MISC-51, platform, both `magic-compat` settings): Magic's de
 #### Scenario: Reject zero label size
 - **WHEN** the user runs `plot parameters ps_labelsize 0`
 - **THEN** "PS_labelSize must be an integer greater than zero." is reported and the size stays 12
+
+#### Scenario: Ambiguous parameter prefix
+- **WHEN** the user runs `plot parameters ps_cellid 3`
+- **THEN** ""ps_cellid" isn't a valid plot parameter." is reported and all parameters are printed (`ps_cellidfont` and `ps_cellidsize` both match)
+
+#### Scenario: pnmmaxmem limit
+- **WHEN** the user runs `plot parameters pnmmaxmem 0`, then `plot parameters pnmmaxmem 4194305`, with `magic-compat` ON or OFF
+- **THEN** "pnmmaxmem must be an integer greater than zero." (Magic's text) and then "pnmmaxmem must be an integer 1-4194304." are reported and `pnmmaxmem` stays 65536 (Q-MISC-49)
 
 #### Scenario: Plot type sets resolution
 - **WHEN** the user runs `plot parameters plottype hpgl2`, with `magic-compat` ON or OFF
@@ -377,7 +385,8 @@ In both `magic-compat` settings plotting SHALL NOT crash, hang or write a partia
 - **Zero-area PostScript plot (Q-MISC-48).** When the plotted area has zero width or height, `plot postscript` reports "Nothing to plot: the plotted area has zero width or height." and writes no file.
 - **PNM memory arithmetic (Q-MISC-49).** Memory sizes are computed in 64-bit integers; every strip advances by at least one output row; the forced downsampling stops at a factor of 2^15, and an image that still does not fit in `pnmmaxmem` is reported and not written. The image is at most 65 535 pixels on each side; a larger width is reported and nothing is written.
 - **Malformed style lines (Q-MISC-50).** A `map` line with no type and a `style postscript` line with a non-integer index, colour component or colour field are reported at technology load and ignored. A layer style naming an undefined colour or pattern is reported once per plot and skipped.
-- **Complete files (Q-MISC-53).** Each output is written to a temporary file in the target directory and renamed onto the target name only when complete. An interrupted plot prints Magic's interrupt message, and a failed write reports the error; in both cases the temporary file is removed and an existing file of the target name is unchanged.
+- **Complete files (Q-MISC-53).** Each output is written to a temporary file in the target directory, created exclusively, synced to storage and renamed onto the target name only when complete; a target that is a symbolic link is written through the link, as Magic's `fopen` does. An interrupted plot prints Magic's interrupt message, and a failed write reports the error; in both cases the temporary file is removed and an existing file of the target name is unchanged.
+- **No `plot` section.** A PostScript plot in a technology without a `plot` section writes the header, the prologue and the page with no paint styles, using the default fonts (Magic exits with a segmentation fault there, MISC-PLOT-11).
 - **Cross-platform identity (Q-MISC-54).** PostScript and PNM output for the same inputs are byte-identical on Linux x86_64, Linux aarch64 and macOS arm64; the PNM antialiasing kernel is a fixed table, not computed from the platform's math library.
 
 Compatibility: native
@@ -388,6 +397,16 @@ Compatibility: native
 - **GIVEN** the box (10,0)-(10,50) in the root cell of the plotted window
 - **WHEN** the user runs `plot postscript z.ps`
 - **THEN** "Nothing to plot: the plotted area has zero width or height." is reported and `z.ps` is not created
+
+#### Scenario: Undefined colour in a PostScript style
+- **GIVEN** a `style postscript` layer line `m1 99 S` and no colour 99
+- **WHEN** the user runs `plot postscript u.ps`, with `magic-compat` ON or OFF
+- **THEN** the undefined colour is reported once, `u.ps` is written without `col99` and the other styles are plotted
+
+#### Scenario: PostScript plot without a plot section
+- **GIVEN** a technology with no `plot` section
+- **WHEN** the user runs `plot postscript x.ps`, with `magic-compat` ON or OFF
+- **THEN** `x.ps` is written with `%%DocumentNeededResources: font /Helvetica font /HelveticaBold`, no paint styles and the trailer, and the session continues
 
 #### Scenario: Strip smaller than the antialiasing halo
 - **GIVEN** `plot parameters pnmmaxmem 1` and a region whose scale gives scale_over_2 = 40
