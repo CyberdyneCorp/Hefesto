@@ -158,11 +158,13 @@ Rgba8 Raster::at(std::int64_t x, std::int64_t y) const noexcept {
 }
 
 const std::uint8_t* Raster::row(std::int64_t top_row) const noexcept {
-  return pixels_.data() + static_cast<std::ptrdiff_t>(top_row * width_ * 4);
+  const std::ptrdiff_t offset = top_row * width_ * 4;  // std::int64_t is long or long long
+  return pixels_.data() + offset;
 }
 
 void Raster::plot(std::int64_t x, std::int64_t y, Rgba8 color) noexcept {
-  std::uint8_t* p = pixels_.data() + static_cast<std::ptrdiff_t>(((height_ - 1 - y) * width_ + x) * 4);
+  const std::ptrdiff_t offset = ((height_ - 1 - y) * width_ + x) * 4;
+  std::uint8_t* p = pixels_.data() + offset;
   if (color.a == 255) {
     p[0] = color.r;
     p[1] = color.g;
