@@ -190,6 +190,31 @@ TEST_CASE("Seed option removed from a schematic deck", "[cap:simulation-monte-ca
         "stat_param_as_func is not supported in Monte Carlo runs");
 }
 
+// Regression (fuzz_sim_runset, regress-title-seed-option-3dbffb12): a deck
+// whose only line, the title, reads like `.option seed=` lost that line to
+// the seed stripping and the Monte Carlo lines went into an empty deck.
+TEST_CASE("A title that reads like a seed option is kept and not stripped",
+          "[cap:simulation-monte-carlo][req:Sample seeds]") {
+  sim::PointChanges c;
+  c.job_id = "p1";
+  c.monte_carlo = sim::McApplication{};
+  c.mode = sim::McMode::both;
+  c.stat_parameters = {{"rsh", sim::StatParameter::Distribution::agauss, {1.0, 0.1, 3.0}, false}};
+  std::vector<diag::Diagnostic> warnings;
+  auto deck = sim::point_deck({".option seed=7", ".option seed=3"}, c, warnings);
+  REQUIRE(deck.ok());
+  CHECK(deck.value() == std::vector<std::string>{".option seed=7 [p1]", ".param rsh='agauss(1,0.1,3)'"});
+  REQUIRE(warnings.size() == 1);
+  CHECK(warnings[0].text == "Removed seed setting on line 2; Monte Carlo seeds are set by Hefesto");
+  // The crashing fuzz input: a one-line deck and a mismatch parameter.
+  c.stat_parameters[0].mismatch = true;
+  c.dut_subckt = "inv";
+  const std::string title = ".opTion seed=7&erlt\xff\xff\xff\xff\xff\xff\xffnd]";
+  auto refused = sim::point_deck({title}, c, warnings);
+  REQUIRE_FALSE(refused.ok());
+  CHECK(refused.error().code == "SIM-RUNSET-017");
+}
+
 // --- Portable random numbers ---
 
 TEST_CASE("Generator state for seed 1", "[cap:simulation-monte-carlo][req:Portable random numbers]") {
