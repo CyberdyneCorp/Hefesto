@@ -102,6 +102,22 @@ CommandResult quiet_ambiguity(const Invocation& invocation) {
   return result;
 }
 
+// magic-compat: a typed abbreviation that is ambiguous only because of a
+// command Magic does not have (`si`: Magic's `sideways`, Hefesto's `sim`)
+// resolves as Magic's own tables resolve it. A word Magic resolves in both
+// the client's and the `*window` table keeps the registry's answer.
+CommandLookup magic_resolution(const CommandLookup& found, const CommandRegistry& registry, const std::string& word,
+                               const std::string& client, bool window_commands) {
+  const std::string_view name = strip_namespace(word);
+  const std::string_view own = client == kWindowClient ? std::string_view{} : ui::magic_lookup_unique(client, name);
+  const std::string_view global = window_commands ? ui::magic_lookup_unique(kWindowClient, name) : std::string_view{};
+  if (own.empty() == global.empty()) {
+    return found;
+  }
+  const CommandLookup exact = registry.resolve(own.empty() ? global : own, client, window_commands, NameLookup::exact);
+  return exact.status == LookupStatus::found ? exact : found;
+}
+
 }  // namespace
 
 std::string invalid_command_name(std::string_view word) {
@@ -220,8 +236,10 @@ CommandResult Dispatcher::execute(const Invocation& invocation) {
   const db::Point saved_pixel = editor_ != nullptr ? ui::state(*editor_).pointer_pixel : db::Point{};
   const bool defaulted = place_default_point();
   const std::string client = target_client();
-  const CommandLookup found =
-      registry_.resolve(invocation.name, client, window_commands_, name_lookup(invocation.origin));
+  CommandLookup found = registry_.resolve(invocation.name, client, window_commands_, name_lookup(invocation.origin));
+  if (found.status == LookupStatus::ambiguous && project_.compat.magic_compat) {
+    found = magic_resolution(found, registry_, invocation.name, client, window_commands_);
+  }
   if (found.status == LookupStatus::found || registry_.find(strip_namespace(invocation.name)) != nullptr) {
     print_command(invocation);
   }

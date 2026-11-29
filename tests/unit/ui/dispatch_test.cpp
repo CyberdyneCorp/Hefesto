@@ -341,3 +341,26 @@ TEST_CASE("id and get fail quietly with magic-compat on, as Magic's lookup makes
   s.project.compat.magic_compat = false;
   CHECK(s.run("id x").ok());
 }
+
+// Regression (M9 R4, standing rule): registering Hefesto's `sim` made the
+// typed abbreviation `si` ambiguous, while Magic (which has no `sim`)
+// resolves it to `sideways`. With magic-compat on a typed word resolves as
+// Magic's own tables resolve it; with it off the full registry decides.
+TEST_CASE("a typed abbreviation resolves as in Magic when only a Hefesto command makes it ambiguous",
+          "[cap:ui-command-dispatch][req:Command name lookup]") {
+  CHECK(hefesto::ui::magic_lookup_unique("layout", "si") == "sideways");
+  CHECK(hefesto::ui::magic_lookup_unique("layout", "p").empty());
+  CHECK(hefesto::ui::magic_lookup_unique("layout", "getcell") == "getcell");
+  UiSession s;
+  s.registry.replace(named("sideways"), "layout");
+  s.registry.replace(named("sim"), "layout");
+  const auto magic = s.run("si", cmd::Origin::gui);
+  REQUIRE(magic.ok());
+  CHECK(magic.value.to_string() == "sideways");
+  CHECK(s.run("sim", cmd::Origin::gui).value.to_string() == "sim");
+  CHECK_FALSE(s.run("p", cmd::Origin::gui).ok());  // ambiguous in Magic too
+  s.project.compat.magic_compat = false;
+  const auto ambiguous = s.run("si", cmd::Origin::gui);
+  REQUIRE_FALSE(ambiguous.ok());
+  CHECK(UiSession::first_error(ambiguous) == "UI-DISPATCH-001: That command abbreviation is ambiguous.");
+}

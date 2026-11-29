@@ -620,3 +620,27 @@ Made directly in the living specs on branch `m9-round4-decide`. Scenarios only u
 | `lvs-command` | LVS status chip | a layout edit sets `LVS stale` whatever the result; a refused `lvs` leaves the chip; scenario "Edit after a mismatch, then a new run" | R3-11 |
 
 Open-questions and review records changed with them: `LVS.md` Q-LVS-6, -8, -16 and -34 (amendment `Status:` and `Resolution` lines); `m9-paraphrase-review.md` (OI-2 and OI-4 closed for the spec text).
+
+### Round 4 integration records (2026-11-28)
+
+Recorded by INTEGRATION of round 4 (branch `m9-round4`). Not on either LVS team's reading side: INTEGRATION never reads netgen or xschem source.
+
+#### R4-5: crafted-input limits of round 4 (standing rule)
+- Status: approved 2026-11-28 (user's standing rule of 2026-11-25: new crafted-input resource limits in both modes are approved with the recommended value; raised by the SIM workstream, recorded by INTEGRATION)
+- Resolution: all in both `magic-compat` modes, fixed (no setting), each with a regression test that runs in both modes; stated in `simulation-command` "Numeric argument syntax" and "Testbench persistence":
+  - a numeric `sim` argument longer than 256 bytes is a bad number (`SIM-CMD-004`; the message shows the first 64 bytes);
+  - a comma or script list of more than 100 000 items is refused before parsing (`SIM-CMD-010`);
+  - a testbench name is one safe path component of 1 to 128 bytes (`SIM-CMD-005`). This also fixed a path traversal: `sim testbench new ../evil` wrote outside `simulations/`.
+- The LVSCORE and LVSFLOW workstreams added no limits.
+
+#### R4-6: behaviours no Q-row covers, implemented under the standing rule (round 4)
+- Status: implemented 2026-11-28 under the standing rule; reported to the user, no decision needed unless the user objects
+- Resolution:
+  - netgen (both `netgen-compat` modes, taken from black-box captures by the LVS implementation team): a double quote directly after a letter or digit opens no quoted string in the SPICE lexer, so `b"q` is one name (NG-REP-04); the zero-valued-removal warning names the port whose net is dropped (NG-HIER-07). The spec text is still to be written by the LVS spec team (`lvs-netlist-input` "Quotes", `lvs-device-reduction` "Zero-valued device removal").
+  - Magic (command bar): registering `sim` made the typed abbreviation `si` ambiguous between `sideways` and `sim`; Magic, which has no `sim`, runs `sideways`. With `magic-compat` ON a typed word that is ambiguous only because of commands Magic does not have now resolves as Magic's own tables resolve it (`si` runs `sideways`); with it OFF the whole registry decides and `si` is ambiguous. `ui-command-dispatch` "Command name lookup" states it, with a scenario; regression test in `tests/unit/ui/dispatch_test.cpp` covers both modes. Script lines use exact names and were never affected.
+  - `simulation-command` "Return values and errors in scripts" said numbers use C `%.17g`, while its own scenario expects `1.2` (`%.17g` gives `1.1999999999999999`). The code returns the shortest form that reads back as the same double; the requirement text now says so.
+- Not implemented, left to the spec team: the LVSCORE "spec contradicts capture" items (NG-NAME-03 binary input, NG-PROP-06 flipped `as`/`ad`, NG-READ-06 CDL `$[rpoly]`, NG-HIER-08 series survivor order, NG-HIER-07 missing second summary) and the marker texts of R3-7 b and e; they are listed under task 3.8 in `tasks.md`.
+
+#### R4-7: NG-READ-05 and NG-READ-07 inputs
+- Status: fixed 2026-11-28 by INTEGRATION (golden input bug, not a behaviour decision)
+- Resolution: both `run.tcl` scripts called `readnet cdl ...`, which netgen 1.5.327 rejects (`bad format "cdl"`), so the captures showed no reading at all. `tools/golden/authoring/lvs_cases.py` now writes `readnet spice ...`, the stale `expected/` folders were removed and the cases re-captured by `golden-capture.yml`. R4-3 cites NG-READ-07 for the empty `cells` form; the new capture shows the filled form.

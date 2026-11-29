@@ -35,4 +35,9 @@ struct MagicHelpEntry {
 /// dispatch makes it fail with an empty result (golden UI-G-002).
 [[nodiscard]] bool magic_lookup_ambiguous(std::string_view client, std::string_view word) noexcept;
 
+/// The command Magic's Lookup() resolves `word` to in `client`'s table: the
+/// exact name, else the only entry `word` abbreviates; empty when Magic's
+/// table has none or more than one.
+[[nodiscard]] std::string_view magic_lookup_unique(std::string_view client, std::string_view word) noexcept;
+
 }  // namespace hefesto::ui

@@ -204,6 +204,25 @@ bool magic_lookup_ambiguous(std::string_view client, std::string_view word) noex
   return prefixes > 1;
 }
 
+std::string_view magic_lookup_unique(std::string_view client, std::string_view word) noexcept {
+  std::string_view found;
+  int prefixes = 0;
+  for (const MagicHelpEntry& e : kEntries) {
+    if (e.client != client) {
+      continue;
+    }
+    const EntryMatch m = lookup_entry(word, e.text);
+    if (m == EntryMatch::exact) {
+      return e.name;
+    }
+    if (m == EntryMatch::prefix) {
+      found = e.name;
+      ++prefixes;
+    }
+  }
+  return prefixes == 1 ? found : std::string_view{};
+}
+
 std::span<const MagicHelpEntry> magic_help_entries() noexcept {
   return {std::begin(kEntries), std::end(kEntries)};
 }

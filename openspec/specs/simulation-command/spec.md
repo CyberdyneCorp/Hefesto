@@ -88,7 +88,7 @@ Numeric arguments SHALL accept:
 - an optional SPICE scale suffix, matched case-insensitively: `t`=1e12, `g`=1e9, `meg`=1e6, `k`=1e3, `m`=1e-3, `u` or `µ`=1e-6, `n`=1e-9, `p`=1e-12, `f`=1e-15. `meg` is checked before `m`.
 - trailing unit letters after the suffix, which are ignored (for example `10ns`, `1.8V`)
 
-Anything else SHALL fail with `sim: bad number "<w>"`. Temperatures in `-temp` lists are plain numbers in °C. Lists are comma-separated without spaces, or a script list.
+Anything else SHALL fail with `sim: bad number "<w>"`. Temperatures in `-temp` lists are plain numbers in °C. Lists are comma-separated without spaces, or a script list. Crafted-input limits (both modes): a numeric word longer than 256 bytes SHALL fail as a bad number (the message shows its first 64 bytes), and a comma or script list of more than 100000 items SHALL be refused before it is parsed with `sim: list has more than 100000 items` (`SIM-CMD-010`).
 
 Compatibility: native
 
@@ -103,7 +103,7 @@ Compatibility: native
 - **THEN** they SHALL be 1e6 and 1e-3
 
 ### Requirement: Return values and errors in scripts
-When `sim` is called from a script runtime (capability `hefesto-scripting`), list-valued results SHALL be returned as a script list in the documented order, and single values as scalars. Numbers SHALL be formatted with C `%.17g`. When called interactively, the same values SHALL be printed one per line. Every failure SHALL raise a script error carrying the message given by the specifying capability, and SHALL leave the testbench unchanged. `sim run` without `-wait` SHALL return as soon as the jobs are queued. With `-wait`, it SHALL return when every submitted job reaches a final state. It SHALL raise an error `sim: job <id> <state>: <diagnostic>` for the first job, in submission order, that did not complete.
+When `sim` is called from a script runtime (capability `hefesto-scripting`), list-valued results SHALL be returned as a script list in the documented order, and single values as scalars. Numbers SHALL be formatted in the shortest decimal form that reads back as the same double (a value of 1.2 is returned as `1.2`, where C `%.17g` would give `1.1999999999999999`). When called interactively, the same values SHALL be printed one per line. Every failure SHALL raise a script error carrying the message given by the specifying capability, and SHALL leave the testbench unchanged. `sim run` without `-wait` SHALL return as soon as the jobs are queued. With `-wait`, it SHALL return when every submitted job reaches a final state. It SHALL raise an error `sim: job <id> <state>: <diagnostic>` for the first job, in submission order, that did not complete.
 
 Compatibility: native
 
@@ -159,7 +159,7 @@ A testbench SHALL be saved in the project as `simulations/<testbench>/testbench.
 - extra lines and options
 - the PDK, the corner or sweep, analyses and save mode
 
-Each change made through `sim` SHALL be saved immediately and SHALL be undoable with the editor's undo as one undo step per command (capability `layout-undo`, requirement "Native undo events for Hefesto compound operations"). Testbench edits SHALL NOT change any cell. `sim testbench delete <name>` SHALL delete the testbench and its stored jobs, after confirmation in interactive use.
+Each change made through `sim` SHALL be saved immediately and SHALL be undoable with the editor's undo as one undo step per command (capability `layout-undo`, requirement "Native undo events for Hefesto compound operations"). Testbench edits SHALL NOT change any cell. A testbench name SHALL be one safe path component (1 to 128 bytes, not `.` or `..`, with no `/`, backslash, `:`, space or control character), since it names the folder `simulations/<name>/`; any other name SHALL fail with `SIM-CMD-005` and create nothing (crafted-input limit, both modes). `sim testbench delete <name>` SHALL delete the testbench and its stored jobs, after confirmation in interactive use.
 
 Compatibility: native
 

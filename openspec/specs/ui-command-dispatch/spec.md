@@ -74,6 +74,8 @@ This is a superset no script can observe. In both modes a leading `::magic::` or
 
 With magic-compat on, a word that Magic's own lookup finds ambiguous SHALL fail with an empty result and print nothing, as Magic's quiet Tcl dispatch does: Magic's table entries `id<TAB>OR` and `get<TAB>OR` end the name at a tab, which its lookup does not treat as the end of a name, so `id` and `get` are prefixes of two entries each (`identify`, `getcell`). With magic-compat off they run `identify` and `getcell`.
 
+With magic-compat on, a typed word that is ambiguous only because the registry also holds commands Magic does not have SHALL resolve as Magic's own tables resolve it: when Magic's table of the target client, or else its `*window` table, resolves the word to exactly one command, that command SHALL run (`si` runs `sideways`, although Hefesto's `sim` also starts with `si`). With magic-compat off the whole registry decides and such a word is ambiguous (standing rule, M9 round 4).
+
 Compatibility: exact
 (Magic ref: tcltk/tclmagic.c:_tcl_dispatch, utils/lookup.c:58-126; Hefesto decision: docs/decisions/open-questions/UI.md#Q-UI-41)
 
@@ -94,6 +96,12 @@ Compatibility: exact
 #### Scenario: Unique abbreviation typed in the command bar
 - **WHEN** `getc foo` is typed in the desktop command bar with a layout window focused
 - **THEN** the `getcell` command SHALL run with argument `foo`
+
+#### Scenario: Hefesto command does not shadow a Magic abbreviation
+- **GIVEN** magic-compat on and the commands `sideways` and `sim` registered
+- **WHEN** `si` is typed in the desktop command bar with a layout window focused
+- **THEN** the `sideways` command SHALL run
+- **AND** with magic-compat off the same word SHALL report `That command abbreviation is ambiguous.`
 
 #### Scenario: Exact name beats abbreviation
 - **GIVEN** a table with `ext` and `extract`

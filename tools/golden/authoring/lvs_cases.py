@@ -279,7 +279,7 @@ def read_cases() -> list[Case]:
                            ".ends\nX1 a b inner\n.ends\n.subckt last a\nR1 a 0 1k\n"}),
         Case("NG-READ-05", cap, ["SPICE subcircuit definitions"],
              "A CDL file defining buf three times; the cell list (buf[[0]], buf[[1]], buf) and the messages.",
-             ["readnet cdl input/buf.cdl", "cells"],
+             ["readnet spice input/buf.cdl", "cells"],
              {"buf.cdl": "* buffers\n.SUBCKT buf A Y\nR1 A Y 1k\n.ENDS\n.SUBCKT buf A Y\nR1 A Y 2k\n.ENDS\n"
                          ".SUBCKT buf A Y\nR1 A Y 3k\n.ENDS\n"}),
         Case("NG-READ-06", cap, ["SPICE primitive device cards", "SI value parsing"],
@@ -294,7 +294,7 @@ def read_cases() -> list[Case]:
         Case("NG-READ-07", cap, ["SPICE subcircuit calls and placeholders"],
              "X calls: a CDL / cell call, a prefixed name Xinv_1 ... inv, an undefined subckt, too many and too "
              "few nodes and a self-instance; the placeholder ports 1..k, instance names and messages.",
-             ["readnet cdl input/calls.cdl", "contents {top 0}", "ports {undef 0}", "cells"],
+             ["readnet spice input/calls.cdl", "contents {top 0}", "ports {undef 0}", "cells"],
              {"calls.cdl": "* calls\n.SUBCKT inv A Y\nR1 A Y 1k\n.ENDS\n.SUBCKT top a b c\nX1 a b / inv\n"
                            "Xinv_1 a b inv\nX2 a b c undef\nX3 a b c inv\nX4 a inv\n.ENDS\n"
                            ".SUBCKT self a\nX1 a self\n.ENDS\n"}),
