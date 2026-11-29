@@ -210,12 +210,15 @@ class AuthoredCasesTest(unittest.TestCase):
         self.assertIn('decisions = ["Q-SCHEM-60", "Q-SCHEM-74"]', nl14)
         self.assertIn('outputs = ["stdout.txt", "stderr.txt"]', nl14)
         self.assertFalse(any(line.startswith("deferred") for line in nl14))
-        # NL-05, NL-21 and NL-23 replay since Q-SCHEM-73 (a) (approved 2026-11-29): nothing stays pending or open.
+        # NL-05, NL-21 and NL-23 replay since Q-SCHEM-73 (a) (approved 2026-11-29): nothing stays pending;
+        # only NL-23's stderr.txt (generator lines not repeated per load, SR9-2) stays open.
         self.assertEqual(schem_cases.PENDING, {})
         for case_id in ("SCHEM-NL-05", "SCHEM-NL-21", "SCHEM-NL-23"):
             with self.subTest(case=case_id):
                 self.assertIn(case_id, schem_cases.REPLAYED)
-                self.assertNotIn(case_id, schem_cases.REPLAYED_OPEN)
+        self.assertNotIn("SCHEM-NL-05", schem_cases.REPLAYED_OPEN)
+        self.assertNotIn("SCHEM-NL-21", schem_cases.REPLAYED_OPEN)
+        self.assertEqual(schem_cases.REPLAYED_OPEN["SCHEM-NL-23"][1], ["stderr.txt"])
         # NL-09 matches but for its decided stderr.txt since the net driver check (round 7).
         nl09 = schem_cases.deviation_entry(next(s for s in self.specs if s.id == "SCHEM-NL-09"))
         self.assertIn('outputs = ["stderr.txt"]', nl09)

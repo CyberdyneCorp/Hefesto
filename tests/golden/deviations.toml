@@ -514,6 +514,11 @@ decisions = ["Q-SCHEM-60"]
 outputs = ["stderr.txt"]
 reason = "its diagnostics differ in text from xschem's (Hefesto's coded SCHEM-* warnings against xschem's ERC and loader lines): approved deviation Q-SCHEM-60 for stderr.txt; the files, the exit status and stdout.txt stay compared, and the message texts are covered by the 'Errors and warnings' and 'Malformed input' unit tests"
 
+[SCHEM-NL-23]
+deferred = "M8"
+outputs = ["stderr.txt"]
+reason = "stderr.txt: Hefesto copies each generator run's stderr once ('tier node=VDD', 'tier node=VSS', 'res value=|100|'), a cached reference does not repeat it, where xschem repeats the three lines for each of its three loads of the symbols (SR9-2, schematic-symbols-and-libraries 'Symbol generators' paragraph 'Standard error', accepted by the user 2026-11-29); open until a decision heading in docs/decisions covers it"
+
 [SCHEM-SIM-03]
 decisions = ["Q-SCHEM-60"]
 outputs = ["stderr.txt"]
