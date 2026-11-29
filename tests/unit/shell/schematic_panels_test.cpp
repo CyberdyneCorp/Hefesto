@@ -569,6 +569,6 @@ TEST_CASE("the breadcrumb's first crumb names the top schematic after a descent"
 }
 
 TEST_CASE("the breadcrumb with no schematic open", "[cap:schematic-editing][req:Hierarchy path]") {
-  const hefesto::schem::Session empty{};
+  hefesto::schem::Session empty;  // not `{}`: aggregate init would copy-initialize the explicit SymbolCache
   CHECK(breadcrumb_top_label(empty) == "No schematic open");
 }
