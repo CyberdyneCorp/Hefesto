@@ -14,7 +14,7 @@ namespace hefesto::route::maze::detail {
 db::PaintRow max_row(tech::TileType paint) {
   db::PaintRow row{};
   for (std::size_t have = 0; have < row.size(); ++have) {
-    row[have] = paint == kFree ? kFree : std::max(paint, static_cast<tech::TileType>(have));
+    row[have] = paint == kFree ? paint : std::max(paint, static_cast<tech::TileType>(have));
   }
   return row;
 }

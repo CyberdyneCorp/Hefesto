@@ -24,7 +24,8 @@ std::size_t PointKeyHash::operator()(const PointKey& k) const noexcept {
   std::uint64_t h = static_cast<std::uint32_t>(k.p.x);
   h = h * 0x9e3779b97f4a7c15ULL + static_cast<std::uint32_t>(k.p.y);
   h = h * 0x9e3779b97f4a7c15ULL + (static_cast<std::uint64_t>(k.layer) << 8U) + static_cast<unsigned char>(k.orient);
-  return static_cast<std::size_t>(h ^ (h >> 29U));
+  const std::size_t mixed = h ^ (h >> 29U);  // std::uint64_t is unsigned long or unsigned long long
+  return mixed;
 }
 
 void NumberLine::insert(db::Coord x) {

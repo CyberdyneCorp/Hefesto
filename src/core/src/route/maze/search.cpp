@@ -379,7 +379,8 @@ bool Engine::prepare_search() {
     return false;
   }
   bloom_max_ = 0;
-  for (const Term& term : std::vector<Term>(start_terms_)) {
+  const std::vector<Term> terms = start_terms_;  // a copy: start_term may add start terms
+  for (const Term& term : terms) {
     extend_bounds(db::Point{term.rect.x0, term.rect.y0});
     if (!start_term(term)) {
       result_.code = ResultCode::already_routed;
