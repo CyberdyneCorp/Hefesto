@@ -16,7 +16,9 @@
 // the parameter values token by token and rename the nodes of their
 // `V(...)`, as `.save`/`.print`/`.probe` lines do ("Fields of a substituted
 // device line"). With xschem-compat ON the spaces inside `'...'` and
-// `{...}` spans are removed first, as xschem does (standing rule, M8 round 8).
+// `{...}` spans are removed first, as xschem does (standing rule, M8 round 8),
+// and a subcircuit named like the top cell replaces the top level's lines
+// (standing rule, M8 round 9).
 //
 // Owner: NETLIST.
 
@@ -196,6 +198,12 @@ class NetlistSplitter {
   std::vector<ProcessedLine> top;
   Definitions definitions;
   std::set<std::string> globals{"0"};
+  /// The top cell (lower case) and the positions in `top` of its header
+  /// (`**.subckt <cell>`, or `.subckt <cell> ...` in LVS mode) and of the
+  /// `.ends` closing it; `top_end` stays 0 when there is none.
+  std::string top_cell;
+  std::size_t top_header = 0;
+  std::size_t top_end = 0;
 
  private:
   void feed(const ProcessedLine& line) {
@@ -209,13 +217,23 @@ class NetlistSplitter {
     if (current_ != nullptr) {
       in_definition(line, head);
     } else if (!top_done_) {
-      top.push_back(line);
-      top_done_ = head == ".ends" || head == "**.ends";
+      in_top(line, head);
     } else if (head == ".subckt") {
       open(line.text);
     } else if (!definition_comment(line, head)) {
       top.push_back(line);
     }
+  }
+
+  void in_top(const ProcessedLine& line, const std::string& head) {
+    if (top_cell.empty() && (head == "**.subckt" || head == ".subckt")) {
+      const auto fields = split_fields(line.text);
+      top_cell = fields.size() > 1 ? ascii_lower(fields[1]) : std::string{};
+      top_header = top.size();
+    }
+    top_done_ = head == ".ends" || head == "**.ends";
+    if (top_done_) top_end = top.size();
+    top.push_back(line);
   }
 
   void in_definition(const ProcessedLine& line, const std::string& head) {
@@ -532,19 +550,39 @@ class Flattener {
   bool depth_warned_ = false;
 };
 
+/// The lines flattened from the top. With xschem-compat ON, when the
+/// netlist defines a subcircuit with the top cell's name (sky130
+/// `sky130_tests/top.sch`, which reaches `mips_cpu/top.sym` through
+/// `mips_cpu/tb.sch`), that subcircuit's body takes the place of the top
+/// level's own lines, as xschem's flat netlist shows (SCHEM-NL-21
+/// `top-flat.spice`: the MIPS hierarchy only; standing rule, M8 round 9).
+/// OFF flattens the top level as written.
+std::vector<ProcessedLine> top_lines(const NetlistSplitter& split, bool xschem_compat) {
+  const auto shadow = split.definitions.find(split.top_cell);
+  if (!xschem_compat || split.top_cell.empty() || shadow == split.definitions.end() ||
+      split.top_end <= split.top_header) {
+    return split.top;
+  }
+  const auto header = split.top.begin() + static_cast<std::ptrdiff_t>(split.top_header) + 1;
+  const auto end = split.top.begin() + static_cast<std::ptrdiff_t>(split.top_end);
+  std::vector<ProcessedLine> out{split.top.begin(), header};
+  out.insert(out.end(), shadow->second.body.begin(), shadow->second.body.end());
+  out.insert(out.end(), end, split.top.end());
+  return out;
+}
+
 }  // namespace
 
-FlatNetlist flatten_netlist(std::span<const ProcessedLine> lines, const FlatLimits& limits,
-                            bool remove_quoted_spaces) {
+FlatNetlist flatten_netlist(std::span<const ProcessedLine> lines, const FlatLimits& limits, bool xschem_compat) {
   std::vector<ProcessedLine> compact;
-  if (remove_quoted_spaces) {
+  if (xschem_compat) {
     compact.reserve(lines.size());
     for (const ProcessedLine& line : lines) compact.push_back({without_quoted_spaces(line.text), line.architecture_code});
     lines = compact;
   }
   const NetlistSplitter split{lines};
   Flattener flattener{split.definitions, split.globals, limits};
-  for (const ProcessedLine& line : split.top) {
+  for (const ProcessedLine& line : top_lines(split, xschem_compat)) {
     flattener.line(line, nullptr);
   }
   return flattener.take();

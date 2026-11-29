@@ -17,6 +17,8 @@
 
 #include <chrono>
 #include <algorithm>
+#include <cstdint>
+#include <map>
 #include <string>
 #include <utility>
 #include <vector>
@@ -207,6 +209,26 @@ TEST_CASE("SCHEM-NL-14 netlist", "[cap:schematic-netlisting][req:Schematic resol
     CHECK(r.text == want);
     CHECK_FALSE(r.result.failed);
     CHECK(has_code(r.result, hefesto::schem::net_codes::kMissingSchematic));
+  }
+}
+
+// "Included subcircuit file missing" (SCHEM-NL-14, M8 round 9): the
+// `.include x.spice` of withdef.sym names no file. ON prints xschem's line
+// for stdout (the file resolved against the schematic's folder, so
+// /work/input/x.spice where xschem names /work/x.spice: proposed
+// Q-SCHEM-74), OFF only the coded warning; the run succeeds in both modes.
+TEST_CASE("Included subcircuit file missing", "[cap:schematic-netlisting][req:Subcircuit definitions]") {
+  for (const bool mode : {true, false}) {
+    INFO("xschem-compat " << mode);
+    const auto r = golden("SCHEM-NL-14", "nl14.sch", {}, mode);
+    const std::string input = (kCases / "SCHEM-NL-14" / "input").generic_string();
+    const std::string out = replace_all(r.result.stdout_text, input, "/work/input");
+    CHECK(out == (mode ? "has_included_subcircuit: error opening file /work/input/x.spice: couldn't open "
+                         "\"/work/input/x.spice\": no such file or directory\n"
+                       : ""));
+    CHECK(count_code(r.result, hefesto::schem::net_codes::kIncludedSubckt) == 1);
+    CHECK(r.text.find("x2 N1 N2 withdef\n") != std::string::npos);
+    CHECK_FALSE(r.result.failed);
   }
 }
 
@@ -414,6 +436,140 @@ TEST_CASE("Parametric subcircuit header", "[cap:schematic-netlisting][req:Subcir
   p.put("t.sch", std::string{kHeader} + "C {comp_ngspice.sym} 0 0 0 0 {name=x1}\n");
   const auto r = p.netlist("t.sch");
   CHECK(r.text.find("\n.subckt comp_ngspice PLUS OUT MINUS  OFFSET=0 AMPLITUDE=5\n") != std::string::npos);
+}
+
+namespace {
+
+/// The project of scenario "Included subcircuit gives the pin order": opa.sym
+/// (pins INP, INN, OUT; `spice_sym_def` naming `include`), placed as x1 with
+/// INP on a, INN on b, OUT on y.
+void included_project(MemoryProject& p, const std::string& include) {
+  p.put("opa.sym", symbol("type=subcircuit\nformat=\"@name @pinlist @symname\"\ntemplate=\"name=x1\"\n"
+                          "spice_sym_def=\"" + include + "\"",
+                          {"INP", "INN", "OUT"}));
+  p.put("t.sch", std::string{kHeader} +
+                     "C {opa.sym} 0 0 0 0 {name=x1}\nC {lab_pin.sym} -40 0 0 0 {name=l1 lab=a}\n"
+                     "C {lab_pin.sym} -40 20 0 0 {name=l2 lab=b}\nC {lab_pin.sym} -40 40 0 0 {name=l3 lab=y}\n");
+}
+
+// A file system that reports chosen sizes and counts the reads of each file.
+class WatchedFileSystem final : public platform::FileSystem {
+ public:
+  explicit WatchedFileSystem(platform::FileSystem& base) : base_(base) {}
+
+  std::map<Path, std::uint64_t> sizes;  // reported instead of the real size
+  std::map<Path, int> reads;
+
+  hefesto::diag::Outcome<std::string> read(const Path& path) override {
+    ++reads[path];
+    return base_.read(path);
+  }
+  hefesto::diag::Outcome<std::string> read_at_most(const Path& path, std::size_t max_bytes) override {
+    ++reads[path];
+    return base_.read_at_most(path, max_bytes);
+  }
+  hefesto::diag::Status write_atomic(const Path& path, std::string_view data) override {
+    return base_.write_atomic(path, data);
+  }
+  hefesto::diag::Status append(const Path& path, std::string_view data) override { return base_.append(path, data); }
+  bool exists(const Path& path) override { return base_.exists(path); }
+  hefesto::diag::Outcome<std::uint64_t> size(const Path& path) override {
+    const auto it = sizes.find(path);
+    return it != sizes.end() ? hefesto::diag::Outcome<std::uint64_t>{it->second} : base_.size(path);
+  }
+  hefesto::diag::Outcome<std::vector<Path>> list(const Path& directory) override { return base_.list(directory); }
+  hefesto::diag::Status create_directories(const Path& directory) override {
+    return base_.create_directories(directory);
+  }
+  hefesto::diag::Status rename(const Path& from, const Path& to) override { return base_.rename(from, to); }
+  hefesto::diag::Status remove(const Path& path) override { return base_.remove(path); }
+
+ private:
+  platform::FileSystem& base_;
+};
+
+}  // namespace
+
+// M8 round 9 (task 8.4): `@pinlist` used the symbol's pin order even when
+// the `spice_sym_def` file declares another; both modes.
+TEST_CASE("Included subcircuit gives the pin order", "[cap:schematic-netlisting][req:Subcircuit definitions]") {
+  for (const bool mode : {true, false}) {
+    INFO("xschem-compat " << mode);
+    MemoryProject p;
+    included_project(p, ".include opa.spice");
+    p.put("opa.spice", "* opamp\n.SUBCKT opa out inn\n+ inp gain=1\nR1 out inn 1k\n.ends\n");
+    const auto r = p.netlist("t.sch", {}, mode);
+    CHECK(r.text.find("\nx1 y b a opa\n") != std::string::npos);
+    CHECK(r.stdout_text.empty());
+    CHECK_FALSE(has_code(r, hefesto::schem::net_codes::kIncludedSubckt));
+  }
+}
+
+// The definition text itself when it does not start with `.include`; spaces
+// around `=` do not split a port list, and `param:` ends it.
+TEST_CASE("Included subcircuit: an inline definition and a parameter list",
+          "[cap:schematic-netlisting][req:Subcircuit definitions]") {
+  for (const bool mode : {true, false}) {
+    INFO("xschem-compat " << mode);
+    MemoryProject p;
+    included_project(p, ".subckt opa OUT INP INN gain = 2 extra\n.ends");
+    CHECK(p.netlist("t.sch", {}, mode).text.find("\nx1 y a b opa\n") != std::string::npos);
+    MemoryProject q;
+    included_project(q, ".subckt opa inn out param: inp\n.ends");
+    const auto r = q.netlist("t.sch", {}, mode);
+    CHECK(r.text.find("\nx1 b y opa\n") != std::string::npos);
+  }
+}
+
+// Steps 3 and 4: ports that are not pins of the symbol, and no `.subckt` line
+// for the cell, write the symbol's pin order with SCHEM-NET-022; ON also
+// prints xschem's `no matching .subckt` line for stdout, OFF prints nothing.
+TEST_CASE("Included subcircuit: no match and mismatched pins", "[cap:schematic-netlisting][req:Subcircuit definitions]") {
+  for (const bool mode : {true, false}) {
+    INFO("xschem-compat " << mode);
+    MemoryProject p;
+    included_project(p, ".include opa.spice");
+    p.put("opa.spice", ".subckt opa out inn other\n.ends\n");
+    const auto mismatch = p.netlist("t.sch", {}, mode);
+    CHECK(mismatch.text.find("\nx1 a b y opa\n") != std::string::npos);
+    CHECK(count_code(mismatch, hefesto::schem::net_codes::kIncludedSubckt) == 1);
+    CHECK(mismatch.stdout_text.empty());
+    p.put("opa.spice", ".subckt other out inn inp\n.ends\n");
+    const auto none = p.netlist("t.sch", {}, mode);
+    CHECK(none.text.find("\nx1 a b y opa\n") != std::string::npos);
+    CHECK(count_code(none, hefesto::schem::net_codes::kIncludedSubckt) == 1);
+    CHECK(none.stdout_text ==
+          (mode ? "has_included_subcircuit: opa: no matching .subckt found in spice_sym_def. Ignore\n" : ""));
+  }
+}
+
+// Input limit (standing rule of 2026-11-25, recorded 2026-11-28), both
+// modes: an included file larger than 268,435,456 bytes is not read and is
+// handled as a file that cannot be opened; a file of exactly the limit is.
+TEST_CASE("Included subcircuit file larger than 256 MiB", "[cap:schematic-netlisting][req:Subcircuit definitions]") {
+  for (const bool mode : {true, false}) {
+    INFO("xschem-compat " << mode);
+    MemoryProject p;
+    included_project(p, ".include opa.spice");
+    p.put("opa.spice", ".subckt opa out inn inp\n.ends\n");
+    WatchedFileSystem fs(p.fs);
+    fs.sizes[p.folder / "opa.spice"] = std::uint64_t{268'435'456} + 1;
+    const auto big = run(fs, p.folder / "t.sch", {p.folder}, {}, mode);
+    CHECK(fs.reads[p.folder / "opa.spice"] == 0);
+    CHECK(big.text.find("\nx1 a b y opa\n") != std::string::npos);
+    REQUIRE(count_code(big, hefesto::schem::net_codes::kIncludedSubckt) == 1);
+    const auto it = std::find_if(big.diagnostics.begin(), big.diagnostics.end(), [](const auto& d) {
+      return d.code == hefesto::schem::net_codes::kIncludedSubckt;
+    });
+    CHECK(it->text == "opa: spice_sym_def: error opening file /p/opa.spice: the file is larger than 268435456 "
+                      "bytes; symbol port order used");
+    CHECK(big.stdout_text == (mode ? "has_included_subcircuit: error opening file /p/opa.spice: couldn't open "
+                                     "\"/p/opa.spice\": the file is larger than 268435456 bytes\n"
+                                   : ""));
+    fs.sizes[p.folder / "opa.spice"] = 268'435'456;
+    const auto edge = run(fs, p.folder / "t.sch", {p.folder}, {}, mode);
+    CHECK(edge.text.find("\nx1 y b a opa\n") != std::string::npos);
+  }
 }
 
 TEST_CASE("extra key matched as a substring", "[cap:schematic-netlisting][req:Subcircuit definitions]") {
@@ -704,6 +860,46 @@ TEST_CASE("flat netlist: spaces inside quoted expressions", "[cap:schematic-netl
   const auto off = schem::flatten_netlist(lines, {}, false).lines;
   REQUIRE(off.size() == 4);
   CHECK(off[1].text == "XM1_x6 Z A nfet nrd='0.29 / W_N ' pd={2 * W_N} f=\"a b\"");
+}
+
+// SCHEM-NL-21 (top-flat.spice, M8 round 9): sky130 `sky130_tests/top.sch`
+// reaches `mips_cpu/top.sym`, so its hierarchical netlist defines a
+// subcircuit `top` with the top cell's name. xschem's flat netlist is then
+// that subcircuit flattened as the top (the MIPS hierarchy, no device of
+// top.sch), which xschem-compat ON copies (standing rule); OFF flattens the
+// top level as written. Hefesto wrote the top level's devices
+// (`vd1_x1 x1_d1v8 x1_net1 0`) in both modes.
+TEST_CASE("flat netlist: a subcircuit named like the top cell", "[cap:schematic-netlisting][req:Flat netlist]") {
+  const std::vector<schem::ProcessedLine> lines{{"** sch_path: /p/top.sch", false},
+                                                {"**.subckt top", false},
+                                                {"Vd1 a 0 0", false},
+                                                {"x16 tb", false},
+                                                {"**.ends", false},
+                                                {".subckt tb", false},
+                                                {"x1 CLK RESET top", false},
+                                                {"R1 CLK 0 1k", false},
+                                                {".ends", false},
+                                                {".subckt top CLK RESET", false},
+                                                {"*.ipin CLK", false},
+                                                {"xmips_inst CLK RESET mips", false},
+                                                {".ends", false},
+                                                {".subckt mips CLK RST", false},
+                                                {"C1 CLK RST 1f", false},
+                                                {".ends", false},
+                                                {".GLOBAL GND", false},
+                                                {".end", false}};
+  const auto texts = [](const schem::FlatNetlist& flat) {
+    std::vector<std::string> out;
+    for (const auto& l : flat.lines) out.push_back(l.text);
+    return out;
+  };
+  CHECK(texts(schem::flatten_netlist(lines, {}, true)) ==
+        std::vector<std::string>{"** sch_path: /p/top.sch", "**.subckt top", "*.ipin CLK", "C1_xmips_inst CLK RESET 1f",
+                                 "**.ends", ".GLOBAL GND", ".end"});
+  CHECK(texts(schem::flatten_netlist(lines, {}, false)) ==
+        std::vector<std::string>{"** sch_path: /p/top.sch", "**.subckt top", "Vd1 a 0 0", "*.ipin CLK",
+                                 "C1_x16_x1_xmips_inst x16_CLK x16_RESET 1f", "R1_x16 x16_CLK 0 1k", "**.ends",
+                                 ".GLOBAL GND", ".end"});
 }
 
 TEST_CASE("flat netlist: a subcircuit that places itself stops at kMaxFlatDepth",
@@ -1137,5 +1333,61 @@ TEST_CASE("tcleval device model keeps its trailing line feed", "[cap:schematic-n
     const auto r = schem::netlist(environment, document.value(), schem::NetlistOptions{}, compat(on));
     INFO(r.text);
     CHECK(r.text.ends_with("**** begin user architecture code\n.model D1 D\n\n**** end user architecture code\n.end\n"));
+  }
+}
+
+// --- Q-SCHEM-73 switch (proposed, awaiting the user) ------------------------
+
+namespace {
+
+/// Two instances of the generator reference `res.tcl(@value)` (value 100 and
+/// 0.1), netlisted with NetlistEnvironment::substitute_generator_tokens set
+/// to `substitute`. The generator writes its first argument, `@` as `AT`,
+/// into the format.
+schem::NetlistResult generator_tokens_run(bool substitute, bool xschem_compat) {
+  MemoryProject p;
+  p.put("res.tcl", "puts {v {xschem version=3.4.8RC file_version=1.2}}\n"
+                   "set a [string map {@ AT} [lindex $argv 0]]\n"
+                   "puts \"K {type=resistor format=\\\"@name @pinlist arg_$a\\\" template=\\\"name=R1\\\"}\"\n"
+                   "puts {B 5 -2.5 -32.5 2.5 -27.5 {name=P dir=inout}}\n"
+                   "puts {B 5 -2.5 27.5 2.5 32.5 {name=M dir=inout}}\n");
+  p.put("t.sch", std::string{kHeader} +
+                     "C {res.tcl(@value)} 0 0 0 0 {name=R2 value=100}\nC {lab_pin.sym} 0 -30 0 0 {name=l1 lab=a}\n"
+                     "C {lab_pin.sym} 0 30 0 0 {name=l2 lab=b}\n"
+                     "C {res.tcl(@value)} 100 0 0 0 {name=R3 value=0.1}\nC {lab_pin.sym} 100 -30 0 0 {name=l3 lab=a}\n"
+                     "C {lab_pin.sym} 100 30 0 0 {name=l4 lab=c}\n");
+  const schem::SearchPath search{{kDevices, p.folder}};
+  schem::SymbolCache symbols;
+  schem::ReadOptions read;
+  read.xschem_compat = xschem_compat;
+  auto document = schem::load_document(p.fs, p.folder / "t.sch", read);
+  REQUIRE(document);
+  schem::NetlistEnvironment environment{symbols, search, p.fs, nullptr, {}, 4};
+  environment.substitute_generator_tokens = substitute;
+  return schem::netlist(environment, document.value(), {}, compat(xschem_compat));
+}
+
+}  // namespace
+
+// The approved default (Q-SCHEM-54): one generated symbol for both
+// instances, from the argument text as written.
+TEST_CASE("generator references are not substituted by default", "[cap:schematic-netlisting][req:Format string substitution]") {
+  for (const bool mode : {true, false}) {
+    INFO("xschem-compat " << mode);
+    const auto r = generator_tokens_run(schem::kSubstituteGeneratorTokens, mode);
+    CHECK(r.text.find("\nR2 a b arg_ATvalue\n") != std::string::npos);
+    CHECK(r.text.find("\nR3 a c arg_ATvalue\n") != std::string::npos);
+  }
+}
+
+// Q-SCHEM-73 option (a), ready to flip: each instance runs the generator
+// with its own value (cached per substituted reference), both modes.
+TEST_CASE("Q-SCHEM-73 proposed: generator references with the instance tokens", "[cap:schematic-netlisting][Q-SCHEM-73]") {
+  for (const bool mode : {true, false}) {
+    INFO("xschem-compat " << mode);
+    const auto r = generator_tokens_run(true, mode);
+    INFO(r.text);
+    CHECK(r.text.find("\nR2 a b arg_100\n") != std::string::npos);
+    CHECK(r.text.find("\nR3 a c arg_0.1\n") != std::string::npos);
   }
 }

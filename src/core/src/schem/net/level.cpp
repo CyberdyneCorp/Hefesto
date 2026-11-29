@@ -114,8 +114,9 @@ void NetlistRun::place_one(Level& level, std::size_t index) {
   Placed p;
   p.index = index;
   p.record = &document.instances[index];
-  p.symbol = &env_.symbols.resolve(Reference{p.record->symbol}, document, resolve_);
   p.instance = PropertyString{p.record->props};
+  const std::string lookup = symbol_lookup_reference(p.record->symbol, p.instance, env_.substitute_generator_tokens);
+  p.symbol = &env_.symbols.resolve(Reference{lookup}, document, resolve_);
   p.symprops = PropertyString{p.symbol->property()};
   p.templ = PropertyString{get_token(p.symbol->property(), "template").value_or(std::string{})};
   p.type = symbol_type(*p.symbol);
@@ -314,6 +315,7 @@ ElementText NetlistRun::element(const Level& level, const Placed& p) {
   ctx.schname = level.document->path.filename().generic_string();
   ctx.topschname = topschname_;
   ctx.tcl.sch_basename = file_stem(level.document->path);
+  ctx.included = included_ports(level, p, ctx);
   ElementOptions options;
   options.lvs_netlist = options_.lvs_netlist;
   options.spiceprefix = options_.spiceprefix;
