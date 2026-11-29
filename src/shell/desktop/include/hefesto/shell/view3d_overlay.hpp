@@ -31,6 +31,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <mutex>
 #include <optional>
 #include <span>
@@ -40,27 +41,25 @@
 #include <utility>
 #include <vector>
 
+#include "hefesto/cell/search_path.hpp"
+#include "hefesto/db/lock.hpp"
+#include "hefesto/diag/sink.hpp"
+#include "hefesto/platform/file_system.hpp"
+#include "hefesto/view3d/client/session.hpp"
+#include "hefesto/view3d/overlay/dataset.hpp"
+#include "hefesto/view3d/overlay/field.hpp"
+#include "hefesto/view3d/overlay/legend.hpp"
+#include "hefesto/view3d/overlay/scene.hpp"
+
 namespace hefesto::shell {
 
 // --- the dropdown ----------------------------------------------------------------
 
-/// The entries of the overlay dropdown, in menu order.
-enum class View3dOverlay : std::uint8_t {
-  none,
-  capacitance,       // node capacitance per net, from the .ext (15.2)
-  coupling,          // coupling capacitance markers between nets, from the .ext (15.2)
-  resistance,        // resistance network edges, from the .res.ext (15.3)
-  current_density,   // M9 simulation results (15.4)
-  ir_drop,           // reliability-visualization (15.4)
-  electromigration,  // reliability-visualization (15.4)
-};
-inline constexpr std::array<View3dOverlay, 7> kView3dOverlays{
-    View3dOverlay::none,     View3dOverlay::capacitance,     View3dOverlay::coupling, View3dOverlay::resistance,
-    View3dOverlay::current_density, View3dOverlay::ir_drop, View3dOverlay::electromigration};
-
-/// "None", "Capacitance heat map", "Coupling capacitance", "Resistance
-/// network", "Current density", "IR drop", "Electromigration".
-[[nodiscard]] std::string overlay_entry_label(View3dOverlay overlay);
+/// The dropdown's entries are view3d::overlay::kOverlayKinds, labelled by
+/// view3d::overlay::overlay_label ("None", "Capacitance heat map",
+/// "Coupling capacitance", "Resistance network", "Current density", "IR
+/// drop", "Electromigration").
+using view3d::overlay::OverlayKind;
 
 /// What data exists for the rendered cell (found by the tab before it
 /// offers the entries; nothing is read here).
@@ -74,11 +73,11 @@ struct OverlaySources {
 
 /// Why `overlay` cannot be shown with `sources` (scenario "Overlay without
 /// extraction data"); empty when it can. None is always available.
-[[nodiscard]] std::string overlay_unavailable_reason(View3dOverlay overlay, const OverlaySources& sources);
+[[nodiscard]] std::string overlay_unavailable_reason(OverlayKind overlay, const OverlaySources& sources);
 
 /// One dropdown entry as shown and as a screen reader reads it.
 struct OverlayEntryView {
-  View3dOverlay overlay = View3dOverlay::none;
+  OverlayKind overlay = OverlayKind::none;
   std::string label;            // menu text; a disabled entry carries its short reason
   std::string accessible_name;  // label, ", selected" when chosen, the full reason when disabled
   bool enabled = true;
@@ -87,21 +86,21 @@ struct OverlayEntryView {
 
   friend bool operator==(const OverlayEntryView&, const OverlayEntryView&) = default;
 };
-[[nodiscard]] std::vector<OverlayEntryView> overlay_entries(const OverlaySources& sources, View3dOverlay selected);
+[[nodiscard]] std::vector<OverlayEntryView> overlay_entries(const OverlaySources& sources, OverlayKind selected);
 
 /// The overlay to show: `requested` while its data exists, else None (the
 /// rendered cell changed to one without data, or its file was removed).
-[[nodiscard]] View3dOverlay effective_overlay(View3dOverlay requested, const OverlaySources& sources);
+[[nodiscard]] OverlayKind effective_overlay(OverlayKind requested, const OverlaySources& sources);
 
 /// The dropdown button: "Overlay: None"; its screen-reader name adds
 /// "overlay menu".
-[[nodiscard]] std::string overlay_button_label(View3dOverlay selected);
-[[nodiscard]] std::string overlay_button_name(View3dOverlay selected);
+[[nodiscard]] std::string overlay_button_label(OverlayKind selected);
+[[nodiscard]] std::string overlay_button_name(OverlayKind selected);
 
 /// The entries whose geometry is net prisms coloured by value (the heat
 /// map pass) and those drawn as edges (markers or network edges).
-[[nodiscard]] bool overlay_uses_prisms(View3dOverlay overlay) noexcept;
-[[nodiscard]] bool overlay_uses_edges(View3dOverlay overlay) noexcept;
+[[nodiscard]] bool overlay_uses_prisms(OverlayKind overlay) noexcept;
+[[nodiscard]] bool overlay_uses_edges(OverlayKind overlay) noexcept;
 
 // --- threshold and opacity --------------------------------------------------------
 
@@ -133,7 +132,7 @@ inline constexpr int kOverlayOpacityStep = 10;
 /// The overlay controls' state (Hefesto state, outside Magic's; kept while
 /// the window is open, reset when it closes).
 struct OverlayControls {
-  View3dOverlay overlay = View3dOverlay::none;
+  OverlayKind overlay = OverlayKind::none;
   double threshold_ff = 0.0;
   int opacity_percent = kOverlayOpacityDefault;
 };
@@ -151,9 +150,9 @@ struct OverlayStepperView {
   friend bool operator==(const OverlayStepperView&, const OverlayStepperView&) = default;
 };
 /// Opacity acts while an overlay is shown (`shown`, effective_overlay).
-[[nodiscard]] OverlayStepperView opacity_stepper(const OverlayControls& controls, View3dOverlay shown);
+[[nodiscard]] OverlayStepperView opacity_stepper(const OverlayControls& controls, OverlayKind shown);
 /// The threshold acts only while Coupling capacitance is shown.
-[[nodiscard]] OverlayStepperView threshold_stepper(const OverlayControls& controls, View3dOverlay shown);
+[[nodiscard]] OverlayStepperView threshold_stepper(const OverlayControls& controls, OverlayKind shown);
 
 /// What the frame draws of a loaded overlay: the heat-map alpha (opacity),
 /// whether the layers under it are dimmed, and which edges pass the
@@ -164,7 +163,7 @@ struct OverlayDrawState {
   std::vector<std::size_t> edges;  // indices into the scene's edges
 };
 /// `edge_values` are the scene's edge values in its unit (fF for coupling).
-[[nodiscard]] OverlayDrawState overlay_draw_state(const OverlayControls& controls, View3dOverlay shown,
+[[nodiscard]] OverlayDrawState overlay_draw_state(const OverlayControls& controls, OverlayKind shown,
                                                   std::span<const double> edge_values);
 
 // --- legend ----------------------------------------------------------------------
@@ -195,22 +194,13 @@ struct LegendView {
   std::string accessible_name;  // "Legend: Node capacitance in fF, from 0.12 to 3.40; …"
 };
 
-/// The data of a legend (filled from the dataset's legend by the tab).
-struct LegendData {
-  std::string title;
-  std::string unit;
-  double min = 0.0;
-  double max = 0.0;
-  std::vector<LegendStopView> stops;  // positions 0..1
-  std::vector<std::pair<double, std::string>> ticks;  // value, label
-  std::string notice;
-};
-/// The legend panel of `data`: ticks placed by value in [min, max] (ticks
-/// outside the range dropped; a degenerate range puts them at 0), stops
-/// clamped to 0..1 and sorted, the range text with the unit.
-[[nodiscard]] LegendView legend_view(const LegendData& data);
-/// A value with three significant digits and its unit: "0.123 fF", "12.3 Ω".
-[[nodiscard]] std::string format_value(double value, std::string_view unit);
+/// The legend panel of the dataset's legend (view3d::overlay::make_legend):
+/// its stops spread evenly from 0 to 1, its ticks placed by value in
+/// [min, max] (ticks outside the range dropped; a single value puts them at
+/// 0), the range text with the unit in the legend's number format
+/// (view3d::overlay::format_with_unit), and `extra_notice` (the scene's
+/// notice, when the legend's own does not say it) after the legend's notice.
+[[nodiscard]] LegendView legend_view(const view3d::overlay::Legend& legend, const std::string& extra_notice = {});
 /// The ramp's colour at `t` (0..1), linear between the sorted stops of a
 /// legend_view (the painted ramp is drawn as slices of it); black without stops.
 [[nodiscard]] std::array<float, 3> ramp_color(std::span<const LegendStopView> stops, float t) noexcept;
@@ -247,17 +237,22 @@ inline constexpr float kEdgeLabelGap = 2.0F;
 
 // --- loading ---------------------------------------------------------------------
 
-/// What an overlay was loaded from: a change of any field loads it again.
+/// What an overlay was loaded from: a change of any field loads it again
+/// (the rendered cell, a data file's path or mtime, the window mode, the
+/// drawn model, whose units and geometry the scene is built against, the
+/// compat flag the readers and searches take, and for Coupling capacitance
+/// the threshold, so the legend's range is that of the shown markers).
 struct OverlayKey {
-  View3dOverlay overlay = View3dOverlay::none;
+  OverlayKind overlay = OverlayKind::none;
   std::string cell;
   std::string ext_path;
   std::int64_t ext_mtime = 0;
   std::string res_path;
   std::int64_t res_mtime = 0;
   bool mask_mode = false;
-  std::int32_t units_per_root = 1;
+  std::uint64_t model_build = 0;  // MeshModel::build_id of the drawn model
   bool magic_compat = false;
+  double threshold_ff = 0.0;  // coupling only; 0 for the other overlays
 
   friend bool operator==(const OverlayKey&, const OverlayKey&) = default;
 };
@@ -356,6 +351,190 @@ class LatestJob {
   bool stopping_ = false;
   std::optional<std::pair<std::uint64_t, T>> result_;
   std::thread thread_;
+};
+
+// --- binding: CORE's readers and scenes (view3d::overlay) ------------------------
+
+/// A data file of the rendered cell and its modification time (the file
+/// clock's ticks; 0 when unknown).
+struct OverlayFile {
+  std::string path;
+  std::int64_t mtime = 0;
+};
+struct OverlayFiles {
+  std::optional<OverlayFile> ext;      // <cell>.ext
+  std::optional<OverlayFile> res_ext;  // <cell>.res.ext
+};
+/// `<cell>.ext` and `<cell>.res.ext` where the overlay readers look for
+/// them (view3d::overlay::read_capacitance and read_resistance read through
+/// extflat, which searches the cell search path `paths.path` for the root
+/// cell's file; an absolute or ./ name opens directly). Nothing is read.
+[[nodiscard]] OverlayFiles find_overlay_files(platform::FileSystem& fs, const cell::SearchPaths& paths,
+                                              const cell::PathVariables& vars, std::string_view cell);
+/// The dropdown's sources for `cell` (the M9 field datasets are not bound
+/// yet: their entries stay disabled until a FieldSource is given, 15.4).
+[[nodiscard]] OverlaySources overlay_sources(std::string cell, const OverlayFiles& files,
+                                             const view3d::overlay::FieldSource* fields = nullptr);
+/// The key of `shown` for the drawn model.
+[[nodiscard]] OverlayKey overlay_key(OverlayKind shown, const std::string& cell, const OverlayFiles& files,
+                                     bool mask_mode, std::uint64_t model_build, bool magic_compat,
+                                     double threshold_ff);
+
+/// What one overlay load reads. `editor` and `lock` belong to the session;
+/// the job copies the search paths under the shared lock, reads the files
+/// without it, and takes it again only to build the scene's geometry
+/// against `mesh` (kept alive by the handle) and the copied `window`.
+struct OverlayLoad {
+  OverlayKind overlay = OverlayKind::none;
+  std::string cell;
+  double threshold_ff = 0.0;
+  bool magic_compat = true;
+  view3d::MeshHandle mesh;
+  view3d::WindowState window;
+  const editor::EditorState* editor = nullptr;
+  db::DatabaseLock* lock = nullptr;
+  platform::FileSystem* fs = nullptr;
+  /// The M9 datasets (15.4: the data-binding interface; null until M9's
+  /// results are bound by the desktop).
+  std::shared_ptr<const view3d::overlay::FieldSource> fields;
+};
+/// The scene of `load` (never throws; a missing file or a cap reached
+/// gives view3d::overlay::missing_data_scene with the reason). The readers'
+/// diagnostics go to `sink` (thread-safe; the tab reports them once).
+[[nodiscard]] view3d::overlay::OverlayScene load_overlay(const OverlayLoad& load, diag::DiagnosticSink& sink);
+
+/// The scene's edge values (OverlayEdge::value), for overlay_draw_state.
+[[nodiscard]] std::vector<double> edge_values(const view3d::overlay::OverlayScene& scene);
+
+/// The point the renderer's overlay coordinates are relative to
+/// (DrawParams::overlay_origin): the lower-left corner of the scene's
+/// prisms and edges, so the floats copied stay small; (0, 0) when empty.
+[[nodiscard]] std::array<double, 2> scene_origin(const view3d::overlay::OverlayScene& scene);
+
+/// The scene's prisms in the renderer's type (render::ColoredPrism, the
+/// same fields), copied field by field, relative to `origin`.
+template <typename Prism>
+[[nodiscard]] std::vector<Prism> heat_prisms(const view3d::overlay::OverlayScene& scene,
+                                             const std::array<double, 2>& origin) {
+  std::vector<Prism> out;
+  out.reserve(scene.prisms.size());
+  const auto ox = static_cast<float>(origin[0]);
+  const auto oy = static_cast<float>(origin[1]);
+  for (const view3d::overlay::ColoredPrism& p : scene.prisms) {
+    Prism q{};
+    q.x0 = p.x0 - ox;
+    q.y0 = p.y0 - oy;
+    q.x1 = p.x1 - ox;
+    q.y1 = p.y1 - oy;
+    q.z_bottom = p.z_bottom;
+    q.z_top = p.z_top;
+    q.rgb = p.rgb;
+    out.push_back(q);
+  }
+  return out;
+}
+
+/// The scene's edges `shown` (overlay_draw_state's indices) in the
+/// renderer's type (render::OverlayEdge: the geometry and colour, without
+/// the value and label), relative to `origin`.
+template <typename Edge>
+[[nodiscard]] std::vector<Edge> overlay_edges(const view3d::overlay::OverlayScene& scene,
+                                              std::span<const std::size_t> shown,
+                                              const std::array<double, 2>& origin) {
+  std::vector<Edge> out;
+  out.reserve(shown.size());
+  const auto ox = static_cast<float>(origin[0]);
+  const auto oy = static_cast<float>(origin[1]);
+  for (const std::size_t i : shown) {
+    if (i >= scene.edges.size()) continue;
+    const view3d::overlay::OverlayEdge& e = scene.edges[i];
+    Edge q{};
+    q.x0 = e.x0 - ox;
+    q.y0 = e.y0 - oy;
+    q.z0 = e.z0;
+    q.x1 = e.x1 - ox;
+    q.y1 = e.y1 - oy;
+    q.z1 = e.z1;
+    q.rgb = e.rgb;
+    out.push_back(q);
+  }
+  return out;
+}
+
+/// The loaded overlay's part of each frame, in the renderer's types
+/// (render::ColoredPrism, render::OverlayEdge, render::DrawParams): the
+/// copies are made once per scene, origin, shown overlay and threshold and
+/// kept alive for DrawParams' spans. Rules of apply():
+/// - nothing is drawn while no scene is set, None is shown, or the scene
+///   belongs to another overlay than the one shown (a load in flight);
+/// - the coordinates are relative to the net overlay's origin when the
+///   frame has a net overlay (one DrawParams::overlay_origin), else to the
+///   scene's lower-left corner (scene_origin);
+/// - heat_alpha is the opacity (opacity_alpha); dim_base is set while heat
+///   prisms are drawn; the edges are the threshold's (overlay_draw_state);
+///   at 0 % opacity no edge is drawn either (edges carry no alpha).
+template <typename Prism, typename Edge>
+class OverlayFrameData {
+ public:
+  /// A finished load of `kind` (replaces the copies).
+  void set_scene(std::shared_ptr<const view3d::overlay::OverlayScene> scene, OverlayKind kind) {
+    scene_ = std::move(scene);
+    kind_ = kind;
+    values_ = scene_ ? edge_values(*scene_) : std::vector<double>{};
+    converted_.reset();
+  }
+  void clear() { set_scene(nullptr, OverlayKind::none); }
+
+  /// Fills `params`' overlay fields for `shown`; false when nothing is drawn.
+  template <typename Params>
+  bool apply(Params& params, OverlayKind shown, const OverlayControls& controls) {
+    if (!current(shown)) return false;
+    const std::array<double, 2> origin = params.net_overlay.empty() ? scene_origin(*scene_) : params.overlay_origin;
+    const ConvertKey key{origin, shown, controls.threshold_ff};
+    if (!converted_ || !(*converted_ == key)) convert(key, controls);
+    const OverlayDrawState draw = overlay_draw_state(controls, shown, values_);
+    params.overlay_origin = origin;
+    params.heat_prisms = heat_;
+    params.heat_alpha = draw.alpha;
+    params.dim_base = draw.dim_base && !heat_.empty();
+    params.overlay_edges = draw.alpha > 0.0F ? std::span<const Edge>(edges_) : std::span<const Edge>{};
+    return true;
+  }
+
+  /// Whether the scene set is that of `shown` (the legend shows then).
+  [[nodiscard]] bool current(OverlayKind shown) const noexcept {
+    return scene_ != nullptr && shown != OverlayKind::none && kind_ == shown;
+  }
+  [[nodiscard]] const view3d::overlay::OverlayScene* scene() const noexcept { return scene_.get(); }
+  /// The scene's edges drawn (indices into scene()->edges) and the origin
+  /// of the last apply().
+  [[nodiscard]] const std::vector<std::size_t>& shown_edges() const noexcept { return shown_edges_; }
+  [[nodiscard]] std::array<double, 2> origin() const noexcept {
+    return converted_ ? converted_->origin : std::array<double, 2>{0.0, 0.0};
+  }
+
+ private:
+  struct ConvertKey {
+    std::array<double, 2> origin{0.0, 0.0};
+    OverlayKind shown = OverlayKind::none;
+    double threshold_ff = 0.0;
+    friend bool operator==(const ConvertKey&, const ConvertKey&) = default;
+  };
+
+  void convert(const ConvertKey& key, const OverlayControls& controls) {
+    shown_edges_ = overlay_draw_state(controls, key.shown, values_).edges;
+    heat_ = overlay_uses_prisms(key.shown) ? heat_prisms<Prism>(*scene_, key.origin) : std::vector<Prism>{};
+    edges_ = overlay_edges<Edge>(*scene_, shown_edges_, key.origin);
+    converted_ = key;
+  }
+
+  std::shared_ptr<const view3d::overlay::OverlayScene> scene_;
+  OverlayKind kind_ = OverlayKind::none;
+  std::vector<double> values_;
+  std::optional<ConvertKey> converted_;
+  std::vector<Prism> heat_;
+  std::vector<Edge> edges_;
+  std::vector<std::size_t> shown_edges_;
 };
 
 }  // namespace hefesto::shell

@@ -741,6 +741,7 @@ void MainWindow::play_pending_input() {
       std::fflush(stdout);
     }
     report_extract_button();  // M7: the Extract button's state and place (CI capture)
+    if (view3d_->window_open()) view3d_->report_overlay();  // M10: the 3D overlay controls (CI capture)
   }
   // Keep frames coming through the waits (a hold's timer, a popover's frame).
   window_.request_redraw();
