@@ -21,6 +21,7 @@
 #include "hefesto/editor/editor_state.hpp"
 #include "hefesto/lvs/cmd/codes.hpp"
 #include "hefesto/lvs/cmd/lvs_command.hpp"
+#include "hefesto/lvs/cmd/run_host.hpp"
 #include "hefesto/lvs/not_implemented.hpp"
 #include "hefesto/lvs/read/reader.hpp"
 #include "hefesto/lvs/report/report.hpp"
@@ -215,10 +216,14 @@ cmd::CommandResult LvsCommand::run(const cmd::Invocation& invocation) {
   // not outlive a later one, and the cancel flag of a cancelled run does not
   // stop the next setup evaluation (the flag is the session's).
   Session& state = session();
-  state.headless_status.reset();
-  if (!state.running) {
-    state.cancel->store(false);
+  // R3-11: a second run while one is in progress is refused here, before
+  // anything is read or reset (the running run keeps its cancel flag and
+  // its status); the desktop GUI asks to replace it before the line runs.
+  if (second_run(state, FrontEnd::headless) == SecondRun::refuse) {
+    return fail(busy_error(state));
   }
+  state.headless_status.reset();
+  state.cancel->store(false);
   auto result = start(invocation);
   if (!result.ok() && !state.headless_status) {
     state.headless_status = 2;  // a usage or input error ("Headless LVS")

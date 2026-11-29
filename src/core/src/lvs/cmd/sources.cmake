@@ -8,4 +8,5 @@
 target_sources(hefesto_core PRIVATE
   ${CMAKE_CURRENT_LIST_DIR}/commands.cpp
   ${CMAKE_CURRENT_LIST_DIR}/lvs_command.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/run_host.cpp
   ${CMAKE_CURRENT_LIST_DIR}/view_model.cpp)
