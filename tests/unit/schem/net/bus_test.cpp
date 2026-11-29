@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "hefesto/schem/net/bus.hpp"
+#include "sanitizers.hpp"
 
 namespace schem = hefesto::schem;
 using Bits = std::vector<std::string>;
@@ -239,6 +240,7 @@ TEST_CASE("bus notation: the expanded text is capped at kMaxBusBytes",
 // 2 x 10^8 string copies. Every level now appends to one output.
 TEST_CASE("bus notation: nested groups do not copy the inner list once per level",
           "[cap:schematic-netlisting][req:Bus and vector notation]") {
+  HEFESTO_SKIP_UNDER_TSAN();
   std::string nested = "a[1047999:0]";
   for (int i = 0; i < 200; ++i) nested = "(b" + std::to_string(i) + "," + nested + ")";
   const auto start = std::chrono::steady_clock::now();
