@@ -481,3 +481,145 @@ TEST_CASE("xschem netlist writes only inside the granted folders", kXschem) {
   CHECK(caught(s, "xschem netlist") == "0 0");
   CHECK(s.folder().read("w/top.spice").find(".end") != std::string::npos);
 }
+
+// ---- M8 round 9 (task 10.2): search, selected_set, set header_text, setprop rect ----
+
+namespace {
+
+// Instances R1, R2 (value=1k) and R3 (value=2k), a wire, two boxes of
+// layer 4 and one of layer 7, and two texts.
+void open_search_fixture(SchemSession& s) {
+  s.folder().write("w/top.sch", "v {xschem version=3.4.8RC file_version=1.3}\nG {}\nK {}\nV {}\nS {}\nE {}\n"
+                                "B 4 0 0 10 10 {}\n"
+                                "B 7 0 0 20 20 {name=keep}\n"
+                                "B 4 -5 -5 2.5 30 {fill=false}\n"
+                                "T {hello} 10 20 0 0 0.4 0.4 {}\n"
+                                "T {Value 1K} -30.5 40 1 1 0.4 0.4 {layer=8}\n"
+                                "N 0 30 0 70 {lab=mid}\n"
+                                "C {res.sym} 0 0 0 0 {name=R1 value=1k}\n"
+                                "C {res.sym} 0 100 0 0 {name=R2 value=1k}\n"
+                                "C {res.sym} 0 200 0 0 {name=R3 value=2k}\n");
+  hefesto::test::sim::copy_devices(s.folder().path() / "w", {"res.sym"});
+  REQUIRE(s.schematic({"open", s.folder().str("w/top.sch")}).ok());
+}
+
+}  // namespace
+
+TEST_CASE("Search result and selected_set formats", kXschem) {
+  for (const bool compat : {true, false}) {
+    INFO("xschem-compat " << compat);
+    SchemSession s;
+    s.project().compat.xschem_compat = compat;
+    open_search_fixture(s);
+    CHECK(s.tcl("xschem search exact 1 value 1k").value.to_string() == "1");
+    CHECK(s.tcl("xschem selected_set").value.to_string() == "{R1} {R2}");
+    CHECK(s.tcl("xschem search exact 1 value 5k").value.to_string() == "0");
+    CHECK(s.tcl("xschem selected_set").value.to_string() == "{R1} {R2}");
+  }
+}
+
+TEST_CASE("xschem search: regex, no_match_case, unselect, special keys and highlight", kXschem) {
+  SchemSession s;
+  open_search_fixture(s);
+  CHECK(s.tcl("xschem search regex 1 value {^[12]k$}").value.to_string() == "1");
+  CHECK(s.tcl("xschem selected_set").value.to_string() == "{R1} {R2} {R3}");
+  CHECK(s.tcl("xschem search exact -1 name R2").value.to_string() == "1");
+  CHECK(s.tcl("xschem selected_set").value.to_string() == "{R1} {R3}");
+  CHECK(s.tcl("xschem unselect_all; xschem search exact 1 value 1K").value.to_string() == "0");
+  CHECK(s.tcl("xschem search exact 1 value 1K no_match_case nodraw").value.to_string() == "1");
+  CHECK(s.tcl("xschem selected_set").value.to_string() == "{R1} {R2}");
+  // cell::name, propstring and txt_ptr; a key an object lacks never matches.
+  CHECK(s.tcl("xschem unselect_all; xschem search exact 1 cell::name res.sym").value.to_string() == "1");
+  CHECK(s.tcl("xschem selected_set").value.to_string() == "{R1} {R2} {R3}");
+  CHECK(s.tcl("xschem unselect_all; xschem search regex 1 propstring keep").value.to_string() == "1");
+  CHECK(s.tcl("xschem selected_set rect").value.to_string() == "7 0 0 0 20 20");
+  CHECK(s.tcl("xschem unselect_all; xschem search regex 1 txt_ptr {^v} no_match_case").value.to_string() == "1");
+  CHECK(s.tcl("xschem selected_set text").value.to_string() == "1 -30.5 40 1 1 {Value 1K}");
+  CHECK(s.tcl("xschem search exact 1 footprint {}").value.to_string() == "0");
+  // 0 highlights instead of selecting.
+  CHECK(s.tcl("xschem unselect_all; xschem search exact 0 name R3").value.to_string() == "1");
+  CHECK(s.tcl("xschem selected_set").value.to_string().empty());
+  CHECK(s.tcl("schematic hilight list").value.to_string() == "{instance R3 0}");
+  CHECK(caught(s, "xschem search regex 1 value {(}").rfind("1 {xschem search: bad regular expression", 0) == 0);
+  CHECK(caught(s, "xschem search fuzzy 1 value 1k") == "1 {xschem search: wrong number of arguments}");
+}
+
+// M8 round 9 fix pass: `xschem search` changed the selection directly and
+// swapped it around `schematic hilight selection`, so nothing of it reached
+// the command log. Every change is now a `schematic select` (`-remove` for
+// -1) or `schematic hilight` command; the selection is left alone by 0.
+TEST_CASE("xschem search dispatches schematic select and hilight", kXschem) {
+  SchemSession s;
+  open_search_fixture(s);
+  const auto logged = [&s](const std::string& text) {
+    const auto lines = s.log().history();
+    return std::any_of(lines.begin(), lines.end(), [&](const std::string& l) { return l.find(text) != std::string::npos; });
+  };
+  CHECK(s.tcl("xschem search exact 1 value 1k").value.to_string() == "1");
+  CHECK(logged("select instance R1 R2"));
+  CHECK(s.tcl("xschem search exact -1 name R2").value.to_string() == "1");
+  CHECK(logged("select instance R2 -remove"));
+  CHECK(s.tcl("xschem selected_set").value.to_string() == "{R1}");
+  CHECK(s.tcl("xschem search regex 1 propstring keep").value.to_string() == "1");
+  CHECK(logged("select box 1"));
+  CHECK(s.tcl("xschem selected_set rect").value.to_string() == "7 0 0 0 20 20");
+  // 0: the nets of the matched wire are highlighted; the selection stays.
+  CHECK(s.tcl("xschem search exact 0 lab mid").value.to_string() == "1");
+  CHECK(logged("hilight wire 0"));
+  CHECK(s.tcl("schematic hilight list").value.to_string() == "{net #net1 0}");  // the wire's net
+  CHECK(s.tcl("xschem selected_set").value.to_string() == "{R1}");
+}
+
+// M8 round 9 fix pass: a name with an unbalanced brace was wrapped in
+// braces as written (`{a}b}`), which is not a Tcl list.
+TEST_CASE("xschem selected_set quotes a name the braces cannot hold", kXschem) {
+  SchemSession s;
+  open_search_fixture(s);
+  REQUIRE(s.tcl("xschem setprop instance R1 name a\\}b").ok());
+  REQUIRE(s.tcl("schematic select all").ok());
+  const auto names = s.tcl("xschem selected_set").value.to_string();
+  INFO(names);
+  CHECK(names.ends_with("{R2} {R3}"));
+  CHECK(s.tcl("llength [xschem selected_set]").value.to_string() == "3");
+  CHECK(s.tcl("lindex [xschem selected_set] 0").value.to_string() == "a}b");
+}
+
+TEST_CASE("xschem selected_set rect and text list the selected boxes and texts", kXschem) {
+  SchemSession s;
+  open_search_fixture(s);
+  REQUIRE(s.tcl("schematic select all").ok());
+  CHECK(s.tcl("xschem selected_set rect").value.to_string() == "4 0 0 0 10 10\n7 0 0 0 20 20\n4 1 -5 -5 2.5 30");
+  CHECK(s.tcl("xschem selected_set text").value.to_string() == "0 10 20 0 0 {hello}\n1 -30.5 40 1 1 {Value 1K}");
+  CHECK(caught(s, "xschem selected_set wire") == "1 {xschem selected_set: wrong number of arguments}");
+}
+
+TEST_CASE("xschem set header_text changes the document only when the text differs", kXschem) {
+  SchemSession s;
+  open_two_instances(s);
+  schem::OpenDocument* open = schem::active_document(s.schem());
+  const auto& history = s.schem().edit.histories[open->id].records;
+  CHECK(s.tcl("xschem set header_text {* Copyright 2026 X}").value.to_string().empty());
+  CHECK(open->document.header_text == "* Copyright 2026 X");
+  CHECK(open->document.modified);
+  CHECK(history.size() == 1);
+  CHECK(s.tcl("xschem set header_text {* Copyright 2026 X}").ok());
+  CHECK(history.size() == 1);
+  CHECK(s.tcl("schematic undo; schematic getprop schematic").value.to_string().empty());
+}
+
+TEST_CASE("xschem setprop rect sets a box attribute; -fast and -fastundo are accepted", kXschem) {
+  SchemSession s;
+  open_search_fixture(s);
+  schem::OpenDocument* open = schem::active_document(s.schem());
+  const auto& history = s.schem().edit.histories[open->id].records;
+  CHECK(s.tcl("xschem setprop rect 4 1 fill true").value.to_string().empty());
+  CHECK(s.tcl("xschem getprop rect 4 1 fill").value.to_string() == "true");
+  CHECK(history.size() == 1);
+  CHECK(s.tcl("xschem setprop -fast rect 4 1 fill true").ok());  // same value: no step
+  CHECK(history.size() == 1);
+  CHECK(s.tcl("xschem setprop -fastundo rect 4 1 fill").ok());
+  CHECK(s.tcl("xschem getprop rect 4 1 fill").value.to_string().empty());
+  CHECK(history.size() == 2);
+  CHECK(caught(s, "xschem setprop rect 4 2 fill true") == "1 {xschem setprop rect: no such box}");
+  CHECK(caught(s, "xschem setprop rect 9 0 fill true") == "1 {xschem setprop rect: no such box}");
+}

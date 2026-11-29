@@ -1229,6 +1229,15 @@ REPLAYED_OPEN: dict[str, tuple[str, list[str], str]] = {
                     "print that line on stdout with xschem-compat ON, but the netlister does not open the "
                     "spice_sym_def .include file yet, so no line is printed (CORE), and Hefesto resolves x.spice "
                     "against the schematic's folder (/work/input/x.spice), proposed Q-SCHEM-74 (the user)"),
+    # M8 round 9 fix pass: the first differing stderr line is the raw generator text 'tier node=@lab\'
+    # (unsubstituted argument), not a coded diagnostic, so approved Q-SCHEM-60 alone does not cover
+    # stderr.txt; NL-21 leaves DIAG_CASES until Q-SCHEM-73 is decided.
+    "SCHEM-NL-21": ("M8", ["stderr.txt"],
+                    "stderr.txt holds Hefesto's coded SCHEM-* warnings (approved Q-SCHEM-60) and the generator "
+                    "stderr line 'tier node=@lab\\' where xschem prints 'tier node=VDD': the generator argument is "
+                    "not substituted, proposed Q-SCHEM-73 (the user); the netlist files, stdout.txt and the exit "
+                    "status match through the flat root of proposed SR9-1 (schematic-netlisting 'Flat netlist', "
+                    "paragraph 'Root of the flat netlist'; the user)"),
     "SCHEM-LVS-01": ("M9", ["layout.spice", "lvs.out", "stdout.txt", "stderr.txt"],
                      LATER["SCHEM-LVS-01"][1] + "; stdout.txt holds netgen's comparison report"),
 }
@@ -1236,21 +1245,17 @@ REPLAYED_OPEN: dict[str, tuple[str, list[str], str]] = {
 # Why a case not yet replayed still differs (M8 round 6 replay); the others keep M8_REASON.
 GENERATOR_REASON = ("the PDK generators run in both captures, but Hefesto gives res.tcl(@value) of R3 (value=0.1) "
                     "the symbol generated for R2 (value=100), so R3 is netlisted as a resistor where xschem writes "
-                    "the shorted label ('* shorted: R3  VDD <--> VDD 0.1', C2 on VDD), and it drops what a generator "
-                    "writes on stderr ('tier node=VDD', 'res value=|100|'), which xschem passes through (CORE, "
-                    "symbol generators)")
+                    "the shorted label ('* shorted: R3  VDD <--> VDD 0.1', C2 on VDD), and a generator's stderr "
+                    "names the unsubstituted argument ('tier node=@lab\\' where xschem prints 'tier node=VDD'): "
+                    "proposed Q-SCHEM-73 (the user); round 9 CORE has it ready behind "
+                    "schem::kSubstituteGeneratorTokens (lib/generator.hpp), and with it set the netlist files match "
+                    "the captures in a local sky130 replay. Since the round-9 integration a headless run with "
+                    "xschem-compat ON copies the generator stderr text to stderr as written, as xschem does")
 PENDING: dict[str, str] = {
     "SCHEM-NL-05": "top.spice: " + GENERATOR_REASON + " (proposed Q-SCHEM-73, the user); the two line-feed "
                    "differences of round 7 (the S text of test_carry_lookahead and the last device_model block) "
                    "follow the round-8 'Device models' and 'Subcircuit definitions' LF rules (replayed locally "
                    "with the sky130 set, top.spice first differs at the generators); " + DIAG_REASON,
-    "SCHEM-NL-21": "flat mode (CORE, netlister): since round 7 a quoted expression is one field and its tokens "
-                   "and the model name get no instance-path prefix, and the exit status matches; "
-                   "round 8 removes the blanks inside quoted and braced expressions with xschem-compat ON "
-                   "(nrd='0.29/WN'), suffixes the controlling sources of F and H lines and renames V(...) nodes; "
-                   "top-flat.spice (18069 lines) differs from xschem's, a 190-line uppercase netlist of the "
-                   "MIPS hierarchy made of '* NOCONN' and '*--------BEGIN_' lines (round 8); also "
-                   + GENERATOR_REASON,
     "SCHEM-NL-23": GENERATOR_REASON,
 }
 
@@ -1309,12 +1314,15 @@ def deviation_block(all_specs: list[Spec]) -> str:
 # SCHEM-PR-02 and SCHEM-PR-05 at the round-7 integration, with the Q-SCHEM-52 default search path;
 # PR-05 keeps its Q-SCHEM-30 decision for stdout.txt and stderr.txt; SCHEM-PR-04 (`@@P` pin net) and
 # SCHEM-SIM-03 (`xschem descend` 1/0, `xschem resolved_net`) in round 8; SCHEM-RT-05 (pin drawings of a
-# schematic used as a symbol) at the round-8 integration).
+# schematic used as a symbol) at the round-8 integration; SCHEM-NL-21 (flat netlist rooted at the subcircuit
+# named like the top, schematic-netlisting "Flat netlist" paragraph "Root of the flat netlist") at the round-9
+# integration: top-flat.spice, gain_stage-flat.spice, stdout.txt and the exit status match; its stderr.txt,
+# which also holds the unsubstituted generator stderr line of proposed Q-SCHEM-73, stays in REPLAYED_OPEN).
 REPLAYED: frozenset[str] = frozenset({
     "SCHEM-CMD-01", "SCHEM-CMD-02", "SCHEM-LVS-01",
     "SCHEM-NL-01", "SCHEM-NL-02", "SCHEM-NL-03", "SCHEM-NL-04", "SCHEM-NL-06", "SCHEM-NL-07", "SCHEM-NL-08",
     "SCHEM-NL-09", "SCHEM-NL-10", "SCHEM-NL-11", "SCHEM-NL-12", "SCHEM-NL-13", "SCHEM-NL-14", "SCHEM-NL-15",
-    "SCHEM-NL-16", "SCHEM-NL-17", "SCHEM-NL-18", "SCHEM-NL-19", "SCHEM-NL-20", "SCHEM-NL-22",
+    "SCHEM-NL-16", "SCHEM-NL-17", "SCHEM-NL-18", "SCHEM-NL-19", "SCHEM-NL-20", "SCHEM-NL-21", "SCHEM-NL-22",
     "SCHEM-PR-01", "SCHEM-PR-02", "SCHEM-PR-03", "SCHEM-PR-04", "SCHEM-PR-05",
     "SCHEM-RT-01", "SCHEM-RT-02", "SCHEM-RT-03", "SCHEM-RT-04", "SCHEM-RT-05", "SCHEM-RT-06", "SCHEM-RT-07", "SCHEM-RT-08",
     "SCHEM-SIM-01", "SCHEM-SIM-02", "SCHEM-SIM-03",

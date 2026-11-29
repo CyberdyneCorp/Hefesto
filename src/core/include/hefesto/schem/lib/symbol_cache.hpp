@@ -13,10 +13,12 @@
 #include <chrono>
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <map>
 #include <optional>
 #include <set>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -105,6 +107,13 @@ class SymbolCache {
 
   [[nodiscard]] std::size_t size() const noexcept { return symbols_.size(); }
 
+  /// Where the standard error text of a Tcl generator goes with
+  /// xschem-compat ON ("Symbol generators", paragraph "Standard error"): the
+  /// raw stderr channel of the front end, written as the generator wrote it.
+  /// Unset, the text is reported line by line as SCHEM-LIB-013 warnings, as
+  /// with xschem-compat OFF, so it is never dropped.
+  void set_generator_stderr(std::function<void(std::string_view)> write) { generator_stderr_ = std::move(write); }
+
  private:
   class SchematicLoad;
 
@@ -126,6 +135,7 @@ class SymbolCache {
                                            std::vector<std::string> args, const platform::Path& folder,
                                            const ResolveContext& context);
   void warn_once(const ResolveContext& context, const std::string& key, diag::Diagnostic diagnostic);
+  void report_generator_stderr(const std::string& reference, std::string_view text, const ResolveContext& context);
   /// SCHEM-LIB-005 and SCHEM-LIB-009 for the limits `report` reached while
   /// flattening `reference` (keyed by `file`, or by the reference of an
   /// embedded symbol).
@@ -159,6 +169,7 @@ class SymbolCache {
   FlattenLimits limits_;
   std::chrono::milliseconds generator_time_;  // the total of each clear() period
   std::chrono::milliseconds generator_left_;  // what the generators may still run
+  std::function<void(std::string_view)> generator_stderr_;  // set_generator_stderr()
 };
 
 }  // namespace hefesto::schem
