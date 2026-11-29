@@ -11,6 +11,7 @@
 //                    the body
 //   definitions.cpp  the list of subcircuit definitions, schematic
 //                    resolution, the `.subckt` header
+//   included.cpp     the port order of an included `.subckt` (`@pinlist`)
 //
 // Owner: NETLIST.
 
@@ -55,6 +56,7 @@ struct Placed {
   std::size_t index = 0;
   const InstanceRecord* record = nullptr;
   const Symbol* symbol = nullptr;
+  std::string reference;  // the reference `symbol` was looked up by (Q-SCHEM-73 prepared)
   std::string type;
   PropertyString instance{std::string{}};
   PropertyString symprops{std::string{}};
@@ -107,6 +109,14 @@ struct HeaderScan {
   std::string_view format;
 };
 
+/// The name without folder and extension (`libA/inv.sym` -> `inv`).
+[[nodiscard]] std::string cell_of(std::string_view reference);
+
+/// `spice_sym_def` with its tokens replaced: `@symname` by `name`, others by
+/// the template's values (kept as written when undefined); item 3 of
+/// "Subcircuit definitions".
+[[nodiscard]] std::string sym_def_text(const std::string& def, const std::string& name, const PropertyString& templ);
+
 /// "Device models": values collected once per key, written by bucket.
 class DeviceModels {
  public:
@@ -158,6 +168,12 @@ class NetlistRun {
   void instance_line(const Level& level, const Placed& instance);
   ElementText element(const Level& level, const Placed& instance);
   void collect_device_model(const Level& level, const Placed& instance);
+
+  // included.cpp ("Included subcircuit pin order")
+  std::optional<IncludedPorts> included_ports(const Level& level, const Placed& instance, const ElementContext& ctx);
+  std::optional<std::vector<std::string>> lookup_included(const std::string& text, const std::string& cell,
+                                                          const platform::Path& folder);
+  void included_failure(std::string stdout_line, std::string warning);
   std::string substitute_parents(std::string_view text, const Parents& parents);
   std::string attribute(const Placed& instance, std::string_view key) const;
   /// A `tcleval(...)` value evaluated for `instance` (others as they are);
@@ -228,6 +244,9 @@ class NetlistRun {
   std::map<std::pair<const Symbol*, std::string>, std::string> symnames_;
   std::map<platform::Path, std::unique_ptr<Document>> documents_;
   std::string topschname_;
+  // "Included subcircuit pin order": the ports found (nullopt: none) by
+  // (schematic folder, cell, definition text), so a file is read once a run
+  std::map<std::string, std::optional<std::vector<std::string>>> included_;
 
   // "Net driver check": the xschemrc settings that make its warnings errors
   bool open_net_is_error_ = false;

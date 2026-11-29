@@ -44,9 +44,6 @@ struct ExtraKeys {
   std::unordered_set<std::string_view> warned;
 };
 
-namespace {
-
-/// The name without folder and extension (`libA/inv.sym` -> `inv`).
 std::string cell_of(std::string_view reference) {
   const std::size_t slash = reference.rfind('/');
   if (slash != std::string_view::npos) {
@@ -55,6 +52,19 @@ std::string cell_of(std::string_view reference) {
   const std::size_t dot = reference.rfind('.');
   return std::string{dot == std::string_view::npos ? reference : reference.substr(0, dot)};
 }
+
+std::string sym_def_text(const std::string& def, const std::string& name, const PropertyString& templ) {
+  std::string text;
+  detail::scan_format(
+      def, false, [&](char c) { text += c; },
+      [&](char /*sigil*/, const std::string& key, std::string_view source) {
+        const auto value = key == "symname" ? std::optional<std::string>{name} : templ.get(key, ValueForm::decoded);
+        text += value ? *value : std::string{source};
+      });
+  return text;
+}
+
+namespace {
 
 std::string file_identity(const DefinitionEntry& entry) {
   const std::string file =
@@ -239,7 +249,7 @@ void NetlistRun::add_used(const Level& level) {
   const platform::Path folder = level.document->path.parent_path();
   for (const Placed& p : level.instances) {
     if (!p.symbol->placeholder && entry_keys_.insert({p.symbol, std::string{}}).second) {
-      entries_.push_back(DefinitionEntry{p.symbol, p.record->symbol, {}, {}, folder});
+      entries_.push_back(DefinitionEntry{p.symbol, p.reference, {}, {}, folder});
     }
   }
   for (const Placed& p : level.instances) {
@@ -309,19 +319,6 @@ std::string replace_all(std::string_view text, std::string_view what, std::strin
   }
   out.append(text.substr(at));
   return out;
-}
-
-/// `spice_sym_def` with its tokens replaced: `@symname` by the definition
-/// name, others by the template's values (kept as written when undefined).
-std::string sym_def_text(const std::string& def, const std::string& name, const PropertyString& templ) {
-  std::string text;
-  detail::scan_format(
-      def, false, [&](char c) { text += c; },
-      [&](char /*sigil*/, const std::string& key, std::string_view source) {
-        const auto value = key == "symname" ? std::optional<std::string>{name} : templ.get(key, ValueForm::decoded);
-        text += value ? *value : std::string{source};
-      });
-  return text;
 }
 
 }  // namespace

@@ -6,8 +6,10 @@
 //
 // Owner: NETLIST.
 
+#include <algorithm>
 #include <charconv>
 #include <initializer_list>
+#include <map>
 
 #include "format_scan.hpp"
 #include "hefesto/schem/net/bus.hpp"
@@ -106,11 +108,75 @@ class ElementBuilder {
     return std::nullopt;
   }
 
+  /// `@pinlist`: the pins in pin order, the first of each distinct name, or
+  /// in the port order of an included `.subckt` ("Included subcircuit pin
+  /// order").
   std::string pin_list() {
-    std::string out;
+    std::vector<std::size_t> listed;
+    std::vector<std::string> nets(ctx_.pins.size());
     for (std::size_t i = 0; i < ctx_.pins.size(); ++i) {
       if (!ctx_.pins[i].spice_ignore && first_of_name(i)) {
-        out += pin_entry(i);
+        listed.push_back(i);
+        nets[i] = pin_nets(i);
+      }
+    }
+    if (ctx_.included) {
+      if (auto ordered = included_order(*ctx_.included, listed, nets)) {
+        return *ordered;
+      }
+    }
+    std::string out;
+    for (const std::size_t i : listed) {
+      out += "?" + std::to_string(ctx_.pins[i].width) + " " + nets[i] + " ";
+    }
+    return out;
+  }
+
+  /// Step 3 of "Included subcircuit pin order": `?1 <net> ` for each port,
+  /// at most as many as the listed pins have bits, when each names a pin bit
+  /// (compared lower case); otherwise nullopt with the warning.
+  std::optional<std::string> included_order(const IncludedPorts& included, const std::vector<std::size_t>& listed,
+                                            const std::vector<std::string>& nets) {
+    std::map<std::string, std::string> bits;
+    std::size_t count = 0;
+    for (const std::size_t i : listed) {
+      const auto names = expand_bus(ctx_.pins[i].name, state_.bus_budget);
+      const auto pin_bits = split_nets(nets[i]);
+      count += names.size();
+      for (std::size_t k = 0; k < names.size() && k < pin_bits.size(); ++k) {
+        bits.emplace(lower(names[k]), pin_bits[k]);
+      }
+    }
+    std::string out;
+    for (std::size_t k = 0; k < included.ports.size() && k < count; ++k) {
+      const auto bit = bits.find(included.ports[k]);
+      if (bit == bits.end()) {
+        out_.diagnostics.push_back(diag::make(net_codes::kIncludedSubckt,
+                                              included.cell + ": symbol and .subckt pins do not match; symbol port "
+                                                              "order used"));
+        return std::nullopt;
+      }
+      out += "?1 " + bit->second + " ";
+    }
+    return out;
+  }
+
+  static std::vector<std::string> split_nets(std::string_view nets) {
+    std::vector<std::string> out;
+    std::size_t start = 0;
+    while (start <= nets.size()) {
+      const std::size_t comma = std::min(nets.find(',', start), nets.size());
+      out.emplace_back(nets.substr(start, comma - start));
+      start = comma + 1;
+    }
+    return out;
+  }
+
+  static std::string lower(std::string_view text) {
+    std::string out{text};
+    for (char& c : out) {
+      if (c >= 'A' && c <= 'Z') {
+        c = static_cast<char>(c - 'A' + 'a');
       }
     }
     return out;
@@ -127,12 +193,13 @@ class ElementBuilder {
 
   /// `?<w> <nets> ` for pin `i`.
   std::string pin_entry(std::size_t i) {
+    return "?" + std::to_string(ctx_.pins[i].width) + " " + pin_nets(i) + " ";
+  }
+
+  /// The comma-separated nets of pin `i`, or its `__UNCONNECTED_PIN__` names.
+  std::string pin_nets(std::size_t i) {
     const ElementPin& pin = ctx_.pins[i];
-    std::string nets = pin.net;
-    if (nets.empty()) {
-      nets = unconnected(i);
-    }
-    return "?" + std::to_string(pin.width) + " " + nets + " ";
+    return pin.net.empty() ? unconnected(i) : pin.net;
   }
 
   std::string unconnected(std::size_t i) {

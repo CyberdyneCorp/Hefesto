@@ -34,7 +34,7 @@ What exists today (2026-11-13, main at 3fff5567):
 - **Cross-sections (INSPECT, P2 part).** An axis-aligned cut line or plane: a 2D section panel of the stack along the line, in µm, and a clipping plane in the 3D view.
 - **Export (EXPORT).** `export3d` to glTF 2.0 (`.gltf` + `.bin`, `.glb`) through cgltf, added to the build with its notice, and binary STL (per layer or merged) by Hefesto's own writer; physical µm (J2); byte-identical on every platform.
 
-### P3: parasitic and field overlays (after M7)
+### P3: parasitic and field overlays (after M7; started 2026-11-28 at the user's request, with the `.ext` format on main)
 
 - **Overlays (OVERLAY).** Node capacitance color map, coupling markers with a threshold, resistance networks from `extresist-*`, current density from imported simulation results, with legends, units and ranges, values read from the extraction and simulation outputs and never recomputed; IR-drop and EM datasets come from `reliability-visualization`.
 

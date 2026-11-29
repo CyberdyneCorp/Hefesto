@@ -247,6 +247,16 @@ void print_driver_report(cmd::CommandContext& ctx, const NetlistResult& result) 
   if (!report.empty()) script.write_stderr(report);
 }
 
+// The lines xschem prints on stdout during a netlist run (with xschem-compat
+// ON, the `has_included_subcircuit: ...` line of schematic-netlisting
+// "Included subcircuit pin order") go to the process's stdout when no editor
+// is attached, through the raw channel of the front end.
+void print_netlister_stdout(cmd::CommandContext& ctx, const NetlistResult& result) {
+  const cmd::ScriptSession& script = ctx.session();
+  if (result.stdout_text.empty() || ctx.editor_attached() || !script.write_stdout) return;
+  script.write_stdout(result.stdout_text);
+}
+
 }  // namespace
 
 std::string evaluated_schematic_value(cmd::CommandContext& ctx, const Session& session, const platform::Path& folder,
@@ -309,6 +319,7 @@ cmd::CommandResult option_netlist(cmd::CommandContext& ctx, Session& session, st
     if (!written) return fail(written.error());
   }
   print_driver_report(ctx, result);
+  print_netlister_stdout(ctx, result);
   if (result.failed) return fail(kNetlistFailed, error_list(result.diagnostics));
   return cmd::CommandResult::success(to_file ? std::string{} : result.text);
 }
