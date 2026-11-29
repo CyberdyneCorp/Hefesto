@@ -1,0 +1,14 @@
+style irouter
+layer m2 32 64 256 1
+layer m1 64 32 256 1
+contact via metal1 metal2 1024
+%%
+paint metal1 0 0 4 4
+paint metal2 200 100 204 104
+paint fence -20 -20 30 30
+paint magnet 0 50 200 54
+paint rotate 80 -10 120 120
+start metal1 0 0
+start metal1 300 300
+dest metal2 200 100 204 104
+param verbosity 2

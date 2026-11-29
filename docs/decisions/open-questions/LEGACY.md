@@ -549,6 +549,47 @@ Each entry records a Magic behavior (at commit fc5daa9e) that looks accidental, 
 - Options: replicate (the last style of a name wins) | fix (the first wins, or a redefinition is reported)
 - Recommendation: replicate in both modes; a later redefinition overriding an earlier one is also the natural reading of a technology file. Implemented in `route::find_style` (searched from the back); test in `tests/unit/route/tech/reader_test.cpp`.
 
+### Q-LEGACY-110: Unexpanded subcells never reach the blockage planes
+- Kind: bug
+- Status: pending user decision (raised 2026-11-29 by the M10 plot/route round 2 MAZE workstream; implemented per the standing rule: magic-compat ON copies Magic, OFF does the intended thing)
+- Magic behavior: `mzPaintBlockType` skips a route type unless `DBTypePlaneMaskTbl[type]` shares a plane with it. For an unexpanded subcell the type is `TT_SUBCELL` (= `TT_MAXTYPES`), one entry past the end of the table; the capture build reads no plane there, so a subcell's bounding box is never painted into any blockage plane (neither blocked nor, for a destination subcell, same-node). LEG-MZ-14 routes straight through an opaque unexpanded subcell while the estimate plane still treats it as opaque.
+- Evidence: mzrouter/mzBlock.c:300-302, database/DBtcontact.c:50, database/database.h.in:148; tests/golden/LEGACY/cases/LEG-MZ-14/expected/r1.mag
+- Options: replicate | compat (ON as the capture; OFF a subcell interacts with every route type, as the SUBCELL spacing column intends) | fix (both modes as OFF)
+- Recommendation: compat. Branch point `route::maze::subcell_blocks_route_types`; tests in `tests/unit/route/maze/compat_test.cpp`.
+
+### Q-LEGACY-111: Destination contact walks crash Magic
+- Kind: bug
+- Status: pending user confirmation (raised 2026-11-29 by the M10 plot/route round 2 MAZE workstream; a crash, fixed in both modes)
+- Magic behavior: `mzCWalksFunc2(tile, cdarg)` is declared with two parameters but `DBSrPaintArea` calls it with three (tile, split info, data), so its data pointer is the split information (0) and the first contact walk it is asked to build dereferences a null pointer. It runs whenever an active contact fits over a destination tile (a destination larger than the contact, e.g. LEG-MZ-15: exit 139).
+- Evidence: mzrouter/mzBlock.c:1330-1470, database/DBtiles.c:606; related to Q-LEGACY-93 (the outer pass with the invalid argument, removed), this is the nested pass that does run
+- Options: fix (paint the walk the function builds, as the code intends) | fix (no contact walks)
+- Recommendation: fix in both modes by painting the contact walks (requirement "Destination areas" already describes them). Implemented in `route/maze/dest.cpp`; regression test `tests/unit/route/maze/golden_engine_test.cpp` (LEG-MZ-15).
+
+### Q-LEGACY-112: Endpoint expansion off adds no start term
+- Kind: bug
+- Status: pending user decision (raised 2026-11-29 by the M10 plot/route round 2 MAZE workstream; implemented per the standing rule)
+- Magic behavior: with `expandEndpoints` off, `MZAddStart` marks connected tiles with the "none" mark, which only re-marks tiles already marked by an earlier search, and only the "start" mark adds start terms; so no start term is ever added and the route fails (Magic's own TO-DO note at the call says the tiles under the point should still be added).
+- Evidence: mzrouter/mzMain.c:640-655, mzrouter/mzSubrs.c:418-452
+- Options: replicate | compat (ON no start term; OFF the tiles of connecting types under the start point are the start terms) | fix (both as OFF)
+- Recommendation: compat. Implemented in `route/maze/start.cpp`; tests in `tests/unit/route/maze/compat_test.cpp`.
+
+### Q-LEGACY-113: Connected-tile marks outlive the route
+- Kind: bug
+- Status: pending user confirmation (raised 2026-11-29 by the M10 plot/route round 2 MAZE workstream; fixed in both modes)
+- Magic behavior: `mzMarkConnectedTiles` marks layout tiles through their client field and `MZClean` never clears the tile marks (only the subcell marks), so a later route skips tiles an earlier route marked with the same mark until the tile is repainted.
+- Evidence: mzrouter/mzSubrs.c:418-430, mzrouter/mzMain.c:1257-1310
+- Options: replicate (persistent session state) | fix (marks live in the route call)
+- Recommendation: fix in both modes: the engine keeps no state between calls (requirement "Maze router engine interface"). Implemented in `route/maze/start.cpp`.
+
+### Q-LEGACY-114: Bounds increment below 1
+- Kind: resource limit
+- Status: approved 2026-11-29 (standing rule)
+- Magic behavior: a style bounds increment of 0 (or a negative value other than AUTOMATIC) makes every blockage generation paint an empty area, so the extenders' coverage loop and the search never end.
+- Evidence: mzrouter/mzBlock.c:700-740, mzrouter/mzXtndRght.c:105-160
+- Options: clamp the increment to at least 1 in both modes | reject the value
+- Recommendation: clamp to 1 in both modes.
+- Resolution: clamp — the engine uses max(bounds increment, 1) in both modes (standing rule for crafted-input resource limits, approved 2026-11-29).
+
 ### Q-LEGACY-120: `iroute` integer parameters that do not fit in an int
 - Kind: bug
 - Status: proposed 2026-11-29 (raised by the M10 plot/route round 2 IROUTE workstream; implemented as the fix in both modes, pending user confirmation)

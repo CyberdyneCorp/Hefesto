@@ -1,0 +1,10 @@
+style irouter
+layer m2 32 64 256 1
+layer m1 64 32 256 1
+contact via metal1 metal2 1024
+%%
+paint metal1 0 0 4 4
+paint metal1 2 2 40 40
+start metal1 0 0
+dest metal1 2 2 40 40
+param expand 1
