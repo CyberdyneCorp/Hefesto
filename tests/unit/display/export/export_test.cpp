@@ -136,9 +136,10 @@ Png decode(const std::string& bytes) {
   }
   const std::size_t stride = 1 + png.width * static_cast<std::size_t>(png.channels);
   std::vector<unsigned char> raw(stride * png.height);
-  uLongf raw_size = static_cast<uLongf>(raw.size());
+  uLongf raw_size = raw.size();  // uLong is std::size_t on the 64-bit Unix targets
+  const uLong idat_size = idat.size();
   REQUIRE(uncompress(raw.data(), &raw_size, reinterpret_cast<const Bytef*>(idat.data()),  // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast)
-                     static_cast<uLong>(idat.size())) == Z_OK);
+                     idat_size) == Z_OK);
   REQUIRE(raw_size == raw.size());
   for (std::size_t y = 0; y < png.height; ++y) {
     png.filters.push_back(raw[y * stride]);
