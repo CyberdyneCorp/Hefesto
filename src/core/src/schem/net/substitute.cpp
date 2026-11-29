@@ -190,6 +190,11 @@ std::string substitute_from_parents(std::string_view text, std::span<const Prope
   return value;
 }
 
+std::string instance_lookup_reference(const InstanceRecord& instance, bool substitute) {
+  if (!substitute) return instance.symbol;
+  return symbol_lookup_reference(instance.symbol, PropertyString{instance.props}, true);
+}
+
 std::string symbol_lookup_reference(std::string_view reference, const PropertySource& instance, bool substitute) {
   if (!substitute || !is_generator(reference) || !has_sigil(reference)) {
     return std::string{reference};

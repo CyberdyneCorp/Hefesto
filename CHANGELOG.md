@@ -306,7 +306,11 @@ release notices.
   prints xschem's `has_included_subcircuit` line; `schematic simulate`,
   `annotate` and `probe` name M9 in their error. Schematic tab: redrawn board,
   white dashed selection mark, key sheet on the schematic table, placeholder
-  for missing symbols.
+  for missing symbols. With xschem-compat ON the flat netlist holds only its
+  first comment line, the root body and `.end`; generator stderr warnings
+  skip empty lines and stop at 1,000 per run; `xschem search` selects and
+  highlights through `schematic select` (new `select box`) and `schematic
+  hilight` (new `hilight wire`).
 
 ### Changed
 

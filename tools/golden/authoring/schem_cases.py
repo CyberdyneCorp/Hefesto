@@ -1181,7 +1181,7 @@ DIAG_REASON = ("its diagnostics differ in text from xschem's (Hefesto's coded SC
                "'Malformed input' unit tests")
 DIAG_CASES = ("SCHEM-NL-02", "SCHEM-NL-03", "SCHEM-NL-06", "SCHEM-NL-09", "SCHEM-NL-10", "SCHEM-NL-11",
               "SCHEM-NL-12", "SCHEM-NL-13", "SCHEM-NL-14", "SCHEM-NL-16", "SCHEM-NL-18", "SCHEM-NL-20",
-              "SCHEM-NL-21", "SCHEM-NL-22", "SCHEM-RT-02", "SCHEM-RT-06", "SCHEM-SIM-03")
+              "SCHEM-NL-22", "SCHEM-RT-02", "SCHEM-RT-06", "SCHEM-SIM-03")
 
 # Approved decisions that keep a case from matching xschem: case id -> (decisions, outputs that differ,
 # reason). The entry stays after the case is replayed; it then keeps only the decided outputs and what
@@ -1229,6 +1229,15 @@ REPLAYED_OPEN: dict[str, tuple[str, list[str], str]] = {
                     "print that line on stdout with xschem-compat ON, but the netlister does not open the "
                     "spice_sym_def .include file yet, so no line is printed (CORE), and Hefesto resolves x.spice "
                     "against the schematic's folder (/work/input/x.spice), proposed Q-SCHEM-74 (the user)"),
+    # M8 round 9 fix pass: the first differing stderr line is the raw generator text 'tier node=@lab\'
+    # (unsubstituted argument), not a coded diagnostic, so approved Q-SCHEM-60 alone does not cover
+    # stderr.txt; NL-21 leaves DIAG_CASES until Q-SCHEM-73 is decided.
+    "SCHEM-NL-21": ("M8", ["stderr.txt"],
+                    "stderr.txt holds Hefesto's coded SCHEM-* warnings (approved Q-SCHEM-60) and the generator "
+                    "stderr line 'tier node=@lab\\' where xschem prints 'tier node=VDD': the generator argument is "
+                    "not substituted, proposed Q-SCHEM-73 (the user); the netlist files, stdout.txt and the exit "
+                    "status match through the flat root of proposed SR9-1 (schematic-netlisting 'Flat netlist', "
+                    "paragraph 'Root of the flat netlist'; the user)"),
     "SCHEM-LVS-01": ("M9", ["layout.spice", "lvs.out", "stdout.txt", "stderr.txt"],
                      LATER["SCHEM-LVS-01"][1] + "; stdout.txt holds netgen's comparison report"),
 }
@@ -1308,7 +1317,7 @@ def deviation_block(all_specs: list[Spec]) -> str:
 # schematic used as a symbol) at the round-8 integration; SCHEM-NL-21 (flat netlist rooted at the subcircuit
 # named like the top, schematic-netlisting "Flat netlist" paragraph "Root of the flat netlist") at the round-9
 # integration: top-flat.spice, gain_stage-flat.spice, stdout.txt and the exit status match; its stderr.txt,
-# which also holds the generator stderr lines, is covered by Q-SCHEM-60 through DIAG_CASES).
+# which also holds the unsubstituted generator stderr line of proposed Q-SCHEM-73, stays in REPLAYED_OPEN).
 REPLAYED: frozenset[str] = frozenset({
     "SCHEM-CMD-01", "SCHEM-CMD-02", "SCHEM-LVS-01",
     "SCHEM-NL-01", "SCHEM-NL-02", "SCHEM-NL-03", "SCHEM-NL-04", "SCHEM-NL-06", "SCHEM-NL-07", "SCHEM-NL-08",

@@ -27,7 +27,9 @@
 #include <vector>
 
 #include "hefesto/diag/diagnostic.hpp"
+#include "hefesto/schem/file/document.hpp"
 #include "hefesto/schem/file/properties.hpp"
+#include "hefesto/schem/lib/generator.hpp"
 #include "hefesto/schem/net/bus.hpp"
 #include "hefesto/schem/tcl/tcl_bridge.hpp"
 
@@ -175,6 +177,15 @@ struct ElementText {
 /// Otherwise, and for any other reference, `reference` as written.
 [[nodiscard]] std::string symbol_lookup_reference(std::string_view reference, const PropertySource& instance,
                                                   bool substitute);
+
+/// The reference the symbol of `instance` is looked up by, used at every
+/// per-instance resolve site (netlister, canvas, SVG export, `xschem`
+/// commands, editing) so that all of them agree: symbol_lookup_reference
+/// with the instance's own properties. `substitute` defaults to
+/// kSubstituteGeneratorTokens (Q-SCHEM-73, proposed: false keeps approved
+/// Q-SCHEM-54 and returns `instance.symbol` as written).
+[[nodiscard]] std::string instance_lookup_reference(const InstanceRecord& instance,
+                                                    bool substitute = kSubstituteGeneratorTokens);
 
 /// `@symname` of a symbol reference: without directory and extension, each
 /// run of space, `.`, `(`, `)` and `,` replaced by `_`, a trailing `_`

@@ -11,19 +11,22 @@
 // body. Substitution stops at kMaxFlatDepth levels and after kMaxFlatBytes
 // bytes of output (Q-SCHEM-42, both modes) with warning SCHEM-NET-017; the
 // instances not substituted are kept as their X lines and every other line
-// is still written, so the netlist keeps its `.ends`, `.GLOBAL` and `.end`.
+// is still written, so the netlist keeps its `.ends`, `.GLOBAL` (OFF) and
+// `.end`.
 // In a substituted body, the expression fields (`value=`, `r=`, ...) take
 // the parameter values token by token and rename the nodes of their
 // `V(...)`, as `.save`/`.print`/`.probe` lines do ("Fields of a substituted
 // device line"). With xschem-compat ON the spaces inside `'...'` and
 // `{...}` spans are removed first, as xschem does (standing rule, M8 round 8),
-// and a subcircuit named like the top cell replaces the top level's lines
-// (standing rule, M8 round 9).
+// and only the root is written: a subcircuit named like the top cell
+// replaces the top level's body, and the lines outside the top (header
+// code, `.GLOBAL`, closing user code) are dropped (standing rule, SR9-1).
 //
 // Owner: NETLIST.
 
 #include <algorithm>
 #include <array>
+#include <iterator>
 #include <map>
 #include <optional>
 #include <set>
@@ -550,24 +553,39 @@ class Flattener {
   bool depth_warned_ = false;
 };
 
-/// The lines flattened from the top. With xschem-compat ON, when the
-/// netlist defines a subcircuit with the top cell's name (sky130
-/// `sky130_tests/top.sch`, which reaches `mips_cpu/top.sym` through
-/// `mips_cpu/tb.sch`), that subcircuit's body takes the place of the top
-/// level's own lines, as xschem's flat netlist shows (SCHEM-NL-21
-/// `top-flat.spice`: the MIPS hierarchy only; standing rule, M8 round 9).
-/// OFF flattens the top level as written.
+/// The lines flattened from the top ("Root of the flat netlist", SR9-1).
+/// OFF flattens the hierarchical netlist's top part as written. With
+/// xschem-compat ON only the root is written, as xschem's flat netlist
+/// shows: the first comment line, the root body and `.end`; the header
+/// code, the commented top line and `**.ends`, the `.GLOBAL` lines and the
+/// closing user-code block are dropped (an LVS top's real `.subckt` and
+/// `.ends` lines are kept). The root body is that of the
+/// subcircuit named like the top cell when the netlist defines one (sky130
+/// `sky130_tests/top.sch` reaches `mips_cpu/top.sym`, SCHEM-NL-21
+/// `top-flat.spice`), else the top level's own body.
 std::vector<ProcessedLine> top_lines(const NetlistSplitter& split, bool xschem_compat) {
-  const auto shadow = split.definitions.find(split.top_cell);
-  if (!xschem_compat || split.top_cell.empty() || shadow == split.definitions.end() ||
-      split.top_end <= split.top_header) {
+  if (!xschem_compat || split.top_end <= split.top_header) {
     return split.top;
   }
-  const auto header = split.top.begin() + static_cast<std::ptrdiff_t>(split.top_header) + 1;
-  const auto end = split.top.begin() + static_cast<std::ptrdiff_t>(split.top_end);
-  std::vector<ProcessedLine> out{split.top.begin(), header};
-  out.insert(out.end(), shadow->second.body.begin(), shadow->second.body.end());
-  out.insert(out.end(), end, split.top.end());
+  const auto begin = split.top.begin();
+  std::vector<ProcessedLine> out;
+  if (split.top_header > 0) {
+    out.push_back(split.top.front());
+  }
+  const auto keep_real = [&out](const ProcessedLine& line) {
+    if (!line.text.starts_with("**")) out.push_back(line);
+  };
+  keep_real(split.top[split.top_header]);
+  const auto shadow = split.definitions.find(split.top_cell);
+  if (!split.top_cell.empty() && shadow != split.definitions.end()) {
+    out.insert(out.end(), shadow->second.body.begin(), shadow->second.body.end());
+  } else {
+    out.insert(out.end(), begin + static_cast<std::ptrdiff_t>(split.top_header) + 1,
+               begin + static_cast<std::ptrdiff_t>(split.top_end));
+  }
+  keep_real(split.top[split.top_end]);
+  std::copy_if(begin + static_cast<std::ptrdiff_t>(split.top_end) + 1, split.top.end(), std::back_inserter(out),
+               [](const ProcessedLine& line) { return iequals(first_field(line.text), ".end"); });
   return out;
 }
 

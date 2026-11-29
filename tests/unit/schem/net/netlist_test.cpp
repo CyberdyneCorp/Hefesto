@@ -795,10 +795,11 @@ TEST_CASE("Parameter substituted inside a value expression", "[cap:schematic-net
   for (const bool on : {true, false}) {
     INFO("xschem-compat " << on);
     const auto flat = schem::flatten_netlist(lines, {}, on).lines;
-    REQUIRE(flat.size() == 6);
-    CHECK(flat[1].text == "R1_x1 a b r='5k*2'");
-    CHECK(flat[2].text == "C1_x1 a b 1p m='2*RV'");
-    CHECK(flat[3].text == "B1_x1 a b v='V(a,x1_n)*5k' RVX=1");
+    const std::size_t top = on ? 0 : 1;  // ON writes no `**.subckt` line (SR9-1)
+    REQUIRE(flat.size() == 4 + 2 * top);
+    CHECK(flat[top].text == "R1_x1 a b r='5k*2'");
+    CHECK(flat[top + 1].text == "C1_x1 a b 1p m='2*RV'");
+    CHECK(flat[top + 2].text == "B1_x1 a b v='V(a,x1_n)*5k' RVX=1");
   }
 }
 
@@ -837,8 +838,9 @@ TEST_CASE("flat netlist: unclosed V( openings are linear", "[cap:schematic-netli
     const auto start = std::chrono::steady_clock::now();
     const auto flat = schem::flatten_netlist(lines, {}, on).lines;
     CHECK(std::chrono::steady_clock::now() - start < std::chrono::seconds{10});
-    REQUIRE(flat.size() == 5);
-    CHECK(flat[2].text == ".save v(x1_n) " + tail);
+    const std::size_t top = on ? 0 : 1;  // ON writes no `**.subckt` line (SR9-1)
+    REQUIRE(flat.size() == 3 + 2 * top);
+    CHECK(flat[top + 1].text == ".save v(x1_n) " + tail);
   }
 }
 
@@ -855,8 +857,8 @@ TEST_CASE("flat netlist: spaces inside quoted expressions", "[cap:schematic-netl
                                                 {".ends", false},
                                                 {".end", false}};
   const auto on = schem::flatten_netlist(lines, {}, true).lines;
-  REQUIRE(on.size() == 4);
-  CHECK(on[1].text == "XM1_x6 Z A nfet nrd='0.29/W_N' pd={2*W_N} f=\"a b\"");
+  REQUIRE(on.size() == 2);  // no `**.subckt`/`**.ends` with ON (SR9-1)
+  CHECK(on[0].text == "XM1_x6 Z A nfet nrd='0.29/W_N' pd={2*W_N} f=\"a b\"");
   const auto off = schem::flatten_netlist(lines, {}, false).lines;
   REQUIRE(off.size() == 4);
   CHECK(off[1].text == "XM1_x6 Z A nfet nrd='0.29 / W_N ' pd={2 * W_N} f=\"a b\"");
@@ -868,7 +870,9 @@ TEST_CASE("flat netlist: spaces inside quoted expressions", "[cap:schematic-netl
 // that subcircuit flattened as the top (the MIPS hierarchy, no device of
 // top.sch), which xschem-compat ON copies (standing rule); OFF flattens the
 // top level as written. Hefesto wrote the top level's devices
-// (`vd1_x1 x1_d1v8 x1_net1 0`) in both modes.
+// (`vd1_x1 x1_d1v8 x1_net1 0`) in both modes. ON writes only the first
+// comment line, the root body and `.end` (SR9-1, M8 round 9 fix pass: it
+// kept the commented top line, `**.ends` and `.GLOBAL`).
 TEST_CASE("flat netlist: a subcircuit named like the top cell", "[cap:schematic-netlisting][req:Flat netlist]") {
   const std::vector<schem::ProcessedLine> lines{{"** sch_path: /p/top.sch", false},
                                                 {"**.subckt top", false},
@@ -894,12 +898,96 @@ TEST_CASE("flat netlist: a subcircuit named like the top cell", "[cap:schematic-
     return out;
   };
   CHECK(texts(schem::flatten_netlist(lines, {}, true)) ==
-        std::vector<std::string>{"** sch_path: /p/top.sch", "**.subckt top", "*.ipin CLK", "C1_xmips_inst CLK RESET 1f",
-                                 "**.ends", ".GLOBAL GND", ".end"});
+        std::vector<std::string>{"** sch_path: /p/top.sch", "*.ipin CLK", "C1_xmips_inst CLK RESET 1f", ".end"});
   CHECK(texts(schem::flatten_netlist(lines, {}, false)) ==
         std::vector<std::string>{"** sch_path: /p/top.sch", "**.subckt top", "Vd1 a 0 0", "*.ipin CLK",
                                  "C1_x16_x1_xmips_inst x16_CLK x16_RESET 1f", "R1_x16 x16_CLK 0 1k", "**.ends",
                                  ".GLOBAL GND", ".end"});
+}
+
+namespace {
+
+/// `/w/a/top.sch` (resistor `R1` between `IN` and `0`, instance `x1` of
+/// `/w/b/top.sym` with its pin `P` on `IN`) and `/w/b/top.sch` (resistor
+/// `R2` between its port `P` and `0`), netlisted flat.
+schem::NetlistResult same_named_root(bool xschem_compat) {
+  MemoryProject p;
+  const auto write = [&](const char* path, const std::string& text) { REQUIRE(p.fs.write_atomic(Path{path}, text)); };
+  write("/w/b/top.sym", symbol("type=subcircuit\nformat=\"@name @pinlist @symname\"\ntemplate=\"name=x1\"", {"P"}));
+  write("/w/b/top.sch", std::string{kHeader} +
+                            "C {iopin.sym} 0 20 0 0 {name=p1 lab=P}\nC {res.sym} 0 50 0 0 {name=R2 value=2k}\n"
+                            "C {lab_pin.sym} 0 80 0 0 {name=l1 lab=0}\n");
+  write("/w/a/top.sch", std::string{kHeader} +
+                            "C {lab_pin.sym} 0 20 0 0 {name=l1 lab=IN}\nC {res.sym} 0 50 0 0 {name=R1 value=1k}\n"
+                            "C {lab_pin.sym} 0 80 0 0 {name=l2 lab=0}\nC {/w/b/top.sym} 240 0 0 0 {name=x1}\n"
+                            "C {lab_pin.sym} 200 0 0 0 {name=l3 lab=IN}\n");
+  schem::NetlistOptions options;
+  options.hierarchy = schem::Hierarchy::flat;
+  return run(p.fs, Path{"/w/a/top.sch"}, {Path{"/w/a"}}, options, xschem_compat);
+}
+
+std::size_t device_lines(const std::string& text) {
+  std::size_t n = 0;
+  for (std::size_t at = 0; at < text.size();) {
+    const std::size_t lf = std::min(text.find('\n', at), text.size());
+    const char c = text[at];
+    if (at < lf && c != '*' && c != '.' && c != '+') ++n;
+    at = lf + 1;
+  }
+  return n;
+}
+
+}  // namespace
+
+// SR9-1 (standing rule, proposed 2026-11-28): with xschem-compat ON a
+// subcircuit named like the top schematic is the root of the flat netlist.
+TEST_CASE("Subcircuit named like the top becomes the root", "[cap:schematic-netlisting][req:Flat netlist]") {
+  const auto r = same_named_root(true);
+  INFO(r.text);
+  CHECK(r.text.find("\nR2 P 0 2k") != std::string::npos);
+  CHECK(device_lines(r.text) == 1);
+  CHECK(r.text.find("R1") == std::string::npos);
+  CHECK(r.text.find("R2_x1") == std::string::npos);
+  CHECK(r.text.ends_with(".end\n"));
+}
+
+TEST_CASE("Subcircuit named like the top with xschem-compat OFF", "[cap:schematic-netlisting][req:Flat netlist]") {
+  const auto r = same_named_root(false);
+  INFO(r.text);
+  CHECK(r.text.find("\nR1 IN 0 1k") != std::string::npos);
+  CHECK(r.text.find("\nR2_x1 IN 0 2k") != std::string::npos);
+}
+
+// SR9-1, M8 round 9 fix pass: with xschem-compat ON the flat netlist kept
+// the header code, the `.GLOBAL` lines and the closing user-code block.
+TEST_CASE("Flat netlist keeps only the root body", "[cap:schematic-netlisting][req:Flat netlist]") {
+  MemoryProject p;
+  p.put("diode.sym", symbol("type=diode\nformat=\"@name @pinlist dmod\"\ntemplate=\"name=D1\"\n"
+                            "device_model=\".model dmod d\"",
+                            {"p", "m"}));
+  p.put("t.sch", std::string{kHeader} +
+                     "C {code.sym} 400 0 0 0 {name=s1 place=header value=\".option scale=1e-6\"}\n"
+                     "C {code.sym} 400 200 0 0 {name=s2 place=end value=\".save all\"}\n"
+                     "C {vdd.sym} 0 20 0 0 {name=l1 lab=VDD}\nC {res.sym} 0 50 0 0 {name=R1 value=1k}\n"
+                     "C {lab_pin.sym} 0 80 0 0 {name=l2 lab=0}\n"
+                     "C {diode.sym} 240 0 0 0 {name=D1}\nC {lab_pin.sym} 200 0 0 0 {name=l3 lab=0}\n"
+                     "C {lab_pin.sym} 200 20 0 0 {name=l4 lab=0}\n");
+  schem::NetlistOptions options;
+  options.hierarchy = schem::Hierarchy::flat;
+  const std::vector<std::string> outside{".option scale=1e-6", ".GLOBAL VDD", ".save all", ".model dmod d"};
+  const auto on = p.netlist("t.sch", options, true);
+  INFO(on.text);
+  CHECK(on.text.find("\nR1 VDD 0 1k") != std::string::npos);
+  CHECK(on.text.ends_with("\n.end\n"));
+  for (const std::string& line : outside) {
+    CHECK(on.text.find(line) == std::string::npos);
+  }
+  const auto off = p.netlist("t.sch", options, false);
+  INFO(off.text);
+  CHECK(off.text.find("\nR1 VDD 0 1k") != std::string::npos);
+  for (const std::string& line : outside) {
+    CHECK(off.text.find(line) != std::string::npos);
+  }
 }
 
 TEST_CASE("flat netlist: a subcircuit that places itself stops at kMaxFlatDepth",
@@ -1120,7 +1208,7 @@ TEST_CASE("Flat netlist larger than 256 MiB", "[cap:schematic-netlisting][req:Fl
     CHECK(r.text.size() > kLimit / 4);
     CHECK(r.text.find("\nR0_x1_x0_x0_x0_x0_x0_x0_x0_x0 ") != std::string::npos);
     CHECK(r.text.find("\nx9_x1 c1\n") != std::string::npos);  // a level-1 instance not substituted
-    CHECK(r.text.find("\n**.ends\n") != std::string::npos);
+    CHECK((r.text.find("\n**.ends\n") != std::string::npos) == !on);  // ON writes the root only (SR9-1)
     CHECK(r.text.ends_with("\n.end\n"));
     CHECK(elapsed < std::chrono::seconds{20});
   }
@@ -1343,12 +1431,12 @@ namespace {
 /// Two instances of the generator reference `res.tcl(@value)` (value 100 and
 /// 0.1), netlisted with NetlistEnvironment::substitute_generator_tokens set
 /// to `substitute`. The generator writes its first argument, `@` as `AT`,
-/// into the format.
+/// into the format, followed by `@symname`.
 schem::NetlistResult generator_tokens_run(bool substitute, bool xschem_compat) {
   MemoryProject p;
   p.put("res.tcl", "puts {v {xschem version=3.4.8RC file_version=1.2}}\n"
                    "set a [string map {@ AT} [lindex $argv 0]]\n"
-                   "puts \"K {type=resistor format=\\\"@name @pinlist arg_$a\\\" template=\\\"name=R1\\\"}\"\n"
+                   "puts \"K {type=resistor format=\\\"@name @pinlist arg_$a @symname\\\" template=\\\"name=R1\\\"}\"\n"
                    "puts {B 5 -2.5 -32.5 2.5 -27.5 {name=P dir=inout}}\n"
                    "puts {B 5 -2.5 27.5 2.5 32.5 {name=M dir=inout}}\n");
   p.put("t.sch", std::string{kHeader} +
@@ -1375,19 +1463,22 @@ TEST_CASE("generator references are not substituted by default", "[cap:schematic
   for (const bool mode : {true, false}) {
     INFO("xschem-compat " << mode);
     const auto r = generator_tokens_run(schem::kSubstituteGeneratorTokens, mode);
-    CHECK(r.text.find("\nR2 a b arg_ATvalue\n") != std::string::npos);
-    CHECK(r.text.find("\nR3 a c arg_ATvalue\n") != std::string::npos);
+    CHECK(r.text.find("\nR2 a b arg_ATvalue ") != std::string::npos);
+    CHECK(r.text.find("\nR3 a c arg_ATvalue ") != std::string::npos);
   }
 }
 
 // Q-SCHEM-73 option (a), ready to flip: each instance runs the generator
-// with its own value (cached per substituted reference), both modes.
-TEST_CASE("Q-SCHEM-73 proposed: generator references with the instance tokens", "[cap:schematic-netlisting][Q-SCHEM-73]") {
+// with its own value (cached per substituted reference), both modes, and
+// `@symname` is formed from the substituted reference (M8 round 9 fix pass:
+// it was formed from the reference as written, `res_tcl_@value`).
+TEST_CASE("Q-SCHEM-73 proposed: generator references with the instance tokens",
+          "[cap:schematic-netlisting][req:Format string substitution][Q-SCHEM-73]") {
   for (const bool mode : {true, false}) {
     INFO("xschem-compat " << mode);
     const auto r = generator_tokens_run(true, mode);
     INFO(r.text);
-    CHECK(r.text.find("\nR2 a b arg_100\n") != std::string::npos);
-    CHECK(r.text.find("\nR3 a c arg_0.1\n") != std::string::npos);
+    CHECK(r.text.find("\nR2 a b arg_100 res_tcl_100\n") != std::string::npos);
+    CHECK(r.text.find("\nR3 a c arg_0.1 res_tcl_0_1\n") != std::string::npos);
   }
 }

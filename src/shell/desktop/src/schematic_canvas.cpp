@@ -16,6 +16,7 @@
 #include "hefesto/schem/file/properties.hpp"
 #include "hefesto/schem/file/transform.hpp"
 #include "hefesto/schem/lib/symbol_cache.hpp"
+#include "hefesto/schem/net/substitute.hpp"
 
 namespace hefesto::shell {
 
@@ -222,7 +223,7 @@ SymbolLookup session_symbol_lookup(schem::Session& session, const schem::Documen
     if (session.files == nullptr) return session.symbols.placeholder();
     const bool compat = session.compat == nullptr || session.compat->xschem_compat;
     const schem::ResolveContext context{session.search_path, *session.files, warnings, compat};
-    return session.symbols.resolve(schem::Reference{instance.symbol}, document, context);
+    return session.symbols.resolve(schem::Reference{schem::instance_lookup_reference(instance)}, document, context);
   };
 }
 

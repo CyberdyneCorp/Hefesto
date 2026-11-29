@@ -65,6 +65,14 @@ inline constexpr std::chrono::milliseconds kGeneratorTimeLimit = kXschemrcTimeLi
 /// Both modes of `xschem-compat` (M8-D5, approved 2026-11-23).
 inline constexpr std::chrono::milliseconds kGeneratorTotalTimeLimit{60'000};
 
+/// The most standard-error lines of one generator run reported as
+/// SCHEM-LIB-013 warnings (xschem-compat OFF, or ON with no raw channel);
+/// the rest are counted in one further warning `<n> more lines not shown`.
+/// Both modes (crafted-input limit, standing rule of 2026-11-25; M8 round 9
+/// fix pass): without it a run could turn up to 256 MiB of `x\n` into about
+/// 134 million diagnostics.
+inline constexpr std::size_t kMaxGeneratorStderrLines = 1000;
+
 /// The largest generator file read, to check its first line or to run it
 /// (the bound of a flattened symbol, Q-SCHEM-40); a larger one is not a Tcl
 /// generator, or fails with SCHEM-LIB-012 (M8-D6, approved 2026-11-23).

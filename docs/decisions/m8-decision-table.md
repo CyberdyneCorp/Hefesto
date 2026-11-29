@@ -362,6 +362,11 @@ Drafted by the spec team in M8 round 9 (DECIDE). None of these IDs is cited by a
 
 Limits added by DECIDE in round 9 under the standing rule of 2026-11-25: none (SR9-2 reuses the approved 268,435,456-byte generator output bound of Q-SCHEM-43).
 
+**Standing rule of 2026-11-25 (input limits), round-9 fix pass (2026-11-29).** One limit added, approved in both modes with the recommended value and reported to the user: the **generator standard-error warnings** (SYMLIB/CORE): where a generator's standard error is reported as `SCHEM-LIB-013` warnings (`xschem-compat` OFF, or ON with no raw channel, SR9-3), at most 1,000 lines of one run (`kMaxGeneratorStderrLines`) are reported, and the rest are counted in one further warning `Symbol <reference>: generator stderr: <n> more lines not shown`. Before it, a run that printed 256 MiB of `x\n` within its 10 s gave about 134 million diagnostics (tens of GB). The ON raw copy keeps nothing and is not limited, as xschem's (`schematic-symbols-and-libraries` "Symbol generators", paragraph "Standard error", scenario "Generator stderr warnings are limited per run"; test of the same name in `generator_test.cpp`, both modes).
+
+**Round-9 fix pass, reported under the standing rule** (proposed, awaiting the user; implemented as stated):
+- **SR9-11 `xschem search` through `schematic` commands** (CMD, EDIT): `xschem search` with `<select>` 1 or -1 now changes the selection only through `schematic select <kind> <ids> [-remove]`, and with 0 highlights through `schematic hilight instance <name>` and the new form `schematic hilight wire <index>...` (the nets of those wires, without touching the selection), so the change is dispatched and logged like any other command; before, it edited the selection directly and swapped it around `hilight selection`. For the matched boxes `schematic select` gained the form `select box <index>...`. An instance is addressed by its name, so a matched instance with no name, or whose name an earlier instance also carries, is left out (xschem selects it). Recommended: accept; alternative: an index form of `schematic select instance` so that every match is reachable (a new syntax to specify).
+
 ## Prepared amendments (apply on approval, not in force)
 
 Ready-to-flip spec text for the proposed Q-SCHEM-73 and -74, written in M8 round 9 (DECIDE). Nothing below is in the specs: no requirement cites these IDs, so `check_milestone_readiness.py --milestone M8` stays green. On approval, DECIDE (or integration) replaces the named text, sets the entry's `Status:` and `Resolution:` lines in `SCHEM.md`, moves the row to a "Decisions of <date>" section, and CORE/GOLDEN implement as listed.
@@ -387,7 +392,7 @@ Ready-to-flip spec text for the proposed Q-SCHEM-73 and -74, written in M8 round
 
    and append to its `- Status:` line: `; amended <date> by Q-SCHEM-73`.
 
-4. Implementation on approval (CORE): substitution before the generator lookup and a cache keyed by the substituted reference; regression test `[cap:schematic-symbols-and-libraries][req:Symbol generators]` "Generator arguments are substituted per instance" (both modes in one test, since they agree); the existing test of "Generator arguments are not substituted" is replaced. GOLDEN: SCHEM-NL-23 and NL-05 replay on the CI PDK leg and leave `schem_cases.PENDING` if they match.
+4. Implementation on approval (CORE): substitution before the generator lookup and a cache keyed by the substituted reference. Since the round-9 fix pass every per-instance resolve site looks the symbol up through `schem::instance_lookup_reference` (`net/substitute.hpp`): the netlister (`level.cpp`, which also takes `@symname`/`@symref` and the definition entry from the looked-up reference), the editor (`edit/context.cpp`, `edit/symbol_ops.cpp`), SVG export (`cmd/export.cpp`), `xschem translate` and `xschem search` (`cmd/xschem_command.cpp`), and the Schematic tab (`schematic_canvas.cpp`, and the worker cache of `schematic_symbols.cpp`, keyed by the looked-up reference). The flip is therefore `kSubstituteGeneratorTokens = true` (lib/generator.hpp) plus the spec text above, the test changes below and the sky130 digest rows CI gives; resolve sites with no instance (`schematic place`, `getprop symbol`, `schematic setprop symbol`, the netlist top) keep the reference as given; regression test `[cap:schematic-symbols-and-libraries][req:Symbol generators]` "Generator arguments are substituted per instance" (both modes in one test, since they agree); the existing test of "Generator arguments are not substituted" is replaced. GOLDEN: SCHEM-NL-23 and NL-05 replay on the CI PDK leg and leave `schem_cases.PENDING` if they match.
 
 ### Q-SCHEM-74 (option (a)): folder named in the SCHEM-NL-14 line
 
@@ -397,4 +402,24 @@ Ready-to-flip spec text for the proposed Q-SCHEM-73 and -74, written in M8 round
 
 2. `docs/decisions/open-questions/SCHEM.md`, Q-SCHEM-74: `- Status: approved <date> (...)` and `- Resolution: other: (a): the included file name resolves against the containing schematic's folder in both modes; SCHEM-NL-14 stdout.txt is an approved deviation limited to the folder of the has_included_subcircuit line. Approved by the user <date> with the recommended option. Spec: schematic-netlisting "Subcircuit definitions" (paragraph "Included subcircuit pin order", item 4).`
 
-3. Implementation on approval: GOLDEN records the SCHEM-NL-14 `stdout.txt` deviation (`tests/golden/deviations.toml` SCHEM block, `schem_cases.DECIDED`, limited to the folder); CORE prints the line of item 4 as already specified. No behaviour test beyond "Included subcircuit file missing", which the current text already requires.
+3. Implementation on approval: GOLDEN records the SCHEM-NL-14 `stdout.txt` deviation (`tests/golden/deviations.toml` SCHEM block, `schem_cases.DECIDED`, limited to the folder); CORE prints the line of item 4 as already specified (it does since round 9, resolving against the schematic's folder, which is option (a), so no code changes). No behaviour test beyond "Included subcircuit file missing", which the current text already requires. The exact change (round-9 fix pass; replaces the patch file an earlier report named, which was never committed):
+
+   In `tools/golden/authoring/schem_cases.py`, add to `DECIDED`:
+
+   > ```python
+   > "SCHEM-NL-14": (["Q-SCHEM-60", "Q-SCHEM-74"], ["stdout.txt", "stderr.txt"],
+   >                 DIAG_REASON + "; stdout.txt: the has_included_subcircuit line names the included file "
+   >                 "resolved against the schematic's folder (/work/input/x.spice) where xschem, started in "
+   >                 "/work, names /work/x.spice; the rest of the line and of stdout.txt is compared (Q-SCHEM-74)"),
+   > ```
+
+   placed after the `**{... DIAG_CASES}` line, remove `"SCHEM-NL-14"` from `DIAG_CASES` (its `stderr.txt` decision moves into this entry), and delete the `"SCHEM-NL-14"` entry of `REPLAYED_OPEN`. Then run `python3 tools/golden/authoring/schem_cases.py --deviations`, which rewrites the NL-14 block of `tests/golden/deviations.toml` to:
+
+   > ```toml
+   > [SCHEM-NL-14]
+   > decisions = ["Q-SCHEM-60", "Q-SCHEM-74"]
+   > outputs = ["stdout.txt", "stderr.txt"]
+   > reason = "<DIAG_REASON>; stdout.txt: the has_included_subcircuit line names the included file resolved against the schematic's folder (/work/input/x.spice) where xschem, started in /work, names /work/x.spice; the rest of the line and of stdout.txt is compared (Q-SCHEM-74)"
+   > ```
+
+   `test_schem_golden.py` "test_replayed_cases_keep_their_open_outputs" then needs its NL-14 lines changed to expect `decisions = ["Q-SCHEM-60", "Q-SCHEM-74"]` and no `deferred_outputs` (the decision covers `stdout.txt`). A deviation covers a whole output, so "limited to the folder" holds through the unit test "a headless netlist run prints the included-subcircuit line on stdout with xschem-compat ON" (`cli_test.cpp`), which pins the rest of the line.

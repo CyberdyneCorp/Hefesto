@@ -31,6 +31,7 @@
 #include "hefesto/schem/file/read_write.hpp"
 #include "hefesto/schem/lib/reference.hpp"
 #include "hefesto/schem/net/bus.hpp"
+#include "hefesto/schem/net/substitute.hpp"
 #include "hefesto/schem/not_implemented.hpp"
 #include "hefesto/schem/sim/deck.hpp"
 #include "hefesto/schem/sym/tokens.hpp"
@@ -281,7 +282,8 @@ class Xschem {
     const SymbolLookup lookup = symbol_lookup(*doc);
     TextTokenContext context;
     context.instance = &doc->instances[i];
-    context.symbol = &session_.symbols.resolve(Reference{doc->instances[i].symbol}, *doc, lookup.context(warnings));
+    context.symbol =
+        &session_.symbols.resolve(Reference{instance_lookup_reference(doc->instances[i])}, *doc, lookup.context(warnings));
     context.index = i;
     context.schematic = doc->path;
     context.top_schematic = doc->path;
@@ -729,47 +731,78 @@ class Xschem {
     diag::CollectingSink warnings;
     const SymbolLookup lookup = symbol_lookup(doc);
     const SearchSymbol symbol_of = [&](std::size_t i) -> const Symbol* {
-      return &session_.symbols.resolve(Reference{doc.instances[i].symbol}, doc, lookup.context(warnings));
+      return &session_.symbols.resolve(Reference{instance_lookup_reference(doc.instances[i])}, doc, lookup.context(warnings));
     };
     const auto found = xschem_search_matches(interp_, doc, *request, symbol_of);
     if (!found) return fail(found.error());
-    cmd::CommandResult applied = apply_search(open->id, *request, found.value());
+    cmd::CommandResult applied = apply_search(*request, found.value());
     if (!applied.ok()) return applied;
     return done_with(found.value().empty() ? 0 : 1, warnings.take());
   }
 
   // `<select>` 1 adds the matches to the selection, -1 takes them out of it,
   // 0 highlights the matched instances and the nets of the matched wires.
-  cmd::CommandResult apply_search(DocumentId id, const XschemSearch& request, const std::vector<ObjectRef>& found) {
-    Selection& selection = session_.edit.selections[id];
-    if (request.select != 0) {
-      for (const ObjectRef& ref : found) {
-        if (request.select > 0) selection.insert(ref);
-        if (request.select < 0) selection.erase(ref);
-      }
-      return done();
+  // Every change goes through a `schematic select` or `schematic hilight`
+  // command, so it is dispatched and logged like any other (M8 round 9 fix
+  // pass: the selection was edited directly).
+  cmd::CommandResult apply_search(const XschemSearch& request, const std::vector<ObjectRef>& found) {
+    const std::map<ObjectKind, std::vector<std::string>> ids = search_ids(*document(), found);
+    if (request.select == 0) return hilight_matches(ids);
+    for (const auto& [kind, words] : ids) {
+      std::vector<std::string> command{"select", std::string{search_kind_word(kind)}};
+      command.insert(command.end(), words.begin(), words.end());
+      if (request.select < 0) command.emplace_back("-remove");
+      const cmd::CommandResult changed = schematic(command);
+      if (!changed.ok()) return changed;
     }
-    return hilight_matches(id, found);
+    return done();
   }
 
-  cmd::CommandResult hilight_matches(DocumentId id, const std::vector<ObjectRef>& found) {
-    const Document& doc = *document();
-    Selection wires;
-    for (const ObjectRef& ref : found) {
-      if (ref.kind == ObjectKind::wire) wires.insert(ref);
-      if (ref.kind != ObjectKind::instance) continue;
-      const std::string name = get_token(doc.instances[ref.index].props, "name").value_or(std::string{});
-      if (name.empty()) continue;
-      const cmd::CommandResult lit = schematic({"hilight", "instance", name});
-      if (!lit.ok()) return lit;
+  cmd::CommandResult hilight_matches(const std::map<ObjectKind, std::vector<std::string>>& ids) {
+    if (const auto names = ids.find(ObjectKind::instance); names != ids.end()) {
+      for (const std::string& name : names->second) {
+        const cmd::CommandResult lit = schematic({"hilight", "instance", name});
+        if (!lit.ok()) return lit;
+      }
     }
-    if (wires.empty()) return done();
-    // `hilight selection` highlights the nets of the selected wires.
-    Selection& selection = session_.edit.selections[id];
-    Selection kept = std::exchange(selection, std::move(wires));
-    const cmd::CommandResult lit = schematic({"hilight", "selection"});
-    session_.edit.selections[id] = std::move(kept);
+    const auto wires = ids.find(ObjectKind::wire);
+    if (wires == ids.end()) return done();
+    std::vector<std::string> command{"hilight", "wire"};
+    command.insert(command.end(), wires->second.begin(), wires->second.end());
+    const cmd::CommandResult lit = schematic(command);
     return lit.ok() ? done() : lit;
+  }
+
+  // The `schematic select` word of a kind `xschem search` matches.
+  static std::string_view search_kind_word(ObjectKind kind) {
+    switch (kind) {
+      case ObjectKind::instance:
+        return "instance";
+      case ObjectKind::wire:
+        return "wire";
+      case ObjectKind::text:
+        return "text";
+      default:
+        return "box";
+    }
+  }
+
+  // The matches as `schematic select` addresses them, per kind: an instance
+  // by its name, any other object by its index. An instance with no name,
+  // or whose name an earlier instance also carries, cannot be addressed by
+  // `schematic select` and is left out.
+  static std::map<ObjectKind, std::vector<std::string>> search_ids(const Document& doc,
+                                                                   const std::vector<ObjectRef>& found) {
+    std::map<ObjectKind, std::vector<std::string>> ids;
+    for (const ObjectRef& ref : found) {
+      if (ref.kind != ObjectKind::instance) {
+        ids[ref.kind].push_back(std::to_string(ref.index));
+        continue;
+      }
+      std::string name = get_token(doc.instances[ref.index].props, "name").value_or(std::string{});
+      if (!name.empty() && find_instance(doc, name) == ref.index) ids[ref.kind].push_back(std::move(name));
+    }
+    return ids;
   }
 
   cmd::CommandResult hilight_instname(Args args) {

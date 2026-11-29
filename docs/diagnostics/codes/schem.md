@@ -138,8 +138,10 @@ Owner: SYMLIB.
   diagnostic only. A script that grows past 256 MiB after its size was
   checked is not read past that size and fails the same way.
 - `SCHEM-LIB-013` (warning): `Symbol <reference>: generator stderr: <line>`,
-  one per line a Tcl generator wrote on its standard error ("Symbol
-  generators", paragraph "Standard error"; standing rule, M8 round 9). With
+  one per non-empty line a Tcl generator wrote on its standard error ("Symbol
+  generators", paragraph "Standard error"; standing rule, M8 round 9), at most
+  1,000 per run (`kMaxGeneratorStderrLines`), the rest counted in one further
+  `Symbol <reference>: generator stderr: <n> more lines not shown`. With
   xschem-compat OFF always; with xschem-compat ON the text goes as written to
   the front end's raw stderr channel instead (`SymbolCache::set_generator_stderr`)
   and this warning is given only when no raw channel is set. The text counts

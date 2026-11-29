@@ -115,8 +115,8 @@ void NetlistRun::place_one(Level& level, std::size_t index) {
   p.index = index;
   p.record = &document.instances[index];
   p.instance = PropertyString{p.record->props};
-  const std::string lookup = symbol_lookup_reference(p.record->symbol, p.instance, env_.substitute_generator_tokens);
-  p.symbol = &env_.symbols.resolve(Reference{lookup}, document, resolve_);
+  p.reference = symbol_lookup_reference(p.record->symbol, p.instance, env_.substitute_generator_tokens);
+  p.symbol = &env_.symbols.resolve(Reference{p.reference}, document, resolve_);
   p.symprops = PropertyString{p.symbol->property()};
   p.templ = PropertyString{get_token(p.symbol->property(), "template").value_or(std::string{})};
   p.type = symbol_type(*p.symbol);
@@ -310,7 +310,7 @@ ElementText NetlistRun::element(const Level& level, const Placed& p) {
     ctx.pins.push_back(std::move(e));
   }
   ctx.index = p.index;
-  ctx.symref = p.record->symbol;
+  ctx.symref = p.reference;
   ctx.symname = symname_override(p);
   ctx.schname = level.document->path.filename().generic_string();
   ctx.topschname = topschname_;

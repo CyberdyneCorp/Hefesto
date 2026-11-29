@@ -29,6 +29,7 @@
 #include "hefesto/diag/sink.hpp"
 #include "hefesto/schem/file/properties.hpp"
 #include "hefesto/schem/file/transform.hpp"
+#include "hefesto/schem/net/substitute.hpp"
 #include "hefesto/schem/not_implemented.hpp"
 #include "hefesto/schem/sym/tokens.hpp"
 #include "internal.hpp"
@@ -219,7 +220,7 @@ void draw_instance(const ExportJob& job, SvgCanvas& canvas, std::size_t i, diag:
   const InstanceRecord& instance = job.doc.instances[i];
   const ResolveContext context{job.session.search_path, job.ctx.services().files, &warnings,
                                job.ctx.project().compat.xschem_compat};
-  const Symbol& symbol = job.session.symbols.resolve(Reference{instance.symbol}, job.doc, context);
+  const Symbol& symbol = job.session.symbols.resolve(Reference{instance_lookup_reference(instance)}, job.doc, context);
   Painter painter(canvas, Placement{instance.origin, instance.rotation, instance.flip});
   painter.graphics(symbol.document, [](ObjectRef) { return true; });
   TextTokenContext tokens;

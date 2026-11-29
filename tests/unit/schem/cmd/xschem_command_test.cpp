@@ -544,6 +544,46 @@ TEST_CASE("xschem search: regex, no_match_case, unselect, special keys and highl
   CHECK(caught(s, "xschem search fuzzy 1 value 1k") == "1 {xschem search: wrong number of arguments}");
 }
 
+// M8 round 9 fix pass: `xschem search` changed the selection directly and
+// swapped it around `schematic hilight selection`, so nothing of it reached
+// the command log. Every change is now a `schematic select` (`-remove` for
+// -1) or `schematic hilight` command; the selection is left alone by 0.
+TEST_CASE("xschem search dispatches schematic select and hilight", kXschem) {
+  SchemSession s;
+  open_search_fixture(s);
+  const auto logged = [&s](const std::string& text) {
+    const auto lines = s.log().history();
+    return std::any_of(lines.begin(), lines.end(), [&](const std::string& l) { return l.find(text) != std::string::npos; });
+  };
+  CHECK(s.tcl("xschem search exact 1 value 1k").value.to_string() == "1");
+  CHECK(logged("select instance R1 R2"));
+  CHECK(s.tcl("xschem search exact -1 name R2").value.to_string() == "1");
+  CHECK(logged("select instance R2 -remove"));
+  CHECK(s.tcl("xschem selected_set").value.to_string() == "{R1}");
+  CHECK(s.tcl("xschem search regex 1 propstring keep").value.to_string() == "1");
+  CHECK(logged("select box 1"));
+  CHECK(s.tcl("xschem selected_set rect").value.to_string() == "7 0 0 0 20 20");
+  // 0: the nets of the matched wire are highlighted; the selection stays.
+  CHECK(s.tcl("xschem search exact 0 lab mid").value.to_string() == "1");
+  CHECK(logged("hilight wire 0"));
+  CHECK(s.tcl("schematic hilight list").value.to_string() == "{net #net1 0}");  // the wire's net
+  CHECK(s.tcl("xschem selected_set").value.to_string() == "{R1}");
+}
+
+// M8 round 9 fix pass: a name with an unbalanced brace was wrapped in
+// braces as written (`{a}b}`), which is not a Tcl list.
+TEST_CASE("xschem selected_set quotes a name the braces cannot hold", kXschem) {
+  SchemSession s;
+  open_search_fixture(s);
+  REQUIRE(s.tcl("xschem setprop instance R1 name a\\}b").ok());
+  REQUIRE(s.tcl("schematic select all").ok());
+  const auto names = s.tcl("xschem selected_set").value.to_string();
+  INFO(names);
+  CHECK(names.ends_with("{R2} {R3}"));
+  CHECK(s.tcl("llength [xschem selected_set]").value.to_string() == "3");
+  CHECK(s.tcl("lindex [xschem selected_set] 0").value.to_string() == "a}b");
+}
+
 TEST_CASE("xschem selected_set rect and text list the selected boxes and texts", kXschem) {
   SchemSession s;
   open_search_fixture(s);

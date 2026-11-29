@@ -227,9 +227,12 @@ struct NetlistEnvironment {
 /// `limits`.
 /// With `xschem_compat` (as xschem does) every space inside a `'...'` or
 /// `{...}` span of every line is removed before substituting (`"..."`
-/// strings keep theirs), and when the netlist defines a subcircuit with the
-/// top cell's name, that subcircuit's body is flattened in place of the top
-/// level's own lines (SCHEM-NL-21); OFF flattens the top level as written.
+/// strings keep theirs), and only the root is written: the first comment
+/// line, the root body (that of a subcircuit with the top cell's name when
+/// the netlist defines one, SCHEM-NL-21, else the top level's) and `.end`,
+/// without the header code, the commented top line and `**.ends`, the
+/// `.GLOBAL` lines or the closing user code (SR9-1); OFF flattens the top
+/// part of the netlist as written.
 [[nodiscard]] FlatNetlist flatten_netlist(std::span<const ProcessedLine> lines, const FlatLimits& limits = {},
                                           bool xschem_compat = false);
 

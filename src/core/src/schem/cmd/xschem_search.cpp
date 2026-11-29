@@ -135,6 +135,21 @@ void append_line(std::string& out, const std::string& line) {
   out += line;
 }
 
+// One instance name as an element of a Tcl list, in braces as xschem
+// writes it (`{R1}`). A name the braces cannot hold (unbalanced braces, or
+// a backslash) takes Tcl's own list quoting instead, so the result stays a
+// well-formed list (M8 round 9 fix pass: `{a}b}` was written).
+std::string braced_name(const std::string& name) {
+  int depth = 0;
+  bool braces_hold = name.find('\\') == std::string::npos;
+  for (const char c : name) {
+    depth += c == '{' ? 1 : (c == '}' ? -1 : 0);
+    braces_hold = braces_hold && depth >= 0;
+  }
+  if (braces_hold && depth == 0) return '{' + name + '}';
+  return cmd::Value{cmd::Value::List{cmd::Value{name}}}.to_string();
+}
+
 }  // namespace
 
 std::optional<XschemSearch> parse_xschem_search(std::span<const std::string> args) {
@@ -185,7 +200,7 @@ std::string selected_instance_names(const Document& doc, const Selection& select
   for (const ObjectRef& ref : selection) {
     if (ref.kind != ObjectKind::instance || ref.index >= doc.instances.size()) continue;
     if (!out.empty()) out += ' ';
-    out += '{' + get_token(doc.instances[ref.index].props, "name").value_or(std::string{}) + '}';
+    out += braced_name(get_token(doc.instances[ref.index].props, "name").value_or(std::string{}));
   }
   return out;
 }

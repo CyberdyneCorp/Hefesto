@@ -507,9 +507,9 @@ outputs = ["stderr.txt"]
 reason = "its diagnostics differ in text from xschem's (Hefesto's coded SCHEM-* warnings against xschem's ERC and loader lines): approved deviation Q-SCHEM-60 for stderr.txt; the files, the exit status and stdout.txt stay compared, and the message texts are covered by the 'Errors and warnings' and 'Malformed input' unit tests"
 
 [SCHEM-NL-21]
-decisions = ["Q-SCHEM-60"]
+deferred = "M8"
 outputs = ["stderr.txt"]
-reason = "its diagnostics differ in text from xschem's (Hefesto's coded SCHEM-* warnings against xschem's ERC and loader lines): approved deviation Q-SCHEM-60 for stderr.txt; the files, the exit status and stdout.txt stay compared, and the message texts are covered by the 'Errors and warnings' and 'Malformed input' unit tests"
+reason = "stderr.txt holds Hefesto's coded SCHEM-* warnings (approved Q-SCHEM-60) and the generator stderr line 'tier node=@lab\\' where xschem prints 'tier node=VDD': the generator argument is not substituted, proposed Q-SCHEM-73 (the user); the netlist files, stdout.txt and the exit status match through the flat root of proposed SR9-1 (schematic-netlisting 'Flat netlist', paragraph 'Root of the flat netlist'; the user)"
 
 [SCHEM-NL-22]
 decisions = ["Q-SCHEM-60"]

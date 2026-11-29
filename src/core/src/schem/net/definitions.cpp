@@ -249,7 +249,7 @@ void NetlistRun::add_used(const Level& level) {
   const platform::Path folder = level.document->path.parent_path();
   for (const Placed& p : level.instances) {
     if (!p.symbol->placeholder && entry_keys_.insert({p.symbol, std::string{}}).second) {
-      entries_.push_back(DefinitionEntry{p.symbol, p.record->symbol, {}, {}, folder});
+      entries_.push_back(DefinitionEntry{p.symbol, p.reference, {}, {}, folder});
     }
   }
   for (const Placed& p : level.instances) {
