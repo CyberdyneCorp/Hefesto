@@ -2,8 +2,8 @@
 // Copyright 2026 The Hefesto Authors
 //
 // GENERATED FILE - do not edit. Generator: tools/golden/gen_lanczos_table.py
-// C library: unknown
-// Compiler: Apple clang version 21.0.0 (clang-2100.3.34.2)
+// C library: glibc 2.41
+// Compiler: cc (Debian 14.2.0-19) 14.2.0
 //
 // The Lanczos kernel of Magic's PNM plot (plot/plotPNM.c lanczos_kernel,
 // PI = 3.14159265, LANCZOS_KERNEL_SIZE = 1024), entries i = 0..1024, as a glibc
