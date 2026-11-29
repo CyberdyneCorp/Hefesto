@@ -65,6 +65,7 @@ std::optional<std::string> Comparison::restart() {
   State& s = *state_;
   s.initial_partition();
   s.checked.clear();
+  s.checked_order.clear();
   s.property_state = PropertyState::none;
   s.property_errors.clear();
   s.property_report.clear();

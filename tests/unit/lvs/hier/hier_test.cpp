@@ -100,6 +100,29 @@ TEST_CASE("Equated classes pair differently named cells", "[cap:lvs-hierarchy][r
 
 // ------------------------------------------------------------ preparation
 
+TEST_CASE("A compare attempt opens with the disconnected ports", "[cap:lvs-hierarchy][req:Preparing a cell pair]") {
+  // NG-ALG-06, NG-PROP-08: an empty line, then one line per port of either
+  // cell that reaches no device, before the merges and the summary; two
+  // cells without devices log no summary.
+  const std::string with_test = R"(.subckt inv A Y VDD VSS TEST
+M1 Y A VDD VDD pfet W=2 L=0.15
+M2 Y A VSS VSS nfet W=1 L=0.15
+M3 Y A VSS VSS nfet W=1 L=0.15
+.ends
+)";
+  const auto result = run(with_test, std::string{kInv} + "\n");
+  const std::string log = log_of(result);
+  CHECK(log.starts_with("\nCell inv (0) disconnected node: TEST\nClass inv (0):  Merged 1 parallel devices.\n"
+                        "Subcircuit summary:\n"));
+  const std::string empty = ".subckt cdev p n\n.ends\n.subckt top a b\nX1 a b cdev\n.ends\n";
+  const auto blank = run(empty, empty);
+  const std::string empty_log = log_of(blank);
+  CHECK(empty_log.starts_with("\nCell cdev (0) disconnected node: p\nCell cdev (0) disconnected node: n\n"
+                              "Cell cdev (1) disconnected node: p\nCell cdev (1) disconnected node: n\n\n"
+                              "Subcircuit pins:\n"));
+  CHECK(contains(console_of(blank), "Circuit cdev contains no devices."));
+}
+
 TEST_CASE("Flatten unmatched child", "[cap:lvs-hierarchy][req:Preparing a cell pair]") {
   const std::string layout = std::string{kInv} + R"(.subckt filler_x VDD VSS
 C1 VDD VSS 1f

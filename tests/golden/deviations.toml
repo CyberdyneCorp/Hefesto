@@ -1061,387 +1061,391 @@ reason = "captured from Magic 8.3.694 (m10-plot-route design D19); hefesto-cli a
 
 [NG-ALG-01]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out", "comp.json"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays"
+outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
 
 [NG-ALG-02]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays"
+outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
 
 [NG-ALG-03]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays"
+outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
 
 [NG-ALG-04]
 deferred = "M9"
 outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays"
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8); comp.out: four parallel inverters with property parallel none: netgen reports 'Netlists match with 1 symmetry.', the lvs flow resolves the symmetry (lvs/cmp)"
 
 [NG-ALG-05]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays"
+outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
 
 [NG-ALG-06]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays"
+outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
 
 [NG-ALG-07]
 deferred = "M9"
 outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays"
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
 
 [NG-CMD-01]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays"
+outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
 
 [NG-HIER-01]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays"
+outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
 
 [NG-HIER-02]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays"
+outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
 
 [NG-HIER-03]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays"
+outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
 
 [NG-HIER-04]
 deferred = "M9"
 outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays"
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8); comp.out: comp.out is the second lvs run's: after netgen's failed reset the second run reads the netlists again into files 2 and 3 of the same session, which the lvs command does not do (lvs/cmd session)"
 
 [NG-HIER-05]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays"
+outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
 
 [NG-HIER-06]
 deferred = "M9"
 outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays"
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8); comp.out: comp.out is the second lvs run's: after netgen's failed reset the second run reads the netlists again into files 2 and 3 of the same session, which the lvs command does not do (lvs/cmd session)"
 
 [NG-HIER-07]
 deferred = "M9"
 outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays"
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8); comp.out: shorted ports after zero-valued removal: netgen's second compare attempt logs no summary and reports Y1/Y2 as shorted pins (lvs-hierarchy 'Duplicate and shorted pins'; spec text asked of the LVS spec team)"
 
 [NG-HIER-08]
 deferred = "M9"
 outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays"
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8); comp.out: a series merge after a parallel merge: netgen sums the three resistors (4000), Hefesto reconciles 2k||1k in series with 1k (record order of the merge, spec text asked of the LVS spec team)"
 
 [NG-HIER-09]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays"
+outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
 
 [NG-NAME-01]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays"
+outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
 
 [NG-NAME-02]
 deferred = "M9"
 outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays"
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8); comp.out: structural Verilog input (task 6.3, CORE-NOTIMPL-009)"
 
 [NG-NAME-03]
 deferred = "M9"
 outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays"
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8); comp.out: the reader's 'Binary input' rule stops on a UTF-8 name netgen reads (spec versus capture, asked of the LVS spec team)"
 
 [NG-PDK-01]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out", "comp.json"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays"
+outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
 
 [NG-PDK-02]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out", "comp.json"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays"
+outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
 
 [NG-PDK-03]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out", "comp.json"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays"
+outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
 
 [NG-PIN-01]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays"
+outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
 
 [NG-PIN-02]
 deferred = "M9"
 outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays"
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8); comp.out: all mismatch fragments of a pair form one class until lvs/cmp exposes its class partition (R3-9)"
 
 [NG-PIN-03]
 deferred = "M9"
 outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays"
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8); comp.out: a subcell pin missing in one circuit: netgen lists it as (no matching pin) in the subcell's pin table (lvs/hier pin matching)"
 
 [NG-PIN-04]
 deferred = "M9"
 outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays"
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8); comp.out: structural Verilog input (task 6.3, CORE-NOTIMPL-009)"
 
 [NG-PIN-05]
 deferred = "M9"
 outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays"
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8); comp.out: netgen logs 'Netlists do not match.' for the port-error pair before its fragments (lvs/hier per-pair flow)"
 
 [NG-PIN-06]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays"
+outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
 
 [NG-PROP-01]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays"
+outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
 
 [NG-PROP-02]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays"
+outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
 
 [NG-PROP-03]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays"
+outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
 
 [NG-PROP-04]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays"
+outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
 
 [NG-PROP-05]
 deferred = "M9"
 outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays"
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8); comp.out: comp.out is the second lvs run's: after netgen's failed reset the second run reads the netlists again into files 2 and 3 of the same session, which the lvs command does not do (lvs/cmd session)"
 
 [NG-PROP-06]
 deferred = "M9"
 outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays"
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8); comp.out: as/ad associated to source/drain on a flipped device: netgen reports property errors where the spec scenario swaps as/ad (spec versus capture, asked of the LVS spec team)"
 
 [NG-PROP-07]
 deferred = "M9"
 outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays"
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8); comp.out: comp.out is the second lvs run's: after netgen's failed reset the second run reads the netlists again into files 2 and 3 of the same session, which the lvs command does not do (lvs/cmd session)"
 
 [NG-PROP-08]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays"
+outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
 
 [NG-PROP-09]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays"
+outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
 
 [NG-PROP-10]
 deferred = "M9"
 outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays"
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8); comp.out: netgen flattens the r1 instances of top before merging ('Flattening instances of r1 in cell top (0) makes a better match'; pre-match heuristic, Q-LVS-11)"
 
 [NG-PROP-11]
 deferred = "M9"
 outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays"
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8); comp.out: property derive: netgen reports area as missing in circuit 1 (lvs/setup derive)"
 
 [NG-READ-01]
 deferred = "M9"
 outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays"
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
 
 [NG-READ-02]
 deferred = "M9"
 outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays"
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
 
 [NG-READ-03]
 deferred = "M9"
 outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays"
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
 
 [NG-READ-04]
 deferred = "M9"
 outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays"
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
 
 [NG-READ-05]
 deferred = "M9"
 outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays"
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
 
 [NG-READ-06]
 deferred = "M9"
 outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays"
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
 
 [NG-READ-07]
 deferred = "M9"
 outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays"
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
 
 [NG-READ-08]
 deferred = "M9"
 outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays"
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
 
 [NG-READ-09]
 deferred = "M9"
 outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays"
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
 
 [NG-READ-10]
 deferred = "M9"
 outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays"
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
 
 [NG-READ-11]
 deferred = "M9"
 outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays"
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
 
 [NG-READ-12]
 deferred = "M9"
 outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays"
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
 
 [NG-READ-13]
 deferred = "M9"
 outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays"
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
 
 [NG-RED-01]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays"
+outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
 
 [NG-RED-02]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays"
+outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
 
 [NG-RED-03]
 deferred = "M9"
 outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays"
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8); comp.out: comp.out is the second lvs run's: after netgen's failed reset the second run reads the netlists again into files 2 and 3 of the same session, which the lvs command does not do (lvs/cmd session)"
 
 [NG-RED-04]
 deferred = "M9"
 outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays"
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8); comp.out: netgen reports property errors with no detail lines for the 2x2 resistor network, Hefesto reconciles it to a match (Q-LVS-10 failure path, lvs/prop)"
 
 [NG-RED-05]
 deferred = "M9"
 outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays"
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8); comp.out: comp.out is the second lvs run's: after netgen's failed reset the second run reads the netlists again into files 2 and 3 of the same session, which the lvs command does not do (lvs/cmd session)"
 
 [NG-RED-06]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays"
+outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
 
 [NG-REP-01]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out", "comp.json"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays"
+outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
 
 [NG-REP-02]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out", "comp.json"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays"
+outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.json"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8); comp.json: JSON pins follow netgen's matching order, and the property values print the merged M (lvs/report)"
 
 [NG-REP-03]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out", "comp.json"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays"
+outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.json"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8); comp.json: JSON pins follow netgen's matching order, and doubles print as 1e-6 (lvs/report)"
 
 [NG-REP-04]
+decisions = ["Q-LVS-12", "Q-LVS-13"]
 deferred = "M9"
+deferred_outputs = { "stdout.txt" = "M9", "stderr.txt" = "M9", "exitcode.txt" = "M9" }
 outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out", "comp.json"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays"
+reason = "comp.out, comp.json: names are written literally, not as printf formats (Q-LVS-12 fix), and the JSON file is valid JSON (Q-LVS-13 fix); also all mismatch fragments of a pair form one class until lvs/cmp exposes its class partition (R3-9); captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
 
 [NG-REP-05]
 deferred = "M9"
 outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays"
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
 
 [NG-SET-01]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays"
+outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
 
 [NG-SET-02]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays"
+outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
 
 [NG-SET-03]
 deferred = "M9"
 outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays"
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
 
 [NG-SET-04]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays"
+outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
 
 [NG-SET-05]
 deferred = "M9"
 outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays"
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
 
 [NG-SET-06]
 deferred = "M9"
 outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays"
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
 
 [NG-SET-07]
 deferred = "M9"
 outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays"
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
 
 [NG-SET-08]
 deferred = "M9"
 outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays"
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8); comp.out: netgen flattens the r1 instances of top before merging (pre-match heuristic, Q-LVS-11)"
 
 [NG-SET-09]
 deferred = "M9"
 outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays"
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8); comp.out: equate classes pin-list form: netgen renames blk2's pins to x and y (lvs/setup equate pins)"
 
 [NG-SET-10]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays"
+outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
 
 [NG-SET-11]
 deferred = "M9"
 outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays"
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
 
 [NG-SET-12]
 deferred = "M9"
 outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays"
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
 
 [NG-SET-13]
+decisions = ["Q-LVS-16"]
 deferred = "M9"
+deferred_outputs = { "stderr.txt" = "M9", "exitcode.txt" = "M9" }
 outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays"
+reason = "stdout.txt, comp.out: format 0 is rejected (Q-LVS-16 Resolution: widths at or below zero are not applied, both modes); netgen applies 0 0 (R3-10 e, approved 2026-11-28); captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
 
 # --- END LVS deferrals ---

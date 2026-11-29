@@ -9,7 +9,9 @@
 // Owner: LVSPROP.
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
+#include <vector>
 
 #include "lvs/prop/records.hpp"
 
@@ -37,13 +39,20 @@ bool is_count(std::size_t key) noexcept {
   return key == Keys::kM || key == Keys::kS;
 }
 
+/// Whether a record's marker joins it in series to the record before: a
+/// series marker with no group-open or group-close marker.
+bool joins_in_series(const std::string& tag) noexcept {
+  return !tag.empty() && tag.find_first_of("()") == std::string::npos;
+}
+
 /// The maximal run of records joined in parallel (each record after the
-/// first has no marker) or in series (each has one); the first longest.
+/// first has no marker) or in series (each has a series marker); the first
+/// longest. A group-open or group-close marker starts a new run.
 std::pair<std::size_t, std::size_t> longest_group(const Network& network, bool series) {
   std::pair<std::size_t, std::size_t> best{0, 0};
   std::size_t begin = 0;
   for (std::size_t i = 1; i <= network.size(); ++i) {
-    const bool joins = i < network.size() && (network[i].tag.empty() != series);
+    const bool joins = i < network.size() && (series ? joins_in_series(network[i].tag) : network[i].tag.empty());
     if (joins) {
       continue;
     }
@@ -73,11 +82,29 @@ int compare_values(const Value& a, const Value& b) {
   return a.text.compare(b.text) < 0 ? -1 : (a.text == b.text ? 0 : 1);
 }
 
-/// The sort keys of "Sort rule" for one record.
+/// The sort keys of "Sort rule" for one record, with the tolerance of the
+/// primary key.
 struct SortKeys {
   Value primary;
   Value secondary;
+  double tolerance = 0.0;
 };
+
+/// Whether two primary keys are equal within tolerance t ("Sort rule"):
+/// |a − b| ≤ t for integers, |a − b| / |a + b| ≤ t for reals, exact
+/// equality otherwise.
+bool equal_within(const Value& a, const Value& b, double t) {
+  if (!a.present || !b.present || !a.numeric() || !b.numeric()) {
+    return compare_values(a, b) == 0;
+  }
+  const double x = a.as_double();
+  const double y = b.as_double();
+  if (a.type == PropertyType::integer && b.type == PropertyType::integer) {
+    return std::fabs(x - y) <= t;
+  }
+  const double sum = std::fabs(x + y);
+  return x == y || (sum > 0.0 && std::fabs(x - y) / sum <= t);
+}
 
 std::optional<std::size_t> first_key_with(const Keys& keys, std::uint16_t bits) {
   for (std::size_t i = 2; i < keys.list.size(); ++i) {
@@ -112,32 +139,56 @@ SortKeys sort_keys(const Record& record, const Keys& keys, const Direction& dir)
   const auto additive = first_key_with(keys, static_cast<std::uint16_t>(dir.add | dir.par));
   const std::int64_t m = count_of(record, dir.count);
   if (critical) {
+    const double t = keys.list[*critical].tolerance;
     if (!additive) {
-      return {record.values[*critical], count_value(m)};
+      return {record.values[*critical], count_value(m), t};
     }
     const bool par = (keys.list[*additive].merge & dir.par) != 0;
-    return {record.values[*critical], scaled(record.values[*additive], m, par)};
+    return {record.values[*critical], scaled(record.values[*additive], m, par), t};
   }
   if (additive) {
-    return {record.values[*additive], count_value(m)};
+    return {record.values[*additive], count_value(m), keys.list[*additive].tolerance};
   }
   Value other;
   if (keys.list.size() > 2) {
     other = record.values[2];
   }
-  return {count_value(m), other};
+  return {count_value(m), other, 0.0};
 }
 
+/// Sorts a group by the primary key, then each run of primary keys equal
+/// within tolerance of the run's first by the secondary key (R3-7 g,
+/// approved 2026-11-28). Both sorts are stable over exact three-way orders,
+/// so the result is the same on every platform (Q-LVS-8).
 void sort_group(Network& network, std::pair<std::size_t, std::size_t> group, const Keys& keys,
                 const Direction& dir) {
-  const auto begin = network.begin() + static_cast<std::ptrdiff_t>(group.first);
-  const auto end = network.begin() + static_cast<std::ptrdiff_t>(group.second);
-  std::stable_sort(begin, end, [&](const Record& a, const Record& b) {
-    const SortKeys ka = sort_keys(a, keys, dir);
-    const SortKeys kb = sort_keys(b, keys, dir);
-    const int primary = compare_values(ka.primary, kb.primary);
-    return primary != 0 ? primary < 0 : compare_values(ka.secondary, kb.secondary) < 0;
+  struct Item {
+    SortKeys keys;
+    Record record;
+  };
+  std::vector<Item> items;
+  items.reserve(group.second - group.first);
+  for (std::size_t i = group.first; i < group.second; ++i) {
+    items.push_back(Item{sort_keys(network[i], keys, dir), std::move(network[i])});
+  }
+  std::stable_sort(items.begin(), items.end(), [](const Item& a, const Item& b) {
+    return compare_values(a.keys.primary, b.keys.primary) < 0;
   });
+  for (std::size_t begin = 0; begin < items.size();) {
+    std::size_t end = begin + 1;
+    while (end < items.size() &&
+           equal_within(items[begin].keys.primary, items[end].keys.primary, items[begin].keys.tolerance)) {
+      ++end;
+    }
+    std::stable_sort(items.begin() + static_cast<std::ptrdiff_t>(begin),
+                     items.begin() + static_cast<std::ptrdiff_t>(end), [](const Item& a, const Item& b) {
+                       return compare_values(a.keys.secondary, b.keys.secondary) < 0;
+                     });
+    begin = end;
+  }
+  for (std::size_t i = 0; i < items.size(); ++i) {
+    network[group.first + i] = std::move(items[i].record);
+  }
 }
 
 bool same_value(const Key& key, const Value& a, const Value& b, const PropertySettings& settings) {
@@ -266,18 +317,51 @@ void fold(Network& network, const Keys& keys, bool series, const PropertySetting
   network = std::move(out);
 }
 
+namespace {
+
+void erase_first(std::string& tag, char marker) {
+  if (const auto at = tag.find(marker); at != std::string::npos) {
+    tag.erase(at, 1);
+  }
+}
+
+/// Step 1 of a round: a leading series marker joins nothing, and a group
+/// whose records no longer join in series loses its group-open marker and
+/// the group-close marker that ends it (R3-7 b).
+void remove_stale_markers(Network& network) {
+  if (network.empty()) {
+    return;
+  }
+  std::string& front = network.front().tag;
+  std::erase_if(front, [](char c) { return c != '('; });
+  for (std::size_t i = 0; i < network.size(); ++i) {
+    if (network[i].tag.find('(') == std::string::npos) {
+      continue;
+    }
+    std::size_t end = i + 1;
+    bool encloses = false;
+    for (; end < network.size() && network[end].tag.find(')') == std::string::npos; ++end) {
+      encloses = encloses || joins_in_series(network[end].tag);
+    }
+    if (!encloses) {
+      erase_first(network[i].tag, '(');
+      if (end < network.size()) {
+        erase_first(network[end].tag, ')');
+      }
+    }
+  }
+}
+
+}  // namespace
+
 std::size_t reconcile(Network& first, Network& second, const Keys& keys, const PropertySettings& settings) {
   apply_defaults(first, keys);
   apply_defaults(second, keys);
   std::size_t rounds = 0;
   for (;;) {
     ++rounds;
-    // A leading marker encloses nothing.
-    for (Network* network : {&first, &second}) {
-      if (!network->empty()) {
-        network->front().tag.clear();
-      }
-    }
+    remove_stale_markers(first);
+    remove_stale_markers(second);
     if (first.size() < 2 && second.size() < 2) {
       break;
     }

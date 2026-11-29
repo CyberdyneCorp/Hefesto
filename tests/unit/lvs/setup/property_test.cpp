@@ -69,7 +69,7 @@ TEST_CASE("property add with types and tolerances", "[cap:lvs-setup-file][req:pr
   CHECK(property(fet, "e")->type == lvs::PropertyType::expression);
   CHECK(property(pair.cell(1, "nfet"), "nf") == nullptr);
   CHECK(logged(state, "Device nfet already has property named \"nf\""));
-  CHECK(logged(state, "{L double 0.01} {W double 0.01} {M integer 0} {nf integer 0} "
+  CHECK(logged(state, "{W double 0.01} {L double 0.01} {M integer 0} {nf integer 0} "
                       "{w2 double 0.02} {mult integer 0} {model string 3.0} {area double 0.05} {f value 0.01} "
                       "{e expression 0.0}"));
 }

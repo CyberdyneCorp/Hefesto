@@ -66,6 +66,16 @@ TEST_CASE("quotes make one token", "[cap:lvs-netlist-input][req:SPICE lexical st
   CHECK(r.printed("Token \"'yz'\" is not a parameter!"));
 }
 
+TEST_CASE("a double quote inside a name opens no quote", "[cap:lvs-netlist-input][req:SPICE lexical structure]") {
+  // NG-REP-04: netgen reads `b"q` as one name, so the next token stays apart.
+  Reading r;
+  REQUIRE(r.read(".subckt top a b\"q\nR1 a b\"q 1k\n.ends\n").ok());
+  const auto& top = r.cell("top");
+  const auto& r1 = instance(top, "r:1");
+  CHECK(connections(top, r1) == Names{"a", "b\"q"});
+  CHECK(property(r1, "value") == "1k");
+}
+
 TEST_CASE("card names and element letters ignore case", "[cap:lvs-netlist-input][req:SPICE lexical structure]") {
   Reading r;
   REQUIRE(r.read(".SuBcKt cell a b\nr1 a b 1k\nm2 a a b b nfet\n.EnDs\n").ok());
@@ -223,8 +233,9 @@ TEST_CASE("MOSFET model cell", "[cap:lvs-netlist-input][req:SPICE primitive devi
   CHECK(model.device_class == lvs::DeviceClass::fet);
   CHECK(port_names(model) == Names{"drain", "gate", "source", "bulk"});
   REQUIRE(model.properties.size() == 3);
-  CHECK(model.properties[0] == lvs::PropertyDef{"L", lvs::PropertyType::real, 0.01, "0"});
-  CHECK(model.properties[1] == lvs::PropertyDef{"W", lvs::PropertyType::real, 0.01, "0"});
+  // R3-10 g (approved 2026-11-28; NG-SET-03, -05): W L M.
+  CHECK(model.properties[0] == lvs::PropertyDef{"W", lvs::PropertyType::real, 0.01, "0"});
+  CHECK(model.properties[1] == lvs::PropertyDef{"L", lvs::PropertyType::real, 0.01, "0"});
   CHECK(model.properties[2] == lvs::PropertyDef{"M", lvs::PropertyType::integer, 0.0, "1"});
   const auto& top = r.cell("in.spice");
   const auto& m1 = instance(top, "sky130_fd_pr__nfet_01v8:1");
@@ -274,22 +285,73 @@ TEST_CASE("every primitive card makes its class", "[cap:lvs-netlist-input][req:S
   CHECK(r.cell("l").device_class == lvs::DeviceClass::inductor);
   CHECK(r.cell("tl").device_class == lvs::DeviceClass::xline);
   CHECK(port_names(r.cell("tl")) == Names{"node1", "node2", "node3", "node4"});
-  CHECK(r.cell("v").device_class == lvs::DeviceClass::vsource);
+  CHECK(r.cell("vsrc").device_class == lvs::DeviceClass::vsource);
   CHECK(r.cell("isrc").device_class == lvs::DeviceClass::isource);
-  CHECK(r.cell("amp").device_class == lvs::DeviceClass::module);
-  CHECK(port_names(r.cell("amp")) == Names{"pos", "neg", "ctrlp", "ctrln"});
+  CHECK(r.cell("vcvs").device_class == lvs::DeviceClass::module);
+  CHECK(port_names(r.cell("vcvs")) == Names{"pos", "neg", "ctrlp", "ctrln"});
   const auto& top = r.cell("in.spice");
   CHECK(property(instance(top, "l:1"), "value") == "1n");
-  CHECK(property(instance(top, "v:1"), "value") == "1.8");
-  CHECK(property(instance(top, "amp:1"), "value") == "2");
+  CHECK(property(instance(top, "vsrc:1"), "value") == "1.8");
+  CHECK(property(instance(top, "vcvs:1"), "value") == "2");
 }
 
 TEST_CASE("a model with the wrong port count is rejected", "[cap:lvs-netlist-input][req:SPICE primitive device cards]") {
   Reading r;
   REQUIRE(r.read(".subckt nfet a b\n.ends\nM1 d g s b nfet\nM2 d g s\n").ok());
-  CHECK(r.texts(codes::kBadlyFormed) == Names{"Device \"nfet\" has wrong number of ports for a fet.",
+  CHECK(r.texts(codes::kBadlyFormed) == Names{"Device \"nfet\" has wrong number of ports for a MOSFET.",
                                               "Badly formed line in input.", "Badly formed line in input."});
   CHECK(r.cell("in.spice").instances.empty());
+}
+
+TEST_CASE("the wrong-port-count message names the card's device kind",
+          "[cap:lvs-netlist-input][req:SPICE primitive device cards]") {
+  // R3-7 j (approved 2026-11-28): a fixed word per card.
+  struct Card {
+    std::string text;
+    std::string model;
+    std::string kind;
+  };
+  const std::vector<Card> cards{
+      {"Q1 c b e x", "x", "BJT"},
+      {"D1 a k x", "x", "diode"},
+      {"C1 a b 1p x", "x", "capacitor"},
+      {"R1 a b 1k x", "x", "resistor"},
+      {"L1 a b 1n x", "x", "inductor"},
+      {"T1 a b c d x", "x", "transmission line"},
+      {"V1 a b 1", "vsrc", "voltage source"},
+      {"I1 a b 1m", "isrc", "current source"},
+      {"E1 a b c d 2", "vcvs", "controlled voltage source"},
+  };
+  for (const auto& [card, model, kind] : cards) {
+    Reading r;
+    REQUIRE(r.read(".subckt " + model + " p q r s t\n.ends\n" + card + "\n").ok());
+    const auto texts = r.texts(codes::kBadlyFormed);
+    REQUIRE_FALSE(texts.empty());
+    CHECK(texts.front() == "Device \"" + model + "\" has wrong number of ports for a " + kind + ".");
+  }
+}
+
+TEST_CASE("V, I and E cards use fixed models", "[cap:lvs-netlist-input][req:SPICE primitive device cards]") {
+  // R3-7 i (approved 2026-11-28; NG-READ-06): vsrc, isrc and vcvs, and a
+  // model token on these cards is ignored.
+  Reading r;
+  REQUIRE(r.read("V1 p n 1.8 vmod\nI1 p n 1m imod\nE1 p n cp cn 2 emod\n").ok());
+  const auto& top = r.cell("in.spice");
+  CHECK(property(instance(top, "vsrc:1"), "value") == "1.8");
+  CHECK(property(instance(top, "isrc:1"), "value") == "1m");
+  CHECK(property(instance(top, "vcvs:1"), "value") == "2");
+  for (const char* name : {"vmod", "imod", "emod", "v", "i", "e"}) {
+    CHECK_FALSE(r.has_cell(name));
+  }
+}
+
+TEST_CASE("the built-in capacitor holds only its value", "[cap:lvs-netlist-input][req:SPICE primitive device cards]") {
+  // R3-10 g (approved 2026-11-28; NG-READ-06 shows {value double 0.01}).
+  Reading r;
+  REQUIRE(r.read("C1 a b 10p\n").ok());
+  const auto& c = r.cell("c");
+  REQUIRE(c.properties.size() == 1);
+  CHECK(c.properties[0] == lvs::PropertyDef{"value", lvs::PropertyType::real, 0.01, "0"});
 }
 
 TEST_CASE(".MODEL reclassifies a model cell", "[cap:lvs-netlist-input][req:SPICE primitive device cards]") {
@@ -320,7 +382,9 @@ TEST_CASE("placeholder for a PDK device", "[cap:lvs-netlist-input][req:SPICE sub
   CHECK(placeholder.flags.placeholder);
   CHECK(placeholder.device_class == lvs::DeviceClass::module);
   CHECK(port_names(placeholder) == Names{"1", "2", "3", "4"});
-  CHECK(placeholder.properties == std::vector<lvs::PropertyDef>{{"M", lvs::PropertyType::integer, 0.0, "1"}});
+  // R3-10 g (approved 2026-11-28; NG-PDK-01): the call's parameters.
+  CHECK(placeholder.properties == std::vector<lvs::PropertyDef>{{"w", lvs::PropertyType::string, 0.0, "1"},
+                                                                {"l", lvs::PropertyType::string, 0.0, "0.15"}});
   const auto& xm1 = instance(r.cell("in.spice"), "sky130_fd_pr__nfet_01v8:M1");
   CHECK(property(xm1, "w") == "1");
   CHECK(r.texts(codes::kUndefinedCell) ==
@@ -448,7 +512,7 @@ TEST_CASE("home directory in includes (Q-LVS-14)", "[cap:lvs-netlist-input][req:
 TEST_CASE("an unreadable include is skipped", "[cap:lvs-netlist-input][req:Globals, includes and parameters]") {
   Reading r;
   REQUIRE(r.read(".include missing.sp\nR1 a b 1k\n").ok());
-  CHECK(r.texts(codes::kIncludeUnreadable) == Names{"Cannot open include file 'missing.sp'."});
+  CHECK(r.texts(codes::kIncludeUnreadable) == Names{"Error in SPICE file include: No file missing.sp"});
   CHECK(r.cell("in.spice").instances.size() == 1);
 }
 
