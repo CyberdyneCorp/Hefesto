@@ -22,6 +22,9 @@ and keeps a PPM capture and the app's output per run:
              Tcl: the capture is taken in the frame the Interrupt card first
              shows (--capture-running); the fit holds the whole value text
              (round 9); reported;
+  descend-keys  the same two-level schematic, a click on x1 at the middle of
+             the canvas and the `e` binding: click selection, key focus and
+             the descend key (round 9); reported;
   hierarchy  a two-level schematic and `schematic descend x1`: the breadcrumb
              "top.sch › x1" (round 9); reported;
   messages   a schematic with a missing symbol and a failing `schematic select
@@ -30,6 +33,8 @@ and keeps a PPM capture and the app's output per run:
   waveforms  Linux only (the 1024 px macOS screen hides the view tabs): the
              pointer resting on the disabled Waveforms segment, so the view
              tabs' tooltip naming M9 shows (round 9); reported;
+  topbar     Linux only: the Schematic tab at 1920 x 1000, where the top bar
+             has room for its Netlist button (round 9); reported;
   keys       the key-binding sheet opened on the Schematic tab: the
              `schematic` table, its list not collapsed (round 9: the sheet
              lies over the window); reported;
@@ -288,6 +293,29 @@ def hierarchy_run(app: App) -> Run:
     return run
 
 
+def descend_keys_run(app: App, canvas: tuple[int, int, int, int]) -> Run:
+    # A click on x1 (drawn at the middle of the fitted canvas) gives the canvas the key focus and makes
+    # x1 the instance last clicked; the `e` binding of the `schematic` table then descends into it.
+    work = work_dir(app, "descend-keys")
+    (work / "inv.sym").write_text(INV_SYMBOL)
+    (work / "inv.sch").write_text(INV_SCHEMATIC)
+    (work / "top.sch").write_text(TOP_SCHEMATIC)
+    cx, cy = canvas[0] + canvas[2] // 2, canvas[1] + canvas[3] // 2
+    steps = f"wait 800; down {cx},{cy}; up {cx},{cy}; wait 300; key e; wait 300; {PARK}; wait 2000"
+    run = app.run("descend-keys", f"schematic open {work / 'top.sch'}; tab schematic", steps)
+    run.check("depth 1" in run.state(), "a click on x1 and the e binding descend one level")
+    return run
+
+
+def topbar_run(app: App) -> Run:
+    # At 1920 x 1000 the top bar has room for the deferred actions: the Netlist button shows next to
+    # Simulate (it gives way at 1280 px, before the view tabs).
+    run = app.run("topbar", f"schematic open {TESTBENCH}; tab schematic", f"{PARK}; wait 500; wait 2000",
+                  ["--capture-frames", "60", "--width", "1920", "--height", "1000"])
+    run.check(TAB_LINE.search(run.output) is not None, "the Schematic tab is shown at 1920 x 1000")
+    return run
+
+
 def messages_run(app: App) -> Run:
     work = work_dir(app, "messages")
     (work / "missing.sch").write_text(MISSING_SCHEMATIC)
@@ -338,10 +366,12 @@ def main() -> int:
     if canvas is not None:
         runs.append(pan_run(app, canvas, fitted.group("z") if fitted else "?"))
         runs.append(netlist_run(app, canvas))
+        runs.append(descend_keys_run(app, canvas))
     runs.append(hierarchy_run(app))
     runs.append(messages_run(app))
     if app.linux:
         runs.append(waveforms_run(app))
+        runs.append(topbar_run(app))
     runs.append(keys_run(app, "keys", f"schematic open {TESTBENCH}; tab schematic; panel keys show", "schematic"))
     runs.append(keys_run(app, "keys-layout", "panel keys show", None))
 
