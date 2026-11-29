@@ -27,7 +27,7 @@ ctest --preset linux-debug
 | `macos-xcode` | macOS | an Xcode project (build and test with `--preset macos-xcode`, Debug configuration) |
 | `ipados` | macOS | an Xcode project for iPadOS 17, core only, plus the `hefesto_ios_link_probe` app that links the core (build it with `cmake --build build/ipados --target hefesto_ios_link_probe --config Debug -- CODE_SIGNING_ALLOWED=NO`) |
 | `linux-asan`, `macos-asan` | Linux / macOS | Debug with AddressSanitizer and UndefinedBehaviorSanitizer |
-| `linux-tsan` | Linux | Debug with ThreadSanitizer, desktop off (the background DRC worker and its race tests); add `-DHEFESTO_BUILD_DESKTOP=ON -B build/linux-tsan-desktop` to build the desktop DRC host's tests under TSan, as CI does |
+| `linux-tsan` | Linux | Debug with ThreadSanitizer, desktop off (the background DRC worker and its race tests); add `-DHEFESTO_BUILD_DESKTOP=ON -B build/linux-tsan-desktop` to build the desktop DRC host's tests under TSan, as CI does. Tests that assert a wall-clock bound (e.g. a near-linear-time regression check) start with `HEFESTO_SKIP_UNDER_TSAN()` from `tests/unit/common/sanitizers.hpp`: TSan's 10-20x slowdown breaks the bound without a bug, and every other build keeps it |
 | `linux-fuzz` | Linux | Clang libFuzzer targets (Apple Clang has no libFuzzer) |
 | `ci-linux`, `ci-macos` | CI | RelWithDebInfo, warnings as errors; Linux takes the compiler from `CC`/`CXX` |
 | `linux-bench`, `macos-bench` | Linux / macOS | Release with the desktop app and canvas benchmark forced on (Vulkan required); reproduces the canvas spike |

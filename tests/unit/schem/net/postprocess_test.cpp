@@ -15,6 +15,7 @@
 
 #include "hefesto/schem/net/bus.hpp"
 #include "hefesto/schem/net/postprocess.hpp"
+#include "sanitizers.hpp"
 
 namespace schem = hefesto::schem;
 
@@ -234,6 +235,7 @@ TEST_CASE("line breaking: the quote rule wraps at a segment of exactly 130 chara
 // few megabytes. The items are now split once per element.
 TEST_CASE("post-processing: a marker's items are split once, not once per name",
           "[cap:schematic-netlisting][req:Element line post-processing]") {
+  HEFESTO_SKIP_UNDER_TSAN();
   const std::string names = schem::join_bits(schem::expand_bus("R[199999:0]"), ",");
   const std::string items = schem::join_bits(schem::expand_bus("n[199999:0]"), ",");
   const auto start = std::chrono::steady_clock::now();

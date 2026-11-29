@@ -20,6 +20,7 @@
 #include "hefesto/lvs/read/reader.hpp"
 #include "hefesto/lvs/reduce/codes.hpp"
 #include "hefesto/lvs/reduce/reduce.hpp"
+#include "sanitizers.hpp"
 
 namespace {
 
@@ -479,6 +480,7 @@ TEST_CASE("Many parallel fingers (1M)", "[.][slow][cap:lvs-device-reduction][req
 // lookups), with or without markers. The survivor's running marks make it
 // linear.
 TEST_CASE("Parallel merging is linear in the group size", "[cap:lvs-device-reduction][req:Reduction cost]") {
+  HEFESTO_SKIP_UNDER_TSAN();
   for (const bool marked : {false, true}) {
     INFO("series markers: " << marked);
     lvs::NetlistDb db;
