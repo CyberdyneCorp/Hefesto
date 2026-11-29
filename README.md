@@ -16,7 +16,7 @@ It is **data-compatible with [Magic VLSI](https://github.com/RTimothyEdwards/mag
 > - **LVS and simulation (M9):** embedded ngspice in a worker process, deck preparation, results and measurements, layout probing, and the LVS reader, comparison, reduction and property-matching engines; the `lvs` command and the Beta flow are in progress.
 > - **3D (M10):** the 3D tab with layout-layer and mask-layer modes, picking and net highlighting, cross-sections and glTF/STL export (phases 1 and 2 of 3; phase 3 adds the parasitic and current-density overlays).
 > - **Raven go/no-go:** GO (2026-11-10). See [`docs/decisions/raven-go-no-go.md`](docs/decisions/raven-go-no-go.md). Build instructions: [`docs/building.md`](docs/building.md).
-> - **Screenshots:** the running app [at M8](#screenshots-running-app-m8) (Schematic tab), [at M4](#screenshots-running-app-m4) (PCells, managers, Tcl console), [at M3](#screenshots-running-app-m3) (DRC) and [at M2](#screenshots-running-app-m2) (editor), then the [design mockups](#screenshots-design-mockups); the 3D tab is under [3D inspection](#3d-inspection).
+> - **Screenshots:** the running app [at M10](#screenshots-running-app-m10-3d) (3D tab), [at M8](#screenshots-running-app-m8) (Schematic tab), [at M4](#screenshots-running-app-m4) (PCells, place device, wiring, managers, Tcl console), [at M3](#screenshots-running-app-m3) (DRC) and [at M2](#screenshots-running-app-m2) (editor), then the [design mockups](#screenshots-design-mockups); the 3D tab is under [3D inspection](#3d-inspection).
 
 ## Features
 
@@ -74,6 +74,12 @@ mindmap
       Plugins and scripting
 ```
 
+## Screenshots (running app, M10 3D)
+
+Captured by CI on Linux (X11) from the desktop app (`hefesto --input ... --capture-running FILE`, view3d capture job): `render3d` opens the 3D tab on a small test cell in layout-layer mode, with the layer stack (hide, solo, transparency), the Orthographic/Perspective and Isometric/Top/Front/Side views, net isolation, span connected layers, the substrate slab, cross-section, glTF export and Detach view.
+
+![3D tab](docs/images/app/m10-view3d-tab.png)
+
 ## Screenshots (running app, M8)
 
 Captured by CI on macOS from the desktop app (`hefesto --input ... --capture FILE`, step "Capture the Schematic tab").
@@ -105,6 +111,18 @@ Place device runs the PDK's own Tcl generator for `sky130_fd_pr__nfet_01v8`, wit
 `cellmanager create; techmanager create` on `sky130_fd_sc_hd__inv_1`.
 
 ![Cell and technology managers](docs/images/app/m4-managers-cells.png)
+
+### Place device search
+
+The Place device popup filters the PDK's toolkit menus as you type (`mos` on sky130A), grouped by the menus the PDK's own Tcl startup script registered.
+
+![Place device search](docs/images/app/m4-place-device-filter.png)
+
+### Wiring tool
+
+The wiring tool on `sky130_fd_sc_hd__dfxtp_1`: the wire follows the pointer with a HUD showing its type, width and direction, and the inspector shows the wire's width controls and the wiring stack of the technology.
+
+![Wiring tool](docs/images/app/m4-carry-wiring-hud.png)
 
 ### Tcl console
 
