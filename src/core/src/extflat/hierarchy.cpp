@@ -10,6 +10,8 @@
 #include "hefesto/extflat/hierarchy.hpp"
 
 #include <memory>
+#include <optional>
+#include <string>
 #include <unordered_set>
 #include <utility>
 
@@ -236,6 +238,28 @@ bool devices_absent(const Hierarchy& hierarchy, std::string_view def) {
   return id && *id < marks.size() && marks[*id] != 0;
 }
 
+namespace {
+
+// The cap of ReadLimits the overlay's next record passes, as the text after
+// the file name; nullopt within every cap. `kept`: records kept so far;
+// `tokens`: tokens read so far, this record's included.
+std::optional<std::string> overlay_cap(const ReadLimits& limits, const detail::Line& line, std::size_t kept,
+                                       std::uint64_t tokens) {
+  if (line.too_long) {
+    return ", line " + std::to_string(line.number) + ": line longer than " + std::to_string(limits.max_line_bytes) +
+           " bytes";
+  }
+  if (kept >= limits.max_records) {
+    return ": more than " + std::to_string(limits.max_records) + " records";
+  }
+  if (tokens > limits.max_tokens) {
+    return ": more than " + std::to_string(limits.max_tokens) + " tokens";
+  }
+  return std::nullopt;
+}
+
+}  // namespace
+
 diag::Outcome<std::vector<OverlayRecord>> read_res_overlay(cell::LookupContext& ctx, std::string_view cell,
                                                            const ReadOptions& options) {
   const auto path = detail::find_ext_file(options, ctx, cell, ".res.ext");
@@ -256,11 +280,11 @@ diag::Outcome<std::vector<OverlayRecord>> read_res_overlay(cell::LookupContext& 
   std::vector<OverlayRecord> out;
   detail::LineReader reader{text.value(), options.limits.max_line_bytes};
   detail::Line line;
+  std::uint64_t tokens = 0;
   while (reader.next(line)) {
-    if (line.too_long) {
-      return diag::make_native(detail::codes::kLimit, *path + ", line " + std::to_string(line.number) +
-                                                          ": line longer than " +
-                                                          std::to_string(options.limits.max_line_bytes) + " bytes");
+    tokens += line.tokens.size();
+    if (auto reason = overlay_cap(options.limits, line, out.size(), tokens)) {
+      return diag::make_native(detail::codes::kLimit, *path + *reason);
     }
     out.push_back(OverlayRecord{std::vector<std::string>(line.tokens.begin(), line.tokens.end()), line.number});
   }

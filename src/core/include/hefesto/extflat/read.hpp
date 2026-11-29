@@ -51,6 +51,10 @@ struct ReadLimits {
   std::uint64_t max_flat_names = std::uint64_t{1} << 24;  // flat node names
   std::uint64_t max_connections = std::uint64_t{1} << 24; // merge-record elements (array subscripts expanded)
   std::int32_t max_port_index = std::int32_t{1} << 20;    // a `port` record's number (the netlisters number past it)
+  // read_res_overlay keeps every record of a `.res.ext` as tokens: it stops
+  // at the first record (or token) past these, before keeping it (M7 R8).
+  std::uint64_t max_records = std::uint64_t{1} << 24;     // records of one `.res.ext`
+  std::uint64_t max_tokens = std::uint64_t{1} << 27;      // tokens of one `.res.ext`
 };
 
 /// The options of one read.

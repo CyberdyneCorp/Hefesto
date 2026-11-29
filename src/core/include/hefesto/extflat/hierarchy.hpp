@@ -201,7 +201,9 @@ struct OverlayRecord {
 
 /// Reads `<cell>.res.ext` from the three places of `<cell>.ext`
 /// (ext-flattening-read "Resistance-extraction overlay"), as efReadLine
-/// splits it. Fails with EXTFLAT-READ-001 when no overlay is found.
+/// splits it. Fails with EXTFLAT-READ-001 when no overlay is found, and
+/// with EXTFLAT-READ-009 at the first record past ReadLimits::max_records
+/// or token past ReadLimits::max_tokens (the rest is not tokenized).
 [[nodiscard]] diag::Outcome<std::vector<OverlayRecord>> read_res_overlay(cell::LookupContext& ctx,
                                                                          std::string_view cell,
                                                                          const ReadOptions& options);
