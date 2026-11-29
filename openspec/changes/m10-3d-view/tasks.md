@@ -194,6 +194,8 @@ How this plan runs:
 - [ ] 15.3 Bind resistance networks from `extresist-*` output as edges with values. Verify on an extracted cell that every network edge is shown with its value.
 - [ ] 15.4 Bind current density from imported M9 simulation results, and the IR-drop and EM datasets from `reliability-visualization`. Verify with a simulation result of a small cell that values are shown unrecomputed, with legend and range.
 
+Round 7 (DECIDE): limits E1-E5 and the scenarios recorded; phase-3 start note in the decision table.
+
 ## 16. Round 4: desktop 3D look (P1 follow-up)
 
 The desktop 3D tab follows the approved board (`docs/design/mockups/View3D.dc.html`, `docs/images/ui/view3d.png`) in both magic-compat modes (Q-MISC-84, Q-MISC-85, approved 2026-11-24; design "Round 4 decisions"). Tests carry `[cap:view-3d][req:Viewing transform and shading]` or `[cap:hefesto-3d-visualization][req:Interactive 3D inspection]` and name the spec scenario they cover. RENDER works on `m10-3d-round4-render`, SHELL on `m10-3d-round4-shell`; neither edits `view3d/client` routing or the shell's N1 code (round-3 fix pass).

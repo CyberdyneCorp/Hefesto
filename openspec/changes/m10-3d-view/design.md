@@ -37,6 +37,8 @@ Magic's 3D window is `graphics/W3Dmain.c` (about 1,900 lines, OpenGL 1.x immedia
 | P2 | P1 exit | mask-layer source, cross-sections, glTF/STL export | D19 "P2 exit" |
 | P3 | M7 extraction merged (and M9 simulation results for current density) | parasitic and field overlays | D19 "P3 exit": the 3D part of the M10 exit |
 
+P3 started 2026-11-28 at the user's request; see the decision table (`docs/decisions/m10-3d-decision-table.md` "Round 7 (phase 3, round 1)").
+
 P1 needs nothing from GEN except the start gate the user set; it does need M5 STYLES (the parsed `render` statement, the current output style and its scalefactor) for `render name`, `cutbox` and the Q-MISC-73 rules. P2's mask-layer source is the one part that calls GEN. Phasing keeps the first slice useful (layout layers are what users see in 2D) and lets the mask path start from a working mesh, camera and renderer.
 
 P1 implements Magic's mode state exactly: the window opens in mask-layer mode when a current output style exists (otherwise layout-layer mode, Q-MISC-73 amendment), `cif` toggles and rescales by f (Q-MISC-78), and every command returns Magic's values in both modes. Only the mask-layer drawing waits for P2: in mask-layer mode P1 draws the layout-layer mesh with xy scaled by f (the z factors of the f rescale cancel, so its heights are unchanged) and the screen shows a "mask layers arrive in phase 2" notice. Opening directly in layout-layer mode was rejected: Magic's default view carries the f factor (W3Dmain.c:1374-1376) and `cif` divides it out in `float` (:890), so `scroll ... rel` (MISC-3D-03) and the `cif` round trip (MISC-3D-02) would not match. No `CORE-NOTIMPL` code and no MISC-3D deviation are needed for the mode.
@@ -226,6 +228,8 @@ Mask-layer mode calls `mask::generate_flat` on the rendered cell over the cut bo
 ### D16. Overlays (OVERLAY, P3)
 
 Datasets are read, never recomputed: node and coupling capacitance from the `.ext` data of M7 (`extract-file-format`), resistance networks from `extresist-*` output, currents and voltages from M9 simulation results, IR-drop and EM from `reliability-visualization`. Each overlay is a `view3d::overlay::Dataset` (values keyed by net, node or element, with units and range) mapped onto pickable geometry through the net tiles of `connect` and the node positions of the `.ext`/`.res.ext` data. Color maps and legends are the design system's; thresholds filter coupling markers. Only the data binding needs M7; the overlay framework (legend, color map, dataset interface) can be built with synthetic data at the end of P2 if P3 is waiting.
+
+Round 7 (phase 3, round 1, started 2026-11-28) builds the overlay framework (dataset, color maps, legends with title, unit, range and ticks, thresholds, the 3D screen's overlay dropdown), the binding of node and coupling capacitance from the `.ext` output and of resistance networks from the `.res.ext` output, and the data-binding interface for M9 current-density and reliability datasets with a synthetic test. The M9 binding itself waits for M9 results. Overlays behave the same in both magic-compat modes (native). Crafted-input limits, both modes (standing rule of 2026-11-25; approved 2026-11-28): E1 `.ext` read with the `extflat::ReadLimits` defaults; E2 `.res.ext` at 1 GiB per file, 16 MiB per line, 2^22 records; E3 2^22 values per dataset; E4 2^20 coloured prisms and 2^20 edges plus coupling markers per scene, 2^24 tile visits for the per-net search; E5 legend ticks 2..11. A cap reached fails the load or cuts the overlay with a notice; the 3D view keeps drawing.
 
 ### D17. Performance gates (PERF)
 
@@ -572,6 +576,8 @@ All 3D open questions were approved as drafted on 2026-11-13: Q-MISC-70, 71, 74,
 | Q-MISC-88 (B19, 2026-11-26) | compat (ON temporary layers drawn, OFF left out) | D14, D15 |
 | Q-MISC-89 (B20, 2026-11-26) | compat (ON generation errors once per build to the console, OFF not reported) | D15 |
 | B21 (2026-11-26) | Release frame-rate bench with only the bench target | D17 |
+| P3 start note (2026-11-28) | P3 started at the user's request; not an approval of anything else | D1, D16 |
+| E1-E5 (2026-11-28, standing crafted-input rule) | overlay input limits in both modes: `.ext` via `ReadLimits`, `.res.ext` 1 GiB / 16 MiB / 2^22 records, 2^22 values, 2^20 prisms and edges, 2^24 tile visits, ticks 2..11 | D16 |
 
 ## As-landed: round 4 RENDER3D and CAMERA
 
