@@ -297,16 +297,19 @@ bool opens_directly(std::string_view file) noexcept {
   return file.starts_with("/") || file.starts_with("./") || file.starts_with("../");
 }
 
+// `file` itself (`~` and `$` expanded) when it exists.
+std::optional<std::string> existing(platform::FileSystem& fs, const std::string& file,
+                                    const cell::PathVariables& vars) {
+  const auto expanded = cell::expand_entry(file, vars);
+  return expanded && fs.exists(*expanded) ? expanded : std::nullopt;
+}
+
 // extflat's root-file search (PaOpen without the library path): `file`
 // itself when it is a path, else the first `<dir>/<file>` of `path` that
 // exists.
 std::optional<std::string> search(platform::FileSystem& fs, const std::string& file,
                                   const std::vector<std::string>& path, const cell::PathVariables& vars) {
-  if (opens_directly(file)) return fs.exists(file) ? std::optional{file} : std::nullopt;
-  if (file.starts_with("~") || file.starts_with("$")) {
-    const auto expanded = cell::expand_entry(file, vars);
-    return expanded && fs.exists(*expanded) ? expanded : std::nullopt;
-  }
+  if (opens_directly(file) || file.starts_with("~") || file.starts_with("$")) return existing(fs, file, vars);
   for (const std::string& entry : path) {
     const auto dir = cell::expand_entry(entry, vars);
     if (!dir) continue;
