@@ -1009,7 +1009,7 @@ void SchematicView::paint_library_rows(ui::Painter& p, float w, const ThemeToken
 void SchematicView::paint_property_rows(ui::Painter& p, float w, float h, const ThemeTokens& t) const {
   const std::vector<PropertyRow>& rows = properties_.rows();
   if (properties_.target() == PropertyTarget::none) {
-    p.text_centered_y(TextRole::small, kPadX, kRowHeight / 2.0F, "Click an instance to see its properties",
+    p.text_centered_y(TextRole::small, kPadX, kRowHeight / 2.0F, "Click an instance or a wire to see its properties",
                       t.text_tertiary);
   } else if (properties_.editable()) {
     const float y = static_cast<float>(rows.size()) * kRowHeight + kRowHeight / 2.0F;

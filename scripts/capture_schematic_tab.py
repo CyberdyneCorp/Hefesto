@@ -11,8 +11,8 @@ and keeps a PPM capture and the app's output per run:
              tab segment; macOS, whose 1024 px screen hides the view tabs:
              `tab schematic`); gating, as since round 6/7;
   selection  a netlist run (writes the wires' `lab`), `hilight net IN`,
-             `hilight instance C1`, `select instance R1`, `select wire 0`:
-             the selection mark (white, dashed box), R1's properties in the
+             `hilight instance C1`, `select wire 0`, `select instance R1` (the panel
+             shows the object selected last): the selection mark, R1's properties in the
              field view and the net highlighting; gating;
   field      a click on the `value` row of R1 (place printed by the
              selection run), the value typed in the field editor, Return:
@@ -89,7 +89,7 @@ KEY_SHEET = re.compile(r"^hefesto: key sheet (?P<table>\S+), list (?P<w>\d+) x (
 MESSAGES = re.compile(r"messages (?P<errors>\d+) errors (?P<warnings>\d+) warnings")
 WIRE0_AT = re.compile(r"wire0 at (?P<x>-?\d+),(?P<y>-?\d+)")
 LIBRARY_AT = re.compile(r"library at (?P<x>-?\d+),(?P<y>-?\d+)")
-COMMANDS = re.compile(r"commands (?P<n>\d+) last (?P<last>\S+)")
+COMMANDS = re.compile(r"commands (?P<n>\d+) last (?P<last>[^,\s]+)")
 CRUMB_BAR = 28  # schematic_view.cpp kCrumbBar: the breadcrumb bar right above the canvas
 ROW_HEIGHT = 24  # schematic_view.cpp kRowHeight
 WAVEFORMS_AT = "505,24"  # the Waveforms segment of the view tabs at 1280 x 800 (tabs at x 252-548)
@@ -248,7 +248,7 @@ def tab_run(app: App) -> tuple[Run, tuple[int, int, int, int] | None]:
 
 def selection_run(app: App) -> Run:
     commands = (f"schematic open {TESTBENCH}; tab schematic; schematic netlist; schematic hilight net IN; "
-                "schematic hilight instance C1; schematic select instance R1; schematic select wire 0")
+                "schematic hilight instance C1; schematic select wire 0; schematic select instance R1")
     run = app.run("selection", commands, f"{PARK}; wait 500; wait 2000")
     state = run.state()
     run.check("properties R1 3 rows name=R1 value=10k m=1" in state, "the field view shows R1's three attributes")
