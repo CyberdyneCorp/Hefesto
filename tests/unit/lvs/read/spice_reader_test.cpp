@@ -66,6 +66,16 @@ TEST_CASE("quotes make one token", "[cap:lvs-netlist-input][req:SPICE lexical st
   CHECK(r.printed("Token \"'yz'\" is not a parameter!"));
 }
 
+TEST_CASE("a double quote inside a name opens no quote", "[cap:lvs-netlist-input][req:SPICE lexical structure]") {
+  // NG-REP-04: netgen reads `b"q` as one name, so the next token stays apart.
+  Reading r;
+  REQUIRE(r.read(".subckt top a b\"q\nR1 a b\"q 1k\n.ends\n").ok());
+  const auto& top = r.cell("top");
+  const auto& r1 = instance(top, "r:1");
+  CHECK(connections(top, r1) == Names{"a", "b\"q"});
+  CHECK(property(r1, "value") == "1k");
+}
+
 TEST_CASE("card names and element letters ignore case", "[cap:lvs-netlist-input][req:SPICE lexical structure]") {
   Reading r;
   REQUIRE(r.read(".SuBcKt cell a b\nr1 a b 1k\nm2 a a b b nfet\n.EnDs\n").ok());

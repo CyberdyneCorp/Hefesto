@@ -16,9 +16,12 @@ Each case is ``tests/golden/LVS/cases/<ID>/`` with ``case.toml`` and ``input/``:
   returned Tcl values are captured on stdout and a Tcl error never stops the script;
 * the outputs are stdout, stderr and the exit status (``bytes``), plus ``comp.out`` and, with ``-json``,
   ``comp.json`` (``lvs-canonical``, lvs-reports "Canonical golden comparison") for cases that run ``lvs``;
-* ``[hefesto]`` runs the same script through ``hefesto-cli``. Until the ``lvs`` command and a netgen script
-  driver exist (LVSCMD, task 12) every case is deferred to M9 in ``tests/golden/deviations.toml`` (the
-  block between the ``LVS deferrals`` markers, rewritten by this driver).
+* ``[hefesto]`` runs the same script through ``hefesto-cli``. The block between the ``LVS deferrals``
+  markers of ``tests/golden/deviations.toml``, rewritten by this driver, lists per case the outputs that do
+  not replay yet: stdout, stderr and the exit status of every case until hefesto-cli runs netgen scripts
+  as netgen does (LVSCMD, src/cli), and each ``comp.out``/``comp.json`` listed in ``COMP_DEFERRED`` (with
+  its reason) or ``COMP_DECIDED`` (a decided difference from netgen). Every other ``comp.out`` and
+  ``comp.json`` replays (M9 round 4) and is compared.
 
 Run ``python3 tools/golden/authoring/lvs_cases.py`` to (re)write every case; ``--check`` only reports
 cases whose files differ. ``expected/`` is never touched.
@@ -857,25 +860,103 @@ def write(cases: list[Case], check: bool = False, root: Path = CASES) -> list[st
 DEVIATIONS = REPO / "tests" / "golden" / "deviations.toml"
 DEFERRAL_BEGIN = "# --- LVS deferrals (m9-lvs-simulation task 3.5; tools/golden/authoring/lvs_cases.py) ---\n"
 DEFERRAL_END = "# --- END LVS deferrals ---\n"
-DEFERRAL_REASON = ("captured from netgen 1.5.327 (m9-lvs-simulation design D19); hefesto-cli has no netgen "
-                   "script driver yet and its lvs command answers CORE-NOTIMPL-009 until LVSCMD (task 12) lands "
-                   "with LVSHIER and LVSREP: the owning workstream drops this deferral when the case replays")
+STD_OUTPUTS = ("stdout.txt", "stderr.txt", "exitcode.txt")
+DEFERRAL_REASON = ("captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit "
+                   "status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or "
+                   "'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the "
+                   "netgen commands other than lvs at top level, and exit refused in the script sandbox, exit "
+                   "status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)")
+TWO_RUNS = ("comp.out is the second lvs run's: after netgen's failed reset the second run reads the netlists "
+            "again into files 2 and 3 of the same session, which the lvs command does not do (lvs/cmd session)")
+GROUPING = ("all mismatch fragments of a pair form one class until lvs/cmp exposes its class partition (R3-9)")
+# comp.out/comp.json outputs that do not replay yet (M9 round 4 replay, LVSCORE), with the reason.
+COMP_DEFERRED: dict[str, tuple[tuple[str, ...], str]] = {
+    "NG-ALG-04": (("comp.out",), "four parallel inverters with property parallel none: netgen reports "
+                  "'Netlists match with 1 symmetry.', the lvs flow resolves the symmetry (lvs/cmp)"),
+    "NG-HIER-04": (("comp.out",), TWO_RUNS),
+    "NG-HIER-06": (("comp.out",), TWO_RUNS),
+    "NG-HIER-07": (("comp.out",), "shorted ports after zero-valued removal: netgen's second compare attempt logs "
+                   "no summary and reports Y1/Y2 as shorted pins (lvs-hierarchy 'Duplicate and shorted pins'; "
+                   "spec text asked of the LVS spec team)"),
+    "NG-HIER-08": (("comp.out",), "a series merge after a parallel merge: netgen sums the three resistors "
+                   "(4000), Hefesto reconciles 2k||1k in series with 1k (record order of the merge, spec text "
+                   "asked of the LVS spec team)"),
+    "NG-NAME-02": (("comp.out",), "structural Verilog input (task 6.3, CORE-NOTIMPL-009)"),
+    "NG-NAME-03": (("comp.out",), "the reader's 'Binary input' rule stops on a UTF-8 name netgen reads (spec "
+                   "versus capture, asked of the LVS spec team)"),
+    "NG-PIN-02": (("comp.out",), GROUPING),
+    "NG-PIN-03": (("comp.out",), "a subcell pin missing in one circuit: netgen lists it as (no matching pin) in "
+                  "the subcell's pin table (lvs/hier pin matching)"),
+    "NG-PIN-04": (("comp.out",), "structural Verilog input (task 6.3, CORE-NOTIMPL-009)"),
+    "NG-PIN-05": (("comp.out",), "netgen logs 'Netlists do not match.' for the port-error pair before its "
+                  "fragments (lvs/hier per-pair flow)"),
+    "NG-PROP-05": (("comp.out",), TWO_RUNS),
+    "NG-PROP-06": (("comp.out",), "as/ad associated to source/drain on a flipped device: netgen reports property "
+                   "errors where the spec scenario swaps as/ad (spec versus capture, asked of the LVS spec team)"),
+    "NG-PROP-07": (("comp.out",), TWO_RUNS),
+    "NG-PROP-10": (("comp.out",), "netgen flattens the r1 instances of top before merging ('Flattening instances "
+                   "of r1 in cell top (0) makes a better match'; pre-match heuristic, Q-LVS-11)"),
+    "NG-PROP-11": (("comp.out",), "property derive: netgen reports area as missing in circuit 1 (lvs/setup "
+                   "derive)"),
+    "NG-RED-03": (("comp.out",), TWO_RUNS),
+    "NG-RED-04": (("comp.out",), "netgen reports property errors with no detail lines for the 2x2 resistor "
+                  "network, Hefesto reconciles it to a match (Q-LVS-10 failure path, lvs/prop)"),
+    "NG-RED-05": (("comp.out",), TWO_RUNS),
+    "NG-REP-02": (("comp.json",), "JSON pins follow netgen's matching order, and the property values print the "
+                  "merged M (lvs/report)"),
+    "NG-REP-03": (("comp.json",), "JSON pins follow netgen's matching order, and doubles print as 1e-6 "
+                  "(lvs/report)"),
+    "NG-SET-08": (("comp.out",), "netgen flattens the r1 instances of top before merging (pre-match heuristic, "
+                  "Q-LVS-11)"),
+    "NG-SET-09": (("comp.out",), "equate classes pin-list form: netgen renames blk2's pins to x and y "
+                  "(lvs/setup equate pins)"),
+}
+# Outputs that differ from netgen by decision: (decisions, outputs, reason).
+COMP_DECIDED: dict[str, tuple[tuple[str, ...], tuple[str, ...], str]] = {
+    "NG-REP-04": (("Q-LVS-12", "Q-LVS-13"), ("comp.out", "comp.json"),
+                  "names are written literally, not as printf formats (Q-LVS-12 fix), and the JSON file is valid "
+                  "JSON (Q-LVS-13 fix); also " + GROUPING),
+    "NG-SET-13": (("Q-LVS-16",), ("stdout.txt", "comp.out"),
+                  "format 0 is rejected (Q-LVS-16 Resolution: widths at or below zero are not applied, both "
+                  "modes); netgen applies 0 0 (R3-10 e, approved 2026-11-28)"),
+}
 
 
 def output_names(case: Case) -> list[str]:
-    names = ["stdout.txt", "stderr.txt", "exitcode.txt"]
+    names = list(STD_OUTPUTS)
     names += ["comp.out"] if case.lvs_outputs else []
     names += ["comp.json"] if case.json else []
     names += [n for n in case.extra_outputs if n not in names]
     return names
 
 
+def deferred_outputs(case: Case) -> list[str]:
+    """The outputs of ``case`` that do not replay: the console streams, plus its COMP_DEFERRED entry, plus
+    any extra output (log files are not replayed yet)."""
+    comp = COMP_DEFERRED.get(case.id, ((), ""))[0]
+    return [n for n in output_names(case) if n in STD_OUTPUTS or n in comp or n not in ("comp.out", "comp.json")]
+
+
+def _deferral_entry(case: Case) -> str:
+    outputs = deferred_outputs(case)
+    reason = DEFERRAL_REASON
+    if case.id in COMP_DEFERRED:
+        reason += "; " + ", ".join(COMP_DEFERRED[case.id][0]) + ": " + COMP_DEFERRED[case.id][1]
+    if case.id not in COMP_DECIDED:
+        return f"\n[{case.id}]\ndeferred = \"M9\"\noutputs = {_qlist(outputs)}\nreason = {_q(reason)}\n"
+    decisions, decided, why = COMP_DECIDED[case.id]
+    names = [n for n in output_names(case) if n in outputs or n in decided]
+    later = ", ".join(f'"{n}" = "M9"' for n in names if n not in decided)
+    return (f"\n[{case.id}]\ndecisions = {_qlist(list(decisions))}\ndeferred = \"M9\"\n"
+            f"deferred_outputs = {{ {later} }}\noutputs = {_qlist(names)}\n"
+            f"reason = {_q(', '.join(decided) + ': ' + why + '; ' + reason)}\n")
+
+
 def deferral_block(cases: list[Case]) -> str:
-    """The deviations.toml entries that defer every LVS case to M9 until the lvs command replays it."""
+    """The deviations.toml entries of the LVS outputs that do not replay yet."""
     lines = [DEFERRAL_BEGIN]
     for case in cases:
-        lines.append(f"\n[{case.id}]\ndeferred = \"M9\"\noutputs = {_qlist(output_names(case))}\n"
-                     f"reason = {_q(DEFERRAL_REASON)}\n")
+        lines.append(_deferral_entry(case))
     lines.append("\n" + DEFERRAL_END)
     return "".join(lines)
 

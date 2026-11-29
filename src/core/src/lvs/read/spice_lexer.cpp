@@ -23,6 +23,22 @@ bool is_digit(char c) noexcept {
   return c >= '0' && c <= '9';
 }
 
+bool is_letter(char c) noexcept {
+  return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
+}
+
+/// Whether `c` opens a quoted string after the token text `current`. A single
+/// quote directly after a digit opens none ("Quotes"), and neither does a
+/// double quote directly after a letter or digit: NG-REP-04 shows netgen
+/// reading `b"q` as one name.
+bool opens_quote(char c, const std::string& current) noexcept {
+  const char before = current.empty() ? '\0' : current.back();
+  if (c == '\'') {
+    return !is_digit(before);
+  }
+  return c == '"' && !is_digit(before) && !is_letter(before);
+}
+
 }  // namespace
 
 std::string_view Lexer::peek_line(std::size_t pos) const noexcept {
@@ -125,7 +141,7 @@ std::vector<std::string> tokenize(std::string_view line) {
       }
       continue;
     }
-    if (c == '"' || (c == '\'' && !(!current.empty() && is_digit(current.back())))) {
+    if (opens_quote(c, current)) {
       quote = c;
     }
     current.push_back(c);
