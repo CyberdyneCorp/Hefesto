@@ -95,6 +95,7 @@ target_sources(hefesto_shell_desktop PRIVATE
 # stack panel, gestures, picking) and its view models.
 target_sources(hefesto_shell_desktop PRIVATE
   src/view3d_models.cpp
+  src/view3d_overlay.cpp
   src/view3d_view.cpp)
 
 # M8 (openspec/changes/m8-schematic tasks 13.1, 13.2, SHELL): the schematic
