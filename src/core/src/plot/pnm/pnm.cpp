@@ -84,7 +84,11 @@ class Writer {
  public:
   Writer(const Region& region, const PlotTech& paint, const Params& params, const PlotContext& context,
          const PnmScene& scene)
-      : region_(region), paint_(paint), params_(params), context_(context) {
+      : region_(region),
+        paint_(paint),
+        params_(params),
+        context_(context),
+        null_display_(context.magic_compat && scene.null_display) {
     const tech::Technology& tech = *scene.technology;
     for (std::size_t p = 0; p < tech.plane_count(); ++p) {
       home_.push_back(tech.home_plane_types(static_cast<tech::PlaneId>(p)));
@@ -114,6 +118,7 @@ class Writer {
   const Params& params_;
   const PlotContext& context_;
   std::vector<tech::TypeMask> home_;  // DBHomePlaneTypes per plane
+  bool null_display_;                 // Q-MISC-108: display-derived write masks are 0
 };
 
 std::optional<db::Rect> Writer::paint_bbox() const {
@@ -167,7 +172,11 @@ bool Writer::paint_tile(Raster& raster, const connect::TreeTile& found, const db
   }
   // A type outside the user types, or with no write mask, is not drawn
   // (Magic reads PaintStyles out of bounds for the former).
-  if (type >= paint_.pnm_paint.size() || paint_.pnm_paint[type].wmask == 0) {
+  if (type >= paint_.pnm_paint.size()) {
+    return true;
+  }
+  const PnmPaint& style = paint_.pnm_paint[type];
+  if ((null_display_ ? style.null_display_wmask : style.wmask) == 0) {
     return true;
   }
   const Rgb color = paint_.pnm_paint[type].color;

@@ -311,7 +311,7 @@ Raised 2026-11-29 by the round 2 PNM and IROUTE workstream; each is implemented 
 | Q-MISC-105 | `plot pnm` with no plot section ends Magic with SIGSEGV (MISC-PLOT-11, exit 139) | **fix** | Print the warning and plot with the `default` colours, in both modes; MISC-PLOT-11 becomes a documented deviation. | proposed 2026-11-29 |
 | Q-MISC-106 | PNM antialiasing reads outside the strip buffer | **fix** | A read outside the buffer gives the background; reads inside it stay Magic's. | proposed 2026-11-29 |
 | Q-MISC-107 | PNM interrupt is tested once per strip | **fix** | Also test the cancel token before each output row; same message and cleanup. | proposed 2026-11-29 |
-| Q-MISC-108 | Magic's null display (`-dnull`) gives every display style write mask 0, so `default`/`draw <type>` PNM plots are the background only (every PNM capture) | **compat** | ON: display-derived write masks 0, as the captures. OFF: the `7bit` write masks (colours). Loader change is PLOTTECH's; the writer matches the 12 captured images. | proposed 2026-11-29 |
+| Q-MISC-108 | Magic's null display (`-dnull`) gives every display style write mask 0, so `default`/`draw <type>` PNM plots are the background only (every PNM capture) | **compat** | Headless session, ON: display-derived write masks 0, as the captures (`dstyle`-file masks still paint). OFF, or a session with a display: the `7bit` write masks (colours). Implemented (`PnmPaint::null_display_wmask`, `PnmScene::null_display`); the writer matches the 12 captured images. | proposed 2026-11-29 |
 | Q-LEGACY-120 | `iroute` integer parameters outside the int range wrap (`atoi`) | **fix** | Refuse the value with the parameter's own error; the parameter keeps its value. | proposed 2026-11-29 |
 
 ### Round 2 rows (EXPORT)

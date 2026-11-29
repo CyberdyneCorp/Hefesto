@@ -34,6 +34,7 @@
 #include "hefesto/db/layer_list.hpp"
 #include "hefesto/diag/diagnostic.hpp"
 #include "hefesto/editor/editor_state.hpp"
+#include "hefesto/platform/services.hpp"
 #include "hefesto/plot/io/atomic_file.hpp"
 #include "hefesto/plot/pnm/pnm.hpp"
 #include "hefesto/plot/ps/postscript.hpp"
@@ -198,6 +199,23 @@ CommandResult plot_postscript(CommandContext& ctx, const editor::EditorState& ed
   return commit(file.value());
 }
 
+// The technology, where the display styles of the default colours are
+// found when the technology has no `plot` section (the session's styles,
+// then the current and the technology's directory, as the loader does),
+// and whether the session is headless (Magic's null display).
+PnmScene pnm_scene(CommandContext& ctx, const editor::EditorState& editor) {
+  PnmScene scene;
+  scene.technology = editor.technology.get();
+  scene.styles.session = editor.styles ? &*editor.styles : nullptr;
+  scene.null_display = !editor.styles.has_value();  // headless: Magic's null display (Q-MISC-108)
+  scene.styles.files = &ctx.services().files;
+  scene.styles.search_dirs = {platform::Path{"."}};
+  if (!editor.technology->file_name().empty()) {
+    scene.styles.search_dirs.push_back(platform::Path{editor.technology->file_name()}.parent_path());
+  }
+  return scene;
+}
+
 // write_pnm reports its own refusals (no plot section, a bad width, an
 // empty region) and writes nothing then: the file is kept only when it
 // returns an image of positive size.
@@ -210,7 +228,7 @@ CommandResult plot_pnm(CommandContext& ctx, const editor::EditorState& editor, c
         diag::make(kCannotOpen, "Could not open file `" + request.file + "' for writing"));
   }
   const diag::Outcome<PnmInfo> image = write_pnm(region, editor.technology->plot(), editor.plot, writer_context(ctx, editor),
-                                                 request.pnm_width, file.value().stream());
+                                                 request.pnm_width, file.value().stream(), pnm_scene(ctx, editor));
   if (!image.ok()) {
     return CommandResult::failure(image.error());
   }

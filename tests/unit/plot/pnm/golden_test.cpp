@@ -11,9 +11,9 @@
 // (graphics/grMain.c grBitPlaneMask, grDStyle.c:243): every display style
 // Magic loads has write mask 0, so the PNM styles `default` and
 // `draw <type>` take write mask 0 and pnmTile paints nothing. Every capture
-// is the background only (proposed row Q-MISC-108). The cases here use the
-// plot styles the technology loader computes with those masks cleared, as
-// that null display gives them; the images then check the header, the size,
+// is the background only (row Q-MISC-108). The cases here plot with
+// PnmScene::null_display and magic-compat ON, which give those masks as
+// that null display does; the images then check the header, the size,
 // the strips, the background, the downsampling and the antialiasing sums of
 // a uniform strip (255 exactly) against Magic.
 //
@@ -111,13 +111,9 @@ struct CaseSession {
     scene.styles.search_dirs = {input};
     plot::PlotContext context;
     context.sink = &sink;
+    scene.null_display = true;  // Magic's null display (Q-MISC-108, magic-compat ON)
     std::ostringstream out;
-    // Magic's null display: every display-derived write mask is 0 (Q-MISC-108).
-    plot::PlotTech null_display = editor.technology->plot();
-    for (plot::PnmPaint& paint : null_display.pnm_paint) {
-      paint.wmask = 0;
-    }
-    const auto info = plot::write_pnm(region.value(), null_display, editor.plot, context, width, out, scene);
+    const auto info = plot::write_pnm(region.value(), editor.technology->plot(), editor.plot, context, width, out, scene);
     REQUIRE(info.ok());
     return out.str();
   }

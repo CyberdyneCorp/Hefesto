@@ -56,6 +56,11 @@ struct PnmScene {
   /// has no `plot` section (as the technology loader passes them to
   /// read_plot_section); empty: the bundled `mos` styles.
   StyleSource styles;
+  /// The session has no graphics display (headless, Magic's `-dnull`).
+  /// With magic-compat ON the write masks taken from display styles are
+  /// then 0, as the null display's bit-plane mask makes them, and only
+  /// `null_display_wmask` paints (Q-MISC-108); OFF paints `wmask`.
+  bool null_display = false;
 };
 
 /// Writes the PNM plot of `region`, `width` pixels wide, to `out`.

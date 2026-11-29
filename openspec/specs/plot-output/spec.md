@@ -337,7 +337,7 @@ Compatibility: behavioral
 ### Requirement: Platform mechanism of plot output
 
 Magic locates `magicps.pro` and display-style and colour-map files on its system library path and spools raster plots through an external command in a temporary directory (see Q-MISC-44). Hefesto SHALL embed the PostScript prologue text of Magic 8.3.694 byte-for-byte; a PostScript plot SHALL always contain the embedded prologue, and a `magicps.pro` file on disk is not read. The PNM colours come from two sources, as in Magic:
-- **`default` and `draw <type>`** blend the colours of the display styles that draw each type. Magic takes them from the display style table and colour map its display loaded (`GrStyleTable`), so a Magic session with a graphics display can give other PNM colours than a headless one. Hefesto computes them when the technology is loaded, from the `7bit` display class of the technology's style type, the class Magic's null display uses (`mos.7bit.dstyle` and `mos.7bit.std.cmap` for the `mos` style type), whatever display the session has: the two files are searched in the current directory, then in the technology file's directory, then among Hefesto's bundled resources. Magic's null display (`-dnull`) has no bit planes, so every display style it loads has write mask 0 and a headless Magic paints none of these types: its PNM image is the background only, the size of the paint box (every PNM golden capture; Q-MISC-108, pending, decides whether `magic-compat` ON reproduces that).
+- **`default` and `draw <type>`** blend the colours of the display styles that draw each type. Magic takes them from the display style table and colour map its display loaded (`GrStyleTable`), so a Magic session with a graphics display can give other PNM colours than a headless one. Hefesto computes them when the technology is loaded, from the `7bit` display class of the technology's style type, the class Magic's null display uses (`mos.7bit.dstyle` and `mos.7bit.std.cmap` for the `mos` style type), whatever display the session has: the two files are searched in the current directory, then in the technology file's directory, then among Hefesto's bundled resources. Magic's null display (`-dnull`) has no bit planes, so every display style it loads has write mask 0 and a headless Magic paints none of these types: its PNM image is the background only, the size of the paint box (every PNM golden capture). Hefesto follows Q-MISC-108 (proposed, compat): in a headless session (no display styles, as Magic's `-dnull`) with `magic-compat` ON, the write masks these types take from display styles are 0 and only masks from a `dstyle` file (`draw <type> <style>` after `dstyle`, and `map` of such types) paint, so the image is Magic's background-only one; with `magic-compat` OFF, and in a session with a display, the `7bit` write masks paint the blended colours.
 - **`color` and `dstyle` lines** load a plot-only colour map and style table (default names `<style type>.7bit.mraster.cmap` and `<style type>.7bit.mraster_dstyle`), used by `draw <type> <style>` and discarded at the end of the section. They SHALL search the current directory, then the technology file's directory, then the bundled resources. Magic searches the current directory, then its system library path (`SysLibPath`), which Hefesto does not have; the technology's directory takes its place. A `color` or `dstyle` file larger than 1 MiB is a format error (`Format error in colormap file`, `Format error in display style file`) and is not read past that size, in both `magic-compat` settings (Q-MISC-56); Magic reads any size, but uses at most 128 colours and one line per display style.
 
 Hefesto SHALL bundle, unmodified and with Magic's notice, `mos.7bit.mraster.cmap` and `mos.7bit.mraster_dstyle` (for `color` and `dstyle` lines without a file name) and `mos.7bit.dstyle` and `mos.7bit.std.cmap` (for the `default` colours when no display style set is loaded), unless Hefesto's display assets already carry the last two. Hefesto SHALL NOT start a process to print a plot on any platform.
@@ -357,9 +357,24 @@ Compatibility: informative
 - **THEN** `Format error in colormap file` is reported, PNM plotting is disabled for the technology, and no more than 1 MiB and one byte of the file is read
 
 #### Scenario: Default PNM colours on an iPad
-- **GIVEN** the sky130A technology, whose `style pnm` has `default` and no `color` or `dstyle` line, on iPadOS with no Magic installation and no display style set loaded
+- **GIVEN** the sky130A technology, whose `style pnm` has `default` and no `color` or `dstyle` line, in the iPadOS app (a session with a display) with no Magic installation
 - **WHEN** the user runs `plot pnm inv 200`
 - **THEN** the image is written with the blended colours of the display styles in the bundled `mos.7bit.dstyle` and `mos.7bit.std.cmap`; the `mos.7bit.mraster` files are not used
+
+#### Scenario: Headless PNM plot from display styles with magic-compat on
+- **GIVEN** a headless session (no display styles) with `magic-compat` ON and a technology whose `style pnm` has only `default`
+- **WHEN** the user runs `plot pnm out 100` over painted metal1
+- **THEN** `out.pnm` has the size of the paint box and only the background colour, as Magic's null display writes it (Q-MISC-108)
+
+#### Scenario: Headless PNM plot from display styles with magic-compat off
+- **GIVEN** the same session and technology with `magic-compat` OFF
+- **WHEN** the user runs `plot pnm out 100` over painted metal1
+- **THEN** metal1's pixels have the blended `7bit` colour of its display styles
+
+#### Scenario: Headless PNM plot from a dstyle file with magic-compat on
+- **GIVEN** a headless session with `magic-compat` ON and a `style pnm` with `dstyle my.dstyle` and `draw metal1 first`
+- **WHEN** the user runs `plot pnm out 100` over painted metal1
+- **THEN** metal1 is painted with the file style's colour: masks from a `dstyle` file are not display masks
 
 ### Requirement: Plot behaviour with magic-compat off
 

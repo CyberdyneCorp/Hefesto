@@ -74,9 +74,14 @@ struct Rgb {
 
 /// How PNM paints a user type (Magic's pstyle): the write mask of the
 /// display styles blended into it and the blended colour.
+/// `null_display_wmask` is the part of `wmask` that does not come from the
+/// display styles (`draw <type> <style>` after a `dstyle` file): the whole
+/// write mask under Magic's null display, whose bit-plane mask 0 clears
+/// every display style's mask (Q-MISC-108).
 struct PnmPaint {
   std::uint32_t wmask = 0;
   Rgb color;
+  std::uint32_t null_display_wmask = 0;
 
   friend bool operator==(const PnmPaint&, const PnmPaint&) = default;
 };

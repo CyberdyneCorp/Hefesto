@@ -128,6 +128,7 @@ struct Fixture {
   plot::Params params;
   plot::PlotContext context;
   diag::CollectingSink sink;
+  bool null_display = false;  // PnmScene::null_display (Q-MISC-108)
 
   void paint(const db::Rect& r, std::string_view type) {
     REQUIRE(db::paint(cell, *t, r, type_of(*t, type)).ok());
@@ -148,6 +149,7 @@ struct Fixture {
                                      const plot::PlotTech* tech_override = nullptr) {
     plot::PnmScene scene;
     scene.technology = t.get();
+    scene.null_display = null_display;
     context.sink = &sink;
     const plot::PlotTech paint = tech_override != nullptr ? *tech_override : colours(*t);
     return plot::write_pnm(region(area), paint, params, context, width, out, scene);
@@ -498,4 +500,45 @@ TEST_CASE("default PNM colours come from the bundled 7bit display files", PLATFO
   REQUIRE(f.write({0, 0, 10, 10}, 10, out, &none).ok());
   const Image image = parse(out.str());
   CHECK_FALSE(same(image.at(5, 5), kWhite));  // metal1 has a 7bit display style
+}
+
+// ------------------------------------------ null display (Q-MISC-108)
+
+TEST_CASE("headless magic-compat ON: display-derived PNM colours paint nothing", PLATFORM_REQ) {
+  // Magic's null display (-dnull) has bit-plane mask 0, so every display
+  // style's write mask is 0 and a `default` plot is the background only,
+  // as every MISC-PLOT PNM capture is.
+  Fixture f(load("plot\n    style pnm\n        default\nend\n"));
+  f.null_display = true;
+  f.context.magic_compat = true;
+  f.paint({0, 0, 10, 10}, "metal1");
+  std::ostringstream out;
+  REQUIRE(f.write({0, 0, 10, 10}, 10, out, &f.t->plot()).ok());
+  const Image image = parse(out.str());
+  CHECK(image.width == 10);
+  CHECK(same(image.at(5, 5), kWhite));
+}
+
+TEST_CASE("headless magic-compat OFF: display-derived PNM colours paint the 7bit colours", PLATFORM_REQ) {
+  Fixture f(load("plot\n    style pnm\n        default\nend\n"));
+  f.null_display = true;
+  f.context.magic_compat = false;
+  f.paint({0, 0, 10, 10}, "metal1");
+  std::ostringstream out;
+  REQUIRE(f.write({0, 0, 10, 10}, 10, out, &f.t->plot()).ok());
+  CHECK_FALSE(same(parse(out.str()).at(5, 5), kWhite));
+}
+
+TEST_CASE("headless magic-compat ON: masks from a dstyle file still paint", PLATFORM_REQ) {
+  Fixture f;
+  f.null_display = true;
+  plot::PlotTech p = colours(*f.t);
+  p.pnm_paint[type_of(*f.t, "metal1")].null_display_wmask = 1;  // `draw metal1 <style>` after `dstyle`
+  f.paint({0, 0, 10, 10}, "metal1");
+  f.paint({20, 0, 30, 10}, "poly");
+  std::ostringstream out;
+  REQUIRE(f.write({0, 0, 30, 10}, 30, out, &p).ok());
+  const Image image = parse(out.str());
+  CHECK(same(image.at(5, 5), kMetal1));
+  CHECK(same(image.at(25, 5), kWhite));  // poly's mask came from a display style
 }

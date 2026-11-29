@@ -60,7 +60,7 @@ REASON = ("captured from Magic 8.3.694 (m10-plot-route design D19); hefesto-cli 
           "iroute until MZTECH, MZ and IROUTE land (tasks 9-11): the owning workstream drops this deferral when "
           "the case replays")
 # IROUTE parameter cases replayed by round 2 (tasks.md 11.1).
-REPLAYED: set[str] = {"LEG-MZ-01", "LEG-MZ-09", "LEG-MZ-21", "LEG-MZ-22", "LEG-MZ-23", "LEG-MZ-30"}
+REPLAYED: set[str] = {"LEG-MZ-01", "LEG-MZ-09", "LEG-MZ-21", "LEG-MZ-22", "LEG-MZ-23", "LEG-MZ-27", "LEG-MZ-30"}
 Q35 = ("Q-LEGACY-35: Magic lists a spacing for every type slot up to TT_MAXTYPES, printing the unnamed ones as (null); Hefesto lists the defined types only (fixed in both modes)")
 Q36 = ("Q-LEGACY-36: Magic's SetNoisyBool reports a null-value boolean error whenever it only displays a boolean; Hefesto prints no error (fixed in both modes)")
 DECISIONS: dict[str, tuple[list[str], list[str], str]] = {

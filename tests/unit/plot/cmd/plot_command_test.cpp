@@ -154,6 +154,21 @@ TEST_CASE("plot postscript writes the named file", "[cap:plot-output][req:Plot c
   CHECK(std::distance(fs::directory_iterator{s.dir}, fs::directory_iterator{}) == 1);
 }
 
+TEST_CASE("regression: plot pnm passes the technology to the writer and writes the image",
+          "[cap:plot-output][req:Plot command and plotted region]") {
+  // `plot pnm` once called write_pnm without its scene, so every plot
+  // failed with PLOT-PNM-010 and wrote nothing.
+  for (const bool compat : {true, false}) {
+    INFO("magic-compat " << compat);
+    Top s;
+    s.compat(compat);
+    const auto r = s.run("plot pnm " + s.path("a.pnm") + " 10 m1");
+    CHECK(r.ok());
+    CHECK(texts(r, "PLOT-PNM-010").empty());
+    CHECK(s.file("a.pnm").starts_with("P6\n10 10\n255\n"));
+  }
+}
+
 TEST_CASE("Zero-width box", "[cap:plot-output][req:Plot output safety and limits]") {
   for (const bool compat : {true, false}) {
     Top s;
