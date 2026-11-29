@@ -576,6 +576,24 @@ Magic reference: `RTimothyEdwards/magic` @ `fc5daa9e`.
 - Resolution: compat (X-2 tier 2) — with `magic-compat` ON the generation errors of a 3D mask-layer build (a full build or an incremental rebuild) are reported once per build to the console, with the generator's messages, and are not added as feedback; with it OFF they are not reported (as built in round 5). Magic adds them as feedback on every redraw. CORE implements the ON report in round 6 (view-3d "Rendered geometry", scenarios "Mask generation errors reported once per build with magic-compat ON" and "Mask generation errors not reported with magic-compat OFF"). Approved 2026-11-26.
 - As built (round 6 review fix of PR #133): an incremental rebuild reports the errors of the areas it regenerates (scenario "Mask generation errors of an incremental rebuild reported with magic-compat ON"); the same message from the pieces of one regenerated area counts once (items C2, C3 below, approved 2026-11-27); hefesto-cli's 3D face log (HEFESTO_GL_CAPTURE) reports through the dispatcher, as the desktop tab does.
 
+### Q-MISC-94: the capacitance heat map colours each net by ground plus coupling capacitance
+- Kind: native-choice
+- Status: proposed 2026-11-29 (round 7 CORE; implemented with the recommended option, awaiting the user)
+- Magic behavior: none; Magic has no 3D overlays. The spec says "each net coloured by its total capacitance from the .ext data" without saying whether coupling capacitors count.
+- Evidence: `src/core/include/hefesto/view3d/overlay/capacitance.hpp` (`total_capacitance`), `tests/unit/view3d/overlay/capacitance_test.cpp`
+- Options: total (node capacitance to ground, `FlatNode::raw_cap`, plus every coupling capacitor the net is a terminal of, in fF, unrecomputed) | ground only
+- Recommendation: total; it is what "total capacitance" of a net means for delay and what a designer looks for. Same in both magic-compat modes (native).
+- Resolution: pending the user (implemented as "total").
+
+### Q-MISC-95: resistance-network edges and coupling markers are drawn on top of the mesh
+- Kind: native-choice
+- Status: proposed 2026-11-29 (round 7 RENDER; implemented with the recommended option, awaiting the user)
+- Magic behavior: none; Magic has no 3D overlays.
+- Evidence: `src/render/vulkan/src/mesh3d_overlay_passes.cpp` (edge pass, no depth test or write); test `tests/unit/render/mesh3d_renderer_test.cpp` "Resistance network edges with values"
+- Options: on top (no depth test, like the round-6 net overlay) | depth-tested against the mesh
+- Recommendation: on top; a network under upper metal stays readable in the top view and lines up with the 2D value labels. Same in both magic-compat modes (native).
+- Resolution: pending the user (implemented as "on top").
+
 ### Round-2 decisions without a Q row (approved 2026-11-21)
 
 Native or Hefesto-side questions from M10 round 1 that no Magic quirk entry covers; recorded here with the entries they touch. Each is listed in `docs/decisions/m10-3d-decision-table.md` "Round 2 decisions".
@@ -745,6 +763,12 @@ Resource limits of the phase-3 overlays (hefesto-3d-visualization "Parasitic and
 - **E5: legend ticks.**
   - Status: approved 2026-11-28 (standing crafted-input rule of 2026-11-25).
   - Resolution: in both modes — the legend's tick count is clamped to 2..11.
+- **E6: renderer overlay instances (round 7 RENDER).**
+  - Status: approved 2026-11-28 (standing crafted-input rule of 2026-11-25).
+  - Resolution: in both modes — the renderer draws at most 2^20 heat prisms (`render::kMaxHeatPrisms`) and 2^20 overlay edges (`render::kMaxOverlayEdges`) per frame, the same values as E4; overflow is reported by `heat_truncated()` / `edges_truncated()`.
+- **E7: edge value labels per frame (round 7 SHELL).**
+  - Status: approved 2026-11-28 (standing crafted-input rule of 2026-11-25).
+  - Resolution: in both modes — at most 256 resistance-network value labels are placed per frame (`kMaxEdgeLabels`), largest |value| first; every edge is still drawn.
 
 ## Scope
 

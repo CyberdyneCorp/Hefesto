@@ -220,7 +220,7 @@ Each overlay is a dataset of values keyed by net, node or element, with a title,
 
 Overlays behave the same in both `magic-compat` settings: Magic has no 3D overlays, so there is no Magic behaviour to copy.
 
-Input limits, in both `magic-compat` settings (standing crafted-input rule of 2026-11-25; E1-E5, approved 2026-11-28, docs/decisions/m10-3d-decision-table.md "Round 7"):
+Input limits, in both `magic-compat` settings (standing crafted-input rule of 2026-11-25; E1-E7, approved 2026-11-28, docs/decisions/m10-3d-decision-table.md "Round 7"):
 
 | Limit | Value | When reached |
 |---|---|---|
@@ -229,6 +229,8 @@ Input limits, in both `magic-compat` settings (standing crafted-input rule of 20
 | E3 values per overlay dataset | 2^22 (4,194,304) | further values are dropped, with a notice |
 | E4 drawn overlay items per scene | 2^20 (1,048,576) coloured prisms; 2^20 edges plus coupling markers; 2^24 tile visits for the per-net geometry search | the overlay is cut, with a status note in the legend or notice |
 | E5 legend ticks | clamped to 2..11 | the tick count is clamped |
+| E6 renderer overlay instances per frame | 2^20 heat prisms; 2^20 edges | the rest is not drawn; the renderer reports the truncation |
+| E7 edge value labels per frame | 256, largest absolute value first | further labels are not placed; every edge is still drawn |
 
 Compatibility: native
 

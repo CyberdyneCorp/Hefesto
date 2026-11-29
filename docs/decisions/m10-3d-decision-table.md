@@ -323,8 +323,19 @@ Workstreams of round 6 (design.md "Round 5 and 6 decisions"; tasks.md section 17
 | E3 | values per overlay dataset | approved 2026-11-28 (standing crafted-input rule); 2^22 (4,194,304); further values dropped with a notice; both modes | MISC.md, without a Q row |
 | E4 | drawn overlay items per scene | approved 2026-11-28 (standing crafted-input rule); 2^20 (1,048,576) coloured prisms, 2^20 edges plus coupling markers, 2^24 tile visits for the per-net geometry search; cut with a status note; both modes | MISC.md, without a Q row |
 | E5 | legend ticks | approved 2026-11-28 (standing crafted-input rule); clamped to 2..11; both modes | MISC.md, without a Q row |
+| E6 | renderer overlay instances per frame | approved 2026-11-28 (standing crafted-input rule); 2^20 heat prisms, 2^20 edges (same as E4); overflow reported by `heat_truncated()` / `edges_truncated()`; both modes | MISC.md, without a Q row |
+| E7 | resistance edge value labels per frame | approved 2026-11-28 (standing crafted-input rule); 256, largest |value| first; every edge still drawn; both modes | MISC.md, without a Q row |
 
 Q-MISC numbers: none added. Q-MISC-94 and above are free on origin/main and on every remote branch (216 checked on 2026-11-28; Q-MISC-90 to 93 are taken). Behaviours of the round-7 code workstreams that no Q row covers are reported by them and recorded at integration.
+
+**Recorded at integration (2026-11-29).** Two native choices no Q row covers, implemented with the recommended option and awaiting the user (proposed, not approved):
+
+| Q | Question | Implemented | Alternative |
+|---|---|---|---|
+| Q-MISC-94 | what "total capacitance" of a net means in the capacitance heat map | ground (`raw_cap`) plus every coupling the net is a terminal of, fF, unrecomputed | ground only |
+| Q-MISC-95 | depth handling of resistance edges and coupling markers | drawn on top (no depth test), like the round-6 net overlay | depth-tested against the mesh |
+
+Report only (no decision): heat prisms carry no pick id, so a click on a coloured net picks the net's own mesh geometry underneath.
 
 ### Spec changes of round 7 (applied with the decisions)
 
