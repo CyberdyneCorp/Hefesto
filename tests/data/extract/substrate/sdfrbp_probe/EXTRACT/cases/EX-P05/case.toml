@@ -1,0 +1,60 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The Hefesto Authors
+
+#
+# EX-P05 (task 17.4, decision M7-R7-3): probe of sky130_fd_sc_hd__sdfrbp_1's
+# `VNB_uq0` substrate node. Inputs only: expected/ is written by capture.py in CI.
+# Capture-only (outside tests/golden, so replay.py never runs it); the Hefesto side is
+# tests/unit/extract/node/unique_test.cpp ("a substrate label over space ...").
+# Capture: gh workflow run golden-capture.yml -f mode=capture -f cases=tests/data/extract/substrate/sdfrbp_probe/EXTRACT/cases/EX-P05
+# p1: extract all with the default `extract do unique`; p2: `extract no unique`;
+# p3: `extract do unique` with the second, non-port VNB label (over space at 2343,0) erased.
+
+schema = 1
+id = "EX-P05"
+area = "EXTRACT"
+capability = "extract-nodes-and-labels"
+requirements = ["Unique naming of duplicate labels"]
+tool = "magic"
+description = "sky130 sdfrbp_1 alone: the substrate node name with extract do unique, no unique, and without the second VNB label (M7-R7-3 probe)"
+
+[reference]
+script = "input/commands.tcl"
+argv = ["magic", "-dnull", "-noconsole", "-rcfile", "input/pdk/sky130A/libs.tech/magic/sky130A.magicrc", "input/commands.tcl"]
+timeout_s = 600
+
+[hefesto]
+args = ["--no-log", "--diagnostics=magic", "--trust-pdk", "sky130A", "--magic", "-dnull", "-noconsole", "-rcfile", "input/pdk/sky130A/libs.tech/magic/sky130A.magicrc", "input/commands.tcl"]
+requires_commands = []
+timeout_s = 600
+
+[env]
+PDK_ROOT = "{work}/input/pdk"
+PDK = "sky130A"
+
+[[external]]
+source = "pdk"
+path = "sky130A/libs.tech/magic"
+to = "pdk/sky130A/libs.tech/magic"
+
+[[external]]
+source = "pdk"
+path = "sky130A/libs.ref/sky130_fd_sc_hd/mag"
+to = "pdk/sky130A/libs.ref/sky130_fd_sc_hd/mag"
+
+[[outputs]]
+name = "stdout.txt"
+source = "stdout"
+comparator = "magic-console"
+masks = ["magic-stamp-note", "completed-percent", "ext-times", "magic-tech-sections"]
+
+[[outputs]]
+name = "stderr.txt"
+source = "stderr"
+comparator = "magic-console"
+masks = ["magic-stamp-note", "completed-percent", "ext-times", "magic-tech-sections"]
+
+[[collect]]
+pattern = "*.ext"
+comparator = "ext-cap"
+masks = ["ext-timestamp"]
