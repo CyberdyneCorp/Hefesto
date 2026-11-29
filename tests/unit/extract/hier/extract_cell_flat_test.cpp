@@ -158,6 +158,7 @@ std::string substrate_labels_ext(bool compat) {
 TEST_CASE("a substrate label over space beside a substrate port, magic-compat ON: renamed as Magic does",
           "[cap:extract-nodes-and-labels][req:Unique naming of duplicate labels]") {
   const std::string text = substrate_labels_ext(true);
+  INFO(text);
   CHECK(text.find("port \"VNB\" 1 0 0 4 4 pw\n") != std::string::npos);
   CHECK(text.find("substrate \"VNB_uq0\" 0 0 -1073741817 -1073741817 space ") != std::string::npos);
   CHECK(text.find("equiv \"VNB_uq0\" \"VNB\"\n") != std::string::npos);
@@ -166,6 +167,7 @@ TEST_CASE("a substrate label over space beside a substrate port, magic-compat ON
 TEST_CASE("a substrate label over space beside a substrate port, magic-compat OFF: one substrate name",
           "[cap:extract-nodes-and-labels][req:Unique naming of duplicate labels]") {
   const std::string text = substrate_labels_ext(false);
+  INFO(text);
   CHECK(text.find("port \"VNB\" 1 0 0 4 4 pw\n") != std::string::npos);
   CHECK(text.find("substrate \"VNB\" 0 0 0 0 pw ") != std::string::npos);
   CHECK(text.find("_uq") == std::string::npos);
