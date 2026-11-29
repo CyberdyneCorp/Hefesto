@@ -80,7 +80,7 @@ Captured by CI on Linux (X11) from the desktop app (`hefesto --input ... --captu
 
 ![3D tab](docs/images/app/m10-view3d-tab.png)
 
-The capacitance heat map overlay (phase 3), captured by the CI window test "3D tab with the capacitance heat map overlay" on Linux (X11): sky130A `sky130_fd_sc_hd__inv_1` after `extract all`, in mask-layer mode, each net coloured by its total capacitance from the `.ext` file, with the legend in fF (range 0.291 to 0.466 fF), the Overlay menu, opacity and coupling threshold in the side panel.
+The capacitance heat map overlay (phase 3), captured by the CI window test "3D tab with the capacitance heat map overlay" on Linux (X11): sky130A `sky130_fd_sc_hd__inv_1` after `extract all`, in mask-layer mode with magic-compat on, each net coloured by its total capacitance from the `.ext` file and drawn on its layers (retaken 2026-11-29 after the overlay-height fix; the earlier capture had the prisms above the view), with the legend in fF (range 0.291 to 0.466 fF), the Overlay menu, opacity and coupling threshold in the side panel.
 
 ![3D tab with the capacitance heat map overlay](docs/images/app/m10-view3d-overlay.png)
 
