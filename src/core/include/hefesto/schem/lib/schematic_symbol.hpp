@@ -13,7 +13,9 @@
 
 #include <cstddef>
 #include <functional>
+#include <span>
 #include <string>
+#include <string_view>
 
 #include "hefesto/platform/file_system.hpp"
 #include "hefesto/schem/file/document.hpp"
@@ -92,7 +94,16 @@ struct FlattenLimits {
 /// says which.
 [[nodiscard]] Symbol schematic_symbol(std::string reference, platform::Path file, const Document& schematic,
                                       const NestedResolver& nested, const Symbol* order_from,
-                                      FlattenReport* report = nullptr, FlattenLimits limits = {});
+                                      FlattenReport* report = nullptr, FlattenLimits limits = {},
+                                      bool xschem_compat = true);
+
+/// "Texts of nested levels": `text` of a record placed by the last of
+/// `chain` (the placing instances, outermost first; level 1 or deeper)
+/// translated once: `@<key>` and `%<key>` found through the chain become
+/// `%<value>`, an `@<key>` with no value is removed, `@@` and `@#` tokens
+/// are removed, `@symname` and `@path` replaced. An empty chain (level 0)
+/// leaves the text as it is.
+[[nodiscard]] std::string translate_nested_text(std::string_view text, std::span<const InstanceRecord* const> chain);
 
 /// True when a box's `flags` value contains `graph` ("Schematic used as
 /// symbol": graph boxes are dropped).

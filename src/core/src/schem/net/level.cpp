@@ -91,7 +91,7 @@ std::string NetlistRun::attribute(const Placed& instance, std::string_view key) 
 
 /// A `tcleval(...)` instance value evaluated ("Ignored and shorted
 /// objects"); any other value unchanged.
-std::string NetlistRun::evaluate_value(const std::string& value, const Placed& instance) const {
+std::string NetlistRun::evaluate_value(const std::string& value, const Placed& instance, bool keep_trailing_lf) const {
   if (!value.starts_with("tcleval(")) {
     return value;
   }
@@ -103,7 +103,7 @@ std::string NetlistRun::evaluate_value(const std::string& value, const Placed& i
   context.symname = instance.record->symbol;
   context.owner = "instance " + instance.name + " (" + instance.record->symbol + ")";
   std::string out = env_.tcl->evaluate(value, context);
-  while (!out.empty() && out.back() == '\n') {
+  while (!keep_trailing_lf && !out.empty() && out.back() == '\n') {
     out.pop_back();
   }
   return out;
@@ -330,7 +330,8 @@ ElementText NetlistRun::element(const Level& level, const Placed& p) {
 }
 
 /// "Device models": the instance's `device_model`, else the symbol's, with
-/// `@` tokens substituted, or Tcl-evaluated in `tcleval(...)` form.
+/// `@` tokens substituted, or Tcl-evaluated in `tcleval(...)` form, the
+/// result keeping its own trailing line feed (SCHEM-NL-05: test_s_xfer.sch).
 void NetlistRun::collect_device_model(const Level& level, const Placed& p) {
   auto value = p.instance.get("device_model", ValueForm::decoded);
   if (!value) {
@@ -340,7 +341,7 @@ void NetlistRun::collect_device_model(const Level& level, const Placed& p) {
     return;
   }
   if (value->starts_with("tcleval(")) {
-    models_.add(evaluate_value(*value, p));
+    models_.add(evaluate_value(*value, p, true));
     return;
   }
   ElementContext ctx;

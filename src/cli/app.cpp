@@ -280,6 +280,10 @@ class Session {
     command_log_ = std::make_unique<cmd::CommandLog>(logger_);
     dispatcher_ = std::make_unique<cmd::Dispatcher>(registry_, services_.view(), project_, script_session_);
     dispatcher_->set_editor(&editor_);
+    // The raw text channel of the commands (cmd::ScriptSession::write_stdout,
+    // write_stderr): e.g. the driver-check report of a failed netlist run.
+    script_session_.write_stdout = [this](std::string_view text) { write_raw(out_, text); };
+    script_session_.write_stderr = [this](std::string_view text) { write_raw(err_, text); };
     dispatcher_->set_typed_abbreviations(false);  // scripts and -c lines: exact Tcl names (Q-UI-41)
     dispatcher_->set_default_point(db::Point{100, 100});  // Magic's txCurrentPoint (Q-UI-43)
     ui::install_defaults(editor_);  // the tools and default key bindings (Magic's startup files)
@@ -331,7 +335,9 @@ class Session {
     // "Headless LVS").
     const auto lvs_status = editor_.lvs.headless_status;
     const int fallback = lvs_status && *lvs_status != 0 ? *lvs_status : (ok ? kExitOk : kExitFailure);
-    const int status = script_session_.exit_status != 0 ? script_session_.exit_status : fallback;
+    // An explicit `quit <n>` is used as given, 0 included (Q-SCHEM-71).
+    const int status =
+        script_session_.exit_status_given || script_session_.exit_status != 0 ? script_session_.exit_status : fallback;
     log(diag::Severity::info, "session end exit=" + std::to_string(status));
     return status;
   }
@@ -409,6 +415,15 @@ class Session {
       return;  // keep Tcl's own puts
     }
     interp.define_command("::puts", [this, &interp](const cmd::Invocation& inv) { return console_puts(interp, inv); });
+  }
+
+  // Raw command text on `stream`, after the running command's messages so
+  // far and a pending TxError line, as `puts` writes.
+  void write_raw(std::FILE* stream, std::string_view text) {
+    dispatcher_->flush_running();
+    magic_console_.flush();
+    std::fwrite(text.data(), 1, text.size(), stream);
+    std::fflush(stream);
   }
 
   // `puts ?-nonewline? ?channelId? string` (Tcl's argument rules).

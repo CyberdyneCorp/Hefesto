@@ -74,6 +74,10 @@ void publish_xschemrc(cmd::CommandContext& ctx, Session& session, XschemrcResult
   session.search_path = result.search_path;
   if (script::Interpreter* interp = ctx.editor()->script.interp.get()) {
     for (const auto& [name, value] : result.variables) (void)interp->set_var(name, cmd::Value{value});
+    // What the project interpreter holds now is the published value, so a
+    // later script change of it is told apart (follow_script_library_path).
+    const auto held = interp->get_var(kLibraryPathVariable);
+    session.library_path_text = held ? held->to_string() : std::string{};
   }
   session.xschemrc = std::move(result);
 }
@@ -131,6 +135,20 @@ cmd::Value path_list(const SearchPath& path) {
   return list;
 }
 
+// "Seen by scripts": after `schematic path set`/`prepend` the project
+// interpreter's XSCHEM_LIBRARY_PATH holds the new list joined with `:`.
+void publish_search_path(cmd::CommandContext& ctx, Session& session) {
+  std::string joined;
+  for (const platform::Path& dir : session.search_path.directories()) {
+    if (!joined.empty()) joined += ':';
+    joined += dir.generic_string();
+  }
+  if (script::Interpreter* interp = ctx.editor()->script.interp.get()) {
+    (void)interp->set_var(kLibraryPathVariable, cmd::Value{joined});
+  }
+  session.library_path_text = joined;
+}
+
 SearchPath parse_path(cmd::CommandContext& ctx, Session& session, const std::string& value) {
   const std::map<std::string, std::string> env{{"HOME", document_folder(session).generic_string()}};
   return SearchPath::parse(value, env, ctx.services().files);
@@ -157,6 +175,17 @@ DocumentId add_document(Session& session, Document document) {
 }
 
 }  // namespace
+
+bool follow_script_library_path(const script::Interpreter& interp, Session& session, platform::FileSystem& fs) {
+  const auto value = interp.get_var(kLibraryPathVariable);
+  if (!value) return false;
+  const std::string text = value->to_string();
+  if (text == session.library_path_text) return false;
+  const platform::Path folder = document_folder(session);
+  session.search_path = SearchPath::parse(text, {{"HOME", folder.generic_string()}}, fs, folder);
+  session.library_path_text = text;
+  return true;
+}
 
 std::string sandbox_env(const cmd::CommandContext& ctx, std::string_view name) {
   if (ctx.editor() == nullptr) return {};
@@ -306,6 +335,7 @@ cmd::CommandResult option_path(cmd::CommandContext& ctx, Session& session, std::
   if (args.size() != (action.value() == 0 ? 1U : 2U)) return usage("path");
   if (action.value() == 1) session.search_path = parse_path(ctx, session, args[1]);
   if (action.value() == 2) session.search_path = session.search_path.prepended(parse_path(ctx, session, args[1]));
+  if (action.value() != 0) publish_search_path(ctx, session);
   return cmd::CommandResult::success(path_list(session.search_path));
 }
 

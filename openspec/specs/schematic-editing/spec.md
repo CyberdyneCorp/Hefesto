@@ -94,7 +94,7 @@ The editor SHALL show a junction dot at a wire endpoint where, counting each oth
 The editor SHALL provide:
 - **Break wires**: split selected wires at every point where another wire's endpoint or an instance pin touches their interior.
 - **Cut wire**: split a wire at the pointer, snapped or not.
-- **Auto-trim** (setting, default off): after each wire edit, merge collinear wires that overlap or touch end to end, and split wires at T junctions.
+- **Auto-trim** (setting, default off): after each wire is placed, in the same undo step, merge collinear wires that overlap, or touch end to end at a point where no other wire ends, and split wires at T junctions. The result SHALL NOT depend on the order of the wires, and a trimmed schematic SHALL be left as it is. Break wires and Cut wire SHALL NOT be followed by it (it would join their pieces again). With a crafted file of many wires it SHALL finish in O(n log n) time.
 
 Compatibility: behavioral
 
@@ -109,6 +109,16 @@ Compatibility: behavioral
 - **GIVEN** wires (0,0)-(100,0) and (50,0)-(50,50)
 - **WHEN** they are drawn
 - **THEN** a junction dot SHALL be drawn at (50,0)
+
+#### Scenario: Auto-trim after placing a wire
+- **GIVEN** Auto-trim on and a wire (0,0)-(50,0)
+- **WHEN** a wire is placed from (50,0) to (100,0)
+- **THEN** the schematic SHALL hold one wire (0,0)-(100,0), and one undo SHALL restore the single wire (0,0)-(50,0)
+
+#### Scenario: Auto-trim off by default
+- **GIVEN** a new session and a wire (0,0)-(50,0)
+- **WHEN** a wire is placed from (50,0) to (100,0)
+- **THEN** the schematic SHALL hold both wires
 
 ### Requirement: Placing instances
 The user SHALL place a symbol by choosing it from a library browser that lists the folders of the search path (capability `schematic-symbols-and-libraries`) and shows a preview. Placement SHALL:
@@ -212,7 +222,7 @@ Editing the global properties (`K`, `S`, ... records) and the header text SHALL 
 
 **Field view** (specified in M8 round 7 for task 9.2; both modes of `xschem-compat`). The field view of the selected instance (or wire) SHALL show one row per attribute of its property string, in the order the attributes appear in it, each row holding the key and the decoded value (quotes removed, escapes resolved, as `schematic getprop instance <name> <key>` returns it); an attribute given twice shows once, with the value that `getprop` returns. Changing a row's value SHALL run `schematic setprop instance <name> <key> <value>` (`setprop wire <n> ...` for a wire), and clearing it SHALL run the same command without `<value>`, which removes the attribute; each change is one command line in the command log and one undo step. Changing the `name` row renames the instance, made unique as `setprop` makes it. A row added with a new key SHALL run `setprop` with that key, which appends the attribute. With "apply to all selected" chosen, the change SHALL run `schematic setprop selection <key> [<value>]` instead (one undo step for all). The field view SHALL be refreshed after every command that changes the document.
 
-**Scope in M8.** The field view, "apply to all selected" and the `schematic setprop schematic` command are M8. The whole-string text view of the property string with the symbol's `template` shown beside it, and the desktop dialogs for the global properties and the header text, are proposed to move past M8 (proposed Q-SCHEM-68, awaiting the user); until then they are reached through `schematic getprop`/`setprop` in the command bar.
+**Scope in M8** (Q-SCHEM-68 option (a), approved by the user on 2026-11-28; both modes of `xschem-compat`). The field view, "apply to all selected" and the `schematic getprop`/`setprop schematic` commands (in scripts also `xschem set header_text`, `schprop` and `schsymbolprop`, capability `schematic-command`) are M8. The whole-string text view of the property string with the symbol's `template` shown beside it (the first item of the list above), and the desktop dialogs for the global properties and the header text, SHALL come with the desktop editing work of a later milestone (with the iPad editing work of M14), and are not M8 exit items. In M8 the global properties and the header text SHALL be editable through `schematic setprop schematic` in the command bar and in scripts, and the whole property string of an instance through `xschem setprop instance <inst> allprops <string>`.
 
 Compatibility: behavioral
 
@@ -226,7 +236,12 @@ Compatibility: behavioral
 #### Scenario: Field view edits through setprop
 - **GIVEN** the instance `R1` with the property string `name=R1 value=1k footprint="0603 smd"` shown in the field view on desktop, with `xschem-compat` ON or OFF
 - **WHEN** the user changes the `value` row to `2k`, then clears the `footprint` row
-- **THEN** the field view SHALL first show the rows `name` `R1`, `value` `1k`, `footprint` `0603 smd`; the command lines `schematic setprop instance R1 value 2k` and `schematic setprop instance R1 footprint` SHALL be run and logged; the property string SHALL be `name=R1 value=2k`; and two undo steps SHALL be recorded
+- **THEN** the field view SHALL first show the rows `name` `R1`, `value` `1k`, `footprint` `0603 smd`; the command lines `schematic setprop instance R1 value 2k` and `schematic setprop instance R1 footprint` SHALL be run and logged; the property string SHALL be `name=R1 value=2k ` (with the trailing space: "Property strings" setting rule 5 of capability `schematic-file-format` keeps the separator before a removed key); and two undo steps SHALL be recorded
+
+#### Scenario: Global properties from the command bar in M8
+- **GIVEN** a schematic open on desktop in M8, with `xschem-compat` ON or OFF
+- **WHEN** the user runs `schematic setprop schematic S {.param W=2}` in the command bar
+- **THEN** the document's `S` property SHALL be `.param W=2`, the document SHALL be marked modified with one undo step, and no global-property dialog SHALL be required for the change (Q-SCHEM-68)
 
 ### Requirement: Graphics and text
 The editor SHALL draw lines, boxes, polygons (ended by placing the last point on the first, or by a double click / double tap), arcs and circles on the current layer (default 4, as in xschem; changed by the layer chooser or `schematic layer`, and used by `schematic line`/`box`/`arc`/`polygon` when `-layer` is not given), and texts with size, rotation, alignment and the text attributes of capability `schematic-file-format`. Symbol documents SHALL add pins as boxes on layer 5 with `name` and `dir`. Images and graphs embedded as boxes SHALL be preserved and drawn (graphs: capability `schematic-simulation-integration`).
@@ -326,7 +341,7 @@ Compatibility: behavioral
 - **THEN** the hierarchy path SHALL end in `.xinv[0].`
 
 #### Scenario: Descend follows the substituted schematic attribute
-- **GIVEN** the symbol `amp.sym` (whose own schematic is `amp.sch`) and its instance `x1` with `flavor=lvt schematic=amp_@flavor.sch`, the files `amp.sch` and `amp_lvt.sch` next to `amp.sym`, with `xschem-compat` ON or OFF
+- **GIVEN** the symbol `amp.sym` (whose own schematic is `amp.sch`) and its instance `x1` with `flavor=lvt.sch schematic=amp_@flavor` (a token ends only before a separator, `@` or `%`, so the token is the end of the value), the files `amp.sch` and `amp_lvt.sch` next to `amp.sym`, with `xschem-compat` ON or OFF
 - **WHEN** the user selects `x1` and descends
 - **THEN** the document descended into SHALL be `amp_lvt.sch`, the schematic the netlist writes as the definition of `x1`'s subcircuit
 

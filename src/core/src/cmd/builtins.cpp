@@ -87,10 +87,12 @@ CommandResult quit(CommandContext& ctx, const Invocation& inv) {
     args.pop_back();
   }
   int status = 0;
+  bool status_given = false;
   std::vector<diag::Diagnostic> notes;
   if (!args.empty()) {
     if (const auto parsed = parse_exit_status(args.back())) {
       status = *parsed;
+      status_given = true;
       args.pop_back();
     } else {
       notes.push_back(diag::make(codes::kCmdUsage, "Invalid exit_status: " + args.back()));
@@ -105,7 +107,7 @@ CommandResult quit(CommandContext& ctx, const Invocation& inv) {
   if (check_first && !may_exit(ctx)) {
     return CommandResult::success();  // vetoed: the application keeps running
   }
-  const QuitRequest request{status, !check_first};
+  const QuitRequest request{status, !check_first, status_given};
   if (session.quit_policy != nullptr) {
     return session.quit_policy->quit(ctx, inv, request);
   }

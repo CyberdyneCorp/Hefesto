@@ -743,6 +743,82 @@ TEST_CASE("netlist option: an undriven net exits 10 and still writes the file", 
   CHECK(read_file(out).find(".end") != std::string::npos);
 }
 
+// Regression (Q-SCHEM-71, approved by the user 2026-11-28, both modes): a
+// plain `quit` after a failed `xschem netlist` made the run exit 0; it now
+// keeps the status 10 the netlist run set, and `quit <n>` still exits n.
+// With xschem-compat OFF `xschem netlist` raises instead (Q-SCHEM-61); a
+// script that catches it and then runs a plain `quit` also exits 10.
+TEST_CASE("plain quit after a failed xschem netlist keeps exit status 10",
+          "[cap:app-startup][req:quit command and exit status]") {
+  ScratchDir dir;
+  write_file(dir.path() / "lbl.sym", kLabelSymbol);
+  write_file(dir.path() / "short.sch", two_labels("A", "B"));
+  // A readable project file, so that the session itself ends without error
+  // and only the commands decide the status.
+  write_file(dir.path() / "hefesto.project", R"({"format":"hefesto.project","version":1})");
+  const std::string open = "schematic open {" + (dir.path() / "short.sch").string() + "}\n";
+  const std::string project = "--project=" + dir.str();
+  SECTION("xschem-compat ON") {
+    const Run r = run_cli({"--no-log", project, "-c", open + "puts \"netlist [xschem netlist]\"\nquit\n"});
+    INFO(r.err);
+    CHECK(r.out.find("netlist 1\n") != std::string::npos);
+    CHECK(r.status == cli::kExitNetlistFailed);
+    CHECK(run_cli({"--no-log", project, "-c", open + "xschem netlist\nquit 0\n"}).status == cli::kExitOk);
+    CHECK(run_cli({"--no-log", project, "-c", open + "xschem netlist\nquit 3\n"}).status == 3);
+  }
+  SECTION("xschem-compat OFF") {
+    const Run r = run_cli({"--no-log", project, "--setting", "xschem-compat=off", "-c",
+                           open + "puts \"caught [catch {xschem netlist}]\"\nquit\n"});
+    INFO(r.err);
+    CHECK(r.out.find("caught 1\n") != std::string::npos);
+    CHECK(r.status == cli::kExitNetlistFailed);
+    CHECK(run_cli({"--no-log", project, "--setting", "xschem-compat=off", "-c",
+                   open + "catch {xschem netlist}\nquit 3\n"})
+              .status == 3);
+  }
+}
+
+// Q-SCHEM-75 (proposed 2026-11-28, current behaviour pinned): with
+// xschem-compat OFF an uncaught failing `xschem netlist` stops the script and
+// the run exits 10 (the status the failed netlist run set), not 1, the same
+// status as the ON run and `hefesto-cli --netlist`. An uncaught failing
+// `schematic netlist` still exits 1 in both modes.
+TEST_CASE("an uncaught failed xschem netlist with xschem-compat OFF exits 10",
+          "[cap:app-startup][req:quit command and exit status]") {
+  ScratchDir dir;
+  write_file(dir.path() / "lbl.sym", kLabelSymbol);
+  write_file(dir.path() / "short.sch", two_labels("A", "B"));
+  write_file(dir.path() / "hefesto.project", R"({"format":"hefesto.project","version":1})");
+  const std::string open = "schematic open {" + (dir.path() / "short.sch").string() + "}\n";
+  const std::string project = "--project=" + dir.str();
+  const Run r = run_cli({"--no-log", project, "--setting", "xschem-compat=off", "-c",
+                         open + "xschem netlist\nputs after\nquit 0\n"});
+  INFO(r.err);
+  CHECK(r.out.find("after") == std::string::npos);  // the script stopped
+  CHECK(r.status == cli::kExitNetlistFailed);
+  const Run plain = run_cli({"--no-log", project, "--setting", "xschem-compat=off", "-c",
+                             open + "schematic netlist {" + (dir.path() / "o.spice").string() + "}\n"});
+  CHECK(plain.status == cli::kExitFailure);
+}
+
+// The driver-check report of a failed headless run goes to stderr with
+// xschem-compat ON, as xschem prints it (schematic-netlisting "Errors and
+// warnings", "Report text on stderr"), through the CLI's raw text channel;
+// with xschem-compat OFF only the coded diagnostics are printed.
+TEST_CASE("a failed headless netlist run prints the driver report on stderr with xschem-compat ON",
+          "[cap:schematic-netlisting][req:Errors and warnings]") {
+  ScratchDir dir;
+  write_file(dir.path() / "lbl.sym", kLabelSymbol);
+  write_file(dir.path() / "open.sch", two_labels("A", "A"));
+  const std::string script = "schematic open {" + (dir.path() / "open.sch").string() + "}\ncatch {xschem netlist}\n";
+  const std::string project = "--project=" + dir.str();
+  const Run on = run_cli({"--no-log", project, "-c", script});
+  CHECK(on.err.find("Error: undriven node: A\n") != std::string::npos);
+  const Run off = run_cli({"--no-log", project, "--setting", "xschem-compat=off", "-c", script});
+  CHECK(off.err.find("Error: undriven node: A\n") == std::string::npos);
+  CHECK(off.err.find("undriven node") != std::string::npos);  // the coded diagnostic
+}
+
 // ---- M8-D10: the default CAD_ROOT is the install root ----------------------
 
 namespace {

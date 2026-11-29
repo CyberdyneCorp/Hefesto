@@ -8,6 +8,7 @@
 
 #include "hefesto/cell/crash.hpp"
 #include "hefesto/cmd/all_commands.hpp"
+#include "hefesto/cmd/prompt.hpp"
 #include "hefesto/diag/codes.hpp"
 #include "hefesto/diag/format.hpp"
 #include "hefesto/pdk/diag_codes.hpp"
@@ -82,6 +83,25 @@ pdk::CommandHosts pdk_command_hosts(const HostServices& host, pdk::InstallHost* 
   return pdk::CommandHosts{platform_net::http_fetcher_factory(install_host->environment("GITHUB_TOKEN")), {}, {}};
 }
 
+// Q-SCHEM-72 (approved 2026-11-28): this session runs in an editor window,
+// so `xschem clear` asks about a modified document, `xschem saveas` with no
+// file opens the save dialog and `xschem paste` with no point pastes at the
+// pointer. The question and the dialog go through the hosts the window
+// installs on the editor (MainWindow: EditorState::prompt and file_picker),
+// read when a command asks; the schematic view installs paste_at_pointer.
+void attach_editor_hooks(cmd::ScriptSession& session, editor::EditorState& editor) {
+  session.editor_attached = true;
+  session.editor_hooks.ask = [&editor](std::string_view question, std::span<const std::string> answers,
+                                       std::size_t default_answer) {
+    return cmd::ask(editor.prompt, question, answers, default_answer);
+  };
+  session.editor_hooks.save_file = [&editor](const platform::FilePickerRequest& request)
+      -> std::optional<platform::Path> {
+    if (editor.file_picker == nullptr) return std::nullopt;
+    return editor.file_picker->pick(request);
+  };
+}
+
 }  // namespace
 
 CoreSession::CoreSession(platform::PortableOptions options, std::optional<platform::Path> log_dir, HostServices host)
@@ -103,6 +123,7 @@ CoreSession::CoreSession(platform::PortableOptions options, std::optional<platfo
   cell.timer = std::move(timer);
   cmd::register_all_commands(registry_, pdk_command_hosts(host, pdk_.host.get()));
   dispatcher_.set_editor(&editor_);
+  attach_editor_hooks(session_, editor_);
   ui::install_defaults(editor_);  // the tools and default key bindings (Magic's startup files)
   dispatcher_.add_observer(command_log_);
   dispatcher_.add_observer(redisplay_);  // before the UI listener, which redraws

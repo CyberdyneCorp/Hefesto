@@ -12,12 +12,16 @@
 //
 // Owner: EDIT.
 
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <string>
 #include <utility>
 
 #include "hefesto/schem/file/properties.hpp"
 #include "hefesto/schem/lib/reference.hpp"
+#include "hefesto/schem/edit/wires.hpp"
+#include "hefesto/schem/net/connectivity.hpp"
 #include "hefesto/schem/sym/instance.hpp"
 #include "internal.hpp"
 
@@ -27,10 +31,6 @@ namespace {
 
 using cmdimpl::FlagSpec;
 using cmdimpl::ParsedArgs;
-
-/// The layer of new graphics when `-layer` is not given (xschem's default
-/// current layer is not specified; see the as-landed notes of tasks.md 9.2).
-constexpr int kDefaultLayer = 4;
 
 struct Orientation {
   int rotation = 0;
@@ -66,8 +66,10 @@ std::optional<Orientation> orientation(const ParsedArgs& parsed, std::size_t rot
   return o;
 }
 
-std::optional<int> layer(const ParsedArgs& parsed, std::size_t flag) {
-  if (!parsed.has(flag)) return kDefaultLayer;
+// The `-layer` value, else the session's current layer ("Graphics and
+// text", `schematic layer`).
+std::optional<int> layer(EditContext& ec, const ParsedArgs& parsed, std::size_t flag) {
+  if (!parsed.has(flag)) return ec.session().edit.layer;
   const auto value = int_value(*parsed.flags[flag]);
   if (!value || *value < 0 || *value >= kLayerCount) return std::nullopt;
   return value;
@@ -118,6 +120,17 @@ std::string add_instance(EditContext& ec, const NewInstance& request) {
   return get_token(doc.instances.back().props, "name").value_or(std::string{});
 }
 
+// After "Auto-trim": the first wire on the line of the placed wire `p1`-`p2`
+// that holds `p1` (the placed wire, the run it joined, or its first piece).
+std::size_t wire_holding(const Document& doc, Point p1, Point p2) {
+  const auto on_line = [&](Point p) { return (p2.x - p1.x) * (p.y - p1.y) == (p2.y - p1.y) * (p.x - p1.x); };
+  for (std::size_t i = 0; i < doc.wires.size(); ++i) {
+    const WireRecord& w = doc.wires[i];
+    if (touches(p1, w.p1, w.p2) && on_line(w.p1) && on_line(w.p2)) return i;
+  }
+  return doc.wires.size() - 1;
+}
+
 cmd::CommandResult index_result(std::size_t size) {
   return cmd::CommandResult::success(static_cast<std::int64_t>(size - 1));
 }
@@ -159,15 +172,77 @@ cmd::CommandResult label_body(EditContext& ec, std::span<const std::string> args
   return cmd::CommandResult::success(add_instance(ec, request));
 }
 
+// "Attach labels to instance": the points of `doc` a pin can connect to
+// besides wires, the pins of every instance.
+std::vector<Point> all_pin_points(EditContext& ec) {
+  std::vector<Point> points;
+  for (const InstanceRecord& instance : ec.doc().instances) {
+    const std::vector<Point> pins = pin_points(instance, ec.symbol(instance));
+    points.insert(points.end(), pins.begin(), pins.end());
+  }
+  return points;
+}
+
+// A pin point is connected when a wire touches it or another pin is there
+// (its own pin counts once).
+bool connected_point(const Document& doc, Point p, const std::vector<Point>& pins) {
+  for (const WireRecord& wire : doc.wires) {
+    if (touches(p, wire.p1, wire.p2)) return true;
+  }
+  return std::count(pins.begin(), pins.end(), p) > 1;
+}
+
+// The orientation of a `lab_pin` (its text left of its pin) pointing away
+// from `centre`: flipped on the right, turned up above and down below.
+Orientation away_from(Point centre, Point pin) {
+  const double dx = pin.x - centre.x;
+  const double dy = pin.y - centre.y;
+  if (std::fabs(dx) >= std::fabs(dy)) return {0, dx > 0 ? 1 : 0};
+  return {dy < 0 ? 1 : 3, 0};
+}
+
+// `attach [-prefix <text>]`: one `lab_pin` per unconnected pin of each
+// selected instance, named after the pin; returns the placed labels' names.
+cmd::CommandResult attach_body(EditContext& ec, std::span<const std::string> args) {
+  static constexpr std::array kFlags{FlagSpec{"-prefix", true}};
+  const auto parsed = cmdimpl::parse_args(args, kFlags, "attach");
+  if (!parsed) return fail(parsed.error());
+  if (!parsed.value().positional.empty()) return usage("attach");
+  const std::string prefix = props_flag(parsed.value(), 0);
+  const std::vector<Point> pins = all_pin_points(ec);
+  std::vector<NewInstance> labels;
+  for (const ObjectRef& ref : ec.selection()) {
+    if (ref.kind != ObjectKind::instance || ref.index >= ec.doc().instances.size()) continue;
+    const InstanceRecord& instance = ec.doc().instances[ref.index];
+    const Symbol& symbol = ec.symbol(instance);
+    const Rect box = bounds(ec.doc(), ref, &symbol);
+    const Point centre{(box.min.x + box.max.x) / 2, (box.min.y + box.max.y) / 2};
+    const std::vector<Point> points = pin_points(instance, symbol);
+    for (std::size_t i = 0; i < points.size(); ++i) {
+      if (connected_point(ec.doc(), points[i], pins)) continue;
+      labels.push_back({"lab_pin.sym", points[i], away_from(centre, points[i]), std::nullopt,
+                        prefix + symbol.pins[i].name});
+    }
+  }
+  cmd::Value::List names;
+  for (const NewInstance& label : labels) names.emplace_back(add_instance(ec, label));
+  return cmd::CommandResult::success(cmd::Value{std::move(names)});
+}
+
 cmd::CommandResult wire_body(EditContext& ec, std::span<const std::string> args) {
   static constexpr std::array kFlags{FlagSpec{"-props", true}};
   const auto parsed = cmdimpl::parse_args(args, kFlags, "wire");
   if (!parsed) return fail(parsed.error());
   const auto c = numbers(parsed.value().positional, 0, 4);
   if (parsed.value().positional.size() != 4 || !c) return usage("wire");
-  ec.doc().wires.push_back({{(*c)[0], (*c)[1]}, {(*c)[2], (*c)[3]}, props_flag(parsed.value(), 0)});
+  const Point p1{(*c)[0], (*c)[1]};
+  const Point p2{(*c)[2], (*c)[3]};
+  ec.doc().wires.push_back({p1, p2, props_flag(parsed.value(), 0)});
   ec.changed();
-  return index_result(ec.doc().wires.size());
+  if (!ec.session().edit.auto_trim) return index_result(ec.doc().wires.size());
+  trim_wires(ec.doc());
+  ec.selection().clear();  // indices of wires changed
+  return cmd::CommandResult::success(static_cast<std::int64_t>(wire_holding(ec.doc(), p1, p2)));
 }
 
 constexpr std::array kGraphicFlags{FlagSpec{"-layer", true}, FlagSpec{"-props", true}};
@@ -178,7 +253,7 @@ cmd::CommandResult segment_body(EditContext& ec, std::span<const std::string> ar
   const auto parsed = cmdimpl::parse_args(args, kGraphicFlags, option);
   if (!parsed) return fail(parsed.error());
   const auto c = numbers(parsed.value().positional, 0, 4);
-  const auto l = layer(parsed.value(), 0);
+  const auto l = layer(ec, parsed.value(), 0);
   if (parsed.value().positional.size() != 4 || !c || !l) return usage(option);
   std::vector<LineRecord>& list = kind == ObjectKind::line ? ec.doc().lines : ec.doc().boxes;
   list.push_back({*l, {(*c)[0], (*c)[1]}, {(*c)[2], (*c)[3]}, props_flag(parsed.value(), 1)});
@@ -190,7 +265,7 @@ cmd::CommandResult arc_body(EditContext& ec, std::span<const std::string> args) 
   const auto parsed = cmdimpl::parse_args(args, kGraphicFlags, "arc");
   if (!parsed) return fail(parsed.error());
   const auto c = numbers(parsed.value().positional, 0, 5);
-  const auto l = layer(parsed.value(), 0);
+  const auto l = layer(ec, parsed.value(), 0);
   if (parsed.value().positional.size() != 5 || !c || !l) return usage("arc");
   ec.doc().arcs.push_back({*l, {(*c)[0], (*c)[1]}, (*c)[2], (*c)[3], (*c)[4], props_flag(parsed.value(), 1)});
   ec.changed();
@@ -202,7 +277,7 @@ cmd::CommandResult polygon_body(EditContext& ec, std::span<const std::string> ar
   if (!parsed) return fail(parsed.error());
   const auto& positional = parsed.value().positional;
   const auto c = numbers(positional, 0, positional.size());
-  const auto l = layer(parsed.value(), 0);
+  const auto l = layer(ec, parsed.value(), 0);
   if (positional.size() < 4 || positional.size() % 2 != 0 || !c || !l) return usage("polygon");
   PolygonRecord polygon{*l, {}, props_flag(parsed.value(), 1)};
   for (std::size_t i = 0; i < c->size(); i += 2) polygon.points.push_back({(*c)[i], (*c)[i + 1]});
@@ -236,6 +311,10 @@ cmd::CommandResult op_place(cmd::CommandContext& ctx, const cmd::Invocation& inv
 
 cmd::CommandResult op_label(cmd::CommandContext& ctx, const cmd::Invocation& inv) {
   return run_edit(ctx, inv, label_body);
+}
+
+cmd::CommandResult op_attach(cmd::CommandContext& ctx, const cmd::Invocation& inv) {
+  return run_edit(ctx, inv, attach_body);
 }
 
 cmd::CommandResult op_wire(cmd::CommandContext& ctx, const cmd::Invocation& inv) {

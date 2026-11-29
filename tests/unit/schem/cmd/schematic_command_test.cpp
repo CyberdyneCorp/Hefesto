@@ -152,11 +152,29 @@ TEST_CASE("the option table holds every option of the Subcommand table", kTable)
       "open",      "new",       "save",    "close",    "reload",  "reload_symbols", "path",    "resolve",
       "place",     "wire",      "line",    "box",      "arc",     "polygon",        "text",    "label",
       "select",    "selection", "delete",  "move",     "copy",    "rotate",         "flip",    "flipv",
-      "align",     "order",     "clipboard", "paste",  "merge",   "getprop",        "setprop", "replace",
+      "align",     "snap",      "layer",   "cut",      "break",   "trim",           "attach",
+      "order",     "clipboard", "paste",   "merge",    "getprop", "setprop",        "replace",
       "instances", "nets",      "net",     "descend",
       "ascend",    "hierarchy", "hilight", "undo",     "redo",    "netlist",        "check",   "symbol",
       "simulate",  "annotate",  "probe",   "export",   "pdk",     "help"};
   CHECK(names == expected);
+}
+
+// Round 8: the snap, layer, cut, break, trim and attach rows reach EDIT's
+// handlers through `schematic` (before, they were rejected as unknown
+// options although the handlers existed).
+TEST_CASE("schematic snap, layer, cut, break, trim and attach reach their handlers", kTable) {
+  SchemSession s;
+  REQUIRE(s.schematic({"new", "schematic"}).ok());
+  CHECK(s.schematic({"snap"}).value.to_string() == "10");
+  CHECK(s.schematic({"layer"}).value.to_string() == "4");
+  REQUIRE(s.schematic({"wire", "0", "0", "100", "0"}).ok());
+  CHECK(s.schematic({"cut", "40", "0"}).value.to_string() == "0 1");
+  CHECK(s.schematic({"trim"}).value.to_string() == "1");
+  REQUIRE(s.schematic({"select", "wire", "0"}).ok());
+  CHECK(s.schematic({"break"}).ok());
+  CHECK(s.schematic({"attach"}).ok());
+  CHECK(SchemSession::message(s.schematic({"cut", "50", "50"})) == "schematic: no wire at 50 50");
 }
 
 TEST_CASE("open returns the document id, save the absolute path, close drops the document", kTable) {

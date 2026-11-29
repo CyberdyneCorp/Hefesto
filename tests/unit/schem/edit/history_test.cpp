@@ -162,6 +162,25 @@ TEST_CASE("the system library opens read-only", kReadOnly) {
   CHECK(s.schematic({"wire", "0", "0", "1", "0"}).diagnostics.back().code == "SCHEM-EDIT-001");
 }
 
+// M8 round 8 fix: every `layer <n>` ran as an edit, so on a read-only
+// document it failed with SCHEM-EDIT-001 although with no graphics selected
+// it only sets the session's layer. Both modes (no compat switch).
+TEST_CASE("layer on a read-only document sets the session layer", kReadOnly) {
+  for (const bool compat : {true, false}) {
+    INFO("xschem-compat " << compat);
+    SchemSession s;
+    s.project().compat.xschem_compat = compat;
+    run(s, {"open", hefesto::test::devices_folder(s) + "/res.sym"});
+    CHECK(run(s, {"layer", "7"}) == "7");
+    CHECK(s.schem().edit.layer == 7);
+    CHECK(run(s, {"trim", "auto", "on"}) == "1");  // a setting too
+    run(s, {"select", "all"});                     // res.sym has lines: moving them is an edit
+    const auto moved = s.schematic({"layer", "8"});
+    REQUIRE_FALSE(moved.ok());
+    CHECK(moved.diagnostics.back().code == "SCHEM-EDIT-001");
+  }
+}
+
 // ---- Hierarchy navigation and path ------------------------------------------------------
 
 TEST_CASE("Descend into vector element", kNavigation) {
@@ -193,6 +212,44 @@ TEST_CASE("descend keeps the parent's unsaved changes and refuses devices", kNav
   CHECK(s.schematic({"ascend"}).diagnostics.back().code == "SCHEM-EDIT-004");
   CHECK(run(s, {"descend", "-symbol", "R1"}) == ".R1.");
   CHECK(active(s).path.filename() == "res.sym");
+}
+
+// M8 round 8: descend took the instance's `schematic` value as written, so
+// `amp_@flavor` named no file and the editor opened `amp.sch` while the
+// netlist wrote `amp_lvt.sch`.
+TEST_CASE("Descend follows the substituted schematic attribute", kNavigation) {
+  for (const bool compat : {true, false}) {
+    INFO("xschem-compat " << compat);
+    SchemSession s;
+    s.project().compat.xschem_compat = compat;
+    write_cell(s, "amp");
+    write_cell(s, "amp_lvt");
+    new_schematic(s);
+    run(s, {"place", "amp.sym", "0", "0", "-props", "name=x1 flavor=lvt.sch schematic=amp_@flavor"});
+    run(s, {"descend", "x1"});
+    CHECK(active(s).path.filename() == "amp_lvt.sch");
+    run(s, {"ascend"});
+    run(s, {"place", "amp.sym", "0", "400", "-props", "name=x3 flavor=hvt.sch schematic=amp_@flavor"});
+    run(s, {"descend", "x3"});
+    CHECK(active(s).path.filename() == "amp.sch");  // names no file: the symbol's own schematic
+  }
+}
+
+// M8 round 8 fix: the netlister evaluates a `tcleval(...)` `schematic`
+// value ("Schematic resolution" step 3) but descend took it literally, so the
+// two opened different schematics. Both modes.
+TEST_CASE("Descend evaluates a tcleval schematic attribute as the netlist does", kNavigation) {
+  for (const bool compat : {true, false}) {
+    INFO("xschem-compat " << compat);
+    SchemSession s;
+    s.project().compat.xschem_compat = compat;
+    write_cell(s, "amp");
+    write_cell(s, "amp_lvt");
+    new_schematic(s);
+    run(s, {"place", "amp.sym", "0", "0", "-props", "name=x1 schematic=\"tcleval(amp_[string tolower LVT].sch)\""});
+    run(s, {"descend", "x1"});
+    CHECK(active(s).path.filename() == "amp_lvt.sch");
+  }
 }
 
 TEST_CASE("descending is limited to 40 levels", kNavigation) {
@@ -244,6 +301,81 @@ TEST_CASE("Highlight crosses into child", kHilight) {
   CHECK(shown.find("{net IN 0}") != std::string::npos);
   INFO(shown);
   CHECK(shown.find("{net {#net1} 1}") != std::string::npos);  // the unnamed net on pin Y
+}
+
+// M8 round 8: the path element `xinv[2]` matched no instance name, so a
+// highlight made inside an element of a vector instance never showed on the
+// parent, and a parent bit did not cross into the element.
+TEST_CASE("Highlight of a vector element shown on the parent bit", kHilight) {
+  for (const bool compat : {true, false}) {
+    INFO("xschem-compat " << compat);
+    SchemSession s;
+    s.project().compat.xschem_compat = compat;
+    write_cell(s, "inv");
+    new_schematic(s);
+    run(s, {"place", "inv.sym", "0", "0", "-props", "name=xinv[3:0]"});
+    run(s, {"label", "-20", "0", "in[3:0]"});
+    run(s, {"label", "20", "0", "out[3:0]"});
+    CHECK(run(s, {"descend", "xinv[3:0]", "2"}) == ".xinv[2].");
+    run(s, {"hilight", "net", "Y"});
+    run(s, {"ascend"});
+    const std::string shown = run(s, {"hilight", "list"});
+    INFO(shown);
+    CHECK(shown == "{net {out[2]} 0}");
+    // A parent bit crosses into the element connected to it only.
+    run(s, {"hilight", "clear", "all"});
+    run(s, {"hilight", "net", "in[1]"});
+    run(s, {"descend", "xinv[3:0]", "3"});
+    CHECK(run(s, {"hilight", "list"}) == "{net A 0}");
+    run(s, {"ascend"});
+    run(s, {"descend", "xinv[3:0]", "2"});
+    CHECK(run(s, {"hilight", "list"}).empty());
+  }
+}
+
+// M8 round 8 fix: down-propagation through an element looked up only the
+// per-bit parent names, so a highlight of the whole bus net (`in[3:0]`,
+// the name `pin_nets` gives it) reached no element.
+TEST_CASE("Highlight of a whole bus crosses into every vector element", kHilight) {
+  for (const bool compat : {true, false}) {
+    INFO("xschem-compat " << compat);
+    SchemSession s;
+    s.project().compat.xschem_compat = compat;
+    write_cell(s, "inv");
+    new_schematic(s);
+    run(s, {"place", "inv.sym", "0", "0", "-props", "name=xinv[3:0]"});
+    run(s, {"label", "-20", "0", "in[3:0]"});
+    run(s, {"label", "20", "0", "out[3:0]"});
+    run(s, {"hilight", "net", "in[3:0]"});
+    run(s, {"descend", "xinv[3:0]", "2"});
+    CHECK(run(s, {"hilight", "list"}) == "{net A 0}");
+    run(s, {"ascend"});
+    run(s, {"descend", "xinv[3:0]", "4"});
+    CHECK(run(s, {"hilight", "list"}) == "{net A 0}");
+  }
+}
+
+// M8 round 8 fix: an instance of one element (`x1[0:0]`) descends as the
+// element `x1[0]`, and the element lookup skipped instances of fewer than two
+// elements, so nothing crossed in either direction.
+TEST_CASE("Highlight crosses into and out of a one-element vector instance", kHilight) {
+  for (const bool compat : {true, false}) {
+    INFO("xschem-compat " << compat);
+    SchemSession s;
+    s.project().compat.xschem_compat = compat;
+    write_cell(s, "inv");
+    new_schematic(s);
+    run(s, {"place", "inv.sym", "0", "0", "-props", "name=x1[0:0]"});
+    run(s, {"label", "-20", "0", "in"});
+    run(s, {"label", "20", "0", "out"});
+    run(s, {"hilight", "net", "in"});
+    CHECK(run(s, {"descend", "x1[0:0]", "1"}) == ".x1[0].");
+    CHECK(run(s, {"hilight", "list"}) == "{net A 0}");
+    run(s, {"hilight", "clear", "all"});
+    run(s, {"hilight", "net", "Y"});
+    run(s, {"ascend"});
+    CHECK(run(s, {"hilight", "list"}) == "{net out 0}");
+  }
 }
 
 TEST_CASE("highlights cycle colours, are cleared, and are no undo step", kHilight) {

@@ -28,6 +28,10 @@ class CommandContext;
 struct QuitRequest {
   int status = 0;         // 0-255
   bool noprompt = false;  // -noprompt: the exit checks were not run
+  /// `quit <n>` named the status. A plain `quit` keeps the status the
+  /// session already has (ScriptSession::exit_status, e.g. 10 after a
+  /// failed `xschem netlist`; Q-SCHEM-71, approved 2026-11-28, both modes).
+  bool status_given = false;
 };
 
 class QuitPolicy {

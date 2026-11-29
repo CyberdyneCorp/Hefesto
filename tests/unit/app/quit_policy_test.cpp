@@ -284,3 +284,44 @@ TEST_CASE("iPadOS quit with modified cells follows the same question", QUIT_TAGS
   CHECK(host.shown.front().code == app::codes::kQuitClosedProject);
   REQUIRE(closed.diagnostics.size() == 1U);
 }
+
+// Regression (Q-SCHEM-71, approved by the user 2026-11-28, both modes): a
+// plain `quit` reset the exit status to 0, so a script that ended with
+// `quit` after a failed `xschem netlist` (status 10) exited 0. The request
+// now says whether a status was given; without one the session keeps its
+// status, and `quit <n>` still sets n.
+TEST_CASE("plain quit keeps the session's exit status", QUIT_TAGS) {
+  Session s;
+  s.start_with_rc("");
+  s.script().exit_status = 10;  // as a failed `xschem netlist` leaves it
+  CHECK(s.run("quit", {"-noprompt"}).ok());
+  CHECK(s.script().quit_requested);
+  CHECK(s.script().exit_status == 10);
+}
+
+TEST_CASE("quit with a status replaces the session's exit status", QUIT_TAGS) {
+  Session s;
+  s.start_with_rc("");
+  s.script().exit_status = 10;
+  CHECK(s.run("quit", {"0", "-noprompt"}).ok());
+  CHECK(s.script().quit_requested);
+  CHECK(s.script().exit_status == 0);
+}
+
+TEST_CASE("QuitRequest status_given decides the exit policy's status", QUIT_TAGS) {
+  Session s;
+  hefesto::platform::PortableServices services(
+      hefesto::platform::PortableOptions{.storage_root = "/storage", .pdk_roots = {}, .in_memory = true});
+  cmd::CommandRegistry registry;
+  diag::CollectingSink sink;
+  cmd::CommandContext ctx(services.view(), s.project(), s.script(), sink, registry);
+  const cmd::Invocation inv{"quit", {}, cmd::Origin::cli, std::nullopt};
+  cmd::ExitQuitPolicy policy;
+  s.script().exit_status = 10;
+  CHECK(policy.quit(ctx, inv, cmd::QuitRequest{0, true, false}).ok());
+  CHECK(s.script().exit_status == 10);
+  CHECK_FALSE(s.script().exit_status_given);
+  CHECK(policy.quit(ctx, inv, cmd::QuitRequest{4, true, true}).ok());
+  CHECK(s.script().exit_status == 4);
+  CHECK(s.script().exit_status_given);  // the front end exits 4 whatever failed before
+}

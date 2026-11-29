@@ -146,8 +146,12 @@ SchematicInputResult SchematicCanvasInput::clipboard_key(const CanvasInput& inpu
   }
   if (!clipboard_chord(input, macos_, 'V')) return {};
   SchematicInputResult r = consumed();
-  r.paste_at = pointer_ ? viewport.to_schematic(*pointer_) : viewport.centre();
+  r.paste_at = paste_point(viewport);
   return r;
+}
+
+schem::Point SchematicCanvasInput::paste_point(const SchematicViewport& viewport) const {
+  return pointer_ ? viewport.to_schematic(*pointer_) : viewport.centre();
 }
 
 SchematicInputResult SchematicCanvasInput::bound(const BoundAction& action) const {

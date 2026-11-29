@@ -84,6 +84,12 @@ An xschem-compatible testbench (`tests/data/schem/devlib/tb/ihp_style_tb.sch`) o
 
 ![Schematic tab](docs/images/app/m8-schematic-tab.png)
 
+### Field view (round 8)
+
+The same testbench after `schematic select instance R1` and `schematic hilight net IN`: the properties panel shows one row per attribute of R1 (`name`, `value`, `m`), and the field editor under it (Key, Value, "Apply to all selected", Set) runs one `schematic setprop` line per change, or `schematic setprop selection` for every selected object; the highlighted net and instance are drawn on the canvas (CI run 46173062888).
+
+![Schematic field view](docs/images/app/m8-schematic-field-view.png)
+
 ## Screenshots (running app, M7)
 
 Captured by CI on Linux from the desktop app (`hefesto --input ... --capture-running FILE`, step "Capture the Extract button", run 46155373928).

@@ -311,7 +311,7 @@ NetlistResult NetlistRun::finish_text() {
   }
   std::vector<ProcessedLine> lines = postprocess(chunks_, compat_, &result_.diagnostics, &bus_budget_);
   if (options_.hierarchy == Hierarchy::flat) {
-    FlatNetlist flat = flatten_netlist(lines, env_.flat_limits);
+    FlatNetlist flat = flatten_netlist(lines, env_.flat_limits, compat_);
     lines = std::move(flat.lines);
     for (diag::Diagnostic& d : flat.warnings) {
       warn(std::move(d));
@@ -340,11 +340,10 @@ std::string DeviceModels::text() const {
   std::string out;
   for (const auto& bucket : buckets) {
     for (const std::string* key : bucket) {
-      const std::string& value = values_.find(*key)->second;
-      out += value;
-      if (!value.ends_with('\n')) {
-        out += '\n';
-      }
+      // Each value is followed by a line feed, also one that ends in one
+      // (SCHEM-NL-05: diff_amp.sym).
+      out += values_.find(*key)->second;
+      out += '\n';
     }
   }
   return out;

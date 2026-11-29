@@ -193,6 +193,28 @@ TEST_CASE("saveas with the symbol word", kXschem) {
   }
 }
 
+// Scenario "saveas kind word changes nothing" (Q-SCHEM-69, approved by the
+// user 2026-11-28, both modes): a symbol document saved with either kind
+// word is written as a symbol, byte for byte the same.
+TEST_CASE("saveas kind word changes nothing", kXschem) {
+  for (const bool on : {true, false}) {
+    INFO("xschem-compat " << (on ? "ON" : "OFF"));
+    SchemSession s;
+    s.project().compat.xschem_compat = on;
+    s.folder().write("w/inv.sym", "v {xschem version=3.4.8RC file_version=1.3}\n"
+                                  "K {type=subcircuit format=\"@name @pinlist @symname\" template=\"name=x1\"}\n"
+                                  "B 5 -2.5 -2.5 2.5 2.5 {name=A dir=in}\n"
+                                  "B 5 37.5 -2.5 42.5 2.5 {name=Y dir=out}\n");
+    REQUIRE(s.schematic({"open", s.folder().str("w/inv.sym")}).ok());
+    CHECK(caught(s, "xschem saveas " + s.folder().str("w/copy.sch") + " schematic") == "0 1");
+    CHECK(caught(s, "xschem saveas " + s.folder().str("w/copy.sym") + " symbol") == "0 1");
+    CHECK(s.schem().documents.back().document.kind == schem::FileKind::symbol);
+    const std::string written = s.folder().read("w/copy.sym");
+    CHECK(written.find("K {type=subcircuit") != std::string::npos);
+    CHECK(s.folder().read("w/copy.sch") == written);
+  }
+}
+
 TEST_CASE("Counts and saveas after a malformed file", kXschem) {
   // The SCHEM-RT-06 file: one wire and one instance load.
   SchemSession s;
@@ -257,7 +279,8 @@ void open_shorted(SchemSession& s) {
 }  // namespace
 
 // Q-SCHEM-61 (a), one case per mode: with xschem-compat ON a failed run
-// returns 1, still writes the file and makes the exit status 10; OFF raises.
+// returns 1, still writes the file and makes the exit status 10; OFF raises
+// and, since Q-SCHEM-71, also makes the exit status 10.
 TEST_CASE("xschem netlist after a run that reports an error", kXschem) {
   for (const bool on : {true, false}) {
     INFO("xschem-compat " << (on ? "ON" : "OFF"));
@@ -274,7 +297,9 @@ TEST_CASE("xschem netlist after a run that reports an error", kXschem) {
       CHECK(result.starts_with("1 "));
       CHECK(result.find("shorted: A - B") != std::string::npos);
       CHECK_FALSE(std::filesystem::exists(s.folder().path() / "w/top.spice"));
-      CHECK(s.script().exit_status == 0);
+      // Q-SCHEM-71 (approved 2026-11-28): the caught error still leaves
+      // exit status 10 for a later plain `quit` (it was 0 before).
+      CHECK(s.script().exit_status == 10);
     }
     // `schematic netlist` raises in both modes.
     CHECK(caught(s, "schematic netlist").starts_with("1 "));
@@ -397,7 +422,8 @@ TEST_CASE("xschem subcommands that need EDIT pass through schematic", kXschem) {
   // The errors of EDIT's `schematic ascend` and `descend` show the mapping.
   CHECK(caught(s, "xschem go_back") == "1 {schematic: already at the top of the hierarchy}");
   CHECK(caught(s, "xschem unselect_all") == "0 {}");
-  CHECK(caught(s, "xschem descend 1 0 R1").find("schematic: cannot descend into res.sym") != std::string::npos);
+  // `xschem descend` answers 0 when it cannot descend (row "xschem descend").
+  CHECK(caught(s, "xschem descend 1 0 R1") == "0 0");
   CHECK(caught(s, "xschem change_sch_path 1") == "1 {xschem change_sch_path: no instance descended into}");
 }
 

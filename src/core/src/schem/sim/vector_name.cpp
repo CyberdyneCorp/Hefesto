@@ -13,10 +13,18 @@
 // (`xinv[3:0]`) is not resolved bit by bit (the name stays at its level), and
 // a path that does not follow the session's descents is only prefixed.
 //
+// The same resolution gives `xschem resolved_net` (resolved_net(): case kept,
+// the path prefix as written, a pin of the symbol descended through counts
+// as a port), and the connectivity of one level gives the net of a pin, a
+// wire or a label (pin_net(), wire_net(), single_pin_net()) for `@@<pin>`
+// and the selection.
+//
 // Owner: SIMINT.
 
 #include <algorithm>
+#include <functional>
 #include <map>
+#include <memory>
 #include <optional>
 #include <set>
 #include <string>
@@ -151,8 +159,11 @@ std::vector<const HierFrame*> descents(const Session& session, const HierPath& p
 // reached and leaves the resolved name in `net`.
 class Resolver {
  public:
-  Resolver(const Session& session, std::vector<const HierFrame*> frames)
-      : session_(session), symbols_(session), frames_(std::move(frames)) {}
+  /// `pins_are_ports`: a net named as a pin of the instance descended
+  /// through is resolved upwards even with no port label inside
+  /// (`xschem resolved_net`).
+  Resolver(const Session& session, std::vector<const HierFrame*> frames, bool pins_are_ports = false)
+      : session_(session), symbols_(session), frames_(std::move(frames)), pins_are_ports_(pins_are_ports) {}
 
   std::size_t resolve(std::string& net) {
     std::size_t level = frames_.size();
@@ -180,7 +191,7 @@ class Resolver {
                                   const std::string& net) {
     if (net.starts_with('@')) return attribute(parent, frame.instance, net.substr(1));
     const LevelNets& inside = nets(child);
-    if (!is_port(inside, net)) return std::nullopt;
+    if (!pins_are_ports_ && !is_port(inside, net)) return std::nullopt;
     const std::string outside = without_hash(net_on_pin(nets(parent), frame.instance, net));
     return outside.empty() ? std::nullopt : std::optional<std::string>{outside};
   }
@@ -205,6 +216,7 @@ class Resolver {
   const Session& session_;
   Symbols symbols_;
   std::vector<const HierFrame*> frames_;
+  bool pins_are_ports_ = false;
   std::map<const Document*, LevelNets> cache_;
   std::set<std::string> globals_;
 };
@@ -235,6 +247,64 @@ std::string vector_name(const Session& session, const HierPath& path, std::strin
 
 std::string device_vector_name(const HierPath& path, std::string_view device) {
   return sim_text::lower(prefix(path, path.elements.size()) + std::string{device});
+}
+
+std::string resolved_net(const Session& session, const HierPath& path, std::string_view net) {
+  std::string name{net};
+  std::vector<const HierFrame*> frames = descents(session, path);
+  const bool resolvable = !frames.empty();
+  Resolver resolver(session, std::move(frames), true);
+  const std::size_t level = resolvable ? resolver.resolve(name) : path.elements.size();
+  if (resolver.global(name)) return name;
+  std::string out;
+  for (std::size_t i = 0; i < level && i < path.elements.size(); ++i) out += path.elements[i] + '.';
+  return out + without_hash(name);
+}
+
+std::function<std::string(std::size_t)> pin_net_lookup(const Session& session, const Document& document,
+                                                       std::size_t instance) {
+  // Built on the first call: the symbols read and the level's connectivity.
+  struct State {
+    std::unique_ptr<Symbols> symbols;
+    std::vector<PinIndex> order;
+    std::vector<std::string> nets;  // the instance's pin nets, in pin order
+  };
+  auto state = std::make_shared<State>();
+  return [&session, &document, instance, state](std::size_t pin) -> std::string {
+    if (instance >= document.instances.size()) return {};
+    if (!state->symbols) {
+      state->symbols = std::make_unique<Symbols>(session);
+      state->order = pin_order(state->symbols->of(document.instances[instance], document));
+      LevelNets level = level_nets(document, *state->symbols);
+      if (instance < level.naming.pin_nets.size()) state->nets = std::move(level.naming.pin_nets[instance]);
+    }
+    const auto at = std::find(state->order.begin(), state->order.end(), pin);
+    const auto position = static_cast<std::size_t>(at - state->order.begin());
+    if (at == state->order.end() || position >= state->nets.size()) return {};
+    return without_hash(state->nets[position]);
+  };
+}
+
+std::string pin_net(const Session& session, const Document& document, std::size_t instance, std::size_t pin) {
+  return pin_net_lookup(session, document, instance)(pin);
+}
+
+std::string wire_net(const Session& session, const Document& document, std::size_t wire) {
+  if (wire >= document.wires.size()) return {};
+  Symbols symbols(session);
+  const LevelNets level = level_nets(document, symbols);
+  return wire < level.naming.wire_nets.size() ? without_hash(level.naming.wire_nets[wire]) : std::string{};
+}
+
+std::string single_pin_net(const Session& session, const Document& document, std::size_t instance) {
+  if (instance >= document.instances.size()) return {};
+  Symbols symbols(session);
+  // A label or a port only (not a noconn, probe or other one-pin symbol).
+  if (!is_naming_type(symbol_type(symbols.of(document.instances[instance], document)))) return {};
+  const LevelNets level = level_nets(document, symbols);
+  const auto& nets = level.naming.pin_nets;
+  if (instance >= nets.size() || nets[instance].size() != 1) return {};
+  return without_hash(nets[instance].front());
 }
 
 }  // namespace hefesto::schem
