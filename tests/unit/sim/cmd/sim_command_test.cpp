@@ -395,4 +395,26 @@ TEST_CASE("A launcher's sim call returns what the console call returns",
   }
 }
 
+TEST_CASE("sim pdk selects the descriptor whose model lines the deck gets",
+          "[cap:simulation-command][req:Subcommand table]") {
+  Console c{2, {"/pdk"}};
+  c.file("/pdk/sky130A/libs.tech/combined/sky130.lib.spice", ".lib tt\n.endl tt\n.lib ss\n.endl ss\n");
+  c.file("tb.spice", "* beta tb\nV1 a 0 1\nR1 a 0 1k\n.op\n.end\n");
+  c.ok({"testbench", "new", "tb"});
+  c.ok({"dut", "none", "tb.spice"});
+  CHECK(c.ok({"deck"}) == "{* beta tb} {V1 a 0 1} {R1 a 0 1k} .op .end");  // the deck as written
+  c.ok({"pdk", "sky130A"});
+  auto deck = c.sim({"deck"});
+  REQUIRE(deck.ok());
+  const auto& lines = std::get<hefesto::cmd::Value::List>(deck.value.data());
+  REQUIRE(lines.size() == 6);
+  CHECK(lines[1].to_string() == ".lib \"/pdk/sky130A/libs.tech/combined/sky130.lib.spice\" tt");
+  c.ok({"corner", "ss"});
+  CHECK(std::get<hefesto::cmd::Value::List>(c.sim({"deck"}).value.data())[1].to_string() ==
+        ".lib \"/pdk/sky130A/libs.tech/combined/sky130.lib.spice\" ss");
+  // A PDK whose model files are not installed gets no model line.
+  c.ok({"pdk", "gf180mcuD"});
+  CHECK(std::get<hefesto::cmd::Value::List>(c.sim({"deck"}).value.data()).size() == 5);
+}
+
 }  // namespace

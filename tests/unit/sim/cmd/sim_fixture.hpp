@@ -107,7 +107,7 @@ class FakeEngine final : public sim::Engine {
 
 /// A dispatcher with every command, an editor and a fake engine pool.
 struct Console {
-  platform::PortableServices services{platform::PortableOptions{{}, {}, true, true}};
+  platform::PortableServices services;
   hefesto::settings::ProjectSettings project;
   cmd::ScriptSession script{project};
   cmd::CommandRegistry registry;
@@ -116,7 +116,8 @@ struct Console {
   EngineHost host;
   std::unique_ptr<cmd::Dispatcher> dispatcher;
 
-  explicit Console(std::uint32_t workers = 2) {
+  explicit Console(std::uint32_t workers = 2, std::vector<platform::Path> pdk_roots = {})
+      : services(platform::PortableOptions{{}, std::move(pdk_roots), true, true}) {
     REQUIRE(cmd::register_all_commands(registry));
     dispatcher = std::make_unique<cmd::Dispatcher>(registry, services.view(), project, script);
     dispatcher->set_editor(&editor);
