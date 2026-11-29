@@ -13,10 +13,10 @@ It is **data-compatible with [Magic VLSI](https://github.com/RTimothyEdwards/mag
 > - **Interchange (M5, M6):** mask generation with every cifoutput/cifinput operator, GDS and CIF read and write, LEF/DEF and OASIS; every golden case matches Magic or carries an approved deviation.
 > - **Extraction (M7):** `extract` (nodes, capacitance, lumped resistance, devices, substrate, hierarchy), `ext2spice`, `ext2sim`, `extcheck`, `extresist` and antenna checking, with the top bar's Extract button. The PDK standard-cell extractions of gf180mcu and sg13g2 and the netlists of all three PDKs now match Magic; still open: one sky130 cell (sdfrbp_1's substrate node name), the `extract` workload's speed (above Magic's instruction count) and the cancelled-run capture.
 > - **Schematic capture (M8):** xschem-compatible schematics and symbols, PDK symbol libraries and Tcl generators, SPICE and LVS netlists, the `schematic`/`xschem` commands and the desktop Schematic tab.
-> - **LVS and simulation (M9):** embedded ngspice in a worker process, deck preparation, results and measurements, layout probing, and the LVS reader, comparison, reduction and property-matching engines; the `lvs` command and the Beta flow are in progress.
+> - **LVS and simulation (M9):** embedded ngspice in a worker process, deck preparation, results and measurements, sweeps, corners and Monte Carlo run sets, the `sim` command, and netgen-compatible LVS (`lvs` on SPICE/CDL netlist files with PDK setup files, headless or non-blocking in the desktop app with its status chip); layout and schematic sources, the result browser, waveforms and the Beta post-layout run are in progress.
 > - **3D (M10):** the 3D tab with layout-layer and mask-layer modes, picking and net highlighting, cross-sections and glTF/STL export (phases 1 and 2 of 3; phase 3 adds the parasitic and current-density overlays).
 > - **Raven go/no-go:** GO (2026-11-10). See [`docs/decisions/raven-go-no-go.md`](docs/decisions/raven-go-no-go.md). Build instructions: [`docs/building.md`](docs/building.md).
-> - **Screenshots:** the running app [at M8](#screenshots-running-app-m8) (Schematic tab), [at M7](#screenshots-running-app-m7) (Extract running), [at M4](#screenshots-running-app-m4) (PCells, managers, Tcl console), [at M3](#screenshots-running-app-m3) (DRC) and [at M2](#screenshots-running-app-m2) (editor), then the [design mockups](#screenshots-design-mockups); the 3D tab is under [3D inspection](#3d-inspection).
+> - **Screenshots:** the running app [at M10](#screenshots-running-app-m10-3d) (3D tab), [at M9](#screenshots-running-app-m9) (LVS status chip), [at M8](#screenshots-running-app-m8) (Schematic tab), [at M7](#screenshots-running-app-m7) (Extract running), [at M4](#screenshots-running-app-m4) (PCells, place device, wiring, managers, Tcl console), [at M3](#screenshots-running-app-m3) (DRC) and [at M2](#screenshots-running-app-m2) (editor), then the [design mockups](#screenshots-design-mockups); the 3D tab is under [3D inspection](#3d-inspection).
 
 ## Features
 
@@ -74,6 +74,18 @@ mindmap
       Plugins and scripting
 ```
 
+## Screenshots (running app, M10 3D)
+
+Captured by CI on Linux (X11) from the desktop app (`hefesto --input ... --capture-running FILE`, view3d capture job): `render3d` opens the 3D tab on a small test cell in layout-layer mode, with the layer stack (hide, solo, transparency), the Orthographic/Perspective and Isometric/Top/Front/Side views, net isolation, span connected layers, the substrate slab, cross-section, glTF export and Detach view.
+
+![3D tab](docs/images/app/m10-view3d-tab.png)
+
+## Screenshots (running app, M9)
+
+Captured locally on macOS from the desktop app during M9 round 4 (no CI capture job covers LVS yet): after `lvs layout.spice mismatch.spice` in the command bar, the top bar's LVS status chip reads `LVS mismatch (2)` and the Diagnostics tab holds the run's log. The chip has six states (not run, match, mismatch, error, cancelled, stale); a layout edit after a run turns it to `LVS stale`, and a second `lvs` during a run asks whether to replace it.
+
+![LVS status chip after a mismatching run](docs/images/app/m9-lvs-chip-mismatch.png)
+
 ## Screenshots (running app, M8)
 
 Captured by CI on macOS from the desktop app (`hefesto --input ... --capture FILE`, step "Capture the Schematic tab").
@@ -115,6 +127,18 @@ Place device runs the PDK's own Tcl generator for `sky130_fd_pr__nfet_01v8`, wit
 `cellmanager create; techmanager create` on `sky130_fd_sc_hd__inv_1`.
 
 ![Cell and technology managers](docs/images/app/m4-managers-cells.png)
+
+### Place device search
+
+The Place device popup filters the PDK's toolkit menus as you type (`mos` on sky130A), grouped by the menus the PDK's own Tcl startup script registered.
+
+![Place device search](docs/images/app/m4-place-device-filter.png)
+
+### Wiring tool
+
+The wiring tool on `sky130_fd_sc_hd__dfxtp_1`: the wire follows the pointer with a HUD showing its type, width and direction, and the inspector shows the wire's width controls and the wiring stack of the technology.
+
+![Wiring tool](docs/images/app/m4-carry-wiring-hud.png)
 
 ### Tcl console
 
@@ -242,7 +266,7 @@ Forge tokens: graphite UI chrome, one ember accent, Inter and JetBrains Mono. La
 | M6 | LEF/DEF and OASIS (complete) | |
 | M7 | Extraction and netlisting (in progress) | |
 | M8 | Schematic capture (in progress) | |
-| M9 | LVS and simulation, including advanced analog (in progress; `lvs` compares SPICE netlist files with netgen setup files, headless) | Desktop Beta |
+| M9 | LVS and simulation, including advanced analog (in progress; `lvs` compares SPICE netlist files with netgen setup files, headless or in the desktop app; the `sim` command runs testbenches, sweeps, corners and Monte Carlo) | Desktop Beta |
 | M10–M12 | 3D (in progress), plotting and routing (in progress), EM/IR, digital flow, AI agent, legacy tools | |
 | M13 | Tapeout readiness, plugins, operations | Desktop 1.0 |
 | M14 | iPad app | iPad 1.0 |

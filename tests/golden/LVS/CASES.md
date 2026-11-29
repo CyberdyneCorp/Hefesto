@@ -112,3 +112,21 @@ Differences from the table above:
 - Cases that run `lvs` more than once separate the runs with `reset`, which netgen 1.5.327 does not have: its line records `invalid command name "reset"` and the next `lvs` reads its netlists again, as the captures show. Replay must give the same error.
 - The stdout comparison masks netgen's banner time (`regex:compiled on ...`).
 - Capture-blocked: NG-SET-10, because netgen 1.5.327 still exits 139 on its `ignore` commands with the wildcard and the unknown keyword removed (run 46058187767); NG-PDK-02 and -03 until `tools/golden/goldenlib/external.py` accepts the `gf180mcu-netgen` and `ihp-netgen` sets; NG-CMD-01 until the capture can produce Magic's `ext2spice lvs` netlist of the inv layout before netgen runs.
+
+## Replay (M9 R4, LVS implementation team)
+
+`tools/golden/replay.py` runs each captured case through `hefesto-cli --no-log {input}/run.tcl`. The LVS block of `tests/golden/deviations.toml` (written by `lvs_cases.py`) lists per case only the outputs that do not replay yet.
+
+**Replays and is compared** (`lvs-canonical`): `comp.out` of NG-ALG-01, -02, -03, -05, -06, NG-HIER-01, -02, -03, -05, -09, NG-NAME-01, NG-PIN-01, -06, NG-PROP-01, -02, -03, -04, -08, -09, NG-RED-01, -02, -06, NG-REP-01, -02, -03, NG-SET-01, -02, -04, and `comp.json` of NG-ALG-01 and NG-REP-01.
+
+**Still deferred, every case:** stdout, stderr and the exit status. `hefesto-cli` does not print netgen's banner or its `Warning: netgen command ...` lines, writes its own startup line to stderr, does not offer the netgen commands other than `lvs` at top level (`readnet`, `compare`, `property`, ...), and refuses `exit` in the script sandbox (exit status 1). These belong to LVSCMD (task 12.1, the `netgen` namespace of D-34) and to `src/cli` (the quit status, M8 round 8). The cases without `comp.out` (NG-READ-*, NG-SET-03, -05, -06, -07, -11, -12, NG-ALG-07, NG-REP-05) therefore stay deferred whole.
+
+**Still deferred, per output** (reason in each entry):
+- The second `lvs` run of a script reads the netlists again in netgen (files 2 and 3, after its failed `reset`): NG-HIER-04, -06, NG-PROP-05, -07, NG-RED-03, -05.
+- Structural Verilog (task 6.3): NG-NAME-02, NG-PIN-04.
+- Spec versus capture, asked of the LVS spec team: NG-NAME-03 (the binary-input rule), NG-PROP-06 (pin-associated `as`/`ad`), NG-HIER-07 (shorted ports after zero-valued removal), NG-HIER-08 (record order of a series merge after a parallel merge).
+- Not matched yet: NG-ALG-04 (symmetry verdict), NG-PIN-02 (fragment grouping, R3-9), NG-PIN-03, -05 (pin matching and the per-pair flow), NG-PROP-10, NG-SET-08 (pre-match flattening, Q-LVS-11), NG-PROP-11 (`property derive`), NG-RED-04 (Q-LVS-10 failure path), NG-REP-02, -03 `comp.json` (pin order and JSON value text), NG-SET-09 (`equate classes` pin-list form).
+
+**Decided:** NG-SET-13 (`format 0`, Q-LVS-16; R3-10 e) and NG-REP-04 (names written literally, Q-LVS-12; valid JSON, Q-LVS-13).
+
+NG-SET-10 and NG-CMD-01 stay capture-blocked.

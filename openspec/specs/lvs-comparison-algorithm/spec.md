@@ -120,7 +120,7 @@ Compatibility: exact
 ### Requirement: Match verification
 After refinement, verification SHALL return one of these results, applying the checks in order:
 1. **−1 (mismatch).** If the bad-match condition is raised, or any device class or net class has unequal counts from the two circuits.
-2. **Property check.** Each device class with exactly one vertex from each circuit SHALL be property-checked once (capability `lvs-property-matching`). A failed check SHALL be remembered as a property error of the comparison. A pair that passed SHALL not be checked again.
+2. **Property check.** Each device class with exactly one vertex from each circuit SHALL be property-checked once (capability `lvs-property-matching`). A failed check SHALL be remembered as a property error of the comparison. A pair that passed SHALL not be checked again. A pair that failed SHALL be checked again at each later verification. A check made during verification SHALL print nothing: the property error lines of a pair are printed once, by the property error report after the result (capability `lvs-property-matching`), so checking a failed pair again adds no report lines.
 3. **k > 0 (symmetries).** k is the number of classes (device plus net) that hold more than one vertex per circuit.
 4. **−2 (port errors).** If k = 0 and any of these holds:
    - Some net class has different numbers of port nets from circuit 1 and circuit 2.
@@ -141,6 +141,11 @@ Compatibility: exact
 - **GIVEN** circuit 1 has an extra port `TEST` connected to nothing
 - **WHEN** verification runs and all classes are matched
 - **THEN** the result SHALL be −2
+
+#### Scenario: Failed pair checked again without repeated lines
+- **GIVEN** a single nmos pair whose `W` differs by 5 % with tolerance 0.01, so its property check fails, and symmetry resolution runs further verifications before the result
+- **WHEN** the comparison finishes
+- **THEN** the pair SHALL be property-checked at each verification, and `comp.out` SHALL contain `Netlists match uniquely with property errors.` followed by `nmos:1 vs. nmos:1:` and ` W circuit1: 1e-06   circuit2: 1.05e-06   (delta=4.88%, cutoff=1%)` exactly once (NG-PROP-01)
 
 ### Requirement: Symmetry resolution
 `run resolve` (the default `run` option) SHALL do the following:

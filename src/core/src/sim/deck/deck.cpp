@@ -136,6 +136,7 @@ struct Composer {
     for (const auto& [ident, value] : params) {
       lines.push_back(".param " + ident + " = " + format_g12(value));
     }
+    lines.insert(lines.end(), tb.model_lines.begin(), tb.model_lines.end());
     return diag::Done{};
   }
 
@@ -225,7 +226,13 @@ diag::Outcome<PreparedDeck> finish(std::vector<std::string> lines, bool raw, boo
 }
 
 diag::Outcome<PreparedDeck> prepare_raw(const Testbench& tb, const DeckContext& context) {
-  auto lines = deck::inline_includes(tb.lines, include_context(context, "raw deck", true));
+  std::vector<std::string> deck_lines = tb.lines;
+  if (!tb.model_lines.empty()) {
+    // M9 R4: the descriptor's model lines follow the title line.
+    const auto at = deck_lines.empty() ? deck_lines.end() : deck_lines.begin() + 1;
+    deck_lines.insert(at, tb.model_lines.begin(), tb.model_lines.end());
+  }
+  auto lines = deck::inline_includes(deck_lines, include_context(context, "raw deck", true));
   if (!lines.ok()) {
     return lines.error();
   }

@@ -81,6 +81,10 @@ target_sources(hefesto_shell_tests PRIVATE
 target_sources(hefesto_shell_tests PRIVATE
   m7_extract_button_test.cpp
   m7_capture_running_test.cpp)
+# M9 LVS job host, replace flow (R3-11), stale hook and status chip
+# (openspec/changes/m9-lvs-simulation tasks 12.2, 12.3, 17.2, LVSFLOW).
+target_sources(hefesto_shell_tests PRIVATE
+  lvs_flow_test.cpp)
 # assets_test reads the bundled fonts and the shell sources.
 target_compile_definitions(hefesto_shell_tests PRIVATE HEFESTO_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 target_include_directories(hefesto_shell_tests PRIVATE "${PROJECT_SOURCE_DIR}/tests/unit/common")

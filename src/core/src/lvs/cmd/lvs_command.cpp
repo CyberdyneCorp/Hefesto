@@ -18,6 +18,7 @@
 
 #include "hefesto/diag/diagnostic.hpp"
 #include "hefesto/lvs/cmd/codes.hpp"
+#include "hefesto/lvs/cmd/run_host.hpp"
 #include "hefesto/pcell/framework/tcl_list.hpp"
 
 namespace hefesto::lvs {
@@ -278,37 +279,86 @@ class RunningGuard {
   Session& session_;
 };
 
+/// Waits for `future`, letting the host draw about every interval. A host
+/// that throws is ignored: the task refers to the job, so the wait must not
+/// end before the task does.
+LvsResult wait_for(std::future<LvsResult>& future, RunHost* host) {
+  if (host != nullptr) {
+    const auto interval = host->wait_interval();
+    while (future.wait_for(interval) != std::future_status::ready) {
+      try {
+        host->run_waiting();
+      } catch (...) {  // NOLINT(bugprone-empty-catch): see above
+      }
+    }
+  }
+  return future.get();
+}
+
 /// Submits the job and waits for its result; a task the executor drops
 /// (broken promise on shutdown) or cannot take is a failed run.
-LvsResult submit_and_wait(platform::TaskExecutor& tasks, LvsJob& job) {
+LvsResult submit_and_wait(platform::TaskExecutor& tasks, LvsJob& job, RunHost* host) {
   try {
     // The task owns the promise: a task the executor destroys unrun breaks
     // it, and future.get() throws instead of waiting forever.
     auto done = std::make_shared<std::promise<LvsResult>>();
     auto future = done->get_future();
     tasks.submit([&job, promise = std::move(done)] { run_task(job, *promise); });
-    return future.get();
+    return wait_for(future, host);
   } catch (const std::exception& e) {
     return failed_run(e.what());
   }
+}
+
+/// Adds the host's progress to the job's own callback.
+void route_progress(LvsJob& job, RunHost* host) {
+  if (host == nullptr) {
+    return;
+  }
+  job.on_progress = [own = std::move(job.on_progress), host](const std::string& text) {
+    if (own) {
+      own(text);
+    }
+    host->run_progress(text);
+  };
+}
+
+/// Runs the job with the document marked running; records its outcome.
+LvsResult run_marked(platform::TaskExecutor& tasks, Session& session, LvsJob& job,
+                     std::vector<Session::InputStamp> stamps) {
+  session.running = job.document;
+  const RunningGuard guard{session};
+  session.cancel->store(false);
+  job.options.cancel.flag = session.cancel.get();
+  RunHost* host = session.host;
+  route_progress(job, host);
+  if (host != nullptr) {
+    host->run_started(job.document, session.cancel);
+  }
+  LvsResult result = submit_and_wait(tasks, job, host);
+  session.last_results[job.document] = result;
+  session.inputs[job.document] = std::move(stamps);
+  session.layout_cells[job.document] = {job.layout_cells.begin(), job.layout_cells.end()};
+  session.changed.erase(job.document);
+  session.last_document = job.document;
+  session.headless_status = headless_status(result);
+  return result;
 }
 
 }  // namespace
 
 diag::Outcome<LvsResult> run_job(platform::TaskExecutor& tasks, Session& session, LvsJob job,
                                  std::vector<Session::InputStamp> stamps) {
-  if (session.running) {
-    return diag::make(cmd_codes::kBusy, "An LVS run is already in progress for " + *session.running + ".");
+  if (second_run(session, FrontEnd::headless) == SecondRun::refuse) {
+    return busy_error(session);
   }
-  session.running = job.document;
-  const RunningGuard guard{session};
-  session.cancel->store(false);
-  job.options.cancel.flag = session.cancel.get();
-  LvsResult result = submit_and_wait(tasks, job);
-  session.last_results[job.document] = result;
-  session.inputs[job.document] = std::move(stamps);
-  session.changed.erase(job.document);
-  session.headless_status = headless_status(result);
+  LvsResult result = run_marked(tasks, session, job, std::move(stamps));
+  if (RunHost* host = session.host; host != nullptr) {
+    try {
+      host->run_ended(job.document, result);
+    } catch (...) {  // NOLINT(bugprone-empty-catch): a host must not throw (run_host.hpp)
+    }
+  }
   return result;
 }
 

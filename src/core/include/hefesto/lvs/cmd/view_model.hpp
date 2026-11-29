@@ -70,4 +70,8 @@ struct StatusChip {
 [[nodiscard]] StatusChip status_chip(const Session& session, std::string_view document,
                                      platform::FileSystem* files);
 
+/// The chip of the active layout `cell` (LVSFLOW, M9 R4): status_chip of
+/// chip_document(session, cell) (run_host.hpp), `LVS not run` without one.
+[[nodiscard]] StatusChip layout_chip(const Session& session, std::string_view cell, platform::FileSystem* files);
+
 }  // namespace hefesto::lvs

@@ -9,7 +9,7 @@
   "runner": "container",
   "reference_captured": true,
   "image": "hefesto-golden:ci",
-  "image_id": "sha256:09d21a52757099a376481477d274358d16ab0883007f1602e16e154dc84a87a7",
+  "image_id": "sha256:d5383ab8a59742862a6908af1469274ee23fa3de1f3dace7cd0b39421f727932",
   "image_repo_digests": [],
   "image_manifest": {
     "schema": 1,
@@ -36,10 +36,10 @@
     "TZ": "UTC",
     "LC_ALL": "C"
   },
-  "captured_at": "2026-11-27T19:08:35Z",
+  "captured_at": "2026-11-29T02:44:40Z",
   "outputs": {
     "exitcode.txt": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
     "stderr.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "stdout.txt": "f65fe4dace0310b1fb9f33a6e63ab1a74a4e0505870ca77bc65173390dc01ae2"
+    "stdout.txt": "e6bdb082236936c5d2a5069f4aeb4fa1f606e73bc22c0fed915228b385a8cc6d"
   }
 }

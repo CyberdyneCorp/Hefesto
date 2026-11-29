@@ -170,6 +170,34 @@ release notices.
 - **Simulation result budget.** A job whose result passes its memory budget
   (4 GiB on desktop, lowerable) now fails with SIM-RESULT-011 and keeps its
   partial result; the in-memory job log (64 MiB) can be lowered too.
+- **`sim` command.** Testbench editing (saved to
+  `simulations/<tb>/testbench.json`, one undo step per edit), jobs and
+  results, `sim engine`, and the `sweep`, `doe`, `runset`, `corners` and
+  `mc` options on top of the run-set library; bundled PDK model lines for
+  sky130, gf180mcu and IHP sg13g2. Numeric words over 256 bytes, lists over
+  100000 items and unsafe testbench names are refused (SIM-CMD-004, -010,
+  -005). `meas`, `spec`, `stats` and `opt` still answer CORE-NOTIMPL-009.
+- **Desktop Beta steps.** `run_beta.py --step simulate|extract|lvs` and the
+  ctests `e2e.beta.<pdk>.{simulate,extract,lvs}`; extraction and LVS match
+  for sky130, gf180mcu and IHP.
+- **LVS status chip and non-blocking LVS in the desktop app.** The top bar
+  shows the six-state LVS chip of the current layout; an `lvs` run keeps the
+  canvas live with progress and Interrupt; a layout edit marks the run
+  `LVS stale`; a second `lvs` asks to replace the running one.
+
+### Changed
+
+- **A second `lvs` while one runs** is refused with LVS-CMD-008 in scripts
+  and `hefesto-cli` before anything is read or reset (it used to clear the
+  running run's status).
+- **LVS follows netgen more closely.** Property re-checks, series and
+  parallel record markers, the network dump, zero-valued device removal
+  between ports, `V`/`I`/`E` source cards, missing-include errors, the
+  `M`/`r`/`c` model property lists and placeholders built from the call's
+  parameters now match netgen (decisions R3-7, R3-10); 30 more `comp.out`
+  and `comp.json` golden outputs replay.
+- **`si` in the command bar** runs `sideways` again with magic-compat ON, as
+  in Magic; with it OFF it is ambiguous between `sideways` and `sim`.
 
 ## Unreleased (M8: schematic capture, in progress)
 

@@ -72,6 +72,18 @@ std::string port_name(const Cell& cell, NetId net) {
   return {};
 }
 
+/// The net that survives merging `a` and `b` ("Surviving net"): a port's net
+/// over an internal net; of two port nets the one whose port comes first in
+/// the cell's port order (R3-7 h); of two internal nets pin 0's.
+NetId surviving_net(const Cell& cell, NetId a, NetId b) {
+  for (const auto& port : cell.ports) {
+    if (port.net != kNoNet && (port.net == a || port.net == b)) {
+      return port.net;
+    }
+  }
+  return a;
+}
+
 class ZeroValued {
  public:
   ZeroValued(NetlistDb& db, CellId id, const NetlistDb& other_db, const Cell& other, bool queue_top,
@@ -116,16 +128,20 @@ class ZeroValued {
     cell.instances.erase(cell.instances.begin() + static_cast<std::ptrdiff_t>(index));
     const NetId a = instance.connections.empty() ? kNoNet : instance.connections[0];
     const NetId b = instance.connections.size() < 2 ? kNoNet : instance.connections[1];
+    const bool isource = klass.device_class == DeviceClass::isource;
+    const NetId keep = surviving_net(cell, a, b);
+    const NetId drop = keep == a ? b : a;
     const auto ports = reduce_detail::port_nets(cell);
-    const bool a_port = a != kNoNet && ports[a];
-    const bool b_port = b != kNoNet && ports[b];
-    if (!queue_top_ && klass.device_class != DeviceClass::isource && a_port && b_port && a != b) {
-      summary_.log.push_back("Warning: zero-valued device connects port " + port_name(cell, a) +
+    const bool both_ports = a != kNoNet && b != kNoNet && ports[a] && ports[b];
+    if (!queue_top_ && !isource && both_ports && a != b) {
+      // The warning names the port whose net does not survive (NG-HIER-07).
+      summary_.log.push_back("Warning: zero-valued device connects port " + port_name(cell, drop) +
                              " to another port;  pin matching may be affected.");
     }
-    if (a != kNoNet && b != kNoNet && a != b) {
-      const bool keep_b = b_port && !a_port;
-      merge_nets(cell, keep_b ? b : a, keep_b ? a : b);
+    // R3-7 h (approved 2026-11-28): a zero-valued current source is open, so
+    // its nets stay apart.
+    if (!isource && a != kNoNet && b != kNoNet && a != b) {
+      merge_nets(cell, keep, drop);
     }
     ++summary_.zero_valued_removed;
     summary_.log.push_back("Removing zero-valued device " + klass.name + " from cell " + cell.name + " (" +

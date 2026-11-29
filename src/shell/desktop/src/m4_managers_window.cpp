@@ -67,7 +67,8 @@ void MainWindow::build_m4b_console() {
   // same frames and card; lines typed meanwhile wait as behind a script.
   mask_jobs_ = std::make_unique<MaskJobHost>(ctx_.core.editor().database_lock);
   mask_jobs_->set_pump([this] { pump_script_frame(); });
-  console_session_->set_external_busy([this] { return mask_jobs_->busy(); });
+  // M9 (LVSFLOW): so does an LVS run (lvs_link_, built by the constructor).
+  console_session_->set_external_busy([this] { return mask_jobs_->busy() || (lvs_link_ && lvs_link_->busy()); });
   // The gds and cif commands reach the host through the session (D16).
   mask::MaskSession& mask_session = ctx_.core.editor().mask;
   mask_session.read_host = [this](std::string_view label, const mask::ProgressWork& work) {
@@ -84,12 +85,16 @@ void MainWindow::build_m4b_console() {
   console_panel_->set_script_card(
       [this]() -> std::optional<InterruptCardView> {
         if (const std::optional<MaskJobState> job = mask_jobs_->state()) return mask_job_card(*job);
+        if (const std::optional<LvsJobState> lvs = lvs_link_ ? lvs_link_->jobs().state() : std::nullopt) {
+          return lvs_job_card(*lvs);
+        }
         const auto& progress = console_session_->progress();
         if (!progress || progress->done || console_session_->evaluating()) return std::nullopt;
         return interrupt_card(running_script(*progress));
       },
       [this] {
-        if (!mask_jobs_->request_cancel()) console_session_->interrupt();
+        if (mask_jobs_->request_cancel()) return;
+        if (!lvs_link_ || !lvs_link_->jobs().request_cancel()) console_session_->interrupt();
       });
   // The left dock's tabs (board: Hierarchy becomes Cells, new Libraries tab)
   // and the technology manager of the right dock.

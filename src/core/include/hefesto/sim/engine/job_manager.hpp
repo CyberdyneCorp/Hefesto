@@ -238,6 +238,20 @@ class JobManager {
   [[nodiscard]] std::size_t max_log_bytes() const noexcept;
   [[nodiscard]] std::uint64_t result_budget() const noexcept;
 
+  /// Added in M9 R4 (SIMCMD, `sim engine workers`): sets the user setting
+  /// of the pool (PoolInputs::user_limit) and resizes the pool. Refused
+  /// with SIM-ENGINE-040 while a job loads, runs or is paused, and with
+  /// SIM-ENGINE-033 when `limit` is above the formula's N (the pool is then
+  /// unchanged). Queued jobs stay queued.
+  [[nodiscard]] diag::Status set_user_limit(std::optional<std::uint32_t> limit);
+  /// Added in M9 R4 (SIMCMD, `sim engine reset`): destroys every engine, so
+  /// the next job on each worker starts in a new one (design D9: a desktop
+  /// reset replaces the worker). Refused with SIM-ENGINE-040 while a job
+  /// loads, runs or is paused.
+  [[nodiscard]] diag::Status reset_engines();
+  /// Added in M9 R4: every job id, in submission order.
+  [[nodiscard]] std::vector<JobId> ids() const;
+
  private:
   struct Impl;
   std::unique_ptr<Impl> impl_;

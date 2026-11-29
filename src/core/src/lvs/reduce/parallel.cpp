@@ -207,8 +207,9 @@ class ParallelPass {
         survivor.open_pins[pin] = OpenPin::tied_together;
       }
     }
+    reduce_detail::ParallelMarks marks;
     for (const auto index : group.subspan(1)) {
-      reduce_detail::append_records(survivor, cell_.instances[index], false);
+      reduce_detail::append_parallel(survivor, cell_.instances[index], marks);
       dead[index] = true;
     }
   }
