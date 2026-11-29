@@ -290,6 +290,20 @@ Compatibility: behavioral
 - **WHEN** the user runs `plot svg v`
 - **THEN** `v.svg` is an SVG document whose root element has a positive `width` and `height` equal to the window's screen area in pixels
 
+#### Scenario: SVG with magic-compat ON in a headless session
+- **GIVEN** a headless session with `magic-compat` ON and one layout window whose screen area `windowpositions` reports as `x0 y0 x1 y1` (in its default 512 × 484 frame with the border, caption and scroll bars: `11 11 507 479`)
+- **WHEN** the user runs `plot svg v`
+- **THEN** `v.svg` is written with `width` x1 − x0 + 1 and `height` y1 − y0 + 1 (`497` and `469`), where Magic without the Cairo display writes nothing (Q-MISC-52 ON-mode deviation)
+
+#### Scenario: SVG extension with a dot in the directory
+- **WHEN** the user runs `plot svg dir.v2/out`
+- **THEN** with `magic-compat` ON the file `dir.v2/out` is written (the whole path has a dot), and with it OFF the file `dir.v2/out.svg`
+
+#### Scenario: Failed SVG export leaves no file
+- **GIVEN** an existing file `v.svg`
+- **WHEN** `plot svg v` fails (for example the document would pass the element limit, `DISPLAY-EXPORT-002`)
+- **THEN** `v.svg` is unchanged and no temporary file is left in its directory
+
 ### Requirement: Raster printer and legacy plot devices
 
 The `versatec`, `colorversatec`, `gremlin` and `pixels` styles of the technology `plot` section SHALL be accepted for technology-file compatibility and ignored: no error is reported for their lines, whatever they contain, and no output uses them. Hefesto SHALL NOT provide `plot versatec`, `plot gremlin`, `plot pixels`, PNM output to HP RTL/HPGL2 plotters or printer spooling (see Q-MISC-51, Q-MISC-44). For `gremlin` and `pixels` this is what Magic's default build does (both devices are compiled out). For Versatec and HP RTL Hefesto deviates, as a platform decision in both `magic-compat` settings: Magic's default build parses the `versatec` and `colorversatec` lines (reporting malformed ones), provides `plot versatec` and spools raster plots. Informative: Magic's style-line grammar is: `versatec`: `<types> X|B` or `<types>` followed by 16 hexadecimal stipple words ("\"versatec\" lines must have either 2 or 17 fields."); `colorversatec`: `<types> X|B` or `<types> <color> w1 … wn` with color one of `black cyan magenta yellow K C M Y` and n ∈ {1, 2, 4, 8, 16} words repeated to 16; `gremlin`: `<types> X|B|<integer>`; `pixels`: lines ignored; raster plots are written to a temporary file in the `directory` parameter and printed by running the `spoolcommand` with the printer and file names.

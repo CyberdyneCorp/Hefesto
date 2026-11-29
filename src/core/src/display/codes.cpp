@@ -34,6 +34,7 @@ constexpr std::array kDisplayCodes = {
     CodeInfo{"DISPLAY-EXPORT-001", error, "The view export's pixel size is not positive, or a side exceeds 16384 pixels; nothing is written."},
     CodeInfo{"DISPLAY-EXPORT-002", error, "The SVG view export would have more than 2000000 elements (XML elements plus path subpaths); nothing is written."},
     CodeInfo{"DISPLAY-EXPORT-003", error, "zlib failed while compressing the PNG view export; nothing is written."},
+    CodeInfo{"DISPLAY-EXPORT-004", error, "The exported window shows no cell, or the technology, styles or fonts are missing; nothing is written."},
     CodeInfo{"DISPLAY-FONT-001", error, "An outline font file cannot be found or read."},
     CodeInfo{"DISPLAY-FONT-002", error, "An outline font file has no glyph dictionary (`CharProcs begin`)."},
     CodeInfo{"DISPLAY-GLYPH-001", error, "A cursor glyph file cannot be found or read."},

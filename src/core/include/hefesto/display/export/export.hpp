@@ -34,6 +34,8 @@ inline constexpr std::string_view kExportSize = "DISPLAY-EXPORT-001";
 inline constexpr std::string_view kExportElements = "DISPLAY-EXPORT-002";
 /// zlib failed while compressing the PNG image; nothing is written.
 inline constexpr std::string_view kExportCompress = "DISPLAY-EXPORT-003";
+/// export_window_svg: the window shows no cell (or a source is missing); nothing is written.
+inline constexpr std::string_view kExportNoCell = "DISPLAY-EXPORT-004";
 }  // namespace codes
 
 /// Largest PNG side in pixels (design D18).
@@ -59,8 +61,10 @@ struct ExportOptions {
 };
 
 /// The options that export a window as shown: its view mapping and the
-/// pixel size of its screen area (x1 − x0 + 1 by y1 − y0 + 1; 512 × 484 for
-/// a headless window, view::kNullScreen). `plot svg` uses them.
+/// pixel size of its screen area (x1 − x0 + 1 by y1 − y0 + 1: Magic's
+/// w_screenArea width, xtop − xbot, in Hefesto's inclusive pixels; 497 × 469
+/// for a headless window in its default view::kNullScreen frame with its
+/// border, caption and scroll bars). `plot svg` uses them.
 [[nodiscard]] ExportOptions window_export_options(const view::ViewMapping& mapping) noexcept;
 
 /// Writes the scene as an SVG 1.1 document to `out`. DISPLAY-EXPORT-001 for
@@ -73,5 +77,25 @@ struct ExportOptions {
 /// positive or over kMaxPngSide, DISPLAY-EXPORT-003 when zlib fails; nothing
 /// is written on failure.
 [[nodiscard]] diag::Status export_png(const LayoutScene& scene, const ExportOptions& options, std::ostream& out);
+
+/// What export_window_svg reads besides the window (not owned).
+struct WindowSources {
+  const tech::Technology* tech = nullptr;
+  const StyleSet* styles = nullptr;
+  const FontRegistry* fonts = nullptr;
+  bool magic_compat = true;
+};
+
+/// The scene options that show `window` as it is drawn: its visible layout
+/// area (the view mapping's surface, grown by the window's label extent),
+/// `see` state, label and subcell visibility and expansion state.
+[[nodiscard]] SceneOptions window_scene_options(const view::LayoutWindow& window, bool magic_compat);
+
+/// `plot svg` (plot-output "SVG plot"): builds the scene of `window` and
+/// writes it with window_export_options. DISPLAY-EXPORT-004 for a window
+/// that shows no cell or missing sources, else build_scene's or
+/// export_svg's error; nothing is written on failure.
+[[nodiscard]] diag::Status export_window_svg(const view::LayoutWindow& window, const WindowSources& sources,
+                                             std::ostream& out);
 
 }  // namespace hefesto::display

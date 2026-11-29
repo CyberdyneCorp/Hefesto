@@ -13,4 +13,5 @@ target_sources(hefesto_core PRIVATE
   ${CMAKE_CURRENT_LIST_DIR}/pixel_map.cpp
   ${CMAKE_CURRENT_LIST_DIR}/png.cpp
   ${CMAKE_CURRENT_LIST_DIR}/raster.cpp
-  ${CMAKE_CURRENT_LIST_DIR}/svg.cpp)
+  ${CMAKE_CURRENT_LIST_DIR}/svg.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/window.cpp)
