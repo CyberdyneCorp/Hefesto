@@ -1181,7 +1181,7 @@ DIAG_REASON = ("its diagnostics differ in text from xschem's (Hefesto's coded SC
                "'Malformed input' unit tests")
 DIAG_CASES = ("SCHEM-NL-02", "SCHEM-NL-03", "SCHEM-NL-06", "SCHEM-NL-09", "SCHEM-NL-10", "SCHEM-NL-11",
               "SCHEM-NL-12", "SCHEM-NL-13", "SCHEM-NL-14", "SCHEM-NL-16", "SCHEM-NL-18", "SCHEM-NL-20",
-              "SCHEM-NL-22", "SCHEM-RT-02", "SCHEM-RT-06", "SCHEM-SIM-03")
+              "SCHEM-NL-21", "SCHEM-NL-22", "SCHEM-RT-02", "SCHEM-RT-06", "SCHEM-SIM-03")
 
 # Approved decisions that keep a case from matching xschem: case id -> (decisions, outputs that differ,
 # reason). The entry stays after the case is replayed; it then keeps only the decided outputs and what
@@ -1240,21 +1240,13 @@ GENERATOR_REASON = ("the PDK generators run in both captures, but Hefesto gives 
                     "names the unsubstituted argument ('tier node=@lab\\' where xschem prints 'tier node=VDD'): "
                     "proposed Q-SCHEM-73 (the user); round 9 CORE has it ready behind "
                     "schem::kSubstituteGeneratorTokens (lib/generator.hpp), and with it set the netlist files match "
-                    "the captures in a local sky130 replay. The generator stderr text is reported as SCHEM-LIB-013 "
-                    "warnings until CMD gives SymbolCache::set_generator_stderr the raw stderr channel (xschem-compat "
-                    "ON passes it through as xschem does)")
+                    "the captures in a local sky130 replay. Since the round-9 integration a headless run with "
+                    "xschem-compat ON copies the generator stderr text to stderr as written, as xschem does")
 PENDING: dict[str, str] = {
     "SCHEM-NL-05": "top.spice: " + GENERATOR_REASON + " (proposed Q-SCHEM-73, the user); the two line-feed "
                    "differences of round 7 (the S text of test_carry_lookahead and the last device_model block) "
                    "follow the round-8 'Device models' and 'Subcircuit definitions' LF rules (replayed locally "
                    "with the sky130 set, top.spice first differs at the generators); " + DIAG_REASON,
-    "SCHEM-NL-21": "round 9 (CORE): top-flat.spice and gain_stage-flat.spice match the capture through the "
-                   "spice-canonical comparator, as do stdout.txt and the exit status (local replay with the sky130 "
-                   "set): sky130_tests/top.sch reaches mips_cpu/top.sym, so the hierarchy defines a subcircuit with "
-                   "the top cell's name and xschem's flat netlist is that subcircuit flattened, which xschem-compat "
-                   "ON copies (standing rule, proposed row). Only stderr.txt differs: Hefesto's coded diagnostics "
-                   "(Q-SCHEM-60, NL-21 is not in DIAG_CASES yet) and the generator stderr lines; "
-                   + GENERATOR_REASON,
     "SCHEM-NL-23": GENERATOR_REASON,
 }
 
@@ -1313,12 +1305,15 @@ def deviation_block(all_specs: list[Spec]) -> str:
 # SCHEM-PR-02 and SCHEM-PR-05 at the round-7 integration, with the Q-SCHEM-52 default search path;
 # PR-05 keeps its Q-SCHEM-30 decision for stdout.txt and stderr.txt; SCHEM-PR-04 (`@@P` pin net) and
 # SCHEM-SIM-03 (`xschem descend` 1/0, `xschem resolved_net`) in round 8; SCHEM-RT-05 (pin drawings of a
-# schematic used as a symbol) at the round-8 integration).
+# schematic used as a symbol) at the round-8 integration; SCHEM-NL-21 (flat netlist rooted at the subcircuit
+# named like the top, schematic-netlisting "Flat netlist" paragraph "Root of the flat netlist") at the round-9
+# integration: top-flat.spice, gain_stage-flat.spice, stdout.txt and the exit status match; its stderr.txt,
+# which also holds the generator stderr lines, is covered by Q-SCHEM-60 through DIAG_CASES).
 REPLAYED: frozenset[str] = frozenset({
     "SCHEM-CMD-01", "SCHEM-CMD-02", "SCHEM-LVS-01",
     "SCHEM-NL-01", "SCHEM-NL-02", "SCHEM-NL-03", "SCHEM-NL-04", "SCHEM-NL-06", "SCHEM-NL-07", "SCHEM-NL-08",
     "SCHEM-NL-09", "SCHEM-NL-10", "SCHEM-NL-11", "SCHEM-NL-12", "SCHEM-NL-13", "SCHEM-NL-14", "SCHEM-NL-15",
-    "SCHEM-NL-16", "SCHEM-NL-17", "SCHEM-NL-18", "SCHEM-NL-19", "SCHEM-NL-20", "SCHEM-NL-22",
+    "SCHEM-NL-16", "SCHEM-NL-17", "SCHEM-NL-18", "SCHEM-NL-19", "SCHEM-NL-20", "SCHEM-NL-21", "SCHEM-NL-22",
     "SCHEM-PR-01", "SCHEM-PR-02", "SCHEM-PR-03", "SCHEM-PR-04", "SCHEM-PR-05",
     "SCHEM-RT-01", "SCHEM-RT-02", "SCHEM-RT-03", "SCHEM-RT-04", "SCHEM-RT-05", "SCHEM-RT-06", "SCHEM-RT-07", "SCHEM-RT-08",
     "SCHEM-SIM-01", "SCHEM-SIM-02", "SCHEM-SIM-03",

@@ -72,10 +72,10 @@ The `schematic` options SHALL be:
 | `paste` | `paste <x> <y>` | Insert the clipboard's objects with the anchor at (x, y), make instance names unique and select them. Return the selected objects. Fail with `schematic: the clipboard holds no schematic objects` when it holds none. |
 | `merge` | `merge <file> [<x> <y>]` | Insert the objects of a schematic file as `paste` does, moved by (x, y) (default 0 0). Return the selected objects. |
 | `getprop` | `getprop instance <name> [<key>]` \| `getprop symbol <name> [<key>]` \| `getprop wire <n> [<key>]` \| `getprop schematic [K\|G\|V\|S\|F\|E]` | Return a property string or one decoded value |
-| `setprop` | `setprop instance <name> <key> [<value>]` \| `setprop wire <n> <key> [<value>]` \| `setprop selection <key> [<value>]` \| `setprop schematic <tag> <text>` | Set or remove (no value) an attribute (capability `schematic-file-format`, Requirement "Property strings"). `selection` applies the change to every selected instance and wire at once, as the property dialog's "apply to all selected" does (capability `schematic-editing`, Requirement "Property editing"), in one undo step; a `name` given this way is made unique per instance as `setprop instance` does. |
+| `setprop` | `setprop instance <name> <key> [<value>]` \| `setprop wire <n> <key> [<value>]` \| `setprop box <layer> <n> <key> [<value>]` \| `setprop selection <key> [<value>]` \| `setprop schematic [<tag>] <text>` | Set or remove (no value) an attribute (capability `schematic-file-format`, Requirement "Property strings"). `box` addresses box `<n>` of layer `<layer>` (the step behind `xschem setprop rect`). `schematic` without a tag sets the header text, which `getprop schematic` without a tag reads. Each is one undo step, and none when nothing changes (the value is the same). `selection` applies the change to every selected instance and wire at once, as the property dialog's "apply to all selected" does (capability `schematic-editing`, Requirement "Property editing"), in one undo step; a `name` given this way is made unique per instance as `setprop instance` does. |
 | `replace` | `replace <instance> <symbol>` | Change an instance's symbol, keeping its properties |
 | `instances` | `instances [-pattern <glob>]` | Return `{name symbol x y rot flip}` per instance, in file order |
-| `nets` | `nets` \| `net <instance> <pin>` | Return all net names, or the net on one pin, after connectivity (capability `schematic-netlisting`) |
+| `nets` | `nets` \| `net <instance> <pin>` | Return all net names, or the net on one pin, after connectivity (capability `schematic-netlisting`). `nets` gives each name once, sorted, automatic names without `#`; neither records an undo step |
 | `descend` | `descend <instance> [<element>]` \| `descend -symbol <instance>` | Go down the hierarchy. Return the new hierarchy path. |
 | `ascend` | `ascend` | Go up. Return the hierarchy path. |
 | `hierarchy` | `hierarchy [path\|list]` | Return the current path, or with `list` the absolute paths of the schematics the active document's hierarchy uses: the top schematic first, then each subcircuit schematic once, in the order a `hier` netlist run writes their definitions (capability `schematic-netlisting`, Requirement "Subcircuit definitions") |
@@ -89,7 +89,7 @@ The `schematic` options SHALL be:
 | `vector` | `vector <net> [-path <hierarchy path>]` | Return the simulator vector name of net `<net>` seen from the hierarchy path (default: the current path of the active document; capability `schematic-simulation-integration`, Requirement "Simulator vector names") |
 | `annotate` | `annotate on [<job>]\|off` | Operating-point annotation on the schematic. M9 (paragraph "Options that need the simulator") |
 | `probe` | `probe [<net>\|-selection]` | Add traces for schematic nets. Return the vector names. M9 (paragraph "Options that need the simulator") |
-| `export` | `export svg\|pdf\|png <file> [-selection]` | Export a drawing of the current view |
+| `export` | `export svg\|pdf\|png <file> [-selection]` | Export a drawing of the current view. A run with no editor view draws the whole document (as after zoom full); `-selection` draws only the selected objects |
 | `pdk` | `pdk [<name>]` | Select the PDK whose `xschemrc` is evaluated (capability `schematic-symbols-and-libraries`). Return the active PDK. |
 | `help` | `help` | Usage list |
 
@@ -129,6 +129,21 @@ Compatibility: native
 - **GIVEN** the IHP testbench `dc_lv_nmos.sch` open and active, in a build without the M9 simulator, with `xschem-compat` ON or OFF
 - **WHEN** `schematic simulate -wait`, `schematic annotate on`, `schematic probe -selection` and `xschem simulate` are executed, each inside `catch`
 - **THEN** each SHALL return 1 with the messages `not implemented yet: schematic simulate (M9)`, `not implemented yet: schematic annotate (M9)`, `not implemented yet: schematic probe (M9)` and `not implemented yet: xschem simulation results (M9)`, the document SHALL be unchanged and not modified, and `schematic deck` SHALL still return the deck text
+
+#### Scenario: Box properties and header text
+- **GIVEN** an open schematic with one box on layer 4 and the header text `old`
+- **WHEN** `schematic setprop box 4 0 fill true` and `schematic setprop schematic new` are executed, then `schematic setprop schematic new` again
+- **THEN** the box's property string SHALL hold `fill=true`, `schematic getprop schematic` SHALL return `new`, and the first two commands SHALL each record one undo step while the third records none
+
+#### Scenario: Net names of the document
+- **GIVEN** an open schematic whose wires carry the label `A` and one unlabelled net
+- **WHEN** `schematic nets` is executed
+- **THEN** it SHALL return each net name once, sorted, the automatic name without `#`, and no undo step SHALL be recorded
+
+#### Scenario: Headless SVG export
+- **GIVEN** an open schematic in a run with no editor view
+- **WHEN** `schematic export svg out.svg` and `schematic export svg sel.svg -selection` are executed
+- **THEN** `out.svg` SHALL draw every object of the document and `sel.svg` only the selected objects
 
 #### Scenario: Deck of the active testbench
 - **GIVEN** the IHP testbench `dc_lv_nmos.sch` open and active
