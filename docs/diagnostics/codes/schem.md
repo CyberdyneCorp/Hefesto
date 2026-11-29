@@ -137,6 +137,14 @@ Owner: SYMLIB.
   denied an operation (<code>)` and the denial's text is in its own
   diagnostic only. A script that grows past 256 MiB after its size was
   checked is not read past that size and fails the same way.
+- `SCHEM-LIB-013` (warning): `Symbol <reference>: generator stderr: <line>`,
+  one per line a Tcl generator wrote on its standard error ("Symbol
+  generators", paragraph "Standard error"; standing rule, M8 round 9). With
+  xschem-compat OFF always; with xschem-compat ON the text goes as written to
+  the front end's raw stderr channel instead (`SymbolCache::set_generator_stderr`)
+  and this warning is given only when no raw channel is set. The text counts
+  toward the generator's 256 MiB output bound and never fails the run. Once
+  per generator run (a reference runs once until the cache is cleared).
 - `SCHEM-TCL-001` (error): a procedure provided to `tcleval` values
   (`abs_sym_path`, `write_data`) was called with the wrong arguments, or
   `write_data` was refused outside the sandbox's writable folders; the
@@ -240,6 +248,20 @@ schematic-netlisting; design D9). Owner: NETLIST. The constants are in
 - `SCHEM-NET-021` (warning, an error when the `xschemrc` sets
   `erc_shorted_output_is_error` true): `shorted output node: <net>`, a net
   with two or more `out` pins; shown as SCHEM-NET-020 is.
+- `SCHEM-NET-022` (warning): "Included subcircuit pin order" (both modes): an
+  instance whose format has `@pinlist` and whose `spice_sym_def` is set gets
+  the symbol's pin order because `<cell>: spice_sym_def: error opening file
+  <path>: <reason>; symbol port order used` (the `.include` file is missing,
+  unreadable or larger than 268,435,456 bytes, an input limit),
+  `<cell>: no matching .subckt found in spice_sym_def; symbol port order used`,
+  or `<cell>: symbol and .subckt pins do not match; symbol port order used`.
+  With xschem-compat ON the first two also put xschem's line in
+  `NetlistResult::stdout_text` (`has_included_subcircuit: error opening file
+  <path>: couldn't open "<path>": <reason>`, `has_included_subcircuit: <cell>:
+  no matching .subckt found in spice_sym_def. Ignore`) for the netlist
+  command to print on stdout. Once per (schematic folder, cell, definition
+  text) for the first two, once per instance line for the third. Never fails
+  the run.
 
 ## EDIT
 
@@ -421,6 +443,7 @@ fails when the two disagree.
 | `SCHEM-LIB-010` | warning | Evaluating the `xschemrc` files of a document stopped at the 10 s limit; later settings are lost (Q-SCHEM-32). |
 | `SCHEM-LIB-011` | warning | A symbol generator that is not a Tcl script is not run (symbol generators that run external programs are not supported); the instance is shown as a missing symbol (Q-SCHEM-11). |
 | `SCHEM-LIB-012` | warning | A Tcl symbol generator failed, ran past its 10 s limit, printed more than 256 MiB, its script is larger than 256 MiB, or the generators of the symbol cache spent their shared 60 s; the instance is shown as a missing symbol. |
+| `SCHEM-LIB-013` | warning | A line a Tcl symbol generator wrote on its standard error (`Symbol <reference>: generator stderr: <line>`); with xschem-compat ON the text goes to stderr as written instead, when the front end gives a raw channel. |
 | `SCHEM-NET-001` | error | Two differently named nets are shorted (`Error: <tag> shorted: <a> - <b>`); the first name is kept and the netlist is still written. |
 | `SCHEM-NET-002` | warning | A net, pin or instance name is not valid bus notation (`syntax error in <string>`); it is used unchanged with unknown width. |
 | `SCHEM-NET-003` | warning | A pin has no net and is written as `__UNCONNECTED_PIN__<k>`. |
@@ -442,6 +465,7 @@ fails when the two disagree.
 | `SCHEM-NET-019` | error | Net driver check: a net has no `out` and no `inout` pin (`Error: undriven node: <net>`); the netlist is written and the run fails, but a simulation deck is still built (Q-SCHEM-53). |
 | `SCHEM-NET-020` | warning | Net driver check: a net carries exactly one pin (`Warning: open net: <net>`); an error when the xschemrc sets `erc_open_net_is_error`. |
 | `SCHEM-NET-021` | warning | Net driver check: a net carries two or more `out` pins (`Warning: shorted output node: <net>`); an error when the xschemrc sets `erc_shorted_output_is_error`. |
+| `SCHEM-NET-022` | warning | Included subcircuit pin order: the `spice_sym_def` file of an instance cannot be opened or is larger than 268435456 bytes, it holds no `.subckt` line for the cell, or its ports do not all name pins of the symbol; `@pinlist` uses the symbol's pin order. |
 | `SCHEM-SIM-001` | error | A `.control` line of a schematic-source deck names a command that is not allowed in simulation decks (`shell`, `cd`, `load`, `source`, `codemodel`, `osdi`, `pre_osdi`, or one named only at run time). |
 | `SCHEM-SIM-002` | warning | A `.include` or `.lib` path of a schematic-source deck names no file in the netlist folder, the schematic's folder or the PDK store; it is kept as written. |
 | `SCHEM-SIM-003` | warning | A launcher's `xschem` command (or `simulate`) is not supported or not available until M9; it was skipped and the rest of the launcher ran. |

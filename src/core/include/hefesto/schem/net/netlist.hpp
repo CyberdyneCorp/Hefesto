@@ -24,6 +24,7 @@
 #include "hefesto/diag/diagnostic.hpp"
 #include "hefesto/platform/file_system.hpp"
 #include "hefesto/schem/file/document.hpp"
+#include "hefesto/schem/lib/generator.hpp"
 #include "hefesto/schem/net/bus.hpp"
 #include "hefesto/schem/net/postprocess.hpp"
 
@@ -106,6 +107,11 @@ struct NetlistResult {
   /// The short errors printed after the last separator line
   /// (`Error: Net shorted: A - B`).
   std::vector<std::string> report_shorts;
+  /// With xschem-compat ON, the lines xschem prints on stdout during the run
+  /// (`has_included_subcircuit: ...`, "Included subcircuit pin order"), each
+  /// ending in LF, for the headless netlist command to print; always empty
+  /// with xschem-compat OFF.
+  std::string stdout_text;
 };
 
 /// The report xschem prints on stderr after a failed run, in the layout of
@@ -180,6 +186,10 @@ struct NetlistEnvironment {
   /// interpreter, when it is set, count too.
   bool erc_open_net_is_error = false;
   bool erc_shorted_output_is_error = false;
+  /// Q-SCHEM-73 (proposed, awaiting the user): substitute the instance's `@`
+  /// tokens into a generator reference before its symbol is looked up
+  /// (symbol_lookup_reference). Defaults to kSubstituteGeneratorTokens.
+  bool substitute_generator_tokens = kSubstituteGeneratorTokens;
 };
 
 /// Netlists `top` in memory ("In-process netlisting"): never writes a file,
@@ -215,10 +225,12 @@ struct NetlistEnvironment {
 /// `.GLOBAL` nets and `0` kept, parameters whose whole value names a
 /// subcircuit parameter replaced), and the definitions removed, within
 /// `limits`.
-/// With `remove_quoted_spaces` (xschem-compat ON, as xschem does) every
-/// space inside a `'...'` or `{...}` span of every line is removed before
-/// substituting; `"..."` strings keep theirs.
+/// With `xschem_compat` (as xschem does) every space inside a `'...'` or
+/// `{...}` span of every line is removed before substituting (`"..."`
+/// strings keep theirs), and when the netlist defines a subcircuit with the
+/// top cell's name, that subcircuit's body is flattened in place of the top
+/// level's own lines (SCHEM-NL-21); OFF flattens the top level as written.
 [[nodiscard]] FlatNetlist flatten_netlist(std::span<const ProcessedLine> lines, const FlatLimits& limits = {},
-                                          bool remove_quoted_spaces = false);
+                                          bool xschem_compat = false);
 
 }  // namespace hefesto::schem

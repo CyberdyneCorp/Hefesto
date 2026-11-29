@@ -1236,20 +1236,24 @@ REPLAYED_OPEN: dict[str, tuple[str, list[str], str]] = {
 # Why a case not yet replayed still differs (M8 round 6 replay); the others keep M8_REASON.
 GENERATOR_REASON = ("the PDK generators run in both captures, but Hefesto gives res.tcl(@value) of R3 (value=0.1) "
                     "the symbol generated for R2 (value=100), so R3 is netlisted as a resistor where xschem writes "
-                    "the shorted label ('* shorted: R3  VDD <--> VDD 0.1', C2 on VDD), and it drops what a generator "
-                    "writes on stderr ('tier node=VDD', 'res value=|100|'), which xschem passes through (CORE, "
-                    "symbol generators)")
+                    "the shorted label ('* shorted: R3  VDD <--> VDD 0.1', C2 on VDD), and a generator's stderr "
+                    "names the unsubstituted argument ('tier node=@lab\\' where xschem prints 'tier node=VDD'): "
+                    "proposed Q-SCHEM-73 (the user); round 9 CORE has it ready behind "
+                    "schem::kSubstituteGeneratorTokens (lib/generator.hpp), and with it set the netlist files match "
+                    "the captures in a local sky130 replay. The generator stderr text is reported as SCHEM-LIB-013 "
+                    "warnings until CMD gives SymbolCache::set_generator_stderr the raw stderr channel (xschem-compat "
+                    "ON passes it through as xschem does)")
 PENDING: dict[str, str] = {
     "SCHEM-NL-05": "top.spice: " + GENERATOR_REASON + " (proposed Q-SCHEM-73, the user); the two line-feed "
                    "differences of round 7 (the S text of test_carry_lookahead and the last device_model block) "
                    "follow the round-8 'Device models' and 'Subcircuit definitions' LF rules (replayed locally "
                    "with the sky130 set, top.spice first differs at the generators); " + DIAG_REASON,
-    "SCHEM-NL-21": "flat mode (CORE, netlister): since round 7 a quoted expression is one field and its tokens "
-                   "and the model name get no instance-path prefix, and the exit status matches; "
-                   "round 8 removes the blanks inside quoted and braced expressions with xschem-compat ON "
-                   "(nrd='0.29/WN'), suffixes the controlling sources of F and H lines and renames V(...) nodes; "
-                   "top-flat.spice (18069 lines) differs from xschem's, a 190-line uppercase netlist of the "
-                   "MIPS hierarchy made of '* NOCONN' and '*--------BEGIN_' lines (round 8); also "
+    "SCHEM-NL-21": "round 9 (CORE): top-flat.spice and gain_stage-flat.spice match the capture through the "
+                   "spice-canonical comparator, as do stdout.txt and the exit status (local replay with the sky130 "
+                   "set): sky130_tests/top.sch reaches mips_cpu/top.sym, so the hierarchy defines a subcircuit with "
+                   "the top cell's name and xschem's flat netlist is that subcircuit flattened, which xschem-compat "
+                   "ON copies (standing rule, proposed row). Only stderr.txt differs: Hefesto's coded diagnostics "
+                   "(Q-SCHEM-60, NL-21 is not in DIAG_CASES yet) and the generator stderr lines; "
                    + GENERATOR_REASON,
     "SCHEM-NL-23": GENERATOR_REASON,
 }
