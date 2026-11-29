@@ -523,11 +523,12 @@ TEST_CASE("the tab command names the editor view to show", "[cap:schematic-editi
 // text stops before Interrupt.
 TEST_CASE("the netlist bar keeps the card's text clear of Interrupt in a narrow bar",
           "[cap:hefesto-design-system][req:Screen patterns follow the reference mockups]") {
+  // The widths of the Linux capture `schematic-netlist-linux-x64-clang-latest` of the same run.
   constexpr float pad = 12.0F;
   constexpr float netlist = 68.0F;
-  constexpr float hint = 140.0F;
-  constexpr float text = 340.0F;
-  constexpr float interrupt = 106.0F;
+  constexpr float hint = 132.0F;
+  constexpr float text = 341.0F;
+  constexpr float interrupt = 105.0F;
 
   const NetlistBarLayout mac = netlist_bar_layout(469.0F, pad, netlist, hint, text, interrupt);
   CHECK_FALSE(mac.simulate_hint);
