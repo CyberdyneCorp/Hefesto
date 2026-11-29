@@ -9,6 +9,7 @@
 #include <cctype>
 #include <charconv>
 #include <cmath>
+#include <functional>
 #include <optional>
 #include <system_error>
 #include <limits>
@@ -18,6 +19,7 @@
 #include "hefesto/schem/file/transform.hpp"
 #include "hefesto/schem/lib/symbol_cache.hpp"
 #include "hefesto/schem/net/substitute.hpp"
+#include "hefesto/schem/sym/tokens.hpp"
 
 namespace hefesto::shell {
 
@@ -27,40 +29,27 @@ using schem::Point;
 
 constexpr std::size_t kNone = std::numeric_limits<std::size_t>::max();
 
-bool token_char(char c) {
-  return std::isalnum(static_cast<unsigned char>(c)) != 0 || c == '_';
-}
-
 std::string attribute(std::string_view props, std::string_view key) {
   return schem::get_token(props, key).value_or(std::string{});
 }
 
-// The symbol's file name without folder and `.sym`, as `@symname` shows it.
-std::string symbol_name(std::string_view reference) {
-  std::string_view name = reference.substr(reference.find_last_of('/') + 1);
-  if (name.ends_with(".sym")) name.remove_suffix(4);
-  return std::string{name};
-}
-
-// `@key` replaced by the instance's attribute `key` (`@symname` by the
-// symbol's name); a token the instance does not set stays as written.
-std::string substitute(std::string_view text, const schem::InstanceRecord& instance) {
-  std::string out;
-  std::size_t i = 0;
-  while (i < text.size()) {
-    if (text[i] != '@') {
-      out += text[i++];
-      continue;
-    }
-    std::size_t end = i + 1;
-    while (end < text.size() && token_char(text[end])) ++end;
-    const std::string_view key = text.substr(i + 1, end - i - 1);
-    const auto value = key == "symname" ? std::optional<std::string>{symbol_name(instance.symbol)}
-                                        : schem::get_token(instance.props, key);
-    out += value && !key.empty() ? *value : std::string{text.substr(i, end - i)};
-    i = end;
-  }
-  return out;
+// A symbol text drawn for an instance with its tokens replaced
+// (schematic-symbols-and-libraries "Text substitution tokens", through the
+// core's substitute_text; M8 round 10: the canvas replaced only `@key` of
+// the instance and `@symname`, and left an undefined token as written).
+// No nets are known to the canvas (`@@pin` and `@#n` give nothing) and the
+// modification times are not drawn; `tcleval(` texts are shown as
+// substituted, not evaluated.
+std::string substitute(std::string_view text, const schem::InstanceRecord& instance, const schem::Symbol& symbol,
+                       std::size_t index, const SceneTokens& tokens) {
+  schem::TextTokenContext context;
+  context.instance = &instance;
+  context.symbol = &symbol;
+  context.index = index;
+  context.path = tokens.path;
+  context.schematic = tokens.schematic;
+  context.top_schematic = tokens.top_schematic.empty() ? tokens.schematic : tokens.top_schematic;
+  return schem::substitute_text(text, context);
 }
 
 struct Placer {
@@ -137,15 +126,15 @@ struct Placer {
   }
 };
 
-// The graphics of `document` (a schematic's own, or a placed symbol's).
-void add_graphics(const Placer& placer, const schem::Document& document, const schem::InstanceRecord* instance) {
+// The graphics of `document` (a schematic's own, or a placed symbol's);
+// `text_of` gives the text a record shows.
+void add_graphics(const Placer& placer, const schem::Document& document,
+                  const std::function<std::string(const schem::TextRecord&)>& text_of) {
   for (const schem::LineRecord& line : document.lines) placer.segment(line);
   for (const schem::BoxRecord& rect : document.boxes) placer.rectangle(rect);
   for (const schem::PolygonRecord& poly : document.polygons) placer.polygon(poly);
   for (const schem::ArcRecord& arc : document.arcs) placer.arc(arc);
-  for (const schem::TextRecord& text : document.texts) {
-    placer.text(text, instance != nullptr ? substitute(text.text, *instance) : text.text);
-  }
+  for (const schem::TextRecord& text : document.texts) placer.text(text, text_of(text));
 }
 
 // The missing-symbol placeholder ("Missing symbols": drawn, with no pins):
@@ -159,14 +148,17 @@ void add_placeholder(const Placer& placer) {
 }
 
 void add_instance(SchematicScene& scene, const schem::InstanceRecord& instance, std::size_t index,
-                  const SymbolLookup& lookup, const SceneHighlight& highlight, const schem::Symbol* pending) {
+                  const SymbolLookup& lookup, const SceneHighlight& highlight, const schem::Symbol* pending,
+                  const SceneTokens& tokens) {
   const schem::Symbol& symbol = lookup(instance);
   SceneInstance shown{attribute(instance.props, "name"), instance.symbol, {}, symbol.placeholder, &symbol == pending,
                       false};
   shown.highlighted = highlight.instances.contains(shown.name);
   const Placer placer{scene, schem::Placement{instance.origin, instance.rotation, instance.flip}, SceneSource::symbol,
                       index, &shown.box};
-  add_graphics(placer, symbol.document, &instance);
+  add_graphics(placer, symbol.document, [&](const schem::TextRecord& text) {
+    return substitute(text.text, instance, symbol, index, tokens);
+  });
   if (shown.box.empty && symbol.placeholder) add_placeholder(placer);
   if (shown.box.empty) placer.grow(instance.origin);  // a symbol without graphics: its origin
   scene.instances.push_back(std::move(shown));
@@ -216,9 +208,11 @@ std::size_t SchematicScene::wire_at(Point p, double tolerance) const noexcept {
 }
 
 SchematicScene build_scene(const schem::Document& document, const SymbolLookup& lookup,
-                           const SceneHighlight& highlight, const schem::Symbol* pending) {
+                           const SceneHighlight& highlight, const schem::Symbol* pending, SceneTokens tokens) {
   SchematicScene scene;
-  add_graphics(Placer{scene, {}, SceneSource::graphic, 0, nullptr}, document, nullptr);
+  if (tokens.schematic.empty()) tokens.schematic = document.path;
+  add_graphics(Placer{scene, {}, SceneSource::graphic, 0, nullptr}, document,
+               [](const schem::TextRecord& text) { return text.text; });
   for (std::size_t i = 0; i < document.wires.size(); ++i) {
     const schem::WireRecord& wire = document.wires[i];
     const auto lab = schem::get_token(wire.props, "lab");
@@ -226,7 +220,7 @@ SchematicScene build_scene(const schem::Document& document, const SymbolLookup& 
     Placer{scene, {}, SceneSource::wire, i, nullptr}.segment(schem::LineRecord{0, wire.p1, wire.p2, {}}, lit);
   }
   for (std::size_t i = 0; i < document.instances.size(); ++i) {
-    add_instance(scene, document.instances[i], i, lookup, highlight, pending);
+    add_instance(scene, document.instances[i], i, lookup, highlight, pending, tokens);
   }
   return scene;
 }

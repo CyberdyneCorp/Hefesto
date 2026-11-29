@@ -468,7 +468,8 @@ void SchematicView::rebuild_scene() {
   if (session.documents.empty()) return;
   const schem::Document& doc = session.documents.back().document;
   SceneHighlight lit{highlight_.nets(), highlight_.instances()};
-  scene_ = build_scene(doc, resolver_.lookup(), lit, &resolver_.pending_symbol());
+  const SceneTokens tokens{breadcrumb_.token_path(), doc.path, top_schematic_path(session)};
+  scene_ = build_scene(doc, resolver_.lookup(), lit, &resolver_.pending_symbol(), tokens);
   wire_colours_.assign(doc.wires.size(), -1);
   for (const SceneSegment& s : scene_.segments) {
     if (s.source != SceneSource::wire || !s.highlighted || s.index >= doc.wires.size()) continue;

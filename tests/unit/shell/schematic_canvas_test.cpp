@@ -81,12 +81,12 @@ TEST_CASE("the canvas draws wires, placed symbols and texts read-only",
   CHECK(scene.polygons[0].filled);
 
   // Texts: the document's own, then each instance's with @tokens replaced
-  // (an attribute the instance does not set stays as written).
+  // (an attribute neither the instance nor the template sets is empty).
   REQUIRE(scene.texts.size() == 3);
   CHECK(scene.texts[0].text == "title");
   CHECK(scene.texts[0].layer == 8);
   CHECK(scene.texts[1].text == "R1 1k");
-  CHECK(scene.texts[2].text == "R2 @value");
+  CHECK(scene.texts[2].text == "R2 ");
 
   CHECK(scene.box.x1 <= -60.0);
   CHECK(scene.box.x2 >= 130.0);
@@ -368,4 +368,34 @@ TEST_CASE("the scene picks the wire under a point", "[cap:schematic-editing][req
   CHECK(scene.wire_at(Point{-52, -30}, 2.0) == 1);  // past its end, within the tolerance
   CHECK(scene.wire_at(Point{-60, -30}, 2.0) == kNone);
   CHECK(scene.wire_at(Point{0, 0}, 2.0) == kNone);  // R1's own line is not a wire
+}
+
+// M8 round 10, schematic-symbols-and-libraries "Text substitution tokens":
+// the canvas replaced only an instance's own `@key` and `@symname` and kept
+// an undefined token as written ("R2 @value"). It now substitutes through
+// the core's token rules: the template's default, `%key`, `@symref`,
+// `@index`, `@path` and `@schname`, an undefined `@key` empty.
+TEST_CASE("canvas texts substitute every text token", "[cap:schematic-symbols-and-libraries][req:Text substitution tokens]") {
+  schem::Document sym;
+  sym.kind = schem::FileKind::symbol;
+  sym.globals.k = "type=resistor template=\"name=R1 value=1k m=1\"";
+  sym.texts.push_back(schem::TextRecord{"@name=@value", Point{0, 0}, 0, 0, 0.2, 0.2, {}});
+  sym.texts.push_back(schem::TextRecord{"@name @value m=@m %nokey @nokey", Point{0, 20}, 0, 0, 0.2, 0.2, {}});
+  sym.texts.push_back(schem::TextRecord{"@symname @symref #@index", Point{0, 40}, 0, 0, 0.2, 0.2, {}});
+  sym.texts.push_back(schem::TextRecord{"@path @schname @topschname", Point{0, 60}, 0, 0, 0.2, 0.2, {}});
+  const schem::Symbol symbol = schem::make_symbol("res.sym", "/lib/res.sym", std::move(sym));
+  schem::Document doc;
+  doc.path = "/w/inv.sch";
+  doc.instances.push_back(schem::InstanceRecord{"devices/res.sym", Point{0, 0}, 0, 0, "name=R7 value=4.7k"});
+  doc.instances.push_back(schem::InstanceRecord{"devices/res.sym", Point{100, 0}, 0, 0, "name=R8"});
+  const SchematicScene scene = build_scene(
+      doc, [&symbol](const schem::InstanceRecord&) -> const schem::Symbol& { return symbol; }, {}, nullptr,
+      SceneTokens{"x1.", {}, "/w/top.sch"});
+  REQUIRE(scene.texts.size() == 8);
+  CHECK(scene.texts[0].text == "4.7k");  // the golden case SCHEM-PR-04 reading
+  CHECK(scene.texts[1].text == "R7 4.7k m=1 nokey ");
+  CHECK(scene.texts[2].text == "res devices/res.sym #0");
+  CHECK(scene.texts[3].text == "x1. inv top");
+  CHECK(scene.texts[5].text == "R8 1k m=1 nokey ");  // the template's value
+  CHECK(scene.texts[6].text == "res devices/res.sym #1");
 }

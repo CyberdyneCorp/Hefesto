@@ -86,7 +86,7 @@ struct SceneArc {
 };
 
 struct SceneText {
-  std::string text;  // `@key` tokens replaced by the instance's attribute values
+  std::string text;  // a symbol text: its `@`/`%` tokens replaced for the instance
   schem::Point origin;
   int rotation = 0;
   int flip = 0;
@@ -133,12 +133,24 @@ struct SceneHighlight {
   std::set<std::string> instances;
 };
 
-/// The scene of `document`. An instance whose lookup gives `pending` (the
+/// What the instance-independent text tokens of the scene's symbol texts
+/// take: `@path` (the hierarchy path without its leading `.`, "x1."),
+/// `@schname` (the document; empty: the document's own path) and
+/// `@topschname` (empty: the document).
+struct SceneTokens {
+  std::string path;
+  platform::Path schematic;
+  platform::Path top_schematic;
+};
+
+/// The scene of `document`, its symbol texts substituted for each instance
+/// (schematic-symbols-and-libraries "Text substitution tokens"). An
+/// instance whose lookup gives `pending` (the
 /// resolver's pending_symbol(), schematic_symbols.hpp) is marked pending:
 /// drawn with the placeholder until its symbol is resolved.
 [[nodiscard]] SchematicScene build_scene(const schem::Document& document, const SymbolLookup& lookup,
                                          const SceneHighlight& highlight = {},
-                                         const schem::Symbol* pending = nullptr);
+                                         const schem::Symbol* pending = nullptr, SceneTokens tokens = {});
 
 /// A lookup through `session.symbols`, resolving through the session's
 /// search path and file system (`session.files`), with the warnings to

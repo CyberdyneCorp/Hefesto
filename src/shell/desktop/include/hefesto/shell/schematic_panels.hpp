@@ -150,6 +150,9 @@ class HierarchyBreadcrumb {
   [[nodiscard]] std::size_t depth() const noexcept { return elements_.size(); }
   /// The crumbs joined for a narrow window: "tb_inverter.sch › x1 › xinv[2]".
   [[nodiscard]] std::string text() const;
+  /// The path as the `@path` text token shows it: without the leading
+  /// dot, "x1.xinv[2]." (empty at the top).
+  [[nodiscard]] std::string token_path() const;
 
   [[nodiscard]] static std::string path_command();
   [[nodiscard]] static std::string descend_command(std::string_view instance);
@@ -178,6 +181,9 @@ struct CrumbSpan {
 /// "inv.sch › x1"; M8 round 9, capture `schematic-hierarchy-*` of CI run
 /// 46224672494). "No schematic open" with no document.
 [[nodiscard]] std::string breadcrumb_top_label(const schem::Session& session);
+
+/// The file of that top schematic (`@topschname`); empty with no document.
+[[nodiscard]] platform::Path top_schematic_path(const schem::Session& session);
 
 // --- net highlighting ----------------------------------------------------------------------
 

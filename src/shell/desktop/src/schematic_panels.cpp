@@ -242,8 +242,12 @@ std::optional<std::size_t> crumb_at(const std::vector<CrumbSpan>& spans, float x
   return std::nullopt;
 }
 
-std::string breadcrumb_top_label(const schem::Session& session) {
-  if (session.documents.empty()) return "No schematic open";
+namespace {
+
+// The top schematic of the session's hierarchy (the parent of the first
+// descent), else the active document; null with no document.
+const schem::OpenDocument* top_document(const schem::Session& session) {
+  if (session.documents.empty()) return nullptr;
   const schem::OpenDocument* top = &session.documents.back();  // the active one is last
   if (!session.edit.hierarchy.empty()) {
     const schem::DocumentId id = session.edit.hierarchy.front().parent;
@@ -251,7 +255,20 @@ std::string breadcrumb_top_label(const schem::Session& session) {
                                  [id](const schem::OpenDocument& d) { return d.id == id; });
     if (it != session.documents.end()) top = &*it;
   }
+  return top;
+}
+
+}  // namespace
+
+std::string breadcrumb_top_label(const schem::Session& session) {
+  const schem::OpenDocument* top = top_document(session);
+  if (top == nullptr) return "No schematic open";
   return top->document.path.empty() ? std::string{"untitled.sch"} : top->document.path.filename().string();
+}
+
+platform::Path top_schematic_path(const schem::Session& session) {
+  const schem::OpenDocument* top = top_document(session);
+  return top == nullptr ? platform::Path{} : top->document.path;
 }
 
 std::vector<Crumb> HierarchyBreadcrumb::crumbs() const {
@@ -264,6 +281,12 @@ std::vector<Crumb> HierarchyBreadcrumb::crumbs() const {
 std::string HierarchyBreadcrumb::text() const {
   std::string out = top_;
   for (const std::string& element : elements_) out += " › " + element;
+  return out;
+}
+
+std::string HierarchyBreadcrumb::token_path() const {
+  std::string out;
+  for (const std::string& element : elements_) out += element + ".";
   return out;
 }
 
