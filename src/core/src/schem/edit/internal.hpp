@@ -228,5 +228,7 @@ cmd::CommandResult op_layer(cmd::CommandContext&, const cmd::Invocation&);
 cmd::CommandResult op_cut(cmd::CommandContext&, const cmd::Invocation&);
 cmd::CommandResult op_break(cmd::CommandContext&, const cmd::Invocation&);
 cmd::CommandResult op_trim(cmd::CommandContext&, const cmd::Invocation&);
+cmd::CommandResult op_nets(cmd::CommandContext&, const cmd::Invocation&);
+cmd::CommandResult op_net(cmd::CommandContext&, const cmd::Invocation&);
 
 }  // namespace hefesto::schem::editimpl

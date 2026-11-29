@@ -323,7 +323,9 @@ values and errors in scripts").
   flag, two of `-hier`/`-top`/`-flat`, a `-buschar` that is not two
   characters); for `xschem`, `xschem <subcommand>: wrong number of arguments`
   (since round 7 any third argument of `get_tok` other than `1` acts as `0`,
-  Q-SCHEM-62).
+  Q-SCHEM-62); `xschem search: bad regular expression: <Tcl's message>` for
+  an `xschem search regex` pattern that Tcl's regular expressions cannot
+  compile (round 9).
 - `SCHEM-CMD-003`: `schematic: no schematic is open`, for every option
   except `open`, `new`, `reload_symbols`, `path`, `resolve`, `pdk`, `help`
   and `clipboard` (but `clipboard copy` needs a document).
@@ -340,9 +342,11 @@ values and errors in scripts").
   the session's exit status becomes 10 as with it ON, so a script that
   catches the error and ends with a plain `quit` exits 10 (Q-SCHEM-71).
 - `SCHEM-CMD-006`: `schematic: no instance "<name>"` (also `no symbol`,
-  `no wire`, `no box <n> on layer <l>`), `xschem getprop: instance not
+  `no wire`, `no box <n> on layer <l>` from `setprop box`, `no pin "<pin>" on
+  instance "<name>"` from `net`), `xschem getprop: instance not
   found:<inst>` (a missing name or an index past the last instance),
-  `xschem getprop rect: no such box`, `xschem translate: instance not found`,
+  `xschem getprop rect: no such box`, `xschem setprop rect: no such box`,
+  `xschem translate: instance not found`,
   and the `xschem change_sch_path` errors for a missing instance or vector
   element (`xschem descend` returns `0` instead of raising, SCHEM-SIM-03).
 - `SCHEM-CMD-007`: `schematic: PDK <name> has no xschem data (<file>)`, from

@@ -291,6 +291,12 @@ release notices.
   In the desktop app `xschem clear` asks about a modified document,
   `xschem saveas` with no file opens the save dialog and `xschem paste`
   with no point pastes at the pointer.
+- **xschem and schematic commands (M8 round 9).** `xschem search`,
+  `xschem selected_set rect|text`, `xschem set header_text` and `xschem
+  setprop rect` (one undo step, none when nothing changes); `schematic
+  setprop box`, `schematic setprop schematic <text>` (the header text),
+  `schematic nets`, `schematic net <instance> <pin>` and `schematic export
+  svg <file> [-selection]` (a headless SVG drawing; pdf and png not yet).
 
 ### Changed
 

@@ -309,6 +309,28 @@ M8 exit table (round 8 integration, 2026-11-28; branch `m8-round8`: DECIDE, CMD,
 
 The exit does not pass this round, so `m8-schematic` is not archived.
 
+M8 exit table (round 9 CMD, 2026-11-28; branch `m8-round9-cmd` on origin/main 070c3c8c, before the round's CORE, SHELL and DECIDE branches merge; local results on macOS with a -Werror macos-debug build; CI: ci.yml on the branch, run id recorded by integration). Rows not listed keep their round-8 integration result; integration re-runs the check after merging:
+
+| Item | Result | Evidence | Holds | Owner of what is open |
+|---|---|---|---|---|
+| Golden suite as CI runs it (`replay.py`, deviations honoured) | SCHEM locally: 14 pass, 0 fail, 17 skip (xschem PDK sets not fetched locally), 11 deviation | local replay | yes (the CI golden and PDK legs confirm the 17 skipped SCHEM cases) | — |
+| Golden suite at the exit (`replay.py --milestone M8`) | SCHEM locally: 14 pass, 1 fail (SCHEM-NL-14 `stdout.txt`), 17 skip, 10 deviation | local replay | no | rows below |
+| SCHEM-NL-14 (`stdout.txt`) | no line printed yet (the included-file lookup is CORE's, branch `m8-round9-core`); the Q-SCHEM-74 (a) deviation entry and the `schem_cases` change that moves the case out of `REPLAYED_OPEN` are prepared, not committed | `schem_cases.REPLAYED_OPEN` | no | CORE (round 9) and the user (proposed Q-SCHEM-74) |
+| SCHEM-NL-05, SCHEM-NL-23 | unchanged by CMD; wait on proposed Q-SCHEM-73 | `schem_cases.PENDING` | no | the user, then CORE |
+| SCHEM-NL-21 | unchanged by CMD | `schem_cases.PENDING` | no | CORE (round 9) |
+| `xschem search`, `selected_set rect\|text`, `set header_text`, `setprop rect` (task 10.2) | implemented; the EDIT steps `setprop box` and `setprop schematic <text>` record one undo step, none when nothing changes | `xschem_command_test.cpp`, `box_header_nets_test.cpp` | yes | — |
+| `schematic nets`, `net`, `export svg` (task 10.1) | implemented; `export pdf\|png` answer CORE-NOTIMPL-007 (no headless renderer in the CMD/EDIT area); `simulate`, `annotate`, `probe` answer CORE-NOTIMPL-007 | `box_header_nets_test.cpp`, `export_test.cpp`, `schematic_command_test.cpp` | no | the user (pdf/png past M8 or a renderer owner; the M9 rows of the subcommand table), DECIDE (spec rows) |
+| Q-SCHEM-75 (proposed) | implemented as (a), exit 10; its CLI test passes | `cli_test.cpp` "an uncaught failed xschem netlist with xschem-compat OFF exits 10" | yes | the user (approval) |
+| Generator standard error, Schematic-tab DESIGN-redraw and key-sheet rows | not in CMD's area | — | no | CORE (7.4), SHELL (13.2) |
+| Tasks | ticked this round (CMD): 10.2; open: 7.4, 8.4, 8.5, 10.1, 13.2, 14.3 | `tasks.md` | no | per task |
+| `check_milestone_readiness.py --milestone M8` | `M8: ready` | local | yes | — |
+| `openspec validate --all --strict` | 179 passed, 0 failed | local | yes | — |
+| `check_cleanroom.py` | clean | local | yes | — |
+| `check_requirement_coverage.py` (schematic-command, -editing, -file-format, -netlisting, -simulation-integration, -symbols-and-libraries, app-startup) | 92/92 (3 deferred to M9) | local | yes | — |
+| Gate G1 (outside reviewer of `cleanroom.md`, second spec signature) | open | tasks 1.1, 1.2 | no | the user |
+
+The exit does not pass at the round-9 CMD check, so `m8-schematic` is not archived; Gate G1 stays the user's.
+
 ## Area contracts
 
 ### FORMAT: `hefesto/schem/file/`

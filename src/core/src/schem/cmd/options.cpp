@@ -63,7 +63,8 @@ constexpr std::array kOptions{
     SchematicOption{"getprop", "getprop instance|symbol <name> [<key>] | getprop wire <n> [<key>] | "
                                "getprop schematic [K|G|V|S|F|E]"},
     SchematicOption{"setprop", "setprop instance <name> <key> [<value>] | setprop wire <n> <key> [<value>] | "
-                               "setprop schematic <tag> <text>"},
+                               "setprop box <layer> <n> <key> [<value>] | setprop selection <key> [<value>] | "
+                               "setprop schematic [<tag>] <text>"},
     SchematicOption{"replace", "replace <instance> <symbol>"},
     SchematicOption{"instances", "instances [-pattern <glob>]"},
     SchematicOption{"nets", "nets"},

@@ -10,6 +10,7 @@
 #pragma once
 
 #include <cstddef>
+#include <functional>
 #include <optional>
 #include <span>
 #include <string>
@@ -25,6 +26,10 @@
 
 namespace hefesto::script {
 class Interpreter;
+}
+
+namespace hefesto::schem {
+struct Symbol;
 }
 
 namespace hefesto::schem::cmdimpl {
@@ -176,5 +181,45 @@ cmd::CommandResult option_check(cmd::CommandContext&, Session&, std::span<const 
 [[nodiscard]] std::string evaluated_schematic_value(cmd::CommandContext& ctx, const Session& session,
                                                     const platform::Path& folder, std::string value,
                                                     const std::string& reference);
+
+// ---- xschem search and selected_set (xschem_search.cpp) ---------------------
+/// `xschem search regex|exact <select> <key> <value> [no_match_case] [nodraw]`.
+struct XschemSearch {
+  bool regex = false;
+  int select = 1;  // 1 selects, -1 unselects, 0 highlights
+  std::string key;
+  std::string value;
+  bool no_match_case = false;
+};
+
+/// The arguments of `xschem search` (after the subcommand word); nullopt
+/// when they do not fit its syntax.
+[[nodiscard]] std::optional<XschemSearch> parse_xschem_search(std::span<const std::string> args);
+
+/// The symbol of instance `i` of the searched document (for the `cell::`
+/// keys); nullptr when it cannot be had.
+using SearchSymbol = std::function<const Symbol*(std::size_t)>;
+
+/// The instances, wires, boxes and texts of `doc` (in that order) whose
+/// value for `search.key` matches `search.value`. A regular expression is
+/// Tcl's, run in `interp`; one that does not compile fails with
+/// SCHEM-CMD-002.
+[[nodiscard]] diag::Outcome<std::vector<ObjectRef>> xschem_search_matches(script::Interpreter& interp,
+                                                                          const Document& doc,
+                                                                          const XschemSearch& search,
+                                                                          const SearchSymbol& symbol_of);
+
+/// `xschem selected_set`: the selected instances' names, each in braces,
+/// separated by one space (`{R1} {M2}`).
+[[nodiscard]] std::string selected_instance_names(const Document& doc, const Selection& selection);
+/// `xschem selected_set rect`: one `<layer> <n> <x1> <y1> <x2> <y2>` line per
+/// selected box (`<n>` its index among the boxes of its layer), LF-separated.
+[[nodiscard]] std::string selected_boxes(const Document& doc, const Selection& selection);
+/// `xschem selected_set text`: one `<n> <x> <y> <rot> <flip> {<text>}` line
+/// per selected text, LF-separated.
+[[nodiscard]] std::string selected_texts(const Document& doc, const Selection& selection);
+
+// ---- export (export.cpp) -------------------------------------------------------
+cmd::CommandResult option_export(cmd::CommandContext&, Session&, std::span<const std::string>);
 
 }  // namespace hefesto::schem::cmdimpl
