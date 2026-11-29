@@ -200,6 +200,12 @@ class RegionFinder {
   /// last find_nodes(), if it made one.
   [[nodiscard]] std::optional<std::size_t> substrate_region() const noexcept { return substrate_region_; }
 
+  /// Added in M7 R8: forgets the substrate region of the last find_nodes(),
+  /// as ExtFindRegions' `temp_subsnode = NULL` does (ExtRegion.c:172), so
+  /// that a following attach_labels() gives a substrate label over space a
+  /// sticky-label node instead of the substrate node.
+  void forget_substrate_region() noexcept { substrate_region_.reset(); }
+
   /// Added in M7 R3: the discovery number of the first region of the last
   /// pass. Passes run while the slots of an earlier pass are kept
   /// (keep_clients) continue its numbering, so the slots of both passes
