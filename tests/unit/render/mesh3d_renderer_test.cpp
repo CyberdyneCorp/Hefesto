@@ -1948,16 +1948,43 @@ std::pair<int, int> edge_pixel(const view3d::ViewState& v, const render::DrawPar
   return window_pixel(v, p, along(e.x0, e.x1), along(e.y0, e.y1), along(e.z0, e.z1));
 }
 
-/// Every edge shows its colour at 20, 50 and 80 % of its length.
+/// The distance in pixels from pixel `at`'s centre to `e` as drawn.
+double pixel_distance(const view3d::ViewState& v, const render::DrawParams& p, const render::OverlayEdge& e,
+                      std::pair<int, int> at) {
+  const auto a = render::project_to_window(v, p, kWidth, kHeight, static_cast<double>(e.x0),
+                                                 static_cast<double>(e.y0), static_cast<double>(e.z0));
+  const auto b = render::project_to_window(v, p, kWidth, kHeight, static_cast<double>(e.x1),
+                                                 static_cast<double>(e.y1), static_cast<double>(e.z1));
+  REQUIRE((a.has_value() && b.has_value()));
+  const double px = at.first + 0.5 - a->x;
+  const double py = at.second + 0.5 - a->y;
+  const double dx = b->x - a->x;
+  const double dy = b->y - a->y;
+  const double len2 = (dx * dx) + (dy * dy);
+  const double t = len2 > 0.0 ? std::clamp(((px * dx) + (py * dy)) / len2, 0.0, 1.0) : 0.0;
+  return std::hypot(px - (t * dx), py - (t * dy));
+}
+
+/// Every edge shows its colour at 20, 50 and 80 % of its length, except
+/// where a later edge (drawn over it: edges are drawn in span order, on
+/// top) passes within the line width of the sample.
 void check_edges_drawn(const view3d::ViewState& v, const render::DrawParams& p, const render::TargetReadback& r,
                        std::span<const render::OverlayEdge> edges) {
-  for (const render::OverlayEdge& e : edges) {
+  for (std::size_t i = 0; i < edges.size(); ++i) {
+    const render::OverlayEdge& e = edges[i];
+    int checked = 0;
     for (const double t : {0.2, 0.5, 0.8}) {
       const auto at = edge_pixel(v, p, e, t);
+      const bool covered = std::ranges::any_of(edges.subspan(i + 1), [&](const render::OverlayEdge& later) {
+        return pixel_distance(v, p, later, at) <= static_cast<double>(p.edge_width_px) + 1.0;
+      });
+      if (covered) continue;
       INFO("edge from (" << e.x0 << ", " << e.y0 << "), t " << t << ", pixel (" << at.first << ", " << at.second
                          << ")");
       CHECK(near_int(color_at(r, at), int_rgb(e.rgb), 1));
+      ++checked;
     }
+    CHECK(checked >= 2);  // the samples are not all hidden
   }
 }
 
