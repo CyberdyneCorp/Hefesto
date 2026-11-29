@@ -549,6 +549,15 @@ Each entry records a Magic behavior (at commit fc5daa9e) that looks accidental, 
 - Options: replicate (the last style of a name wins) | fix (the first wins, or a redefinition is reported)
 - Recommendation: replicate in both modes; a later redefinition overriding an earlier one is also the natural reading of a technology file. Implemented in `route::find_style` (searched from the back); test in `tests/unit/route/tech/reader_test.cpp`.
 
+### Q-LEGACY-120: `iroute` integer parameters that do not fit in an int
+- Kind: bug
+- Status: proposed 2026-11-29 (raised by the M10 plot/route round 2 IROUTE workstream; implemented as the fix in both modes, pending user confirmation)
+- Magic behavior: `SetNoisyInt`, `SetNoisyDI`, `irSetNoisyAutoInt`, `iroute verbosity` and `iroute wizard window` accept any `StrIsInt` word and convert it with `atoi`, which on glibc wraps a value outside the int range (`99999999999` becomes 1215752191) and is undefined by the C standard.
+- Evidence: utils/set.c:66-80, :170-185, irouter/irCommand.c:99-196, :690-705, :2148-2160
+- Options: replicate (glibc's wrap) | fix (refuse the value with the message of a bad value of that parameter)
+- Recommendation: fix in both modes: a value outside the int range is refused with that parameter's own error (`Noninteger value for integer parameter ("%.20s") ignored.`, `Bad value: ...`, `Bad argument: ...`) and the parameter keeps its value.
+- Resolution: proposed — fix in both modes as recommended (`route/iroute/text.cpp` `magic_int`); test "an integer that does not fit an int is refused" (`tests/unit/route/iroute/commands_test.cpp`).
+
 ### Q-LEGACY-97: Plowed subcells use a truncated "unset move" sentinel
 - Kind: bug
 - Magic behavior: A use's plow move starts as the 64-bit client sentinel `-(2^62 - 4)`. When a cell edge is processed, the move is compared after truncation to `int`, which on 64-bit hosts yields 4, so a cell moves only if its required move exceeds 4 the first time. The "find cells" rule (paint pushing or dragging cells) and the cell rule never queue a use whose move is still the sentinel, so paint never pushes a cell that has not already been moved by the plow itself. Write-back skips uses whose move is the sentinel or 0.

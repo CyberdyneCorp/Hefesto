@@ -67,6 +67,10 @@ on:
         description: "With keep-raw: Tcl both runs execute before their final quit (wrap commands in catch)"
         type: string
         default: ""
+      lanczos-table:
+        description: "m10-plot-route task 7.1: also run tools/golden/gen_lanczos_table.py in the capture image (artifact lanczos-table)"
+        type: boolean
+        default: false
   pull_request:
     paths:
       - tools/golden/container/**
@@ -1075,4 +1079,31 @@ jobs:
           name: sim-refruns
           path: refruns/
           if-no-files-found: ignore
+          retention-days: 90
+
+  # m10-plot-route task 7.1 (Q-MISC-54): the PNM plot's Lanczos table as a glibc build of Magic computes it.
+  # Runs tools/golden/gen_lanczos_table.py in the capture image (its cc and glibc) and uploads the generated
+  # src/core/src/plot/pnm/lanczos_table.inc, to be reviewed and committed. Dispatch with lanczos-table set
+  # (and, to keep the rest short, mode verify with one small case).
+  lanczos-table:
+    name: PNM Lanczos table (m10-plot-route task 7.1)
+    if: github.event_name == 'workflow_dispatch' && inputs.lanczos-table
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build reference-tool image
+        run: docker build -f tools/golden/container/Containerfile -t hefesto-golden:ci tools/golden
+      - name: Generate the table in the image
+        shell: bash
+        run: |
+          mkdir -p lanczos
+          docker run --rm --network=none -v "$PWD:/work" -w /work --user "$(id -u):$(id -g)" \
+            -e HOME=/tmp -e TZ=UTC -e LC_ALL=C hefesto-golden:ci \
+            python3 -I tools/golden/gen_lanczos_table.py --output lanczos/lanczos_table.inc
+          head -n 7 lanczos/lanczos_table.inc >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lanczos-table
+          path: lanczos/
           retention-days: 90

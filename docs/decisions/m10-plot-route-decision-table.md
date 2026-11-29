@@ -301,3 +301,15 @@ Raised 2026-11-29 by the round 2 PLOT workstream (PLOTCMD and PS, tasks 5.x and 
 | Q-MISC-101 | PostScript line ends are swapped through a float | **compat** | ON: through a float (coordinates beyond 2^24 rounded). OFF: exact. Branch point `plot::ps::swap_line_ends`. | pending user decision |
 | Q-MISC-102 | PostScript instance ids are cut at 99 characters | **compat** | ON: cut at 99 characters (`DBPrintUseId`'s buffer). OFF: the whole id. | pending user decision |
 | Q-MISC-103 | PostScript plot before any technology with a `plot` section crashes Magic | **fix** | Font defaults from start-up in both modes; no `"(null)"` listing, no crash (MISC-PLOT-11 PostScript part and exit status a documented deviation). | pending user confirmation |
+
+### Round 2 rows (PNM-IROUTE)
+
+Raised 2026-11-29 by the round 2 PNM and IROUTE workstream; each is implemented as recommended and waits for the user's confirmation.
+
+| ID | Question | Kind | Recommendation | Status |
+|---|---|---|---|---|
+| Q-MISC-105 | `plot pnm` with no plot section ends Magic with SIGSEGV (MISC-PLOT-11, exit 139) | **fix** | Print the warning and plot with the `default` colours, in both modes; MISC-PLOT-11 becomes a documented deviation. | proposed 2026-11-29 |
+| Q-MISC-106 | PNM antialiasing reads outside the strip buffer | **fix** | A read outside the buffer gives the background; reads inside it stay Magic's. | proposed 2026-11-29 |
+| Q-MISC-107 | PNM interrupt is tested once per strip | **fix** | Also test the cancel token before each output row; same message and cleanup. | proposed 2026-11-29 |
+| Q-MISC-108 | Magic's null display (`-dnull`) gives every display style write mask 0, so `default`/`draw <type>` PNM plots are the background only (every PNM capture) | **compat** | ON: display-derived write masks 0, as the captures. OFF: the `7bit` write masks (colours). Loader change is PLOTTECH's; the writer matches the 12 captured images. | proposed 2026-11-29 |
+| Q-LEGACY-120 | `iroute` integer parameters outside the int range wrap (`atoi`) | **fix** | Refuse the value with the parameter's own error; the parameter keeps its value. | proposed 2026-11-29 |

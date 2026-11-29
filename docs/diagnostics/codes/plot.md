@@ -115,7 +115,24 @@ requirements).
 ## PNM
 
 Codes of the PNM writer (`plot/pnm/`; "PNM rasterisation and file format",
-"Platform mechanism of plot output"). None yet.
+"Platform mechanism of plot output", the PNM points of "Plot output safety
+and limits"). The texts are Magic's (`plot/plotPNM.c`) except the three
+limits of Q-MISC-49, which are Hefesto's. The info codes are Magic's
+TxPrintf lines (standard output); the `<n>% done` progress lines go through
+the writer's progress callback. With an error code nothing is written.
+
+| Code | Messages |
+|---|---|
+| `PLOT-PNM-001` | `Warning:  No plot section in techfile, using defaults.` (Magic then crashes, MISC-PLOT-11; Hefesto plots with the `default` colours in both settings, Q-MISC-105) |
+| `PLOT-PNM-002` | `PNM plot does not fit in pnmmaxmem (<n> KB) with at most 2^15 downsampling; nothing written.` (Hefesto, both settings; Q-MISC-49) |
+| `PLOT-PNM-003` | `PNM image would be <x> x <y> pixels; at most 65535 pixels on a side can be plotted.` (Hefesto, both settings; Q-MISC-49) |
+| `PLOT-PNM-004` | `PNM module given negative pixel width; cannot plot` |
+| `PLOT-PNM-005` | `PNM module initialization had failed; cannot plot` |
+| `PLOT-PNM-006` | `Empty region, no plot` |
+| `PLOT-PNM-007` | `<k>X downsampling forced by memory size requirements.`, `Current: <n> KB; Required for non-downsampled image: <m> KB` (Magic's formula in 64-bit, Q-MISC-47), `Use "plot parameter pnmmaxmem" to increase allocation.` |
+| `PLOT-PNM-008` | `PNM image dimensions: <x> x <y>` |
+| `PLOT-PNM-009` | ` *** interrupted ***` (tested per strip, as Magic, and per output row, Q-MISC-107; the temporary file is removed, Q-MISC-53) |
+| `PLOT-PNM-010` | `plot pnm: no technology or no cell to plot` (internal: a caller passed no technology or no root cell) |
 
 ## EXPORT
 
@@ -144,6 +161,16 @@ fails when the two disagree.
 | `PLOT-IO-001` | error | A plot output file cannot be created, written or renamed onto its target name (Q-MISC-53); the temporary file is removed and an existing file of that name is unchanged. |
 | `PLOT-PARAM-001` | error | `plot parameters` names no parameter, or a prefix of more than one; the parameter listing is printed. |
 | `PLOT-PARAM-002` | error | A `plot parameters` value violates the parameter's constraint (Magic's message; `pnmmaxmem` 1..4194304, Q-MISC-49); the parameter is unchanged. |
+| `PLOT-PNM-001` | warning | `plot pnm` with a technology that has no plot section: the PNM colours are derived from the display styles (Magic's warning). |
+| `PLOT-PNM-002` | error | The PNM plot does not fit in `pnmmaxmem` even with the largest downsampling, 2^15, or `pnmdownsample` asks for more (Q-MISC-49); nothing is written. |
+| `PLOT-PNM-003` | error | The PNM image would have more than 65 535 pixels on a side (Q-MISC-49); nothing is written. |
+| `PLOT-PNM-004` | error | `plot pnm` was given a pixel width of zero or less; nothing is written. |
+| `PLOT-PNM-005` | error | A PNM colour map or display-style file of the technology plot section failed to load; `plot pnm` refuses until the next technology load. |
+| `PLOT-PNM-006` | info | The plotted area holds no plotted paint ("Empty region, no plot"); nothing is written. |
+| `PLOT-PNM-007` | info | The PNM plot needs more than `pnmmaxmem`: the downsampling is increased (three explanatory lines). |
+| `PLOT-PNM-008` | info | The size of the PNM image being written ("PNM image dimensions: <x> x <y>"). |
+| `PLOT-PNM-009` | info | The PNM plot was interrupted (" *** interrupted ***"); the partial file is discarded. |
+| `PLOT-PNM-010` | error | Internal: the PNM writer was called without the technology of the plotted layout; nothing is written. |
 | `PLOT-PS-001` | error | Nothing to plot: the plotted area has zero width or height (Q-MISC-48); no PostScript file is written. |
 | `PLOT-PS-002` | warning | A PostScript plot style names a colour or pattern the technology does not define (Q-MISC-50); the style is skipped for this plot. |
 | `PLOT-TECH-001` | warning | A `style` line of the technology plot section has the wrong number of fields or names an unknown plot style, or a line comes before any `style`; after the last two, the lines up to the next `style` are skipped. |

@@ -6,3 +6,7 @@
 # extra libraries or definitions go below.
 
 hefesto_add_area_tests(plot_pnm DATA_DIR plot/pnm)
+
+# The plan, kernel and raster tests include the writer's private header
+# (src/core/src/plot/pnm/raster.hpp, namespace hefesto::plot::pnm_detail).
+target_include_directories(hefesto_plot_pnm_tests PRIVATE "${PROJECT_SOURCE_DIR}/src/core/src")
