@@ -74,6 +74,18 @@ styles
     m2c 21
     m2c 32
 end
+compose
+end
+connect
+end
+cifoutput
+end
+cifinput
+end
+drc
+end
+extract
+end
 )";
 
 std::shared_ptr<const tech::Technology> load(std::string_view plot_section) {
@@ -136,7 +148,7 @@ struct Fixture {
                                      const plot::PlotTech* tech_override = nullptr) {
     plot::PnmScene scene;
     scene.technology = t.get();
-    scene.sink = &sink;
+    context.sink = &sink;
     const plot::PlotTech paint = tech_override != nullptr ? *tech_override : colours(*t);
     return plot::write_pnm(region(area), paint, params, context, width, out, scene);
   }
@@ -332,11 +344,14 @@ TEST_CASE("split tiles fill the pixels of Magic's triangle rule", PNM_REQ) {
 TEST_CASE("the image is written top row first in P6 format", PNM_REQ) {
   Fixture f;
   f.paint({0, 5, 10, 10}, "metal1");  // the upper half
+  f.paint({0, 0, 1, 1}, "poly");      // the lower-left unit (the paint box is 10 x 10)
   std::ostringstream out;
   REQUIRE(f.write({0, 0, 10, 10}, 10, out).ok());
+  REQUIRE(out.str().starts_with("P6\n10 10\n255\n"));
   const Image image = parse(out.str());
   CHECK(same(image.at(0, 0), kMetal1));
-  CHECK(same(image.at(0, 9), kWhite));
+  CHECK(same(image.at(0, 9), kPoly));
+  CHECK(same(image.at(5, 9), kWhite));
 }
 
 TEST_CASE("forced downsampling prints Magic's three lines", PNM_REQ) {
@@ -434,7 +449,7 @@ TEST_CASE("regression: a strip smaller than the antialiasing halo still advances
 
 TEST_CASE("regression: a zoomed-in plot with tiny memory keeps a strip of at least one unit", SAFETY_REQ) {
   // scale 0.5: one output row is half a unit; Q-MISC-49's minimum strip.
-  const pnm::Plan plan = pnm::make_plan({0, 0, 50000, 100}, 100000, 1, 0);
+  const pnm::Plan plan = pnm::make_plan({0, 0, 30000, 100}, 60000, 1, 0);
   REQUIRE(plan.error == pnm::PlanError::none);
   CHECK(plan.tile_ydelta >= 1);
   CHECK(plan.tile_ysize >= 2 * plan.s.over_2 + 1);

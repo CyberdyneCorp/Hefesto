@@ -9,7 +9,7 @@
 //
 // Messages: Magic's TxPrintf lines (forced downsampling, "PNM image
 // dimensions", "Empty region, no plot", the interrupt) and TxError lines go
-// to PnmScene::sink as PLOT-PNM-* diagnostics (info severity for the
+// to PlotContext::sink as PLOT-PNM-* diagnostics (info severity for the
 // TxPrintf lines); the "<n>% done" lines go to PlotContext::progress. The
 // caller (plot/cmd, through plot/io's AtomicFile) commits the file only
 // when PnmInfo::written is set.
@@ -20,7 +20,6 @@
 
 #include <ostream>
 
-#include "hefesto/connect/tree.hpp"
 #include "hefesto/diag/outcome.hpp"
 #include "hefesto/diag/sink.hpp"
 #include "hefesto/plot/cmd/commands.hpp"
@@ -44,22 +43,19 @@ struct PnmInfo {
   bool interrupted = false;  // " *** interrupted ***" was reported
 };
 
-/// What write_pnm needs besides the region, the plot styles and the
-/// parameters (the `Region` carries no technology and no window).
+/// What write_pnm needs besides the region, the plot styles, the
+/// parameters and the context (the `Region` carries no technology). The
+/// expansion state comes from Region::expanded and Magic's TxPrintf and
+/// TxError lines go to PlotContext::sink.
 struct PnmScene {
   /// The technology the layout uses: home planes (contacts are painted once,
   /// Magic's DBTreeSrUniqueTiles) and, with no `plot` section, the display
   /// styles of the default colours. Required (PLOT-PNM-010 when null).
   const tech::Technology* technology = nullptr;
-  /// The plotted window's expansion state (Magic's xMask); empty: every use
-  /// is expanded.
-  connect::Descend descend;
   /// Where the display styles of the defaults are found when the technology
   /// has no `plot` section (as the technology loader passes them to
-  /// read_plot_section).
+  /// read_plot_section); empty: the bundled `mos` styles.
   StyleSource styles;
-  /// Magic's TxPrintf and TxError lines; nullptr: dropped.
-  diag::DiagnosticSink* sink = nullptr;
 };
 
 /// Writes the PNM plot of `region`, `width` pixels wide, to `out`.

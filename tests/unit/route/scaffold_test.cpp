@@ -12,7 +12,6 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <sstream>
 #include <string_view>
 #include <vector>
 
@@ -43,10 +42,6 @@ constexpr std::string_view kNotImplemented = "CORE-NOTIMPL-010";
 
 bool is_not_implemented(const std::vector<diag::Diagnostic>& diagnostics) {
   return diagnostics.size() == 1 && diagnostics.front().code == kNotImplemented;
-}
-
-bool is_not_implemented(const diag::Status& status) {
-  return !status.ok() && status.error().code == kNotImplemented;
 }
 
 route::MazeStyle named(std::string_view name) {

@@ -27,6 +27,7 @@
 #include <string>
 #include <vector>
 
+#include "hefesto/connect/tree.hpp"
 #include "hefesto/db/transform.hpp"
 #include "hefesto/tech/technology.hpp"
 #include "plot/pnm/raster.hpp"
@@ -83,7 +84,7 @@ class Writer {
  public:
   Writer(const Region& region, const PlotTech& paint, const Params& params, const PlotContext& context,
          const PnmScene& scene)
-      : region_(region), paint_(paint), params_(params), context_(context), scene_(scene) {
+      : region_(region), paint_(paint), params_(params), context_(context) {
     const tech::Technology& tech = *scene.technology;
     for (std::size_t p = 0; p < tech.plane_count(); ++p) {
       home_.push_back(tech.home_plane_types(static_cast<tech::PlaneId>(p)));
@@ -94,8 +95,8 @@ class Writer {
 
  private:
   void say(std::string_view code, std::string text) const {
-    if (scene_.sink != nullptr) {
-      scene_.sink->emit(diag::make(code, std::move(text)));
+    if (context_.sink != nullptr) {
+      context_.sink->emit(diag::make(code, std::move(text)));
     }
   }
   [[nodiscard]] std::optional<db::Rect> paint_bbox() const;
@@ -112,7 +113,6 @@ class Writer {
   const PlotTech& paint_;
   const Params& params_;
   const PlotContext& context_;
-  const PnmScene& scene_;
   std::vector<tech::TypeMask> home_;  // DBHomePlaneTypes per plane
 };
 
@@ -129,7 +129,7 @@ std::optional<db::Rect> Writer::paint_bbox() const {
             : r;
     return true;
   };
-  (void)connect::search_tree_tiles(*region_.root, region_.area, region_.layers, scene_.descend,
+  (void)connect::search_tree_tiles(*region_.root, region_.area, region_.layers, region_.expanded,
                                    context_.magic_compat, visit);
   return bb;
 }
@@ -182,7 +182,7 @@ bool Writer::paint_tile(Raster& raster, const connect::TreeTile& found, const db
 
 bool Writer::paint_strip(Raster& raster, const db::Rect& strip) const {
   const auto visit = [&](const connect::TreeTile& found) { return paint_tile(raster, found, strip); };
-  return connect::search_tree_tiles(*region_.root, strip, region_.layers, scene_.descend, context_.magic_compat,
+  return connect::search_tree_tiles(*region_.root, strip, region_.layers, region_.expanded, context_.magic_compat,
                                     visit);
 }
 
@@ -256,8 +256,8 @@ diag::Outcome<PnmInfo> write_pnm(const Region& region, const PlotTech& plot_tech
   if (plot_tech.has_section) {
     return Writer(region, plot_tech, params, context, scene).run(width, out);
   }
-  if (scene.sink != nullptr) {
-    scene.sink->emit(diag::make(kNoSection, "Warning:  No plot section in techfile, using defaults."));
+  if (context.sink != nullptr) {
+    context.sink->emit(diag::make(kNoSection, "Warning:  No plot section in techfile, using defaults."));
   }
   const PlotTech defaults = default_paint(*scene.technology, scene.styles);
   return Writer(region, defaults, params, context, scene).run(width, out);

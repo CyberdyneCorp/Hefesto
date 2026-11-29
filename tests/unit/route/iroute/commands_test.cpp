@@ -256,7 +256,8 @@ TEST_CASE("iroute layers values wrap around the list and warn when uneven", TABL
     p = s.run("iroute layers * hCost 7");
     CHECK(s.style().layers[0].h_cost == 7);
     CHECK(s.style().layers[1].h_cost == 7);  // wrapped to the first value
-    CHECK(p.err == "Warning:  Number of parameter values didn't match number of parameters.\n");
+    // NEXTVALUE ends on the last argument again: Magic does not warn.
+    CHECK(p.err.empty());
   }
 }
 
@@ -408,7 +409,10 @@ TEST_CASE("regression: an iroute wizard penalty out of range is rejected", PARAM
       CHECK(p.out == "  penalty=1024.000000\n");
       CHECK(s.style().penalty.mantissa == 2048);
     }
-    CHECK(s.run("iroute wizard penalty 1073741823").out == "  penalty=1073741824.000000\n");
+    // 1073741823 reads as the float 2^30, so p x 2 is 2^31: refused.
+    CHECK(s.run("iroute wizard penalty 1073741823").err == "Penalty value out of range: 1073741823\n");
+    // The largest float below 2^30 fits.
+    CHECK(s.run("iroute wizard penalty 1073741760").out == "  penalty=1073741760.000000\n");
   }
 }
 
