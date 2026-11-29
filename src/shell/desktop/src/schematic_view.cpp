@@ -47,11 +47,21 @@ constexpr int kArcSteps = 24;
 constexpr double kPlaceSnap = 10.0;  // xschem's default snap
 constexpr std::string_view kEmptyHint = "No schematic open: schematic open <file.sch>";
 
-// The highlight colour cycle (EDIT's kHighlightColours) in forge tokens:
-// state is never color only, the highlight is also drawn thicker.
+// The schematic palette of the redrawn board (Schematic.dc.html, M8 round 9),
+// forge tokens only; the canvas keeps the dark tokens in both themes, as the
+// layout canvas does. Symbols in `icon`, wires in `info`, pins in `danger`,
+// the schematic's own graphics (title block) in tertiary text, texts in
+// secondary text; the selection in white with a dashed box (as the layout
+// canvas); the ember accent is never used for canvas geometry.
+constexpr Rgba kSelectionWhite{1.0F, 1.0F, 1.0F, 1.0F};
+constexpr double kGridStep = 20.0;   // schematic units between grid dots
+constexpr double kGridMinPx = 10.0;  // closer dots are thinned out five to one
+
+// The highlight colour cycle (EDIT's kHighlightColours) in forge status
+// tokens, never the accent nor white (the selection): state is never color
+// only, the highlight is also drawn thicker.
 Rgba highlight_color(const ThemeTokens& t, int colour) {
-  const std::array<Rgba, 8> cycle{t.accent, t.info, t.success, t.warning, t.danger, t.accent_soft, t.icon,
-                                  t.text_primary};
+  const std::array<Rgba, 6> cycle{t.warning, t.success, t.danger_text, t.info_text, t.warning_text, t.success_text};
   return cycle[static_cast<std::size_t>(std::abs(colour)) % cycle.size()];
 }
 
@@ -59,10 +69,10 @@ Rgba source_color(const ThemeTokens& t, SceneSource source) {
   switch (source) {
     case SceneSource::wire: return t.info;
     case SceneSource::pin: return t.danger;
-    case SceneSource::symbol: return t.success;
+    case SceneSource::symbol: return t.icon;
     case SceneSource::graphic: break;
   }
-  return t.icon;
+  return t.text_tertiary;
 }
 
 // Draws scene items through the viewport (schematic units to canvas pixels).
@@ -98,19 +108,13 @@ struct ScenePainter {
   }
 };
 
-// A message's status kind and its line with the kind's shape (state is
-// never color only): "■ SCHEM-NET-004  net OUT shorted to IN".
-std::pair<StatusKind, std::string> message_line(const Message& m) {
+// A message's status kind and its head with the kind's shape (state is
+// never color only): "■ SCHEM-NET-004", drawn before the text.
+std::pair<StatusKind, std::string> message_head(const Message& m) {
   StatusKind kind = StatusKind::info;
-  std::string_view shape = "● ";
-  if (m.severity == MessageSeverity::error) {
-    kind = StatusKind::error;
-    shape = "■ ";
-  } else if (m.severity == MessageSeverity::warning) {
-    kind = StatusKind::warning;
-    shape = "▲ ";
-  }
-  return {kind, std::string{shape} + (m.code.empty() ? std::string{} : m.code + "  ") + m.text};
+  if (m.severity == MessageSeverity::error) kind = StatusKind::error;
+  if (m.severity == MessageSeverity::warning) kind = StatusKind::warning;
+  return {kind, std::string{message_shape(m.severity)} + (m.code.empty() ? std::string{} : " " + m.code)};
 }
 
 std::string_view netlist_state_name(NetlistAction::State state) {
@@ -364,6 +368,10 @@ std::string SchematicView::state_line() const {
   const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(netlist_.duration()).count();
   line += ", netlist " + std::string{netlist_state_name(netlist_.state())} + " in " + std::to_string(ms) + " ms" +
           (card_seen_ ? ", card seen" : ", no card");
+  // M8 round 9: the selection mark, the hierarchy depth and the messages panel.
+  line += ", " + selection_.summary() + ", depth " + std::to_string(breadcrumb_.depth()) + ", messages " +
+          std::to_string(messages_.count(MessageSeverity::error)) + " errors " +
+          std::to_string(messages_.count(MessageSeverity::warning)) + " warnings";
   return line + ", canvas at " + rect_origin(input_viewport_->rect()) + ", rows at " + rect_origin(property_rows_->rect());
 }
 
@@ -418,6 +426,7 @@ void SchematicView::rebuild_scene() {
   for (std::size_t i = 0; i < scene_.instances.size(); ++i) {
     if (scene_.instances[i].highlighted) instance_colours_[i] = highlight_.colour(scene_.instances[i].name, true).value_or(0);
   }
+  marks_ = selection_marks(scene_, selection_.instances(), selection_.wires(), doc.wires.size());
 }
 
 void SchematicView::reload_library(const schem::Session& session) {
@@ -451,6 +460,7 @@ std::optional<std::string> SchematicView::read(const std::string& line) {
 void SchematicView::read_session_state() {
   session_stale_ = false;
   highlight_.set_list(read(NetHighlight::list_command()).value_or(std::string{}));
+  selection_.set_list(read(CanvasSelection::list_command()).value_or(std::string{}));
   breadcrumb_.set_path(read(HierarchyBreadcrumb::path_command()).value_or(std::string{"."}));
   if (const auto load = properties_.load_command()) {
     const auto props = read(*load);
@@ -529,13 +539,18 @@ void SchematicView::apply(const SchematicInputResult& result) {
   if (result.paste_at) paste(*result.paste_at);
   if (!result.prompt.empty() && ctx_.prompt) ctx_.prompt(result.prompt);
   if (result.action == "place") search_->focus();
-  const bool selects = result.line.starts_with("schematic select instance");
-  if (selects || result.action == "properties") {
-    if (!input_.selected().empty()) properties_.show_instance(input_.selected());
-    session_stale_ = true;  // the properties are read in the next refresh
-  }
+  show_input_target(result);
   if (!result.line.empty()) run(result.line);
   if (result.action == "properties") refresh();
+}
+
+// A click that selects an instance, or `q`: the properties panel shows the
+// instance last clicked (read in the next refresh).
+void SchematicView::show_input_target(const SchematicInputResult& result) {
+  const bool selects = result.line.starts_with("schematic select instance");
+  if (!selects && result.action != "properties") return;
+  if (!input_.selected().empty()) properties_.show_instance(input_.selected());
+  session_stale_ = true;
 }
 
 void SchematicView::run(const std::string& line) {
@@ -692,6 +707,7 @@ void SchematicView::click_netlist_bar(float x) {
 // --- painting -----------------------------------------------------------------------------
 
 Rgba SchematicView::instance_color(const ThemeTokens& t, std::size_t index) const {
+  if (index < marks_.instances.size() && marks_.instances[index]) return kSelectionWhite;
   if (index < instance_colours_.size() && instance_colours_[index] >= 0) {
     return highlight_color(t, instance_colours_[index]);
   }
@@ -700,6 +716,7 @@ Rgba SchematicView::instance_color(const ThemeTokens& t, std::size_t index) cons
 }
 
 Rgba SchematicView::wire_color(const ThemeTokens& t, std::size_t index) const {
+  if (index < marks_.wires.size() && marks_.wires[index]) return kSelectionWhite;
   if (index < wire_colours_.size() && wire_colours_[index] >= 0) return highlight_color(t, wire_colours_[index]);
   return source_color(t, SceneSource::wire);
 }
@@ -713,7 +730,9 @@ void SchematicView::paint_canvas(ui::Painter& p, float w, float h, const ThemeTo
     return;
   }
   p.push_clip(0.0F, 0.0F, w, h);
+  paint_grid(p, w, h, t);
   paint_items(p, t);
+  paint_selection(p);
   p.pop_clip();
   if (const std::size_t pending = resolver_.pending_count(); pending > 0) {
     const std::string note = "Resolving " + std::to_string(pending) + (pending == 1 ? " symbol…" : " symbols…");
@@ -728,8 +747,7 @@ void SchematicView::paint_items(ui::Painter& p, const ThemeTokens& t) const {
                                return source_color(t, source);
                              }};
   for (const SceneSegment& s : scene_.segments) {
-    const bool lit = s.source == SceneSource::wire && s.index < wire_colours_.size() && wire_colours_[s.index] >= 0;
-    painter.segment(s.a, s.b, painter.color(s.source, s.index), lit ? 2.0F * kStroke : kStroke);
+    painter.segment(s.a, s.b, painter.color(s.source, s.index), segment_width(s));
   }
   for (const ScenePolygon& poly : scene_.polygons) painter.polygon(poly);
   for (const SceneArc& arc : scene_.arcs) painter.arc(arc);
@@ -737,25 +755,82 @@ void SchematicView::paint_items(ui::Painter& p, const ThemeTokens& t) const {
     const std::optional<double> size = scene_text_px(text.size, viewport_.zoom());  // follows the zoom
     if (!size) continue;
     const auto [x, y] = painter.at(text.origin);
-    p.text_px(TextRole::meta, static_cast<float>(*size), x, y, text.text, t.text_secondary);
+    p.text_px(TextRole::meta, static_cast<float>(*size), x, y, text.text, text_color(t, text));
   }
 }
 
+// A selected instance's texts are white with its graphics.
+Rgba SchematicView::text_color(const ThemeTokens& t, const SceneText& text) const {
+  const bool selected =
+      text.source == SceneSource::symbol && text.index < marks_.instances.size() && marks_.instances[text.index];
+  return selected ? kSelectionWhite : t.text_secondary;
+}
+
+// Highlighted and selected wires are drawn twice as thick (state is not
+// color only).
+float SchematicView::segment_width(const SceneSegment& s) const {
+  if (s.source != SceneSource::wire) return kStroke;
+  const bool lit = s.index < wire_colours_.size() && wire_colours_[s.index] >= 0;
+  const bool selected = s.index < marks_.wires.size() && marks_.wires[s.index];
+  return lit || selected ? 2.0F * kStroke : kStroke;
+}
+
+// The board's dot grid in the border token, every kGridStep units, thinned
+// five to one while the dots would be closer than kGridMinPx.
+void SchematicView::paint_grid(ui::Painter& p, float w, float h, const ThemeTokens& t) const {
+  double step = kGridStep;
+  while (step * viewport_.zoom() < kGridMinPx) step *= 5.0;
+  const schem::Point top_left = viewport_.to_schematic(CanvasPoint{0.0, 0.0});
+  const double x0 = std::floor(top_left.x / step) * step;
+  const double y0 = std::floor(top_left.y / step) * step;
+  const double px = step * viewport_.zoom();
+  const CanvasPoint first = viewport_.to_canvas(schem::Point{x0, y0});
+  const auto columns = static_cast<int>(std::ceil((static_cast<double>(w) - first.x) / px)) + 1;
+  const auto rows = static_cast<int>(std::ceil((static_cast<double>(h) - first.y) / px)) + 1;
+  for (int r = 0; r < rows; ++r) {
+    const auto y = static_cast<float>(first.y + r * px);
+    for (int c = 0; c < columns; ++c) {
+      p.fill(static_cast<float>(first.x + c * px) - 0.75F, y - 0.75F, 1.5F, 1.5F, 0.0F, t.border);
+    }
+  }
+}
+
+// The selection mark: a dashed white box around each selected instance and
+// wire (the graphics are drawn white by instance_color and wire_color).
+void SchematicView::paint_selection(ui::Painter& p) const {
+  for (const SceneBox& box : marks_.boxes) {
+    const CanvasPoint a = viewport_.to_canvas(schem::Point{box.x1, box.y1});
+    const CanvasPoint b = viewport_.to_canvas(schem::Point{box.x2, box.y2});
+    const auto x = static_cast<float>(std::min(a.x, b.x));
+    const auto y = static_cast<float>(std::min(a.y, b.y));
+    p.dashed_rect(x, y, static_cast<float>(std::abs(b.x - a.x)), static_cast<float>(std::abs(b.y - a.y)), 1.0F, 4.0F,
+                  3.0F, kSelectionWhite);
+  }
+}
+
+// The board's breadcrumb (M8 round 9): a bar in the `bar` token with a 1 px
+// border under it; the crumbs in mono (file and instance names), the
+// parents in accent_soft (a click ascends to them), the current level in
+// primary text, "›" between them; the descend/ascend keys at the right.
 void SchematicView::paint_crumbs(ui::Painter& p, float w, float h, const ThemeTokens& t) {
   paint::fill_rect(p, w, h, t.bar);
+  p.fill(0.0F, h - 1.0F, w, 1.0F, 0.0F, t.border);
   crumb_spans_.clear();
   float x = kPadX;
   const std::vector<Crumb> crumbs = breadcrumb_.crumbs();
   for (std::size_t i = 0; i < crumbs.size(); ++i) {
-    const float width = p.text_width(TextRole::body, crumbs[i].label);
+    const float width = p.text_width(TextRole::mono, crumbs[i].label);
     const bool last = i + 1 == crumbs.size();
-    p.text_centered_y(TextRole::body, x, h / 2.0F, crumbs[i].label,
+    p.text_centered_y(TextRole::mono, x, h / 2.0F, crumbs[i].label,
                       !has_document_ ? t.text_tertiary : (last ? t.text_primary : t.accent_soft));
     crumb_spans_.push_back(CrumbSpan{x, x + width});
     x += width;
     if (!last) p.text_centered_y(TextRole::body, x + 4.0F, h / 2.0F, "›", t.text_tertiary);
     x += kCrumbGap;
   }
+  constexpr std::string_view kKeys = "e descend · Ctrl+E ascend";
+  const float keys_x = w - kPadX - p.text_width(TextRole::meta, kKeys);
+  if (has_document_ && keys_x > x) p.text_centered_y(TextRole::meta, keys_x, h / 2.0F, kKeys, t.text_tertiary);
 }
 
 void SchematicView::paint_netlist_bar(ui::Painter& p, float w, float h, const ThemeTokens& t) {
@@ -787,18 +862,28 @@ void SchematicView::paint_netlist_bar(ui::Painter& p, float w, float h, const Th
   interrupt_x0_ = interrupt_x0;
 }
 
+// The board's messages panel (M8 round 9): a header row "MESSAGES · 1 error
+// · 1 warning" with "Clear" at the right (a click anywhere clears), then the
+// newest messages, each with its shape and code in its status colour and
+// its text in secondary text.
 void SchematicView::paint_messages(ui::Painter& p, float w, float h, const ThemeTokens& t) const {
   paint::fill_rect(p, w, h, t.surface0);
   p.fill(0.0F, 0.0F, w, 1.0F, 0.0F, t.border);
-  paint::section_label(p, kPadX, 6.0F, "Messages · " + messages_.summary(), t);
+  paint::section_label(p, kPadX, 8.0F, "Messages · " + messages_.summary(), t);
   const std::vector<Message>& all = messages_.messages();
-  const float top = 26.0F;
-  const auto fit = static_cast<std::size_t>(std::max(0.0F, (h - top) / 18.0F));
+  if (!all.empty()) {
+    p.text(TextRole::small, w - kPadX - p.text_width(TextRole::small, "Clear"), 6.0F, "Clear", t.text_secondary);
+  }
+  constexpr float kTop = 28.0F;
+  constexpr float kLine = 18.0F;
+  const auto fit = static_cast<std::size_t>(std::max(0.0F, (h - kTop) / kLine));
   const std::size_t first = all.size() > fit ? all.size() - fit : 0;  // newest last
-  float y = top;
-  for (std::size_t i = first; i < all.size(); ++i, y += 18.0F) {
-    const auto [kind, line] = message_line(all[i]);
-    p.text(TextRole::mono_small, kPadX, y, line, status_text_color(t, kind));
+  float y = kTop;
+  for (std::size_t i = first; i < all.size(); ++i, y += kLine) {
+    const auto [kind, head] = message_head(all[i]);
+    p.text(TextRole::mono_small, kPadX, y, head, status_text_color(t, kind));
+    const float text_x = kPadX + p.text_width(TextRole::mono_small, head) + 10.0F;
+    p.text(TextRole::mono_small, text_x, y, all[i].text, t.text_secondary);
   }
 }
 

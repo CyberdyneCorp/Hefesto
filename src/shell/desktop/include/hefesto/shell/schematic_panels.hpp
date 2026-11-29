@@ -178,6 +178,33 @@ class NetHighlight {
   std::map<std::pair<bool, std::string>, int, std::less<>> colours_;  // (instance, name) -> colour
 };
 
+// --- canvas selection ----------------------------------------------------------------------
+
+/// The selection the canvas marks (M8 round 9, board Schematic.dc.html: the
+/// selected instances and wires drawn in white with a dashed box, as the
+/// layout canvas marks its selection; hefesto-design-system "Layer colors
+/// come from the PDK, not the theme"). Read with origin internal after each
+/// command from `schematic selection` (schematic-editing "Selection"), so a
+/// selection made by a click, the command bar, a script or `xschem select`
+/// is marked alike.
+class CanvasSelection {
+ public:
+  [[nodiscard]] static std::string list_command();
+  /// The result of list_command: a Tcl list of `{instance <name>}` and
+  /// `{<kind> <index>}` elements; wires are kept by index, other kinds than
+  /// instances and wires are not marked. Text that is not a Tcl list clears it.
+  void set_list(std::string_view output);
+  [[nodiscard]] const std::set<std::string>& instances() const noexcept { return instances_; }
+  [[nodiscard]] const std::set<std::size_t>& wires() const noexcept { return wires_; }
+  [[nodiscard]] bool empty() const noexcept { return instances_.empty() && wires_.empty(); }
+  /// "selected 1 instances 2 wires" (SchematicView::state_line).
+  [[nodiscard]] std::string summary() const;
+
+ private:
+  std::set<std::string> instances_;
+  std::set<std::size_t> wires_;
+};
+
 // --- messages ------------------------------------------------------------------------------
 
 enum class MessageSeverity : std::uint8_t { info, warning, error };
@@ -190,6 +217,10 @@ struct Message {
 
 /// One diagnostic line of a CommandOutcome ("error: SCHEM-CMD-005: text").
 [[nodiscard]] Message parse_message(std::string_view line);
+
+/// The shape the messages panel draws before a message (hefesto-design-
+/// system "Status is never color-only": ■ error, ▲ warning, ◆ info).
+[[nodiscard]] std::string_view message_shape(MessageSeverity severity) noexcept;
 
 /// A command's result as the panels see it, for a `schematic` command the
 /// view observes through the dispatcher (cmd::CommandObserver): failed

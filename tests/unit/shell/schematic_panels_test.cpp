@@ -196,6 +196,61 @@ TEST_CASE("the hierarchy breadcrumb follows the hierarchy path", "[cap:schematic
   CHECK(crumbs.crumbs().back().label == "x[a.b]");
 }
 
+// Round 9: set_path split into top_level_dot (cognitive complexity 13 > 12)
+// without a change: empty elements, nested and unbalanced brackets, no dots.
+TEST_CASE("the hierarchy path splits at the dots outside brackets", "[cap:schematic-editing][req:Hierarchy path]") {
+  HierarchyBreadcrumb crumbs;
+  crumbs.set_top("top.sch");
+  const auto labels = [&crumbs](std::string_view path) {
+    crumbs.set_path(path);
+    std::vector<std::string> out;
+    for (const Crumb& c : crumbs.crumbs()) out.push_back(c.label);
+    return out;
+  };
+  using V = std::vector<std::string>;
+  CHECK(labels("") == V{"top.sch"});
+  CHECK(labels("..") == V{"top.sch"});
+  CHECK(labels("x1") == V{"top.sch", "x1"});
+  CHECK(labels("x1..x2") == V{"top.sch", "x1", "x2"});
+  CHECK(labels(".x[a[b.c].d].y.") == V{"top.sch", "x[a[b.c].d]", "y"});
+  CHECK(labels(".x].y.") == V{"top.sch", "x]", "y"});      // a stray ']' is kept and closes nothing
+  CHECK(labels(".x[1.2") == V{"top.sch", "x[1.2"});        // an open bracket keeps the rest
+}
+
+// Round 9 (board Schematic.dc.html): the canvas marks the objects of
+// `schematic selection`; the round-8 capture drew no selection at all.
+TEST_CASE("the canvas selection is read from schematic selection", "[cap:schematic-editing][req:Selection]") {
+  CHECK(CanvasSelection::list_command() == "schematic selection");
+  CanvasSelection selection;
+  CHECK(selection.empty());
+  selection.set_list("{instance R1} {wire 3} {instance {x[1]}} {text 0} {wire x} {wire}");
+  CHECK(selection.instances() == std::set<std::string>{"R1", "x[1]"});
+  CHECK(selection.wires() == std::set<std::size_t>{3});
+  CHECK(selection.summary() == "selected 2 instances 1 wires");
+  selection.set_list("{unbalanced");
+  CHECK(selection.empty());
+
+  // The result the core gives after `schematic select instance R1` and `select wire 0`.
+  hefesto::test::SchemSession s;
+  s.folder().write("r.sch",
+                   "v {xschem version=3.4.8RC file_version=1.3}\nG {}\nK {}\nV {}\nS {}\nE {}\n"
+                   "N 0 30 100 30 {}\nC {res.sym} 0 0 0 0 {name=R1 value=1k}\n");
+  REQUIRE(s.schematic({"open", s.folder().str("r.sch")}).ok());
+  REQUIRE(s.schematic({"select", "instance", "R1"}).ok());
+  REQUIRE(s.schematic({"select", "wire", "0"}).ok());
+  selection.set_list(s.schematic({"selection"}).value.to_string());
+  CHECK(selection.instances() == std::set<std::string>{"R1"});
+  CHECK(selection.wires() == std::set<std::size_t>{0});
+}
+
+// Round 9: info messages carried the success shape ● (hefesto-design-system
+// "Status is never color-only": ◆ info, ● success).
+TEST_CASE("each message carries its severity's shape", "[cap:hefesto-design-system][req:Status is never color-only]") {
+  CHECK(message_shape(MessageSeverity::error) == "■");
+  CHECK(message_shape(MessageSeverity::warning) == "▲");
+  CHECK(message_shape(MessageSeverity::info) == "◆");
+}
+
 TEST_CASE("descend and ascend through the breadcrumb", "[cap:schematic-editing][req:Hierarchy navigation]") {
   HierarchyBreadcrumb crumbs;
   crumbs.set_top("top.sch");

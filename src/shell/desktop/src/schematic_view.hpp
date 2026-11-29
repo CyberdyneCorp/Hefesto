@@ -11,7 +11,9 @@
 //   model (schematic_canvas.hpp) with its symbols resolved off the UI thread
 //   (schematic_symbols.hpp: placeholders until the worker finishes, then a
 //   repaint through ui::post_task) and the nets and instances of
-//   `schematic hilight list` highlighted in their colour;
+//   `schematic hilight list` highlighted in their colour, and the objects of
+//   `schematic selection` marked in white with a dashed box, in the
+//   schematic palette of the redrawn board (M8 round 9);
 // - a Raven viewport under the painted canvas takes the input
 //   (schematic_input.hpp): wheel, pinch and drag pan and zoom, a click
 //   selects, and with the key focus (a click focuses it) keys run the
@@ -139,6 +141,11 @@ class SchematicView final : public cmd::CommandObserver {
 
   void paint_canvas(ui::Painter& p, float w, float h, const ThemeTokens& t);
   void paint_items(ui::Painter& p, const ThemeTokens& t) const;
+  void paint_grid(ui::Painter& p, float w, float h, const ThemeTokens& t) const;
+  void paint_selection(ui::Painter& p) const;
+  [[nodiscard]] float segment_width(const SceneSegment& s) const;
+  [[nodiscard]] Rgba text_color(const ThemeTokens& t, const SceneText& text) const;
+  void show_input_target(const SchematicInputResult& result);
   void paint_crumbs(ui::Painter& p, float w, float h, const ThemeTokens& t);
   void paint_netlist_bar(ui::Painter& p, float w, float h, const ThemeTokens& t);
   void paint_messages(ui::Painter& p, float w, float h, const ThemeTokens& t) const;
@@ -191,6 +198,8 @@ class SchematicView final : public cmd::CommandObserver {
   SchematicSymbolResolver resolver_;
   HierarchyBreadcrumb breadcrumb_;
   NetHighlight highlight_;
+  CanvasSelection selection_;  // `schematic selection`, marked on the canvas (round 9)
+  SelectionMarks marks_;
   PropertiesPanel properties_;
   MessagesPanel messages_;
   NetlistAction netlist_;

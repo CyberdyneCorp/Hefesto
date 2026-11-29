@@ -118,6 +118,7 @@ struct Placer {
     }
     t.layer = layer_of(record.props);
     grow(t.origin);
+    scene.box.add(scene_text_box(t));  // the fit shows the whole text (round 9), the pick box stays the graphics'
     scene.texts.push_back(std::move(t));
   }
 
@@ -250,6 +251,60 @@ void SchematicViewport::fit(const SceneBox& box) noexcept {
   const double w = std::max(box.x2 - box.x1, 1.0);
   const double h = std::max(box.y2 - box.y1, 1.0);
   zoom_ = std::clamp(std::min(width_ * usable / w, height_ * usable / h), kMinZoom, kMaxZoom);
+}
+
+namespace {
+
+SceneBox padded(SceneBox box) noexcept {
+  if (box.empty) return box;
+  box.x1 -= kSelectionPad;
+  box.y1 -= kSelectionPad;
+  box.x2 += kSelectionPad;
+  box.y2 += kSelectionPad;
+  return box;
+}
+
+}  // namespace
+
+SelectionMarks selection_marks(const SchematicScene& scene, const std::set<std::string>& instances,
+                               const std::set<std::size_t>& wires, std::size_t wire_count) {
+  SelectionMarks marks;
+  marks.instances.assign(scene.instances.size(), false);
+  marks.wires.assign(wire_count, false);
+  for (std::size_t i = 0; i < scene.instances.size(); ++i) {
+    if (!instances.contains(scene.instances[i].name)) continue;
+    marks.instances[i] = true;
+    marks.boxes.push_back(padded(scene.instances[i].box));
+  }
+  for (const SceneSegment& s : scene.segments) {
+    if (s.source != SceneSource::wire || s.index >= wire_count || !wires.contains(s.index)) continue;
+    marks.wires[s.index] = true;
+    SceneBox box;
+    box.add(s.a);
+    box.add(s.b);
+    marks.boxes.push_back(padded(box));
+  }
+  return marks;
+}
+
+SceneBox scene_text_box(const SceneText& text) noexcept {
+  const double height = (text.size > 0.0 ? text.size : kDefaultTextScale) * kTextUnitHeight;
+  std::size_t lines = 1;
+  std::size_t longest = 0;
+  std::size_t run = 0;
+  for (const char c : text.text) {
+    if (c == '\n') {
+      ++lines;
+      run = 0;
+    } else if ((static_cast<unsigned char>(c) & 0xC0U) != 0x80U) {  // one per UTF-8 code point
+      longest = std::max(longest, ++run);
+    }
+  }
+  SceneBox box;
+  box.add(text.origin);
+  box.add(Point{text.origin.x + static_cast<double>(longest) * kTextAdvance * height,
+                text.origin.y + static_cast<double>(lines) * height});
+  return box;
 }
 
 std::optional<double> scene_text_px(double scale, double zoom) noexcept {
