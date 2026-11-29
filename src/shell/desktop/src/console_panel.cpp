@@ -7,6 +7,7 @@
 
 #include <utility>
 
+#include "hefesto/shell/extract_button.hpp"
 #include "hefesto/shell/input_router.hpp"
 #include "screen_paint.hpp"
 #include "side_panels.hpp"
@@ -75,9 +76,22 @@ bool ConsolePanel::card_wanted() const {
   return script_card_ && script_card_().has_value();
 }
 
+void ConsolePanel::set_job_cancel(std::function<bool()> cancel) {
+  job_cancel_ = std::move(cancel);
+}
+
+// A console command (`extract all`, typed or from the Extract button) that
+// started a job: the job's cancel first, so its worker stops and keeps the
+// previous .ext, then the Tcl interrupt.
+bool ConsolePanel::interrupt_console_run() {
+  return interrupt_running(InterruptHooks{job_cancel_, [this] { return console_.running(); },
+                                          [this] { return console_.interrupt(); }})
+      .any();
+}
+
 void ConsolePanel::interrupt_shown() {
   if (console_.running()) {
-    (void)console_.interrupt();
+    (void)interrupt_console_run();
     return;
   }
   if (script_interrupt_ && script_card_ && script_card_()) {
@@ -140,7 +154,7 @@ void ConsolePanel::build_header() {
     refresh();
   });
   add("Interrupt", "Stop the running command (Ctrl-C); its edits are kept",
-      [this] { return console_.running(); }, [this] { console_.interrupt(); });
+      [this] { return console_.running(); }, [this] { (void)interrupt_console_run(); });
   add("Clear", "Clear the transcript", [] { return true; }, [this] {
     console_.transcript().clear();
     shown_revision_ = ~std::uint64_t{0};
@@ -185,9 +199,8 @@ void ConsolePanel::focus() {
 }
 
 bool ConsolePanel::on_key(int key, std::uint8_t modifiers) {
-  if (key == 'C' && modifiers == kModCtrl && console_.running()) return console_.interrupt();
-  if (key == 'C' && modifiers == kModCtrl && card_shown_) {
-    interrupt_shown();
+  if (ctrl_c_interrupts(key, modifiers, console_.running(), card_shown_)) {
+    interrupt_shown();  // the same callback as a click on the card
     return true;
   }
   if (!input_focused()) return false;

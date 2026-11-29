@@ -16,6 +16,8 @@
 
 #pragma once
 
+#include <cstdint>
+#include <functional>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -59,5 +61,29 @@ struct ExtractButtonView {
 /// The status line the app prints after an --input script (CI capture):
 /// "hefesto: extract button enabled|disabled: <tooltip>".
 [[nodiscard]] std::string extract_button_status(const ExtractButtonView& view);
+
+/// What Ctrl-C and a click on the Interrupt card act on (user decision
+/// 2026-11-29): the running Extract (or other M5 mask) job first, so the
+/// worker sees its cancel flag and leaves the previous .ext file, then the
+/// console's Tcl command that started it.
+struct InterruptHooks {
+  std::function<bool()> cancel_job;         // MaskJobHost::request_cancel; true: a job took the cancel
+  std::function<bool()> console_running;    // the Tcl console runs a command
+  std::function<bool()> interrupt_console;  // TclConsole::interrupt
+};
+
+struct InterruptOutcome {
+  bool job_cancelled = false;
+  bool console_interrupted = false;
+  [[nodiscard]] bool any() const noexcept { return job_cancelled || console_interrupted; }
+};
+
+/// Requests the job's cancel, then interrupts the console command when one
+/// runs; a missing hook is skipped.
+InterruptOutcome interrupt_running(const InterruptHooks& hooks);
+
+/// Ctrl-C (and no other modifier) goes to interrupt_running while the
+/// console runs a command or the Interrupt card is shown.
+[[nodiscard]] bool ctrl_c_interrupts(int key, std::uint8_t modifiers, bool console_running, bool card_shown) noexcept;
 
 }  // namespace hefesto::shell

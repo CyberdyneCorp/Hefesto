@@ -96,6 +96,7 @@ void MainWindow::build_m4b_console() {
         if (mask_jobs_->request_cancel()) return;
         if (!lvs_link_ || !lvs_link_->jobs().request_cancel()) console_session_->interrupt();
       });
+  console_panel_->set_job_cancel([this] { return mask_jobs_->request_cancel(); });  // M7 16.1
   // The left dock's tabs (board: Hierarchy becomes Cells, new Libraries tab)
   // and the technology manager of the right dock.
   managers_ = std::make_unique<ManagerPanels>(ctx_);

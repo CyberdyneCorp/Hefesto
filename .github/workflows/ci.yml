@@ -838,6 +838,14 @@ jobs:
             --capture-frames 60
           echo "big.ext after the cancelled run: $(head -c 200 "$work/big.ext" | head -2 | tr '\n' ' ')" \
             | tee -a "$out/extract-cancelled-$name.log"
+          # Ctrl-C cancels the Extract job before the console's Tcl interrupt
+          # (task 16.1): the previous big.ext is kept and no temporary file is left.
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            test "$(sed -n 2p "$work/big.ext")" = "previous" || { echo "::error::the cancelled run rewrote big.ext"; exit 1; }
+            if ls -A "$work" | grep -q 'hefesto-tmp'; then
+              echo "::error::the cancelled run left a temporary .ext file"; ls -la "$work"; exit 1
+            fi
+          fi
           test -s "$out/extract-enabled-$name.ppm" && test -s "$out/extract-disabled-$name.ppm"
           test -s "$out/extract-running-$name.ppm" && test -s "$out/extract-cancelled-$name.ppm"
 
