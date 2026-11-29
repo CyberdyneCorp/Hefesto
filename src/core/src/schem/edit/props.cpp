@@ -4,7 +4,11 @@
 // `setprop` and `replace` (capability schematic-editing "Property editing",
 // "Placing instances"; schematic-file-format "Property strings" for the
 // update rules of set_token). A new instance `name` is made unique among
-// the other instances ("Instance names").
+// the other instances ("Instance names"). `setprop box` and `setprop
+// schematic <text>` (the header text) are the operations behind `xschem
+// setprop rect` and `xschem set header_text` (schematic-command "xschem
+// compatibility command"): each is one undo step, and none when the value
+// is already the same.
 //
 // Owner: EDIT.
 
@@ -21,7 +25,8 @@ namespace hefesto::schem::editimpl {
 
 namespace {
 
-constexpr std::array<std::string_view, 4> kSetpropKinds{"instance", "wire", "schematic", "selection"};
+constexpr std::array<std::string_view, 5> kSetpropKinds{"instance", "wire", "schematic", "selection", "box"};
+enum SetpropKind : std::size_t { kInstanceKind, kWireKind, kSchematicKind, kSelectionKind, kBoxKind };
 constexpr std::array<std::string_view, 6> kGlobalTags{"K", "G", "V", "S", "F", "E"};
 
 std::optional<std::string_view> value_at(std::span<const std::string> args, std::size_t index) {
@@ -91,8 +96,18 @@ cmd::CommandResult set_selection(EditContext& ec, std::span<const std::string> a
   return cmd::CommandResult::success();
 }
 
+// `setprop schematic [<tag>] <text>`: a global property record, or without
+// a tag the header text (as `getprop schematic` without a tag reads it),
+// which changes the document only when it differs ("xschem set
+// header_text").
 cmd::CommandResult set_global(EditContext& ec, std::span<const std::string> args) {
-  if (args.size() != 2) return usage("setprop");
+  if (args.empty() || args.size() > 2) return usage("setprop");
+  if (args.size() == 1) {
+    if (ec.doc().header_text == args[0]) return cmd::CommandResult::success();
+    ec.doc().header_text = args[0];
+    ec.changed();
+    return cmd::CommandResult::success();
+  }
   const auto tag = cmdimpl::match_keyword(args[0], kGlobalTags);
   if (!tag) return fail(tag.error());
   GlobalProperties& g = ec.doc().globals;
@@ -102,15 +117,50 @@ cmd::CommandResult set_global(EditContext& ec, std::span<const std::string> args
   return cmd::CommandResult::success();
 }
 
+// Box `n` (from 0) of layer `layer`; nullptr when there is none.
+BoxRecord* layer_box(Document& doc, int layer, std::size_t n) {
+  std::size_t seen = 0;
+  for (BoxRecord& box : doc.boxes) {
+    if (box.layer == layer && seen++ == n) return &box;
+  }
+  return nullptr;
+}
+
+// `setprop box <layer> <n> <key> [<value>]`: an attribute of box `n` of
+// layer `layer` set or removed; no change (and no undo step) when the
+// property string stays the same.
+cmd::CommandResult set_box(EditContext& ec, std::span<const std::string> args) {
+  if (args.size() < 3 || args.size() > 4) return usage("setprop");
+  const auto layer = int_value(args[0]);
+  const auto n = index_value(args[1]);
+  BoxRecord* box = layer && n ? layer_box(ec.doc(), *layer, *n) : nullptr;
+  if (box == nullptr) {
+    return fail(cmdimpl::kNoObject, "schematic: no box " + args[1] + " on layer " + args[0]);
+  }
+  std::string props = set_token(box->props, args[2], value_at(args, 3));
+  if (props == box->props) return cmd::CommandResult::success();
+  box->props = std::move(props);
+  ec.changed();
+  return cmd::CommandResult::success();
+}
+
 cmd::CommandResult setprop_body(EditContext& ec, std::span<const std::string> args) {
   if (args.empty()) return usage("setprop");
   const auto kind = cmdimpl::match_keyword(args[0], kSetpropKinds);
   if (!kind) return fail(kind.error());
   const auto rest = args.subspan(1);
-  if (kind.value() == 0) return set_instance(ec, rest);
-  if (kind.value() == 1) return set_wire(ec, rest);
-  if (kind.value() == 3) return set_selection(ec, rest);
-  return set_global(ec, rest);
+  switch (kind.value()) {
+    case kInstanceKind:
+      return set_instance(ec, rest);
+    case kWireKind:
+      return set_wire(ec, rest);
+    case kSelectionKind:
+      return set_selection(ec, rest);
+    case kBoxKind:
+      return set_box(ec, rest);
+    default:
+      return set_global(ec, rest);
+  }
 }
 
 // "Replacing the symbol of selected instances SHALL change only the

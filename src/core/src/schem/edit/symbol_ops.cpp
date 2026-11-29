@@ -29,6 +29,7 @@
 #include "hefesto/schem/file/read_write.hpp"
 #include "hefesto/schem/file/save.hpp"
 #include "hefesto/schem/file/transform.hpp"
+#include "hefesto/schem/net/substitute.hpp"
 #include "hefesto/schem/sym/types.hpp"
 #include "internal.hpp"
 
@@ -49,7 +50,8 @@ struct Port {
 std::vector<Port> ports_of(EditContext& ec, const Document& doc) {
   std::vector<Port> ports;
   for (const InstanceRecord& instance : doc.instances) {
-    const Symbol& symbol = ec.session().symbols.resolve(Reference{instance.symbol}, doc, ec.resolve_context());
+    const Symbol& symbol = ec.session().symbols.resolve(Reference{instance_lookup_reference(instance)}, doc,
+                                                              ec.resolve_context());
     const std::string type = symbol_type(symbol);
     if (!is_port_type(type)) continue;
     const auto lab = get_token(instance.props, "lab");

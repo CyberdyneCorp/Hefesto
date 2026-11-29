@@ -41,7 +41,7 @@ constexpr std::array kOptions{
     SchematicOption{"polygon", "polygon <x1> <y1> <x2> <y2> ... [-layer <n>] [-props <string>]"},
     SchematicOption{"text", "text <x> <y> <rot> <flip> <xscale> <yscale> <text> [-props <string>]"},
     SchematicOption{"label", "label <x> <y> <net> [-kind pin|wire|ipin|opin|iopin] [-rot r] [-flip f]"},
-    SchematicOption{"select", "select instance|wire|text|all|connected|area <args> | select clear"},
+    SchematicOption{"select", "select instance|wire|text|box|all|connected|area <args> | select clear"},
     SchematicOption{"selection", "selection"},
     SchematicOption{"delete", "delete"},
     SchematicOption{"move", "move <dx> <dy> [-stretch] [-insertwires]"},
@@ -63,7 +63,8 @@ constexpr std::array kOptions{
     SchematicOption{"getprop", "getprop instance|symbol <name> [<key>] | getprop wire <n> [<key>] | "
                                "getprop schematic [K|G|V|S|F|E]"},
     SchematicOption{"setprop", "setprop instance <name> <key> [<value>] | setprop wire <n> <key> [<value>] | "
-                               "setprop schematic <tag> <text>"},
+                               "setprop box <layer> <n> <key> [<value>] | setprop selection <key> [<value>] | "
+                               "setprop schematic [<tag>] <text>"},
     SchematicOption{"replace", "replace <instance> <symbol>"},
     SchematicOption{"instances", "instances [-pattern <glob>]"},
     SchematicOption{"nets", "nets"},
@@ -71,7 +72,7 @@ constexpr std::array kOptions{
     SchematicOption{"descend", "descend <instance> [<element>] | descend -symbol <instance>"},
     SchematicOption{"ascend", "ascend"},
     SchematicOption{"hierarchy", "hierarchy [path|list]"},
-    SchematicOption{"hilight", "hilight net <name>|selection|instance <name> | hilight clear [all] | hilight list"},
+    SchematicOption{"hilight", "hilight net <name>|selection|instance <name>|wire <index>... | hilight clear [all] | hilight list"},
     SchematicOption{"undo", "undo [<n>]"},
     SchematicOption{"redo", "redo [<n>]"},
     SchematicOption{"netlist", "netlist [<file>] [-hier|-top|-flat] [-lvs] [-topsubckt] [-lvsignore] [-noprefix] "

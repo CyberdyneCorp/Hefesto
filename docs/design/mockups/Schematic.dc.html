@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Hefesto schematic and waveforms</title>
+<title>Hefesto schematic editor (M8)</title>
 <script src="./support.js"></script>
 </head>
 <body>
@@ -12,135 +12,297 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
 <style>
 body{margin:0}
-a{color:#FF8A3D}a:hover{color:#FFA866}
+.hf{--s0:#121418;--s1:#181B20;--s2:#20242B;--bd:#2F343D;--tp:#E8EAED;--ts:#A4ABB6;--ac:#FF8A3D;--cv:#0B0C0E;
+--bar:#15181C;--in:#0F1114;--sel:#2A2F37;--cb:#3D434E;--tt:#8A919D;--ic:#C9CED6;--onac:#1A0F06;--acs:#FFB27A;
+--okt:#5FD3A0;--wat:#F0C661;--ert:#FF8784;--ift:#82BEF5;--ach:#FFA866;
+--act:rgba(255,138,61,.14);--acl:rgba(255,138,61,.6);--sh:0 8px 24px rgba(0,0,0,.5);--scrim:rgba(4,5,7,.6);
+font-family:Inter,system-ui,sans-serif;color:var(--tp);background:var(--s0);box-sizing:border-box;position:relative;overflow:hidden}
+.hf[data-theme=light]{--s0:#F6F7F9;--s1:#FFFFFF;--s2:#EEF0F3;--bd:#D9DDE3;--tp:#16191D;--ts:#4E5663;--ac:#C24E0C;
+--bar:#F0F2F5;--in:#FFFFFF;--sel:#E2E5EA;--cb:#C9CED6;--tt:#5E6673;--ic:#3A414C;--onac:#FFFFFF;--acs:#C24E0C;
+--okt:#12693F;--wat:#7A5400;--ert:#B2302D;--ift:#1A5E9E;--ach:#D65A12;
+--act:rgba(194,78,12,.10);--acl:rgba(194,78,12,.55);--sh:0 8px 24px rgba(0,0,0,.45);--scrim:rgba(22,25,29,.45)}
+/* the layout canvas and everything drawn on it keep the dark tokens in both themes */
+.hf .cv{--s1:#181B20;--s2:#20242B;--bd:#2F343D;--tp:#E8EAED;--ts:#A4ABB6;--bar:#15181C;--cb:#3D434E;--tt:#8A919D;
+--ic:#C9CED6;--in:#0F1114;--sh:0 8px 24px rgba(0,0,0,.5);--ac:#FF8A3D;--acs:#FFB27A;--act:rgba(255,138,61,.14);--acl:rgba(255,138,61,.6);background:#0B0C0E;color:var(--tp);position:relative;overflow:hidden}
+.hf *{box-sizing:border-box}
+.hf h1{margin:0;font-size:20px;font-weight:600}
+.hf h2{margin:0;font-size:15px;font-weight:600}
+.hf p{margin:0}
+.cap{font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--tt);margin:0}
+.mono{font-family:'JetBrains Mono',monospace}
+.sec{color:var(--ts)}.ter{color:var(--tt)}.acc{color:var(--ac)}
+.btn{height:32px;padding:0 14px;border-radius:6px;border:1px solid var(--cb);background:var(--s2);color:var(--tp);
+font:500 13px Inter,sans-serif;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}
+.btn.sm{height:28px;font-size:12px;padding:0 10px}
+.btn.pri{background:var(--ac);border-color:transparent;color:var(--onac);font-weight:600}
+.btn.ghost{background:transparent;border-color:transparent;color:var(--ic)}
+.btn.dng{border-color:rgba(240,96,93,.5);background:rgba(240,96,93,.12);color:var(--ert)}
+.focus{outline:2px solid var(--ac);outline-offset:2px}
+.dis{opacity:.4}
+.ib{width:32px;height:32px;border-radius:6px;border:1px solid var(--cb);background:var(--s2);display:inline-flex;
+align-items:center;justify-content:center;color:var(--tp);flex:none;padding:0}
+.ib.sm{width:24px;height:24px;border-radius:4px}
+.ib.ghost{border-color:transparent;background:transparent;color:var(--ic)}
+svg.i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+svg.i.s14{width:14px;height:14px}svg.i.s18{width:18px;height:18px}svg.i.s12{width:12px;height:12px}
+.inp{height:32px;padding:0 10px;border-radius:6px;border:1px solid var(--cb);background:var(--in);color:var(--tp);
+font:400 12px 'JetBrains Mono',monospace;display:flex;align-items:center;gap:8px;white-space:nowrap;overflow:hidden}
+.inp.sm{height:28px}
+.inp.ui{font-family:Inter,sans-serif}
+.chip{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:999px;font:500 12px Inter,sans-serif;white-space:nowrap}
+.chip.ok{background:rgba(63,178,127,.14);color:var(--okt)}.chip.wa{background:rgba(229,177,58,.14);color:var(--wat)}
+.chip.er{background:rgba(240,96,93,.14);color:var(--ert)}.chip.if{background:rgba(90,169,240,.14);color:var(--ift)}
+.chip.n{background:var(--s2);color:var(--ts);border:1px solid var(--bd)}
+.chip.a{background:var(--act);color:var(--acs);border:1px solid var(--acl)}
+.kbd{font:500 11px 'JetBrains Mono',monospace;padding:1px 6px;border-radius:4px;border:1px solid var(--cb);background:var(--in);color:var(--ic);white-space:nowrap}
+.pop{background:var(--s2);border:1px solid var(--cb);border-radius:8px;box-shadow:var(--sh)}
+.panel{background:var(--s1);border:1px solid var(--bd);border-radius:8px}
+.row{display:flex;align-items:center;gap:10px;height:32px;padding:0 8px;border-radius:6px;font-size:13px;white-space:nowrap}
+.row.sel{background:var(--sel)}.row.hov{background:var(--s2)}
+.row.act{background:var(--sel);outline:1px solid var(--acl)}
+.sw{width:18px;height:14px;border-radius:3px;flex:none;display:inline-block}
+.grow{flex-grow:1;min-width:0}
+.dl{display:grid;grid-template-columns:96px 1fr;gap:9px 10px;font-size:12px;margin:0;align-items:center}
+.dl dt{color:var(--tt)}.dl dd{margin:0;font-family:'JetBrains Mono',monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seg{display:inline-flex;padding:3px;border-radius:8px;background:var(--in);border:1px solid var(--bd)}
+.seg span{height:24px;padding:0 10px;border-radius:6px;display:inline-flex;align-items:center;font:500 12px Inter;color:var(--ts)}
+.seg span.on{background:var(--sel);color:var(--tp);font-weight:600}
+.ann{width:20px;height:20px;border-radius:50%;background:#B48CFF;color:#160B2B;font:700 11px Inter,sans-serif;display:inline-flex;
+align-items:center;justify-content:center;flex:none;box-shadow:0 0 0 2px rgba(11,12,14,.6)}
+.annp{position:absolute;z-index:20}
+.notes{display:flex;flex-direction:column;gap:10px;font-size:12px;line-height:1.45;color:var(--ts)}
+.notes li{display:flex;gap:10px;list-style:none}
+.notes ul{margin:0;padding:0;display:flex;flex-direction:column;gap:9px}
+.notes code,.c{font-family:'JetBrains Mono',monospace;font-size:11.5px;color:var(--tp)}
+.bh{display:flex;align-items:flex-start;justify-content:space-between;gap:24px}
+.bh .t{display:flex;flex-direction:column;gap:4px}
+.tip{position:absolute;z-index:30;padding:6px 10px;border-radius:6px;background:var(--s2);border:1px solid var(--cb);box-shadow:var(--sh);
+font:400 12px Inter,sans-serif;color:var(--tp);white-space:nowrap;display:flex;align-items:center;gap:8px}
+.tabs{display:flex;gap:2px;align-items:center}
+.tabs span{height:28px;padding:0 12px;display:inline-flex;align-items:center;gap:6px;border-radius:6px 6px 0 0;font:500 12px Inter;color:var(--ts)}
+.tabs span.on{color:var(--tp);font-weight:600;box-shadow:inset 0 -2px 0 var(--ac)}
+.cnt{font:600 10px Inter;padding:1px 6px;border-radius:999px;background:var(--sel);color:var(--ts)}
+.th span.d,.hf[data-theme=light] .th span.l{background:var(--sel);color:var(--tp);font-weight:600}
+.hf[data-theme=light] .th span.d{background:none;color:var(--ts);font-weight:500}
+.sep{width:1px;align-self:stretch;background:var(--bd)}
+.hf .cv{position:relative}
 </style>
-</helmet>
-<div style="width: 1440px; height: 900px; display: flex; flex-direction: column; background: #121418; color: #E8EAED; font-family: Inter, system-ui, sans-serif; overflow: hidden">
+<style>
+/* Schematic board (M8 round 9): the schematic palette, all forge tokens; the canvas keeps the dark tokens in both themes. */
+.app{border:1px solid var(--bd);border-radius:8px;overflow:hidden;display:flex;flex-direction:column;background:var(--s0)}
+.topbar{height:48px;flex:none;display:flex;align-items:center;gap:14px;padding:0 14px;border-bottom:1px solid var(--bd);background:var(--bar)}
+.vt{display:flex;padding:3px;border-radius:8px;background:var(--in);border:1px solid var(--bd)}
+.vt span{height:28px;padding:0 14px;border-radius:6px;display:inline-flex;align-items:center;font:500 12px Inter;color:var(--ts)}
+.vt span.on{background:var(--sel);color:var(--tp);font-weight:600}
+.vt span.off{opacity:.4}
+.rail{width:44px;flex:none;border-right:1px solid var(--bd);background:var(--bar);display:flex;flex-direction:column;align-items:center;gap:6px;padding-top:10px}
+.rail span{width:30px;height:30px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;color:var(--ic)}
+.side{flex:none;background:var(--s1);display:flex;flex-direction:column}
+.crumbs{height:28px;flex:none;display:flex;align-items:center;gap:6px;padding:0 12px;background:var(--bar);border-bottom:1px solid var(--bd);font:400 12px 'JetBrains Mono',monospace}
+.crumbs .p{color:var(--acs)}.crumbs .s{color:var(--tt);font-family:Inter}.crumbs .k{margin-left:auto;font:400 11px Inter;color:var(--tt)}
+.nbar{height:40px;flex:none;display:flex;align-items:center;gap:12px;padding:0 12px;background:var(--s1);border-top:1px solid var(--bd)}
+.msgs{flex:none;background:var(--s0);border-top:1px solid var(--bd);padding:8px 12px;display:flex;flex-direction:column;gap:4px}
+.msgs .h{display:flex;align-items:center}
+.msgs .l{display:flex;gap:10px;font:400 11px/18px 'JetBrains Mono',monospace;color:var(--ts);white-space:nowrap}
+.prow{display:grid;grid-template-columns:40% 1fr;height:24px;align-items:center;padding:0 12px;font-size:12px}
+.prow dt{color:var(--ts)}.prow dd{margin:0;font:400 12px 'JetBrains Mono',monospace;color:var(--tp)}
+.cmdbar{height:40px;flex:none;display:flex;align-items:center;gap:10px;padding:0 12px;border-top:1px solid var(--bd);background:var(--bar)}
+.status{height:26px;flex:none;display:flex;align-items:center;gap:22px;padding:0 12px;border-top:1px solid var(--bd);background:var(--in);font:400 11px 'JetBrains Mono',monospace;color:var(--ts)}
+.tile{border:1px solid var(--bd);border-radius:8px;background:var(--s1);overflow:hidden}
+.swl{display:grid;grid-template-columns:22px 1fr auto;gap:8px 10px;align-items:center;font-size:12px}
+.swl .sw{width:22px;height:4px;border-radius:2px}
+</style>
+<!-- Theme: set data-theme="light" on the root element (the schematic canvas keeps its dark tokens in both themes). -->
+<div class="hf" data-theme="dark" style="width:1440px;height:1950px">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><symbol id="i-box" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="1"/></symbol><symbol id="i-select" viewBox="0 0 24 24"><path d="M5 5l6 14 2-6 6-2z"/></symbol><symbol id="i-paint" viewBox="0 0 24 24"><path d="M4 20l4-1L19 8l-3-3L5 16z"/></symbol><symbol id="i-wire" viewBox="0 0 24 24"><path d="M4 18h6v-6h6V6"/><circle cx="16" cy="6" r="2"/></symbol><symbol id="i-label" viewBox="0 0 24 24"><path d="M5 7V5h14v2M12 5v14M9 19h6"/></symbol><symbol id="i-measure" viewBox="0 0 24 24"><path d="M3 16L16 3l5 5L8 21z"/><path d="M7 12l2 2M10 9l2 2M13 6l2 2"/></symbol><symbol id="i-place" viewBox="0 0 24 24"><rect x="6" y="4" width="12" height="16" rx="1"/><path d="M12 4v16M6 12h12"/></symbol><symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></symbol><symbol id="i-redo" viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></symbol><symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/></symbol><symbol id="i-eyeoff" viewBox="0 0 24 24"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><path d="M4 20L20 4"/></symbol><symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="1.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol><symbol id="i-unlock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="1.5"/><path d="M8 11V8a4 4 0 0 1 7.6-1.7"/></symbol><symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><rect x="9" y="9" width="6" height="6" rx="0.5"/></symbol><symbol id="i-open" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v1"/><path d="M3 7v11a1 1 0 0 0 1 1h14.5a1 1 0 0 0 1-.8L21.5 11a1 1 0 0 0-1-1.2H7.5a1 1 0 0 0-1 .8L4 19"/></symbol><symbol id="i-pdk" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1.5"/><path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3"/></symbol><symbol id="i-agent" viewBox="0 0 24 24"><path d="M12 3l1.8 4.6L18 9l-4.2 1.4L12 15l-1.8-4.6L6 9l4.2-1.4z"/></symbol><symbol id="i-history" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4h4"/><path d="M12 8v4l3 2"/></symbol><symbol id="i-chevd" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol><symbol id="i-chevr" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol><symbol id="i-chevu" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></symbol><symbol id="i-chevl" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol><symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol><symbol id="i-undock" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-8 8"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol><symbol id="i-dock" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M15 4v16"/></symbol><symbol id="i-grip" viewBox="0 0 24 24"><path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" stroke-width="2.4"/></symbol><symbol id="i-console" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="1.5"/><path d="M7 10l3 2-3 2M12 15h5"/></symbol><symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4"/><path d="M5 4h12l-2.5 4L17 12H5"/></symbol><symbol id="i-palette" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c1.2 0 1.8-.8 1.8-1.7 0-1.3-1-1.6-1-2.6 0-.9.7-1.5 1.7-1.5H17a4 4 0 0 0 4-4c0-4.5-4-8.2-9-8.2z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="15" cy="7.5" r="1"/></symbol><symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></symbol><symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol><symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol><symbol id="i-port" viewBox="0 0 24 24"><rect x="8" y="8" width="8" height="8" rx="1"/><path d="M12 3v5M12 16v5M3 12h5M16 12h5"/></symbol><symbol id="i-cell" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="1.5"/><rect x="8" y="8" width="8" height="8" rx="0.5"/></symbol><symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></symbol><symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></symbol><symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="1.5"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></symbol><symbol id="i-move" viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/></symbol><symbol id="i-rotate" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v4h-4"/></symbol><symbol id="i-flipx" viewBox="0 0 24 24"><path d="M12 3v18" stroke-dasharray="2 2"/><path d="M9 7L4 17h5zM15 7l5 10h-5z"/></symbol><symbol id="i-flipy" viewBox="0 0 24 24"><path d="M3 12h18" stroke-dasharray="2 2"/><path d="M7 9L17 4v5zM7 15l10 5v-5z"/></symbol><symbol id="i-net" viewBox="0 0 24 24"><circle cx="5" cy="12" r="2"/><circle cx="19" cy="6" r="2"/><circle cx="19" cy="18" r="2"/><path d="M7 12h5M12 6v12M12 6h5M12 18h5"/></symbol><symbol id="i-expand" viewBox="0 0 24 24"><path d="M4 4h6M4 4v6M20 20h-6M20 20v-6M4 4l6 6M20 20l-6-6"/></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></symbol><symbol id="i-save" viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/></symbol><symbol id="i-crosshair" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></symbol><symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17h.01"/></symbol><symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/></symbol><symbol id="i-restore" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 8v5h4"/></symbol><symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></symbol><symbol id="i-array" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol><symbol id="i-more" viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="2.6"/></symbol><symbol id="i-pin" viewBox="0 0 24 24"><path d="M9 4h6l-1 6 3 3H7l3-3z"/><path d="M12 13v7"/></symbol><pattern id="st-diff" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 6L6 0" stroke="#3BB273" stroke-width="1"/></pattern><pattern id="st-poly" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 0L6 6" stroke="#E0524F" stroke-width="1"/></pattern><pattern id="st-fb" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 6L6 0" stroke="#FFFFFF" stroke-width="1"/></pattern><pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#2A2F37"/></pattern></defs></svg>
+<div style="padding:28px 40px 18px"><header class="bh"><div class="t"><p class="cap" style="color:var(--acs)">M8 · Schematic capture · redrawn in round 9 (task 13.2)</p><h1>Schematic editor</h1><p style="font-size:13px;color:var(--ts);max-width:1100px;line-height:1.5">What M8 ships: the Schematic tab of the top bar with the symbol library, the hierarchy breadcrumb, the schematic canvas in its own palette with the selection mark and net highlighting, the netlist bar with the M4/M5 Interrupt card, the messages panel and the properties field view. The M9 parts (waveforms, simulation, corners, back-annotated operating points) are shown disabled with the milestone that brings them. The optional tool palette stays deferred (Q-SCHEM-24). Every control issues a <code class="c">schematic …</code> command line through the command bar (echoed, logged, replayable).</p></div><div class="seg th" role="radiogroup" aria-label="Board theme"><span class="d">Dark</span><span class="l">Light</span></div></header></div>
 
-  <header style="height: 48px; flex-shrink: 0; display: flex; align-items: center; gap: 16px; padding: 0 14px; border-bottom: 1px solid #2F343D; background: #15181C">
-    <svg width="26" height="26" viewBox="0 0 44 44" aria-hidden="true"><rect x="1" y="1" width="42" height="42" rx="10" fill="#1E2127" stroke="#2F343D"></rect><path d="M11 27h22l-3 5H14z" fill="#FF8A3D"></path><path d="M15 27V19h14v8" fill="none" stroke="#E8EAED" stroke-width="2.2"></path></svg>
-    <div style="display: flex; flex-direction: column">
-      <span style="font-size: 13px; font-weight: 600">tb_inverter.sch</span>
-      <span style="font-size: 11px; color: #8A919D">sky130A · xschem-compatible · testbench</span>
-    </div>
-    <div role="tablist" aria-label="Editor view" style="margin-left: 24px; display: flex; padding: 3px; border-radius: 8px; background: #0F1114; border: 1px solid #2F343D">
-      <button type="button" role="tab" aria-selected="false" style="height: 28px; padding: 0 14px; border-radius: 6px; border: none; background: transparent; color: #A4ABB6; font: 500 12px Inter, sans-serif">Layout</button>
-      <button type="button" role="tab" aria-selected="true" style="height: 28px; padding: 0 14px; border-radius: 6px; border: none; background: #2A2F37; color: #E8EAED; font: 600 12px Inter, sans-serif">Schematic</button>
-      <button type="button" role="tab" aria-selected="false" style="height: 28px; padding: 0 14px; border-radius: 6px; border: none; background: transparent; color: #A4ABB6; font: 500 12px Inter, sans-serif">3D</button>
-    </div>
-    <div style="flex-grow: 1"></div>
-    <label for="corner" style="font-size: 12px; color: #A4ABB6">Corner</label>
-    <select id="corner" style="height: 30px; padding: 0 8px; border-radius: 6px; border: 1px solid #3D434E; background: #0F1114; color: #E8EAED; font: 400 12px Inter, sans-serif"><option>tt · 27 °C · 1.80 V</option><option>ss · 125 °C · 1.62 V</option></select>
-    <button type="button" style="height: 32px; padding: 0 14px; border-radius: 6px; border: 1px solid #3D434E; background: #20242B; color: #E8EAED; font: 500 13px Inter, sans-serif">Netlist</button>
-    <button type="button" style="height: 32px; padding: 0 16px; border-radius: 6px; border: none; background: #FF8A3D; color: #1A0F06; font: 600 13px Inter, sans-serif">▶ Simulate</button>
-  </header>
-
-  <div style="flex-grow: 1; display: flex; min-height: 0">
-    <aside aria-label="Symbol library" style="width: 232px; flex-shrink: 0; border-right: 1px solid #2F343D; background: #181B20; padding: 12px; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px">
-      <h2 style="margin: 0; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #8A919D">Symbols · sky130_fd_pr</h2>
-      <label for="sym-search" style="position: absolute; width: 1px; height: 1px; overflow: hidden">Search symbols</label>
-      <input id="sym-search" placeholder="Search symbols" style="height: 30px; box-sizing: border-box; padding: 0 10px; border-radius: 6px; border: 1px solid #3D434E; background: #0F1114; color: #E8EAED; font: 400 12px Inter, sans-serif">
-      <ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; font: 400 12px 'JetBrains Mono', monospace">
-        <li style="height: 30px; display: flex; align-items: center; padding: 0 8px; border-radius: 6px; background: #2A2F37">nfet_01v8.sym</li>
-        <li style="height: 30px; display: flex; align-items: center; padding: 0 8px; border-radius: 6px">pfet_01v8.sym</li>
-        <li style="height: 30px; display: flex; align-items: center; padding: 0 8px; border-radius: 6px">res_high_po.sym</li>
-        <li style="height: 30px; display: flex; align-items: center; padding: 0 8px; border-radius: 6px">cap_mim_m3_1.sym</li>
-        <li style="height: 30px; display: flex; align-items: center; padding: 0 8px; border-radius: 6px">vsource.sym</li>
-        <li style="height: 30px; display: flex; align-items: center; padding: 0 8px; border-radius: 6px">ipin.sym · opin.sym</li>
-        <li style="height: 30px; display: flex; align-items: center; padding: 0 8px; border-radius: 6px">code_shown.sym</li>
-      </ul>
+<p class="cap" style="padding:0 40px 8px">Schematic tab · ihp_style_tb.sch · R1 and wire 0 selected, net IN and instance C1 highlighted, after a netlist and a failed command</p>
+<div style="margin:0 40px;position:relative">
+<section class="app" aria-label="Hefesto, Schematic tab" style="height:760px">
+  <div class="topbar">
+    <svg width="26" height="26" viewBox="0 0 44 44" aria-hidden="true"><rect x="1" y="1" width="42" height="42" rx="10" fill="#1E2127" stroke="#2F343D"/><path d="M11 27h22l-3 5H14z" fill="#FF8A3D"/><path d="M15 27V19h14v8" fill="none" stroke="#E8EAED" stroke-width="2.2"/></svg>
+    <div style="display:flex;flex-direction:column"><span style="font-size:13px;font-weight:600">ihp_style_tb.sch</span><span style="font-size:11px;color:var(--tt)">sg13g2 · xschem-compat on</span></div>
+    <div class="vt" role="tablist" aria-label="Editor view" style="margin-left:18px"><span role="tab" aria-selected="false">Layout</span><span role="tab" aria-selected="true" class="on">Schematic</span><span role="tab" aria-selected="false">3D</span><span role="tab" aria-disabled="true" class="off">Waveforms</span></div>
+    <button type="button" class="btn sm ghost"><svg class="i s14" aria-hidden="true"><use href="#i-undo"/></svg>Undo</button>
+    <button type="button" class="btn sm ghost dis" aria-disabled="true"><svg class="i s14" aria-hidden="true"><use href="#i-redo"/></svg>Redo</button>
+    <span class="grow"></span>
+    <span class="inp sm ui dis" aria-disabled="true" style="width:150px">Corners · arrive in M9</span>
+    <button type="button" class="btn">Netlist</button>
+    <button type="button" class="btn pri dis" aria-disabled="true">▶ Simulate</button>
+  </div>
+  <div style="flex-grow:1;display:flex;min-height:0">
+    <nav class="rail" aria-label="Tools"><span style="background:var(--act);color:var(--acs)"><svg class="i" aria-hidden="true"><use href="#i-box"/></svg></span><span><svg class="i" aria-hidden="true"><use href="#i-select"/></svg></span><span><svg class="i" aria-hidden="true"><use href="#i-paint"/></svg></span><span><svg class="i" aria-hidden="true"><use href="#i-wire"/></svg></span><span><svg class="i" aria-hidden="true"><use href="#i-label"/></svg></span><span><svg class="i" aria-hidden="true"><use href="#i-measure"/></svg></span></nav>
+    <aside class="side" aria-label="Symbol library" style="width:240px;border-right:1px solid var(--bd)">
+      <p class="cap" style="padding:14px 12px 8px">Symbols · devices</p>
+      <div style="padding:0 12px 8px"><span class="inp sm ui" style="color:var(--tt)"><svg class="i s14" aria-hidden="true"><use href="#i-search"/></svg>Search symbols</span></div>
+      <div style="display:flex;flex-direction:column;font-size:13px">
+        <div style="display:flex;height:24px;align-items:center;padding:0 12px"><span class="grow">ammeter.sym</span><span style="font-size:11px;color:var(--tt)">devices</span></div>
+        <div style="display:flex;height:24px;align-items:center;padding:0 12px"><span class="grow">capa.sym</span><span style="font-size:11px;color:var(--tt)">devices</span></div>
+        <div style="display:flex;height:24px;align-items:center;padding:0 12px"><span class="grow">gnd.sym</span><span style="font-size:11px;color:var(--tt)">devices</span></div>
+        <div style="display:flex;height:24px;align-items:center;padding:0 12px"><span class="grow">ipin.sym</span><span style="font-size:11px;color:var(--tt)">devices</span></div>
+        <div style="display:flex;height:24px;align-items:center;padding:0 12px"><span class="grow">intuiti…_cheatsheet.sym</span><span style="font-size:11px;color:var(--tt)">devices</span></div>
+        <div style="display:flex;height:24px;align-items:center;padding:0 12px"><span class="grow">lab_pin.sym</span><span style="font-size:11px;color:var(--tt)">devices</span></div>
+        <div style="display:flex;height:24px;align-items:center;padding:0 12px"><span class="grow">opin.sym</span><span style="font-size:11px;color:var(--tt)">devices</span></div>
+        <div style="display:flex;height:24px;align-items:center;padding:0 12px"><span class="grow">res.sym</span><span style="font-size:11px;color:var(--tt)">devices</span></div>
+        <div style="display:flex;height:24px;align-items:center;padding:0 12px"><span class="grow">vsource.sym</span><span style="font-size:11px;color:var(--tt)">devices</span></div>
+      </div>
     </aside>
-
-    <div style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column">
-      <main aria-label="Schematic canvas" style="flex-grow: 1; min-height: 0; background: #0B0C0E; position: relative">
-        <svg width="924" height="470" viewBox="0 0 924 470" role="img" aria-label="Inverter testbench schematic with pulse source and the output net highlighted">
-          <defs><pattern id="sgrid" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#262A31"></circle></pattern></defs>
-          <rect width="924" height="470" fill="url(#sgrid)"></rect>
-          <g stroke="#C9CED6" stroke-width="2" fill="none">
-            <path d="M420 80v40"></path>
-            <path d="M400 120h40M400 130h40M400 120v40M440 120v40M400 160h40"></path>
-            <path d="M420 160v60"></path>
-            <path d="M420 270v60"></path>
-            <path d="M400 270h40M400 280h40M400 270v40M440 270v40M400 310h40"></path>
-            <path d="M420 310v40"></path>
-            <path d="M380 140h12M380 290h12M380 140v150"></path>
-            <circle cx="398" cy="140" r="5"></circle>
-            <path d="M300 215h80"></path>
-            <path d="M420 350v30M405 380h30M410 388h20M415 396h10"></path>
-            <path d="M420 80h0M405 80h30"></path>
-            <circle cx="200" cy="260" r="26"></circle>
-            <path d="M188 262l6-12 6 24 6-12"></path>
-            <path d="M200 234v-19h100M200 286v94M185 380h30M190 388h20M195 396h10"></path>
+    <div style="flex-grow:1;min-width:0;display:flex;flex-direction:column">
+      <div class="crumbs" aria-label="Hierarchy path"><span style="color:var(--tp)">ihp_style_tb.sch</span><span class="k">e descend · Ctrl+E ascend</span></div>
+      <main class="cv" aria-label="Schematic canvas" style="flex-grow:1;min-height:0">
+        <svg width="814" height="438" viewBox="0 0 814 438" role="img" aria-label="Test bench: Vin, the ammeter, R1 and C1; R1 and the source lead selected; net IN and C1 highlighted">
+          <defs><pattern id="sdots" width="20" height="20" patternUnits="userSpaceOnUse"><rect x="0" y="0" width="1.5" height="1.5" fill="#2F343D"/></pattern></defs>
+          <rect width="814" height="438" fill="#0B0C0E"/><rect width="814" height="438" fill="url(#sdots)"/>
+          <!-- net IN, highlighted (colour 0: warning), twice as thick -->
+          <path d="M180 120h260M300 120v34M440 120v74" stroke="#E5B13A" stroke-width="3" fill="none"/>
+          <!-- wire 0, selected: white, thick, dashed box -->
+          <path d="M180 120v56" stroke="#FFFFFF" stroke-width="3" fill="none"/>
+          <rect x="174" y="114" width="12" height="68" fill="none" stroke="#FFFFFF" stroke-width="1" stroke-dasharray="4 3"/>
+          <!-- other wires: info -->
+          <path d="M180 224v36M300 186v24M300 270v26M440 206v54" stroke="#5AA9F0" stroke-width="1.5" fill="none"/>
+          <!-- Vin (vsource): symbol in icon -->
+          <g stroke="#C9CED6" stroke-width="1.5" fill="none"><circle cx="180" cy="200" r="24"/><path d="M180 186v10M175 191h10M175 212h10"/><path d="M168 270h24M172 276h16M176 282h8"/><path d="M288 306h24M292 312h16M296 318h8"/><path d="M428 270h24M432 276h16M436 282h8"/></g>
+          <!-- Vmeas (ammeter) -->
+          <g stroke="#C9CED6" stroke-width="1.5" fill="none"><circle cx="300" cy="170" r="16"/><path d="M294 176l6-14 6 14M296 171h8"/></g>
+          <!-- R1, selected: white with a dashed box -->
+          <path d="M300 210l10 5-20 10 20 10-20 10 20 10-20 10 10 5" stroke="#FFFFFF" stroke-width="1.5" fill="none"/>
+          <rect x="282" y="202" width="96" height="76" fill="none" stroke="#FFFFFF" stroke-width="1" stroke-dasharray="4 3"/>
+          <!-- C1, highlighted instance (colour 1: success) -->
+          <path d="M424 194h32M424 206h32" stroke="#3FB27F" stroke-width="1.5" fill="none"/>
+          <!-- pins: danger -->
+          <g fill="#F0605D"><rect x="177" y="173" width="6" height="6"/><rect x="177" y="221" width="6" height="6"/><rect x="297" y="151" width="6" height="6"/><rect x="297" y="183" width="6" height="6"/><rect x="297" y="207" width="6" height="6"/><rect x="297" y="267" width="6" height="6"/><rect x="437" y="191" width="6" height="6"/><rect x="437" y="203" width="6" height="6"/></g>
+          <!-- texts: secondary; the selected instance's texts white -->
+          <g font-family="JetBrains Mono, monospace" font-size="12" fill="#A4ABB6">
+            <text x="120" y="196">Vin</text><text x="120" y="212">1.2</text>
+            <text x="322" y="168">Vmeas</text>
+            <text x="316" y="232" fill="#FFFFFF">R1</text><text x="316" y="248" fill="#FFFFFF">10k</text><text x="316" y="264" fill="#FFFFFF">m=1</text>
+            <text x="466" y="198" fill="#3FB27F">C1</text><text x="466" y="214" fill="#3FB27F">1p</text>
+            <text x="186" y="112" fill="#E5B13A">IN</text>
           </g>
-          <path d="M420 220v50M420 245h150" stroke="#FFFFFF" stroke-width="3" fill="none"></path>
-          <circle cx="420" cy="245" r="4" fill="#FFFFFF"></circle>
-          <g font-family="JetBrains Mono, monospace" font-size="12" fill="#C9CED6">
-            <text x="452" y="140">XM2 pfet_01v8</text><text x="452" y="156" fill="#8A919D">W=2 L=0.15</text>
-            <text x="452" y="290">XM1 nfet_01v8</text><text x="452" y="306" fill="#8A919D">W=1 L=0.15</text>
-            <text x="404" y="72">VDD</text><text x="304" y="207">A</text>
-            <text x="580" y="249" fill="#FFFFFF" font-weight="500">Y</text>
-            <text x="120" y="250">V1</text><text x="96" y="268" fill="#8A919D">pulse 0 1.8</text>
-          </g>
-          <rect x="640" y="60" width="250" height="118" rx="6" fill="#15181C" stroke="#3D434E"></rect>
-          <g font-family="JetBrains Mono, monospace" font-size="11" fill="#A4ABB6">
-            <text x="654" y="84" fill="#FFB27A">code_shown · NGSPICE</text>
-            <text x="654" y="106">.lib $PDK/sky130.lib.spice tt</text>
-            <text x="654" y="124">.tran 1p 10n</text>
-            <text x="654" y="142">.meas tran tpd TRIG v(a)</text>
-            <text x="654" y="160">+ VAL=0.9 RISE=1 TARG v(y)</text>
-          </g>
+          <!-- the schematic's own graphics (title block): tertiary text -->
+          <g stroke="#8A919D" stroke-width="1.5" fill="none"><rect x="60" y="360" width="694" height="40"/><path d="M290 360v40M520 360v40"/></g>
+          <g font-family="JetBrains Mono, monospace" font-size="11" fill="#A4ABB6"><text x="72" y="384">@schname</text><text x="302" y="384">The Hefesto Authors</text><text x="532" y="384">@time_last_modified</text></g>
         </svg>
       </main>
-
-      <section aria-label="Waveforms" style="height: 330px; flex-shrink: 0; border-top: 1px solid #2F343D; background: #15181C; display: flex; flex-direction: column">
-        <div style="height: 38px; display: flex; align-items: center; gap: 12px; padding: 0 14px; border-bottom: 1px solid #2F343D">
-          <h2 style="margin: 0; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #8A919D">Waveforms · tran · tt</h2>
-          <span style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px"><span style="width: 14px; height: 3px; background: #5AA9F0"></span>v(a)</span>
-          <span style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px"><span style="width: 14px; height: 3px; background: #FF8A3D"></span>v(y)</span>
-          <span style="margin-left: auto; font: 500 12px 'JetBrains Mono', monospace; color: #5FD3A0">tpd = 34.2 ps ✓ spec &lt; 50 ps</span>
-        </div>
-        <svg width="1208" height="290" viewBox="0 0 1208 290" role="img" aria-label="Input pulse and inverted output waveform with a cursor at 5.03 nanoseconds">
-          <g stroke="#262A31" stroke-width="1">
-            <path d="M60 30h1120M60 90h1120M60 150h1120M60 210h1120M60 250h1120"></path>
-            <path d="M60 30v220M340 30v220M620 30v220M900 30v220M1180 30v220"></path>
-          </g>
-          <g font-family="JetBrains Mono, monospace" font-size="10" fill="#8A919D">
-            <text x="22" y="34">1.8</text><text x="22" y="154">0.9</text><text x="30" y="254">0</text>
-            <text x="56" y="270">0</text><text x="330" y="270">2.5n</text><text x="612" y="270">5n</text><text x="890" y="270">7.5n</text><text x="1164" y="270">10n</text>
-          </g>
-          <path d="M60 250h220l6-220h276l6 220h270l6-220h276l6 220h54" stroke="#5AA9F0" stroke-width="2" fill="none"></path>
-          <path d="M60 30h226c6 0 10 220 22 220h264c8 0 12-220 24-220h258c6 0 10 220 22 220h264c8 0 12-220 24-220h22" stroke="#FF8A3D" stroke-width="2" fill="none"></path>
-          <path d="M624 26v228" stroke="#FFFFFF" stroke-width="1" stroke-dasharray="4 3"></path>
-          <rect x="632" y="40" width="148" height="46" rx="6" fill="#20242B" stroke="#3D434E"></rect>
-          <text x="644" y="60" font-family="JetBrains Mono, monospace" font-size="11" fill="#E8EAED">t = 5.03 ns</text>
-          <text x="644" y="76" font-family="JetBrains Mono, monospace" font-size="11" fill="#A4ABB6">v(y) = 0.92 V</text>
-        </svg>
+      <div class="nbar"><button type="button" class="btn sm pri">Netlist</button><span style="font-size:12px;color:var(--tt)">Simulate · arrives in M9</span><span style="font-size:12px;color:var(--okt)">● Netlist ready (12 lines)</span></div>
+      <section class="msgs" aria-label="Messages" style="height:120px">
+        <div class="h"><p class="cap">Messages · 1 error · 1 warning</p><span style="margin-left:auto;font-size:12px;color:var(--ts)">Clear</span></div>
+        <div class="l"><span style="color:var(--wat)">▲ SCHEM-LIB-…</span><span>symbol no_such_part.sym not found: placeholder drawn</span></div>
+        <div class="l"><span style="color:var(--ift)">◆ SCHEM-NET-…</span><span>netlist of ihp_style_tb.sch: 12 lines</span></div>
+        <div class="l"><span style="color:var(--ert)">■ SCHEM-CMD-…</span><span>schematic: no instance "NOPE"</span></div>
       </section>
     </div>
-
-    <aside aria-label="Instance properties" style="width: 284px; flex-shrink: 0; border-left: 1px solid #2F343D; background: #181B20; padding: 14px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px">
-      <div style="display: flex; flex-direction: column; gap: 4px">
-        <h2 style="margin: 0; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #8A919D">Net</h2>
-        <p style="margin: 0; font: 600 15px 'JetBrains Mono', monospace">Y</p>
-        <p style="margin: 0; font-size: 12px; color: #A4ABB6">2 pins · probed in waveforms · linked to layout net Y</p>
+    <aside class="side" aria-label="Properties" style="width:260px;border-left:1px solid var(--bd)">
+      <p class="cap" style="padding:14px 12px 8px">Properties · R1</p>
+      <dl style="margin:0"><div class="prow"><dt>name</dt><dd>R1</dd></div><div class="prow" style="background:var(--sel)"><dt>value</dt><dd>10k</dd></div><div class="prow"><dt>m</dt><dd>1</dd></div></dl>
+      <span style="padding:4px 12px;font-size:12px;color:var(--acs)">+ Add attribute</span>
+      <span style="padding:4px 12px;font-size:12px;color:var(--tt)">Operating point · arrives in M9</span>
+      <span class="grow"></span>
+      <div style="padding:8px 12px 12px;display:flex;flex-direction:column;gap:6px">
+        <span class="inp sm">value</span><span class="inp sm focus">10k</span>
+        <label style="display:flex;align-items:center;gap:8px;font-size:13px"><span style="width:14px;height:14px;border:1px solid var(--cb);border-radius:3px;background:var(--in)"></span>Apply to all selected</label>
+        <button type="button" class="btn pri">Set</button>
       </div>
-      <div style="display: flex; flex-direction: column; gap: 6px">
-        <label for="p-w" style="font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #8A919D">XM2 · W (um)</label>
-        <input id="p-w" value="2" style="height: 32px; box-sizing: border-box; padding: 0 10px; border-radius: 6px; border: 1px solid #3D434E; background: #0F1114; color: #E8EAED; font: 400 12px 'JetBrains Mono', monospace">
-        <label for="p-l" style="font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #8A919D">XM2 · L (um)</label>
-        <input id="p-l" value="0.15" style="height: 32px; box-sizing: border-box; padding: 0 10px; border-radius: 6px; border: 1px solid #3D434E; background: #0F1114; color: #E8EAED; font: 400 12px 'JetBrains Mono', monospace">
-      </div>
-      <div style="padding: 12px; border-radius: 8px; background: #20242B; border: 1px solid #2F343D; display: flex; flex-direction: column; gap: 6px">
-        <span style="font-size: 12px; font-weight: 600">Operating point (back-annotated)</span>
-        <span style="font: 400 12px 'JetBrains Mono', monospace; color: #A4ABB6">Id = 182 uA · gm = 1.31 mS</span>
-        <span style="font: 400 12px 'JetBrains Mono', monospace; color: #A4ABB6">Vgs = 0.90 V · Vds = 0.88 V</span>
-      </div>
-      <button type="button" style="height: 32px; border-radius: 6px; border: 1px solid #3D434E; background: #20242B; color: #E8EAED; font: 500 12px Inter, sans-serif">Run Monte Carlo (200 samples)…</button>
     </aside>
   </div>
+  <div class="cmdbar"><span class="mono acc">%</span><span class="inp sm grow" style="color:var(--tt)">Type a command (help)</span><span class="mono" style="font-size:11px;color:var(--tt)">⏎ run · ↑ history · ⇥ complete</span></div>
+  <div class="status"><span>snap: 10</span><span>edit: ihp_style_tb.sch</span><span style="color:var(--okt)">● {instance R1} {wire 0}</span><span style="margin-left:auto;color:var(--ert)">■ 1 error</span></div>
+</section>
+<span class="ann annp" style="left:530px;top:-6px">1</span>
+<span class="ann annp" style="left:200px;top:-6px">2</span>
+<span class="ann annp" style="left:990px;top:-6px">3</span>
+<span class="ann annp" style="left:470px;top:165px">4</span>
+<span class="ann annp" style="left:672px;top:268px">5</span>
+<span class="ann annp" style="left:664px;top:543px">6</span>
+<span class="ann annp" style="left:880px;top:600px">7</span>
+<span class="ann annp" style="left:420px;top:52px">8</span>
+<span class="ann annp" style="left:1290px;top:540px">9</span>
+</div>
+
+<div style="padding:28px 40px 0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px;align-items:start">
+  <div style="display:flex;flex-direction:column;gap:8px;position:relative"><p class="cap">Hierarchy breadcrumb</p>
+    <div class="tile"><div class="crumbs"><span style="color:var(--tp)">top.sch</span><span class="k">e descend · Ctrl+E ascend</span></div></div>
+    <div class="tile"><div class="crumbs"><span class="p">top.sch</span><span class="s">›</span><span style="color:var(--tp)">x1</span><span class="k">e descend</span></div></div>
+    <div class="tile"><div class="crumbs"><span class="p">top.sch</span><span class="s">›</span><span class="p">x1</span><span class="s">›</span><span style="color:var(--tp)">xinv[2]</span></div></div>
+    <div class="tile"><div class="crumbs"><span style="color:var(--tt)">No schematic open</span></div></div>
+    <p style="font-size:11px;color:var(--ts);line-height:1.45">After <code class="c">schematic descend x1</code> the path reads <code class="c">top.sch › x1</code>. A parent crumb is a link: a click issues one <code class="c">schematic ascend</code> per level below it.</p>
+    <span class="ann annp" style="left:-30px;top:-4px">10</span></div>
+  <div style="display:flex;flex-direction:column;gap:8px;position:relative"><p class="cap">Messages panel</p>
+    <div class="tile"><section class="msgs" style="height:56px;border-top:none"><div class="h"><p class="cap">Messages · No messages</p></div></section></div>
+    <div class="tile"><section class="msgs" style="height:84px;border-top:none"><div class="h"><p class="cap">Messages · 1 error</p><span style="margin-left:auto;font-size:12px;color:var(--ts)">Clear</span></div><div class="l"><span style="color:var(--ert)">■ SCHEM-CMD-…</span><span>schematic: no instance "NOPE"</span></div></section></div>
+    <p style="font-size:11px;color:var(--ts);line-height:1.45">Shapes per severity, never color alone: ■ error, ▲ warning, ◆ info. The code in its status color, the text in secondary text; newest last; a click clears.</p>
+    <span class="ann annp" style="left:-30px;top:-4px">11</span></div>
+  <div style="display:flex;flex-direction:column;gap:8px;position:relative"><p class="cap">M9 parts, disabled</p>
+    <div class="tile" style="padding:14px;position:relative;height:150px">
+      <div class="vt" style="display:inline-flex"><span>Layout</span><span class="on">Schematic</span><span>3D</span><span class="off">Waveforms</span></div>
+      <div class="tip" style="left:14px;top:56px;white-space:normal;width:270px">Layout, Schematic and 3D (Options &gt; 3D Display, render3d); Waveforms arrive in M9</div>
+    </div>
+    <div style="display:flex;gap:8px"><button type="button" class="btn sm pri dis" aria-disabled="true" title="Simulation: arrives in M9">▶ Simulate</button><span class="inp sm ui dis" aria-disabled="true">Corners · arrive in M9</span></div>
+    <p style="font-size:11px;color:var(--ts);line-height:1.45">The pointer on the Waveforms segment shows the view tabs' tooltip. No waveform dock in M8.</p>
+    <span class="ann annp" style="left:-30px;top:-4px">12</span></div>
+  <div style="display:flex;flex-direction:column;gap:8px;position:relative"><p class="cap">Key bindings from the Schematic tab</p>
+    <div class="pop" style="padding:12px;display:flex;flex-direction:column;gap:8px">
+      <span style="font-size:13px;font-weight:600">Key bindings</span>
+      <div style="display:flex;gap:6px"><span class="inp sm ui grow">Schematic · schematic</span><button type="button" class="btn sm">Reset table</button></div>
+      <div style="display:flex;flex-direction:column;font:400 12px/22px 'JetBrains Mono',monospace">
+        <div style="display:grid;grid-template-columns:90px 1fr;color:var(--tt);font-family:Inter;font-size:11px"><span>Key</span><span>Command</span></div>
+        <div style="display:grid;grid-template-columns:90px 1fr;background:var(--sel)"><span>w</span><span>wire</span></div>
+        <div style="display:grid;grid-template-columns:90px 1fr"><span>m</span><span>move</span></div>
+        <div style="display:grid;grid-template-columns:90px 1fr"><span>R</span><span>schematic rotate</span></div>
+        <div style="display:grid;grid-template-columns:90px 1fr"><span>e</span><span>descend</span></div>
+        <div style="display:grid;grid-template-columns:90px 1fr"><span>Control_e</span><span>schematic ascend</span></div>
+        <div style="display:grid;grid-template-columns:90px 1fr"><span>n</span><span>schematic netlist</span></div>
+      </div>
+    </div>
+    <p style="font-size:11px;color:var(--ts);line-height:1.45">The sheet lies over the window, centred under the top bar; its list keeps at least four rows on a 1024 × 642 screen.</p>
+    <span class="ann annp" style="left:-30px;top:-4px">13</span></div>
+</div>
+
+<div style="padding:24px 40px 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;position:relative">
+  <div class="tile cv" style="padding:14px"><p class="cap" style="margin-bottom:10px">Schematic palette (canvas, both themes)</p>
+    <div class="swl">
+      <span class="sw" style="background:#C9CED6"></span><span>Symbol graphics</span><span class="mono ter">icon #C9CED6</span>
+      <span class="sw" style="background:#5AA9F0"></span><span>Wires (1.5 px)</span><span class="mono ter">info #5AA9F0</span>
+      <span class="sw" style="background:#F0605D"></span><span>Pins (filled boxes)</span><span class="mono ter">danger #F0605D</span>
+      <span class="sw" style="background:#8A919D"></span><span>The schematic's own graphics</span><span class="mono ter">text-tertiary #8A919D</span>
+      <span class="sw" style="background:#A4ABB6"></span><span>Texts (mono, follow the zoom)</span><span class="mono ter">text-secondary #A4ABB6</span>
+      <span class="sw" style="background:#2F343D"></span><span>Grid dots, every 20 units</span><span class="mono ter">border #2F343D</span>
+      <span class="sw" style="background:#FFFFFF"></span><span>Selection: white, wires 3 px, dashed box</span><span class="mono ter">white (design system)</span>
+    </div></div>
+  <div class="tile cv" style="padding:14px"><p class="cap" style="margin-bottom:10px">Highlight colours (cycle, twice as thick)</p>
+    <div class="swl">
+      <span class="sw" style="background:#E5B13A"></span><span>0</span><span class="mono ter">warning #E5B13A</span>
+      <span class="sw" style="background:#3FB27F"></span><span>1</span><span class="mono ter">success #3FB27F</span>
+      <span class="sw" style="background:#FF8784"></span><span>2</span><span class="mono ter">danger-text #FF8784</span>
+      <span class="sw" style="background:#82BEF5"></span><span>3</span><span class="mono ter">info-text #82BEF5</span>
+      <span class="sw" style="background:#F0C661"></span><span>4</span><span class="mono ter">warning-text #F0C661</span>
+      <span class="sw" style="background:#5FD3A0"></span><span>5</span><span class="mono ter">success-text #5FD3A0</span>
+    </div>
+    <p style="font-size:11px;color:var(--ts);line-height:1.45;margin-top:10px">Never the ember accent (actions only) nor white (the selection). Colours 6 and 7 of the core's cycle repeat 0 and 1.</p></div>
+  <span class="ann annp" style="left:28px;top:12px">14</span>
+</div>
+
+<div style="padding:26px 40px 28px"><div class="notes"><p class="cap">Notes for SHELL</p><div style="display:grid;grid-template-columns:1fr 1fr;gap:9px 40px"><ul>
+  <li><span class="ann">1</span><span>View tabs: Layout · Schematic · 3D live; Waveforms disabled (40 %), its M9 name in the view tabs' tooltip and accessible name. The 1024 px macOS screen hides the tabs (M1 narrow-bar rule): <code>tab schematic</code> reaches the tab.</span></li>
+  <li><span class="ann">2</span><span>Header: the active schematic's file and the xschem-compat state (<code>xschem-compat off</code> when OFF).</span></li>
+  <li><span class="ann">3</span><span>Corner selector and ▶ Simulate disabled ("Corners arrive in M9", "Simulation: arrives in M9"). Netlist (secondary) runs the netlist action, as the netlist bar and <code>n</code>; it gives way with the deferred actions in a narrow bar.</span></li>
+  <li><span class="ann">4</span><span>Canvas: the active document, fitted until the user pans or zooms; the fit holds whole texts. Palette in tile 14. Net highlighting from <code>schematic hilight list</code>: colour per net or instance, twice as thick.</span></li>
+  <li><span class="ann">5</span><span>Selection mark: the objects of <code>schematic selection</code> (a click, the command bar, a script, <code>xschem select</code>) in white, wires 3 px, each in a 1 px dashed white box (4 on, 3 off) 4 units outside its graphics, as the layout canvas marks its selection.</span></li>
+  <li><span class="ann">6</span><span>Netlist bar: Netlist (primary), "Simulate · arrives in M9", the last result (● ready / ■ failed); after 2 s the M4/M5 Interrupt card ("Netlisting inv.sch · 3 s", Interrupt ⌃C).</span></li>
+  <li><span class="ann">7</span><span>Messages panel (tile 11), 120 px, <code>surface-0</code>, under the netlist bar; it replaces the Console's Diagnostics while the tab is shown (the layout docks are hidden). Codes on this board are illustrative.</span></li>
+</ul><ul>
+  <li><span class="ann">8</span><span>Breadcrumb (tile 10): 28 px, <code>bar</code>, 1 px border under it, JetBrains Mono 12; parents in <code>accent-soft</code> (links), the current level in primary text, "›" in tertiary; the descend/ascend keys at the right while there is room.</span></li>
+  <li><span class="ann">9</span><span>Properties field view: one row per attribute (<code>schematic getprop</code>), the editor under the rows runs one <code>schematic setprop</code> line per change; "Apply to all selected" runs <code>setprop selection</code>. "Operating point · arrives in M9" stays at the panel's foot.</span></li>
+  <li><span class="ann">10</span><span>Breadcrumb states: top level, one and two levels down, no schematic.</span></li>
+  <li><span class="ann">11</span><span>Messages states: empty and with an error; the newest messages that fit, newest last.</span></li>
+  <li><span class="ann">12</span><span>Disabled M9 parts and the tooltip of the view tabs over Waveforms.</span></li>
+  <li><span class="ann">13</span><span>The key-binding sheet (M2-Key-Bindings) opened from the Schematic tab shows the <code>schematic</code> table first; it lies over the window, not the layout canvas, so it shows over the Schematic tab and its list never collapses.</span></li>
+  <li><span class="ann">14</span><span>The canvas keeps the dark tokens in both themes (as the layout canvas). Not on this board: the optional tool palette (Q-SCHEM-24, deferred).</span></li>
+</ul></div></div></div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1950}}'>
 class Component extends DCLogic {
   renderVals() { return {}; }
 }
