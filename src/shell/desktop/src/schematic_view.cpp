@@ -515,6 +515,7 @@ void SchematicView::read_session_state() {
   session_stale_ = false;
   highlight_.set_list(read(NetHighlight::list_command()).value_or(std::string{}));
   selection_.set_list(read(CanvasSelection::list_command()).value_or(std::string{}));
+  (void)properties_.follow_sole_selection(selection_.instances(), selection_.wires());  // e.g. a paste
   breadcrumb_.set_path(read(HierarchyBreadcrumb::path_command()).value_or(std::string{"."}));
   if (const auto load = properties_.load_command()) {
     const auto props = read(*load);

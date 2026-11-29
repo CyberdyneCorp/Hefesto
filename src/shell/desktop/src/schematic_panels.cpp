@@ -185,6 +185,13 @@ bool PropertiesPanel::follow_select(const std::vector<std::string>& args) {
   return args[1] == "wire" && index && follow_target(PropertyTarget::wire, args[2]);
 }
 
+bool PropertiesPanel::follow_sole_selection(const std::set<std::string>& instances,
+                                            const std::set<std::size_t>& wires) {
+  if (instances.size() + wires.size() != 1) return false;
+  if (!instances.empty()) return follow_target(PropertyTarget::instance, *instances.begin());
+  return follow_target(PropertyTarget::wire, std::to_string(*wires.begin()));
+}
+
 // Shows `target` named `name`; none (a cleared selection) empties a panel
 // that shows an instance or a wire. False when nothing changes.
 bool PropertiesPanel::follow_target(PropertyTarget target, const std::string& name) {

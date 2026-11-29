@@ -115,6 +115,12 @@ class PropertiesPanel {
   /// `args` are the command's words after `schematic`; returns whether the
   /// target changed (other forms, `-remove` and a bad index change nothing).
   bool follow_select(const std::vector<std::string>& args);
+  /// The session's selection as read after a command (`schematic selection`):
+  /// when it holds exactly one instance or one wire that the panel does not
+  /// show, the panel shows it (M8 round 10: a paste selects the pasted copy
+  /// without a `select` command, and the panel kept the copied instance).
+  /// Any other selection changes nothing; returns whether the target changed.
+  bool follow_sole_selection(const std::set<std::string>& instances, const std::set<std::size_t>& wires);
 
   /// The command that sets `key` to `value` on the target (an instance or a
   /// wire); nullopt for none or the schematic, and for an empty key.

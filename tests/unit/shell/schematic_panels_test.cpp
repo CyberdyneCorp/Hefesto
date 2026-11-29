@@ -614,3 +614,21 @@ TEST_CASE("the properties panel follows a selected wire", "[cap:schematic-editin
   CHECK(panel.target() == PropertyTarget::none);
   CHECK_FALSE(panel.follow_select({"select", "clear"}));
 }
+
+// M8 round 10: a paste selects the pasted copy without a `select` command, so
+// the panel kept showing the copied instance (capture `schematic-clipboard-*`
+// of CI run 46295209953: x2 marked, "Properties · x1" shown).
+TEST_CASE("the properties panel follows a sole selected object", "[cap:schematic-editing][req:Property editing]") {
+  PropertiesPanel panel;
+  panel.show_instance("x1");
+  CHECK(panel.follow_sole_selection({"x2"}, {}));
+  CHECK(panel.title() == "x2");
+  CHECK(panel.load_command() == "schematic getprop instance x2");
+  CHECK_FALSE(panel.follow_sole_selection({"x2"}, {}));   // already shown
+  CHECK_FALSE(panel.follow_sole_selection({"R1"}, {0}));  // two objects: unchanged
+  CHECK_FALSE(panel.follow_sole_selection({}, {}));       // empty: unchanged
+  CHECK(panel.title() == "x2");
+  CHECK(panel.follow_sole_selection({}, {4}));
+  CHECK(panel.target() == PropertyTarget::wire);
+  CHECK(panel.title() == "Wire 4");
+}

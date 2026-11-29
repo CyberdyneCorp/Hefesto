@@ -409,6 +409,7 @@ def clipboard_run(app: App, canvas: tuple[int, int, int, int]) -> Run:
     run = app.run("clipboard", f"schematic open {work / 'top.sch'}; tab schematic", steps)
     run.check(instances(run) == 4, f"Paste added the copied x1 (4 instances, {instances(run)} shown)")
     run.check(last_command(run) == "paste", "pasted by schematic paste at the pointer")
+    run.check("properties x2" in run.state(), "the properties panel follows the pasted x2 (the sole selection)")
     return run
 
 
