@@ -271,3 +271,18 @@ Idle-machine note: no idle window came. I waited about 30 minutes for one (load 
 The P1 gate is met: level 1 runs at 47.0 fps at 1M rectangles (43.0 fps on the 1.5M-rectangle mask mesh). The coplanar depth bias costs nothing measurable, since it is fixed-function state set once per layer (round 5: 48.1 and 42.3 fps). The full-region overlay is within run-to-run noise: it is a few large blended faces next to the 1M-rectangle opaque pass.
 
 Synthetic upload took 0.067 s and upload plus the first frame 144 ms, which meets D6's 200 ms. For mask, upload took 0.169 s and upload plus the first frame 277 ms, over 200 ms; round 5's quieter run measured 142 ms. The mesh build medians were 0.545 s (synthetic) and 1.33 s (mask, generation plus mesh; round 5 measured 0.824 s). Both CPU-side numbers follow the compiles that shared the CPU, so they are recorded here but not taken as a regression. The perf.yml `view3d-bench` job also records the overlay levels in its summary (lavapipe, information only; perf run 45863386121, branch `m10-3d-round6-render`). The M1 and reference-hardware runs remain open.
+
+Frame rate with the round-7 overlay passes (M10 round 7 RENDER, task 15.1, design D16), measured 2026-11-29 00:19 on the same Apple M3 Pro (12 cores) with MoltenVK. Command: `hefesto-bench-view3d --workload synthetic --rects 1000000 --frames 60 --repeat 1`. Build: macos-bench preset, Release, `HEFESTO_BUILD_DESKTOP=ON`, `HEFESTO_BUILD_VIEW3D_BENCH=ON`; only the benchmark target was built. The frame workload adds `level1_heat_overlay` (one heat prism per stack layer over the whole region, opaque and coplanar with its layer, with `dim_base`: the heat map's fill-rate worst case) and `level1_edges` (100,000 overlay edges of about 1 % of the region's width, 2 px wide, on top).
+
+Load note: other workflows' builds had pushed the 1-minute load average to 32 a few minutes earlier. The run was taken once it fell: 1/5/15-minute load averages were 4.71 / 16.55 / 14.11 before and 4.29 / 16.07 / 13.97 after. These are not idle-machine numbers, but the levels this round does not change match round 6's within 2 %.
+
+| Workload, level | Median frame | p95 frame | fps (median) | ≥ 30 fps gate (D19) |
+|---|---|---|---|---|
+| synthetic, 0 | 10.68 ms | 11.45 ms | 93.6 | met |
+| synthetic, 1 (MSAA 4x, the default) | 21.06 ms | 22.43 ms | 47.5 | met |
+| synthetic, 1 with a ghosted full-region well | 20.85 ms | 21.63 ms | 48.0 | met |
+| synthetic, 1 with a full-region net overlay | 21.13 ms | 22.26 ms | 47.3 | met |
+| synthetic, 1 with a heat prism per layer over the region | 21.72 ms | 22.71 ms | 46.0 | met |
+| synthetic, 1 with 100,000 overlay edges | 22.36 ms | 23.14 ms | 44.7 | met |
+
+The heat map adds about 0.7 ms a frame and 100,000 edges about 1.3 ms. Upload took 0.055 s and upload plus the first frame 86 ms (D6: 200 ms). The `mask` workload was not rerun (it needs the sky130 reference layout; the overlay passes do not depend on the mesh). The perf.yml `view3d-bench` summary lists both new levels (lavapipe, information only; perf run 46222341654, branch `m10-3d-p3-round1-render`).
