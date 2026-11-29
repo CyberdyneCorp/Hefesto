@@ -6,7 +6,6 @@
 // D4, D7, "Area contracts" PLOTCMD). The option set is Q-MISC-51 (a):
 // postscript, pnm, svg, parameters, help.
 //
-// Until PLOTCMD lands, `plot` fails with CORE-NOTIMPL-010.
 // cmd::register_all_commands calls register_plot_command.
 //
 // Owner: PLOTCMD (the `svg` case: EXPORT, by agreement, design D4).
@@ -21,10 +20,12 @@
 #include "hefesto/cmd/registry.hpp"
 #include "hefesto/db/geometry.hpp"
 #include "hefesto/diag/outcome.hpp"
+#include "hefesto/diag/sink.hpp"
 #include "hefesto/tech/types.hpp"
 
 namespace hefesto::db {
 class CellDef;
+struct CellUse;
 }
 
 namespace hefesto::editor {
@@ -52,6 +53,10 @@ struct Region {
   tech::TypeMask layers;   // the paint types plotted
   bool labels = false;     // labels shown and dbw_labelSize >= 0
   bool subcells = true;    // subcell outlines (always, as Magic)
+  /// The plotted window's expansion state (Magic's xMask): whether the
+  /// hierarchy is plotted inside `use` (paint and labels) or as its
+  /// outline. Empty = every use expanded (Magic's xMask 0).
+  std::function<bool(const db::CellUse&)> expanded;
 };
 
 /// What a writer needs besides the region, the technology and the
@@ -59,11 +64,20 @@ struct Region {
 struct PlotContext {
   bool magic_compat = true;
   const std::atomic<bool>* cancel = nullptr;  // the interrupt token; nullptr = not cancellable
-  std::function<void(const std::string&)> progress;  // progress lines; empty = none
+  /// Magic's TxPrintf lines of a writer (progress, dimensions): the `plot`
+  /// command prints them on standard output. Empty = dropped.
+  std::function<void(const std::string&)> progress;
+  /// Where a writer reports its warnings and errors besides the one it
+  /// returns (e.g. PLOT-PS-002); nullptr = dropped. Not owned.
+  diag::DiagnosticSink* sink = nullptr;
+  /// max(RtrMetalWidth, RtrPolyWidth) of the technology's `router` section
+  /// (Magic's default 2): the PostScript label offset is a eighth of it.
+  int router_width = 2;
 };
 
 /// The window, area and layer mask of `request` ("Plot command and plotted
-/// region").
+/// region"): PLOT-CMD-002 without a layout window, the layer-list parser's
+/// error for a bad `request.layers`.
 [[nodiscard]] diag::Outcome<Region> resolve_region(const editor::EditorState& editor, const PlotRequest& request);
 
 /// Adds `plot` to `registry`; false on a duplicate (CMD-REGISTRY-001).

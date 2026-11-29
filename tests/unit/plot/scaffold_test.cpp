@@ -41,10 +41,6 @@ namespace {
 
 constexpr std::string_view kNotImplemented = "CORE-NOTIMPL-010";
 
-bool is_not_implemented(const std::vector<diag::Diagnostic>& diagnostics) {
-  return diagnostics.size() == 1 && diagnostics.front().code == kNotImplemented;
-}
-
 template <typename T>
 bool is_not_implemented(const diag::Outcome<T>& outcome) {
   return !outcome.ok() && outcome.error().code == kNotImplemented;
@@ -92,24 +88,11 @@ TEST_CASE("a technology without a plot section has an empty PlotTech", "[m10-plo
   CHECK(plot_tech.ps_patterns.empty());
 }
 
-TEST_CASE("the plot command is registered and reports CORE-NOTIMPL-010", "[m10-plot-route-scaffold]") {
-  hefesto::platform::PortableServices services{hefesto::platform::PortableOptions{{}, {}, true, true}};
-  hefesto::settings::ProjectSettings project;
-  cmd::ScriptSession script{project};
+TEST_CASE("the plot command is registered once", "[m10-plot-route-scaffold]") {
   cmd::CommandRegistry registry;
   REQUIRE(plot::register_plot_command(registry));
   CHECK_FALSE(plot::register_plot_command(registry));  // duplicate
-  REQUIRE(registry.find("plot") != nullptr);
-
-  hefesto::editor::EditorState state;
-  cmd::Dispatcher dispatcher{registry, services.view(), project, script};
-  dispatcher.set_editor(&state);
-  cmd::Invocation invocation;
-  invocation.name = "plot";
-  invocation.args = {"postscript", "out"};
-  const auto result = dispatcher.execute(invocation);
-  CHECK_FALSE(result.ok());
-  CHECK(is_not_implemented(result.diagnostics));
+  CHECK(registry.find("plot") != nullptr);
 }
 
 TEST_CASE("the full command set registers plot once", "[m10-plot-route-scaffold]") {
@@ -119,22 +102,10 @@ TEST_CASE("the full command set registers plot once", "[m10-plot-route-scaffold]
 }
 
 TEST_CASE("the plot stubs answer CORE-NOTIMPL-010 or their documented values", "[m10-plot-route-scaffold]") {
-  const hefesto::editor::EditorState state;
-  CHECK(is_not_implemented(plot::resolve_region(state, plot::PlotRequest{})));
-
+  // PLOTCMD and PS replaced their stubs (tests/unit/plot/{cmd,io,params,ps}).
   plot::Params params;
-  CHECK(is_not_implemented(params.set("pnmmaxmem", "1024")));
-  std::ostringstream listing;
-  params.print(listing);
-  CHECK(listing.str().empty());
-
-  CHECK(is_not_implemented(plot::open_atomic("out.ps")));
-  CHECK(plot::with_default_extension("out", ".ps", true) == "out");
-  CHECK(plot::escape_ps_text("a(b)") == "a(b)");
-
   std::ostringstream out;
   const plot::PlotTech plot_tech;
-  CHECK(is_not_implemented(plot::write_postscript(plot::Region{}, plot_tech, params, plot::PlotContext{}, out)));
   CHECK(is_not_implemented(plot::write_pnm(plot::Region{}, plot_tech, params, plot::PlotContext{}, 1000, out)));
   CHECK(out.str().empty());
 }
