@@ -297,6 +297,16 @@ release notices.
   setprop box`, `schematic setprop schematic <text>` (the header text),
   `schematic nets`, `schematic net <instance> <pin>` and `schematic export
   svg <file> [-selection]` (a headless SVG drawing; pdf and png not yet).
+- **Schematic netlisting and symbols (M8 round 9).** The flat netlist is rooted
+  at a subcircuit named like the top cell with xschem-compat ON, as xschem
+  does; `@pinlist` of an instance with `spice_sym_def` follows the included
+  `.subckt` port order (warning SCHEM-NET-022 when it cannot be read);
+  symbol-generator stderr is captured (SCHEM-LIB-013 with xschem-compat OFF,
+  copied as written by a headless ON run); a headless `schematic netlist`
+  prints xschem's `has_included_subcircuit` line; `schematic simulate`,
+  `annotate` and `probe` name M9 in their error. Schematic tab: redrawn board,
+  white dashed selection mark, key sheet on the schematic table, placeholder
+  for missing symbols.
 
 ### Changed
 

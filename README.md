@@ -110,7 +110,7 @@ The `n` binding on a resistor whose value takes 4 s of Tcl: the netlist bar show
 
 ### Hierarchy and messages
 
-Left, the breadcrumb after descending into `x1` (`inv.sch › x1`); right, the messages panel with the error of a failed command and the warning of a missing symbol.
+Left, the breadcrumb after descending into `x1` (`top.sch › x1`); right, the messages panel with the error of a failed command and the warning of a missing symbol.
 
 <p><img src="docs/images/app/m8-schematic-hierarchy.png" alt="Schematic breadcrumb after a descend" width="49%"> <img src="docs/images/app/m8-schematic-messages.png" alt="Schematic messages panel" width="49%"></p>
 

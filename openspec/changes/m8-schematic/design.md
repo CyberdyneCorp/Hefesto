@@ -310,7 +310,7 @@ M8 exit table (round 8 integration, 2026-11-28; branch `m8-round8`: DECIDE, CMD,
 
 The exit does not pass this round, so `m8-schematic` is not archived.
 
-M8 exit table (round 9 CMD, 2026-11-28; branch `m8-round9-cmd` on origin/main 070c3c8c, before the round's CORE, SHELL and DECIDE branches merge; local results on macOS with a -Werror macos-debug build; CI: ci.yml on the branch, run id recorded by integration). Rows not listed keep their round-8 integration result; integration re-runs the check after merging:
+M8 exit table (round 9 CMD, 2026-11-28; branch `m8-round9-cmd` on origin/main 070c3c8c, before the round's CORE, SHELL and DECIDE branches merge; local results on macOS with a -Werror macos-debug build; CI: ci.yml run 46223399395 on the branch head fe3b1a3e, green on all 18 jobs). Rows not listed keep their round-8 integration result; integration re-runs the check after merging:
 
 | Item | Result | Evidence | Holds | Owner of what is open |
 |---|---|---|---|---|

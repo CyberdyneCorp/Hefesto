@@ -269,6 +269,8 @@ Depends on `mask-hints`, which is completed in M3.
 
 Round 9 (CMD, 2026-11-28): `xschem search`, `selected_set rect|text`, `set header_text` and `setprop rect` (with the EDIT operations `setprop box` and `setprop schematic <text>`), `schematic nets`/`net` and `schematic export svg`; `export pdf|png` and the M9 options `simulate`, `annotate`, `probe` stay open (design D21, "M8 exit table (round 9 CMD)").
 
+Round 9 (integration, 2026-11-29, PR #146): flat-netlist root (SCHEM-NL-21 replayed), included subcircuit pin order, generator stderr, `xschem search`, the redrawn Schematic tab; still open for the exit: SCHEM-NL-05/NL-23 (proposed Q-SCHEM-73), NL-14 stdout (proposed Q-SCHEM-74), `export pdf|png`, task 13.2's canvas rows and Gate G1 (design D21, "M8 exit table (round 9 integration)").
+
 **Capabilities:** `schematic-file-format`, `schematic-symbols-and-libraries`, `schematic-editing`, `schematic-netlisting`, `schematic-simulation-integration`, `schematic-command`
 
 **Deliverables**
