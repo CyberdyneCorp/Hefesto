@@ -75,6 +75,7 @@
 #include "console_panel.hpp"
 #include "hefesto/shell/console_session.hpp"
 #include "hefesto/shell/mask_job_host.hpp"
+#include "hefesto/shell/lvs_status.hpp"
 #include "hefesto/shell/extract_button.hpp"
 #include "hefesto/shell/file_picker_host.hpp"
 #include "hefesto/shell/tcl_console.hpp"
@@ -498,6 +499,7 @@ class MainWindow {
   // M4 managers and Tcl console (SHELL-B).
   std::unique_ptr<TclConsoleSession> console_session_;
   std::unique_ptr<MaskJobHost> mask_jobs_;
+  std::unique_ptr<LvsShellLink> lvs_link_;  // M9 LVSFLOW: runs, replace flow, stale hook, chip
   std::unique_ptr<TclConsole> tcl_console_;
   std::unique_ptr<ConsolePanel> console_panel_;
   std::unique_ptr<ManagerPanels> managers_;

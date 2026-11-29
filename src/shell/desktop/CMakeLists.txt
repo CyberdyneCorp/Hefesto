@@ -85,6 +85,12 @@ target_sources(hefesto_shell_desktop PRIVATE
 target_sources(hefesto_shell_desktop PRIVATE
   src/mask_job_host.cpp)
 
+# M9 (openspec/changes/m9-lvs-simulation tasks 12.2, 12.3, 17.2, LVSFLOW): the LVS
+# job host (progress, Interrupt), the replace flow (R3-11), the stale hook and the chip.
+target_sources(hefesto_shell_desktop PRIVATE
+  src/lvs_job_host.cpp
+  src/lvs_status.cpp)
+
 # M6 (openspec/changes/archive/2026-11-22-m6-lef-def-oasis tasks 14.1-14.3, SHELL): File > Open
 # and drag and drop through the generic open path (format by content).
 target_sources(hefesto_shell_desktop PRIVATE

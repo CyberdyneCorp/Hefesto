@@ -98,11 +98,17 @@ struct LvsJob {
   RunOptions options;
   /// Called on the worker thread for each pair ("Execution model").
   std::function<void(const std::string&)> on_progress;
+  /// The layout cells the run reads (Session::layout_cells); empty for two
+  /// netlist files.
+  std::vector<std::string> layout_cells;
 };
 
 /// Runs `job` on `tasks` and waits for it; records the result, the input
-/// stamps and the headless status in `session`. Thread use: the caller's
-/// thread blocks; run_lvs runs on a task of `tasks`.
+/// stamps, the layout cells and the headless status in `session`. Thread
+/// use: the caller's thread waits; run_lvs runs on a task of `tasks`. With
+/// a Session::host (desktop), the host sees the start, every pair's
+/// progress, a run_waiting() call about every wait_interval() while the
+/// caller waits, and the end (run_host.hpp).
 [[nodiscard]] diag::Outcome<LvsResult> run_job(platform::TaskExecutor& tasks, Session& session, LvsJob job,
                                                std::vector<Session::InputStamp> stamps);
 
