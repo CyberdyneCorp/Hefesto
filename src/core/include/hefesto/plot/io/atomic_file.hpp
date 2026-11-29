@@ -5,9 +5,12 @@
 // plot-output "Plot output safety and limits"; Q-MISC-53 fix, Q-MISC-55
 // compat; openspec/changes/m10-plot-route/design.md D5, D7, "Area
 // contracts" PLOTCMD). Every plot writer writes through an AtomicFile: a
-// temporary file `.<name>.hefesto-tmp-<pid>-<n>` in the target directory,
-// renamed onto the target by commit() and removed by the destructor when
-// the plot is interrupted or fails.
+// temporary file `.<name>.hefesto-tmp-<tag>-<n>` in the target directory
+// (<tag>: a random per-process tag standing for the process id, which the
+// core cannot read; <n>: a counter), created exclusively, renamed onto the
+// target by commit() and removed by the destructor when the plot is
+// interrupted or fails, so an existing file of the target name is never
+// left half written.
 //
 // Owner: PLOTCMD.
 
@@ -24,6 +27,7 @@ namespace hefesto::plot {
 class AtomicFile {
  public:
   AtomicFile() = default;
+  /// Opens (truncating) `temporary` for writing; commit() renames it onto `target`.
   AtomicFile(std::filesystem::path target, std::filesystem::path temporary);
   AtomicFile(AtomicFile&& other) noexcept;
   AtomicFile& operator=(AtomicFile&& other) noexcept;
@@ -35,7 +39,9 @@ class AtomicFile {
   /// The stream the writer writes to.
   [[nodiscard]] std::ostream& stream() noexcept { return out_; }
   [[nodiscard]] const std::filesystem::path& target() const noexcept { return target_; }
-  /// Flushes, syncs and renames the temporary file onto the target.
+  /// Flushes and closes the stream and renames the temporary file onto the
+  /// target. A stream in a failed state (a write error) or a failed rename
+  /// reports PLOT-IO-001 and removes the temporary file.
   [[nodiscard]] diag::Status commit();
 
  private:
@@ -47,7 +53,8 @@ class AtomicFile {
   bool committed_ = false;
 };
 
-/// Opens a temporary file next to `target`.
+/// Creates the temporary file next to `target`; PLOT-IO-001 when it cannot
+/// be created (no such directory, no permission).
 [[nodiscard]] diag::Outcome<AtomicFile> open_atomic(const std::filesystem::path& target);
 
 /// `path` with `ext` (e.g. ".ps") appended when it has no extension:

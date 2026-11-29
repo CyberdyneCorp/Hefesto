@@ -9,3 +9,4 @@
 // and describe the codes in its PLOTCMD section.
 //
 // Owner: PLOTCMD (openspec/changes/m10-plot-route/design.md D3).
+HEFESTO_PLOT_CODE("PLOT-IO-001", error, "A plot output file cannot be created, written or renamed onto its target name (Q-MISC-53); the temporary file is removed and an existing file of that name is unchanged.")
