@@ -9,9 +9,11 @@
 //     int from 2 GiB);
 //   - the forced downsampling stops at 2^15 (Magic shifts past the width of
 //     an int) and a plot that still does not fit is refused;
-//   - a strip always advances by at least one output row (Magic loops
-//     forever when the antialiasing halo is larger than the strip memory
-//     allows, because its row count becomes negative);
+//   - a strip always advances by at least one output row and one unit, so
+//     it holds at least 2 * scale_over_2 + 1 rows (Magic loops forever when
+//     the antialiasing halo is larger than the strip memory allows, because
+//     its row count becomes negative), and may exceed pnmmaxmem by that
+//     halo;
 // and the image is at most 65 535 pixels on a side.
 //
 // Ported from Magic VLSI 8.3.694 plot/plotPNM.c (PlotPNM), Copyright (C)
@@ -80,6 +82,15 @@ void choose_strip(Plan& plan, std::int64_t maxmem_kb, std::int64_t bb_height) no
   // makes it loop forever (Q-MISC-49): every strip advances one row.
   plan.y_pixels = std::max<std::int64_t>(plan.y_pixels, 1);
   if (static_cast<float>(plan.y_pixels) * scale != static_cast<float>(plan.tile_ydelta)) {
+    plan.tile_ydelta = truncate(scale * static_cast<float>(plan.y_pixels));
+    plan.tile_ysize = plan.tile_ydelta + halo;
+  }
+  // A strip of at least 2 * scale_over_2 + 1 rows (Q-MISC-49): below one
+  // unit per output row (scale < 1) the step is raised to the fewest output
+  // rows that cover one unit. The image-size check bounds scale from below
+  // (scale >= 1 / 65535), so this loop is short.
+  while (plan.tile_ydelta < 1) {
+    ++plan.y_pixels;
     plan.tile_ydelta = truncate(scale * static_cast<float>(plan.y_pixels));
     plan.tile_ysize = plan.tile_ydelta + halo;
   }

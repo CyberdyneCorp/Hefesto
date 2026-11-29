@@ -290,3 +290,14 @@ Task 1.3 checked every `(Magic ref: …)` trace of `plot-output`, `router-maze` 
 | `router-maze-iroute` | Route timeout (ADDED) | irCommand.c:1683-1696, signals.c:145-198 | irouter/irCommand.c:1664-1678 (the `-timeout` option), :1695, :1721-1725 (`leaveClean`, which leaves the timer armed), utils/signals.c:124-199 |
 
 The other ADDED requirements of the three capabilities carry Hefesto-decision traces only. The `Evidence:` lines of the open-questions entries were not re-checked.
+
+### Round 2 rows (PNM-IROUTE)
+
+Raised 2026-11-29 by the round 2 PNM and IROUTE workstream; each is implemented as recommended and waits for the user's confirmation.
+
+| ID | Question | Kind | Recommendation | Status |
+|---|---|---|---|---|
+| Q-MISC-105 | `plot pnm` with no plot section ends Magic with SIGSEGV (MISC-PLOT-11, exit 139) | **fix** | Print the warning and plot with the `default` colours, in both modes; MISC-PLOT-11 becomes a documented deviation. | proposed 2026-11-29 |
+| Q-MISC-106 | PNM antialiasing reads outside the strip buffer | **fix** | A read outside the buffer gives the background; reads inside it stay Magic's. | proposed 2026-11-29 |
+| Q-MISC-107 | PNM interrupt is tested once per strip | **fix** | Also test the cancel token before each output row; same message and cleanup. | proposed 2026-11-29 |
+| Q-LEGACY-120 | `iroute` integer parameters outside the int range wrap (`atoi`) | **fix** | Refuse the value with the parameter's own error; the parameter keeps its value. | proposed 2026-11-29 |

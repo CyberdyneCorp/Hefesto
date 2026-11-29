@@ -214,17 +214,21 @@ struct Render {
 
 }  // namespace
 
-void render_strip(const Raster& raster, const Plan& plan, const Kernel& kernel, std::int64_t im_yoffset,
-                  std::ostream& out) {
+bool render_strip(const Raster& raster, const Plan& plan, const Kernel& kernel, std::int64_t im_yoffset,
+                  const std::atomic<bool>* cancel, std::ostream& out) {
   Render render{raster, plan, kernel, lanczos_table(), {}, {}};
   render.temp.assign(static_cast<std::size_t>(6 * plan.ds_over_2), 0.0F);
   render.line.assign(static_cast<std::size_t>(3 * plan.im_x), 0);
   const std::int64_t rows = std::min(plan.y_pixels, im_yoffset + 1);
   for (std::int64_t j = 0; j < rows; ++j) {
+    if (cancel != nullptr && cancel->load(std::memory_order_relaxed)) {
+      return false;
+    }
     render.row(j);
     out.write(reinterpret_cast<const char*>(render.line.data()),  // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast)
               static_cast<std::streamsize>(render.line.size()));
   }
+  return true;
 }
 
 }  // namespace hefesto::plot::pnm_detail

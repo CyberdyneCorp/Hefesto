@@ -211,7 +211,11 @@ PnmInfo Writer::strips(const Plan& plan, const db::Rect& bb, std::ostream& out) 
       return info;
     }
     (void)paint_strip(raster, plane_rect(x0, bottom, x1, top));
-    pnm_detail::render_strip(raster, plan, kernel, im_yoffset, out);
+    if (!pnm_detail::render_strip(raster, plan, kernel, im_yoffset, context_.cancel, out)) {
+      say(kInterrupted, " *** interrupted ***");
+      info.interrupted = true;
+      return info;
+    }
     im_yoffset -= plan.y_pixels;
     top -= plan.tile_ydelta;
   }

@@ -135,7 +135,9 @@ TEST_CASE("the plot stubs answer CORE-NOTIMPL-010 or their documented values", "
   std::ostringstream out;
   const plot::PlotTech plot_tech;
   CHECK(is_not_implemented(plot::write_postscript(plot::Region{}, plot_tech, params, plot::PlotContext{}, out)));
-  CHECK(is_not_implemented(plot::write_pnm(plot::Region{}, plot_tech, params, plot::PlotContext{}, 1000, out)));
+  // write_pnm landed in round 2 (tests/unit/plot/pnm/): no cell, no technology.
+  const auto pnm = plot::write_pnm(plot::Region{}, plot_tech, params, plot::PlotContext{}, 1000, out);
+  CHECK((!pnm.ok() && pnm.error().code == "PLOT-PNM-010"));
   CHECK(out.str().empty());
 }
 

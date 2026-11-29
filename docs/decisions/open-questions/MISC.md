@@ -384,6 +384,33 @@ Magic reference: `RTimothyEdwards/magic` @ `fc5daa9e`.
 - Options: (a) always the `7bit` class of the technology's style type, computed at technology load (`.`, then the technology's directory, then the bundled `mos.7bit.dstyle` and `mos.7bit.std.cmap`) | (b) the session's display style set, recomputed when it changes
 - Recommendation: (a). The `Technology` is read before any display style set is installed and is shared by sessions; (a) gives the colours of the captured headless Magic on every platform and display, as plot-output's byte-identity needs. This is what round 0 implements and what plot-output "Platform mechanism of plot output" states; not cited from the spec while pending.
 
+### Q-MISC-105: `plot pnm` with no plot section ends Magic with SIGSEGV
+- Kind: bug
+- Status: proposed 2026-11-29 (raised by the M10 plot/route round 2 PNM workstream; implemented as the fix in both modes under X-2 tier 1, pending user confirmation)
+- Magic behavior: with a technology that has no `plot` section, `PlotPNM` prints "Warning:  No plot section in techfile, using defaults.", runs `PlotPNMTechInit` and `PlotPNMTechFinal` and continues; the MISC-PLOT-11 capture (Magic 8.3.694 @ fc5daa9e, `-dnull`) ended in SIGSEGV, exit status 139, and its buffered console output was lost.
+- Evidence: plot/plotPNM.c:614-619, :1083-1110, :1300-1334; tests/golden/MISC/cases/MISC-PLOT-11/expected/exit.txt
+- Options: replicate (not possible: a crash) | fix (print the warning and plot with the `default` colours of the 7bit display class)
+- Recommendation: fix in both modes (X-2 tier 1): the warning (`PLOT-PNM-001`) and the image with the colours a `style pnm` with only `default` gives. MISC-PLOT-11 becomes a documented deviation (exit status, the lost stdout, the written `x.pnm`).
+- Resolution: proposed — fix in both modes as recommended; implemented in `plot/pnm/pnm.cpp` (`write_pnm`, no-section path), regression test "regression: plot pnm with no plot section warns and plots the default colours" (`tests/unit/plot/pnm/pnm_test.cpp`, both modes).
+
+### Q-MISC-106: PNM antialiasing reads outside the strip
+- Kind: bug
+- Status: proposed 2026-11-29 (raised by the M10 plot/route round 2 PNM workstream; implemented as the fix in both modes under X-2 tier 1, pending user confirmation)
+- Magic behavior: `pnmRenderRegion` reads `rtile + (x + dx) + (y + dy) * ds_xsize` with no lower bound: near the bottom and left edges of a strip, and in a strip whose downsampled height is 0 (very small `pnmmaxmem`), the kernel reads before or after the `rtile` buffer (undefined behaviour). Reads past the end of a row inside the buffer wrap to the next row.
+- Evidence: plot/plotPNM.c:213-260, :729-733
+- Options: replicate (not possible: undefined) | fix (a read outside the buffer gives the background colour)
+- Recommendation: fix in both modes: reads outside the buffer give the background; reads inside it, even across a row end, are Magic's, so every image Magic computes without undefined reads is unchanged.
+- Resolution: proposed — fix in both modes as recommended (`pnm_detail::Raster::at`).
+
+### Q-MISC-107: PNM interrupt is tested once per strip
+- Kind: quirk
+- Status: proposed 2026-11-29 (raised by the M10 plot/route round 2 PNM workstream; implemented per the standing rule, pending user confirmation)
+- Magic behavior: `PlotPNM` tests `SigInterruptPending` once per strip, before painting it. A strip of a wide antialiasing kernel (large `scale_over_2` with little downsampling) can take minutes, during which an interrupt is not honoured.
+- Evidence: plot/plotPNM.c:842-870, :213-262
+- Options: replicate | fix (also test the cancel token before each output row)
+- Recommendation: fix in both modes: the cancel token is also tested before each output row; the message (" *** interrupted ***") and the atomic-file cleanup are those of the strip check. Output of an uninterrupted plot is unchanged.
+- Resolution: proposed — fix in both modes as recommended (`pnm_detail::render_strip`).
+
 ## view-3d
 
 ### Q-MISC-70: 3D view clips subcell tiles in the wrong coordinate system

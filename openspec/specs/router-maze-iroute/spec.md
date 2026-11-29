@@ -106,7 +106,7 @@ The command SHALL support:
 - `iroute search [rate|width] [value]`: window rate and width (integers; printed `  %s=` then `%.0f `).
 - `iroute verbosity [n]`: n >= 0; prints `\t1 (Brief messages)` for 1, `\t%d (Lots of statistics)` for >= 2, nothing for 0. Default 1.
 - `iroute version`: prints `\tIrouter version 1.0`.
-- `iroute wizard [param [value]]` with params (in order) `bloom` (bloom delta cost, integer), `bloomLimit` (integer; 0 = none), `boundsIncrement` (non-negative integer or a prefix of `AUTOMATIC`), `estimate` (boolean), `expandEndpoints` (boolean), `penalty` (decimal; stored with 0.5 resolution, printed `%f`), `penetration` (max walk length; integer or `AUTOMATIC`), `window` (route window: non-negative window id, `COMMAND` = the command's window, or `.` = the current window). Each prints `  %s=` followed by the value.
+- `iroute wizard [param [value]]` with params (in order) `bloom` (bloom delta cost, integer), `bloomLimit` (integer; 0 = none), `boundsIncrement` (non-negative integer or a prefix of `AUTOMATIC`), `estimate` (boolean), `expandEndpoints` (boolean), `penalty` (decimal; stored with 0.5 resolution, printed `%f`; a value whose mantissa does not fit in 32 bits is rejected with `Penalty value out of range: %s`, capability `router-maze` "Maze search safety and limits", Q-LEGACY-47), `penetration` (max walk length; integer or `AUTOMATIC`), `window` (route window: non-negative window id, `COMMAND` = the command's window, or `.` = the window the command applies to: the one under the pointer, or a session's only layout window, as in a headless run; with neither, `Point to a layout window first!` and nothing changes). Each prints `  %s=` followed by the value; a setter that rejects its value without printing it (`boundsIncrement`, `penetration`, `window`) leaves `  %s=` followed by an empty value.
 
 Compatibility: behavioral
 (Magic ref: irouter/irCommand.c:530-780, irouter/irCommand.c:1756-1856, irouter/irCommand.c:2135-2331)
@@ -114,6 +114,16 @@ Compatibility: behavioral
 #### Scenario: Penalty resolution
 - **WHEN** `iroute wizard penalty 1.3` is executed
 - **THEN** `  penalty=1.000000` is printed (1.3 × 2 truncated to 2, divided by 2)
+
+#### Scenario: Penalty out of range
+- **GIVEN** the default penalty 1024
+- **WHEN** `iroute wizard penalty 1e10` is executed, with `magic-compat` ON or OFF
+- **THEN** `Penalty value out of range: 1e10` is reported, `  penalty=1024.000000` is printed and the penalty is unchanged
+
+#### Scenario: Window dot in a headless session
+- **GIVEN** a headless session with one layout window, id 0
+- **WHEN** `iroute wizard window .` is executed
+- **THEN** `  window=0` is printed; with no layout window `Point to a layout window first!` is reported, `  window=` is printed and the setting is unchanged
 
 ### Requirement: Spacings subcommand
 `iroute spacings` SHALL: with no argument print, for each route type, `%s:  ` followed by `%s=%d ` for every type with spacing >= 0 and `SUBCELL=%d ` when set, then a blank line; with `CLEAR` set all spacings (including SUBCELL) to -1; with a route type print that type's line; with a route type and another type (or a prefix of `subcell`) print `\t%d` or `\tNIL`; with additional `type value` pairs set them, values being non-negative integers, `-1`, or prefixes of `n`, `nil`, `none`, `null` (all = NIL), echoing ` %s=%d` / ` %s=NIL`. Odd pair counts report `Type and value args don't pair evenly.`.
@@ -124,6 +134,11 @@ Compatibility: behavioral
 #### Scenario: Clear spacings
 - **WHEN** `iroute spacings CLEAR` then `iroute spacings metal1` are executed
 - **THEN** the second command prints `metal1:  ` with no spacing entries followed by a blank line
+
+#### Scenario: Spacing value in internal units
+- **GIVEN** `scalegrid 1 2` (one lambda is two internal units)
+- **WHEN** `iroute spacings metal2 metal1 3i` and then `iroute spacings metal2 metal1 3` are executed
+- **THEN** the first echoes ` metal1=3` and the second ` metal1=6`: values are read with the standard coordinate parser, so the `i` suffix that `saveParameters` writes with `magic-compat` OFF (Q-LEGACY-43) reads back in internal units
 
 ### Requirement: saveParameters file format
 `iroute saveParameters <file>` SHALL write a command script that restores all interactive-router parameters when sourced. With no file: `Must specify save file!`; with extra args: `Too many args on ':iroute saveParameter'`; unopenable: `Could not open file '%s' for writing.`. The file content is, exactly:

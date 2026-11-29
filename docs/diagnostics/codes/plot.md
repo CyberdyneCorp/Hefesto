@@ -80,7 +80,24 @@ requirements). None yet.
 ## PNM
 
 Codes of the PNM writer (`plot/pnm/`; "PNM rasterisation and file format",
-"Platform mechanism of plot output"). None yet.
+"Platform mechanism of plot output", the PNM points of "Plot output safety
+and limits"). The texts are Magic's (`plot/plotPNM.c`) except the three
+limits of Q-MISC-49, which are Hefesto's. The info codes are Magic's
+TxPrintf lines (standard output); the `<n>% done` progress lines go through
+the writer's progress callback. With an error code nothing is written.
+
+| Code | Messages |
+|---|---|
+| `PLOT-PNM-001` | `Warning:  No plot section in techfile, using defaults.` (Magic then crashes, MISC-PLOT-11; Hefesto plots with the `default` colours in both settings, Q-MISC-105) |
+| `PLOT-PNM-002` | `PNM plot does not fit in pnmmaxmem (<n> KB) with at most 2^15 downsampling; nothing written.` (Hefesto, both settings; Q-MISC-49) |
+| `PLOT-PNM-003` | `PNM image would be <x> x <y> pixels; at most 65535 pixels on a side can be plotted.` (Hefesto, both settings; Q-MISC-49) |
+| `PLOT-PNM-004` | `PNM module given negative pixel width; cannot plot` |
+| `PLOT-PNM-005` | `PNM module initialization had failed; cannot plot` |
+| `PLOT-PNM-006` | `Empty region, no plot` |
+| `PLOT-PNM-007` | `<k>X downsampling forced by memory size requirements.`, `Current: <n> KB; Required for non-downsampled image: <m> KB` (Magic's formula in 64-bit, Q-MISC-47), `Use "plot parameter pnmmaxmem" to increase allocation.` |
+| `PLOT-PNM-008` | `PNM image dimensions: <x> x <y>` |
+| `PLOT-PNM-009` | ` *** interrupted ***` (tested per strip, as Magic, and per output row, Q-MISC-107; the temporary file is removed, Q-MISC-53) |
+| `PLOT-PNM-010` | `plot pnm: no technology or no cell to plot` (internal: a caller passed no technology or no root cell) |
 
 ## EXPORT
 

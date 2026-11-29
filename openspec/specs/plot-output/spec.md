@@ -394,6 +394,11 @@ Compatibility: native
 - **WHEN** the user runs `plot pnm big 2000`
 - **THEN** the plot finishes, or reports that it does not fit and writes nothing, within the plot benchmark's time limit; it never loops without progress
 
+#### Scenario: Downsampling cap
+- **GIVEN** `plot parameters pnmdownsample 16`, or a region that would need more than 2^15 downsampling to fit in `pnmmaxmem`
+- **WHEN** the user runs `plot pnm out`, with `magic-compat` ON or OFF
+- **THEN** `PLOT-PNM-002` is reported and no file is written
+
 #### Scenario: Interrupted PNM plot keeps the old file
 - **GIVEN** a file `out.pnm` from an earlier plot
 - **WHEN** a new `plot pnm out 4000` is interrupted

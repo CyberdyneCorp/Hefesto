@@ -18,6 +18,7 @@
 #pragma once
 
 #include <array>
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -139,8 +140,10 @@ class Raster {
 };
 
 /// pnmRenderRegion: renders the first min(y_pixels, im_yoffset + 1) output
-/// rows of the strip and writes them to `out`.
-void render_strip(const Raster& raster, const Plan& plan, const Kernel& kernel, std::int64_t im_yoffset,
-                  std::ostream& out);
+/// rows of the strip and writes them to `out`. `cancel` is tested before
+/// each row (Magic tests its interrupt once per strip; a strip of a very
+/// wide antialiasing kernel can take long); false when it stopped there.
+[[nodiscard]] bool render_strip(const Raster& raster, const Plan& plan, const Kernel& kernel,
+                                std::int64_t im_yoffset, const std::atomic<bool>* cancel, std::ostream& out);
 
 }  // namespace hefesto::plot::pnm_detail
