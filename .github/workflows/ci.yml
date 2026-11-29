@@ -842,8 +842,9 @@ jobs:
           # (task 16.1): the previous big.ext is kept and no temporary file is left.
           if [ "$RUNNER_OS" = "Linux" ]; then
             test "$(sed -n 2p "$work/big.ext")" = "previous" || { echo "::error::the cancelled run rewrote big.ext"; exit 1; }
-            if ls -A "$work" | grep -q 'hefesto-tmp'; then
-              echo "::error::the cancelled run left a temporary .ext file"; ls -la "$work"; exit 1
+            leftover=$(find "$work" -maxdepth 1 -name '*hefesto-tmp*' -print)
+            if [ -n "$leftover" ]; then
+              echo "::error::the cancelled run left a temporary .ext file: $leftover"; exit 1
             fi
           fi
           test -s "$out/extract-enabled-$name.ppm" && test -s "$out/extract-disabled-$name.ppm"
