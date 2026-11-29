@@ -34,6 +34,8 @@ OUTPUTS = {
         ("mesh3d_tri.vert", "kMesh3dTriVertSpv"),
         ("mesh3d.frag", "kMesh3dFragSpv"),
         ("mesh3d_msaa.frag", "kMesh3dMsaaFragSpv"),
+        ("mesh3d_heat.vert", "kMesh3dHeatVertSpv"),
+        ("mesh3d_edge.vert", "kMesh3dEdgeVertSpv"),
     ),
 }
 

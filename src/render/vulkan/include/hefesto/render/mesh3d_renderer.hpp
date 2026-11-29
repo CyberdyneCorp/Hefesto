@@ -24,7 +24,11 @@
 // Round 6: on coplanar faces the later layer in stack order wins at every
 // pixel (a per-layer, slope-scaled depth bias, coplanar_bias, task 17.5), and an
 // optional net overlay (DrawParams::net_overlay, task 10.4) is drawn over
-// the mask geometry.
+// the mask geometry. Round 7 (phase 3, task 15.1, design D16): the
+// parasitic and field overlays' passes: a heat map of coloured prisms
+// (DrawParams::heat_prisms, heat_alpha, dim_base) and screen-space edges
+// (overlay_edges, edge_width_px), with project_to_window() for SHELL's 2D
+// value labels.
 //
 // Owner: SCAFFOLD (this header, M10 task 2.3, interface only); RENDER3D
 // implements it in src/render/vulkan/src/mesh3d_*.cpp (design D3, section 5):
@@ -134,6 +138,49 @@ struct OverlayFaces {
 };
 [[nodiscard]] OverlayFaces overlay_faces(std::span<const OverlayPrism> prisms);
 
+/// One prism of a heat map (task 15.1, design D16: a net, node or element
+/// coloured by its dataset value; view3d::overlay::ColoredPrism has the same
+/// fields plus its value). x, y, z_bottom and z_top as OverlayPrism (mesh
+/// units relative to DrawParams::overlay_origin, xy_scale applied as to the
+/// mesh; stack draw heights scaled by s_z and z-mirrored as the layers).
+/// `rgb`: its colour, display (sRGB-encoded) values. Corners in either
+/// order; z_top below z_bottom is swapped; a prism with a non-finite field
+/// is skipped.
+struct ColoredPrism {
+  float x0, y0, x1, y1;
+  float z_bottom, z_top;
+  std::array<std::uint8_t, 3> rgb;
+
+  friend bool operator==(const ColoredPrism&, const ColoredPrism&) = default;
+};
+
+/// One segment of the edge overlay (task 15.1: a resistance network edge,
+/// a coupling marker; view3d::overlay::OverlayEdge has the same fields plus
+/// its value and label). Endpoints in the units of ColoredPrism (x and y
+/// relative to DrawParams::overlay_origin, z a stack draw height). `rgb`:
+/// its colour, display values. An edge with a non-finite field is skipped;
+/// a zero-length edge (or one seen end on) is drawn as a square dot of the
+/// line width.
+struct OverlayEdge {
+  float x0, y0, z0, x1, y1, z1;
+  std::array<std::uint8_t, 3> rgb;
+
+  friend bool operator==(const OverlayEdge&, const OverlayEdge&) = default;
+};
+
+/// The crafted-input limits of the heat and edge overlays (the standing
+/// rule of 2026-11-25): the first kMaxHeatPrisms prisms and kMaxOverlayEdges
+/// edges are drawn, the rest dropped (VulkanMesh3dRenderer::heat_truncated,
+/// edges_truncated). 2^20 each: 28 MiB of instance data apiece.
+inline constexpr std::size_t kMaxHeatPrisms = std::size_t{1} << 20U;
+inline constexpr std::size_t kMaxOverlayEdges = std::size_t{1} << 20U;
+
+/// DrawParams::edge_width_px's default and range (a value outside is
+/// clamped; a non-finite one draws at the default).
+inline constexpr float kDefaultEdgeWidthPx = 2.0F;
+inline constexpr float kMinEdgeWidthPx = 0.5F;
+inline constexpr float kMaxEdgeWidthPx = 32.0F;
+
 /// Everything a frame needs besides the view state and the mesh.
 /// Layers past the end of `hidden` are visible, past the end of `alpha`
 /// opaque. A layer with alpha < 1 is drawn in the transparency pass (after
@@ -184,7 +231,58 @@ struct DrawParams {
   std::array<double, 2> overlay_origin{0.0, 0.0};
   /// The overlay's colour, display (sRGB-encoded) values 0..1.
   std::array<float, 3> overlay_color = kOverlayColor;
+  /// The heat map (task 15.1, design D16; view3d::overlay::ColoredPrism):
+  /// whole prisms (top, bottom and four sides, back faces culled), each in
+  /// its own colour with board shading per face, drawn after the opaque
+  /// layers with the depth test, as one more layer of the coplanar rule: on
+  /// a face coplanar with a mesh face the heat prism wins at every pixel
+  /// (its depth bias is one ordinal past the last drawn layer's). At
+  /// heat_alpha 1 opaque with depth writes (in the colour and the depth
+  /// image), drawn before the ghosted layers; below 1 blended in the order
+  /// given, without depth writes, after them. Clipped by `section_plane`;
+  /// no pick id (a click picks the mesh geometry under the prism, the
+  /// net's own). Relative to `overlay_origin`. Empty (the default): nothing
+  /// drawn and no heat pipeline created. Kept by the caller for the draw.
+  std::span<const ColoredPrism> heat_prisms;
+  /// The heat map's opacity, 0..1 (the reliability overlays' 0-100 %
+  /// opacity); 0 draws no heat map; a non-finite value draws at 1.
+  float heat_alpha = 1.0F;
+  /// Draws the mesh dimmed, as the highlight dimming does (the layers'
+  /// colours times 0.35; the substrate slab is never dimmed), so a heat map
+  /// reads over it. With a `highlight` the highlighted geometry stays lit.
+  bool dim_base = false;
+  /// The edge overlay (task 15.1; view3d::overlay::OverlayEdge):
+  /// segments of `edge_width_px` pixels on the screen (square caps), each
+  /// in its own colour, unshaded, drawn last in the colour pass on top of
+  /// everything (no depth test, no depth write; as the net overlay, so a
+  /// resistance network under upper metal stays readable in the top view),
+  /// clipped by `section_plane`, no pick id, multisampled at level >= 1.
+  /// Value labels are SHELL's, in 2D, placed with project_to_window().
+  /// Relative to `overlay_origin`. Empty: nothing drawn, no edge pipeline.
+  std::span<const OverlayEdge> overlay_edges;
+  float edge_width_px = kDefaultEdgeWidthPx;
 };
+
+/// A point of the frame in window pixels: x from the left and y from the
+/// top, (0, 0) the top-left corner of the top-left pixel; `depth` the
+/// Vulkan depth (0 near, 1 far) before any depth bias.
+struct WindowPoint {
+  double x = 0.0;
+  double y = 0.0;
+  double depth = 0.0;
+};
+
+/// Where the renderer draws the point (x, y, z) in a `width_px` x
+/// `height_px` frame of `view` with `params` (its projection, xy_scale and
+/// overlay_origin): x and y in the units of OverlayEdge (mesh units
+/// relative to params.overlay_origin), z a stack draw height (scaled by
+/// view.scale_z and z-mirrored as the layers). The same matrices as the
+/// frame, so SHELL places the overlay's 2D value labels with it. Nullopt
+/// for a non-positive size, a non-finite input or result, or a point behind
+/// the eye (perspective). Vulkan-free.
+[[nodiscard]] std::optional<WindowPoint> project_to_window(const view3d::ViewState& view, const DrawParams& params,
+                                                           int width_px, int height_px, double x, double y,
+                                                           double z);
 
 class Mesh3dRenderer {
  public:

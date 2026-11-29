@@ -685,6 +685,24 @@ Magic reference: `RTimothyEdwards/magic` @ `fc5daa9e`.
 - Resolution: compat (X-2 tier 2) — with `magic-compat` ON the generation errors of a 3D mask-layer build (a full build or an incremental rebuild) are reported once per build to the console, with the generator's messages, and are not added as feedback; with it OFF they are not reported (as built in round 5). Magic adds them as feedback on every redraw. CORE implements the ON report in round 6 (view-3d "Rendered geometry", scenarios "Mask generation errors reported once per build with magic-compat ON" and "Mask generation errors not reported with magic-compat OFF"). Approved 2026-11-26.
 - As built (round 6 review fix of PR #133): an incremental rebuild reports the errors of the areas it regenerates (scenario "Mask generation errors of an incremental rebuild reported with magic-compat ON"); the same message from the pieces of one regenerated area counts once (items C2, C3 below, approved 2026-11-27); hefesto-cli's 3D face log (HEFESTO_GL_CAPTURE) reports through the dispatcher, as the desktop tab does.
 
+### Q-MISC-94: the capacitance heat map colours each net by ground plus coupling capacitance
+- Kind: native-choice
+- Status: proposed 2026-11-29 (round 7 CORE; implemented with the recommended option, awaiting the user)
+- Magic behavior: none; Magic has no 3D overlays. The spec says "each net coloured by its total capacitance from the .ext data" without saying whether coupling capacitors count.
+- Evidence: `src/core/include/hefesto/view3d/overlay/capacitance.hpp` (`total_capacitance`), `tests/unit/view3d/overlay/capacitance_test.cpp`
+- Options: total (node capacitance to ground, `FlatNode::raw_cap`, plus every coupling capacitor the net is a terminal of, in fF, unrecomputed) | ground only
+- Recommendation: total; it is what "total capacitance" of a net means for delay and what a designer looks for. Same in both magic-compat modes (native).
+- Resolution: pending the user (implemented as "total").
+
+### Q-MISC-95: resistance-network edges and coupling markers are drawn on top of the mesh
+- Kind: native-choice
+- Status: proposed 2026-11-29 (round 7 RENDER; implemented with the recommended option, awaiting the user)
+- Magic behavior: none; Magic has no 3D overlays.
+- Evidence: `src/render/vulkan/src/mesh3d_overlay_passes.cpp` (edge pass, no depth test or write); test `tests/unit/render/mesh3d_renderer_test.cpp` "Resistance network edges with values"
+- Options: on top (no depth test, like the round-6 net overlay) | depth-tested against the mesh
+- Recommendation: on top; a network under upper metal stays readable in the top view and lines up with the 2D value labels. Same in both magic-compat modes (native).
+- Resolution: pending the user (implemented as "on top").
+
 ### Round-2 decisions without a Q row (approved 2026-11-21)
 
 Native or Hefesto-side questions from M10 round 1 that no Magic quirk entry covers; recorded here with the entries they touch. Each is listed in `docs/decisions/m10-3d-decision-table.md` "Round 2 decisions".
@@ -834,6 +852,34 @@ Items of the round-6 review fix pass (PR #133). C1 falls under the standing user
 - **C5: ownership exceptions of PR #133 (round 6).**
   - Status: approved 2026-11-27 (user sign-off).
   - Resolution: signed off as listed in PR #133's body: the integration commit aaa82ec6's shell changes, RENDER's edit to `perf.yml`, and the fix pass's edits to `src/cli/app.cpp` and `src/render/vulkan/CMakeLists.txt`.
+
+### Round-7 decisions without a Q row (approved 2026-11-28)
+
+Resource limits of the phase-3 overlays (hefesto-3d-visualization "Parasitic and field overlays", scenario "Overlay input caps"; design D16). They fall under the standing user rule of 2026-11-25 (new crafted-input resource limits in both modes are approved with the recommended value) and add no Q row. Each applies in both magic-compat modes; when a cap cuts an overlay, the legend or the overlay notice says so. CORE implements them in round 7. Phase 3 itself was started on 2026-11-28 at the user's request (note in `docs/decisions/m10-3d-decision-table.md` "Round 7 (phase 3, round 1)"); that note approves nothing else.
+
+- **E1: `.ext` files read for overlays.**
+  - Status: approved 2026-11-28 (standing crafted-input rule of 2026-11-25).
+  - Resolution: in both modes — the overlay reader reuses the `extflat::ReadLimits` defaults (1 GiB per `.ext` file, 16 MiB per logical line, and the other `ReadLimits` caps: 2^20 files, depth 1000, 2^22 instances, 2^24 flat names, 2^24 connections, port index 2^20); a cap reached fails the overlay load with a notice and the 3D view keeps drawing.
+- **E2: `.res.ext` (extresist output) read for overlays.**
+  - Status: approved 2026-11-28 (standing crafted-input rule of 2026-11-25).
+  - Resolution: in both modes — at most 1 GiB per file, 16 MiB per line and 2^22 (4,194,304) records; a cap reached fails the overlay load with a notice and the 3D view keeps drawing.
+  - Amendment 2026-11-29 (round-7 review fix, same standing rule, recommended values): the file cap is 256 MiB, and the records and tokens (at most 2^25, 33,554,432) are counted on the file's text before extflat tokenizes it, since the reader keeps every record in memory and a 1 GiB file of short lines took tens of GB before the record count could be checked. A proper record cap in `extflat::ReadLimits` is an open item for EXTFLAT once M7 PR #143 has merged.
+- **E3: values per overlay dataset.**
+  - Status: approved 2026-11-28 (standing crafted-input rule of 2026-11-25).
+  - Resolution: in both modes — a dataset holds at most 2^22 (4,194,304) values; further values are dropped with a notice.
+- **E4: drawn overlay items per scene.**
+  - Status: approved 2026-11-28 (standing crafted-input rule of 2026-11-25).
+  - Resolution: in both modes — at most 2^20 (1,048,576) coloured prisms and 2^20 edges plus coupling markers per scene, and at most 2^24 tile visits for the per-net geometry search; the overlay is cut with a status note.
+- **E5: legend ticks.**
+  - Status: approved 2026-11-28 (standing crafted-input rule of 2026-11-25).
+  - Resolution: in both modes — the legend's tick count is clamped to 2..11.
+- **E6: renderer overlay instances (round 7 RENDER).**
+  - Status: approved 2026-11-28 (standing crafted-input rule of 2026-11-25).
+  - Resolution: in both modes — the renderer draws at most 2^20 heat prisms (`render::kMaxHeatPrisms`) and 2^20 overlay edges (`render::kMaxOverlayEdges`) per frame, the same values as E4; overflow is reported by `heat_truncated()` / `edges_truncated()`.
+- **E7: edge value labels per frame (round 7 SHELL).**
+  - Status: approved 2026-11-28 (standing crafted-input rule of 2026-11-25).
+  - Resolution: in both modes — at most 256 resistance-network value labels are placed per frame (`kMaxEdgeLabels`), largest |value| first; every edge is still drawn.
+  - Amendment 2026-11-29 (round-7 review fix, same standing rule, recommended value): only the 1,024 edges of largest |value| (`kMaxEdgeLabelCandidates`) are measured and projected per repaint, so the per-frame work is bounded too; no label is drawn at 0 % opacity.
 
 ## Scope
 
