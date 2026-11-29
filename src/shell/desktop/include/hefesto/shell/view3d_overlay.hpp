@@ -204,6 +204,17 @@ struct LegendView {
 /// The ramp's colour at `t` (0..1), linear between the sorted stops of a
 /// legend_view (the painted ramp is drawn as slices of it); black without stops.
 [[nodiscard]] std::array<float, 3> ramp_color(std::span<const LegendStopView> stops, float t) noexcept;
+/// A tick label's box under the ramp, in pixels: its left edge and width.
+struct TickLabelBox {
+  float left = 0.0F;
+  float width = 0.0F;
+};
+/// The gap kept between two drawn tick labels.
+inline constexpr float kTickLabelGap = 6.0F;
+/// Which tick labels to draw (one flag per box, boxes in ramp order): the
+/// first and the last always; a middle one only when it keeps kTickLabelGap
+/// from the label drawn before it and from the last label.
+[[nodiscard]] std::vector<bool> visible_tick_labels(std::span<const TickLabelBox> boxes);
 
 // --- edge labels ------------------------------------------------------------------
 

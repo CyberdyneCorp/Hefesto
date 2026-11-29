@@ -2203,6 +2203,24 @@ TEST_CASE("Resistance network edges with values: labels placed only where they f
   CHECK(place_edge_labels(many, LabelArea{0.0F, 0.0F, 1.0e5F, 10.0F}).size() == kMaxEdgeLabels);
 }
 
+// Regression (round 7 CI capture): the legend drew every tick label of a
+// five-tick legend, so "0.291 fF", "0.335 fF", ... ran into each other.
+TEST_CASE("Overlay legend shows units and range: tick labels that would overlap are not drawn",
+          "[cap:hefesto-3d-visualization][req:Parasitic and field overlays]") {
+  // Five 50 px labels on a 130 px ramp (the capture's case): only the ends fit.
+  const std::vector<TickLabelBox> crowded{{0.0F, 50.0F}, {20.0F, 50.0F}, {40.0F, 50.0F}, {60.0F, 50.0F},
+                                          {80.0F, 50.0F}};
+  CHECK(visible_tick_labels(crowded) == std::vector<bool>{true, false, false, false, true});
+  // Room for the middle one: kept, with kTickLabelGap on both sides.
+  const std::vector<TickLabelBox> roomy{{0.0F, 40.0F}, {100.0F, 40.0F}, {200.0F, 40.0F}};
+  CHECK(visible_tick_labels(roomy) == std::vector<bool>{true, true, true});
+  // A middle label kept blocks the next one that runs into it.
+  const std::vector<TickLabelBox> run{{0.0F, 20.0F}, {30.0F, 40.0F}, {60.0F, 40.0F}, {140.0F, 20.0F}};
+  CHECK(visible_tick_labels(run) == std::vector<bool>{true, true, false, true});
+  CHECK(visible_tick_labels({}).empty());
+  CHECK(visible_tick_labels(std::vector<TickLabelBox>{{0.0F, 10.0F}}) == std::vector<bool>{true});
+}
+
 TEST_CASE("the overlay loader keeps only the latest submission's result",
           "[cap:hefesto-3d-visualization][req:Parasitic and field overlays]") {
   std::mutex m;

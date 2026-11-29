@@ -263,6 +263,23 @@ LegendView legend_view(const view3d::overlay::Legend& legend, const std::string&
 }
 
 
+std::vector<bool> visible_tick_labels(std::span<const TickLabelBox> boxes) {
+  std::vector<bool> shown(boxes.size(), false);
+  if (boxes.empty()) return shown;
+  shown.front() = true;
+  shown.back() = true;
+  const float last_left = boxes.back().left;
+  float drawn_right = boxes.front().left + boxes.front().width;
+  for (std::size_t i = 1; i + 1 < boxes.size(); ++i) {
+    const TickLabelBox& b = boxes[i];
+    if (b.left >= drawn_right + kTickLabelGap && b.left + b.width + kTickLabelGap <= last_left) {
+      shown[i] = true;
+      drawn_right = b.left + b.width;
+    }
+  }
+  return shown;
+}
+
 std::vector<std::size_t> place_edge_labels(std::span<const EdgeLabelCandidate> candidates, const LabelArea& area) {
   std::vector<std::size_t> order(candidates.size());
   std::iota(order.begin(), order.end(), std::size_t{0});

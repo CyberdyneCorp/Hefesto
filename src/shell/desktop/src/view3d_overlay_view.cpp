@@ -291,16 +291,19 @@ void View3dOverlayView::paint_legend(ui::Painter& p, float w, float h) {
     const float u = (static_cast<float>(i) + 0.5F) / static_cast<float>(kRampSlices);
     p.fill(x0 + slice * static_cast<float>(i), ry, slice + 0.5F, rh, 0.0F, rgb_of(ramp_color(v.stops, u)));
   }
-  // Ticks under the ramp: the first left-aligned, the last right-aligned.
-  for (std::size_t i = 0; i < v.ticks.size(); ++i) {
-    const LegendTickView& tick = v.ticks[i];
+  // Ticks under the ramp: the first left-aligned, the last right-aligned;
+  // a middle label only where it does not run into its neighbours.
+  std::vector<TickLabelBox> boxes;
+  boxes.reserve(v.ticks.size());
+  for (const LegendTickView& tick : v.ticks) {
     const float x = x0 + tick.t * (x1 - x0);
     p.line(x, ry + rh, x, ry + rh + 3.0F, 1.0F, t.text_tertiary);
     const float tw = p.text_width(TextRole::mono_small, tick.label);
-    const float tx = std::clamp(x - tw / 2.0F, x0, x1 - tw);
-    if (i == 0 || i + 1 == v.ticks.size() || v.ticks.size() <= 5) {
-      p.text(TextRole::mono_small, tx, ry + rh + 4.0F, tick.label, t.text_tertiary);
-    }
+    boxes.push_back(TickLabelBox{std::clamp(x - tw / 2.0F, x0, std::max(x0, x1 - tw)), tw});
+  }
+  const std::vector<bool> shown = visible_tick_labels(boxes);
+  for (std::size_t i = 0; i < boxes.size(); ++i) {
+    if (shown[i]) p.text(TextRole::mono_small, boxes[i].left, ry + rh + 4.0F, v.ticks[i].label, t.text_tertiary);
   }
   p.text(TextRole::mono_small, x0, 66.0F, v.range_text, t.text_primary);
   if (!v.notice.empty()) {
