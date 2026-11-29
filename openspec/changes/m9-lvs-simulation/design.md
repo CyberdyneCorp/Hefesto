@@ -881,6 +881,15 @@ Branch `m9-round3-sim`. Team: neither LVS team (the simulation specs come from n
 - Determinism: tests run 1 against `min(4, physical_cores − 1)` (at least 2) workers with a fake engine whose results depend only on the deck and the load's seed; the real-engine leg (the worker reuse sequence) is SIMD's 50-job test and `ngspice.yml`.
 - Not in this round: the `sim sweep|doe|runset|corners|mc` options (task 14.1; the library API is tested), SIMMEAS (15.4), the SIMADV golden cases, iPadOS (M14).
 
+### As landed (DECIDE, M9 R4)
+
+Branch `m9-round4-decide`, LVS spec team (Q-LVS-30; it read netgen behaviour through pinned raw web fetches at `93dcda14`, nothing saved; no xschem source). Records and spec text only; no file under `src/`, `tests/unit/lvs/`, `tests/golden/LVS/` or `tools/golden/` changed.
+- **Spec text of the 2026-11-28 decisions** (`docs/decisions/m9-decision-table.md` "Round 4 spec changes (2026-11-28)"; 34 scenarios under existing headings, so `[req:]` tags stay valid): R3-7 rows a–k, R3-10 a–g (e as the NG-SET-13 decision deviation under Q-LVS-16), R3-11 and the R3-9 confirmations.
+- **Row a outcome.** No capture shows duplicated report lines: netgen's property checks during verification print nothing, and NG-PROP-01 prints its property error once after several verifications. The specs therefore state netgen's behaviour: a pair that failed its property check is checked again at each verification (`lvs-comparison-algorithm` "Match verification", `lvs-property-matching` "When properties are checked"). LVSCORE drops Hefesto's "failed pair not re-checked" choice.
+- **Row d value.** `(<flag>)` is `0` with `tied together` and `1` with `no connects` (netgen's no-connect flag value at the spec pin). No committed capture prints the line; a later NG-PROP case should confirm it.
+- **Code changes these texts imply** (for the LVS implementation team, from the specs): the parallel-merge group markers and the series-merge marking (only the second device's first record; a recordless device brings `{_tag=+}`; the balancing `)`); zero-valued removal with two port nets and for current sources; the type-mismatch line and the network dump; the within-tolerance sort key; `vsrc`/`isrc`/`vcvs`, the `<kind>` words (`an inductor`) on stderr, the include message; the `M` model order `W L M` and the single `value` property of `r` and `c`; placeholder properties from call keys and the `subcircuit` class report; the setup-file texts of R3-10 a–d and f (several already follow the captures); `LVS-CMD-008` stays the headless and core answer to a second `lvs`, and the GUI replace-with-confirmation and the `LVS stale` hook belong to LVSFLOW/SHELL.
+- **New for the user (not approved):** R4-1 `-current`, R4-2 `readnet`/`readlib`/`writenet` during setup, R4-3 the printed form of `cells`, R4-4 the circuit-2 asymmetry of zero-valued removal between two ports.
+
 ## Risks / Trade-offs
 
 - **R1. M7 and M8 slip.** Mitigation: R1–R3 need neither (D1), and their sources are SPICE files and decks. The layout and schematic sources come last.

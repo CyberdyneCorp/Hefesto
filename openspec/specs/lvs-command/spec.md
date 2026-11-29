@@ -142,13 +142,32 @@ LVS SHALL run entirely inside the Hefesto core:
 
 It SHALL run on a background worker (capability `hefesto-architecture`, Requirement "Concurrency model"), so the GUI stays responsive. The layout database SHALL be read-only while extraction for LVS is in progress. Progress SHALL be reported per compared pair as `<k>/<n> <cell1> vs <cell2>`. Cancellation SHALL be supported (capability `lvs-comparison-algorithm`).
 
-Only one LVS run at a time is required per document. Starting another SHALL either queue it or replace the current run, with the user's confirmation.
+Only one LVS run at a time SHALL be in progress per document (R3-11):
+- **Headless tool and core command API.** An `lvs` on a document whose run is still in progress SHALL be refused with `LVS-CMD-008` (`An LVS run is already in progress for this document.`). The refused command SHALL change nothing: the running comparison continues, and the session's result and headless status stay those of the running run.
+- **GUI.** Starting LVS from the GUI while a run is in progress SHALL ask the user to confirm replacing it. On confirmation the running run SHALL be cancelled (it ends `cancelled`) and the new run SHALL start through the GUI's non-blocking entry. When the user declines, nothing SHALL change.
+
+Runs are never queued.
 Compatibility: native
 (Hefesto decision: docs/decisions/product.md#P-5)
 
 #### Scenario: Responsive UI
 - **WHEN** a 50k-device LVS runs on iPad
 - **THEN** panning the layout SHALL remain interactive, and a progress indicator SHALL show the current pair
+
+#### Scenario: Second lvs refused headless
+- **GIVEN** an `lvs` run in progress on document `inv` through the core command API
+- **WHEN** a second `lvs` for `inv` is issued
+- **THEN** it SHALL fail with `LVS-CMD-008`, and the first run SHALL complete and set the result and the headless status
+
+#### Scenario: GUI replaces the run after confirmation
+- **GIVEN** an LVS run in progress on the active layout in the desktop GUI
+- **WHEN** the user starts LVS again and confirms the replacement
+- **THEN** the first run SHALL end `cancelled`, and the second SHALL start without blocking the GUI
+
+#### Scenario: GUI keeps the run when declined
+- **GIVEN** the same run in progress
+- **WHEN** the user starts LVS again and declines the replacement
+- **THEN** the first run SHALL continue, and no second run SHALL start
 
 ### Requirement: Result browser
 After a run, the GUI SHALL show the structured result (capability `lvs-reports`, Requirement "Result classification"):
@@ -209,7 +228,7 @@ On desktop, the top bar's LVS chip SHALL show the state of the last LVS run of t
 | error or cancelled | `LVS error` or `LVS cancelled` |
 | stale | `LVS stale` |
 
-The state SHALL become stale when the layout or either input netlist changes after the run. Activating the chip SHALL open the result browser (Requirement "Result browser").
+The state SHALL become stale when the layout or either input netlist changes after the run, whatever the run's result was; a layout edit sets it. A later run SHALL replace `LVS stale` with that run's state. A second `lvs` refused with `LVS-CMD-008` (Requirement "Execution model") SHALL NOT change the chip. Activating the chip SHALL open the result browser (Requirement "Result browser").
 
 Compatibility: native
 
@@ -219,3 +238,8 @@ Compatibility: native
 - **GIVEN** the chip shows `LVS match` for cell `inv`
 - **WHEN** the user paints metal1 in `inv`
 - **THEN** the chip SHALL show `LVS stale`
+
+#### Scenario: Edit after a mismatch, then a new run
+- **GIVEN** the chip shows `LVS mismatch (1)` for cell `inv`
+- **WHEN** the user deletes a box in `inv`, and then runs LVS again and it matches
+- **THEN** the chip SHALL show `LVS stale` after the edit and `LVS match` after the new run

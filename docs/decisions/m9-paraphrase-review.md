@@ -151,6 +151,14 @@ This session is on the LVS spec team (Q-LVS-30) and never edits `src/core/**/lvs
 
 OI-3 is applied and closed (user approval of 2026-11-27). OI-2 and OI-4 stay open as R3-7 rows b and d of `m9-decision-table.md`. Source consulted: the LVS spec-team session of branch `m9-round3-decide` fetched the pinned raw URLs of `base/netcmp.c`, `base/netgen.c`, `base/flatten.c` and `base/spice.c` at `93dcda14d36349d0b0ca63168d3cbbab20fe2ece`, asking only for observable behaviour (printed texts, which net survives, which records result). Nothing was cloned, downloaded or saved to disk. What it learned is recorded only as behaviour, in the specs and in R3-7.
 
+## Round 4 (2026-11-28)
+
+- **OI-2 closed.** The user approved R3-7 row b (option A) on 2026-11-28. `lvs-device-reduction` "Parallel combination" item 4 now states the `(` and `)` group markers a parallel merge adds, and "Series combination" the series markers, including the balancing `)` of a series merge, as behaviour (which record gains which marker, in which order), with scenarios.
+- **OI-4 closed for the spec text.** The user approved R3-7 row d (option A). `lvs-property-matching` "When properties are checked" now says `<flag>` is `0` with `tied together` and `1` with `no connects`. The value comes from the no-connect flag of netgen at the spec pin, read through a pinned raw web fetch; no committed NG-PROP capture prints the line, so a later capture case should confirm it.
+- New spec text of this round was written as behaviour, from the committed black-box captures where one exists; it names no netgen function, variable or source line.
+
+Source consulted: this LVS spec-team session (branch `m9-round4-decide`) fetched the pinned raw URLs of `base/netcmp.c`, `base/netgen.c`, `base/flatten.c`, `base/spice.c`, `base/objlist.h` and `tcltk/tclnetgen.c` at `93dcda14d36349d0b0ca63168d3cbbab20fe2ece`, asking only for observable behaviour. Nothing was cloned, downloaded or saved to disk. It never edits `src/core/**/lvs/**`, `src/core/include/hefesto/lvs/**`, `tests/unit/lvs/**`, `tools/golden/authoring/lvs_cases.py`, `tests/golden/LVS/**` or `src/shell/**`.
+
 ## Sign-off
 
 | Role | Session or person | Date | Result |
@@ -158,3 +166,4 @@ OI-3 is applied and closed (user approval of 2026-11-27). OI-2 and OI-4 stay ope
 | LVS spec team, first reviewer (findings and rewrites) | LVS spec-team agent session of M9 round 1 (branch `m9-round1-lvsspec`) | 2026-11-25 | done: 29 findings rewritten (LPR-1 to LPR-29), 3 open items |
 | LVS spec team, second reviewer | LVS spec-team agent session of M9 round 2 (branch `m9-round2-decide`), not the first reviewer | 2026-11-26 | signed: concurs with LPR-1 to LPR-29, OI-1 and OI-2; 7 new findings rewritten (LPR-30 to LPR-36); new open item OI-4; OI-3 left for the user |
 | LVS spec team, round 3 (closing OI-3) | LVS spec-team agent session of M9 round 3 (branch `m9-round3-decide`) | 2026-11-27 | OI-3 applied after the user's approval of 2026-11-27 and closed; OI-2 and OI-4 checked against netgen and raised to the user (R3-7 b, d); both still open |
+| LVS spec team, round 4 (closing OI-2 and OI-4) | LVS spec-team agent session of M9 round 4 (branch `m9-round4-decide`) | 2026-11-28 | OI-2 and OI-4 written as spec text after the user's approval of R3-7 (2026-11-28) and closed; OI-4's value awaits confirmation by a later NG-PROP capture |

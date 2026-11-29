@@ -63,7 +63,7 @@ A definition with string type and no default SHALL take the type and value of th
 6. string from circuit 2
 7. otherwise circuit 1's definition
 
-If the promoted types still differ, the property SHALL be a mismatch reported as `(property type mismatch)`.
+If the promoted types still differ, the property SHALL be a mismatch, reported as the line ` <key> circuit1: <a>   <b>  (property type mismatch)` (R3-7 f): circuit 1's value, three spaces, circuit 2's value, two spaces and the note. Each value SHALL be printed as its own type prints it: a double with `%g`, an integer with `%d`, and an unresolved expression as `(unresolved expression)`. How a string value is printed in this line is not yet specified.
 Compatibility: exact
 (netgen ref: base/netgen.c:2193-2400, base/netcmp.c:5720-5810)
 
@@ -71,6 +71,11 @@ Compatibility: exact
 - **GIVEN** a W definition of type double, with W=`1u` in circuit 1 and W=`1e-6` in circuit 2
 - **WHEN** compared
 - **THEN** both SHALL become 1e-6 and SHALL match
+
+#### Scenario: Type mismatch line
+- **GIVEN** a subcircuit device `cdev` whose property `v` is the unresolved expression `nosuch*2` in circuit 1 and `2` in circuit 2
+- **WHEN** the pair is compared and the property error report is written
+- **THEN** it SHALL contain `cdev:1 vs. cdev:1:` followed by ` v circuit1: (unresolved expression)   2  (property type mismatch)` (NG-PROP-08)
 
 ### Requirement: Tolerance rules
 For each compared key, with promoted values a (circuit 1) and b (circuit 2) and target definition tolerance t:
@@ -113,12 +118,14 @@ Compatibility: exact
 - **THEN** they SHALL match
 
 ### Requirement: When properties are checked
-Properties SHALL be checked for every device class that holds exactly one device from each circuit. The check SHALL run each time a match is verified, and a pair that has passed SHALL not be checked again (capability `lvs-comparison-algorithm`).
+Properties SHALL be checked for every device class that holds exactly one device from each circuit. The check SHALL run each time a match is verified: a pair that has passed SHALL not be checked again, and a pair that failed SHALL be checked again at each later verification (capability `lvs-comparison-algorithm`, Requirement "Match verification"). Checks made during verification SHALL print nothing; the report lines of this capability are written once, after the result.
 
 Before comparing two devices, the engine SHALL check that pins connected to no-connect nets agree. If they disagree even after trying permutable alternatives, the report SHALL contain these three lines, and the pair SHALL count one mismatch:
 - `  Parallelized instances disagree on pin connections.`
 - `    Circuit1 instance <i> pin <n> connections are tied together|no connects (<flag>)`
 - `    Circuit2 instance <i> pin <n> connections are tied together|no connects (<flag>)`
+
+`<flag>` SHALL be `0` with `tied together` and `1` with `no connects` (R3-7 d): a net that stands for the cell's no-connects carries the no-connect flag 1, and any other net carries 0.
 
 Symmetric device classes SHALL use property matching only to break symmetries, never to report errors (capability `lvs-comparison-algorithm`, Requirement "Symmetry resolution").
 Compatibility: exact
@@ -128,6 +135,16 @@ Compatibility: exact
 - **GIVEN** an otherwise identical inverter pair where the nfet W differs by 50%
 - **WHEN** compared
 - **THEN** the result SHALL be "match uniquely with property errors", not "do not match"
+
+#### Scenario: Pin connection flags
+- **GIVEN** two parallel-merged devices whose pin `drain` is on the cell's no-connect net in circuit 1 and on an ordinary net in circuit 2, with no permutable alternative that agrees
+- **WHEN** the pair is compared with printing on
+- **THEN** the report SHALL contain `    Circuit1 instance <i> pin drain connections are no connects (1)` and `    Circuit2 instance <i> pin drain connections are tied together (0)`
+
+#### Scenario: Failed pair checked at every verification
+- **GIVEN** a pair whose `W` differs beyond tolerance and a comparison that verifies three times before its result
+- **WHEN** the comparison finishes
+- **THEN** the pair SHALL have been checked at each verification, and its ` W circuit1: …` line SHALL appear once in the report
 
 ### Requirement: Pin-associated properties
 If a property of interest is associated with a pin (`property <c> associate {key pin}`) and that pin is permutable, the engine SHALL check whether the two devices connect the matched nets to swapped pins. If they do, the circuit-1 value of `key` SHALL be compared against the circuit-2 value of the other associated key whose pin is the swapped one. Example: compare `as` against `ad` when source and drain are swapped.
@@ -175,11 +192,13 @@ It SHALL then collapse two consecutive records when every property of interest t
 | No critical property, but an additive property exists | Primary key is the additive value; secondary key is the multiplier |
 | Neither | Primary key is the multiplier; secondary key is any other property |
 
-Equality within tolerance SHALL use |a − b| ≤ t for integers and |a − b| / |a + b| ≤ t for reals. The sort SHALL be stable (see Q-LVS-8).
+Equality within tolerance SHALL use |a − b| ≤ t for integers and |a − b| / |a + b| ≤ t for reals. Two records whose primary values are equal within tolerance SHALL be ordered by the secondary key alone, even when their primary values differ exactly; the exact primary value SHALL NOT decide their order (R3-7 g). The sort SHALL be stable (see Q-LVS-8).
 
 **Missing values.** A record missing a property takes the definition's default. For double-typed defaults, netgen uses a meaningless value instead of the definition's default (see Q-LVS-18).
 
-**Retry.** If a one-to-one comparison of records then fails because of an `M` mismatch (or an `S` mismatch), both sides SHALL be folded to `M` = 1 (or `S` = 1) with comb, and compared again. A difference in record counts SHALL be reported as `Circuit 1 parallel/series network does not match Circuit 2` (or the mirror), followed by a dump of both networks.
+**Retry.** If a one-to-one comparison of records then fails because of an `M` mismatch (or an `S` mismatch), both sides SHALL be folded to `M` = 1 (or `S` = 1) with comb, and compared again. A difference in record counts SHALL be reported as `Circuit 1 parallel/series network does not match Circuit 2` (or the mirror), followed by a dump of both networks, circuit 1's first (R3-7 e). Each network dump SHALL be:
+- a header line `Circuit <n> instance <inst> network:`
+- then, for each record in order: each `_tag` value alone on its own line, with no key and no indent, and each other property on its own line as `  <key> = <value>` (two spaces of indent), the value printed as its type prints it (a double with `%g`, an integer with `%d`, a string as its text)
 
 **Completion.** When more than one round ran, the engine SHALL print `No more changes can be made to series/parallel networks.` (console only).
 Compatibility: exact
@@ -204,6 +223,16 @@ Compatibility: exact
 - **GIVEN** `property res parallel {value critical}` with no add-type or par-type property, and a record {value=1k, M=2}
 - **WHEN** the record is folded with comb
 - **THEN** it SHALL stay {value=1k, M=2}
+
+#### Scenario: Network dump
+- **GIVEN** circuit 1 instance `r:1` with records `{value=1000}` and `{_tag=+, value=2000}` (doubles) and circuit 2 instance `r:1` with the single record `{value=3500}`, with no merge rule on `value`, so the record counts still differ after reconciliation
+- **WHEN** the records are compared one to one
+- **THEN** the report SHALL contain `Circuit 1 parallel/series network does not match Circuit 2`, then `Circuit 1 instance r:1 network:`, `  value = 1000`, `+`, `  value = 2000`, then `Circuit 2 instance r:1 network:` and `  value = 3500`, each on its own line
+
+#### Scenario: Within-tolerance records ordered by the secondary key
+- **GIVEN** `{l critical}` with tolerance 0.01 and `{w add}`, and two parallel records {L=1.000, W=2} and {L=1.005, W=1}
+- **WHEN** the parallel group is sorted
+- **THEN** {L=1.005, W=1} SHALL come first, because the L values are equal within tolerance and its secondary key W × M = 1 is smaller
 
 #### Scenario: Collapse needs every unfolded value to match
 - **GIVEN** `property nfet parallel {w add} {l critical}` with `nf` also a property of interest, and consecutive records {W=1, L=0.15, nf=1} and {W=1, L=0.15, nf=2}
