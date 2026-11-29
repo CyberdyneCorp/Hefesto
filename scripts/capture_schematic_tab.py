@@ -299,9 +299,11 @@ def messages_run(app: App) -> Run:
 
 
 def waveforms_run(app: App) -> Run:
-    # The pointer rests on the disabled Waveforms segment until the view tabs' tooltip shows.
-    steps = f"wait 500; down 362,24; up 362,24; wait 500; move {WAVEFORMS_AT}; wait 2500"
-    run = app.run("waveforms", f"schematic open {TESTBENCH}", steps)
+    # The pointer comes from outside the view tabs and rests on the disabled Waveforms segment until their
+    # tooltip shows. The tab is shown with `tab schematic`, not a click on its segment: a press on the
+    # control hides its tooltip until the pointer leaves it (CI run 46219518648 showed no tooltip).
+    steps = f"wait 500; {PARK}; wait 500; move {WAVEFORMS_AT}; wait 2500"
+    run = app.run("waveforms", f"schematic open {TESTBENCH}; tab schematic", steps)
     run.check(TAB_LINE.search(run.output) is not None, "the Schematic tab is shown under the tooltip")
     return run
 

@@ -453,6 +453,19 @@ NetlistButtonView netlist_button(const NetlistAction& action, bool has_document)
   return view;
 }
 
+NetlistBarLayout netlist_bar_layout(float bar_width, float pad, float netlist_width, float hint_width,
+                                    float text_width, float interrupt_width) noexcept {
+  NetlistBarLayout out;
+  const float start = pad + netlist_width + pad;
+  const float end = interrupt_width > 0.0F ? bar_width - pad - interrupt_width : bar_width;
+  out.interrupt_x = interrupt_width > 0.0F ? end : -1.0F;
+  // The hint stays while the hint and the whole text fit before the end.
+  out.simulate_hint = start + hint_width + 2.0F * pad + text_width + pad <= end;
+  out.text_x = out.simulate_hint ? start + hint_width + 2.0F * pad : start;
+  out.text_max = std::max(0.0F, end - pad - out.text_x);
+  return out;
+}
+
 bool run_netlist(NetlistAction& action, bool has_document, std::string label,
                  const std::function<void(const std::string&)>& run, MessagesPanel& messages) {
   if (!has_document) {

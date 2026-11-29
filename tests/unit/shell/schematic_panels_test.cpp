@@ -515,3 +515,32 @@ TEST_CASE("the tab command names the editor view to show", "[cap:schematic-editi
   CHECK_FALSE(parse_tab_command({"Schematic"}).ok);
   CHECK_FALSE(parse_tab_command({"schematic", "extra"}).ok);
 }
+
+// Regression (M8 round 9; capture `schematic-netlist-macos-arm64-latest` of CI
+// run 46219518648): in the 469 px netlist bar of the 1024 px macOS screen the
+// card's text "Netlisting slow_netlist.sch · 2 s  schematic netlist -hier" ran
+// on under the Interrupt button. The Simulate hint now gives way first and the
+// text stops before Interrupt.
+TEST_CASE("the netlist bar keeps the card's text clear of Interrupt in a narrow bar",
+          "[cap:hefesto-design-system][req:Screen patterns follow the reference mockups]") {
+  constexpr float pad = 12.0F;
+  constexpr float netlist = 68.0F;
+  constexpr float hint = 140.0F;
+  constexpr float text = 340.0F;
+  constexpr float interrupt = 106.0F;
+
+  const NetlistBarLayout mac = netlist_bar_layout(469.0F, pad, netlist, hint, text, interrupt);
+  CHECK_FALSE(mac.simulate_hint);
+  CHECK(mac.interrupt_x == 469.0F - pad - interrupt);
+  CHECK(mac.text_x == pad + netlist + pad);
+  CHECK(mac.text_x + mac.text_max + pad <= mac.interrupt_x);
+  CHECK(mac.text_max < text);  // ellipsized
+
+  const NetlistBarLayout linux_bar = netlist_bar_layout(725.0F, pad, netlist, hint, text, interrupt);
+  CHECK(linux_bar.simulate_hint);
+  CHECK(linux_bar.text_max >= text);  // whole, as in the Linux capture
+
+  const NetlistBarLayout idle = netlist_bar_layout(469.0F, pad, netlist, hint, 0.0F, 0.0F);
+  CHECK(idle.simulate_hint);  // with no card and no result the hint stays
+  CHECK(idle.interrupt_x == -1.0F);
+}

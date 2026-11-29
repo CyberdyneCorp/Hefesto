@@ -144,6 +144,26 @@ std::vector<std::string> words_of(const std::string& line) {
   return words ? std::move(words.value()) : std::vector<std::string>{};
 }
 
+// What the netlist bar writes after Netlist: the Interrupt card's text and
+// button label while a run shows its card, else the last result.
+struct NetlistBarText {
+  std::string text;
+  std::string label;  // the Interrupt button's, empty without a card
+  bool failed = false;
+};
+
+NetlistBarText netlist_bar_text(const NetlistAction& action, const std::optional<InterruptCardView>& card) {
+  NetlistBarText out;
+  out.failed = action.state() == NetlistAction::State::failed;
+  if (card) {
+    out.label = action.cancel_requested() ? "Stopping…" : card->action + " ⌃C";
+    out.text = card->title + "  " + card->detail;
+  } else if (!action.status().empty()) {
+    out.text = (out.failed ? "■ " : "● ") + action.status();
+  }
+  return out;
+}
+
 }  // namespace
 
 SchematicView::SchematicView(ScreenContext& ctx)
@@ -840,26 +860,30 @@ void SchematicView::paint_netlist_bar(ui::Painter& p, float w, float h, const Th
   paint::button_at(p, kPadX, (h - kBarButtonHeight) / 2.0F, bw, kBarButtonHeight, "Netlist", paint::ButtonStyle::primary,
                    paint::WidgetState{false, false, has_document_ && netlist_.enabled(), false}, t);
   netlist_button_x1_ = kPadX + bw;
-  float x = kPadX + bw + kPadX;
-  p.text_centered_y(TextRole::small, x, h / 2.0F, "Simulate · arrives in M9", t.text_tertiary);
-  x += p.text_width(TextRole::small, "Simulate · arrives in M9") + 2.0F * kPadX;
+  static constexpr const char* kHint = "Simulate · arrives in M9";
   const auto card = netlist_.card(NetlistAction::Clock::now());
-  float interrupt_x0 = -1.0F;
+  const NetlistBarText bar = netlist_bar_text(netlist_, card);
+  card_seen_ = card_seen_ || card.has_value();
+  const std::string& text = bar.text;
+  const std::string& label = bar.label;
+  const bool failed = bar.failed;
+  const TextRole role = card ? TextRole::body_strong : TextRole::small;
+  const NetlistBarLayout at =
+      netlist_bar_layout(w, kPadX, bw, p.text_width(TextRole::small, kHint), p.text_width(role, text),
+                         card ? paint::button_width(ctx_.runtime, label, false) : 0.0F);
+  if (at.simulate_hint) p.text_centered_y(TextRole::small, kPadX + bw + kPadX, h / 2.0F, kHint, t.text_tertiary);
+  const TextMeasure measure = [&p, role](std::string_view v) { return p.text_width(role, v); };
+  const std::string shown = ellipsize(text, at.text_max, measure);
   if (card) {
-    const std::string label = netlist_.cancel_requested() ? "Stopping…" : card->action + " ⌃C";
-    card_seen_ = true;
-    const float cw = paint::button_width(ctx_.runtime, label, false);
-    interrupt_x0 = w - kPadX - cw;
-    p.text_centered_y(TextRole::body_strong, x, h / 2.0F, card->title + "  " + card->detail, t.text_primary);
-    paint::button_at(p, interrupt_x0, (h - kBarButtonHeight) / 2.0F, cw, kBarButtonHeight, label,
-                     paint::ButtonStyle::primary, paint::WidgetState{false, false, !netlist_.cancel_requested(), false},
-                     t);
-  } else if (!netlist_.status().empty()) {
-    const bool failed = netlist_.state() == NetlistAction::State::failed;
-    p.text_centered_y(TextRole::small, x, h / 2.0F, (failed ? "■ " : "● ") + netlist_.status(),
+    p.text_centered_y(role, at.text_x, h / 2.0F, shown, t.text_primary);
+    paint::button_at(p, at.interrupt_x, (h - kBarButtonHeight) / 2.0F, w - kPadX - at.interrupt_x, kBarButtonHeight,
+                     label, paint::ButtonStyle::primary,
+                     paint::WidgetState{false, false, !netlist_.cancel_requested(), false}, t);
+  } else if (!text.empty()) {
+    p.text_centered_y(role, at.text_x, h / 2.0F, shown,
                       status_text_color(t, failed ? StatusKind::error : StatusKind::success));
   }
-  interrupt_x0_ = interrupt_x0;
+  interrupt_x0_ = at.interrupt_x;
 }
 
 // The board's messages panel (M8 round 9): a header row "MESSAGES · 1 error
