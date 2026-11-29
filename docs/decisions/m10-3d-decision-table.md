@@ -26,6 +26,8 @@ Recommendation kinds (X-2, docs/decisions/cross-cutting.md):
 
 **Round 5 and 6 decisions, approved 2026-11-25 and 2026-11-26.** The items the round-3 review fix pass (PR #91) and round 4 (PR #102) left for the user were approved with the recommended option on 2026-11-25 (set A: a new entry Q-MISC-86 for `setpoint` naming the 3D window, compat, with the numeric window ID as a known gap; the PR #91 ownership exceptions; the round-4 z scale, z mirror, isometric opening and ghosting readings, recorded as 2026-11-25 amendments of Q-MISC-84 and Q-MISC-85). The items round 5 (PR #122) reported were approved with the recommended option on 2026-11-26 (set B: three new compat entries, Q-MISC-87 generation area without a cut box, Q-MISC-88 temporary mask layers and Q-MISC-89 generation errors of a 3D mask-layer build; the board z scale in mask-layer mode with magic-compat ON, the substrate slab, cross-section and export choices, and J1's option in the window state, without a Q row). Section "Round 5 and 6 decisions" below. The standing user rule of 2026-11-25 for crafted-input resource limits (both modes, the recommended value; recorded with Q-MODEL-38 in `docs/decisions/open-questions/MODEL.md`) applies to the 3D code too.
 
+**Round 7 (phase 3, round 1), 2026-11-28.** Phase 3 was started at the user's request to run work in parallel (note below, not an approval of anything else). Its crafted-input limits E1-E5 fall under the standing rule of 2026-11-25 and are recorded in section "Round 7 (phase 3, round 1)" below and in `docs/decisions/open-questions/MISC.md` "Round-7 decisions without a Q row"; no new Q row.
+
 ## Judgement items
 
 **Decided 2026-11-13: the user chose option (a) for J1, J2 and design Open Questions 3 and 4.** The options are kept for the record.
@@ -113,7 +115,7 @@ Every row is approved (2026-11-13); the Recommendation column is the decision re
 | platform, no change | 1 (Q-MISC-75) |
 | platform (product, desktop tab) | 2 (Q-MISC-84, 85; approved 2026-11-24; amended 2026-11-25 and 2026-11-26) |
 
-Every row has a `Resolution:` line: Q-MISC-70 to 79 since 2026-11-13 and 2026-11-21 (Q-MISC-74 with its 2026-11-21 amendment), Q-MISC-80 to 83 since 2026-11-22, Q-MISC-84 and 85 since 2026-11-24 (with amendments of 2026-11-25 and 2026-11-26), Q-MISC-86 since 2026-11-25 and Q-MISC-87 to 89 since 2026-11-26. Round-3 items without a Q row (R2, R3, M1, M2, W1-W4, N3) are listed in "Round 3 decisions", and the round-5 and round-6 items without a Q row (A3-A9, B1-B17, B21, and the review-fix items C1-C5) in "Round 5 and 6 decisions"; they add no row here.
+Every row has a `Resolution:` line: Q-MISC-70 to 79 since 2026-11-13 and 2026-11-21 (Q-MISC-74 with its 2026-11-21 amendment), Q-MISC-80 to 83 since 2026-11-22, Q-MISC-84 and 85 since 2026-11-24 (with amendments of 2026-11-25 and 2026-11-26), Q-MISC-86 since 2026-11-25 and Q-MISC-87 to 89 since 2026-11-26. Round-3 items without a Q row (R2, R3, M1, M2, W1-W4, N3) are listed in "Round 3 decisions", and the round-5 and round-6 items without a Q row (A3-A9, B1-B17, B21, and the review-fix items C1-C5) in "Round 5 and 6 decisions"; they add no row here. The round-7 limits E1-E5 ("Round 7 (phase 3, round 1)") add no row either.
 
 ## Notable changes to the entries' original recommendations
 
@@ -307,3 +309,25 @@ Workstreams of round 6 (design.md "Round 5 and 6 decisions"; tasks.md section 17
 - **B2, A8, A9**, Ghosted layers: references.
 - **Task 10.4**, Net highlighting: the overlay in mask-layer mode; new scenario "Net highlighted over mask-layer geometry".
 - **B12-B15, B17**, "3D export": spanned contacts exported spanned, `asset.extras` units, the two-style and undrawn-style rules, no window, the result; new scenario "Export of a spanned view keeps the span"; "Export without a 3D window" and "Per-layer STL" extended. B10, B11 and B16 were already in the text (scenarios "Per-layer STL names that differ only in case" and "A .gltf export with no layer").
+
+## Round 7 (phase 3, round 1)
+
+**Phase-3 start note.** Phase 3 was started on 2026-11-28 at the user's request to run work in parallel. Design D1 said 'after M7 extraction is merged'; the extraction code and the .ext format are on main, and only PDK value matching is open (M7 PR #143), which does not change the .ext format. This note records when and why P3 started; it is not a new approval of anything else. The M9 binding of current-density and reliability datasets waits for M9 results; round 7 builds only its data-binding interface with a synthetic test (design D16).
+
+**Resource limits of the overlays.** New crafted-input limits, approved with the recommended value under the standing user rule of 2026-11-25 (both modes); each is recorded in `docs/decisions/open-questions/MISC.md` "Round-7 decisions without a Q row" with `Status: approved 2026-11-28 (standing crafted-input rule of 2026-11-25)` and a `- Resolution:` line. When a cap cuts an overlay, the legend or the overlay notice says so. CORE implements them in round 7.
+
+| Item | Question | Decision | Where recorded |
+|---|---|---|---|
+| E1 | `.ext` files read for overlays | approved 2026-11-28 (standing crafted-input rule); the `extflat::ReadLimits` defaults (1 GiB per file, 16 MiB per logical line, and the other `ReadLimits` caps); a cap reached fails the overlay load with a notice, the 3D view keeps drawing; both modes | MISC.md, without a Q row |
+| E2 | `.res.ext` (extresist output) read for overlays | approved 2026-11-28 (standing crafted-input rule); 1 GiB per file, 16 MiB per line, 2^22 (4,194,304) records; the overlay load fails with a notice; both modes | MISC.md, without a Q row |
+| E3 | values per overlay dataset | approved 2026-11-28 (standing crafted-input rule); 2^22 (4,194,304); further values dropped with a notice; both modes | MISC.md, without a Q row |
+| E4 | drawn overlay items per scene | approved 2026-11-28 (standing crafted-input rule); 2^20 (1,048,576) coloured prisms, 2^20 edges plus coupling markers, 2^24 tile visits for the per-net geometry search; cut with a status note; both modes | MISC.md, without a Q row |
+| E5 | legend ticks | approved 2026-11-28 (standing crafted-input rule); clamped to 2..11; both modes | MISC.md, without a Q row |
+
+Q-MISC numbers: none added. Q-MISC-94 and above are free on origin/main and on every remote branch (216 checked on 2026-11-28; Q-MISC-90 to 93 are taken). Behaviours of the round-7 code workstreams that no Q row covers are reported by them and recorded at integration.
+
+### Spec changes of round 7 (applied with the decisions)
+
+`openspec/specs/hefesto-3d-visualization/spec.md` (no requirement heading renamed; `Compatibility: native` kept):
+
+- **E1-E5, D16**, "Parasitic and field overlays": the dataset, legend, coupling-threshold, resistance-edge, field-dataset and missing-`.ext` rules; overlays the same in both magic-compat modes; the limits table E1-E5. "Capacitance heat map" kept; new scenarios "Overlay legend shows units and range", "Coupling markers filtered by threshold", "Resistance network edges with values", "Field dataset shown unrecomputed", "Overlay without extraction data" and "Overlay input caps".

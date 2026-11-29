@@ -726,6 +726,26 @@ Items of the round-6 review fix pass (PR #133). C1 falls under the standing user
   - Status: approved 2026-11-27 (user sign-off).
   - Resolution: signed off as listed in PR #133's body: the integration commit aaa82ec6's shell changes, RENDER's edit to `perf.yml`, and the fix pass's edits to `src/cli/app.cpp` and `src/render/vulkan/CMakeLists.txt`.
 
+### Round-7 decisions without a Q row (approved 2026-11-28)
+
+Resource limits of the phase-3 overlays (hefesto-3d-visualization "Parasitic and field overlays", scenario "Overlay input caps"; design D16). They fall under the standing user rule of 2026-11-25 (new crafted-input resource limits in both modes are approved with the recommended value) and add no Q row. Each applies in both magic-compat modes; when a cap cuts an overlay, the legend or the overlay notice says so. CORE implements them in round 7. Phase 3 itself was started on 2026-11-28 at the user's request (note in `docs/decisions/m10-3d-decision-table.md` "Round 7 (phase 3, round 1)"); that note approves nothing else.
+
+- **E1: `.ext` files read for overlays.**
+  - Status: approved 2026-11-28 (standing crafted-input rule of 2026-11-25).
+  - Resolution: in both modes — the overlay reader reuses the `extflat::ReadLimits` defaults (1 GiB per `.ext` file, 16 MiB per logical line, and the other `ReadLimits` caps: 2^20 files, depth 1000, 2^22 instances, 2^24 flat names, 2^24 connections, port index 2^20); a cap reached fails the overlay load with a notice and the 3D view keeps drawing.
+- **E2: `.res.ext` (extresist output) read for overlays.**
+  - Status: approved 2026-11-28 (standing crafted-input rule of 2026-11-25).
+  - Resolution: in both modes — at most 1 GiB per file, 16 MiB per line and 2^22 (4,194,304) records; a cap reached fails the overlay load with a notice and the 3D view keeps drawing.
+- **E3: values per overlay dataset.**
+  - Status: approved 2026-11-28 (standing crafted-input rule of 2026-11-25).
+  - Resolution: in both modes — a dataset holds at most 2^22 (4,194,304) values; further values are dropped with a notice.
+- **E4: drawn overlay items per scene.**
+  - Status: approved 2026-11-28 (standing crafted-input rule of 2026-11-25).
+  - Resolution: in both modes — at most 2^20 (1,048,576) coloured prisms and 2^20 edges plus coupling markers per scene, and at most 2^24 tile visits for the per-net geometry search; the overlay is cut with a status note.
+- **E5: legend ticks.**
+  - Status: approved 2026-11-28 (standing crafted-input rule of 2026-11-25).
+  - Resolution: in both modes — the legend's tick count is clamped to 2..11.
+
 ## Scope
 
 ### Q-MISC-90: `search` and `cellsearch` documented but not implemented
