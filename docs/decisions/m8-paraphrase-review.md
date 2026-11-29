@@ -108,6 +108,19 @@ M8 round 8, spec team (workstream DECIDE). Paraphrase check of the texts this ro
 
 Mechanical sweep of the six specs after the round-8 edits (backticked identifiers, `awk`, counter/buffer/pointer/variable/hash and similar words): no further finding. No captured expected text changed; no `Resolution:` line changed in meaning.
 
+## Round-9 review (2026-11-28)
+
+M8 round 9, spec team (workstream DECIDE). Paraphrase check of the texts this round adds, which were checked against xschem's source at the pinned commit through single-file web fetches (nothing saved to disk).
+
+| ID | Where | Candidate | Decision |
+|---|---|---|---|
+| PR-28 | `schematic-netlisting` "Flat netlist", paragraph "Root of the flat netlist" and its three scenarios | how xschem picks the body its flat netlist holds when a subcircuit definition has the top's name, and which lines it leaves out | **amended in drafting, then kept**: a first draft said xschem builds the flat text from the finished hierarchical text and that "the definition written later counts" (the post-processing pass order and its table behaviour, kind 2); rewritten as the observable result (which body the flat netlist holds, which lines it lacks), with SCHEM-NL-21 as the example |
+| PR-29 | `schematic-symbols-and-libraries` "Symbol generators", paragraph "Standard error" (completed) and scenarios "Generator stderr without a final line feed", "Failing generator keeps its stderr", "Generator stderr counts toward the output bound" | the generator's inherited standard error, its repetition per symbol load | **kept**: observable effects only (what appears on stderr, when, how often); the OFF splitting and ordering rules are Hefesto's own |
+| PR-30 | `schematic-command` "Subcommand table", paragraph "Options that need the simulator", scenario "Simulator options before M9" | none | **kept**: Hefesto behaviour (design D13), no xschem text |
+| PR-31 | `SCHEM.md` Q-SCHEM-76 to -78; decision table "Proposed in M8 round 9", SR9-1, SR9-2 and "Prepared amendments" | the operations after which xschem trims wires; the prepared Q-SCHEM-73/-74 text | **kept**: operations named as the user sees them (wire placement, move, copy, stretch, paste, merge), no function or variable names; the prepared text restates the Q-SCHEM-73 behaviour already reviewed as PR-27 |
+
+Mechanical sweep of the three specs touched in round 9 (backticked identifiers, `awk`, counter/buffer/pointer/variable/hash and similar words): no further finding. No captured expected text changed; no `Resolution:` line changed.
+
 ## Effect on decisions
 
 No `Resolution:` line changed in meaning; Q-SCHEM-20's was reworded with the maintainer's approval (2026-11-20). No expected text of a scenario changed. The rewrites keep the rules that decide output bytes; the golden cases SCHEM-NL-01..23 pin the behaviour independently of the wording (design R2).
@@ -120,3 +133,4 @@ No `Resolution:` line changed in meaning; Q-SCHEM-20's was reworded with the mai
 | Spec team, second reviewer | second spec-team agent session (branch `m8-paraphrase-review-2`), assigned by the maintainer | 2026-11-20 | done with 5 additional findings (PR-8 to PR-12) |
 | Spec team, round-6 review (PR-13 to PR-21) | spec-team agent session of M8 round 6 (branch `m8-round6-decide`) | 2026-11-26 | done: one amendment (PR-16); a second spec-team signature of the round-6 part is open |
 | Spec team, round-8 review (PR-22 to PR-27) | spec-team agent session of M8 round 8 (branch `m8-round8-decide`) | 2026-11-28 | done: no amendment; a second spec-team signature of the round-8 part is open |
+| Spec team, round-9 review (PR-28 to PR-31) | spec-team agent session of M8 round 9 (branch `m8-round9-decide`) | 2026-11-28 | done: one amendment made while drafting (PR-28); a second spec-team signature of the round-9 part is open |
