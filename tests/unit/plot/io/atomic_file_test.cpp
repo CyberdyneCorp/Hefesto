@@ -12,6 +12,7 @@
 #include <sys/resource.h>
 
 #include <csignal>
+#include <cstdlib>
 
 #include <filesystem>
 #include <fstream>
@@ -139,6 +140,47 @@ TEST_CASE("a full file system fails the commit and keeps the existing target",
   CHECK(done.error().code == "PLOT-IO-001");
   CHECK(slurp(target) == "kept");
   CHECK(dir.entries() == 1);
+}
+
+TEST_CASE("a plot onto a full temporary file system keeps the existing target",
+          "[cap:plot-output][req:Plot output safety and limits]") {
+  // Linux only, on a small tmpfs the CI job mounts and names in
+  // HEFESTO_FULL_TMPFS (mounting needs root, so the test cannot do it). The
+  // test fills the file system itself, so the plot's writes fail with ENOSPC.
+#if defined(__linux__)
+  const char* mount = std::getenv("HEFESTO_FULL_TMPFS");  // NOLINT(concurrency-mt-unsafe): read once, no setenv
+  if (mount == nullptr || *mount == '\0') {
+    SKIP("HEFESTO_FULL_TMPFS names no small tmpfs; the RLIMIT_FSIZE test covers the write error path");
+  }
+  const fs::path dir{mount};
+  const fs::path target = dir / "full.ps";
+  const fs::path filler = dir / "filler";
+  spit(target, "kept");
+  {
+    std::ofstream fill(filler, std::ios::binary);
+    const std::string block(1 << 16, 'f');
+    while (fill.write(block.data(), static_cast<std::streamsize>(block.size()))) {
+    }
+  }
+  auto file = plot::open_atomic(target);
+  if (file.ok()) {
+    file.value().stream() << std::string(1 << 16, 'x');
+    const auto done = file.value().commit();
+    REQUIRE_FALSE(done.ok());
+    CHECK(done.error().code == "PLOT-IO-001");
+  } else {
+    CHECK(file.error().code == "PLOT-IO-001");  // not even the temporary file could be created
+  }
+  std::error_code ignored;
+  fs::remove(filler, ignored);
+  CHECK(slurp(target) == "kept");
+  for (const auto& entry : fs::directory_iterator{dir}) {
+    CHECK_FALSE(entry.path().filename().string().starts_with(".full.ps.hefesto-tmp-"));
+  }
+  fs::remove(target, ignored);
+#else
+  SKIP("a full temporary file system is mounted on Linux CI only; the RLIMIT_FSIZE test covers the write error path");
+#endif
 }
 
 TEST_CASE("open_atomic fails in a missing directory", "[cap:plot-output][req:Plot output safety and limits]") {

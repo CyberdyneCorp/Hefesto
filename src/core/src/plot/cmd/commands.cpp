@@ -39,6 +39,7 @@
 #include "hefesto/plot/ps/postscript.hpp"
 #include "hefesto/tech/commands.hpp"
 #include "hefesto/tech/technology.hpp"
+#include "hefesto/ui/state.hpp"
 #include "plot/cmd/region.hpp"
 #include "plot/cmd/svg_case.hpp"
 #include "plot/params/numbers.hpp"
@@ -170,6 +171,7 @@ PlotContext writer_context(CommandContext& ctx, const editor::EditorState& edito
   context.magic_compat = ctx.project().compat.magic_compat;
   context.router_width = router_width(*editor.technology);
   context.sink = &ctx.sink();
+  context.cancel = &ui::state(editor).interrupt_pending;  // Ctrl-C (Magic's SigInterruptPending)
   context.progress = [&ctx](const std::string& line) { report(ctx, line); };
   return context;
 }
