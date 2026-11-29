@@ -130,7 +130,7 @@ std::size_t exponent_end(std::string_view w, std::size_t end) {
 }
 
 std::size_t float_length(std::string_view w) {
-  const std::size_t i = !w.empty() && (w[0] == '+' || w[0] == '-') ? 1 : 0;
+  const std::size_t i = !w.empty() && (w[0] == '+' || w[0] == '-') ? 1U : 0U;
   const std::size_t int_end = skip_digits(w, i);
   std::size_t end = int_end;
   if (end < w.size() && w[end] == '.') {
@@ -255,7 +255,7 @@ diag::Outcome<std::vector<std::string>> split_list(std::string_view word) {
   // Count before splitting, so a crafted list allocates nothing (SIM-CMD-010).
   std::size_t items = 1;
   for (const char c : word) {
-    items += (c == sep || (spaces && (c == '\t' || c == '\n'))) ? 1 : 0;
+    items += (c == sep || (spaces && (c == '\t' || c == '\n'))) ? 1U : 0U;
     if (items > kMaxListItems) {
       return diag::make(cmd_codes::kListLimit,
                         "sim: list has more than " + std::to_string(kMaxListItems) + " items");

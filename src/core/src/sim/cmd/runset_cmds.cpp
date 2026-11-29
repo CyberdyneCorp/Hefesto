@@ -170,11 +170,11 @@ RunSetTally tally(const RunSet& rs, const JobManager& jobs) {
       continue;
     }
     const JobState s = rec->job.state;
-    t.started += s != JobState::queued ? 1 : 0;
-    t.paused += s == JobState::paused ? 1 : 0;
-    t.cancelled += s == JobState::cancelled ? 1 : 0;
-    t.completed += s == JobState::completed ? 1 : 0;
-    t.done += is_final(s) ? 1 : 0;
+    t.started += s != JobState::queued ? 1U : 0U;
+    t.paused += s == JobState::paused ? 1U : 0U;
+    t.cancelled += s == JobState::cancelled ? 1U : 0U;
+    t.completed += s == JobState::completed ? 1U : 0U;
+    t.done += is_final(s) ? 1U : 0U;
     t.progress += is_final(s) ? 1.0 : rec->progress;
   }
   return t;
