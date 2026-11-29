@@ -33,6 +33,7 @@
 #include "hefesto/schem/net/codes.hpp"
 #include "hefesto/schem/net/netlist.hpp"
 #include "hefesto/schem/tcl/tcl_environment.hpp"
+#include "sanitizers.hpp"
 
 namespace schem = hefesto::schem;
 namespace platform = hefesto::platform;
@@ -1294,6 +1295,7 @@ TEST_CASE("Total bus expansion limit in a netlist run", "[cap:schematic-netlisti
 // only inside a word is reported once with `extra` cut to 80 bytes.
 TEST_CASE("the .subckt header template is built in linear time",
           "[cap:schematic-netlisting][req:Subcircuit definitions]") {
+  HEFESTO_SKIP_UNDER_TSAN();
   constexpr int kKeys = 20000;
   std::string templ = "name=x1";
   std::string extra;

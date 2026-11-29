@@ -43,16 +43,21 @@ std::optional<std::uint64_t> parse_count(std::string_view text) {
   return digits == 0 ? std::nullopt : std::optional{value};
 }
 
-// The whitespace-separated words of `line` (names such as `v(out)` stay whole).
+// The words of `line` separated by spaces, tabs and carriage returns (names
+// such as `v(out)` stay whole). A CR separates like a blank: a word may not
+// end in one, since the writer puts the type last on its line and a reader
+// drops a CR before the LF, so a type of a lone CR would not read back.
+constexpr std::string_view kBlanks = " \t\r";
+
 std::vector<std::string> words(std::string_view line) {
   std::vector<std::string> tokens;
   for (std::string_view rest = line; !rest.empty();) {
-    const std::size_t at = rest.find_first_not_of(" \t");
+    const std::size_t at = rest.find_first_not_of(kBlanks);
     if (at == std::string_view::npos) {
       break;
     }
     rest.remove_prefix(at);
-    const std::size_t end = rest.find_first_of(" \t");
+    const std::size_t end = rest.find_first_of(kBlanks);
     tokens.emplace_back(rest.substr(0, end));
     rest = end == std::string_view::npos ? std::string_view{} : rest.substr(end);
   }

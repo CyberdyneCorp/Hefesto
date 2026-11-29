@@ -233,6 +233,7 @@ Rules for writing:
 Rules for reading:
 - Hefesto SHALL accept the header lines in any order up to `Variables:`, and ignore header lines it does not know.
 - It SHALL accept both `Binary:` and `Values:`, padded and `unpadded` files, and files holding several plots.
+- The fields of a variable line and of an ASCII value line SHALL be separated by any run of spaces, tabs and carriage returns; a carriage return is never part of a name or type, so every variable it reads writes back as a line of index, name and type that reads again as the same variable.
 
 Compatibility: native
 
