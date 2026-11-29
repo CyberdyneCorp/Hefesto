@@ -1,0 +1,6 @@
+Parameter list mismatch in inv:3: Too many parameters in call!
+line number 9 = 'X3 a b c inv'
+Parameter list mismatch in inv:4: Not enough parameters in call!
+line number 10 = 'X4 a inv'
+Fatal: Class "self" is instanced inside of itself!
+line number 13 = 'X1 a self'

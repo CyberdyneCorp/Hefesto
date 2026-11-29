@@ -1,0 +1,14 @@
+Netgen 1.5.327 compiled on Sun Nov 29 02:58:02 UTC 2026
+Warning: netgen command 'format' use fully-qualified name '::netgen::format'
+Warning: netgen command 'global' use fully-qualified name '::netgen::global'
+Duplicate cell buf in file
+Renaming original cell to buf[[0]]
+Duplicate cell buf in file
+Renaming original cell to buf[[1]]
+(1) code 0: 0
+Hash table: 5 of 1000 bins used; 5 cells total (1.00 per bin)
+Cell: buf (instanced 0 times)
+Cell: input/buf.cdl (instanced 0 times)
+Cell: buf[[0]] (instanced 0 times)
+Cell: buf[[1]] (instanced 0 times)
+(2) code 0: 
