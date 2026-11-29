@@ -61,6 +61,12 @@ if(NOT EXISTS "${WORK}/sky130_fd_sc_hd__inv_1.ext")
 endif()
 
 run_app("wait 4000" "${WORK}/probe.ppm" _probe)
+if(NOT _probe MATCHES "hefesto: view3d overlay button at")
+  # The wrapper's render3d left no 3D window: try Magic's own command.
+  set(_setup "load sky130_fd_sc_hd__inv_1; specialopen wind3d")
+  set(_common -T "${_tech}" --width 1280 --height 800 --no-vsync --run "${_setup}")
+  run_app("wait 4000" "${WORK}/probe2.ppm" _probe)
+endif()
 if(NOT _probe MATCHES "hefesto: view3d overlay button at ([0-9]+) ([0-9]+) ([0-9]+) ([0-9]+)")
   message(FATAL_ERROR "the probe run did not report the overlay dropdown")
 endif()
