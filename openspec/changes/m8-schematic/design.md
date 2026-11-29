@@ -332,6 +332,28 @@ M8 exit table (round 9 CMD, 2026-11-28; branch `m8-round9-cmd` on origin/main 07
 
 The exit does not pass at the round-9 CMD check, so `m8-schematic` is not archived; Gate G1 stays the user's.
 
+M8 exit table (round 9 integration, 2026-11-29; branch `m8-round9`: CORE, CMD, SHELL and DECIDE merged on origin/main 45d958a7, plus the integration fixes (headless netlister stdout, generator stderr raw channel, M9 option message, SCHEM-NL-21 replayed); PR #146; local results on macOS with a -Werror macos-debug build of the cmd and cli tests; CI: ci.yml run 46246012995 on head aa36502b (green on every job, including the xschem golden legs, fuzz, ASan, TSan and the Schematic-tab captures on Linux and macOS), perf.yml 46246012968 and openspec-validate 46246012975 green; the branch runs: CORE ci.yml 46224108422, CMD ci.yml 46223399395, SHELL ci.yml 46238234081 (green but for the fuzz_sim_raw crash in the M9 area), DECIDE openspec-validate 46219360089, all green). It replaces the round-9 CMD table above where they differ:
+
+| Item | Result | Evidence | Holds | Owner of what is open |
+|---|---|---|---|---|
+| Golden suite as CI runs it (`replay.py`, deviations honoured) | SCHEM locally: 14 pass, 0 fail, 17 skip (xschem PDK sets not fetched locally), 11 deviation; CI xschem legs (linux-x64-gcc-11): 1059 pass, 0 fail, 2 skip, 265 deviation over every area; the PDK cases NL-05, NL-14, NL-21 and NL-23 replay there as documented deviations | local replay; CI golden and PDK legs | yes | — |
+| Golden suite at the exit (`replay.py --milestone M8`) | SCHEM locally: 14 pass, 1 fail (SCHEM-NL-14 `stdout.txt`, only the folder `/work/input/x.spice` against `/work/x.spice`), 17 skip, 10 deviation | local replay | no | rows below |
+| SCHEM-NL-21 | replayed: netlist files, stdout and exit status compared; `stderr.txt` under approved Q-SCHEM-60 (`DIAG_CASES`); flat root per SR9-1 (proposed) | `schem_cases.REPLAYED`; `netlist_test.cpp` "flat netlist: a subcircuit named like the top cell"; CI PDK leg | yes (CI run 46246012995: only `stderr.txt` differs, first line the raw generator text `tier node=@lab\` of proposed Q-SCHEM-73) | the user (SR9-1 confirmation) |
+| SCHEM-NL-14 (`stdout.txt`) | the line is printed (headless `schematic netlist`/`xschem netlist`); it differs only by the folder, proposed Q-SCHEM-74; the deviation snippet is prepared, not applied | `cli_test.cpp` "a headless netlist run prints the included-subcircuit line on stdout with xschem-compat ON"; `schem_cases.REPLAYED_OPEN` | no | the user (Q-SCHEM-74) |
+| SCHEM-NL-05, SCHEM-NL-23 | ready behind `schem::kSubstituteGeneratorTokens` (lib/generator.hpp:45); with it set a local sky130 replay matches both netlists; the flip also needs 4 test updates and 2 sky130 digest rows from CI | `schem_cases.PENDING` | no | the user (Q-SCHEM-73), then CORE |
+| Generator standard error (task 7.4, SR9-2) | implemented; a headless ON run copies the text as written, OFF and editor runs give SCHEM-LIB-013 | `generator_test.cpp` (3 cases), `cli_test.cpp` "a headless run copies a generator's stderr as written with xschem-compat ON" | yes | the user (SR9-2, SR9-3 confirmation) |
+| `schematic simulate`, `annotate`, `probe` | fail with `not implemented yet: schematic <option> (M9)` in both modes | `schematic_command_test.cpp` "Simulator options before M9" | yes | the user (Q-SCHEM-77 for the code after the exit) |
+| `schematic export pdf\|png` | CORE-NOTIMPL-007 (no renderer in the M8 areas); svg done | `export_test.cpp` | no | the user (SR9-9: past M8 or a renderer owner) |
+| Schematic-tab conformance rows (13.2) | DESIGN redraw done (board `Schematic.dc.html`, renders `schematic-m8.png`, `-light`); key sheet, selection mark, breadcrumb and messages rows pass on Linux and macOS (CI runs 46219518648, 46224672494, 46235084181, 46238234081); open: rotated canvas text, drag-to-place, wire picking, captures of ascend and most keys | `docs/design/m8-ui-conformance.md` "Round 9" | no | SHELL |
+| Tasks | ticked this round: 10.2 (CMD), 8.5 (integration); open: 7.4, 8.4, 10.1, 13.2, 14.3 | `tasks.md` | no | per task |
+| `check_milestone_readiness.py --milestone M8` | `M8: ready` | local | yes | — |
+| `openspec validate --all --strict` | 179 passed, 0 failed | local; openspec-validate on the PR | yes | — |
+| `check_cleanroom.py` | clean | local | yes | — |
+| `check_requirement_coverage.py` (schematic-command, -editing, -file-format, -netlisting, -simulation-integration, -symbols-and-libraries, app-startup) | 92/92 | local | yes | — |
+| Gate G1 (outside reviewer of `cleanroom.md`, second spec signature; also the round-8 and round-9 paraphrase reviews' second signature) | open | tasks 1.1, 1.2 | no | the user |
+
+The exit does not pass this round, so `m8-schematic` is not archived; Gate G1 stays the user's.
+
 ## Area contracts
 
 ### FORMAT: `hefesto/schem/file/`
