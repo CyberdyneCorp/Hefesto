@@ -422,8 +422,7 @@ void SchematicView::show_document(schem::Session& session) {
   has_document_ = true;
   const bool compat = session.compat == nullptr || session.compat->xschem_compat;
   (void)resolver_.show(open.id, open.document, session.search_path, compat);
-  breadcrumb_.set_top(open.document.path.empty() ? std::string{"untitled.sch"}
-                                                 : open.document.path.filename().string());
+  breadcrumb_.set_top(breadcrumb_top_label(session));
   // The reads run commands: never in the middle of the netlist run.
   if (session_stale_ && netlist_.state() != NetlistAction::State::running) read_session_state();
   reload_library(session);

@@ -545,3 +545,30 @@ TEST_CASE("the netlist bar keeps the card's text clear of Interrupt in a narrow 
   CHECK(idle.simulate_hint);  // with no card and no result the hint stays
   CHECK(idle.interrupt_x == -1.0F);
 }
+
+// Regression (M8 round 9; capture `schematic-hierarchy-linux-x64-clang-latest`
+// of CI run 46224672494): after `schematic descend x1` the breadcrumb read
+// "inv.sch › x1": its first crumb was the active document (the child), not
+// the top schematic of the hierarchy (board tile 10: "top.sch › x1").
+TEST_CASE("the breadcrumb's first crumb names the top schematic after a descent",
+          "[cap:schematic-editing][req:Hierarchy path]") {
+  hefesto::test::SchemSession s;
+  hefesto::test::write_cell(s, "inv");
+  hefesto::test::new_schematic(s);
+  hefesto::test::run(s, {"place", "inv.sym", "0", "0", "-props", "name=x1"});
+  CHECK(breadcrumb_top_label(s.schem()) == "top.sch");
+  hefesto::test::run(s, {"descend", "x1"});
+  REQUIRE(hefesto::schem::active_document(s.schem())->document.path.filename() == "inv.sch");
+  CHECK(breadcrumb_top_label(s.schem()) == "top.sch");
+  HierarchyBreadcrumb crumbs;
+  crumbs.set_top(breadcrumb_top_label(s.schem()));
+  crumbs.set_path(hefesto::test::run(s, {"hierarchy", "path"}));
+  CHECK(crumbs.text() == "top.sch › x1");
+  hefesto::test::run(s, {"ascend"});
+  CHECK(breadcrumb_top_label(s.schem()) == "top.sch");
+}
+
+TEST_CASE("the breadcrumb with no schematic open", "[cap:schematic-editing][req:Hierarchy path]") {
+  const hefesto::schem::Session empty{};
+  CHECK(breadcrumb_top_label(empty) == "No schematic open");
+}

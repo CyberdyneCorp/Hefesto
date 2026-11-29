@@ -17,6 +17,7 @@
 #include "hefesto/editor/editor_state.hpp"
 #include "hefesto/pcell/framework/tcl_list.hpp"
 #include "hefesto/schem/file/properties.hpp"
+#include "hefesto/schem/session.hpp"
 #include "hefesto/script/interp.hpp"
 #include "hefesto/shell/manager_views.hpp"
 #include "hefesto/ui/state.hpp"
@@ -211,6 +212,18 @@ void HierarchyBreadcrumb::set_path(std::string_view path) {
     if (end > start) elements_.emplace_back(path.substr(start, end - start));
     start = end + 1;
   }
+}
+
+std::string breadcrumb_top_label(const schem::Session& session) {
+  if (session.documents.empty()) return "No schematic open";
+  const schem::OpenDocument* top = &session.documents.back();  // the active one is last
+  if (!session.edit.hierarchy.empty()) {
+    const schem::DocumentId id = session.edit.hierarchy.front().parent;
+    const auto it = std::find_if(session.documents.begin(), session.documents.end(),
+                                 [id](const schem::OpenDocument& d) { return d.id == id; });
+    if (it != session.documents.end()) top = &*it;
+  }
+  return top->document.path.empty() ? std::string{"untitled.sch"} : top->document.path.filename().string();
 }
 
 std::vector<Crumb> HierarchyBreadcrumb::crumbs() const {

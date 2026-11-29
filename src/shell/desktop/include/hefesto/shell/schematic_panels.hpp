@@ -54,6 +54,10 @@ namespace hefesto::editor {
 struct EditorState;
 }  // namespace hefesto::editor
 
+namespace hefesto::schem {
+struct Session;
+}  // namespace hefesto::schem
+
 namespace hefesto::shell {
 
 // --- properties ----------------------------------------------------------------------------
@@ -149,6 +153,13 @@ class HierarchyBreadcrumb {
   std::string top_;
   std::vector<std::string> elements_;
 };
+
+/// The first crumb's label: the file name of the top schematic of the
+/// session's hierarchy (the parent of the first descent), not the active
+/// document's, which after a descent is the child ("top.sch › x1", not
+/// "inv.sch › x1"; M8 round 9, capture `schematic-hierarchy-*` of CI run
+/// 46224672494). "No schematic open" with no document.
+[[nodiscard]] std::string breadcrumb_top_label(const schem::Session& session);
 
 // --- net highlighting ----------------------------------------------------------------------
 
