@@ -106,6 +106,9 @@ class Writer {
   /// plotPSLine: a segment in root coordinates into the line buffer.
   void line(db::Point p1, db::Point p2);
   void flush_line();
+  /// Extends the buffered line by the segment (relative to the area origin,
+  /// ends ordered) when they continue each other; false otherwise.
+  bool merge_line(int x1, int y1, int x2, int y2);
   void flush_rect(int fill);
   void reset();
   void set_width(LineWidth width);

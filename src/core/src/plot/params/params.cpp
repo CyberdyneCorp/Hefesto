@@ -5,7 +5,8 @@
 // Magic's listing (PlotPrintParams) without the HP/Versatec group and the
 // `pnmplotRTL` line (Q-MISC-51 (a)), and Magic's PlotSetParam with its
 // constraint messages; `pnmmaxmem` is limited to 1..4 194 304 KB (Q-MISC-49,
-// design D18). The name is looked up with Magic's Lookup (cmd::lookup:
+// design D18): below 1 Magic's message, above the cap "pnmmaxmem must be an
+// integer 1-4194304.". The name is looked up with Magic's Lookup (cmd::lookup:
 // unique prefix, letters compared without case, as `plot parameters PS_Width
 // 612` shows in MISC-PLOT-05).
 // (Magic ref: plot/plotMain.c:280-650)
@@ -76,24 +77,29 @@ std::optional<bool> parse_true_false(std::string_view value) {
   return found.index == 1;
 }
 
-/// An integer value checked against [low, high] (Magic's StrIsInt + atoi).
-std::optional<int> parse_int(std::string_view value, int low, int high) {
-  if (!detail::magic_is_int(value)) {
-    return std::nullopt;
-  }
-  const int i = detail::magic_atoi(value);
-  if (i < low || i > high) {
-    return std::nullopt;
-  }
-  return i;
-}
-
 struct IntParam {
   int Params::*field;
   int low;
   int high;
-  std::string_view message;
+  std::string_view message;            // Magic's message: not an integer, or below `low`
+  std::string_view high_message = {};  // above `high`: only pnmmaxmem has a Hefesto cap (Q-MISC-49)
 };
+
+/// An integer value checked against the parameter's range (Magic's StrIsInt
+/// + atoi); the message of the violated bound otherwise.
+diag::Outcome<int> parse_int(std::string_view value, const IntParam& p) {
+  if (!detail::magic_is_int(value)) {
+    return bad_value(std::string{p.message});
+  }
+  const int i = detail::magic_atoi(value);
+  if (i < p.low) {
+    return bad_value(std::string{p.message});
+  }
+  if (i > p.high) {
+    return bad_value(std::string{p.high_message.empty() ? p.message : p.high_message});
+  }
+  return i;
+}
 
 std::optional<IntParam> int_param(Name name) {
   constexpr int kMax = std::numeric_limits<int>::max();
@@ -111,7 +117,8 @@ std::optional<IntParam> int_param(Name name) {
     case Name::ps_margin:
       return IntParam{&Params::ps_margin, 0, kMax, "PS_Margin must be an integer greater than or equal to zero."};
     case Name::pnm_maxmem:
-      return IntParam{&Params::pnm_maxmem, 1, kMaxPnmMaxmem, "pnmmaxmem must be an integer 1-4194304."};
+      return IntParam{&Params::pnm_maxmem, 1, kMaxPnmMaxmem, "pnmmaxmem must be an integer greater than zero.",
+                      "pnmmaxmem must be an integer 1-4194304."};
     case Name::pnm_downsample:
       return IntParam{&Params::pnm_downsample, 0, kMax, "pnmdownsample must be an integer zero or larger."};
     case Name::pnm_background:
@@ -152,11 +159,11 @@ diag::Status Params::set(std::string_view name, std::string_view value) {
   }
   const auto which = static_cast<Name>(found.index);
   if (const std::optional<IntParam> p = int_param(which)) {
-    const std::optional<int> parsed = parse_int(value, p->low, p->high);
-    if (!parsed) {
-      return bad_value(std::string{p->message});
+    diag::Outcome<int> parsed = parse_int(value, *p);
+    if (!parsed.ok()) {
+      return parsed.error();
     }
-    this->*(p->field) = *parsed;
+    this->*(p->field) = parsed.value();
     return diag::Done{};
   }
   switch (which) {

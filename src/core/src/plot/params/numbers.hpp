@@ -28,4 +28,7 @@ namespace hefesto::plot::detail {
 /// printf("%.3f", value).
 [[nodiscard]] std::string fixed3(double value);
 
+/// printf("%.3f", value) of a float, promoted to double as C's varargs do.
+[[nodiscard]] inline std::string fixed3(float value) { return fixed3(static_cast<double>(value)); }
+
 }  // namespace hefesto::plot::detail

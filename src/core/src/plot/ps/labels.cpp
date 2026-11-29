@@ -105,37 +105,47 @@ std::string instance_id(const db::CellUse& use, std::int32_t x, std::int32_t y, 
   return id;
 }
 
-// One step of Magic's Match on a character class `[...]`: whether `c`
-// matches the class starting after '[' at `p`; `p` is left after the ']'
-// (or at the end). False when the class is unterminated.
-bool class_matches(std::string_view pattern, std::size_t& p, char c) {
-  for (;;) {
-    if (p >= pattern.size() || pattern[p] == ']') {
-      return false;
-    }
-    if (pattern[p] == c) {
-      break;
-    }
-    if (p + 1 < pattern.size() && pattern[p + 1] == '-') {
-      if (p + 2 >= pattern.size()) {
-        return false;
-      }
-      const char lo = pattern[p];
-      const char hi = pattern[p + 2];
-      if ((lo <= c && hi >= c) || (lo >= c && hi <= c)) {
-        break;
-      }
-      p += 2;
-    }
-    ++p;
-  }
+// Moves `p` past the ']' closing a character class (or to the end).
+void skip_class(std::string_view pattern, std::size_t& p) {
   while (p < pattern.size() && pattern[p] != ']') {
     ++p;
   }
   if (p < pattern.size()) {
     ++p;
   }
-  return true;
+}
+
+// Whether the class item at `p` (a character or a range `a-b`) matches `c`;
+// `p` is left on the item's last character, or at the end of the pattern
+// for a range with no upper bound (Magic then fails the match).
+bool item_matches(std::string_view pattern, std::size_t& p, char c) {
+  if (pattern[p] == c) {
+    return true;
+  }
+  if (p + 1 >= pattern.size() || pattern[p + 1] != '-') {
+    return false;
+  }
+  if (p + 2 >= pattern.size()) {
+    p = pattern.size();
+    return false;
+  }
+  const char lo = pattern[p];
+  const char hi = pattern[p + 2];
+  p += 2;
+  return (lo <= c && hi >= c) || (lo >= c && hi <= c);
+}
+
+// One step of Magic's Match on a character class `[...]`: whether `c`
+// matches the class starting after '[' at `p`; `p` is left after the ']'
+// (or at the end). False when the class is unterminated.
+bool class_matches(std::string_view pattern, std::size_t& p, char c) {
+  for (; p < pattern.size() && pattern[p] != ']'; ++p) {
+    if (item_matches(pattern, p, c)) {
+      skip_class(pattern, p);
+      return true;
+    }
+  }
+  return false;
 }
 
 // Whether pattern[p] matches font[s] (one non-star step); advances p.
@@ -256,10 +266,8 @@ void Writer::cell_outlines() {
     const db::ElementRange r = db::array_overlap(use, local);
     for (std::int32_t y = r.ylo; y <= r.yhi; ++y) {
       for (std::int32_t x = r.xlo; x <= r.xhi; ++x) {
-        const db::Transform et = db::element_transform(use, x, y);
-        if (db::overlap(db::apply(et, use.def->bbox()), local)) {
-          cell_outline(use, x, y, db::compose(c.parent_to_root, et));
-        }
+        // DBCellSrArea visits every element of DBArrayOverlap's range.
+        cell_outline(use, x, y, db::compose(c.parent_to_root, db::element_transform(use, x, y)));
       }
     }
     return true;

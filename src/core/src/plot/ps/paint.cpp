@@ -147,26 +147,35 @@ void Writer::line(db::Point p1, db::Point p2) {
   if (y1 > bbox_.y1 - bbox_.y0 || y2 < 0) {
     return;
   }
-  // Merge with the buffered line when they continue each other.
-  if (x1 == x2 && x1 == curx1_ && x2 == curx2_ && (y1 == cury2_ || y2 == cury1_)) {
-    if (y1 == cury2_) {
-      cury2_ = y2;
-    } else {
-      cury1_ = y1;
-    }
-  } else if (y1 == y2 && y1 == cury1_ && y2 == cury2_ && (x1 == curx2_ || x2 == curx1_)) {
-    if (x1 == curx2_) {
-      curx2_ = x2;
-    } else {
-      curx1_ = x1;
-    }
-  } else {
+  if (!merge_line(x1, y1, x2, y2)) {
     flush_line();
     curx1_ = x1;
     curx2_ = x2;
     cury1_ = y1;
     cury2_ = y2;
   }
+}
+
+bool Writer::merge_line(int x1, int y1, int x2, int y2) {
+  // A vertical segment continuing the buffered one end to end.
+  if (x1 == x2 && x1 == curx1_ && x2 == curx2_ && (y1 == cury2_ || y2 == cury1_)) {
+    if (y1 == cury2_) {
+      cury2_ = y2;
+    } else {
+      cury1_ = y1;
+    }
+    return true;
+  }
+  // Likewise horizontal.
+  if (y1 == y2 && y1 == cury1_ && y2 == cury2_ && (x1 == curx2_ || x2 == curx1_)) {
+    if (x1 == curx2_) {
+      curx2_ = x2;
+    } else {
+      curx1_ = x1;
+    }
+    return true;
+  }
+  return false;
 }
 
 void Writer::emit_outline_rect(const db::Rect& root_rect, int fill) {
