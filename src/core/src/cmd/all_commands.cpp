@@ -31,6 +31,7 @@
 #include "hefesto/script/binding/commands.hpp"
 #include "hefesto/script/pdk/commands.hpp"
 #include "hefesto/select/commands.hpp"
+#include "hefesto/sim/cmd/commands.hpp"
 #include "hefesto/tech/commands.hpp"
 #include "hefesto/tools/commands.hpp"
 #include "hefesto/ui/commands.hpp"
@@ -95,6 +96,8 @@ bool register_all_commands(CommandRegistry& registry, pdk::CommandHosts pdk_host
   ok = plot::register_plot_command(registry) && ok;
   ok = route::register_iroute_commands(registry) && ok;
   ok = route::register_route_diag_commands(registry) && ok;
+  // M9 (openspec/changes/m9-lvs-simulation design.md D3, SIMCMD): `sim`.
+  ok = sim::register_sim_command(registry) && ok;
   return ok;
 }
 

@@ -1,0 +1,305 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 The Hefesto Authors
+//
+// The `sim` command's entry point and its Call (simulation-command
+// "Command and option matching", "Return values and errors in scripts",
+// "Headless and batch use", "Testbench persistence").
+//
+// Owner: SIMCMD.
+
+#include <algorithm>
+#include <array>
+#include <chrono>
+#include <thread>
+#include <utility>
+
+#include "hefesto/cmd/all_commands.hpp"
+#include "hefesto/cmd/registry.hpp"
+#include "hefesto/editor/editor_state.hpp"
+#include "hefesto/platform/services.hpp"
+#include "hefesto/sim/cmd/codes.hpp"
+#include "hefesto/sim/cmd/commands.hpp"
+#include "hefesto/sim/engine/engine.hpp"
+#include "hefesto/sim/engine/pool.hpp"
+#include "hefesto/tech/technology.hpp"
+#include "sim/cmd/sim_command.hpp"
+
+namespace hefesto::sim {
+
+const TestbenchExtras& extras_of(const Testbench& tb) {
+  static const TestbenchExtras kDefaults;
+  return tb.extras ? *tb.extras : kDefaults;
+}
+
+namespace cmdimpl {
+
+namespace {
+
+[[nodiscard]] bool is_final(JobState state) {
+  return state == JobState::completed || state == JobState::failed || state == JobState::cancelled;
+}
+
+std::size_t current_index(const std::vector<Testbench>& tbs) {
+  for (std::size_t i = 0; i < tbs.size(); ++i) {
+    if (extras_of(tbs[i]).current) {
+      return i;
+    }
+  }
+  return tbs.size();
+}
+
+/// The pool inputs of this host (Q-SIMADV-13): the cores the standard
+/// library reports. No platform service reports the physical memory yet, so
+/// the memory term is left out (job_budget 0; open item of M9 R4).
+PoolInputs host_pool() {
+  PoolInputs pool;
+  pool.physical_cores = std::max(1U, std::thread::hardware_concurrency());
+  pool.job_budget = 0;
+  return pool;
+}
+
+}  // namespace
+
+Call::Call(cmd::CommandContext& context, editor::EditorState& state, std::string_view name, Args words)
+    : ctx(context), editor(state), session(state.sim), option(name), args(std::move(words)) {}
+
+Result Call::usage() const {
+  return fail(cmd_codes::kUsage, "Usage: sim " + std::string{option_syntax(option)});
+}
+
+Result Call::fail(std::string_view code, std::string text) {
+  return Result::raised(diag::make(code, std::move(text)));
+}
+
+Result Call::fail(diag::Diagnostic error) {
+  return Result::raised(std::move(error));
+}
+
+std::optional<std::size_t> Call::keyword(std::string_view word, const std::vector<std::string_view>& names) {
+  if (word.find("::") != std::string_view::npos) {
+    return std::nullopt;
+  }
+  const auto match = cmd::match_name(word, names);
+  if (match.status != cmd::LookupStatus::found) {
+    return std::nullopt;
+  }
+  return match.index;
+}
+
+bool Call::headless() const {
+  return !editor.display_running;
+}
+
+const Testbench* Call::current() const {
+  const std::size_t i = current_index(session.testbenches);
+  return i < session.testbenches.size() ? &session.testbenches[i] : nullptr;
+}
+
+diag::Outcome<const Testbench*> Call::require_testbench() const {
+  if (const Testbench* tb = current()) {
+    return tb;
+  }
+  return diag::make(cmd_codes::kTestbench, "sim: no testbench; use \"sim testbench new <name>\"");
+}
+
+Result Call::edit(const std::function<diag::Status(Testbench&, TestbenchExtras&)>& change) {
+  const std::size_t i = current_index(session.testbenches);
+  if (i >= session.testbenches.size()) {
+    return fail(require_testbench().error());
+  }
+  std::vector<Testbench> next = session.testbenches;
+  TestbenchExtras extras = extras_of(next[i]);
+  if (auto status = change(next[i], extras); !status.ok()) {
+    return fail(status.error());
+  }
+  next[i].extras = std::make_shared<const TestbenchExtras>(std::move(extras));
+  const std::string name = next[i].name;  // before `next` is moved
+  return replace_all(std::move(next), {name});
+}
+
+Result Call::replace_all(std::vector<Testbench> next, const std::vector<std::string>& saved,
+                         const std::string& removed) {
+  platform::FileSystem& files = ctx.services().files;
+  for (const Testbench& tb : next) {
+    if (std::find(saved.begin(), saved.end(), tb.name) == saved.end()) {
+      continue;
+    }
+    if (auto status = save_testbench(files, tb); !status.ok()) {
+      return fail(cmd_codes::kSave, "sim: cannot save simulations/" + tb.name + "/testbench.json: " +
+                                        status.error().text);
+    }
+  }
+  if (!removed.empty()) {
+    (void)files.remove("simulations/" + removed + "/testbench.json");
+  }
+  record_testbench_undo(editor, files, session.testbenches, next);
+  session.testbenches = std::move(next);
+  return Result::success();
+}
+
+JobManager& Call::jobs() {
+  if (session.engine != EngineStatus::unknown) {
+    return session.jobs;
+  }
+  platform::WorkerHost& host = ctx.services().workers;
+  JobManagerOptions options;
+  options.pool = host_pool();
+  if (host.supported()) {
+    std::vector<std::string> roots;
+    for (const auto& root : ctx.services().pdks.roots()) {
+      roots.push_back(root.string());
+    }
+    options.make_engine = [&host, roots]() {
+      WorkerEngineOptions worker;
+      worker.readonly_roots = roots;
+      return make_worker_engine(&host, worker);
+    };
+    session.engine = EngineStatus::available;
+  } else {
+    session.engine = EngineStatus::unavailable;
+    session.engine_reason = "this platform cannot start the simulation worker";
+  }
+  session.jobs = JobManager(std::move(options));
+  return session.jobs;
+}
+
+ResultStore& Call::results() {
+  if (session.results.files == nullptr) {
+    session.results.files = &ctx.services().files;
+  }
+  if (session.results.root.empty()) {
+    session.results.root = "sim";
+  }
+  return session.results;
+}
+
+diag::Outcome<PreparedDeck> Call::prepare_deck(const Testbench& tb) const {
+  DeckContext context;
+  context.files = &ctx.services().files;
+  context.editor = &editor;
+  std::vector<std::string> roots;
+  for (const auto& root : ctx.services().pdks.roots()) {
+    roots.push_back(root.string());
+  }
+  auto deck_tb = compose_testbench(tb, ctx.services().files);
+  if (!deck_tb.ok()) {
+    return deck_tb.error();
+  }
+  if (!tb.pdk.empty() && tb.model_lines.empty()) {
+    deck_tb.value().model_lines = descriptor_model_lines(ctx.services().files, tb.pdk, tb.corner, roots, context.pdk_store);
+  }
+  return prepare(deck_tb.value(), context);
+}
+
+void Call::remember_job(const JobId& id) {
+  if (std::find(session.stored_jobs.begin(), session.stored_jobs.end(), id) == session.stored_jobs.end()) {
+    session.stored_jobs.push_back(id);
+  }
+}
+
+void Call::wait_for(const std::vector<JobId>& ids) {
+  JobManager& manager = jobs();
+  const auto pending = [&] {
+    return std::any_of(ids.begin(), ids.end(), [&](const JobId& id) {
+      const auto state = manager.state(id);
+      return state && !is_final(*state);
+    });
+  };
+  while (pending()) {
+    manager.poll_for(std::chrono::milliseconds(5));
+  }
+}
+
+namespace {
+
+Result help_cmd(Call& /*call*/) {
+  std::vector<std::string> lines;
+  for (const std::string_view name : sim_option_names()) {
+    lines.push_back(std::string{option_syntax(name)});
+  }
+  return Result::success(list_value(lines));
+}
+
+struct Route {
+  std::string_view option;
+  Handler handler;
+};
+
+constexpr std::array<Route, 38> kRoutes{{
+    {"testbench", testbench_cmd}, {"dut", dut_cmd},           {"bind", bind_cmd},
+    {"source", source_cmd},       {"extra", extra_cmd},       {"pdk", pdk_cmd},
+    {"corner", corner_cmd},       {"corners", corners_cmd},   {"analysis", analysis_cmd},
+    {"save", save_cmd},           {"option", option_cmd},     {"deck", deck_cmd},
+    {"run", run_cmd},             {"sweep", sweep_cmd},       {"doe", doe_cmd},
+    {"runset", runset_cmd},       {"mc", mc_cmd},             {"status", status_cmd},
+    {"pause", job_control_cmd},   {"resume", job_control_cmd}, {"cancel", job_control_cmd},
+    {"jobs", jobs_cmd},           {"plots", plots_cmd},       {"vectors", vectors_cmd},
+    {"vector", vector_cmd},       {"measure", measure_cmd},   {"meas", delegated_cmd},
+    {"spec", delegated_cmd},      {"stats", delegated_cmd},   {"opt", delegated_cmd},
+    {"export", export_cmd},       {"import", import_cmd},     {"probe", viewer_cmd},
+    {"view", viewer_cmd},         {"cursor", viewer_cmd},     {"annotate", viewer_cmd},
+    {"engine", engine_cmd},       {"help", help_cmd},
+}};
+
+Result run_sim(cmd::CommandContext& ctx, const cmd::Invocation& invocation) {
+  auto editor = cmd::require_editor(ctx);
+  if (!editor.ok()) {
+    return Result::raised(editor.error());
+  }
+  if (invocation.args.empty()) {
+    Call call{ctx, *editor.value(), "help", {}};
+    return help_cmd(call);
+  }
+  auto option = match_sim_option(invocation.args.front());
+  if (!option.ok()) {
+    return Result::raised(option.error());
+  }
+  Call call{ctx, *editor.value(), option.value(),
+            Args(invocation.args.begin() + 1, invocation.args.end())};
+  // Engine events wait for a poll: every `sim` call applies them first.
+  if (editor.value()->sim.engine != EngineStatus::unknown) {
+    editor.value()->sim.jobs.poll();
+  }
+  for (const Route& route : kRoutes) {
+    if (route.option == option.value()) {
+      return route.handler(call);
+    }
+  }
+  return call.usage();
+}
+
+}  // namespace
+
+}  // namespace cmdimpl
+
+bool register_sim_command(cmd::CommandRegistry& registry) {
+  cmd::CommandSpec spec{"sim", "sim <option> [args...]",
+                        "Simulation: testbenches, jobs, results, run sets and the engine (capability "
+                        "simulation-command; \"sim help\" lists the options).",
+                        [](cmd::CommandContext& context, const cmd::Invocation& invocation) {
+                          return cmdimpl::run_sim(context, invocation);
+                        }};
+  return !registry.add(std::move(spec)).has_value();
+}
+
+bool wait_for_jobs(Session& session, std::optional<std::chrono::milliseconds> timeout) {
+  if (session.engine == EngineStatus::unknown) {
+    return false;  // no `sim` call configured the jobs: nothing ran
+  }
+  const auto deadline = timeout ? std::chrono::steady_clock::now() + *timeout
+                                : std::chrono::steady_clock::time_point::max();
+  const auto ids = session.jobs.ids();
+  const auto pending = [&] {
+    return std::any_of(ids.begin(), ids.end(), [&](const JobId& id) {
+      const auto state = session.jobs.state(id);
+      return state && !cmdimpl::is_final(*state);
+    });
+  };
+  while (pending() && std::chrono::steady_clock::now() < deadline) {
+    session.jobs.poll_for(std::chrono::milliseconds(5));
+  }
+  return std::any_of(ids.begin(), ids.end(),
+                     [&](const JobId& id) { return session.jobs.state(id) == JobState::failed; });
+}
+
+}  // namespace hefesto::sim
