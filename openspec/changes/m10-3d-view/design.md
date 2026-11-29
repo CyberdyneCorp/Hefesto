@@ -707,3 +707,36 @@ Branch `m10-3d-p3-round1-render` (`render/vulkan` mesh3d, `bench/view3d`; task 1
   - "heat and edge instances are built once per change, not per frame".
   - "project_to_window places a model point where the frame draws it".
 - **Bench.** `bench/view3d/frame.cpp` adds `level1_heat_overlay` (one heat prism per stack layer over the whole region, opaque, coplanar with its layer, `dim_base`) and `level1_edges` (100,000 edges of about 1 % of the region's width, 2 px). The `perf.yml` `view3d-bench` summary lists both. Numbers are in the conformance doc, section "Performance".
+
+## As-landed: round 7 SHELL (overlay controls)
+
+Branch `m10-3d-p3-round1-shell` (`src/shell/desktop` view3d files; task 15.1 shell part with the 15.2/15.3 wiring, design D16). CORE's `view3d::overlay` (`m10-3d-p3-round1-core`) and RENDER's passes (`m10-3d-p3-round1-render`) are merged in; their files are untouched.
+
+- **View models** (`include/hefesto/shell/view3d_overlay.hpp`, Raven-free):
+  - `overlay_entries` and `overlay_unavailable_reason`: the dropdown, scenario "Overlay without extraction data". `effective_overlay`: a chosen entry whose data is gone shows None.
+  - `opacity_stepper` (0-100 % in steps of 10, default 80 %) and `threshold_stepper` (the fF ladder 0 … 100, acting only with Coupling capacitance); `overlay_draw_state`.
+  - `legend_view` and `ramp_color`: title, unit, stops at even positions, ticks placed by value (those outside the range dropped), the range text through `format_with_unit`, the scene's notice appended.
+  - `place_edge_labels`, the label rule: decreasing |value|, inside the view area, 2 px apart, at most 256, none behind the camera.
+  - `OverlayKey`: cell, `.ext` / `.res.ext` path and mtime, mode, `MeshModel::build_id`, compat flag, and the threshold for coupling.
+  - `LatestJob<T>`: only the latest submission's result is kept; older ones are dropped.
+- **Binding.**
+  - `find_overlay_files` looks for `<cell>.ext` and `<cell>.res.ext` on the cell search path, as extflat's root search does. Nothing is read.
+  - `overlay_sources` turns them, and an optional `FieldSource`, into the dropdown's sources. The `FieldSource` is 15.4's interface and stays null until M9 binds results.
+  - `load_overlay` runs one of CORE's paths: `read_capacitance` + `capacitance_scene` / `coupling_scene`; `read_resistance` + `resistance_scene` (with the `.ext` nodes when present); or `field_scene`. It copies the search path under the shared `database_lock`, reads without it, and takes it again for the geometry. It never throws: a missing file, a cap or an exception gives `missing_data_scene` with the reason.
+  - `OverlayFrameData<render::ColoredPrism, render::OverlayEdge>` copies the scene field by field, relative to `scene_origin` (or to the net overlay's origin when the frame has one). The copy is made once per scene, origin, overlay and threshold. It fills `heat_prisms`, `heat_alpha` (the opacity), `dim_base` (while heat prisms are drawn) and `overlay_edges` (the threshold's; none at 0 %).
+- **Desktop** (`view3d_overlay_view.{hpp,cpp}`, owned by `View3dView`):
+  - The side panel's "Overlay" section: a heading, the dropdown button with Raven's `PopupMenu`, and two steppers.
+  - The legend card, placed at the top right of the stage.
+  - The value labels, painted in `paint_stage` with `render::project_to_window` and the last frame's DrawParams.
+  - `report()` prints "hefesto: view3d overlay …" lines after an `--input` script, for the scripted capture. The call is one line in `MainWindow::play_pending_input`, a minimal ownership exception.
+  - The data files are looked up once a second and after every command. The load runs on its own thread and posts a repaint when done.
+- **Native.** The behaviour is the same with magic-compat ON and OFF: the flag only reaches CORE's readers and geometry, and it is part of the key. No new Tcl command and no new Q-row; nothing Magic does is copied here.
+- **Tests** (`tests/unit/shell/view3d_models_test.cpp`, `[cap:hefesto-3d-visualization][req:Parasitic and field overlays]`):
+  - "Overlay without extraction data": entries, reasons, the missing-file and M9 loads, both modes.
+  - "Overlay legend shows units and range": a CORE legend and the ramp.
+  - "Coupling markers filtered by threshold": the ladder, the draw state and DrawParams.
+  - "Resistance network edges with values": label placement, every edge drawn, the shared origin.
+  - "Capacitance heat map": `extract all` in a session, the load, the prisms in DrawParams, both modes.
+  - Also: opacity, the loader and the reload key.
+- **Capture.** `tests/unit/shell/view3d_overlay_capture.cmake` runs as the window test "3D tab with the capacitance heat map overlay (<system>)" on sky130A `sky130_fd_sc_hd__inv_1`, after `extract all` and `render3d`. A probe run reads the dropdown's place. Then a click and Down/Return (or a click on the menu's second row) chooses "Capacitance heat map". The test writes `view3d-tab-overlay-<system>.ppm`, which the existing `view3d-captures-<leg>` upload picks up. It is skipped without the pinned sky130 set.
+
