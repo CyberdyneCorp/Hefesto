@@ -71,15 +71,18 @@ Compatibility: native
 - **THEN** outlines and text SHALL be drawn at native pixel resolution, not upscaled
 
 ### Requirement: View export to SVG and PNG
-Hefesto SHALL export the contents of a layout view as an SVG 1.2 document or a PNG image, on every platform and in headless sessions, without a GPU and without Cairo. The export SHALL draw what the 2D view draws for the same window state (requirement "Style-file-faithful 2D drawing"): layers with their fills, stipples and outlines in display-style order, labels, unexpanded-cell outlines with their names, and the grid and box only when asked. The export SHALL be computed from the same scene model the renderer draws, so the view and its export do not drift apart.
-- **SVG.** The root element has `width` and `height` equal to the exported pixel size and a `viewBox` of the same size. Stipples are SVG patterns, one per stipple used. Layer geometry is written as merged rectangles and polygons per (layer, style), in display-style order. Text is SVG `text`. The document uses no scripting and no external references.
-- **PNG.** 8-bit RGB (RGBA when a transparent background is asked), non-interlaced, deflate-compressed with the zlib library already in the build, at the view's pixel size or a requested size of at most 16 384 pixels per side.
+Hefesto SHALL export the contents of a layout view as an SVG 1.1 document or a PNG image, on every platform and in headless sessions, without a GPU and without Cairo. The export SHALL draw what the 2D view draws for the same window state (requirement "Style-file-faithful 2D drawing"): layers with their fills, stipples and outlines in display-style order, labels, unexpanded-cell outlines with their names, and the grid and box only when asked. The export SHALL be computed from the same scene model the renderer draws, so the view and its export do not drift apart.
 
-SVG output SHALL be byte-identical for the same inputs on Linux x86_64, Linux aarch64 and macOS arm64: coordinates are integer pixels and a label's rotation is written as its integer angle, so no floating-point or math-library result reaches the file. PNG output SHALL be byte-identical for the same inputs on the same platform. Across the three platforms it SHALL be byte-identical for scenes without rotated labels; the glyph outlines of a rotated label use the platform's sine and cosine (`display/font.cpp`), so their edge pixels may differ between platforms. The export's rasteriser uses integer arithmetic only, and the export and font sources are compiled without floating-point contraction. `plot svg` (capability `plot-output`) and the image export of `reliability-visualization` use this export.
+Both formats map root coordinates to pixels with the window's view mapping (requirement "View mapping" of `ui-windows-and-views`; without one, the scene's bounds framed as a newly loaded cell). A filled rectangle covers the pixels from its mapped lower-left corner up to, but not including, its mapped upper-right corner, as Magic's OpenGL fill does; lines (outlines, label rectangles, port lines, cell boxes, the diagonals of a `cross` style, which are skipped under 4 pixels) are 1-pixel runs in the style's 8-bit line pattern; stipples are anchored to the window's bottom-left pixel (row 0 of the pattern on the bottom row, the most significant bit leftmost); translucent fills use Magic's OpenGL colour compensation (Q-UI-35) and alpha = mask/127. Font labels are drawn from their glyph outlines (nonzero fill) when their text is at least 5 pixels high; bitmap label text uses Magic's four label sizes (10, 14, 18, 24 pixels) placed by justification 5 pixels from the label rectangle.
+
+- **SVG.** The root element has `version="1.1"`, `width` and `height` equal to the exported pixel size and a `viewBox` of the same size. Each stipple used is one `<pattern>` (one `<rect>` per run of set bits), applied through a `<mask>`; each scene layer is one `<g>` holding its fill as a `<path>` of merged rectangles and triangles and its lines as `<path>`s of the same 1-pixel runs the PNG draws, in display-style order; each label is a `<g>` with its rectangle and port lines and its text as an SVG `text` element (font family `Helvetica, Arial, sans-serif`); a font label's `text` is anchored on the lower-left corner of its rendered bounding box at its text height, and is written unrotated until the scene model carries the label's rotation and font name; each unexpanded cell is a `<rect>` with its definition name and instance id as `text` (Magic's large font, omitted when the box is smaller than `BBB`). Label text is escaped, and control characters, ill-formed UTF-8 (overlong forms, surrogates, code points past U+10FFFF, truncated sequences; one U+FFFD per byte) and the non-characters U+FFFE and U+FFFF are replaced by U+FFFD, so the document is always well formed. The document uses no scripting, no external references and no embedded fonts. A document that would have more than 2 000 000 elements, counting XML elements and the subpaths of each `path`, is not written (`DISPLAY-EXPORT-002`, a crafted-input limit in both `magic-compat` settings).
+- **PNG.** 8-bit RGB (RGBA when a transparent background is asked), non-interlaced, chunks IHDR, IDAT (one zlib stream at level 6, window 15, memory level 8, default strategy, cut into IDAT chunks of at most 1 MiB) and IEND, filter type 0 on every row, at the view's pixel size or a requested size of at most 16 384 pixels per side (`DISPLAY-EXPORT-001`, in both `magic-compat` settings; nothing is written). Bitmap label text and cell names are not drawn in the PNG: the core has no bitmap-font rasteriser; label rectangles, port lines, font-label glyphs and cell boxes are.
+
+A size that is not positive, or an SVG side over 16 384 pixels (which bounds the pixel runs of one line), is `DISPLAY-EXPORT-001`, nothing written, in both `magic-compat` settings (Q-MISC-112). SVG output SHALL be byte-identical for the same inputs on Linux x86_64, Linux aarch64 and macOS arm64: coordinates and font sizes are integer pixels and label text is written unrotated, so no floating-point or math-library result reaches the file. PNG output SHALL be byte-identical for the same inputs on the same platform. Across the three platforms it SHALL be byte-identical for scenes without rotated labels; the glyph outlines of a rotated label use the platform's sine and cosine (`display/font.cpp`), so their edge pixels may differ between platforms. The export's rasteriser uses integer arithmetic only, and the export and font sources are compiled without floating-point contraction. `plot svg` (capability `plot-output`) and the image export of `reliability-visualization` use this export.
 
 Compatibility: native
 
-(Hefesto decisions: docs/decisions/product.md#P-3, docs/decisions/audit/DECISIONS.md#D-37, docs/decisions/audit/DECISIONS.md#D-38) (See Q-MISC-52.)
+(Hefesto decisions: docs/decisions/product.md#P-3, docs/decisions/audit/DECISIONS.md#D-37, docs/decisions/audit/DECISIONS.md#D-38) (See Q-MISC-52, Q-MISC-112.)
 
 #### Scenario: Headless SVG export
 - **GIVEN** a headless session showing a cell with metal1 and a label
@@ -90,3 +93,22 @@ Compatibility: native
 - **GIVEN** a desktop layout window showing a cell
 - **WHEN** the view is exported as PNG at the window's size
 - **THEN** the image has the window's pixel size and each pixel inside the drawn layers has the colour of the topmost style drawn there
+
+#### Scenario: Export size and element limits
+- **WHEN** a PNG or SVG export is asked for 16 385 pixels on a side, or an SVG export would have more than 2 000 000 elements
+- **THEN** the export fails with `DISPLAY-EXPORT-001` or `DISPLAY-EXPORT-002` and writes nothing, in both `magic-compat` settings
+
+#### Scenario: Well-formed SVG from any label text
+- **GIVEN** a label whose text contains `<`, `&`, a control character and an invalid UTF-8 byte
+- **WHEN** the view is exported as SVG
+- **THEN** the document parses as XML, with the markup characters escaped and the other two replaced by U+FFFD
+
+#### Scenario: Byte-identical export
+- **GIVEN** the same scene and export options
+- **WHEN** the view is exported as SVG, and as PNG with no rotated label, on Linux x86_64, Linux aarch64 and macOS arm64
+- **THEN** each format's bytes are the same on the three platforms and across runs
+
+#### Scenario: Font label without glyph points
+- **GIVEN** a font label whose text has no glyph outline points (only spaces)
+- **WHEN** the view is exported as PNG
+- **THEN** the export succeeds and draws no glyph pixels for it

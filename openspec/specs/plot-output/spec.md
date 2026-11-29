@@ -283,11 +283,11 @@ Compatibility: exact
 
 ### Requirement: SVG plot
 
-`plot svg <file>` SHALL write an SVG 1.2 document of the current layout window's visible contents (window frame decorations and the box cursor excluded) at the window's pixel size, appending `.svg` when the name has no extension (the extension test follows requirement "Plot behaviour with magic-compat off" for `magic-compat` OFF). Hefesto SHALL provide `plot svg` with every display and in headless sessions, where the window has its headless frame (512 × 484 pixels, Magic's null-display screen). The document is produced by the view export of capability `hefesto-rendering` (requirement "View export to SVG and PNG"): its root element has `width` and `height` equal to the window's screen area in pixels and a `viewBox` of the same size, and it contains the layers, labels and cell outlines the window draws. Hefesto deviates with `magic-compat` ON as well (platform decision, Q-MISC-52): Magic writes SVG only when it is built with Cairo and the Tcl wrapper and runs with the Cairo display; with another display it reports `Must be running in mode "-d XR" (CAIRO) to get SVG output.` and writes nothing, and without Cairo `svg` is not a plot option. Informative: the drawing inside Magic's file is Cairo's rendering of the display, with `width` and `height` written in points (`512pt` for a 512-pixel window); only the file name, the numeric width and height and the document type are compared with Magic (see Q-MISC-52).
+`plot svg <file>` SHALL write an SVG document (SVG 1.1; Magic's Cairo surface writes SVG 1.2) of the current layout window's visible contents (window frame decorations and the box cursor excluded) at the window's pixel size, appending `.svg` when the name has no extension (the extension test follows requirement "Plot behaviour with magic-compat off" for `magic-compat` OFF). Hefesto SHALL provide `plot svg` with every display and in headless sessions, where the window has its headless frame (512 × 484 pixels, Magic's null-display screen). The document is produced by the view export of capability `hefesto-rendering` (requirement "View export to SVG and PNG"): its root element has `width` and `height` equal to the window's screen area in pixels and a `viewBox` of the same size, and it contains the layers, labels and cell outlines the window draws. Hefesto deviates with `magic-compat` ON as well (platform decision, Q-MISC-52): Magic writes SVG only when it is built with Cairo and the Tcl wrapper and runs with the Cairo display; with another display it reports `Must be running in mode "-d XR" (CAIRO) to get SVG output.` and writes nothing, and without Cairo `svg` is not a plot option. The file is written through the plot's atomic file (requirement "Plot behaviour with magic-compat off" and Q-MISC-53 apply as to the other plot formats): a failed export (`DISPLAY-EXPORT-*`) or write error leaves no file and an existing file of that name unchanged. Informative: the drawing inside Magic's file is Cairo's rendering of the display, with `width` and `height` written in points (`512pt` for a 512-pixel window); only the file name, the numeric width and height and well-formedness are compared with Magic (see Q-MISC-52).
 
 Compatibility: behavioral
 
-(Magic ref: graphics/grTCairo1.c:354-404, plot/plotCmd.c:270-287) (See Q-MISC-52, Q-MISC-55.)
+(Magic ref: graphics/grTCairo1.c:354-404, plot/plotCmd.c:270-287) (See Q-MISC-52, Q-MISC-53, Q-MISC-55.)
 
 #### Scenario: Extension appended
 - **WHEN** the user runs `plot svg view`
@@ -297,6 +297,29 @@ Compatibility: behavioral
 - **GIVEN** a headless session with one layout window in its default frame
 - **WHEN** the user runs `plot svg v`
 - **THEN** `v.svg` is an SVG document whose root element has a positive `width` and `height` equal to the window's screen area in pixels
+
+#### Scenario: SVG with magic-compat ON in a headless session
+- **GIVEN** a headless session with `magic-compat` ON and one layout window whose screen area `windowpositions` reports as `x0 y0 x1 y1` (in its default 512 × 484 frame with the border, caption and scroll bars: `11 11 507 479`)
+- **WHEN** the user runs `plot svg v`
+- **THEN** `v.svg` is written with `width` x1 − x0 + 1 and `height` y1 − y0 + 1 (`497` and `469`), where Magic without the Cairo display writes nothing (Q-MISC-52 ON-mode deviation)
+
+#### Scenario: SVG extension with a dot in the directory
+- **WHEN** the user runs `plot svg dir.v2/out`
+- **THEN** with `magic-compat` ON the file `dir.v2/out` is written (the whole path has a dot), and with it OFF the file `dir.v2/out.svg`
+
+#### Scenario: Failed SVG export leaves no file
+- **GIVEN** an existing file `v.svg`
+- **WHEN** `plot svg v` fails (for example the document would pass the element limit, `DISPLAY-EXPORT-002`)
+- **THEN** `v.svg` is unchanged and no temporary file is left in its directory
+
+#### Scenario: SVG without display styles
+- **GIVEN** a session with no display styles loaded (a headless session whose display class found no style files)
+- **WHEN** the user runs `plot svg v`
+- **THEN** the technology's styletype is read for Magic's null display (`<styletype>.7bit.dstyle` and its color map, from `.` and the system library path, as `plot pnm` reads them) and the window is drawn with it; when those files are not found either, `DISPLAY-EXPORT-004` is reported and no file is written
+
+#### Scenario: SVG file that cannot be created
+- **WHEN** the user runs `plot svg missing/v` and the directory `missing` does not exist
+- **THEN** with `magic-compat` ON nothing is written and nothing is reported (Magic's Cairo surface fails silently; proposed Q-MISC-113), and with it OFF `PLOT-CMD-004` reports `Couldn't write SVG file "missing/v".`
 
 ### Requirement: Raster printer and legacy plot devices
 

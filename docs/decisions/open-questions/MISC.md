@@ -452,6 +452,47 @@ Magic reference: `RTimothyEdwards/magic` @ `fc5daa9e`.
 - Recommendation: compat (standing rule: ON copies the captured Magic, OFF the intended plot). The write masks are computed by the technology loader (PLOTTECH, `plot/tech/pnm_lines.cpp`), which knows the technology's `magic_compat`; `write_pnm` uses what it is given. Q-MISC-57 (pending) then decides only where the OFF colours come from.
 - Resolution: proposed — the writer side is verified: with the display-derived write masks cleared, `write_pnm` reproduces the 12 MISC-PLOT PNM images byte for byte (`tests/unit/plot/pnm/golden_test.cpp`). The loader change (ON: display-derived write masks 0) is an open item of PLOTTECH.
 
+### Q-MISC-110: Font-label text in the SVG view export is written unrotated
+- Kind: platform
+- Status: pending user decision (raised 2026-11-29 by the M10 plot/route round 2 EXPORT workstream)
+- Magic behavior: the display draws a font label's glyphs along its rotated baseline in its own font (`GrFontText` with the label's font, size and rotation); Magic's `plot svg` is Cairo's recording of that drawing, so a rotated font label appears rotated as glyph paths. Hefesto's view export reads the `LayoutScene`, whose `SceneLabel` carries the glyph polygons and the rendered bounding box but neither the rotation nor the font name, so the SVG `text` of a font label cannot carry its angle (design D10 asks for "rotation as integer angle"). The PNG draws the glyph polygons, so it is rotated correctly.
+- Evidence: dbwind/DBWdisplay.c:895-905, graphics/grTCairo3.c:514-580; src/core/include/hefesto/display/scene.hpp `SceneLabel` (no rotation, no font)
+- Options: (a) add `std::int32_t rotation` (the normalised `FontLabelGeometry::rotation`) and the font name to `SceneLabel` (VIEWER's `display/scene.hpp`, filled by `build_scene`) and write `transform="rotate(-r x y)"` with the integer angle and the font name first in `font-family`; until then the text is unrotated at the box's lower-left corner | (b) write the glyph polygons as `path`s in 1/16-pixel integer units under `transform="scale(0.0625)"` instead of `text` | (c) keep the unrotated `text`
+- Recommendation: (a). It keeps the SVG text selectable and byte-identical across platforms (an integer angle, no `sin`/`cos`); (b) puts the platform's `sin`/`cos` results of rotated glyph outlines into the file. Round 2 implements (c) as the interim and documents it in `hefesto-rendering` "View export to SVG and PNG"; the scene field is an open item for VIEWER's file.
+
+### Q-MISC-111: The PNG view export draws no bitmap-font label text or cell names
+- Kind: platform
+- Status: pending user decision (raised 2026-11-29 by the M10 plot/route round 2 EXPORT workstream)
+- Magic behavior: the display draws non-font label text and the unexpanded-cell captions with its bitmap fonts (`GrPutText`, four label sizes and the large font for cell names), so they are part of what `plot svg` records. Hefesto's core has an outline-font rasteriser (`display/font.cpp`, font labels) but no bitmap-font rasteriser: the desktop draws that text with the toolkit. The SVG export writes the text as `text` elements; the PNG export, which has no toolkit, leaves it out (label rectangles, port lines, font-label glyphs and cell boxes are drawn).
+- Evidence: dbwind/DBWdisplay.c:740-760, :1040-1060, graphics/grText.c; src/core/src/display/export/raster.cpp
+- Options: (a) leave the text out of the PNG and document it (round 2) | (b) bundle a small bitmap font (for example a public-domain 8 × 13 font, Magic's four sizes by scaling) and draw the text with the integer scan-converter | (c) draw it with the first loaded outline font
+- Recommendation: (b) when the desktop export dialog (SHELL, R4) needs it; (a) until then. (c) would make the PNG depend on which fonts a technology loads.
+
+### Q-MISC-112: Size and element caps of the view export
+- Kind: bug
+- Status: approved 2026-11-29 (standing rule) (raised 2026-11-29 by the M10 plot/route round 2 EXPORT workstream; approved under the user's standing approval of crafted-input resource limits in both modes, with the recommended value)
+- Magic behavior: Magic has no PNG export and its SVG export is bounded by the window it records. Hefesto's view export takes a requested pixel size and a scene of any size: a 2³¹-pixel PNG side would allocate without bound, a 2³¹-pixel SVG side makes each sloped or dashed line yield up to 2³¹ pixel runs, and a scene of millions of unmergeable rectangles writes an SVG of hundreds of megabytes.
+- Evidence: design D18 (caps table, "PNG export", "SVG export"); src/core/src/display/export/{png,svg}.cpp
+- Options: (a) PNG and SVG sides of 1 to 16 384 pixels (`DISPLAY-EXPORT-001`) and at most 2 000 000 SVG elements, counting XML elements and the subpaths of each `path` (`DISPLAY-EXPORT-002`), nothing written past either | (b) no caps
+- Recommendation: (a), both modes: 16 384 is the largest texture side common GPUs accept and 1 GiB of RGBA; a 512 × 484 window draws far fewer than 2 000 000 elements.
+- Resolution: fix in both modes — both formats accept 1 to 16 384 pixels per side and the SVG export at most 2 000 000 elements (XML elements plus path subpaths); past either it reports `DISPLAY-EXPORT-001` / `DISPLAY-EXPORT-002` and writes nothing (approved 2026-11-29 under the standing approval for input limits).
+
+### Q-MISC-113: `plot svg` to a file that cannot be created
+- Kind: quirk
+- Status: pending user decision (raised 2026-11-29 by the M10 plot/route round 2 EXPORT workstream; implemented as recommended)
+- Magic behavior: `GrTCairoPlotSVG` passes the name to `cairo_svg_surface_create` and never checks the surface's status: when the file cannot be created (no such directory, no permission) Cairo's surface is in an error state, nothing is written and nothing is reported; the command succeeds.
+- Evidence: graphics/grTCairo1.c:384-401
+- Options: replicate (silent in both modes) | compat (ON silent as Magic; OFF `PLOT-CMD-004` `Couldn't write SVG file "<file>".`, as the other plot formats report)
+- Recommendation: compat (standing rule for behaviours no row covers). Branch point: `plot/cmd/svg_case.cpp` `run_plot_svg`. A write or rename failure after the file is created is `PLOT-IO-001` in both modes (Q-MISC-53).
+
+### Q-MISC-114: MISC-PLOT-12 compares windows of different sizes
+- Kind: platform
+- Status: pending user decision (raised 2026-11-29 by the M10 plot/route round 2 EXPORT workstream)
+- Magic behavior: the captured MISC-PLOT-12 `v.svg` is 815 × 718 (the layout window's Tk drawing area under Xvfb); the case only waits for the window to be visible and does not set its geometry, although design D4 and Q-MISC-52's resolution assume both windows at 512 × 484. Hefesto's headless window has the 512 × 484 frame (`view::kNullScreen`) with its border, caption and scroll bars, so its screen area, which `plot svg` writes as Magic's `w_screenArea` width, is 497 × 469 (`windowpositions` reports `11 11 507 479`; the `-d XR` start-up turns the chrome off only for later windows). The `svg_shape` comparison therefore fails on both numbers.
+- Evidence: tests/golden/MISC/cases/MISC-PLOT-12/expected/v.svg; graphics/grTCairo1.c:380-381; src/core/src/view/window.cpp `inner_area`
+- Options: (a) re-author MISC-PLOT-12 (GOLDEN) so that Magic's layout window is resized to a 512 × 484 drawing area before `plot svg` (Tk `wm geometry` of the layout toplevel, checked with `winfo`) and make Hefesto's first window follow the `-d XR` chrome defaults (VIEWER), so both are 512 × 484 | (b) re-author the case so that both tools print the window's screen area (`windowpositions`) and compare `width`/`height` against it (comparator change) | (c) keep MISC-PLOT-12 as a documented deviation on the two numbers
+- Recommendation: (a); until then the case stays deferred in `deviations.toml`. `plot svg` itself writes the window's screen area in both modes (497 × 469 headless, 512 × 484 for a host-managed 512 × 484 window).
+
 ## view-3d
 
 ### Q-MISC-70: 3D view clips subcell tiles in the wrong coordinate system

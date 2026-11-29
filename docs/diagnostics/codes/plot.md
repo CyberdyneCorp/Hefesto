@@ -137,8 +137,16 @@ the writer's progress callback. With an error code nothing is written.
 ## EXPORT
 
 The SVG and PNG view export reports `DISPLAY-EXPORT-*` codes
-([display.md](display.md)); `plot svg` reports them through `plot`. None
-yet.
+([display.md](display.md)): `DISPLAY-EXPORT-001` for a pixel size that is
+not positive (or a side over 16 384), `DISPLAY-EXPORT-002` for an SVG
+of more than 2 000 000 elements (Q-MISC-112), `DISPLAY-EXPORT-003` when
+zlib fails, `DISPLAY-EXPORT-004` when the window shows no cell or the
+session has no display styles (a headless session without display style
+files). `plot svg` (`plot/cmd/svg_case.cpp`) reports them through `plot`
+and writes no file. A file it cannot create is `PLOT-CMD-004`
+(`Couldn't write SVG file "<file>".`) with `magic-compat` OFF; with it ON
+nothing is reported, as Magic's Cairo surface reports nothing (proposed
+Q-MISC-113). A failed write or rename is `PLOT-IO-001` from the atomic file.
 
 ## Table
 

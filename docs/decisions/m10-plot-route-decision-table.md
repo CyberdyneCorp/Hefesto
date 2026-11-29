@@ -313,3 +313,15 @@ Raised 2026-11-29 by the round 2 PNM and IROUTE workstream; each is implemented 
 | Q-MISC-107 | PNM interrupt is tested once per strip | **fix** | Also test the cancel token before each output row; same message and cleanup. | proposed 2026-11-29 |
 | Q-MISC-108 | Magic's null display (`-dnull`) gives every display style write mask 0, so `default`/`draw <type>` PNM plots are the background only (every PNM capture) | **compat** | ON: display-derived write masks 0, as the captures. OFF: the `7bit` write masks (colours). Loader change is PLOTTECH's; the writer matches the 12 captured images. | proposed 2026-11-29 |
 | Q-LEGACY-120 | `iroute` integer parameters outside the int range wrap (`atoi`) | **fix** | Refuse the value with the parameter's own error; the parameter keeps its value. | proposed 2026-11-29 |
+
+### Round 2 rows (EXPORT)
+
+Raised 2026-11-29 by the EXPORT workstream (tasks 8.1-8.3); the entries are in `open-questions/MISC.md`.
+
+| ID | Question | Kind | Recommendation | Status |
+|---|---|---|---|---|
+| Q-MISC-110 | Font-label text in the SVG view export is written unrotated | **platform** | (a) Add the rotation and font name to `SceneLabel` (VIEWER) and write the integer angle as `rotate(-r x y)`; until then (c) the unrotated `text` (round 2). | pending user decision (proposed) |
+| Q-MISC-111 | The PNG view export draws no bitmap-font label text or cell names | **platform** | (b) Bundle a small bitmap font for the integer scan-converter when the desktop export dialog needs it; (a) leave the text out of the PNG until then (round 2). | pending user decision (proposed) |
+| Q-MISC-112 | Size and element caps of the view export | **fix** | PNG and SVG 1..16 384 pixels per side (`DISPLAY-EXPORT-001`), SVG at most 2 000 000 elements (`DISPLAY-EXPORT-002`), nothing written past either, both modes. | approved 2026-11-29 (standing rule): fix |
+| Q-MISC-113 | `plot svg` to a file that cannot be created | **compat** | ON: silent, nothing written (Magic's unchecked Cairo surface). OFF: `PLOT-CMD-004`. Branch point `run_plot_svg`. | pending user decision (proposed) |
+| Q-MISC-114 | MISC-PLOT-12 compares windows of different sizes (Magic 815 × 718, Hefesto headless 497 × 469) | **platform** | (a) Re-author the case to size Magic's window to 512 × 484 and give Hefesto's first `-d XR` window no chrome; the case stays deferred until then. | pending user decision (proposed) |
