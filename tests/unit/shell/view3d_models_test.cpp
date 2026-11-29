@@ -14,10 +14,13 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <condition_variable>
 #include <cstddef>
 #include <limits>
 #include <iterator>
 #include <memory>
+#include <mutex>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -26,13 +29,17 @@
 #include "../view3d/client/client_fixture.hpp"
 #include "hefesto/gui/wrapper.hpp"
 #include "hefesto/platform/file_picker.hpp"
+#include "hefesto/render/mesh3d_renderer.hpp"
 #include "hefesto/render/mesh3d_shading.hpp"
 #include "hefesto/shell/input_router.hpp"
 #include "hefesto/shell/menu_bar_model.hpp"
 #include "hefesto/shell/view3d_models.hpp"
+#include "hefesto/shell/view3d_overlay.hpp"
 #include "hefesto/ui/line.hpp"
 #include "hefesto/view/window.hpp"
 #include "hefesto/view3d/client/scene.hpp"
+#include "hefesto/view3d/overlay/capacitance.hpp"
+#include "hefesto/view3d/overlay/field.hpp"
 #include "hefesto/view3d/stack/ghost.hpp"
 
 using namespace hefesto::shell;
@@ -1999,4 +2006,536 @@ TEST_CASE("the net overlay is searched again only when the selection, the model 
     CHECK(cache.overlay(d.mesh.get(), s.editor, s.window(), compat).empty());
     CHECK(cache.computations() == 4);
   }
+}
+
+// --- overlays (task 15.1, shell part; design D16) ------------------------------------
+//
+// The overlay controls are native (Magic has no 3D overlays): the view models
+// below take no compat flag; the loading tests further down run both modes.
+
+TEST_CASE("Overlay without extraction data: extraction entries disabled with the missing file named",
+          "[cap:hefesto-3d-visualization][req:Parasitic and field overlays]") {
+  OverlaySources none{"inv_1"};
+  const std::vector<OverlayEntryView> entries = overlay_entries(none, OverlayKind::none);
+  REQUIRE(entries.size() == 7);
+  std::vector<std::string> labels;
+  for (const OverlayEntryView& e : entries) labels.push_back(std::string{hefesto::view3d::overlay::overlay_label(e.overlay)});
+  CHECK(labels == std::vector<std::string>{"None", "Capacitance heat map", "Coupling capacitance",
+                                           "Resistance network", "Current density", "IR drop", "Electromigration"});
+  CHECK(entries[0].enabled);
+  CHECK(entries[0].selected);
+  CHECK(entries[0].accessible_name == "None, selected");
+  for (std::size_t i = 1; i < entries.size(); ++i) {
+    INFO(entries[i].label);
+    CHECK_FALSE(entries[i].enabled);
+    CHECK_FALSE(entries[i].selected);
+  }
+  CHECK(entries[1].label == "Capacitance heat map (no .ext)");
+  CHECK(entries[1].reason == "no extraction data: inv_1.ext not found; run extract all");
+  CHECK(entries[1].accessible_name ==
+        "Capacitance heat map, unavailable: no extraction data: inv_1.ext not found; run extract all");
+  CHECK(entries[2].reason == entries[1].reason);
+  CHECK(entries[3].label == "Resistance network (no .res.ext)");
+  CHECK(entries[3].reason == "no resistance network: inv_1.res.ext not found; run extresist");
+  CHECK(entries[4].reason == "needs a simulation run (M9)");
+  CHECK(entries[5].reason == "needs a reliability run (M9)");
+  CHECK(entries[6].reason == "needs a reliability run (M9)");
+  // A requested overlay without data falls back to None: nothing else changes.
+  CHECK(effective_overlay(OverlayKind::node_capacitance, none) == OverlayKind::none);
+
+  OverlaySources extracted{"inv_1", true};
+  const std::vector<OverlayEntryView> after = overlay_entries(extracted, OverlayKind::node_capacitance);
+  CHECK(after[1].enabled);
+  CHECK(after[1].selected);
+  CHECK(after[1].label == "Capacitance heat map");
+  CHECK(after[1].accessible_name == "Capacitance heat map, selected");
+  CHECK(after[2].enabled);
+  CHECK_FALSE(after[3].enabled);  // no .res.ext yet
+  CHECK(effective_overlay(OverlayKind::node_capacitance, extracted) == OverlayKind::node_capacitance);
+  extracted.res_ext = extracted.simulation = extracted.reliability = true;
+  for (const OverlayEntryView& e : overlay_entries(extracted, OverlayKind::none)) CHECK(e.enabled);
+  CHECK(overlay_button_label(OverlayKind::node_capacitance) == "Overlay: Capacitance heat map");
+  CHECK(overlay_button_name(OverlayKind::none) == "Overlay menu, None");
+}
+
+TEST_CASE("Overlay legend shows units and range",
+          "[cap:hefesto-3d-visualization][req:Parasitic and field overlays]") {
+  // The scenario's dataset: shown values from 0.5 to 12 fF.
+  namespace ov = hefesto::view3d::overlay;
+  ov::Dataset ds;
+  ds.name = "Total node capacitance";
+  ds.unit = "fF";
+  REQUIRE(ov::add_value(ds, "a", 0.5));
+  REQUIRE(ov::add_value(ds, "b", 12.0));
+  REQUIRE(ov::fit_range(ds));
+  ov::Legend legend = ov::make_legend(ds, ov::heat_map(), 5);
+  legend.ticks.push_back({40.0, "40.0"});  // outside the range: not placed
+  const LegendView v = legend_view(legend);
+  CHECK(v.visible);
+  CHECK(v.title == "Total node capacitance");
+  CHECK(v.unit == "fF");
+  CHECK(v.range_text == "0.500 – 12.0 fF");
+  REQUIRE(v.stops.size() == ov::heat_map().stops.size());
+  CHECK(v.stops.front().t == 0.0F);
+  CHECK(v.stops.back().t == 1.0F);
+  REQUIRE(v.ticks.size() == 5);  // between 2 and 11 ticks
+  CHECK(v.ticks.front().t == Catch::Approx(0.0));
+  CHECK(v.ticks.back().t == Catch::Approx(1.0));
+  CHECK(v.ticks.front().label == legend.ticks.front().label);
+  CHECK(v.notice.empty());
+  CHECK(v.accessible_name == "Legend: Total node capacitance in fF, from 0.500 to 12.0 fF");
+  // The scene's notice (a cap reached) follows the legend's own.
+  CHECK(legend_view(legend, "Overlay cut at 1048576 prisms.").accessible_name ==
+        "Legend: Total node capacitance in fF, from 0.500 to 12.0 fF; Overlay cut at 1048576 prisms.");
+  // A single value: its tick at the start of the ramp, no division by zero.
+  ov::Dataset one;
+  one.unit = "fF";
+  REQUIRE(ov::add_value(one, "a", 2.0));
+  REQUIRE(ov::fit_range(one));
+  const LegendView single = legend_view(ov::make_legend(one, ov::heat_map(), 5));
+  REQUIRE(single.ticks.size() == 1);
+  CHECK(single.ticks[0].t == 0.0F);
+}
+
+TEST_CASE("Coupling markers filtered by threshold: the threshold control's steps and text",
+          "[cap:hefesto-3d-visualization][req:Parasitic and field overlays]") {
+  CHECK(threshold_text(0.0) == "All");
+  CHECK(threshold_name(0.0) == "Coupling threshold, all markers shown");
+  CHECK(step_threshold(0.0, 1) == Catch::Approx(0.01));
+  CHECK(step_threshold(0.05, 1) == Catch::Approx(0.1));
+  CHECK(step_threshold(0.1, -1) == Catch::Approx(0.05));
+  CHECK(step_threshold(0.0, -1) == 0.0);
+  CHECK(step_threshold(100.0, 1) == Catch::Approx(100.0));
+  CHECK(step_threshold(0.07, -1) == Catch::Approx(0.05));  // between steps: snaps down first
+  CHECK(step_threshold(0.07, 1) == Catch::Approx(0.1));
+  CHECK(threshold_text(0.1) == "≥ 0.100 fF");
+  CHECK(threshold_name(0.1) == "Coupling threshold, 0.100 femtofarads");
+  // The scenario's two capacitors at a threshold of 0.1 fF.
+  CHECK(passes_threshold(0.2, 0.1));
+  CHECK_FALSE(passes_threshold(0.05, 0.1));
+  CHECK(passes_threshold(0.05, 0.0));
+}
+
+TEST_CASE("Coupling markers filtered by threshold: the threshold and opacity change what the frame draws",
+          "[cap:hefesto-3d-visualization][req:Parasitic and field overlays]") {
+  OverlayControls c;
+  c.overlay = OverlayKind::coupling_capacitance;
+  const std::vector<double> coupling{0.05, 0.2};  // the scenario's two capacitors, fF
+  OverlayDrawState s = overlay_draw_state(c, OverlayKind::coupling_capacitance, coupling);
+  CHECK(s.edges == std::vector<std::size_t>{0, 1});  // threshold 0: every marker
+  CHECK(s.alpha == Catch::Approx(0.8));
+  CHECK_FALSE(s.dim_base);  // markers only, the layers stay as they are
+  c.threshold_ff = 0.1;
+  s = overlay_draw_state(c, OverlayKind::coupling_capacitance, coupling);
+  CHECK(s.edges == std::vector<std::size_t>{1});  // only the 0.2 fF marker
+  c.opacity_percent = 30;
+  CHECK(overlay_draw_state(c, OverlayKind::coupling_capacitance, coupling).alpha == Catch::Approx(0.3));
+  // The threshold does not filter the resistance network's edges.
+  CHECK(overlay_draw_state(c, OverlayKind::resistance_network, coupling).edges.size() == 2);
+  // The heat map dims the layers under it and draws no edges.
+  const OverlayDrawState heat = overlay_draw_state(c, OverlayKind::node_capacitance, coupling);
+  CHECK(heat.dim_base);
+  CHECK(heat.edges.empty());
+  // None: nothing drawn.
+  const OverlayDrawState none = overlay_draw_state(c, OverlayKind::none, coupling);
+  CHECK(none.alpha == 0.0F);
+  CHECK(none.edges.empty());
+
+  // The steppers act only where they apply.
+  CHECK_FALSE(threshold_stepper(c, OverlayKind::node_capacitance).up_enabled);
+  const OverlayStepperView t = threshold_stepper(c, OverlayKind::coupling_capacitance);
+  CHECK(t.up_enabled);
+  CHECK(t.down_enabled);
+  CHECK(t.value == "≥ 0.100 fF");
+  CHECK(t.accessible_name == "Coupling threshold, 0.100 femtofarads");
+  const OverlayStepperView o = opacity_stepper(c, OverlayKind::none);
+  CHECK_FALSE(o.up_enabled);
+  CHECK_FALSE(o.down_enabled);
+  CHECK(o.tooltip == "Choose an overlay first");
+  c.opacity_percent = 100;
+  const OverlayStepperView full = opacity_stepper(c, OverlayKind::node_capacitance);
+  CHECK_FALSE(full.up_enabled);
+  CHECK(full.down_enabled);
+  CHECK(full.accessible_name == "Overlay opacity, 100 percent");
+}
+
+TEST_CASE("Overlay legend shows units and range: the painted ramp interpolates the dataset's stops",
+          "[cap:hefesto-3d-visualization][req:Parasitic and field overlays]") {
+  const std::vector<LegendStopView> stops{{0.0F, {0.0F, 0.0F, 1.0F}}, {1.0F, {1.0F, 0.0F, 0.0F}}};
+  CHECK(ramp_color(stops, 0.0F) == std::array<float, 3>{0.0F, 0.0F, 1.0F});
+  CHECK(ramp_color(stops, 1.0F) == std::array<float, 3>{1.0F, 0.0F, 0.0F});
+  CHECK(ramp_color(stops, 0.5F)[0] == Catch::Approx(0.5));
+  CHECK(ramp_color(stops, 7.0F) == std::array<float, 3>{1.0F, 0.0F, 0.0F});
+  CHECK(ramp_color(stops, std::numeric_limits<float>::quiet_NaN()) == std::array<float, 3>{0.0F, 0.0F, 1.0F});
+  CHECK(ramp_color({}, 0.5F) == std::array<float, 3>{0.0F, 0.0F, 0.0F});
+}
+
+TEST_CASE("the overlay opacity runs from 0 to 100 percent in steps of 10",
+          "[cap:hefesto-3d-visualization][req:Parasitic and field overlays]") {
+  const OverlayControls c;
+  CHECK(c.opacity_percent == 80);
+  CHECK(step_opacity(80, 1) == 90);
+  CHECK(step_opacity(100, 1) == 100);
+  CHECK(step_opacity(0, -1) == 0);
+  CHECK(step_opacity(10, -1) == 0);
+  CHECK(opacity_text(80) == "80 %");
+  CHECK(opacity_name(80) == "Overlay opacity, 80 percent");
+  CHECK(opacity_alpha(0) == 0.0F);
+  CHECK(opacity_alpha(100) == 1.0F);
+  CHECK(opacity_alpha(250) == 1.0F);
+}
+
+TEST_CASE("Resistance network edges with values: labels placed only where they fit, without overlap",
+          "[cap:hefesto-3d-visualization][req:Parasitic and field overlays]") {
+  const LabelArea area{0.0F, 0.0F, 200.0F, 100.0F};
+  using A = std::array<float, 2>;
+  const std::vector<EdgeLabelCandidate> c{
+      {A{50.0F, 50.0F}, 40.0F, 16.0F, 10.0},    // 0: overlaps 1, which has the larger value
+      {A{60.0F, 52.0F}, 40.0F, 16.0F, 200.0},   // 1: kept
+      {A{150.0F, 50.0F}, 40.0F, 16.0F, 5.0},    // 2: kept
+      {A{195.0F, 50.0F}, 40.0F, 16.0F, 900.0},  // 3: runs past the right edge
+      {std::nullopt, 40.0F, 16.0F, 1000.0},     // 4: behind the camera
+      {A{150.0F, 80.0F}, 40.0F, 16.0F, std::numeric_limits<double>::quiet_NaN()},  // 5: NaN sorts as 0
+  };
+  const std::vector<std::size_t> kept = place_edge_labels(c, area);
+  CHECK(kept == std::vector<std::size_t>{1, 2, 5});
+  // Never more than kMaxEdgeLabels, however many fit.
+  std::vector<EdgeLabelCandidate> many;
+  for (int i = 0; i < 1000; ++i) many.push_back({A{static_cast<float>(i) * 10.0F + 5.0F, 5.0F}, 4.0F, 4.0F, 1.0});
+  CHECK(place_edge_labels(many, LabelArea{0.0F, 0.0F, 1.0e5F, 10.0F}).size() == kMaxEdgeLabels);
+}
+
+// Regression (round 7 CI capture): the legend drew every tick label of a
+// five-tick legend, so "0.291 fF", "0.335 fF", ... ran into each other.
+TEST_CASE("Overlay legend shows units and range: tick labels that would overlap are not drawn",
+          "[cap:hefesto-3d-visualization][req:Parasitic and field overlays]") {
+  // Five 50 px labels on a 130 px ramp (the capture's case): only the ends fit.
+  const std::vector<TickLabelBox> crowded{{0.0F, 50.0F}, {20.0F, 50.0F}, {40.0F, 50.0F}, {60.0F, 50.0F},
+                                          {80.0F, 50.0F}};
+  CHECK(visible_tick_labels(crowded) == std::vector<bool>{true, false, false, false, true});
+  // Room for the middle one: kept, with kTickLabelGap on both sides.
+  const std::vector<TickLabelBox> roomy{{0.0F, 40.0F}, {100.0F, 40.0F}, {200.0F, 40.0F}};
+  CHECK(visible_tick_labels(roomy) == std::vector<bool>{true, true, true});
+  // A middle label kept blocks the next one that runs into it.
+  const std::vector<TickLabelBox> run{{0.0F, 20.0F}, {30.0F, 40.0F}, {60.0F, 40.0F}, {140.0F, 20.0F}};
+  CHECK(visible_tick_labels(run) == std::vector<bool>{true, true, false, true});
+  CHECK(visible_tick_labels({}).empty());
+  CHECK(visible_tick_labels(std::vector<TickLabelBox>{{0.0F, 10.0F}}) == std::vector<bool>{true});
+}
+
+TEST_CASE("the overlay loader keeps only the latest submission's result",
+          "[cap:hefesto-3d-visualization][req:Parasitic and field overlays]") {
+  std::mutex m;
+  std::condition_variable cv;
+  bool release = false;
+  LatestJob<int> job;
+  job.submit(1, [&] {
+    std::unique_lock lock(m);
+    cv.wait(lock, [&] { return release; });
+    return 1;
+  });
+  job.submit(2, [] { return 2; });  // 1 runs; 2 waits
+  job.submit(3, [] { return 3; });  // replaces 2
+  {
+    const std::lock_guard lock(m);
+    release = true;
+  }
+  cv.notify_all();
+  job.wait_idle();
+  CHECK(job.take() == std::optional<int>{3});
+  CHECK_FALSE(job.take().has_value());  // once
+  job.submit(4, [] { return 4; });
+  job.wait_idle();
+  job.cancel();  // the window closed: the result is dropped
+  CHECK_FALSE(job.take().has_value());
+}
+
+TEST_CASE("an overlay is loaded again when the cell, a data file's mtime, the mode or the model change",
+          "[cap:hefesto-3d-visualization][req:Parasitic and field overlays]") {
+  const OverlayKey a{OverlayKind::node_capacitance, "inv_1", "/w/inv_1.ext", 100, "", 0, false, 1, true, 0.0};
+  OverlayKey b = a;
+  CHECK(a == b);
+  b.ext_mtime = 101;
+  CHECK_FALSE(a == b);
+  b = a;
+  b.cell = "dfxtp_1";
+  CHECK_FALSE(a == b);
+  b = a;
+  b.mask_mode = true;
+  CHECK_FALSE(a == b);
+  b = a;
+  b.model_build = 2;  // a new model (an edit, a rebuild)
+  CHECK_FALSE(a == b);
+}
+
+namespace {
+
+namespace ov = hefesto::view3d::overlay;
+using Frame = OverlayFrameData<hefesto::render::ColoredPrism, hefesto::render::OverlayEdge>;
+
+// One overlay load of the open window's cell, as the tab submits it.
+ov::OverlayScene load_of(ClientSession& s, OverlayKind overlay, double threshold_ff = 0.0) {
+  OverlayLoad load;
+  load.overlay = overlay;
+  load.cell = s.window().cell;
+  load.threshold_ff = threshold_ff;
+  load.magic_compat = s.project.compat.magic_compat;
+  auto mesh = std::make_shared<view3d::MeshModel>();
+  mesh->units_per_root = 1;
+  load.mesh = mesh;
+  load.window = s.window();
+  load.editor = &s.editor;
+  load.lock = &s.editor.database_lock;
+  load.fs = &s.services.view().files;
+  hefesto::diag::CollectingSink sink;
+  return load_overlay(load, sink);
+}
+
+// The fixture cell's `.ext`: metal1 (0,0)-(100,50) and metal2 (20,10)-(60,40),
+// not connected, with their capacitance to ground in aF and a coupling cap.
+constexpr std::string_view kC3dExt = R"(timestamp 0
+version 8.3
+tech v3d
+style default
+scale 1000 1 1
+resistclasses 1000
+node "m1" 0 1500 1 1 metal1 0 0
+node "m2" 0 400 21 11 metal2 0 0
+cap "m1" "m2" 250
+)";
+
+// A scene of two prisms and three edges at absolute coordinates.
+std::shared_ptr<const ov::OverlayScene> synthetic_scene() {
+  auto scene = std::make_shared<ov::OverlayScene>();
+  scene->prisms.push_back({100.0F, 200.0F, 110.0F, 210.0F, 0.0F, 1.0F, {255, 0, 0}});
+  scene->prisms.push_back({120.0F, 205.0F, 130.0F, 215.0F, 1.0F, 2.0F, {0, 0, 255}});
+  for (const double v : {0.05, 0.2, 3.0}) {
+    ov::OverlayEdge e;
+    e.x0 = 100.0F;
+    e.y0 = 200.0F;
+    e.x1 = 130.0F;
+    e.y1 = 215.0F;
+    e.value = v;
+    e.label = std::to_string(v);
+    scene->edges.push_back(e);
+  }
+  return scene;
+}
+
+}  // namespace
+
+TEST_CASE("Capacitance heat map: an extracted cell's nets drawn as heat prisms, magic-compat ON and OFF",
+          "[cap:hefesto-3d-visualization][req:Parasitic and field overlays]") {
+  for (const bool compat : {true, false}) {
+    INFO("magic-compat " << compat);
+    ClientSession s(compat);
+    open(s);
+    auto& files = s.services.view().files;
+    // Before extraction: the entry names the missing file, the load says why.
+    OverlayFiles found = find_overlay_files(files, s.editor.search_paths, s.editor.path_variables, "c3d");
+    CHECK_FALSE(found.ext.has_value());
+    CHECK_FALSE(overlay_sources("c3d", found).ext);
+    // The fixture's session has no layout window to run `extract all` in:
+    // c3d.ext as the extractor writes it, one node on each metal (the
+    // window test extracts a sky130 cell for real).
+    REQUIRE(files.write_atomic("c3d.ext", kC3dExt).ok());
+    found = find_overlay_files(files, s.editor.search_paths, s.editor.path_variables, "c3d");
+    REQUIRE(found.ext.has_value());
+    CHECK_FALSE(found.res_ext.has_value());
+    const OverlaySources sources = overlay_sources("c3d", found);
+    CHECK(sources.ext);
+    CHECK(effective_overlay(OverlayKind::node_capacitance, sources) == OverlayKind::node_capacitance);
+    CHECK(effective_overlay(OverlayKind::resistance_network, sources) == OverlayKind::none);
+
+    const ov::OverlayScene scene = load_of(s, OverlayKind::node_capacitance);
+    CHECK_FALSE(scene.prisms.empty());  // the metal1 and metal2 nets
+    CHECK(scene.edges.empty());
+    const LegendView legend = legend_view(scene.legend, scene.notice);
+    CHECK(legend.unit == "fF");
+    CHECK(legend.title == "Total node capacitance");
+    CHECK_FALSE(legend.stops.empty());
+    // Each net's `.ext` total: 0.4 + 0.25 and 1.5 + 0.25 fF.
+    CHECK(scene.legend.min == Catch::Approx(0.65));
+    CHECK(scene.legend.max == Catch::Approx(1.75));
+    // Coupling capacitance: one marker of 0.25 fF, hidden at 0.5 fF.
+    const ov::OverlayScene coupling = load_of(s, OverlayKind::coupling_capacitance);
+    REQUIRE(coupling.edges.size() == 1);
+    CHECK(coupling.edges[0].value == Catch::Approx(0.25));
+    CHECK(load_of(s, OverlayKind::coupling_capacitance, 0.5).edges.empty());
+
+    // The frame: prisms copied field by field, the layers dimmed, alpha = opacity.
+    Frame frame;
+    frame.set_scene(std::make_shared<const ov::OverlayScene>(scene), OverlayKind::node_capacitance);
+    hefesto::render::DrawParams params;
+    OverlayControls controls;
+    controls.overlay = OverlayKind::node_capacitance;
+    REQUIRE(frame.apply(params, OverlayKind::node_capacitance, controls));
+    REQUIRE(params.heat_prisms.size() == scene.prisms.size());
+    const std::array<double, 2> origin = scene_origin(scene);
+    CHECK(params.overlay_origin == origin);
+    CHECK(params.heat_prisms[0].x0 == Catch::Approx(static_cast<double>(scene.prisms[0].x0) - origin[0]));
+    CHECK(params.heat_prisms[0].z_top == scene.prisms[0].z_top);
+    CHECK(params.heat_prisms[0].rgb == scene.prisms[0].rgb);
+    CHECK(params.heat_alpha == Catch::Approx(0.8));
+    CHECK(params.dim_base);
+    CHECK(params.overlay_edges.empty());
+  }
+}
+
+TEST_CASE("Overlay without extraction data: the load of a missing file gives an empty scene with the reason",
+          "[cap:hefesto-3d-visualization][req:Parasitic and field overlays]") {
+  for (const bool compat : {true, false}) {
+    INFO("magic-compat " << compat);
+    ClientSession s(compat);
+    open(s);
+    for (const OverlayKind kind : {OverlayKind::node_capacitance, OverlayKind::resistance_network}) {
+      const ov::OverlayScene scene = load_of(s, kind);
+      CHECK(scene.prisms.empty());
+      CHECK(scene.edges.empty());
+      CHECK_FALSE(scene.notice.empty());
+    }
+    // The field datasets without an M9 source.
+    const ov::OverlayScene field = load_of(s, OverlayKind::current_density);
+    CHECK(field.prisms.empty());
+    CHECK(field.notice.find("M9") != std::string::npos);
+    // Nothing to draw: the frame leaves DrawParams alone.
+    Frame frame;
+    frame.set_scene(std::make_shared<const ov::OverlayScene>(field), OverlayKind::current_density);
+    hefesto::render::DrawParams params;
+    CHECK_FALSE(frame.apply(params, OverlayKind::none, OverlayControls{}));
+    CHECK(params.heat_prisms.empty());
+    CHECK_FALSE(params.dim_base);
+  }
+}
+
+TEST_CASE("Coupling markers filtered by threshold: the threshold and opacity reach DrawParams",
+          "[cap:hefesto-3d-visualization][req:Parasitic and field overlays]") {
+  Frame frame;
+  frame.set_scene(synthetic_scene(), OverlayKind::coupling_capacitance);
+  OverlayControls c;
+  c.overlay = OverlayKind::coupling_capacitance;
+  hefesto::render::DrawParams params;
+  REQUIRE(frame.apply(params, OverlayKind::coupling_capacitance, c));
+  CHECK(params.overlay_edges.size() == 3);
+  CHECK(params.heat_prisms.empty());  // markers only
+  CHECK_FALSE(params.dim_base);
+  CHECK(params.overlay_edges[0].x0 == Catch::Approx(0.0));  // relative to the scene's corner
+  CHECK(params.overlay_edges[0].y1 == Catch::Approx(15.0));
+  c.threshold_ff = 0.1;
+  REQUIRE(frame.apply(params, OverlayKind::coupling_capacitance, c));
+  CHECK(params.overlay_edges.size() == 2);
+  CHECK(frame.shown_edges() == std::vector<std::size_t>{1, 2});
+  c.opacity_percent = 0;  // hidden: edges carry no alpha
+  REQUIRE(frame.apply(params, OverlayKind::coupling_capacitance, c));
+  CHECK(params.overlay_edges.empty());
+  CHECK(params.heat_alpha == 0.0F);
+  // A load of another overlay is not drawn while it is not the one shown.
+  hefesto::render::DrawParams other;
+  CHECK_FALSE(frame.apply(other, OverlayKind::node_capacitance, c));
+  CHECK(other.overlay_edges.empty());
+}
+
+TEST_CASE("Resistance network edges with values: every edge drawn, labels of the shown edges",
+          "[cap:hefesto-3d-visualization][req:Parasitic and field overlays]") {
+  Frame frame;
+  frame.set_scene(synthetic_scene(), OverlayKind::resistance_network);
+  OverlayControls c;
+  c.overlay = OverlayKind::resistance_network;
+  c.threshold_ff = 50.0;  // the coupling threshold does not apply
+  hefesto::render::DrawParams params;
+  // A net overlay in the frame: its origin is shared.
+  const std::vector<hefesto::render::OverlayPrism> net(1);
+  params.net_overlay = net;
+  params.overlay_origin = {90.0, 190.0};
+  REQUIRE(frame.apply(params, OverlayKind::resistance_network, c));
+  CHECK(params.overlay_origin == std::array<double, 2>{90.0, 190.0});
+  REQUIRE(params.overlay_edges.size() == 3);
+  CHECK(params.overlay_edges[0].x0 == Catch::Approx(10.0));
+  CHECK(frame.shown_edges() == std::vector<std::size_t>{0, 1, 2});
+  CHECK(frame.origin() == std::array<double, 2>{90.0, 190.0});
+  CHECK(params.heat_prisms.empty());
+}
+
+// Regression (round 7 review): the em.ratio legend spread three band colours
+// evenly over the data's range and the ramp blended them, so a dataset from 0
+// to 0.5 showed red at 0.5 while every prism was neutral.
+TEST_CASE("Field dataset shown unrecomputed: the em.ratio legend shows the prisms' band colours",
+          "[cap:hefesto-3d-visualization][req:Parasitic and field overlays]") {
+  const auto to_float = [](const ov::Rgb& c) {
+    return std::array<float, 3>{static_cast<float>(c[0]) / 255.0F, static_cast<float>(c[1]) / 255.0F,
+                                static_cast<float>(c[2]) / 255.0F};
+  };
+  for (const std::vector<double>& values : {std::vector<double>{0.0, 0.5}, std::vector<double>{0.2, 0.9, 1.6}}) {
+    ov::FieldSet set;
+    set.quantity = ov::FieldQuantity::em_ratio;
+    for (const double v : values) set.samples.push_back({hefesto::db::Rect{0, 0, 1, 1}, std::nullopt, "w", v});
+    // field_scene's legend (no technology: no prisms, the legend only).
+    hefesto::editor::EditorState none;
+    const ov::Legend legend = ov::field_scene(hefesto::view3d::MeshModel{}, none, hefesto::view3d::WindowState{}, set).legend;
+    const LegendView v = legend_view(legend);
+    REQUIRE_FALSE(v.ticks.empty());
+    for (std::size_t i = 0; i < v.ticks.size(); ++i) {
+      INFO("tick " << legend.ticks[i].value);
+      const std::array<float, 3> shown = ramp_color(v.stops, v.ticks[i].t);
+      const std::array<float, 3> want = to_float(ov::ratio_color(legend.ticks[i].value, set.warn_ratio));
+      for (std::size_t k = 0; k < 3; ++k) CHECK(shown[k] == Catch::Approx(want[k]).margin(1.0e-6));
+    }
+  }
+}
+
+// Regression (round 7 review): a scene without data showed "0.00 – 0.00 fF"
+// next to "No extraction data".
+TEST_CASE("Overlay without extraction data: the legend shows no range",
+          "[cap:hefesto-3d-visualization][req:Parasitic and field overlays]") {
+  const ov::OverlayScene scene = ov::missing_data_scene(OverlayKind::node_capacitance, "No extraction data.");
+  const LegendView v = legend_view(scene.legend, scene.notice);
+  CHECK(v.visible);
+  CHECK(v.range_text.empty());
+  CHECK(v.ticks.empty());
+  CHECK(v.notice == "No extraction data.");
+  CHECK(v.accessible_name == "Legend: Capacitance heat map in fF; No extraction data.");
+}
+
+// Regression (round 7 review): the value labels were drawn at 0 % opacity,
+// where no edge is drawn.
+TEST_CASE("Resistance network edges with values: no labels at 0 percent opacity",
+          "[cap:hefesto-3d-visualization][req:Parasitic and field overlays]") {
+  OverlayControls c;
+  c.overlay = OverlayKind::resistance_network;
+  CHECK(edge_labels_drawn(OverlayKind::resistance_network, true, c));
+  CHECK_FALSE(edge_labels_drawn(OverlayKind::resistance_network, false, c));
+  CHECK_FALSE(edge_labels_drawn(OverlayKind::coupling_capacitance, true, c));
+  c.opacity_percent = 0;
+  CHECK_FALSE(edge_labels_drawn(OverlayKind::resistance_network, true, c));
+  c.opacity_percent = 10;
+  CHECK(edge_labels_drawn(OverlayKind::resistance_network, true, c));
+}
+
+// Regression (round 7 review): every repaint measured and projected every
+// shown edge and sorted them all (E7 capped only the labels placed).
+TEST_CASE("Resistance network edges with values: only the largest values are label candidates",
+          "[cap:hefesto-3d-visualization][req:Parasitic and field overlays]") {
+  const std::vector<double> values{1.0, -9.0, 3.0, std::numeric_limits<double>::quiet_NaN(), 9.0, 2.0};
+  CHECK(label_candidates(values, 3) == std::vector<std::size_t>{1, 4, 2});  // |-9| = |9|: lower index first
+  CHECK(label_candidates(values, 100) == std::vector<std::size_t>{1, 4, 2, 5, 0, 3});
+  CHECK(label_candidates({}, 3).empty());
+  std::vector<double> many(1u << 20, 1.0);
+  many[777777] = 5.0;
+  const std::vector<std::size_t> picked = label_candidates(many);
+  REQUIRE(picked.size() == kMaxEdgeLabelCandidates);
+  CHECK(picked.front() == 777777);
+  CHECK(picked[1] == 0);
+}
+
+// Regression (round 7 review): the capture checked only the prism count, so
+// prisms drawn far above the cell (mask-layer mode, magic-compat ON) passed.
+TEST_CASE("Capacitance heat map: the capture's check that the prisms lie on the drawn layers",
+          "[cap:hefesto-3d-visualization][req:Parasitic and field overlays]") {
+  const std::vector<hefesto::view3d::DrawHeight> heights{{0.0F, 0.0F}, {0.5F, 0.2F}, {1.0F, 0.4F}};
+  const auto prism = [](float bottom, float top) { return ov::ColoredPrism{0.0F, 0.0F, 1.0F, 1.0F, bottom, top, {}}; };
+  CHECK(prisms_within_layers(std::vector<ov::ColoredPrism>{prism(0.5F, 0.7F), prism(1.0F, 1.4F)}, heights));
+  CHECK(prisms_within_layers(std::vector<ov::ColoredPrism>{prism(0.3F, 1.6F)}, heights));  // within the slack
+  CHECK_FALSE(prisms_within_layers(std::vector<ov::ColoredPrism>{prism(100.0F, 140.0F)}, heights));
+  CHECK(prisms_within_layers({}, heights));
+  CHECK_FALSE(prisms_within_layers(std::vector<ov::ColoredPrism>{prism(0.5F, 0.7F)}, {}));
 }

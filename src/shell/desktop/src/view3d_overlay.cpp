@@ -1,0 +1,542 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 The Hefesto Authors
+//
+// The 3D tab's overlay controls as view models (view3d_overlay.hpp; task
+// 15.1 shell part). Owner: SHELL.
+
+#include "hefesto/shell/view3d_overlay.hpp"
+
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <cstddef>
+#include <cstdio>
+#include <limits>
+#include <numeric>
+
+#include "hefesto/editor/editor_state.hpp"
+#include "hefesto/view3d/overlay/capacitance.hpp"
+#include "hefesto/view3d/overlay/resistance.hpp"
+
+namespace hefesto::shell {
+
+namespace {
+
+constexpr std::string_view kSimulationReason = "needs a simulation run (M9)";
+constexpr std::string_view kReliabilityReason = "needs a reliability run (M9)";
+
+std::string ext_reason(const OverlaySources& s) {
+  return "no extraction data: " + s.cell + ".ext not found; run extract all";
+}
+
+std::string res_reason(const OverlaySources& s) {
+  return "no resistance network: " + s.cell + ".res.ext not found; run extresist";
+}
+
+// The short form a disabled menu entry carries after its label.
+std::string short_reason(OverlayKind overlay) {
+  switch (overlay) {
+    case OverlayKind::node_capacitance:
+    case OverlayKind::coupling_capacitance:
+      return "no .ext";
+    case OverlayKind::resistance_network:
+      return "no .res.ext";
+    case OverlayKind::current_density:
+      return "needs simulation (M9)";
+    case OverlayKind::ir_drop:
+    case OverlayKind::electromigration:
+      return "needs reliability run (M9)";
+    case OverlayKind::none:
+      break;
+  }
+  return {};
+}
+
+std::string label_of(OverlayKind overlay) {
+  return std::string{view3d::overlay::overlay_label(overlay)};
+}
+
+bool boxes_near(const std::array<float, 4>& a, const std::array<float, 4>& b) noexcept {
+  return a[0] < b[2] + kEdgeLabelGap && b[0] < a[2] + kEdgeLabelGap && a[1] < b[3] + kEdgeLabelGap &&
+         b[1] < a[3] + kEdgeLabelGap;
+}
+
+// The label box of `c` (x0, y0, x1, y1), when it lies wholly inside `area`.
+std::optional<std::array<float, 4>> label_box(const EdgeLabelCandidate& c, const LabelArea& area) {
+  if (!c.anchor || !(c.width > 0.0F) || !(c.height > 0.0F)) return std::nullopt;
+  const auto [x, y] = *c.anchor;
+  if (!std::isfinite(x) || !std::isfinite(y)) return std::nullopt;
+  const std::array<float, 4> box{x - c.width / 2.0F, y - c.height / 2.0F, x + c.width / 2.0F, y + c.height / 2.0F};
+  if (box[0] < area.x0 || box[1] < area.y0 || box[2] > area.x1 || box[3] > area.y1) return std::nullopt;
+  return box;
+}
+
+}  // namespace
+
+std::string overlay_unavailable_reason(OverlayKind overlay, const OverlaySources& sources) {
+  switch (overlay) {
+    case OverlayKind::node_capacitance:
+    case OverlayKind::coupling_capacitance:
+      return sources.ext ? std::string{} : ext_reason(sources);
+    case OverlayKind::resistance_network:
+      return sources.res_ext ? std::string{} : res_reason(sources);
+    case OverlayKind::current_density:
+      return sources.simulation ? std::string{} : std::string{kSimulationReason};
+    case OverlayKind::ir_drop:
+    case OverlayKind::electromigration:
+      return sources.reliability ? std::string{} : std::string{kReliabilityReason};
+    case OverlayKind::none:
+      break;
+  }
+  return {};
+}
+
+std::vector<OverlayEntryView> overlay_entries(const OverlaySources& sources, OverlayKind selected) {
+  std::vector<OverlayEntryView> out;
+  out.reserve(view3d::overlay::kOverlayKinds.size());
+  for (const OverlayKind overlay : view3d::overlay::kOverlayKinds) {
+    OverlayEntryView e;
+    e.overlay = overlay;
+    e.reason = overlay_unavailable_reason(overlay, sources);
+    e.enabled = e.reason.empty();
+    e.selected = overlay == selected && e.enabled;
+    const std::string label = label_of(overlay);
+    e.label = e.enabled ? label : label + " (" + short_reason(overlay) + ")";
+    e.accessible_name = label;
+    if (e.selected) e.accessible_name += ", selected";
+    if (!e.enabled) e.accessible_name += ", unavailable: " + e.reason;
+    out.push_back(std::move(e));
+  }
+  return out;
+}
+
+OverlayKind effective_overlay(OverlayKind requested, const OverlaySources& sources) {
+  return overlay_unavailable_reason(requested, sources).empty() ? requested : OverlayKind::none;
+}
+
+std::string overlay_button_label(OverlayKind selected) {
+  return "Overlay: " + label_of(selected);
+}
+
+std::string overlay_button_name(OverlayKind selected) {
+  return "Overlay menu, " + label_of(selected);
+}
+
+bool overlay_uses_prisms(OverlayKind overlay) noexcept {
+  return overlay == OverlayKind::node_capacitance || overlay == OverlayKind::current_density ||
+         overlay == OverlayKind::ir_drop || overlay == OverlayKind::electromigration;
+}
+
+bool overlay_uses_edges(OverlayKind overlay) noexcept {
+  return overlay == OverlayKind::coupling_capacitance || overlay == OverlayKind::resistance_network;
+}
+
+double step_threshold(double value_ff, int step) noexcept {
+  const auto& ladder = kCouplingThresholdsFf;
+  // The step at or just below the value (a value between steps snaps to it first).
+  std::size_t i = 0;
+  while (i + 1 < ladder.size() && ladder[i + 1] <= value_ff + 1e-12) ++i;
+  if (step > 0) return ladder[std::min(i + static_cast<std::size_t>(step), ladder.size() - 1)];
+  if (step < 0) {
+    if (ladder[i] < value_ff - 1e-12) return ladder[i];  // snapped down
+    const std::size_t down = static_cast<std::size_t>(-step);
+    return ladder[i >= down ? i - down : 0];
+  }
+  return value_ff;
+}
+
+std::string threshold_text(double value_ff) {
+  if (!(value_ff > 0.0)) return "All";
+  return "≥ " + view3d::overlay::format_with_unit(value_ff, "fF");
+}
+
+std::string threshold_name(double value_ff) {
+  if (!(value_ff > 0.0)) return "Coupling threshold, all markers shown";
+  return "Coupling threshold, " + view3d::overlay::format_value(value_ff) + " femtofarads";
+}
+
+bool passes_threshold(double value_ff, double threshold_ff) noexcept {
+  return !(threshold_ff > 0.0) || std::abs(value_ff) >= threshold_ff;
+}
+
+int step_opacity(int percent, int step) noexcept {
+  const long next = static_cast<long>(percent) + static_cast<long>(step) * kOverlayOpacityStep;
+  return static_cast<int>(std::clamp(next, 0L, 100L));
+}
+
+std::string opacity_text(int percent) {
+  return std::to_string(std::clamp(percent, 0, 100)) + " %";
+}
+
+std::string opacity_name(int percent) {
+  return "Overlay opacity, " + std::to_string(std::clamp(percent, 0, 100)) + " percent";
+}
+
+float opacity_alpha(int percent) noexcept {
+  return static_cast<float>(std::clamp(percent, 0, 100)) / 100.0F;
+}
+
+OverlayStepperView opacity_stepper(const OverlayControls& controls, OverlayKind shown) {
+  OverlayStepperView v;
+  v.label = "Opacity";
+  v.value = opacity_text(controls.opacity_percent);
+  v.accessible_name = opacity_name(controls.opacity_percent);
+  const bool on = shown != OverlayKind::none;
+  v.down_enabled = on && controls.opacity_percent > 0;
+  v.up_enabled = on && controls.opacity_percent < 100;
+  v.tooltip = on ? "Overlay opacity, 0 to 100 %" : "Choose an overlay first";
+  return v;
+}
+
+OverlayStepperView threshold_stepper(const OverlayControls& controls, OverlayKind shown) {
+  OverlayStepperView v;
+  v.label = "Coupling threshold";
+  v.value = threshold_text(controls.threshold_ff);
+  v.accessible_name = threshold_name(controls.threshold_ff);
+  const bool on = shown == OverlayKind::coupling_capacitance;
+  v.down_enabled = on && controls.threshold_ff > 0.0;
+  v.up_enabled = on && controls.threshold_ff < kCouplingThresholdsFf.back();
+  v.tooltip = "Coupling capacitance overlay only: markers below the threshold are not drawn";
+  return v;
+}
+
+OverlayDrawState overlay_draw_state(const OverlayControls& controls, OverlayKind shown,
+                                    std::span<const double> edge_values) {
+  OverlayDrawState s;
+  if (shown == OverlayKind::none) return s;
+  s.alpha = opacity_alpha(controls.opacity_percent);
+  s.dim_base = overlay_uses_prisms(shown);
+  if (!overlay_uses_edges(shown)) return s;
+  const bool filter = shown == OverlayKind::coupling_capacitance;
+  for (std::size_t i = 0; i < edge_values.size(); ++i) {
+    if (!filter || passes_threshold(edge_values[i], controls.threshold_ff)) s.edges.push_back(i);
+  }
+  return s;
+}
+
+std::array<float, 3> ramp_color(std::span<const LegendStopView> stops, float t) noexcept {
+  if (stops.empty()) return {0.0F, 0.0F, 0.0F};
+  const float u = std::isfinite(t) ? std::clamp(t, 0.0F, 1.0F) : 0.0F;
+  if (u <= stops.front().t) return stops.front().rgb;
+  for (std::size_t i = 1; i < stops.size(); ++i) {
+    const LegendStopView& a = stops[i - 1];
+    const LegendStopView& b = stops[i];
+    if (u > b.t) continue;
+    const float span = b.t - a.t;
+    const float f = span > 0.0F ? (u - a.t) / span : 1.0F;
+    return {a.rgb[0] + (b.rgb[0] - a.rgb[0]) * f, a.rgb[1] + (b.rgb[1] - a.rgb[1]) * f,
+            a.rgb[2] + (b.rgb[2] - a.rgb[2]) * f};
+  }
+  return stops.back().rgb;
+}
+
+LegendView legend_view(const view3d::overlay::Legend& legend, const std::string& extra_notice) {
+  using view3d::overlay::format_value;
+  using view3d::overlay::format_with_unit;
+  LegendView v;
+  v.visible = true;
+  v.title = legend.title;
+  v.unit = legend.unit;
+  v.notice = legend.notice;
+  if (!extra_notice.empty() && v.notice.find(extra_notice) == std::string::npos) {
+    v.notice += v.notice.empty() ? extra_notice : " " + extra_notice;
+  }
+  const double lo = std::min(legend.min, legend.max);
+  const double hi = std::max(legend.min, legend.max);
+  const double span = hi - lo;
+  const bool ranged = !legend.ticks.empty();  // no data or no finite range: no range to show
+  if (ranged) v.range_text = format_value(lo) + " – " + format_with_unit(hi, legend.unit);
+  const std::size_t n = legend.stops.size();
+  const bool placed = legend.positions.size() == n;
+  for (std::size_t i = 0; i < n; ++i) {
+    const float even = n > 1 ? static_cast<float>(i) / static_cast<float>(n - 1) : 0.0F;
+    const float t = placed ? static_cast<float>(legend.positions[i]) : even;
+    const view3d::overlay::Rgb& c = legend.stops[i];
+    v.stops.push_back(LegendStopView{t, {static_cast<float>(c[0]) / 255.0F, static_cast<float>(c[1]) / 255.0F,
+                                         static_cast<float>(c[2]) / 255.0F}});
+  }
+  for (const view3d::overlay::LegendTick& tick : legend.ticks) {
+    if (!std::isfinite(tick.value) || tick.value < lo || tick.value > hi) continue;
+    const double t = span > 0.0 ? (tick.value - lo) / span : 0.0;
+    v.ticks.push_back(LegendTickView{static_cast<float>(t), tick.label});
+  }
+  v.accessible_name = "Legend: " + legend.title + " in " + legend.unit;
+  if (ranged) v.accessible_name += ", from " + format_value(lo) + " to " + format_with_unit(hi, legend.unit);
+  if (!v.notice.empty()) v.accessible_name += "; " + v.notice;
+  return v;
+}
+
+
+std::vector<bool> visible_tick_labels(std::span<const TickLabelBox> boxes) {
+  std::vector<bool> shown(boxes.size(), false);
+  if (boxes.empty()) return shown;
+  shown.front() = true;
+  shown.back() = true;
+  const float last_left = boxes.back().left;
+  float drawn_right = boxes.front().left + boxes.front().width;
+  for (std::size_t i = 1; i + 1 < boxes.size(); ++i) {
+    const TickLabelBox& b = boxes[i];
+    if (b.left >= drawn_right + kTickLabelGap && b.left + b.width + kTickLabelGap <= last_left) {
+      shown[i] = true;
+      drawn_right = b.left + b.width;
+    }
+  }
+  return shown;
+}
+
+std::vector<std::size_t> label_candidates(std::span<const double> values, std::size_t keep) {
+  const auto magnitude = [&values](std::size_t i) {
+    const double v = values[i];
+    return std::isfinite(v) ? std::abs(v) : 0.0;
+  };
+  // A strict total order: decreasing |value|, then increasing index.
+  const auto before = [&magnitude](std::size_t a, std::size_t b) {
+    const double ma = magnitude(a);
+    const double mb = magnitude(b);
+    return ma != mb ? ma > mb : a < b;
+  };
+  std::vector<std::size_t> order(values.size());
+  std::iota(order.begin(), order.end(), std::size_t{0});
+  const std::size_t n = std::min(keep, order.size());
+  const auto cut = order.begin() + static_cast<std::ptrdiff_t>(n);
+  std::nth_element(order.begin(), cut, order.end(), before);
+  order.resize(n);
+  std::sort(order.begin(), order.end(), before);
+  return order;
+}
+
+bool prisms_within_layers(std::span<const view3d::overlay::ColoredPrism> prisms,
+                          std::span<const view3d::DrawHeight> heights, float slack) noexcept {
+  if (prisms.empty()) return true;
+  float lo = std::numeric_limits<float>::infinity();
+  float hi = -std::numeric_limits<float>::infinity();
+  for (const view3d::DrawHeight& d : heights) {
+    if (d.height == 0.0F && d.thickness == 0.0F) continue;
+    lo = std::min(lo, d.height);
+    hi = std::max(hi, d.height + d.thickness);
+  }
+  if (!(hi >= lo)) return false;
+  const float margin = (hi - lo) * slack;
+  return std::all_of(prisms.begin(), prisms.end(), [&](const view3d::overlay::ColoredPrism& p) {
+    return p.z_bottom >= lo - margin && p.z_top <= hi + margin;
+  });
+}
+
+bool edge_labels_drawn(OverlayKind shown, bool current, const OverlayControls& controls) noexcept {
+  return shown == OverlayKind::resistance_network && current && opacity_alpha(controls.opacity_percent) > 0.0F;
+}
+
+std::vector<std::size_t> place_edge_labels(std::span<const EdgeLabelCandidate> candidates, const LabelArea& area) {
+  std::vector<std::size_t> order(candidates.size());
+  std::iota(order.begin(), order.end(), std::size_t{0});
+  // A NaN or infinite value sorts as 0 (a strict weak order for any input).
+  const auto magnitude = [&candidates](std::size_t i) {
+    const double v = candidates[i].value;
+    return std::isfinite(v) ? std::abs(v) : 0.0;
+  };
+  std::stable_sort(order.begin(), order.end(),
+                   [&magnitude](std::size_t a, std::size_t b) { return magnitude(a) > magnitude(b); });
+  std::vector<std::size_t> kept;
+  std::vector<std::array<float, 4>> boxes;
+  for (const std::size_t i : order) {
+    if (kept.size() >= kMaxEdgeLabels) break;
+    const std::optional<std::array<float, 4>> box = label_box(candidates[i], area);
+    if (!box) continue;
+    const bool clash = std::any_of(boxes.begin(), boxes.end(),
+                                   [&box](const std::array<float, 4>& b) { return boxes_near(*box, b); });
+    if (clash) continue;
+    kept.push_back(i);
+    boxes.push_back(*box);
+  }
+  return kept;
+}
+
+// --- binding -------------------------------------------------------------------------
+
+namespace {
+
+namespace ov = view3d::overlay;
+
+bool opens_directly(std::string_view file) noexcept {
+  return file.starts_with("/") || file.starts_with("./") || file.starts_with("../");
+}
+
+// `file` itself (`~` and `$` expanded) when it exists.
+std::optional<std::string> existing(platform::FileSystem& fs, const std::string& file,
+                                    const cell::PathVariables& vars) {
+  const auto expanded = cell::expand_entry(file, vars);
+  return expanded && fs.exists(*expanded) ? expanded : std::nullopt;
+}
+
+// extflat's root-file search (PaOpen without the library path): `file`
+// itself when it is a path, else the first `<dir>/<file>` of `path` that
+// exists.
+std::optional<std::string> search(platform::FileSystem& fs, const std::string& file,
+                                  const std::vector<std::string>& path, const cell::PathVariables& vars) {
+  if (opens_directly(file) || file.starts_with("~") || file.starts_with("$")) return existing(fs, file, vars);
+  for (const std::string& entry : path) {
+    const auto dir = cell::expand_entry(entry, vars);
+    if (!dir) continue;
+    std::string candidate = dir->empty() ? file : *dir + "/" + file;
+    if (fs.exists(candidate)) return candidate;
+  }
+  return std::nullopt;
+}
+
+std::optional<OverlayFile> find_file(platform::FileSystem& fs, const cell::SearchPaths& paths,
+                                     const cell::PathVariables& vars, std::string_view cell, std::string_view suffix) {
+  if (cell.empty()) return std::nullopt;
+  const std::optional<std::string> path = search(fs, std::string{cell} + std::string{suffix}, paths.path, vars);
+  if (!path) return std::nullopt;
+  OverlayFile file{*path, 0};
+  if (const auto time = fs.modified_time(*path)) {
+    // The file clock's rep is long on libstdc++ and __int128 on libc++.
+    using Ticks = std::chrono::duration<std::int64_t, std::nano>;
+    file.mtime = std::chrono::duration_cast<Ticks>(time->time_since_epoch()).count();
+  }
+  return file;
+}
+
+// The field quantity of `kind` the source gives, if any (the first one).
+std::optional<ov::FieldQuantity> quantity_for(const ov::FieldSource* fields, OverlayKind kind) {
+  if (fields == nullptr) return std::nullopt;
+  for (const ov::FieldQuantity q : fields->quantities()) {
+    if (ov::overlay_of(q) == kind) return q;
+  }
+  return std::nullopt;
+}
+
+// What the readers need, copied under the shared lock (the UI thread may
+// change the search path between loads).
+struct LookupCopy {
+  cell::SearchPaths paths;
+  cell::PathVariables vars;
+};
+
+LookupCopy copy_lookup(const OverlayLoad& load) {
+  const db::DatabaseLock::Shared reading(*load.lock);
+  return LookupCopy{load.editor->search_paths, load.editor->path_variables};
+}
+
+ov::GeometryOptions geometry_options(const OverlayLoad& load) {
+  ov::GeometryOptions options;
+  options.magic_compat = load.magic_compat;
+  return options;
+}
+
+ov::OverlayScene capacitance_overlay(const OverlayLoad& load, cell::LookupContext& ctx) {
+  ov::CapacitanceOptions options;
+  options.magic_compat = load.magic_compat;
+  auto data = ov::read_capacitance(ctx, load.cell, options);
+  if (!data.ok()) return ov::missing_data_scene(load.overlay, data.error().text);
+  const db::DatabaseLock::Shared reading(*load.lock);
+  if (load.overlay == OverlayKind::coupling_capacitance) {
+    return ov::coupling_scene(*load.mesh, *load.editor, load.window, data.value(), load.threshold_ff,
+                              geometry_options(load));
+  }
+  return ov::capacitance_scene(*load.mesh, *load.editor, load.window, data.value(), geometry_options(load));
+}
+
+ov::OverlayScene resistance_overlay(const OverlayLoad& load, cell::LookupContext& ctx) {
+  ov::ResistanceOptions options;
+  options.magic_compat = load.magic_compat;
+  auto network = ov::read_resistance(ctx, load.cell, options);
+  if (!network.ok()) return ov::missing_data_scene(load.overlay, network.error().text);
+  // The `.ext` nodes place endpoints that are no rnode; optional.
+  ov::CapacitanceOptions cap_options;
+  cap_options.magic_compat = load.magic_compat;
+  const auto nodes = ov::read_capacitance(ctx, load.cell, cap_options);
+  const db::DatabaseLock::Shared reading(*load.lock);
+  return ov::resistance_scene(*load.mesh, *load.editor, load.window, network.value(),
+                              nodes.ok() ? &nodes.value() : nullptr, geometry_options(load));
+}
+
+ov::OverlayScene field_overlay(const OverlayLoad& load) {
+  const std::optional<ov::FieldQuantity> quantity = quantity_for(load.fields.get(), load.overlay);
+  if (!quantity) return ov::missing_data_scene(load.overlay, overlay_unavailable_reason(load.overlay, {}));
+  auto set = load.fields->load(*quantity);
+  if (!set.ok()) return ov::missing_data_scene(load.overlay, set.error().text);
+  const db::DatabaseLock::Shared reading(*load.lock);
+  return ov::field_scene(*load.mesh, *load.editor, load.window, set.value(), geometry_options(load));
+}
+
+bool is_field(OverlayKind kind) noexcept {
+  return kind == OverlayKind::current_density || kind == OverlayKind::ir_drop ||
+         kind == OverlayKind::electromigration;
+}
+
+}  // namespace
+
+OverlayFiles find_overlay_files(platform::FileSystem& fs, const cell::SearchPaths& paths,
+                                const cell::PathVariables& vars, std::string_view cell) {
+  return OverlayFiles{find_file(fs, paths, vars, cell, ".ext"), find_file(fs, paths, vars, cell, ".res.ext")};
+}
+
+OverlaySources overlay_sources(std::string cell, const OverlayFiles& files, const ov::FieldSource* fields) {
+  OverlaySources s;
+  s.cell = std::move(cell);
+  s.ext = files.ext.has_value();
+  s.res_ext = files.res_ext.has_value();
+  s.simulation = quantity_for(fields, OverlayKind::current_density).has_value();
+  s.reliability = quantity_for(fields, OverlayKind::ir_drop).has_value() ||
+                  quantity_for(fields, OverlayKind::electromigration).has_value();
+  return s;
+}
+
+OverlayKey overlay_key(OverlayKind shown, const std::string& cell, const OverlayFiles& files, bool mask_mode,
+                       std::uint64_t model_build, bool magic_compat, double threshold_ff) {
+  OverlayKey key;
+  key.overlay = shown;
+  key.cell = cell;
+  if (files.ext) {
+    key.ext_path = files.ext->path;
+    key.ext_mtime = files.ext->mtime;
+  }
+  if (files.res_ext) {
+    key.res_path = files.res_ext->path;
+    key.res_mtime = files.res_ext->mtime;
+  }
+  key.mask_mode = mask_mode;
+  key.model_build = model_build;
+  key.magic_compat = magic_compat;
+  key.threshold_ff = shown == OverlayKind::coupling_capacitance ? threshold_ff : 0.0;
+  return key;
+}
+
+ov::OverlayScene load_overlay(const OverlayLoad& load, diag::DiagnosticSink& sink) {
+  if (load.overlay == OverlayKind::none) return ov::OverlayScene{};
+  if (!load.mesh || load.editor == nullptr || load.lock == nullptr || load.fs == nullptr) {
+    return ov::missing_data_scene(load.overlay, "no model drawn");
+  }
+  try {
+    if (is_field(load.overlay)) return field_overlay(load);
+    const LookupCopy lookup = copy_lookup(load);
+    cell::LookupContext ctx{*load.fs, lookup.paths, lookup.vars, sink};
+    return load.overlay == OverlayKind::resistance_network ? resistance_overlay(load, ctx)
+                                                            : capacitance_overlay(load, ctx);
+  } catch (const std::exception& e) {
+    // An allocation failure on a crafted file: the overlay fails, the view keeps drawing.
+    return ov::missing_data_scene(load.overlay, std::string{"overlay load failed: "} + e.what());
+  }
+}
+
+std::vector<double> edge_values(const ov::OverlayScene& scene) {
+  std::vector<double> out;
+  out.reserve(scene.edges.size());
+  for (const ov::OverlayEdge& e : scene.edges) out.push_back(e.value);
+  return out;
+}
+
+std::array<double, 2> scene_origin(const ov::OverlayScene& scene) {
+  double x = std::numeric_limits<double>::infinity();
+  double y = x;
+  const auto take = [&x, &y](float px, float py) {
+    if (std::isfinite(px)) x = std::min(x, static_cast<double>(px));
+    if (std::isfinite(py)) y = std::min(y, static_cast<double>(py));
+  };
+  for (const ov::ColoredPrism& p : scene.prisms) take(std::min(p.x0, p.x1), std::min(p.y0, p.y1));
+  for (const ov::OverlayEdge& e : scene.edges) take(std::min(e.x0, e.x1), std::min(e.y0, e.y1));
+  return {std::isfinite(x) ? x : 0.0, std::isfinite(y) ? y : 0.0};
+}
+
+}  // namespace hefesto::shell

@@ -24,6 +24,7 @@
 
 #include "hefesto/render/mesh3d_pick.hpp"
 #include "hefesto/render/mesh3d_shading.hpp"
+#include "mesh3d_overlay_passes.hpp"
 #include "mesh3d_pipelines_vk.hpp"
 #include "mesh3d_target_vk.hpp"
 #include "vk_util.hpp"
@@ -40,6 +41,11 @@ using mesh3d::GpuTriangle;
 using mesh3d::Kind;
 using mesh3d::kKindCount;
 using mesh3d::Variant;
+using mesh3d::chunk_matrix;
+using mesh3d::GpuEdge;
+using mesh3d::GpuHeat;
+using mesh3d::Mat;
+using mesh3d::xy_scale_of;
 
 constexpr VkMemoryPropertyFlags kHostMemory =
     VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
@@ -149,45 +155,6 @@ void write_at(VkDevice device, const vk::Buffer& b, VkDeviceSize offset, const s
 
 enum class LayerDraw : std::uint8_t { skip, opaque, transparent };
 
-using Mat = std::array<double, 16>;  // column-major
-
-/// clip = m * S(s, s, 1) * T(ox, oy, 0) * diag(1, 1, -1) (s:
-/// DrawParams::xy_scale), then GL clip -> Vulkan clip: y down and depth
-/// (w - z') / 2 (z' grows toward the viewer, CAMERA). Magic's model has
-/// z = -h * s_z, so Magic's viewer sees the physical underside; CAMERA's
-/// matrix is applied to the model mirrored in z (the displayed scene, z
-/// growing with the height), so projection and depth agree that the viewer
-/// is on the side of the higher layers (R1, Q-MISC-81; Q-MISC-84, both
-/// modes): the top view shows higher layers in front with the picture
-/// unchanged, and a tilted view such as the isometric preset looks from
-/// above with the upper layers higher on the screen. Round 3 mirrored only
-/// the depth, which in tilted views drew the scene upside down. The mirror
-/// reverses every winding, so the pipelines' front faces are the clockwise
-/// ones (mesh3d_pipelines.cpp).
-Mat chunk_matrix(const view3d::Matrix4& m, double ox, double oy, double s) {
-  Mat c{};
-  for (std::size_t i = 0; i < 16; ++i) c[i] = static_cast<double>(m[i]);
-  for (std::size_t r = 0; r < 4; ++r) {
-    c[r] *= s;
-    c[4 + r] *= s;
-    c[8 + r] = -c[8 + r];
-    c[12 + r] = (c[r] * ox) + (c[4 + r] * oy) + c[12 + r];
-  }
-  for (std::size_t col = 0; col < 4; ++col) {
-    const double y = c[(col * 4) + 1];
-    const double z = c[(col * 4) + 2];
-    const double w = c[(col * 4) + 3];
-    c[(col * 4) + 1] = -y;
-    c[(col * 4) + 2] = 0.5 * (w - z);
-  }
-  return c;
-}
-
-/// DrawParams::xy_scale, or 1 when it is not a positive finite number.
-double xy_scale_of(const DrawParams& p) {
-  return std::isfinite(p.xy_scale) && p.xy_scale > 0.0F ? static_cast<double>(p.xy_scale) : 1.0;
-}
-
 /// The Vulkan depth of chunk-local (x, y, 0) under `c`.
 double depth_at(const Mat& c, double x, double y) {
   const double z = (c[2] * x) + (c[6] * y) + c[14];
@@ -241,6 +208,47 @@ struct OverlayCache {
   }
 };
 
+/// An instanced overlay of the frame (the heat map or the edges): its
+/// instance count in the cache's buffer and its push constants.
+struct InstanceDraw {
+  FramePush push{};
+  std::size_t count = 0;
+
+  [[nodiscard]] bool empty() const noexcept { return count == 0; }
+};
+
+/// The heat map's draw: blended below heat_alpha 1, and its coplanar
+/// ordinal (one past the last drawn layer's: it wins on coplanar faces).
+struct HeatDraw : InstanceDraw {
+  bool blended = false;
+  std::size_t ordinal = 0;
+};
+
+/// The instances of DrawParams::heat_prisms or overlay_edges last drawn
+/// (mesh3d_overlay_passes.hpp) and their GPU buffer, rebuilt only when the
+/// input or overlay_origin change, not per frame.
+template <typename In, typename Gpu>
+struct InstanceCache {
+  std::vector<In> input;  // the first limit entries read
+  std::size_t input_size = 0;
+  std::array<double, 2> input_origin{0.0, 0.0};
+  bool valid = false;
+  mesh3d::Instances<Gpu> instances;
+  vk::Buffer buffer;  // grown, kept
+  bool written = false;
+  std::uint64_t builds = 0;
+
+  [[nodiscard]] bool holds(std::span<const In> in, const std::array<double, 2>& at) const {
+    // Bitwise, so an entry with a NaN field (skipped when drawn) still matches itself.
+    const auto same = [](const In& a, const In& b) { return std::memcmp(&a, &b, sizeof a) == 0; };
+    return valid && input_size == in.size() && input_origin == at &&
+           std::ranges::equal(input, in.first(input.size()), same);
+  }
+};
+
+using HeatCache = InstanceCache<ColoredPrism, GpuHeat>;
+using EdgeCache = InstanceCache<OverlayEdge, GpuEdge>;
+
 struct Frame {
   std::vector<LayerDraw> layers;
   std::vector<std::size_t> ordinal;  // per layer: its coplanar_bias ordinal
@@ -250,6 +258,8 @@ struct Frame {
   std::array<float, 4> clear{};
   SlabDraw slab;
   OverlayDraw overlay;  // empty: no overlay
+  HeatDraw heat;        // empty: no heat map
+  InstanceDraw edges;   // empty: no edge overlay
   bool clipped = false;  // a section plane is set: the clipped pipelines
   bool any_transparent = false;
   int width = 0;
@@ -367,6 +377,21 @@ std::array<float, 4> clear_color(const DrawParams& p) {
   return {srgb_to_linear(bg[0]), srgb_to_linear(bg[1]), srgb_to_linear(bg[2]), 1.0F};
 }
 
+/// The pipeline variants of one colour pass: the target pass at level 0,
+/// the multisampled pass at level >= 1.
+struct PassVariants {
+  Variant opaque;
+  Variant transparent;
+  Variant heat;
+  Variant heat_blended;
+  Variant edge;
+  bool msaa;
+};
+constexpr PassVariants kTargetPass{Variant::opaque, Variant::transparent, Variant::heat, Variant::heat_blended,
+                                   Variant::edge, false};
+constexpr PassVariants kMsaaPass{Variant::msaa_opaque, Variant::msaa_transparent, Variant::msaa_heat,
+                                 Variant::msaa_heat_blended, Variant::msaa_edge, true};
+
 }  // namespace
 
 // --- Impl ------------------------------------------------------------------------
@@ -385,6 +410,8 @@ struct VulkanMesh3dRenderer::Impl {
   vk::Buffer slab_buffer;  // the substrate slab's rectangle, then its four sides
   vk::Buffer overlay_buffer;  // the net overlay's rectangles, then its side faces (grown, kept)
   OverlayCache overlay_cache;
+  HeatCache heat_cache;
+  EdgeCache edge_cache;
 
   std::vector<GpuChunk> chunks;  // model order
   std::vector<std::uint32_t> bases;  // pick base of each chunk
@@ -434,6 +461,8 @@ struct VulkanMesh3dRenderer::Impl {
     vk::destroy_buffer(device, highlight_buffer);
     vk::destroy_buffer(device, slab_buffer);
     vk::destroy_buffer(device, overlay_buffer);
+    vk::destroy_buffer(device, heat_cache.buffer);
+    vk::destroy_buffer(device, edge_cache.buffer);
     if (pool != VK_NULL_HANDLE) vkDestroyDescriptorPool(device, pool, nullptr);
     pool = VK_NULL_HANDLE;
   }
@@ -566,7 +595,8 @@ struct VulkanMesh3dRenderer::Impl {
     f.clear = clear_color(p);
     const view3d::Matrix4 m = view3d::matrix(view, f.width, f.height, p.projection);
     const std::uint32_t lighting = static_cast<std::uint32_t>(p.lighting);
-    const std::uint32_t highlight = p.highlight != nullptr && !p.highlight->empty() ? 1U : 0U;
+    // dim_base dims every layer as a highlight dims what it leaves out.
+    const std::uint32_t highlight = (p.highlight != nullptr && !p.highlight->empty()) || p.dim_base ? 1U : 0U;
     const double scale = xy_scale_of(p);
     f.clipped = plane_of(p).has_value();
     std::vector<double> depth(chunks.size());
@@ -585,7 +615,55 @@ struct VulkanMesh3dRenderer::Impl {
                      [&](std::size_t a, std::size_t b) { return depth[a] > depth[b]; });
     prepare_slab(view, p, m, f);
     prepare_overlay(view, p, m, f);
+    prepare_heat(view, p, m, f);
+    prepare_edges(view, p, m, f);
     return f;
+  }
+
+  /// Rebuilds `cache` from `in` (relative to `origin`) when they changed.
+  template <typename In, typename Gpu, typename Build>
+  static void update_cache(InstanceCache<In, Gpu>& cache, std::span<const In> in, const std::array<double, 2>& origin,
+                           std::size_t limit, Build build) {
+    if (cache.holds(in, origin)) {
+      return;
+    }
+    cache.input.assign(in.begin(), in.begin() + static_cast<std::ptrdiff_t>(std::min(in.size(), limit)));
+    cache.input_size = in.size();
+    cache.input_origin = origin;
+    cache.valid = true;
+    cache.instances = build(in, origin);
+    cache.written = false;
+    ++cache.builds;
+  }
+
+  /// The heat map (DrawParams::heat_prisms) at heat_alpha, pick base 0.
+  void prepare_heat(const view3d::ViewState& view, const DrawParams& p, const view3d::Matrix4& m, Frame& f) {
+    const float alpha = mesh3d::heat_alpha_of(p);
+    if (p.heat_prisms.empty() || !(alpha > 0.0F)) {
+      heat_cache.valid = false;
+      return;
+    }
+    update_cache(heat_cache, p.heat_prisms, p.overlay_origin, kMaxHeatPrisms, mesh3d::heat_instances);
+    const auto& in = heat_cache.instances;
+    f.heat.count = in.gpu.size();
+    f.heat.blended = alpha < 1.0F;
+    f.heat.ordinal = (f.ordinal.empty() ? 0U : f.ordinal.back()) + 1U;
+    f.heat.push = push_for(view, p, m, in.origin[0], in.origin[1], {0U, static_cast<std::uint32_t>(p.lighting), 0U, 0U});
+    f.heat.push.zscale[1] = alpha;
+  }
+
+  /// The edge overlay (DrawParams::overlay_edges); its push constants carry
+  /// the viewport and the line width in `light` (the edges are unlit).
+  void prepare_edges(const view3d::ViewState& view, const DrawParams& p, const view3d::Matrix4& m, Frame& f) {
+    if (p.overlay_edges.empty()) {
+      edge_cache.valid = false;
+      return;
+    }
+    update_cache(edge_cache, p.overlay_edges, p.overlay_origin, kMaxOverlayEdges, mesh3d::edge_instances);
+    const auto& in = edge_cache.instances;
+    f.edges.count = in.gpu.size();
+    f.edges.push = push_for(view, p, m, in.origin[0], in.origin[1], {0U, 0U, 0U, 0U});
+    f.edges.push.light = {static_cast<float>(f.width), static_cast<float>(f.height), mesh3d::edge_width_of(p), 0.0F};
   }
 
   /// The substrate slab (DrawParams::substrate): a layer entry after the
@@ -698,6 +776,24 @@ struct VulkanMesh3dRenderer::Impl {
     write_at(device, highlight_buffer, 0, bits);
     write_slab(f.slab);
     write_overlay(f.overlay);
+    write_instances(heat_cache, f.heat);
+    write_instances(edge_cache, f.edges);
+  }
+
+  /// Writes a heat or edge cache to its buffer once per rebuild.
+  template <typename In, typename Gpu>
+  void write_instances(InstanceCache<In, Gpu>& cache, const InstanceDraw& draw) {
+    if (draw.empty() || cache.written) {
+      return;
+    }
+    const VkDeviceSize bytes = cache.instances.gpu.size() * sizeof(Gpu);
+    if (cache.buffer.buffer == VK_NULL_HANDLE || cache.buffer.size < bytes) {
+      vk::destroy_buffer(device, cache.buffer);
+      cache.buffer = vk::create_buffer(physical, device, std::bit_ceil(bytes), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT,
+                                       kHostMemory);
+    }
+    write_at(device, cache.buffer, 0, cache.instances.gpu);
+    cache.written = true;
   }
 
   /// Writes the cached overlay to its buffer once per cache rebuild.
@@ -834,6 +930,41 @@ struct VulkanMesh3dRenderer::Impl {
       }
     }
 
+    /// The instances of a heat or edge overlay with the lazily built
+    /// pipeline of `variant`.
+    void instances(const InstanceDraw& d, const vk::Buffer& buffer, Kind kind, Variant variant) {
+      if (d.empty()) {
+        return;
+      }
+      const VkPipeline pipeline = r.pipelines.lazy(kind, variant, f.clipped);
+      vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
+      bound = pipeline;
+      vkCmdPushConstants(cmd, r.pipelines.layout(), VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(FramePush), &d.push);
+      const VkDeviceSize offset = 0;
+      vkCmdBindVertexBuffers(cmd, 0, 1, &buffer.buffer, &offset);
+      vkCmdDraw(cmd, mesh3d::vertices_per_instance(kind), static_cast<std::uint32_t>(d.count), 0, 0);
+    }
+
+    /// The heat map, as the layer after the last drawn one (coplanar rule).
+    void heat(Variant variant) {
+      if (f.heat.empty()) {
+        return;
+      }
+      set_bias(f.heat.ordinal);
+      instances(f.heat, r.heat_cache.buffer, Kind::heat, variant);
+    }
+
+    /// One colour pass: the opaque layers, an opaque heat map, the ghosted
+    /// layers, a blended heat map, the net overlay, the edges on top.
+    void colour(const PassVariants& v) {
+      opaque(v.opaque);
+      if (!f.heat.blended) heat(v.heat);
+      transparent(v.transparent);
+      if (f.heat.blended) heat(v.heat_blended);
+      overlay(v.msaa);
+      instances(f.edges, r.edge_cache.buffer, Kind::edge, v.edge);
+    }
+
     /// The transparent layers, chunks back to front.
     void transparent(Variant variant) {
       if (!f.any_transparent) {
@@ -881,11 +1012,22 @@ struct VulkanMesh3dRenderer::Impl {
     vkCmdBeginRenderPass(cmd, &begin, VK_SUBPASS_CONTENTS_INLINE);
     Recorder rec{*this, f, cmd};
     rec.begin(back.width, back.height);
-    rec.opaque(Variant::msaa_opaque);
-    rec.transparent(Variant::msaa_transparent);
-    rec.overlay(true);
+    rec.colour(kMsaaPass);
     vkCmdEndRenderPass(cmd);
     return fb;
+  }
+
+  /// Builds the heat and edge pipelines this frame draws with (on the
+  /// first frame that has them: an empty span builds nothing).
+  void ensure_instance_pipelines(const Frame& f, bool msaa) {
+    if (!f.heat.empty()) {
+      const PassVariants& v = msaa ? kMsaaPass : kTargetPass;
+      pipelines.ensure_lazy(Kind::heat, f.heat.blended ? v.heat_blended : v.heat, f.clipped);
+      if (msaa && !f.heat.blended) pipelines.ensure_lazy(Kind::heat, Variant::heat_depth, f.clipped);
+    }
+    if (!f.edges.empty()) {
+      pipelines.ensure_lazy(Kind::edge, msaa ? Variant::msaa_edge : Variant::edge, f.clipped);
+    }
   }
 
   void draw(const view3d::ViewState& view, const DrawParams& p) {
@@ -896,17 +1038,17 @@ struct VulkanMesh3dRenderer::Impl {
     if (!f.overlay.empty()) {
       pipelines.ensure_overlay(f.clipped);
     }
-    write_frame_buffers(f, p);
     const bool msaa = p.level >= 1 && pipelines.msaa();
+    ensure_instance_pipelines(f, msaa);
+    write_frame_buffers(f, p);
     const FrameRecording frame = target->begin_frame(f.clear);
     Recorder rec{*this, f, frame.cmd};
     rec.begin(frame.width, frame.height);
     if (msaa) {
       rec.opaque(Variant::pick);  // pick ids and depth; the color comes from the msaa pass
+      if (!f.heat.blended) rec.heat(Variant::heat_depth);  // an opaque heat map's depth, no pick id
     } else {
-      rec.opaque(Variant::opaque);
-      rec.transparent(Variant::transparent);
-      rec.overlay(false);
+      rec.colour(kTargetPass);
     }
     VkFramebuffer fb = VK_NULL_HANDLE;
     const auto after = [&](VkCommandBuffer cmd) { fb = record_msaa(cmd, f); };
@@ -957,6 +1099,26 @@ std::uint64_t VulkanMesh3dRenderer::overlay_face_builds() const noexcept {
 
 bool VulkanMesh3dRenderer::overlay_truncated() const noexcept {
   return impl_->overlay_cache.valid && impl_->overlay_cache.truncated;
+}
+
+bool VulkanMesh3dRenderer::heat_ready() const noexcept {
+  return impl_->pipelines.lazy_built(mesh3d::Kind::heat);
+}
+
+bool VulkanMesh3dRenderer::edges_ready() const noexcept {
+  return impl_->pipelines.lazy_built(mesh3d::Kind::edge);
+}
+
+std::uint64_t VulkanMesh3dRenderer::overlay_instance_builds() const noexcept {
+  return impl_->heat_cache.builds + impl_->edge_cache.builds;
+}
+
+bool VulkanMesh3dRenderer::heat_truncated() const noexcept {
+  return impl_->heat_cache.valid && impl_->heat_cache.instances.truncated;
+}
+
+bool VulkanMesh3dRenderer::edges_truncated() const noexcept {
+  return impl_->edge_cache.valid && impl_->edge_cache.instances.truncated;
 }
 
 bool VulkanMesh3dRenderer::overlay_ready() const noexcept {
