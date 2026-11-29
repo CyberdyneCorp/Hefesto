@@ -94,6 +94,13 @@ release notices.
   view are printed once per build (never as feedback areas). The net
   overlay is drawn for at most 65,536 boxes (the status says when a net
   was cut) and is computed once per selection, not on every frame.
+- **3D overlays (phase 3 start).** The 3D tab's Overlay menu colours
+  each net by its total capacitance from the cell's `.ext` file (legend
+  in fF with range, opacity 0-100 %), shows coupling capacitors above a
+  threshold, and draws `extresist` resistance networks (`.res.ext`) as
+  edges labelled in ohms. Entries without data are disabled and name the
+  missing file. Crafted or huge `.ext`/`.res.ext` files are capped and
+  the legend says when an overlay was cut.
 
 ## Unreleased (M9: LVS and simulation, in progress)
 
