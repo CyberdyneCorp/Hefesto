@@ -42,6 +42,12 @@
 //   the frame (the multisampled one at level >= 1), without depth test or
 //   writes and without a pick id; its pipelines are built on the first
 //   frame that has one.
+// - Heat map and edges (DrawParams::heat_prisms, overlay_edges; task
+//   15.1): the heat prisms after the opaque layers, depth-tested, one
+//   coplanar ordinal past the last drawn layer, opaque (with depth writes)
+//   or blended at heat_alpha, no pick id; the edges last, screen-space
+//   quads on top of everything, no pick id. Their pipelines are built on
+//   the first frame that draws them; their instances once per change.
 // - read_pick: one pixel of the pick image of the last frame.
 //
 // The public interface names no Vulkan type. Owner: RENDER3D.
@@ -82,6 +88,18 @@ class VulkanMesh3dRenderer final : public Mesh3dRenderer {
   /// Whether the last net overlay drawn was cut at the overlay limits
   /// (OverlayFaces::truncated).
   [[nodiscard]] bool overlay_truncated() const noexcept;
+  /// Whether a frame with a heat map (DrawParams::heat_prisms) or edges
+  /// (overlay_edges) built their pipelines; a renderer that never drew one
+  /// has none.
+  [[nodiscard]] bool heat_ready() const noexcept;
+  [[nodiscard]] bool edges_ready() const noexcept;
+  /// How many times the heat map's or the edges' GPU instances were built:
+  /// once per change of their span or of overlay_origin, not per frame.
+  [[nodiscard]] std::uint64_t overlay_instance_builds() const noexcept;
+  /// Whether the last heat map (edges) drawn was cut at kMaxHeatPrisms
+  /// (kMaxOverlayEdges).
+  [[nodiscard]] bool heat_truncated() const noexcept;
+  [[nodiscard]] bool edges_truncated() const noexcept;
 
  private:
   struct Impl;

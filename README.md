@@ -14,9 +14,13 @@ It is **data-compatible with [Magic VLSI](https://github.com/RTimothyEdwards/mag
 > - **Extraction (M7):** `extract` (nodes, capacitance, lumped resistance, devices, substrate, hierarchy), `ext2spice`, `ext2sim`, `extcheck`, `extresist` and antenna checking, with the top bar's Extract button. The PDK standard-cell extractions of gf180mcu and sg13g2 and the netlists of all three PDKs now match Magic; still open: one sky130 cell (sdfrbp_1's substrate node name), the `extract` workload's speed (above Magic's instruction count) and the cancelled-run capture.
 > - **Schematic capture (M8):** xschem-compatible schematics and symbols, PDK symbol libraries and Tcl generators, SPICE and LVS netlists, the `schematic`/`xschem` commands and the desktop Schematic tab.
 > - **LVS and simulation (M9):** embedded ngspice in a worker process, deck preparation, results and measurements, sweeps, corners and Monte Carlo run sets, the `sim` command, and netgen-compatible LVS (`lvs` on SPICE/CDL netlist files with PDK setup files, headless or non-blocking in the desktop app with its status chip); layout and schematic sources, the result browser, waveforms and the Beta post-layout run are in progress.
-> - **3D (M10):** the 3D tab with layout-layer and mask-layer modes, picking and net highlighting, cross-sections and glTF/STL export (phases 1 and 2 of 3; phase 3 adds the parasitic and current-density overlays).
+> - **3D (M10):** the 3D tab with layout-layer and mask-layer modes, picking and net highlighting, cross-sections and glTF/STL export (phases 1 and 2 of 3); phase 3 has started with the overlay dropdown, the capacitance heat map and coupling markers from the `.ext` file, and resistance networks with values from `extresist` (current-density and IR-drop/EM overlays wait for M9 results).
 > - **Raven go/no-go:** GO (2026-11-10). See [`docs/decisions/raven-go-no-go.md`](docs/decisions/raven-go-no-go.md). Build instructions: [`docs/building.md`](docs/building.md).
+<<<<<<< HEAD
 > - **Screenshots:** the running app [at M10](#screenshots-running-app-m10-3d) (3D tab), [at M9](#screenshots-running-app-m9) (LVS status chip), [at M8](#screenshots-running-app-m8) (Schematic tab), [at M7](#screenshots-running-app-m7) (Extract running), [at M4](#screenshots-running-app-m4) (PCells, place device, wiring, managers, Tcl console), [at M3](#screenshots-running-app-m3) (DRC) and [at M2](#screenshots-running-app-m2) (editor), then the [design mockups](#screenshots-design-mockups); the 3D tab is under [3D inspection](#3d-inspection).
+=======
+> - **Screenshots:** the running app [at M10](#screenshots-running-app-m10-3d) (3D tab, capacitance heat map), [at M9](#screenshots-running-app-m9) (LVS status chip), [at M8](#screenshots-running-app-m8) (Schematic tab), [at M4](#screenshots-running-app-m4) (PCells, place device, wiring, managers, Tcl console), [at M3](#screenshots-running-app-m3) (DRC) and [at M2](#screenshots-running-app-m2) (editor), then the [design mockups](#screenshots-design-mockups); the 3D tab is under [3D inspection](#3d-inspection).
+>>>>>>> origin/main
 
 ## Features
 
@@ -80,6 +84,10 @@ Captured by CI on Linux (X11) from the desktop app (`hefesto --input ... --captu
 
 ![3D tab](docs/images/app/m10-view3d-tab.png)
 
+The capacitance heat map overlay (phase 3), captured by the CI window test "3D tab with the capacitance heat map overlay" on Linux (X11): sky130A `sky130_fd_sc_hd__inv_1` after `extract all`, in mask-layer mode with magic-compat on, each net coloured by its total capacitance from the `.ext` file and drawn on its layers (retaken 2026-11-29 after the overlay-height fix; the earlier capture had the prisms above the view), with the legend in fF (range 0.291 to 0.466 fF), the Overlay menu, opacity and coupling threshold in the side panel.
+
+![3D tab with the capacitance heat map overlay](docs/images/app/m10-view3d-overlay.png)
+
 ## Screenshots (running app, M9)
 
 Captured locally on macOS from the desktop app during M9 round 4 (no CI capture job covers LVS yet): after `lvs layout.spice mismatch.spice` in the command bar, the top bar's LVS status chip reads `LVS mismatch (2)` and the Diagnostics tab holds the run's log. The chip has six states (not run, match, mismatch, error, cancelled, stale); a layout edit after a run turns it to `LVS stale`, and a second `lvs` during a run asks whether to replace it.
@@ -88,19 +96,37 @@ Captured locally on macOS from the desktop app during M9 round 4 (no CI capture 
 
 ## Screenshots (running app, M8)
 
-Captured by CI on macOS from the desktop app (`hefesto --input ... --capture FILE`, step "Capture the Schematic tab").
+Captured by CI on macOS from the desktop app (`hefesto --input ... --capture FILE`, step "Capture the Schematic tab", `scripts/capture_schematic_tab.py`; CI run 46238234081). The tab follows the M8 schematic board ([`Schematic.dc.html`](docs/design/mockups/Schematic.dc.html), render [`schematic-m8.png`](docs/images/ui/schematic-m8.png)).
 
 ### Schematic tab
 
-An xschem-compatible testbench (`tests/data/schem/devlib/tb/ihp_style_tb.sch`) open in the Schematic tab: the system symbol library with search, the canvas, the properties panel and the Netlist button, which netlists the open schematic through the same path as `schematic netlist`.
+An xschem-compatible testbench (`tests/data/schem/devlib/tb/ihp_style_tb.sch`) open in the Schematic tab: the system symbol library with search, the hierarchy breadcrumb, the canvas in the schematic palette, the netlist bar, the messages panel and the properties panel.
 
 ![Schematic tab](docs/images/app/m8-schematic-tab.png)
 
-### Field view (round 8)
+### Selection and field view
 
-The same testbench after `schematic select instance R1` and `schematic hilight net IN`: the properties panel shows one row per attribute of R1 (`name`, `value`, `m`), and the field editor under it (Key, Value, "Apply to all selected", Set) runs one `schematic setprop` line per change, or `schematic setprop selection` for every selected object; the highlighted net and instance are drawn on the canvas (CI run 46173062888).
+The same testbench after `schematic select instance R1`, `schematic select wire 0` and `schematic hilight net IN`: the selected resistor and wire are drawn in white with a dashed box, the highlighted net twice as thick in its colour; the properties panel shows one row per attribute of R1 (`name`, `value`, `m`), and the field editor under it (Key, Value, "Apply to all selected", Set) runs one `schematic setprop` line per change, or `schematic setprop selection` for every selected object.
 
-![Schematic field view](docs/images/app/m8-schematic-field-view.png)
+![Schematic selection and field view](docs/images/app/m8-schematic-field-view.png)
+
+### Netlist run
+
+The `n` binding on a resistor whose value takes 4 s of Tcl: the netlist bar shows the Interrupt card while the run goes on; the fit holds the whole value text.
+
+![Schematic netlist run](docs/images/app/m8-schematic-netlist.png)
+
+### Hierarchy and messages
+
+Left, the breadcrumb after descending into `x1` (`top.sch › x1`); right, the messages panel with the error of a failed command and the warning of a missing symbol.
+
+<p><img src="docs/images/app/m8-schematic-hierarchy.png" alt="Schematic breadcrumb after a descend" width="49%"> <img src="docs/images/app/m8-schematic-messages.png" alt="Schematic messages panel" width="49%"></p>
+
+### Key bindings
+
+The key-binding sheet opened from the Schematic tab shows the editor's `schematic` table (xschem-style defaults, rebindable with `macro schematic KEY "TEXT"`).
+
+![Schematic key bindings](docs/images/app/m8-schematic-keys.png)
 
 ## Screenshots (running app, M7)
 
@@ -219,7 +245,7 @@ The Schematic tab as built in M8 (CI capture, Linux, round 7): the symbol librar
 ![Schematic tab, M8 round 7 capture](docs/images/ui/schematic-tab-linux.png)
 
 ### 3D inspection
-The 3D tab (M10, macOS capture): `sky130_fd_sc_hd__dfxtp_1` built from the mask layers of the tech file's output style (Magic's `render` heights) and seen isometrically from above, on the app's dark theme, with flat shading in the layers' own colors (top faces lighter than sides) and a substrate slab under the stack; the stack is drawn in proportion with magic-compat on or off. The floating toolbar switches between mask and layout layers (in layout layers, wells, implants and other non-conducting layers are ghosted so the devices show through), steps the level and sets the cut box; the side panel has the layer stack (micron ranges, hide, solo, transparency), the Orthographic/Perspective and Isometric/Top/Front/Side views, net isolation (in mask-layer mode the nets selected in 2D are drawn over the mask geometry), span connected layers, a cross-section A-A' along the box, and Detach view, which moves the 3D view into its own window. Models export to glTF, GLB and STL (per layer or merged). Magic's own 3D commands and their text output are unchanged. A current-density overlay from simulation arrives in phase 3.
+The 3D tab (M10, macOS capture): `sky130_fd_sc_hd__dfxtp_1` built from the mask layers of the tech file's output style (Magic's `render` heights) and seen isometrically from above, on the app's dark theme, with flat shading in the layers' own colors (top faces lighter than sides) and a substrate slab under the stack; the stack is drawn in proportion with magic-compat on or off. The floating toolbar switches between mask and layout layers (in layout layers, wells, implants and other non-conducting layers are ghosted so the devices show through), steps the level and sets the cut box; the side panel has the layer stack (micron ranges, hide, solo, transparency), the Orthographic/Perspective and Isometric/Top/Front/Side views, net isolation (in mask-layer mode the nets selected in 2D are drawn over the mask geometry), span connected layers, a cross-section A-A' along the box, and Detach view, which moves the 3D view into its own window. Models export to glTF, GLB and STL (per layer or merged). Magic's own 3D commands and their text output are unchanged. The side panel's Overlay menu colours nets by their total capacitance from the `.ext` file (legend in fF, opacity), shows coupling capacitors above a threshold, and draws `extresist` resistance networks as edges labelled in ohms; entries without data are disabled and say which file is missing. Current-density, IR-drop and EM overlays from simulation follow when M9 results land.
 
 ![3D inspection](docs/images/ui/view3d-mask-dfxtp1-macos.png)
 

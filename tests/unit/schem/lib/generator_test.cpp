@@ -100,7 +100,11 @@ TEST_CASE("a Tcl generator's output is its symbol", kGenerators) {
     CHECK(symbol.pins[2].name == "p2");
     REQUIRE(symbol.document.texts.size() == 1);
     CHECK(symbol.document.texts[0].text == "args=2:3,8");
-    CHECK(sink.take().empty());
+    // Its `puts stderr` line is not part of the symbol ("Standard error":
+    // with no raw channel it is reported as a warning in both modes).
+    const auto all = sink.take();
+    REQUIRE(all.size() == 1);
+    CHECK(all[0].text == "Symbol pins.tcl(3, 8): generator stderr: not part of the symbol");
     // Generated once per reference; another argument list runs it again.
     CHECK(&cache.resolve({"pins.tcl(3, 8)"}, library.top, {library.path, library.fs, nullptr, compat}) == &symbol);
     CHECK(cache.resolve({"pins.tcl(1)"}, library.top, {library.path, library.fs, nullptr, compat}).pins.size() == 1);
@@ -305,7 +309,9 @@ TEST_CASE("M8-D5: no generator runs once the total time is spent, until reload",
     cache.clear();
     CHECK_FALSE(cache.resolve({"pins.tcl(1)"}, library.top, context).placeholder);
     CHECK(fs.reads["/lib/pins.tcl"] == 1);
-    CHECK(sink.take().empty());
+    const auto after = sink.take();  // only pins.tcl's stderr line, no SCHEM-LIB-012
+    CHECK(with_code(after, "SCHEM-LIB-012").empty());
+    CHECK(with_code(after, "SCHEM-LIB-013").size() == 1);
   }
 }
 
@@ -442,4 +448,220 @@ puts "T {argc=$argc first=[string map {\\ BS} [lindex $argv 0]] len=[string leng
   CHECK(schem::parse_generator("tier.tcl(@lab\\)") == schem::GeneratorCall{"tier.tcl", {"@lab\\"}});
   CHECK(schem::parse_generator("res.tcl(1\t2,\t3)") == schem::GeneratorCall{"res.tcl", {"1", "2", "3"}});
   CHECK(schem::parse_generator("res.tcl('a b')") == schem::GeneratorCall{"res.tcl", {"'a", "b'"}});
+}
+
+// "Symbol generators", paragraph "Standard error" (standing rule, M8 round 9;
+// task 7.4): what a generator wrote on stderr was dropped in both modes.
+// With xschem-compat ON it goes as written to the raw stderr channel the
+// front end gives (SymbolCache::set_generator_stderr), with no diagnostic;
+// OFF each line is a SCHEM-LIB-013 warning and nothing is copied raw.
+TEST_CASE("Generator writes on stderr", kGenerators) {
+  constexpr std::string_view kGen = R"tcl(
+puts stderr "gen: making box"
+puts -nonewline stderr "gen: done"
+puts {v {xschem version=3.4.8RC file_version=1.2}}
+puts "K {type=subcircuit format=\"@name @pinlist @symname\" template=\"name=x1\"}"
+puts "B 5 0 0 5 5 {name=p dir=inout}"
+)tcl";
+  for (const bool compat : {true, false}) {
+    CAPTURE(compat);
+    Library library;
+    REQUIRE(library.fs.write_atomic("/lib/gen.tcl", kGen).ok());
+    diag::CollectingSink sink;
+    schem::SymbolCache cache;
+    std::string raw;
+    cache.set_generator_stderr([&raw](std::string_view text) { raw += text; });
+    const schem::Symbol& symbol = cache.resolve({"gen.tcl(1)"}, library.top, {library.path, library.fs, &sink, compat});
+    CHECK_FALSE(symbol.placeholder);
+    CHECK(symbol.pins.size() == 1);
+    const auto lines = with_code(sink.take(), "SCHEM-LIB-013");
+    if (compat) {
+      CHECK(raw == "gen: making box\ngen: done");
+      CHECK(lines.empty());
+    } else {
+      CHECK(raw.empty());
+      REQUIRE(lines.size() == 2);
+      CHECK(lines[0].text == "Symbol gen.tcl(1): generator stderr: gen: making box");
+      CHECK(lines[1].text == "Symbol gen.tcl(1): generator stderr: gen: done");
+    }
+    // Cached: a second resolve runs nothing and writes nothing again.
+    raw.clear();
+    CHECK(&cache.resolve({"gen.tcl(1)"}, library.top, {library.path, library.fs, &sink, compat}) == &symbol);
+    CHECK(raw.empty());
+    CHECK(sink.take().empty());
+  }
+}
+
+// Standard error counts toward the one output bound in both modes, and a
+// generator that fails still hands over what it wrote on stderr before.
+TEST_CASE("generator stderr counts toward the output bound", kGenerators) {
+  platform::MemoryFileSystem fs;
+  REQUIRE(fs.write_atomic("/lib/noisy.tcl", "puts [string repeat o 10]\nputs stderr [string repeat e 10]\n").ok());
+  REQUIRE(fs.write_atomic("/lib/fails.tcl", "puts stderr {about to fail}\nerror boom\n").ok());
+  schem::GeneratorInput noisy{"/lib/noisy.tcl", {}, "/w"};
+  noisy.max_output = 22;
+  const auto fits = schem::run_tcl_generator(fs, noisy);
+  REQUIRE(fits.text.has_value());
+  CHECK(*fits.text == "oooooooooo\n");
+  CHECK(fits.standard_error == "eeeeeeeeee\n");
+  noisy.max_output = 21;
+  const auto over = schem::run_tcl_generator(fs, noisy);
+  CHECK_FALSE(over.text.has_value());
+  REQUIRE(over.diagnostics.size() == 1);
+  CHECK(over.diagnostics[0].text == "Symbol generator /lib/noisy.tcl failed: it printed more than 21 bytes");
+  const auto failed = schem::run_tcl_generator(fs, {"/lib/fails.tcl", {}, "/w"});
+  CHECK_FALSE(failed.text.has_value());
+  CHECK(failed.standard_error == "about to fail\n");
+}
+
+// With xschem-compat ON and no raw channel set (a front end that has none),
+// the text is not dropped: it is reported as with xschem-compat OFF.
+TEST_CASE("generator stderr without a raw channel", kGenerators) {
+  Library library;
+  diag::CollectingSink sink;
+  schem::SymbolCache cache;
+  CHECK_FALSE(cache.resolve({"pins.tcl(1)"}, library.top, {library.path, library.fs, &sink, true}).placeholder);
+  const auto lines = with_code(sink.take(), "SCHEM-LIB-013");
+  REQUIRE(lines.size() == 1);
+  CHECK(lines[0].text == "Symbol pins.tcl(1): generator stderr: not part of the symbol");
+}
+
+// "Standard error" (SR9-2), M8 round 9 fix pass: with xschem-compat OFF an
+// empty stderr line was reported as an empty SCHEM-LIB-013 warning; ON
+// copies the bytes as written.
+TEST_CASE("Generator stderr without a final line feed", kGenerators) {
+  constexpr std::string_view kGen = R"tcl(
+puts stderr "a"
+puts stderr ""
+puts -nonewline stderr "b"
+puts {v {xschem version=3.4.8RC file_version=1.2}}
+puts "K {type=subcircuit format=\"@name @pinlist @symname\" template=\"name=x1\"}"
+)tcl";
+  for (const bool compat : {true, false}) {
+    CAPTURE(compat);
+    Library library;
+    REQUIRE(library.fs.write_atomic("/lib/gen.tcl", kGen).ok());
+    diag::CollectingSink sink;
+    schem::SymbolCache cache;
+    std::string raw;
+    cache.set_generator_stderr([&raw](std::string_view text) { raw += text; });
+    CHECK_FALSE(cache.resolve({"gen.tcl(2)"}, library.top, {library.path, library.fs, &sink, compat}).placeholder);
+    const auto lines = with_code(sink.take(), "SCHEM-LIB-013");
+    if (compat) {
+      CHECK(raw == "a\n\nb");
+      CHECK(lines.empty());
+    } else {
+      CHECK(raw.empty());
+      REQUIRE(lines.size() == 2);
+      CHECK(lines[0].text == "Symbol gen.tcl(2): generator stderr: a");
+      CHECK(lines[1].text == "Symbol gen.tcl(2): generator stderr: b");
+    }
+  }
+}
+
+TEST_CASE("Failing generator keeps its stderr", kGenerators) {
+  for (const bool compat : {true, false}) {
+    CAPTURE(compat);
+    Library library;
+    REQUIRE(library.fs.write_atomic("/lib/bad.tcl", "puts stderr \"bad: no such size\"\nerror \"stop\"\n").ok());
+    diag::CollectingSink sink;
+    schem::SymbolCache cache;
+    std::string raw;
+    std::size_t diagnostics_before_raw = 0;
+    cache.set_generator_stderr([&](std::string_view text) {
+      raw += text;
+      diagnostics_before_raw = sink.snapshot().size();
+    });
+    const schem::ResolveContext context{library.path, library.fs, &sink, compat};
+    CHECK(cache.resolve({"bad.tcl(9)"}, library.top, context).placeholder);
+    const auto all = sink.take();
+    const auto failed = with_code(all, "SCHEM-LIB-012");
+    REQUIRE(failed.size() == 1);
+    if (compat) {
+      CHECK(raw == "bad: no such size\n");
+      CHECK(diagnostics_before_raw == 0);  // copied before the SCHEM-LIB-012
+      CHECK(with_code(all, "SCHEM-LIB-013").empty());
+    } else {
+      CHECK(raw.empty());
+      REQUIRE(all.size() == 2);
+      CHECK(all[0].text == "Symbol bad.tcl(9): generator stderr: bad: no such size");
+      CHECK(all[1].code == "SCHEM-LIB-012");
+    }
+    raw.clear();
+    CHECK(cache.resolve({"bad.tcl(9)"}, library.top, context).placeholder);
+    CHECK(raw.empty());
+    CHECK(sink.take().empty());
+  }
+}
+
+// Crafted-input limit (standing rule of 2026-11-25, M8 round 9 fix pass):
+// the stderr lines of one run reported as warnings stop at
+// kMaxGeneratorStderrLines, then one warning counts the rest. Applies with
+// xschem-compat OFF and with ON when there is no raw channel; ON with a raw
+// channel copies everything (it keeps nothing in memory).
+TEST_CASE("Generator stderr warnings are limited per run", kGenerators) {
+  CHECK(schem::kMaxGeneratorStderrLines == 1000);
+  constexpr std::string_view kGen = R"tcl(
+for {set i 0} {$i < 1500} {incr i} { puts stderr "line $i" }
+puts {v {xschem version=3.4.8RC file_version=1.2}}
+puts "K {type=subcircuit format=\"@name @pinlist @symname\" template=\"name=x1\"}"
+)tcl";
+  for (const bool compat : {true, false}) {
+    CAPTURE(compat);
+    Library library;
+    REQUIRE(library.fs.write_atomic("/lib/loud.tcl", kGen).ok());
+    diag::CollectingSink sink;
+    schem::SymbolCache cache;
+    CHECK_FALSE(cache.resolve({"loud.tcl(1)"}, library.top, {library.path, library.fs, &sink, compat}).placeholder);
+    const auto lines = with_code(sink.take(), "SCHEM-LIB-013");
+    REQUIRE(lines.size() == schem::kMaxGeneratorStderrLines + 1);
+    CHECK(lines[999].text == "Symbol loud.tcl(1): generator stderr: line 999");
+    CHECK(lines[1000].text == "Symbol loud.tcl(1): generator stderr: 500 more lines not shown");
+  }
+  Library library;
+  REQUIRE(library.fs.write_atomic("/lib/loud.tcl", kGen).ok());
+  diag::CollectingSink sink;
+  schem::SymbolCache cache;
+  std::size_t raw_lines = 0;
+  cache.set_generator_stderr([&](std::string_view text) { raw_lines += static_cast<std::size_t>(std::count(text.begin(), text.end(), '\n')); });
+  CHECK_FALSE(cache.resolve({"loud.tcl(1)"}, library.top, {library.path, library.fs, &sink, true}).placeholder);
+  CHECK(raw_lines == 1500);
+  CHECK(with_code(sink.take(), "SCHEM-LIB-013").empty());
+}
+
+// Q-SCHEM-73 switch (proposed, awaiting the user): the approved default
+// (Q-SCHEM-54) looks a generator reference up as written.
+TEST_CASE("generator reference looked up as written by default", kGenerators) {
+  CHECK_FALSE(schem::kSubstituteGeneratorTokens);
+  const schem::PropertyString instance{"name=l1 lab=VDD"};
+  CHECK(schem::symbol_lookup_reference("tier.tcl(@lab\\)", instance, schem::kSubstituteGeneratorTokens) ==
+        "tier.tcl(@lab\\)");
+  CHECK(schem::symbol_lookup_reference("tier.tcl(@lab\\)", instance, false) == "tier.tcl(@lab\\)");
+}
+
+// Q-SCHEM-73 option (a), ready to flip (the switch set to true): the
+// instance's tokens by "Text substitution tokens" (the backslash escapes `)`
+// and is removed, an undefined token gives nothing); other references and
+// references without tokens are unchanged.
+TEST_CASE("Q-SCHEM-73 proposed: generator reference with the instance tokens substituted",
+          "[cap:schematic-symbols-and-libraries][req:Symbol generators][Q-SCHEM-73]") {
+  const schem::PropertyString instance{"name=R3 value=0.1 lab=VDD"};
+  CHECK(schem::symbol_lookup_reference("tier.tcl(@lab\\)", instance, true) == "tier.tcl(VDD)");
+  CHECK(schem::symbol_lookup_reference("res.tcl(@value)", instance, true) == "res.tcl(0.1)");
+  CHECK(schem::symbol_lookup_reference("res.tcl(@nokey, 2)", instance, true) == "res.tcl(, 2)");
+  CHECK(schem::symbol_lookup_reference("res.tcl(1k)", instance, true) == "res.tcl(1k)");
+  CHECK(schem::symbol_lookup_reference("lib/@value.sym", instance, true) == "lib/@value.sym");
+}
+
+// Q-SCHEM-73 prepared (M8 round 9 fix pass): every per-instance resolve site
+// (netlister, canvas, export, xschem commands, editing) looks the symbol up
+// through instance_lookup_reference, so all of them agree once the switch is
+// flipped; by default the reference is used as written.
+TEST_CASE("instance lookup reference follows the Q-SCHEM-73 switch",
+          "[cap:schematic-symbols-and-libraries][req:Symbol generators][Q-SCHEM-73]") {
+  const schem::InstanceRecord instance{"tier.tcl(@lab\\)", {}, 0, 0, "name=l1 lab=VDD"};
+  CHECK(schem::instance_lookup_reference(instance) == "tier.tcl(@lab\\)");
+  CHECK(schem::instance_lookup_reference(instance, true) == "tier.tcl(VDD)");
+  const schem::InstanceRecord plain{"res.sym", {}, 0, 0, "name=R1 value=@x"};
+  CHECK(schem::instance_lookup_reference(plain, true) == "res.sym");
 }

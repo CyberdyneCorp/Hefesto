@@ -67,6 +67,15 @@ bool is_generator(std::string_view reference) noexcept {
   return !reference.empty() && reference.back() == ')' && reference.find('(') != std::string_view::npos;
 }
 
+/// A token of a generator reference ends before a separator of the
+/// reference (its argument separators `(`, `)` and `,` included: SCHEM-NL-23,
+/// `res.tcl(@value)` ran `res.tcl` with the instance's value), `@`, `%` or a
+/// backslash.
+bool ends_generator_token(char c) noexcept {
+  return c == ' ' || c == '\t' || c == '\n' || c == ';' || c == '(' || c == ')' || c == ',' || c == '@' || c == '%' ||
+         c == '\\';
+}
+
 bool is_symname_separator(char c) noexcept {
   return c == ' ' || c == '.' || c == '(' || c == ')' || c == ',';
 }
@@ -179,6 +188,35 @@ std::string substitute_from_parents(std::string_view text, std::span<const Prope
     value = substitute_tokens(value, one, ValueForm::decoded);
   }
   return value;
+}
+
+std::string instance_lookup_reference(const InstanceRecord& instance, bool substitute) {
+  if (!substitute) return instance.symbol;
+  return symbol_lookup_reference(instance.symbol, PropertyString{instance.props}, true);
+}
+
+std::string symbol_lookup_reference(std::string_view reference, const PropertySource& instance, bool substitute) {
+  if (!substitute || !is_generator(reference) || !has_sigil(reference)) {
+    return std::string{reference};
+  }
+  std::string out;
+  std::size_t i = 0;
+  while (i < reference.size()) {
+    const char c = reference[i];
+    if (c == '\\') {  // escapes the next character and is removed
+      if (i + 1 < reference.size()) out += reference[i + 1];
+      i += 2;
+    } else if (c == '@' || c == '%') {
+      std::size_t end = i + 1;
+      while (end < reference.size() && !ends_generator_token(reference[end])) ++end;
+      out += instance.get(reference.substr(i + 1, end - i - 1), ValueForm::decoded).value_or(std::string{});
+      i = end;
+    } else {
+      out += c;
+      ++i;
+    }
+  }
+  return out;
 }
 
 std::string symbol_name(std::string_view reference) {

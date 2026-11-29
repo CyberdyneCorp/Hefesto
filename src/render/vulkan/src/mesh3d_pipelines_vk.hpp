@@ -13,11 +13,14 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <map>
+#include <tuple>
 
 namespace hefesto::render::mesh3d {
 
-/// The three instanced pipelines.
-enum class Kind : std::uint8_t { rect, side, triangle };
+/// The instanced pipelines: the mesh's three (kKindCount, the table) and
+/// the heat map's and edge overlay's (task 15.1; built apart, on first use).
+enum class Kind : std::uint8_t { rect, side, triangle, heat, edge };
 inline constexpr std::size_t kKindCount = 3;
 
 /// The passes a pipeline is built for.
@@ -29,6 +32,13 @@ enum class Variant : std::uint8_t {
   msaa_transparent,  // multisampled color pass: blended color, no depth writes
   overlay,           // target pass: blended color, no pick, no depth test or writes (rect and side only)
   msaa_overlay,      // multisampled color pass: the same
+  heat,              // target pass: color and depth writes, no pick (heat map at alpha 1)
+  heat_blended,      // target pass: blended color, depth test, no depth writes, no pick
+  heat_depth,        // target pass at level >= 1: depth writes only (the depth image of an opaque heat map)
+  msaa_heat,         // multisampled color pass: color and depth writes
+  msaa_heat_blended, // multisampled color pass: blended color, no depth writes
+  edge,              // target pass: color only, no depth test or writes, no pick
+  msaa_edge,         // multisampled color pass: the same
 };
 /// The table's variants; the overlay's are built apart, on first use.
 inline constexpr std::size_t kVariantCount = 5;
@@ -53,6 +63,18 @@ struct GpuTriangle {
   float height, thickness;
   std::uint32_t pick;
 };
+/// A heat-map prism (render::ColoredPrism relative to its cache's origin,
+/// corners and z ordered): rgba is R8G8B8A8 (display values, alpha unused).
+struct GpuHeat {
+  float x0, y0, x1, y1;
+  float z_bottom, z_top;  // stack draw heights
+  std::uint32_t rgba;
+};
+/// An overlay edge (render::OverlayEdge relative to its cache's origin).
+struct GpuEdge {
+  float x0, y0, z0, x1, y1, z1;  // z: stack draw heights
+  std::uint32_t rgba;
+};
 
 /// One entry of the layer storage buffer (std430).
 struct GpuLayer {
@@ -63,8 +85,11 @@ struct GpuLayer {
 /// The push constants of every draw (vertex stage).
 struct FramePush {
   std::array<float, 16> mvp;
-  std::array<float, 4> light;          // the board light (unit, displayed scene); ambient
-  std::array<float, 4> zscale;         // s_z; 0; 0; 0
+  /// The board light (unit, displayed scene); ambient. The edge overlay
+  /// is unlit and reads its viewport instead: width px, height px, the
+  /// line width px, 0.
+  std::array<float, 4> light;
+  std::array<float, 4> zscale;         // s_z; the heat map's alpha (heat pipelines only); 0; 0
   std::array<std::uint32_t, 4> params;  // pick base; lighting; highlight active; 0
   /// The section plane (DrawParams::section_plane) in chunk-local
   /// coordinates: a fragment is kept when clip.x * x + clip.y * y + clip.z
@@ -77,7 +102,14 @@ static_assert(sizeof(FramePush) == 128);  // the 128 bytes every device offers
 /// face of a rectangle or a triangle toward the viewer (the shader picks
 /// the top or the bottom face), a side face's quad.
 [[nodiscard]] constexpr std::uint32_t vertices_per_instance(Kind kind) noexcept {
-  return kind == Kind::triangle ? 3U : 4U;
+  switch (kind) {
+    case Kind::triangle:
+      return 3U;
+    case Kind::heat:
+      return 36U;  // six faces of two triangles (a triangle list; culling keeps the visible ones)
+    default:
+      return 4U;
+  }
 }
 
 /// Shader modules, layouts, the multisampled pass and every pipeline.
@@ -105,6 +137,14 @@ class Pipelines {
   /// Builds the overlay's pipelines of one clip state on the first frame
   /// that needs them, so a view without an overlay pays nothing.
   void ensure_overlay(bool clipped);
+  /// The heat map's and edge overlay's pipelines (Kind::heat with the heat
+  /// variants, Kind::edge with edge and msaa_edge): built by ensure_lazy on
+  /// the first frame that draws them; VK_NULL_HANDLE before (and for an
+  /// msaa variant without 4x MSAA).
+  [[nodiscard]] VkPipeline lazy(Kind kind, Variant variant, bool clipped) const noexcept;
+  void ensure_lazy(Kind kind, Variant variant, bool clipped);
+  /// Whether any pipeline of `kind` (heat or edge) was built.
+  [[nodiscard]] bool lazy_built(Kind kind) const noexcept;
   [[nodiscard]] VkPipelineLayout layout() const noexcept { return layout_; }
   [[nodiscard]] VkDescriptorSetLayout set_layout() const noexcept { return set_layout_; }
   /// The multisampled color pass: 4x color and depth, resolved into the
@@ -133,6 +173,8 @@ class Pipelines {
   Table clipped_{};
   bool have_clipped_ = false;
   std::array<std::array<std::array<VkPipeline, 2>, 2>, 2> overlay_{};  // [clipped][msaa][rect, side]
+  std::array<VkShaderModule, 2> lazy_vert_{};  // heat, edge (made with their first pipeline)
+  std::map<std::tuple<Kind, Variant, bool>, VkPipeline> lazy_;
 };
 
 /// The multisampled color and depth images of one size (transient).

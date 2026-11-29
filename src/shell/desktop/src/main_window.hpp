@@ -545,6 +545,7 @@ class MainWindow {
   // CARRY key-binding sheet (key_bindings_view.cpp).
   std::optional<KeyBindingSheet> key_sheet_;
   std::optional<ui::Panel> key_card_;
+  bool key_card_hosted_ = false;  // M8 round 9: over the whole window (window_root_), added on first open
   std::optional<ui::Panel> key_inner_;
   ui::Box key_box_ = ui::Box::vertical();
   ui::Box key_table_host_ = ui::Box::horizontal();

@@ -23,6 +23,7 @@
 #include "hefesto/schem/file/transform.hpp"
 #include "hefesto/schem/net/codes.hpp"
 #include "hefesto/schem/net/connectivity.hpp"
+#include "sanitizers.hpp"
 
 namespace schem = hefesto::schem;
 using schem::Point;
@@ -452,6 +453,7 @@ TEST_CASE("connectivity: many wires at one point and long chains stay bounded",
 // 2 x 10^10 touch tests. Probes are now found by binary search on x.
 TEST_CASE("connection geometry: many diagonal wires join in near-linear time",
           "[cap:schematic-netlisting][req:Connection geometry]") {
+  HEFESTO_SKIP_UNDER_TSAN();
   schem::SchematicNets s;
   constexpr int kWires = 100000;
   for (int i = 0; i < kWires; ++i) {

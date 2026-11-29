@@ -11,17 +11,34 @@ and keeps a PPM capture and the app's output per run:
              tab segment; macOS, whose 1024 px screen hides the view tabs:
              `tab schematic`); gating, as since round 6/7;
   selection  a netlist run (writes the wires' `lab`), `hilight net IN`,
-             `hilight instance C1`, `select instance R1`: the selection, its
-             properties in the field view and the net highlighting; gating;
+             `hilight instance C1`, `select instance R1`, `select wire 0`:
+             the selection mark (white, dashed box), R1's properties in the
+             field view and the net highlighting; gating;
   field      a click on the `value` row of R1 (place printed by the
              selection run), the value typed in the field editor, Return:
              one `schematic setprop` line; reported;
   pan        a middle-drag and a pinch on the canvas: pan and zoom; reported;
   netlist    the `n` binding on a schematic whose resistor value takes 4 s of
              Tcl: the capture is taken in the frame the Interrupt card first
-             shows (--capture-running); reported;
-  keys       the key-binding sheet (`panel keys show`, on the Layout view:
-             the sheet lives over the layout canvas); reported.
+             shows (--capture-running); the fit holds the whole value text
+             (round 9); reported;
+  descend-keys  the same two-level schematic, a click on x1 at the middle of
+             the canvas and the `e` binding: click selection, key focus and
+             the descend key (round 9); reported;
+  hierarchy  a two-level schematic and `schematic descend x1`: the breadcrumb
+             "top.sch › x1" (round 9); reported;
+  messages   a schematic with a missing symbol and a failing `schematic select
+             instance NOPE`: the messages panel with an error (round 9);
+             reported;
+  waveforms  Linux only (the 1024 px macOS screen hides the view tabs): the
+             pointer resting on the disabled Waveforms segment, so the view
+             tabs' tooltip naming M9 shows (round 9); reported;
+  topbar     Linux only: the Schematic tab at 1920 x 1000, where the top bar
+             has room for its Netlist button (round 9); reported;
+  keys       the key-binding sheet opened on the Schematic tab: the
+             `schematic` table, its list not collapsed (round 9: the sheet
+             lies over the window); reported;
+  keys-layout the same sheet on the Layout view (its tool's table); reported.
 
 After each `--input` script the app prints "hefesto: schematic tab ..." and
 "hefesto: schematic state ..." (SchematicView::status_line and state_line).
@@ -50,7 +67,11 @@ STATE_LINE = re.compile(r"^hefesto: schematic state (?P<state>.*)$", re.M)
 CANVAS_AT = re.compile(r"canvas at (?P<x>-?\d+),(?P<y>-?\d+)")
 ROWS_AT = re.compile(r"rows at (?P<x>-?\d+),(?P<y>-?\d+)")
 ZOOM = re.compile(r"zoom (?P<z>[0-9.e+-]+) (?P<mode>user view|fitted)")
+KEY_SHEET = re.compile(r"^hefesto: key sheet (?P<table>\S+), list (?P<w>\d+) x (?P<h>\d+)$", re.M)
+MESSAGES = re.compile(r"messages (?P<errors>\d+) errors (?P<warnings>\d+) warnings")
 ROW_HEIGHT = 24  # schematic_view.cpp kRowHeight
+WAVEFORMS_AT = "505,24"  # the Waveforms segment of the view tabs at 1280 x 800 (tabs at x 252-548)
+MIN_KEY_LIST = 100  # px: the round-8 macOS sheet's list was 0 px tall
 PARK = "move 26,700"  # the pointer rests on the empty foot of the tool rail: no canvas tooltip in the capture
 
 # A resistor whose value takes 4 s of Tcl when netlisted, so the netlist run
@@ -76,6 +97,63 @@ value="tcleval([after 4000]10k)"
 m=1}
 C {devices/gnd.sym} 0 60 0 0 {name=l1 lab=GND}
 C {lab_pin.sym} 0 -60 0 0 {name=p1 sig_type=std_logic lab=A}
+"""
+
+HEADER = """v {xschem version=3.4.8RC file_version=1.3
+* SPDX-License-Identifier: Apache-2.0
+* Copyright 2026 The Hefesto Authors
+}
+G {}
+K {}
+V {}
+S {}
+F {}
+E {}
+"""
+
+# A two-level hierarchy for the breadcrumb: top.sch places x1 of inv.sym, a
+# subcircuit whose schematic inv.sch holds a resistor between its ports.
+INV_SYMBOL = """v {xschem version=3.4.8RC file_version=1.3
+* SPDX-License-Identifier: Apache-2.0
+* Copyright 2026 The Hefesto Authors
+}
+G {}
+K {type=subcircuit
+format="@name @pinlist @symname"
+template="name=x1"}
+V {}
+S {}
+E {}
+L 4 -40 0 -20 0 {}
+L 4 20 0 40 0 {}
+B 4 -20 -20 20 20 {}
+B 5 -42.5 -2.5 -37.5 2.5 {name=A dir=in}
+B 5 37.5 -2.5 42.5 2.5 {name=Y dir=out}
+T {@name} -20 -40 0 0 0.3 0.3 {}
+T {@symname} -20 24 0 0 0.3 0.3 {}
+"""
+INV_SCHEMATIC = HEADER + """N -120 0 -30 0 {lab=A}
+N 30 0 120 0 {lab=Y}
+C {ipin.sym} -120 0 0 0 {name=p1 lab=A}
+C {opin.sym} 120 0 0 0 {name=p2 lab=Y}
+C {res.sym} 0 0 1 0 {name=R1
+value=1k
+m=1}
+"""
+TOP_SCHEMATIC = HEADER + """N -140 0 -40 0 {lab=IN}
+N 40 0 140 0 {lab=OUT}
+C {inv.sym} 0 0 0 0 {name=x1}
+C {lab_pin.sym} -140 0 0 0 {name=p1 lab=IN}
+C {lab_pin.sym} 140 0 0 1 {name=p2 lab=OUT}
+"""
+
+# A schematic with a symbol no library holds: its placeholder and the
+# resolver's warning in the messages panel.
+MISSING_SCHEMATIC = HEADER + """N 0 -60 0 -30 {}
+C {devices/res.sym} 0 0 0 0 {name=R1
+value=1k
+m=1}
+C {no_such_part.sym} 160 0 0 0 {name=X9}
 """
 
 
@@ -148,10 +226,11 @@ def tab_run(app: App) -> tuple[Run, tuple[int, int, int, int] | None]:
 
 def selection_run(app: App) -> Run:
     commands = (f"schematic open {TESTBENCH}; tab schematic; schematic netlist; schematic hilight net IN; "
-                "schematic hilight instance C1; schematic select instance R1")
+                "schematic hilight instance C1; schematic select instance R1; schematic select wire 0")
     run = app.run("selection", commands, f"{PARK}; wait 500; wait 2000")
     state = run.state()
     run.check("properties R1 3 rows name=R1 value=10k m=1" in state, "the field view shows R1's three attributes")
+    run.check("selected 1 instances 1 wires" in state, "R1 and wire 0 carry the selection mark")
     lit = re.search(r"highlights (\d+) nets (\d+) instances", state)
     run.check(lit is not None and int(lit.group(1)) >= 1 and int(lit.group(2)) >= 1,
               "net IN and instance C1 highlighted")
@@ -195,8 +274,76 @@ def netlist_run(app: App, canvas: tuple[int, int, int, int]) -> Run:
     return run
 
 
-def keys_run(app: App) -> Run:
-    return app.run("keys", "panel keys show", f"{PARK}; wait 500; wait 1500")
+def work_dir(app: App, name: str) -> Path:
+    """A folder of its own with the test bench's xschemrc, the work folder also on the library path."""
+    work = (app.out / "work" / name).resolve()
+    work.mkdir(parents=True, exist_ok=True)
+    (work / "xschemrc").write_text(Path(RC_FILE).read_text() + f"append XSCHEM_LIBRARY_PATH :{work}\n")
+    return work
+
+
+def hierarchy_run(app: App) -> Run:
+    work = work_dir(app, "hierarchy")
+    (work / "inv.sym").write_text(INV_SYMBOL)
+    (work / "inv.sch").write_text(INV_SCHEMATIC)
+    (work / "top.sch").write_text(TOP_SCHEMATIC)
+    run = app.run("hierarchy", f"schematic open {work / 'top.sch'}; tab schematic; schematic descend x1",
+                  f"{PARK}; wait 500; wait 2000")
+    run.check("depth 1" in run.state(), "the breadcrumb shows one level under the top (descend x1)")
+    return run
+
+
+def descend_keys_run(app: App, canvas: tuple[int, int, int, int]) -> Run:
+    # A click on x1 (drawn at the middle of the fitted canvas) gives the canvas the key focus and makes
+    # x1 the instance last clicked; the `e` binding of the `schematic` table then descends into it.
+    work = work_dir(app, "descend-keys")
+    (work / "inv.sym").write_text(INV_SYMBOL)
+    (work / "inv.sch").write_text(INV_SCHEMATIC)
+    (work / "top.sch").write_text(TOP_SCHEMATIC)
+    cx, cy = canvas[0] + canvas[2] // 2, canvas[1] + canvas[3] // 2
+    steps = f"wait 800; down {cx},{cy}; up {cx},{cy}; wait 300; key e; wait 300; {PARK}; wait 2000"
+    run = app.run("descend-keys", f"schematic open {work / 'top.sch'}; tab schematic", steps)
+    run.check("depth 1" in run.state(), "a click on x1 and the e binding descend one level")
+    return run
+
+
+def topbar_run(app: App) -> Run:
+    # At 1920 x 1000 the top bar has room for the deferred actions: the Netlist button shows next to
+    # Simulate (it gives way at 1280 px, before the view tabs).
+    run = app.run("topbar", f"schematic open {TESTBENCH}; tab schematic", f"{PARK}; wait 500; wait 2000",
+                  ["--capture-frames", "60", "--width", "1920", "--height", "1000"])
+    run.check(TAB_LINE.search(run.output) is not None, "the Schematic tab is shown at 1920 x 1000")
+    return run
+
+
+def messages_run(app: App) -> Run:
+    work = work_dir(app, "messages")
+    (work / "missing.sch").write_text(MISSING_SCHEMATIC)
+    run = app.run("messages", f"schematic open {work / 'missing.sch'}; tab schematic; schematic select instance NOPE",
+                  f"{PARK}; wait 500; wait 3000")
+    counts = MESSAGES.search(run.state())
+    run.check(counts is not None and int(counts.group("errors")) >= 1, "the messages panel lists the failed select")
+    return run
+
+
+def waveforms_run(app: App) -> Run:
+    # The pointer comes from outside the view tabs and rests on the disabled Waveforms segment until their
+    # tooltip shows. The tab is shown with `tab schematic`, not a click on its segment: a press on the
+    # control hides its tooltip until the pointer leaves it (CI run 46219518648 showed no tooltip).
+    steps = f"wait 500; {PARK}; wait 500; move {WAVEFORMS_AT}; wait 2500"
+    run = app.run("waveforms", f"schematic open {TESTBENCH}; tab schematic", steps)
+    run.check(TAB_LINE.search(run.output) is not None, "the Schematic tab is shown under the tooltip")
+    return run
+
+
+def keys_run(app: App, name: str, commands: str, table: str | None) -> Run:
+    run = app.run(name, commands, f"{PARK}; wait 500; wait 1500")
+    sheet = KEY_SHEET.search(run.output)
+    if table is not None:
+        run.check(sheet is not None and sheet.group("table") == table, f"the sheet opens on the {table} table")
+    height = int(sheet.group("h")) if sheet else 0
+    run.check(height >= MIN_KEY_LIST, f"the bindings list is {height} px tall (at least {MIN_KEY_LIST})")
+    return run
 
 
 def main() -> int:
@@ -219,7 +366,14 @@ def main() -> int:
     if canvas is not None:
         runs.append(pan_run(app, canvas, fitted.group("z") if fitted else "?"))
         runs.append(netlist_run(app, canvas))
-    runs.append(keys_run(app))
+        runs.append(descend_keys_run(app, canvas))
+    runs.append(hierarchy_run(app))
+    runs.append(messages_run(app))
+    if app.linux:
+        runs.append(waveforms_run(app))
+        runs.append(topbar_run(app))
+    runs.append(keys_run(app, "keys", f"schematic open {TESTBENCH}; tab schematic; panel keys show", "schematic"))
+    runs.append(keys_run(app, "keys-layout", "panel keys show", None))
 
     lines = []
     for run in runs:

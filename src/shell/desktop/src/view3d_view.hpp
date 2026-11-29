@@ -50,6 +50,7 @@
 #include "hefesto/view3d/mesh/worker.hpp"
 #include "raven_ui.hpp"
 #include "screen_context.hpp"
+#include "view3d_overlay_view.hpp"
 
 namespace hefesto::shell {
 
@@ -83,6 +84,10 @@ class View3dView final : public view3d::WindowDisplay, public view::ViewObserver
   void redraw(const editor::EditorState& editor, const view3d::WindowState& window) override;
   void closed(const view3d::WindowState& window) override;
   void on_window_changed(view::WindowId id, view::Change change) override;
+
+  /// "hefesto: view3d overlay …" lines after an --input script (CI capture
+  /// of the overlay; task 15.1).
+  void report_overlay() const { overlays_->report(); }
 
  private:
   struct Row;
@@ -278,6 +283,10 @@ class View3dView final : public view3d::WindowDisplay, public view::ViewObserver
   std::array<double, 2> overlay_origin_{0.0, 0.0};
   std::uint64_t overlay_converted_ = 0;  // the NetOverlayCache::computations() overlay_storage_ holds
   bool overlay_truncated_ = false;
+  // Task 15.1: the overlay dropdown, legend and value labels, and the
+  // DrawParams of the last frame drawn (the labels project with them).
+  std::unique_ptr<View3dOverlayView> overlays_;
+  std::optional<render::DrawParams> last_params_;
   std::string pick_caption_;
   std::optional<view3d::Segment> section_line_;  // the cut line while the cross-section is on
   std::optional<db::Point> section_first_;       // the first of two clicks

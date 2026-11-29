@@ -111,7 +111,7 @@ where `v_0(K)` is the first value of the Hefesto random stream with seed `K`, as
 
 Immediately before passing a sample's deck to ngspice (capability `simulation-netlist-preparation`, Requirement "Deck delivery"), the engine adapter SHALL send `setseed <s_i>`, after the PDK initialisation commands. Each sample SHALL be one deck load into a freshly reset circuit; Hefesto SHALL NOT draw several samples from one load by `reset`, `mc_source` or loops.
 
-In a Monte Carlo deck, Hefesto SHALL remove every top-level `.option`/`.options` `seed=` assignment, and every `setseed` and `set rndseed` line in `.control` blocks, each with the warning `Removed seed setting on line <n>; Monte Carlo seeds are set by Hefesto`. Hefesto SHALL NOT set `stat_param_as_func` or `statlocal`, and SHALL reject a deck that sets either of them in a Monte Carlo run with `<variable> is not supported in Monte Carlo runs`.
+In a Monte Carlo deck, Hefesto SHALL remove every top-level `.option`/`.options` `seed=` assignment, and every `setseed` and `set rndseed` line in `.control` blocks, each with the warning `Removed seed setting on line <n>; Monte Carlo seeds are set by Hefesto`. The deck's first line is its title and SHALL NOT be read as a statement: it is never removed or rejected, whatever it contains. Hefesto SHALL NOT set `stat_param_as_func` or `statlocal`, and SHALL reject a deck that sets either of them in a Monte Carlo run with `<variable> is not supported in Monte Carlo runs`.
 
 `job.json` of each sample SHALL record `mc: {mode, baseSeed, index, seed}`.
 
@@ -133,6 +133,11 @@ Compatibility: native
 - **GIVEN** a schematic testbench whose code block contains `.option seed=12`
 - **WHEN** a Monte Carlo run is started
 - **THEN** that line SHALL be removed with the warning `Removed seed setting on line <n>; Monte Carlo seeds are set by Hefesto`, and each sample SHALL use its derived seed
+
+#### Scenario: A title that reads like a seed option is kept and not stripped
+- **GIVEN** a deck whose title line is `.option seed=7` and whose second line is `.option seed=3`
+- **WHEN** a Monte Carlo sample deck is built
+- **THEN** the title SHALL be kept as the first line, and only line 2 SHALL be removed with the warning `Removed seed setting on line 2; Monte Carlo seeds are set by Hefesto`
 
 ### Requirement: Portable random numbers
 Hefesto's ngspice build SHALL produce the same sequence of random draws for the same seed on every supported platform. Because the stock generator takes its initial state from the C library `rand()`, whose sequence differs between C libraries, Hefesto SHALL patch the seeding so that, for a seed `s`, the eight generator state words are
