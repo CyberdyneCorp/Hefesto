@@ -15,8 +15,8 @@
 //
 // `make` and `toschematic` write a new file and change no open document,
 // so they are no undo step; `pins` edits the active symbol and is one.
-// `symbol fromschematic` is not implemented (spec issue: the table gives no
-// meaning that differs from `make`).
+// `symbol fromschematic <file.sch> [-force]` does what `make` does for a
+// schematic file that is not opened (the active document is not changed).
 //
 // Owner: EDIT.
 
@@ -29,7 +29,6 @@
 #include "hefesto/schem/file/read_write.hpp"
 #include "hefesto/schem/file/save.hpp"
 #include "hefesto/schem/file/transform.hpp"
-#include "hefesto/schem/not_implemented.hpp"
 #include "hefesto/schem/sym/types.hpp"
 #include "internal.hpp"
 
@@ -159,6 +158,21 @@ cmd::CommandResult to_schematic(EditContext& ec, std::span<const std::string> re
   return write_new(ec, make_schematic_document(ec.doc()), sibling(ec.doc(), ".sch"), false);
 }
 
+// `symbol fromschematic <file.sch> [-force]`: the symbol of a schematic file
+// written beside it, without opening it.
+cmd::CommandResult from_schematic(EditContext& ec, std::span<const std::string> rest) {
+  const bool force = rest.size() == 2 && rest[1] == "-force";
+  if (rest.empty() || (rest.size() == 2 && !force) || rest.size() > 2) return usage("symbol");
+  const platform::Path file = cmdimpl::absolute_path(rest[0]);
+  ReadOptions options;
+  options.xschem_compat = ec.ctx().project().compat.xschem_compat;
+  options.warnings = &ec.ctx().sink();
+  auto loaded = load_document(ec.ctx().services().files, file, options);
+  if (!loaded) return fail(kNoSchematic, "schematic: cannot open " + file.generic_string());
+  loaded.value().path = file;
+  return write_new(ec, make_symbol_document(ports_of(ec, loaded.value())), sibling(loaded.value(), ".sym"), force);
+}
+
 // `symbol pins`: one pin box per port of `<name>.sch` not yet a pin.
 cmd::CommandResult add_pins(EditContext& ec, std::span<const std::string> rest) {
   if (!rest.empty()) return usage("symbol");
@@ -191,7 +205,7 @@ cmd::CommandResult symbol_view(EditContext& ec, std::span<const std::string> arg
   if (!what) return fail(what.error());
   if (what.value() == 0) return make(ec, args.subspan(1));
   if (what.value() == 3) return to_schematic(ec, args.subspan(1));
-  return fail(not_implemented("schematic symbol fromschematic"));
+  return from_schematic(ec, args.subspan(1));
 }
 
 }  // namespace

@@ -250,6 +250,19 @@ release notices.
 - **Embedded symbols on save.** `schematic save` writes the block of
   each `embed=true` symbol the file does not embed yet, taken from the
   symbol library.
+- **More schematic editing commands (M8 round 8).** `schematic snap`,
+  `layer` (the current layer of new graphics; moves selected graphics),
+  `cut`, `break`, `trim`, `attach [-prefix]`, `setprop selection` (one
+  undo step for every selected object) and `symbol fromschematic
+  <file.sch>`. The Schematic tab's properties panel shows one row per
+  attribute and edits through `setprop`, with "Apply to all selected".
+- **xschem commands (M8 round 8).** `xschem descend` returns 1 or 0
+  instead of raising, `xschem resolved_net`, `xschem translate` of
+  `@@<pin>` gives the pin's net, and a script that sets
+  `XSCHEM_LIBRARY_PATH` changes the search path before the next lookup.
+  In the desktop app `xschem clear` asks about a modified document,
+  `xschem saveas` with no file opens the save dialog and `xschem paste`
+  with no point pastes at the pointer.
 
 ### Changed
 
@@ -278,6 +291,17 @@ release notices.
   `reload` also re-reads changed symbol files.
 - **`schematic netlist` and `check` can be interrupted** (`SCHEM-CMD-011`,
   no file written).
+- **Exit status after a failed `xschem netlist`.** A plain `quit` keeps
+  exit status 10; `quit <n>` exits with `n`, `quit 0` included (an
+  explicit `quit 0` used to exit 1 after an error). With `xschem-compat`
+  ON a failed headless run also prints the driver report on stderr.
+- **Schematics used as symbols** draw their pins as xschem does (arrows
+  and the pin label), and descending follows the instance's substituted
+  `schematic` attribute; highlights cross vector instances bit by bit.
+- **Netlist line feeds and flat netlists.** The `S` text and each
+  `device_model` value are followed by a line feed as in xschem; flat
+  netlists substitute parameters inside expressions, suffix the
+  controlling sources of F and H lines and rename nodes in `V(...)`.
 - **Netlister fixes found by the SCHEM golden replay**: `@#n:net_name`,
   the `expr` error text, the `tcleval` line end, `#<p>#` name lists, save
   lines, the 130-character quote rule and empty `*.PININFO` lines now

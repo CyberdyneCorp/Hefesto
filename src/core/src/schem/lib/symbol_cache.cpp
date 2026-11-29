@@ -289,7 +289,7 @@ const Symbol& SymbolCache::load_schematic(const platform::Path& file, const std:
   const Symbol* order_from = context.fs.exists(sibling) ? &load(sibling, reference, context) : nullptr;
   SchematicLoad nested(*this, context);
   FlattenReport report;
-  Symbol symbol = schematic_symbol(reference, file, document, std::ref(nested), order_from, &report, limits_);
+  Symbol symbol = schematic_symbol(reference, file, document, std::ref(nested), order_from, &report, limits_, context.xschem_compat);
   warn_flattened(report, file.generic_string(), reference, context);
   return symbols_.insert_or_assign(file, std::move(symbol)).first->second;
 }
@@ -320,7 +320,7 @@ const Symbol& SymbolCache::embedded_as_built(const Symbol& block, const Referenc
   source.embedded = from.embedded;
   SchematicLoad nested(*this, context);
   FlattenReport report;
-  Symbol built = schematic_symbol(reference.text, {}, source, std::ref(nested), &block, &report, limits_);
+  Symbol built = schematic_symbol(reference.text, {}, source, std::ref(nested), &block, &report, limits_, context.xschem_compat);
   warn_flattened(report, reference.text, reference.text, context);
   built.document.path.clear();
   built.embedded = true;
@@ -341,7 +341,7 @@ std::optional<Document> SymbolCache::block_document(const Reference& reference, 
   }
   SchematicLoad nested(*this, context);
   FlattenReport report;
-  Symbol built = schematic_symbol(reference.text, {}, source, std::ref(nested), &symbol, &report, limits_);
+  Symbol built = schematic_symbol(reference.text, {}, source, std::ref(nested), &symbol, &report, limits_, context.xschem_compat);
   const std::string key = symbol.file.empty() ? reference.text : symbol.file.generic_string();
   warn_flattened(report, key, reference.text, context);
   built.document.path.clear();

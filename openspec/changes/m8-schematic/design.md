@@ -66,6 +66,9 @@ The core area is `schem`, diagnostic prefix `SCHEM-`, code document `docs/diagno
 | Desktop screen | `src/shell/desktop/src/schematic_*.cpp` | SHELL | impl |
 | `schematic` client of the core `macro` command (the schematic editor's key table, Q-SCHEM-67) | `src/core/src/ui/macro_commands.cpp`, its test `tests/unit/ui/macro_test.cpp` (the schematic-client cases; the layout clients stay with their M1/M4 owners) | SHELL | impl |
 | Schematic-tab frame state and the `tab` window command (round 7: layout docks hidden while the Schematic tab is shown) | `src/shell/desktop/src/panels_host.cpp` (`MainWindow::frame_state`, the schematic-tab branch), `src/shell/desktop/src/main_window.cpp`/`.hpp` (`show_schematic_tab`, `register_tab_command`, `tab_command`); the rest of these files stay with their owners | SHELL | impl |
+| Quit status kept after a failed `xschem netlist` (Q-SCHEM-71: `QuitRequest::status_given`), the editor-attached flag (Q-SCHEM-72) and the raw stderr channel of the net driver report (round 8) | `src/core/include/hefesto/cmd/context.hpp`, `src/core/include/hefesto/cmd/quit_policy.hpp`, `src/core/src/cmd/quit_policy.cpp`, `src/core/src/cmd/builtins.cpp` (only those parts; the rest of these files stays with its M4 owners) | CMD | impl |
+| Desktop wiring of the editor-attached flag (Q-SCHEM-72) | `src/shell/desktop/src/core_command_sink.cpp` (the flag only; the rest stays with its owner) | CMD | impl |
+| Net queries of the `xschem` command (`resolved_net`, per-pin nets of `@@P`; round 8, if created) | `src/core/src/schem/cmd/net_queries.cpp` | CMD | impl |
 | Specs, `SCHEM.md`, interface table, capture-fixed texts | `openspec/specs/schematic-*`, `docs/decisions/` | SPEC | spec |
 | Inventory script, PDK data sets | `scripts/schem_inventory.py`, `scripts/fetch_pdk.py` | PDK | either (reads only Apache-2.0 PDK trees) |
 | Golden inputs and capture | `tests/golden/SCHEM/`, `tools/golden/` | GOLDEN | impl (inputs) |
@@ -193,6 +196,7 @@ Same output on Linux x86_64, Linux aarch64 and macOS arm64: number parsing and p
 - The `hefesto-security` sign-off of D14 recorded. Exit table row (round 5, 2026-11-25): Security review of the schematic script paths (task 12.1, `hefesto-security` "Schematic script permission model"): **signed off 2026-11-25** after S8-04 was fixed (m8 round 5, PR #105) and `hefesto_schem_security_tests`, including the PDK testbench tests of the three PDKs, passed on the `linux-x64-gcc-11` leg of CI run 45549311734 (job 139004291978); S8-06 open (not blocking), S8-07/S8-08 accepted; see `docs/contributing/security.md` "Script review (task 12.1, 2026-11-24)". Re-recorded 2026-11-25 after the review of PR #120 fixed the remaining `stdin` hang: `hefesto_schem_security_tests` passed again on the `linux-x64-gcc-11` leg of CI run 45613328729 (job 139202701028). Owner: SECURITY.
 - `check_cleanroom.py` passes and every schematic pull request carries the clean-room checkbox.
 - `openspec validate --all --strict` passes.
+- Not M8 exit items (Q-SCHEM-68 option (a), approved by the user on 2026-11-28): the whole-string property text view with the symbol's `template` beside it and the desktop dialogs for the global properties and the header text; they come with the desktop editing work of a later milestone (with M14's iPad editing). Task 9.2 is complete without them once the field view, "apply to all selected" and the round-7 specified items are implemented.
 
 M8 exit table (round 6, GOLDEN, 2026-11-26; branch `m8-round6-golden` on origin/main 6e48a02f, before the round's DECIDE and CORE branches merge; task 14.3):
 
@@ -256,6 +260,54 @@ M8 exit table (round 7, INTEGRATION, 2026-11-27; branch `m8-round7` = DECIDE + C
 | `openspec validate --all --strict`, `check_cleanroom.py` | 179 passed; clean | local, 2026-11-27 | yes | — |
 | Coverage (`schematic-command`, `schematic-symbols-and-libraries`) | 1/1, 17/17 | `check_requirement_coverage.py` | yes | — |
 | Gate G1 | open as far as the round knows | tasks 1.1, 1.2 | no | the user |
+
+M8 exit table (round 8, CMD/GOLDEN, 2026-11-28; branch `m8-round8-cmd` on origin/main 8afa07cc, before the round's DECIDE, CORE and SHELL branches merge; task 14.3). Rows not listed keep their round-7 integration result. Q-SCHEM-68 (approved 2026-11-28) moves the property text view and the global-property dialogs past M8; no row of these tables names them, so none is dropped:
+
+| Item | Result | Evidence | Holds | Owner of what is open |
+|---|---|---|---|---|
+| Golden suite as CI runs it (`replay.py`, deviations honoured) | all areas locally: 882 pass, 0 fail, 282 skip (PDK, Magic and xschem-set inputs not fetched locally), 162 deviation; SCHEM: 13 pass, 0 fail, 17 skip, 12 deviation | local replay (macOS, -Werror macos-debug `hefesto-cli`) | yes (CI on the integration PR confirms the PDK legs) | — |
+| Golden suite at the exit (`replay.py --milestone M8`) | SCHEM locally: 13 pass, 2 fail (NL-14 `stdout.txt`, RT-05), 17 skip, 10 deviation; PR-04 now passes, SIM-03 replays with only the Q-SCHEM-60 `stderr.txt` deviation | local replay | no | rows below |
+| SCHEM-PR-04 | replays: `xschem translate` of `@@<pin>` gives the net on the pin (`net1`), through `schem::pin_net` (SIMINT, `schem/sim/vector_name.cpp`) on the level's connectivity | `xschem_hierarchy_test.cpp` "xschem translate gives the net of a pin" (both modes); `schem_cases.REPLAYED` | yes | — |
+| SCHEM-SIM-03 | replays: `xschem descend` returns `1`/`0` without raising, `xschem resolved_net [<net>]` gives the topmost name (`x1.MID`, `IN`, `OUT`); `stderr.txt` holds Hefesto's coded diagnostics and is added to the Q-SCHEM-60 decided cases | `xschem_hierarchy_test.cpp` "Descend result and resolved nets", "Descend with nothing selected", "xschem descend gives 0 without raising when it cannot descend", "resolved_net of the selection"; `schem_cases.REPLAYED`, `DIAG_CASES` | yes | — |
+| SCHEM-PR-05 scenario "Script sets the search path" | implemented: a script's `XSCHEM_LIBRARY_PATH` rebuilds the session's search path before the next lookup (`schematic`, `abs_sym_path`, `rel_sym_path`, `xschem translate`); `schematic path set`/`prepend` publish the variable | `library_path_script_test.cpp` (3 cases) | yes | — |
+| Q-SCHEM-71 (plain `quit` after a failed `xschem netlist`) | implemented, both modes: `QuitRequest::status_given`, `ScriptSession::exit_status_given`; OFF's caught `xschem netlist` error also leaves status 10; `quit <n>` (0 included) is used as given by `hefesto-cli` | `quit_policy_test.cpp` (3 cases), `cli_test.cpp` "plain quit after a failed xschem netlist keeps exit status 10" (one section per mode), `xschem_command_test.cpp` "xschem netlist after a run that reports an error" | yes | — |
+| Q-SCHEM-72 (editor attached) | core side implemented: `ScriptSession::editor_attached` and `editor_hooks` (`ask`, `save_file`, `paste_at_pointer`), `CommandContext::editor_attached()`; the desktop's `CoreSession` sets the flag and installs `ask` and `save_file` (`core_command_sink.cpp`); `pdk_job`'s session stays without an editor. The desktop's interactive Paste hook is not installed yet, so `xschem paste` with no point in the editor raises `SCHEM-CMD-010` "the editor cannot start a paste" | `xschem_editor_test.cpp` (6 cases, fake hooks, both modes where they differ) | partly | SHELL (install `paste_at_pointer` from `SchematicView`) |
+| Q-SCHEM-69 (`saveas` kind word) | test on a symbol document, both modes | `xschem_command_test.cpp` "saveas kind word changes nothing", "saveas with the symbol word" | yes | — |
+| Driver report on stderr (task 8.5 open item) | `schematic netlist`/`xschem netlist` print `driver_report_text` on the process's stderr after a failed headless run with `xschem-compat` ON (`ScriptSession::write_stderr`, set by `hefesto-cli`); OFF only the coded diagnostics | `cli_test.cpp` "a failed headless netlist run prints the driver report on stderr with xschem-compat ON" | yes | — |
+| SCHEM-NL-14 (`stdout.txt`) | the stream ruling (stdout with `xschem-compat` ON) is written by DECIDE, but the netlister does not open a `spice_sym_def` `.include` file, so there is no diagnostic for CMD to map; Hefesto would name `/work/input/x.spice` where xschem names `/work/x.spice` (proposed Q-SCHEM-74) | `schem_cases.REPLAYED_OPEN` | no | CORE (step 4 of "Subcircuit definitions" with a coded warning carrying the path and the reason), then CMD; the user (Q-SCHEM-74) |
+| SCHEM-RT-05, NL-05, NL-21 | not moved: fixed on branch `m8-round8-core` | `schem_cases.PENDING` | no | CORE, then integration moves them |
+| SCHEM-NL-23 | waits on proposed Q-SCHEM-73 | `schem_cases.PENDING` | no | the user |
+| `check_cleanroom.py` | `check_cleanroom: clean` | local, 2026-11-28 | yes | — |
+| `openspec validate --all --strict` | 179 passed, 0 failed | local, 2026-11-28 | yes | — |
+| `check_milestone_readiness.py --milestone M8` | 1 blocking: Q-SCHEM-68 unresolved in `SCHEM.md` on this branch (DECIDE's `m8-round8-decide` records it approved) | local, 2026-11-28 | no (until DECIDE merges) | integration |
+| `check_requirement_coverage.py` | `schematic-command` 1/1, `schematic-simulation-integration` 4/4 (3 deferred to M9) | local, 2026-11-28 | yes | — |
+| Gate G1 (outside reviewer of `cleanroom.md`, second spec signature) | not reachable by the round | tasks 1.1, 1.2 | no | the user |
+
+M8 exit table (round 8 integration, 2026-11-28; branch `m8-round8`: DECIDE, CMD, CORE and SHELL merged on origin/main 8afa07cc; local results on macOS with a -Werror macos-debug build; CI on PR #142 head 0b0162ce: ci.yml run 46190335089 green on every leg, including the golden and PDK legs, cross-platform determinism and the Schematic-tab captures (tab, selection, field, pan, netlist and keys ok on Linux and macOS); perf.yml 46190335053 and openspec 46190335100 green). It replaces the round-8 CMD table above where they differ:
+
+| Item | Result | Evidence | Holds | Owner of what is open |
+|---|---|---|---|---|
+| Golden suite as CI runs it (`replay.py`, deviations honoured) | SCHEM locally: 14 pass, 0 fail, 17 skip (xschem PDK sets not fetched locally), 11 deviation; the full local run before RT-05 moved: 882 pass, 1 fail (RT-05 matched while still listed as deferred), 282 skip, 161 deviation | local replay | yes (the CI golden and PDK legs confirm the 17 skipped SCHEM cases) | — |
+| Golden suite at the exit (`replay.py --milestone M8`) | SCHEM locally: 14 pass, 1 fail (SCHEM-NL-14 `stdout.txt`), 17 skip, 10 deviation | local replay | no | rows below |
+| SCHEM-RT-05 | replays in both modes; moved to `schem_cases.REPLAYED`, its deviation entry removed | `schematic_symbol_test.cpp` "Embedded schematic used as symbol"; local replay | yes | — |
+| SCHEM-NL-05 | the LF rules are in (unit tests pass); replayed locally with the sky130 set, `top.spice` first differs at the generators (line 5023); four sky130 netlist digests changed with the LF rules and were updated from CI (identical on three platforms) | `netlist_test.cpp` LF tests; `schem_cases.PENDING` | no | the user (proposed Q-SCHEM-73), then CORE |
+| SCHEM-NL-21 | flat-mode fields, controlling sources, V(...) nodes and the ON blank removal are in (unit tests pass); replayed locally with the sky130 set, `top-flat.spice` still differs (first: an unexpected device `vd1_x1`), so the case stays pending | `netlist_test.cpp` flat tests; `schem_cases.PENDING` | no | CORE (round 9) |
+| SCHEM-NL-14 (`stdout.txt`) | the netlister does not open the `spice_sym_def` `.include` file ("Included subcircuit pin order", round-8 spec) | `schem_cases.REPLAYED_OPEN` | no | CORE (round 9) and the user (proposed Q-SCHEM-74) |
+| SCHEM-NL-23 | waits on proposed Q-SCHEM-73 | `schem_cases.PENDING` | no | the user |
+| Q-SCHEM-68 | recorded approved; the text view and the global-property dialogs are not exit items | `SCHEM.md`, decision table | yes | — |
+| Q-SCHEM-69, -70, -71 | tested as in the CMD table; Q-SCHEM-70's tests cite it | `xschem_command_test.cpp`, `driver_check_test.cpp`, `quit_policy_test.cpp`, `cli_test.cpp` | yes | — |
+| Q-SCHEM-72 (editor attached) | complete: the desktop also installs `paste_at_pointer` (`SchematicView::install_paste_hook`, queued after the running command) | `xschem_editor_test.cpp` (6 cases), `schematic_input_test.cpp` (`paste_point`); desktop code compiled by the CI desktop legs | yes (once the CI desktop legs compile it) | — |
+| `schematic snap/layer/cut/break/trim/attach` | the option rows reach EDIT's handlers | `schematic_command_test.cpp` "schematic snap, layer, cut, break, trim and attach reach their handlers" | yes | — |
+| Generator standard error (round-8 spec, "Symbol generators") | not implemented | — | no | CORE (round 9) |
+| Schematic-tab conformance rows | pan/zoom, net highlighting, properties rows, value edit and the netlist card pass on Linux and macOS (CI runs 46157889301, 46173062888); the DESIGN-redraw rows and the key-binding sheet row are open | `docs/design/m8-ui-conformance.md` | no | the user (move the redraw rows past M8), SHELL (key sheet) |
+| Tasks | ticked this round: 7.1, 7.2, 9.2; open: 7.4, 8.4, 8.5, 10.1, 10.2, 13.2, 14.3 | `tasks.md` | no | per task |
+| `check_milestone_readiness.py --milestone M8` | `M8: ready` (0 blocking); Q-SCHEM-73 and -74 are proposed and cited by no SHALL | local | yes | — |
+| `openspec validate --all --strict` | 179 passed, 0 failed | local | yes | — |
+| `check_cleanroom.py` | clean | local | yes | — |
+| `check_requirement_coverage.py` (schematic-command, -editing, -file-format, -netlisting, -simulation-integration, -symbols-and-libraries, app-startup) | 92/92 (3 deferred to M9) | local | yes | — |
+| Gate G1 (outside reviewer of `cleanroom.md`, second spec signature; also the round-8 paraphrase review's second signature) | open | tasks 1.1, 1.2 | no | the user |
+
+The exit does not pass this round, so `m8-schematic` is not archived.
 
 ## Area contracts
 
@@ -329,7 +381,12 @@ All three were decided by the user on 2026-11-13, each as option (a), the recomm
 | Q-SCHEM-62 (approved 2026-11-27) | other (a): `xschem get_tok` third argument (`1` keeps quotes, `2` strips them); both modes | D12 |
 | Q-SCHEM-66 (approved 2026-11-27) | platform (a): Command-C/V on macOS, Ctrl-C/V elsewhere with Ctrl-C interrupting a running netlist; rebindable; both modes | D15 |
 | Q-SCHEM-67 (approved 2026-11-27) | platform (a): core `macro` accepts the client `schematic` (the schematic key table) in both modes; a recorded Magic difference with `magic-compat` ON | D3, D15 |
-| Q-SCHEM-68 (proposed 2026-11-27, awaiting the user) | other (a) recommended: property text view, template view and global-property/header dialogs move past M8; the field view and "apply to all selected" stay M8 | D11, D15, D21 |
+| Q-SCHEM-68 (approved 2026-11-28) | other (a): property text view, template view and global-property/header dialogs move past M8 and out of the exit table; the field view and "apply to all selected" stay M8 | D11, D15, D21 |
+| Q-SCHEM-69 (approved 2026-11-28) | other (a): the kind word of `xschem saveas` changes nothing; the document is written as the kind it is; both modes | D12 |
+| Q-SCHEM-70 (approved 2026-11-28) | limit (a), standing rule: the net driver check has its own 4 GiB bus-expansion budget (`NetlistEnvironment::bus_budget`), separate from Q-SCHEM-41's; both modes | D9, D19 |
+| Q-SCHEM-71 (approved 2026-11-28) | other (a): a plain `quit` keeps exit status 10 after a failed `xschem netlist`; `quit <n>` uses n; both modes (`QuitRequest::status_given`) | D3, D12 |
+| Q-SCHEM-72 (approved 2026-11-28) | platform (a): `cmd::CommandContext` editor-attached flag set by the desktop shell; with it `xschem clear` asks as `schematic close`, `paste`/`saveas` without arguments go interactive; both modes | D3, D12, D15 |
+| Q-SCHEM-73, Q-SCHEM-74 (proposed 2026-11-28, awaiting the user) | other: (73) instance `@` tokens substituted into generator arguments, recommended (a) both modes; (74) the folder of the SCHEM-NL-14 `has_included_subcircuit` line, recommended (a) approved deviation as Q-SCHEM-30; neither cited by a spec | D7, D9, D16, D21 |
 
 ## As-landed scaffold contracts
 
@@ -342,7 +399,7 @@ The scaffold (tasks.md 5.1–5.3, branch `m8-r1-scaffold`) landed the area, head
 | `schem/{sources.cmake,codes.cpp}` | area sources; the code table assembled from `schem/<sub>/codes.inc` (topics `SCHEM-FILE`, `-SYM`, `-LIB`, `-TCL`, `-NET`, `-EDIT`, `-CMD`, `-SIM`) | SCAFFOLD |
 | `schem/<sub>/{sources.cmake,codes.inc}` for `file sym lib tcl net edit cmd sim` | one source list and code fragment per subdirectory (no codes yet) | the D3 owner |
 | `schem/not_implemented.hpp`, `src/schem/not_implemented.cpp` | `not_implemented(what) -> diag::Diagnostic` (`CORE-NOTIMPL-007`, constant `diag::codes::kSchemNotImplemented`) | SCAFFOLD (removed at M8 exit) |
-| `schem/session.hpp` | `DocumentId`, `OpenDocument {id, document}`, `Session {documents, next_id, symbols, search_path, xschemrc}`; `EditorState::schem` | SCAFFOLD (members: EDIT `documents`/`next_id`, CMD `script` (round 7, Q-SCHEM-61: the script session whose exit status a failed `xschem netlist` sets), SYMLIB the rest) |
+| `schem/session.hpp` | `DocumentId`, `OpenDocument {id, document}`, `Session {documents, next_id, symbols, search_path, xschemrc}`; `EditorState::schem` | SCAFFOLD (members: EDIT `documents`/`next_id`, CMD `script` (round 7, Q-SCHEM-61: the script session whose exit status a failed `xschem netlist` sets); round 8: CMD `last_netlist` (the outcome of the last netlist run, read by `xschem netlist`) and `library_path_text` (the published XSCHEM_LIBRARY_PATH text, SCHEM-PR-05), SYMLIB the rest) |
 | `schem/file/document.hpp` | `FileKind`, `kLayerCount`, `Point`, `LineRecord` (= `BoxRecord`), `ArcRecord`, `PolygonRecord`, `TextRecord`, `WireRecord`, `InstanceRecord`, `GlobalProperties {k,g,v,s,f,e}`, `Document`, `EmbeddedSymbol {reference, symbol}` | FORMAT |
 | `schem/file/read_write.hpp`, `src/schem/file/read_write.cpp` | `kWriterVersion` (`3.4.8RC`), `ReadOptions {kind, xschem_compat, warnings}`, `read_document`, `write_document` | FORMAT |
 | `schem/file/properties.hpp`, `src/schem/file/properties.cpp` | `Property {key, raw_value, has_value}`, `PropertyList`, `ValueForm {decoded, raw}`, `parse_properties`, `get_token`, `set_token` | FORMAT |

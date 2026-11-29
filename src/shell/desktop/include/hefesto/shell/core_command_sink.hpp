@@ -69,6 +69,8 @@ class CoreSession {
   [[nodiscard]] const cmd::CommandLog& command_log() const noexcept { return command_log_; }
   /// Set when `log_dir` was given but the log could not be opened (PLATFORM-LOG-001).
   [[nodiscard]] const std::optional<diag::Diagnostic>& log_warning() const noexcept { return log_.warning; }
+  /// The script session every command sees (exit status, editor hooks).
+  [[nodiscard]] cmd::ScriptSession& script_session() noexcept { return session_; }
   /// True once `quit` ran.
   [[nodiscard]] bool quit_requested() const noexcept { return session_.quit_requested; }
   /// The project's typed settings (magic-compat and the compat settings).

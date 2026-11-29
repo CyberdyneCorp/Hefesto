@@ -119,4 +119,36 @@ void resolve_deck_paths(Deck& deck, platform::FileSystem& fs, const platform::Pa
 /// 3, then the name, lowercased.
 [[nodiscard]] std::string device_vector_name(const HierPath& path, std::string_view device);
 
+/// `xschem resolved_net <net>` (capability schematic-command, row "xschem
+/// resolved_net"; golden case SCHEM-SIM-03): the topmost full name of `net`
+/// of the level `path` shows. While the net is a port of its level (an
+/// `ipin`/`opin`/`iopin` label, or a pin of the symbol descended through),
+/// it is replaced by the net on that pin one level up; the result is that
+/// net prefixed by the path of the level reached without its leading `.`
+/// (`x1.MID`; `IN` at the top). Case is kept; a global net is its name.
+[[nodiscard]] std::string resolved_net(const Session& session, const HierPath& path, std::string_view net);
+
+/// The net on pin `pin` (an index of the symbol's pins) of instance
+/// `instance` of `document`, as connectivity names it, an automatic name
+/// without its `#` (`net1`); empty when the instance or pin does not exist
+/// or is not connected (`@@<pin>` of "Text substitution tokens").
+[[nodiscard]] std::string pin_net(const Session& session, const Document& document, std::size_t instance,
+                                  std::size_t pin);
+
+/// pin_net() for many pins of one instance: the returned function reads the
+/// symbols and builds the level's connectivity once, on its first call (one
+/// `xschem translate` with many `@@<pin>` tokens). It refers to `session`
+/// and `document`, which must outlive it.
+[[nodiscard]] std::function<std::string(std::size_t)> pin_net_lookup(const Session& session,
+                                                                     const Document& document, std::size_t instance);
+
+/// The net of wire `wire` of `document` (an automatic name without `#`);
+/// empty for an ignored or missing wire.
+[[nodiscard]] std::string wire_net(const Session& session, const Document& document, std::size_t wire);
+
+/// The net of instance `instance` of `document` when it is a label or a port
+/// (type `label`, `ipin`, `opin` or `iopin`) with exactly one pin; empty
+/// otherwise (a `noconn`, a probe or any other one-pin symbol included).
+[[nodiscard]] std::string single_pin_net(const Session& session, const Document& document, std::size_t instance);
+
 }  // namespace hefesto::schem

@@ -37,6 +37,7 @@ inline constexpr std::string_view kWidthMismatch = "SCHEM-EDIT-005";
 inline constexpr std::string_view kNoSchematic = "SCHEM-EDIT-006";
 inline constexpr std::string_view kExists = "SCHEM-EDIT-007";
 inline constexpr std::string_view kEmptyClipboard = "SCHEM-EDIT-008";
+inline constexpr std::string_view kNoWire = "SCHEM-EDIT-009";
 
 using cmdimpl::fail;
 using cmdimpl::usage;
@@ -221,5 +222,11 @@ cmd::CommandResult op_order(cmd::CommandContext&, const cmd::Invocation&);
 cmd::CommandResult op_clipboard(cmd::CommandContext&, const cmd::Invocation&);
 cmd::CommandResult op_paste(cmd::CommandContext&, const cmd::Invocation&);
 cmd::CommandResult op_merge(cmd::CommandContext&, const cmd::Invocation&);
+cmd::CommandResult op_attach(cmd::CommandContext&, const cmd::Invocation&);
+cmd::CommandResult op_snap(cmd::CommandContext&, const cmd::Invocation&);
+cmd::CommandResult op_layer(cmd::CommandContext&, const cmd::Invocation&);
+cmd::CommandResult op_cut(cmd::CommandContext&, const cmd::Invocation&);
+cmd::CommandResult op_break(cmd::CommandContext&, const cmd::Invocation&);
+cmd::CommandResult op_trim(cmd::CommandContext&, const cmd::Invocation&);
 
 }  // namespace hefesto::schem::editimpl

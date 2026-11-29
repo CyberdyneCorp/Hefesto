@@ -215,6 +215,10 @@ struct NetlistEnvironment {
 /// `.GLOBAL` nets and `0` kept, parameters whose whole value names a
 /// subcircuit parameter replaced), and the definitions removed, within
 /// `limits`.
-[[nodiscard]] FlatNetlist flatten_netlist(std::span<const ProcessedLine> lines, const FlatLimits& limits = {});
+/// With `remove_quoted_spaces` (xschem-compat ON, as xschem does) every
+/// space inside a `'...'` or `{...}` span of every line is removed before
+/// substituting; `"..."` strings keep theirs.
+[[nodiscard]] FlatNetlist flatten_netlist(std::span<const ProcessedLine> lines, const FlatLimits& limits = {},
+                                          bool remove_quoted_spaces = false);
 
 }  // namespace hefesto::schem

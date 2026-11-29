@@ -18,9 +18,11 @@
 #include <chrono>
 #include <algorithm>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "hefesto/compat/compat_settings.hpp"
+#include "hefesto/editor/editor_state.hpp"
 #include "hefesto/platform/file_system.hpp"
 #include "hefesto/schem/file/read_write.hpp"
 #include "hefesto/schem/file/save.hpp"
@@ -28,6 +30,7 @@
 #include "hefesto/schem/lib/symbol_cache.hpp"
 #include "hefesto/schem/net/codes.hpp"
 #include "hefesto/schem/net/netlist.hpp"
+#include "hefesto/schem/tcl/tcl_environment.hpp"
 
 namespace schem = hefesto::schem;
 namespace platform = hefesto::platform;
@@ -621,6 +624,88 @@ TEST_CASE("flat netlist: a double-quoted value with blanks is one field",
   CHECK(flat[1].text == "XU1_x1 A x1_N file=\"a b.lib\" it=\"x's\" model_u");
 }
 
+// M8 round 8 (task 8.5): expression fields took the parameter values only
+// when the whole value was a parameter name.
+TEST_CASE("Parameter substituted inside a value expression", "[cap:schematic-netlisting][req:Flat netlist]") {
+  const std::vector<schem::ProcessedLine> lines{{"**.subckt top", false},
+                                                {"x1 a b blk RV=5k", false},
+                                                {"**.ends", false},
+                                                {".subckt blk a b  RV=2k", false},
+                                                {"R1 a b r='RV*2'", false},
+                                                {"C1 a b 1p m='2*RV'", false},
+                                                {"B1 a b v='V(a,n)*RV' RVX=1", false},
+                                                {".ends", false},
+                                                {".end", false}};
+  for (const bool on : {true, false}) {
+    INFO("xschem-compat " << on);
+    const auto flat = schem::flatten_netlist(lines, {}, on).lines;
+    REQUIRE(flat.size() == 6);
+    CHECK(flat[1].text == "R1_x1 a b r='5k*2'");
+    CHECK(flat[2].text == "C1_x1 a b 1p m='2*RV'");
+    CHECK(flat[3].text == "B1_x1 a b v='V(a,x1_n)*5k' RVX=1");
+  }
+}
+
+// "Fields of a substituted device line": the controlling source of F and H
+// lines is suffixed, and `.save` lines rename the nodes of their `V(...)`.
+TEST_CASE("flat netlist: controlling sources and saved node voltages", "[cap:schematic-netlisting][req:Flat netlist]") {
+  const std::vector<schem::ProcessedLine> lines{{"**.subckt top", false},
+                                                {"x1 a b blk", false},
+                                                {"**.ends", false},
+                                                {".subckt blk p q", false},
+                                                {"V1 p n 0", false},
+                                                {"F1 q 0 V1 2", false},
+                                                {"S1 p q n 0 sw", false},
+                                                {".save v(n) V(p, q) i(V1)", false},
+                                                {".ends", false},
+                                                {".end", false}};
+  const auto flat = schem::flatten_netlist(lines).lines;
+  REQUIRE(flat.size() == 7);
+  CHECK(flat[1].text == "V1_x1 a x1_n 0");
+  CHECK(flat[2].text == "F1_x1 b 0 V1_x1 2");
+  CHECK(flat[3].text == "S1_x1 a b x1_n 0 sw");
+  CHECK(flat[4].text == ".save v(x1_n) V(a, b) i(V1)");
+}
+
+// M8 round 8 fix: each `v(` with no `)` after it searched to the end of the
+// line again, quadratic in the number of openings on a crafted `.save`.
+TEST_CASE("flat netlist: unclosed V( openings are linear", "[cap:schematic-netlisting][req:Flat netlist]") {
+  std::string tail;
+  for (int i = 0; i < 400'000; ++i) tail += "v(";
+  const std::vector<schem::ProcessedLine> lines{{"**.subckt top", false},  {"x1 a b blk", false},
+                                                {"**.ends", false},        {".subckt blk p q", false},
+                                                {"R1 p n 1k", false},      {".save v(n) " + tail, false},
+                                                {".ends", false},          {".end", false}};
+  for (const bool on : {true, false}) {
+    INFO("xschem-compat " << on);
+    const auto start = std::chrono::steady_clock::now();
+    const auto flat = schem::flatten_netlist(lines, {}, on).lines;
+    CHECK(std::chrono::steady_clock::now() - start < std::chrono::seconds{10});
+    REQUIRE(flat.size() == 5);
+    CHECK(flat[2].text == ".save v(x1_n) " + tail);
+  }
+}
+
+// SCHEM-NL-21 (gain_stage-flat.spice, M8 round 8): with xschem-compat ON the
+// spaces inside `'...'` and `{...}` spans are removed, as xschem does, so
+// `nrd='0.29 / W_N '` is written `nrd='0.29/W_N'`; OFF keeps them (spec:
+// Hefesto MAY keep them). `"..."` strings keep their spaces in both modes.
+TEST_CASE("flat netlist: spaces inside quoted expressions", "[cap:schematic-netlisting][req:Flat netlist]") {
+  const std::vector<schem::ProcessedLine> lines{{"**.subckt top", false},
+                                                {"x6 A Z passgate", false},
+                                                {"**.ends", false},
+                                                {".subckt passgate A Z  W_N=1", false},
+                                                {"XM1 Z A nfet nrd='0.29 / W_N ' pd={2 * W_N} f=\"a b\"", false},
+                                                {".ends", false},
+                                                {".end", false}};
+  const auto on = schem::flatten_netlist(lines, {}, true).lines;
+  REQUIRE(on.size() == 4);
+  CHECK(on[1].text == "XM1_x6 Z A nfet nrd='0.29/W_N' pd={2*W_N} f=\"a b\"");
+  const auto off = schem::flatten_netlist(lines, {}, false).lines;
+  REQUIRE(off.size() == 4);
+  CHECK(off[1].text == "XM1_x6 Z A nfet nrd='0.29 / W_N ' pd={2 * W_N} f=\"a b\"");
+}
+
 TEST_CASE("flat netlist: a subcircuit that places itself stops at kMaxFlatDepth",
           "[cap:schematic-netlisting][req:Flat netlist]") {
   const std::vector<schem::ProcessedLine> lines{{"**.subckt top", false}, {"x1 a loop", false}, {"**.ends", false},
@@ -983,5 +1068,74 @@ TEST_CASE("Interrupted netlist run", "[cap:schematic-netlisting][req:In-process 
     const auto whole = schem::netlist(environment, document.value(), schem::NetlistOptions{}, compat(on));
     CHECK_FALSE(whole.failed);
     CHECK(whole.text.find(".subckt cell A Y") != std::string::npos);
+  }
+}
+
+// --- SCHEM-NL-05 line feeds (M8 round 8, task 8.4) ---------------------------
+
+// SCHEM-NL-05 (test_carry_lookahead.sch, whose `S` text is one line feed):
+// the `S` text of a subcircuit schematic is followed by a line feed also
+// when it ends in one. Before the fix a text ending in one got none.
+TEST_CASE("Subcircuit S text that ends in a line feed", "[cap:schematic-netlisting][req:Subcircuit definitions]") {
+  const std::vector<std::pair<std::string, std::string>> cases{
+      {"\n", "**** begin user architecture code\n\n\n**** end user architecture code\n"},
+      {"* a\n", "**** begin user architecture code\n* a\n\n**** end user architecture code\n"},
+      {"* b", "**** begin user architecture code\n* b\n**** end user architecture code\n"}};
+  for (const bool on : {true, false}) {
+    INFO("xschem-compat " << on);
+    for (const auto& [s, block] : cases) {
+      MemoryProject p;
+      p.put("cell.sym", symbol("type=subcircuit\nformat=\"@name @pinlist @symname\"\ntemplate=\"name=x1\"", {"A"}));
+      p.put("cell.sch", "v {xschem version=3.4.8RC file_version=1.3}\nG {}\nK {}\nV {}\nS {" + s +
+                            "}\nE {}\nC {iopin.sym} 0 0 0 0 {name=p1 lab=A}\n");
+      p.put("t.sch", std::string{kHeader} + "C {cell.sym} 0 0 0 0 {name=x1}\n");
+      const auto r = p.netlist("t.sch", {}, on);
+      INFO(r.text);
+      CHECK(r.text.find(block + ".ends\n") != std::string::npos);
+    }
+  }
+}
+
+// SCHEM-NL-05 (diff_amp.sym): each `device_model` value is followed by a
+// line feed, also one that ends in one. Before the fix it got none.
+TEST_CASE("Device model that ends in a line feed", "[cap:schematic-netlisting][req:Device models]") {
+  for (const bool on : {true, false}) {
+    INFO("xschem-compat " << on);
+    MemoryProject p;
+    p.put("diode.sym", symbol("type=diode\nformat=\"@name @pinlist D1\"\ntemplate=\"name=D1\"\n"
+                              "device_model=\".model D1 D(Is=2.52n)\n\"",
+                              {"p", "m"}));
+    p.put("t.sch", std::string{kHeader} + "C {diode.sym} 0 0 0 0 {name=D1}\n");
+    const auto r = p.netlist("t.sch", {}, on);
+    CHECK(r.text.ends_with("**** begin user architecture code\n.model D1 D(Is=2.52n)\n\n"
+                           "**** end user architecture code\n.end\n"));
+  }
+}
+
+// SCHEM-NL-05 (test_s_xfer.sch): a `tcleval` device model keeps the line
+// feed its result ends in, and is then followed by one. Before the fix the
+// result's trailing line feeds were removed.
+TEST_CASE("tcleval device model keeps its trailing line feed", "[cap:schematic-netlisting][req:Device models]") {
+  hefesto::editor::EditorState editor;
+  platform::MemoryFileSystem files;
+  schem::TclEnvironment tcl(editor, hefesto::script::SandboxPolicy{}, files);
+  const schem::TclBridge bridge = tcl.bridge();
+  for (const bool on : {true, false}) {
+    INFO("xschem-compat " << on);
+    MemoryProject p;
+    p.put("diode.sym", symbol("type=diode\nformat=\"@name @pinlist D1\"\ntemplate=\"name=D1\"\n"
+                              "device_model=\"tcleval(.model [set ::m D1] D\n)\"",
+                              {"p", "m"}));
+    p.put("t.sch", std::string{kHeader} + "C {diode.sym} 0 0 0 0 {name=D1}\n");
+    const schem::SearchPath search{{kDevices, p.folder}};
+    schem::SymbolCache symbols;
+    schem::ReadOptions read;
+    read.xschem_compat = on;
+    auto document = schem::load_document(p.fs, p.folder / "t.sch", read);
+    REQUIRE(document);
+    const schem::NetlistEnvironment environment{symbols, search, p.fs, &bridge, {}, 4};
+    const auto r = schem::netlist(environment, document.value(), schem::NetlistOptions{}, compat(on));
+    INFO(r.text);
+    CHECK(r.text.ends_with("**** begin user architecture code\n.model D1 D\n\n**** end user architecture code\n.end\n"));
   }
 }

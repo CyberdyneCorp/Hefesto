@@ -9,7 +9,10 @@ namespace hefesto::cmd {
 
 CommandResult ExitQuitPolicy::quit(CommandContext& ctx, const Invocation& /*invocation*/, const QuitRequest& request) {
   ScriptSession& session = ctx.session();
-  session.exit_status = request.status;
+  if (request.status_given) {  // a plain `quit` keeps the status (Q-SCHEM-71)
+    session.exit_status = request.status;
+    session.exit_status_given = true;
+  }
   session.quit_requested = true;
   return CommandResult::success();
 }

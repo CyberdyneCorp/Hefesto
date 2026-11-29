@@ -21,7 +21,7 @@ namespace hefesto::schem::editimpl {
 
 namespace {
 
-constexpr std::array<std::string_view, 3> kSetpropKinds{"instance", "wire", "schematic"};
+constexpr std::array<std::string_view, 4> kSetpropKinds{"instance", "wire", "schematic", "selection"};
 constexpr std::array<std::string_view, 6> kGlobalTags{"K", "G", "V", "S", "F", "E"};
 
 std::optional<std::string_view> value_at(std::span<const std::string> args, std::size_t index) {
@@ -63,6 +63,34 @@ cmd::CommandResult set_wire(EditContext& ec, std::span<const std::string> args) 
   return cmd::CommandResult::success();
 }
 
+// `setprop selection <key> [<value>]`: the change applied to every selected
+// instance and wire ("apply to all selected"), one undo step; a `name` is
+// made unique per instance as `setprop instance` makes it.
+cmd::CommandResult set_selection(EditContext& ec, std::span<const std::string> args) {
+  if (args.empty() || args.size() > 2) return usage("setprop");
+  const std::optional<std::string_view> value = value_at(args, 1);
+  bool any = false;
+  for (const ObjectRef& ref : ec.selection()) {
+    if (ref.kind == ObjectKind::instance && ref.index < ec.doc().instances.size()) {
+      std::optional<std::string_view> written = value;
+      std::string name;
+      if (args[0] == "name" && value && !value->empty()) {
+        name = unique_name(ec, ref.index, *value);
+        written = name;
+      }
+      std::string& props = ec.doc().instances[ref.index].props;
+      props = set_token(props, args[0], written);
+      any = true;
+    } else if (ref.kind == ObjectKind::wire && ref.index < ec.doc().wires.size()) {
+      std::string& props = ec.doc().wires[ref.index].props;
+      props = set_token(props, args[0], value);
+      any = true;
+    }
+  }
+  if (any) ec.changed();
+  return cmd::CommandResult::success();
+}
+
 cmd::CommandResult set_global(EditContext& ec, std::span<const std::string> args) {
   if (args.size() != 2) return usage("setprop");
   const auto tag = cmdimpl::match_keyword(args[0], kGlobalTags);
@@ -81,6 +109,7 @@ cmd::CommandResult setprop_body(EditContext& ec, std::span<const std::string> ar
   const auto rest = args.subspan(1);
   if (kind.value() == 0) return set_instance(ec, rest);
   if (kind.value() == 1) return set_wire(ec, rest);
+  if (kind.value() == 3) return set_selection(ec, rest);
   return set_global(ec, rest);
 }
 

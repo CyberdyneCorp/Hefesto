@@ -50,6 +50,12 @@ constexpr std::array kOptions{
     SchematicOption{"flip", "flip [-inplace] [<x> <y>]"},
     SchematicOption{"flipv", "flipv [-inplace] [<x> <y>]"},
     SchematicOption{"align", "align"},
+    SchematicOption{"snap", "snap [<value>|half|double]"},
+    SchematicOption{"layer", "layer [<n>]"},
+    SchematicOption{"cut", "cut <x> <y> [-nosnap]"},
+    SchematicOption{"break", "break"},
+    SchematicOption{"trim", "trim [auto [on|off]]"},
+    SchematicOption{"attach", "attach [-prefix <text>]"},
     SchematicOption{"order", "order <index>"},
     SchematicOption{"clipboard", "clipboard [copy|set <text>]", false},
     SchematicOption{"paste", "paste <x> <y>"},
@@ -71,7 +77,8 @@ constexpr std::array kOptions{
     SchematicOption{"netlist", "netlist [<file>] [-hier|-top|-flat] [-lvs] [-topsubckt] [-lvsignore] [-noprefix] "
                                "[-buschar <xy>] [-uppercase]"},
     SchematicOption{"check", "check"},
-    SchematicOption{"symbol", "symbol make [-force] | symbol pins | symbol fromschematic | symbol toschematic"},
+    SchematicOption{"symbol", "symbol make [-force] | symbol pins | symbol fromschematic <file.sch> [-force] | "
+                              "symbol toschematic"},
     SchematicOption{"simulate", "simulate [-wait] [-corner <name>]"},
     SchematicOption{"annotate", "annotate on [<job>]|off"},
     SchematicOption{"probe", "probe [<net>|-selection]"},

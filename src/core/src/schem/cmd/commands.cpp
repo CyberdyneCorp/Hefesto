@@ -61,6 +61,9 @@ cmd::CommandResult schematic(cmd::CommandContext& ctx, const cmd::Invocation& in
   session.compat = &ctx.project().compat;
   session.files = &ctx.services().files;
   session.script = &ctx.session();
+  if (const script::Interpreter* interp = editor.value()->script.interp.get()) {
+    (void)follow_script_library_path(*interp, session, ctx.services().files);
+  }
   if (inv.args.empty()) return option_help(ctx, session, {});
   const std::vector<std::string_view> names = option_names();
   const auto index = match_keyword(inv.args.front(), names);

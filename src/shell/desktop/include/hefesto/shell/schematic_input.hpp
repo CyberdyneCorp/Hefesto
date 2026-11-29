@@ -65,6 +65,10 @@ class SchematicCanvasInput {
   void reset_view() noexcept;
   /// A netlist run is going on: Ctrl-C interrupts it (not Copy) off macOS.
   void set_running(bool running) noexcept { running_ = running; }
+  /// Where a paste goes: the pointer's last position over the canvas, else
+  /// the view's centre (Paste chord, and `xschem paste` with no point when the
+  /// editor is attached, Q-SCHEM-72).
+  [[nodiscard]] schem::Point paste_point(const SchematicViewport& viewport) const;
   /// The instance last clicked (empty: none), the target of `e` and `q`.
   [[nodiscard]] const std::string& selected() const noexcept { return selected_; }
 

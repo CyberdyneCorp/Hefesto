@@ -23,6 +23,10 @@
 #include "hefesto/schem/lib/xschemrc.hpp"
 #include "hefesto/schem/session.hpp"
 
+namespace hefesto::script {
+class Interpreter;
+}
+
 namespace hefesto::schem::cmdimpl {
 
 // ---- codes (codes.inc) -----------------------------------------------------
@@ -103,6 +107,19 @@ struct ParsedArgs {
                                              const platform::Path& document_folder,
                                              const std::optional<std::string>& pdk = std::nullopt);
 
+/// The project interpreter's global that holds the search path's text
+/// (schematic-symbols-and-libraries "Seen by scripts").
+inline constexpr std::string_view kLibraryPathVariable = "XSCHEM_LIBRARY_PATH";
+
+/// "Seen by scripts": when a script changed XSCHEM_LIBRARY_PATH in `interp`
+/// since the session's search path was last built, the path is rebuilt
+/// from the new value as an `xschemrc` that sets it would (against the
+/// active document's folder); symbols already cached keep their files.
+/// Called before each symbol lookup a script can reach (every `schematic`
+/// command, `abs_sym_path`, `rel_sym_path`, `xschem translate`). True when
+/// the path changed.
+bool follow_script_library_path(const script::Interpreter& interp, Session& session, platform::FileSystem& fs);
+
 /// The active PDK name: the one the last `xschemrc` evaluation used, else
 /// the project's (env PDK of its interpreter); empty when none.
 [[nodiscard]] std::string active_pdk(const cmd::CommandContext& ctx, const Session& session);
@@ -149,5 +166,15 @@ cmd::CommandResult option_check(cmd::CommandContext&, Session&, std::span<const 
 /// enclosed in `"` when it holds a separator. For set_token(), which stores
 /// the value it is given as written.
 [[nodiscard]] std::string encoded_value(std::string_view value);
+
+/// A `tcleval(...)` `schematic` value evaluated as the netlister evaluates it
+/// ("Schematic resolution" step 3: the session's `tcleval` interpreter for
+/// `folder`, the value owned by symbol `reference`; trailing newlines
+/// removed), so `schematic descend` opens the schematic the netlist writes
+/// (query_options.cpp). Any other value is returned unchanged; without an
+/// editor the evaluation fails as in a run without an interpreter.
+[[nodiscard]] std::string evaluated_schematic_value(cmd::CommandContext& ctx, const Session& session,
+                                                    const platform::Path& folder, std::string value,
+                                                    const std::string& reference);
 
 }  // namespace hefesto::schem::cmdimpl
