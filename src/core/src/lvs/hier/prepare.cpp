@@ -281,24 +281,32 @@ bool black_boxes(RunState& state, CellId cell1, CellId cell2) {
 /// The log lines that open a compare attempt (the NG-* captures): an empty
 /// line, then `Cell <c> (<f>) disconnected node: <port>` for each port of
 /// either cell whose net reaches no device pin.
-void begin_attempt(RunState& state, CellId cell1, CellId cell2) {
-  state.log("");
-  for (const bool first : {true, false}) {
-    const Cell& cell = state.db(first).cells[first ? cell1 : cell2];
-    std::vector<bool> used(cell.nets.size() + 1, false);
-    for (const auto& instance : cell.instances) {
-      for (const NetId net : instance.connections) {
-        if (net != kNoNet && net < used.size()) {
-          used[net] = true;
-        }
-      }
-    }
-    for (const auto& port : cell.ports) {
-      if (!port.proxy && (port.net == kNoNet || port.net >= used.size() || !used[port.net])) {
-        state.log("Cell " + cell.name + " (" + std::to_string(cell.file) + ") disconnected node: " + port.name);
+/// Per net number: whether some device pin of `cell` is on the net.
+std::vector<bool> nets_in_use(const Cell& cell) {
+  std::vector<bool> used(cell.nets.size() + 1, false);
+  for (const auto& instance : cell.instances) {
+    for (const NetId net : instance.connections) {
+      if (net != kNoNet && net < used.size()) {
+        used[net] = true;
       }
     }
   }
+  return used;
+}
+
+void log_disconnected_ports(RunState& state, const Cell& cell) {
+  const auto used = nets_in_use(cell);
+  for (const auto& port : cell.ports) {
+    if (!port.proxy && (port.net == kNoNet || port.net >= used.size() || !used[port.net])) {
+      state.log("Cell " + cell.name + " (" + std::to_string(cell.file) + ") disconnected node: " + port.name);
+    }
+  }
+}
+
+void begin_attempt(RunState& state, CellId cell1, CellId cell2) {
+  state.log("");
+  log_disconnected_ports(state, state.db1.cells[cell1]);
+  log_disconnected_ports(state, state.db2.cells[cell2]);
 }
 
 /// Step 5, with heuristic 4 (zero-valued devices); true when it changed
