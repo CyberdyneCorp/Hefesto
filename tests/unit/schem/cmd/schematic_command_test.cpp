@@ -328,7 +328,7 @@ TEST_CASE("netlist options are checked before the run", kTable) {
 TEST_CASE("options another workstream implements answer CORE-NOTIMPL-007 until then", kTable) {
   SchemSession s;
   open_two_instances(s);
-  for (const auto* option : {"simulate", "annotate", "probe", "export"}) {
+  for (const auto* option : {"simulate", "annotate", "probe"}) {
     const auto result = s.schematic({option});
     CHECK_FALSE(result.ok());
     CHECK(result.raises);
