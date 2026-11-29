@@ -28,6 +28,7 @@ std::span<const EditOperation> edit_operations() {
       EditOperation{"hilight", op_hilight},     EditOperation{"label", op_label},
       EditOperation{"layer", op_layer},         EditOperation{"line", op_line},
       EditOperation{"merge", op_merge},         EditOperation{"move", op_move},
+      EditOperation{"net", op_net},             EditOperation{"nets", op_nets},
       EditOperation{"order", op_order},         EditOperation{"paste", op_paste},
       EditOperation{"place", op_place},         EditOperation{"polygon", op_polygon},
       EditOperation{"redo", op_redo},           EditOperation{"replace", op_replace},

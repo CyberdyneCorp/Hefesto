@@ -9,7 +9,7 @@ Mockups"), which is no longer updated.
 |---|---|---|
 | Design system — tokens & components | `Main.dc.html` | forge tokens, type scale, components |
 | Desktop — layout editor | `Desktop-Layout.dc.html` | layer palette, hierarchy, canvas, inspector, command bar, status bar |
-| Desktop — schematic + waveforms | `Schematic.dc.html` | M8 |
+| Desktop — schematic editor (M8; redrawn round 9) | `Schematic.dc.html` | renders `schematic-m8.png`, `-light` |
 | Desktop — DRC results browser | `DRC-Browser.dc.html` | M3 (redrawn with the M3 states; see below) |
 | Desktop — 3D inspection | `View3D.dc.html` | M10 |
 | Desktop — AI agent proposal review | `Agent-Review.dc.html` | M11 |

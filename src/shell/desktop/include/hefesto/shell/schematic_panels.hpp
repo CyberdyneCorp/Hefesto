@@ -54,6 +54,10 @@ namespace hefesto::editor {
 struct EditorState;
 }  // namespace hefesto::editor
 
+namespace hefesto::schem {
+struct Session;
+}  // namespace hefesto::schem
+
 namespace hefesto::shell {
 
 // --- properties ----------------------------------------------------------------------------
@@ -150,6 +154,13 @@ class HierarchyBreadcrumb {
   std::vector<std::string> elements_;
 };
 
+/// The first crumb's label: the file name of the top schematic of the
+/// session's hierarchy (the parent of the first descent), not the active
+/// document's, which after a descent is the child ("top.sch › x1", not
+/// "inv.sch › x1"; M8 round 9, capture `schematic-hierarchy-*` of CI run
+/// 46224672494). "No schematic open" with no document.
+[[nodiscard]] std::string breadcrumb_top_label(const schem::Session& session);
+
 // --- net highlighting ----------------------------------------------------------------------
 
 class NetHighlight {
@@ -178,6 +189,33 @@ class NetHighlight {
   std::map<std::pair<bool, std::string>, int, std::less<>> colours_;  // (instance, name) -> colour
 };
 
+// --- canvas selection ----------------------------------------------------------------------
+
+/// The selection the canvas marks (M8 round 9, board Schematic.dc.html: the
+/// selected instances and wires drawn in white with a dashed box, as the
+/// layout canvas marks its selection; hefesto-design-system "Layer colors
+/// come from the PDK, not the theme"). Read with origin internal after each
+/// command from `schematic selection` (schematic-editing "Selection"), so a
+/// selection made by a click, the command bar, a script or `xschem select`
+/// is marked alike.
+class CanvasSelection {
+ public:
+  [[nodiscard]] static std::string list_command();
+  /// The result of list_command: a Tcl list of `{instance <name>}` and
+  /// `{<kind> <index>}` elements; wires are kept by index, other kinds than
+  /// instances and wires are not marked. Text that is not a Tcl list clears it.
+  void set_list(std::string_view output);
+  [[nodiscard]] const std::set<std::string>& instances() const noexcept { return instances_; }
+  [[nodiscard]] const std::set<std::size_t>& wires() const noexcept { return wires_; }
+  [[nodiscard]] bool empty() const noexcept { return instances_.empty() && wires_.empty(); }
+  /// "selected 1 instances 2 wires" (SchematicView::state_line).
+  [[nodiscard]] std::string summary() const;
+
+ private:
+  std::set<std::string> instances_;
+  std::set<std::size_t> wires_;
+};
+
 // --- messages ------------------------------------------------------------------------------
 
 enum class MessageSeverity : std::uint8_t { info, warning, error };
@@ -190,6 +228,10 @@ struct Message {
 
 /// One diagnostic line of a CommandOutcome ("error: SCHEM-CMD-005: text").
 [[nodiscard]] Message parse_message(std::string_view line);
+
+/// The shape the messages panel draws before a message (hefesto-design-
+/// system "Status is never color-only": ■ error, ▲ warning, ◆ info).
+[[nodiscard]] std::string_view message_shape(MessageSeverity severity) noexcept;
 
 /// A command's result as the panels see it, for a `schematic` command the
 /// view observes through the dispatcher (cmd::CommandObserver): failed
@@ -294,6 +336,21 @@ struct NetlistButtonView {
   bool enabled = false;
 };
 [[nodiscard]] NetlistButtonView netlist_button(const NetlistAction& action, bool has_document);
+
+/// Places the netlist bar's parts (board tile 6; M8 round 9): Netlist at the
+/// left, then "Simulate · arrives in M9", the card's text or the last result,
+/// and the Interrupt button at the right edge. In a narrow bar (the 469 px
+/// canvas of the 1024 px macOS screen) the Simulate hint gives way first; the
+/// text is then ellipsized to `text_max`, so it never runs under Interrupt.
+/// Widths in logical units; `interrupt_width` is 0 when no card is shown.
+struct NetlistBarLayout {
+  bool simulate_hint = true;  // "Simulate · arrives in M9" drawn
+  float text_x = 0.0F;        // where the card's text or the result starts
+  float text_max = 0.0F;      // the width it may take (ellipsize to it)
+  float interrupt_x = -1.0F;  // the Interrupt button's left edge, -1 without a card
+};
+[[nodiscard]] NetlistBarLayout netlist_bar_layout(float bar_width, float pad, float netlist_width, float hint_width,
+                                                  float text_width, float interrupt_width) noexcept;
 
 /// Runs one netlist action through `run` (the window's command sink; the
 /// view's dispatcher observer calls `action.finish` with the result): the

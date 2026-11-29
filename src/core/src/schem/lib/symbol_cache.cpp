@@ -198,10 +198,43 @@ std::optional<std::string> SymbolCache::run_generator(const std::string& referen
   const auto start = std::chrono::steady_clock::now();
   GeneratorOutput output = run_tcl_generator(context.fs, input);
   generator_left_ -= std::chrono::duration_cast<milliseconds>(std::chrono::steady_clock::now() - start);
+  report_generator_stderr(reference, output.standard_error, context);
   for (const diag::Diagnostic& diagnostic : output.diagnostics) {
     if (context.warnings != nullptr) context.warnings->emit(diagnostic);
   }
   return std::move(output.text);
+}
+
+// "Symbol generators", paragraph "Standard error" (standing rule, M8 round
+// 9): with xschem-compat ON the text goes raw to the front end's stderr, as
+// xschem's child process writes it; OFF (or ON with no raw channel) each
+// non-empty line is a SCHEM-LIB-013 warning naming the reference, at most
+// kMaxGeneratorStderrLines per run, then one warning counting the rest.
+// Never a failure.
+void SymbolCache::report_generator_stderr(const std::string& reference, std::string_view text,
+                                          const ResolveContext& context) {
+  if (text.empty()) return;
+  if (context.xschem_compat && generator_stderr_) {
+    generator_stderr_(text);
+    return;
+  }
+  if (context.warnings == nullptr) return;
+  const std::string prefix = "Symbol " + reference + ": generator stderr: ";
+  std::size_t reported = 0;
+  std::size_t hidden = 0;
+  while (!text.empty()) {
+    const std::size_t lf = std::min(text.find('\n'), text.size());
+    if (lf > 0 && reported < kMaxGeneratorStderrLines) {
+      context.warnings->emit(diag::make("SCHEM-LIB-013", prefix + std::string{text.substr(0, lf)}));
+      ++reported;
+    } else if (lf > 0) {
+      ++hidden;
+    }
+    text.remove_prefix(std::min(lf + 1, text.size()));
+  }
+  if (hidden > 0) {
+    context.warnings->emit(diag::make("SCHEM-LIB-013", prefix + std::to_string(hidden) + " more lines not shown"));
+  }
 }
 
 void SymbolCache::warn_once(const ResolveContext& context, const std::string& key, diag::Diagnostic diagnostic) {

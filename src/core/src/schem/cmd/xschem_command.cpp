@@ -8,7 +8,8 @@
 // needs the editor runs `::magic::schematic` in the same interpreter, so it
 // is dispatched, logged and undone like any other `schematic` command.
 // Subcommands whose behaviour belongs to M9 (simulation results) answer
-// CORE-NOTIMPL-007, as the table says. Bus expansions take their text from
+// CORE-NOTIMPL-007, as the table says. `search` and `selected_set` match
+// and format in xschem_search.cpp. Bus expansions take their text from
 // the session's budget (Q-SCHEM-41). The interpreter also gets the
 // `abs_sym_path` and `rel_sym_path` procedures, resolved against the active
 // document (Q-SCHEM-30).
@@ -30,6 +31,7 @@
 #include "hefesto/schem/file/read_write.hpp"
 #include "hefesto/schem/lib/reference.hpp"
 #include "hefesto/schem/net/bus.hpp"
+#include "hefesto/schem/net/substitute.hpp"
 #include "hefesto/schem/not_implemented.hpp"
 #include "hefesto/schem/sim/deck.hpp"
 #include "hefesto/schem/sym/tokens.hpp"
@@ -280,7 +282,8 @@ class Xschem {
     const SymbolLookup lookup = symbol_lookup(*doc);
     TextTokenContext context;
     context.instance = &doc->instances[i];
-    context.symbol = &session_.symbols.resolve(Reference{doc->instances[i].symbol}, *doc, lookup.context(warnings));
+    context.symbol =
+        &session_.symbols.resolve(Reference{instance_lookup_reference(doc->instances[i])}, *doc, lookup.context(warnings));
     context.index = i;
     context.schematic = doc->path;
     context.top_schematic = doc->path;
@@ -365,7 +368,8 @@ class Xschem {
     }
     if (var == "schprop") return schematic({"setprop", "schematic", "S", args[1]});
     if (var == "schsymbolprop") return schematic({"setprop", "schematic", "K", args[1]});
-    if (var == "header_text") return fail(not_implemented("xschem set header_text"));
+    // The header text: one undo step, and none when it is the same (EDIT).
+    if (var == "header_text") return quiet(schematic({"setprop", "schematic", args[1]}));
     if (std::find(kGuiVariables.begin(), kGuiVariables.end(), var) != kGuiVariables.end()) return done();
     return unsupported("set " + var);
   }
@@ -412,10 +416,35 @@ class Xschem {
     return fail(kNoObject, "xschem getprop rect: no such box");
   }
 
+  // `-fast` and `-fastundo` are accepted before the object kind; Hefesto
+  // always records the undo step (it has no redraw to skip).
   cmd::CommandResult setprop(Args args) {
-    if (!args.empty() && args[0] == "rect") return fail(not_implemented("xschem setprop rect"));
+    if (!args.empty() && (args[0] == "-fast" || args[0] == "-fastundo")) args = args.subspan(1);
+    if (!args.empty() && args[0] == "rect") return setprop_rect(args.subspan(1));
     if (args.size() < 3 || args.size() > 4 || args[0] != "instance") return wrong_args("setprop");
     return schematic(words({"setprop"}, args));
+  }
+
+  // `xschem setprop rect <layer> <n> <key> [<value>]`: `schematic setprop
+  // box` (one undo step, none when the value is the same); result empty. A
+  // missing box raises as `getprop rect` does.
+  cmd::CommandResult setprop_rect(Args args) {
+    if (args.size() < 3 || args.size() > 4) return wrong_args("setprop");
+    const Document* doc = document();
+    if (doc == nullptr) return no_document();
+    const auto layer = parse_int(args[0]);
+    const auto n = parse_int(args[1]);
+    const auto on_layer = [&layer](const BoxRecord& box) { return box.layer == *layer; };
+    if (!layer || !n || *n < 0 || std::count_if(doc->boxes.begin(), doc->boxes.end(), on_layer) <= *n) {
+      return fail(kNoObject, "xschem setprop rect: no such box");
+    }
+    return quiet(schematic(words({"setprop", "box"}, args)));
+  }
+
+  // `result` with an empty value when it succeeded.
+  static cmd::CommandResult quiet(cmd::CommandResult result) {
+    if (result.ok()) result.value = cmd::Value{};
+    return result;
   }
 
   // ---- documents and hierarchy ---------------------------------------------
@@ -668,20 +697,113 @@ class Xschem {
     return result.ok() ? done() : result;
   }
 
-  cmd::CommandResult selected_set(Args args) {
-    if (!args.empty() && args[0] != "inst") return fail(not_implemented("xschem selected_set " + args[0]));
-    const cmd::CommandResult selection = schematic({"selection"});
-    if (!selection.ok()) return selection;
-    cmd::Value::List names;
-    const auto* list = std::get_if<cmd::Value::List>(&selection.value.data());
-    for (std::size_t i = 0; list != nullptr && i < list->size(); ++i) {
-      const std::string text = (*list)[i].to_string();
-      if (text.rfind("instance ", 0) == 0) names.emplace_back(text.substr(9));
-    }
-    return done(std::move(names));
+  // The selection of the active document, after `schematic selection` has
+  // dropped the objects that no longer exist.
+  const Selection* current_selection() {
+    const OpenDocument* open = active_document(session_);
+    if (open == nullptr || !schematic({"selection"}).ok()) return nullptr;
+    return &session_.edit.selections[open->id];
   }
 
-  cmd::CommandResult search(Args /*args*/) { return fail(not_implemented("xschem search")); }
+  // `xschem selected_set [inst|rect|text]` (scenario "Search result and
+  // selected_set formats").
+  cmd::CommandResult selected_set(Args args) {
+    if (args.size() > 1) return wrong_args("selected_set");
+    const std::string what = args.empty() ? "inst" : args[0];
+    if (what != "inst" && what != "rect" && what != "text") return wrong_args("selected_set");
+    const Selection* selection = current_selection();
+    if (selection == nullptr) return no_document();
+    const Document& doc = *document();
+    if (what == "rect") return done(selected_boxes(doc, *selection));
+    if (what == "text") return done(selected_texts(doc, *selection));
+    return done(selected_instance_names(doc, *selection));
+  }
+
+  // `xschem search regex|exact <select> <key> <value> [no_match_case]
+  // [nodraw]`: 1 when anything matched, 0 otherwise.
+  cmd::CommandResult search(Args args) {
+    const auto request = parse_xschem_search(args);
+    if (!request) return wrong_args("search");
+    OpenDocument* open = active_document(session_);
+    if (open == nullptr) return no_document();
+    const Document& doc = open->document;
+    (void)follow_script_library_path(interp_, session_, session_files(session_));
+    diag::CollectingSink warnings;
+    const SymbolLookup lookup = symbol_lookup(doc);
+    const SearchSymbol symbol_of = [&](std::size_t i) -> const Symbol* {
+      return &session_.symbols.resolve(Reference{instance_lookup_reference(doc.instances[i])}, doc, lookup.context(warnings));
+    };
+    const auto found = xschem_search_matches(interp_, doc, *request, symbol_of);
+    if (!found) return fail(found.error());
+    cmd::CommandResult applied = apply_search(*request, found.value());
+    if (!applied.ok()) return applied;
+    return done_with(found.value().empty() ? 0 : 1, warnings.take());
+  }
+
+  // `<select>` 1 adds the matches to the selection, -1 takes them out of it,
+  // 0 highlights the matched instances and the nets of the matched wires.
+  // Every change goes through a `schematic select` or `schematic hilight`
+  // command, so it is dispatched and logged like any other (M8 round 9 fix
+  // pass: the selection was edited directly).
+  cmd::CommandResult apply_search(const XschemSearch& request, const std::vector<ObjectRef>& found) {
+    const std::map<ObjectKind, std::vector<std::string>> ids = search_ids(*document(), found);
+    if (request.select == 0) return hilight_matches(ids);
+    for (const auto& [kind, words] : ids) {
+      std::vector<std::string> command{"select", std::string{search_kind_word(kind)}};
+      command.insert(command.end(), words.begin(), words.end());
+      if (request.select < 0) command.emplace_back("-remove");
+      const cmd::CommandResult changed = schematic(command);
+      if (!changed.ok()) return changed;
+    }
+    return done();
+  }
+
+  cmd::CommandResult hilight_matches(const std::map<ObjectKind, std::vector<std::string>>& ids) {
+    if (const auto names = ids.find(ObjectKind::instance); names != ids.end()) {
+      for (const std::string& name : names->second) {
+        const cmd::CommandResult lit = schematic({"hilight", "instance", name});
+        if (!lit.ok()) return lit;
+      }
+    }
+    const auto wires = ids.find(ObjectKind::wire);
+    if (wires == ids.end()) return done();
+    std::vector<std::string> command{"hilight", "wire"};
+    command.insert(command.end(), wires->second.begin(), wires->second.end());
+    const cmd::CommandResult lit = schematic(command);
+    return lit.ok() ? done() : lit;
+  }
+
+  // The `schematic select` word of a kind `xschem search` matches.
+  static std::string_view search_kind_word(ObjectKind kind) {
+    switch (kind) {
+      case ObjectKind::instance:
+        return "instance";
+      case ObjectKind::wire:
+        return "wire";
+      case ObjectKind::text:
+        return "text";
+      default:
+        return "box";
+    }
+  }
+
+  // The matches as `schematic select` addresses them, per kind: an instance
+  // by its name, any other object by its index. An instance with no name,
+  // or whose name an earlier instance also carries, cannot be addressed by
+  // `schematic select` and is left out.
+  static std::map<ObjectKind, std::vector<std::string>> search_ids(const Document& doc,
+                                                                   const std::vector<ObjectRef>& found) {
+    std::map<ObjectKind, std::vector<std::string>> ids;
+    for (const ObjectRef& ref : found) {
+      if (ref.kind != ObjectKind::instance) {
+        ids[ref.kind].push_back(std::to_string(ref.index));
+        continue;
+      }
+      std::string name = get_token(doc.instances[ref.index].props, "name").value_or(std::string{});
+      if (!name.empty() && find_instance(doc, name) == ref.index) ids[ref.kind].push_back(std::move(name));
+    }
+    return ids;
+  }
 
   cmd::CommandResult hilight_instname(Args args) {
     const bool fast = !args.empty() && args[0] == "-fast";
