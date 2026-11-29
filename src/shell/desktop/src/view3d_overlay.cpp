@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstddef>
 #include <cstdio>
 #include <limits>
 #include <numeric>
@@ -243,10 +244,13 @@ LegendView legend_view(const view3d::overlay::Legend& legend, const std::string&
   const double lo = std::min(legend.min, legend.max);
   const double hi = std::max(legend.min, legend.max);
   const double span = hi - lo;
-  v.range_text = format_value(lo) + " – " + format_with_unit(hi, legend.unit);
+  const bool ranged = !legend.ticks.empty();  // no data or no finite range: no range to show
+  if (ranged) v.range_text = format_value(lo) + " – " + format_with_unit(hi, legend.unit);
   const std::size_t n = legend.stops.size();
+  const bool placed = legend.positions.size() == n;
   for (std::size_t i = 0; i < n; ++i) {
-    const float t = n > 1 ? static_cast<float>(i) / static_cast<float>(n - 1) : 0.0F;
+    const float even = n > 1 ? static_cast<float>(i) / static_cast<float>(n - 1) : 0.0F;
+    const float t = placed ? static_cast<float>(legend.positions[i]) : even;
     const view3d::overlay::Rgb& c = legend.stops[i];
     v.stops.push_back(LegendStopView{t, {static_cast<float>(c[0]) / 255.0F, static_cast<float>(c[1]) / 255.0F,
                                          static_cast<float>(c[2]) / 255.0F}});
@@ -256,8 +260,8 @@ LegendView legend_view(const view3d::overlay::Legend& legend, const std::string&
     const double t = span > 0.0 ? (tick.value - lo) / span : 0.0;
     v.ticks.push_back(LegendTickView{static_cast<float>(t), tick.label});
   }
-  v.accessible_name = "Legend: " + legend.title + " in " + legend.unit + ", from " + format_value(lo) + " to " +
-                      format_with_unit(hi, legend.unit);
+  v.accessible_name = "Legend: " + legend.title + " in " + legend.unit;
+  if (ranged) v.accessible_name += ", from " + format_value(lo) + " to " + format_with_unit(hi, legend.unit);
   if (!v.notice.empty()) v.accessible_name += "; " + v.notice;
   return v;
 }
@@ -278,6 +282,48 @@ std::vector<bool> visible_tick_labels(std::span<const TickLabelBox> boxes) {
     }
   }
   return shown;
+}
+
+std::vector<std::size_t> label_candidates(std::span<const double> values, std::size_t keep) {
+  const auto magnitude = [&values](std::size_t i) {
+    const double v = values[i];
+    return std::isfinite(v) ? std::abs(v) : 0.0;
+  };
+  // A strict total order: decreasing |value|, then increasing index.
+  const auto before = [&magnitude](std::size_t a, std::size_t b) {
+    const double ma = magnitude(a);
+    const double mb = magnitude(b);
+    return ma != mb ? ma > mb : a < b;
+  };
+  std::vector<std::size_t> order(values.size());
+  std::iota(order.begin(), order.end(), std::size_t{0});
+  const std::size_t n = std::min(keep, order.size());
+  const auto cut = order.begin() + static_cast<std::ptrdiff_t>(n);
+  std::nth_element(order.begin(), cut, order.end(), before);
+  order.resize(n);
+  std::sort(order.begin(), order.end(), before);
+  return order;
+}
+
+bool prisms_within_layers(std::span<const view3d::overlay::ColoredPrism> prisms,
+                          std::span<const view3d::DrawHeight> heights, float slack) noexcept {
+  if (prisms.empty()) return true;
+  float lo = std::numeric_limits<float>::infinity();
+  float hi = -std::numeric_limits<float>::infinity();
+  for (const view3d::DrawHeight& d : heights) {
+    if (d.height == 0.0F && d.thickness == 0.0F) continue;
+    lo = std::min(lo, d.height);
+    hi = std::max(hi, d.height + d.thickness);
+  }
+  if (!(hi >= lo)) return false;
+  const float margin = (hi - lo) * slack;
+  return std::all_of(prisms.begin(), prisms.end(), [&](const view3d::overlay::ColoredPrism& p) {
+    return p.z_bottom >= lo - margin && p.z_top <= hi + margin;
+  });
+}
+
+bool edge_labels_drawn(OverlayKind shown, bool current, const OverlayControls& controls) noexcept {
+  return shown == OverlayKind::resistance_network && current && opacity_alpha(controls.opacity_percent) > 0.0F;
 }
 
 std::vector<std::size_t> place_edge_labels(std::span<const EdgeLabelCandidate> candidates, const LabelArea& area) {

@@ -30,6 +30,11 @@ struct Legend {
   double min = 0.0;
   double max = 0.0;
   std::vector<Rgb> stops;  // the color map's stops, from min to max
+  /// Per stop, its place in [0, 1] from min to max, non-decreasing; empty:
+  /// the stops are evenly spaced. Two stops at one place make a hard step
+  /// (em.ratio's threshold bands); a value at the step takes the lower
+  /// stop's color.
+  std::vector<double> positions;
   std::vector<LegendTick> ticks;  // from min to max
   /// "No data", the dataset's truncation, its run id and qualifier, or
   /// empty.
@@ -54,5 +59,11 @@ inline constexpr int kMaxLegendTicks = 11;
 /// kMaxLegendTicks] evenly spaced from min to max; a single tick when
 /// min == max, none when the range is not finite.
 [[nodiscard]] Legend make_legend(const Dataset& dataset, const ColorMap& map, int ticks);
+
+/// The color the legend shows at `value`: the stops (at `positions`, or
+/// evenly spaced) interpolated at the value's place in [min, max] (0 for an
+/// empty range, clamped outside it); kNoDataColor without stops or for a
+/// non-finite value.
+[[nodiscard]] Rgb legend_color(const Legend& legend, double value);
 
 }  // namespace hefesto::view3d::overlay

@@ -160,3 +160,41 @@ TEST_CASE("Overlay legend shows units and range: the spec's 0.5 to 12 fF dataset
   CHECK(legend.ticks.back().label == "12.0 fF");
   CHECK_FALSE(legend.stops.empty());
 }
+
+// Regression (round 7 review): a finite range wider than the largest double
+// made (value - min) / (max - min) inf / inf = NaN, and the NaN position was
+// cast to size_t (undefined behaviour); the legend's interior ticks were inf.
+TEST_CASE("Overlay legend shows units and range: a range wider than the largest double", kTags) {
+  const ov::ColorMap heat = ov::heat_map();
+  CHECK(ov::color_of(heat, 1e308, -1e308, 1e308) == heat.stops.back());
+  CHECK(ov::color_of(heat, -1e308, -1e308, 1e308) == heat.stops.front());
+  CHECK(ov::color_of(heat, 0.0, -1e308, 1e308) == heat.stops[4]);
+  const double big = std::numeric_limits<double>::max();
+  CHECK(ov::color_of(heat, big, -big, big) == heat.stops.back());
+  ov::Dataset d = caps({-1e308, 1e308});
+  REQUIRE(ov::fit_range(d));
+  const ov::Legend legend = ov::make_legend(d, heat, 5);
+  REQUIRE(legend.ticks.size() == 5);
+  for (const ov::LegendTick& t : legend.ticks) {
+    CHECK(std::isfinite(t.value));
+  }
+  CHECK(legend.ticks[2].value == 0.0);
+  CHECK(legend.ticks.front().value == -1e308);
+  CHECK(legend.ticks.back().value == 1e308);
+}
+
+TEST_CASE("Overlay legend shows units and range: legend_color follows placed stops and hard steps", kTags) {
+  ov::Legend legend;
+  legend.min = 0.0;
+  legend.max = 10.0;
+  legend.stops = {ov::Rgb{0, 0, 0}, ov::Rgb{0, 0, 0}, ov::Rgb{200, 0, 0}, ov::Rgb{200, 0, 0}};
+  legend.positions = {0.0, 0.5, 0.5, 1.0};
+  CHECK(ov::legend_color(legend, 2.0) == ov::Rgb{0, 0, 0});
+  CHECK(ov::legend_color(legend, 5.0) == ov::Rgb{0, 0, 0});  // at the step: the lower stop
+  CHECK(ov::legend_color(legend, 5.1) == ov::Rgb{200, 0, 0});
+  CHECK(ov::legend_color(legend, 99.0) == ov::Rgb{200, 0, 0});
+  legend.positions.clear();  // evenly spaced: 0, 1/3, 2/3, 1
+  CHECK(ov::legend_color(legend, 5.0) == ov::Rgb{100, 0, 0});
+  CHECK(ov::legend_color(legend, std::numeric_limits<double>::quiet_NaN()) == ov::kNoDataColor);
+  CHECK(ov::legend_color(ov::Legend{}, 1.0) == ov::kNoDataColor);
+}

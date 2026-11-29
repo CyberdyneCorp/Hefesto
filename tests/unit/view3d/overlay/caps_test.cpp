@@ -48,7 +48,9 @@ TEST_CASE("Overlay input caps: the approved default values", kTags) {
   CHECK(e4.max_edges == (std::size_t{1} << 20));
   CHECK(e4.max_tile_visits == (std::uint64_t{1} << 24));
   const ov::ResistanceOptions e2;
-  CHECK(e2.limits.max_file_bytes == (std::uint64_t{1} << 30));
+  CHECK(e2.limits.max_file_bytes == (std::uint64_t{1} << 28));  // 256 MiB (round 7 review)
+  CHECK(e2.max_records == ov::kMaxResRecords);
+  CHECK(e2.max_tokens == (std::uint64_t{1} << 25));
   CHECK(e2.limits.max_line_bytes == (std::size_t{16} << 20));
   const ov::CapacitanceOptions e1;
   CHECK(e1.limits.max_file_bytes == ef::ReadLimits{}.max_file_bytes);
@@ -222,6 +224,47 @@ TEST_CASE("Overlay input caps: crafted .res.ext input (E2)", kTags) {
                                                         OverlaySession::window("wire"), bad.value());
     CHECK(scene.edges.size() == 1);
     CHECK(scene.notice.find("9 malformed") != std::string::npos);
+  }
+}
+
+// Regression (round 7 review): the record cap was checked only after the
+// reader had tokenized the whole file into memory (a 1 GiB file of short
+// lines took tens of GB). The caps are now checked on the text first: the
+// over-long line at the end is never reached, and a file with few records
+// but too many tokens is refused too.
+TEST_CASE("Overlay input caps: .res.ext records and tokens are counted before the reader tokenizes (E2)",
+          kTags) {
+  for (const bool compat : {true, false}) {
+    INFO("magic-compat " << compat);
+    OverlaySession o(compat);
+    ov::ResistanceOptions options;
+    options.magic_compat = compat;
+    options.max_records = 3;
+    options.limits.max_line_bytes = 64;
+    o.s.file("lines.res.ext", "x\nx\n# a comment\n\nx\nx\nx\n" + std::string(200, 'y') + "\n");
+    const auto lines = ov::read_resistance(o.ctx, "lines", options);
+    REQUIRE_FALSE(lines.ok());
+    CHECK(lines.error().code == "VIEW3D-OVERLAY-002");
+    CHECK(lines.error().text.find("more than 3 records") != std::string::npos);
+
+    options.max_records = ov::kMaxResRecords;
+    options.limits = ov::res_read_limits();
+    options.max_tokens = 10;
+    o.s.file("tokens.res.ext", "resist a b 1\nresist " + std::string(40, ' ') + "a b c d e f g h\n");
+    const auto tokens = ov::read_resistance(o.ctx, "tokens", options);
+    REQUIRE_FALSE(tokens.ok());
+    CHECK(tokens.error().text.find("more than 10 tokens") != std::string::npos);
+
+    // At the caps exactly: read (comments and blank lines are no records; a
+    // comment's words count as tokens, as a comment line may continue one).
+    options.max_records = 2;
+    options.max_tokens = 10;
+    o.s.file("exact.res.ext", "# c\n\nresist a b 1\n  resist \"a\" c 2\n");
+    const auto exact = ov::read_resistance(o.ctx, "exact", options);
+    if (!exact.ok()) {
+      FAIL(exact.error().text);
+    }
+    CHECK(exact.value().edges.size() == 2);
   }
 }
 

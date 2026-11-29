@@ -137,3 +137,35 @@ TEST_CASE("Field dataset shown unrecomputed: names, units and overlays of every 
   set.samples = {{hefesto::db::Rect{0, 0, 1, 1}, std::nullopt, "x", 7.0}};
   CHECK(ov::field_dataset(set).unit == "A/cm²");
 }
+
+// Regression (round 7 review): the em.ratio legend spread its three band
+// colours evenly over the data's range, so it showed colours (and a ramp
+// between them) that no prism had.
+TEST_CASE("Field dataset shown unrecomputed: the em.ratio legend matches the band colours", kTags) {
+  for (const bool compat : {true, false}) {
+    INFO("magic-compat " << compat);
+    OverlaySession o(compat);
+    o.load_wire();
+    ov::GeometryOptions geo;
+    geo.magic_compat = compat;
+    for (const std::vector<double>& values :
+         {std::vector<double>{0.0, 0.5}, std::vector<double>{0.2, 0.9, 1.6}, std::vector<double>{1.2, 3.0},
+          std::vector<double>{0.8, 1.0}}) {
+      ov::FieldSet set;
+      set.quantity = ov::FieldQuantity::em_ratio;
+      for (const double v : values) {
+        set.samples.push_back({db::Rect{8, 6, 100, 8}, o.type("metal1"), "w", v});
+      }
+      const ov::OverlayScene scene =
+          ov::field_scene(OverlaySession::mesh(), o.s.editor, OverlaySession::window("wire"), set, geo);
+      REQUIRE_FALSE(scene.legend.ticks.empty());
+      for (const ov::LegendTick& t : scene.legend.ticks) {
+        INFO("ratio " << t.value);
+        CHECK(ov::legend_color(scene.legend, t.value) == ov::ratio_color(t.value, set.warn_ratio));
+      }
+      for (std::size_t i = 0; i < values.size(); ++i) {
+        CHECK(ov::legend_color(scene.legend, values[i]) == scene.prisms[i].rgb);
+      }
+    }
+  }
+}

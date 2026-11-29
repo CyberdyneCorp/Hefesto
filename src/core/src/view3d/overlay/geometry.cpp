@@ -11,6 +11,7 @@
 // Owner: OVERLAY (round 7).
 
 #include <algorithm>
+#include <cmath>
 #include <limits>
 #include <optional>
 #include <utility>
@@ -57,6 +58,30 @@ ZRange stack_range(const LayerStack& stack, const tech::Technology& tech) {
   return range.value_or(ZRange{});
 }
 
+/// The factor that brings the layout-layer stack's heights (internal units
+/// in both settings) into the units the window draws its own stack in: in
+/// mask-layer mode with magic-compat ON the mask heights are the `render`
+/// values as stored (µm, Q-MISC-72) and the tab's s_z divides by µm per
+/// internal unit (task 17.2), so the layout heights are converted to µm
+/// (times the stack's µm per internal unit); 1 otherwise, also when that
+/// value is unknown (0, negative or not finite).
+double z_factor(const WindowState& window, const LayerStack& stack, bool magic_compat) noexcept {
+  const double microns = stack.microns_per_unit();
+  if (window.mode != Mode::mask_layer || !magic_compat || !std::isfinite(microns) || microns <= 0.0) {
+    return 1.0;
+  }
+  return microns;
+}
+
+/// The 1x1 location rectangle of a seed, kept inside the coordinate range
+/// (a node at the largest coordinate takes the unit to its left or below).
+db::Rect seed_rect(db::Point p) noexcept {
+  constexpr db::Coord kMax = std::numeric_limits<db::Coord>::max();
+  const db::Coord x0 = p.x == kMax ? p.x - 1 : p.x;
+  const db::Coord y0 = p.y == kMax ? p.y - 1 : p.y;
+  return db::Rect{x0, y0, x0 + 1, y0 + 1};
+}
+
 db::Rect clip_rect(const db::Rect& r, const db::Rect& clip) noexcept {
   return db::Rect{std::max(r.x0, clip.x0), std::max(r.y0, clip.y0), std::min(r.x1, clip.x1),
                   std::min(r.y1, clip.y1)};
@@ -79,7 +104,9 @@ struct NetGeometry::Impl : connect::NetVisitor {
       owned_stack = layout_stack(editor, options.magic_compat);
     }
     stack = options.stack != nullptr ? options.stack : &*owned_stack;
-    range = stack_range(*stack, *tech);
+    z_scale = static_cast<float>(z_factor(window, *stack, options.magic_compat));
+    const ZRange r = stack_range(*stack, *tech);
+    range = ZRange{r.bottom * z_scale, r.top * z_scale};
     visited.emplace("(3d overlay)", tech->plane_count());
   }
 
@@ -144,7 +171,7 @@ struct NetGeometry::Impl : connect::NetVisitor {
     if (type) {
       const DrawHeight d = height_of(*type);
       if (d.thickness > 0.0F || d.height != 0.0F) {
-        return ZRange{d.height, d.height + d.thickness};
+        return ZRange{d.height * z_scale, (d.height + d.thickness) * z_scale};
       }
     }
     return range;
@@ -177,7 +204,8 @@ struct NetGeometry::Impl : connect::NetVisitor {
   const db::CellDef* root = nullptr;
   std::optional<LayerStack> owned_stack;
   const LayerStack* stack = nullptr;
-  ZRange range;
+  float z_scale = 1.0F;  // z_factor
+  ZRange range;          // times z_scale
   std::optional<db::CellDef> visited;  // the nets drawn so far
   std::optional<db::CellDef> net;      // the net being searched
   std::uint64_t visits = 0;
@@ -201,7 +229,7 @@ std::size_t NetGeometry::add_net(const NetSeed& seed, Rgb rgb, std::size_t value
   if (g.root == nullptr || g.truncated || seed.type == tech::kSpace) {
     return 0;
   }
-  const db::Rect area{seed.location.x, seed.location.y, seed.location.x + 1, seed.location.y + 1};
+  const db::Rect area = seed_rect(seed.location);
   if (g.seen(area, seed.type)) {
     return 0;
   }

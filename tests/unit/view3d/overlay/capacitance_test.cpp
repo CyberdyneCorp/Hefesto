@@ -290,3 +290,114 @@ TEST_CASE("Coupling markers filtered by threshold: the spec's 0.05 fF and 0.2 fF
     CHECK(scene.dataset.values.size() == 1);
   }
 }
+
+namespace {
+
+/// restest with a `render` statement giving CM1 (metal1) the physical
+/// heights of metal1's extract `height` line (1.0 0.5 lambda at 0.1 µm per
+/// unit: 0.1 0.05 µm), so the drawn mask layer and the prisms must meet.
+std::string render_tech() {
+  std::string tech = ov::test::nl_res01("input/restest.tech");
+  const std::string anchor = "    layer CM1 metal1,ndc,pdc,pc,via\n        calma 1 0\n";
+  const std::size_t at = tech.find(anchor);
+  REQUIRE(at != std::string::npos);
+  tech.insert(at + anchor.size(), "    render CM1 metal1 0.1 0.05\n");
+  return tech;
+}
+
+}  // namespace
+
+// Regression (round 7 review): in mask-layer mode with magic-compat ON the
+// prisms kept the layout stack's heights in internal units while the drawn
+// mask heights are in µm (and the tab's s_z divides by µm per unit), so the
+// overlay floated 1 / (µm per unit) times too high.
+TEST_CASE("Capacitance heat map: in mask-layer mode the prisms sit at the drawn mask layer's heights", kTags) {
+  for (const bool compat : {true, false}) {
+    INFO("magic-compat " << compat);
+    OverlaySession o(compat, render_tech());
+    o.s.load("couple", kCoupleMag);
+    o.s.file("couple.ext", ov::test::data_file("couple.ext"));
+    const ov::CapacitanceData data = read_or_fail(o, "couple", compat);
+    hefesto::diag::CollectingSink quiet;
+    const hefesto::view3d::LayerStack mask = hefesto::view3d::mask_stack(o.s.editor, compat, quiet);
+    std::optional<hefesto::view3d::DrawHeight> drawn;
+    for (std::size_t i = 0; i < mask.size(); ++i) {
+      if (mask.layers()[i].name == "CM1") {
+        drawn = mask.draw_height(static_cast<hefesto::view3d::LayerId>(i));
+      }
+    }
+    REQUIRE(drawn.has_value());
+    CHECK(drawn->thickness > 0.0F);
+    auto window = OverlaySession::window("couple");
+    window.mode = hefesto::view3d::Mode::mask_layer;
+    ov::GeometryOptions geo;
+    geo.magic_compat = compat;
+    const ov::OverlayScene scene = ov::capacitance_scene(OverlaySession::mesh(10), o.s.editor, window, data, geo);
+    REQUIRE(scene.prisms.size() == 3);
+    for (const ov::ColoredPrism& p : scene.prisms) {
+      CHECK(p.z_bottom == Approx(drawn->height));
+      CHECK(p.z_top == Approx(drawn->height + drawn->thickness));
+    }
+    // The coupling markers at the middle of the same heights.
+    const ov::OverlayScene markers = ov::coupling_scene(OverlaySession::mesh(10), o.s.editor, window, data, 0.0, geo);
+    REQUIRE_FALSE(markers.edges.empty());
+    CHECK(markers.edges[0].z0 == Approx(drawn->height + drawn->thickness / 2.0F));
+    // Layout-layer mode keeps the layout stack's heights (internal units).
+    const ov::OverlayScene layout =
+        ov::capacitance_scene(OverlaySession::mesh(), o.s.editor, OverlaySession::window("couple"), data, geo);
+    REQUIRE_FALSE(layout.prisms.empty());
+    CHECK(layout.prisms[0].z_bottom == Approx(1.0));
+    CHECK(layout.prisms[0].z_top == Approx(1.5));
+  }
+}
+
+// Regression (round 7 review): a node at the largest coordinate made the
+// seed rectangle's x + 1 / y + 1 overflow (undefined behaviour, both modes;
+// the sanitizer jobs catch it).
+TEST_CASE("Capacitance heat map: a crafted .ext node at the largest coordinate", kTags) {
+  for (const bool compat : {true, false}) {
+    INFO("magic-compat " << compat);
+    OverlaySession o(compat);
+    o.s.load("couple", kCoupleMag);
+    o.s.file("couple.ext", "timestamp 100\nversion 8.3\ntech restest\nstyle restest\nscale 1000 1 1\n"
+                           "node \"a\" 0 5000 0 0 metal1 0 0 0 0 40 44 0 0\n"
+                           "node \"far\" 0 3000 2147483647 2147483647 metal1 0 0 0 0 0 0 0 0\n"
+                           "node \"edge\" 0 3000 2147483647 4 metal1 0 0 0 0 0 0 0 0\n");
+    const ov::CapacitanceData data = read_or_fail(o, "couple", compat);
+    ov::GeometryOptions geo;
+    geo.magic_compat = compat;
+    const ov::OverlayScene scene =
+        ov::capacitance_scene(OverlaySession::mesh(), o.s.editor, OverlaySession::window("couple"), data, geo);
+    CHECK(prisms_of(scene, value_of(scene, "a")).size() == 1);
+    CHECK(prisms_of(scene, value_of(scene, "far")).empty());  // no material there
+    CHECK(prisms_of(scene, value_of(scene, "edge")).empty());
+  }
+}
+
+// Regression (round 7 review): coupling markers were colored by the signed
+// C, so a -5 fF coupling took the smallest color although the threshold
+// treats it as the largest.
+TEST_CASE("Coupling markers filtered by threshold: a negative coupling is colored by its magnitude", kTags) {
+  for (const bool compat : {true, false}) {
+    INFO("magic-compat " << compat);
+    OverlaySession o(compat);
+    o.s.load("couple", kCoupleMag);
+    ov::CapacitanceData data;
+    data.cell = "couple";
+    data.nodes = {{"a", "metal1", db::Point{0, 0}, 1.0, false}, {"b", "metal1", db::Point{0, 4}, 1.0, false},
+                  {"c", "metal1", db::Point{0, 8}, 1.0, false}};
+    data.couplings = {{"a", "b", -5.0}, {"b", "c", 1.0}};
+    ov::GeometryOptions geo;
+    geo.magic_compat = compat;
+    const ov::OverlayScene scene = ov::coupling_scene(OverlaySession::mesh(), o.s.editor,
+                                                      OverlaySession::window("couple"), data, 0.0, geo);
+    REQUIRE(scene.edges.size() == 2);
+    const ov::ColorMap heat = ov::heat_map();
+    CHECK(scene.edges[0].rgb == heat.stops.back());   // |-5| is the largest
+    CHECK(scene.edges[1].rgb == heat.stops.front());  // 1 fF the smallest
+    CHECK(scene.edges[0].value == -5.0);              // the value and label stay signed
+    CHECK(scene.edges[0].label == "-5.00 fF");
+    CHECK(scene.legend.min == 1.0);
+    CHECK(scene.legend.max == 5.0);
+  }
+}

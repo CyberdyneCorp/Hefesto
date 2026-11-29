@@ -216,7 +216,7 @@ The 3D view SHALL display extraction results as overlays:
 
 When current or voltage data are available from an imported simulation result, the view SHALL display a current-density color map. The IR-drop and electromigration datasets, their color maps and thresholds are owned by capability `reliability-visualization`. Each overlay SHALL show its legend, units and value range. Values SHALL come directly from the extraction outputs and SHALL NOT be recomputed.
 
-Each overlay is a dataset of values keyed by net, node or element, with a title, a unit and the range of the shown values. Node and coupling capacitance are read from the rendered cell's `.ext` data (capability `extract-file-format`) and drawn on the net's geometry; coupling markers join two coupled nets and are shown for coupling capacitors at or above the threshold, in fF. Resistance networks are read from the `.res.ext` output (capability `extresist-output`) and drawn as edges between their `rnode` positions, labelled in ohms. Current-density and reliability datasets (capability `reliability-visualization`) are supplied through the same dataset interface and drawn with their own values, unit and range. The legend SHALL show the overlay's title, unit, the minimum and maximum of the shown values, its ticks and the colour ramp. When the rendered cell has no readable `.ext` file, the overlay entry SHALL be disabled or SHALL show a notice naming the missing file, and nothing else in the view changes.
+Each overlay is a dataset of values keyed by net, node or element, with a title, a unit and the range of the shown values. Node and coupling capacitance are read from the rendered cell's `.ext` data (capability `extract-file-format`) and drawn on the net's geometry; coupling markers join two coupled nets and are shown for coupling capacitors at or above the threshold, in fF. Resistance networks are read from the `.res.ext` output (capability `extresist-output`) and drawn as edges between their `rnode` positions, labelled in ohms. Current-density and reliability datasets (capability `reliability-visualization`) are supplied through the same dataset interface and drawn with their own values, unit and range. The legend SHALL show the overlay's title, unit, the minimum and maximum of the shown values, its ticks and the colour ramp; an overlay with no values shows no range. The legend's colour at a value SHALL be the colour the overlay draws that value with: coupling markers are coloured by the capacitance's magnitude |C| over the range of |C| (their label keeps the signed value), and the em.ratio dataset's legend shows its threshold bands with a hard step at each threshold inside the range. Overlay geometry SHALL sit at the heights of the drawn layers in the units the window draws them in: in mask-layer mode with `magic-compat` ON, where the drawn mask heights are the `render` values in µm, the layout heights of the overlay are converted to µm; with it OFF, and in layout-layer mode, they are in internal units as the drawn heights are. When the rendered cell has no readable `.ext` file, the overlay entry SHALL be disabled or SHALL show a notice naming the missing file, and nothing else in the view changes.
 
 Overlays behave the same in both `magic-compat` settings: Magic has no 3D overlays, so there is no Magic behaviour to copy.
 
@@ -225,12 +225,12 @@ Input limits, in both `magic-compat` settings (standing crafted-input rule of 20
 | Limit | Value | When reached |
 |---|---|---|
 | E1 `.ext` files read for an overlay | the `extflat::ReadLimits` defaults (1 GiB per file, 16 MiB per logical line, and its other caps) | the overlay load fails with a notice; the 3D view keeps drawing |
-| E2 `.res.ext` file read for an overlay | 1 GiB per file, 16 MiB per line, 2^22 (4,194,304) records | the overlay load fails with a notice; the 3D view keeps drawing |
+| E2 `.res.ext` file read for an overlay | 256 MiB per file, 16 MiB per line, 2^22 (4,194,304) records and 2^25 (33,554,432) tokens, the records and tokens counted on the text before it is tokenized | the overlay load fails with a notice; the 3D view keeps drawing |
 | E3 values per overlay dataset | 2^22 (4,194,304) | further values are dropped, with a notice |
 | E4 drawn overlay items per scene | 2^20 (1,048,576) coloured prisms; 2^20 edges plus coupling markers; 2^24 tile visits for the per-net geometry search | the overlay is cut, with a status note in the legend or notice |
 | E5 legend ticks | clamped to 2..11 | the tick count is clamped |
 | E6 renderer overlay instances per frame | 2^20 heat prisms; 2^20 edges | the rest is not drawn; the renderer reports the truncation |
-| E7 edge value labels per frame | 256, largest absolute value first | further labels are not placed; every edge is still drawn |
+| E7 edge value labels per frame | 256 placed, largest absolute value first, chosen from the 1,024 edges of largest absolute value | further labels are not placed or measured; every edge is still drawn |
 
 Compatibility: native
 
@@ -270,8 +270,19 @@ Compatibility: native
 - **THEN** the extraction overlays SHALL be disabled, or selecting one SHALL show a notice naming the missing file
 - **AND** nothing else in the view SHALL change
 
+#### Scenario: Overlay heat map in mask-layer mode
+- **GIVEN** a technology whose output style gives a mask layer `render` heights equal to its tile type's extract heights, and a 3D window in mask-layer mode
+- **WHEN** the capacitance overlay is enabled with `magic-compat` ON, and again with it OFF
+- **THEN** each prism SHALL span the drawn mask layer's heights: in µm with `magic-compat` ON, in internal units with it OFF
+
+#### Scenario: Legend colours match the drawn colours
+- **GIVEN** an em.ratio dataset whose ratios range from 0 to 0.5, and a coupling dataset with a capacitor of -5 fF and one of 1 fF
+- **WHEN** each overlay is enabled
+- **THEN** the em.ratio legend SHALL show only the neutral band colour, as every prism is drawn
+- **AND** the -5 fF marker SHALL take the colour of the largest magnitude, labelled "-5.00 fF"
+
 #### Scenario: Overlay input caps
-- **GIVEN** a crafted `.ext` or `.res.ext` file, or a dataset, beyond a limit of E1-E4
+- **GIVEN** a crafted `.ext` or `.res.ext` file, or a dataset, beyond a limit of E1-E4 (a `.res.ext` with more records or tokens than E2 allows is refused before its records are built)
 - **WHEN** it is loaded for an overlay, with `magic-compat` ON and with it OFF
 - **THEN** the overlay SHALL be cut or rejected with a notice
 - **AND** the program SHALL not crash or hang, and the 3D view SHALL keep drawing

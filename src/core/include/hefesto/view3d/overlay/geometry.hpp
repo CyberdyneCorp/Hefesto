@@ -13,10 +13,20 @@
 // net is not searched again, so two extraction nodes of one net never draw
 // two coplanar prisms.
 //
-// Heights. The layout-layer stack is used in both window modes: in
-// mask-layer mode the mesh's x and y are scaled by the output style's
-// factor and its z factors cancel (design D1), so the layout heights stay
-// valid there.
+// Heights. The layout-layer stack's heights (internal units in both
+// settings) are used in both window modes, brought into the units the
+// window draws its own stack in: in mask-layer mode with magic-compat ON
+// the drawn mask heights are the `render` values as stored (µm,
+// Q-MISC-72) and the tab's s_z is divided by µm per internal unit (task
+// 17.2, approved 2026-11-26), so the layout heights are multiplied by the
+// stack's µm per internal unit (LayerStack::microns_per_unit; unchanged
+// when it is unknown); with it OFF, and in layout-layer mode, they are in
+// internal units already, as the drawn heights are. (x and y are scaled
+// by the mesh's units_per_root.) In mask-layer mode a prism sits at its
+// tile type's extract heights, which match a mask layer's drawn heights
+// when the output style's `render` values are the same physical heights.
+// A seed at the largest coordinate takes the 1x1 rectangle to its left or
+// below (no signed overflow, both modes).
 //
 // Limits (E4, approved under the standing crafted-input limit rule of
 // 2026-11-25, recommended values, both magic-compat modes): at most 2^20

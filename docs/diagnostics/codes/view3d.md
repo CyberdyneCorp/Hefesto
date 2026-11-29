@@ -224,8 +224,9 @@ truncated and carries a notice the screen shows.
   show the text as their notice ("Overlay without extraction data").
 - `VIEW3D-OVERLAY-002` (native warning): `No resistance network for the
   overlay: <cell>.res.ext could not be read (<reason>); run `extresist` on
-  the cell first.` The reason is extflat's, or `more than <n> records`
-  (E2: 2^22 records). The resistance-network overlay is empty.
+  the cell first.` The reason is extflat's, or `more than <n> records` or
+  `more than <n> tokens` (E2: 2^22 records, 2^25 tokens, counted before the
+  file is tokenized; 256 MiB per file). The resistance-network overlay is empty.
 - `VIEW3D-OVERLAY-003` (native warning): `<cell>.ext: only the first <n>
   nodes and couplings are shown.` (the E3 cap: 2^22 values per dataset).
   The excess is dropped.

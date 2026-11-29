@@ -38,6 +38,8 @@
 #include "hefesto/ui/line.hpp"
 #include "hefesto/view/window.hpp"
 #include "hefesto/view3d/client/scene.hpp"
+#include "hefesto/view3d/overlay/capacitance.hpp"
+#include "hefesto/view3d/overlay/field.hpp"
 #include "hefesto/view3d/stack/ghost.hpp"
 
 using namespace hefesto::shell;
@@ -2452,4 +2454,88 @@ TEST_CASE("Resistance network edges with values: every edge drawn, labels of the
   CHECK(frame.shown_edges() == std::vector<std::size_t>{0, 1, 2});
   CHECK(frame.origin() == std::array<double, 2>{90.0, 190.0});
   CHECK(params.heat_prisms.empty());
+}
+
+// Regression (round 7 review): the em.ratio legend spread three band colours
+// evenly over the data's range and the ramp blended them, so a dataset from 0
+// to 0.5 showed red at 0.5 while every prism was neutral.
+TEST_CASE("Field dataset shown unrecomputed: the em.ratio legend shows the prisms' band colours",
+          "[cap:hefesto-3d-visualization][req:Parasitic and field overlays]") {
+  const auto to_float = [](const ov::Rgb& c) {
+    return std::array<float, 3>{static_cast<float>(c[0]) / 255.0F, static_cast<float>(c[1]) / 255.0F,
+                                static_cast<float>(c[2]) / 255.0F};
+  };
+  for (const std::vector<double>& values : {std::vector<double>{0.0, 0.5}, std::vector<double>{0.2, 0.9, 1.6}}) {
+    ov::FieldSet set;
+    set.quantity = ov::FieldQuantity::em_ratio;
+    for (const double v : values) set.samples.push_back({hefesto::db::Rect{0, 0, 1, 1}, std::nullopt, "w", v});
+    // field_scene's legend (no technology: no prisms, the legend only).
+    hefesto::editor::EditorState none;
+    const ov::Legend legend = ov::field_scene(hefesto::view3d::MeshModel{}, none, hefesto::view3d::WindowState{}, set).legend;
+    const LegendView v = legend_view(legend);
+    REQUIRE_FALSE(v.ticks.empty());
+    for (std::size_t i = 0; i < v.ticks.size(); ++i) {
+      INFO("tick " << legend.ticks[i].value);
+      const std::array<float, 3> shown = ramp_color(v.stops, v.ticks[i].t);
+      const std::array<float, 3> want = to_float(ov::ratio_color(legend.ticks[i].value, set.warn_ratio));
+      for (std::size_t k = 0; k < 3; ++k) CHECK(shown[k] == Catch::Approx(want[k]).margin(1.0e-6));
+    }
+  }
+}
+
+// Regression (round 7 review): a scene without data showed "0.00 – 0.00 fF"
+// next to "No extraction data".
+TEST_CASE("Overlay without extraction data: the legend shows no range",
+          "[cap:hefesto-3d-visualization][req:Parasitic and field overlays]") {
+  const ov::OverlayScene scene = ov::missing_data_scene(OverlayKind::node_capacitance, "No extraction data.");
+  const LegendView v = legend_view(scene.legend, scene.notice);
+  CHECK(v.visible);
+  CHECK(v.range_text.empty());
+  CHECK(v.ticks.empty());
+  CHECK(v.notice == "No extraction data.");
+  CHECK(v.accessible_name == "Legend: Capacitance heat map in fF; No extraction data.");
+}
+
+// Regression (round 7 review): the value labels were drawn at 0 % opacity,
+// where no edge is drawn.
+TEST_CASE("Resistance network edges with values: no labels at 0 percent opacity",
+          "[cap:hefesto-3d-visualization][req:Parasitic and field overlays]") {
+  OverlayControls c;
+  c.overlay = OverlayKind::resistance_network;
+  CHECK(edge_labels_drawn(OverlayKind::resistance_network, true, c));
+  CHECK_FALSE(edge_labels_drawn(OverlayKind::resistance_network, false, c));
+  CHECK_FALSE(edge_labels_drawn(OverlayKind::coupling_capacitance, true, c));
+  c.opacity_percent = 0;
+  CHECK_FALSE(edge_labels_drawn(OverlayKind::resistance_network, true, c));
+  c.opacity_percent = 10;
+  CHECK(edge_labels_drawn(OverlayKind::resistance_network, true, c));
+}
+
+// Regression (round 7 review): every repaint measured and projected every
+// shown edge and sorted them all (E7 capped only the labels placed).
+TEST_CASE("Resistance network edges with values: only the largest values are label candidates",
+          "[cap:hefesto-3d-visualization][req:Parasitic and field overlays]") {
+  const std::vector<double> values{1.0, -9.0, 3.0, std::numeric_limits<double>::quiet_NaN(), 9.0, 2.0};
+  CHECK(label_candidates(values, 3) == std::vector<std::size_t>{1, 4, 2});  // |-9| = |9|: lower index first
+  CHECK(label_candidates(values, 100) == std::vector<std::size_t>{1, 4, 2, 5, 0, 3});
+  CHECK(label_candidates({}, 3).empty());
+  std::vector<double> many(1u << 20, 1.0);
+  many[777777] = 5.0;
+  const std::vector<std::size_t> picked = label_candidates(many);
+  REQUIRE(picked.size() == kMaxEdgeLabelCandidates);
+  CHECK(picked.front() == 777777);
+  CHECK(picked[1] == 0);
+}
+
+// Regression (round 7 review): the capture checked only the prism count, so
+// prisms drawn far above the cell (mask-layer mode, magic-compat ON) passed.
+TEST_CASE("Capacitance heat map: the capture's check that the prisms lie on the drawn layers",
+          "[cap:hefesto-3d-visualization][req:Parasitic and field overlays]") {
+  const std::vector<hefesto::view3d::DrawHeight> heights{{0.0F, 0.0F}, {0.5F, 0.2F}, {1.0F, 0.4F}};
+  const auto prism = [](float bottom, float top) { return ov::ColoredPrism{0.0F, 0.0F, 1.0F, 1.0F, bottom, top, {}}; };
+  CHECK(prisms_within_layers(std::vector<ov::ColoredPrism>{prism(0.5F, 0.7F), prism(1.0F, 1.4F)}, heights));
+  CHECK(prisms_within_layers(std::vector<ov::ColoredPrism>{prism(0.3F, 1.6F)}, heights));  // within the slack
+  CHECK_FALSE(prisms_within_layers(std::vector<ov::ColoredPrism>{prism(100.0F, 140.0F)}, heights));
+  CHECK(prisms_within_layers({}, heights));
+  CHECK_FALSE(prisms_within_layers(std::vector<ov::ColoredPrism>{prism(0.5F, 0.7F)}, {}));
 }

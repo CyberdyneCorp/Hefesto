@@ -18,7 +18,10 @@
 // except em.ratio, which uses the fixed threshold bands of
 // reliability-visualization "2D heat map" (ratio <= r_warn neutral
 // `text_tertiary`, r_warn < ratio <= 1 `warning`, ratio > 1 `danger`; the
-// intensity ramp within a band is left to the 2D heat map's owner).
+// intensity ramp within a band is left to the 2D heat map's owner). Its
+// legend shows the same bands: the band color of the range's ends and a
+// hard step at r_warn and at 1.0 where they fall inside the range
+// (Legend::positions), so the legend at any value is ratio_color of it.
 //
 // Owner: OVERLAY (round 7).
 

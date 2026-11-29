@@ -8,9 +8,12 @@
 //
 // read_resistance reads `<cell>.res.ext` with extflat::read_res_overlay
 // (found where `<cell>.ext` is, tokenized as efReadLine does) under E2:
-// 1 GiB per file and 16 MiB per line (extflat's ReadLimits defaults) and
-// 2^22 records (a file with more fails the load with VIEW3D-OVERLAY-002,
-// as the decision table's E2 says; parse_resistance cuts instead). The
+// 256 MiB per file, 16 MiB per line (extflat's ReadLimits default), 2^22
+// records and 2^25 tokens (a file over a cap fails the load with
+// VIEW3D-OVERLAY-002, as the decision table's E2 says; parse_resistance
+// cuts instead). The record and token caps are checked on the file's text
+// before the reader tokenizes it, so a crafted file of short lines never
+// builds more records than the cap. The
 // records kept (capability
 // extresist-output "Overlay file grammar and order"):
 // - `scale <resistScale> <capScale> <unitsPerLambda>`;
@@ -37,6 +40,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <span>
 #include <string>
@@ -55,6 +59,17 @@ namespace hefesto::view3d::overlay {
 
 /// E2: records kept of one `.res.ext`.
 inline constexpr std::size_t kMaxResRecords = std::size_t{1} << 22;
+/// E2: tokens of one `.res.ext` (8 per record on average; an rnode has 7).
+inline constexpr std::uint64_t kMaxResTokens = std::uint64_t{1} << 25;
+/// E2: bytes of one `.res.ext` (about 64 bytes per record at the record cap).
+inline constexpr std::uint64_t kMaxResFileBytes = std::uint64_t{1} << 28;
+
+/// extflat's ReadLimits defaults with E2's file cap.
+[[nodiscard]] inline extflat::ReadLimits res_read_limits() noexcept {
+  extflat::ReadLimits limits;
+  limits.max_file_bytes = kMaxResFileBytes;
+  return limits;
+}
 
 struct ResNode {
   std::string name;
@@ -81,9 +96,10 @@ struct ResistanceNetwork {
 
 struct ResistanceOptions {
   bool magic_compat = true;
-  /// E2: the file and line caps (extflat's ReadLimits defaults).
-  extflat::ReadLimits limits{};
+  /// E2: the file cap (256 MiB) and line cap (extflat's default 16 MiB).
+  extflat::ReadLimits limits = res_read_limits();
   std::size_t max_records = kMaxResRecords;
+  std::uint64_t max_tokens = kMaxResTokens;
 };
 
 /// The network of the overlay's records (no file access; the fuzz entry

@@ -110,6 +110,7 @@ class View3dOverlayView {
   std::uint64_t generation_ = 0;
   std::optional<OverlayKey> requested_;  // the key of the latest submission
   LegendView legend_view_;
+  std::vector<view3d::DrawHeight> layer_heights_;  // of the last model (report's check)
 
   // The scene drawn and the renderer's copies (kept alive for DrawParams' spans).
   OverlayFrameData<render::ColoredPrism, render::OverlayEdge> frame_;

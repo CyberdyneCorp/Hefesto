@@ -93,7 +93,10 @@ double position(double value, double min, double max) noexcept {
   if (!(max > min)) {
     return 0.5;
   }
-  return std::clamp((value - min) / (max - min), 0.0, 1.0);
+  // Halved so that a range wider than the largest double (max - min
+  // overflowing to infinity) still gives a finite position.
+  const double t = (value / 2.0 - min / 2.0) / (max / 2.0 - min / 2.0);
+  return std::isfinite(t) ? std::clamp(t, 0.0, 1.0) : 0.5;
 }
 
 }  // namespace

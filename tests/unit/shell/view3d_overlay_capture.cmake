@@ -54,6 +54,15 @@ function(run_app input capture out_var)
   set(${out_var} "${_out}" PARENT_SCOPE)
 endfunction()
 
+# Regression (round 7 review): in mask-layer mode with magic-compat ON the
+# prisms were drawn about 200x above the cell, off screen, and the count
+# alone passed. The app reports whether they lie on the drawn layers.
+function(check_heights out)
+  if(NOT out MATCHES "hefesto: view3d overlay prisms within the drawn layers' heights")
+    message(FATAL_ERROR "the heat map's prisms are not within the drawn layers' heights")
+  endif()
+endfunction()
+
 execute_process(COMMAND "${APP}" -T "${_tech}" --width 1280 --height 800 --no-vsync --run "${_extract}"
                         --capture "${WORK}/extract.ppm" --capture-frames 30
                 WORKING_DIRECTORY "${WORK}" OUTPUT_VARIABLE _xout ERROR_VARIABLE _xerr RESULT_VARIABLE _xrc
@@ -79,6 +88,7 @@ foreach(_n RANGE 1 4)
   string(APPEND _downs "key Down; ")
   run_app("wait 4000; down ${_x},${_y}; up ${_x},${_y}; wait 600; ${_downs}key Return; wait 6000" "${OUT}" _run)
   if(_run MATCHES "hefesto: view3d overlay shown Capacitance heat map, [1-9][0-9]* prisms")
+    check_heights("${_run}")
     message("view3d overlay capture: Capacitance heat map after ${_n} Down")
     return()
   endif()
@@ -91,6 +101,7 @@ foreach(_row 20 24 28 32 36)
   run_app("wait 4000; down ${_x},${_y}; up ${_x},${_y}; wait 600; down ${_ix},${_iy}; up ${_ix},${_iy}; wait 6000"
           "${OUT}" _run)
   if(_run MATCHES "hefesto: view3d overlay shown Capacitance heat map, [1-9][0-9]* prisms")
+    check_heights("${_run}")
     message("view3d overlay capture: Capacitance heat map after a click at row height ${_row}")
     return()
   endif()

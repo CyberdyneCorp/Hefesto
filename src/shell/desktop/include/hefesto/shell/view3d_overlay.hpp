@@ -50,6 +50,7 @@
 #include "hefesto/view3d/overlay/field.hpp"
 #include "hefesto/view3d/overlay/legend.hpp"
 #include "hefesto/view3d/overlay/scene.hpp"
+#include "hefesto/view3d/stack/layer_stack.hpp"
 
 namespace hefesto::shell {
 
@@ -195,11 +196,14 @@ struct LegendView {
 };
 
 /// The legend panel of the dataset's legend (view3d::overlay::make_legend):
-/// its stops spread evenly from 0 to 1, its ticks placed by value in
+/// its stops at the legend's positions (Legend::positions: em.ratio's hard
+/// band steps), else spread evenly from 0 to 1, its ticks placed by value in
 /// [min, max] (ticks outside the range dropped; a single value puts them at
 /// 0), the range text with the unit in the legend's number format
-/// (view3d::overlay::format_with_unit), and `extra_notice` (the scene's
-/// notice, when the legend's own does not say it) after the legend's notice.
+/// (view3d::overlay::format_with_unit; empty, and no range in the
+/// accessible name, when the legend has no ticks: no data or a range that
+/// is not finite), and `extra_notice` (the scene's notice, when the
+/// legend's own does not say it) after the legend's notice.
 [[nodiscard]] LegendView legend_view(const view3d::overlay::Legend& legend, const std::string& extra_notice = {});
 /// The ramp's colour at `t` (0..1), linear between the sorted stops of a
 /// legend_view (the painted ramp is drawn as slices of it); black without stops.
@@ -245,6 +249,26 @@ inline constexpr float kEdgeLabelGap = 2.0F;
 /// at most kMaxEdgeLabels. A label behind the camera is never kept.
 [[nodiscard]] std::vector<std::size_t> place_edge_labels(std::span<const EdgeLabelCandidate> candidates,
                                                          const LabelArea& area);
+/// The edges measured and projected for labels per frame (E7: the work per
+/// repaint is bounded, not only the labels placed).
+inline constexpr std::size_t kMaxEdgeLabelCandidates = 4 * kMaxEdgeLabels;
+/// The `keep` values of largest |value| (indices into `values`, a NaN or
+/// infinite value as 0), in place_edge_labels' order: decreasing |value|,
+/// ties lower index first. Linear in values.size() plus keep log keep.
+[[nodiscard]] std::vector<std::size_t> label_candidates(std::span<const double> values,
+                                                        std::size_t keep = kMaxEdgeLabelCandidates);
+/// Whether every prism lies within the drawn layers' heights (`heights`:
+/// MeshModel::layer_heights; the lowest h to the highest h + t of the
+/// layers with a height or thickness), widened by `slack` times that range
+/// on both sides: the scripted capture's check that the heat map is drawn
+/// on the layers, not above them. True without prisms; false without a
+/// layer height.
+[[nodiscard]] bool prisms_within_layers(std::span<const view3d::overlay::ColoredPrism> prisms,
+                                        std::span<const view3d::DrawHeight> heights, float slack = 0.25F) noexcept;
+/// Whether the resistance network's value labels are drawn: it is the
+/// overlay shown, its scene is `current`, and the opacity is above 0 %
+/// (at 0 % no edge is drawn, so neither is a label).
+[[nodiscard]] bool edge_labels_drawn(OverlayKind shown, bool current, const OverlayControls& controls) noexcept;
 
 // --- loading ---------------------------------------------------------------------
 

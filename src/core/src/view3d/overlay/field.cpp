@@ -6,6 +6,8 @@
 //
 // Owner: OVERLAY (round 7).
 
+#include <algorithm>
+#include <array>
 #include <cmath>
 #include <string>
 
@@ -76,6 +78,38 @@ Rgb ratio_color(double ratio, double warn_ratio) noexcept {
   return Rgb{0x8A, 0x91, 0x9D};  // text_tertiary: neutral
 }
 
+namespace {
+
+/// em.ratio's legend: the colors of ratio_color over the legend's range,
+/// a hard step at each threshold (r_warn, 1.0) inside it, so the legend
+/// shows the colors the prisms are drawn with and no ramp between bands.
+void set_band_stops(Legend& legend, double warn_ratio) {
+  const double lo = std::min(legend.min, legend.max);
+  const double hi = std::max(legend.min, legend.max);
+  if (!std::isfinite(lo) || !std::isfinite(hi)) {
+    return;
+  }
+  legend.stops.clear();
+  legend.positions.clear();
+  const auto push = [&legend](double at, Rgb rgb) {
+    legend.stops.push_back(rgb);
+    legend.positions.push_back(at);
+  };
+  push(0.0, ratio_color(lo, warn_ratio));
+  std::array<double, 2> edges{warn_ratio, 1.0};
+  std::sort(edges.begin(), edges.end());
+  for (const double edge : edges) {
+    if (std::isfinite(edge) && edge >= lo && edge < hi) {
+      const double at = std::clamp((edge / 2.0 - lo / 2.0) / (hi / 2.0 - lo / 2.0), 0.0, 1.0);
+      push(at, ratio_color(edge, warn_ratio));  // a ratio at the threshold is in the lower band
+      push(at, ratio_color(std::nextafter(edge, hi), warn_ratio));
+    }
+  }
+  push(1.0, ratio_color(hi, warn_ratio));
+}
+
+}  // namespace
+
 Dataset field_dataset(const FieldSet& set, std::size_t max_values) {
   Dataset ds;
   ds.name = std::string{quantity_name(set.quantity)};
@@ -111,8 +145,8 @@ OverlayScene field_scene(const MeshModel& mesh, const editor::EditorState& edito
   }
   geometry.take_into(scene);
   if (ratio) {
-    const ColorMap bands{"em.ratio", {ratio_color(0.0, 1.0), ratio_color(1.0, 0.0), ratio_color(2.0, 0.0)}};
-    scene.legend = make_legend(ds, bands, detail::kDefaultTicks);
+    scene.legend = make_legend(ds, map, detail::kDefaultTicks);
+    set_band_stops(scene.legend, set.warn_ratio);
     add_notice(scene, "Thresholds: r_warn " + format_value(set.warn_ratio) + " and 1.0.");
   } else {
     scene.legend = make_legend(ds, map, detail::kDefaultTicks);

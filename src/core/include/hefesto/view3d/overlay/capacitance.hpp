@@ -25,7 +25,9 @@
 // from the `.ext` data"), on heat_map() with the legend in fF.
 // coupling_scene draws one marker edge per coupling capacitor whose |C| is
 // at least the threshold (fF), from one net's node position to the
-// other's, colored by |C| on heat_map(); none below the threshold.
+// other's, colored by |C| on heat_map() over the range of |C| (the
+// legend's min and max); none below the threshold. The marker's value and
+// label keep the signed C.
 //
 // Both magic-compat modes give the same scene (native); the setting only
 // reaches the `.ext` reader and the `connect` searches.

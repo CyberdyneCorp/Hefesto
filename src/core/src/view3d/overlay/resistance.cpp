@@ -18,6 +18,7 @@
 #include "hefesto/editor/editor_state.hpp"
 #include "hefesto/view3d/overlay/resistance.hpp"
 #include "view3d/overlay/internal.hpp"
+#include "view3d/overlay/record_gate.hpp"
 
 namespace hefesto::view3d::overlay {
 
@@ -152,7 +153,14 @@ diag::Outcome<ResistanceNetwork> read_resistance(cell::LookupContext& ctx, std::
   extflat::ReadOptions read;
   read.magic_compat = options.magic_compat;
   read.limits = options.limits;
-  auto records = extflat::read_res_overlay(ctx, cell, read);
+  // E2's record and token caps are checked on the text, before the reader
+  // tokenizes it (record_gate.hpp).
+  detail::RecordGate gate(ctx.fs, detail::RecordBounds{options.max_records, options.max_tokens});
+  cell::LookupContext gated{gate, ctx.paths, ctx.vars, ctx.sink};
+  auto records = extflat::read_res_overlay(gated, cell, read);
+  if (gate.refused()) {
+    return no_res_data(cell, *gate.refused());
+  }
   if (!records.ok()) {
     return no_res_data(cell, records.error().text);
   }

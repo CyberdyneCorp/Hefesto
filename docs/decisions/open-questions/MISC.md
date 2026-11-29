@@ -754,6 +754,7 @@ Resource limits of the phase-3 overlays (hefesto-3d-visualization "Parasitic and
 - **E2: `.res.ext` (extresist output) read for overlays.**
   - Status: approved 2026-11-28 (standing crafted-input rule of 2026-11-25).
   - Resolution: in both modes — at most 1 GiB per file, 16 MiB per line and 2^22 (4,194,304) records; a cap reached fails the overlay load with a notice and the 3D view keeps drawing.
+  - Amendment 2026-11-29 (round-7 review fix, same standing rule, recommended values): the file cap is 256 MiB, and the records and tokens (at most 2^25, 33,554,432) are counted on the file's text before extflat tokenizes it, since the reader keeps every record in memory and a 1 GiB file of short lines took tens of GB before the record count could be checked. A proper record cap in `extflat::ReadLimits` is an open item for EXTFLAT once M7 PR #143 has merged.
 - **E3: values per overlay dataset.**
   - Status: approved 2026-11-28 (standing crafted-input rule of 2026-11-25).
   - Resolution: in both modes — a dataset holds at most 2^22 (4,194,304) values; further values are dropped with a notice.
@@ -769,6 +770,7 @@ Resource limits of the phase-3 overlays (hefesto-3d-visualization "Parasitic and
 - **E7: edge value labels per frame (round 7 SHELL).**
   - Status: approved 2026-11-28 (standing crafted-input rule of 2026-11-25).
   - Resolution: in both modes — at most 256 resistance-network value labels are placed per frame (`kMaxEdgeLabels`), largest |value| first; every edge is still drawn.
+  - Amendment 2026-11-29 (round-7 review fix, same standing rule, recommended value): only the 1,024 edges of largest |value| (`kMaxEdgeLabelCandidates`) are measured and projected per repaint, so the per-frame work is bounded too; no label is drawn at 0 % opacity.
 
 ## Scope
 

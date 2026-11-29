@@ -206,6 +206,7 @@ void View3dOverlayView::update(const view3d::WindowState* window, const view3d::
     requested_.reset();
     return;
   }
+  layer_heights_ = model->layer_heights;
   const OverlayKey key = overlay_key(shown, window->cell, files_, window->mode == view3d::Mode::mask_layer,
                                      model->build_id, magic_compat, controls_.threshold_ff);
   if (requested_ && *requested_ == key) return;
@@ -317,15 +318,20 @@ void View3dOverlayView::paint_labels(ui::Painter& p, const view3d::ViewState& vi
                                      std::pair<int, int> pixels, float scale, const LabelArea& area) {
   const view3d::overlay::OverlayScene* drawn = frame_.scene();
   const std::vector<std::size_t>& shown_edges = frame_.shown_edges();
-  if (shown_ != OverlayKind::resistance_network || !frame_.current(shown_) || shown_edges.empty()) return;
+  if (!edge_labels_drawn(shown_, frame_.current(shown_), controls_) || shown_edges.empty()) return;
   const ThemeTokens& t = ctx_.tokens();
   const view3d::overlay::OverlayScene& scene = *drawn;
   const std::array<double, 2> origin = frame_.origin();
+  // Only the edges of largest |value| are measured and projected (E7).
+  std::vector<double> values;
+  values.reserve(shown_edges.size());
+  for (const std::size_t i : shown_edges) values.push_back(scene.edges[i].value);
+  const std::vector<std::size_t> picked = label_candidates(values);
   std::vector<EdgeLabelCandidate> candidates;
-  candidates.reserve(shown_edges.size());
+  candidates.reserve(picked.size());
   const float th = p.line_height(TextRole::mono_small) + 4.0F;
-  for (const std::size_t i : shown_edges) {
-    const view3d::overlay::OverlayEdge& e = scene.edges[i];
+  for (const std::size_t k : picked) {
+    const view3d::overlay::OverlayEdge& e = scene.edges[shown_edges[k]];
     EdgeLabelCandidate c;
     c.width = p.text_width(TextRole::mono_small, e.label) + 8.0F;
     c.height = th;
@@ -339,7 +345,7 @@ void View3dOverlayView::paint_labels(ui::Painter& p, const view3d::ViewState& vi
   }
   for (const std::size_t k : place_edge_labels(candidates, area)) {
     const EdgeLabelCandidate& c = candidates[k];
-    const std::string& label = scene.edges[shown_edges[k]].label;
+    const std::string& label = scene.edges[shown_edges[picked[k]]].label;
     const float x = (*c.anchor)[0] - c.width / 2.0F;
     const float y = (*c.anchor)[1] - c.height / 2.0F;
     p.fill(x, y, c.width, c.height, 4.0F, alpha_of(t.surface0, 0.85F));
@@ -362,6 +368,10 @@ void View3dOverlayView::report() const {
   std::printf("hefesto: view3d overlay shown %s, %zu prisms, %zu edges; %s\n",
               std::string{view3d::overlay::overlay_label(shown_)}.c_str(), prisms, edges,
               legend_view_.accessible_name.c_str());
+  if (scene != nullptr && prisms > 0) {
+    std::printf("hefesto: view3d overlay prisms %s the drawn layers' heights\n",
+                prisms_within_layers(scene->prisms, layer_heights_) ? "within" : "outside");
+  }
   std::fflush(stdout);
 }
 

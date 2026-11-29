@@ -203,6 +203,8 @@ How this plan runs:
 
 Round 7 (DECIDE): limits E1-E5 and the scenarios recorded; phase-3 start note in the decision table. Integration: E6-E7 (renderer instances, edge labels) and the proposed Q-MISC-94 / Q-MISC-95 recorded.
 
+Round 7 review fix pass (2026-11-29, PR #145): overlay heights in mask-layer mode with magic-compat ON converted to µm (one regression test per mode), E2's record and token caps checked before the `.res.ext` is tokenized (file cap 256 MiB), the seed at `INT32_MAX`, finite colour positions and ticks over huge ranges, the em.ratio band legend, coupling colours by |C|, the per-repaint label work bounded (E7 amended), no labels at 0 % opacity, no range text without data, and the capture's check that the prisms lie on the drawn layers; design.md "Round 7 review fixes".
+
 ## 16. Round 4: desktop 3D look (P1 follow-up)
 
 The desktop 3D tab follows the approved board (`docs/design/mockups/View3D.dc.html`, `docs/images/ui/view3d.png`) in both magic-compat modes (Q-MISC-84, Q-MISC-85, approved 2026-11-24; design "Round 4 decisions"). Tests carry `[cap:view-3d][req:Viewing transform and shading]` or `[cap:hefesto-3d-visualization][req:Interactive 3D inspection]` and name the spec scenario they cover. RENDER works on `m10-3d-round4-render`, SHELL on `m10-3d-round4-shell`; neither edits `view3d/client` routing or the shell's N1 code (round-3 fix pass).

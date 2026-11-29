@@ -64,6 +64,19 @@ std::optional<tech::TileType> node_type(const editor::EditorState& editor, const
   return editor.technology ? layer_type(*editor.technology, node.layer) : std::nullopt;
 }
 
+/// The legend range of the couplings: that of |C| (a coupling capacitance
+/// may be negative; the markers are colored by |C|).
+void fit_magnitude_range(Dataset& ds) {
+  Dataset magnitudes;
+  magnitudes.values.reserve(ds.values.size());
+  for (const Value& v : ds.values) {
+    magnitudes.values.push_back(Value{std::string{}, std::abs(v.value)});
+  }
+  fit_range(magnitudes);
+  ds.min = magnitudes.min;
+  ds.max = magnitudes.max;
+}
+
 }  // namespace
 
 diag::Outcome<CapacitanceData> read_capacitance(cell::LookupContext& ctx, std::string_view cell,
@@ -172,7 +185,7 @@ OverlayScene coupling_scene(const MeshModel& mesh, const editor::EditorState& ed
       kept.push_back(&c);
     }
   }
-  fit_range(ds);
+  fit_magnitude_range(ds);
   const ColorMap map = heat_map();
   const NetGeometry geometry(mesh, editor, window, options);
   const auto index = node_index(data);
@@ -191,8 +204,8 @@ OverlayScene coupling_scene(const MeshModel& mesh, const editor::EditorState& ed
     const CapNode& na = data.nodes[a->second];
     const CapNode& nb = data.nodes[b->second];
     detail::push_edge(scene, geometry.point(na.location, node_type(editor, na)),
-                      geometry.point(nb.location, node_type(editor, nb)), color_of(map, ds.values[v].value, ds.min, ds.max),
-                      ds.values[v].value, ds.unit, v);
+                      geometry.point(nb.location, node_type(editor, nb)),
+                      color_of(map, std::abs(ds.values[v].value), ds.min, ds.max), ds.values[v].value, ds.unit, v);
   }
   scene.legend = make_legend(ds, map, detail::kDefaultTicks);
   if (hidden > 0) {
