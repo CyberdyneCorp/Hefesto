@@ -21,6 +21,7 @@
 #include "hefesto/schem/edit/hier_path.hpp"
 #include "hefesto/schem/edit/wires.hpp"
 #include "hefesto/schem/file/properties.hpp"
+#include "sanitizers.hpp"
 
 namespace schem = hefesto::schem;
 using hefesto::test::active;
@@ -709,6 +710,7 @@ TEST_CASE("symbol pins reports the read warnings of the schematic", kLabels) {
 // searched the moved points linearly per wire end, both quadratic. 100,000
 // wires now take well under the bound even in a debug build.
 TEST_CASE("deleting and stretching many objects is not quadratic", kMove) {
+  HEFESTO_SKIP_UNDER_TSAN();
   constexpr int kWireCount = 100'000;
   SchemSession s;
   new_schematic(s);

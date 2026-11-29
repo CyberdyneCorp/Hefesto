@@ -676,6 +676,10 @@ void MainWindow::on_frame() {
     const std::string line = std::move(pending_run_);
     pending_run_.clear();
     run_line(line);
+    if (input_pending()) {  // scripted captures read what the --run line left
+      std::printf("hefesto: run status %s\n", message_.c_str());
+      std::fflush(stdout);
+    }
   } else if (!pending_run_.empty()) {
     window_.request_redraw();
   }
@@ -764,7 +768,19 @@ void MainWindow::play_pending_input() {
       std::printf("hefesto: schematic state %s\n", schematic_view_->state_line().c_str());
       std::fflush(stdout);
     }
+    if (keys_sheet_open() && key_sheet_) {  // M8 round 9: the sheet's table and list (CI capture)
+      const ui::Rect list = key_list_->rect();
+      std::printf("hefesto: key sheet %s, list %.0f x %.0f\n", key_sheet_->table().c_str(), static_cast<double>(list.width),
+                  static_cast<double>(list.height));
+      std::fflush(stdout);
+    }
     report_extract_button();  // M7: the Extract button's state and place (CI capture)
+    if (view3d_->window_open()) {
+      view3d_->report_overlay();  // M10: the 3D overlay controls (CI capture)
+    } else {
+      std::printf("hefesto: view3d window not open; status %s\n", message_.c_str());
+      std::fflush(stdout);
+    }
   }
   // Keep frames coming through the waits (a hold's timer, a popover's frame).
   window_.request_redraw();

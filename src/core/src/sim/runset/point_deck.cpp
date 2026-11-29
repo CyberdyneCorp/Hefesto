@@ -9,6 +9,8 @@
 
 #include <algorithm>
 #include <cctype>
+#include <string>
+#include <utility>
 
 #include "hefesto/sim/deck/spice_text.hpp"
 #include "sim/runset/words.hpp"
@@ -306,11 +308,17 @@ diag::Status apply_monte_carlo(std::vector<std::string>& lines, const PointChang
   if (!c.monte_carlo) {
     return diag::Done{};
   }
+  // The first line is the title, never a statement: blank it so a title that
+  // reads like `.option seed=` is neither removed nor refused (an empty deck
+  // would leave nowhere to insert the Monte Carlo lines), keeping the line
+  // numbers of the warnings.
+  std::string title = std::exchange(lines[0], std::string{});
   auto stripped = strip_seed_settings(lines, warnings);
   if (!stripped.ok()) {
     return stripped.error();
   }
   lines = std::move(stripped.value());
+  lines[0] = std::move(title);
   std::vector<std::string> top;
   std::vector<std::string> mismatch;
   if (!c.nominal) {

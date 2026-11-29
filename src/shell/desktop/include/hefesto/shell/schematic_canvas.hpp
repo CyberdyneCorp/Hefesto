@@ -192,6 +192,39 @@ inline constexpr double kDefaultTextScale = 0.4;
 inline constexpr double kMinTextPx = 4.0;   // smaller texts are not drawn
 inline constexpr double kMaxTextPx = 96.0;  // larger ones are capped
 
+/// The selection mark of the canvas (M8 round 9, board Schematic.dc.html):
+/// which instances and wires of the scene are selected, drawn in white, and
+/// the dashed boxes around them (an instance's graphics box, a wire's
+/// segment box), each grown by kSelectionPad schematic units.
+struct SelectionMarks {
+  std::vector<bool> instances;  // per scene instance
+  std::vector<bool> wires;      // per document wire
+  std::vector<SceneBox> boxes;
+};
+inline constexpr double kSelectionPad = 4.0;
+/// The marks of the instances named in `instances` and the wires at the
+/// indices in `wires` (CanvasSelection, read from `schematic selection`);
+/// `wire_count` is the document's wire count (indices past it are ignored).
+[[nodiscard]] SelectionMarks selection_marks(const SchematicScene& scene, const std::set<std::string>& instances,
+                                             const std::set<std::size_t>& wires, std::size_t wire_count);
+
+/// The width of one character, as a share of the text height, for the
+/// text's box (Inter's average advance is about 0.55 em; a little wider so
+/// the box holds the text).
+inline constexpr double kTextAdvance = 0.6;
+
+/// Half the side of the box drawn for a missing (or still resolving)
+/// symbol, in schematic units (M8 round 9: the placeholder was not drawn).
+inline constexpr double kPlaceholderHalf = 20.0;
+
+/// The box a canvas text covers in schematic units: from its origin (the
+/// top-left corner, as drawn: rotation is not drawn), kTextAdvance x height
+/// per character of the longest line, one height per line. The scene's box
+/// takes it in, so the fit shows whole texts (M8 round 9: the fit took only
+/// text origins, which cut a long value off at the canvas edge); an
+/// instance's pick box does not.
+[[nodiscard]] SceneBox scene_text_box(const SceneText& text) noexcept;
+
 /// The pixel size of a text of y scale `scale` at `zoom` (pixels per
 /// schematic unit), at most kMaxTextPx; nullopt below kMinTextPx (not drawn).
 [[nodiscard]] std::optional<double> scene_text_px(double scale, double zoom) noexcept;

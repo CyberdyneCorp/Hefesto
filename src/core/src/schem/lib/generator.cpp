@@ -40,7 +40,10 @@ std::string_view trim_trailing_blanks(std::string_view text) noexcept {
   return text;
 }
 
-// `puts ?-nonewline? ?channel? string`, writing to stdout into `out`.
+// `puts ?-nonewline? ?channel? string`: stdout into the symbol text, stderr
+// into the standard error text ("Symbol generators", paragraph "Standard
+// error"); both count toward the one output bound. Other channels print
+// nothing.
 class PutsCapture {
  public:
   explicit PutsCapture(std::size_t max_output) : max_output_(max_output) {}
@@ -54,23 +57,27 @@ class PutsCapture {
       return cmd::CommandResult::failure(
           diag::make("SCHEM-LIB-012", "wrong # args: should be \"puts ?-nonewline? ?channelId? string\""));
     }
-    if (count == 2 && args[first] != "stdout") return cmd::CommandResult::success();
+    const bool to_stderr = count == 2 && args[first] == "stderr";
+    if (count == 2 && !to_stderr && args[first] != "stdout") return cmd::CommandResult::success();
     const std::string& text = args.back();
-    if (text.size() + (newline ? 1 : 0) > max_output_ - out_.size()) {
+    if (text.size() + (newline ? 1 : 0) > max_output_ - out_.size() - err_.size()) {
       too_long_ = true;
       return cmd::CommandResult::failure(diag::make("SCHEM-LIB-012", "generator output too long"));
     }
-    out_ += text;
-    if (newline) out_ += '\n';
+    std::string& into = to_stderr ? err_ : out_;
+    into += text;
+    if (newline) into += '\n';
     return cmd::CommandResult::success();
   }
 
   [[nodiscard]] bool too_long() const noexcept { return too_long_; }
   [[nodiscard]] std::string take() { return std::move(out_); }
+  [[nodiscard]] std::string take_stderr() { return std::move(err_); }
 
  private:
   std::size_t max_output_;
   std::string out_;
+  std::string err_;
   bool too_long_ = false;
 };
 
@@ -187,8 +194,9 @@ GeneratorOutput run_tcl_generator(platform::FileSystem& fs, const GeneratorInput
   interp->define_command("::puts", std::ref(puts));
   set_arguments(*interp, input);
   const cmd::CommandResult result = interp->evaluate(script.value());
-  GeneratorOutput output = result.ok() && !puts.too_long() ? GeneratorOutput{puts.take(), {}}
+  GeneratorOutput output = result.ok() && !puts.too_long() ? GeneratorOutput{puts.take(), {}, {}}
                                                            : failed(input, failure_reason(result, puts, input));
+  output.standard_error = puts.take_stderr();  // also of a failed run, as written up to the failure
   // Every denial is reported, also one the generator caught (security
   // review, task 12.1: they were dropped with the result).
   std::copy_if(result.diagnostics.begin(), result.diagnostics.end(), std::back_inserter(output.diagnostics),
