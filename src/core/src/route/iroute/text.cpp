@@ -55,12 +55,6 @@ int match_entry(std::string_view word, std::string_view entry) noexcept {
 constexpr std::array<std::string_view, 8> kBoolNames = {"yes", "no", "true", "false", "1", "0", "on", "off"};
 constexpr std::array<bool, 8> kBoolValues = {true, false, true, false, true, false, true, false};
 
-std::string format(const char* spec, std::int64_t value) {
-  std::array<char, 48> text{};
-  (void)std::snprintf(text.data(), text.size(), spec, static_cast<long long>(value));
-  return text.data();
-}
-
 }  // namespace
 
 int lookup(std::string_view word, std::span<const std::string_view> table) noexcept {
@@ -119,7 +113,9 @@ bool str_is_numeric(std::string_view word) {
 }
 
 std::string int8(std::int64_t value) {
-  return format("%8lld ", value);
+  std::array<char, 48> text{};
+  (void)std::snprintf(text.data(), text.size(), "%8lld ", static_cast<long long>(value));
+  return text.data();
 }
 
 std::string bool8(bool value) {
