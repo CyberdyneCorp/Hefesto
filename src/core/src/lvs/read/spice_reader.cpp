@@ -587,7 +587,8 @@ diag::Status SpiceReader::include(FileState& file, const Tokens& tokens) {
   }
   auto bytes = options_.files->read(path.value());
   if (!bytes) {
-    warn(file, codes::kIncludeUnreadable, "Cannot open include file '" + path.value() + "'.");
+    // R3-7 k (approved 2026-11-28): netgen's text; reading continues.
+    warn(file, codes::kIncludeUnreadable, "Error in SPICE file include: No file " + path.value());
     return diag::Done{};
   }
   const std::uint64_t byte_limit = kIncludeBytesPerLogicalLine * options_.limits.logical_line;

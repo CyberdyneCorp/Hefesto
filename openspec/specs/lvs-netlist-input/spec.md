@@ -214,6 +214,11 @@ Compatibility: exact
 - **WHEN** `.subckt res2 a b PARAMS: w=1 l=2` is read
 - **THEN** `res2` SHALL have ports `a`, `b`, and string properties of interest `w` (default `1`) and `l` (default `2`)
 
+#### Scenario: Stray .ENDS before any definition
+- **GIVEN** a SPICE file whose first card is `.ends`
+- **WHEN** it is read, with `netgen-compat` ON or OFF
+- **THEN** `.ENDS occurred outside of a subcircuit!` SHALL be printed and reading SHALL continue; the read SHALL NOT crash (netgen 1.5.327 exits with signal 11 on this input; crash fixes apply in both modes, R3-9)
+
 #### Scenario: Redefinition
 - **GIVEN** `.subckt buf a y` … `.ends` appears twice in one file
 - **WHEN** the file is read
@@ -224,15 +229,15 @@ Each element card SHALL create an instance whose instance name is `<model>:<name
 
 | Card | Terminals read | Model cell ports | Class | Properties of interest (type, tolerance, default) |
 |---|---|---|---|---|
-| `M` | d g s b, then model | drain gate source bulk | fet (4 pins) | `L` double 0.01 0; `W` double 0.01 0; `M` integer 0 1 |
+| `M` | d g s b, then model | drain gate source bulk | fet (4 pins) | `W` double 0.01 0; `L` double 0.01 0; `M` integer 0 1 (in this order, R3-10 g) |
 | `Q` | c b e, then model | collector base emitter | bjt | `M` integer 0 1 |
 | `D` | a k, then model | anode cathode | diode | `M` integer 0 1 |
 | `C` | top bottom [value] [model] | top bottom | capacitor | `value` value-type 0.01 0; `M` integer 0 1 |
 | `R` | end_a end_b [value] [model] | end_a end_b | resistor | `value` value-type 0.01 0; `M` integer 0 1 |
 | `L` | end_a end_b [value] [model] | end_a end_b | inductor | `M` integer 0 1 |
 | `T` | n1 n2 n3 n4 [model] | node1 node2 node3 node4 | transmission line | `M` integer 0 1 |
-| `V` / `I` | pos neg [value] [model] | pos neg | voltage / current source | `M` integer 0 1 |
-| `E` | pos neg ctrlp ctrln [value] [model] | pos neg ctrlp ctrln | module | `M` integer 0 1 |
+| `V` / `I` | pos neg [value] | pos neg | voltage / current source | `M` integer 0 1 |
+| `E` | pos neg ctrlp ctrln [value] | pos neg ctrlp ctrln | module | `M` integer 0 1 |
 
 **Instance properties.** Every later token of the form `key=value` SHALL be stored in the instance's property record as an unconverted string.
 
@@ -240,9 +245,10 @@ Each element card SHALL create an instance whose instance name is `<model>:<name
 
 **Models.**
 - A non-`=` token after the value SHALL be the model name. A CDL token `$[name]` SHALL also set the model.
-- A `C` card with no model SHALL use the built-in primitive capacitor `c`. An `R` card with no model SHALL use the built-in primitive resistor `r` (ports end_a end_b, `value` double tolerance 0.01).
-- An `L` card with no model SHALL use the model cell `l`, and a `T` card with no model the model cell `t` (the card letter in lower case), with the ports, class and properties of the table. The model of `V`, `I` and `E` cards and the `<kind>` word of the wrong-port-count message are not yet specified (`docs/decisions/m9-decision-table.md` R3-7).
-- An existing model cell with the wrong port count SHALL produce `Device "<model>" has wrong number of ports for a <kind>.` and the card SHALL be skipped as `Badly formed line in input.`
+- A `C` card with no model SHALL use the built-in primitive capacitor `c`, and an `R` card with no model the built-in primitive resistor `r` (ports end_a end_b for `r`, top bottom for `c`). Each SHALL have exactly one property of interest, `value` (double, tolerance 0.01), and no `M`: `property {r 0}` and `property {c 0}` return `{value double 0.01}` (NG-READ-06, NG-SET-05; R3-10 g).
+- An `L` card with no model SHALL use the model cell `l`, and a `T` card with no model the model cell `t` (the card letter in lower case), with the ports, class and properties of the table.
+- `V`, `I` and `E` cards SHALL always use the model cells `vsrc`, `isrc` and `vcvs`, with the ports, class and properties of the table. A model token on these cards SHALL be ignored (R3-7 i).
+- An existing model cell with the wrong port count SHALL produce, on stderr, `Device "<model>" has wrong number of ports for a <kind>.` followed by `Badly formed line in input.`, and the card SHALL be skipped. `<kind>` SHALL be a fixed word per card (R3-7 j): `MOSFET` (`M`), `BJT` (`Q`), `capacitor` (`C`), `resistor` (`R`), `diode` (`D`), `transmission line` (`T`), `voltage source` (`V`), `current source` (`I`), `controlled voltage source` (`E`); for `L` the text SHALL read `for an inductor.` netgen supplies `<model>` only for `R` and `V` cards and prints undefined text in its place for the others; Hefesto SHALL print the model name for every card, in both `netgen-compat` modes.
 
 **`.MODEL` cards.** `.MODEL name type` SHALL reclassify an existing model cell when the type (case-insensitive) is one of these:
 
@@ -275,6 +281,23 @@ Compatibility: exact
 - **WHEN** `L1 a b 1n` is the first `L` card of a file
 - **THEN** model cell `l` SHALL be created with class inductor and ports end_a end_b, and the instance SHALL be named `l:1`
 
+#### Scenario: Source cards use fixed models
+- **WHEN** `V1 a b 1`, `I1 a b 1m` and `E1 a b c d 2` are read, and then `V2 a b 1 mysrc`
+- **THEN** the classes `vsrc`, `isrc` and `vcvs` SHALL each hold one instance from the first three cards (NG-READ-06), and `V2` SHALL be an instance of `vsrc`, with `mysrc` ignored
+
+#### Scenario: Wrong port count for an inductor model
+- **GIVEN** model cell `lx` already exists with three ports
+- **WHEN** `L1 a b lx` is read
+- **THEN** stderr SHALL show `Device "lx" has wrong number of ports for an inductor.` and `Badly formed line in input.`, and no instance SHALL be created
+
+#### Scenario: Primitive resistor and capacitor property lists
+- **WHEN** a file with `R1 a b 1k` and `C1 a b 10pF` is read and `property {r 0}` and `property {c 0}` are evaluated
+- **THEN** each SHALL return `{value double 0.01}`
+
+#### Scenario: MOSFET model property order
+- **WHEN** `M1 Y A VSS VSS nmos W=1u L=0.15u` is the first use of `nmos` in file 1 and `property {1 nmos}` is evaluated
+- **THEN** the result SHALL be `{W double 0.01} {L double 0.01} {M integer 0}` (NG-SET-03)
+
 ### Requirement: SPICE subcircuit calls and placeholders
 An `X` card SHALL be read as `X<name> n1 … nk cell [key=value …]`. The parsing rules are:
 - A token `/`, or a leading `/` on the cell token, SHALL be ignored (CDL syntax).
@@ -295,6 +318,9 @@ An `X` card SHALL be read as `X<name> n1 … nk cell [key=value …]`. The parsi
 - marked as a placeholder (Requirement "Netlist database model")
 - ports named `1` … `k` (or one proxy port if k = 0)
 - property of interest `M` (integer, tolerance 0, default 1)
+- one property of interest per `key=value` parameter of a call that the cell does not already define, added when the call is read: type string, tolerance 0, no default (R3-10 g). So a placeholder created by `XM1 d g s b nfet w=1 l=0.15` has the properties of interest `M`, `w` and `l`, and a setup file's `property` commands on `w` and `l` find them (NG-PDK-01).
+
+`model` SHALL report a placeholder's class as `subcircuit` (capability `lvs-setup-file`, Requirement "model command"; NG-SET-11).
 
 **Connection count.** A connection count different from the port count SHALL print `Parameter list mismatch in <inst>: ` followed by `Too many parameters in call!` or `Not enough parameters in call!`, and count as a warning of the file. The instance SHALL still be created: connections past the last port SHALL be ignored, and ports past the last connection SHALL be connected to no net.
 
@@ -306,6 +332,11 @@ Compatibility: exact
 - **GIVEN** the layout netlist calls `XM1 d g s b sky130_fd_pr__nfet_01v8 w=1 l=0.15` and has no `.subckt` for it
 - **WHEN** the file is read
 - **THEN** `sky130_fd_pr__nfet_01v8` SHALL be a placeholder module with ports `1 2 3 4`, and the instance SHALL be named `sky130_fd_pr__nfet_01v8:M1`
+
+#### Scenario: Placeholder takes the call's parameters as properties
+- **GIVEN** a layout netlist whose only use of `sky130_fd_pr__nfet_01v8` is `X0 Y A VGND VNB sky130_fd_pr__nfet_01v8 ad=0.169 pd=1.82 as=0.169 ps=1.82 w=0.65 l=0.15`
+- **WHEN** the file is read and `sky130A_setup.tcl` sets tolerances on `w`, `l`, `as`, `ad`, `ps` and `pd` of that cell
+- **THEN** no `No property <k> found for device sky130_fd_pr__nfet_01v8` line SHALL be printed for those six keys
 
 #### Scenario: Instance name already prefixed
 - **WHEN** `Xinv_1 a y inv` is read
@@ -321,7 +352,7 @@ Compatibility: exact
 - If nets of that name already exist in the current cell, they SHALL be converted to global scope.
 - Otherwise a global SHALL be declared in the current cell. If there is no current cell, a file-level cell named after the file SHALL be opened first.
 
-**Includes.** `.INCLUDE file` SHALL read another file into the same netlist, with the same file number and the same black-box mode. An include file that cannot be opened, or an `.INCLUDE` line without a file name, SHALL NOT stop the read: the line SHALL be skipped with a warning, and reading SHALL continue with the next line (the message text is not yet specified; `docs/decisions/m9-decision-table.md` R3-7). Quote characters `'`, `"` and `` ` `` around the name SHALL be stripped. A relative path SHALL be resolved against the directory of the including file. `~/` and `~user/` prefixes SHALL be expanded on desktop platforms; see Q-LVS-14 for iPadOS.
+**Includes.** `.INCLUDE file` SHALL read another file into the same netlist, with the same file number and the same black-box mode. An include file that cannot be opened, or an `.INCLUDE` line without a file name, SHALL NOT stop the read: the line SHALL be skipped with a warning, and reading SHALL continue with the next line. For a file that cannot be opened the warning SHALL be `Error in SPICE file include: No file <f>` on stderr, where `<f>` is the file name of the line without its quotes (R3-7 k). Quote characters `'`, `"` and `` ` `` around the name SHALL be stripped. A relative path SHALL be resolved against the directory of the including file. `~/` and `~user/` prefixes SHALL be expanded on desktop platforms; see Q-LVS-14 for iPadOS.
 
 **Parameters.** `.PARAM k=v …` SHALL record file-level parameters that are used to evaluate expressions in property values.
 
@@ -342,7 +373,7 @@ Compatibility: behavioral
 #### Scenario: Missing include does not stop the read
 - **GIVEN** `top.spice` contains `.include "gone.spice"` followed by `.subckt inv a y` … `.ends`, and `gone.spice` does not exist
 - **WHEN** `top.spice` is read
-- **THEN** a warning SHALL be reported for the include line, and cell `inv` SHALL still be defined
+- **THEN** `Error in SPICE file include: No file gone.spice` SHALL be printed on stderr, and cell `inv` SHALL still be defined
 
 ### Requirement: SI value parsing
 A numeric string SHALL be parsed in four steps.

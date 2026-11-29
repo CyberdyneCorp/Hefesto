@@ -10,6 +10,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <chrono>
 #include <cmath>
 #include <initializer_list>
 #include <string>
@@ -133,7 +134,7 @@ TEST_CASE("Promotion toward the target type", "[cap:lvs-property-matching][req:V
   CHECK(reported(mismatch, " model circuit1: \"lvt\"   circuit2: \"1.5\"   (exact match req'd)"));
   const Check integers{fet({def("nf", lvs::PropertyType::integer, 0)})};
   const auto typed = integers.run(device("M1", {{{"nf", "2.5"}}}), device("M2", {{{"nf", "abc"}}}));
-  CHECK(reported(typed, " nf (property type mismatch)"));
+  CHECK(reported(typed, " nf circuit1: 2.5   abc  (property type mismatch)"));
 }
 
 // -------------------------------------------------------- tolerance
@@ -161,8 +162,18 @@ TEST_CASE("String prefix and expression rules", "[cap:lvs-property-matching][req
   const auto differ = prefix.run(device("M1", {{{"model", "hvt"}}}), device("M2", {{{"model", "lvt"}}}));
   CHECK(reported(differ, " model circuit1: \"hvt\"   circuit2: \"lvt\"   (check to 3 chars.)"));
   const Check expression{fet({kW})};
-  const auto unresolved = expression.run(device("M1", {{{"W", "'wp*2'"}}}), device("M2", {{{"W", "1"}}}));
+  const auto unresolved = expression.run(device("M1", {{{"W", "'wp*2'"}}}), device("M2", {{{"W", "'wn*2'"}}}));
   CHECK(reported(unresolved, " W (unresolved expressions.)"));
+}
+
+TEST_CASE("Type mismatch line prints both values", "[cap:lvs-property-matching][req:Value types and promotion]") {
+  // R3-7 f (approved 2026-11-28; NG-PROP-08): each value as its type prints
+  // it, an unresolved expression as `(unresolved expression)`.
+  const Check check{fet({kW})};
+  const auto expression = check.run(device("M1", {{{"W", "'nosuch*2'"}}}), device("M2", {{{"W", "2"}}}));
+  CHECK(reported(expression, " W circuit1: (unresolved expression)   2  (property type mismatch)"));
+  const auto text = check.run(device("M1", {{{"W", "wide"}}}), device("M2", {{{"W", "1.5"}}}));
+  CHECK(reported(text, " W circuit1: wide   1.5  (property type mismatch)"));
 }
 
 TEST_CASE("Relative tolerance follows netgen with netgen-compat ON", "[cap:lvs-property-matching][req:Tolerance rules]") {
@@ -251,7 +262,8 @@ TEST_CASE("Parallelized instances disagree on pin connections",
   CHECK(result.outcome == lvs::PropertyOutcome::mismatch);
   CHECK(reported(result, "  Parallelized instances disagree on pin connections."));
   CHECK(reported(result, "    Circuit1 instance M1 pin source connections are no connects (1)"));
-  CHECK(reported(result, "    Circuit2 instance M2 pin source connections are tied together (2)"));
+  // R3-7 d (approved 2026-11-28): tied together prints 0.
+  CHECK(reported(result, "    Circuit2 instance M2 pin source connections are tied together (0)"));
   // A permutable alternative that agrees is accepted.
   Check permuted{fet({})};
   permuted.class1.permutes.push_back(lvs::PinPair{"drain", "source"});
@@ -310,6 +322,60 @@ TEST_CASE("Network size mismatch is reported", "[cap:lvs-property-matching][req:
   const auto result = check.run(device("M1", {{{"W", "1"}}, {{"W", "2"}}}), device("M2", {{{"W", "1"}}}));
   CHECK(result.outcome == lvs::PropertyOutcome::mismatch);
   CHECK(reported(result, "Circuit 1 parallel/series network does not match Circuit 2"));
+}
+
+TEST_CASE("Network dump names the circuit and instance",
+          "[cap:lvs-property-matching][req:Series/parallel network reconciliation]") {
+  // R3-7 e (approved 2026-11-28): header, series marker alone on a line,
+  // each property on its own line as `  <key> = <value>`.
+  const Check check{fet({def("W", lvs::PropertyType::real, 0.01)})};
+  const auto result =
+      check.run(device("M1", {{{"W", "1"}}, {{"_tag", "+"}, {"W", "2"}}}), device("/M2", {{{"W", "1"}}}));
+  CHECK(reported(result, "Circuit 1 instance M1 network:"));
+  CHECK(reported(result, "+"));
+  CHECK(reported(result, "  W = 2"));
+  CHECK(reported(result, "Circuit 2 instance M2 network:"));
+  for (const auto& line : result.report) {
+    CHECK((line.find("=") == std::string::npos || line.starts_with("  ")));
+  }
+}
+
+TEST_CASE("Records equal within tolerance sort by the secondary key",
+          "[cap:lvs-property-matching][req:Series/parallel network reconciliation]") {
+  // R3-7 g (approved 2026-11-28): l (critical) differs within tolerance
+  // between the circuits, so the records pair by w (the secondary key).
+  const Check check{fet({def("w", lvs::PropertyType::real, 0.01, rule::kParallelAdd),
+                         def("l", lvs::PropertyType::real, 0.01, rule::kParallelCritical)})};
+  const auto one = device("M1", {{{"w", "2"}, {"l", "1.0"}}, {{"w", "1"}, {"l", "1.002"}}});
+  const auto two = device("M1", {{{"w", "2"}, {"l", "1.002"}}, {{"w", "1"}, {"l", "1.0"}}});
+  CHECK(check.run(one, two).outcome == lvs::PropertyOutcome::match);
+  CHECK(check.run(two, one).outcome == lvs::PropertyOutcome::match);
+}
+
+TEST_CASE("Group markers that enclose no series records are removed",
+          "[cap:lvs-property-matching][req:Series/parallel network reconciliation]") {
+  // R3-7 b (approved 2026-11-28), step 1 of a round: the group around two
+  // parallel records goes, so they merge by M.
+  const Check check{fet({def("W", lvs::PropertyType::real, 0.01)})};
+  const auto grouped = device("M1", {{{"_tag", "("}, {"W", "1"}}, {{"_tag", ")"}, {"W", "1"}}});
+  CHECK(check.run(grouped, device("M2", {{{"W", "1"}, {"M", "2"}}})).outcome == lvs::PropertyOutcome::match);
+}
+
+// Regression (M9 R4 fix pass): removing stale group markers scanned forward
+// from every group-open marker to the next group-close marker, so a network
+// of N records each opening a group cost N squared steps per round. One
+// forward pass now decides every group.
+TEST_CASE("Stale group markers are removed in one pass",
+          "[cap:lvs-property-matching][req:Series/parallel network reconciliation]") {
+  const Check check{fet({def("W", lvs::PropertyType::real, 0.01)})};
+  lvs::Instance grouped = device("M1", {});
+  for (int i = 0; i < 100'000; ++i) {
+    grouped.properties.push_back(lvs::PropertyRecord{lvs::Property{"_tag", "("}, lvs::Property{"W", "1"}});
+  }
+  const auto wide = device("M2", {{{"W", "1"}, {"M", "100000"}}});
+  const auto start = std::chrono::steady_clock::now();
+  CHECK(check.run(grouped, wide).outcome == lvs::PropertyOutcome::match);
+  CHECK(std::chrono::steady_clock::now() - start < std::chrono::seconds{10});
 }
 
 TEST_CASE("Series records merge by S", "[cap:lvs-property-matching][req:Series/parallel network reconciliation]") {

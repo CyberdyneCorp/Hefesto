@@ -1,10 +1,34 @@
-Netgen 1.5.327 compiled on Fri Nov 27 19:10:16 UTC 2026
+Netgen 1.5.327 compiled on Sun Nov 29 02:58:02 UTC 2026
 Warning: netgen command 'format' use fully-qualified name '::netgen::format'
 Warning: netgen command 'global' use fully-qualified name '::netgen::global'
-(1) code 1: bad format "cdl": must be automatic, ext, extflat, sim, prm, ntk, spice, verilog, netgen, actel, or xilinx
-(2) code 1: No such cell or bad file number!
-
-(3) code 1: No such cell or bad file number!
-
-Hash table: 0 of 1000 bins used; 0 cells total (0.00 per bin)
+Call to undefined subcircuit undef
+Creating placeholder cell definition.
+(1) code 0: 0
+Circuit: 'top'
+a          port                          Net #: 1
+b          port                          Net #: 2
+c          port                          Net #: 3
+inv:1/A    pin 1                         Net #: 1
+inv:1/Y    pin 2                         Net #: 2
+/inv_1/A   pin 1                         Net #: 1
+/inv_1/Y   pin 2                         Net #: 2
+undef:2/1  pin 1                         Net #: 1
+undef:2/2  pin 2                         Net #: 2
+undef:2/3  pin 3                         Net #: 3
+inv:3/A    pin 1                         Net #: 1
+inv:3/Y    pin 2                         Net #: 2
+inv:4/A    pin 1                         Net #: 1
+inv:4/Y    pin 2                         Net #: -1
+(2) code 0: 
+1
+2
+3
+Cell undef contains 3 ports.
+(3) code 0: 
+Hash table: 6 of 1000 bins used; 6 cells total (1.00 per bin)
+Cell: undef (instanced 1 times)
+Cell: input/calls.cdl (instanced 0 times)
+Cell: top (instanced 0 times)
+Cell: inv (instanced 4 times)
+Cell: self (instanced 0 times)
 (4) code 0: 

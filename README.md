@@ -13,10 +13,10 @@ It is **data-compatible with [Magic VLSI](https://github.com/RTimothyEdwards/mag
 > - **Interchange (M5, M6):** mask generation with every cifoutput/cifinput operator, GDS and CIF read and write, LEF/DEF and OASIS; every golden case matches Magic or carries an approved deviation.
 > - **Extraction (M7):** `extract` (nodes, capacitance, lumped resistance, devices, substrate, hierarchy), `ext2spice`, `ext2sim`, `extcheck`, `extresist` and antenna checking, with the top bar's Extract button. Still open: PDK standard-cell capacitance matching and extraction speed.
 > - **Schematic capture (M8):** xschem-compatible schematics and symbols, PDK symbol libraries and Tcl generators, SPICE and LVS netlists, the `schematic`/`xschem` commands and the desktop Schematic tab.
-> - **LVS and simulation (M9):** embedded ngspice in a worker process, deck preparation, results and measurements, layout probing, and the LVS reader, comparison, reduction and property-matching engines; the `lvs` command and the Beta flow are in progress.
+> - **LVS and simulation (M9):** embedded ngspice in a worker process, deck preparation, results and measurements, sweeps, corners and Monte Carlo run sets, the `sim` command, and netgen-compatible LVS (`lvs` on SPICE/CDL netlist files with PDK setup files, headless or non-blocking in the desktop app with its status chip); layout and schematic sources, the result browser, waveforms and the Beta post-layout run are in progress.
 > - **3D (M10):** the 3D tab with layout-layer and mask-layer modes, picking and net highlighting, cross-sections and glTF/STL export (phases 1 and 2 of 3); phase 3 has started with the overlay dropdown, the capacitance heat map and coupling markers from the `.ext` file, and resistance networks with values from `extresist` (current-density and IR-drop/EM overlays wait for M9 results).
 > - **Raven go/no-go:** GO (2026-11-10). See [`docs/decisions/raven-go-no-go.md`](docs/decisions/raven-go-no-go.md). Build instructions: [`docs/building.md`](docs/building.md).
-> - **Screenshots:** the running app [at M10](#screenshots-running-app-m10-3d) (3D tab), [at M8](#screenshots-running-app-m8) (Schematic tab), [at M4](#screenshots-running-app-m4) (PCells, place device, wiring, managers, Tcl console), [at M3](#screenshots-running-app-m3) (DRC) and [at M2](#screenshots-running-app-m2) (editor), then the [design mockups](#screenshots-design-mockups); the 3D tab is under [3D inspection](#3d-inspection).
+> - **Screenshots:** the running app [at M10](#screenshots-running-app-m10-3d) (3D tab, capacitance heat map), [at M9](#screenshots-running-app-m9) (LVS status chip), [at M8](#screenshots-running-app-m8) (Schematic tab), [at M4](#screenshots-running-app-m4) (PCells, place device, wiring, managers, Tcl console), [at M3](#screenshots-running-app-m3) (DRC) and [at M2](#screenshots-running-app-m2) (editor), then the [design mockups](#screenshots-design-mockups); the 3D tab is under [3D inspection](#3d-inspection).
 
 ## Features
 
@@ -83,6 +83,12 @@ Captured by CI on Linux (X11) from the desktop app (`hefesto --input ... --captu
 The capacitance heat map overlay (phase 3), captured by the CI window test "3D tab with the capacitance heat map overlay" on Linux (X11): sky130A `sky130_fd_sc_hd__inv_1` after `extract all`, in mask-layer mode, each net coloured by its total capacitance from the `.ext` file, with the legend in fF (range 0.291 to 0.466 fF), the Overlay menu, opacity and coupling threshold in the side panel.
 
 ![3D tab with the capacitance heat map overlay](docs/images/app/m10-view3d-overlay.png)
+
+## Screenshots (running app, M9)
+
+Captured locally on macOS from the desktop app during M9 round 4 (no CI capture job covers LVS yet): after `lvs layout.spice mismatch.spice` in the command bar, the top bar's LVS status chip reads `LVS mismatch (2)` and the Diagnostics tab holds the run's log. The chip has six states (not run, match, mismatch, error, cancelled, stale); a layout edit after a run turns it to `LVS stale`, and a second `lvs` during a run asks whether to replace it.
+
+![LVS status chip after a mismatching run](docs/images/app/m9-lvs-chip-mismatch.png)
 
 ## Screenshots (running app, M8)
 
@@ -254,7 +260,7 @@ Forge tokens: graphite UI chrome, one ember accent, Inter and JetBrains Mono. La
 | M6 | LEF/DEF and OASIS (complete) | |
 | M7 | Extraction and netlisting (in progress) | |
 | M8 | Schematic capture (in progress) | |
-| M9 | LVS and simulation, including advanced analog (in progress; `lvs` compares SPICE netlist files with netgen setup files, headless) | Desktop Beta |
+| M9 | LVS and simulation, including advanced analog (in progress; `lvs` compares SPICE netlist files with netgen setup files, headless or in the desktop app; the `sim` command runs testbenches, sweeps, corners and Monte Carlo) | Desktop Beta |
 | M10–M12 | 3D (in progress), plotting and routing (in progress), EM/IR, digital flow, AI agent, legacy tools | |
 | M13 | Tapeout readiness, plugins, operations | Desktop 1.0 |
 | M14 | iPad app | iPad 1.0 |

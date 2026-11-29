@@ -27,6 +27,8 @@ struct NameMap;  // netlist/name_map.hpp (MAPS)
 
 namespace hefesto::lvs {
 
+class RunHost;  // lvs/cmd/run_host.hpp (LVSFLOW, M9 R4)
+
 struct Session {
   // LVSCMD: the last result per document (keyed by the layout cell or the
   // schematic path of circuit 1), for the browser and the status chip.
@@ -59,6 +61,17 @@ struct Session {
   /// LVSCMD (M9 R3): the exit status of the last run for the headless tool
   /// ("Headless LVS": 0 clean, 1 other completed comparison, 2 input error).
   std::optional<int> headless_status;
+
+  /// LVSFLOW (M9 R4): the layout cells each document's last run read (the
+  /// layout side's cell and its subcells; empty for a netlist-file run), so
+  /// that a layout edit marks the right documents (note_layout_edit).
+  std::map<std::string, std::set<std::string, std::less<>>, std::less<>> layout_cells;
+  /// LVSFLOW (M9 R4): the document of the most recent completed run.
+  std::optional<std::string> last_document;
+  /// LVSFLOW (M9 R4): the desktop host of a run (progress, frames while it
+  /// waits, the Interrupt card); nullptr headless. Not owned: the shell
+  /// sets it and clears it before it goes away.
+  RunHost* host = nullptr;
 };
 
 }  // namespace hefesto::lvs

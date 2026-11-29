@@ -70,7 +70,11 @@ Such a net SHALL be treated as a no-connect net of the cell. Treating every no-c
 1. The later device SHALL be removed.
 2. The earlier device SHALL keep its own property records, followed by the later device's records.
 3. A device that had no property record SHALL contribute one record `{M = 1}` (integer) in its place.
-4. The series-group markers of the records (`_tag`, Requirement "Series combination") SHALL be maintained so that each device's series groups stay identifiable.
+4. Group markers (`_tag`, Requirement "Series combination"). When the later device brought property records of its own, markers SHALL be added before its records are joined, in this order:
+   - if any record of the earlier device carries a `_tag`, a `_tag` with value `(` SHALL be inserted at the front of the earlier device's first record;
+   - then, if any record of the later device carries a `_tag`, a `_tag` with value `(` SHALL be inserted at the front of the later device's first record, and, if the earlier device's records carry a `_tag`, a `_tag` with value `)` SHALL be inserted at the front of the earlier device's first record.
+
+   No marker SHALL be added when neither device's records carry a `_tag`, or when the later device had no property record (step 3). A record can therefore hold more than one `_tag`; the topology string (capability `lvs-property-matching`, Requirement "Series/parallel network reconciliation") takes every `_tag` value of a record in order, front first.
 
 Property values SHALL NOT be part of the test of identical connections. Devices with different properties are combined, and their records are reconciled at property-matching time.
 
@@ -93,6 +97,16 @@ Compatibility: exact
 - **WHEN** a parallel pass runs
 - **THEN** M1 and M2 SHALL NOT be combined, because `P` is a port and only `n1` is a no-connect
 
+#### Scenario: Parallel merge of series groups adds group markers
+- **GIVEN** two resistors of a class with parallel and series allowed, each the result of an earlier series merge, so the earlier one has records `{value=1k}`, `{_tag=+, value=1k}` and the later one `{value=2k}`, `{_tag=+, value=2k}`
+- **WHEN** a parallel pass merges them
+- **THEN** the remaining device SHALL have the records `{_tag=), _tag=(, value=1k}`, `{_tag=+, value=1k}`, `{_tag=(, value=2k}`, `{_tag=+, value=2k}`, in that order
+
+#### Scenario: Parallel merge without series markers adds none
+- **GIVEN** `M1 y a vss vss nfet W=1` and `M2 y a vss vss nfet W=2` in a non-top cell
+- **WHEN** a parallel pass merges them
+- **THEN** the records SHALL be `{W=1}`, `{W=2}`, with no `_tag`
+
 ### Requirement: Series combination
 A series pass SHALL find each net n that meets all of these conditions:
 - n is connected to exactly two device pins.
@@ -107,7 +121,12 @@ The two devices SHALL be merged:
 2. The second device and net n SHALL be removed.
 3. The second device's property records SHALL be appended to the first device's records.
 
-**Topology marker.** The appended records SHALL carry a string marker `_tag`. Its value is `+` for a record that had no marker; a record that already had one gets `S` prepended to its marker. The records are inserted at the front if the device had no records.
+**Topology marker.** Before the second device's records are appended, its records SHALL be marked with the string property `_tag`, in this order:
+1. A second device with no property record SHALL contribute one record that holds only `_tag` = `+` (no `M`).
+2. Otherwise only its first record is marked: when that record has a `_tag`, `S` SHALL be prepended to the value of its first `_tag`; when it has none, a `_tag` = `+` SHALL be inserted at the front of that record. Its later records SHALL NOT be marked.
+3. Then, for each `(` in the `_tag` values of the first device's records that no `)` there closes (counting every `(` as +1 and every `)` as −1), a `_tag` = `)` SHALL be inserted at the front of the second device's first record.
+
+The marked records SHALL then be appended after the first device's records.
 
 **Chains.** Within one pass, a merged device SHALL take part in later merges of the same pass in place of the two devices it replaced, so a chain of series devices can reduce to one device in one pass. A net whose two pins come to be on one device through earlier merges of the pass SHALL NOT be merged.
 
@@ -124,6 +143,16 @@ Compatibility: exact
 - **GIVEN** the same resistors, but m is a port of the cell
 - **WHEN** a series pass runs
 - **THEN** nothing SHALL be merged
+
+#### Scenario: Device without records joins a series merge
+- **GIVEN** `R1 a m 1k` and `R2 m b` (no value, no property record), with series allowed on `r` and m not a port
+- **WHEN** a series pass runs
+- **THEN** one resistor SHALL remain with records `{value=1k}` and `{_tag=+}`, and the second record SHALL hold no `M`
+
+#### Scenario: Only the first record of the second device is marked
+- **GIVEN** a series pass where the second device already has records `{_tag=+, value=1k}` and `{value=2k}`
+- **WHEN** it is merged into the first device
+- **THEN** the appended records SHALL be `{_tag=S+, value=1k}` and `{value=2k}`
 
 ### Requirement: Permutable pins in matching
 The pins of a permutable pair SHALL be interchangeable during graph matching (capability `lvs-comparison-algorithm`, Requirement "Class identity and pin labels").
@@ -144,7 +173,9 @@ During pre-match of a cell pair, the engine SHALL look at each device class of c
 
 For each such device, if a property `value` or `length` is zero, the device SHALL be removed and its two terminal nets merged. "Zero" means the string `0`, the integer 0, or the double 0.0.
 
-**Surviving net.** When exactly one of the two terminal nets is a port of the cell, the merged net SHALL be that port's net (its name and port position stay). When neither is a port, the merged net SHALL be the net of the device's first terminal (pin 0). The case where both nets are ports, and whether a current source merges its nets at all, are not yet specified (`docs/decisions/m9-decision-table.md` R3-7).
+**Surviving net.** When exactly one of the two terminal nets is a port of the cell, the merged net SHALL be that port's net (its name and port position stay). When neither is a port, the merged net SHALL be the net of the device's first terminal (pin 0). When both nets are ports, the merged net SHALL be the one whose port comes first in the cell's port order (R3-7 h). In circuit 2, a device that is not a current source and connects two ports of a cell that is not the top of the compare queue is not yet specified (`docs/decisions/m9-decision-table.md` R4-4).
+
+**Current sources.** A zero-valued current source SHALL be treated as an open: it SHALL be removed, with the removal message below, but its two terminal nets SHALL NOT be merged (R3-7 h).
 
 When the cell is not the top of the compare queue and the class is not a current source, and the device connects two ports, the engine SHALL first print `Warning: zero-valued device connects port <p> to another port;  pin matching may be affected.`
 
@@ -166,6 +197,16 @@ Compatibility: exact
 - **GIVEN** the same cell with `R2 n2 n3 0`, where neither `n2` nor `n3` is a port
 - **WHEN** the cells are pre-matched
 - **THEN** R2 SHALL be removed and the merged net SHALL be `n2`
+
+#### Scenario: Both nets are ports
+- **GIVEN** circuit 1's top cell `c` with ports `A B OUT` in that order, a resistor count that differs from circuit 2, and `R3 OUT A 0`
+- **WHEN** the cells are pre-matched
+- **THEN** R3 SHALL be removed and the merged net SHALL be `A`, whose port comes first
+
+#### Scenario: Zero-valued current source is an open
+- **GIVEN** a current-source count that differs between the circuits and `I1 n4 n5 0` in circuit 1
+- **WHEN** the cells are pre-matched
+- **THEN** `Removing zero-valued device isrc from cell <c> (<f>) makes a better match` SHALL be printed, I1 SHALL be removed, and `n4` and `n5` SHALL stay two nets
 
 ### Requirement: Merged-device counts in the summary
 In the subcircuit summary, each class entry SHALL show the number of devices after reduction (C). It SHALL also show the total multiplicity before reduction (M), which is the sum over property records of their integer `M` value, counting a record with no `M` as 1. When M = C the entry SHALL read `<class> (<C>)`; otherwise it SHALL read `<class> (<M>-><C>)`.
