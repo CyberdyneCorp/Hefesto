@@ -443,6 +443,15 @@ Magic reference: `RTimothyEdwards/magic` @ `fc5daa9e`.
 - Recommendation: fix in both modes: the cancel token is also tested before each output row; the message (" *** interrupted ***") and the atomic-file cleanup are those of the strip check. Output of an uninterrupted plot is unchanged.
 - Resolution: proposed — fix in both modes as recommended (`pnm_detail::render_strip`).
 
+### Q-MISC-108: Magic's null display paints nothing in PNM plots from display styles
+- Kind: compat
+- Status: proposed 2026-11-29 (raised by the M10 plot/route round 2 PNM workstream from the MISC-PLOT captures; pending user decision)
+- Magic behavior: the null display (`-dnull`, the golden captures) has `grBitPlaneMask` 0, and `GrLoadStyles` stores every display style's write mask as `mask & grBitPlaneMask`, so every style of the `7bit` class has write mask 0. `default` and `draw <type>` in `style pnm` take their write masks from those styles (`PlotPNMSetDefaults`, `PlotPNMTechLine`), so every such type has write mask 0 and `pnmTile` skips it: the image has the size of the paint box but only the background. Every PNM capture (MISC-PLOT-06..10, -14..16, -18, -19) is the background only. Only `draw <type> <style>` after a `dstyle` line takes a write mask from a file and paints. A Magic session with a graphics display paints the colours.
+- Evidence: graphics/grMain.c:219-220, graphics/grDStyle.c:243, plot/plotPNM.c:386-388, :1150-1165, :1261-1279; tests/golden/MISC/cases/MISC-PLOT-06/expected/out.pnm (all 255)
+- Options: replicate in both modes | compat (ON: the null display's write masks, so display-derived PNM styles paint nothing; OFF: the `7bit` class write masks, so they paint the blended colours) | fix in both modes (the `7bit` write masks)
+- Recommendation: compat (standing rule: ON copies the captured Magic, OFF the intended plot). The write masks are computed by the technology loader (PLOTTECH, `plot/tech/pnm_lines.cpp`), which knows the technology's `magic_compat`; `write_pnm` uses what it is given. Q-MISC-57 (pending) then decides only where the OFF colours come from.
+- Resolution: proposed — the writer side is verified: with the display-derived write masks cleared, `write_pnm` reproduces the 12 MISC-PLOT PNM images byte for byte (`tests/unit/plot/pnm/golden_test.cpp`). The loader change (ON: display-derived write masks 0) is an open item of PLOTTECH.
+
 ## view-3d
 
 ### Q-MISC-70: 3D view clips subcell tiles in the wrong coordinate system
