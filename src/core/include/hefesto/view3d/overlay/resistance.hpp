@@ -11,10 +11,9 @@
 // 256 MiB per file, 16 MiB per line (extflat's ReadLimits default), 2^22
 // records and 2^25 tokens (a file over a cap fails the load with
 // VIEW3D-OVERLAY-002, as the decision table's E2 says; parse_resistance
-// cuts instead). The record and token caps are checked on the file's text
-// before the reader tokenizes it, so a crafted file of short lines never
-// builds more records than the cap. The
-// records kept (capability
+// cuts instead). The reader stops at the first record or token past
+// a cap (comment lines are not tokens), so a crafted file of short lines
+// never builds more records than the cap. The records kept (capability
 // extresist-output "Overlay file grammar and order"):
 // - `scale <resistScale> <capScale> <unitsPerLambda>`;
 // - `rnode "<name>" 0 <C> <x> <y> <type>`: a network node at (x, y)

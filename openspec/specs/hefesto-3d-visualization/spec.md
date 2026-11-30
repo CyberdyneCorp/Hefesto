@@ -225,7 +225,7 @@ Input limits, in both `magic-compat` settings (standing crafted-input rule of 20
 | Limit | Value | When reached |
 |---|---|---|
 | E1 `.ext` files read for an overlay | the `extflat::ReadLimits` defaults (1 GiB per file, 16 MiB per logical line, and its other caps) | the overlay load fails with a notice; the 3D view keeps drawing |
-| E2 `.res.ext` file read for an overlay | 256 MiB per file, 16 MiB per line, 2^22 (4,194,304) records and 2^25 (33,554,432) tokens, the records and tokens counted on the text before it is tokenized | the overlay load fails with a notice; the 3D view keeps drawing |
+| E2 `.res.ext` file read for an overlay | 256 MiB per file, 16 MiB per line, 2^22 (4,194,304) records and 2^25 (33,554,432) tokens, the records and tokens counted as the reader parses, which stops at the first record or token past a cap (comment lines are not tokens) | the overlay load fails with a notice; the 3D view keeps drawing |
 | E3 values per overlay dataset | 2^22 (4,194,304) | further values are dropped, with a notice |
 | E4 drawn overlay items per scene | 2^20 (1,048,576) coloured prisms; 2^20 edges plus coupling markers; 2^24 tile visits for the per-net geometry search | the overlay is cut, with a status note in the legend or notice |
 | E5 legend ticks | clamped to 2..11 | the tick count is clamped |
@@ -279,6 +279,7 @@ Compatibility: native
 - **WHEN** the current-density overlay is enabled
 - **THEN** each resistor edge SHALL show its own value in mA/µm, with the legend, the unit and the range
 - **AND** no value SHALL be recomputed
+- **AND** the legend SHALL name the run and its qualifier
 
 #### Scenario: Current density without feed data
 - **GIVEN** an imported simulation run whose feed gives no density for one resistor of the network

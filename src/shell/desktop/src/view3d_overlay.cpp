@@ -19,6 +19,7 @@
 #include "hefesto/editor/editor_state.hpp"
 #include "hefesto/view3d/overlay/capacitance.hpp"
 #include "hefesto/view3d/overlay/resistance.hpp"
+#include "hefesto/view3d/overlay/sim_field.hpp"
 
 namespace hefesto::shell {
 
@@ -586,12 +587,55 @@ ov::OverlayScene field_overlay(const OverlayLoad& load) {
   return ov::field_scene(*load.mesh, *load.editor, load.window, set.value(), geometry_options(load));
 }
 
-// The plot's last scale point: the last value of the first vector.
-double last_scale_point(const sim::JobRecord& record) noexcept {
-  if (record.vectors.empty() || record.vectors.front().real.empty()) return 0.0;
-  const double t = record.vectors.front().real.back();
-  return std::isfinite(t) ? t : 0.0;
-}
+
+// The current density of a finished M9 run (15.4). The factory runs on the
+// UI thread, so nothing is read there: load() (on the overlay loader's
+// thread) reads `<cell>.res.ext` and `<cell>.ext` with copies of the search
+// paths and maps the run's edge currents onto the network with CORE's
+// SimFieldSource. Nothing in the source changes after construction.
+class RunCurrentSource final : public ov::FieldSource {
+ public:
+  RunCurrentSource(const FieldSourceContext& context, const editor::EditorState& editor)
+      : job_(context.run->job),
+        time_(context.run->time),
+        cell_(context.cell),
+        magic_compat_(context.magic_compat),
+        paths_(editor.search_paths),
+        vars_(editor.path_variables),
+        technology_(editor.technology) {}
+
+  [[nodiscard]] std::vector<ov::FieldQuantity> quantities() const override {
+    return {ov::FieldQuantity::current_density};
+  }
+
+  [[nodiscard]] diag::Outcome<ov::FieldSet> load(ov::FieldQuantity quantity) const override {
+    platform::LocalFileSystem fs;
+    diag::CollectingSink sink;  // the readers' failures come back as the outcome's text
+    cell::LookupContext ctx{fs, paths_, vars_, sink};
+    ov::ResistanceOptions res_options;
+    res_options.magic_compat = magic_compat_;
+    auto network = ov::read_resistance(ctx, cell_, res_options);
+    if (!network.ok()) return network.error();
+    ov::CapacitanceOptions cap_options;
+    cap_options.magic_compat = magic_compat_;
+    const auto nodes = ov::read_capacitance(ctx, cell_, cap_options);  // optional: places non-rnode ends
+    ov::SimFieldOptions options;
+    options.run_id = job_.id;
+    if (time_ > 0.0) options.time = time_;  // an `op` run has no time point (Q-MISC-117)
+    const ov::SimFieldSource source(ov::overlay_feed_currents(sim::OverlayFeed{}, job_), network.value(),
+                                    technology_.get(), std::move(options), nodes.ok() ? &nodes.value() : nullptr);
+    return source.load(quantity);
+  }
+
+ private:
+  sim::Job job_;
+  double time_;
+  std::string cell_;
+  bool magic_compat_;
+  cell::SearchPaths paths_;
+  cell::PathVariables vars_;
+  std::shared_ptr<const tech::Technology> technology_;
+};
 
 std::mutex& factory_mutex() {
   static std::mutex m;
@@ -647,12 +691,19 @@ OverlayKey overlay_key(OverlayKind shown, const std::string& cell, const Overlay
   return key;
 }
 
+double field_time_point(const sim::JobRecord& record) noexcept {
+  if (record.vectors.empty() || record.vectors.front().real.empty()) return 0.0;
+  if (record.vectors.front().type != "time") return 0.0;  // `op`, `ac`, `dc`: no time point
+  const double t = record.vectors.front().real.back();
+  return std::isfinite(t) ? t : 0.0;
+}
+
 std::optional<FinishedRun> latest_finished_run(const sim::JobManager& jobs) {
   const std::vector<sim::JobId> ids = jobs.ids();
   for (auto it = ids.rbegin(); it != ids.rend(); ++it) {
     const sim::JobRecord* record = jobs.record(*it);
     if (record == nullptr || record->job.state != sim::JobState::completed) continue;
-    return FinishedRun{record->job, last_scale_point(*record)};
+    return FinishedRun{record->job, field_time_point(*record)};
   }
   return std::nullopt;
 }
@@ -667,10 +718,14 @@ bool field_binding_changed(const FieldSourceContext& a, const FieldSourceContext
          !same_file(a.files.ext, b.files.ext) || !same_file(a.files.res_ext, b.files.res_ext);
 }
 
-std::shared_ptr<const ov::FieldSource> default_field_source(const FieldSourceContext& /*context*/) {
-  // M9's sim::OverlayFeed is a stub on main (CORE-NOTIMPL-009): no source,
-  // so the field entries stay disabled with the missing run named.
-  return nullptr;
+std::shared_ptr<const ov::FieldSource> default_field_source(const FieldSourceContext& context) {
+  // Without a finished run the field entries stay disabled, the missing run
+  // named. With one, Current density is bound; until M9's sim::OverlayFeed
+  // lands (CORE-NOTIMPL-009) its load shows VIEW3D-OVERLAY-005 naming the run.
+  // The IR-drop and EM producers (reliability-visualization) bind later
+  // through view3d::overlay::DatasetFieldSource.
+  if (!context.run || context.editor == nullptr) return nullptr;
+  return std::make_shared<const RunCurrentSource>(context, *context.editor);
 }
 
 void set_field_source_factory(FieldSourceFactory factory) {

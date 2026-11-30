@@ -229,10 +229,11 @@ TEST_CASE("Overlay input caps: crafted .res.ext input (E2)", kTags) {
 
 // Regression (round 7 review): the record cap was checked only after the
 // reader had tokenized the whole file into memory (a 1 GiB file of short
-// lines took tens of GB). The caps are now checked on the text first: the
-// over-long line at the end is never reached, and a file with few records
-// but too many tokens is refused too.
-TEST_CASE("Overlay input caps: .res.ext records and tokens are counted before the reader tokenizes (E2)",
+// lines took tens of GB). extflat::read_res_overlay now counts records and
+// tokens as it parses and stops at the first record or token past a cap
+// (comment lines are not tokens): the over-long line at the end is never
+// reached, and a file with few records but too many tokens is refused too.
+TEST_CASE("Overlay input caps: .res.ext caps stop the reader at the first record or token past a cap (E2)",
           kTags) {
   for (const bool compat : {true, false}) {
     INFO("magic-compat " << compat);
@@ -255,8 +256,8 @@ TEST_CASE("Overlay input caps: .res.ext records and tokens are counted before th
     REQUIRE_FALSE(tokens.ok());
     CHECK(tokens.error().text.find("more than 10 tokens") != std::string::npos);
 
-    // At the caps exactly: read (comments and blank lines are no records; a
-    // comment's words count as tokens, as a comment line may continue one).
+    // At the caps exactly: read (comments and blank lines are neither
+    // records nor tokens).
     options.max_records = 2;
     options.max_tokens = 10;
     o.s.file("exact.res.ext", "# c\n\nresist a b 1\n  resist \"a\" c 2\n");

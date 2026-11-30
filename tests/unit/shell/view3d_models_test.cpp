@@ -2637,7 +2637,7 @@ TEST_CASE("Field overlays: the entries are enabled exactly for the quantities th
     context.cell = s.window().cell;
     context.magic_compat = compat;
     context.editor = &s.editor;
-    // The product's factory binds nothing yet: the entries name the missing run.
+    // Without a finished run the product's factory binds nothing: the entries name the missing run.
     CHECK(field_source_factory()(context) == nullptr);
     CHECK(default_field_source(context) == nullptr);
     const OverlaySources none = overlay_sources("c3d", OverlayFiles{}, nullptr);
@@ -2878,4 +2878,57 @@ TEST_CASE("Field overlays: without a finished M9 job there is no run to bind",
           "[cap:hefesto-3d-visualization][req:Parasitic and field overlays]") {
   const hefesto::sim::JobManager jobs;
   CHECK_FALSE(latest_finished_run(jobs).has_value());
+}
+
+TEST_CASE("Field overlays: the time point is the last point of a time scale, none for an op plot",
+          "[cap:hefesto-3d-visualization][req:Parasitic and field overlays]") {
+  // Regression (round 8 integration): the last value of the first vector
+  // was taken as the time even when that vector was no time scale, so an
+  // `op` plot's first node voltage became the legend's "At t = ..." time.
+  hefesto::sim::JobRecord record;
+  CHECK(field_time_point(record) == 0.0);
+  record.vectors.push_back(hefesto::sim::Vector{"time", "time", false, {0.0, 1.0e-9, 2.5e-9}, {}});
+  record.vectors.push_back(hefesto::sim::Vector{"v(out)", "voltage", false, {0.0, 0.9, 1.8}, {}});
+  CHECK(field_time_point(record) == 2.5e-9);
+  record.vectors.erase(record.vectors.begin());  // an op plot: node voltages only
+  CHECK(field_time_point(record) == 0.0);
+  record.vectors = {hefesto::sim::Vector{"time", "time", false, {std::numeric_limits<double>::infinity()}, {}}};
+  CHECK(field_time_point(record) == 0.0);
+}
+
+TEST_CASE("Field overlays: a finished run binds current density, and the stub feed is shown as a notice",
+          "[cap:hefesto-3d-visualization][req:Parasitic and field overlays]") {
+  // Scenario "Current density without feed data": the product's factory
+  // binds Current density for a finished run; M9's sim::OverlayFeed is a
+  // stub (CORE-NOTIMPL-009), so the load fails with VIEW3D-OVERLAY-005
+  // naming the run, and a cell without `.res.ext` names the missing file.
+  using Q = ov::FieldQuantity;
+  for (const bool compat : {true, false}) {
+    INFO("magic-compat " << compat);
+    hefesto::editor::EditorState editor;
+    editor.search_paths.path = {std::string{HEFESTO_SOURCE_DIR} +
+                                "/tests/golden/NETLIST/cases/NL-RES-01/expected/collected"};
+    FieldSourceContext context;
+    context.cell = "wire";
+    context.magic_compat = compat;
+    context.editor = &editor;
+    CHECK(default_field_source(context) == nullptr);  // no run
+    context.run =
+        FinishedRun{hefesto::sim::Job{"run-7", hefesto::sim::JobState::completed, "wire", nullptr}, 2.5e-9};
+    const std::shared_ptr<const ov::FieldSource> source = default_field_source(context);
+    REQUIRE(source != nullptr);
+    CHECK(source->quantities() == std::vector<Q>{Q::current_density});
+    CHECK(overlay_entries(overlay_sources("wire", OverlayFiles{}, source.get()), OverlayKind::none)[4].enabled);
+
+    const auto stub = source->load(Q::current_density);
+    REQUIRE_FALSE(stub.ok());
+    CHECK(stub.error().code == "VIEW3D-OVERLAY-005");
+    CHECK(stub.error().text.find("run-7") != std::string::npos);
+    CHECK(stub.error().text.find("CORE-NOTIMPL-009") != std::string::npos);
+
+    context.cell = "no_such_cell";
+    const auto missing = default_field_source(context)->load(Q::current_density);
+    REQUIRE_FALSE(missing.ok());
+    CHECK(missing.error().code == "VIEW3D-OVERLAY-002");
+  }
 }

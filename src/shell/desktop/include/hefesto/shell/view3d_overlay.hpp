@@ -490,12 +490,16 @@ struct FieldRun {
 };
 /// The session's latest finished M9 job (the last of JobManager::ids() in
 /// state `completed`) and the last point of its plot's scale (the first
-/// vector; 0 without vectors). Read-only.
+/// vector when its type is `time`; 0 otherwise, e.g. an `op` plot, which
+/// has no time point). Read-only.
 struct FinishedRun {
   sim::Job job;
   double time = 0.0;
 };
 [[nodiscard]] std::optional<FinishedRun> latest_finished_run(const sim::JobManager& jobs);
+/// A record's time point: the last value of its first vector when that
+/// vector's type is `time` (a `tran` scale); 0 otherwise or when not finite.
+[[nodiscard]] double field_time_point(const sim::JobRecord& record) noexcept;
 
 /// What a FieldSourceFactory binds a source for. Built on the UI thread
 /// when the rendered cell, the run, its time, the compat flag or a data
@@ -518,8 +522,11 @@ struct FieldSourceContext {
 /// when there is nothing to show. Called on the UI thread; keep it cheap.
 using FieldSourceFactory =
     std::function<std::shared_ptr<const view3d::overlay::FieldSource>(const FieldSourceContext&)>;
-/// The product's factory: binds nothing yet (M9's sim::OverlayFeed is a
-/// stub on main; CORE's SimFieldSource / DatasetFieldSource plug in here).
+/// The product's factory: null without a finished run; with one, Current
+/// density through CORE's SimFieldSource over M9's sim::OverlayFeed (the
+/// `.res.ext` / `.ext` are read in load(), off the UI thread; while the feed
+/// is a stub the load fails with VIEW3D-OVERLAY-005 naming the run). The
+/// IR-drop and EM producers bind later through DatasetFieldSource.
 [[nodiscard]] std::shared_ptr<const view3d::overlay::FieldSource> default_field_source(
     const FieldSourceContext& context);
 /// The factory the 3D tab uses (process-wide; default_field_source until
