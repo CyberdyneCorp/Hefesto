@@ -6,8 +6,8 @@
 // LVS"; design D16, "As landed (LVSHIER, LVSREP, LVSCMD; M9 R3)"): argument
 // parsing, the resolution of netlist and setup paths (Q-LVS-31), the run on
 // the background worker with its cancel flag, and the headless exit status.
-// The layout source (`lvs -layout`, after M7's G3 and MAPS) and `.sch`
-// sources (after M8's G4) fail with CORE-NOTIMPL-009.
+// The layout source (`lvs -layout`) and `.sch` sources are commands.hpp's
+// (layout_circuit, schematic_circuit; M9 R5).
 //
 // Owner: LVSCMD (implementation team of the LVS clean room, design D2).
 

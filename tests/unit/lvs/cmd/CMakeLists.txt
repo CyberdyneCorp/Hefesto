@@ -30,4 +30,13 @@ if(TARGET hefesto-cli)
                      -DSECOND=${second} -DEXPECT=${expect} -P "${CMAKE_CURRENT_SOURCE_DIR}/cli_lvs_status.cmake")
     set_tests_properties("${name}" PROPERTIES LABELS "unit;cli;lvs")
   endforeach()
+  # [cap:lvs-command][req:Layout netlist from extraction] (M9 R5): `lvs
+  # -layout` on sky130_fd_sc_hd__inv_1 of the pinned sky130A set (prints
+  # SKIPPED without it); the ext2spice settings stay unchanged.
+  set(name "hefesto-cli: lvs -layout of sky130 inv_1 against its lvs netlist")
+  add_test(NAME "${name}"
+           COMMAND "${CMAKE_COMMAND}" -DCLI=$<TARGET_FILE:hefesto-cli>
+                   "-DPDK=${PROJECT_SOURCE_DIR}/.cache/pdks/ciel/sky130/versions/5740c4a81c42f9fe4af5ef2ee258a99151053d28/sky130A"
+                   "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/cli_lvs_layout" -P "${CMAKE_CURRENT_SOURCE_DIR}/cli_lvs_layout.cmake")
+  set_tests_properties("${name}" PROPERTIES LABELS "unit;cli;lvs" SKIP_REGULAR_EXPRESSION "SKIPPED:")
 endif()

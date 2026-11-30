@@ -4,8 +4,8 @@
 // lvs-command: `lvs` syntax, input and setup resolution (Q-LVS-31), the
 // background run with cancellation, headless use, the result browser, the
 // status chip and cross-probing through the result's references. The
-// layout source (`lvs -layout`) and `.sch` sources are deferred
-// (CORE-NOTIMPL-009). Every netlist is Hefesto-authored.
+// layout source (`lvs -layout`) and `.sch` sources are tested in
+// sources_test.cpp (M9 R5). Every netlist is Hefesto-authored.
 //
 // Owner: LVSCMD.
 
@@ -201,16 +201,21 @@ TEST_CASE("lvs checks its two netlists", "[cap:lvs-command][req:lvs command synt
   CHECK(*console.editor.lvs.headless_status == 2);
 }
 
-TEST_CASE("Deferred sources report CORE-NOTIMPL-009", "[cap:lvs-command][req:lvs command syntax]") {
-  // lvs -layout waits for M7's G3 and MAPS; a .sch side waits for M8's G4.
+TEST_CASE("A missing layout cell or schematic is an input error", "[cap:lvs-command][req:Headless LVS]") {
+  // M9 R5: both sources are implemented (sources_test.cpp); a cell that is
+  // not loaded and a .sch file that does not exist end the run with
+  // LVS-CMD-003, never CORE-NOTIMPL-009.
   Console console;
   console.file("b.spice", kInv);
   auto result = console.lvs({"-layout", "inv", "b.spice"});
   CHECK_FALSE(result.ok());
-  CHECK(has_code(result, diag::codes::kM9NotImplemented));
+  CHECK(has_code(result, lvs::cmd_codes::kNetlist));
+  CHECK_FALSE(has_code(result, diag::codes::kM9NotImplemented));
+  CHECK(console.editor.lvs.headless_status == 2);
   result = console.lvs({"inv.sch", "b.spice"});
   CHECK_FALSE(result.ok());
-  CHECK(has_code(result, diag::codes::kM9NotImplemented));
+  CHECK(has_code(result, lvs::cmd_codes::kNetlist));
+  CHECK_FALSE(has_code(result, diag::codes::kM9NotImplemented));
 }
 
 TEST_CASE("A log name with nolog writes no log", "[cap:lvs-command][req:lvs command syntax]") {
