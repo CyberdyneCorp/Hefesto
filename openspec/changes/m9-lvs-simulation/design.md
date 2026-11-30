@@ -1031,3 +1031,55 @@ Behaviour:
 - **O2 (c), chip.** The top bar's M1 chip is the status chip of the layout in the current window (`layout_chip`): the run that read the cell, else the most recent run when it read no layout (a netlist-file run, until `lvs -layout` lands), else `LVS not run`; shapes: ● match, ■ mismatch and error, ▲ cancelled and stale, ◆ not run. Activating it to open the result browser waits for the browser (task 17.1 board).
 
 Edits outside the LVS files, minimal: `main_window.cpp` (the chip, the `run_line` guard, the replacement line in `poll_background`, the edit hook in the update handler, the link's construction), `main_window.hpp` (one member and its include), `m4_managers_window.cpp` (console busy and the Interrupt card also cover the LVS job). Deferred: the result browser and cross-probe highlights (17.1 board), a typed console-panel `lvs` while a run is in progress still waits behind the run instead of asking (the console's held-line path has no hook; open item), the layout source and its `layout_cells` (task 11, M7 G3). Cognitive complexity (clang-tidy `readability-function-cognitive-complexity`): every new function in `lvs/cmd` and the shell's `lvs_*` files is at most 15; of the touched main-window functions, `build_top_bar` goes from 18 to 17 and `on_frame` stays at 23 (both above 15 on main already, not split here: that file belongs to other SHELL work).
+
+## As landed (LVSREAD/LVSSETUP, M9 R6)
+
+LVS implementation team (Q-LVS-30 clean room: written from the `lvs-*` specs, the `Resolution:` lines of
+`open-questions/LVS.md`, the decision table, netgen's public manual and the black-box captures under
+`tests/golden/LVS/cases/*/expected/`; no netgen or xschem source was read).
+
+- **Readers (task 6.3).** `read_netlist` dispatches by format to `lvs/read/verilog_reader` (Verilog),
+  `sim_reader` (`.sim`) and `ext_reader` (`.ext`; `ext` and `extflat` read alike) through the private
+  `lvs/read/readers.hpp`; `CORE-NOTIMPL-009` is gone from `lvs/read`. A failed read rolls back as before.
+- **Verilog.** The preprocessor of `verilog_lexer` turns the file into one token vector; the parser reads
+  module by module (ANSI and non-ANSI ports with ranges, net and variable declarations, `assign` and
+  net-declaration assignments as aliases, `parameter` (cell property, string type, default as written) and
+  `localparam`, instances with named, positional, `.name` and `.*` connections, generate `for` (named blocks
+  prefix `label[i].`, unnamed ones `genblk<n>[i].`) and generate `if`). Instances are bound after the whole
+  file is read, so a forward reference binds to its definition; a class no read defines becomes a
+  placeholder (class module) with ports from the connection names (`name[w-1]` ... `name[0]` for a wider
+  connection) or numbered `1` ... `k` for positional ones. Connections are LSB aligned per port; literals
+  connect to nets `1'b0`, `1'b1`, `1'bx`, `1'bz`. Aliases are merged at the end (`read::merge_nets`: a port's
+  net survives, else the first-created net). Procedural blocks, `primitive`, `specify`, `function`, `task`
+  and `case` are skipped; anything else unsupported is skipped with `LVS-READ-027`. Every cell the reader
+  defines is flagged `verilog`. A Verilog placeholder later defined in SPICE is replaced by pin name with
+  `LVS-READ-026`. Spec-silent choices (for the LVS spec team): instance names are the Verilog names (no
+  `<class>:` prefix); literal net names; placeholder port naming; positional `#()` overrides map to the
+  class's non-`M` properties in order; a module instanced inside itself is skipped with a warning (SPICE
+  stops the read); instance arrays are skipped.
+- **Limits (standing rule of 2026-11-25, both modes, `LVS-READ-028`).** `ReadLimits::bus_width` 1048576
+  bits per range, replication or literal; `elaborated_bits` 16777216 nets and connection bits per read;
+  `generate_iterations` 16777216 per read; `nesting` 64 (expressions, blocks, generate constructs, macro
+  expansions). Includes and macro expansions share the `LVS-READ-025` caps. Each is lowerable and capped at
+  twice its default (`LVS-READ-022`).
+- **`.sim`.** The record table of the spec; `| units: s` scales length and width by s x 1e-8; `c` in fF;
+  instance names `<type>@<x>,<y>` with a position, else `<type>:<k>` (spec-silent). Unknown records:
+  `LVS-READ-029`.
+- **`.ext` (Q-LVS-1, both modes).** `device` records create nothing; `fet` records of nfet, pfet, ecap, bnpn,
+  zpolyResistor make the `.sim` primitives; `cap` makes `c` (attofarads); `equiv`/`merge` join nets; `use`
+  reads `<def>.ext` next to the file and flattens it with names prefixed `<id>/` (arrayed uses skipped),
+  counted against the include depth and the `LVS-READ-025` caps.
+- **Compat rows proposed to the user (standing rule; ON copies the capture, OFF the intended thing).**
+  R6-1 (NG-READ-01): ON, a Verilog read after a case-insensitive SPICE read is case-insensitive and prints
+  netgen's warning; OFF, Verilog is always case-sensitive. R6-2 (NG-NAME-03): ON, the binary-input test does
+  not count bytes of well-formed UTF-8 sequences; OFF, the spec rule. R6-3 (NG-SET-09): ON, the name-only
+  pin-list form of `equate classes` keeps B's pin names; OFF renames them to A's. R6-4 (NG-PROP-11): ON,
+  `property derive` applies only to a cell that declares both keys; OFF derives from any instance carrying
+  them.
+- **Fixes.** The missing-include warning names the file as the line writes it (R3-7 k), not the resolved
+  path. Setup `flatten` evaluates copied expressions with the flattened instance's parameters
+  (lvs-hierarchy "Flattening semantics" item 4).
+- **Goldens.** NG-PROP-11 `comp.out` replays (its `COMP_DEFERRED` entry removed). NG-NAME-02 differs only in
+  the `disconnected node` lines netgen omits for Verilog cells (lvs/hier); NG-NAME-03 only in the high-byte
+  case fold that Q-LVS-3 decided to fix; NG-PIN-04 and NG-SET-09 in lvs/hier pin matching and the Q-LVS-11
+  pre-match flatten. Fuzz target `fuzz_lvs_verilog` (10 seeds; its 10-minute run is CI's).
