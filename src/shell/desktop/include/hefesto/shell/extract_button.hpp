@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 The Hefesto Authors
 //
-// The top bar's "Extract" button (openspec/changes/archive/2026-11-30-m7-extraction/design.md
+// The top bar's "Extract" button (openspec/changes/m7-extraction/design.md
 // D19, task 16.1): painted and disabled since M1, enabled in M7. A click
 // runs `extract all` on the root of the active window as a typed command
 // (Console echo, history, session log); the run reports through
@@ -85,5 +85,41 @@ InterruptOutcome interrupt_running(const InterruptHooks& hooks);
 /// Ctrl-C (and no other modifier) goes to interrupt_running while the
 /// console runs a command or the Interrupt card is shown.
 [[nodiscard]] bool ctrl_c_interrupts(int key, std::uint8_t modifiers, bool console_running, bool card_shown) noexcept;
+
+/// The console panel's interrupt routing (ConsolePanel delegates Ctrl-C, a
+/// click on the Interrupt card and the header's Interrupt to it; M7-R8-1):
+/// while the console runs a command, the job's cancel first, then the Tcl
+/// interrupt; with the console idle, the card's script or job interrupt
+/// (the window's hook, which cancels the mask job first).
+class ConsoleInterrupt {
+ public:
+  ConsoleInterrupt(std::function<bool()> console_running, std::function<bool()> interrupt_console);
+
+  /// MaskJobHost::request_cancel (ConsolePanel::set_job_cancel).
+  void set_job_cancel(std::function<bool()> cancel);
+  /// The card of a script or job that is not the console's: `shown` tells
+  /// whether it has one, `interrupt` stops it.
+  void set_script(std::function<bool()> shown, std::function<void()> interrupt);
+
+  /// The window's key hook: true when Ctrl-C was used.
+  bool on_key(int key, std::uint8_t modifiers, bool card_shown);
+  /// A click on the Interrupt card (and Ctrl-C).
+  void card_clicked();
+  /// The console header's Interrupt: true when something took it.
+  bool console_run();
+
+  /// The card's script interrupt was requested ("Stopping…").
+  [[nodiscard]] bool script_requested() const noexcept { return script_requested_; }
+  /// The card was hidden: the next script starts unrequested.
+  void card_hidden() noexcept { script_requested_ = false; }
+
+ private:
+  std::function<bool()> console_running_;
+  std::function<bool()> interrupt_console_;
+  std::function<bool()> job_cancel_;
+  std::function<bool()> script_shown_;
+  std::function<void()> script_interrupt_;
+  bool script_requested_ = false;
+};
 
 }  // namespace hefesto::shell

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 The Hefesto Authors
 //
-// The top bar's Extract button (openspec/changes/archive/2026-11-30-m7-extraction task 16.1,
+// The top bar's Extract button (openspec/changes/m7-extraction task 16.1,
 // design D19): enabled only with an extract style and a root, disabled with
 // a tooltip naming what is missing, a click runs `extract all` as typed.
 // Includes extract_button.hpp without Raven (public-header rule).

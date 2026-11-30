@@ -8,6 +8,11 @@
 // straight to TclConsole::interrupt while the console ran `extract all`, so
 // the job never saw its cancel flag and big.ext was rewritten (CI run
 // 46200646478).
+// The ConsoleInterrupt cases drive the routing ConsolePanel delegates to
+// (on_key, the card's click, the header's Interrupt) with a fake console and
+// a fake job cancel. The window's wiring of the real MaskJobHost
+// (m4_managers_window.cpp set_job_cancel and the script-card hook) is covered
+// end to end by the CI cancelled-run capture (ci.yml, big.ext kept).
 // Owner: SHELL.
 
 #include <catch2/catch_test_macros.hpp>
@@ -64,10 +69,9 @@ TEST_CASE("Ctrl-C with no job only interrupts the console", INTERRUPT_TAGS) {
   CHECK(out.any());
 }
 
-TEST_CASE("the Interrupt card of a job outside the console cancels only the job", INTERRUPT_TAGS) {
+TEST_CASE("interrupt_running with the console idle cancels only the job", INTERRUPT_TAGS) {
   Recorder r;
-  r.job = true;  // a menu-started GDS write: the card is shown, the console idle
-  REQUIRE(shell::ctrl_c_interrupts('C', shell::kModCtrl, false, true));
+  r.job = true;
   const shell::InterruptOutcome out = shell::interrupt_running(r.hooks());
   CHECK(out.job_cancelled);
   CHECK_FALSE(out.console_interrupted);
@@ -84,4 +88,67 @@ TEST_CASE("Ctrl-C interrupts only when something runs", INTERRUPT_TAGS) {
 TEST_CASE("missing interrupt hooks are skipped", INTERRUPT_TAGS) {
   const shell::InterruptOutcome out = shell::interrupt_running(shell::InterruptHooks{});
   CHECK_FALSE(out.any());
+}
+
+namespace {
+
+// A fake console and job behind ConsoleInterrupt, as ConsolePanel wires it.
+struct FakePanel {
+  std::vector<std::string> calls;
+  bool console = false;
+  bool job = false;
+  bool script_card = false;
+  shell::ConsoleInterrupt router{[this] { return console; },
+                                 [this] {
+                                   calls.emplace_back("interrupt_console");
+                                   return true;
+                                 }};
+
+  FakePanel() {
+    router.set_job_cancel([this] {
+      calls.emplace_back("cancel_job");
+      return job;
+    });
+    router.set_script([this] { return script_card; }, [this] { calls.emplace_back("interrupt_script"); });
+  }
+};
+
+}  // namespace
+
+TEST_CASE("the console panel's Ctrl-C during `extract all` cancels the job before the Tcl interrupt",
+          INTERRUPT_TAGS) {
+  FakePanel p;
+  p.console = true;
+  p.job = true;
+  CHECK(p.router.on_key('C', shell::kModCtrl, false));
+  CHECK(p.calls == std::vector<std::string>{"cancel_job", "interrupt_console"});
+}
+
+TEST_CASE("the console panel's Interrupt card and header cancel the job before the Tcl interrupt", INTERRUPT_TAGS) {
+  FakePanel p;
+  p.console = true;
+  p.job = true;
+  p.router.card_clicked();
+  CHECK(p.calls == std::vector<std::string>{"cancel_job", "interrupt_console"});
+  p.calls.clear();
+  CHECK(p.router.console_run());
+  CHECK(p.calls == std::vector<std::string>{"cancel_job", "interrupt_console"});
+}
+
+TEST_CASE("the console panel's card with the console idle stops the card's script or job", INTERRUPT_TAGS) {
+  FakePanel p;
+  p.script_card = true;  // a menu-started GDS write or a PDK script: the console is idle
+  CHECK(p.router.on_key('C', shell::kModCtrl, true));
+  CHECK(p.calls == std::vector<std::string>{"interrupt_script"});
+  CHECK(p.router.script_requested());
+  p.router.card_hidden();
+  CHECK_FALSE(p.router.script_requested());
+}
+
+TEST_CASE("the console panel ignores Ctrl-C when nothing runs", INTERRUPT_TAGS) {
+  FakePanel p;
+  CHECK_FALSE(p.router.on_key('C', shell::kModCtrl, false));
+  p.console = true;
+  CHECK_FALSE(p.router.on_key('V', shell::kModCtrl, false));
+  CHECK(p.calls.empty());
 }

@@ -22,6 +22,7 @@
 #include <memory>
 #include <string>
 
+#include "hefesto/shell/extract_button.hpp"
 #include "hefesto/shell/script_consent_model.hpp"
 #include "hefesto/shell/tcl_console.hpp"
 #include "raven_ui.hpp"
@@ -74,8 +75,6 @@ class ConsolePanel {
   void save_transcript();
   void reset_rows();
   void paint_script_card(ui::Painter& p, const InterruptCardView& card, const ThemeTokens& t, bool hov, bool foc) const;
-  void interrupt_shown();
-  bool interrupt_console_run();
   [[nodiscard]] bool card_wanted() const;
 
   ScreenContext& ctx_;
@@ -95,9 +94,7 @@ class ConsolePanel {
   std::size_t shown_dropped_ = 0;
   bool card_shown_ = false;
   ScriptCard script_card_;
-  std::function<void()> script_interrupt_;
-  std::function<bool()> job_cancel_;
-  bool script_interrupt_requested_ = false;
+  ConsoleInterrupt interrupt_;  // Ctrl-C, the card and the header's Interrupt (M7-R8-1)
 };
 
 }  // namespace hefesto::shell

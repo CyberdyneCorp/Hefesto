@@ -122,7 +122,7 @@ target_sources(hefesto_shell_desktop PRIVATE
   src/schematic_symbols.cpp
   src/schematic_view.cpp)
 
-# M7 (openspec/changes/archive/2026-11-30-m7-extraction task 16.1, SHELL): the top bar's Extract
+# M7 (openspec/changes/m7-extraction task 16.1, SHELL): the top bar's Extract
 # button (view model, and its wiring in the main window).
 target_sources(hefesto_shell_desktop PRIVATE
   src/extract_button.cpp

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 The Hefesto Authors
 //
-// M7 (openspec/changes/archive/2026-11-30-m7-extraction task 16.1, design D19): the top bar's
+// M7 (openspec/changes/m7-extraction task 16.1, design D19): the top bar's
 // Extract button. It keeps the M1 slot among the deferred actions, so it
 // gives way at narrow widths in the M1 order (top_bar_hidden_groups). A
 // click runs `extract all` as a typed line (Console echo, history, session

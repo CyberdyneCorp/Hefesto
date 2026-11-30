@@ -77,7 +77,7 @@ target_sources(hefesto_shell_tests PRIVATE
   schematic_library_test.cpp
   schematic_panels_test.cpp
   schematic_symbols_test.cpp)
-# M7 top bar's Extract button (openspec/changes/archive/2026-11-30-m7-extraction task 16.1, SHELL).
+# M7 top bar's Extract button (openspec/changes/m7-extraction task 16.1, SHELL).
 target_sources(hefesto_shell_tests PRIVATE
   m7_extract_button_test.cpp
   m7_capture_running_test.cpp
