@@ -129,7 +129,51 @@ TEST_CASE("an abstract view names its substrate node without a substrate record"
   CHECK(text.find("substrate ") == std::string::npos);
 }
 
-TEST_CASE("extract_cell needs a style and a technology", "[cap:extract-hierarchy][req:Bottom-up extraction order]") {
+namespace {
+
+// A pwell (the default substrate type of EX-063's `substrate *psd,space,pwell
+// well`) holding the port `VNB`, and a second, non-port `VNB` pwell label
+// over space: sky130 sdfrbp_1's labels (M7-R7-3, probe EX-P05).
+const std::string kSubstrateLabels = mag(
+    "<< pwell >>\nrect 0 0 20 10\n<< labels >>\n"
+    "flabel pwell s 0 0 4 4 0 FreeSans 200 0 0 0 VNB\nport 1 nsew ground bidirectional\n"
+    "rlabel pwell 40 0 40 0 0 VNB\n");
+
+std::string substrate_labels_ext(bool compat) {
+  Session s(compat, true, "/w", case_input("EX-063", "exttest.tech"));
+  s.load("ex", kSubstrateLabels);
+  REQUIRE(s.run("extract all").ok());
+  for (const auto& label : s.editor.cells.find("ex")->labels()) {
+    CHECK(label.text == "VNB");  // the temporary label is reverted
+  }
+  return s.read("ex.ext");
+}
+
+}  // namespace
+
+// Proposed Q-EXTRACT (M7-R7-3): the unique pass's region search drops the
+// substrate node (ExtFindRegions, ExtRegion.c:172), so the label over space
+// becomes a sticky node and is renamed; the extraction then puts both labels
+// on the tile-less substrate node, named by the renamed label.
+TEST_CASE("a substrate label over space beside a substrate port, magic-compat ON: renamed as Magic does",
+          "[cap:extract-nodes-and-labels][req:Unique naming of duplicate labels]") {
+  const std::string text = substrate_labels_ext(true);
+  INFO(text);
+  CHECK(text.find("port \"VNB\" 1 0 0 4 4 pw\n") != std::string::npos);
+  CHECK(text.find("substrate \"VNB_uq0\" 0 0 -1073741817 -1073741817 space\n") != std::string::npos);
+  CHECK(text.find("equiv \"VNB_uq0\" \"VNB\"\n") != std::string::npos);
+}
+
+TEST_CASE("a substrate label over space beside a substrate port, magic-compat OFF: one substrate name",
+          "[cap:extract-nodes-and-labels][req:Unique naming of duplicate labels]") {
+  const std::string text = substrate_labels_ext(false);
+  INFO(text);
+  CHECK(text.find("port \"VNB\" 1 0 0 4 4 pw\n") != std::string::npos);
+  CHECK(text.find("substrate \"VNB\" 0 0 0 0 pw\n") != std::string::npos);
+  CHECK(text.find("_uq") == std::string::npos);
+}
+
+TEST_CASE("extract_cell needs a style and a technology","[cap:extract-hierarchy][req:Bottom-up extraction order]") {
   Session s;
   s.load("leaf", kLeaf);
   extract::ExtractContext ctx;

@@ -12,6 +12,7 @@ Run with: python3 -m unittest discover -s bench/extresist/tests
 import argparse
 import contextlib
 import io
+import json
 import importlib.util
 import sys
 import tempfile
@@ -81,6 +82,40 @@ class Extresist(unittest.TestCase):
         self.assertEqual(results["extresist"]["hefesto_s"], 2.0)
         self.assertNotIn("magic_s", results["extresist"])
         self.assertIn("magic failed", out.getvalue())
+
+
+class MagicCount(unittest.TestCase):
+    """M7-R7-1 (approved 2026-11-29): the summary says 'Magic count: not available' instead of a missing count."""
+
+    def run_main(self, *argv: str) -> tuple[int, str]:
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            status = extresist.main(list(argv))
+        return status, out.getvalue()
+
+    def test_without_magic_profiles_the_recorded_text_is_printed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, "callgrind.magic.extresist.base").write_text("summary: 10\n")  # op crashed: no op profile
+            status, out = self.run_main("--magic-count", tmp)
+        self.assertEqual(status, 0)
+        self.assertTrue(out.startswith("Magic count: not available"), out)
+        self.assertIn("ResScrunchNet", out)
+        self.assertIn("M7-R7-1", out)
+
+    def test_with_both_magic_profiles_the_count_is_printed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, "callgrind.magic.extresist.base").write_text("summary: 1000\n")
+            Path(tmp, "callgrind.magic.extresist.op").write_text("summary: 1234567\n")
+            _, out = self.run_main("--magic-count", tmp)
+        self.assertEqual(out.strip(), "Magic count: 1,233,567 instructions (op minus base, information)")
+
+    def test_the_gate_baseline_is_unchanged(self):
+        data = json.loads((REPO / "bench" / "extresist" / "baseline.json").read_text())
+        self.assertEqual(data["workloads"]["extresist"]["instructions"], 50939876575)
+        self.assertTrue(data["magic"].startswith("not available"))
+
+    def test_magic_count_needs_a_directory(self):
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(self.run_main("--magic-count")[0], 2)
 
 
 if __name__ == "__main__":

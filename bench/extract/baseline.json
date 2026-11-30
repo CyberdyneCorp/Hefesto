@@ -1,4 +1,32 @@
 {
-  "comment": "Hefesto's callgrind instructions per extraction workload (op minus base, bench/extract/extract_bench.py on the gds-bench all-cells block) on the x86_64 runner, GCC 14 Release with -g -fno-omit-frame-pointer. bench/extract/extract_gate.py gates each workload at or below Magic's count until its baseline is recorded here, then at the baseline + 2 % (m7-extraction design D23, Open Question 5 (a)). A workload is recorded only when it is at or below Magic's count (extract_gate.py --record). Entry: {\"instructions\": N, \"magic\": <Magic's count>, \"run\": <Performance run id>, \"commit\": <sha>}.",
-  "workloads": {}
+  "comment": "Hefesto's callgrind instructions per extraction workload (op minus base, bench/extract/extract_bench.py on the gds-bench all-cells block) on the x86_64 runner, GCC 14 Release with -g -fno-omit-frame-pointer. bench/extract/extract_gate.py gates each workload at or below Magic's count until its baseline is recorded here, then at the baseline + 2 % (m7-extraction design D23, Open Question 5 (a)). A workload is recorded only when it is at or below Magic's count (extract_gate.py --record). Entry: {\"instructions\": N, \"magic\": <Magic's count>, \"run\": <Performance run id>, \"commit\": <sha>}. \"interim\" (decision M7-R7-2, approved 2026-11-29): a workload without a baseline is gated at its interim count + 2 % instead of Magic's count; 'at or below Magic' stays the target (design D25).",
+  "workloads": {
+    "sim": {
+      "instructions": 1365007051,
+      "magic": 1414254002,
+      "run": "46286841183",
+      "commit": "24216e49"
+    },
+    "spice-flat": {
+      "instructions": 1087793936,
+      "magic": 1113807848,
+      "run": "46286841183",
+      "commit": "24216e49"
+    },
+    "spice-hier": {
+      "instructions": 1564498122,
+      "magic": 1693629964,
+      "run": "46286841183",
+      "commit": "24216e49"
+    }
+  },
+  "interim": {
+    "extract": {
+      "instructions": 143913857031,
+      "magic": 98258403773,
+      "run": "46189919631",
+      "commit": "4fca1592",
+      "reason": "M7-R7-2, approved 2026-11-29: the R7 integration count + 2 % (gate 146,792,134,171); the target stays at or below Magic's count"
+    }
+  }
 }

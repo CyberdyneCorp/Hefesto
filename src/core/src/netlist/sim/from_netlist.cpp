@@ -10,8 +10,10 @@
 //
 // Owner: SIM (design D3).
 
+#include <algorithm>
 #include <string>
 #include <unordered_map>
+#include <utility>
 
 #include "hefesto/netlist/sim/writer.hpp"
 
@@ -21,6 +23,7 @@ namespace {
 
 HierName split(const std::string& name) {
   HierName parts;
+  parts.reserve(static_cast<std::size_t>(std::count(name.begin(), name.end(), '/')) + 1);
   std::size_t start = 0;
   while (true) {
     const std::size_t slash = name.find('/', start);
@@ -35,7 +38,10 @@ HierName split(const std::string& name) {
 std::string joined(const HierName& name) {
   std::string out;
   for (const std::string& part : name) {
-    out += (out.empty() ? "" : "/") + part;
+    if (!out.empty()) {
+      out += '/';
+    }
+    out += part;
   }
   return out;
 }
@@ -86,6 +92,7 @@ std::string attribute_text(const std::vector<std::string>& attributes) {
 
 std::vector<AreaPerim> area_perim(const std::vector<std::pair<std::int32_t, std::int32_t>>& pairs) {
   std::vector<AreaPerim> out;
+  out.reserve(pairs.size());
   for (const auto& [area, perim] : pairs) {
     out.push_back(AreaPerim{area, perim});
   }
@@ -106,15 +113,17 @@ void netlist_values(const extflat::Netlist& flat, SimInput& input) {
   input.style_matched = flat.style.has_value();
 }
 
-SimDevice device_of(const extflat::FlatDevice& flat, const NodeIndex& index) {
+// The device's strings move out of `flat`, which the caller drops.
+SimDevice device_of(extflat::FlatDevice& flat, const NodeIndex& index) {
   SimDevice device;
   device.device_class = device_class(flat.device_class).value_or(DeviceClass::subckt);
-  device.type = flat.model;
+  device.type = std::move(flat.model);
   device.lower_left = db::Point{flat.area.x0, flat.area.y0};
-  device.prefix = flat.hier_prefix;
-  for (const extflat::FlatTerminal& term : flat.terminals) {
-    device.terminals.push_back(SimTerminal{find(index, term.node), attribute_text(term.attributes), term.local_node,
-                                           area_perim(term.local_area_perim)});
+  device.prefix = std::move(flat.hier_prefix);
+  device.terminals.reserve(flat.terminals.size());
+  for (extflat::FlatTerminal& term : flat.terminals) {
+    device.terminals.push_back(SimTerminal{find(index, term.node), attribute_text(term.attributes),
+                                           std::move(term.local_node), area_perim(term.local_area_perim)});
   }
   if (!flat.substrate.empty()) {
     const HierName parts = split(flat.substrate);
@@ -127,7 +136,7 @@ SimDevice device_of(const extflat::FlatDevice& flat, const NodeIndex& index) {
 
 }  // namespace
 
-SimInput from_netlist(const extflat::Netlist& netlist) {
+SimInput from_netlist(extflat::Netlist netlist) {
   SimInput input;
   netlist_values(netlist, input);
   NodeIndex index;
@@ -139,11 +148,19 @@ SimInput from_netlist(const extflat::Netlist& netlist) {
       index.emplace(joined(name.name), at);
     }
   });
-  netlist.visit_devices([&](const extflat::FlatDevice& flat) { input.devices.push_back(device_of(flat, index)); });
-  netlist.visit_caps([&](const extflat::FlatCap& cap) { input.caps.push_back(SimCap{split(cap.a), split(cap.b), cap.cap}); });
-  netlist.visit_resists([&](const extflat::FlatResist& resist) {
-    input.resists.push_back(SimResist{split(resist.a), split(resist.b), static_cast<float>(resist.resistance)});
-  });
+  input.devices.reserve(netlist.devices.size());
+  for (extflat::FlatDevice& flat : netlist.devices) {
+    input.devices.push_back(device_of(flat, index));
+  }
+  input.caps.reserve(netlist.caps.size());
+  for (extflat::FlatCap& cap : netlist.caps) {
+    input.caps.push_back(SimCap{std::move(cap.a), std::move(cap.b), cap.cap});
+  }
+  input.resists.reserve(netlist.resists.size());
+  for (extflat::FlatResist& resist : netlist.resists) {
+    input.resists.push_back(
+        SimResist{std::move(resist.a), std::move(resist.b), static_cast<float>(resist.resistance)});
+  }
   return input;
 }
 

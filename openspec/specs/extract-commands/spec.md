@@ -240,7 +240,7 @@ Compatibility: exact
 
 ### Requirement: Progress and summary messages
 
-For each extracted cell the system SHALL report `Extracting <cell> into <file>:` and, when there were errors or warnings, `<cell>: N error(s) M warning(s)`; at the end of a run `Total of N error(s) (check feedback entries).` and `Total of M warning(s).` Long extractions MAY report `Completed N%` progress. Errors and warnings SHALL also be recorded as feedback areas on the layout.
+For each extracted cell the system SHALL report `Extracting <cell> into <file>:` and, when there were errors or warnings, `<cell>: N error(s) M warning(s)`; at the end of a run `Total of N error(s) (check feedback entries).` and `Total of M warning(s).` Long extractions MAY report `Completed N%` progress. Errors and warnings SHALL also be recorded as feedback areas on the layout. On the desktop, while an extraction started from the console or the top bar's Extract button runs, Ctrl-C and a click on the Interrupt card SHALL cancel the extraction job first and then interrupt the console command that started it, in both `magic-compat` settings (M7-R8-1, approved 2026-11-29; a front-end behaviour with no Magic counterpart): the run polls the host (a progress tick that lets the window draw a frame and take the key or the click) at each cancel check, between cells and between the passes of a cell, and stops at the first check after the request; every `.ext` file it had not finished keeps its previous contents and no temporary file remains (see "Incremental extraction"), and the console reports the interrupted command.
 Compatibility: informative
 
 (Magic ref: extract/ExtCell.c:96-125, extract/ExtMain.c:760-775, extract/ExtSubtree.c:262-282)
@@ -249,3 +249,9 @@ Compatibility: informative
 - **GIVEN** a cell with one duplicate label pair
 - **WHEN** `extract all` runs
 - **THEN** the summary reports `Total of 2 warnings.`
+
+#### Scenario: Interrupt during a desktop extraction
+- **GIVEN** the desktop app with a cell `big` whose `big.ext` is current, an edit in `big`, and `extract all` started from the Extract button
+- **WHEN** the user presses Ctrl-C (or clicks Interrupt on the card) while `big` is being extracted
+- **THEN** the extraction job is cancelled before the console command is interrupted, the run ends without finishing `big`
+- **AND** `big.ext` is byte-identical to the file before the run and no temporary file remains

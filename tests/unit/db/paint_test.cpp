@@ -6,6 +6,10 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
+#include <utility>
+#include <vector>
+
 #include "db_fixture.hpp"
 #include "hefesto/db/cell.hpp"
 #include "hefesto/db/hierarchy.hpp"
@@ -184,6 +188,41 @@ TEST_CASE("copying a child with a contact into its parent", PS "[req:Copying pai
   CHECK(plane_tiles(*parent, mt.metal2) ==
         std::vector<Typed>{{{100, 0, 104, 4}, mt.via1}, {{104, 0, 120, 4}, mt.m2}});
   CHECK(parent->flags().modified);
+}
+
+// MODEL review of copy_paint's per-plane PaintRowCache (m7-extraction design
+// D20, 2026-11-29): many tiles of interleaved types, contacts on two planes
+// and a compose rule (poly over ndiff) must paint what one paint() per tile
+// paints, on every plane.
+TEST_CASE("copying many tiles of interleaved types paints what one paint per tile paints",
+          PS "[req:Copying paint between cells]") {
+  HEFESTO_REQUIRE_MT(mt);
+  db::CellLibrary lib;
+  auto* child = new_cell(lib, mt, "child");
+  auto* parent = new_cell(lib, mt, "parent");
+  auto* expected = new_cell(lib, mt, "expected");
+  for (auto* d : {parent, expected}) {
+    paint(*d, mt, {100, 50, 300, 60}, mt.ndiff);
+    paint(*d, mt, {100, 54, 300, 56}, mt.m2);
+  }
+  const tech::TileType order[] = {mt.poly, mt.m1, mt.via1, mt.m2, mt.via2, mt.m3, mt.ndiff, mt.pdc, mt.poly, mt.via1};
+  std::vector<std::pair<Rect, tech::TileType>> painted;
+  for (int i = 0; i < 30; ++i) {
+    const tech::TileType type = order[i % 10];
+    const Rect r = i < 15 ? Rect{5 * i, 0, 5 * i + 3, 3} : Rect{5 * (i - 15), 5, 5 * (i - 15) + 3, 8};
+    paint(*child, mt, r, type);
+    painted.emplace_back(Rect{r.x0 + 100, r.y0 + 50, r.x1 + 100, r.y1 + 50}, type);
+  }
+  REQUIRE(db::copy_paint(*child, {0, 0, 80, 10}, db::translation(100, 50), *parent, *mt.tech).ok());
+  for (const auto& [r, type] : painted) {
+    paint(*expected, mt, r, type);
+  }
+  for (const tech::PlaneId p : {mt.active, mt.metal1, mt.metal2, mt.metal3}) {
+    INFO("plane " << static_cast<int>(p));
+    CHECK(plane_tiles(*parent, p) == plane_tiles(*expected, p));
+  }
+  const auto active = plane_tiles(*parent, mt.active);
+  CHECK(std::any_of(active.begin(), active.end(), [&](const Typed& t) { return t.t == mt.nfet; }));
 }
 
 TEST_CASE("painting a contact whose metal2 residue is locked", PS "[req:Active (locked) layers]") {

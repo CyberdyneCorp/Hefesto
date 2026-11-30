@@ -183,7 +183,7 @@ class HierRun {
       return std::optional<HierSection>{};
     }
     HierSection section;
-    section.input = from_netlist(netlist.value(), def.name);
+    section.input = from_netlist(std::move(netlist).value(), def.name);
     apply_style(section.input, editor_);
     section.input.root_abstract = def.abstract;
     section.stub = stub;

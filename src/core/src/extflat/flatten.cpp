@@ -180,6 +180,8 @@ class Flattener {
                     bool warn);
   [[nodiscard]] std::uint32_t lookup(const std::string& prefix, const std::string& name, const char* what);
   [[nodiscard]] std::uint32_t lookup_key(const std::string& key, const char* what);
+  /// prefix + separator + name (EFHNConcat) in key_, reused between lookups.
+  [[nodiscard]] const std::string& scratch_key(std::string_view prefix, std::string_view name, bool from_string);
   [[nodiscard]] std::uint32_t lookup_local(const std::string& prefix, const Def& def, std::uint32_t local,
                                            const char* what);
   void flat_single_cap(const HierContext& hc, const Conn& conn, const std::string& name1, const std::string& name2);
@@ -187,7 +189,7 @@ class Flattener {
   [[nodiscard]] FlatDevice device_out(const HierContext& hc, const Def& def, const Device& dev);
   [[nodiscard]] FlatTerminal terminal_out(const std::string& prefix, const Def& def, std::uint32_t local,
                                           std::int32_t length, const std::optional<std::string>& attrs);
-  [[nodiscard]] std::string local_key(const Def& def, std::uint32_t local) const;
+  [[nodiscard]] std::string_view local_key(const Def& def, std::uint32_t local) const;
   void report_split_global(std::string_view leaf, std::uint32_t glob, std::uint32_t flat);
   void report_names(std::uint32_t node);
   void name_globals(const GlobalTable& global);
@@ -208,6 +210,7 @@ class Flattener {
   std::vector<std::size_t> output_index_;  // flat node -> index in the visited list
   std::uint64_t instances_ = 0;
   std::uint64_t connections_ = 0;
+  std::string key_;  // scratch_key's buffer
 };
 
 bool Flattener::subckt(std::uint32_t def) const {
@@ -510,6 +513,19 @@ void Flattener::add_conns(const HierContext& hc, unsigned pass) {
   });
 }
 
+const std::string& Flattener::scratch_key(std::string_view prefix, std::string_view name, bool from_string) {
+  key_.assign(prefix);
+  if (!prefix.empty()) {
+    key_.push_back(kSep);
+  }
+  const std::size_t first = key_.size();
+  key_.append(name);
+  if (from_string) {
+    std::replace(key_.begin() + static_cast<std::ptrdiff_t>(first), key_.end(), '/', kSep);  // EFStrToHN
+  }
+  return key_;
+}
+
 std::uint32_t Flattener::lookup_key(const std::string& key, const char* what) {
   const auto it = table_.find(key);
   if (it == table_.end()) {
@@ -525,7 +541,7 @@ std::uint32_t Flattener::lookup_key(const std::string& key, const char* what) {
 // canonical name is in.
 std::uint32_t Flattener::lookup_local(const std::string& prefix, const Def& def, std::uint32_t local,
                                       const char* what) {
-  const std::string key = concat_names(prefix, local_key(def, local));
+  const std::string& key = scratch_key(prefix, local_key(def, local), false);
   const std::uint32_t head = local_head(def.graph, local);
   if (head == kNil || !def.graph.name(head).anonymous) {
     return lookup_key(key, what);
@@ -536,7 +552,7 @@ std::uint32_t Flattener::lookup_local(const std::string& prefix, const Def& def,
 
 // EFHNLook, with a message when the name is not flat and `what` is given.
 std::uint32_t Flattener::lookup(const std::string& prefix, const std::string& name, const char* what) {
-  return lookup_key(concat_names(prefix, name_from_string(name)), what);
+  return lookup_key(scratch_key(prefix, name, true), what);
 }
 
 // efAddOneConn: the deltas go to the first node, then the two merge.
@@ -677,9 +693,9 @@ void Flattener::flat_caps(const HierContext& hc, std::size_t depth, bool devicel
   });
 }
 
-std::string Flattener::local_key(const Def& def, std::uint32_t local) const {
+std::string_view Flattener::local_key(const Def& def, std::uint32_t local) const {
   const std::uint32_t head = local_head(def.graph, local);
-  return head == kNil ? std::string{} : def.graph.name(head).key;
+  return head == kNil ? std::string_view{} : std::string_view{def.graph.name(head).key};
 }
 
 // efnode_pa of a definition's own node (not the flat node).
@@ -710,19 +726,25 @@ bool Flattener::device_killed(const HierContext& hc, const Def& def, const Devic
 FlatTerminal Flattener::terminal_out(const std::string& prefix, const Def& def, std::uint32_t local,
                                      std::int32_t length, const std::optional<std::string>& attrs) {
   FlatTerminal t;
-  const std::string key = concat_names(prefix, local_key(def, local));
   const std::uint32_t node = lookup_local(prefix, def, local, nullptr);
   if (node != kNil) {
     t.node = name_to_string(flat_.name(flat_.node(node).head).key);
     t.node_index = output_index_[node];
   } else {
-    t.node = name_to_string(key);
+    t.node = name_to_string(scratch_key(prefix, local_key(def, local), false));
   }
   t.length = length;
-  t.local_node = def.name + "/" + local_key(def, local);
-  t.local_area_perim = local_area_perim(def, local);
   if (attrs) {
     t.attribute_text = *attrs;
+  }
+  if (!plan_.options.terminal_details) {
+    return t;
+  }
+  const std::string_view local_name = local_key(def, local);
+  t.local_node.reserve(def.name.size() + 1 + local_name.size());
+  t.local_node.append(def.name).append("/").append(local_name);
+  t.local_area_perim = local_area_perim(def, local);
+  if (attrs) {
     t.attributes = split_attrs(*attrs);
   }
   return t;
@@ -734,6 +756,7 @@ FlatDevice Flattener::device_out(const HierContext& hc, const Def& def, const De
   out.model = dev.type;
   out.area = transform_rect(hc.trans, dev.rect);
   out.local_area = dev.rect;
+  out.terminals.reserve(dev.terms.size());
   for (const DevTerm& term : dev.terms) {
     out.terminals.push_back(terminal_out(hc.prefix, def, term.node, term.length, term.attrs));
   }
@@ -755,6 +778,8 @@ FlatDevice Flattener::device_out(const HierContext& hc, const Def& def, const De
   out.width = lw.width;
   out.scale = (plan_.scale_changed && def.scale != 1.0F) ? def.scale : 1.0F;
   out.def = def.name;
+  out.source = ((static_cast<std::uint64_t>(hc.def) + 1) << 32) |
+               static_cast<std::uint64_t>(&dev - def.devices.data());
   return out;
 }
 
@@ -802,7 +827,7 @@ void Flattener::hier_devices(const HierContext& hc, std::vector<FlatDevice>& out
   def.for_each_device([&](const Device& dev) {
     bool killed = false;
     for (const DevTerm& term : dev.terms) {
-      const std::uint32_t node = lookup_key(local_key(def, term.node), nullptr);
+      const std::uint32_t node = lookup_key(scratch_key({}, local_key(def, term.node), false), nullptr);
       killed = killed || (node != kNil && (flat_.node(node).flags & kFlagKilled) != 0);
     }
     if (killed) {
@@ -914,21 +939,65 @@ std::vector<FlatNode> Flattener::visit_nodes(bool hier) {
   return out;
 }
 
+// The rank of each of `names` in string order; equal names share a rank.
+std::vector<std::uint32_t> name_ranks(const std::vector<std::string>& names) {
+  std::vector<std::uint32_t> order(names.size());
+  for (std::uint32_t i = 0; i < order.size(); ++i) {
+    order[i] = i;
+  }
+  std::sort(order.begin(), order.end(), [&](std::uint32_t x, std::uint32_t y) { return names[x] < names[y]; });
+  std::vector<std::uint32_t> rank(names.size());
+  for (std::size_t i = 0; i < order.size(); ++i) {
+    const bool same = i > 0 && names[order[i]] == names[order[i - 1]];
+    rank[order[i]] = same ? rank[order[i - 1]] : static_cast<std::uint32_t>(i);
+  }
+  return rank;
+}
+
 // The coupling table in the deterministic order of Q-NETLIST-1: each pair
-// with the smaller name first, the pairs by name.
+// with the smaller name first, the pairs by name. Each node's name is
+// built and ranked once; the pairs sort by rank (equal names share one).
 std::vector<FlatCap> Flattener::visit_caps() const {
-  std::vector<FlatCap> out;
+  std::vector<std::uint32_t> nodes;
+  nodes.reserve(cap_table_.size() * 2);
+  for (const auto& entry : cap_table_) {
+    nodes.push_back(entry.first.first);
+    nodes.push_back(entry.first.second);
+  }
+  std::sort(nodes.begin(), nodes.end());
+  nodes.erase(std::unique(nodes.begin(), nodes.end()), nodes.end());
+  std::vector<std::string> names;
+  names.reserve(nodes.size());
+  for (const std::uint32_t node : nodes) {
+    names.push_back(name_to_string(flat_.name(flat_.node(node).head).key));
+  }
+  const std::vector<std::uint32_t> rank = name_ranks(names);
+  const auto slot = [&](std::uint32_t node) {
+    return static_cast<std::uint32_t>(std::lower_bound(nodes.begin(), nodes.end(), node) - nodes.begin());
+  };
+  struct Pair {
+    std::uint32_t a;
+    std::uint32_t b;
+    float cap;
+  };
+  std::vector<Pair> pairs;
+  pairs.reserve(cap_table_.size());
   for (const auto& [key, cap] : cap_table_) {
-    std::string a = name_to_string(flat_.name(flat_.node(key.first).head).key);
-    std::string b = name_to_string(flat_.name(flat_.node(key.second).head).key);
-    if (b < a) {
+    std::uint32_t a = slot(key.first);
+    std::uint32_t b = slot(key.second);
+    if (rank[b] < rank[a]) {
       std::swap(a, b);
     }
-    out.push_back(FlatCap{std::move(a), std::move(b), static_cast<double>(cap)});
+    pairs.push_back(Pair{a, b, cap});
   }
-  std::sort(out.begin(), out.end(), [](const FlatCap& x, const FlatCap& y) {
-    return x.a != y.a ? x.a < y.a : x.b < y.b;
+  std::sort(pairs.begin(), pairs.end(), [&](const Pair& x, const Pair& y) {
+    return rank[x.a] != rank[y.a] ? rank[x.a] < rank[y.a] : rank[x.b] < rank[y.b];
   });
+  std::vector<FlatCap> out;
+  out.reserve(pairs.size());
+  for (const Pair& p : pairs) {
+    out.push_back(FlatCap{names[p.a], names[p.b], static_cast<double>(p.cap)});
+  }
   return out;
 }
 

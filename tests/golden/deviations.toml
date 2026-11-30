@@ -742,35 +742,10 @@ decisions = ["Q-EXTRACT-6"]
 outputs = ["ex.dounique.mag"]
 reason = "extract do unique reverts the temporary _uqN labels of every extracted cell, the top cell included, and restores its modified flag, so the saved ex keeps vdd! and net1 and its timestamp (Q-EXTRACT-6, fix); Magic reverts only the cells whose substrate plane it replaced and saves net1_uq0 and vdd!_uq0"
 
-[EXTRACT-PDK-gf180mcu_fd_sc_mcu7t5v0]
-deferred = "M7"
-outputs = ["stdout.txt", "stderr.txt", "collected/*"]
-reason = "authored in R6 (m7-extraction task 17.4); replays once the EXTRACT workstreams on the PDK standard cells (m7-extraction task 17.4) lands"
-
-[EXTRACT-PDK-sg13g2_stdcell]
-deferred = "M7"
-outputs = ["stdout.txt", "stderr.txt", "collected/*"]
-reason = "authored in R6 (m7-extraction task 17.4); replays once the EXTRACT workstreams on the PDK standard cells (m7-extraction task 17.4) lands"
-
 [EXTRACT-PDK-sky130_fd_sc_hd]
-deferred = "M7"
-outputs = ["stdout.txt", "stderr.txt", "collected/*"]
-reason = "authored in R6 (m7-extraction task 17.4); replays once the EXTRACT workstreams on the PDK standard cells (m7-extraction task 17.4) lands"
-
-[NETLIST-PDK-gf180mcu_fd_sc_mcu7t5v0]
-deferred = "M7"
-outputs = ["stdout.txt", "stderr.txt", "collected/*"]
-reason = "authored in R6 (m7-extraction task 17.4); replays once SPICE and SIM on the PDK standard cells (m7-extraction task 17.4) lands"
-
-[NETLIST-PDK-sg13g2_stdcell]
-deferred = "M7"
-outputs = ["stdout.txt", "stderr.txt", "collected/*"]
-reason = "authored in R6 (m7-extraction task 17.4); replays once SPICE and SIM on the PDK standard cells (m7-extraction task 17.4) lands"
-
-[NETLIST-PDK-sky130_fd_sc_hd]
-deferred = "M7"
-outputs = ["stdout.txt", "stderr.txt", "collected/*"]
-reason = "authored in R6 (m7-extraction task 17.4); replays once SPICE and SIM on the PDK standard cells (m7-extraction task 17.4) lands"
+decisions = ["Q-EXTRACT-36"]
+outputs = ["collected/ext/sky130_fd_sc_hd__probec_p_8.ext"]
+reason = "sky130_fd_sc_hd__probec_p_8: Magic's resistor branch writes an uninitialised width for the two res_generic_m5 devices that have no boundary estimate (extract/ExtBasic.c:2988-3060; -1123705434 in the capture, -1406616154 in another run); Hefesto writes 0 (Q-EXTRACT-36 (h), fix in both modes). The ext-devres-uninit-width mask hides Magic's value, so Hefesto's 0 differs in that file. Hefesto reports each as 'Resistor has zero width' (stdout 'sky130_fd_sc_hd__probec_p_8: 2 warnings', stderr 'Total of 33 warnings.' against 31); the probec-zero-width-warnings mask of the case's stdout and stderr hides only those lines, so the console stays compared. The NETLIST-PDK case reads Magic's captured .ext, so its netlists need no deviation"
 
 [NL-RES-02]
 decisions = ["Q-NETLIST-69"]

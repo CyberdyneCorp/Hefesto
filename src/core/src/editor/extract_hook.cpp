@@ -57,14 +57,13 @@ void install_extract_styles(EditorState& editor, diag::DiagnosticSink& sink) {
   // ExtTech.c:3574-3587: a tech load resets option fringehalo from the
   // first style's tech format (an `extract style` change does not).
   session.options.fringehalo = first->fringe_model == extract::FringeModel::fringe_halo;
-  extract::ExtStyle style = first->micron_convert(editor.mask.output_styles.current_style(), sink);
-  // TechLoad's post-load ExtTechScale(DBLambda[0], DBLambda[1]): distances
-  // grow by internal/lambda.
-  if (editor.grid.internal != editor.grid.lambda) {
-    style = style.rescale(static_cast<std::int32_t>(editor.grid.lambda), static_cast<std::int32_t>(editor.grid.internal),
-                          compat);
-  }
-  session.current = std::make_shared<const extract::ExtStyle>(std::move(style));
+  // TechLoad converts the microns with the cifoutput style as read, before
+  // its post-load CIFTechOutputScale (the installed output styles are already
+  // on the internal grid, so the conversion takes them back to lambda first),
+  // then applies its post-load ExtTechScale(DBLambda[0], DBLambda[1]).
+  session.current = std::make_shared<const extract::ExtStyle>(
+      first->load_for_grid(editor.mask.output_styles.current_style(), editor.grid.lambda, editor.grid.internal, compat,
+                           sink));
 }
 
 void rescale_extract_style(EditorState& editor, std::int64_t n, std::int64_t d) {

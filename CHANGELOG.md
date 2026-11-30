@@ -377,7 +377,7 @@ release notices.
 - **Schematic scripts cannot close or move the standard channels**
   (`SCRIPT-SANDBOX-007`).
 
-## Unreleased (M7: extraction and netlisting, in progress)
+## Unreleased (M7: extraction and netlisting, exit check pending one decision)
 
 ### Added
 
@@ -419,6 +419,32 @@ release notices.
   style`), as Magic, instead of the technology's first style.
 - A netlister flag the tool rejects (`ext2spice -T`) is followed by an
   empty line before the common usage text, as Magic.
+- **PDK extraction units.** With a PDK rc that runs `scalegrid 1 2`
+  before `tech load` (sky130A), the extract section's micron values are
+  converted with the cifoutput scale of the lambda grid, as Magic: area
+  capacitances were a quarter and perimeter and fringe terms half of
+  Magic's, and devices of 0.42-0.83 um were written as
+  `special_nfet_01v8`. `extract style` behaves the same.
+- Node capacitance to substrate is summed in Magic's flood order, so a
+  shielded node keeps Magic's near-zero value.
+- Netlisters on a PDK grid: device `ad`/`as`/`pd`/`ps` and the `.sim`
+  `units` line use the style in use; hierarchical SPICE writes perimeters
+  in microns and rounds resistor `w`/`l` as Magic; `.sim` numbers print
+  the same on macOS and Linux. The netlists of the sky130, gf180mcu and
+  sg13g2 standard cells now match Magic's.
+- `extract` is faster (about 2.5x fewer instructions on the extraction bench), and
+  `ext2spice` and `ext2sim` now run in fewer instructions than Magic.
+- **Interrupting a desktop extraction.** Ctrl-C and the Interrupt card
+  now cancel the running Extract job before interrupting the console, and
+  the job sees the cancel inside the cell being extracted: the previous
+  `.ext` is kept and no temporary file is left.
+- **sky130 `sdfrbp_1` substrate name.** With magic-compat ON a substrate
+  label over space beside a substrate port is renamed by `extract do
+  unique` as Magic does (`VNB_uq0`); with it OFF the substrate keeps one
+  name (`VNB`). The sky130 standard-cell extraction now matches Magic
+  apart from the approved `probec_p_8` width.
+- `.res.ext` reading stops with a diagnostic past 2^24 records or 2^27
+  tokens (2^22 records and 2^25 tokens for the 3D resistance overlay).
 
 ### Changed
 

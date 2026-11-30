@@ -1,0 +1,60 @@
+
+Magic 8.3 revision 694 - Compiled on Sun Nov 29 17:16:52 UTC 2026.
+Starting magic under Tcl interpreter
+Using the terminal as the console.
+WARNING: RLIMIT_NOFILE is above 1024 and Tcl_Version<9 this may cause runtime issues [rlim_cur=65536]
+Using NULL graphics device.
+Processing system .magicrc file
+Switching to WIRING tool.
+Switching to NETLIST tool.
+Switching to PICK tool.
+Switching to BOX tool.
+Sourcing design .magicrc for technology sky130A ...
+2 Magic internal units = 1 Lambda
+Input style sky130(): scaleFactor=2, multiplier=2
+The following types are not handled by extraction and will be treated as non-electrical types:
+    ubm 
+Scaled tech values by 2 / 1 to match internal grid scaling
+Loading sky130A Device Generator Menu ...
+Loading "input/commands.tcl" from command line.
+0 {}
+Cell sky130_fd_sc_hd__sdfrbp_1 read from path /work/input/pdk/sky130A/libs.ref/sky130_fd_sc_hd/mag
+0 {}
+0 {}
+Root cell box:
+           width x height  (   llx,  lly  ), (   urx,  ury  )  area (units^2)
+
+microns:   0.010 x 0.010   ( 0.000,  0.000), ( 0.010,  0.010)  0.000     
+lambda:     1.00 x 1.00    (  0.00,  0.00 ), (  1.00,  1.00 )  1.00      
+internal:      2 x 2       (     0,  0    ), (     2,  2    )  4         
+0 {}
+0 {}
+Extracting sky130_fd_sc_hd__sdfrbp_1 into p1/sky130_fd_sc_hd__sdfrbp_1.ext:
+Processing sky130_fd_sc_hd__sdfrbp_1
+0 {}
+0 {}
+0 {}
+Extracting sky130_fd_sc_hd__sdfrbp_1 into p2/sky130_fd_sc_hd__sdfrbp_1.ext:
+0 {}
+0 {}
+0 {}
+Root cell box:
+           width x height  (   llx,  lly  ), (   urx,  ury  )  area (units^2)
+
+microns:   0.010 x 0.010   ( 11.710, -0.005), ( 11.720,  0.005)  0.000     
+lambda:     1.00 x 1.00    ( 1171.00, -0.50 ), ( 1172.00,  0.50 )  1.00      
+internal:      2 x 2       (  2342, -1    ), (  2344,  1    )  4         
+0 {}
+0 {}
+Root cell box:
+           width x height  (   llx,  lly  ), (   urx,  ury  )  area (units^2)
+
+microns:   0.005 x 0.005   ( 0.000,  0.000), ( 0.005,  0.005)  0.000     
+lambda:     0.50 x 0.50    (  0.00,  0.00 ), (  0.50,  0.50 )  0.25      
+internal:      1 x 1       (     0,  0    ), (     1,  1    )  1         
+0 {}
+0 {}
+Extracting sky130_fd_sc_hd__sdfrbp_1 into p3/sky130_fd_sc_hd__sdfrbp_1.ext:
+Processing sky130_fd_sc_hd__sdfrbp_1
+0 {}
+probe files {p1/sky130_fd_sc_hd__sdfrbp_1.ext p2/sky130_fd_sc_hd__sdfrbp_1.ext p3/sky130_fd_sc_hd__sdfrbp_1.ext}

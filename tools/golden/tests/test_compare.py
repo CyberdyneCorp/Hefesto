@@ -105,6 +105,22 @@ class MaskTest(unittest.TestCase):
         for garbage in (b"-5", b"-1", b"1234567", b"2147483647"):
             self.assertTrue(compare_bytes(a, line % garbage, "ext-cap", ["ext-devres-uninit-width"]).equal, garbage)
 
+    def test_probec_zero_width_warnings(self):
+        # Q-EXTRACT-36 (h): Hefesto's two probec_p_8 warnings and the total they raise are masked, nothing else.
+        magic_out = b"Processing sky130_fd_sc_hd__probec_p_8\nsky130_fd_sc_hd__decap_3: 2 warnings\n"
+        hefesto_out = (b"Processing sky130_fd_sc_hd__probec_p_8\nsky130_fd_sc_hd__probec_p_8: 2 warnings\n"
+                       b"sky130_fd_sc_hd__decap_3: 2 warnings\n")
+        masks = ["probec-zero-width-warnings"]
+        self.assertFalse(compare_bytes(magic_out, hefesto_out, "magic-console", []).equal)
+        self.assertTrue(compare_bytes(magic_out, hefesto_out, "magic-console", masks).equal)
+        self.assertTrue(compare_bytes(b"Total of 31 warnings.\n", b"Total of 33 warnings.\n", "magic-console", masks).equal)
+        # Another cell's count or another total stays compared.
+        other = hefesto_out.replace(b"decap_3: 2", b"decap_3: 3")
+        self.assertFalse(compare_bytes(magic_out, other, "magic-console", masks).equal)
+        self.assertFalse(compare_bytes(b"Total of 31 warnings.\n", b"Total of 35 warnings.\n", "magic-console", masks).equal)
+        self.assertEqual(apply_masks(b"sky130_fd_sc_hd__probec_p_8: 3 warnings\n", masks),
+                         b"sky130_fd_sc_hd__probec_p_8: 3 warnings\n")
+
     def test_regex_mask(self):
         a, b = b"* Created 2020-01-01\nR1 a b 1k\n", b"* Created 2026-11-07\nR1 a b 1k\n"
         self.assertTrue(compare_bytes(a, b, "bytes", [r"regex:\d{4}-\d{2}-\d{2}"]).equal)

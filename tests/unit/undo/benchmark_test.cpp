@@ -39,7 +39,7 @@ namespace fs = std::filesystem;
 namespace {
 
 // The "Edit latency" target, or a 3x ceiling on shared CI runners.
-double latency_ceiling_ms() {
+[[maybe_unused]] double latency_ceiling_ms() {  // used only with NDEBUG
   const char* ci = std::getenv("CI");
   return ci != nullptr && *ci != '\0' ? 150.0 : 50.0;
 }

@@ -13,6 +13,7 @@
 
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -30,9 +31,22 @@ namespace hefesto::extflat::detail {
 [[nodiscard]] diag::Outcome<std::uint32_t> read_tree(ReadState& st, cell::LookupContext& ctx,
                                                      std::string_view root);
 
+/// What find_ext_file learned about the file it found: its size and, when
+/// `load` is set, its first `max_bytes` bytes, read as the candidate's test
+/// (one file system call per candidate instead of a size query and a read).
+struct FoundFile {
+  bool load = false;
+  std::size_t max_bytes = 0;
+  std::uint64_t size = 0;
+  std::optional<std::string> text;  // the loaded text; empty when not loaded or unreadable
+};
+
 /// efReadDef's search for `<name><suffix>`: the `-p` path, the loaded
 /// cell's directory, then the cell search path when no `-p` path was given.
+/// A candidate is a file the file system can read or size (fopen of
+/// PaOpen); what was learned about the found file goes to `found`.
 [[nodiscard]] std::optional<std::string> find_ext_file(const ReadOptions& options, cell::LookupContext& ctx,
-                                                       std::string_view name, std::string_view suffix);
+                                                       std::string_view name, std::string_view suffix,
+                                                       FoundFile* found = nullptr);
 
 }  // namespace hefesto::extflat::detail
