@@ -151,6 +151,7 @@ diag::Status SpiceReader::add_device(const FileState& file) {
 
 diag::Outcome<CellId> SpiceReader::read_top(std::string_view bytes) {
   FileState file{top_name_};
+  db_.case_insensitive_read = db_.case_insensitive_read || case_insensitive_;
   if (!case_insensitive_) {
     warn(file, codes::kCaseSensitive,
          "Warning:  A case-sensitive file has been read and so the SPICE netlist must be treated case-sensitive to "
