@@ -216,7 +216,7 @@ The 3D view SHALL display extraction results as overlays:
 
 When current or voltage data are available from an imported simulation result, the view SHALL display a current-density color map. The IR-drop and electromigration datasets, their color maps and thresholds are owned by capability `reliability-visualization`. Each overlay SHALL show its legend, units and value range. Values SHALL come directly from the extraction outputs and SHALL NOT be recomputed.
 
-Each overlay is a dataset of values keyed by net, node or element, with a title, a unit and the range of the shown values. Node and coupling capacitance are read from the rendered cell's `.ext` data (capability `extract-file-format`) and drawn on the net's geometry; coupling markers join two coupled nets and are shown for coupling capacitors at or above the threshold, in fF. Resistance networks are read from the `.res.ext` output (capability `extresist-output`) and drawn as edges between their `rnode` positions, labelled in ohms. Current-density and reliability datasets (capability `reliability-visualization`) are supplied through the same dataset interface and drawn with their own values, unit and range. The legend SHALL show the overlay's title, unit, the minimum and maximum of the shown values, its ticks and the colour ramp; an overlay with no values shows no range. The legend's colour at a value SHALL be the colour the overlay draws that value with: coupling markers are coloured by the capacitance's magnitude |C| over the range of |C| (their label keeps the signed value), and the em.ratio dataset's legend shows its threshold bands with a hard step at each threshold inside the range. Overlay geometry SHALL sit at the heights of the drawn layers in the units the window draws them in: in mask-layer mode with `magic-compat` ON, where the drawn mask heights are the `render` values in µm, the layout heights of the overlay are converted to µm; with it OFF, and in layout-layer mode, they are in internal units as the drawn heights are. When the rendered cell has no readable `.ext` file, the overlay entry SHALL be disabled or SHALL show a notice naming the missing file, and nothing else in the view changes.
+Each overlay is a dataset of values keyed by net, node or element, with a title, a unit and the range of the shown values. Node and coupling capacitance are read from the rendered cell's `.ext` data (capability `extract-file-format`) and drawn on the net's geometry. The capacitance heat map colours each net by its total capacitance: its capacitance to ground (the node's capacitance in the `.ext` data) plus every coupling capacitor the net is a terminal of, in fF, as read and not recomputed (Q-MISC-94, approved 2026-11-29). Coupling markers join two coupled nets and are shown for coupling capacitors at or above the threshold, in fF. Resistance networks are read from the `.res.ext` output (capability `extresist-output`) and drawn as edges between their `rnode` positions, labelled in ohms. Resistance-network edges and coupling markers SHALL be drawn on top of the geometry, with no depth test, so an edge under an upper layer stays visible (Q-MISC-95, approved 2026-11-29). Current-density and reliability datasets (capability `reliability-visualization`) are supplied through the same dataset interface and drawn with their own values, unit and range. The current-density overlay is bound to an imported simulation run (capability `simulation-ui-and-crossprobe`, its data feed to 3D overlays): each `extresist` resistor edge of the rendered cell's `.res.ext` network shows the linear current density the feed gives for that resistor, in mA/µm, as given; an edge for which the feed gives no density, or whose `rnode` positions are unknown, is drawn in the no-data colour and counted in the overlay notice, and no density is computed from the current. A transient run is shown at the last point of its plot scale unless a time is chosen; an operating-point run has no time. When the feed fails, the overlay shows a notice naming the run and the 3D view keeps drawing. Without an imported run, the current-density entry is disabled and names the missing run; the IR-drop and electromigration entries likewise, without their datasets. The legend SHALL show the overlay's title, unit, the minimum and maximum of the shown values, its ticks and the colour ramp; an overlay with no values shows no range. The legend's colour at a value SHALL be the colour the overlay draws that value with: coupling markers are coloured by the capacitance's magnitude |C| over the range of |C| (their label keeps the signed value), and the em.ratio dataset's legend shows its threshold bands with a hard step at each threshold inside the range. Overlay geometry SHALL sit at the heights of the drawn layers in the units the window draws them in: in mask-layer mode with `magic-compat` ON, where the drawn mask heights are the `render` values in µm, the layout heights of the overlay are converted to µm; with it OFF, and in layout-layer mode, they are in internal units as the drawn heights are (the OFF case approved 2026-11-29, item F1 of docs/decisions/m10-3d-decision-table.md "Round 8"). When the rendered cell has no readable `.ext` file, the overlay entry SHALL be disabled or SHALL show a notice naming the missing file, and nothing else in the view changes.
 
 Overlays behave the same in both `magic-compat` settings: Magic has no 3D overlays, so there is no Magic behaviour to copy.
 
@@ -241,6 +241,11 @@ Compatibility: native
 - **WHEN** the capacitance overlay is enabled
 - **THEN** each net SHALL be colored by its total capacitance from the `.ext` data, with a legend in fF
 
+#### Scenario: Capacitance total includes couplings
+- **GIVEN** a cell whose `.ext` data gives a net a capacitance to ground of 2 fF and two coupling capacitors of 1 fF and 0.5 fF to other nets
+- **WHEN** the capacitance overlay is enabled, with `magic-compat` ON and with it OFF
+- **THEN** the net SHALL be coloured and read out as 3.5 fF in both settings
+
 #### Scenario: Overlay legend shows units and range
 - **GIVEN** an overlay dataset whose shown values range from 0.5 to 12 fF
 - **WHEN** the overlay is enabled
@@ -258,11 +263,35 @@ Compatibility: native
 - **THEN** every `resist` edge of the network SHALL be drawn between the positions of its two `rnode` records
 - **AND** each edge SHALL be labelled with its resistance in ohms
 
+#### Scenario: Edges and markers drawn on top
+- **GIVEN** a `.res.ext` network whose resistance edge lies under a metal layer drawn above it
+- **WHEN** the resistance overlay is enabled and the view is the top view, with `magic-compat` ON and with it OFF
+- **THEN** the edge SHALL be visible over the metal layer in both settings
+
 #### Scenario: Field dataset shown unrecomputed
 - **GIVEN** a current-density or reliability dataset supplied through the overlay binding interface, with its values, unit and range
 - **WHEN** the overlay is enabled
 - **THEN** the view SHALL draw the dataset's own values with its unit and range
 - **AND** no value SHALL be recomputed
+
+#### Scenario: Current density from a simulation result
+- **GIVEN** a small cell's `.res.ext` network and an imported simulation run whose feed gives a linear current density for each of the network's resistors
+- **WHEN** the current-density overlay is enabled
+- **THEN** each resistor edge SHALL show its own value in mA/µm, with the legend, the unit and the range
+- **AND** no value SHALL be recomputed
+
+#### Scenario: Current density without feed data
+- **GIVEN** an imported simulation run whose feed gives no density for one resistor of the network
+- **WHEN** the current-density overlay is enabled
+- **THEN** that resistor's edge SHALL be drawn in the no-data colour and counted in the overlay notice
+- **WHEN** the feed fails for the run
+- **THEN** the overlay SHALL show a notice naming the run
+- **AND** the 3D view SHALL keep drawing
+
+#### Scenario: Field overlays without a simulation run
+- **GIVEN** a rendered cell with no imported simulation run
+- **WHEN** the overlay dropdown is opened
+- **THEN** the current-density entry SHALL be disabled, naming the missing run
 
 #### Scenario: Overlay without extraction data
 - **GIVEN** a rendered cell with no readable `.ext` file
