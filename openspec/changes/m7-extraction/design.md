@@ -406,6 +406,7 @@ With Open Question 7 (a):
 - the top bar's "Extract" button (painted and disabled since M1) runs `extract all` on the root of the active window, with the M5 progress panel and cancel. Errors and warnings go to the console and feedback, as for DRC.
 - `ext2spice`, `ext2sim`, `extresist` and `antennacheck` are reachable from the console.
 - No board is added. `docs/design/m7-ui-conformance.md` records the button's states (enabled with a technology that has an extract style, disabled with a tooltip otherwise).
+- Cancel (M7-R8-1, approved 2026-11-29; task 16.1, round R8): Ctrl-C and a click on the Interrupt card call `mask_jobs_->request_cancel()` first and then the console interrupt (`src/shell/desktop/src/console_panel.cpp`), in both `magic-compat` settings. Until round R7 they reached the console interrupt only, so an Extract-button run went on until it ended (CI run 46155373928). Spec: `extract-commands` "Progress and summary messages", scenario "Interrupt during a desktop extraction"; the CI capture of the cancelled run must show the cancel.
 
 ### D20. Changes to M1–M6 code
 
@@ -536,6 +537,25 @@ Exit list (R6):
 - the benches meet their gates (Open Question 5);
 - no `CORE-NOTIMPL` stub remains, and the code is retired;
 - every function is at cognitive complexity 15 or below, or flagged as irreducible with a reason.
+
+Exit evidence (drafted in round R8 by DECIDE, branch `m7-round8-decide`; each "evidence" cell is filled at the R8 integration after every branch merges, and the change is archived only when every row is met):
+
+| # | Exit criterion | Check | Evidence (filled at integration) |
+|---|---|---|---|
+| 1 | Requirement coverage | `python3 scripts/check_requirement_coverage.py --capability <cap>` for each of the 21 capabilities, and `--milestone M7` | R8 decide run: 21 of 21 at 100 % (see tasks 19.6); integration run: _pending_ |
+| 2 | Decisions | `python3 scripts/check_milestone_readiness.py --milestone M7` reports ready; no M7 row pending | R8 decide run: ready (Q-NETLIST-78 approved 2026-11-29); integration run: _pending_ (any new Q-EXTRACT row from M7-R7-3 must be approved or the case stays deferred) |
+| 3 | Golden cases | `m7_cases.py --exit-check`: 160 cases passing or deviating with an approved decision, EXTRACT-PDK-sky130_fd_sc_hd included (task 17.4, M7-R7-3) | _pending_ (capture run id) |
+| 4 | Deviations | every deviation of a both-modes fix lists its decision and nothing else (task 17.7) | _pending_ |
+| 5 | Determinism | the determinism job requires EXTRACT and NETLIST and is identical on every leg | _pending_ (CI run id) |
+| 6 | Fuzz | every M7 fuzz target (`fuzz_extract_section`, `fuzz_ext_netlist`, `fuzz_ext_reader`, `fuzz_res_ext_reader`, `fuzz_extract_layout`) replays its seeds on every leg and runs 60 s without a crash | _pending_ (CI run id; failures outside M7 areas verified on origin/main) |
+| 7 | Security | D24's findings M7-S1 to M7-S8 fixed or accepted, every cap decided (standing rule of 2026-11-25; `ReadLimits::max_records` added in R8) | _pending_ |
+| 8 | Benches | extract-bench and extresist-bench meet their gates: Magic's count, or the approved interim gates (M7-R7-1: extresist baseline + 2 %, Magic count not available; M7-R7-2: `extract` at about 146.8e9; any other interim gate as recorded by PERF in D23) | _pending_ (perf.yml run id; gate values from D23) |
+| 9 | Stubs | no `CORE-NOTIMPL` stub remains in the M7 areas and the code is retired | _pending_ (`grep -rn CORE-NOTIMPL src/core`) |
+| 10 | Complexity | every function in `extract/`, `extflat/`, `netlist/`, `extresist/`, `antenna/` and the changed shell and db files at cognitive complexity 15 or below, or flagged irreducible | _pending_ (clang-tidy run) |
+| 11 | Build | every macOS preset configures, builds and tests with `-DHEFESTO_WARNINGS_AS_ERRORS=ON` (task 19.1) | _pending_ |
+| 12 | Specs | `openspec validate --all --strict` passes and `python3 scripts/gen_specs_index.py` leaves no diff | R8 decide run: passes, no diff; integration run: _pending_ |
+| 13 | Desktop | the cancelled-run CI capture shows the cancel (M7-R8-1, task 16.1) | _pending_ (CI run id) |
+| 14 | Review | the MODEL review of `db/paint.cpp` and `db/plane.cpp` recorded in D20 (M7-R8-2) | _pending_ |
 
 ## Area contracts
 
@@ -790,6 +810,8 @@ These shape or block the work. **All nine were approved by the user on 2026-11-2
 
 - **The R5 follow-ups (approved 2026-11-27, recorded 2026-11-27 in round R6).** The user approved every row raised in round R5 with its recommended option: Q-EXTRACT-42 (compat: two `distance` records for a receiver touching two yanked tiles with `magic-compat` ON, one OFF), Q-EXTRACT-43 (fix in both modes: no record for a driver label on space, 64-bit sums, heap flood; D12), Q-EXTRACT-44 (compat: `ext//<cell>.ext` ON, `ext/<cell>.ext` OFF), the Q-NETLIST-69 amendment (fix in both modes: reverse first-mention order, glibc merge sort with devSortFunc; D16), Q-NETLIST-70 (replicate, proposed as compat-neutral: `ext2sim` uses the short mode `ext2spice short` set and `ext2sim default` clears it; D15) and Q-NETLIST-71 to 76 (compat, as implemented in R5; D16). The R5 crafted-input limits stand approved under the standing rule (D22). Q-NETLIST-58 keeps its kind; task 10.6 replaces its fixed text with the OS error text. `docs/decisions/m7-decision-table.md` "Entries approved 2026-11-27" lists the rows, the per-mode tests and the spec edits. No M7 question is open.
 
+- **The R7 follow-ups and the R8 plan items (approved 2026-11-29, recorded in round R8).** The user approved, each with its recommended option: M7-R7-1 (extresist-bench: "Magic count: not available", gate at Hefesto's baseline + 2 %), M7-R7-2 (a) (an interim `extract` gate at the R7 integration count + 2 %, about 146.8e9; "at or below Magic" stays the target; D23), Q-NETLIST-78 (compat, as implemented; D14), M7-R7-3 (the Magic probe of sky130 `sdfrbp_1` before choosing; D21), M7-R8-1 (Ctrl-C and the Interrupt card cancel the Extract job first; D19) and M7-R8-2 (the MODEL review of D20's db changes, done in R8). `extflat::ReadLimits::max_records` (2^22 + 1 records) is approved under the standing rule (D22). `docs/decisions/m7-decision-table.md` "Entries approved 2026-11-29" lists them. No M7 question is open.
+
 ## Decisions this design depends on
 
 | Decision | Option | Design sections it shapes |
@@ -827,3 +849,4 @@ These shape or block the work. **All nine were approved by the user on 2026-11-2
 | Q-NETLIST-49, Q-MISC-91 (approved 2026-11-22) | compat | D15, D17 |
 | Q-EXTRACT-29, Q-NETLIST-53 (approved 2026-11-22) | compat | D6, D16 |
 | M7-3, M7-9 to M7-13 (approved 2026-11-22) | as recommended | D14, D15, D20, D21, R7, task 3.4 |
+| M7-R7-1, M7-R7-2 (a), Q-NETLIST-78, M7-R7-3, M7-R8-1, M7-R8-2 (approved 2026-11-29) | as recommended | D14, D19, D20, D21, D23, D25 |

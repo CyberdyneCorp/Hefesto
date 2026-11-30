@@ -143,6 +143,17 @@ Outside `--magic` mode, `-c`, script files, standard input and `--interactive` a
 
 The desktop installs the same host services as `hefesto-cli` (`src/platform_posix`: POSIX file locks, the crash-backup file host, the process runner; `src/platform_net`: the HTTPS Fetcher): a session holds a lock on its crash-backup file, `crashbackups` saves periodically, SIGTERM and SIGHUP save a backup before exiting, a normal exit removes it, and `-r` (or `crash recover`) restores the newest backup whose session is gone.
 
+### `hefesto-extcheck` (M7)
+
+`hefesto-extcheck [-R] [-C] [-r rthresh] [-c cthresh] [-v] [-p searchpath] [-s sym=value] [-S symfile] [-t trimchars] [-T techname] rootfile` is Magic's standalone `extcheck` (capability `netlist-extcheck`; `openspec/changes/m7-extraction` design D15, Open Question 6 (a)): it reads the `.ext` tree of `<root>` without a technology, flattens it and prints the node, device, capacitor and resistor counts and the global-name reports, as Magic's program does. A missing argument or a bad flag prints the usage text and exits with status 1. It is a thin `main()` over `netlist::extcheck::run` (`src/cli/extcheck/`), built on desktop hosts only (Linux and macOS, like `hefesto-cli`):
+
+```sh
+cmake --build --preset macos-debug --target hefesto-extcheck
+build/macos-debug/src/cli/extcheck/hefesto-extcheck -p ext top
+```
+
+`cmake --install build/<preset> --prefix <prefix>` installs `hefesto-cli` and `hefesto-extcheck` into `<prefix>/bin` (`GNUInstallDirs`, design D20). The desktop app has no packaging rules yet, so `hefesto-extcheck` is not bundled into it. The `extract`, `ext2spice`, `ext2sim`, `extresist` and `antennacheck` commands run in both front ends (console only on the desktop, plus the top bar's Extract button, design D19).
+
 ### GDS and CIF
 
 Both front ends read and write GDS II and CIF with Magic's `gds` (alias `calma`) and `cif` commands (capabilities `gds-read`, `gds-write`, `cif-format-io`); the masks come from the technology's `cifoutput` and `cifinput` styles. With the sky130 data set fetched (see "Reference data for tests"), this reads a `sky130_fd_sc_hd` cell from its `.mag` file, writes it as GDS and reads the file back:
@@ -474,7 +485,7 @@ cmake --build --preset macos-debug
 | Path | Contents |
 |---|---|
 | `src/core/` | `hefesto_core`: layout database, algorithms, command API, diagnostics; no UI, GPU or process APIs |
-| `src/cli/` | `hefesto-cli`, the headless tool used by batch flows and golden tests |
+| `src/cli/` | `hefesto-cli`, the headless tool used by batch flows and golden tests, and `hefesto-extcheck` (`src/cli/extcheck/`, M7) |
 | `src/platform_posix/` | `hefesto_platform_posix`: POSIX host services the core must not contain (file locks, crash-backup file host, process runner); linked by the CLI and the desktop on Linux and macOS |
 | `src/platform_net/` | `hefesto_platform_net`: the in-process HTTPS Fetcher of the PDK manager (URLSession bridge in Objective-C++ on macOS, libcurl on Linux; hefesto-licensing D-13); linked by the CLI and the desktop |
 | `src/simd/` | `hefesto-simd`, the confined simulation worker, and the `hefesto-ngspice-adapter` plugin (the only code that includes ngspice's API header); see [The simulation worker](#the-simulation-worker-hefesto-simd) |
