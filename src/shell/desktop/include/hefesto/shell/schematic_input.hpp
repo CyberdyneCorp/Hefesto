@@ -92,6 +92,7 @@ class SchematicCanvasInput {
     std::optional<std::size_t> wire;
   };
   static Pick pick_at(schem::Point at, const SchematicViewport& viewport, const SchematicScene& scene);
+  void forget(const Pick& pick);
   SchematicInputResult pointer_down(const CanvasInput& input, const SchematicViewport& viewport,
                                     const SchematicScene& scene);
   SchematicInputResult wheel(const CanvasInput& input, SchematicViewport& viewport);

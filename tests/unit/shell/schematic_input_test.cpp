@@ -170,6 +170,29 @@ TEST_CASE("a plain click replaces the selection, Shift adds and Ctrl removes",
   CHECK(shift_empty.line.empty());
 }
 
+// Review of PR #150: a Ctrl-click that removed the object last clicked left
+// it as the object the properties panel and `e` act on.
+TEST_CASE("a Ctrl-click that removes the object last clicked forgets it",
+          "[cap:schematic-editing][req:Selection]") {
+  Fixture f;
+  f.scene.segments.push_back(SceneSegment{Point{-90, 40}, Point{90, 40}, 0, SceneSource::wire, 1, false});
+  CHECK(f.send(pointer(InputKind::pointer_down, 100, 50)).line == "schematic select instance R1");
+  REQUIRE(f.input.selected() == "R1");
+  CHECK(f.send(pointer(InputKind::pointer_down, 100, 50, PointerButton::left, kModCtrl)).line ==
+        "schematic select instance R1 -remove");
+  CHECK(f.input.selected().empty());
+  CHECK(f.send(key('E')).line.empty());  // nothing to descend into
+  CHECK(f.send(pointer(InputKind::pointer_down, 150, 90)).line == "schematic select wire 1");
+  REQUIRE(f.input.selected_wire().has_value());
+  // Removing another object keeps the wire; removing the wire forgets it.
+  CHECK(f.send(pointer(InputKind::pointer_down, 100, 50, PointerButton::left, kModCtrl)).line ==
+        "schematic select instance R1 -remove");
+  CHECK(f.input.selected_wire().has_value());
+  CHECK(f.send(pointer(InputKind::pointer_down, 150, 90, PointerButton::left, kModCtrl)).line ==
+        "schematic select wire 1 -remove");
+  CHECK_FALSE(f.input.selected_wire().has_value());
+}
+
 // M8 round 10: a click on a wire did not select it.
 TEST_CASE("a click on a wire selects it", "[cap:schematic-editing][req:Selection]") {
   Fixture f;

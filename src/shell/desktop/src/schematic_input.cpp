@@ -124,10 +124,20 @@ SchematicInputResult SchematicCanvasInput::pointer_down(const CanvasInput& input
   if (mode == ClickMode::remove) words.emplace_back("-remove");
   if (mode == ClickMode::replace) r.pre_line = command_line({"schematic", "select", "clear"});
   r.line = command_line(words);
-  if (mode == ClickMode::remove) return r;
+  if (mode == ClickMode::remove) {
+    forget(pick);
+    return r;
+  }
   selected_ = pick.kind == "instance" ? pick.id : std::string{};
   selected_wire_ = pick.wire;
   return r;
+}
+
+// The object a Ctrl-click removed is no longer the one the properties panel
+// and `e` act on (review of PR #150).
+void SchematicCanvasInput::forget(const Pick& pick) {
+  if (pick.kind == "instance" && selected_ == pick.id) selected_.clear();
+  if (pick.wire && selected_wire_ == pick.wire) selected_wire_.reset();
 }
 
 // A wire under the pointer comes first: an instance's pick box holds the
