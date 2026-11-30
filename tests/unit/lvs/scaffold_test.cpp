@@ -86,12 +86,12 @@ TEST_CASE("lvs cancel token follows its flag",
 TEST_CASE("read_netlist reads a SPICE source into the database",
           "[cap:lvs-netlist-input][req:Netlist database model]") {
   // LVSREAD replaced the scaffold stub (tasks.md 6.1, 6.2); Verilog, .sim
-  // and .ext still report CORE-NOTIMPL-009 until 6.3.
+  // and .ext are read since M9 R6 (task 6.3).
   lvs::NetlistDb db;
   const auto top = lvs::read_netlist(db, spice("R1 a b 1k\n"), lvs::Format::spice, {});
   REQUIRE(top.ok());
   CHECK(db.cells.at(top.value()).name == "in.spice");
-  CHECK(is_not_implemented(lvs::read_netlist(db, spice("module a; endmodule\n"), lvs::Format::verilog, {})));
+  CHECK(lvs::read_netlist(db, lvs::Source{"a.v", std::string{"module a; endmodule\n"}}, lvs::Format::verilog, {}).ok());
 }
 
 TEST_CASE("detect_format detects a SPICE source", "[cap:lvs-netlist-input][req:Format selection]") {
