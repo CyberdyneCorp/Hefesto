@@ -33,5 +33,6 @@ inline constexpr std::string_view kInterrupted = "SCHEM-NET-018";
 inline constexpr std::string_view kUndrivenNode = "SCHEM-NET-019";
 inline constexpr std::string_view kOpenNet = "SCHEM-NET-020";
 inline constexpr std::string_view kShortedOutput = "SCHEM-NET-021";
+inline constexpr std::string_view kIncludedSubckt = "SCHEM-NET-022";
 
 }  // namespace hefesto::schem::net_codes

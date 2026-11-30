@@ -4,7 +4,9 @@
 // VulkanMesh3dRenderer's pipelines, multisampled pass and images (design.md
 // D8, tasks.md 5.3). Owner: RENDER3D.
 
+#include <algorithm>
 #include <cstddef>
+#include <tuple>
 #include <vector>
 
 #include "generated/mesh3d_renderer_spv.hpp"
@@ -157,6 +159,8 @@ struct VertexInput {
 VertexInput input_for(Kind kind) {
   constexpr VkFormat kVec4 = VK_FORMAT_R32G32B32A32_SFLOAT;
   constexpr VkFormat kVec2 = VK_FORMAT_R32G32_SFLOAT;
+  constexpr VkFormat kVec3 = VK_FORMAT_R32G32B32_SFLOAT;
+  constexpr VkFormat kRgba8 = VK_FORMAT_R8G8B8A8_UNORM;  // a vertex format every device supports
   constexpr VkFormat kUint = VK_FORMAT_R32_UINT;
   VertexInput in;
   in.binding.binding = 0;
@@ -182,6 +186,18 @@ VertexInput input_for(Kind kind) {
                        {2, 0, kUint, offsetof(GpuTriangle, layer)},
                        {3, 0, kVec2, offsetof(GpuTriangle, height)},
                        {4, 0, kUint, offsetof(GpuTriangle, pick)}};
+      break;
+    case Kind::heat:
+      in.binding.stride = sizeof(GpuHeat);
+      in.attributes = {{0, 0, kVec4, offsetof(GpuHeat, x0)},
+                       {1, 0, kVec2, offsetof(GpuHeat, z_bottom)},
+                       {2, 0, kRgba8, offsetof(GpuHeat, rgba)}};
+      break;
+    case Kind::edge:
+      in.binding.stride = sizeof(GpuEdge);
+      in.attributes = {{0, 0, kVec3, offsetof(GpuEdge, x0)},
+                       {1, 0, kVec3, offsetof(GpuEdge, x1)},
+                       {2, 0, kRgba8, offsetof(GpuEdge, rgba)}};
       break;
   }
   return in;
@@ -213,6 +229,20 @@ VariantState variant_state(Variant v) {
       return {false, true, false, true, false, false};
     case Variant::msaa_overlay:
       return {true, true, false, true, false, false};
+    case Variant::heat:
+      return {false, true, false, false, true};
+    case Variant::heat_blended:
+      return {false, true, false, true, false};
+    case Variant::heat_depth:
+      return {false, false, false, false, true};
+    case Variant::msaa_heat:
+      return {true, true, false, false, true};
+    case Variant::msaa_heat_blended:
+      return {true, true, false, true, false};
+    case Variant::edge:
+      return {false, true, false, false, false, false};
+    case Variant::msaa_edge:
+      return {true, true, false, false, false, false};
   }
   return {};
 }
@@ -252,6 +282,8 @@ struct FixedState {
                                                VK_DYNAMIC_STATE_DEPTH_BIAS};
   VkPipelineDynamicStateCreateInfo dynamic{};
 
+  // A heat prism is a triangle list of its six faces; an edge's quad may
+  // face either way, so it is not culled.
   FixedState(Kind kind, const VariantState& s) : input(input_for(kind)) {
     vertex_input.sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
     vertex_input.vertexBindingDescriptionCount = 1;
@@ -259,13 +291,14 @@ struct FixedState {
     vertex_input.vertexAttributeDescriptionCount = static_cast<std::uint32_t>(input.attributes.size());
     vertex_input.pVertexAttributeDescriptions = input.attributes.data();
     assembly.sType = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO;
-    assembly.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP;  // one strip per instance
+    assembly.topology = kind == Kind::heat ? VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST
+                                           : VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP;  // one strip per instance
     viewport.sType = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO;
     viewport.viewportCount = 1;
     viewport.scissorCount = 1;
     raster.sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO;
     raster.polygonMode = VK_POLYGON_MODE_FILL;
-    raster.cullMode = VK_CULL_MODE_BACK_BIT;
+    raster.cullMode = kind == Kind::edge ? VK_CULL_MODE_NONE : VK_CULL_MODE_BACK_BIT;
     raster.depthBiasEnable = VK_TRUE;
     raster.frontFace = VK_FRONT_FACE_CLOCKWISE;  // the z-mirrored scene (R1, Q-MISC-84): faces toward the viewer above
     raster.lineWidth = 1.0F;
@@ -333,7 +366,17 @@ VkPipeline make_pipeline(VkDevice device, VkPipelineLayout layout, const Pipelin
 }
 
 bool is_msaa(Variant v) {
-  return v == Variant::msaa_opaque || v == Variant::msaa_transparent || v == Variant::msaa_overlay;
+  switch (v) {
+    case Variant::msaa_opaque:
+    case Variant::msaa_transparent:
+    case Variant::msaa_overlay:
+    case Variant::msaa_heat:
+    case Variant::msaa_heat_blended:
+    case Variant::msaa_edge:
+      return true;
+    default:
+      return false;
+  }
 }
 
 }  // namespace
@@ -445,6 +488,40 @@ void Pipelines::destroy_overlay() noexcept {
   }
 }
 
+namespace {
+
+/// The heat map's or the edge overlay's index in lazy_vert_.
+std::size_t lazy_index(Kind kind) {
+  return kind == Kind::edge ? 1U : 0U;
+}
+
+}  // namespace
+
+void Pipelines::ensure_lazy(Kind kind, Variant variant, bool clipped) {
+  const auto key = std::tuple{kind, variant, clipped};
+  if ((is_msaa(variant) && msaa_pass_ == VK_NULL_HANDLE) || lazy_.contains(key)) {
+    return;
+  }
+  VkShaderModule& vert = lazy_vert_[lazy_index(kind)];
+  if (vert == VK_NULL_HANDLE) {
+    vert = kind == Kind::edge ? make_shader(device_, spv::kMesh3dEdgeVertSpv, sizeof(spv::kMesh3dEdgeVertSpv))
+                              : make_shader(device_, spv::kMesh3dHeatVertSpv, sizeof(spv::kMesh3dHeatVertSpv));
+  }
+  const bool msaa = is_msaa(variant);
+  lazy_.emplace(key, make_pipeline(device_, layout_,
+                                   PipelineSpec{kind, variant, vert, msaa ? msaa_frag_ : frag_,
+                                                msaa ? msaa_pass_ : target_pass_, clipped}));
+}
+
+VkPipeline Pipelines::lazy(Kind kind, Variant variant, bool clipped) const noexcept {
+  const auto it = lazy_.find(std::tuple{kind, variant, clipped});
+  return it != lazy_.end() ? it->second : VK_NULL_HANDLE;
+}
+
+bool Pipelines::lazy_built(Kind kind) const noexcept {
+  return std::ranges::any_of(lazy_, [kind](const auto& entry) { return std::get<0>(entry.first) == kind; });
+}
+
 void Pipelines::destroy_table(Table& table) noexcept {
   for (auto& row : table) {
     for (VkPipeline& p : row) {
@@ -459,6 +536,12 @@ void Pipelines::destroy() noexcept {
   destroy_table(clipped_);
   have_clipped_ = false;
   destroy_overlay();
+  for (const auto& [key, p] : lazy_) vkDestroyPipeline(device_, p, nullptr);
+  lazy_.clear();
+  for (VkShaderModule& m : lazy_vert_) {
+    if (m != VK_NULL_HANDLE) vkDestroyShaderModule(device_, m, nullptr);
+    m = VK_NULL_HANDLE;
+  }
   if (msaa_pass_ != VK_NULL_HANDLE) vkDestroyRenderPass(device_, msaa_pass_, nullptr);
   if (layout_ != VK_NULL_HANDLE) vkDestroyPipelineLayout(device_, layout_, nullptr);
   if (set_layout_ != VK_NULL_HANDLE) vkDestroyDescriptorSetLayout(device_, set_layout_, nullptr);

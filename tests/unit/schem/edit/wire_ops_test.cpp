@@ -25,6 +25,7 @@
 #include "hefesto/schem/edit/operations.hpp"
 #include "hefesto/schem/edit/wires.hpp"
 #include "hefesto/schem/file/properties.hpp"
+#include "sanitizers.hpp"
 
 namespace schem = hefesto::schem;
 namespace cmd = hefesto::cmd;
@@ -191,6 +192,7 @@ TEST_CASE("trim merges collinear wires and splits at T junctions", kWires) {
 // every wire against every endpoint, so a crafted document of tens of
 // thousands of wires never finished `trim`. Both modes (no compat switch).
 TEST_CASE("trim and break are not quadratic", kWires) {
+  HEFESTO_SKIP_UNDER_TSAN();
   constexpr int kCount = 40'000;
   schem::Document doc;
   for (int i = 0; i < kCount; ++i) doc.wires.push_back({{double(i), 0}, {double(i + 1), 0}, {}});  // one chain

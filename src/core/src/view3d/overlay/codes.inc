@@ -9,3 +9,7 @@
 // and describe the codes in its OVERLAY section.
 //
 // Owner: OVERLAY (P3) (openspec/changes/m10-3d-view/design.md D2/D3).
+HEFESTO_VIEW3D_CODE("VIEW3D-OVERLAY-001", warning, "A capacitance overlay has no extraction data: the cell's `.ext` file cannot be read or flattened (names the file and the reason); the overlay is empty.")
+HEFESTO_VIEW3D_CODE("VIEW3D-OVERLAY-002", warning, "The resistance-network overlay has no data: the cell's `.res.ext` file cannot be read (names the file and the reason); the overlay is empty.")
+HEFESTO_VIEW3D_CODE("VIEW3D-OVERLAY-003", warning, "An overlay input cap was reached (`.ext` nodes or couplings past the E3 limit of 2^22 values); the excess is dropped and the overlay is incomplete.")
+HEFESTO_VIEW3D_CODE("VIEW3D-OVERLAY-004", warning, "Malformed `.res.ext` records (rnode, resist or scale with missing or non-numeric fields) were skipped (gives the count).")

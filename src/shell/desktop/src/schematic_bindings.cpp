@@ -81,4 +81,23 @@ std::vector<std::string> SchematicKeyMap::reset_commands() const {
   return binding_changes(*tables_, defaults, kSchematicTable);
 }
 
+std::vector<KeyBindingTable> key_sheet_tables(const ui::MacroTables& macros, bool schematic_tab,
+                                              std::string_view tool) {
+  std::vector<KeyBindingTable> tables = key_binding_tables(macros);
+  const std::string_view first = schematic_tab ? kSchematicTable : (tool.empty() ? std::string_view{"box"} : tool);
+  std::stable_partition(tables.begin(), tables.end(), [first](const KeyBindingTable& t) { return t.name == first; });
+  return tables;
+}
+
+KeySheetLayout key_sheet_layout(float window_width, float window_height) noexcept {
+  KeySheetLayout out;
+  out.width = std::clamp(window_width - 2.0F * kKeySheetMargin, 0.0F, kKeySheetWidth);
+  out.height = std::clamp(window_height - kKeySheetTop - kKeySheetMargin, 0.0F, kKeySheetHeight);
+  out.right = std::max(0.0F, (window_width - out.width) / 2.0F);
+  out.top = kKeySheetTop;
+  out.list_height = std::max(0.0F, out.height - kKeySheetChrome);
+  out.fits = out.width > 0.0F && out.list_height >= kKeySheetMinList;
+  return out;
+}
+
 }  // namespace hefesto::shell

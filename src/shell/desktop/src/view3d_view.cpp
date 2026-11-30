@@ -70,6 +70,11 @@ View3dView::View3dView(ScreenContext& ctx, std::mutex& queue_mutex, std::functio
       pixel_ratio_(std::move(pixel_ratio)),
       viewport_(ui::Viewport::create()),
       shared_(std::make_shared<Shared>()) {
+  overlays_ = std::make_unique<View3dOverlayView>(ctx_);
+  overlays_->on_changed([this] {
+    dirty_ = true;
+    stage_paint_->invalidate();
+  });
   build_stage();
   build_side();
   std::weak_ptr<Shared> alive = shared_;
@@ -128,6 +133,9 @@ void View3dView::build_stage() {
   build_toolbar();
   stage_.add(toolbar_);
   toolbar_.place_bottom_left(kView3dToolbarMargin, kView3dToolbarMargin);  // floats over the view, as the board
+  // Task 15.1: the overlay legend floats at the top right of the view.
+  stage_.add(overlays_->legend());
+  overlays_->legend().place_top_right(kView3dToolbarMargin, kView3dToolbarMargin);
   root_.add(stage_, 1.0F);
 }
 
@@ -143,6 +151,9 @@ void View3dView::build_side() {
   side_column_.set_padding(kView3dSidePad, kView3dSidePad, kView3dSidePad, kView3dSidePad);
   side_column_.set_spacing(6.0F);
   build_actions(side_column_);
+  // Task 15.1: the Overlay section under the actions, above the scrolled
+  // layer stack (it stays shown, at a fixed place).
+  overlays_->build_section(side_column_);
   // The layer stack scrolls (sky130A has 349 rows); View and Inspect stay
   // shown below it, as the board pins projection and presets to the bottom.
   side_.set_spacing(6.0F);
@@ -494,6 +505,7 @@ void View3dView::refresh() {
   highlight_dirty_ = true;
   // The net overlay's search runs again only when the selection changed.
   net_overlay_.selection_maybe_changed(ctx_.editor().selection);
+  overlays_->refresh();  // a command may have written the .ext (extract all)
   dirty_ = true;
 }
 
@@ -556,6 +568,7 @@ void View3dView::on_frame() {
   if (!open) return;
   if (sync_pending_) sync();
   apply_default_camera();
+  overlays_->update(window(), uploaded_, magic_compat());
   if (dirty_) draw_frame();
 }
 
@@ -572,6 +585,8 @@ void View3dView::reset_window_state() {
   overlay_storage_.clear();
   overlay_converted_ = 0;
   overlay_truncated_ = false;
+  overlays_->reset();
+  last_params_.reset();
   pick_caption_.clear();
   rows_.clear();
   ghost_.clear();
@@ -788,6 +803,8 @@ void View3dView::draw_frame() {
   if (section_line_) params.section_plane = section_clip_plane(segment_in_mesh(*section_line_, mesh_units()));
   params.net_overlay = overlay_storage_;
   params.overlay_origin = overlay_origin_;
+  overlays_->apply(params);  // task 15.1: heat prisms, edges, opacity
+  last_params_ = params;
   const auto start = std::chrono::steady_clock::now();
   try {
     renderer_->draw(w->view, params, *target_);
@@ -940,6 +957,12 @@ void View3dView::paint_stage(ui::Painter& p, float w, float h) {
   p.text(TextRole::cell_subtitle, 18.0F, 31.0F, header.subtitle, t.text_secondary);
   // The gizmo and the pick caption sit above the floating toolbar.
   const float bottom = h - toolbar_cover();
+  // Task 15.1: the resistance network's value labels, below the header chip
+  // and above the toolbar, where they fit.
+  if (last_params_ && pixels_.first > 0) {
+    overlays_->paint_labels(p, win->view, *last_params_, pixels_, 1.0F / std::max(shown_ratio(), 0.01F),
+                            LabelArea{4.0F, 56.0F, w - 4.0F, bottom - 4.0F});
+  }
   paint_gizmo(p, bottom);
   std::string caption = pick_caption_;
   if (caption.empty() && section_line_ && section_first_) caption = "A placed · click A′";

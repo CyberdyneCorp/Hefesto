@@ -165,6 +165,21 @@ if(HEFESTO_TEST_DESKTOP_WINDOW)
         LABELS "desktop-window;desktop-window-${_system}"
         ENVIRONMENT "RAVEN_WINDOW_SYSTEM=${_system};CAD_ROOT=${_view3d_cad_root}"
         TIMEOUT 120)
+      # M10 3D overlay capture (m10-3d-view task 15.1): sky130_fd_sc_hd__inv_1
+      # extracted (`extract all`), the 3D tab with "Capacitance heat map" on;
+      # view3d-tab-overlay-<system>.ppm rides in the view3d-captures artifacts.
+      # Skipped without the pinned sky130 set (scripts/fetch_pdk.py sky130).
+      add_test(NAME "hefesto: 3D tab with the capacitance heat map overlay (${_system})"
+               COMMAND ${CMAKE_COMMAND} -DAPP=$<TARGET_FILE:hefesto>
+                       "-DPDK=${PROJECT_SOURCE_DIR}/.cache/pdks/ciel/sky130/versions/5740c4a81c42f9fe4af5ef2ee258a99151053d28/sky130A"
+                       "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/view3d-overlay-work-${_system}"
+                       "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/view3d-tab-overlay-${_system}.ppm"
+                       -P "${CMAKE_CURRENT_SOURCE_DIR}/view3d_overlay_capture.cmake")
+      set_tests_properties("hefesto: 3D tab with the capacitance heat map overlay (${_system})" PROPERTIES
+        LABELS "desktop-window;desktop-window-${_system}"
+        ENVIRONMENT "RAVEN_WINDOW_SYSTEM=${_system};CAD_ROOT=${_view3d_cad_root}"
+        SKIP_REGULAR_EXPRESSION "view3d overlay capture skipped"
+        TIMEOUT 1500)
     endif()
   endforeach()
 endif()

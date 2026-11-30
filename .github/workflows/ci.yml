@@ -747,10 +747,13 @@ jobs:
       # the view tabs at 362,24; macOS, whose 1024 px screen hides the view tabs: `tab schematic`), gating: the
       # tab line "hefesto: schematic tab ihp_style_tb.sch, <n> instances, 0 pending, canvas <w> x <h>", no
       # layout dock shown around the tab, a canvas of at least 400 x 250 px; `selection` (netlist, hilight net
-      # IN and instance C1, select instance R1), gating: R1's three rows in the field view and the highlights;
-      # then, reported in summary.txt (warnings, not gating): `field` (a field-editor change through setprop),
-      # `pan` (middle-drag and pinch), `netlist` (the `n` binding on a 4 s run, captured in the frame the
-      # Interrupt card shows) and `keys` (the key-binding sheet). M8 round 8.
+      # IN and instance C1, select instance R1 and wire 0), gating: R1's three rows in the field view and the
+      # highlights; then, reported in summary.txt (warnings, not gating): `field` (a field-editor change through
+      # setprop), `pan` (middle-drag and pinch), `netlist` (the `n` binding on a 4 s run, captured in the frame
+      # the Interrupt card shows), `descend-keys` (a click on x1 and the `e` binding), `hierarchy` (descend:
+      # the breadcrumb), `messages` (a failed command), `waveforms` (Linux: the disabled Waveforms segment's
+      # tooltip), `topbar` (Linux, 1920 x 1000: the top bar's Netlist button), `keys` (the key-binding sheet on
+      # the Schematic tab: its schematic table) and `keys-layout`. M8 rounds 8 and 9.
       - name: Capture the Schematic tab
         if: matrix.desktop || matrix.moltenvk
         shell: bash

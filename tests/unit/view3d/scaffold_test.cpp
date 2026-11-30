@@ -66,7 +66,7 @@ TEST_CASE("the MESH, INSPECT, EXPORT and OVERLAY stubs answer empty results", "[
   hefesto::gds::MemorySink out;
   CHECK(view3d::write_stl(*mesh, stack, {}, out, sink).ok());
   CHECK(out.position() == 84);  // EXPORT (task 11.4): an empty binary STL is its header and count
-  CHECK(view3d::overlay::color_of({}, 1.0, 0.0, 2.0) == view3d::overlay::Rgb{0, 0, 0});
+  CHECK(view3d::overlay::color_of({}, 1.0, 0.0, 2.0) == view3d::overlay::kNoDataColor);  // OVERLAY: an empty map draws the no-data colour
 }
 
 // The WIND3D stub test is replaced by tests/unit/view3d/client/ (M10 tasks

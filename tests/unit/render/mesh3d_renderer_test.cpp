@@ -26,6 +26,7 @@
 #include <fstream>
 #include <limits>
 #include <memory>
+#include <span>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -1872,4 +1873,508 @@ TEST_CASE("net overlay prisms relative to DrawParams::overlay_origin draw as the
   const render::TargetReadback b = f.draw(s, v, p);
   CHECK(a.color == b.color);
   CHECK(f.renderer.overlay_face_builds() == 2);
+}
+
+// --- parasitic and field overlays: heat map and edges (task 15.1, design D16) -----
+
+namespace {
+
+constexpr std::array<std::uint8_t, 3> kLow{40, 90, 220};
+constexpr std::array<std::uint8_t, 3> kMid{60, 200, 90};
+constexpr std::array<std::uint8_t, 3> kHigh{230, 60, 40};
+
+std::array<float, 3> display_rgb(const std::array<std::uint8_t, 3>& c) {
+  return {static_cast<float>(c[0]) / 255.0F, static_cast<float>(c[1]) / 255.0F, static_cast<float>(c[2]) / 255.0F};
+}
+
+std::array<int, 3> int_rgb(const std::array<std::uint8_t, 3>& c) {
+  return {c[0], c[1], c[2]};
+}
+
+/// A synthetic capacitance dataset on basic_scene: three nets (each its
+/// layer's prism) coloured low (ndiff), mid (poly) and high (metal1).
+std::vector<render::ColoredPrism> three_nets() {
+  return {{0.0F, 0.0F, 30.0F, 60.0F, 0.0F, 0.2F, kLow},
+          {40.0F, 0.0F, 60.0F, 60.0F, 0.3F, 0.5F, kMid},
+          {10.0F, 20.0F, 80.0F, 40.0F, 1.0F, 1.5F, kHigh}};
+}
+
+/// Every interior pixel of a face of `layer` (by its pick id, which the
+/// heat map leaves unchanged) shows the net's colour lit by the board
+/// factor of that face; returns the top face's pixel count.
+std::size_t check_heat_net(const Scene& s, const render::TargetReadback& r, const view3d::ViewState& v,
+                           view3d::LayerId layer, const std::array<std::uint8_t, 3>& rgb) {
+  const std::array<std::array<float, 3>, 5> normals{{{0, 0, 1}, {-1, 0, 0}, {0, -1, 0}, {1, 0, 0}, {0, 1, 0}}};
+  std::size_t top = 0;
+  for (const auto& n : normals) {
+    const auto pixels = face_pixels(s, r, layer, n);
+    if (n[2] == 1.0F) top = pixels.size();
+    const auto expected = render::lit_color(display_rgb(rgb), board(v, n));
+    for (const std::uint32_t c : pixels) {
+      INFO("layer " << int{layer} << ", normal (" << n[0] << ", " << n[1] << ", " << n[2] << ")");
+      CHECK(near_rgb(rgb_of(c), expected, 2));
+    }
+  }
+  return top;
+}
+
+/// The pixel the renderer draws model point (x, y, z) at (z a stack draw
+/// height), through project_to_window.
+std::pair<int, int> window_pixel(const view3d::ViewState& v, const render::DrawParams& p, double x, double y,
+                                 double z) {
+  const auto w = render::project_to_window(v, p, kWidth, kHeight, x, y, z);
+  REQUIRE(w.has_value());
+  return {static_cast<int>(std::floor(w->x)), static_cast<int>(std::floor(w->y))};
+}
+
+std::array<int, 3> color_at(const render::TargetReadback& r, std::pair<int, int> px) {
+  return rgb_of(r.color[pixel(r, px.first, px.second)]);
+}
+
+/// A synthetic resistance network on basic_scene: along the ndiff, across
+/// the poly and under metal1 (h 1.0; drawn on top, so it stays readable).
+std::vector<render::OverlayEdge> network() {
+  return {{5.0F, 50.0F, 0.2F, 25.0F, 50.0F, 0.2F, kLow},
+          {45.0F, 5.0F, 0.5F, 55.0F, 55.0F, 0.5F, kMid},
+          {15.0F, 35.0F, 0.2F, 70.0F, 35.0F, 0.2F, kHigh}};
+}
+
+/// The pixel of the point at `t` (0..1) along `e`.
+std::pair<int, int> edge_pixel(const view3d::ViewState& v, const render::DrawParams& p, const render::OverlayEdge& e,
+                               double t) {
+  const auto along = [t](float a, float b) {
+    return static_cast<double>(a) + (t * (static_cast<double>(b) - static_cast<double>(a)));
+  };
+  return window_pixel(v, p, along(e.x0, e.x1), along(e.y0, e.y1), along(e.z0, e.z1));
+}
+
+/// The distance in pixels from pixel `at`'s centre to `e` as drawn.
+double pixel_distance(const view3d::ViewState& v, const render::DrawParams& p, const render::OverlayEdge& e,
+                      std::pair<int, int> at) {
+  const auto a = render::project_to_window(v, p, kWidth, kHeight, static_cast<double>(e.x0),
+                                                 static_cast<double>(e.y0), static_cast<double>(e.z0));
+  const auto b = render::project_to_window(v, p, kWidth, kHeight, static_cast<double>(e.x1),
+                                                 static_cast<double>(e.y1), static_cast<double>(e.z1));
+  REQUIRE((a.has_value() && b.has_value()));
+  const double px = at.first + 0.5 - a->x;
+  const double py = at.second + 0.5 - a->y;
+  const double dx = b->x - a->x;
+  const double dy = b->y - a->y;
+  const double len2 = (dx * dx) + (dy * dy);
+  const double t = len2 > 0.0 ? std::clamp(((px * dx) + (py * dy)) / len2, 0.0, 1.0) : 0.0;
+  return std::hypot(px - (t * dx), py - (t * dy));
+}
+
+/// Every edge shows its colour at 20, 50 and 80 % of its length, except
+/// where a later edge (drawn over it: edges are drawn in span order, on
+/// top) passes within the line width of the sample.
+void check_edges_drawn(const view3d::ViewState& v, const render::DrawParams& p, const render::TargetReadback& r,
+                       std::span<const render::OverlayEdge> edges) {
+  for (std::size_t i = 0; i < edges.size(); ++i) {
+    const render::OverlayEdge& e = edges[i];
+    int checked = 0;
+    for (const double t : {0.2, 0.5, 0.8}) {
+      const auto at = edge_pixel(v, p, e, t);
+      const bool covered = std::ranges::any_of(edges.subspan(i + 1), [&](const render::OverlayEdge& later) {
+        return pixel_distance(v, p, later, at) <= static_cast<double>(p.edge_width_px) + 1.0;
+      });
+      if (covered) continue;
+      INFO("edge from (" << e.x0 << ", " << e.y0 << "), t " << t << ", pixel (" << at.first << ", " << at.second
+                         << ")");
+      CHECK(near_int(color_at(r, at), int_rgb(e.rgb), 1));
+      ++checked;
+    }
+    CHECK(checked >= 2);  // the samples are not all hidden
+  }
+}
+
+/// The overlap of coplanar_scene's ndiff and metal1 as a heat prism at the
+/// layers' own h and t: its top face coplanar with both layers' top faces.
+std::vector<render::ColoredPrism> coplanar_heat(float h, float t) {
+  return {{30000.0F, 20000.0F, 90000.0F, 60000.0F, h, h + t, kHigh}};
+}
+
+/// Over coplanar_losses' grid, the samples that do not show the heat
+/// prism's top face (its colour at board factor 1) or whose pick id is not
+/// the later layer's top face (the heat map writes no pick id).
+int heat_losses(const Scene& s, const render::TargetReadback& r, const view3d::ViewState& v, float top) {
+  int losses = 0;
+  for (int i = 0; i <= 12; ++i) {
+    for (int j = 0; j <= 8; ++j) {
+      const double x = 33000.0 + (54000.0 * i / 12.0);
+      const double y = 23000.0 + (34000.0 * j / 8.0);
+      const auto [px, py] = project(v, x, y, -static_cast<double>(top) * static_cast<double>(v.scale_z));
+      if (px < 1 || py < 1 || px + 1 >= r.width || py + 1 >= r.height) continue;
+      const auto ref = render::decode_pick(s.mesh, r.pick[pixel(r, px, py)]);
+      const bool won = ref.has_value() && ref->kind == render::PickKind::rect && layer_of(s.mesh, *ref) == 1 &&
+                       near_int(rgb_of(r.color[pixel(r, px, py)]), int_rgb(kHigh), 2);
+      losses += won ? 0 : 1;
+    }
+  }
+  return losses;
+}
+
+/// `under` with the heat colour `rgb` (top face, factor 1) blended over it
+/// at `alpha` in linear light.
+std::array<int, 3> heat_over(const std::array<int, 3>& under, const std::array<std::uint8_t, 3>& rgb, float alpha) {
+  std::array<int, 3> out{};
+  for (std::size_t i = 0; i < 3; ++i) {
+    const float lin = (alpha * render::srgb_to_linear(static_cast<float>(rgb[i]) / 255.0F)) +
+                      ((1.0F - alpha) * render::srgb_to_linear(static_cast<float>(under[i]) / 255.0F));
+    out[i] = static_cast<int>(std::lround(render::linear_to_srgb(lin) * 255.0F));
+  }
+  return out;
+}
+
+}  // namespace
+
+TEST_CASE("Capacitance heat map: each net in its colour, board-shaded per face, the pick image unchanged",
+          "[cap:hefesto-3d-visualization][req:Parasitic and field overlays]") {
+  // Scenario "Capacitance heat map" at the renderer (task 15.1): three nets
+  // of a synthetic dataset coloured low, mid and high, each prism over its
+  // net's geometry; every face shows its net's colour with the board factor
+  // of the face, the mesh under it keeps its pick ids. Overlays are native:
+  // the same image with magic-compat ON and OFF.
+  Fixture f;
+  const std::vector<render::ColoredPrism> nets = three_nets();
+  for (const int level : {0, 1}) {
+    std::vector<std::vector<std::uint32_t>> by_mode;
+    for (const bool magic_compat : {true, false}) {
+      const Scene s = basic_scene(magic_compat);
+      for (const view3d::Preset preset : {view3d::Preset::top, view3d::Preset::isometric}) {
+        INFO("magic-compat " << (magic_compat ? "ON" : "OFF") << ", preset " << static_cast<int>(preset)
+                             << ", level " << level);
+        const view3d::ViewState v = view_of(s, preset);
+        render::DrawParams p = f.params(s.stack, level);
+        const render::TargetReadback plain = f.draw(s, v, p);
+        p.heat_prisms = nets;
+        const render::TargetReadback r = f.draw(s, v, p);
+        CHECK(r.pick == plain.pick);
+        CHECK(check_heat_net(s, r, v, kNdiff, kLow) > 10);
+        CHECK(check_heat_net(s, r, v, kPoly, kMid) > 10);
+        CHECK(check_heat_net(s, r, v, kMetal, kHigh) > 10);
+        if (preset == view3d::Preset::isometric) by_mode.push_back(r.color);
+      }
+    }
+    REQUIRE(by_mode.size() == 2);
+    CHECK(by_mode[0] == by_mode[1]);
+  }
+  CHECK(f.renderer.heat_ready());
+  CHECK_FALSE(f.renderer.edges_ready());
+}
+
+TEST_CASE("Capacitance heat map over the dimmed base: DrawParams::dim_base dims the mesh, not the heat map",
+          "[cap:hefesto-3d-visualization][req:Parasitic and field overlays]") {
+  Fixture f;
+  const Scene s = basic_scene();
+  const view3d::ViewState v = view_of(s, view3d::Preset::top);
+  const std::vector<render::ColoredPrism> metal{three_nets()[2]};
+  for (const int level : {0, 1}) {
+    INFO("level " << level);
+    render::DrawParams p = f.params(s.stack, level);
+    const render::TargetReadback plain = f.draw(s, v, p);
+    p.heat_prisms = metal;
+    const render::TargetReadback lit = f.draw(s, v, p);
+    p.dim_base = true;
+    const render::TargetReadback dimmed = f.draw(s, v, p);
+    CHECK(dimmed.pick == plain.pick);
+    const auto m = project(v, 70, 30, 0);
+    CHECK(near_int(color_at(dimmed, m), int_rgb(kHigh), 2));  // the heat map is never dimmed
+    for (const auto& [x, y] : {std::pair{5.0, 5.0}, std::pair{50.0, 50.0}}) {  // ndiff, poly: off the heat map
+      const auto at = project(v, x, y, 0);
+      CHECK(color_at(lit, at) == color_at(plain, at));
+      const auto full = color_at(plain, at);
+      const auto got = color_at(dimmed, at);
+      for (std::size_t i = 0; i < 3; ++i) {
+        const float c = (static_cast<float>(full[i]) / 255.0F) * 0.35F;  // dimmed in display values
+        CHECK(std::abs(got[i] - static_cast<int>(std::lround(c * 255.0F))) <= 2);
+      }
+    }
+    const auto bg = project(v, 70, 55, 0);  // the background is not dimmed
+    CHECK(color_at(dimmed, bg) == color_at(plain, bg));
+  }
+}
+
+TEST_CASE("Capacitance heat map at heat_alpha below 1 blends over the mesh, writes no depth",
+          "[cap:hefesto-3d-visualization][req:Parasitic and field overlays]") {
+  // The reliability overlays' 0-100 % opacity: a blended pass without depth
+  // writes; heat_alpha 0 draws nothing.
+  Fixture f;
+  const Scene s = basic_scene();
+  const view3d::ViewState v = view_of(s, view3d::Preset::top);
+  const std::vector<render::ColoredPrism> ndiff{three_nets()[0]};
+  for (const int level : {0, 1}) {
+    INFO("level " << level);
+    render::DrawParams p = f.params(s.stack, level);
+    const render::TargetReadback plain = f.draw(s, v, p);
+    p.heat_prisms = ndiff;
+    p.heat_alpha = 0.5F;
+    const render::TargetReadback r = f.draw(s, v, p);
+    CHECK(r.pick == plain.pick);
+    CHECK(r.depth == plain.depth);
+    const auto at = project(v, 5, 5, 0);
+    CHECK(near_int(color_at(r, at), heat_over(color_at(plain, at), kLow, 0.5F), 2));
+    p.heat_alpha = 0.0F;
+    CHECK(f.draw(s, v, p).color == plain.color);
+  }
+}
+
+TEST_CASE("coplanar heat prism and mesh faces: the heat map wins at every pixel across small orbits",
+          "[cap:hefesto-3d-visualization][req:Parasitic and field overlays]") {
+  // The coplanar rule of task 17.5 extended to the heat map: its depth bias
+  // is one ordinal past the last drawn layer's, so a heat prism whose faces
+  // coincide with mesh faces (a net's own geometry) shows at every pixel in
+  // every orbit, both modes, levels 0 and 1, and the same frame is drawn
+  // twice the same.
+  Fixture f;
+  for (const bool magic_compat : {true, false}) {
+    for (const auto& [h, t] : {std::pair{0.0F, 0.0F}, std::pair{0.5F, 0.2F}}) {
+      const Scene s = coplanar_scene(true, h, t, magic_compat);
+      const std::vector<render::ColoredPrism> heat = coplanar_heat(h, t);
+      for (const view3d::Preset preset : {view3d::Preset::top, view3d::Preset::isometric}) {
+        for (const float turn : {0.0F, 0.5F, 1.0F, 2.0F, 7.0F, 23.0F}) {
+          for (const int level : {0, 1}) {
+            INFO("magic-compat " << (magic_compat ? "ON" : "OFF") << ", h " << h << ", t " << t << ", preset "
+                                 << static_cast<int>(preset) << ", turn " << turn << ", level " << level);
+            const view3d::ViewState v = mask_view(s, preset, turn, h + t);
+            render::DrawParams p = f.params(s.stack, level);
+            p.heat_prisms = heat;
+            const render::TargetReadback r = f.draw(s, v, p);
+            CHECK(heat_losses(s, r, v, h + t) == 0);
+            const render::TargetReadback again = f.draw(s, v, p);
+            CHECK(again.color == r.color);
+          }
+        }
+      }
+    }
+  }
+}
+
+TEST_CASE("Resistance network edges with values: edge pixels along each segment, not in the pick image",
+          "[cap:hefesto-3d-visualization][req:Parasitic and field overlays]") {
+  // Task 15.1 (15.3's renderer part): each network edge is a segment of
+  // edge_width_px on the screen in its colour, on top of the mesh (the edge
+  // under metal1 stays visible), with no pick id and no depth; the value
+  // labels are SHELL's, placed with project_to_window, which this test uses
+  // to find the edges. The same image with magic-compat ON and OFF.
+  Fixture f;
+  const std::vector<render::OverlayEdge> edges = network();
+  for (const int level : {0, 1}) {
+    std::vector<std::vector<std::uint32_t>> by_mode;
+    for (const bool magic_compat : {true, false}) {
+      const Scene s = basic_scene(magic_compat);
+      for (const view3d::Preset preset : {view3d::Preset::top, view3d::Preset::isometric}) {
+        INFO("magic-compat " << (magic_compat ? "ON" : "OFF") << ", preset " << static_cast<int>(preset)
+                             << ", level " << level);
+        const view3d::ViewState v = view_of(s, preset);
+        render::DrawParams p = f.params(s.stack, level);
+        const render::TargetReadback plain = f.draw(s, v, p);
+        p.overlay_edges = edges;
+        p.edge_width_px = 3.0F;
+        const render::TargetReadback r = f.draw(s, v, p);
+        CHECK(r.pick == plain.pick);
+        CHECK(r.depth == plain.depth);
+        check_edges_drawn(v, p, r, edges);
+        const auto off = project(v, 75, 5, 0);  // far from every edge: unchanged
+        CHECK(color_at(r, off) == color_at(plain, off));
+        if (preset == view3d::Preset::top) by_mode.push_back(r.color);
+      }
+    }
+    REQUIRE(by_mode.size() == 2);
+    CHECK(by_mode[0] == by_mode[1]);
+  }
+  CHECK(f.renderer.edges_ready());
+  CHECK_FALSE(f.renderer.heat_ready());
+}
+
+TEST_CASE("edge overlay lines are edge_width_px wide on the screen",
+          "[cap:hefesto-3d-visualization][req:Parasitic and field overlays]") {
+  Fixture f;
+  const Scene s = basic_scene();
+  const view3d::ViewState v = view_of(s, view3d::Preset::top);
+  const std::vector<render::OverlayEdge> edge{network()[0]};  // horizontal, y = 50
+  for (const float width : {2.0F, 6.0F}) {
+    INFO("width " << width);
+    render::DrawParams p = f.params(s.stack, 0);
+    p.overlay_edges = edge;
+    p.edge_width_px = width;
+    const render::TargetReadback r = f.draw(s, v, p);
+    const int column = window_pixel(v, p, 15, 50, 0.2).first;
+    int rows = 0;
+    for (int y = 0; y < kHeight; ++y) {
+      rows += near_int(rgb_of(r.color[pixel(r, column, y)]), int_rgb(kLow), 1) ? 1 : 0;
+    }
+    CHECK(std::abs(rows - static_cast<int>(width)) <= 1);
+  }
+}
+
+TEST_CASE("Coupling markers filtered by threshold: only the markers passed are drawn",
+          "[cap:hefesto-3d-visualization][req:Parasitic and field overlays]") {
+  // The threshold filter is CORE's (view3d::overlay); the renderer draws
+  // exactly the markers it is given: those at or above the threshold show,
+  // the filtered one leaves the picture unchanged.
+  struct Marker {
+    render::OverlayEdge edge;
+    double femtofarads;
+  };
+  const std::array<Marker, 3> markers{{{{15.0F, 10.0F, 0.2F, 50.0F, 10.0F, 0.5F, kHigh}, 0.8},
+                                       {{15.0F, 50.0F, 0.2F, 50.0F, 50.0F, 0.5F, kHigh}, 0.1},
+                                       {{70.0F, 30.0F, 1.5F, 50.0F, 5.0F, 0.5F, kMid}, 2.0}}};
+  constexpr double kThreshold = 0.5;
+  std::vector<render::OverlayEdge> passed;
+  for (const Marker& m : markers) {
+    if (m.femtofarads >= kThreshold) passed.push_back(m.edge);
+  }
+  REQUIRE(passed.size() == 2);
+  Fixture f;
+  const Scene s = basic_scene();
+  const view3d::ViewState v = view_of(s, view3d::Preset::top);
+  for (const int level : {0, 1}) {
+    INFO("level " << level);
+    render::DrawParams p = f.params(s.stack, level);
+    const render::TargetReadback plain = f.draw(s, v, p);
+    p.overlay_edges = passed;
+    p.edge_width_px = 3.0F;
+    const render::TargetReadback r = f.draw(s, v, p);
+    check_edges_drawn(v, p, r, passed);
+    const render::OverlayEdge& filtered = markers[1].edge;
+    for (const double t : {0.2, 0.5, 0.8}) {
+      const auto at = edge_pixel(v, p, filtered, t);
+      CHECK(color_at(r, at) == color_at(plain, at));
+    }
+  }
+}
+
+TEST_CASE("heat map and edges are clipped by the section plane",
+          "[cap:hefesto-3d-visualization][req:Parasitic and field overlays]") {
+  Fixture f;
+  const Scene s = basic_scene();
+  const view3d::ViewState v = view_of(s, view3d::Preset::top);
+  const std::vector<render::ColoredPrism> nets = three_nets();
+  const std::vector<render::OverlayEdge> edges = network();
+  for (const int level : {0, 1}) {
+    INFO("level " << level);
+    render::DrawParams p = f.params(s.stack, level);
+    p.section_plane = plane_x(35.0, true);
+    const render::TargetReadback plain = f.draw(s, v, p);
+    p.heat_prisms = nets;
+    p.overlay_edges = edges;
+    p.edge_width_px = 3.0F;
+    const render::TargetReadback r = f.draw(s, v, p);
+    CHECK(r.pick == plain.pick);
+    for (const auto& [x, y] : {std::pair{20.0, 25.0}, std::pair{5.0, 5.0}}) {  // removed: as without overlays
+      const auto at = project(v, x, y, 0);
+      CHECK(color_at(r, at) == color_at(plain, at));
+    }
+    const auto cut_edge = window_pixel(v, p, 26, 35, 0.2);  // the removed part of an edge
+    CHECK(color_at(r, cut_edge) == color_at(plain, cut_edge));
+    CHECK(near_int(color_at(r, project(v, 70, 25, 0)), int_rgb(kHigh), 2));            // kept: the heat map
+    CHECK(near_int(color_at(r, window_pixel(v, p, 62, 35, 0.2)), int_rgb(kHigh), 1));  // kept: the edge
+  }
+}
+
+TEST_CASE("no heat map or edges: nothing drawn and no heat or edge pipeline built",
+          "[cap:hefesto-3d-visualization][req:Parasitic and field overlays]") {
+  Fixture f;
+  const Scene s = basic_scene();
+  const view3d::ViewState v = view_of(s, view3d::Preset::isometric);
+  render::DrawParams p = f.params(s.stack, 1);
+  const render::TargetReadback plain = f.draw(s, v, p);
+  CHECK_FALSE(f.renderer.heat_ready());
+  CHECK_FALSE(f.renderer.edges_ready());
+  // Entries with a non-finite field are skipped: still nothing to draw.
+  const float nan = std::numeric_limits<float>::quiet_NaN();
+  const std::vector<render::ColoredPrism> broken_heat{{0.0F, 0.0F, nan, 60.0F, 0.0F, 0.2F, kLow}};
+  const std::vector<render::OverlayEdge> broken_edges{{0.0F, 0.0F, 0.0F, nan, 1.0F, 0.0F, kLow}};
+  p.heat_prisms = broken_heat;
+  p.overlay_edges = broken_edges;
+  render::TargetReadback r = f.draw(s, v, p);
+  CHECK((r.color == plain.color && r.pick == plain.pick));
+  // heat_alpha 0: no heat map.
+  const std::vector<render::ColoredPrism> nets = three_nets();
+  p.heat_prisms = nets;
+  p.heat_alpha = 0.0F;
+  r = f.draw(s, v, p);
+  CHECK(r.color == plain.color);
+  CHECK_FALSE(f.renderer.heat_ready());
+  CHECK_FALSE(f.renderer.edges_ready());
+}
+
+TEST_CASE("heat map and edges past their limits are cut and reported",
+          "[cap:hefesto-3d-visualization][req:Parasitic and field overlays]") {
+  // The crafted-input limits (standing rule of 2026-11-25): only the first
+  // kMaxHeatPrisms prisms and kMaxOverlayEdges edges are read.
+  Fixture f;
+  const Scene s = basic_scene();
+  const view3d::ViewState v = view_of(s, view3d::Preset::top);
+  render::DrawParams p = f.params(s.stack, 0);
+  const render::TargetReadback plain = f.draw(s, v, p);
+  const float nan = std::numeric_limits<float>::quiet_NaN();
+  std::vector<render::ColoredPrism> heat(render::kMaxHeatPrisms + 1U,
+                                         render::ColoredPrism{nan, 0.0F, 1.0F, 1.0F, 0.0F, 1.0F, kLow});
+  heat.back() = three_nets()[2];  // past the limit: not drawn
+  std::vector<render::OverlayEdge> edges(render::kMaxOverlayEdges + 1U,
+                                         render::OverlayEdge{nan, 0.0F, 0.0F, 1.0F, 1.0F, 0.0F, kLow});
+  edges.back() = network()[2];
+  p.heat_prisms = heat;
+  p.overlay_edges = edges;
+  const render::TargetReadback r = f.draw(s, v, p);
+  CHECK(f.renderer.heat_truncated());
+  CHECK(f.renderer.edges_truncated());
+  CHECK(r.color == plain.color);
+  p.heat_prisms = std::span<const render::ColoredPrism>(heat).first(render::kMaxHeatPrisms);
+  p.overlay_edges = std::span<const render::OverlayEdge>(edges).first(render::kMaxOverlayEdges);
+  static_cast<void>(f.draw(s, v, p));
+  CHECK_FALSE(f.renderer.heat_truncated());
+  CHECK_FALSE(f.renderer.edges_truncated());
+}
+
+TEST_CASE("heat and edge instances are built once per change, not per frame",
+          "[cap:hefesto-3d-visualization][req:Parasitic and field overlays]") {
+  Fixture f;
+  const Scene s = basic_scene();
+  view3d::ViewState v = view_of(s, view3d::Preset::isometric);
+  render::DrawParams p = f.params(s.stack, 0);
+  const std::vector<render::ColoredPrism> nets = three_nets();
+  std::vector<render::OverlayEdge> edges = network();
+  p.heat_prisms = nets;
+  p.overlay_edges = edges;
+  for (int i = 0; i < 3; ++i) {
+    view3d::apply(v, view3d::Gesture{view3d::Gesture::Kind::orbit, 5.0F, 0, 1, false, view3d::Preset::top});
+    static_cast<void>(f.draw(s, v, p));
+  }
+  CHECK(f.renderer.overlay_instance_builds() == 2);
+  edges[0].rgb = kHigh;
+  static_cast<void>(f.draw(s, v, p));
+  CHECK(f.renderer.overlay_instance_builds() == 3);
+}
+
+TEST_CASE("project_to_window places a model point where the frame draws it",
+          "[cap:hefesto-3d-visualization][req:Parasitic and field overlays]") {
+  // The helper SHELL places the overlay's 2D value labels with: the frame's
+  // own matrices (CAMERA's matrix on the z-mirrored scene, xy_scale and
+  // overlay_origin applied as to the overlay's instances).
+  const Scene s = basic_scene();
+  for (const view3d::Preset preset : {view3d::Preset::top, view3d::Preset::isometric, view3d::Preset::front}) {
+    INFO("preset " << static_cast<int>(preset));
+    const view3d::ViewState v = view_of(s, preset);
+    render::DrawParams p;
+    const auto w = render::project_to_window(v, p, kWidth, kHeight, 45.0, 30.0, 1.25);
+    REQUIRE(w.has_value());
+    const double z = -1.25 * static_cast<double>(v.scale_z);
+    const auto [px, py] = project(v, 45.0, 30.0, z);
+    CHECK(static_cast<int>(w->x) == px);
+    CHECK(static_cast<int>(w->y) == py);
+    CHECK(std::abs(w->depth - static_cast<double>(depth_of(v, 45.0, 30.0, z))) < 1e-5);
+    p.overlay_origin = {10.0, 20.0};
+    p.xy_scale = 0.5F;
+    const auto shifted = render::project_to_window(v, p, kWidth, kHeight, 80.0, 40.0, 1.25);
+    REQUIRE(shifted.has_value());
+    CHECK(std::abs(shifted->x - w->x) < 1e-3);
+    CHECK(std::abs(shifted->y - w->y) < 1e-3);
+  }
+  const view3d::ViewState v = view_of(s, view3d::Preset::top);
+  const render::DrawParams p;
+  CHECK_FALSE(render::project_to_window(v, p, 0, kHeight, 1.0, 1.0, 0.0).has_value());
+  CHECK_FALSE(render::project_to_window(v, p, kWidth, kHeight, std::nan(""), 1.0, 0.0).has_value());
 }

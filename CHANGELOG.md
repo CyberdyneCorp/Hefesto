@@ -94,6 +94,13 @@ release notices.
   view are printed once per build (never as feedback areas). The net
   overlay is drawn for at most 65,536 boxes (the status says when a net
   was cut) and is computed once per selection, not on every frame.
+- **3D overlays (phase 3 start).** The 3D tab's Overlay menu colours
+  each net by its total capacitance from the cell's `.ext` file (legend
+  in fF with range, opacity 0-100 %), shows coupling capacitors above a
+  threshold, and draws `extresist` resistance networks (`.res.ext`) as
+  edges labelled in ohms. Entries without data are disabled and name the
+  missing file. Crafted or huge `.ext`/`.res.ext` files are capped and
+  the legend says when an overlay was cut.
 
 ## Unreleased (M9: LVS and simulation, in progress)
 
@@ -291,6 +298,26 @@ release notices.
   In the desktop app `xschem clear` asks about a modified document,
   `xschem saveas` with no file opens the save dialog and `xschem paste`
   with no point pastes at the pointer.
+- **xschem and schematic commands (M8 round 9).** `xschem search`,
+  `xschem selected_set rect|text`, `xschem set header_text` and `xschem
+  setprop rect` (one undo step, none when nothing changes); `schematic
+  setprop box`, `schematic setprop schematic <text>` (the header text),
+  `schematic nets`, `schematic net <instance> <pin>` and `schematic export
+  svg <file> [-selection]` (a headless SVG drawing; pdf and png not yet).
+- **Schematic netlisting and symbols (M8 round 9).** The flat netlist is rooted
+  at a subcircuit named like the top cell with xschem-compat ON, as xschem
+  does; `@pinlist` of an instance with `spice_sym_def` follows the included
+  `.subckt` port order (warning SCHEM-NET-022 when it cannot be read);
+  symbol-generator stderr is captured (SCHEM-LIB-013 with xschem-compat OFF,
+  copied as written by a headless ON run); a headless `schematic netlist`
+  prints xschem's `has_included_subcircuit` line; `schematic simulate`,
+  `annotate` and `probe` name M9 in their error. Schematic tab: redrawn board,
+  white dashed selection mark, key sheet on the schematic table, placeholder
+  for missing symbols. With xschem-compat ON the flat netlist holds only its
+  first comment line, the root body and `.end`; generator stderr warnings
+  skip empty lines and stop at 1,000 per run; `xschem search` selects and
+  highlights through `schematic select` (new `select box`) and `schematic
+  hilight` (new `hilight wire`).
 
 ### Changed
 
