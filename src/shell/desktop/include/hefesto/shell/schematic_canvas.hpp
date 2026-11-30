@@ -86,7 +86,7 @@ struct SceneArc {
 };
 
 struct SceneText {
-  std::string text;  // `@key` tokens replaced by the instance's attribute values
+  std::string text;  // a symbol text: its `@`/`%` tokens replaced for the instance
   schem::Point origin;
   int rotation = 0;
   int flip = 0;
@@ -116,6 +116,9 @@ struct SchematicScene {
 
   /// The topmost instance whose box holds `p` (the last drawn), or npos.
   [[nodiscard]] std::size_t instance_at(schem::Point p) const noexcept;
+  /// The index of the topmost wire (the last drawn) within `tolerance`
+  /// schematic units of `p`, or npos (M8 round 10: wires were not picked).
+  [[nodiscard]] std::size_t wire_at(schem::Point p, double tolerance) const noexcept;
 };
 
 /// The symbol of one placed instance (never null: a missing symbol gives
@@ -130,12 +133,24 @@ struct SceneHighlight {
   std::set<std::string> instances;
 };
 
-/// The scene of `document`. An instance whose lookup gives `pending` (the
+/// What the instance-independent text tokens of the scene's symbol texts
+/// take: `@path` (the hierarchy path without its leading `.`, "x1."),
+/// `@schname` (the document; empty: the document's own path) and
+/// `@topschname` (empty: the document).
+struct SceneTokens {
+  std::string path;
+  platform::Path schematic;
+  platform::Path top_schematic;
+};
+
+/// The scene of `document`, its symbol texts substituted for each instance
+/// (schematic-symbols-and-libraries "Text substitution tokens"). An
+/// instance whose lookup gives `pending` (the
 /// resolver's pending_symbol(), schematic_symbols.hpp) is marked pending:
 /// drawn with the placeholder until its symbol is resolved.
 [[nodiscard]] SchematicScene build_scene(const schem::Document& document, const SymbolLookup& lookup,
                                          const SceneHighlight& highlight = {},
-                                         const schem::Symbol* pending = nullptr);
+                                         const schem::Symbol* pending = nullptr, SceneTokens tokens = {});
 
 /// A lookup through `session.symbols`, resolving through the session's
 /// search path and file system (`session.files`), with the warnings to
@@ -217,13 +232,40 @@ inline constexpr double kTextAdvance = 0.6;
 /// symbol, in schematic units (M8 round 9: the placeholder was not drawn).
 inline constexpr double kPlaceholderHalf = 20.0;
 
-/// The box a canvas text covers in schematic units: from its origin (the
-/// top-left corner, as drawn: rotation is not drawn), kTextAdvance x height
-/// per character of the longest line, one height per line. The scene's box
-/// takes it in, so the fit shows whole texts (M8 round 9: the fit took only
-/// text origins, which cut a long value off at the canvas edge); an
-/// instance's pick box does not.
-[[nodiscard]] SceneBox scene_text_box(const SceneText& text) noexcept;
+/// Vertical lines stack their glyphs one under the other, each upright, at
+/// this share of the text height per glyph.
+inline constexpr double kVerticalGlyphStep = 0.85;
+
+/// One line of a canvas text as the canvas draws it (M8 round 10: the
+/// rotation and flip of a text were not drawn). Raven draws no rotated
+/// glyphs, so a text stays readable: the flip, then the rotation (each
+/// step 90 degrees clockwise on screen, schematic-file-format "Text
+/// records") turn the text's reading direction and line direction about
+/// its anchor; a line read left to right or right to left is drawn
+/// horizontally (right to left: it ends at the anchor, `align_end`), a line
+/// read down or up is drawn as a column of upright glyphs read downwards
+/// (read up: the column ends at the anchor). Lines keep their order from
+/// the top, or from the left for columns. A Hefesto display choice in both
+/// modes: the exact xschem font metrics are not established (clean room).
+struct SceneTextLine {
+  std::string text;
+  schem::Point at;          // the top-left corner of the line (align_end: its top-right corner)
+  bool vertical = false;    // a column of upright glyphs, kVerticalGlyphStep x height apart
+  bool align_end = false;   // horizontal, read right to left: the line ends at `at`
+  std::size_t glyphs = 0;   // UTF-8 code points
+  double height = 0.0;      // the text height in schematic units
+};
+
+/// The lines of `text` placed by its rotation and flip.
+[[nodiscard]] std::vector<SceneTextLine> scene_text_lines(const SceneText& text);
+
+/// The box a canvas text covers in schematic units: the union of its
+/// placed lines (scene_text_lines), kTextAdvance x height per character of
+/// a horizontal line, one height per line. The scene's box takes it in, so
+/// the fit shows whole texts (M8 round 9: the fit took only text origins,
+/// which cut a long value off at the canvas edge); an instance's pick box
+/// does not.
+[[nodiscard]] SceneBox scene_text_box(const SceneText& text);
 
 /// The pixel size of a text of y scale `scale` at `zoom` (pixels per
 /// schematic unit), at most kMaxTextPx; nullopt below kMinTextPx (not drawn).

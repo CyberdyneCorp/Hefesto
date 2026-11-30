@@ -92,7 +92,7 @@ Captured locally on macOS from the desktop app during M9 round 4 (no CI capture 
 
 ## Screenshots (running app, M8)
 
-Captured by CI on macOS from the desktop app (`hefesto --input ... --capture FILE`, step "Capture the Schematic tab", `scripts/capture_schematic_tab.py`; CI run 46238234081). The tab follows the M8 schematic board ([`Schematic.dc.html`](docs/design/mockups/Schematic.dc.html), render [`schematic-m8.png`](docs/images/ui/schematic-m8.png)).
+Captured by CI on macOS from the desktop app (`hefesto --input ... --capture FILE`, step "Capture the Schematic tab", `scripts/capture_schematic_tab.py`; CI run 46325962819). The tab follows the M8 schematic board ([`Schematic.dc.html`](docs/design/mockups/Schematic.dc.html), render [`schematic-m8.png`](docs/images/ui/schematic-m8.png)).
 
 ### Schematic tab
 
@@ -117,6 +117,18 @@ The `n` binding on a resistor whose value takes 4 s of Tcl: the netlist bar show
 Left, the breadcrumb after descending into `x1` (`top.sch › x1`); right, the messages panel with the error of a failed command and the warning of a missing symbol.
 
 <p><img src="docs/images/app/m8-schematic-hierarchy.png" alt="Schematic breadcrumb after a descend" width="49%"> <img src="docs/images/app/m8-schematic-messages.png" alt="Schematic messages panel" width="49%"></p>
+
+The rotated resistor inside `x1` writes its texts ("R1", "1k", "m=1") as columns of upright glyphs beside the symbol. `Ctrl+E` or a click on the "top.sch" crumb goes back to the top.
+
+### Editing on the canvas
+
+Left, a click on a wire selects it alone (`schematic select wire 0`) and the properties panel shows it; right, a library row dragged onto the canvas is placed where it is dropped (`schematic place ammeter.sym <x> <y>`, the new `Vmeas1`).
+
+<p><img src="docs/images/app/m8-schematic-wire-pick.png" alt="A wire picked by a click" width="49%"> <img src="docs/images/app/m8-schematic-drag-place.png" alt="A symbol placed by drag from the library" width="49%"></p>
+
+Left, the default keys on `x1` (R rotate, F flip, u and U undo and redo, k highlight, q properties): its texts follow the rotation; right, Copy and Paste through the system clipboard (Command-C, Command-V at the pointer): the pasted `x2` is selected and shown in the properties panel.
+
+<p><img src="docs/images/app/m8-schematic-default-keys.png" alt="Default keys on an instance" width="49%"> <img src="docs/images/app/m8-schematic-clipboard.png" alt="Copy and Paste through the system clipboard" width="49%"></p>
 
 ### Key bindings
 
