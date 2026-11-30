@@ -487,7 +487,7 @@ reason = "its diagnostics differ in text from xschem's (Hefesto's coded SCHEM-* 
 [SCHEM-NL-14]
 decisions = ["Q-SCHEM-60", "Q-SCHEM-74"]
 outputs = ["stdout.txt", "stderr.txt"]
-reason = "its diagnostics differ in text from xschem's (Hefesto's coded SCHEM-* warnings against xschem's ERC and loader lines): approved deviation Q-SCHEM-60 for stderr.txt; the files, the exit status and stdout.txt stay compared, and the message texts are covered by the 'Errors and warnings' and 'Malformed input' unit tests; stdout.txt: the has_included_subcircuit line names the included file resolved against the schematic's folder (/work/input/x.spice) where xschem, started in /work, names /work/x.spice; the rest of the line and of stdout.txt is compared (Q-SCHEM-74)"
+reason = "its diagnostics differ in text from xschem's (Hefesto's coded SCHEM-* warnings against xschem's ERC and loader lines): approved deviation Q-SCHEM-60 for stderr.txt; stdout.txt: the has_included_subcircuit line names the included file resolved against the schematic's folder (/work/input/x.spice) where xschem, started in /work, names /work/x.spice (Q-SCHEM-74), so replay leaves stdout.txt uncompared; the files and the exit status stay compared, and the rest of that line is checked by the unit test 'Included subcircuit file missing' (tests/unit/schem/net/netlist_test.cpp)"
 
 [SCHEM-NL-16]
 decisions = ["Q-SCHEM-60"]

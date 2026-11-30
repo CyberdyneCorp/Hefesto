@@ -1194,10 +1194,14 @@ DECIDED: dict[str, tuple[list[str], list[str], str]] = {
                     "/work/input/x.sym, no 'Symbol not found'); xschem resolves them against its start folder /work"),
     **{case_id: (["Q-SCHEM-60"], ["stderr.txt"], DIAG_REASON) for case_id in DIAG_CASES},
     "SCHEM-NL-14": (["Q-SCHEM-60", "Q-SCHEM-74"], ["stdout.txt", "stderr.txt"],
-                    DIAG_REASON + "; stdout.txt: the has_included_subcircuit line names the included file "
-                    "resolved against the schematic's folder (/work/input/x.spice) where xschem, started in "
-                    "/work, names /work/x.spice; the rest of the line and of stdout.txt is compared (Q-SCHEM-74)"),
-    # Q-SCHEM-79 (records SR9-2, approved 2026-11-29); ci.yml run 46286845508: test_generators.spice,
+                    "its diagnostics differ in text from xschem's (Hefesto's coded SCHEM-* warnings against "
+                    "xschem's ERC and loader lines): approved deviation Q-SCHEM-60 for stderr.txt; stdout.txt: "
+                    "the has_included_subcircuit line names the included file resolved against the schematic's "
+                    "folder (/work/input/x.spice) where xschem, started in /work, names /work/x.spice "
+                    "(Q-SCHEM-74), so replay leaves stdout.txt uncompared; the files and the exit status stay "
+                    "compared, and the rest of that line is checked by the unit test 'Included subcircuit file "
+                    "missing' (tests/unit/schem/net/netlist_test.cpp)"),
+    # Q-SCHEM-79 (recorded 2026-11-29 from accepted SR9-2); ci.yml run 46286845508: test_generators.spice,
     # stdout.txt and the exit status match.
     "SCHEM-NL-23": (["Q-SCHEM-79"], ["stderr.txt"],
                     "generator stderr ('tier node=VDD', 'tier node=VSS', 'res value=|100|') copied once per "

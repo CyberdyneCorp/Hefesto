@@ -323,11 +323,13 @@ release notices.
   one generator gives a symbol per distinct argument (Q-SCHEM-73, both
   modes); `xschem select instance <id>` takes an index like `getprop`
   (`clear` and `fast` work, the result is 1 or 0); new `schematic deck
-  [<file>]` and `schematic vector <net> [-path <path>]`; `schematic export
-  pdf|png` report "after M8" (deferred, svg stays). Schematic tab: rotated
+  [<file>]` and `schematic vector <net> [-path <path>]` (a `-path` is
+  walked through the instances, so ports resolve without descending);
+  `schematic export pdf|png` report "after M8" whatever the other
+  arguments (deferred, svg stays). Schematic tab: rotated
   texts drawn, wires picked by click, library rows placed by drag, ascend
   and breadcrumb clicks, the properties panel follows the sole selection.
-- M8 round 10 decisions: Q-SCHEM-73..79 approved 2026-11-29; SR9 items
+- M8 round 10 decisions: Q-SCHEM-73..78 approved 2026-11-29; 79 records SR9-2; SR9 items
   accepted, export pdf|png deferred past M8.
 
 ### Changed

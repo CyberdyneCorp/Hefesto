@@ -452,35 +452,30 @@ def keys_run(app: App, name: str, commands: str, table: str | None) -> Run:
     return run
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--app", required=True)
-    parser.add_argument("--leg", required=True)
-    parser.add_argument("--out", required=True, type=Path)
-    a = parser.parse_args()
-    a.out.mkdir(parents=True, exist_ok=True)
-    app = App(a.app, a.leg, a.out)
+def canvas_runs(app: App, tab, canvas, fitted) -> list:
+    """The runs that need the canvas: pan, netlist, keys, navigation, clipboard and drag-to-place."""
+    runs = [pan_run(app, canvas, fitted.group("z") if fitted else "?"),
+            netlist_run(app, canvas),
+            descend_keys_run(app, canvas),
+            # M8 round 10.
+            ascend_run(app, canvas),
+            crumb_run(app, canvas),
+            default_keys_run(app, canvas),
+            clipboard_run(app, canvas)]
+    library = point(LIBRARY_AT, tab.state())
+    if library is not None:
+        runs.append(drag_place_run(app, library, canvas, instances(tab)))
+    return runs
 
-    tab, canvas = tab_run(app)
-    fitted = ZOOM.search(tab.state())
-    selection = selection_run(app)
-    runs = [tab, selection]
-    gating = [tab, selection]
+
+def reported_runs(app: App, tab, selection, canvas) -> list:
+    """The runs after the two gating ones (tab and selection), in the order the summary lists them."""
+    runs = []
     rows = point(ROWS_AT, selection.state())
     if rows is not None:
         runs.append(field_run(app, rows))
     if canvas is not None:
-        runs.append(pan_run(app, canvas, fitted.group("z") if fitted else "?"))
-        runs.append(netlist_run(app, canvas))
-        runs.append(descend_keys_run(app, canvas))
-        # M8 round 10.
-        runs.append(ascend_run(app, canvas))
-        runs.append(crumb_run(app, canvas))
-        runs.append(default_keys_run(app, canvas))
-        runs.append(clipboard_run(app, canvas))
-        library = point(LIBRARY_AT, tab.state())
-        if library is not None:
-            runs.append(drag_place_run(app, library, canvas, instances(tab)))
+        runs += canvas_runs(app, tab, canvas, ZOOM.search(tab.state()))
     wire = point(WIRE0_AT, tab.state())
     if wire is not None:
         runs.append(wire_pick_run(app, wire))
@@ -491,7 +486,11 @@ def main() -> int:
         runs.append(topbar_run(app))
     runs.append(keys_run(app, "keys", f"schematic open {TESTBENCH}; tab schematic; panel keys show", "schematic"))
     runs.append(keys_run(app, "keys-layout", "panel keys show", None))
+    return runs
 
+
+def summary_lines(runs: list, gating: list, leg: str) -> list[str]:
+    """One verdict line per run with its notes and state; a reported run that failed is a CI warning."""
     lines = []
     for run in runs:
         verdict = "ok" if run.ok else ("FAILED" if run in gating else "not reached")
@@ -500,9 +499,25 @@ def main() -> int:
         if run.state():
             lines.append(f"  state: {run.state()}")
         if not run.ok and run not in gating:
-            print(f"::warning::Schematic capture '{run.name}' ({a.leg}): " +
+            print(f"::warning::Schematic capture '{run.name}' ({leg}): " +
                   "; ".join(n for n in run.notes if n.startswith("FAILED")))
-    summary = "\n".join(lines) + "\n"
+    return lines
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--app", required=True)
+    parser.add_argument("--leg", required=True)
+    parser.add_argument("--out", required=True, type=Path)
+    a = parser.parse_args()
+    a.out.mkdir(parents=True, exist_ok=True)
+    app = App(a.app, a.leg, a.out)
+
+    tab, canvas = tab_run(app)
+    selection = selection_run(app)
+    gating = [tab, selection]
+    runs = gating + reported_runs(app, tab, selection, canvas)
+    summary = "\n".join(summary_lines(runs, gating, a.leg)) + "\n"
     (a.out / "summary.txt").write_text(summary)
     print(summary)
     return 0 if all(run.ok for run in gating) else 1

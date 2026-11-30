@@ -216,8 +216,10 @@ TEST_CASE("SCHEM-NL-14 netlist", "[cap:schematic-netlisting][req:Schematic resol
 // "Included subcircuit file missing" (SCHEM-NL-14, M8 round 9): the
 // `.include x.spice` of withdef.sym names no file. ON prints xschem's line
 // for stdout (the file resolved against the schematic's folder, so
-// /work/input/x.spice where xschem names /work/x.spice: proposed
-// Q-SCHEM-74), OFF only the coded warning; the run succeeds in both modes.
+// /work/input/x.spice where xschem names /work/x.spice: Q-SCHEM-74,
+// approved 2026-11-29, an approved deviation of the golden stdout.txt, so
+// this test is what checks the rest of the line), OFF only the coded
+// warning; the run succeeds in both modes.
 TEST_CASE("Included subcircuit file missing", "[cap:schematic-netlisting][req:Subcircuit definitions]") {
   for (const bool mode : {true, false}) {
     INFO("xschem-compat " << mode);
@@ -940,7 +942,7 @@ std::size_t device_lines(const std::string& text) {
 
 }  // namespace
 
-// SR9-1 (standing rule, proposed 2026-11-28): with xschem-compat ON a
+// SR9-1 (standing rule, accepted by the user 2026-11-29): with xschem-compat ON a
 // subcircuit named like the top schematic is the root of the flat netlist.
 TEST_CASE("Subcircuit named like the top becomes the root", "[cap:schematic-netlisting][req:Flat netlist]") {
   const auto r = same_named_root(true);
