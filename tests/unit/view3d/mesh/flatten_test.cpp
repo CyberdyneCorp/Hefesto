@@ -96,6 +96,32 @@ TEST_CASE("without a cut box an instance beside the root's paint has no missing 
   CHECK(view3d::test::open_edge(*mesh, 0).empty());
 }
 
+TEST_CASE("Abutting cells leave no inner faces", "[cap:view-3d][req:Rendered geometry]") {
+  // Two instances of a cell holding metal1 (0,0)-(10,10), at x = 0 and
+  // x = 10: one outline (0,0)-(20,10), no side face along x = 10 (decision
+  // J6, both modes).
+  const auto t = view3d::test::build_tech();
+  db::CellLibrary lib;
+  db::CellDef& root = *lib.create("root", t.tech->plane_count()).value();
+  db::CellDef& child = *lib.create("child", t.tech->plane_count()).value();
+  view3d::test::paint(child, t, Rect{0, 0, 10, 10}, t.metal1);
+  view3d::test::place(root, child, db::translation(0, 0), "u1");
+  view3d::test::place(root, child, db::translation(10, 0), "u2");
+  const auto stack = view3d::test::stack_of({view3d::test::layer("metal1", t.metal1, 2.0F, 0.5F)});
+  for (const bool compat : {true, false}) {
+    INFO("magic-compat " << compat);
+    const view3d::LayerStack s{view3d::Mode::layout_layer, {stack.layers().begin(), stack.layers().end()}, compat,
+                               0.01};
+    const auto mesh = view3d::test::build(s, root, db::expand(Rect{0, 0, 20, 10}, 1), false);
+    REQUIRE(mesh.has_value());
+    CHECK(view3d::test::face_area(*mesh, 0) == 20.0 * 10.0);
+    CHECK(view3d::test::side_length(*mesh, 0) == 60.0);
+    const auto sides = view3d::test::sides_of(*mesh, 0);
+    CHECK(std::none_of(sides.begin(), sides.end(), [](const Seg& g) { return g.x0 == 10.0 && g.x1 == 10.0; }));
+    CHECK(view3d::test::open_edge(*mesh, 0).empty());
+  }
+}
+
 TEST_CASE("a box over one transistor meshes only the geometry inside it",
           "[cap:hefesto-3d-visualization][req:Mesh generation from layout]") {
   const auto t = view3d::test::build_tech();
