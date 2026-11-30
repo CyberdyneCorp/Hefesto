@@ -11,6 +11,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdio>
+#include <iterator>
 #include <limits>
 #include <mutex>
 #include <numeric>
@@ -271,9 +272,9 @@ std::optional<view3d::overlay::FieldQuantity> step_quantity(const OverlayControl
   const std::optional<view3d::overlay::FieldQuantity> now = shown_quantity(controls, sources, shown);
   if (!now || step == 0) return now;
   const std::vector<view3d::overlay::FieldQuantity> listed = field_quantities(sources.fields, shown);
-  const auto at = static_cast<long>(std::find(listed.begin(), listed.end(), *now) - listed.begin());
-  const long last = static_cast<long>(listed.size()) - 1;
-  return listed[static_cast<std::size_t>(std::clamp(at + step, 0L, last))];
+  const std::ptrdiff_t at = std::find(listed.begin(), listed.end(), *now) - listed.begin();
+  const std::ptrdiff_t last = std::ssize(listed) - 1;
+  return listed[static_cast<std::size_t>(std::clamp<std::ptrdiff_t>(at + step, 0, last))];
 }
 
 OverlayStepperView dataset_stepper(const OverlayControls& controls, const OverlaySources& sources,
