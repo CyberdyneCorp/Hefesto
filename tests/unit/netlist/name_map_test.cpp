@@ -7,7 +7,7 @@
 // - the map's ordering and lookups;
 // - render_with_map's text equals render()'s on every NETLIST golden case
 //   that runs without a PDK (its commands replayed in process; no capture);
-// - every net and device of the sky130 NETLIST-PDK inputs has a map entry,
+// - every net and device of the NETLIST-PDK inputs has a map entry,
 //   and each net's layout point lies on its node: the extractor's node
 //   (its connected region on the entry's layer) at the point carries the
 //   entry's layout name (skipped when the PDK set is not in .cache/pdks).
@@ -21,6 +21,7 @@
 #include <fstream>
 #include <limits>
 #include <memory>
+#include <optional>
 #include <random>
 #include <set>
 #include <sstream>
@@ -297,25 +298,32 @@ NodeNames layout_nodes(const hefesto::db::CellDef& def, const hefesto::tech::Tec
   return out;
 }
 
-}  // namespace
+// One NETLIST-PDK input set: the captured `.ext` files of `extract_case`,
+// netlisted flat without parasitics in a session with the PDK's tech and the
+// magicrc's `scalegrid`; the connectivity check runs when the .mag library
+// is in the set. `substrate` is the node name of the implicit substrate
+// (no paint in a cell). Returns the nets and devices checked.
+struct PdkCase {
+  std::optional<fs::path> tech;
+  std::optional<fs::path> library;
+  std::string extract_case;
+  std::string scalegrid;
+  std::string substrate;
+};
 
-TEST_CASE("every net and device of the sky130 NETLIST-PDK inputs maps to a point on its node",
-          "[cap:lvs-command][req:Layout netlist from extraction]") {
-  const auto tech = hefesto::test::pinned_sky130a_tech();
-  const auto library = hefesto::test::pinned_library(hefesto::test::kSky130A);
-  const fs::path ext = kSource / "tests/golden/EXTRACT/cases/EXTRACT-PDK-sky130_fd_sc_hd/expected/collected/ext";
-  if (!tech || !library) {
-    SKIP("the sky130A PDK set is not in .cache/pdks");
-  }
-  if (!fs::is_directory(ext)) {
-    SKIP("EXTRACT-PDK-sky130_fd_sc_hd has no captured .ext files");
+std::pair<int, int> check_pdk_case(const PdkCase& pdk) {
+  const fs::path ext = kSource / "tests/golden/EXTRACT/cases" / pdk.extract_case / "expected/collected/ext";
+  if (!pdk.tech || !fs::is_directory(ext)) {
+    return {0, 0};
   }
   const fs::path work = fresh_directory("pdk");
   fs::current_path(work);
   DiskSession s;
-  REQUIRE(s.run("tech load " + tech->string() + " -noprompt").ok());
-  REQUIRE(s.run("scalegrid 1 2").ok());  // as sky130A.magicrc does before the capture
-  REQUIRE(s.run("addpath " + library->string()).ok());
+  REQUIRE(s.run("tech load " + pdk.tech->string() + " -noprompt").ok());
+  REQUIRE(s.run("scalegrid " + pdk.scalegrid).ok());  // as the PDK's magicrc does before the capture
+  if (pdk.library) {
+    REQUIRE(s.run("addpath " + pdk.library->string()).ok());
+  }
   // No parasitic capacitor or resistor lines: every element line is a
   // device (parasitics have no device entry).
   spice::SpiceSettings flat;
@@ -324,7 +332,7 @@ TEST_CASE("every net and device of the sky130 NETLIST-PDK inputs maps to a point
   int nets = 0;
   int devices = 0;
   for (const std::string& cell : ext_cells(ext)) {
-    INFO(cell);
+    INFO(pdk.extract_case << " " << cell);
     const auto rendered = spice::render_with_map(s.editor, cell, flat);
     REQUIRE(rendered.ok());
     const netlist::NameMap& map = rendered.value().names;
@@ -333,9 +341,13 @@ TEST_CASE("every net and device of the sky130 NETLIST-PDK inputs maps to a point
       CHECK(map.find_device(name, scope) != nullptr);
       ++devices;
     }
+    for (const netlist::NetEntry& entry : map.nets) {
+      CHECK(entry.layout() != nullptr);
+    }
     // The connectivity check needs the cell's layout: pdk_lib, the capture's
     // wrapper of the whole library, has no .mag in the PDK.
-    if (map.nets.empty() || !fs::exists(*library / (cell + ".mag")) || !s.run("load " + cell).ok()) {
+    if (!pdk.library || map.nets.empty() || !fs::exists(*pdk.library / (cell + ".mag")) ||
+        !s.run("load " + cell).ok()) {
       continue;
     }
     const hefesto::db::CellDef* def = s.editor.cells.find(cell);
@@ -351,15 +363,37 @@ TEST_CASE("every net and device of the sky130 NETLIST-PDK inputs maps to a point
       INFO(entry.netlist_name << " at " << point->point.x << "," << point->point.y << " on " << point->type);
       const auto found = names.at(*s.editor.technology, point->type, point->point);
       if (found == nullptr) {
-        // sky130's p-substrate is implicit: the `substrate` record's node
-        // (VNB) has no pwell paint in the cell, so no region holds its point.
-        CHECK(entry.layout_name == "VNB");
+        // The implicit substrate's node has no paint in the cell, so no
+        // region holds its point.
+        CHECK(entry.layout_name == pdk.substrate);
         continue;
       }
       CHECK(found->contains(without_unique_suffix(entry.layout_name)));
       ++nets;
     }
   }
-  CHECK(nets > 1000);
-  CHECK(devices > 1000);
+  return {nets, devices};
+}
+
+}  // namespace
+
+TEST_CASE("every net and device of the NETLIST-PDK inputs maps to a point on its node",
+          "[cap:lvs-command][req:Layout netlist from extraction]") {
+  namespace t = hefesto::test;
+  const auto sky130 = check_pdk_case(
+      {t::pinned_sky130a_tech(), t::pinned_library(t::kSky130A), "EXTRACT-PDK-sky130_fd_sc_hd", "1 2", "VNB"});
+  const auto gf180 = check_pdk_case({t::pinned_gf180mcud_tech(), t::pinned_library(t::kGf180mcuD),
+                                     "EXTRACT-PDK-gf180mcu_fd_sc_mcu7t5v0", "1 10", "VPW"});
+  // The ihp set has no .mag library: map entries only, no connectivity.
+  const auto ihp = check_pdk_case({t::pinned_ihp_sg13g2_tech(), std::nullopt, "EXTRACT-PDK-sg13g2_stdcell", "1 2", ""});
+  if (sky130.second + gf180.second + ihp.second == 0) {
+    SKIP("no PDK set is in .cache/pdks");
+  }
+  if (sky130.second > 0) {
+    CHECK(sky130.first > 1000);
+    CHECK(sky130.second > 1000);
+  }
+  if (gf180.second > 0) {
+    CHECK(gf180.first > 500);
+  }
 }

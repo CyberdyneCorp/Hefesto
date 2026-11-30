@@ -96,6 +96,8 @@ The `.ext` search path `-p` of capability `ext-flattening-hierarchy` SHALL apply
 When the root `.ext` file cannot be read, the behaviour depends on the `magic-compat` setting (Q-NETLIST-59, resolution: compat, approved 2026-11-25, the same rule as `ext2sim`'s in capability `netlist-sim`): with it ON the text `Cannot read extract file <cell>.ext` SHALL be the command's result and the command SHALL succeed, as Magic's EFReadFile sets it as the Tcl result and returns OK; with it OFF the run SHALL fail with that message (EXTFLAT-READ-001). No netlist file is written in either case.
 
 On completion, the informative message `exttospice finished.` SHALL be printed.
+
+In-memory netlist with a name map (Hefesto's, for LVS and simulation; Q-LVS-33 (a), approved 2026-11-22; added in M9 R5): the netlister SHALL also produce, without writing a file and without changing the session's settings or name flags, the netlist of a cell with given settings together with a name map. The text SHALL be byte-identical to the netlist the same settings give without the map. The map SHALL hold one net entry per node the run names (the name as written, after `global` merges, case-collision renames and generated `<cell>_<x>_<y>#` names; the extractor's hierarchical node name; the subcircuit whose section writes it, empty for the top level and for every entry of a flat netlist; and a layout point inside the node with its layer) and one device entry per device line (the name as written, the device's instance path and its location in its own cell), plus one entry per subcircuit call of hierarchical output. Entries SHALL be ordered by section and name, with a second index ordered by the node name, so iteration is deterministic. Names SHALL NOT be parsed back from the text.
 Compatibility: behavioral
 (Magic ref: ext2spice/ext2spice.c:824-880, ext2spice/ext2spice.c:1416-1508, extflat/EFdef.c:179-184)
 
@@ -128,6 +130,11 @@ Compatibility: behavioral
 - **GIVEN** `magic-compat` ON and no `nosuch.ext`
 - **WHEN** `ext2spice -t # nosuch` runs
 - **THEN** the session's name flags trim `#` for later runs
+
+#### Scenario: The name map leaves the text unchanged
+- **GIVEN** any cell and settings
+- **WHEN** the netlist is produced with its name map and without it
+- **THEN** the two texts SHALL be identical, and every net of the text SHALL have a map entry whose layout point lies on that net's node
 
 #### Scenario: CDL file name
 - **GIVEN** format cdl and cell `amp`
