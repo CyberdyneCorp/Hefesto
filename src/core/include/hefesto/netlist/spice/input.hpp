@@ -74,6 +74,11 @@ struct InputNode {
   std::vector<std::string> attributes;  // efnode_attrs, in list order
   bool substrate = false;         // EF_GLOB_SUBS_NODE
   bool port = false;              // EF_PORT
+  /// Added in M9 R5 (MAPS): the lower-left corner of the node's location
+  /// rectangle (efnode_loc) in the coordinates of the flattened cell, and
+  /// its layer as the `.ext` file names it (extflat::FlatNode).
+  db::Point location{};
+  std::string layer{};
 };
 
 /// One device terminal (DevTerm).
@@ -107,6 +112,9 @@ struct InputDevice {
   /// The Dev the visit came from (extflat::FlatDevice::source); 0 for a
   /// hand-built device.
   std::uint64_t source = 0;
+  /// Added in M9 R5 (MAPS): dev_rect in the coordinates of the device's
+  /// own cell (extflat::FlatDevice::local_area).
+  db::Rect local_rect{};
 };
 
 /// One declared parameter of a device type or a cell (DevParam, from the

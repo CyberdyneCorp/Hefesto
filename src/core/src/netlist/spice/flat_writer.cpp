@@ -626,6 +626,9 @@ WriteResult FlatWriter::run() {
   if (wrapper) {
     out += ".ends\n";
   }
+  if (map != nullptr) {
+    collect_nets();
+  }
   if (settings.format == Dialect::hspice) {
     write_dictionary(*this);
   }
@@ -670,6 +673,17 @@ WriteResult write_flat(const SpiceInput& input, const SpiceSettings& settings, c
   detail::FlatWriter writer{input, settings, flags, compat, names, convert};
   return writer.run();
 }
+
+namespace detail {
+
+WriteResult write_flat_mapped(const SpiceInput& input, const SpiceSettings& settings, const RunFlags& flags,
+                              const compat::CompatSettings& compat, extflat::NameFlags& names, MapCollector& map) {
+  FlatWriter writer{input, settings, flags, compat, names, {}};
+  writer.map = &map;
+  return writer.run();
+}
+
+}  // namespace detail
 
 std::string subcircuit_name(std::string_view name) {
   if (!name.empty() && std::isalpha(static_cast<unsigned char>(name.front())) != 0) {
