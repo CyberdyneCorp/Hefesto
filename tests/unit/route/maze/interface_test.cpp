@@ -128,6 +128,35 @@ TEST_CASE("memory limit defaults per platform", SAFETY_REQ) {
   CHECK(maze::kDefaultSearchMemoryIpados == std::size_t{256} << 20);
 }
 
+TEST_CASE("regression: a request without a memory setting gets the desktop limit", SAFETY_REQ) {
+  // The run controls defaulted to no limit, so a caller that left the field
+  // unset routed without the Q-LEGACY-48 bound.
+  CHECK(maze::RunControls{}.search_memory_limit == maze::kDefaultSearchMemoryDesktop);
+  CHECK(maze::RouteRequest{}.controls.search_memory_limit == maze::kDefaultSearchMemoryDesktop);
+}
+
+TEST_CASE("regression: the memory limit is checked before the search starts", SAFETY_REQ) {
+  // The planes built by prepare_search (blockage, bounds, estimate) were
+  // first counted at the first bloom; a crafted layout could grow them
+  // without bound before that.
+  const MazeFixture f = walled();
+  maze::RouteRequest req = f.route_request({0, 0}, {100, 0, 104, 4}, "metal1");
+  req.controls.search_memory_limit = 1024;
+  route::maze::test::Engine e(req);
+  e.init_route();
+  e.add_dest({100, 0, 104, 4}, f.type("metal1"));
+  e.add_start({0, 0}, f.type("metal1"));
+  CHECK_FALSE(e.prepare_search());
+  const maze::RouteResult& result = route::maze::test::EngineTestAccess::result(e);
+  CHECK(result.code == maze::ResultCode::interrupted);
+  CHECK(result.stats.end_reason == maze::EndReason::memory_limit);
+  int reported = 0;
+  for (const auto& m : result.messages) {
+    reported += m.code == "ROUTE-MZ-002" ? 1 : 0;
+  }
+  CHECK(reported == 1);
+}
+
 TEST_CASE("cost arithmetic saturates", SAFETY_REQ) {
   using namespace hefesto::route::maze::detail;
   constexpr Cost kMax = std::numeric_limits<Cost>::max();

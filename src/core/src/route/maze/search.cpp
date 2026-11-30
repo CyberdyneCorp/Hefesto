@@ -41,13 +41,16 @@ bool Engine::interrupted() noexcept {
 // The search-memory account: path records, hash entries, heaps, stacks,
 // the blockage and bounds planes and the estimate plane.
 bool Engine::check_memory() {
+  if (memory_hit_) {
+    return true;  // reported once
+  }
   const std::size_t limit = req_.controls.search_memory_limit;
   const std::size_t stacks =
       (bloom_stack_.capacity() + straight_stack_.capacity() + downhill_stack_.capacity() + walk_stack_.capacity()) *
       sizeof(PathId);
   const std::size_t bytes = paths_.capacity() * sizeof(Path) + hash_.size() * kHashEntryBytes + max_togo_.bytes() +
                             min_cost_.bytes() + min_adj_.bytes() + complete_.bytes() + stacks + plane_bytes_ +
-                            estimate_.bytes();
+                            estimate_bytes_;
   result_.stats.memory_peak = std::max(result_.stats.memory_peak, bytes);
   if (limit == 0 || bytes <= limit) {
     return false;
@@ -374,8 +377,12 @@ bool Engine::prepare_search() {
     return false;
   }
   build_estimate();
+  check_memory();  // the blockage and estimate planes are built before the first bloom
   if (interrupted()) {
     result_.code = ResultCode::interrupted;
+    if (memory_hit_) {
+      result_.stats.end_reason = EndReason::memory_limit;
+    }
     return false;
   }
   bloom_max_ = 0;
@@ -393,6 +400,9 @@ bool Engine::prepare_search() {
   result_.initial_estimate = initial_estimate_;
   if (interrupted()) {
     result_.code = ResultCode::interrupted;
+    if (memory_hit_) {
+      result_.stats.end_reason = EndReason::memory_limit;
+    }
     return false;
   }
   return true;

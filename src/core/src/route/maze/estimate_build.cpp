@@ -80,6 +80,7 @@ void Engine::build_estimate() {
     }
   }
   estimate_.build(painted, space_h, space_v, bounds_);
+  estimate_bytes_ = estimate_.bytes();  // the plane is fixed from here on
   if (req_.controls.keep_estimates) {
     result_.estimates = estimate_.tiles();
   }

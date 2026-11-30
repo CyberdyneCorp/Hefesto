@@ -80,6 +80,17 @@ void Engine::paint_same_node_shape(EngineType& t, const db::Rect& r, std::size_t
   t.v.paint(second, row);
 }
 
+// The label mzPaintBlockType paints for route type `t` around a tile of
+// type `u` at `ll`; nullopt when the tile is exempt for `t`.
+std::optional<tech::TileType> Engine::block_label(const EngineType& t, std::size_t u, db::Point ll,
+                                                  tech::TileType label) const {
+  if (label != kSameNode) {
+    return same_node_exempt(t, u, ll) ? std::nullopt : std::optional<tech::TileType>{label};
+  }
+  const bool own_contact = u != kSubcell && tech_->is_contact(static_cast<tech::TileType>(u)) && t.type == u;
+  return own_contact ? kBlocked : kSameNode;  // Q-LEGACY-88: a contact never shares its own route type's node
+}
+
 // mzPaintBlockType. `u` is a tile type or kSubcell.
 void Engine::paint_block(const db::Rect& r, std::size_t u, const db::Rect& build_area, tech::TileType label) {
   const bool subcell = u == kSubcell;
@@ -90,22 +101,18 @@ void Engine::paint_block(const db::Rect& r, std::size_t u, const db::Rect& build
     if ((u_planes & t.planes) == 0 || t.bloat_bot[u] < 0) {
       continue;
     }
-    tech::TileType loc = label;
-    if (label != kSameNode) {
-      if (same_node_exempt(t, u, {r.x0, r.y0})) {
-        continue;
-      }
-    } else if (!subcell && tech_->is_contact(static_cast<tech::TileType>(u)) && t.type == u) {
-      loc = kBlocked;  // Q-LEGACY-88: a contact never shares its own route type's node
+    const std::optional<tech::TileType> loc = block_label(t, u, {r.x0, r.y0}, label);
+    if (!loc) {
+      continue;
     }
-    if (loc == kSameNode) {
+    if (*loc == kSameNode) {
       paint_same_node_shape(t, r, u, build_area, label);
       continue;
     }
     const int bot = t.bloat_bot[u];
     const int top = t.bloat_top[u];
     const db::Rect block = clip(db::Rect{r.x0 - bot, r.y0 - bot, r.x1 + top, r.y1 + top}, build_area);
-    const db::PaintRow row = max_row(loc);
+    const db::PaintRow row = max_row(*loc);
     t.h.paint(block, row);
     t.v.paint(block, row);
   }
@@ -189,6 +196,7 @@ void Engine::extend_bounds(const db::Rect& r) {
   h_bounds_.paint(area, bounds_row(kInBounds));
   v_bounds_.paint(area, bounds_row(kInBounds));
   account_planes();
+  check_memory();  // callers stop on interrupted() (Q-LEGACY-48)
 }
 
 // The planes' share of the search-memory account (Q-LEGACY-48).

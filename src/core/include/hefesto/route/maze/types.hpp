@@ -71,7 +71,7 @@ inline constexpr std::size_t kDefaultSearchMemoryIpados = std::size_t{256} << 20
 /// Run controls that are not part of the style.
 struct RunControls {
   const std::atomic<bool>* cancel = nullptr;  // interrupt or `-timeout`; nullptr = never
-  std::size_t search_memory_limit = 0;        // bytes; 0 = no limit (router.max-search-memory, Q-LEGACY-48)
+  std::size_t search_memory_limit = kDefaultSearchMemoryDesktop;  // bytes; 0 = no limit (Q-LEGACY-48)
   bool magic_compat = true;
   bool keep_estimates = false;  // debug: copy the estimate plane into RouteResult::estimates
 };

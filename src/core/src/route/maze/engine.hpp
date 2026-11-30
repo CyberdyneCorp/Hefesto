@@ -25,6 +25,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <map>
+#include <optional>
 #include <string>
 #include <tuple>
 #include <unordered_map>
@@ -145,6 +146,14 @@ struct Walk {
   tech::TileType label = kFree;
 };
 
+/// The previous contact of the kind being placed and the distance to the
+/// last bend, from a path's ancestors (contacts.cpp).
+struct ContactContext {
+  db::Point last_pos{};  // where the last contact of that kind ends
+  tech::TileType last_type = tech::kSpace;
+  db::Coord bend = 0;
+};
+
 /// A sorted number line holding -inf and +inf (mzNumLine.c).
 class NumberLine {
  public:
@@ -224,6 +233,8 @@ class Engine {
 
   // --- Exposed building blocks (unit tests drive them directly).
   void paint_block(const db::Rect& r, std::size_t type_column, const db::Rect& build_area, tech::TileType label);
+  [[nodiscard]] std::optional<tech::TileType> block_label(const EngineType& t, std::size_t type_column, db::Point ll,
+                                                          tech::TileType label) const;
   void extend_bounds(const db::Rect& r);
   void extend_bounds(db::Point p) { extend_bounds(db::Rect{p.x, p.y, p.x, p.y}); }
   void extend_path(PathId path);
@@ -264,6 +275,8 @@ class Engine {
   void paint_dest_layers(const db::Rect& r, tech::TileType type);
   void mark_dest_subcells(const db::Rect& rect);
   bool start_term(const Term& term);
+  [[nodiscard]] std::size_t start_layer(tech::TileType type, bool exact) const;
+  std::size_t start_contact_term(const Term& term, const db::Rect& srect, bool& ok);
   bool init_path(PathId prev, std::size_t layer, db::Point p, Cost cost);
   bool initial_contacts(std::size_t layer, db::Point p);
   [[nodiscard]] bool find_start_point(std::size_t layer, const db::Rect& srect, db::Point& out) const;
@@ -279,6 +292,9 @@ class Engine {
 
   // contacts.cpp
   void extend_via_contacts(PathId path, bool lr);
+  [[nodiscard]] ContactContext make_contact_context(PathId path, bool lr) const;
+  [[nodiscard]] bool contact_rejected(std::size_t contact, const ContactContext& ctx, const Path& path,
+                                      bool lr) const;
   void walk_straight(PathId path, std::uint32_t code);
   void walk_contact(PathId path, bool lr);
   [[nodiscard]] Cost hint_cost(std::size_t layer, db::Point lo, db::Coord hi, bool horizontal) const;
@@ -304,6 +320,7 @@ class Engine {
   void convert_path(PathId head);
   void cleanup_path(std::vector<Path>& chain);
   void cleanup_close_contacts(std::vector<Path>& chain, std::size_t i);
+  void check_contact_pair(std::vector<Path>& chain, std::size_t i, std::size_t s);
   void cleanup_bend_checks(const std::vector<Path>& chain, std::size_t i);
   void report_bend(db::Point at, const Path& seg, const Path& contact_end, std::size_t contact, const char* kase);
   void paint_path(const std::vector<Path>& chain);
@@ -392,6 +409,7 @@ class Engine {
   bool cancelled_ = false;
   bool memory_hit_ = false;
   std::size_t plane_bytes_ = 0;
+  std::size_t estimate_bytes_ = 0;
 
   std::vector<db::Plane> result_planes_;
 };
