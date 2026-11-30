@@ -1,0 +1,10 @@
+tech
+format 35
+x
+end
+
+connect
+repeat -9223372036854775808
+m1 m1
+endrepeat
+end

@@ -352,7 +352,10 @@ bool LineReader::directive(const TechLine& line) {
 void LineReader::start_repeat(const TechLine& line) {
   Repeat repeat{0, files_.back().id, files_.back().next, physical_reads_};
   if (str_is_int(line.tokens[1])) {
-    repeat.remaining = str_to_int(line.tokens[1]) - 1;
+    // A count of 0 or below runs the block once, like 1; clamping first
+    // keeps `count - 1` from overflowing at the most negative value.
+    const auto count = str_to_int(line.tokens[1]);
+    repeat.remaining = count > 0 ? count - 1 : 0;
   } else {
     warn("TECH-REPEAT-001", line.where, "Error: \"repeat\" with invalid count " + line.tokens[1]);
   }
