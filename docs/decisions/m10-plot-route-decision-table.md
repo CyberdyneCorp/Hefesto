@@ -316,6 +316,17 @@ Raised 2026-11-29 by the round 2 PNM and IROUTE workstream; each is implemented 
 | Q-MISC-108 | Magic's null display (`-dnull`) gives every display style write mask 0, so `default`/`draw <type>` PNM plots are the background only (every PNM capture) | **compat** | Headless session, ON: display-derived write masks 0, as the captures (`dstyle`-file masks still paint). OFF, or a session with a display: the `7bit` write masks (colours). Implemented (`PnmPaint::null_display_wmask`, `PnmScene::null_display`); the writer matches the 12 captured images. | approved 2026-11-30 (user decision, recommended option): compat |
 | Q-LEGACY-120 | `iroute` integer parameters outside the int range wrap (`atoi`) | **fix** | Refuse the value with the parameter's own error; the parameter keeps its value. | approved 2026-11-30 (user decision, recommended option): fix |
 
+### Round 3 rows (MAZETOOL)
+
+Raised 2026-11-30 by the round 3 MAZETOOL workstream (task 12.1, `mazeroute`); entries in [open-questions/SCRIPT.md](open-questions/SCRIPT.md). Each is implemented as recommended: magic-compat ON copies Magic, OFF the intended behaviour; resource limits in both modes (standing rule).
+
+| ID | Question | Kind | Recommendation | Status |
+|---|---|---|---|---|
+| Q-SCRIPT-60 | `mazeroute` routes comment and blank-looking lines as terminals | **compat** | ON: only an empty line separates nets (the script). OFF: a line of spaces and tabs also separates, a `#` line is a comment. Branch point `tools::NetLineRules`. | proposed 2026-11-30 |
+| Q-SCRIPT-61 | An interrupt stops one route of `mazeroute`, not the file | **compat** | ON: each route clears a pending interrupt (TxTclDispatch). OFF: an interrupt ends the file. | proposed 2026-11-30 |
+| Q-SCRIPT-62 | Size limit of the `mazeroute` netlist file | **fix** (resource limit) | Both modes: a file over 64 MiB is refused before any route (TOOLS-MAZE-003, result `1`). | approved 2026-11-30 (standing rule): fix |
+| Q-SCRIPT-63 | `mazeroute` never closes its netlist file | **fix** | Both modes: the file is read whole and released before the first route. | proposed 2026-11-30 |
+
 ### Round 2 rows (EXPORT)
 
 Raised 2026-11-29 by the EXPORT workstream (tasks 8.1-8.3); the entries are in `open-questions/MISC.md`. Approved by the user on 2026-11-30 with the recommended options; the user also accepted the SVG 1.1 change recorded in `openspec/changes/m10-plot-route/design.md` ("View export requirement (round 2, EXPORT)": the document is `version="1.1"`, not 1.2).
