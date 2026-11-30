@@ -26,7 +26,9 @@ Recommendation kinds (X-2, docs/decisions/cross-cutting.md):
 
 **Round 5 and 6 decisions, approved 2026-11-25 and 2026-11-26.** The items the round-3 review fix pass (PR #91) and round 4 (PR #102) left for the user were approved with the recommended option on 2026-11-25 (set A: a new entry Q-MISC-86 for `setpoint` naming the 3D window, compat, with the numeric window ID as a known gap; the PR #91 ownership exceptions; the round-4 z scale, z mirror, isometric opening and ghosting readings, recorded as 2026-11-25 amendments of Q-MISC-84 and Q-MISC-85). The items round 5 (PR #122) reported were approved with the recommended option on 2026-11-26 (set B: three new compat entries, Q-MISC-87 generation area without a cut box, Q-MISC-88 temporary mask layers and Q-MISC-89 generation errors of a 3D mask-layer build; the board z scale in mask-layer mode with magic-compat ON, the substrate slab, cross-section and export choices, and J1's option in the window state, without a Q row). Section "Round 5 and 6 decisions" below. The standing user rule of 2026-11-25 for crafted-input resource limits (both modes, the recommended value; recorded with Q-MODEL-38 in `docs/decisions/open-questions/MODEL.md`) applies to the 3D code too.
 
-**Round 7 (phase 3, round 1), 2026-11-28.** Phase 3 was started at the user's request to run work in parallel (note below, not an approval of anything else). Its crafted-input limits E1-E7 fall under the standing rule of 2026-11-25 and are recorded in section "Round 7 (phase 3, round 1)" below and in `docs/decisions/open-questions/MISC.md` "Round-7 decisions without a Q row" (no Q row for them). Two native choices no Q row covered were recorded at integration as proposed rows Q-MISC-94 and Q-MISC-95 (Resolution: pending).
+**Round 7 (phase 3, round 1), 2026-11-28.** Phase 3 was started at the user's request to run work in parallel (note below, not an approval of anything else). Its crafted-input limits E1-E7 fall under the standing rule of 2026-11-25 and are recorded in section "Round 7 (phase 3, round 1)" below and in `docs/decisions/open-questions/MISC.md` "Round-7 decisions without a Q row" (no Q row for them). Two native choices no Q row covered were recorded at integration as proposed rows Q-MISC-94 and Q-MISC-95 (Resolution: pending); the user approved both on 2026-11-29 (round 8, below).
+
+**Round 8 (phase 3, round 2), 2026-11-29 and 2026-11-30.** The user approved Q-MISC-94 (net capacitance total = ground plus couplings, fF), Q-MISC-95 (edges and markers drawn on top) and F1 (overlay heights in mask-layer mode with magic-compat OFF kept in internal units) with the recommended option on 2026-11-29. Three native choices of the current-density binding (task 15.4) are recorded as proposed rows Q-MISC-115, 116 and 117 (2026-11-30, implemented with the recommended option under the standing rule, awaiting the user). Section "Round 8 (phase 3, round 2)" below.
 
 ## Judgement items
 
@@ -114,8 +116,9 @@ Every row is approved (2026-11-13); the Recommendation column is the decision re
 | fix, amendment of a resolved entry | 1 (Q-MISC-73) |
 | platform, no change | 1 (Q-MISC-75) |
 | platform (product, desktop tab) | 2 (Q-MISC-84, 85; approved 2026-11-24; amended 2026-11-25 and 2026-11-26) |
+| native-choice (overlays) | 2 approved (Q-MISC-94, 95; approved 2026-11-29); 3 proposed (Q-MISC-115, 116, 117; proposed 2026-11-30, awaiting the user) |
 
-Every row has a `Resolution:` line: Q-MISC-70 to 79 since 2026-11-13 and 2026-11-21 (Q-MISC-74 with its 2026-11-21 amendment), Q-MISC-80 to 83 since 2026-11-22, Q-MISC-84 and 85 since 2026-11-24 (with amendments of 2026-11-25 and 2026-11-26), Q-MISC-86 since 2026-11-25 and Q-MISC-87 to 89 since 2026-11-26. Round-3 items without a Q row (R2, R3, M1, M2, W1-W4, N3) are listed in "Round 3 decisions", and the round-5 and round-6 items without a Q row (A3-A9, B1-B17, B21, and the review-fix items C1-C5) in "Round 5 and 6 decisions"; they add no row here. The round-7 limits E1-E7 ("Round 7 (phase 3, round 1)") add no row either; the proposed Q-MISC-94 and 95 are listed in that section and have `Resolution: pending` until the user decides.
+Every row has a `Resolution:` line: Q-MISC-70 to 79 since 2026-11-13 and 2026-11-21 (Q-MISC-74 with its 2026-11-21 amendment), Q-MISC-80 to 83 since 2026-11-22, Q-MISC-84 and 85 since 2026-11-24 (with amendments of 2026-11-25 and 2026-11-26), Q-MISC-86 since 2026-11-25 and Q-MISC-87 to 89 since 2026-11-26. Round-3 items without a Q row (R2, R3, M1, M2, W1-W4, N3) are listed in "Round 3 decisions", and the round-5 and round-6 items without a Q row (A3-A9, B1-B17, B21, and the review-fix items C1-C5) in "Round 5 and 6 decisions"; they add no row here. The round-7 limits E1-E7 ("Round 7 (phase 3, round 1)") add no row either; Q-MISC-94 and 95, proposed there, were approved on 2026-11-29 and carry a `Resolution:` line; F1 (round 8) adds no row; the proposed Q-MISC-115 to 117 (round 8) have `Resolution: pending` until the user decides. No spec cites a proposed row, so `check_milestone_readiness.py` does not count them.
 
 ## Notable changes to the entries' original recommendations
 
@@ -326,11 +329,11 @@ Workstreams of round 6 (design.md "Round 5 and 6 decisions"; tasks.md section 17
 | E6 | renderer overlay instances per frame | approved 2026-11-28 (standing crafted-input rule); 2^20 heat prisms, 2^20 edges (same as E4); overflow reported by `heat_truncated()` / `edges_truncated()`; both modes | MISC.md, without a Q row |
 | E7 | resistance edge value labels per frame | approved 2026-11-28 (standing crafted-input rule); 256, largest |value| first; every edge still drawn; both modes. Amended 2026-11-29 (review fix, same rule): only the 1,024 edges of largest |value| are measured and projected per repaint | MISC.md, without a Q row |
 
-Q-MISC numbers: Q-MISC-94 and 95 were added at integration as proposed rows (below). On 2026-11-29 they appear only on this branch; Q-MISC-96 and above are free on origin/main and on every remote branch (232 remote refs checked; Q-MISC-90 to 93 are taken).
+Q-MISC numbers: Q-MISC-94 and 95 were added at integration as proposed rows (below) and are on main since PR #145 (approved 2026-11-29, round 8). When they were chosen on 2026-11-29, Q-MISC-96 and above were free on origin/main and on every remote branch (232 remote refs checked; Q-MISC-90 to 93 are taken).
 
-**Recorded at integration (2026-11-29).** Two native choices no Q row covers, implemented with the recommended option and awaiting the user (proposed, not approved):
+**Recorded at integration (2026-11-29).** Two native choices no Q row covers, implemented with the recommended option; proposed at integration and approved by the user on 2026-11-29 with the recommended option (round 8):
 
-| Q | Question | Implemented | Alternative |
+| Q | Question | Implemented (approved 2026-11-29) | Alternative |
 |---|---|---|---|
 | Q-MISC-94 | what "total capacitance" of a net means in the capacitance heat map | ground (`raw_cap`) plus every coupling the net is a terminal of, fF, unrecomputed | ground only |
 | Q-MISC-95 | depth handling of resistance edges and coupling markers | drawn on top (no depth test), like the round-6 net overlay | depth-tested against the mesh |
@@ -342,3 +345,41 @@ Report only (no decision): heat prisms carry no pick id, so a click on a coloure
 `openspec/specs/hefesto-3d-visualization/spec.md` (no requirement heading renamed; `Compatibility: native` kept):
 
 - **E1-E7, D16**, "Parasitic and field overlays": the dataset, legend, coupling-threshold, resistance-edge, field-dataset and missing-`.ext` rules; overlays the same in both magic-compat modes; the limits table E1-E7 (E2 and E7 amended 2026-11-29). Review fixes of 2026-11-29: legend colours equal the drawn colours (coupling |C|, em.ratio bands), no range without values, overlay heights in the drawn stack's units in mask-layer mode; new scenarios "Overlay heat map in mask-layer mode" and "Legend colours match the drawn colours". "Capacitance heat map" kept; new scenarios "Overlay legend shows units and range", "Coupling markers filtered by threshold", "Resistance network edges with values", "Field dataset shown unrecomputed", "Overlay without extraction data" and "Overlay input caps".
+
+## Round 8 (phase 3, round 2)
+
+**Approved 2026-11-29.** The user approved the two round-7 proposed rows and one item without a Q row with the recommended option on 2026-11-29. Each carries `Status: approved 2026-11-29` and a `- Resolution:` line in `docs/decisions/open-questions/MISC.md` (on its Q entry, or under "Round-8 decisions without a Q row"). All three were implemented and tested in round 7; no code changes.
+
+| Item | Question | Kind | Decision | Where recorded |
+|---|---|---|---|---|
+| Q-MISC-94 | what "total capacitance" of a net means in the capacitance heat map | **native** | approved 2026-11-29; ground (`FlatNode::raw_cap`) plus every coupling the net is a terminal of, in fF, unrecomputed; both modes. Already implemented (`capacitance.hpp` `total_capacitance`, `capacitance_test.cpp`) | Q-MISC-94 |
+| Q-MISC-95 | depth handling of resistance edges and coupling markers | **native** | approved 2026-11-29; drawn on top of the geometry (no depth test or write); both modes. Already implemented (`mesh3d_overlay_passes.cpp`, test "Resistance network edges with values") | Q-MISC-95 |
+| F1 | overlay heights in mask-layer mode with magic-compat OFF | **compat** (follows Q-MISC-72) | approved 2026-11-29; OFF keeps the layout (extract) heights in internal units, the units the mask layers are drawn in; ON multiplies them by the stack's µm per internal unit (round-7 review fix). Already implemented and tested one pass per mode ("in mask-layer mode the prisms sit at the drawn mask layer's heights") | MISC.md, without a Q row (a lettered row: it follows from Q-MISC-72 and B1, as the items of rounds 5 to 7 did) |
+
+**Proposed 2026-11-30 (awaiting the user).** Three native choices of the current-density binding (task 15.4) that no Q row covers, implemented by CORE and SHELL in round 8 with the recommended option under the standing rule (magic-compat ON copies Magic, OFF does the intended thing; Magic has no 3D overlays, so both modes are the same). Each carries `Status: proposed 2026-11-30` and `Resolution: pending the user` in MISC.md. Evidence: `src/core/include/hefesto/view3d/overlay/sim_field.hpp` and `tests/unit/view3d/overlay/` as landed by CORE in round 8.
+
+| Q | Question | Kind | Implemented (recommended) | Alternatives |
+|---|---|---|---|---|
+| Q-MISC-115 (P1) | value the current-density overlay shows per resistor edge | **native-choice** | M9's `sim::EdgeCurrent::linear_density` (Jw, mA/µm) per `extresist` resistor exactly as given; an edge without a density or without `rnode` positions is drawn as no data and counted in the notice, never computed from amps | magnitude of the current in mA; J computed from the width |
+| Q-MISC-116 (P2) | colour of the current-density overlay | **native-choice** | by magnitude over the range of magnitudes; the value and label keep the sign (as the round-7 coupling markers) | diverging map over the signed range |
+| Q-MISC-117 (P3) | time point of a transient run | **native-choice** | the last point of the run's plot scale by default (an `op` run ignores time); scrubbing belongs to `reliability-visualization` "Time scrubbing" | first point; worst point |
+
+Q-MISC numbers: on 2026-11-30 the highest Q-MISC number on origin/main and on every remote and local branch was Q-MISC-114 (M10 plot/route round 2, `origin/m10-plot-route-round2` and its workstream branches). Q-MISC-109 appears on no ref checked; the new rows take numbers above the highest used one so no parallel round's gap is reused. Refs checked: all 244 remote refs (including `origin/main`, the M7 round 8 branches of PR #151, the M8 round 10 branches of PR #150 and the M10 plot/route round 2 branches of PR #149), 720 refs in total with the local branches, and the uncommitted docs of every worktree under `.claude/worktrees/`. Q-MISC-115 to 117 were the next free numbers.
+
+**New crafted-input limits.** None known to DECIDE; a limit CORE or SHELL adds in round 8 is recorded at integration as E8 and onward under the standing rule of 2026-11-25.
+
+**Open items (no decision).**
+
+- SIMPROBE's `sim::OverlayFeed` is a stub on main (`voltages` and `currents` report CORE-NOTIMPL-009; M9 `openspec/changes/m9-lvs-simulation/tasks.md` 14.2 "3D overlay feed"), so the current-density overlay in the app shows a notice naming the run until it lands; the binding is tested with a synthetic feed.
+- The reliability IR-drop and EM producers (`reliability-ir-drop`, `reliability-em-check`) are a later M10 change; the 3D side binds their datasets through `DatasetFieldSource`, and until they land the IR-drop and Electromigration entries have no data.
+
+### Spec changes of round 8 (applied with the decisions)
+
+`openspec/specs/hefesto-3d-visualization/spec.md`, requirement "Parasitic and field overlays" (no requirement heading renamed; `Compatibility: native` kept):
+
+- **Q-MISC-94**: the body states the net capacitance total (ground plus every coupling the net is a terminal of, fF, unrecomputed), approved 2026-11-29; new scenario "Capacitance total includes couplings".
+- **Q-MISC-95**: the body states that resistance edges and coupling markers are drawn on top of the geometry, approved 2026-11-29; new scenario "Edges and markers drawn on top".
+- **F1**: the mask-layer height rule carries its approved status; scenario "Overlay heat map in mask-layer mode" kept unchanged.
+- **Task 15.4 (Q-MISC-115 to 117, proposed)**: the current-density binding from an imported M9 run (linear density per resistor edge, no data for an edge without a density, a failed feed shown as a notice naming the run, entries disabled without a run); new scenarios "Current density from a simulation result", "Current density without feed data" and "Field overlays without a simulation run". The spec does not cite the proposed Q rows; if the user picks another option, the body and these scenarios change with the code.
+
+`openspec/specs/view-3d/spec.md`: unchanged (no round-8 decision touches Magic parity).
