@@ -37,6 +37,7 @@
 #include <utility>
 #include <vector>
 
+#include "netlist/spice/flat_writer.hpp"
 #include "netlist/spice/run_impl.hpp"
 
 #include "hefesto/app/settings_layers.hpp"
@@ -243,7 +244,8 @@ class HierRun {
 
 diag::Outcome<WriteResult> write_hierarchy(editor::EditorState& editor, std::string_view cell,
                                            const RunRequest& request, platform::FileSystem& fs,
-                                           diag::DiagnosticSink& sink, extflat::NameFlags& names) {
+                                           diag::DiagnosticSink& sink, extflat::NameFlags& names,
+                                           MapCollector* map) {
   cell::LookupContext lookup{fs, editor.search_paths, editor.path_variables, sink};
   const extflat::ReadOptions options = read_options(editor, request.settings, request.compat);
   auto hierarchy = extflat::read(lookup, cell, options);
@@ -263,6 +265,9 @@ diag::Outcome<WriteResult> write_hierarchy(editor::EditorState& editor, std::str
     head.table.assign(table.begin(), table.end());
   }
   head.power = PowerNames{setting(editor, app::kSub), setting(editor, app::kVdd), setting(editor, app::kGnd)};
+  if (map != nullptr) {
+    return write_hier_mapped(head, sections.value(), request.settings, request.flags, request.compat, names, *map);
+  }
   return write_hier(head, sections.value(), request.settings, request.flags, request.compat, names);
 }
 

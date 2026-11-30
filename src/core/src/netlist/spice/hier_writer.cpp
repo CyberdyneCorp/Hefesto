@@ -106,8 +106,13 @@ bool has_call(const HierCall& call) { return !call.devices_absent || call.stub; 
 class HierWriter {
  public:
   HierWriter(const SpiceSettings& settings, const RunFlags& flags, const compat::CompatSettings& compat,
-             extflat::NameFlags& names, NameConverter convert)
-      : settings_(settings), flags_(flags), compat_(compat), names_(names), convert_(std::move(convert)) {}
+             extflat::NameFlags& names, NameConverter convert, detail::MapCollector* map = nullptr)
+      : settings_(settings),
+        flags_(flags),
+        compat_(compat),
+        names_(names),
+        convert_(std::move(convert)),
+        map_(map) {}
 
   WriteResult run(const HierHead& top, const std::vector<HierSection>& sections) {
     detail::FlatWriter head{top.root, settings_, flags_, compat_, names_, convert_};
@@ -120,6 +125,7 @@ class HierWriter {
     out_ = std::move(head.out);
     messages_ = std::move(head.messages);
     out_ += global_card(top.table, settings_.format, top.power, names_);
+    root_ = top.root.cell;
     for (const HierSection& section : sections) {
       write_section(section);
     }
@@ -130,6 +136,8 @@ class HierWriter {
   void write_section(const HierSection& section) {
     detail::FlatWriter w{section.input, settings_, flags_, compat_, names_, convert_};
     w.hier = true;
+    w.map = map_;
+    w.map_scope = section.input.cell == root_ ? std::string{} : section.input.cell;
     // Q-NETLIST-35: with magic-compat ON the voltage-source counter runs
     // on across the sections of a run.
     w.volt_num = compat_.magic_compat ? volt_num_ : 0;
@@ -147,6 +155,9 @@ class HierWriter {
       w.write_section_body();
     }
     w.out += section.wrapped ? ".ends\n\n" : ".end\n\n";
+    if (map_ != nullptr) {
+      w.collect_nets();
+    }
     volt_num_ = w.volt_num;
     out_ += w.out;
     for (WriteMessage& m : w.messages) {
@@ -184,7 +195,12 @@ class HierWriter {
       if (!has_call(call)) {
         continue;
       }
-      w.out += instance_line(call_line(w, call), settings_.format, settings_.renumber, w.sbck_num, names_, w.convert);
+      const std::string line =
+          instance_line(call_line(w, call), settings_.format, settings_.renumber, w.sbck_num, names_, w.convert);
+      if (map_ != nullptr) {
+        map_->devices.push_back(DeviceEntry{line.substr(0, line.find_first_of(" \n")), call.path, w.map_scope, {}});
+      }
+      w.out += line;
     }
   }
 
@@ -197,6 +213,8 @@ class HierWriter {
   std::vector<WriteMessage> messages_;
   std::map<std::string, PortIndex, std::less<>> numbered_;
   int volt_num_ = 0;
+  detail::MapCollector* map_ = nullptr;  // M9 R5: render_with_map's entries
+  std::string root_;                     // the root section's cell
 };
 
 }  // namespace
@@ -206,5 +224,15 @@ WriteResult write_hier(const HierHead& head, const std::vector<HierSection>& sec
                        const NameConverter& convert) {
   return HierWriter{settings, flags, compat, names, convert}.run(head, sections);
 }
+
+namespace detail {
+
+WriteResult write_hier_mapped(const HierHead& head, const std::vector<HierSection>& sections,
+                              const SpiceSettings& settings, const RunFlags& flags,
+                              const compat::CompatSettings& compat, extflat::NameFlags& names, MapCollector& map) {
+  return HierWriter{settings, flags, compat, names, {}, &map}.run(head, sections);
+}
+
+}  // namespace detail
 
 }  // namespace hefesto::netlist::spice

@@ -31,6 +31,8 @@ class FileSystem;
 
 namespace hefesto::netlist::spice::detail {
 
+struct MapCollector;  // flat_writer.hpp (M9 R5, MAPS)
+
 /// EFReadFile and EFFlatBuild of `cell`, and the writer's input from the
 /// current extraction style.
 [[nodiscard]] diag::Outcome<SpiceInput> read_input(editor::EditorState& editor, std::string_view cell,
@@ -59,16 +61,19 @@ struct RunRequest {
   std::string trim_chars;  // EFArgs' -t
 };
 
-/// The netlist of one run, flat or hierarchical.
+/// The netlist of one run, flat or hierarchical; with `map` (M9 R5) its
+/// name-map entries are collected too, the text unchanged.
 [[nodiscard]] diag::Outcome<WriteResult> write_run(editor::EditorState& editor, std::string_view cell,
                                                    const RunRequest& request, platform::FileSystem& fs,
-                                                   diag::DiagnosticSink& sink, extflat::NameFlags& names);
+                                                   diag::DiagnosticSink& sink, extflat::NameFlags& names,
+                                                   MapCollector* map = nullptr);
 
 /// ESGenerateHierarchy: the read with subcircuit marking, port promotion,
 /// then one section per definition (hier_run.cpp).
 [[nodiscard]] diag::Outcome<WriteResult> write_hierarchy(editor::EditorState& editor, std::string_view cell,
                                                          const RunRequest& request, platform::FileSystem& fs,
-                                                         diag::DiagnosticSink& sink, extflat::NameFlags& names);
+                                                         diag::DiagnosticSink& sink, extflat::NameFlags& names,
+                                                         MapCollector* map = nullptr);
 
 /// runexttospice with the run arguments.
 [[nodiscard]] cmd::CommandResult run_session(editor::EditorState& editor, const std::vector<std::string>& args,
