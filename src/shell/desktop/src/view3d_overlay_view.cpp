@@ -24,6 +24,7 @@ constexpr float kControlHeight = 28.0F;
 constexpr float kStepWidth = 28.0F;
 constexpr float kLegendWidth = 232.0F;
 constexpr float kLegendHeight = 112.0F;
+constexpr float kSourceLineHeight = 18.0F;  // the field legend's run line
 constexpr float kLegendPad = 12.0F;
 constexpr int kRampSlices = 64;
 constexpr auto kRescanPeriod = std::chrono::seconds(1);
@@ -42,9 +43,16 @@ platform::FileSystem& local_files() {
   return files;
 }
 
-// The stepper of one row: opacity or the coupling threshold.
-OverlayStepperView stepper_of(const OverlayControls& c, OverlayKind shown, bool threshold) {
-  return threshold ? threshold_stepper(c, shown) : opacity_stepper(c, shown);
+// The field overlay's report line: its dataset and legend (scripted captures).
+void report_field(std::optional<view3d::overlay::FieldQuantity> quantity, const LegendView& legend) {
+  const std::string name = quantity ? std::string{view3d::overlay::quantity_name(*quantity)} : "none";
+  std::printf("hefesto: view3d overlay dataset %s; legend %s, %s; source %s\n", name.c_str(), legend.unit.c_str(),
+              legend.range_text.c_str(), legend.source.c_str());
+}
+
+// Whether a stepper's button in direction `dir` acts.
+bool can_step(const OverlayStepperView& v, int dir) noexcept {
+  return dir < 0 ? v.down_enabled : v.up_enabled;
 }
 
 }  // namespace
@@ -91,62 +99,95 @@ void View3dOverlayView::build_section(ui::Box& box) {
                          "never recomputed");
   dropdown_->on_click([this](float, float) { open_menu(); });
   box.add(*dropdown_);
-  add_stepper(box, false);
-  add_stepper(box, true);
+  add_stepper(box, Stepper::opacity);
+  add_stepper(box, Stepper::threshold);
+  add_stepper(box, Stepper::dataset);
 }
 
-void View3dOverlayView::add_stepper(ui::Box& box, bool threshold) {
+OverlayStepperView View3dOverlayView::stepper_view(Stepper which) const {
+  switch (which) {
+    case Stepper::threshold:
+      return threshold_stepper(controls_, shown_);
+    case Stepper::dataset:
+      return dataset_stepper(controls_, sources_, shown_);
+    case Stepper::opacity:
+      break;
+  }
+  return opacity_stepper(controls_, shown_);
+}
+
+std::string View3dOverlayView::stepper_name(Stepper which) {
+  switch (which) {
+    case Stepper::threshold:
+      return "Coupling threshold";
+    case Stepper::dataset:
+      return "Overlay dataset";
+    case Stepper::opacity:
+      break;
+  }
+  return "Overlay opacity";
+}
+
+void View3dOverlayView::step(Stepper which, int dir) {
+  switch (which) {
+    case Stepper::threshold:
+      controls_.threshold_ff = step_threshold(controls_.threshold_ff, dir);
+      break;
+    case Stepper::dataset:
+      controls_.field_quantity = step_quantity(controls_, sources_, shown_, dir);
+      break;
+    case Stepper::opacity:
+      controls_.opacity_percent = step_opacity(controls_.opacity_percent, dir);
+      break;
+  }
+}
+
+void View3dOverlayView::add_stepper(ui::Box& box, Stepper which) {
   ui::Box& row = boxes_.emplace_back(ui::Box::horizontal());
   row.set_spacing(4.0F);
   ui::set_container_role(row, ui::Role::group);
-  auto value = make_painted(ctx_, [this, threshold](ui::Painter& p, float w, float h, const ThemeTokens& t) {
-    const OverlayStepperView v = stepper_of(controls_, shown_, threshold);
-    const bool on = v.up_enabled || v.down_enabled;
-    p.text_centered_y(TextRole::small, 0.0F, h / 2.0F, v.label, on ? t.text_primary : t.text_tertiary);
+  auto value = make_painted(ctx_, [this, which](ui::Painter& p, float w, float h, const ThemeTokens& t) {
+    const OverlayStepperView v = stepper_view(which);
+    const Rgba color = v.up_enabled || v.down_enabled ? t.text_primary : t.text_tertiary;
+    p.text_centered_y(TextRole::small, 0.0F, h / 2.0F, v.label, color);
     const float tw = p.text_width(TextRole::mono_small, v.value);
-    p.text_centered_y(TextRole::mono_small, w - tw - 4.0F, h / 2.0F, v.value, on ? t.text_primary : t.text_tertiary);
+    p.text_centered_y(TextRole::mono_small, w - tw - 4.0F, h / 2.0F, v.value, color);
   });
   value->set_size(-1.0F, kControlHeight);
   value->set_role(ui::Role::text);
-  ui::Painted* value_widget = value.get();
-  const auto step = [this, threshold, value_widget, &row](int dir) {
-    if (threshold) {
-      controls_.threshold_ff = step_threshold(controls_.threshold_ff, dir);
-    } else {
-      controls_.opacity_percent = step_opacity(controls_.opacity_percent, dir);
-    }
-    const OverlayStepperView v = stepper_of(controls_, shown_, threshold);
-    value_widget->set_accessible_name(v.accessible_name);
-    row.set_accessible_name(v.accessible_name);
-    ui::announce(v.accessible_name, false);
-    changed();
-  };
-  const OverlayStepperView initial = stepper_of(controls_, shown_, threshold);
+  const OverlayStepperView initial = stepper_view(which);
   row.set_accessible_name(initial.accessible_name);
   value->set_accessible_name(initial.accessible_name);
   row.add(*value, 1.0F);
   for (const int dir : {-1, 1}) {
-    auto button = make_interactive(ctx_, [this, threshold, dir](ui::Painter& p, float w, float h, const ThemeTokens& t,
-                                                                bool hov, bool foc) {
-      const OverlayStepperView v = stepper_of(controls_, shown_, threshold);
-      const bool enabled = dir < 0 ? v.down_enabled : v.up_enabled;
-      paint::button(p, w, h, dir < 0 ? "−" : "+", "", paint::ButtonStyle::secondary,
-                    paint::WidgetState{hov, foc, enabled, false}, t);
-    });
-    button->set_size(kStepWidth, kControlHeight);
-    button->set_role(ui::Role::button);
-    const std::string what = threshold ? "Coupling threshold" : "Overlay opacity";
-    button->set_accessible_name(what + (dir < 0 ? " down" : " up"));
+    std::unique_ptr<ui::Painted> button = make_step_button(which, dir);
     button->set_tooltip(initial.tooltip);
-    button->on_click([this, threshold, dir, step](float, float) {
-      const OverlayStepperView v = stepper_of(controls_, shown_, threshold);
-      if (dir < 0 ? v.down_enabled : v.up_enabled) step(dir);
+    button->on_click([this, which, dir, value_widget = value.get(), &row](float, float) {
+      if (!can_step(stepper_view(which), dir)) return;
+      step(which, dir);
+      const OverlayStepperView v = stepper_view(which);
+      value_widget->set_accessible_name(v.accessible_name);
+      row.set_accessible_name(v.accessible_name);
+      ui::announce(v.accessible_name, false);
+      changed();
     });
     row.add(*button);
     painted_.push_back(std::move(button));
   }
   box.add(row);
   painted_.push_back(std::move(value));
+}
+
+std::unique_ptr<ui::Painted> View3dOverlayView::make_step_button(Stepper which, int dir) {
+  auto button = make_interactive(ctx_, [this, which, dir](ui::Painter& p, float w, float h, const ThemeTokens& t,
+                                                          bool hov, bool foc) {
+    paint::button(p, w, h, dir < 0 ? "−" : "+", "", paint::ButtonStyle::secondary,
+                  paint::WidgetState{hov, foc, can_step(stepper_view(which), dir), false}, t);
+  });
+  button->set_size(kStepWidth, kControlHeight);
+  button->set_role(ui::Role::button);
+  button->set_accessible_name(stepper_name(which) + (dir < 0 ? " down" : " up"));
+  return button;
 }
 
 void View3dOverlayView::open_menu() {
@@ -161,6 +202,7 @@ void View3dOverlayView::open_menu() {
 }
 
 void View3dOverlayView::choose(OverlayKind overlay) {
+  if (overlay != controls_.overlay) controls_.field_quantity.reset();
   controls_.overlay = overlay;
   if (dropdown_ != nullptr) dropdown_->set_accessible_name(overlay_button_name(overlay));
   ui::announce(overlay_button_name(overlay), false);
@@ -176,7 +218,22 @@ void View3dOverlayView::changed() {
 
 // --- loading -------------------------------------------------------------------------
 
-void View3dOverlayView::scan_sources(const view3d::WindowState& window) {
+void View3dOverlayView::bind_fields(const view3d::WindowState& window, bool magic_compat) {
+  const editor::EditorState& editor = ctx_.editor();
+  FieldSourceContext context;
+  context.cell = window.cell;
+  context.run = latest_finished_run(editor.sim.jobs);
+  context.magic_compat = magic_compat;
+  context.files = files_;
+  if (bound_ && !field_binding_changed(*bound_, context)) return;
+  context.editor = &editor;
+  fields_ = field_source_factory()(context);
+  context.editor = nullptr;  // valid during the call only
+  bound_ = std::move(context);
+  ++binding_;
+}
+
+void View3dOverlayView::scan_sources(const view3d::WindowState& window, bool magic_compat) {
   const auto now = std::chrono::steady_clock::now();
   const bool cell_changed = window.cell != cell_;
   if (!sources_due_ && !cell_changed && now - scanned_ < kRescanPeriod) return;
@@ -185,9 +242,10 @@ void View3dOverlayView::scan_sources(const view3d::WindowState& window) {
   cell_ = window.cell;
   const editor::EditorState& editor = ctx_.editor();
   files_ = find_overlay_files(local_files(), editor.search_paths, editor.path_variables, window.cell);
-  const OverlaySources next = overlay_sources(window.cell, files_);
-  if (next.cell != sources_.cell || next.ext != sources_.ext || next.res_ext != sources_.res_ext) {
-    sources_ = next;
+  bind_fields(window, magic_compat);
+  OverlaySources next = overlay_sources(window.cell, files_, fields_.get());
+  if (!(next == sources_)) {
+    sources_ = std::move(next);
     changed();
   }
 }
@@ -195,7 +253,7 @@ void View3dOverlayView::scan_sources(const view3d::WindowState& window) {
 void View3dOverlayView::update(const view3d::WindowState* window, const view3d::MeshHandle& model,
                                bool magic_compat) {
   if (window == nullptr) return;
-  scan_sources(*window);
+  scan_sources(*window, magic_compat);
   const OverlayKind shown = effective_overlay(controls_.overlay, sources_);
   if (shown != shown_) {
     shown_ = shown;
@@ -207,8 +265,11 @@ void View3dOverlayView::update(const view3d::WindowState* window, const view3d::
     return;
   }
   layer_heights_ = model->layer_heights;
-  const OverlayKey key = overlay_key(shown, window->cell, files_, window->mode == view3d::Mode::mask_layer,
-                                     model->build_id, magic_compat, controls_.threshold_ff);
+  const std::optional<view3d::overlay::FieldQuantity> quantity = shown_quantity(controls_, sources_, shown);
+  const FieldRun run = bound_ ? field_run(*bound_) : FieldRun{};
+  const OverlayKey key = with_field(overlay_key(shown, window->cell, files_, window->mode == view3d::Mode::mask_layer,
+                                                model->build_id, magic_compat, controls_.threshold_ff),
+                                    run, quantity, binding_);
   if (requested_ && *requested_ == key) return;
   requested_ = key;
   OverlayLoad load;
@@ -221,6 +282,10 @@ void View3dOverlayView::update(const view3d::WindowState* window, const view3d::
   load.editor = &ctx_.editor();
   load.lock = &ctx_.editor().database_lock;
   load.fs = &local_files();
+  if (is_field_overlay(shown)) {
+    load.fields = fields_;
+    load.quantity = quantity;
+  }
   loader_->submit(++generation_, [load = std::move(load), key] {
     diag::CollectingSink sink;
     Result r;
@@ -235,7 +300,8 @@ void View3dOverlayView::take_result() {
   std::optional<Result> r = loader_->take();
   if (!r) return;
   for (const diag::Diagnostic& d : r->diagnostics) ctx_.core.dispatcher().report(d);
-  legend_view_ = legend_view(r->scene->legend, r->scene->notice);
+  legend_view_ = overlay_legend_view(*r->scene);
+  legend_->set_size(kLegendWidth, kLegendHeight + (legend_view_.source.empty() ? 0.0F : kSourceLineHeight));
   frame_.set_scene(r->scene, r->key.overlay);
   legend_->set_accessible_name(legend_view_.accessible_name);
   changed();
@@ -254,6 +320,8 @@ void View3dOverlayView::reset() {
   cell_.clear();
   sources_ = OverlaySources{};
   sources_due_ = true;
+  fields_.reset();
+  bound_.reset();
   legend_->set_visible(false);
   if (dropdown_ != nullptr) dropdown_->set_accessible_name(overlay_button_name(OverlayKind::none));
 }
@@ -307,9 +375,16 @@ void View3dOverlayView::paint_legend(ui::Painter& p, float w, float h) {
     if (shown[i]) p.text(TextRole::mono_small, boxes[i].left, ry + rh + 4.0F, v.ticks[i].label, t.text_tertiary);
   }
   p.text(TextRole::mono_small, x0, 66.0F, v.range_text, t.text_primary);
+  float y = 86.0F;
+  if (!v.source.empty()) {
+    p.push_clip(x0, y - 2.0F, x1 - x0, kSourceLineHeight);
+    p.text(TextRole::meta, x0, y, v.source, t.text_secondary);
+    p.pop_clip();
+    y += kSourceLineHeight;
+  }
   if (!v.notice.empty()) {
-    p.push_clip(x0, 84.0F, x1 - x0, h - 88.0F);
-    p.text(TextRole::meta, x0, 86.0F, v.notice, t.warning_text);
+    p.push_clip(x0, y - 2.0F, x1 - x0, h - y - 2.0F);
+    p.text(TextRole::meta, x0, y, v.notice, t.warning_text);
     p.pop_clip();
   }
 }
@@ -368,6 +443,7 @@ void View3dOverlayView::report() const {
   std::printf("hefesto: view3d overlay shown %s, %zu prisms, %zu edges; %s\n",
               std::string{view3d::overlay::overlay_label(shown_)}.c_str(), prisms, edges,
               legend_view_.accessible_name.c_str());
+  if (is_field_overlay(shown_)) report_field(shown_quantity(controls_, sources_, shown_), legend_view_);
   if (scene != nullptr && prisms > 0) {
     std::printf("hefesto: view3d overlay prisms %s the drawn layers' heights\n",
                 prisms_within_layers(scene->prisms, layer_heights_) ? "within" : "outside");

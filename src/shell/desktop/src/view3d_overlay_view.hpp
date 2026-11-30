@@ -8,8 +8,9 @@
 //
 // - the side panel's "Overlay" section: the dropdown button (a menu of
 //   view3d::overlay::kOverlayKinds; an entry without data is disabled and
-//   names the missing file or run), the Opacity stepper (0-100 %) and the
-//   Coupling threshold stepper (fF);
+//   names the missing file or run), the Opacity stepper (0-100 %), the
+//   Coupling threshold stepper (fF) and the Dataset stepper of the field
+//   overlays (task 15.4: the bound FieldSource's datasets of the overlay);
 // - the legend card floating at the top right of the 3D view (title, unit,
 //   colour ramp, ticks, min / max, notice);
 // - the resistance network's value labels, painted over the view where
@@ -20,8 +21,11 @@
 // shared database lock, reads the `.ext` / `.res.ext` without it and takes
 // it again only to build the scene's geometry. A change of the rendered
 // cell, a data file's mtime, the window mode, the drawn model or the compat
-// flag loads it again (OverlayKey). Native: the same with magic-compat ON
-// and OFF.
+// flag loads it again (OverlayKey); for a field overlay also a new run,
+// time point, dataset or source binding (with_field). The field source is
+// bound through field_source_factory() when the cell, the session's latest
+// finished M9 run, the compat flag or a data file changes. Native: the same
+// with magic-compat ON and OFF.
 //
 // Owner: SHELL (design D3).
 
@@ -85,10 +89,16 @@ class View3dOverlayView {
     OverlayKey key;
   };
 
-  void add_stepper(ui::Box& box, bool threshold);
+  enum class Stepper : std::uint8_t { opacity, threshold, dataset };
+  [[nodiscard]] OverlayStepperView stepper_view(Stepper which) const;
+  [[nodiscard]] static std::string stepper_name(Stepper which);
+  void step(Stepper which, int dir);
+  void add_stepper(ui::Box& box, Stepper which);
+  [[nodiscard]] std::unique_ptr<ui::Painted> make_step_button(Stepper which, int dir);
   void open_menu();
   void choose(OverlayKind overlay);
-  void scan_sources(const view3d::WindowState& window);
+  void scan_sources(const view3d::WindowState& window, bool magic_compat);
+  void bind_fields(const view3d::WindowState& window, bool magic_compat);
   void take_result();
   void paint_legend(ui::Painter& p, float w, float h);
   void paint_dropdown(ui::Painter& p, float w, float h, bool hovered, bool focused);
@@ -104,6 +114,10 @@ class View3dOverlayView {
   bool sources_due_ = true;
   std::chrono::steady_clock::time_point scanned_{};
   std::string cell_;
+  // Task 15.4: the bound field source and what it was bound for.
+  std::shared_ptr<const view3d::overlay::FieldSource> fields_;
+  std::optional<FieldSourceContext> bound_;
+  std::uint64_t binding_ = 0;
 
   // Loading.
   std::unique_ptr<LatestJob<Result>> loader_;

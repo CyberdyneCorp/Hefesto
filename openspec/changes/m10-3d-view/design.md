@@ -773,3 +773,35 @@ Fix pass of PR #145's review, on `m10-3d-p3-round1`. Each bug has a regression t
 - **Coupling colours.** Markers are coloured by |C| over the range of |C|; the value and label keep the signed C.
 - **Shell.** Edge labels: only the 1,024 edges of largest |value| (`label_candidates`, linear selection) are measured and projected per repaint (E7 amended), and no label is drawn at 0 % opacity (`edge_labels_drawn`). The legend of a scene without values shows no range text and no range in its accessible name.
 - **design.md.** A leftover merge-conflict block between the RENDER and SHELL as-landed sections was resolved.
+
+## As-landed: round 8 SHELL (field overlays)
+
+Branch `m10-3d-p3-round2-shell` (`src/shell/desktop` view3d files; task 15.4 desktop part, design D16). It is built against the interface on main (`view3d::overlay::FieldSource`, `field_scene`). CORE's round-8 `SimFieldSource` / `DatasetFieldSource` are in a parallel branch and are not used here.
+
+- **Seam** (`include/hefesto/shell/view3d_overlay.hpp`):
+  - `FieldSourceFactory = std::function<std::shared_ptr<const FieldSource>(const FieldSourceContext&)>`.
+  - `FieldSourceContext {cell, run, magic_compat, files, editor}`. `run` is `latest_finished_run(sim::JobManager)`: the last job in state `completed`, its `sim::Job` copied, and as time the last point of its plot's scale (the first vector; planner decision P3: the last point of the run; `op` ignores it). `editor` is valid during the call only. Nothing in `sim/` is written.
+  - `default_field_source` is the product's factory. It returns null on main, because `sim::OverlayFeed` fails with CORE-NOTIMPL-009.
+  - `set_field_source_factory` / `field_source_factory`: a process-wide override, used only by the window test's fixture app. An empty function restores the default.
+  - The factory runs on the UI thread when the binding changes (`field_binding_changed`: the cell, the run id or time, the compat flag, a data file's path or mtime). The data files are looked up once a second and after every command. The source's `load()` runs on the overlay loader's thread.
+- **Entries and datasets.**
+  - `OverlaySources::fields` holds the source's quantities. An entry is enabled exactly for its quantities (`overlay_of`). Without a source, or without the entry's quantity, it keeps round 7's reason ("needs a simulation run (M9)" / "needs a reliability run (M9)").
+  - `field_quantities`, `field_default_quantity` (`current.density`, `ir.drop`, `em.ratio`), `shown_quantity`, `step_quantity` and `dataset_stepper` drive a third stepper row, "Dataset". `OverlayControls::field_quantity` keeps the choice, and it is cleared when another overlay is chosen. The dropdown keeps its seven entries.
+- **Loading and key.**
+  - `OverlayLoad::quantity` names the dataset. `load_overlay` calls `FieldSource::load` and `field_scene` under the shared lock for the geometry, as round 7 did. A failed outcome or an exception gives `missing_data_scene` with the reason.
+  - `with_field` adds the run id, the time, the dataset name and the binding number to `OverlayKey`, for field overlays only. A new run or time point reloads a field overlay. A capacitance or resistance overlay does not reload.
+- **Legend.**
+  - `overlay_legend_view(scene)` is `legend_view` plus `LegendView::source`, "Run <id>, <qualifier>", from the scene's dataset. CORE's "Run <id>." and "Values are <qualifier>." sentences leave the notice, so they are not shown twice. The screen-reader name reads the source before the notice.
+  - The card grows 18 px for the source line. Title, unit, range and the em.ratio band stops are CORE's, shown as given.
+  - A load failure is the notice line. No heat prism is drawn, and the layout is drawn undimmed with its alpha and visibility untouched.
+- **Native.** The same with magic-compat ON and OFF. The flag reaches only the binding (part of the context) and CORE's geometry. No new Tcl command and no Magic behaviour.
+- **Tests** (`tests/unit/shell/view3d_models_test.cpp`, `[cap:hefesto-3d-visualization][req:Parasitic and field overlays]`, both modes where a mode reaches the code). They use a fake `FieldSource`:
+  - the entries enabled exactly for the listed quantities;
+  - the default factory's null source and its reasons;
+  - the legend's values, unit, range, source line and accessible name;
+  - the em.ratio default and its bands; the Dataset stepper;
+  - a failing and a throwing load;
+  - the key and binding changes;
+  - no run without a finished job.
+- **Capture.** The window test "3D tab with the current density overlay (<system>)" runs `tests/unit/shell/view3d_field_capture.cmake` on `hefesto-view3d-field-fixture`. That test-only executable is built only with `HEFESTO_TEST_DESKTOP_WINDOW`. It is `shell::run` with a fixture source of current density on the metal1 and metal2 wires of the `view3d_tab.tech` cell. The shipped app has no hook for it. The test writes `view3d-tab-current-density-<system>.ppm` into the `view3d-captures-<leg>` artifacts.
+- **Ownership exceptions.** None: no `MainWindow` line was needed (the factory is process-wide).
