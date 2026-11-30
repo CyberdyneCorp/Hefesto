@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 The Hefesto Authors
 #
-# Unit tests of extract/hier. Owner: EXTHIER (openspec/changes/m7-extraction/design.md D2/D3).
+# Unit tests of extract/hier. Owner: EXTHIER (openspec/changes/archive/2026-11-30-m7-extraction/design.md D2/D3).
 # Every *_test.cpp here is compiled into hefesto_extract_hier_tests;
 # extra libraries or definitions go below.
 

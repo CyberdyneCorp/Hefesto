@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 The Hefesto Authors
-"""Write the M7 golden cases (openspec/changes/m7-extraction design D21, tasks 2.5, 2.6 and 17).
+"""Write the M7 golden cases (openspec/changes/archive/2026-11-30-m7-extraction design D21, tasks 2.5, 2.6 and 17).
 
 R1 authors the 44 NETLIST rows with hand-written ``.ext`` inputs (``netlist_cases.py``: NL-FLAT-01..18,
 NL-SPICE-01..14, NL-HIER-01..06, NL-SIM-01..05, NL-CHK-01) and the 53 flat EX rows (``extract_cases.py``

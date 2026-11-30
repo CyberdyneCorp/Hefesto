@@ -408,7 +408,7 @@ release notices.
 - **Schematic scripts cannot close or move the standard channels**
   (`SCRIPT-SANDBOX-007`).
 
-## Unreleased (M7: extraction and netlisting, exit check pending one decision)
+## Unreleased (M7: extraction and netlisting, complete)
 
 ### Added
 

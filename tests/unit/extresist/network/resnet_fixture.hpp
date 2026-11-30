@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 The Hefesto Authors
 //
-// Fixtures of the extresist-network tests (openspec/changes/m7-extraction
+// Fixtures of the extresist-network tests (openspec/changes/archive/2026-11-30-m7-extraction
 // tasks.md 13.1-13.6): the technology tests/data/extresist/network/resnet.tech
 // (metal1 100 and metal2 80 mOhm/sq, ndiff 1000, a metal1-metal2 via of
 // 10000 mOhm with CIF squares 10 20 20 at scale factor 10, an nfet), a

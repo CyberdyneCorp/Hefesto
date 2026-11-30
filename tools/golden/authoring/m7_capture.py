@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 The Hefesto Authors
-"""Capture helpers shared by the M7 case drivers (openspec/changes/m7-extraction design D15, D21).
+"""Capture helpers shared by the M7 case drivers (openspec/changes/archive/2026-11-30-m7-extraction design D15, D21).
 
 ``M7_COLLECT``
     The ``[[collect]]`` entries of a case that extracts or netlists (goldenlib/collect.py): every

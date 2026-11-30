@@ -2,7 +2,7 @@
 
 Codes `ANTENNA-<TOPIC>-<NNN>` emitted by `src/core/src/antenna/` (`antennacheck`
 and the antenna rules that `lef write` shares; capability antenna-check;
-`openspec/changes/m7-extraction/design.md` D2/D3, D17). Conventions and the renderings are described in
+`openspec/changes/archive/2026-11-30-m7-extraction/design.md` D2/D3, D17). Conventions and the renderings are described in
 [../codes.md](../codes.md).
 
 The area's table is assembled by `src/core/src/antenna/codes.cpp` (owner:

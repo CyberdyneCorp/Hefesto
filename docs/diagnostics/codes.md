@@ -16,7 +16,7 @@ document, so parallel work never edits the same table
 `openspec/changes/archive/2026-11-22-m6-lef-def-oasis/design.md` D1; the M8 area:
 `openspec/changes/m8-schematic/design.md` D3; the M10 area:
 `openspec/changes/m10-3d-view/design.md` D2; the M7 areas:
-`openspec/changes/m7-extraction/design.md` D2; the M9 areas:
+`openspec/changes/archive/2026-11-30-m7-extraction/design.md` D2; the M9 areas:
 `openspec/changes/m9-lvs-simulation/design.md` D3; the M10 plot/route areas:
 `openspec/changes/m10-plot-route/design.md` D3):
 

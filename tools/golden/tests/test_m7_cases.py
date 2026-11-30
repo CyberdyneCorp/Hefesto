@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 The Hefesto Authors
 """The M7 golden cases of R1: the 44 NETLIST rows with hand-written .ext inputs and the 53 flat EX rows
-(openspec/changes/m7-extraction design D21, tasks 2.5 and 2.6).
+(openspec/changes/archive/2026-11-30-m7-extraction design D21, tasks 2.5 and 2.6).
 
 cap:hefesto-testing-strategy req:Golden compatibility suite
 """
