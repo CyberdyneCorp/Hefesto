@@ -488,15 +488,22 @@ struct FieldRun {
 
   friend bool operator==(const FieldRun&, const FieldRun&) = default;
 };
-/// The session's latest finished M9 job (the last of JobManager::ids() in
-/// state `completed`) and the last point of its plot's scale (the first
-/// vector when its type is `time`; 0 otherwise, e.g. an `op` plot, which
-/// has no time point). Read-only.
+/// The session's last submitted finished M9 job of `cell` (the last of
+/// JobManager::ids(), which are in submission order, in state `completed`
+/// whose DUT is `cell` or empty: a raw or imported deck names no cell)
+/// and the last point of its plot's scale (the first vector when its type
+/// is `time`; 0 otherwise, e.g. an `op` plot, which has no time point).
+/// A run of another cell is never bound: its node names (`out.t0`) are
+/// not unique across cells. JobRecord keeps no finish time, so a job
+/// submitted later wins over one that finished later. Read-only.
 struct FinishedRun {
   sim::Job job;
   double time = 0.0;
 };
-[[nodiscard]] std::optional<FinishedRun> latest_finished_run(const sim::JobManager& jobs);
+[[nodiscard]] std::optional<FinishedRun> latest_finished_run(const sim::JobManager& jobs, std::string_view cell);
+/// The same choice over `records` in submission order (null entries skipped).
+[[nodiscard]] std::optional<FinishedRun> latest_finished_run(std::span<const sim::JobRecord* const> records,
+                                                             std::string_view cell);
 /// A record's time point: the last value of its first vector when that
 /// vector's type is `time` (a `tran` scale); 0 otherwise or when not finite.
 [[nodiscard]] double field_time_point(const sim::JobRecord& record) noexcept;
@@ -510,6 +517,9 @@ struct FieldSourceContext {
   bool magic_compat = true;
   OverlayFiles files;              // the cell's `.ext` / `.res.ext`
   const editor::EditorState* editor = nullptr;
+  /// The file system the source's load() reads with (the overlay loader's;
+  /// it outlives the source). Null: the local file system.
+  platform::FileSystem* fs = nullptr;
 };
 /// The run of `context` (an empty id without one).
 [[nodiscard]] FieldRun field_run(const FieldSourceContext& context);
@@ -524,9 +534,10 @@ using FieldSourceFactory =
     std::function<std::shared_ptr<const view3d::overlay::FieldSource>(const FieldSourceContext&)>;
 /// The product's factory: null without a finished run; with one, Current
 /// density through CORE's SimFieldSource over M9's sim::OverlayFeed (the
-/// `.res.ext` / `.ext` are read in load(), off the UI thread; while the feed
-/// is a stub the load fails with VIEW3D-OVERLAY-005 naming the run). The
-/// IR-drop and EM producers bind later through DatasetFieldSource.
+/// `.res.ext` / `.ext` are read in load(), off the UI thread, with
+/// `context.fs`; load_reporting() forwards the readers' warnings; while the
+/// feed is a stub the load fails with VIEW3D-OVERLAY-005 naming the run).
+/// The IR-drop and EM producers bind later through DatasetFieldSource.
 [[nodiscard]] std::shared_ptr<const view3d::overlay::FieldSource> default_field_source(
     const FieldSourceContext& context);
 /// The factory the 3D tab uses (process-wide; default_field_source until

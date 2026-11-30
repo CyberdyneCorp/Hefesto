@@ -42,7 +42,7 @@ class FixtureCurrentDensity final : public ov::FieldSource {
     ov::FieldSet set;
     set.quantity = quantity;
     set.run_id = "fixture-tran";
-    set.unit = "mA/um";
+    // set.unit left empty: the legend shows the product unit, default_unit() (mA/µm).
     set.qualifier = "approximate";
     // metal1 (10, 10)-(110, 20): ten segments, the current rising to the right.
     for (int i = 0; i < 10; ++i) {

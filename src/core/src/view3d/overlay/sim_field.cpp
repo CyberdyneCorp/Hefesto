@@ -9,6 +9,7 @@
 #include "hefesto/view3d/overlay/sim_field.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <limits>
 #include <string>
@@ -91,7 +92,7 @@ diag::Outcome<FieldSet> SimFieldSource::load(FieldQuantity quantity) const {
       ++set.no_position;
       continue;
     }
-    if (!e.linear_density) {
+    if (!e.linear_density || !std::isfinite(*e.linear_density)) {  // a NaN or inf density is no value
       ++set.no_value;
     }
     set.samples.push_back(FieldSample{

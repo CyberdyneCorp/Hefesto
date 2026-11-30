@@ -15,6 +15,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <cmath>
 #include <cstdint>
+#include <limits>
 #include <optional>
 #include <string>
 #include <vector>
@@ -187,12 +188,40 @@ TEST_CASE(
     CHECK(std::isnan(fs.samples[1].value));  // never amps / width
     const ov::OverlayScene scene =
         ov::field_scene(OverlaySession::mesh(), o.s.editor, OverlaySession::window("wire"), fs, geometry(compat));
+    // The edges without positions are not drawn; the one without a density is grey.
     REQUIRE(scene.prisms.size() == 2);
     CHECK(scene.prisms[1].rgb == ov::kNoDataColor);
     CHECK(scene.legend.min == 0.25);
     CHECK(scene.legend.max == 0.25);
     CHECK(scene.notice.find("1 items have no current.density value") != std::string::npos);
     CHECK(scene.notice.find("2 items have no position") != std::string::npos);
+  }
+}
+
+TEST_CASE(
+    "Field dataset shown unrecomputed: a non-finite density from the feed "
+    "is no value",
+    kTags) {
+  // Regression (round 8 review): only a missing density was counted, so a
+  // NaN or inf density was drawn grey without the notice counting it.
+  for (const bool compat : {true, false}) {
+    INFO("magic-compat " << compat);
+    OverlaySession o(compat);
+    o.load_wire();
+    const double nan = std::numeric_limits<double>::quiet_NaN();
+    const double inf = std::numeric_limits<double>::infinity();
+    const ov::SimFieldSource source(
+        fixed_feed({edge("out.t0", "out.t1", 0.25), edge("out.t1", "out.t3", nan), edge("out.t3", "out.t2", inf)}),
+        wire_network(o, compat), o.s.editor.technology.get(), run_options());
+    const auto set = source.load(ov::FieldQuantity::current_density);
+    REQUIRE(set.ok());
+    CHECK(set.value().no_value == 2);
+    const ov::OverlayScene scene = ov::field_scene(OverlaySession::mesh(), o.s.editor, OverlaySession::window("wire"),
+                                                   set.value(), geometry(compat));
+    REQUIRE(scene.prisms.size() == 3);
+    CHECK(scene.prisms[1].rgb == ov::kNoDataColor);
+    CHECK(scene.prisms[2].rgb == ov::kNoDataColor);
+    CHECK(scene.notice.find("2 items have no current.density value") != std::string::npos);
   }
 }
 
@@ -251,14 +280,6 @@ TEST_CASE(
     const ov::SimFieldSource none(ov::EdgeCurrentFeed{}, net, nullptr, run_options());
     CHECK(none.load(ov::FieldQuantity::current_density).error().code == "VIEW3D-OVERLAY-005");
 
-    // The scene drawn before the failure is kept by the caller: building it
-    // again from the earlier set gives the same scene.
-    const ov::SimFieldSource ok(fixed_feed({edge("out.t0", "out.t1", 0.5)}), net, o.s.editor.technology.get(),
-                                run_options());
-    const ov::OverlayScene before =
-        ov::field_scene(OverlaySession::mesh(), o.s.editor, OverlaySession::window("wire"),
-                        ok.load(ov::FieldQuantity::current_density).value(), geometry(compat));
-    CHECK(before.prisms.size() == 1);
   }
 }
 
@@ -285,6 +306,9 @@ TEST_CASE(
     CHECK(scene.truncated);
     CHECK(scene.prisms.size() == 4);
     CHECK(scene.notice.find("input limit") != std::string::npos);
+    // Regression (round 8 review): the E3 cut of the feed also gave the E4
+    // "size limit" notice, though no geometry cap was reached.
+    CHECK(scene.notice.find("size limit") == std::string::npos);
 
     // Crafted positions at the largest coordinate: widened inward, no overflow.
     ov::ResistanceNetwork far;

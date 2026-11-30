@@ -578,10 +578,10 @@ ov::OverlayScene resistance_overlay(const OverlayLoad& load, cell::LookupContext
                               nodes.ok() ? &nodes.value() : nullptr, geometry_options(load));
 }
 
-ov::OverlayScene field_overlay(const OverlayLoad& load) {
+ov::OverlayScene field_overlay(const OverlayLoad& load, diag::DiagnosticSink& sink) {
   const std::optional<ov::FieldQuantity> quantity = quantity_for(load);
   if (!quantity) return ov::missing_data_scene(load.overlay, overlay_unavailable_reason(load.overlay, {}));
-  auto set = load.fields->load(*quantity);
+  auto set = load.fields->load_reporting(*quantity, sink);
   if (!set.ok()) return ov::missing_data_scene(load.overlay, set.error().text);
   const db::DatabaseLock::Shared reading(*load.lock);
   return ov::field_scene(*load.mesh, *load.editor, load.window, set.value(), geometry_options(load));
@@ -602,16 +602,22 @@ class RunCurrentSource final : public ov::FieldSource {
         magic_compat_(context.magic_compat),
         paths_(editor.search_paths),
         vars_(editor.path_variables),
-        technology_(editor.technology) {}
+        technology_(editor.technology),
+        fs_(context.fs) {}
 
   [[nodiscard]] std::vector<ov::FieldQuantity> quantities() const override {
     return {ov::FieldQuantity::current_density};
   }
 
   [[nodiscard]] diag::Outcome<ov::FieldSet> load(ov::FieldQuantity quantity) const override {
-    platform::LocalFileSystem fs;
-    diag::CollectingSink sink;  // the readers' failures come back as the outcome's text
-    cell::LookupContext ctx{fs, paths_, vars_, sink};
+    diag::CollectingSink sink;  // no sink given: the warnings are dropped, failures are the outcome
+    return load_reporting(quantity, sink);
+  }
+
+  [[nodiscard]] diag::Outcome<ov::FieldSet> load_reporting(ov::FieldQuantity quantity,
+                                                           diag::DiagnosticSink& sink) const override {
+    platform::LocalFileSystem local;
+    cell::LookupContext ctx{fs_ != nullptr ? *fs_ : local, paths_, vars_, sink};
     ov::ResistanceOptions res_options;
     res_options.magic_compat = magic_compat_;
     auto network = ov::read_resistance(ctx, cell_, res_options);
@@ -635,6 +641,7 @@ class RunCurrentSource final : public ov::FieldSource {
   cell::SearchPaths paths_;
   cell::PathVariables vars_;
   std::shared_ptr<const tech::Technology> technology_;
+  platform::FileSystem* fs_;  // the loader's (outlives the source); null: the local one
 };
 
 std::mutex& factory_mutex() {
@@ -698,11 +705,19 @@ double field_time_point(const sim::JobRecord& record) noexcept {
   return std::isfinite(t) ? t : 0.0;
 }
 
-std::optional<FinishedRun> latest_finished_run(const sim::JobManager& jobs) {
-  const std::vector<sim::JobId> ids = jobs.ids();
-  for (auto it = ids.rbegin(); it != ids.rend(); ++it) {
-    const sim::JobRecord* record = jobs.record(*it);
+std::optional<FinishedRun> latest_finished_run(const sim::JobManager& jobs, std::string_view cell) {
+  const std::vector<sim::JobId> ids = jobs.ids();  // submission order
+  std::vector<const sim::JobRecord*> records;
+  records.reserve(ids.size());
+  for (const sim::JobId& id : ids) records.push_back(jobs.record(id));
+  return latest_finished_run(records, cell);
+}
+
+std::optional<FinishedRun> latest_finished_run(std::span<const sim::JobRecord* const> records, std::string_view cell) {
+  for (auto it = records.rbegin(); it != records.rend(); ++it) {
+    const sim::JobRecord* record = *it;
     if (record == nullptr || record->job.state != sim::JobState::completed) continue;
+    if (!record->job.dut.empty() && record->job.dut != cell) continue;  // a run of another cell
     return FinishedRun{record->job, field_time_point(*record)};
   }
   return std::nullopt;
@@ -755,7 +770,7 @@ ov::OverlayScene load_overlay(const OverlayLoad& load, diag::DiagnosticSink& sin
     return ov::missing_data_scene(load.overlay, "no model drawn");
   }
   try {
-    if (is_field_overlay(load.overlay)) return field_overlay(load);
+    if (is_field_overlay(load.overlay)) return field_overlay(load, sink);
     const LookupCopy lookup = copy_lookup(load);
     cell::LookupContext ctx{*load.fs, lookup.paths, lookup.vars, sink};
     return load.overlay == OverlayKind::resistance_network ? resistance_overlay(load, ctx)

@@ -222,11 +222,12 @@ void View3dOverlayView::bind_fields(const view3d::WindowState& window, bool magi
   const editor::EditorState& editor = ctx_.editor();
   FieldSourceContext context;
   context.cell = window.cell;
-  context.run = latest_finished_run(editor.sim.jobs);
+  context.run = latest_finished_run(editor.sim.jobs, window.cell);
   context.magic_compat = magic_compat;
   context.files = files_;
   if (bound_ && !field_binding_changed(*bound_, context)) return;
   context.editor = &editor;
+  context.fs = &local_files();
   fields_ = field_source_factory()(context);
   context.editor = nullptr;  // valid during the call only
   bound_ = std::move(context);

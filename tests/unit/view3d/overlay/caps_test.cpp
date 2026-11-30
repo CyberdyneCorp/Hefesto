@@ -257,15 +257,20 @@ TEST_CASE("Overlay input caps: .res.ext caps stop the reader at the first record
     CHECK(tokens.error().text.find("more than 10 tokens") != std::string::npos);
 
     // At the caps exactly: read (comments and blank lines are neither
-    // records nor tokens).
+    // records nor tokens: 2 records of 4 tokens each).
     options.max_records = 2;
-    options.max_tokens = 10;
+    options.max_tokens = 8;
     o.s.file("exact.res.ext", "# c\n\nresist a b 1\n  resist \"a\" c 2\n");
     const auto exact = ov::read_resistance(o.ctx, "exact", options);
     if (!exact.ok()) {
       FAIL(exact.error().text);
     }
     CHECK(exact.value().edges.size() == 2);
+    // One token under: refused.
+    options.max_tokens = 7;
+    const auto under = ov::read_resistance(o.ctx, "exact", options);
+    REQUIRE_FALSE(under.ok());
+    CHECK(under.error().text.find("more than 7 tokens") != std::string::npos);
   }
 }
 

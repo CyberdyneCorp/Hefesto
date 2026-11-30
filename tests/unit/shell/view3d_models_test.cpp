@@ -2877,7 +2877,65 @@ TEST_CASE("Field overlays: the overlay key changes when the run id, its time or 
 TEST_CASE("Field overlays: without a finished M9 job there is no run to bind",
           "[cap:hefesto-3d-visualization][req:Parasitic and field overlays]") {
   const hefesto::sim::JobManager jobs;
-  CHECK_FALSE(latest_finished_run(jobs).has_value());
+  CHECK_FALSE(latest_finished_run(jobs, "wire").has_value());
+}
+
+TEST_CASE("Field overlays: a finished run of another cell is not bound",
+          "[cap:hefesto-3d-visualization][req:Parasitic and field overlays]") {
+  // Regression (round 8 review): the last completed job was bound whatever
+  // its DUT, so a run of cell A drew its edge currents on cell B (`.res.ext`
+  // node names such as `out.t0` are not unique across cells).
+  using hefesto::sim::JobState;
+  const auto record = [](std::string id, JobState state, std::string dut) {
+    hefesto::sim::JobRecord r;
+    r.job = hefesto::sim::Job{std::move(id), state, std::move(dut), nullptr};
+    return r;
+  };
+  const hefesto::sim::JobRecord a = record("run-a", JobState::completed, "inv_1");
+  const hefesto::sim::JobRecord b = record("run-b", JobState::completed, "wire");
+  const hefesto::sim::JobRecord failed = record("run-f", JobState::failed, "inv_1");
+  const hefesto::sim::JobRecord raw = record("run-raw", JobState::completed, "");
+  std::vector<const hefesto::sim::JobRecord*> records{&a, &b, &failed, nullptr};
+  REQUIRE(latest_finished_run(records, "inv_1").has_value());
+  CHECK(latest_finished_run(records, "inv_1").value().job.id == "run-a");  // b was submitted later, on another cell
+  CHECK(latest_finished_run(records, "wire").value().job.id == "run-b");
+  CHECK_FALSE(latest_finished_run(records, "dfxtp_1").has_value());
+  // A raw or imported deck names no DUT: it is bound to any cell.
+  records.push_back(&raw);
+  CHECK(latest_finished_run(records, "inv_1").value().job.id == "run-raw");
+  CHECK(latest_finished_run(records, "dfxtp_1").value().job.id == "run-raw");
+}
+
+TEST_CASE("Field overlays: the run's source reads with the loader's file system and reports the readers' warnings",
+          "[cap:hefesto-3d-visualization][req:Parasitic and field overlays]") {
+  // Regression (round 8 review): RunCurrentSource read with its own
+  // LocalFileSystem and a CollectingSink it never forwarded, so the
+  // `.res.ext` reader's VIEW3D-OVERLAY-004 was lost for current density
+  // while the resistance overlay reported it.
+  for (const bool compat : {true, false}) {
+    INFO("magic-compat " << compat);
+    hefesto::platform::MemoryFileSystem fs;
+    const std::string res_ext =
+        "scale x 1 1\nrnode \"a\" 0 1 1 2 0\nrnode \"b\" 0 1 3 2 0\nresist \"a\" \"b\" 5\nresist \"a\"\n";
+    REQUIRE(fs.write_atomic("/mem/wire.res.ext", res_ext).ok());  // one malformed `resist`
+    hefesto::editor::EditorState editor;
+    editor.search_paths.path = {"/mem"};
+    FieldSourceContext context;
+    context.cell = "wire";
+    context.magic_compat = compat;
+    context.editor = &editor;
+    context.fs = &fs;
+    context.run = FinishedRun{hefesto::sim::Job{"run-7", hefesto::sim::JobState::completed, "wire", nullptr}, 0.0};
+    const std::shared_ptr<const ov::FieldSource> source = default_field_source(context);
+    REQUIRE(source != nullptr);
+    hefesto::diag::CollectingSink sink;
+    const auto set = source->load_reporting(ov::FieldQuantity::current_density, sink);
+    REQUIRE_FALSE(set.ok());
+    CHECK(set.error().code == "VIEW3D-OVERLAY-005");  // the file was found in `fs`; the stub feed fails after
+    bool reported = false;
+    for (const auto& d : sink.snapshot()) reported = reported || d.code == "VIEW3D-OVERLAY-004";
+    CHECK(reported);
+  }
 }
 
 TEST_CASE("Field overlays: the time point is the last point of a time scale, none for an op plot",

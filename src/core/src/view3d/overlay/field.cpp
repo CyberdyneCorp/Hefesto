@@ -144,6 +144,8 @@ Rgb sample_color(const FieldSet& set, const Dataset& ds, const ColorMap& map, do
 }
 
 /// The notices of what the source could not give, and its time point.
+/// A source cut at E3 (set.truncated) is not the E4 size limit, so the
+/// caller marks the scene truncated after finish_notices.
 void source_notices(OverlayScene& scene, const FieldSet& set) {
   if (set.no_value > 0) {
     add_notice(scene, std::to_string(set.no_value) + " items have no " + std::string{quantity_name(set.quantity)} +
@@ -151,7 +153,6 @@ void source_notices(OverlayScene& scene, const FieldSet& set) {
   }
   if (set.truncated) {
     add_notice(scene, "The run's data reached the input limit; only the first items were read.");
-    scene.truncated = true;
   }
   if (set.time) {
     const std::string at = "At t = " + format_with_unit(*set.time, "s") + ".";
@@ -184,6 +185,7 @@ OverlayScene field_scene(const MeshModel& mesh, const editor::EditorState& edito
   }
   source_notices(scene, set);
   detail::finish_notices(scene, true, set.no_position, "items have no position");
+  scene.truncated = scene.truncated || set.truncated;
   return scene;
 }
 

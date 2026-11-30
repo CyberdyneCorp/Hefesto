@@ -45,6 +45,7 @@
 
 #include "hefesto/db/geometry.hpp"
 #include "hefesto/diag/outcome.hpp"
+#include "hefesto/diag/sink.hpp"
 #include "hefesto/tech/technology.hpp"
 #include "hefesto/view3d/overlay/geometry.hpp"
 #include "hefesto/view3d/overlay/scene.hpp"
@@ -108,6 +109,15 @@ class FieldSource {
   [[nodiscard]] virtual std::vector<FieldQuantity> quantities() const = 0;
   /// The samples of one quantity, or why there are none.
   [[nodiscard]] virtual diag::Outcome<FieldSet> load(FieldQuantity quantity) const = 0;
+  /// load(), reporting the warnings of what the source reads (e.g. the
+  /// `.ext` / `.res.ext` readers' VIEW3D-OVERLAY-003/004) to `sink`, also
+  /// when the load fails. The default reads nothing of its own and calls
+  /// load(). Called off the UI thread; `sink` must be thread-safe.
+  [[nodiscard]] virtual diag::Outcome<FieldSet> load_reporting(FieldQuantity quantity,
+                                                               diag::DiagnosticSink& sink) const {
+    (void)sink;
+    return load(quantity);
+  }
 };
 
 /// The dataset of `set` (keys and values as given, at most `max_values`
