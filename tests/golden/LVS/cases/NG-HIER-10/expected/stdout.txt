@@ -1,0 +1,8 @@
+Netgen 1.5.327 compiled on Mon Nov 30 17:39:17 UTC 2026
+Warning: netgen command 'format' use fully-qualified name '::netgen::format'
+Warning: netgen command 'global' use fully-qualified name '::netgen::global'
+Will not flatten these subcells: nand.*
+Reading netlist file input/a.spice for input/a.spice top
+Reading netlist file input/b.spice for input/b.spice top
+(1) code 1: No such cell or bad file number!
+
