@@ -307,6 +307,29 @@ TEST_CASE("flatten forms", "[cap:lvs-setup-file][req:flatten command]") {
   }
 }
 
+TEST_CASE("flatten evaluates copied expressions with the instance's parameters",
+          "[cap:lvs-setup-file][req:flatten command]") {
+  // lvs-hierarchy "Flattening semantics" item 4 (M9 R6), both modes.
+  for (const bool compat : {true, false}) {
+    Pair pair(".subckt res a b w=1\nR1 a b 'w*2'\nR3 a b 7\n.ends\n"
+              ".subckt top a b\nX1 a b res w=5\nX2 a b res\n.ends\n");
+    (void)pair.ok("flatten {top 0}\n", compat);
+    lvs::Cell& top = pair.cell(1, "top");
+    const auto value = [&](std::string_view name) {
+      for (const auto& i : top.instances) {
+        if (i.name == name) {
+          const auto* p = lvs::find_property(i.properties.front(), "value");
+          return p == nullptr ? std::string{"<none>"} : p->value;
+        }
+      }
+      return std::string{"-"};
+    };
+    CHECK(value("res:1/r:1") == "10");
+    CHECK(value("res:1/r:3") == "7");
+    CHECK(value("res:2/r:1") == "2");  // the class default w=1
+  }
+}
+
 TEST_CASE("format sets and returns the column widths", "[cap:lvs-setup-file][req:Query and output commands available to setup files]") {
   Pair pair;
   const auto state = pair.ok("puts [format]\nformat 30\nputs [format]\nformat 50 30\nputs [format]\n");
