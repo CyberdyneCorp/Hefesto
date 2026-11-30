@@ -7,6 +7,7 @@
 
 #include <utility>
 
+#include "hefesto/shell/extract_button.hpp"
 #include "hefesto/shell/input_router.hpp"
 #include "screen_paint.hpp"
 #include "side_panels.hpp"
@@ -30,7 +31,10 @@ bool shift_only(std::uint8_t modifiers) {
 }  // namespace
 
 ConsolePanel::ConsolePanel(ScreenContext& ctx, TclConsole& console, SavePath save_path)
-    : ctx_(ctx), console_(console), save_path_(std::move(save_path)) {
+    : ctx_(ctx),
+      console_(console),
+      save_path_(std::move(save_path)),
+      interrupt_([this] { return console_.running(); }, [this] { return console_.interrupt(); }) {
   build_header();
   transcript_ = ui::Table::create();
   transcript_->add_column("Tcl console", 600.0F, 1.0F, false);
@@ -57,7 +61,7 @@ ConsolePanel::ConsolePanel(ScreenContext& ctx, TclConsole& console, SavePath sav
   card_->set_size(kCardWidth, kCardHeight);
   card_->set_role(ui::Role::button);
   card_->set_accessible_name("Interrupt the running Tcl command");
-  card_->on_click([this](float, float) { interrupt_shown(); });
+  card_->on_click([this](float, float) { interrupt_.card_clicked(); });
   card_->set_visible(false);
   refresh();
 }
@@ -66,7 +70,7 @@ ConsolePanel::~ConsolePanel() = default;
 
 void ConsolePanel::set_script_card(ScriptCard card, std::function<void()> interrupt) {
   script_card_ = std::move(card);
-  script_interrupt_ = std::move(interrupt);
+  interrupt_.set_script([this] { return script_card_ && script_card_().has_value(); }, std::move(interrupt));
 }
 
 bool ConsolePanel::card_wanted() const {
@@ -75,15 +79,8 @@ bool ConsolePanel::card_wanted() const {
   return script_card_ && script_card_().has_value();
 }
 
-void ConsolePanel::interrupt_shown() {
-  if (console_.running()) {
-    (void)console_.interrupt();
-    return;
-  }
-  if (script_interrupt_ && script_card_ && script_card_()) {
-    script_interrupt_requested_ = true;
-    script_interrupt_();
-  }
+void ConsolePanel::set_job_cancel(std::function<bool()> cancel) {
+  interrupt_.set_job_cancel(std::move(cancel));
 }
 
 void ConsolePanel::paint_script_card(ui::Painter& p, const InterruptCardView& card, const ThemeTokens& t, bool hov,
@@ -96,9 +93,9 @@ void ConsolePanel::paint_script_card(ui::Painter& p, const InterruptCardView& ca
   p.stroke(0.0F, 0.0F, w, h, 8.0F, 1.0F, t.border);
   p.text(TextRole::body_strong, kPadX, 10.0F, card.title, t.text_primary);
   p.text(TextRole::mono_small, kPadX, 32.0F, card.detail, t.text_secondary);
-  const std::string label = script_interrupt_requested_ ? "Stopping…" : card.action + " ⌃C";
+  const std::string label = interrupt_.script_requested() ? "Stopping…" : card.action + " ⌃C";
   paint::button_at(p, w - kCardButtonWidth - kPadX, (h - 28.0F) / 2.0F, kCardButtonWidth, 28.0F, label,
-                   paint::ButtonStyle::primary, paint::WidgetState{hov, foc, !script_interrupt_requested_, false}, t);
+                   paint::ButtonStyle::primary, paint::WidgetState{hov, foc, !interrupt_.script_requested(), false}, t);
 }
 
 void ConsolePanel::build_header() {
@@ -140,7 +137,7 @@ void ConsolePanel::build_header() {
     refresh();
   });
   add("Interrupt", "Stop the running command (Ctrl-C); its edits are kept",
-      [this] { return console_.running(); }, [this] { console_.interrupt(); });
+      [this] { return console_.running(); }, [this] { (void)interrupt_.console_run(); });
   add("Clear", "Clear the transcript", [] { return true; }, [this] {
     console_.transcript().clear();
     shown_revision_ = ~std::uint64_t{0};
@@ -185,11 +182,7 @@ void ConsolePanel::focus() {
 }
 
 bool ConsolePanel::on_key(int key, std::uint8_t modifiers) {
-  if (key == 'C' && modifiers == kModCtrl && console_.running()) return console_.interrupt();
-  if (key == 'C' && modifiers == kModCtrl && card_shown_) {
-    interrupt_shown();
-    return true;
-  }
+  if (interrupt_.on_key(key, modifiers, card_shown_)) return true;  // Ctrl-C, as a click on the card
   if (!input_focused()) return false;
   console_.set_input(input_->text());
   if (key == raven_key::kEnter || key == raven_key::kKpEnter) {
@@ -258,7 +251,7 @@ void ConsolePanel::refresh() {
     for (const auto& b : buttons_) b->invalidate();
   }
   const bool card = card_wanted();
-  if (!card) script_interrupt_requested_ = false;
+  if (!card) interrupt_.card_hidden();
   if (card != card_shown_) {
     card_shown_ = card;
     card_->set_visible(card);

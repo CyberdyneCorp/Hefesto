@@ -9,7 +9,8 @@
 // and the non-modal Interrupt card shown over the canvas after 2 s. The
 // keys are decided by the window's key hook (on_key): Return runs a
 // complete command, Shift-Return inserts a line, ↑/↓ walk the history
-// shared with the command bar, Ctrl-C interrupts a running command.
+// shared with the command bar, Ctrl-C interrupts a running command (the
+// running Extract job first, then the console's Tcl command).
 // Raven-free: built from the raven_ui wrappers over tcl_console.hpp.
 //
 // Owner: SHELL (SHELL-B).
@@ -21,6 +22,7 @@
 #include <memory>
 #include <string>
 
+#include "hefesto/shell/extract_button.hpp"
 #include "hefesto/shell/script_consent_model.hpp"
 #include "hefesto/shell/tcl_console.hpp"
 #include "raven_ui.hpp"
@@ -49,6 +51,10 @@ class ConsolePanel {
   /// progress report (TclConsoleSession::progress); `interrupt` stops it.
   using ScriptCard = std::function<std::optional<InterruptCardView>()>;
   void set_script_card(ScriptCard card, std::function<void()> interrupt);
+  /// The running M5/M7 job's cancel (MaskJobHost::request_cancel): Ctrl-C,
+  /// the card and the header's Interrupt request it before the console's
+  /// Tcl interrupt (user decision 2026-11-29; interrupt_running).
+  void set_job_cancel(std::function<bool()> cancel);
 
   /// The window's key hook: true when the console used the key.
   bool on_key(int key, std::uint8_t modifiers);
@@ -69,7 +75,6 @@ class ConsolePanel {
   void save_transcript();
   void reset_rows();
   void paint_script_card(ui::Painter& p, const InterruptCardView& card, const ThemeTokens& t, bool hov, bool foc) const;
-  void interrupt_shown();
   [[nodiscard]] bool card_wanted() const;
 
   ScreenContext& ctx_;
@@ -89,8 +94,7 @@ class ConsolePanel {
   std::size_t shown_dropped_ = 0;
   bool card_shown_ = false;
   ScriptCard script_card_;
-  std::function<void()> script_interrupt_;
-  bool script_interrupt_requested_ = false;
+  ConsoleInterrupt interrupt_;  // Ctrl-C, the card and the header's Interrupt (M7-R8-1)
 };
 
 }  // namespace hefesto::shell

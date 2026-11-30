@@ -10,6 +10,10 @@
 // Owner: EXTCAP.
 
 #include <algorithm>
+#include <array>
+#include <bit>
+#include <cstddef>
+#include <cstdint>
 #include <tuple>
 
 #include "cap_context.hpp"
@@ -154,7 +158,23 @@ double node_cap_output(double cap, double cscale) noexcept {
 }
 
 double fringe_fraction(double mult, double d) {
-  return 0.6366 * util::cr_atan(mult * d);
+  // cr_atan costs about 900 instructions and the sidewall and fringe passes
+  // ask for the same few products (one per type pair and distance) millions
+  // of times: a small direct-mapped cache of exact results, per thread.
+  struct Entry {
+    std::uint64_t key = 0;
+    double value = 0.0;
+    bool used = false;
+  };
+  constexpr std::size_t kSlots = 1024;
+  thread_local std::array<Entry, kSlots> cache{};
+  const double x = mult * d;
+  const auto key = std::bit_cast<std::uint64_t>(x);
+  Entry& e = cache[(key ^ (key >> 29U) ^ (key >> 47U)) % kSlots];
+  if (!e.used || e.key != key) {
+    e = Entry{key, util::cr_atan(x), true};
+  }
+  return 0.6366 * e.value;
 }
 
 }  // namespace hefesto::extract

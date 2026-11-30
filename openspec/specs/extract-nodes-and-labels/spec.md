@@ -201,6 +201,13 @@ After every extraction run with the temporary mode, the temporary labels SHALL b
 - **THEN** the `.ext` file contains the nodes `net1` and `net1_uq0`
 - **AND** both labels read `net1` in the layout and in the saved `.mag` file, in both `magic-compat` settings
 
+#### Scenario: Substrate label over space beside a substrate port
+- **GIVEN** `extract do unique`, a style whose `substrate` line has a default substrate type (`substrate *psd,space,pwell well`), and a cell whose pwell holds the port label `VNB` and whose second, non-port `VNB` pwell label lies over space (sky130 `sky130_fd_sc_hd__sdfrbp_1`)
+- **WHEN** the cell is extracted with `magic-compat` ON
+- **THEN** the unique pass gives the label over space a sticky-label node, as Magic's ExtFindRegions forgets the substrate node of the substrate search (extract/ExtRegion.c:172, extract/ExtRegion.c:345-422), and renames it `VNB_uq0`
+- **AND** the `.ext` file writes the tile-less substrate node `substrate "VNB_uq0" 0 0 -1073741817 -1073741817 space ...` with `equiv "VNB_uq0" "VNB"`, and the parent's `merge` records name `<use>/VNB_uq0`
+- **AND** with `magic-compat` OFF the label stays on the substrate node, nothing is renamed, and the substrate node is `VNB` at the port's position (proposed Q-EXTRACT row of M7-R7-3)
+
 #### Scenario: Global name preserved by tagged mode
 - **GIVEN** two unconnected shapes labeled `vdd!` and command `extract unique #`
 - **WHEN** the command runs

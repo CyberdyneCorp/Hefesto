@@ -72,8 +72,9 @@ std::string perim_value(const ParamCall& c, const ParamDecl& p) {
   if (p.scale != 1.0) {
     return format_g(raw(c, c.dev.perim, p) * dbl(scale) * dbl(es) * p.scale * 1E-6);
   }
-  // Q-NETLIST-19 (a): Magic's flat writer uses 1e-12 for the perimeter.
-  const double unit = c.w.compat.magic_compat ? 1.0E-12 : 1.0E-6;
+  // Q-NETLIST-19 (a): Magic's flat writer uses 1e-12 for the perimeter;
+  // its hierarchical writer (ext2hier.c:305-307) uses 1e-6 in both modes.
+  const double unit = c.w.compat.magic_compat && !c.w.hier ? 1.0E-12 : 1.0E-6;
   return si(static_cast<float>(unit * static_cast<double>(c.dev.perim + p.offset) * dbl(scale) * dbl(es)));
 }
 

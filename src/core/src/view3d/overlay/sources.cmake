@@ -12,5 +12,4 @@ target_sources(hefesto_core PRIVATE
   ${CMAKE_CURRENT_LIST_DIR}/internal.cpp
   ${CMAKE_CURRENT_LIST_DIR}/capacitance.cpp
   ${CMAKE_CURRENT_LIST_DIR}/resistance.cpp
-  ${CMAKE_CURRENT_LIST_DIR}/record_gate.cpp
   ${CMAKE_CURRENT_LIST_DIR}/field.cpp)

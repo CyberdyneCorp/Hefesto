@@ -41,7 +41,16 @@ struct Env {
   const mask::Progress* progress = nullptr;  // SigInterruptPending
 
   [[nodiscard]] bool couple_adjust() const { return options->coupling && options->adjust; }
-  [[nodiscard]] bool cancelled() const { return progress != nullptr && progress->cancelled(); }
+  /// Polls SigInterruptPending; the tick lets the host take an Interrupt.
+  [[nodiscard]] bool cancelled() const {
+    if (progress == nullptr) {
+      return false;
+    }
+    if (progress->tick) {
+      progress->tick();
+    }
+    return progress->cancelled();
+  }
 };
 
 /// A tile side in a plane (Magic's Tile * with its dinfo).

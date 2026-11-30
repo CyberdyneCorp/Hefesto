@@ -125,23 +125,20 @@ struct CapInputs {
   std::optional<std::int32_t> side_halo;
   /// How a tile's node is read; empty: client_node().
   NodeLookup node_of;
-};
-
-/// One tile (side) of a node, as RegionFinder visits it: the plane, the
-/// tile and, for a split tile, which side (TT_SIDE).
-struct NodeTile {
-  tech::PlaneId plane = 0;
-  db::TileView tile;
-  bool right_side = false;
+  /// Added in M7 R7: each node's tiles in the node pass's visit order
+  /// (RegionFinder::node_tiles() of the pass that found the nodes; entry k
+  /// holds the tiles of NodeRegionList index node_index(list size, k)), so
+  /// substrate_caps() sums them in Magic's order. Empty: each plane's tiles
+  /// in plane order.
+  std::span<const std::vector<NodeTile>> node_tiles;
 };
 
 /// extNodeAreaFunc's capacitance and resistance-class work for one tile of
 /// a node: area and perimeter capacitance to substrate (with the split-tile
 /// diagonal (int)sqrt(w*w + h*h), ExtPerim.c:105-117), the corner fringe to
 /// substrate (Q-EXTRACT-24) and the per-class area and perimeter. Calling
-/// add() for each tile in RegionFinder's visit order reproduces Magic's
-/// summation order (open item for EXTNODE); substrate_caps() calls it in
-/// plane and tile order.
+/// add() for each tile in RegionFinder's visit order (node_tiles())
+/// reproduces Magic's summation order, as substrate_caps() does.
 class NodeTileAccumulator {
  public:
   /// `node_count` bounds the default client-slot lookup (the corner test

@@ -96,6 +96,7 @@ void MainWindow::build_m4b_console() {
         if (mask_jobs_->request_cancel()) return;
         if (!lvs_link_ || !lvs_link_->jobs().request_cancel()) console_session_->interrupt();
       });
+  console_panel_->set_job_cancel([this] { return mask_jobs_->request_cancel(); });  // M7 16.1
   // The left dock's tabs (board: Hierarchy becomes Cells, new Libraries tab)
   // and the technology manager of the right dock.
   managers_ = std::make_unique<ManagerPanels>(ctx_);
@@ -262,7 +263,12 @@ void MainWindow::pump_script_frame() {
   console_panel_->refresh();
   show_script_progress();
   ui::pump_frame();
-  if (!card_capture_.empty() && console_panel_->card_shown()) {
+  // A step of a started --input script that falls due while a script blocks
+  // (the Ctrl-C of the cancelled-run capture, m7 task 16.1) plays here, as a
+  // real key press arrives through pump_frame: on_frame, which plays the
+  // steps otherwise, does not run until the script returns.
+  if (plays_while_blocked(pending_input_ ? &*pending_input_ : nullptr)) play_pending_input();
+  if (card_capture_armed() && console_panel_->card_shown()) {
     card_captured_ = capture(card_capture_);
     card_capture_.clear();
   }

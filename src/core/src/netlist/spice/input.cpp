@@ -105,7 +105,7 @@ std::string local_name(const std::string& flat, const std::string& prefix) {
   return flat;
 }
 
-InputDevice device_of(const extflat::FlatDevice& flat) {
+InputDevice device_of(extflat::FlatDevice& flat) {
   InputDevice dev;
   dev.device_class = device_class_from(flat.device_class).value_or(DeviceClass::subckt);
   dev.type = flat.model;
@@ -119,7 +119,7 @@ InputDevice device_of(const extflat::FlatDevice& flat) {
         flat.substrate_local.empty() ? local_name(flat.substrate, flat.hier_prefix) : flat.substrate_local;
   }
   dev.prefix = split_path(flat.hier_prefix);
-  dev.params = flat.params;
+  dev.params = std::move(flat.params);
   dev.length = flat.length;
   dev.width = flat.width;
   dev.area = flat.device_area;
@@ -127,6 +127,7 @@ InputDevice device_of(const extflat::FlatDevice& flat) {
   dev.resistance = flat.res;
   dev.capacitance = flat.cap;
   dev.scale = flat.scale;
+  dev.source = flat.source;
   return dev;
 }
 
@@ -172,7 +173,7 @@ void apply_device_info(SpiceInput& input, std::span<const extract::DeviceInfo> t
   }
 }
 
-SpiceInput from_netlist(const extflat::Netlist& netlist, std::string_view cell) {
+SpiceInput from_netlist(extflat::Netlist netlist, std::string_view cell) {
   SpiceInput input;
   input.cell = std::string{cell};
   input.compat_substrate = netlist.substrate_compat;  // EFCompat
@@ -191,12 +192,13 @@ SpiceInput from_netlist(const extflat::Netlist& netlist, std::string_view cell) 
     }
     input.ports.push_back(std::move(port));
   }
-  netlist.visit_devices([&](const extflat::FlatDevice& flat) {
+  input.devices.reserve(netlist.devices.size());
+  for (extflat::FlatDevice& flat : netlist.devices) {
     input.devices.push_back(device_of(flat));
     add_type_name(input, flat.model);
-  });
-  netlist.visit_caps([&](const extflat::FlatCap& cap) { input.caps.push_back(cap); });
-  netlist.visit_resists([&](const extflat::FlatResist& r) { input.resists.push_back(r); });
+  }
+  input.caps = std::move(netlist.caps);
+  input.resists = std::move(netlist.resists);
   return input;
 }
 

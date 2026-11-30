@@ -39,7 +39,9 @@ mismatches, subscript errors of `merge`, `cap` and `resist` names, bad
 `parameters` tokens, device records that do not parse, attributes of
 unknown nodes). `EXTFLAT-READ-004` is Magic's `Warning:  .ext file style
 <s> is not known in this technology!` (only when the caller lists the
-technology's styles), `EXTFLAT-READ-005` `Warning: use <id> appears more
+technology's styles; a known style gives the read its units per lambda as
+the style is in use, micron-converted and scaled to the grid, so no message
+follows from a `scale` record written under `scalegrid`), `EXTFLAT-READ-005` `Warning: use <id> appears more
 than once in def!`, `EXTFLAT-READ-006` the shorted-ports warning of an
 `equiv` (none when one name is the other made unique with `_uq`), and
 `EXTFLAT-READ-012` the two `Device ... overlaps ...` messages of a device
@@ -64,7 +66,11 @@ or time. `EXTFLAT-READ-009` fails the read when a cap of
 1 Mi cells, use depth 1000, 4 Mi flattened instances, 16 Mi flat names,
 16 Mi merge-record elements), `EXTFLAT-READ-010` fails it on a use cycle,
 and `EXTFLAT-READ-011` ignores a line of more than 128 tokens with a
-warning.
+warning. The read loads each `.ext` candidate at once, at most one byte
+past the file-size cap, so a file that grows after it is found cannot take
+more memory than the cap allows; a candidate that cannot be loaded for any
+reason but "no such file" is still found when the file system can size it,
+and then fails as unreadable (`EXTFLAT-READ-001`).
 
 ### M7 additions (EXTFLAT, `openspec/changes/m7-extraction/design.md` D13)
 

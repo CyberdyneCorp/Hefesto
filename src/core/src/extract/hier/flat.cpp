@@ -29,7 +29,7 @@ std::unique_ptr<FlatTree> new_flat(const Env& /*env*/, std::size_t plane_count) 
 
 void drop_nodes(FlatTree& flat) {
   if (flat.finder) {
-    reset(*flat.def);
+    flat.finder->reset_marked(*flat.def);
     flat.finder.reset();
   }
   flat.nodes.clear();
@@ -50,6 +50,7 @@ NodePassOptions pass_options(const FlatTree& flat, const Env& env, const db::Rec
   o.clip = clip;
   o.resistance = env.options->lumped;
   o.magic_compat = env.compat->magic_compat;
+  o.record_tiles = true;  // substrate_caps sums each node in visit order
   const SubstrateSeeds seeds = substrate_seeds(*flat.def, *env.tech, *env.style, env.options->extresist);
   for (const auto& [plane, tile] : seeds.tiles) {
     o.substrate_seeds.push_back(RegionSeed{plane, {tile.area.x0, tile.area.y0}, tile.right_side});
@@ -70,6 +71,7 @@ CapInputs cap_inputs(const FlatTree& flat, const Env& env, const db::Rect& clip)
   in.clip = clip;
   in.side_halo = env.side_halo;
   in.node_of = region_node_lookup(*flat.finder, *flat.def, flat.nodes.size());
+  in.node_tiles = flat.finder->node_tiles();
   return in;
 }
 

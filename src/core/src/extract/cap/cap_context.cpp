@@ -34,6 +34,7 @@ Context::Context(const CapInputs& in, NodeRegionList* nodes, CouplingTable* tabl
   }
   halo_ = in.side_halo.value_or(style_->side_halo);
   plane_end_ = std::min(cell_->plane_count(), tech_->plane_count());
+  residues_ = extract::detail::ResidueTable(tech_, plane_end_);
   if (!node_of_) {
     const db::CellDef* cell = cell_;
     const std::size_t count = node_count;
@@ -55,7 +56,7 @@ Node Context::node(tech::PlaneId plane, const db::TileView& tile, bool right_sid
 }
 
 tech::TileType Context::residue(tech::TileType type, tech::PlaneId plane) const {
-  return tech_->is_contact(type) ? tech_->residue_on(type, plane) : type;
+  return residues_.get(type, plane);
 }
 
 std::int32_t Context::plane_order(tech::PlaneId plane) const {

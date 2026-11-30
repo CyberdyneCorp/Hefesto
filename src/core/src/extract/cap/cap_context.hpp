@@ -14,6 +14,7 @@
 #include <cstdint>
 #include <optional>
 #include <string_view>
+#include <vector>
 
 #include "hefesto/db/cell.hpp"
 #include "hefesto/db/geometry.hpp"
@@ -21,6 +22,7 @@
 #include "hefesto/diag/outcome.hpp"
 #include "hefesto/extract/cap/caps.hpp"
 #include "hefesto/util/function_ref.hpp"
+#include "extract/residue_table.hpp"
 
 namespace hefesto::extract::cap {
 
@@ -104,6 +106,8 @@ class Context {
   NodeRegionList* nodes_ = nullptr;
   CouplingTable* table_ = nullptr;
   bool valid_ = false;
+  // residue() of a contact per (type, plane), filled on first use.
+  mutable extract::detail::ResidueTable residues_;
 };
 
 // --- Tile sides (tiles/tile.h split macros) ---

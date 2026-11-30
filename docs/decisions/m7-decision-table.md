@@ -15,6 +15,10 @@ M7 ("Extraction and netlisting", docs/roadmap.md) cannot start until every open 
 
 **Status as of 2026-11-27 (R6 integration).** Round R6 raised three rows, all pending a user decision and each implemented with its recommended option (section "Entries proposed in round R6"): Q-EXTRACT-45 (`lef write`/`def write` use the selected extract style; recommended replicate), Q-EXTRACT-46 (the non-electrical types accumulate over style selections; recommended compat; implemented since R2 without a row) and Q-NETLIST-77 (an empty line before the common usage text; recommended compat-neutral). Q-NETLIST-58's accepted difference is closed by task 10.6, and Q-EXTRACT-36 carries a note that a real PDK cell (sky130 `probec_p_8`) reaches its case (h). No new crafted-input resource limit was added in R6.
 
+**Status as of 2026-11-28.** The user approved on 2026-11-28 the three rows raised in round R6, each with its recommended option (the option implemented): Q-EXTRACT-45 (replicate: `lef write` and `def write` use the selected extract style in both modes), Q-EXTRACT-46 (compat: ON accumulates the non-electrical types over the style selections, OFF uses each style's own) and Q-NETLIST-77 (compat-neutral: the empty line before the common usage text). The user also kept the `-S` FIFO/device read-as-empty hang fix of the R6 fix pass in both modes (Q-NETLIST-58 note). The open-questions entries carry `Status: approved 2026-11-28` and a `Resolution:` line, and the specs cite the plain row IDs (section "Entries approved 2026-11-28"; recorded in round R7, branch `m7-round7-decide`). The standing rule of 2026-11-25 for crafted-input resource limits stands; limits added in round R7 are listed under it. One R6 plan question stays pending: the extresist-bench Magic count (section "Proposed in round R7").
+
+**Status as of 2026-11-29.** The user approved on 2026-11-29 the four items proposed in round R7, each with its recommended option: M7-R7-1 (extresist-bench records "Magic count: not available"; its gate is Hefesto's baseline + 2 %), M7-R7-2 option (a) (an interim `extract` gate at the R7 integration count + 2 %, about 146.8e9 instructions; "at or below Magic" stays the target), Q-NETLIST-78 (compat, as implemented in round R7) and M7-R7-3 (dispatch the Magic probe of sky130 `sdfrbp_1` aimed at pwell tiles with non-default clients). The user also approved two round-R8 items: M7-R8-1 (Ctrl-C and a click on the Interrupt card cancel the Extract job first, then interrupt the console) and M7-R8-2 (the MODEL review of the `db/paint.cpp` and `db/plane.cpp` changes of design D20, done in round R8). The open-questions entry Q-NETLIST-78 carries `Status: approved 2026-11-29` and a `Resolution:` line, and `netlist-spice-devices` cites the plain row ID (section "Entries approved 2026-11-29"; recorded in round R8, branch `m7-round8-decide`). The standing rule of 2026-11-25 for crafted-input resource limits stands; round R8 adds `extflat::ReadLimits::max_records` (and `max_tokens`) under it. One row is pending: Q-EXTRACT-47 (proposed at the R8 integration from the M7-R7-3 probe, implemented with its recommended option, compat; not cited by a spec until approved).
+
 The standing rule for Magic bugs and quirks is compat: `magic-compat` ON copies Magic, OFF does the intended thing. Most rows follow it. Where they do not, the row says why: replicate when Magic defines no corrected behaviour, the "bug" turns out to be Magic's intended semantics, or the quirk is an internal unit or order choice that byte identity needs; fix when the quirk loses data, is undefined behaviour, or has no Magic output to match. Several compat rows also carry a tier-1 guard that applies in both modes (Q-MISC-4, Q-NETLIST-8, Q-NETLIST-29, Q-NETLIST-30); the guard only changes inputs on which Magic has undefined behaviour.
 
 Recommendation kinds (X-2, docs/decisions/cross-cutting.md):
@@ -167,6 +171,10 @@ Approved 2026-11-23 ("Entries approved 2026-11-23"): compat 1 (NETLIST-54), fix 
 
 Approved 2026-11-25 ("Entries approved 2026-11-25"): compat 14 (EXTRACT-31, 32, 33, 34, 35, 38, 39, 40, 41, NETLIST-59, 61, 65, 66, 67), fix 8 (EXTRACT-36, NETLIST-62, 63, 64, 68, 69, MISC-92, 93), compat-neutral 1 (NETLIST-60), withdrawn 1 (EXTRACT-37), and the standing rule for crafted-input resource limits.
 
+Approved 2026-11-29 ("Entries approved 2026-11-29"): compat 1 (NETLIST-78), fix 1 (the front-end item M7-R8-1), the plan items M7-R7-1, M7-R7-2 (a), M7-R7-3 and M7-R8-2, and one crafted-input limit under the standing rule (`ReadLimits::max_records`, with `ReadLimits::max_tokens` beside it).
+
+Proposed in round R8 ("Proposed in round R8 (pending)"): compat 1 (EXTRACT-47), implemented with the recommended option.
+
 ## Planning questions raised by the M7 plan
 
 These come from planning the implementation, not from the specs. Each is drafted in `openspec/changes/m7-extraction/design.md` "Open Questions" with its options and reasons. **All nine were approved by the user on 2026-11-21, each with its recommended option (a).** Options are listed with the recommended one first.
@@ -288,6 +296,11 @@ The user approved on 2026-11-25, as a standing rule: **a new resource limit on c
 | extresist subcell device search depth (Q-NETLIST-76) | 64 hierarchy levels | `extresist/network/prepare.cpp` `tree_tiles` | a device deeper down is not found: `No device of type <t> found at location <x>, <y>` (product, both modes); test `build_test.cpp` "the subcell device search stops 64 uses down" | R5 (m7-round5-res); approved 2026-11-25 (standing rule) |
 | extresist reader field counts (M7-S1) | a `substrate` record needs 7 fields, a parent `connect` 8; a parent `use` with a non-Manhattan 2x2 is ignored and its transform is applied in 64 bits, saturated | `extresist/output/input.cpp` | `<file>, line <n>: Not enough tokens for <keyword> line` (product, both modes) | R5 integration; approved 2026-11-25 (standing rule) |
 | `fuzz_ext_reader` flattening (lowered) | `ReadLimits` of 2^14 instances, 2^16 flat names and 2^18 merge elements (were 2^18, 2^20, 2^20): a 100001-element array of a two-node leaf, inside the old caps, flattened linearly but took over 10 s under ASan (CI run 45871540469) | `tests/fuzz/fuzz_ext_reader.cpp` | the read fails with the reader's own EXTFLAT-READ code (harness only); seed `regress-timeout-bcf9c071…` | R5 (task 19.2); approved 2026-11-25 (standing rule) |
+| `.res.ext` overlay record and token count (round R8; replaces view3d's `detail::RecordGate`) | reader defaults 2^24 records and 2^27 tokens per `.res.ext`; view3d's resistance overlay passes its E2 caps, 2^22 records and 2^25 tokens, so it stops at record 2^22 + 1 as before. The read stops at the first record or token past a cap, counted as the reader parses, before keeping it | `extflat::ReadLimits::max_records` and `max_tokens`, used by `extflat::read_res_overlay` and view3d's `read_resistance` | the read fails with the reader's own EXTFLAT-READ code naming the file and the limit; view3d reports it as `VIEW3D-OVERLAY-002` (product, both modes) | R8 (SHELL; open item of M10 3D round 7); approved 2026-11-29 (standing rule) |
+
+Round R8 (2026-11-29): the standing rule stands; the one limit added is `extflat::ReadLimits::max_records` (row above). It replaces view3d's forwarding `RecordGate`, which counted records on the raw text before the reader tokenized it, and keeps the 2^22 records of the M10 3D design's E2.
+
+Round R7 (2026-11-28): the standing rule stands. No R7 workstream added a crafted-input limit (R7 integration check): NETLIST's single-read probe of a `.ext` candidate reuses `ReadLimits::max_file_bytes` and reads at most that many bytes plus one; CAP, EXTRACT and DECIDE added none.
 
 The fuzz harness caps are harness parameters, not product limits: they bound what one fuzz input can build so that a timeout is a real hang (design D22), and change nothing a user sees. They are recorded here so that every cap added in M7 is listed in one place.
 
@@ -377,17 +390,112 @@ Applied 2026-11-27 (round R6), after the approval:
 - **Q-NETLIST-71, 72, 75:** `extresist-command`; **Q-NETLIST-73, 74:** `extresist-output`; **Q-NETLIST-76:** `extresist-network`: "(proposed Q-...)" becomes the plain row ID.
 - Q-NETLIST-69's amended text in `extresist-command` already cites the row and needs no change.
 
-## Entries proposed in round R6
+## Entries approved 2026-11-28
 
-Raised in M7 round R6 (TECH, GOLDEN through NL-FLAT-20, and the R6 integration) for Magic behaviours no row covered, each implemented per the standing rule with a test; none is approved yet.
+Raised in M7 round R6 (TECH, GOLDEN through NL-FLAT-20, and the R6 integration) for Magic behaviours no row covered, each implemented per the standing rule with a test. Proposed 2026-11-27; **all three were approved by the user on 2026-11-28, each with its recommended option** (the option implemented), and recorded in round R7 (branch `m7-round7-decide`). The open-questions entries carry `Status: approved 2026-11-28` and a `Resolution:` line.
 
-| ID | Question | Kind (recommended) | As implemented | Spec | Raised by |
+| ID | Question | Kind (decided) | As implemented | Spec | Raised by |
 |---|---|---|---|---|---|
-| Q-EXTRACT-45 | `lef write` and `def write` use the selected extract style | **replicate** (recommended) | both modes: the writers' StyleView comes from `EditorState::extract.current` (`ExtCurStyle`) | lef-write "Macro source geometry and layer masks", def-write "BLOCKAGES section" (scenarios) | TECH (R6) |
-| Q-EXTRACT-46 | The non-electrical types accumulate over the style selections since the tech load | **compat** (recommended) | ON: `allExtractTypes` accumulates as Magic; OFF: each style's own mentions | extract-tech-section "Non-electrical types" (per-mode sentence and two scenarios, R6 fix pass) | R6 integration (implemented since R2) |
-| Q-NETLIST-77 | An empty line before the common usage text when the tool's parser rejects a flag | **compat-neutral** (recommended) | both modes: `\n` then the usage text, as EFargs.c:290 (NL-FLAT-20 replays) | ext-flattening-hierarchy "Common netlister arguments" (sentence and scenario) | GOLDEN (R6, NL-FLAT-20) |
+| Q-EXTRACT-45 | `lef write` and `def write` use the selected extract style | **replicate** | both modes: the writers' StyleView comes from `EditorState::extract.current` (`ExtCurStyle`) | lef-write "Macro source geometry and layer masks", def-write "BLOCKAGES section" (sentence and scenario each) | TECH (R6) |
+| Q-EXTRACT-46 | The non-electrical types accumulate over the style selections since the tech load | **compat** | ON: `allExtractTypes` accumulates as Magic; OFF: each style's own mentions | extract-tech-section "Non-electrical types" (per-mode sentence and two scenarios, R6 fix pass) | R6 integration (implemented since R2) |
+| Q-NETLIST-77 | An empty line before the common usage text when the tool's parser rejects a flag | **compat-neutral** | both modes: `\n` then the usage text, as EFargs.c:290 (NL-FLAT-20 replays) | ext-flattening-hierarchy "Common netlister arguments" (sentence and scenario) | GOLDEN (R6, NL-FLAT-20) |
 
-Tests: Q-EXTRACT-45 `tests/unit/lef/write/style_select_test.cpp`, `tests/unit/def/write/style_select_test.cpp` (both modes); Q-EXTRACT-46 `tests/unit/extract/tech/ext_style_rules_test.cpp` (ON and OFF); Q-NETLIST-77 `tests/unit/extflat/args_names_test.cpp` (mode-independent parse).
+Q-NETLIST-58 (note, 2026-11-28): the user kept the R6 fix pass's hang fix in both modes: a `-S` FIFO or device reads as empty instead of blocking in fopen. The row stays compat-neutral and approved (2026-11-23).
+
+### Tests per mode (checked in round R7)
+
+- Q-EXTRACT-45 (same in both modes): `tests/unit/lef/write/style_select_test.cpp` "lef write takes G and D from the selected extraction style" and `tests/unit/def/write/style_select_test.cpp` "def write takes the active types from the selected extraction style" each loop over magic-compat ON and OFF.
+- Q-EXTRACT-46 (differs per mode): `tests/unit/extract/tech/ext_style_rules_test.cpp` "with magic-compat ON the mentions of earlier selections accumulate, as allExtractTypes does" checks ON (the type stays active) and OFF (it does not); `def/write/style_select_test.cpp` checks the ON accumulation through `def write`.
+- Q-NETLIST-77 (same in both modes): `tests/unit/extflat/args_names_test.cpp`; the parse takes no compat setting. NL-FLAT-20 replays byte-exact.
+- Q-NETLIST-58 FIFO note (both modes): `tests/unit/platform/file_system_test.cpp` "a stream read of a FIFO does not wait for a writer"; the `-S` path goes through the same `read_stream`.
+
+### Spec changes the answers imply
+
+Applied 2026-11-28 (round R7), after the approval:
+- **Q-EXTRACT-46:** `extract-tech-section` "Non-electrical types": "(Q-EXTRACT-46, proposed 2026-11-27, ...)" becomes "(Q-EXTRACT-46, resolution: compat; Q-EXTRACT-45)".
+- **Q-EXTRACT-45:** `lef-write` "Macro source geometry and layer masks" and `def-write` "BLOCKAGES section" cite the row in a sentence (resolution: replicate, both modes; ON includes the Q-EXTRACT-46 accumulation); their R6 scenarios "The selected extraction style" and "The selected extraction style decides the active types" stand.
+- **Q-NETLIST-77:** `ext-flattening-hierarchy` "Common netlister arguments" cites the row (resolution: compat-neutral); the scenario "A flag the tool rejects is followed by an empty line" stands.
+- **Q-NETLIST-58 note:** `ext-flattening-hierarchy` "Common netlister arguments" says a `-S` FIFO or device reads as empty (a hang fix, both modes) and gains the scenario "A -S FIFO does not wait for a writer".
+
+## Entries approved 2026-11-29
+
+Proposed in round R7 (2026-11-28) and in the round-R8 plan; **all were approved by the user on 2026-11-29, each with its recommended option**, and recorded in round R8 (branch `m7-round8-decide`). Q-NETLIST-78 is the only one with an open-questions entry; it carries `Status: approved 2026-11-29` and a `Resolution:` line. The others are plan items, recorded here and in `openspec/changes/m7-extraction/design.md`.
+
+### M7-R7-1 (task 18.1): extresist-bench Magic count
+
+- Question: extresist-bench has no Magic instruction count: Magic 8.3.694 segfaults in ResScrunchNet (ResSimple.c:616) on the bench block, under callgrind and natively (the Q-NETLIST-47 null case, which Hefesto skips in both modes).
+- Kind: plan item
+- Status: approved 2026-11-29
+- Resolution: extresist-bench records "Magic count: not available (segfault in ResScrunchNet, Q-NETLIST-47 null case)"; its D25 gate is Hefesto's own baseline + 2 %: 50,939,876,575 instructions (Performance run 46058621323, `bench/extresist/baseline.json`) x 1.02. Every other bench keeps its Magic-relative target.
+- Implemented by: PERF (`bench/extresist/`, design D23/D25), round R8.
+
+### M7-R7-2 (task 18.2): interim `extract` gate, option (a)
+
+- Question: the `extract` workload of extract-bench stays above Magic's count after R7: 164.68e9 callgrind instructions after the R7 workstreams (1.68x; R6 361.11e9, 3.7x; perf.yml run 46177449690); 143.914e9 after the R7 integration's atan and residue caches (1.46x, run 46189919631); 130.475e9 after the R7 fix pass (1.33x, run 46200646437; wall time 18.4 s against Magic's 19.6 s on the same runner); Magic 98.258e9. The remaining cost: capacitance passes 74e9 (about 37e9 removable in EXTCAP), region floods 53e9 (`db::Plane::neighbors` returns a TileView copy per neighbour), connect_trees 12e9. spice-flat, spice-hier and sim met their Magic gate in run 46181340154 (1.079/1.114, 1.577/1.694, 1.364/1.414 x 1e9).
+- Kind: plan item
+- Status: approved 2026-11-29 (option (a))
+- Resolution: an interim per-workload gate for `extract` at the R7 integration count + 2 %: 143.914e9 x 1.02 = about 146.8e9 instructions (run 46189919631). "At or below Magic" (98.258e9) stays the target, re-checked after the EXTCAP memoisation and a stitch-level neighbour visitor in db's public interface in a later round. A workload that cannot meet its gate in round R8 gets an interim gate the same way (its measured count + 2 %, documented with the numbers in design D23/D25) and is reported.
+- Implemented by: PERF (`bench/extract/`, `perf.yml`, design D23/D25), round R8.
+
+### Q-NETLIST-78: truncated terminal attributes shared by every instance of a cell
+
+- Question: Magic shares a cell's truncated terminal attributes across every instance in a flat SPICE run (spcnAP).
+- Kind: **compat**
+- Status: approved 2026-11-29
+- Resolution: compat (as implemented in round R7): magic-compat ON shares the cut attribute text by the definition's device, so only the first flat instance written takes its terminal `area,perimeter` and later ones take the node's values; OFF lets every instance write its own terminal values. Spec: `netlist-spice-devices` "Terminal area and perimeter". See `open-questions/NETLIST.md`.
+- Implemented by: NETLIST (round R7, `tests/unit/netlist/spice/shared_attrs_test.cpp`).
+
+### M7-R7-3 (task 17.4): the Magic probe of sky130 `sdfrbp_1`
+
+- Question: sky130 `sdfrbp_1`: Magic writes a tile-less substrate node `VNB_uq0` (`-1073741817 -1073741817 space`, `equiv "VNB_uq0" "VNB"`) and no node holds the pwell; Hefesto's substrate node is the pwell, named VNB. `sdfrbp_1` is the only cell with a second, non-port VNB pwell label over space. The tile-less node is the ordinary fallback of extFindNodes (extract/ExtBasic.c:5111-5199): when the substrate search pushes no tile, the `else if (exts_globSubstratePlane != -1)` branch (:5176-5187) makes a node of type space at (MINFINITY+3, MINFINITY+3). Both DBSrPaintClient scans there (the substrate search, :5134-5157, and the second pass, :5193-5199) skip every tile whose client is not CLIENTDEFAULT, so pwell tiles that already carry a client when extFindNodes runs are neither pushed as substrate nor found by the second pass (the exts_globSubstrateDefaultType exclusion at :5124-5129 is the other way the search can push nothing; it would not leave the pwell nodeless).
+- Kind: plan item
+- Status: approved 2026-11-29
+- Resolution: dispatch a Magic probe capture (golden-capture.yml) of `sdfrbp_1` extracted alone and after a fresh load, aimed at whether its pwell tiles carry non-default clients when extFindNodes runs; then fix the `VNB_uq0` / `pdk_lib.ext` merge per the standing rule (ON copies Magic, OFF the intended thing) with a regression test per mode, together with the `probec_p_8` `.ext` item. The root cause and any new Q-EXTRACT row arrive at the R8 integration; until then EXTRACT-PDK-sky130_fd_sc_hd stays deferred.
+- Implemented by: EXTRACT, round R8.
+- Outcome (R8 integration, branch `m7-round8`): the probe EX-P05 (golden-capture run 46286982219) shows the name comes from the temporary unique pass, not from stale tile clients: ExtFindRegions clears temp_subsnode (extract/ExtRegion.c:172), so the label over space becomes a sticky-label node and is renamed `VNB_uq0`. Implemented with magic-compat ON in `extract/node/unique.cpp` (`RegionFinder::forget_substrate_region()`); OFF keeps one substrate name, `VNB` at the port. Regression tests per mode in `tests/unit/extract/hier/extract_cell_flat_test.cpp`. EXTRACT-PDK-sky130_fd_sc_hd now replays (task 17.4) with only its `probec_p_8` deviation (Q-EXTRACT-36: Magic's uninitialised width, Hefesto writes 0). The behaviour has no Q-row, so it is proposed as Q-EXTRACT-47 (section "Proposed in round R8 (pending)").
+
+### M7-R8-1 (task 16.1): Ctrl-C and the Interrupt card cancel the Extract job first
+
+- Question: on the desktop, Ctrl-C and a click on the Interrupt card during an Extract-button run reach the console interrupt only; the extraction runs on as a mask job until it ends (the R7 cancelled-run capture, CI run 46155373928, finished with `big.ext` rewritten). No open-questions entry: this is a front-end behaviour with no Magic counterpart.
+- Kind: **fix** (desktop front end; both `magic-compat` modes)
+- Status: approved 2026-11-29
+- Resolution: Ctrl-C and a click on the Interrupt card call `mask_jobs_->request_cancel()` first, then the console interrupt; the cancelled extraction leaves every previous `.ext` file unchanged and no temporary file (Q-EXTRACT-27), and the console reports the interrupted command. The CI capture of the cancelled run must show the cancel. Spec: `extract-commands` "Progress and summary messages" (scenario "Interrupt during a desktop extraction").
+- Implemented by: SHELL (`src/shell/desktop/src/console_panel.cpp`, a shell test, the CI capture), round R8.
+
+### M7-R8-2 (design D20): MODEL review of the `db/paint.cpp` and `db/plane.cpp` changes
+
+- Question: the R7 extraction-speed changes to `src/core/src/db/paint.cpp` (`copy_paint`, `PaintRowCache`) and `src/core/src/db/plane.cpp` (`walk_side`, `SideWalk<S>`) landed without a recorded MODEL review (design D20, open item of the R7 fix pass).
+- Kind: plan item
+- Status: approved 2026-11-29
+- Resolution: the MODEL review of both files is done in round R8: anything wrong is fixed with a regression test that fails without the fix, and the outcome is recorded in design D20's speed row.
+- Implemented by: PERF, round R8.
+
+### Tests per mode (checked in round R8)
+
+- Q-NETLIST-78 (differs per mode): `tests/unit/netlist/spice/shared_attrs_test.cpp` "Only the first instance of a cell writes its terminal attribute area and perimeter with magic-compat ON" and "Every instance of a cell writes its terminal attribute area and perimeter with magic-compat OFF", both tagged `[cap:netlist-spice-devices][req:Terminal area and perimeter]`, the requirement's exact heading.
+- M7-R8-1 (same in both modes): `tests/unit/shell/m7_interrupt_test.cpp` (Ctrl-C and the Interrupt card call `request_cancel()` before the console interrupt; since the R8 fix pass `ConsolePanel` delegates `on_key`, the card's click and the header's Interrupt to the toolkit-free `ConsoleInterrupt`, which the test drives with a fake console and job cancel; the window's `set_job_cancel` wiring to `MaskJobHost` is covered by the CI cancelled-run capture) and `tests/unit/extract/command/host_test.cpp` "an Interrupt taken at a tick inside the cell's passes keeps the previous .ext" (the extraction ticks the host at its cancel checks; added at the R8 integration), both tagged `[cap:extract-commands][req:Progress and summary messages]`.
+- M7-R7-3 / Q-EXTRACT-47 (differs per mode): `tests/unit/extract/hier/extract_cell_flat_test.cpp` "a substrate label over space beside a substrate port, magic-compat ON: renamed as Magic does" and "..., magic-compat OFF: one substrate name", tagged `[cap:extract-nodes-and-labels][req:Unique naming of duplicate labels]`.
+- M7-R7-1, M7-R7-2, M7-R8-2: bench gates and a review; no behaviour changes unless the review finds a defect (then a regression test).
+
+### Spec changes the answers imply
+
+Applied 2026-11-29 (round R8, branch `m7-round8-decide`):
+- **Q-NETLIST-78:** `netlist-spice-devices` "Terminal area and perimeter" step 1: "(Q-NETLIST-78, proposed 2026-11-28, implemented with its recommended option: compat)" becomes "(Q-NETLIST-78, resolution: compat)". The scenario "Terminal attributes of a cell used twice" already covers both modes.
+- **M7-R8-1:** `extract-commands` "Progress and summary messages" gains a sentence on the desktop cancel and the scenario "Interrupt during a desktop extraction". The console-script Interrupt of `hefesto-scripting` "Long-running script progress and interrupt" is unchanged.
+- **M7-R7-1, M7-R7-2:** `hefesto-performance` is unchanged: the interim gates are D23/D25 bench parameters, and the requirement's target ("at most Magic's count", then the recorded baseline + 2 %) stands.
+
+## Proposed in round R8 (pending)
+
+Raised at the R8 integration (2026-11-29) from the M7-R7-3 probe; implemented with the recommended option under the standing rule (ON copies Magic, OFF the intended thing), as M7-R7-3's approved resolution directs, and waiting for the user's confirmation of the row. Not cited by a spec until approved, so `check_milestone_readiness.py --milestone M7` stays ready.
+
+### Q-EXTRACT-47: the unique pass gives a substrate label over space its own node and renames it
+
+- Question: with `extract do unique` and a style whose default substrate type is left out of the substrate search, Magic's temporary unique pass gives a substrate-type label over space a sticky-label node (ExtFindRegions clears temp_subsnode) and renames it `<label>_uq0` when a port has the same text; the cell's extraction then names the tile-less substrate node `<label>_uq0` (sky130 `sdfrbp_1`: `VNB_uq0`). See `open-questions/EXTRACT.md`.
+- Kind: **compat** (proposed)
+- Status: proposed 2026-11-29, pending user confirmation
+- Options: (a) compat: ON renames as Magic, OFF keeps one substrate name (`VNB` at the port); (b) replicate in both modes; (c) fix in both modes.
+- Recommendation: (a) compat, as implemented; ON is needed for EXTRACT-PDK-sky130_fd_sc_hd to match Magic.
+- Implemented by: EXTRACT (round R8, `extract/node/unique.cpp`).
 
 ## Notable changes to the entries' original recommendations
 

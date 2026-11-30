@@ -79,7 +79,9 @@ target_sources(hefesto_shell_tests PRIVATE
   schematic_symbols_test.cpp)
 # M7 top bar's Extract button (openspec/changes/m7-extraction task 16.1, SHELL).
 target_sources(hefesto_shell_tests PRIVATE
-  m7_extract_button_test.cpp)
+  m7_extract_button_test.cpp
+  m7_capture_running_test.cpp
+  m7_interrupt_test.cpp)
 # M9 LVS job host, replace flow (R3-11), stale hook and status chip
 # (openspec/changes/m9-lvs-simulation tasks 12.2, 12.3, 17.2, LVSFLOW).
 target_sources(hefesto_shell_tests PRIVATE

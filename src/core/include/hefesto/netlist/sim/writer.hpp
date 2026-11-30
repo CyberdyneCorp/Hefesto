@@ -146,17 +146,19 @@ struct SimDevice {
   friend bool operator==(const SimDevice&, const SimDevice&) = default;
 };
 
-/// One coupling capacitor (EFVisitCaps), in aF.
+/// One coupling capacitor (EFVisitCaps), in aF. The node names are the
+/// flat names with `/` between the use path's components; the writer
+/// converts only the leaf, as it does a HierName's.
 struct SimCap {
-  HierName a;
-  HierName b;
+  std::string a;
+  std::string b;
   double cap = 0.0;
 };
 
-/// One explicit resistor (EFVisitResists), in mΩ.
+/// One explicit resistor (EFVisitResists), in mΩ; names as SimCap's.
 struct SimResist {
-  HierName a;
-  HierName b;
+  std::string a;
+  std::string b;
   float resistance = 0.0F;
 };
 
@@ -235,8 +237,9 @@ using SimSource = std::function<diag::Outcome<SimInput>(const ReadRequest&)>;
 /// attributes and per-class area/perimeter; device L, W and values; the
 /// local terminal nodes; EFScale and EFTech): those are left at their
 /// defaults until EXTFLAT exposes them (tasks.md 10.2). Names are split at
-/// `/` into components.
-[[nodiscard]] SimInput from_netlist(const extflat::Netlist& netlist);
+/// `/` into components; coupling and resistor names stay whole. The
+/// netlist is taken by value: a caller done with it moves it in.
+[[nodiscard]] SimInput from_netlist(extflat::Netlist netlist);
 
 /// simdevVisit, simcapVisit, simresistVisit and simnodeVisit over `input`,
 /// after the merge pre-pass when merging is on. Names are converted with

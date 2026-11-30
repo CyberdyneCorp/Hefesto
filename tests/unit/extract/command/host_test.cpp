@@ -69,3 +69,25 @@ TEST_CASE("an Interrupt from the host keeps the previous .ext",
   REQUIRE(s.run("extract all").ok());
   CHECK(s.read("leaf.ext").rfind("timestamp 100", 0) == 0);
 }
+
+TEST_CASE("an Interrupt taken at a tick inside the cell's passes keeps the previous .ext",
+          "[cap:extract-commands][req:Progress and summary messages]") {
+  // M7 round 8 (task 16.1, decision M7-R8-1): the extraction ticks the host's
+  // Progress while it runs, so the desktop draws frames and takes Ctrl-C or the
+  // Interrupt card inside a cell, not only after the cell is committed.
+  Session s;
+  s.load("leaf", kLeaf);
+  s.file("leaf.ext", "timestamp 1\nprevious\n");
+  RecordingHost host;
+  host.install(s);
+  int ticks = 0;
+  host.progress.tick = [&] {
+    if (++ticks == 2) {
+      host.cancel = true;  // the first tick is the run's, before the cell
+    }
+  };
+  REQUIRE(s.run("extract all").ok());
+  CHECK(ticks >= 2);
+  CHECK(s.read("leaf.ext") == "timestamp 1\nprevious\n");
+  CHECK_FALSE(s.exists(".leaf.ext.hefesto-tmp"));
+}
