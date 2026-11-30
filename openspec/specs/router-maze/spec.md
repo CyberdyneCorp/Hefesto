@@ -71,7 +71,7 @@ Compatibility: exact
 - **THEN** `route layer must be declared before used in contact.` is reported, and m2contact is neither a route contact nor attached to metal1
 
 ### Requirement: Style defaults and lookup
-Each style SHALL start with: penalty 1024.0, window rate 500, window width 10000, bloom delta cost 1, bounds increment AUTOMATIC, estimate on, expand endpoints on, top-level hints only off, max walk length (penetration) AUTOMATIC, no bounds hint, verbosity 1, bloom limit 0 (unlimited). Styles are looked up by exact name; of several styles with the same name, the last one in the file is found (Magic prepends each new style to its list and searches from the head), in both `magic-compat` settings; the interactive router uses a private copy of style `irouter`, the gate-array router a copy of `garouter`. Changing the copy (via `iroute` subcommands) does not alter the technology style.
+Each style SHALL start with: penalty 1024.0, window rate 500, window width 10000, bloom delta cost 1, bounds increment AUTOMATIC, estimate on, expand endpoints on, top-level hints only off, max walk length (penetration) AUTOMATIC, no bounds hint, verbosity 1, bloom limit 0 (unlimited). Styles are looked up by exact name; of several styles with the same name, the last one in the file is found (Magic prepends each new style to its list and searches from the head), in both `magic-compat` settings (Q-LEGACY-107, resolution: replicate); the interactive router uses a private copy of style `irouter`, the gate-array router a copy of `garouter`. Changing the copy (via `iroute` subcommands) does not alter the technology style.
 
 Compatibility: exact
 (Magic ref: mzrouter/mzTech.c:517-562, mzrouter/mzTech.c:415-428, mzrouter/mzInternal.h:60-120, mzrouter/mzMain.c:272-440, irouter/irMain.c:120-160)
@@ -635,16 +635,16 @@ With `magic-compat` OFF, the maze router SHALL differ from Magic in exactly thes
 - **Explicit width (Q-LEGACY-33).** A `width` statement's width and length replace the DRC-derived width and length of that route type (as explicit `spacing` statements replace derived spacings).
 - **Initial left-right contact (Q-LEGACY-85).** An initial path through a contact at the start point in the left-right direction is offered when `tile.xtop − p.x > length(C) − width(C)`, the test the up-down direction and the in-search contact extension use.
 - **Upward extension (Q-LEGACY-87).** In the upward extension, a free next blockage tile does not override a closer stop point; the end point is the nearest of the pruned candidates, as in the other three directions.
-- **Explicit values after a rescale.** After a rescale the explicit `spacing` values and the `width` statements are rescaled as the DRC distances are and applied again, where Magic drops the explicit spacings (requirement "Width and spacing derivation from DRC"; the decision is pending user confirmation, `openspec/changes/m10-plot-route/design.md` "Differences from Area contracts and D4").
+- **Explicit values after a rescale.** After a rescale the explicit `spacing` values and the `width` statements are rescaled as the DRC distances are and applied again, where Magic drops the explicit spacings (requirement "Width and spacing derivation from DRC"; Q-LEGACY-106, resolution: compat).
 - **Contact same-node exemption (Q-LEGACY-89).** When blocked material is painted into a contact route type over same-node area, the exemption tests the layer-plane tile, so it applies only where the layer plane itself is same-node.
-- **Unexpanded subcells (Q-LEGACY-110, pending user decision).** An unexpanded subcell's bounding box, bloated by each route type's SUBCELL spacing, is painted into every route type's blockage planes (blocked, or same-node over a destination subcell). Magic paints it into none, because its plane test reads past the end of the type table.
-- **Endpoint expansion off (Q-LEGACY-112, pending user decision).** With endpoint expansion off, the layout tiles of types connecting to the start type under the start point become the start terms. Magic adds no start term, so the route fails.
+- **Unexpanded subcells (Q-LEGACY-110, resolution: compat).** An unexpanded subcell's bounding box, bloated by each route type's SUBCELL spacing, is painted into every route type's blockage planes (blocked, or same-node over a destination subcell). Magic paints it into none, because its plane test reads past the end of the type table.
+- **Endpoint expansion off (Q-LEGACY-112, resolution: compat).** With endpoint expansion off, the layout tiles of types connecting to the start type under the start point become the start terms. Magic adds no start term, so the route fails.
 
 Routes found with `magic-compat` OFF are still deterministic and identical on every platform.
 
 Compatibility: native
 
-(Hefesto decision: docs/decisions/cross-cutting.md#X-2) (See Q-LEGACY-33, Q-LEGACY-85, Q-LEGACY-87, Q-LEGACY-89, Q-LEGACY-110, Q-LEGACY-112.)
+(Hefesto decision: docs/decisions/cross-cutting.md#X-2) (See Q-LEGACY-33, Q-LEGACY-85, Q-LEGACY-87, Q-LEGACY-89, Q-LEGACY-106, Q-LEGACY-110, Q-LEGACY-112.)
 
 #### Scenario: Width statement honoured
 - **GIVEN** `magic-compat` OFF, a DRC width of 3 for metal2 and the statement `width m2 4` in style `irouter`

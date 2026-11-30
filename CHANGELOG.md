@@ -21,6 +21,12 @@ release notices.
   engine is in the core; `iroute help`, `version`, `verbosity`,
   `contacts`, `layers`, `search`, `wizard`, `spacings` and
   `saveParameters` work. `iroute route` follows in the next round.
+- **Decisions (2026-11-30).** The round-2 plot and routing rows were
+  approved with their recommended options: Q-MISC-100..103, -105..108,
+  -110, -111, -113, -114 and Q-LEGACY-110..113, -120, and the SVG 1.1
+  view-export document. Font-label SVG text stays unrotated until the
+  scene carries the label's rotation (Q-MISC-110 (a)); MISC-PLOT-12 is
+  re-authored to 512 x 484 windows in a later round (Q-MISC-114 (a)).
 
 ## Unreleased (M10: 3D view, phases 1 and 2)
 
@@ -408,7 +414,7 @@ release notices.
 - **Schematic scripts cannot close or move the standard channels**
   (`SCRIPT-SANDBOX-007`).
 
-## Unreleased (M7: extraction and netlisting, exit check pending one decision)
+## Unreleased (M7: extraction and netlisting, complete)
 
 ### Added
 
@@ -472,8 +478,9 @@ release notices.
 - **sky130 `sdfrbp_1` substrate name.** With magic-compat ON a substrate
   label over space beside a substrate port is renamed by `extract do
   unique` as Magic does (`VNB_uq0`); with it OFF the substrate keeps one
-  name (`VNB`). The sky130 standard-cell extraction now matches Magic
-  apart from the approved `probec_p_8` width.
+  name (`VNB`) (Q-EXTRACT-47, compat, approved 2026-11-30). The sky130
+  standard-cell extraction now matches Magic apart from the approved
+  `probec_p_8` width.
 - `.res.ext` reading stops with a diagnostic past 2^24 records or 2^27
   tokens (2^22 records and 2^25 tokens for the 3D resistance overlay).
 
@@ -484,6 +491,11 @@ release notices.
   Magic's option tables and print Magic's help and invalid-option
   messages. Every option is now implemented, and the scaffold code
   `CORE-NOTIMPL-008` is retired (never reused).
+- **M7 closed (2026-11-30).** Q-EXTRACT-47 was approved on 2026-11-30
+  with its recommended option, so no M7 decision is pending and the change
+  is archived as `openspec/changes/archive/2026-11-30-m7-extraction`. The
+  `.res.ext` record and token limits and the interim `extract` gate (at or
+  below Magic stays the target, next extraction round) are confirmed.
 
 ## Unreleased (M6: LEF/DEF and OASIS, complete)
 

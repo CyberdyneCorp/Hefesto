@@ -206,7 +206,7 @@ After every extraction run with the temporary mode, the temporary labels SHALL b
 - **WHEN** the cell is extracted with `magic-compat` ON
 - **THEN** the unique pass gives the label over space a sticky-label node, as Magic's ExtFindRegions forgets the substrate node of the substrate search (extract/ExtRegion.c:172, extract/ExtRegion.c:345-422), and renames it `VNB_uq0`
 - **AND** the `.ext` file writes the tile-less substrate node `substrate "VNB_uq0" 0 0 -1073741817 -1073741817 space ...` with `equiv "VNB_uq0" "VNB"`, and the parent's `merge` records name `<use>/VNB_uq0`
-- **AND** with `magic-compat` OFF the label stays on the substrate node, nothing is renamed, and the substrate node is `VNB` at the port's position (proposed Q-EXTRACT row of M7-R7-3)
+- **AND** with `magic-compat` OFF the label stays on the substrate node, nothing is renamed, and the substrate node is `VNB` at the port's position (Q-EXTRACT-47, resolution: compat)
 
 #### Scenario: Global name preserved by tagged mode
 - **GIVEN** two unconnected shapes labeled `vdd!` and command `extract unique #`

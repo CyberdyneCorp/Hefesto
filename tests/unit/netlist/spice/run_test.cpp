@@ -3,7 +3,7 @@
 //
 // The `ext2spice` run flags and output file, and render() for M9
 // (capability netlist-spice-options "Run arguments and output file";
-// openspec/changes/m7-extraction/design.md D18). The read and flatten are
+// openspec/changes/archive/2026-11-30-m7-extraction/design.md D18). The read and flatten are
 // EXTFLAT's (extflat::parse_common_args, read, flatten); the runs here read
 // small `.ext` files from the session's in-memory file system, and the
 // writer is tested on hand-built inputs (flat_netlist_test.cpp,

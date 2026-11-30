@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 The Hefesto Authors
 //
-// Path length extraction (extract/length; openspec/changes/m7-extraction
+// Path length extraction (extract/length; openspec/changes/archive/2026-11-30-m7-extraction
 // tasks.md 9.5): ExtLength.c's flood on hand-built layouts in the EX
 // technology (tests/golden/EXTRACT/cases/EX-068/input/exttest.tech), and
 // EX-068's captured records. Owner: EXTCMD.

@@ -2,7 +2,7 @@
 // Copyright 2026 The Hefesto Authors
 //
 // UniqueRenamer (capability extract-nodes-and-labels "Unique naming of
-// duplicate labels"; openspec/changes/m7-extraction tasks.md 5.4):
+// duplicate labels"; openspec/changes/archive/2026-11-30-m7-extraction tasks.md 5.4):
 // Q-EXTRACT-23 (replicate) and Q-EXTRACT-6 (fix, both modes). Owner: EXTNODE.
 
 #include <catch2/catch_test_macros.hpp>

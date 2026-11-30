@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 The Hefesto Authors
 //
-// The tile client slot of db::Plane (openspec/changes/m7-extraction design
+// The tile client slot of db::Plane (openspec/changes/archive/2026-11-30-m7-extraction design
 // D6, Open Question 1 (a); task 3.4): Magic's ti_client, run-scoped scratch
 // of the extractor. It is not part of the plane's value: clone(), TileView
 // comparison and undo ignore it, and writing it records nothing.

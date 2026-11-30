@@ -3,7 +3,7 @@
 //
 // lef-write: the sets G and D come from the session's current extraction
 // style (Magic's ExtCurStyle, lefWrite.c:1268), so `extract style` changes
-// what `lef write` reads (openspec/changes/m7-extraction tasks.md 4.7,
+// what `lef write` reads (openspec/changes/archive/2026-11-30-m7-extraction tasks.md 4.7,
 // design D20).
 //
 // Owner: EXTTECH (this file; M7 design D20), on LEFW's fixture.

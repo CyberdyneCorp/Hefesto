@@ -15,6 +15,8 @@ The M10 plotting and routing workstreams (`openspec/changes/m10-plot-route`: `pl
 
 **Verify rows at G0.** Q-LEGACY-40 and Q-LEGACY-44 are settled by captures (LEG-MZ-28, LEG-MZ-11). They are approved at G0 as rules with conditional `Resolution:` lines, which the readiness check counts as resolved; task 2.7 adds each `Verified` line with the run id. An outcome that no branch of the approved rule covers goes back to the user before G1-ROUTE. Both rules were approved on 2026-11-25 and recorded as conditional `Resolution:` lines naming the option for each outcome: Q-LEGACY-40 (LEG-MZ-28) — first candidate connected: replicate; another candidate connected, command failed, or hang killed by the guard: fix in both modes. Q-LEGACY-44 (LEG-MZ-11) — Magic fails on the leading `:`: compat, with `script::source_line_prefix` accepting `:` only with `magic-compat` OFF; Magic restores the parameters: the `:` is accepted in both modes.
 
+**Status as of 2026-11-30.** The user approved on 2026-11-30, each with the recommended option, every row raised in round 2: Q-MISC-100, -101, -102, -108, -113 (compat), Q-MISC-103, -105, -106, -107 (fix in both modes, confirmed), Q-MISC-110 option (a) (rotation and font name in `SceneLabel`; the unrotated text is the interim), Q-MISC-111 (a) now and (b) later, Q-MISC-114 (a) (re-author MISC-PLOT-12 to 512 × 484 windows; a later-round task, 8.4), Q-LEGACY-110, -112 (compat) and Q-LEGACY-111, -113, -120 (fix in both modes, confirmed), and accepted the SVG 1.1 change recorded in design.md. Each entry carries `Status: approved 2026-11-30 (user decision, recommended option)` and a `Resolution:` line in `open-questions/MISC.md` or `LEGACY.md`; the specs cite the plain row IDs.
+
 ## Method and sources
 
 Magic 8.3.694 at fc5daa9e (read-only; `git diff fc5daa9e HEAD -- plot irouter mzrouter tcltk commands` in the reference checkout is empty) was read for `plot/`, `irouter/`, `mzrouter/`, `magic/magicps.pro`, `tcltk/mazeroute.tcl`, the build switches (`scripts/configure.in` and the device defines in `plot/plotInt.h`) and the dispatch tables. The plot device set was re-checked on 2026-11-25: `plotInt.h:28` defines `VERSATEC` unconditionally, so the default build has `plot versatec` and the HP/Versatec parameters (Q-MISC-51); the comments that say otherwise are stale. Nothing was run; rows that depend on running Magic are verify rows. The PDK technology files at the pinned commits were read for their `mzrouter`, `plot` and `lef` sections. No xschem, netgen or ngspice source is involved.
@@ -127,9 +129,9 @@ The **Kind** column is the kind of the recommendation, as X-2 (`docs/decisions/c
 | Q-LEGACY-49 | The maze helper routes a net with fewer than two pins | **fix** | The net stays in the unrouted list with a console note; Magic's helper stops with an unset-variable error. `mazeroute` itself is unchanged. | approved 2026-11-25: fix |
 | Q-LEGACY-54 | The maze helper's parameter window cannot open | **other** | (a) Not provided: Magic's `genmazeparams` never opens (undefined variable, a widget Tk lacks); parameters stay on `iroute` subcommands. (b) A new working parameter panel. | approved 2026-11-25: other (a) |
 | Q-MISC-56 | `color`/`dstyle` files of the plot section are read whole | **fix** | Read at most 1 MiB (`read_at_most`); a larger file is Magic's format error for its kind. Raised by the round 0 review. | approved 2026-11-26: fix (standing approval for input limits) |
-| Q-MISC-57 | PNM `default` colours come from the running display in Magic | **platform** | (a) Always the `7bit` class of the technology's style type, computed at technology load (the headless Magic colours on every display). Raised by the round 0 review; implemented as (a). | pending user decision |
-| Q-LEGACY-106 | Explicit router spacings are dropped after a rescale | **compat** | ON: dropped after `scalegrid`, a finer-grid `.mag` read or a grid-redefining CIF/GDS read, as Magic. OFF: the explicit `spacing` and `width` values rescaled as DRC distances (rounded up) and applied again. Raised by the round 0 review; implemented as recommended. | pending user decision |
-| Q-LEGACY-107 | Two maze styles with the same name | **replicate** | The last style of a name in the file is used, in both modes (Magic prepends styles and searches from the head). Raised by the round 0 review; implemented as recommended. | pending user confirmation |
+| Q-MISC-57 | PNM `default` colours come from the running display in Magic | **platform** | (a) Always the `7bit` class of the technology's style type, computed at technology load (the headless Magic colours on every display). Raised by the round 0 review; implemented as (a). | approved 2026-11-30 |
+| Q-LEGACY-106 | Explicit router spacings are dropped after a rescale | **compat** | ON: dropped after `scalegrid`, a finer-grid `.mag` read or a grid-redefining CIF/GDS read, as Magic. OFF: the explicit `spacing` and `width` values rescaled as DRC distances (rounded up) and applied again. Raised by the round 0 review; implemented as recommended. | approved 2026-11-30 |
+| Q-LEGACY-107 | Two maze styles with the same name | **replicate** | The last style of a name in the file is used, in both modes (Magic prepends styles and searches from the head). Raised by the round 0 review; implemented as recommended. | approved 2026-11-30 |
 
 ## Planning questions raised by this plan
 
@@ -215,11 +217,11 @@ Fix pass of round 0 (2026-11-26), from the adversarial review of PR #131, edited
 
 | Capability | Requirement | Edit | Row |
 |---|---|---|---|
-| `router-maze` | "Style defaults and lookup" | The last style of a name is found; scenario "Two styles with the same name". | Q-LEGACY-107 (pending, not cited) |
-| `router-maze` | "Width and spacing derivation from DRC" | The four rescale paths; explicit spacings dropped after a rescale with ON, rescaled and re-applied with OFF; scenarios "Rescale follows the DRC rules" and "Explicit spacing after a rescale with magic-compat on/off". | Q-LEGACY-106 (pending, not cited) |
+| `router-maze` | "Style defaults and lookup" | The last style of a name is found; scenario "Two styles with the same name". | Q-LEGACY-107 |
+| `router-maze` | "Width and spacing derivation from DRC" | The four rescale paths; explicit spacings dropped after a rescale with ON, rescaled and re-applied with OFF; scenarios "Rescale follows the DRC rules" and "Explicit spacing after a rescale with magic-compat on/off". | Q-LEGACY-106 |
 | `router-maze` | "Maze router behaviour with magic-compat off" | New point "Explicit values after a rescale". | Q-LEGACY-106 |
 | `router-maze-iroute` | "iroute availability and dispatch" | The session copy is also re-initialised after a rescale. | — |
-| `plot-output` | "Platform mechanism of plot output" | As landed: `default`/`draw <type>` always use the `7bit` class (not the session's display set); `color`/`dstyle` search `.`, the technology's directory (Magic: `SysLibPath`), then the bundled copies; 1 MiB file limit; scenario "Oversized colour map file". | Q-MISC-56, Q-MISC-57 (pending, not cited) |
+| `plot-output` | "Platform mechanism of plot output" | As landed: `default`/`draw <type>` always use the `7bit` class (not the session's display set); `color`/`dstyle` search `.`, the technology's directory (Magic: `SysLibPath`), then the bundled copies; 1 MiB file limit; scenario "Oversized colour map file". | Q-MISC-56, Q-MISC-57 |
 
 Q-LEGACY-47's approved scope (`iroute wizard penalty` and the technology `search` statement) is the draft's, so "Maze search safety and limits" needed no edit.
 
@@ -293,47 +295,47 @@ The other ADDED requirements of the three capabilities carry Hefesto-decision tr
 
 ### Round 2 rows (PLOT)
 
-Raised 2026-11-29 by the round 2 PLOT workstream (PLOTCMD and PS, tasks 5.x and 6.x) for Magic behaviours no earlier row covers; each is implemented as recommended and waits for the user (details in `open-questions/MISC.md`).
+Raised 2026-11-29 by the round 2 PLOT workstream (PLOTCMD and PS, tasks 5.x and 6.x) for Magic behaviours no earlier row covers; each is implemented as recommended and was approved by the user on 2026-11-30 with the recommended option (details in `open-questions/MISC.md`).
 
 | ID | Question | Kind | Recommendation | Status |
 |---|---|---|---|---|
-| Q-MISC-100 | The PostScript resource line compares font names with a shell pattern match | **compat** | ON: Magic's `Match`. OFF: plain equality. Branch point `plot::ps::fonts_match`. | pending user decision |
-| Q-MISC-101 | PostScript line ends are swapped through a float | **compat** | ON: through a float (coordinates beyond 2^24 rounded). OFF: exact. Branch point `plot::ps::swap_line_ends`. | pending user decision |
-| Q-MISC-102 | PostScript instance ids are cut at 99 characters | **compat** | ON: cut at 99 characters (`DBPrintUseId`'s buffer). OFF: the whole id. | pending user decision |
-| Q-MISC-103 | PostScript plot before any technology with a `plot` section crashes Magic | **fix** | Font defaults from start-up in both modes; no `"(null)"` listing, no crash (MISC-PLOT-11 PostScript part and exit status a documented deviation). | pending user confirmation |
+| Q-MISC-100 | The PostScript resource line compares font names with a shell pattern match | **compat** | ON: Magic's `Match`. OFF: plain equality. Branch point `plot::ps::fonts_match`. | approved 2026-11-30 (user decision, recommended option): compat |
+| Q-MISC-101 | PostScript line ends are swapped through a float | **compat** | ON: through a float (coordinates beyond 2^24 rounded). OFF: exact. Branch point `plot::ps::swap_line_ends`. | approved 2026-11-30 (user decision, recommended option): compat |
+| Q-MISC-102 | PostScript instance ids are cut at 99 characters | **compat** | ON: cut at 99 characters (`DBPrintUseId`'s buffer). OFF: the whole id. | approved 2026-11-30 (user decision, recommended option): compat |
+| Q-MISC-103 | PostScript plot before any technology with a `plot` section crashes Magic | **fix** | Font defaults from start-up in both modes; no `"(null)"` listing, no crash (MISC-PLOT-11 PostScript part and exit status a documented deviation). | approved 2026-11-30 (user decision, recommended option): fix |
 
 ### Round 2 rows (PNM-IROUTE)
 
-Raised 2026-11-29 by the round 2 PNM and IROUTE workstream; each is implemented as recommended and waits for the user's confirmation.
+Raised 2026-11-29 by the round 2 PNM and IROUTE workstream; each is implemented as recommended and was approved (or confirmed) by the user on 2026-11-30 with the recommended option.
 
 | ID | Question | Kind | Recommendation | Status |
 |---|---|---|---|---|
-| Q-MISC-105 | `plot pnm` with no plot section ends Magic with SIGSEGV (MISC-PLOT-11, exit 139) | **fix** | Print the warning and plot with the `default` colours, in both modes; MISC-PLOT-11 becomes a documented deviation. | pending user confirmation |
-| Q-MISC-106 | PNM antialiasing reads outside the strip buffer | **fix** | A read outside the buffer gives the background; reads inside it stay Magic's. | pending user confirmation |
-| Q-MISC-107 | PNM interrupt is tested once per strip | **fix** | Also test the cancel token before each output row; same message and cleanup. | pending user confirmation |
-| Q-MISC-108 | Magic's null display (`-dnull`) gives every display style write mask 0, so `default`/`draw <type>` PNM plots are the background only (every PNM capture) | **compat** | Headless session, ON: display-derived write masks 0, as the captures (`dstyle`-file masks still paint). OFF, or a session with a display: the `7bit` write masks (colours). Implemented (`PnmPaint::null_display_wmask`, `PnmScene::null_display`); the writer matches the 12 captured images. | pending user decision |
-| Q-LEGACY-120 | `iroute` integer parameters outside the int range wrap (`atoi`) | **fix** | Refuse the value with the parameter's own error; the parameter keeps its value. | pending user confirmation |
+| Q-MISC-105 | `plot pnm` with no plot section ends Magic with SIGSEGV (MISC-PLOT-11, exit 139) | **fix** | Print the warning and plot with the `default` colours, in both modes; MISC-PLOT-11 becomes a documented deviation. | approved 2026-11-30 (user decision, recommended option): fix |
+| Q-MISC-106 | PNM antialiasing reads outside the strip buffer | **fix** | A read outside the buffer gives the background; reads inside it stay Magic's. | approved 2026-11-30 (user decision, recommended option): fix |
+| Q-MISC-107 | PNM interrupt is tested once per strip | **fix** | Also test the cancel token before each output row; same message and cleanup. | approved 2026-11-30 (user decision, recommended option): fix |
+| Q-MISC-108 | Magic's null display (`-dnull`) gives every display style write mask 0, so `default`/`draw <type>` PNM plots are the background only (every PNM capture) | **compat** | Headless session, ON: display-derived write masks 0, as the captures (`dstyle`-file masks still paint). OFF, or a session with a display: the `7bit` write masks (colours). Implemented (`PnmPaint::null_display_wmask`, `PnmScene::null_display`); the writer matches the 12 captured images. | approved 2026-11-30 (user decision, recommended option): compat |
+| Q-LEGACY-120 | `iroute` integer parameters outside the int range wrap (`atoi`) | **fix** | Refuse the value with the parameter's own error; the parameter keeps its value. | approved 2026-11-30 (user decision, recommended option): fix |
 
 ### Round 2 rows (EXPORT)
 
-Raised 2026-11-29 by the EXPORT workstream (tasks 8.1-8.3); the entries are in `open-questions/MISC.md`.
+Raised 2026-11-29 by the EXPORT workstream (tasks 8.1-8.3); the entries are in `open-questions/MISC.md`. Approved by the user on 2026-11-30 with the recommended options; the user also accepted the SVG 1.1 change recorded in `openspec/changes/m10-plot-route/design.md` ("View export requirement (round 2, EXPORT)": the document is `version="1.1"`, not 1.2).
 
 | ID | Question | Kind | Recommendation | Status |
 |---|---|---|---|---|
-| Q-MISC-110 | Font-label text in the SVG view export is written unrotated | **platform** | (a) Add the rotation and font name to `SceneLabel` (VIEWER) and write the integer angle as `rotate(-r x y)`; until then (c) the unrotated `text` (round 2). | pending user decision |
-| Q-MISC-111 | The PNG view export draws no bitmap-font label text or cell names | **platform** | (b) Bundle a small bitmap font for the integer scan-converter when the desktop export dialog needs it; (a) leave the text out of the PNG until then (round 2). | pending user decision |
+| Q-MISC-110 | Font-label text in the SVG view export is written unrotated | **platform** | (a) Add the rotation and font name to `SceneLabel` (VIEWER) and write the integer angle as `rotate(-r x y)`; until then (c) the unrotated `text` (round 2). | approved 2026-11-30 (user decision, recommended option): (a) |
+| Q-MISC-111 | The PNG view export draws no bitmap-font label text or cell names | **platform** | (b) Bundle a small bitmap font for the integer scan-converter when the desktop export dialog needs it; (a) leave the text out of the PNG until then (round 2). | approved 2026-11-30 (user decision, recommended option): (a) now, (b) later |
 | Q-MISC-112 | Size and element caps of the view export | **fix** | PNG and SVG 1..16 384 pixels per side (`DISPLAY-EXPORT-001`), SVG at most 2 000 000 elements (`DISPLAY-EXPORT-002`), nothing written past either, both modes. | approved 2026-11-29 (standing rule): fix |
-| Q-MISC-113 | `plot svg` to a file that cannot be created | **compat** | ON: silent, nothing written (Magic's unchecked Cairo surface). OFF: `PLOT-CMD-004`. Branch point `run_plot_svg`. | pending user decision |
-| Q-MISC-114 | MISC-PLOT-12 compares windows of different sizes (Magic 815 × 718, Hefesto headless 497 × 469) | **platform** | (a) Re-author the case to size Magic's window to 512 × 484 and give Hefesto's first `-d XR` window no chrome; the case stays deferred until then. | pending user decision |
+| Q-MISC-113 | `plot svg` to a file that cannot be created | **compat** | ON: silent, nothing written (Magic's unchecked Cairo surface). OFF: `PLOT-CMD-004`. Branch point `run_plot_svg`. | approved 2026-11-30 (user decision, recommended option): compat |
+| Q-MISC-114 | MISC-PLOT-12 compares windows of different sizes (Magic 815 × 718, Hefesto headless 497 × 469) | **platform** | (a) Re-author the case to size Magic's window to 512 × 484 and give Hefesto's first `-d XR` window no chrome; the case stays deferred until then. | approved 2026-11-30 (user decision, recommended option): (a) |
 
 ### Round 2 rows (MAZE)
 
-Raised by the M10 plot/route round 2 MAZE workstream (tasks.md 10.x); entries in [open-questions/LEGACY.md](open-questions/LEGACY.md). Each is implemented as recommended: magic-compat ON copies Magic, OFF the intended behaviour; crashes and resource limits fixed in both modes.
+Raised by the M10 plot/route round 2 MAZE workstream (tasks.md 10.x); entries in [open-questions/LEGACY.md](open-questions/LEGACY.md). Each is implemented as recommended: magic-compat ON copies Magic, OFF the intended behaviour; crashes and resource limits fixed in both modes. The rows raised in round 2 were approved (or confirmed) by the user on 2026-11-30 with the recommended option.
 
 | ID | Question | Kind | Recommendation | Status |
 |---|---|---|---|---|
-| Q-LEGACY-110 | Unexpanded subcells never reach the blockage planes | **compat** | ON: a subcell's bounding box blocks no route type (Magic reads `DBTypePlaneMaskTbl[TT_SUBCELL]` past the table end; LEG-MZ-14 routes through the subcell). OFF: a subcell interacts with every route type, as the SUBCELL spacing column intends. Branch point `route::maze::subcell_blocks_route_types`. | pending user decision |
-| Q-LEGACY-111 | Destination contact walks crash Magic | **fix** | Both modes: the nested contact-walk pass paints the walks it builds (Magic's callback reads its data from the wrong argument and dies, LEG-MZ-15 exit 139). Related to Q-LEGACY-93. | pending user confirmation |
-| Q-LEGACY-112 | Endpoint expansion off adds no start term | **compat** | ON: no start term, the route fails as Magic. OFF: the tiles of connecting types under the start point are the start terms. | pending user decision |
-| Q-LEGACY-113 | Connected-tile marks outlive the route | **fix** | Both modes: the marks live in the route call; the engine keeps no state between calls. | pending user confirmation |
+| Q-LEGACY-110 | Unexpanded subcells never reach the blockage planes | **compat** | ON: a subcell's bounding box blocks no route type (Magic reads `DBTypePlaneMaskTbl[TT_SUBCELL]` past the table end; LEG-MZ-14 routes through the subcell). OFF: a subcell interacts with every route type, as the SUBCELL spacing column intends. Branch point `route::maze::subcell_blocks_route_types`. | approved 2026-11-30 (user decision, recommended option): compat |
+| Q-LEGACY-111 | Destination contact walks crash Magic | **fix** | Both modes: the nested contact-walk pass paints the walks it builds (Magic's callback reads its data from the wrong argument and dies, LEG-MZ-15 exit 139). Related to Q-LEGACY-93. | approved 2026-11-30 (user decision, recommended option): fix |
+| Q-LEGACY-112 | Endpoint expansion off adds no start term | **compat** | ON: no start term, the route fails as Magic. OFF: the tiles of connecting types under the start point are the start terms. | approved 2026-11-30 (user decision, recommended option): compat |
+| Q-LEGACY-113 | Connected-tile marks outlive the route | **fix** | Both modes: the marks live in the route call; the engine keeps no state between calls. | approved 2026-11-30 (user decision, recommended option): fix |
 | Q-LEGACY-114 | Bounds increment below 1 | **fix** (resource limit) | Both modes: the engine uses max(bounds increment, 1); Magic never ends the search. | approved 2026-11-29 (standing rule): fix |

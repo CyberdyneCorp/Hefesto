@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 The Hefesto Authors
 //
-// Fixtures of the extract/device tests (openspec/changes/m7-extraction
+// Fixtures of the extract/device tests (openspec/changes/archive/2026-11-30-m7-extraction
 // tasks.md 7.1-7.6): the captured EX cases' technology and layout
 // (tests/golden/EXTRACT/cases/EX-*/input), read without the cell reader,
 // and a stand-in for EXTNODE's RegionFinder that floods the nodes (the

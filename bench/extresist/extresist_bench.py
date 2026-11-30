@@ -32,7 +32,7 @@ produces both profiles, for perf.yml's step summary.
 
   python3 bench/extresist/extresist_bench.py --magic-count extresist-bench
 
-Exit status as extract_bench.py's (``--magic-count``: 0). Owner: PERF (openspec/changes/m7-extraction design D3).
+Exit status as extract_bench.py's (``--magic-count``: 0). Owner: PERF (openspec/changes/archive/2026-11-30-m7-extraction design D3).
 """
 
 from __future__ import annotations

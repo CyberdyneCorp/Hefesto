@@ -378,95 +378,102 @@ Magic reference: `RTimothyEdwards/magic` @ `fc5daa9e`.
 
 ### Q-MISC-57: PNM `default` colours come from the 7bit display class
 - Kind: platform
-- Status: pending user decision (raised 2026-11-26 by the M10 plot/route round 0 review)
+- Status: approved 2026-11-30 (user decision, recommended option) (raised 2026-11-26 by the M10 plot/route round 0 review)
 - Magic behavior: `default` and `draw <type>` in `style pnm` take their colours from the display style table the running display loaded (`GrStyleTable`), so a Magic session with a graphics display can write other PNM colours than a headless (`-dnull`, `7bit`) one. The golden captures run headless.
 - Evidence: plot/plotPNM.c:1150-1165, :1261-1279, graphics/grMain.c:215-216
 - Options: (a) always the `7bit` class of the technology's style type, computed at technology load (`.`, then the technology's directory, then the bundled `mos.7bit.dstyle` and `mos.7bit.std.cmap`) | (b) the session's display style set, recomputed when it changes
 - Recommendation: (a). The `Technology` is read before any display style set is installed and is shared by sessions; (a) gives the colours of the captured headless Magic on every platform and display, as plot-output's byte-identity needs. This is what round 0 implements and what plot-output "Platform mechanism of plot output" states; not cited from the spec while pending.
+- Resolution: (a) — `default` and `draw <type>` in `style pnm` always use the `7bit` class of the technology's style type, computed at technology load (`.`, then the technology's directory, then the bundled `mos.7bit.dstyle` and `mos.7bit.std.cmap`), in both modes; the colours of the captured headless Magic on every platform and display. Approved 2026-11-30.
 
 ### Q-MISC-100: PostScript resource line compares font names with a shell pattern match
 - Kind: quirk
-- Status: pending user decision (raised 2026-11-29 by the M10 plot/route round 2 PLOT workstream; implemented as recommended)
+- Status: approved 2026-11-30 (user decision, recommended option) (raised 2026-11-29 by the M10 plot/route round 2 PLOT workstream; implemented as recommended)
 - Magic behavior: the `%%DocumentNeededResources:` line lists the name font unless `Match(nameFont, idFont)` and the label font unless it matches either; `Match` is Magic's csh-style pattern matcher, so a font parameter containing `*`, `?`, `[` or `\` is compared as a pattern (e.g. a name font `/Helvetica*` is left out next to the id font `/HelveticaBold`).
 - Evidence: plot/plotPS.c:1206-1213, utils/match.c:47-136
 - Options: replicate | compat (ON pattern match; OFF plain string equality)
 - Recommendation: compat (standing rule: the header text is observable). With `magic-compat` ON the fonts are compared with Magic's pattern match (branch point `plot::ps::fonts_match`, linear-time matcher with the same result); with it OFF a font is left out only when its name equals an earlier one.
+- Resolution: compat — with `magic-compat` ON the fonts of the `%%DocumentNeededResources:` line are compared with Magic's pattern match (branch point `plot::ps::fonts_match`, linear-time matcher with the same result); with it OFF a font is left out only when its name equals an earlier one. Approved 2026-11-30.
 
 ### Q-MISC-101: PostScript line ends are swapped through a float
 - Kind: quirk
-- Status: pending user decision (raised 2026-11-29 by the M10 plot/route round 2 PLOT workstream; implemented as recommended)
+- Status: approved 2026-11-30 (user decision, recommended option) (raised 2026-11-29 by the M10 plot/route round 2 PLOT workstream; implemented as recommended)
 - Magic behavior: `plotPSLine` swaps the two ends of a segment whose second y is below the first through `float tmp`, so a relative coordinate beyond 2^24 is rounded to the float grid before it is written.
 - Evidence: plot/plotPS.c:420-425
 - Options: replicate | compat (ON through a float; OFF an exact integer swap)
 - Recommendation: compat. With `magic-compat` ON the swap goes through a float as Magic's does (branch point `plot::ps::swap_line_ends`); with it OFF the swap is exact. No layout below 2^24 internal units across the plotted area sees a difference.
+- Resolution: compat — with `magic-compat` ON `plotPSLine`'s end swap goes through a float as Magic's does (branch point `plot::ps::swap_line_ends`; relative coordinates beyond 2^24 rounded); with it OFF the swap is exact. Approved 2026-11-30.
 
 ### Q-MISC-102: PostScript instance ids are cut at 99 characters
 - Kind: quirk
-- Status: pending user decision (raised 2026-11-29 by the M10 plot/route round 2 PLOT workstream; implemented as recommended)
+- Status: approved 2026-11-30 (user decision, recommended option) (raised 2026-11-29 by the M10 plot/route round 2 PLOT workstream; implemented as recommended)
 - Magic behavior: `plotPSCell` prints the instance id through `DBPrintUseId` into a 100-byte buffer, so the lock mark, id and array indices are cut to 99 characters.
 - Evidence: plot/plotPS.c:1068, :1100-1101, database/DBcellbox.c:62-107
 - Options: replicate | compat (ON cut at 99 characters; OFF the whole id)
 - Recommendation: compat. With `magic-compat` ON the id is cut at 99 characters as Magic; with it OFF the whole id is written (escaped as every PostScript string, Q-MISC-42).
+- Resolution: compat — with `magic-compat` ON the PostScript instance id (lock mark, id and array indices) is cut at 99 characters as Magic's `DBPrintUseId` buffer does; with it OFF the whole id is written, escaped as every PostScript string (Q-MISC-42). Approved 2026-11-30.
 
 ### Q-MISC-103: PostScript plot before any technology with a `plot` section
 - Kind: bug
-- Status: pending user confirmation (raised 2026-11-29 by the M10 plot/route round 2 PLOT workstream; the crash is fixed in both modes under X-2 tier 1, implemented as recommended)
+- Status: approved 2026-11-30 (user decision, recommended option) (raised 2026-11-29 by the M10 plot/route round 2 PLOT workstream; the crash is fixed in both modes under X-2 tier 1, implemented as recommended)
 - Magic behavior: the three PostScript font parameters are NULL until a technology with a `plot` section is read (`PlotPSTechInit` sets the defaults). Before that, `plot parameters` prints `"(null)"` for them, and `plot postscript` dereferences them in `Match` and exits with signal 11 after creating an empty file (MISC-PLOT-11, exit 139, empty `x.ps`).
 - Evidence: plot/plotPS.c:123-130, :214-219, :1204-1213; tests/golden/MISC/cases/MISC-PLOT-11/expected/exit.txt
 - Options: fix (the defaults `/Helvetica`, `/HelveticaBold`, `/Helvetica` from start-up, in both modes) | replicate the listing's `"(null)"` with magic-compat ON
 - Recommendation: fix in both modes: the fonts have their defaults from start-up, so the listing always shows them and a technology without a `plot` section gives a PostScript file with the header, the prologue and no paint styles. MISC-PLOT-11's PostScript part and exit status become a documented deviation.
+- Resolution: fix in both modes — the three PostScript font parameters have the defaults `/Helvetica`, `/HelveticaBold`, `/Helvetica` from start-up, so `plot parameters` always lists them and a technology without a `plot` section gives a PostScript file with the header, the prologue and no paint styles (no crash). MISC-PLOT-11's PostScript part and exit status are a documented deviation. Confirmed 2026-11-30.
 
 ### Q-MISC-105: `plot pnm` with no plot section ends Magic with SIGSEGV
 - Kind: bug
-- Status: pending user confirmation (raised 2026-11-29 by the M10 plot/route round 2 PNM workstream; undefined behaviour, fixed in both modes under X-2 tier 1)
+- Status: approved 2026-11-30 (user decision, recommended option) (raised 2026-11-29 by the M10 plot/route round 2 PNM workstream; undefined behaviour, fixed in both modes under X-2 tier 1)
 - Magic behavior: with a technology that has no `plot` section, `PlotPNM` prints "Warning:  No plot section in techfile, using defaults.", runs `PlotPNMTechInit` and `PlotPNMTechFinal` and continues; the MISC-PLOT-11 capture (Magic 8.3.694 @ fc5daa9e, `-dnull`) ended in SIGSEGV, exit status 139, and its buffered console output was lost.
 - Evidence: plot/plotPNM.c:614-619, :1083-1110, :1300-1334; tests/golden/MISC/cases/MISC-PLOT-11/expected/exit.txt
 - Options: replicate (not possible: a crash) | fix (print the warning and plot with the `default` colours of the 7bit display class)
 - Recommendation: fix in both modes (X-2 tier 1): the warning (`PLOT-PNM-001`) and the image with the colours a `style pnm` with only `default` gives. MISC-PLOT-11 becomes a documented deviation (exit status, the lost stdout, the written `x.pnm`).
-- Note: implemented as recommended in `plot/pnm/pnm.cpp` (`write_pnm`, no-section path), regression test "regression: plot pnm with no plot section warns and plots the default colours" (`tests/unit/plot/pnm/pnm_test.cpp`, both modes).
+- Resolution: fix in both modes (X-2 tier 1) — with no `plot` section `plot pnm` prints the warning (`PLOT-PNM-001`) and plots with the colours a `style pnm` with only `default` gives; MISC-PLOT-11 is a documented deviation (exit status, the lost stdout, the written `x.pnm`). Implemented in `plot/pnm/pnm.cpp` (`write_pnm`, no-section path); regression test "regression: plot pnm with no plot section warns and plots the default colours" (`tests/unit/plot/pnm/pnm_test.cpp`, both modes). Confirmed 2026-11-30.
 
 ### Q-MISC-106: PNM antialiasing reads outside the strip
 - Kind: bug
-- Status: pending user confirmation (raised 2026-11-29 by the M10 plot/route round 2 PNM workstream; undefined behaviour, fixed in both modes under X-2 tier 1)
+- Status: approved 2026-11-30 (user decision, recommended option) (raised 2026-11-29 by the M10 plot/route round 2 PNM workstream; undefined behaviour, fixed in both modes under X-2 tier 1)
 - Magic behavior: `pnmRenderRegion` reads `rtile + (x + dx) + (y + dy) * ds_xsize` with no lower bound: near the bottom and left edges of a strip, and in a strip whose downsampled height is 0 (very small `pnmmaxmem`), the kernel reads before or after the `rtile` buffer (undefined behaviour). Reads past the end of a row inside the buffer wrap to the next row.
 - Evidence: plot/plotPNM.c:213-260, :729-733
 - Options: replicate (not possible: undefined) | fix (a read outside the buffer gives the background colour)
 - Recommendation: fix in both modes: reads outside the buffer give the background; reads inside it, even across a row end, are Magic's, so every image Magic computes without undefined reads is unchanged.
-- Note: implemented as recommended (`pnm_detail::Raster::at`).
+- Resolution: fix in both modes — an antialiasing read outside the strip buffer gives the background colour; reads inside it, even across a row end, are Magic's, so every image Magic computes without undefined reads is unchanged. Implemented in `pnm_detail::Raster::at`. Confirmed 2026-11-30.
 
 ### Q-MISC-107: PNM interrupt is tested once per strip
 - Kind: quirk
-- Status: pending user confirmation (raised 2026-11-29 by the M10 plot/route round 2 PNM workstream; implemented as the fix in both modes)
+- Status: approved 2026-11-30 (user decision, recommended option) (raised 2026-11-29 by the M10 plot/route round 2 PNM workstream; implemented as the fix in both modes)
 - Magic behavior: `PlotPNM` tests `SigInterruptPending` once per strip, before painting it. A strip of a wide antialiasing kernel (large `scale_over_2` with little downsampling) can take minutes, during which an interrupt is not honoured.
 - Evidence: plot/plotPNM.c:842-870, :213-262
 - Options: replicate | fix (also test the cancel token before each output row)
 - Recommendation: fix in both modes: the cancel token is also tested before each output row; the message (" *** interrupted ***") and the atomic-file cleanup are those of the strip check. Output of an uninterrupted plot is unchanged.
-- Note: implemented as recommended (`pnm_detail::render_strip`).
+- Resolution: fix in both modes — the cancel token is also tested before each output row; the message (" *** interrupted ***") and the atomic-file cleanup are those of the strip check, and an uninterrupted plot is unchanged. Implemented in `pnm_detail::render_strip`. Confirmed 2026-11-30.
 
 ### Q-MISC-108: Magic's null display paints nothing in PNM plots from display styles
 - Kind: platform
-- Status: pending user decision (raised 2026-11-29 by the M10 plot/route round 2 PNM workstream from the MISC-PLOT captures; implemented per the standing rule)
+- Status: approved 2026-11-30 (user decision, recommended option) (raised 2026-11-29 by the M10 plot/route round 2 PNM workstream from the MISC-PLOT captures; implemented per the standing rule)
 - Magic behavior: the null display (`-dnull`, the golden captures) has `grBitPlaneMask` 0, and `GrLoadStyles` stores every display style's write mask as `mask & grBitPlaneMask`, so every style of the `7bit` class has write mask 0. `default` and `draw <type>` in `style pnm` take their write masks from those styles (`PlotPNMSetDefaults`, `PlotPNMTechLine`), so every such type has write mask 0 and `pnmTile` skips it: the image has the size of the paint box but only the background. Every PNM capture (MISC-PLOT-06..10, -14..16, -18, -19) is the background only. Only `draw <type> <style>` after a `dstyle` line takes a write mask from a file and paints. A Magic session with a graphics display paints the colours.
 - Evidence: graphics/grMain.c:219-220, graphics/grDStyle.c:243, plot/plotPNM.c:386-388, :1150-1165, :1261-1279; tests/golden/MISC/cases/MISC-PLOT-06/expected/out.pnm (all 255)
 - Options: replicate in both modes | compat (ON: the null display's write masks, so display-derived PNM styles paint nothing; OFF: the `7bit` class write masks, so they paint the blended colours) | fix in both modes (the `7bit` write masks)
 - Recommendation: compat (standing rule: ON copies the captured Magic, OFF the intended plot). The write masks are computed by the technology loader (PLOTTECH, `plot/tech/pnm_lines.cpp`), which knows the technology's `magic_compat`; `write_pnm` uses what it is given. Q-MISC-57 (pending) then decides only where the OFF colours come from.
-- Note: implemented as recommended (round 2 integration). The loader keeps, beside each type's write mask, the part that comes from a `dstyle` file (`PnmPaint::null_display_wmask`; `map` ORs it). `plot pnm` in a headless session (no display styles: Magic's null display) sets `PnmScene::null_display`; with magic-compat ON `write_pnm` then paints only `null_display_wmask`, so display-derived types paint nothing, as the captures; OFF, and in a session with a display, `wmask` paints the `7bit` colours. With it the writer reproduces the 12 MISC-PLOT PNM images byte for byte (`tests/unit/plot/pnm/golden_test.cpp`); one test per mode in `tests/unit/plot/pnm/pnm_test.cpp` ("headless magic-compat ON/OFF ...").
+- Resolution: compat — in a headless session (no display styles, as Magic's `-dnull`) with `magic-compat` ON the write masks `default` and `draw <type>` take from display styles are 0, so those types paint nothing and the image is the background (as every PNM capture); masks from a `dstyle` file still paint. With it OFF, or in a session with a display, the `7bit` class write masks paint the blended colours. Implemented in round 2 (`PnmPaint::null_display_wmask`, `PnmScene::null_display`); the writer reproduces the 12 MISC-PLOT PNM images byte for byte (`tests/unit/plot/pnm/golden_test.cpp`), one test per mode in `tests/unit/plot/pnm/pnm_test.cpp`. Approved 2026-11-30.
 
 ### Q-MISC-110: Font-label text in the SVG view export is written unrotated
 - Kind: platform
-- Status: pending user decision (raised 2026-11-29 by the M10 plot/route round 2 EXPORT workstream)
+- Status: approved 2026-11-30 (user decision, recommended option) (raised 2026-11-29 by the M10 plot/route round 2 EXPORT workstream)
 - Magic behavior: the display draws a font label's glyphs along its rotated baseline in its own font (`GrFontText` with the label's font, size and rotation); Magic's `plot svg` is Cairo's recording of that drawing, so a rotated font label appears rotated as glyph paths. Hefesto's view export reads the `LayoutScene`, whose `SceneLabel` carries the glyph polygons and the rendered bounding box but neither the rotation nor the font name, so the SVG `text` of a font label cannot carry its angle (design D10 asks for "rotation as integer angle"). The PNG draws the glyph polygons, so it is rotated correctly.
 - Evidence: dbwind/DBWdisplay.c:895-905, graphics/grTCairo3.c:514-580; src/core/include/hefesto/display/scene.hpp `SceneLabel` (no rotation, no font)
 - Options: (a) add `std::int32_t rotation` (the normalised `FontLabelGeometry::rotation`) and the font name to `SceneLabel` (VIEWER's `display/scene.hpp`, filled by `build_scene`) and write `transform="rotate(-r x y)"` with the integer angle and the font name first in `font-family`; until then the text is unrotated at the box's lower-left corner | (b) write the glyph polygons as `path`s in 1/16-pixel integer units under `transform="scale(0.0625)"` instead of `text` | (c) keep the unrotated `text`
 - Recommendation: (a). It keeps the SVG text selectable and byte-identical across platforms (an integer angle, no `sin`/`cos`); (b) puts the platform's `sin`/`cos` results of rotated glyph outlines into the file. Round 2 implements (c) as the interim and documents it in `hefesto-rendering` "View export to SVG and PNG"; the scene field is an open item for VIEWER's file.
+- Resolution: platform, option (a) — `SceneLabel` (VIEWER's `display/scene.hpp`, filled by `build_scene`) gains the normalised integer rotation and the font name, and the SVG view export writes a font label's `text` with `transform="rotate(-r x y)"` and the font name first in `font-family`. Until that field lands the unrotated `text` at the box's lower-left corner is the documented interim (round 2). Approved 2026-11-30.
 
 ### Q-MISC-111: The PNG view export draws no bitmap-font label text or cell names
 - Kind: platform
-- Status: pending user decision (raised 2026-11-29 by the M10 plot/route round 2 EXPORT workstream)
+- Status: approved 2026-11-30 (user decision, recommended option) (raised 2026-11-29 by the M10 plot/route round 2 EXPORT workstream)
 - Magic behavior: the display draws non-font label text and the unexpanded-cell captions with its bitmap fonts (`GrPutText`, four label sizes and the large font for cell names), so they are part of what `plot svg` records. Hefesto's core has an outline-font rasteriser (`display/font.cpp`, font labels) but no bitmap-font rasteriser: the desktop draws that text with the toolkit. The SVG export writes the text as `text` elements; the PNG export, which has no toolkit, leaves it out (label rectangles, port lines, font-label glyphs and cell boxes are drawn).
 - Evidence: dbwind/DBWdisplay.c:740-760, :1040-1060, graphics/grText.c; src/core/src/display/export/raster.cpp
 - Options: (a) leave the text out of the PNG and document it (round 2) | (b) bundle a small bitmap font (for example a public-domain 8 × 13 font, Magic's four sizes by scaling) and draw the text with the integer scan-converter | (c) draw it with the first loaded outline font
 - Recommendation: (b) when the desktop export dialog (SHELL, R4) needs it; (a) until then. (c) would make the PNG depend on which fonts a technology loads.
+- Resolution: platform — (a) now: the PNG view export leaves bitmap-font label text and cell names out, documented in `hefesto-rendering` "View export to SVG and PNG"; (b) later: bundle a small bitmap font for the integer scan-converter when the desktop export dialog (SHELL) needs it. Approved 2026-11-30.
 
 ### Q-MISC-112: Size and element caps of the view export
 - Kind: bug
@@ -479,19 +486,21 @@ Magic reference: `RTimothyEdwards/magic` @ `fc5daa9e`.
 
 ### Q-MISC-113: `plot svg` to a file that cannot be created
 - Kind: quirk
-- Status: pending user decision (raised 2026-11-29 by the M10 plot/route round 2 EXPORT workstream; implemented as recommended)
+- Status: approved 2026-11-30 (user decision, recommended option) (raised 2026-11-29 by the M10 plot/route round 2 EXPORT workstream; implemented as recommended)
 - Magic behavior: `GrTCairoPlotSVG` passes the name to `cairo_svg_surface_create` and never checks the surface's status: when the file cannot be created (no such directory, no permission) Cairo's surface is in an error state, nothing is written and nothing is reported; the command succeeds.
 - Evidence: graphics/grTCairo1.c:384-401
 - Options: replicate (silent in both modes) | compat (ON silent as Magic; OFF `PLOT-CMD-004` `Couldn't write SVG file "<file>".`, as the other plot formats report)
 - Recommendation: compat (standing rule for behaviours no row covers). Branch point: `plot/cmd/svg_case.cpp` `run_plot_svg`. A write or rename failure after the file is created is `PLOT-IO-001` in both modes (Q-MISC-53).
+- Resolution: compat — with `magic-compat` ON `plot svg` to a file that cannot be created writes nothing and reports nothing, as Magic's unchecked Cairo surface; with it OFF it reports `PLOT-CMD-004` `Couldn't write SVG file "<file>".` (branch point `plot/cmd/svg_case.cpp` `run_plot_svg`). A write or rename failure after the file is created is `PLOT-IO-001` in both modes (Q-MISC-53). Approved 2026-11-30.
 
 ### Q-MISC-114: MISC-PLOT-12 compares windows of different sizes
 - Kind: platform
-- Status: pending user decision (raised 2026-11-29 by the M10 plot/route round 2 EXPORT workstream)
+- Status: approved 2026-11-30 (user decision, recommended option) (raised 2026-11-29 by the M10 plot/route round 2 EXPORT workstream)
 - Magic behavior: the captured MISC-PLOT-12 `v.svg` is 815 × 718 (the layout window's Tk drawing area under Xvfb); the case only waits for the window to be visible and does not set its geometry, although design D4 and Q-MISC-52's resolution assume both windows at 512 × 484. Hefesto's headless window has the 512 × 484 frame (`view::kNullScreen`) with its border, caption and scroll bars, so its screen area, which `plot svg` writes as Magic's `w_screenArea` width, is 497 × 469 (`windowpositions` reports `11 11 507 479`; the `-d XR` start-up turns the chrome off only for later windows). The `svg_shape` comparison therefore fails on both numbers.
 - Evidence: tests/golden/MISC/cases/MISC-PLOT-12/expected/v.svg; graphics/grTCairo1.c:380-381; src/core/src/view/window.cpp `inner_area`
 - Options: (a) re-author MISC-PLOT-12 (GOLDEN) so that Magic's layout window is resized to a 512 × 484 drawing area before `plot svg` (Tk `wm geometry` of the layout toplevel, checked with `winfo`) and make Hefesto's first window follow the `-d XR` chrome defaults (VIEWER), so both are 512 × 484 | (b) re-author the case so that both tools print the window's screen area (`windowpositions`) and compare `width`/`height` against it (comparator change) | (c) keep MISC-PLOT-12 as a documented deviation on the two numbers
 - Recommendation: (a); until then the case stays deferred in `deviations.toml`. `plot svg` itself writes the window's screen area in both modes (497 × 469 headless, 512 × 484 for a host-managed 512 × 484 window).
+- Resolution: platform, option (a) — MISC-PLOT-12 is re-authored (GOLDEN) so that Magic's layout window is resized to a 512 × 484 drawing area before `plot svg`, and Hefesto's first `-d XR` window follows the chrome defaults (VIEWER), so both windows are 512 × 484; the re-authoring is a later-round task (`openspec/changes/m10-plot-route/tasks.md`) and the case stays deferred in `deviations.toml` until then. `plot svg` writes the window's screen area in both modes. Approved 2026-11-30.
 
 ## view-3d
 

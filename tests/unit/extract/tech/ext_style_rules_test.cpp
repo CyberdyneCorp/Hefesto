@@ -2,7 +2,7 @@
 // Copyright 2026 The Hefesto Authors
 //
 // extract-tech-section, the rules load_styles() parses into ExtStyle
-// (openspec/changes/m7-extraction tasks.md 4.2-4.5): resistance classes,
+// (openspec/changes/archive/2026-11-30-m7-extraction tasks.md 4.2-4.5): resistance classes,
 // contact residues, devices and ExtGetDevInfo, substrate, antenna keywords,
 // non-electrical types, scale keywords, connectivity and capacitance rules.
 // Owner: EXTTECH.

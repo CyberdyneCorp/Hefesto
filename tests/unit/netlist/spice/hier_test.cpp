@@ -2,7 +2,7 @@
 // Copyright 2026 The Hefesto Authors
 //
 // `ext2spice hierarchy on` (capability netlist-spice-hierarchy;
-// openspec/changes/m7-extraction tasks.md 11.6): each run reads the inputs
+// openspec/changes/archive/2026-11-30-m7-extraction tasks.md 11.6): each run reads the inputs
 // of a NETLIST golden case from the session's in-memory file system, with
 // the case's nltest technology loaded, and is pinned to the netlist Magic
 // wrote (expected/collected). The magic-compat OFF behaviours of

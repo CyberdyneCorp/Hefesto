@@ -145,7 +145,7 @@ The desktop installs the same host services as `hefesto-cli` (`src/platform_posi
 
 ### `hefesto-extcheck` (M7)
 
-`hefesto-extcheck [-R] [-C] [-r rthresh] [-c cthresh] [-v] [-p searchpath] [-s sym=value] [-S symfile] [-t trimchars] [-T techname] rootfile` is Magic's standalone `extcheck` (capability `netlist-extcheck`; `openspec/changes/m7-extraction` design D15, Open Question 6 (a)): it reads the `.ext` tree of `<root>` without a technology, flattens it and prints the node, device, capacitor and resistor counts and the global-name reports, as Magic's program does. A missing argument or a bad flag prints the usage text and exits with status 1. It is a thin `main()` over `netlist::extcheck::run` (`src/cli/extcheck/`), built on desktop hosts only (Linux and macOS, like `hefesto-cli`):
+`hefesto-extcheck [-R] [-C] [-r rthresh] [-c cthresh] [-v] [-p searchpath] [-s sym=value] [-S symfile] [-t trimchars] [-T techname] rootfile` is Magic's standalone `extcheck` (capability `netlist-extcheck`; `openspec/changes/archive/2026-11-30-m7-extraction` design D15, Open Question 6 (a)): it reads the `.ext` tree of `<root>` without a technology, flattens it and prints the node, device, capacitor and resistor counts and the global-name reports, as Magic's program does. A missing argument or a bad flag prints the usage text and exits with status 1. It is a thin `main()` over `netlist::extcheck::run` (`src/cli/extcheck/`), built on desktop hosts only (Linux and macOS, like `hefesto-cli`):
 
 ```sh
 cmake --build --preset macos-debug --target hefesto-extcheck
@@ -241,7 +241,7 @@ python3 scripts/fetch_pdk.py --print-digest sky130-gds
 
 ### Standard-cell inputs of the extraction cases (M7)
 
-The M7 PDK golden cases (`EXTRACT-PDK-<lib>`, `NETLIST-PDK-<lib>`; design D21 and Open Question 4 (a) of `openspec/changes/m7-extraction`) extract every cell of one standard-cell library per PDK. They need no new data set:
+The M7 PDK golden cases (`EXTRACT-PDK-<lib>`, `NETLIST-PDK-<lib>`; design D21 and Open Question 4 (a) of `openspec/changes/archive/2026-11-30-m7-extraction`) extract every cell of one standard-cell library per PDK. They need no new data set:
 
 | Library | Read from | Set | Cells | Default extract style | Tech format |
 |---|---|---|---|---|---|

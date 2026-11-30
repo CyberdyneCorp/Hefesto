@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 The Hefesto Authors
 //
-// Helpers for the extract/node tests (openspec/changes/m7-extraction
+// Helpers for the extract/node tests (openspec/changes/archive/2026-11-30-m7-extraction
 // tasks.md 5.1-5.4): the EXTRACT golden cases' technology and layout
 // (tests/golden/EXTRACT/cases/EX-*/input), a flat extraction of one cell
 // through the node pass, label attachment and the node records, and the

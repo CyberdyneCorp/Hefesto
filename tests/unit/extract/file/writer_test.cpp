@@ -2,7 +2,7 @@
 // Copyright 2026 The Hefesto Authors
 //
 // ExtWriter and format_value (capability extract-file-format;
-// openspec/changes/m7-extraction tasks.md 5.5). Every file emitted here is
+// openspec/changes/archive/2026-11-30-m7-extraction tasks.md 5.5). Every file emitted here is
 // read back by extflat's reader with no message. Owner: EXTNODE.
 
 #include <catch2/catch_test_macros.hpp>
