@@ -40,7 +40,7 @@ std::vector<std::string> document_references(const schem::Document& document) {
   std::vector<std::string> out;
   std::set<std::string, std::less<>> seen;
   for (const schem::InstanceRecord& instance : document.instances) {
-    // Looked up as the netlister does (Q-SCHEM-73 prepared; as written today).
+    // Looked up as the netlister does (Q-SCHEM-73 (a), approved 2026-11-29: instance tokens substituted).
     std::string reference = schem::instance_lookup_reference(instance);
     if (seen.insert(reference).second) out.push_back(std::move(reference));
   }

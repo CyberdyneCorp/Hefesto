@@ -9,6 +9,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <filesystem>
 #include <string>
 
 #include "../sim/sim_support.hpp"
@@ -77,14 +78,37 @@ TEST_CASE("export svg -selection draws only the selected objects", kTable) {
   CHECK(count(svg, "<text ") == 3);  // R2's three symbol texts
 }
 
-TEST_CASE("export pdf and png answer CORE-NOTIMPL-007; bad arguments are usage errors", kTable) {
+// SR9-9 (approved 2026-11-29): export pdf|png is deferred past M8 and
+// answers CORE-NOTIMPL-007 naming "after M8", in both modes; nothing is
+// written.
+TEST_CASE("PDF and PNG export deferred past M8", kTable) {
+  for (const bool compat : {true, false}) {
+    CAPTURE(compat);
+    SchemSession s;
+    s.project().compat.xschem_compat = compat;
+    open_divider(s);
+    for (const std::string format : {"pdf", "png"}) {
+      const auto result = s.schematic({"export", format, s.folder().str("x.out")});
+      CHECK_FALSE(result.ok());
+      CHECK(result.diagnostics.back().code == "CORE-NOTIMPL-007");
+      CHECK(SchemSession::message(result) == "not implemented yet: schematic export " + format + " (after M8)");
+      CHECK_FALSE(std::filesystem::exists(s.folder().path() / "x.out"));
+    }
+    // "whatever the other arguments" (review of PR #150): the scenario's
+    // `-selection`, a missing file and an extra word fail the same way.
+    const std::string png = "not implemented yet: schematic export png (after M8)";
+    const std::string pdf = "not implemented yet: schematic export pdf (after M8)";
+    const auto selection = s.schematic({"export", "png", s.folder().str("out.png"), "-selection"});
+    CHECK(selection.diagnostics.back().code == "CORE-NOTIMPL-007");
+    CHECK(SchemSession::message(selection) == png);
+    CHECK_FALSE(std::filesystem::exists(s.folder().path() / "out.png"));
+    CHECK(SchemSession::message(s.schematic({"export", "pdf"})) == pdf);
+    CHECK(SchemSession::message(s.schematic({"export", "pdf", "a.pdf", "extra"})) == pdf);
+    CHECK(SchemSession::message(s.schematic({"export", "-selection", "png"})) == png);
+    CHECK_FALSE(s.schem().documents.back().document.modified);
+  }
   SchemSession s;
   open_divider(s);
-  for (const auto* format : {"pdf", "png"}) {
-    const auto result = s.schematic({"export", format, s.folder().str("x.out")});
-    CHECK_FALSE(result.ok());
-    CHECK(result.diagnostics.back().code == "CORE-NOTIMPL-007");
-  }
   CHECK(SchemSession::message(s.schematic({"export", "svg"})) ==
         "Usage: schematic export svg|pdf|png <file> [-selection]");
   CHECK(SchemSession::message(s.schematic({"export", "gif", "x.gif"})).rfind("schematic: unknown option", 0) == 0);

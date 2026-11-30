@@ -328,6 +328,19 @@ release notices.
   skip empty lines and stop at 1,000 per run; `xschem search` selects and
   highlights through `schematic select` (new `select box`) and `schematic
   hilight` (new `hilight wire`).
+- **Schematic generators, commands and tab (M8 round 10).** Generator
+  references substitute the instance's `@` tokens before the lookup, so
+  one generator gives a symbol per distinct argument (Q-SCHEM-73, both
+  modes); `xschem select instance <id>` takes an index like `getprop`
+  (`clear` and `fast` work, the result is 1 or 0); new `schematic deck
+  [<file>]` and `schematic vector <net> [-path <path>]` (a `-path` is
+  walked through the instances, so ports resolve without descending);
+  `schematic export pdf|png` report "after M8" whatever the other
+  arguments (deferred, svg stays). Schematic tab: rotated
+  texts drawn, wires picked by click, library rows placed by drag, ascend
+  and breadcrumb clicks, the properties panel follows the sole selection.
+- M8 round 10 decisions: Q-SCHEM-73..78 approved 2026-11-29; 79 records SR9-2; SR9 items
+  accepted, export pdf|png deferred past M8.
 
 ### Changed
 

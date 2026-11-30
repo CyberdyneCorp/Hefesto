@@ -161,6 +161,8 @@ cmd::CommandResult option_getprop(cmd::CommandContext&, Session&, std::span<cons
 cmd::CommandResult option_instances(cmd::CommandContext&, Session&, std::span<const std::string>);
 cmd::CommandResult option_netlist(cmd::CommandContext&, Session&, std::span<const std::string>);
 cmd::CommandResult option_check(cmd::CommandContext&, Session&, std::span<const std::string>);
+cmd::CommandResult option_deck(cmd::CommandContext&, Session&, std::span<const std::string>);
+cmd::CommandResult option_vector(cmd::CommandContext&, Session&, std::span<const std::string>);
 
 /// The value of `getprop` for one property string: the whole string without
 /// a key, else the decoded value of `key` (empty when absent).

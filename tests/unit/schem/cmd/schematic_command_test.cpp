@@ -156,7 +156,7 @@ TEST_CASE("the option table holds every option of the Subcommand table", kTable)
       "order",     "clipboard", "paste",   "merge",    "getprop", "setprop",        "replace",
       "instances", "nets",      "net",     "descend",
       "ascend",    "hierarchy", "hilight", "undo",     "redo",    "netlist",        "check",   "symbol",
-      "simulate",  "annotate",  "probe",   "export",   "pdk",     "help"};
+      "simulate",  "deck",      "vector",  "annotate", "probe",   "export",         "pdk",     "help"};
   CHECK(names == expected);
 }
 
@@ -326,7 +326,10 @@ TEST_CASE("netlist options are checked before the run", kTable) {
 }
 
 // Scenario "Simulator options before M9" (paragraph "Options that need the
-// simulator"): the message names M9; nothing changes; both modes.
+// simulator"; Q-SCHEM-77 (a), approved 2026-11-29): until the M8 exit the
+// options and the xschem result subcommands keep CORE-NOTIMPL-007 with a
+// message naming M9 (CORE-NOTIMPL-009 only after the exit); nothing
+// changes; both modes.
 TEST_CASE("Simulator options before M9", kTable) {
   for (const bool compat : {true, false}) {
     CAPTURE(compat);
@@ -344,6 +347,9 @@ TEST_CASE("Simulator options before M9", kTable) {
     const auto caught = s.tcl("list [catch {xschem simulate} msg] $msg");
     REQUIRE(caught.ok());
     CHECK(caught.value.to_string() == "1 {not implemented yet: xschem simulation results (M9)}");
+    const auto raw = s.tcl("list [catch {xschem raw_read out.raw} msg] $msg");
+    REQUIRE(raw.ok());
+    CHECK(raw.value.to_string() == "1 {not implemented yet: xschem simulation results (M9)}");
     CHECK_FALSE(s.schem().documents.back().document.modified);
   }
 }

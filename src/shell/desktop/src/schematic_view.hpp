@@ -16,11 +16,16 @@
 //   schematic palette of the redrawn board (M8 round 9);
 // - a Raven viewport under the painted canvas takes the input
 //   (schematic_input.hpp): wheel, pinch and drag pan and zoom, a click
-//   selects, and with the key focus (a click focuses it) keys run the
+//   selects the wire or instance under the pointer, and with the key focus (a click focuses it) keys run the
 //   `schematic` bindings, which live in the editor's macro table
 //   `schematic` (the core's `macro schematic ...` edits them); Copy and
 //   Paste link the schematic clipboard with the system clipboard
 //   (schematic_clipboard.hpp);
+// - texts are drawn with their rotation and flip (scene_text_lines: readable,
+//   upright glyphs; M8 round 10);
+// - a symbol is placed by a click on its library row (at the view's centre)
+//   or by dragging the row onto the canvas (where it is dropped), both
+//   through `schematic place`;
 // - the symbol library browser, the properties panel, the netlist action
 //   with the M4/M5 Interrupt card and the messages panel show the view
 //   models of schematic_library.hpp and schematic_panels.hpp; the
@@ -45,6 +50,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -94,18 +100,14 @@ class SchematicView final : public cmd::CommandObserver {
   /// netlist run and whether its Interrupt card was drawn, and where the
   /// canvas and the property rows are (window units, for scripted clicks):
   /// "properties R1 2 rows name=R1 value=1k, highlights 1 nets 1 instances,
-  /// zoom 0.82 user view, netlist done, card seen, canvas at 252,76, rows at 1032,108".
+  /// zoom 0.82 user view, netlist done, card seen, ..., commands 4 last select,
+  /// library at 0,140, canvas at 252,76, rows at 1032,108".
   [[nodiscard]] std::string state_line() const;
 
   /// cmd::CommandObserver: the results of `schematic` commands.
   void on_command(const cmd::Invocation& invocation, const cmd::CommandResult& result) override;
 
  private:
-  struct CrumbSpan {
-    float x0 = 0.0F;
-    float x1 = 0.0F;
-  };
-
   void build_library();
   void build_centre();
   void build_properties();
@@ -132,15 +134,19 @@ class SchematicView final : public cmd::CommandObserver {
   void install_paste_hook();
   void tick_netlist();
   void place(std::size_t row);
+  [[nodiscard]] std::optional<ui::Painted::DragData> drag_symbol(float window_y) const;
+  bool drop_symbol(ui::DropZone::Phase phase, float x, float y, std::string_view type, std::string_view data);
   void edit_property(std::size_t row);
   void commit_field();
   void follow_selection(const cmd::Invocation& invocation, const cmd::CommandResult& result);
   [[nodiscard]] std::optional<std::size_t> instance_index(const std::string& name) const;
   void click_crumb(float x);
+  [[nodiscard]] std::optional<std::string> wire_midpoint(std::size_t index) const;
   void click_netlist_bar(float x);
 
   void paint_canvas(ui::Painter& p, float w, float h, const ThemeTokens& t);
   void paint_items(ui::Painter& p, const ThemeTokens& t) const;
+  void paint_text(ui::Painter& p, const ThemeTokens& t, const SceneText& text) const;
   void paint_grid(ui::Painter& p, float w, float h, const ThemeTokens& t) const;
   void paint_selection(ui::Painter& p) const;
   [[nodiscard]] float segment_width(const SceneSegment& s) const;
@@ -172,6 +178,7 @@ class SchematicView final : public cmd::CommandObserver {
   std::unique_ptr<ui::Painted> crumbs_;
   ui::Overlay stage_ = ui::Overlay::create();
   std::unique_ptr<ui::Viewport> input_viewport_;
+  std::unique_ptr<ui::DropZone> canvas_drop_;  // drag-to-place from the library rows
   std::unique_ptr<ui::Painted> canvas_;
   std::unique_ptr<ui::Painted> netlist_bar_;
   std::unique_ptr<ui::Painted> messages_view_;
@@ -220,6 +227,8 @@ class SchematicView final : public cmd::CommandObserver {
   bool session_stale_ = true;  // a command ran: read the highlights, path and properties again
   bool refreshing_ = false;
   bool card_seen_ = false;  // the netlist bar drew the Interrupt card (state_line)
+  std::size_t commands_seen_ = 0;  // `schematic` commands run (not the view's reads), for state_line
+  std::string last_option_;        // the option of the last of them ("place", "redo")
   std::function<void()> netlist_changed_;
 };
 

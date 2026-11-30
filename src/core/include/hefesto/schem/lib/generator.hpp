@@ -35,14 +35,13 @@ inline constexpr std::string_view kExternalGeneratorMessage =
 
 /// A generator reference split at `(`, `)`, `,` and spaces (empty pieces
 /// dropped): the first piece is the program, the others its arguments.
-/// Q-SCHEM-73 (PROPOSED 2026-11-28, awaiting the user; recommendation (a),
-/// both modes of `xschem-compat`): whether an instance's `@` tokens are
-/// substituted into its generator reference before the lookup (then split as
-/// Q-SCHEM-54 says, cached per substituted reference, saved as written).
-/// false keeps approved Q-SCHEM-54 (no substitution). Approving (a) is this
-/// line set to true, plus the spec text; the netlister reads it through
+/// Q-SCHEM-73 (option (a), approved by the user 2026-11-29, both modes of
+/// `xschem-compat`): an instance's `@` tokens are substituted into its
+/// generator reference before the lookup (then split as Q-SCHEM-54 says,
+/// cached per substituted reference, saved as written). A reference resolved
+/// with no instance is used as given. The netlister reads it through
 /// NetlistEnvironment::substitute_generator_tokens.
-inline constexpr bool kSubstituteGeneratorTokens = false;
+inline constexpr bool kSubstituteGeneratorTokens = true;
 
 struct GeneratorCall {
   std::string program;

@@ -7,8 +7,13 @@
 // canvas (CanvasController): the wheel and a pinch zoom about the pointer,
 // a trackpad scroll pans, an Option-drag or a middle-button drag pans; they
 // change only the view (SchematicViewport: no command, no undo step). A
-// left click selects the instance under the pointer with `schematic select
-// instance <name>`. With the key focus on the canvas, a key runs its
+// left click selects the wire within kWirePickPx of the pointer with
+// `schematic select wire <index>` (M8 round 10), else the instance under
+// the pointer with `schematic select instance <name>`; as schematic-editing
+// "Selection" asks, a plain click first clears the selection (`schematic
+// select clear`, also for a click on empty space), Shift adds to it and
+// Ctrl removes the object from it (`-remove`) (M8 round 10: every click
+// added to the selection and a click on empty space cleared nothing). With the key focus on the canvas, a key runs its
 // binding of the `schematic` macro table (SchematicKeyMap: xschem-style
 // defaults, rebindable): a command line, or an editor action, which this
 // controller turns into a line (descend the selected instance), a command
@@ -26,6 +31,7 @@
 
 #pragma once
 
+#include <cstddef>
 #include <optional>
 #include <string>
 
@@ -39,6 +45,7 @@ namespace hefesto::shell {
 struct SchematicInputResult {
   bool consumed = false;
   bool repaint = false;  // the view changed (pan, zoom)
+  std::string pre_line;  // run before `line`: `schematic select clear` for a plain click on an object
   std::string line;      // a command line to run (logged, replayable)
   std::string prompt;    // a command to put in the command bar ("schematic wire ")
   std::string action;    // "properties" or "place": shown by the view
@@ -49,6 +56,9 @@ struct SchematicInputResult {
 
 class SchematicCanvasInput {
  public:
+  /// A click this close to a wire, in canvas pixels, picks the wire.
+  static constexpr double kWirePickPx = 4.0;
+
   /// `macos`: Command and Option are Meta for the bindings.
   explicit SchematicCanvasInput(bool macos) noexcept : macos_(macos) {}
 
@@ -71,8 +81,18 @@ class SchematicCanvasInput {
   [[nodiscard]] schem::Point paste_point(const SchematicViewport& viewport) const;
   /// The instance last clicked (empty: none), the target of `e` and `q`.
   [[nodiscard]] const std::string& selected() const noexcept { return selected_; }
+  /// The wire last clicked (nullopt: none, or an instance was clicked
+  /// after it), the target of `q`.
+  [[nodiscard]] std::optional<std::size_t> selected_wire() const noexcept { return selected_wire_; }
 
  private:
+  struct Pick {
+    std::string kind;  // "wire", "instance", empty for nothing
+    std::string id;    // the wire's index or the instance's name
+    std::optional<std::size_t> wire;
+  };
+  static Pick pick_at(schem::Point at, const SchematicViewport& viewport, const SchematicScene& scene);
+  void forget(const Pick& pick);
   SchematicInputResult pointer_down(const CanvasInput& input, const SchematicViewport& viewport,
                                     const SchematicScene& scene);
   SchematicInputResult wheel(const CanvasInput& input, SchematicViewport& viewport);
@@ -87,6 +107,7 @@ class SchematicCanvasInput {
   bool running_ = false;
   std::optional<CanvasPoint> pointer_;  // where the pointer last was over the canvas
   std::string selected_;
+  std::optional<std::size_t> selected_wire_;
 };
 
 }  // namespace hefesto::shell

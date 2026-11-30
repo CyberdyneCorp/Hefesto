@@ -19,11 +19,16 @@
 
 #include <algorithm>
 #include <array>
+#include <deque>
+#include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 #include "hefesto/editor/editor_state.hpp"
 #include "hefesto/schem/edit/hier_path.hpp"
+#include "hefesto/schem/edit/operations.hpp"
 #include "hefesto/schem/file/properties.hpp"
 #include "hefesto/schem/file/save.hpp"
 #include "hefesto/schem/lib/reference.hpp"
@@ -158,22 +163,37 @@ OpenDocument* find_by_path(Session& session, const platform::Path& path) {
   return nullptr;
 }
 
+OpenDocument* find_document_by_id(Session& session, DocumentId id) {
+  for (OpenDocument& open : session.documents) {
+    if (open.id == id) return &open;
+  }
+  return nullptr;
+}
+
 void activate(Session& session, DocumentId id) {
   auto it = std::find_if(session.documents.begin(), session.documents.end(),
                          [id](const OpenDocument& open) { return open.id == id; });
   if (it != session.documents.end()) std::rotate(it, it + 1, session.documents.end());
 }
 
+// The schematic `file` read as `descend` reads it.
+diag::Outcome<Document> read_child(EditContext& ec, const platform::Path& file) {
+  ReadOptions options;
+  options.xschem_compat = ec.ctx().project().compat.xschem_compat;
+  options.warnings = &ec.ctx().sink();
+  options.symbol_file_exists =
+      symbol_file_finder(file.parent_path(), ec.session().search_path, ec.ctx().services().files);
+  auto loaded = load_document(ec.ctx().services().files, file, options);
+  if (!loaded) return diag::make(kNoSchematic, "schematic: cannot open " + file.generic_string());
+  return std::move(loaded).value();
+}
+
 // The open document of `file`, loaded when it is not open yet.
 diag::Outcome<DocumentId> open_child(EditContext& ec, const platform::Path& file) {
   Session& session = ec.session();
   if (OpenDocument* open = find_by_path(session, file)) return open->id;
-  ReadOptions options;
-  options.xschem_compat = ec.ctx().project().compat.xschem_compat;
-  options.warnings = &ec.ctx().sink();
-  options.symbol_file_exists = symbol_file_finder(file.parent_path(), session.search_path, ec.ctx().services().files);
-  auto loaded = load_document(ec.ctx().services().files, file, options);
-  if (!loaded) return diag::make(kNoSchematic, "schematic: cannot open " + file.generic_string());
+  auto loaded = read_child(ec, file);
+  if (!loaded) return loaded.error();
   const DocumentId id = session.next_id++;
   session.documents.push_back(OpenDocument{id, std::move(loaded).value()});
   return id;
@@ -292,6 +312,49 @@ cmd::CommandResult history_body(EditContext& ec, std::span<const std::string> ar
   return cmd::CommandResult::success(static_cast<std::int64_t>(done));
 }
 
+// The instance of `doc` that `element` names: by its name as written, or
+// as one element of its expanded (vector) name.
+const InstanceRecord* instance_of_element(Session& session, const Document& doc, const std::string& element) {
+  for (const InstanceRecord& record : doc.instances) {
+    const std::string name = get_token(record.props, "name").value_or(std::string{});
+    if (name == element) return &record;
+    const std::vector<std::string> bits = expand_bus(name, &session.bus_budget);
+    if (bits.size() > 1 && std::find(bits.begin(), bits.end(), element) != bits.end()) return &record;
+  }
+  return nullptr;
+}
+
+// The document a walk starts from: the parent of the first descent when
+// the descents lead to the active document, else the active document.
+OpenDocument* walk_top(Session& session) {
+  OpenDocument* active = active_document(session);
+  if (active == nullptr) return nullptr;
+  const std::span<const HierFrame> stack = frames(session, active->id);
+  if (stack.empty()) return active;
+  OpenDocument* top = find_document_by_id(session, stack.front().parent);
+  return top != nullptr ? top : active;
+}
+
+// One step of walk_hierarchy_path(): the level below `at` along `element`,
+// its child document found open or read into `loaded`.
+std::optional<std::pair<PathLevel, OpenDocument*>> walk_step(cmd::CommandContext& ctx, Session& session,
+                                                             OpenDocument& at, const std::string& element,
+                                                             std::deque<OpenDocument>& loaded) {
+  const InstanceRecord* record = instance_of_element(session, at.document, element);
+  if (record == nullptr) return std::nullopt;
+  EditContext ec(ctx, session, at);
+  const auto target = descend_target(ec, *record, false);
+  if (!target) return std::nullopt;
+  OpenDocument* child = find_by_path(session, target.value());
+  if (child == nullptr) {
+    auto read = read_child(ec, target.value());
+    if (!read) return std::nullopt;
+    child = &loaded.emplace_back(OpenDocument{0, std::move(read).value()});
+  }
+  PathLevel level{&at.document, &child->document, get_token(record->props, "name").value_or(element)};
+  return std::pair{std::move(level), child};
+}
+
 }  // namespace
 
 HierPath hierarchy_path(Session& session) {
@@ -320,3 +383,24 @@ cmd::CommandResult op_redo(cmd::CommandContext& ctx, const cmd::Invocation& inv)
 }
 
 }  // namespace hefesto::schem::editimpl
+
+namespace hefesto::schem {
+
+std::vector<PathLevel> walk_hierarchy_path(cmd::CommandContext& ctx, const HierPath& path,
+                                           std::deque<OpenDocument>& loaded) {
+  using namespace editimpl;
+  if (ctx.editor() == nullptr || path.elements.size() > kMaxHierarchyDepth) return {};
+  Session& session = ctx.editor()->schem;
+  OpenDocument* at = walk_top(session);
+  std::vector<PathLevel> levels;
+  for (const std::string& element : path.elements) {
+    if (at == nullptr) return {};
+    auto step = walk_step(ctx, session, *at, element, loaded);
+    if (!step) return {};
+    levels.push_back(std::move(step->first));
+    at = step->second;
+  }
+  return levels;
+}
+
+}  // namespace hefesto::schem
