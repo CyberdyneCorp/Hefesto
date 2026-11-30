@@ -418,39 +418,39 @@ Magic reference: `RTimothyEdwards/magic` @ `fc5daa9e`.
 
 ### Q-MISC-105: `plot pnm` with no plot section ends Magic with SIGSEGV
 - Kind: bug
-- Status: proposed 2026-11-29 (raised by the M10 plot/route round 2 PNM workstream; implemented as the fix in both modes under X-2 tier 1, pending user confirmation)
+- Status: pending user confirmation (raised 2026-11-29 by the M10 plot/route round 2 PNM workstream; undefined behaviour, fixed in both modes under X-2 tier 1)
 - Magic behavior: with a technology that has no `plot` section, `PlotPNM` prints "Warning:  No plot section in techfile, using defaults.", runs `PlotPNMTechInit` and `PlotPNMTechFinal` and continues; the MISC-PLOT-11 capture (Magic 8.3.694 @ fc5daa9e, `-dnull`) ended in SIGSEGV, exit status 139, and its buffered console output was lost.
 - Evidence: plot/plotPNM.c:614-619, :1083-1110, :1300-1334; tests/golden/MISC/cases/MISC-PLOT-11/expected/exit.txt
 - Options: replicate (not possible: a crash) | fix (print the warning and plot with the `default` colours of the 7bit display class)
 - Recommendation: fix in both modes (X-2 tier 1): the warning (`PLOT-PNM-001`) and the image with the colours a `style pnm` with only `default` gives. MISC-PLOT-11 becomes a documented deviation (exit status, the lost stdout, the written `x.pnm`).
-- Resolution: proposed — fix in both modes as recommended; implemented in `plot/pnm/pnm.cpp` (`write_pnm`, no-section path), regression test "regression: plot pnm with no plot section warns and plots the default colours" (`tests/unit/plot/pnm/pnm_test.cpp`, both modes).
+- Note: implemented as recommended in `plot/pnm/pnm.cpp` (`write_pnm`, no-section path), regression test "regression: plot pnm with no plot section warns and plots the default colours" (`tests/unit/plot/pnm/pnm_test.cpp`, both modes).
 
 ### Q-MISC-106: PNM antialiasing reads outside the strip
 - Kind: bug
-- Status: proposed 2026-11-29 (raised by the M10 plot/route round 2 PNM workstream; implemented as the fix in both modes under X-2 tier 1, pending user confirmation)
+- Status: pending user confirmation (raised 2026-11-29 by the M10 plot/route round 2 PNM workstream; undefined behaviour, fixed in both modes under X-2 tier 1)
 - Magic behavior: `pnmRenderRegion` reads `rtile + (x + dx) + (y + dy) * ds_xsize` with no lower bound: near the bottom and left edges of a strip, and in a strip whose downsampled height is 0 (very small `pnmmaxmem`), the kernel reads before or after the `rtile` buffer (undefined behaviour). Reads past the end of a row inside the buffer wrap to the next row.
 - Evidence: plot/plotPNM.c:213-260, :729-733
 - Options: replicate (not possible: undefined) | fix (a read outside the buffer gives the background colour)
 - Recommendation: fix in both modes: reads outside the buffer give the background; reads inside it, even across a row end, are Magic's, so every image Magic computes without undefined reads is unchanged.
-- Resolution: proposed — fix in both modes as recommended (`pnm_detail::Raster::at`).
+- Note: implemented as recommended (`pnm_detail::Raster::at`).
 
 ### Q-MISC-107: PNM interrupt is tested once per strip
 - Kind: quirk
-- Status: proposed 2026-11-29 (raised by the M10 plot/route round 2 PNM workstream; implemented per the standing rule, pending user confirmation)
+- Status: pending user confirmation (raised 2026-11-29 by the M10 plot/route round 2 PNM workstream; implemented as the fix in both modes)
 - Magic behavior: `PlotPNM` tests `SigInterruptPending` once per strip, before painting it. A strip of a wide antialiasing kernel (large `scale_over_2` with little downsampling) can take minutes, during which an interrupt is not honoured.
 - Evidence: plot/plotPNM.c:842-870, :213-262
 - Options: replicate | fix (also test the cancel token before each output row)
 - Recommendation: fix in both modes: the cancel token is also tested before each output row; the message (" *** interrupted ***") and the atomic-file cleanup are those of the strip check. Output of an uninterrupted plot is unchanged.
-- Resolution: proposed — fix in both modes as recommended (`pnm_detail::render_strip`).
+- Note: implemented as recommended (`pnm_detail::render_strip`).
 
 ### Q-MISC-108: Magic's null display paints nothing in PNM plots from display styles
-- Kind: compat
-- Status: proposed 2026-11-29 (raised by the M10 plot/route round 2 PNM workstream from the MISC-PLOT captures; pending user decision)
+- Kind: platform
+- Status: pending user decision (raised 2026-11-29 by the M10 plot/route round 2 PNM workstream from the MISC-PLOT captures; implemented per the standing rule)
 - Magic behavior: the null display (`-dnull`, the golden captures) has `grBitPlaneMask` 0, and `GrLoadStyles` stores every display style's write mask as `mask & grBitPlaneMask`, so every style of the `7bit` class has write mask 0. `default` and `draw <type>` in `style pnm` take their write masks from those styles (`PlotPNMSetDefaults`, `PlotPNMTechLine`), so every such type has write mask 0 and `pnmTile` skips it: the image has the size of the paint box but only the background. Every PNM capture (MISC-PLOT-06..10, -14..16, -18, -19) is the background only. Only `draw <type> <style>` after a `dstyle` line takes a write mask from a file and paints. A Magic session with a graphics display paints the colours.
 - Evidence: graphics/grMain.c:219-220, graphics/grDStyle.c:243, plot/plotPNM.c:386-388, :1150-1165, :1261-1279; tests/golden/MISC/cases/MISC-PLOT-06/expected/out.pnm (all 255)
 - Options: replicate in both modes | compat (ON: the null display's write masks, so display-derived PNM styles paint nothing; OFF: the `7bit` class write masks, so they paint the blended colours) | fix in both modes (the `7bit` write masks)
 - Recommendation: compat (standing rule: ON copies the captured Magic, OFF the intended plot). The write masks are computed by the technology loader (PLOTTECH, `plot/tech/pnm_lines.cpp`), which knows the technology's `magic_compat`; `write_pnm` uses what it is given. Q-MISC-57 (pending) then decides only where the OFF colours come from.
-- Resolution: proposed — implemented as recommended (round 2 integration). The loader keeps, beside each type's write mask, the part that comes from a `dstyle` file (`PnmPaint::null_display_wmask`; `map` ORs it). `plot pnm` in a headless session (no display styles: Magic's null display) sets `PnmScene::null_display`; with magic-compat ON `write_pnm` then paints only `null_display_wmask`, so display-derived types paint nothing, as the captures; OFF, and in a session with a display, `wmask` paints the `7bit` colours. With it the writer reproduces the 12 MISC-PLOT PNM images byte for byte (`tests/unit/plot/pnm/golden_test.cpp`); one test per mode in `tests/unit/plot/pnm/pnm_test.cpp` ("headless magic-compat ON/OFF ...").
+- Note: implemented as recommended (round 2 integration). The loader keeps, beside each type's write mask, the part that comes from a `dstyle` file (`PnmPaint::null_display_wmask`; `map` ORs it). `plot pnm` in a headless session (no display styles: Magic's null display) sets `PnmScene::null_display`; with magic-compat ON `write_pnm` then paints only `null_display_wmask`, so display-derived types paint nothing, as the captures; OFF, and in a session with a display, `wmask` paints the `7bit` colours. With it the writer reproduces the 12 MISC-PLOT PNM images byte for byte (`tests/unit/plot/pnm/golden_test.cpp`); one test per mode in `tests/unit/plot/pnm/pnm_test.cpp` ("headless magic-compat ON/OFF ...").
 
 ### Q-MISC-110: Font-label text in the SVG view export is written unrotated
 - Kind: platform

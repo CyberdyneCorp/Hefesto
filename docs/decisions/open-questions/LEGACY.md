@@ -582,7 +582,7 @@ Each entry records a Magic behavior (at commit fc5daa9e) that looks accidental, 
 - Recommendation: fix in both modes: the engine keeps no state between calls (requirement "Maze router engine interface"). Implemented in `route/maze/start.cpp`.
 
 ### Q-LEGACY-114: Bounds increment below 1
-- Kind: resource limit
+- Kind: bug
 - Status: approved 2026-11-29 (standing rule)
 - Magic behavior: a style bounds increment of 0 (or a negative value other than AUTOMATIC) makes every blockage generation paint an empty area, so the extenders' coverage loop and the search never end.
 - Evidence: mzrouter/mzBlock.c:700-740, mzrouter/mzXtndRght.c:105-160
@@ -592,12 +592,12 @@ Each entry records a Magic behavior (at commit fc5daa9e) that looks accidental, 
 
 ### Q-LEGACY-120: `iroute` integer parameters that do not fit in an int
 - Kind: bug
-- Status: proposed 2026-11-29 (raised by the M10 plot/route round 2 IROUTE workstream; implemented as the fix in both modes, pending user confirmation)
+- Status: pending user confirmation (raised 2026-11-29 by the M10 plot/route round 2 IROUTE workstream; implemented as the fix in both modes)
 - Magic behavior: `SetNoisyInt`, `SetNoisyDI`, `irSetNoisyAutoInt`, `iroute verbosity` and `iroute wizard window` accept any `StrIsInt` word and convert it with `atoi`, which on glibc wraps a value outside the int range (`99999999999` becomes 1215752191) and is undefined by the C standard.
 - Evidence: utils/set.c:66-80, :170-185, irouter/irCommand.c:99-196, :690-705, :2148-2160
 - Options: replicate (glibc's wrap) | fix (refuse the value with the message of a bad value of that parameter)
 - Recommendation: fix in both modes: a value outside the int range is refused with that parameter's own error (`Noninteger value for integer parameter ("%.20s") ignored.`, `Bad value: ...`, `Bad argument: ...`) and the parameter keeps its value.
-- Resolution: proposed — fix in both modes as recommended (`route/iroute/text.cpp` `magic_int`); test "an integer that does not fit an int is refused" (`tests/unit/route/iroute/commands_test.cpp`).
+- Note: implemented as recommended (`route/iroute/text.cpp` `magic_int`); test "an integer that does not fit an int is refused" (`tests/unit/route/iroute/commands_test.cpp`).
 
 ### Q-LEGACY-97: Plowed subcells use a truncated "unset move" sentinel
 - Kind: bug

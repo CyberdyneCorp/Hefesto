@@ -727,7 +727,7 @@ Compatibility: native
 ### Requirement: Maze search safety and limits
 In both `magic-compat` settings the maze router SHALL NOT crash, hang or leave the editor in a changed state after a route:
 - **Undo (Q-LEGACY-38).** Undo recording is restored on every path out of start registration and of the route, including the start-points-on-both-sides-of-a-fence case, errors and cancellation.
-- **Search memory (Q-LEGACY-48).** When the memory of path records, hash entries and blockage planes of one route exceeds the setting `router.max-search-memory` (default 1 GiB on desktop, 256 MiB on iPadOS), the search ends as an interrupt does ("Search Interrupted!" and "Using best path found prior to interrupt." with a complete path, otherwise "Route Interrupted!") and the limit is reported.
+- **Search memory (Q-LEGACY-48).** When the memory of path records, hash entries and blockage planes of one route exceeds the setting `router.max-search-memory` (default 1 GiB on desktop, 256 MiB on iPadOS), the search ends as an interrupt does ("Search Interrupted!" and "Using best path found prior to interrupt." with a complete path, otherwise "Route Interrupted!") and the limit is reported. The memory is checked after the estimate plane is built, after each lazy blockage generation and before each bloom, so the planes built before the first bloom are bounded too; a request that sets no limit gets the desktop default (a limit of 0, no limit, must be asked for explicitly).
 - **Arithmetic (Q-LEGACY-90).** Cost, estimate and adjusted-cost arithmetic saturates instead of overflowing.
 - **Destination contact walks (Q-LEGACY-111).** Building the contact walks of a destination larger than an active contact paints the walks; Magic dereferences a null pointer there (exit 139 with endpoint expansion on).
 - **Connected-tile marks (Q-LEGACY-113).** The marks of connected start and destination tiles live in one route call; a later route sees the layout as the first did.
@@ -747,6 +747,11 @@ Compatibility: native
 - **GIVEN** `router.max-search-memory` set to 1 MiB and a route over a large congested area
 - **WHEN** the route runs
 - **THEN** the search ends with "Search Interrupted!" or "Route Interrupted!" and a message naming the limit, and the editor stays responsive
+
+#### Scenario: Memory limit reached before the search
+- **GIVEN** a search-memory limit smaller than the blockage and estimate planes a route builds before its first bloom
+- **WHEN** the route runs, in either `magic-compat` setting
+- **THEN** the route ends as interrupted with the memory-limit reason before any bloom, and the limit is reported once
 
 #### Scenario: Destination contact walks do not crash
 - **GIVEN** endpoint expansion on and a destination label on part of a larger metal1 area that an active contact fits over (LEG-MZ-15)

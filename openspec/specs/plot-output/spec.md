@@ -423,7 +423,7 @@ In both `magic-compat` settings plotting SHALL NOT crash, hang or write a partia
 - **Zero-area PostScript plot (Q-MISC-48).** When the plotted area has zero width or height, `plot postscript` reports "Nothing to plot: the plotted area has zero width or height." and writes no file.
 - **PNM memory arithmetic (Q-MISC-49).** Memory sizes are computed in 64-bit integers; every strip advances by at least one output row; the forced downsampling stops at a factor of 2^15, and an image that still does not fit in `pnmmaxmem` is reported and not written. The image is at most 65 535 pixels on each side; a larger width is reported and nothing is written.
 - **Malformed style lines (Q-MISC-50).** A `map` line with no type and a `style postscript` line with a non-integer index, colour component or colour field are reported at technology load and ignored. A layer style naming an undefined colour or pattern is reported once per plot and skipped.
-- **Complete files (Q-MISC-53).** Each output is written to a temporary file in the target directory, created exclusively, synced to storage and renamed onto the target name only when complete; a target that is a symbolic link is written through the link, as Magic's `fopen` does. An interrupted plot prints Magic's interrupt message, and a failed write reports the error; in both cases the temporary file is removed and an existing file of the target name is unchanged.
+- **Complete files (Q-MISC-53).** Each output is written to a temporary file in the target directory, created exclusively, synced to storage and renamed onto the target name only when complete (a file system that does not support the sync is not an error; any other sync error, such as a full disk or quota, fails the plot); a target that is a symbolic link is written through the link, as Magic's `fopen` does. An interrupted plot prints Magic's interrupt message, and a failed write reports the error; in both cases the temporary file is removed and an existing file of the target name is unchanged.
 - **No `plot` section.** A PostScript plot in a technology without a `plot` section writes the header, the prologue and the page with no paint styles, using the default fonts (Magic exits with a segmentation fault there, MISC-PLOT-11).
 - **Cross-platform identity (Q-MISC-54).** PostScript and PNM output for the same inputs are byte-identical on Linux x86_64, Linux aarch64 and macOS arm64; the PNM antialiasing kernel is a fixed table, not computed from the platform's math library.
 
@@ -460,6 +460,11 @@ Compatibility: native
 - **GIVEN** a file `out.pnm` from an earlier plot
 - **WHEN** a new `plot pnm out 4000` is interrupted
 - **THEN** " *** interrupted ***" is printed and `out.pnm` is byte-identical to the earlier file, with no temporary file left in the directory
+
+#### Scenario: Sync failure keeps the old file
+- **GIVEN** a file `out.ps` from an earlier plot
+- **WHEN** a new `plot postscript out.ps` is written but syncing it to storage fails with a full disk or quota error
+- **THEN** the plot fails with the error, `out.ps` is unchanged and no temporary file is left; a file system that does not support the sync is not an error
 
 #### Scenario: Bare map line
 - **GIVEN** a `style pnm` block containing the line `map`
