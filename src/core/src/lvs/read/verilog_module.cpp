@@ -139,7 +139,7 @@ CellId VerilogReader::define_cell(const Token& name) {
     replacements_.emplace_back(db_, *existing);
     Cell& placeholder = cell(*existing);
     read::clear_definition(placeholder);
-    placeholder.flags.verilog = false;
+    placeholder.flags.verilog = true;
     placeholder.flags.case_insensitive = case_insensitive_;
     placeholder.device_class = DeviceClass::subcircuit;
     return *existing;
@@ -152,7 +152,9 @@ CellId VerilogReader::define_cell(const Token& name) {
     db_.rename_cell(*existing, renamed);
     cell(*existing).flags.duplicate = true;
   }
-  return read::add_cell(db_, name.text, file_, DeviceClass::subcircuit, case_insensitive_);
+  const CellId id = read::add_cell(db_, name.text, file_, DeviceClass::subcircuit, case_insensitive_);
+  cell(id).flags.verilog = true;  // "read from Verilog" (lvs-netlist-input "Netlist database model")
+  return id;
 }
 
 void VerilogReader::header(ModuleState& module) {

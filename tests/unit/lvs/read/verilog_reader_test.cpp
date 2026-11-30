@@ -44,6 +44,7 @@ TEST_CASE("named connections", "[cap:lvs-netlist-input][req:Structural Verilog i
   CHECK(port_names(r.cell("inv")) == Names{"A", "Y"});
   CHECK(connections(top, instance(top, "u1")) == Names{"n1", "n2"});
   CHECK_FALSE(r.cell("inv").flags.placeholder);
+  CHECK(r.cell("inv").flags.verilog);  // every cell the reader defines is marked
 }
 
 TEST_CASE("non-ANSI and ANSI port lists with bus ranges", "[cap:lvs-netlist-input][req:Structural Verilog input]") {

@@ -274,6 +274,14 @@ void derive_record(PropertyRecord& record, std::string_view derived, std::string
   record.push_back(Property{std::string{derived}, format_g(value, 15)});
 }
 
+/// M9 R6 (proposed row R6-4, standing rule of 2026-11-25): netgen-compat ON
+/// derives only for a cell that declares both keys as properties (the
+/// NG-PROP-11 capture: a placeholder redefined by a `.subckt` without them
+/// gets no `area`); OFF derives from every instance that carries the keys.
+bool derives(const Cell& cell, std::string_view wkey, std::string_view lkey, bool netgen_compat) {
+  return !netgen_compat || (cell.find_property_def(wkey) != nullptr && cell.find_property_def(lkey) != nullptr);
+}
+
 void derive_in(NetlistDb& db, CellId klass, std::string_view derived, std::string_view wkey, std::string_view lkey) {
   for (auto& cell : db.cells) {
     for (auto& instance : cell.instances) {
@@ -302,9 +310,10 @@ cmd::CommandResult derive(Runtime& runtime, const Resolved& cells, std::span<con
     if (cell.find_property_def(key) == nullptr) {
       cell.properties.push_back(PropertyDef{key, PropertyType::real, 0.01, "", 0, ""});
     }
-    derive_in(target.circuit->db, target.cell, key, args[1], args[2]);
+    if (derives(cell, args[1], args[2], runtime.context().netgen_compat)) {
+      derive_in(target.circuit->db, target.cell, key, args[1], args[2]);
+    }
   }
-  (void)runtime;
   return cmd::CommandResult::success();
 }
 
