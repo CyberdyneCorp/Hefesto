@@ -22,6 +22,7 @@
 
 #include <fcntl.h>
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <cerrno>
@@ -82,6 +83,12 @@ struct AtomicStream final : std::streambuf {
   int sync() override { return file != nullptr && std::fflush(file) == 0 ? 0 : -1; }
 };
 
+bool sync_unsupported(int error) noexcept {
+  // An array, not a chain of ==: ENOTSUP and EOPNOTSUPP are equal on Linux.
+  constexpr std::array<int, 5> kUnsupported = {EINVAL, ENOTSUP, EOPNOTSUPP, ENOTTY, ESPIPE};
+  return std::find(kUnsupported.begin(), kUnsupported.end(), error) != kUnsupported.end();
+}
+
 }  // namespace detail
 
 namespace {
@@ -111,7 +118,9 @@ fs::path temporary_for(const fs::path& target) {
 }
 
 /// Writes the file's data to storage. A file that cannot be synced (a
-/// file system without the operation) is not an error; an I/O error is.
+/// file system without the operation) is not an error; any other failure
+/// is (ENOSPC or EDQUOT on a delayed-allocation file system would otherwise
+/// rename a truncated file over the target).
 bool sync_to_storage(std::FILE* file) noexcept {
   const int fd = fileno(file);
   if (fd < 0) {
@@ -125,7 +134,7 @@ bool sync_to_storage(std::FILE* file) noexcept {
 #else
   const int result = 0;
 #endif
-  return result == 0 || errno != EIO;
+  return result == 0 || detail::sync_unsupported(errno);
 }
 
 /// The file a symbolic link `target` points to (Magic's fopen writes

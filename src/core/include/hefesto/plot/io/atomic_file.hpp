@@ -27,7 +27,12 @@ namespace hefesto::plot {
 
 namespace detail {
 struct AtomicStream;  // the open temporary file and its stream (plot/io/atomic_file.cpp)
-}
+
+/// Whether `error`, an errno from the sync before the rename, only says the
+/// file system lacks the operation (EINVAL, ENOTSUP, EOPNOTSUPP, ENOTTY,
+/// ESPIPE). Every other error (EIO, ENOSPC, EDQUOT, ...) fails the commit.
+[[nodiscard]] bool sync_unsupported(int error) noexcept;
+}  // namespace detail
 
 class AtomicFile {
  public:

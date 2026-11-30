@@ -11,6 +11,7 @@
 
 #include <sys/resource.h>
 
+#include <cerrno>
 #include <csignal>
 #include <cstdlib>
 
@@ -181,6 +182,21 @@ TEST_CASE("a plot onto a full temporary file system keeps the existing target",
 #else
   SKIP("a full temporary file system is mounted on Linux CI only; the RLIMIT_FSIZE test covers the write error path");
 #endif
+}
+
+TEST_CASE("a sync error other than an unsupported operation fails the commit",
+          "[cap:plot-output][req:Plot output safety and limits]") {
+  // Regression: ENOSPC or EDQUOT from the sync (delayed allocation) counted
+  // as success, so a truncated temporary file replaced the target.
+  CHECK_FALSE(plot::detail::sync_unsupported(ENOSPC));
+  CHECK_FALSE(plot::detail::sync_unsupported(EDQUOT));
+  CHECK_FALSE(plot::detail::sync_unsupported(EIO));
+  CHECK_FALSE(plot::detail::sync_unsupported(EBADF));
+  CHECK(plot::detail::sync_unsupported(EINVAL));
+  CHECK(plot::detail::sync_unsupported(ENOTSUP));
+  CHECK(plot::detail::sync_unsupported(EOPNOTSUPP));
+  CHECK(plot::detail::sync_unsupported(ENOTTY));
+  CHECK(plot::detail::sync_unsupported(ESPIPE));
 }
 
 TEST_CASE("open_atomic fails in a missing directory", "[cap:plot-output][req:Plot output safety and limits]") {
