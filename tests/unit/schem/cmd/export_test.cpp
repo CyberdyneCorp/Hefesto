@@ -81,7 +81,7 @@ TEST_CASE("export svg -selection draws only the selected objects", kTable) {
 // SR9-9 (approved 2026-11-29): export pdf|png is deferred past M8 and
 // answers CORE-NOTIMPL-007 naming "after M8", in both modes; nothing is
 // written.
-TEST_CASE("export pdf and png answer CORE-NOTIMPL-007; bad arguments are usage errors", kTable) {
+TEST_CASE("PDF and PNG export deferred past M8", kTable) {
   for (const bool compat : {true, false}) {
     CAPTURE(compat);
     SchemSession s;

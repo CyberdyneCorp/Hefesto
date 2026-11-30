@@ -104,9 +104,9 @@ between the markers below. Area codes follow the same steps in the area's
 | `CORE-NOTIMPL-004` | error | Retired in M4, never reused. Was: not implemented yet (an M4 command or function registered by the M4 scaffold before its workstream landed it). |
 | `CORE-NOTIMPL-005` | error | Retired in M5, never reused. Was: an M5 command option or function declared by the M5 scaffold before its workstream landed it. |
 | `CORE-NOTIMPL-006` | error | Retired in M6, never reused. Was: an M6 command option or function declared by the M6 scaffold before its workstream landed it. |
-| `CORE-NOTIMPL-007` | error | Not implemented yet: an M8 schematic function declared by the M8 scaffold before its workstream landed it (retired at M8 exit). |
+| `CORE-NOTIMPL-007` | error | Not implemented yet: an M8 schematic function declared by the M8 scaffold before its workstream landed it (retired at M8 exit). Also used until the M8 exit by the M9 simulator options of `schematic simulate\|annotate\|probe` and the `xschem` result subcommands (message naming M9, Q-SCHEM-77) and by `schematic export pdf\|png` (message `(after M8)`, SR9-9); the code `export pdf\|png` moves to after the exit is chosen at the M8 exit. |
 | `CORE-NOTIMPL-008` | error | Retired in M7, never reused. Was: an M7 extraction or netlisting command option or function declared by the M7 scaffold before its workstream landed it. |
-| `CORE-NOTIMPL-009` | error | Not implemented yet: an M9 LVS or simulation command or function declared by the M9 scaffold before its workstream landed it (retired at M9 exit). |
+| `CORE-NOTIMPL-009` | error | Not implemented yet: an M9 LVS or simulation command or function declared by the M9 scaffold before its workstream landed it (retired at M9 exit). From the M8 exit also the M9 simulator options of `schematic simulate\|annotate\|probe` and the `xschem` result subcommands (Q-SCHEM-77). |
 | `CORE-NOTIMPL-010` | error | Not implemented yet: an M10 plotting or maze-routing command or function declared by the M10 plot/route scaffold before its workstream landed it (retired at M10 exit). |
 | `PLATFORM-IO-001` | error | A file cannot be read. |
 | `PLATFORM-IO-002` | error | A file cannot be written. |

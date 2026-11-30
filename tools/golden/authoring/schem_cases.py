@@ -1197,6 +1197,12 @@ DECIDED: dict[str, tuple[list[str], list[str], str]] = {
                     DIAG_REASON + "; stdout.txt: the has_included_subcircuit line names the included file "
                     "resolved against the schematic's folder (/work/input/x.spice) where xschem, started in "
                     "/work, names /work/x.spice; the rest of the line and of stdout.txt is compared (Q-SCHEM-74)"),
+    # Q-SCHEM-79 (records SR9-2, approved 2026-11-29); ci.yml run 46286845508: test_generators.spice,
+    # stdout.txt and the exit status match.
+    "SCHEM-NL-23": (["Q-SCHEM-79"], ["stderr.txt"],
+                    "generator stderr ('tier node=VDD', 'tier node=VSS', 'res value=|100|') copied once per "
+                    "generator run, a cached reference does not repeat it, where xschem repeats the three lines "
+                    "for each of its three loads of the symbols (SR9-2)"),
 }
 
 # Cases whose reference needs a later milestone: case id -> (milestone, reason). User decision of
@@ -1227,14 +1233,6 @@ M8_REASON = "hefesto-cli has no schematic reader, netlister or schematic/xschem 
 
 # Replayed cases whose other outputs still differ: case id -> (milestone, outputs, reason).
 REPLAYED_OPEN: dict[str, tuple[str, list[str], str]] = {
-    # M8 round 10 (ci.yml run 46286845508, linux-arm64-gcc): test_generators.spice, stdout.txt and the exit
-    # status match; stderr.txt holds the generator lines once where xschem repeats them per load.
-    "SCHEM-NL-23": ("M8", ["stderr.txt"],
-                    "stderr.txt: Hefesto copies each generator run's stderr once ('tier node=VDD', 'tier "
-                    "node=VSS', 'res value=|100|'), a cached reference does not repeat it, where xschem repeats "
-                    "the three lines for each of its three loads of the symbols (SR9-2, schematic-symbols-and-"
-                    "libraries 'Symbol generators' paragraph 'Standard error', accepted by the user 2026-11-29); "
-                    "open until a decision heading in docs/decisions covers it"),
     "SCHEM-LVS-01": ("M9", ["layout.spice", "lvs.out", "stdout.txt", "stderr.txt"],
                      LATER["SCHEM-LVS-01"][1] + "; stdout.txt holds netgen's comparison report"),
 }
