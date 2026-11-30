@@ -320,6 +320,7 @@ TEST_CASE("Mismatch on an extracted sg13g2 pair",
            "M3 d2 g2 s b sg13_lv_pmos w=1u l=0.13u\nC0 d1 b 1.2f\n.ends\n";
   const std::string netlist = f.text;
   sim::Testbench tb = layout_tb("pair");
+  tb.model_lines = {".lib \"/pdk/ihp-sg13g2/libs.tech/ngspice/models/cornerMOSlv.lib\" mos_tt"};  // defines the sg13 subcircuits
   auto extras = std::make_shared<sim::TestbenchExtras>();
   sim::MonteCarloSpec mc;
   mc.mode = sim::McMode::mismatch;

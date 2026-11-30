@@ -439,12 +439,12 @@ TEST_CASE("Lines longer than 65535 bytes are split with continuation lines",
   CHECK(l[1] + l[2].substr(1) == longline);
 }
 
-TEST_CASE("Layout and schematic sources wait for task 13.4",
+TEST_CASE("The schematic source waits for task 16.1; a layout source needs the editor",
           "[cap:simulation-netlist-preparation][req:Circuit sources]") {
   Fixture f;
   sim::Testbench tb = inverter_bench();
   tb.dut.kind = sim::CircuitSource::Kind::layout;
-  CHECK(sim::prepare(tb, f.context).error().code == "CORE-NOTIMPL-009");
+  CHECK(sim::prepare(tb, f.context).error().code == "SIM-DECK-013");
   tb.dut.kind = sim::CircuitSource::Kind::schematic;
   CHECK(sim::prepare(tb, f.context).error().code == "CORE-NOTIMPL-009");
   tb.dut.kind = sim::CircuitSource::Kind::spice;
