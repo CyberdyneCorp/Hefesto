@@ -725,7 +725,7 @@ VERSATEC_MASK_NOTES = {
 # Magic reads these from $CAD_ROOT/magic/sys at tech load on the null display (styletype mos).
 PLOT_DISPLAY_EXTERNALS = [{"source": "magic-sys", "path": f"scmos/{name}", "to": name}
                           for name in ("mos.7bit.dstyle", "mos.7bit.std.cmap")]
-PLOT_COMPARATORS = {".ps": "ps-text", ".pnm": "pnm-image", ".svg": "svg-shape"}
+PLOT_COMPARATORS = {".ps": "ps-text", ".pnm": "pnm-image", ".svg": "svg-shape", ".txt": "bytes"}
 
 
 def plot_section(body: str | None) -> str:
@@ -753,8 +753,9 @@ def plot_comparator(output: str) -> str:
 
 def plot_case(cid: str, requirements: list[str], description: str, body: str, *, outputs: tuple[str, ...] = (),
               cells: dict[str, str] | None = None, tech: str | None = "plottest", tech_text: str = PLOT_TECH,
-              **options) -> TclCase:
-    """A plottest case: the tech and cells in input/, `tech load` and `load top`, then ``body``."""
+              hefesto_tail: str | None = None, **options) -> TclCase:
+    """A plottest case: the tech and cells in input/, `tech load` and `load top`, then ``body``
+    (``hefesto_tail``: hefesto-cli runs the same head, then this body, from input/hefesto.tcl)."""
     files = {f"{name}.mag": text for name, text in (cells or {}).items()}
     head = []
     if tech is not None:
@@ -763,6 +764,8 @@ def plot_case(cid: str, requirements: list[str], description: str, body: str, *,
     if cells:
         head.append("load top")
     notes = [VERSATEC_MASK_NOTES[cid]] if cid in VERSATEC_MASK_NOTES else []
+    if hefesto_tail is not None:
+        options["hefesto_body"] = lines(*head, hefesto_tail)
     return TclCase(cid, PLOT_CAPABILITY, requirements, description, lines(*head, body), files=files,
                    outputs=list(outputs), output_comparators={o: plot_comparator(o) for o in outputs},
                    external=[*PLOT_DISPLAY_EXTERNALS, *options.pop("external", [])], driver=DRIVER,
@@ -890,21 +893,53 @@ def plot_pnm_specs() -> list[TclCase]:
     ]
 
 
-# The Cairo cases: Magic's layout window is a Tk window there; the script waits until it is mapped. hefesto-cli
-# has no Tk, so the wait is caught (it runs the same script).
-WAIT_FOR_WINDOW = ("catch {set w [lindex [windownames layout] 0]; "
-                   "if {![winfo viewable $w]} {tkwait visibility $w}; update}")
+# MISC-PLOT-12 (Q-MISC-114 (a)): Magic's layout window is resized to a 512 x 484 drawing area (the size of
+# Hefesto's first window, whose -d XR chrome defaults leave the whole view::kNullScreen frame) before
+# `plot svg`: the layout toplevel's `wm geometry` grows or shrinks by what the drawing widget lacks until
+# `winfo` reports 512 x 484 (at most five rounds). Both tools write the drawing area they plot to area.txt:
+# Magic from `winfo` (the check), hefesto-cli (input/hefesto.tcl; it has no Tk) from `windowpositions`
+# (x1 - x0 + 1 by y1 - y0 + 1, the size `plot svg` writes).
+SVG_WIDTH, SVG_HEIGHT = 512, 484
+SIZE_DRAWING_AREA = f"""\
+proc size_drawing_area {{w width height}} {{
+    set top [winfo toplevel $w]
+    for {{set i 0}} {{$i < 5}} {{incr i}} {{
+        update
+        set dw [expr {{$width - [winfo width $w]}}]
+        set dh [expr {{$height - [winfo height $w]}}]
+        if {{$dw == 0 && $dh == 0}} break
+        wm geometry $top [expr {{[winfo width $top] + $dw}}]x[expr {{[winfo height $top] + $dh}}]
+    }}
+    update
+    return "[winfo width $w] [winfo height $w]"
+}}
+set w [lindex [windownames layout] 0]
+if {{![winfo viewable $w]}} {{tkwait visibility $w}}
+set area [size_drawing_area $w {SVG_WIDTH} {SVG_HEIGHT}]
+puts [list drawing-area $area]
+set f [open area.txt w]; puts $f $area; close $f"""
+HEFESTO_DRAWING_AREA = """\
+lassign [lindex [windowpositions] 0] x0 y0 x1 y1
+set area "[expr {$x1 - $x0 + 1}] [expr {$y1 - $y0 + 1}]"
+puts [list drawing-area $area]
+set f [open area.txt w]; puts $f $area; close $f"""
+PLOT_SVG = lines("box 0 0 100 100", p("plot svg v", "file exists v.svg"))
 
 
 def plot_cairo_specs() -> list[TclCase]:
     """MISC-PLOT-12, -13: the magic-cairo image (Q-MISC-52 (a))."""
     return [
         plot_case("MISC-PLOT-12", ["SVG plot"],
-                  "plot svg v under the Cairo display (-d XR): v.svg written for the whole window; compared on the "
-                  "root element, the file name and the numeric width and height (svg-shape)",
-                  lines(WAIT_FOR_WINDOW, "box 0 0 100 100", p("plot svg v", "file exists v.svg")),
-                  outputs=("v.svg",), cells={"top": TWO_M1}, cairo=True, streams=False,
-                  notes=["Captured in the magic-cairo image (m10-plot-route design D19, Q-MISC-52 (a))."]),
+                  f"plot svg v under the Cairo display (-d XR), the layout window's drawing area sized to "
+                  f"{SVG_WIDTH} x {SVG_HEIGHT} first (Q-MISC-114 (a); the size recorded in area.txt): v.svg written "
+                  f"for the whole window; compared on the root element, the file name and the numeric width and "
+                  f"height (svg-shape)",
+                  lines(SIZE_DRAWING_AREA, PLOT_SVG), hefesto_tail=lines(HEFESTO_DRAWING_AREA, PLOT_SVG),
+                  outputs=("area.txt", "v.svg"), cells={"top": TWO_M1}, cairo=True, streams=False,
+                  notes=["Captured in the magic-cairo image (m10-plot-route design D19, Q-MISC-52 (a)).",
+                         "Q-MISC-114 (a): Magic sizes its Tk drawing area to 512 x 484 and writes what winfo then "
+                         "reports to area.txt; hefesto-cli (input/hefesto.tcl, no Tk) writes its first window's "
+                         "screen area from windowpositions."]),
         plot_case("MISC-PLOT-13", ["Plot command and plotted region"],
                   "plot, plot help and plot foo in Magic's Cairo Tcl build (the option list with `svg`); "
                   "plot versatec is not run (it would spool through lp)",
