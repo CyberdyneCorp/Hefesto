@@ -56,7 +56,7 @@ struct Placed {
   std::size_t index = 0;
   const InstanceRecord* record = nullptr;
   const Symbol* symbol = nullptr;
-  std::string reference;  // the reference `symbol` was looked up by (Q-SCHEM-73 prepared)
+  std::string reference;  // the reference `symbol` was looked up by (Q-SCHEM-73, approved 2026-11-29)
   std::string type;
   PropertyString instance{std::string{}};
   PropertyString symprops{std::string{}};

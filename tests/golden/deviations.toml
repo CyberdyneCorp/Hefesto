@@ -450,9 +450,9 @@ outputs = ["stderr.txt"]
 reason = "its diagnostics differ in text from xschem's (Hefesto's coded SCHEM-* warnings against xschem's ERC and loader lines): approved deviation Q-SCHEM-60 for stderr.txt; the files, the exit status and stdout.txt stay compared, and the message texts are covered by the 'Errors and warnings' and 'Malformed input' unit tests"
 
 [SCHEM-NL-05]
-deferred = "M8"
-outputs = ["top.spice", "stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "top.spice: the PDK generators run in both captures, but Hefesto gives res.tcl(@value) of R3 (value=0.1) the symbol generated for R2 (value=100), so R3 is netlisted as a resistor where xschem writes the shorted label ('* shorted: R3  VDD <--> VDD 0.1', C2 on VDD), and a generator's stderr names the unsubstituted argument ('tier node=@lab\\' where xschem prints 'tier node=VDD'): proposed Q-SCHEM-73 (the user); round 9 CORE has it ready behind schem::kSubstituteGeneratorTokens (lib/generator.hpp), and with it set the netlist files match the captures in a local sky130 replay. Since the round-9 integration a headless run with xschem-compat ON copies the generator stderr text to stderr as written, as xschem does (proposed Q-SCHEM-73, the user); the two line-feed differences of round 7 (the S text of test_carry_lookahead and the last device_model block) follow the round-8 'Device models' and 'Subcircuit definitions' LF rules (replayed locally with the sky130 set, top.spice first differs at the generators); its diagnostics differ in text from xschem's (Hefesto's coded SCHEM-* warnings against xschem's ERC and loader lines): approved deviation Q-SCHEM-60 for stderr.txt; the files, the exit status and stdout.txt stay compared, and the message texts are covered by the 'Errors and warnings' and 'Malformed input' unit tests"
+decisions = ["Q-SCHEM-60"]
+outputs = ["stderr.txt"]
+reason = "its diagnostics differ in text from xschem's (Hefesto's coded SCHEM-* warnings against xschem's ERC and loader lines): approved deviation Q-SCHEM-60 for stderr.txt; the files, the exit status and stdout.txt stay compared, and the message texts are covered by the 'Errors and warnings' and 'Malformed input' unit tests"
 
 [SCHEM-NL-06]
 decisions = ["Q-SCHEM-60"]
@@ -485,11 +485,9 @@ outputs = ["stderr.txt"]
 reason = "its diagnostics differ in text from xschem's (Hefesto's coded SCHEM-* warnings against xschem's ERC and loader lines): approved deviation Q-SCHEM-60 for stderr.txt; the files, the exit status and stdout.txt stay compared, and the message texts are covered by the 'Errors and warnings' and 'Malformed input' unit tests"
 
 [SCHEM-NL-14]
-decisions = ["Q-SCHEM-60"]
-deferred = "M8"
-deferred_outputs = { "stdout.txt" = "M8" }
+decisions = ["Q-SCHEM-60", "Q-SCHEM-74"]
 outputs = ["stdout.txt", "stderr.txt"]
-reason = "its diagnostics differ in text from xschem's (Hefesto's coded SCHEM-* warnings against xschem's ERC and loader lines): approved deviation Q-SCHEM-60 for stderr.txt; the files, the exit status and stdout.txt stay compared, and the message texts are covered by the 'Errors and warnings' and 'Malformed input' unit tests; xschem prints 'has_included_subcircuit: error opening file /work/x.spice: ...' on stdout; the round-8 stream ruling (schematic-netlisting 'Subcircuit definitions' step 4) has CMD print that line on stdout with xschem-compat ON, but the netlister does not open the spice_sym_def .include file yet, so no line is printed (CORE), and Hefesto resolves x.spice against the schematic's folder (/work/input/x.spice), proposed Q-SCHEM-74 (the user)"
+reason = "its diagnostics differ in text from xschem's (Hefesto's coded SCHEM-* warnings against xschem's ERC and loader lines): approved deviation Q-SCHEM-60 for stderr.txt; the files, the exit status and stdout.txt stay compared, and the message texts are covered by the 'Errors and warnings' and 'Malformed input' unit tests; stdout.txt: the has_included_subcircuit line names the included file resolved against the schematic's folder (/work/input/x.spice) where xschem, started in /work, names /work/x.spice; the rest of the line and of stdout.txt is compared (Q-SCHEM-74)"
 
 [SCHEM-NL-16]
 decisions = ["Q-SCHEM-60"]
@@ -507,9 +505,9 @@ outputs = ["stderr.txt"]
 reason = "its diagnostics differ in text from xschem's (Hefesto's coded SCHEM-* warnings against xschem's ERC and loader lines): approved deviation Q-SCHEM-60 for stderr.txt; the files, the exit status and stdout.txt stay compared, and the message texts are covered by the 'Errors and warnings' and 'Malformed input' unit tests"
 
 [SCHEM-NL-21]
-deferred = "M8"
+decisions = ["Q-SCHEM-60"]
 outputs = ["stderr.txt"]
-reason = "stderr.txt holds Hefesto's coded SCHEM-* warnings (approved Q-SCHEM-60) and the generator stderr line 'tier node=@lab\\' where xschem prints 'tier node=VDD': the generator argument is not substituted, proposed Q-SCHEM-73 (the user); the netlist files, stdout.txt and the exit status match through the flat root of proposed SR9-1 (schematic-netlisting 'Flat netlist', paragraph 'Root of the flat netlist'; the user)"
+reason = "its diagnostics differ in text from xschem's (Hefesto's coded SCHEM-* warnings against xschem's ERC and loader lines): approved deviation Q-SCHEM-60 for stderr.txt; the files, the exit status and stdout.txt stay compared, and the message texts are covered by the 'Errors and warnings' and 'Malformed input' unit tests"
 
 [SCHEM-NL-22]
 decisions = ["Q-SCHEM-60"]
@@ -518,8 +516,8 @@ reason = "its diagnostics differ in text from xschem's (Hefesto's coded SCHEM-* 
 
 [SCHEM-NL-23]
 deferred = "M8"
-outputs = ["test_generators.spice", "stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "the PDK generators run in both captures, but Hefesto gives res.tcl(@value) of R3 (value=0.1) the symbol generated for R2 (value=100), so R3 is netlisted as a resistor where xschem writes the shorted label ('* shorted: R3  VDD <--> VDD 0.1', C2 on VDD), and a generator's stderr names the unsubstituted argument ('tier node=@lab\\' where xschem prints 'tier node=VDD'): proposed Q-SCHEM-73 (the user); round 9 CORE has it ready behind schem::kSubstituteGeneratorTokens (lib/generator.hpp), and with it set the netlist files match the captures in a local sky130 replay. Since the round-9 integration a headless run with xschem-compat ON copies the generator stderr text to stderr as written, as xschem does"
+outputs = ["stderr.txt"]
+reason = "stderr.txt: Hefesto copies each generator run's stderr once ('tier node=VDD', 'tier node=VSS', 'res value=|100|'), a cached reference does not repeat it, where xschem repeats the three lines for each of its three loads of the symbols (SR9-2, schematic-symbols-and-libraries 'Symbol generators' paragraph 'Standard error', accepted by the user 2026-11-29); open until a decision heading in docs/decisions covers it"
 
 [SCHEM-SIM-03]
 decisions = ["Q-SCHEM-60"]

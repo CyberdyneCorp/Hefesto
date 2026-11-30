@@ -1426,7 +1426,7 @@ TEST_CASE("tcleval device model keeps its trailing line feed", "[cap:schematic-n
   }
 }
 
-// --- Q-SCHEM-73 switch (proposed, awaiting the user) ------------------------
+// --- Q-SCHEM-73 (option (a), approved 2026-11-29) ---------------------------
 
 namespace {
 
@@ -1459,26 +1459,26 @@ schem::NetlistResult generator_tokens_run(bool substitute, bool xschem_compat) {
 
 }  // namespace
 
-// The approved default (Q-SCHEM-54): one generated symbol for both
-// instances, from the argument text as written.
-TEST_CASE("generator references are not substituted by default", "[cap:schematic-netlisting][req:Format string substitution]") {
+// With the switch off (Q-SCHEM-54 as first approved): one generated symbol
+// for both instances, from the argument text as written.
+TEST_CASE("generator references are not substituted with the switch off", "[cap:schematic-netlisting][req:Format string substitution]") {
   for (const bool mode : {true, false}) {
     INFO("xschem-compat " << mode);
-    const auto r = generator_tokens_run(schem::kSubstituteGeneratorTokens, mode);
+    const auto r = generator_tokens_run(false, mode);
     CHECK(r.text.find("\nR2 a b arg_ATvalue ") != std::string::npos);
     CHECK(r.text.find("\nR3 a c arg_ATvalue ") != std::string::npos);
   }
 }
 
-// Q-SCHEM-73 option (a), ready to flip: each instance runs the generator
+// Q-SCHEM-73 option (a), approved 2026-11-29 and the default: each instance runs the generator
 // with its own value (cached per substituted reference), both modes, and
 // `@symname` is formed from the substituted reference (M8 round 9 fix pass:
 // it was formed from the reference as written, `res_tcl_@value`).
-TEST_CASE("Q-SCHEM-73 proposed: generator references with the instance tokens",
+TEST_CASE("Q-SCHEM-73 approved: generator references with the instance tokens",
           "[cap:schematic-netlisting][req:Format string substitution][Q-SCHEM-73]") {
   for (const bool mode : {true, false}) {
     INFO("xschem-compat " << mode);
-    const auto r = generator_tokens_run(true, mode);
+    const auto r = generator_tokens_run(schem::kSubstituteGeneratorTokens, mode);
     INFO(r.text);
     CHECK(r.text.find("\nR2 a b arg_100 res_tcl_100\n") != std::string::npos);
     CHECK(r.text.find("\nR3 a c arg_0.1 res_tcl_0_1\n") != std::string::npos);
