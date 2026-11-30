@@ -551,35 +551,39 @@ Each entry records a Magic behavior (at commit fc5daa9e) that looks accidental, 
 
 ### Q-LEGACY-110: Unexpanded subcells never reach the blockage planes
 - Kind: bug
-- Status: pending user decision (raised 2026-11-29 by the M10 plot/route round 2 MAZE workstream; implemented per the standing rule: magic-compat ON copies Magic, OFF does the intended thing)
+- Status: approved 2026-11-30 (user decision, recommended option) (raised 2026-11-29 by the M10 plot/route round 2 MAZE workstream; implemented per the standing rule: magic-compat ON copies Magic, OFF does the intended thing)
 - Magic behavior: `mzPaintBlockType` skips a route type unless `DBTypePlaneMaskTbl[type]` shares a plane with it. For an unexpanded subcell the type is `TT_SUBCELL` (= `TT_MAXTYPES`), one entry past the end of the table; the capture build reads no plane there, so a subcell's bounding box is never painted into any blockage plane (neither blocked nor, for a destination subcell, same-node). LEG-MZ-14 routes straight through an opaque unexpanded subcell while the estimate plane still treats it as opaque.
 - Evidence: mzrouter/mzBlock.c:300-302, database/DBtcontact.c:50, database/database.h.in:148; tests/golden/LEGACY/cases/LEG-MZ-14/expected/r1.mag
 - Options: replicate | compat (ON as the capture; OFF a subcell interacts with every route type, as the SUBCELL spacing column intends) | fix (both modes as OFF)
 - Recommendation: compat. Branch point `route::maze::subcell_blocks_route_types`; tests in `tests/unit/route/maze/compat_test.cpp`.
+- Resolution: compat — with `magic-compat` ON an unexpanded subcell's bounding box blocks no route type, as the capture (LEG-MZ-14 routes through the subcell); with it OFF the bounding box, bloated by each route type's SUBCELL spacing, is painted into every route type's blockage planes. Branch point `route::maze::subcell_blocks_route_types`; tests in `tests/unit/route/maze/compat_test.cpp`. Approved 2026-11-30.
 
 ### Q-LEGACY-111: Destination contact walks crash Magic
 - Kind: bug
-- Status: pending user confirmation (raised 2026-11-29 by the M10 plot/route round 2 MAZE workstream; a crash, fixed in both modes)
+- Status: approved 2026-11-30 (user decision, recommended option) (raised 2026-11-29 by the M10 plot/route round 2 MAZE workstream; a crash, fixed in both modes)
 - Magic behavior: `mzCWalksFunc2(tile, cdarg)` is declared with two parameters but `DBSrPaintArea` calls it with three (tile, split info, data), so its data pointer is the split information (0) and the first contact walk it is asked to build dereferences a null pointer. It runs whenever an active contact fits over a destination tile (a destination larger than the contact, e.g. LEG-MZ-15: exit 139).
 - Evidence: mzrouter/mzBlock.c:1330-1470, database/DBtiles.c:606; related to Q-LEGACY-93 (the outer pass with the invalid argument, removed), this is the nested pass that does run
 - Options: fix (paint the walk the function builds, as the code intends) | fix (no contact walks)
 - Recommendation: fix in both modes by painting the contact walks (requirement "Destination areas" already describes them). Implemented in `route/maze/dest.cpp`; regression test `tests/unit/route/maze/golden_engine_test.cpp` (LEG-MZ-15).
+- Resolution: fix in both modes — the nested contact-walk pass paints the walks it builds (requirement "Destination areas"), where Magic dereferences a null pointer (LEG-MZ-15, exit 139). Implemented in `route/maze/dest.cpp`; regression test `tests/unit/route/maze/golden_engine_test.cpp` (LEG-MZ-15). Confirmed 2026-11-30.
 
 ### Q-LEGACY-112: Endpoint expansion off adds no start term
 - Kind: bug
-- Status: pending user decision (raised 2026-11-29 by the M10 plot/route round 2 MAZE workstream; implemented per the standing rule)
+- Status: approved 2026-11-30 (user decision, recommended option) (raised 2026-11-29 by the M10 plot/route round 2 MAZE workstream; implemented per the standing rule)
 - Magic behavior: with `expandEndpoints` off, `MZAddStart` marks connected tiles with the "none" mark, which only re-marks tiles already marked by an earlier search, and only the "start" mark adds start terms; so no start term is ever added and the route fails (Magic's own TO-DO note at the call says the tiles under the point should still be added).
 - Evidence: mzrouter/mzMain.c:640-655, mzrouter/mzSubrs.c:418-452
 - Options: replicate | compat (ON no start term; OFF the tiles of connecting types under the start point are the start terms) | fix (both as OFF)
 - Recommendation: compat. Implemented in `route/maze/start.cpp`; tests in `tests/unit/route/maze/compat_test.cpp`.
+- Resolution: compat — with endpoint expansion off and `magic-compat` ON no start term is added and the route fails, as Magic; with it OFF the layout tiles of types connecting to the start type under the start point are the start terms. Implemented in `route/maze/start.cpp`; tests in `tests/unit/route/maze/compat_test.cpp`. Approved 2026-11-30.
 
 ### Q-LEGACY-113: Connected-tile marks outlive the route
 - Kind: bug
-- Status: pending user confirmation (raised 2026-11-29 by the M10 plot/route round 2 MAZE workstream; fixed in both modes)
+- Status: approved 2026-11-30 (user decision, recommended option) (raised 2026-11-29 by the M10 plot/route round 2 MAZE workstream; fixed in both modes)
 - Magic behavior: `mzMarkConnectedTiles` marks layout tiles through their client field and `MZClean` never clears the tile marks (only the subcell marks), so a later route skips tiles an earlier route marked with the same mark until the tile is repainted.
 - Evidence: mzrouter/mzSubrs.c:418-430, mzrouter/mzMain.c:1257-1310
 - Options: replicate (persistent session state) | fix (marks live in the route call)
 - Recommendation: fix in both modes: the engine keeps no state between calls (requirement "Maze router engine interface"). Implemented in `route/maze/start.cpp`.
+- Resolution: fix in both modes — the connected-tile marks live in one route call and the engine keeps no state between calls (requirement "Maze router engine interface"), so a later route sees the layout as the first did. Implemented in `route/maze/start.cpp`; test in `tests/unit/route/maze/interface_test.cpp` (marks per call). Confirmed 2026-11-30.
 
 ### Q-LEGACY-114: Bounds increment below 1
 - Kind: bug
@@ -592,12 +596,12 @@ Each entry records a Magic behavior (at commit fc5daa9e) that looks accidental, 
 
 ### Q-LEGACY-120: `iroute` integer parameters that do not fit in an int
 - Kind: bug
-- Status: pending user confirmation (raised 2026-11-29 by the M10 plot/route round 2 IROUTE workstream; implemented as the fix in both modes)
+- Status: approved 2026-11-30 (user decision, recommended option) (raised 2026-11-29 by the M10 plot/route round 2 IROUTE workstream; implemented as the fix in both modes)
 - Magic behavior: `SetNoisyInt`, `SetNoisyDI`, `irSetNoisyAutoInt`, `iroute verbosity` and `iroute wizard window` accept any `StrIsInt` word and convert it with `atoi`, which on glibc wraps a value outside the int range (`99999999999` becomes 1215752191) and is undefined by the C standard.
 - Evidence: utils/set.c:66-80, :170-185, irouter/irCommand.c:99-196, :690-705, :2148-2160
 - Options: replicate (glibc's wrap) | fix (refuse the value with the message of a bad value of that parameter)
 - Recommendation: fix in both modes: a value outside the int range is refused with that parameter's own error (`Noninteger value for integer parameter ("%.20s") ignored.`, `Bad value: ...`, `Bad argument: ...`) and the parameter keeps its value.
-- Note: implemented as recommended (`route/iroute/text.cpp` `magic_int`); test "an integer that does not fit an int is refused" (`tests/unit/route/iroute/commands_test.cpp`).
+- Resolution: fix in both modes — an `iroute` integer parameter outside the int range is refused with that parameter's own error (`Noninteger value for integer parameter ("%.20s") ignored.`, `Bad value: ...`, `Bad argument: ...`) and the parameter keeps its value. Implemented in `route/iroute/text.cpp` `magic_int`; test "an integer that does not fit an int is refused" (`tests/unit/route/iroute/commands_test.cpp`). Confirmed 2026-11-30.
 
 ### Q-LEGACY-97: Plowed subcells use a truncated "unset move" sentinel
 - Kind: bug

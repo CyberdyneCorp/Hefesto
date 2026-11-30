@@ -21,6 +21,12 @@ release notices.
   engine is in the core; `iroute help`, `version`, `verbosity`,
   `contacts`, `layers`, `search`, `wizard`, `spacings` and
   `saveParameters` work. `iroute route` follows in the next round.
+- **Decisions (2026-11-30).** The round-2 plot and routing rows were
+  approved with their recommended options: Q-MISC-100..103, -105..108,
+  -110, -111, -113, -114 and Q-LEGACY-110..113, -120, and the SVG 1.1
+  view-export document. Font-label SVG text stays unrotated until the
+  scene carries the label's rotation (Q-MISC-110 (a)); MISC-PLOT-12 is
+  re-authored to 512 x 484 windows in a later round (Q-MISC-114 (a)).
 
 ## Unreleased (M10: 3D view, phases 1 and 2)
 
