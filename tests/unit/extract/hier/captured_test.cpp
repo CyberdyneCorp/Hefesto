@@ -2,7 +2,7 @@
 // Copyright 2026 The Hefesto Authors
 //
 // extract_subtree against the captured `.ext` files of the hierarchical EX
-// cases (openspec/changes/archive/2026-11-30-m7-extraction tasks.md 17.1). Owner: EXTHIER.
+// cases (openspec/changes/m7-extraction tasks.md 17.1). Owner: EXTHIER.
 
 #include <catch2/catch_test_macros.hpp>
 

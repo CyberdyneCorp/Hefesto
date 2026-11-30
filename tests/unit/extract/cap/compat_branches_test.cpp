@@ -2,7 +2,7 @@
 // Copyright 2026 The Hefesto Authors
 //
 // One test per mode of each magic-compat split of extract/cap
-// (openspec/changes/archive/2026-11-30-m7-extraction/design.md D9). Owner: EXTCAP.
+// (openspec/changes/m7-extraction/design.md D9). Owner: EXTCAP.
 
 #include <catch2/catch_test_macros.hpp>
 

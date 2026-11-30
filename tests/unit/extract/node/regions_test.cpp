@@ -2,7 +2,7 @@
 // Copyright 2026 The Hefesto Authors
 //
 // Node connectivity and the node reference point (capability
-// extract-nodes-and-labels; openspec/changes/archive/2026-11-30-m7-extraction tasks.md 5.1,
+// extract-nodes-and-labels; openspec/changes/m7-extraction tasks.md 5.1,
 // 5.2). Values pinned to the captured EX cases. Owner: EXTNODE.
 
 #include <catch2/catch_test_macros.hpp>

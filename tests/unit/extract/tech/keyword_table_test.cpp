@@ -2,7 +2,7 @@
 // Copyright 2026 The Hefesto Authors
 //
 // extract-tech-section through the dispatch table and the lazy style table
-// (openspec/changes/archive/2026-11-30-m7-extraction tasks.md 4.1, 4.7): keyword matching
+// (openspec/changes/m7-extraction tasks.md 4.1, 4.7): keyword matching
 // with ambiguous prefixes, variant expansion, per-style parsing on
 // selection (ExtLoadStyle), style defaults, and StyleView / HeightView as
 // views of ExtStyle. Owner: EXTTECH.

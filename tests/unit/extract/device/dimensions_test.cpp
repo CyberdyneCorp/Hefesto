@@ -6,7 +6,7 @@
 // extComputeCapLW and the three sqrt estimates of design D22), parameter
 // ranges per mode (Q-EXTRACT-21), the regression tests of the fixed Magic
 // bugs (Q-EXTRACT-8, -13, -15), `parameters` records and the `device` cell
-// property (Q-EXTRACT-16). openspec/changes/archive/2026-11-30-m7-extraction tasks.md 7.2-7.5.
+// property (Q-EXTRACT-16). openspec/changes/m7-extraction tasks.md 7.2-7.5.
 // Owner: EXTDEV.
 
 #include <catch2/catch_test_macros.hpp>

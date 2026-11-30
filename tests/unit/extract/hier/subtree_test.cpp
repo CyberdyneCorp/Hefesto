@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 The Hefesto Authors
 //
-// extract_subtree on the hierarchical EX cases (openspec/changes/archive/2026-11-30-m7-extraction
+// extract_subtree on the hierarchical EX cases (openspec/changes/m7-extraction
 // tasks.md 8.2-8.5): the `merge` and `cap` records against the spec
 // scenarios and the captured `.ext` files. Owner: EXTHIER.
 

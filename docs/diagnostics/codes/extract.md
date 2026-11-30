@@ -20,7 +20,7 @@ workstream. The rows are sorted while compiling
 | `src/core/src/extract/command/codes.inc` | `EXTRACT-CMD-*` | EXTCMD |
 | `src/core/src/extract/length/codes.inc` | `EXTRACT-LEN-*` | EXTCMD |
 
-The M7 subdirectories (`openspec/changes/archive/2026-11-30-m7-extraction/design.md` D2/D3)
+The M7 subdirectories (`openspec/changes/m7-extraction/design.md` D2/D3)
 were added by the M7 scaffold (tasks.md 3.2) with no code. Every option and function the M7 scaffold declared is implemented; its stub
 code `CORE-NOTIMPL-008` is retired (M7 round 5, tasks.md 19.5;
 [../codes.md](../codes.md)).
@@ -57,7 +57,7 @@ end-of-style check's `Warning: Extraction Style <name>` with its
 order Magic falls back to (one diagnostic, Magic's lines). A bad type list
 of a `height` line is reported with the technology's type-list code.
 
-`extract::load_styles` (M7 EXTTECH, `openspec/changes/archive/2026-11-30-m7-extraction/design.md`
+`extract::load_styles` (M7 EXTTECH, `openspec/changes/m7-extraction/design.md`
 D7) runs the full reader once per style at tech load and reports what
 Magic prints then: the first style's line errors, its plane-order warning
 and the non-electrical list; `StyleTable::select` with a sink replays a
@@ -119,7 +119,7 @@ the previous file is left as it was. `EXTRACT-FILE-004` is ExtFileOpen's
 
 Codes of capacitance and lumped resistance (`src/core/src/extract/cap/`;
 capabilities extract-capacitance and extract-resistance-lumped;
-`openspec/changes/archive/2026-11-30-m7-extraction/design.md` D9). Owner: EXTCAP.
+`openspec/changes/m7-extraction/design.md` D9). Owner: EXTCAP.
 
 `EXTRACT-CAP-001` is retired (M7 R5, never reused): it was a second builder
 of Magic's `Warning:  Ports "<a>" and "<b>" are electrically shorted.`

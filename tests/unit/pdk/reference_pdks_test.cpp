@@ -117,7 +117,7 @@ TEST_CASE("reference data lookups use only the exact pinned install",
   }
 }
 
-// The standard-cell inputs of the M7 PDK golden cases (openspec/changes/archive/2026-11-30-m7-extraction design D21, Open
+// The standard-cell inputs of the M7 PDK golden cases (openspec/changes/m7-extraction design D21, Open
 // Question 4 (a), task 2.1): sky130_fd_sc_hd and gf180mcu_fd_sc_mcu7t5v0 from the .mag sets, sg13g2_stdcell
 // from the ihp-gds-sc set. The path checks run only on a leg that has the set; the counts are the pins'.
 namespace {

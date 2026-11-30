@@ -2,7 +2,7 @@
 // Copyright 2026 The Hefesto Authors
 //
 // A small technology and helpers for the ExtStyle tests of
-// extract-tech-section (openspec/changes/archive/2026-11-30-m7-extraction tasks.md 4.2-4.6):
+// extract-tech-section (openspec/changes/m7-extraction tasks.md 4.2-4.6):
 // load_styles() over a hand-written `extract` section, the parsed and the
 // converted style, type and plane lookups. Owner: EXTTECH.
 

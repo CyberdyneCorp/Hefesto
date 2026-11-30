@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 The Hefesto Authors
-"""Write the M7 capture smoke cases (openspec/changes/archive/2026-11-30-m7-extraction tasks 2.2 and 2.3).
+"""Write the M7 capture smoke cases (openspec/changes/m7-extraction tasks 2.2 and 2.3).
 
 They exercise the capture machinery itself, not a catalogue row of tests/golden/NETLIST/CASES.md:
 

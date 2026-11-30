@@ -3,7 +3,7 @@
 //
 // AtomicOutput (Q-EXTRACT-27, fix in both modes; capability
 // extract-commands "Output path and file location", "Incremental
-// extraction"; openspec/changes/archive/2026-11-30-m7-extraction tasks.md 5.5). The symlink and
+// extraction"; openspec/changes/m7-extraction tasks.md 5.5). The symlink and
 // read-only directory tests use the local file system in a directory below
 // the test's working directory. Owner: EXTNODE.
 

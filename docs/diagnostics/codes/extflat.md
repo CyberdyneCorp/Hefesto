@@ -72,7 +72,7 @@ more memory than the cap allows; a candidate that cannot be loaded for any
 reason but "no such file" is still found when the file system can size it,
 and then fails as unreadable (`EXTFLAT-READ-001`).
 
-### M7 additions (EXTFLAT, `openspec/changes/archive/2026-11-30-m7-extraction/design.md` D13)
+### M7 additions (EXTFLAT, `openspec/changes/m7-extraction/design.md` D13)
 
 `extflat::read` and `extflat::flatten` read and flatten for the netlisters
 (EFReadFile with the netlister's dosubckt, `extresist` overlay, noscale and

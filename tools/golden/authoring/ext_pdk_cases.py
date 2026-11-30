@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 The Hefesto Authors
-"""The M7 PDK standard-cell cases (openspec/changes/archive/2026-11-30-m7-extraction design D21, task 17.4; Open Question 4 (a)).
+"""The M7 PDK standard-cell cases (openspec/changes/m7-extraction design D21, task 17.4; Open Question 4 (a)).
 
 ``EXTRACT-PDK-<lib>`` extracts every cell of a PDK's standard-cell library with the PDK's default extract
 style (the first style of its tech file, ``ngspice()`` for all three, task 2.1):

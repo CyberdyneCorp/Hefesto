@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 The Hefesto Authors
 """Authors NL-RES-01..08 (tests/golden/NETLIST/CASES.md; capabilities extresist-command and
-extresist-output; openspec/changes/archive/2026-11-30-m7-extraction/design.md D16, D21, task 17.3).
+extresist-output; openspec/changes/m7-extraction/design.md D16, D21, task 17.3).
 
 Each case writes its own technology ``input/restest.tech`` (an inverter process: ndiff, pdiff,
 poly, nfet, pfet, the contacts ndc, pdc, pc on active and via on metal1, metal1 and metal2, with

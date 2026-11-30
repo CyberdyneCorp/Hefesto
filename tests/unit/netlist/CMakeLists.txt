@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 The Hefesto Authors
 #
-# Unit tests of the netlist area (openspec/changes/archive/2026-11-30-m7-extraction/design.md D2/D3).
+# Unit tests of the netlist area (openspec/changes/m7-extraction/design.md D2/D3).
 # Owner: INTEGRATION (this file and the shared tests here). Each
 # subdirectory is owned by its workstream and builds its own executable once
 # it has a *_test.cpp:

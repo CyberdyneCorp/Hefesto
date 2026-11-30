@@ -7,7 +7,7 @@
 
 It is **data-compatible with [Magic VLSI](https://github.com/RTimothyEdwards/magic)**. Hefesto reads and writes the same files as Magic, and produces the same DRC results, GDS and netlists. So the open PDKs, sky130, gf180mcu and IHP sg13g2, work unchanged.
 
-> **Status: M0 to M7 complete (M5, M6 and M7 archived); M8 (schematic capture), M9 (LVS and simulation) and M10 (3D view, plotting and routing) in progress. The Desktop Alpha (M4) awaits the user's sign-off.**
+> **Status: M0 to M6 complete (M5 and M6 archived); M7 (extraction) at its exit check, waiting for one decision (Q-EXTRACT-47); M8 (schematic capture), M9 (LVS and simulation) and M10 (3D view, plotting and routing) in progress. The Desktop Alpha (M4) awaits the user's sign-off.**
 > - **Specs:** 169 capabilities in [`openspec/specs/`](openspec/specs/); every milestone's readiness and requirement coverage are checked in CI ([`docs/roadmap.md`](docs/roadmap.md) has the per-milestone status).
 > - **Layout, DRC and scripting (M1 to M4):** Magic technology files, the corner-stitched database, `.mag` read and write (all 441 sky130 standard cells round-trip byte-identical), Magic's editing command set with undo, connectivity and the wiring tool, Magic's DRC with the background checker, an embedded sandboxed Tcl that runs the sky130A, gf180mcuD and ihp-sg13g2 startup and device scripts unchanged, PCells (Tcl and native C++ generators) and the cell, library and technology managers.
 > - **Interchange (M5, M6):** mask generation with every cifoutput/cifinput operator, GDS and CIF read and write, LEF/DEF and OASIS; every golden case matches Magic or carries an approved deviation.
@@ -292,7 +292,7 @@ Forge tokens: graphite UI chrome, one ember accent, Inter and JetBrains Mono. La
 | M4 | Scripting and PDK integration (complete; Desktop Alpha sign-off pending) | Desktop Alpha |
 | M5 | Mask generation, GDS and CIF (complete) | |
 | M6 | LEF/DEF and OASIS (complete) | |
-| M7 | Extraction and netlisting (complete) | |
+| M7 | Extraction and netlisting (exit check met except one pending decision) | |
 | M8 | Schematic capture (in progress) | |
 | M9 | LVS and simulation, including advanced analog (in progress; `lvs` compares SPICE netlist files with netgen setup files, headless or in the desktop app; the `sim` command runs testbenches, sweeps, corners and Monte Carlo) | Desktop Beta |
 | M10–M12 | 3D (in progress), plotting and routing (in progress), EM/IR, digital flow, AI agent, legacy tools | |

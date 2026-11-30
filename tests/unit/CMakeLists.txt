@@ -36,7 +36,7 @@
 #            workstream (openspec/changes/m10-3d-view design.md D2/D3)   (always)
 #   netlist/ extresist/  INTEGRATION (M7 shared tests); each subdirectory is
 #            owned by its workstream; antenna/ ANTENNA; extract/ gains the M7
-#            subdirectories (openspec/changes/archive/2026-11-30-m7-extraction design.md D2/D3)
+#            subdirectories (openspec/changes/m7-extraction design.md D2/D3)
 #            (always)
 #   lvs/ sim/  SCAFFOLD (M9 shared tests); each subdirectory is owned by its
 #            workstream (openspec/changes/m9-lvs-simulation design.md D3)

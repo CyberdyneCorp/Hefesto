@@ -22,7 +22,7 @@
 // stale cache cannot silently change what a test checks; a test whose data
 // set is missing skips. Owner: PDK (openspec/changes/m4-scripting/design.md D2, D15, and
 // openspec/changes/archive/2026-11-24-m5-mask-gds-cif/design.md D2, D19, openspec/changes/archive/2026-11-22-m6-lef-def-oasis/design.md D2, and
-// openspec/changes/m8-schematic/design.md D17, openspec/changes/archive/2026-11-30-m7-extraction/design.md D21); the device
+// openspec/changes/m8-schematic/design.md D17, openspec/changes/m7-extraction/design.md D21); the device
 // libraries were added by NATIVE in M4 round 2, the standard-cell helpers of the M7 PDK cases in M7 round 1.
 
 #pragma once
@@ -164,7 +164,7 @@ inline std::optional<std::filesystem::path> pinned_gds(const PinnedGds& gds) {
   return *dir / std::string{gds.file};
 }
 
-// The standard-cell libraries of the M7 PDK golden cases (openspec/changes/archive/2026-11-30-m7-extraction design D21, Open
+// The standard-cell libraries of the M7 PDK golden cases (openspec/changes/m7-extraction design D21, Open
 // Question 4 (a), task 2.1): one library per PDK, from data sets that already exist. sky130_fd_sc_hd and
 // gf180mcu_fd_sc_mcu7t5v0 are read from the `.mag` libraries of the sky130 and gf180mcu sets; sg13g2_stdcell
 // has no `.mag` cells and is read with `gds read` from the ihp-gds-sc set (the standard-cell library alone,

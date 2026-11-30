@@ -3,7 +3,7 @@
 //
 // The node lookups EXTCAP and EXTDEV use during a production pass read
 // RegionFinder's encoded client slots (regions.hpp), not a plain index
-// (openspec/changes/archive/2026-11-30-m7-extraction design D6, D8; M7 R3 integration).
+// (openspec/changes/m7-extraction design D6, D8; M7 R3 integration).
 // Owner: INTEGRATION.
 
 #include <catch2/catch_test_macros.hpp>

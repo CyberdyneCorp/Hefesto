@@ -308,7 +308,7 @@ Decision X-2 (tiered bug handling) applies to these entries, behind the `netgen-
 - Magic behavior: n/a.
   - Step 1 of the `lvs-command` requirement "Layout netlist from extraction" extracts "as `extract all` would".
   - Design D18 of the M7 plan gives M9 `extract::ensure_extracted` instead. It re-extracts only stale or missing cells and their parents, as Magic's `extract` does. Magic's `extract all` ignores timestamps.
-- Evidence: `openspec/specs/lvs-command/spec.md` (Requirement "Layout netlist from extraction"); `openspec/changes/archive/2026-11-30-m7-extraction/design.md` D18; Magic `extract/ExtMain.c:284-299`, `:360-384`
+- Evidence: `openspec/specs/lvs-command/spec.md` (Requirement "Layout netlist from extraction"); `openspec/changes/m7-extraction/design.md` D18; Magic `extract/ExtMain.c:284-299`, `:360-384`
   - Magic's incremental check (`extTimestampMisMatch`, `extract/ExtMain.c:968-990`) compares only the `timestamp` line of the `.ext` file with the cell's timestamp. A `.ext` file written under another extract style or technology therefore looks current, although its `tech` and `style` lines (`extract/ExtCell.c:573-582`) say otherwise.
 - Options: (a) extract incrementally with `ensure_extracted`, treating a `.ext` file as stale when it is missing, when its timestamp differs, or when its `tech` or `style` line differs from the current ones (an open item against M7's `ensure_extracted`); the netlist equals the `extract all` netlist whenever the `.ext` files are current; (b) always run `extract all`; (c) a setting, defaulting to incremental.
 - Recommendation: (a). For an up-to-date hierarchy the result is the same, and LVS reruns on large layouts become fast. The header check closes the one case in which Magic's timestamp check would accept a file that `extract all` would not produce. A user who wants a full re-extraction can run `extract all` first.
@@ -322,7 +322,7 @@ Decision X-2 (tiered bug handling) applies to these entries, behind the `netgen-
   - M7's `netlist::spice::render` returns only the text (`src/core/include/hefesto/netlist/spice/spice.hpp:44-45`).
   - M8's `schem::netlist` returns no map of instances or nets (`src/core/include/hefesto/schem/net/netlist.hpp:99-107`).
   - M7 design D18 makes any change to these entry points after M7 exits an open item for M9.
-- Evidence: the files above; `openspec/changes/archive/2026-11-30-m7-extraction/design.md` D18 ("Stability")
+- Evidence: the files above; `openspec/changes/m7-extraction/design.md` D18 ("Stability")
 - Options:
   - (a) Add entry points without changing the existing ones:
     - `netlist::spice::render_with_map`, and a `NameMap` field in `schem::NetlistResult`;

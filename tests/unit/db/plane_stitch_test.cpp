@@ -2,7 +2,7 @@
 // Copyright 2026 The Hefesto Authors
 //
 // db::StitchEditor, the restricted split/join header for extresist's
-// fracture planes (openspec/changes/archive/2026-11-30-m7-extraction design D6, Open Question
+// fracture planes (openspec/changes/m7-extraction design D6, Open Question
 // 1 (a); task 3.4; Magic's TiSplitX and TiJoinY1 as ResSplitX uses them,
 // resis/ResFract.c:436-488). Invalid edits change nothing.
 

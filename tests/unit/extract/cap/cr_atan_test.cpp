@@ -2,7 +2,7 @@
 // Copyright 2026 The Hefesto Authors
 //
 // The correctly rounded atan and the fringe fraction of Open Question 3 (a)
-// (openspec/changes/archive/2026-11-30-m7-extraction/design.md D4, D22; tasks.md 6.4): bit for
+// (openspec/changes/m7-extraction/design.md D4, D22; tasks.md 6.4): bit for
 // bit against a 300-bit reference on every leg, and pinned fringe_fraction
 // values. Owner: EXTCAP.
 

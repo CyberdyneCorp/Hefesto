@@ -2,7 +2,7 @@
 // Copyright 2026 The Hefesto Authors
 //
 // extract-tech-section on the three pinned PDKs through the editor's
-// tech-load hook (openspec/changes/archive/2026-11-30-m7-extraction tasks.md 4.7, design D7
+// tech-load hook (openspec/changes/m7-extraction tasks.md 4.7, design D7
 // "No new diagnostics on PDKs"): the extract section's messages of a tech
 // load are exactly the lines Magic prints for it in the golden cases'
 // captured stdout (tests/golden/LEFDEF/cases/LEFDEF-RT-*), and the

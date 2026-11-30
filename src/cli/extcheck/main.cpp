@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 The Hefesto Authors
 //
-// hefesto-extcheck entry point (openspec/changes/archive/2026-11-30-m7-extraction/design.md
+// hefesto-extcheck entry point (openspec/changes/m7-extraction/design.md
 // D15): passes argv to netlist::extcheck::run, which prints the usage text
 // with argv[0] as the program name.
 //

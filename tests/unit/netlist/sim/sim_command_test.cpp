@@ -2,7 +2,7 @@
 // Copyright 2026 The Hefesto Authors
 //
 // Tests of the `ext2sim` / `exttosim` command (netlist/sim/sim.hpp;
-// capability netlist-sim; openspec/changes/archive/2026-11-30-m7-extraction/design.md D15):
+// capability netlist-sim; openspec/changes/m7-extraction/design.md D15):
 // the option handlers, the first-word rule, help, and the run with a
 // hand-built source or EXTFLAT's read and flattening of `.ext` files in
 // an in-memory file system. The run parses its flags with

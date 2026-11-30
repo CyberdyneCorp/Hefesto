@@ -37,7 +37,7 @@ DIR, for the profiling job. bench/extresist/extresist_bench.py runs its
 workload through this module's harness (``Bench``).
 
 Exit status: 0 when the counts agree and every operation wrote its output, 1
-otherwise, 2 on a setup error. Owner: PERF (openspec/changes/archive/2026-11-30-m7-extraction design D3).
+otherwise, 2 on a setup error. Owner: PERF (openspec/changes/m7-extraction design D3).
 """
 
 from __future__ import annotations

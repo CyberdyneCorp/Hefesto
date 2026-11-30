@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 The Hefesto Authors
-"""The requirement audit of the M7 catalogues (openspec/changes/archive/2026-11-30-m7-extraction design D21, task 17.2).
+"""The requirement audit of the M7 catalogues (openspec/changes/m7-extraction design D21, task 17.2).
 
 Every `exact` and `behavioral` requirement of the 21 M7 capabilities (204, from
 ``scripts/check_requirement_coverage.py --milestone M7``) is listed in the audit table of the catalogue

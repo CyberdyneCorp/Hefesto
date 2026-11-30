@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 The Hefesto Authors
 //
-// M7 round 3 additions to the flattening (openspec/changes/archive/2026-11-30-m7-extraction
+// M7 round 3 additions to the flattening (openspec/changes/m7-extraction
 // tasks.md 11.3, 12.1, 19.1): the root's port entries with their indices
 // in node-table order, the local area and perimeter of device terminals
 // and substrates, and the non-Tcl global rule of the standalone programs.
