@@ -203,6 +203,41 @@ TEST_CASE("walk length cap", DEST_REQ) {
   CHECK(walks[0].rect == db::Rect{-5, 10, 7, 17});
 }
 
+TEST_CASE("regression: contact walks over a destination are painted on the other layer", DEST_REQ) {
+  // Q-LEGACY-111 (fix, both modes): Magic's mzCWalksFunc2 crashes on the
+  // first contact walk; the decided fix paints the walks rather than
+  // building none. A metal1 destination larger than m2c gets contact-walk
+  // labels on metal2 over it.
+  for (const bool compat : {true, false}) {
+    INFO("magic-compat " << compat);
+    MazeFixture f(route::maze::test::kM1M2, compat);
+    f.paint({10, 10, 60, 60}, "metal1");
+    const auto req = f.request();
+    Engine e(req);
+    e.init_route();
+    e.add_dest({10, 10, 60, 60}, f.type("metal1"));
+    EngineTestAccess::build_dest_area_blocks(e);
+    tech::TypeMask walk_labels;
+    walk_labels.set(kAboveLrWalk);
+    walk_labels.set(kAboveUdWalk);
+    walk_labels.set(kBelowLrWalk);
+    walk_labels.set(kBelowUdWalk);
+    const auto count = [&](const StripPlane& plane) {
+      int n = 0;
+      plane.enumerate({10, 10, 60, 60}, walk_labels, [&](const StripTile&) {
+        ++n;
+        return true;
+      });
+      return n;
+    };
+    const EngineType& m2 = e.route_types()[f.rt(e, "metal2")];
+    CHECK(count(m2.h) > 0);
+    CHECK(count(m2.v) > 0);
+    const EngineType& m1 = e.route_types()[f.rt(e, "metal1")];
+    CHECK(count(m1.h) == 0);  // the walks belong to the contact's other layer
+  }
+}
+
 TEST_CASE("start on route layer", INIT_REQ) {
   MazeFixture f;
   f.paint({10, 10, 20, 20}, "metal1");

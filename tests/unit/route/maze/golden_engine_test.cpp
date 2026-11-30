@@ -266,3 +266,40 @@ TEST_CASE("regression: LEG-MZ-15 expandEndpoints destination does not crash", "[
     CHECK_FALSE(result.paint.empty());
   }
 }
+
+TEST_CASE("LEG-MZ-01 saveParameters matches the capture apart from the unnamed spacing slots",
+          "[cap:router-maze][req:Width and spacing derivation from DRC]") {
+  // deviations.toml masks the whole p.ir of LEG-MZ-01 for Q-LEGACY-35
+  // (Magic lists a spacing for every type slot up to TT_MAXTYPES, the
+  // unnamed ones as "(null)"); every other line is compared here.
+  const fs::path tech_path = scmos_tech();
+  if (tech_path.empty()) {
+    SKIP("no scmos technology (set HEFESTO_SCMOS_TECH)");
+  }
+  maze::test::MazeSession s(true);
+  s.file("/case/scmos.tech", read_text(tech_path));
+  s.run("tech load /case/scmos.tech -noprompt");
+  // saveParameters writes with the C library, as Magic's fopen, so the file
+  // goes to the local disk rather than the session's in-memory file system.
+  const fs::path dir = fs::temp_directory_path() / "hefesto_maze_golden_test";
+  fs::create_directories(dir);
+  const fs::path file = dir / "p.ir";
+  fs::remove(file);
+  s.run("iroute saveParameters " + file.string());
+  const std::string written = read_text(file);
+  fs::remove(file);
+  REQUIRE_FALSE(written.empty());
+  std::istringstream expected_in(read_text(case_dir("LEG-MZ-01") / "expected" / "p.ir"));
+  std::string expected;
+  std::string line;
+  int null_slots = 0;
+  while (std::getline(expected_in, line)) {
+    if (line.find(" (null) ") != std::string::npos) {
+      ++null_slots;
+      continue;
+    }
+    expected += line + "\n";
+  }
+  CHECK(null_slots > 0);
+  CHECK(written == expected);
+}
