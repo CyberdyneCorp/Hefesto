@@ -2,7 +2,7 @@
 // Copyright 2026 The Hefesto Authors
 //
 // Label attachment, label roles, name selection and the per-node records
-// (capability extract-nodes-and-labels; openspec/changes/m7-extraction
+// (capability extract-nodes-and-labels; openspec/changes/archive/2026-11-30-m7-extraction
 // tasks.md 5.2, 5.3). Every emitted file is read back by extflat's reader.
 // Owner: EXTNODE.
 

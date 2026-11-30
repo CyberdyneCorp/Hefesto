@@ -377,7 +377,7 @@ release notices.
 - **Schematic scripts cannot close or move the standard channels**
   (`SCRIPT-SANDBOX-007`).
 
-## Unreleased (M7: extraction and netlisting, in progress)
+## Unreleased (M7: extraction and netlisting, complete)
 
 ### Added
 
@@ -434,6 +434,17 @@ release notices.
   sg13g2 standard cells now match Magic's.
 - `extract` is faster (about 2.5x fewer instructions on the extraction bench), and
   `ext2spice` and `ext2sim` now run in fewer instructions than Magic.
+- **Interrupting a desktop extraction.** Ctrl-C and the Interrupt card
+  now cancel the running Extract job before interrupting the console, and
+  the job sees the cancel inside the cell being extracted: the previous
+  `.ext` is kept and no temporary file is left.
+- **sky130 `sdfrbp_1` substrate name.** With magic-compat ON a substrate
+  label over space beside a substrate port is renamed by `extract do
+  unique` as Magic does (`VNB_uq0`); with it OFF the substrate keeps one
+  name (`VNB`). The sky130 standard-cell extraction now matches Magic
+  apart from the approved `probec_p_8` width.
+- `.res.ext` reading stops with a diagnostic past 2^24 records or 2^27
+  tokens (2^22 records and 2^25 tokens for the 3D resistance overlay).
 
 ### Changed
 

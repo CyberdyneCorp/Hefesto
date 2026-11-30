@@ -2,7 +2,7 @@
 // Copyright 2026 The Hefesto Authors
 //
 // Tests of the `.sim` writer (netlist/sim/writer.hpp; capability
-// netlist-sim; openspec/changes/m7-extraction/design.md D15). The visit data
+// netlist-sim; openspec/changes/archive/2026-11-30-m7-extraction/design.md D15). The visit data
 // is built by hand: extflat's flattening fills it through from_netlist().
 
 #include <catch2/catch_test_macros.hpp>

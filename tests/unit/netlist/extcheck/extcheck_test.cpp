@@ -2,7 +2,7 @@
 // Copyright 2026 The Hefesto Authors
 //
 // Tests of extcheck (netlist/extcheck/extcheck.hpp, counts.hpp; capability
-// netlist-extcheck; openspec/changes/m7-extraction/design.md D15). The
+// netlist-extcheck; openspec/changes/archive/2026-11-30-m7-extraction/design.md D15). The
 // end-to-end runs read NL-CHK-01's inputs (tests/golden/NETLIST/cases/
 // NL-CHK-01/input) through EXTFLAT's read and flattening.
 

@@ -2,7 +2,7 @@
 // Copyright 2026 The Hefesto Authors
 //
 // --capture-running for the Extract button's running capture
-// (openspec/changes/m7-extraction task 16.1, design D19): with an --input
+// (openspec/changes/archive/2026-11-30-m7-extraction task 16.1, design D19): with an --input
 // script it arms once that script starts, so the Interrupt card of the
 // --run script (`load big`, 8 s on the runner) is not the frame captured;
 // without --input it arms at once, as before. Also: the Extract slot of the

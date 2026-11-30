@@ -239,7 +239,7 @@ When you change a LEF, DEF, OASIS or `.ext` reader, replay the seeds of these ta
 
 ## Extraction, netlisting, extresist and antenna input (M7 review, 2026-11-26)
 
-The M7 readers and passes (`src/core/src/extract/`, `extflat/`, `netlist/`, `extresist/`, `antenna/`) treat technology files, `.ext` and `.res.ext` files and layouts as hostile input (design D24 of `openspec/changes/m7-extraction/`, task 19.3). The review covered M7-S1..S8 by reading the readers, the extraction passes and the output paths, and by replaying the four M7 fuzz corpora and `fuzz_ext_reader` (below). New limits on crafted input follow the user's standing rule of 2026-11-25: a limit applied in both `magic-compat` modes is approved with its recommended value, recorded in `docs/decisions/m7-decision-table.md` ("Standing rule for crafted-input resource limits") and reported.
+The M7 readers and passes (`src/core/src/extract/`, `extflat/`, `netlist/`, `extresist/`, `antenna/`) treat technology files, `.ext` and `.res.ext` files and layouts as hostile input (design D24 of `openspec/changes/archive/2026-11-30-m7-extraction/`, task 19.3). The review covered M7-S1..S8 by reading the readers, the extraction passes and the output paths, and by replaying the four M7 fuzz corpora and `fuzz_ext_reader` (below). New limits on crafted input follow the user's standing rule of 2026-11-25: a limit applied in both `magic-compat` modes is approved with its recommended value, recorded in `docs/decisions/m7-decision-table.md` ("Standing rule for crafted-input resource limits") and reported.
 
 ### Bounds in place
 

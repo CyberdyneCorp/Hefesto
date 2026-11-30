@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 The Hefesto Authors
 //
-// Fixture of the extract/cap tests (openspec/changes/m7-extraction tasks.md
+// Fixture of the extract/cap tests (openspec/changes/archive/2026-11-30-m7-extraction tasks.md
 // 6.1-6.7): the EXTRACT golden cases' technology (tools/golden/authoring/
 // exttest.tech, its planes, types, contacts and connectivity) with a
 // test's own `extract` style lines, a cell painted by hand, and a small

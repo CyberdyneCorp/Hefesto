@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 The Hefesto Authors
 """Authors MISC-ANT-01..09 (tests/golden/MISC/CASES.md; capability antenna-check;
-openspec/changes/m7-extraction design D17, D21, task 17.3).
+openspec/changes/archive/2026-11-30-m7-extraction design D17, D21, task 17.3).
 
 Each case writes its own technology ``input/anttest.tech`` (planes well, active, metal1, metal2,
 metal3; a gate type ``nfet``; contacts ``pc`` (poly), ``ndc`` (ndiff), ``via1`` homed on metal1 and

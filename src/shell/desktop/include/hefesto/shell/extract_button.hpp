@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 The Hefesto Authors
 //
-// The top bar's "Extract" button (openspec/changes/m7-extraction/design.md
+// The top bar's "Extract" button (openspec/changes/archive/2026-11-30-m7-extraction/design.md
 // D19, task 16.1): painted and disabled since M1, enabled in M7. A click
 // runs `extract all` on the root of the active window as a typed command
 // (Console echo, history, session log); the run reports through

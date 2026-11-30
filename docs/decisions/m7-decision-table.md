@@ -3,7 +3,7 @@
 M7 ("Extraction and netlisting", docs/roadmap.md) cannot start until every open question its specs cite has a `Resolution:` line. `python3 scripts/check_milestone_readiness.py --milestone M7` lists 56: 19 in `docs/decisions/open-questions/EXTRACT.md`, 4 in `MISC.md` (antenna check) and 33 in `NETLIST.md`. Each entry was checked against Magic 8.3.694 (fc5daa9e, `/Users/leonardo/trabalho/magic`, read-only) and, where a PDK is named, against the sky130A, gf180mcuD and ihp-sg13g2 tech files. Each entry carries a rewritten `Recommendation:` line with the full reasoning; corrected evidence is marked `(corrected 2026-11-13: ...)`, and evidence that was right gets a `Verified 2026-11-13:` line. **All 56 were approved on 2026-11-13** as drafted, with no option changed; the three closest calls below take their recommended option (a). Each entry now carries `Status: approved (recommendation drafted 2026-11-13, approved 2026-11-13)` and a `Resolution:` line, and `python3 scripts/check_milestone_readiness.py --milestone M7` reports `M7: ready`.
 
 
-**Status as of 2026-11-21.** The 56 entries above stay approved. The M7 implementation plan (`openspec/changes/m7-extraction/`, drafted 2026-11-20) raised nine planning questions and one new behaviour entry, Q-EXTRACT-27. **All ten were approved by the user on 2026-11-21, each with its recommended option**: (a) for Open Questions 1–9 and fix for Q-EXTRACT-27 (sections "Planning questions raised by the M7 plan" and "Entries raised by the M7 plan" below). The spec edits they imply are applied ("Spec changes the answers imply"). `extract-commands` and `extresist-output` now cite Q-EXTRACT-27, so `check_milestone_readiness.py --milestone M7` checks 57 entries and reports ready. The plan's round R0 (tasks section 1) is done. A review of the plan was applied the same day: rows 2, 3, 4, 6 and 9 and Q-EXTRACT-27 below reflect it (the as-landed M10 scaffold, the `atan` fallback, the `ihp-gds-sc` set and size budget, the `extcheck` case mode, the 155-case total, and `.res.ext` in Q-EXTRACT-27).
+**Status as of 2026-11-21.** The 56 entries above stay approved. The M7 implementation plan (`openspec/changes/archive/2026-11-30-m7-extraction/`, drafted 2026-11-20) raised nine planning questions and one new behaviour entry, Q-EXTRACT-27. **All ten were approved by the user on 2026-11-21, each with its recommended option**: (a) for Open Questions 1–9 and fix for Q-EXTRACT-27 (sections "Planning questions raised by the M7 plan" and "Entries raised by the M7 plan" below). The spec edits they imply are applied ("Spec changes the answers imply"). `extract-commands` and `extresist-output` now cite Q-EXTRACT-27, so `check_milestone_readiness.py --milestone M7` checks 57 entries and reports ready. The plan's round R0 (tasks section 1) is done. A review of the plan was applied the same day: rows 2, 3, 4, 6 and 9 and Q-EXTRACT-27 below reflect it (the as-landed M10 scaffold, the `atan` fallback, the `ihp-gds-sc` set and size budget, the `extcheck` case mode, the 155-case total, and `.res.ext` in Q-EXTRACT-27).
 
 **Status as of 2026-11-23.** The user approved the R2 follow-ups M7-14 to M7-18 with their recommended options: Q-NETLIST-54 (compat), Q-EXTRACT-30 (fix, confirmed), Q-NETLIST-55 to 58 (compat-neutral) and the plan item M7-18 (section "Entries approved 2026-11-23").
 
@@ -177,7 +177,7 @@ Proposed in round R8 ("Proposed in round R8 (pending)"): compat 1 (EXTRACT-47), 
 
 ## Planning questions raised by the M7 plan
 
-These come from planning the implementation, not from the specs. Each is drafted in `openspec/changes/m7-extraction/design.md` "Open Questions" with its options and reasons. **All nine were approved by the user on 2026-11-21, each with its recommended option (a).** Options are listed with the recommended one first.
+These come from planning the implementation, not from the specs. Each is drafted in `openspec/changes/archive/2026-11-30-m7-extraction/design.md` "Open Questions" with its options and reasons. **All nine were approved by the user on 2026-11-21, each with its recommended option (a).** Options are listed with the recommended one first.
 
 Evidence tags: **[magic]** Magic 8.3.694 source at fc5daa9e (`/Users/leonardo/trabalho/magic`, read-only); **[spec]** a Hefesto capability spec; **[code]** Hefesto at origin/main 0c5f29fb; **[data]** the pinned PDK sets; **[plan]** an earlier milestone plan or user decision.
 
@@ -212,7 +212,7 @@ The entry is in `docs/decisions/open-questions/EXTRACT.md` with `Status: approve
 
 ## Entries approved 2026-11-22
 
-Raised by the R1 workstreams and the R1 integration for Magic behaviours no row covered, and for plan items that needed the user's acceptance. **All were approved by the user on 2026-11-22, each with its recommended option.** The open-questions entries carry `Status: approved 2026-11-22` and a `Resolution:` line; the plan items are recorded in `openspec/changes/m7-extraction/design.md` and `tasks.md`.
+Raised by the R1 workstreams and the R1 integration for Magic behaviours no row covered, and for plan items that needed the user's acceptance. **All were approved by the user on 2026-11-22, each with its recommended option.** The open-questions entries carry `Status: approved 2026-11-22` and a `Resolution:` line; the plan items are recorded in `openspec/changes/archive/2026-11-30-m7-extraction/design.md` and `tasks.md`.
 
 ### Behaviour questions
 
@@ -252,7 +252,7 @@ Applied 2026-11-22, after the approval:
 
 ## Entries approved 2026-11-23
 
-Raised by the R2 workstreams and the R2 review for Magic behaviours no row covered, for a both-modes fix made by the standing rule, and for a plan item. **All were approved by the user on 2026-11-23, each with its recommended option.** The open-questions entries carry `Status: approved 2026-11-23` and a `Resolution:` line; the plan item is recorded in `openspec/changes/m7-extraction/design.md` and `tasks.md`.
+Raised by the R2 workstreams and the R2 review for Magic behaviours no row covered, for a both-modes fix made by the standing rule, and for a plan item. **All were approved by the user on 2026-11-23, each with its recommended option.** The open-questions entries carry `Status: approved 2026-11-23` and a `Resolution:` line; the plan item is recorded in `openspec/changes/archive/2026-11-30-m7-extraction/design.md` and `tasks.md`.
 
 ### Behaviour questions
 
@@ -419,7 +419,7 @@ Applied 2026-11-28 (round R7), after the approval:
 
 ## Entries approved 2026-11-29
 
-Proposed in round R7 (2026-11-28) and in the round-R8 plan; **all were approved by the user on 2026-11-29, each with its recommended option**, and recorded in round R8 (branch `m7-round8-decide`). Q-NETLIST-78 is the only one with an open-questions entry; it carries `Status: approved 2026-11-29` and a `Resolution:` line. The others are plan items, recorded here and in `openspec/changes/m7-extraction/design.md`.
+Proposed in round R7 (2026-11-28) and in the round-R8 plan; **all were approved by the user on 2026-11-29, each with its recommended option**, and recorded in round R8 (branch `m7-round8-decide`). Q-NETLIST-78 is the only one with an open-questions entry; it carries `Status: approved 2026-11-29` and a `Resolution:` line. The others are plan items, recorded here and in `openspec/changes/archive/2026-11-30-m7-extraction/design.md`.
 
 ### M7-R7-1 (task 18.1): extresist-bench Magic count
 

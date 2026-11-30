@@ -11,7 +11,7 @@ UI. Every `#include` / `#import` under src/core/ is matched against FORBIDDEN.
 Restricted headers (RESTRICTED) may be included only from the listed areas and
 files: `hefesto/db/plane_stitch.hpp`, the stitch editor that breaks the canonical
 tile decomposition, only from extract/ and extresist/ and from its own
-implementation file db/plane_stitch.cpp (openspec/changes/m7-extraction design
+implementation file db/plane_stitch.cpp (openspec/changes/archive/2026-11-30-m7-extraction design
 D5, D6); the rest of db/ may not include it.
 
 Usage:

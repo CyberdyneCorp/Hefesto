@@ -2,7 +2,7 @@
 // Copyright 2026 The Hefesto Authors
 //
 // The subcell parts of extract-devices and extract-substrate
-// (openspec/changes/m7-extraction tasks.md 7.7) and the node table's
+// (openspec/changes/archive/2026-11-30-m7-extraction tasks.md 7.7) and the node table's
 // adjustment values when two nodes with values are unified (both modes).
 // They need hierarchical cells, so they live with the extract/hier tests.
 // Owner: EXTHIER (EXTDEV's subcell parts).

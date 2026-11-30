@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 The Hefesto Authors
 //
-// M7 scaffold (openspec/changes/m7-extraction tasks.md 3.2, 3.3, 3.5): the
+// M7 scaffold (openspec/changes/archive/2026-11-30-m7-extraction tasks.md 3.2, 3.3, 3.5): the
 // netlist, extresist and antenna code areas exist; `extract`/`ext`,
 // `ext2spice`/`exttospice`, `ext2sim`/`exttosim`, `extresist` and
 // `antennacheck` are registered with Magic's full option tables, option

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 The Hefesto Authors
 //
-// extract-substrate on single cells (openspec/changes/m7-extraction
+// extract-substrate on single cells (openspec/changes/archive/2026-11-30-m7-extraction
 // tasks.md 7.6): the substrate seeds, the isolated substrate plane, naming
 // with `$` variables (Q-EXTRACT-9; scripting-api "Script variables read by
 // the engine", SCRIPT-API-16's input), the substrate record, device
