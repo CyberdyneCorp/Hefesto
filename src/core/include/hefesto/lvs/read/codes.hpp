@@ -37,5 +37,9 @@ inline constexpr std::string_view kBadLimit = "LVS-READ-022";
 inline constexpr std::string_view kIncludeUnreadable = "LVS-READ-023";
 inline constexpr std::string_view kPathUnreadable = "LVS-READ-024";
 inline constexpr std::string_view kIncludeCount = "LVS-READ-025";
+inline constexpr std::string_view kVerilogPlaceholder = "LVS-READ-026";
+inline constexpr std::string_view kVerilogSkipped = "LVS-READ-027";
+inline constexpr std::string_view kVerilogLimit = "LVS-READ-028";
+inline constexpr std::string_view kRecordSkipped = "LVS-READ-029";
 
 }  // namespace hefesto::lvs::read_codes

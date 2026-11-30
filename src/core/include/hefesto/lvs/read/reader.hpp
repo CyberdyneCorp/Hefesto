@@ -6,8 +6,8 @@
 // CDL, structural Verilog, `.sim` and legacy `.ext` are read into a
 // NetlistDb; includes resolve through the platform file service.
 //
-// M9 round 1 implements SPICE and CDL (tasks.md 6.1, 6.2). Verilog, `.sim`
-// and `.ext` (task 6.3) still fail with CORE-NOTIMPL-009.
+// M9 round 1 implements SPICE and CDL (tasks.md 6.1, 6.2); round 6 adds
+// structural Verilog, `.sim` and legacy `.ext` (task 6.3).
 //
 // Owner: LVSREAD.
 
@@ -47,6 +47,13 @@ struct ReadLimits {
   std::size_t logical_line = std::size_t{16} << 20;  // 16 MiB
   std::size_t name_length = 4096;                    // 4 KiB
   std::uint64_t devices = kMaxDevicesPerRun;         // instances in the netlist database
+  // Added in M9 R6 (task 6.3, Verilog; standing rule of 2026-11-25, both
+  // modes, LVS-READ-028): the bits of one range, replication or literal;
+  // the generate-loop iterations of one read; the nesting of expressions,
+  // blocks and macro expansions.
+  std::size_t bus_width = std::size_t{1} << 20;                 // 1048576 bits
+  std::uint64_t generate_iterations = std::uint64_t{1} << 24;  // 16777216 per read
+  std::size_t nesting = 64;
 };
 
 /// LVS-READ-022 when a limit is zero or above twice its default.
