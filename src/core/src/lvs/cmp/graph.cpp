@@ -7,6 +7,7 @@
 //
 // Owner: LVSALG.
 
+#include <array>
 #include <map>
 #include <string>
 
@@ -59,17 +60,34 @@ class GraphBuilder {
   }
 
  private:
-  [[nodiscard]] std::string canonical(const std::string& name) const {
-    std::string key = s_.case_insensitive ? name_key(name) : name;
-    const auto alias = aliases_.find(key);
-    return alias != aliases_.end() ? alias->second : key;
+  [[nodiscard]] std::string key_of(const std::string& name) const {
+    return s_.case_insensitive ? name_key(name) : name;
   }
 
+  /// The canonical class name of `name` in circuit `circuit` (0 or 1): its
+  /// key, or the identity an `equate classes` entry gave it on that side.
+  [[nodiscard]] std::string canonical(const std::string& name, std::size_t circuit) const {
+    std::string key = key_of(name);
+    const auto& aliases = aliases_.at(circuit);
+    const auto alias = aliases.find(key);
+    return alias != aliases.end() ? alias->second : key;
+  }
+
+  /// Side-aware `equate classes` aliases (Q-LVS-29): each entry renames one
+  /// class per circuit; a later entry for the same class wins.
   void collect_aliases() {
     for (const auto& [first, second] : s_.options.equated_classes) {
-      const std::string a = s_.case_insensitive ? name_key(first) : first;
-      const std::string b = s_.case_insensitive ? name_key(second) : second;
-      aliases_[b] = a;
+      aliases_[1][key_of(second)] = key_of(first);
+    }
+    for (const auto& entry : s_.options.equated) {
+      if (entry.first.circuit == entry.second.circuit) {
+        continue;
+      }
+      const auto& one = entry.first.circuit == 1 ? entry.first : entry.second;
+      const auto& two = entry.first.circuit == 1 ? entry.second : entry.first;
+      const std::string target = key_of(entry.identity.empty() ? one.cell : entry.identity);
+      aliases_[0][key_of(one.cell)] = target;
+      aliases_[1][key_of(two.cell)] = target;
     }
   }
 
@@ -104,7 +122,7 @@ class GraphBuilder {
     for (std::uint32_t i = 0; i < cell.instances.size(); ++i) {
       const Instance& instance = cell.instances[i];
       const Cell& klass = db.cells.at(instance.cell);
-      const std::string name = canonical(klass.name);
+      const std::string name = canonical(klass.name, circuit);
       const auto [kind, added] = kinds_.try_emplace(name, static_cast<std::uint32_t>(kinds_.size()));
       const std::uint64_t identity = name_hash(name);
       auto [group, fresh] = groups.try_emplace(instance.cell);
@@ -151,7 +169,7 @@ class GraphBuilder {
 
   Comparison::State& s_;
   cmp::Graph& g_;
-  std::map<std::string, std::string> aliases_;
+  std::array<std::map<std::string, std::string>, 2> aliases_;  // per circuit
   std::map<std::string, std::uint32_t> kinds_;
   std::vector<std::vector<std::uint32_t>> vertices_;  // per circuit: NetId -> net vertex
 };
