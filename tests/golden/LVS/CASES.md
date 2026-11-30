@@ -81,7 +81,7 @@ Hefesto runs each case through `hefesto-cli` with the same inputs.
 | NG-HIER-07 | lvs-hierarchy | duplicate pins (same name) and shorted ports (`Y1`,`Y2`) | console messages, matching | Duplicate and shorted pins |
 | NG-HIER-08 | lvs-hierarchy | flattened net names `/x1/n1` visible in mismatch report | fragment net names | Flattening semantics |
 | NG-HIER-09 | lvs-hierarchy | global VDD in subcells, ports elsewhere | conversion, match | Preparing a cell pair |
-| NG-HIER-10 | lvs-hierarchy | `-noflatten={nand.*}` with a mismatched `nand2` | black-boxed `nand2` (pattern is a regular expression) | Black boxes and flattening prohibitions |
+| NG-HIER-10 | lvs-hierarchy | `-noflatten={nand.*}` with a mismatched `nand2` | console only: whether the list takes a pattern (no `comp.out`) | Black boxes and flattening prohibitions |
 | NG-HIER-11 | lvs-hierarchy | `-noflatten=<file>` with a `#` comment line and `nand2` | black-boxed `nand2` (file form) | Black boxes and flattening prohibitions |
 | NG-HIER-12 | lvs-hierarchy | `-noflatten={and2}` with a mismatched `nand2` | `nand2` flattened or kept (anchoring) | Black boxes and flattening prohibitions |
 | NG-HIER-13 | lvs-hierarchy | layout-only `sub w=1` with `cdev v='w*2'`, called `w=3`, vs flat `cdev v=6` | match or property error (expressions evaluated with instance parameters) | Flattening semantics |

@@ -10,7 +10,7 @@ area = "LVS"
 capability = "lvs-hierarchy"
 requirements = ["Black boxes and flattening prohibitions"]
 tool = "netgen"
-description = "-noflatten={nand.*} with a mismatched nand2 subcell: the pattern is a regular expression."
+description = "-noflatten={nand.*} with a mismatched nand2 subcell: whether the list takes a pattern (capture run 46467964752: lvs fails with 'No such cell or bad file number!' and writes no comp.out)."
 provenance = "hefesto"
 
 [reference]
@@ -36,10 +36,4 @@ masks = []
 name = "exitcode.txt"
 source = "exitcode"
 comparator = "bytes"
-masks = []
-
-[[outputs]]
-name = "comp.out"
-source = "comp.out"
-comparator = "lvs-canonical"
 masks = []

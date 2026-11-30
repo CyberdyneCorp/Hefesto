@@ -627,11 +627,11 @@ def hier_cases() -> list[Case]:
                          ".subckt top A Y VDD\nX1 A Y VDD inv\n.ends\n"}, lvs_outputs=True),
         # NG-HIER-10..13 (M9 R6, LVSFLOW): behaviours the spec team could not establish from netgen's text.
         Case("NG-HIER-10", cap, ["Black boxes and flattening prohibitions"],
-             "-noflatten={nand.*} with a mismatched nand2 subcell: the pattern is a regular expression.",
+             "-noflatten={nand.*} with a mismatched nand2 subcell: whether the list takes a pattern (capture "
+             "run 46467964752: lvs fails with 'No such cell or bad file number!' and writes no comp.out).",
              [lvs("input/a.spice top", "input/b.spice top", "", "-noflatten={nand.*}")],
              {"a.spice": nand_bad + ".subckt top A B Y VDD VSS\nX1 A B Y VDD VSS nand2\n.ends\n",
-              "b.spice": NAND2 + ".subckt top A B Y VDD VSS\nX1 A B Y VDD VSS nand2\n.ends\n"},
-             lvs_outputs=True),
+              "b.spice": NAND2 + ".subckt top A B Y VDD VSS\nX1 A B Y VDD VSS nand2\n.ends\n"}),
         Case("NG-HIER-11", cap, ["Black boxes and flattening prohibitions"],
              "-noflatten=<file> naming nand2 after a # comment line: the file form of the no-flatten list.",
              [lvs("input/a.spice top", "input/b.spice top", "", "-noflatten=input/noflat.txt")],
