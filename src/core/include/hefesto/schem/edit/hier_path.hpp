@@ -15,12 +15,23 @@
 
 namespace hefesto::schem {
 
+struct Document;
+
 struct HierPath {
   /// The chosen element of each instance name descended through, top first;
   /// empty at the top.
   std::vector<std::string> elements;
 
   friend bool operator==(const HierPath&, const HierPath&) = default;
+};
+
+/// One level of a hierarchy path: the instance named `instance` (as
+/// written, e.g. `xinv[3:0]`) of `parent` whose schematic is `child`. The
+/// documents are not owned.
+struct PathLevel {
+  const Document* parent = nullptr;
+  const Document* child = nullptr;
+  std::string instance;
 };
 
 /// The path text: `.` then each element followed by `.` (`.x1.xinv[2].`).

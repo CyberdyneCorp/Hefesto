@@ -12,7 +12,7 @@ It is **data-compatible with [Magic VLSI](https://github.com/RTimothyEdwards/mag
 > - **Layout, DRC and scripting (M1 to M4):** Magic technology files, the corner-stitched database, `.mag` read and write (all 441 sky130 standard cells round-trip byte-identical), Magic's editing command set with undo, connectivity and the wiring tool, Magic's DRC with the background checker, an embedded sandboxed Tcl that runs the sky130A, gf180mcuD and ihp-sg13g2 startup and device scripts unchanged, PCells (Tcl and native C++ generators) and the cell, library and technology managers.
 > - **Interchange (M5, M6):** mask generation with every cifoutput/cifinput operator, GDS and CIF read and write, LEF/DEF and OASIS; every golden case matches Magic or carries an approved deviation.
 > - **Extraction (M7):** `extract` (nodes, capacitance, lumped resistance, devices, substrate, hierarchy), `ext2spice`, `ext2sim`, `extcheck`, `extresist` and antenna checking, with the top bar's Extract button. The PDK standard-cell extractions and netlists of sky130, gf180mcu and sg13g2 match Magic (one approved deviation); `extract` runs under its interim instruction gate (1.33x Magic's count, the target stays at or below Magic).
-> - **Schematic capture (M8):** xschem-compatible schematics and symbols, PDK symbol libraries and Tcl generators, SPICE and LVS netlists, the `schematic`/`xschem` commands and the desktop Schematic tab.
+> - **Schematic capture (M8):** xschem-compatible schematics and symbols, PDK symbol libraries and Tcl generators, SPICE and LVS netlists, the `schematic`/`xschem` commands and the desktop Schematic tab. Round 10: every M8 implementation task is done and all SCHEM golden cases replay or carry an approved deviation; the exit waits only on the outside clean-room review (Gate G1). Export to PDF and PNG moves past M8.
 > - **LVS and simulation (M9):** embedded ngspice in a worker process, deck preparation, results and measurements, sweeps, corners and Monte Carlo run sets, the `sim` command, and netgen-compatible LVS (`lvs` on SPICE/CDL netlist files with PDK setup files, headless or non-blocking in the desktop app with its status chip); layout and schematic sources, the result browser, waveforms and the Beta post-layout run are in progress.
 > - **3D (M10):** the 3D tab with layout-layer and mask-layer modes, picking and net highlighting, cross-sections and glTF/STL export (phases 1 and 2 of 3); phase 3 has started with the overlay dropdown, the capacitance heat map and coupling markers from the `.ext` file, and resistance networks with values from `extresist` (current-density and IR-drop/EM overlays wait for M9 results).
 > - **Plotting and routing (M10, in progress):** `plot postscript`, `plot pnm` and `plot svg` (PostScript and PNM byte-identical to Magic), SVG and PNG view export, the maze-router engine and the `iroute` parameter commands; `iroute route`, `mazeroute` and the desktop export dialog follow.
@@ -93,7 +93,7 @@ Captured locally on macOS from the desktop app during M9 round 4 (no CI capture 
 
 ## Screenshots (running app, M8)
 
-Captured by CI on macOS from the desktop app (`hefesto --input ... --capture FILE`, step "Capture the Schematic tab", `scripts/capture_schematic_tab.py`; CI run 46238234081). The tab follows the M8 schematic board ([`Schematic.dc.html`](docs/design/mockups/Schematic.dc.html), render [`schematic-m8.png`](docs/images/ui/schematic-m8.png)).
+Captured by CI on macOS from the desktop app (`hefesto --input ... --capture FILE`, step "Capture the Schematic tab", `scripts/capture_schematic_tab.py`; CI run 46325962819). The tab follows the M8 schematic board ([`Schematic.dc.html`](docs/design/mockups/Schematic.dc.html), render [`schematic-m8.png`](docs/images/ui/schematic-m8.png)).
 
 ### Schematic tab
 
@@ -118,6 +118,18 @@ The `n` binding on a resistor whose value takes 4 s of Tcl: the netlist bar show
 Left, the breadcrumb after descending into `x1` (`top.sch › x1`); right, the messages panel with the error of a failed command and the warning of a missing symbol.
 
 <p><img src="docs/images/app/m8-schematic-hierarchy.png" alt="Schematic breadcrumb after a descend" width="49%"> <img src="docs/images/app/m8-schematic-messages.png" alt="Schematic messages panel" width="49%"></p>
+
+The rotated resistor inside `x1` writes its texts ("R1", "1k", "m=1") as columns of upright glyphs beside the symbol. `Ctrl+E` or a click on the "top.sch" crumb goes back to the top.
+
+### Editing on the canvas
+
+Left, a click on a wire selects it alone (`schematic select wire 0`) and the properties panel shows it; right, a library row dragged onto the canvas is placed where it is dropped (`schematic place ammeter.sym <x> <y>`, the new `Vmeas1`).
+
+<p><img src="docs/images/app/m8-schematic-wire-pick.png" alt="A wire picked by a click" width="49%"> <img src="docs/images/app/m8-schematic-drag-place.png" alt="A symbol placed by drag from the library" width="49%"></p>
+
+Left, the default keys on `x1` (R rotate, F flip, u and U undo and redo, k highlight, q properties): its texts follow the rotation; right, Copy and Paste through the system clipboard (Command-C, Command-V at the pointer): the pasted `x2` is selected and shown in the properties panel.
+
+<p><img src="docs/images/app/m8-schematic-default-keys.png" alt="Default keys on an instance" width="49%"> <img src="docs/images/app/m8-schematic-clipboard.png" alt="Copy and Paste through the system clipboard" width="49%"></p>
 
 ### Key bindings
 
@@ -243,9 +255,9 @@ xschem-compatible schematic with PDK symbols, a testbench code block, ngspice wa
 
 ![Schematic and waveforms](docs/images/ui/schematic.png)
 
-The Schematic tab as built in M8 (CI capture, Linux, round 7): the symbol library, the testbench drawn at the fit, the netlist bar and the messages panel; the layout docks are hidden while the tab is shown. Waveforms and operating points arrive in M9.
+The Schematic tab as built in M8 (CI capture, macOS, round 10, run 46325962819): the symbol library, the testbench drawn at the fit with rotated texts, the netlist bar and the messages panel; the layout docks are hidden while the tab is shown. Waveforms and operating points arrive in M9.
 
-![Schematic tab, M8 round 7 capture](docs/images/ui/schematic-tab-linux.png)
+![Schematic tab, M8 round 10 capture](docs/images/app/m8-schematic-tab.png)
 
 ### 3D inspection
 The 3D tab (M10, macOS capture): `sky130_fd_sc_hd__dfxtp_1` built from the mask layers of the tech file's output style (Magic's `render` heights) and seen isometrically from above, on the app's dark theme, with flat shading in the layers' own colors (top faces lighter than sides) and a substrate slab under the stack; the stack is drawn in proportion with magic-compat on or off. The floating toolbar switches between mask and layout layers (in layout layers, wells, implants and other non-conducting layers are ghosted so the devices show through), steps the level and sets the cut box; the side panel has the layer stack (micron ranges, hide, solo, transparency), the Orthographic/Perspective and Isometric/Top/Front/Side views, net isolation (in mask-layer mode the nets selected in 2D are drawn over the mask geometry), span connected layers, a cross-section A-A' along the box, and Detach view, which moves the 3D view into its own window. Models export to glTF, GLB and STL (per layer or merged). Magic's own 3D commands and their text output are unchanged. The side panel's Overlay menu colours nets by their total capacitance from the `.ext` file (legend in fF, opacity), shows coupling capacitors above a threshold, and draws `extresist` resistance networks as edges labelled in ohms; entries without data are disabled and say which file is missing. Current-density, IR-drop and EM overlays from simulation follow when M9 results land.
@@ -294,7 +306,7 @@ Forge tokens: graphite UI chrome, one ember accent, Inter and JetBrains Mono. La
 | M5 | Mask generation, GDS and CIF (complete) | |
 | M6 | LEF/DEF and OASIS (complete) | |
 | M7 | Extraction and netlisting (exit check met except one pending decision) | |
-| M8 | Schematic capture (in progress) | |
+| M8 | Schematic capture (in progress; implementation complete, exit met except the outside clean-room review, Gate G1) | |
 | M9 | LVS and simulation, including advanced analog (in progress; `lvs` compares SPICE netlist files with netgen setup files, headless or in the desktop app; the `sim` command runs testbenches, sweeps, corners and Monte Carlo) | Desktop Beta |
 | M10–M12 | 3D (in progress), plotting and routing (in progress), EM/IR, digital flow, AI agent, legacy tools | |
 | M13 | Tapeout readiness, plugins, operations | Desktop 1.0 |

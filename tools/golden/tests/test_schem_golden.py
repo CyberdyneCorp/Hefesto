@@ -204,10 +204,25 @@ class AuthoredCasesTest(unittest.TestCase):
         self.assertEqual(schem_cases.deviation_entry(sim01), [])
 
     def test_replayed_cases_keep_their_open_outputs(self):
-        # NL-14: stderr.txt is decided (Q-SCHEM-60), stdout.txt deferred by name so it is due at the exit.
+        # NL-14: stderr.txt is decided (Q-SCHEM-60) and stdout.txt too (Q-SCHEM-74, approved 2026-11-29: the
+        # folder of the has_included_subcircuit line), so nothing is deferred.
         nl14 = schem_cases.deviation_entry(next(s for s in self.specs if s.id == "SCHEM-NL-14"))
-        self.assertIn('decisions = ["Q-SCHEM-60"]', nl14)
-        self.assertIn('deferred_outputs = { "stdout.txt" = "M8" }', nl14)
+        self.assertIn('decisions = ["Q-SCHEM-60", "Q-SCHEM-74"]', nl14)
+        self.assertIn('outputs = ["stdout.txt", "stderr.txt"]', nl14)
+        self.assertFalse(any(line.startswith("deferred") for line in nl14))
+        # NL-05, NL-21 and NL-23 replay since Q-SCHEM-73 (a) (approved 2026-11-29): nothing stays pending;
+        # NL-23's stderr.txt (generator lines not repeated per load, SR9-2) is decided by Q-SCHEM-79.
+        self.assertEqual(schem_cases.PENDING, {})
+        for case_id in ("SCHEM-NL-05", "SCHEM-NL-21", "SCHEM-NL-23"):
+            with self.subTest(case=case_id):
+                self.assertIn(case_id, schem_cases.REPLAYED)
+        self.assertNotIn("SCHEM-NL-05", schem_cases.REPLAYED_OPEN)
+        self.assertNotIn("SCHEM-NL-21", schem_cases.REPLAYED_OPEN)
+        self.assertNotIn("SCHEM-NL-23", schem_cases.REPLAYED_OPEN)
+        nl23 = schem_cases.deviation_entry(next(s for s in self.specs if s.id == "SCHEM-NL-23"))
+        self.assertIn('decisions = ["Q-SCHEM-79"]', nl23)
+        self.assertIn('outputs = ["stderr.txt"]', nl23)
+        self.assertFalse(any(line.startswith("deferred") for line in nl23))
         # NL-09 matches but for its decided stderr.txt since the net driver check (round 7).
         nl09 = schem_cases.deviation_entry(next(s for s in self.specs if s.id == "SCHEM-NL-09"))
         self.assertIn('outputs = ["stderr.txt"]', nl09)

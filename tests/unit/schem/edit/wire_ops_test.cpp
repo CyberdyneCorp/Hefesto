@@ -12,6 +12,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <chrono>
 #include <string>
 #include <utility>
@@ -254,6 +255,104 @@ TEST_CASE("Auto-trim after placing a wire", kWires) {
     CHECK(op.ok({"trim", "auto", "off"}) == "0");
     CHECK_FALSE(op({"trim", "auto", "maybe"}).ok());
     CHECK_FALSE(op({"trim", "x"}).ok());
+  }
+}
+
+// Q-SCHEM-76 (a), approved 2026-11-29 (scenario "Auto-trim not run after
+// break or cut"): Auto-trim follows only the placing of a wire. Cut wire,
+// Break wires and moving the pieces leave them split, where a trim would
+// join them again (end to end at a point where no other wire ends). Both
+// modes.
+TEST_CASE("Auto-trim not run after break or cut", kWires) {
+  for (const bool compat : {true, false}) {
+    INFO("xschem-compat " << compat);
+    SchemSession s;
+    s.project().compat.xschem_compat = compat;
+    new_schematic(s);
+    EditOps op(s);
+    run(s, {"wire", "-100", "0", "100", "0"});
+    run(s, {"place", "res.sym", "-50", "30"});  // pin P at (-50,0)
+    CHECK(op.ok({"trim", "auto", "on"}) == "1");
+    run(s, {"select", "wire", "0"});
+    op.ok({"break"});
+    REQUIRE(active(s).wires.size() == 2);
+    CHECK(active(s).wires[0] == schem::WireRecord{{-100, 0}, {-50, 0}, ""});
+    CHECK(active(s).wires[1] == schem::WireRecord{{-50, 0}, {100, 0}, ""});
+    CHECK(op.ok({"cut", "40", "0"}) == "1 2");
+    REQUIRE(active(s).wires.size() == 3);
+    CHECK(active(s).wires[1] == schem::WireRecord{{-50, 0}, {40, 0}, ""});
+    CHECK(active(s).wires[2] == schem::WireRecord{{40, 0}, {100, 0}, ""});
+    run(s, {"select", "clear"});
+    run(s, {"select", "wire", "2"});
+    run(s, {"move", "0", "10"});
+    run(s, {"move", "0", "-10"});
+    CHECK(active(s).wires.size() == 3);
+    // Placing any wire trims the document, which joins the three pieces.
+    run(s, {"wire", "500", "0", "500", "50"});
+    CHECK(active(s).wires.size() == 2);
+  }
+}
+
+// Review of PR #150: the scenario's own geometry (a T at (50,0)), each of
+// Break wires and Cut wire one undo step that holds no trim, and the other
+// operations Q-SCHEM-76 excludes (stretch, copy, paste, merge). Any trim of
+// the document would join (0,0)-(25,0) and (25,0)-(50,0) again, since only
+// those two end at (25,0). Both modes.
+TEST_CASE("Auto-trim not run after break, cut, stretch, copy, paste or merge", kWires) {
+  const schem::WireRecord left{{0, 0}, {25, 0}, ""};
+  const schem::WireRecord middle{{25, 0}, {50, 0}, ""};
+  const schem::WireRecord right{{50, 0}, {100, 0}, ""};
+  const schem::WireRecord stem{{50, 0}, {50, 50}, ""};
+  const auto split = [&](SchemSession& s) {
+    const auto& w = active(s).wires;
+    return std::find(w.begin(), w.end(), left) != w.end() && std::find(w.begin(), w.end(), middle) != w.end();
+  };
+  const auto holds = [](SchemSession& s, const std::vector<schem::WireRecord>& want) {
+    const auto& w = active(s).wires;
+    return std::is_permutation(w.begin(), w.end(), want.begin(), want.end());
+  };
+  for (const bool compat : {true, false}) {
+    INFO("xschem-compat " << compat);
+    SchemSession s;
+    s.project().compat.xschem_compat = compat;
+    new_schematic(s);
+    EditOps op(s);
+    run(s, {"wire", "0", "0", "100", "0"});
+    run(s, {"wire", "50", "0", "50", "50"});
+    CHECK(op.ok({"trim", "auto", "on"}) == "1");
+    run(s, {"select", "wire", "0"});
+    std::size_t before = steps(s);
+    op.ok({"break"});
+    CHECK(steps(s) == before + 1);
+    before = steps(s);
+    op.ok({"cut", "25", "0", "-nosnap"});
+    CHECK(steps(s) == before + 1);
+    CHECK(holds(s, {left, middle, stem, right}));
+    run(s, {"undo"});  // the cut alone: the wire it split, nothing trimmed
+    CHECK(holds(s, {{{0, 0}, {50, 0}, ""}, stem, right}));
+    run(s, {"undo"});  // the break alone
+    CHECK(holds(s, {{{0, 0}, {100, 0}, ""}, stem}));
+    run(s, {"redo"});
+    run(s, {"redo"});
+    REQUIRE(split(s));
+    run(s, {"select", "clear"});
+    const auto& wires = active(s).wires;
+    const auto at = std::find(wires.begin(), wires.end(), left);
+    run(s, {"select", "wire", std::to_string(at - wires.begin())});
+    run(s, {"move", "0", "10", "-stretch"});
+    run(s, {"move", "0", "-10", "-stretch"});
+    CHECK(split(s));
+    run(s, {"copy", "0", "100"});
+    CHECK(split(s));
+    op.ok({"clipboard", "copy"});
+    run(s, {"paste", "0", "200"});
+    CHECK(split(s));
+    s.folder().write("one.sch", "v {xschem version=3.4.8RC file_version=1.3}\nG {}\nK {}\nV {}\nS {}\nE {}\n"
+                                "N 0 300 100 300 {}\n");
+    run(s, {"merge", s.folder().str("one.sch")});
+    CHECK(split(s));
+    run(s, {"wire", "500", "0", "500", "50"});  // placing a wire trims: the pieces join
+    CHECK_FALSE(split(s));
   }
 }
 

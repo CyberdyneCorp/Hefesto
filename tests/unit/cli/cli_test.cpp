@@ -778,13 +778,15 @@ TEST_CASE("plain quit after a failed xschem netlist keeps exit status 10",
   }
 }
 
-// Q-SCHEM-75 (proposed 2026-11-28, current behaviour pinned): with
-// xschem-compat OFF an uncaught failing `xschem netlist` stops the script and
-// the run exits 10 (the status the failed netlist run set), not 1, the same
-// status as the ON run and `hefesto-cli --netlist`. An uncaught failing
-// `schematic netlist` still exits 1 in both modes.
-TEST_CASE("an uncaught failed xschem netlist with xschem-compat OFF exits 10",
-          "[cap:app-startup][req:quit command and exit status]") {
+// Q-SCHEM-75 (a), approved 2026-11-29 (scenario "Uncaught failed xschem
+// netlist, xschem-compat OFF"): with xschem-compat OFF an uncaught failing
+// `xschem netlist` stops the script and the run exits 10 (the status the
+// failed netlist run set), not 1, the same status as the ON run and
+// `hefesto-cli --netlist`. An uncaught failing `schematic netlist` still
+// exits 1 in both modes.
+TEST_CASE("Uncaught failed xschem netlist, xschem-compat OFF",
+          "[cap:app-startup][req:quit command and exit status]"
+          "[cap:schematic-command][req:xschem compatibility command]") {
   ScratchDir dir;
   write_file(dir.path() / "lbl.sym", kLabelSymbol);
   write_file(dir.path() / "short.sch", two_labels("A", "B"));

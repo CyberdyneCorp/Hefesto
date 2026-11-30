@@ -19,6 +19,7 @@
 using namespace hefesto::shell;
 using hefesto::platform::MemoryFileSystem;
 using hefesto::platform::Path;
+namespace schem = hefesto::schem;
 
 namespace {
 
@@ -77,6 +78,34 @@ TEST_CASE("placing from the library issues schematic place", "[cap:schematic-edi
   CHECK_FALSE(browser.place_command(1, {0, 0}).has_value());
   CHECK(coordinate_text(-0.0) == "-0");
   CHECK(coordinate_text(1e21) == "1e+21");
+}
+
+// M8 round 10: a symbol could only be placed by a click on its row (at the
+// view's centre). A drag from the row onto the canvas places it where it is
+// dropped, snapped, through the same `schematic place` line as the click.
+TEST_CASE("dragging a library row onto the canvas places the symbol where it is dropped",
+          "[cap:schematic-editing][req:Placing instances]") {
+  MemoryFileSystem fs;
+  add(fs, "/cad/assets/schematic/xschem_library/devices/res.sym");
+  add(fs, "/cad/assets/schematic/xschem_library/devices/nmos4.sym");
+  SymbolLibraryBrowser browser;
+  browser.load(fs, library_folders({}, "/cad"));
+  const auto drag = browser.drag_payload(1);
+  REQUIRE(drag.has_value());
+  CHECK(drag->type == kSymbolDragType);
+  CHECK(drag->data == "res.sym");
+  CHECK(drag->label == "res.sym");
+  CHECK_FALSE(browser.drag_payload(2).has_value());
+
+  const schem::Point dropped{123.4, -56.0};
+  const auto line = drop_place_command(drag->type, drag->data, dropped);
+  CHECK(line == "schematic place res.sym 120 -60");
+  CHECK(line == browser.place_command(1, snap_place_point(dropped)));  // the click path's command
+  CHECK(snap_place_point({-4.9, 5.0}).y == 10.0);
+  CHECK_FALSE(drop_place_command("hefesto/panel", "res.sym", dropped).has_value());  // another drag
+  CHECK_FALSE(drop_place_command(kSymbolDragType, "", dropped).has_value());
+  CHECK_FALSE(drop_place_command(kSymbolDragType, "a.sym\nquit", dropped).has_value());
+  CHECK(drop_place_command(kSymbolDragType, "my lib/a b.sym", {0, 0}) == "schematic place {my lib/a b.sym} 0 0");
 }
 
 TEST_CASE("the search path list result is parsed as a Tcl list",

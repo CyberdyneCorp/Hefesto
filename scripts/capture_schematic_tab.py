@@ -11,8 +11,8 @@ and keeps a PPM capture and the app's output per run:
              tab segment; macOS, whose 1024 px screen hides the view tabs:
              `tab schematic`); gating, as since round 6/7;
   selection  a netlist run (writes the wires' `lab`), `hilight net IN`,
-             `hilight instance C1`, `select instance R1`, `select wire 0`:
-             the selection mark (white, dashed box), R1's properties in the
+             `hilight instance C1`, `select wire 0`, `select instance R1` (the panel
+             shows the object selected last): the selection mark, R1's properties in the
              field view and the net highlighting; gating;
   field      a click on the `value` row of R1 (place printed by the
              selection run), the value typed in the field editor, Return:
@@ -39,6 +39,24 @@ and keeps a PPM capture and the app's output per run:
              `schematic` table, its list not collapsed (round 9: the sheet
              lies over the window); reported;
   keys-layout the same sheet on the Layout view (its tool's table); reported.
+
+M8 round 10 (reported, not gating):
+
+  wire-pick  a click on the middle of the test bench's wire 0 (place printed
+             by the tab run): `schematic select wire 0`, the wire's
+             properties in the field view;
+  drag-place a drag from the first library row onto the canvas: one more
+             instance, placed by `schematic place` where it was dropped;
+  ascend     the two-level schematic after `schematic descend x1`, the
+             Ctrl+E binding: back to the top (depth 0);
+  crumb      the same, then a click on the breadcrumb's first crumb: back to
+             the top (depth 0);
+  default-keys a click on x1, then R, F, u, U and k on the canvas (rotate and
+             flip about the pointer, undo, redo, highlight) and q (x1 in the
+             properties panel);
+  clipboard  a click on x1, Copy (Ctrl-C; Command-C on macOS), the pointer
+             moved over the canvas, Paste (Ctrl-V; Command-V): one more
+             instance, pasted at the pointer.
 
 After each `--input` script the app prints "hefesto: schematic tab ..." and
 "hefesto: schematic state ..." (SchematicView::status_line and state_line).
@@ -69,6 +87,10 @@ ROWS_AT = re.compile(r"rows at (?P<x>-?\d+),(?P<y>-?\d+)")
 ZOOM = re.compile(r"zoom (?P<z>[0-9.e+-]+) (?P<mode>user view|fitted)")
 KEY_SHEET = re.compile(r"^hefesto: key sheet (?P<table>\S+), list (?P<w>\d+) x (?P<h>\d+)$", re.M)
 MESSAGES = re.compile(r"messages (?P<errors>\d+) errors (?P<warnings>\d+) warnings")
+WIRE0_AT = re.compile(r"wire0 at (?P<x>-?\d+),(?P<y>-?\d+)")
+LIBRARY_AT = re.compile(r"library at (?P<x>-?\d+),(?P<y>-?\d+)")
+COMMANDS = re.compile(r"commands (?P<n>\d+) last (?P<last>[^,\s]+)")
+CRUMB_BAR = 28  # schematic_view.cpp kCrumbBar: the breadcrumb bar right above the canvas
 ROW_HEIGHT = 24  # schematic_view.cpp kRowHeight
 WAVEFORMS_AT = "505,24"  # the Waveforms segment of the view tabs at 1280 x 800 (tabs at x 252-548)
 MIN_KEY_LIST = 100  # px: the round-8 macOS sheet's list was 0 px tall
@@ -226,7 +248,7 @@ def tab_run(app: App) -> tuple[Run, tuple[int, int, int, int] | None]:
 
 def selection_run(app: App) -> Run:
     commands = (f"schematic open {TESTBENCH}; tab schematic; schematic netlist; schematic hilight net IN; "
-                "schematic hilight instance C1; schematic select instance R1; schematic select wire 0")
+                "schematic hilight instance C1; schematic select wire 0; schematic select instance R1")
     run = app.run("selection", commands, f"{PARK}; wait 500; wait 2000")
     state = run.state()
     run.check("properties R1 3 rows name=R1 value=10k m=1" in state, "the field view shows R1's three attributes")
@@ -307,6 +329,90 @@ def descend_keys_run(app: App, canvas: tuple[int, int, int, int]) -> Run:
     return run
 
 
+def hierarchy_dir(app: App, name: str) -> Path:
+    work = work_dir(app, name)
+    (work / "inv.sym").write_text(INV_SYMBOL)
+    (work / "inv.sch").write_text(INV_SCHEMATIC)
+    (work / "top.sch").write_text(TOP_SCHEMATIC)
+    return work
+
+
+def instances(run: Run) -> int:
+    tab = TAB_LINE.search(run.output)
+    return int(tab.group("n")) if tab else -1
+
+
+def last_command(run: Run) -> str:
+    m = COMMANDS.search(run.state())
+    return m.group("last") if m else ""
+
+
+def wire_pick_run(app: App, wire: tuple[int, int]) -> Run:
+    x, y = wire
+    run = app.run("wire-pick", f"schematic open {TESTBENCH}; tab schematic",
+                  f"wait 800; down {x},{y}; up {x},{y}; wait 300; {PARK}; wait 1500")
+    state = run.state()
+    run.check("selected 0 instances 1 wires" in state, "a click on wire 0 selects it alone")
+    run.check("properties Wire 0" in state, "the properties panel shows wire 0")
+    return run
+
+
+def drag_place_run(app: App, library: tuple[int, int], canvas: tuple[int, int, int, int], before: int) -> Run:
+    x0, y0 = library[0] + 40, library[1] + ROW_HEIGHT // 2  # the first symbol row
+    cx, cy = canvas[0] + canvas[2] // 3, canvas[1] + canvas[3] // 3
+    moves = "; ".join(f"move {x0 + (cx - x0) * k // 6},{y0 + (cy - y0) * k // 6}" for k in range(1, 7))
+    steps = f"wait 800; move {x0},{y0}; down {x0},{y0}; {moves}; up {cx},{cy}; wait 300; {PARK}; wait 1500"
+    run = app.run("drag-place", f"schematic open {TESTBENCH}; tab schematic", steps)
+    run.check(instances(run) == before + 1, f"one more instance ({before} before, {instances(run)} after)")
+    run.check(last_command(run) == "place", "placed by schematic place")
+    return run
+
+
+def ascend_run(app: App, canvas: tuple[int, int, int, int]) -> Run:
+    work = hierarchy_dir(app, "ascend")
+    x, y = canvas[0] + 8, canvas[1] + 8  # an empty corner: the key focus on the canvas
+    steps = f"wait 800; down {x},{y}; up {x},{y}; wait 300; key ctrl+e; wait 300; {PARK}; wait 1500"
+    run = app.run("ascend", f"schematic open {work / 'top.sch'}; tab schematic; schematic descend x1", steps)
+    run.check("depth 0" in run.state(), "Ctrl+E ascends from x1 to the top")
+    run.check(last_command(run) == "ascend", "the binding ran schematic ascend")
+    return run
+
+
+def crumb_run(app: App, canvas: tuple[int, int, int, int]) -> Run:
+    work = hierarchy_dir(app, "crumb")
+    x, y = canvas[0] + 24, canvas[1] - CRUMB_BAR // 2  # inside the first crumb "top.sch"
+    steps = f"wait 800; down {x},{y}; up {x},{y}; wait 300; {PARK}; wait 1500"
+    run = app.run("crumb", f"schematic open {work / 'top.sch'}; tab schematic; schematic descend x1", steps)
+    run.check("depth 0" in run.state(), "a click on the top crumb ascends to it")
+    return run
+
+
+def default_keys_run(app: App, canvas: tuple[int, int, int, int]) -> Run:
+    work = hierarchy_dir(app, "default-keys")
+    cx, cy = canvas[0] + canvas[2] // 2, canvas[1] + canvas[3] // 2  # x1, as descend-keys
+    steps = (f"wait 800; down {cx},{cy}; up {cx},{cy}; wait 300; key shift+r; wait 200; key shift+f; wait 200; "
+             f"key u; wait 200; key shift+u; wait 200; key k; wait 200; key q; wait 300; {PARK}; wait 1500")
+    run = app.run("default-keys", f"schematic open {work / 'top.sch'}; tab schematic", steps)
+    state = run.state()
+    run.check(last_command(run) == "hilight", "R, F, u, U and k ran their lines (the last: schematic hilight)")
+    run.check("properties x1" in state, "q shows x1 in the properties panel")
+    return run
+
+
+def clipboard_run(app: App, canvas: tuple[int, int, int, int]) -> Run:
+    work = hierarchy_dir(app, "clipboard")
+    cx, cy = canvas[0] + canvas[2] // 2, canvas[1] + canvas[3] // 2
+    chord = "ctrl" if app.linux else "cmd"
+    px, py = cx + canvas[2] // 4, cy + canvas[3] // 4
+    steps = (f"wait 800; down {cx},{cy}; up {cx},{cy}; wait 300; key {chord}+c; wait 300; move {px},{py}; "
+             f"wait 200; key {chord}+v; wait 500; {PARK}; wait 1500")
+    run = app.run("clipboard", f"schematic open {work / 'top.sch'}; tab schematic", steps)
+    run.check(instances(run) == 4, f"Paste added the copied x1 (4 instances, {instances(run)} shown)")
+    run.check(last_command(run) == "paste", "pasted by schematic paste at the pointer")
+    run.check("properties x2" in run.state(), "the properties panel follows the pasted x2 (the sole selection)")
+    return run
+
+
 def topbar_run(app: App) -> Run:
     # At 1920 x 1000 the top bar has room for the deferred actions: the Netlist button shows next to
     # Simulate (it gives way at 1280 px, before the view tabs).
@@ -346,6 +452,58 @@ def keys_run(app: App, name: str, commands: str, table: str | None) -> Run:
     return run
 
 
+def canvas_runs(app: App, tab, canvas, fitted) -> list:
+    """The runs that need the canvas: pan, netlist, keys, navigation, clipboard and drag-to-place."""
+    runs = [pan_run(app, canvas, fitted.group("z") if fitted else "?"),
+            netlist_run(app, canvas),
+            descend_keys_run(app, canvas),
+            # M8 round 10.
+            ascend_run(app, canvas),
+            crumb_run(app, canvas),
+            default_keys_run(app, canvas),
+            clipboard_run(app, canvas)]
+    library = point(LIBRARY_AT, tab.state())
+    if library is not None:
+        runs.append(drag_place_run(app, library, canvas, instances(tab)))
+    return runs
+
+
+def reported_runs(app: App, tab, selection, canvas) -> list:
+    """The runs after the two gating ones (tab and selection), in the order the summary lists them."""
+    runs = []
+    rows = point(ROWS_AT, selection.state())
+    if rows is not None:
+        runs.append(field_run(app, rows))
+    if canvas is not None:
+        runs += canvas_runs(app, tab, canvas, ZOOM.search(tab.state()))
+    wire = point(WIRE0_AT, tab.state())
+    if wire is not None:
+        runs.append(wire_pick_run(app, wire))
+    runs.append(hierarchy_run(app))
+    runs.append(messages_run(app))
+    if app.linux:
+        runs.append(waveforms_run(app))
+        runs.append(topbar_run(app))
+    runs.append(keys_run(app, "keys", f"schematic open {TESTBENCH}; tab schematic; panel keys show", "schematic"))
+    runs.append(keys_run(app, "keys-layout", "panel keys show", None))
+    return runs
+
+
+def summary_lines(runs: list, gating: list, leg: str) -> list[str]:
+    """One verdict line per run with its notes and state; a reported run that failed is a CI warning."""
+    lines = []
+    for run in runs:
+        verdict = "ok" if run.ok else ("FAILED" if run in gating else "not reached")
+        lines.append(f"{run.name}: {verdict}")
+        lines += [f"  {note}" for note in run.notes]
+        if run.state():
+            lines.append(f"  state: {run.state()}")
+        if not run.ok and run not in gating:
+            print(f"::warning::Schematic capture '{run.name}' ({leg}): " +
+                  "; ".join(n for n in run.notes if n.startswith("FAILED")))
+    return lines
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--app", required=True)
@@ -356,36 +514,10 @@ def main() -> int:
     app = App(a.app, a.leg, a.out)
 
     tab, canvas = tab_run(app)
-    fitted = ZOOM.search(tab.state())
     selection = selection_run(app)
-    runs = [tab, selection]
     gating = [tab, selection]
-    rows = point(ROWS_AT, selection.state())
-    if rows is not None:
-        runs.append(field_run(app, rows))
-    if canvas is not None:
-        runs.append(pan_run(app, canvas, fitted.group("z") if fitted else "?"))
-        runs.append(netlist_run(app, canvas))
-        runs.append(descend_keys_run(app, canvas))
-    runs.append(hierarchy_run(app))
-    runs.append(messages_run(app))
-    if app.linux:
-        runs.append(waveforms_run(app))
-        runs.append(topbar_run(app))
-    runs.append(keys_run(app, "keys", f"schematic open {TESTBENCH}; tab schematic; panel keys show", "schematic"))
-    runs.append(keys_run(app, "keys-layout", "panel keys show", None))
-
-    lines = []
-    for run in runs:
-        verdict = "ok" if run.ok else ("FAILED" if run in gating else "not reached")
-        lines.append(f"{run.name}: {verdict}")
-        lines += [f"  {note}" for note in run.notes]
-        if run.state():
-            lines.append(f"  state: {run.state()}")
-        if not run.ok and run not in gating:
-            print(f"::warning::Schematic capture '{run.name}' ({a.leg}): " +
-                  "; ".join(n for n in run.notes if n.startswith("FAILED")))
-    summary = "\n".join(lines) + "\n"
+    runs = gating + reported_runs(app, tab, selection, canvas)
+    summary = "\n".join(summary_lines(runs, gating, a.leg)) + "\n"
     (a.out / "summary.txt").write_text(summary)
     print(summary)
     return 0 if all(run.ok for run in gating) else 1

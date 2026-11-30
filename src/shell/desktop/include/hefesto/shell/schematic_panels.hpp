@@ -108,6 +108,19 @@ class PropertiesPanel {
   [[nodiscard]] bool renames(std::string_view key, std::string_view value, bool all_selected) const noexcept;
   /// The instance shown was renamed to `name` (its rows are read again).
   void follow_rename(std::string name);
+  /// A `schematic select instance <name>` or `schematic select wire <index>`
+  /// that succeeded, from anywhere (a click, the command bar, a script):
+  /// the panel shows that object (M8 round 10: a wire was never followed);
+  /// `schematic select clear` empties a panel showing an instance or wire.
+  /// `args` are the command's words after `schematic`; returns whether the
+  /// target changed (other forms, `-remove` and a bad index change nothing).
+  bool follow_select(const std::vector<std::string>& args);
+  /// The session's selection as read after a command (`schematic selection`):
+  /// when it holds exactly one instance or one wire that the panel does not
+  /// show, the panel shows it (M8 round 10: a paste selects the pasted copy
+  /// without a `select` command, and the panel kept the copied instance).
+  /// Any other selection changes nothing; returns whether the target changed.
+  bool follow_sole_selection(const std::set<std::string>& instances, const std::set<std::size_t>& wires);
 
   /// The command that sets `key` to `value` on the target (an instance or a
   /// wire); nullopt for none or the schematic, and for an empty key.
@@ -117,6 +130,7 @@ class PropertiesPanel {
 
  private:
   [[nodiscard]] std::vector<std::string> target_words() const;
+  bool follow_target(PropertyTarget target, const std::string& name);
 
   PropertyTarget target_ = PropertyTarget::none;
   std::string name_;  // the instance name, or the wire index
@@ -142,6 +156,9 @@ class HierarchyBreadcrumb {
   [[nodiscard]] std::size_t depth() const noexcept { return elements_.size(); }
   /// The crumbs joined for a narrow window: "tb_inverter.sch › x1 › xinv[2]".
   [[nodiscard]] std::string text() const;
+  /// The path as the `@path` text token shows it: without the leading
+  /// dot, "x1.xinv[2]." (empty at the top).
+  [[nodiscard]] std::string token_path() const;
 
   [[nodiscard]] static std::string path_command();
   [[nodiscard]] static std::string descend_command(std::string_view instance);
@@ -154,12 +171,25 @@ class HierarchyBreadcrumb {
   std::vector<std::string> elements_;
 };
 
+/// Where a crumb is drawn in the breadcrumb bar, in pixels from its left.
+struct CrumbSpan {
+  float x0 = 0.0F;
+  float x1 = 0.0F;
+};
+
+/// The crumb a click at `x` lands on (its index in HierarchyBreadcrumb::
+/// crumbs(), whose click_commands it issues), nullopt between crumbs.
+[[nodiscard]] std::optional<std::size_t> crumb_at(const std::vector<CrumbSpan>& spans, float x) noexcept;
+
 /// The first crumb's label: the file name of the top schematic of the
 /// session's hierarchy (the parent of the first descent), not the active
 /// document's, which after a descent is the child ("top.sch › x1", not
 /// "inv.sch › x1"; M8 round 9, capture `schematic-hierarchy-*` of CI run
 /// 46224672494). "No schematic open" with no document.
 [[nodiscard]] std::string breadcrumb_top_label(const schem::Session& session);
+
+/// The file of that top schematic (`@topschname`); empty with no document.
+[[nodiscard]] platform::Path top_schematic_path(const schem::Session& session);
 
 // --- net highlighting ----------------------------------------------------------------------
 

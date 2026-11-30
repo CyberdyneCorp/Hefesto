@@ -175,6 +175,34 @@ bool PropertiesPanel::renames(std::string_view key, std::string_view value, bool
   return target_ == PropertyTarget::instance && !all_selected && key == "name" && !value.empty();
 }
 
+bool PropertiesPanel::follow_select(const std::vector<std::string>& args) {
+  if (args.empty() || args[0] != "select") return false;
+  if (args.size() == 2 && args[1] == "clear") return follow_target(PropertyTarget::none, {});
+  if (args.size() != 3) return false;
+  if (args[1] == "instance") return follow_target(PropertyTarget::instance, args[2]);
+  const bool index = !args[2].empty() && std::all_of(args[2].begin(), args[2].end(),
+                                                     [](char c) { return c >= '0' && c <= '9'; });
+  return args[1] == "wire" && index && follow_target(PropertyTarget::wire, args[2]);
+}
+
+bool PropertiesPanel::follow_sole_selection(const std::set<std::string>& instances,
+                                            const std::set<std::size_t>& wires) {
+  if (instances.size() + wires.size() != 1) return false;
+  if (!instances.empty()) return follow_target(PropertyTarget::instance, *instances.begin());
+  return follow_target(PropertyTarget::wire, std::to_string(*wires.begin()));
+}
+
+// Shows `target` named `name`; none (a cleared selection) empties a panel
+// that shows an instance or a wire. False when nothing changes.
+bool PropertiesPanel::follow_target(PropertyTarget target, const std::string& name) {
+  if (target == PropertyTarget::none && !editable()) return false;
+  if (target == target_ && name == name_) return false;
+  target_ = target;
+  name_ = name;
+  rows_.clear();
+  return true;
+}
+
 void PropertiesPanel::follow_rename(std::string name) {
   if (target_ != PropertyTarget::instance || name.empty()) return;
   name_ = std::move(name);
@@ -214,8 +242,19 @@ void HierarchyBreadcrumb::set_path(std::string_view path) {
   }
 }
 
-std::string breadcrumb_top_label(const schem::Session& session) {
-  if (session.documents.empty()) return "No schematic open";
+std::optional<std::size_t> crumb_at(const std::vector<CrumbSpan>& spans, float x) noexcept {
+  for (std::size_t i = 0; i < spans.size(); ++i) {
+    if (x >= spans[i].x0 && x <= spans[i].x1) return i;
+  }
+  return std::nullopt;
+}
+
+namespace {
+
+// The top schematic of the session's hierarchy (the parent of the first
+// descent), else the active document; null with no document.
+const schem::OpenDocument* top_document(const schem::Session& session) {
+  if (session.documents.empty()) return nullptr;
   const schem::OpenDocument* top = &session.documents.back();  // the active one is last
   if (!session.edit.hierarchy.empty()) {
     const schem::DocumentId id = session.edit.hierarchy.front().parent;
@@ -223,7 +262,20 @@ std::string breadcrumb_top_label(const schem::Session& session) {
                                  [id](const schem::OpenDocument& d) { return d.id == id; });
     if (it != session.documents.end()) top = &*it;
   }
+  return top;
+}
+
+}  // namespace
+
+std::string breadcrumb_top_label(const schem::Session& session) {
+  const schem::OpenDocument* top = top_document(session);
+  if (top == nullptr) return "No schematic open";
   return top->document.path.empty() ? std::string{"untitled.sch"} : top->document.path.filename().string();
+}
+
+platform::Path top_schematic_path(const schem::Session& session) {
+  const schem::OpenDocument* top = top_document(session);
+  return top == nullptr ? platform::Path{} : top->document.path;
 }
 
 std::vector<Crumb> HierarchyBreadcrumb::crumbs() const {
@@ -236,6 +288,12 @@ std::vector<Crumb> HierarchyBreadcrumb::crumbs() const {
 std::string HierarchyBreadcrumb::text() const {
   std::string out = top_;
   for (const std::string& element : elements_) out += " › " + element;
+  return out;
+}
+
+std::string HierarchyBreadcrumb::token_path() const {
+  std::string out;
+  for (const std::string& element : elements_) out += element + ".";
   return out;
 }
 

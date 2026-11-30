@@ -13,8 +13,8 @@
 // the "Orientation transform", texts with their tokens substituted for the
 // instance as `xschem translate` substitutes them. Texts with `hide=true`
 // are left out. Coordinates are schematic units, y down as in the file.
-// `pdf` and `png` need a renderer outside this area and answer
-// CORE-NOTIMPL-007. The result is the absolute path of the written file.
+// `pdf` and `png` are deferred past M8 (SR9-9, approved 2026-11-29) and
+// answer CORE-NOTIMPL-007 naming "after M8", in both modes. The result is the absolute path of the written file.
 //
 // Owner: CMD.
 
@@ -254,12 +254,21 @@ std::string draw(const ExportJob& job, diag::DiagnosticSink& warnings) {
 cmd::CommandResult option_export(cmd::CommandContext& ctx, Session& session, std::span<const std::string> args) {
   static constexpr std::array kFlags{FlagSpec{"-selection"}};
   static constexpr std::array<std::string_view, 3> kFormats{"svg", "pdf", "png"};
+  // SR9-9: pdf and png fail whatever the other arguments, so the format
+  // word (the first argument that is not a flag) is matched before they are
+  // counted (review of PR #150).
+  const auto word = std::find_if(args.begin(), args.end(), [](const std::string& a) { return !a.starts_with('-'); });
+  if (word != args.end()) {
+    const auto early = match_keyword(*word, kFormats);
+    if (early && early.value() != 0) {
+      return fail(not_implemented("schematic export " + std::string{kFormats.at(early.value())} + " (after M8)"));
+    }
+  }
   const auto parsed = parse_args(args, kFlags, "export");
   if (!parsed) return fail(parsed.error());
   if (parsed.value().positional.size() != 2) return usage("export");
   const auto format = match_keyword(parsed.value().positional[0], kFormats);
   if (!format) return fail(format.error());
-  if (format.value() != 0) return fail(not_implemented("schematic export " + std::string{kFormats.at(format.value())}));
   OpenDocument& open = *active_document(session);
   const Selection* only = parsed.value().has(0) ? &session.edit.selections[open.id] : nullptr;
   diag::CollectingSink warnings;

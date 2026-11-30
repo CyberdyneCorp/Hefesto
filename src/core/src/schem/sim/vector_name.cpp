@@ -9,9 +9,13 @@
 // instance's pin. The result is prefixed with the path components below the
 // level reached (each starting with `x`) and lowercased.
 //
+// The levels may also be given (PathLevel: `schematic vector -path` walks a
+// path the session has not descended along, edit walk_hierarchy_path()).
+//
 // Limits (recorded in tasks.md 11.1): a port of a vector instance
 // (`xinv[3:0]`) is not resolved bit by bit (the name stays at its level), and
-// a path that does not follow the session's descents is only prefixed.
+// without given levels a path that does not follow the session's descents
+// is only prefixed.
 //
 // The same resolution gives `xschem resolved_net` (resolved_net(): case kept,
 // the path prefix as written, a pin of the symbol descended through counts
@@ -27,6 +31,7 @@
 #include <memory>
 #include <optional>
 #include <set>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -142,40 +147,39 @@ std::string without_hash(std::string net) {
   return net;
 }
 
-// The descents of the session that follow `path` from the top; all of
-// them, or none when the session is elsewhere.
-std::vector<const HierFrame*> descents(const Session& session, const HierPath& path) {
+// The levels of the session's descents that follow `path` from the top;
+// all of them, or none when the session is elsewhere.
+std::vector<PathLevel> descents(const Session& session, const HierPath& path) {
   const std::vector<HierFrame>& stack = session.edit.hierarchy;
-  std::vector<const HierFrame*> frames;
+  std::vector<PathLevel> levels;
   for (std::size_t i = 0; i < path.elements.size() && i < stack.size(); ++i) {
     if (stack[i].element != path.elements[i]) break;
-    frames.push_back(&stack[i]);
+    const Document* parent = document_of(session, stack[i].parent);
+    const Document* child = document_of(session, stack[i].child);
+    if (parent == nullptr || child == nullptr) break;
+    levels.push_back(PathLevel{parent, child, stack[i].instance});
   }
-  if (frames.size() != path.elements.size()) frames.clear();
-  return frames;
+  if (levels.size() != path.elements.size()) levels.clear();
+  return levels;
 }
 
-// Resolves `net` upwards from the level `frames.size()`; returns the level
+// Resolves `net` upwards from the level `levels.size()`; returns the level
 // reached and leaves the resolved name in `net`.
 class Resolver {
  public:
   /// `pins_are_ports`: a net named as a pin of the instance descended
   /// through is resolved upwards even with no port label inside
   /// (`xschem resolved_net`).
-  Resolver(const Session& session, std::vector<const HierFrame*> frames, bool pins_are_ports = false)
-      : session_(session), symbols_(session), frames_(std::move(frames)), pins_are_ports_(pins_are_ports) {}
+  Resolver(const Session& session, std::span<const PathLevel> levels, bool pins_are_ports = false)
+      : symbols_(session), levels_(levels), pins_are_ports_(pins_are_ports) {}
 
   std::size_t resolve(std::string& net) {
-    std::size_t level = frames_.size();
-    if (level > 0) {
-      if (const Document* shown = document_of(session_, frames_.back()->child)) (void)nets(*shown);
-    }
+    std::size_t level = levels_.size();
+    if (level > 0 && levels_.back().child != nullptr) (void)nets(*levels_.back().child);
     while (level > 0 && !global(net)) {
-      const HierFrame& frame = *frames_[level - 1];
-      const Document* parent = document_of(session_, frame.parent);
-      const Document* child = document_of(session_, frame.child);
-      if (parent == nullptr || child == nullptr) break;
-      std::optional<std::string> up = step(*parent, *child, frame, net);
+      const PathLevel& frame = levels_[level - 1];
+      if (frame.parent == nullptr || frame.child == nullptr) break;
+      std::optional<std::string> up = step(*frame.parent, *frame.child, frame, net);
       if (!up) break;
       net = std::move(*up);
       --level;
@@ -187,7 +191,7 @@ class Resolver {
 
  private:
   // The parent-level name of `net` (rule 2), or nullopt when it stays.
-  std::optional<std::string> step(const Document& parent, const Document& child, const HierFrame& frame,
+  std::optional<std::string> step(const Document& parent, const Document& child, const PathLevel& frame,
                                   const std::string& net) {
     if (net.starts_with('@')) return attribute(parent, frame.instance, net.substr(1));
     const LevelNets& inside = nets(child);
@@ -213,9 +217,8 @@ class Resolver {
     return it->second;
   }
 
-  const Session& session_;
   Symbols symbols_;
-  std::vector<const HierFrame*> frames_;
+  std::span<const PathLevel> levels_;
   bool pins_are_ports_ = false;
   std::map<const Document*, LevelNets> cache_;
   std::set<std::string> globals_;
@@ -236,10 +239,14 @@ std::string prefix(const HierPath& path, std::size_t level) {
 }  // namespace
 
 std::string vector_name(const Session& session, const HierPath& path, std::string_view net) {
+  return vector_name(session, path, net, descents(session, path));
+}
+
+std::string vector_name(const Session& session, const HierPath& path, std::string_view net,
+                        std::span<const PathLevel> levels) {
   std::string name{net};
-  std::vector<const HierFrame*> frames = descents(session, path);
-  const bool resolvable = !frames.empty();
-  Resolver resolver(session, std::move(frames));
+  const bool resolvable = !levels.empty() && levels.size() == path.elements.size();
+  Resolver resolver(session, resolvable ? levels : std::span<const PathLevel>{});
   const std::size_t level = resolvable ? resolver.resolve(name) : path.elements.size();
   if (resolver.global(name)) return sim_text::lower(name);
   return sim_text::lower(prefix(path, level) + without_hash(name));
@@ -251,9 +258,9 @@ std::string device_vector_name(const HierPath& path, std::string_view device) {
 
 std::string resolved_net(const Session& session, const HierPath& path, std::string_view net) {
   std::string name{net};
-  std::vector<const HierFrame*> frames = descents(session, path);
-  const bool resolvable = !frames.empty();
-  Resolver resolver(session, std::move(frames), true);
+  const std::vector<PathLevel> levels = descents(session, path);
+  const bool resolvable = !levels.empty();
+  Resolver resolver(session, levels, true);
   const std::size_t level = resolvable ? resolver.resolve(name) : path.elements.size();
   if (resolver.global(name)) return name;
   std::string out;

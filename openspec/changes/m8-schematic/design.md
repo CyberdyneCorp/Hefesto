@@ -198,6 +198,8 @@ Same output on Linux x86_64, Linux aarch64 and macOS arm64: number parsing and p
 - `check_cleanroom.py` passes and every schematic pull request carries the clean-room checkbox.
 - `openspec validate --all --strict` passes.
 - Not M8 exit items (Q-SCHEM-68 option (a), approved by the user on 2026-11-28): the whole-string property text view with the symbol's `template` beside it and the desktop dialogs for the global properties and the header text; they come with the desktop editing work of a later milestone (with M14's iPad editing). Task 9.2 is complete without them once the field view, "apply to all selected" and the round-7 specified items are implemented.
+- SR9-9: `schematic export pdf|png` deferred past M8 (user decision 2026-11-29); `svg` stays M8. Until a renderer owner is chosen both formats fail with `CORE-NOTIMPL-007` `not implemented yet: schematic export <pdf|png> (after M8)`. Which code they report once `CORE-NOTIMPL-007` retires is chosen at the M8 exit, together with the Q-SCHEM-77 move of the simulator options to `CORE-NOTIMPL-009`; `docs/diagnostics/codes.md` is generated from the code table, so its rows change then.
+- Symbol-file change detection without a request (and the automatic reload) and the netlist Interrupt polled between cells are post-M8 (Q-SCHEM-78, approved 2026-11-29); reload on request and the Interrupt before and after a run and inside `tcleval` stay M8.
 
 M8 exit table (round 6, GOLDEN, 2026-11-26; branch `m8-round6-golden` on origin/main 6e48a02f, before the round's DECIDE and CORE branches merge; task 14.3):
 
@@ -356,6 +358,30 @@ The exit does not pass this round, so `m8-schematic` is not archived; Gate G1 st
 
 Round-9 fix pass (2026-11-29, review of PR #146): with `xschem-compat` ON the flat netlist now writes only the first comment line, the root body and `.end` (it kept the header code, the commented top line, `**.ends`, `.GLOBAL` and the closing user code: SR9-1 had been built as its alternative); generator stderr with OFF skips empty lines and stops at 1,000 warnings per run (new standing-rule limit); SCHEM-NL-21's `stderr.txt` is open in `REPLAYED_OPEN` on proposed Q-SCHEM-73 instead of being covered by Q-SCHEM-60; the Q-SCHEM-73 lookup goes through `instance_lookup_reference` at every per-instance resolve site; `xschem search` changes the selection and the highlights only through `schematic select` (new form `select box`) and `schematic hilight` (new form `hilight wire`), proposed SR9-11; `xschem selected_set` quotes a name braces cannot hold; the two Q-SCHEM-73 tests carry `[req:]` tags; ownership row 69 records the SHELL edits of `main_window.cpp`.
 
+
+M8 exit table (round 10 integration, 2026-11-29; branch `m8-round10`: DECIDE, CORE-GOLDEN, CMD-EDIT and SHELL merged on origin/main 49727a3f, plus the integration items (Q-SCHEM-79 heading for SCHEM-NL-23 `stderr.txt`, the `xschem select` index note in the spec, the export pdf|png test named after its scenario); PR #150; local results on macOS with a -Werror macos-debug build of the cli, core, schem and shell-schematic tests; CI: ci.yml run 46335092964 on head 02d8f2bf (success on every job), perf.yml 46335092973 (success) and openspec-validate 46335092963 (success); the branch runs: CORE-GOLDEN ci.yml 46295709066 (digests from 46286845508, identical on linux-arm64-gcc, linux-x64-gcc-11 and macos-arm64-xcode-oldest), CMD-EDIT ci.yml 46287340223, SHELL ci.yml 46295209953 and 46325962819 (Schematic-tab captures), DECIDE openspec-validate 46287044650 (failed only on the stale specs index, regenerated here)). It replaces the round-9 integration table above where they differ:
+
+| Item | Result | Evidence | Holds | Owner of what is open |
+|---|---|---|---|---|
+| Golden suite as CI runs it (`replay.py`, deviations honoured) | locally all areas: 883 pass, 0 fail, 282 skip (PDK and Magic inputs not fetched locally), 161 deviation; SCHEM: 14 pass, 0 fail, 17 skip, 11 deviation; CI xschem legs replay the PDK cases (NL-05, NL-14, NL-21, NL-23 as documented deviations) | local replay; CI golden and PDK legs | yes | — |
+| Golden suite at the exit (`replay.py --milestone M8`) | locally 883 pass, 0 fail; SCHEM 14 pass, 0 fail, 17 skip, 11 deviation; no SCHEM output is deferred to M8 any more (`schem_cases.PENDING` empty, `REPLAYED_OPEN` keeps only SCHEM-LVS-01's M9 outputs) | local replay; `tests/golden/deviations.toml` | yes | — |
+| SCHEM-NL-05, NL-21, NL-23 | replayed since Q-SCHEM-73 (a) (approved 2026-11-29, `kSubstituteGeneratorTokens = true`); NL-05 and NL-21 differ only in the Q-SCHEM-60 diagnostics; NL-23 `stderr.txt` only in xschem's per-load repetition of the generator lines, approved deviation Q-SCHEM-79 (records SR9-2) | `schem_cases.REPLAYED`, `DECIDED`; `generator_test.cpp` "Generator arguments are substituted per instance"; `pdk_netlist_digests.txt` | yes | — |
+| SCHEM-NL-14 (`stdout.txt`) | approved deviation Q-SCHEM-74 (folder of the `has_included_subcircuit` line) | `schem_cases.DECIDED` | yes | — |
+| `schematic export pdf\|png` | deferred past M8 (SR9-9, user decision 2026-11-29), out of the exit; `CORE-NOTIMPL-007` "(after M8)" in both modes; svg done | `export_test.cpp` "PDF and PNG export deferred past M8" | yes (not an exit item) | later milestone (renderer owner) |
+| `xschem select instance <id>` | index as for `getprop` (all digits), otherwise a name; `clear`, `fast`; result 1/0 in both modes | `xschem_command_test.cpp` "Instance selected by index" | yes | — |
+| Q-SCHEM-75, -76, -77, -78 | implemented or recorded as decided (exit 10; Auto-trim after wire placement only; `CORE-NOTIMPL-007` naming M9 until the exit; change detection and the between-cells interrupt post-M8) | `cli_test.cpp`, `wire_ops_test.cpp`, `schematic_command_test.cpp`; spec notes | yes | — |
+| Schematic-tab conformance rows (13.2) | done: rotated texts, wire picking, drag-to-place, ascend and crumb clicks, default keys, Copy/Paste; open only the M9 rows and the palette (Q-SCHEM-24) | `docs/design/m8-ui-conformance.md` "Round 10"; CI runs 46295209953, 46325962819 | yes | — |
+| Tasks | all implementation tasks ticked (7.4, 8.4, 8.5 CORE-GOLDEN; 10.1 CMD-EDIT; 13.2 SHELL; 10.2 earlier); 14.3 open only for Gate G1 | `tasks.md` | yes | — |
+| Coverage of the six capabilities and `app-startup` (`check_requirement_coverage.py`) | 92/92 (3 deferred to M9); `--milestone M8` 81/81 | local | yes | — |
+| Unit, property and fuzz tests; three-platform identity; both-mode tests | ctest of cli, core, schem and shell-schematic locally green (fuzz seed targets are built in CI); CI build, ASan, TSan, fuzz and determinism legs | local; ci.yml 46335092964 | yes | — |
+| Security sign-off (D14) | signed off 2026-11-25, unchanged; no new input limits this round | D21 security row | yes | — |
+| `check_milestone_readiness.py --milestone M8` | `M8: ready` | local | yes | — |
+| `openspec validate --all --strict` | 179 passed, 0 failed | local; openspec-validate 46335092963 (success) | yes | — |
+| `check_cleanroom.py` | clean | local | yes | — |
+| Gate G1 (outside reviewer of `cleanroom.md`, second spec signature; also the round-8 and round-9 paraphrase reviews' second signature) | open | tasks 1.1, 1.2 | no | the user |
+
+Exit met except Gate G1. `m8-schematic` is not archived; Gate G1 stays the user's. At the exit, after G1: the Q-SCHEM-77 options move to `CORE-NOTIMPL-009`, and the code of `export pdf|png` after `CORE-NOTIMPL-007` retires is chosen.
+
 ## Area contracts
 
 ### FORMAT: `hefesto/schem/file/`
@@ -433,8 +459,15 @@ All three were decided by the user on 2026-11-13, each as option (a), the recomm
 | Q-SCHEM-70 (approved 2026-11-28) | limit (a), standing rule: the net driver check has its own 4 GiB bus-expansion budget (`NetlistEnvironment::bus_budget`), separate from Q-SCHEM-41's; both modes | D9, D19 |
 | Q-SCHEM-71 (approved 2026-11-28) | other (a): a plain `quit` keeps exit status 10 after a failed `xschem netlist`; `quit <n>` uses n; both modes (`QuitRequest::status_given`) | D3, D12 |
 | Q-SCHEM-72 (approved 2026-11-28) | platform (a): `cmd::CommandContext` editor-attached flag set by the desktop shell; with it `xschem clear` asks as `schematic close`, `paste`/`saveas` without arguments go interactive; both modes | D3, D12, D15 |
-| Q-SCHEM-73, Q-SCHEM-74 (proposed 2026-11-28, awaiting the user) | other: (73) instance `@` tokens substituted into generator arguments, recommended (a) both modes; (74) the folder of the SCHEM-NL-14 `has_included_subcircuit` line, recommended (a) approved deviation as Q-SCHEM-30; neither cited by a spec | D7, D9, D16, D21 |
-| Q-SCHEM-75 to -78 and SR9-1, SR9-2 (proposed 2026-11-28, awaiting the user; Q-SCHEM-76 to -78 and SR9-1/-2 drafted in round 9) | other: (75) uncaught failed `xschem netlist` with OFF exits 10, rec. (a) as implemented; (76) Auto-trim after wire placement only, rec. (a); (77) M9 simulator options keep `CORE-NOTIMPL-007` naming M9 until the M8 exit, then `CORE-NOTIMPL-009`, rec. (a); (78) symbol-file change detection and the netlister interrupt between cells past M8, rec. (a); SR9-1 root of the flat netlist (ON: a definition named like the top is the root, lines outside it not written) and SR9-2 generator stderr completed, both in the specs under the standing rule; Q-rows cited by no spec | D9, D10, D11, D12, D13, D21 |
+| Q-SCHEM-73 (approved 2026-11-29) | other (a): the instance's own `@` tokens are substituted into a generator reference before lookup (an undefined token gives nothing); one run per distinct substituted reference; the reference is saved as written; both modes | D7, D9 |
+| Q-SCHEM-74 (approved 2026-11-29) | other (a): an included subcircuit name resolves against the schematic's own folder; the folder in the SCHEM-NL-14 `has_included_subcircuit` stdout line is an approved deviation (as Q-SCHEM-30) | D9, D16, D21 |
+| Q-SCHEM-75 (approved 2026-11-29) | other (a): with `xschem-compat` OFF an uncaught failing `xschem netlist` exits 10 | D12 |
+| Q-SCHEM-76 (approved 2026-11-29) | other (a): Auto-trim runs after wire placement only, not after break, cut, stretch, copy, paste or merge | D11 |
+| Q-SCHEM-77 (approved 2026-11-29) | other (a): the M9 simulator options keep `CORE-NOTIMPL-007` naming M9 until the M8 exit, then `CORE-NOTIMPL-009` | D13, D21 |
+| Q-SCHEM-78 (approved 2026-11-29) | other (a): symbol-file change detection without a request and the netlister interrupt between cells move past M8; reload on request and the interrupt before/after a run and inside `tcleval` stay M8 | D7, D9, D21 |
+| Q-SCHEM-79 (recorded 2026-11-29 from accepted SR9-2, awaiting the user's confirmation of the heading) | other (a): generator stderr copied (ON) or reported (OFF) once per generator run; SCHEM-NL-23 `stderr.txt` is an approved deviation limited to xschem's per-load repetition; no new choice | D7, D16, D21 |
+| SR9-1 to SR9-8, SR9-10, SR9-11 (accepted 2026-11-29) | standing-rule items accepted as implemented: SR9-1 the flat netlist with ON writes only the root (a definition named like the top), SR9-2 generator stderr, and the rest as recorded in `docs/decisions/m8-decision-table.md` | D9, D10, D11, D12, D21 |
+| SR9-9 (deferred past M8 2026-11-29) | `schematic export pdf\|png` deferred past M8 and out of the exit table: both modes fail with `CORE-NOTIMPL-007` naming "after M8" whatever the other arguments; `svg` stays M8 | D12, D21 |
 
 ## As-landed scaffold contracts
 
