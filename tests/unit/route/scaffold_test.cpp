@@ -12,7 +12,6 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <sstream>
 #include <string_view>
 #include <vector>
 
@@ -43,10 +42,6 @@ constexpr std::string_view kNotImplemented = "CORE-NOTIMPL-010";
 
 bool is_not_implemented(const std::vector<diag::Diagnostic>& diagnostics) {
   return diagnostics.size() == 1 && diagnostics.front().code == kNotImplemented;
-}
-
-bool is_not_implemented(const diag::Status& status) {
-  return !status.ok() && status.error().code == kNotImplemented;
 }
 
 route::MazeStyle named(std::string_view name) {
@@ -122,22 +117,20 @@ TEST_CASE("an empty mzrouter section reads no style and derive keeps the given o
   CHECK(sink.snapshot().empty());
 }
 
-TEST_CASE("the maze engine stub fails with CORE-NOTIMPL-010", "[m10-plot-route-scaffold]") {
+TEST_CASE("the maze engine rejects an empty request with ROUTE-MZ-001",
+          "[cap:router-maze][req:Maze router engine interface]") {
   const route::maze::RouteResult result = route::maze::route(route::maze::RouteRequest{});
   CHECK(result.code == route::maze::ResultCode::failure);
   CHECK(result.paint.empty());
   CHECK(result.path.empty());
-  CHECK(is_not_implemented(result.messages));
+  CHECK_FALSE(is_not_implemented(result.messages));
+  REQUIRE(result.messages.size() == 1);
+  CHECK(result.messages[0].code == "ROUTE-MZ-001");
 }
 
-TEST_CASE("save_parameters reports CORE-NOTIMPL-010", "[m10-plot-route-scaffold]") {
-  const auto tech = hefesto::tech::builtin_technology();
-  std::ostringstream out;
-  CHECK(is_not_implemented(route::save_parameters(route::IrouteSession{}, *tech, true, out)));
-  CHECK(out.str().empty());
-}
-
-TEST_CASE("iroute, *iroute and *mzroute are registered and report CORE-NOTIMPL-010",
+// `iroute` answers since task 11.1 (tests/unit/route/iroute/commands_test.cpp);
+// `*iroute` and `*mzroute` stay scaffolded until task 11.3.
+TEST_CASE("iroute, *iroute and *mzroute are registered; the diagnostics report CORE-NOTIMPL-010",
           "[m10-plot-route-scaffold]") {
   hefesto::platform::PortableServices services{hefesto::platform::PortableOptions{{}, {}, true, true}};
   hefesto::settings::ProjectSettings project;
@@ -151,7 +144,8 @@ TEST_CASE("iroute, *iroute and *mzroute are registered and report CORE-NOTIMPL-0
   hefesto::editor::EditorState state;
   cmd::Dispatcher dispatcher{registry, services.view(), project, script};
   dispatcher.set_editor(&state);
-  for (const char* name : {"iroute", "*iroute", "*mzroute"}) {
+  REQUIRE(registry.find("iroute") != nullptr);
+  for (const char* name : {"*iroute", "*mzroute"}) {
     INFO(name);
     REQUIRE(registry.find(name) != nullptr);
     cmd::Invocation invocation;

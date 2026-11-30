@@ -349,6 +349,8 @@ TEST_CASE("map blends the colours of other types", "[cap:plot-output][req:PNM st
   const plot::Rgb expected = plot::Rgb{0, 128, 0};  // white, then (128,0,0) -> (128,0,0), then (0,255,0)
   CHECK(p.pnm_paint[type(*l.tech, "pc")].color == expected);
   CHECK(p.pnm_paint[type(*l.tech, "pc")].wmask == 7);
+  // Every mask came from display styles: none survives the null display (Q-MISC-108).
+  CHECK(p.pnm_paint[type(*l.tech, "pc")].null_display_wmask == 0);
 }
 
 TEST_CASE("a bare map line is reported and ignored in both modes", "[cap:plot-output][req:PNM style lines]") {
@@ -426,9 +428,10 @@ TEST_CASE("plot colour map and dstyle files", "[cap:plot-output][req:PNM style l
   const plot::PlotTech p = reread(*l.tech, source, &messages);
   CHECK(messages.empty());  // an unknown name with a dstyle file loaded is silent, as Magic
   CHECK_FALSE(p.init_failed);
-  CHECK(p.pnm_paint[type(*l.tech, "poly")] == plot::PnmPaint{5, plot::Rgb{40, 50, 60}});
+  // Masks from a dstyle file are kept by Magic's null display (Q-MISC-108).
+  CHECK(p.pnm_paint[type(*l.tech, "poly")] == plot::PnmPaint{5, plot::Rgb{40, 50, 60}, 5});
   // Colour 9 is outside the plot map and the display map: black.
-  CHECK(p.pnm_paint[type(*l.tech, "metal1")] == plot::PnmPaint{2, plot::Rgb{0, 0, 0}});
+  CHECK(p.pnm_paint[type(*l.tech, "metal1")] == plot::PnmPaint{2, plot::Rgb{0, 0, 0}, 2});
   CHECK(p.pnm_paint[type(*l.tech, "metal2")] == plot::PnmPaint{});
 }
 

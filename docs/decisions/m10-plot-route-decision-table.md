@@ -290,3 +290,50 @@ Task 1.3 checked every `(Magic ref: …)` trace of `plot-output`, `router-maze` 
 | `router-maze-iroute` | Route timeout (ADDED) | irCommand.c:1683-1696, signals.c:145-198 | irouter/irCommand.c:1664-1678 (the `-timeout` option), :1695, :1721-1725 (`leaveClean`, which leaves the timer armed), utils/signals.c:124-199 |
 
 The other ADDED requirements of the three capabilities carry Hefesto-decision traces only. The `Evidence:` lines of the open-questions entries were not re-checked.
+
+### Round 2 rows (PLOT)
+
+Raised 2026-11-29 by the round 2 PLOT workstream (PLOTCMD and PS, tasks 5.x and 6.x) for Magic behaviours no earlier row covers; each is implemented as recommended and waits for the user (details in `open-questions/MISC.md`).
+
+| ID | Question | Kind | Recommendation | Status |
+|---|---|---|---|---|
+| Q-MISC-100 | The PostScript resource line compares font names with a shell pattern match | **compat** | ON: Magic's `Match`. OFF: plain equality. Branch point `plot::ps::fonts_match`. | pending user decision |
+| Q-MISC-101 | PostScript line ends are swapped through a float | **compat** | ON: through a float (coordinates beyond 2^24 rounded). OFF: exact. Branch point `plot::ps::swap_line_ends`. | pending user decision |
+| Q-MISC-102 | PostScript instance ids are cut at 99 characters | **compat** | ON: cut at 99 characters (`DBPrintUseId`'s buffer). OFF: the whole id. | pending user decision |
+| Q-MISC-103 | PostScript plot before any technology with a `plot` section crashes Magic | **fix** | Font defaults from start-up in both modes; no `"(null)"` listing, no crash (MISC-PLOT-11 PostScript part and exit status a documented deviation). | pending user confirmation |
+
+### Round 2 rows (PNM-IROUTE)
+
+Raised 2026-11-29 by the round 2 PNM and IROUTE workstream; each is implemented as recommended and waits for the user's confirmation.
+
+| ID | Question | Kind | Recommendation | Status |
+|---|---|---|---|---|
+| Q-MISC-105 | `plot pnm` with no plot section ends Magic with SIGSEGV (MISC-PLOT-11, exit 139) | **fix** | Print the warning and plot with the `default` colours, in both modes; MISC-PLOT-11 becomes a documented deviation. | pending user confirmation |
+| Q-MISC-106 | PNM antialiasing reads outside the strip buffer | **fix** | A read outside the buffer gives the background; reads inside it stay Magic's. | pending user confirmation |
+| Q-MISC-107 | PNM interrupt is tested once per strip | **fix** | Also test the cancel token before each output row; same message and cleanup. | pending user confirmation |
+| Q-MISC-108 | Magic's null display (`-dnull`) gives every display style write mask 0, so `default`/`draw <type>` PNM plots are the background only (every PNM capture) | **compat** | Headless session, ON: display-derived write masks 0, as the captures (`dstyle`-file masks still paint). OFF, or a session with a display: the `7bit` write masks (colours). Implemented (`PnmPaint::null_display_wmask`, `PnmScene::null_display`); the writer matches the 12 captured images. | pending user decision |
+| Q-LEGACY-120 | `iroute` integer parameters outside the int range wrap (`atoi`) | **fix** | Refuse the value with the parameter's own error; the parameter keeps its value. | pending user confirmation |
+
+### Round 2 rows (EXPORT)
+
+Raised 2026-11-29 by the EXPORT workstream (tasks 8.1-8.3); the entries are in `open-questions/MISC.md`.
+
+| ID | Question | Kind | Recommendation | Status |
+|---|---|---|---|---|
+| Q-MISC-110 | Font-label text in the SVG view export is written unrotated | **platform** | (a) Add the rotation and font name to `SceneLabel` (VIEWER) and write the integer angle as `rotate(-r x y)`; until then (c) the unrotated `text` (round 2). | pending user decision |
+| Q-MISC-111 | The PNG view export draws no bitmap-font label text or cell names | **platform** | (b) Bundle a small bitmap font for the integer scan-converter when the desktop export dialog needs it; (a) leave the text out of the PNG until then (round 2). | pending user decision |
+| Q-MISC-112 | Size and element caps of the view export | **fix** | PNG and SVG 1..16 384 pixels per side (`DISPLAY-EXPORT-001`), SVG at most 2 000 000 elements (`DISPLAY-EXPORT-002`), nothing written past either, both modes. | approved 2026-11-29 (standing rule): fix |
+| Q-MISC-113 | `plot svg` to a file that cannot be created | **compat** | ON: silent, nothing written (Magic's unchecked Cairo surface). OFF: `PLOT-CMD-004`. Branch point `run_plot_svg`. | pending user decision |
+| Q-MISC-114 | MISC-PLOT-12 compares windows of different sizes (Magic 815 × 718, Hefesto headless 497 × 469) | **platform** | (a) Re-author the case to size Magic's window to 512 × 484 and give Hefesto's first `-d XR` window no chrome; the case stays deferred until then. | pending user decision |
+
+### Round 2 rows (MAZE)
+
+Raised by the M10 plot/route round 2 MAZE workstream (tasks.md 10.x); entries in [open-questions/LEGACY.md](open-questions/LEGACY.md). Each is implemented as recommended: magic-compat ON copies Magic, OFF the intended behaviour; crashes and resource limits fixed in both modes.
+
+| ID | Question | Kind | Recommendation | Status |
+|---|---|---|---|---|
+| Q-LEGACY-110 | Unexpanded subcells never reach the blockage planes | **compat** | ON: a subcell's bounding box blocks no route type (Magic reads `DBTypePlaneMaskTbl[TT_SUBCELL]` past the table end; LEG-MZ-14 routes through the subcell). OFF: a subcell interacts with every route type, as the SUBCELL spacing column intends. Branch point `route::maze::subcell_blocks_route_types`. | pending user decision |
+| Q-LEGACY-111 | Destination contact walks crash Magic | **fix** | Both modes: the nested contact-walk pass paints the walks it builds (Magic's callback reads its data from the wrong argument and dies, LEG-MZ-15 exit 139). Related to Q-LEGACY-93. | pending user confirmation |
+| Q-LEGACY-112 | Endpoint expansion off adds no start term | **compat** | ON: no start term, the route fails as Magic. OFF: the tiles of connecting types under the start point are the start terms. | pending user decision |
+| Q-LEGACY-113 | Connected-tile marks outlive the route | **fix** | Both modes: the marks live in the route call; the engine keeps no state between calls. | pending user confirmation |
+| Q-LEGACY-114 | Bounds increment below 1 | **fix** (resource limit) | Both modes: the engine uses max(bounds increment, 1); Magic never ends the search. | approved 2026-11-29 (standing rule): fix |

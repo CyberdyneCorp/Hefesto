@@ -59,8 +59,15 @@ END = "# --- END M10 maze-router deferrals ---"
 REASON = ("captured from Magic 8.3.694 (m10-plot-route design D19); hefesto-cli answers CORE-NOTIMPL-010 for "
           "iroute until MZTECH, MZ and IROUTE land (tasks 9-11): the owning workstream drops this deferral when "
           "the case replays")
-REPLAYED: set[str] = set()
+# IROUTE parameter cases replayed by round 2 (tasks.md 11.1).
+REPLAYED: set[str] = {"LEG-MZ-01", "LEG-MZ-09", "LEG-MZ-21", "LEG-MZ-22", "LEG-MZ-23", "LEG-MZ-27", "LEG-MZ-30"}
+Q35 = ("Q-LEGACY-35: Magic lists a spacing for every type slot up to TT_MAXTYPES, printing the unnamed ones as (null); Hefesto lists the defined types only (fixed in both modes)")
+Q36 = ("Q-LEGACY-36: Magic's SetNoisyBool reports a null-value boolean error whenever it only displays a boolean; Hefesto prints no error (fixed in both modes)")
 DECISIONS: dict[str, tuple[list[str], list[str], str]] = {
+    "LEG-MZ-01": (["Q-LEGACY-35", "Q-LEGACY-36"], ["stderr.txt", "p.ir"], Q35 + "; " + Q36),
+    "LEG-MZ-09": (["Q-LEGACY-35", "Q-LEGACY-36"], ["stdout.txt", "stderr.txt"], Q35 + "; " + Q36),
+    "LEG-MZ-22": (["Q-LEGACY-36"], ["stderr.txt"], Q36),
+    "LEG-MZ-30": (["Q-LEGACY-35", "Q-LEGACY-36"], ["stdout.txt", "stderr.txt", "q.ir"], Q35 + "; " + Q36),
     "LEG-MZ-29": (["Q-LEGACY-38"], ["stdout.txt", "routed.mag"],
                   "Q-LEGACY-38: Magic leaves undo off after a route that registers start points on both sides of "
                   "a fence, so the later undo does nothing; Hefesto keeps undo on (fixed in both modes)"),

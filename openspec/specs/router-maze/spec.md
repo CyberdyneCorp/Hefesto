@@ -637,12 +637,14 @@ With `magic-compat` OFF, the maze router SHALL differ from Magic in exactly thes
 - **Upward extension (Q-LEGACY-87).** In the upward extension, a free next blockage tile does not override a closer stop point; the end point is the nearest of the pruned candidates, as in the other three directions.
 - **Explicit values after a rescale.** After a rescale the explicit `spacing` values and the `width` statements are rescaled as the DRC distances are and applied again, where Magic drops the explicit spacings (requirement "Width and spacing derivation from DRC"; the decision is pending user confirmation, `openspec/changes/m10-plot-route/design.md` "Differences from Area contracts and D4").
 - **Contact same-node exemption (Q-LEGACY-89).** When blocked material is painted into a contact route type over same-node area, the exemption tests the layer-plane tile, so it applies only where the layer plane itself is same-node.
+- **Unexpanded subcells (Q-LEGACY-110, pending user decision).** An unexpanded subcell's bounding box, bloated by each route type's SUBCELL spacing, is painted into every route type's blockage planes (blocked, or same-node over a destination subcell). Magic paints it into none, because its plane test reads past the end of the type table.
+- **Endpoint expansion off (Q-LEGACY-112, pending user decision).** With endpoint expansion off, the layout tiles of types connecting to the start type under the start point become the start terms. Magic adds no start term, so the route fails.
 
 Routes found with `magic-compat` OFF are still deterministic and identical on every platform.
 
 Compatibility: native
 
-(Hefesto decision: docs/decisions/cross-cutting.md#X-2) (See Q-LEGACY-33, Q-LEGACY-85, Q-LEGACY-87, Q-LEGACY-89.)
+(Hefesto decision: docs/decisions/cross-cutting.md#X-2) (See Q-LEGACY-33, Q-LEGACY-85, Q-LEGACY-87, Q-LEGACY-89, Q-LEGACY-110, Q-LEGACY-112.)
 
 #### Scenario: Width statement honoured
 - **GIVEN** `magic-compat` OFF, a DRC width of 3 for metal2 and the statement `width m2 4` in style `irouter`
@@ -679,6 +681,26 @@ Compatibility: native
 - **WHEN** the blockage planes are built
 - **THEN** the area is exempt (not blocked) for C, because Magic tests the contact-plane tile again
 
+#### Scenario: Unexpanded subcell with magic-compat on
+- **GIVEN** `magic-compat` ON and an unexpanded subcell whose bounding box lies across the straight line between a start point and a destination on metal1
+- **WHEN** the blockage planes are built and the route runs
+- **THEN** the subcell's area is not blocked for any route type and the route crosses it, as Magic
+
+#### Scenario: Unexpanded subcell with magic-compat off
+- **GIVEN** `magic-compat` OFF and the same subcell, start and destination
+- **WHEN** the blockage planes are built
+- **THEN** the subcell's bounding box, bloated by the SUBCELL spacing, is blocked for every route type and the route goes around it
+
+#### Scenario: Endpoint expansion off with magic-compat on
+- **GIVEN** `magic-compat` ON, endpoint expansion off and a start point on metal1 paint
+- **WHEN** the start is registered
+- **THEN** no start term is added and the route fails, as Magic
+
+#### Scenario: Endpoint expansion off with magic-compat off
+- **GIVEN** `magic-compat` OFF and the same start point
+- **WHEN** the start is registered
+- **THEN** the metal1 tile under the point is the start term
+
 ### Requirement: Maze router engine interface
 The engine SHALL be callable without global state, so that several editor sessions (including the scratch sessions of the M11 agent's routing tools, capability `agent-schematic-driven-layout`) can route at the same time. A route request SHALL carry the style parameters (a value copy, including the bloom limit of requirement "Style defaults and lookup"), the start terms, the destination areas, the expansion mask and reference area of the layout it sees, and these run controls: a cancellation token (set by an interrupt or by `-timeout`) and the search memory limit. The result SHALL carry:
 - the result code: success, best before interrupt, failure, unroutable, interrupted or already routed;
@@ -705,13 +727,16 @@ Compatibility: native
 ### Requirement: Maze search safety and limits
 In both `magic-compat` settings the maze router SHALL NOT crash, hang or leave the editor in a changed state after a route:
 - **Undo (Q-LEGACY-38).** Undo recording is restored on every path out of start registration and of the route, including the start-points-on-both-sides-of-a-fence case, errors and cancellation.
-- **Search memory (Q-LEGACY-48).** When the memory of path records, hash entries and blockage planes of one route exceeds the setting `router.max-search-memory` (default 1 GiB on desktop, 256 MiB on iPadOS), the search ends as an interrupt does ("Search Interrupted!" and "Using best path found prior to interrupt." with a complete path, otherwise "Route Interrupted!") and the limit is reported.
+- **Search memory (Q-LEGACY-48).** When the memory of path records, hash entries and blockage planes of one route exceeds the setting `router.max-search-memory` (default 1 GiB on desktop, 256 MiB on iPadOS), the search ends as an interrupt does ("Search Interrupted!" and "Using best path found prior to interrupt." with a complete path, otherwise "Route Interrupted!") and the limit is reported. The memory is checked after the estimate plane is built, after each lazy blockage generation and before each bloom, so the planes built before the first bloom are bounded too; a request that sets no limit gets the desktop default (a limit of 0, no limit, must be asked for explicitly).
 - **Arithmetic (Q-LEGACY-90).** Cost, estimate and adjusted-cost arithmetic saturates instead of overflowing.
+- **Destination contact walks (Q-LEGACY-111).** Building the contact walks of a destination larger than an active contact paints the walks; Magic dereferences a null pointer there (exit 139 with endpoint expansion on).
+- **Connected-tile marks (Q-LEGACY-113).** The marks of connected start and destination tiles live in one route call; a later route sees the layout as the first did.
+- **Bounds increment (Q-LEGACY-114).** A style bounds increment below 1 is used as 1, so lazy blockage generation always covers new area and the search ends.
 - **Penalty (Q-LEGACY-47).** At both places a penalty is set, the technology `search` statement and `iroute wizard penalty`, a penalty whose stored mantissa floor(p × 2) does not fit in 32 bits is rejected with `Penalty value out of range: %s` and the penalty is unchanged; a `search` statement with such a penalty defines nothing (whole-statement validation).
 
 Compatibility: native
 
-(Hefesto decisions: docs/decisions/cross-cutting.md#X-2, docs/decisions/cross-cutting.md#X-4) (See Q-LEGACY-38, Q-LEGACY-47, Q-LEGACY-48, Q-LEGACY-90.)
+(Hefesto decisions: docs/decisions/cross-cutting.md#X-2, docs/decisions/cross-cutting.md#X-4) (See Q-LEGACY-38, Q-LEGACY-47, Q-LEGACY-48, Q-LEGACY-90, Q-LEGACY-111, Q-LEGACY-113, Q-LEGACY-114.)
 
 #### Scenario: Undo after a fence route
 - **GIVEN** start points on both sides of fence paint
@@ -722,3 +747,18 @@ Compatibility: native
 - **GIVEN** `router.max-search-memory` set to 1 MiB and a route over a large congested area
 - **WHEN** the route runs
 - **THEN** the search ends with "Search Interrupted!" or "Route Interrupted!" and a message naming the limit, and the editor stays responsive
+
+#### Scenario: Memory limit reached before the search
+- **GIVEN** a search-memory limit smaller than the blockage and estimate planes a route builds before its first bloom
+- **WHEN** the route runs, in either `magic-compat` setting
+- **THEN** the route ends as interrupted with the memory-limit reason before any bloom, and the limit is reported once
+
+#### Scenario: Destination contact walks do not crash
+- **GIVEN** endpoint expansion on and a destination label on part of a larger metal1 area that an active contact fits over (LEG-MZ-15)
+- **WHEN** the route runs, in either `magic-compat` setting
+- **THEN** the contact walks are painted and the route succeeds, where Magic exits with signal 11
+
+#### Scenario: Bounds increment of zero
+- **GIVEN** a style with bounds increment 0
+- **WHEN** a route runs
+- **THEN** blockage is generated with increment 1 and the search ends

@@ -6,3 +6,6 @@
 # compiled into hefesto_display_tests; extra libraries or definitions go below.
 
 hefesto_add_area_tests(display)
+
+# M10 plot/route EXPORT (openspec/changes/m10-plot-route/design.md D10): view export tests.
+add_subdirectory(export)

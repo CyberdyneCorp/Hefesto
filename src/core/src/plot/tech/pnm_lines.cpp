@@ -156,6 +156,7 @@ void PnmHandler::draw_with_style(const std::string& type_name, const std::string
     for (const PnmStyle& style : dstyles_) {
       if (style.name == style_name) {
         fresh.wmask |= style.wmask;
+        fresh.null_display_wmask |= style.wmask;  // from a file: kept by the null display
         fresh.color = blend(fresh.color, style.color);
         found = true;
       }
@@ -186,6 +187,7 @@ void PnmHandler::map(std::span<const std::string> tokens) {
   for (std::size_t j = 2; j < tokens.size(); ++j) {
     if (const std::optional<tech::TileType> source = user_type(tokens[j])) {
       paint_[*target].wmask |= paint_[*source].wmask;
+      paint_[*target].null_display_wmask |= paint_[*source].null_display_wmask;
       paint_[*target].color = blend(paint_[*target].color, paint_[*source].color);
     }
   }

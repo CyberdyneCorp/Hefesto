@@ -263,6 +263,14 @@ TEST_CASE("repeat blocks run N times, once for 0 or a bad count", "[cap:tech-fil
   CHECK(read(nested, fs2, false).sections.at(0).lines.size() == 6);  // (A B B) x 2
 }
 
+// Regression (fuzz_tech_file UBSan, signed overflow): the most negative
+// count must not overflow `count - 1`; it runs the block once, like 0.
+TEST_CASE("repeat with the most negative count runs the block once",
+          "[cap:tech-file-format][req:repeat directive]") {
+  const auto doc = read("connect\nrepeat -9223372036854775808\nm1 m1\nendrepeat\nend\n");
+  CHECK(doc.sections.at(0).lines.size() == 1);
+}
+
 // Regression (Q-TECH-33, fuzz_tech_file timeout): `repeat 1111...3`
 // saturated to 2^31 - 1 passes over its block.
 TEST_CASE("repeat passes share a budget of read lines", "[cap:tech-file-format][req:repeat directive]") {

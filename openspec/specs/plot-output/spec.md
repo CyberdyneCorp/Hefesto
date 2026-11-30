@@ -39,7 +39,7 @@ param_cmd  = "parameters" , [ ws , name , ws , value ] ;
 
 ### Requirement: Plot parameters
 
-`plot parameters` SHALL print all parameters, and `plot parameters <name> <value>` SHALL set one, with `<name>` matched by unique prefix (case-sensitive) against the table below; an unknown name reports ""<name>" isn't a valid plot parameter." and prints all parameters; a value violating the constraint reports the message shown and leaves the parameter unchanged.
+`plot parameters` SHALL print all parameters, and `plot parameters <name> <value>` SHALL set one, with `<name>` matched by unique prefix against the table below, letters compared without case (Magic's `Lookup`, whose table is lower case, so `PS_Width` sets `ps_width` and `ps_cellid` is ambiguous); an unknown name reports ""<name>" isn't a valid plot parameter." and prints all parameters; a value violating the constraint reports the message shown and leaves the parameter unchanged.
 
 Compatibility: behavioral
 
@@ -56,7 +56,7 @@ Compatibility: behavioral
 | `ps_width` | 612 | integer > 0, page width in points (8.5 in) |
 | `ps_height` | 792 | integer > 0, page height in points (11 in) |
 | `ps_margin` | 72 | integer ≥ 0, points |
-| `pnmmaxmem` | 65536 | integer 1..4194304, KB of raster memory ("pnmmaxmem must be an integer 1-4194304."; see Q-MISC-49) |
+| `pnmmaxmem` | 65536 | integer 1..4194304, KB of raster memory ("pnmmaxmem must be an integer greater than zero." below 1, as Magic; "pnmmaxmem must be an integer 1-4194304." above 4194304, Q-MISC-49) |
 | `pnmdownsample` | 0 | integer ≥ 0, base-2 log of the downsampling factor |
 | `pnmbackground` | 255 | integer 0..255, background grey level |
 
@@ -69,6 +69,14 @@ Hefesto deviates (Q-MISC-51, platform, both `magic-compat` settings): Magic's de
 #### Scenario: Reject zero label size
 - **WHEN** the user runs `plot parameters ps_labelsize 0`
 - **THEN** "PS_labelSize must be an integer greater than zero." is reported and the size stays 12
+
+#### Scenario: Ambiguous parameter prefix
+- **WHEN** the user runs `plot parameters ps_cellid 3`
+- **THEN** ""ps_cellid" isn't a valid plot parameter." is reported and all parameters are printed (`ps_cellidfont` and `ps_cellidsize` both match)
+
+#### Scenario: pnmmaxmem limit
+- **WHEN** the user runs `plot parameters pnmmaxmem 0`, then `plot parameters pnmmaxmem 4194305`, with `magic-compat` ON or OFF
+- **THEN** "pnmmaxmem must be an integer greater than zero." (Magic's text) and then "pnmmaxmem must be an integer 1-4194304." are reported and `pnmmaxmem` stays 65536 (Q-MISC-49)
 
 #### Scenario: Plot type sets resolution
 - **WHEN** the user runs `plot parameters plottype hpgl2`, with `magic-compat` ON or OFF
@@ -275,11 +283,11 @@ Compatibility: exact
 
 ### Requirement: SVG plot
 
-`plot svg <file>` SHALL write an SVG 1.2 document of the current layout window's visible contents (window frame decorations and the box cursor excluded) at the window's pixel size, appending `.svg` when the name has no extension (the extension test follows requirement "Plot behaviour with magic-compat off" for `magic-compat` OFF). Hefesto SHALL provide `plot svg` with every display and in headless sessions, where the window has its headless frame (512 × 484 pixels, Magic's null-display screen). The document is produced by the view export of capability `hefesto-rendering` (requirement "View export to SVG and PNG"): its root element has `width` and `height` equal to the window's screen area in pixels and a `viewBox` of the same size, and it contains the layers, labels and cell outlines the window draws. Hefesto deviates with `magic-compat` ON as well (platform decision, Q-MISC-52): Magic writes SVG only when it is built with Cairo and the Tcl wrapper and runs with the Cairo display; with another display it reports `Must be running in mode "-d XR" (CAIRO) to get SVG output.` and writes nothing, and without Cairo `svg` is not a plot option. Informative: the drawing inside Magic's file is Cairo's rendering of the display, with `width` and `height` written in points (`512pt` for a 512-pixel window); only the file name, the numeric width and height and the document type are compared with Magic (see Q-MISC-52).
+`plot svg <file>` SHALL write an SVG document (SVG 1.1; Magic's Cairo surface writes SVG 1.2) of the current layout window's visible contents (window frame decorations and the box cursor excluded) at the window's pixel size, appending `.svg` when the name has no extension (the extension test follows requirement "Plot behaviour with magic-compat off" for `magic-compat` OFF). Hefesto SHALL provide `plot svg` with every display and in headless sessions, where the window has its headless frame (512 × 484 pixels, Magic's null-display screen). The document is produced by the view export of capability `hefesto-rendering` (requirement "View export to SVG and PNG"): its root element has `width` and `height` equal to the window's screen area in pixels and a `viewBox` of the same size, and it contains the layers, labels and cell outlines the window draws. Hefesto deviates with `magic-compat` ON as well (platform decision, Q-MISC-52): Magic writes SVG only when it is built with Cairo and the Tcl wrapper and runs with the Cairo display; with another display it reports `Must be running in mode "-d XR" (CAIRO) to get SVG output.` and writes nothing, and without Cairo `svg` is not a plot option. The file is written through the plot's atomic file (requirement "Plot behaviour with magic-compat off" and Q-MISC-53 apply as to the other plot formats): a failed export (`DISPLAY-EXPORT-*`) or write error leaves no file and an existing file of that name unchanged. Informative: the drawing inside Magic's file is Cairo's rendering of the display, with `width` and `height` written in points (`512pt` for a 512-pixel window); only the file name, the numeric width and height and well-formedness are compared with Magic (see Q-MISC-52).
 
 Compatibility: behavioral
 
-(Magic ref: graphics/grTCairo1.c:354-404, plot/plotCmd.c:270-287) (See Q-MISC-52, Q-MISC-55.)
+(Magic ref: graphics/grTCairo1.c:354-404, plot/plotCmd.c:270-287) (See Q-MISC-52, Q-MISC-53, Q-MISC-55.)
 
 #### Scenario: Extension appended
 - **WHEN** the user runs `plot svg view`
@@ -289,6 +297,29 @@ Compatibility: behavioral
 - **GIVEN** a headless session with one layout window in its default frame
 - **WHEN** the user runs `plot svg v`
 - **THEN** `v.svg` is an SVG document whose root element has a positive `width` and `height` equal to the window's screen area in pixels
+
+#### Scenario: SVG with magic-compat ON in a headless session
+- **GIVEN** a headless session with `magic-compat` ON and one layout window whose screen area `windowpositions` reports as `x0 y0 x1 y1` (in its default 512 × 484 frame with the border, caption and scroll bars: `11 11 507 479`)
+- **WHEN** the user runs `plot svg v`
+- **THEN** `v.svg` is written with `width` x1 − x0 + 1 and `height` y1 − y0 + 1 (`497` and `469`), where Magic without the Cairo display writes nothing (Q-MISC-52 ON-mode deviation)
+
+#### Scenario: SVG extension with a dot in the directory
+- **WHEN** the user runs `plot svg dir.v2/out`
+- **THEN** with `magic-compat` ON the file `dir.v2/out` is written (the whole path has a dot), and with it OFF the file `dir.v2/out.svg`
+
+#### Scenario: Failed SVG export leaves no file
+- **GIVEN** an existing file `v.svg`
+- **WHEN** `plot svg v` fails (for example the document would pass the element limit, `DISPLAY-EXPORT-002`)
+- **THEN** `v.svg` is unchanged and no temporary file is left in its directory
+
+#### Scenario: SVG without display styles
+- **GIVEN** a session with no display styles loaded (a headless session whose display class found no style files)
+- **WHEN** the user runs `plot svg v`
+- **THEN** the technology's styletype is read for Magic's null display (`<styletype>.7bit.dstyle` and its color map, from `.` and the system library path, as `plot pnm` reads them) and the window is drawn with it; when those files are not found either, `DISPLAY-EXPORT-004` is reported and no file is written
+
+#### Scenario: SVG file that cannot be created
+- **WHEN** the user runs `plot svg missing/v` and the directory `missing` does not exist
+- **THEN** with `magic-compat` ON nothing is written and nothing is reported (Magic's Cairo surface fails silently; proposed Q-MISC-113), and with it OFF `PLOT-CMD-004` reports `Couldn't write SVG file "missing/v".`
 
 ### Requirement: Raster printer and legacy plot devices
 
@@ -306,14 +337,14 @@ Compatibility: behavioral
 ### Requirement: Platform mechanism of plot output
 
 Magic locates `magicps.pro` and display-style and colour-map files on its system library path and spools raster plots through an external command in a temporary directory (see Q-MISC-44). Hefesto SHALL embed the PostScript prologue text of Magic 8.3.694 byte-for-byte; a PostScript plot SHALL always contain the embedded prologue, and a `magicps.pro` file on disk is not read. The PNM colours come from two sources, as in Magic:
-- **`default` and `draw <type>`** blend the colours of the display styles that draw each type. Magic takes them from the display style table and colour map its display loaded (`GrStyleTable`), so a Magic session with a graphics display can give other PNM colours than a headless one. Hefesto computes them when the technology is loaded, from the `7bit` display class of the technology's style type, the class Magic's null display uses (`mos.7bit.dstyle` and `mos.7bit.std.cmap` for the `mos` style type), whatever display the session has: the two files are searched in the current directory, then in the technology file's directory, then among Hefesto's bundled resources. Hefesto's PNM colours are therefore those of a headless Magic run (`-dnull`) on every platform and display.
+- **`default` and `draw <type>`** blend the colours of the display styles that draw each type. Magic takes them from the display style table and colour map its display loaded (`GrStyleTable`), so a Magic session with a graphics display can give other PNM colours than a headless one. Hefesto computes them when the technology is loaded, from the `7bit` display class of the technology's style type, the class Magic's null display uses (`mos.7bit.dstyle` and `mos.7bit.std.cmap` for the `mos` style type), whatever display the session has: the two files are searched in the current directory, then in the technology file's directory, then among Hefesto's bundled resources. Magic's null display (`-dnull`) has no bit planes, so every display style it loads has write mask 0 and a headless Magic paints none of these types: its PNM image is the background only, the size of the paint box (every PNM golden capture). Hefesto follows Q-MISC-108 (proposed, compat): in a headless session (no display styles, as Magic's `-dnull`) with `magic-compat` ON, the write masks these types take from display styles are 0 and only masks from a `dstyle` file (`draw <type> <style>` after `dstyle`, and `map` of such types) paint, so the image is Magic's background-only one; with `magic-compat` OFF, and in a session with a display, the `7bit` write masks paint the blended colours.
 - **`color` and `dstyle` lines** load a plot-only colour map and style table (default names `<style type>.7bit.mraster.cmap` and `<style type>.7bit.mraster_dstyle`), used by `draw <type> <style>` and discarded at the end of the section. They SHALL search the current directory, then the technology file's directory, then the bundled resources. Magic searches the current directory, then its system library path (`SysLibPath`), which Hefesto does not have; the technology's directory takes its place. A `color` or `dstyle` file larger than 1 MiB is a format error (`Format error in colormap file`, `Format error in display style file`) and is not read past that size, in both `magic-compat` settings (Q-MISC-56); Magic reads any size, but uses at most 128 colours and one line per display style.
 
 Hefesto SHALL bundle, unmodified and with Magic's notice, `mos.7bit.mraster.cmap` and `mos.7bit.mraster_dstyle` (for `color` and `dstyle` lines without a file name) and `mos.7bit.dstyle` and `mos.7bit.std.cmap` (for the `default` colours when no display style set is loaded), unless Hefesto's display assets already carry the last two. Hefesto SHALL NOT start a process to print a plot on any platform.
 
 Compatibility: informative
 
-(Magic ref: plot/plotPS.c:1221-1232, plot/plotPNM.c:1033-1060, plot/plotPNM.c:1150-1165, plot/plotPNM.c:1261-1279, plot/plotPNM.c:1305-1318, plot/plotPNM.c:1360-1400, plot/plotPNM.c:1456-1507, dbwind/DBWdisplay.c:1750-1765, graphics/grMain.c:215-216, plot/plotVers.c:1474-1483) (See Q-MISC-44, Q-MISC-56.)
+(Magic ref: plot/plotPS.c:1221-1232, graphics/grDStyle.c:243, plot/plotPNM.c:386-388, plot/plotPNM.c:1033-1060, plot/plotPNM.c:1150-1165, plot/plotPNM.c:1261-1279, plot/plotPNM.c:1305-1318, plot/plotPNM.c:1360-1400, plot/plotPNM.c:1456-1507, dbwind/DBWdisplay.c:1750-1765, graphics/grMain.c:215-216, plot/plotVers.c:1474-1483) (See Q-MISC-44, Q-MISC-56.)
 
 #### Scenario: Prologue embedded
 - **GIVEN** no `magicps.pro` file on disk
@@ -326,9 +357,24 @@ Compatibility: informative
 - **THEN** `Format error in colormap file` is reported, PNM plotting is disabled for the technology, and no more than 1 MiB and one byte of the file is read
 
 #### Scenario: Default PNM colours on an iPad
-- **GIVEN** the sky130A technology, whose `style pnm` has `default` and no `color` or `dstyle` line, on iPadOS with no Magic installation and no display style set loaded
+- **GIVEN** the sky130A technology, whose `style pnm` has `default` and no `color` or `dstyle` line, in the iPadOS app (a session with a display) with no Magic installation
 - **WHEN** the user runs `plot pnm inv 200`
-- **THEN** the image is written with the blended colours of the display styles in the bundled `mos.7bit.dstyle` and `mos.7bit.std.cmap`, the same as a headless Magic run (`-dnull`) writes; the `mos.7bit.mraster` files are not used
+- **THEN** the image is written with the blended colours of the display styles in the bundled `mos.7bit.dstyle` and `mos.7bit.std.cmap`; the `mos.7bit.mraster` files are not used
+
+#### Scenario: Headless PNM plot from display styles with magic-compat on
+- **GIVEN** a headless session (no display styles) with `magic-compat` ON and a technology whose `style pnm` has only `default`
+- **WHEN** the user runs `plot pnm out 100` over painted metal1
+- **THEN** `out.pnm` has the size of the paint box and only the background colour, as Magic's null display writes it (Q-MISC-108)
+
+#### Scenario: Headless PNM plot from display styles with magic-compat off
+- **GIVEN** the same session and technology with `magic-compat` OFF
+- **WHEN** the user runs `plot pnm out 100` over painted metal1
+- **THEN** metal1's pixels have the blended `7bit` colour of its display styles
+
+#### Scenario: Headless PNM plot from a dstyle file with magic-compat on
+- **GIVEN** a headless session with `magic-compat` ON and a `style pnm` with `dstyle my.dstyle` and `draw metal1 first`
+- **WHEN** the user runs `plot pnm out 100` over painted metal1
+- **THEN** metal1 is painted with the file style's colour: masks from a `dstyle` file are not display masks
 
 ### Requirement: Plot behaviour with magic-compat off
 
@@ -377,7 +423,8 @@ In both `magic-compat` settings plotting SHALL NOT crash, hang or write a partia
 - **Zero-area PostScript plot (Q-MISC-48).** When the plotted area has zero width or height, `plot postscript` reports "Nothing to plot: the plotted area has zero width or height." and writes no file.
 - **PNM memory arithmetic (Q-MISC-49).** Memory sizes are computed in 64-bit integers; every strip advances by at least one output row; the forced downsampling stops at a factor of 2^15, and an image that still does not fit in `pnmmaxmem` is reported and not written. The image is at most 65 535 pixels on each side; a larger width is reported and nothing is written.
 - **Malformed style lines (Q-MISC-50).** A `map` line with no type and a `style postscript` line with a non-integer index, colour component or colour field are reported at technology load and ignored. A layer style naming an undefined colour or pattern is reported once per plot and skipped.
-- **Complete files (Q-MISC-53).** Each output is written to a temporary file in the target directory and renamed onto the target name only when complete. An interrupted plot prints Magic's interrupt message, and a failed write reports the error; in both cases the temporary file is removed and an existing file of the target name is unchanged.
+- **Complete files (Q-MISC-53).** Each output is written to a temporary file in the target directory, created exclusively, synced to storage and renamed onto the target name only when complete (a file system that does not support the sync is not an error; any other sync error, such as a full disk or quota, fails the plot); a target that is a symbolic link is written through the link, as Magic's `fopen` does. An interrupted plot prints Magic's interrupt message, and a failed write reports the error; in both cases the temporary file is removed and an existing file of the target name is unchanged.
+- **No `plot` section.** A PostScript plot in a technology without a `plot` section writes the header, the prologue and the page with no paint styles, using the default fonts (Magic exits with a segmentation fault there, MISC-PLOT-11).
 - **Cross-platform identity (Q-MISC-54).** PostScript and PNM output for the same inputs are byte-identical on Linux x86_64, Linux aarch64 and macOS arm64; the PNM antialiasing kernel is a fixed table, not computed from the platform's math library.
 
 Compatibility: native
@@ -389,15 +436,35 @@ Compatibility: native
 - **WHEN** the user runs `plot postscript z.ps`
 - **THEN** "Nothing to plot: the plotted area has zero width or height." is reported and `z.ps` is not created
 
+#### Scenario: Undefined colour in a PostScript style
+- **GIVEN** a `style postscript` layer line `m1 99 S` and no colour 99
+- **WHEN** the user runs `plot postscript u.ps`, with `magic-compat` ON or OFF
+- **THEN** the undefined colour is reported once, `u.ps` is written without `col99` and the other styles are plotted
+
+#### Scenario: PostScript plot without a plot section
+- **GIVEN** a technology with no `plot` section
+- **WHEN** the user runs `plot postscript x.ps`, with `magic-compat` ON or OFF
+- **THEN** `x.ps` is written with `%%DocumentNeededResources: font /Helvetica font /HelveticaBold`, no paint styles and the trailer, and the session continues
+
 #### Scenario: Strip smaller than the antialiasing halo
 - **GIVEN** `plot parameters pnmmaxmem 1` and a region whose scale gives scale_over_2 = 40
 - **WHEN** the user runs `plot pnm big 2000`
 - **THEN** the plot finishes, or reports that it does not fit and writes nothing, within the plot benchmark's time limit; it never loops without progress
 
+#### Scenario: Downsampling cap
+- **GIVEN** `plot parameters pnmdownsample 16`, or a region that would need more than 2^15 downsampling to fit in `pnmmaxmem`
+- **WHEN** the user runs `plot pnm out`, with `magic-compat` ON or OFF
+- **THEN** `PLOT-PNM-002` is reported and no file is written
+
 #### Scenario: Interrupted PNM plot keeps the old file
 - **GIVEN** a file `out.pnm` from an earlier plot
 - **WHEN** a new `plot pnm out 4000` is interrupted
 - **THEN** " *** interrupted ***" is printed and `out.pnm` is byte-identical to the earlier file, with no temporary file left in the directory
+
+#### Scenario: Sync failure keeps the old file
+- **GIVEN** a file `out.ps` from an earlier plot
+- **WHEN** a new `plot postscript out.ps` is written but syncing it to storage fails with a full disk or quota error
+- **THEN** the plot fails with the error, `out.ps` is unchanged and no temporary file is left; a file system that does not support the sync is not an error
 
 #### Scenario: Bare map line
 - **GIVEN** a `style pnm` block containing the line `map`

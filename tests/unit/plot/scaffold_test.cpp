@@ -41,10 +41,6 @@ namespace {
 
 constexpr std::string_view kNotImplemented = "CORE-NOTIMPL-010";
 
-bool is_not_implemented(const std::vector<diag::Diagnostic>& diagnostics) {
-  return diagnostics.size() == 1 && diagnostics.front().code == kNotImplemented;
-}
-
 template <typename T>
 bool is_not_implemented(const diag::Outcome<T>& outcome) {
   return !outcome.ok() && outcome.error().code == kNotImplemented;
@@ -92,24 +88,11 @@ TEST_CASE("a technology without a plot section has an empty PlotTech", "[m10-plo
   CHECK(plot_tech.ps_patterns.empty());
 }
 
-TEST_CASE("the plot command is registered and reports CORE-NOTIMPL-010", "[m10-plot-route-scaffold]") {
-  hefesto::platform::PortableServices services{hefesto::platform::PortableOptions{{}, {}, true, true}};
-  hefesto::settings::ProjectSettings project;
-  cmd::ScriptSession script{project};
+TEST_CASE("the plot command is registered once", "[m10-plot-route-scaffold]") {
   cmd::CommandRegistry registry;
   REQUIRE(plot::register_plot_command(registry));
   CHECK_FALSE(plot::register_plot_command(registry));  // duplicate
-  REQUIRE(registry.find("plot") != nullptr);
-
-  hefesto::editor::EditorState state;
-  cmd::Dispatcher dispatcher{registry, services.view(), project, script};
-  dispatcher.set_editor(&state);
-  cmd::Invocation invocation;
-  invocation.name = "plot";
-  invocation.args = {"postscript", "out"};
-  const auto result = dispatcher.execute(invocation);
-  CHECK_FALSE(result.ok());
-  CHECK(is_not_implemented(result.diagnostics));
+  CHECK(registry.find("plot") != nullptr);
 }
 
 TEST_CASE("the full command set registers plot once", "[m10-plot-route-scaffold]") {
@@ -119,31 +102,28 @@ TEST_CASE("the full command set registers plot once", "[m10-plot-route-scaffold]
 }
 
 TEST_CASE("the plot stubs answer CORE-NOTIMPL-010 or their documented values", "[m10-plot-route-scaffold]") {
-  const hefesto::editor::EditorState state;
-  CHECK(is_not_implemented(plot::resolve_region(state, plot::PlotRequest{})));
-
+  // PLOTCMD and PS replaced their stubs (tests/unit/plot/{cmd,io,params,ps}).
   plot::Params params;
-  CHECK(is_not_implemented(params.set("pnmmaxmem", "1024")));
-  std::ostringstream listing;
-  params.print(listing);
-  CHECK(listing.str().empty());
-
-  CHECK(is_not_implemented(plot::open_atomic("out.ps")));
-  CHECK(plot::with_default_extension("out", ".ps", true) == "out");
-  CHECK(plot::escape_ps_text("a(b)") == "a(b)");
-
   std::ostringstream out;
   const plot::PlotTech plot_tech;
-  CHECK(is_not_implemented(plot::write_postscript(plot::Region{}, plot_tech, params, plot::PlotContext{}, out)));
-  CHECK(is_not_implemented(plot::write_pnm(plot::Region{}, plot_tech, params, plot::PlotContext{}, 1000, out)));
+  // write_pnm landed in round 2 (tests/unit/plot/pnm/): no cell, no technology.
+  const auto pnm = plot::write_pnm(plot::Region{}, plot_tech, params, plot::PlotContext{}, 1000, out);
+  CHECK((!pnm.ok() && pnm.error().code == "PLOT-PNM-010"));
   CHECK(out.str().empty());
 }
 
-TEST_CASE("the view export stubs report CORE-NOTIMPL-010 and write nothing", "[m10-plot-route-scaffold]") {
+// EXPORT landed (tasks 8.1, 8.2): the view export is no stub; its default
+// options have no pixel size, so both writers answer DISPLAY-EXPORT-001 and
+// write nothing (the requirement tests are in tests/unit/display/export/).
+TEST_CASE("the view export is implemented and rejects an empty pixel size", "[m10-plot-route-scaffold]") {
   const hefesto::display::LayoutScene scene;
   const hefesto::display::ExportOptions options;
   std::ostringstream out;
-  CHECK(is_not_implemented(hefesto::display::export_svg(scene, options, out)));
-  CHECK(is_not_implemented(hefesto::display::export_png(scene, options, out)));
+  const auto svg = hefesto::display::export_svg(scene, options, out);
+  const auto png = hefesto::display::export_png(scene, options, out);
+  REQUIRE_FALSE(svg.ok());
+  REQUIRE_FALSE(png.ok());
+  CHECK(svg.error().code == "DISPLAY-EXPORT-001");
+  CHECK(png.error().code == "DISPLAY-EXPORT-001");
   CHECK(out.str().empty());
 }

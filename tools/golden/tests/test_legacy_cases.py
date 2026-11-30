@@ -113,10 +113,11 @@ class LegacyCaseSpecTest(unittest.TestCase):
 class LegacyDeviationBlockTest(unittest.TestCase):
     def test_every_case_is_deferred(self):
         block = legacy_cases.deviation_block()
-        self.assertEqual(block.count('deferred = "M10"'), 33)
+        self.assertEqual(block.count('deferred = "M10"'), 33 - len(legacy_cases.REPLAYED))
         self.assertIn('decisions = ["Q-LEGACY-38"]', block)
 
     def test_replayed_decision_case_keeps_its_decision(self):
+        saved = set(legacy_cases.REPLAYED)
         legacy_cases.REPLAYED.update({"LEG-MZ-29", "LEG-MZ-03"})
         try:
             spec29 = next(s for s in SPECS if s.id == "LEG-MZ-29")
@@ -125,7 +126,8 @@ class LegacyDeviationBlockTest(unittest.TestCase):
             self.assertIn('outputs = ["stdout.txt", "routed.mag"]', entry)
             self.assertIsNone(legacy_cases.deviation_entry(next(s for s in SPECS if s.id == "LEG-MZ-03")))
         finally:
-            legacy_cases.REPLAYED.difference_update({"LEG-MZ-29", "LEG-MZ-03"})
+            legacy_cases.REPLAYED.clear()
+            legacy_cases.REPLAYED.update(saved)
 
     def test_update_is_idempotent(self):
         with tempfile.TemporaryDirectory() as tmp:
