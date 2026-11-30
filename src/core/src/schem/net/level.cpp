@@ -170,6 +170,7 @@ void NetlistRun::connect(Level& level) {
   level.naming = name_nets(nets);
   open_report_level(level);
   record_naming(level);
+  record_net_names(level);
   driver_check(level);
 }
 
@@ -392,7 +393,9 @@ void NetlistRun::port_lines(const Level& level) {
 
 void NetlistRun::instance_line(const Level& level, const Placed& p) {
   ElementText text = element(level, p);
+  const std::size_t before = chunks_.size();
   emit(std::move(text.text), std::move(text.spice_prefix));
+  note_element(level, p, before);
   collect_device_model(level, p);
 }
 

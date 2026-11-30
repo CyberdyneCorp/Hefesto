@@ -65,7 +65,8 @@ NetlistRun::NetlistRun(const NetlistEnvironment& environment, const Document& to
       resolve_{environment.search_path, environment.fs, &resolve_warnings_, xschem_compat},
       bus_budget_{environment.bus_budget},
       topschname_{topschname(top)},
-      driver_budget_{environment.bus_budget} {
+      driver_budget_{environment.bus_budget},
+      names_budget_{environment.bus_budget} {
   element_state_.bus_budget = &bus_budget_;
 }
 
@@ -319,6 +320,7 @@ NetlistResult NetlistRun::finish_text() {
   }
   result_.text = break_lines(lines);
   finish_driver_check();
+  finish_names();
   return std::move(result_);
 }
 
