@@ -168,7 +168,7 @@ TEST_CASE("xschem simulate loads the job's results and runs its callback", XSCHE
     CHECK(b.tcl("xschem raw loaded") == "0");
     CHECK(b.tcl("xschem raw rawfile").ends_with(id + "/result.raw"));
     CHECK(b.tcl("xschem raw vars") == "1");
-    CHECK(b.tcl("xschem raw list") == "out");
+    CHECK(b.tcl("xschem raw list") == "v(out)");  // as the stored raw file names it
     CHECK(b.tcl("xschem raw index OUT") == "0");
     CHECK(b.tcl("xschem raw index nope") == "-1");
     CHECK(b.tcl("xschem raw points") == "1");

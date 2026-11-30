@@ -30,8 +30,9 @@
 //     point (from the plot's first point without a dataset).
 // A vector query with nothing loaded, an unknown vector, or a point or
 // dataset out of range raises SCHEM-SIM-006; wrong arguments raise
-// SCHEM-CMD-002. Names match the vector name or its display name (`v(out)`
-// for `out`), case-insensitively.
+// SCHEM-CMD-002. Names match the vector name or its display name,
+// case-insensitively, a node voltage `v(<node>)` also by its node (`out`
+// finds `v(out)` and the other way round).
 //
 // Added in M9 R5 (SCHEMSIM, task 16.1). Owner: SCHEMSIM.
 

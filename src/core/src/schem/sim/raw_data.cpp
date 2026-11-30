@@ -71,14 +71,18 @@ std::optional<std::size_t> parse_index(std::string_view text) {
   return value;
 }
 
-bool same_name(std::string_view a, std::string_view b) {
-  return sim_text::lower(a) == sim_text::lower(b);
+// A vector name lower-cased, a node voltage `v(<node>)` as its node.
+std::string bare_name(std::string_view name) {
+  std::string lower = sim_text::lower(name);
+  if (lower.size() > 3 && lower.starts_with("v(") && lower.back() == ')') return lower.substr(2, lower.size() - 3);
+  return lower;
 }
 
 std::optional<std::size_t> vector_index(const sim::Plot& plot, std::string_view name) {
+  const std::string wanted = bare_name(name);
   for (std::size_t i = 0; i < plot.vectors.size(); ++i) {
     const sim::Vector& v = plot.vectors[i];
-    if (same_name(v.name, name) || same_name(sim::display_name(v), name)) return i;
+    if (bare_name(v.name) == wanted || bare_name(sim::display_name(v)) == wanted) return i;
   }
   return std::nullopt;
 }

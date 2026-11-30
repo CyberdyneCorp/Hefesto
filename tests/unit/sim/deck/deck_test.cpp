@@ -445,8 +445,8 @@ TEST_CASE("Layout and schematic sources wait for task 13.4",
   sim::Testbench tb = inverter_bench();
   tb.dut.kind = sim::CircuitSource::Kind::layout;
   CHECK(sim::prepare(tb, f.context).error().code == "CORE-NOTIMPL-009");
-  tb.dut.kind = sim::CircuitSource::Kind::schematic;
-  CHECK(sim::prepare(tb, f.context).error().code == "CORE-NOTIMPL-009");
+  tb.dut.kind = sim::CircuitSource::Kind::schematic;  // M9 R5 (SCHEMSIM): runs; this context has no editor
+  CHECK(sim::prepare(tb, f.context).error().code == "SIM-DECK-013");
   tb.dut.kind = sim::CircuitSource::Kind::spice;
   CHECK(sim::prepare(tb, sim::DeckContext{}).error().code == "SIM-DECK-013");
   tb.subckt = "nope";

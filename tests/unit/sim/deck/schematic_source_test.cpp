@@ -22,7 +22,6 @@
 #include "../cmd/sim_fixture.hpp"
 #include "hefesto/compat/compat_settings.hpp"
 #include "hefesto/sim/deck/deck.hpp"
-#include "sim/deck/schematic_source.hpp"
 
 namespace sim = hefesto::sim;
 using hefesto::test::simcmd::Console;
@@ -46,13 +45,13 @@ std::string read_file(const std::filesystem::path& path) {
 
 // The system symbols `names` copied into the in-memory folder `w/`.
 void copy_devices(Console& c, std::initializer_list<const char*> names) {
-  for (const char* name : names) c.file(std::string{"w/"} + name, read_file(kDevices / name));
+  for (const char* name : names) c.file(std::string{"/w/"} + name, read_file(kDevices / name));
 }
 
 // A resistor testbench whose code block is `code`, at `w/tb.sch`.
 void testbench(Console& c, const std::string& code) {
   copy_devices(c, {"res.sym", "lab_pin.sym", "gnd.sym", "code.sym"});
-  c.file("w/tb.sch", std::string{kHeader} +
+  c.file("/w/tb.sch", std::string{kHeader} +
                          "C {res.sym} 0 0 0 0 {name=R1 value=1k}\n"
                          "C {lab_pin.sym} 0 -30 0 0 {name=l1 lab=in}\n"
                          "C {gnd.sym} 0 30 0 0 {name=l2 lab=GND}\n"
@@ -65,7 +64,7 @@ void testbench(Console& c, const std::string& code) {
 // a wire also joins the labels `A` and `B`.
 void undriven_testbench(Console& c, bool shorted) {
   copy_devices(c, {"lab_pin.sym", "gnd.sym", "code.sym"});
-  c.file("w/nfet.sym", std::string{kHeader} +
+  c.file("/w/nfet.sym", std::string{kHeader} +
                            "K {type=nmos format=\"@name @pinlist nfet\" template=\"name=M1\"}\n"
                            "B 5 17.5 -32.5 22.5 -27.5 {name=D dir=inout}\n"
                            "B 5 -22.5 -2.5 -17.5 2.5 {name=G dir=in}\n"
@@ -79,7 +78,7 @@ void undriven_testbench(Console& c, bool shorted) {
   if (shorted) {
     text += "N 500 0 600 0 {}\nC {lab_pin.sym} 500 0 0 0 {name=l4 lab=A}\nC {lab_pin.sym} 600 0 0 0 {name=l5 lab=B}\n";
   }
-  c.file("w/tb.sch", text);
+  c.file("/w/tb.sch", text);
 }
 
 sim::Testbench schematic_testbench(const std::string& file) {
@@ -89,7 +88,7 @@ sim::Testbench schematic_testbench(const std::string& file) {
   return tb;
 }
 
-hefesto::diag::Outcome<sim::PreparedDeck> prepare(Console& c, const std::string& file = "w/tb.sch") {
+hefesto::diag::Outcome<sim::PreparedDeck> prepare(Console& c, const std::string& file = "/w/tb.sch") {
   sim::DeckContext context;
   context.files = &c.services.files();
   context.editor = &c.editor;
@@ -135,12 +134,12 @@ TEST_CASE("Deck handed to validation", SOURCE CIRCUIT) {
 // that cannot be read builds nothing.
 TEST_CASE("the schematic source reads the open document, else the file", SOURCE) {
   Console c;
-  const auto missing = prepare(c, "w/missing.sch");
+  const auto missing = prepare(c, "/w/missing.sch");
   REQUIRE_FALSE(missing.ok());
   CHECK(missing.error().code == "SIM-DECK-001");
   sim::DeckContext context;  // no editor
   context.files = &c.services.files();
-  const auto no_editor = sim::prepare(schematic_testbench("w/tb.sch"), context);
+  const auto no_editor = sim::prepare(schematic_testbench("/w/tb.sch"), context);
   REQUIRE_FALSE(no_editor.ok());
   CHECK(no_editor.error().code == "SIM-DECK-013");
 }
@@ -186,7 +185,7 @@ TEST_CASE("sim dut schematic runs through the job manager", SOURCE CIRCUIT) {
   Console c;
   testbench(c, "V1 in 0 1\n.op");
   c.ok({"testbench", "new", "tb"});
-  c.ok({"dut", "schematic", "w/tb.sch"});
+  c.ok({"dut", "schematic", "/w/tb.sch"});
   const std::string id = c.ok({"run", "-wait"});
   const sim::JobRecord* rec = c.editor.sim.jobs.record(id);
   REQUIRE(rec != nullptr);
