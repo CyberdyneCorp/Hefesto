@@ -45,37 +45,42 @@ bool same_straight(char a, char b) {
 // Case 1 and case 2 of MZCleanupPath's second pass for the contact pair
 // starting at chain[i+1] (n1) and chain[i+2] (n2).
 void Engine::cleanup_close_contacts(std::vector<Path>& chain, std::size_t i) {
-  Path& n1 = chain[i + 1];
-  const Path& n2 = chain[i + 2];
   for (std::size_t s = i + 3; s + 1 < chain.size(); ++s) {
-    Path& spath = chain[s];
-    const Path& cpath = chain[s + 1];
-    if (spath.layer == cpath.layer) {
-      continue;
-    }
-    const EngineType& c1 = contact_type(contact_between(n1.layer, n2.layer));
-    int hdist = std::abs(n1.point.x - spath.point.x);
-    int vdist = std::abs(n1.point.y - spath.point.y);
-    if (cpath.layer == n1.layer && hdist < c1.width && vdist < c1.width && hdist > 0 && vdist > 0) {
-      message("ROUTE-MZ-008", printf_text("Diagnostic:  Overlapping contacts (%d:%d) at %d %d", hdist, vdist,
-                                     chain[i].point.x, chain[i].point.y));
-      (n1.extend > kEcAll && n1.orient != 'C' ? spath : n1).orient = 'C';
+    if (chain[s].layer != chain[s + 1].layer) {
+      check_contact_pair(chain, i, s);
       return;
     }
-    hdist += c1.width;
-    vdist += c1.width;
-    const int spacing = c1.spacing[c1.type];
-    if (hdist < spacing && vdist < spacing && hdist > 0 && vdist > 0) {
-      message("ROUTE-MZ-008",
-              printf_text("Diagnostic:  Contacts too close (%d:%d) at %d %d", hdist, vdist, n1.point.x, n1.point.y));
-      const char mark = cpath.layer == n1.layer ? 'M' : 'N';
-      for (std::size_t m = i + 1; m < s; ++m) {
-        if (chain[m].orient != 'O') {
-          chain[m].orient = mark;
-        }
+  }
+}
+
+// The checks of cleanup_close_contacts against the next contact, which
+// starts at chain[s].
+void Engine::check_contact_pair(std::vector<Path>& chain, std::size_t i, std::size_t s) {
+  Path& n1 = chain[i + 1];
+  const Path& n2 = chain[i + 2];
+  Path& spath = chain[s];
+  const Path& cpath = chain[s + 1];
+  const EngineType& c1 = contact_type(contact_between(n1.layer, n2.layer));
+  int hdist = std::abs(n1.point.x - spath.point.x);
+  int vdist = std::abs(n1.point.y - spath.point.y);
+  if (cpath.layer == n1.layer && hdist < c1.width && vdist < c1.width && hdist > 0 && vdist > 0) {
+    message("ROUTE-MZ-008", printf_text("Diagnostic:  Overlapping contacts (%d:%d) at %d %d", hdist, vdist,
+                                   chain[i].point.x, chain[i].point.y));
+    (n1.extend > kEcAll && n1.orient != 'C' ? spath : n1).orient = 'C';
+    return;
+  }
+  hdist += c1.width;
+  vdist += c1.width;
+  const int spacing = c1.spacing[c1.type];
+  if (hdist < spacing && vdist < spacing && hdist > 0 && vdist > 0) {
+    message("ROUTE-MZ-008",
+            printf_text("Diagnostic:  Contacts too close (%d:%d) at %d %d", hdist, vdist, n1.point.x, n1.point.y));
+    const char mark = cpath.layer == n1.layer ? 'M' : 'N';
+    for (std::size_t m = i + 1; m < s; ++m) {
+      if (chain[m].orient != 'O') {
+        chain[m].orient = mark;
       }
     }
-    return;
   }
 }
 

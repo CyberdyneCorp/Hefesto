@@ -142,29 +142,34 @@ std::optional<CommandResult> check_arguments(Option option, const Invocation& in
   return std::nullopt;
 }
 
+// RtrTechLine over one `router` section: the widths of its `layer1`
+// (metal) and `layer2` (poly) lines, 2 when absent or not positive.
+std::pair<int, int> router_section_widths(const tech::RawSection& section) {
+  int metal = 2;  // RtrTechInit at each section
+  int poly = 2;
+  for (const tech::RawLine& line : section.lines) {
+    if (line.tokens.size() < 3 || (line.tokens[0] != "layer1" && line.tokens[0] != "layer2")) {
+      continue;
+    }
+    const int width = detail::magic_atoi(line.tokens[2]);
+    if (width > 0) {
+      (line.tokens[0] == "layer1" ? metal : poly) = width;
+    }
+  }
+  return {metal, poly};
+}
+
 // max(RtrMetalWidth, RtrPolyWidth): the widths of the `layer1` and
 // `layer2` lines of the last `router` section (Magic's RtrTechLine; 2 when
 // absent or not positive). The router section is otherwise not read.
 int router_width(const tech::Technology& tech) {
-  int metal = 2;
-  int poly = 2;
+  std::pair<int, int> widths{2, 2};
   for (const tech::RawSection& section : tech.raw_sections()) {
-    if (section.name != "router") {
-      continue;
-    }
-    metal = 2;  // RtrTechInit at each section
-    poly = 2;
-    for (const tech::RawLine& line : section.lines) {
-      if (line.tokens.size() < 3 || (line.tokens[0] != "layer1" && line.tokens[0] != "layer2")) {
-        continue;
-      }
-      const int width = detail::magic_atoi(line.tokens[2]);
-      if (width > 0) {
-        (line.tokens[0] == "layer1" ? metal : poly) = width;
-      }
+    if (section.name == "router") {
+      widths = router_section_widths(section);
     }
   }
-  return std::max(metal, poly);
+  return std::max(widths.first, widths.second);
 }
 
 PlotContext writer_context(CommandContext& ctx, const editor::EditorState& editor) {

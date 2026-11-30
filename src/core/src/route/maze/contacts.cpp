@@ -16,17 +16,65 @@
 
 namespace hefesto::route::maze::detail {
 
-namespace {
+// mzExtendViaLRContacts (lr) / mzExtendViaUDContacts: the previous contact
+// of the kind being placed and the distance to the last bend.
+ContactContext Engine::make_contact_context(PathId id, bool lr) const {
+  const Path& path = paths_[id];
+  const char kind = lr ? 'O' : 'X';
+  ContactContext ctx;
+  PathId s = id;
+  while (paths_[s].back != kNoPath && paths_[s].orient != kind) {
+    s = paths_[s].back;
+  }
+  if (paths_[s].back != kNoPath) {
+    ctx.last_pos = paths_[s].point;
+    ctx.last_type = contact_type(contact_between(paths_[s].layer, paths_[paths_[s].back].layer)).type;
+  }
+  if (path.orient != 'V' && path.orient != 'H') {
+    return ctx;
+  }
+  PathId b = path.back;
+  while (b != kNoPath && paths_[b].orient == path.orient) {
+    b = paths_[b].back;
+  }
+  const char other = path.orient == 'V' ? 'H' : 'V';
+  if (b != kNoPath && paths_[b].orient == other) {
+    ctx.bend = path.orient == 'V' ? paths_[b].point.y - path.point.y : paths_[b].point.x - path.point.x;
+  }
+  if (ctx.bend < 0) {
+    ctx.bend += layer_type(path.layer).width;
+  }
+  return ctx;
+}
 
-// The previous contact of the kind being placed and the distance to the
-// last bend, from the path's ancestors.
-struct ContactContext {
-  const Path* last = nullptr;  // the ancestor that ends at the last contact
-  tech::TileType last_type = tech::kSpace;
-  db::Coord bend = 0;
-};
-
-}  // namespace
+// Whether contact `ci` cannot be placed at the end of `path`: inactive,
+// blocked, too short, too close to the previous contact of its type
+// (Q-LEGACY-91) or too close to the last bend.
+bool Engine::contact_rejected(std::size_t ci, const ContactContext& ctx, const Path& path, bool lr) const {
+  const EngineType& ct = contact_type(ci);
+  const db::Point p = path.point;
+  if (!ct.active || !layer_active(other_layer(ci, path.layer))) {
+    return true;
+  }
+  const StripTile tp = (lr ? ct.h : ct.v).at(p);
+  if (tp.type != kFree && tp.type != kSameNode) {
+    return true;
+  }
+  if ((lr ? tp.r.x1 - p.x : tp.r.y1 - p.y) <= ct.length - ct.width) {
+    return true;
+  }
+  if (ct.type == ctx.last_type) {
+    const int d = ct.spacing[ctx.last_type] + ct.width;
+    if (std::abs(p.x - ctx.last_pos.x) < d && std::abs(p.y - ctx.last_pos.y) < d) {
+      return true;
+    }
+  }
+  if (ctx.bend == 0) {
+    return false;
+  }
+  const int s_layer = ct.spacing[layer_type(path.layer).type];
+  return (ctx.bend > ct.width && ctx.bend < ct.width + s_layer) || (ctx.bend < 0 && ctx.bend > -s_layer);
+}
 
 std::size_t Engine::contact_between(std::uint32_t layer, std::uint32_t prev_layer) const {
   for (const std::size_t ci : layers_[layer].contacts) {
@@ -40,63 +88,18 @@ std::size_t Engine::contact_between(std::uint32_t layer, std::uint32_t prev_laye
 // mzExtendViaLRContacts (lr) / mzExtendViaUDContacts.
 void Engine::extend_via_contacts(PathId id, bool lr) {
   const Path path = paths_[id];
-  const db::Point p = path.point;
-  const char kind = lr ? 'O' : 'X';
-  ContactContext ctx;
-  PathId s = id;
-  while (paths_[s].back != kNoPath && paths_[s].orient != kind) {
-    s = paths_[s].back;
-  }
-  if (paths_[s].back != kNoPath) {
-    ctx.last = &paths_[s];
-    ctx.last_type = contact_type(contact_between(paths_[s].layer, paths_[paths_[s].back].layer)).type;
-  }
-  if (path.orient == 'V' || path.orient == 'H') {
-    PathId b = path.back;
-    while (b != kNoPath && paths_[b].orient == path.orient) {
-      b = paths_[b].back;
-    }
-    const char other = path.orient == 'V' ? 'H' : 'V';
-    if (b != kNoPath && paths_[b].orient == other) {
-      ctx.bend = path.orient == 'V' ? paths_[b].point.y - p.y : paths_[b].point.x - p.x;
-    }
-    if (ctx.bend < 0) {
-      ctx.bend += layer_type(path.layer).width;
-    }
-  }
-  const db::Point last_pos = ctx.last != nullptr ? ctx.last->point : db::Point{};
+  const ContactContext ctx = make_contact_context(id, lr);
   const std::vector<std::size_t> contacts = layers_[path.layer].contacts;
   for (const std::size_t ci : contacts) {
-    const EngineType& ct = contact_type(ci);
+    if (contact_rejected(ci, ctx, path, lr)) {
+      continue;
+    }
     const std::size_t other = other_layer(ci, path.layer);
-    if (!ct.active || !layer_active(other)) {
-      continue;
-    }
-    const StripTile tp = (lr ? ct.h : ct.v).at(p);
-    if (tp.type != kFree && tp.type != kSameNode) {
-      continue;
-    }
-    if ((lr ? tp.r.x1 - p.x : tp.r.y1 - p.y) <= ct.length - ct.width) {
-      continue;
-    }
-    if (ct.type == ctx.last_type) {
-      const int d = ct.spacing[ctx.last_type] + ct.width;
-      if (std::abs(p.x - last_pos.x) < d && std::abs(p.y - last_pos.y) < d) {
-        continue;
-      }
-    }
-    if (ctx.bend != 0) {
-      const int s_layer = ct.spacing[layer_type(path.layer).type];
-      if ((ctx.bend > ct.width && ctx.bend < ct.width + s_layer) || (ctx.bend < 0 && ctx.bend > -s_layer)) {
-        continue;
-      }
-    }
-    const tech::TileType label = (lr ? layer_type(other).h : layer_type(other).v).type_at(p);
+    const tech::TileType label = (lr ? layer_type(other).h : layer_type(other).v).type_at(path.point);
     const std::uint32_t code = walk_code(label);
-    if (code == 0) {
-      continue;
+    if (code != 0) {
+      add_point(id, path.point, other, lr ? 'O' : 'X', code, contacts_[ci].cost);
     }
-    add_point(id, p, other, kind, code, contacts_[ci].cost);
   }
 }
 

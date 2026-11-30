@@ -569,44 +569,47 @@ Cost EstimatePlane::estimate(db::Point p) const {
   return best;
 }
 
+// DBSrPaintArea's walk (database/DBtiles.c:540-640): the tile after `tp`,
+// moving right when the right neighbour starts in `rect`, else back.
+EstimatePlane::Index EstimatePlane::walk_step(Index tp, const db::Rect& rect) const noexcept {
+  Index next = tiles_[tp].tr;
+  if (left(next) < rect.x1) {
+    while (bottom(next) >= rect.y1) {
+      next = tiles_[next].lb;
+    }
+    if (bottom(next) >= bottom(tp) || bottom(tp) <= rect.y0) {
+      return next;
+    }
+  }
+  return walk_back(tp, rect);
+}
+
+// The leftward return of DBSrPaintArea's walk; kNoTile ends it.
+EstimatePlane::Index EstimatePlane::walk_back(Index tp, const db::Rect& rect) const noexcept {
+  while (left(tp) > rect.x0) {
+    if (bottom(tp) <= rect.y0) {
+      return kNoTile;
+    }
+    const Index below = tiles_[tp].lb;
+    tp = tiles_[tp].bl;
+    if (bottom(below) >= bottom(tp) || bottom(tp) <= rect.y0) {
+      return below;
+    }
+  }
+  for (tp = tiles_[tp].lb; right(tp) <= rect.x0; tp = tiles_[tp].tr) {
+  }
+  return top(tp) > rect.y0 ? tp : kNoTile;
+}
+
 // DBSrPaintArea's walk (database/DBtiles.c:540-640) over TiPlaneRect.
 std::vector<maze::EstimateTile> EstimatePlane::tiles() const {
   std::vector<maze::EstimateTile> out;
   const db::Rect rect = db::whole_plane();
-  const auto emit = [&](Index t) {
-    out.push_back(maze::EstimateTile{{left(t), bottom(t), right(t), top(t)}, tiles_[t].type, tiles_[t].h,
-                                     tiles_[t].v, tiles_[t].est});
-  };
-  // Index of the tile the walk moves to next; kNoTile ends the walk.
-  constexpr Index kNoTile = 0xffffffffU;
-  const auto step_right_or_back = [&](Index tp) -> Index {
-    Index next = tiles_[tp].tr;
-    if (left(next) < rect.x1) {
-      while (bottom(next) >= rect.y1) {
-        next = tiles_[next].lb;
-      }
-      if (bottom(next) >= bottom(tp) || bottom(tp) <= rect.y0) {
-        return next;
-      }
-    }
-    while (left(tp) > rect.x0) {
-      if (bottom(tp) <= rect.y0) {
-        return kNoTile;
-      }
-      const Index below = tiles_[tp].lb;
-      tp = tiles_[tp].bl;
-      if (bottom(below) >= bottom(tp) || bottom(tp) <= rect.y0) {
-        return below;
-      }
-    }
-    for (tp = tiles_[tp].lb; right(tp) <= rect.x0; tp = tiles_[tp].tr) {
-    }
-    return top(tp) > rect.y0 ? tp : kNoTile;
-  };
   Index tp = locate({rect.x0, rect.y1 - 1}, hint_);
   while (tp != kNoTile && top(tp) > rect.y0) {
-    emit(tp);
-    tp = step_right_or_back(tp);
+    out.push_back(maze::EstimateTile{{left(tp), bottom(tp), right(tp), top(tp)}, tiles_[tp].type, tiles_[tp].h,
+                                     tiles_[tp].v, tiles_[tp].est});
+    tp = walk_step(tp, rect);
   }
   return out;
 }

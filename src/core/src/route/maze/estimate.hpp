@@ -52,6 +52,7 @@ class EstimatePlane {
 
  private:
   using Index = std::uint32_t;
+  static constexpr Index kNoTile = 0xffffffffU;  // ends a tile walk
   struct ETile {
     db::Coord x0 = 0;
     db::Coord y0 = 0;
@@ -86,6 +87,8 @@ class EstimatePlane {
   [[nodiscard]] Index next_up(Index t, db::Coord x) const noexcept;
   [[nodiscard]] Index next_left(Index t, db::Coord y) const noexcept;
   [[nodiscard]] Index next_down(Index t, db::Coord x) const noexcept;
+  [[nodiscard]] Index walk_step(Index tp, const db::Rect& rect) const noexcept;
+  [[nodiscard]] Index walk_back(Index tp, const db::Rect& rect) const noexcept;
   Index split_x(Index t, db::Coord x);
   Index split_y(Index t, db::Coord y);
 

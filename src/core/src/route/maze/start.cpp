@@ -151,42 +151,51 @@ bool Engine::find_start_point(std::size_t layer, const db::Rect& srect, db::Poin
   return found;
 }
 
+// The first active layer whose type is `type` (exact) or connects to it;
+// layers_.size() when none.
+std::size_t Engine::start_layer(tech::TileType type, bool exact) const {
+  for (const std::size_t li : active_layers_) {
+    const tech::TileType lt = layer_type(li).type;
+    if (exact ? lt == type : connects(type, lt)) {
+      return li;
+    }
+  }
+  return layers_.size();
+}
+
+// mzStart on a contact term: starts on the first active contact joining
+// both of the term's layers that has a start point on its first layer.
+// Returns the contact's second layer, or layers_.size() when none fits.
+std::size_t Engine::start_contact_term(const Term& term, const db::Rect& srect, bool& ok) {
+  for (const EngineContact& c : contacts_) {
+    if (!types_[c.rt].active || !connects(term.type, layer_type(c.layer1).type) ||
+        !connects(term.type, layer_type(c.layer2).type)) {
+      continue;
+    }
+    db::Point p;
+    if (find_start_point(c.layer1, srect, p)) {
+      ok = init_path(kNoPath, c.layer1, p, 0);
+      return c.layer2;
+    }
+  }
+  return layers_.size();
+}
+
 // mzStart. Returns false when the start is already on the destination.
 bool Engine::start_term(const Term& term) {
-  std::size_t layer = layers_.size();
-  for (const std::size_t li : active_layers_) {
-    if (layer_type(li).type == term.type) {
-      layer = li;
-      break;
-    }
-  }
   const db::Rect srect{term.rect.x0 - 1, term.rect.y0 - 1, term.rect.x1, term.rect.y1};
   bool ok = true;
-  db::Point p;
+  std::size_t layer = start_layer(term.type, true);
   if (layer == layers_.size() && tech_->is_contact(term.type)) {
-    for (const EngineContact& c : contacts_) {
-      if (!types_[c.rt].active || !connects(term.type, layer_type(c.layer1).type) ||
-          !connects(term.type, layer_type(c.layer2).type)) {
-        continue;
-      }
-      if (find_start_point(c.layer1, srect, p)) {
-        ok = init_path(kNoPath, c.layer1, p, 0);
-        layer = c.layer2;
-        break;
-      }
-    }
+    layer = start_contact_term(term, srect, ok);
   }
   if (layer == layers_.size()) {
-    for (const std::size_t li : active_layers_) {
-      if (connects(term.type, layer_type(li).type)) {
-        layer = li;
-        break;
-      }
-    }
+    layer = start_layer(term.type, false);
   }
   if (layer == layers_.size()) {
     return ok;
   }
+  db::Point p;
   if (find_start_point(layer, srect, p)) {
     ok = init_path(kNoPath, layer, p, 0);
   }
