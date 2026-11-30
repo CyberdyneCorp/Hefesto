@@ -86,7 +86,7 @@ The `schematic` options SHALL be:
 | `symbol` | `symbol make [-force]` \| `symbol pins` \| `symbol fromschematic <file.sch> [-force]` \| `symbol toschematic` | Symbol generation (capability `schematic-editing`, Requirement "Labels and ports"). `make` writes the symbol of the active schematic beside it; `fromschematic` does the same for the schematic file `<file.sch>` without opening it (the active document is not changed). Both refuse to overwrite an existing `.sym` without `-force`. Return the path of the written symbol. |
 | `simulate` | `simulate [-wait] [-corner <name>]` | Simulate the active testbench schematic (capability `schematic-simulation-integration`). Return the job id. M9 (paragraph "Options that need the simulator") |
 | `deck` | `deck [<file>]` | Build the simulation deck of the active document as a testbench (capability `schematic-simulation-integration`, Requirement "Schematic circuit source": its `hier` netlist with `.control` blocks translated and file references resolved). Without `<file>`, return the deck text; with it, write the file and return its absolute path. Fail with the `SCHEM-SIM-004` error when the testbench fails to netlist. Needs no simulator (available before M9). |
-| `vector` | `vector <net> [-path <hierarchy path>]` | Return the simulator vector name of net `<net>` seen from the hierarchy path (default: the current path of the active document; capability `schematic-simulation-integration`, Requirement "Simulator vector names") |
+| `vector` | `vector <net> [-path <hierarchy path>]` | Return the simulator vector name of net `<net>` seen from the hierarchy path (default: the current path of the active document; capability `schematic-simulation-integration`, Requirement "Simulator vector names"). A `-path` SHALL be followed through the instances from the top of the active document's hierarchy, each child schematic resolved as `descend` resolves it, whether or not the user has descended along it; a child schematic that is not open is read, not opened. A path element that names no instance with a schematic leaves the net only prefixed. Read-only |
 | `annotate` | `annotate on [<job>]\|off` | Operating-point annotation on the schematic. M9 (paragraph "Options that need the simulator") |
 | `probe` | `probe [<net>\|-selection]` | Add traces for schematic nets. Return the vector names. M9 (paragraph "Options that need the simulator") |
 | `export` | `export svg\|pdf\|png <file> [-selection]` | Export a drawing of the current view. A run with no editor view draws the whole document (as after zoom full) with a margin of 20 units; `-selection` draws only the selected objects (SR9-8, accepted by the user on 2026-11-29). `svg` is M8. `pdf` and `png` are deferred past M8 (SR9-9, decided by the user on 2026-11-29): until then they SHALL fail, in both modes of `xschem-compat`, with `CORE-NOTIMPL-007` and the error `not implemented yet: schematic export <pdf\|png> (after M8)` (for example `not implemented yet: schematic export pdf (after M8)`), whatever the other arguments, write no file and change nothing |
@@ -159,6 +159,11 @@ Compatibility: native
 - **GIVEN** a testbench whose instance `x1` places a schematic with an internal net `mid`
 - **WHEN** `schematic vector mid -path .x1.` is executed
 - **THEN** it SHALL return the vector name capability `schematic-simulation-integration` gives that net, `x1.mid`
+
+#### Scenario: Vector name of a port below the top without descending
+- **GIVEN** the testbench of golden case SCHEM-SIM-03, at the top, whose instance `x1` connects its port `A` to the top net `IN`, with `xschem-compat` ON or OFF
+- **WHEN** `schematic vector A -path .x1.` is executed before any descent
+- **THEN** it SHALL return `in`, the same as after `schematic descend x1`, and no document SHALL be opened
 
 #### Scenario: Remove one object from the selection
 - **GIVEN** instances `R1` and `R2` selected

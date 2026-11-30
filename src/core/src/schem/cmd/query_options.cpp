@@ -15,11 +15,13 @@
 
 #include <array>
 #include <charconv>
+#include <deque>
 #include <optional>
 #include <string>
 #include <utility>
 
 #include "hefesto/editor/editor_state.hpp"
+#include "hefesto/schem/edit/operations.hpp"
 #include "hefesto/schem/file/properties.hpp"
 #include "hefesto/schem/lib/reference.hpp"
 #include "hefesto/schem/lib/symbol_cache.hpp"
@@ -401,21 +403,28 @@ std::optional<HierPath> parse_hier_path(std::string_view text) {
 // `vector <net> [-path <hierarchy path>]` (Subcommand table row `vector`;
 // scenario "Vector name of a net below the top"): SIMINT's vector_name() of
 // `<net>` seen from the path, by default the current hierarchy path of the
-// active document. Read-only; no simulator is needed (M8).
-cmd::CommandResult option_vector(cmd::CommandContext& /*ctx*/, Session& session, std::span<const std::string> args) {
+// active document. A `-path` is walked through the instances whether or not
+// the session has descended along it (review of PR #150: at the top,
+// `vector A -path .x1.` gave `x1.a`, not the port's parent net). Read-only:
+// a child schematic that is not open is read, not opened; no simulator is
+// needed (M8).
+cmd::CommandResult option_vector(cmd::CommandContext& ctx, Session& session, std::span<const std::string> args) {
   static constexpr std::array kFlags{FlagSpec{"-path", true}};
   const auto parsed = parse_args(args, kFlags, "vector");
   if (!parsed) return fail(parsed.error());
   if (parsed.value().positional.size() != 1) return usage("vector");
-  HierPath path;
-  if (const auto& text = parsed.value().flags[0]) {
-    const auto given = parse_hier_path(*text);
-    if (!given) return usage("vector");
-    path = *given;
-  } else {
+  const std::string& net = parsed.value().positional.front();
+  const auto& text = parsed.value().flags[0];
+  if (!text) {
+    HierPath path;
     for (const HierFrame& frame : session.edit.hierarchy) path.elements.push_back(frame.element);
+    return cmd::CommandResult::success(vector_name(session, path, net));
   }
-  return cmd::CommandResult::success(vector_name(session, path, parsed.value().positional.front()));
+  const auto path = parse_hier_path(*text);
+  if (!path) return usage("vector");
+  std::deque<OpenDocument> loaded;  // child schematics read for the walk
+  const std::vector<PathLevel> levels = walk_hierarchy_path(ctx, *path, loaded);
+  return cmd::CommandResult::success(vector_name(session, *path, net, levels));
 }
 
 }  // namespace hefesto::schem::cmdimpl

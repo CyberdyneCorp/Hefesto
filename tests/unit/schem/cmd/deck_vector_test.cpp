@@ -121,3 +121,27 @@ TEST_CASE("Vector name of a net below the top", kTable) {
     CHECK(SchemSession::message(s.schematic({"vector", "MID", "-path", ".x1..x2."})) == usage);
   }
 }
+
+// Review of PR #150: a `-path` the session has not descended along is walked
+// through the instances (rule 2 of "Simulator vector names" resolves the port
+// A of x1 to the top net IN) without opening the child schematic; a path
+// that names no instance is only prefixed. Both modes.
+TEST_CASE("schematic vector -path resolves ports without descending", kTable) {
+  for (const bool compat : {true, false}) {
+    CAPTURE(compat);
+    SchemSession s;
+    s.project().compat.xschem_compat = compat;
+    const auto input = tsim::kGolden / "SCHEM-SIM-03/input";
+    for (const char* name : {"tb.sch", "stage.sch", "stage.sym"}) s.folder().write(name, read_file(input / name));
+    tsim::copy_devices(s.folder().path(), {"ipin.sym", "opin.sym", "res.sym", "lab_pin.sym"});
+    REQUIRE(s.schematic({"open", s.folder().str("tb.sch")}).ok());
+    const std::size_t open = s.schem().documents.size();
+    CHECK(s.schematic({"vector", "A", "-path", ".x1."}).value.to_string() == "in");
+    CHECK(s.schematic({"vector", "Y", "-path", ".x1."}).value.to_string() == "out");
+    CHECK(s.schematic({"vector", "MID", "-path", ".x1."}).value.to_string() == "x1.mid");
+    CHECK(s.schematic({"vector", "A", "-path", ".x9."}).value.to_string() == "x9.a");
+    CHECK(s.schem().documents.size() == open);
+    REQUIRE(s.schematic({"descend", "x1"}).ok());
+    CHECK(s.schematic({"vector", "A", "-path", ".x1."}).value.to_string() == "in");
+  }
+}

@@ -94,6 +94,18 @@ TEST_CASE("PDF and PNG export deferred past M8", kTable) {
       CHECK(SchemSession::message(result) == "not implemented yet: schematic export " + format + " (after M8)");
       CHECK_FALSE(std::filesystem::exists(s.folder().path() / "x.out"));
     }
+    // "whatever the other arguments" (review of PR #150): the scenario's
+    // `-selection`, a missing file and an extra word fail the same way.
+    const std::string png = "not implemented yet: schematic export png (after M8)";
+    const std::string pdf = "not implemented yet: schematic export pdf (after M8)";
+    const auto selection = s.schematic({"export", "png", s.folder().str("out.png"), "-selection"});
+    CHECK(selection.diagnostics.back().code == "CORE-NOTIMPL-007");
+    CHECK(SchemSession::message(selection) == png);
+    CHECK_FALSE(std::filesystem::exists(s.folder().path() / "out.png"));
+    CHECK(SchemSession::message(s.schematic({"export", "pdf"})) == pdf);
+    CHECK(SchemSession::message(s.schematic({"export", "pdf", "a.pdf", "extra"})) == pdf);
+    CHECK(SchemSession::message(s.schematic({"export", "-selection", "png"})) == png);
+    CHECK_FALSE(s.schem().documents.back().document.modified);
   }
   SchemSession s;
   open_divider(s);

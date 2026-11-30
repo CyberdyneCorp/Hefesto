@@ -18,6 +18,7 @@
 #pragma once
 
 #include <functional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -113,6 +114,12 @@ void resolve_deck_paths(Deck& deck, platform::FileSystem& fs, const platform::Pa
 /// names"), counted from the top. Port nets resolve upwards through the
 /// session's descents (Session::edit.hierarchy) while they match `path`.
 [[nodiscard]] std::string vector_name(const Session& session, const HierPath& path, std::string_view net);
+
+/// vector_name() through the given levels of `path` (one per element, top
+/// first; edit walk_hierarchy_path()) instead of the session's descents.
+/// With no levels, or fewer than the path has, the net is only prefixed.
+[[nodiscard]] std::string vector_name(const Session& session, const HierPath& path, std::string_view net,
+                                      std::span<const PathLevel> levels);
 
 /// The device name of `device` (its instance name with any `spiceprefix`
 /// applied) seen at `path`: the path prefix of "Simulator vector names" rule
