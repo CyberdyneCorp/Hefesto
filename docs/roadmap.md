@@ -271,6 +271,8 @@ Round 9 (CMD, 2026-11-28): `xschem search`, `selected_set rect|text`, `set heade
 
 Round 9 (integration, 2026-11-29, PR #146): flat-netlist root (SCHEM-NL-21 replayed), included subcircuit pin order, generator stderr, `xschem search`, the redrawn Schematic tab; still open for the exit: SCHEM-NL-05/NL-23 (proposed Q-SCHEM-73), NL-14 stdout (proposed Q-SCHEM-74), `export pdf|png`, task 13.2's canvas rows and Gate G1 (design D21, "M8 exit table (round 9 integration)").
 
+Round 10 (integration, 2026-11-29, PR #150): Q-SCHEM-73..79 approved and implemented (generator references substitute the instance tokens; SCHEM-NL-05, NL-21 and NL-23 replay, NL-14 and NL-23 carry decided deviations), `xschem select instance <index>`, `schematic deck`/`vector`, the Schematic tab's rotated texts, wire picking and drag-to-place; `export pdf|png` deferred past M8 (SR9-9). Every implementation task is done; **exit met except Gate G1** (the outside clean-room review, the user's), so `m8-schematic` is not archived (design D21, "M8 exit table (round 10 integration)").
+
 **Capabilities:** `schematic-file-format`, `schematic-symbols-and-libraries`, `schematic-editing`, `schematic-netlisting`, `schematic-simulation-integration`, `schematic-command`
 
 **Deliverables**

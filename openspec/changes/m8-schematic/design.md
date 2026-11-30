@@ -358,6 +358,30 @@ The exit does not pass this round, so `m8-schematic` is not archived; Gate G1 st
 
 Round-9 fix pass (2026-11-29, review of PR #146): with `xschem-compat` ON the flat netlist now writes only the first comment line, the root body and `.end` (it kept the header code, the commented top line, `**.ends`, `.GLOBAL` and the closing user code: SR9-1 had been built as its alternative); generator stderr with OFF skips empty lines and stops at 1,000 warnings per run (new standing-rule limit); SCHEM-NL-21's `stderr.txt` is open in `REPLAYED_OPEN` on proposed Q-SCHEM-73 instead of being covered by Q-SCHEM-60; the Q-SCHEM-73 lookup goes through `instance_lookup_reference` at every per-instance resolve site; `xschem search` changes the selection and the highlights only through `schematic select` (new form `select box`) and `schematic hilight` (new form `hilight wire`), proposed SR9-11; `xschem selected_set` quotes a name braces cannot hold; the two Q-SCHEM-73 tests carry `[req:]` tags; ownership row 69 records the SHELL edits of `main_window.cpp`.
 
+
+M8 exit table (round 10 integration, 2026-11-29; branch `m8-round10`: DECIDE, CORE-GOLDEN, CMD-EDIT and SHELL merged on origin/main 49727a3f, plus the integration items (Q-SCHEM-79 heading for SCHEM-NL-23 `stderr.txt`, the `xschem select` index note in the spec, the export pdf|png test named after its scenario); PR #150; local results on macOS with a -Werror macos-debug build of the cli, core, schem and shell-schematic tests; CI: ci.yml run 46335092964 on head 02d8f2bf (success on every job), perf.yml 46335092973 (success) and openspec-validate 46335092963 (success); the branch runs: CORE-GOLDEN ci.yml 46295709066 (digests from 46286845508, identical on linux-arm64-gcc, linux-x64-gcc-11 and macos-arm64-xcode-oldest), CMD-EDIT ci.yml 46287340223, SHELL ci.yml 46295209953 and 46325962819 (Schematic-tab captures), DECIDE openspec-validate 46287044650 (failed only on the stale specs index, regenerated here)). It replaces the round-9 integration table above where they differ:
+
+| Item | Result | Evidence | Holds | Owner of what is open |
+|---|---|---|---|---|
+| Golden suite as CI runs it (`replay.py`, deviations honoured) | locally all areas: 883 pass, 0 fail, 282 skip (PDK and Magic inputs not fetched locally), 161 deviation; SCHEM: 14 pass, 0 fail, 17 skip, 11 deviation; CI xschem legs replay the PDK cases (NL-05, NL-14, NL-21, NL-23 as documented deviations) | local replay; CI golden and PDK legs | yes | — |
+| Golden suite at the exit (`replay.py --milestone M8`) | locally 883 pass, 0 fail; SCHEM 14 pass, 0 fail, 17 skip, 11 deviation; no SCHEM output is deferred to M8 any more (`schem_cases.PENDING` empty, `REPLAYED_OPEN` keeps only SCHEM-LVS-01's M9 outputs) | local replay; `tests/golden/deviations.toml` | yes | — |
+| SCHEM-NL-05, NL-21, NL-23 | replayed since Q-SCHEM-73 (a) (approved 2026-11-29, `kSubstituteGeneratorTokens = true`); NL-05 and NL-21 differ only in the Q-SCHEM-60 diagnostics; NL-23 `stderr.txt` only in xschem's per-load repetition of the generator lines, approved deviation Q-SCHEM-79 (records SR9-2) | `schem_cases.REPLAYED`, `DECIDED`; `generator_test.cpp` "Generator arguments are substituted per instance"; `pdk_netlist_digests.txt` | yes | — |
+| SCHEM-NL-14 (`stdout.txt`) | approved deviation Q-SCHEM-74 (folder of the `has_included_subcircuit` line) | `schem_cases.DECIDED` | yes | — |
+| `schematic export pdf\|png` | deferred past M8 (SR9-9, user decision 2026-11-29), out of the exit; `CORE-NOTIMPL-007` "(after M8)" in both modes; svg done | `export_test.cpp` "PDF and PNG export deferred past M8" | yes (not an exit item) | later milestone (renderer owner) |
+| `xschem select instance <id>` | index as for `getprop` (all digits), otherwise a name; `clear`, `fast`; result 1/0 in both modes | `xschem_command_test.cpp` "Instance selected by index" | yes | — |
+| Q-SCHEM-75, -76, -77, -78 | implemented or recorded as decided (exit 10; Auto-trim after wire placement only; `CORE-NOTIMPL-007` naming M9 until the exit; change detection and the between-cells interrupt post-M8) | `cli_test.cpp`, `wire_ops_test.cpp`, `schematic_command_test.cpp`; spec notes | yes | — |
+| Schematic-tab conformance rows (13.2) | done: rotated texts, wire picking, drag-to-place, ascend and crumb clicks, default keys, Copy/Paste; open only the M9 rows and the palette (Q-SCHEM-24) | `docs/design/m8-ui-conformance.md` "Round 10"; CI runs 46295209953, 46325962819 | yes | — |
+| Tasks | all implementation tasks ticked (7.4, 8.4, 8.5 CORE-GOLDEN; 10.1 CMD-EDIT; 13.2 SHELL; 10.2 earlier); 14.3 open only for Gate G1 | `tasks.md` | yes | — |
+| Coverage of the six capabilities and `app-startup` (`check_requirement_coverage.py`) | 92/92 (3 deferred to M9); `--milestone M8` 81/81 | local | yes | — |
+| Unit, property and fuzz tests; three-platform identity; both-mode tests | ctest of cli, core, schem and shell-schematic locally green (fuzz seed targets are built in CI); CI build, ASan, TSan, fuzz and determinism legs | local; ci.yml 46335092964 | yes | — |
+| Security sign-off (D14) | signed off 2026-11-25, unchanged; no new input limits this round | D21 security row | yes | — |
+| `check_milestone_readiness.py --milestone M8` | `M8: ready` | local | yes | — |
+| `openspec validate --all --strict` | 179 passed, 0 failed | local; openspec-validate 46335092963 (success) | yes | — |
+| `check_cleanroom.py` | clean | local | yes | — |
+| Gate G1 (outside reviewer of `cleanroom.md`, second spec signature; also the round-8 and round-9 paraphrase reviews' second signature) | open | tasks 1.1, 1.2 | no | the user |
+
+Exit met except Gate G1. `m8-schematic` is not archived; Gate G1 stays the user's. At the exit, after G1: the Q-SCHEM-77 options move to `CORE-NOTIMPL-009`, and the code of `export pdf|png` after `CORE-NOTIMPL-007` retires is chosen.
+
 ## Area contracts
 
 ### FORMAT: `hefesto/schem/file/`
