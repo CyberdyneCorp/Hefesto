@@ -123,6 +123,40 @@ std::optional<ResistorEdge> edge_of(const std::vector<std::string>& words, const
   return edge;
 }
 
+/// Follows the `.subckt`/`.ends` nesting of a deck's cards: is_dut_card is
+/// true for a card at the top level of the definition of `subckt`.
+class DutScope {
+ public:
+  explicit DutScope(std::string subckt) : subckt_(std::move(subckt)) {}
+
+  /// Updates the nesting with `card`; true when `card` is a DUT card.
+  bool is_dut_card(std::string_view card) {
+    if (starts_with_word(card, ".subckt")) {
+      open(card);
+      return false;
+    }
+    if (starts_with_word(card, ".ends")) {
+      depth_ = depth_ > 0 ? depth_ - 1 : 0;
+      in_dut_ = in_dut_ && depth_ > 0;
+      return false;
+    }
+    return in_dut_ && depth_ == 1;
+  }
+
+ private:
+  void open(std::string_view card) {
+    if (depth_ == 0) {
+      const std::vector<std::string> words = spice_tokens(card);
+      in_dut_ = words.size() > 1 && ascii_lower(words[1]) == subckt_;
+    }
+    ++depth_;
+  }
+
+  std::string subckt_;
+  int depth_ = 0;        // subcircuit definitions open around the card
+  bool in_dut_ = false;  // the outermost open definition is the DUT's
+};
+
 }  // namespace
 
 std::vector<ResistorEdge> read_resistor_edges(std::span<const std::string> deck, const NetNameMap& names) {
@@ -131,21 +165,13 @@ std::vector<ResistorEdge> read_resistor_edges(std::span<const std::string> deck,
   if (!dut || names.empty()) {
     return edges;
   }
-  const std::string subckt = ascii_lower(*dut);
-  int depth = 0;           // subcircuit definitions open around the card
-  bool in_dut = false;     // the outermost open definition is the DUT's
+  DutScope scope(ascii_lower(*dut));
   for_each_card(deck, [&](std::string_view card) {
-    if (starts_with_word(card, ".subckt")) {
-      const std::vector<std::string> words = spice_tokens(card);
-      in_dut = depth == 0 ? (words.size() > 1 && ascii_lower(words[1]) == subckt) : in_dut;
-      ++depth;
-    } else if (starts_with_word(card, ".ends")) {
-      depth = depth > 0 ? depth - 1 : 0;
-      in_dut = in_dut && depth > 0;
-    } else if (in_dut && depth == 1 && (card.front() == 'r' || card.front() == 'R')) {
-      if (std::optional<ResistorEdge> edge = edge_of(spice_tokens(card), names)) {
-        edges.push_back(std::move(*edge));
-      }
+    if (!scope.is_dut_card(card) || (card.front() != 'r' && card.front() != 'R')) {
+      return;
+    }
+    if (std::optional<ResistorEdge> edge = edge_of(spice_tokens(card), names)) {
+      edges.push_back(std::move(*edge));
     }
   });
   return edges;

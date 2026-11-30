@@ -209,8 +209,6 @@ void run_to_end(Call& call, RunSetRunner& runner) {
   }
 }
 
-/// Queues (or with `wait` runs) `rs`, keeps it in the session and stores
-/// its point jobs; returns the run set's index.
 /// M9 R5: the Job::dut of `rs`'s points: the layout cell of its testbench.
 std::string run_set_dut(const Session& session, const RunSet& rs) {
   const auto it = std::find_if(session.testbenches.begin(), session.testbenches.end(),
@@ -218,6 +216,8 @@ std::string run_set_dut(const Session& session, const RunSet& rs) {
   return it == session.testbenches.end() ? std::string{} : layout_dut(*it);
 }
 
+/// Queues (or with `wait` runs) `rs`, keeps it in the session and stores
+/// its point jobs; returns the run set's index.
 diag::Outcome<std::size_t> launch(Call& call, RunSet rs, bool wait) {
   JobManager& jobs = call.jobs();
   jobs.set_run_set_dut(rs.spec.id, run_set_dut(call.session, rs));  // M9 R5
