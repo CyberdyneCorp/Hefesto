@@ -602,8 +602,15 @@ bool extract_job(State& st, Job& job) {
   return true;
 }
 
+// Polled between the cells; the tick lets the host take an Interrupt.
 bool cancelled(const State& st) {
-  return st.ctx.progress != nullptr && st.ctx.progress->cancelled();
+  if (st.ctx.progress == nullptr) {
+    return false;
+  }
+  if (st.ctx.progress->tick) {
+    st.ctx.progress->tick();
+  }
+  return st.ctx.progress->cancelled();
 }
 
 }  // namespace

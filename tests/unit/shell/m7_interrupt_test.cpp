@@ -20,7 +20,7 @@
 
 namespace shell = hefesto::shell;
 
-#define INTERRUPT_TAGS "[cap:extract-commands][req:Incremental extraction]"
+#define INTERRUPT_TAGS "[cap:extract-commands][req:Progress and summary messages]"
 
 namespace {
 

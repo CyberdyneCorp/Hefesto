@@ -840,11 +840,10 @@ jobs:
             | tee -a "$out/extract-cancelled-$name.log"
           # Ctrl-C cancels the Extract job before the console's Tcl interrupt
           # (task 16.1): the previous big.ext is kept and no temporary file is left.
-          # A warning until the extraction passes tick mask::Progress (the window
-          # draws no frame inside a pass, so the Ctrl-C arrives after the run;
-          # docs/design/m7-ui-conformance.md); then an error.
+          # The extraction ticks mask::Progress at its cancel checks, so the window
+          # takes the Ctrl-C inside the cell (docs/design/m7-ui-conformance.md).
           if [ "$RUNNER_OS" = "Linux" ]; then
-            test "$(sed -n 2p "$work/big.ext")" = "previous" || echo "::warning::the cancelled run rewrote big.ext"
+            test "$(sed -n 2p "$work/big.ext")" = "previous" || { echo "::error::the cancelled run rewrote big.ext"; exit 1; }
             leftover=$(find "$work" -maxdepth 1 -name '*hefesto-tmp*' -print)
             if [ -n "$leftover" ]; then
               echo "::error::the cancelled run left a temporary .ext file: $leftover"; exit 1

@@ -61,8 +61,16 @@ constexpr std::array<std::string_view, 17> kDeviceClasses = {
     "fet",     "mosfet",  "asymmetric", "bjt",     "devres",  "devcap",  "devcaprev", "vsource",  "diode",
     "pdiode",  "ndiode",  "subckt",     "rsubckt", "msubckt", "csubckt", "dsubckt",   "veriloga"};
 
+// SigInterruptPending, polled between the passes: the tick lets the host
+// draw a frame and take the Interrupt (Ctrl-C, the card) while the cell runs.
 bool cancelled(const ExtractContext& ctx) {
-  return ctx.progress != nullptr && ctx.progress->cancelled();
+  if (ctx.progress == nullptr) {
+    return false;
+  }
+  if (ctx.progress->tick) {
+    ctx.progress->tick();
+  }
+  return ctx.progress->cancelled();
 }
 
 void report(const ExtractContext& ctx, const diag::Diagnostic& d) {
