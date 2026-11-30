@@ -94,7 +94,37 @@ TEST_CASE("windows framed by Magic's chrome", "[cap:ui-windows-and-views][req:Wi
   CHECK(w.value()->mapping().screen == view::ScreenRect{11, 11, 507, 479});
 }
 
-TEST_CASE("loading a cell frames its bounding box", "[cap:ui-windows-and-views][req:Loading a cell into a window]") {
+// Q-MISC-114 (a): the first window of a Tk display takes the chrome
+// defaults Magic's wrapper sets before creating it (WindowManager::apply_chrome).
+TEST_CASE("an open window takes new chrome flags and keeps its layout area",
+          "[cap:ui-windows-and-views][req:Window chrome flags]") {
+  view::WindowManager windows;
+  CountingObserver observer;
+  windows.add_observer(observer);
+  auto w = windows.open_frame(nullptr);
+  REQUIRE(w.ok());
+  CHECK(w.value()->mapping().screen == view::ScreenRect{11, 11, 507, 479});
+  w.value()->move_to(db::Rect{0, 0, 100, 100});
+  const db::Rect shown = w.value()->mapping().surface;
+  const int before = observer.calls;
+  windows.apply_chrome(w.value()->id(), {false, false, false});
+  CHECK(w.value()->chrome() == view::ChromeFlags{false, false, false});
+  CHECK(w.value()->frame() == view::kNullScreen);
+  CHECK(w.value()->mapping().screen == view::ScreenRect{0, 0, 511, 483});
+  const view::ViewMapping refit = view::ViewMapping::fit({0, 0, 511, 483}, shown);
+  CHECK(w.value()->mapping().scale == refit.scale);
+  CHECK(w.value()->mapping().surface == refit.surface);
+  CHECK(observer.calls == before + 1);
+  // A host-managed window keeps its screen area; an unknown id is ignored.
+  auto host = windows.open(nullptr, {0, 0, 99, 99});
+  REQUIRE(host.ok());
+  windows.apply_chrome(host.value()->id(), {});
+  CHECK(host.value()->mapping().screen == view::ScreenRect{0, 0, 99, 99});
+  windows.apply_chrome(99, {});
+  windows.remove_observer(observer);
+}
+
+TEST_CASE("loading a cell frames its bounding box","[cap:ui-windows-and-views][req:Loading a cell into a window]") {
   CHECK(view::load_frame({0, 0, 100, 50}) == db::Rect{-10, -10, 110, 60});
   db::CellDef def("inv", 8);
   def.set_bboxes({0, 0, 100, 50}, {0, 0, 100, 50});

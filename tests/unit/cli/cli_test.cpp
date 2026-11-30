@@ -613,6 +613,22 @@ TEST_CASE("load -silent prints nothing and keeps (UNNAMED) only in NULL graphics
   CHECK(x11_run.out.find("(UNNAMED)") == std::string::npos);
 }
 
+// Q-MISC-114 (a): Magic's wrapper turns the chrome off before it creates the
+// first window of a Tk display, so that window's screen area is its whole
+// frame (512 x 484 here); in NULL graphics the startup window keeps the chrome.
+TEST_CASE("regression: the first window of a Tk display has no chrome",
+          "[cap:ui-windows-and-views][req:Window chrome flags]") {
+  const char* script = "puts [windowpositions]; puts [windowpositions frame]; quit -noprompt";
+  const Run xr_run =
+      run_cli({"--no-log", "-c", script, "--diagnostics=magic", "--magic", "-d", "XR", "-noconsole", "-norc"});
+  INFO(xr_run.out + xr_run.err);
+  CHECK(xr_run.out.find("{0 0 511 483 layout}\n{0 0 511 483 layout}\n") != std::string::npos);
+  const Run null_run =
+      run_cli({"--no-log", "-c", script, "--diagnostics=magic", "--magic", "-dnull", "-noconsole", "-norc"});
+  INFO(null_run.out + null_run.err);
+  CHECK(null_run.out.find("{11 11 507 479 layout}\n{0 0 511 483 layout}\n") != std::string::npos);
+}
+
 TEST_CASE("the trust option names the PDKs whose scripts may run in batch mode",
           "[cap:hefesto-security][req:Consent before implicit script execution]") {
   const auto parsed = cli::parse_args(Args{"--trust-pdk", "sky130A", "--trust-pdk=gf180mcu", "--magic", "-dnull"});
