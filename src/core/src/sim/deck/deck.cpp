@@ -2,8 +2,9 @@
 // Copyright 2026 The Hefesto Authors
 //
 // Deck preparation (task 13.1): the `spice` and `raw` sources, testbench
-// composition and stimuli. The layout and schematic sources (task 13.4)
-// and ModelDescriptor::load (task 13.2) fail with CORE-NOTIMPL-009.
+// composition and stimuli; M9 R5 (task 13.4): the `layout` source
+// (sim/deck/layout_dut.cpp). The schematic source (task 16.1) and
+// ModelDescriptor::load (task 13.2) fail with CORE-NOTIMPL-009.
 //
 // Owner: SIMDECK.
 
@@ -12,6 +13,7 @@
 #include <algorithm>
 #include <array>
 #include <filesystem>
+#include <iterator>
 #include <optional>
 #include <tuple>
 #include <utility>
@@ -20,7 +22,9 @@
 #include "hefesto/platform/file_system.hpp"
 #include "hefesto/sim/deck/spice_text.hpp"
 #include "hefesto/sim/not_implemented.hpp"
+#include "sim/deck/compose.hpp"
 #include "sim/deck/deck_text.hpp"
+#include "sim/deck/layout_dut.hpp"
 
 namespace hefesto::sim {
 
@@ -140,7 +144,10 @@ struct Composer {
     return diag::Done{};
   }
 
-  diag::Status instance(const std::vector<std::string>& ports) {
+  /// `ports`: the names bindings refer to; `nodes`: the names the `nc_`
+  /// nodes are made from (M9 R5: a layout DUT's case-collision renames;
+  /// empty: `ports`).
+  diag::Status instance(const std::vector<std::string>& ports, const std::vector<std::string>& nodes) {
     for (const PortBinding& b : tb.bindings) {
       if (std::find(ports.begin(), ports.end(), b.port) == ports.end()) {
         return diag::make("SIM-DECK-011", "Unknown DUT port " + b.port);
@@ -148,15 +155,17 @@ struct Composer {
     }
     std::string line = "Xdut";
     std::vector<std::string> extra;
-    for (const std::string& port : ports) {
+    for (std::size_t i = 0; i < ports.size(); ++i) {
+      const std::string& port = ports[i];
       const auto bound = std::find_if(tb.bindings.begin(), tb.bindings.end(),
                                       [&](const PortBinding& b) { return b.port == port; });
       if (bound != tb.bindings.end()) {
         line += " " + bound->node;
         continue;
       }
-      line += " nc_" + port;
-      extra.push_back("Rnc_" + port + " nc_" + port + " 0 1e+12");
+      const std::string& node = i < nodes.size() ? nodes[i] : port;
+      line += " nc_" + node;
+      extra.push_back("Rnc_" + node + " nc_" + node + " 0 1e+12");
       out.diagnostics.push_back(diag::make("SIM-DECK-012", "Port " + port + " left unconnected"));
     }
     lines.push_back(line + " " + tb.subckt);
@@ -253,17 +262,25 @@ diag::Outcome<PreparedDeck> prepare_spice(const Testbench& tb, const DeckContext
   if (!ports) {
     return diag::make("SIM-DECK-013", "subcircuit " + tb.subckt + " is not defined in " + tb.dut.name);
   }
-  PreparedDeck out;
-  Composer composer{tb, out, {}};
-  (void)composer.header();
-  composer.lines.insert(composer.lines.end(), dut.value().begin(), dut.value().end());
-  if (diag::Status s = composer.instance(*ports); !s.ok()) {
-    return s.error();
-  }
-  return finish(std::move(composer.lines), false, tb.allow_control, std::move(out), context.limits);
+  return deck::compose_dut(tb, deck::DutText{std::move(dut.value()), *ports, {}}, PreparedDeck{}, context.limits);
 }
 
 }  // namespace
+
+namespace deck {
+
+diag::Outcome<PreparedDeck> compose_dut(const Testbench& tb, DutText dut, PreparedDeck out, const DeckLimits& limits) {
+  Composer composer{tb, out, {}};
+  (void)composer.header();
+  composer.lines.insert(composer.lines.end(), std::make_move_iterator(dut.lines.begin()),
+                        std::make_move_iterator(dut.lines.end()));
+  if (diag::Status s = composer.instance(dut.ports, dut.port_nodes); !s.ok()) {
+    return s.error();
+  }
+  return finish(std::move(composer.lines), false, tb.allow_control, std::move(out), limits);
+}
+
+}  // namespace deck
 
 diag::Status check_limits(const DeckLimits& limits) {
   const DeckLimits defaults;
@@ -311,8 +328,11 @@ diag::Outcome<ModelDescriptor> ModelDescriptor::load(std::string_view /*pdk*/) {
 
 diag::Outcome<PreparedDeck> prepare(const Testbench& testbench, const DeckContext& context) {
   using Kind = CircuitSource::Kind;
-  if (testbench.dut.kind == Kind::layout || testbench.dut.kind == Kind::schematic) {
-    return not_implemented("sim::prepare (layout and schematic sources)");
+  if (testbench.dut.kind == Kind::layout) {
+    return prepare_layout(testbench, context);
+  }
+  if (testbench.dut.kind == Kind::schematic) {
+    return not_implemented("sim::prepare (schematic source)");
   }
   if (context.files == nullptr) {
     return diag::make("SIM-DECK-013", "deck preparation needs a file system");

@@ -55,6 +55,17 @@ struct ResistRun {
 [[nodiscard]] cmd::CommandResult run(editor::EditorState& editor, const ResistRun& request,
                                      const mask::Progress* progress);
 
+struct ResistOptions;
+
+/// Added in M9 R5 (SIMDECK, simulation-netlist-preparation "Parasitic
+/// modes"): the run on cell `cell` (not the box cell; `request.cell` is not
+/// read) with `options` in place of the session's options for this run
+/// only; the session's options are restored after it. Fails with
+/// EXTRESIST-CMD-002 when no cell is named `cell`.
+[[nodiscard]] cmd::CommandResult run_cell(editor::EditorState& editor, std::string_view cell,
+                                          const ResistRun& request, const ResistOptions& options,
+                                          const mask::Progress* progress);
+
 /// cmdExtresisCmd, in Magic's order: all, threshold, minresist, mindelay,
 /// tolerance, simplify, extout, lumped, silent, debug, skip, force,
 /// ignore, include, box, cell, blackbox, fasthenry, geometry, stats, help.

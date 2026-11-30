@@ -28,3 +28,9 @@ HEFESTO_SIM_CODE("SIM-DECK-014", error, "Deck include count limit exceeded.")
 HEFESTO_SIM_CODE("SIM-DECK-015", error, "A deck line holds a newline, carriage return or NUL character.")
 HEFESTO_SIM_CODE("SIM-DECK-016", error, "A .lib file outside the PDK store (until model library resolution).")
 HEFESTO_SIM_CODE("SIM-DECK-017", error, "A deck limit setting is zero or above twice its default.")
+
+// M9 R5 (task 13.4): the layout source.
+HEFESTO_SIM_CODE("SIM-DECK-018", warning, "A node or instance of a layout DUT was renamed for a case collision.")
+HEFESTO_SIM_CODE("SIM-DECK-019", warning, "A layout DUT is simulated from its existing extraction (reuse).")
+HEFESTO_SIM_CODE("SIM-DECK-020", warning, "A net of a layout DUT has no layout name or is not in the netlist.")
+HEFESTO_SIM_CODE("SIM-DECK-021", error, "The resistance extraction of a layout DUT failed.")
