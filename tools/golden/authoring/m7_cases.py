@@ -104,6 +104,9 @@ REPLAYED: set[str] = {
     # substrate sums (EXTCAP) and the netlisters' style units and hierarchical values (SPICE, SIM).
     "EXTRACT-PDK-gf180mcu_fd_sc_mcu7t5v0", "EXTRACT-PDK-sg13g2_stdcell",
     *(f"NETLIST-PDK-{lib}" for lib in PDK_LIBS),
+    # R8 EXTRACT (task 17.4, M7-R7-3): sdfrbp_1's VNB_uq0 and pdk_lib's merges with the unique pass's sticky
+    # node for a substrate label over space (ExtRegion.c:172, magic-compat ON); probec_p_8 keeps its deviation.
+    "EXTRACT-PDK-sky130_fd_sc_hd",
 }
 AUDIT_ROWS = (*extract_cases.AUDIT_IDS, "NL-FLAT-19", "NL-FLAT-20")  # task 17.2
 

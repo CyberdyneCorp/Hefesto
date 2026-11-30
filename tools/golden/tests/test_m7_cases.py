@@ -135,8 +135,10 @@ class CatalogueTest(unittest.TestCase):
         body = case.body
         self.assertLess(body.index("probe {extract all}"), body.index("probe {def write}"))
 
-    def test_exit_check_fails_while_work_is_left(self):
-        self.assertEqual(m7_cases.main(["--exit-check"]), 1)
+    def test_exit_check_is_clean(self):
+        """Task 17.7 (R8): 160 cases, only approved deviations, no deferral left."""
+        self.assertEqual(m7_cases.main(["--exit-check"]), 0)
+        self.assertEqual(m7_cases.m7_deferrals(), [])
 
 
 class CaseSpecTest(unittest.TestCase):
@@ -301,13 +303,16 @@ class WrittenCaseTest(unittest.TestCase):
                     rest = m7_cases.output_names(case_id)
                     self.assertEqual(list(known[case_id].outputs), rest + [o for o in decided if o not in rest])
 
-    def test_probec_deviation_outlives_the_deferral(self):
-        """Task 17.7: Q-EXTRACT-36 (h) covers only probec_p_8's .ext at the M7 exit; the deferral the rest."""
+    def test_probec_deviation_is_all_that_is_left(self):
+        """Task 17.7: once replayed (R8), Q-EXTRACT-36 (h) covers only probec_p_8's .ext; nothing is deferred."""
         case_id = "EXTRACT-PDK-sky130_fd_sc_hd"
         probec = "collected/ext/sky130_fd_sc_hd__probec_p_8.ext"
         dev = deviations.load(REPO / "tests" / "golden")[case_id]
         self.assertEqual(dev.decisions, ("Q-EXTRACT-36",))
-        self.assertTrue(dev.covers("collected/ext/sky130_fd_sc_hd__a21o_1.ext"))
+        self.assertIn(case_id, m7_cases.REPLAYED)
+        self.assertEqual(dev.deferred, "")
+        self.assertEqual(dev.outputs, (probec,))
+        self.assertFalse(dev.covers("collected/ext/sky130_fd_sc_hd__a21o_1.ext"))
         at_exit = dev.at_milestone("M7")
         self.assertEqual(at_exit.outputs, (probec,))
         self.assertEqual(at_exit.deferred, "")
