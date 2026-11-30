@@ -10,7 +10,7 @@
 //
 // The fixture gives current density on the metal1 and metal2 wires the
 // capture paints on view3d_tab.tech's cell (tests/unit/shell/CMakeLists.txt):
-// one sample per segment, values given in mA/um and shown unrecomputed.
+// one sample per segment, values in the product unit (mA/µm) and shown unrecomputed.
 
 #include <memory>
 #include <optional>

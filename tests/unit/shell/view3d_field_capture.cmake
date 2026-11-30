@@ -12,7 +12,7 @@
 #      "Current density" must be enabled (the source lists it);
 #   2. a run clicks the dropdown and picks the entry with Down and Return,
 #      trying 1 to 6 Down presses until the app reports the overlay shown
-#      with prisms and its legend in mA/um;
+#      with prisms and its legend in mA/µm (the product unit);
 #   3. failing that, a click on the menu's fifth row for a few row heights.
 # The capture of the last run is OUT.
 #
@@ -45,7 +45,7 @@ endfunction()
 function(shown out result_var)
   set(_ok FALSE)
   if(out MATCHES "hefesto: view3d overlay shown Current density, [1-9][0-9]* prisms"
-     AND out MATCHES "hefesto: view3d overlay dataset current.density; legend mA/um, [^;\n]+; source Run fixture-tran, approximate")
+     AND out MATCHES "hefesto: view3d overlay dataset current.density; legend mA/µm, [^;\n]+; source Run fixture-tran, approximate")
     if(NOT out MATCHES "hefesto: view3d overlay prisms within the drawn layers' heights")
       message(FATAL_ERROR "the current density prisms are not within the drawn layers' heights")
     endif()
