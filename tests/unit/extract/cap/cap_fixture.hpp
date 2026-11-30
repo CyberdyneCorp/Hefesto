@@ -209,6 +209,27 @@ class Layout {
     return r;
   }
 
+  /// The production node pass instead of the stand-in: EXTNODE's
+  /// RegionFinder::find_nodes (slots kept, visit order recorded), then
+  /// substrate_caps over the finder's node lookup and node_tiles(), as
+  /// extract_cell does.
+  extract::NodeRegionList substrate_caps_from_finder() {
+    reset_slots();
+    finder_ = std::make_unique<extract::RegionFinder>(*tech_);
+    finder_->keep_clients = true;
+    extract::NodePassOptions options;
+    options.magic_compat = compat_.magic_compat;
+    options.record_tiles = true;
+    auto found = finder_->find_nodes(*cell_, style_, options);
+    REQUIRE(found.ok());
+    extract::NodeRegionList nodes = std::move(found).value();
+    extract::CapInputs in = inputs();
+    in.node_of = extract::region_node_lookup(*finder_, *cell_, nodes.size());
+    in.node_tiles = finder_->node_tiles();
+    REQUIRE(extract::substrate_caps(nodes, in).ok());
+    return nodes;
+  }
+
  private:
   void reset_slots() {
     if (!cell_) {
@@ -266,6 +287,7 @@ class Layout {
   extract::ExtStyle style_;
   extract::ExtractOptions options_;
   std::unique_ptr<db::CellDef> cell_;
+  std::unique_ptr<extract::RegionFinder> finder_;  // substrate_caps_from_finder's pass
 };
 
 /// C's `%lg` of a value (6 significant digits), as the `.ext` writer prints it.

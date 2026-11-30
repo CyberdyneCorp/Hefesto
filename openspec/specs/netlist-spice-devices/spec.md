@@ -91,7 +91,7 @@ Compatibility: exact
 
 ### Requirement: Terminal area and perimeter
 For a terminal written with names `<a>`/`<p>`, the text SHALL be ` <a>=<SI>` and ` <p>=<SI>`, either of which may be absent. The values SHALL be chosen as follows:
-1. If the terminal's attribute string contains a substring that parses as `<int>,<int>` (scanning from the start and from just after each comma), those are area A and perimeter P. The attribute string is truncated at that point.
+1. If the terminal's attribute string contains a substring that parses as `<int>,<int>` (scanning from the start and from just after each comma), those are area A and perimeter P. The attribute string is truncated at that point. In a flat netlist the truncation depends on the `magic-compat` setting (Q-NETLIST-78, resolution: compat): with it ON every flat device that comes from one device of a definition (each instance of the definition) shares the truncated string, as Magic's visits share the definition's device, so only the first such device written finds the pair and the later ones take step 2; with it OFF each flat device keeps its own attribute string.
 2. Otherwise, A and P are the node's area and perimeter for the type's source resistance class (or drain class for terminal index > 1). If the class is undefined (−1), or that node and class were already written by an earlier device, the values are 0. Otherwise the node and class are marked as written.
 
 In scale mode the output is `SI(1e-12·A·s²/m)` and `SI(1e-6·P·s/m)`, where m is the merge multiplier. Otherwise it is `SI(1e-12·A·s²·E²)` and `SI(1e-6·P·s·E)`; the division by m depends on the `magic-compat` setting (Q-NETLIST-7, resolution: compat): with it ON (the default) these values are not divided by m, as in Magic; with it OFF they are also divided by m, so M·ad equals the merged junction area in either output style. With `-d` (distributed junctions), the node values are instead multiplied by `w / Σw`, where Σw is the total width of devices on that node and class, and no node is zeroed.
@@ -107,6 +107,12 @@ Compatibility: exact
 - **GIVEN** a source terminal whose attributes are `12,14`
 - **WHEN** it is written in scale mode
 - **THEN** its values are `as=12p ps=14u` and no `s=` attribute is written
+
+#### Scenario: Terminal attributes of a cell used twice
+- **GIVEN** a cell whose MOSFET source terminal has the attributes `400,50`, used twice by the root cell, in a flat netlist
+- **WHEN** both flat devices are written
+- **THEN** with `magic-compat` ON the first has its source values from `400,50` and the second takes its source node's area and perimeter (once per node and class)
+- **AND** with `magic-compat` OFF both have their source values from `400,50`
 
 #### Scenario: Merged device areas outside scale mode
 - **GIVEN** two merged nfets (m = 2) whose drain node has area 30 and perimeter 16, `scale off`, and E = 1, s = 1
@@ -154,12 +160,17 @@ Compatibility: exact
 - **THEN** with `magic-compat` ON the text is ` pd=16p`
 - **AND** with `magic-compat` OFF it is ` pd=16u`
 
+#### Scenario: Hierarchical SI perimeter factor
+- **GIVEN** `parameters dn a=area p=pj`, a `scale 1000 1 0.5` file outside scale mode, and a diode with `a=8208 p=372` (the gf180mcu antenna cell)
+- **WHEN** it is written in a hierarchical section
+- **THEN** the text is ` pj=1.86u area=0.2052p` with `magic-compat` ON and OFF
+
 ### Requirement: Resistor lines
 A `devres` device SHALL be written as follows. Terminal 0 is the resistor body; terminals 1 and 2 are its ends.
 - **Unmodeled** (type `None`): `R<id> <t1> <t2> %f` of `R/dscale/m`, then parameters.
 - **Modeled**: `R<id> <t1> <t2>`, then for CDL the unnamed value parameters (see below) and the substrate parameter, then ` <type>`, then the geometry:
   - In scale mode, flat: ` w=%g l=%g` of `w·s` and `l·s/dscale`. Hierarchical: with `magic-compat` ON ` w=%d l=%d` of the truncated values, as in Magic; with it OFF ` w=%g l=%g` as in flat mode (Q-NETLIST-19, resolution: compat).
-  - Otherwise: ` w=SI(1e-6·w·s·E) l=SI(1e-6·l·s·E/dscale)`.
+  - Otherwise: ` w=SI(1e-6·w·s·E) l=SI(1e-6·l·s·E/dscale)`. The hierarchical writer rounds w to a float before scaling and divides `l·s·E` by dscale in float, as Magic's ext2hier.c does, in both settings; the flat writer scales the integer w in double precision.
   - Then parameters, then ` M=%g` if m ≠ 1.
 - **Unnamed value parameters**: an `r` or `c` parameter with an empty name SHALL be written as ` SI(value)` right after the terminals. The value is the device resistance for `r` and the capacitance for `c`, except that for `c` in flat mode it depends on the `magic-compat` setting (Q-NETLIST-4, resolution: compat): with it ON (the default) flat mode writes the resistance, as in Magic; with it OFF it writes the capacitance, as hierarchical mode does.
 
@@ -176,6 +187,11 @@ Compatibility: exact
 - **GIVEN** `resistor tee on` and a modeled `rpoly` resistor with body `m`, ends `a` and `b`, W=2 and L=10, in scale mode
 - **WHEN** it is written
 - **THEN** the lines are `R0A m a rpoly w=2 l=5` and `R0B m b rpoly w=2 l=5`
+
+#### Scenario: Hierarchical resistor width rounding
+- **GIVEN** a modeled resistor with w = -1123705434 and l = 240 in a `.ext` file whose lambda gives `l=1.2` (sky130 probec_p_8)
+- **WHEN** it is written outside scale mode
+- **THEN** a hierarchical section writes `w=-5618.52734k l=1.2` and a flat netlist `w=-5618.52686k l=1.2`
 
 #### Scenario: Shorted-port resistors in tee mode with magic-compat ON
 - **GIVEN** `magic-compat` ON, `resistor tee on`, and one cell with two shorted-port resistors `R1` (ports `a`, `a`) and `R2` (ports `b`, `b`)

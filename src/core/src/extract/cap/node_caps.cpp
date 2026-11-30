@@ -10,10 +10,12 @@
 //
 // Owner: EXTCAP.
 
+#include <cassert>
 #include <cmath>
 #include <algorithm>
 #include <cstdint>
 #include <memory>
+#include <span>
 #include <vector>
 
 #include "cap_context.hpp"
@@ -252,16 +254,11 @@ void NodeTileAccumulator::add(const NodeTile& tile, NodeRegion& node, std::size_
   }
 }
 
-diag::Status substrate_caps(NodeRegionList& nodes, const CapInputs& in) {
-  const Context ctx(in, &nodes, nullptr);
-  if (!ctx.valid()) {
-    return cap::missing_inputs("substrate capacitance");
-  }
-  for (NodeRegion& n : nodes) {
-    n.substrate_cap = 0.0;
-    n.classes.assign(ctx.style().resist_classes.size(), ClassArea{});
-  }
-  const NodeTileAccumulator acc(in, nodes.size());
+namespace {
+
+/// Each plane's tiles in plane order (callers without the node pass's
+/// visit order, such as the unit tests' stand-in finder).
+void add_in_plane_order(const Context& ctx, const NodeTileAccumulator& acc, NodeRegionList& nodes) {
   tech::TypeMask material = tech::TypeMask::all();
   material.clear_type(tech::kSpace);
   for (std::size_t p = tech::kFirstUserPlane; p < ctx.plane_end(); ++p) {
@@ -272,6 +269,40 @@ diag::Status substrate_caps(NodeRegionList& nodes, const CapInputs& in) {
       }
       return true;
     });
+  }
+}
+
+/// Each node's tiles in extNodeAreaFunc's visit order, as the node pass
+/// recorded them, so the floating-point sums are Magic's (sky130 a221o_1
+/// a_109_297#: 0 in that order, 1.86517e-14 in plane order). A tile is
+/// added to the node the pass found it in; the node lookup must agree.
+void add_in_visit_order([[maybe_unused]] const Context& ctx, const NodeTileAccumulator& acc,
+                        std::span<const std::vector<NodeTile>> order, NodeRegionList& nodes) {
+  for (std::size_t k = 0; k < order.size() && k < nodes.size(); ++k) {
+    const std::size_t n = node_index(nodes.size(), k);
+    for (const NodeTile& t : order[k]) {
+      assert(ctx.node(t.plane, t.tile, t.right_side) == Node{n});
+      acc.add(t, nodes[n], n);
+    }
+  }
+}
+
+}  // namespace
+
+diag::Status substrate_caps(NodeRegionList& nodes, const CapInputs& in) {
+  const Context ctx(in, &nodes, nullptr);
+  if (!ctx.valid()) {
+    return cap::missing_inputs("substrate capacitance");
+  }
+  for (NodeRegion& n : nodes) {
+    n.substrate_cap = 0.0;
+    n.classes.assign(ctx.style().resist_classes.size(), ClassArea{});
+  }
+  const NodeTileAccumulator acc(in, nodes.size());
+  if (in.node_tiles.empty()) {
+    add_in_plane_order(ctx, acc, nodes);
+  } else {
+    add_in_visit_order(ctx, acc, in.node_tiles, nodes);
   }
   if (!cap::class_values_stored(ctx.compat(), ctx.options().lumped)) {
     for (NodeRegion& n : nodes) {

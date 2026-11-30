@@ -104,6 +104,9 @@ struct InputDevice {
   float capacitance = 0.0F; // dev_cap, femtofarads
   std::vector<std::string> params;  // dev_params: verbatim `name=value`, stored order
   float scale = 1.0F;       // the visit's scale (1 unless .ext scales differ)
+  /// The Dev the visit came from (extflat::FlatDevice::source); 0 for a
+  /// hand-built device.
+  std::uint64_t source = 0;
 };
 
 /// One declared parameter of a device type or a cell (DevParam, from the
@@ -173,7 +176,9 @@ void add_type_name(SpiceInput& input, const std::string& type);
 void apply_device_info(SpiceInput& input, std::span<const extract::DeviceInfo> table);
 
 /// The writer's input from a flattened netlist: nodes, devices, couplings
-/// and resistors in the netlist's visit orders.
-[[nodiscard]] SpiceInput from_netlist(const extflat::Netlist& netlist, std::string_view cell);
+/// and resistors in the netlist's visit orders. The netlist is taken by
+/// value: a caller done with it moves it in, and its devices, couplings
+/// and resistors move instead of being copied.
+[[nodiscard]] SpiceInput from_netlist(extflat::Netlist netlist, std::string_view cell);
 
 }  // namespace hefesto::netlist::spice

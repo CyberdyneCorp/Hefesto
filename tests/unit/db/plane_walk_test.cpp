@@ -170,3 +170,138 @@ TEST_CASE("neighbors of a view without a tile handle searches the strip", WALK) 
   REQUIRE(got.size() == 3);
   CHECK(got[1].type == kM2);
 }
+
+// Regression (review of PR #143): the corner-stitch start of the side walk
+// trusted the view's area to be the tile's rectangle. A view of the tile
+// with a narrower area (here its right half) has its left strip inside the
+// tile; the walk must report what the strip search does (the tile itself),
+// not the tile beyond the real corner.
+TEST_CASE("neighbors of a view narrower than its tile starts from the strip, not the tile's corner", WALK) {
+  db::Plane p;
+  REQUIRE(p.paint({0, 0, 10, 10}, paint_row_of(kM1)).ok());
+  REQUIRE(p.paint({-5, 0, 0, 10}, paint_row_of(kM2)).ok());
+  db::TileView t = db::test::tiles(p, tech::TypeMask::of(kM1)).front();
+  REQUIRE(t.area == Rect{0, 0, 10, 10});
+  std::vector<db::TileView> got;
+  for (const db::Side side : {db::Side::left, db::Side::bottom}) {
+    db::TileView half = t;
+    half.area = side == db::Side::left ? Rect{5, 0, 10, 10} : Rect{0, 5, 10, 10};
+    p.neighbors(half, side, 0, 10, got);
+    CHECK(got == reference_neighbors(p, half, side, 0, 10));
+    REQUIRE(got.size() == 1);
+    CHECK(got[0].type == kM1);
+  }
+  for (const db::Side side : {db::Side::right, db::Side::top}) {
+    db::TileView half = t;
+    half.area = side == db::Side::right ? Rect{0, 0, 5, 10} : Rect{0, 0, 10, 5};
+    p.neighbors(half, side, 0, 10, got);
+    CHECK(got == reference_neighbors(p, half, side, 0, 10));
+    REQUIRE(got.size() == 1);
+    CHECK(got[0].type == kM1);
+  }
+}
+
+// MODEL review of the R7 side walks (m7-extraction design D20, 2026-11-29):
+// the corner-stitch start, the split-free fast path and the plane's limits,
+// checked over every part [lo, hi) of every side.
+
+namespace {
+
+/// Every lo <= hi in [a, b] of `t`'s side against the strip search.
+void check_every_range(const db::Plane& p, const db::TileView& t, db::Side side, db::Coord a, db::Coord b) {
+  std::vector<db::TileView> got;
+  for (db::Coord lo = a; lo <= b; ++lo) {
+    for (db::Coord hi = lo; hi <= b; ++hi) {
+      p.neighbors(t, side, lo, hi, got);
+      INFO("tile " << t.area.x0 << "," << t.area.y0 << "," << t.area.x1 << "," << t.area.y1 << " side "
+                   << static_cast<int>(side) << " [" << lo << ", " << hi << ")");
+      CHECK(got == reference_neighbors(p, t, side, lo, hi));
+    }
+  }
+}
+
+void check_every_side(const db::Plane& p, const db::TileView& t) {
+  check_every_range(p, t, db::Side::left, t.area.y0, t.area.y1);
+  check_every_range(p, t, db::Side::right, t.area.y0, t.area.y1);
+  check_every_range(p, t, db::Side::bottom, t.area.x0, t.area.x1);
+  check_every_range(p, t, db::Side::top, t.area.x0, t.area.x1);
+}
+
+/// One kM1 tile at {10, 10, 30, 30} with kM2 teeth (2 wide, 2 apart) on each side, past its corners.
+db::Plane toothed_plane() {
+  db::Plane p;
+  REQUIRE(p.paint({10, 10, 30, 30}, paint_row_of(kM1)).ok());
+  for (db::Coord c = 7; c < 33; c += 4) {
+    REQUIRE(p.paint({6, c, 10, c + 2}, paint_row_of(kM2)).ok());
+    REQUIRE(p.paint({30, c + 1, 34, c + 3}, paint_row_of(kM2)).ok());
+    REQUIRE(p.paint({c, 6, c + 2, 10}, paint_row_of(kM2)).ok());
+    REQUIRE(p.paint({c + 1, 30, c + 3, 34}, paint_row_of(kM2)).ok());
+  }
+  return p;
+}
+
+bool inside(const Rect& r, const Rect& box) {
+  return r.x0 >= box.x0 && r.x1 <= box.x1 && r.y0 >= box.y0 && r.y1 <= box.y1;
+}
+
+}  // namespace
+
+TEST_CASE("neighbors from the tile's corner stitch over every part of each side", WALK) {
+  const db::Plane p = toothed_plane();
+  const std::vector<db::TileView> m1 = db::test::tiles(p, tech::TypeMask::of(kM1));
+  REQUIRE(m1.size() == 1);
+  REQUIRE(m1.front().area == Rect{10, 10, 30, 30});
+  check_every_side(p, m1.front());
+  // The teeth and the space tiles between them as the walked tile, too.
+  for (const db::TileView& t : all_tiles(p)) {
+    if (inside(t.area, Rect{0, 0, 40, 40})) {
+      check_every_side(p, t);
+    }
+  }
+}
+
+TEST_CASE("neighbors with split tiles at the corner stitches and as the walked tile", WALK) {
+  db::Plane p = toothed_plane();
+  // A triangle on each outer corner of the kM1 tile (its corner stitches
+  // then reach split tiles) and two on its sides, both diagonals.
+  const Rect corners[] = {{4, 4, 10, 10}, {30, 4, 36, 10}, {30, 30, 36, 36}, {4, 30, 10, 36}};
+  for (int k = 0; k < 4; ++k) {
+    const db::TriangleSide side = db::triangle_side(static_cast<db::TriangleCorner>(k));
+    REQUIRE(p.paint_triangle(corners[k], side.diagonal, side.right_side, paint_row_of(k % 2 == 0 ? kM1 : kM2)).ok());
+  }
+  REQUIRE(p.paint_triangle({0, 14, 10, 24}, db::Diagonal::ne_sw, true, paint_row_of(kM2)).ok());
+  REQUIRE(p.paint_triangle({18, 30, 26, 40}, db::Diagonal::nw_se, false, paint_row_of(kM2)).ok());
+  const std::vector<db::TileView> tiles = all_tiles(p);
+  REQUIRE(std::count_if(tiles.begin(), tiles.end(), [](const db::TileView& t) { return t.split; }) >= 6);
+  for (const db::TileView& t : tiles) {
+    if (inside(t.area, Rect{-2, -2, 42, 42})) {
+      check_every_side(p, t);
+    }
+  }
+}
+
+TEST_CASE("neighbors at the usable plane's limits", WALK) {
+  db::Plane p;
+  const db::Coord lo = db::kPlaneMin;
+  const db::Coord hi = db::kPlaneMax;
+  // Tiles on the plane's limits (the outer strip lies outside the usable
+  // plane: the strip search) and a unit inside them (the strip is the
+  // plane's last row or column: the stitch walk).
+  REQUIRE(p.paint({lo, 0, lo + 10, 10}, paint_row_of(kM1)).ok());
+  REQUIRE(p.paint({hi - 11, 0, hi - 1, 10}, paint_row_of(kM1)).ok());
+  REQUIRE(p.paint({0, lo + 1, 10, lo + 11}, paint_row_of(kM2)).ok());
+  REQUIRE(p.paint({0, hi - 10, 10, hi}, paint_row_of(kM2)).ok());
+  REQUIRE(p.paint({lo, 3, lo + 4, 7}, paint_row_of(kM2)).ok());  // splits the first tile's rows
+  std::vector<db::TileView> got;
+  for (const db::TileView& t : db::test::tiles(p, ~tech::TypeMask::of(tech::kSpace))) {
+    for (const db::Side side : {db::Side::left, db::Side::right, db::Side::bottom, db::Side::top}) {
+      const bool vertical = side == db::Side::left || side == db::Side::right;
+      const db::Coord a = vertical ? t.area.y0 : t.area.x0;
+      const db::Coord b = vertical ? t.area.y1 : t.area.x1;
+      for (const auto& [l, h] : {std::pair{a, b}, std::pair{a, a + 1}, std::pair{b - 1, b}}) {
+        p.neighbors(t, side, l, h, got);
+        CHECK(got == reference_neighbors(p, t, side, l, h));
+      }
+    }
+  }
+}

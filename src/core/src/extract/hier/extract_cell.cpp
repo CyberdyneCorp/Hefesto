@@ -61,8 +61,16 @@ constexpr std::array<std::string_view, 17> kDeviceClasses = {
     "fet",     "mosfet",  "asymmetric", "bjt",     "devres",  "devcap",  "devcaprev", "vsource",  "diode",
     "pdiode",  "ndiode",  "subckt",     "rsubckt", "msubckt", "csubckt", "dsubckt",   "veriloga"};
 
+// SigInterruptPending, polled between the passes: the tick lets the host
+// draw a frame and take the Interrupt (Ctrl-C, the card) while the cell runs.
 bool cancelled(const ExtractContext& ctx) {
-  return ctx.progress != nullptr && ctx.progress->cancelled();
+  if (ctx.progress == nullptr) {
+    return false;
+  }
+  if (ctx.progress->tick) {
+    ctx.progress->tick();
+  }
+  return ctx.progress->cancelled();
 }
 
 void report(const ExtractContext& ctx, const diag::Diagnostic& d) {
@@ -218,7 +226,9 @@ SubstrateName substrate_naming(const ExtractContext& ctx, const Basic& b, std::o
 diag::Status find_nodes(ExtractContext& ctx, const db::CellDef& cell, Basic& b, CellResult& result) {
   b.finder = RegionFinder(*ctx.technology);
   b.finder.keep_clients = true;
-  auto found = b.finder.find_nodes(cell, *ctx.style, node_pass_options(ctx, cell));
+  NodePassOptions options = node_pass_options(ctx, cell);
+  options.record_tiles = true;  // substrate_caps sums each node in visit order
+  auto found = b.finder.find_nodes(cell, *ctx.style, options);
   if (!found.ok()) {
     return found.error();
   }
@@ -248,6 +258,7 @@ CapInputs cap_inputs(const ExtractContext& ctx, const db::CellDef& cell, const B
   in.technology = ctx.technology;
   in.options = &ctx.options;
   in.node_of = region_node_lookup(b.finder, cell, b.nodes.size());
+  in.node_tiles = b.finder.node_tiles();
   return in;
 }
 

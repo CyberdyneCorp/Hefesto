@@ -21,18 +21,25 @@ bench/lefdef/baseline_gate.py gates Hefesto's count at its baseline
 (bench/extresist/baseline.json) + 2 % and reports Magic's count (extresist has
 no spec target, Open Question 5 (a)). A failed Magic run (Magic 8.3.694
 crashes in ResScrunchNet on this block, the null case Q-NETLIST-47 skips) is
-reported and leaves Magic's columns out; it is not a failure.
+reported and leaves Magic's columns out; it is not a failure. Decision M7-R7-1
+(approved 2026-11-29): the bench records "Magic count: not available" for this
+block (bench/extresist/baseline.json "magic"); ``--magic-count PROFILE_DIR``
+prints that line, or Magic's op minus base count when a later Magic run
+produces both profiles, for perf.yml's step summary.
 
   python3 bench/extresist/extresist_bench.py --hefesto-cli build/linux-release/src/cli/hefesto-cli \\
       --magic-image hefesto-golden:ci --json extresist-bench.json
 
-Exit status as extract_bench.py's. Owner: PERF (openspec/changes/m7-extraction design D3).
+  python3 bench/extresist/extresist_bench.py --magic-count extresist-bench
+
+Exit status as extract_bench.py's (``--magic-count``: 0). Owner: PERF (openspec/changes/m7-extraction design D3).
 """
 
 from __future__ import annotations
 
 import argparse
 import importlib.util
+import json
 import shutil
 import sys
 from pathlib import Path
@@ -40,6 +47,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 COMPONENTS = 500
+BASELINE = HERE / "baseline.json"
 
 
 def _load(name: str, path: Path):
@@ -52,6 +60,7 @@ def _load(name: str, path: Path):
 
 EXTRACT_BENCH = _load("hefesto_extract_bench", REPO / "bench" / "extract" / "extract_bench.py")
 LEFDEF_BENCH = _load("hefesto_lefdef_bench", REPO / "bench" / "lefdef" / "lefdef_bench.py")
+BASELINE_GATE = _load("hefesto_baseline_gate", REPO / "bench" / "lefdef" / "baseline_gate.py")
 DEFGEN = LEFDEF_BENCH.DEFGEN
 DESIGN = DEFGEN.DESIGN
 BLOCK_DEF = f"{DESIGN}.def"
@@ -94,7 +103,22 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
 BENCH = EXTRACT_BENCH.Bench("extresist_bench", ("extresist",), prepare, workloads, add_arguments, magic_gates=False)
 
 
+def magic_count_line(profile_dir: Path, baseline: Path = BASELINE) -> str:
+    """'Magic count: N' from Magic's base and op profiles, else the recorded 'not available' text (M7-R7-1)."""
+    count = BASELINE_GATE.operation_cost(profile_dir, "magic", "extresist")
+    if count is not None:
+        return f"Magic count: {count:,} instructions (op minus base, information)"
+    note = json.loads(baseline.read_text()).get("magic", "not available")
+    return f"Magic count: {note}"
+
+
 def main(argv: list[str]) -> int:
+    if argv[:1] == ["--magic-count"]:
+        if len(argv) != 2:
+            print("usage: extresist_bench.py --magic-count PROFILE_DIR", file=sys.stderr)
+            return 2
+        print(magic_count_line(Path(argv[1])))
+        return 0
     return EXTRACT_BENCH.bench_main(BENCH, argv)
 
 

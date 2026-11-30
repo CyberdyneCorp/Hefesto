@@ -129,6 +129,16 @@ class UniquePass {
     if (found.ok()) {
       nodes_ = std::move(found).value();
     }
+    // Proposed Q-EXTRACT (M7-R7-3): ExtFindRegions clears temp_subsnode
+    // (ExtRegion.c:172), so in Magic a substrate label over space becomes a
+    // sticky-label node here and is renamed when a port elsewhere has its
+    // text (sky130 sdfrbp_1's `VNB_uq0`). OFF: the label takes no
+    // unique-pass node (the substrate region comes from the substrate_only
+    // pass, below first_region(), so attach_unconnected drops it), so it is
+    // never renamed.
+    if (ctx_.compat.magic_compat) {
+      finder.forget_substrate_region();
+    }
     attach_labels(cell_, finder, nodes_, style, *ctx_.technology, LabelPassOptions{}, ctx_.compat);
     reset(cell_);
     gone_.resize(nodes_.size());

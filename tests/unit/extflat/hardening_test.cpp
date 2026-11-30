@@ -10,11 +10,13 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <cstdint>
 #include <random>
 #include <string>
 #include <vector>
 
 #include "ext_fixture.hpp"
+#include "hefesto/extflat/hierarchy.hpp"
 
 namespace extflat = hefesto::extflat;
 using extflat::test::ExtFixture;
@@ -306,4 +308,56 @@ TEST_CASE("an arrayed merge past the connection cap is refused before any pair",
     options.limits.max_connections = 8;
     CHECK_FALSE(g.read("top", options).ok());
   }
+}
+
+// M7 round 8 (open item of M10 3D round 7): read_res_overlay kept every
+// record of a `.res.ext` before any caller could count them, so the 3D
+// overlay counted the text first (view3d RecordGate). The reader now stops
+// at the first record or token past ReadLimits::max_records / max_tokens,
+// before keeping it or tokenizing the rest, in both magic-compat settings.
+#define OVERLAY_CAP_REQ "[cap:ext-flattening-read][req:Resistance-extraction overlay]"
+
+TEST_CASE("read_res_overlay stops at the first record past max_records", OVERLAY_CAP_REQ) {
+  for (const bool compat : {true, false}) {
+    INFO("magic-compat " << compat);
+    ExtFixture f;
+    // Four records, then a line longer than the line cap that is never reached.
+    (void)f.fs.write_atomic("/w/top.res.ext", "# c\nresist a b 1\n\nresist a b 2\nresist a b 3\nresist a b 4\n" +
+                                                  std::string(200, 'y') + "\n");
+    extflat::ReadOptions options;
+    options.magic_compat = compat;
+    options.limits.max_line_bytes = 64;
+    options.limits.max_records = 3;
+    const auto over = extflat::read_res_overlay(f.ctx, "top", options);
+    REQUIRE_FALSE(over.ok());
+    CHECK(over.error().code == "EXTFLAT-READ-009");
+    CHECK(over.error().text == "/w/top.res.ext: more than 3 records");
+
+    // Exactly at the cap: read.
+    (void)f.fs.write_atomic("/w/exact.res.ext", "resist a b 1\nresist a b 2\nresist a b 3\n");
+    const auto exact = extflat::read_res_overlay(f.ctx, "exact", options);
+    REQUIRE(exact.ok());
+    CHECK(exact.value().size() == 3);
+  }
+}
+
+TEST_CASE("read_res_overlay stops at the first token past max_tokens", OVERLAY_CAP_REQ) {
+  ExtFixture f;
+  (void)f.fs.write_atomic("/w/top.res.ext", "resist a b 1\nrnode \"a b\" 0 0 1 2 m1\n");  // 4 + 7 tokens
+  extflat::ReadOptions options;
+  options.limits.max_tokens = 10;
+  const auto over = extflat::read_res_overlay(f.ctx, "top", options);
+  REQUIRE_FALSE(over.ok());
+  CHECK(over.error().code == "EXTFLAT-READ-009");
+  CHECK(over.error().text == "/w/top.res.ext: more than 10 tokens");
+  options.limits.max_tokens = 11;
+  const auto exact = extflat::read_res_overlay(f.ctx, "top", options);
+  REQUIRE(exact.ok());
+  CHECK(exact.value().size() == 2);
+}
+
+TEST_CASE("the overlay record and token caps default to 2^24 and 2^27", OVERLAY_CAP_REQ) {
+  const extflat::ReadLimits limits;
+  CHECK(limits.max_records == (std::uint64_t{1} << 24));
+  CHECK(limits.max_tokens == (std::uint64_t{1} << 27));
 }

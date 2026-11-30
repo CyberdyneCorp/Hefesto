@@ -166,6 +166,50 @@ class Gate(unittest.TestCase):
         entries = json.loads(self.baseline.read_text())["workloads"]
         self.assertEqual(entries, {"extract": {"instructions": 90, "magic": 100, "run": "42", "commit": "abc"}})
 
+    def write_interim(self, instructions: int) -> None:
+        self.baseline.write_text(json.dumps({"workloads": {}, "interim": {"extract": {
+            "instructions": instructions, "run": "1", "commit": "c", "reason": "M7-R7-2"}}}))
+
+    def test_an_interim_entry_gates_at_its_count_plus_two_percent_and_reports_magic(self):
+        """M7-R7-2 (approved 2026-11-29): the extract workload is gated at the R7 count + 2 %, not Magic's."""
+        self.write_interim(100)
+        write_profile(self.dir, "magic", "extract", 0, 70)
+        write_profile(self.dir, "hefesto", "extract", 0, 102)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            status = gate.main([str(self.dir), "--baseline", str(self.baseline), "--workload", "extract"])
+        self.assertEqual(status, 0)
+        self.assertIn("1.46 x", out.getvalue())  # Magic's ratio stays in the report
+        self.assertIn("interim", out.getvalue())
+        self.assertIn("target Magic", out.getvalue())
+        write_profile(self.dir, "hefesto", "extract", 0, 103)
+        self.assertEqual(self.run_gate(), 1)
+
+    def test_a_workload_meeting_only_its_interim_gate_is_never_recorded(self):
+        self.write_interim(100)
+        write_profile(self.dir, "magic", "extract", 0, 70)
+        write_profile(self.dir, "hefesto", "extract", 0, 101)
+        self.assertEqual(self.run_gate("--record", "42", "--commit", "abc"), 0)
+        self.assertEqual(json.loads(self.baseline.read_text())["workloads"], {})
+        write_profile(self.dir, "hefesto", "extract", 0, 69)  # below Magic: recorded, the interim is moot
+        self.assertEqual(self.run_gate("--record", "43", "--commit", "def"), 0)
+        self.assertEqual(json.loads(self.baseline.read_text())["workloads"]["extract"]["instructions"], 69)
+
+    def test_a_recorded_baseline_overrides_the_interim_entry(self):
+        self.baseline.write_text(json.dumps({"workloads": {"extract": {"instructions": 50}},
+                                             "interim": {"extract": {"instructions": 100}}}))
+        write_profile(self.dir, "magic", "extract", 0, 70)
+        write_profile(self.dir, "hefesto", "extract", 0, 60)
+        self.assertEqual(self.run_gate(), 1)
+
+    def test_the_repository_interim_gate_is_the_r7_count_plus_two_percent(self):
+        baseline = REPO / "bench" / "extract" / "baseline.json"
+        interim = gate.load_interim(baseline)
+        self.assertEqual(set(interim), {"extract"})
+        self.assertEqual(interim["extract"], 143913857031)
+        self.assertEqual(int(interim["extract"] * 1.02), 146792134171)
+        self.assertNotIn("extract", gate.GDS_GATE.load_baselines(baseline))
+
 
 if __name__ == "__main__":
     unittest.main()
