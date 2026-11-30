@@ -120,4 +120,11 @@ TEST_CASE("The deck holds the netlister's DUT subcircuit and its ports",
   }
   CHECK(subckt);
   CHECK(call);
+  // The map's entry for the port: its layout name is the naming rule at the
+  // netlister's point, and it maps to the bound testbench node.
+  const sim::NetNameEntry* a = d.value().names.find_spice_name("A");
+  REQUIRE(a != nullptr);
+  CHECK(a->layout_name == "A");
+  CHECK(a->sim_name == "in");
+  CHECK(d.value().names.find_layout_name("A") == a);
 }
