@@ -478,6 +478,21 @@ diag::Outcome<std::string> render(editor::EditorState& editor, platform::FileSys
   return written.value().text;
 }
 
+diag::Outcome<RenderedNetlist> render_with_map(editor::EditorState& editor, std::string_view cell,
+                                               const SpiceSettings& settings) {
+  platform::LocalFileSystem fs;
+  return render_with_map(editor, fs, cell, settings);
+}
+
+diag::Outcome<RenderedNetlist> render_with_map(editor::EditorState& editor, platform::FileSystem& fs,
+                                               std::string_view cell, const SpiceSettings& settings) {
+  auto text = render(editor, fs, cell, settings);
+  if (!text.ok()) {
+    return text.error();
+  }
+  return RenderedNetlist{std::move(text).value(), NameMap{}};
+}
+
 cmd::CommandResult run(editor::EditorState& editor, const SpiceRun& request) {
   platform::LocalFileSystem fs;
   return detail::run_session(editor, request.args, session_compat(editor), fs);
