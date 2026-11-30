@@ -155,6 +155,11 @@ lvs-hierarchy). Constants: `hefesto/lvs/hier/codes.hpp`.
   approved under the standing rule of 2026-11-25, both `netgen-compat`
   modes; the setup `flatten` command stops at the same limit. Flattening also
   polls the run's cancel flag once per round.
+- `-007` (input error, netgen-compat ON only; M9 R6): netgen looks a
+  matched `-noflatten` entry up as a cell name, so an entry that matches a
+  cell only as a pattern (`{nand.*}` against `nand2`, NG-HIER-10) ends
+  `lvs` with `No such cell or bad file number!`. With netgen-compat OFF the
+  pattern applies (lvs-hierarchy "Black boxes and flattening prohibitions").
 - netgen's messages of the flow (`Flattening unmatched subcell ...`,
   `Making another compare attempt.`, `Final result: ...`) are report text,
   not codes: they are in `LvsResult::output` and `comp.out`.
@@ -234,6 +239,7 @@ fails when the two disagree.
 | `LVS-HIER-004` | info | The LVS run was cancelled; the pairs compared so far are kept. |
 | `LVS-HIER-005` | warning | Flattening of unmatched or mismatched subcells of a pair stopped after as many rounds as the hierarchy-depth limit. |
 | `LVS-HIER-006` | error | Flattening during the run would leave more than 50,000,000 device instances in one cell (kMaxDevicesPerRun, crafted-input limit, both netgen-compat modes); the run ends as an input error. |
+| `LVS-HIER-007` | error | netgen-compat ON: a `-noflatten` entry that matches a cell only as a pattern, not by its literal name, ends the run with netgen's `No such cell or bad file number!` before any pair is compared (NG-HIER-10). |
 | `LVS-NET-001` | error | A read would make its netlist database hold more devices than the device limit (default 50 million, Q-LVS-36; counted per netlist database, decision LVS-READ-025); the read stops and the run is an input error. |
 | `LVS-READ-001` | error | The netlist file does not exist (`ReadNetlist: unable to find file '<f>'`). |
 | `LVS-READ-002` | error | The netlist format cannot be detected from the suffix or the first character (`ReadNetlist: don't know type of file '<f>'`). |

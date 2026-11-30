@@ -925,8 +925,12 @@ DEFERRAL_REASON = ("captured from netgen 1.5.327 (m9-lvs-simulation design D19);
                    "status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)")
 TWO_RUNS = ("comp.out is the second lvs run's: after netgen's failed reset the second run reads the netlists "
             "again into files 2 and 3 of the same session, which the lvs command does not do (lvs/cmd session)")
-PDK_UNREPLAYED = ("not replayed yet: no CI leg or local run has the PDK data set this case stages, so the "
-                  "comp outputs were never compared (lvs/hier with the PDK setup file)")
+PDK_UNREPLAYED = ("not replayed yet: no ci.yml leg stages the gf180mcu-netgen or ihp-netgen data set (only "
+                  "golden-capture.yml fetches them) and no local run has it, so the comp outputs were never "
+                  "compared (ci.yml owner: stage the set on one leg)")
+PARTITION = ("the pin table of a pair that is not equivalent pairs the nets of its illegal classes (netgen: "
+             "'(no pin, node is a)' | 'b'); lvs/hier pin matching gets only the matched nets until it uses "
+             "lvs/cmp's class partition (illegal_net_classes, LVSCORE M9 R6)")
 GROUPING = ("all mismatch fragments of a pair form one class until lvs/cmp exposes its class partition (R3-9)")
 # comp.out/comp.json outputs that do not replay yet (M9 round 4 replay, LVSCORE), with the reason.
 COMP_DEFERRED: dict[str, tuple[tuple[str, ...], str]] = {
@@ -934,44 +938,46 @@ COMP_DEFERRED: dict[str, tuple[tuple[str, ...], str]] = {
                   "'Netlists match with 1 symmetry.', the lvs flow resolves the symmetry (lvs/cmp)"),
     "NG-HIER-04": (("comp.out",), TWO_RUNS),
     "NG-HIER-06": (("comp.out",), TWO_RUNS),
-    "NG-HIER-07": (("comp.out",), "shorted ports after zero-valued removal: netgen's second compare attempt logs "
-                   "no summary and reports Y1/Y2 as shorted pins (lvs-hierarchy 'Duplicate and shorted pins'; "
-                   "spec text asked of the LVS spec team)"),
+    "NG-HIER-07": (("comp.out",), "netgen's zero-valued removal leaves circuit 1's buf with no devices (its "
+                   "console: 'Circuit buf contains 0 device instances', then 'Circuit buf contains no devices.'), "
+                   "so no summary is logged, the pins pair by name and Y2/Y1 are shorted; lvs/reduce removes only "
+                   "the zero-valued R2 (LVSCORE; proposed netgen-compat row)"),
     "NG-HIER-08": (("comp.out",), "a series merge after a parallel merge: netgen sums the three resistors "
                    "(4000), Hefesto reconciles 2k||1k in series with 1k (record order of the merge, spec text "
                    "asked of the LVS spec team)"),
     "NG-NAME-02": (("comp.out",), "structural Verilog input (task 6.3, CORE-NOTIMPL-009)"),
     "NG-NAME-03": (("comp.out",), "the reader's 'Binary input' rule stops on a UTF-8 name netgen reads (spec "
                    "versus capture, asked of the LVS spec team)"),
-    "NG-PIN-02": (("comp.out",), GROUPING),
-    "NG-PDK-01": (("comp.out", "comp.json"), "netgen writes the placeholder 'Warning: Equate pins:  cell <c> "
-                  "is a placeholder, treated as a black box.' line twice per black-box pair, the lvs flow once "
-                  "(comp.out line 4 on the CI legs that have the sky130-xschem set; lvs/hier black boxes)"),
+    "NG-PIN-02": (("comp.out",), GROUPING + "; and " + PARTITION),
     "NG-PDK-02": (("comp.out", "comp.json"), PDK_UNREPLAYED),
     "NG-PDK-03": (("comp.out", "comp.json"), PDK_UNREPLAYED),
-    "NG-PIN-03": (("comp.out",), "a subcell pin missing in one circuit: netgen lists it as (no matching pin) in "
-                  "the subcell's pin table (lvs/hier pin matching)"),
     "NG-PIN-04": (("comp.out",), "structural Verilog input (task 6.3, CORE-NOTIMPL-009)"),
-    "NG-PIN-05": (("comp.out",), "netgen logs 'Netlists do not match.' for the port-error pair before its "
-                  "fragments (lvs/hier per-pair flow)"),
+    "NG-PIN-05": (("comp.out",), PARTITION),
+    "NG-PIN-08": (("comp.out",), "netgen does not log 'Resolving symmetries by pin name.' for the sub pair, "
+                  "the comparison does (lvs/cmp symmetry resolution, LVSCORE)"),
+    "NG-PIN-09": (("comp.out",), "netgen reports the dangling pin of circuit 1's r:2 as a property error "
+                  "('Parallelized instances disagree on pin connections.' on an unmerged device; lvs/prop, "
+                  "LVSCORE)"),
+    "NG-HIER-12": (("comp.out",), PARTITION),
+    "NG-HIER-13": (("comp.out",), "netgen prints 'cutoff=0%' for a 'property add {v double}' with no tolerance, "
+                   "Hefesto 1% (lvs/setup property add default tolerance, LVSREAD)"),
     "NG-PROP-05": (("comp.out",), TWO_RUNS),
     "NG-PROP-06": (("comp.out",), "as/ad associated to source/drain on a flipped device: netgen reports property "
                    "errors where the spec scenario swaps as/ad (spec versus capture, asked of the LVS spec team)"),
     "NG-PROP-07": (("comp.out",), TWO_RUNS),
-    "NG-PROP-10": (("comp.out",), "netgen flattens the r1 instances of top before merging ('Flattening instances "
-                   "of r1 in cell top (0) makes a better match'; pre-match heuristic, Q-LVS-11)"),
     "NG-PROP-11": (("comp.out",), "property derive: netgen reports area as missing in circuit 1 (lvs/setup "
                    "derive)"),
     "NG-RED-03": (("comp.out",), TWO_RUNS),
     "NG-RED-04": (("comp.out",), "netgen reports property errors with no detail lines for the 2x2 resistor "
                   "network, Hefesto reconciles it to a match (Q-LVS-10 failure path, lvs/prop)"),
     "NG-RED-05": (("comp.out",), TWO_RUNS),
-    "NG-REP-02": (("comp.json",), "JSON pins follow netgen's matching order, and the property values print the "
-                  "merged M (lvs/report)"),
-    "NG-REP-03": (("comp.json",), "JSON pins follow netgen's matching order, and doubles print as 1e-6 "
-                  "(lvs/report)"),
-    "NG-SET-08": (("comp.out",), "netgen flattens the r1 instances of top before merging (pre-match heuristic, "
-                  "Q-LVS-11)"),
+    "NG-PROP-12": (("comp.out",), "netgen writes the pin-connection mismatch without the 'nmos:1 vs. nmos:1:' "
+                   "line and names each pin by its net (n1, x); the (1)/(0) flags agree (OI-4; lvs/prop, LVSCORE)"),
+    "NG-REP-02": (("comp.json",), "the JSON property values of a merged device print the key M and the merged "
+                  "count (netgen: ['M', '2'] against ['M', '1']); Hefesto's value_of finds no M property "
+                  "(lvs/hier/fragments.cpp, LVSCORE)"),
+    "NG-REP-03": (("comp.json",), "the JSON property values print doubles as netgen's JSON does ('1e-6', "
+                  "'1.05e-6'), Hefesto the value as written ('1u'; lvs/hier/fragments.cpp value_of, LVSCORE)"),
     "NG-SET-09": (("comp.out",), "equate classes pin-list form: netgen renames blk2's pins to x and y "
                   "(lvs/setup equate pins)"),
 }

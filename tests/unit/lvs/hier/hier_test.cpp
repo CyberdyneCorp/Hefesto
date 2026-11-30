@@ -238,6 +238,59 @@ Xleaf1 A leaf
   CHECK(flat.net(vpwr).global);
 }
 
+TEST_CASE("Flattening with netgen-compat ON evaluates expressions with the subcircuit's defaults",
+          "[cap:lvs-hierarchy][req:Flattening semantics]") {
+  // NG-HIER-13: `v='w*2'` of `sub w=1`, called with `w=3`, is 2 in netgen.
+  auto c = circuit(R"(.subckt res A B rval=1
+R1 A B 'rval*2'
+.ends
+.subckt top x y
+Xres1 x y res rval=5
+.ends
+)",
+                   "one.spice");
+  const auto top = cell_id(c, "top");
+  CHECK(lvs::flatten_instances(c.db, top, cell_id(c, "res"), false) == 1);
+  const auto& flat = c.db.cells[top];
+  REQUIRE(flat.instances.size() == 1);
+  REQUIRE_FALSE(flat.instances[0].properties.empty());
+  bool found = false;
+  for (const auto& p : flat.instances[0].properties.front()) {
+    found = found || p.value == "2";
+  }
+  CHECK(found);
+}
+
+TEST_CASE("The lvs flow flattens with the subcircuit's defaults only with netgen-compat ON",
+          "[cap:lvs-hierarchy][req:Flattening semantics]") {
+  const std::string layout = R"(.subckt cdev p n
+.ends
+.subckt sub a b w=1
+X1 a b cdev v='w*2'
+.ends
+.subckt top a b
+X1 a b sub w=3
+.ends
+)";
+  const std::string schematic = ".subckt cdev p n\n.ends\n.subckt top a b\nX1 a b cdev v=6\n.ends\n";
+  for (const bool compat : {true, false}) {
+    auto one = circuit(layout, "one.spice", 0);
+    auto two = circuit(schematic, "two.spice", 1);
+    for (auto* c : {&one, &two}) {
+      auto& def = cell(*c, "cdev", c == &one ? 0 : 1).properties;
+      lvs::PropertyDef v;
+      v.key = "v";
+      v.type = lvs::PropertyType::value;
+      def.push_back(v);
+    }
+    lvs::RunOptions options;
+    options.netgen_compat = compat;
+    const auto result = run(std::move(one), std::move(two), options);
+    INFO("netgen-compat " << compat);
+    CHECK(result.property_error_cells.empty() == !compat);  // ON: 2 against 6
+  }
+}
+
 TEST_CASE("Flattening evaluates expressions with the instance's parameters",
           "[cap:lvs-hierarchy][req:Flattening semantics]") {
   auto c = circuit(R"(.subckt res A B rval=1
@@ -327,6 +380,7 @@ TEST_CASE("Mismatched subcell flattened", "[cap:lvs-hierarchy][req:lvs per-pair 
 
 TEST_CASE("No-flatten list", "[cap:lvs-hierarchy][req:lvs per-pair flow]") {
   lvs::RunOptions options;
+  options.netgen_compat = false;
   options.noflatten = {"nand2"};
   const auto result = run(nand2("nfet"), nand2("pfet"), options);
   const auto log = log_of(result);
@@ -336,6 +390,44 @@ TEST_CASE("No-flatten list", "[cap:lvs-hierarchy][req:lvs per-pair flow]") {
   CHECK(result.failed_subcells == std::vector<std::string>{"nand2(0)", "nand2(1)"});
   CHECK(result.reports[0].black_boxed);
   CHECK_FALSE(result.reports[0].flattened);
+  // A black-boxed pair is pin-matched as two placeholders: one warning
+  // with netgen-compat OFF.
+  const std::string warning = "Warning: Equate pins:  cell nand2 is a placeholder, treated as a black box.\n";
+  CHECK(contains(log, warning));
+  CHECK_FALSE(contains(log, warning + warning));
+}
+
+TEST_CASE("No-flatten list with netgen-compat ON writes netgen's failed-subcell text",
+          "[cap:lvs-hierarchy][req:lvs per-pair flow]") {
+  // NG-HIER-11, NG-PIN-07: netgen lists `nand2\"(0)\"`, and writes the
+  // placeholder warning once per circuit.
+  lvs::RunOptions options;
+  options.netgen_compat = true;
+  options.noflatten = {"nand2"};
+  const auto result = run(nand2("nfet"), nand2("pfet"), options);
+  const auto log = log_of(result);
+  CHECK(contains(log, "\nThe following subcells failed to match:\n nand2\\\"(0)\\\"\n nand2\\\"(1)\\\"\n"));
+  CHECK(result.failed_subcells == std::vector<std::string>{"nand2(0)", "nand2(1)"});  // the structured result
+  const std::string warning = "Warning: Equate pins:  cell nand2 is a placeholder, treated as a black box.\n";
+  CHECK(contains(log, warning + warning));
+}
+
+TEST_CASE("A pair that is not equivalent logs the port-matching caveat",
+          "[cap:lvs-hierarchy][req:lvs per-pair flow]") {
+  // NG-PIN-05, NG-HIER-12: `Netlists do not match.` is followed by `Port
+  // matching may fail to disambiguate symmetries.`, and a mismatch report
+  // with no fragments is not written.
+  const std::string one = ".subckt top a y\nR1 a y 1k\nR2 a y 2k\n.ends\n";
+  const std::string two = ".subckt top a y\nR1 a y 1k\nC1 a y 1f\n.ends\n";
+  const auto result = run(one, two);
+  const auto log = log_of(result);
+  CHECK(contains(log, "Netlists do not match.\nPort matching may fail to disambiguate symmetries.\n"));
+  // NG-PIN-05's netlists: only net fragments for the top pair.
+  const std::string sub = ".subckt sub A B Y\nR1 A Y 1k\nR2 B Y 1k\n.ends\n";
+  const auto nets_only = log_of(run(sub + ".subckt top a y\nX1 a a y sub\n.ends\n",
+                                    sub + ".subckt top a b y\nX1 a b y sub\n.ends\n"));
+  CHECK(contains(nets_only, "NET mismatches"));
+  CHECK_FALSE(contains(nets_only, "DEVICE mismatches"));
 }
 
 TEST_CASE("Symmetric pair logs the swapped-connection hint", "[cap:lvs-hierarchy][req:lvs per-pair flow]") {
@@ -398,11 +490,38 @@ TEST_CASE("Missing pin at top", "[cap:lvs-hierarchy][req:Pin matching]") {
                                 "M3 EN A VSS VSS nfet\n.ends\n";
   const auto result = run(layout, schematic);
   const auto log = log_of(result);
-  CHECK(contains(log, lvs::column_row("(no matching pin)", "EN", {})));
+  // EN's net has a layout partner (en_int) without a port: the row names
+  // it (NG-PIN-09 shows `(no pin, node is n)` against `C`).
+  CHECK(contains(log, lvs::column_row("(no pin, node is en_int)", "EN", {})));
   REQUIRE(result.top_pin_result);
   CHECK(*result.top_pin_result == 0);
   CHECK(contains(log, "\nFinal result: Top level cell failed pin matching.\n"));
   CHECK(contains(log, "Cell pin lists for top and top altered to match.\n"));
+}
+
+TEST_CASE("A disconnected subcell pin of circuit 2 is listed without altering the pins",
+          "[cap:lvs-hierarchy][req:Pin matching]") {
+  // NG-PIN-03: `(no matching pin)` against B, and the subcell's pin lists
+  // stay equivalent.
+  const auto result = run(".subckt sub A Y\nR1 A Y 1k\n.ends\n.subckt top a y b\nX1 a y sub\n.ends\n",
+                          ".subckt sub A Y B\nR1 A Y 1k\n.ends\n.subckt top a y b\nX1 a y b sub\n.ends\n");
+  const auto log = log_of(result);
+  CHECK(contains(log, lvs::column_row("(no matching pin)", "B", {}) + std::string(87, '-') + "\n" +
+                          "Cell pin lists are equivalent.\nDevice classes sub and sub are equivalent.\n"));
+}
+
+TEST_CASE("A circuit-2 subcell pin on a partnered net gets a proxy on that net",
+          "[cap:lvs-hierarchy][req:Pin matching]") {
+  // NG-PIN-09: circuit 2's port C partners circuit 1's internal net n:
+  // `(no pin, node is n)` | `C`; the instance pin added in the parent is on
+  // a new net `dummy_<n>`, so the parent's net counts agree.
+  const auto result = run(".subckt sub A Y\nR1 A Y 1k\nR2 Y n 1k\n.ends\n.subckt top a y c\nX1 a y sub\n.ends\n",
+                          ".subckt sub A Y C\nR1 A Y 1k\nR2 Y C 1k\n.ends\n.subckt top a y c\nX1 a y c sub\n.ends\n");
+  const auto log = log_of(result);
+  CHECK(contains(log, lvs::column_row("(no pin, node is n)", "C", {})));
+  CHECK(contains(log, lvs::column_row("(no pin, node is dummy_3)", "c", {})));
+  REQUIRE(result.reports.size() == 2);
+  CHECK(result.reports[1].nets1 == result.reports[1].nets2);
 }
 
 TEST_CASE("Cells without pins need no pin matching", "[cap:lvs-hierarchy][req:Pin matching]") {
@@ -505,6 +624,31 @@ TEST_CASE("No-flatten patterns are anchored regular expressions",
   CHECK_FALSE(lvs::pattern_matches("a*a*a*a*a*a*a*a*a*a*b", name));
 }
 
+TEST_CASE("A no-flatten pattern that names no cell ends the run with netgen-compat ON",
+          "[cap:lvs-hierarchy][req:Black boxes and flattening prohibitions]") {
+  // NG-HIER-10: `-noflatten={nand.*}` matches nand2 only as a pattern, and
+  // netgen fails with `No such cell or bad file number!`. NG-HIER-12:
+  // `{and2}` matches nothing and the run goes on.
+  lvs::RunOptions options;
+  options.noflatten = {"nand.*"};
+  options.netgen_compat = true;
+  const auto on = run(nand2("nfet"), nand2("pfet"), options);
+  CHECK(on.input_error);
+  REQUIRE_FALSE(on.diagnostics.empty());
+  CHECK(on.diagnostics.back().code == lvs::hier_codes::kNoSuchCell);
+  CHECK(on.diagnostics.back().text == "No such cell or bad file number!");
+  CHECK(on.pairs.empty());
+  options.netgen_compat = false;
+  const auto off = run(nand2("nfet"), nand2("pfet"), options);
+  CHECK_FALSE(off.input_error);
+  CHECK(off.failed_subcells == std::vector<std::string>{"nand2(0)", "nand2(1)"});
+  options.netgen_compat = true;
+  options.noflatten = {"and2"};
+  const auto none = run(nand2("nfet"), nand2("pfet"), options);
+  CHECK_FALSE(none.input_error);
+  CHECK(none.failed_subcells.empty());
+}
+
 TEST_CASE("flatten prohibit keeps a mismatched pair as failed subcells",
           "[cap:lvs-hierarchy][req:Black boxes and flattening prohibitions]") {
   lvs::RunOptions options;
@@ -514,6 +658,53 @@ TEST_CASE("flatten prohibit keeps a mismatched pair as failed subcells",
 }
 
 // ------------------------------------------------------------ final result
+
+namespace {
+// NG-PROP-10's netlists: `r1` is empty, so its instances leave `top` with
+// no devices once flattened.
+constexpr std::string_view kEmptyR1One =
+    ".subckt r1 p n w=1\n.ends\n.subckt top a b\nX1 a b r1 w=1\nX2 a b r1\n.ends\n";
+constexpr std::string_view kEmptyR1Two = ".subckt r1 p n w=1\n.ends\n.subckt top a b\nX1 a b r1 w=2\n.ends\n";
+
+// The two circuits with NG-PROP-10's setup: `property {* r1} add {w double}`.
+std::pair<lvs::Circuit, lvs::Circuit> empty_r1_pair() {
+  auto one = circuit(kEmptyR1One, "one.spice", 0);
+  auto two = circuit(kEmptyR1Two, "two.spice", 1);
+  for (auto* c : {&one, &two}) {
+    lvs::PropertyDef w;
+    w.key = "w";
+    w.type = lvs::PropertyType::value;
+    cell(*c, "r1", c == &one ? 0 : 1).properties.push_back(w);
+  }
+  return {std::move(one), std::move(two)};
+}
+}  // namespace
+
+TEST_CASE("A class pair of empty subcircuits is flattened in both circuits",
+          "[cap:lvs-hierarchy][req:Pre-match flattening]") {
+  // Heuristic 1 holds vacuously when the class has no children (NG-PROP-10,
+  // NG-SET-08: netgen flattens the r1 instances of top before merging).
+  auto [one, two] = empty_r1_pair();
+  const auto log = log_of(run(std::move(one), std::move(two)));
+  CHECK(contains(log,
+                 "Flattening instances of r1 in cell top (0) makes a better match\n"
+                 "Flattening instances of r1 in cell top (1) makes a better match\n"
+                 "Making another compare attempt.\n"));
+}
+
+TEST_CASE("A top pair with no elements names circuit 2's file with netgen-compat ON",
+          "[cap:lvs-hierarchy][req:Final result]") {
+  lvs::RunOptions options;
+  options.netgen_compat = true;
+  auto [one, two] = empty_r1_pair();
+  const auto on = log_of(run(std::move(one), std::move(two), options));
+  CHECK(contains(on, "\nFinal result: Verify:  cell two.spice has no elements and/or nodes.  Not checked.\n"));
+  options.netgen_compat = false;
+  auto [one_off, two_off] = empty_r1_pair();
+  const auto off = log_of(run(std::move(one_off), std::move(two_off), options));
+  CHECK_FALSE(contains(off, "cell two.spice has no elements"));
+  CHECK(contains(off, "\nFinal result: "));
+}
 
 TEST_CASE("Clean result", "[cap:lvs-hierarchy][req:Final result]") {
   const auto result = run(three_levels(), three_levels());

@@ -142,3 +142,12 @@ NG-SET-10 and NG-CMD-01 stay capture-blocked.
 ## Added in M9 R6 (LVSFLOW, LVS implementation team)
 
 NG-HIER-10..13, NG-PIN-07..09 and NG-PROP-12 were written from the specs only by `lvs_cases.py` (provenance `hefesto`) for the behaviours the LVS spec team could not establish: the `-noflatten` pattern syntax and its file form, flattening with instance parameters, forced pin pairing by name, `proxy<name>` ports, and the `(<flag>)` values of `Parallelized instances disagree on pin connections` (OI-4). Each runs `lvs` once (no `reset`), so its `comp.out` is the only run's.
+
+Captures (netgen 1.5.327): `golden-capture.yml` run 46467964752 (NG-HIER-11..13, NG-PIN-07..09, NG-PROP-12) and run 46475473633 (NG-HIER-10, console only); verified on a fresh image build by run 46536547955. What they establish:
+- NG-HIER-10: `-noflatten={nand.*}` matches `nand2` but netgen then looks the entry up as a cell name and `lvs` fails with `No such cell or bad file number!` (no `comp.out`). NG-HIER-12: `{and2}` does not match `nand2` (anchored). NG-HIER-11: the file form with a `#` line works.
+- NG-HIER-13: `flatten` does not evaluate `v='w*2'` with the instance's `w=3`; the subcircuit default `w=1` gives 2.
+- NG-PIN-07: a black-boxed pair is pin-matched by name and logs the placeholder warning twice; the failed-subcell list prints `sub\"(0)\"`.
+- NG-PIN-08, -09: the proxy pin added to an instance sits on a new parent net `dummy_<n>`; a circuit-2 port on a net partnered with a circuit-1 net without a port shows `(no pin, node is <net1>)`.
+- NG-PROP-12: the OI-4 flags are `(1)` for no connects and `(0)` for tied pins.
+
+Replay after M9 R6 (LVSFLOW): `comp.out` of NG-HIER-11, NG-PIN-03, -07, NG-PROP-10 and NG-SET-08 now replays and is compared; NG-PDK-01 (both outputs) replays on the ci.yml legs that stage the sky130-xschem set. Still deferred, with the reason in `lvs_cases.py`: NG-HIER-07 (lvs/reduce), NG-HIER-12, NG-PIN-02, -05 (pin matching of a pair that is not equivalent needs lvs/cmp's class partition), NG-HIER-13 (`property add` default tolerance, lvs/setup), NG-PIN-08 (lvs/cmp), NG-PIN-09, NG-PROP-12 (lvs/prop), NG-REP-02, -03 `comp.json` (property values, lvs/hier/fragments.cpp), NG-PDK-02, -03 (no ci.yml leg stages their sets).

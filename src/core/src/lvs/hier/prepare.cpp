@@ -59,7 +59,7 @@ std::optional<std::size_t> flatten_bounded(RunState& state, bool first, CellId p
                                                           std::to_string(limit) + " devices in a cell.");
     return std::nullopt;
   }
-  return flatten_instances(db, parent, klass);
+  return flatten_instances(db, parent, klass, !state.options.netgen_compat);
 }
 
 void flatten_unmatched(RunState& state, bool first, CellId cell) {

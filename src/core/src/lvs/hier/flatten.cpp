@@ -103,8 +103,12 @@ bool too_large(const Cell& parent, const Cell& klass, CellId klass_id, std::uint
 
 class Flattener {
  public:
-  Flattener(NetlistDb& db, CellId parent, CellId klass)
-      : db_(db), parent_(db.cells[parent]), klass_(db.cells[klass]), klass_id_(klass) {}
+  Flattener(NetlistDb& db, CellId parent, CellId klass, bool instance_parameters)
+      : db_(db),
+        parent_(db.cells[parent]),
+        klass_(db.cells[klass]),
+        klass_id_(klass),
+        instance_parameters_(instance_parameters) {}
 
   std::size_t run() {
     if (&parent_ == &klass_ || klass_.flags.placeholder || !is_flattenable(klass_.device_class) ||
@@ -163,7 +167,8 @@ class Flattener {
   void expand(const Instance& instance, std::vector<Instance>& out, NetMerger& merger) {
     const auto map = map_nets(instance, merger);
     ParameterScope scope;
-    scope.instance = instance.properties.empty() ? nullptr : &instance.properties.front();
+    scope.instance =
+        instance_parameters_ && !instance.properties.empty() ? &instance.properties.front() : nullptr;
     scope.parent = &klass_;
     const auto params = db_.parameters.find(klass_.file);
     scope.parameters = params == db_.parameters.end() ? nullptr : &params->second;
@@ -195,12 +200,13 @@ class Flattener {
   Cell& parent_;
   const Cell& klass_;
   CellId klass_id_;
+  bool instance_parameters_;
 };
 
 }  // namespace
 
-std::size_t flatten_instances(NetlistDb& db, CellId parent, CellId klass) {
-  return Flattener{db, parent, klass}.run();
+std::size_t flatten_instances(NetlistDb& db, CellId parent, CellId klass, bool instance_parameters) {
+  return Flattener{db, parent, klass, instance_parameters}.run();
 }
 
 bool flatten_exceeds_limit(const NetlistDb& db, CellId parent, CellId klass, std::uint64_t limit) {
