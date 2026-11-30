@@ -552,6 +552,14 @@ def prop_cases() -> list[Case]:
              pair("* a\n.subckt top a b\nX1 a b cap_mim w=2 l=3\n.ends\n.subckt cap_mim p n\n.ends\n",
                   "* b\n.subckt top a b\nX1 a b cap_mim area=6\n.ends\n.subckt cap_mim p n\n.ends\n",
                   "property {* cap_mim} derive area w l\n"), lvs_outputs=True),
+        # NG-PROP-12 (M9 R6, LVSFLOW): the (<flag>) values of OI-4 / R3-7 d.
+        Case("NG-PROP-12", cap, ["When properties are checked"],
+             "Two parallel nmos whose drains are no-connects in circuit 1 and tied together on an internal net "
+             "in circuit 2: 'Parallelized instances disagree on pin connections' with both flags.",
+             [run],
+             pair("* a\n.subckt top g s b\nM1 n1 g s b nmos W=1u L=0.15u\nM2 n2 g s b nmos W=1u L=0.15u\n.ends\n",
+                  "* b\n.subckt top g s b\nM1 x g s b nmos W=1u L=0.15u\nM2 x g s b nmos W=1u L=0.15u\n.ends\n",
+                  "property {* nmos} parallel {W add}\n"), lvs_outputs=True),
     ]
 
 
@@ -617,6 +625,33 @@ def hier_cases() -> list[Case]:
                          ".subckt top A Y VDD\nX1 A Y inv\n.ends\n",
               "b.spice": ".subckt inv A Y VDD\nM1 Y A VDD VDD pmos W=2u L=0.15u\n.ends\n"
                          ".subckt top A Y VDD\nX1 A Y VDD inv\n.ends\n"}, lvs_outputs=True),
+        # NG-HIER-10..13 (M9 R6, LVSFLOW): behaviours the spec team could not establish from netgen's text.
+        Case("NG-HIER-10", cap, ["Black boxes and flattening prohibitions"],
+             "-noflatten={nand.*} with a mismatched nand2 subcell: the pattern is a regular expression.",
+             [lvs("input/a.spice top", "input/b.spice top", "", "-noflatten={nand.*}")],
+             {"a.spice": nand_bad + ".subckt top A B Y VDD VSS\nX1 A B Y VDD VSS nand2\n.ends\n",
+              "b.spice": NAND2 + ".subckt top A B Y VDD VSS\nX1 A B Y VDD VSS nand2\n.ends\n"},
+             lvs_outputs=True),
+        Case("NG-HIER-11", cap, ["Black boxes and flattening prohibitions"],
+             "-noflatten=<file> naming nand2 after a # comment line: the file form of the no-flatten list.",
+             [lvs("input/a.spice top", "input/b.spice top", "", "-noflatten=input/noflat.txt")],
+             {"a.spice": nand_bad + ".subckt top A B Y VDD VSS\nX1 A B Y VDD VSS nand2\n.ends\n",
+              "b.spice": NAND2 + ".subckt top A B Y VDD VSS\nX1 A B Y VDD VSS nand2\n.ends\n",
+              "noflat.txt": "# cells kept whole\nnand2\n"}, lvs_outputs=True),
+        Case("NG-HIER-12", cap, ["Black boxes and flattening prohibitions"],
+             "-noflatten={and2} with a mismatched nand2 subcell: whether the pattern is anchored.",
+             [lvs("input/a.spice top", "input/b.spice top", "", "-noflatten={and2}")],
+             {"a.spice": nand_bad + ".subckt top A B Y VDD VSS\nX1 A B Y VDD VSS nand2\n.ends\n",
+              "b.spice": NAND2 + ".subckt top A B Y VDD VSS\nX1 A B Y VDD VSS nand2\n.ends\n"},
+             lvs_outputs=True),
+        Case("NG-HIER-13", cap, ["Flattening semantics"],
+             "A layout-only cell sub with parameter w=1 holding X1 a b cdev v='w*2', called with w=3, against "
+             "a flat cdev v=6: whether flattening evaluates the expression with the instance's parameters.",
+             [lvs("input/a.spice top", "input/b.spice top", "input/setup.tcl")],
+             {"a.spice": ".subckt cdev p n\n.ends\n.subckt sub a b w=1\nX1 a b cdev v='w*2'\n.ends\n"
+                         ".subckt top a b\nX1 a b sub w=3\n.ends\n",
+              "b.spice": ".subckt cdev p n\n.ends\n.subckt top a b\nX1 a b cdev v=6\n.ends\n",
+              "setup.tcl": "property {* cdev} add {v double}\n"}, lvs_outputs=True),
     ]
 
 
@@ -654,6 +689,28 @@ def pin_cases() -> list[Case]:
              [run],
              {"a.spice": ".subckt sub a[0] y\nR1 a[0] y 1k\n.ends\n.subckt top a y\nX1 a y sub\n.ends\n",
               "b.spice": ".subckt sub a y\nR1 a y 1k\n.ends\n.subckt top a y\nX1 a y sub\n.ends\n"},
+             lvs_outputs=True),
+        # NG-PIN-07..09 (M9 R6, LVSFLOW): forced pairing by name and proxy<name> ports.
+        Case("NG-PIN-07", cap, ["Pin matching", "Black boxes and flattening prohibitions"],
+             "A mismatched subcell sub kept whole by -noflatten={sub}, its ports in another order in each "
+             "netlist: forced pin matching pairs them by name.",
+             [lvs("input/a.spice top", "input/b.spice top", "", "-noflatten={sub}")],
+             {"a.spice": ".subckt sub A B Y\nR1 A Y 1k\nR2 B Y 2k\n.ends\n.subckt top a b y\nX1 a b y sub\n.ends\n",
+              "b.spice": ".subckt sub Y B A\nR1 A Y 1k\nR2 B Y 2k\nR3 A B 3k\n.ends\n"
+                         ".subckt top a b y\nX1 y b a sub\n.ends\n"}, lvs_outputs=True),
+        Case("NG-PIN-08", cap, ["Pin matching"],
+             "Subcell sub with a connected port C in the layout only (an internal net in the schematic): the "
+             "proxyC port added to circuit 2 and the parent result.",
+             [lvs("input/a.spice top", "input/b.spice top")],
+             {"a.spice": ".subckt sub A Y C\nR1 A Y 1k\nR2 Y C 1k\n.ends\n.subckt top a y c\nX1 a y c sub\n.ends\n",
+              "b.spice": ".subckt sub A Y\nR1 A Y 1k\nR2 Y n 1k\n.ends\n.subckt top a y c\nX1 a y sub\n.ends\n"},
+             lvs_outputs=True),
+        Case("NG-PIN-09", cap, ["Pin matching"],
+             "Subcell sub with a connected port C in the schematic only (an internal net in the layout): the "
+             "port appended and the proxyC port added to circuit 1 and its instances.",
+             [lvs("input/a.spice top", "input/b.spice top")],
+             {"a.spice": ".subckt sub A Y\nR1 A Y 1k\nR2 Y n 1k\n.ends\n.subckt top a y c\nX1 a y sub\n.ends\n",
+              "b.spice": ".subckt sub A Y C\nR1 A Y 1k\nR2 Y C 1k\n.ends\n.subckt top a y c\nX1 a y c sub\n.ends\n"},
              lvs_outputs=True),
     ]
 

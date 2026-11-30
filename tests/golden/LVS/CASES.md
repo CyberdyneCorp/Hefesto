@@ -71,6 +71,7 @@ Hefesto runs each case through `hefesto-cli` with the same inputs.
 | NG-PROP-09 | lvs-property-matching | `property topology strict` with S>1 and M>1 records | result | Strict and relaxed topology |
 | NG-PROP-10 | lvs-property-matching | parallel records where one lacks a double property with default (Q-LVS-18) | result | Series/parallel network reconciliation |
 | NG-PROP-11 | lvs-property-matching | `property x derive area w l` | `property x` list, match on area | property topology and derive |
+| NG-PROP-12 | lvs-property-matching | parallel nmos with no-connect drains in circuit 1, tied drains in circuit 2 | `Parallelized instances disagree on pin connections.` with `(1)` and `(0)` (OI-4) | When properties are checked |
 | NG-HIER-01 | lvs-hierarchy | top→mid→inv in both netlists | queue order in log, per-pair blocks | Compare queue construction; lvs per-pair flow |
 | NG-HIER-02 | lvs-hierarchy | layout-only wrapper cell `filler_x` | `Flattening unmatched subcell …` | Preparing a cell pair |
 | NG-HIER-03 | lvs-hierarchy | layout `top` with 2 `pair` (each 2 inv) vs schematic `top` with 4 inv | `… makes a better match` | Pre-match flattening |
@@ -80,12 +81,19 @@ Hefesto runs each case through `hefesto-cli` with the same inputs.
 | NG-HIER-07 | lvs-hierarchy | duplicate pins (same name) and shorted ports (`Y1`,`Y2`) | console messages, matching | Duplicate and shorted pins |
 | NG-HIER-08 | lvs-hierarchy | flattened net names `/x1/n1` visible in mismatch report | fragment net names | Flattening semantics |
 | NG-HIER-09 | lvs-hierarchy | global VDD in subcells, ports elsewhere | conversion, match | Preparing a cell pair |
+| NG-HIER-10 | lvs-hierarchy | `-noflatten={nand.*}` with a mismatched `nand2` | black-boxed `nand2` (pattern is a regular expression) | Black boxes and flattening prohibitions |
+| NG-HIER-11 | lvs-hierarchy | `-noflatten=<file>` with a `#` comment line and `nand2` | black-boxed `nand2` (file form) | Black boxes and flattening prohibitions |
+| NG-HIER-12 | lvs-hierarchy | `-noflatten={and2}` with a mismatched `nand2` | `nand2` flattened or kept (anchoring) | Black boxes and flattening prohibitions |
+| NG-HIER-13 | lvs-hierarchy | layout-only `sub w=1` with `cdev v='w*2'`, called `w=3`, vs flat `cdev v=6` | match or property error (expressions evaluated with instance parameters) | Flattening semantics |
 | NG-PIN-01 | lvs-hierarchy | port order differs (`Y A VDD VSS` vs `A Y VSS VDD`) | pin table, `Cell pin lists are equivalent.` | Pin matching |
 | NG-PIN-02 | lvs-hierarchy | schematic top has connected `EN` missing in layout | pin table, `Top level cell failed pin matching.` | Pin matching; Final result |
 | NG-PIN-03 | lvs-hierarchy | subcell pin missing in layout (proxy pin) | `altered to match`, parent result | Pin matching |
 | NG-PIN-04 | lvs-hierarchy | pins named `VDD!`, `\A ` vs `A` | pin table | Pin matching |
 | NG-PIN-05 | lvs-hierarchy | port net class with unequal port counts | `Port connection errors found:` block | Pin matching |
 | NG-PIN-06 | lvs-hierarchy | non-placeholder cell with array pin `a[0]` vs `a` (Q-LVS-24) | pin table | Pin matching |
+| NG-PIN-07 | lvs-hierarchy | mismatched `sub` kept by `-noflatten={sub}`, ports in another order | forced pin table by name | Pin matching; Black boxes and flattening prohibitions |
+| NG-PIN-08 | lvs-hierarchy | connected subcell port `C` in the layout only | `proxyC` in circuit 2, parent result | Pin matching |
+| NG-PIN-09 | lvs-hierarchy | connected subcell port `C` in the schematic only | `proxyC` in circuit 1, parent result | Pin matching |
 | NG-REP-01 | lvs-reports | NG-ALG-01 inputs with `-json` and log `comp.out`; log `comp` | exact JSON bytes; JSON file name | JSON file; Structured list result |
 | NG-REP-02 | lvs-reports | NG-ALG-02 inputs with `-json` | `badnets`/`badelements` JSON | JSON file |
 | NG-REP-03 | lvs-reports | NG-PROP-01 inputs with `-json` | `properties` JSON | JSON file |
@@ -130,3 +138,7 @@ Differences from the table above:
 **Decided:** NG-SET-13 (`format 0`, Q-LVS-16; R3-10 e) and NG-REP-04 (names written literally, Q-LVS-12; valid JSON, Q-LVS-13).
 
 NG-SET-10 and NG-CMD-01 stay capture-blocked.
+
+## Added in M9 R6 (LVSFLOW, LVS implementation team)
+
+NG-HIER-10..13, NG-PIN-07..09 and NG-PROP-12 were written from the specs only by `lvs_cases.py` (provenance `hefesto`) for the behaviours the LVS spec team could not establish: the `-noflatten` pattern syntax and its file form, flattening with instance parameters, forced pin pairing by name, `proxy<name>` ports, and the `(<flag>)` values of `Parallelized instances disagree on pin connections` (OI-4). Each runs `lvs` once (no `reset`), so its `comp.out` is the only run's.
