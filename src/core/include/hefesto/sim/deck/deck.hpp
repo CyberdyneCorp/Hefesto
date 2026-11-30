@@ -78,6 +78,10 @@ inline constexpr std::size_t kMaxDeckIncludeDepth = 32;
 /// Added in the M9 R2 fix pass: files one deck may include in all, as
 /// LVS-READ-025 counts them (standing rule on crafted-input limits).
 inline constexpr std::size_t kMaxDeckIncludes = 65536;
+/// Added in M9 R5: net-name map entries (and subcircuit instances visited
+/// to make them) of one layout DUT, SIM-DECK-022 (standing rule on
+/// crafted-input limits, 2026-11-25).
+inline constexpr std::size_t kMaxNetMapEntries = std::size_t{1} << 22;  // 4 194 304
 
 enum class ParasiticMode : std::uint8_t { none, c, rc };
 
@@ -94,6 +98,7 @@ struct DeckLimits {
   /// file) being level 1, as LVS counts them.
   std::size_t max_include_depth = kMaxDeckIncludeDepth;
   std::size_t max_includes = kMaxDeckIncludes;  // Added in the M9 R2 fix pass
+  std::size_t max_map_entries = kMaxNetMapEntries;  // Added in M9 R5
 };
 
 /// Added in the M9 R2 fix pass (replaces `clamped`): SIM-DECK-017 when a

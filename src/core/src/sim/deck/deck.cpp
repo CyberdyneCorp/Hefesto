@@ -284,10 +284,11 @@ diag::Outcome<PreparedDeck> compose_dut(const Testbench& tb, DutText dut, Prepar
 
 diag::Status check_limits(const DeckLimits& limits) {
   const DeckLimits defaults;
-  const std::array<std::tuple<const char*, std::size_t, std::size_t>, 3> settings = {{
+  const std::array<std::tuple<const char*, std::size_t, std::size_t>, 4> settings = {{
       {"deck size", limits.max_deck_bytes, defaults.max_deck_bytes},
       {"include depth", limits.max_include_depth, defaults.max_include_depth},
       {"include count", limits.max_includes, defaults.max_includes},
+      {"net map", limits.max_map_entries, defaults.max_map_entries},
   }};
   for (const auto& [name, value, fallback] : settings) {
     if (value == 0 || value > 2 * fallback) {

@@ -32,5 +32,6 @@ HEFESTO_SIM_CODE("SIM-DECK-017", error, "A deck limit setting is zero or above t
 // M9 R5 (task 13.4): the layout source.
 HEFESTO_SIM_CODE("SIM-DECK-018", warning, "A node or instance of a layout DUT was renamed for a case collision.")
 HEFESTO_SIM_CODE("SIM-DECK-019", warning, "A layout DUT is simulated from its existing extraction (reuse).")
-HEFESTO_SIM_CODE("SIM-DECK-020", warning, "A net of a layout DUT has no layout name or is not in the netlist.")
+HEFESTO_SIM_CODE("SIM-DECK-020", warning, "A net of a layout DUT has no layout name.")
 HEFESTO_SIM_CODE("SIM-DECK-021", error, "The resistance extraction of a layout DUT failed.")
+HEFESTO_SIM_CODE("SIM-DECK-022", error, "The net-name map limit of a layout DUT was exceeded.")

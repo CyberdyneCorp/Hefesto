@@ -294,12 +294,24 @@ std::vector<std::string> without_end(std::vector<std::string> lines) {
 
 /// What the map needs from the DUT text before the renames.
 struct Structure {
-  std::string subckt;                                          // the DUT subcircuit, as written
-  std::vector<std::string> ports;                              // its ports, as written
-  std::map<std::string, std::map<std::string, std::string>> calls;  // scope -> lower instance -> callee scope
-  std::set<std::string> globals;                               // lower-case `.global` names
-  std::map<std::string, std::vector<std::string>> dotted;      // scope -> node words holding a `.`
+  std::string subckt;                                                       // the DUT subcircuit, as written
+  std::vector<std::string> ports;                                           // its ports, as written
+  std::map<std::string, std::vector<std::pair<std::string, std::string>>> calls;  // scope -> (instance, callee)
+  std::map<std::string, std::set<std::string>> section_ports;              // scope -> its ports
+  std::set<std::string> globals;                                            // lower-case `.global` names
+  std::map<std::string, std::vector<std::string>> dotted;                   // scope -> node words holding a `.`
 };
+
+void note_dotted(Structure& s, const Card& card) {
+  const auto [begin, end] = node_range(card.words);
+  std::vector<std::string>& dotted = s.dotted[card.scope];
+  for (std::size_t i = begin; i < end; ++i) {
+    if (card.words[i].find('.') != std::string::npos &&
+        std::find(dotted.begin(), dotted.end(), card.words[i]) == dotted.end()) {
+      dotted.push_back(card.words[i]);
+    }
+  }
+}
 
 void note_card(Structure& s, const Card& card) {
   const std::string name = ascii_lower(card.words.front());
@@ -309,17 +321,14 @@ void note_card(Structure& s, const Card& card) {
     }
     return;
   }
+  if (name == ".subckt" && card.words.size() > 1) {
+    s.section_ports[card.scope].insert(card.words.begin() + 2,
+                                       card.words.begin() + static_cast<std::ptrdiff_t>(first_param(card.words, 2)));
+  }
   if (kind_of(card.words) == 'x' && model_index(card.words) > 0) {
-    s.calls[card.scope][name] = ascii_lower(card.words[model_index(card.words)]);
+    s.calls[card.scope].emplace_back(card.words.front(), ascii_lower(card.words[model_index(card.words)]));
   }
-  const auto [begin, end] = node_range(card.words);
-  for (std::size_t i = begin; i < end; ++i) {
-    std::vector<std::string>& dotted = s.dotted[card.scope];
-    if (card.words[i].find('.') != std::string::npos &&
-        std::find(dotted.begin(), dotted.end(), card.words[i]) == dotted.end()) {
-      dotted.push_back(card.words[i]);
-    }
-  }
+  note_dotted(s, card);
 }
 
 std::optional<Structure> structure_of(const std::vector<Card>& cards, const std::string& subckt) {
@@ -339,11 +348,26 @@ std::optional<Structure> structure_of(const std::vector<Card>& cards, const std:
 
 // --- the net-name map ---------------------------------------------------------------
 
+/// The use id of a subcircuit call: ext2spice writes `X` and the use's
+/// hierarchical name with commas as `|` (renumber off).
+std::string use_id(const std::string& instance) {
+  std::string id = instance.size() > 1 ? instance.substr(1) : instance;
+  std::replace(id.begin(), id.end(), '|', ',');
+  return id;
+}
+
+/// One subcircuit instance reached from the DUT.
+struct Visit {
+  std::string scope;              // lower-case subcircuit name
+  std::string path;               // "xdut." and the lower-case instance names, each with a "."
+  std::vector<std::string> uses;  // the use path from the DUT cell
+};
+
 class MapBuilder {
  public:
   MapBuilder(const Testbench& tb, const Structure& s, const std::vector<Rename>& renames, const LayoutBackend& backend,
-             PreparedDeck& out)
-      : tb_(tb), s_(s), backend_(backend), out_(out) {
+             std::size_t limit, PreparedDeck& out)
+      : tb_(tb), s_(s), backend_(backend), limit_(limit), out_(out) {
     for (const Rename& r : renames) {
       renamed_[{r.scope, r.from, r.instance}] = r.to;
     }
@@ -353,45 +377,93 @@ class MapBuilder {
   [[nodiscard]] std::vector<std::string> port_nodes() const {
     std::vector<std::string> out;
     for (const std::string& port : s_.ports) {
-      out.push_back(name_in(ascii_lower(s_.subckt), port, false));
+      out.push_back(name_in(dut_scope(), port, false));
     }
     return out;
   }
 
-  void add(const DutNet& net, bool rnodes) {
-    std::string scope = ascii_lower(s_.subckt);
-    std::string path = "xdut.";
-    for (const std::string& instance : net.instances) {
-      const std::optional<std::string> callee = callee_of(scope, instance);
-      if (!callee) {
-        warn("net " + net.name + ": instance " + instance + " is not in the netlist");
-        return;
+  /// One entry per SPICE node: the nets of each section, instance by
+  /// instance from the DUT down (SIM-DECK-022 past the limit).
+  diag::Status build(const std::vector<DutNet>& nets, bool rnodes) {
+    std::map<std::string, std::vector<const DutNet*>> by_scope;
+    for (const DutNet& net : nets) {
+      by_scope[net.section.empty() ? dut_scope() : ascii_lower(net.section)].push_back(&net);
+      map_names_.insert(net.name);
+    }
+    std::vector<Visit> stack{Visit{dut_scope(), "xdut.", {}}};
+    while (!stack.empty()) {
+      Visit visit = std::move(stack.back());
+      stack.pop_back();
+      if (!count(1)) {
+        return over_limit();
       }
-      path += ascii_lower(name_in(scope, instance, true)) + ".";
-      scope = *callee;
+      for (const DutNet* net : by_scope[visit.scope]) {
+        add(*net, visit, rnodes);
+      }
+      if (count_ > limit_) {
+        return over_limit();
+      }
+      push_calls(visit, stack);
     }
-    const std::string layout = layout_name(net);
-    const std::string spice_name = name_in(scope, net.name, false);
-    entries_.push_back(NetNameEntry{layout, spice_name, sim_name(net, path, spice_name), net.point, {}});
-    if (rnodes) {
-      add_rnodes(net, scope, path, layout);
-    }
+    return diag::Done{};
   }
 
   [[nodiscard]] std::vector<NetNameEntry> take() { return std::move(entries_); }
 
-  /// The nets of the map, per scope (an rnode is never one of them).
-  void note_net(const DutNet& net) { map_names_.insert(net.name); }
-
  private:
-  /// The subcircuit (lower case) that instance `instance` of `scope` calls.
-  [[nodiscard]] std::optional<std::string> callee_of(const std::string& scope, const std::string& instance) const {
-    const auto calls = s_.calls.find(scope);
+  [[nodiscard]] std::string dut_scope() const { return ascii_lower(s_.subckt); }
+
+  bool count(std::size_t n) {
+    count_ += n;
+    return count_ <= limit_;
+  }
+
+  [[nodiscard]] diag::Status over_limit() const {
+    return diag::make("SIM-DECK-022", "net map limit " + std::to_string(limit_) + " exceeded by layout " + tb_.dut.name);
+  }
+
+  void push_calls(const Visit& visit, std::vector<Visit>& stack) const {
+    const auto calls = s_.calls.find(visit.scope);
     if (calls == s_.calls.end()) {
-      return std::nullopt;
+      return;
     }
-    const auto callee = calls->second.find(ascii_lower(instance));
-    return callee == calls->second.end() ? std::nullopt : std::optional{callee->second};
+    for (auto it = calls->second.rbegin(); it != calls->second.rend(); ++it) {
+      Visit next{it->second, visit.path + ascii_lower(name_in(visit.scope, it->first, true)) + ".", visit.uses};
+      next.uses.push_back(use_id(it->first));
+      stack.push_back(std::move(next));
+    }
+  }
+
+  /// False for a node that is not a node of its own in this instance: a
+  /// port of an instantiated subcircuit (the parent's net) or a global
+  /// already in the map.
+  bool own_node(const DutNet& net, const Visit& visit) {
+    if (s_.globals.contains(ascii_lower(net.name))) {
+      return emitted_globals_.insert(ascii_lower(net.name)).second;
+    }
+    if (visit.uses.empty()) {
+      return true;
+    }
+    const auto ports = s_.section_ports.find(visit.scope);
+    return ports == s_.section_ports.end() || !ports->second.contains(net.name);
+  }
+
+  void add(const DutNet& net, const Visit& visit, bool rnodes) {
+    if (!own_node(net, visit)) {
+      return;
+    }
+    std::optional<LayoutPoint> point;
+    if (net.point) {
+      point = LayoutPoint{visit.uses, net.point->point};
+      point->use_path.insert(point->use_path.end(), net.point->use_path.begin(), net.point->use_path.end());
+    }
+    const std::string layout = layout_name(net, point);
+    const std::string spice_name = name_in(visit.scope, net.name, false);
+    count_ += 1;
+    entries_.push_back(NetNameEntry{layout, spice_name, sim_name(net, visit, spice_name), point.value_or(LayoutPoint{}), {}});
+    if (rnodes) {
+      add_rnodes(net, visit, layout, point.value_or(LayoutPoint{}));
+    }
   }
 
   [[nodiscard]] std::string name_in(const std::string& scope, const std::string& name, bool instance) const {
@@ -399,8 +471,8 @@ class MapBuilder {
     return hit == renamed_.end() ? name : hit->second;
   }
 
-  [[nodiscard]] std::string sim_name(const DutNet& net, const std::string& path, const std::string& spice_name) const {
-    if (net.instances.empty()) {
+  [[nodiscard]] std::string sim_name(const DutNet& net, const Visit& visit, const std::string& spice_name) const {
+    if (visit.uses.empty()) {
       const auto port = std::find(s_.ports.begin(), s_.ports.end(), net.name);
       if (port != s_.ports.end()) {
         return port_node(static_cast<std::size_t>(port - s_.ports.begin()));
@@ -409,7 +481,7 @@ class MapBuilder {
     if (s_.globals.contains(ascii_lower(net.name)) || net.name == "0") {
       return ascii_lower(net.name);
     }
-    return path + ascii_lower(spice_name);
+    return visit.path + ascii_lower(spice_name);
   }
 
   /// "Port net": the testbench node a DUT port is bound to.
@@ -420,11 +492,17 @@ class MapBuilder {
     if (bound != tb_.bindings.end()) {
       return ascii_lower(bound->node);
     }
-    return "nc_" + ascii_lower(name_in(ascii_lower(s_.subckt), port, false));
+    return "nc_" + ascii_lower(name_in(dut_scope(), port, false));
   }
 
-  std::string layout_name(const DutNet& net) {
-    auto name = backend_.layout_name(tb_.dut.name, net.point);
+  /// D4: the layout name is the naming rule at the entry's point, never a
+  /// string taken from the netlist.
+  std::string layout_name(const DutNet& net, const std::optional<LayoutPoint>& point) {
+    if (!point) {
+      warn("net " + net.name + ": the netlister's map has no layout point");
+      return {};
+    }
+    auto name = backend_.layout_name(tb_.dut.name, *point);
     if (name.ok()) {
       return std::move(name).value();
     }
@@ -434,8 +512,8 @@ class MapBuilder {
 
   /// "Net name map": the `rnode` network nodes `<net>.<suffix>` of a net in
   /// mode rc carry the net's layout name and point.
-  void add_rnodes(const DutNet& net, const std::string& scope, const std::string& path, const std::string& layout) {
-    const auto dotted = s_.dotted.find(scope);
+  void add_rnodes(const DutNet& net, const Visit& visit, const std::string& layout, const LayoutPoint& point) {
+    const auto dotted = s_.dotted.find(visit.scope);
     if (dotted == s_.dotted.end()) {
       return;
     }
@@ -443,8 +521,9 @@ class MapBuilder {
       if (word.substr(0, word.rfind('.')) != net.name || map_names_.contains(word)) {
         continue;
       }
-      const std::string spice_name = name_in(scope, word, false);
-      entries_.push_back(NetNameEntry{layout, spice_name, path + ascii_lower(spice_name), net.point, spice_name});
+      const std::string spice_name = name_in(visit.scope, word, false);
+      count_ += 1;
+      entries_.push_back(NetNameEntry{layout, spice_name, visit.path + ascii_lower(spice_name), point, spice_name});
     }
   }
 
@@ -453,10 +532,13 @@ class MapBuilder {
   const Testbench& tb_;
   const Structure& s_;
   const LayoutBackend& backend_;
+  std::size_t limit_;
   PreparedDeck& out_;
   std::map<std::tuple<std::string, std::string, bool>, std::string> renamed_;
   std::set<std::string> map_names_;
+  std::set<std::string> emitted_globals_;
   std::vector<NetNameEntry> entries_;
+  std::size_t count_ = 0;
 };
 
 bool mismatch_mode(const Testbench& tb) {
@@ -467,6 +549,41 @@ LayoutRequest request_of(const Testbench& tb, const DeckContext& context, const 
   const LayoutDutOptions options = tb.extras ? tb.extras->layout : LayoutDutOptions{};
   return LayoutRequest{tb.dut.name, simulation_settings(user, tb.dut.parasitics, options.cthresh), tb.dut.parasitics,
                        options.reuse, context.magic_compat};
+}
+
+/// The deck from the backend's netlist: renames, mismatch flag, map and
+/// composition.
+diag::Outcome<PreparedDeck> compose_layout(const Testbench& tb, const DeckContext& context, const LayoutRequest& request,
+                                           DutNetlist dut, const LayoutBackend& backend) {
+  PreparedDeck out;
+  out.dut = tb.dut.name;
+  out.diagnostics = std::move(dut.diagnostics);
+  if (request.reuse) {
+    out.diagnostics.push_back(diag::make("SIM-DECK-019", "Simulating stale extraction of " + tb.dut.name));
+  }
+  std::vector<std::string> lines = without_end(split_text(dut.text));
+  const std::string subckt = tb.subckt.empty() ? tb.dut.name : tb.subckt;
+  const std::optional<Structure> structure = structure_of(cards_of(lines), subckt);
+  if (!structure) {
+    return diag::make("SIM-DECK-013", "subcircuit " + subckt + " is not defined in the netlist of layout " + tb.dut.name);
+  }
+  const std::vector<Rename> renames = rename_case_collisions(lines);
+  for (const Rename& r : renames) {
+    out.diagnostics.push_back(diag::make("SIM-DECK-018", std::string{"Renamed "} + (r.instance ? "instance " : "node ") +
+                                                             r.from + " to " + r.to + " (case collision)"));
+  }
+  if (mismatch_mode(tb)) {
+    (void)add_mismatch_flag(lines);
+  }
+  MapBuilder map(tb, *structure, renames, backend, context.limits.max_map_entries, out);
+  if (diag::Status built = map.build(dut.nets, request.mode == ParasiticMode::rc); !built.ok()) {
+    return built.error();
+  }
+  out.names = NetNameMap(map.take());
+  Testbench composed = tb;
+  composed.subckt = structure->subckt;
+  return compose_dut(composed, DutText{std::move(lines), structure->ports, map.port_nodes()}, std::move(out),
+                     context.limits);
 }
 
 }  // namespace
@@ -527,43 +644,11 @@ diag::Outcome<PreparedDeck> prepare_layout(const Testbench& tb, const DeckContex
   if (!netlist.ok()) {
     return netlist.error();
   }
-  DutNetlist& dut = netlist.value();
-  if (dut.text.size() > context.limits.max_deck_bytes) {
+  if (netlist.value().text.size() > context.limits.max_deck_bytes) {
     return diag::make("SIM-DECK-003", "prepared deck larger than the limit of " +
                                           std::to_string(context.limits.max_deck_bytes) + " bytes in " + tb.dut.name);
   }
-  PreparedDeck out;
-  out.dut = tb.dut.name;
-  out.diagnostics = std::move(dut.diagnostics);
-  if (request.reuse) {
-    out.diagnostics.push_back(diag::make("SIM-DECK-019", "Simulating stale extraction of " + tb.dut.name));
-  }
-  std::vector<std::string> lines = without_end(split_text(dut.text));
-  const std::string subckt = tb.subckt.empty() ? tb.dut.name : tb.subckt;
-  const std::optional<Structure> structure = structure_of(cards_of(lines), subckt);
-  if (!structure) {
-    return diag::make("SIM-DECK-013", "subcircuit " + subckt + " is not defined in the netlist of layout " + tb.dut.name);
-  }
-  const std::vector<Rename> renames = rename_case_collisions(lines);
-  for (const Rename& r : renames) {
-    out.diagnostics.push_back(diag::make("SIM-DECK-018", std::string{"Renamed "} + (r.instance ? "instance " : "node ") +
-                                                             r.from + " to " + r.to + " (case collision)"));
-  }
-  if (mismatch_mode(tb)) {
-    (void)add_mismatch_flag(lines);
-  }
-  MapBuilder map(tb, *structure, renames, backend, out);
-  for (const DutNet& net : dut.nets) {
-    map.note_net(net);
-  }
-  for (const DutNet& net : dut.nets) {
-    map.add(net, request.mode == ParasiticMode::rc);
-  }
-  out.names = NetNameMap(map.take());
-  Testbench composed = tb;
-  composed.subckt = structure->subckt;
-  return compose_dut(composed, DutText{std::move(lines), structure->ports, map.port_nodes()}, std::move(out),
-                     context.limits);
+  return compose_layout(tb, context, request, std::move(netlist.value()), backend);
 }
 
 }  // namespace hefesto::sim::deck

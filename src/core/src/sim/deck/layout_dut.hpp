@@ -41,14 +41,16 @@ namespace hefesto::sim {
 
 namespace hefesto::sim::deck {
 
-/// One net of the netlister's name map, as SIMDECK reads it.
+/// One net of the netlister's name map (netlist::NetEntry), as SIMDECK
+/// reads it: one entry per subcircuit section, not per instance.
 struct DutNet {
-  /// The SPICE instance names from the DUT subcircuit down to the
-  /// subcircuit that holds `name` (e.g. {"Xinv_0"}); empty: the DUT
-  /// subcircuit itself.
-  std::vector<std::string> instances;
-  std::string name;   // the node name in that subcircuit, as the netlister wrote it
-  LayoutPoint point;  // a point on the node (use path from the DUT cell)
+  /// The subcircuit whose section writes `name` (NetEntry::hier_path);
+  /// empty: the top level, read as the DUT subcircuit.
+  std::string section;
+  std::string name;  // as written in the netlist
+  /// A point on the node, its use path relative to the section's cell;
+  /// nullopt when the map has none.
+  std::optional<LayoutPoint> point;
 };
 
 /// What the backend gives back: the DUT text and its nets.

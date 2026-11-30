@@ -26,8 +26,9 @@
 #include "hefesto/extract/command/run.hpp"
 #include "hefesto/extresist/command/command.hpp"
 #include "hefesto/extresist/command/session.hpp"
+#include "hefesto/netlist/name_map.hpp"
+#include "hefesto/netlist/spice/spice.hpp"
 #include "hefesto/platform/file_system.hpp"
-#include "hefesto/sim/not_implemented.hpp"
 #include "hefesto/sim/probe/probe.hpp"
 #include "sim/deck/layout_dut.hpp"
 
@@ -123,9 +124,22 @@ diag::Status bring_up_to_date(editor::EditorState& editor, platform::FileSystem&
 }
 
 /// render_with_map (MAPS, task 11.1) and its map as SIMDECK reads it.
-diag::Outcome<DutNetlist> render_dut(editor::EditorState& /*editor*/, platform::FileSystem& /*files*/,
-                                     const LayoutRequest& /*request*/) {
-  return not_implemented("netlist::spice::render_with_map (MAPS, task 11.1)");
+diag::Outcome<DutNetlist> render_dut(editor::EditorState& editor, platform::FileSystem& files,
+                                     const LayoutRequest& request) {
+  auto rendered = netlist::spice::render_with_map(editor, files, request.cell, request.settings);
+  if (!rendered.ok()) {
+    return rendered.error();
+  }
+  DutNetlist out;
+  out.text = std::move(rendered.value().text);
+  for (const netlist::NetEntry& entry : rendered.value().names.nets) {
+    DutNet net{entry.hier_path, entry.netlist_name, std::nullopt};
+    if (const netlist::LayoutPoint* at = entry.layout()) {
+      net.point = LayoutPoint{at->use_path, at->point};
+    }
+    out.nets.push_back(std::move(net));
+  }
+  return out;
 }
 
 }  // namespace
