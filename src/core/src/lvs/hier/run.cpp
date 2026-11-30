@@ -368,10 +368,29 @@ bool PairRun::run(std::optional<Comparison>& top_comparison, int& top_unique) {
   return true;
 }
 
+/// The name of the netlist file that `cell` of `db` was read from (the cell
+/// name when no file record has its number).
+std::string file_name(const NetlistDb& db, CellId cell) {
+  for (const auto& file : db.files) {
+    if (file.number == db.cells[cell].file) {
+      return file.name;
+    }
+  }
+  return db.cells[cell].name;
+}
+
 /// `verify only` on the top pair after `Final result: `. A console-only
 /// first line (the symmetry verdict with netgen-compat ON, Q-LVS-20) leaves
 /// the log ending with `Final result: `.
-void write_verdict(RunState& state, Comparison& top, const std::string& title) {
+void write_verdict(RunState& state, Comparison& top, const std::string& title, CellId top2) {
+  if (!top.initialized() && state.options.netgen_compat) {
+    // A top pair with no devices or nets: netgen names the current cell,
+    // which after the reads is circuit 2's netlist file (NG-PROP-10,
+    // NG-SET-08, NG-PIN-04). Compat OFF names the cell (lvs/cmp's text).
+    state.text(title + "Verify:  cell " + file_name(state.db2, top2) + " has no elements and/or nodes.  Not checked.\n",
+               false);
+    return;
+  }
   const auto verify = top.verify(VerifyOption::only, false);
   if (verify.lines.empty() || verify.lines.front().console_only) {
     state.text(title, false);
@@ -384,7 +403,7 @@ void write_verdict(RunState& state, Comparison& top, const std::string& title) {
 }
 
 /// "Final result" and the classification of "Result classification".
-void final_result(RunState& state, Comparison& top, int top_unique) {
+void final_result(RunState& state, Comparison& top, int top_unique, CellId top2) {
   LvsResult& result = state.result;
   result.final_output = result.output.size();
   const std::string title = "\nFinal result: ";
@@ -394,7 +413,7 @@ void final_result(RunState& state, Comparison& top, int top_unique) {
     text += result.top_pin_mismatch ? "Top level cell failed pin matching.\n" : "";
     state.text(text, false);
   } else {
-    write_verdict(state, top, title);
+    write_verdict(state, top, title, top2);
   }
   const auto list = [&state](const std::string& heading, const std::vector<std::string>& names) {
     std::string body = "\n" + heading + "\n ";
@@ -471,7 +490,7 @@ bool run_pairs(RunState& state, const std::vector<std::pair<CellId, CellId>>& qu
       return false;
     }
   }
-  final_result(state, *top, top_unique);
+  final_result(state, *top, top_unique, queue.back().second);
   return true;
 }
 
