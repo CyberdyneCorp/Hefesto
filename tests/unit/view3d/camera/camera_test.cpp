@@ -168,6 +168,27 @@ TEST_CASE("the aspect correction is Magic's in a wide window", "[cap:view-3d][re
   CHECK(all_finite(view3d::matrix(v, 300, -1, {})));
 }
 
+TEST_CASE("Tall window", "[cap:view-3d][req:Viewing transform and shading]") {
+  // Q-MISC-74: a 500 x 800 window takes A = diag(1, W / H, 1), so the
+  // default view of a 100 x 100 cell fills about 91% of the width and 57%
+  // of the height, centred, with equal units in x and y.
+  const view3d::ViewState identity;
+  const auto a = view3d::matrix(identity, 500, 800, {});
+  CHECK(a[0] == 1.0F);
+  CHECK(a[5] == 500.0F / 800.0F);
+  CHECK(a[10] == 1.0F);
+
+  const auto v = view3d::default_view(Rect{0, 0, 100, 100}, view3d::Mode::layout_layer, 1.0F);
+  const auto m = view3d::matrix(v, 500, 800, {});
+  const auto ll = project(m, {0.0F, 0.0F, 0.0F}, 500, 800);
+  const auto ur = project(m, {100.0F, 100.0F, 0.0F}, 500, 800);
+  CHECK_THAT(static_cast<double>((ur.x - ll.x) / 500.0F), WithinRel(1.0 / 1.1, 1e-4));
+  CHECK_THAT(static_cast<double>((ur.y - ll.y) / 800.0F), WithinRel(0.625 / 1.1, 1e-4));
+  CHECK_THAT(static_cast<double>(ur.x - ll.x), WithinRel(static_cast<double>(ur.y - ll.y), 1e-5));
+  CHECK_THAT(static_cast<double>((ll.x + ur.x) * 0.5F), WithinAbs(250.0, 1e-2));
+  CHECK_THAT(static_cast<double>((ll.y + ur.y) * 0.5F), WithinAbs(400.0, 1e-2));
+}
+
 TEST_CASE("the matrix applies S, the rotations and T in Magic's order",
           "[cap:view-3d][req:Viewing transform and shading]") {
   view3d::ViewState v;
