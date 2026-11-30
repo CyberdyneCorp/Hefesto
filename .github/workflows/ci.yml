@@ -679,6 +679,16 @@ jobs:
           python3 scripts/fetch_pdk.py sky130 gf180mcu ihp sky130-gds-sc gf180mcu-gds-sc ihp-gds-sc \
             "${lef_sets[@]}" --cli "build/${{ matrix.preset }}/src/cli/hefesto-cli"
 
+      # m10-plot-route task 5.3: the AtomicFile full-file-system test (tests/unit/plot/io/atomic_file_test.cpp)
+      # fills the small tmpfs named by HEFESTO_FULL_TMPFS; mounting needs root, so the job does it. Linux only.
+      - name: Mount a small tmpfs for the full-file-system plot test
+        if: runner.os == 'Linux'
+        run: |
+          sudo mkdir -p /mnt/hefull
+          sudo mount -t tmpfs -o size=256k tmpfs /mnt/hefull
+          sudo chmod 777 /mnt/hefull
+          echo "HEFESTO_FULL_TMPFS=/mnt/hefull" >> "$GITHUB_ENV"
+
       # The standard-cell corpus cases (label golden-slow, m3-drc design D14) run in the golden replay below;
       # the GDS library round trips (label golden-gds-rt, m5 design D19) run in perf.yml.
       - name: Test
