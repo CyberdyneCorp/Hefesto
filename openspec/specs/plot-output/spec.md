@@ -287,7 +287,7 @@ Compatibility: exact
 
 Compatibility: behavioral
 
-(Magic ref: graphics/grTCairo1.c:354-404, plot/plotCmd.c:270-287) (See Q-MISC-52, Q-MISC-53, Q-MISC-55.)
+(Magic ref: graphics/grTCairo1.c:354-404, plot/plotCmd.c:270-287) (See Q-MISC-52, Q-MISC-53, Q-MISC-55, Q-MISC-113, Q-MISC-120.)
 
 #### Scenario: Extension appended
 - **WHEN** the user runs `plot svg view`
@@ -315,7 +315,12 @@ Compatibility: behavioral
 #### Scenario: SVG without display styles
 - **GIVEN** a session with no display styles loaded (a headless session whose display class found no style files)
 - **WHEN** the user runs `plot svg v`
-- **THEN** the technology's styletype is read for Magic's null display (`<styletype>.7bit.dstyle` and its color map, from `.` and the system library path, as `plot pnm` reads them) and the window is drawn with it; when those files are not found either, `DISPLAY-EXPORT-004` is reported and no file is written
+- **THEN** the technology's styletype is read for Magic's null display (`<styletype>.7bit.dstyle` and its color map, from `.` and the system library path, as `plot pnm` reads them) and the window is drawn with it; when those files are not found either, the bundled `mos.7bit.dstyle` and `mos.7bit.std.cmap` are used for the `mos` style type, as `plot pnm` uses them (proposed Q-MISC-120), and for another style type `DISPLAY-EXPORT-004` is reported and no file is written
+
+#### Scenario: SVG with no display style files at all
+- **GIVEN** a session with no display styles loaded, a technology of style type `mos`, and no `mos.7bit.*` file in `.`, the technology's directory or the library path (the iPadOS app, or a headless session without a Magic installation)
+- **WHEN** the user runs `plot svg v`, with `magic-compat` ON or OFF
+- **THEN** `v.svg` is written with the window drawn in the styles of the bundled `mos.7bit.dstyle` and `mos.7bit.std.cmap`, the same document as a session that loaded those two files as its display styles (proposed Q-MISC-120)
 
 #### Scenario: SVG file that cannot be created
 - **WHEN** the user runs `plot svg missing/v` and the directory `missing` does not exist
@@ -340,7 +345,7 @@ Magic locates `magicps.pro` and display-style and colour-map files on its system
 - **`default` and `draw <type>`** blend the colours of the display styles that draw each type. Magic takes them from the display style table and colour map its display loaded (`GrStyleTable`), so a Magic session with a graphics display can give other PNM colours than a headless one. Hefesto computes them when the technology is loaded, from the `7bit` display class of the technology's style type, the class Magic's null display uses (`mos.7bit.dstyle` and `mos.7bit.std.cmap` for the `mos` style type), whatever display the session has (Q-MISC-57, resolution: (a)): the two files are searched in the current directory, then in the technology file's directory, then among Hefesto's bundled resources. Magic's null display (`-dnull`) has no bit planes, so every display style it loads has write mask 0 and a headless Magic paints none of these types: its PNM image is the background only, the size of the paint box (every PNM golden capture). Hefesto follows Q-MISC-108 (resolution: compat): in a headless session (no display styles, as Magic's `-dnull`) with `magic-compat` ON, the write masks these types take from display styles are 0 and only masks from a `dstyle` file (`draw <type> <style>` after `dstyle`, and `map` of such types) paint, so the image is Magic's background-only one; with `magic-compat` OFF, and in a session with a display, the `7bit` write masks paint the blended colours.
 - **`color` and `dstyle` lines** load a plot-only colour map and style table (default names `<style type>.7bit.mraster.cmap` and `<style type>.7bit.mraster_dstyle`), used by `draw <type> <style>` and discarded at the end of the section. They SHALL search the current directory, then the technology file's directory, then the bundled resources. Magic searches the current directory, then its system library path (`SysLibPath`), which Hefesto does not have; the technology's directory takes its place. A `color` or `dstyle` file larger than 1 MiB is a format error (`Format error in colormap file`, `Format error in display style file`) and is not read past that size, in both `magic-compat` settings (Q-MISC-56); Magic reads any size, but uses at most 128 colours and one line per display style.
 
-Hefesto SHALL bundle, unmodified and with Magic's notice, `mos.7bit.mraster.cmap` and `mos.7bit.mraster_dstyle` (for `color` and `dstyle` lines without a file name) and `mos.7bit.dstyle` and `mos.7bit.std.cmap` (for the `default` colours when no display style set is loaded), unless Hefesto's display assets already carry the last two. Hefesto SHALL NOT start a process to print a plot on any platform.
+Hefesto SHALL bundle, unmodified and with Magic's notice, `mos.7bit.mraster.cmap` and `mos.7bit.mraster_dstyle` (for `color` and `dstyle` lines without a file name) and `mos.7bit.dstyle` and `mos.7bit.std.cmap` (for the `default` colours, and the styles `plot svg` draws with, when no display style set is loaded or found). The last two are display assets (`assets/display/`, the bundled `7bit` display style set of the `mos` style type); a `color` or `dstyle` line that names one of them finds it as the plot's own bundled files. Hefesto SHALL NOT start a process to print a plot on any platform.
 
 Compatibility: informative
 

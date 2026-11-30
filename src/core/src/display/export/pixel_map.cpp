@@ -128,6 +128,14 @@ std::int64_t PixelMap::y(db::Coord y) const noexcept {
   return to_pixel(origin_y_, std::int64_t{y} - surface_y0_, scale_);
 }
 
+std::int64_t PixelMap::x8(std::int64_t x) const noexcept {
+  return saturate(floor_div(8 * Wide{origin_x_} + (Wide{x} - 8 * Wide{surface_x0_}) * scale_, 8 * kSubpixel));
+}
+
+std::int64_t PixelMap::y8(std::int64_t y) const noexcept {
+  return saturate(floor_div(8 * Wide{origin_y_} + (Wide{y} - 8 * Wide{surface_y0_}) * scale_, 8 * kSubpixel));
+}
+
 std::int64_t PixelMap::x16(double x) const noexcept {
   const double s = static_cast<double>(scale_);
   return to_sixteenth(((x - surface_x0_) * s + static_cast<double>(origin_x_)) / 4096.0);
@@ -218,6 +226,18 @@ std::vector<Pixel> triangle_corners(const PixelMap& map, const SceneTriangle& t)
 std::int64_t font_label_pixels(const PixelMap& map, const SceneLabel& label) noexcept {
   const Wide px = Wide{std::max(label.size, 0)} * Wide{map.scale()} / Wide{8 * kSubpixel};
   return saturate(px);
+}
+
+FontTextPlace font_text_place(const PixelMap& map, const SceneLabel& label) noexcept {
+  const std::int64_t cx = (std::int64_t{label.rect.x0} + label.rect.x1) * 4;  // centre in 1/8 units
+  const std::int64_t cy = (std::int64_t{label.rect.y0} + label.rect.y1) * 4;
+  const db::Rect& t = label.text_box;
+  FontTextPlace place;
+  place.box = PixelRect{map.x8(cx + t.x0), map.y8(cy + t.y0), map.x8(cx + t.x1), map.y8(cy + t.y1)};
+  place.pivot = Pixel{map.x8(cx), map.y8(cy)};
+  place.rotation = ((label.rotation % 360) + 360) % 360;
+  place.flip = place.rotation >= 90 && place.rotation < 270;
+  return place;
 }
 
 }  // namespace hefesto::display::export_detail

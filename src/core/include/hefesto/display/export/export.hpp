@@ -92,11 +92,20 @@ struct WindowSources {
 /// The styles of Magic's null display for `tech`'s styletype, for a session
 /// that loaded no display styles: `<styletype>.7bit.dstyle` and
 /// `<styletype>.7bit.std.cmap`, each the first found in ".", the styletype
-/// directories and `library_dirs` (no cursor glyphs are needed to draw).
-/// Empty when either is missing or does not parse.
+/// directories and `library_dirs` (no cursor glyphs are needed to draw);
+/// when either is missing or does not parse, the bundled set
+/// (bundled_7bit_style_set), as `plot pnm` falls back to it. Empty only when
+/// neither gives a set (no styletype, or a styletype other than `mos`).
 [[nodiscard]] std::optional<StyleSet> null_display_styles(platform::FileSystem& fs, const tech::Technology& tech,
                                                           const std::vector<platform::Path>& library_dirs,
                                                           bool magic_compat);
+
+/// The bundled `mos.7bit.dstyle` and `mos.7bit.std.cmap` (assets/display/,
+/// Magic's scmos files embedded at build time; Q-MISC-44), read as Magic's
+/// null display reads them and bound to `tech`'s styles section. Empty
+/// unless `tech`'s styletype is `mos`. The last fallback of the `7bit`
+/// styles of `plot pnm` and `plot svg`.
+[[nodiscard]] std::optional<StyleSet> bundled_7bit_style_set(const tech::Technology& tech, bool magic_compat);
 
 /// The scene options that show `window` as it is drawn: its visible layout
 /// area (the view mapping's surface, grown by the window's label extent),

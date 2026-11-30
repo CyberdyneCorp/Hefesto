@@ -328,6 +328,15 @@ Raised 2026-11-29 by the EXPORT workstream (tasks 8.1-8.3); the entries are in `
 | Q-MISC-113 | `plot svg` to a file that cannot be created | **compat** | ON: silent, nothing written (Magic's unchecked Cairo surface). OFF: `PLOT-CMD-004`. Branch point `run_plot_svg`. | approved 2026-11-30 (user decision, recommended option): compat |
 | Q-MISC-114 | MISC-PLOT-12 compares windows of different sizes (Magic 815 × 718, Hefesto headless 497 × 469) | **platform** | (a) Re-author the case to size Magic's window to 512 × 484 and give Hefesto's first `-d XR` window no chrome; the case stays deferred until then. | approved 2026-11-30 (user decision, recommended option): (a) |
 
+### Round 3 rows (PLOT-EXPORT)
+
+Raised 2026-11-30 by the M10 plot/route round 3 PLOT-EXPORT workstream (task 8.3 and Q-MISC-110 (a)); the entries are in `open-questions/MISC.md`. Each is implemented as recommended, in both `magic-compat` settings, pending the user's decision.
+
+| ID | Question | Kind | Recommendation | Status |
+|---|---|---|---|---|
+| Q-MISC-120 | `plot svg` with no display styles and no `7bit` style files reachable reported `DISPLAY-EXPORT-004` (Magic cannot load the technology without them; its installation always has them) | **platform** | (a) Fall back to the bundled `mos.7bit.dstyle`/`.std.cmap` as `plot pnm` does (style type `mos` only; moved to `display::bundled_7bit_style_set`, `assets/display/`); another style type still `DISPLAY-EXPORT-004`. | proposed 2026-11-30 (implemented as recommended) |
+| Q-MISC-121 | Anchor, upright turn and font name of a rotated font label's SVG `text` | **platform** | (a) Lower-left of the unrotated text box, `rotate(-r cx cy)` about the label rectangle's centre, `translate(x0+x1 y0+y1) scale(-1)` appended in [90, 270); font name first in `font-family` only when a plain identifier. Integers only. | proposed 2026-11-30 (implemented as recommended) |
+
 ### Round 2 rows (MAZE)
 
 Raised by the M10 plot/route round 2 MAZE workstream (tasks.md 10.x); entries in [open-questions/LEGACY.md](open-questions/LEGACY.md). Each is implemented as recommended: magic-compat ON copies Magic, OFF the intended behaviour; crashes and resource limits fixed in both modes. The rows raised in round 2 were approved (or confirmed) by the user on 2026-11-30 with the recommended option.

@@ -5,7 +5,8 @@
 // "Platform mechanism of plot output"; m10-plot-route design D6, Q-MISC-44):
 // the plot-only colour map and display-style file of `color` and `dstyle`
 // lines, and the display style set the `default` and `draw` colours come
-// from (the session's, else the `7bit` class, else the bundled copies).
+// from (the session's, else the `7bit` class, else the bundled copies,
+// display::bundled_7bit_style_set).
 //
 // Ported from Magic VLSI 8.3.694 plot/plotPNM.c (PlotLoadColormap,
 // PlotLoadStyles), Copyright (C) 1985, 1990 Regents of the University of
@@ -17,6 +18,7 @@
 #include <utility>
 
 #include "display/c_scan.hpp"
+#include "hefesto/display/export/export.hpp"
 #include "hefesto/display/styles.hpp"
 #include "plot/tech/reader.hpp"
 
@@ -95,34 +97,6 @@ DisplayStyles from_style_set(const display::StyleSet& set) {
     out.layout_types.push_back(set.types.types_of(out.first_layout + j));
   }
   return out;
-}
-
-/// The bundled `mos.7bit.dstyle` and `mos.7bit.std.cmap`, read as Magic's
-/// null display reads them (GrLoadStyles, GrReadCMap), bound to `tech`'s
-/// styles section.
-std::optional<display::StyleSet> bundled_style_set(const tech::Technology& tech) {
-  const auto cmap_text = bundled_file("mos.7bit.std.cmap");
-  const auto dstyle_text = bundled_file("mos.7bit.dstyle");
-  if (!cmap_text || !dstyle_text) {
-    return std::nullopt;
-  }
-  const bool compat = tech.data().magic_compat;
-  diag::NullSink quiet;
-  auto map = display::parse_color_map(*cmap_text, "mos.7bit.std.cmap", compat);
-  if (!map) {
-    return std::nullopt;
-  }
-  display::StyleSet set;
-  set.display_class = display::DisplayClass::bit7;
-  set.colors = std::move(map).value();
-  auto table = display::parse_dstyle(*dstyle_text, "mos.7bit.dstyle", set.colors, compat, quiet,
-                                     display::display_plane_mask(display::DisplayClass::bit7), 5);
-  if (!table) {
-    return std::nullopt;
-  }
-  set.table = std::move(table).value();
-  set.types = display::resolve_type_styles(tech, set.table, quiet);
-  return set;
 }
 
 }  // namespace
@@ -224,10 +198,8 @@ DisplayStyles display_styles_for(const tech::Technology& tech, const StyleSource
       return from_style_set(loaded.value());
     }
   }
-  if (family == "mos") {
-    if (const auto bundled = bundled_style_set(tech)) {
-      return from_style_set(*bundled);
-    }
+  if (const auto bundled = display::bundled_7bit_style_set(tech, tech.data().magic_compat)) {
+    return from_style_set(*bundled);  // style type `mos` only
   }
   return DisplayStyles{};
 }

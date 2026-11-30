@@ -11,9 +11,13 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <memory>
 #include <string>
+#include <string_view>
+#include <utility>
 
 #include "../../plot/cmd/plot_fixture.hpp"
+#include "hefesto/display/export/export.hpp"
 #include "hefesto/display/styles.hpp"
 
 namespace fs = std::filesystem;
@@ -43,9 +47,26 @@ display::StyleSet m1_styles(const hefesto::tech::Technology& t) {
   return set;
 }
 
+/// The plot technology with style type `other` instead of `mos`.
+std::shared_ptr<const hefesto::tech::Technology> other_styletype_tech() {
+  std::string text =
+      hefesto::plot::test::read_file(std::string{HEFESTO_SOURCE_DIR} + "/tools/golden/authoring/plottest.tech");
+  const auto at = text.find("styletype mos");
+  REQUIRE(at != std::string::npos);
+  text.replace(at, std::string_view{"styletype mos"}.size(), "styletype other");
+  hefesto::platform::MemoryFileSystem files;
+  hefesto::diag::CollectingSink sink;
+  auto loaded = hefesto::tech::load_technology_text(text, "/t/plottest.tech", files, hefesto::tech::LoadOptions{}, sink);
+  REQUIRE(loaded.ok());
+  REQUIRE(loaded.value()->styles().style_family == "other");
+  return loaded.value();
+}
+
 /// Cell `top` (m1 on (0,0)-(10,10)) in a 512 x 484 host-managed window, with display styles.
 struct Svg : Session {
-  explicit Svg(bool compat) {
+  explicit Svg(bool compat, std::shared_ptr<const hefesto::tech::Technology> technology =
+                                hefesto::plot::test::plot_tech())
+      : Session(std::move(technology)) {
     this->compat(compat);
     editor.styles = m1_styles(*editor.technology);
     cell_in_window("top");
@@ -111,9 +132,9 @@ TEST_CASE("SVG extension with a dot in the directory", kTag) {
 
 TEST_CASE("Failed SVG export leaves no file", kTag) {
   for (const bool compat : {true, false}) {
-    Svg s(compat);
+    Svg s(compat, other_styletype_tech());
     std::ofstream(s.dir / "v.svg") << "old";
-    s.editor.styles.reset();  // no display styles: the export fails
+    s.editor.styles.reset();  // no display styles, none bundled for `other`: the export fails
     const auto r = s.run("plot svg " + s.path("v"));
     REQUIRE_FALSE(r.ok());
     CHECK(r.diagnostics.back().code == "DISPLAY-EXPORT-004");
@@ -124,17 +145,14 @@ TEST_CASE("Failed SVG export leaves no file", kTag) {
 
 TEST_CASE("SVG without display styles", kTag) {
   // No session styles: the null display's 7bit styles are read where the
-  // startup looked, as plot pnm reads them; none found is DISPLAY-EXPORT-004.
+  // startup looked, as plot pnm reads them.
   for (const bool compat : {true, false}) {
     Svg s(compat);
     s.editor.styles.reset();
-    const auto missing = s.run("plot svg " + s.path("none"));
-    REQUIRE_FALSE(missing.ok());
-    CHECK(missing.diagnostics.back().code == "DISPLAY-EXPORT-004");
-    CHECK_FALSE(fs::exists(s.dir / "none.svg"));
     s.editor.style_dirs = {"/sys"};
     for (const std::string name : {"mos.7bit.dstyle", "mos.7bit.std.cmap"}) {
-      const std::string text = hefesto::plot::test::read_file(std::string{HEFESTO_SOURCE_DIR} + "/assets/plot/" + name);
+      const std::string text =
+          hefesto::plot::test::read_file(std::string{HEFESTO_SOURCE_DIR} + "/assets/display/" + name);
       REQUIRE_FALSE(text.empty());
       REQUIRE(s.services.files().write_atomic("/sys/" + name, text).ok());
     }
@@ -142,6 +160,42 @@ TEST_CASE("SVG without display styles", kTag) {
     const std::string svg = s.file("v.svg");
     save_for_check(compat ? "plot_svg_7bit_on" : "plot_svg_7bit_off", svg);
     CHECK(contains(svg, "<path fill="));
+  }
+}
+
+TEST_CASE("SVG without display styles or style files uses the bundled 7bit styles", kTag) {
+  // Regression (task 8.3, proposed Q-MISC-120): with no session styles and
+  // no mos.7bit.* file reachable, plot svg failed with DISPLAY-EXPORT-004
+  // while plot pnm drew with the bundled copies; both now use them.
+  for (const bool compat : {true, false}) {
+    Svg s(compat);
+    s.editor.styles.reset();
+    REQUIRE(s.editor.style_dirs.empty());
+    s.ok("plot svg " + s.path("bundled"));
+    const std::string svg = s.file("bundled.svg");
+    save_for_check(compat ? "plot_svg_bundled_on" : "plot_svg_bundled_off", svg);
+    CHECK(contains(svg, R"(width="512" height="484" viewBox="0 0 512 484")"));
+    CHECK(contains(svg, "<path fill="));  // m1 drawn in its bundled 7bit style
+    CHECK(s.entries() == 1);
+    // The same document as a session that loaded the bundled set itself.
+    Svg t(compat);
+    t.editor.styles = display::bundled_7bit_style_set(*t.editor.technology, compat);
+    REQUIRE(t.editor.styles.has_value());
+    t.ok("plot svg " + t.path("bundled"));
+    CHECK(t.file("bundled.svg") == svg);
+  }
+}
+
+TEST_CASE("SVG without display styles for a styletype with no bundled set", kTag) {
+  // Only the `mos` style type is bundled: another one with no file found
+  // has no styles, DISPLAY-EXPORT-004, nothing written.
+  for (const bool compat : {true, false}) {
+    Svg s(compat, other_styletype_tech());
+    s.editor.styles.reset();
+    const auto missing = s.run("plot svg " + s.path("none"));
+    REQUIRE_FALSE(missing.ok());
+    CHECK(missing.diagnostics.back().code == "DISPLAY-EXPORT-004");
+    CHECK_FALSE(fs::exists(s.dir / "none.svg"));
   }
 }
 
