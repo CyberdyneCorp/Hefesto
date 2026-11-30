@@ -445,8 +445,9 @@ TEST_CASE("xschem subcommands of M9 and the editor fail as the table says", kXsc
   SchemSession s;
   open_two_instances(s);
   CHECK(s.tcl("xschem raw loaded").value.to_string() == "-1");
-  CHECK(caught(s, "xschem raw values x").find("not implemented yet") != std::string::npos);
-  CHECK(caught(s, "xschem simulate").find("not implemented yet") != std::string::npos);
+  // M9 R5: the raw queries run (no results loaded); annotate_op waits for 16.2.
+  CHECK(caught(s, "xschem raw values x") == "1 {xschem raw: no simulation results loaded}");
+  CHECK(caught(s, "xschem annotate_op").find("not implemented yet") != std::string::npos);
   CHECK(caught(s, "xschem place_symbol res.sym") == "1 {xschem command 'place_symbol' needs the editor}");
   CHECK(caught(s, "xschem logic_set 1") == "0 {}");
   CHECK(caught(s, "xschem update_all_sym_bboxes") == "0 {}");

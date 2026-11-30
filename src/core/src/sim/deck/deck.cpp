@@ -21,6 +21,7 @@
 #include "hefesto/sim/deck/spice_text.hpp"
 #include "hefesto/sim/not_implemented.hpp"
 #include "sim/deck/deck_text.hpp"
+#include "sim/deck/schematic_source.hpp"
 
 namespace hefesto::sim {
 
@@ -311,8 +312,11 @@ diag::Outcome<ModelDescriptor> ModelDescriptor::load(std::string_view /*pdk*/) {
 
 diag::Outcome<PreparedDeck> prepare(const Testbench& testbench, const DeckContext& context) {
   using Kind = CircuitSource::Kind;
-  if (testbench.dut.kind == Kind::layout || testbench.dut.kind == Kind::schematic) {
-    return not_implemented("sim::prepare (layout and schematic sources)");
+  if (testbench.dut.kind == Kind::layout) {
+    return not_implemented("sim::prepare (layout source)");
+  }
+  if (testbench.dut.kind == Kind::schematic) {
+    return prepare_schematic(testbench, context);  // M9 R5 (SCHEMSIM, task 16.1)
   }
   if (context.files == nullptr) {
     return diag::make("SIM-DECK-013", "deck preparation needs a file system");

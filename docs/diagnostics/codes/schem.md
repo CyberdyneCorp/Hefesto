@@ -373,7 +373,7 @@ values and errors in scripts").
 
 Codes of the schematic circuit source and deck building, M8 part
 (`src/core/src/schem/sim/`; capability schematic-simulation-integration;
-design D13). Owner: SIMINT.
+design D13). Owner: SIMINT; SCHEMSIM since M9 (m9-lvs-simulation D17).
 
 - `SCHEM-SIM-001` (error): `Control command '<cmd>' is not allowed in
   simulation decks` ("Control block translation"): a `.control` command of a
@@ -389,11 +389,22 @@ design D13). Owner: SIMINT.
 - `SCHEM-SIM-003` (warning): `Launcher command skipped: <message>; the
   launcher went on` ("Simulation launchers"): a confirmed launcher's `xschem`
   command is not supported (`xschem command '<cmd>' is not supported`), or
-  `simulate`, `xschem raw_read` or `xschem annotate_op` needs simulation
-  results (`not implemented yet: ...`, until M9).
+  `xschem annotate_op` needs results not available yet (`not implemented
+  yet: ...`, until task 16.2). Since M9 R5 `simulate`, `xschem simulate` and
+  `xschem raw_read` run and are no longer skipped.
 - `SCHEM-SIM-004` (error): `Simulation deck not built: <first netlist
   error>` ("Schematic circuit source"): the testbench failed to netlist
   (for example a short, SCHEM-NET-001).
+- `SCHEM-SIM-005` (error, M9 R5): `schematic simulate: job <id> <state>[:
+  <reason>]` (schematic-command row `simulate`): the job of `schematic
+  simulate -wait` (or `xschem simulate`) ended `failed` or `cancelled`; its
+  results are stored as far as it got.
+- `SCHEM-SIM-006` (error, M9 R5): `xschem raw_read: ...` or `xschem raw:
+  ...` (schematic-command rows `xschem raw_read`, `xschem raw`): the raw file
+  cannot be read or parsed, is larger than the raw import limit (4 GiB), or
+  holds no plot of the type asked for (the results loaded before are kept);
+  or a query names a vector, point or dataset that the loaded results do not
+  hold, or nothing is loaded.
 
 ## Table
 
@@ -474,8 +485,10 @@ fails when the two disagree.
 | `SCHEM-NET-022` | warning | Included subcircuit pin order: the `spice_sym_def` file of an instance cannot be opened or is larger than 268435456 bytes, it holds no `.subckt` line for the cell, or its ports do not all name pins of the symbol; `@pinlist` uses the symbol's pin order. |
 | `SCHEM-SIM-001` | error | A `.control` line of a schematic-source deck names a command that is not allowed in simulation decks (`shell`, `cd`, `load`, `source`, `codemodel`, `osdi`, `pre_osdi`, or one named only at run time). |
 | `SCHEM-SIM-002` | warning | A `.include` or `.lib` path of a schematic-source deck names no file in the netlist folder, the schematic's folder or the PDK store; it is kept as written. |
-| `SCHEM-SIM-003` | warning | A launcher's `xschem` command (or `simulate`) is not supported or not available until M9; it was skipped and the rest of the launcher ran. |
+| `SCHEM-SIM-003` | warning | A launcher's `xschem` command is not supported, or needs results not available yet (`xschem annotate_op`, task 16.2); it was skipped and the rest of the launcher ran. |
 | `SCHEM-SIM-004` | error | The testbench of a schematic circuit source could not be netlisted, so no simulation deck was built. |
+| `SCHEM-SIM-005` | error | The simulation job of `schematic simulate -wait` (or `xschem simulate`) did not complete. |
+| `SCHEM-SIM-006` | error | `xschem raw_read` could not load results, or an `xschem raw` query names no loaded vector, point or dataset (or nothing is loaded). |
 | `SCHEM-SYM-001` | warning | Pins of a symbol share a `sim_pinnumber`; they keep their file order (Q-SCHEM-5). |
 | `SCHEM-SYM-002` | warning | A displayed-text token is undefined while an identifier prefix of it is defined: a token ends only before a blank, `@` or `%` (Q-SCHEM-26). |
 | `SCHEM-TCL-001` | error | A procedure provided to `tcleval` values (`abs_sym_path`, `write_data`, ...) was called with the wrong arguments or refused. |

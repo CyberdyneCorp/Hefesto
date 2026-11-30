@@ -8,4 +8,5 @@
 target_sources(hefesto_core PRIVATE
   ${CMAKE_CURRENT_LIST_DIR}/deck.cpp
   ${CMAKE_CURRENT_LIST_DIR}/spice_text.cpp
-  ${CMAKE_CURRENT_LIST_DIR}/deck_text.cpp)
+  ${CMAKE_CURRENT_LIST_DIR}/deck_text.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/schematic_source.cpp)

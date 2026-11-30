@@ -59,17 +59,18 @@ TEST_CASE("an unsupported xschem command is reported and the launcher goes on", 
   CHECK(l.asked == 1);
 }
 
-// `sim` calls answer CORE-NOTIMPL until M9: the launcher of IHP's "OP
-// annotate" (`xschem annotate_op`), `xschem raw_read` and `simulate` are
-// skipped with their message, the rest runs.
+// The calls that need results not available yet answer CORE-NOTIMPL: the
+// launcher of IHP's "OP annotate" (`xschem annotate_op`, task 16.2) is
+// skipped with its message, the rest runs. Since M9 R5 `simulate` and
+// `xschem raw_read` run (simulate_test.cpp).
 TEST_CASE("simulation commands are skipped until M9", LAUNCHERS) {
   Launcher l;
   l.s.folder().write("w/tb.sch", "v {xschem version=3.4.8RC file_version=1.3}\nG {}\nK {}\nV {}\nS {}\nE {}\n");
   REQUIRE(l.s.schematic({"open", l.s.folder().str("w/tb.sch")}).ok());
-  const auto result = l.run("xschem raw_read dc.raw dc; xschem annotate_op; simulate; set ::after 2");
+  const auto result = l.run("xschem annotate_op; set ::after 2");
   INFO(SchemSession::message(result));
   REQUIRE(result.ok());
-  CHECK(count_code(result, "SCHEM-SIM-003") == 3);
+  CHECK(count_code(result, "SCHEM-SIM-003") == 1);
   for (const auto& d : result.diagnostics) {
     if (d.code == "SCHEM-SIM-003") CHECK(d.text.find("not implemented yet") != std::string::npos);
   }
