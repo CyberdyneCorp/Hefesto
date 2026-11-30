@@ -48,7 +48,8 @@ TEST_CASE("Run-set points carry the layout DUT of their testbench", kTags) {
   c.ok({"sweep", "add", "temp", "list", "0", "1"});
   (void)c.sim({"runset", "run", "-wait"});  // both points fail
   const std::string set = c.ok({"runset", "list"});
-  const std::string first = set + "-p0";
+  REQUIRE(c.editor.sim.run_sets.size() == 1);
+  const std::string first = c.editor.sim.run_sets.front().records.front().job;
   REQUIRE(c.editor.sim.jobs.record(first) != nullptr);
   CHECK(c.editor.sim.jobs.record(first)->job.dut.empty());  // a netlist source
 
