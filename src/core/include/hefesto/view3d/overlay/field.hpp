@@ -23,7 +23,16 @@
 // hard step at r_warn and at 1.0 where they fall inside the range
 // (Legend::positions), so the legend at any value is ratio_color of it.
 //
-// Owner: OVERLAY (round 7).
+// Round 8 (task 15.4 binding): current density is colored by |value| over
+// the range of |value| (a current has a direction; the value and its label
+// keep the sign, as the coupling markers); a sample whose value is NaN has
+// no value (kNoDataColor, never computed); FieldSet carries the time point
+// and the counts of items without a value or a position, which the scene
+// and legend notices report. The bindings are SimFieldSource
+// (sim_field.hpp, M9 edge currents) and DatasetFieldSource
+// (reliability_source.hpp, reliability-visualization datasets).
+//
+// Owner: OVERLAY (round 7, round 8).
 
 #pragma once
 
@@ -74,6 +83,15 @@ struct FieldSet {
   std::string qualifier;  // "estimated", "approximate" or empty
   double warn_ratio = 0.8;  // em.ratio's r_warn (reliability-em-check default 0.8)
   std::vector<FieldSample> samples;
+  /// The time point of a transient result in seconds (nullopt: an operating
+  /// point or a dataset without time); shown in the legend notice.
+  std::optional<double> time;
+  /// Items of the source without a value (drawn as NaN samples in
+  /// kNoDataColor) and without a position (not drawn), for the notice.
+  std::size_t no_value = 0;
+  std::size_t no_position = 0;
+  /// The source cut its input at a cap (the excess was not read).
+  bool truncated = false;
 };
 
 /// What M9 implements to offer its results to the 3D view.

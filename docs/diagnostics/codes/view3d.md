@@ -233,6 +233,16 @@ truncated and carries a notice the screen shows.
 - `VIEW3D-OVERLAY-004` (native warning): `<cell>.res.ext: <n> malformed
   records skipped.` An `rnode`, `resist` or `scale` record with missing or
   non-numeric (or non-finite) fields is skipped; the others are drawn.
+- `VIEW3D-OVERLAY-005` (native warning): `No <quantity> data for the
+  overlay from <source> (<reason>); the 3D view keeps drawing.` Returned by
+  a field source's `load` (task 15.4, round 8): `SimFieldSource` when M9's
+  edge-current feed fails (`<source>` is `run <id>`, the reason carries the
+  feed's code and text, e.g. `CORE-NOTIMPL-009: not implemented yet:
+  sim::OverlayFeed::currents` while the feed is a stub), when no result is
+  loaded, or for a quantity other than current density;
+  `DatasetFieldSource` when no reliability dataset of the quantity was
+  handed over. The current-density, IR-drop or EM overlay is empty; the
+  rest of the 3D view is unchanged.
 
 ## Table
 
@@ -266,6 +276,7 @@ fails when the two disagree.
 | `VIEW3D-OVERLAY-002` | warning | The resistance-network overlay has no data: the cell's `.res.ext` file cannot be read (names the file and the reason); the overlay is empty. |
 | `VIEW3D-OVERLAY-003` | warning | An overlay input cap was reached (`.ext` nodes or couplings past the E3 limit of 2^22 values); the excess is dropped and the overlay is incomplete. |
 | `VIEW3D-OVERLAY-004` | warning | Malformed `.res.ext` records (rnode, resist or scale with missing or non-numeric fields) were skipped (gives the count). |
+| `VIEW3D-OVERLAY-005` | warning | A field overlay has no data: the simulation result's edge-current feed failed, or no dataset of the quantity was handed over (names the run and the reason); the 3D view keeps drawing. |
 | `VIEW3D-SECTION-001` | error | The cross-section's cut line is not axis-aligned or has zero length; the section is empty. |
 | `VIEW3D-SECTION-002` | warning | Layers crossed by the cut line have no physical height in layout-layer mode (no extract style, or no µm per internal unit); they are left out of the cross-section (names the layers). |
 | `VIEW3D-STACK-001` | warning | Mask layers of the output style have no `render` height, so they have no physical height and are left out of µm-based output (names the layers; Q-MISC-72). |

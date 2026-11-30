@@ -107,30 +107,6 @@ diag::Diagnostic no_res_data(std::string_view cell, const std::string& reason) {
                                                    "); run `extresist` on the cell first.");
 }
 
-/// Where an endpoint is drawn: its location and layer type.
-struct Endpoint {
-  db::Point location;
-  std::optional<tech::TileType> type;
-};
-
-std::unordered_map<std::string, Endpoint> endpoints(const editor::EditorState& editor,
-                                                    const ResistanceNetwork& network,
-                                                    const CapacitanceData* ext_nodes) {
-  const auto type_of = [&](const std::string& layer) {
-    return editor.technology ? layer_type(*editor.technology, layer) : std::nullopt;
-  };
-  std::unordered_map<std::string, Endpoint> out;
-  for (const ResNode& n : network.nodes) {
-    out.insert_or_assign(n.name, Endpoint{n.location, type_of(n.layer)});
-  }
-  if (ext_nodes != nullptr) {
-    for (const CapNode& n : ext_nodes->nodes) {
-      out.try_emplace(n.name, Endpoint{n.location, type_of(n.layer)});
-    }
-  }
-  return out;
-}
-
 }  // namespace
 
 ResistanceNetwork parse_resistance(std::span<const extflat::OverlayRecord> records, std::size_t max_records) {
@@ -193,7 +169,7 @@ OverlayScene resistance_scene(const MeshModel& mesh, const editor::EditorState& 
   fit_range(ds);
   const ColorMap map = heat_map();
   const NetGeometry geometry(mesh, editor, window, options);
-  const auto where = endpoints(editor, network, ext_nodes);
+  const auto where = detail::network_endpoints(editor.technology.get(), network, ext_nodes);
   std::size_t unplaced = 0;
   for (std::size_t v = 0; v < ds.values.size(); ++v) {
     const ResEdge& e = network.edges[v];
