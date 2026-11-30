@@ -16,6 +16,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
+#include <limits>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -323,6 +324,21 @@ TEST_CASE("line ends swap through a float with magic-compat on", "[cap:plot-outp
   int b2 = 16777217;
   ps::swap_line_ends(a1, b1, a2, b2, true);
   CHECK(b1 == 16777216);  // rounded to the float grid, as Magic's `float tmp`
+}
+
+TEST_CASE("line ends near the int limit swap without overflow with magic-compat on",
+          "[cap:plot-output][req:PostScript paint output]") {
+  // 2^31 - 12 rounds to the float 2^31, past INT_MAX: converting it back
+  // was undefined (UBSan float-cast-overflow); it now saturates.
+  int x1 = 2147483636;
+  int y1 = 0;
+  int x2 = 0;
+  int y2 = 2147483636;
+  ps::swap_line_ends(x1, y1, x2, y2, true);
+  CHECK(y1 == std::numeric_limits<int>::max());
+  CHECK(y2 == 0);
+  CHECK(x1 == 0);
+  CHECK(x2 == 2147483636);
 }
 
 TEST_CASE("line ends swap exactly with magic-compat off", "[cap:plot-output][req:Plot behaviour with magic-compat off]") {

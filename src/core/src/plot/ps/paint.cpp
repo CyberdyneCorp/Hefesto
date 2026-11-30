@@ -326,10 +326,10 @@ void swap_line_ends(int& x1, int& y1, int& x2, int& y2, bool magic_compat) {
     // coordinates beyond 2^24 to the float grid.
     float tmp = static_cast<float>(y2);
     y2 = y1;
-    y1 = static_cast<int>(tmp);
+    y1 = trunc_float(tmp);
     tmp = static_cast<float>(x2);
     x2 = x1;
-    x1 = static_cast<int>(tmp);
+    x1 = trunc_float(tmp);
     return;
   }
   std::swap(x1, x2);

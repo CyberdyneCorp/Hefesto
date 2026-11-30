@@ -33,16 +33,6 @@ constexpr double kCharHeight = 1.4;        // CHARHEIGHT
 constexpr std::size_t kIdNameSize = 100;   // plotPSCell's idName[100]
 constexpr char kLockChar = '*';            // CULOCKCHAR
 
-int trunc_float(float value) noexcept {
-  if (!(value > static_cast<float>(std::numeric_limits<int>::min()))) {
-    return value != value ? 0 : std::numeric_limits<int>::min();  // NaN gives 0
-  }
-  if (value >= static_cast<float>(std::numeric_limits<int>::max())) {
-    return std::numeric_limits<int>::max();
-  }
-  return static_cast<int>(value);
-}
-
 int trunc_double(double value) noexcept {
   return value >= static_cast<double>(std::numeric_limits<int>::max()) ? std::numeric_limits<int>::max()
                                                                        : static_cast<int>(value);
@@ -168,6 +158,16 @@ bool step_matches(std::string_view pattern, std::size_t& p, char c) {
 }
 
 }  // namespace
+
+int trunc_float(float value) noexcept {
+  if (!(value > static_cast<float>(std::numeric_limits<int>::min()))) {
+    return value != value ? 0 : std::numeric_limits<int>::min();  // NaN gives 0
+  }
+  if (value >= static_cast<float>(std::numeric_limits<int>::max())) {
+    return std::numeric_limits<int>::max();
+  }
+  return static_cast<int>(value);
+}
 
 int label_delta(int router_width) noexcept { return std::max(router_width / 8, 1); }
 

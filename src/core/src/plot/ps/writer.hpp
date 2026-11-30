@@ -85,7 +85,13 @@ void label_overhang(const LabelAnchor& anchor, std::size_t text_length, const db
 /// without a decision row: with `magic_compat` the values go through a
 /// float, as Magic's `float tmp` does (coordinates beyond 2^24 round to the
 /// float grid); without, the swap is exact.
+/// The float goes back through trunc_float, so ends past the int range
+/// saturate instead of overflowing.
 void swap_line_ends(int& x1, int& y1, int& x2, int& y2, bool magic_compat);
+
+/// C's float-to-int truncation, saturated at the int range (NaN gives 0):
+/// the conversion is undefined outside it.
+[[nodiscard]] int trunc_float(float value) noexcept;
 
 /// The writer state of one plot.
 class Writer {
