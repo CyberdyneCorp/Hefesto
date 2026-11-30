@@ -295,6 +295,19 @@ In M3 (`openspec/changes/m3-drc`):
 | `drc` command and reporting (including the option help text) | `src/core/src/drc/commands/` | `commands/CmdCD.c` (`CmdDrc`, `cmdDrcOption`), `drc/DRCmain.c`, `drc/DRCtech.c`, `dbwind/DBWprocs.c`, `dbwind/DBWtools.c`, `utils/lookup.c` |
 | mask hints | `src/core/src/hints/`, the hint paths of `src/core/src/db/{property,flatten,commands_labels}.cpp` and `src/core/src/cell/mag_reader_records.cpp` | `database/DBprop.c`, `database/DBio.c`, `database/DBcellcopy.c`, `database/DBcellsrch.c`, `database/DBtiles.c`, `drc/DRCbasic.c` (exception scoping), `cif/CIFgen.c` (`CIFOP_MASKHINTS`), `cif/CIFrdcl.c` (`gds maskhints`) |
 
+In M10 (`openspec/changes/m10-plot-route`; the `plot` and `mzrouter` technology sections landed in round 0, the rest in round 2):
+
+| Area | Hefesto files | Magic sources |
+|---|---|---|
+| `plot` command, parameters and plot files | `src/core/src/plot/{cmd,params,io}/` | `plot/plotCmd.c`, `plot/plotMain.c`, `plot/plotPNM.c` (file opening), `commands/CmdSubrs.c`, `utils/strdup.c` |
+| `plot` technology section | `src/core/src/plot/tech/` | `plot/plotMain.c`, `plot/plotPS.c`, `plot/plotPNM.c` |
+| PostScript plot | `src/core/src/plot/ps/` (header, paint, boundaries, cell outlines, labels, `GrClipTriangle`) | `plot/plotPS.c`, `magic/magicps.pro`, `graphics/grClip.c`, `database/DBcellbox.c`, `utils/match.c` |
+| PNM plot | `src/core/src/plot/pnm/` (Lanczos table, strips, downsampling, antialiasing) | `plot/plotPNM.c` |
+| view export text placement | `src/core/src/display/export/` | `graphics/grText.c` |
+| `mzrouter` technology section | `src/core/src/route/tech/` | `mzrouter/mzTech.c`, `mzrouter/mzMain.c` |
+| maze router engine | `src/core/src/route/maze/` | `mzrouter/mzMain.c`, `mzrouter/mzStart.c`, `mzrouter/mzBlock.c`, `mzrouter/mzHint.c`, `mzrouter/mzEstimate.c`, `mzrouter/mzSearch.c`, `mzrouter/mzXtnd{Rght,Left,Up,Down}.c`, `mzrouter/mzWalk.c`, `mzrouter/mzSubrs.c`, `mzrouter/mzInternal.h`, `utils/heap.c`, `database/DBpaint.c`, `database/DBtiles.c`, `database/DBtreesrch.c` |
+| `iroute` dispatch, help and parameter subcommands | `src/core/src/route/iroute/` | `irouter/irCommand.c`, `irouter/irMain.c`, `mzrouter/mzTech.c`, `utils/lookup.c`, `utils/set.c`, `utils/strdup.c` |
+
 Magic's license (`LICENSE` at the pinned commit):
 
 ```text
