@@ -6,6 +6,7 @@
 #include "hefesto/shell/extract_button.hpp"
 
 #include "hefesto/editor/editor_state.hpp"
+#include "hefesto/shell/canvas_controller.hpp"
 #include "hefesto/view/window.hpp"
 
 namespace hefesto::shell {
@@ -59,6 +60,18 @@ std::optional<std::string> extract_click_line(const ExtractButtonView& view) {
 
 std::string extract_button_status(const ExtractButtonView& view) {
   return std::string{"hefesto: extract button "} + (view.enabled ? "enabled" : "disabled") + ": " + view.tooltip;
+}
+
+InterruptOutcome interrupt_running(const InterruptHooks& hooks) {
+  InterruptOutcome out;
+  if (hooks.cancel_job) out.job_cancelled = hooks.cancel_job();
+  const bool console = hooks.console_running && hooks.console_running();
+  if (console && hooks.interrupt_console) out.console_interrupted = hooks.interrupt_console();
+  return out;
+}
+
+bool ctrl_c_interrupts(int key, std::uint8_t modifiers, bool console_running, bool card_shown) noexcept {
+  return key == 'C' && modifiers == kModCtrl && (console_running || card_shown);
 }
 
 }  // namespace hefesto::shell
