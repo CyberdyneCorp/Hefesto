@@ -151,13 +151,17 @@ TEST_CASE("format keywords by unique prefix", "[cap:lvs-netlist-input][req:Forma
   CHECK(ntk.error().code == codes::kBadFormat);
 }
 
-TEST_CASE("Verilog, .sim and .ext reads are not implemented yet", "[cap:lvs-netlist-input][req:Format selection]") {
-  // tasks.md 6.3 (a later round): the formats are selected but not read.
+TEST_CASE("Verilog, .sim and .ext reads use their readers", "[cap:lvs-netlist-input][req:Format selection]") {
+  // tasks.md 6.3 (M9 R6): each format is read by its own reader.
   Reading r;
-  for (const auto format : {lvs::Format::verilog, lvs::Format::sim, lvs::Format::ext}) {
-    const auto read = lvs::read_netlist(r.db, in_memory("top.v", "module top; endmodule\n"), format, r.options);
-    REQUIRE_FALSE(read.ok());
-    CHECK(read.error().code == "CORE-NOTIMPL-009");
-  }
-  CHECK(r.db.cells.empty());
+  REQUIRE(lvs::read_netlist(r.db, in_memory("top.v", "module top(a); input a; endmodule\n"), lvs::Format::verilog,
+                            r.options)
+              .ok());
+  REQUIRE(lvs::read_netlist(r.db, in_memory("x.sim", "| units: 100\nn a b c 2 4\n"), lvs::Format::sim, r.options)
+              .ok());
+  REQUIRE(lvs::read_netlist(r.db, in_memory("x.ext", "node a 0 0 0 0 m1\n"), lvs::Format::ext, r.options).ok());
+  CHECK(r.has_cell("top", 0));
+  CHECK(r.has_cell("x.sim", 1));
+  CHECK(r.has_cell("x.ext", 2));
+  CHECK(r.db.next_file == 3);
 }

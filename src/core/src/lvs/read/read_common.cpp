@@ -7,17 +7,18 @@
 
 #include "lvs/read/read_common.hpp"
 
+#include <algorithm>
 #include <array>
 #include <charconv>
 #include <filesystem>
+#include <numeric>
 #include <optional>
 
+#include "hefesto/diag/sink.hpp"
 #include "hefesto/lvs/net/names.hpp"
 #include "hefesto/lvs/read/codes.hpp"
 
 namespace hefesto::lvs::read {
-
-namespace {
 
 std::string strip_quotes(std::string_view raw) {
   const auto is_quote = [](char c) { return c == '\'' || c == '"' || c == '`'; };
@@ -29,6 +30,8 @@ std::string strip_quotes(std::string_view raw) {
   }
   return std::string{raw};
 }
+
+namespace {
 
 bool is_high(unsigned char c) noexcept {
   return c >= 0x80;
@@ -218,6 +221,169 @@ void clear_definition(Cell& cell) {
   cell.instances.clear();
   cell.properties.clear();
   cell.flags.placeholder = false;
+}
+
+namespace {
+
+constexpr std::uint32_t kMaxReportedWarnings = 100;
+
+/// Union-find over the nets of one cell; a port's net wins as the root,
+/// then the net created first.
+struct NetUnion {
+  std::vector<NetId> parent;
+  std::vector<bool> port;
+
+  NetId find(NetId n) {
+    while (parent[n] != n) {
+      parent[n] = parent[parent[n]];
+      n = parent[n];
+    }
+    return n;
+  }
+  void join(NetId a, NetId b) {
+    a = find(a);
+    b = find(b);
+    if (a == b) {
+      return;
+    }
+    const bool b_wins = (port[b] && !port[a]) || (port[b] == port[a] && b < a);
+    if (b_wins) {
+      std::swap(a, b);
+    }
+    parent[b] = a;
+  }
+};
+
+}  // namespace
+
+void merge_nets(Cell& cell, const std::vector<std::pair<NetId, NetId>>& pairs) {
+  if (pairs.empty()) {
+    return;
+  }
+  NetUnion sets;
+  sets.parent.resize(cell.nets.size() + 1);
+  std::iota(sets.parent.begin(), sets.parent.end(), NetId{0});
+  sets.port.assign(cell.nets.size() + 1, false);
+  for (const auto& port : cell.ports) {
+    if (port.net != kNoNet && port.net <= cell.nets.size()) {
+      sets.port[port.net] = true;
+    }
+  }
+  for (const auto& [a, b] : pairs) {
+    if (a != kNoNet && b != kNoNet && a <= cell.nets.size() && b <= cell.nets.size()) {
+      sets.join(a, b);
+    }
+  }
+  const auto root = [&sets](NetId net) { return net == kNoNet ? kNoNet : sets.find(net); };
+  for (auto& port : cell.ports) {
+    port.net = root(port.net);
+  }
+  for (auto& instance : cell.instances) {
+    std::transform(instance.connections.begin(), instance.connections.end(), instance.connections.begin(), root);
+  }
+  std::vector<bool> keep(cell.nets.size(), true);
+  for (NetId n = 1; n <= cell.nets.size(); ++n) {
+    keep[n - 1] = sets.find(n) == n;
+  }
+  cell.compact_nets(keep);
+}
+
+void WarningCounter::warn(std::string_view code, std::string text, std::uint32_t line, const std::string* file) {
+  ++count_;
+  if (options_.sink == nullptr || count_ > kMaxReportedWarnings + 1) {
+    return;
+  }
+  if (count_ == kMaxReportedWarnings + 1) {
+    options_.sink->emit(error(read_codes::kTooManyWarnings, "Too many warnings. . . will not report any more.", line, file));
+    return;
+  }
+  options_.sink->emit(error(code, std::move(text), line, file));
+}
+
+void WarningCounter::note(std::string_view code, std::string text, std::uint32_t line, const std::string* file) const {
+  if (options_.sink != nullptr) {
+    options_.sink->emit(error(code, std::move(text), line, file));
+  }
+}
+
+void WarningCounter::summary() const {
+  if (count_ > 0) {
+    note(read_codes::kSummary,
+         "File " + file_ + " read with " + std::to_string(count_) + (count_ == 1 ? " warning." : " warnings."), 0);
+  }
+}
+
+diag::Diagnostic WarningCounter::error(std::string_view code, std::string text, std::uint32_t line,
+                                       const std::string* file) const {
+  return diag::make(code, std::move(text), diag::SourceLocation{file != nullptr ? *file : file_, line});
+}
+
+std::optional<std::string> ignored_call(const ReadOptions& options, std::string_view class_name,
+                                        const std::vector<NetId>& nets, bool case_insensitive) {
+  for (const auto& entry : options.ignore) {
+    if (!names_equal(entry.name, class_name, case_insensitive)) {
+      continue;
+    }
+    if (entry.kind == IgnoredClass::Kind::class_) {
+      return "Class '" + std::string{class_name} + "' instanced in input but is being ignored.";
+    }
+    const bool shorted = !nets.empty() && std::all_of(nets.begin(), nets.end(), [&](NetId n) {
+      return n != kNoNet && n == nets.front();
+    });
+    if (shorted) {
+      return "Instance of '" + std::string{class_name} + "' is shorted, ignoring.";
+    }
+  }
+  return std::nullopt;
+}
+
+diag::Status for_each_record(const ReadOptions& options, const WarningCounter& warnings, std::string_view bytes,
+                             const std::function<diag::Status(const Words&, std::uint32_t)>& record) {
+  std::uint32_t line = 0;
+  while (!bytes.empty()) {
+    ++line;
+    const auto newline = bytes.find('\n');
+    const std::string_view text = bytes.substr(0, newline);
+    bytes.remove_prefix(newline == std::string_view::npos ? bytes.size() : newline + 1);
+    if (text.size() > options.limits.logical_line) {
+      return warnings.error(read_codes::kLineLength,
+                            "line exceeds the line limit of " + std::to_string(options.limits.logical_line) +
+                                " bytes in " + warnings.file() + " line " + std::to_string(line),
+                            line);
+    }
+    Words words;
+    std::size_t at = 0;
+    while (at < text.size()) {
+      const auto start = text.find_first_not_of(" \t\r\f\v", at);
+      if (start == std::string_view::npos) {
+        break;
+      }
+      const auto stop = std::min(text.find_first_of(" \t\r\f\v", start), text.size());
+      if (stop - start > options.limits.name_length) {
+        return warnings.error(read_codes::kNameLength,
+                              "name of " + std::to_string(stop - start) + " bytes exceeds the name-length limit of " +
+                                  std::to_string(options.limits.name_length) + " bytes in " + warnings.file() +
+                                  " line " + std::to_string(line),
+                              line);
+      }
+      words.emplace_back(text.substr(start, stop - start));
+      at = stop;
+    }
+    if (words.empty()) {
+      continue;
+    }
+    if (auto status = record(words, line); !status) {
+      return status;
+    }
+  }
+  return diag::Done{};
+}
+
+CellId add_cell(NetlistDb& db, std::string name, FileNumber file, DeviceClass device_class, bool case_insensitive) {
+  Cell cell{std::move(name), file};
+  cell.device_class = device_class;
+  cell.flags.case_insensitive = case_insensitive;
+  return db.add_cell(std::move(cell));
 }
 
 }  // namespace hefesto::lvs::read

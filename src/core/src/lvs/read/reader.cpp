@@ -3,8 +3,9 @@
 //
 // read_netlist: limits, file numbers and re-reads ("Format selection"),
 // path or in-memory bytes ("In-memory netlist sources"), then the reader of
-// the format. SPICE and CDL are read by lvs/read/spice_reader; Verilog,
-// .sim and .ext fail with CORE-NOTIMPL-009 until tasks.md 6.3.
+// the format: SPICE and CDL by lvs/read/spice_reader, structural Verilog by
+// lvs/read/verilog_reader, `.sim` by lvs/read/sim_reader and legacy `.ext`
+// by lvs/read/ext_reader (tasks.md 6.3).
 //
 // Owner: LVSREAD.
 
@@ -17,9 +18,9 @@
 #include <utility>
 #include <vector>
 
-#include "hefesto/lvs/not_implemented.hpp"
 #include "hefesto/lvs/read/codes.hpp"
 #include "hefesto/platform/file_system.hpp"
+#include "lvs/read/readers.hpp"
 #include "lvs/read/spice_reader.hpp"
 
 namespace hefesto::lvs {
@@ -85,6 +86,19 @@ ReadSnapshot snapshot(const NetlistDb& db, FileNumber number) {
   return out;
 }
 
+diag::Outcome<CellId> read_format(NetlistDb& db, const ReadOptions& options, FileNumber number, Format format,
+                                  const std::string& name, std::string_view bytes) {
+  switch (format) {
+    case Format::verilog: return read::read_verilog(db, options, number, name, bytes);
+    case Format::sim: return read::read_sim(db, options, number, name, bytes);
+    case Format::ext: return read::read_ext(db, options, number, name, bytes);
+    case Format::spice:
+    case Format::cdl: break;
+  }
+  spice::SpiceReader reader{db, options, number, name};
+  return reader.read_top(bytes);
+}
+
 void roll_back(NetlistDb& db, ReadSnapshot saved) {
   for (auto& [id, cell] : saved.file_cells) {
     db.cells[id] = std::move(cell);
@@ -106,12 +120,13 @@ diag::Status validate_limits(const ReadLimits& limits) {
                   within(limits.name_length, kDefaultLimits.name_length) &&
                   within(limits.devices, kDefaultLimits.devices) &&
                   within(limits.bus_width, kDefaultLimits.bus_width) &&
+                  within(limits.elaborated_bits, kDefaultLimits.elaborated_bits) &&
                   within(limits.generate_iterations, kDefaultLimits.generate_iterations) &&
                   within(limits.nesting, kDefaultLimits.nesting);
   if (!ok) {
     return diag::make(read_codes::kBadLimit,
                       "a read limit must be at least 1 and at most twice its default (include depth 64, logical "
-                      "line 16 MiB, name length 4 KiB, devices 50 million, bus width 1048576 bits, generate iterations "
+                      "line 16 MiB, name length 4 KiB, devices 50 million, bus width 1048576 bits, elaborated bits 16777216, generate iterations "
                       "16777216, nesting 64)");
   }
   return diag::Done{};
@@ -120,9 +135,6 @@ diag::Status validate_limits(const ReadLimits& limits) {
 diag::Outcome<CellId> read_netlist(NetlistDb& db, const Source& source, Format format, const ReadOptions& options) {
   if (auto status = validate_limits(options.limits); !status) {
     return status.error();
-  }
-  if (format != Format::spice && format != Format::cdl) {
-    return not_implemented("lvs::read_netlist (Verilog, .sim and .ext input, tasks.md 6.3)");
   }
   if (options.file_number && *options.file_number < 0) {
     return diag::make(read_codes::kFileNumber, "File number must be zero or positive.");
@@ -140,8 +152,7 @@ diag::Outcome<CellId> read_netlist(NetlistDb& db, const Source& source, Format f
   const FileNumber number = options.file_number.value_or(db.next_file);
   ReadSnapshot saved = snapshot(db, number);
   db.next_file = std::max(db.next_file, number + 1);
-  spice::SpiceReader reader{db, options, number, source.name};
-  auto top = reader.read_top(bytes.value());
+  auto top = read_format(db, options, number, format, source.name, bytes.value());
   if (top) {
     db.files.push_back(LoadedFile{source.name, number, top.value()});
   } else {

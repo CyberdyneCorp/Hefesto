@@ -534,8 +534,10 @@ diag::Status SpiceReader::include(FileState& file, const Tokens& tokens) {
   }
   auto bytes = options_.files->read(path.value());
   if (!bytes) {
-    // R3-7 k (approved 2026-11-28): netgen's text; reading continues.
-    warn(file, codes::kIncludeUnreadable, "Error in SPICE file include: No file " + path.value());
+    // R3-7 k (approved 2026-11-28): netgen's text, naming the file as the
+    // line writes it (quotes stripped, not the resolved path); reading
+    // continues.
+    warn(file, codes::kIncludeUnreadable, "Error in SPICE file include: No file " + read::strip_quotes(tokens[1]));
     return diag::Done{};
   }
   const std::uint64_t byte_limit = kIncludeBytesPerLogicalLine * options_.limits.logical_line;

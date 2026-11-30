@@ -49,9 +49,11 @@ struct ReadLimits {
   std::uint64_t devices = kMaxDevicesPerRun;         // instances in the netlist database
   // Added in M9 R6 (task 6.3, Verilog; standing rule of 2026-11-25, both
   // modes, LVS-READ-028): the bits of one range, replication or literal;
-  // the generate-loop iterations of one read; the nesting of expressions,
-  // blocks and macro expansions.
+  // the bits of nets and connections one read elaborates; the
+  // generate-loop iterations of one read; the nesting of expressions,
+  // blocks, generate constructs and macro expansions.
   std::size_t bus_width = std::size_t{1} << 20;                 // 1048576 bits
+  std::uint64_t elaborated_bits = std::uint64_t{1} << 24;      // 16777216 per read
   std::uint64_t generate_iterations = std::uint64_t{1} << 24;  // 16777216 per read
   std::size_t nesting = 64;
 };
