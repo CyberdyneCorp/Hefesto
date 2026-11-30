@@ -94,7 +94,7 @@ The editor SHALL show a junction dot at a wire endpoint where, counting each oth
 The editor SHALL provide:
 - **Break wires**: split selected wires at every point where another wire's endpoint or an instance pin touches their interior.
 - **Cut wire**: split a wire at the pointer, snapped or not.
-- **Auto-trim** (setting, default off): after each wire is placed, in the same undo step, merge collinear wires that overlap, or touch end to end at a point where no other wire ends, and split wires at T junctions. The result SHALL NOT depend on the order of the wires, and a trimmed schematic SHALL be left as it is. Break wires and Cut wire SHALL NOT be followed by it (it would join their pieces again). With a crafted file of many wires it SHALL finish in O(n log n) time.
+- **Auto-trim** (setting, default off): after each wire is placed, in the same undo step, merge collinear wires that overlap, or touch end to end at a point where no other wire ends, and split wires at T junctions. The result SHALL NOT depend on the order of the wires, and a trimmed schematic SHALL be left as it is. It SHALL run after wire placement only, in both modes of `xschem-compat`: Break wires and Cut wire SHALL NOT be followed by it (it would join their pieces again), nor SHALL move, stretch, copy, paste or merge, so the opposite operation undoes each of them (Q-SCHEM-76 option (a), approved by the user on 2026-11-29); `schematic trim` and the menu action trim on request. With a crafted file of many wires it SHALL finish in O(n log n) time.
 
 Compatibility: behavioral
 
@@ -119,6 +119,11 @@ Compatibility: behavioral
 - **GIVEN** a new session and a wire (0,0)-(50,0)
 - **WHEN** a wire is placed from (50,0) to (100,0)
 - **THEN** the schematic SHALL hold both wires
+
+#### Scenario: Auto-trim not run after break or cut
+- **GIVEN** Auto-trim on, with `xschem-compat` ON or OFF, a wire (0,0)-(100,0) and a wire (50,0)-(50,50)
+- **WHEN** Break wires is applied to the selected wire (0,0)-(100,0), and then Cut wire at (25,0) on the wire (0,0)-(50,0)
+- **THEN** the schematic SHALL hold the wires (0,0)-(25,0), (25,0)-(50,0), (50,0)-(100,0) and (50,0)-(50,50), none merged again, and each operation SHALL be one undo step that holds no trim (Q-SCHEM-76)
 
 ### Requirement: Placing instances
 The user SHALL place a symbol by choosing it from a library browser that lists the folders of the search path (capability `schematic-symbols-and-libraries`) and shows a preview. Placement SHALL:

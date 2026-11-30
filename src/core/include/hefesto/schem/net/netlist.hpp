@@ -186,7 +186,7 @@ struct NetlistEnvironment {
   /// interpreter, when it is set, count too.
   bool erc_open_net_is_error = false;
   bool erc_shorted_output_is_error = false;
-  /// Q-SCHEM-73 (proposed, awaiting the user): substitute the instance's `@`
+  /// Q-SCHEM-73 (option (a), approved 2026-11-29): substitute the instance's `@`
   /// tokens into a generator reference before its symbol is looked up
   /// (symbol_lookup_reference). Defaults to kSubstituteGeneratorTokens.
   bool substitute_generator_tokens = kSubstituteGeneratorTokens;

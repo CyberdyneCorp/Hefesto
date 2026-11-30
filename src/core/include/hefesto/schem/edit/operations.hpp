@@ -15,10 +15,14 @@
 
 #pragma once
 
+#include <deque>
 #include <span>
 #include <string_view>
+#include <vector>
 
 #include "hefesto/cmd/registry.hpp"
+#include "hefesto/schem/edit/hier_path.hpp"
+#include "hefesto/schem/session.hpp"
 
 namespace hefesto::schem {
 
@@ -29,5 +33,17 @@ struct EditOperation {
 
 /// The editing operations, sorted by option name.
 [[nodiscard]] std::span<const EditOperation> edit_operations();
+
+/// The levels of `path` counted from the top of the active document's
+/// hierarchy (the document the session's descents start from, else the
+/// active document), walked through the instances as `descend` resolves
+/// them, whether or not the session has descended there: an element names
+/// an instance or one element of a vector instance; its schematic is the
+/// open document of that file, else the file read into `loaded` (not
+/// opened in the session). Empty when an element cannot be walked, when
+/// there is no active document, or when the path is deeper than descending
+/// allows ("Simulator vector names", `schematic vector -path`).
+[[nodiscard]] std::vector<PathLevel> walk_hierarchy_path(cmd::CommandContext& ctx, const HierPath& path,
+                                                         std::deque<OpenDocument>& loaded);
 
 }  // namespace hefesto::schem

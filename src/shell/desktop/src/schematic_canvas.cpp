@@ -8,6 +8,8 @@
 #include <algorithm>
 #include <cctype>
 #include <charconv>
+#include <cmath>
+#include <functional>
 #include <optional>
 #include <system_error>
 #include <limits>
@@ -17,6 +19,7 @@
 #include "hefesto/schem/file/transform.hpp"
 #include "hefesto/schem/lib/symbol_cache.hpp"
 #include "hefesto/schem/net/substitute.hpp"
+#include "hefesto/schem/sym/tokens.hpp"
 
 namespace hefesto::shell {
 
@@ -26,40 +29,27 @@ using schem::Point;
 
 constexpr std::size_t kNone = std::numeric_limits<std::size_t>::max();
 
-bool token_char(char c) {
-  return std::isalnum(static_cast<unsigned char>(c)) != 0 || c == '_';
-}
-
 std::string attribute(std::string_view props, std::string_view key) {
   return schem::get_token(props, key).value_or(std::string{});
 }
 
-// The symbol's file name without folder and `.sym`, as `@symname` shows it.
-std::string symbol_name(std::string_view reference) {
-  std::string_view name = reference.substr(reference.find_last_of('/') + 1);
-  if (name.ends_with(".sym")) name.remove_suffix(4);
-  return std::string{name};
-}
-
-// `@key` replaced by the instance's attribute `key` (`@symname` by the
-// symbol's name); a token the instance does not set stays as written.
-std::string substitute(std::string_view text, const schem::InstanceRecord& instance) {
-  std::string out;
-  std::size_t i = 0;
-  while (i < text.size()) {
-    if (text[i] != '@') {
-      out += text[i++];
-      continue;
-    }
-    std::size_t end = i + 1;
-    while (end < text.size() && token_char(text[end])) ++end;
-    const std::string_view key = text.substr(i + 1, end - i - 1);
-    const auto value = key == "symname" ? std::optional<std::string>{symbol_name(instance.symbol)}
-                                        : schem::get_token(instance.props, key);
-    out += value && !key.empty() ? *value : std::string{text.substr(i, end - i)};
-    i = end;
-  }
-  return out;
+// A symbol text drawn for an instance with its tokens replaced
+// (schematic-symbols-and-libraries "Text substitution tokens", through the
+// core's substitute_text; M8 round 10: the canvas replaced only `@key` of
+// the instance and `@symname`, and left an undefined token as written).
+// No nets are known to the canvas (`@@pin` and `@#n` give nothing) and the
+// modification times are not drawn; `tcleval(` texts are shown as
+// substituted, not evaluated.
+std::string substitute(std::string_view text, const schem::InstanceRecord& instance, const schem::Symbol& symbol,
+                       std::size_t index, const SceneTokens& tokens) {
+  schem::TextTokenContext context;
+  context.instance = &instance;
+  context.symbol = &symbol;
+  context.index = index;
+  context.path = tokens.path;
+  context.schematic = tokens.schematic;
+  context.top_schematic = tokens.top_schematic.empty() ? tokens.schematic : tokens.top_schematic;
+  return schem::substitute_text(text, context);
 }
 
 struct Placer {
@@ -136,15 +126,15 @@ struct Placer {
   }
 };
 
-// The graphics of `document` (a schematic's own, or a placed symbol's).
-void add_graphics(const Placer& placer, const schem::Document& document, const schem::InstanceRecord* instance) {
+// The graphics of `document` (a schematic's own, or a placed symbol's);
+// `text_of` gives the text a record shows.
+void add_graphics(const Placer& placer, const schem::Document& document,
+                  const std::function<std::string(const schem::TextRecord&)>& text_of) {
   for (const schem::LineRecord& line : document.lines) placer.segment(line);
   for (const schem::BoxRecord& rect : document.boxes) placer.rectangle(rect);
   for (const schem::PolygonRecord& poly : document.polygons) placer.polygon(poly);
   for (const schem::ArcRecord& arc : document.arcs) placer.arc(arc);
-  for (const schem::TextRecord& text : document.texts) {
-    placer.text(text, instance != nullptr ? substitute(text.text, *instance) : text.text);
-  }
+  for (const schem::TextRecord& text : document.texts) placer.text(text, text_of(text));
 }
 
 // The missing-symbol placeholder ("Missing symbols": drawn, with no pins):
@@ -158,14 +148,17 @@ void add_placeholder(const Placer& placer) {
 }
 
 void add_instance(SchematicScene& scene, const schem::InstanceRecord& instance, std::size_t index,
-                  const SymbolLookup& lookup, const SceneHighlight& highlight, const schem::Symbol* pending) {
+                  const SymbolLookup& lookup, const SceneHighlight& highlight, const schem::Symbol* pending,
+                  const SceneTokens& tokens) {
   const schem::Symbol& symbol = lookup(instance);
   SceneInstance shown{attribute(instance.props, "name"), instance.symbol, {}, symbol.placeholder, &symbol == pending,
                       false};
   shown.highlighted = highlight.instances.contains(shown.name);
   const Placer placer{scene, schem::Placement{instance.origin, instance.rotation, instance.flip}, SceneSource::symbol,
                       index, &shown.box};
-  add_graphics(placer, symbol.document, &instance);
+  add_graphics(placer, symbol.document, [&](const schem::TextRecord& text) {
+    return substitute(text.text, instance, symbol, index, tokens);
+  });
   if (shown.box.empty && symbol.placeholder) add_placeholder(placer);
   if (shown.box.empty) placer.grow(instance.origin);  // a symbol without graphics: its origin
   scene.instances.push_back(std::move(shown));
@@ -201,10 +194,25 @@ std::size_t SchematicScene::instance_at(Point p) const noexcept {
   return kNone;
 }
 
+std::size_t SchematicScene::wire_at(Point p, double tolerance) const noexcept {
+  std::size_t hit = kNone;
+  for (const SceneSegment& s : segments) {
+    if (s.source != SceneSource::wire) continue;
+    const double dx = s.b.x - s.a.x;
+    const double dy = s.b.y - s.a.y;
+    const double length2 = dx * dx + dy * dy;
+    const double t = length2 > 0.0 ? std::clamp(((p.x - s.a.x) * dx + (p.y - s.a.y) * dy) / length2, 0.0, 1.0) : 0.0;
+    if (std::hypot(p.x - (s.a.x + t * dx), p.y - (s.a.y + t * dy)) <= tolerance) hit = s.index;  // the last drawn wins
+  }
+  return hit;
+}
+
 SchematicScene build_scene(const schem::Document& document, const SymbolLookup& lookup,
-                           const SceneHighlight& highlight, const schem::Symbol* pending) {
+                           const SceneHighlight& highlight, const schem::Symbol* pending, SceneTokens tokens) {
   SchematicScene scene;
-  add_graphics(Placer{scene, {}, SceneSource::graphic, 0, nullptr}, document, nullptr);
+  if (tokens.schematic.empty()) tokens.schematic = document.path;
+  add_graphics(Placer{scene, {}, SceneSource::graphic, 0, nullptr}, document,
+               [](const schem::TextRecord& text) { return text.text; });
   for (std::size_t i = 0; i < document.wires.size(); ++i) {
     const schem::WireRecord& wire = document.wires[i];
     const auto lab = schem::get_token(wire.props, "lab");
@@ -212,7 +220,7 @@ SchematicScene build_scene(const schem::Document& document, const SymbolLookup& 
     Placer{scene, {}, SceneSource::wire, i, nullptr}.segment(schem::LineRecord{0, wire.p1, wire.p2, {}}, lit);
   }
   for (std::size_t i = 0; i < document.instances.size(); ++i) {
-    add_instance(scene, document.instances[i], i, lookup, highlight, pending);
+    add_instance(scene, document.instances[i], i, lookup, highlight, pending, tokens);
   }
   return scene;
 }
@@ -299,23 +307,90 @@ SelectionMarks selection_marks(const SchematicScene& scene, const std::set<std::
   return marks;
 }
 
-SceneBox scene_text_box(const SceneText& text) noexcept {
-  const double height = (text.size > 0.0 ? text.size : kDefaultTextScale) * kTextUnitHeight;
-  std::size_t lines = 1;
-  std::size_t longest = 0;
-  std::size_t run = 0;
-  for (const char c : text.text) {
-    if (c == '\n') {
-      ++lines;
-      run = 0;
-    } else if ((static_cast<unsigned char>(c) & 0xC0U) != 0x80U) {  // one per UTF-8 code point
-      longest = std::max(longest, ++run);
-    }
+namespace {
+
+// The reading direction (ux, uy) and the line direction (vx, vy) of a text
+// on screen: flipped, then turned 90 degrees clockwise per rotation step
+// (y down: (x, y) becomes (-y, x)).
+struct TextAxes {
+  int ux = 1;
+  int uy = 0;
+  int vx = 0;
+  int vy = 1;
+};
+
+TextAxes text_axes(int rotation, int flip) noexcept {
+  TextAxes a;
+  if (flip != 0) a.ux = -1;
+  const int steps = ((rotation % 4) + 4) % 4;
+  for (int i = 0; i < steps; ++i) a = TextAxes{-a.uy, a.ux, -a.vy, a.vx};
+  return a;
+}
+
+std::size_t code_points(std::string_view line) noexcept {
+  return static_cast<std::size_t>(std::count_if(
+      line.begin(), line.end(), [](char c) { return (static_cast<unsigned char>(c) & 0xC0U) != 0x80U; }));
+}
+
+std::vector<std::string_view> split_lines(std::string_view text) {
+  std::vector<std::string_view> lines;
+  std::size_t start = 0;
+  while (true) {
+    const std::size_t end = text.find('\n', start);
+    lines.push_back(text.substr(start, end == std::string_view::npos ? std::string_view::npos : end - start));
+    if (end == std::string_view::npos) return lines;
+    start = end + 1;
   }
+}
+
+// Line `i` of `count` placed about `anchor` along the axes.
+SceneTextLine place_line(std::string_view line, std::size_t i, std::size_t count, Point anchor, const TextAxes& a,
+                         double height) {
+  SceneTextLine out{std::string{line}, anchor, a.ux == 0, a.ux < 0, code_points(line), height};
+  const auto n = static_cast<double>(i);
+  if (!out.vertical) {  // lines from the top: under the anchor, or above it when the lines run up
+    out.at.y = a.vy > 0 ? anchor.y + n * height : anchor.y - static_cast<double>(count - i) * height;
+    return out;
+  }
+  // Columns from the left: right of the anchor, or left of it when the lines run left.
+  out.at.x = a.vx > 0 ? anchor.x + n * height : anchor.x - (n + 1.0) * height;
+  if (a.uy < 0) out.at.y = anchor.y - static_cast<double>(out.glyphs) * kVerticalGlyphStep * height;
+  return out;
+}
+
+SceneBox line_box(const SceneTextLine& line) noexcept {
+  const auto glyphs = static_cast<double>(line.glyphs);
+  SceneBox box;
+  if (line.vertical) {
+    box.add(line.at);
+    box.add(Point{line.at.x + line.height, line.at.y + glyphs * kVerticalGlyphStep * line.height});
+    return box;
+  }
+  const double width = glyphs * kTextAdvance * line.height;
+  const double x0 = line.align_end ? line.at.x - width : line.at.x;
+  box.add(Point{x0, line.at.y});
+  box.add(Point{x0 + width, line.at.y + line.height});
+  return box;
+}
+
+}  // namespace
+
+std::vector<SceneTextLine> scene_text_lines(const SceneText& text) {
+  const double height = (text.size > 0.0 ? text.size : kDefaultTextScale) * kTextUnitHeight;
+  const TextAxes axes = text_axes(text.rotation, text.flip);
+  const std::vector<std::string_view> lines = split_lines(text.text);
+  std::vector<SceneTextLine> out;
+  out.reserve(lines.size());
+  for (std::size_t i = 0; i < lines.size(); ++i) {
+    out.push_back(place_line(lines[i], i, lines.size(), text.origin, axes, height));
+  }
+  return out;
+}
+
+SceneBox scene_text_box(const SceneText& text) {
   SceneBox box;
   box.add(text.origin);
-  box.add(Point{text.origin.x + static_cast<double>(longest) * kTextAdvance * height,
-                text.origin.y + static_cast<double>(lines) * height});
+  for (const SceneTextLine& line : scene_text_lines(text)) box.add(line_box(line));
   return box;
 }
 

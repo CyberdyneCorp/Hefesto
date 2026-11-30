@@ -14,7 +14,10 @@
 //   them (case-insensitive substring of the file name);
 // - placing a row issues `schematic place <reference> <x> <y>`: the
 //   reference is the file name (the system library is reachable as `<name>`
-//   and `devices/<name>`; the search path finds the others by name).
+//   and `devices/<name>`; the search path finds the others by name). A click
+//   places at the view's centre, a drag from a row onto the canvas
+//   (drag-to-place, M8 round 10) where it is dropped, both snapped to
+//   kPlaceSnap through the same command.
 //
 // It also holds the desktop app's install root (M8-D10, approved
 // 2026-11-23): CAD_ROOT when set, else the install root holding the
@@ -79,6 +82,28 @@ struct LibraryEntry {
   std::size_t folder = 0;
 };
 
+/// The drag type of a symbol dragged from the library browser.
+inline constexpr std::string_view kSymbolDragType = "application/x-hefesto-schematic-symbol";
+
+/// xschem's default snap: a symbol is placed on this grid.
+inline constexpr double kPlaceSnap = 10.0;
+
+/// `at` snapped to kPlaceSnap (Place by click or drop, Paste).
+[[nodiscard]] schem::Point snap_place_point(schem::Point at) noexcept;
+
+struct LibraryDrag {
+  std::string type;
+  std::string data;   // the reference `schematic place` takes
+  std::string label;  // shown under the pointer
+};
+
+/// The `schematic place` line of a drop of `type` / `data` at `at` (snapped),
+/// the same line as the click path's place_command for that row; nullopt
+/// when the drag is not a library symbol (another type, an empty reference
+/// or one holding a line break).
+[[nodiscard]] std::optional<std::string> drop_place_command(std::string_view type, std::string_view data,
+                                                            schem::Point at);
+
 class SymbolLibraryBrowser {
  public:
   /// Lists the `.sym` files of each folder (a folder that cannot be listed
@@ -99,6 +124,11 @@ class SymbolLibraryBrowser {
   /// The command that places visible row `row` at `at`; nullopt for a row
   /// out of range.
   [[nodiscard]] std::optional<std::string> place_command(std::size_t row, schem::Point at) const;
+
+  /// What a drag from visible row `row` carries (drag-to-place): the type
+  /// kSymbolDragType, the row's reference as data, its name as the label;
+  /// nullopt for a row out of range.
+  [[nodiscard]] std::optional<LibraryDrag> drag_payload(std::size_t row) const;
 
  private:
   void refilter();

@@ -167,7 +167,7 @@ struct ElementText {
                                         ElementRunState& state);
 
 /// The reference an instance's symbol is looked up by. With `substitute`
-/// (Q-SCHEM-73 option (a), proposed; lib/generator.hpp
+/// (Q-SCHEM-73 option (a), approved 2026-11-29; lib/generator.hpp
 /// kSubstituteGeneratorTokens) a generator reference `name(args)` has the
 /// instance's `@`/`%` tokens replaced by the instance's values: a token ends
 /// before a blank, `;`, `(`, `)`, `,`, `@`, `%` or a backslash; a backslash
@@ -182,8 +182,8 @@ struct ElementText {
 /// per-instance resolve site (netlister, canvas, SVG export, `xschem`
 /// commands, editing) so that all of them agree: symbol_lookup_reference
 /// with the instance's own properties. `substitute` defaults to
-/// kSubstituteGeneratorTokens (Q-SCHEM-73, proposed: false keeps approved
-/// Q-SCHEM-54 and returns `instance.symbol` as written).
+/// kSubstituteGeneratorTokens (Q-SCHEM-73 (a), approved 2026-11-29: true;
+/// false returns `instance.symbol` as written).
 [[nodiscard]] std::string instance_lookup_reference(const InstanceRecord& instance,
                                                     bool substitute = kSubstituteGeneratorTokens);
 

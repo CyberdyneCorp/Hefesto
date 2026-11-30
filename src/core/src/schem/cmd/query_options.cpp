@@ -15,15 +15,18 @@
 
 #include <array>
 #include <charconv>
+#include <deque>
 #include <optional>
 #include <string>
 #include <utility>
 
 #include "hefesto/editor/editor_state.hpp"
+#include "hefesto/schem/edit/operations.hpp"
 #include "hefesto/schem/file/properties.hpp"
 #include "hefesto/schem/lib/reference.hpp"
 #include "hefesto/schem/lib/symbol_cache.hpp"
 #include "hefesto/schem/net/netlist.hpp"
+#include "hefesto/schem/sim/deck.hpp"
 #include "hefesto/schem/tcl/tcl_environment.hpp"
 #include "hefesto/script/progress.hpp"
 #include "hefesto/ui/state.hpp"
@@ -208,23 +211,33 @@ struct NetlistRun {
   bool interrupted = false;  // nothing is published, no file written
 };
 
-// Runs the netlister on the active document in the session's environment
-// and publishes its diagnostics and computed labels. An Interrupt pending
-// before the run, or made during it, ends it without publishing anything.
-NetlistRun run_netlist(cmd::CommandContext& ctx, Session& session, const NetlistOptions& options) {
+// Calls `body(environment, top)` with the session's netlist environment for
+// the active document `top`: its symbol cache and search path, the platform
+// files, the active PDK root and the Tcl bridge, with the front end's
+// Interrupt watched while it runs. Shared by `netlist`, `check` and `deck`.
+template <typename Body>
+auto in_session_environment(cmd::CommandContext& ctx, Session& session, Body&& body) {
   editor::EditorState* editor = ctx.editor();
-  if (interrupt_pending(editor)) return {{}, true};
   const Document& top = active_document(session)->document;
   const std::unique_ptr<TclEnvironment> tcl = tcl_environment(ctx, session, top.path.parent_path());
   const TclBridge bridge = tcl != nullptr ? tcl->bridge() : TclBridge{};
   NetlistEnvironment environment{session.symbols, session.search_path, ctx.services().files,
                                  &bridge,         sandbox_env(ctx, "PDK_ROOT"), 4};
   environment.interrupted = [editor] { return interrupt_pending(editor); };
+  const InterruptHook hook(editor, tcl.get());
+  return std::forward<Body>(body)(environment, top);
+}
+
+// Runs the netlister on the active document in the session's environment
+// and publishes its diagnostics and computed labels. An Interrupt pending
+// before the run, or made during it, ends it without publishing anything.
+NetlistRun run_netlist(cmd::CommandContext& ctx, Session& session, const NetlistOptions& options) {
+  editor::EditorState* editor = ctx.editor();
+  if (interrupt_pending(editor)) return {{}, true};
   NetlistRun run;
-  {
-    const InterruptHook hook(editor, tcl.get());
-    run.result = netlist(environment, top, options, ctx.project().compat);
-  }
+  run.result = in_session_environment(ctx, session, [&](const NetlistEnvironment& environment, const Document& top) {
+    return netlist(environment, top, options, ctx.project().compat);
+  });
   run.interrupted = interrupt_pending(editor);
   if (run.interrupted) return run;
   for (const diag::Diagnostic& d : run.result.diagnostics) ctx.emit(d);
@@ -333,6 +346,85 @@ cmd::CommandResult option_check(cmd::CommandContext& ctx, Session& session, std:
   cmd::Value::List list;
   for (const diag::Diagnostic& d : result.diagnostics) list.emplace_back(d.text);
   return cmd::CommandResult::success(std::move(list));
+}
+
+// `deck [<file>]` (Subcommand table row `deck`; scenario "Deck of the
+// active testbench"): SIMINT's build_deck() of the active document in the
+// session's netlist environment, so `tcleval` values and the PDK root are
+// those of `schematic netlist`. Without `<file>` the deck text; with it the
+// file is written and its absolute path returned (relative `.include` paths
+// are then tried in its folder first). A testbench that does not netlist
+// fails with SCHEM-SIM-004 and writes nothing. No simulator is needed (M8).
+cmd::CommandResult option_deck(cmd::CommandContext& ctx, Session& session, std::span<const std::string> args) {
+  const auto parsed = parse_args(args, std::span<const FlagSpec>{}, "deck");
+  if (!parsed) return fail(parsed.error());
+  if (parsed.value().positional.size() > 1) return usage("deck");
+  if (interrupt_pending(ctx.editor())) return interrupted();
+  DeckOptions options;
+  std::optional<platform::Path> file;
+  if (!parsed.value().positional.empty()) {
+    file = absolute_path(parsed.value().positional.front());
+    options.netlist_folder = file->parent_path();
+  }
+  diag::Outcome<Deck> deck =
+      in_session_environment(ctx, session, [&](const NetlistEnvironment& environment, const Document& top) {
+        return build_deck(environment, top, options, ctx.project().compat);
+      });
+  if (interrupt_pending(ctx.editor())) return interrupted();
+  if (!deck.ok()) return fail(deck.error());
+  for (const diag::Diagnostic& d : deck.value().diagnostics) ctx.emit(d);
+  if (!file) return cmd::CommandResult::success(std::move(deck.value().text));
+  if (const auto written = ctx.services().files.write_atomic(*file, deck.value().text); !written) {
+    return fail(written.error());
+  }
+  return cmd::CommandResult::success(file->generic_string());
+}
+
+namespace {
+
+// A hierarchy path as `schematic hierarchy path` prints it: `.` at the top,
+// otherwise `.` then each element followed by `.` (`.x1.xinv[2].`); nullopt
+// for any other text.
+std::optional<HierPath> parse_hier_path(std::string_view text) {
+  if (text.empty() || text.front() != '.' || text.back() != '.') return std::nullopt;
+  HierPath path;
+  text.remove_prefix(1);
+  while (!text.empty()) {
+    const std::size_t dot = text.find('.');
+    if (dot == 0) return std::nullopt;  // an empty element
+    path.elements.emplace_back(text.substr(0, dot));
+    text.remove_prefix(dot + 1);
+  }
+  return path;
+}
+
+}  // namespace
+
+// `vector <net> [-path <hierarchy path>]` (Subcommand table row `vector`;
+// scenario "Vector name of a net below the top"): SIMINT's vector_name() of
+// `<net>` seen from the path, by default the current hierarchy path of the
+// active document. A `-path` is walked through the instances whether or not
+// the session has descended along it (review of PR #150: at the top,
+// `vector A -path .x1.` gave `x1.a`, not the port's parent net). Read-only:
+// a child schematic that is not open is read, not opened; no simulator is
+// needed (M8).
+cmd::CommandResult option_vector(cmd::CommandContext& ctx, Session& session, std::span<const std::string> args) {
+  static constexpr std::array kFlags{FlagSpec{"-path", true}};
+  const auto parsed = parse_args(args, kFlags, "vector");
+  if (!parsed) return fail(parsed.error());
+  if (parsed.value().positional.size() != 1) return usage("vector");
+  const std::string& net = parsed.value().positional.front();
+  const auto& text = parsed.value().flags[0];
+  if (!text) {
+    HierPath path;
+    for (const HierFrame& frame : session.edit.hierarchy) path.elements.push_back(frame.element);
+    return cmd::CommandResult::success(vector_name(session, path, net));
+  }
+  const auto path = parse_hier_path(*text);
+  if (!path) return usage("vector");
+  std::deque<OpenDocument> loaded;  // child schematics read for the walk
+  const std::vector<PathLevel> levels = walk_hierarchy_path(ctx, *path, loaded);
+  return cmd::CommandResult::success(vector_name(session, *path, net, levels));
 }
 
 }  // namespace hefesto::schem::cmdimpl
