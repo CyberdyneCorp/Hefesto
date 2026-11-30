@@ -20,6 +20,13 @@
 //   data files' mtimes, the window mode, the drawn model's units, the
 //   compat flag) and the loader that runs it off the UI thread (LatestJob).
 //
+// - The field overlays (task 15.4): a FieldSourceFactory binds a
+//   view3d::overlay::FieldSource for the rendered cell and the session's
+//   latest finished M9 run (FieldSourceContext); the entries its
+//   quantities() list are enabled, the Dataset stepper picks among them
+//   (em.ratio and ir.drop by default), and the legend shows the run id and
+//   qualifier on a line of its own (overlay_legend_view).
+//
 // Overlays are native: the same behaviour with magic-compat ON and OFF.
 //
 // Owner: SHELL (design D3).
@@ -45,6 +52,8 @@
 #include "hefesto/db/lock.hpp"
 #include "hefesto/diag/sink.hpp"
 #include "hefesto/platform/file_system.hpp"
+#include "hefesto/sim/engine/job.hpp"
+#include "hefesto/sim/engine/job_manager.hpp"
 #include "hefesto/view3d/client/session.hpp"
 #include "hefesto/view3d/overlay/dataset.hpp"
 #include "hefesto/view3d/overlay/field.hpp"
@@ -70,6 +79,10 @@ struct OverlaySources {
   bool res_ext = false;      // its `.res.ext` file was found
   bool simulation = false;   // an imported M9 simulation result is bound
   bool reliability = false;  // a reliability (IR / EM) run is bound
+  /// The bound FieldSource's quantities, in its order (task 15.4).
+  std::vector<view3d::overlay::FieldQuantity> fields;
+
+  friend bool operator==(const OverlaySources&, const OverlaySources&) = default;
 };
 
 /// Why `overlay` cannot be shown with `sources` (scenario "Overlay without
@@ -136,7 +149,36 @@ struct OverlayControls {
   OverlayKind overlay = OverlayKind::none;
   double threshold_ff = 0.0;
   int opacity_percent = kOverlayOpacityDefault;
+  /// The dataset chosen for the field overlay shown (IR drop: ir.drop or
+  /// ir.current; Electromigration: em.ratio, em.density or em.cut); nullopt:
+  /// field_default_quantity. Cleared when another overlay is chosen.
+  std::optional<view3d::overlay::FieldQuantity> field_quantity;
 };
+
+// --- field datasets (task 15.4) ----------------------------------------------------
+
+/// Whether `overlay` is drawn from a FieldSource (Current density, IR drop,
+/// Electromigration).
+[[nodiscard]] bool is_field_overlay(OverlayKind overlay) noexcept;
+/// The dataset a field overlay shows unless the user picks another:
+/// current.density, ir.drop, em.ratio (reliability-visualization's primary
+/// datasets).
+[[nodiscard]] view3d::overlay::FieldQuantity field_default_quantity(OverlayKind overlay) noexcept;
+/// The quantities of `fields` that belong to `overlay`, in their order.
+[[nodiscard]] std::vector<view3d::overlay::FieldQuantity> field_quantities(
+    std::span<const view3d::overlay::FieldQuantity> fields, OverlayKind overlay);
+/// The dataset `shown` loads: the user's choice while the source lists it,
+/// else field_default_quantity when listed, else the first listed one;
+/// nullopt for an overlay that is no field or that the source does not give.
+[[nodiscard]] std::optional<view3d::overlay::FieldQuantity> shown_quantity(const OverlayControls& controls,
+                                                                         const OverlaySources& sources,
+                                                                         OverlayKind shown);
+/// The dataset after (`step` > 0) or before the shown one among those the
+/// source lists for `shown`, clamped at the ends; shown_quantity when the
+/// step leaves it in place.
+[[nodiscard]] std::optional<view3d::overlay::FieldQuantity> step_quantity(const OverlayControls& controls,
+                                                                        const OverlaySources& sources,
+                                                                        OverlayKind shown, int step);
 
 /// A stepper (Opacity, Coupling threshold) as painted and read: its value
 /// text, its group's screen-reader name, whether its buttons act and why not.
@@ -154,6 +196,11 @@ struct OverlayStepperView {
 [[nodiscard]] OverlayStepperView opacity_stepper(const OverlayControls& controls, OverlayKind shown);
 /// The threshold acts only while Coupling capacitance is shown.
 [[nodiscard]] OverlayStepperView threshold_stepper(const OverlayControls& controls, OverlayKind shown);
+/// The Dataset stepper: the field overlay's dataset ("em.ratio"); acts
+/// while a field overlay is shown whose source lists more than one of its
+/// datasets; "–" while no field overlay is shown.
+[[nodiscard]] OverlayStepperView dataset_stepper(const OverlayControls& controls, const OverlaySources& sources,
+                                                 OverlayKind shown);
 
 /// What the frame draws of a loaded overlay: the heat-map alpha (opacity),
 /// whether the layers under it are dimmed, and which edges pass the
@@ -192,6 +239,9 @@ struct LegendView {
   std::vector<LegendStopView> stops;
   std::vector<LegendTickView> ticks;
   std::string notice;           // truncation or missing data; empty otherwise
+  /// A field dataset's run and qualifier ("Run 20261130-101500-tb-tt, estimated");
+  /// empty for extraction data (overlay_legend_view).
+  std::string source;
   std::string accessible_name;  // "Legend: Node capacitance in fF, from 0.12 to 3.40; …"
 };
 
@@ -205,6 +255,12 @@ struct LegendView {
 /// is not finite), and `extra_notice` (the scene's notice, when the
 /// legend's own does not say it) after the legend's notice.
 [[nodiscard]] LegendView legend_view(const view3d::overlay::Legend& legend, const std::string& extra_notice = {});
+/// The legend panel of a loaded scene: legend_view of its legend and
+/// notice; for a dataset with a run id or qualifier (a field overlay) the
+/// `source` line names them ("Run <id>, <qualifier>"), the legend's own
+/// "Run <id>." and "Values are <qualifier>." sentences leave the notice,
+/// and the accessible name reads the source line before the notice.
+[[nodiscard]] LegendView overlay_legend_view(const view3d::overlay::OverlayScene& scene);
 /// The ramp's colour at `t` (0..1), linear between the sorted stops of a
 /// legend_view (the painted ramp is drawn as slices of it); black without stops.
 [[nodiscard]] std::array<float, 3> ramp_color(std::span<const LegendStopView> stops, float t) noexcept;
@@ -288,6 +344,13 @@ struct OverlayKey {
   std::uint64_t model_build = 0;  // MeshModel::build_id of the drawn model
   bool magic_compat = false;
   double threshold_ff = 0.0;  // coupling only; 0 for the other overlays
+  // Field overlays only (with_field; empty / 0 for the others): the M9 run
+  // and its time point, the dataset, and the source's binding number (a
+  // new binding loads again even for the same run).
+  std::string run_id;
+  double time = 0.0;
+  std::string quantity;
+  std::uint64_t source = 0;
 
   friend bool operator==(const OverlayKey&, const OverlayKey&) = default;
 };
@@ -406,14 +469,69 @@ struct OverlayFiles {
 /// cell's file; an absolute or ./ name opens directly). Nothing is read.
 [[nodiscard]] OverlayFiles find_overlay_files(platform::FileSystem& fs, const cell::SearchPaths& paths,
                                               const cell::PathVariables& vars, std::string_view cell);
-/// The dropdown's sources for `cell` (the M9 field datasets are not bound
-/// yet: their entries stay disabled until a FieldSource is given, 15.4).
+/// The dropdown's sources for `cell`: the field entries are enabled for the
+/// quantities `fields` lists (without a source they stay disabled, the
+/// missing M9 run named).
 [[nodiscard]] OverlaySources overlay_sources(std::string cell, const OverlayFiles& files,
                                              const view3d::overlay::FieldSource* fields = nullptr);
 /// The key of `shown` for the drawn model.
 [[nodiscard]] OverlayKey overlay_key(OverlayKind shown, const std::string& cell, const OverlayFiles& files,
                                      bool mask_mode, std::uint64_t model_build, bool magic_compat,
                                      double threshold_ff);
+
+// --- field sources (task 15.4) ------------------------------------------------------
+
+/// The M9 run a field overlay is drawn from.
+struct FieldRun {
+  std::string id;     // the job id; empty without a finished run
+  double time = 0.0;  // the plot's last scale point (planner decision P3; `op` ignores it)
+
+  friend bool operator==(const FieldRun&, const FieldRun&) = default;
+};
+/// The session's latest finished M9 job (the last of JobManager::ids() in
+/// state `completed`) and the last point of its plot's scale (the first
+/// vector; 0 without vectors). Read-only.
+struct FinishedRun {
+  sim::Job job;
+  double time = 0.0;
+};
+[[nodiscard]] std::optional<FinishedRun> latest_finished_run(const sim::JobManager& jobs);
+
+/// What a FieldSourceFactory binds a source for. Built on the UI thread
+/// when the rendered cell, the run, its time, the compat flag or a data
+/// file changes; `editor` is valid during the factory call only.
+struct FieldSourceContext {
+  std::string cell;                // the rendered cell
+  std::optional<FinishedRun> run;  // the latest finished M9 job, if any
+  bool magic_compat = true;
+  OverlayFiles files;              // the cell's `.ext` / `.res.ext`
+  const editor::EditorState* editor = nullptr;
+};
+/// The run of `context` (an empty id without one).
+[[nodiscard]] FieldRun field_run(const FieldSourceContext& context);
+/// Whether a source bound for `a` must be bound again for `b` (the cell,
+/// the run or its time, the compat flag, a data file's path or mtime).
+[[nodiscard]] bool field_binding_changed(const FieldSourceContext& a, const FieldSourceContext& b);
+
+/// Binds the field datasets of a context: a source (its load() runs off
+/// the UI thread, so it must be safe to call from another thread) or null
+/// when there is nothing to show. Called on the UI thread; keep it cheap.
+using FieldSourceFactory =
+    std::function<std::shared_ptr<const view3d::overlay::FieldSource>(const FieldSourceContext&)>;
+/// The product's factory: binds nothing yet (M9's sim::OverlayFeed is a
+/// stub on main; CORE's SimFieldSource / DatasetFieldSource plug in here).
+[[nodiscard]] std::shared_ptr<const view3d::overlay::FieldSource> default_field_source(
+    const FieldSourceContext& context);
+/// The factory the 3D tab uses (process-wide; default_field_source until
+/// set). Only a test build sets another one (the window test's fixture
+/// app); an empty function restores the default.
+void set_field_source_factory(FieldSourceFactory factory);
+[[nodiscard]] FieldSourceFactory field_source_factory();
+
+/// `key` with the field part of a load: the run, the dataset and the
+/// source's binding number; unchanged for an overlay that is no field.
+[[nodiscard]] OverlayKey with_field(OverlayKey key, const FieldRun& run,
+                                    std::optional<view3d::overlay::FieldQuantity> quantity, std::uint64_t source);
 
 /// What one overlay load reads. `editor` and `lock` belong to the session;
 /// the job copies the search paths under the shared lock, reads the files
@@ -429,9 +547,10 @@ struct OverlayLoad {
   const editor::EditorState* editor = nullptr;
   db::DatabaseLock* lock = nullptr;
   platform::FileSystem* fs = nullptr;
-  /// The M9 datasets (15.4: the data-binding interface; null until M9's
-  /// results are bound by the desktop).
+  /// The M9 datasets (15.4; FieldSourceFactory) and the one to load
+  /// (nullopt: the source's dataset of the overlay, em.ratio / ir.drop first).
   std::shared_ptr<const view3d::overlay::FieldSource> fields;
+  std::optional<view3d::overlay::FieldQuantity> quantity;
 };
 /// The scene of `load` (never throws; a missing file or a cap reached
 /// gives view3d::overlay::missing_data_scene with the reason). The readers'

@@ -195,3 +195,30 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
                    sh -c "\"$0\" --smoke-frames 1; test $? -eq 3" $<TARGET_FILE:hefesto>)
   set_tests_properties("hefesto: exits 3 without a display" PROPERTIES LABELS "unit" TIMEOUT 60)
 endif()
+
+# M10 3D field overlay capture (m10-3d-view task 15.4, SHELL): the test-only
+# app hefesto-view3d-field-fixture (the product shell with a fixture
+# FieldSource of current density bound through set_field_source_factory;
+# the shipped app has no such hook) opens the 3D tab on a cell of
+# view3d_tab.tech and turns the dropdown to "Current density";
+# view3d-tab-current-density-<system>.ppm rides in the view3d-captures
+# artifacts. Needs the same CAD_ROOT as the 3D tab capture above.
+if(HEFESTO_TEST_DESKTOP_WINDOW)
+  add_executable(hefesto-view3d-field-fixture view3d_field_fixture_main.cpp)
+  target_link_libraries(hefesto-view3d-field-fixture PRIVATE hefesto::shell_desktop)
+  hefesto_set_warnings(hefesto-view3d-field-fixture)
+  if(_view3d_cad_root)
+    foreach(_system x11 wayland)
+      add_test(NAME "hefesto: 3D tab with the current density overlay (${_system})"
+               COMMAND ${CMAKE_COMMAND} -DAPP=$<TARGET_FILE:hefesto-view3d-field-fixture>
+                       "-DTECH=${PROJECT_SOURCE_DIR}/tests/data/shell/view3d_tab.tech"
+                       "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/view3d-field-work-${_system}"
+                       "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/view3d-tab-current-density-${_system}.ppm"
+                       -P "${CMAKE_CURRENT_SOURCE_DIR}/view3d_field_capture.cmake")
+      set_tests_properties("hefesto: 3D tab with the current density overlay (${_system})" PROPERTIES
+        LABELS "desktop-window;desktop-window-${_system}"
+        ENVIRONMENT "RAVEN_WINDOW_SYSTEM=${_system};CAD_ROOT=${_view3d_cad_root}"
+        TIMEOUT 1500)
+    endforeach()
+  endif()
+endif()
