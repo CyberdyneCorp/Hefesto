@@ -135,6 +135,11 @@ Compatibility: exact
 - **WHEN** the cell `REG[0]` and the net `A<1>` are looked up
 - **THEN** the lookups SHALL find `reg{0}` and `a[1]`
 
+#### Scenario: Bytes above 0x7F are compared as bytes
+- **GIVEN** both netlists are SPICE, circuit 1's `top` has the port `nét1` and circuit 2's `top` the port `NÉT1` (UTF-8)
+- **WHEN** the two names are compared
+- **THEN** they SHALL NOT be equal, because the fold table maps only `a`–`z` and the brackets (Q-LVS-3); netgen 1.5.327 paired them as equal in NG-NAME-03 through reads outside its fold tables (R6-2)
+
 #### Scenario: Mixed sensitivity
 - **GIVEN** circuit 1 is Verilog and circuit 2 is SPICE
 - **WHEN** they are compared
@@ -152,7 +157,7 @@ The SPICE reader SHALL apply these lexical rules.
 
 **Comments.** A logical line whose first token begins with `*` SHALL be a comment. The exception is `*.GLOBAL` (case-insensitive), which SHALL be handled like `.GLOBAL`.
 
-**Quotes.** Inside single quotes or double quotes, spaces SHALL be removed so that a quoted expression forms one token. A single quote directly after a digit SHALL NOT open a quoted string.
+**Quotes.** Inside single quotes or double quotes, spaces SHALL be removed so that a quoted expression forms one token; the quote characters stay, and only space characters are removed. A quote SHALL open a quoted string only when a closing quote of the same kind follows later in the line, and the string SHALL close at the first such quote. A quote with no closing partner SHALL change nothing, so `b"q` stays one name with its `"` (NG-REP-04). A single quote directly after a digit SHALL NOT open a quoted string (a Verilog sized constant such as `4'b0101`); a single quote after any other character, and a double quote after any character, letters and digits included, SHALL open one.
 
 **Ignored blocks.** Lines from `.CONTROL` through `.ENDC` SHALL be ignored.
 
@@ -160,7 +165,7 @@ The SPICE reader SHALL apply these lexical rules.
 
 **Unknown cards.** An unrecognized card SHALL be skipped with `Ignoring line starting with token: <tok>`. After 100 such warnings, this message SHALL be printed once and no more SHALL follow: `Too many warnings. . . will not report any more.` Warnings, this cap and the final summary below SHALL be counted per file: a file read through `.INCLUDE` has its own count, its own cap of 100 and its own summary, and its warnings do not count toward the including file's.
 
-**Binary input.** If a token has non-ASCII bytes and its length is less than 4 × their count, reading SHALL stop with `Input file "<f>" appears to be binary. . . bailing out`.
+**Binary input.** If a token has non-ASCII bytes and its length is less than 4 × their count, reading SHALL stop with `Input file "<f>" appears to be binary. . . bailing out`. Whether the check applies to every token or only to the first token of a card that no rule of this capability recognises is not yet specified: NG-NAME-03 reads the port and net `nét1` (5 bytes, 2 of them non-ASCII) without stopping (R6-1).
 
 **Other cards.** `.END` SHALL be accepted silently. At the end of the file, a final summary SHALL be printed when there were warnings: `File <f> read with <n> warning[s].`
 Compatibility: exact
@@ -179,6 +184,16 @@ Compatibility: exact
 #### Scenario: CDL global comment
 - **WHEN** the line `*.GLOBAL VDD VSS` is read
 - **THEN** `VDD` and `VSS` SHALL become global nets, as for `.GLOBAL VDD VSS`
+
+#### Scenario: Unclosed double quote
+- **GIVEN** the lines `.subckt top a%%d b"q` and `R1 a%%d b"q 1k`, with no other `"` on either line
+- **WHEN** the file is read
+- **THEN** `top` SHALL have the ports `a%%d` and `b"q`, and `R1` SHALL connect them with the value `1k` (NG-REP-04)
+
+#### Scenario: Double quote after a letter
+- **GIVEN** the line `X1 a b sub p=x"1 + 2"`
+- **WHEN** the file is read
+- **THEN** the call SHALL carry the single parameter token `p=x"1+2"`
 
 #### Scenario: Warnings counted per file
 - **GIVEN** `top.spice` with 2 unknown cards and `.include "sub.spice"`, and `sub.spice` with 101 unknown cards
@@ -244,7 +259,7 @@ Each element card SHALL create an instance whose instance name is `<model>:<name
 **Value tokens.** On `C`, `R`, `L`, `V` and `I` cards, a token that parses as a number or an expression (see Requirement "SI value parsing") SHALL be stored as property `value`.
 
 **Models.**
-- A non-`=` token after the value SHALL be the model name. A CDL token `$[name]` SHALL also set the model.
+- A non-`=` token after the value SHALL be the model name. A CDL token `$[name]` SHALL also set the model. Which model name such a token gives is not yet specified: on an `R` card netgen 1.5.327 takes the whole token, brackets included, and creates the class `$[rpoly]` (NG-READ-06; R6-6).
 - A `C` card with no model SHALL use the built-in primitive capacitor `c`, and an `R` card with no model the built-in primitive resistor `r` (ports end_a end_b for `r`, top bottom for `c`). Each SHALL have exactly one property of interest, `value` (double, tolerance 0.01), and no `M`: `property {r 0}` and `property {c 0}` return `{value double 0.01}` (NG-READ-06, NG-SET-05; R3-10 g).
 - An `L` card with no model SHALL use the model cell `l`, and a `T` card with no model the model cell `t` (the card letter in lower case), with the ports, class and properties of the table.
 - `V`, `I` and `E` cards SHALL always use the model cells `vsrc`, `isrc` and `vcvs`, with the ports, class and properties of the table. A model token on these cards SHALL be ignored (R3-7 i).

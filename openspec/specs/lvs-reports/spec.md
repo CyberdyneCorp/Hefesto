@@ -87,12 +87,19 @@ Each text SHALL be truncated to L−1 characters and padded with spaces. The sam
 **Blank separator row.** The blank separator row between fragments SHALL be spaces with `|` at position L.
 
 **Literal text.** Text placed in the columns SHALL be written literally. A `%` in a net or cell name SHALL appear as `%` (see Q-LVS-12).
+
+**Bytes, not characters.** Truncation and padding SHALL count bytes. A name holding UTF-8 multi-byte characters takes one position per byte, so its row shows fewer characters before the `|` (NG-NAME-03).
 Compatibility: exact
 (netgen ref: base/netcmp.c:1505-1612, tcltk/tclnetgen.c:2056-2110)
 
 #### Scenario: Default widths
 - **WHEN** a header for cells `inv` and `inv` is written with default widths
 - **THEN** the line SHALL be `Circuit 1: inv` padded to 43 characters, then `|`, then `Circuit 2: inv` padded to 43 characters, then a newline: 87 characters in total before the newline
+
+#### Scenario: Multi-byte name padded by bytes
+- **GIVEN** a pin table row for the pins `nét1` and `NÉT1`, each 5 bytes in UTF-8, with default widths
+- **WHEN** the row is written
+- **THEN** it SHALL be `nét1` followed by 38 spaces, `|`, then `NÉT1` followed by 38 spaces: 43 bytes before the `|` and 87 bytes in total before the newline (NG-NAME-03)
 
 ### Requirement: Subcircuit summary section
 For each compared pair, the log SHALL contain these lines, in order:
@@ -108,6 +115,15 @@ For each compared pair, the log SHALL contain these lines, in order:
 8. A full divider (no `|`).
 
 Any lines produced by flattening and pre-matching SHALL precede this section.
+
+**Lines between the empty line and the heading** (task 3.8, from the NG-* captures). The empty line of item 1 starts the output of each compare attempt of the pair. These lines SHALL come between it and `Subcircuit summary:`:
+- `Cell <c> (<f>) disconnected node: <port>` for each port of the cell whose net reaches no device pin, circuit 1's cell first, each cell's ports in port order;
+- the zero-valued removal lines of capability `lvs-device-reduction` (Requirement "Zero-valued device removal"), after the disconnected-node lines;
+- the merge lines `Class <c> (<f>):  Merged <n> parallel devices.` and `Class <c> (<f>):  Merged <n> series devices.`, in the order the reduction passes ran.
+
+No committed capture shows disconnected-node lines and merge lines in one attempt, so their order relative to each other is not yet specified. `Flattening unmatched subcell …` lines (capability `lvs-hierarchy`, Requirement "Preparing a cell pair") SHALL come before the empty line. When pre-matching makes another compare attempt, `Making another compare attempt.` SHALL be followed by a new empty line, and the lines above SHALL repeat for the new attempt (NG-ALG-02, NG-HIER-07, NG-HIER-08, NG-PIN-03).
+
+**Pairs without devices.** When either circuit of a compare attempt holds no devices once flattening and reduction are done, this section SHALL NOT be written for that attempt, and no `Netlists …` verification line SHALL follow: the disconnected-node lines are followed directly by the pin table (capability `lvs-hierarchy`), which starts with its own empty line. NG-HIER-07 shows it with circuit 1 left empty, NG-PROP-10, NG-PROP-11 and NG-SET-08 with both circuits empty. No committed capture shows circuit 2 alone without devices; it follows the same rule.
 Compatibility: exact
 (netgen ref: base/netcmp.c:3270-3552, base/netcmp.c:3890-3903)
 
@@ -115,6 +131,21 @@ Compatibility: exact
 - **GIVEN** circuit 1 has 3 nfet and 2 pfet, and circuit 2 has 2 nfet and 2 pfet
 - **WHEN** the summary is written
 - **THEN** it SHALL contain the row `nfet (3)` | `nfet (2) **Mismatch**`, and the row `Number of devices: 5 **Mismatch**` | `Number of devices: 4 **Mismatch**`
+
+#### Scenario: Lines before the summary heading
+- **GIVEN** circuit 2's cell `sub` has a port `B` that reaches no device pin, and circuit 1's `sub` has no port `B`
+- **WHEN** the pair is compared
+- **THEN** the log SHALL contain an empty line, `Cell sub (1) disconnected node: B` and `Subcircuit summary:`, in that order and with nothing between them (NG-PIN-03)
+
+#### Scenario: Attempt with an empty circuit
+- **GIVEN** cell `buf` whose only extra circuit-1 device is removed as zero-valued, so that after the removal circuit 1's `buf` holds no device and circuit 2's `buf` one resistor, with its port `Y2` reaching no device pin
+- **WHEN** pre-matching makes another compare attempt
+- **THEN** the log SHALL contain `Making another compare attempt.`, an empty line, `Cell buf (1) disconnected node: Y2`, an empty line and `Subcircuit pins:`, with no `Subcircuit summary:` and no `Netlists …` line for that attempt (NG-HIER-07)
+
+#### Scenario: Summary class rows as captured
+- **GIVEN** circuit 1 `inv` with two parallel nmos and one pmos, and circuit 2 `inv` with one nmos and one pmos, no setup file
+- **WHEN** the pair is compared
+- **THEN** the log SHALL contain an empty line, `Class inv (0):  Merged 1 parallel devices.`, `Subcircuit summary:`, the header row, a column divider, the rows `nmos (2->1)` | `nmos (1)` and `pmos (1)` | `pmos (1)`, `Number of devices: 2` | `Number of devices: 2`, `Number of nets: 4` | `Number of nets: 4` and a full divider; the two class rows SHALL be compared as a set (NG-ALG-02, Q-LVS-2)
 
 ### Requirement: Net mismatch report
 When a mismatch is found and nets are reported, the log SHALL contain `NET mismatches: Class fragments follow (with fanout counts):` followed by the header row. Then, for each illegal net class:
@@ -136,6 +167,11 @@ Compatibility: exact
 - **WHEN** the net report is written
 - **THEN** it SHALL contain a fragment row `Net: A` | `Net: A`, followed by fanout rows such as `  nfet/gate = 1` | `  pfet/gate = 2`
 
+#### Scenario: Fragment sides of unequal length
+- **GIVEN** circuit 1 `top` connects both inputs `A` and `B` of its instance of `sub` to net `a`, and circuit 2 `top` connects them to nets `a` and `b`
+- **WHEN** the net report is written
+- **THEN** the class block SHALL hold, after its full divider, the rows `Net: a` | `Net: a`, `  sub/A = 1` | `  sub/A = 1`, `  sub/B = 1` | an empty right text, a blank separator row, `(no matching net)` | `Net: b`, an empty left text | `  sub/B = 1`, and then a full divider; the log SHALL then contain `Netlists do not match.` and `Port matching may fail to disambiguate symmetries.` (NG-PIN-05)
+
 ### Requirement: Device mismatch report
 When devices are reported, the log SHALL contain `DEVICE mismatches: Class fragments follow (with node fanout counts):` followed by the header row. Then, for each illegal device class:
 - An empty line.
@@ -152,6 +188,11 @@ Compatibility: exact
 - **GIVEN** an unmatched nfet with source fanout 3 and drain fanout 1, and source/drain permutable
 - **WHEN** the device report is written
 - **THEN** its rows SHALL include `  (drain,source) = (3,1)` or `  (source,drain) = (3,1)`, with names in pin order and counts in decreasing order (verify against netgen)
+
+#### Scenario: Instance with no partner
+- **GIVEN** circuit 1 `top` holds resistors `R1` and `R2` with permutable ends and circuit 2 `top` only `R1`
+- **WHEN** the device report is written
+- **THEN** the class block SHALL hold the rows `Instance: r:1` | `Instance: r:1`, `  (end_a,end_b) = (2,1)` | `  (end_a,end_b) = (1,1)`, a blank separator row, `Instance: r:2` | `(no matching instance)`, `  (end_a,end_b) = (2,1)` | an empty right text, a blank separator row and a full divider (NG-REP-04)
 
 ### Requirement: Pin table
 Pin matching (capability `lvs-hierarchy`) SHALL write the following:
@@ -170,6 +211,11 @@ Compatibility: exact
 - **WHEN** `inv` with pins A, Y, VDD, VSS matches by name
 - **THEN** the table SHALL have four rows whose left and right texts are identical, and SHALL be followed by `Cell pin lists are equivalent.`
 
+#### Scenario: Pin rows in netgen's order
+- **GIVEN** both circuits' `inv` have the ports `A Y VDD VSS` and match uniquely
+- **WHEN** the pin table is written
+- **THEN** netgen 1.5.327 writes the rows `Y`, `A`, `VSS`, `VDD` (NG-REP-01), Hefesto writes them in its deterministic order, and the canonical comparison SHALL compare the rows as a set (Q-LVS-2)
+
 ### Requirement: Property error report
 When property errors are printed after `run resolve`, each failing matched pair SHALL produce the lines specified in capability `lvs-property-matching`:
 - `<i1> vs. <i2>:`, then one line per failing key
@@ -185,6 +231,11 @@ Compatibility: exact
 - **GIVEN** matched nfet instances `M1` and `M5` that differ in L (0.15 versus 0.18)
 - **WHEN** the result is reported
 - **THEN** the log SHALL contain `Netlists match uniquely with property errors.`, `M1 vs. M5:` and the L line
+
+#### Scenario: Header only before a missing property
+- **GIVEN** `property {* cap_mim} derive area w l`, where `w` and `l` are not properties of interest of `cap_mim`, circuit 1's instance with `w=2 l=3` and circuit 2's with `area=6`
+- **WHEN** the result is reported
+- **THEN** the log SHALL contain `Netlists match uniquely with property errors.`, `cap_mim:1 vs. cap_mim:1:` and `Property area in circuit2 has no matching property in circuit1` (NG-PROP-11)
 
 ### Requirement: Structured list result
 `lvs … -list` SHALL return a list with one element per compared pair, in queue order. Each element SHALL be a key/value list whose keys appear in this order, each only when produced:
@@ -207,10 +258,15 @@ Compatibility: exact
 - **WHEN** `lvs … -list` compares a matching `inv` pair with pins
 - **THEN** its element SHALL have the keys `name devices nets badnets badelements pins`, in that order, with empty `badnets` and `badelements`
 
-### Requirement: JSON file
-`lvs … -json` SHALL build the list result and write it to a file. The file name is the log name with its text from the last `.` onward replaced by `.json`. A log name with no `.` gives the name `.json` (see Q-LVS-13).
+#### Scenario: List result of a clean pair as captured
+- **GIVEN** the `inv` pair of NG-REP-01 (ports `A Y VDD VSS`, one pmos and one nmos in each circuit)
+- **WHEN** `lvs … comp.out -list` runs
+- **THEN** netgen 1.5.327 returns `{name {inv inv} devices {{{nmos 1} {pmos 1}} {{nmos 1} {pmos 1}}} nets {4 4} badnets {} badelements {} pins {{Y A VSS VDD} {Y A VSS VDD}}}`; the `devices` lists and the `pins` lists SHALL be compared as sets (Q-LVS-2)
 
-The file SHALL be written line by line in this format. Indentation is exact, and `\` in names is written as `\\` (no other escaping):
+### Requirement: JSON file
+`lvs … -json` SHALL build the list result and write it to a file. The file name is the log name with its text from the last `.` onward replaced by `.json`. A log name with no `.` SHALL get `.json` appended (`comp` gives `comp.json`), in both `netgen-compat` modes (Q-LVS-13 `Resolution:`); netgen 1.5.327 writes the file `.json` instead.
+
+The file SHALL be written line by line in this format. Indentation is exact. Every string SHALL be written with full JSON string escaping, in both `netgen-compat` modes (Q-LVS-13 `Resolution:`): `\` as `\\`, `"` as `\"`, and each byte below 0x20 as `\b`, `\f`, `\n`, `\r` or `\t` where one exists, else as `\u00` and two lowercase hexadecimal digits. netgen escapes only `\`, so a name holding `"` makes its file invalid JSON (NG-REP-04 writes `"b"q"`); NG-REP-04's `comp.json` is a decision deviation:
 
 ```
 [
@@ -297,6 +353,13 @@ The file SHALL be written line by line in this format. Indentation is exact, and
 - Each pair's closing `}` SHALL be followed by `,` unless it is the last pair.
 - An empty count SHALL be written as 0.
 - An empty `badnets` or `badelements` SHALL be written as its opening line followed directly by its closing line.
+- An empty `devices` list of one circuit SHALL be written as an empty array, its opening `[` line followed directly by its closing `]` line (Q-LVS-13 `Resolution:`; netgen writes `["", ]`).
+- A `(no matching net)` entry SHALL carry the single fanout entry `[ "", "", 0 ]`, and a `(no matching instance)` entry the single pin entry `[ "", 0 ]` (NG-REP-04).
+- A group of permutable pins SHALL appear in `badnets` as one pin string that joins the names with `|` (`"end_a|end_b"`), and in `badelements` as one entry with the group's first pin name and first count as `comp.out` lists them (`[ "end_a", 2 ]` where `comp.out` has `(end_a,end_b) = (2,1)`) (NG-REP-04).
+- `devices` SHALL hold the counts after reduction (`["nmos", 1]` for the summary entry `nmos (2->1)`, NG-REP-02).
+- In `properties`, instances SHALL be named as in the property error report (`nmos:1`), and each value SHALL be a string: an integer in decimal (`"2"`), a double in `%g` form with no leading zeros in its exponent (`"1e-6"` and `"1.05e-6"`, where `comp.out` prints `1e-06` and `1.05e-06`) (NG-REP-02, NG-REP-03).
+- Names SHALL be written as stored: `a%%d` is `"a%%d"` in the file (NG-REP-04; Hefesto writes `comp.out` literally too, Q-LVS-12).
+- The order of `devices`, `pins` and fragment entries follows netgen's internal order (NG-REP-03 lists the pins of a cell with ports `d g s b` as `g s d b`); they SHALL be compared as sets (Q-LVS-2).
 Compatibility: exact
 (netgen ref: tcltk/netgen.tcl.in:32-355, tcltk/netgen.tcl.in:726-730)
 
@@ -307,6 +370,20 @@ Compatibility: exact
 #### Scenario: Nets block
 - **GIVEN** a pair with 4 nets in each circuit
 - **THEN** the JSON SHALL contain the lines `   "nets": [`, `    4,`, `    4` and `   ],`
+
+#### Scenario: JSON name without an extension
+- **WHEN** `lvs a.spice b.spice setup.tcl comp -json` finishes
+- **THEN** `comp.json` SHALL be written next to `comp`, in both `netgen-compat` modes (Q-LVS-13)
+
+#### Scenario: Quote in a net name
+- **GIVEN** a mismatched pair with the net `b"q` (NG-REP-04)
+- **WHEN** `comp.json` is written
+- **THEN** the net SHALL appear as `"b\"q"` and the file SHALL parse as JSON
+
+#### Scenario: Merged multiplier and doubles in properties
+- **GIVEN** circuit 1 `inv` with two parallel nmos merged into one and circuit 2 `inv` with one nmos (NG-REP-02), and a second run whose single nmos differs in `W` (1u against 1.05u, NG-REP-03)
+- **WHEN** `comp.json` is written
+- **THEN** the first file SHALL hold `["nmos", 1]` in both `devices` lists and the property entries `"nmos:1"` with `["M", "2"]` and `"nmos:1"` with `["M", "1"]`; the second SHALL hold `["W", "1e-6"]` and `["W", "1.05e-6"]`
 
 ### Requirement: Result classification
 Hefesto SHALL expose each compared pair, and the overall run, as a structured result through the command API (capability `hefesto-architecture`). The status SHALL be exactly one of the values below; `uresult` is the netgen `verify unique` code:
