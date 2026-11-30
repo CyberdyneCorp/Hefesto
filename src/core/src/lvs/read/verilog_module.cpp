@@ -438,24 +438,27 @@ bool VerilogReader::named_connection(ModuleState& module, PendingInstance& pendi
   return true;
 }
 
+bool VerilogReader::connection_item(ModuleState& module, PendingInstance& pending) {
+  if (peek().is(",") || peek().is(")")) {
+    pending.positional.emplace_back();  // an empty positional connection
+    return true;
+  }
+  if (accept(".")) {
+    return named_connection(module, pending);
+  }
+  auto bits = connection(module, 0);
+  if (!bits) {
+    return false;
+  }
+  pending.positional.push_back(std::move(*bits));
+  return true;
+}
+
 bool VerilogReader::instance_connections(ModuleState& module, PendingInstance& pending) {
   if (accept(")")) {
     return true;
   }
-  for (;;) {
-    if (peek().is(",") || peek().is(")")) {
-      pending.positional.emplace_back();  // an empty positional connection
-    } else if (accept(".")) {
-      if (!named_connection(module, pending)) {
-        break;
-      }
-    } else {
-      auto bits = connection(module, 0);
-      if (!bits) {
-        break;
-      }
-      pending.positional.push_back(std::move(*bits));
-    }
+  while (connection_item(module, pending)) {
     if (accept(")")) {
       return true;
     }

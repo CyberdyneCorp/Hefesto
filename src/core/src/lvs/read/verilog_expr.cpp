@@ -105,50 +105,47 @@ std::optional<i64> divide(i64 a, i64 b, bool remainder) noexcept {
   return remainder ? a % b : a / b;
 }
 
-std::optional<i64> arithmetic(std::string_view op, i64 a, i64 b) noexcept {
-  const u64 ua = static_cast<u64>(a);
-  const u64 ub = static_cast<u64>(b);
-  if (op == "+") {
-    return wrap(ua + ub);
-  }
-  if (op == "-") {
-    return wrap(ua - ub);
-  }
-  if (op == "*") {
-    return wrap(ua * ub);
-  }
-  if (op == "/" || op == "%") {
-    return divide(a, b, op == "%");
-  }
-  if (op == "**") {
-    return power(a, b);
-  }
-  return shift(a, b, op);
+using Apply = std::optional<i64> (*)(i64, i64);
+
+std::optional<i64> truth(bool value) noexcept {
+  return value ? 1 : 0;
 }
 
+u64 bits(i64 value) noexcept {
+  return static_cast<u64>(value);
+}
+
+/// The binary operators: each wraps at 64 bits; division by zero is no
+/// constant.
+constexpr auto kApply = std::to_array<std::pair<std::string_view, Apply>>({
+    {"||", [](i64 a, i64 b) { return truth(a != 0 || b != 0); }},
+    {"&&", [](i64 a, i64 b) { return truth(a != 0 && b != 0); }},
+    {"|", [](i64 a, i64 b) -> std::optional<i64> { return wrap(bits(a) | bits(b)); }},
+    {"^", [](i64 a, i64 b) -> std::optional<i64> { return wrap(bits(a) ^ bits(b)); }},
+    {"&", [](i64 a, i64 b) -> std::optional<i64> { return wrap(bits(a) & bits(b)); }},
+    {"==", [](i64 a, i64 b) { return truth(a == b); }},
+    {"===", [](i64 a, i64 b) { return truth(a == b); }},
+    {"!=", [](i64 a, i64 b) { return truth(a != b); }},
+    {"!==", [](i64 a, i64 b) { return truth(a != b); }},
+    {"<", [](i64 a, i64 b) { return truth(a < b); }},
+    {"<=", [](i64 a, i64 b) { return truth(a <= b); }},
+    {">", [](i64 a, i64 b) { return truth(a > b); }},
+    {">=", [](i64 a, i64 b) { return truth(a >= b); }},
+    {"<<", [](i64 a, i64 b) -> std::optional<i64> { return shift(a, b, "<<"); }},
+    {"<<<", [](i64 a, i64 b) -> std::optional<i64> { return shift(a, b, "<<<"); }},
+    {">>", [](i64 a, i64 b) -> std::optional<i64> { return shift(a, b, ">>"); }},
+    {">>>", [](i64 a, i64 b) -> std::optional<i64> { return shift(a, b, ">>>"); }},
+    {"+", [](i64 a, i64 b) -> std::optional<i64> { return wrap(bits(a) + bits(b)); }},
+    {"-", [](i64 a, i64 b) -> std::optional<i64> { return wrap(bits(a) - bits(b)); }},
+    {"*", [](i64 a, i64 b) -> std::optional<i64> { return wrap(bits(a) * bits(b)); }},
+    {"/", [](i64 a, i64 b) { return divide(a, b, false); }},
+    {"%", [](i64 a, i64 b) { return divide(a, b, true); }},
+    {"**", [](i64 a, i64 b) -> std::optional<i64> { return power(a, b); }},
+});
+
 std::optional<i64> apply(std::string_view op, i64 a, i64 b) noexcept {
-  if (op == "||") {
-    return (a != 0 || b != 0) ? 1 : 0;
-  }
-  if (op == "&&") {
-    return (a != 0 && b != 0) ? 1 : 0;
-  }
-  if (op == "|" || op == "^" || op == "&") {
-    const u64 ua = static_cast<u64>(a);
-    const u64 ub = static_cast<u64>(b);
-    return wrap(op == "|" ? (ua | ub) : (op == "^" ? (ua ^ ub) : (ua & ub)));
-  }
-  if (op == "==" || op == "===") {
-    return a == b ? 1 : 0;
-  }
-  if (op == "!=" || op == "!==") {
-    return a != b ? 1 : 0;
-  }
-  if (op == "<" || op == "<=" || op == ">" || op == ">=") {
-    const bool r = op == "<" ? a < b : (op == "<=" ? a <= b : (op == ">" ? a > b : a >= b));
-    return r ? 1 : 0;
-  }
-  return arithmetic(op, a, b);
+  const auto* it = std::find_if(kApply.begin(), kApply.end(), [&](const auto& entry) { return entry.first == op; });
+  return it == kApply.end() ? std::nullopt : it->second(a, b);
 }
 
 i64 clog2(i64 value) noexcept {

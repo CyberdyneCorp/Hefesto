@@ -153,6 +153,7 @@ class VerilogReader {
   bool instance(ModuleState& module, const PendingInstance& base, const Token& type);
   bool instance_connections(ModuleState& module, PendingInstance& pending);
   bool named_connection(ModuleState& module, PendingInstance& pending);
+  bool connection_item(ModuleState& module, PendingInstance& pending);
   void overrides(PendingInstance& pending);
   void module_items(ModuleState& module, std::size_t depth, bool in_block);
   void module_item(ModuleState& module, std::size_t depth);
