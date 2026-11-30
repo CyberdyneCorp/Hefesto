@@ -154,24 +154,30 @@ class PlotDeviationBlockTest(unittest.TestCase):
         block = m10_cases.plot_deviation_block()
         self.assertTrue(block.startswith(m10_cases.PLOT_BEGIN))
         for spec in SPECS:
-            if spec.id in m10_cases.PLOT_REPLAYED:
+            entry = m10_cases.plot_deviation_entry(spec)
+            if spec.id in m10_cases.PLOT_REPLAYED and spec.id not in m10_cases.PLOT_DECISIONS:
                 self.assertNotIn(f"[{spec.id}]\n", block)
             else:
                 self.assertIn(f"[{spec.id}]\n", block)
+                self.assertEqual("deferred" in entry, spec.id not in m10_cases.PLOT_REPLAYED)
         self.assertEqual(block.count('deferred = "M10"'), 20 - len(m10_cases.PLOT_REPLAYED))
 
     def test_decisions(self):
-        entry = m10_cases.plot_deviation_entry(SPECS[2])
-        self.assertIn('decisions = ["Q-MISC-42"]', entry)
-        m10_cases.PLOT_REPLAYED.add("MISC-PLOT-03")
+        saved = set(m10_cases.PLOT_REPLAYED)
+        m10_cases.PLOT_REPLAYED.difference_update({"MISC-PLOT-01", "MISC-PLOT-03"})
         try:
+            entry = m10_cases.plot_deviation_entry(SPECS[2])
+            self.assertIn('decisions = ["Q-MISC-42"]', entry)
+            self.assertIn("deferred", entry)
+            m10_cases.PLOT_REPLAYED.add("MISC-PLOT-03")
             entry = m10_cases.plot_deviation_entry(SPECS[2])
             self.assertNotIn("deferred", entry)
             self.assertIn('outputs = ["c.ps"]', entry)
             m10_cases.PLOT_REPLAYED.add("MISC-PLOT-01")
             self.assertIsNone(m10_cases.plot_deviation_entry(SPECS[0]))
         finally:
-            m10_cases.PLOT_REPLAYED.difference_update({"MISC-PLOT-01", "MISC-PLOT-03"})
+            m10_cases.PLOT_REPLAYED.clear()
+            m10_cases.PLOT_REPLAYED.update(saved)
 
     def test_update_keeps_the_rest(self):
         with tempfile.TemporaryDirectory() as tmp:

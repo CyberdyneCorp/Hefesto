@@ -22,7 +22,16 @@
 
 namespace hefesto::plot {
 
-/// Writes the PostScript plot of `region` to `out`.
+/// PLOT-PS-001 "Nothing to plot: the plotted area has zero width or
+/// height." when `region.area` has no area (Q-MISC-48, both modes): the
+/// `plot` command checks it before it creates the file.
+[[nodiscard]] diag::Status check_postscript_area(const Region& region);
+
+/// Writes the PostScript plot of `region` to `out` (Magic's PlotPS; the
+/// prologue is the embedded assets/plot/magicps.pro). Refuses a zero-area
+/// region before writing anything (check_postscript_area); a style naming
+/// an undefined colour or pattern is reported to `context.sink`
+/// (PLOT-PS-002) and skipped.
 [[nodiscard]] diag::Status write_postscript(const Region& region, const PlotTech& plot_tech, const Params& params,
                                             const PlotContext& context, std::ostream& out);
 

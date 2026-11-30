@@ -92,6 +92,7 @@ six sg13g2 modules above; `ngspice-manifest.json` lists each with its source's S
 |---|---|---|---|---|
 | cgltf | v1.15, commit `360db1a95480fe102ae9c69b27c5d101167ff5ba` | MIT | all packages (core, header-only; the 3D view's glTF export) | https://github.com/jkuhlmann/cgltf |
 | Magic scmos display-style and colour-map files (`mos.7bit.dstyle`, `mos.7bit.std.cmap`, `mos.7bit.mraster.cmap`, `mos.7bit.mraster_dstyle`) | Magic 8.3.694, commit `fc5daa9e2856b89a0a3056f296ded1fd4474e39e`, `scmos/`, unmodified | UC Berkeley permissive notice (Magic) and, for `mos.7bit.dstyle`, the MOSIS/USC notice kept in the file's header | all packages (`assets/plot/`, embedded in the core for the PNM plot colours; plot-output "Platform mechanism of plot output", Q-MISC-44) | https://github.com/RTimothyEdwards/magic |
+| Magic PostScript prologue (`magicps.pro`) | Magic 8.3.694, commit `fc5daa9e2856b89a0a3056f296ded1fd4474e39e`, `magic/magicps.pro`, unmodified (SHA-256 in `docs/contributing/plot-assets.md`) | UC Berkeley permissive notice (Magic) | all packages (`assets/plot/`, embedded in the core as the PostScript plot prologue; plot-output "PostScript file layout", Q-MISC-44) | https://github.com/RTimothyEdwards/magic |
 
 ## libcurl
 
@@ -293,6 +294,19 @@ In M3 (`openspec/changes/m3-drc`):
 | DRC engine (marking, squares, interactions, arrays, background checker) | `src/core/src/drc/engine/`, the `drc::check_this` calls in `src/core/src/{db,select,cell,undo,wiring}/`, `src/core/src/cmd/dispatcher.cpp` (background state per command) | `drc/DRCcontin.c`, `drc/DRCsubcell.c`, `drc/DRCarray.c`, `drc/DRCmain.c`, `database/DBcellsrch.c`, `database/DBcellbox.c`, `database/DBcellcopy.c`, `database/DBio.c`, `textio/txCommands.c` (`TxTclDispatch`) |
 | `drc` command and reporting (including the option help text) | `src/core/src/drc/commands/` | `commands/CmdCD.c` (`CmdDrc`, `cmdDrcOption`), `drc/DRCmain.c`, `drc/DRCtech.c`, `dbwind/DBWprocs.c`, `dbwind/DBWtools.c`, `utils/lookup.c` |
 | mask hints | `src/core/src/hints/`, the hint paths of `src/core/src/db/{property,flatten,commands_labels}.cpp` and `src/core/src/cell/mag_reader_records.cpp` | `database/DBprop.c`, `database/DBio.c`, `database/DBcellcopy.c`, `database/DBcellsrch.c`, `database/DBtiles.c`, `drc/DRCbasic.c` (exception scoping), `cif/CIFgen.c` (`CIFOP_MASKHINTS`), `cif/CIFrdcl.c` (`gds maskhints`) |
+
+In M10 (`openspec/changes/m10-plot-route`; the `plot` and `mzrouter` technology sections landed in round 0, the rest in round 2):
+
+| Area | Hefesto files | Magic sources |
+|---|---|---|
+| `plot` command, parameters and plot files | `src/core/src/plot/{cmd,params,io}/` | `plot/plotCmd.c`, `plot/plotMain.c`, `plot/plotPNM.c` (file opening), `commands/CmdSubrs.c`, `utils/strdup.c` |
+| `plot` technology section | `src/core/src/plot/tech/` | `plot/plotMain.c`, `plot/plotPS.c`, `plot/plotPNM.c` |
+| PostScript plot | `src/core/src/plot/ps/` (header, paint, boundaries, cell outlines, labels, `GrClipTriangle`) | `plot/plotPS.c`, `magic/magicps.pro`, `graphics/grClip.c`, `database/DBcellbox.c`, `utils/match.c` |
+| PNM plot | `src/core/src/plot/pnm/` (Lanczos table, strips, downsampling, antialiasing) | `plot/plotPNM.c` |
+| view export text placement | `src/core/src/display/export/` | `graphics/grText.c` |
+| `mzrouter` technology section | `src/core/src/route/tech/` | `mzrouter/mzTech.c`, `mzrouter/mzMain.c` |
+| maze router engine | `src/core/src/route/maze/` | `mzrouter/mzMain.c`, `mzrouter/mzStart.c`, `mzrouter/mzBlock.c`, `mzrouter/mzHint.c`, `mzrouter/mzEstimate.c`, `mzrouter/mzSearch.c`, `mzrouter/mzXtnd{Rght,Left,Up,Down}.c`, `mzrouter/mzWalk.c`, `mzrouter/mzSubrs.c`, `mzrouter/mzInternal.h`, `utils/heap.c`, `database/DBpaint.c`, `database/DBtiles.c`, `database/DBtreesrch.c` |
+| `iroute` dispatch, help and parameter subcommands | `src/core/src/route/iroute/` | `irouter/irCommand.c`, `irouter/irMain.c`, `mzrouter/mzTech.c`, `utils/lookup.c`, `utils/set.c`, `utils/strdup.c` |
 
 Magic's license (`LICENSE` at the pinned commit):
 

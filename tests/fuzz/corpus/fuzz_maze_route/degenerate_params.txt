@@ -1,0 +1,13 @@
+style irouter
+layer m1 64 32 256 1
+%%
+paint metal1 0 0 4 4
+paint metal1 60 0 64 4
+start metal1 0 0
+dest metal1 60 0 64 4
+param bounds 0
+param window 0
+param rate 0
+param walk 0
+param expand 0
+param estimate 0

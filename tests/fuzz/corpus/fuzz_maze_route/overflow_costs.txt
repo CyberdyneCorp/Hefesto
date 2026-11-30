@@ -1,0 +1,9 @@
+style irouter
+layer m2 1 1 1 1
+layer m1 2147483647 2147483647 2147483647 2147483647
+contact via metal1 metal2 2147483647
+%%
+paint metal1 -400 -400 400 400
+start metal1 -400 -400
+dest metal1 0 0 0 0
+dest metal2 399 399 400 400

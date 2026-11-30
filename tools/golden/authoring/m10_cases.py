@@ -693,7 +693,11 @@ PLOT_REASON = ("captured from Magic 8.3.694 (m10-plot-route design D19); hefesto
                "deferral when the case replays")
 # Case IDs whose replay passes (or differs only as their decisions document).
 # MISC-PLOT-20 (the plot section's error messages) replays since PLOTTECH tasks 4.1-4.2.
-PLOT_REPLAYED: set[str] = {"MISC-PLOT-20"}
+# MISC-PLOT-12 waits for Q-MISC-114 (window sizes) and MISC-PLOT-16 for the LEF/scaling console lines.
+PLOT_REPLAYED: set[str] = {"MISC-PLOT-01", "MISC-PLOT-02", "MISC-PLOT-03", "MISC-PLOT-04", "MISC-PLOT-05",
+                           "MISC-PLOT-06", "MISC-PLOT-07", "MISC-PLOT-08", "MISC-PLOT-09", "MISC-PLOT-10",
+                           "MISC-PLOT-11", "MISC-PLOT-13", "MISC-PLOT-14", "MISC-PLOT-15", "MISC-PLOT-17",
+                           "MISC-PLOT-18", "MISC-PLOT-19", "MISC-PLOT-20"}
 VERSATEC_REASON = ("Q-MISC-51 (a): Versatec and HP RTL plotting are dropped (platform deviation); only the "
                    "masked lines listed in the case's case.toml notes may differ")
 # Cases whose Magic output shows a decision Hefesto does not reproduce: (decisions, outputs, reason).
@@ -701,6 +705,10 @@ PLOT_DECISIONS: dict[str, tuple[list[str], list[str], str]] = {
     "MISC-PLOT-03": (["Q-MISC-42"], ["c.ps"], "Q-MISC-42: Hefesto escapes the label's '(' in the PostScript "
                      "string, in both modes; Magic writes it unescaped"),
     "MISC-PLOT-05": (["Q-MISC-51"], ["stdout.txt", "stderr.txt"], VERSATEC_REASON),
+    "MISC-PLOT-11": (["Q-MISC-103", "Q-MISC-105"], ["stdout.txt", "stderr.txt", "exit.txt", "collected/*"],
+                     "Q-MISC-103/-105: Magic exits with SIGSEGV (139) on plot postscript and plot pnm without a "
+                     "plot section; Hefesto warns, writes x.ps and x.pnm with the defaults and continues, in both "
+                     "modes"),
     "MISC-PLOT-13": (["Q-MISC-51"], ["stdout.txt"], VERSATEC_REASON),
     "MISC-PLOT-17": (["Q-MISC-51"], ["stdout.txt"], VERSATEC_REASON),
 }
