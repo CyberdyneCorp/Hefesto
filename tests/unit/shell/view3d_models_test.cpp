@@ -20,6 +20,7 @@
 #include <iterator>
 #include <memory>
 #include <mutex>
+#include <new>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -2015,7 +2016,8 @@ TEST_CASE("the net overlay is searched again only when the selection, the model 
 
 TEST_CASE("Overlay without extraction data: extraction entries disabled with the missing file named",
           "[cap:hefesto-3d-visualization][req:Parasitic and field overlays]") {
-  OverlaySources none{"inv_1"};
+  OverlaySources none;
+  none.cell = "inv_1";
   const std::vector<OverlayEntryView> entries = overlay_entries(none, OverlayKind::none);
   REQUIRE(entries.size() == 7);
   std::vector<std::string> labels;
@@ -2043,7 +2045,9 @@ TEST_CASE("Overlay without extraction data: extraction entries disabled with the
   // A requested overlay without data falls back to None: nothing else changes.
   CHECK(effective_overlay(OverlayKind::node_capacitance, none) == OverlayKind::none);
 
-  OverlaySources extracted{"inv_1", true};
+  OverlaySources extracted;
+  extracted.cell = "inv_1";
+  extracted.ext = true;
   const std::vector<OverlayEntryView> after = overlay_entries(extracted, OverlayKind::node_capacitance);
   CHECK(after[1].enabled);
   CHECK(after[1].selected);
@@ -2252,7 +2256,8 @@ TEST_CASE("the overlay loader keeps only the latest submission's result",
 
 TEST_CASE("an overlay is loaded again when the cell, a data file's mtime, the mode or the model change",
           "[cap:hefesto-3d-visualization][req:Parasitic and field overlays]") {
-  const OverlayKey a{OverlayKind::node_capacitance, "inv_1", "/w/inv_1.ext", 100, "", 0, false, 1, true, 0.0};
+  const OverlayKey a{OverlayKind::node_capacitance, "inv_1", "/w/inv_1.ext", 100, "", 0, false, 1, true, 0.0,
+                     "", 0.0, "", 0};
   OverlayKey b = a;
   CHECK(a == b);
   b.ext_mtime = 101;
@@ -2538,4 +2543,450 @@ TEST_CASE("Capacitance heat map: the capture's check that the prisms lie on the 
   CHECK_FALSE(prisms_within_layers(std::vector<ov::ColoredPrism>{prism(100.0F, 140.0F)}, heights));
   CHECK(prisms_within_layers({}, heights));
   CHECK_FALSE(prisms_within_layers(std::vector<ov::ColoredPrism>{prism(0.5F, 0.7F)}, {}));
+}
+
+// --- task 15.4: field overlays bound through a FieldSource ---------------------------
+
+namespace {
+
+constexpr std::string_view kRun = "20261130-101500-inv_tb-tt";
+
+/// A fake M9 source: the quantities it lists, each loaded as two samples on
+/// the fixture cell's metal (or a failure with `error`).
+class FakeFieldSource final : public ov::FieldSource {
+ public:
+  explicit FakeFieldSource(std::vector<ov::FieldQuantity> listed, std::string error = {})
+      : listed_(std::move(listed)), error_(std::move(error)) {}
+
+  [[nodiscard]] std::vector<ov::FieldQuantity> quantities() const override { return listed_; }
+
+  [[nodiscard]] hefesto::diag::Outcome<ov::FieldSet> load(ov::FieldQuantity q) const override {
+    if (!error_.empty()) {
+      hefesto::diag::Diagnostic d;
+      d.code = "VIEW3D-OVERLAY-005";
+      d.severity = hefesto::diag::Severity::warning;
+      d.text = error_;
+      return d;
+    }
+    ov::FieldSet set;
+    set.quantity = q;
+    set.run_id = std::string{kRun};
+    set.qualifier = q == ov::FieldQuantity::current_density ? "approximate" : "estimated";
+    set.unit = q == ov::FieldQuantity::current_density ? "mA/um" : "";  // as M9 gives it, else the default
+    const bool ratio = q == ov::FieldQuantity::em_ratio;
+    set.samples = {{db::Rect{0, 0, 50, 50}, std::nullopt, "w1", ratio ? 0.5 : 0.125},
+                   {db::Rect{50, 0, 100, 50}, std::nullopt, "w2", ratio ? 1.25 : 3.456789}};
+    return set;
+  }
+
+ private:
+  std::vector<ov::FieldQuantity> listed_;
+  std::string error_;
+};
+
+/// A source whose load throws (an allocation failure in M9's reader).
+class ThrowingFieldSource final : public ov::FieldSource {
+ public:
+  [[nodiscard]] std::vector<ov::FieldQuantity> quantities() const override {
+    return {ov::FieldQuantity::current_density};
+  }
+  [[nodiscard]] hefesto::diag::Outcome<ov::FieldSet> load(ov::FieldQuantity /*q*/) const override {
+    throw std::bad_alloc();
+  }
+};
+
+// One field load of the open window's cell from `source`, as the tab submits it.
+ov::OverlayScene load_field(ClientSession& s, OverlayKind overlay, std::shared_ptr<const ov::FieldSource> source,
+                            std::optional<ov::FieldQuantity> quantity = std::nullopt) {
+  OverlayLoad load;
+  load.overlay = overlay;
+  load.cell = s.window().cell;
+  load.magic_compat = s.project.compat.magic_compat;
+  auto mesh = std::make_shared<view3d::MeshModel>();
+  mesh->units_per_root = 1;
+  load.mesh = mesh;
+  load.window = s.window();
+  load.editor = &s.editor;
+  load.lock = &s.editor.database_lock;
+  load.fs = &s.services.view().files;
+  load.fields = std::move(source);
+  load.quantity = quantity;
+  hefesto::diag::CollectingSink sink;
+  return load_overlay(load, sink);
+}
+
+/// Restores the product's factory when a test that set its own ends.
+struct FactoryGuard {
+  FactoryGuard() = default;
+  FactoryGuard(const FactoryGuard&) = delete;
+  FactoryGuard& operator=(const FactoryGuard&) = delete;
+  ~FactoryGuard() { set_field_source_factory(nullptr); }
+};
+
+}  // namespace
+
+TEST_CASE("Field overlays: the entries are enabled exactly for the quantities the source lists",
+          "[cap:hefesto-3d-visualization][req:Parasitic and field overlays]") {
+  using Q = ov::FieldQuantity;
+  for (const bool compat : {true, false}) {
+    INFO("magic-compat " << compat);
+    ClientSession s(compat);
+    open(s);
+    const FactoryGuard guard;
+    FieldSourceContext context;
+    context.cell = s.window().cell;
+    context.magic_compat = compat;
+    context.editor = &s.editor;
+    // Without a finished run the product's factory binds nothing: the entries name the missing run.
+    CHECK(field_source_factory()(context) == nullptr);
+    CHECK(default_field_source(context) == nullptr);
+    const OverlaySources none = overlay_sources("c3d", OverlayFiles{}, nullptr);
+    CHECK(none.fields.empty());
+    std::vector<OverlayEntryView> entries = overlay_entries(none, OverlayKind::none);
+    CHECK_FALSE(entries[4].enabled);
+    CHECK(entries[4].reason == "needs a simulation run (M9)");
+    CHECK(entries[4].label == "Current density (needs simulation (M9))");
+    CHECK_FALSE(entries[5].enabled);
+    CHECK_FALSE(entries[6].enabled);
+    CHECK(effective_overlay(OverlayKind::current_density, none) == OverlayKind::none);
+
+    // A factory that binds a current-density source.
+    set_field_source_factory([](const FieldSourceContext&) -> std::shared_ptr<const ov::FieldSource> {
+      return std::make_shared<FakeFieldSource>(std::vector<Q>{Q::current_density});
+    });
+    const std::shared_ptr<const ov::FieldSource> current = field_source_factory()(context);
+    REQUIRE(current != nullptr);
+    const OverlaySources cd = overlay_sources("c3d", OverlayFiles{}, current.get());
+    CHECK(cd.fields == std::vector<Q>{Q::current_density});
+    entries = overlay_entries(cd, OverlayKind::current_density);
+    CHECK(entries[4].enabled);
+    CHECK(entries[4].selected);
+    CHECK(entries[4].label == "Current density");
+    CHECK_FALSE(entries[5].enabled);
+    CHECK(entries[5].reason == "needs a reliability run (M9)");
+    CHECK_FALSE(entries[6].enabled);
+    CHECK_FALSE(entries[1].enabled);  // the extraction entries still follow the files
+    CHECK(effective_overlay(OverlayKind::current_density, cd) == OverlayKind::current_density);
+
+    // A reliability source: IR drop and Electromigration, not Current density.
+    const FakeFieldSource reliability({Q::ir_drop, Q::em_ratio});
+    const OverlaySources rel = overlay_sources("c3d", OverlayFiles{}, &reliability);
+    entries = overlay_entries(rel, OverlayKind::none);
+    CHECK_FALSE(entries[4].enabled);
+    CHECK(entries[4].reason == "needs a simulation run (M9)");
+    CHECK(entries[5].enabled);
+    CHECK(entries[6].enabled);
+    CHECK(effective_overlay(OverlayKind::current_density, rel) == OverlayKind::none);
+
+    // An empty function restores the product's factory.
+    set_field_source_factory(nullptr);
+    CHECK(field_source_factory()(context) == nullptr);
+  }
+}
+
+TEST_CASE("Field overlays: the legend shows the FieldSet's own values, unit and range unchanged",
+          "[cap:hefesto-3d-visualization][req:Parasitic and field overlays]") {
+  using Q = ov::FieldQuantity;
+  for (const bool compat : {true, false}) {
+    INFO("magic-compat " << compat);
+    ClientSession s(compat);
+    open(s);
+    const auto source = std::make_shared<FakeFieldSource>(std::vector<Q>{Q::current_density});
+    const ov::OverlayScene scene = load_field(s, OverlayKind::current_density, source);
+    CHECK(scene.kind == OverlayKind::current_density);
+    CHECK(scene.prisms.size() == 2);
+    REQUIRE(scene.dataset.values.size() == 2);
+    CHECK(scene.dataset.values[1].value == 3.456789);  // as given, not rounded or rescaled
+    const LegendView v = overlay_legend_view(scene);
+    CHECK(v.visible);
+    CHECK(v.title == "current.density");
+    CHECK(v.unit == "mA/um");  // the unit as M9 gives it
+    CHECK(v.range_text == "0.125 – 3.46 mA/um");
+    CHECK(v.source == "Run " + std::string{kRun} + ", approximate");
+    CHECK(v.notice.find("Run ") == std::string::npos);  // on the source line, not twice
+    CHECK(v.accessible_name ==
+          "Legend: current.density in mA/um, from 0.125 to 3.46 mA/um; Run " + std::string{kRun} + ", approximate");
+
+    // The frame draws the scene's prisms with the scene's colours.
+    Frame frame;
+    frame.set_scene(std::make_shared<const ov::OverlayScene>(scene), OverlayKind::current_density);
+    hefesto::render::DrawParams params;
+    OverlayControls controls;
+    controls.overlay = OverlayKind::current_density;
+    REQUIRE(frame.apply(params, OverlayKind::current_density, controls));
+    REQUIRE(params.heat_prisms.size() == 2);
+    CHECK(params.heat_prisms[1].rgb == scene.prisms[1].rgb);
+    CHECK(params.dim_base);
+
+    // Electromigration: em.ratio by default with its band legend; the
+    // default units when M9 gives none.
+    const auto em = std::make_shared<FakeFieldSource>(std::vector<Q>{Q::ir_drop, Q::em_density, Q::em_ratio});
+    const ov::OverlayScene ratio = load_field(s, OverlayKind::electromigration, em);
+    CHECK(ratio.dataset.name == "em.ratio");
+    CHECK(ratio.dataset.unit.empty());
+    const LegendView rv = overlay_legend_view(ratio);
+    CHECK(rv.title == "em.ratio");
+    CHECK(rv.source == "Run " + std::string{kRun} + ", estimated");
+    CHECK(rv.notice.find("r_warn 0.800 and 1.0") != std::string::npos);
+    CHECK(rv.stops.size() == ratio.legend.positions.size());  // the band steps
+    CHECK(load_field(s, OverlayKind::electromigration, em, Q::em_density).dataset.unit == "mA/µm");
+    CHECK(load_field(s, OverlayKind::ir_drop, em).dataset.unit == "mV");
+  }
+}
+
+TEST_CASE("Field overlays: a legend without a run or qualifier is the plain legend",
+          "[cap:hefesto-3d-visualization][req:Parasitic and field overlays]") {
+  const ov::OverlayScene scene = ov::missing_data_scene(OverlayKind::current_density, "no vectors");
+  const LegendView a = overlay_legend_view(scene);
+  const LegendView b = legend_view(scene.legend, scene.notice);
+  CHECK(a.source.empty());
+  CHECK(a.notice == b.notice);
+  CHECK(a.accessible_name == b.accessible_name);
+}
+
+TEST_CASE("Field overlays: the Dataset stepper picks among the source's datasets of the overlay",
+          "[cap:hefesto-3d-visualization][req:Parasitic and field overlays]") {
+  using Q = ov::FieldQuantity;
+  const FakeFieldSource source({Q::em_density, Q::ir_current, Q::em_ratio, Q::em_cut, Q::ir_drop});
+  const OverlaySources sources = overlay_sources("c3d", OverlayFiles{}, &source);
+  OverlayControls c;
+  c.overlay = OverlayKind::electromigration;
+  CHECK(field_quantities(sources.fields, OverlayKind::electromigration) ==
+        std::vector<Q>{Q::em_density, Q::em_ratio, Q::em_cut});
+  CHECK(shown_quantity(c, sources, OverlayKind::electromigration) == Q::em_ratio);  // the default
+  OverlayStepperView v = dataset_stepper(c, sources, OverlayKind::electromigration);
+  CHECK(v.label == "Dataset");
+  CHECK(v.value == "em.ratio");
+  CHECK(v.accessible_name == "Overlay dataset, em.ratio");
+  CHECK(v.down_enabled);
+  CHECK(v.up_enabled);
+  c.field_quantity = step_quantity(c, sources, OverlayKind::electromigration, 1);
+  CHECK(c.field_quantity == Q::em_cut);
+  CHECK_FALSE(dataset_stepper(c, sources, OverlayKind::electromigration).up_enabled);
+  CHECK(step_quantity(c, sources, OverlayKind::electromigration, 1) == Q::em_cut);  // clamped
+  c.field_quantity = step_quantity(c, sources, OverlayKind::electromigration, -2);
+  CHECK(c.field_quantity == Q::em_density);
+  // IR drop: ir.drop by default; a choice of another overlay's dataset is ignored.
+  CHECK(shown_quantity(c, sources, OverlayKind::ir_drop) == Q::ir_drop);
+  // One dataset only, or no field overlay shown: the stepper does not act.
+  const FakeFieldSource one({Q::current_density});
+  const OverlaySources single = overlay_sources("c3d", OverlayFiles{}, &one);
+  v = dataset_stepper(OverlayControls{}, single, OverlayKind::current_density);
+  CHECK(v.value == "current.density");
+  CHECK_FALSE(v.down_enabled);
+  CHECK_FALSE(v.up_enabled);
+  v = dataset_stepper(OverlayControls{}, sources, OverlayKind::node_capacitance);
+  CHECK(v.value == "–");
+  CHECK_FALSE(v.up_enabled);
+  CHECK_FALSE(shown_quantity(OverlayControls{}, single, OverlayKind::ir_drop).has_value());
+}
+
+TEST_CASE("Field overlays: a source whose load fails shows the notice and the layout keeps drawing",
+          "[cap:hefesto-3d-visualization][req:Parasitic and field overlays]") {
+  using Q = ov::FieldQuantity;
+  for (const bool compat : {true, false}) {
+    INFO("magic-compat " << compat);
+    ClientSession s(compat);
+    open(s);
+    const auto good = std::make_shared<FakeFieldSource>(std::vector<Q>{Q::current_density});
+    const auto bad = std::make_shared<FakeFieldSource>(std::vector<Q>{Q::current_density},
+                                                       "simulation feed failed: no vectors for the run");
+    Frame frame;
+    frame.set_scene(std::make_shared<const ov::OverlayScene>(load_field(s, OverlayKind::current_density, good)),
+                    OverlayKind::current_density);
+    const ov::OverlayScene failed = load_field(s, OverlayKind::current_density, bad);
+    CHECK(failed.prisms.empty());
+    const LegendView v = overlay_legend_view(failed);
+    CHECK(v.notice.find("simulation feed failed: no vectors for the run") != std::string::npos);
+    CHECK(v.range_text.empty());
+    // The failed load replaces the scene: the legend shows its notice, no
+    // heat prism is drawn and the layout's layers are drawn as they were, undimmed.
+    frame.set_scene(std::make_shared<const ov::OverlayScene>(failed), OverlayKind::current_density);
+    hefesto::render::DrawParams params;
+    params.alpha = {1.0F, 0.2F};
+    params.hidden = {false, true};
+    OverlayControls controls;
+    controls.overlay = OverlayKind::current_density;
+    CHECK(frame.apply(params, OverlayKind::current_density, controls));  // the legend stays
+    CHECK(params.heat_prisms.empty());
+    CHECK_FALSE(params.dim_base);
+    CHECK(params.alpha == std::vector<float>{1.0F, 0.2F});
+    CHECK(params.hidden == std::vector<bool>{false, true});
+    // A source that throws is a failed load too.
+    const ov::OverlayScene thrown =
+        load_field(s, OverlayKind::current_density, std::make_shared<ThrowingFieldSource>());
+    CHECK(thrown.prisms.empty());
+    CHECK(thrown.notice.find("overlay load failed") != std::string::npos);
+  }
+}
+
+TEST_CASE("Field overlays: the overlay key changes when the run id, its time or the binding changes",
+          "[cap:hefesto-3d-visualization][req:Parasitic and field overlays]") {
+  using Q = ov::FieldQuantity;
+  for (const bool compat : {true, false}) {
+    INFO("magic-compat " << compat);
+    const OverlayKey base = overlay_key(OverlayKind::current_density, "inv_1", OverlayFiles{}, false, 3, compat, 0.0);
+    const OverlayKey a = with_field(base, FieldRun{"run-1", 1.0e-9}, Q::current_density, 1);
+    CHECK(a.run_id == "run-1");
+    CHECK(a.time == 1.0e-9);
+    CHECK(a.quantity == "current.density");
+    CHECK(a == with_field(base, FieldRun{"run-1", 1.0e-9}, Q::current_density, 1));
+    CHECK_FALSE(a == with_field(base, FieldRun{"run-2", 1.0e-9}, Q::current_density, 1));  // another run
+    CHECK_FALSE(a == with_field(base, FieldRun{"run-1", 2.0e-9}, Q::current_density, 1));  // another time
+    CHECK_FALSE(a == with_field(base, FieldRun{"run-1", 1.0e-9}, Q::current_density, 2));  // bound again
+    const OverlayKey em = overlay_key(OverlayKind::electromigration, "inv_1", OverlayFiles{}, false, 3, compat, 0.0);
+    CHECK_FALSE(with_field(em, FieldRun{"run-1", 0.0}, Q::em_ratio, 1) ==
+                with_field(em, FieldRun{"run-1", 0.0}, Q::em_density, 1));  // another dataset
+    // The extraction overlays do not load again when a run finishes.
+    const OverlayKey cap = overlay_key(OverlayKind::node_capacitance, "inv_1", OverlayFiles{}, false, 3, compat, 0.0);
+    CHECK(with_field(cap, FieldRun{"run-9", 5.0}, std::nullopt, 7) == cap);
+
+    // The binding: a new run, time, mode or data file binds the source again.
+    FieldSourceContext x;
+    x.cell = "inv_1";
+    x.magic_compat = compat;
+    x.run = FinishedRun{hefesto::sim::Job{"run-1", hefesto::sim::JobState::completed, "inv_1", nullptr}, 1.0e-9};
+    FieldSourceContext y = x;
+    CHECK_FALSE(field_binding_changed(x, y));
+    CHECK(field_run(x) == FieldRun{"run-1", 1.0e-9});
+    y.run->time = 2.0e-9;
+    CHECK(field_binding_changed(x, y));
+    y = x;
+    y.run->job.id = "run-2";
+    CHECK(field_binding_changed(x, y));
+    y = x;
+    y.run.reset();
+    CHECK(field_binding_changed(x, y));
+    CHECK(field_run(y) == FieldRun{});
+    y = x;
+    y.cell = "dfxtp_1";
+    CHECK(field_binding_changed(x, y));
+    y = x;
+    y.magic_compat = !compat;
+    CHECK(field_binding_changed(x, y));
+    y = x;
+    y.files.res_ext = OverlayFile{"inv_1.res.ext", 5};
+    CHECK(field_binding_changed(x, y));
+    const hefesto::editor::EditorState other;
+    y = x;
+    y.editor = &other;  // valid during the factory call only: not part of the binding
+    CHECK_FALSE(field_binding_changed(x, y));
+  }
+}
+
+TEST_CASE("Field overlays: without a finished M9 job there is no run to bind",
+          "[cap:hefesto-3d-visualization][req:Parasitic and field overlays]") {
+  const hefesto::sim::JobManager jobs;
+  CHECK_FALSE(latest_finished_run(jobs, "wire").has_value());
+}
+
+TEST_CASE("Field overlays: a finished run of another cell is not bound",
+          "[cap:hefesto-3d-visualization][req:Parasitic and field overlays]") {
+  // Regression (round 8 review): the last completed job was bound whatever
+  // its DUT, so a run of cell A drew its edge currents on cell B (`.res.ext`
+  // node names such as `out.t0` are not unique across cells).
+  using hefesto::sim::JobState;
+  const auto record = [](std::string id, JobState state, std::string dut) {
+    hefesto::sim::JobRecord r;
+    r.job = hefesto::sim::Job{std::move(id), state, std::move(dut), nullptr};
+    return r;
+  };
+  const hefesto::sim::JobRecord a = record("run-a", JobState::completed, "inv_1");
+  const hefesto::sim::JobRecord b = record("run-b", JobState::completed, "wire");
+  const hefesto::sim::JobRecord failed = record("run-f", JobState::failed, "inv_1");
+  const hefesto::sim::JobRecord raw = record("run-raw", JobState::completed, "");
+  std::vector<const hefesto::sim::JobRecord*> records{&a, &b, &failed, nullptr};
+  REQUIRE(latest_finished_run(records, "inv_1").has_value());
+  CHECK(latest_finished_run(records, "inv_1").value().job.id == "run-a");  // b was submitted later, on another cell
+  CHECK(latest_finished_run(records, "wire").value().job.id == "run-b");
+  CHECK_FALSE(latest_finished_run(records, "dfxtp_1").has_value());
+  // A raw or imported deck names no DUT: it is bound to any cell.
+  records.push_back(&raw);
+  CHECK(latest_finished_run(records, "inv_1").value().job.id == "run-raw");
+  CHECK(latest_finished_run(records, "dfxtp_1").value().job.id == "run-raw");
+}
+
+TEST_CASE("Field overlays: the run's source reads with the loader's file system and reports the readers' warnings",
+          "[cap:hefesto-3d-visualization][req:Parasitic and field overlays]") {
+  // Regression (round 8 review): RunCurrentSource read with its own
+  // LocalFileSystem and a CollectingSink it never forwarded, so the
+  // `.res.ext` reader's VIEW3D-OVERLAY-004 was lost for current density
+  // while the resistance overlay reported it.
+  for (const bool compat : {true, false}) {
+    INFO("magic-compat " << compat);
+    hefesto::platform::MemoryFileSystem fs;
+    const std::string res_ext =
+        "scale x 1 1\nrnode \"a\" 0 1 1 2 0\nrnode \"b\" 0 1 3 2 0\nresist \"a\" \"b\" 5\nresist \"a\"\n";
+    REQUIRE(fs.write_atomic("/mem/wire.res.ext", res_ext).ok());  // one malformed `resist`
+    hefesto::editor::EditorState editor;
+    editor.search_paths.path = {"/mem"};
+    FieldSourceContext context;
+    context.cell = "wire";
+    context.magic_compat = compat;
+    context.editor = &editor;
+    context.fs = &fs;
+    context.run = FinishedRun{hefesto::sim::Job{"run-7", hefesto::sim::JobState::completed, "wire", nullptr}, 0.0};
+    const std::shared_ptr<const ov::FieldSource> source = default_field_source(context);
+    REQUIRE(source != nullptr);
+    hefesto::diag::CollectingSink sink;
+    const auto set = source->load_reporting(ov::FieldQuantity::current_density, sink);
+    REQUIRE_FALSE(set.ok());
+    CHECK(set.error().code == "VIEW3D-OVERLAY-005");  // the file was found in `fs`; the stub feed fails after
+    bool reported = false;
+    for (const auto& d : sink.snapshot()) reported = reported || d.code == "VIEW3D-OVERLAY-004";
+    CHECK(reported);
+  }
+}
+
+TEST_CASE("Field overlays: the time point is the last point of a time scale, none for an op plot",
+          "[cap:hefesto-3d-visualization][req:Parasitic and field overlays]") {
+  // Regression (round 8 integration): the last value of the first vector
+  // was taken as the time even when that vector was no time scale, so an
+  // `op` plot's first node voltage became the legend's "At t = ..." time.
+  hefesto::sim::JobRecord record;
+  CHECK(field_time_point(record) == 0.0);
+  record.vectors.push_back(hefesto::sim::Vector{"time", "time", false, {0.0, 1.0e-9, 2.5e-9}, {}});
+  record.vectors.push_back(hefesto::sim::Vector{"v(out)", "voltage", false, {0.0, 0.9, 1.8}, {}});
+  CHECK(field_time_point(record) == 2.5e-9);
+  record.vectors.erase(record.vectors.begin());  // an op plot: node voltages only
+  CHECK(field_time_point(record) == 0.0);
+  record.vectors = {hefesto::sim::Vector{"time", "time", false, {std::numeric_limits<double>::infinity()}, {}}};
+  CHECK(field_time_point(record) == 0.0);
+}
+
+TEST_CASE("Field overlays: a finished run binds current density, and the stub feed is shown as a notice",
+          "[cap:hefesto-3d-visualization][req:Parasitic and field overlays]") {
+  // Scenario "Current density without feed data": the product's factory
+  // binds Current density for a finished run; M9's sim::OverlayFeed is a
+  // stub (CORE-NOTIMPL-009), so the load fails with VIEW3D-OVERLAY-005
+  // naming the run, and a cell without `.res.ext` names the missing file.
+  using Q = ov::FieldQuantity;
+  for (const bool compat : {true, false}) {
+    INFO("magic-compat " << compat);
+    hefesto::editor::EditorState editor;
+    editor.search_paths.path = {std::string{HEFESTO_SOURCE_DIR} +
+                                "/tests/golden/NETLIST/cases/NL-RES-01/expected/collected"};
+    FieldSourceContext context;
+    context.cell = "wire";
+    context.magic_compat = compat;
+    context.editor = &editor;
+    CHECK(default_field_source(context) == nullptr);  // no run
+    context.run =
+        FinishedRun{hefesto::sim::Job{"run-7", hefesto::sim::JobState::completed, "wire", nullptr}, 2.5e-9};
+    const std::shared_ptr<const ov::FieldSource> source = default_field_source(context);
+    REQUIRE(source != nullptr);
+    CHECK(source->quantities() == std::vector<Q>{Q::current_density});
+    CHECK(overlay_entries(overlay_sources("wire", OverlayFiles{}, source.get()), OverlayKind::none)[4].enabled);
+
+    const auto stub = source->load(Q::current_density);
+    REQUIRE_FALSE(stub.ok());
+    CHECK(stub.error().code == "VIEW3D-OVERLAY-005");
+    CHECK(stub.error().text.find("run-7") != std::string::npos);
+    CHECK(stub.error().text.find("CORE-NOTIMPL-009") != std::string::npos);
+
+    context.cell = "no_such_cell";
+    const auto missing = default_field_source(context)->load(Q::current_density);
+    REQUIRE_FALSE(missing.ok());
+    CHECK(missing.error().code == "VIEW3D-OVERLAY-002");
+  }
 }

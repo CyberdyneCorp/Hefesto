@@ -11,12 +11,15 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdio>
+#include <iterator>
 #include <limits>
+#include <mutex>
 #include <numeric>
 
 #include "hefesto/editor/editor_state.hpp"
 #include "hefesto/view3d/overlay/capacitance.hpp"
 #include "hefesto/view3d/overlay/resistance.hpp"
+#include "hefesto/view3d/overlay/sim_field.hpp"
 
 namespace hefesto::shell {
 
@@ -54,6 +57,34 @@ std::string short_reason(OverlayKind overlay) {
 
 std::string label_of(OverlayKind overlay) {
   return std::string{view3d::overlay::overlay_label(overlay)};
+}
+
+// The legend's stops at its positions, else spread evenly from 0 to 1.
+std::vector<LegendStopView> legend_stops(const view3d::overlay::Legend& legend) {
+  std::vector<LegendStopView> out;
+  const std::size_t n = legend.stops.size();
+  const bool placed = legend.positions.size() == n;
+  for (std::size_t i = 0; i < n; ++i) {
+    const float even = n > 1 ? static_cast<float>(i) / static_cast<float>(n - 1) : 0.0F;
+    const float t = placed ? static_cast<float>(legend.positions[i]) : even;
+    const view3d::overlay::Rgb& c = legend.stops[i];
+    out.push_back(LegendStopView{t, {static_cast<float>(c[0]) / 255.0F, static_cast<float>(c[1]) / 255.0F,
+                                     static_cast<float>(c[2]) / 255.0F}});
+  }
+  return out;
+}
+
+// The legend's ticks placed by value in [lo, hi] (outside: dropped; a
+// single value: at 0).
+std::vector<LegendTickView> legend_ticks(const view3d::overlay::Legend& legend, double lo, double hi) {
+  std::vector<LegendTickView> out;
+  const double span = hi - lo;
+  for (const view3d::overlay::LegendTick& tick : legend.ticks) {
+    if (!std::isfinite(tick.value) || tick.value < lo || tick.value > hi) continue;
+    const double t = span > 0.0 ? (tick.value - lo) / span : 0.0;
+    out.push_back(LegendTickView{static_cast<float>(t), tick.label});
+  }
+  return out;
 }
 
 bool boxes_near(const std::array<float, 4>& a, const std::array<float, 4>& b) noexcept {
@@ -200,6 +231,70 @@ OverlayStepperView threshold_stepper(const OverlayControls& controls, OverlayKin
   return v;
 }
 
+bool is_field_overlay(OverlayKind overlay) noexcept {
+  return overlay == OverlayKind::current_density || overlay == OverlayKind::ir_drop ||
+         overlay == OverlayKind::electromigration;
+}
+
+view3d::overlay::FieldQuantity field_default_quantity(OverlayKind overlay) noexcept {
+  using view3d::overlay::FieldQuantity;
+  if (overlay == OverlayKind::ir_drop) return FieldQuantity::ir_drop;
+  if (overlay == OverlayKind::electromigration) return FieldQuantity::em_ratio;
+  return FieldQuantity::current_density;
+}
+
+std::vector<view3d::overlay::FieldQuantity> field_quantities(std::span<const view3d::overlay::FieldQuantity> fields,
+                                                             OverlayKind overlay) {
+  std::vector<view3d::overlay::FieldQuantity> out;
+  if (!is_field_overlay(overlay)) return out;
+  for (const view3d::overlay::FieldQuantity q : fields) {
+    if (view3d::overlay::overlay_of(q) == overlay && std::find(out.begin(), out.end(), q) == out.end()) {
+      out.push_back(q);
+    }
+  }
+  return out;
+}
+
+std::optional<view3d::overlay::FieldQuantity> shown_quantity(const OverlayControls& controls,
+                                                             const OverlaySources& sources, OverlayKind shown) {
+  const std::vector<view3d::overlay::FieldQuantity> listed = field_quantities(sources.fields, shown);
+  const auto has = [&listed](view3d::overlay::FieldQuantity q) {
+    return std::find(listed.begin(), listed.end(), q) != listed.end();
+  };
+  if (controls.field_quantity && has(*controls.field_quantity)) return controls.field_quantity;
+  if (has(field_default_quantity(shown))) return field_default_quantity(shown);
+  if (listed.empty()) return std::nullopt;
+  return listed.front();
+}
+
+std::optional<view3d::overlay::FieldQuantity> step_quantity(const OverlayControls& controls,
+                                                            const OverlaySources& sources, OverlayKind shown,
+                                                            int step) {
+  const std::optional<view3d::overlay::FieldQuantity> now = shown_quantity(controls, sources, shown);
+  if (!now || step == 0) return now;
+  const std::vector<view3d::overlay::FieldQuantity> listed = field_quantities(sources.fields, shown);
+  const std::ptrdiff_t at = std::find(listed.begin(), listed.end(), *now) - listed.begin();
+  const std::ptrdiff_t last = std::ssize(listed) - 1;
+  return listed[static_cast<std::size_t>(std::clamp<std::ptrdiff_t>(at + step, 0, last))];
+}
+
+OverlayStepperView dataset_stepper(const OverlayControls& controls, const OverlaySources& sources,
+                                   OverlayKind shown) {
+  OverlayStepperView v;
+  v.label = "Dataset";
+  const std::optional<view3d::overlay::FieldQuantity> q = shown_quantity(controls, sources, shown);
+  v.value = q ? std::string{view3d::overlay::quantity_name(*q)} : std::string{"–"};
+  v.accessible_name = q ? "Overlay dataset, " + v.value : std::string{"Overlay dataset, none"};
+  const std::vector<view3d::overlay::FieldQuantity> listed = field_quantities(sources.fields, shown);
+  if (q && listed.size() > 1) {
+    v.down_enabled = *q != listed.front();
+    v.up_enabled = *q != listed.back();
+  }
+  v.tooltip = "Field overlays only: the dataset shown (IR drop: ir.drop, ir.current; "
+              "Electromigration: em.ratio, em.density, em.cut)";
+  return v;
+}
+
 OverlayDrawState overlay_draw_state(const OverlayControls& controls, OverlayKind shown,
                                     std::span<const double> edge_values) {
   OverlayDrawState s;
@@ -243,29 +338,59 @@ LegendView legend_view(const view3d::overlay::Legend& legend, const std::string&
   }
   const double lo = std::min(legend.min, legend.max);
   const double hi = std::max(legend.min, legend.max);
-  const double span = hi - lo;
   const bool ranged = !legend.ticks.empty();  // no data or no finite range: no range to show
   if (ranged) v.range_text = format_value(lo) + " – " + format_with_unit(hi, legend.unit);
-  const std::size_t n = legend.stops.size();
-  const bool placed = legend.positions.size() == n;
-  for (std::size_t i = 0; i < n; ++i) {
-    const float even = n > 1 ? static_cast<float>(i) / static_cast<float>(n - 1) : 0.0F;
-    const float t = placed ? static_cast<float>(legend.positions[i]) : even;
-    const view3d::overlay::Rgb& c = legend.stops[i];
-    v.stops.push_back(LegendStopView{t, {static_cast<float>(c[0]) / 255.0F, static_cast<float>(c[1]) / 255.0F,
-                                         static_cast<float>(c[2]) / 255.0F}});
-  }
-  for (const view3d::overlay::LegendTick& tick : legend.ticks) {
-    if (!std::isfinite(tick.value) || tick.value < lo || tick.value > hi) continue;
-    const double t = span > 0.0 ? (tick.value - lo) / span : 0.0;
-    v.ticks.push_back(LegendTickView{static_cast<float>(t), tick.label});
-  }
+  v.stops = legend_stops(legend);
+  v.ticks = legend_ticks(legend, lo, hi);
   v.accessible_name = "Legend: " + legend.title + " in " + legend.unit;
   if (ranged) v.accessible_name += ", from " + format_value(lo) + " to " + format_with_unit(hi, legend.unit);
   if (!v.notice.empty()) v.accessible_name += "; " + v.notice;
   return v;
 }
 
+namespace {
+
+// Removes the first `sentence` (and the space before or after it) from `text`.
+void drop_sentence(std::string& text, const std::string& sentence) {
+  const std::size_t at = text.find(sentence);
+  if (at == std::string::npos) return;
+  std::size_t from = at;
+  std::size_t count = sentence.size();
+  if (from > 0 && text[from - 1] == ' ') {
+    --from;
+    ++count;
+  } else if (from + count < text.size() && text[from + count] == ' ') {
+    ++count;
+  }
+  text.erase(from, count);
+}
+
+std::string source_line(const view3d::overlay::Dataset& ds) {
+  std::string line = ds.run_id.empty() ? std::string{} : "Run " + ds.run_id;
+  if (!ds.qualifier.empty()) line += line.empty() ? "Values " + ds.qualifier : ", " + ds.qualifier;
+  return line;
+}
+
+}  // namespace
+
+LegendView overlay_legend_view(const view3d::overlay::OverlayScene& scene) {
+  const view3d::overlay::Dataset& ds = scene.dataset;
+  if (ds.run_id.empty() && ds.qualifier.empty()) return legend_view(scene.legend, scene.notice);
+  view3d::overlay::Legend legend = scene.legend;
+  std::string notice = scene.notice;
+  // make_legend's sentences (legend.hpp: the notice carries the run id and
+  // the qualifier); the source line shows them instead.
+  for (std::string* text : {&legend.notice, &notice}) {
+    if (!ds.run_id.empty()) drop_sentence(*text, "Run " + ds.run_id + ".");
+    if (!ds.qualifier.empty()) drop_sentence(*text, "Values are " + ds.qualifier + ".");
+  }
+  LegendView v = legend_view(legend, notice);
+  v.source = source_line(ds);
+  const std::string tail = v.notice.empty() ? std::string{} : "; " + v.notice;
+  v.accessible_name.resize(v.accessible_name.size() - tail.size());
+  v.accessible_name += "; " + v.source + tail;
+  return v;
+}
 
 std::vector<bool> visible_tick_labels(std::span<const TickLabelBox> boxes) {
   std::vector<bool> shown(boxes.size(), false);
@@ -397,13 +522,15 @@ std::optional<OverlayFile> find_file(platform::FileSystem& fs, const cell::Searc
   return file;
 }
 
-// The field quantity of `kind` the source gives, if any (the first one).
-std::optional<ov::FieldQuantity> quantity_for(const ov::FieldSource* fields, OverlayKind kind) {
-  if (fields == nullptr) return std::nullopt;
-  for (const ov::FieldQuantity q : fields->quantities()) {
-    if (ov::overlay_of(q) == kind) return q;
-  }
-  return std::nullopt;
+// The dataset of `load` the source gives: the one asked for while listed,
+// else the overlay's default (em.ratio, ir.drop) or first one.
+std::optional<ov::FieldQuantity> quantity_for(const OverlayLoad& load) {
+  if (!load.fields) return std::nullopt;
+  OverlaySources listed;
+  listed.fields = load.fields->quantities();
+  OverlayControls asked;
+  asked.field_quantity = load.quantity;
+  return shown_quantity(asked, listed, load.overlay);
 }
 
 // What the readers need, copied under the shared lock (the UI thread may
@@ -451,18 +578,85 @@ ov::OverlayScene resistance_overlay(const OverlayLoad& load, cell::LookupContext
                               nodes.ok() ? &nodes.value() : nullptr, geometry_options(load));
 }
 
-ov::OverlayScene field_overlay(const OverlayLoad& load) {
-  const std::optional<ov::FieldQuantity> quantity = quantity_for(load.fields.get(), load.overlay);
+ov::OverlayScene field_overlay(const OverlayLoad& load, diag::DiagnosticSink& sink) {
+  const std::optional<ov::FieldQuantity> quantity = quantity_for(load);
   if (!quantity) return ov::missing_data_scene(load.overlay, overlay_unavailable_reason(load.overlay, {}));
-  auto set = load.fields->load(*quantity);
+  auto set = load.fields->load_reporting(*quantity, sink);
   if (!set.ok()) return ov::missing_data_scene(load.overlay, set.error().text);
   const db::DatabaseLock::Shared reading(*load.lock);
   return ov::field_scene(*load.mesh, *load.editor, load.window, set.value(), geometry_options(load));
 }
 
-bool is_field(OverlayKind kind) noexcept {
-  return kind == OverlayKind::current_density || kind == OverlayKind::ir_drop ||
-         kind == OverlayKind::electromigration;
+
+// The current density of a finished M9 run (15.4). The factory runs on the
+// UI thread, so nothing is read there: load() (on the overlay loader's
+// thread) reads `<cell>.res.ext` and `<cell>.ext` with copies of the search
+// paths and maps the run's edge currents onto the network with CORE's
+// SimFieldSource. Nothing in the source changes after construction.
+class RunCurrentSource final : public ov::FieldSource {
+ public:
+  RunCurrentSource(const FieldSourceContext& context, const editor::EditorState& editor)
+      : job_(context.run->job),
+        time_(context.run->time),
+        cell_(context.cell),
+        magic_compat_(context.magic_compat),
+        paths_(editor.search_paths),
+        vars_(editor.path_variables),
+        technology_(editor.technology),
+        fs_(context.fs) {}
+
+  [[nodiscard]] std::vector<ov::FieldQuantity> quantities() const override {
+    return {ov::FieldQuantity::current_density};
+  }
+
+  [[nodiscard]] diag::Outcome<ov::FieldSet> load(ov::FieldQuantity quantity) const override {
+    diag::CollectingSink sink;  // no sink given: the warnings are dropped, failures are the outcome
+    return load_reporting(quantity, sink);
+  }
+
+  [[nodiscard]] diag::Outcome<ov::FieldSet> load_reporting(ov::FieldQuantity quantity,
+                                                           diag::DiagnosticSink& sink) const override {
+    platform::LocalFileSystem local;
+    cell::LookupContext ctx{fs_ != nullptr ? *fs_ : local, paths_, vars_, sink};
+    ov::ResistanceOptions res_options;
+    res_options.magic_compat = magic_compat_;
+    auto network = ov::read_resistance(ctx, cell_, res_options);
+    if (!network.ok()) return network.error();
+    ov::CapacitanceOptions cap_options;
+    cap_options.magic_compat = magic_compat_;
+    const auto nodes = ov::read_capacitance(ctx, cell_, cap_options);  // optional: places non-rnode ends
+    ov::SimFieldOptions options;
+    options.run_id = job_.id;
+    if (time_ > 0.0) options.time = time_;  // an `op` run has no time point (Q-MISC-117)
+    const ov::SimFieldSource source(ov::overlay_feed_currents(sim::OverlayFeed{}, job_), network.value(),
+                                    technology_.get(), std::move(options), nodes.ok() ? &nodes.value() : nullptr);
+    return source.load(quantity);
+  }
+
+ private:
+  sim::Job job_;
+  double time_;
+  std::string cell_;
+  bool magic_compat_;
+  cell::SearchPaths paths_;
+  cell::PathVariables vars_;
+  std::shared_ptr<const tech::Technology> technology_;
+  platform::FileSystem* fs_;  // the loader's (outlives the source); null: the local one
+};
+
+std::mutex& factory_mutex() {
+  static std::mutex m;
+  return m;
+}
+
+FieldSourceFactory& factory_slot() {
+  static FieldSourceFactory factory;
+  return factory;
+}
+
+bool same_file(const std::optional<OverlayFile>& a, const std::optional<OverlayFile>& b) {
+  if (a.has_value() != b.has_value()) return false;
+  return !a || (a->path == b->path && a->mtime == b->mtime);
 }
 
 }  // namespace
@@ -477,9 +671,10 @@ OverlaySources overlay_sources(std::string cell, const OverlayFiles& files, cons
   s.cell = std::move(cell);
   s.ext = files.ext.has_value();
   s.res_ext = files.res_ext.has_value();
-  s.simulation = quantity_for(fields, OverlayKind::current_density).has_value();
-  s.reliability = quantity_for(fields, OverlayKind::ir_drop).has_value() ||
-                  quantity_for(fields, OverlayKind::electromigration).has_value();
+  if (fields != nullptr) s.fields = fields->quantities();
+  s.simulation = !field_quantities(s.fields, OverlayKind::current_density).empty();
+  s.reliability = !field_quantities(s.fields, OverlayKind::ir_drop).empty() ||
+                  !field_quantities(s.fields, OverlayKind::electromigration).empty();
   return s;
 }
 
@@ -503,13 +698,79 @@ OverlayKey overlay_key(OverlayKind shown, const std::string& cell, const Overlay
   return key;
 }
 
+double field_time_point(const sim::JobRecord& record) noexcept {
+  if (record.vectors.empty() || record.vectors.front().real.empty()) return 0.0;
+  if (record.vectors.front().type != "time") return 0.0;  // `op`, `ac`, `dc`: no time point
+  const double t = record.vectors.front().real.back();
+  return std::isfinite(t) ? t : 0.0;
+}
+
+std::optional<FinishedRun> latest_finished_run(const sim::JobManager& jobs, std::string_view cell) {
+  const std::vector<sim::JobId> ids = jobs.ids();  // submission order
+  std::vector<const sim::JobRecord*> records;
+  records.reserve(ids.size());
+  for (const sim::JobId& id : ids) records.push_back(jobs.record(id));
+  return latest_finished_run(records, cell);
+}
+
+std::optional<FinishedRun> latest_finished_run(std::span<const sim::JobRecord* const> records, std::string_view cell) {
+  for (auto it = records.rbegin(); it != records.rend(); ++it) {
+    const sim::JobRecord* record = *it;
+    if (record == nullptr || record->job.state != sim::JobState::completed) continue;
+    if (!record->job.dut.empty() && record->job.dut != cell) continue;  // a run of another cell
+    return FinishedRun{record->job, field_time_point(*record)};
+  }
+  return std::nullopt;
+}
+
+FieldRun field_run(const FieldSourceContext& context) {
+  if (!context.run) return FieldRun{};
+  return FieldRun{context.run->job.id, context.run->time};
+}
+
+bool field_binding_changed(const FieldSourceContext& a, const FieldSourceContext& b) {
+  return a.cell != b.cell || !(field_run(a) == field_run(b)) || a.magic_compat != b.magic_compat ||
+         !same_file(a.files.ext, b.files.ext) || !same_file(a.files.res_ext, b.files.res_ext);
+}
+
+std::shared_ptr<const ov::FieldSource> default_field_source(const FieldSourceContext& context) {
+  // Without a finished run the field entries stay disabled, the missing run
+  // named. With one, Current density is bound; until M9's sim::OverlayFeed
+  // lands (CORE-NOTIMPL-009) its load shows VIEW3D-OVERLAY-005 naming the run.
+  // The IR-drop and EM producers (reliability-visualization) bind later
+  // through view3d::overlay::DatasetFieldSource.
+  if (!context.run || context.editor == nullptr) return nullptr;
+  return std::make_shared<const RunCurrentSource>(context, *context.editor);
+}
+
+void set_field_source_factory(FieldSourceFactory factory) {
+  const std::lock_guard lock(factory_mutex());
+  factory_slot() = std::move(factory);
+}
+
+FieldSourceFactory field_source_factory() {
+  const std::lock_guard lock(factory_mutex());
+  if (factory_slot()) return factory_slot();
+  return [](const FieldSourceContext& context) { return default_field_source(context); };
+}
+
+OverlayKey with_field(OverlayKey key, const FieldRun& run, std::optional<ov::FieldQuantity> quantity,
+                      std::uint64_t source) {
+  if (!is_field_overlay(key.overlay)) return key;
+  key.run_id = run.id;
+  key.time = run.time;
+  key.quantity = quantity ? std::string{ov::quantity_name(*quantity)} : std::string{};
+  key.source = source;
+  return key;
+}
+
 ov::OverlayScene load_overlay(const OverlayLoad& load, diag::DiagnosticSink& sink) {
   if (load.overlay == OverlayKind::none) return ov::OverlayScene{};
   if (!load.mesh || load.editor == nullptr || load.lock == nullptr || load.fs == nullptr) {
     return ov::missing_data_scene(load.overlay, "no model drawn");
   }
   try {
-    if (is_field(load.overlay)) return field_overlay(load);
+    if (is_field_overlay(load.overlay)) return field_overlay(load, sink);
     const LookupCopy lookup = copy_lookup(load);
     cell::LookupContext ctx{*load.fs, lookup.paths, lookup.vars, sink};
     return load.overlay == OverlayKind::resistance_network ? resistance_overlay(load, ctx)

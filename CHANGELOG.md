@@ -125,6 +125,16 @@ release notices.
   edges labelled in ohms. Entries without data are disabled and name the
   missing file. Crafted or huge `.ext`/`.res.ext` files are capped and
   the legend says when an overlay was cut.
+- **3D view phase 2 complete; current density overlay (phase 3).** The
+  phase 2 exit check passed: every 3D requirement is covered by tests and
+  exported glTF and STL files are byte-identical on Linux and macOS. The
+  Overlay menu's current-density entry is enabled once a simulation run
+  has finished and reads its edge current densities as they are, without
+  recomputing them, at the run's last time point; the legend names the
+  run, and a Dataset stepper chooses among an overlay's datasets. Until
+  the simulator's overlay feed lands it shows a notice naming the run
+  instead of a heat map; the IR-drop and EM overlays follow with the
+  reliability analyses.
 
 ## Unreleased (M9: LVS and simulation, in progress)
 

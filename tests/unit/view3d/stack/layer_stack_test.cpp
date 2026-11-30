@@ -266,6 +266,28 @@ TEST_CASE("Default height from plane order", "[cap:view-3d][req:Layer height and
   CHECK(um->height_um == static_cast<double>(static_cast<float>(0.1 * 4)) * 0.005);
 }
 
+TEST_CASE("No defaults with noplaneordering",
+          "[cap:view-3d][req:Layer height and thickness for the layout-layer view]") {
+  // `noplaneordering` and no `height` line for metal2: h = t = 0, drawn
+  // flat, with magic-compat ON and OFF.
+  const auto t = load("", " style s\n noplaneordering\n");
+  diag::NullSink sink;
+  const auto heights = extract::HeightView::from_technology(*t, sink);
+  display::TypeStyleMap styles;
+  styles.styles_of_type.resize(tech::kMaxTileTypes);
+  styles.styles_of_type[type_of(*t, "metal2")] = {kMetal2Style};
+  for (const bool compat : {true, false}) {
+    INFO("magic-compat " << compat);
+    const view3d::LayerStack stack = view3d::build_layout_stack(*t, heights, styles, compat, 0.005);
+    REQUIRE(stack.size() == 1);
+    CHECK(stack.layers()[0].name == "metal2");
+    CHECK(stack.draw_height(0) == view3d::DrawHeight{});
+    hefesto::db::TileView plain;
+    plain.type = type_of(*t, "metal2");
+    CHECK(stack.tile_height(plain) == view3d::DrawHeight{});
+  }
+}
+
 TEST_CASE("an unknown µm per unit gives no physical height in layout-layer mode",
           "[cap:view-3d][req:Layer height and thickness for the layout-layer view]") {
   const auto t = load("", " style s\n planeorder metal2 4\n");

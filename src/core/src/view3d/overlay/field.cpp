@@ -129,29 +129,63 @@ Dataset field_dataset(const FieldSet& set, std::size_t max_values) {
   return ds;
 }
 
+namespace {
+
+/// The color of a sample's value: em.ratio by its bands, current density
+/// by |value| (the dataset's range is that of |value|), the rest by value.
+Rgb sample_color(const FieldSet& set, const Dataset& ds, const ColorMap& map, double value) {
+  if (set.quantity == FieldQuantity::em_ratio) {
+    return ratio_color(value, set.warn_ratio);
+  }
+  if (set.quantity == FieldQuantity::current_density) {
+    return color_of(map, std::abs(value), ds.min, ds.max);
+  }
+  return color_of(map, value, ds.min, ds.max);
+}
+
+/// The notices of what the source could not give, and its time point.
+/// A source cut at E3 (set.truncated) is not the E4 size limit, so the
+/// caller marks the scene truncated after finish_notices.
+void source_notices(OverlayScene& scene, const FieldSet& set) {
+  if (set.no_value > 0) {
+    add_notice(scene, std::to_string(set.no_value) + " items have no " + std::string{quantity_name(set.quantity)} +
+                          " value (shown in grey).");
+  }
+  if (set.truncated) {
+    add_notice(scene, "The run's data reached the input limit; only the first items were read.");
+  }
+  if (set.time) {
+    const std::string at = "At t = " + format_with_unit(*set.time, "s") + ".";
+    scene.legend.notice += scene.legend.notice.empty() ? at : " " + at;
+  }
+}
+
+}  // namespace
+
 OverlayScene field_scene(const MeshModel& mesh, const editor::EditorState& editor, const WindowState& window,
                          const FieldSet& set, const GeometryOptions& options) {
   OverlayScene scene;
   scene.kind = overlay_of(set.quantity);
   scene.dataset = field_dataset(set);
-  const Dataset& ds = scene.dataset;
-  const bool ratio = set.quantity == FieldQuantity::em_ratio;
+  Dataset& ds = scene.dataset;
+  if (set.quantity == FieldQuantity::current_density) {
+    detail::fit_magnitude_range(ds);
+  }
   const ColorMap map = heat_map();
   NetGeometry geometry(mesh, editor, window, options);
   for (std::size_t v = 0; v < ds.values.size() && !geometry.truncated(); ++v) {
     const FieldSample& s = set.samples[v];
-    const Rgb rgb = ratio ? ratio_color(s.value, set.warn_ratio) : color_of(map, s.value, ds.min, ds.max);
-    (void)geometry.add_region(s.area, s.type, rgb, v);
+    (void)geometry.add_region(s.area, s.type, sample_color(set, ds, map, s.value), v);
   }
   geometry.take_into(scene);
-  if (ratio) {
-    scene.legend = make_legend(ds, map, detail::kDefaultTicks);
+  scene.legend = make_legend(ds, map, detail::kDefaultTicks);
+  if (set.quantity == FieldQuantity::em_ratio) {
     set_band_stops(scene.legend, set.warn_ratio);
     add_notice(scene, "Thresholds: r_warn " + format_value(set.warn_ratio) + " and 1.0.");
-  } else {
-    scene.legend = make_legend(ds, map, detail::kDefaultTicks);
   }
-  detail::finish_notices(scene, true, 0, "");
+  source_notices(scene, set);
+  detail::finish_notices(scene, true, set.no_position, "items have no position");
+  scene.truncated = scene.truncated || set.truncated;
   return scene;
 }
 

@@ -578,6 +578,11 @@ All 3D open questions were approved as drafted on 2026-11-13: Q-MISC-70, 71, 74,
 | B21 (2026-11-26) | Release frame-rate bench with only the bench target | D17 |
 | P3 start note (2026-11-28) | P3 started at the user's request; not an approval of anything else | D1, D16 |
 | E1-E5 (2026-11-28, standing crafted-input rule; E2 amended 2026-11-29) | overlay input limits in both modes: `.ext` via `ReadLimits`, `.res.ext` 256 MiB / 16 MiB / 2^22 records / 2^25 tokens, 2^22 values, 2^20 prisms and edges, 2^24 tile visits, ticks 2..11 | D16 |
+| Q-MISC-94 (2026-11-29) | native (net capacitance total = ground plus every coupling of the net, fF, unrecomputed; both modes) | D16 |
+| Q-MISC-95 (2026-11-29) | native (resistance edges and coupling markers drawn on top, no depth test; both modes) | D16 |
+| F1 (2026-11-29) | overlay heights in mask-layer mode: OFF internal units, ON × µm per internal unit (follows Q-MISC-72) | D15, D16 |
+| Q-MISC-115 to 117 (P1-P3; proposed 2026-11-30, awaiting the user) | current density = M9's linear density per resistor as given, no-data colour without a finite density, not drawn without positions; coloured by magnitude with signed labels; last point of the plot scale | D16 |
+| Q-MISC-118, 119 (round-8 fix pass; proposed 2026-11-30, awaiting the user) | a failed field load replaces the earlier heat map with its notice; a resistor edge's area is the bounding box of its `rnode` positions (known limitation) | D16 |
 
 ## As-landed: round 4 RENDER3D and CAMERA
 
@@ -773,3 +778,73 @@ Fix pass of PR #145's review, on `m10-3d-p3-round1`. Each bug has a regression t
 - **Coupling colours.** Markers are coloured by |C| over the range of |C|; the value and label keep the signed C.
 - **Shell.** Edge labels: only the 1,024 edges of largest |value| (`label_candidates`, linear selection) are measured and projected per repaint (E7 amended), and no label is drawn at 0 % opacity (`edge_labels_drawn`). The legend of a scene without values shows no range text and no range in its accessible name.
 - **design.md.** A leftover merge-conflict block between the RENDER and SHELL as-landed sections was resolved.
+
+## As-landed: round 8 CORE (field binding)
+
+Branch `m10-3d-p3-round2-core` (`view3d/overlay`; task 15.4 core part; design D16). Native; the same with magic-compat ON and OFF except the heights in mask-layer mode, which follow `NetGeometry`'s round-7 rule (ON: layout heights times µm per internal unit; OFF: internal units, user-approved 2026-11-29). No `sim/` code changed.
+
+- **API (`sim_field.hpp`).** `using EdgeCurrentFeed = std::function<diag::Outcome<std::vector<sim::EdgeCurrent>>(double time)>`; `overlay_feed_currents(const sim::OverlayFeed&, const sim::Job&)` wraps M9's feed (`OverlayFeed::currents(job, time)`). `SimFieldOptions {run_id, qualifier, time (optional seconds), max_edges = kMaxFieldEdges}`. `SimFieldSource(feed, const ResistanceNetwork&, const tech::Technology*, SimFieldOptions, const CapacitanceData* ext_nodes = nullptr) : FieldSource`, `quantities() = {current_density}`. `load(current_density)` places each `EdgeCurrent` on the `resist` edge between its `node1` and `node2` with the placement of `resistance_scene` (rnode location and layer; a name that is no rnode at the `.ext` node of that name; shared `detail::network_endpoints`) and emits one `FieldSample`: area = bounding rectangle of the two locations widened to at least one internal unit (inward at `INT32_MAX`), type = the first endpoint's layer tile type (else the second's; nullopt for Magic's layer 0, drawn over the whole stack), key = `<net>:<node1>-<node2>`, value = `linear_density`, unit `default_unit(current_density)` (mA/µm).
+- **P1 (no recomputation).** The value is M9's `linear_density` (Jw) bit-for-bit; `amps` and `volumetric_density` are never used. An edge without `linear_density` is a NaN sample (drawn in `kNoDataColor`, `FieldSet::no_value`); an edge naming a node with no position is not drawn (`FieldSet::no_position`); the scene notice gives both counts ("<n> items have no current.density value (shown in grey).", "<n> items have no position.").
+- **P2 (sign).** `field_scene` colors current density by |value| over the range of |value| (`detail::fit_magnitude_range`, shared with the coupling markers); the dataset value and any label keep M9's sign (positive from node1 to node2). The other quantities keep the round-7 coloring.
+- **P3 (time point).** The caller passes the time (the 3D screen's default is the last point of the job's plot scale; an operating point passes none and the feed gets 0, which `op` ignores). It is `FieldSet::time` and the legend notice ends "At t = <time> s." (`format_with_unit`, e.g. "2.50e-09 s").
+- **Failures.** A feed failure, no feed, or a quantity other than current density is `VIEW3D-OVERLAY-005` (native warning) naming the run and the reason (the feed's code and text, e.g. `CORE-NOTIMPL-009`), returned by `load()`; the 3D view keeps drawing.
+- **Limits.** The feed's vector is untrusted: at most `kMaxFieldEdges` = E3 (2^22) edges are read, the rest dropped (`FieldSet::truncated`, scene truncated with "The run's data reached the input limit; only the first items were read."). `field_scene` keeps E3 (values) and E4 (prisms). No new limit.
+- **Reliability datasets (`reliability_source.hpp`).** `DatasetFieldSource : FieldSource` holds the `FieldSet`s a producer hands over (`put`; a later set of a quantity replaces the earlier) and returns them unchanged; a quantity not handed over is `VIEW3D-OVERLAY-005`. This is the binding point of reliability-visualization "Overlay datasets".
+- **FieldSet additions.** `time`, `no_value`, `no_position`, `truncated` (the defaults keep the round-7 behaviour).
+- **Tests** (`tests/unit/view3d/overlay/sim_field_test.cpp`, `[cap:hefesto-3d-visualization][req:Parasitic and field overlays]`, ON and OFF): NL-RES-01's captured `wire.res.ext` with a synthetic feed (values bit-for-bit, unit, legend title/unit/min/max, run id, qualifier, time), an operating point, no density / unknown nodes, signed values, the real `sim::OverlayFeed` stub (VIEW3D-OVERLAY-005), the E3 cut and crafted `INT32_MAX` positions, mask-layer heights per mode, and `DatasetFieldSource` with IR-drop and em.ratio sets. The fuzz target `fuzz_overlay_res_ext` also feeds the parsed network's edges through `SimFieldSource` and `field_scene`.
+- **Gaps.** (1) M9 task 14.2: `sim::OverlayFeed::currents/voltages` are stubs returning CORE-NOTIMPL-009, so until it lands the current-density overlay shows VIEW3D-OVERLAY-005 in the app. (2) The reliability-ir-drop and reliability-em-check producers do not exist; `DatasetFieldSource` is their binding point. (3) The shell's wiring (building the source from the loaded run, the default time point) is SHELL's.
+
+## As-landed: round 8 SHELL (field overlays)
+
+Branch `m10-3d-p3-round2-shell` (`src/shell/desktop` view3d files; task 15.4 desktop part, design D16). It is built against the interface on main (`view3d::overlay::FieldSource`, `field_scene`). CORE's round-8 `SimFieldSource` / `DatasetFieldSource` are in a parallel branch and are not used here.
+
+- **Seam** (`include/hefesto/shell/view3d_overlay.hpp`):
+  - `FieldSourceFactory = std::function<std::shared_ptr<const FieldSource>(const FieldSourceContext&)>`.
+  - `FieldSourceContext {cell, run, magic_compat, files, editor}`. `run` is `latest_finished_run(sim::JobManager)`: the last job in state `completed`, its `sim::Job` copied, and as time the last point of its plot's scale (the first vector; planner decision P3: the last point of the run; `op` ignores it). `editor` is valid during the call only. Nothing in `sim/` is written.
+  - `default_field_source` is the product's factory. It returns null on main, because `sim::OverlayFeed` fails with CORE-NOTIMPL-009. *(Superseded by "As-landed: round 8 integration" below: it now returns a `RunCurrentSource` once a finished run of the rendered cell exists.)*
+  - `set_field_source_factory` / `field_source_factory`: a process-wide override, used only by the window test's fixture app. An empty function restores the default.
+  - The factory runs on the UI thread when the binding changes (`field_binding_changed`: the cell, the run id or time, the compat flag, a data file's path or mtime). The data files are looked up once a second and after every command. The source's `load()` runs on the overlay loader's thread.
+- **Entries and datasets.**
+  - `OverlaySources::fields` holds the source's quantities. An entry is enabled exactly for its quantities (`overlay_of`). Without a source, or without the entry's quantity, it keeps round 7's reason ("needs a simulation run (M9)" / "needs a reliability run (M9)").
+  - `field_quantities`, `field_default_quantity` (`current.density`, `ir.drop`, `em.ratio`), `shown_quantity`, `step_quantity` and `dataset_stepper` drive a third stepper row, "Dataset". `OverlayControls::field_quantity` keeps the choice, and it is cleared when another overlay is chosen. The dropdown keeps its seven entries.
+- **Loading and key.**
+  - `OverlayLoad::quantity` names the dataset. `load_overlay` calls `FieldSource::load` and `field_scene` under the shared lock for the geometry, as round 7 did. A failed outcome or an exception gives `missing_data_scene` with the reason.
+  - `with_field` adds the run id, the time, the dataset name and the binding number to `OverlayKey`, for field overlays only. A new run or time point reloads a field overlay. A capacitance or resistance overlay does not reload.
+- **Legend.**
+  - `overlay_legend_view(scene)` is `legend_view` plus `LegendView::source`, "Run <id>, <qualifier>", from the scene's dataset. CORE's "Run <id>." and "Values are <qualifier>." sentences leave the notice, so they are not shown twice. The screen-reader name reads the source before the notice.
+  - The card grows 18 px for the source line. Title, unit, range and the em.ratio band stops are CORE's, shown as given.
+  - A load failure is the notice line. No heat prism is drawn, and the layout is drawn undimmed with its alpha and visibility untouched.
+- **Native.** The same with magic-compat ON and OFF. The flag reaches only the binding (part of the context) and CORE's geometry. No new Tcl command and no Magic behaviour.
+- **Tests** (`tests/unit/shell/view3d_models_test.cpp`, `[cap:hefesto-3d-visualization][req:Parasitic and field overlays]`, both modes where a mode reaches the code). They use a fake `FieldSource`:
+  - the entries enabled exactly for the listed quantities;
+  - the default factory's null source and its reasons;
+  - the legend's values, unit, range, source line and accessible name;
+  - the em.ratio default and its bands; the Dataset stepper;
+  - a failing and a throwing load;
+  - the key and binding changes;
+  - no run without a finished job.
+- **Capture.** The window test "3D tab with the current density overlay (<system>)" runs `tests/unit/shell/view3d_field_capture.cmake` on `hefesto-view3d-field-fixture`. That test-only executable is built only with `HEFESTO_TEST_DESKTOP_WINDOW`. It is `shell::run` with a fixture source of current density on the metal1 and metal2 wires of the `view3d_tab.tech` cell. The shipped app has no hook for it. The test writes `view3d-tab-current-density-<system>.ppm` into the `view3d-captures-<leg>` artifacts.
+- **Ownership exceptions.** None: no `MainWindow` line was needed (the factory is process-wide).
+
+## Round 8 decisions (2026-11-29, 2026-11-30)
+
+The user approved three overlay items with the recommended option on 2026-11-29; round 8 (phase 3, round 2) records them, and three native choices of the current-density binding are proposed on 2026-11-30. Recorded in `docs/decisions/open-questions/MISC.md` (Q-MISC-94, 95; Q-MISC-115 to 117; "Round-8 decisions without a Q row") and in the decision table's "Round 8 (phase 3, round 2)". Where an earlier as-landed note above says "proposed Q-MISC-94" or "proposed Q-MISC-95", the row is now approved.
+
+- **Approved 2026-11-29.** Q-MISC-94 (native, both modes): the capacitance heat map's total is ground (`FlatNode::raw_cap`) plus every coupling the net is a terminal of, in fF, unrecomputed (D16; as built in round 7). Q-MISC-95 (native, both modes): resistance edges and coupling markers are drawn on top of the geometry, no depth test (D16; as built in round 7). F1 (follows Q-MISC-72): in mask-layer mode, overlay heights stay in internal units with magic-compat OFF and are multiplied by the stack's µm per internal unit with it ON (D15, D16; round-7 review fix).
+- **Proposed 2026-11-30 (awaiting the user; implemented with the recommended option under the standing rule).** Q-MISC-115 (P1): the current-density overlay shows M9's `sim::EdgeCurrent::linear_density` (Jw, mA/µm) per `extresist` resistor as given; an edge without a density is drawn in the no-data colour, an edge whose `rnode` positions are unknown is not drawn, both counted in the notice, never computed from amps. Q-MISC-116 (P2): coloured by magnitude over the range of magnitudes, value and label signed (as the coupling markers); M9's Jw is |I| / w, so this matters only for a signed value. Q-MISC-117 (P3): the last point of the run's plot scale by default (an `op` run ignores time); scrubbing belongs to `reliability-visualization` "Time scrubbing". Evidence: `src/core/include/hefesto/view3d/overlay/sim_field.hpp` and `tests/unit/view3d/overlay/` (CORE, round 8).
+- **Open items.** SIMPROBE's `sim::OverlayFeed` is a stub on main (CORE-NOTIMPL-009; M9 tasks.md 14.2 "3D overlay feed"): the current-density overlay in the app shows a notice naming the run until it lands, and the binding is tested with a synthetic feed. The reliability IR-drop and EM producers (`reliability-ir-drop`, `reliability-em-check`) are a later M10 change; the 3D side binds them through `DatasetFieldSource` (D16).
+- **Spec amendments.** hefesto-3d-visualization "Parasitic and field overlays" (no heading renamed, `Compatibility: native` kept): Q-MISC-94 and Q-MISC-95 in the body with their approved status, F1's status on the mask-layer height rule, the current-density binding; new scenarios "Capacitance total includes couplings", "Edges and markers drawn on top", "Current density from a simulation result", "Current density without feed data" and "Field overlays without a simulation run"; "Overlay heat map in mask-layer mode" kept. view-3d unchanged.
+
+## As-landed: round 8 integration
+
+Branch `m10-3d-p3-round2` (CORE, SHELL, DECIDE and EXIT merged; origin/main with M7 PR #151 merged in).
+
+- **Field binding.** `default_field_source` (shell) binds Current density for the session's last submitted finished M9 run of the rendered cell (see the review fixes below) through `RunCurrentSource`, which copies the job, the time point, the cell, the compat flag, the search paths and the technology, and reads `<cell>.res.ext` / `<cell>.ext` in `load()` on the overlay loader's thread before handing the network to CORE's `SimFieldSource` over `sim::OverlayFeed`. Without a run the field entries stay disabled ("needs a simulation run (M9)"). While M9's feed is a stub the load fails with `VIEW3D-OVERLAY-005` naming the run; a cell without `.res.ext` fails with `VIEW3D-OVERLAY-002`. The IR-drop and EM producers will bind through `DatasetFieldSource`.
+- **Time point fix.** `field_time_point` takes the last value of the first vector only when its type is `time`; before, an `op` plot's first node voltage became the time. An `op` run passes no time (Q-MISC-117).
+- **Review fixes (round 8 fix pass).**
+  - `latest_finished_run(jobs, cell)` skips a completed job whose `job.dut` is set and is not the rendered cell (a run of cell A was bound to cell B, its node names such as `out.t0` not unique across cells). It takes the last *submitted* such job: `JobManager::ids()` is in submission order and `JobRecord` keeps no finish time. M9's `JobManager` never sets `Job::dut` on main, so every run there is taken (open item for M9).
+  - `FieldSource::load_reporting(quantity, sink)` (default: `load`) lets a source report the warnings of what it reads. `RunCurrentSource` implements it and reads with `FieldSourceContext::fs` (the loader's file system, null: local); `load_overlay` passes its sink, so the `.ext` / `.res.ext` readers' VIEW3D-OVERLAY-003/004 reach the session as for the resistance overlay.
+  - A NaN or infinite density from the feed counts as no value (it was drawn grey but not counted).
+  - A feed cut at E3 no longer adds the E4 "size limit" notice: `field_scene` sets `scene.truncated` after `finish_notices`.
+  - Proposed Q-MISC-118 (a failed field load replaces the earlier run's heat map with the notice) and Q-MISC-119 (a resistor edge's area is the bounding box of its two `rnode` positions) record what the code does.
+- **E2 after PR #151.** `RecordGate` is gone; extflat counts records and tokens as it parses and stops at the first past a cap (comment lines are not tokens). The caps test, `resistance.hpp`, `view3d.md` (VIEW3D-OVERLAY-002), the spec's E2 row and the decision table's E2 row say so; the limits are unchanged.

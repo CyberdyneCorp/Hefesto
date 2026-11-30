@@ -64,19 +64,6 @@ std::optional<tech::TileType> node_type(const editor::EditorState& editor, const
   return editor.technology ? layer_type(*editor.technology, node.layer) : std::nullopt;
 }
 
-/// The legend range of the couplings: that of |C| (a coupling capacitance
-/// may be negative; the markers are colored by |C|).
-void fit_magnitude_range(Dataset& ds) {
-  Dataset magnitudes;
-  magnitudes.values.reserve(ds.values.size());
-  for (const Value& v : ds.values) {
-    magnitudes.values.push_back(Value{std::string{}, std::abs(v.value)});
-  }
-  fit_range(magnitudes);
-  ds.min = magnitudes.min;
-  ds.max = magnitudes.max;
-}
-
 }  // namespace
 
 diag::Outcome<CapacitanceData> read_capacitance(cell::LookupContext& ctx, std::string_view cell,
@@ -185,7 +172,7 @@ OverlayScene coupling_scene(const MeshModel& mesh, const editor::EditorState& ed
       kept.push_back(&c);
     }
   }
-  fit_magnitude_range(ds);
+  detail::fit_magnitude_range(ds);  // |C|: a coupling capacitance may be negative
   const ColorMap map = heat_map();
   const NetGeometry geometry(mesh, editor, window, options);
   const auto index = node_index(data);

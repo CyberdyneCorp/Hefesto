@@ -696,21 +696,66 @@ Magic reference: `RTimothyEdwards/magic` @ `fc5daa9e`.
 
 ### Q-MISC-94: the capacitance heat map colours each net by ground plus coupling capacitance
 - Kind: native-choice
-- Status: proposed 2026-11-29 (round 7 CORE; implemented with the recommended option, awaiting the user)
+- Status: approved 2026-11-29 (round 7 CORE; implemented with the recommended option; user decision with the recommended option)
 - Magic behavior: none; Magic has no 3D overlays. The spec says "each net coloured by its total capacitance from the .ext data" without saying whether coupling capacitors count.
 - Evidence: `src/core/include/hefesto/view3d/overlay/capacitance.hpp` (`total_capacitance`), `tests/unit/view3d/overlay/capacitance_test.cpp`
 - Options: total (node capacitance to ground, `FlatNode::raw_cap`, plus every coupling capacitor the net is a terminal of, in fF, unrecomputed) | ground only
 - Recommendation: total; it is what "total capacitance" of a net means for delay and what a designer looks for. Same in both magic-compat modes (native).
-- Resolution: pending the user (implemented as "total").
+- Resolution: native, both modes — the net capacitance total shown by the capacitance heat map is the node capacitance to ground (`FlatNode::raw_cap`) plus every coupling capacitor the net is a terminal of, in fF, as read from the `.ext` data and not recomputed; the same with `magic-compat` ON and OFF. Already implemented (`total_capacitance` in `capacitance.hpp`) and tested (`capacitance_test.cpp`; hefesto-3d-visualization "Parasitic and field overlays", scenario "Capacitance total includes couplings"). Approved 2026-11-29.
 
 ### Q-MISC-95: resistance-network edges and coupling markers are drawn on top of the mesh
 - Kind: native-choice
-- Status: proposed 2026-11-29 (round 7 RENDER; implemented with the recommended option, awaiting the user)
+- Status: approved 2026-11-29 (round 7 RENDER; implemented with the recommended option; user decision with the recommended option)
 - Magic behavior: none; Magic has no 3D overlays.
 - Evidence: `src/render/vulkan/src/mesh3d_overlay_passes.cpp` (edge pass, no depth test or write); test `tests/unit/render/mesh3d_renderer_test.cpp` "Resistance network edges with values"
 - Options: on top (no depth test, like the round-6 net overlay) | depth-tested against the mesh
 - Recommendation: on top; a network under upper metal stays readable in the top view and lines up with the 2D value labels. Same in both magic-compat modes (native).
-- Resolution: pending the user (implemented as "on top").
+- Resolution: native, both modes — resistance-network edges and coupling markers are drawn on top of the geometry, with no depth test or write, like the round-6 net overlay, so a network under upper metal stays visible in the top view; the same with `magic-compat` ON and OFF. Already implemented (`mesh3d_overlay_passes.cpp` edge pass) and tested (`mesh3d_renderer_test.cpp` "Resistance network edges with values"; hefesto-3d-visualization "Parasitic and field overlays", scenario "Edges and markers drawn on top"). Approved 2026-11-29.
+
+### Q-MISC-115: value the current-density overlay shows per resistor edge
+- Kind: native-choice
+- Status: proposed 2026-11-30 (M10-3D round 8 CORE; implemented with the recommended option under the standing rule, awaiting the user)
+- Magic behavior: none; Magic has no 3D overlays. hefesto-3d-visualization says "a current-density color map" from an imported simulation result, without saying which quantity M9's feed gives per edge is shown.
+- Evidence: `src/core/include/hefesto/view3d/overlay/sim_field.hpp`, `tests/unit/view3d/overlay/` (as landed by CORE in round 8); `src/core/include/hefesto/sim/probe/overlay_feed.hpp` (`sim::EdgeCurrent::amps`, `linear_density`, `volumetric_density`)
+- Options: linear density (M9's `sim::EdgeCurrent::linear_density`, Jw in mA/µm, per `extresist` resistor exactly as given; an edge without a density (none, NaN or infinite) is drawn in the no-data colour; an edge whose `rnode` positions are unknown is not drawn; both are counted in the notice; never computed from amps) | |current| in mA | J computed from the resistor width
+- Recommendation: linear density as given; an edge without a density is drawn in the no-data colour, an edge whose `rnode` positions are unknown is not drawn, both counted in the notice. It is the quantity EM limits are written in (mA/µm), M9 already computes it from the deck's widths, and the spec forbids recomputing values. Same in both magic-compat modes (native). (Text corrected in the round-8 fix pass: it said an edge without positions is drawn in the no-data colour; it never was, having no place to be drawn.)
+- Resolution: pending the user (implemented as "linear density as given").
+
+### Q-MISC-116: colour of the current-density overlay
+- Kind: native-choice
+- Status: proposed 2026-11-30 (M10-3D round 8 CORE; implemented with the recommended option under the standing rule, awaiting the user)
+- Magic behavior: none; Magic has no 3D overlays. A current's sign is its direction from `node1` to `node2`, which says nothing about the stress on the wire. M9 defines the linear density as Jw = |I| / w (simulation-ui-and-crossprobe "Data feed to 3D overlays"), so with Q-MISC-115 as recommended the shown values are not negative and the two options draw the same; the choice matters if a signed value (a current, or a signed density from another feed) is shown.
+- Evidence: `src/core/include/hefesto/view3d/overlay/sim_field.hpp`, `tests/unit/view3d/overlay/` (as landed by CORE in round 8)
+- Options: magnitude (coloured by |value| over the range of |value|; the value and its label keep the sign, as the round-7 coupling markers) | diverging map over the signed range
+- Recommendation: magnitude, consistent with the coupling markers (round-7 review fix) and with the legend rule that the legend colour equals the drawn colour. Same in both magic-compat modes (native).
+- Resolution: pending the user (implemented as "magnitude, signed label").
+
+### Q-MISC-117: time point of a transient run shown by the field overlays
+- Kind: native-choice
+- Status: proposed 2026-11-30 (M10-3D round 8 CORE and SHELL; implemented with the recommended option under the standing rule, awaiting the user)
+- Magic behavior: none; Magic has no 3D overlays. `sim::OverlayFeed` takes a time on the run's plot scale (ignored for `op`).
+- Evidence: `src/core/include/hefesto/view3d/overlay/sim_field.hpp`, `tests/unit/view3d/overlay/` (as landed by CORE in round 8)
+- Options: the last point of the run's plot scale | the first point | the worst point per edge
+- Recommendation: the last point by default (an `op` run ignores time); scrubbing belongs to `reliability-visualization` "Time scrubbing". The last point is the settled state of a transient and is one consistent time for every edge, which the worst point is not. Same in both magic-compat modes (native).
+- Resolution: pending the user (implemented as "last point").
+
+### Q-MISC-118: what the current-density overlay shows when a later load fails
+- Kind: native-choice
+- Status: proposed 2026-11-30 (M10-3D round 8 fix pass; implemented with the recommended option under the standing rule, awaiting the user)
+- Magic behavior: none; Magic has no 3D overlays. hefesto-3d-visualization says that when the feed fails the overlay shows a notice naming the run and the view keeps drawing; it does not say whether an earlier run's heat map stays.
+- Evidence: `src/shell/desktop/src/view3d_overlay.cpp` `field_overlay` (a failed `FieldSource` load gives `missing_data_scene`), `src/shell/desktop/src/view3d_overlay_view.cpp` `take_result` (`frame_.set_scene` replaces the shown scene); `tests/unit/shell/view3d_models_test.cpp` "a failing and a throwing load".
+- Options: replace (the earlier run's heat prisms are cleared; the legend shows the notice naming the failed run, no range) | keep the earlier heat map, with the failure as a notice
+- Recommendation: replace. Prisms of run A under a legend naming run B, or kept after the run, time or cell changed, would show values that do not belong to what the legend names; the failure is the current state. Same in both magic-compat modes (native).
+- Resolution: pending the user (implemented as "replace").
+
+### Q-MISC-119: area of a current-density resistor edge
+- Kind: native-choice
+- Status: proposed 2026-11-30 (M10-3D round 8 fix pass; implemented as landed, awaiting the user)
+- Magic behavior: none; Magic has no 3D overlays. A `.res.ext` `resist` record names two `rnode`s and gives no path; Magic's `rnode` layer is 0 (no tile type), so the prism has no layer of its own and spans the full stack.
+- Evidence: `src/core/src/view3d/overlay/sim_field.cpp` `edge_area` (the bounding box of the two endpoints, widened to at least one unit); `tests/unit/view3d/overlay/sim_field_test.cpp`.
+- Options: bounding box of the two endpoints (as landed; a diagonal or L-shaped resistor covers unrelated geometry in that box, and overlapping boxes can z-fight) | a thin box along the segment between the endpoints | the bounding box clipped to the conducting layers' geometry of the net
+- Recommendation: clip to the net's conducting geometry inside the box (closest to the wire that carries the current, no z-fighting with unrelated layers); until decided, the bounding box stays and the limitation is documented. Same in both magic-compat modes (native).
+- Resolution: pending the user (implemented as "bounding box", a known limitation).
 
 ### Round-2 decisions without a Q row (approved 2026-11-21)
 
@@ -889,6 +934,14 @@ Resource limits of the phase-3 overlays (hefesto-3d-visualization "Parasitic and
   - Status: approved 2026-11-28 (standing crafted-input rule of 2026-11-25).
   - Resolution: in both modes — at most 256 resistance-network value labels are placed per frame (`kMaxEdgeLabels`), largest |value| first; every edge is still drawn.
   - Amendment 2026-11-29 (round-7 review fix, same standing rule, recommended value): only the 1,024 edges of largest |value| (`kMaxEdgeLabelCandidates`) are measured and projected per repaint, so the per-frame work is bounded too; no label is drawn at 0 % opacity.
+
+### Round-8 decisions without a Q row (approved 2026-11-29)
+
+A behaviour of the phase-3 overlays that no Magic quirk entry covers, found by the round-7 review (PR #145) and decided by the user on 2026-11-29 with the recommended option. It follows from Q-MISC-72 (units of `render` heights) and item B1 (the board z scale), so it gets a lettered row rather than a Q number. Listed in `docs/decisions/m10-3d-decision-table.md` "Round 8 (phase 3, round 2)".
+
+- **F1: overlay heights in mask-layer mode with magic-compat OFF.**
+  - Status: approved 2026-11-29 (user decision with the recommended option).
+  - Resolution: with `magic-compat` OFF, overlay geometry in mask-layer mode keeps the layout (extract) heights in internal units, the units the mask layers are drawn in with it OFF (Q-MISC-72); with it ON the heights are multiplied by the stack's µm per internal unit, since the drawn `render` heights are µm there (round-7 review fix). Already implemented (`NetGeometry`, `geometry.hpp`) and tested one pass per mode (`tests/unit/view3d/overlay/`, "in mask-layer mode the prisms sit at the drawn mask layer's heights"; hefesto-3d-visualization "Parasitic and field overlays", scenario "Overlay heat map in mask-layer mode").
 
 ## Scope
 
