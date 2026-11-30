@@ -764,7 +764,7 @@ reason = "ResSortByGate orders a net's devices by node address; Hefesto uses the
 [MISC-PLOT-03]
 decisions = ["Q-MISC-42"]
 outputs = ["c.ps"]
-reason = "Q-MISC-42: Hefesto escapes the label's '(' in the PostScript string, in both modes; Magic writes it unescaped"
+reason = "Q-MISC-42: Hefesto escapes the label's '(' in the PostScript string, in both modes; Magic writes it unescaped. Every other byte of c.ps is compared with the capture by tests/unit/plot/ps/golden_test.cpp"
 
 [MISC-PLOT-05]
 decisions = ["Q-MISC-51"]
@@ -774,7 +774,7 @@ reason = "Q-MISC-51 (a): Versatec and HP RTL plotting are dropped (platform devi
 [MISC-PLOT-11]
 decisions = ["Q-MISC-103", "Q-MISC-105"]
 outputs = ["stdout.txt", "stderr.txt", "exit.txt", "collected/*"]
-reason = "Q-MISC-103/-105: Magic exits with SIGSEGV (139) on plot postscript and plot pnm without a plot section; Hefesto warns, writes x.ps and x.pnm with the defaults and continues, in both modes"
+reason = "Q-MISC-103/-105: Magic exits with SIGSEGV (139) on plot postscript and plot pnm without a plot section; Hefesto warns, writes x.ps and x.pnm with the defaults and continues, in both modes. Magic's crash leaves nothing to compare the collected files with; their content is checked by tests/unit/plot/ps/postscript_test.cpp and tests/unit/plot/pnm/pnm_test.cpp"
 
 [MISC-PLOT-12]
 deferred = "M10"
@@ -803,7 +803,7 @@ reason = "Q-MISC-51 (a): Versatec and HP RTL plotting are dropped (platform devi
 [LEG-MZ-01]
 decisions = ["Q-LEGACY-35", "Q-LEGACY-36"]
 outputs = ["stderr.txt", "p.ir"]
-reason = "Q-LEGACY-35: Magic lists a spacing for every type slot up to TT_MAXTYPES, printing the unnamed ones as (null); Hefesto lists the defined types only (fixed in both modes); Q-LEGACY-36: Magic's SetNoisyBool reports a null-value boolean error whenever it only displays a boolean; Hefesto prints no error (fixed in both modes)"
+reason = "Q-LEGACY-35: Magic lists a spacing for every type slot up to TT_MAXTYPES, printing the unnamed ones as (null); Hefesto lists the defined types only (fixed in both modes); Q-LEGACY-36: Magic's SetNoisyBool reports a null-value boolean error whenever it only displays a boolean; Hefesto prints no error (fixed in both modes). Every p.ir line except the (null) slots is compared with the capture by tests/unit/route/maze/golden_engine_test.cpp"
 
 [LEG-MZ-02]
 deferred = "M10"
