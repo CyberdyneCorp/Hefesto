@@ -78,6 +78,12 @@
 // Each setting can be lowered; zero or a value above twice its default is
 // refused with SIM-ENGINE-039 (limits_diagnostic()) and the default is used.
 //
+// Added in M9 R5 (SIMPROBE; additive): JobOptions::dut becomes Job::dut
+// (the M10 3D current-density overlay binds only runs of the rendered
+// cell), set_run_set_dut gives run-set points theirs, submit reads the
+// deck's resistor edges into Job::resistors (sim::read_resistor_edges) and
+// a completed job keeps a shared copy of its vectors in Job::vectors.
+//
 // Owner: SIMENG.
 
 #pragma once
@@ -108,7 +114,17 @@ struct JobOptions {
   std::optional<JobId> run_set_point;
   /// Added in M9 R2: the seed the engine gets before the deck (`setseed`).
   std::uint32_t seed = 1;
+  /// Added in M9 R5 (SIMPROBE): the DUT cell of a layout source (Job::dut;
+  /// layout_dut()); empty for the other sources. Empty on a run-set point
+  /// takes the run set's (JobManager::set_run_set_dut).
+  std::string dut = {};
 };
+
+/// Added in M9 R5 (SIMPROBE): the Job::dut of `tb`'s jobs: the cell of a
+/// layout source, empty for schematic, spice and raw sources.
+[[nodiscard]] inline std::string layout_dut(const Testbench& tb) {
+  return tb.dut.kind == CircuitSource::Kind::layout ? tb.dut.name : std::string{};
+}
 
 /// Added in M9 R1: starts one engine (a worker on desktop). Called when a
 /// job needs a worker that has none: the first job, and the first job after
@@ -251,6 +267,11 @@ class JobManager {
   [[nodiscard]] diag::Status reset_engines();
   /// Added in M9 R4: every job id, in submission order.
   [[nodiscard]] std::vector<JobId> ids() const;
+  /// Added in M9 R5 (SIMPROBE): the DUT of the run set `run_set_id`'s points
+  /// (`<run set id>-p<index>`): a point submitted with an empty
+  /// JobOptions::dut gets it, so the run-set library (which builds its own
+  /// JobOptions) needs no DUT. An empty `dut` forgets the run set's.
+  void set_run_set_dut(const std::string& run_set_id, std::string dut);
 
  private:
   struct Impl;

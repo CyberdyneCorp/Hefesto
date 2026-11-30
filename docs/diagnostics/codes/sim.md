@@ -210,6 +210,27 @@ Codes of node naming, probes, operating-point annotation and the 3D feed
 - `SIM-PROBE-004` `no paint at (<x>, <y>) in cell <cell>`: the probe point
   lies on no paint.
 
+Added in M9 R5 (probes, trace highlighting, operating-point annotation and
+the 3D feed read a completed job's stored vectors; nothing is re-simulated):
+
+- `SIM-PROBE-005` `job <id> has no completed result`: the job is not
+  `completed`, or kept no vectors.
+- `SIM-PROBE-006` `time <t> is outside the plot scale (<first> to <last>)`:
+  the 3D feed or an annotation was asked for a time the transient or DC plot
+  does not cover (never clamped); an `op` plot ignores the time.
+- `SIM-PROBE-007` `job <id> has no net name map (a raw or imported deck)`:
+  the 3D feed and the annotation need a layout DUT's map.
+- `SIM-PROBE-008` `Layout window shows <root>, but job simulated <dut>`:
+  "Probing a layout net", step 2.
+- `SIM-PROBE-009` `Net <name> was not saved in this run`: "Probing a layout
+  net", step 4 (the viewer then offers to save the vector and run again).
+- `SIM-PROBE-010` `No current saved for device <name>; enable "save
+  currents" and run again`: "Probing device currents".
+- `SIM-PROBE-011` (warning) `No layout net for <vector>`: "Highlighting the
+  layout net of a trace" for a current or a raw-deck vector.
+- `SIM-PROBE-012` `a complex plot (ac, noise) has no overlay values`: the 3D
+  feed and the annotation take real plots (`op`, `dc`, `tran`).
+
 ## SIMCMD
 
 Codes of the `sim` command (`sim/cmd/`; capability simulation-command, and
@@ -387,6 +408,14 @@ fails when the two disagree.
 | `SIM-PROBE-002` | error | Node naming needs a root cell, a technology and an extraction style. |
 | `SIM-PROBE-003` | error | Instance of the probe's use path not found. |
 | `SIM-PROBE-004` | error | No paint at the probe point. |
+| `SIM-PROBE-005` | error | The job has no completed result to probe, annotate or feed to the 3D overlays. |
+| `SIM-PROBE-006` | error | Time outside the plot scale of the job. |
+| `SIM-PROBE-007` | error | The job has no net name map (a raw, imported or SPICE-source deck). |
+| `SIM-PROBE-008` | error | The layout window shows another cell than the job's DUT. |
+| `SIM-PROBE-009` | error | Net was not saved in this run. |
+| `SIM-PROBE-010` | error | No current saved for the device. |
+| `SIM-PROBE-011` | warning | No layout net for the trace's vector. |
+| `SIM-PROBE-012` | error | A complex plot (ac, noise) has no overlay or annotation values. |
 | `SIM-RESULT-001` | error | Malformed raw file: a line does not hold the expected token. |
 | `SIM-RESULT-002` | error | Truncated raw file: the binary data ends before the declared points. |
 | `SIM-RESULT-003` | error | Raw import above the import limit or the result budget. |

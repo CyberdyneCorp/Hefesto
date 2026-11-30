@@ -211,8 +211,16 @@ void run_to_end(Call& call, RunSetRunner& runner) {
 
 /// Queues (or with `wait` runs) `rs`, keeps it in the session and stores
 /// its point jobs; returns the run set's index.
+/// M9 R5: the Job::dut of `rs`'s points: the layout cell of its testbench.
+std::string run_set_dut(const Session& session, const RunSet& rs) {
+  const auto it = std::find_if(session.testbenches.begin(), session.testbenches.end(),
+                               [&](const Testbench& tb) { return tb.name == rs.context.testbench; });
+  return it == session.testbenches.end() ? std::string{} : layout_dut(*it);
+}
+
 diag::Outcome<std::size_t> launch(Call& call, RunSet rs, bool wait) {
   JobManager& jobs = call.jobs();
+  jobs.set_run_set_dut(rs.spec.id, run_set_dut(call.session, rs));  // M9 R5
   if (wait) {
     RunSetRunner runner{rs, jobs};
     if (auto status = runner.start(); !status.ok()) {
@@ -327,7 +335,7 @@ Result runset_rerun(Call& call) {
   const RunPoint& p = set.points[index.value()];
   auto id = call.jobs().submit(std::move(deck.value()),
                                JobOptions{set.context.testbench, p.corner.empty() ? set.context.corner : p.corner,
-                                          set.records[index.value()].job, p.seed});
+                                          set.records[index.value()].job, p.seed, run_set_dut(call.session, set)});
   if (!id.ok()) {
     return Call::fail(diag::make("SIM-RUNSET-018", "sim runset rerun: " + id.error().text));
   }
