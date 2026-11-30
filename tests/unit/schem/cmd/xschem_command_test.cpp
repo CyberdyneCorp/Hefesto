@@ -84,6 +84,43 @@ TEST_CASE("Instance addressed by index", kXschem) {
   CHECK(caught(s, "xschem getprop rect 4 0 name") == "1 {xschem getprop rect: no such box}");
 }
 
+// Scenario "Instance selected by index" (M8 round 10): `xschem select
+// instance <id>` addresses the instance as getprop does, an index when the
+// id is all digits; `clear` removes, `fast` is accepted, and the result is
+// 1 when the object exists and 0 otherwise. Same in both modes.
+TEST_CASE("Instance selected by index", kXschem) {
+  for (const bool on : {true, false}) {
+    INFO("xschem-compat " << (on ? "ON" : "OFF"));
+    SchemSession s;
+    s.project().compat.xschem_compat = on;
+    s.folder().write("w/top.sch", "v {xschem version=3.4.8RC file_version=1.3}\nG {}\nK {}\nV {}\nS {}\nE {}\n"
+                                  "T {hello} 10 20 0 0 0.4 0.4 {}\n"
+                                  "N 0 30 0 70 {lab=mid}\n"
+                                  "C {res.sym} 0 0 0 0 {name=R7 value=4.7k}\n"
+                                  "C {res.sym} 100 0 0 0 {name=3 value=1}\n"
+                                  "C {nmos4.sym} 200 0 0 0 {name=M1}\n");
+    REQUIRE(s.schematic({"open", s.folder().str("w/top.sch")}).ok());
+    CHECK(caught(s, "xschem select instance 2") == "0 1");
+    CHECK(s.tcl("xschem selected_set").value.to_string() == "{M1}");
+    CHECK(caught(s, "xschem select instance 1 fast") == "0 1");  // index 1 is the instance named 3
+    CHECK(s.tcl("xschem selected_set").value.to_string() == "{3} {M1}");
+    CHECK(caught(s, "xschem select instance R7") == "0 1");
+    CHECK(caught(s, "xschem select instance 3") == "0 0");  // past the last instance
+    CHECK(caught(s, "xschem select instance R9") == "0 0");
+    CHECK(caught(s, "xschem select instance 2 clear") == "0 1");
+    CHECK(caught(s, "xschem select instance M1 fast clear") == "0 1");
+    CHECK(s.tcl("xschem selected_set").value.to_string() == "{R7} {3}");
+    CHECK(caught(s, "xschem select wire 0") == "0 1");
+    CHECK(caught(s, "xschem select wire 1") == "0 0");
+    CHECK(caught(s, "xschem select text 0 fast") == "0 1");
+    CHECK(caught(s, "xschem select text x") == "0 0");
+    CHECK(s.tcl("llength [schematic selection]").value.to_string() == "4");
+    CHECK(caught(s, "xschem select wire 0 clear") == "0 1");
+    CHECK(s.tcl("llength [schematic selection]").value.to_string() == "3");
+    CHECK(caught(s, "xschem select instance 0 bogus") == "1 {xschem select: wrong number of arguments}");
+  }
+}
+
 namespace {
 
 // A resistor symbol whose template names instances R1, R2, ... in `w/lib`.

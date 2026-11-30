@@ -121,13 +121,14 @@ OptionHandler cmd_handler(std::string_view option) {
   };
   static constexpr Entry kHandlers[] = {
       {"check", option_check},     {"close", option_close},
-      {"export", option_export},
+      {"deck", option_deck},       {"export", option_export},
       {"getprop", option_getprop}, {"help", option_help},
       {"instances", option_instances}, {"netlist", option_netlist},
       {"new", option_new},         {"open", option_open},
       {"path", option_path},       {"pdk", option_pdk},
       {"reload", option_reload},   {"reload_symbols", option_reload_symbols},
       {"resolve", option_resolve}, {"save", option_save},
+      {"vector", option_vector},
   };
   const auto* found = std::find_if(std::begin(kHandlers), std::end(kHandlers),
                                    [option](const Entry& entry) { return entry.name == option; });

@@ -689,7 +689,50 @@ class Xschem {
   }
 
   // ---- selection and highlighting ------------------------------------------
-  cmd::CommandResult select(Args args) { return schematic(words({"select"}, args)); }
+  // `xschem select instance|wire|text <id> [clear] [fast]`: `schematic
+  // select` (with `-remove` for `clear`) of the object `<id>`, an instance
+  // addressed as for getprop (an index when all digits, otherwise a name),
+  // a wire or text by its index; `fast` is accepted. 1 when the object
+  // exists, 0 otherwise. Both modes (M8 round 10: the instance index was
+  // passed on as a name, and `clear`/`fast` were usage errors). Other forms
+  // go to `schematic select` as written.
+  cmd::CommandResult select(Args args) {
+    if (args.size() < 2 || (args[0] != "instance" && args[0] != "wire" && args[0] != "text")) {
+      return schematic(words({"select"}, args));
+    }
+    bool remove = false;
+    for (const std::string& flag : args.subspan(2)) {
+      if (flag != "clear" && flag != "fast") return wrong_args("select");
+      remove = remove || flag == "clear";
+    }
+    const Document* doc = document();
+    if (doc == nullptr) return no_document();
+    const std::optional<std::string> id = select_id(*doc, args[0], args[1]);
+    if (!id) return done(0);
+    std::vector<std::string> command{"select", args[0], *id};
+    if (remove) command.emplace_back("-remove");
+    const cmd::CommandResult changed = schematic(std::move(command));
+    return changed.ok() ? done(1) : changed;
+  }
+
+  // The word `schematic select <kind>` addresses object `<id>` of an
+  // `xschem select` by: an instance's name (found as getprop finds it), the
+  // index of a wire or text; nullopt when no such object exists. An
+  // instance whose name is empty or an earlier instance's cannot be
+  // addressed by name and is reported as missing.
+  static std::optional<std::string> select_id(const Document& doc, const std::string& kind, const std::string& id) {
+    if (kind == "instance") {
+      const auto index = instance_index(doc, id);
+      if (!index) return std::nullopt;
+      std::string name = get_token(doc.instances[*index].props, "name").value_or(std::string{});
+      if (name.empty() || find_instance(doc, name) != index) return std::nullopt;
+      return name;
+    }
+    const auto n = all_digits(id) ? parse_int(id) : std::nullopt;
+    const std::size_t count = kind == "wire" ? doc.wires.size() : doc.texts.size();
+    if (!n || static_cast<std::size_t>(*n) >= count) return std::nullopt;
+    return std::to_string(*n);
+  }
 
   cmd::CommandResult unselect_all(Args args) {
     if (args.size() > 1) return wrong_args("unselect_all");
