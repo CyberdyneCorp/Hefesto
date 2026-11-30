@@ -535,19 +535,21 @@ Each entry records a Magic behavior (at commit fc5daa9e) that looks accidental, 
 
 ### Q-LEGACY-106: Explicit router spacings are dropped after a rescale
 - Kind: quirk
-- Status: pending user decision (raised 2026-11-26 by the M10 plot/route round 0 review; implemented per the standing rule: magic-compat ON copies Magic, OFF does the intended thing)
+- Status: approved 2026-11-30 (user decision, recommended option) (raised 2026-11-26 by the M10 plot/route round 0 review; implemented per the standing rule: magic-compat ON copies Magic, OFF does the intended thing)
 - Magic behavior: `MZAfterTech` applies each style's explicit `spacing` statements and then frees the list. It runs at every technology load and again after every rescale (`scalegrid`, a `.mag` read on a finer grid, a CIF or GDS read that redefines the grid), so after a rescale the explicit spacings are gone and every spacing comes from the rescaled DRC rules. The explicit values are never scaled: at a technology load on a non-1:1 grid they are applied in tech-file units.
 - Evidence: mzrouter/mzTech.c:235-302 (ListDeallocC at :298-300), commands/CmdRS.c:335-351, database/DBio.c:795-812, cif/CIFrdutils.c:240-290, utils/tech.c:814-848
 - Options: replicate | compat (ON drops them after a rescale; OFF rescales the explicit `spacing` and `width` values as DRC distances, rounded up, and applies them again) | fix (both modes as OFF)
 - Recommendation: compat (standing rule: `iroute spacings` prints the values and the route depends on them). Implemented in round 0's fix pass: `route::refresh_session_styles(editor, sink, StyleRescale)` (branch point), tests in `tests/unit/route/iroute/session_test.cpp`; requirement router-maze "Width and spacing derivation from DRC" states both modes. Not cited from the spec while pending, so it does not block M10's readiness check.
+- Resolution: compat — with `magic-compat` ON the explicit `spacing` statements are dropped after a rescale, as Magic; with it OFF the explicit `spacing` and `width` values are rescaled as DRC distances (rounded up) and applied again. Branch point `route::refresh_session_styles`; tests in `tests/unit/route/iroute/session_test.cpp`. Approved 2026-11-30.
 
 ### Q-LEGACY-107: Two maze styles with the same name
 - Kind: quirk
-- Status: pending user confirmation (raised 2026-11-26 by the M10 plot/route round 0 review; implemented as Magic in both modes, standing rule for a lookup with no defect)
+- Status: approved 2026-11-30 (user decision, recommended option) (raised 2026-11-26 by the M10 plot/route round 0 review; implemented as Magic in both modes, standing rule for a lookup with no defect)
 - Magic behavior: `mzTechStyle` prepends each new style to `mzStyles` and `MZFindStyle` searches from the head, so with two `style irouter` blocks `IRAfterTech` copies the last one in the file. The earlier block is still parsed (its messages are printed) but never used.
 - Evidence: mzrouter/mzTech.c:415-428, mzrouter/mzMain.c:410-430, irouter/irMain.c:136-160
 - Options: replicate (the last style of a name wins) | fix (the first wins, or a redefinition is reported)
 - Recommendation: replicate in both modes; a later redefinition overriding an earlier one is also the natural reading of a technology file. Implemented in `route::find_style` (searched from the back); test in `tests/unit/route/tech/reader_test.cpp`.
+- Resolution: replicate — the last style of a name in the technology file is used, in both modes. Implemented in `route::find_style`; test in `tests/unit/route/tech/reader_test.cpp`. Confirmed 2026-11-30.
 
 ### Q-LEGACY-110: Unexpanded subcells never reach the blockage planes
 - Kind: bug

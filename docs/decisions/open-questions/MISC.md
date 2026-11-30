@@ -378,11 +378,12 @@ Magic reference: `RTimothyEdwards/magic` @ `fc5daa9e`.
 
 ### Q-MISC-57: PNM `default` colours come from the 7bit display class
 - Kind: platform
-- Status: pending user decision (raised 2026-11-26 by the M10 plot/route round 0 review)
+- Status: approved 2026-11-30 (user decision, recommended option) (raised 2026-11-26 by the M10 plot/route round 0 review)
 - Magic behavior: `default` and `draw <type>` in `style pnm` take their colours from the display style table the running display loaded (`GrStyleTable`), so a Magic session with a graphics display can write other PNM colours than a headless (`-dnull`, `7bit`) one. The golden captures run headless.
 - Evidence: plot/plotPNM.c:1150-1165, :1261-1279, graphics/grMain.c:215-216
 - Options: (a) always the `7bit` class of the technology's style type, computed at technology load (`.`, then the technology's directory, then the bundled `mos.7bit.dstyle` and `mos.7bit.std.cmap`) | (b) the session's display style set, recomputed when it changes
 - Recommendation: (a). The `Technology` is read before any display style set is installed and is shared by sessions; (a) gives the colours of the captured headless Magic on every platform and display, as plot-output's byte-identity needs. This is what round 0 implements and what plot-output "Platform mechanism of plot output" states; not cited from the spec while pending.
+- Resolution: (a) — `default` and `draw <type>` in `style pnm` always use the `7bit` class of the technology's style type, computed at technology load (`.`, then the technology's directory, then the bundled `mos.7bit.dstyle` and `mos.7bit.std.cmap`), in both modes; the colours of the captured headless Magic on every platform and display. Approved 2026-11-30.
 
 ### Q-MISC-100: PostScript resource line compares font names with a shell pattern match
 - Kind: quirk
