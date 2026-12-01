@@ -339,3 +339,18 @@ Raised by the M10 plot/route round 2 MAZE workstream (tasks.md 10.x); entries in
 | Q-LEGACY-112 | Endpoint expansion off adds no start term | **compat** | ON: no start term, the route fails as Magic. OFF: the tiles of connecting types under the start point are the start terms. | approved 2026-11-30 (user decision, recommended option): compat |
 | Q-LEGACY-113 | Connected-tile marks outlive the route | **fix** | Both modes: the marks live in the route call; the engine keeps no state between calls. | approved 2026-11-30 (user decision, recommended option): fix |
 | Q-LEGACY-114 | Bounds increment below 1 | **fix** (resource limit) | Both modes: the engine uses max(bounds increment, 1); Magic never ends the search. | approved 2026-11-29 (standing rule): fix |
+
+### Round 3 rows (IROUTE)
+
+Raised by the round 3 IROUTE workstream (tasks.md 11.2-11.4); entries in
+`docs/decisions/open-questions/LEGACY.md`.
+
+| Row | Topic | Proposed mode | Behaviour | Status |
+|---|---|---|---|---|
+| Q-LEGACY-121 | A route after a failed label lookup crashes Magic | **fix** | Both modes: each engine call owns its state, so LEG-MZ-10's third probe reports the already-routed result where Magic exits 139. | proposed 2026-11-30 |
+| Q-LEGACY-122 | `iroute route` coordinates beyond the usable plane | **fix** (resource limit) | Both modes: a `-sPoint`/`-dRect` number that is not finite or exceeds the usable plane is reported as `Nonnumeric coordinate` and nothing is routed. | approved 2026-11-30 (standing rule): fix |
+| Q-LEGACY-123 | `-dRect` corners are ordered by Magic too | **replicate** | Both modes: the rectangle is normalised (Magic's `GeoTransRect`); the `-dRect` half of Q-LEGACY-45 has no ON/OFF difference. | proposed 2026-11-30 |
+| Q-LEGACY-124 | `*mzroute dumpEstimates` after a route | **replicate** (tile names fixed) | Both modes: the estimate plane is kept only while `*iroute debug noclean` is set (otherwise `No estimate plane!`, LEG-MZ-13); tiles are numbered, not named by address. | proposed 2026-11-30 |
+| Q-LEGACY-125 | `*iroute parms` / `*mzroute parms` details | **fix** | Both modes: spacing for defined types only (as Q-LEGACY-35), the pager line never waits, `plane`/`dumpTags` have nothing to show. LEG-MZ-31 is a documented deviation. | proposed 2026-11-30 |
+| Q-LEGACY-126 | What `iroute route` coordinates Magic accepts | **compat** (Q-LEGACY-45 restated) | ON: StrIsNumeric then cmdParseCoord (`1um` passes, LEG-MZ-24). OFF: the standard parser must read the whole word. | proposed 2026-11-30 |
+| Q-LEGACY-127 | `Zero length route!` with magic-compat OFF | **compat** | ON: `Zero length route!` and `Route Failed.`. OFF: only `Already routed.` (information). | proposed 2026-11-30 |

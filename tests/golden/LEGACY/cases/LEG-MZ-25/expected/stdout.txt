@@ -1,5 +1,5 @@
 
-Magic 8.3 revision 694 - Compiled on Thu Nov 26 12:15:07 UTC 2026.
+Magic 8.3 revision 694 - Compiled on Tue Dec  1 17:43:34 UTC 2026.
 Starting magic under Tcl interpreter
 Using the terminal as the console.
 WARNING: RLIMIT_NOFILE is above 1024 and Tcl_Version<9 this may cause runtime issues [rlim_cur=65536]
@@ -19,9 +19,23 @@ Contact size value ignored (using GDS generation rules).
 The following types are not handled by extraction and will be treated as non-electrical types:
     bccdiffusion substrateopen glass 
 Cell top read from path input
+	2 (Lots of statistics)
+0 {}
+  bloomLimit=   20000 
+0 {}
+Initial Cost Estimate:   3104
+  Blms:1(1)  Wndw:13104(0%)  Pts:171(459)  Blkgen: 5x279344(450/icst)
+PATH #1  cst:2212, (<est)
+  Blms:11(11)  Wndw:8104(38%)  Pts:292(727)  Blkgen: 6x276709(535/icst)
+PATH #2  cst:2854, (<est)
+  Blms:27(27)  Wndw:0(100%)  Pts:384(918)  Blkgen: 9x273282(792/icst)
 Done Routing.
 0 {Route success}
+Initial Cost Estimate:   2305843009213693952
+  Blms:0(0)  Wndw:2305843009213704192(0%)  Pts:0(0)  Blkgen: 1x529984(0/icst)
 0 {Route failure}
+Initial Cost Estimate:   6368
+  Blms:20(20)  Wndw:6368(61%)  Pts:39(48)  Blkgen: 9x84209(119/icst)
 0 {Route failure}
 No reachable destination area!
 0 {Route unroutable}

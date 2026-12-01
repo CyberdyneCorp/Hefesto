@@ -1,0 +1,9 @@
+
+Warning: Extraction Style default
+  Missing planeorder for plane(s):
+    active, metal1, metal2,
+  Magic will use the default planeorder for this style:
+    active=0, metal1=1, metal2=2,
+Section "cifoutput" was missing from input/mzspace.tech.
+Section "cifinput" was missing from input/mzspace.tech.
+Need irouter style in mzrouter section of technology file to use irouter.

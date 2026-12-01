@@ -105,6 +105,14 @@ std::optional<int> magic_int(std::string_view word) noexcept {
   return static_cast<int>(value);
 }
 
+std::optional<bool> magic_bool(std::string_view word) noexcept {
+  const int which = lookup(word, kBoolNames);
+  if (which < 0) {
+    return std::nullopt;
+  }
+  return kBoolValues[static_cast<std::size_t>(which)];
+}
+
 bool str_is_numeric(std::string_view word) {
   const std::string text{word};
   char* end = nullptr;
@@ -160,7 +168,7 @@ void Console::flush_lines() {
   if (end == std::string::npos) {
     return;
   }
-  sink_.emit(diag::make(kReport, pending_.substr(0, end)));
+  sink_.emit(diag::make(report_code_, pending_.substr(0, end)));
   pending_.erase(0, end + 1);
 }
 
@@ -168,7 +176,7 @@ void Console::finish() {
   if (pending_.empty()) {
     return;
   }
-  diag::Diagnostic partial = diag::make(kReport, pending_);
+  diag::Diagnostic partial = diag::make(report_code_, pending_);
   partial.no_newline = true;
   sink_.emit(partial);
   pending_.clear();
@@ -182,6 +190,14 @@ void Console::error(std::string_view code, std::string text) {
 void Console::warn(std::string_view code, std::string text) {
   finish();
   sink_.emit(diag::make(code, std::move(text)));
+}
+
+void Console::emit(const diag::Diagnostic& diagnostic) {
+  if (quiet_ && diagnostic.severity == diag::Severity::info) {
+    return;
+  }
+  finish();
+  sink_.emit(diagnostic);
 }
 
 std::string noisy_int(Console& out, int& parm, std::optional<std::string_view> value) {

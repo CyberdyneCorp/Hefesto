@@ -1,0 +1,6 @@
+iroute route -spoint 2i 2i -drect 104 4 100 0
+iroute route -sPoint 2 2 -dlabel B
+undo
+iroute route -timeout 1 -foo
+iroute verbosity 2
+iroute route -timeout 5 -slabel A -dlabel B

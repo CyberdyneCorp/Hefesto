@@ -25,8 +25,10 @@
 
 #include <cstdint>
 #include <optional>
+#include <vector>
 
 #include "hefesto/diag/sink.hpp"
+#include "hefesto/route/maze/types.hpp"
 #include "hefesto/route/tech/styles.hpp"
 
 namespace hefesto::editor {
@@ -48,6 +50,28 @@ struct IrouteSession {
   std::optional<int> wizard_window;
   /// The derived-style notice is printed once per session (D13).
   bool derived_notice_shown = false;
+
+  /// `*iroute debug` flags (Magic's irDebugID: endpts, noclean) and
+  /// `*mzroute debug` flags (mzDebugID: steppath, maze). Kept across
+  /// technology loads, as Magic's debug module keeps them.
+  struct IrouteDebug {
+    bool end_points = false;
+    bool no_clean = false;
+  };
+  struct MazeDebug {
+    bool step_path = false;
+    bool maze = false;
+  };
+  IrouteDebug iroute_debug;
+  MazeDebug maze_debug;
+  /// A route has run since the last technology load: Magic's MZInitRoute
+  /// points mzRouteLayers at the irouter copy, which `*mzroute parms` then
+  /// prints (before that, the last style the section defined).
+  bool routed = false;
+  /// The estimate plane of the last route, kept only when `*iroute debug
+  /// noclean` was set for it (Magic skips MZClean then); `*mzroute
+  /// dumpEstimates` prints it. nullopt: Magic's "No estimate plane!".
+  std::optional<std::vector<maze::EstimateTile>> estimates;
 
   /// Replaces `styles` and re-copies `irouter` from them.
   void reset_from(MazeStyles derived);

@@ -9,3 +9,5 @@
 // and describe the codes in its IROUTE section.
 //
 // Owner: IROUTE (openspec/changes/m10-plot-route/design.md D3).
+HEFESTO_ROUTE_CODE("ROUTE-DIAG-001", info, "Report text of `*iroute` and `*mzroute` (help, parameters, debug flags, estimates, number line); informative, no layout effect.")
+HEFESTO_ROUTE_CODE("ROUTE-DIAG-002", error, "Unknown or ambiguous `*iroute`/`*mzroute` subcommand, debug flag or value, or a missing box or route type.")
