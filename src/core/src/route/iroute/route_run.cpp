@@ -89,6 +89,8 @@ void CancelToken::watch(std::chrono::steady_clock::time_point deadline) {
 
 namespace {
 
+constexpr std::string_view kZeroLength = "ROUTE-MZ-004";
+
 tech::TypeMask all_but_space() {
   tech::TypeMask types = tech::TypeMask::all();
   types.set(tech::kSpace, false);
@@ -102,8 +104,8 @@ struct ResultCell {
   db::Rect bbox;
 };
 
-ResultCell result_cell(const maze::RouteResult& r, const tech::Technology& tech) {
-  ResultCell cell{db::CellDef("__mz_result", tech.plane_count()), r.paint.front().rect};
+/// Paints the path into `cell` (a CellDef can be neither copied nor moved).
+void fill_result_cell(ResultCell& cell, const maze::RouteResult& r, const tech::Technology& tech) {
   for (const maze::PaintRect& p : r.paint) {
     if (p.plane >= cell.def.plane_count()) {
       continue;
@@ -115,7 +117,6 @@ ResultCell result_cell(const maze::RouteResult& r, const tech::Technology& tech)
     (void)cell.def.plane(p.plane).paint(p.rect, row, db::PaintMerge::none);
     cell.bbox = db::include(cell.bbox, p.rect);
   }
-  return cell;
 }
 
 /// irRoute's paint back: the edit cell, the selection, redisplay and DRC.
@@ -123,7 +124,8 @@ void paint_route(Request& q, const maze::RouteResult& r) {
   if (r.paint.empty() || q.editor.edit_cell == nullptr) {
     return;
   }
-  const ResultCell cell = result_cell(r, q.tech);
+  ResultCell cell{db::CellDef("__mz_result", q.tech.plane_count()), r.paint.front().rect};
+  fill_result_cell(cell, r, q.tech);
   db::CellDef& edit = *q.editor.edit_cell;
   const db::Transform root_to_edit = db::invert(q.editor.edit_transform);
   (void)db::copy_paint(cell.def, cell.bbox, root_to_edit, edit, q.tech, all_but_space());
@@ -184,6 +186,18 @@ void clean(Request& q, std::optional<std::vector<maze::EstimateTile>> estimates)
   q.session.estimates.reset();
 }
 
+/// The engine's lines in order. With magic-compat OFF an already-routed
+/// start reports `Already routed.` only, without the engine's "Zero length
+/// route!" error (Q-LEGACY-42).
+void emit_messages(Request& q, const maze::RouteResult& r) {
+  const bool already = !q.magic_compat && r.code == maze::ResultCode::already_routed;
+  for (const diag::Diagnostic& message : r.messages) {
+    if (!(already && message.code == kZeroLength)) {
+      q.out.emit(message);
+    }
+  }
+}
+
 /// The request: the destinations, then the starts (irRoute's MZAddDest
 /// before MZAddStart), with a copy of the session style.
 std::optional<maze::RouteRequest> build_request(Request& q, const RouteOptions& o, const RouteFrame& f) {
@@ -225,9 +239,7 @@ std::optional<maze::ResultCode> run_route(Request& q, const RouteOptions& o) {
   const CancelToken token(ui::state(q.editor).interrupt_pending, o.timeout);
   req->controls.cancel = token.flag();
   maze::RouteResult result = maze::route(*req);
-  for (const diag::Diagnostic& message : result.messages) {
-    q.out.emit(message);
-  }
+  emit_messages(q, result);
   report_result(q, result);
   clean(q, req->controls.keep_estimates ? std::optional{std::move(result.estimates)} : std::nullopt);
   return result.code;

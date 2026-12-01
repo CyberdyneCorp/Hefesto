@@ -88,7 +88,10 @@ struct IrouteSession {
     dispatcher = std::make_unique<cmd::Dispatcher>(registry, services.view(), project, script);
     dispatcher->set_editor(&editor);
     REQUIRE(services.view().files.write_atomic("/t/route.tech", tech_text(kIrouteStyle)).ok());
-    REQUIRE(run("tech load /t/route.tech -noprompt").err.empty());
+    const Printed loaded = run("tech load /t/route.tech -noprompt");
+    for (const cmd::CommandResult& r : loaded.results) {
+      REQUIRE(r.ok());
+    }
   }
   ~IrouteSession() { script::close_project_interpreter(editor); }
   IrouteSession(const IrouteSession&) = delete;

@@ -23,6 +23,7 @@
 
 #include <array>
 #include <cmath>
+#include <cstdlib>
 #include <string>
 #include <string_view>
 
@@ -36,8 +37,29 @@ namespace hefesto::route {
 
 namespace iroute {
 
+namespace {
+
+/// The number strtod reads at the start of `word`, if any, is finite and
+/// no larger than the usable plane.
+bool within_plane(std::string_view word) {
+  const std::string text{word};
+  char* end = nullptr;
+  const double lead = std::strtod(text.c_str(), &end);
+  if (end == text.c_str()) {
+    return true;  // not a number: the parsers report it
+  }
+  return std::isfinite(lead) && std::fabs(lead) <= static_cast<double>(db::kPlaneMax);
+}
+
+}  // namespace
+
 std::optional<db::Coord> parse_route_coord(std::string_view word, const cmd::CoordinateUnits& units, cmd::Axis axis,
                                            bool magic_compat, diag::DiagnosticSink* sink) {
+  // Q-LEGACY-122 (both settings): a number beyond the usable plane (or
+  // not finite) is refused before the coordinate parser wraps it.
+  if (!within_plane(word)) {
+    return std::nullopt;
+  }
   double value = 0.0;
   if (magic_compat) {
     if (!iroute_detail::str_is_numeric(word)) {

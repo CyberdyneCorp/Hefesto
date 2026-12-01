@@ -25,7 +25,6 @@
 #include "hefesto/cmd/all_commands.hpp"
 #include "hefesto/cmd/dispatcher.hpp"
 #include "hefesto/cmd/registry.hpp"
-#include "hefesto/diag/codes.hpp"
 #include "hefesto/editor/editor_state.hpp"
 #include "hefesto/platform/services.hpp"
 #include "hefesto/route/iroute/commands.hpp"
@@ -187,17 +186,6 @@ TEST_CASE("verbosity 0 silences the report text of iroute but not its errors", D
   // prints nothing, the next command prints again (LEG-MZ-21).
   CHECK(s.run("iroute verbosity 2").out.empty());
   CHECK(s.run("iroute verbosity").out == "\t2 (Lots of statistics)\n");
-}
-
-TEST_CASE("iroute route and the bare iroute are not implemented before task 11.2", DISPATCH_REQ) {
-  Session s;
-  s.load();
-  for (const char* line : {"iroute", "iroute route -dbox"}) {
-    const Printed p = s.run(line);
-    REQUIRE(p.results.size() == 1);
-    CHECK_FALSE(p.ok());
-    CHECK(p.results.front().diagnostics.back().code == hefesto::diag::codes::kPlotRouteNotImplemented);
-  }
 }
 
 TEST_CASE("the first iroute with the derived style prints its notice once", DERIVED_REQ) {

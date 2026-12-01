@@ -1,0 +1,11 @@
+iroute
+iroute route -sp 1 1 -dr 1 1 2
+iroute route -dRect x 0 1 1
+iroute route -sLayers poly
+iroute route -spoint 1e300 0
+iroute route -spoint inf -1
+iroute wizard bloomLimit 0
+iroute route -sPoint 2 2 -dBox
+*mzroute numberLine
+*mzroute plane metal1
+*mzroute help dump
