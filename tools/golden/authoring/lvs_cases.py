@@ -873,8 +873,6 @@ PDK_UNREPLAYED = ("not replayed yet: no CI leg or local run has the PDK data set
 GROUPING = ("all mismatch fragments of a pair form one class until lvs/cmp exposes its class partition (R3-9)")
 # comp.out/comp.json outputs that do not replay yet (M9 round 4 replay, LVSCORE), with the reason.
 COMP_DEFERRED: dict[str, tuple[tuple[str, ...], str]] = {
-    "NG-ALG-04": (("comp.out",), "four parallel inverters with property parallel none: netgen reports "
-                  "'Netlists match with 1 symmetry.', the lvs flow resolves the symmetry (lvs/cmp)"),
     "NG-HIER-04": (("comp.out",), TWO_RUNS),
     "NG-HIER-06": (("comp.out",), TWO_RUNS),
     "NG-HIER-07": (("comp.out",), "shorted ports after zero-valued removal: netgen's second compare attempt logs "

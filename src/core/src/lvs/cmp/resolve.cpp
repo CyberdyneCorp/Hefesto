@@ -203,14 +203,20 @@ PairResult Comparison::State::resolve() {
     stage.run(*this);
     value = settle(*this);
   }
+  // M9 R6 (no Q-row; proposed to the user, NG-ALG-04): netgen-compat ON
+  // prints the verdict of stages a-c, so symmetries that only arbitrary
+  // pairing resolves are reported (`Netlists match with 1 symmetry.`) while
+  // the pair's result is the one after pairing; OFF prints the final value.
+  const int resolved_by_name = value;
   while (value > 0 && !cancelled && pair_arbitrarily(*this)) {
     value = settle(*this);
   }
   if (cancelled) {
     return make_result(value);
   }
-  log.push_back(LogLine{verdict(value, *this), false});
-  if (property_state == PropertyState::errors && value != -1) {
+  const int shown = options.netgen_compat ? resolved_by_name : value;
+  log.push_back(LogLine{verdict(shown, *this), false});
+  if (property_state == PropertyState::errors && shown != -1) {
     for (const auto& line : property_report) {
       log.push_back(LogLine{line, false});
     }

@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <charconv>
+#include <iterator>
 #include <map>
 #include <string>
 #include <string_view>
@@ -30,8 +31,9 @@ PropertyRecord unit_record() {
 
 namespace {
 
-/// The series marker of an appended record: `+` when it had none, else `S`
-/// prepended; the marker is the record's first property.
+/// The series marker of the second device's first record (lvs-device-
+/// reduction "Series combination", topology marker step 2): `S` prepended to
+/// its first `_tag`, else `_tag` = `+` inserted at the front.
 void mark_series(PropertyRecord& record) {
   for (auto& property : record) {
     if (property.key == "_tag") {
@@ -42,85 +44,37 @@ void mark_series(PropertyRecord& record) {
   record.insert(record.begin(), Property{"_tag", "+"});
 }
 
-const Property* tag_of(const PropertyRecord& record) {
-  const auto it = std::find_if(record.begin(), record.end(), [](const Property& p) { return p.key == "_tag"; });
-  return it == record.end() ? nullptr : &*it;
-}
-
-Property* tag_of(PropertyRecord& record) {
-  const auto it = std::find_if(record.begin(), record.end(), [](const Property& p) { return p.key == "_tag"; });
-  return it == record.end() ? nullptr : &*it;
-}
-
-/// Prepends `marker` to the record's `_tag`, adding one when it has none.
-void prepend_marker(PropertyRecord& record, std::string_view marker) {
-  if (Property* tag = tag_of(record)) {
-    tag->value.insert(0, marker);
-    return;
-  }
+/// Inserts a separate `_tag` = `marker` at the front of `record`.
+void insert_marker(PropertyRecord& record, std::string_view marker) {
   record.insert(record.begin(), Property{"_tag", std::string{marker}});
 }
 
-/// Whether the record carries a series marker.
-bool series_marked(const PropertyRecord& record) {
-  const Property* tag = tag_of(record);
-  return tag != nullptr && tag->value.find('+') != std::string::npos;
+bool has_tag(const PropertyRecord& record) {
+  return std::any_of(record.begin(), record.end(), [](const Property& p) { return p.key == "_tag"; });
 }
 
-/// The group marker of a record: a tag holding `)` closes a group (also
-/// when it opens the next one), else one holding `(` opens one.
-enum class GroupMark { none, open, close };
-
-GroupMark group_mark(const PropertyRecord& record) {
-  const Property* tag = tag_of(record);
-  if (tag == nullptr) {
-    return GroupMark::none;
-  }
-  if (tag->value.find(')') != std::string::npos) {
-    return GroupMark::close;
-  }
-  return tag->value.find('(') != std::string::npos ? GroupMark::open : GroupMark::none;
+bool any_tagged(const std::vector<PropertyRecord>& records) {
+  return std::any_of(records.begin(), records.end(), has_tag);
 }
 
-/// Adds `records[from..]` to the running state.
-void scan_records(const std::vector<PropertyRecord>& records, std::size_t from, ParallelMarks& marks) {
-  for (std::size_t i = from; i < records.size(); ++i) {
-    marks.series = marks.series || series_marked(records[i]);
-    if (group_mark(records[i]) != GroupMark::none) {
-      marks.last_group = i;
+/// The group markers of a parallel merge ("Parallel combination" step 4),
+/// added only when the later device brought records of its own: `(` in
+/// front of the earlier device's first record when the earlier device's
+/// records carry a `_tag`; then, when the later device's records carry one,
+/// `(` in front of its first record and `)` in front of the earlier
+/// device's first record (when the earlier device's records carry a
+/// `_tag`). The earlier device's markers are kept in `marks.front` in
+/// insertion order and inserted once by finish_parallel(), so a group of N
+/// devices costs O(N), not N front insertions into one record.
+void mark_parallel(Instance& from, ParallelMarks& marks, bool from_tagged) {
+  if (marks.tagged) {
+    marks.front.emplace_back("(");
+  }
+  if (from_tagged) {
+    insert_marker(from.properties.front(), "(");
+    if (marks.tagged) {
+      marks.front.emplace_back(")");
     }
-  }
-}
-
-/// Whether the last group marker of `records` opens a group.
-bool open_group(const std::vector<PropertyRecord>& records, const ParallelMarks& marks) {
-  return marks.last_group != ParallelMarks::kNoRecord && group_mark(records[marks.last_group]) == GroupMark::open;
-}
-
-/// The group markers of a parallel merge (R3-7 b, approved 2026-11-28): when
-/// series markers are present, each device whose records hold one is
-/// enclosed in a group. `(` opens a group on its first record; `)` on the
-/// next record closes it, and a group at the end of the records stays open
-/// to the end.
-void mark_parallel(Instance& into, Instance& from, ParallelMarks& marks) {
-  const bool from_series = std::any_of(from.properties.begin(), from.properties.end(), series_marked);
-  if (!marks.series && !from_series) {
-    return;
-  }
-  const Property* front = tag_of(into.properties.front());
-  const bool enclosed = front != nullptr && front->value.starts_with('(');
-  if (marks.series && !enclosed && !open_group(into.properties, marks)) {
-    prepend_marker(into.properties.front(), "(");
-    if (marks.last_group == ParallelMarks::kNoRecord) {
-      marks.last_group = 0;
-    }
-  }
-  std::string marker = open_group(into.properties, marks) ? ")" : "";
-  if (from_series) {
-    marker += "(";
-  }
-  if (!marker.empty()) {
-    prepend_marker(from.properties.front(), marker);
   }
 }
 
@@ -148,26 +102,67 @@ void move_records(Instance& into, Instance& from) {
 
 }  // namespace
 
-void append_series(Instance& into, Instance& from) {
+std::int64_t tag_balance(const Instance& instance) {
+  std::int64_t balance = 0;
+  for (const auto& record : instance.properties) {
+    for (const auto& property : record) {
+      if (property.key != "_tag") {
+        continue;
+      }
+      for (const char c : property.value) {
+        balance += c == '(' ? 1 : (c == ')' ? -1 : 0);
+      }
+    }
+  }
+  return balance;
+}
+
+std::int64_t append_series(Instance& into, Instance& from, std::int64_t into_balance, std::int64_t from_balance) {
   ensure_record(into, true);
-  ensure_record(from, true);
-  for (auto& record : from.properties) {
-    mark_series(record);
+  if (from.properties.empty()) {
+    from.properties.push_back(PropertyRecord{Property{"_tag", "+"}});  // step 1: no M
+  } else {
+    mark_series(from.properties.front());  // step 2: the first record only
+  }
+  // Step 3: one `)` per `(` of the first device that no `)` closes.
+  const std::int64_t unclosed = std::max<std::int64_t>(into_balance, 0);
+  for (std::int64_t i = 0; i < unclosed; ++i) {
+    insert_marker(from.properties.front(), ")");
   }
   move_records(into, from);
+  return into_balance - unclosed + from_balance;
 }
 
 void append_parallel(Instance& into, Instance& from, ParallelMarks& marks) {
-  ensure_record(into, false);
-  ensure_record(from, false);
   if (!marks.ready) {
     marks.ready = true;
-    scan_records(into.properties, 0, marks);
+    marks.tagged = any_tagged(into.properties);
   }
-  mark_parallel(into, from, marks);
-  const std::size_t appended = into.properties.size();
+  const bool brought_records = !from.properties.empty();
+  ensure_record(into, false);
+  ensure_record(from, false);
+  const bool from_tagged = any_tagged(from.properties);
+  if (brought_records) {
+    mark_parallel(from, marks, from_tagged);
+  }
+  marks.tagged = marks.tagged || from_tagged;
   move_records(into, from);
-  scan_records(into.properties, appended, marks);
+}
+
+void finish_parallel(Instance& into, ParallelMarks& marks) {
+  if (marks.front.empty() || into.properties.empty()) {
+    return;
+  }
+  // Each marker was inserted at the front, so the last one comes first.
+  PropertyRecord& record = into.properties.front();
+  PropertyRecord markers;
+  markers.reserve(marks.front.size() + record.size());
+  for (auto it = marks.front.rbegin(); it != marks.front.rend(); ++it) {
+    markers.push_back(Property{"_tag", std::move(*it)});
+  }
+  std::move(record.begin(), record.end(), std::back_inserter(markers));
+  record = std::move(markers);
+  marks.front.clear();
 }
 
 std::vector<std::uint32_t> net_fanout(const Cell& cell) {

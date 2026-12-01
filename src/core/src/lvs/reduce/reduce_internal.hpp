@@ -23,24 +23,30 @@ inline constexpr std::size_t kCancelInterval = 65536;
 /// The record a device without records contributes to a merge: {M = 1}.
 [[nodiscard]] PropertyRecord unit_record();
 
-/// Appends `from`'s records (or a bare marker record), each marked as joined
-/// in series, and names to `into`.
-void append_series(Instance& into, Instance& from);
+/// The signed count of `(` minus `)` over every `_tag` value of `instance`.
+[[nodiscard]] std::int64_t tag_balance(const Instance& instance);
+
+/// Appends `from`'s records to `into`'s with the series markers of
+/// "Series combination"; the balances are tag_balance() of each device
+/// before the merge (kept by the caller, so a chain stays linear). Returns
+/// the merged device's balance.
+std::int64_t append_series(Instance& into, Instance& from, std::int64_t into_balance, std::int64_t from_balance);
 
 /// The running state of the parallel merges into one survivor: whether its
-/// records hold a series marker and which record holds its last group
-/// marker. Kept across a group's merges so that merging N devices costs
-/// their record count, not N squared record scans.
+/// records carry a `_tag`. Kept across a group's merges so that merging N
+/// devices costs their record count, not N squared record scans.
 struct ParallelMarks {
-  static constexpr std::size_t kNoRecord = static_cast<std::size_t>(-1);
   bool ready = false;  ///< false until the survivor's own records are scanned
-  bool series = false;
-  std::size_t last_group = kNoRecord;
+  bool tagged = false;
+  /// The markers for the survivor's first record, in insertion order.
+  std::vector<std::string> front;
 };
 
-/// Appends `from`'s records (or the unit record), with the group markers of
-/// R3-7 b, and names to `into`; `marks` is the survivor's running state.
 void append_parallel(Instance& into, Instance& from, ParallelMarks& marks);
+
+/// Inserts the survivor's buffered front markers; called once after the
+/// last append_parallel() of a group.
+void finish_parallel(Instance& into, ParallelMarks& marks);
 
 /// Device pins per net (index NetId), counting every connection.
 [[nodiscard]] std::vector<std::uint32_t> net_fanout(const Cell& cell);

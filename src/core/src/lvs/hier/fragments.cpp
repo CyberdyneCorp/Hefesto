@@ -12,7 +12,6 @@
 #include "lvs/hier/fragments.hpp"
 
 #include <algorithm>
-#include <set>
 #include <string>
 
 #include "hefesto/lvs/net/expression.hpp"
@@ -126,32 +125,24 @@ InstanceFragment instance_fragment(const NetlistDb& db, const Cell& cell, const 
 
 namespace {
 
-std::set<std::string> name_set(const std::vector<std::string>& names) {
-  return {names.begin(), names.end()};
-}
-
-std::vector<NetFragment> unmatched_nets(const NetlistDb& db, const Cell& cell, const std::set<std::string>& bad,
-                                        const std::set<NetId>& matched) {
-  std::vector<NetFragment> result;
-  const auto counts = fanouts(cell);
-  for (NetId net = 1; net <= cell.nets.size(); ++net) {
-    if (counts[net] == 0 || matched.count(net) != 0 || bad.count(cell.net(net).name) == 0) {
-      continue;
+/// One mismatch class per partition class (R3-9, M9 R6): each side's
+/// fragments in vertex order; a class with no fragment on either side is
+/// dropped.
+template <typename Fragment, typename MakeFragment>
+std::vector<MismatchClass<Fragment>> classes_of(const std::vector<PartitionClass>& partition,
+                                                const MakeFragment& make) {
+  std::vector<MismatchClass<Fragment>> result;
+  for (const auto& cls : partition) {
+    MismatchClass<Fragment> out;
+    for (const auto id : cls.first) {
+      out.first.push_back(make(0, id));
     }
-    result.push_back(net_fragment(db, cell, net));
-  }
-  return result;
-}
-
-std::vector<InstanceFragment> unmatched_devices(const NetlistDb& db, const Cell& cell,
-                                                const std::set<std::string>& bad,
-                                                const std::set<std::uint32_t>& matched) {
-  std::vector<InstanceFragment> result;
-  for (std::uint32_t i = 0; i < cell.instances.size(); ++i) {
-    if (matched.count(i) != 0 || bad.count(cell.instances[i].name) == 0) {
-      continue;
+    for (const auto id : cls.second) {
+      out.second.push_back(make(1, id));
     }
-    result.push_back(instance_fragment(db, cell, cell.instances[i]));
+    if (!out.first.empty() || !out.second.empty()) {
+      result.push_back(std::move(out));
+    }
   }
   return result;
 }
@@ -159,39 +150,18 @@ std::vector<InstanceFragment> unmatched_devices(const NetlistDb& db, const Cell&
 }  // namespace
 
 std::vector<MismatchClass<NetFragment>> net_classes(const PairCells& cells, const VerifyOutput& bad,
-                                                    const Matching& matching) {
-  const auto names = name_set(bad.bad_nets);
-  std::set<NetId> matched1;
-  std::set<NetId> matched2;
-  for (const auto& [a, b] : matching.nets) {
-    matched1.insert(a);
-    matched2.insert(b);
-  }
-  MismatchClass<NetFragment> cls;
-  cls.first = unmatched_nets(*cells.db1, cells.first(), names, matched1);
-  cls.second = unmatched_nets(*cells.db2, cells.second(), names, matched2);
-  if (cls.first.empty() && cls.second.empty()) {
-    return {};
-  }
-  return {std::move(cls)};
+                                                    const Matching& /*matching*/) {
+  return classes_of<NetFragment>(bad.bad_net_classes, [&cells](int side, std::uint32_t net) {
+    return side == 0 ? net_fragment(*cells.db1, cells.first(), net) : net_fragment(*cells.db2, cells.second(), net);
+  });
 }
 
 std::vector<MismatchClass<InstanceFragment>> device_classes(const PairCells& cells, const VerifyOutput& bad,
-                                                            const Matching& matching) {
-  const auto names = name_set(bad.bad_elements);
-  std::set<std::uint32_t> matched1;
-  std::set<std::uint32_t> matched2;
-  for (const auto& [a, b] : matching.devices) {
-    matched1.insert(a);
-    matched2.insert(b);
-  }
-  MismatchClass<InstanceFragment> cls;
-  cls.first = unmatched_devices(*cells.db1, cells.first(), names, matched1);
-  cls.second = unmatched_devices(*cells.db2, cells.second(), names, matched2);
-  if (cls.first.empty() && cls.second.empty()) {
-    return {};
-  }
-  return {std::move(cls)};
+                                                            const Matching& /*matching*/) {
+  return classes_of<InstanceFragment>(bad.bad_element_classes, [&cells](int side, std::uint32_t index) {
+    const Cell& cell = side == 0 ? cells.first() : cells.second();
+    return instance_fragment(side == 0 ? *cells.db1 : *cells.db2, cell, cell.instances.at(index));
+  });
 }
 
 namespace {
