@@ -124,7 +124,7 @@ const Token& VerilogReader::peek(std::size_t ahead) const noexcept {
 
 Token VerilogReader::take() {
   Token token = peek();
-  pos_ += pos_ + 1 < tokens_.size() ? 1 : 0;
+  pos_ += pos_ + 1 < tokens_.size() ? 1U : 0U;
   return token;
 }
 
@@ -163,8 +163,8 @@ void VerilogReader::skip_statement() {
     if (depth == 0 && t.is(";")) {
       return;
     }
-    depth += (t.is("(") || t.is("[") || t.is("{")) ? 1 : 0;
-    depth -= (depth > 0 && (t.is(")") || t.is("]") || t.is("}"))) ? 1 : 0;
+    depth += (t.is("(") || t.is("[") || t.is("{")) ? 1U : 0U;
+    depth -= (depth > 0 && (t.is(")") || t.is("]") || t.is("}"))) ? 1U : 0U;
   }
 }
 

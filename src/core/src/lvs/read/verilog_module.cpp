@@ -194,8 +194,8 @@ void VerilogReader::skip_parenthesized_rest() {
   std::size_t depth = 1;
   for (Token t = peek(); t.kind != Token::Kind::end && depth > 0; t = peek()) {
     (void)take();
-    depth += t.is("(") ? 1 : 0;
-    depth -= t.is(")") ? 1 : 0;
+    depth += t.is("(") ? 1U : 0U;
+    depth -= t.is(")") ? 1U : 0U;
   }
 }
 
@@ -681,8 +681,8 @@ std::optional<GenerateLoop> VerilogReader::loop_header(ModuleState& module) {
   loop.step = pos_;
   std::size_t parens = 0;
   while (peek().kind != Token::Kind::end && !(parens == 0 && peek().is(")"))) {
-    parens += peek().is("(") ? 1 : 0;
-    parens -= (parens > 0 && peek().is(")")) ? 1 : 0;
+    parens += peek().is("(") ? 1U : 0U;
+    parens -= (parens > 0 && peek().is(")")) ? 1U : 0U;
     (void)take();
   }
   if (!accept(")")) {

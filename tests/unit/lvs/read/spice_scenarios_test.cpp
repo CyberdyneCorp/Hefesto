@@ -42,8 +42,8 @@ TEST_CASE("warnings counted per file", "[cap:lvs-netlist-input][req:SPICE lexica
     }
     const auto* at = std::get_if<hefesto::diag::SourceLocation>(&d.location);
     REQUIRE(at != nullptr);
-    sub_warnings += at->file == "/w/sub.spice" ? 1 : 0;
-    top_warnings += at->file == "/w/top.spice" ? 1 : 0;
+    sub_warnings += at->file == "/w/sub.spice" ? 1U : 0U;
+    top_warnings += at->file == "/w/top.spice" ? 1U : 0U;
   }
   CHECK(sub_warnings == 100);
   CHECK(top_warnings == 2);

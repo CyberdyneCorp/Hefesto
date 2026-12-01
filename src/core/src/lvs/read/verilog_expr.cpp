@@ -229,9 +229,9 @@ std::optional<Literal> parse_literal(std::string text, std::uint64_t& width) {
   }
   const std::string size = text.substr(0, quote);
   std::size_t at = quote + 1;
-  at += (at < text.size() && (text[at] == 's' || text[at] == 'S')) ? 1 : 0;
+  at += (at < text.size() && (text[at] == 's' || text[at] == 'S')) ? 1U : 0U;
   const int base = at < text.size() ? base_of(text[at]) : 10;
-  at += (at < text.size() && base != 10) || (at < text.size() && (text[at] == 'd' || text[at] == 'D')) ? 1 : 0;
+  at += (at < text.size() && base != 10) || (at < text.size() && (text[at] == 'd' || text[at] == 'D')) ? 1U : 0U;
   const std::string digits = text.substr(std::min(at, text.size()));
   const bool unknown = digits.find_first_of("xXzZ?") != std::string::npos;
   Literal literal{base == 10 && !unknown ? decimal_bits(digits) : based_bits(digits, base == 10 ? 2 : base)};
@@ -502,8 +502,8 @@ std::string VerilogReader::expression_text() {
     if (depth == 0 && (t.is(",") || t.is(")") || t.is(";"))) {
       break;
     }
-    depth += (t.is("(") || t.is("[") || t.is("{")) ? 1 : 0;
-    depth -= (depth > 0 && (t.is(")") || t.is("]") || t.is("}"))) ? 1 : 0;
+    depth += (t.is("(") || t.is("[") || t.is("{")) ? 1U : 0U;
+    depth -= (depth > 0 && (t.is(")") || t.is("]") || t.is("}"))) ? 1U : 0U;
     text += t.kind == Token::Kind::string ? "\"" + t.text + "\"" : t.text;
     (void)take();
   }

@@ -136,8 +136,8 @@ Token Scanner::number() {
   }
   if (at(0) == '\'') {
     ++pos_;
-    pos_ += (at(0) == 's' || at(0) == 'S') ? 1 : 0;
-    pos_ += is_base(at(0)) ? 1 : 0;
+    pos_ += (at(0) == 's' || at(0) == 'S') ? 1U : 0U;
+    pos_ += is_base(at(0)) ? 1U : 0U;
     while (pos_ < text_.size() && (text_[pos_] == ' ' || text_[pos_] == '\t')) {
       ++pos_;
     }
@@ -153,7 +153,7 @@ Token Scanner::number() {
 Token Scanner::string_literal() {
   const std::size_t start = ++pos_;
   while (pos_ < text_.size() && text_[pos_] != '"' && text_[pos_] != '\n') {
-    pos_ += (text_[pos_] == '\\' && pos_ + 1 < text_.size()) ? 2 : 1;
+    pos_ += (text_[pos_] == '\\' && pos_ + 1 < text_.size()) ? 2U : 1U;
   }
   Token token{Token::Kind::string, std::string{text_.substr(start, std::min(pos_, text_.size()) - start)}, line_, 0};
   pos_ = std::min(pos_ + 1, text_.size());
@@ -419,8 +419,8 @@ diag::Outcome<std::vector<std::vector<Token>>> Preprocessor::macro_arguments(con
       arguments.emplace_back();
       continue;
     }
-    depth += (t.is("(") || t.is("{") || t.is("[")) ? 1 : 0;
-    depth -= (depth > 0 && (t.is(")") || t.is("}") || t.is("]"))) ? 1 : 0;
+    depth += (t.is("(") || t.is("{") || t.is("[")) ? 1U : 0U;
+    depth -= (depth > 0 && (t.is(")") || t.is("}") || t.is("]"))) ? 1U : 0U;
     arguments.back().push_back(t);
   }
 }
