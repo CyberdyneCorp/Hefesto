@@ -239,6 +239,7 @@ Each entry records a Magic behavior (at commit fc5daa9e) that looks accidental, 
 - Options: replicate | compat (ON as Magic; OFF accept every coordinate form and normalise the rectangle)
 - Recommendation: compat (standing rule: the command's result differs). With `magic-compat` ON the values are rejected as Magic and the rectangle is used as given; with it OFF any value the standard coordinate parser accepts is taken and `-dRect` is normalised (lower-left, upper-right). The agent's typed wrapper always passes plain internal-unit integers, so it behaves the same in both modes.
 - Resolution: compat — with `magic-compat` ON `-sPoint` and `-dRect` values must be plain numbers and the rectangle is used as given, as Magic; with it OFF every coordinate form the standard parser accepts is taken and `-dRect` is normalised (branch point `route::iroute::parse_route_coord`; approved 2026-11-25).
+- Amendment (round 3, 2026-12-01; for the user to confirm): reading Magic's code showed two parts of this row's ON description to be wrong, so the implementation follows Magic instead: `StrIsNumeric` only checks that strtod reads a number at the start of the word, so `1um` or `4i` passes with `magic-compat` ON and `cmdParseCoord` converts the suffix (Q-LEGACY-126, LEG-MZ-24); and `GeoTransRect` orders the `-dRect` corners, so the rectangle is normalised in both modes (Q-LEGACY-123). OFF is unchanged. This amends an approved resolution and is listed for the user's sign-off.
 
 ### Q-LEGACY-46: `iroute` parameter and message quirks
 - Kind: quirk
@@ -611,7 +612,7 @@ Each entry records a Magic behavior (at commit fc5daa9e) that looks accidental, 
 - Magic behavior: in LEG-MZ-10 the third probe (`iroute route -slabel A -dlabel B` on a cell where A and B are already joined, after `iroute route -foo` and a `-slabel nosuch` lookup that aborted) ends Magic with exit status 139 before any result is printed. The aborted route leaves the mzrouter's global state (start list, marked tiles, estimate plane) to the next `MZInitRoute`; the crash site is not visible from the source alone.
 - Evidence: tests/golden/LEGACY/cases/LEG-MZ-10/expected/exit.txt (139); irouter/irRoute.c:463-480 (the `abort` path), mzrouter/mzMain.c:724-875 (`MZ_ALREADY_ROUTED`), mzrouter/mzStart.c:275
 - Options: fix (each route owns its engine state; the probe reports the already-routed result) | replicate (not possible: a crash)
-- Recommendation: fix in both modes (standing rule: crashes). Every `route::maze::route` call owns its state (requirement "Maze router engine interface", Q-LEGACY-113), so the third probe reports `Zero length route!` and `Route Failed.` (magic-compat ON) or `Already routed.` (OFF), result `Route already routed`. Regression test `regression: LEG-MZ-10's probes after a failed label lookup do not crash` (tests/unit/route/iroute/route_test.cpp, both modes); LEG-MZ-10 is a documented deviation.
+- Recommendation: not reproduced in Hefesto, both modes; no code change. Every `route::maze::route` call already owned its state (requirement "Maze router engine interface", Q-LEGACY-113, round 2), so the third probe reports `Zero length route!` and `Route Failed.` (magic-compat ON) or `Already routed.` (OFF), result `Route already routed`. Covered by the behaviour test `LEG-MZ-10's probes after a failed label lookup report the already-routed result` (tests/unit/route/iroute/route_test.cpp, both modes); LEG-MZ-10 is a documented deviation.
 
 ### Q-LEGACY-122: `iroute route` coordinates beyond the usable plane
 - Kind: bug
@@ -620,7 +621,7 @@ Each entry records a Magic behavior (at commit fc5daa9e) that looks accidental, 
 - Evidence: irouter/irCommand.c:1545-1660, commands/CmdSubrs.c:123-342 (`cmdScaleCoord`, `cmdParseCoord`), utils/strdup.c:154-165
 - Options: refuse a number whose magnitude exceeds the usable plane, or that is not finite | replicate the wrap
 - Recommendation: refuse in both modes with Magic's `Nonnumeric coordinate: <v>` (the first `-dRect` field: `Non coordinate: <v>`); nothing is routed.
-- Resolution: refuse in both modes — a `-sPoint`/`-dRect` word whose leading number is not finite or exceeds the usable plane (kPlaneMax) is reported as a nonnumeric coordinate and nothing is routed (branch point `route::iroute::parse_route_coord`; test `regression: a route coordinate outside the usable plane is refused`, tests/unit/route/iroute/route_test.cpp). Approved 2026-11-30 under the standing rule.
+- Resolution: refuse in both modes — a `-sPoint`/`-dRect` word whose leading number is not finite or exceeds the usable plane (kPlaneMax), or whose value (an expression such as `1000000000*5`, or a unit conversion such as `40000000um`) leaves 32 bits before the plane check (`cmd::distance_overflows`, round 3 review fix), is reported as a nonnumeric coordinate and nothing is routed (branch point `route::iroute::parse_route_coord`; test `regression: a route coordinate outside the usable plane is refused`, tests/unit/route/iroute/route_test.cpp). Approved 2026-11-30 under the standing rule.
 
 ### Q-LEGACY-123: `-dRect` corners are ordered by Magic too
 - Kind: ambiguity
@@ -636,7 +637,7 @@ Each entry records a Magic behavior (at commit fc5daa9e) that looks accidental, 
 - Magic behavior: `MZClean` frees the estimate plane after every route, so `*mzroute dumpEstimates` prints `No estimate plane!` (LEG-MZ-13) unless `*iroute debug noclean true` was set, which skips `MZClean`; the dump names each tile by its address (`tile %p`).
 - Evidence: irouter/irRoute.c:474-477, mzrouter/mzEstimate.c:1936-1955, :1979-2020; tests/golden/LEGACY/cases/LEG-MZ-13/expected/stdout.txt
 - Options: replicate the plane lifetime and name tiles by their 1-based position (a memory address is not reproducible) | keep the plane after every route with magic-compat OFF
-- Recommendation: keep Magic's lifetime in both modes (the plane is kept, `RunControls::keep_estimates`, only while `noclean` is set; without it Magic's two lines) and name each tile by its position in the plane's enumeration order (`tile 1`). Tests in tests/unit/route/diag/diag_test.cpp (ON: `No estimate plane!`; OFF with `noclean`: the tiles).
+- Recommendation: keep Magic's lifetime in both modes (the plane is kept, `RunControls::keep_estimates`, only while `noclean` is set; without it Magic's two lines) and name each tile by its 1-based position in the plane's enumeration order, printed with Magic's `%lx` format (hexadecimal without `0x`: `tile 1` … `tile 9`, `tile a`). Tests in tests/unit/route/diag/diag_test.cpp (ON: `No estimate plane!`; OFF with `noclean`: the tiles).
 
 ### Q-LEGACY-125: `*iroute parms` and `*mzroute parms` details
 - Kind: quirk
@@ -645,6 +646,7 @@ Each entry records a Magic behavior (at commit fc5daa9e) that looks accidental, 
 - Evidence: mzrouter/mzDebug.c:138-146, :227-260, :285-292; mzrouter/mzTestCmd.c; tests/golden/LEGACY/cases/LEG-MZ-31/expected/stdout.txt
 - Options: list the defined types only, as Q-LEGACY-35 for `iroute spacings`; print the pager line without waiting; nothing to show for `plane`/`dumpTags` (the engine keeps no state between calls, design D4) | replicate
 - Recommendation: the first option in both modes. LEG-MZ-31 is a documented deviation (its spacing lines only).
+- Amendment (round 3 review, 2026-12-01): the effective-width and bloat lines are not covered by Q-LEGACY-35, so they follow the default rule: with `magic-compat` ON they are Magic's (`effWidth = 0` and every defined type at `(0)` until a route derives them for the irouter copy, then `rt_effWidth`, `rt_bloatBot`, `rt_bloatTop` as `mzComputeDerivedParms` sets them); with it OFF the derived values are shown always. Only the type columns stay limited to the defined types in both modes. Tests `*iroute parms with magic-compat on shows effWidth 0 until a route derives it` and `... off shows the derived values before any route` (tests/unit/route/diag/diag_test.cpp). `*mzroute plane`'s usage keeps Magic's trailing blank partial line on stderr.
 
 ### Q-LEGACY-126: What `iroute route` coordinates Magic actually accepts
 - Kind: ambiguity

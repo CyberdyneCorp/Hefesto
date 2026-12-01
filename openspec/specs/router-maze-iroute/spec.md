@@ -37,7 +37,7 @@ Compatibility: behavioral
 | `-spoint` | x y | start point (edit-cell coordinates) |
 | `-timeout` | seconds | interrupt the search after the given integer time |
 
-Errors: `Bad option to 'iroute route':  '%s'`, `Ambiguous option to 'iroute route':  '%s'`, `Missing label.`, `Missing layer list.`, `No active route layers in destination list!` / `... start list!`, `Incomplete coordinates.`, `Nonnumeric coordinate: %s` (the first `-drect` field reports `Non coordinate: %s`), `No timeout value given.`, `Noninteger timeout value: %s`. Any error aborts the command without routing. When multiple start/destination options are given the last one wins. A `-spoint`/`-drect` number that is not finite or lies beyond the usable plane is reported as a nonnumeric coordinate in both `magic-compat` settings (Q-LEGACY-122). The `-drect` rectangle is normalised in both settings, as Magic's `GeoTransRect` does (Q-LEGACY-123). The documented form `iroute route node_name...` is not implemented (see Q-LEGACY-34).
+Errors: `Bad option to 'iroute route':  '%s'`, `Ambiguous option to 'iroute route':  '%s'`, `Missing label.`, `Missing layer list.`, `No active route layers in destination list!` / `... start list!`, `Incomplete coordinates.`, `Nonnumeric coordinate: %s` (the first `-drect` field reports `Non coordinate: %s`), `No timeout value given.`, `Noninteger timeout value: %s`. Any error aborts the command without routing. When multiple start/destination options are given the last one wins. A `-spoint`/`-drect` number that is not finite or lies beyond the usable plane, or a word whose expression or unit conversion does not fit in 32 bits (which Magic's `cmdParseCoord` would wrap into the plane), is reported as a nonnumeric coordinate in both `magic-compat` settings (Q-LEGACY-122). The `-drect` rectangle is normalised in both settings, as Magic's `GeoTransRect` does (Q-LEGACY-123). The documented form `iroute route node_name...` is not implemented (see Q-LEGACY-34).
 
 Compatibility: behavioral
 (Magic ref: irouter/irCommand.c:1445-1725)
@@ -54,6 +54,10 @@ Compatibility: behavioral
 #### Scenario: Coordinate beyond the usable plane
 - **WHEN** `iroute route -spoint 1e300 0 -dlabel B` is executed, with `magic-compat` ON or OFF
 - **THEN** `Nonnumeric coordinate: 1e300` is reported and nothing is routed (Q-LEGACY-122)
+
+#### Scenario: Coordinate expression that wraps 32 bits
+- **WHEN** `iroute route -sPoint 1000000000*5 0 -dlabel B` is executed, with `magic-compat` ON or OFF
+- **THEN** `Nonnumeric coordinate: 1000000000*5` is reported and nothing is routed, although the wrapped value lies inside the plane (Q-LEGACY-122)
 
 #### Scenario: Inverted destination rectangle
 - **WHEN** `iroute route -sPoint 2 2 -dRect 104 4 100 0` is executed, with `magic-compat` ON or OFF
@@ -230,7 +234,7 @@ Compatibility: informative
 - **THEN** the route usage lists `-sLayers`, `-sCursor`, `-sLabel`, `-sPoint`, `-dLayers`, `-dBox`, `-dLabel`, `-dRect` and `-dSelection`
 
 ### Requirement: Interactive router diagnostics
-The wizard commands `*iroute` (subcommands `debug`, `help`, `parms`) and `*mzroute` (`debug`, `dumpEstimates`, `dumpTags`, `help`, `numberLine`, `parms`, `plane`, `version`) SHALL be treated as developer diagnostics: they print Magic's texts, set the session's debug flags and never change the layout. In both `magic-compat` settings: the estimate plane of a route is kept for `*mzroute dumpEstimates` only while `*iroute debug noclean` is set, otherwise `No estimate plane!` is printed as Magic (LEG-MZ-13), and a dumped tile is named by its 1-based position, not its address (Q-LEGACY-124); `parms` lists spacings for the defined types only, its ` --more--` line never waits, and `plane` and `dumpTags` have no engine state to show (Q-LEGACY-125). `*iroute debug endpts true` prints the endpoint layer lists of each route, as Magic.
+The wizard commands `*iroute` (subcommands `debug`, `help`, `parms`) and `*mzroute` (`debug`, `dumpEstimates`, `dumpTags`, `help`, `numberLine`, `parms`, `plane`, `version`) SHALL be treated as developer diagnostics: they print Magic's texts, set the session's debug flags and never change the layout. In both `magic-compat` settings: the estimate plane of a route is kept for `*mzroute dumpEstimates` only while `*iroute debug noclean` is set, otherwise `No estimate plane!` is printed as Magic (LEG-MZ-13), and a dumped tile is named by its 1-based position printed with Magic's `%lx` format (hexadecimal without `0x`), not its address (Q-LEGACY-124); `parms` lists spacing and bloat columns for the defined types only, its ` --more--` line never waits, and `plane` and `dumpTags` have no engine state to show (Q-LEGACY-125). The effective width and bloats of `parms` are Magic's with `magic-compat` ON (`effWidth = 0` and zero bloats until a route derives them for the irouter copy) and the derived values at all times with it OFF (Q-LEGACY-125). `*iroute debug endpts true` prints the endpoint layer lists of each route, as Magic.
 
 Compatibility: informative
 (Magic ref: irouter/irTestCmd.c:215-314, mzrouter/mzTestCmd.c, mzrouter/mzDebug.c:138-292, mzrouter/mzEstimate.c:1925-2020) (See Q-LEGACY-124, Q-LEGACY-125.)
@@ -238,6 +242,16 @@ Compatibility: informative
 #### Scenario: Diagnostics have no layout effect
 - **WHEN** `*iroute parms` is executed
 - **THEN** the parameters are printed and the layout is unchanged
+
+#### Scenario: Derived route values in parms with magic-compat on
+- **GIVEN** `magic-compat` ON and a technology just loaded
+- **WHEN** `*iroute parms` is executed before and after a route
+- **THEN** each route type shows `effWidth = 0` before the route and its derived effective width after it, as Magic
+
+#### Scenario: Derived route values in parms with magic-compat off
+- **GIVEN** `magic-compat` OFF and a technology just loaded
+- **WHEN** `*iroute parms` is executed before any route
+- **THEN** each route type shows its derived effective width and bloats
 
 #### Scenario: Estimates after a route with magic-compat on
 - **GIVEN** `magic-compat` ON and a route just made
@@ -247,7 +261,7 @@ Compatibility: informative
 #### Scenario: Estimates kept by noclean with magic-compat off
 - **GIVEN** `magic-compat` OFF, `*iroute debug noclean true`, and a route just made
 - **WHEN** `*mzroute dumpEstimates` is executed with a box
-- **THEN** the estimate tiles under the box are printed, numbered `tile 1`, `tile 2`, ...; after `*iroute debug noclean false` and another route `No estimate plane!` is printed again
+- **THEN** the estimate tiles under the box are printed, numbered in hexadecimal without `0x` (`tile 1` … `tile 9`, `tile a`, ...); after `*iroute debug noclean false` and another route `No estimate plane!` is printed again
 
 ### Requirement: Derived irouter style
 With `magic-compat` OFF and no style named `irouter` in the technology's `mzrouter` section, Hefesto SHALL derive one when the technology is loaded or the grid is rescaled:

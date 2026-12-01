@@ -134,13 +134,17 @@ class ContextRunner final : public CommandRunner {
   bool magic_compat_;
 };
 
-// Q-SCRIPT-61 OFF: an interrupt (pending, or reported by the route) ends
-// the file; the flag stays set so the dispatcher adds `[Interrupted]`.
+// Q-SCRIPT-61 OFF: a user interrupt ends the file: the session's flag is
+// pending, or a route counted the interrupt key (`iroute` clears the flag
+// after painting a best-before-interrupt path). A route stopped by its
+// `-timeout` or the search-memory limit, also `Route interrupted`, is not
+// a user interrupt and the file goes on.
 std::function<bool(const CommandResult&)> interrupt_stop(const CommandContext& ctx) {
   editor::EditorState* editor = ctx.editor();
-  return [editor](const CommandResult& result) {
-    const bool pending = editor != nullptr && ui::state(*editor).interrupt_pending.load();
-    return pending || result.value.to_string() == "Route interrupted";
+  const std::uint64_t before = editor != nullptr ? editor->iroute.user_interrupts : 0;
+  return [editor, before](const CommandResult& /*result*/) {
+    return editor != nullptr &&
+           (ui::state(*editor).interrupt_pending.load() || editor->iroute.user_interrupts != before);
   };
 }
 

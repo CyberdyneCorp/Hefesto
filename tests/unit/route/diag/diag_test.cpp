@@ -90,6 +90,42 @@ TEST_CASE("*iroute debug shows and sets the irouter flags", DIAG_REQ) {
   CHECK(contains(bad.err, "Unrecognized flag 'nosuch' for client 'irouter' (ignored)"));
 }
 
+TEST_CASE("*iroute parms with magic-compat on shows effWidth 0 until a route derives it", DIAG_REQ) {
+  // Q-LEGACY-125 (ON copies Magic): rt_effWidth and the bloats are zero
+  // after the technology load and set by mzComputeDerivedParms on the
+  // irouter copy by the first route.
+  IrouteSession s(true);
+  s.load(route::test::kTwoLabels);
+  REQUIRE(s.editor.iroute.irouter.has_value());
+  const int width = s.editor.iroute.irouter->layers.front().route.width;
+  REQUIRE(width > 0);
+  CHECK(contains(s.run("*iroute parms").out, "\t\teffWidth = 0\n"));
+  REQUIRE(s.run("iroute route -slabel A -dlabel B").value() == "Route success");
+  const std::string after = s.run("*iroute parms").out;
+  CHECK(contains(after, "\t\teffWidth = " + std::to_string(width) + "\n"));
+  CHECK(contains(s.run("*mzroute parms").out, "\t\teffWidth = " + std::to_string(width) + "\n"));
+}
+
+TEST_CASE("*iroute parms with magic-compat off shows the derived values before any route", DIAG_REQ) {
+  IrouteSession s(false);
+  s.load(route::test::kTwoLabels);
+  REQUIRE(s.editor.iroute.irouter.has_value());
+  const int width = s.editor.iroute.irouter->layers.front().route.width;
+  CHECK(contains(s.run("*iroute parms").out, "\t\teffWidth = " + std::to_string(width) + "\n"));
+}
+
+TEST_CASE("*mzroute plane usage ends with Magic's blank partial line", DIAG_REQ) {
+  // mzTestCmd.c: TxError("...visible)\n ") leaves " " on stderr.
+  IrouteSession s;
+  const Printed p = s.run("*mzroute plane");
+  REQUIRE_FALSE(p.results.empty());
+  const auto& diagnostics = p.results.back().diagnostics;
+  REQUIRE(diagnostics.size() == 2);
+  CHECK(diagnostics[0].text == "Usage:  *mzroute plane route-layermakes corresponding blockage plane visible)");
+  CHECK(diagnostics[1].text == " ");
+  CHECK(diagnostics[1].no_newline);
+}
+
 TEST_CASE("unknown and ambiguous *mzroute subcommands", DIAG_REQ) {
   IrouteSession s;
   CHECK(contains(s.run("*mzroute nosuch").err, "Unrecognized subcommand: \"nosuch\""));

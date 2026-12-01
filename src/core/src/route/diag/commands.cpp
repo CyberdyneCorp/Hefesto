@@ -11,11 +11,12 @@
 //     it keeps only when `*iroute debug noclean` is set (Magic skips
 //     MZClean then); without it Magic's "No estimate plane!" lines, as
 //     LEG-MZ-13 shows. A tile is named by its 1-based position in the
-//     plane's enumeration order (`tile 0x1`), not by its memory address;
-//   - the spacing columns of `parms` list the defined types only (as
-//     Q-LEGACY-35 for `iroute spacings`), and the bloat and effective-width
-//     lines show the style's values as loaded (Magic's are recomputed by
-//     each route);
+//     plane's enumeration order, printed with Magic's `%lx` (hexadecimal
+//     without `0x`: the tenth tile is `tile a`), not by its memory address;
+//   - the spacing and bloat columns of `parms` list the defined types only
+//     (as Q-LEGACY-35 for `iroute spacings`). The effective width and the
+//     bloats are Magic's with magic-compat ON (zero until a route derives
+//     them for the irouter copy); OFF shows the derived values always;
 //   - the `--more--` pager line is printed but never waits for input;
 //   - `plane` has nothing to show: the blockage planes belong to each
 //     route call (design D4) and no `__BLOCK` cell exists; `dumpTags` finds
@@ -65,6 +66,7 @@ struct DiagRequest {
   Console& out;
   const cmd::Invocation& inv;
   std::string_view command;  // "*iroute" or "*mzroute"
+  bool magic_compat = true;
 
   [[nodiscard]] int argc() const noexcept { return static_cast<int>(inv.args.size()) + 1; }
   [[nodiscard]] std::string_view argv(int i) const {
@@ -158,30 +160,89 @@ void more(DiagRequest& q) {
   q.out.print(" --more-- (Hit <RETURN> to continue)");
 }
 
-std::string spacing_list(const tech::Technology& tech, const RouteType& route, bool zeros) {
+std::string spacing_list(const tech::Technology& tech, const RouteType& route) {
   std::string text;
   for (std::size_t i = 0; i < route.spacing.size(); ++i) {
     if (route.spacing[i] >= 0) {
-      text += long_name(tech, static_cast<tech::TileType>(i)) + "(" + (zeros ? "0" : std::to_string(route.spacing[i])) +
-              ") ";
+      text += long_name(tech, static_cast<tech::TileType>(i)) + "(" + std::to_string(route.spacing[i]) + ") ";
     }
   }
   if (route.subcell_spacing >= 0) {
-    text += "SUBCELL(" + (zeros ? std::string{"0"} : std::to_string(route.subcell_spacing)) + ") ";
+    text += "SUBCELL(" + std::to_string(route.subcell_spacing) + ") ";
+  }
+  return text;
+}
+
+/// A route type with what mzComputeDerivedParms derives from it
+/// (mzSubrs.c): a layer stands alone, a contact takes the maximum over
+/// itself and its two layers. `computed` is false while Magic would still
+/// show the zeroed values of the technology load (magic-compat ON before
+/// the first route, Q-LEGACY-125).
+struct DerivedType {
+  std::array<const RouteType*, 3> parts{};
+  bool computed = true;
+};
+
+constexpr std::size_t kSubcellSlot = static_cast<std::size_t>(-1);
+
+int slot_spacing(const RouteType& r, std::size_t slot) {
+  if (slot == kSubcellSlot) {
+    return r.subcell_spacing;
+  }
+  return slot < r.spacing.size() ? r.spacing[slot] : -1;
+}
+
+/// rt_bloatBot (`top` false) or rt_bloatTop of `slot`; -1 when no part has
+/// a spacing rule for it.
+int bloat(const DerivedType& d, std::size_t slot, bool top) {
+  int value = -1;
+  for (const RouteType* part : d.parts) {
+    const int spacing = part != nullptr ? slot_spacing(*part, slot) : -1;
+    if (spacing >= 0) {
+      value = std::max(value, top ? spacing : part->width + spacing - 1);
+    }
+  }
+  return value;
+}
+
+/// rt_effWidth.
+int eff_width(const DerivedType& d) {
+  int width = 0;
+  for (const RouteType* part : d.parts) {
+    width = part != nullptr ? std::max(width, part->width) : width;
+  }
+  return width;
+}
+
+/// mzPrintRT's bloat line: the defined types whose bloat is set (all of
+/// them, as 0, before the values are derived), then SUBCELL when the route
+/// type has a subcell spacing.
+std::string bloat_list(const tech::Technology& tech, const DerivedType& d, bool top) {
+  const RouteType& own = *d.parts[0];
+  std::string text;
+  for (std::size_t i = 0; i < own.spacing.size(); ++i) {
+    const int value = d.computed ? bloat(d, i, top) : 0;
+    if (value >= 0) {
+      text += long_name(tech, static_cast<tech::TileType>(i)) + "(" + std::to_string(value) + ") ";
+    }
+  }
+  if (own.subcell_spacing >= 0) {
+    text += "SUBCELL(" + std::to_string(d.computed ? bloat(d, kSubcellSlot, top) : 0) + ") ";
   }
   return text;
 }
 
 /// mzPrintRT. `next` is the next route type of the style's list.
-std::string route_type_text(const tech::Technology& tech, const RouteType& route, const RouteType* next) {
+std::string route_type_text(const tech::Technology& tech, const DerivedType& d, const RouteType* next) {
+  const RouteType& route = *d.parts[0];
   std::string text = "\tROUTETYPE:\n";
   text += "\t\ttileType = " + long_name(tech, route.type) + "\n";
   text += std::string{"\t\tactive = "} + (route.active ? "TRUE" : "FALSE") + "\n";
   text += "\t\twidth = " + std::to_string(route.width) + "\n";
-  text += "\t\tspacing = " + spacing_list(tech, route, false) + "\n";
-  text += "\t\teffWidth = 0\n";
-  text += spacing_list(tech, route, true) + "\n";  // rt_bloatBot as loaded
-  text += spacing_list(tech, route, true) + "\n";  // rt_bloatTop as loaded
+  text += "\t\tspacing = " + spacing_list(tech, route) + "\n";
+  text += "\t\teffWidth = " + std::to_string(d.computed ? eff_width(d) : 0) + "\n";
+  text += bloat_list(tech, d, false) + "\n";
+  text += bloat_list(tech, d, true) + "\n";
   text += "\t\tnext = " + (next != nullptr ? long_name(tech, next->type) : std::string{"(nil)"}) + "\n";
   return text;
 }
@@ -196,10 +257,11 @@ const RouteType* next_type(const MazeStyle& style, RouteTypeRef ref) {
   return nullptr;
 }
 
-std::string layer_text(const tech::Technology& tech, const MazeStyle& style, std::size_t n) {
+std::string layer_text(const tech::Technology& tech, const MazeStyle& style, std::size_t n, bool computed) {
   const RouteLayer& layer = style.layers[n];
   std::string text = "ROUTE LAYER:\n";
-  text += route_type_text(tech, layer.route, next_type(style, RouteTypeRef{RouteTypeRef::Kind::layer, n}));
+  const DerivedType derived{{&layer.route, nullptr, nullptr}, computed};
+  text += route_type_text(tech, derived, next_type(style, RouteTypeRef{RouteTypeRef::Kind::layer, n}));
   const tech::PlaneId plane = tech.home_plane(layer.route.type).value_or(0);
   text += "\tplaneNum = " + std::to_string(plane) + " (" + std::string{tech.plane_name(plane)} + ")\n";
   text += "\tcontactL = ";
@@ -215,30 +277,33 @@ std::string layer_text(const tech::Technology& tech, const MazeStyle& style, std
   return text;
 }
 
-std::string contact_text(const tech::Technology& tech, const MazeStyle& style, std::size_t n) {
+std::string contact_text(const tech::Technology& tech, const MazeStyle& style, std::size_t n, bool computed) {
   const RouteContact& c = style.contacts[n];
   std::string text = "ROUTE CONTACT:\n";
-  text += route_type_text(tech, c.route, next_type(style, RouteTypeRef{RouteTypeRef::Kind::contact, n}));
+  const DerivedType derived{{&c.route, &style.layers[c.layer1].route, &style.layers[c.layer2].route}, computed};
+  text += route_type_text(tech, derived, next_type(style, RouteTypeRef{RouteTypeRef::Kind::contact, n}));
   text += "\trLayer1 = " + long_name(tech, style.layers[c.layer1].route.type) + "\n";
   text += "\trLayer2 = " + long_name(tech, style.layers[c.layer2].route.type) + "\n";
   text += "\tcost = " + std::to_string(c.cost) + "\n";
   return text;
 }
 
-/// MZPrintRLs, TxMore(""), MZPrintRCs.
-void print_parms(DiagRequest& q, const MazeStyle* style) {
+/// MZPrintRLs, TxMore(""), MZPrintRCs. With magic-compat ON the derived
+/// values (effWidth, the bloats) are Magic's: zero until a route has
+/// derived them for the irouter copy (MZInitRoute); OFF shows them always.
+void print_parms(DiagRequest& q, const MazeStyle* style, bool computed) {
   const tech::Technology* tech = q.tech();
   const std::size_t layers = style != nullptr && tech != nullptr ? style->layers.size() : 0;
   const std::size_t contacts = style != nullptr && tech != nullptr ? style->contacts.size() : 0;
   for (std::size_t n = 0; n < layers; ++n) {
-    q.out.print(layer_text(*tech, *style, n));
+    q.out.print(layer_text(*tech, *style, n, computed));
     if (n + 1 < layers) {
       more(q);
     }
   }
   more(q);
   for (std::size_t n = 0; n < contacts; ++n) {
-    q.out.print(contact_text(*tech, *style, n));
+    q.out.print(contact_text(*tech, *style, n, computed));
     if (n + 1 < contacts) {
       more(q);
     }
@@ -255,11 +320,11 @@ const MazeStyle* maze_parms(const IrouteSession& session) {
 }
 
 void iroute_parms(DiagRequest& q) {
-  print_parms(q, q.session.irouter ? &*q.session.irouter : nullptr);
+  print_parms(q, q.session.irouter ? &*q.session.irouter : nullptr, !q.magic_compat || q.session.routed);
 }
 
 void mzroute_parms(DiagRequest& q) {
-  print_parms(q, maze_parms(q.session));
+  print_parms(q, maze_parms(q.session), !q.magic_compat || q.session.routed);
 }
 
 // --- help -------------------------------------------------------------------
@@ -399,6 +464,10 @@ void number_line(DiagRequest& q) {
 void plane_cmd(DiagRequest& q) {
   if (q.argc() != 3) {
     q.out.error(kDiagError, "Usage:  *mzroute plane route-layermakes corresponding blockage plane visible)");
+    // Magic's second TxError ends "\n " (mzTestCmd.c): a partial line of one blank.
+    diag::Diagnostic blank = diag::make(kDiagError, " ");
+    blank.no_newline = true;
+    q.out.emit(blank);
     return;
   }
   const tech::Technology* tech = q.tech();
@@ -480,7 +549,7 @@ cmd::CommandResult run_diag(cmd::CommandContext& ctx, const cmd::Invocation& inv
   }
   editor::EditorState& editor = *found.value();
   Console out(ctx.sink(), false, kDiagReport);
-  DiagRequest q{editor, editor.iroute, out, inv, command};
+  DiagRequest q{editor, editor.iroute, out, inv, command, ctx.project().compat.magic_compat};
   dispatch(q, table, names);
   out.finish();
   return cmd::CommandResult::success();

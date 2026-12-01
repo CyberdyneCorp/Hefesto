@@ -80,6 +80,13 @@ struct DistanceRequest {
                                                          const DistanceRequest& request,
                                                          diag::DiagnosticSink* sink = nullptr);
 
+/// True when parse_distance() of `text` wraps: an operand or a partial
+/// result does not fit in 32 bits, so the value it returns is not the
+/// expression's. For callers that must refuse such a value instead of
+/// using Magic's wrapped one.
+[[nodiscard]] bool distance_overflows(std::string_view text, const CoordinateUnits& units,
+                                      const DistanceRequest& request);
+
 /// parse_distance() for callers that need a number: fails (CMD-USAGE-001)
 /// when the word does not start with a number instead of assuming 0. The
 /// result is integral (each operand is rounded).

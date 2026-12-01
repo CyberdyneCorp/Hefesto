@@ -515,8 +515,9 @@ Magic reference: fc5daa9e (8.3.694).
 - Status: proposed 2026-11-30 (raised by M10 round 3 MAZETOOL; implemented as recommended)
 - Magic behavior: `mazeroute` is a Tcl procedure; each `iroute route` it runs goes through `TxTclDispatch`, which clears `SigInterruptPending` before the command. The interrupt key therefore stops the route running at the time (`Route interrupted`, ignored by the script) and the next route starts; an interrupt pressed between two routes is lost. A long netlist cannot be stopped short of one interrupt per remaining route.
 - Evidence: tcltk/mazeroute.tcl:23-33; textio/txCommands.c:1491-1510 (fc5daa9e)
-- Options: replicate | compat (ON: each route clears a pending interrupt, as Magic; OFF: an interrupt, pending or reported by the route as `Route interrupted`, ends the file and the command reports `[Interrupted]`) | fix
+- Options: replicate | compat (ON: each route clears a pending interrupt, as Magic; OFF: a user interrupt ends the file) | fix
 - Recommendation: compat. Branch point `ContextRunner::run` (ON) and `interrupt_stop` (OFF) in `tools/mazeroute.cpp`; tests "an interrupt stops one route of mazeroute with magic-compat ON" and "an interrupt ends mazeroute with magic-compat OFF".
+- Amendment (round 3 review, 2026-12-01): OFF stops on a user interrupt only: the session's interrupt flag is pending, or `iroute` counted the interrupt key for the route (`IrouteSession::user_interrupts`; `iroute` clears the flag itself after painting a best-before-interrupt path). The result text is not used: a route stopped by its `-timeout 3` or by the search-memory limit also answers `Route interrupted`, and it no longer ends the file. Tests "regression: a route stopped by its timeout does not end mazeroute with magic-compat OFF" and "a route stopped by the interrupt key is counted for mazeroute".
 - Resolution: pending the user (implemented as compat).
 
 ### Q-SCRIPT-62: Size limit of the `mazeroute` netlist file

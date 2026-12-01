@@ -72,6 +72,12 @@ struct IrouteSession {
   /// noclean` was set for it (Magic skips MZClean then); `*mzroute
   /// dumpEstimates` prints it. nullopt: Magic's "No estimate plane!".
   std::optional<std::vector<maze::EstimateTile>> estimates;
+  /// Routes stopped by the session's interrupt key (not by `-timeout` or
+  /// the search-memory limit), whether or not a best path was painted.
+  /// `mazeroute` with magic-compat OFF ends its netlist file when a route
+  /// raises it (Q-SCRIPT-61), as `iroute` clears the flag itself after a
+  /// best-before-interrupt path.
+  std::uint64_t user_interrupts = 0;
 
   /// Replaces `styles` and re-copies `irouter` from them.
   void reset_from(MazeStyles derived);

@@ -296,18 +296,23 @@ TEST_CASE("an interrupt stops one route of mazeroute with magic-compat ON",
 
 TEST_CASE("an interrupt ends mazeroute with magic-compat OFF",
           "[cap:scripting-auxiliary-tools][req:Netlist maze-routing script]") {
-  // Q-SCRIPT-61 OFF: the interrupt ends the file, whether the route reports
-  // it or the flag is still pending.
-  for (const bool reported : {true, false}) {
+  // Q-SCRIPT-61 OFF: a user interrupt ends the file, whether the flag is
+  // still pending or `iroute` counted it and cleared the flag (regression:
+  // a best path found before the interrupt, `Route best before interrupt`,
+  // used to let the file go on).
+  for (const bool counted : {true, false}) {
+    INFO("counted by iroute " << counted);
     FakeIroute f;
     f.s.project.compat.magic_compat = false;
-    f.on_call = [&f, reported](std::size_t n) {
-      if (n == 1 && !reported) {
+    f.on_call = [&f, counted](std::size_t n) {
+      if (n == 1 && counted) {
+        ++f.s.editor.iroute.user_interrupts;
+      } else if (n == 1) {
         hefesto::ui::state(f.s.editor).interrupt_pending.store(true);
       }
     };
-    if (reported) {
-      f.answers.push_back(cmd::CommandResult::success(cmd::Value{"Route interrupted"}));
+    if (counted) {
+      f.answers.push_back(cmd::CommandResult::success(cmd::Value{"Route best before interrupt"}));
     }
     f.s.write("/work/f.net", "h\na\nb\nc\nd\n");
     const auto r = f.s.run("mazeroute f.net");
@@ -315,6 +320,19 @@ TEST_CASE("an interrupt ends mazeroute with magic-compat OFF",
     CHECK(f.calls.size() == 1);
     hefesto::ui::state(f.s.editor).interrupt_pending.store(false);
   }
+}
+
+TEST_CASE("regression: a route stopped by its timeout does not end mazeroute with magic-compat OFF",
+          "[cap:scripting-auxiliary-tools][req:Netlist maze-routing script]") {
+  // Q-SCRIPT-61 OFF: `-timeout 3` (or the search-memory limit) also answers
+  // `Route interrupted`, but no interrupt is pending and none was counted,
+  // so the next routes of the file run.
+  FakeIroute f;
+  f.s.project.compat.magic_compat = false;
+  f.answers.push_back(cmd::CommandResult::success(cmd::Value{"Route interrupted"}));
+  f.s.write("/work/f.net", "h\na\nb\nc\nd\n");
+  REQUIRE(f.s.run("mazeroute f.net").ok());
+  CHECK(f.calls.size() == 3);
 }
 
 TEST_CASE("mazeroute refuses a netlist file over 64 MiB",

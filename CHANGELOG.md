@@ -29,9 +29,13 @@ release notices.
 
 ### Fixed
 
-- **`iroute route` after a failed label lookup** no longer crashes
-  (Magic exits with a segmentation fault there; Q-LEGACY-121), and
-  coordinates beyond the usable plane are refused (Q-LEGACY-122).
+- **`iroute route` coordinates** beyond the usable plane, or whose
+  expression or unit conversion wraps 32 bits, are refused
+  (Q-LEGACY-122). The Magic crash of LEG-MZ-10 (a route after a
+  failed label lookup, Q-LEGACY-121) does not occur in Hefesto.
+- **`mazeroute` with magic-compat OFF** goes on after a route stopped
+  by its `-timeout`, and stops after a user interrupt even when the
+  route painted its best path (Q-SCRIPT-61).
 - **First `-d XR` window size.** hefesto-cli's first window now uses
   the chrome defaults, so its drawing area is 512 x 484 as Magic's
   (Q-MISC-114 (a)).

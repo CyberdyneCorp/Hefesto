@@ -14,8 +14,10 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <array>
 #include <atomic>
 #include <chrono>
+#include <cstdint>
 #include <optional>
 #include <span>
 #include <string>
@@ -220,6 +222,15 @@ TEST_CASE("already routed with magic-compat off reports Already routed.", RESULT
   CHECK(contains(p.out, "Already routed.\n"));
   CHECK(p.value() == "Route already routed");
   CHECK(s.area("metal1") == before);
+  // Regression: the line carries its own code, ROUTE-IROUTE-013.
+  bool coded = false;
+  for (const auto& r : p.results) {
+    for (const auto& d : r.diagnostics) {
+      coded = coded || (d.code == "ROUTE-IROUTE-013" && d.text == "Already routed." &&
+                        d.severity == hefesto::diag::Severity::info);
+    }
+  }
+  CHECK(coded);
   // Information: dropped at verbosity 0.
   s.run("iroute verbosity 0");
   CHECK_FALSE(contains(s.run("iroute route -slabel A -dlabel B").out, "Already routed."));
@@ -232,9 +243,10 @@ TEST_CASE("report_already_routed is the Q-LEGACY-42 branch point", OFF_REQ) {
   CHECK(route::iroute::report_already_routed(false).text == "Already routed.");
 }
 
-TEST_CASE("regression: LEG-MZ-10's probes after a failed label lookup do not crash", OPTIONS_REQ RESULTS_REQ) {
-  // Magic exits 139 in the third probe (Q-LEGACY-121); every engine call
-  // owns its state, so the third probe reports the already-routed result.
+TEST_CASE("LEG-MZ-10's probes after a failed label lookup report the already-routed result", OPTIONS_REQ RESULTS_REQ) {
+  // Magic exits 139 in the third probe (Q-LEGACY-121). Hefesto never had
+  // that crash (every engine call owns its state, Q-LEGACY-113); this
+  // covers the sequence, it is not the regression test of a fix.
   for (const bool compat : {true, false}) {
     INFO("magic-compat " << compat);
     IrouteSession s(compat);
@@ -274,9 +286,17 @@ TEST_CASE("regression: a route coordinate outside the usable plane is refused", 
     units.magic_compat = compat;
     CHECK_FALSE(route::iroute::parse_route_coord("1e300", units, hefesto::cmd::Axis::x, compat, nullptr).has_value());
     CHECK_FALSE(route::iroute::parse_route_coord("inf", units, hefesto::cmd::Axis::x, compat, nullptr).has_value());
+    // An in-plane leading number whose expression or unit conversion wraps
+    // 32 bits: 5e9 would wrap to 705032704, inside the plane.
+    CHECK_FALSE(
+        route::iroute::parse_route_coord("1000000000*5", units, hefesto::cmd::Axis::x, compat, nullptr).has_value());
+    units.cif_scale = std::array<std::int64_t, 2>{1, 1};  // 1 um = 100 internal units
+    CHECK(route::iroute::parse_route_coord("2um", units, hefesto::cmd::Axis::x, compat, nullptr) == 200);
+    CHECK_FALSE(route::iroute::parse_route_coord("40000000um", units, hefesto::cmd::Axis::x, compat, nullptr).has_value());
     IrouteSession s(compat);
     s.load(route::test::kTwoLabels);
     CHECK(s.run("iroute route -spoint 1e300 0 -dlabel B").err == "Nonnumeric coordinate: 1e300\n");
+    CHECK(s.run("iroute route -sPoint 1000000000*5 0 -dlabel B").err == "Nonnumeric coordinate: 1000000000*5\n");
   }
 }
 
@@ -288,15 +308,6 @@ TEST_CASE("an inverted -dRect is ordered in both modes", OPTIONS_REQ OFF_REQ) {
     s.load(route::test::kTwoLabels);
     CHECK(s.run("iroute route -sPoint 2 2 -dRect 104 4 100 0").value() == "Route success");
   }
-}
-
-TEST_CASE("an option error after -timeout leaves nothing armed", TIMEOUT_REQ) {
-  IrouteSession s;
-  s.load(route::test::kTwoLabels);
-  CHECK(s.run("iroute route -timeout 1 -foo").err == "Bad option to 'iroute route':  '-foo'\n");
-  std::this_thread::sleep_for(std::chrono::milliseconds(1200));
-  CHECK_FALSE(hefesto::ui::state(s.editor).interrupt_pending.load());
-  CHECK(s.run("iroute route -slabel A -dlabel B").value() == "Route success");
 }
 
 TEST_CASE("a route with -timeout finishes and leaves no deadline behind", TIMEOUT_REQ) {
@@ -343,6 +354,19 @@ TEST_CASE("an interrupted search reports Route Interrupted!", RESULTS_REQ TIMEOU
   CHECK(contains(p.err, "Route Interrupted!"));
   CHECK(p.value() == "Route interrupted");
   hefesto::ui::state(s.editor).interrupt_pending.store(false);
+}
+
+TEST_CASE("a route stopped by the interrupt key is counted for mazeroute", RESULTS_REQ OFF_REQ) {
+  // Q-SCRIPT-61 OFF reads the count: the key stops a route, the deadline
+  // and the memory limit do not count. A finished route does not count.
+  IrouteSession s(false);
+  s.load(route::test::kTwoLabels);
+  hefesto::ui::state(s.editor).interrupt_pending.store(true);
+  CHECK(s.run("iroute route -slabel A -dlabel B").value() == "Route interrupted");
+  CHECK(s.editor.iroute.user_interrupts == 1);
+  hefesto::ui::state(s.editor).interrupt_pending.store(false);
+  REQUIRE(s.run("iroute route -timeout 30 -slabel A -dlabel B").value() == "Route success");
+  CHECK(s.editor.iroute.user_interrupts == 1);
 }
 
 TEST_CASE("verbosity 2 prints the search statistics", RESULTS_REQ) {

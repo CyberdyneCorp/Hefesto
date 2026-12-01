@@ -167,7 +167,7 @@ void report_result(Request& q, const maze::RouteResult& r) {
     if (report.error) {
       q.out.error(kRouteFailed, report.text);
     } else {
-      q.out.print(report.text + "\n");
+      q.out.emit(diag::make(kAlreadyRouted, report.text));  // information: dropped at verbosity 0
     }
     return;
   }
@@ -239,6 +239,9 @@ std::optional<maze::ResultCode> run_route(Request& q, const RouteOptions& o) {
   const CancelToken token(ui::state(q.editor).interrupt_pending, o.timeout);
   req->controls.cancel = token.flag();
   maze::RouteResult result = maze::route(*req);
+  if (stopped(result.code) && ui::state(q.editor).interrupt_pending.load()) {
+    ++q.session.user_interrupts;  // the key, not the deadline or the memory limit
+  }
   emit_messages(q, result);
   report_result(q, result);
   clean(q, req->controls.keep_estimates ? std::optional{std::move(result.estimates)} : std::nullopt);

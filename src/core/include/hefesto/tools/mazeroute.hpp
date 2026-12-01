@@ -17,8 +17,9 @@
 //     script); OFF a line of spaces and tabs also separates nets and a line
 //     starting with `#` is a comment;
 //   - Q-SCRIPT-61 interrupt: ON each route clears a pending interrupt as
-//     Magic's Tcl dispatch does, so the file goes on; OFF an interrupt ends
-//     the file;
+//     Magic's Tcl dispatch does, so the file goes on; OFF a user interrupt
+//     (pending, or counted by `iroute`) ends the file, a route's own
+//     timeout does not;
 //   - Q-SCRIPT-62 a netlist file over kMaxNetFileBytes is refused (both);
 //   - Q-SCRIPT-63 the file is read whole and closed before the first route
 //     (Magic leaves the channel open; both).

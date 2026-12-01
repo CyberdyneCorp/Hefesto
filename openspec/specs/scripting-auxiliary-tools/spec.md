@@ -72,7 +72,7 @@ A line ends at `\n`, `\r\n` or `\r` (Tcl's `gets`); each terminal name is passed
 
 Differences from the script (Q-SCRIPT-60..63):
 - **Separator and comment lines (Q-SCRIPT-60).** With `magic-compat` ON only an empty line separates nets and every other line is a terminal, as in the script. With it OFF a line of spaces and tabs also separates nets, and a line starting with `#` is a comment that neither names a terminal nor ends the net.
-- **Interrupt (Q-SCRIPT-61).** With `magic-compat` ON each route clears a pending interrupt before it starts, as Magic's Tcl dispatch does, so an interrupt stops only the route running at the time. With it OFF an interrupt (pending, or reported by the route as `Route interrupted`) ends the file.
+- **Interrupt (Q-SCRIPT-61).** With `magic-compat` ON each route clears a pending interrupt before it starts, as Magic's Tcl dispatch does, so an interrupt stops only the route running at the time. With it OFF a user interrupt ends the file: one still pending, or one that stopped a route (counted by `iroute` even when it painted the best path found before the interrupt). A route stopped by its `-timeout` or by the search-memory limit is not a user interrupt, although it also answers `Route interrupted`, and the file goes on.
 - **Size limit (Q-SCRIPT-62).** In both settings a netlist file larger than 64 MiB is refused before any route with `Netlist file <netfile> is larger than 67108864 bytes; nothing routed.` (TOOLS-MAZE-003) and the result `1`.
 - **File release (Q-SCRIPT-63).** In both settings the file is read whole and released before the first route (Magic's procedure never closes it).
 
@@ -125,7 +125,12 @@ Compatibility: behavioral
 #### Scenario: Interrupt during mazeroute with magic-compat OFF
 - **GIVEN** `magic-compat` OFF, a net `a`, `b`, `c`, `d`, and an interrupt during the first route
 - **WHEN** `mazeroute` runs
-- **THEN** no further route SHALL be attempted
+- **THEN** no further route SHALL be attempted, also when the first route painted the best path found before the interrupt
+
+#### Scenario: A route timeout does not end mazeroute with magic-compat OFF
+- **GIVEN** `magic-compat` OFF, a net `a`, `b`, `c`, `d`, and a first route stopped by its `-timeout` with no interrupt pressed
+- **WHEN** `mazeroute` runs
+- **THEN** the routes b←c and c←d SHALL still be attempted
 
 #### Scenario: Netlist file over the size limit
 - **GIVEN** a `.net` file larger than 64 MiB

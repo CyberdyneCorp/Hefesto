@@ -28,6 +28,7 @@
 #include <string_view>
 
 #include "db/command_util.hpp"
+#include "hefesto/cmd/coordinates.hpp"
 #include "hefesto/db/layer_list.hpp"
 #include "hefesto/route/iroute/commands.hpp"
 #include "hefesto/tech/commands.hpp"
@@ -40,15 +41,18 @@ namespace iroute {
 namespace {
 
 /// The number strtod reads at the start of `word`, if any, is finite and
-/// no larger than the usable plane.
-bool within_plane(std::string_view word) {
+/// no larger than the usable plane, and evaluating the whole word (each
+/// operand after its unit, each operator) never leaves 32 bits, which
+/// Magic's cmdParseCoord would wrap into an in-plane value.
+bool within_plane(std::string_view word, const cmd::CoordinateUnits& units, cmd::Axis axis) {
   const std::string text{word};
   char* end = nullptr;
   const double lead = std::strtod(text.c_str(), &end);
   if (end == text.c_str()) {
     return true;  // not a number: the parsers report it
   }
-  return std::isfinite(lead) && std::fabs(lead) <= static_cast<double>(db::kPlaneMax);
+  return std::isfinite(lead) && std::fabs(lead) <= static_cast<double>(db::kPlaneMax) &&
+         !cmd::distance_overflows(word, units, cmd::DistanceRequest{axis, false, 1});
 }
 
 }  // namespace
@@ -56,8 +60,9 @@ bool within_plane(std::string_view word) {
 std::optional<db::Coord> parse_route_coord(std::string_view word, const cmd::CoordinateUnits& units, cmd::Axis axis,
                                            bool magic_compat, diag::DiagnosticSink* sink) {
   // Q-LEGACY-122 (both settings): a number beyond the usable plane (or
-  // not finite) is refused before the coordinate parser wraps it.
-  if (!within_plane(word)) {
+  // not finite, or an expression that wraps) is refused before the
+  // coordinate parser wraps it.
+  if (!within_plane(word, units, axis)) {
     return std::nullopt;
   }
   double value = 0.0;

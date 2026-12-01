@@ -800,7 +800,7 @@ reason = "Q-LEGACY-35: Magic lists a spacing for every type slot up to TT_MAXTYP
 [LEG-MZ-10]
 decisions = ["Q-LEGACY-121"]
 outputs = ["stdout.txt", "stderr.txt", "exit.txt"]
-reason = "Q-LEGACY-121: Magic exits with status 139 in the third probe (a route whose start already connects to the destination, after a failed label lookup); Hefesto reports the already-routed result (fixed in both modes)"
+reason = "Q-LEGACY-121: Magic exits with status 139 in the third probe (a route whose start already connects to the destination, after a failed label lookup); Hefesto reports the already-routed result (the crash is not reproduced in Hefesto, both modes)"
 
 [LEG-MZ-11]
 decisions = ["Q-LEGACY-35", "Q-LEGACY-36"]
