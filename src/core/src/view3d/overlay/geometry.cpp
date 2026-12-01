@@ -7,13 +7,17 @@
 // painted into a scratch cell of the net (the search can report a tile
 // more than once) and read back as prisms, then into a second scratch cell
 // of every drawn net so a later seed on the same net is skipped.
+// add_net_within keeps each net it searched in a cell of its own, keyed by
+// the seed, and reads back only the tiles inside the requested rectangle.
 //
 // Owner: OVERLAY (round 7).
 
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <map>
 #include <optional>
+#include <tuple>
 #include <utility>
 
 #include "hefesto/connect/search.hpp"
@@ -117,8 +121,46 @@ struct NetGeometry::Impl : connect::NetVisitor {
       truncated = true;
       return false;
     }
-    paint(net->plane(t.plane), t.plane, t.tile);
+    paint(target->plane(t.plane), t.plane, t.tile);
     return true;
+  }
+
+  /// Searches the net of `type` material under `area` into `into`.
+  void search(const db::Rect& area, tech::TileType type, db::CellDef& into) {
+    connect::SearchStart start;
+    start.area = area;
+    start.types = tech::TypeMask::of(type);
+    connect::SearchOptions opts;
+    opts.magic_compat = options.magic_compat;
+    target = &into;
+    (void)connect::search_hierarchical(*root, *tech, start, opts, *this);
+    target = nullptr;
+  }
+
+  /// The net under `seed`, searched on first use.
+  const db::CellDef& kept_net(const NetSeed& seed) {
+    auto [it, added] = kept.try_emplace(std::tuple{seed.location.x, seed.location.y, seed.type},
+                                        "(3d overlay kept net)", tech->plane_count());
+    if (added) {
+      search(seed_rect(seed.location), seed.type, it->second);
+    }
+    return it->second;
+  }
+
+  /// Adds the tiles of `cell` overlapping `area`, each cut to `area` (on
+  /// its type's home plane once).
+  void read_within(const db::CellDef& cell, const db::Rect& area) {
+    tech::TypeMask types = tech::TypeMask::all();
+    types.clear_type(tech::kSpace);
+    for (std::size_t p = tech::kFirstUserPlane; p < cell.plane_count() && !truncated; ++p) {
+      const auto id = static_cast<tech::PlaneId>(p);
+      (void)cell.plane(id).enumerate(area, types, [&](const db::TileView& tile) {
+        if (tech->home_plane(tile.type) != id) {
+          return true;  // a contact's image on another plane
+        }
+        return add_box(clip_rect(tile.area, area), tile.type);
+      });
+    }
   }
 
   void paint(db::Plane& plane, tech::PlaneId id, const db::TileView& tile) const {
@@ -207,7 +249,10 @@ struct NetGeometry::Impl : connect::NetVisitor {
   float z_scale = 1.0F;  // z_factor
   ZRange range;          // times z_scale
   std::optional<db::CellDef> visited;  // the nets drawn so far
-  std::optional<db::CellDef> net;      // the net being searched
+  std::optional<db::CellDef> net;      // the net being searched by add_net
+  db::CellDef* target = nullptr;       // where the running search paints
+  /// add_net_within's nets by seed (x, y, type).
+  std::map<std::tuple<db::Coord, db::Coord, tech::TileType>, db::CellDef> kept;
   std::uint64_t visits = 0;
   bool truncated = false;
   std::vector<ColoredPrism> prisms;
@@ -235,14 +280,9 @@ std::size_t NetGeometry::add_net(const NetSeed& seed, Rgb rgb, std::size_t value
   }
   g.rgb = rgb;
   g.value_index = value_index;
-  connect::SearchStart start;
-  start.area = area;
-  start.types = tech::TypeMask::of(seed.type);
-  connect::SearchOptions search;
-  search.magic_compat = g.options.magic_compat;
   const std::size_t before = g.prisms.size();
   g.net.emplace("(3d overlay net)", g.tech->plane_count());
-  (void)connect::search_hierarchical(*g.root, *g.tech, start, search, g);
+  g.search(area, seed.type, *g.net);
   g.read_net();
   g.net.reset();
   return g.prisms.size() - before;
@@ -258,6 +298,19 @@ bool NetGeometry::add_region(const db::Rect& area, std::optional<tech::TileType>
   g.value_index = value_index;
   const std::size_t before = g.prisms.size();
   return g.add_box(area, type) && g.prisms.size() > before;
+}
+
+std::size_t NetGeometry::add_net_within(const NetSeed& seed, const db::Rect& area, Rgb rgb, std::size_t value_index) {
+  Impl& g = *impl_;
+  if (g.root == nullptr || g.truncated || seed.type == tech::kSpace || area.x0 >= area.x1 || area.y0 >= area.y1) {
+    return 0;
+  }
+  const db::CellDef& net = g.kept_net(seed);
+  g.rgb = rgb;
+  g.value_index = value_index;
+  const std::size_t before = g.prisms.size();
+  g.read_within(net, area);
+  return g.prisms.size() - before;
 }
 
 MeshPoint NetGeometry::point(db::Point location, std::optional<tech::TileType> type) const {

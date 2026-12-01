@@ -10,6 +10,8 @@
 
 #include "hefesto/view3d/overlay/sim_field.hpp"
 
+#include <algorithm>
+#include <array>
 #include <bit>
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -145,7 +147,9 @@ TEST_CASE(
     CHECK(same_bits(scene.legend.min, jw[0]));
     CHECK(same_bits(scene.legend.max, jw[2]));
     CHECK(scene.legend.notice == "Run sim-0042. Values are estimated. At t = 2.50e-09 s.");
-    CHECK(scene.notice.empty());
+    // No `.ext` data and Magic's untyped rnodes: no net to clip to
+    // (Q-MISC-119), so each edge keeps its box and is counted.
+    CHECK(scene.notice == "3 items have no net geometry in their area and are drawn over the whole area.");
   }
 }
 
@@ -358,14 +362,14 @@ TEST_CASE(
     window.mode = hefesto::view3d::Mode::mask_layer;
     const ov::OverlayScene scene =
         ov::field_scene(OverlaySession::mesh(10), o.s.editor, window, set.value(), geometry(compat));
-    REQUIRE(scene.prisms.size() == 1);
-    if (compat) {  // µm: metal1 1.0 + 0.5 units at 0.1 µm per unit
-      CHECK(scene.prisms[0].z_bottom == Approx(0.1));
-      CHECK(scene.prisms[0].z_top == Approx(0.15));
-    } else {  // internal units
-      CHECK(scene.prisms[0].z_bottom == Approx(1.0));
-      CHECK(scene.prisms[0].z_top == Approx(1.5));
-    }
+    // The metal1 rnodes seed the net (Q-MISC-119): the edge is drawn on
+    // the net's tiles in its box, metal1 among them.
+    REQUIRE_FALSE(scene.prisms.empty());
+    const double unit = compat ? 0.1 : 1.0;  // µm: metal1 1.0 + 0.5 units at 0.1 µm per unit
+    const auto metal1 = std::count_if(scene.prisms.begin(), scene.prisms.end(), [&](const ov::ColoredPrism& p) {
+      return p.z_bottom == Approx(1.0 * unit) && p.z_top == Approx(1.5 * unit);
+    });
+    CHECK(metal1 > 0);
   }
 }
 
@@ -434,5 +438,171 @@ TEST_CASE(
     source.put(ir);
     CHECK(source.quantities().size() == 2);
     CHECK(source.load(ov::FieldQuantity::ir_drop).value().samples.size() == 1);
+  }
+}
+
+namespace {
+
+/// The `.ext` node of `wire`'s output net (metal1 at the `out` label), as
+/// read_capacitance gives it.
+ov::CapacitanceData out_node() {
+  ov::CapacitanceData data;
+  data.cell = "wire";
+  data.nodes.push_back(ov::CapNode{"out", "metal1", db::Point{300, 6}, 0.0, false});
+  return data;
+}
+
+/// The rectangles of `wire.mag` on the `out` net (restest's connect rules:
+/// metal1, the contacts on it, the diffusion behind ndc and pdc, the poly
+/// behind pc and the nfet gates on that poly).
+const std::array<db::Rect, 16> kOutNet{{
+    {4, 0, 8, 14},      {8, 6, 406, 8},     {200, 8, 204, 12},  {400, 8, 404, 12},   // metal1
+    {4, 0, 8, 4},       {4, 10, 8, 14},     {2, 0, 4, 4},       {2, 10, 4, 14},      // ndc, pdc, diffusion
+    {200, 8, 204, 12},  {400, 8, 404, 12},                                           // pc
+    {200, 12, 204, 20}, {200, 22, 204, 24}, {400, 12, 404, 20}, {400, 22, 404, 24},  // poly
+    {200, 20, 204, 22}, {400, 20, 404, 22},                                          // nfet gates
+}};
+
+/// The source/drain ndiff of the two output nfets: other nets (GND! and
+/// the active nodes) inside the diagonal edge's box.
+const std::array<db::Rect, 4> kOtherNets{
+    {{196, 20, 200, 22}, {204, 20, 208, 22}, {396, 20, 400, 22}, {404, 20, 408, 22}}};
+
+bool inside(const ov::ColoredPrism& p, const db::Rect& r) {
+  return p.x0 >= static_cast<float>(r.x0) && p.y0 >= static_cast<float>(r.y0) && p.x1 <= static_cast<float>(r.x1) &&
+         p.y1 <= static_cast<float>(r.y1);
+}
+
+bool overlaps(const ov::ColoredPrism& p, const db::Rect& r) {
+  return p.x0 < static_cast<float>(r.x1) && static_cast<float>(r.x0) < p.x1 && p.y0 < static_cast<float>(r.y1) &&
+         static_cast<float>(r.y0) < p.y1;
+}
+
+/// Checks that the prisms of value `v` lie inside `box`, each on a
+/// rectangle of the out net and on none of another net; returns how many
+/// there are.
+std::size_t check_on_out_net(const ov::OverlayScene& scene, std::size_t v, const db::Rect& box) {
+  const std::vector<std::size_t> mine = ov::test::prisms_of(scene, v);
+  for (const std::size_t i : mine) {
+    const ov::ColoredPrism& p = scene.prisms[i];
+    INFO("prism " << p.x0 << "," << p.y0 << " " << p.x1 << "," << p.y1);
+    CHECK(inside(p, box));
+    CHECK(std::any_of(kOutNet.begin(), kOutNet.end(), [&](const db::Rect& r) { return inside(p, r); }));
+    CHECK(std::none_of(kOtherNets.begin(), kOtherNets.end(), [&](const db::Rect& r) { return overlaps(p, r); }));
+  }
+  return mine.size();
+}
+
+/// The xy area of the prisms of value `v`.
+float prism_area(const ov::OverlayScene& scene, std::size_t v) {
+  float area = 0.0F;
+  for (const std::size_t i : ov::test::prisms_of(scene, v)) {
+    const ov::ColoredPrism& p = scene.prisms[i];
+    area += (p.x1 - p.x0) * (p.y1 - p.y0);
+  }
+  return area;
+}
+
+}  // namespace
+
+// Q-MISC-119 (approved 2026-11-30): a resistor edge covers its net's
+// conducting geometry inside the box of its two rnodes, not the whole box
+// over the full stack.
+TEST_CASE(
+    "Field dataset shown unrecomputed: an L-shaped or diagonal resistor edge "
+    "covers only its own net's geometry",
+    kTags) {
+  for (const bool compat : {true, false}) {
+    INFO("magic-compat " << compat);
+    OverlaySession o(compat);
+    o.load_wire();
+    const ov::CapacitanceData nodes = out_node();
+    // out.t1 (8,7) to out.t3 (202,10): an L along the metal1 bus and up the
+    // pc stub; out.t3 to out.t2 (402,21): a diagonal whose box holds the
+    // ndiff of both output nfets, which belongs to other nets.
+    const ov::SimFieldSource source(
+        fixed_feed({edge("out.t0", "out.t1", 1.0), edge("out.t1", "out.t3", 2.0), edge("out.t3", "out.t2", 3.0)}),
+        wire_network(o, compat), o.s.editor.technology.get(), run_options(), &nodes);
+    const auto set = source.load(ov::FieldQuantity::current_density);
+    REQUIRE(set.ok());
+    const ov::FieldSet& fs = set.value();
+    REQUIRE(fs.net_seeds.size() == 3);
+    REQUIRE(fs.net_seeds[1].size() == 1);  // the `.ext` node of `out`; the rnodes are untyped
+    CHECK(fs.net_seeds[1][0].location == db::Point{300, 6});
+    CHECK(fs.net_seeds[1][0].type == o.type("metal1"));
+    CHECK(fs.samples[1].area == db::Rect{8, 7, 202, 10});  // the box itself is unchanged
+    CHECK(fs.samples[2].area == db::Rect{202, 10, 402, 21});
+
+    const ov::OverlayScene scene =
+        ov::field_scene(OverlaySession::mesh(), o.s.editor, OverlaySession::window("wire"), fs, geometry(compat));
+    CHECK(check_on_out_net(scene, 0, fs.samples[0].area) > 0);
+    CHECK(check_on_out_net(scene, 1, fs.samples[1].area) > 0);
+    CHECK(check_on_out_net(scene, 2, fs.samples[2].area) > 0);
+    // The L covers the bus strip and the stub, far less than its 194 x 3
+    // box; the diagonal the two 2-wide gate stacks, not its 200 x 11 box.
+    CHECK(prism_area(scene, 1) < 194.0F * 3.0F / 2.0F);
+    CHECK(prism_area(scene, 2) < 200.0F * 11.0F / 10.0F);
+    CHECK(scene.notice.find("no net geometry") == std::string::npos);
+
+    // The cut box still clips the prisms.
+    const ov::OverlayScene cut =
+        ov::field_scene(OverlaySession::mesh(), o.s.editor, OverlaySession::window("wire", db::Rect{0, 0, 100, 100}),
+                        fs, geometry(compat));
+    for (const ov::ColoredPrism& p : cut.prisms) {
+      CHECK(p.x1 <= 100.0F);
+    }
+    CHECK(ov::test::prisms_of(cut, 2).empty());
+  }
+}
+
+TEST_CASE(
+    "Field dataset shown unrecomputed: a resistor edge with no net geometry "
+    "in its box keeps the box and is counted",
+    kTags) {
+  for (const bool compat : {true, false}) {
+    INFO("magic-compat " << compat);
+    OverlaySession o(compat);
+    o.load_wire();
+    const ov::CapacitanceData nodes = out_node();
+    // Two crafted rnodes of `out` in empty space (y 30..40): the net is
+    // found from its `.ext` node but has no tile in the box. Another edge
+    // names a net with no `.ext` node between untyped rnodes: no seed.
+    ov::ResistanceNetwork net = wire_network(o, compat);
+    net.nodes.push_back(ov::ResNode{"out.x0", db::Point{100, 30}, "0", 0.0});
+    net.nodes.push_back(ov::ResNode{"out.x1", db::Point{150, 40}, "0", 0.0});
+    sim::EdgeCurrent other = edge("out.t0", "out.t1", 0.5);
+    other.net = "elsewhere";
+    const ov::SimFieldSource source(fixed_feed({edge("out.x0", "out.x1", 1.0), edge("out.t1", "out.t3", 2.0), other}),
+                                    net, o.s.editor.technology.get(), run_options(), &nodes);
+    const auto set = source.load(ov::FieldQuantity::current_density);
+    REQUIRE(set.ok());
+    const ov::FieldSet& fs = set.value();
+    REQUIRE(fs.net_seeds.size() == 3);
+    CHECK(fs.net_seeds[2].empty());
+    const ov::OverlayScene scene =
+        ov::field_scene(OverlaySession::mesh(), o.s.editor, OverlaySession::window("wire"), fs, geometry(compat));
+    // The fallback: one prism over the whole box (the whole stack for
+    // Magic's untyped rnodes).
+    const std::vector<std::size_t> empty_box = ov::test::prisms_of(scene, 0);
+    REQUIRE(empty_box.size() == 1);
+    const ov::ColoredPrism& p = scene.prisms[empty_box[0]];
+    CHECK(p.x0 == 100.0F);
+    CHECK(p.y0 == 30.0F);
+    CHECK(p.x1 == 150.0F);
+    CHECK(p.y1 == 40.0F);
+    CHECK(ov::test::prisms_of(scene, 2).size() == 1);
+    CHECK(check_on_out_net(scene, 1, fs.samples[1].area) > 0);  // still clipped
+    CHECK(scene.notice.find("2 items have no net geometry in their area and are drawn over the whole area.") !=
+          std::string::npos);
+
+    // A reliability dataset carries no net seeds: drawn over its regions,
+    // without that notice.
+    ov::FieldSet ir;
+    ir.quantity = ov::FieldQuantity::ir_drop;
+    ir.samples = {{db::Rect{100, 30, 150, 40}, o.type("metal1"), "VDD.n1", 1.0}};
+    const ov::OverlayScene region =
+        ov::field_scene(OverlaySession::mesh(), o.s.editor, OverlaySession::window("wire"), ir, geometry(compat));
+    CHECK(region.prisms.size() == 1);
+    CHECK(region.notice.find("no net geometry") == std::string::npos);
   }
 }
