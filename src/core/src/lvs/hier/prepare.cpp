@@ -299,6 +299,11 @@ std::vector<bool> nets_in_use(const Cell& cell) {
 /// each port whose net reaches no device pin. A compare attempt opens with
 /// an empty line, then these lines for either cell (the NG-* captures).
 void log_disconnected_ports(RunState& state, const Cell& cell) {
+  // netgen-compat ON: netgen logs no disconnected node of a cell read from
+  // structural Verilog (NG-NAME-02, NG-PIN-04).
+  if (state.options.netgen_compat && cell.flags.verilog) {
+    return;
+  }
   const auto used = nets_in_use(cell);
   for (const auto& port : cell.ports) {
     if (!port.proxy && (port.net == kNoNet || port.net >= used.size() || !used[port.net])) {

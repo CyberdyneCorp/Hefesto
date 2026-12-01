@@ -361,6 +361,7 @@ bool PairRun::run(std::optional<Comparison>& top_comparison, int& top_unique) {
   options.cancel = state_.options.cancel;
   options.strict_topology = state_.options.strict_topology;
   options.equated_classes = state_.equated;
+  options.equated = state_.options.equated;
   Comparison comparison{state_.db1, c1_, state_.db2, c2_, options};
   report_.has_devices = comparison.initialized();
   compare(comparison);

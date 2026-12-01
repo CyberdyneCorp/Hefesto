@@ -216,7 +216,7 @@ TEST_CASE("property topology", "[cap:lvs-setup-file][req:property topology and d
   CHECK(state.strict_topology);
 }
 
-TEST_CASE("property derive without declared keys, netgen-compat ON (NG-PROP-11, R6-4)",
+TEST_CASE("property derive without declared keys, netgen-compat ON (NG-PROP-11, R6-13)",
           "[cap:lvs-setup-file][req:property topology and derive]") {
   // cap_mim is a placeholder redefined by a .subckt that declares no w or l:
   // netgen derives no area (the capture reports area missing in circuit 1).
@@ -232,7 +232,7 @@ TEST_CASE("property derive without declared keys, netgen-compat ON (NG-PROP-11, 
   CHECK(derived->value == "6");
 }
 
-TEST_CASE("property derive area and perimeter, netgen-compat OFF (R6-4)",
+TEST_CASE("property derive area and perimeter, netgen-compat OFF (R6-13)",
           "[cap:lvs-setup-file][req:property topology and derive]") {
   Pair pair(kDevices);
   const auto state = pair.ok("property {cap_mim 0} derive area w l\nproperty {cap_mim 1} derive perimeter w l\n"

@@ -785,3 +785,39 @@ Open-questions and review records changed with them: `LVS.md` Q-LVS-2, -3, -11, 
 - R4-1, R4-2, R4-3 and R4-4 (raised 2026-11-28, awaiting the user).
 - The `UndoLog::changes_cell_since` addition for the `layout-undo` owner (design "As landed (LVSFLOW, M9 R4)"), pending.
 - R6-1 to R6-8 above (raised 2026-11-30, awaiting the user).
+
+### Round 6 integration records (2026-11-30)
+
+Recorded by INTEGRATION of round 6 (branch `m9-round6`), from the reports of the LVSREAD/LVSSETUP, LVSCORE and LVSFLOW workstreams. INTEGRATION never reads netgen or xschem source. The code workstreams numbered their proposals independently of R6-1 to R6-8; they are renumbered here (R6-10 to R6-14 were the LVSREAD workstream's R6-1 to R6-5, and the code comments and test names follow the new numbers).
+
+#### R6-9: crafted-input limits of round 6 (standing rule)
+- Status: approved 2026-11-30 (user's standing rule of 2026-11-25: new crafted-input resource limits in both modes are approved with the recommended value; raised by the LVSREAD workstream, recorded by INTEGRATION)
+- Resolution: in both `netgen-compat` modes, each lowerable and capped at twice its default, reported as `LVS-READ-028` (the read stops): a Verilog bus width of 1 048 576 bits per range, replication or literal; 16 777 216 elaborated bits (nets plus connection bits) per read; 16 777 216 generate-loop iterations per read; nesting depth 64 (expressions, blocks, generate constructs, macro expansions). Macro expansion bytes and `.ext` `use` reads share the existing `LVS-READ-025` and include-depth caps. Tests in `tests/unit/lvs/read/verilog_reader_test.cpp`; fuzz target `fuzz_lvs_verilog`.
+- The LVSCORE and LVSFLOW workstreams and INTEGRATION added no limits.
+
+#### R6-10 to R6-26: behaviours no Q-row covers (round 6)
+- Status: proposed 2026-11-30, awaiting the user (not approved). Each implemented row follows the standing rule (`netgen-compat` ON copies the black-box capture, OFF does the intended thing) with one regression test per mode where the modes differ.
+- Rows (recommendation for each: keep as implemented, unless a row says otherwise):
+  - R6-10 (NG-READ-01, LVSREAD): ON, a Verilog read after a case-insensitive SPICE read is matched case-insensitively and prints netgen's `A case-insensitive file has been read ...` warning; OFF, Verilog stays case-sensitive.
+  - R6-11 (NG-NAME-03, LVSREAD): ON, the binary-input test does not count the bytes of well-formed UTF-8 sequences, so `nét1` is read; OFF, the spec rule (every byte above 0x7F counts). Overlaps R6-1: if R6-1 (A) is approved, the check moves to the first token of an unknown card in both modes and this row is replaced.
+  - R6-12 (NG-SET-09, LVSREAD): ON, the name-only pin-list form of `equate classes` keeps cell B's pin names; OFF renames them to A's. Part of R6-7, which decides the whole form.
+  - R6-13 (NG-PROP-11, LVSREAD): ON, `property derive` applies only to a cell that declares both keys as properties; OFF derives from every instance carrying them. The `lvs-setup-file` text written by the spec team this round states the ON rule without a mode; if this row is approved, the spec gets an OFF clause in round 7.
+  - R6-14 (NG-READ-01, LVSREAD, not implemented): ON, netgen skips one file number after a read whose format came from the file's first character. Needs round 5's format layer and `lvs/cmd readnet`. Recommendation: implement ON only, in round 7.
+  - R6-15 (NG-PIN-02, NG-REP-04, NG-RED-03, NG-PIN-05, LVSCORE): ON, a pin whose neighbour is in an illegal class adds nothing to a refinement key or to the Q-LVS-4 signature, so the net class around an illegal device class stays whole; OFF, the spec's coarsest equitable refinement.
+  - R6-16 (NG-ALG-04, LVSCORE): ON, the verdict is taken before arbitrary pairing (`Netlists match with 1 symmetry.` with a unique result); OFF, the verdict after arbitrary pairing. The `lvs-comparison-algorithm` text states the ON rule without a mode, as in R6-13.
+  - R6-17 (NG-HIER-07, NG-PIN-05, LVSCORE, both modes): the mismatch report lists matched net pairs on a device of an illegal class and does not list matched device pairs next to an illegal net class.
+  - R6-18 (NG-PIN-05, NG-HIER-11, -12, NG-PIN-07, LVSFLOW, both modes): a pair that is not equivalent logs `Port matching may fail to disambiguate symmetries.` after `Netlists do not match.`, and an empty NET/DEVICE mismatch report is not written.
+  - R6-19 (NG-PDK-01, NG-HIER-11, NG-PIN-07, LVSFLOW): black-boxed pairs are pin-matched as placeholders in both modes; the placeholder warning is written once per circuit with ON, once per pair with OFF.
+  - R6-20 (NG-HIER-11, NG-PIN-07, LVSFLOW): the failed-subcell list writes netgen's `<name>\"(<f>)\"` with ON and `<name>(<f>)` with OFF; the structured result keeps `<name>(<f>)` in both.
+  - R6-21 (NG-HIER-10, LVSFLOW): ON, a `-noflatten` entry that matches a cell only as a pattern ends the run with `LVS-HIER-007` `No such cell or bad file number!`; OFF applies the anchored pattern as specified (NG-HIER-12 confirms the anchoring). This capture is newer than R6-8's question: R6-8 (A) should be read with it (netgen's per-pair check compares plain strings, and its lookup refuses a pattern-only entry).
+  - R6-22 (NG-HIER-13, LVSFLOW): ON, flattening evaluates subcircuit expressions with the subcircuit's own defaults (2, not 6); OFF uses the instance parameters (`lvs-hierarchy` "Flattening semantics" item 4).
+  - R6-23 (NG-PIN-03, -08, -09, LVSFLOW, both modes): `(no pin, node is <net1>)` for an unpaired circuit-2 port whose net has a partner, with the proxy on that net; unpaired disconnected circuit-2 ports are listed but change the pins only on the top pair; proxy instance pins go on new parent nets `dummy_<n>`.
+  - R6-24 (NG-PROP-10, NG-SET-08, LVSFLOW): pre-match heuristic 1 holds vacuously for classes without children (both modes); with ON the no-elements verdict names circuit 2's netlist file.
+  - R6-25 (NG-HIER-07, LVSFLOW/LVSCORE, not implemented, question): netgen's zero-valued removal leaves circuit 1's `buf` with no devices, probably a netgen bug. Options: (A) copy it with ON, OFF removes only the zero-valued device; (B) the spec in both modes and record a deviation. Recommendation: (B), unless a round-7 capture shows the behaviour is deliberate.
+  - R6-26 (NG-NAME-02, NG-PIN-04, INTEGRATION): ON, no `Cell <c> (<f>) disconnected node:` line is logged for a cell read from structural Verilog; OFF logs every disconnected port (`lvs-hierarchy` "Preparing a cell pair"). Regression test "Disconnected ports of a Verilog cell are logged only with netgen-compat OFF".
+- Not new rows: the LVSCORE proposals for NG-RED-04 / NG-PROP-06 (property errors with no detail lines) and NG-HIER-08 (4000 after a parallel merge) are R6-3 to R6-5 above, still unimplemented and waiting for those rows.
+
+#### R6-27: integration items of round 6
+- Status: implemented 2026-11-30 by INTEGRATION; no decision needed
+- Resolution: the setup's typed `equate classes` entries now reach the comparison (`RunOptions::equated` to `CompareOptions::equated`; Q-LVS-29 `-unique` identity, side-aware; regression test "Typed equated classes reach the comparison of each pair"); `apply_setup` copies `SetupState::equated` (one additive line in `lvs/cmd`). NG-NAME-03 `comp.out` is a decision deviation under Q-LVS-3 (`COMP_DECIDED`), per R6-2 (A) pending.
+- R6-10 to R6-26 are added to the "Still awaiting the user personally" list.

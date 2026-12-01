@@ -109,7 +109,7 @@ constexpr std::string_view kBlkB = ".subckt blk2 x y\n.ends\n.subckt top a b\nX1
 
 }  // namespace
 
-TEST_CASE("equate classes with a name-only pin list, netgen-compat ON (NG-SET-09, R6-3)",
+TEST_CASE("equate classes with a name-only pin list, netgen-compat ON (NG-SET-09, R6-12)",
           "[cap:lvs-setup-file][req:equate classes]") {
   // The capture: after `{p q} ... {y x}` blk2 keeps its pins x and y.
   Pair pair(kBlkA, kBlkB);
@@ -119,7 +119,7 @@ TEST_CASE("equate classes with a name-only pin list, netgen-compat ON (NG-SET-09
   CHECK(pair.cell(2, "blk2").ports.at(1).name == "y");
 }
 
-TEST_CASE("equate classes with pin lists renames and renumbers pins, netgen-compat OFF (R6-3)",
+TEST_CASE("equate classes with pin lists renames and renumbers pins, netgen-compat OFF (R6-12)",
           "[cap:lvs-setup-file][req:equate classes]") {
   constexpr std::string_view kA = kBlkA;
   constexpr std::string_view kB = kBlkB;

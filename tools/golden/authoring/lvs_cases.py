@@ -931,7 +931,6 @@ PDK_UNREPLAYED = ("not replayed yet: no ci.yml leg stages the gf180mcu-netgen or
 PARTITION = ("the pin table of a pair that is not equivalent pairs the nets of its illegal classes (netgen: "
              "'(no pin, node is a)' | 'b'); lvs/hier pin matching gets only the matched nets until it uses "
              "lvs/cmp's class partition (illegal_net_classes, LVSCORE M9 R6)")
-GROUPING = ("all mismatch fragments of a pair form one class until lvs/cmp exposes its class partition (R3-9)")
 # comp.out/comp.json outputs that do not replay yet (M9 round 4 replay, LVSCORE), with the reason.
 COMP_DEFERRED: dict[str, tuple[tuple[str, ...], str]] = {
     "NG-HIER-04": (("comp.out",), TWO_RUNS),
@@ -943,19 +942,21 @@ COMP_DEFERRED: dict[str, tuple[tuple[str, ...], str]] = {
     "NG-HIER-08": (("comp.out",), "a series merge after a parallel merge: netgen sums the three resistors "
                    "(4000), Hefesto reconciles 2k||1k in series with 1k (record order of the merge, spec text "
                    "asked of the LVS spec team)"),
-    "NG-NAME-02": (("comp.out",), "structural Verilog input (task 6.3, CORE-NOTIMPL-009)"),
-    "NG-NAME-03": (("comp.out",), "the reader's 'Binary input' rule stops on a UTF-8 name netgen reads (spec "
-                   "versus capture, asked of the LVS spec team)"),
-    "NG-PIN-02": (("comp.out",), GROUPING + "; and " + PARTITION),
+    "NG-PIN-02": (("comp.out",), PARTITION),
     "NG-PDK-02": (("comp.out", "comp.json"), PDK_UNREPLAYED),
     "NG-PDK-03": (("comp.out", "comp.json"), PDK_UNREPLAYED),
-    "NG-PIN-04": (("comp.out",), "structural Verilog input (task 6.3, CORE-NOTIMPL-009)"),
+    "NG-PIN-04": (("comp.out",), "pin matching of a Verilog top against an empty SPICE top: netgen pairs VDD "
+                  "with VDD!, lists circuit 2's unmatched A twice and ends with the no-elements verdict; lvs/hier "
+                  "pairs VDD with VDD only by name and reports failed pin matching (lvs/hier pins.cpp)"),
     "NG-PIN-05": (("comp.out",), PARTITION),
     "NG-PIN-08": (("comp.out",), "netgen does not log 'Resolving symmetries by pin name.' for the sub pair, "
                   "the comparison does (lvs/cmp symmetry resolution, LVSCORE)"),
     "NG-PIN-09": (("comp.out",), "netgen reports the dangling pin of circuit 1's r:2 as a property error "
                   "('Parallelized instances disagree on pin connections.' on an unmerged device; lvs/prop, "
                   "LVSCORE)"),
+    "NG-HIER-11": (("comp.out",), "netgen lists the nets B, Y and VDD as one mismatch class; the comparison "
+                   "refines them into three classes after the pmos class turns illegal (lvs/cmp refinement next to "
+                   "illegal classes, decision table R6-15; LVSCORE)"),
     "NG-HIER-12": (("comp.out",), PARTITION),
     "NG-HIER-13": (("comp.out",), "netgen prints 'cutoff=0%' for a 'property add {v double}' with no tolerance, "
                    "Hefesto 1% (lvs/setup property add default tolerance, LVSREAD)"),
@@ -969,19 +970,18 @@ COMP_DEFERRED: dict[str, tuple[tuple[str, ...], str]] = {
     "NG-RED-05": (("comp.out",), TWO_RUNS),
     "NG-PROP-12": (("comp.out",), "netgen writes the pin-connection mismatch without the 'nmos:1 vs. nmos:1:' "
                    "line and names each pin by its net (n1, x); the (1)/(0) flags agree (OI-4; lvs/prop, LVSCORE)"),
-    "NG-REP-02": (("comp.json",), "the JSON property values of a merged device print the key M and the merged "
-                  "count (netgen: ['M', '2'] against ['M', '1']); Hefesto's value_of finds no M property "
-                  "(lvs/hier/fragments.cpp, LVSCORE)"),
-    "NG-REP-03": (("comp.json",), "the JSON property values print doubles as netgen's JSON does ('1e-6', "
-                  "'1.05e-6'), Hefesto the value as written ('1u'; lvs/hier/fragments.cpp value_of, LVSCORE)"),
-    "NG-SET-09": (("comp.out",), "equate classes pin-list form: netgen renames blk2's pins to x and y "
-                  "(lvs/setup equate pins)"),
+    "NG-SET-09": (("comp.out",), "the setup side matches (R6-12); lvs/hier writes netgen's unmatched-pin rows "
+                  "of the pin-list equate once, netgen twice, and the parent's pre-match flatten of blk2 "
+                  "(Q-LVS-11) differs (decision table R6-7)"),
 }
 # Outputs that differ from netgen by decision: (decisions, outputs, reason).
 COMP_DECIDED: dict[str, tuple[tuple[str, ...], tuple[str, ...], str]] = {
     "NG-REP-04": (("Q-LVS-12", "Q-LVS-13"), ("comp.out", "comp.json"),
                   "names are written literally, not as printf formats (Q-LVS-12 fix), and the JSON file is valid "
-                  "JSON (Q-LVS-13 fix); also " + GROUPING),
+                  "JSON (Q-LVS-13 fix); also " + PARTITION),
+    "NG-NAME-03": (("Q-LVS-3",), ("comp.out",),
+                   "bytes >= 0x80 are not case-folded (Q-LVS-3 fix, both modes; decision table R6-2): netgen's "
+                   "out-of-range fold matched the lower- and upper-case UTF-8 spellings of net1 with an e-acute"),
     "NG-SET-13": (("Q-LVS-16",), ("stdout.txt", "comp.out"),
                   "format 0 is rejected (Q-LVS-16 Resolution: widths at or below zero are not applied, both "
                   "modes); netgen applies 0 0 (R3-10 e, approved 2026-11-28)"),

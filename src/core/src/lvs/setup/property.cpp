@@ -274,7 +274,7 @@ void derive_record(PropertyRecord& record, std::string_view derived, std::string
   record.push_back(Property{std::string{derived}, format_g(value, 15)});
 }
 
-/// M9 R6 (proposed row R6-4, standing rule of 2026-11-25): netgen-compat ON
+/// M9 R6 (proposed row R6-13, standing rule of 2026-11-25): netgen-compat ON
 /// derives only for a cell that declares both keys as properties (the
 /// NG-PROP-11 capture: a placeholder redefined by a `.subckt` without them
 /// gets no `area`); OFF derives from every instance that carries the keys.

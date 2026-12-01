@@ -112,7 +112,7 @@ VerilogReader::VerilogReader(NetlistDb& db, const ReadOptions& options, FileNumb
   // Structural Verilog is matched case-sensitively. netgen-compat ON copies
   // the NG-READ-01 capture: after a case-insensitive (SPICE) read, and with
   // no case-sensitive read before it, the file is matched
-  // case-insensitively with a warning (proposed row R6-1).
+  // case-insensitively with a warning (proposed row R6-10).
   case_insensitive_ = options.netgen_compat && db.case_insensitive_read && !db.case_sensitive_read;
 }
 

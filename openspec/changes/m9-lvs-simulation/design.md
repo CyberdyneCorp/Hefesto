@@ -1086,10 +1086,10 @@ LVS implementation team (Q-LVS-30 clean room: written from the `lvs-*` specs, th
   reads `<def>.ext` next to the file and flattens it with names prefixed `<id>/` (arrayed uses skipped),
   counted against the include depth and the `LVS-READ-025` caps.
 - **Compat rows proposed to the user (standing rule; ON copies the capture, OFF the intended thing).**
-  R6-1 (NG-READ-01): ON, a Verilog read after a case-insensitive SPICE read is case-insensitive and prints
-  netgen's warning; OFF, Verilog is always case-sensitive. R6-2 (NG-NAME-03): ON, the binary-input test does
-  not count bytes of well-formed UTF-8 sequences; OFF, the spec rule. R6-3 (NG-SET-09): ON, the name-only
-  pin-list form of `equate classes` keeps B's pin names; OFF renames them to A's. R6-4 (NG-PROP-11): ON,
+  R6-10 (NG-READ-01): ON, a Verilog read after a case-insensitive SPICE read is case-insensitive and prints
+  netgen's warning; OFF, Verilog is always case-sensitive. R6-11 (NG-NAME-03): ON, the binary-input test does
+  not count bytes of well-formed UTF-8 sequences; OFF, the spec rule. R6-12 (NG-SET-09): ON, the name-only
+  pin-list form of `equate classes` keeps B's pin names; OFF renames them to A's. R6-13 (NG-PROP-11): ON,
   `property derive` applies only to a cell that declares both keys; OFF derives from any instance carrying
   them.
 - **Fixes.** The missing-include warning names the file as the line writes it (R3-7 k), not the resolved

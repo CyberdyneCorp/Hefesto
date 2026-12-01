@@ -5,7 +5,7 @@
 // (lvs-setup-file "equate classes", "Pin lists"): cell B's pins take the
 // names of cell A's paired pins; with `{name index}` elements B's pins are
 // also renumbered to A's indices, and every instance of B in its database
-// follows the new port order. M9 R6 (proposed row R6-3, standing rule of
+// follows the new port order. M9 R6 (proposed row R6-12, standing rule of
 // 2026-11-25): with netgen-compat ON the name-only form keeps B's pin names
 // (the NG-SET-09 capture: blk2 keeps x and y after `{p q} ... {y x}`); OFF
 // renames them as above.

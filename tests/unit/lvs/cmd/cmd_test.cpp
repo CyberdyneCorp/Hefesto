@@ -249,6 +249,7 @@ TEST_CASE("A missing nosetup name continues without a setup", "[cap:lvs-setup-fi
 TEST_CASE("The setup file's settings reach the comparison", "[cap:lvs-command][req:lvs command syntax]") {
   lvs::SetupState setup;
   setup.equated_classes = {{"inv", "inv_x"}};
+  setup.equated = {lvs::EquatedClass{{1, "inv"}, {2, "inv_x"}, "invQ", false}};
   setup.no_flatten = {{1, "a"}, {2, "b"}};
   setup.auto_blackbox = true;
   setup.strict_topology = true;
@@ -258,6 +259,7 @@ TEST_CASE("The setup file's settings reach the comparison", "[cap:lvs-command][r
   lvs::RunOptions options;
   lvs::apply_setup(setup, options);
   CHECK(options.equated_classes == setup.equated_classes);
+  CHECK(options.equated == setup.equated);
   CHECK(options.prohibited1 == std::vector<std::string>{"a"});
   CHECK(options.prohibited2 == std::vector<std::string>{"b"});
   CHECK(options.blackbox);

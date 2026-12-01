@@ -12,10 +12,12 @@
 #include "lvs/hier/fragments.hpp"
 
 #include <algorithm>
+#include <optional>
 #include <string>
 
 #include "hefesto/lvs/net/expression.hpp"
 #include "hefesto/lvs/net/permute.hpp"
+#include "hefesto/lvs/net/si_value.hpp"
 #include "hefesto/lvs/prop/properties.hpp"
 
 namespace hefesto::lvs::hier_detail {
@@ -175,26 +177,78 @@ const Instance* find_instance(const Cell& cell, const std::string& name) {
   return nullptr;
 }
 
+bool numeric_type(PropertyType type) noexcept {
+  return type == PropertyType::value || type == PropertyType::expression || type == PropertyType::real ||
+         type == PropertyType::integer;
+}
+
+/// A number as the structured outputs write it: `%g` with no leading zeros
+/// in the exponent (`1e-6`, where comp.out writes `1e-06`; lvs-reports
+/// "JSON file", NG-REP-03).
+std::string structured_number(double value) {
+  std::string text = format_g(value);
+  const auto e = text.find('e');
+  if (e == std::string::npos) {
+    return text;
+  }
+  std::size_t digits = e + 1;
+  if (digits < text.size() && (text[digits] == '+' || text[digits] == '-')) {
+    ++digits;
+  }
+  std::size_t end = digits;
+  while (end + 1 < text.size() && text[end] == '0') {
+    ++end;
+  }
+  text.erase(digits, end - digits);
+  return text;
+}
+
+/// The multiplier of a (possibly merged) device: the sum of its records'
+/// `M`, each record without one counting its default (NG-REP-02: two merged
+/// devices give `2`); nullopt when a record's `M` is not a number.
+std::optional<double> merged_multiplier(const Cell& klass, const Instance& instance, const std::string& key,
+                                        const PropertyDef& def) {
+  const double fallback = parse_si_value(def.default_value).value_or(1.0);
+  double total = 0.0;
+  for (const auto& record : instance.properties) {
+    const Property* m = find_property(record, key);
+    if (m == nullptr) {
+      total += fallback;
+      continue;
+    }
+    const auto resolved = resolve_value(m->value, ParameterScope{&record, &klass, nullptr});
+    if (resolved.type != PropertyType::value) {
+      return std::nullopt;
+    }
+    total += resolved.number;
+  }
+  return total;
+}
+
 /// The value of `key` on `instance` for the structured outputs: as written,
-/// or for a value or expression property its number, else
-/// `(unresolved expression)` (Q-LVS-19).
+/// or for a numeric property its number, else `(unresolved expression)`
+/// (Q-LVS-19); `M` is the device's merged count, its default when unset
+/// (NG-REP-02).
 PropertyValue value_of(const NetlistDb& db, const Instance* instance, const std::string& key) {
-  const Property* property =
-      instance == nullptr || instance->properties.empty() ? nullptr : find_property(instance->properties.front(), key);
-  if (property == nullptr) {
+  if (instance == nullptr || instance->properties.empty()) {
     return PropertyValue{"(no matching parameter)", "(no value)"};
   }
   const Cell& klass = db.cells[instance->cell];
   const PropertyDef* def = klass.find_property_def(key);
-  const bool numeric = def != nullptr && (def->type == PropertyType::value || def->type == PropertyType::expression);
-  if (!numeric) {
+  if (def != nullptr && key == "M") {
+    if (const auto total = merged_multiplier(klass, *instance, key, *def)) {
+      return PropertyValue{key, structured_number(*total)};
+    }
+  }
+  const Property* property = find_property(instance->properties.front(), key);
+  if (property == nullptr) {
+    return PropertyValue{"(no matching parameter)", "(no value)"};
+  }
+  if (def == nullptr || !numeric_type(def->type)) {
     return PropertyValue{key, property->value};
   }
-  ParameterScope scope;
-  scope.instance = &instance->properties.front();
-  scope.parent = &klass;
-  const auto resolved = resolve_value(property->value, scope);
-  return PropertyValue{key, resolved.type == PropertyType::value ? format_g(resolved.number)
+  const auto resolved = resolve_value(property->value, ParameterScope{&instance->properties.front(), &klass, nullptr});
+  return PropertyValue{key, resolved.type == PropertyType::value ? structured_number(resolved.number)
                                                                  : std::string{"(unresolved expression)"}};
 }
 

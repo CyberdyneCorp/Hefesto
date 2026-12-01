@@ -199,7 +199,7 @@ TEST_CASE("escaped identifiers keep the backslash and the trailing space",
   CHECK_FALSE(r.cell("top").flags.case_insensitive);
 }
 
-TEST_CASE("Verilog after a SPICE read, netgen-compat ON (R6-1)",
+TEST_CASE("Verilog after a SPICE read, netgen-compat ON (R6-10)",
           "[cap:lvs-netlist-input][req:Name matching and case sensitivity]") {
   Reading r;
   REQUIRE(r.read("R1 a b 1k\n", "x.spice").ok());
@@ -210,7 +210,7 @@ TEST_CASE("Verilog after a SPICE read, netgen-compat ON (R6-1)",
   CHECK_FALSE(r.db.case_sensitive_read);
 }
 
-TEST_CASE("Verilog after a SPICE read, netgen-compat OFF (R6-1)",
+TEST_CASE("Verilog after a SPICE read, netgen-compat OFF (R6-10)",
           "[cap:lvs-netlist-input][req:Name matching and case sensitivity]") {
   Reading r;
   r.options.netgen_compat = false;

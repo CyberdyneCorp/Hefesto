@@ -98,6 +98,18 @@ TEST_CASE("Equated classes pair differently named cells", "[cap:lvs-hierarchy][r
   CHECK(result.clean);
 }
 
+TEST_CASE("Typed equated classes reach the comparison of each pair",
+          "[cap:lvs-hierarchy][req:Compare queue construction]") {
+  // Q-LVS-29: the setup's typed entries (RunOptions::equated) are passed to
+  // CompareOptions::equated, so circuit 2's nmos_lvt takes nfet's identity.
+  lvs::RunOptions options;
+  const auto plain = run(nand2("nfet"), nand2("nmos_lvt"), options);
+  CHECK_FALSE(plain.clean);
+  options.equated.push_back(lvs::EquatedClass{{1, "nfet"}, {2, "nmos_lvt"}, {}, false});
+  const auto equated = run(nand2("nfet"), nand2("nmos_lvt"), options);
+  CHECK(equated.clean);
+}
+
 // ------------------------------------------------------------ preparation
 
 TEST_CASE("A compare attempt opens with the disconnected ports", "[cap:lvs-hierarchy][req:Preparing a cell pair]") {
@@ -121,6 +133,22 @@ M3 Y A VSS VSS nfet W=1 L=0.15
                               "Cell cdev (1) disconnected node: p\nCell cdev (1) disconnected node: n\n\n"
                               "Subcircuit pins:\n"));
   CHECK(contains(console_of(blank), "Circuit cdev contains no devices."));
+}
+
+TEST_CASE("Disconnected ports of a Verilog cell are logged only with netgen-compat OFF",
+          "[cap:lvs-hierarchy][req:Preparing a cell pair]") {
+  // NG-NAME-02, NG-PIN-04: netgen writes no 'disconnected node' line for a
+  // cell read from structural Verilog; OFF logs every disconnected port.
+  const std::string leaf = ".subckt leaf p q\n.ends\n.subckt top a b\nX1 a b leaf\n.ends\n";
+  for (const bool compat : {true, false}) {
+    auto first = circuit(leaf, "one.v", 0);
+    cell(first, "leaf", 0).flags.verilog = true;
+    lvs::RunOptions options;
+    options.netgen_compat = compat;
+    const std::string log = log_of(run(std::move(first), circuit(leaf, "two.spice", 1), options));
+    CHECK(contains(log, "Cell leaf (1) disconnected node: p\n"));
+    CHECK(contains(log, "Cell leaf (0) disconnected node: p\n") == !compat);
+  }
 }
 
 TEST_CASE("Flatten unmatched child", "[cap:lvs-hierarchy][req:Preparing a cell pair]") {
@@ -704,6 +732,38 @@ TEST_CASE("A top pair with no elements names circuit 2's file with netgen-compat
   const auto off = log_of(run(std::move(one_off), std::move(two_off), options));
   CHECK_FALSE(contains(off, "cell two.spice has no elements"));
   CHECK(contains(off, "\nFinal result: "));
+}
+
+TEST_CASE("Structured property values give the merged multiplier and short exponents",
+          "[cap:lvs-reports][req:JSON file]") {
+  // NG-REP-02: two parallel nmos merged into one against one nmos give M "2"
+  // against "1"; NG-REP-03: W 1u against 1.05u gives "1e-6" and "1.05e-6".
+  const std::string merged = R"(.subckt inv A Y VDD VSS
+M1 Y A VSS VSS nmos W=1u L=0.15u
+M2 Y A VDD VDD pmos W=2u L=0.15u
+M3 Y A VSS VSS nmos W=1u L=0.15u
+.ends
+)";
+  std::string single = merged;
+  single.erase(single.find("M3"), single.find(".ends") - single.find("M3"));
+  const auto m = run(merged, single);
+  REQUIRE(m.reports.size() == 1);
+  REQUIRE(m.reports[0].properties.size() == 1);
+  const auto& mp = m.reports[0].properties[0];
+  REQUIRE(mp.values1.size() == 1);
+  CHECK(mp.values1[0].key == "M");
+  CHECK(mp.values1[0].value == "2");
+  CHECK(mp.values2[0].value == "1");
+
+  const auto w = run(".subckt top d g s b\nM1 d g s b nmos W=1u L=0.15u\n.ends\n",
+                     ".subckt top d g s b\nM1 d g s b nmos W=1.05u L=0.15u\n.ends\n");
+  REQUIRE(w.reports.size() == 1);
+  REQUIRE(w.reports[0].properties.size() == 1);
+  const auto& wp = w.reports[0].properties[0];
+  REQUIRE(wp.values1.size() == 1);
+  CHECK(wp.values1[0].key == "W");
+  CHECK(wp.values1[0].value == "1e-6");
+  CHECK(wp.values2[0].value == "1.05e-6");
 }
 
 TEST_CASE("Clean result", "[cap:lvs-hierarchy][req:Final result]") {
