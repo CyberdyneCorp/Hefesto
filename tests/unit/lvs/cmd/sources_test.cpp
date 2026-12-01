@@ -53,8 +53,10 @@ std::string two_style_tech() {
 // The `lvs` preset netlist of `cell` as the schematic side: the comparison
 // matches when the layout has not changed since.
 void schematic_from_layout(Session& s, const std::string& cell, const std::string& name) {
-  const auto rendered =
-      lvs::layout_circuit(s.editor, s.files(), cell, s.editor.netlist.spice, hefesto::extract::RunRequest{});
+  hefesto::extract::RunRequest base;
+  base.loader = s.loader();
+  const auto rendered = lvs::layout_circuit(s.editor, s.files(), cell, s.editor.netlist.spice, base);
+  INFO((rendered.ok() ? std::string{} : rendered.error().text));
   REQUIRE(rendered.ok());
   REQUIRE(rendered.value().source.bytes.has_value());
   s.file(name, *rendered.value().source.bytes);
@@ -90,7 +92,7 @@ TEST_CASE("lvs -layout extracts, netlists and compares in process (One-step LVS 
     const auto* gate = s.editor.lvs.names1->find_net("g");
     REQUIRE(gate != nullptr);
     REQUIRE(gate->layout() != nullptr);
-    CHECK(gate->layout()->type == "poly");
+    CHECK(gate->layout()->type == "p");  // the .ext record's layer name
   }
 }
 
@@ -218,6 +220,7 @@ TEST_CASE("lvs netlists a .sch side in memory in LVS mode", "[cap:lvs-command][r
   CHECK(r1->instance()->object == hefesto::schem::ObjectRef{hefesto::schem::ObjectKind::instance, 0});
   s.file("r.spice", *circuit.value().source.bytes);
   REQUIRE(s.run("lvs /w/r.spice /w/r.sch /w/setup.tcl /w/comp.out").ok());
+  INFO(*circuit.value().source.bytes);
   CHECK(s.editor.lvs.headless_status == 0);
   CHECK(s.editor.lvs.names2 != nullptr);
   CHECK(s.editor.lvs.names1 == nullptr);

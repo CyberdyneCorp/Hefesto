@@ -259,7 +259,7 @@ TEST_CASE(
     OverlaySession o(compat);
     o.load_wire();
     const ov::ResistanceNetwork net = wire_network(o, compat);
-    // M9's feed (a stub returning CORE-NOTIMPL-009 until M9 task 14.2 lands).
+    // M9's feed; this job has no completed result, so the feed fails.
     const sim::OverlayFeed feed;
     sim::Job job;
     job.dut = "wire";

@@ -92,8 +92,8 @@ TEST_CASE("ensure_extracted treats a .ext of another technology as stale",
   REQUIRE(tech != std::string::npos);
   leaf.replace(tech, 14, "\ntech othertech\n");
   s.file("leaf.ext", leaf);
-  // The leaf is stale, and its parent is extracted after it.
-  CHECK(ensure(s) == std::vector<std::string>{"leaf", "top"});
+  // Only the leaf is stale: the parent's own .ext is still current.
+  CHECK(ensure(s) == std::vector<std::string>{"leaf"});
 }
 
 TEST_CASE("the extract command keeps Magic's timestamp-only check after a style change",

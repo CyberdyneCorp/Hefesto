@@ -177,6 +177,7 @@ diag::Outcome<PreparedDeck> Call::prepare_deck(const Testbench& tb) const {
   DeckContext context;
   context.files = &ctx.services().files;
   context.editor = &editor;
+  context.magic_compat = ctx.project().compat.magic_compat;  // a layout DUT follows the session's mode
   std::vector<std::string> roots;
   for (const auto& root : ctx.services().pdks.roots()) {
     roots.push_back(root.string());
