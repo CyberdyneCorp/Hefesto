@@ -605,6 +605,63 @@ Each entry records a Magic behavior (at commit fc5daa9e) that looks accidental, 
 - Recommendation: fix in both modes: a value outside the int range is refused with that parameter's own error (`Noninteger value for integer parameter ("%.20s") ignored.`, `Bad value: ...`, `Bad argument: ...`) and the parameter keeps its value.
 - Resolution: fix in both modes — an `iroute` integer parameter outside the int range is refused with that parameter's own error (`Noninteger value for integer parameter ("%.20s") ignored.`, `Bad value: ...`, `Bad argument: ...`) and the parameter keeps its value. Implemented in `route/iroute/text.cpp` `magic_int`; test "an integer that does not fit an int is refused" (`tests/unit/route/iroute/commands_test.cpp`). Confirmed 2026-11-30.
 
+### Q-LEGACY-121: A route after a failed label lookup crashes Magic
+- Kind: bug
+- Status: proposed 2026-11-30 (raised by M10 round 3 IROUTE; implemented as recommended)
+- Magic behavior: in LEG-MZ-10 the third probe (`iroute route -slabel A -dlabel B` on a cell where A and B are already joined, after `iroute route -foo` and a `-slabel nosuch` lookup that aborted) ends Magic with exit status 139 before any result is printed. The aborted route leaves the mzrouter's global state (start list, marked tiles, estimate plane) to the next `MZInitRoute`; the crash site is not visible from the source alone.
+- Evidence: tests/golden/LEGACY/cases/LEG-MZ-10/expected/exit.txt (139); irouter/irRoute.c:463-480 (the `abort` path), mzrouter/mzMain.c:724-875 (`MZ_ALREADY_ROUTED`), mzrouter/mzStart.c:275
+- Options: fix (each route owns its engine state; the probe reports the already-routed result) | replicate (not possible: a crash)
+- Recommendation: fix in both modes (standing rule: crashes). Every `route::maze::route` call owns its state (requirement "Maze router engine interface", Q-LEGACY-113), so the third probe reports `Zero length route!` and `Route Failed.` (magic-compat ON) or `Already routed.` (OFF), result `Route already routed`. Regression test `regression: LEG-MZ-10's probes after a failed label lookup do not crash` (tests/unit/route/iroute/route_test.cpp, both modes); LEG-MZ-10 is a documented deviation.
+
+### Q-LEGACY-122: `iroute route` coordinates beyond the usable plane
+- Kind: bug
+- Status: approved 2026-11-30 (standing rule of 2026-11-25 for crafted-input resource limits; raised by M10 round 3 IROUTE)
+- Magic behavior: `-sPoint` and `-dRect` words pass `StrIsNumeric` (strtod reads a number) and `cmdParseCoord` converts them to `int`, so `1e300` or `inf` overflow (undefined behaviour in C; Hefesto's coordinate parser wraps to 32 bits) and the router gets a point anywhere in the plane, or beyond the area its blockage planes can hold.
+- Evidence: irouter/irCommand.c:1545-1660, commands/CmdSubrs.c:123-342 (`cmdScaleCoord`, `cmdParseCoord`), utils/strdup.c:154-165
+- Options: refuse a number whose magnitude exceeds the usable plane, or that is not finite | replicate the wrap
+- Recommendation: refuse in both modes with Magic's `Nonnumeric coordinate: <v>` (the first `-dRect` field: `Non coordinate: <v>`); nothing is routed.
+- Resolution: refuse in both modes — a `-sPoint`/`-dRect` word whose leading number is not finite or exceeds the usable plane (kPlaneMax) is reported as a nonnumeric coordinate and nothing is routed (branch point `route::iroute::parse_route_coord`; test `regression: a route coordinate outside the usable plane is refused`, tests/unit/route/iroute/route_test.cpp). Approved 2026-11-30 under the standing rule.
+
+### Q-LEGACY-123: `-dRect` corners are ordered by Magic too
+- Kind: ambiguity
+- Status: proposed 2026-11-30 (raised by M10 round 3 IROUTE; implemented as recommended)
+- Magic behavior: Q-LEGACY-45 assumed `-dRect 10 10 0 0` gives an inverted destination; but `irGetDestRect` passes the rectangle through `GeoTransRect(&EditToRootTransform, ...)`, which orders the corners, so Magic routes to the normalised rectangle.
+- Evidence: irouter/irRoute.c:641-646, utils/geometry.c:205-240
+- Options: replicate (normalise in both modes) | keep Q-LEGACY-45's ON wording (inverted rectangle)
+- Recommendation: replicate: the rectangle is normalised in both modes, so the `-dRect` half of Q-LEGACY-45 has no ON/OFF difference. Test `an inverted -dRect is ordered in both modes`.
+
+### Q-LEGACY-124: `*mzroute dumpEstimates` after a route
+- Kind: quirk
+- Status: proposed 2026-11-30 (raised by M10 round 3 IROUTE; implemented as recommended)
+- Magic behavior: `MZClean` frees the estimate plane after every route, so `*mzroute dumpEstimates` prints `No estimate plane!` (LEG-MZ-13) unless `*iroute debug noclean true` was set, which skips `MZClean`; the dump names each tile by its address (`tile %p`).
+- Evidence: irouter/irRoute.c:474-477, mzrouter/mzEstimate.c:1936-1955, :1979-2020; tests/golden/LEGACY/cases/LEG-MZ-13/expected/stdout.txt
+- Options: replicate the plane lifetime and name tiles by their 1-based position (a memory address is not reproducible) | keep the plane after every route with magic-compat OFF
+- Recommendation: keep Magic's lifetime in both modes (the plane is kept, `RunControls::keep_estimates`, only while `noclean` is set; without it Magic's two lines) and name each tile by its position in the plane's enumeration order (`tile 1`). Tests in tests/unit/route/diag/diag_test.cpp (ON: `No estimate plane!`; OFF with `noclean`: the tiles).
+
+### Q-LEGACY-125: `*iroute parms` and `*mzroute parms` details
+- Kind: quirk
+- Status: proposed 2026-11-30 (raised by M10 round 3 IROUTE; implemented as recommended)
+- Magic behavior: `mzPrintRT` prints a spacing for every type slot below TT_MAXTYPES, the unnamed ones as `(null)`; the bloat and effective-width values are recomputed by each route; `TxMore` waits for RETURN; `*mzroute plane` shows a `__BLOCK` cell's blockage plane and `dumpTags` walks the last route's tiles.
+- Evidence: mzrouter/mzDebug.c:138-146, :227-260, :285-292; mzrouter/mzTestCmd.c; tests/golden/LEGACY/cases/LEG-MZ-31/expected/stdout.txt
+- Options: list the defined types only, as Q-LEGACY-35 for `iroute spacings`; print the pager line without waiting; nothing to show for `plane`/`dumpTags` (the engine keeps no state between calls, design D4) | replicate
+- Recommendation: the first option in both modes. LEG-MZ-31 is a documented deviation (its spacing lines only).
+
+### Q-LEGACY-126: What `iroute route` coordinates Magic actually accepts
+- Kind: ambiguity
+- Status: proposed 2026-11-30 (raised by M10 round 3 IROUTE; implemented as recommended)
+- Magic behavior: Q-LEGACY-45 said Magic rejects suffixed coordinates; `StrIsNumeric` only asks strtod to read a number at the start of the word, so `1um` or `4i` passes and `cmdParseCoord` converts the suffix (LEG-MZ-24 probes `-spoint 1um 1um` and gets `Can not use box for dest:  No Box.`). Only words strtod cannot start (`x`, `(2+3)`) are refused, and a word cmdParseCoord cannot read after its number is taken as 0 with a warning.
+- Evidence: utils/strdup.c:154-165, irouter/irCommand.c:1545-1660, tests/golden/LEGACY/cases/LEG-MZ-24/expected/stderr.txt
+- Options: keep Q-LEGACY-45 compat as Magic reads it: ON StrIsNumeric then cmdParseCoord; OFF the standard coordinate parser must read the whole word | treat ON as rejecting every suffix
+- Recommendation: the first option; the spec scenario "Suffixed coordinates in both settings" is corrected (with ON `1um` is accepted, as LEG-MZ-24 shows). Tests `route coordinates with magic-compat on/off ...`.
+
+### Q-LEGACY-127: The engine's `Zero length route!` with magic-compat OFF
+- Kind: quirk
+- Status: proposed 2026-11-30 (raised by M10 round 3 IROUTE; implemented as recommended)
+- Magic behavior: an already-routed start prints the mzrouter's `Zero length route!` error, then irRoute's `Route Failed.`.
+- Evidence: mzrouter/mzStart.c:275, irouter/irRoute.c:456-462
+- Options: OFF prints only Q-LEGACY-42's information `Already routed.` | OFF prints `Zero length route!` and `Already routed.`
+- Recommendation: the first option: with magic-compat OFF no error is reported for a start that already connects; ON keeps both of Magic's lines. Tests `already routed with magic-compat on/off ...`.
+
 ### Q-LEGACY-97: Plowed subcells use a truncated "unset move" sentinel
 - Kind: bug
 - Magic behavior: A use's plow move starts as the 64-bit client sentinel `-(2^62 - 4)`. When a cell edge is processed, the move is compared after truncation to `int`, which on 64-bit hosts yields 4, so a cell moves only if its required move exceeds 4 the first time. The "find cells" rule (paint pushing or dragging cells) and the cell rule never queue a use whose move is still the sentinel, so paint never pushes a cell that has not already been moved by the plow itself. Write-back skips uses whose move is the sentinel or 0.
