@@ -470,11 +470,11 @@ TEST_CASE("PNG export draws a rotated font label's glyphs on hand-computed pixel
   label.outline_polygons = display::font_label_polygons(source, font);
   scene.labels.push_back(label);
   const Png png = decode(png_of(scene, options(16, 16)));
-  for (const auto [x, y] : {std::pair{2U, 3U}, std::pair{9U, 4U}, std::pair{5U, 3U}, std::pair{5U, 4U}}) {
+  for (const auto& [x, y] : {std::pair{2U, 3U}, std::pair{9U, 4U}, std::pair{5U, 3U}, std::pair{5U, 4U}}) {
     INFO(x << "," << y);
     CHECK(png.rgb(x, y) == 0xffff00);
   }
-  for (const auto [x, y] : {std::pair{1U, 3U}, std::pair{10U, 4U}, std::pair{5U, 5U}, std::pair{5U, 2U},
+  for (const auto& [x, y] : {std::pair{1U, 3U}, std::pair{10U, 4U}, std::pair{5U, 5U}, std::pair{5U, 2U},
                             std::pair{11U, 6U}}) {  // (11,6): the unrotated bar
     INFO(x << "," << y);
     CHECK(png.rgb(x, y) == 0x000000);

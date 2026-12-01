@@ -1049,9 +1049,11 @@ jobs:
         shell: bash
         run: |
           status=0
+          expected=()
+          for d in tests/golden/MISC/cases/MISC-PLOT-*/expected; do expected+=(--ps "$d"); done
           python3 tools/golden/plot_validate.py --gs .ci-tools/bin/gs --resvg .ci-tools/bin/resvg \
             --ps plot-validate/replayed --svg plot-validate/replayed --out plot-validate \
-            $(for d in tests/golden/MISC/cases/MISC-PLOT-*/expected; do printf -- '--ps %s ' "$d"; done) || status=$?
+            "${expected[@]}" || status=$?
           cat plot-validate/summary.md >> "$GITHUB_STEP_SUMMARY" || true
           exit "$status"
       - uses: actions/upload-artifact@v4
