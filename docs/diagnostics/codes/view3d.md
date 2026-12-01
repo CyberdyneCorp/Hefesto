@@ -237,8 +237,8 @@ truncated and carries a notice the screen shows.
   overlay from <source> (<reason>); the 3D view keeps drawing.` Returned by
   a field source's `load` (task 15.4, round 8): `SimFieldSource` when M9's
   edge-current feed fails (`<source>` is `run <id>`, the reason carries the
-  feed's code and text, e.g. `CORE-NOTIMPL-009: not implemented yet:
-  sim::OverlayFeed::currents` while the feed is a stub), when no result is
+  feed's code and text, e.g. `SIM-PROBE-007` for a job without a
+  net-name map or `SIM-PROBE-006` for a time outside the plot), when no result is
   loaded, or for a quantity other than current density;
   `DatasetFieldSource` when no reliability dataset of the quantity was
   handed over. The current-density, IR-drop or EM overlay is empty; the
