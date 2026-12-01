@@ -856,12 +856,7 @@ reason = "Q-LEGACY-125: `*mzroute parms` and `*iroute parms` list a spacing for 
 [LEG-MZ-32]
 deferred = "M10"
 outputs = ["stdout.txt", "stderr.txt"]
-reason = "authored in round 2 (Q-LEGACY-106); its Magic capture (golden-capture.yml dispatch of round 3) is not committed yet"
-
-[LEG-MZ-33]
-deferred = "M10"
-outputs = ["stdout.txt", "stderr.txt"]
-reason = "authored in round 2 (Q-LEGACY-107); its Magic capture (golden-capture.yml dispatch of round 3) is not committed yet"
+reason = "captured in round 3 (golden-capture run 46681043543); Magic reports the missing irouter style for the first `iroute spacings metal1` but finds the style after `scalegrid 1 2` and prints its spacings, while hefesto-cli reports the missing style both times (MZTECH, route/tech; open item of round 3)"
 
 # --- END M10 maze-router deferrals ---
 

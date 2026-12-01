@@ -64,7 +64,7 @@ REASON = ("captured from Magic 8.3.694 (m10-plot-route design D19); hefesto-cli 
 REPLAYED: set[str] = {"LEG-MZ-01", "LEG-MZ-09", "LEG-MZ-21", "LEG-MZ-22", "LEG-MZ-23", "LEG-MZ-27", "LEG-MZ-30",
                       "LEG-MZ-03", "LEG-MZ-04", "LEG-MZ-05", "LEG-MZ-06", "LEG-MZ-07", "LEG-MZ-08", "LEG-MZ-10",
                       "LEG-MZ-11", "LEG-MZ-12", "LEG-MZ-13", "LEG-MZ-14", "LEG-MZ-15", "LEG-MZ-16", "LEG-MZ-17",
-                      "LEG-MZ-18", "LEG-MZ-19", "LEG-MZ-20", "LEG-MZ-24", "LEG-MZ-28", "LEG-MZ-29", "LEG-MZ-31"}
+                      "LEG-MZ-18", "LEG-MZ-19", "LEG-MZ-20", "LEG-MZ-24", "LEG-MZ-28", "LEG-MZ-29", "LEG-MZ-31", "LEG-MZ-33"}
 # Cases still deferred after round 3 for a reason of their own (in place of REASON).
 DEFERRED_REASONS: dict[str, str] = {
     "LEG-MZ-02": ("captured from Magic 8.3.694 (m10-plot-route design D19); hefesto-cli reports the missing "
@@ -78,10 +78,10 @@ DEFERRED_REASONS: dict[str, str] = {
     "LEG-MZ-26": ("captured from Magic 8.3.694 (m10-plot-route design D19); the first two routes replay, the "
                   "third (`-dBox` over the metal1 square at (100, 80) after the two routes) finds a path in "
                   "hefesto-cli where Magic reports Route failure (MZ engine, tasks.md 10; open item of round 3)"),
-    "LEG-MZ-32": ("authored in round 2 (Q-LEGACY-106); its Magic capture (golden-capture.yml dispatch of round 3) "
-                  "is not committed yet"),
-    "LEG-MZ-33": ("authored in round 2 (Q-LEGACY-107); its Magic capture (golden-capture.yml dispatch of round 3) "
-                  "is not committed yet"),
+    "LEG-MZ-32": ("captured in round 3 (golden-capture run 46681043543); Magic reports the missing irouter "
+                  "style for the first `iroute spacings metal1` but finds the style after `scalegrid 1 2` and "
+                  "prints its spacings, while hefesto-cli reports the missing style both times (MZTECH, route/tech; "
+                  "open item of round 3)"),
 }
 Q121 = ("Q-LEGACY-121: Magic exits with status 139 in the third probe (a route whose start already connects to "
         "the destination, after a failed label lookup); Hefesto reports the already-routed result (fixed in "
