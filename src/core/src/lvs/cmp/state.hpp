@@ -159,6 +159,30 @@ struct Comparison::State {
   [[nodiscard]] bool properties_match(std::uint32_t a, std::uint32_t b) const;
   [[nodiscard]] PairResult make_result(int value) const;
   [[nodiscard]] Matching matching() const;
+  /// True when the pair is a mismatch: the bad-match condition or an
+  /// illegal class.
+  [[nodiscard]] bool mismatched() const;
+  /// The classes of `partition` the mismatch reports list (see
+  /// Comparison::illegal_net_classes), each vertex mapped by `id_of`.
+  template <typename IdOf>
+  [[nodiscard]] std::vector<PartitionClass> mismatch_classes(const cmp::Partition& partition,
+                                                             const IdOf& id_of) const {
+    std::vector<PartitionClass> result;
+    if (!initialized || !mismatched()) {
+      return result;
+    }
+    for (std::size_t c = 0; c < partition.classes.size(); ++c) {
+      const auto [a, b] = partition.counts(c);
+      if (a == b && a < 2 && !partition.classes[c].illegal) {
+        continue;  // a matched pair
+      }
+      PartitionClass& out = result.emplace_back();
+      for (const auto v : partition.classes[c].members) {
+        (v < partition.boundary ? out.first : out.second).push_back(id_of(v));
+      }
+    }
+    return result;
+  }
 
   // resolve.cpp
   PairResult resolve();

@@ -73,21 +73,25 @@ class GraphBuilder {
     return alias != aliases.end() ? alias->second : key;
   }
 
-  /// Side-aware `equate classes` aliases (Q-LVS-29): each entry renames one
-  /// class per circuit; a later entry for the same class wins.
+  /// Side-aware `equate classes` aliases (lvs-setup-file "equate classes";
+  /// Q-LVS-29). A pair of `equated_classes` gives the circuit-2 class the
+  /// circuit-1 class's identity. An entry of `equated` gives its second
+  /// class the first's identity, both taking `identity` when `-unique` set
+  /// one; it is applied after the pairs, so it wins for its two classes. A
+  /// later entry for the same class wins.
   void collect_aliases() {
     for (const auto& [first, second] : s_.options.equated_classes) {
       aliases_[1][key_of(second)] = key_of(first);
     }
     for (const auto& entry : s_.options.equated) {
-      if (entry.first.circuit == entry.second.circuit) {
-        continue;
+      const int a = entry.first.circuit;
+      const int b = entry.second.circuit;
+      if (entry.wildcard || a == b || (a != 1 && a != 2) || (b != 1 && b != 2)) {
+        continue;  // a queue correspondence (lvs/hier), or not one class per circuit
       }
-      const auto& one = entry.first.circuit == 1 ? entry.first : entry.second;
-      const auto& two = entry.first.circuit == 1 ? entry.second : entry.first;
-      const std::string target = key_of(entry.identity.empty() ? one.cell : entry.identity);
-      aliases_[0][key_of(one.cell)] = target;
-      aliases_[1][key_of(two.cell)] = target;
+      const std::string target = key_of(entry.identity.empty() ? entry.first.cell : entry.identity);
+      aliases_.at(static_cast<std::size_t>(a - 1))[key_of(entry.first.cell)] = target;
+      aliases_.at(static_cast<std::size_t>(b - 1))[key_of(entry.second.cell)] = target;
     }
   }
 

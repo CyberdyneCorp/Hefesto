@@ -135,6 +135,16 @@ Matching Comparison::matching() const {
   return state_->matching();
 }
 
+std::vector<PartitionClass> Comparison::illegal_net_classes() const {
+  const State& s = *state_;
+  return s.mismatch_classes(s.nets, [&s](std::uint32_t n) { return s.graph.net_id[n]; });
+}
+
+std::vector<PartitionClass> Comparison::illegal_device_classes() const {
+  const State& s = *state_;
+  return s.mismatch_classes(s.devices, [&s](std::uint32_t d) { return s.graph.dev_instance[d]; });
+}
+
 namespace {
 
 /// The vertex of `name` among [begin, end), or kNoVertex.
