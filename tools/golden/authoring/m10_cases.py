@@ -693,22 +693,25 @@ PLOT_REASON = ("captured from Magic 8.3.694 (m10-plot-route design D19); hefesto
                "deferral when the case replays")
 # Case IDs whose replay passes (or differs only as their decisions document).
 # MISC-PLOT-20 (the plot section's error messages) replays since PLOTTECH tasks 4.1-4.2.
-# MISC-PLOT-12 waits for Q-MISC-114 (window sizes) and MISC-PLOT-16 for the LEF/scaling console lines.
+# MISC-PLOT-12 replays since the 512 x 484 recapture (Q-MISC-114 (a)), MISC-PLOT-16 with the Q-LEFDEF-22
+# undo-note mask (round 3).
 PLOT_REPLAYED: set[str] = {"MISC-PLOT-01", "MISC-PLOT-02", "MISC-PLOT-03", "MISC-PLOT-04", "MISC-PLOT-05",
                            "MISC-PLOT-06", "MISC-PLOT-07", "MISC-PLOT-08", "MISC-PLOT-09", "MISC-PLOT-10",
-                           "MISC-PLOT-11", "MISC-PLOT-13", "MISC-PLOT-14", "MISC-PLOT-15", "MISC-PLOT-17",
-                           "MISC-PLOT-18", "MISC-PLOT-19", "MISC-PLOT-20"}
+                           "MISC-PLOT-11", "MISC-PLOT-12", "MISC-PLOT-13", "MISC-PLOT-14", "MISC-PLOT-15",
+                           "MISC-PLOT-16", "MISC-PLOT-17", "MISC-PLOT-18", "MISC-PLOT-19", "MISC-PLOT-20"}
 VERSATEC_REASON = ("Q-MISC-51 (a): Versatec and HP RTL plotting are dropped (platform deviation); only the "
                    "masked lines listed in the case's case.toml notes may differ")
 # Cases whose Magic output shows a decision Hefesto does not reproduce: (decisions, outputs, reason).
 PLOT_DECISIONS: dict[str, tuple[list[str], list[str], str]] = {
     "MISC-PLOT-03": (["Q-MISC-42"], ["c.ps"], "Q-MISC-42: Hefesto escapes the label's '(' in the PostScript "
-                     "string, in both modes; Magic writes it unescaped"),
+                     "string, in both modes; Magic writes it unescaped. Every other byte of c.ps is compared with the "
+                     "capture by tests/unit/plot/ps/golden_test.cpp"),
     "MISC-PLOT-05": (["Q-MISC-51"], ["stdout.txt", "stderr.txt"], VERSATEC_REASON),
     "MISC-PLOT-11": (["Q-MISC-103", "Q-MISC-105"], ["stdout.txt", "stderr.txt", "exit.txt", "collected/*"],
                      "Q-MISC-103/-105: Magic exits with SIGSEGV (139) on plot postscript and plot pnm without a "
                      "plot section; Hefesto warns, writes x.ps and x.pnm with the defaults and continues, in both "
-                     "modes"),
+                     "modes. Magic's crash leaves nothing to compare the collected files with; their content is checked "
+                     "by tests/unit/plot/ps/postscript_test.cpp and tests/unit/plot/pnm/pnm_test.cpp"),
     "MISC-PLOT-13": (["Q-MISC-51"], ["stdout.txt"], VERSATEC_REASON),
     "MISC-PLOT-17": (["Q-MISC-51"], ["stdout.txt"], VERSATEC_REASON),
 }
@@ -970,7 +973,11 @@ def plot_misc_specs() -> list[TclCase]:
         plot_pdk_case("MISC-PLOT-16", "ihp-sg13g2", "ihp-sg13g2 sg13g2_inv_1 (read from the sg13g2_stdcell LEF: "
                       "pins and obstructions); plot pnm inv 400",
                       lines(p("lef read input/lef/sg13g2_stdcell.lef"), "load sg13g2_inv_1",
-                            p("plot pnm inv 400")), "inv.pnm", external=[IHP_LEF]),
+                            p("plot pnm inv 400")), "inv.pnm", external=[IHP_LEF],
+                      stream_masks=["magic-undo-note"],
+                      notes=["Q-LEFDEF-22 (platform, approved 2026-11-13) mask: `lef read` is one undoable "
+                             "transaction in Hefesto, so Magic's `This action cannot be undone.` line is dropped "
+                             "(magic-undo-note); every other console line is compared."]),
         plot_case("MISC-PLOT-17", ["Plot command and plotted region", "Plot parameters"],
                   "argument errors: plot postscript, plot pnm a 1 2 3, plot pnm x abc, plot pnm x 0, plot parameters "
                   "ps_cellid 3 (ambiguous), plot parameters nosuch 1",
