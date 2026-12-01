@@ -530,9 +530,10 @@ jobs:
 
       # The desktop legs build the core, the shell, the renderer and every test with debug info, which
       # with the PDK sets and ccache fills the runner's disk ("No space left on device" at link time).
+      # Since M9 round 5 the ubuntu-22.04 gcc-11 leg runs out too (fuzz targets fail to link).
       # Drop preinstalled toolchains no leg uses (.NET, Android SDK, GHC, CodeQL).
-      - name: Free disk space on the Linux desktop legs
-        if: runner.os == 'Linux' && matrix.desktop
+      - name: Free disk space on the Linux legs
+        if: runner.os == 'Linux'
         run: |
           df -h /
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
