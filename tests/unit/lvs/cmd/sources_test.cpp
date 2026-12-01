@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "../../extract/command/run_fixture.hpp"
+#include "hefesto/cell/host.hpp"
 #include "hefesto/lvs/cmd/commands.hpp"
 #include "hefesto/netlist/name_map.hpp"
 #include "hefesto/netlist/spice/spice.hpp"
@@ -112,7 +113,7 @@ TEST_CASE("lvs -layout attaches layout references to a mismatching result",
   s.file("fet_sch.spice", schematic);
   REQUIRE(s.run(lvs_line("fet", "fet_sch.spice")).ok());
   CHECK(s.editor.lvs.headless_status == 1);
-  const lvs::LvsResult& result = last(s, "fet");
+  const lvs::LvsResult result = last(s, "fet");  // a copy: GCC 13 -Wdangling-reference
   CHECK_FALSE(result.clean);
   bool layout_ref = false;
   for (const auto& report : result.reports) {
@@ -126,6 +127,9 @@ TEST_CASE("lvs -layout attaches layout references to a mismatching result",
 TEST_CASE("lvs -layout re-extracts only the edited cell and its parents (Rerun after editing one cell)",
           "[cap:lvs-command][req:Layout netlist from extraction]") {
   Session s;
+  // In memory, cell files count as writable (the local host would mark the
+  // subcells read-only, and `pad` could not be edited).
+  s.editor.cell_session.host = hefesto::cell::make_memory_file_host(s.files(), "/w");
   s.file("setup.tcl", "# no commands\n");
   s.file("fet.mag", kFet);
   s.file("pad.mag", mag("<< metal1 >>\nrect 0 0 4 4\n<< labels >>\nrlabel metal1 1 1 1 1 0 p\n"));
@@ -202,14 +206,15 @@ TEST_CASE("lvs netlists a .sch side in memory in LVS mode", "[cap:lvs-command][r
     REQUIRE(text.ok());
     s.file(name, text.value());
   }
-  s.file("r.sch",
+  // Not `r`: a subcircuit named r would shadow the resistor class, as in netgen.
+  s.file("rdiv.sch",
          "v {xschem version=3.4.8RC file_version=1.3}\nG {}\nK {}\nV {}\nS {}\nE {}\n"
          "C {res.sym} 0 0 0 0 {name=R1 value=1k}\n"
          "C {lab_pin.sym} 0 -30 0 0 {name=l1 lab=a}\n"
          "C {lab_pin.sym} 0 30 0 0 {name=l2 lab=b}\n");
   s.editor.schem.search_path = hefesto::schem::SearchPath{std::vector<platform::Path>{platform::Path{"/w"}}};
   // The same text as a SPICE file on the other side.
-  const auto circuit = lvs::schematic_circuit(s.editor, s.files(), "/w/r.sch", s.project.compat);
+  const auto circuit = lvs::schematic_circuit(s.editor, s.files(), "/w/rdiv.sch", s.project.compat);
   REQUIRE(circuit.ok());
   REQUIRE(circuit.value().source.bytes.has_value());
   CHECK(circuit.value().source.bytes->find("R1 a b 1k") != std::string::npos);
@@ -218,8 +223,8 @@ TEST_CASE("lvs netlists a .sch side in memory in LVS mode", "[cap:lvs-command][r
   REQUIRE(r1 != nullptr);
   REQUIRE(r1->instance() != nullptr);
   CHECK(r1->instance()->object == hefesto::schem::ObjectRef{hefesto::schem::ObjectKind::instance, 0});
-  s.file("r.spice", *circuit.value().source.bytes);
-  REQUIRE(s.run("lvs /w/r.spice /w/r.sch /w/setup.tcl /w/comp.out").ok());
+  s.file("rdiv.spice", *circuit.value().source.bytes);
+  REQUIRE(s.run("lvs /w/rdiv.spice /w/rdiv.sch /w/setup.tcl /w/comp.out").ok());
   INFO(*circuit.value().source.bytes);
   CHECK(s.editor.lvs.headless_status == 0);
   CHECK(s.editor.lvs.names2 != nullptr);
