@@ -93,15 +93,19 @@ TEST_CASE("worker_pool_size implements the pool formula",
   CHECK(n.value() == 4);
 }
 
-TEST_CASE("scaffold deck preparation reports CORE-NOTIMPL-009",
+TEST_CASE("scaffold deck preparation has no stub left",
           "[cap:simulation-netlist-preparation][req:Circuit sources]") {
-  // Task 13.1 (M9 R2) implemented the spice and raw sources
-  // (tests/unit/sim/deck/), M9 R5 (task 13.4) the layout source; the
-  // schematic source waits for task 16.1.
+  // Task 13.1 (M9 R2) implemented the spice and raw sources, M9 R5 the
+  // layout (task 13.4) and schematic (task 16.1) sources
+  // (tests/unit/sim/deck/). Without an editor both answer SIM-DECK-013.
   sim::Testbench testbench;
   testbench.name = "tb";
-  testbench.dut = sim::CircuitSource{sim::CircuitSource::Kind::schematic, "inv.sch", sim::ParasiticMode::none};
-  CHECK(is_not_implemented(sim::prepare(testbench, sim::DeckContext{})));
+  for (const auto kind : {sim::CircuitSource::Kind::layout, sim::CircuitSource::Kind::schematic}) {
+    testbench.dut = sim::CircuitSource{kind, "inv", sim::ParasiticMode::none};
+    const auto deck = sim::prepare(testbench, sim::DeckContext{});
+    REQUIRE_FALSE(deck.ok());
+    CHECK_FALSE(is_not_implemented(deck));
+  }
 }
 
 TEST_CASE("scaffold model descriptor reports CORE-NOTIMPL-009",

@@ -25,6 +25,7 @@
 #include "sim/deck/compose.hpp"
 #include "sim/deck/deck_text.hpp"
 #include "sim/deck/layout_dut.hpp"
+#include "sim/deck/schematic_source.hpp"
 
 namespace hefesto::sim {
 
@@ -333,7 +334,7 @@ diag::Outcome<PreparedDeck> prepare(const Testbench& testbench, const DeckContex
     return prepare_layout(testbench, context);
   }
   if (testbench.dut.kind == Kind::schematic) {
-    return not_implemented("sim::prepare (schematic source)");
+    return prepare_schematic(testbench, context);  // M9 R5 (SCHEMSIM, task 16.1)
   }
   if (context.files == nullptr) {
     return diag::make("SIM-DECK-013", "deck preparation needs a file system");
