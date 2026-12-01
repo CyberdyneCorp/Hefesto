@@ -664,7 +664,7 @@ Recorded by INTEGRATION of round 5 (branch `m9-round5`, merging `m9-round5-maps`
 - MAPS, SIMPROBE and SCHEMSIM added no limits: the schematic name map reuses the Q-SCHEM-41 size in a budget of its own, the resistor-edge read at submit is bounded by the existing 256 MiB prepared-deck cap, and `xschem raw_read` reuses `sim::kMaxRawImportBytes` and `parse_raw`'s result budget.
 
 #### R5-2: layout DUT behaviours no Q-row covers (SIMDECK, proposed)
-- Status: proposed 2026-11-30, implemented under the standing rule; awaiting the user
+- Status: approved 2026-12-01 (user decision with the recommendation: all six as implemented)
 - Resolution as implemented (both `magic-compat` modes unless stated):
   - (a) Case-collision renames (Q-SIM-6) skip a generated name already in use (`N`, `n`, `n__c1` gives `n__c2`); nodes and instances are separate namespaces per subcircuit; an instance rename logs `Renamed instance <old> to <new> (case collision)` (`SIM-DECK-018`).
   - (b) The D-23 (a) mismatch flag `mm_ok=1` goes on `M`/`X` cards whose model matches `sg13_*_nmos|pmos`, whatever the PDK is called, and only in the Monte Carlo modes `mismatch` and `both`.
@@ -675,7 +675,7 @@ Recorded by INTEGRATION of round 5 (branch `m9-round5`, merging `m9-round5-maps`
 - Recommendation: approve all six as implemented.
 
 #### R5-3: 3D feed, probe and op-annotation behaviours no Q-row covers (SIMPROBE, proposed)
-- Status: proposed 2026-11-30, implemented under the standing rule (native choice in both modes: the reference tools have no 3D feed or op overlay); awaiting the user
+- Status: approved 2026-12-01 (user decision with the recommendation: all six as implemented; native choice in both modes, the reference tools have no 3D feed or op overlay)
 - Resolution as implemented:
   - (a) A time outside the plot's scale is an error (`SIM-PROBE-006`), never clamped.
   - (b) Complex plots (`ac`, `noise`) give no overlay or annotation values (`SIM-PROBE-012`).
@@ -686,7 +686,7 @@ Recorded by INTEGRATION of round 5 (branch `m9-round5`, merging `m9-round5-maps`
 - Recommendation: approve all six as implemented.
 
 #### R5-4: schematic simulation behaviours no Q-row covers (SCHEMSIM, proposed)
-- Status: proposed 2026-11-30, implemented under the standing rule with `xschem-compat` ON = OFF (the spec names the queries but not their output, and the clean room cannot confirm xschem's formats until the task 3.9 captures exist); awaiting the user
+- Status: approved 2026-12-01 (user decision with the recommendation: (a), (b), (d) and (e) approved; (c) approved as interim, to be re-checked against the task 3.9 captures and aligned with `xschem-compat` ON if they differ); implemented with `xschem-compat` ON = OFF until those captures exist
 - Resolution as implemented:
   - (a) `xschem simulate [<callback>]` waits for the job (as `schematic simulate -wait`), loads the job's stored result, evaluates the callback at the global level and returns the job id.
   - (b) `xschem raw_read <file> [<type>]` loads the first plot (of analysis `<type>` when given), looking in the netlist folder, then the document folder; it returns empty; any failure raises `SCHEM-SIM-006` and keeps the previous results.
@@ -704,7 +704,7 @@ Recorded by INTEGRATION of round 5 (branch `m9-round5`, merging `m9-round5-maps`
 - Resolution: `sim::prepare` calls `prepare_layout` for a layout source and `prepare_schematic` for a schematic source (both workstreams edited the same hunk); `sim` command deck preparation now passes the session's `magic-compat` setting to the layout DUT (`DeckContext::magic_compat`, which defaulted to ON). The tests that pinned the removed `CORE-NOTIMPL-009` stubs (sim and LVS scaffold tests, the M10 3D field-overlay test, which now expects `SIM-PROBE-007` for a run without a net-name map) were updated.
 
 #### R5-7: fix pass of round 5 (review of PR #155; proposed where no Q-row covers it)
-- Status: proposed 2026-12-01 by the round 5 fix pass (implementation team, on neither LVS team; no netgen or xschem source read); awaiting the user for (a) and (b), notes for the rest
+- Status: (a) and (b) approved 2026-12-01 (user decision with the recommendation; (a) to be re-checked against the task 3.9 captures); proposed by the round 5 fix pass (implementation team, on neither LVS team; no netgen or xschem source read); notes for the rest
 - Resolution as implemented (both `magic-compat` and `xschem-compat` modes):
   - (a) `xschem simulate [<callback>]` loads the job's result from the session's result store root (`<root>/<job>/result.raw`, `sim` when unset). When the result could not be stored (SIM-CMD-015), nothing is loaded before the callback; a stored result that cannot be read raises `SCHEM-SIM-006`, keeps the results loaded before and runs no callback. A run that gives no plot fails the job, so `xschem simulate` raises before the callback (it never runs on old data). Recommendation: approve; re-check with the task 3.9 xschem captures.
   - (b) `ensure_extracted`: a cell whose `.ext` is stale only by its `tech` or `style` line is re-extracted alone; its parents are re-extracted only when their own file is stale (an edited cell's parents are, by Magic's timestamp update). `lvs-command` "Layout netlist from extraction" amended, scenario "One cell written under another technology". Recommendation: approve (a parent's file is written under the current technology and style and stays valid).
