@@ -37,7 +37,7 @@ Missing from every board: nothing. The menu items are `M4-Menu-Bar` entries, the
 | `promptsave gds`: native save dialog, the extension rule of Q-MASK-210 | `gui/prompts.*`: `gds write <chosen file>`, as wrapper.tcl | partial: tested in both modes with a dotted directory (`/work/v1.0/chip.gds` is written as chosen). The root name would lose the extension under magic-compat ON in a dotted directory (Q-MASK-210 ON adds none when any `.` is in the path), so the chosen name is passed (Q-MASK-320 as amended on 2026-11-16; design D16) |
 | `promptload cif`: the `cif_temp` load-and-delete sequence of Magic's wrapper.tcl | `gui/prompts.*` (the `cif` kind): `cellname create cif_temp`, `load cif_temp`, `cif read <root>`, `load` of its first child, `cellname delete cif_temp -noprompt`, Magic's "Cells read from GDS file: …" when there are several | partial: tested ("promptload cif reads through cif_temp and loads its first child") |
 | `promptsave cif`: the `.cif` suffix rule of Q-MASK-320 | `gui/prompts.*`: `cif write <root name>` in both modes | partial: tested in both modes (`chip.cif` chosen writes `chip.cif`, never `chip.cif.cif`) |
-| Scenario "GDS with a single top cell" (m4 task 9.5) | the `gds` prompt kind | partial: the scenario's test passes (`prompts_test.cpp` "GDS with a single top cell") |
+| Scenario "GDS with a single top cell" (m4 task 9.5) | the `gds` prompt kind | done: the scenario's test passes in both magic-compat modes, with no cell loaded and with another top cell already loaded (`prompts_test.cpp` "GDS with a single top cell"); m4 task 9.5 closed |
 
 ## Progress and cancel (Q-MASK-414; M4-Console, M4-Script-Consent long-running state)
 

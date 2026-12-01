@@ -114,24 +114,36 @@ TEST_CASE("the gds, cif and magic prompts pass wrapper.tcl's file types", "[cap:
 }
 
 TEST_CASE("GDS with a single top cell", "[cap:ui-gui-managers][req:File prompts]") {
+  // wrapper.tcl: `gds read <root>`, then `load` of the only top cell that was
+  // not a top cell before the read. The same in both modes: the root name
+  // `/work/chip` finds the picked `chip.gds`.
   const std::string gds = written_gds("chip");
-  Session s;
-  load_mask_tech(s);
-  s.write("/work/chip.gds", gds);
-  REQUIRE(s.run("openwindow").ok());  // a window on (UNNAMED); no cells are loaded
-  ScriptedFilePicker picker;
-  picker.push_answer(std::string{"/work/chip.gds"});
-  const auto r =
-      s.in_command([&](hefesto::cmd::CommandContext& ctx) { return gui::prompt_load(ctx, &picker, "gds"); });
-  INFO(gui::test::all_text(r));
-  REQUIRE(r.ok());
-  REQUIRE(picker.requests().size() == 1);
-  CHECK(picker.requests()[0].mode == FilePickerRequest::Mode::open);
-  // `gds read /work/chip` (the root name), then `load chip`.
-  CHECK(s.run("cellname list window").value.to_string() == "chip");
-  const hefesto::db::CellDef* chip = s.editor.cells.find("chip");
-  REQUIRE(chip != nullptr);
-  CHECK(chip->bbox() == hefesto::db::Rect{0, 0, 4, 2});
+  for (const bool compat : {true, false}) {
+    for (const bool other_loaded : {false, true}) {
+      Session s;
+      s.project.compat.magic_compat = compat;
+      load_mask_tech(s);
+      s.write("/work/chip.gds", gds);
+      if (other_loaded) {
+        draw_cell(s, "other");  // a top cell before the read is not a new one
+      } else {
+        REQUIRE(s.run("openwindow").ok());  // a window on (UNNAMED); no cells are loaded
+      }
+      ScriptedFilePicker picker;
+      picker.push_answer(std::string{"/work/chip.gds"});
+      const auto r =
+          s.in_command([&](hefesto::cmd::CommandContext& ctx) { return gui::prompt_load(ctx, &picker, "gds"); });
+      INFO("magic-compat " << compat << ", other loaded " << other_loaded << ": " << gui::test::all_text(r));
+      REQUIRE(r.ok());
+      REQUIRE(picker.requests().size() == 1);
+      CHECK(picker.requests()[0].mode == FilePickerRequest::Mode::open);
+      CHECK(gui::test::all_text(r).find("Top-level cells read from GDS file") == std::string::npos);
+      CHECK(s.run("cellname list window").value.to_string() == "chip");
+      const hefesto::db::CellDef* chip = s.editor.cells.find("chip");
+      REQUIRE(chip != nullptr);
+      CHECK(chip->bbox() == hefesto::db::Rect{0, 0, 4, 2});
+    }
+  }
 }
 
 TEST_CASE("promptload gds of a file the root name does not find: ON as Magic, OFF the picked path",
