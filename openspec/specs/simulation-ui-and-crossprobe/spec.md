@@ -207,7 +207,7 @@ For a job of a layout DUT, Hefesto SHALL provide capability `hefesto-3d-visualiz
 
 A segment with unknown `w` or `t` SHALL report `I` only. Values SHALL come directly from the stored vectors and the deck's resistor values, and SHALL NOT be re-simulated. Scrubbing a time cursor in the viewer SHALL update the 3D overlay to that time. The value is interpolated linearly between samples.
 
-The datasets SHALL be read from a completed job only (`SIM-PROBE-005` otherwise). A job without a net-name map (a raw, imported or SPICE-source deck) has no datasets (`SIM-PROBE-007`). A time outside the plot scale SHALL be refused with `SIM-PROBE-006`, never clamped to the first or last sample; an `op` result ignores the time. Complex plots (`ac`, `noise`) have no datasets (`SIM-PROBE-012`). The resistors are the `R` cards of the DUT subcircuit in the job's deck whose two nodes are entries of the net-name map; a resistor-edge value names its two nodes by their `extresist` network names (a net entry by its layout name), and the edge's net by the first node's layout name. (Proposed with these values in M9 R5; see the SIMPROBE as-landed notes of change m9-lvs-simulation.)
+The datasets SHALL be read from a completed job only (`SIM-PROBE-005` otherwise). A job without a net-name map (a raw, imported or SPICE-source deck) has no datasets (`SIM-PROBE-007`). A time outside the plot scale SHALL be refused with `SIM-PROBE-006`, never clamped to the first or last sample; an `op` result ignores the time. Complex plots (`ac`, `noise`) have no datasets (`SIM-PROBE-012`). The DUT cell of a job is the cell of the deck it runs (a run-set point's deck is its run set's), whatever the testbench names later (fix pass of M9 R5). The resistors are the `R` cards of the DUT subcircuit in the job's deck whose two nodes are entries of the net-name map for nodes of the DUT subcircuit itself (never the entry of a node of the same name inside an instance below it; fix pass of M9 R5); a resistor-edge value names its two nodes by their `extresist` network names (a net entry by its layout name), and the edge's net by the first node's layout name. (Proposed with these values in M9 R5; see the SIMPROBE as-landed notes of change m9-lvs-simulation.)
 
 Compatibility: native
 
@@ -232,6 +232,16 @@ Compatibility: native
 - **GIVEN** an `extresist` resistor of 100 Ω whose deck card gives no width, between nodes at 2.0 V and 1.0 V
 - **WHEN** the overlay dataset is computed
 - **THEN** it SHALL report I = 10 mA and no Jw or J
+
+#### Scenario: Node name repeated in an instance
+- **GIVEN** a DUT whose subcircuit has an `R` card `R1 A mid 10`, with node `mid` both in the DUT and inside its instance `xinv_0`
+- **WHEN** the overlay dataset is computed
+- **THEN** the edge SHALL use the voltage of the DUT's `mid` (`xdut.mid`), never `xdut.xinv_0.mid`; and when only the instance has a `mid`, the edge SHALL be left out
+
+#### Scenario: Re-run point after the DUT changed
+- **GIVEN** a run set of a testbench with layout DUT `inv`, after which the testbench's DUT was changed to `buf`
+- **WHEN** one of its points is run again
+- **THEN** the job SHALL be a job of `inv`, the cell of the run set's deck
 
 ### Requirement: Viewer state persistence
 The viewer configuration of a testbench SHALL be stored in the project, in `simulations/<testbench>/views.json`, and restored when the testbench is reopened. The configuration covers panels, traces (by job id, plot name and vector name), display modes, axis modes and cursor positions. A trace whose job or vector no longer exists SHALL be restored as a placeholder labeled `missing: <vector> [<job>]`.

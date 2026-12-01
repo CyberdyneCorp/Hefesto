@@ -91,10 +91,12 @@ std::string plot_name(const std::vector<sim::Vector>& vectors) {
 }
 
 // Stores the job's log, deck and vectors as `sim run -wait` does; a failed
-// write is reported as a warning.
-void store_job(cmd::CommandContext& ctx, sim::Session& session, const sim::JobId& id, const sim::PreparedDeck& deck) {
+// write is reported as a warning. Returns the result file written, or an
+// empty path (no vectors, or the write failed).
+platform::Path store_job(cmd::CommandContext& ctx, sim::Session& session, const sim::JobId& id,
+                         const sim::PreparedDeck& deck) {
   const sim::JobRecord* record = session.jobs.record(id);
-  if (record == nullptr) return;
+  if (record == nullptr) return {};
   sim::ResultStore& store = session.results;
   if (store.files == nullptr) store.files = &ctx.services().files;
   if (store.root.empty()) store.root = kResultRoot;
@@ -106,9 +108,13 @@ void store_job(cmd::CommandContext& ctx, sim::Session& session, const sim::JobId
   for (const std::string& line : deck.lines) text += line + "\n";
   bool ok = store.files->write_atomic(folder / "log.txt", log).ok();
   ok = store.files->write_atomic(folder / "deck.spice", text).ok() && ok;
-  if (!record->vectors.empty()) ok = store.write_raw(id, sim::Plot{plot_name(record->vectors), record->vectors}).ok() && ok;
-  if (!ok) ctx.emit(diag::make("SIM-CMD-015", "sim: the results of job " + id + " could not be stored in " +
-                                                  folder.generic_string()));
+  bool raw = false;
+  if (!record->vectors.empty()) raw = store.write_raw(id, sim::Plot{plot_name(record->vectors), record->vectors}).ok();
+  if (!ok || (!record->vectors.empty() && !raw)) {
+    ctx.emit(diag::make("SIM-CMD-015", "sim: the results of job " + id + " could not be stored in " +
+                                           folder.generic_string()));
+  }
+  return raw ? stored_result_path(session, id) : platform::Path{};
 }
 
 diag::Diagnostic job_failure(const sim::JobRecord& record) {
@@ -157,8 +163,9 @@ sim::JobManager& session_jobs(cmd::CommandContext& ctx, sim::Session& session) {
   return session.jobs;
 }
 
-platform::Path stored_result_path(const sim::JobId& id) {
-  return kResultRoot / id / "result.raw";
+platform::Path stored_result_path(const sim::Session& session, const sim::JobId& id) {
+  const platform::Path& root = session.results.root.empty() ? kResultRoot : session.results.root;
+  return root / id / "result.raw";
 }
 
 diag::Outcome<sim::JobId> simulate(cmd::CommandContext& ctx, const Document& testbench, const Deck& deck,
@@ -187,7 +194,7 @@ diag::Outcome<sim::JobId> simulate(cmd::CommandContext& ctx, const Document& tes
   (void)jobs.poll();
   if (!request.wait) return id;
   wait_for(jobs, id.value());
-  store_job(ctx, session, id.value(), kept);
+  editor->schem.last_simulation_result = store_job(ctx, session, id.value(), kept);
   const sim::JobRecord* record = jobs.record(id.value());
   if (record != nullptr && record->job.state != sim::JobState::completed) return job_failure(*record);
   return id;

@@ -230,3 +230,28 @@ TEST_CASE("lvs netlists a .sch side in memory in LVS mode", "[cap:lvs-command][r
   CHECK(s.editor.lvs.names2 != nullptr);
   CHECK(s.editor.lvs.names1 == nullptr);
 }
+
+// Fix pass (review of PR #155): with the session's environment
+// (schem::session_environment, as `lvs` passes it), a `.sch` side is the
+// netlist `schematic netlist -lvs` gives: `tcleval` values are evaluated in
+// the sandboxed interpreter; the bare environment writes `?`.
+TEST_CASE("an LVS .sch side netlists tcleval values in the session's environment",
+          "[cap:lvs-command][req:Layout netlist from extraction]") {
+  Session s;
+  s.file("r.sym",
+         "v {xschem version=3.4.8RC file_version=1.3}\nG {}\n"
+         "K {type=resistor\nformat=\"@name @pinlist @value\"\ntemplate=\"name=R1 value=1k\"}\nV {}\nS {}\nE {}\n"
+         "B 5 -2.5 -32.5 2.5 -27.5 {name=P dir=inout}\nB 5 -2.5 27.5 2.5 32.5 {name=M dir=inout}\n");
+  s.file("rt.sch", "v {xschem version=3.4.8RC file_version=1.3}\nG {}\nK {}\nV {}\nS {}\nE {}\n"
+                   "C {r.sym} 0 0 0 0 {name=R1 value=\"tcleval(A=[ev7 \\{ 2e-6 * 5e-6 \\} ])\"}\n");
+  s.editor.schem.search_path = hefesto::schem::SearchPath{std::vector<platform::Path>{platform::Path{"/w"}}};
+  const auto bare = lvs::schematic_circuit(s.editor, s.files(), "/w/rt.sch", s.project.compat);
+  REQUIRE(bare.ok());
+  CHECK(bare.value().source.bytes->find("R1 ") != std::string::npos);
+  CHECK(bare.value().source.bytes->find("A=1e-11") == std::string::npos);
+  const auto session = lvs::schematic_circuit(s.editor, s.files(), "/w/rt.sch", s.project.compat,
+                                              hefesto::schem::session_environment(s.context(), s.editor.schem));
+  REQUIRE(session.ok());
+  INFO(*session.value().source.bytes);
+  CHECK(session.value().source.bytes->find(" A=1e-11") != std::string::npos);
+}

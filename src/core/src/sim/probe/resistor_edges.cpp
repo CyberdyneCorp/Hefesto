@@ -97,8 +97,8 @@ std::optional<std::string> dut_subcircuit(std::span<const std::string> deck) {
 }
 
 std::optional<ResistorEdge> edge_of(const std::vector<std::string>& words, const NetNameMap& names) {
-  if (words.size() < 4 || names.find_spice_name(words[1]) == nullptr ||
-      names.find_spice_name(words[2]) == nullptr) {
+  if (words.size() < 4 || names.find_dut_node(words[1]) == nullptr ||
+      names.find_dut_node(words[2]) == nullptr) {
     return std::nullopt;
   }
   ResistorEdge edge{words[0], words[1], words[2]};

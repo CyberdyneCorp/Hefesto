@@ -142,8 +142,32 @@ diag::Outcome<Circuit> layout_circuit(editor::EditorState& editor, platform::Fil
   return circuit;
 }
 
+namespace {
+
+// The LVS-mode netlist of `document` (in `folder`), in the session's
+// environment when `scope` is set.
+schem::NetlistResult lvs_netlist(editor::EditorState& editor, platform::FileSystem& files,
+                                 const schem::Document& document, const platform::Path& folder,
+                                 const compat::CompatSettings& compat, const schem::EnvironmentScope& scope) {
+  schem::SymbolCache symbols;
+  schem::NetlistOptions options;
+  options.lvs_netlist = true;
+  if (!scope) {
+    const schem::NetlistEnvironment environment{symbols, editor.schem.search_path, files, nullptr, {}, 4};
+    return schem::netlist(environment, document, options, compat);
+  }
+  schem::NetlistResult result;
+  scope(symbols, folder, [&](const schem::NetlistEnvironment& environment) {
+    result = schem::netlist(environment, document, options, compat);
+  });
+  return result;
+}
+
+}  // namespace
+
 diag::Outcome<Circuit> schematic_circuit(editor::EditorState& editor, platform::FileSystem& files,
-                                         const platform::Path& path, const compat::CompatSettings& compat) {
+                                         const platform::Path& path, const compat::CompatSettings& compat,
+                                         const schem::EnvironmentScope& environment) {
   schem::ReadOptions read;
   read.xschem_compat = compat.xschem_compat;
   auto document = schem::load_document(files, path, read);
@@ -151,11 +175,7 @@ diag::Outcome<Circuit> schematic_circuit(editor::EditorState& editor, platform::
     return diag::make(cmd_codes::kNetlist,
                       "Cannot read schematic " + path.generic_string() + ": " + document.error().text);
   }
-  schem::SymbolCache symbols;
-  const schem::NetlistEnvironment environment{symbols, editor.schem.search_path, files, nullptr, {}, 4};
-  schem::NetlistOptions options;
-  options.lvs_netlist = true;
-  schem::NetlistResult result = schem::netlist(environment, document.value(), options, compat);
+  schem::NetlistResult result = lvs_netlist(editor, files, document.value(), path.parent_path(), compat, environment);
   if (result.failed && !result.driver_check_only) {
     const std::string why = result.diagnostics.empty() ? std::string{"netlisting failed"} : result.diagnostics.front().text;
     return diag::make(cmd_codes::kNetlist, "Cannot netlist schematic " + path.generic_string() + ": " + why);

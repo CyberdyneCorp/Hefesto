@@ -292,6 +292,13 @@ std::vector<std::string> without_end(std::vector<std::string> lines) {
   return lines;
 }
 
+/// The node words of one subcircuit holding a `.` (rnode candidates), each
+/// once, by the part before their last `.` (the parent net).
+struct Dotted {
+  std::set<std::string> seen;
+  std::map<std::string, std::vector<std::string>> by_parent;
+};
+
 /// What the map needs from the DUT text before the renames.
 struct Structure {
   std::string subckt;                                                       // the DUT subcircuit, as written
@@ -299,16 +306,24 @@ struct Structure {
   std::map<std::string, std::vector<std::pair<std::string, std::string>>> calls;  // scope -> (instance, callee)
   std::map<std::string, std::set<std::string>> section_ports;              // scope -> its ports
   std::set<std::string> globals;                                            // lower-case `.global` names
-  std::map<std::string, std::vector<std::string>> dotted;                   // scope -> node words holding a `.`
+  std::map<std::string, Dotted> dotted;                                     // scope -> its dotted node words
 };
 
+/// Fix pass (review of PR #155): the dotted words are indexed by parent net
+/// as they are read, so collecting them and finding a net's are logarithmic
+/// (a linear search per word made a resistance-extracted DUT quadratic in
+/// its rnodes).
 void note_dotted(Structure& s, const Card& card) {
   const auto [begin, end] = node_range(card.words);
-  std::vector<std::string>& dotted = s.dotted[card.scope];
   for (std::size_t i = begin; i < end; ++i) {
-    if (card.words[i].find('.') != std::string::npos &&
-        std::find(dotted.begin(), dotted.end(), card.words[i]) == dotted.end()) {
-      dotted.push_back(card.words[i]);
+    const std::string& word = card.words[i];
+    const std::size_t dot = word.rfind('.');
+    if (dot == std::string::npos) {
+      continue;
+    }
+    Dotted& dotted = s.dotted[card.scope];
+    if (dotted.seen.insert(word).second) {
+      dotted.by_parent[word.substr(0, dot)].push_back(word);
     }
   }
 }
@@ -517,8 +532,12 @@ class MapBuilder {
     if (dotted == s_.dotted.end()) {
       return;
     }
-    for (const std::string& word : dotted->second) {
-      if (word.substr(0, word.rfind('.')) != net.name || map_names_.contains(word)) {
+    const auto words = dotted->second.by_parent.find(net.name);
+    if (words == dotted->second.by_parent.end()) {
+      return;
+    }
+    for (const std::string& word : words->second) {
+      if (map_names_.contains(word)) {
         continue;
       }
       const std::string spice_name = name_in(visit.scope, word, false);

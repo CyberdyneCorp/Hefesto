@@ -55,7 +55,7 @@ The SPICE netlister SHALL then run with these settings. They override the user's
 - `short resistor`
 - the parasitic settings of Requirement "Parasitic modes"
 
-The DUT text SHALL be exactly what the netlister produces with these settings, as specified by the `netlist-spice-*` capabilities, with two changes made inside the deck only: a top-level `.end` card of the netlister's output is left out (the deck ends with its own), and the renames of Requirement "Case-collision handling" and the flag of Requirement "sg13g2 mismatch flag on extracted devices" are applied. The DUT subcircuit is the `.subckt` named like the cell (case-insensitively); a netlist without it SHALL stop preparation with `subcircuit <cell> is not defined in the netlist of layout <cell>`. A layout source needs the editor session and its file system; without them preparation SHALL fail with `a layout source needs the editor and a file system`. Extraction never runs `extract all` (Q-LVS-32).
+The DUT text SHALL be exactly what the netlister produces with these settings, as specified by the `netlist-spice-*` capabilities, with two changes made inside the deck only: a top-level `.end` card of the netlister's output is left out (the deck ends with its own), and the renames of Requirement "Case-collision handling" and the flag of Requirement "sg13g2 mismatch flag on extracted devices" are applied. The DUT subcircuit is the `.subckt` named like the cell (case-insensitively); a netlist without it SHALL stop preparation with `subcircuit <cell> is not defined in the netlist of layout <cell>`. A layout source needs the editor session and its file system; without them preparation SHALL fail with `a layout source needs the editor and a file system`. Extraction never runs `extract all` (Q-LVS-32). It runs as the `extract` command would (fix pass of M9 R5): unread subcells of the DUT are read first, modified cells are stamped with the session clock, and `$NAME` substrate names resolve through the project's Tcl variables.
 
 Compatibility: native
 
@@ -70,6 +70,11 @@ Compatibility: native
 - **GIVEN** `inv.ext` older than the last edit to `inv`
 - **WHEN** a simulation with source `layout inv` starts
 - **THEN** `inv` SHALL be re-extracted before netlisting, and the DUT SHALL reflect the edit
+
+#### Scenario: Unread subcell of the DUT
+- **GIVEN** cell `top`, loaded, which uses cell `leaf`, not yet read from its file
+- **WHEN** a simulation with source `layout top` starts
+- **THEN** `leaf` SHALL be read and extracted with `top`, and `leaf.ext` SHALL exist
 
 #### Scenario: User settings preserved
 - **GIVEN** the user had set `ext2spice format hspice`
@@ -87,7 +92,7 @@ A layout DUT SHALL be netlisted in one of three parasitic modes:
 
 In mode `rc`, if a cell with resistance extraction enabled has no `.res.ext` file, or that file is older than its `.ext`, Hefesto SHALL run the resistance extraction of capability `extresist-command` with the testbench's `extresist` options (default: the tech file defaults) before netlisting.
 
-As implemented (M9 R5): a cell of the DUT's tree counts as needing resistance extraction when its `.ext` file is found (in the netlister's search path, the `extract path`, the cell's directory or the current directory) and no `.res.ext` file is found there, or an older one. Resistance extraction then runs once on the DUT cell (not on the box cell), which processes its subcells with ports as `extresist` does, with the default `extresist` options for that run only (the testbench has no `extresist` options yet); the session's `extresist` options are not changed. A failed run stops preparation (`SIM-DECK-021` when the run gives no message of its own).
+As implemented (M9 R5): a cell of the DUT's tree that resistance extraction writes a `.res.ext` file for (with the default options: the DUT cell and each subcell with ports; fix pass of M9 R5, so a cell it never writes one for does not make every preparation run it again) counts as needing resistance extraction when its `.ext` file is found (in the netlister's search path, the `extract path`, the cell's directory or the current directory) and no `.res.ext` file is found there, or an older one. Resistance extraction then runs once on the DUT cell (not on the box cell), which processes its subcells with ports as `extresist` does, with the default `extresist` options for that run only (the testbench has no `extresist` options yet); the session's `extresist` options are not changed. A failed run stops preparation (`SIM-DECK-021` when the run gives no message of its own).
 
 Compatibility: native
 
@@ -97,6 +102,11 @@ Compatibility: native
 - **GIVEN** a `.res.ext` overlay line `resist "a.t0" "a.n0" 2000` with resistScale 1
 - **WHEN** a DUT is netlisted in mode `rc`
 - **THEN** the DUT text SHALL contain `R0 a.t0 a.n0 2.0005`
+
+#### Scenario: Subcell without ports in mode rc
+- **GIVEN** a DUT `top` with ports that uses a subcell `leaf` with no ports, after one preparation in mode `rc`
+- **WHEN** the deck is prepared again with no edit
+- **THEN** resistance extraction SHALL NOT run again (`leaf` never gets a `.res.ext` file, and `top.res.ext` is current)
 
 #### Scenario: Mode none has no capacitors
 - **WHEN** a DUT is netlisted in mode `none`

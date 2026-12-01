@@ -206,3 +206,36 @@ TEST_CASE("Resistor edges come from the DUT subcircuit of the deck", kTags) {
             .empty());
   CHECK(sim::read_resistor_edges(deck, sim::NetNameMap{}).empty());
 }
+
+// Fix pass (review of PR #155): resistor edges are DUT-level cards, so their
+// node words are names of the DUT subcircuit itself. A spice name repeats in
+// every instance below it (`mid` in the DUT and in `xinv_0`); the lookup must
+// take the DUT's entry, whatever the map's order, and drop a node only an
+// instance has (it took the instance's node and read the wrong voltage).
+TEST_CASE("Resistor-edge nodes are the DUT's own, not an instance's", kTags) {
+  sim::NetNameEntry inner = net("xinv_0/mid", "mid");
+  inner.sim_name = "xdut.xinv_0.mid";
+  sim::NetNameEntry port = net("A", "A");
+  port.sim_name = "in";  // a DUT port: its testbench node
+  // The instance's entry comes first in the map (equal spice names keep
+  // their insertion order).
+  const sim::Job both = job({inner, net("mid", "mid"), port},
+                            {vec("xdut.xinv_0.mid", {0.2}), vec("xdut.mid", {0.5}), vec("in", {1.5})},
+                            {resistor("A", "mid", 10.0)});
+  const auto currents = sim::OverlayFeed{}.currents(both, 0.0);
+  REQUIRE(currents.ok());
+  REQUIRE(currents.value().size() == 1);
+  CHECK(currents.value().front().amps == Approx(0.1));  // (1.5 - 0.5) / 10
+  CHECK(currents.value().front().node2 == "mid");
+
+  // `mid` only inside an instance: no DUT node, so the edge is dropped.
+  const sim::Job inner_only =
+      job({inner, port}, {vec("xdut.xinv_0.mid", {0.2}), vec("in", {1.5})}, {resistor("A", "mid", 10.0)});
+  const auto none = sim::OverlayFeed{}.currents(inner_only, 0.0);
+  REQUIRE(none.ok());
+  CHECK(none.value().empty());
+  const std::vector<std::string> deck{".subckt top A", "R1 A mid 10", "Xi A xinv_0 inv", ".ends top",
+                                      "Xdut in top",   ".end"};
+  CHECK(sim::read_resistor_edges(deck, sim::NetNameMap{{inner, port}}).empty());
+  CHECK(sim::read_resistor_edges(deck, sim::NetNameMap{{inner, net("mid", "mid"), port}}).size() == 1);
+}

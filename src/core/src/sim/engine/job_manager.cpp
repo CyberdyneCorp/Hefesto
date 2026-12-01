@@ -143,21 +143,6 @@ struct JobManager::Impl {
   std::uint64_t engines = 0;
   std::size_t active = 0;  // jobs in loading, running or paused
   std::size_t peak = 0;
-  std::map<std::string, std::string, std::less<>> run_set_duts;  // M9 R5: run set id -> DUT
-
-  /// M9 R5: the Job::dut of a submission: its own, else its run set's.
-  [[nodiscard]] std::string dut_of(const JobOptions& opts) const {
-    if (!opts.dut.empty() || !opts.run_set_point) {
-      return opts.dut;
-    }
-    const std::string& point = *opts.run_set_point;
-    const std::size_t p = point.rfind("-p");
-    if (p == std::string::npos) {
-      return {};
-    }
-    const auto it = run_set_duts.find(std::string_view{point}.substr(0, p));
-    return it == run_set_duts.end() ? std::string{} : it->second;
-  }
 
   explicit Impl(JobManagerOptions opts) : options(std::move(opts)) {
     auto size = worker_pool_size(options.pool);
@@ -802,7 +787,9 @@ diag::Outcome<JobId> JobManager::submit(PreparedDeck deck, JobOptions options) {
   rec.job.id = id.value();
   rec.job.state = JobState::queued;
   rec.job.names = std::make_shared<const NetNameMap>(std::move(deck.names));
-  rec.job.dut = impl_->dut_of(options);  // M9 R5
+  // M9 R5: the deck's own DUT (a run-set point's deck is a copy of its run
+  // set's), unless the caller names one.
+  rec.job.dut = !options.dut.empty() ? options.dut : deck.dut;
   if (!rec.job.names->empty()) {
     rec.job.resistors = std::make_shared<const std::vector<ResistorEdge>>(read_resistor_edges(deck.lines, *rec.job.names));
   }
@@ -924,14 +911,6 @@ diag::Status JobManager::reset_engines() {
     slot.engine.reset();
   }
   return diag::Done{};
-}
-
-void JobManager::set_run_set_dut(const std::string& run_set_id, std::string dut) {
-  if (dut.empty()) {
-    impl_->run_set_duts.erase(run_set_id);
-  } else {
-    impl_->run_set_duts.insert_or_assign(run_set_id, std::move(dut));
-  }
 }
 
 std::vector<JobId> JobManager::ids() const {

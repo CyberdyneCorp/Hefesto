@@ -285,8 +285,17 @@ class Xschem {
     cmd::CommandResult job = schematic({"simulate", "-wait"});
     if (!job.ok()) return job;
     const std::string id = job.value.to_string();
-    auto loaded = read_raw_results(session_files(session_), stored_result_path(id), "");
-    if (loaded.ok()) state_.raw = std::move(loaded).value();
+    // Fix pass (review of PR #155): the job's stored result, where the
+    // store wrote it; when it could not be stored nothing is loaded; a
+    // result that cannot be read raises SCHEM-SIM-006 before the callback,
+    // and the results loaded before are kept.
+    if (session_.last_simulation_result.empty()) {
+      state_.raw.reset();
+    } else {
+      auto loaded = read_raw_results(session_files(session_), session_.last_simulation_result, "");
+      if (!loaded.ok()) return fail(loaded.error());
+      state_.raw = std::move(loaded).value();
+    }
     if (args.size() == 1 && !args[0].empty()) {
       cmd::CommandResult callback = interp_.evaluate(args[0]);
       if (!callback.ok()) {

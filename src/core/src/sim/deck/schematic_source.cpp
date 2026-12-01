@@ -36,11 +36,22 @@ const schem::Document* open_document(const schem::Session& session, const platfo
   return nullptr;
 }
 
-diag::Outcome<schem::Deck> build(schem::Session& session, platform::FileSystem& files, const schem::Document& top) {
+// The deck of `top` (in `folder`), in the session's netlist environment when
+// the context has one (Tcl bridge, PDK root, Interrupt: the deck `schematic
+// deck` gives; fix pass, review of PR #155), else a bare one.
+diag::Outcome<schem::Deck> build(schem::Session& session, const DeckContext& context, const schem::Document& top,
+                                 const platform::Path& folder) {
   const compat::CompatSettings compat = session.compat != nullptr ? *session.compat : compat::CompatSettings{};
   schem::SymbolCache symbols;  // the session's cache is left untouched
-  const schem::NetlistEnvironment environment{symbols, session.search_path, files, nullptr, {}, 4};
-  return schem::build_deck(environment, top, schem::DeckOptions{}, compat);
+  if (!context.schematic_environment) {
+    const schem::NetlistEnvironment environment{symbols, session.search_path, *context.files, nullptr, {}, 4};
+    return schem::build_deck(environment, top, schem::DeckOptions{}, compat);
+  }
+  std::optional<diag::Outcome<schem::Deck>> deck;
+  context.schematic_environment(symbols, folder, [&](const schem::NetlistEnvironment& environment) {
+    deck.emplace(schem::build_deck(environment, top, schem::DeckOptions{}, compat));
+  });
+  return std::move(*deck);
 }
 
 }  // namespace
@@ -97,7 +108,7 @@ diag::Outcome<PreparedDeck> prepare_schematic(const Testbench& testbench, const 
     loaded = std::move(read).value();
     top = &*loaded;
   }
-  auto deck = build(session, *context.files, *top);
+  auto deck = build(session, context, *top, file.parent_path());
   if (!deck.ok()) return deck.error();
   DeckContext raw_context = context;
   raw_context.base_dir = file.parent_path().generic_string();

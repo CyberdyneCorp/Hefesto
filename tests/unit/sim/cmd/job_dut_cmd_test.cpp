@@ -3,10 +3,8 @@
 //
 // The `sim` command's job submissions set Job::dut (M9 R5, SIMPROBE; the
 // open item of M10 3D round 8): the layout cell of a layout source, nothing
-// for the other sources, on single jobs and on run-set points. Layout
-// sources cannot be prepared before task 13.4, so the layout case runs a
-// point re-run against a testbench whose source was switched to a layout
-// cell after its run set's deck was prepared.
+// for the other sources, on single jobs and on run-set points (the deck's
+// DUT; the layout cases are in tests/unit/sim/deck/layout_command_test.cpp).
 //
 // Owner: SIMPROBE.
 
@@ -41,7 +39,11 @@ TEST_CASE("A netlist-source job has no DUT cell and keeps its vectors", kTags) {
   CHECK(sim::OverlayFeed{}.voltages(rec->job, 0.0).error().code == "SIM-PROBE-007");
 }
 
-TEST_CASE("Run-set points carry the layout DUT of their testbench", kTags) {
+// Fix pass (review of PR #155): a re-run point runs the run set's prepared
+// deck, so it is tagged with that deck's DUT, not with the DUT the
+// testbench names now (the layout case is in
+// tests/unit/sim/deck/layout_command_test.cpp).
+TEST_CASE("A re-run point keeps the DUT of its run set's deck", kTags) {
   Console c;
   c.inverter_testbench();
   c.ok({"extra", "add", "*", "fail-timestep"});
@@ -53,11 +55,11 @@ TEST_CASE("Run-set points carry the layout DUT of their testbench", kTags) {
   REQUIRE(c.editor.sim.jobs.record(first) != nullptr);
   CHECK(c.editor.sim.jobs.record(first)->job.dut.empty());  // a netlist source
 
-  // The testbench now simulates layout cell `inv`; a re-run point is a job
-  // of that cell (it reuses the run set's prepared deck).
+  // The testbench now names layout cell `inv`; the re-run point still runs
+  // the netlist deck, so it has no DUT cell.
   REQUIRE(c.editor.sim.testbenches.size() == 1);
   c.editor.sim.testbenches.front().dut = sim::CircuitSource{sim::CircuitSource::Kind::layout, "inv"};
   const std::string rerun = c.ok({"runset", "rerun", set, "0"});
   REQUIRE(c.editor.sim.jobs.record(rerun) != nullptr);
-  CHECK(c.editor.sim.jobs.record(rerun)->job.dut == "inv");
+  CHECK(c.editor.sim.jobs.record(rerun)->job.dut.empty());
 }

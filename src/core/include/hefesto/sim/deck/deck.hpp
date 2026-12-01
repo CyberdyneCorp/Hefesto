@@ -59,6 +59,7 @@
 
 #include "hefesto/diag/diagnostic.hpp"
 #include "hefesto/diag/outcome.hpp"
+#include "hefesto/schem/cmd/session_environment.hpp"
 #include "hefesto/sim/probe/net_name_map.hpp"
 
 namespace hefesto::editor {
@@ -67,6 +68,10 @@ struct EditorState;
 
 namespace hefesto::platform {
 class FileSystem;
+}
+
+namespace hefesto::extract {
+struct RunRequest;
 }
 
 namespace hefesto::sim {
@@ -193,6 +198,17 @@ struct DeckContext {
   // Added in M9 R5 (task 13.4): the session's magic-compat setting, passed
   // to extraction, `extresist` and the node naming of a layout DUT.
   bool magic_compat = true;
+  // Added in the M9 R5 fix pass (review of PR #155):
+  /// The base request of a layout DUT's extraction, as the `extract` command
+  /// builds it: the subtree loader (unread subcells are read), the session
+  /// clock and the `$NAME` variable lookup. Its mode, root, sink and file
+  /// system are replaced. nullptr: nothing is read, the system clock, no
+  /// variables.
+  std::shared_ptr<const extract::RunRequest> extraction;
+  /// The session's schematic netlist environment (Tcl bridge, PDK root,
+  /// Interrupt) a `schematic <file>` source netlists in, as `schematic deck`
+  /// does; empty: a bare environment.
+  schem::EnvironmentScope schematic_environment;
 };
 
 struct PreparedDeck {

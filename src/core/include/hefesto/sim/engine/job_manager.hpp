@@ -80,7 +80,8 @@
 //
 // Added in M9 R5 (SIMPROBE; additive): JobOptions::dut becomes Job::dut
 // (the M10 3D current-density overlay binds only runs of the rendered
-// cell), set_run_set_dut gives run-set points theirs, submit reads the
+// cell; when JobOptions::dut is empty, the deck's PreparedDeck::dut, which a
+// run-set point's deck copies from its run set's), submit reads the
 // deck's resistor edges into Job::resistors (sim::read_resistor_edges) and
 // a completed job keeps a shared copy of its vectors in Job::vectors.
 //
@@ -115,8 +116,9 @@ struct JobOptions {
   /// Added in M9 R2: the seed the engine gets before the deck (`setseed`).
   std::uint32_t seed = 1;
   /// Added in M9 R5 (SIMPROBE): the DUT cell of a layout source (Job::dut;
-  /// layout_dut()); empty for the other sources. Empty on a run-set point
-  /// takes the run set's (JobManager::set_run_set_dut).
+  /// layout_dut()); empty for the other sources. Empty: the submitted
+  /// deck's PreparedDeck::dut (fix pass, review of PR #155: a run-set point
+  /// takes the DUT of the deck it runs, never the testbench's current one).
   std::string dut = {};
 };
 
@@ -267,11 +269,6 @@ class JobManager {
   [[nodiscard]] diag::Status reset_engines();
   /// Added in M9 R4: every job id, in submission order.
   [[nodiscard]] std::vector<JobId> ids() const;
-  /// Added in M9 R5 (SIMPROBE): the DUT of the run set `run_set_id`'s points
-  /// (`<run set id>-p<index>`): a point submitted with an empty
-  /// JobOptions::dut gets it, so the run-set library (which builds its own
-  /// JobOptions) needs no DUT. An empty `dut` forgets the run set's.
-  void set_run_set_dut(const std::string& run_set_id, std::string dut);
 
  private:
   struct Impl;

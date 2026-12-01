@@ -14,6 +14,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
+#include <chrono>
 #include <limits>
 #include <map>
 #include <memory>
@@ -310,6 +311,37 @@ TEST_CASE("Mode rc maps each rnode to its parent net's layout name",
   const auto c = deck::prepare_layout(layout_tb("top", sim::ParasiticMode::c), context(), f.backend());
   REQUIRE(c.ok());
   CHECK(c.value().names.entries().size() == 2);
+}
+
+// Fix pass (review of PR #155): collecting the `<net>.<suffix>` nodes and
+// finding a net's were quadratic (a linear search per node word, and a
+// scan of every dotted word per net), so preparing a resistance-extracted
+// DUT with many rnodes took minutes (4000 nets of 20 rnodes: 94 s in a
+// debug build, 2.8 s after the fix). Half of that must take seconds.
+TEST_CASE("Mode rc maps many rnodes without a quadratic search",
+          "[cap:simulation-netlist-preparation][req:Net name map]") {
+  constexpr int kNets = 2000;
+  constexpr int kPerNet = 20;
+  Fake f;
+  std::string text = ".subckt top\n";
+  for (int n = 0; n < kNets; ++n) {
+    const std::string net = "n" + std::to_string(n);
+    f.net("top", net, n, 0);
+    for (int k = 0; k < kPerNet; ++k) {
+      text += "R" + std::to_string(n) + "_" + std::to_string(k) + " " + net + "." + std::to_string(k) + " " + net +
+              "." + std::to_string(k + 1) + " 1\n";
+    }
+  }
+  f.text = text + ".ends\n";
+  const auto start = std::chrono::steady_clock::now();
+  const auto rc = deck::prepare_layout(layout_tb("top", sim::ParasiticMode::rc), context(), f.backend());
+  const auto elapsed = std::chrono::steady_clock::now() - start;
+  REQUIRE(rc.ok());
+  CHECK(rc.value().names.entries().size() == static_cast<std::size_t>(kNets * (kPerNet + 2)));
+  const sim::NetNameEntry* last = by_spice(rc.value(), "n1999.20");
+  REQUIRE(last != nullptr);
+  CHECK(last->layout_name == "n1999");
+  CHECK(elapsed < std::chrono::seconds(10));
 }
 
 TEST_CASE("Mismatch on an extracted sg13g2 pair",

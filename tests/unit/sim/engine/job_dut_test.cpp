@@ -2,7 +2,7 @@
 // Copyright 2026 The Hefesto Authors
 //
 // What sim::JobManager records on a job for the probes and the 3D feed
-// (M9 R5, SIMPROBE): Job::dut from JobOptions::dut or the run set's DUT (the
+// (M9 R5, SIMPROBE): Job::dut from JobOptions::dut or the deck's DUT (the
 // open item of M10 3D round 8: the current-density overlay binds only runs
 // of the rendered cell), Job::resistors from the deck, and the shared copy
 // of a completed job's vectors.
@@ -102,28 +102,26 @@ TEST_CASE("A layout-source job carries its DUT cell; other sources none", kTags)
   }
 }
 
-TEST_CASE("Run-set points carry their run set's DUT", kTags) {
+// Fix pass (review of PR #155): a job without JobOptions::dut takes the DUT
+// of the deck it runs (PreparedDeck::dut, which a run-set point's deck
+// copies from its run set's), so a point re-run after the testbench's DUT
+// changed is still tagged with the cell its deck and map describe.
+TEST_CASE("Run-set points carry the DUT of their deck", kTags) {
   sim::JobManager jobs = manager();
-  jobs.set_run_set_dut("rs1", "buf");
+  sim::PreparedDeck buf = deck();
+  buf.dut = "buf";
   sim::JobOptions point = options("tb");
   point.run_set_point = "rs1-p0";
-  const auto a = jobs.submit(deck(), point);
-  point.run_set_point = "rs2-p0";  // another run set: no DUT known
+  const auto a = jobs.submit(buf, point);
+  point.run_set_point = "rs2-p0";  // a deck of another source: no DUT
   const auto b = jobs.submit(deck(), point);
   point.run_set_point = "rs1-p1";
   point.dut = "inv";  // an explicit DUT wins
-  const auto c = jobs.submit(deck(), point);
+  const auto c = jobs.submit(buf, point);
   REQUIRE((a.ok() && b.ok() && c.ok()));
   CHECK(jobs.record(a.value())->job.dut == "buf");
   CHECK(jobs.record(b.value())->job.dut.empty());
   CHECK(jobs.record(c.value())->job.dut == "inv");
-
-  jobs.set_run_set_dut("rs1", "");  // forgotten
-  point.run_set_point = "rs1-p2";
-  point.dut.clear();
-  const auto d = jobs.submit(deck(), point);
-  REQUIRE(d.ok());
-  CHECK(jobs.record(d.value())->job.dut.empty());
 }
 
 TEST_CASE("A completed job shares its vectors and keeps the deck's resistor edges", kTags) {

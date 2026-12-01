@@ -5,8 +5,11 @@
 // design D4): the only file of sim/deck that reads the layout. It calls
 //   - extract::ensure_extracted (unless the testbench reuses the
 //     extraction), never `extract all`;
-//   - extresist::run_cell in mode rc, when a cell of the tree has a `.ext`
-//     file and no `.res.ext` file, or an older one ("Parasitic modes"),
+//   - extract::ensure_extracted gets DeckContext::extraction's subtree
+//     loader, clock and variables (M9 R5 fix pass);
+//   - extresist::run_cell in mode rc, when the root or a subcell with ports
+//     (the cells it writes one for) has a `.ext` file and no `.res.ext`
+//     file, or an older one ("Parasitic modes"),
 //     with the Magic default options for this run only;
 //   - netlist::spice::render_with_map with the simulation settings passed
 //     by value (the user's `ext2spice` settings are not changed);
@@ -14,7 +17,9 @@
 //
 // Owner: SIMDECK.
 
+#include <algorithm>
 #include <filesystem>
+#include <memory>
 #include <optional>
 #include <set>
 #include <string>
@@ -78,11 +83,22 @@ std::optional<std::filesystem::file_time_type> first_time(platform::FileSystem& 
   return std::nullopt;
 }
 
-/// "Parasitic modes": a cell with a `.ext` file has no `.res.ext` file, or
-/// an older one.
+bool has_ports(const db::CellDef& def) {
+  return std::any_of(def.labels().begin(), def.labels().end(), [](const db::Label& l) { return l.is_port(); });
+}
+
+/// "Parasitic modes": a cell `extresist` writes a `.res.ext` file for has a
+/// `.ext` file and no `.res.ext` file, or an older one. With Magic's default
+/// options (no `blackbox`) `extresist` writes one for the root and for each
+/// subcell with ports (resSubcircuitFunc), so the other cells never get one
+/// and are not looked at (fix pass, review of PR #155: they made every
+/// preparation run `extresist` again).
 bool resistance_stale(editor::EditorState& editor, platform::FileSystem& files, const LayoutRequest& request,
                       const db::CellDef& root) {
   for (const db::CellDef* def : tree_of(root)) {
+    if (def != &root && !has_ports(*def)) {
+      continue;
+    }
     const std::vector<std::string> dirs = directories(editor, request, *def);
     const auto ext = first_time(files, dirs, def->name() + ".ext");
     if (!ext) {
@@ -96,9 +112,12 @@ bool resistance_stale(editor::EditorState& editor, platform::FileSystem& files, 
   return false;
 }
 
-diag::Status bring_up_to_date(editor::EditorState& editor, platform::FileSystem& files, const LayoutRequest& request) {
+/// `base`: the extraction request of DeckContext::extraction (the subtree
+/// loader, the session clock and variables), or nullptr.
+diag::Status bring_up_to_date(editor::EditorState& editor, platform::FileSystem& files, const LayoutRequest& request,
+                              const extract::RunRequest* extraction) {
   if (!request.reuse) {
-    extract::RunRequest base;
+    extract::RunRequest base = extraction != nullptr ? *extraction : extract::RunRequest{};
     base.files = &files;
     auto report = extract::ensure_extracted(editor, request.cell, nullptr, std::move(base));
     if (!report.ok()) {
@@ -148,9 +167,10 @@ LayoutBackend layout_backend(const DeckContext& context) {
   editor::EditorState* editor = context.editor;
   platform::FileSystem* files = context.files;
   const bool compat = context.magic_compat;
+  std::shared_ptr<const extract::RunRequest> extraction = context.extraction;
   LayoutBackend backend;
-  backend.netlist = [editor, files](const LayoutRequest& request) -> diag::Outcome<DutNetlist> {
-    if (diag::Status ready = bring_up_to_date(*editor, *files, request); !ready.ok()) {
+  backend.netlist = [editor, files, extraction](const LayoutRequest& request) -> diag::Outcome<DutNetlist> {
+    if (diag::Status ready = bring_up_to_date(*editor, *files, request, extraction.get()); !ready.ok()) {
       return ready.error();
     }
     return render_dut(*editor, *files, request);

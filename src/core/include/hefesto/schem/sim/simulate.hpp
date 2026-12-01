@@ -47,7 +47,10 @@ struct SimulateRequest {
 [[nodiscard]] diag::Outcome<sim::JobId> simulate(cmd::CommandContext& ctx, const Document& testbench,
                                                  const Deck& deck, const SimulateRequest& request);
 
-/// Where the stored result of job `id` is (`sim/<id>/result.raw`).
-[[nodiscard]] platform::Path stored_result_path(const sim::JobId& id);
+/// Where the stored result of job `id` is: `<root>/<id>/result.raw` under
+/// the session's result store root (`sim` when unset). Fix pass (review of
+/// PR #155): the root was hard-coded to `sim`, so a store rooted elsewhere
+/// was never read.
+[[nodiscard]] platform::Path stored_result_path(const sim::Session& session, const sim::JobId& id);
 
 }  // namespace hefesto::schem

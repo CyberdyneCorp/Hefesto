@@ -16,7 +16,9 @@
 
 #include <chrono>
 #include <filesystem>
+#include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "../../sim/cmd/sim_fixture.hpp"
@@ -95,6 +97,27 @@ struct Bench {
 };
 
 const char* const kOp = "V1 in 0 1\n.op";
+
+// An engine whose runs complete with no vectors.
+class NoVectorsEngine final : public sim::Engine {
+ public:
+  void set_callbacks(sim::EngineCallbacks callbacks) override { callbacks_ = std::move(callbacks); }
+  hefesto::diag::Status load(const std::vector<std::string>& /*deck*/, const sim::LoadOptions& /*options*/) override {
+    return hefesto::diag::Done{};
+  }
+  hefesto::diag::Status run() override {
+    callbacks_.on_state(sim::EngineState::running);
+    callbacks_.on_state(sim::EngineState::loaded);
+    return hefesto::diag::Done{};
+  }
+  hefesto::diag::Status pause() override { return hefesto::diag::make("SIM-ENGINE-010", "no analysis is running"); }
+  hefesto::diag::Status resume() override { return hefesto::diag::make("SIM-ENGINE-011", "engine busy"); }
+  hefesto::diag::Status cancel() override { return hefesto::diag::Done{}; }
+  hefesto::diag::Outcome<std::vector<sim::Vector>> vectors() const override { return std::vector<sim::Vector>{}; }
+
+ private:
+  sim::EngineCallbacks callbacks_;
+};
 
 }  // namespace
 
@@ -178,6 +201,53 @@ TEST_CASE("xschem simulate loads the job's results and runs its callback", XSCHE
     CHECK(b.tcl("xschem raw_clear").empty());
     CHECK(b.tcl("xschem raw loaded") == "-1");
     CHECK(b.tcl("xschem raw rawfile").empty());
+  }
+}
+
+// Fix pass (review of PR #155): the stored result is read where the result
+// store wrote it; the path was hard-coded to `sim/<id>/result.raw`, so a
+// store rooted elsewhere left the callback on the results loaded before.
+TEST_CASE("xschem simulate reads the result under the session's result root", XSCHEM LAUNCHERS) {
+  for (const bool compat : {true, false}) {
+    CAPTURE(compat);
+    Bench b(kOp, compat);
+    b.s.editor().sim.results.root = b.s.folder().path() / "elsewhere";
+    const std::string id = b.tcl("xschem simulate {set ::called [xschem raw loaded]}");
+    CHECK(std::filesystem::exists(b.s.folder().path() / "elsewhere" / id / "result.raw"));
+    CHECK(b.tcl("set ::called") == "0");
+    CHECK(b.tcl("xschem raw rawfile").ends_with("elsewhere/" + id + "/result.raw"));
+    CHECK(b.tcl("xschem raw value out 0") == "1.2");
+  }
+}
+
+// Fix pass (review of PR #155): when the job's result could not be stored
+// (SIM-CMD-015), the callback sees nothing loaded, never the results of an
+// earlier run (they were kept silently). A job whose run gives no plot
+// fails (`the run produced no plot`), so `xschem simulate` raises before
+// the callback.
+TEST_CASE("xschem simulate without a stored result leaves nothing loaded", XSCHEM LAUNCHERS) {
+  for (const bool compat : {true, false}) {
+    CAPTURE(compat);
+    Bench b(kOp, compat);
+    (void)b.tcl("xschem simulate");
+    REQUIRE(b.tcl("xschem raw loaded") == "0");
+    b.s.folder().write("blocker", "a file, so no result folder can be made under it\n");
+    b.s.editor().sim.results.root = b.s.folder().path() / "blocker";
+    const std::string id = b.tcl("xschem simulate {set ::called [xschem raw loaded]}");
+    REQUIRE(b.record(id) != nullptr);
+    CHECK(b.record(id)->job.state == sim::JobState::completed);
+    CHECK(b.tcl("set ::called") == "-1");
+    CHECK(b.tcl("xschem raw loaded") == "-1");
+
+    sim::JobManagerOptions o;
+    o.make_engine = []() -> hefesto::diag::Outcome<std::unique_ptr<sim::Engine>> {
+      return std::unique_ptr<sim::Engine>(std::make_unique<NoVectorsEngine>());
+    };
+    o.pool = sim::PoolInputs{16, 0, 0, 2};
+    b.s.editor().sim.jobs = sim::JobManager(std::move(o));
+    b.s.editor().sim.results.root.clear();
+    CHECK(b.caught("xschem simulate {set ::after 1}").find("the run produced no plot") != std::string::npos);
+    CHECK(b.caught("set ::after").starts_with("1 "));  // the callback did not run
   }
 }
 

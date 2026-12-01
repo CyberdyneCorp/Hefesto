@@ -78,6 +78,11 @@ struct Session {
   // (an `xschemrc`, `schematic path set`/`prepend`, or a script's change of
   // the variable; schematic-symbols-and-libraries "Seen by scripts").
   std::string library_path_text;
+  // Added in the M9 R5 fix pass (SCHEMSIM, review of PR #155): the stored
+  // result file of the last `schematic simulate -wait` (under the session's
+  // sim result store root), which `xschem simulate` loads; empty when that
+  // job stored no result (it had no vectors) or before any.
+  platform::Path last_simulation_result;
 
   // EDIT: selection, snap, per-document undo history, hierarchy and
   // highlights (schem/edit/edit_state.hpp); never saved.

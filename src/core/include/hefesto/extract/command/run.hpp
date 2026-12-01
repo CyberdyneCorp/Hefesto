@@ -137,10 +137,13 @@ RunReport finish_run(editor::EditorState& editor, PreparedRun& run);
 [[nodiscard]] cmd::CommandResult run(editor::EditorState& editor, const RunRequest& request,
                                      const mask::Progress* progress);
 
-/// M9's entry (D18): extracts the stale or missing cells of `cell`'s tree
-/// and their parents. A cell is stale when its `.ext` timestamp differs
-/// (Magic's check) or, added in M9 R5, when the file's `tech` or `style`
-/// line differs from the current ones (RunRequest::check_tech_style).
+/// M9's entry (D18): extracts the stale or missing cells of `cell`'s tree.
+/// A cell is stale when its `.ext` timestamp differs (Magic's check; an
+/// edited cell's parents get new timestamps, so they are stale with it) or,
+/// added in M9 R5, when the file's `tech` or `style` line differs from the
+/// current ones (RunRequest::check_tech_style); a cell stale only by that
+/// line is extracted alone, its parents' files being current (lvs-command
+/// scenario "One cell written under another technology").
 [[nodiscard]] diag::Outcome<RunReport> ensure_extracted(editor::EditorState& editor, std::string_view cell,
                                                         const mask::Progress* progress);
 /// Added in M7 R4: the same with the file system, subtree loader, clock and

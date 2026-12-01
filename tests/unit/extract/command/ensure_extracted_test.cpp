@@ -92,7 +92,8 @@ TEST_CASE("ensure_extracted treats a .ext of another technology as stale",
   REQUIRE(tech != std::string::npos);
   leaf.replace(tech, 14, "\ntech othertech\n");
   s.file("leaf.ext", leaf);
-  // Only the leaf is stale: the parent's own .ext is still current.
+  // Only the leaf is stale: the parent's own .ext is still current (lvs-command
+  // scenario "One cell written under another technology").
   CHECK(ensure(s) == std::vector<std::string>{"leaf"});
 }
 

@@ -31,11 +31,12 @@ const std::string& network_name(const NetNameEntry& entry) {
   return entry.rnode.empty() ? entry.layout_name : entry.rnode;
 }
 
-/// The voltage of `node` (a spice name of `map`) at `at`; nullopt when the
-/// node is not in the map or its vector was not saved.
+/// The voltage of `node` (a node of the DUT subcircuit itself, never one of
+/// an instance below it: find_dut_node) at `at`; nullopt when the node is
+/// not in the map or its vector was not saved.
 std::optional<double> node_volts(const NetNameMap& map, const pd::VectorIndex& index, const std::string& node,
                                  pd::SamplePoint at, const NetNameEntry** entry) {
-  *entry = map.find_spice_name(node);
+  *entry = map.find_dut_node(node);
   if (*entry == nullptr) {
     return std::nullopt;
   }

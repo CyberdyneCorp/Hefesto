@@ -33,6 +33,7 @@
 #include "hefesto/lvs/net/circuit.hpp"
 #include "hefesto/netlist/spice/settings.hpp"
 #include "hefesto/platform/file_system.hpp"
+#include "hefesto/schem/cmd/session_environment.hpp"
 
 namespace hefesto::editor {
 struct EditorState;
@@ -79,9 +80,14 @@ struct LayoutRef {
 /// keeps the netlister's name map. LVS-CMD-003 when the file cannot be read
 /// or netlisted (a run that fails only its net driver check still gives a
 /// netlist, Q-SCHEM-53).
+/// Fix pass (review of PR #155): `environment`, when set, is the session's
+/// netlist environment (schem::session_environment: Tcl bridge, PDK root,
+/// Interrupt), so the side is the netlist `schematic netlist -lvs` gives;
+/// empty, a bare environment.
 [[nodiscard]] diag::Outcome<Circuit> schematic_circuit(editor::EditorState& editor, platform::FileSystem& files,
                                                        const platform::Path& path,
-                                                       const compat::CompatSettings& compat);
+                                                       const compat::CompatSettings& compat,
+                                                       const schem::EnvironmentScope& environment = {});
 
 /// Added in M9 R5: `cell` and every cell it uses, by name (the run's
 /// Session::layout_cells).

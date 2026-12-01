@@ -194,3 +194,29 @@ TEST_CASE("sim dut schematic runs through the job manager", SOURCE CIRCUIT) {
   const std::string deck = c.read("sim/" + id + "/deck.spice");
   CHECK(deck.find("\nR1 in GND 1k\n") != std::string::npos);
 }
+
+// Fix pass (review of PR #155): `sim dut schematic` netlists in the
+// session's environment, as `schematic deck` (and so `schematic simulate`)
+// does: a `tcleval` value is evaluated in the sandboxed interpreter, where
+// the source's bare environment wrote `?`.
+TEST_CASE("the schematic source netlists tcleval values like schematic deck", SOURCE) {
+  Console c;
+  copy_devices(c, {"lab_pin.sym", "gnd.sym", "code.sym"});
+  c.file("/w/r.sym",
+         std::string{kHeader} + "K {type=resistor\nformat=\"@name @pinlist @value\"\ntemplate=\"name=R1 value=1k\"}\n"
+                                "B 5 -2.5 -32.5 2.5 -27.5 {name=P dir=inout}\nB 5 -2.5 27.5 2.5 32.5 {name=M dir=inout}\n");
+  c.file("/w/tb.sch", std::string{kHeader} +
+                          "C {r.sym} 0 0 0 0 {name=R1 value=\"tcleval(A=[ev7 \\{ 2e-6 * 5e-6 \\} ])\"}\n"
+                          "C {lab_pin.sym} 0 -30 0 0 {name=l1 lab=in}\n"
+                          "C {gnd.sym} 0 30 0 0 {name=l2 lab=GND}\n"
+                          "C {code.sym} 100 0 0 0 {name=s1 only_toplevel=false value=\"V1 in 0 1\n.op\"}\n");
+  c.ok({"testbench", "new", "tb"});
+  c.ok({"dut", "schematic", "/w/tb.sch"});
+  const std::string deck = c.ok({"deck"});
+  INFO(deck);
+  CHECK(deck.find("R1 in GND A=1e-11") != std::string::npos);
+  REQUIRE(c.run("schematic", {"open", "/w/tb.sch"}).ok());
+  const auto schematic = c.run("schematic", {"deck"});
+  REQUIRE(schematic.ok());
+  CHECK(schematic.value.to_string().find("R1 in GND A=1e-11") != std::string::npos);
+}

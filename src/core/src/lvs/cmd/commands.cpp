@@ -29,6 +29,9 @@
 #include "hefesto/lvs/report/report.hpp"
 #include "hefesto/lvs/setup/codes.hpp"
 #include "hefesto/platform/file_system.hpp"
+#include "hefesto/schem/cmd/session_environment.hpp"
+#include "hefesto/schem/session.hpp"
+#include "hefesto/script/interp.hpp"
 
 namespace hefesto::lvs {
 
@@ -127,7 +130,8 @@ diag::Outcome<Circuit> LvsCommand::read_schematic(const NetlistName& name, const
     return diag::make(cmd_codes::kNetlist, "Cannot netlist schematic " + name.file + ": no editor session");
   }
   say("Reading schematic " + name.file + " for " + (name.cell.empty() ? name.file : name.cell));
-  auto circuit = schematic_circuit(*editor, files_, platform::Path{name.file}, ctx_.project().compat);
+  auto circuit = schematic_circuit(*editor, files_, platform::Path{name.file}, ctx_.project().compat,
+                                   schem::session_environment(ctx_, editor->schem));
   if (!circuit) {
     return circuit.error();
   }
@@ -149,6 +153,15 @@ diag::Outcome<Circuit> LvsCommand::read_layout(const std::string& cell, const Re
   extract::RunRequest base;
   base.loader = gds::command_subtree_loader(ctx_, *editor);
   base.now = cell::stamp_from_time(ctx_.services().clock.wall_now());
+  // The `$NAME` substrate variables, as the `extract` command resolves them
+  // (fix pass, review of PR #155).
+  base.variable = [editor](std::string_view name) -> std::optional<std::string> {
+    if (editor->script.interp == nullptr) {
+      return std::nullopt;
+    }
+    const std::optional<cmd::Value> v = editor->script.interp->get_var(name);
+    return v ? std::optional<std::string>{v->to_string()} : std::nullopt;
+  };
   auto circuit = layout_circuit(*editor, files_, cell, editor->netlist.spice, std::move(base));
   if (!circuit) {
     return circuit.error();
