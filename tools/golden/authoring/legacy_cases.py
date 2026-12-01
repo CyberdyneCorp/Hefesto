@@ -70,11 +70,13 @@ DEFERRED_REASONS: dict[str, str] = {
     "LEG-MZ-02": ("captured from Magic 8.3.694 (m10-plot-route design D19); hefesto-cli reports the missing "
                   "cifoutput section of the case's small technology before the mzrouter section errors Magic "
                   "prints (MZTECH, tasks.md 9)"),
-    "LEG-MZ-25": ("re-authored in round 3 with verbosity 2 and bloomLimit 20000, to be recaptured "
-                  "(golden-capture.yml dispatch): without a limit its second probe (destination C walled in by "
-                  "metal1 and metal2) does not end in hefesto-cli, whose search keeps extending the blockage "
-                  "bounds outward (one generation per bloom), where Magic 8.3.694 reported Route failure (MZ "
-                  "engine, tasks.md 10; open item of round 3)"),
+    "LEG-MZ-25": ("re-authored in round 3 with verbosity 2 and bloomLimit 20000 and recaptured (golden-capture "
+                  "run 46682604139): Magic's estimate for the walled-in destination C is infinite (Initial Cost "
+                  "Estimate 2305843009213693952, no point added, Route failure at once) where Hefesto's is 3296 "
+                  "and its search runs to the bloom limit (without one it never ends); for A to E (already joined) "
+                  "Magic reports No reachable destination area! and Route unroutable where Hefesto reports Zero "
+                  "length route! and Route already routed (MZ engine estimate and destination marking; open item "
+                  "of round 3)"),
     "LEG-MZ-26": ("captured from Magic 8.3.694 (m10-plot-route design D19); the first two routes replay, the "
                   "third (`-dBox` over the metal1 square at (100, 80) after the two routes) finds a path in "
                   "hefesto-cli where Magic reports Route failure (MZ engine, tasks.md 10; open item of round 3)"),
