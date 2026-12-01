@@ -606,7 +606,7 @@ TEST_CASE("SVG writes a rotated font label's text with its integer angle and fon
                  R"(fill="#ffff00">clk</text>)"));
 }
 
-TEST_CASE("SVG turns a font label rotated into [90, 270) upright as its glyphs", kTag) {
+TEST_CASE("SVG turns a font label rotated from 90 up to 270 degrees upright as its glyphs", kTag) {
   // The glyphs are also turned by 180 degrees about the text box's centre:
   // the reflection through it is translate(x0 + x1, y0 + y1) scale(-1) in
   // SVG rows, the box being columns 10..18 and rows 4..12 from the top.

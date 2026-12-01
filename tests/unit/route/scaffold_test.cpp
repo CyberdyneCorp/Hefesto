@@ -128,9 +128,9 @@ TEST_CASE("the maze engine rejects an empty request with ROUTE-MZ-001",
   CHECK(result.messages[0].code == "ROUTE-MZ-001");
 }
 
-// `iroute` answers since task 11.1 (tests/unit/route/iroute/commands_test.cpp);
-// `*iroute` and `*mzroute` stay scaffolded until task 11.3.
-TEST_CASE("iroute, *iroute and *mzroute are registered; the diagnostics report CORE-NOTIMPL-010",
+// `iroute` answers since task 11.1 (tests/unit/route/iroute/commands_test.cpp),
+// `*iroute` and `*mzroute` since task 11.3 (tests/unit/route/diag/diag_test.cpp).
+TEST_CASE("iroute, *iroute and *mzroute are registered once and no longer report CORE-NOTIMPL-010",
           "[m10-plot-route-scaffold]") {
   hefesto::platform::PortableServices services{hefesto::platform::PortableOptions{{}, {}, true, true}};
   hefesto::settings::ProjectSettings project;
@@ -152,8 +152,7 @@ TEST_CASE("iroute, *iroute and *mzroute are registered; the diagnostics report C
     invocation.name = name;
     invocation.args = {"help"};
     const auto result = dispatcher.execute(invocation);
-    CHECK_FALSE(result.ok());
-    CHECK(is_not_implemented(result.diagnostics));
+    CHECK_FALSE(is_not_implemented(result.diagnostics));
   }
 }
 
