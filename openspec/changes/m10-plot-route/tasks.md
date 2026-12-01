@@ -143,10 +143,12 @@ How this plan runs:
 ## 12. MAZETOOL: `mazeroute` (R3; after 11.2)
 
 - [ ] 12.1 `mazeroute` in `tools/` with the `.net` fallback and the chain order through the command layer; retire `TOOLS-MAZE-001` (codes, header comments, docs) and replace the stub test. Verify the "Chain routing order" scenario, SCRIPT-AUX-02 replay with no deferral, and `check_requirement_coverage.py --capability scripting-auxiliary-tools`.
+  - As landed (round 3 MAZETOOL, branch `m10-plot-route-round3-aux`): `tools/mazeroute.cpp` (`route_net_file`, `route_result_accepted`, the `mazeroute` command; routes through the project interpreter, or nested without one); TOOLS-MAZE-001 retired (codes, header comments, `docs/diagnostics/codes/tools.md`), TOOLS-MAZE-002/-003 added; stub test replaced; `tests/unit/tools/mazeroute_test.cpp` with a fake `iroute` (Chain routing order, fallback, header, separators, missing file, one-terminal net, acceptance, errors, Q-SCRIPT-60/-61 per mode, Q-SCRIPT-62). Coverage of scripting-auxiliary-tools passes. Left unchecked: the SCRIPT-AUX-02 replay and the removal of its deferral wait for IROUTE's `iroute route` (round integration).
 
 ## 13. DESIGN and SHELL: desktop (R3 boards, R4 screens; design Open Question 3)
 
 - [ ] 13.1 (DESIGN) `docs/design/mockups/PlotExport.dc.html` and `MazeHelper.dc.html` with the forge components, and `docs/design/m10-plot-route-ui-conformance.md`. Verify design review sign-off recorded in the conformance doc.
+  - As landed (round 3 DESIGN, branch `m10-plot-route-round3-aux`): `PlotExport.dc.html` and `MazeHelper.dc.html` drawn in the M2–M4 board format; conformance table in `docs/design/m10-plot-route-ui-conformance.md`. Left unchecked: design review sign-off is pending (round PR review); the design-system bullet and the mockups README/canvas rows are integration open items.
 - [ ] 13.2 (SHELL; after 6, 7, 8) File > "Export Image…": view model (headless, tested) and dialog; the command echoed in the console; progress and cancel. Verify the "Export as PostScript" scenario on Linux and macOS and the view-model tests.
 - [ ] 13.3 (SHELL; after 12) The maze helper panel from Options > Maze Router: lists, route, rip up, verify, save and load of failed nets; a net with fewer than two pins stays unrouted with a note (Q-LEGACY-49); no parameter window (Q-LEGACY-54). Verify view-model tests driving a scmos netlist (including the "Helper net with one pin" scenario), and a manual run on Linux and macOS recorded in the conformance doc.
 

@@ -16,7 +16,7 @@
 //   - console integration and the launchers are front-end behaviour: the
 //     prompt characters are console_prompt(), `batch_mode` is the headless
 //     CLI's (launcher_batch_mode());
-//   - mazeroute is registered with TOOLS-MAZE-001 until M10 (Q-SCRIPT-30).
+//   - mazeroute is mazeroute() (hefesto/tools/mazeroute.hpp; Q-SCRIPT-30).
 //
 // Owner: TOOLS (design D2).
 
