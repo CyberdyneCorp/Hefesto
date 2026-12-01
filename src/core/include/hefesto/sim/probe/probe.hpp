@@ -30,14 +30,47 @@
 //   - selected_node_predicate builds the OnSelectedNode of a selection from
 //     the same hierarchical search.
 //
+// As landed (M9 R5, task 14.2 probes, highlighting and op annotation; core
+// view-model form, the waveform viewer is SHELL task 17.2; additive):
+//   - probe_vectors resolves a probe to vector names of a completed job's
+//     plot (Job::vectors; SIM-PROBE-005 otherwise). A layout net follows
+//     "Probing a layout net": the root must be the job's DUT when the job
+//     has one (SIM-PROBE-008 `Layout window shows <root>, but job simulated
+//     <dut>`), resolve_probe with selected_node_predicate, then the vector
+//     `simName` or `v(<simName>)` case-insensitively (SIM-PROBE-009 `Net
+//     <name> was not saved in this run`); without a map the node name with
+//     `/` replaced by `.` is compared to the vector names the same way. A
+//     device current lists the `@<letter>.<path>[<param>]` vectors of the
+//     device (`target.name`: its netlist instance path below the DUT, `.` or
+//     `/` separated; the path ends at the primitive inside a wrapper
+//     subcircuit `x...`), tried below `xdut.` first and then at the top
+//     level (a raw deck); none gives SIM-PROBE-010 `No current saved for
+//     device <name>; enable "save currents" and run again`. Schematic nets
+//     (task 16, SCHEMSIM's NameMap and schem::vector_name) still answer
+//     CORE-NOTIMPL-009.
+//   - probe() returns the TraceId of the first vector found: its index in
+//     the job's plot, until the viewer (17.2) keeps traces.
+//   - trace_highlight gives the layout net of a trace's vector (the map
+//     entries whose simName names it: the net and its rnodes, with their
+//     points, for the shell to highlight from), or SIM-PROBE-011 (warning)
+//     `No layout net for <vector>` (a current, a raw deck).
+//   - op_annotations gives the view-only labels of "Operating-point
+//     annotation": one per mapped net with a saved vector, at `time` (the
+//     3D feed's sampling; ignored for `op`), with format_op_voltage's text.
+//     Nothing is written to a cell or a file: they are values the view
+//     draws and drops (Magic's IRSIM path painted `RSIM=` labels into the
+//     root cell; Hefesto does not).
+//
 // Owner: SIMPROBE.
 
 #pragma once
 
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "hefesto/diag/outcome.hpp"
 #include "hefesto/sim/engine/job.hpp"
@@ -113,7 +146,47 @@ struct ProbeTarget {
   std::string name;        // schematic_net: the net; device_current: the device
 };
 
-/// Adds the trace of `target` in `job`'s plot.
+/// Adds the trace of `target` in `job`'s plot. M9 R5: the index in the
+/// job's plot of the first vector probe_vectors finds.
 [[nodiscard]] diag::Outcome<TraceId> probe(const Job& job, const ProbeTarget& target);
+
+/// Added in M9 R5: what a probe resolves to.
+struct ProbeResult {
+  /// The vector names in the job's plot: one for a net, every current
+  /// vector of a device, in plot order.
+  std::vector<std::string> vectors;
+  /// The map entry of a layout net (nullopt without a map, or for a device).
+  std::optional<NetNameEntry> entry = std::nullopt;
+};
+
+/// Added in M9 R5: the vectors of `target` in the completed `job`.
+[[nodiscard]] diag::Outcome<ProbeResult> probe_vectors(const Job& job, const ProbeTarget& target);
+
+/// Added in M9 R5: the layout net of a trace (simulation-ui-and-crossprobe
+/// "Highlighting the layout net of a trace").
+struct NetHighlight {
+  std::string cell;                 // the job's DUT: windows rooted there highlight
+  std::string layout_name;          // the net
+  std::vector<LayoutPoint> points;  // its map entries' points (net first, then rnodes)
+};
+
+/// Added in M9 R5: the layout net of `vector` in `job`, or SIM-PROBE-011.
+[[nodiscard]] diag::Outcome<NetHighlight> trace_highlight(const Job& job, std::string_view vector);
+
+/// Added in M9 R5: one view-only operating-point label.
+struct OpAnnotation {
+  std::string layout_name;
+  LayoutPoint point;
+  double volts = 0.0;
+  std::string text;  // format_op_voltage(volts)
+};
+
+/// Added in M9 R5: the operating-point labels of `job` at `time` (ignored
+/// for an `op` plot), in map order. Fails as OverlayFeed::voltages.
+[[nodiscard]] diag::Outcome<std::vector<OpAnnotation>> op_annotations(const Job& job, double time);
+
+/// Added in M9 R5: `<value><prefix>V` with 3 significant digits (`1.20V`,
+/// `650mV`, `-3.30V`, `0.00V`); prefixes f p n u m k M G T.
+[[nodiscard]] std::string format_op_voltage(double volts);
 
 }  // namespace hefesto::sim

@@ -5,6 +5,10 @@
 // policy of D-25 (a) over the Engine interface. See job_manager.hpp for the
 // event rules.
 //
+// M9 R5 (SIMPROBE, additive): Job::dut from JobOptions::dut or the run set's
+// DUT, Job::resistors from the deck at submit, Job::vectors when a job
+// completes.
+//
 // Owner: SIMENG.
 
 #include "hefesto/sim/engine/job_manager.hpp"
@@ -21,6 +25,7 @@
 #include <thread>
 #include <utility>
 
+#include "hefesto/sim/probe/resistor_edges.hpp"
 #include "hefesto/sim/result/progress.hpp"
 #include "sim/engine/job_manager_events.hpp"
 
@@ -138,6 +143,21 @@ struct JobManager::Impl {
   std::uint64_t engines = 0;
   std::size_t active = 0;  // jobs in loading, running or paused
   std::size_t peak = 0;
+  std::map<std::string, std::string, std::less<>> run_set_duts;  // M9 R5: run set id -> DUT
+
+  /// M9 R5: the Job::dut of a submission: its own, else its run set's.
+  [[nodiscard]] std::string dut_of(const JobOptions& opts) const {
+    if (!opts.dut.empty() || !opts.run_set_point) {
+      return opts.dut;
+    }
+    const std::string& point = *opts.run_set_point;
+    const std::size_t p = point.rfind("-p");
+    if (p == std::string::npos) {
+      return {};
+    }
+    const auto it = run_set_duts.find(std::string_view{point}.substr(0, p));
+    return it == run_set_duts.end() ? std::string{} : it->second;
+  }
 
   explicit Impl(JobManagerOptions opts) : options(std::move(opts)) {
     auto size = worker_pool_size(options.pool);
@@ -522,6 +542,7 @@ struct JobManager::Impl {
     rec.partial = rec.job.state != JobState::completed && !rec.vectors.empty();
     if (rec.job.state == JobState::completed) {
       rec.progress = 1.0;
+      rec.job.vectors = std::make_shared<const std::vector<Vector>>(rec.vectors);  // M9 R5
     }
     slot.job.reset();  // a healthy engine is reused
   }
@@ -781,6 +802,10 @@ diag::Outcome<JobId> JobManager::submit(PreparedDeck deck, JobOptions options) {
   rec.job.id = id.value();
   rec.job.state = JobState::queued;
   rec.job.names = std::make_shared<const NetNameMap>(std::move(deck.names));
+  rec.job.dut = impl_->dut_of(options);  // M9 R5
+  if (!rec.job.names->empty()) {
+    rec.job.resistors = std::make_shared<const std::vector<ResistorEdge>>(read_resistor_edges(deck.lines, *rec.job.names));
+  }
   rec.options = std::move(options);
   const std::size_t n = impl_->records.size();
   impl_->records.push_back(std::move(rec));
@@ -899,6 +924,14 @@ diag::Status JobManager::reset_engines() {
     slot.engine.reset();
   }
   return diag::Done{};
+}
+
+void JobManager::set_run_set_dut(const std::string& run_set_id, std::string dut) {
+  if (dut.empty()) {
+    impl_->run_set_duts.erase(run_set_id);
+  } else {
+    impl_->run_set_duts.insert_or_assign(run_set_id, std::move(dut));
+  }
 }
 
 std::vector<JobId> JobManager::ids() const {

@@ -142,6 +142,16 @@ Compatibility: native
 - **WHEN** a probe names the use path `u[5]/y`
 - **THEN** the probe SHALL fail with `SIM-PROBE-003` `no instance u[5] in cell top`, and no trace SHALL be added
 
+#### Scenario: Window rooted at another cell
+- **GIVEN** a completed job of DUT `buf`, and a layout window rooted at `top`
+- **WHEN** the user probes a net in that window
+- **THEN** the probe SHALL fail with `SIM-PROBE-008` `Layout window shows top, but job simulated buf`, and no trace SHALL be added
+
+#### Scenario: Probe of a raw deck's net
+- **GIVEN** a completed job of a raw deck (no net-name map) that saved vector `v(inv_0.mid)`
+- **WHEN** the user probes the net whose hierarchical name is `inv_0/mid`
+- **THEN** the trace of `v(inv_0.mid)` SHALL be added (vector names compare case-insensitively, `simName` and `v(<simName>)` alike)
+
 ### Requirement: Probing device currents
 Selecting a device in the layout and choosing "probe current" SHALL list the device's current vectors available in the job. ngspice names these `@<device path>[<param>]`, for example `@m.xdut.xm1[id]`, and they exist only when the job used mode `all+currents` or listed them explicitly. The device path SHALL be derived from the device's netlist instance name, through the net-name map's instance entries. When the PDK wraps devices in subcircuits, the path ends at the primitive inside the wrapper subcircuit. If no current vector exists, the probe SHALL fail with `No current saved for device <name>; enable "save currents" and run again`.
 
@@ -154,6 +164,11 @@ Compatibility: native
 - **WHEN** the user probes M1's current
 - **THEN** vector `@m.xdut.m1[id]` SHALL be offered
 
+#### Scenario: Device current not saved
+- **GIVEN** a completed job of DUT `inv` that saved no current vector of device `M4`
+- **WHEN** the user probes M4's current
+- **THEN** the probe SHALL fail with `SIM-PROBE-010` `No current saved for device M4; enable "save currents" and run again`
+
 ### Requirement: Highlighting the layout net of a trace
 Selecting a trace whose vector maps back to a net through the net-name map SHALL highlight that net's connected geometry in every layout window rooted at the DUT cell. The highlight uses the net-highlight mechanism of capability `hefesto-3d-visualization` in 3D views, and the selection highlight in 2D views. A trace with no net (a current, or a vector from a raw deck) SHALL highlight nothing and SHALL show `No layout net for <vector>`.
 
@@ -165,6 +180,11 @@ Compatibility: native
 - **GIVEN** a trace of `out` from a job of DUT `inv`
 - **WHEN** the user taps the trace on iPad
 - **THEN** net `Y` of `inv`, which is bound to `out`, SHALL be highlighted in the layout window
+
+#### Scenario: Current trace has no layout net
+- **GIVEN** a trace of `@m.xdut.m1[id]` from a job of DUT `inv`
+- **WHEN** the user selects the trace
+- **THEN** nothing SHALL be highlighted, and the warning `SIM-PROBE-011` `No layout net for @m.xdut.m1[id]` SHALL be shown
 
 ### Requirement: Operating-point annotation
 After an `op` analysis, or at cursor A of a transient or DC plot, Hefesto SHALL be able to annotate the layout with each mapped net's voltage. Each value is drawn as a temporary label on the net in the form `<value><prefix>V` with 3 significant digits, for example `1.20V` or `650mV`. Annotations SHALL NOT be stored in the cell, SHALL NOT be written to any file, and SHALL NOT affect extraction or DRC. They SHALL be removed by clearing them or when the job is closed. This replaces the `RSIM=` temporary labels of capability `irsim-interface` for analog results.
@@ -187,6 +207,8 @@ For a job of a layout DUT, Hefesto SHALL provide capability `hefesto-3d-visualiz
 
 A segment with unknown `w` or `t` SHALL report `I` only. Values SHALL come directly from the stored vectors and the deck's resistor values, and SHALL NOT be re-simulated. Scrubbing a time cursor in the viewer SHALL update the 3D overlay to that time. The value is interpolated linearly between samples.
 
+The datasets SHALL be read from a completed job only (`SIM-PROBE-005` otherwise). A job without a net-name map (a raw, imported or SPICE-source deck) has no datasets (`SIM-PROBE-007`). A time outside the plot scale SHALL be refused with `SIM-PROBE-006`, never clamped to the first or last sample; an `op` result ignores the time. Complex plots (`ac`, `noise`) have no datasets (`SIM-PROBE-012`). The resistors are the `R` cards of the DUT subcircuit in the job's deck whose two nodes are entries of the net-name map; a resistor-edge value names its two nodes by their `extresist` network names (a net entry by its layout name), and the edge's net by the first node's layout name. (Proposed with these values in M9 R5; see the SIMPROBE as-landed notes of change m9-lvs-simulation.)
+
 Compatibility: native
 
 (Hefesto decision: docs/decisions/product.md#P-4, docs/decisions/product.md#P-7)
@@ -200,6 +222,16 @@ Compatibility: native
 - **GIVEN** a transient job feeding the voltage overlay
 - **WHEN** cursor A moves to 7.5 ns, between samples at 7 ns (0.2 V) and 8 ns (0.6 V) of net `out`
 - **THEN** the 3D overlay SHALL color `out` for 0.4 V
+
+#### Scenario: Time outside the plot
+- **GIVEN** a transient job of 8 ns feeding the overlays
+- **WHEN** the overlay asks for the values at 9 ns
+- **THEN** the feed SHALL fail with `SIM-PROBE-006`, and no value SHALL be taken from the last sample
+
+#### Scenario: Segment without a width
+- **GIVEN** an `extresist` resistor of 100 Ω whose deck card gives no width, between nodes at 2.0 V and 1.0 V
+- **WHEN** the overlay dataset is computed
+- **THEN** it SHALL report I = 10 mA and no Jw or J
 
 ### Requirement: Viewer state persistence
 The viewer configuration of a testbench SHALL be stored in the project, in `simulations/<testbench>/views.json`, and restored when the testbench is reopened. The configuration covers panels, traces (by job id, plot name and vector name), display modes, axis modes and cursor positions. A trace whose job or vector no longer exists SHALL be restored as a placeholder labeled `missing: <vector> [<job>]`.
