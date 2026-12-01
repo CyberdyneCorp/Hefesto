@@ -12,7 +12,9 @@
 #include <algorithm>
 #include <set>
 
+#include "hefesto/lvs/net/expression.hpp"
 #include "hefesto/lvs/net/names.hpp"
+#include "hefesto/lvs/prop/properties.hpp"
 #include "runtime.hpp"
 
 namespace hefesto::lvs::setup {
@@ -214,6 +216,20 @@ std::vector<NetId> sub_net_map(Cell& parent, const Cell& sub, const Instance& in
   return map;
 }
 
+/// lvs-hierarchy "Flattening semantics" item 4 (M9 R6): a copied property
+/// written as an expression, or naming a parameter of the flattened
+/// instance, is evaluated with the instance's parameters, then the class's
+/// defaults and the file's .PARAM values; a value that resolves to a number
+/// is stored as that number.
+std::string evaluate_copy(const std::string& value, const ParameterScope& scope) {
+  const bool parameter = scope.instance != nullptr && find_property(*scope.instance, value) != nullptr;
+  if (!parameter && !is_expression_text(value)) {
+    return value;
+  }
+  const auto resolved = resolve_value(value, scope);
+  return resolved.type == PropertyType::value ? format_g(resolved.number, 17) : value;
+}
+
 }  // namespace
 
 void flatten_instance(NetlistDb& db, CellId parent_id, std::size_t index) {
@@ -222,11 +238,21 @@ void flatten_instance(NetlistDb& db, CellId parent_id, std::size_t index) {
   parent.instances.erase(parent.instances.begin() + static_cast<std::ptrdiff_t>(index));
   const Cell& sub = db.cells.at(instance.cell);
   const auto map = sub_net_map(parent, sub, instance);
+  ParameterScope scope;
+  scope.instance = instance.properties.empty() ? nullptr : &instance.properties.front();
+  scope.parent = &sub;
+  const auto parameters = db.parameters.find(sub.file);
+  scope.parameters = parameters == db.parameters.end() ? nullptr : &parameters->second;
   for (const auto& child : sub.instances) {
     Instance copy = child;
     copy.name = instance.name + "/" + child.name;
     for (auto& net : copy.connections) {
       net = net != kNoNet && net < map.size() ? map[net] : kNoNet;
+    }
+    for (auto& record : copy.properties) {
+      for (auto& property : record) {
+        property.value = evaluate_copy(property.value, scope);
+      }
     }
     parent.instances.push_back(std::move(copy));
   }

@@ -903,8 +903,6 @@ COMP_DEFERRED: dict[str, tuple[tuple[str, ...], str]] = {
     "NG-PROP-07": (("comp.out",), TWO_RUNS),
     "NG-PROP-10": (("comp.out",), "netgen flattens the r1 instances of top before merging ('Flattening instances "
                    "of r1 in cell top (0) makes a better match'; pre-match heuristic, Q-LVS-11)"),
-    "NG-PROP-11": (("comp.out",), "property derive: netgen reports area as missing in circuit 1 (lvs/setup "
-                   "derive)"),
     "NG-RED-03": (("comp.out",), TWO_RUNS),
     "NG-RED-04": (("comp.out",), "netgen reports property errors with no detail lines for the 2x2 resistor "
                   "network, Hefesto reconciles it to a match (Q-LVS-10 failure path, lvs/prop)"),

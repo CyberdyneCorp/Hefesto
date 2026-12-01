@@ -216,10 +216,28 @@ TEST_CASE("property topology", "[cap:lvs-setup-file][req:property topology and d
   CHECK(state.strict_topology);
 }
 
-TEST_CASE("property derive area and perimeter", "[cap:lvs-setup-file][req:property topology and derive]") {
+TEST_CASE("property derive without declared keys, netgen-compat ON (NG-PROP-11, R6-4)",
+          "[cap:lvs-setup-file][req:property topology and derive]") {
+  // cap_mim is a placeholder redefined by a .subckt that declares no w or l:
+  // netgen derives no area (the capture reports area missing in circuit 1).
+  Pair pair(kDevices);
+  (void)pair.ok("property {cap_mim 0} derive area w l\n", true);
+  const auto* area = lvs::find_property(pair.cell(1, "top").instances.at(4).properties.front(), "area");
+  CHECK(area == nullptr);
+  // a cell that declares both keys derives
+  Pair declared(".subckt cap_mim p n w=1 l=1\n.ends\n.subckt top a b\nX1 a b cap_mim w=2 l=3\n.ends\n");
+  (void)declared.ok("property {cap_mim 0} derive area w l\n", true);
+  const auto* derived = lvs::find_property(declared.cell(1, "top").instances.at(0).properties.front(), "area");
+  REQUIRE(derived != nullptr);
+  CHECK(derived->value == "6");
+}
+
+TEST_CASE("property derive area and perimeter, netgen-compat OFF (R6-4)",
+          "[cap:lvs-setup-file][req:property topology and derive]") {
   Pair pair(kDevices);
   const auto state = pair.ok("property {cap_mim 0} derive area w l\nproperty {cap_mim 1} derive perimeter w l\n"
-                             "property cap_mim derive area\n");
+                             "property cap_mim derive area\n",
+                             false);
   lvs::Cell& top = pair.cell(1, "top");
   const auto value = [](const lvs::Instance& instance, std::string_view key) {
     const auto* p = lvs::find_property(instance.properties.front(), key);

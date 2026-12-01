@@ -128,8 +128,29 @@ TEST_CASE("binary input stops the read", "[cap:lvs-netlist-input][req:SPICE lexi
   // non-ASCII bytes; a longer UTF-8 name is not.
   Reading utf8;
   CHECK(utf8.read("R1 n\xC3\xA9t_a_b b 1k\n").ok());
-  Reading short_utf8;
-  CHECK_FALSE(short_utf8.read("R1 n\xC3\xA9t b 1k\n").ok());
+}
+
+TEST_CASE("a short UTF-8 name, netgen-compat ON (NG-NAME-03, R6-2)",
+          "[cap:lvs-netlist-input][req:SPICE lexical structure]") {
+  // The capture shows netgen reading `n\xc3\xa9t1`: well-formed UTF-8
+  // sequences are not counted as binary bytes.
+  Reading r;
+  REQUIRE(r.read("R1 n\xC3\xA9t1 b 1k\nR2 n\xC3\xA9t b 1k\n").ok());
+  const auto& top = r.cell("in.spice");
+  CHECK(top.find_net("n\xC3\xA9t1") != lvs::kNoNet);
+  // a stray high byte that is no UTF-8 sequence still counts
+  Reading stray;
+  CHECK_FALSE(stray.read("R1 n\xE9t b 1k\n").ok());
+}
+
+TEST_CASE("a short UTF-8 name, netgen-compat OFF (NG-NAME-03, R6-2)",
+          "[cap:lvs-netlist-input][req:SPICE lexical structure]") {
+  // The spec rule: every byte of 0x80 and above counts.
+  Reading r;
+  r.options.netgen_compat = false;
+  const auto read = r.read("R1 n\xC3\xA9t1 b 1k\n");
+  REQUIRE_FALSE(read.ok());
+  CHECK(read.error().code == codes::kBinary);
 }
 
 // ---------------------------------------------------------------- .subckt

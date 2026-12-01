@@ -102,16 +102,34 @@ TEST_CASE("equate -unique uses the seeded generator (Q-LVS-29, netgen-compat OFF
   unique_identity_is_deterministic(false);
 }
 
-TEST_CASE("equate classes with pin lists renames and renumbers pins", "[cap:lvs-setup-file][req:equate classes]") {
-  constexpr std::string_view kA = ".subckt blk p q\n.ends\n.subckt top a b\nX1 a b blk\nR1 a b 1k\n.ends\n";
-  constexpr std::string_view kB = ".subckt blk2 x y\n.ends\n.subckt top a b\nX1 a b blk2\nR1 a b 1k\n.ends\n";
+namespace {
+
+constexpr std::string_view kBlkA = ".subckt blk p q\n.ends\n.subckt top a b\nX1 a b blk\nR1 a b 1k\n.ends\n";
+constexpr std::string_view kBlkB = ".subckt blk2 x y\n.ends\n.subckt top a b\nX1 a b blk2\nR1 a b 1k\n.ends\n";
+
+}  // namespace
+
+TEST_CASE("equate classes with a name-only pin list, netgen-compat ON (NG-SET-09, R6-3)",
+          "[cap:lvs-setup-file][req:equate classes]") {
+  // The capture: after `{p q} ... {y x}` blk2 keeps its pins x and y.
+  Pair pair(kBlkA, kBlkB);
+  const auto state = pair.ok("equate classes {blk 0} {p q} {blk2 1} {y x}\n", true);
+  CHECK(logged(state, "Device classes blk and blk2 are equivalent."));
+  CHECK(pair.cell(2, "blk2").ports.at(0).name == "x");
+  CHECK(pair.cell(2, "blk2").ports.at(1).name == "y");
+}
+
+TEST_CASE("equate classes with pin lists renames and renumbers pins, netgen-compat OFF (R6-3)",
+          "[cap:lvs-setup-file][req:equate classes]") {
+  constexpr std::string_view kA = kBlkA;
+  constexpr std::string_view kB = kBlkB;
   Pair pair(kA, kB);
-  auto state = pair.ok("equate classes {blk 0} {p q} {blk2 1} {x y}\n");
+  auto state = pair.ok("equate classes {blk 0} {p q} {blk2 1} {x y}\n", false);
   CHECK(logged(state, "Device classes blk and blk2 are equivalent."));
   CHECK(pair.cell(2, "blk2").ports.at(0).name == "p");
   CHECK(pair.cell(2, "blk2").ports.at(1).name == "q");
   Pair swapped(kA, kB);
-  state = swapped.ok("equate classes {blk 0} {{p 1} {q 0}} {blk2 1} {{x 0} {y 1}}\n");
+  state = swapped.ok("equate classes {blk 0} {{p 1} {q 0}} {blk2 1} {{x 0} {y 1}}\n", false);
   CHECK(swapped.cell(2, "blk2").ports.at(0).name == "q");
   CHECK(swapped.cell(2, "blk2").ports.at(1).name == "p");
   const auto& instance = swapped.cell(2, "top").instances.front();
@@ -121,7 +139,8 @@ TEST_CASE("equate classes with pin lists renames and renumbers pins", "[cap:lvs-
       "equate classes {blk 0} {p q r} {blk2 1} {x y r}\n"
       "equate classes {blk 0} {{p 1 2} q} {blk2 1} {x y}\n"
       "equate classes {blk 0} {{p 1} q} {blk2 1} {x y}\n"
-      "equate classes {r 0} {a b} {r 1} {a b}\n");
+      "equate classes {r 0} {a b} {r 1} {a b}\n",
+      false);
   CHECK(logged_error(state, "Error setup.tcl:1 (ignoring), Pin lists are different length, cannot match pins!"));
   CHECK(logged_error(state, "Error setup.tcl:2 (ignoring), List length does not match  number of pins in cell."));
   CHECK(logged_error(state, "Error setup.tcl:3 (ignoring), All list items must have one or two entries."));
@@ -285,6 +304,29 @@ TEST_CASE("flatten forms", "[cap:lvs-setup-file][req:flatten command]") {
     CHECK(pair.cell(2, "mid").instances.front().name == "inv:1/nfet:1");
     REQUIRE(state.no_flatten.size() == 1);
     CHECK(state.no_flatten.front().cell == "mid");
+  }
+}
+
+TEST_CASE("flatten evaluates copied expressions with the instance's parameters",
+          "[cap:lvs-setup-file][req:flatten command]") {
+  // lvs-hierarchy "Flattening semantics" item 4 (M9 R6), both modes.
+  for (const bool compat : {true, false}) {
+    Pair pair(".subckt res a b w=1\nR1 a b 'w*2'\nR3 a b 7\n.ends\n"
+              ".subckt top a b\nX1 a b res w=5\nX2 a b res\n.ends\n");
+    (void)pair.ok("flatten {top 0}\n", compat);
+    lvs::Cell& top = pair.cell(1, "top");
+    const auto value = [&](std::string_view name) {
+      for (const auto& i : top.instances) {
+        if (i.name == name) {
+          const auto* p = lvs::find_property(i.properties.front(), "value");
+          return p == nullptr ? std::string{"<none>"} : p->value;
+        }
+      }
+      return std::string{"-"};
+    };
+    CHECK(value("res:1/r:1") == "10");
+    CHECK(value("res:1/r:3") == "7");
+    CHECK(value("res:2/r:1") == "2");  // the class default w=1
   }
 }
 
