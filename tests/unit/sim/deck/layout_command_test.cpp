@@ -137,7 +137,8 @@ TEST_CASE("The map's layout name does not depend on the label order",
                         labels));
       install_engine(s);
       layout_testbench(s, "lab", "none");
-      const sim::Job& job = job_of(s, ok(s, "sim run"));
+      const std::string id = ok(s, "sim run");
+      const sim::Job& job = job_of(s, id);
       CHECK(job.dut == "lab");
       REQUIRE(job.names != nullptr);
       std::vector<std::string> names;
