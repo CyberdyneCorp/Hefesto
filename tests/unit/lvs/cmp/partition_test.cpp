@@ -126,6 +126,26 @@ TEST_CASE("Refinement continues through legal devices after an illegal net class
   }
 }
 
+TEST_CASE("Matched nets next to an illegal device class are listed",
+          "[cap:lvs-comparison-algorithm][req:Partition legality]") {
+  // NG-HIER-07: netgen lists the matched net pairs of a mismatched device.
+  // Here the pfet's drain and gate are swapped; with netgen-compat ON the
+  // nets stay matched pairs through the nfet, and each is listed.
+  const std::string one = ".subckt top a b c\nM1 a b c c nfet\nM2 a c b b pfet\n.ends\n";
+  const std::string two = ".subckt top a b c\nM1 a b c c nfet\nM2 c a b b pfet\n.ends\n";
+  for (const bool compat : {true, false}) {
+    Pair pair{one, two};
+    auto comparison = pair.comparison(mode(compat));
+    comparison.converge();
+    REQUIRE_FALSE(comparison.illegal_device_classes().empty());
+    std::set<std::string> listed;
+    for (const auto& named : net_names(pair, comparison.illegal_net_classes())) {
+      listed.insert(named.first.begin(), named.first.end());
+    }
+    CHECK(listed == std::set<std::string>{"a", "b", "c"});
+  }
+}
+
 TEST_CASE("A matching pair has no mismatch classes", "[cap:lvs-comparison-algorithm][req:Partition legality]") {
   for (const bool compat : {true, false}) {
     Pair pair{kInverter, kInverter};

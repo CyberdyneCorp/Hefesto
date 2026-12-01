@@ -162,18 +162,22 @@ struct Comparison::State {
   /// True when the pair is a mismatch: the bad-match condition or an
   /// illegal class.
   [[nodiscard]] bool mismatched() const;
+  /// True when a net of net class `c` is on a pin of a device whose class is
+  /// illegal (a matched net pair next to a mismatched device, NG-HIER-07).
+  [[nodiscard]] bool touches_illegal_device(std::size_t c) const;
   /// The classes of `partition` the mismatch reports list (see
-  /// Comparison::illegal_net_classes), each vertex mapped by `id_of`.
-  template <typename IdOf>
-  [[nodiscard]] std::vector<PartitionClass> mismatch_classes(const cmp::Partition& partition,
-                                                             const IdOf& id_of) const {
+  /// Comparison::illegal_net_classes), each vertex mapped by `id_of`; a
+  /// matched pair is listed when `also_listed(c)` holds.
+  template <typename IdOf, typename AlsoListed>
+  [[nodiscard]] std::vector<PartitionClass> mismatch_classes(const cmp::Partition& partition, const IdOf& id_of,
+                                                             const AlsoListed& also_listed) const {
     std::vector<PartitionClass> result;
     if (!initialized || !mismatched()) {
       return result;
     }
     for (std::size_t c = 0; c < partition.classes.size(); ++c) {
       const auto [a, b] = partition.counts(c);
-      if (a == b && a < 2 && !partition.classes[c].illegal) {
+      if (a == b && a < 2 && !partition.classes[c].illegal && !also_listed(c)) {
         continue;  // a matched pair
       }
       PartitionClass& out = result.emplace_back();

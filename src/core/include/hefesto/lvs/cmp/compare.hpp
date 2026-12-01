@@ -203,8 +203,10 @@ class Comparison {
 
   /// M9 R6 (R3-9): the classes the mismatch reports list, in class order
   /// (lvs-reports "Net mismatch report", "Device mismatch report"): every
-  /// class with unequal counts or marked illegal, and every class that holds
-  /// more than one vertex of a circuit (a class left unresolved). Empty when
+  /// class with unequal counts or marked illegal, every class that holds
+  /// more than one vertex of a circuit (a class left unresolved), and every
+  /// net class with a net on a device of an illegal class (NG-HIER-07: the
+  /// matched nets next to a mismatched device are listed). Empty when
   /// the pair is not initialized or is not a mismatch (no bad-match
   /// condition and no illegal class).
   [[nodiscard]] std::vector<PartitionClass> illegal_net_classes() const;
