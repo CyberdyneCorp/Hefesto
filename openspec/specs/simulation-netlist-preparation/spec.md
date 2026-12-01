@@ -55,11 +55,16 @@ The SPICE netlister SHALL then run with these settings. They override the user's
 - `short resistor`
 - the parasitic settings of Requirement "Parasitic modes"
 
-The DUT text SHALL be exactly what the netlister produces with these settings, as specified by the `netlist-spice-*` capabilities.
+The DUT text SHALL be exactly what the netlister produces with these settings, as specified by the `netlist-spice-*` capabilities, with two changes made inside the deck only: a top-level `.end` card of the netlister's output is left out (the deck ends with its own), and the renames of Requirement "Case-collision handling" and the flag of Requirement "sg13g2 mismatch flag on extracted devices" are applied. The DUT subcircuit is the `.subckt` named like the cell (case-insensitively); a netlist without it SHALL stop preparation with `subcircuit <cell> is not defined in the netlist of layout <cell>`. A layout source needs the editor session and its file system; without them preparation SHALL fail with `a layout source needs the editor and a file system`. Extraction never runs `extract all` (Q-LVS-32).
 
 Compatibility: native
 
 (Hefesto decision: docs/decisions/product.md#P-7)
+
+#### Scenario: Reused extraction
+- **GIVEN** a testbench with `extraction: reuse` and `inv` edited after its last extraction
+- **WHEN** the deck is prepared
+- **THEN** `inv.ext` SHALL NOT be rewritten, and the job log SHALL get the warning `Simulating stale extraction of inv`
 
 #### Scenario: Stale extraction refreshed
 - **GIVEN** `inv.ext` older than the last edit to `inv`
@@ -81,6 +86,8 @@ A layout DUT SHALL be netlisted in one of three parasitic modes:
 | `rc` | as `c`, plus `extresist on` | As `c`, plus the resistor networks from the `.res.ext` overlays (capability `extresist-output`, Requirement "Consumption by netlisters") |
 
 In mode `rc`, if a cell with resistance extraction enabled has no `.res.ext` file, or that file is older than its `.ext`, Hefesto SHALL run the resistance extraction of capability `extresist-command` with the testbench's `extresist` options (default: the tech file defaults) before netlisting.
+
+As implemented (M9 R5): a cell of the DUT's tree counts as needing resistance extraction when its `.ext` file is found (in the netlister's search path, the `extract path`, the cell's directory or the current directory) and no `.res.ext` file is found there, or an older one. Resistance extraction then runs once on the DUT cell (not on the box cell), which processes its subcells with ports as `extresist` does, with the default `extresist` options for that run only (the testbench has no `extresist` options yet); the session's `extresist` options are not changed. A failed run stops preparation (`SIM-DECK-021` when the run gives no message of its own).
 
 Compatibility: native
 
@@ -108,9 +115,30 @@ Every DUT generation SHALL also produce a net-name map with one entry per SPICE 
 
 For each resistor network node created by an `rnode` record in mode `rc`, the map SHALL record the parent net's `layoutName` together with the rnode name, so that probes can reach individual network points.
 
+As implemented (M9 R5):
+- The netlister's map (Q-LVS-33 (a)) has one entry per net of each subcircuit section. The simulation map is built instance by instance from the DUT down: each net of a section gets one entry per instance of that section, its `point` use path prefixed with the use path of the instance (the use id is the call's name without its `X`, `|` read as `,`). A port of an instantiated subcircuit is the parent's node and gets no entry of its own; a `.global` name gets one entry, with `simName` the lowercased global name.
+- An rnode is a node `<net>.<suffix>` of the same section that the netlister's map does not name; its entry carries the net's `layoutName` and `point`, and `rnode` holds its name.
+- An entry whose map entry has no layout point, or whose point the naming rule cannot name, keeps an empty `layoutName` (a probe then resolves it by connectivity, or not at all) and the job log gets the warning `SIM-DECK-020` naming the net.
+- The map is bounded by Requirement "Deck limits".
+
 Compatibility: native
 
 (Hefesto decision: docs/decisions/product.md#P-7) (See Q-SIM-6, Q-SIM-24, Q-LVS-33.)
+
+#### Scenario: Netlist name differs from the layout name
+- **GIVEN** an unlabelled node that the netlister writes as `top_5_7#` and whose hierarchical node name at its point is a transistor-terminal name
+- **WHEN** the map is built
+- **THEN** the entry with `spiceName` `top_5_7#` SHALL have the transistor-terminal name as `layoutName`
+
+#### Scenario: Ports of a subcell instance
+- **GIVEN** DUT cell `buf` with instances `inv_0` and `inv_1` of cell `inv` (ports `in`, `out`; internal net `mid`)
+- **WHEN** the map is built
+- **THEN** it SHALL have entries `xdut.xinv_0.mid` and `xdut.xinv_1.mid`, and no entry for `xdut.xinv_0.in`
+
+#### Scenario: Rnodes in mode rc
+- **GIVEN** a DUT netlisted in mode `rc` whose net `a` has network nodes `a.t0` and `a.n0`
+- **WHEN** the map is built
+- **THEN** it SHALL have entries with `rnode` `a.t0` and `a.n0`, each with the `layoutName` and point of `a`
 
 #### Scenario: Internal node of a subcell
 - **GIVEN** DUT cell `buf` containing instance `inv_0` of cell `inv`, whose local net `mid` is not a port
@@ -130,6 +158,8 @@ Compatibility: native
 ### Requirement: Case-collision handling
 ngspice treats node and instance names case-insensitively, but layout names are case-sensitive. Before a deck is passed to ngspice, Hefesto SHALL detect any two distinct SPICE node names in the same subcircuit that are equal when lowercased. Each name after the first, in netlist order, SHALL be renamed to `<name>__c<k>`, with `k` starting at 1 for each collision group. The renaming SHALL be applied to the deck text and recorded in the net-name map. The job log SHALL get the warning `Renamed node <old> to <new> (case collision)`. Instance names SHALL be checked in the same way.
 
+As implemented (M9 R5): node names and instance names are two separate namespaces, each per subcircuit (and one outside every subcircuit). A generated name whose lowercase form is already in use in that namespace is skipped (`k` goes on to the next number). An instance rename logs `Renamed instance <old> to <new> (case collision)`. The warnings are `SIM-DECK-018`. A card that is renamed is written as one line (its `+` continuation lines joined); "Deck delivery" splits it again when it is too long. The node words of a card are those of its device letter (`M`, `E`, `G`: 4; `Q`, `J`: 3; `R`, `C`, `L`, `D`, `V`, `I`, `F`, `H`: 2; `X`: every word before the subcircuit name; `.subckt`: the ports).
+
 Compatibility: native
 
 (Hefesto decision: docs/decisions/product.md#P-7) (See Q-SIM-6.)
@@ -138,6 +168,11 @@ Compatibility: native
 - **GIVEN** a DUT subcircuit containing distinct nodes `A` and `a`, with `A` first in netlist order
 - **WHEN** the deck is prepared
 - **THEN** `a` SHALL become `a__c1`, the net-name map SHALL map layout `a` to `xdut.a__c1`, and one warning SHALL be logged
+
+#### Scenario: Generated name already in use
+- **GIVEN** a subcircuit with nodes `N`, `n` and `n__c1`, in that order
+- **WHEN** the deck is prepared
+- **THEN** `n` SHALL become `n__c2`
 
 ### Requirement: Testbench composition
 For DUT sources `layout` and `netlist`, Hefesto SHALL compose the deck in exactly this order:
@@ -401,6 +436,8 @@ Compatibility: native
 ### Requirement: sg13g2 mismatch flag on extracted devices
 When the DUT is a layout of an IHP sg13g2 design and the job's Monte Carlo mode includes mismatch (capability `simulation-monte-carlo`), deck preparation SHALL add `mm_ok=1` to every sg13g2 MOS instance of the DUT netlist that does not already set `mm_ok`, inside the prepared deck only. The SPICE that `ext2spice` writes, and the files in the project, SHALL NOT change. Without a mismatch mode, the instances SHALL be passed unchanged.
 
+As implemented (M9 R5): an sg13g2 MOS instance is an `M` card whose model word, or an `X` card whose subcircuit word, is `sg13_<…>_nmos` or `sg13_<…>_pmos` (case-insensitive; e.g. `sg13_lv_nmos`, `sg13_hv_pmos`); the PDK name is not consulted. A card with any `mm_ok=` parameter is left as it is. The mismatch modes are the Monte Carlo modes `mismatch` and `both` of the testbench.
+
 Compatibility: native
 
 (Hefesto decision: docs/decisions/product.md#P-19) (See Q-SIMADV-5, D-23.)
@@ -414,7 +451,8 @@ Compatibility: native
 Deck preparation SHALL enforce these limits:
 - a prepared deck of at most 256 MiB;
 - include depth 32, the top file (a raw deck, or the DUT file of a `netlist` source) being level 1;
-- at most 65 536 include reads per deck.
+- at most 65 536 include reads per deck;
+- at most 4 194 304 net-name map entries of a layout DUT, the subcircuit instances visited to make them included (M9 R5; standing rule on crafted-input limits, 2026-11-25), refused with `net map limit <n> exceeded by layout <cell>` (`SIM-DECK-022`).
 
 Each limit SHALL be a setting that can be lowered, or raised up to twice its default; a setting of zero or above twice its default SHALL be refused with a diagnostic. Exceeding a limit SHALL stop preparation with a diagnostic that names the limit and the file, before anything reaches the engine.
 
@@ -431,6 +469,11 @@ Compatibility: native
 - **GIVEN** 21 files, each of the first 20 including the next one twice, and a raw deck including the first
 - **WHEN** it is submitted with the default limits
 - **THEN** preparation SHALL fail with `include count limit 65536 exceeded by <path> (<file>:<line>)` before the deck size limit is reached
+
+#### Scenario: Deeply instantiated layout DUT
+- **GIVEN** a layout DUT whose net-name map would need more entries than the map limit
+- **WHEN** the deck is prepared
+- **THEN** preparation SHALL fail with `net map limit <n> exceeded by layout <cell>` in both magic-compat modes
 
 #### Scenario: Raising a limit
 - **WHEN** the include depth setting is 64

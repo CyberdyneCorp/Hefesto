@@ -162,6 +162,25 @@ M9 R2 fix pass (review of PR #132):
 - `SIM-DECK-017` `<limit> limit <n> is zero or above twice its default <d>`:
   a deck limit may be lowered, or raised up to twice its default (D18).
 
+M9 R5 (task 13.4): the `layout <cell>` source. `SIM-DECK-013` also covers
+`a layout source needs the editor and a file system` and `subcircuit <cell>
+is not defined in the netlist of layout <cell>`; `SIM-DECK-017` also covers
+the `net map` limit.
+- `SIM-DECK-018` (warning) `Renamed node <old> to <new> (case collision)` or
+  `Renamed instance <old> to <new> (case collision)` ("Case-collision
+  handling", Q-SIM-6).
+- `SIM-DECK-019` (warning) `Simulating stale extraction of <cell>`: the
+  testbench reuses the existing extraction (`sim dut layout <cell> -reuse`).
+- `SIM-DECK-020` (warning) `net <name>: no layout name (<reason>)`, `net
+  <name>: the netlister's map has no layout point`: the map entry keeps an
+  empty layout name ("Net name map").
+- `SIM-DECK-021` `resistance extraction of <cell> failed`: mode `rc`'s
+  `extresist` run failed without a message of its own (otherwise its
+  message is the diagnostic).
+- `SIM-DECK-022` `net map limit <n> exceeded by layout <cell>`: more than
+  4 194 304 net-name map entries and subcircuit instances
+  (`DeckLimits::max_map_entries`; standing rule on crafted-input limits).
+
 ## SIMRES
 
 Codes of result storage, raw files, CSV export and waveform measurements
@@ -359,6 +378,11 @@ fails when the two disagree.
 | `SIM-DECK-015` | error | A deck line holds a newline, carriage return or NUL character. |
 | `SIM-DECK-016` | error | A .lib file outside the PDK store (until model library resolution). |
 | `SIM-DECK-017` | error | A deck limit setting is zero or above twice its default. |
+| `SIM-DECK-018` | warning | A node or instance of a layout DUT was renamed for a case collision. |
+| `SIM-DECK-019` | warning | A layout DUT is simulated from its existing extraction (reuse). |
+| `SIM-DECK-020` | warning | A net of a layout DUT has no layout name. |
+| `SIM-DECK-021` | error | The resistance extraction of a layout DUT failed. |
+| `SIM-DECK-022` | error | The net-name map limit of a layout DUT was exceeded. |
 | `SIM-ENGINE-001` | error | No worker host or engine plugin is available on this platform; simulation is unavailable. |
 | `SIM-ENGINE-002` | error | Simulation engine terminated: the worker did not complete its version handshake in time. |
 | `SIM-ENGINE-003` | error | Simulation engine terminated: the worker speaks another protocol version. |
