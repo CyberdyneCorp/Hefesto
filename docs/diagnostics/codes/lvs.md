@@ -283,7 +283,7 @@ fails when the two disagree.
 | `LVS-READ-025` | error | One read performs more than 65536 `.INCLUDE` reads, or its includes hold more than 64 times the logical-line limit in bytes (an include tree that multiplies, below the depth limit); the read stops. |
 | `LVS-READ-026` | info | A Verilog placeholder is replaced by a SPICE definition (`Verilog placeholder <c> replaced by SPICE definition`); its instances follow the SPICE port order by pin name. |
 | `LVS-READ-027` | warning | A Verilog statement is skipped: a syntax error, an unsupported construct, an undefined macro or a port the module does not have. |
-| `LVS-READ-028` | error | A Verilog limit is exceeded (bus width 1048576 bits, 16777216 elaborated bits or generate-loop iterations per read, 4194304 generate-loop body tokens per read, nesting depth 64, macro expansion bytes); the read stops. |
+| `LVS-READ-028` | error | A Verilog limit is exceeded (bus width 1048576 bits, 16777216 elaborated bits or generate-loop iterations per read, 1048576 generate-loop tokens per read, nesting depth 64, macro expansion bytes); the read stops. |
 | `LVS-READ-029` | warning | A `.sim` or `.ext` record is malformed or names an unknown use; the record is skipped. |
 | `LVS-REDUCE-001` | warning | A permutable pair of a class names a pin the class does not have (`Class <c> does not have pin <p>.`); no permutation of that class is applied. |
 | `LVS-REPORT-001` | error | A `format` column width is not between 1 and 4096 (Q-LVS-16). |

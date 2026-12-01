@@ -56,10 +56,11 @@ struct ReadLimits {
   std::uint64_t elaborated_bits = std::uint64_t{1} << 24;      // 16777216 per read
   std::uint64_t generate_iterations = std::uint64_t{1} << 24;  // 16777216 per read
   std::size_t nesting = 64;
-  // M9 R6 integration (standing rule, both modes, LVS-READ-028): the body
-  // tokens all generate-loop iterations of one read visit, so a loop that
-  // elaborates nothing cannot run 16777216 long bodies.
-  std::uint64_t generate_tokens = std::uint64_t{1} << 22;  // 4194304 per read
+  // M9 R6 integration (standing rule, both modes, LVS-READ-028): the
+  // tokens all generate-loop iterations of one read visit (condition, step
+  // and body), so a loop that elaborates nothing cannot run millions of
+  // iterations.
+  std::uint64_t generate_tokens = std::uint64_t{1} << 20;  // 1048576 per read
 };
 
 /// LVS-READ-022 when a limit is zero or above twice its default.

@@ -167,9 +167,10 @@ class VerilogReader {
   std::optional<GenerateLoop> loop_header(ModuleState& module);
   std::optional<std::int64_t> loop_step(ModuleState& module, const GenerateLoop& loop);
   void generate_for(ModuleState& module, std::size_t depth);
-  /// Counts one generate-loop iteration and its body tokens against the
-  /// read's limits (LVS-READ-028); false after failing the read.
-  bool charge_iteration(const Token& where, std::uint64_t body_tokens);
+  /// Counts one generate-loop iteration and the tokens it visits (its
+  /// condition, step and body) against the read's limits (LVS-READ-028);
+  /// false after failing the read.
+  bool charge_iteration(const Token& where, std::uint64_t tokens);
   void finish_module(ModuleState& module);
   void skip_type_words();
   void skip_parenthesized_rest();  // after a `(`: to and past its `)`
@@ -207,7 +208,7 @@ class VerilogReader {
   std::optional<diag::Diagnostic> fatal_;
   std::uint64_t devices_ = 0;
   std::uint64_t iterations_ = 0;  // generate-loop iterations of the read
-  std::uint64_t generate_tokens_ = 0;  // body tokens those iterations visit
+  std::uint64_t generate_tokens_ = 0;  // tokens those iterations visit
   std::uint64_t elaborated_ = 0;  // bits of nets and connections elaborated by the read
   std::vector<PendingInstance> pending_;
   std::vector<std::pair<CellId, std::vector<std::pair<NetId, NetId>>>> aliases_;

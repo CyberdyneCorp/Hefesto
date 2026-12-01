@@ -260,26 +260,27 @@ TEST_CASE("automatic black boxes apply to empty modules", "[cap:lvs-netlist-inpu
 
 // ---------------------------------------------------------------- limits
 
-TEST_CASE("Generate-loop body tokens are limited per read in both modes",
+TEST_CASE("Generate-loop tokens are limited per read in both modes",
           "[cap:lvs-netlist-input][req:Input limits]") {
-  // Fuzz timeout of round 6: `!i < 3` is always true, so a loop with a long
-  // body that elaborates nothing ran 16777216 iterations.
+  // Fuzz timeouts of round 6: `!i < 3` is always true, so a loop whose body
+  // elaborates nothing ran millions of iterations. Each iteration of these
+  // loop visits 16 or 17 tokens (condition, step and body).
   for (const bool compat : {true, false}) {
     Reading r;
     r.options.netgen_compat = compat;
-    r.options.limits.generate_tokens = 40;
+    r.options.limits.generate_tokens = 70;
     const auto ok = verilog(r, "module t; for (genvar i = 0; i < 4; i = i + 1) m u (x); endmodule\n");
     CHECK(ok.ok());
     Reading again;
     again.options.netgen_compat = compat;
-    again.options.limits.generate_tokens = 40;
+    again.options.limits.generate_tokens = 70;
     const auto read = verilog(again, "module t; for (genvar i = 0; !i < 3; i = i + 1) m u (x); endmodule\n");
     REQUIRE_FALSE(read.ok());
     CHECK(read.error().code == codes::kVerilogLimit);
-    CHECK(read.error().text.find("body tokens") != std::string::npos);
+    CHECK(read.error().text.find("generate-loop tokens") != std::string::npos);
   }
   lvs::ReadLimits limits;
-  limits.generate_tokens = (std::uint64_t{1} << 23) + 1;
+  limits.generate_tokens = (std::uint64_t{1} << 21) + 1;
   CHECK_FALSE(lvs::validate_limits(limits).ok());
 }
 
