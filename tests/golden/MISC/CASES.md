@@ -60,11 +60,11 @@ Cases to be captured by running Magic (fc5daa9e) headless. "minimal tech" means 
 | MISC-PLOT-09 | plot-output | pnm `draw m1 metal2` and `map m2 m1 poly` lines | .pnm pixel colours | PNM style lines (blending) |
 | MISC-PLOT-10 | plot-output | diagonal (split) tiles in PS and PNM | `tb` lines; pixel pattern | PostScript paint output; PNM rasterisation |
 | MISC-PLOT-11 | plot-output | tech without plot section; `plot postscript x.ps`, then `plot pnm x` (Magic exits 139 in both plots: no plot section) | warning text, exit status, outputs when written | Technology plot section structure |
-| MISC-PLOT-12 | plot-output | `plot svg v` under Cairo display | v.svg exists, dimensions | SVG plot |
+| MISC-PLOT-12 | plot-output | `plot svg v` under Cairo display, the drawing area sized to 512 x 484 first (Q-MISC-114 (a)) | area.txt, v.svg exists, dimensions | SVG plot |
 | MISC-PLOT-13 | plot-output | `plot`, `plot help`, `plot foo` in the Cairo variant (`plot versatec` is not run: Magic would rasterise and spool through `lp`) | stdout, stderr | Plot command and plotted region (Q-MISC-51: the `versatec` help lines are masked) |
 | MISC-PLOT-14 | plot-output | sky130A, `sky130_fd_sc_hd__inv_1`, `plot pnm inv` | inv.pnm, stdout | PNM rasterisation and file format; PNM style lines (`default`, `draw ... no_color_at_all`) |
 | MISC-PLOT-15 | plot-output | gf180mcuD, `gf180mcu_fd_sc_mcu7t5v0__inv_1`, `plot pnm inv 400` | inv.pnm, stdout | PNM rasterisation and file format; PNM style lines |
-| MISC-PLOT-16 | plot-output | ihp-sg13g2, `sg13g2_inv_1` (from the `sg13g2_stdcell` LEF of the ihp-lef set), `plot pnm inv 400` | inv.pnm, stdout | PNM rasterisation and file format; PNM style lines |
+| MISC-PLOT-16 | plot-output | ihp-sg13g2, `sg13g2_inv_1` (from the `sg13g2_stdcell` LEF of the ihp-lef set), `plot pnm inv 400` | inv.pnm, stdout (`magic-undo-note` mask, Q-LEFDEF-22) | PNM rasterisation and file format; PNM style lines |
 | MISC-PLOT-17 | plot-output | argument errors: `plot postscript`, `plot pnm a 1 2 3`, `plot pnm x abc`, `plot pnm x 0`, `plot parameters ps_cellid 3`, `plot parameters nosuch 1` | stdout, stderr | Plot command and plotted region; Plot parameters (Q-MISC-51: the Versatec part of the listing is masked) |
 | MISC-PLOT-18 | plot-output | `plot pnm out 100`, `plot pnm ./out2 100`, `plot pnm sub.d/out3 100` | file names (out.pnm, out2, sub.d/out3) | Plot command and plotted region (extension rule, Q-MISC-55, ON) |
 | MISC-PLOT-19 | plot-output | empty area; `pnmbackground 0`; `pnmdownsample 1` | stdout, bg.pnm, ds.pnm | PNM rasterisation and file format; Plot parameters |
