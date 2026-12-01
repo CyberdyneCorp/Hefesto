@@ -124,7 +124,7 @@ TEST_CASE("an open window takes new chrome flags and keeps its layout area",
   windows.remove_observer(observer);
 }
 
-TEST_CASE("loading a cell frames its bounding box","[cap:ui-windows-and-views][req:Loading a cell into a window]") {
+TEST_CASE("loading a cell frames its bounding box", "[cap:ui-windows-and-views][req:Loading a cell into a window]") {
   CHECK(view::load_frame({0, 0, 100, 50}) == db::Rect{-10, -10, 110, 60});
   db::CellDef def("inv", 8);
   def.set_bboxes({0, 0, 100, 50}, {0, 0, 100, 50});
