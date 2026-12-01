@@ -59,7 +59,7 @@ std::optional<std::size_t> flatten_bounded(RunState& state, bool first, CellId p
                                                           std::to_string(limit) + " devices in a cell.");
     return std::nullopt;
   }
-  return flatten_instances(db, parent, klass);
+  return flatten_instances(db, parent, klass, !state.options.netgen_compat);
 }
 
 void flatten_unmatched(RunState& state, bool first, CellId cell) {
@@ -194,18 +194,22 @@ class PreMatch {
   }
 
   /// Heuristic 1: every child class present in both circuits moves toward
-  /// agreement (none moves away, at least one gets closer).
+  /// agreement (none moves away, at least one gets closer). With no such
+  /// child class the condition holds vacuously, so a class pair whose cells
+  /// hold no instances is flattened in both (NG-PROP-10, NG-SET-08).
   bool both_improve(const std::string& key, const Tally& t1, const Tally& t2, CellId x1, CellId x2) const {
     const Tally child1 = tally(true, x1);
     const Tally child2 = tally(false, x2);
     const auto new1 = after(t1, key, child1);
     const auto new2 = after(t2, key, child2);
     bool closer = false;
+    bool compared = false;
     for (const auto* child : {&child1, &child2}) {
       for (const auto& [k, unused] : child->counts) {
         if (count(t1.counts, k) == 0 || count(t2.counts, k) == 0) {
           continue;
         }
+        compared = true;
         const auto before = distance(count(t1.counts, k), count(t2.counts, k));
         const auto now = distance(count(new1, k), count(new2, k));
         if (now > before) {
@@ -214,7 +218,7 @@ class PreMatch {
         closer = closer || now < before;
       }
     }
-    return closer;
+    return closer || !compared;
   }
 
   /// Heuristics 2 and 3: the summed disagreement over the class and its

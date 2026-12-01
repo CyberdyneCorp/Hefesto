@@ -552,6 +552,14 @@ def prop_cases() -> list[Case]:
              pair("* a\n.subckt top a b\nX1 a b cap_mim w=2 l=3\n.ends\n.subckt cap_mim p n\n.ends\n",
                   "* b\n.subckt top a b\nX1 a b cap_mim area=6\n.ends\n.subckt cap_mim p n\n.ends\n",
                   "property {* cap_mim} derive area w l\n"), lvs_outputs=True),
+        # NG-PROP-12 (M9 R6, LVSFLOW): the (<flag>) values of OI-4 / R3-7 d.
+        Case("NG-PROP-12", cap, ["When properties are checked"],
+             "Two parallel nmos whose drains are no-connects in circuit 1 and tied together on an internal net "
+             "in circuit 2: 'Parallelized instances disagree on pin connections' with both flags.",
+             [run],
+             pair("* a\n.subckt top g s b\nM1 n1 g s b nmos W=1u L=0.15u\nM2 n2 g s b nmos W=1u L=0.15u\n.ends\n",
+                  "* b\n.subckt top g s b\nM1 x g s b nmos W=1u L=0.15u\nM2 x g s b nmos W=1u L=0.15u\n.ends\n",
+                  "property {* nmos} parallel {W add}\n"), lvs_outputs=True),
     ]
 
 
@@ -617,6 +625,33 @@ def hier_cases() -> list[Case]:
                          ".subckt top A Y VDD\nX1 A Y inv\n.ends\n",
               "b.spice": ".subckt inv A Y VDD\nM1 Y A VDD VDD pmos W=2u L=0.15u\n.ends\n"
                          ".subckt top A Y VDD\nX1 A Y VDD inv\n.ends\n"}, lvs_outputs=True),
+        # NG-HIER-10..13 (M9 R6, LVSFLOW): behaviours the spec team could not establish from netgen's text.
+        Case("NG-HIER-10", cap, ["Black boxes and flattening prohibitions"],
+             "-noflatten={nand.*} with a mismatched nand2 subcell: whether the list takes a pattern (capture "
+             "run 46467964752: lvs fails with 'No such cell or bad file number!' and writes no comp.out).",
+             [lvs("input/a.spice top", "input/b.spice top", "", "-noflatten={nand.*}")],
+             {"a.spice": nand_bad + ".subckt top A B Y VDD VSS\nX1 A B Y VDD VSS nand2\n.ends\n",
+              "b.spice": NAND2 + ".subckt top A B Y VDD VSS\nX1 A B Y VDD VSS nand2\n.ends\n"}),
+        Case("NG-HIER-11", cap, ["Black boxes and flattening prohibitions"],
+             "-noflatten=<file> naming nand2 after a # comment line: the file form of the no-flatten list.",
+             [lvs("input/a.spice top", "input/b.spice top", "", "-noflatten=input/noflat.txt")],
+             {"a.spice": nand_bad + ".subckt top A B Y VDD VSS\nX1 A B Y VDD VSS nand2\n.ends\n",
+              "b.spice": NAND2 + ".subckt top A B Y VDD VSS\nX1 A B Y VDD VSS nand2\n.ends\n",
+              "noflat.txt": "# cells kept whole\nnand2\n"}, lvs_outputs=True),
+        Case("NG-HIER-12", cap, ["Black boxes and flattening prohibitions"],
+             "-noflatten={and2} with a mismatched nand2 subcell: whether the pattern is anchored.",
+             [lvs("input/a.spice top", "input/b.spice top", "", "-noflatten={and2}")],
+             {"a.spice": nand_bad + ".subckt top A B Y VDD VSS\nX1 A B Y VDD VSS nand2\n.ends\n",
+              "b.spice": NAND2 + ".subckt top A B Y VDD VSS\nX1 A B Y VDD VSS nand2\n.ends\n"},
+             lvs_outputs=True),
+        Case("NG-HIER-13", cap, ["Flattening semantics"],
+             "A layout-only cell sub with parameter w=1 holding X1 a b cdev v='w*2', called with w=3, against "
+             "a flat cdev v=6: whether flattening evaluates the expression with the instance's parameters.",
+             [lvs("input/a.spice top", "input/b.spice top", "input/setup.tcl")],
+             {"a.spice": ".subckt cdev p n\n.ends\n.subckt sub a b w=1\nX1 a b cdev v='w*2'\n.ends\n"
+                         ".subckt top a b\nX1 a b sub w=3\n.ends\n",
+              "b.spice": ".subckt cdev p n\n.ends\n.subckt top a b\nX1 a b cdev v=6\n.ends\n",
+              "setup.tcl": "property {* cdev} add {v double}\n"}, lvs_outputs=True),
     ]
 
 
@@ -654,6 +689,28 @@ def pin_cases() -> list[Case]:
              [run],
              {"a.spice": ".subckt sub a[0] y\nR1 a[0] y 1k\n.ends\n.subckt top a y\nX1 a y sub\n.ends\n",
               "b.spice": ".subckt sub a y\nR1 a y 1k\n.ends\n.subckt top a y\nX1 a y sub\n.ends\n"},
+             lvs_outputs=True),
+        # NG-PIN-07..09 (M9 R6, LVSFLOW): forced pairing by name and proxy<name> ports.
+        Case("NG-PIN-07", cap, ["Pin matching", "Black boxes and flattening prohibitions"],
+             "A mismatched subcell sub kept whole by -noflatten={sub}, its ports in another order in each "
+             "netlist: forced pin matching pairs them by name.",
+             [lvs("input/a.spice top", "input/b.spice top", "", "-noflatten={sub}")],
+             {"a.spice": ".subckt sub A B Y\nR1 A Y 1k\nR2 B Y 2k\n.ends\n.subckt top a b y\nX1 a b y sub\n.ends\n",
+              "b.spice": ".subckt sub Y B A\nR1 A Y 1k\nR2 B Y 2k\nR3 A B 3k\n.ends\n"
+                         ".subckt top a b y\nX1 y b a sub\n.ends\n"}, lvs_outputs=True),
+        Case("NG-PIN-08", cap, ["Pin matching"],
+             "Subcell sub with a connected port C in the layout only (an internal net in the schematic): the "
+             "proxyC port added to circuit 2 and the parent result.",
+             [lvs("input/a.spice top", "input/b.spice top")],
+             {"a.spice": ".subckt sub A Y C\nR1 A Y 1k\nR2 Y C 1k\n.ends\n.subckt top a y c\nX1 a y c sub\n.ends\n",
+              "b.spice": ".subckt sub A Y\nR1 A Y 1k\nR2 Y n 1k\n.ends\n.subckt top a y c\nX1 a y sub\n.ends\n"},
+             lvs_outputs=True),
+        Case("NG-PIN-09", cap, ["Pin matching"],
+             "Subcell sub with a connected port C in the schematic only (an internal net in the layout): the "
+             "port appended and the proxyC port added to circuit 1 and its instances.",
+             [lvs("input/a.spice top", "input/b.spice top")],
+             {"a.spice": ".subckt sub A Y\nR1 A Y 1k\nR2 Y n 1k\n.ends\n.subckt top a y c\nX1 a y sub\n.ends\n",
+              "b.spice": ".subckt sub A Y C\nR1 A Y 1k\nR2 Y C 1k\n.ends\n.subckt top a y c\nX1 a y c sub\n.ends\n"},
              lvs_outputs=True),
     ]
 
@@ -868,49 +925,55 @@ DEFERRAL_REASON = ("captured from netgen 1.5.327 (m9-lvs-simulation design D19);
                    "status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)")
 TWO_RUNS = ("comp.out is the second lvs run's: after netgen's failed reset the second run reads the netlists "
             "again into files 2 and 3 of the same session, which the lvs command does not do (lvs/cmd session)")
-PDK_UNREPLAYED = ("not replayed yet: no CI leg or local run has the PDK data set this case stages, so the "
-                  "comp outputs were never compared (lvs/hier with the PDK setup file)")
+PDK_UNREPLAYED = ("not replayed yet: no ci.yml leg stages the gf180mcu-netgen or ihp-netgen data set (only "
+                  "golden-capture.yml fetches them) and no local run has it, so the comp outputs were never "
+                  "compared (ci.yml owner: stage the set on one leg)")
+PARTITION = ("the pin table of a pair that is not equivalent pairs the nets of its illegal classes (netgen: "
+             "'(no pin, node is a)' | 'b'); lvs/hier pin matching gets only the matched nets until it uses "
+             "lvs/cmp's class partition (illegal_net_classes, LVSCORE M9 R6)")
 GROUPING = ("all mismatch fragments of a pair form one class until lvs/cmp exposes its class partition (R3-9)")
 # comp.out/comp.json outputs that do not replay yet (M9 round 4 replay, LVSCORE), with the reason.
 COMP_DEFERRED: dict[str, tuple[tuple[str, ...], str]] = {
     "NG-HIER-04": (("comp.out",), TWO_RUNS),
     "NG-HIER-06": (("comp.out",), TWO_RUNS),
-    "NG-HIER-07": (("comp.out",), "shorted ports after zero-valued removal: netgen's second compare attempt logs "
-                   "no summary and reports Y1/Y2 as shorted pins (lvs-hierarchy 'Duplicate and shorted pins'; "
-                   "spec text asked of the LVS spec team)"),
+    "NG-HIER-07": (("comp.out",), "netgen's zero-valued removal leaves circuit 1's buf with no devices (its "
+                   "console: 'Circuit buf contains 0 device instances', then 'Circuit buf contains no devices.'), "
+                   "so no summary is logged, the pins pair by name and Y2/Y1 are shorted; lvs/reduce removes only "
+                   "the zero-valued R2 (LVSCORE; proposed netgen-compat row)"),
     "NG-HIER-08": (("comp.out",), "a series merge after a parallel merge: netgen sums the three resistors "
                    "(4000), Hefesto reconciles 2k||1k in series with 1k (record order of the merge, spec text "
                    "asked of the LVS spec team)"),
     "NG-NAME-02": (("comp.out",), "structural Verilog input (task 6.3, CORE-NOTIMPL-009)"),
     "NG-NAME-03": (("comp.out",), "the reader's 'Binary input' rule stops on a UTF-8 name netgen reads (spec "
                    "versus capture, asked of the LVS spec team)"),
-    "NG-PIN-02": (("comp.out",), GROUPING),
-    "NG-PDK-01": (("comp.out", "comp.json"), "netgen writes the placeholder 'Warning: Equate pins:  cell <c> "
-                  "is a placeholder, treated as a black box.' line twice per black-box pair, the lvs flow once "
-                  "(comp.out line 4 on the CI legs that have the sky130-xschem set; lvs/hier black boxes)"),
+    "NG-PIN-02": (("comp.out",), GROUPING + "; and " + PARTITION),
     "NG-PDK-02": (("comp.out", "comp.json"), PDK_UNREPLAYED),
     "NG-PDK-03": (("comp.out", "comp.json"), PDK_UNREPLAYED),
-    "NG-PIN-03": (("comp.out",), "a subcell pin missing in one circuit: netgen lists it as (no matching pin) in "
-                  "the subcell's pin table (lvs/hier pin matching)"),
     "NG-PIN-04": (("comp.out",), "structural Verilog input (task 6.3, CORE-NOTIMPL-009)"),
-    "NG-PIN-05": (("comp.out",), "netgen logs 'Netlists do not match.' for the port-error pair before its "
-                  "fragments (lvs/hier per-pair flow)"),
+    "NG-PIN-05": (("comp.out",), PARTITION),
+    "NG-PIN-08": (("comp.out",), "netgen does not log 'Resolving symmetries by pin name.' for the sub pair, "
+                  "the comparison does (lvs/cmp symmetry resolution, LVSCORE)"),
+    "NG-PIN-09": (("comp.out",), "netgen reports the dangling pin of circuit 1's r:2 as a property error "
+                  "('Parallelized instances disagree on pin connections.' on an unmerged device; lvs/prop, "
+                  "LVSCORE)"),
+    "NG-HIER-12": (("comp.out",), PARTITION),
+    "NG-HIER-13": (("comp.out",), "netgen prints 'cutoff=0%' for a 'property add {v double}' with no tolerance, "
+                   "Hefesto 1% (lvs/setup property add default tolerance, LVSREAD)"),
     "NG-PROP-05": (("comp.out",), TWO_RUNS),
     "NG-PROP-06": (("comp.out",), "as/ad associated to source/drain on a flipped device: netgen reports property "
                    "errors where the spec scenario swaps as/ad (spec versus capture, asked of the LVS spec team)"),
     "NG-PROP-07": (("comp.out",), TWO_RUNS),
-    "NG-PROP-10": (("comp.out",), "netgen flattens the r1 instances of top before merging ('Flattening instances "
-                   "of r1 in cell top (0) makes a better match'; pre-match heuristic, Q-LVS-11)"),
     "NG-RED-03": (("comp.out",), TWO_RUNS),
     "NG-RED-04": (("comp.out",), "netgen reports property errors with no detail lines for the 2x2 resistor "
                   "network, Hefesto reconciles it to a match (Q-LVS-10 failure path, lvs/prop)"),
     "NG-RED-05": (("comp.out",), TWO_RUNS),
-    "NG-REP-02": (("comp.json",), "JSON pins follow netgen's matching order, and the property values print the "
-                  "merged M (lvs/report)"),
-    "NG-REP-03": (("comp.json",), "JSON pins follow netgen's matching order, and doubles print as 1e-6 "
-                  "(lvs/report)"),
-    "NG-SET-08": (("comp.out",), "netgen flattens the r1 instances of top before merging (pre-match heuristic, "
-                  "Q-LVS-11)"),
+    "NG-PROP-12": (("comp.out",), "netgen writes the pin-connection mismatch without the 'nmos:1 vs. nmos:1:' "
+                   "line and names each pin by its net (n1, x); the (1)/(0) flags agree (OI-4; lvs/prop, LVSCORE)"),
+    "NG-REP-02": (("comp.json",), "the JSON property values of a merged device print the key M and the merged "
+                  "count (netgen: ['M', '2'] against ['M', '1']); Hefesto's value_of finds no M property "
+                  "(lvs/hier/fragments.cpp, LVSCORE)"),
+    "NG-REP-03": (("comp.json",), "the JSON property values print doubles as netgen's JSON does ('1e-6', "
+                  "'1.05e-6'), Hefesto the value as written ('1u'; lvs/hier/fragments.cpp value_of, LVSCORE)"),
     "NG-SET-09": (("comp.out",), "equate classes pin-list form: netgen renames blk2's pins to x and y "
                   "(lvs/setup equate pins)"),
 }

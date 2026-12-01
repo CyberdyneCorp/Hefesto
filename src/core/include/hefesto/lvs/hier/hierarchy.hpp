@@ -70,7 +70,11 @@ struct QueueInput {
 /// and copies the global nets. Does nothing for the cell itself, a
 /// placeholder or a cell that is not a subcircuit, nor when
 /// flatten_exceeds_limit() holds. Returns the instances flattened.
-std::size_t flatten_instances(NetlistDb& db, CellId parent, CellId klass);
+/// Without `instance_parameters` the expressions are evaluated with the
+/// subcircuit's defaults only, as netgen does (NG-HIER-13: `v='w*2'` of
+/// `sub w=1` called with `w=3` gives 2; the lvs flow passes false with
+/// netgen-compat ON).
+std::size_t flatten_instances(NetlistDb& db, CellId parent, CellId klass, bool instance_parameters = true);
 
 /// Whether flattening the direct instances of `klass` in `parent` would
 /// leave more than `limit` (at most kMaxDevicesPerRun) instances in

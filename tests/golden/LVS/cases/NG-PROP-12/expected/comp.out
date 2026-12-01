@@ -1,0 +1,30 @@
+
+Class top (0):  Merged 1 parallel devices.
+Class top (1):  Merged 1 parallel devices.
+Subcircuit summary:
+Circuit 1: top                             |Circuit 2: top                             
+-------------------------------------------|-------------------------------------------
+nmos (2->1)                                |nmos (2->1)                                
+Number of devices: 1                       |Number of devices: 1                       
+Number of nets: 4                          |Number of nets: 4                          
+---------------------------------------------------------------------------------------
+Netlists match uniquely with property errors.
+  Parallelized instances disagree on pin connections.
+    Circuit1 instance nmos:1 pin n1 connections are no connects (1)
+    Circuit2 instance nmos:1 pin x connections are tied together (0)
+
+Subcircuit pins:
+Circuit 1: top                             |Circuit 2: top                             
+-------------------------------------------|-------------------------------------------
+g                                          |g                                          
+s                                          |s                                          
+b                                          |b                                          
+---------------------------------------------------------------------------------------
+Cell pin lists are equivalent.
+Device classes top and top are equivalent.
+
+Final result: Circuits match uniquely.
+Property errors were found.
+
+The following cells had property errors:
+ top
