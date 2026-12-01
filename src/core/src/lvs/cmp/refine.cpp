@@ -11,7 +11,7 @@
 // signatures differ is split by signature. So a key collision never joins
 // two vertices whose neighbourhoods differ (Q-LVS-4), in both modes.
 //
-// M9 R6 (netgen-compat ON, no Q-row; proposed to the user): a pin whose
+// M9 R6 (netgen-compat ON, proposed row R6-15): a pin whose
 // neighbour is in an illegal class adds nothing to a key or a signature, so
 // a class reached only through illegal classes is not split (NG-PIN-02,
 // NG-REP-04, NG-RED-03 keep their 2:2 net class whole; NG-PIN-05 still

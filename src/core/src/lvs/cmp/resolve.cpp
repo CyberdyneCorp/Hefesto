@@ -203,7 +203,7 @@ PairResult Comparison::State::resolve() {
     stage.run(*this);
     value = settle(*this);
   }
-  // M9 R6 (no Q-row; proposed to the user, NG-ALG-04): netgen-compat ON
+  // M9 R6 (proposed row R6-16, NG-ALG-04): netgen-compat ON
   // prints the verdict of stages a-c, so symmetries that only arbitrary
   // pairing resolves are reported (`Netlists match with 1 symmetry.`) while
   // the pair's result is the one after pairing; OFF prints the final value.

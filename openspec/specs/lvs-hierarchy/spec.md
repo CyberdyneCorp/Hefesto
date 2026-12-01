@@ -101,7 +101,7 @@ Flattening an instance i of subcircuit s into parent p SHALL:
 1. Replace i with copies of s's contents.
 2. Name each copied instance `<i>/<name>` and each internal net `<i>/<net>`. `<i>` is the instance name; a leading `/` added by the SPICE reader is part of it.
 3. Connect s's port nets to the parent nets on i's pins.
-4. Evaluate s's property defaults and expressions with i's parameters.
+4. Evaluate s's property defaults and expressions: with `netgen-compat` OFF with i's parameters, then s's defaults; with `netgen-compat` ON with s's own defaults only, ignoring i's parameters (NG-HIER-13; proposed row R6-22). This holds for the `lvs` flow and for the setup `flatten` command alike.
 5. Copy s's global nets into p.
 
 Flattening SHALL never apply to:
@@ -118,6 +118,11 @@ Compatibility: exact
 - **GIVEN** instance `/x1` of `inv` with internal net `n1`
 - **WHEN** it is flattened into `top`
 - **THEN** `top` SHALL contain a net named `/x1/n1`
+
+#### Scenario: Copied expressions per mode
+- **GIVEN** subcircuit `res` with default `w=1` holding `R1 a b 'w*2'`, instanced in `top` as `X1 a b res w=5`
+- **WHEN** `X1` is flattened, by `lvs` or by the setup command `flatten {top 0}`
+- **THEN** the copied resistor's value SHALL be `2` with `netgen-compat` ON and `10` with `netgen-compat` OFF (proposed row R6-22)
 
 ### Requirement: Duplicate and shorted pins
 Before comparison, and before any pin matching, the engine SHALL examine every pair of ports of a cell that share a net:
@@ -218,7 +223,9 @@ netgen also defines the results −1 and −2 (`Cell pin lists for <a> and <b> d
 
 **Forced mode.** `-force` SHALL match pins by name alone, ignoring the partition. `lvs` uses it for black boxes and for cells it continues past.
 
-**Placeholders.** When no partition exists and black-boxing is off, if either cell is a placeholder, both SHALL be marked placeholders and `Warning: Equate pins:  cell <c> is a placeholder, treated as a black box.` SHALL be printed to the log once for each of the two cells that is a placeholder, circuit 1's cell first, each line naming its own cell, also when the two cells have the same name (NG-PDK-01 prints the line twice for each pair of black boxes).
+**Placeholders.** When no partition exists and black-boxing is off, if either cell is a placeholder, both SHALL be marked placeholders and `Warning: Equate pins:  cell <c> is a placeholder, treated as a black box.` SHALL be printed to the log once for each of the two cells that is a placeholder (its flag set before this marking), circuit 1's cell first, each line naming its own cell, also when the two cells have the same name (NG-PDK-01 prints the line twice for each pair of black boxes), in both `netgen-compat` modes (proposed row R6-19). A pair that `lvs` black-boxes (it continues past it) is marked placeholders first, so it writes two lines.
+
+**Proxy nets.** The new parent net of a proxy pin (`lvs-reports` "Pin table") SHALL be named `dummy_<n>`, n being the parent's net count before it; when the parent already has a net of that name, n SHALL be the next number that names no net, in both `netgen-compat` modes (proposed row R6-23).
 Compatibility: exact
 (netgen ref: tcltk/tclnetgen.c:3115-3205, base/netcmp.c:7344-7480, base/netcmp.c:7483-7620, base/netcmp.c:7636-8525)
 
@@ -241,6 +248,16 @@ Compatibility: exact
 - **GIVEN** both circuits call the undefined subcircuit `sky130_fd_pr__nfet_01v8`, so both hold a placeholder of that name
 - **WHEN** `lvs` reaches that pair
 - **THEN** the log SHALL contain `Circuit 1 cell sky130_fd_pr__nfet_01v8 and Circuit 2 cell sky130_fd_pr__nfet_01v8 are black boxes.` followed by the line `Warning: Equate pins:  cell sky130_fd_pr__nfet_01v8 is a placeholder, treated as a black box.` twice (NG-PDK-01)
+
+#### Scenario: Placeholder warning only for the placeholder cell
+- **GIVEN** pin matching without a partition, black-boxing off, circuit 1's cell `bb` with contents and circuit 2's cell `bb_ph` a placeholder
+- **WHEN** the pins are matched, in either `netgen-compat` mode
+- **THEN** the log SHALL contain `Warning: Equate pins:  cell bb_ph is a placeholder, treated as a black box.` once and no such line for `bb`, and both cells SHALL be marked placeholders (proposed row R6-19)
+
+#### Scenario: Proxy net name already taken
+- **GIVEN** circuit 1's `top` with four nets, one of them `dummy_4`, whose instance of `sub` gets a proxy pin
+- **WHEN** pin matching adds the proxy pin's parent net
+- **THEN** the new net SHALL be `dummy_5` and the pin table SHALL show `(no pin, node is dummy_5)` (proposed row R6-23)
 
 ### Requirement: Black boxes and flattening prohibitions
 A cell SHALL be treated as a black box when any of these holds:

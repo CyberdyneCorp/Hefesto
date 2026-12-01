@@ -263,18 +263,20 @@ TEST_CASE("automatic black boxes apply to empty modules", "[cap:lvs-netlist-inpu
 TEST_CASE("Generate-loop tokens are limited per read in both modes",
           "[cap:lvs-netlist-input][req:Input limits]") {
   // Fuzz timeouts of round 6: `!i < 3` is always true, so a loop whose body
-  // elaborates nothing ran millions of iterations. Each iteration of these
-  // loop visits 16 or 17 tokens (condition, step and body).
+  // elaborates nothing ran millions of iterations. R6-9 (fix pass): an
+  // iteration is charged the tokens it visits (condition, step and body)
+  // beyond 64 per bit or instance it elaborated.
   for (const bool compat : {true, false}) {
     Reading r;
     r.options.netgen_compat = compat;
     r.options.limits.generate_tokens = 70;
-    const auto ok = verilog(r, "module t; for (genvar i = 0; i < 4; i = i + 1) m u (x); endmodule\n");
+    const auto ok = verilog(r, "module t; for (genvar i = 0; i < 40; i = i + 1) m u (x); endmodule\n");
     CHECK(ok.ok());
+    CHECK(r.cell("t").instances.size() == 40);
     Reading again;
     again.options.netgen_compat = compat;
     again.options.limits.generate_tokens = 70;
-    const auto read = verilog(again, "module t; for (genvar i = 0; !i < 3; i = i + 1) m u (x); endmodule\n");
+    const auto read = verilog(again, "module t; for (genvar i = 0; !i < 3; i = i + 1) begin end endmodule\n");
     REQUIRE_FALSE(read.ok());
     CHECK(read.error().code == codes::kVerilogLimit);
     CHECK(read.error().text.find("generate-loop tokens") != std::string::npos);
@@ -282,6 +284,45 @@ TEST_CASE("Generate-loop tokens are limited per read in both modes",
   lvs::ReadLimits limits;
   limits.generate_tokens = (std::uint64_t{1} << 21) + 1;
   CHECK_FALSE(lvs::validate_limits(limits).ok());
+}
+
+TEST_CASE("A productive generate loop of 65536 iterations reads in both modes",
+          "[cap:lvs-netlist-input][req:Input limits]") {
+  // Regression (R6-9, fix pass): charging every iteration's whole span made
+  // this loop (about 40 tokens per iteration, 2.6 M in all) fail with the
+  // default limit of 1048576 tokens, far below the iteration and
+  // elaborated-bit limits.
+  const std::string text =
+      "module t(x, y, z); input [65535:0] x, y, z;\n"
+      "for (genvar i = 0; i < 65536; i = i + 1) cell u (.a(x[i]), .b(y[i]), .c(z[i]));\nendmodule\n";
+  for (const bool compat : {true, false}) {
+    Reading r;
+    r.options.netgen_compat = compat;
+    const auto read = verilog(r, text);
+    REQUIRE(read.ok());
+    CHECK(r.cell("t").instances.size() == 65536);
+  }
+}
+
+TEST_CASE("A generate body that visits many tokens per elaborated item is charged",
+          "[cap:lvs-netlist-input][req:Input limits]") {
+  // R6-9 (fix pass): each elaborated item (the instance, its connection
+  // bit) pays for 64 tokens of its iteration; the skipped branch of 320
+  // tokens beside it is charged.
+  std::string skipped;
+  for (int k = 0; k < 64; ++k) {
+    skipped += "m a (x); ";  // 5 tokens each
+  }
+  const std::string text = "module t; for (genvar i = 0; i < 1000; i = i + 1) begin m u (x); if (0) begin " +
+                           skipped + "end end endmodule\n";
+  for (const bool compat : {true, false}) {
+    Reading r;
+    r.options.netgen_compat = compat;
+    r.options.limits.generate_tokens = 1000;
+    const auto read = verilog(r, text);
+    REQUIRE_FALSE(read.ok());
+    CHECK(read.error().text.find("generate-loop tokens") != std::string::npos);
+  }
 }
 
 TEST_CASE("A generate loop that does not advance stops at once in both modes",

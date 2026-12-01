@@ -719,14 +719,24 @@ std::optional<std::int64_t> VerilogReader::loop_step(ModuleState& module, const 
             : static_cast<std::int64_t>(static_cast<std::uint64_t>(current) - static_cast<std::uint64_t>(*amount));
 }
 
-bool VerilogReader::charge_iteration(const Token& where, std::uint64_t tokens) {
+bool VerilogReader::count_iteration(const Token& where) {
   if (++iterations_ > options_.limits.generate_iterations) {
     fail(where, codes::kVerilogLimit,
          "Verilog limit of " + std::to_string(options_.limits.generate_iterations) +
              " generate-loop iterations per read exceeded");
     return false;
   }
-  generate_tokens_ += std::max<std::uint64_t>(1, tokens);
+  return true;
+}
+
+bool VerilogReader::charge_tokens(const Token& where, std::uint64_t tokens, std::uint64_t produced) {
+  // An item pays for up to kTokensPerElaboratedItem tokens of its iteration
+  // (R6-9, fix pass): an ordinary netlist loop (a few bits per instance)
+  // costs nothing, and the tokens a loop can visit stay bounded by the
+  // elaborated-bit and device limits.
+  const std::uint64_t credit =
+      produced > tokens / kTokensPerElaboratedItem ? tokens : produced * kTokensPerElaboratedItem;
+  generate_tokens_ += std::max<std::uint64_t>(produced == 0 ? 1 : 0, tokens - credit);
   if (generate_tokens_ > options_.limits.generate_tokens) {
     fail(where, codes::kVerilogLimit,
          "Verilog limit of " + std::to_string(options_.limits.generate_tokens) +
@@ -734,6 +744,16 @@ bool VerilogReader::charge_iteration(const Token& where, std::uint64_t tokens) {
     return false;
   }
   return true;
+}
+
+bool VerilogReader::loop_enters(ModuleState& module, const GenerateLoop& loop, const Token& where) {
+  pos_ = loop.condition;
+  const auto condition = constant(module, 0);
+  if (!condition || !accept(";")) {
+    warn(where, "Verilog: generate for loop with a non-constant condition stopped");
+    return false;
+  }
+  return *condition != 0 && count_iteration(where);
 }
 
 void VerilogReader::generate_for(ModuleState& module, std::size_t depth) {
@@ -752,21 +772,13 @@ void VerilogReader::generate_for(ModuleState& module, std::size_t depth) {
                          ? std::nullopt
                          : std::optional{module.values[loop->variable]};
   module.values[loop->variable] = loop->initial;
-  while (!failed()) {
-    pos_ = loop->condition;
-    const auto condition = constant(module, 0);
-    if (!condition || !accept(";")) {
-      warn(where, "Verilog: generate for loop with a non-constant condition stopped");
-      break;
-    }
-    if (*condition == 0) {
-      break;
-    }
-    if (!charge_iteration(where, after - loop->condition)) {
-      break;
-    }
+  while (!failed() && loop_enters(module, *loop, where)) {
+    const std::uint64_t before = produced_items();
     pos_ = loop->body;
     generate_body(module, depth, unnamed, "[" + std::to_string(module.values[loop->variable]) + "]");
+    if (!charge_tokens(where, after - loop->condition, produced_items() - before)) {
+      break;
+    }
     const auto next = loop_step(module, *loop);
     if (!next) {
       warn(where, "Verilog: generate for loop with an unsupported step stopped");

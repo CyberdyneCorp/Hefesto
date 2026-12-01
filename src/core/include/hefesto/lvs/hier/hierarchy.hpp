@@ -20,6 +20,7 @@
 
 #include "hefesto/diag/outcome.hpp"
 #include "hefesto/lvs/cmp/compare.hpp"
+#include "hefesto/lvs/net/expression.hpp"
 #include "hefesto/lvs/net/netlist_db.hpp"
 #include "hefesto/lvs/report/model.hpp"
 
@@ -75,6 +76,18 @@ struct QueueInput {
 /// `sub w=1` called with `w=3` gives 2; the lvs flow passes false with
 /// netgen-compat ON).
 std::size_t flatten_instances(NetlistDb& db, CellId parent, CellId klass, bool instance_parameters = true);
+
+/// The scope a copied property of `klass` is evaluated in when `instance`
+/// is flattened: the instance's first property record (only with
+/// `instance_parameters`), the class's defaults and the class file's .PARAM
+/// values. Shared by `flatten_instances` and the setup `flatten` command
+/// (R6-22).
+[[nodiscard]] ParameterScope flatten_scope(const NetlistDb& db, const Cell& klass, const Instance& instance,
+                                           bool instance_parameters);
+/// A copied property value written as an expression, or naming a parameter
+/// of the scope's instance, evaluated in `scope`; a value that resolves to a
+/// number is stored as that number (`%.17g`), any other value is kept.
+[[nodiscard]] std::string evaluate_flattened_value(const std::string& value, const ParameterScope& scope);
 
 /// Whether flattening the direct instances of `klass` in `parent` would
 /// leave more than `limit` (at most kMaxDevicesPerRun) instances in

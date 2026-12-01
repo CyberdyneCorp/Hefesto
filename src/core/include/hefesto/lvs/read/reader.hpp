@@ -57,9 +57,10 @@ struct ReadLimits {
   std::uint64_t generate_iterations = std::uint64_t{1} << 24;  // 16777216 per read
   std::size_t nesting = 64;
   // M9 R6 integration (standing rule, both modes, LVS-READ-028): the
-  // tokens all generate-loop iterations of one read visit (condition, step
-  // and body), so a loop that elaborates nothing cannot run millions of
-  // iterations.
+  // tokens the generate-loop iterations of one read visit (condition, step
+  // and body), less 64 per bit or instance each iteration elaborates (R6-9,
+  // fix pass), so a loop that elaborates nothing cannot run millions of
+  // iterations while an ordinary netlist loop is not limited by it.
   std::uint64_t generate_tokens = std::uint64_t{1} << 20;  // 1048576 per read
 };
 

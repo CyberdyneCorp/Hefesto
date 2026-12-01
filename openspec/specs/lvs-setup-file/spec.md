@@ -289,7 +289,7 @@ Compatibility: exact
 - `property topology relaxed` (the default) SHALL allow it.
 - `property topology` SHALL return `Strict topology property matching.` or `Relaxed topology property matching.`
 
-**Derived properties.** `property <c> derive area|perimeter <wkey> <lkey>` SHALL declare a double property of interest `area` or `perimeter` (tolerance 0.01); the definitions of `<wkey>` and `<lkey>` stay. A key SHALL be used only when it is a property of interest of the class (declared, for example, with `property <c> add`): an instance whose `<wkey>` or `<lkey>` is not one gets no derived value (NG-PROP-11, where `w` and `l` were not declared and `property {cap_mim 0}` then returns `{area double 0.01}`). For every instance of `<c>` that has both `<wkey>` and `<lkey>` and lacks the derived key, it SHALL add:
+**Derived properties.** `property <c> derive area|perimeter <wkey> <lkey>` SHALL declare a double property of interest `area` or `perimeter` (tolerance 0.01); the definitions of `<wkey>` and `<lkey>` stay. With `netgen-compat` ON, a key SHALL be used only when it is a property of interest of the class (declared, for example, with `property <c> add`): an instance whose `<wkey>` or `<lkey>` is not one gets no derived value (NG-PROP-11, where `w` and `l` were not declared and `property {cap_mim 0}` then returns `{area double 0.01}`). With `netgen-compat` OFF the declaration check SHALL NOT apply: the keys are read from the instance whether or not the class declares them (proposed row R6-13). For every instance of `<c>` that has both `<wkey>` and `<lkey>` and lacks the derived key, it SHALL add:
 - area = w × l
 - perimeter = 2 × (w + l)
 
@@ -306,6 +306,11 @@ Compatibility: exact
 - **GIVEN** an instance of `cap_mim` with `w=2` and `l=3`, where `cap_mim` declares no property `w` or `l`
 - **WHEN** `property {* cap_mim} derive area w l` is evaluated
 - **THEN** the instance SHALL get no `area`, and `property {cap_mim 0}` SHALL return `{area double 0.01}` (NG-PROP-11)
+
+#### Scenario: Undeclared width and length with netgen-compat OFF
+- **GIVEN** `netgen-compat` OFF and an instance of `cap_mim` with `w=2` and `l=3`, where `cap_mim` declares no property `w` or `l`
+- **WHEN** `property {cap_mim 0} derive area w l` is evaluated
+- **THEN** the instance SHALL gain `area` = 6 (proposed row R6-13)
 
 ### Requirement: equate classes
 `equate [-unique] classes <cellA> <cellB>` SHALL declare two device classes in different netlists equivalent, so that their instances are matched as the same device type.

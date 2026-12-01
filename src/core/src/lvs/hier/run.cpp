@@ -218,6 +218,7 @@ void PairRun::compare(Comparison& comparison) {
       state_.text(device_report(first().name, second().name, report_.bad_elements, widths), false);
     }
     state_.log("Netlists do not match.");
+    // Proposed row R6-18 (both modes; NG-PIN-05, NG-HIER-11, -12, NG-PIN-07).
     state_.log("Port matching may fail to disambiguate symmetries.");
     return;
   }
@@ -263,7 +264,8 @@ void PairRun::pins(const Comparison& comparison) {
   const auto matching = comparison.matching();
   PinMatchInput input;
   // A black-boxed pair is matched as a pair of placeholders: no partition
-  // (NG-HIER-11, NG-PIN-07 write the placeholder warning for it).
+  // (NG-HIER-11, NG-PIN-07 write the placeholder warning for it; proposed
+  // row R6-19).
   if (report_.black_boxed) {
     state_.db1.cells[c1_].flags.placeholder = true;
     state_.db2.cells[c2_].flags.placeholder = true;
@@ -402,7 +404,8 @@ void write_verdict(RunState& state, Comparison& top, const std::string& title, C
   if (!top.initialized() && state.options.netgen_compat) {
     // A top pair with no devices or nets: netgen names the current cell,
     // which after the reads is circuit 2's netlist file (NG-PROP-10,
-    // NG-SET-08, NG-PIN-04). Compat OFF names the cell (lvs/cmp's text).
+    // NG-SET-08, NG-PIN-04; proposed row R6-24). Compat OFF names the cell
+    // (lvs/cmp's text).
     state.text(title + "Verify:  cell " + file_name(state.db2, top2) + " has no elements and/or nodes.  Not checked.\n",
                false);
     return;
@@ -420,7 +423,8 @@ void write_verdict(RunState& state, Comparison& top, const std::string& title, C
 
 /// The `<name>(<f>)` entries of the failed-subcell list as the log writes
 /// them: netgen-compat ON writes `<name>\"(<f>)\"` with the backslashes and
-/// quotes (NG-HIER-11, NG-PIN-07), OFF the entry itself.
+/// quotes (NG-HIER-11, NG-PIN-07), OFF the entry itself (proposed row
+/// R6-20).
 std::vector<std::string> failed_subcell_text(const std::vector<std::string>& labels, bool netgen_compat) {
   if (!netgen_compat) {
     return labels;
@@ -498,7 +502,8 @@ std::pair<bool, bool> pattern_hits(const NetlistDb& db, const std::string& patte
 /// netgen-compat ON: netgen looks a matched `-noflatten` entry up as a cell
 /// name, so an entry that matches a cell only as a pattern ends `lvs` with
 /// `No such cell or bad file number!` (NG-HIER-10: `{nand.*}`; NG-HIER-12:
-/// `{and2}` matches nothing and the run goes on). OFF: the pattern applies.
+/// `{and2}` matches nothing and the run goes on). OFF: the pattern applies
+/// (proposed row R6-21).
 std::optional<diag::Diagnostic> noflatten_lookup_error(const NetlistDb& db1, const NetlistDb& db2,
                                                        const RunOptions& options) {
   if (!options.netgen_compat) {

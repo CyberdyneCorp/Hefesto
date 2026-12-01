@@ -40,6 +40,11 @@
 
 namespace hefesto::lvs::verilog {
 
+/// Generate-loop tokens one elaborated bit or instance pays for (R6-9): a
+/// loop iteration is charged only the tokens beyond 64 per item it
+/// elaborated.
+inline constexpr std::uint64_t kTokensPerElaboratedItem = 64;
+
 /// The nets of one connection expression, most significant bit first;
 /// kNoNet for a bit left unconnected.
 using Bits = std::vector<NetId>;
@@ -167,10 +172,20 @@ class VerilogReader {
   std::optional<GenerateLoop> loop_header(ModuleState& module);
   std::optional<std::int64_t> loop_step(ModuleState& module, const GenerateLoop& loop);
   void generate_for(ModuleState& module, std::size_t depth);
-  /// Counts one generate-loop iteration and the tokens it visits (its
-  /// condition, step and body) against the read's limits (LVS-READ-028);
-  /// false after failing the read.
-  bool charge_iteration(const Token& where, std::uint64_t tokens);
+  /// Evaluates the loop condition and counts the iteration; false when the
+  /// loop ends (condition 0, not constant, or a limit failed the read).
+  bool loop_enters(ModuleState& module, const GenerateLoop& loop, const Token& where);
+  /// Counts one generate-loop iteration against the read's iteration limit
+  /// (LVS-READ-028); false after failing the read.
+  bool count_iteration(const Token& where);
+  /// Charges the tokens one iteration visited (its condition, step and
+  /// body) against the read's generate-token limit, less
+  /// kTokensPerElaboratedItem for each bit or instance it elaborated
+  /// (`produced`), so only loops that elaborate little for what they visit
+  /// spend it (R6-9); false after failing the read.
+  bool charge_tokens(const Token& where, std::uint64_t tokens, std::uint64_t produced);
+  /// Bits and instances the read has elaborated so far.
+  [[nodiscard]] std::uint64_t produced_items() const noexcept { return elaborated_ + devices_; }
   void finish_module(ModuleState& module);
   void skip_type_words();
   void skip_parenthesized_rest();  // after a `(`: to and past its `)`

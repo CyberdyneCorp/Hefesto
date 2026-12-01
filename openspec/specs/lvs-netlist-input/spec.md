@@ -553,3 +553,8 @@ Compatibility: native
 - **GIVEN** the device limit is lowered to 1,000, and `a.spice` and `b.spice` hold 600 devices each
 - **WHEN** `a.spice` and then `b.spice` are read into the same netlist database
 - **THEN** the read of `a.spice` SHALL succeed, and the read of `b.spice` SHALL stop with `LVS-NET-001`
+
+#### Scenario: Generate-loop tokens are charged only beyond what an iteration elaborates
+- **GIVEN** the default limits (M9 R6, R6-9: among the structural Verilog limits that stop a read with `LVS-READ-028`, 1,048,576 generate-loop tokens per read, where an iteration is charged the tokens of its condition, step and body less 64 for each bit or instance it elaborates)
+- **WHEN** a module holding `for (genvar i = 0; i < 65536; i = i + 1) cell u (.a(x[i]), .b(y[i]), .c(z[i]));` is read, and then, with the token limit lowered to 70, a module holding `for (genvar i = 0; !i < 3; i = i + 1) begin end`
+- **THEN** the first read SHALL succeed with 65,536 instances, and the second SHALL stop with `LVS-READ-028` naming the generate-loop token limit, in both `netgen-compat` modes

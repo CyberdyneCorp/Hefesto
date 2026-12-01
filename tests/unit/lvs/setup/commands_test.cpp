@@ -307,9 +307,12 @@ TEST_CASE("flatten forms", "[cap:lvs-setup-file][req:flatten command]") {
   }
 }
 
-TEST_CASE("flatten evaluates copied expressions with the instance's parameters",
+TEST_CASE("flatten evaluates copied expressions per R6-22 in each mode",
           "[cap:lvs-setup-file][req:flatten command]") {
-  // lvs-hierarchy "Flattening semantics" item 4 (M9 R6), both modes.
+  // lvs-hierarchy "Flattening semantics" item 4; R6-22: with netgen-compat
+  // ON the subcircuit's own defaults (NG-HIER-13, as the lvs flow), OFF the
+  // instance's parameters. Regression: the setup command used the instance's
+  // parameters in both modes.
   for (const bool compat : {true, false}) {
     Pair pair(".subckt res a b w=1\nR1 a b 'w*2'\nR3 a b 7\n.ends\n"
               ".subckt top a b\nX1 a b res w=5\nX2 a b res\n.ends\n");
@@ -324,7 +327,7 @@ TEST_CASE("flatten evaluates copied expressions with the instance's parameters",
       }
       return std::string{"-"};
     };
-    CHECK(value("res:1/r:1") == "10");
+    CHECK(value("res:1/r:1") == (compat ? "2" : "10"));
     CHECK(value("res:1/r:3") == "7");
     CHECK(value("res:2/r:1") == "2");  // the class default w=1
   }

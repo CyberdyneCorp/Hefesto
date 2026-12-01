@@ -78,18 +78,6 @@ class NetMerger {
   bool merged_ = false;
 };
 
-/// A property value written as an expression or as a parameter name of the
-/// instance is evaluated with the instance's parameters; a value that
-/// resolves to a number is stored as that number.
-std::string evaluate_value(const std::string& value, const ParameterScope& scope) {
-  const bool parameter = scope.instance != nullptr && find_property(*scope.instance, value) != nullptr;
-  if (!parameter && !is_expression_text(value)) {
-    return value;
-  }
-  const auto resolved = resolve_value(value, scope);
-  return resolved.type == PropertyType::value ? format_g(resolved.number, 17) : value;
-}
-
 /// Whether flattening every instance of `klass` (id `klass_id`) in `parent`
 /// would leave more than `limit` instances in `parent`
 /// (crafted-input limit, both netgen-compat modes).
@@ -166,12 +154,7 @@ class Flattener {
 
   void expand(const Instance& instance, std::vector<Instance>& out, NetMerger& merger) {
     const auto map = map_nets(instance, merger);
-    ParameterScope scope;
-    scope.instance =
-        instance_parameters_ && !instance.properties.empty() ? &instance.properties.front() : nullptr;
-    scope.parent = &klass_;
-    const auto params = db_.parameters.find(klass_.file);
-    scope.parameters = params == db_.parameters.end() ? nullptr : &params->second;
+    const ParameterScope scope = flatten_scope(db_, klass_, instance, instance_parameters_);
     for (const auto& child : klass_.instances) {
       out.push_back(copy_child(instance, child, map, scope));
     }
@@ -190,7 +173,7 @@ class Flattener {
     }
     for (auto& record : copy.properties) {
       for (auto& property : record) {
-        property.value = evaluate_value(property.value, scope);
+        property.value = evaluate_flattened_value(property.value, scope);
       }
     }
     return copy;
@@ -204,6 +187,25 @@ class Flattener {
 };
 
 }  // namespace
+
+ParameterScope flatten_scope(const NetlistDb& db, const Cell& klass, const Instance& instance,
+                             bool instance_parameters) {
+  ParameterScope scope;
+  scope.instance = instance_parameters && !instance.properties.empty() ? &instance.properties.front() : nullptr;
+  scope.parent = &klass;
+  const auto params = db.parameters.find(klass.file);
+  scope.parameters = params == db.parameters.end() ? nullptr : &params->second;
+  return scope;
+}
+
+std::string evaluate_flattened_value(const std::string& value, const ParameterScope& scope) {
+  const bool parameter = scope.instance != nullptr && find_property(*scope.instance, value) != nullptr;
+  if (!parameter && !is_expression_text(value)) {
+    return value;
+  }
+  const auto resolved = resolve_value(value, scope);
+  return resolved.type == PropertyType::value ? format_g(resolved.number, 17) : value;
+}
 
 std::size_t flatten_instances(NetlistDb& db, CellId parent, CellId klass, bool instance_parameters) {
   return Flattener{db, parent, klass, instance_parameters}.run();
