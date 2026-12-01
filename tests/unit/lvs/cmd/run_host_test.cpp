@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <future>
 #include <memory>
 #include <mutex>
 #include <stdexcept>
@@ -98,11 +99,15 @@ lvs::LvsJob job_for(std::string document) {
 
 /// A host that records what run_job tells it. run_progress comes from the
 /// worker thread (run_host.hpp), so every record takes the lock; the test
-/// reads `events()` after run_job returned.
+/// reads `events()` after run_job returned. `waited()` becomes ready at the
+/// first run_waiting, so a LateExecutor can hold the task until the caller
+/// has waited at least once.
 class RecordingHost final : public lvs::RunHost {
  public:
   std::shared_ptr<std::atomic<bool>> cancel;
   bool throw_while_waiting = false;
+
+  [[nodiscard]] std::shared_future<void> waited() const { return waited_future_; }
 
   [[nodiscard]] std::vector<std::string> events() const {
     const std::lock_guard lock{mutex_};
@@ -116,6 +121,9 @@ class RecordingHost final : public lvs::RunHost {
   void run_progress(const std::string& text) override { record("progress " + text); }
   void run_waiting() override {
     record("waiting");
+    if (!waited_set_.exchange(true)) {
+      waited_.set_value();
+    }
     if (throw_while_waiting) {
       throw std::runtime_error("pump failed");
     }
@@ -132,15 +140,22 @@ class RecordingHost final : public lvs::RunHost {
 
   mutable std::mutex mutex_;
   std::vector<std::string> events_;
+  std::promise<void> waited_;
+  std::shared_future<void> waited_future_{waited_.get_future().share()};
+  std::atomic<bool> waited_set_{false};
 };
 
-/// Runs each task on a new thread after a delay, so that the caller waits.
+/// Runs each task on a new thread once `gate` is ready, so that the caller
+/// waits however the threads are scheduled. The timeout only keeps a broken
+/// run_job (one that never calls run_waiting) from hanging the test; the
+/// test then fails on its own checks.
 class LateExecutor final : public platform::TaskExecutor {
  public:
+  explicit LateExecutor(std::shared_future<void> gate) : gate_(std::move(gate)) {}
   ~LateExecutor() override { wait_idle(); }
   void submit(platform::Task task) override {
-    threads_.emplace_back([task = std::move(task)] {
-      std::this_thread::sleep_for(std::chrono::milliseconds{150});  // past three wait intervals
+    threads_.emplace_back([gate = gate_, task = std::move(task)] {
+      (void)gate.wait_for(std::chrono::seconds{10});
       task();
     });
   }
@@ -153,6 +168,7 @@ class LateExecutor final : public platform::TaskExecutor {
   }
 
  private:
+  std::shared_future<void> gate_;
   std::vector<std::thread> threads_;
 };
 
@@ -208,9 +224,9 @@ TEST_CASE("The GUI asks to replace a running run", "[cap:lvs-command][req:Execut
 // ------------------------------------------------------------ the desktop host
 
 TEST_CASE("run_job reports to the session's host while the caller waits", "[cap:lvs-command][req:Execution model]") {
-  LateExecutor tasks;
   lvs::Session session;
   RecordingHost host;
+  LateExecutor tasks{host.waited()};
   session.host = &host;
   auto job = job_for("a.spice");
   std::vector<std::string> own;
@@ -231,15 +247,17 @@ TEST_CASE("run_job reports to the session's host while the caller waits", "[cap:
 }
 
 TEST_CASE("A host that throws while the caller waits does not end the wait", "[cap:lvs-command][req:Execution model]") {
-  LateExecutor tasks;
   lvs::Session session;
   RecordingHost host;
+  LateExecutor tasks{host.waited()};
   host.throw_while_waiting = true;
   session.host = &host;
   const auto result = lvs::run_job(tasks, session, job_for("a.spice"), {});
   REQUIRE(result.ok());
   CHECK(result.value().clean);
-  CHECK(host.events().back() == "end a.spice clean");
+  const auto events = host.events();
+  CHECK(std::find(events.begin(), events.end(), "waiting") != events.end());  // the host did throw
+  CHECK(events.back() == "end a.spice clean");
 }
 
 // ------------------------------------------------------------ stale and the chip
