@@ -241,12 +241,6 @@ decisions = ["Q-MODEL-9"]
 outputs = ["stdout.txt"]
 reason = "cellname list top sorts inv before inv2 (the total natural order, a proper prefix first); Magic's strcmpbynum is not antisymmetric and its qsort put inv2 first"
 
-[SCRIPT-AUX-02]
-decisions = ["Q-SCRIPT-30"]
-deferred = "M10"
-outputs = ["stdout.txt", "stderr.txt"]
-reason = "mazeroute drives iroute, so it is implemented with the maze router; until then it reports that it arrives with router-maze-iroute"
-
 [SCRIPT-RSP-02]
 decisions = ["Q-SCRIPT-32"]
 outputs = ["stdout.txt"]
