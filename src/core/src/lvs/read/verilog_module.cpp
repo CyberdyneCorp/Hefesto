@@ -719,6 +719,23 @@ std::optional<std::int64_t> VerilogReader::loop_step(ModuleState& module, const 
             : static_cast<std::int64_t>(static_cast<std::uint64_t>(current) - static_cast<std::uint64_t>(*amount));
 }
 
+bool VerilogReader::charge_iteration(const Token& where, std::uint64_t body_tokens) {
+  if (++iterations_ > options_.limits.generate_iterations) {
+    fail(where, codes::kVerilogLimit,
+         "Verilog limit of " + std::to_string(options_.limits.generate_iterations) +
+             " generate-loop iterations per read exceeded");
+    return false;
+  }
+  generate_tokens_ += std::max<std::uint64_t>(1, body_tokens);
+  if (generate_tokens_ > options_.limits.generate_tokens) {
+    fail(where, codes::kVerilogLimit,
+         "Verilog limit of " + std::to_string(options_.limits.generate_tokens) +
+             " generate-loop body tokens per read exceeded");
+    return false;
+  }
+  return true;
+}
+
 void VerilogReader::generate_for(ModuleState& module, std::size_t depth) {
   const Token where = peek();
   const auto loop = loop_header(module);
@@ -745,10 +762,7 @@ void VerilogReader::generate_for(ModuleState& module, std::size_t depth) {
     if (*condition == 0) {
       break;
     }
-    if (++iterations_ > options_.limits.generate_iterations) {
-      fail(where, codes::kVerilogLimit,
-           "Verilog limit of " + std::to_string(options_.limits.generate_iterations) +
-               " generate-loop iterations per read exceeded");
+    if (!charge_iteration(where, after - loop->body)) {
       break;
     }
     pos_ = loop->body;

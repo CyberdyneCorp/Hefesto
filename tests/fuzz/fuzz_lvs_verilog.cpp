@@ -40,6 +40,7 @@ lvs::ReadOptions options_for(std::uint8_t mode, hefesto::diag::DiagnosticSink& s
     options.limits.bus_width = 4096;
     options.limits.elaborated_bits = 65536;
     options.limits.generate_iterations = 4096;
+    options.limits.generate_tokens = 65536;
     options.limits.devices = 4096;
     options.limits.include_depth = 8;
     options.limits.logical_line = 1U << 16U;

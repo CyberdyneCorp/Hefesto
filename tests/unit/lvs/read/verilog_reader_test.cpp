@@ -260,6 +260,29 @@ TEST_CASE("automatic black boxes apply to empty modules", "[cap:lvs-netlist-inpu
 
 // ---------------------------------------------------------------- limits
 
+TEST_CASE("Generate-loop body tokens are limited per read in both modes",
+          "[cap:lvs-netlist-input][req:Input limits]") {
+  // Fuzz timeout of round 6: `!i < 3` is always true, so a loop with a long
+  // body that elaborates nothing ran 16777216 iterations.
+  for (const bool compat : {true, false}) {
+    Reading r;
+    r.options.netgen_compat = compat;
+    r.options.limits.generate_tokens = 40;
+    const auto ok = verilog(r, "module t; for (genvar i = 0; i < 4; i = i + 1) m u (x); endmodule\n");
+    CHECK(ok.ok());
+    Reading again;
+    again.options.netgen_compat = compat;
+    again.options.limits.generate_tokens = 40;
+    const auto read = verilog(again, "module t; for (genvar i = 0; !i < 3; i = i + 1) m u (x); endmodule\n");
+    REQUIRE_FALSE(read.ok());
+    CHECK(read.error().code == codes::kVerilogLimit);
+    CHECK(read.error().text.find("body tokens") != std::string::npos);
+  }
+  lvs::ReadLimits limits;
+  limits.generate_tokens = (std::uint64_t{1} << 23) + 1;
+  CHECK_FALSE(lvs::validate_limits(limits).ok());
+}
+
 TEST_CASE("A generate loop that does not advance stops at once in both modes",
           "[cap:lvs-netlist-input][req:Input limits]") {
   // Fuzz timeout of round 6: `i = i` ran to the default limit of 16777216
