@@ -758,6 +758,13 @@ void VerilogReader::generate_for(ModuleState& module, std::size_t depth) {
       warn(where, "Verilog: generate for loop with an unsupported step stopped");
       break;
     }
+    if (*next == module.values[loop->variable]) {
+      // The condition reads only the loop variable and constants, so a step
+      // that leaves the variable unchanged would run up to the limit (both
+      // modes; a fuzz input took minutes at the default limit).
+      fail(where, codes::kVerilogLimit, "Verilog generate for loop does not advance its variable");
+      break;
+    }
     module.values[loop->variable] = *next;
   }
   if (saved) {

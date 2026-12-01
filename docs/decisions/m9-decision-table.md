@@ -820,4 +820,5 @@ Recorded by INTEGRATION of round 6 (branch `m9-round6`), from the reports of the
 #### R6-27: integration items of round 6
 - Status: implemented 2026-11-30 by INTEGRATION; no decision needed
 - Resolution: the setup's typed `equate classes` entries now reach the comparison (`RunOptions::equated` to `CompareOptions::equated`; Q-LVS-29 `-unique` identity, side-aware; regression test "Typed equated classes reach the comparison of each pair"); `apply_setup` copies `SetupState::equated` (one additive line in `lvs/cmd`). NG-NAME-03 `comp.out` is a decision deviation under Q-LVS-3 (`COMP_DECIDED`), per R6-2 (A) pending.
+- Fix (both modes, from the PR's 60 s fuzz job, run 46572617303): a Verilog `generate for` loop whose step leaves the loop variable unchanged ran up to the default limit of 16 777 216 iterations (a fuzz input timed out); it now fails at once with `LVS-READ-028` "Verilog generate for loop does not advance its variable". Regression test "A generate loop that does not advance stops at once in both modes" and the input as a seed of `fuzz_lvs_verilog`.
 - R6-10 to R6-26 are added to the "Still awaiting the user personally" list.

@@ -260,6 +260,20 @@ TEST_CASE("automatic black boxes apply to empty modules", "[cap:lvs-netlist-inpu
 
 // ---------------------------------------------------------------- limits
 
+TEST_CASE("A generate loop that does not advance stops at once in both modes",
+          "[cap:lvs-netlist-input][req:Input limits]") {
+  // Fuzz timeout of round 6: `i = i` ran to the default limit of 16777216
+  // iterations; the read now fails on the first repeated value.
+  for (const bool compat : {true, false}) {
+    Reading r;
+    r.options.netgen_compat = compat;
+    const auto read = verilog(r, "module t; for (genvar i = 0; i < 3; i = i) m u (x); endmodule\n");
+    REQUIRE_FALSE(read.ok());
+    CHECK(read.error().code == codes::kVerilogLimit);
+    CHECK(read.error().text.find("does not advance") != std::string::npos);
+  }
+}
+
 TEST_CASE("Verilog limits stop the read in both modes", "[cap:lvs-netlist-input][req:Input limits]") {
   for (const bool compat : {true, false}) {
     {
