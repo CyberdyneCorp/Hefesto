@@ -14,6 +14,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cctype>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -440,16 +441,37 @@ void SvgWriter::bitmap_text(const SceneLabel& label) {
           escape(label.text) + "</text>\n";
 }
 
-/// A font label's text on the bottom-left corner of its rendered bounding
-/// box, at its text height; not drawn under 5 pixels, as the glyphs.
+/// The font-family list of a font label: its font's name first when it is
+/// a plain CSS identifier (letters, digits, `_` and `-`, starting with a
+/// letter), so no font name can break the attribute or the list.
+std::string font_family(const std::string& font_name) {
+  const bool plain = !font_name.empty() && std::isalpha(static_cast<unsigned char>(font_name[0])) != 0 &&
+                     std::all_of(font_name.begin(), font_name.end(), [](char c) {
+                       return std::isalnum(static_cast<unsigned char>(c)) != 0 || c == '_' || c == '-';
+                     });
+  return plain ? font_name + ", " + std::string{kFontFamily} : std::string{kFontFamily};
+}
+
+/// A font label's text (Q-MISC-110): on the bottom-left corner of its
+/// unrotated text box, turned about the centre of the label rectangle by
+/// the label's integer angle and, in [90, 270), about the text box's centre
+/// by 180 degrees as the glyphs; at its text height, not under 5 pixels.
 void SvgWriter::font_text(const SceneLabel& label) {
   const std::int64_t size = export_detail::font_label_pixels(map_, label);
   if (size < export_detail::kMinGlyphPixels) return;
-  const PixelRect box = map_.rect(label.font_bbox);
-  if (map_.clip(box).empty() || !element()) return;
-  doc_ += "<text x=\"" + num(box.x0) + "\" y=\"" + num(top(box.y0)) + "\" font-family=\"" + std::string{kFontFamily} +
-          "\" font-size=\"" + num(size) + "\"" + fill_attr(export_detail::line_color(label.style)) + ">" +
-          escape(label.text) + "</text>\n";
+  if (map_.clip(map_.rect(label.font_bbox)).empty() || !element()) return;
+  const export_detail::FontTextPlace p = export_detail::font_text_place(map_, label);
+  std::string transform;
+  if (p.rotation != 0) {
+    transform = " transform=\"rotate(-" + num(p.rotation) + " " + num(p.pivot.x) + " " + num(top(p.pivot.y));
+    if (p.flip) {
+      transform += ") translate(" + num(p.box.x0 + p.box.x1) + " " + num(top(p.box.y0) + top(p.box.y1)) + ") scale(-1";
+    }
+    transform += ")\"";
+  }
+  doc_ += "<text x=\"" + num(p.box.x0) + "\" y=\"" + num(top(p.box.y0)) + "\" font-family=\"" +
+          font_family(label.font_name) + "\" font-size=\"" + num(size) + "\"" +
+          fill_attr(export_detail::line_color(label.style)) + transform + ">" + escape(label.text) + "</text>\n";
 }
 
 /// dbwBBoxFunc: the box, then the definition name centred on the line at

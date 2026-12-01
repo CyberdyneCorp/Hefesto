@@ -161,8 +161,9 @@ plot::PlotTech reread(const tech::Technology& t, const plot::StyleSource& source
   return out;
 }
 
+/// A bundled 7bit display file (assets/display/, the display's bundled set).
 std::string asset(std::string_view name) {
-  std::ifstream in(std::string{HEFESTO_SOURCE_DIR} + "/assets/plot/" + std::string{name}, std::ios::binary);
+  std::ifstream in(std::string{HEFESTO_SOURCE_DIR} + "/assets/display/" + std::string{name}, std::ios::binary);
   std::ostringstream text;
   text << in.rdbuf();
   return text.str();
@@ -570,6 +571,15 @@ TEST_CASE("PNM colour files without a name come from the bundled copies",
   // mos.7bit.mraster_dstyle: style `metal1` has mask 0x18 and colour 24 of
   // mos.7bit.mraster.cmap.
   CHECK(p.pnm_paint[type(*l.tech, "metal1")].wmask != 0);
+}
+
+TEST_CASE("a PNM colour file named after a bundled 7bit display file is found",
+          "[cap:plot-output][req:Platform mechanism of plot output]") {
+  // Magic finds every bundled file on its SysLibPath; the display's bundled
+  // mos.7bit.std.cmap (assets/display/) is found by name as the plot's own.
+  const Loaded l = load("plot\n style pnm\n color mos.7bit.std.cmap\nend\n");
+  CHECK(l.messages.empty());
+  CHECK_FALSE(l.tech->plot().init_failed);
 }
 
 TEST_CASE("default PNM colours without a display style set use the bundled 7bit files",

@@ -89,8 +89,9 @@ struct DstyleParse {
 /// file is a format error and is never read past this size.
 inline constexpr std::size_t kMaxPlotFileBytes = std::size_t{1} << 20U;
 
-/// The bundled copy of `name` (assets/plot/: Magic's scmos display and
-/// colour files, unmodified, embedded at build time), or nullopt.
+/// The bundled copy of `name` (assets/plot/ `mos.7bit.mraster*` and the
+/// display's assets/display/ `mos.7bit.dstyle` and `mos.7bit.std.cmap`:
+/// Magic's scmos files, unmodified, embedded at build time), or nullopt.
 [[nodiscard]] std::optional<std::string_view> bundled_file(std::string_view name) noexcept;
 
 /// The display styles for the PNM colours of `tech` (design D6): the
