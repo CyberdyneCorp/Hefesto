@@ -28,6 +28,11 @@
 // A seed at the largest coordinate takes the 1x1 rectangle to its left or
 // below (no signed overflow, both modes).
 //
+// add_net_within (Q-MISC-119, approved 2026-11-30) draws only the part of
+// a net inside a rectangle; the current-density overlay uses it to put a
+// resistor edge on its net's conducting geometry within the bounding box
+// of the edge's two `rnode` positions.
+//
 // Limits (E4, approved under the standing crafted-input limit rule of
 // 2026-11-25, recommended values, both magic-compat modes): at most 2^20
 // prisms, 2^20 edges and markers, and 2^24 tile visits of the net
@@ -109,6 +114,16 @@ class NetGeometry {
   /// `type` is nullopt or has no height). False when clipped away or the
   /// prism cap is reached.
   bool add_region(const db::Rect& area, std::optional<tech::TileType> type, Rgb rgb, std::size_t value_index);
+
+  /// Appends a prism for each tile of the net under `seed` that overlaps
+  /// `area` (root coordinates), cut to `area` and to the cut box, at the
+  /// tile type's own draw heights (Q-MISC-119: a current-density resistor
+  /// edge drawn over its net's conducting geometry). Unlike add_net, a net
+  /// may be drawn by many calls: its tiles are searched once per seed and
+  /// kept for later calls. Returns the number of prisms added: 0 when the
+  /// seed has no material, the window has no rendered cell, no tile of the
+  /// net lies in `area`, or a cap was reached.
+  std::size_t add_net_within(const NetSeed& seed, const db::Rect& area, Rgb rgb, std::size_t value_index);
 
   /// The mesh-space point of `location` (the center of its 1x1 rectangle)
   /// at the middle of `type`'s draw heights, or at the top of the drawn

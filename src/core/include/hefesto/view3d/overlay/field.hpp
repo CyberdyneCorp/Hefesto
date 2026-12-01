@@ -28,7 +28,9 @@
 // keep the sign, as the coupling markers); a sample whose value is NaN has
 // no value (kNoDataColor, never computed); FieldSet carries the time point
 // and the counts of items without a value or a position, which the scene
-// and legend notices report. The bindings are SimFieldSource
+// and legend notices report. A set may carry each sample's net
+// (FieldSet::net_seeds, Q-MISC-119): its prisms then cover the net's
+// conducting geometry inside the sample's area. The bindings are SimFieldSource
 // (sim_field.hpp, M9 edge currents) and DatasetFieldSource
 // (reliability_source.hpp, reliability-visualization datasets).
 //
@@ -93,6 +95,14 @@ struct FieldSet {
   std::size_t no_position = 0;
   /// The source cut its input at a cap (the excess was not read).
   bool truncated = false;
+  /// Q-MISC-119 (approved 2026-11-30): empty, or parallel to `samples`
+  /// (a resistor-edge source such as SimFieldSource): the seeds of each
+  /// sample's net, tried in order. field_scene then draws the sample over
+  /// the tiles of the first seed's net that lie in its area (each cut to
+  /// the area, at its own type's heights) instead of over the whole area;
+  /// a sample whose seeds give no tile there is drawn over its area as
+  /// before and counted in a notice.
+  std::vector<std::vector<NetSeed>> net_seeds;
 };
 
 /// What M9 implements to offer its results to the 3D view.

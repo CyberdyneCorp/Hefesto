@@ -59,6 +59,28 @@ SimFieldSource::SimFieldSource(EdgeCurrentFeed feed, const ResistanceNetwork& ne
   for (auto& [name, end] : detail::network_endpoints(technology, network, ext_nodes)) {
     places_.emplace(name, Place{end.location, end.type});
   }
+  if (technology == nullptr || ext_nodes == nullptr) {
+    return;
+  }
+  for (const CapNode& node : ext_nodes->nodes) {
+    const std::optional<tech::TileType> type = node.substrate ? std::nullopt : layer_type(*technology, node.layer);
+    if (type) {
+      net_nodes_.try_emplace(node.name, NetSeed{node.location, *type});
+    }
+  }
+}
+
+std::vector<NetSeed> SimFieldSource::net_seeds(const std::string& net, const Place& a, const Place& b) const {
+  std::vector<NetSeed> seeds;
+  if (const auto it = net_nodes_.find(net); it != net_nodes_.end()) {
+    seeds.push_back(it->second);
+  }
+  for (const Place* end : {&a, &b}) {
+    if (end->type) {
+      seeds.push_back(NetSeed{end->location, *end->type});
+    }
+  }
+  return seeds;
 }
 
 std::vector<FieldQuantity> SimFieldSource::quantities() const { return {FieldQuantity::current_density}; }
@@ -84,6 +106,7 @@ diag::Outcome<FieldSet> SimFieldSource::load(FieldQuantity quantity) const {
   const std::size_t count = std::min(edges.size(), options_.max_edges);
   set.truncated = edges.size() > count;
   set.samples.reserve(count);
+  set.net_seeds.reserve(count);
   for (std::size_t i = 0; i < count; ++i) {
     const sim::EdgeCurrent& e = edges[i];
     const auto a = places_.find(e.node1);
@@ -98,6 +121,7 @@ diag::Outcome<FieldSet> SimFieldSource::load(FieldQuantity quantity) const {
     set.samples.push_back(FieldSample{
         edge_area(a->second.location, b->second.location), a->second.type ? a->second.type : b->second.type,
         e.net + ":" + e.node1 + "-" + e.node2, e.linear_density.value_or(std::numeric_limits<double>::quiet_NaN())});
+    set.net_seeds.push_back(net_seeds(e.net, a->second, b->second));
   }
   return set;
 }

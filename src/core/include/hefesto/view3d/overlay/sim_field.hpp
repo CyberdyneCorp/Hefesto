@@ -21,6 +21,19 @@
 //   nullopt when neither names a tile type: the whole drawn stack), key =
 //   `<net>:<node1>-<node2>`, value = linear_density (Jw, mA/µm) exactly as
 //   M9 gives it (nothing is recomputed: no division of amps by a width);
+// - its net (FieldSet::net_seeds, Q-MISC-119, approved 2026-11-30): the
+//   seeds of the edge's net, in order the `.ext` node named EdgeCurrent::net
+//   (its layer and location, when the capacitance data is given and the
+//   layer is a tile type) and each endpoint whose layer is a tile type.
+//   field_scene draws the edge over the tiles of that net (found through
+//   `connect`, as the capacitance overlay finds a net) inside the area,
+//   each cut to the area at its own layer's heights, so a diagonal or
+//   L-shaped resistor no longer covers other nets' geometry in its box
+//   nor the full stack. When no seed gives a tile in the area (no `.ext`
+//   data and Magic's untyped rnodes, a seed on no material, or a box that
+//   misses the net) the edge falls back to the area over the endpoint
+//   type's heights (the whole stack for Magic's layer 0) and is counted
+//   in the scene notice, so no edge with a value disappears;
 // - an edge without linear_density becomes a NaN sample (drawn in
 //   kNoDataColor, counted in FieldSet::no_value); an edge naming a node
 //   with no position is not drawn (FieldSet::no_position). Neither is ever
@@ -82,7 +95,8 @@ struct SimFieldOptions {
 class SimFieldSource final : public FieldSource {
  public:
   /// `technology` (may be null) maps the layers to tile types; `ext_nodes`
-  /// (may be null) places endpoints that are no rnode. Neither is kept.
+  /// (may be null) places endpoints that are no rnode and gives each
+  /// edge's net seed (Q-MISC-119). Neither is kept.
   SimFieldSource(EdgeCurrentFeed feed, const ResistanceNetwork& network, const tech::Technology* technology,
                  SimFieldOptions options, const CapacitanceData* ext_nodes = nullptr);
 
@@ -98,9 +112,14 @@ class SimFieldSource final : public FieldSource {
     std::optional<tech::TileType> type;
   };
 
+  /// The seeds of the edge between `a` and `b` on `net` (Q-MISC-119).
+  [[nodiscard]] std::vector<NetSeed> net_seeds(const std::string& net, const Place& a, const Place& b) const;
+
   EdgeCurrentFeed feed_;
   SimFieldOptions options_;
   std::unordered_map<std::string, Place> places_;
+  /// The `.ext` node of each net name whose layer is a tile type.
+  std::unordered_map<std::string, NetSeed> net_nodes_;
 };
 
 }  // namespace hefesto::view3d::overlay

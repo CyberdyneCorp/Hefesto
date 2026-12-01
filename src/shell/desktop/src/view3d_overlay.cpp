@@ -624,7 +624,8 @@ class RunCurrentSource final : public ov::FieldSource {
     if (!network.ok()) return network.error();
     ov::CapacitanceOptions cap_options;
     cap_options.magic_compat = magic_compat_;
-    const auto nodes = ov::read_capacitance(ctx, cell_, cap_options);  // optional: places non-rnode ends
+    // Optional: places non-rnode ends and seeds each edge's net (Q-MISC-119).
+    const auto nodes = ov::read_capacitance(ctx, cell_, cap_options);
     ov::SimFieldOptions options;
     options.run_id = job_.id;
     if (time_ > 0.0) options.time = time_;  // an `op` run has no time point (Q-MISC-117)

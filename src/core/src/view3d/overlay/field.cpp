@@ -160,6 +160,27 @@ void source_notices(OverlayScene& scene, const FieldSet& set) {
   }
 }
 
+/// Q-MISC-119: draws sample `v` over the tiles of its net inside its area,
+/// trying the seeds in order; false when none gives a tile there.
+bool add_on_net(NetGeometry& geometry, const std::vector<NetSeed>& seeds, const FieldSample& s, Rgb rgb,
+                std::size_t v) {
+  return std::any_of(seeds.begin(), seeds.end(),
+                     [&](const NetSeed& seed) { return geometry.add_net_within(seed, s.area, rgb, v) > 0; });
+}
+
+/// Draws sample `v` over its net's tiles in its area when the set gives
+/// its net (Q-MISC-119), else, or when none lie there, over its area. True
+/// when the sample had a net but was drawn over its area.
+bool draw_sample(NetGeometry& geometry, const FieldSet& set, std::size_t v, Rgb rgb) {
+  const FieldSample& s = set.samples[v];
+  const bool on_net = v < set.net_seeds.size();
+  if (on_net && add_on_net(geometry, set.net_seeds[v], s, rgb, v)) {
+    return false;
+  }
+  (void)geometry.add_region(s.area, s.type, rgb, v);
+  return on_net && !geometry.truncated();
+}
+
 }  // namespace
 
 OverlayScene field_scene(const MeshModel& mesh, const editor::EditorState& editor, const WindowState& window,
@@ -173,11 +194,17 @@ OverlayScene field_scene(const MeshModel& mesh, const editor::EditorState& edito
   }
   const ColorMap map = heat_map();
   NetGeometry geometry(mesh, editor, window, options);
+  std::size_t off_net = 0;  // samples with net seeds drawn over their whole area
   for (std::size_t v = 0; v < ds.values.size() && !geometry.truncated(); ++v) {
-    const FieldSample& s = set.samples[v];
-    (void)geometry.add_region(s.area, s.type, sample_color(set, ds, map, s.value), v);
+    if (draw_sample(geometry, set, v, sample_color(set, ds, map, set.samples[v].value))) {
+      ++off_net;
+    }
   }
   geometry.take_into(scene);
+  if (off_net > 0) {
+    add_notice(scene, std::to_string(off_net) +
+                          " items have no net geometry in their area and are drawn over the whole area.");
+  }
   scene.legend = make_legend(ds, map, detail::kDefaultTicks);
   if (set.quantity == FieldQuantity::em_ratio) {
     set_band_stops(scene.legend, set.warn_ratio);
