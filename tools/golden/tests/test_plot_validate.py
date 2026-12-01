@@ -108,6 +108,23 @@ class PlotValidateTest(unittest.TestCase):
         self.assertEqual(status, 0)
         self.assertIn("empty file, skipped", text)
 
+    def test_known_invalid_magic_capture_passes_only_with_its_error(self):
+        """Magic's MISC-PLOT-03 c.ps is invalid PostScript (Q-MISC-42: `(lab(1)` unescaped)."""
+        expected = self.files / "MISC-PLOT-03" / "expected"
+        expected.mkdir(parents=True)
+        self.write("MISC-PLOT-03/expected/c.ps", "BAD")
+        status, text = self.run_main("--ps", str(self.files))
+        self.assertEqual(status, 0, text)
+        self.assertIn("expected PostScript error (Q-MISC-42", text)
+        self.write("MISC-PLOT-03/expected/c.ps", "%!PS\nshowpage\n")
+        status, text = self.run_main("--ps", str(self.files))
+        self.assertEqual(status, 1, text)
+        self.assertIn("it rendered", text)
+
+    def test_replayed_file_with_a_known_name_is_not_exempt(self):
+        self.write("a/c.ps", "BAD")
+        self.assertEqual(self.run_main("--ps", str(self.files))[0], 1)
+
     def test_svg_parse_error_fails(self):
         self.write("v.svg", "<svg>")
         status, text = self.run_main("--svg", str(self.files))

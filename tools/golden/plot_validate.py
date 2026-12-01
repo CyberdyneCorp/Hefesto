@@ -40,6 +40,12 @@ from goldenlib.pins import load_pins  # noqa: E402
 # Ghostscript reports a PostScript error as "Error: /undefined in foo" (after "%%[ " in some builds).
 PS_ERROR = re.compile(r"^(?:%%\[ )?Error: /\w+", re.MULTILINE)
 TIMEOUT_S = 300
+# Magic captures that are invalid PostScript under an approved decision. Ghostscript must still report
+# an error for them; a clean render fails, so a stale entry is noticed. Keys are path suffixes, so
+# Hefesto's replayed files (plot-validate/replayed/...) never match.
+EXPECTED_PS_ERRORS = {
+    "MISC-PLOT-03/expected/c.ps": "Q-MISC-42: Magic writes the label text `lab(1` unescaped",
+}
 
 
 @dataclass
@@ -72,7 +78,22 @@ def run_tool(argv: list[str]) -> tuple[int, str]:
     return done.returncode, (done.stdout + done.stderr).strip()
 
 
+def expected_error(path: Path) -> str | None:
+    text = path.as_posix()
+    return next((reason for suffix, reason in EXPECTED_PS_ERRORS.items() if text.endswith(suffix)), None)
+
+
 def check_postscript(path: Path, gs: str) -> Verdict:
+    verdict = render_postscript(path, gs)
+    reason = expected_error(path)
+    if reason is None:
+        return verdict
+    if verdict.ok:
+        return Verdict(str(path), "ghostscript", False, f"expected a PostScript error ({reason}); it rendered")
+    return Verdict(str(path), "ghostscript", True, f"expected PostScript error ({reason})")
+
+
+def render_postscript(path: Path, gs: str) -> Verdict:
     if path.stat().st_size == 0:  # MISC-PLOT-11: Magic crashed after creating the file (Q-MISC-103)
         return Verdict(str(path), "ghostscript", True, "empty file, skipped")
     with tempfile.TemporaryDirectory() as tmp:
