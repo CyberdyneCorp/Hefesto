@@ -27,7 +27,12 @@ every captured `.ps` in `tests/golden/MISC/cases/MISC-PLOT-*/expected/` and
 on every `.ps` hefesto-cli writes when it replays those cases, and resvg on
 every `.svg` hefesto-cli writes. A PostScript error, a non-zero exit status
 or an SVG parse or render error fails the job; an empty captured file
-(MISC-PLOT-11, where Magic crashed, Q-MISC-103) is skipped. Both tools are
+(MISC-PLOT-11, where Magic crashed, Q-MISC-103) is skipped. A Magic capture
+that is invalid PostScript under an approved decision is listed in
+`EXPECTED_PS_ERRORS` of `tools/golden/plot_validate.py` (today MISC-PLOT-03's
+`c.ps`, whose label `lab(1` Magic writes unescaped, Q-MISC-42): it passes only
+while Ghostscript still reports an error for it, and Hefesto's replayed file
+of the same case must render. Both tools are
 pinned with exact versions, SHA-256 digests and licences in
 `tools/golden/pins.toml`: `[ci_tools.ghostscript]` (AGPL-3.0-or-later, built
 from the release source in the job) and `[ci_tools.resvg]` (Apache-2.0 OR
