@@ -51,14 +51,11 @@ std::optional<std::string> first_found(platform::FileSystem& fs, const std::vect
   return std::nullopt;
 }
 
-}  // namespace
-
-std::optional<StyleSet> null_display_styles(platform::FileSystem& fs, const tech::Technology& tech,
-                                            const std::vector<platform::Path>& library_dirs, bool magic_compat) {
+/// `<styletype>.7bit.std.cmap` and `.7bit.dstyle` from the search path;
+/// empty when either is missing or does not parse.
+std::optional<StyleSet> searched_7bit_styles(platform::FileSystem& fs, const tech::Technology& tech,
+                                             const std::vector<platform::Path>& library_dirs, bool magic_compat) {
   const std::string& family = tech.styles().style_family;
-  if (family.empty()) {
-    return std::nullopt;
-  }
   std::vector<platform::Path> dirs{platform::Path{"."}};
   dirs.insert(dirs.end(), tech.styles().search_dirs.begin(), tech.styles().search_dirs.end());
   dirs.insert(dirs.end(), library_dirs.begin(), library_dirs.end());
@@ -85,6 +82,19 @@ std::optional<StyleSet> null_display_styles(platform::FileSystem& fs, const tech
   set.table = std::move(table).value();
   set.types = resolve_type_styles(tech, set.table, quiet);
   return set;
+}
+
+}  // namespace
+
+std::optional<StyleSet> null_display_styles(platform::FileSystem& fs, const tech::Technology& tech,
+                                            const std::vector<platform::Path>& library_dirs, bool magic_compat) {
+  if (tech.styles().style_family.empty()) {
+    return std::nullopt;
+  }
+  if (auto searched = searched_7bit_styles(fs, tech, library_dirs, magic_compat)) {
+    return searched;
+  }
+  return bundled_7bit_style_set(tech, magic_compat);  // as plot pnm (Q-MISC-44, Q-MISC-120)
 }
 
 SceneOptions window_scene_options(const view::LayoutWindow& window, bool magic_compat) {

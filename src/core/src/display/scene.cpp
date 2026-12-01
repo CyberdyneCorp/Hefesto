@@ -414,7 +414,11 @@ void SceneBuilder::add_label(const db::Label& label, const db::Transform& to_roo
   if (const OutlineFont* font = fonts_.font_of(label)) {
     out.font_label = true;
     out.size = label.size;
-    out.font_bbox = font_label_geometry(root_label, *font, options_.magic_compat).bbox;
+    const FontLabelGeometry geometry = font_label_geometry(root_label, *font, options_.magic_compat);
+    out.font_bbox = geometry.bbox;
+    out.rotation = geometry.rotation;
+    out.text_box = geometry.text_box;
+    out.font_name = font->name;
     out.outline_polygons = font_label_polygons(root_label, *font);
   }
   if (!label_in_display_area(out, label_area_)) {

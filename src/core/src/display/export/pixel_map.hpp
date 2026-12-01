@@ -53,6 +53,10 @@ class PixelMap {
   [[nodiscard]] std::int64_t x(db::Coord x) const noexcept;
   /// Pixel row of layout y, counted from the bottom row.
   [[nodiscard]] std::int64_t y(db::Coord y) const noexcept;
+  /// Pixel column / row of a layout coordinate in 1/8 units (font-label
+  /// text boxes), integer arithmetic as x() and y().
+  [[nodiscard]] std::int64_t x8(std::int64_t x) const noexcept;
+  [[nodiscard]] std::int64_t y8(std::int64_t y) const noexcept;
   /// A layout x in 1/16 pixel (glyph outlines; plain double arithmetic).
   [[nodiscard]] std::int64_t x16(double x) const noexcept;
   [[nodiscard]] std::int64_t y16(double y) const noexcept;
@@ -128,5 +132,18 @@ void box_runs(const PixelMap& map, const db::Rect& r, std::int32_t pattern, std:
 inline constexpr std::int64_t kMinGlyphPixels = 5;
 /// The text height of a font label in pixels (⌊size × scale / 8 / 65536⌋).
 [[nodiscard]] std::int64_t font_label_pixels(const PixelMap& map, const SceneLabel& label) noexcept;
+
+/// Where a font label's text goes (Q-MISC-110): its unrotated text box and
+/// the centre of its label rectangle in pixels (y up), and its rotation in
+/// integer degrees in [0, 360). `flip` is set for a rotation in [90, 270),
+/// where the glyphs are also turned by 180 degrees about the text box's
+/// centre so the text reads upright (font_label_polygons).
+struct FontTextPlace {
+  PixelRect box;
+  Pixel pivot;
+  std::int32_t rotation = 0;
+  bool flip = false;
+};
+[[nodiscard]] FontTextPlace font_text_place(const PixelMap& map, const SceneLabel& label) noexcept;
 
 }  // namespace hefesto::display::export_detail

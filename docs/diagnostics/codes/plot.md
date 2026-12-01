@@ -142,11 +142,12 @@ not positive (or a side over 16 384), `DISPLAY-EXPORT-002` for an SVG
 of more than 2 000 000 elements (Q-MISC-112), `DISPLAY-EXPORT-003` when
 zlib fails, `DISPLAY-EXPORT-004` when the window shows no cell or the
 session has no display styles (a headless session without display style
-files). `plot svg` (`plot/cmd/svg_case.cpp`) reports them through `plot`
+files whose technology's style type is not `mos`: for `mos` the bundled
+`mos.7bit` set is used, proposed Q-MISC-120). `plot svg` (`plot/cmd/svg_case.cpp`) reports them through `plot`
 and writes no file. A file it cannot create is `PLOT-CMD-004`
 (`Couldn't write SVG file "<file>".`) with `magic-compat` OFF; with it ON
-nothing is reported, as Magic's Cairo surface reports nothing (proposed
-Q-MISC-113). A failed write or rename is `PLOT-IO-001` from the atomic file.
+nothing is reported, as Magic's Cairo surface reports nothing
+(Q-MISC-113, resolution: compat). A failed write or rename is `PLOT-IO-001` from the atomic file.
 
 ## Table
 
