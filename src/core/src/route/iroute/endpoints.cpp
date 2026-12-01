@@ -433,7 +433,7 @@ LayerList choose_endpoint_layers(Request& q, const RouteFrame& f, db::Point poin
     return active;
   }
   if (c.layers.size() == 1 && c.contacts.empty()) {
-    return c.layers;
+    return LayerList{c.layers.front()};  // not a vector copy: GCC 14 -O2 reports a bogus -Warray-bounds on it
   }
   if (c.layers.empty() && c.contacts.size() == 1) {
     const RouteContact& rc = q.style.contacts[c.contacts.front()];
