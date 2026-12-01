@@ -12,7 +12,7 @@ area = "LEGACY"
 capability = "router-maze-iroute"
 requirements = ["Route results"]
 tool = "magic"
-description = "Tcl results of a success (A to B), an enclosed destination C, an enclosed start D, and an already-routed pair (A to E) (Q-LEGACY-42, ON)"
+description = "Tcl results of a success (A to B), an enclosed destination C, an enclosed start D, and an already-routed pair (A to E) (Q-LEGACY-42, ON); verbosity 2 and bloomLimit 20000 (round 3: the statistics show how Magic's search ends, and the limit bounds Hefesto's, Q-LEGACY-41)"
 
 [reference]
 script = "input/commands.tcl"

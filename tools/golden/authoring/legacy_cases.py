@@ -59,8 +59,38 @@ END = "# --- END M10 maze-router deferrals ---"
 REASON = ("captured from Magic 8.3.694 (m10-plot-route design D19); hefesto-cli answers CORE-NOTIMPL-010 for "
           "iroute until MZTECH, MZ and IROUTE land (tasks 9-11): the owning workstream drops this deferral when "
           "the case replays")
-# IROUTE parameter cases replayed by round 2 (tasks.md 11.1).
-REPLAYED: set[str] = {"LEG-MZ-01", "LEG-MZ-09", "LEG-MZ-21", "LEG-MZ-22", "LEG-MZ-23", "LEG-MZ-27", "LEG-MZ-30"}
+# IROUTE parameter cases replayed by round 2 (tasks.md 11.1), and the routes, the route options and the
+# diagnostics replayed through hefesto-cli by round 3 (tasks.md 11.2-11.4).
+REPLAYED: set[str] = {"LEG-MZ-01", "LEG-MZ-09", "LEG-MZ-21", "LEG-MZ-22", "LEG-MZ-23", "LEG-MZ-27", "LEG-MZ-30",
+                      "LEG-MZ-03", "LEG-MZ-04", "LEG-MZ-05", "LEG-MZ-06", "LEG-MZ-07", "LEG-MZ-08", "LEG-MZ-10",
+                      "LEG-MZ-11", "LEG-MZ-12", "LEG-MZ-13", "LEG-MZ-14", "LEG-MZ-15", "LEG-MZ-16", "LEG-MZ-17",
+                      "LEG-MZ-18", "LEG-MZ-19", "LEG-MZ-20", "LEG-MZ-24", "LEG-MZ-28", "LEG-MZ-29", "LEG-MZ-31"}
+# Cases still deferred after round 3 for a reason of their own (in place of REASON).
+DEFERRED_REASONS: dict[str, str] = {
+    "LEG-MZ-02": ("captured from Magic 8.3.694 (m10-plot-route design D19); hefesto-cli reports the missing "
+                  "cifoutput section of the case's small technology before the mzrouter section errors Magic "
+                  "prints (MZTECH, tasks.md 9)"),
+    "LEG-MZ-25": ("re-authored in round 3 with verbosity 2 and bloomLimit 20000, to be recaptured "
+                  "(golden-capture.yml dispatch): without a limit its second probe (destination C walled in by "
+                  "metal1 and metal2) does not end in hefesto-cli, whose search keeps extending the blockage "
+                  "bounds outward (one generation per bloom), where Magic 8.3.694 reported Route failure (MZ "
+                  "engine, tasks.md 10; open item of round 3)"),
+    "LEG-MZ-26": ("captured from Magic 8.3.694 (m10-plot-route design D19); the first two routes replay, the "
+                  "third (`-dBox` over the metal1 square at (100, 80) after the two routes) finds a path in "
+                  "hefesto-cli where Magic reports Route failure (MZ engine, tasks.md 10; open item of round 3)"),
+    "LEG-MZ-32": ("authored in round 2 (Q-LEGACY-106); its Magic capture (golden-capture.yml dispatch of round 3) "
+                  "is not committed yet"),
+    "LEG-MZ-33": ("authored in round 2 (Q-LEGACY-107); its Magic capture (golden-capture.yml dispatch of round 3) "
+                  "is not committed yet"),
+}
+Q121 = ("Q-LEGACY-121: Magic exits with status 139 in the third probe (a route whose start already connects to "
+        "the destination, after a failed label lookup); Hefesto reports the already-routed result (fixed in "
+        "both modes)")
+Q111 = ("Q-LEGACY-111: Magic dereferences a null pointer in the nested destination contact-walk pass (exit "
+        "139); Hefesto paints the walks and routes (fixed in both modes)")
+Q125 = ("Q-LEGACY-125: `*mzroute parms` and `*iroute parms` list a spacing for the defined types only, as "
+        "Q-LEGACY-35 does for `iroute spacings`; Magic prints every type slot up to TT_MAXTYPES (fixed in both "
+        "modes)")
 Q35 = ("Q-LEGACY-35: Magic lists a spacing for every type slot up to TT_MAXTYPES, printing the unnamed ones as (null); Hefesto lists the defined types only (fixed in both modes)")
 Q36 = ("Q-LEGACY-36: Magic's SetNoisyBool reports a null-value boolean error whenever it only displays a boolean; Hefesto prints no error (fixed in both modes)")
 DECISIONS: dict[str, tuple[list[str], list[str], str]] = {
@@ -68,9 +98,10 @@ DECISIONS: dict[str, tuple[list[str], list[str], str]] = {
     "LEG-MZ-09": (["Q-LEGACY-35", "Q-LEGACY-36"], ["stdout.txt", "stderr.txt"], Q35 + "; " + Q36),
     "LEG-MZ-22": (["Q-LEGACY-36"], ["stderr.txt"], Q36),
     "LEG-MZ-30": (["Q-LEGACY-35", "Q-LEGACY-36"], ["stdout.txt", "stderr.txt", "q.ir"], Q35 + "; " + Q36),
-    "LEG-MZ-29": (["Q-LEGACY-38"], ["stdout.txt", "routed.mag"],
-                  "Q-LEGACY-38: Magic leaves undo off after a route that registers start points on both sides of "
-                  "a fence, so the later undo does nothing; Hefesto keeps undo on (fixed in both modes)"),
+    "LEG-MZ-10": (["Q-LEGACY-121"], ["stdout.txt", "stderr.txt", "exit.txt"], Q121),
+    "LEG-MZ-11": (["Q-LEGACY-35", "Q-LEGACY-36"], ["stderr.txt", "p.ir"], Q35 + "; " + Q36),
+    "LEG-MZ-15": (["Q-LEGACY-111"], ["stdout.txt", "exit.txt", "collected/*"], Q111),
+    "LEG-MZ-31": (["Q-LEGACY-125"], ["stdout.txt"], Q125),
 }
 ROUTED = "routed.mag"
 
@@ -372,8 +403,10 @@ def command_specs() -> list[TclCase]:
                "iroute route -spoint 1um 1um", "iroute route -sp 1 1 -dr 1 1 2"), cells={"top": AB}),
         case("LEG-MZ-25", IROUTE, ["Route results"],
              "Tcl results of a success (A to B), an enclosed destination C, an enclosed start D, and an "
-             "already-routed pair (A to E) (Q-LEGACY-42, ON)",
-             routed(route("A", "B"), route("A", "C"), route("D", "B"), route("A", "E")), cells={"top": ENCLOSED},
+             "already-routed pair (A to E) (Q-LEGACY-42, ON); verbosity 2 and bloomLimit 20000 (round 3: the "
+             "statistics show how Magic's search ends, and the limit bounds Hefesto's, Q-LEGACY-41)",
+             routed("iroute verbosity 2", "iroute wizard bloomLimit 20000", route("A", "B"), route("A", "C"),
+                    route("D", "B"), route("A", "E")), cells={"top": ENCLOSED},
              outputs=(ROUTED,)),
         case("LEG-MZ-26", IROUTE, ["Route context and endpoints"],
              "routes from -sPoint to -dRect, to -dSelection and to -dBox",
@@ -458,7 +491,8 @@ def deviation_entry(spec: TclCase) -> str | None:
         entry.append(f'deferred = "{MILESTONE}"')
         outputs = output_names(spec)
     entry.append(f"outputs = {_toml_strings(outputs)}")
-    entry.append(f'reason = "{"; ".join(part for part in (reason, "" if replayed else REASON) if part)}"')
+    deferred_reason = "" if replayed else DEFERRED_REASONS.get(spec.id, REASON)
+    entry.append(f'reason = "{"; ".join(part for part in (reason, deferred_reason) if part)}"')
     return "\n".join(entry) + "\n"
 
 
