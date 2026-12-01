@@ -225,6 +225,12 @@ release notices.
   shows the six-state LVS chip of the current layout; an `lvs` run keeps the
   canvas live with progress and Interrupt; a layout edit marks the run
   `LVS stale`; a second `lvs` asks to replace the running one.
+- **LVS reads structural Verilog, `.sim` and legacy `.ext`.** The LVS
+  netlist reader accepts structural Verilog (modules, parameters with
+  `#()` overrides, generate blocks, forward references), `.sim` and legacy
+  `.ext` files (`use` records flattened). New Verilog input limits (bus
+  width, elaborated bits, generate iterations, nesting depth) stop a read
+  with LVS-READ-028 in both modes.
 
 ### Changed
 
@@ -237,6 +243,12 @@ release notices.
   `M`/`r`/`c` model property lists and placeholders built from the call's
   parameters now match netgen (decisions R3-7, R3-10); 30 more `comp.out`
   and `comp.json` golden outputs replay.
+- **LVS round 6.** Mismatch reports list one class per mismatch class;
+  series and parallel merges follow the specified topology markers;
+  a typed `equate classes -unique` entry reaches the comparison; per-pair
+  pin matching, black boxes, `-noflatten` files and proxy pins follow the
+  new netgen captures; `comp.json` writes merged `M` counts and doubles
+  such as `1e-6`. 39 `comp.out`/`comp.json` golden outputs now replay.
 - **`si` in the command bar** runs `sideways` again with magic-compat ON, as
   in Magic; with it OFF it is ambiguous between `sideways` and `sim`.
 

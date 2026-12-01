@@ -1131,3 +1131,12 @@ Behaviour (no Q-row covers these: netgen-compat ON copies the capture, OFF does 
 - **Pin matching.** An unpaired circuit-2 port whose net has a circuit-1 partner shows `(no pin, node is <net1>)`, and its circuit-1 proxy goes on that net (NG-PIN-09); an unpaired disconnected circuit-2 port is always listed as `(no matching pin)` and alters the pins only on the top pair (NG-PIN-03); the pin a proxy adds to each instance sits on a new parent net `dummy_<n>`, n being the parent's net count before it (NG-PIN-08, NG-PIN-09). Both modes.
 
 Not done here (other areas; reasons in `lvs_cases.py` `COMP_DEFERRED`): the pin table of a pair that is not equivalent needs lvs/cmp's class partition (NG-HIER-12, NG-PIN-02, -05); NG-HIER-07 (lvs/reduce removes only the zero-valued device, netgen leaves the cell empty), NG-HIER-13's `cutoff=0%` (lvs/setup `property add`), NG-PIN-08 (lvs/cmp symmetry message), NG-PIN-09 and NG-PROP-12 (lvs/prop pin-connection check text), NG-REP-02/-03 `comp.json` property values (lvs/hier/fragments.cpp). Cognitive complexity (clang-tidy): every function of `lvs/hier` is at most 15.
+
+## As landed (INTEGRATION, M9 R6)
+
+Branch `m9-round6` merges `m9-round6-decide`, `-lvsread`, `-lvscore` and `-lvsflow` (INTEGRATION reads no netgen or xschem source). Additions, each with a regression test that fails without it:
+
+- `RunOptions::equated` (typed `EquatedClass` entries) is passed to `CompareOptions::equated` in the per-pair flow, and `apply_setup` copies `SetupState::equated` (one additive line in `lvs/cmd/lvs_command.cpp`), so the Q-LVS-29 `-unique` identity reaches the comparison.
+- `log_disconnected_ports` skips cells flagged `verilog` with netgen-compat ON (NG-NAME-02, NG-PIN-04; proposed row R6-26).
+- `fragments.cpp` `value_of` (structured outputs: `comp.json` and the list result): numeric properties include `real` and `integer`; doubles are written `%g` without leading exponent zeros; `M` is the sum of the device's records' `M` (default per record), so a merged pair gives `2` (lvs-reports "JSON file"; NG-REP-02, -03).
+- Proposed rows of the code workstreams are recorded as R6-10 to R6-26 and the Verilog limits as R6-9 (decision table "Round 6 integration records"); the LVSREAD comments and test names follow the new numbers.
