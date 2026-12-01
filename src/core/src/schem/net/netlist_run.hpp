@@ -184,6 +184,11 @@ class NetlistRun {
   void emit(std::string text, std::string prefix = {}, bool user_code = false);
   std::size_t width_of(const std::string& name);
 
+  // name_map.cpp (M9 R5, MAPS): NetlistResult::names
+  void record_net_names(const Level& level);
+  void note_element(const Level& level, const Placed& instance, std::size_t chunks_before);
+  void finish_names();
+
   // driver_check.cpp
   void init_driver_check();
   void open_report_level(const Level& level);
@@ -258,6 +263,19 @@ class NetlistRun {
   // it, so the check changes no netlist text: a second budget of
   // `NetlistEnvironment::bus_budget` bytes (round-7 limit, standing rule).
   BusBudget driver_budget_;
+
+  // M9 R5 (MAPS): the name map. `map_scope_` is the hier_path of the level
+  // being written; each element chunk keeps its scope and instance; the
+  // map's bus expansion takes from `names_budget_`, apart from the run's.
+  struct ElementOrigin {
+    std::size_t chunk = 0;
+    std::string scope;
+    netlist::SchematicRef instance;
+  };
+  std::string map_scope_;
+  std::vector<netlist::NetEntry> map_nets_;
+  std::vector<ElementOrigin> map_elements_;
+  BusBudget names_budget_;
 };
 
 }  // namespace hefesto::schem::detail

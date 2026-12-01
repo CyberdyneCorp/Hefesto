@@ -23,6 +23,7 @@
 #include <strings.h>
 #include <utility>
 
+#include "netlist/spice/flat_writer.hpp"
 #include "netlist/spice/run_impl.hpp"
 #include "netlist/spice/style_units.hpp"
 
@@ -344,14 +345,18 @@ void apply_trim(extflat::NameFlags& names, const std::string& chars) {
 // as EFArgs sets EFOutputFlags while it parses: with magic-compat ON (the
 // session's flags) a `-t` survives a failed read.
 diag::Outcome<WriteResult> write_run(editor::EditorState& editor, std::string_view cell, const RunRequest& request,
-                                     platform::FileSystem& fs, diag::DiagnosticSink& sink, extflat::NameFlags& names) {
+                                     platform::FileSystem& fs, diag::DiagnosticSink& sink, extflat::NameFlags& names,
+                                     MapCollector* map) {
   apply_trim(names, request.trim_chars);
   if (request.settings.hierarchy) {
-    return write_hierarchy(editor, cell, request, fs, sink, names);
+    return write_hierarchy(editor, cell, request, fs, sink, names, map);
   }
   auto input = read_input(editor, cell, request.settings, request.compat, fs, sink, request.symbols);
   if (!input.ok()) {
     return input.error();
+  }
+  if (map != nullptr) {
+    return write_flat_mapped(input.value(), request.settings, request.flags, request.compat, names, *map);
   }
   return write_flat(input.value(), request.settings, request.flags, request.compat, names);
 }
@@ -476,6 +481,27 @@ diag::Outcome<std::string> render(editor::EditorState& editor, platform::FileSys
     return written.error();
   }
   return written.value().text;
+}
+
+diag::Outcome<RenderedNetlist> render_with_map(editor::EditorState& editor, std::string_view cell,
+                                               const SpiceSettings& settings) {
+  platform::LocalFileSystem fs;
+  return render_with_map(editor, fs, cell, settings);
+}
+
+diag::Outcome<RenderedNetlist> render_with_map(editor::EditorState& editor, platform::FileSystem& fs,
+                                               std::string_view cell, const SpiceSettings& settings) {
+  // render() with the name map collected: the same run, the same text.
+  diag::CollectingSink sink;
+  const compat::CompatSettings compat = session_compat(editor);
+  extflat::NameFlags names = compat.magic_compat ? editor.netlist.names : extflat::NameFlags{};
+  detail::MapCollector map;
+  auto written = detail::write_run(editor, cell, detail::RunRequest{settings, RunFlags{}, compat, {}, {}}, fs, sink,
+                                   names, &map);
+  if (!written.ok()) {
+    return written.error();
+  }
+  return RenderedNetlist{std::move(written).value().text, NameMap::make(std::move(map.nets), std::move(map.devices))};
 }
 
 cmd::CommandResult run(editor::EditorState& editor, const SpiceRun& request) {

@@ -329,14 +329,16 @@ TEST_CASE("netlist options are checked before the run", kTable) {
 // simulator"; Q-SCHEM-77 (a), approved 2026-11-29): until the M8 exit the
 // options and the xschem result subcommands keep CORE-NOTIMPL-007 with a
 // message naming M9 (CORE-NOTIMPL-009 only after the exit); nothing
-// changes; both modes.
+// changes; both modes. M9 R5 (task 16.1): `simulate`, `xschem simulate` and
+// the raw subcommands run (simulate_test.cpp); `annotate`, `probe` and
+// `xschem annotate_op` wait for task 16.2.
 TEST_CASE("Simulator options before M9", kTable) {
   for (const bool compat : {true, false}) {
     CAPTURE(compat);
     SchemSession s;
     s.project().compat.xschem_compat = compat;
     open_two_instances(s);
-    const std::vector<std::vector<std::string>> calls{{"simulate", "-wait"}, {"annotate", "on"}, {"probe", "-selection"}};
+    const std::vector<std::vector<std::string>> calls{{"annotate", "on"}, {"probe", "-selection"}};
     for (const auto& call : calls) {
       const auto result = s.schematic(call);
       CHECK_FALSE(result.ok());
@@ -344,12 +346,9 @@ TEST_CASE("Simulator options before M9", kTable) {
       CHECK(result.diagnostics.back().code == "CORE-NOTIMPL-007");
       CHECK(SchemSession::message(result) == "not implemented yet: schematic " + call.front() + " (M9)");
     }
-    const auto caught = s.tcl("list [catch {xschem simulate} msg] $msg");
+    const auto caught = s.tcl("list [catch {xschem annotate_op} msg] $msg");
     REQUIRE(caught.ok());
     CHECK(caught.value.to_string() == "1 {not implemented yet: xschem simulation results (M9)}");
-    const auto raw = s.tcl("list [catch {xschem raw_read out.raw} msg] $msg");
-    REQUIRE(raw.ok());
-    CHECK(raw.value.to_string() == "1 {not implemented yet: xschem simulation results (M9)}");
     CHECK_FALSE(s.schem().documents.back().document.modified);
   }
 }

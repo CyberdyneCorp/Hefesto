@@ -19,4 +19,5 @@ target_sources(hefesto_core PRIVATE
   ${CMAKE_CURRENT_LIST_DIR}/definitions.cpp
   ${CMAKE_CURRENT_LIST_DIR}/flat.cpp
   ${CMAKE_CURRENT_LIST_DIR}/driver_check.cpp
-  ${CMAKE_CURRENT_LIST_DIR}/included.cpp)
+  ${CMAKE_CURRENT_LIST_DIR}/included.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/name_map.cpp)

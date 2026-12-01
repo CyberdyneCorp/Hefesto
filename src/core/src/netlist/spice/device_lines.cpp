@@ -539,9 +539,13 @@ void FlatWriter::device_line(std::size_t index) {
   if (mos_class(d.cls) && d.t.source == d.t.drain) {
     out += settings.format == Dialect::ngspice ? "; ** SOURCE/DRAIN TIED\n" : "** SOURCE/DRAIN TIED\n";
   }
+  const std::size_t start = out.size();
   write_name(d);
   body(d);
   out += "\n";
+  if (map != nullptr) {
+    collect_device(index, start);
+  }
 }
 
 }  // namespace hefesto::netlist::spice::detail

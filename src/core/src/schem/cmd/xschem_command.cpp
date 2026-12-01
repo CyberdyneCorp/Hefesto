@@ -7,8 +7,11 @@
 // the session directly; everything that changes a document, reads files or
 // needs the editor runs `::magic::schematic` in the same interpreter, so it
 // is dispatched, logged and undone like any other `schematic` command.
-// Subcommands whose behaviour belongs to M9 (simulation results) answer
-// CORE-NOTIMPL-007, as the table says. `search` and `selected_set` match
+// `annotate_op` (task 16.2) answers CORE-NOTIMPL, as the table says. Since
+// M9 R5 (SCHEMSIM, task 16.1) `simulate` runs `schematic simulate -wait` and
+// loads the job's stored result, `raw_read` loads a raw file, and `raw` and
+// `raw_clear` query and unload the loaded results (schem/sim/raw_data.hpp,
+// kept per interpreter). `search` and `selected_set` match
 // and format in xschem_search.cpp. Bus expansions take their text from
 // the session's budget (Q-SCHEM-41). The interpreter also gets the
 // `abs_sym_path` and `rel_sym_path` procedures, resolved against the active
@@ -34,6 +37,8 @@
 #include "hefesto/schem/net/substitute.hpp"
 #include "hefesto/schem/not_implemented.hpp"
 #include "hefesto/schem/sim/deck.hpp"
+#include "hefesto/schem/sim/raw_data.hpp"
+#include "hefesto/schem/sim/simulate.hpp"
 #include "hefesto/schem/sym/tokens.hpp"
 #include "hefesto/script/interp.hpp"
 #include "internal.hpp"
@@ -149,6 +154,7 @@ std::vector<std::string> words(std::vector<std::string> head, Args tail) {
 struct XschemState {
   std::string netlist_name;    // `xschem set netlist_name`, used by the next `xschem netlist`
   std::string last_descended;  // the instance of the last `xschem descend`
+  std::optional<RawResults> raw;  // M9 R5: the loaded simulation results
 };
 
 class Xschem {
@@ -179,15 +185,15 @@ class Xschem {
         {"load_new_window", &Xschem::load_new_window}, {"logic_set", &Xschem::nothing},
         {"netlist", &Xschem::netlist},        {"paste", &Xschem::paste},
         {"place_symbol", &Xschem::place_symbol},
-        {"raw", &Xschem::raw},                {"raw_clear", &Xschem::m9},
-        {"raw_read", &Xschem::m9},            {"rebuild_connectivity", &Xschem::rebuild_connectivity},
+        {"raw", &Xschem::raw},                {"raw_clear", &Xschem::raw_clear},
+        {"raw_read", &Xschem::raw_read},      {"rebuild_connectivity", &Xschem::rebuild_connectivity},
         {"redraw", &Xschem::nothing},         {"reset_caches", &Xschem::reset_caches},
         {"resolved_net", &Xschem::resolved_net},
         {"save", &Xschem::save},              {"saveas", &Xschem::saveas},
         {"search", &Xschem::search},
         {"select", &Xschem::select},          {"selected_set", &Xschem::selected_set},
         {"set", &Xschem::set},                {"setprop", &Xschem::setprop},
-        {"simulate", &Xschem::m9},            {"subst_tok", &Xschem::subst_tok},
+        {"simulate", &Xschem::simulate},      {"subst_tok", &Xschem::subst_tok},
         {"translate", &Xschem::translate},    {"unhilight_all", &Xschem::unhilight_all},
         {"unselect_all", &Xschem::unselect_all}, {"update_all_sym_bboxes", &Xschem::nothing},
         {"version", &Xschem::version},        {"zoom_full", &Xschem::nothing},
@@ -231,13 +237,73 @@ class Xschem {
 
   // ---- no-ops, M9 and the editor -------------------------------------------
   cmd::CommandResult nothing(Args /*args*/) { return done(); }
-  cmd::CommandResult m9(Args /*args*/) { return fail(not_implemented("xschem simulation results (M9)")); }
+  cmd::CommandResult m9(Args /*args*/) { return fail(not_implemented("xschem simulation results (M9)")); }  // annotate_op
   cmd::CommandResult place_symbol(Args /*args*/) { return needs_editor("place_symbol"); }
   cmd::CommandResult version(Args args) { return args.empty() ? done(std::string{kWriterVersion}) : wrong_args("version"); }
 
+  // ---- simulation results (M9 R5; schem/sim/raw_data.hpp) -----------------
   cmd::CommandResult raw(Args args) {
-    if (args.size() == 1 && args[0] == "loaded") return done(-1);
-    return m9(args);
+    auto value = raw_query(state_.raw, args);
+    return value.ok() ? done(std::move(value).value()) : fail(value.error());
+  }
+
+  cmd::CommandResult raw_clear(Args args) {
+    if (!args.empty()) return wrong_args("raw_clear");
+    state_.raw.reset();
+    return done();
+  }
+
+  // The raw file `name`: absolute as given; relative in the netlist folder,
+  // then the document's folder, else as given.
+  platform::Path raw_file(const std::string& name) {
+    const platform::Path file{name};
+    if (file.is_absolute()) return file;
+    platform::FileSystem& fs = session_files(session_);
+    const Document* doc = document();
+    for (const platform::Path& folder : {netlist_dir(), doc == nullptr ? platform::Path{} : doc->path.parent_path()}) {
+      if (!folder.empty() && fs.exists(folder / file)) return folder / file;
+    }
+    return file;
+  }
+
+  // `xschem raw_read <file> [<type>]`: the loaded results become the first
+  // plot of the file (of analysis `<type>` when given); on failure the
+  // results loaded before are kept and the call raises SCHEM-SIM-006.
+  cmd::CommandResult raw_read(Args args) {
+    if (args.empty() || args.size() > 2) return wrong_args("raw_read");
+    auto loaded = read_raw_results(session_files(session_), raw_file(args[0]), args.size() == 2 ? args[1] : "");
+    if (!loaded.ok()) return fail(loaded.error());
+    state_.raw = std::move(loaded).value();
+    return done();
+  }
+
+  // `xschem simulate [<callback>]`: `schematic simulate -wait`; the job's
+  // stored result becomes the loaded results, then `<callback>` runs at the
+  // global level. The result is the job id.
+  cmd::CommandResult simulate(Args args) {
+    if (args.size() > 1) return wrong_args("simulate");
+    cmd::CommandResult job = schematic({"simulate", "-wait"});
+    if (!job.ok()) return job;
+    const std::string id = job.value.to_string();
+    // Fix pass (review of PR #155): the job's stored result, where the
+    // store wrote it; when it could not be stored nothing is loaded; a
+    // result that cannot be read raises SCHEM-SIM-006 before the callback,
+    // and the results loaded before are kept.
+    if (session_.last_simulation_result.empty()) {
+      state_.raw.reset();
+    } else {
+      auto loaded = read_raw_results(session_files(session_), session_.last_simulation_result, "");
+      if (!loaded.ok()) return fail(loaded.error());
+      state_.raw = std::move(loaded).value();
+    }
+    if (args.size() == 1 && !args[0].empty()) {
+      cmd::CommandResult callback = interp_.evaluate(args[0]);
+      if (!callback.ok()) {
+        callback.raises = true;
+        return callback;
+      }
+    }
+    return done(id);
   }
 
   // ---- property helpers ----------------------------------------------------

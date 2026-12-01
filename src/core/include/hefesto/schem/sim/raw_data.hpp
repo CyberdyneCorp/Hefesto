@@ -1,0 +1,84 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 The Hefesto Authors
+//
+// The simulation results loaded for the `xschem` command (capability
+// schematic-command, rows "xschem raw <what> ...", "xschem raw_clear",
+// "xschem raw_read", "xschem simulate"; capability
+// schematic-simulation-integration "Simulation launchers"): one plot read
+// from a raw file (`xschem raw_read`) or from the stored result of a
+// `schematic simulate` job (`xschem simulate`), and the `xschem raw` queries
+// over it. Read-only use of sim/result (parse_raw, display_name).
+//
+// The result formats are Hefesto's (M9 R5, xschem clean room): the spec
+// names the queries but not their output, and the xschem captures with
+// results loaded (task 3.9) do not exist yet; the same in both modes of
+// `xschem-compat` until the M8 spec team pins them (proposed row, raised to
+// the user):
+//   - a dataset is a run of points whose scale (the first vector) keeps the
+//     direction of its first step; a reversal starts the next dataset (the
+//     outer steps of a nested DC sweep). A plot of one point is one dataset;
+//   - `raw loaded`: -1 with nothing loaded, else 0 (one set of results);
+//   - `raw rawfile`, `raw sim_type`: the name the results were loaded from
+//     and their analysis (`op`, `dc`, `tran`, `ac`, `noise`, `sp`, ...);
+//     empty with nothing loaded;
+//   - `raw vars`, `raw datasets`, `raw points [<dataset>]`: counts (0 with
+//     nothing loaded); `points` without a dataset counts every point;
+//   - `raw list`: the vector names; `raw index <name>`: the vector's index,
+//     -1 when absent;
+//   - `raw values <name> [<dataset>]`, `raw value <name> <point>
+//     [<dataset>]`: real parts; `<point>` counts from the dataset's first
+//     point (from the plot's first point without a dataset).
+// A vector query with nothing loaded, an unknown vector, or a point or
+// dataset out of range raises SCHEM-SIM-006; wrong arguments raise
+// SCHEM-CMD-002. Names match the vector name or its display name,
+// case-insensitively, a node voltage `v(<node>)` also by its node (`out`
+// finds `v(out)` and the other way round).
+//
+// Added in M9 R5 (SCHEMSIM, task 16.1). Owner: SCHEMSIM.
+
+#pragma once
+
+#include <cstddef>
+#include <optional>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "hefesto/cmd/value.hpp"
+#include "hefesto/diag/outcome.hpp"
+#include "hefesto/platform/file_system.hpp"
+#include "hefesto/sim/result/result_store.hpp"
+
+namespace hefesto::schem {
+
+/// The loaded results.
+struct RawResults {
+  std::string rawfile;                       // the name they were loaded from
+  sim::Plot plot;
+  std::vector<std::size_t> dataset_starts;   // the first point of each dataset
+};
+
+/// The analysis of `plot`: from its name (`tran1`, `Transient Analysis`,
+/// `DC transfer characteristic`, ...), else from its scale vector (`time`
+/// tran, `frequency` ac, one point op, otherwise dc).
+[[nodiscard]] std::string raw_sim_type(const sim::Plot& plot);
+
+/// The first point of each dataset of `plot` (see the file comment).
+[[nodiscard]] std::vector<std::size_t> raw_dataset_starts(const sim::Plot& plot);
+
+/// `plot` as loaded results named `rawfile`.
+[[nodiscard]] RawResults raw_results(std::string rawfile, sim::Plot plot);
+
+/// `xschem raw_read <file> [<type>]`: the first plot of the raw file `path`
+/// (with `type`, the first plot of that analysis). SCHEM-SIM-006 when the
+/// file is larger than sim::kMaxRawImportBytes, cannot be read or parsed,
+/// or holds no plot of `type`.
+[[nodiscard]] diag::Outcome<RawResults> read_raw_results(platform::FileSystem& files, const platform::Path& path,
+                                                         std::string_view type);
+
+/// `xschem raw <what> ...` (`args` starts with `<what>`) over `loaded`.
+[[nodiscard]] diag::Outcome<cmd::Value> raw_query(const std::optional<RawResults>& loaded,
+                                                  std::span<const std::string> args);
+
+}  // namespace hefesto::schem

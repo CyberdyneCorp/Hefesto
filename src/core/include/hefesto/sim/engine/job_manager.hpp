@@ -78,6 +78,13 @@
 // Each setting can be lowered; zero or a value above twice its default is
 // refused with SIM-ENGINE-039 (limits_diagnostic()) and the default is used.
 //
+// Added in M9 R5 (SIMPROBE; additive): JobOptions::dut becomes Job::dut
+// (the M10 3D current-density overlay binds only runs of the rendered
+// cell; when JobOptions::dut is empty, the deck's PreparedDeck::dut, which a
+// run-set point's deck copies from its run set's), submit reads the
+// deck's resistor edges into Job::resistors (sim::read_resistor_edges) and
+// a completed job keeps a shared copy of its vectors in Job::vectors.
+//
 // Owner: SIMENG.
 
 #pragma once
@@ -108,7 +115,18 @@ struct JobOptions {
   std::optional<JobId> run_set_point;
   /// Added in M9 R2: the seed the engine gets before the deck (`setseed`).
   std::uint32_t seed = 1;
+  /// Added in M9 R5 (SIMPROBE): the DUT cell of a layout source (Job::dut;
+  /// layout_dut()); empty for the other sources. Empty: the submitted
+  /// deck's PreparedDeck::dut (fix pass, review of PR #155: a run-set point
+  /// takes the DUT of the deck it runs, never the testbench's current one).
+  std::string dut = {};
 };
+
+/// Added in M9 R5 (SIMPROBE): the Job::dut of `tb`'s jobs: the cell of a
+/// layout source, empty for schematic, spice and raw sources.
+[[nodiscard]] inline std::string layout_dut(const Testbench& tb) {
+  return tb.dut.kind == CircuitSource::Kind::layout ? tb.dut.name : std::string{};
+}
 
 /// Added in M9 R1: starts one engine (a worker on desktop). Called when a
 /// job needs a worker that has none: the first job, and the first job after

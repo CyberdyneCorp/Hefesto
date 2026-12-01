@@ -225,6 +225,15 @@ release notices.
   shows the six-state LVS chip of the current layout; an `lvs` run keeps the
   canvas live with progress and Interrupt; a layout edit marks the run
   `LVS stale`; a second `lvs` asks to replace the running one.
+- **LVS and simulation of layouts and schematics (round 5).** `lvs -layout`
+  extracts the cell when its `.ext` is stale (also after a tech or style
+  change) and compares it with a SPICE file or a `.sch` schematic netlisted
+  in memory; netlists carry a layout/schematic name map. `sim` simulates a
+  layout cell (parasitics none, C or RC, with a net-name map from SPICE
+  names to layout nodes) or a schematic testbench; `schematic simulate`,
+  `xschem simulate`, `xschem raw` and `xschem raw_read` run and query it.
+  Finished runs feed the 3D current-density overlay, layout-net and
+  device-current probes, and operating-point annotations.
 - **LVS reads structural Verilog, `.sim` and legacy `.ext`.** The LVS
   netlist reader accepts structural Verilog (modules, parameters with
   `#()` overrides, generate blocks, forward references), `.sim` and legacy

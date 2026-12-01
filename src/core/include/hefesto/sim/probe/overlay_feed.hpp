@@ -8,6 +8,23 @@
 // the deck's resistor values, interpolated linearly at `time`; nothing is
 // re-simulated.
 //
+// As landed (M9 R5): both datasets read a completed job (SIM-PROBE-005
+// otherwise) that has a net-name map (SIM-PROBE-007: a raw, imported or
+// spice-source deck), from Job::vectors at `time` (sampling.hpp: an `op`
+// plot ignores the time; otherwise linear interpolation on the plot scale,
+// SIM-PROBE-006 outside it; complex plots SIM-PROBE-012). A node's vector is
+// `simName` or `v(<simName>)`, case-insensitively.
+//   - voltages: one entry per net entry of the map (empty rnode) whose
+//     vector was saved, in map order.
+//   - currents: one entry per Job::resistors edge (read from the deck's DUT
+//     subcircuit at submit; empty unless mode `rc` gave resistors) whose two
+//     node vectors were saved, in card order. `net` is the first node's
+//     layout name, `node1`/`node2` the entries' `extresist` rnode names (a
+//     net entry: its layout name), the names of the `.res.ext` network.
+//     `linear_density` needs the edge's width, `volumetric_density` its width
+//     and thickness; otherwise they are nullopt (|I| is never divided by a
+//     guessed size).
+//
 // Owner: SIMPROBE.
 
 #pragma once

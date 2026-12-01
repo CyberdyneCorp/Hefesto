@@ -24,6 +24,7 @@
 #include <utility>
 #include <vector>
 
+#include "hefesto/netlist/name_map.hpp"
 #include "hefesto/netlist/spice/writer.hpp"
 
 namespace hefesto::netlist::spice::detail {
@@ -43,6 +44,13 @@ struct Terminals {
   std::size_t source = 0;
   std::size_t drain = 0;
   bool has_source = false;
+};
+
+/// Added in M9 R5 (MAPS): the name-map entries a write collects
+/// (render_with_map). Collecting never changes the text.
+struct MapCollector {
+  std::vector<NetEntry> nets;
+  std::vector<DeviceEntry> devices;
 };
 
 class FlatWriter {
@@ -98,6 +106,12 @@ class FlatWriter {
   void geometry(std::int64_t l, std::int64_t w, float scale);
   void resistor_geometry(std::int64_t l, std::int64_t w, float scale, int dscale);
 
+  // --- name_map_collect.cpp (M9 R5, MAPS) -----------------------------------
+  /// One net entry per node the write named, in node order.
+  void collect_nets();
+  /// The device entries of the lines device `index` wrote from `start`.
+  void collect_device(std::size_t index, std::size_t start);
+
   // --- merge.cpp ------------------------------------------------------------
   void merge_devices();
   /// devDistJunctVisit: adds the device's width to its terminal nodes.
@@ -126,6 +140,8 @@ class FlatWriter {
   bool init_used = false;                // initMask has the used bit (device phase)
   float es_scale = 0.0F;                 // esScale: < 0 in scale mode
   bool hier = false;                     // a section of hierarchical output
+  MapCollector* map = nullptr;           // M9 R5: render_with_map's entries; nullptr: none
+  std::string map_scope;                 // M9 R5: the entries' hier_path
 
   int cap_num = 0;
   int volt_num = 0;
@@ -140,6 +156,17 @@ class FlatWriter {
   void warn(std::string text) { messages.push_back({true, std::move(text)}); }
   void info(std::string text) { messages.push_back({false, std::move(text)}); }
 };
+
+/// Added in M9 R5 (MAPS): write_flat() collecting the name map.
+[[nodiscard]] WriteResult write_flat_mapped(const SpiceInput& input, const SpiceSettings& settings,
+                                            const RunFlags& flags, const compat::CompatSettings& compat,
+                                            extflat::NameFlags& names, MapCollector& map);
+/// Added in M9 R5 (MAPS): write_hier() collecting the name map (the root
+/// section's entries have an empty hier_path, the others their cell's name).
+[[nodiscard]] WriteResult write_hier_mapped(const HierHead& head, const std::vector<HierSection>& sections,
+                                            const SpiceSettings& settings, const RunFlags& flags,
+                                            const compat::CompatSettings& compat, extflat::NameFlags& names,
+                                            MapCollector& map);
 
 /// esFormatSubs: a global name with the run's conversions (only the last
 /// character is trimmed).

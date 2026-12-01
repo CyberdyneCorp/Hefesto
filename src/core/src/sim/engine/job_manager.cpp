@@ -5,6 +5,10 @@
 // policy of D-25 (a) over the Engine interface. See job_manager.hpp for the
 // event rules.
 //
+// M9 R5 (SIMPROBE, additive): Job::dut from JobOptions::dut or the run set's
+// DUT, Job::resistors from the deck at submit, Job::vectors when a job
+// completes.
+//
 // Owner: SIMENG.
 
 #include "hefesto/sim/engine/job_manager.hpp"
@@ -21,6 +25,7 @@
 #include <thread>
 #include <utility>
 
+#include "hefesto/sim/probe/resistor_edges.hpp"
 #include "hefesto/sim/result/progress.hpp"
 #include "sim/engine/job_manager_events.hpp"
 
@@ -522,6 +527,7 @@ struct JobManager::Impl {
     rec.partial = rec.job.state != JobState::completed && !rec.vectors.empty();
     if (rec.job.state == JobState::completed) {
       rec.progress = 1.0;
+      rec.job.vectors = std::make_shared<const std::vector<Vector>>(rec.vectors);  // M9 R5
     }
     slot.job.reset();  // a healthy engine is reused
   }
@@ -781,6 +787,12 @@ diag::Outcome<JobId> JobManager::submit(PreparedDeck deck, JobOptions options) {
   rec.job.id = id.value();
   rec.job.state = JobState::queued;
   rec.job.names = std::make_shared<const NetNameMap>(std::move(deck.names));
+  // M9 R5: the deck's own DUT (a run-set point's deck is a copy of its run
+  // set's), unless the caller names one.
+  rec.job.dut = !options.dut.empty() ? options.dut : deck.dut;
+  if (!rec.job.names->empty()) {
+    rec.job.resistors = std::make_shared<const std::vector<ResistorEdge>>(read_resistor_edges(deck.lines, *rec.job.names));
+  }
   rec.options = std::move(options);
   const std::size_t n = impl_->records.size();
   impl_->records.push_back(std::move(rec));

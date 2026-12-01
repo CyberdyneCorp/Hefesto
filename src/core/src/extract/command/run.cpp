@@ -24,6 +24,7 @@
 #include <functional>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <unordered_set>
 #include <utility>
 #include <vector>
@@ -156,6 +157,41 @@ bool timestamp_mismatch(cell::LookupContext& lookup, const db::CellDef& cell,
     return true;
   }
   return static_cast<std::int32_t>(stamp) != static_cast<std::int32_t>(cell.timestamp());
+}
+
+// The value of the header line `<key> <value>` among the first lines of a
+// `.ext` file; nullopt when there is none before the first `use` or `node`.
+std::optional<std::string> header_value(std::string_view text, std::string_view key) {
+  while (!text.empty()) {
+    const std::size_t end = text.find('\n');
+    const std::string_view line = text.substr(0, end);
+    if (line.size() > key.size() && line.starts_with(key) && line[key.size()] == ' ') {
+      return std::string{line.substr(key.size() + 1)};
+    }
+    if (end == std::string_view::npos) {
+      break;
+    }
+    text.remove_prefix(end + 1);
+  }
+  return std::nullopt;
+}
+
+// Added in M9 R5 (design D16): the `.ext` file of `cell` names another
+// technology or extraction style than the current ones (or none).
+bool tech_style_mismatch(cell::LookupContext& lookup, const db::CellDef& cell,
+                         const std::optional<std::string>& local_path, const editor::EditorState& editor) {
+  const std::optional<cell::FoundFile> found =
+      cell::search_file(lookup, ext_base_name(cell, local_path) + ".ext", lookup.paths.path, &lookup.paths.library);
+  if (!found) {
+    return true;
+  }
+  const auto text = lookup.fs.read_at_most(found->path, 1024);
+  if (!text.ok()) {
+    return true;
+  }
+  const std::string tech = editor.technology ? editor.technology->name() : std::string{};
+  const std::string style = editor.extract.current ? editor.extract.current->name : std::string{};
+  return header_value(text.value(), "tech") != tech || header_value(text.value(), "style") != style;
 }
 
 /// extDefListFunc / extDefListFuncIncremental: the cells below and
@@ -405,7 +441,11 @@ std::optional<Stack> tree_stack(State& st, editor::EditorState& editor, db::Cell
     const std::int64_t now = request.now != 0 ? request.now
                                               : cell::stamp_from_time(std::chrono::system_clock::now());
     cell::update_timestamps(editor.cells, nullptr, now, lookup, st.ctx.compat.magic_compat);
-    list.stale = [&](const db::CellDef& def) { return timestamp_mismatch(lookup, def, st.ctx.options.path); };
+    const bool check_header = request.check_tech_style;
+    list.stale = [&, check_header](const db::CellDef& def) {
+      return timestamp_mismatch(lookup, def, st.ctx.options.path) ||
+             (check_header && tech_style_mismatch(lookup, def, st.ctx.options.path, editor));
+    };
   }
   list.visit(root);
   out.cells = std::move(list.order);
@@ -708,6 +748,7 @@ diag::Outcome<RunReport> ensure_extracted(editor::EditorState& editor, std::stri
   request.mode = RunMode::incremental;
   request.root = std::string{cell};
   request.sink = &messages;
+  request.check_tech_style = true;  // M9 R5: design D16
   auto prepared = prepare_run(editor, request, progress);
   if (!prepared.ok()) {
     return prepared.error();

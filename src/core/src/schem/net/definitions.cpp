@@ -437,6 +437,7 @@ void NetlistRun::write_definition(const PlannedDefinition& definition) {
                     "load_schematic(): unable to open file: " + definition.schematic.generic_string()));
   } else if (!is_true(get_token(symbol.property(), "spice_stop").value_or(std::string{}))) {
     Level level = place(*definition.document, parents, false);
+    map_scope_ = definition.name;  // M9 R5: the map entries of this definition
     connect(level);
     check_pins(symbol, level);
     body(level);

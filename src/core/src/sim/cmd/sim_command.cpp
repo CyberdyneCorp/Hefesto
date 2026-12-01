@@ -10,13 +10,21 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <memory>
+#include <optional>
+#include <string>
 #include <thread>
 #include <utility>
 
+#include "hefesto/cell/timestamps.hpp"
 #include "hefesto/cmd/all_commands.hpp"
 #include "hefesto/cmd/registry.hpp"
 #include "hefesto/editor/editor_state.hpp"
+#include "hefesto/extract/command/run.hpp"
+#include "hefesto/gds/write/subtree.hpp"
 #include "hefesto/platform/services.hpp"
+#include "hefesto/schem/cmd/session_environment.hpp"
+#include "hefesto/script/interp.hpp"
 #include "hefesto/sim/cmd/codes.hpp"
 #include "hefesto/sim/cmd/commands.hpp"
 #include "hefesto/sim/engine/engine.hpp"
@@ -173,10 +181,36 @@ ResultStore& Call::results() {
   return session.results;
 }
 
+namespace {
+
+/// The base request of a layout DUT's extraction, as the `extract` command
+/// builds it (fix pass, review of PR #155): the command's subtree loader,
+/// the session clock and the project's Tcl globals for `$NAME` substrate
+/// names.
+extract::RunRequest extraction_request(cmd::CommandContext& ctx, editor::EditorState& editor) {
+  extract::RunRequest r;
+  r.loader = gds::command_subtree_loader(ctx, editor);
+  r.now = cell::stamp_from_time(ctx.services().clock.wall_now());
+  editor::EditorState* state = &editor;
+  r.variable = [state](std::string_view name) -> std::optional<std::string> {
+    if (state->script.interp == nullptr) {
+      return std::nullopt;
+    }
+    const std::optional<cmd::Value> v = state->script.interp->get_var(name);
+    return v ? std::optional<std::string>{v->to_string()} : std::nullopt;
+  };
+  return r;
+}
+
+}  // namespace
+
 diag::Outcome<PreparedDeck> Call::prepare_deck(const Testbench& tb) const {
   DeckContext context;
   context.files = &ctx.services().files;
   context.editor = &editor;
+  context.magic_compat = ctx.project().compat.magic_compat;  // a layout DUT follows the session's mode
+  context.extraction = std::make_shared<const extract::RunRequest>(extraction_request(ctx, editor));
+  context.schematic_environment = schem::session_environment(ctx, editor.schem);
   std::vector<std::string> roots;
   for (const auto& root : ctx.services().pdks.roots()) {
     roots.push_back(root.string());

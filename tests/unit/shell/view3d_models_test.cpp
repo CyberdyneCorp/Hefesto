@@ -2954,12 +2954,13 @@ TEST_CASE("Field overlays: the time point is the last point of a time scale, non
   CHECK(field_time_point(record) == 0.0);
 }
 
-TEST_CASE("Field overlays: a finished run binds current density, and the stub feed is shown as a notice",
+TEST_CASE("Field overlays: a finished run binds current density, and a run without a net name map is shown as a notice",
           "[cap:hefesto-3d-visualization][req:Parasitic and field overlays]") {
   // Scenario "Current density without feed data": the product's factory
-  // binds Current density for a finished run; M9's sim::OverlayFeed is a
-  // stub (CORE-NOTIMPL-009), so the load fails with VIEW3D-OVERLAY-005
-  // naming the run, and a cell without `.res.ext` names the missing file.
+  // binds Current density for a finished run; this run has no net name
+  // map (sim::OverlayFeed answers SIM-PROBE-007, M9 R5), so the load fails
+  // with VIEW3D-OVERLAY-005 naming the run, and a cell without `.res.ext`
+  // names the missing file.
   using Q = ov::FieldQuantity;
   for (const bool compat : {true, false}) {
     INFO("magic-compat " << compat);
@@ -2982,7 +2983,7 @@ TEST_CASE("Field overlays: a finished run binds current density, and the stub fe
     REQUIRE_FALSE(stub.ok());
     CHECK(stub.error().code == "VIEW3D-OVERLAY-005");
     CHECK(stub.error().text.find("run-7") != std::string::npos);
-    CHECK(stub.error().text.find("CORE-NOTIMPL-009") != std::string::npos);
+    CHECK(stub.error().text.find("SIM-PROBE-007") != std::string::npos);
 
     context.cell = "no_such_cell";
     const auto missing = default_field_source(context)->load(Q::current_density);

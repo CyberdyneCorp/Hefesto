@@ -77,6 +77,8 @@ InputNode node_of(const extflat::FlatNode& flat) {
   node.attributes = flat.attributes;
   node.substrate = flat.substrate;
   node.port = flat.port;
+  node.location = flat.location;
+  node.layer = flat.layer;
   return node;
 }
 
@@ -128,6 +130,7 @@ InputDevice device_of(extflat::FlatDevice& flat) {
   dev.capacitance = flat.cap;
   dev.scale = flat.scale;
   dev.source = flat.source;
+  dev.local_rect = flat.local_area;
   return dev;
 }
 

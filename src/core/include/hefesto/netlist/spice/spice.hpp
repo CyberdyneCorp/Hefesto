@@ -28,6 +28,7 @@
 #include "hefesto/cmd/command.hpp"
 #include "hefesto/cmd/registry.hpp"
 #include "hefesto/diag/outcome.hpp"
+#include "hefesto/netlist/name_map.hpp"
 #include "hefesto/netlist/spice/settings.hpp"
 #include "hefesto/platform/file_system.hpp"
 
@@ -56,6 +57,23 @@ struct SpiceRun {
 /// M7-S4). The overload above reads the local file system.
 [[nodiscard]] diag::Outcome<std::string> render(editor::EditorState& editor, platform::FileSystem& files,
                                                 std::string_view cell, const SpiceSettings& settings);
+
+/// A netlist in memory with its name map (Q-LVS-33 (a); MAPS, M9 design
+/// D4): `text` is exactly what render() returns for the same arguments.
+struct RenderedNetlist {
+  std::string text;
+  NameMap names;
+};
+
+/// render() plus the name map of every net and device it writes (M9's entry
+/// for LVS and simulation; reads the local file system).
+[[nodiscard]] diag::Outcome<RenderedNetlist> render_with_map(editor::EditorState& editor, std::string_view cell,
+                                                             const SpiceSettings& settings);
+
+/// render_with_map() reading through `files`, the session's file system.
+[[nodiscard]] diag::Outcome<RenderedNetlist> render_with_map(editor::EditorState& editor,
+                                                             platform::FileSystem& files, std::string_view cell,
+                                                             const SpiceSettings& settings);
 
 /// cmdExtToSpcOption, in Magic's order: [run], default, format, rthresh,
 /// cthresh, merge, extresist, resistor, scale, short, subcircuits,

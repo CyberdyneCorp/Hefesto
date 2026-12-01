@@ -33,16 +33,26 @@ Open questions are in `docs/decisions/open-questions/SCHEM.md` (Q-SCHEM-n).
 ### Requirement: Schematic circuit source
 A simulation testbench SHALL accept the source `schematic <file>` in addition to the sources of capability `simulation-netlist-preparation` (Requirement "Circuit sources"). With this source, the schematic is the complete testbench, as in xschem: its netlist (capability `schematic-netlisting`, `hier` mode, not LVS mode) SHALL be the deck. Hefesto SHALL treat it like a raw deck, apply Requirement "Control block translation", resolve file references, and validate it. The deck SHALL be generated in memory (capability `schematic-netlisting`, Requirement "In-process netlisting"). The `sim dut` command SHALL accept `schematic <file>` (capability `simulation-command`); `schematic simulate` (capability `schematic-command`) SHALL be the shortcut. See Q-SCHEM-17 for the corresponding change to capability `simulation-netlist-preparation`.
 
-Until the embedded engine exists (M9), the deck SHALL be built in memory and handed to `simulation-netlist-preparation` validation through a validator that M9 provides (none before it). A testbench that fails to netlist (an error of capability `schematic-netlisting`, Requirement "Errors and warnings") SHALL build no deck (`SCHEM-SIM-004`). A run whose only errors come from the net driver check of that requirement (`undriven node`, and `open net` or `shorted output node` made errors by `erc_open_net_is_error` or `erc_shorted_output_is_error`) SHALL still build the deck, in both modes of `xschem-compat`, and those findings SHALL be reported as warnings of the deck build (`SCHEM-SIM-004` is not reported); `schematic netlist`, `schematic check` and `hefesto-cli --netlist` on the same testbench still fail with exit status 10 (Q-SCHEM-53 option (a), approved by the user on 2026-11-27: the netlist status stays xschem's, and PDK testbenches whose netlist xschem writes can still be simulated). Any other error, alone or together with driver-check findings, SHALL build no deck.
+The deck SHALL be built in memory and handed to `simulation-netlist-preparation` as a raw deck (M9 R5): a testbench of source `none` whose lines are the deck's, keeping the testbench's name, PDK, corner and model lines, with `.control` blocks allowed; that capability's validation and sanitisation then apply, and a refusal fails the preparation with its diagnostic and starts no job. The file of `schematic <file>` is the open document of that path, with its unsaved edits, else the file as read. The deck SHALL be netlisted in the session's netlist environment, as `schematic deck` builds it (the Tcl bridge, so `tcleval(...)` values are evaluated; the active PDK root of portable netlist paths; the Interrupt), so `sim dut schematic <file>` and `schematic simulate` give the same deck for the same file (fix pass of M9 R5). A testbench that fails to netlist (an error of capability `schematic-netlisting`, Requirement "Errors and warnings") SHALL build no deck (`SCHEM-SIM-004`). A run whose only errors come from the net driver check of that requirement (`undriven node`, and `open net` or `shorted output node` made errors by `erc_open_net_is_error` or `erc_shorted_output_is_error`) SHALL still build the deck, in both modes of `xschem-compat`, and those findings SHALL be reported as warnings of the deck build (`SCHEM-SIM-004` is not reported); `schematic netlist`, `schematic check` and `hefesto-cli --netlist` on the same testbench still fail with exit status 10 (Q-SCHEM-53 option (a), approved by the user on 2026-11-27: the netlist status stays xschem's, and PDK testbenches whose netlist xschem writes can still be simulated). Any other error, alone or together with driver-check findings, SHALL build no deck.
 
 Compatibility: native
 
 (Hefesto decision: docs/decisions/product.md#P-12)
 
+#### Scenario: tcleval value in a schematic source
+- **GIVEN** a testbench schematic with a resistor whose value is `tcleval(A=[ev7 \{ 2e-6 * 5e-6 \} ])`
+- **WHEN** `sim dut schematic` names it and the deck is prepared
+- **THEN** the resistor's element SHALL end with `A=1e-11`, as in the deck of `schematic deck`
+
 #### Scenario: Deck handed to validation
 - **GIVEN** a testbench schematic with a resistor, a `GND` label and a `code.sym` block
 - **WHEN** its deck is built
 - **THEN** the deck SHALL be the testbench's `hier` netlist with its control blocks translated, and the validator of `simulation-netlist-preparation` SHALL receive it; a refusal by the validator SHALL fail the build with the validator's diagnostic
+
+#### Scenario: Refused deck
+- **GIVEN** a testbench schematic whose deck has no analysis line
+- **WHEN** it is prepared as a `schematic <file>` source
+- **THEN** preparation SHALL fail with `Deck has no analysis` (`SIM-DECK-008`) and no job SHALL start
 
 #### Scenario: Simulate an IHP testbench
 - **GIVEN** IHP `sg13g2_tests/dc_lv_nmos.sch` open with the sg13g2 PDK active
@@ -236,7 +246,7 @@ Compatibility: native
 - **THEN** the schematic instance `M1` SHALL be selected and highlighted
 
 ### Requirement: Schematic-driven LVS command
-The `lvs` command (capability `lvs-command`) SHALL accept a schematic file wherever it accepts a schematic netlist file: a `.sch` path SHALL be netlisted as in Requirement "Schematic to layout cross-probing", using the PDK's LVS conventions (`lvs_format`, `lvs_ignore`). The generated text SHALL be retrievable (`schematic netlist -lvs -lvsignore`, capability `schematic-command`) for comparison with the netlist xschem produces.
+The `lvs` command (capability `lvs-command`) SHALL accept a schematic file wherever it accepts a schematic netlist file: a `.sch` path SHALL be netlisted as in Requirement "Schematic to layout cross-probing", using the PDK's LVS conventions (`lvs_format`, `lvs_ignore`). The generated text SHALL be retrievable (`schematic netlist -lvs -lvsignore`, capability `schematic-command`) for comparison with the netlist xschem produces. The `.sch` side SHALL be netlisted in the session's netlist environment, as `schematic netlist` runs (the Tcl bridge for `tcleval(...)` values, the active PDK root, the Interrupt), so it is the text `schematic netlist -lvs` gives (fix pass of M9 R5).
 
 Compatibility: native
 
@@ -261,11 +271,16 @@ Compatibility: behavioral
 ### Requirement: Simulation launchers
 xschem testbenches often contain launcher instances whose `tclcommand` runs xschem Tcl commands (`xschem netlist`, `simulate`, `xschem raw_read <file> <type>`, `xschem annotate_op`, `xschem setprop ...`). Hefesto SHALL map these commands, run in the sandboxed Tcl interpreter, to its own operations: `xschem netlist` to `schematic netlist`, `simulate` to `schematic simulate`, `xschem raw_read` and `xschem annotate_op` to loading the named results and turning annotation on. Unsupported commands SHALL report `xschem command '<cmd>' is not supported` and SHALL NOT stop the rest of the script. Changes to the xschem simulator command variables (`sim(spice,...)`) SHALL be ignored, because the simulator is embedded.
 
-The launcher SHALL run only after the user confirmed launchers for its document (capability `schematic-symbols-and-libraries`, Requirement "Script execution permission"). A command that is not supported, or that needs simulation results before M9 (`simulate`, `xschem raw_read`, `xschem annotate_op`: `not implemented yet`), SHALL be reported as a warning (`SCHEM-SIM-003`) with its message, and the script SHALL go on; any other error SHALL stop the script as in Tcl. The `sim` array SHALL be as it was before the launcher ran.
+The launcher SHALL run only after the user confirmed launchers for its document (capability `schematic-symbols-and-libraries`, Requirement "Script execution permission"). A command that is not supported, or that needs results not available yet (`xschem annotate_op` until task 16.2: `not implemented yet`), SHALL be reported as a warning (`SCHEM-SIM-003`) with its message, and the script SHALL go on; any other error SHALL stop the script as in Tcl. Since M9 R5 `simulate` and `xschem simulate` start a job (capability `schematic-command`) and `xschem raw_read` loads results; their errors (for example a raw file that cannot be read, `SCHEM-SIM-006`) stop the script. The `sim` array SHALL be as it was before the launcher ran.
 
 Compatibility: behavioral
 
 (xschem ref: scheduler.c:3780-3870, xschem.tcl:983-1043)
+
+#### Scenario: Simulate from a launcher
+- **GIVEN** a confirmed launcher `tclcommand="simulate; xschem simulate"` in a testbench whose deck has an analysis
+- **WHEN** it runs
+- **THEN** two jobs SHALL be submitted, no `SCHEM-SIM-003` SHALL be reported, and the results of the second SHALL be loaded (`xschem raw loaded` returns 0)
 
 #### Scenario: Unsupported command does not stop the launcher
 - **GIVEN** a confirmed launcher `tclcommand="xschem no_such_command; xschem netlist"`

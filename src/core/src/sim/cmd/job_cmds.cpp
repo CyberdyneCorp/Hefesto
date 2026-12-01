@@ -151,7 +151,7 @@ Result run_single(Call& call, const Testbench& base, const std::optional<std::st
   }
   const PreparedDeck kept = deck.value();
   auto id = call.jobs().submit(std::move(deck.value()), JobOptions{tb.name, tb.corner.empty() ? "default" : tb.corner,
-                                                                   std::nullopt, 1});
+                                                                   std::nullopt, 1, layout_dut(tb)});
   if (!id.ok()) {
     return Call::fail(id.error());
   }

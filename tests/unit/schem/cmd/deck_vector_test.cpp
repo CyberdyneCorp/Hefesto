@@ -63,7 +63,7 @@ TEST_CASE("Deck of the active testbench", kTable) {
     SchemSession s;
     s.project().compat.xschem_compat = compat;
     open_testbench(s);
-    CHECK_FALSE(s.schematic({"simulate"}).ok());
+    CHECK_FALSE(s.schematic({"annotate", "on"}).ok());
     const auto deck = s.schematic({"deck"});
     INFO(SchemSession::message(deck));
     REQUIRE(deck.ok());

@@ -162,6 +162,25 @@ M9 R2 fix pass (review of PR #132):
 - `SIM-DECK-017` `<limit> limit <n> is zero or above twice its default <d>`:
   a deck limit may be lowered, or raised up to twice its default (D18).
 
+M9 R5 (task 13.4): the `layout <cell>` source. `SIM-DECK-013` also covers
+`a layout source needs the editor and a file system` and `subcircuit <cell>
+is not defined in the netlist of layout <cell>`; `SIM-DECK-017` also covers
+the `net map` limit.
+- `SIM-DECK-018` (warning) `Renamed node <old> to <new> (case collision)` or
+  `Renamed instance <old> to <new> (case collision)` ("Case-collision
+  handling", Q-SIM-6).
+- `SIM-DECK-019` (warning) `Simulating stale extraction of <cell>`: the
+  testbench reuses the existing extraction (`sim dut layout <cell> -reuse`).
+- `SIM-DECK-020` (warning) `net <name>: no layout name (<reason>)`, `net
+  <name>: the netlister's map has no layout point`: the map entry keeps an
+  empty layout name ("Net name map").
+- `SIM-DECK-021` `resistance extraction of <cell> failed`: mode `rc`'s
+  `extresist` run failed without a message of its own (otherwise its
+  message is the diagnostic).
+- `SIM-DECK-022` `net map limit <n> exceeded by layout <cell>`: more than
+  4 194 304 net-name map entries and subcircuit instances
+  (`DeckLimits::max_map_entries`; standing rule on crafted-input limits).
+
 ## SIMRES
 
 Codes of result storage, raw files, CSV export and waveform measurements
@@ -209,6 +228,27 @@ Codes of node naming, probes, operating-point annotation and the 3D feed
   probe's use path does not exist.
 - `SIM-PROBE-004` `no paint at (<x>, <y>) in cell <cell>`: the probe point
   lies on no paint.
+
+Added in M9 R5 (probes, trace highlighting, operating-point annotation and
+the 3D feed read a completed job's stored vectors; nothing is re-simulated):
+
+- `SIM-PROBE-005` `job <id> has no completed result`: the job is not
+  `completed`, or kept no vectors.
+- `SIM-PROBE-006` `time <t> is outside the plot scale (<first> to <last>)`:
+  the 3D feed or an annotation was asked for a time the transient or DC plot
+  does not cover (never clamped); an `op` plot ignores the time.
+- `SIM-PROBE-007` `job <id> has no net name map (a raw or imported deck)`:
+  the 3D feed and the annotation need a layout DUT's map.
+- `SIM-PROBE-008` `Layout window shows <root>, but job simulated <dut>`:
+  "Probing a layout net", step 2.
+- `SIM-PROBE-009` `Net <name> was not saved in this run`: "Probing a layout
+  net", step 4 (the viewer then offers to save the vector and run again).
+- `SIM-PROBE-010` `No current saved for device <name>; enable "save
+  currents" and run again`: "Probing device currents".
+- `SIM-PROBE-011` (warning) `No layout net for <vector>`: "Highlighting the
+  layout net of a trace" for a current or a raw-deck vector.
+- `SIM-PROBE-012` `a complex plot (ac, noise) has no overlay values`: the 3D
+  feed and the annotation take real plots (`op`, `dc`, `tran`).
 
 ## SIMCMD
 
@@ -359,6 +399,11 @@ fails when the two disagree.
 | `SIM-DECK-015` | error | A deck line holds a newline, carriage return or NUL character. |
 | `SIM-DECK-016` | error | A .lib file outside the PDK store (until model library resolution). |
 | `SIM-DECK-017` | error | A deck limit setting is zero or above twice its default. |
+| `SIM-DECK-018` | warning | A node or instance of a layout DUT was renamed for a case collision. |
+| `SIM-DECK-019` | warning | A layout DUT is simulated from its existing extraction (reuse). |
+| `SIM-DECK-020` | warning | A net of a layout DUT has no layout name. |
+| `SIM-DECK-021` | error | The resistance extraction of a layout DUT failed. |
+| `SIM-DECK-022` | error | The net-name map limit of a layout DUT was exceeded. |
 | `SIM-ENGINE-001` | error | No worker host or engine plugin is available on this platform; simulation is unavailable. |
 | `SIM-ENGINE-002` | error | Simulation engine terminated: the worker did not complete its version handshake in time. |
 | `SIM-ENGINE-003` | error | Simulation engine terminated: the worker speaks another protocol version. |
@@ -387,6 +432,14 @@ fails when the two disagree.
 | `SIM-PROBE-002` | error | Node naming needs a root cell, a technology and an extraction style. |
 | `SIM-PROBE-003` | error | Instance of the probe's use path not found. |
 | `SIM-PROBE-004` | error | No paint at the probe point. |
+| `SIM-PROBE-005` | error | The job has no completed result to probe, annotate or feed to the 3D overlays. |
+| `SIM-PROBE-006` | error | Time outside the plot scale of the job. |
+| `SIM-PROBE-007` | error | The job has no net name map (a raw, imported or SPICE-source deck). |
+| `SIM-PROBE-008` | error | The layout window shows another cell than the job's DUT. |
+| `SIM-PROBE-009` | error | Net was not saved in this run. |
+| `SIM-PROBE-010` | error | No current saved for the device. |
+| `SIM-PROBE-011` | warning | No layout net for the trace's vector. |
+| `SIM-PROBE-012` | error | A complex plot (ac, noise) has no overlay or annotation values. |
 | `SIM-RESULT-001` | error | Malformed raw file: a line does not hold the expected token. |
 | `SIM-RESULT-002` | error | Truncated raw file: the binary data ends before the declared points. |
 | `SIM-RESULT-003` | error | Raw import above the import limit or the result budget. |
