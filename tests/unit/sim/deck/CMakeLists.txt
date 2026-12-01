@@ -6,3 +6,6 @@
 # extra libraries or definitions go below.
 
 hefesto_add_area_tests(sim_deck DATA_DIR sim/deck)
+
+# The layout-source tests include sim/deck/layout_dut.hpp (src/core/src).
+target_include_directories(hefesto_sim_deck_tests PRIVATE "${PROJECT_SOURCE_DIR}/src/core/src")

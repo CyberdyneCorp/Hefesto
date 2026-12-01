@@ -18,6 +18,26 @@ bool spice_less(const NetNameEntry& a, const NetNameEntry& b) {
   return std::tie(a.spice_name, a.rnode) < std::tie(b.spice_name, b.rnode);
 }
 
+constexpr std::string_view kDutPrefix = "xdut.";
+
+char lower(char c) {
+  return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c;
+}
+
+/// True for an entry of a node of the DUT subcircuit itself: `xdut.` and
+/// its spice name (ignoring case, ngspice lowers node names), or a
+/// testbench node (port, global, ground).
+bool dut_node(const NetNameEntry& entry) {
+  const std::string_view sim = entry.sim_name;
+  if (!sim.starts_with(kDutPrefix)) {
+    return true;
+  }
+  const std::string_view local = sim.substr(kDutPrefix.size());
+  return local.size() == entry.spice_name.size() &&
+         std::equal(local.begin(), local.end(), entry.spice_name.begin(),
+                    [](char l, char s) { return lower(l) == lower(s); });
+}
+
 }  // namespace
 
 NetNameMap::NetNameMap(std::vector<NetNameEntry> entries) : entries_(std::move(entries)) {
@@ -27,6 +47,22 @@ NetNameMap::NetNameMap(std::vector<NetNameEntry> entries) : entries_(std::move(e
   std::stable_sort(by_layout_name_.begin(), by_layout_name_.end(), [this](std::size_t a, std::size_t b) {
     return std::tie(entries_[a].layout_name, entries_[a].rnode) < std::tie(entries_[b].layout_name, entries_[b].rnode);
   });
+  for (std::size_t i = 0; i < entries_.size(); ++i) {
+    if (dut_node(entries_[i])) {
+      dut_nodes_.push_back(i);
+    }
+  }
+}
+
+const NetNameEntry* NetNameMap::find_dut_node(std::string_view name) const {
+  const auto it = std::lower_bound(dut_nodes_.begin(), dut_nodes_.end(), name,
+                                   [this](std::size_t index, std::string_view key) {
+                                     return entries_[index].spice_name < key;
+                                   });
+  if (it == dut_nodes_.end() || entries_[*it].spice_name != name) {
+    return nullptr;
+  }
+  return &entries_[*it];
 }
 
 const NetNameEntry* NetNameMap::find_layout_name(std::string_view name) const {

@@ -4,10 +4,11 @@
 // The `lvs` command and cross-probing (lvs-command "lvs command syntax",
 // "Setup file and input resolution", "Execution model", "Headless LVS",
 // "Cross-probing"; lvs-reports "Log and console routing", "JSON file").
-// The netgen form compares two netlist files; `lvs -layout` (the layout
-// side through ensure_extracted and render_with_map, M7 G3 and MAPS) and a
-// `.sch` side (M8 G4) still fail with CORE-NOTIMPL-009, as does
-// layout_circuit.
+// The netgen form compares two netlist files; `lvs -layout <cell>
+// <schematic>` reads the layout side through ensure_extracted and
+// render_with_map with the `lvs` preset (sources.cpp, M9 R5), and a `.sch`
+// file on either side is netlisted in memory through schem::netlist. The
+// layout side's name map attaches layout references to the result.
 //
 // Owner: LVSCMD.
 
@@ -22,11 +23,15 @@
 #include "hefesto/lvs/cmd/codes.hpp"
 #include "hefesto/lvs/cmd/lvs_command.hpp"
 #include "hefesto/lvs/cmd/run_host.hpp"
-#include "hefesto/lvs/not_implemented.hpp"
+#include "hefesto/cell/timestamps.hpp"
+#include "hefesto/gds/write/subtree.hpp"
 #include "hefesto/lvs/read/reader.hpp"
 #include "hefesto/lvs/report/report.hpp"
 #include "hefesto/lvs/setup/codes.hpp"
 #include "hefesto/platform/file_system.hpp"
+#include "hefesto/schem/cmd/session_environment.hpp"
+#include "hefesto/schem/session.hpp"
+#include "hefesto/script/interp.hpp"
 
 namespace hefesto::lvs {
 
@@ -46,6 +51,9 @@ class LvsCommand {
   [[nodiscard]] std::string active_pdk() const;
 
   diag::Outcome<Circuit> read_circuit(const NetlistName& name, const ReadOptions& options);
+  diag::Outcome<Circuit> read_source(Circuit circuit, const NetlistName& name, const ReadOptions& options);
+  diag::Outcome<Circuit> read_schematic(const NetlistName& name, const ReadOptions& options);
+  diag::Outcome<Circuit> read_layout(const std::string& cell, const ReadOptions& options);
   diag::Status read_circuits(const LvsArguments& args, LvsJob& job);
   diag::Status evaluate(const LvsArguments& args, LvsJob& job);
   diag::Status write_outputs(const LvsArguments& args, const LvsResult& result);
@@ -80,7 +88,7 @@ std::string LvsCommand::active_pdk() const {
 
 diag::Outcome<Circuit> LvsCommand::read_circuit(const NetlistName& name, const ReadOptions& options) {
   if (name.file.ends_with(".sch")) {
-    return not_implemented("lvs: schematic (.sch) netlist source (waits for the M8 exit, G4)");
+    return read_schematic(name, options);
   }
   auto detected = resolve_source(Source{name.file, std::nullopt}, files_);
   if (!detected) {
@@ -90,6 +98,16 @@ diag::Outcome<Circuit> LvsCommand::read_circuit(const NetlistName& name, const R
   Circuit circuit;
   circuit.source = detected.value().source;
   circuit.format = detected.value().format;
+  auto read = read_source(std::move(circuit), name, options);
+  if (read) {
+    stamps_.push_back(stamp_input(files_, name.file));
+  }
+  return read;
+}
+
+// The netlist database of a circuit whose source is set; `name.cell` picks
+// the cell to compare.
+diag::Outcome<Circuit> LvsCommand::read_source(Circuit circuit, const NetlistName& name, const ReadOptions& options) {
   circuit.cell = name.cell;
   const auto top = read_netlist(circuit.db, circuit.source, circuit.format, options);
   if (!top) {
@@ -102,8 +120,53 @@ diag::Outcome<Circuit> LvsCommand::read_circuit(const NetlistName& name, const R
       return diag::make(cmd_codes::kNoCell, "Cannot find cell " + name.cell + " in file " + name.file);
     }
   }
-  stamps_.push_back(stamp_input(files_, circuit.source.name));
   return circuit;
+}
+
+// A `.sch` side: netlisted in memory in LVS mode (M8 G4; design D16).
+diag::Outcome<Circuit> LvsCommand::read_schematic(const NetlistName& name, const ReadOptions& options) {
+  editor::EditorState* editor = ctx_.editor();
+  if (editor == nullptr) {
+    return diag::make(cmd_codes::kNetlist, "Cannot netlist schematic " + name.file + ": no editor session");
+  }
+  say("Reading schematic " + name.file + " for " + (name.cell.empty() ? name.file : name.cell));
+  auto circuit = schematic_circuit(*editor, files_, platform::Path{name.file}, ctx_.project().compat,
+                                   schem::session_environment(ctx_, editor->schem));
+  if (!circuit) {
+    return circuit.error();
+  }
+  auto read = read_source(std::move(circuit).value(), name, options);
+  if (read) {
+    stamps_.push_back(stamp_input(files_, name.file));
+  }
+  return read;
+}
+
+// The layout side of `lvs -layout`: ensure_extracted, then render_with_map
+// with the `lvs` preset over a copy of the session's settings (Q-LVS-32).
+diag::Outcome<Circuit> LvsCommand::read_layout(const std::string& cell, const ReadOptions& options) {
+  editor::EditorState* editor = ctx_.editor();
+  if (editor == nullptr) {
+    return diag::make(cmd_codes::kNetlist, "Cannot find layout cell " + cell + ": no editor session");
+  }
+  say("Reading layout cell " + cell);
+  extract::RunRequest base;
+  base.loader = gds::command_subtree_loader(ctx_, *editor);
+  base.now = cell::stamp_from_time(ctx_.services().clock.wall_now());
+  // The `$NAME` substrate variables, as the `extract` command resolves them
+  // (fix pass, review of PR #155).
+  base.variable = [editor](std::string_view name) -> std::optional<std::string> {
+    if (editor->script.interp == nullptr) {
+      return std::nullopt;
+    }
+    const std::optional<cmd::Value> v = editor->script.interp->get_var(name);
+    return v ? std::optional<std::string>{v->to_string()} : std::nullopt;
+  };
+  auto circuit = layout_circuit(*editor, files_, cell, editor->netlist.spice, std::move(base));
+  if (!circuit) {
+    return circuit.error();
+  }
+  return read_source(std::move(circuit).value(), NetlistName{cell, {}}, options);
 }
 
 diag::Status LvsCommand::read_circuits(const LvsArguments& args, LvsJob& job) {
@@ -123,7 +186,7 @@ diag::Status LvsCommand::read_circuits(const LvsArguments& args, LvsJob& job) {
   // Each circuit has its own database; the files keep netgen's numbers
   // (0 and 1), which the report messages print.
   options.file_number = 0;
-  auto first = read_circuit(name1.value(), options);
+  auto first = args.layout ? read_layout(args.name1, options) : read_circuit(name1.value(), options);
   if (!first) {
     return first.error();
   }
@@ -135,6 +198,16 @@ diag::Status LvsCommand::read_circuits(const LvsArguments& args, LvsJob& job) {
   job.document = name1.value().file;
   job.first = std::move(first).value();
   job.second = std::move(second).value();
+  if (args.layout && ctx_.editor() != nullptr) {
+    job.layout_cells = layout_tree_cells(*ctx_.editor(), args.name1);
+  }
+  // The name maps of a layout or schematic side stay in the session for
+  // cross-probing (design D4); a netlist file has none.
+  session().names1 = job.first.names;
+  session().names2 = job.second.names;
+  if (job.first.names || job.second.names) {
+    job.options.references = layout_references(job.first.names, job.second.names);
+  }
   return diag::Done{};
 }
 
@@ -237,9 +310,6 @@ cmd::CommandResult LvsCommand::start(const cmd::Invocation& invocation) {
     return cmd::CommandResult::raised(parsed.error());
   }
   const LvsArguments& args = parsed.value();
-  if (args.layout) {
-    return fail(not_implemented("lvs -layout (layout netlist from extraction; waits for M7 G3 and MAPS)"));
-  }
   LvsJob job;
   job.options.netgen_compat = ctx_.project().compat.netgen_compat;
   job.options.blackbox = args.blackbox;
@@ -285,11 +355,6 @@ bool register_lvs_commands(cmd::CommandRegistry& registry) {
         return LvsCommand{context}.run(invocation);
       }};
   return !registry.add(std::move(spec)).has_value();
-}
-
-diag::Outcome<Circuit> layout_circuit(editor::EditorState& /*editor*/, std::string_view /*cell*/,
-                                      const netlist::spice::SpiceSettings& /*settings*/) {
-  return not_implemented("lvs::layout_circuit");
 }
 
 namespace {

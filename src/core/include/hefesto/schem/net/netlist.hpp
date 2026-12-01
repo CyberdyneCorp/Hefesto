@@ -22,6 +22,7 @@
 
 #include "hefesto/compat/compat_settings.hpp"
 #include "hefesto/diag/diagnostic.hpp"
+#include "hefesto/netlist/name_map.hpp"
 #include "hefesto/platform/file_system.hpp"
 #include "hefesto/schem/file/document.hpp"
 #include "hefesto/schem/lib/generator.hpp"
@@ -112,6 +113,17 @@ struct NetlistResult {
   /// ending in LF, for the headless netlist command to print; always empty
   /// with xschem-compat OFF.
   std::string stdout_text;
+  /// Added in M9 R5 (MAPS; Q-LVS-33 (a), m9-lvs-simulation design D4): the
+  /// name map of `text`. Each net bit a schematic level writes has an entry
+  /// whose `layout_name` is the schematic net name and whose origin is the
+  /// first wire carrying the net (an instance touching it when no wire
+  /// does); each element line has an entry whose origin is its instance.
+  /// `hier_path` is empty for the top level and the subcircuit name for a
+  /// definition. With `hierarchy flat` only the top level's own entries are
+  /// kept (the expanded bodies carry `_<path>` names). Filled in every mode;
+  /// building it never changes `text`, and its bus expansion takes from a
+  /// budget of its own (NetlistEnvironment::bus_budget bytes, Q-SCHEM-41).
+  netlist::NameMap names;
 };
 
 /// The report xschem prints on stderr after a failed run, in the layout of

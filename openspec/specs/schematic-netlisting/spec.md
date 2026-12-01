@@ -873,9 +873,16 @@ Compatibility: behavioral
 ### Requirement: In-process netlisting
 Hefesto SHALL generate the netlist in memory, on every platform, without temporary files or external programs. It SHALL write the netlist to a file only when asked: by default `<netlist folder>/<top cell>.spice`, where the netlist folder is a Hefesto setting (default: a `simulation` folder beside the schematic, inside the document's granted folder on iPadOS). The output SHALL be identical on every platform for the same inputs and the same resolved absolute paths. Netlisting SHALL NOT change the document's undo history. A run SHALL be interruptible: the caller's interrupt check SHALL be polled at least once per schematic level placed, and an interrupted run SHALL return no netlist text and no computed labels and SHALL fail with error SCHEM-NET-018 (in both xschem-compat modes). The check is polled per level in M8; a front end's Interrupt reaching it while a run is in progress (between cells) is deferred past M8, and in M8 the front end honours its Interrupt before and after a run and inside a running `tcleval` value (capability `schematic-command`, Requirement "Subcommand table", row `netlist`; Q-SCHEM-78 option (a), approved by the user on 2026-11-29).
 
+The in-memory result SHALL also carry a name map (Q-LVS-33 (a), approved 2026-11-22; added in M9 R5), in every xschem-compat mode and netlist form: one net entry per net bit a schematic level writes (the name as written, its schematic net name, the subcircuit that writes it, empty for the top level, and the first wire carrying the net, or an instance touching it when no wire does) and one device entry per element line (its first field and the instance it came from). With `hierarchy flat` only the top level's own entries SHALL be kept. Building the map SHALL NOT change the netlist text, and its bus expansion SHALL take from a budget of its own of the same size as the run's (Q-SCHEM-41).
+
 Compatibility: native
 
 (Hefesto decision: docs/decisions/product.md#P-12)
+
+#### Scenario: Netlist name map
+- **GIVEN** a schematic whose wire 0 carries the bus `D[1:0]`
+- **WHEN** it is netlisted in memory
+- **THEN** the map SHALL have entries `D[1]` and `D[0]` with schematic name `D[1:0]` that refer to wire 0, and every element line SHALL have an entry that refers to its instance
 
 #### Scenario: iPad netlist in memory
 - **GIVEN** a testbench open on iPadOS

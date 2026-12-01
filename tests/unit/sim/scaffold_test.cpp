@@ -93,14 +93,19 @@ TEST_CASE("worker_pool_size implements the pool formula",
   CHECK(n.value() == 4);
 }
 
-TEST_CASE("scaffold deck preparation reports CORE-NOTIMPL-009",
+TEST_CASE("scaffold deck preparation has no stub left",
           "[cap:simulation-netlist-preparation][req:Circuit sources]") {
-  // Task 13.1 (M9 R2) implemented the spice and raw sources
-  // (tests/unit/sim/deck/); the layout source waits for task 13.4.
+  // Task 13.1 (M9 R2) implemented the spice and raw sources, M9 R5 the
+  // layout (task 13.4) and schematic (task 16.1) sources
+  // (tests/unit/sim/deck/). Without an editor both answer SIM-DECK-013.
   sim::Testbench testbench;
   testbench.name = "tb";
-  testbench.dut = sim::CircuitSource{sim::CircuitSource::Kind::layout, "inv", sim::ParasiticMode::none};
-  CHECK(is_not_implemented(sim::prepare(testbench, sim::DeckContext{})));
+  for (const auto kind : {sim::CircuitSource::Kind::layout, sim::CircuitSource::Kind::schematic}) {
+    testbench.dut = sim::CircuitSource{kind, "inv", sim::ParasiticMode::none};
+    const auto deck = sim::prepare(testbench, sim::DeckContext{});
+    REQUIRE_FALSE(deck.ok());
+    CHECK_FALSE(is_not_implemented(deck));
+  }
 }
 
 TEST_CASE("scaffold model descriptor reports CORE-NOTIMPL-009",
@@ -145,18 +150,19 @@ TEST_CASE("resolve_probe falls back to connectivity", "[cap:simulation-ui-and-cr
   CHECK(entry.value().sim_name == "xdut.out__c1");
 }
 
-TEST_CASE("scaffold probe reports CORE-NOTIMPL-009", "[cap:simulation-ui-and-crossprobe][req:Probing device currents]") {
+// Task 14.2 (M9 R5) replaced the probe and overlay-feed stubs;
+// tests/unit/sim/probe/ covers them.
+TEST_CASE("probe of a job without a result", "[cap:simulation-ui-and-crossprobe][req:Probing device currents]") {
   sim::ProbeTarget target;
   target.kind = sim::ProbeTarget::Kind::device_current;
   target.name = "m1";
-  CHECK(is_not_implemented(sim::probe(sim::Job{}, target)));
+  CHECK(sim::probe(sim::Job{}, target).error().code == "SIM-PROBE-005");
 }
 
-TEST_CASE("scaffold overlay feed reports CORE-NOTIMPL-009",
-          "[cap:simulation-ui-and-crossprobe][req:Data feed to 3D overlays]") {
+TEST_CASE("overlay feed of a job without a map", "[cap:simulation-ui-and-crossprobe][req:Data feed to 3D overlays]") {
   const sim::OverlayFeed feed;
-  CHECK(is_not_implemented(feed.voltages(sim::Job{}, 0.0)));
-  CHECK(is_not_implemented(feed.currents(sim::Job{}, 0.0)));
+  CHECK(feed.voltages(sim::Job{}, 0.0).error().code == "SIM-PROBE-007");
+  CHECK(feed.currents(sim::Job{}, 0.0).error().code == "SIM-PROBE-007");
 }
 
 // The run-set stubs were replaced by their requirement tests in M9 R3

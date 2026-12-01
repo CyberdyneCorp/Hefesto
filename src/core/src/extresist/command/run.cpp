@@ -711,6 +711,35 @@ class FlagGuard {
   bool active_;
 };
 
+// The run on `root` once the target is known.
+CommandResult run_on(editor::EditorState& editor, db::CellDef& root, const ResistRun& request,
+                     const mask::Progress* progress) {
+  const Console console{request.emit};
+  if (!editor.technology || !editor.extract.current) {
+    console.message("No extraction style: extresist cannot run.");
+    return CommandResult::success();
+  }
+  platform::LocalFileSystem local;
+  platform::FileSystem& fs = request.files != nullptr ? *request.files : local;
+  Runner runner(editor, request, progress, fs);
+  return runner.run(root);
+}
+
+// M9 R5: the session's options replaced for one run and restored after it.
+class OptionsGuard {
+ public:
+  OptionsGuard(ResistOptions& options, const ResistOptions& run) : options_(options), saved_(options) {
+    options_ = run;
+  }
+  OptionsGuard(const OptionsGuard&) = delete;
+  OptionsGuard& operator=(const OptionsGuard&) = delete;
+  ~OptionsGuard() { options_ = saved_; }
+
+ private:
+  ResistOptions& options_;
+  ResistOptions saved_;
+};
+
 }  // namespace
 
 CommandResult run(editor::EditorState& editor, const ResistRun& request, const mask::Progress* progress) {
@@ -721,14 +750,17 @@ CommandResult run(editor::EditorState& editor, const ResistRun& request, const m
     console.message("Couldn't find def corresponding to box");
     return CommandResult::success();
   }
-  if (!editor.technology || !editor.extract.current) {
-    console.message("No extraction style: extresist cannot run.");
-    return CommandResult::success();
+  return run_on(editor, *root, request, progress);
+}
+
+CommandResult run_cell(editor::EditorState& editor, std::string_view cell, const ResistRun& request,
+                       const ResistOptions& options, const mask::Progress* progress) {
+  db::CellDef* root = editor.cells.find(cell);
+  if (root == nullptr) {
+    return CommandResult::failure(diag::make(detail::kMessage, "Cell " + std::string{cell} + " not found"));
   }
-  platform::LocalFileSystem local;
-  platform::FileSystem& fs = request.files != nullptr ? *request.files : local;
-  Runner runner(editor, request, progress, fs);
-  return runner.run(*root);
+  const OptionsGuard guard(editor.extresist.options, options);
+  return run_on(editor, *root, request, progress);
 }
 
 }  // namespace hefesto::extresist

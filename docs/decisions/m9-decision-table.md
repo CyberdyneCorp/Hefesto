@@ -653,3 +653,59 @@ Recorded by INTEGRATION of round 4 (branch `m9-round4`). Not on either LVS team'
   - `simulation-command` "Testbench persistence": a new testbench name equal to an existing one but for ASCII letter case fails with `SIM-CMD-005`, in both modes (the two would share one folder on macOS and iPadOS). The list-size count of `SIM-CMD-010` counts items, not whitespace characters.
   - `lvs-device-reduction` and `lvs-property-matching`: parallel merging and stale-marker removal are linear in the number of records (they were quadratic); results unchanged.
   - `lvs-command` "Execution model": interim note for an `lvs` typed in the Console panel during a run (it waits, then runs); open item for the Console panel's owner.
+
+## Round 5 (2026-11-30)
+
+Recorded by INTEGRATION of round 5 (branch `m9-round5`, merging `m9-round5-maps`, `m9-round5-simdeck`, `m9-round5-simprobe` and `m9-round5-schemsim`). INTEGRATION never reads netgen or xschem source. No M9 Q-row carries a user decision dated 2026-11-30 (the decisions of that day are M7, M8, M10, MISC and LEGACY rows, recorded by PR #154). R4-1 to R4-4 stay raised and awaiting the user.
+
+#### R5-1: crafted-input limit of round 5 (standing rule)
+- Status: approved 2026-11-30 (user's standing rule of 2026-11-25: new crafted-input resource limits in both modes are approved with the recommended value; raised by SIMDECK, recorded by INTEGRATION)
+- Resolution: a layout DUT's net-name map holds at most 4 194 304 entries, the subcircuit instances visited to make them included (`sim::DeckLimits::max_map_entries`, default `kMaxNetMapEntries`; lowerable, refused above twice the default). Past it, preparation fails with `net map limit <n> exceeded by layout <cell>` (`SIM-DECK-022`), in both `magic-compat` modes. Stated in `simulation-netlist-preparation` "Deck limits" with the scenario "Deeply instantiated layout DUT"; regression test in `tests/unit/sim/deck/layout_dut_test.cpp` runs in both modes.
+- MAPS, SIMPROBE and SCHEMSIM added no limits: the schematic name map reuses the Q-SCHEM-41 size in a budget of its own, the resistor-edge read at submit is bounded by the existing 256 MiB prepared-deck cap, and `xschem raw_read` reuses `sim::kMaxRawImportBytes` and `parse_raw`'s result budget.
+
+#### R5-2: layout DUT behaviours no Q-row covers (SIMDECK, proposed)
+- Status: proposed 2026-11-30, implemented under the standing rule; awaiting the user
+- Resolution as implemented (both `magic-compat` modes unless stated):
+  - (a) Case-collision renames (Q-SIM-6) skip a generated name already in use (`N`, `n`, `n__c1` gives `n__c2`); nodes and instances are separate namespaces per subcircuit; an instance rename logs `Renamed instance <old> to <new> (case collision)` (`SIM-DECK-018`).
+  - (b) The D-23 (a) mismatch flag `mm_ok=1` goes on `M`/`X` cards whose model matches `sg13_*_nmos|pmos`, whatever the PDK is called, and only in the Monte Carlo modes `mismatch` and `both`.
+  - (c) Mode `rc` runs `extresist` once on the DUT cell (not the box cell) with Magic's default options, when a cell's `.res.ext` is missing or older than its `.ext`; the session's `extresist` options are kept.
+  - (d) Ports of instantiated subcells get no map entry of their own; a `.global` net gets one entry named by the global.
+  - (e) A net the naming function cannot name keeps an empty `layout_name` with warning `SIM-DECK-020`, instead of failing the preparation.
+  - (f) The reuse warning `SIM-DECK-019` is given whenever reuse is set, without checking whether the extraction is stale.
+- Recommendation: approve all six as implemented.
+
+#### R5-3: 3D feed, probe and op-annotation behaviours no Q-row covers (SIMPROBE, proposed)
+- Status: proposed 2026-11-30, implemented under the standing rule (native choice in both modes: the reference tools have no 3D feed or op overlay); awaiting the user
+- Resolution as implemented:
+  - (a) A time outside the plot's scale is an error (`SIM-PROBE-006`), never clamped.
+  - (b) Complex plots (`ac`, `noise`) give no overlay or annotation values (`SIM-PROBE-012`).
+  - (c) A node's vector is found as `<simName>` or `v(<simName>)`, ignoring case.
+  - (d) Resistor edges are the `R` cards at the top level of the DUT subcircuit (the one `Xdut` instantiates) whose two nodes are map entries; they name nodes by rnode.
+  - (e) Device-current vectors match `@<letter>.xdut.<path>[<param>]`, with a wrapper-subcircuit form and a raw-deck top-level form.
+  - (f) Op labels have 3 significant digits with an SI prefix (ASCII `u` for micro) and are view-only records, never database labels (Magic's IRSIM `RSIM=` labels are not reproduced).
+- Recommendation: approve all six as implemented.
+
+#### R5-4: schematic simulation behaviours no Q-row covers (SCHEMSIM, proposed)
+- Status: proposed 2026-11-30, implemented under the standing rule with `xschem-compat` ON = OFF (the spec names the queries but not their output, and the clean room cannot confirm xschem's formats until the task 3.9 captures exist); awaiting the user
+- Resolution as implemented:
+  - (a) `xschem simulate [<callback>]` waits for the job (as `schematic simulate -wait`), loads the job's stored result, evaluates the callback at the global level and returns the job id.
+  - (b) `xschem raw_read <file> [<type>]` loads the first plot (of analysis `<type>` when given), looking in the netlist folder, then the document folder; it returns empty; any failure raises `SCHEM-SIM-006` and keeps the previous results.
+  - (c) `xschem raw` formats: `loaded` gives -1 or 0; `rawfile` and `sim_type` are empty with nothing loaded; `vars`, `datasets` and `points` are counts; a dataset is a run of points whose scale keeps the direction of its first step; `value` and `values` return real parts with point indexes relative to the dataset; `index` returns -1 for an absent vector; names match ignoring case and `v(<node>)` also matches by its node; a vector query with nothing loaded, an unknown vector or an index out of range raises `SCHEM-SIM-006`.
+  - (d) `schematic simulate -corner` only labels the job; the schematic's own corner lines apply.
+  - (e) A launcher's `xschem raw_read` of a missing file stops the launcher (Tcl error), per the spec's "any other error" rule.
+- Recommendation: approve (a), (b), (d), (e); approve (c) as interim and re-check it against the task 3.9 captures (SCHEM-SIM-01/02 with results loaded, plus new raw/raw_read/simulate cases), aligning with `xschem-compat` ON if they differ.
+
+#### R5-5: decisions still with the user (not approved here)
+- Status: unchanged, awaiting the user personally
+- Items: the clean-room roster attestation; the outside reviewer of the `hefesto-licensing` mapping table; the Desktop Beta sign-off (task 20.5); R4-1 to R4-4; the `UndoLog::changes_cell_since` addition for the exact LVS stale signal (design O2 (b)).
+
+#### R5-6: integration notes
+- Status: recorded 2026-11-30 by INTEGRATION; no decision needed
+- Resolution: `sim::prepare` calls `prepare_layout` for a layout source and `prepare_schematic` for a schematic source (both workstreams edited the same hunk); `sim` command deck preparation now passes the session's `magic-compat` setting to the layout DUT (`DeckContext::magic_compat`, which defaulted to ON). The tests that pinned the removed `CORE-NOTIMPL-009` stubs (sim and LVS scaffold tests, the M10 3D field-overlay test, which now expects `SIM-PROBE-007` for a run without a net-name map) were updated.
+
+#### R5-7: fix pass of round 5 (review of PR #155; proposed where no Q-row covers it)
+- Status: proposed 2026-12-01 by the round 5 fix pass (implementation team, on neither LVS team; no netgen or xschem source read); awaiting the user for (a) and (b), notes for the rest
+- Resolution as implemented (both `magic-compat` and `xschem-compat` modes):
+  - (a) `xschem simulate [<callback>]` loads the job's result from the session's result store root (`<root>/<job>/result.raw`, `sim` when unset). When the result could not be stored (SIM-CMD-015), nothing is loaded before the callback; a stored result that cannot be read raises `SCHEM-SIM-006`, keeps the results loaded before and runs no callback. A run that gives no plot fails the job, so `xschem simulate` raises before the callback (it never runs on old data). Recommendation: approve; re-check with the task 3.9 xschem captures.
+  - (b) `ensure_extracted`: a cell whose `.ext` is stale only by its `tech` or `style` line is re-extracted alone; its parents are re-extracted only when their own file is stale (an edited cell's parents are, by Magic's timestamp update). `lvs-command` "Layout netlist from extraction" amended, scenario "One cell written under another technology". Recommendation: approve (a parent's file is written under the current technology and style and stays valid).
+  - (c) Notes, no decision needed: a layout DUT is extracted with the `extract` command's subtree loader, session clock and `$NAME` variables (the `sim` command and the LVS layout side); mode `rc` checks `.res.ext` freshness only for the cells `extresist` writes one for (the DUT cell and subcells with ports); `Job::dut` is the submitted deck's `PreparedDeck::dut` unless `JobOptions::dut` names one (`JobManager::set_run_set_dut` removed); resistor-edge nodes resolve to the DUT subcircuit's own map entries (`NetNameMap::find_dut_node`); the LVS `.sch` side and the `schematic <file>` sim source netlist in the session's environment (`schem::session_environment`: Tcl bridge, PDK root, Interrupt), as `schematic netlist` and `schematic deck` do.

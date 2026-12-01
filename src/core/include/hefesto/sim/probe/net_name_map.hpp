@@ -67,10 +67,17 @@ class NetNameMap {
   /// The net entry (empty rnode first) whose spice_name is `name`; nullptr
   /// when there is none.
   [[nodiscard]] const NetNameEntry* find_spice_name(std::string_view name) const;
+  /// Added in the M9 R5 fix pass (review of PR #155): the entry of node
+  /// `name` of the DUT subcircuit itself (net or rnode), never one of an
+  /// instance below it, whose spice names repeat: its sim_name is
+  /// `xdut.<lower-case name>`, or, for a DUT port, a global or ground, a
+  /// name outside `xdut.`. nullptr when the DUT has no such node in the map.
+  [[nodiscard]] const NetNameEntry* find_dut_node(std::string_view name) const;
 
  private:
   std::vector<NetNameEntry> entries_;
   std::vector<std::size_t> by_layout_name_;  // indices into entries_, sorted by (layout_name, rnode)
+  std::vector<std::size_t> dut_nodes_;       // indices of the DUT's own entries, in entries_ order
 };
 
 }  // namespace hefesto::sim

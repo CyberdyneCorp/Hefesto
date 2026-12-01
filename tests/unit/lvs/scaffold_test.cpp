@@ -121,8 +121,12 @@ TEST_CASE("lvs is part of the full command set", "[cap:lvs-command][req:lvs comm
   CHECK(registry.find("lvs") != nullptr);
 }
 
-TEST_CASE("scaffold layout_circuit reports CORE-NOTIMPL-009",
+TEST_CASE("layout_circuit has no stub left",
           "[cap:lvs-command][req:Layout netlist from extraction]") {
+  // M9 R5 (MAPS, task 12.2) implemented the layout source
+  // (tests/unit/lvs/cmd/sources_test.cpp); an unknown cell is an error.
   hefesto::editor::EditorState state;
-  CHECK(is_not_implemented(lvs::layout_circuit(state, "inv", {})));
+  const auto circuit = lvs::layout_circuit(state, "inv", {});
+  REQUIRE_FALSE(circuit.ok());
+  CHECK_FALSE(is_not_implemented(circuit));
 }

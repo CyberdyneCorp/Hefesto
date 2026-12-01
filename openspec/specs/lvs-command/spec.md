@@ -85,7 +85,7 @@ Compatibility: behavioral
 
 ### Requirement: Layout netlist from extraction
 When `lvs` is invoked through Hefesto's layout-aware form, `lvs -layout <cell> <schematic> [<setup>] [<log>] [option …]`, the layout side SHALL be generated internally:
-1. Bring the extraction of `<cell>` and its hierarchy up to date as `extract` does (capability `extract-commands`, Requirement "Incremental extraction"): only cells whose `.ext` file is stale, and their parents, are re-extracted. A `.ext` file is stale when it is missing, when its timestamp differs from the cell's, or when its `tech` or `style` line differs from the current technology or extract style. The last rule is Hefesto's: Magic compares timestamps only, and would accept a file written under another style. `extract all`, which ignores timestamps, SHALL NOT be used.
+1. Bring the extraction of `<cell>` and its hierarchy up to date as `extract` does (capability `extract-commands`, Requirement "Incremental extraction"): only cells whose `.ext` file is stale are re-extracted. A `.ext` file is stale when it is missing, when its timestamp differs from the cell's, or when its `tech` or `style` line differs from the current technology or extract style. An edited cell's parents have new timestamps too (Magic's timestamp update), so they are re-extracted with it; a cell stale only by its `tech` or `style` line is re-extracted alone, because its parents' own files were written under the current technology and style. The header rule is Hefesto's: Magic compares timestamps only, and would accept a file written under another style. `extract all`, which ignores timestamps, SHALL NOT be used.
 2. Netlist it with the `ext2spice lvs` preset as defined by capability `netlist-spice-options` (hierarchy on, ngspice format, infinite cthresh and rthresh, renumber off, scale off, blackbox on, global off, subcircuits top auto). The preset SHALL be passed as a value, and the user's `ext2spice` settings SHALL be left unchanged.
 3. Load the result as circuit 1.
 
@@ -109,6 +109,11 @@ Compatibility: native
 - **GIVEN** a completed `lvs -layout inv inv.spice sky130A` run, after which the user selected another extract style without editing any cell
 - **WHEN** the same command is run again
 - **THEN** every cell of `inv`'s hierarchy SHALL be re-extracted under the new style, and the result SHALL equal a run after `extract all` under that style
+
+#### Scenario: One cell written under another technology
+- **GIVEN** cell `top` uses cell `leaf`, both extracted, after which only `leaf.ext` was rewritten with another `tech` line and no cell was edited
+- **WHEN** `lvs -layout top top.spice sky130A` runs
+- **THEN** only `leaf` SHALL be re-extracted; `top.ext`, written under the current technology and style and with a current timestamp, SHALL be kept
 
 #### Scenario: User settings untouched
 - **GIVEN** the user has set `ext2spice format hspice` and `ext2spice cthresh 0`

@@ -36,6 +36,14 @@
 // delivery limit is cut, not continued; the limits are checked
 // (SIM-DECK-017: zero or above twice the default) instead of clamped.
 //
+// M9 R5 (task 13.4): the `layout <cell>` source (src/sim/deck/layout_dut.cpp,
+// layout_source.cpp): ensure_extracted, `extresist` in mode rc, the
+// netlister's render_with_map with the simulation settings passed by value,
+// case-collision renames (Q-SIM-6), `mm_ok=1` on sg13g2 MOS instances under
+// a mismatch Monte Carlo mode (D-23), and the net-name map (layout_name
+// from sim::node_name at each entry's point, design D4). Additive:
+// DeckContext::magic_compat, PreparedDeck::dut.
+//
 // Owner: SIMDECK.
 
 #pragma once
@@ -51,6 +59,7 @@
 
 #include "hefesto/diag/diagnostic.hpp"
 #include "hefesto/diag/outcome.hpp"
+#include "hefesto/schem/cmd/session_environment.hpp"
 #include "hefesto/sim/probe/net_name_map.hpp"
 
 namespace hefesto::editor {
@@ -59,6 +68,10 @@ struct EditorState;
 
 namespace hefesto::platform {
 class FileSystem;
+}
+
+namespace hefesto::extract {
+struct RunRequest;
 }
 
 namespace hefesto::sim {
@@ -70,6 +83,10 @@ inline constexpr std::size_t kMaxDeckIncludeDepth = 32;
 /// Added in the M9 R2 fix pass: files one deck may include in all, as
 /// LVS-READ-025 counts them (standing rule on crafted-input limits).
 inline constexpr std::size_t kMaxDeckIncludes = 65536;
+/// Added in M9 R5: net-name map entries (and subcircuit instances visited
+/// to make them) of one layout DUT, SIM-DECK-022 (standing rule on
+/// crafted-input limits, 2026-11-25).
+inline constexpr std::size_t kMaxNetMapEntries = std::size_t{1} << 22;  // 4 194 304
 
 enum class ParasiticMode : std::uint8_t { none, c, rc };
 
@@ -86,6 +103,7 @@ struct DeckLimits {
   /// file) being level 1, as LVS counts them.
   std::size_t max_include_depth = kMaxDeckIncludeDepth;
   std::size_t max_includes = kMaxDeckIncludes;  // Added in the M9 R2 fix pass
+  std::size_t max_map_entries = kMaxNetMapEntries;  // Added in M9 R5
 };
 
 /// Added in the M9 R2 fix pass (replaces `clamped`): SIM-DECK-017 when a
@@ -177,6 +195,20 @@ struct DeckContext {
   // Added in M9 R2:
   std::string base_dir;                    // relative spice files and raw-deck includes
   DeckLimits limits;
+  // Added in M9 R5 (task 13.4): the session's magic-compat setting, passed
+  // to extraction, `extresist` and the node naming of a layout DUT.
+  bool magic_compat = true;
+  // Added in the M9 R5 fix pass (review of PR #155):
+  /// The base request of a layout DUT's extraction, as the `extract` command
+  /// builds it: the subtree loader (unread subcells are read), the session
+  /// clock and the `$NAME` variable lookup. Its mode, root, sink and file
+  /// system are replaced. nullptr: nothing is read, the system clock, no
+  /// variables.
+  std::shared_ptr<const extract::RunRequest> extraction;
+  /// The session's schematic netlist environment (Tcl bridge, PDK root,
+  /// Interrupt) a `schematic <file>` source netlists in, as `schematic deck`
+  /// does; empty: a bare environment.
+  schem::EnvironmentScope schematic_environment;
 };
 
 struct PreparedDeck {
@@ -187,6 +219,9 @@ struct PreparedDeck {
   /// Added in M9 R2: SHA-256 of the deck text (the lines joined with `\n`,
   /// and a final `\n`), lower-case hex ("Deck delivery").
   std::string sha256;
+  /// Added in M9 R5 (task 13.4): the DUT cell of a layout source (what
+  /// Job::dut holds); empty for the other sources.
+  std::string dut;
 };
 
 [[nodiscard]] diag::Outcome<PreparedDeck> prepare(const Testbench& testbench, const DeckContext& context);

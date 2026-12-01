@@ -197,8 +197,14 @@ capability lvs-command). Constants: `hefesto/lvs/cmd/codes.hpp`.
   for the next run.
 - `-011`: `cross_probe` found no layout reference for the object (`no layout
   counterpart`).
-- `lvs -layout` and a `.sch` netlist fail with `CORE-NOTIMPL-009` until the
-  layout source (M7 G3, MAPS) and the schematic source (M8 G4) land.
+- `-003` also ends `lvs -layout` (M9 R5) when the cell is not loaded
+  (`Cannot find layout cell <cell>`), when extraction fails (`Cannot extract
+  layout cell <cell>: ...`) or when its netlist cannot be produced (`Cannot
+  netlist layout cell <cell>: ...`), and a `.sch` side that cannot be read
+  or netlisted (`Cannot read schematic ...`, `Cannot netlist schematic
+  ...`; a run that fails only its net driver check still gives a netlist,
+  Q-SCHEM-53). Both sources are implemented since M9 R5; neither fails
+  with `CORE-NOTIMPL-009` any more.
 
 ## Table
 

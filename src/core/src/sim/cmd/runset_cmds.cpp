@@ -210,7 +210,8 @@ void run_to_end(Call& call, RunSetRunner& runner) {
 }
 
 /// Queues (or with `wait` runs) `rs`, keeps it in the session and stores
-/// its point jobs; returns the run set's index.
+/// its point jobs; returns the run set's index. Each point's Job::dut is
+/// its deck's (the run set's prepared deck, M9 R5).
 diag::Outcome<std::size_t> launch(Call& call, RunSet rs, bool wait) {
   JobManager& jobs = call.jobs();
   if (wait) {
@@ -327,7 +328,7 @@ Result runset_rerun(Call& call) {
   const RunPoint& p = set.points[index.value()];
   auto id = call.jobs().submit(std::move(deck.value()),
                                JobOptions{set.context.testbench, p.corner.empty() ? set.context.corner : p.corner,
-                                          set.records[index.value()].job, p.seed});
+                                          set.records[index.value()].job, p.seed});  // Job::dut: the deck's
   if (!id.ok()) {
     return Call::fail(diag::make("SIM-RUNSET-018", "sim runset rerun: " + id.error().text));
   }

@@ -18,9 +18,11 @@
 #include <deque>
 #include <optional>
 #include <string>
+#include <type_traits>
 #include <utility>
 
 #include "hefesto/editor/editor_state.hpp"
+#include "hefesto/schem/cmd/session_environment.hpp"
 #include "hefesto/schem/edit/operations.hpp"
 #include "hefesto/schem/file/properties.hpp"
 #include "hefesto/schem/lib/reference.hpp"
@@ -211,21 +213,33 @@ struct NetlistRun {
   bool interrupted = false;  // nothing is published, no file written
 };
 
-// Calls `body(environment, top)` with the session's netlist environment for
-// the active document `top`: its symbol cache and search path, the platform
-// files, the active PDK root and the Tcl bridge, with the front end's
-// Interrupt watched while it runs. Shared by `netlist`, `check` and `deck`.
-template <typename Body>
-auto in_session_environment(cmd::CommandContext& ctx, Session& session, Body&& body) {
+// Calls `body(environment)` with the session's netlist environment for a
+// top document in `folder`: the symbol cache `symbols`, the session's search
+// path, the platform files, the active PDK root and the Tcl bridge, with the
+// front end's Interrupt watched while it runs. Shared by `netlist`, `check`,
+// `deck` and, through session_environment(), the LVS `.sch` side and the
+// `sim` schematic source (M9 R5 fix pass).
+void with_environment(cmd::CommandContext& ctx, Session& session, SymbolCache& symbols, const platform::Path& folder,
+                      const EnvironmentBody& body) {
   editor::EditorState* editor = ctx.editor();
-  const Document& top = active_document(session)->document;
-  const std::unique_ptr<TclEnvironment> tcl = tcl_environment(ctx, session, top.path.parent_path());
+  const std::unique_ptr<TclEnvironment> tcl = tcl_environment(ctx, session, folder);
   const TclBridge bridge = tcl != nullptr ? tcl->bridge() : TclBridge{};
-  NetlistEnvironment environment{session.symbols, session.search_path, ctx.services().files,
-                                 &bridge,         sandbox_env(ctx, "PDK_ROOT"), 4};
+  NetlistEnvironment environment{symbols, session.search_path, ctx.services().files,
+                                 &bridge, sandbox_env(ctx, "PDK_ROOT"), 4};
   environment.interrupted = [editor] { return interrupt_pending(editor); };
   const InterruptHook hook(editor, tcl.get());
-  return std::forward<Body>(body)(environment, top);
+  body(environment);
+}
+
+// Calls `body(environment, top)` in with_environment() for the active
+// document `top`, with the session's symbol cache.
+template <typename Body>
+auto in_session_environment(cmd::CommandContext& ctx, Session& session, Body&& body) {
+  const Document& top = active_document(session)->document;
+  std::optional<std::invoke_result_t<Body, const NetlistEnvironment&, const Document&>> out;
+  with_environment(ctx, session, session.symbols, top.path.parent_path(),
+                   [&](const NetlistEnvironment& environment) { out.emplace(body(environment, top)); });
+  return std::move(*out);
 }
 
 // Runs the netlister on the active document in the session's environment
@@ -428,3 +442,13 @@ cmd::CommandResult option_vector(cmd::CommandContext& ctx, Session& session, std
 }
 
 }  // namespace hefesto::schem::cmdimpl
+
+namespace hefesto::schem {
+
+EnvironmentScope session_environment(cmd::CommandContext& ctx, Session& session) {
+  return [&ctx, &session](SymbolCache& symbols, const platform::Path& folder, const EnvironmentBody& body) {
+    cmdimpl::with_environment(ctx, session, symbols, folder, body);
+  };
+}
+
+}  // namespace hefesto::schem

@@ -4,8 +4,8 @@
 // Test-only app for the window test "3D tab with the current density
 // overlay" (openspec/changes/m10-3d-view task 15.4, SHELL): the product
 // shell (hefesto::shell::run) with a fixture FieldSource bound through
-// set_field_source_factory, since M9's sim::OverlayFeed is still a stub on
-// main. Built only with HEFESTO_TEST_DESKTOP_WINDOW; the shipped `hefesto`
+// set_field_source_factory, so the capture needs no simulation run (M9's
+// sim::OverlayFeed reads a finished run's vectors since M9 R5). Built only with HEFESTO_TEST_DESKTOP_WINDOW; the shipped `hefesto`
 // app has no such hook (no environment variable, no hidden command).
 //
 // The fixture gives current density on the metal1 and metal2 wires the
