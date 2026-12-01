@@ -229,8 +229,8 @@ release notices.
   netlist reader accepts structural Verilog (modules, parameters with
   `#()` overrides, generate blocks, forward references), `.sim` and legacy
   `.ext` files (`use` records flattened). New Verilog input limits (bus
-  width, elaborated bits, generate iterations, nesting depth) stop a read
-  with LVS-READ-028 in both modes.
+  width, elaborated bits, generate iterations and body tokens, nesting
+  depth) stop a read with LVS-READ-028 in both modes.
 
 ### Changed
 
