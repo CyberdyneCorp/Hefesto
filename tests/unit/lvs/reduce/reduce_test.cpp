@@ -500,7 +500,7 @@ TEST_CASE("Parallel merging is linear in the group size", "[cap:lvs-device-reduc
     CHECK(summary.parallel_merged == 199'999);
     REQUIRE(db.cells.at(cell).instances.size() == 1);
     CHECK(db.cells.at(cell).instances[0].properties.size() == 200'000);
-    CHECK(elapsed < std::chrono::seconds{10});
+    CHECK(elapsed < hefesto::test::kLinearTimeBound);
   }
 }
 
