@@ -294,6 +294,12 @@ class WindowManager {
   /// (`screen()`, depth 0) and the frame and depth it had before, keeping
   /// the layout area it shows (WindMove of its surface area).
   void toggle_full_screen(WindowId id);
+  /// Gives an open window new chrome flags: with Magic-managed chrome the
+  /// screen area becomes its frame minus that chrome (WindSetWindowAreas)
+  /// and the window shows the same layout area there (WindMove); a
+  /// host-managed window keeps its screen area. Used for the first window
+  /// of a Tk display, which Magic's wrapper opens with the chrome off.
+  void apply_chrome(WindowId id, const ChromeFlags& chrome);
   /// The screen windows live on (GrScreenRect): the null display's screen
   /// unless a host sets its own.
   [[nodiscard]] const ScreenRect& screen() const noexcept { return screen_; }

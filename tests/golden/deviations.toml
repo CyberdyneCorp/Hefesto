@@ -774,20 +774,10 @@ decisions = ["Q-MISC-103", "Q-MISC-105"]
 outputs = ["stdout.txt", "stderr.txt", "exit.txt", "collected/*"]
 reason = "Q-MISC-103/-105: Magic exits with SIGSEGV (139) on plot postscript and plot pnm without a plot section; Hefesto warns, writes x.ps and x.pnm with the defaults and continues, in both modes. Magic's crash leaves nothing to compare the collected files with; their content is checked by tests/unit/plot/ps/postscript_test.cpp and tests/unit/plot/pnm/pnm_test.cpp"
 
-[MISC-PLOT-12]
-deferred = "M10"
-outputs = ["v.svg"]
-reason = "captured from Magic 8.3.694 (m10-plot-route design D19); hefesto-cli answers CORE-NOTIMPL-010 for plot until PLOTCMD, PS, PNM and EXPORT land (tasks 5-8): the owning workstream drops this deferral when the case replays"
-
 [MISC-PLOT-13]
 decisions = ["Q-MISC-51"]
 outputs = ["stdout.txt"]
 reason = "Q-MISC-51 (a): Versatec and HP RTL plotting are dropped (platform deviation); only the masked lines listed in the case's case.toml notes may differ"
-
-[MISC-PLOT-16]
-deferred = "M10"
-outputs = ["stdout.txt", "stderr.txt", "inv.pnm"]
-reason = "captured from Magic 8.3.694 (m10-plot-route design D19); hefesto-cli answers CORE-NOTIMPL-010 for plot until PLOTCMD, PS, PNM and EXPORT land (tasks 5-8): the owning workstream drops this deferral when the case replays"
 
 [MISC-PLOT-17]
 decisions = ["Q-MISC-51"]

@@ -456,6 +456,20 @@ void WindowManager::toggle_full_screen(WindowId id) {
   notify(id, Change::view);
 }
 
+void WindowManager::apply_chrome(WindowId id, const ChromeFlags& chrome) {
+  LayoutWindow* w = find(id);
+  if (w == nullptr) {
+    return;
+  }
+  const bool host_managed = w->mapping().screen == w->frame();
+  w->chrome_ = chrome;
+  if (!host_managed) {
+    w->mapping_ = ViewMapping::fit(inner_area(w->frame_, chrome, chrome_metrics_), w->mapping_.surface);
+  }
+  w->mark_redisplay_all();
+  notify(id, Change::view);
+}
+
 void WindowManager::area_changed(const db::CellDef& def, const db::Rect& area,
                                  const std::optional<tech::TypeMask>& layers, std::optional<WindowId> only) {
   if (area.x0 == area.x1 || area.y0 == area.y1) {
