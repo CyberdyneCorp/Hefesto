@@ -171,7 +171,7 @@ diag::Outcome<CellId> SpiceReader::read_top(std::string_view bytes) {
   return top_cell();
 }
 
-// Proposed row R8-READ-2 (no row covers it; standing rule): with
+// Proposed row R8-6 (no row covers it; standing rule): with
 // netgen-compat ON a class instanced inside itself stops the read as netgen
 // does in NG-READ-07: the message is printed, what was read so far is kept
 // and the read succeeds, with no `Missing .ENDS` or summary line. OFF the

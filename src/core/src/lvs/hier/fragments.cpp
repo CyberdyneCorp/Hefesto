@@ -255,7 +255,7 @@ PropertyValue value_of(const NetlistDb& db, const Instance* instance, const std:
   const PropertyDef* def = klass.find_property_def(key);
   // `M` is implicit on every class (lvs-property-matching): a class that
   // does not declare it still reports the merged count, as the text report
-  // does (proposed row R8-FLOW-1; it was `(no matching parameter)`).
+  // does (proposed row R8-11; it was `(no matching parameter)`).
   if (key == "M") {
     if (const auto total = merged_multiplier(klass, *instance, key, def, netgen_compat)) {
       return PropertyValue{key, structured_number(*total)};

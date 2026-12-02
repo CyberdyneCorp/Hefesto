@@ -495,7 +495,7 @@ TEST_CASE("a cell named like a parameter is a cell", "[cap:lvs-netlist-input][re
   CHECK(property(x1, "m") == "3");
 }
 
-TEST_CASE("R8-READ-2: a cell instanced inside itself fails the read, netgen-compat OFF",
+TEST_CASE("R8-6: a cell instanced inside itself fails the read, netgen-compat OFF",
           "[cap:lvs-netlist-input][req:SPICE subcircuit calls and placeholders]") {
   Reading r;
   r.options.netgen_compat = false;
@@ -506,7 +506,7 @@ TEST_CASE("R8-READ-2: a cell instanced inside itself fails the read, netgen-comp
   CHECK_FALSE(r.has_cell("loop"));
 }
 
-TEST_CASE("R8-READ-2: a cell instanced inside itself stops the read and keeps it, netgen-compat ON (NG-READ-07)",
+TEST_CASE("R8-6: a cell instanced inside itself stops the read and keeps it, netgen-compat ON (NG-READ-07)",
           "[cap:lvs-netlist-input][req:SPICE subcircuit calls and placeholders]") {
   Reading r;
   const auto read = r.read(".subckt inv A Y\n.ends\n.subckt loop a\nX1 a loop\n.ends\n.subckt after b\n.ends\n");

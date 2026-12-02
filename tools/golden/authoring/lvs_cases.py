@@ -1174,17 +1174,9 @@ COMP_DEFERRED: dict[str, tuple[tuple[str, ...], str]] = {
                   "of the pin-list equate once, netgen twice, and the parent's pre-match flatten of blk2 "
                   "(Q-LVS-11) differs (decision table R6-7)"),
     # M9 R8 (LVSCORE) captures, run 46793954631: outputs that do not replay yet.
-    "NG-PROP-16": (("comp.out",), "netgen prints 'cutoff=0%' for a 'property add {AS double}' with no tolerance, "
-                   "Hefesto 1% (lvs/setup property add default tolerance, LVSREAD; as NG-HIER-13)"),
-    "NG-PROP-17": (("comp.out",), "netgen prints 'cutoff=0%' for a 'property add {AS double}' with no tolerance, "
-                   "Hefesto 1% (lvs/setup, LVSREAD; as NG-HIER-13)"),
-    "NG-HIER-18": (("comp.out",), "netgen prints 'cutoff=0%' for a 'property add {v double}' with no tolerance, "
-                   "Hefesto 1% (lvs/setup, LVSREAD; as NG-HIER-13)"),
     "NG-RED-07": (("comp.out",), "netgen folds the four records of the 2x2 network in parallel (285.714) without "
                   "first merging the equal series branch; lvs/prop merges it (800); R6-5 ON is not established by "
                   "this capture (LVSCORE, deferred)"),
-    "NG-SET-16": (("comp.out",), "the {name index} pin-list form of equate classes: netgen compares blk/blk2 as a "
-                  "pair with both pins marked Mismatch, Hefesto flattens them (R6-7, lvs/setup and lvs/hier)"),
     "NG-READ-14": (("comp.out",), "netgen reads p=x\"1 + 2\" and q=y'1 + 2' as unresolved expressions, Hefesto as "
                    "the strings x\"1 and y'1+2' (lvs/read quotes, LVSREAD)"),
     "NG-HIER-15": (("comp.out",), "after a readnet of a third file netgen numbers the compared circuits 1 and 2, "

@@ -449,7 +449,7 @@ void PinMatcher::unpaired_second(std::vector<std::size_t>& appended, std::vector
     }
     if (!disconnected(pins2_, b.ports[j].net)) {
       // A port whose net has a circuit-1 partner names that net
-      // (NG-PIN-09; proposed row R6-23); the circuit-1 proxy goes on it.
+      // (NG-PIN-09; row R6-23); the circuit-1 proxy goes on it.
       const NetId partner = partner_of_second(b.ports[j].net);
       net1_[j] = partner;
       appended.push_back(j);

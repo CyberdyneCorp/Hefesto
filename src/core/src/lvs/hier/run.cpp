@@ -413,7 +413,7 @@ void write_verdict(RunState& state, Comparison& top, const std::string& title, C
   if (!top.initialized() && state.options.netgen_compat) {
     // A top pair with no devices or nets: netgen names the current cell,
     // which after the reads is circuit 2's netlist file (NG-PROP-10,
-    // NG-SET-08, NG-PIN-04; proposed row R6-24). Compat OFF names the cell
+    // NG-SET-08, NG-PIN-04; row R6-24). Compat OFF names the cell
     // (lvs/cmp's text).
     state.text(title + "Verify:  cell " + file_name(state.db2, top2) + " has no elements and/or nodes.  Not checked.\n",
                false);

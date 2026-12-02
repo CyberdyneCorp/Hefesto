@@ -5,7 +5,7 @@
 // (R4-1), `readnet`/`readlib`/`writenet` during setup (R4-2), the printed
 // form of `cells` (R4-3), the file number after a read detected by content
 // (R6-14) and the `instanced` count of a placeholder defined later
-// (proposed row R8-READ-1). Netlists and setup texts are Hefesto-authored
+// (proposed row R8-5). Netlists and setup texts are Hefesto-authored
 // or the committed NG-READ inputs; nothing of netgen's source was read
 // (Q-LVS-30).
 //
@@ -130,7 +130,7 @@ void setup_reads_through_the_sandbox(bool compat) {
   CHECK(reads.pair.cell(2, "blk").instances.size() == 1);
   CHECK(logged_error(state, "Error setup.tcl:5 (ignoring), ReadNetlist: unable to find file '/outside/x.spice'"));
   CHECK(logged_error(state, "Error setup.tcl:6 (ignoring), File is already loaded as a different file number."));
-  CHECK(logged_error(state, "Error setup.tcl:7 (ignoring), writenet: a setup file writes no files"));
+  CHECK(logged_error(state, "Error setup.tcl:7 (ignoring), writenet: not available while a setup file is evaluated"));
   CHECK(logged_error(state,
                      "Error setup.tcl:8 (ignoring), wrong # args: should be \"readnet [<format>] <file> [<filenum>]\""));
   CHECK(state.errors == 4);
@@ -206,6 +206,21 @@ TEST_CASE("R6-14: a setup read detected by content takes the next number, netgen
   setup_read_numbers(false, "2", "3");
 }
 
+TEST_CASE("R8-1: a failed setup read takes no file number in both modes",
+          "[cap:lvs-netlist-input][req:Format selection]") {
+  // Proposed row R8-1 (was R8-DECIDE-1): no capture shows a read after a
+  // failed one; the next good read takes the number the failed one would
+  // have taken.
+  for (const bool compat : {true, false}) {
+    Reads reads;
+    reads.add("x.spice", "* x\n.subckt xs a b\n.ends\n");
+    const auto state =
+        reads.ok("readnet " + path("missing.spice") + "\nputs \"x [readnet " + path("x.spice") + "]\"\n", compat);
+    CHECK(state.errors == 1);
+    CHECK(logged(state, "x 2"));
+  }
+}
+
 // ---------------------------------------------------------------- R4-3
 
 namespace {
@@ -268,7 +283,7 @@ TEST_CASE("R4-3: cells prints NG-READ-03's header and lines, netgen-compat ON",
           "[cap:lvs-setup-file][req:Query and output commands available to setup files]") {
   GoldenPair golden("NG-READ-03", "lex.spice", true);
   REQUIRE(golden.read_ok);
-  // The capture's lines, byte for byte (R8-READ-1: `res2` was called before
+  // The capture's lines, byte for byte (R8-5: `res2` was called before
   // its definition and netgen counts it instanced 0 times).
   CHECK(printed(golden.cells(true)) == std::vector<std::string>{
                                            "Hash table: 4 of 1000 bins used; 4 cells total (1.00 per bin)",
@@ -282,7 +297,7 @@ TEST_CASE("R4-3: cells prints NG-READ-03's header and lines, netgen-compat OFF",
           "[cap:lvs-setup-file][req:Query and output commands available to setup files]") {
   GoldenPair golden("NG-READ-03", "lex.spice", false);
   REQUIRE(golden.read_ok);
-  // R8-READ-1 OFF: every instance of `res2` counts.
+  // R8-5 OFF: every instance of `res2` counts.
   CHECK(printed(golden.cells(false)) == std::vector<std::string>{
                                             "Hash table: 4 of 1000 bins used; 4 cells total (1.00 per bin)",
                                             "Cell: input/lex.spice (instanced 0 times)",
@@ -295,7 +310,7 @@ TEST_CASE("R4-3: cells prints NG-READ-07's header and lines as a set, netgen-com
           "[cap:lvs-setup-file][req:Query and output commands available to setup files]") {
   // netgen prints the `Cell:` lines in hash order; Hefesto in the Q-LVS-2
   // order, so the lines are compared as a set. The read keeps what came
-  // before the self-instance (R8-READ-2).
+  // before the self-instance (R8-6).
   GoldenPair golden("NG-READ-07", "calls.cdl", true);
   REQUIRE(golden.read_ok);
   const auto lines = printed(golden.cells(true));

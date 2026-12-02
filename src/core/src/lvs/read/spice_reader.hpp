@@ -96,7 +96,7 @@ class SpiceReader {
 
  private:
   void close_definition(CellId id);
-  /// Whether the read keeps what it read after `stop` (R8-READ-2).
+  /// Whether the read keeps what it read after `stop` (R8-6).
   [[nodiscard]] bool keeps_read(const diag::Diagnostic& stop) const;
   /// Closes every open definition; `warn_missing` reports each missing .ENDS.
   void close_open_definitions(FileState& file, bool warn_missing);

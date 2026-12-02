@@ -153,7 +153,7 @@ class Checker {
              " pin " + pin_label(side, pin) + " connections are " + std::string{open_pin_text(state)} + " (" +
              std::to_string(open_pin_flag(state)) + ")";
     };
-    // Proposed row R8-CORE-1 (NG-PROP-12, NG-PROP-18): netgen-compat ON
+    // Proposed row R8-9 (NG-PROP-12, NG-PROP-18): netgen-compat ON
     // writes these lines without the `<i1> vs. <i2>:` header and names each
     // pin by its net; OFF keeps the header and the class's pin name.
     const bool header = !settings_.netgen_compat;

@@ -136,7 +136,7 @@ diag::Outcome<PropertyDef> parse_spec(std::string_view text, bool netgen_compat)
   if (spec.size() == 2) {
     if (const auto word = match_keyword(spec[1], kTypes)) {
       PropertyDef def = typed(spec[0], *word);
-      // Proposed row R8-READ-4 (no row covers it; standing rule): with
+      // Proposed row R8-7 (no row covers it; standing rule): with
       // netgen-compat ON `{key double}` has tolerance 0, as NG-HIER-13 prints
       // `cutoff=0%` for `property {* cdev} add {v double}`; OFF the spec's
       // 0.01.
@@ -282,7 +282,7 @@ void derive_record(PropertyRecord& record, std::string_view derived, std::string
   record.push_back(Property{std::string{derived}, format_g(value, 15)});
 }
 
-/// M9 R6 (proposed row R6-13, standing rule of 2026-11-25): netgen-compat ON
+/// M9 R6 (row R6-13, standing rule of 2026-11-25): netgen-compat ON
 /// derives only for a cell that declares both keys as properties (the
 /// NG-PROP-11 capture: a placeholder redefined by a `.subckt` without them
 /// gets no `area`); OFF derives from every instance that carries the keys.

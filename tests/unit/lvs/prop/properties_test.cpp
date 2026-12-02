@@ -275,7 +275,7 @@ TEST_CASE("Parallelized instances disagree on pin connections",
 namespace {
 
 /// A pin-connection disagreement on the source pin, with the instances in a
-/// parent cell whose net 3 is `tied` (proposed row R8-CORE-1).
+/// parent cell whose net 3 is `tied` (proposed row R8-9).
 lvs::PairCheck pin_connection_check(bool compat) {
   Check check{fet({})};
   check.settings.netgen_compat = compat;
@@ -296,7 +296,7 @@ lvs::PairCheck pin_connection_check(bool compat) {
 
 TEST_CASE("Pin-connection lines name the net and print no header with netgen-compat ON",
           "[cap:lvs-property-matching][req:When properties are checked]") {
-  // NG-PROP-12, NG-PROP-18 (run 46793954631); proposed row R8-CORE-1.
+  // NG-PROP-12, NG-PROP-18 (run 46793954631); proposed row R8-9.
   const auto result = pin_connection_check(true);
   REQUIRE(result.report.size() == 3);
   CHECK(result.report[0] == "  Parallelized instances disagree on pin connections.");

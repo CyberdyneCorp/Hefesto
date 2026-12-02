@@ -155,7 +155,7 @@ struct Cell {
   /// Added in M9 R8: the instances of this cell made while it was a
   /// placeholder, before a definition replaced it. With netgen-compat ON
   /// `cells` leaves them out of `instanced <k> times` (NG-READ-03: `res2`
-  /// called before its .SUBCKT is `instanced 0 times`; proposed row R8-READ-1).
+  /// called before its .SUBCKT is `instanced 0 times`; proposed row R8-5).
   std::uint64_t calls_before_definition = 0;
 
   /// The net named `net_name` under the cell's case sensitivity, or kNoNet.
@@ -202,7 +202,7 @@ struct NetlistDb {
   bool case_sensitive_read = false;
   /// Added in M9 R6: a SPICE netlist was read case-insensitively into this
   /// database. With netgen-compat ON a later Verilog read follows it and is
-  /// case-insensitive too (the NG-READ-01 capture; proposed row R6-10).
+  /// case-insensitive too (the NG-READ-01 capture; row R6-10).
   bool case_insensitive_read = false;
   /// .PARAM values per file number.
   std::map<FileNumber, ParameterTable> parameters;

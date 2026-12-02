@@ -166,7 +166,7 @@ TEST_CASE("R6-7: equate classes with pin lists renames and renumbers pins, netge
       "equate classes {blk 0} {{p 0} {q 1}} {blk2 1} {{x 0} {y 1}}\n"
       "equate classes {blk 0} {{p 1} {q 2}} {blk2 1} {{x 1} {x 2}}\n",
       false);
-  // R8-READ-5: indices count from 1.
+  // R8-8: indices count from 1.
   CHECK(logged_error(state, "Error setup.tcl:6 (ignoring), No pin order information  for the cell."));
   // Regression: a pin listed twice is refused (it was renamed twice and left an unlisted pin unmoved).
   CHECK(logged_error(state, "Error setup.tcl:7 (ignoring), No pin order information  for the cell."));
@@ -413,7 +413,7 @@ TEST_CASE("cells list -all -circuit1 lists cells and primitives", "[cap:lvs-setu
   // first (R4-3's order).
   CHECK(logged(state, "layout.spice inv nfet pfet"));
   CHECK(logged(state, "layout.spice inv"));
-  CHECK(logged_error(state, "Error setup.tcl:7 (ignoring), writenet: a setup file writes no files"));  // R4-2
+  CHECK(logged_error(state, "Error setup.tcl:7 (ignoring), writenet: not available while a setup file is evaluated"));  // R4-2
   CHECK(logged(state, "4"));
   CHECK(logged(state, "VSS"));
   CHECK(logged(state, "Cell inv contains 4 ports."));

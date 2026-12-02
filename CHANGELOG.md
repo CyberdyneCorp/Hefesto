@@ -140,6 +140,16 @@ release notices.
 
 ### Added
 
+- **LVS decisions of 2026-12-01 (round 8).** Setup files can `readnet`
+  and `readlib` through the sandboxed file service (at most 256 reads per
+  evaluation; `writenet` stays refused); `cells` prints netgen's hash-table
+  header and `Cell:` lines; `-current` names the cell read last. With
+  netgen-compat ON a zero-valued device joining two ports of circuit 2 is
+  kept as netgen keeps it, a `-noflatten` pattern prohibits only its first
+  match, and CDL `$[name]` models keep the whole token; with it OFF
+  merged series/parallel networks are compared by their electrical value.
+  The binary-input check reads only the first token of an unknown card.
+  Pin matching by name is linear in the port count.
 - **M9 decisions (G0).** The M9 decision table (LVS, simulation, advanced
   simulation) is approved and its spec changes are in `openspec/specs/`.
   The simulation engine is pinned to ngspice-47 (`a80f6e3e`) and every

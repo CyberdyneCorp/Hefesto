@@ -90,7 +90,7 @@ std::vector<std::uint64_t> instance_counts(const NetlistDb& db, FileNumber file)
 /// The cells of `netlist` in the order of Q-LVS-2 (R4-3): the cell named
 /// after the file first, then the others in the order they were read (the
 /// SPICE reader makes the file's cell last). With netgen-compat ON the
-/// calls made before a placeholder was defined are not counted (R8-READ-1).
+/// calls made before a placeholder was defined are not counted (R8-5).
 std::vector<CellEntry> netlist_cells(const Netlist& netlist, bool netgen_compat) {
   const auto& db = netlist.circuit->db;
   const auto counts = instance_counts(db, netlist.local);
@@ -116,7 +116,7 @@ bool selected(const CellEntry& entry, const CellsQuery& query) noexcept {
 /// R4-3 (A), approved 2026-12-01, both modes: netgen's header. netgen
 /// counts the bins of its hash table that hold a cell; Hefesto keeps no
 /// such table and takes one cell per bin, `min(n, 1000)` bins (proposed
-/// row R8-READ-3; NG-READ-03 and NG-READ-07 have no collision).
+/// row R8-2; NG-READ-03 and NG-READ-07 have no collision).
 std::string hash_header(std::size_t total) {
   constexpr std::size_t kBins = 1000;
   const std::size_t used = std::min(total, kBins);
@@ -305,7 +305,7 @@ cmd::CommandResult diagnostic_command(Runtime& runtime, std::string_view name, c
   }
   if (name == "writenet") {
     // R4-2 (B), approved 2026-12-01: a decision deviation, both modes.
-    return command_error("writenet: a setup file writes no files");
+    return command_error("writenet: not available while a setup file is evaluated");
   }
   auto target = one_cell(runtime, words, std::string{name} + " <valid_cellname>");
   if (!target) {

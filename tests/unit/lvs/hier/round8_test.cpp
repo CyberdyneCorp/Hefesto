@@ -154,19 +154,23 @@ TEST_CASE("The merged multiplier sums every record with netgen-compat ON",
 
 TEST_CASE("The merged multiplier is reported for a class that declares no M",
           "[cap:lvs-reports][req:JSON file]") {
-  // Proposed row R8-FLOW-1 (both modes): `M` is implicit on every class, so
-  // two parallel resistors against one report `M` "2" against "1" in the
-  // structured result, as the text report prints them; it was
-  // `(no matching parameter)` because the resistor class declares no `M`.
-  for (const bool compat : {true, false}) {
-    lvs::RunOptions options;
-    options.netgen_compat = compat;
-    const auto result = run(".subckt top a b\nR1 a b 1k\nR2 a b 1k\n.ends\n", ".subckt top a b\nR1 a b 1k\n.ends\n",
-                            options);
-    const auto m = reported_m(result);
-    REQUIRE(m.has_value());
-    CHECK(*m == "2");
-  }
+  // Proposed row R8-11 (both modes): `M` is implicit on every class, so
+  // the structured result reports the merged count of a resistor, as the
+  // text report prints it; it was `(no matching parameter)` because the
+  // resistor class declares no `M`. ON: two parallel resistors against one
+  // give an `M` error, "2" against "1". OFF reads the pair electrically
+  // (R6-3, R8-10: a `value` error, 500 against 1000, and no `M` error), so
+  // the OFF side is a series chain in parallel with a resistor against one
+  // resistor with M=4, which keeps an `M` error.
+  lvs::RunOptions options;
+  options.netgen_compat = true;
+  const auto m = reported_m(
+      run(".subckt top a b\nR1 a b 1k\nR2 a b 1k\n.ends\n", ".subckt top a b\nR1 a b 1k\n.ends\n", options));
+  REQUIRE(m.has_value());
+  CHECK(*m == "2");
+  const auto off = reported_m(series_run(kSeriesOne, kSeriesTwo, false));
+  REQUIRE(off.has_value());
+  CHECK(*off == "2");
 }
 
 // ------------------------------------------------------------ pin names
@@ -281,6 +285,33 @@ TEST_CASE("Pin matching by name is linear in the port counts", "[cap:lvs-hierarc
     CHECK(result.pins2.back() == "P" + std::to_string(kPorts - 1));
     CHECK(elapsed < hefesto::test::kLinearTimeBound);
   }
+}
+
+// ------------------------------------------------------------ R4-4 wiring
+
+/// `c` has a zero-valued resistor between its ports a and b in circuit 2
+/// only; `c` is not the queue top.
+lvs::LvsResult port_short_run(bool compat) {
+  const std::string top = ".subckt top a b x\nX1 a b x c\n.ends\n";
+  const std::string one = ".subckt c a b x\nM1 a x b b nfet\n.ends\n" + top;
+  const std::string two = ".subckt c a b x\nR1 a b 0\nM1 a x b b nfet\n.ends\n" + top;
+  lvs::RunOptions options;
+  options.netgen_compat = compat;
+  return run(one, two, options);
+}
+
+TEST_CASE("A run keeps circuit 2's port-to-port zero-valued device with netgen-compat ON",
+          "[cap:lvs-device-reduction][req:Zero-valued device removal]") {
+  // R4-4 (B), approved 2026-12-01: the run passes its mode to the removal
+  // (it applied the circuit-1 rule to both circuits before).
+  const auto log = log_of(port_short_run(true));
+  CHECK_FALSE(contains(log, "zero-valued device connects port"));
+}
+
+TEST_CASE("A run removes circuit 2's port-to-port zero-valued device with netgen-compat OFF",
+          "[cap:lvs-device-reduction][req:Zero-valued device removal]") {
+  const auto log = log_of(port_short_run(false));
+  CHECK(contains(log, "Warning: zero-valued device connects port"));
 }
 
 }  // namespace

@@ -27,8 +27,8 @@
 // of a compared netlist goes into that circuit's database; any other read
 // goes into a database of the evaluation that no comparison sees, numbered
 // after the highest number in use. `writenet` stays refused (decision
-// deviation: a setup file writes no files). `-current` names the top cell
-// of the netlist read last, the compared ones included (R4-1 (A)).
+// deviation, with the earlier text). `-current` names the top cell of the
+// netlist read last, the compared ones included (R4-1 (A)).
 //
 // Owner: LVSSETUP.
 
