@@ -23,9 +23,12 @@
 #include "hefesto/tapeout/signoff/report/report.hpp"
 #include "run_fixture.hpp"
 
+using signoff_test::fixed_time;
 using signoff_test::RunFixture;
 namespace so = hefesto::tapeout::signoff;
 namespace gds = hefesto::gds;
+namespace diag = hefesto::diag;
+namespace platform = hefesto::platform;
 
 namespace {
 
@@ -33,6 +36,7 @@ constexpr const char* kModel = "[cap:tapeout-signoff-checklist][req:Checklist mo
 constexpr const char* kOrder = "[cap:tapeout-signoff-checklist][req:Default check order]";
 constexpr const char* kIdentity = "[cap:tapeout-signoff-checklist][req:Sign-off input identity and freshness]";
 constexpr const char* kIsolation = "[cap:tapeout-signoff-checklist][req:Sign-off run isolation and execution]";
+constexpr const char* kDetails = "[cap:tapeout-signoff-checklist][req:Run folders and report details]";
 
 std::vector<std::string> ids(const std::vector<so::ItemSpec>& specs) {
   std::vector<std::string> out;
@@ -422,6 +426,86 @@ TEST_CASE("Fingerprint keeps its entries sorted and unique", kIdentity) {
   CHECK(fp.entries[2].first == "rd:feol");
   CHECK(fp.get("klayout") == "KLayout 0.30.0");
   CHECK_FALSE(fp.get("file:lef").has_value());
+}
+
+namespace {
+
+/// A file system whose writes of files ending in `fail_suffix` fail once
+/// armed (a full disk or a read-only signoff/ folder).
+class FailingWrites final : public platform::FileSystem {
+ public:
+  platform::MemoryFileSystem inner;
+  std::string fail_suffix;
+  bool armed = false;
+
+  diag::Outcome<std::string> read(const platform::Path& p) override { return inner.read(p); }
+  diag::Status write_atomic(const platform::Path& p, std::string_view d) override {
+    if (armed && p.generic_string().ends_with(fail_suffix)) {
+      return diag::make("PLATFORM-IO-002", "No space left on device");
+    }
+    return inner.write_atomic(p, d);
+  }
+  diag::Status append(const platform::Path& p, std::string_view d) override { return inner.append(p, d); }
+  bool exists(const platform::Path& p) override { return inner.exists(p); }
+  diag::Outcome<std::uint64_t> size(const platform::Path& p) override { return inner.size(p); }
+  diag::Outcome<std::vector<platform::Path>> list(const platform::Path& d) override { return inner.list(d); }
+  diag::Status create_directories(const platform::Path& d) override { return inner.create_directories(d); }
+  diag::Status rename(const platform::Path& from, const platform::Path& to) override { return inner.rename(from, to); }
+  diag::Status remove(const platform::Path& p) override { return inner.remove(p); }
+};
+
+/// A run on `files` whose items all pass; the last one arms the failure.
+so::RunResult run_with_failing_writes(FailingWrites& files) {
+  platform::FixedClock clock{fixed_time()};
+  so::RunContext context{files, clock};
+  so::RunRequest request;
+  request.input = "/proj/top.gds";
+  request.out_base = "/proj/signoff";
+  request.profile.id = "test";
+  request.profile.version = 1;
+  request.pdk = so::PdkPin{"sky130", "sky130A", "0fe599b2"};
+  REQUIRE(files.inner.create_directories("/proj").ok());
+  REQUIRE(files.inner.write_atomic("/proj/top.gds", "GDS bytes").ok());
+  const auto order = so::default_checks();
+  for (const auto& spec : order) {
+    const bool last = spec.id == order.back().id;
+    context.evaluators[std::string{so::item_kind(spec.id)}] = [&files, last](so::ItemContext&) {
+      files.armed = files.armed || last;
+      return so::ItemOutcome{so::Result::pass, {}, {}, 0, {}, {}};
+    };
+  }
+  auto run = so::run_signoff(request, context);
+  REQUIRE(run.ok());
+  return std::move(run).value();
+}
+
+}  // namespace
+
+TEST_CASE("Final reports cannot be written", kDetails) {
+  // Regression: write_reports and write_latest failures were discarded, so
+  // a run with no report on disk returned `complete` and could read ready.
+  SECTION("results files") {
+    FailingWrites files;
+    files.fail_suffix = ".tmp";
+    const so::RunResult run = run_with_failing_writes(files);
+    CHECK(run.state == so::RunState::incomplete);
+    CHECK(run.incomplete_reason == "write-failed");
+    CHECK_FALSE(so::evaluate_ready(run, so::ChecklistProfile{}, so::WaiverEvaluation{}, {}).ready);
+    CHECK_FALSE(files.inner.exists("/proj/signoff/latest.json"));
+  }
+  SECTION("latest.json") {
+    FailingWrites files;
+    files.fail_suffix = "latest.json.tmp";
+    const so::RunResult run = run_with_failing_writes(files);
+    CHECK(run.state == so::RunState::incomplete);
+    CHECK(run.incomplete_reason == "write-failed");
+    CHECK_FALSE(files.inner.exists("/proj/signoff/latest.json"));
+    // The folder's results say so too, not `complete`.
+    const auto on_disk = so::load_results_json(files.inner, "/proj/signoff/" + run.run_id + "/results.json");
+    REQUIRE(on_disk.ok());
+    CHECK(on_disk.value().run.state == so::RunState::incomplete);
+    CHECK(on_disk.value().run.incomplete_reason == "write-failed");
+  }
 }
 
 TEST_CASE("result, severity and category names round-trip", kModel) {

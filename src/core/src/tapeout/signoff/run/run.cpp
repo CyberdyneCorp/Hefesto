@@ -33,9 +33,9 @@ std::vector<std::byte> as_bytes(std::string_view text) {
   return bytes;
 }
 
-// SHA-256 of the decompressed stream of gzip `bytes`.
-diag::Outcome<std::string> decompressed_sha256(std::string_view bytes, const platform::Path& input) {
-  auto source = gds::make_gzip_source(as_bytes(bytes));
+// SHA-256 of the decompressed stream of gzip `compressed`.
+diag::Outcome<std::string> decompressed_sha256(std::vector<std::byte> compressed, const platform::Path& input) {
+  auto source = gds::make_gzip_source(std::move(compressed));
   pdk::Sha256 hash;
   std::array<std::byte, 64 * 1024> chunk{};
   while (true) {
@@ -161,8 +161,24 @@ class Runner {
     const auto now = context_.clock.wall_now();
     run_.timing.finished_utc = platform::format_utc_timestamp(now);
     run_.timing.duration = std::chrono::duration_cast<std::chrono::nanoseconds>(now - started_);
+    auto written = write_reports(folder_, run_, request_.profile, WaiverEvaluation{});
+    if (written.ok()) {
+      written = write_latest(context_.files, folder_.base(), run_);
+    }
+    if (!written.ok()) {
+      write_failed();
+    }
+  }
+
+  // A final report or latest.json that cannot be written leaves the run
+  // `incomplete` (reason `write-failed`, Q-TAPEOUT-96): it is never ready
+  // and the command exits 3, whatever its items say. The reports are tried
+  // once more with that state so that a folder that took the earlier
+  // writes does not keep `complete` without latest.json.
+  void write_failed() {
+    run_.state = RunState::incomplete;
+    run_.incomplete_reason = "write-failed";
     (void)write_reports(folder_, run_, request_.profile, WaiverEvaluation{});
-    (void)write_latest(context_.files, folder_.base(), run_);
   }
 
  private:
@@ -186,7 +202,10 @@ diag::Outcome<InputIdentity> compute_input_identity(platform::FileSystem& files,
     return diag::make(run_codes::kInputUnreadable,
                       "cannot read sign-off input " + input.generic_string() + ": " + bytes.error().text);
   }
-  const std::string& data = bytes.value();
+  // The whole file is read once (FileSystem has no streaming read yet; see
+  // tasks.md 4.1). For a .gds.gz the text is released as soon as the
+  // inflater's copy is made, so one copy is held while inflating.
+  std::string data = std::move(bytes).value();
   InputIdentity identity;
   pdk::Sha256 hash;
   hash.update(data);
@@ -194,7 +213,9 @@ diag::Outcome<InputIdentity> compute_input_identity(platform::FileSystem& files,
   identity.size = data.size();
   const auto head = as_bytes(std::string_view{data}.substr(0, 2));
   if (gds::is_gzip(head)) {
-    auto inner = decompressed_sha256(data, input);
+    std::vector<std::byte> compressed = as_bytes(data);
+    std::string{}.swap(data);
+    auto inner = decompressed_sha256(std::move(compressed), input);
     if (!inner.ok()) {
       return inner.error();
     }
