@@ -47,7 +47,9 @@ bool flag(std::string_view props, std::string_view key) {
 
 std::vector<int> colors(std::string_view props) {
   std::vector<int> out;
-  for (const std::string_view word : sim_text::words(get_token(props, "color").value_or(std::string{}))) {
+  // The token's text must outlive the loop: words() views into it.
+  const std::string text = get_token(props, "color").value_or(std::string{});
+  for (const std::string_view word : sim_text::words(text)) {
     int value = 0;
     const auto [end, ec] = std::from_chars(word.data(), word.data() + word.size(), value);
     if (ec == std::errc{} && end == word.data() + word.size()) out.push_back(value);
