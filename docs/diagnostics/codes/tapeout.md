@@ -1,26 +1,31 @@
 # Diagnostic codes: tapeout area
 
-Codes `TAPEOUT-<TOPIC>-<NNN>` emitted by `src/core/src/tapeout/` (M13:
-fill and density, seal rings, the sign-off checklist, shuttle packages).
-The area is shared by the four M13 tapeout changes under the protocol of
-`openspec/changes/m13-tapeout-shuttle/design.md` D3; each change owns one
-section of this file and one fragment of the table.
+Codes `TAPEOUT-<SUB>-<NNN>` emitted by `src/core/src/tapeout/` (M13: fill and
+density, seal ring, the sign-off checklist and shuttle export packages).
 Conventions and the renderings are described in [../codes.md](../codes.md).
 
-The area's table is assembled by `src/core/src/tapeout/codes.cpp` from one
-fragment per change, each included once it exists. The rows are sorted
-while compiling (`src/core/src/diag/sorted_codes.hpp`):
+The area is shared by four parallel changes under the protocol of
+`openspec/changes/m13-tapeout-shuttle/design.md` D3. Its table is assembled by
+`src/core/src/tapeout/codes.cpp` from one fragment per change, each compiled
+in only once it exists. The rows are sorted while compiling
+(`src/core/src/diag/sorted_codes.hpp`):
 
-| Fragment | Topics | Owner |
+| Fragment | Codes | Owner |
 |---|---|---|
-| `src/core/src/tapeout/fill/codes.inc` | fill and density | `m13-tapeout-fill` |
+| `src/core/src/tapeout/fill/codes.inc` | `TAPEOUT-FILL-*` | `m13-tapeout-fill` |
 | `src/core/src/tapeout/sealring/codes.inc` | `TAPEOUT-SEALRING-*` | `m13-tapeout-sealring` |
-| `src/core/src/tapeout/signoff/codes.inc` | sign-off checklist | `m13-tapeout-signoff` |
+| `src/core/src/tapeout/signoff/codes.inc` | `TAPEOUT-SIGNOFF-*` | `m13-tapeout-signoff` |
 | `src/core/src/tapeout/shuttle/codes.inc` | `TAPEOUT-SHUTTLE-*` | `m13-tapeout-shuttle` |
 
-Until a workstream lands its part, the area-contract functions and command
-paths of the four changes report `CORE-NOTIMPL-011`
-([../codes.md](../codes.md)), retired at the M13 exit.
+Each change edits only its own section below. Until a workstream lands its
+part, a command or function the four changes declared reports the shared
+core code `CORE-NOTIMPL-011` ([../codes.md](../codes.md)), retired at the M13
+exit.
+
+## FILL
+
+Codes of fill generation and density checks (`tapeout/fill/`; change
+`m13-tapeout-fill`). None yet.
 
 ## SEALRING
 
@@ -43,8 +48,7 @@ typed (or as snapped to the grid). The texts:
 - `TAPEOUT-SEALRING-003`: `invalid size "<text>": not a finite decimal
   number` (also for `inf`, `nan` and exponent forms such as `1e3`),
   `invalid size "<text>": more than 6 fractional digits`, `invalid size
-  "<text>": more than 32 characters`, `invalid size "<text>": too large`
-  (more than 9 integer digits), `invalid size "<text>": must be
+  "<text>": more than 32 characters`, `invalid size "<text>": must be
   positive`, and the minimum: `<recipe> seal ring: chip width <w> µm is too
   small; the minimum chip width is 38 µm` (sky130; `height` for the height;
   with `-outer`, `outer width <w> µm is too small; the minimum outer width
@@ -71,11 +75,28 @@ typed (or as snapped to the grid). The texts:
 - `TAPEOUT-SEALRING-040`: `die side <s> µm exceeds the 50 000 µm limit`,
   `separation <e> µm is outside 0..1000 µm`, `<path> is larger than the 4
   MiB limit` and `the files read for one ring exceed the 64 MiB limit`
-  (Q-TAPEOUT-41).
-- `TAPEOUT-SEALRING-050`: `cannot write <path>: <reason>`.
+  (Q-TAPEOUT-41). A size with more than 9 integer digits is over the
+  limits as typed: `die side <text> µm exceeds the 50 000 µm limit` for a
+  width or height, `separation <text> µm is outside 0..1000 µm` for
+  `-separation`.
+- `TAPEOUT-SEALRING-050`: `cannot write <path>: <reason>`, and `seal ring
+  GDS generation failed: <code>: <text>` when the private generation
+  session fails (its `sky130seal_ring.tech` load or a `generate_gds.tcl`
+  step; the inner code and text are kept).
 
-An interrupted generation (Ctrl-C, the Interrupt card) writes nothing and
-fails with the session's `UI-INTERRUPT-001` (`[Interrupted]`).
+An interrupted generation (Ctrl-C, the Interrupt card or the progress
+card's Cancel) writes nothing and fails with the session's
+`UI-INTERRUPT-001` (`[Interrupted]`).
+
+## SIGNOFF
+
+Codes of the sign-off checklist (`tapeout/signoff/`; change
+`m13-tapeout-signoff`). None yet.
+
+## SHUTTLE
+
+Codes of shuttle export packages (`tapeout/shuttle/`; change
+`m13-tapeout-shuttle`). None yet.
 
 ## Table
 
@@ -101,5 +122,5 @@ fails when the two disagree.
 | `TAPEOUT-SEALRING-021` | error | Cell `<top>_sealed` exists and `-force` was not given; the chip is not wrapped (Q-TAPEOUT-39). |
 | `TAPEOUT-SEALRING-030` | error | The current program profile supplies its own seal ring (named); no ring is generated or wrapped. |
 | `TAPEOUT-SEALRING-040` | error | A seal ring input limit is exceeded (named: die side 50 000 um, separation 0..1000 um, 4 MiB per file, 64 MiB per ring); nothing is written (Q-TAPEOUT-41). |
-| `TAPEOUT-SEALRING-050` | error | A seal ring output file cannot be written (named); the files not yet written are left unchanged. |
+| `TAPEOUT-SEALRING-050` | error | A seal ring output file cannot be written (named), or the private generation session failed (its code and text kept); the files not yet written are left unchanged. |
 <!-- END DIAGNOSTIC CODES -->
