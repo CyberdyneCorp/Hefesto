@@ -167,3 +167,62 @@ url = "https://github.com/linebender/resvg/releases/download/v0.49.0/resvg-linux
 sha256 = "216637e75e909e53e3098b0875cd5f7da2fdc8b4359771b4a29b539afff9d3f5"
 licence = "Apache-2.0 OR MIT"
 use = "ci-only"
+
+# The PDK flow scripts and density decks of the TAPEOUT fill and density cases (openspec/changes/m13-tapeout-fill
+# design D2 and D16, task 4.1). Each is fetched into the capture image by commit (container/fetch_pdk_scripts.py:
+# a shallow, blob-filtered fetch of the commit, a sparse checkout of `paths`, HEAD checked against `commit`, and
+# the SHA-256 of every file listed in `sha256` checked) and installed under `install`. They run only in the
+# capture image, as separate programs (Magic through the open_pdks scripts; KLayout on the decks, P-18): Hefesto
+# never links, bundles or runs them, and nothing is ported from the decks beyond rule values (design D2).
+# Resolved 2026-12-02: the commits are the spec pins (openspec/specs/tapeout-fill-and-density "Reference
+# sources"); the hashes are those of the raw files at each commit.
+#   open_pdks: the scripts of sky130/custom/scripts at the spec pin c6df28c1. The PDK data sets of
+#     scripts/fetch_pdk.py are the stand-in release 5740c4a8; the compare c6df28c1...5740c4a8 lists only
+#     VERSION, gf180mcu/gf180mcu.json and sky130/sky130.json (3 commits ahead, 0 behind), so the wafflefill,
+#     metfill and density styles of the data sets' tech files are those of c6df28c1, and the data set's
+#     sky130A/libs.tech/magic/{generate_fill,check_density}.py have the SHA-256 values below.
+#   mpw_precheck: the KLayout density decks of the Caravel precheck (TAPEOUT-FILL-DEN-06).
+#   ihp_klayout: IHP's density deck and the rule values it reads (sg13g2_tech_default.json, sg13g2_tech_mod.json)
+#     at the IHP data set pin of scripts/fetch_pdk.py (TAPEOUT-FILL-07, TAPEOUT-FILL-DEN-07).
+#   gf180mcu_fd_pv: the gf180mcu KLayout DRC deck (gf180mcu.drc, rule_decks/density.rb and the framework files
+#     it loads) at the gf180mcu_fd_pv commit open_pdks 5740c4a8 installs (gf180mcu/gf180mcu.json reference
+#     block), for TAPEOUT-FILL-10 and TAPEOUT-FILL-DEN-10 (Q-TAPEOUT-7).
+[pdk_scripts.open_pdks]
+repo = "https://github.com/RTimothyEdwards/open_pdks"
+commit = "c6df28c1fccb05c286aa0a15e9c4c7dcd8502607"
+licence = "Apache-2.0"
+paths = ["sky130/custom/scripts/generate_fill.py", "sky130/custom/scripts/generate_fill_mag.py",
+         "sky130/custom/scripts/check_density.py"]
+install = "/opt/ref/share/pdk_scripts/open_pdks"
+
+[pdk_scripts.open_pdks.sha256]
+"sky130/custom/scripts/generate_fill.py" = "4be7806c1192225e28ff11d3cc52734dac1c2c0f5229379653de482ac809f0b4"
+"sky130/custom/scripts/generate_fill_mag.py" = "c4af0991928de3851b5f74e3e6c974892de89a6f77da3cdf72c08f4ac73bff49"
+"sky130/custom/scripts/check_density.py" = "9ef4c226f45014d20419f38388a205a55ff40589cddd1f97ffb5c6a1e0ab0a1a"
+
+[pdk_scripts.mpw_precheck]
+repo = "https://github.com/efabless/mpw_precheck"
+commit = "0941bdc1b62b5c3f99c8683bd11199d330af2ef3"
+licence = "Apache-2.0"
+paths = ["checks/drc_checks/klayout/met_min_ca_density.lydrc", "checks/drc_checks/klayout/gf180mcu_density.lydrc"]
+install = "/opt/ref/share/pdk_scripts/mpw_precheck"
+
+[pdk_scripts.mpw_precheck.sha256]
+"checks/drc_checks/klayout/met_min_ca_density.lydrc" = "4e4a63809f597bdf9bbf69901fe0df1e8edaf67ad39d659637db7c953e0289b6"
+"checks/drc_checks/klayout/gf180mcu_density.lydrc" = "00a398ea1d5241d118dc4e2aa37c3c78ec5df10c933d2b4929e653b88ca54830"
+
+[pdk_scripts.ihp_klayout]
+repo = "https://github.com/IHP-GmbH/IHP-Open-PDK"
+commit = "5e6d592e4002946a4616f798c357f0f3c06cf3b6"
+licence = "Apache-2.0"
+paths = ["ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks",
+         "ihp-sg13g2/libs.tech/klayout/python/sg13g2_pycell_lib/sg13g2_tech_mod.json"]
+install = "/opt/ref/share/pdk_scripts/ihp_klayout"
+
+[pdk_scripts.gf180mcu_fd_pv]
+repo = "https://github.com/fossi-foundation/globalfoundries-pdk-libs-gf180mcu_fd_pv"
+commit = "6290c6342fdbf2849179bda6d345c72ed15b285b"
+licence = "Apache-2.0"
+paths = ["klayout/drc/gf180mcu.drc", "klayout/drc/rule_framework.rb", "klayout/drc/generic_layers.rb",
+         "klayout/drc/options.rb", "klayout/drc/connectivity.rb", "klayout/drc/helper.rb", "klayout/drc/rule_decks"]
+install = "/opt/ref/share/pdk_scripts/gf180mcu_fd_pv"
