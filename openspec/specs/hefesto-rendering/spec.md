@@ -82,7 +82,7 @@ A size that is not positive, or an SVG side over 16 384 pixels (which bounds the
 
 Compatibility: native
 
-(Hefesto decisions: docs/decisions/product.md#P-3, docs/decisions/audit/DECISIONS.md#D-37, docs/decisions/audit/DECISIONS.md#D-38) (See Q-MISC-52, Q-MISC-110, Q-MISC-111, Q-MISC-112.)
+(Hefesto decisions: docs/decisions/product.md#P-3, docs/decisions/audit/DECISIONS.md#D-37, docs/decisions/audit/DECISIONS.md#D-38) (See Q-MISC-52, Q-MISC-110, Q-MISC-111, Q-MISC-112, Q-MISC-121.)
 
 #### Scenario: Rotated font label in the SVG export
 - **GIVEN** a font label of font `FreeSans`, 8 pixels high, whose label rectangle's centre maps to pixel column 10 and row 12 from the top, its text box north-east of that point
