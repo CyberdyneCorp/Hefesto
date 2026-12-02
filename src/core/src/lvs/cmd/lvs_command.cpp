@@ -198,6 +198,7 @@ diag::Outcome<std::vector<std::string>> parse_noflatten(std::string_view value, 
 void apply_setup(const SetupState& setup, RunOptions& options) {
   options.equated_classes.insert(options.equated_classes.end(), setup.equated_classes.begin(),
                                  setup.equated_classes.end());
+  options.equated.insert(options.equated.end(), setup.equated.begin(), setup.equated.end());
   for (const auto& cell : setup.no_flatten) {
     (cell.circuit == 1 ? options.prohibited1 : options.prohibited2).push_back(cell.cell);
   }

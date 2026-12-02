@@ -12,6 +12,7 @@
 
 #include <atomic>
 #include <chrono>
+#include <initializer_list>
 #include <string>
 #include <string_view>
 
@@ -256,14 +257,15 @@ TEST_CASE("A device without records brings only its series marker",
 }
 
 TEST_CASE("A parallel merge encloses series groups", "[cap:lvs-device-reduction][req:Parallel combination]") {
-  // R3-7 b (approved 2026-11-28; OI-2): with series markers present, each
-  // device holding one is enclosed in a group: `(` on its first record, `)`
-  // on the record after it.
+  // lvs-device-reduction "Parallel combination" step 4 (M9 R6; replaces the
+  // R3-7 b markers as first landed, which also closed the group with `)` on
+  // the later device): the earlier device's records carry a `_tag`, so `(`
+  // goes in front of its first record; the later device carries none.
   Reduced r{".subckt top a b\nR1 a m1 1k\nR2 m1 b 2k\nR3 a b 3k\n.ends\n"};
   r.klass("r").flags.series_combinable = true;
   (void)r.run();
   REQUIRE(r.self().instances.size() == 1);
-  CHECK(records_text(r.self().instances[0]) == "{_tag=(,value=1k,}{_tag=+,value=2k,}{_tag=),value=3k,}");
+  CHECK(records_text(r.self().instances[0]) == "{_tag=(,value=1k,}{_tag=+,value=2k,}{value=3k,}");
 
   Reduced plain{".subckt top a b\nR1 a b 1k\nR2 a b 2k\n.ends\n"};
   (void)plain.run();
@@ -498,7 +500,7 @@ TEST_CASE("Parallel merging is linear in the group size", "[cap:lvs-device-reduc
     CHECK(summary.parallel_merged == 199'999);
     REQUIRE(db.cells.at(cell).instances.size() == 1);
     CHECK(db.cells.at(cell).instances[0].properties.size() == 200'000);
-    CHECK(elapsed < std::chrono::seconds{10});
+    CHECK(elapsed < hefesto::test::kLinearTimeBound);
   }
 }
 
@@ -522,4 +524,121 @@ TEST_CASE("The result does not depend on the device order", "[cap:lvs-device-red
   const auto cb = lvs::class_counts(b.db, b.cell);
   REQUIRE(ca.size() == cb.size());
   CHECK(lvs::format_class_count(ca[0]) == lvs::format_class_count(cb[0]));
+}
+
+// ---------------------------- round-3 and round-4 scenarios (M9 R6)
+
+namespace {
+
+/// Replaces the records of instance `index` of `cell` with `records`.
+void set_records(lvs::Cell& cell, std::size_t index, std::initializer_list<lvs::PropertyRecord> records) {
+  cell.instances.at(index).properties.assign(records.begin(), records.end());
+}
+
+/// Reads `schematic` and `layout` into one database and removes the
+/// zero-valued devices of the schematic's top cell.
+struct ZeroValued {
+  lvs::NetlistDb db;
+  lvs::CellId one = 0;
+  lvs::CellId two = 0;
+  lvs::ReductionSummary summary;
+
+  ZeroValued(std::string_view schematic, std::string_view layout, bool queue_top) {
+    const auto a = lvs::read_netlist(db, lvs::Source{"s.spice", std::string{schematic}}, lvs::Format::spice, {});
+    const auto b = lvs::read_netlist(db, lvs::Source{"l.spice", std::string{layout}}, lvs::Format::spice, {});
+    REQUIRE(a.ok());
+    REQUIRE(b.ok());
+    one = a.value();
+    two = b.value();
+    summary = lvs::remove_zero_valued(db, one, db, two, queue_top);
+  }
+
+  [[nodiscard]] const lvs::Cell& cell() const { return db.cells.at(one); }
+};
+
+}  // namespace
+
+TEST_CASE("Port net is not a no-connect", "[cap:lvs-device-reduction][req:Parallel combination]") {
+  Reduced r{".subckt cell y a vss P\nM1 y a vss P nfet\nM2 y a vss n1 nfet\n.ends\n"};
+  CHECK_FALSE(r.self().flags.top);
+  CHECK(r.run().parallel_merged == 0);
+  CHECK(r.self().instances.size() == 2);
+}
+
+TEST_CASE("Parallel merge without series markers adds none", "[cap:lvs-device-reduction][req:Parallel combination]") {
+  Reduced r{".subckt c y a vss\nM1 y a vss vss nfet W=1\nM2 y a vss vss nfet W=2\n.ends\n"};
+  lvs::ReductionSummary summary;
+  CHECK(lvs::parallel_pass(r.db, r.cell, {}, summary) == 1);
+  REQUIRE(r.self().instances.size() == 1);
+  CHECK(records_text(r.self().instances[0]) == "{W=1,}{W=2,}");
+}
+
+TEST_CASE("Parallel merge of series groups adds group markers", "[cap:lvs-device-reduction][req:Parallel combination]") {
+  Reduced r{".subckt c a b\nR1 a b 1k\nR2 a b 2k\n.ends\n"};
+  r.klass("r").flags.series_combinable = true;
+  set_records(r.self(), 0, {{{"value", "1k"}}, {{"_tag", "+"}, {"value", "1k"}}});
+  set_records(r.self(), 1, {{{"value", "2k"}}, {{"_tag", "+"}, {"value", "2k"}}});
+  lvs::ReductionSummary summary;
+  CHECK(lvs::parallel_pass(r.db, r.cell, {}, summary) == 1);
+  REQUIRE(r.self().instances.size() == 1);
+  CHECK(records_text(r.self().instances[0]) ==
+        "{_tag=),_tag=(,value=1k,}{_tag=+,value=1k,}{_tag=(,value=2k,}{_tag=+,value=2k,}");
+}
+
+TEST_CASE("Device without records joins a series merge", "[cap:lvs-device-reduction][req:Series combination]") {
+  Reduced r{".subckt c a b\nR1 a m 1k\nR2 m b 1k\n.ends\n"};
+  r.klass("r").flags.series_combinable = true;
+  r.self().instances[1].properties.clear();
+  lvs::ReductionSummary summary;
+  CHECK(lvs::series_pass(r.db, r.cell, {}, summary) == 1);
+  REQUIRE(r.self().instances.size() == 1);
+  CHECK(records_text(r.self().instances[0]) == "{value=1k,}{_tag=+,}");
+}
+
+TEST_CASE("Only the first record of the second device is marked", "[cap:lvs-device-reduction][req:Series combination]") {
+  // Regression (M9 R6): every appended record was marked `+`.
+  Reduced r{".subckt c a b\nR1 a m 1k\nR2 m b 1k\n.ends\n"};
+  r.klass("r").flags.series_combinable = true;
+  set_records(r.self(), 1, {{{"_tag", "+"}, {"value", "1k"}}, {{"value", "2k"}}});
+  lvs::ReductionSummary summary;
+  CHECK(lvs::series_pass(r.db, r.cell, {}, summary) == 1);
+  REQUIRE(r.self().instances.size() == 1);
+  CHECK(records_text(r.self().instances[0]) == "{value=1k,}{_tag=S+,value=1k,}{value=2k,}");
+}
+
+TEST_CASE("Port net survives the removal", "[cap:lvs-device-reduction][req:Zero-valued device removal]") {
+  const ZeroValued z{".subckt c IN OUT\nR1 n1 OUT 0\nM1 n1 IN n1 n1 nfet\n.ends\n",
+                     ".subckt c IN OUT\nM1 OUT IN OUT OUT nfet\n.ends\n", false};
+  CHECK(z.summary.zero_valued_removed == 1);
+  CHECK(z.cell().find_net("n1") == lvs::kNoNet);
+  REQUIRE(z.cell().instances.size() == 1);
+  CHECK(z.cell().net(z.cell().instances[0].connections[0]).name == "OUT");
+}
+
+TEST_CASE("First terminal's net survives between internal nets",
+          "[cap:lvs-device-reduction][req:Zero-valued device removal]") {
+  const ZeroValued z{".subckt c IN OUT\nR2 n2 n3 0\nM1 n2 IN n3 OUT nfet\n.ends\n",
+                     ".subckt c IN OUT\nM1 n2 IN n2 OUT nfet\n.ends\n", false};
+  CHECK(z.summary.zero_valued_removed == 1);
+  CHECK(z.cell().find_net("n2") != lvs::kNoNet);
+  CHECK(z.cell().find_net("n3") == lvs::kNoNet);
+}
+
+TEST_CASE("Both nets are ports", "[cap:lvs-device-reduction][req:Zero-valued device removal]") {
+  const ZeroValued z{".subckt c A B OUT\nR3 OUT A 0\nM1 OUT B A A nfet\n.ends\n",
+                     ".subckt c A B OUT\nM1 A B A A nfet\n.ends\n", true};
+  CHECK(z.summary.zero_valued_removed == 1);
+  REQUIRE(z.cell().instances.size() == 1);
+  CHECK(z.cell().net(z.cell().instances[0].connections[0]).name == "A");
+}
+
+TEST_CASE("Zero-valued current source is an open", "[cap:lvs-device-reduction][req:Zero-valued device removal]") {
+  const ZeroValued z{".subckt c n4 n5\nI1 n4 n5 0\nM1 n4 n4 n5 n5 nfet\n.ends\n",
+                     ".subckt c n4 n5\nM1 n4 n4 n5 n5 nfet\n.ends\n", false};
+  CHECK(z.summary.zero_valued_removed == 1);
+  CHECK(logged(z.summary, "Removing zero-valued device isrc from cell c (0) makes a better match"));
+  CHECK(z.cell().find_net("n4") != lvs::kNoNet);
+  CHECK(z.cell().find_net("n5") != lvs::kNoNet);
+  REQUIRE(z.cell().instances.size() == 1);
+  CHECK(z.cell().instances[0].connections[0] != z.cell().instances[0].connections[2]);
 }

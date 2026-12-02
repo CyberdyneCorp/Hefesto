@@ -15,3 +15,4 @@ HEFESTO_LVS_CODE("LVS-HIER-003", error, "The hierarchy-depth setting is 0 or abo
 HEFESTO_LVS_CODE("LVS-HIER-004", info, "The LVS run was cancelled; the pairs compared so far are kept.")
 HEFESTO_LVS_CODE("LVS-HIER-005", warning, "Flattening of unmatched or mismatched subcells of a pair stopped after as many rounds as the hierarchy-depth limit.")
 HEFESTO_LVS_CODE("LVS-HIER-006", error, "Flattening during the run would leave more than 50,000,000 device instances in one cell (kMaxDevicesPerRun, crafted-input limit, both netgen-compat modes); the run ends as an input error.")
+HEFESTO_LVS_CODE("LVS-HIER-007", error, "netgen-compat ON: a `-noflatten` entry that matches a cell only as a pattern, not by its literal name, ends the run with netgen's `No such cell or bad file number!` before any pair is compared (NG-HIER-10).")

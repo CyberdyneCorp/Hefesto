@@ -107,6 +107,11 @@ Compatibility: exact
 - **WHEN** a parallel pass merges them
 - **THEN** the records SHALL be `{W=1}`, `{W=2}`, with no `_tag`
 
+#### Scenario: Group left open
+- **GIVEN** an earlier resistor with the single record `{value=1k}` and no `_tag`, and a later resistor that is the result of an earlier series merge, with records `{value=2k}` and `{_tag=+, value=3k}`
+- **WHEN** a parallel pass merges them
+- **THEN** the remaining device SHALL have the records `{value=1k}`, `{_tag=(, value=2k}`, `{_tag=+, value=3k}`: the later device's group is opened, no `)` is added, and the group stays open at the end of the record list
+
 ### Requirement: Series combination
 A series pass SHALL find each net n that meets all of these conditions:
 - n is connected to exactly two device pins.
@@ -177,7 +182,7 @@ For each such device, if a property `value` or `length` is zero, the device SHAL
 
 **Current sources.** A zero-valued current source SHALL be treated as an open: it SHALL be removed, with the removal message below, but its two terminal nets SHALL NOT be merged (R3-7 h).
 
-When the cell is not the top of the compare queue and the class is not a current source, and the device connects two ports, the engine SHALL first print `Warning: zero-valued device connects port <p> to another port;  pin matching may be affected.`
+When the cell is not the top of the compare queue and the class is not a current source, and the device connects two ports, the engine SHALL first print `Warning: zero-valued device connects port <p> to another port;  pin matching may be affected.`, where `<p>` is the port whose net does not survive the merge (paragraph "Surviving net"; NG-HIER-07).
 
 Each removal SHALL print `Removing zero-valued device <class> from cell <c> (<f>) makes a better match`, where `<class>` is the device class name, not the instance name.
 Compatibility: exact
@@ -207,6 +212,11 @@ Compatibility: exact
 - **GIVEN** a current-source count that differs between the circuits and `I1 n4 n5 0` in circuit 1
 - **WHEN** the cells are pre-matched
 - **THEN** `Removing zero-valued device isrc from cell <c> (<f>) makes a better match` SHALL be printed, I1 SHALL be removed, and `n4` and `n5` SHALL stay two nets
+
+#### Scenario: Warning names the dropped port
+- **GIVEN** circuit 1 cell `buf`, not the top of the compare queue, with ports `A Y1 Y2`, `R1 A Y1 1k` and `R2 Y1 Y2 0`, and circuit 2 cell `buf` with only `R1 A Y1 1k`
+- **WHEN** the cells are pre-matched
+- **THEN** the log SHALL contain `Warning: zero-valued device connects port Y2 to another port;  pin matching may be affected.`, `Removing zero-valued device r from cell buf (0) makes a better match` and `Making another compare attempt.`, and the merged net SHALL be the port `Y1`, which comes first in port order (NG-HIER-07)
 
 ### Requirement: Merged-device counts in the summary
 In the subcircuit summary, each class entry SHALL show the number of devices after reduction (C). It SHALL also show the total multiplicity before reduction (M), which is the sum over property records of their integer `M` value, counting a record with no `M` as 1. When M = C the entry SHALL read `<class> (<C>)`; otherwise it SHALL read `<class> (<M>-><C>)`.

@@ -194,6 +194,18 @@ int Comparison::State::classify() {
   return port_errors() ? -2 : 0;
 }
 
+bool Comparison::State::mismatched() const {
+  const auto any_illegal = [](const cmp::Partition& partition) {
+    for (std::size_t c = 0; c < partition.classes.size(); ++c) {
+      if (partition.classes[c].illegal || !partition.legal(c)) {
+        return true;
+      }
+    }
+    return false;
+  };
+  return bad_match || any_illegal(devices) || any_illegal(nets);
+}
+
 Matching Comparison::State::matching() const {
   Matching result;
   for (std::size_t c = 0; c < devices.classes.size(); ++c) {
@@ -287,6 +299,7 @@ void verify_mismatch(VerifyOption option, VerifyOutput& out) {
     return;
   }
   out.lines.push_back(LogLine{"Netlists do not match.", false});
+  // Proposed row R6-18 (both modes).
   out.lines.push_back(LogLine{"Port matching may fail to disambiguate symmetries.", false});
 }
 
@@ -380,6 +393,8 @@ VerifyOutput Comparison::verify(VerifyOption option, bool list) {
   if (list) {
     out.bad_nets = bad_names(s.nets, [&s](std::uint32_t n) { return s.net_name(n); });
     out.bad_elements = bad_names(s.devices, [&s](std::uint32_t d) { return s.device_name(d); });
+    out.bad_net_classes = illegal_net_classes();
+    out.bad_element_classes = illegal_device_classes();
   }
   return out;
 }

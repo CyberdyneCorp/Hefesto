@@ -12,7 +12,10 @@
 #include <algorithm>
 #include <set>
 
+#include "hefesto/lvs/hier/hierarchy.hpp"
+#include "hefesto/lvs/net/expression.hpp"
 #include "hefesto/lvs/net/names.hpp"
+#include "hefesto/lvs/prop/properties.hpp"
 #include "runtime.hpp"
 
 namespace hefesto::lvs::setup {
@@ -100,14 +103,17 @@ std::string file_name(const Runtime& runtime, const Target& target) {
 }
 
 /// Flattens the instances of `parent` that `pick` selects; returns how many.
+/// Copied expressions use the instance's parameters only with netgen-compat
+/// OFF (R6-22).
 template <typename Pick>
-std::size_t flatten_where(NetlistDb& db, CellId parent, Pick pick) {
+std::size_t flatten_where(Runtime& runtime, NetlistDb& db, CellId parent, Pick pick) {
+  const bool instance_parameters = !runtime.context().netgen_compat;
   std::size_t count = 0;
   std::size_t index = 0;
   while (index < db.cells.at(parent).instances.size()) {
     const Instance& instance = db.cells.at(parent).instances[index];
     if (instance.cell != parent && pick(instance)) {
-      flatten_instance(db, parent, index);
+      flatten_instance(db, parent, index, instance_parameters);
       ++count;
       continue;  // the copies were appended; index now names the next instance
     }
@@ -121,7 +127,7 @@ cmd::CommandResult flatten_contents(Runtime& runtime, const Resolved& cells) {
     runtime.print("Flattening contents of cell " + target.get().name);
     NetlistDb& db = target.circuit->db;
     const auto stop = [&db, &target]() { return db.cells.at(target.cell).instances.size() > kMaxDevicesPerRun; };
-    flatten_where(db, target.cell, [&](const Instance& instance) {
+    flatten_where(runtime, db, target.cell, [&](const Instance& instance) {
       const Target klass{target.circuit, target.side, instance.cell, target.number};
       return !stop() && flattenable(runtime, klass);
     });
@@ -145,7 +151,7 @@ cmd::CommandResult flatten_class(Runtime& runtime, const Resolved& cells) {
         continue;
       }
       const auto stop = [&db, p]() { return db.cells.at(p).instances.size() > kMaxDevicesPerRun; };
-      flatten_where(db, p, [&](const Instance& i) { return !stop() && i.cell == target.cell; });
+      flatten_where(runtime, db, p, [&](const Instance& i) { return !stop() && i.cell == target.cell; });
       if (stop()) {
         return command_error("Flattening stopped: cell " + db.cells.at(p).name + " exceeds the device limit");
       }
@@ -165,7 +171,7 @@ cmd::CommandResult flatten_in_parent(Runtime& runtime, const std::string& parent
                   " within file " + file_name(runtime, target));
     const bool allowed = flattenable(runtime, target);
     const std::size_t count =
-        flatten_where(db, *parent_id, [&](const Instance& i) { return allowed && i.cell == target.cell; });
+        flatten_where(runtime, db, *parent_id, [&](const Instance& i) { return allowed && i.cell == target.cell; });
     if (count == 0) {
       return command_error("No instances found to flatten.");
     }
@@ -216,17 +222,25 @@ std::vector<NetId> sub_net_map(Cell& parent, const Cell& sub, const Instance& in
 
 }  // namespace
 
-void flatten_instance(NetlistDb& db, CellId parent_id, std::size_t index) {
+void flatten_instance(NetlistDb& db, CellId parent_id, std::size_t index, bool instance_parameters) {
   Cell& parent = db.cells.at(parent_id);
   Instance instance = std::move(parent.instances.at(index));
   parent.instances.erase(parent.instances.begin() + static_cast<std::ptrdiff_t>(index));
   const Cell& sub = db.cells.at(instance.cell);
   const auto map = sub_net_map(parent, sub, instance);
+  // lvs-hierarchy "Flattening semantics" item 4; R6-22: with netgen-compat
+  // ON the subcircuit's own defaults, as the lvs flow (NG-HIER-13).
+  const ParameterScope scope = flatten_scope(db, sub, instance, instance_parameters);
   for (const auto& child : sub.instances) {
     Instance copy = child;
     copy.name = instance.name + "/" + child.name;
     for (auto& net : copy.connections) {
       net = net != kNoNet && net < map.size() ? map[net] : kNoNet;
+    }
+    for (auto& record : copy.properties) {
+      for (auto& property : record) {
+        property.value = evaluate_flattened_value(property.value, scope);
+      }
     }
     parent.instances.push_back(std::move(copy));
   }

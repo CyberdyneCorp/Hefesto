@@ -1,0 +1,9 @@
+| units: 100 tech: scmos
+n a y gnd 2 4 10 20
+p g d s 1 2
+e t ba bb
+b base em col
+c x y 5
+r x y 100
+z e1 e2 body 7
+q unknown

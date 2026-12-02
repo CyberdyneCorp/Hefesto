@@ -39,6 +39,11 @@ struct Reading {
     return lvs::read_netlist(db, lvs::Source{std::move(name), std::string{text}}, lvs::Format::spice, options);
   }
 
+  /// Added in M9 R6: an in-memory read in another format.
+  diag::Outcome<lvs::CellId> read_as(std::string_view text, std::string name, lvs::Format format) {
+    return lvs::read_netlist(db, lvs::Source{std::move(name), std::string{text}}, format, options);
+  }
+
   diag::Outcome<lvs::CellId> read_file(std::string name) {
     return lvs::read_netlist(db, lvs::Source{std::move(name), std::nullopt}, lvs::Format::spice, options);
   }

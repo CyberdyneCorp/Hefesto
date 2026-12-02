@@ -32,11 +32,10 @@ struct PairCells {
 [[nodiscard]] NetFragment net_fragment(const NetlistDb& db, const Cell& cell, NetId net);
 [[nodiscard]] InstanceFragment instance_fragment(const NetlistDb& db, const Cell& cell, const Instance& instance);
 
-/// The illegal net and device classes after a mismatch: the unmatched nets
-/// and devices that `verify -list` names (`bad`), one class per circuit
-/// side. lvs/cmp does not expose its class partition yet, so all of them
-/// form one class (an LVSALG open item; the canonical comparison sorts the
-/// fragments of a class, so only the grouping into classes can differ).
+/// The net and device classes of the mismatch reports: one class per
+/// class of `bad.bad_net_classes` / `bad.bad_element_classes` (`verify`
+/// with `-list`; Comparison::illegal_net_classes(), R3-9, M9 R6), each
+/// side's fragments in vertex order. `matching` is no longer read.
 [[nodiscard]] std::vector<MismatchClass<NetFragment>> net_classes(const PairCells& cells, const VerifyOutput& bad,
                                                                   const Matching& matching);
 [[nodiscard]] std::vector<MismatchClass<InstanceFragment>> device_classes(const PairCells& cells,

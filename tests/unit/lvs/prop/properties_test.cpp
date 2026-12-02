@@ -462,3 +462,46 @@ TEST_CASE("Tolerance edge on two platforms", "[cap:lvs-property-matching][req:Pl
   CHECK(lvs::format_g(0.15) == "0.15");
   CHECK(lvs::format_g(18.1818, 3) == "18.2");
 }
+
+// ---------------------------- round-3 and round-4 scenarios (M9 R6)
+
+TEST_CASE("Multiplier kept without an additive property",
+          "[cap:lvs-property-matching][req:Series/parallel network reconciliation]") {
+  // `property res parallel {value critical}`: no add or par property takes
+  // M, so the record keeps M=2 and differs from a single resistor.
+  lvs::Cell res = fet({def("value", lvs::PropertyType::value, 0.01, rule::kParallelCritical)});
+  res.name = "res";
+  const Check check{res};
+  CHECK(check.run(device("R1", {{{"value", "1k"}, {"M", "2"}}}), device("R1", {{{"value", "1k"}, {"M", "1"}}}))
+            .outcome == lvs::PropertyOutcome::mismatch);
+  CHECK(check.run(device("R1", {{{"value", "1k"}, {"M", "2"}}}), device("R1", {{{"value", "1k"}, {"M", "2"}}}))
+            .outcome == lvs::PropertyOutcome::match);
+}
+
+TEST_CASE("Collapse needs every unfolded value to match",
+          "[cap:lvs-property-matching][req:Series/parallel network reconciliation]") {
+  // `property nfet parallel {w add} {l critical}` with nf also of interest:
+  // the two records differ in nf, so they do not collapse into W=2.
+  const Check check{fet({def("W", lvs::PropertyType::real, 0.01, rule::kParallelAdd),
+                         def("L", lvs::PropertyType::real, 0.01, rule::kParallelCritical),
+                         def("nf", lvs::PropertyType::integer, 0.0)})};
+  const auto split =
+      check.run(device("M1", {{{"W", "1"}, {"L", "0.15"}, {"nf", "1"}}, {{"W", "1"}, {"L", "0.15"}, {"nf", "2"}}}),
+                device("M1", {{{"W", "2"}, {"L", "0.15"}, {"nf", "1"}}}));
+  CHECK(split.outcome == lvs::PropertyOutcome::mismatch);
+  const auto same =
+      check.run(device("M1", {{{"W", "1"}, {"L", "0.15"}, {"nf", "1"}}, {{"W", "1"}, {"L", "0.15"}, {"nf", "1"}}}),
+                device("M1", {{{"W", "2"}, {"L", "0.15"}, {"nf", "1"}}}));
+  CHECK(same.outcome == lvs::PropertyOutcome::match);
+}
+
+TEST_CASE("Type mismatch line", "[cap:lvs-property-matching][req:Value types and promotion]") {
+  // NG-PROP-08: subcircuit device cdev, v = nosuch*2 against 2.
+  lvs::Cell cdev = fet({def("v", lvs::PropertyType::value, 0.01)});
+  cdev.name = "cdev";
+  const Check check{cdev};
+  const auto result = check.run(device("cdev:1", {{{"v", "'nosuch*2'"}}}), device("cdev:1", {{{"v", "2"}}}));
+  CHECK(result.outcome == lvs::PropertyOutcome::mismatch);
+  CHECK(reported(result, "cdev:1 vs. cdev:1:"));
+  CHECK(reported(result, " v circuit1: (unresolved expression)   2  (property type mismatch)"));
+}

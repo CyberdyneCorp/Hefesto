@@ -1,0 +1,2 @@
+# cells kept whole
+nand2
