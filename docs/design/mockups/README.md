@@ -18,6 +18,7 @@ Mockups"), which is no longer updated.
 | M3 boards | `DRC-Browser.dc.html`, `M3-*.dc.html` | see below |
 | M4 boards | `M4-*.dc.html` | see below |
 | M10 plot/route boards | `PlotExport.dc.html`, `MazeHelper.dc.html` | see below |
+| M13 fill and density board | `FillDensity.dc.html` | Tapeout > Fill & Density… panel (idle, running, results, stale), density heat map, fill overlay, "No fill over"; table and review in `docs/design/m13-tapeout-fill-ui-conformance.md` |
 
 ## M2 boards (interactive editing)
 
