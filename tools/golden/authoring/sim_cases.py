@@ -419,7 +419,8 @@ def eng_cases() -> list[Case]:
         "Hefesto's partial time vector must be a prefix of it and the job must reach cancelled within 2 s.",
         [rc1_deck("rc1", RC1_LONG)], [ng("rc1", "rc1")], [raw_out("rc1.raw"), VALUES, EXITS],
         ["sim testbench new eng05", "sim dut none input/rc1.cir", "set job [sim run]",
-         "while {[lindex [sim status $job] 1] < 0.3} {after 1}", "sim cancel $job",
+         "while {[lindex [sim status $job] 1] < 0.3 && [lindex [sim status $job] 0] ni {completed failed cancelled}} "
+         "{after 1}", "sim cancel $job",
          "after 2000", "puts [sim status $job]"], reason=SPECFIXED))
     out.append(Case(
         "SIM-ENG-06", ENG, ["Cancellation and fault states", "Callback contract"],
@@ -808,16 +809,17 @@ def res_cases() -> list[Case]:
                       [Deck("optran", RC1 + "\n.op", ["op1", "tran1"], control=["op", "tran 1p 10n"],
                             echoes=[("v_out_end", f"v(out)[{END}]")])],
                       ["sim testbench new run03", "sim dut none input/optran.cir", "set f [open out/progress.txt w]",
-                       "for {set k 0} {$k < 4} {incr k} {set j [sim run]; while {[lindex [sim status $j] 0] ne "
-                       "{completed}} {puts $f \"$k [sim status $j]\"}}", "close $f",
+                       "for {set k 0} {$k < 4} {incr k} {set j [sim run]; while {[lindex [sim status $j] 0] ni "
+                       "{completed failed cancelled}} {puts $f \"$k [sim status $j]\"}}", "close $f",
                        "sim export $j out/optran.raw -format raw"], SPECFIXED))
     out.append(single("SIM-RES-04", RES, ["Pause, resume and cancel"],
                       "RC1 with tstop 100 ns paused at about 40 ns and resumed: the time vector is monotonic and the "
                       "vectors equal the uninterrupted reference run.",
                       [rc1_deck("rc1", RC1_CIRCUIT + "\n.tran 100p 100n")],
                       ["sim testbench new res04", "sim dut none input/rc1.cir", "set j [sim run]",
-                       "while {[lindex [sim status $j] 1] < 0.4} {after 1}", "sim pause $j", "after 100",
-                       "sim resume $j", "while {[lindex [sim status $j] 0] ne {completed}} {after 10}",
+                       "while {[lindex [sim status $j] 1] < 0.4 && [lindex [sim status $j] 0] ni {completed failed cancelled}} "
+                       "{after 1}", "sim pause $j", "after 100",
+                       "sim resume $j", "while {[lindex [sim status $j] 0] ni {completed failed cancelled}} {after 10}",
                        "sim export $j out/rc1.raw -format raw"], SPECFIXED))
     out.append(single("SIM-RES-05", RES, ["Final vector retrieval"],
                       "tran with a voltage source Vdd: the stored raw name vdd#branch and the display name i(vdd).",
