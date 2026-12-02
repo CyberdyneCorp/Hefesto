@@ -44,6 +44,10 @@
 #   plot/ route/  SCAFFOLD (M10 plot/route shared tests); each subdirectory
 #            is owned by its workstream (openspec/changes/m10-plot-route
 #            design.md D3)                  (always)
+#   tapeout/ shared by the four M13 tapeout changes (fill, sealring, signoff,
+#            shuttle); each subdirectory is added only if it exists and is
+#            owned by its change (openspec/changes/m13-tapeout-shuttle
+#            design.md D3)                  (always)
 #   render/  VIEWER                        (desktop builds, if present)
 #   shell/   SHELL                          (desktop builds, if present)
 #   common/  INTEGRATION: header-only helpers shared by the area tests
@@ -104,7 +108,7 @@ endfunction()
 
 foreach(_area IN ITEMS tech db cell display view pdk app undo select connect ui wiring drc hints
                       script pcell tools gui mask gds cif lef def oasis extflat extract schem view3d
-                      netlist extresist antenna lvs sim plot route)
+                      netlist extresist antenna lvs sim plot route tapeout)
   add_subdirectory(${_area})
 endforeach()
 
