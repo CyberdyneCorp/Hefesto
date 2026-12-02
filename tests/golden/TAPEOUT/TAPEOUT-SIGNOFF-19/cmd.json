@@ -1,0 +1,142 @@
+{
+  "schema": 1,
+  "id": "TAPEOUT-SIGNOFF-19",
+  "capability": "tapeout-signoff-checklist",
+  "requirements": [
+    "KLayout deck invocation and report import",
+    "Position on KLayout DRC decks"
+  ],
+  "title": "Attached deck reports",
+  "pdk": {
+    "family": "ihp-sg13g2",
+    "variant": "ihp-sg13g2",
+    "version": "5e6d592e4002946a4616f798c357f0f3c06cf3b6"
+  },
+  "inputs": {
+    "input/attach_core.gds": {
+      "sha256": "d88a05c1c24316bd7f1b819971a0feab7f8b4f5534063a65e6d825a23d52c168",
+      "size": 2048
+    },
+    "input/attach_top.gds": {
+      "sha256": "b05014544e8b6c5d870c804a5a865b454fab7445116d8a909ef176cbde7f2159",
+      "size": 2048
+    },
+    "input/sidecar_hash/chip_top.lyrdb.meta.json": {
+      "sha256": "6a0a5997b31f3d31bd4ffb0c40cbd1225f561ff07ed5ae5ab5dd5bbc48b51f32",
+      "size": 126
+    },
+    "input/sidecar_size/chip_top.lyrdb.meta.json": {
+      "sha256": "7d5cb6c192c8e8a3f5dca2b1f8d4721a87a683dc8ad5df0d9503827ffcae1622",
+      "size": 126
+    }
+  },
+  "runs": [
+    {
+      "name": "attach",
+      "input": "input/attach_top.gds",
+      "profile": "generic-ihp-sg13g2",
+      "command": [
+        "signoff",
+        "run",
+        "-profile",
+        "generic-ihp-sg13g2",
+        "-out",
+        "{work}/out/attach",
+        "{input}/attach_top.gds"
+      ],
+      "cli": [
+        "--signoff",
+        "{input}/attach_top.gds",
+        "--profile",
+        "generic-ihp-sg13g2",
+        "--out",
+        "{work}/out/attach"
+      ],
+      "settings": {
+        "tool_runner": "unsupported"
+      },
+      "steps": [
+        [
+          "signoff",
+          "attach",
+          "klayout:ihp-sg13g2",
+          "{work}/sidecar_hash/chip_top.lyrdb"
+        ],
+        [
+          "signoff",
+          "attach",
+          "klayout:ihp-sg13g2",
+          "{work}/sidecar_size/chip_top.lyrdb"
+        ],
+        [
+          "signoff",
+          "attach",
+          "klayout:ihp-sg13g2",
+          "{work}/plain/chip_core.lyrdb"
+        ]
+      ],
+      "stage": {
+        "{work}/sidecar_hash/chip_top.lyrdb": "expected/chip_top.lyrdb",
+        "{work}/sidecar_hash/chip_top.lyrdb.meta.json": "input/sidecar_hash/chip_top.lyrdb.meta.json",
+        "{work}/sidecar_size/chip_top.lyrdb": "expected/chip_top.lyrdb",
+        "{work}/sidecar_size/chip_top.lyrdb.meta.json": "input/sidecar_size/chip_top.lyrdb.meta.json",
+        "{work}/plain/chip_core.lyrdb": "expected/chip_core.lyrdb"
+      }
+    }
+  ],
+  "reference": [
+    {
+      "name": "tt-klayout_sg13g2-top",
+      "kind": "python",
+      "repo": "tt_support_tools",
+      "module": "precheck/precheck.py",
+      "function": "klayout_sg13g2",
+      "args": [
+        "{input}/attach_top.gds"
+      ],
+      "cwd": "precheck",
+      "env": {
+        "PDK": "ihp-sg13g2",
+        "PDK_ROOT": "{pdk_root}"
+      },
+      "patch": {
+        "REPORTS_PATH": "{out}"
+      },
+      "keep": [
+        {
+          "from": "drc_sg13g2.xml",
+          "to": "chip_top.lyrdb",
+          "format": "lyrdb",
+          "raw": true
+        }
+      ]
+    },
+    {
+      "name": "tt-klayout_sg13g2-core",
+      "kind": "python",
+      "repo": "tt_support_tools",
+      "module": "precheck/precheck.py",
+      "function": "klayout_sg13g2",
+      "args": [
+        "{input}/attach_core.gds"
+      ],
+      "cwd": "precheck",
+      "env": {
+        "PDK": "ihp-sg13g2",
+        "PDK_ROOT": "{pdk_root}"
+      },
+      "patch": {
+        "REPORTS_PATH": "{out}"
+      },
+      "keep": [
+        {
+          "from": "drc_sg13g2.xml",
+          "to": "chip_core.lyrdb",
+          "format": "lyrdb",
+          "raw": true
+        }
+      ]
+    }
+  ],
+  "oracle": "oracle.json"
+}

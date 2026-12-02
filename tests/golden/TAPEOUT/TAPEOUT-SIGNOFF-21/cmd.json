@@ -1,0 +1,108 @@
+{
+  "schema": 1,
+  "id": "TAPEOUT-SIGNOFF-21",
+  "capability": "tapeout-signoff-checklist",
+  "requirements": [
+    "Sign-off input identity and freshness",
+    "Sign-off run isolation and execution"
+  ],
+  "title": "Same layout as .gds, .gds.gz and .oas",
+  "pdk": {
+    "family": "sky130",
+    "variant": "sky130A",
+    "version": "5740c4a81c42f9fe4af5ef2ee258a99151053d28"
+  },
+  "inputs": {
+    "input/fmt_top.gds": {
+      "sha256": "b4d270efe7c0a6379d4e3e22616f9ff61655050cba4f9ce8bac7605d482d2593",
+      "size": 2048
+    },
+    "input/fmt_top.gds.gz": {
+      "sha256": "2c0c1b9eeb81b0ae3b89fd6af7dabc735d12b9c9b0b6ffc302d0a6ca259640b2",
+      "size": 2071
+    },
+    "input/fmt_top.oas": {
+      "sha256": "ae51f00af06a1b8a8558608b5dee7845e83c623e7dfdb554519d649e77bf71ca",
+      "size": 334
+    }
+  },
+  "runs": [
+    {
+      "name": "gds",
+      "input": "input/fmt_top.gds",
+      "profile": "generic-sky130",
+      "command": [
+        "signoff",
+        "run",
+        "-profile",
+        "generic-sky130",
+        "-out",
+        "{work}/out/gds",
+        "{input}/fmt_top.gds"
+      ],
+      "cli": [
+        "--signoff",
+        "{input}/fmt_top.gds",
+        "--profile",
+        "generic-sky130",
+        "--out",
+        "{work}/out/gds"
+      ],
+      "settings": {
+        "signoff.klayout_path": ""
+      }
+    },
+    {
+      "name": "gds.gz",
+      "input": "input/fmt_top.gds.gz",
+      "profile": "generic-sky130",
+      "command": [
+        "signoff",
+        "run",
+        "-profile",
+        "generic-sky130",
+        "-out",
+        "{work}/out/gds.gz",
+        "{input}/fmt_top.gds.gz"
+      ],
+      "cli": [
+        "--signoff",
+        "{input}/fmt_top.gds.gz",
+        "--profile",
+        "generic-sky130",
+        "--out",
+        "{work}/out/gds.gz"
+      ],
+      "settings": {
+        "signoff.klayout_path": ""
+      }
+    },
+    {
+      "name": "oas",
+      "input": "input/fmt_top.oas",
+      "profile": "generic-sky130",
+      "command": [
+        "signoff",
+        "run",
+        "-profile",
+        "generic-sky130",
+        "-out",
+        "{work}/out/oas",
+        "{input}/fmt_top.oas"
+      ],
+      "cli": [
+        "--signoff",
+        "{input}/fmt_top.oas",
+        "--profile",
+        "generic-sky130",
+        "--out",
+        "{work}/out/oas"
+      ],
+      "settings": {
+        "signoff.klayout_path": ""
+      }
+    }
+  ],
+  "reference": [],
+  "oracle": "oracle.json"
+}

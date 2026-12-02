@@ -1,0 +1,46 @@
+VERSION 5.7 ;
+MACRO tt_um_pins
+  CLASS BLOCK ;
+  ORIGIN 0.000 0.000 ;
+  SIZE 161.000 BY 111.520 ;
+  PIN clk
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER met4 ;
+        RECT 149.850 110.520 150.150 111.520 ;
+    END
+  END clk
+  PIN ena
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER met4 ;
+        RECT 144.850 110.520 145.150 111.520 ;
+    END
+  END ena
+  PIN ui_in[0]
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER met4 ;
+        RECT 140.850 110.520 141.150 111.520 ;
+    END
+  END ui_in[0]
+  PIN VGND
+    DIRECTION INOUT ;
+    PORT
+      LAYER met4 ;
+        RECT 1.000 5.000 2.500 106.520 ;
+    END
+  END VGND
+  PIN VDPWR
+    DIRECTION INOUT ;
+    USE POWER ;
+    PORT
+      LAYER met4 ;
+        RECT 4.000 5.000 5.500 106.520 ;
+    END
+  END VDPWR
+END tt_um_pins
+END LIBRARY

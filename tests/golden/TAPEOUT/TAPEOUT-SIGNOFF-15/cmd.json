@@ -1,0 +1,134 @@
+{
+  "schema": 1,
+  "id": "TAPEOUT-SIGNOFF-15",
+  "capability": "tapeout-signoff-checklist",
+  "requirements": [
+    "Waivers",
+    "Waiver store"
+  ],
+  "title": "Waivers: lapse and refusal",
+  "pdk": {
+    "family": "sky130",
+    "variant": "sky130A",
+    "version": "5740c4a81c42f9fe4af5ef2ee258a99151053d28"
+  },
+  "inputs": {
+    "input/waive_a/tt_um_waive.gds": {
+      "sha256": "662f365dab329b8223511b3a9ccc3712966c16da65265b70038a2770ca244048",
+      "size": 2048
+    },
+    "input/waive_b/tt_um_waive.gds": {
+      "sha256": "a9a52041ad14307b893d148eab982c01b6d1857b6f1b115ce394ec5aea56e27d",
+      "size": 2048
+    }
+  },
+  "runs": [
+    {
+      "name": "first",
+      "input": "input/waive_a/tt_um_waive.gds",
+      "profile": "generic-sky130",
+      "command": [
+        "signoff",
+        "run",
+        "-profile",
+        "generic-sky130",
+        "-out",
+        "{work}/out/first",
+        "{input}/waive_a/tt_um_waive.gds"
+      ],
+      "cli": [
+        "--signoff",
+        "{input}/waive_a/tt_um_waive.gds",
+        "--profile",
+        "generic-sky130",
+        "--out",
+        "{work}/out/first"
+      ],
+      "settings": {
+        "signoff.klayout_path": ""
+      },
+      "steps": [
+        [
+          "signoff",
+          "waive",
+          "magic-drc",
+          "-marker",
+          "1",
+          "-reason",
+          "accepted narrow strap"
+        ],
+        {
+          "run": "moved"
+        },
+        [
+          "signoff",
+          "waive",
+          "boundary",
+          "-reason",
+          "boundary checked by hand"
+        ]
+      ]
+    },
+    {
+      "name": "moved",
+      "input": "input/waive_b/tt_um_waive.gds",
+      "profile": "generic-sky130",
+      "command": [
+        "signoff",
+        "run",
+        "-profile",
+        "generic-sky130",
+        "-out",
+        "{work}/out/moved",
+        "{input}/waive_b/tt_um_waive.gds"
+      ],
+      "cli": [
+        "--signoff",
+        "{input}/waive_b/tt_um_waive.gds",
+        "--profile",
+        "generic-sky130",
+        "--out",
+        "{work}/out/moved"
+      ],
+      "settings": {
+        "signoff.klayout_path": ""
+      }
+    },
+    {
+      "name": "tt",
+      "input": "input/waive_a/tt_um_waive.gds",
+      "profile": "tinytapeout-sky130A",
+      "command": [
+        "signoff",
+        "run",
+        "-profile",
+        "tinytapeout-sky130A",
+        "-out",
+        "{work}/out/tt",
+        "{input}/waive_a/tt_um_waive.gds"
+      ],
+      "cli": [
+        "--signoff",
+        "{input}/waive_a/tt_um_waive.gds",
+        "--profile",
+        "tinytapeout-sky130A",
+        "--out",
+        "{work}/out/tt"
+      ],
+      "settings": {
+        "signoff.klayout_path": ""
+      },
+      "steps": [
+        [
+          "signoff",
+          "waive",
+          "boundary",
+          "-reason",
+          "boundary checked by hand"
+        ]
+      ]
+    }
+  ],
+  "reference": [],
+  "oracle": "oracle.json"
+}

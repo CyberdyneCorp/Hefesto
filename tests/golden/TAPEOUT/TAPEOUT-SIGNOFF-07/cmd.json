@@ -1,0 +1,113 @@
+{
+  "schema": 1,
+  "id": "TAPEOUT-SIGNOFF-07",
+  "capability": "tapeout-signoff-checklist",
+  "requirements": [
+    "Zero-area and off-grid geometry",
+    "Sign-off run isolation and execution"
+  ],
+  "title": "Zero-area and off-grid geometry",
+  "pdk": {
+    "family": "sky130",
+    "variant": "sky130A",
+    "version": "5740c4a81c42f9fe4af5ef2ee258a99151053d28"
+  },
+  "inputs": {
+    "input/vendor.gds": {
+      "sha256": "88b7374e0309cc2c79ec8f38936a5d6311562ef3294cebe95e43dbb39117e8fb",
+      "size": 2048
+    }
+  },
+  "runs": [
+    {
+      "name": "vendor",
+      "input": "input/vendor.gds",
+      "profile": "generic-sky130",
+      "command": [
+        "signoff",
+        "run",
+        "-profile",
+        "generic-sky130",
+        "-out",
+        "{work}/out/vendor",
+        "{input}/vendor.gds"
+      ],
+      "cli": [
+        "--signoff",
+        "{input}/vendor.gds",
+        "--profile",
+        "generic-sky130",
+        "--out",
+        "{work}/out/vendor"
+      ],
+      "settings": {
+        "signoff.klayout_path": ""
+      }
+    }
+  ],
+  "reference": [
+    {
+      "name": "mpw-zeroarea",
+      "kind": "python",
+      "repo": "mpw_precheck",
+      "module": "checks/drc_checks/klayout/klayout_gds_drc_check.py",
+      "function": "klayout_gds_drc_check",
+      "args": [
+        "zeroarea",
+        {
+          "path": "{mpw_precheck}/checks/drc_checks/klayout/zeroarea.rb.drc"
+        },
+        {
+          "path": "{input}/vendor.gds"
+        },
+        {
+          "path": "{out}"
+        }
+      ],
+      "cwd": ".",
+      "env": {
+        "PDK_ROOT": "{pdk_root}"
+      },
+      "patch": {},
+      "keep": [
+        {
+          "from": "outputs/reports/zeroarea_check.xml",
+          "to": "vendor.zeroarea.lyrdb",
+          "format": "lyrdb",
+          "raw": false
+        }
+      ],
+      "mkdirs": [
+        "outputs/reports",
+        "logs"
+      ]
+    },
+    {
+      "name": "tt-klayout_zero_area",
+      "kind": "python",
+      "repo": "tt_support_tools",
+      "module": "precheck/precheck.py",
+      "function": "klayout_zero_area",
+      "args": [
+        "{input}/vendor.gds"
+      ],
+      "cwd": "precheck",
+      "env": {
+        "PDK": "sky130A",
+        "PDK_ROOT": "{pdk_root}"
+      },
+      "patch": {
+        "REPORTS_PATH": "{out}"
+      },
+      "keep": [
+        {
+          "from": "drc_zero_area.xml",
+          "to": "vendor.tt_zero_area.lyrdb",
+          "format": "lyrdb",
+          "raw": false
+        }
+      ]
+    }
+  ],
+  "oracle": "oracle.json"
+}

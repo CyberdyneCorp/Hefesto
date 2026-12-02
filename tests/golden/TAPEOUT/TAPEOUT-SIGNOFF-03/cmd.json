@@ -1,0 +1,133 @@
+{
+  "schema": 1,
+  "id": "TAPEOUT-SIGNOFF-03",
+  "capability": "tapeout-signoff-checklist",
+  "requirements": [
+    "Cell-name legality and uniqueness"
+  ],
+  "title": "Cell-name legality and uniqueness",
+  "pdk": {
+    "family": "sky130",
+    "variant": "sky130A",
+    "version": "5740c4a81c42f9fe4af5ef2ee258a99151053d28"
+  },
+  "inputs": {
+    "input/duplicate.gds": {
+      "sha256": "56a3660cfcbb1080e1eddfa4f6dbc0afa3057a7f5b80d3d5a95d65c394d2ce3c",
+      "size": 2048
+    },
+    "input/illegal.gds": {
+      "sha256": "63db8a1af18abaff5d65c9458f3ca35ca570ed4c3a652e900d036928a44ccd10",
+      "size": 2048
+    }
+  },
+  "runs": [
+    {
+      "name": "illegal",
+      "input": "input/illegal.gds",
+      "profile": "generic-sky130",
+      "command": [
+        "signoff",
+        "run",
+        "-profile",
+        "generic-sky130",
+        "-out",
+        "{work}/out/illegal",
+        "{input}/illegal.gds"
+      ],
+      "cli": [
+        "--signoff",
+        "{input}/illegal.gds",
+        "--profile",
+        "generic-sky130",
+        "--out",
+        "{work}/out/illegal"
+      ],
+      "settings": {
+        "signoff.klayout_path": ""
+      }
+    },
+    {
+      "name": "duplicate",
+      "input": "input/duplicate.gds",
+      "profile": "generic-sky130",
+      "command": [
+        "signoff",
+        "run",
+        "-profile",
+        "generic-sky130",
+        "-out",
+        "{work}/out/duplicate",
+        "{input}/duplicate.gds"
+      ],
+      "cli": [
+        "--signoff",
+        "{input}/duplicate.gds",
+        "--profile",
+        "generic-sky130",
+        "--out",
+        "{work}/out/duplicate"
+      ],
+      "settings": {
+        "signoff.klayout_path": ""
+      }
+    }
+  ],
+  "reference": [
+    {
+      "name": "tt-cell_name_check-illegal",
+      "kind": "python",
+      "repo": "tt_support_tools",
+      "module": "precheck/precheck.py",
+      "function": "cell_name_check",
+      "args": [
+        "{input}/illegal.gds"
+      ],
+      "cwd": "precheck",
+      "env": {
+        "PDK": "sky130A",
+        "PDK_ROOT": "{pdk_root}"
+      },
+      "patch": {
+        "REPORTS_PATH": "{out}"
+      },
+      "keep": []
+    },
+    {
+      "name": "tt-cell_name_check-duplicate",
+      "kind": "python",
+      "repo": "tt_support_tools",
+      "module": "precheck/precheck.py",
+      "function": "cell_name_check",
+      "args": [
+        "{input}/duplicate.gds"
+      ],
+      "cwd": "precheck",
+      "env": {
+        "PDK": "sky130A",
+        "PDK_ROOT": "{pdk_root}"
+      },
+      "patch": {
+        "REPORTS_PATH": "{out}"
+      },
+      "keep": []
+    },
+    {
+      "name": "mpw-illegal_cellname-illegal",
+      "kind": "python",
+      "repo": "mpw_precheck",
+      "module": "checks/illegal_cellname_check/illegal_cellname.py",
+      "function": "run_illegal_cellname_check",
+      "args": [
+        "{input}/illegal.gds"
+      ],
+      "cwd": ".",
+      "env": {
+        "PDK_ROOT": "{pdk_root}"
+      },
+      "patch": {},
+      "keep": []
+    }
+  ],
+  "oracle": "oracle.json"
+}

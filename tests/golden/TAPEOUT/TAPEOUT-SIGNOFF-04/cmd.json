@@ -1,0 +1,138 @@
+{
+  "schema": 1,
+  "id": "TAPEOUT-SIGNOFF-04",
+  "capability": "tapeout-signoff-checklist",
+  "requirements": [
+    "Layer-map sanity"
+  ],
+  "title": "Layer-map sanity and forbidden layers",
+  "pdk": {
+    "family": "sky130",
+    "variant": "sky130A",
+    "version": "5740c4a81c42f9fe4af5ef2ee258a99151053d28"
+  },
+  "inputs": {
+    "input/tt_um_layers.gds": {
+      "sha256": "bccb73fc6e9541f2e08800348b7bc1432a783f75be9a59ac8aea8088f337dc21",
+      "size": 2048
+    },
+    "input/ws_metaltop.gds": {
+      "sha256": "a8a54b96ab2005f8d657bdc99e3d767bf900973dffda538dd063d7a0bcbc08c8",
+      "size": 2048
+    }
+  },
+  "runs": [
+    {
+      "name": "tt",
+      "input": "input/tt_um_layers.gds",
+      "profile": "tinytapeout-sky130A",
+      "command": [
+        "signoff",
+        "run",
+        "-profile",
+        "tinytapeout-sky130A",
+        "-out",
+        "{work}/out/tt",
+        "{input}/tt_um_layers.gds"
+      ],
+      "cli": [
+        "--signoff",
+        "{input}/tt_um_layers.gds",
+        "--profile",
+        "tinytapeout-sky130A",
+        "--out",
+        "{work}/out/tt"
+      ],
+      "settings": {
+        "signoff.klayout_path": ""
+      }
+    },
+    {
+      "name": "ws",
+      "input": "input/ws_metaltop.gds",
+      "profile": "waferspace-gf180mcu",
+      "command": [
+        "signoff",
+        "run",
+        "-profile",
+        "waferspace-gf180mcu",
+        "-out",
+        "{work}/out/ws",
+        "{input}/ws_metaltop.gds"
+      ],
+      "cli": [
+        "--signoff",
+        "{input}/ws_metaltop.gds",
+        "--profile",
+        "waferspace-gf180mcu",
+        "--out",
+        "{work}/out/ws"
+      ],
+      "settings": {
+        "signoff.klayout_path": ""
+      },
+      "profile_overrides": {
+        "slot": "1x1"
+      }
+    }
+  ],
+  "reference": [
+    {
+      "name": "tt-layer_check",
+      "kind": "python",
+      "repo": "tt_support_tools",
+      "module": "precheck/precheck.py",
+      "function": "layer_check",
+      "args": [
+        "{input}/tt_um_layers.gds",
+        "sky130A"
+      ],
+      "cwd": "precheck",
+      "env": {
+        "PDK": "sky130A",
+        "PDK_ROOT": "{pdk_root}"
+      },
+      "patch": {
+        "REPORTS_PATH": "{out}"
+      },
+      "keep": []
+    },
+    {
+      "name": "tt-klayout_checks",
+      "kind": "python",
+      "repo": "tt_support_tools",
+      "module": "precheck/precheck.py",
+      "function": "klayout_checks",
+      "args": [
+        "{input}/tt_um_layers.gds",
+        "tt_um_layers",
+        "sky130A"
+      ],
+      "cwd": "precheck",
+      "env": {
+        "PDK": "sky130A",
+        "PDK_ROOT": "{pdk_root}"
+      },
+      "patch": {
+        "REPORTS_PATH": "{out}"
+      },
+      "keep": []
+    },
+    {
+      "name": "ws-check_size",
+      "kind": "python-script",
+      "repo": "gf180mcu_precheck",
+      "script": "scripts/klayout/check_size.py",
+      "argv": [
+        "{input}/ws_metaltop.gds",
+        "--slot",
+        "1x1"
+      ],
+      "cwd": ".",
+      "env": {
+        "PDK_ROOT": "{pdk_root}"
+      }
+    }
+  ],
+  "oracle": "oracle.json"
+}

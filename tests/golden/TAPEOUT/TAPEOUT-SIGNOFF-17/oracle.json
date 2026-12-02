@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "id": "TAPEOUT-SIGNOFF-17",
+  "runs": [
+    {
+      "name": "stop",
+      "items": [
+        {
+          "id": "top-cell",
+          "result": "pass"
+        },
+        {
+          "id": "top-name",
+          "result": "fail"
+        }
+      ],
+      "rest": {
+        "result": "not-run",
+        "messages": [
+          "not run: top-name failed"
+        ]
+      }
+    },
+    {
+      "name": "continue",
+      "items": [
+        {
+          "id": "magic-drc",
+          "result": "fail"
+        },
+        {
+          "id": "density",
+          "result": "fail"
+        }
+      ]
+    }
+  ]
+}
