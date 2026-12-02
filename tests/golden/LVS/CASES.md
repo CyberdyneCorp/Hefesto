@@ -197,3 +197,5 @@ Written from the specs only by `lvs_cases.py` (`r9_cases()`, provenance `hefesto
 | NG-PROP-21 | lvs-property-matching | NG-HIER-08 flat: chain `1k` + `1k` against `1k` in series with `2k` ∥ `1k` (P8-4, R8-3) | both compared values | Series/parallel network reconciliation |
 | NG-PROP-22 | lvs-property-matching | NG-PROP-21 with the parallel pair first (P8-4, R8-3) | both compared values | Series/parallel network reconciliation |
 | NG-PROP-23 | lvs-property-matching | two series chains `1k` + `1k` against `1k` + `3k` (P8-4, R8-3) | both compared values | Series/parallel network reconciliation |
+
+Captures (netgen 1.5.327): `golden-capture.yml` run 46933453545 (NG-PROP-19..23); verified with NG-HIER-08 by run 46935431578. Each agrees with R8-3 (A): against a partner that is a series chain every record is summed (NG-PROP-19, -20: 9000 against 2000; NG-PROP-21, -22, -23: 4000 against 2000). Replay after M9 R9: the `comp.out` of NG-PROP-19..23 and of NG-HIER-08 (left `COMP_DEFERRED`) replays and is compared.

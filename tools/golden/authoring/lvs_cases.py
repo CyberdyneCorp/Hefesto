@@ -1165,9 +1165,6 @@ DEFERRAL_REASON = ("captured from netgen 1.5.327 (m9-lvs-simulation design D19);
                    "status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)")
 TWO_RUNS = ("comp.out is the second lvs run's: after netgen's failed reset the second run reads the netlists "
             "again into files 2 and 3 of the same session, which the lvs command does not do (lvs/cmd session)")
-PDK_UNREPLAYED = ("not replayed yet: no ci.yml leg stages the gf180mcu-netgen or ihp-netgen data set (only "
-                  "golden-capture.yml fetches them) and no local run has it, so the comp outputs were never "
-                  "compared (ci.yml owner: stage the set on one leg)")
 PARTITION = ("the pin table of a pair that is not equivalent pairs the nets of its illegal classes (netgen: "
              "'(no pin, node is a)' | 'b'); lvs/hier pin matching gets only the matched nets until it uses "
              "lvs/cmp's class partition (illegal_net_classes, LVSCORE M9 R6)")
@@ -1176,8 +1173,6 @@ COMP_DEFERRED: dict[str, tuple[tuple[str, ...], str]] = {
     "NG-HIER-04": (("comp.out",), TWO_RUNS),
     "NG-HIER-06": (("comp.out",), TWO_RUNS),
     "NG-PIN-02": (("comp.out",), PARTITION),
-    "NG-PDK-02": (("comp.out", "comp.json"), PDK_UNREPLAYED),
-    "NG-PDK-03": (("comp.out", "comp.json"), PDK_UNREPLAYED),
     "NG-PIN-04": (("comp.out",), "pin matching of a Verilog top against an empty SPICE top: netgen pairs VDD "
                   "with VDD!, lists circuit 2's unmatched A twice and ends with the no-elements verdict; lvs/hier "
                   "pairs VDD with VDD only by name and reports failed pin matching (lvs/hier pins.cpp)"),
