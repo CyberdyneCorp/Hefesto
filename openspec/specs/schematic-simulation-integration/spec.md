@@ -274,6 +274,10 @@ Selecting a schematic net or instance SHALL highlight its layout partner (capabi
 
 As landed in M9 R7 (task 16.3; core view-model form, read-only use of the public `lvs-command` headers): a selected wire or label maps to its net's entry of the schematic side's name map (its level's file and net name), an instance to its device entry; the netlist name maps to its partner in the other circuit of the comparison, and the partner to the layout side's name map entry and its layout point (the way back is the same in reverse). The structured result of `lvs-command` records name pairs only for the pins of each compared pair, so until it records the matching's net and device pairs (open item of M9 R7 for `lvs-command`) only port nets cross-probe from a result; anything without a partner shows `no layout counterpart` or `no schematic counterpart` (`SCHEM-SIM-007`, a warning).
 
+As landed in M9 R9 (task 16.3; no netgen reader, public `lvs-command` headers only): the partners come from the matching the structured result now records for every compared pair (`lvs-command` "Cross-probing": matched nets, devices and pins), so internal nets and devices cross-probe as well as the pins; a pair's pin table is used when the matching names no partner. A device is named in the result as the comparison names it (`<class>:<n>`, for example `nfet:1000`) and in a name map by its netlist name (`M1000`); the two are the same device when the names are equal ignoring case, or when the map name without its first letter equals the text after the result name's last `:`. The cross-probe view is that of the last LVS run whose schematic-side name map was made from the schematic shown at the top of the hierarchy (the active document when none was descended into) and whose other side is a layout: the most recent run first, then each document's last run. From the schematic command (capability `schematic-command`, option `lvs`):
+- `schematic lvs -tolayout <net>` gives the layout places of the partner of net `<net>` of the level shown, and `schematic lvs -tolayout -selection` those of the selected objects in selection order (a wire, label or port: its net; any other instance: its device); each place is `{<use path> <x> <y> <type>}` in internal units, the use path from the layout side's top cell. An object without a partner adds nothing and reports `SCHEM-SIM-007` `no layout counterpart` as a warning; the command still succeeds.
+- `schematic lvs -toschematic net|device <name> [<cell>]` gives the schematic object matched to a layout net or device of `<cell>` (default: the layout side's top cell) as `<file> wire|instance <index>`; when that file is the active document, the object becomes the selection and is highlighted as `schematic hilight selection` highlights it. Without a partner the result is empty and `SCHEM-SIM-007` `no schematic counterpart` is reported as a warning. Descending to the object's level when it is in another file is the desktop's (the shell opens `<file>`).
+
 Compatibility: native
 
 (Hefesto decision: docs/decisions/product.md#P-5)
@@ -293,8 +297,25 @@ Compatibility: native
 - **WHEN** the user selects either and chooses "Show in layout"
 - **THEN** `no layout counterpart` SHALL be shown (`SCHEM-SIM-007`)
 
+#### Scenario: Internal net through the matching
+- **GIVEN** an LVS run in which the layout's internal net `a_1_2#` is matched to the schematic net `mid`
+- **WHEN** the user selects the `mid` wire and chooses "Show in layout"
+- **THEN** the layout place of `a_1_2#` SHALL be highlighted (M9 R9)
+
+#### Scenario: Show in layout from the schematic command
+- **GIVEN** `schematic lvs` compared the active document `fet.sch` with layout `fet` and matched port `d`
+- **WHEN** `schematic lvs -tolayout d` is executed
+- **THEN** it SHALL return one place `{{} <x> <y> <type>}` on the layout net `d`, and `schematic lvs -tolayout nope` SHALL return an empty list and report `no layout counterpart` (`SCHEM-SIM-007`, a warning)
+
+#### Scenario: Layout device back to the schematic command
+- **GIVEN** the same run, with layout device `M1000` (named `nfet:1000` in the result) matched to schematic instance 0 `M1`
+- **WHEN** `schematic lvs -toschematic device M1000` is executed
+- **THEN** it SHALL return `/w/fet.sch instance 0` and instance 0 SHALL be the selection of the active document, highlighted
+
 ### Requirement: Schematic-driven LVS command
 The `lvs` command (capability `lvs-command`) SHALL accept a schematic file wherever it accepts a schematic netlist file: a `.sch` path SHALL be netlisted as in Requirement "Schematic to layout cross-probing", using the PDK's LVS conventions (`lvs_format`, `lvs_ignore`). The generated text SHALL be retrievable (`schematic netlist -lvs -lvsignore`, capability `schematic-command`) for comparison with the netlist xschem produces. The `.sch` side SHALL be netlisted in the session's netlist environment, as `schematic netlist` runs (the Tcl bridge for `tcleval(...)` values, the active PDK root, the Interrupt), so it is the text `schematic netlist -lvs` gives (fix pass of M9 R5).
+
+From the schematic (M9 R9, task 16.3): `schematic lvs [-layout <cell>] [<setup> [<log>]] [-list] [-json] [-blackbox] [-noflatten=<file-or-list>]` (capability `schematic-command`, option `lvs`) SHALL run `lvs -layout <cell> <file> [<setup> [<log>]] [options]` through the command registry, as a script would, where `<file>` is the active document's file and `<cell>` defaults to the cell named like the schematic's top level (the file name without `.sch`). Without `<setup>`, the netgen setup file of the active schematic PDK (capability `schematic-command` option `pdk`; `<PDK>/libs.tech/netgen/<PDK>_setup.tcl` under the PDK roots, as `lvs-command` "Setup file and input resolution" finds it) SHALL be passed when it exists; otherwise `lvs` uses its own default. The options are matched exactly, as `lvs` matches them, and may appear anywhere; an unknown option, `-layout` without its cell or given twice, or more than two positional words raise the usage error (`SCHEM-CMD-002`). The result, the log, `comp.json`, the headless status, the status chip and the result browser are those of the `lvs` call, and an `lvs` failure raises from `schematic lvs` with the `lvs` diagnostic. Because `lvs` reads the file, a document with unsaved changes, or one never saved, SHALL be refused with `SCHEM-CMD-004` `schematic: unsaved changes` before anything runs. The comparison is never made here: there is no netgen reader in the schematic area, and every comparison goes through `lvs-command`.
 
 Compatibility: native
 
@@ -303,6 +324,16 @@ Compatibility: native
 #### Scenario: LVS from schematic file
 - **WHEN** the user runs `lvs -layout inv inv.sch sky130A`
 - **THEN** `inv.sch` SHALL be netlisted in LVS mode in memory and compared with the layout netlist
+
+#### Scenario: LVS from the schematic tab
+- **GIVEN** the saved schematic `fet.sch` is the active document and layout cell `fet` is loaded
+- **WHEN** `schematic lvs setup.tcl comp.out` is executed (the desktop's schematic tab runs the same command)
+- **THEN** it SHALL run `lvs -layout fet <path of fet.sch> setup.tcl comp.out`, the result, `comp.out` and the status SHALL be those of that `lvs` call, and the run's name maps SHALL be kept for cross-probing
+
+#### Scenario: Schematic LVS refuses unsaved changes
+- **GIVEN** the active document has changes that are not saved
+- **WHEN** `schematic lvs` is executed
+- **THEN** it SHALL raise `SCHEM-CMD-004` `schematic: unsaved changes` and SHALL not run `lvs`
 
 ### Requirement: Results interchange with xschem
 Hefesto SHALL export job results as ngspice raw files (capability `simulation-analyses-and-results`) that xschem can load, and SHALL import raw files written by ngspice runs started from xschem, so that graphs and annotations work on results from either tool. Vector names in exported files SHALL follow Requirement "Simulator vector names".

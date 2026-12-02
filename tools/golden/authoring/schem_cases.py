@@ -1475,6 +1475,15 @@ def lvs_spec() -> Spec:
                            {"source": "pdk", "set": S, "path": setup, "to": "sky130A_setup.tcl"}])
     spec.hefesto = ("schematic pdk sky130A\nschematic open input/inv_1.sch\n"
                     "schematic netlist out/inv_1.spice -lvs -lvsignore\nschematic close -discard\n")
+    # M9 R9 (task 16.3): the replay also extracts the cell as extract.tcl does and runs schematic-driven LVS
+    # (`schematic lvs`, which netlists inv_1.sch in memory) with the PDK's setup file into out/lvs.out.
+    spec.replay = ("schematic pdk sky130A\nschematic open input/inv_1.sch\n"
+                   "schematic netlist out/inv_1.spice -lvs -lvsignore\n"
+                   "tech load input/sky130A.tech -noprompt\nload input/sky130_fd_sc_hd__inv_1.mag\n"
+                   "extract path out\nextract do local\nextract all\next2spice lvs\n"
+                   "ext2spice -o out/sky130_fd_sc_hd__inv_1.spice\n"
+                   "schematic lvs -layout sky130_fd_sc_hd__inv_1 input/sky130A_setup.tcl out/lvs.out\n"
+                   "schematic close -discard\n")
     return spec
 
 
@@ -1685,8 +1694,16 @@ REPLAYED_OPEN: dict[str, tuple[str, list[str], str]] = {
                      "re-captured with results loaded (m9 task 3.9): the image's ngspice run with the ihp-ngspice "
                      "models and OSDI psp103 (dc_lv_nmos.raw, ngspice.txt) and the xschem raw_read/raw queries on "
                      "it (stdout.txt); the Hefesto side is m9 tasks 16.1/16.2; dc_lv_nmos.spice stays compared"),
-    "SCHEM-LVS-01": ("M9", ["layout.spice", "lvs.out", "stdout.txt", "stderr.txt"],
-                     LATER["SCHEM-LVS-01"][1] + "; stdout.txt holds netgen's comparison report"),
+    # M9 R9 (task 16.3): the replay extracts the cell and runs `schematic lvs`; layout.spice and inv_1.spice
+    # match. lvs.out differs only in the order of the top pair's final pin table (the LVS engine's, an open
+    # item for LVSCMD); stdout.txt and stderr.txt are the consoles of Magic, xschem and netgen (proposed row
+    # R9-SCHEM-3).
+    "SCHEM-LVS-01": ("M9", ["lvs.out", "stdout.txt", "stderr.txt"],
+                     "schematic-driven LVS replays (layout.spice and inv_1.spice match; m9 task 16.3, M9 R9); "
+                     "lvs.out differs only in the order of the top pair's final 'Subcircuit pins' table (netgen "
+                     "lists circuit 2's port order reversed, Hefesto sorts the names): LVSCMD; stdout.txt and "
+                     "stderr.txt are the consoles of Magic, xschem and netgen (banners, extraction and netgen "
+                     "texts), which hefesto-cli does not print (proposed decision row R9-SCHEM-3)"),
 }
 
 # Why a case not yet replayed still differs; the others keep M8_REASON. Empty since M8 round 10: SCHEM-NL-05

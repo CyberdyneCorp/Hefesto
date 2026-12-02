@@ -530,8 +530,8 @@ reason = "its diagnostics differ in text from xschem's (Hefesto's coded SCHEM-* 
 
 [SCHEM-LVS-01]
 deferred = "M9"
-outputs = ["layout.spice", "lvs.out", "stdout.txt", "stderr.txt"]
-reason = "schematic-driven LVS (lvs.out, the match result and the cross-probe map) needs the lvs-* capabilities, which m8-schematic design D13 places in M9 (Q-SCHEM-39, approved 2026-11-22); the captures are kept; M8 checks inv_1.spice (deferred_outputs); stdout.txt holds netgen's comparison report"
+outputs = ["lvs.out", "stdout.txt", "stderr.txt"]
+reason = "schematic-driven LVS replays (layout.spice and inv_1.spice match; m9 task 16.3, M9 R9); lvs.out differs only in the order of the top pair's final 'Subcircuit pins' table (netgen lists circuit 2's port order reversed, Hefesto sorts the names): LVSCMD; stdout.txt and stderr.txt are the consoles of Magic, xschem and netgen (banners, extraction and netgen texts), which hefesto-cli does not print (proposed decision row R9-SCHEM-3)"
 
 [SCHEM-SIM-04]
 deferred = "M9"
