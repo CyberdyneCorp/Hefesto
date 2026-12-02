@@ -94,6 +94,16 @@ six sg13g2 modules above; `ngspice-manifest.json` lists each with its source's S
 | Magic scmos display-style and colour-map files (`mos.7bit.dstyle`, `mos.7bit.std.cmap`, `mos.7bit.mraster.cmap`, `mos.7bit.mraster_dstyle`) | Magic 8.3.694, commit `fc5daa9e2856b89a0a3056f296ded1fd4474e39e`, `scmos/`, unmodified | UC Berkeley permissive notice (Magic) and, for `mos.7bit.dstyle`, the MOSIS/USC notice kept in the file's header | all packages (`mos.7bit.dstyle` and `mos.7bit.std.cmap` in `assets/display/`, embedded in the core as the bundled 7bit display style set for the PNM plot colours and `plot svg`; `mos.7bit.mraster.cmap` and `mos.7bit.mraster_dstyle` in `assets/plot/`; plot-output "Platform mechanism of plot output", Q-MISC-44, Q-MISC-120) | https://github.com/RTimothyEdwards/magic |
 | Magic PostScript prologue (`magicps.pro`) | Magic 8.3.694, commit `fc5daa9e2856b89a0a3056f296ded1fd4474e39e`, `magic/magicps.pro`, unmodified (SHA-256 in `docs/contributing/plot-assets.md`) | UC Berkeley permissive notice (Magic) | all packages (`assets/plot/`, embedded in the core as the PostScript plot prologue; plot-output "PostScript file layout", Q-MISC-44) | https://github.com/RTimothyEdwards/magic |
 
+## Components in M13
+
+Program data bundled by `tapeout-shuttle-packages` (`openspec/changes/m13-tapeout-shuttle`, task 3.6). Each file is copied unmodified, with the upstream `LICENSE` next to it (`assets/tapeout/shuttle/templates/`). The built-in program profiles (`assets/tapeout/shuttle/profiles/`) also hold facts transcribed from tt-support-tools `tech_data.py` and `tile_sizes.yaml` (`9d13ff3e`), cf-precheck check names (`fd84d3a6`) and gf180mcu-precheck slot sizes (`9b4e7dab`), all Apache-2.0.
+
+| Component | Version / pin | License | Shipped in | Source |
+|---|---|---|---|---|
+| Tiny Tapeout pin-template DEFs (tt-support-tools `tech/<pdk>/def`, 70 files, in `assets/tapeout/shuttle/templates/tinytapeout/`) | commit `9d13ff3e3e6202090740110438c6a10c1d62ca0f` | Apache-2.0 | all packages (bundled data) | https://github.com/TinyTapeout/tt-support-tools |
+| IHP Open-Silicon-MPW `ip-categories.json` and `TRL-templates/TRL-{Analog,Digital-Hard-IP,Mixed-Signal-IP,RF}.md` (in `assets/tapeout/shuttle/templates/ihp-openmpw/`) | commit `18b9e30fcc6d4cbb229099201ebb0ef562e82e42` | Apache-2.0 | all packages (bundled data) | https://github.com/IHP-GmbH/Open-Silicon-MPW |
+| ttsky-verilog-template `info.yaml` (test inputs `tests/data/tapeout/shuttle/meta/ttsky-verilog-template/info.yaml` and `tests/golden/TAPEOUT/cases/TAPEOUT-SHUTTLE-04/input/template-info.yaml`) | commit `a42e6662fab316e93b4e26399e21d41664a460b7` | Apache-2.0 | **not shipped** (test data) | https://github.com/TinyTapeout/ttsky-verilog-template |
+
 ## libcurl
 
 The Linux CLI and desktop download PDK catalogs and assets over HTTPS with libcurl
