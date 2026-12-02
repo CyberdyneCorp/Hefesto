@@ -14,8 +14,8 @@ report" (windows in row-major order, y then x; fixed key order). Both sides must
     For KLayout-referenced cases (TAPEOUT-FILL-DEN-06, -07, -10, TAPEOUT-FILL-07, -10): the expected side is
     a *projection* written from the deck's report (tools/golden/authoring/tapeout_fill_klayout.py), holding
     only what the deck states. Every key of an expected object must be in the actual object and match;
-    other actual keys and the key order are not compared; the expected key ``reference`` (the deck and tool
-    the projection came from) is not compared. Numbers match within ``abs``. Arrays of objects carrying
+    other actual keys and the key order are not compared; the expected keys ``reference`` (the deck and tool
+    the projection came from) and ``deck`` (a rule's deck-side notes) are not compared. Numbers match within ``abs``. Arrays of objects carrying
     ``id`` are matched by ``id`` and arrays of objects carrying ``origin`` by ``origin`` (each expected
     element must have its partner; actual may have more); other arrays element by element, same length.
     An expected rule's ``failing_windows`` (the windows a deck reports, which are only the violating ones)
@@ -23,7 +23,8 @@ report" (windows in row-major order, y then x; fixed key order). Both sides must
     ``value`` within ``abs``.
 
 The fields this relies on in ``hefesto.density/1`` are ``schema``, ``rules`` (objects with ``id``),
-a rule's ``value``, ``unmerged`` and ``pass`` (global rules) and ``windows`` (objects with ``origin``
+a rule's ``pass``, ``value``, ``unmerged`` and ``unmerged_pass`` (global rules; Q-TAPEOUT-10), ``scope``,
+``min`` and ``max`` (the rule set of TAPEOUT-FILL-DEN-10) and ``windows`` (objects with ``origin``
 ``[x, y]`` in µm, ``value`` and ``pass``). The difference names the JSON path of the first mismatch,
 e.g. ``$.rules[id=AFil.g2].windows[origin=0,400].value``.
 """
@@ -34,7 +35,7 @@ import math
 
 NAME = "density-json"
 SCHEMA = "hefesto.density/1"
-UNCOMPARED = frozenset({"reference"})
+UNCOMPARED = frozenset({"reference", "deck"})
 
 
 def canonicalize(data: bytes) -> bytes:
