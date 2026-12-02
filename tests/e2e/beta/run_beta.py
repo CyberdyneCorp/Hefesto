@@ -455,8 +455,10 @@ def lvs_sch_script(cell: str, schematic: str, variant: str, probe: bool) -> str:
              f"set r [catch {{lvs -layout {cell} {schematic} {variant} comp.out -json}} msg]",
              'puts "BETA lvs $r"']
     if probe:
-        lines += ['if {[catch {lvs probe net 1 Y} p]} {puts "BETA probe-error $p"} else {puts "BETA probe $p"}',
-                  "box 0 0 1um 1um", 'puts "BETA scale [lindex [box values] 2]"']
+        for circuit in (1, 2):
+            lines.append(f'if {{[catch {{lvs probe net {circuit} Y}} p]}} {{puts "BETA probe{circuit}-error $p"}} '
+                         f'else {{puts "BETA probe{circuit} $p"}}')
+        lines += ["box 0 0 1um 1um", 'puts "BETA scale [lindex [box values] 2]"']
     return "\n".join(lines + ["quit -noprompt"]) + "\n"
 
 
@@ -531,18 +533,58 @@ def ihp_cross_check(cli: str, work: Path, root: Path, variant: str) -> None:
     print(f"NOTE: IHP cross-check sg13g2_inv_1.sch: {'match' if 'Circuits match uniquely.' in text else 'differs'}")
 
 
-def probe_points(output: str) -> tuple[list[tuple[float, float]], str]:
-    """The (x, y) points of `lvs probe net 1 Y`, in microns, and the probe's error text."""
-    error = re.search(r"^BETA probe-error (.*)$", output, re.MULTILINE)
+# `lvs probe` places (lvs/cmd): {layout <cell> {<use path>} <x> <y> <type>} and
+# {schematic <file> <kind> <index>}; layout points in the units of `box values`.
+LAYOUT_PLACE = re.compile(r"\{layout (?:\{[^}]*\}|\S+) (?:\{[^}]*\}|\S+) (-?\d+) (-?\d+)")
+SCHEMATIC_PLACE = re.compile(r"\{schematic (\{[^}]*\}|\S+) (\S+) (\d+)\}")
+
+
+def probe_text(output: str, circuit: int) -> tuple[str, str]:
+    """The result of `lvs probe net <circuit> Y` and its error text."""
+    error = re.search(rf"^BETA probe{circuit}-error (.*)$", output, re.MULTILINE)
     if error:
-        return [], error.group(1)
-    found = re.search(r"^BETA probe (.*)$", output, re.MULTILINE)
+        return "", error.group(1)
+    found = re.search(rf"^BETA probe{circuit} (.*)$", output, re.MULTILINE)
+    return (found.group(1), "") if found else ("", "no probe output")
+
+
+def probe_points(output: str) -> tuple[list[tuple[float, float]], str]:
+    """The layout points of `lvs probe net 1 Y`, in microns, and the probe's error text."""
+    text, error = probe_text(output, 1)
     scale = re.search(r"^BETA scale (\S+)", output, re.MULTILINE)
-    if not found or not scale or float(scale.group(1)) <= 0:
-        return [], "no probe output"
+    if error or not scale or float(scale.group(1)) <= 0:
+        return [], error or "no scale"
     unit = float(scale.group(1))
-    pairs = re.findall(r"(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)\s*\}?\s*(?:\}|$)", found.group(1))
-    return [(float(x) / unit, float(y) / unit) for x, y in pairs], ""
+    return [(float(x) / unit, float(y) / unit) for x, y in LAYOUT_PLACE.findall(text)], ""
+
+
+def schematic_object(sch: Path, kind: str, index: int) -> str:
+    """The `index`-th record of `kind` (instance: `C`, wire: `N`) of an xschem file, or ''."""
+    tag = {"instance": "C", "wire": "N"}.get(kind)
+    records = [line for line in sch.read_text(encoding="utf-8", errors="replace").splitlines()
+               if tag and line.startswith(tag + " ")]
+    return records[index] if 0 <= index < len(records) else ""
+
+
+def check_schematic_probe(work: Path, output: str) -> list[str]:
+    """`lvs probe net 2 Y` names an object of beta_inv.sch on net Y: a wire or a label of Y."""
+    text, error = probe_text(output, 2)
+    if error:
+        return [f"lvs probe net 2 Y: {error}"]
+    places = SCHEMATIC_PLACE.findall(text)
+    if not places:
+        # Open item of M9 R9: the LVSCMD interface on this branch gives no schematic place for a net of
+        # an in-memory netlisted .sch; checked as soon as it does.
+        print("NOTE: lvs probe net 2 Y gives no schematic place in this build; schematic cross-probe not checked")
+        return []
+    problems = []
+    for file, kind, index in places:
+        record = schematic_object(work / "beta_inv.sch", kind, int(index))
+        if not file.strip("{}").endswith("beta_inv.sch") or not record:
+            problems.append(f"schematic place {file} {kind} {index} is not an object of beta_inv.sch")
+        elif kind == "instance" and not re.search(r"\blab=Y\b", record):
+            problems.append(f"schematic place {kind} {index} is not a label of Y: {record}")
+    return problems
 
 
 def on_boxes(point: tuple[float, float], boxes: list[tuple[float, float, float, float]]) -> bool:
@@ -561,8 +603,9 @@ def check_broken(work: Path) -> list[str]:
     return problems
 
 
-def check_probe(pdk: str, output: str) -> list[str]:
-    """Every layout point of `lvs probe net 1 Y` lies on Y's drawn geometry."""
+def check_probe(pdk: str, work: Path, output: str) -> list[str]:
+    """Every layout point of `lvs probe net 1 Y` lies on Y's drawn geometry, and `lvs probe net 2 Y`
+    names a schematic object of Y."""
     problems: list[str] = []
     points, error = probe_points(output)
     if PROBE_MISSING.search(output):
@@ -576,6 +619,7 @@ def check_probe(pdk: str, output: str) -> list[str]:
     else:
         problems += [f"probe point {p} of Y is off Y's drawn geometry" for p in points
                      if not on_boxes(p, BROKEN_Y_BOXES[pdk])]
+        problems += check_schematic_probe(work, output)
     return problems
 
 
@@ -590,7 +634,7 @@ def lvs_broken_step(cli: str, source: Path, pdk: str, work: Path) -> int:
     # The cross-probe runs in a second session: before `lvs probe` exists, `lvs probe ...` is read as
     # an lvs run of a file `probe`, which would replace the exit status checked above.
     _, output = run_lvs_sch(cli, work, root, variant, "beta_inv_broken", "beta_inv.sch", probe=True)
-    problems += check_probe(pdk, output)
+    problems += check_probe(pdk, work, output)
     return report(problems, 0)
 
 
