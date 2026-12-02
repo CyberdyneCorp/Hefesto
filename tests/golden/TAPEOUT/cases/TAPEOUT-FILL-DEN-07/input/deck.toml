@@ -1,0 +1,13 @@
+# The KLayout deck run of this case (input/klayout_density.py, a copy of
+# tools/golden/authoring/tapeout_fill_klayout.py).
+schema = 1
+deck = "ihp"
+mode = "projection"
+
+[[layouts]]
+gds = "input/chip1000.gds"
+top = "chip1000"
+
+[[layouts]]
+gds = "input/chip1700.gds"
+top = "chip1700"

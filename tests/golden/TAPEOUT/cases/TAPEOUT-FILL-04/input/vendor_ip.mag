@@ -1,0 +1,14 @@
+magic
+tech sky130A
+timestamp 100
+magscale 1 2
+<< locali >>
+rect 800 800 3200 1200
+<< metal1 >>
+rect 0 0 4000 4000
+<< properties >>
+string GDS_FILE vendor_ip.gds
+string GDS_START 64
+string GDS_END 366
+string FIXED_BBOX 0 0 4000 4000
+<< end >>
