@@ -1,0 +1,9 @@
+* a
+.subckt sub p n
+.ends
+.subckt sub2 p n
+.ends
+.subckt top a b
+X1 a b sub p=x"1 + 2"
+X2 b a sub2 q=y'1 + 2'
+.ends

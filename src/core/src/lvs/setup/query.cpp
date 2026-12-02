@@ -5,7 +5,10 @@
 // output commands available to setup files"): `format`, `cells`, `ports`
 // and the diagnostic commands, whose text is informative. Q-LVS-16 (fix,
 // both netgen-compat modes): a width of zero or less is rejected and the
-// widths are left unchanged.
+// widths are left unchanged. R4-3 (A), approved 2026-12-01, both modes:
+// `cells` without `list` prints netgen's header and `Cell:` lines in the
+// Q-LVS-2 order. R4-2 (B): `readnet` and `readlib` read (read.cpp);
+// `writenet` is refused.
 //
 // Owner: LVSSETUP.
 
@@ -23,12 +26,22 @@ constexpr std::array<std::string_view, 12> kDiagnostic{"nodes",   "elements", "i
                                                        "describe", "leaves",   "log",       "readnet",
                                                        "readlib",  "writenet", "canonical", "help"};
 
+/// Whether `out` already covers the database file of `netlist` (a read into
+/// an existing number adds a second entry for it).
+bool covered(const std::vector<const Netlist*>& out, const Netlist& netlist) {
+  return std::any_of(out.begin(), out.end(), [&netlist](const Netlist* n) {
+    return n->circuit == netlist.circuit && n->local == netlist.local;
+  });
+}
+
 /// The netlists a `cells` query covers: those of `reference`, or all.
 diag::Outcome<std::vector<const Netlist*>> netlists_of(Runtime& runtime, const std::string* reference) {
   std::vector<const Netlist*> out;
   if (reference == nullptr) {
     for (const auto& netlist : runtime.netlists()) {
-      out.push_back(&netlist);
+      if (!covered(out, netlist)) {
+        out.push_back(&netlist);
+      }
     }
     return out;
   }
@@ -38,7 +51,7 @@ diag::Outcome<std::vector<const Netlist*>> netlists_of(Runtime& runtime, const s
   }
   for (const auto& target : cells.value().targets) {
     const Netlist* netlist = runtime.netlist_of(*target.circuit, target.cell);
-    if (netlist != nullptr && std::find(out.begin(), out.end(), netlist) == out.end()) {
+    if (netlist != nullptr && !covered(out, *netlist)) {
       out.push_back(netlist);
     }
   }
@@ -52,21 +65,95 @@ struct CellsQuery {
   const std::string* reference = nullptr;
 };
 
-std::vector<std::string> cell_names(const Netlist& netlist, const CellsQuery& query) {
-  std::vector<std::string> names;
+/// One cell of a `cells` query.
+struct CellEntry {
+  std::string name;
+  std::uint64_t instanced = 0;
+  bool primitive = false;
+  bool top = false;
+};
+
+/// The instances of each cell of `db` in the cells of file `file`.
+std::vector<std::uint64_t> instance_counts(const NetlistDb& db, FileNumber file) {
+  std::vector<std::uint64_t> counts(db.cells.size(), 0);
+  for (const Cell& cell : db.cells) {
+    if (cell.file != file) {
+      continue;
+    }
+    for (const auto& instance : cell.instances) {
+      ++counts.at(instance.cell);
+    }
+  }
+  return counts;
+}
+
+/// The cells of `netlist` in the order of Q-LVS-2 (R4-3): the cell named
+/// after the file first, then the others in the order they were read (the
+/// SPICE reader makes the file's cell last). With netgen-compat ON the
+/// calls made before a placeholder was defined are not counted (R8-5).
+std::vector<CellEntry> netlist_cells(const Netlist& netlist, bool netgen_compat) {
   const auto& db = netlist.circuit->db;
+  const auto counts = instance_counts(db, netlist.local);
+  std::vector<CellEntry> entries;
   for (CellId id = 0; id < db.cells.size(); ++id) {
     const Cell& cell = db.cells[id];
     if (cell.file != netlist.local) {
       continue;
     }
-    const bool is_top = cell.flags.top || id == netlist.top;
-    if ((query.top && !is_top) || (!query.all && is_primitive(cell.device_class))) {
-      continue;
-    }
-    names.push_back(cell.name);
+    const std::uint64_t before = netgen_compat ? std::min(cell.calls_before_definition, counts[id]) : 0;
+    entries.push_back(CellEntry{cell.name, counts[id] - before, is_primitive(cell.device_class),
+                                cell.flags.top || id == netlist.top});
   }
-  return names;
+  std::stable_partition(entries.begin(), entries.end(),
+                        [&netlist](const CellEntry& entry) { return entry.name == netlist.name; });
+  return entries;
+}
+
+bool selected(const CellEntry& entry, const CellsQuery& query) noexcept {
+  return (!query.top || entry.top) && (query.all || !entry.primitive);
+}
+
+/// R4-3 (A), approved 2026-12-01, both modes: netgen's header. netgen
+/// counts the bins of its hash table that hold a cell; Hefesto keeps no
+/// such table and takes one cell per bin, `min(n, 1000)` bins (row
+/// R8-2; NG-READ-03 and NG-READ-07 have no collision).
+std::string hash_header(std::size_t total) {
+  constexpr std::size_t kBins = 1000;
+  const std::size_t used = std::min(total, kBins);
+  // n/u with two decimals, rounded half up, independent of the C locale.
+  const std::size_t hundredths = used == 0 ? 0 : (total * 200 + used) / (2 * used);
+  const std::string cents = std::to_string(100 + hundredths % 100).substr(1);
+  return "Hash table: " + std::to_string(used) + " of " + std::to_string(kBins) + " bins used; " +
+         std::to_string(total) + " cells total (" + std::to_string(hundredths / 100) + "." + cents + " per bin)";
+}
+
+/// The words of `cells`; false when there are two cell references.
+bool parse_cells_query(const Words& words, CellsQuery& query) {
+  for (const auto& word : words) {
+    if (word == "list") {
+      query.list = true;
+    } else if (word == "-all") {
+      query.all = true;
+    } else if (word == "-top") {
+      query.top = true;
+    } else if (query.reference == nullptr) {
+      query.reference = &word;
+    } else {
+      return false;
+    }
+  }
+  return true;
+}
+
+/// R4-3: the header counts every cell, primitives included; the lines name
+/// the cells the options select.
+void print_cells(Runtime& runtime, const std::vector<CellEntry>& entries, const CellsQuery& query) {
+  runtime.print(hash_header(entries.size()));
+  for (const auto& entry : entries) {
+    if (selected(entry, query)) {
+      runtime.print("Cell: " + entry.name + " (instanced " + std::to_string(entry.instanced) + " times)");
+    }
+  }
 }
 
 diag::Outcome<Target> one_cell(Runtime& runtime, const Words& words, std::string_view usage) {
@@ -167,33 +254,29 @@ cmd::CommandResult format_command(Runtime& runtime, const Words& words) {
 
 cmd::CommandResult cells_command(Runtime& runtime, const Words& words) {
   CellsQuery query;
-  for (const auto& word : words) {
-    if (word == "list") {
-      query.list = true;
-    } else if (word == "-all") {
-      query.all = true;
-    } else if (word == "-top") {
-      query.top = true;
-    } else if (query.reference == nullptr) {
-      query.reference = &word;
-    } else {
-      return wrong_args("cells [list] [-all] [-top] [<valid_cellname>]");
-    }
+  if (!parse_cells_query(words, query)) {
+    return wrong_args("cells [list] [-all] [-top] [<valid_cellname>]");
   }
   auto netlists = netlists_of(runtime, query.reference);
   if (!netlists) {
     return command_error(netlists.error().text);
   }
-  std::vector<std::string> names;
+  std::vector<CellEntry> entries;
   for (const Netlist* netlist : netlists.value()) {
-    auto more = cell_names(*netlist, query);
-    names.insert(names.end(), more.begin(), more.end());
+    auto more = netlist_cells(*netlist, runtime.context().netgen_compat);
+    entries.insert(entries.end(), more.begin(), more.end());
   }
   if (query.list) {
-    cmd::Value::List out(names.begin(), names.end());
+    cmd::Value::List out;
+    for (const auto& entry : entries) {
+      if (selected(entry, query)) {
+        out.emplace_back(entry.name);
+      }
+    }
     return cmd::CommandResult::success(std::move(out));
   }
-  return print_lines(runtime, names);
+  print_cells(runtime, entries, query);
+  return cmd::CommandResult::success();
 }
 
 cmd::CommandResult ports_command(Runtime& runtime, const Words& words) {
@@ -217,8 +300,12 @@ cmd::CommandResult diagnostic_command(Runtime& runtime, std::string_view name, c
   if (name == "help") {
     return print_lines(runtime, std::vector<std::string>(kDiagnostic.begin(), kDiagnostic.end()));
   }
-  if (name == "readnet" || name == "readlib" || name == "writenet") {
-    return command_error(std::string{name} + ": not available while a setup file is evaluated");
+  if (name == "readnet" || name == "readlib") {
+    return read_command(runtime, name == "readlib", words);
+  }
+  if (name == "writenet") {
+    // R4-2 (B), approved 2026-12-01: a decision deviation, both modes.
+    return command_error("writenet: not available while a setup file is evaluated");
   }
   auto target = one_cell(runtime, words, std::string{name} + " <valid_cellname>");
   if (!target) {

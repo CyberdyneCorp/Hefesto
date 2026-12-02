@@ -1,0 +1,5 @@
+.subckt cdev p n
+.ends
+.subckt top a b
+X1 a b cdev v=6
+.ends

@@ -93,6 +93,8 @@ A missing file SHALL fail with `ReadNetlist: unable to find file '<f>'`.
 **Re-reads and file numbers.** If a cell with the file's name already exists, the file SHALL NOT be read again. Its existing file number SHALL be returned. If a different explicit file number was given, the read SHALL fail with `File is already loaded as a different file number.` A negative explicit file number SHALL be rejected. An explicit file number SHALL make the new cells belong to that netlist.
 
 On success the command SHALL return the file number.
+
+**File number after first-character detection (R6-14).** Without an explicit file number a read SHALL take the next free file number, with one exception under `netgen-compat` ON: a read whose format was chosen by the file's first character (step 3) SHALL leave the next free number unused and take the one after it (NG-READ-01: after files 0 to 3, a file starting with `*` is read as file 5, and then a file starting with `|` as file 7). With `netgen-compat` OFF such a read SHALL take the next free number like any other. A read whose detection fails (`don't know type of file`) or whose file is missing SHALL return -1 and SHALL take no file number, in both modes (no capture shows the number after a failed read; R8-1).
 Compatibility: exact
 (netgen ref: base/netfile.c:910-1002, base/netfile.h:4-22, tcltk/tclnetgen.c:709-847)
 
@@ -109,6 +111,11 @@ Compatibility: exact
 - **GIVEN** `a.spice` was read as file 0
 - **WHEN** `readnet a.spice` is issued again
 - **THEN** the result SHALL be 0 and nothing SHALL be re-parsed
+
+#### Scenario: First-character detection skips a file number
+- **GIVEN** files 0 to 3 are loaded, and `star` (first character `*`) and `bar` (first character `|`) have no known suffix and no suffixed sibling
+- **WHEN** `readnet star` and then `readnet bar` are issued
+- **THEN** with `netgen-compat` ON the results SHALL be 5 and 7 (NG-READ-01), and with `netgen-compat` OFF 4 and 5 (R6-14)
 
 ### Requirement: Name matching and case sensitivity
 Reading SPICE SHALL make name matching case-insensitive. The only exception: if a case-sensitive format was read earlier in the session, SPICE matching SHALL stay case-sensitive and SHALL print `Warning:  A case-sensitive file has been read and so the SPICE netlist must be treated case-sensitive to match.` The `.sim`, `.ext` and Verilog readers SHALL set case-sensitive matching.
@@ -138,7 +145,7 @@ Compatibility: exact
 #### Scenario: Bytes above 0x7F are compared as bytes
 - **GIVEN** both netlists are SPICE, circuit 1's `top` has the port `nét1` and circuit 2's `top` the port `NÉT1` (UTF-8)
 - **WHEN** the two names are compared
-- **THEN** they SHALL NOT be equal, because the fold table maps only `a`–`z` and the brackets (Q-LVS-3); netgen 1.5.327 paired them as equal in NG-NAME-03 through reads outside its fold tables (R6-2)
+- **THEN** they SHALL NOT be equal, in both `netgen-compat` modes, because the fold table maps only `a`–`z` and the brackets (Q-LVS-3); netgen 1.5.327 paired them as equal in NG-NAME-03 through reads outside its fold tables, so NG-NAME-03's pin table (`NÉT1 **Mismatch**`, `Cell pin lists for top and top altered to match.`) and final result (`Top level cell failed pin matching.`) are a decision deviation under Q-LVS-3 (R6-2)
 
 #### Scenario: Mixed sensitivity
 - **GIVEN** circuit 1 is Verilog and circuit 2 is SPICE
@@ -165,7 +172,7 @@ The SPICE reader SHALL apply these lexical rules.
 
 **Unknown cards.** An unrecognized card SHALL be skipped with `Ignoring line starting with token: <tok>`. After 100 such warnings, this message SHALL be printed once and no more SHALL follow: `Too many warnings. . . will not report any more.` Warnings, this cap and the final summary below SHALL be counted per file: a file read through `.INCLUDE` has its own count, its own cap of 100 and its own summary, and its warnings do not count toward the including file's.
 
-**Binary input.** If a token has non-ASCII bytes and its length is less than 4 × their count, reading SHALL stop with `Input file "<f>" appears to be binary. . . bailing out`. Whether the check applies to every token or only to the first token of a card that no rule of this capability recognises is not yet specified: NG-NAME-03 reads the port and net `nét1` (5 bytes, 2 of them non-ASCII) without stopping (R6-1).
+**Binary input.** The check SHALL apply only to the first token of a card that no rule of this capability recognises (an unknown card), in both `netgen-compat` modes (R6-1): if that token has bytes above 0x7F and its length in bytes is less than 4 × their count, reading SHALL stop with `Input file "<f>" appears to be binary. . . bailing out`, the read SHALL end there, and no `Ignoring line starting with token` warning SHALL be printed for that card. Otherwise the card is an unknown card as above. Names, values, the other tokens of an unknown card and the tokens of recognised cards SHALL NOT be checked, and in a library read (`readlib`), where cards outside definitions are skipped, no token SHALL be checked. Each byte above 0x7F SHALL count, also inside a well-formed UTF-8 sequence (the round-6 proposal R6-11 to skip UTF-8 sequences is withdrawn).
 
 **Other cards.** `.END` SHALL be accepted silently. At the end of the file, a final summary SHALL be printed when there were warnings: `File <f> read with <n> warning[s].`
 Compatibility: exact
@@ -199,6 +206,21 @@ Compatibility: exact
 - **GIVEN** `top.spice` with 2 unknown cards and `.include "sub.spice"`, and `sub.spice` with 101 unknown cards
 - **WHEN** `top.spice` is read
 - **THEN** `sub.spice` SHALL report 100 warnings, `Too many warnings. . . will not report any more.` and `File sub.spice read with 101 warnings.`, and `top.spice` SHALL report its 2 warnings and `File top.spice read with 2 warnings.`
+
+#### Scenario: Non-ASCII net names are not checked
+- **GIVEN** the lines `.subckt top nét1` and `R1 nét1 b 1k` (`nét1` is 5 bytes, 2 of them above 0x7F)
+- **WHEN** the file is read, with `netgen-compat` ON or OFF
+- **THEN** the read SHALL NOT stop, and `top` SHALL have the port `nét1` (NG-NAME-03; R6-1)
+
+#### Scenario: Unknown card of mostly non-ASCII bytes
+- **GIVEN** `input/card.spice` with `.subckt top a b`, `R1 a b 1k`, then a line whose first token `ééx` (5 bytes, 4 of them above 0x7F) no reader rule recognises, then `R2 a b 2k` and `.ends`
+- **WHEN** `readnet spice input/card.spice` is evaluated, with `netgen-compat` ON or OFF
+- **THEN** stderr SHALL show `Input file "input/card.spice" appears to be binary. . . bailing out` and no `Ignoring line starting with token` warning, the command SHALL return the file number 0, and `top` SHALL hold `R1` and not `R2` (NG-NAME-04; R6-1)
+
+#### Scenario: Non-ASCII net name in a later file
+- **GIVEN** a second file whose `top` uses the net `ééx` on two resistor cards
+- **WHEN** it is read after `input/card.spice`, with `netgen-compat` ON or OFF
+- **THEN** it SHALL be read in full as file 1, and `top` SHALL hold the node `ééx` (NG-NAME-04; R6-1)
 
 ### Requirement: SPICE subcircuit definitions
 The reader SHALL handle subcircuit definitions as follows.
@@ -259,7 +281,7 @@ Each element card SHALL create an instance whose instance name is `<model>:<name
 **Value tokens.** On `C`, `R`, `L`, `V` and `I` cards, a token that parses as a number or an expression (see Requirement "SI value parsing") SHALL be stored as property `value`.
 
 **Models.**
-- A non-`=` token after the value SHALL be the model name. A CDL token `$[name]` SHALL also set the model. Which model name such a token gives is not yet specified: on an `R` card netgen 1.5.327 takes the whole token, brackets included, and creates the class `$[rpoly]` (NG-READ-06; R6-6).
+- A non-`=` token after the value SHALL be the model name. A CDL token `$[name]` SHALL also set the model (R6-6): with `netgen-compat` ON the whole token, brackets included, SHALL be the model name, so `R5 a b $[rpoly] 1k` creates the class `$[rpoly]` (NG-READ-06); with `netgen-compat` OFF the token SHALL carry its CDL meaning, model `name` (`rpoly`).
 - A `C` card with no model SHALL use the built-in primitive capacitor `c`, and an `R` card with no model the built-in primitive resistor `r` (ports end_a end_b for `r`, top bottom for `c`). Each SHALL have exactly one property of interest, `value` (double, tolerance 0.01), and no `M`: `property {r 0}` and `property {c 0}` return `{value double 0.01}` (NG-READ-06, NG-SET-05; R3-10 g).
 - An `L` card with no model SHALL use the model cell `l`, and a `T` card with no model the model cell `t` (the card letter in lower case), with the ports, class and properties of the table.
 - `V`, `I` and `E` cards SHALL always use the model cells `vsrc`, `isrc` and `vcvs`, with the ports, class and properties of the table. A model token on these cards SHALL be ignored (R3-7 i).
@@ -313,6 +335,10 @@ Compatibility: exact
 - **WHEN** `M1 Y A VSS VSS nmos W=1u L=0.15u` is the first use of `nmos` in file 1 and `property {1 nmos}` is evaluated
 - **THEN** the result SHALL be `{W double 0.01} {L double 0.01} {M integer 0}` (NG-SET-03)
 
+#### Scenario: CDL model token per mode
+- **WHEN** `R5 a b $[rpoly] 1k` is read into file 0 and `cells list -all` and `property {rpoly 0}` are evaluated
+- **THEN** with `netgen-compat` ON the cell list SHALL hold `$[rpoly]` and `property {rpoly 0}` SHALL fail with `No such cell or bad file number!` (NG-READ-06); with `netgen-compat` OFF the cell list SHALL hold `rpoly` and the instance SHALL be of class `rpoly` (R6-6)
+
 ### Requirement: SPICE subcircuit calls and placeholders
 An `X` card SHALL be read as `X<name> n1 … nk cell [key=value …]`. The parsing rules are:
 - A token `/`, or a leading `/` on the cell token, SHALL be ignored (CDL syntax).
@@ -324,7 +350,7 @@ An `X` card SHALL be read as `X<name> n1 … nk cell [key=value …]`. The parsi
 **Instance name.** The instance name SHALL be `<cell>:<name>`, unless `<name>` already starts with `<cell>`, in which case it SHALL be `/<name>`.
 
 **Rejected calls.**
-- If the cell is the one being defined, the reader SHALL print `Fatal: Class "<c>" is instanced inside of itself!` and stop reading the file.
+- If the cell is the one being defined, the reader SHALL print `Fatal: Class "<c>" is instanced inside of itself!` and stop reading the file. With `netgen-compat` ON what was read SHALL be kept and the read SHALL succeed, with no `Missing .ENDS` or summary line (NG-READ-07); with OFF the read SHALL fail and leave the database as it was (R8-6).
 - If the cell is in the ignore list with type class, the call SHALL be dropped with `Class '<c>' instanced in input but is being ignored.`
 - If the cell is in the ignore list with type shorted and all its connections are the same net (case-insensitive), the call SHALL be dropped with `Instance of '<c>' is shorted, ignoring.`
 
@@ -519,7 +545,8 @@ The readers SHALL enforce these limits in both `netgen-compat` modes:
 - include depth 64, counting the top file (`LVS-READ-019`);
 - one logical line, after continuation lines are joined, 16 MiB;
 - one name 4 KiB;
-- 50 million devices in the netlist database, counted over every file read into it (`LVS-NET-001`).
+- 50 million devices in the netlist database, counted over every file read into it (`LVS-NET-001`);
+- 65,536 structural Verilog generate-loop iterations per read (`LVS-READ-028`; R8-14, standing rule of 2026-11-25; it was 16,777,216, which let a 354-byte loop that elaborates two instances per iteration run for minutes).
 
 Two guards follow from these limits and are not separate settings: one read SHALL stop with `LVS-READ-025` when it would perform more than 65,536 `.INCLUDE` reads, or when the files it includes hold more than 64 times the logical-line limit in bytes (1 GiB with the default limit), counting a file again each time it is included (Q-LVS-36, addition of 2026-11-26).
 
@@ -553,6 +580,11 @@ Compatibility: native
 - **GIVEN** the device limit is lowered to 1,000, and `a.spice` and `b.spice` hold 600 devices each
 - **WHEN** `a.spice` and then `b.spice` are read into the same netlist database
 - **THEN** the read of `a.spice` SHALL succeed, and the read of `b.spice` SHALL stop with `LVS-NET-001`
+
+#### Scenario: Generate-loop iterations per read
+- **GIVEN** the default limits (R8-14)
+- **WHEN** a module holding `for (genvar i = 0; i < 65537; i = i + 1) cell u (.a(x));` is read
+- **THEN** the read SHALL stop with `LVS-READ-028` naming the limit of 65536 generate-loop iterations per read, in both `netgen-compat` modes
 
 #### Scenario: Generate-loop tokens are charged only beyond what an iteration elaborates
 - **GIVEN** the default limits (M9 R6, R6-9: among the structural Verilog limits that stop a read with `LVS-READ-028`, 1,048,576 generate-loop tokens per read, where an iteration is charged the tokens of its condition, step and body less 64 for each bit or instance it elaborates)

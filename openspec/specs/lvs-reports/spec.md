@@ -121,9 +121,9 @@ Any lines produced by flattening and pre-matching SHALL precede this section.
 - the zero-valued removal lines of capability `lvs-device-reduction` (Requirement "Zero-valued device removal"), after the disconnected-node lines;
 - the merge lines `Class <c> (<f>):  Merged <n> parallel devices.` and `Class <c> (<f>):  Merged <n> series devices.`, in the order the reduction passes ran.
 
-No committed capture shows disconnected-node lines and merge lines in one attempt, so their order relative to each other is not yet specified. `Flattening unmatched subcell …` lines (capability `lvs-hierarchy`, Requirement "Preparing a cell pair") SHALL come before the empty line. When pre-matching makes another compare attempt, `Making another compare attempt.` SHALL be followed by a new empty line, and the lines above SHALL repeat for the new attempt (NG-ALG-02, NG-HIER-07, NG-HIER-08, NG-PIN-03).
+The disconnected-node lines SHALL come before the merge lines (NG-HIER-16: `Cell sub (1) disconnected node: a`, `Cell sub (1) disconnected node: b`, then `Class sub (0):  Merged 1 parallel devices.`). `Flattening unmatched subcell …` lines (capability `lvs-hierarchy`, Requirement "Preparing a cell pair") SHALL come before the empty line. When pre-matching makes another compare attempt, `Making another compare attempt.` SHALL be followed by a new empty line, and the lines above SHALL repeat for the new attempt (NG-ALG-02, NG-HIER-07, NG-HIER-08, NG-PIN-03).
 
-**Pairs without devices.** When either circuit of a compare attempt holds no devices once flattening and reduction are done, this section SHALL NOT be written for that attempt, and no `Netlists …` verification line SHALL follow: the disconnected-node lines are followed directly by the pin table (capability `lvs-hierarchy`), which starts with its own empty line. NG-HIER-07 shows it with circuit 1 left empty, NG-PROP-10, NG-PROP-11 and NG-SET-08 with both circuits empty. No committed capture shows circuit 2 alone without devices; it follows the same rule.
+**Pairs without devices.** When either circuit of a compare attempt holds no devices once flattening and reduction are done, this section SHALL NOT be written for that attempt, and no `Netlists …` verification line SHALL follow: the disconnected-node lines are followed directly by the pin table (capability `lvs-hierarchy`), which starts with its own empty line. NG-HIER-16 shows it with circuit 2 alone empty (the pair still counts as matched: its final result is `Circuits match uniquely.`), NG-PROP-10, NG-PROP-11 and NG-SET-08 with both circuits empty. (NG-HIER-07 shows it with circuit 1 left empty by netgen's zero-valued removal, which Hefesto does not reproduce: R6-25.)
 Compatibility: exact
 (netgen ref: base/netcmp.c:3270-3552, base/netcmp.c:3890-3903)
 
@@ -138,9 +138,9 @@ Compatibility: exact
 - **THEN** the log SHALL contain an empty line, `Cell sub (1) disconnected node: B` and `Subcircuit summary:`, in that order and with nothing between them (NG-PIN-03)
 
 #### Scenario: Attempt with an empty circuit
-- **GIVEN** cell `buf` whose only extra circuit-1 device is removed as zero-valued, so that after the removal circuit 1's `buf` holds no device and circuit 2's `buf` one resistor, with its port `Y2` reaching no device pin
-- **WHEN** pre-matching makes another compare attempt
-- **THEN** the log SHALL contain `Making another compare attempt.`, an empty line, `Cell buf (1) disconnected node: Y2`, an empty line and `Subcircuit pins:`, with no `Subcircuit summary:` and no `Netlists …` line for that attempt (NG-HIER-07)
+- **GIVEN** circuit 1 `sub` with `R1 a b 1k` and `R2 a b 2k`, circuit 2 `sub` with ports `a b` and no devices, each instanced once in `top` next to one 5k resistor
+- **WHEN** `lvs` compares the pair `sub`
+- **THEN** the log SHALL contain an empty line, `Cell sub (1) disconnected node: a`, `Cell sub (1) disconnected node: b`, `Class sub (0):  Merged 1 parallel devices.`, an empty line and `Subcircuit pins:`, with no `Subcircuit summary:` and no `Netlists …` line for that pair, and the final result SHALL be `Circuits match uniquely.` (NG-HIER-16)
 
 #### Scenario: Summary class rows as captured
 - **GIVEN** circuit 1 `inv` with two parallel nmos and one pmos, and circuit 2 `inv` with one nmos and one pmos, no setup file
@@ -357,6 +357,7 @@ The file SHALL be written line by line in this format. Indentation is exact. Eve
 - A `(no matching net)` entry SHALL carry the single fanout entry `[ "", "", 0 ]`, and a `(no matching instance)` entry the single pin entry `[ "", 0 ]` (NG-REP-04).
 - A group of permutable pins SHALL appear in `badnets` as one pin string that joins the names with `|` (`"end_a|end_b"`), and in `badelements` as one entry with the group's first pin name and first count as `comp.out` lists them (`[ "end_a", 2 ]` where `comp.out` has `(end_a,end_b) = (2,1)`) (NG-REP-04).
 - `devices` SHALL hold the counts after reduction (`["nmos", 1]` for the summary entry `nmos (2->1)`, NG-REP-02).
+- The `M` written in `properties` for a merged device SHALL be, in both `netgen-compat` modes, the sum of `M` over the records of parallel groups, a series chain counting once (two resistors merged in series give `["M", "1"]`; two merged in parallel give `["M", "2"]`, NG-REP-02) (R6-28). With `netgen-compat` ON this copies netgen: NG-REP-08 (two series-merged 1k resistors against one 3k resistor) lists only `value` for the pair and no `M`, where NG-REP-02 lists a parallel pair's `M` of 2 against 1.
 - In `properties`, instances SHALL be named as in the property error report (`nmos:1`), and each value SHALL be a string: an integer in decimal (`"2"`), a double in `%g` form with no leading zeros in its exponent (`"1e-6"` and `"1.05e-6"`, where `comp.out` prints `1e-06` and `1.05e-06`) (NG-REP-02, NG-REP-03).
 - Names SHALL be written as stored: `a%%d` is `"a%%d"` in the file (NG-REP-04; Hefesto writes `comp.out` literally too, Q-LVS-12).
 - The order of `devices`, `pins` and fragment entries follows netgen's internal order (NG-REP-03 lists the pins of a cell with ports `d g s b` as `g s d b`); they SHALL be compared as sets (Q-LVS-2).
@@ -384,6 +385,16 @@ Compatibility: exact
 - **GIVEN** circuit 1 `inv` with two parallel nmos merged into one and circuit 2 `inv` with one nmos (NG-REP-02), and a second run whose single nmos differs in `W` (1u against 1.05u, NG-REP-03)
 - **WHEN** `comp.json` is written
 - **THEN** the first file SHALL hold `["nmos", 1]` in both `devices` lists and the property entries `"nmos:1"` with `["M", "2"]` and `"nmos:1"` with `["M", "1"]`; the second SHALL hold `["W", "1e-6"]` and `["W", "1.05e-6"]`
+
+#### Scenario: Multiplier of a series merge
+- **GIVEN** either `netgen-compat` mode, circuit 1 `top` with `R1 a m 1k` and `R2 m b 1k` merged in series into one resistor, and circuit 2 `top` with `R1 a b 1k M=2`, so the pair has an `M` property error
+- **WHEN** `comp.json` is written
+- **THEN** circuit 1's property entry SHALL hold `["M", "1"]`, the series chain counting once (R6-28)
+
+#### Scenario: Series merge against a device of another value
+- **GIVEN** either `netgen-compat` mode, circuit 1 `top` with `R1 a m 1k` and `R2 m b 1k` merged in series, and circuit 2 `top` with `R1 a b 3k` (NG-REP-08)
+- **WHEN** `comp.json` is written
+- **THEN** the pair's property entries SHALL hold `value` and no `M` entry (R6-28)
 
 ### Requirement: Result classification
 Hefesto SHALL expose each compared pair, and the overall run, as a structured result through the command API (capability `hefesto-architecture`). The status SHALL be exactly one of the values below; `uresult` is the netgen `verify unique` code:

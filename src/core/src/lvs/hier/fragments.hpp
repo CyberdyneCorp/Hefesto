@@ -43,7 +43,8 @@ struct PairCells {
                                                                           const Matching& matching);
 
 /// The `properties` entries of the pair's property errors, grouped per
-/// device pair in order of first error.
+/// device pair in order of first error; a series chain's `M` counts once
+/// in both modes (R6-28).
 [[nodiscard]] std::vector<PropertyPair> property_pairs(const PairCells& cells,
                                                        const std::vector<PropertyError>& errors);
 

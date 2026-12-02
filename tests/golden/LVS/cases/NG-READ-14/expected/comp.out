@@ -1,0 +1,57 @@
+
+Cell sub (0) disconnected node: p
+Cell sub (0) disconnected node: n
+Cell sub (1) disconnected node: p
+Cell sub (1) disconnected node: n
+
+Subcircuit pins:
+Circuit 1: sub                             |Circuit 2: sub                             
+-------------------------------------------|-------------------------------------------
+p                                          |p                                          
+n                                          |n                                          
+---------------------------------------------------------------------------------------
+Cell pin lists are equivalent.
+Device classes sub and sub are equivalent.
+
+Cell sub2 (0) disconnected node: p
+Cell sub2 (0) disconnected node: n
+Cell sub2 (1) disconnected node: p
+Cell sub2 (1) disconnected node: n
+
+Subcircuit pins:
+Circuit 1: sub2                            |Circuit 2: sub2                            
+-------------------------------------------|-------------------------------------------
+p                                          |p                                          
+n                                          |n                                          
+---------------------------------------------------------------------------------------
+Cell pin lists are equivalent.
+Device classes sub2 and sub2 are equivalent.
+
+Subcircuit summary:
+Circuit 1: top                             |Circuit 2: top                             
+-------------------------------------------|-------------------------------------------
+sub (1)                                    |sub (1)                                    
+sub2 (1)                                   |sub2 (1)                                   
+Number of devices: 2                       |Number of devices: 2                       
+Number of nets: 2                          |Number of nets: 2                          
+---------------------------------------------------------------------------------------
+Netlists match uniquely with property errors.
+sub2:2 vs. sub2:2:
+ q circuit1: (unresolved expression)   "z"  (property type mismatch)
+sub:1 vs. sub:1:
+ p circuit1: (unresolved expression)   "z"  (property type mismatch)
+
+Subcircuit pins:
+Circuit 1: top                             |Circuit 2: top                             
+-------------------------------------------|-------------------------------------------
+a                                          |a                                          
+b                                          |b                                          
+---------------------------------------------------------------------------------------
+Cell pin lists are equivalent.
+Device classes top and top are equivalent.
+
+Final result: Circuits match uniquely.
+Property errors were found.
+
+The following cells had property errors:
+ top
