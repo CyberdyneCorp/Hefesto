@@ -147,6 +147,21 @@ Compatibility: behavioral
 - **WHEN** the user runs Route
 - **THEN** `n2` stays in the unrouted list with a console note, and `n1` is routed as a chain
 
+#### Scenario: Helper failed net put back reordered
+- **GIVEN** the maze helper with the net `VDD p1/s n2/s p3/s` selected and its second route answering `Route unroutable`
+- **WHEN** the user runs Route
+- **THEN** the routes are `iroute route -slabel VDD -dlabel p1/s -timeout 3` then `-slabel p1/s -dlabel n2/s`, and the net goes back to the unrouted list where the selection started as `p1/s n2/s p3/s VDD` (Magic's `routenet`)
+
+#### Scenario: Helper Verify of a routed net
+- **GIVEN** a routed net whose layout carries a label not in the net
+- **WHEN** the user runs Verify on it
+- **THEN** the console shows Magic's `ERROR:  Net entry <x> in layout is not in the netlist!` line and the net moves to the unrouted list; a net whose labels match prints `VERIFIED` and stays
+
+#### Scenario: Helper Interrupt (proposed Q-LEGACY-139)
+- **GIVEN** a Route run over several selected nets
+- **WHEN** the user presses the panel's Interrupt during a route
+- **THEN** that route is stopped through the interrupt token, its net is judged by `routenet`'s acceptance when it was the net's last route (else it stays as it was), and no further net is attempted
+
 ### Requirement: Console integration
 When run under the tkcon console, the console interpreter SHALL provide:
 - `magic::dialog` (prompt for a line, using `?` as the prompt character), `magic::consolegeometry`, `magic::consolefocus`, `magic::suspendout` and `magic::resumeout` as aliases into the editor interpreter;
