@@ -1,0 +1,69 @@
+# M13 decision table: shuttle export packages
+
+The change `openspec/changes/m13-tapeout-shuttle` (capability `tapeout-shuttle-packages`) cites one open question that was open before the plan (Q-TAPEOUT-15) and fourteen that the plan raised (Q-TAPEOUT-18 to -31). This table lists each decision, the option approved, where it is implemented and the requirement it settles.
+
+| Group | Count |
+|---|---|
+| Entries cited by the spec before the plan (Q-TAPEOUT-15) | 1 |
+| New entries raised by the plan (Q-TAPEOUT-18 to -31) | 14 |
+| Entries raised by round 1 (Q-TAPEOUT-70, -71) | 2 |
+| Personal items (not decided here) | 2 |
+
+**Status: approved 2026-12-02.** Every row was approved on 2026-12-02 with its recommended option, under the user's standing rule of 2026-12-02 ("follow the recommendation"); Q-TAPEOUT-24 under the standing rule for crafted-input resource limits in both modes, with the recommended values. Each entry carries `Status: approved 2026-12-02 (...)` and a `- Resolution:` line in `docs/decisions/open-questions/TAPEOUT.md`. `python3 scripts/check_milestone_readiness.py --milestone M13` reports no `tapeout-shuttle-packages` entry (checked 2026-12-02, round 1).
+
+## Method and sources
+
+The program facts were read on 2026-12-02 from the pinned sources of the spec's Purpose (proposal "Sources"): tt-support-tools @ `9d13ff3e`, ttsky-verilog-template @ `a42e6662`, cf-precheck @ `fd84d3a6`, ChipFoundry caravel_user_project @ `b510613c`, gf180mcu-precheck @ `9b4e7dab`, Open-Silicon-MPW @ `18b9e30f` and the wafer.space program page. Round 1 re-read the files the golden cases use (`tools/golden/pins.toml` `[program_tools.*]`, full commits and licences); Q-TAPEOUT-70 and -71 come from that reading. Nothing of a program is linked, shipped or run by Hefesto (design D2); the program tools run only in the CI capture image.
+
+Rounds and workstreams are those of design D1 and D3: R1 = SCAFFOLD, PROFILE, META, GOLDEN, FUZZ, DESIGN; R2 = PACKAGE, META (IHP), CMD, FUZZ; R3 = SHELL, adapters, PERF, `shuttle-drift`; R4 = INTEGRATION.
+
+## Decisions
+
+| Row | Topic | Approved option | Status | Resolution | Implemented by | Spec requirement |
+|---|---|---|---|---|---|---|
+| Q-TAPEOUT-15 | Unconfirmed program requirements | verification record per profile; facts read 2026-12-02 verified, the rest unverified; export allowed, unverified facts listed, never blocking | approved 2026-12-02 | Every built-in profile carries a `verification` record (source URL, commit, date read, unverified facts); the readiness summary lists each unverified fact with its source; an unverified fact alone does not make a package not ready; profiles re-verified before each run. | R1 PROFILE (records, task 3.5); R2 PACKAGE (summary, task 8.4); R4 INTEGRATION (re-verification, task 13.1) | Program sources and verification; Submission readiness summary |
+| Q-TAPEOUT-18 | IHP open MPW submission form | (a) `ihp-openmpw` rewritten for Open-Silicon-MPW | approved 2026-12-02 | `IHP__<abbrev><NNNN>` repositories, `doc/info.json`, `release/<version>/{gds,netlist,doc}`, fill, seal ring and LVS required, KLayout SG13G2 minimal DRC, submission by issue; die-area limit unverified. | R1 PROFILE (profile data, task 3.5); R2 META-IHP (task 8.1) | Built-in program profiles; Reproduced program prechecks; Submission readiness summary; IHP Open-Silicon-MPW metadata |
+| Q-TAPEOUT-19 | ChipFoundry Caravel profile | (a) `chipfoundry-caravel`, sky130A only, cf-precheck names and order | approved 2026-12-02 | cf-precheck's 17 checks in order; `magic_drc` non-gating; `gpio_defines`, `pdn`, `openram_sram_check` external; alias `caravel-user-project`; no gf180mcu or OpenFrame profile. | R1 PROFILE (profile data, alias, tasks 3.4, 3.5); R2 PACKAGE (check mapping, task 8.3) | Built-in program profiles; Reproduced program prechecks |
+| Q-TAPEOUT-20 | wafer.space seal ring and fill | (a) seal ring and fill required in the layout | approved 2026-12-02 | `requires.seal_ring` and `requires.fill` true; Run 3 slots and deadlines are profile data and `notes`. | R1 PROFILE (task 3.5); R2 PACKAGE (assembly, task 7.1) | Built-in program profiles; Final layout assembly |
+| Q-TAPEOUT-21 | Tiny Tapeout data pin | (a) data pinned at tt-support-tools `9d13ff3e`; weekly informative `shuttle-drift` job | approved 2026-12-02 | Profile data stays at the pin; the drift job reports tile tables, template names, check lists and `yaml_version` changes; a maintainer re-pins with a new profile version. | R1 PROFILE (data at the pin, task 3.5); R3 INTEGRATION (`shuttle-drift`, task 11.3) | Built-in program profiles; Program sources and verification |
+| Q-TAPEOUT-22 | Profile delivery | (a) `ProfileSource` with project, catalog and built-in sources; highest version wins | approved 2026-12-02 | Project files `<project>/shuttle/profiles/*.json`, the catalog adapter once the catalog has a `programs` index, the built-in profiles; the highest version of an id wins and its source is shown. | R1 PROFILE (built-in and project sources, task 3.4); R3 PROFILE (catalog adapter, task 11.2) | Program profile format; Built-in program profiles |
+| Q-TAPEOUT-23 | `info.yaml` reading and writing | (a) native bounded YAML subset, round-trip | approved 2026-12-02 | Block mappings and sequences, plain and quoted scalars, comments, one document; edits keep key order, comments and unknown keys; anchors, aliases, tags, other flow collections and multiple documents rejected. | R1 META (tasks 4.1, 4.2) | Tiny Tapeout metadata; Package input limits |
+| Q-TAPEOUT-24 | Input limits, both modes | (a) the limits of "Package input limits" | approved 2026-12-02 (standing rule for crafted-input limits) | Profile 1 MiB, depth 32, 4 096 items, 4 096-byte strings; `info.yaml` 256 KiB, 4 096 lines of 4 096 bytes, depth 16; `doc/info.json` 256 KiB, depth 32; manifest 1 MiB, 16 384 lines; package paths and 256 entries; `.zip` 65 535 entries, < 4 GiB; no write through a symbolic link. | R1 PROFILE (profile limits, task 3.1; path rules in the validator, task 3.2); R1 META (`info.yaml` limits, task 4.1); R2 PACKAGE (paths, target, manifest, `.zip`, tasks 6.1-6.3); R2 META-IHP (`doc/info.json`, task 8.1); R1/R2 FUZZ (task 9.3) | Package input limits |
+| Q-TAPEOUT-25 | Sign-off before the checklist lands | (a) `SignoffPort`, stub never ready, scripted test port | approved 2026-12-02 | The stub reports every item `not-run` and the package not ready ("sign-off checklist not available in this build"); the real adapter once `m13-tapeout-signoff` is on main. | R1 SCAFFOLD (port header and stub, task 2.3); R3 INTEGRATION (adapter, task 11.1) | Submission readiness summary; Reproduced program prechecks |
+| Q-TAPEOUT-26 | Seal ring and fill before their changes land | (a) `SealRingPort` and `FillPort` stubs; existing cells accepted; `-draft` | approved 2026-12-02 | Stubs report unavailable; a seal ring or fill cell already in the layout is accepted through the profile's `seal_ring_cell` and `fill_cell` patterns; otherwise export stops, or with `-draft` writes a package that is never ready. | R1 SCAFFOLD (ports and stubs, task 2.3; the `seal_ring_cell` and `fill_cell` fields in the profile model header); R1 PROFILE (reader); R2 PACKAGE (assembly, task 7.1); R3 INTEGRATION (adapters) | Final layout assembly; Shuttle export command |
+| Q-TAPEOUT-27 | Owner of the profile model | (a) this change owns `ProgramProfile` and its reader | approved 2026-12-02 | `hefesto/tapeout/shuttle/profile/profile.hpp` is published in round 1 as a read-only contract; the checklist reads it; any interim type of the checklist is mapped and retired at the M13 exit. | R1 SCAFFOLD (profile model header, task 2.2); R1 PROFILE (reader, task 3.1) | Program profile format |
+| Q-TAPEOUT-28 | `.zip` format | (a) deterministic deflate ZIP writer on zlib | approved 2026-12-02 | Entries sorted by path, every time 1980-01-01 00:00, no extra fields, mode 0644, no ZIP64, `MANIFEST.sha256` included. | R2 PACKAGE (task 6.3) | Package layout templates; Package input limits |
+| Q-TAPEOUT-29 | Black-box Verilog | (a) template port order, buses collapsed, `inout` with a warning | approved 2026-12-02 | Ports in the program template's order (else signal ports by name, then power pins); `name[i]` bits collapsed to `name[msb:lsb]`; a port without `class` written `inout` with a warning; a bus with missing bits stops the export. | R2 PACKAGE (task 7.4) | Generated companion views |
+| Q-TAPEOUT-30 | Target folder rules | (a) empty folder, template clone or previous export; atomic files, manifest last; nothing deleted | approved 2026-12-02 | Any other non-empty folder refused; files of an earlier manifest no longer listed are reported and kept. | R2 PACKAGE (task 6.2) | Package layout templates; Package input limits |
+| Q-TAPEOUT-31 | IHP name and `doc/info.json` | (a) proposed random digits, `setdefault` merge, `pdk_version` from the pin | approved 2026-12-02 | Four random digits proposed and editable; an existing `doc/info.json` wins key by key, unknown keys kept; `pdk_version` from the PDK pin, `technology` `IHP`; category table from `ip-categories.json` @ `18b9e30f`. | R2 META-IHP (task 8.1) | IHP Open-Silicon-MPW metadata |
+
+## Rows raised by round 1
+
+| Row | Topic | Approved option | Status | Resolution | Implemented by | Spec requirement |
+|---|---|---|---|---|---|---|
+| Q-TAPEOUT-70 | Tiny Tapeout tile table | (a) tile names from the PDK's `tile_sizes.yaml` at the pin; die areas from the template DEFs (analog tiles from their analog template) | approved 2026-12-02 (standing rule) | tt-support-tools' loader validates `tiles` against `tile_sizes.yaml` (twelve sky130A sizes, not the seven of the template comment); the sky130A analog 1x2 die is 145.36 × 225.76 µm. | R1 PROFILE (task 3.5); GOLDEN (TAPEOUT-SHUTTLE-02) | Built-in program profiles; Tiny Tapeout metadata |
+| Q-TAPEOUT-71 | Python of the program prechecks in the capture image | (a) a pinned CPython 3.12 with one virtual environment per program and that program's own pins | approved 2026-12-02 (standing rule) | tt-support-tools' precheck pins have no CPython 3.13 wheels and cf-precheck pins `klayout` 0.29.12; round 1 needs neither. | R2 GOLDEN (task 8.6) | — (test infrastructure) |
+
+## Spec scenarios added in round 1
+
+Appended to `openspec/specs/tapeout-shuttle-packages/spec.md` on 2026-12-02 (scenarios only; no requirement heading changed; `openspec validate --all --strict` passes):
+
+| Requirement | Scenario | Decision |
+|---|---|---|
+| Built-in program profiles | Earlier Caravel id | Q-TAPEOUT-19 |
+| Built-in program profiles | Project profile with a higher version | Q-TAPEOUT-22 |
+| Tiny Tapeout metadata | Unchanged file written back | Q-TAPEOUT-23 |
+| Tiny Tapeout metadata | Edit keeps comments and unknown keys | Q-TAPEOUT-23 (TAPEOUT-SHUTTLE-04) |
+| Tiny Tapeout pin template selection | sky130A analog tile with VAPWR | TAPEOUT-SHUTTLE-03 |
+| Submission readiness summary | Sign-off checklist not available | Q-TAPEOUT-25 |
+| Package input limits | Profile over a limit | Q-TAPEOUT-24 |
+| Package input limits | info.yaml over a limit | Q-TAPEOUT-24 |
+| Package input limits | YAML outside the subset | Q-TAPEOUT-23, -24 |
+| Package input limits | Too many project profiles | design D12 (64 files), standing rule for crafted-input limits |
+
+## Personal items (pending; never marked approved here)
+
+| Item | Owner | State |
+|---|---|---|
+| Design sign-off of the "Export for Shuttle" board (`docs/design/mockups/ShuttleExport.dc.html`, task 10.1) | the user | pending |
+| Outside review of the program facts in the built-in profiles (each program's maintainers or a submitter's check) | the user | pending |
