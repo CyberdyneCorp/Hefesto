@@ -1944,3 +1944,396 @@ jobs:
           path: extresist-bench
           if-no-files-found: ignore
           retention-days: 90
+
+  # m10-plot-route design D21, task 14.1 (hefesto-performance "Plot and maze-route throughput", Plot): `plot postscript`
+  # and `plot pnm block.pnm 4000` of the all-cells sky130_fd_sc_hd block (bench/drc/drc_bench.py), every cell
+  # expanded, under callgrind, Hefesto's GCC 14 Release build and Magic 8.3.694 (reference image) side by side
+  # (bench/plot/callgrind_runs.sh); bench/plot/plot_gate.py gates op minus base at Magic's count until
+  # bench/plot/baseline.json records Hefesto's, then at that baseline + 2 %. bench/plot/plot_bench.py then times both
+  # tools (information) and gates the memory of Hefesto's `plot pnm` (peak RSS of op minus base) at pnmmaxmem + 64 MiB.
+  plot-bench:
+    name: Plot instruction gate vs Magic (callgrind) and plot pnm memory
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Select
+        id: select
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          run=true
+          if [ "$EVENT" = "pull_request" ]; then
+            run=false
+            if git diff --name-only "$BASE_SHA...$HEAD_SHA" | grep -Eq \
+              '^(src/core/(include/hefesto|src)/(plot|db|cell|tech)/|assets/plot/|assets/display/|bench/plot/|bench/drc/drc_bench\.py|bench/gds/gds_gate\.py|bench/extract/extract_gate\.py|\.github/workflows/perf\.yml)'; then
+              run=true
+            fi
+          fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+          echo "::notice::plot-bench: $run"
+
+      - uses: actions/setup-python@v5
+        if: steps.select.outputs.run == 'true'
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install CMake, Ninja, the OpenSSL headers and valgrind
+        if: steps.select.outputs.run == 'true'
+        run: |
+          python3 -m pip install "cmake==${CMAKE_VERSION}" "ninja==${NINJA_VERSION}"
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* && sudo apt-get update && sudo apt-get install -y --no-install-recommends libssl-dev valgrind
+
+      - name: Unit tests of the bench scripts
+        if: steps.select.outputs.run == 'true'
+        run: python3 -m unittest discover -s bench/plot/tests -v
+
+      - name: Cache keys of the reference data
+        if: steps.select.outputs.run == 'true'
+        id: keys
+        run: python3 scripts/fetch_pdk.py --cache-info >> "$GITHUB_OUTPUT"
+      - name: Restore sky130
+        if: steps.select.outputs.run == 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ steps.keys.outputs.sky130_path }}
+          key: ${{ steps.keys.outputs.sky130_key }}
+      - uses: actions/cache/restore@v4
+        if: steps.select.outputs.run == 'true'
+        with:
+          path: .cache/deps
+          key: deps-perf-${{ hashFiles('cmake/Dependencies.cmake', 'cmake/Tcl.cmake', 'third_party/patches/**') }}
+          restore-keys: deps-perf-
+
+      - name: Build hefesto-cli, GCC 14 (Release, debug info, frame pointers)
+        if: steps.select.outputs.run == 'true'
+        run: |
+          flags="-g -fno-omit-frame-pointer"
+          cmake --preset linux-release -DHEFESTO_BUILD_DESKTOP=OFF -DHEFESTO_BUILD_TESTS=OFF \
+            -DCMAKE_CXX_FLAGS="$flags" -DCMAKE_C_FLAGS="$flags"
+          cmake --build --preset linux-release --target hefesto-cli
+
+      - name: Fetch or verify sky130
+        if: steps.select.outputs.run == 'true'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 scripts/fetch_pdk.py sky130 --cli build/linux-release/src/cli/hefesto-cli
+
+      - name: Build the reference-tool image (Magic)
+        if: steps.select.outputs.run == 'true'
+        run: docker build -f tools/golden/container/Containerfile -t hefesto-golden:ci tools/golden
+
+      - name: Scripts of the workloads
+        if: steps.select.outputs.run == 'true'
+        shell: bash
+        run: |
+          python3 bench/plot/plot_bench.py --emit profile > workloads.txt
+          cp workloads.txt profile/workloads.txt
+          cat workloads.txt
+          mkdir -p plot-bench
+          {
+            echo "## Plot performance"
+            echo
+            echo "Runner: $(nproc) CPUs, $(lscpu | sed -n 's/^Model name: *//p'); commit $(git rev-parse --short HEAD)"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: callgrind, base and op scripts (Hefesto GCC build and Magic, side by side)
+        if: steps.select.outputs.run == 'true'
+        shell: bash
+        run: |
+          HEFESTO_CLI="$PWD/build/linux-release/src/cli/hefesto-cli" \
+            bash bench/plot/callgrind_runs.sh hefesto profile plot-bench workloads.txt 2 &
+          hefesto=$!
+          docker run --rm -v "$PWD/profile:/work:ro" -v "$PWD/plot-bench:/out" -v "$PWD/bench/plot:/bench:ro" \
+            hefesto-golden:ci bash -c '
+              { apt-get -o Acquire::Check-Valid-Until=false update && apt-get install -y --no-install-recommends valgrind; } \
+                > /dev/null 2>&1 || exit 1
+              status=0
+              bash /bench/callgrind_runs.sh magic /work /out /work/workloads.txt 2 || status=1
+              chmod -R a+rwX /out
+              exit $status' &
+          magic=$!
+          status=0
+          wait "$hefesto" || status=1
+          wait "$magic" || status=1
+          exit "$status"
+
+      - name: Instructions by function (information)
+        if: steps.select.outputs.run == 'true'
+        shell: bash
+        continue-on-error: true
+        run: |
+          cd plot-bench
+          for w in postscript pnm; do
+            python3 ../bench/drc/callgrind_pass_diff.py "callgrind.hefesto.$w.base" "callgrind.hefesto.$w.op" \
+              --top 30 > "functions-hefesto-$w.txt"
+          done
+          docker run --rm -v "$PWD:/out" -v "$PWD/../bench/drc:/bench:ro" -w /out hefesto-golden:ci bash -c '
+              { apt-get -o Acquire::Check-Valid-Until=false update && apt-get install -y --no-install-recommends valgrind; } \
+                > /dev/null 2>&1
+              for w in postscript pnm; do
+                python3 /bench/callgrind_pass_diff.py "callgrind.magic.$w.base" "callgrind.magic.$w.op" \
+                  --top 30 > "functions-magic-$w.txt"
+              done
+              chmod a+rw functions-magic-*.txt'
+
+      - name: Instruction gate (Magic's count, then the baseline + 2 %)
+        if: steps.select.outputs.run == 'true'
+        shell: bash
+        run: |
+          status=0
+          python3 bench/plot/plot_gate.py plot-bench | tee plot-bench/gate.txt || status=$?
+          {
+            echo "## Plot instruction gate (op minus base, callgrind)"
+            echo
+            cat plot-bench/gate.txt
+            for f in plot-bench/functions-*.txt; do
+              [ -s "$f" ] || continue
+              echo
+              echo "<details><summary>$(basename "$f" .txt)</summary>"
+              echo
+              echo '```'
+              head -32 "$f"
+              echo '```'
+              echo "</details>"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+
+      - name: Wall time against Magic (information) and plot pnm memory (gate)
+        if: always() && steps.select.outputs.run == 'true'
+        shell: bash
+        run: |
+          status=0
+          python3 bench/plot/plot_bench.py --hefesto-cli build/linux-release/src/cli/hefesto-cli \
+            --magic-image hefesto-golden:ci --repeat 3 --json plot-bench/plot-bench.json \
+            | tee plot-bench/timing.txt || status=$?
+          {
+            echo
+            echo "## Plot wall time and memory, op minus base (time: information; Hefesto's plot pnm memory: gate)"
+            echo '```'
+            cat plot-bench/timing.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.select.outputs.run == 'true'
+        with:
+          name: plot-bench
+          path: plot-bench
+          if-no-files-found: ignore
+          retention-days: 90
+
+  # m10-plot-route design D21, task 14.2 (hefesto-performance "Plot and maze-route throughput", Maze route and Agent
+  # route): the routed LEG-MZ golden cases that replay on main and the 20-net scmos `mazeroute` workload of
+  # bench/route/route_bench.py under callgrind, Hefesto and Magic 8.3.694 side by side; bench/route/route_gate.py gates
+  # op minus base at Magic's count until bench/route/baseline.json records Hefesto's, then at that baseline + 2 %.
+  # LEG-MZ-25 and -26 are left out until the MZ engine's walled-in destination fix lands; LEG-MZ-10 and -15 because
+  # Magic crashes in them. The agent route (sky130A block, magic-compat OFF) runs last: its search memory is gated
+  # under 256 MiB here; its time is information on this runner (the 2 s gate is the M3 Pro's) and capped at 15 min.
+  route-bench:
+    name: Maze-route instruction gate vs Magic (callgrind) and agent route
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Select
+        id: select
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          run=true
+          if [ "$EVENT" = "pull_request" ]; then
+            run=false
+            if git diff --name-only "$BASE_SHA...$HEAD_SHA" | grep -Eq \
+              '^(src/core/(include/hefesto|src)/(route|tools|db|cell|tech)/|tests/golden/LEGACY/cases/LEG-MZ-|bench/route/|bench/plot/|bench/drc/drc_bench\.py|bench/gds/gds_gate\.py|bench/extract/extract_gate\.py|tools/golden/goldenlib/|\.github/workflows/perf\.yml)'; then
+              run=true
+            fi
+          fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+          echo "::notice::route-bench: $run"
+
+      - uses: actions/setup-python@v5
+        if: steps.select.outputs.run == 'true'
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install CMake, Ninja, the OpenSSL headers and valgrind
+        if: steps.select.outputs.run == 'true'
+        run: |
+          python3 -m pip install "cmake==${CMAKE_VERSION}" "ninja==${NINJA_VERSION}"
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* && sudo apt-get update && sudo apt-get install -y --no-install-recommends libssl-dev valgrind
+
+      - name: Unit tests of the bench scripts
+        if: steps.select.outputs.run == 'true'
+        run: python3 -m unittest discover -s bench/route/tests -v
+
+      - name: Cache keys of the reference data
+        if: steps.select.outputs.run == 'true'
+        id: keys
+        run: python3 scripts/fetch_pdk.py --cache-info >> "$GITHUB_OUTPUT"
+      - name: Restore sky130
+        if: steps.select.outputs.run == 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ steps.keys.outputs.sky130_path }}
+          key: ${{ steps.keys.outputs.sky130_key }}
+      - uses: actions/cache/restore@v4
+        if: steps.select.outputs.run == 'true'
+        with:
+          path: ${{ steps.keys.outputs.magic_ref_path }}
+          key: ${{ steps.keys.outputs.magic_ref_key }}
+      - uses: actions/cache/restore@v4
+        if: steps.select.outputs.run == 'true'
+        with:
+          path: .cache/deps
+          key: deps-perf-${{ hashFiles('cmake/Dependencies.cmake', 'cmake/Tcl.cmake', 'third_party/patches/**') }}
+          restore-keys: deps-perf-
+
+      - name: Fetch the Magic reference sources (sparse, pinned; scmos.tech is generated from them)
+        if: steps.select.outputs.run == 'true'
+        run: python3 scripts/fetch_pdk.py magic-ref
+
+      - name: Build hefesto-cli, GCC 14 (Release, debug info, frame pointers)
+        if: steps.select.outputs.run == 'true'
+        run: |
+          flags="-g -fno-omit-frame-pointer"
+          cmake --preset linux-release -DHEFESTO_BUILD_DESKTOP=OFF -DHEFESTO_BUILD_TESTS=OFF \
+            -DCMAKE_CXX_FLAGS="$flags" -DCMAKE_C_FLAGS="$flags"
+          cmake --build --preset linux-release --target hefesto-cli
+
+      - name: Fetch or verify sky130
+        if: steps.select.outputs.run == 'true'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 scripts/fetch_pdk.py sky130 --cli build/linux-release/src/cli/hefesto-cli
+
+      - name: Build the reference-tool image (Magic)
+        if: steps.select.outputs.run == 'true'
+        run: docker build -f tools/golden/container/Containerfile -t hefesto-golden:ci tools/golden
+
+      - name: Scripts of the workloads
+        if: steps.select.outputs.run == 'true'
+        shell: bash
+        run: |
+          python3 bench/route/route_bench.py --emit profile | grep -v ' agent-route ' > workloads.txt
+          cp workloads.txt profile/workloads.txt
+          cat workloads.txt
+          mkdir -p route-bench
+          {
+            echo "## Maze-route performance"
+            echo
+            echo "Runner: $(nproc) CPUs, $(lscpu | sed -n 's/^Model name: *//p'); commit $(git rev-parse --short HEAD)"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: callgrind, base and op scripts (Hefesto GCC build and Magic, side by side)
+        if: steps.select.outputs.run == 'true'
+        shell: bash
+        run: |
+          HEFESTO_CLI="$PWD/build/linux-release/src/cli/hefesto-cli" \
+            bash bench/plot/callgrind_runs.sh hefesto profile route-bench workloads.txt 2 &
+          hefesto=$!
+          docker run --rm -v "$PWD/profile:/work:ro" -v "$PWD/route-bench:/out" -v "$PWD/bench/plot:/bench:ro" \
+            hefesto-golden:ci bash -c '
+              { apt-get -o Acquire::Check-Valid-Until=false update && apt-get install -y --no-install-recommends valgrind; } \
+                > /dev/null 2>&1 || exit 1
+              status=0
+              bash /bench/callgrind_runs.sh magic /work /out /work/workloads.txt 2 || status=1
+              chmod -R a+rwX /out
+              exit $status' &
+          magic=$!
+          status=0
+          wait "$hefesto" || status=1
+          wait "$magic" || status=1
+          echo "Done Routing. lines per op run:"
+          grep -c "Done Routing" route-bench/*.op.log || true
+          exit "$status"
+
+      - name: Instructions by function, mazeroute (information)
+        if: steps.select.outputs.run == 'true'
+        shell: bash
+        continue-on-error: true
+        run: |
+          cd route-bench
+          python3 ../bench/drc/callgrind_pass_diff.py callgrind.hefesto.mazeroute.base callgrind.hefesto.mazeroute.op \
+            --top 30 > functions-hefesto-mazeroute.txt
+          docker run --rm -v "$PWD:/out" -v "$PWD/../bench/drc:/bench:ro" -w /out hefesto-golden:ci bash -c '
+              { apt-get -o Acquire::Check-Valid-Until=false update && apt-get install -y --no-install-recommends valgrind; } \
+                > /dev/null 2>&1
+              python3 /bench/callgrind_pass_diff.py callgrind.magic.mazeroute.base callgrind.magic.mazeroute.op \
+                --top 30 > functions-magic-mazeroute.txt
+              chmod a+rw functions-magic-*.txt'
+
+      - name: Instruction gate (Magic's count, then the baseline + 2 %)
+        if: steps.select.outputs.run == 'true'
+        shell: bash
+        run: |
+          status=0
+          python3 bench/route/route_gate.py route-bench | tee route-bench/gate.txt || status=$?
+          {
+            echo "## Maze-route instruction gate (op minus base, callgrind)"
+            echo
+            cat route-bench/gate.txt
+            echo
+            echo "LEG-MZ-25 and LEG-MZ-26 are left out until the walled-in destination fix of the MZ engine lands;"
+            echo "LEG-MZ-10 and LEG-MZ-15 because Magic crashes in them (no Magic count)."
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+
+      - name: Wall time against Magic (same runner, information)
+        if: always() && steps.select.outputs.run == 'true'
+        shell: bash
+        run: |
+          workloads=()
+          while read -r _dir w _tool; do workloads+=(--workload "$w"); done < <(awk '$3 == "hefesto"' workloads.txt)
+          status=0
+          python3 bench/route/route_bench.py --hefesto-cli build/linux-release/src/cli/hefesto-cli \
+            --magic-image hefesto-golden:ci --repeat 1 "${workloads[@]}" --json route-bench/route-bench.json \
+            | tee route-bench/timing.txt || status=$?
+          {
+            echo
+            echo "## Maze-route wall time, op minus base (information)"
+            echo '```'
+            cat route-bench/timing.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+
+      - name: Agent route (search memory gated under 256 MiB; time information on this runner)
+        if: always() && steps.select.outputs.run == 'true'
+        shell: bash
+        timeout-minutes: 40
+        run: |
+          status=0
+          python3 bench/route/route_bench.py --hefesto-cli build/linux-release/src/cli/hefesto-cli \
+            --workload agent-route --repeat 1 --agent-time-information --agent-timeout 900 \
+            --json route-bench/agent-route.json | tee route-bench/agent-route.txt || status=$?
+          {
+            echo
+            echo "## Agent route (sky130A block, 200 um, magic-compat OFF; the 2 s gate is the M3 Pro's)"
+            echo '```'
+            cat route-bench/agent-route.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.select.outputs.run == 'true'
+        with:
+          name: route-bench
+          path: route-bench
+          if-no-files-found: ignore
+          retention-days: 90

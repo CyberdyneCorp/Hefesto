@@ -383,6 +383,8 @@ LEG-MZ-11 also runs `source p.ir` in Magic's Tcl build to settle Q-LEGACY-44. LE
 
 Both run in `perf.yml`, with results in the job summary. Gates, as M7's: at most Magic's count until Hefesto's baseline is recorded, then the baseline + 2 %. The agent-route gates are 2 s on the M3 Pro development machine and a peak search memory under 256 MiB (the iPadOS default of `router.max-search-memory`); the M1 Mac and iPad times are recorded, not gated, when those reference runs happen (there is no iPad harness yet, as M7 noted). Every gate here blocks the exit (D24).
 
+As landed (R4, 2026-12-02): both benches use base and op scripts per workload (`bench/plot/harness.py`), run under callgrind by `bench/plot/callgrind_runs.sh` and gated by `bench/plot/plot_gate.py` (`bench/route/route_gate.py` reuses it; verdicts of `bench/gds/gds_gate.py`, recording rule of `bench/extract/extract_gate.py`). The plot and agent-route workloads expand every cell of the block; plot memory is the peak RSS above the set-up, and the agent route's search memory is bounded the same way (the engine's own `memory_peak` is not reported by `iroute`). Routed LEG-MZ cases are those with a routed layout output; 25 and 26 wait for the MZ fix. Run 46810518783: `plot pnm` met (0.47 x Magic, baseline recorded) and its memory met (+63.9 MiB); `plot postscript` 1.53 x, the LEG-MZ cases 1.12 to 1.36 x and `mazeroute` 1.30 x Magic, not met; the agent route does not finish (M3 Pro: stopped after 32 min). Exit (D24) waits on those gates.
+
 ### D22. Changes to earlier code and close-out of deferrals
 
 - `tech/loader.cpp`: hands the `plot` and `mzrouter` raw lines to their readers after load; `scalegrid` re-runs the post-load steps (Magic's `MZAfterTech`, `IRAfterTech`).
