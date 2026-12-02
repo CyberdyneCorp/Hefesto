@@ -290,3 +290,62 @@ LABEL org.opencontainers.image.title="hefesto-golden" \
       io.hefesto.apt.snapshot="${APT_SNAPSHOT}"
 
 WORKDIR /work
+
+# The program-tool stage (openspec/changes/m13-tapeout-shuttle design D2, D13; task 5.1): the shuttle programs'
+# own tools at their pins (pins.toml [program_tools.*]) under /opt/programs, for golden-capture.yml's
+# shuttle-validate job only, which builds this image with --build-arg WITH_PROGRAM_TOOLS=1; the default image
+# skips the step (as the magic-cairo variant does). Declared after every other step, so it shares their layers.
+# Each repository is fetched by full commit and verified (fetch_commit); the golden Caravel root is a blob-less,
+# sparse checkout of the paths cf-precheck reads. /opt/programs/versions.tsv lists name, repository, commit and
+# version; the job prints it. Round 1 needs only the standard library and PyYAML (python3-yaml of the APT
+# snapshot). The prechecks' own Python requirements are not installed yet: tt-support-tools pins numpy 1.26.4,
+# gdstk 0.9.52 and PyYAML 6.0.1, which have no CPython 3.13 wheels (the image's Python), and cf-precheck pins
+# the klayout module 0.29.12 (the image's KLayout is 0.30.0); round 2 (task 8.6) adds them.
+ARG WITH_PROGRAM_TOOLS=0
+ARG TT_SUPPORT_TOOLS_REPO=https://github.com/TinyTapeout/tt-support-tools
+ARG TT_SUPPORT_TOOLS_COMMIT=9d13ff3e3e6202090740110438c6a10c1d62ca0f
+ARG CF_PRECHECK_REPO=https://github.com/chipfoundry/cf-precheck
+ARG CF_PRECHECK_COMMIT=fd84d3a6ed6627a79eefb532963fb28049e89148
+ARG CARAVEL_GOLDEN_REPO=https://github.com/chipfoundry/caravel
+ARG CARAVEL_GOLDEN_COMMIT=01fb61d4397c5e7308c3e277031b326eca6ce475
+ARG GF180MCU_PRECHECK_REPO=https://github.com/wafer-space/gf180mcu-precheck
+ARG GF180MCU_PRECHECK_COMMIT=9b4e7dab6af073d02b81ecc368069540d2f67db9
+ARG OPEN_SILICON_MPW_REPO=https://github.com/IHP-GmbH/Open-Silicon-MPW
+ARG OPEN_SILICON_MPW_COMMIT=18b9e30fcc6d4cbb229099201ebb0ef562e82e42
+ARG TTSKY_VERILOG_TEMPLATE_REPO=https://github.com/TinyTapeout/ttsky-verilog-template
+ARG TTSKY_VERILOG_TEMPLATE_COMMIT=a42e6662fab316e93b4e26399e21d41664a460b7
+RUN set -eux; \
+    if [ "${WITH_PROGRAM_TOOLS}" = "1" ]; then \
+      apt-get -o Acquire::Check-Valid-Until=false update; \
+      apt-get install -y --no-install-recommends python3-yaml; \
+      rm -rf /var/lib/apt/lists/*; \
+      P=/opt/programs; mkdir -p "$P"; \
+      fetch_commit "$P/tt-support-tools" "${TT_SUPPORT_TOOLS_REPO}" "${TT_SUPPORT_TOOLS_COMMIT}"; \
+      fetch_commit "$P/cf-precheck" "${CF_PRECHECK_REPO}" "${CF_PRECHECK_COMMIT}"; \
+      fetch_commit "$P/gf180mcu-precheck" "${GF180MCU_PRECHECK_REPO}" "${GF180MCU_PRECHECK_COMMIT}"; \
+      fetch_commit "$P/Open-Silicon-MPW" "${OPEN_SILICON_MPW_REPO}" "${OPEN_SILICON_MPW_COMMIT}"; \
+      fetch_commit "$P/ttsky-verilog-template" "${TTSKY_VERILOG_TEMPLATE_REPO}" "${TTSKY_VERILOG_TEMPLATE_COMMIT}"; \
+      c="$P/caravel"; git init -q "$c"; git -C "$c" remote add origin "${CARAVEL_GOLDEN_REPO}"; \
+      git -C "$c" config core.repositoryformatversion 1; \
+      git -C "$c" config extensions.partialClone origin; \
+      git -C "$c" config remote.origin.promisor true; \
+      git -C "$c" config remote.origin.partialclonefilter blob:none; \
+      git -C "$c" fetch -q --depth 1 --filter=blob:none origin "${CARAVEL_GOLDEN_COMMIT}"; \
+      git -C "$c" sparse-checkout set --no-cone /Makefile /gds/user_project_wrapper_empty.gds.gz \
+          /lef/user_project_wrapper_empty.lef /verilog/rtl/__user_project_wrapper.v /verilog/gl/__user_project_wrapper.v; \
+      git -C "$c" -c advice.detachedHead=false checkout -q "${CARAVEL_GOLDEN_COMMIT}"; \
+      test "$(git -C "$c" rev-parse HEAD)" = "${CARAVEL_GOLDEN_COMMIT}"; \
+      gzip -dkf "$c/gds/user_project_wrapper_empty.gds.gz"; test -s "$c/gds/user_project_wrapper_empty.gds"; \
+      cf_version="$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' "$P/cf-precheck/src/cf_precheck/__init__.py")"; \
+      : > "$P/versions.tsv"; \
+      for entry in "tt-support-tools ${TT_SUPPORT_TOOLS_REPO} -" "cf-precheck ${CF_PRECHECK_REPO} ${cf_version}" \
+                   "caravel ${CARAVEL_GOLDEN_REPO} -" "gf180mcu-precheck ${GF180MCU_PRECHECK_REPO} -" \
+                   "Open-Silicon-MPW ${OPEN_SILICON_MPW_REPO} -" "ttsky-verilog-template ${TTSKY_VERILOG_TEMPLATE_REPO} -"; do \
+        set -- $entry; \
+        printf '%s\t%s\t%s\t%s\n' "$1" "$2" "$(git -C "$P/$1" rev-parse HEAD)" "$3" >> "$P/versions.tsv"; \
+      done; \
+      printf 'python3-yaml\tdebian:%s\t-\t%s\n' "${APT_SNAPSHOT}" "$(python3 -c 'import yaml; print(yaml.__version__)')" \
+          >> "$P/versions.tsv"; \
+      cat "$P/versions.tsv"; \
+    fi
+LABEL io.hefesto.program_tools="${WITH_PROGRAM_TOOLS}"
