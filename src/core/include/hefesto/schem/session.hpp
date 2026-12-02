@@ -14,6 +14,7 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <vector>
 
@@ -30,6 +31,8 @@ struct ScriptSession;
 }
 
 namespace hefesto::schem {
+
+struct OpValues;  // schem/sim/annotate.hpp (SCHEMSIM)
 
 /// Identifies an open document for the session's lifetime (never reused).
 using DocumentId = std::uint32_t;
@@ -83,6 +86,10 @@ struct Session {
   // sim result store root), which `xschem simulate` loads; empty when that
   // job stored no result (it had no vectors) or before any.
   platform::Path last_simulation_result;
+  // Added in M9 R7 (SCHEMSIM, task 16.2): the operating point shown by
+  // operating-point annotation (`schematic annotate on`, `xschem
+  // annotate_op`); nullptr while annotation is off. View-only, never saved.
+  std::shared_ptr<const OpValues> annotation;
 
   // EDIT: selection, snap, per-document undo history, hierarchy and
   // highlights (schem/edit/edit_state.hpp); never saved.

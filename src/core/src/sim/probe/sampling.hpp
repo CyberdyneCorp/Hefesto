@@ -40,6 +40,11 @@ namespace hefesto::sim::probe_detail {
 /// imported deck, or a spice source).
 [[nodiscard]] diag::Outcome<const NetNameMap*> name_map(const Job& job);
 
+/// Added in M9 R7 (SIMLAYOUT): true for the entry that carries a layout
+/// net's value: its net entry, or, for a net `extresist` killed (only rnode
+/// entries), its first rnode entry by rnode name.
+[[nodiscard]] bool net_value_entry(const NetNameMap& map, const NetNameEntry& entry);
+
 /// Where `time` lies: sample `index`, and `fraction` of the way to the next.
 struct SamplePoint {
   std::size_t index = 0;

@@ -22,6 +22,14 @@
 // circuit 2's keep theirs unless one is also used by circuit 1, in which
 // case all of circuit 2's files are numbered after circuit 1's highest.
 //
+// Reads during setup (M9 R8, R4-2 (B), approved 2026-12-01): `readnet` and
+// `readlib` read through the sandboxed file service. A read into the number
+// of a compared netlist goes into that circuit's database; any other read
+// goes into a database of the evaluation that no comparison sees, numbered
+// after the highest number in use. `writenet` stays refused (decision
+// deviation, with the earlier text). `-current` names the top cell of the
+// netlist read last, the compared ones included (R4-1 (A)).
+//
 // Owner: LVSSETUP.
 
 #pragma once
@@ -59,6 +67,12 @@ inline constexpr std::chrono::milliseconds kSetupTimeBudget{60'000};
 
 /// The largest setup file read (a crafted-input limit, both modes).
 inline constexpr std::uint64_t kMaxSetupFileBytes = std::uint64_t{16} << 20U;  // 16 MiB
+
+/// The netlist reads (`readnet`, `readlib`) one setup evaluation may make
+/// (R4-2; a crafted-input limit of M9 R8 under the standing rule of
+/// 2026-11-25, both modes). A setting may lower it and never raise it past
+/// twice this value. Each read also keeps the reader limits of ReadLimits.
+inline constexpr std::size_t kSetupReadLimit = 256;
 
 /// One line printed while the setup ran: `err` lines are netgen's stderr
 /// (the `Error <file>:<line> (ignoring), ...` lines), the rest its stdout.
@@ -161,13 +175,19 @@ struct SetupContext {
   std::uint64_t step_budget = kSetupStepBudget;
   /// Wall time of the whole evaluation (at most 2 × kSetupTimeBudget).
   std::chrono::milliseconds time_budget = kSetupTimeBudget;
+  // --- M9 R8 (LVSSETUP), additive ----------------------------------------
+  /// `readnet` and `readlib` calls one evaluation may make (R4-2; from 1 to
+  /// 2 × kSetupReadLimit). They read through `files` behind the X-3
+  /// sandbox of `sandbox` (script::SandboxedFileSystem).
+  std::size_t read_limit = kSetupReadLimit;
 };
 
 /// Evaluates `setup` against the two circuits ("Setup file evaluation").
 /// An empty name with no bytes is the trivial default setup; a name that
 /// contains `nosetup` and does not exist continues without a setup.
 /// Fails with LVS-SETUP-002 (missing file), -003 (unreadable), -004 (step
-/// or time budget), -005 (cancelled), -007 (file too large), -008 (bad context).
+/// or time budget), -005 (cancelled), -007 (file too large), -008 (bad
+/// context, a budget or the read limit out of range).
 /// A failing setup line does not fail the evaluation.
 [[nodiscard]] diag::Outcome<SetupState> evaluate_setup(const Source& setup, SetupContext& context);
 

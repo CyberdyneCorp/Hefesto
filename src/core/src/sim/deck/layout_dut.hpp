@@ -30,6 +30,7 @@
 #include "hefesto/netlist/spice/settings.hpp"
 #include "hefesto/sim/deck/deck.hpp"
 #include "hefesto/sim/probe/net_name_map.hpp"
+#include "hefesto/sim/probe/probe.hpp"
 
 namespace hefesto::sim {
 
@@ -51,6 +52,20 @@ struct DutNet {
   /// A point on the node, its use path relative to the section's cell;
   /// nullopt when the map has none.
   std::optional<LayoutPoint> point;
+  /// Added in M9 R7 (SIMLAYOUT): the tile type at `point` as the netlister's
+  /// map gives it (the `.ext` node's layer); empty when unknown (an
+  /// `extresist` rnode: the `.res.ext` file gives none).
+  std::string type;
+};
+
+/// Added in M9 R7 (SIMLAYOUT): one explicit `.res.ext` resistor the
+/// netlister wrote (netlist::ResistorEntry): its card name and its nodes'
+/// names as written, in subcircuit `section` (as DutNet::section).
+struct DutResistor {
+  std::string section;
+  std::string name;
+  std::string node1;
+  std::string node2;
 };
 
 /// What the backend gives back: the DUT text and its nets.
@@ -58,6 +73,14 @@ struct DutNetlist {
   std::string text;
   std::vector<DutNet> nets;
   std::vector<diag::Diagnostic> diagnostics;  // passed on to the job log
+  std::vector<DutResistor> resistors;         // added in M9 R7: the overlay resistors
+};
+
+/// Added in M9 R7 (SIMLAYOUT): which paint at a point is the node
+/// (sim::LayoutSelection::type and also_on).
+struct NodeHint {
+  std::string type;
+  std::vector<LayoutPoint> also_on;
 };
 
 /// One layout netlisting.
@@ -74,8 +97,14 @@ struct LayoutBackend {
   /// and netlists the cell.
   std::function<diag::Outcome<DutNetlist>(const LayoutRequest&)> netlist;
   /// irsim-interface "Hierarchical node names" of the node at `point` of
-  /// `cell` (sim::node_name).
-  std::function<diag::Outcome<std::string>(std::string_view cell, const LayoutPoint& point)> layout_name;
+  /// `cell` (sim::node_name); `hint` picks the paint (M9 R7).
+  std::function<diag::Outcome<std::string>(std::string_view cell, const LayoutPoint& point, const NodeHint& hint)>
+      layout_name;
+  /// Added in M9 R7 (SIMLAYOUT): the sizes of the segments of the node at
+  /// `point` (sim::segment_sizes), in µm. Unset: no segment geometry.
+  std::function<diag::Outcome<std::vector<SegmentSize>>(std::string_view cell, const LayoutPoint& point,
+                                                        const NodeHint& hint, const std::vector<SegmentEnds>& ends)>
+      segments;
 };
 
 /// The backend over `context.editor` and `context.files` (layout_source.cpp).

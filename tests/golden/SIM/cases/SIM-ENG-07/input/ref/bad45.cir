@@ -1,0 +1,10 @@
+* SIM-ENG-07 reference deck bad45: input/bad45.cir plus its control block
+* SPDX-License-Identifier: Apache-2.0
+* Copyright 2026 The Hefesto Authors
+T1 a 0 b 0
+.op
+.control
+set numdgt=12
+run
+.endc
+.end

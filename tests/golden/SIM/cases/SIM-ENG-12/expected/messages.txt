@@ -1,0 +1,2 @@
+osdi: Error opening osdi lib "/x/mymodel.osdi": No such file or directory!
+osdi: Error: Library /x/mymodel.osdi couldn't be loaded!

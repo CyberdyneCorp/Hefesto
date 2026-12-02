@@ -19,6 +19,12 @@
 // Both vectors are sorted by (hier_path, netlist_name) for deterministic
 // iteration; a second sorted index orders the nets by layout_name. Build a
 // map with NameMap::make (or fill the vectors and call sort()).
+// - `resistors` (added in M9 R7, SIMLAYOUT): one entry per explicit
+//   resistor of a `.res.ext` overlay the netlist writes (`extresist on`),
+//   in write order, with its two nodes' netlist names. The netlist text
+//   carries no width for them (as Magic's); simulation takes the segment
+//   geometry from the layout (simulation-ui-and-crossprobe "Data feed to 3D
+//   overlays").
 //
 // Owner: MAPS.
 
@@ -96,9 +102,22 @@ struct DeviceEntry {
   friend bool operator==(const DeviceEntry&, const DeviceEntry&) = default;
 };
 
+/// Added in M9 R7 (SIMLAYOUT): an explicit resistor of a `.res.ext`
+/// overlay as the netlist writes it (`R<n> <node1> <node2> <value>`).
+struct ResistorEntry {
+  std::string netlist_name;  // `R3`
+  std::string hier_path;     // as NetEntry::hier_path
+  std::string node1;         // the nodes' netlist names, in card order
+  std::string node2;
+
+  friend bool operator==(const ResistorEntry&, const ResistorEntry&) = default;
+};
+
 struct NameMap {
   std::vector<NetEntry> nets;        // sorted by (hier_path, netlist_name)
   std::vector<DeviceEntry> devices;  // sorted by (hier_path, netlist_name)
+  /// Added in M9 R7: the overlay resistors, in write order (never sorted).
+  std::vector<ResistorEntry> resistors;
   /// Indices into `nets`, sorted by (layout_name, hier_path, netlist_name).
   std::vector<std::size_t> by_layout_name;
 

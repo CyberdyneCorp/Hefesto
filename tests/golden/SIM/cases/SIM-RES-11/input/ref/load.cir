@@ -1,0 +1,19 @@
+* load the raw files
+* SPDX-License-Identifier: Apache-2.0
+* Copyright 2026 The Hefesto Authors
+.control
+set numdgt=12
+load /work/out/tran47.raw
+echo "CSV plots_tran47,$curplot"
+load /work/out/tran47a.raw
+echo "CSV plots_tran47a,$curplot"
+load /work/out/acnopad.raw
+echo "CSV plots_acnopad,$curplot"
+load /work/out/acpad.raw
+echo "CSV plots_acpad,$curplot"
+load /work/out/multi.raw
+echo "CSV plots_multi,$curplot"
+load /work/out/trunc.raw
+echo "CSV plots_trunc,$curplot"
+.endc
+.end

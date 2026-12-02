@@ -303,7 +303,9 @@ cmd::CommandResult flatten_command(Runtime& runtime, const Words& words) {
     return wrong_args("flatten prohibit <valid_cellname>");
   }
   for (const auto& target : cells.value().targets) {
-    runtime.state().no_flatten.push_back(SetupCellRef{target.side, target.get().name});
+    if (target.side != 0) {  // side 0: a netlist the setup read (R4-2), never compared
+      runtime.state().no_flatten.push_back(SetupCellRef{target.side, target.get().name});
+    }
     runtime.print("Will not flatten instances of " + target.get().name + " in file " + file_name(runtime, target));
   }
   return cmd::CommandResult::success();

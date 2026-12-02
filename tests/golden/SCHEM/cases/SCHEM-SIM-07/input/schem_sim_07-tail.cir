@@ -1,0 +1,6 @@
+* schem_sim_07: sources and models added to the placed schematic's netlist (tools/golden/authoring/schem_cases.py)
+Vd d 0 1.8
+Vg g 0 0.9
+Vc c 0 1.8
+Vb b 0 0.75
+.lib /work/input/pdk/sky130A/libs.tech/combined/sky130.lib.spice tt

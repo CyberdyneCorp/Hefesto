@@ -97,8 +97,8 @@ diag::Outcome<std::vector<NetVoltage>> OverlayFeed::voltages(const Job& job, dou
   const pd::VectorIndex index(*in.value().vectors);
   std::vector<NetVoltage> out;
   for (const NetNameEntry& entry : in.value().map->entries()) {
-    if (!entry.rnode.empty()) {
-      continue;  // one value per net
+    if (!pd::net_value_entry(*in.value().map, entry)) {
+      continue;  // one value per net (M9 R7: a killed net's first rnode)
     }
     if (const Vector* v = index.find(entry.sim_name)) {
       out.push_back(NetVoltage{entry.layout_name, pd::value_at(*v, in.value().at)});

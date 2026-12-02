@@ -19,10 +19,18 @@
 // crowbar current runs through R2 (out.t0 -> out.t1, the pfet drain to
 // the nfet drain); R1 and R0 lead to gates only.
 //
+// M9 R7 (SIMLAYOUT) closed the three M9 gaps this run first showed: the
+// rnodes `out.t0`..`out.t3` are rnode entries of net `out` (extresist
+// killed `out`), named on the conductor rather than the n-well under
+// `out.t0`, and every extresist resistor has its segment width (2 units of
+// metal1, 0.2 µm) and thickness (0.05 µm) from the layout, so the feed
+// gives a linear current density.
+//
 // Owner: OVERLAY (M10 3D task 15.4).
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <cmath>
 #include <memory>
 #include <sstream>
@@ -188,26 +196,41 @@ TEST_CASE("Current density from a simulation result: a real M9 job of a small ce
     CHECK(r2.node2 == "out.t1");
     CHECK(std::fabs(currents.value()[2].amps - 1.6e-4) < 1e-7);  // the supply's 160 uA
 
-    // M9 gaps this run shows (open items of M9 task 14.2; when M9 closes
-    // them, these checks change to the rnode names, net `out` and a density):
-    // - the netlister lists the rnodes `out.t0`..`out.t3` as nets (extresist
-    //   killed `out`), so the map gives them no `rnode` name and the feed
-    //   names an edge's ends by their layout names;
-    // - `out.t0`'s layout name is taken at its `rnode` point (2,12), on the
-    //   pdiff edge inside the n-well, and comes out `well_n8_8#`;
-    // - the layout netlister writes no `w=` on extresist resistors, so there
-    //   is no linear density (the width should come from the extresist
-    //   geometry).
+    // The rnodes are entries of net `out`, by their rnode names; no entry
+    // but the well's own is named after the n-well.
+    std::size_t rnodes = 0;
     for (const sim::NetNameEntry& e : job.names->entries()) {
-      CHECK(e.rnode.empty());
+      CAPTURE(e.spice_name);
+      if (!e.rnode.empty()) {
+        ++rnodes;
+        CHECK(e.layout_name == "out");
+        CHECK(e.rnode == e.spice_name);
+      } else if (e.spice_name != "well_n8_8#") {
+        CHECK(e.layout_name != "well_n8_8#");
+      }
     }
+    CHECK(rnodes == 4);
+    const sim::NetNameEntry* vdd = job.names->find_spice_name("VDD");
+    REQUIRE(vdd != nullptr);
+    CHECK(vdd->layout_name == "VDD");
     const sim::EdgeCurrent& e2 = currents.value()[2];
-    CHECK(e2.net == "well_n8_8#");
-    CHECK(e2.node1 == "well_n8_8#");
-    CHECK(e2.node2 == "out");
-    for (const sim::EdgeCurrent& e : currents.value()) {
-      CHECK_FALSE(e.linear_density.has_value());
+    CHECK(e2.net == "out");
+    CHECK(e2.node1 == "out.t0");
+    CHECK(e2.node2 == "out.t1");
+    // Each segment is metal1, 2 units (0.2 µm) wide and 0.05 µm thick.
+    for (std::size_t i = 0; i < 3; ++i) {
+      const sim::ResistorEdge& r = (*job.resistors)[i];
+      CAPTURE(r.name);
+      REQUIRE(r.width_um.has_value());
+      CHECK(std::fabs(*r.width_um - 0.2) < 1e-9);
+      REQUIRE(r.thickness_um.has_value());
+      CHECK(std::fabs(*r.thickness_um - 0.05) < 1e-9);
+      const sim::EdgeCurrent& e = currents.value()[i];
+      REQUIRE(e.linear_density.has_value());
+      CHECK(*e.linear_density == std::fabs(e.amps) * 1e3 / *r.width_um);
+      REQUIRE(e.volumetric_density.has_value());
     }
+    CHECK(std::fabs(*e2.linear_density - 0.8) < 1e-3);  // 0.16 mA over 0.2 µm
 
     // The overlay over the network and nodes the preparation wrote.
     ov::ResistanceOptions res_options;
@@ -227,14 +250,13 @@ TEST_CASE("Current density from a simulation result: a real M9 job of a small ce
     const ov::FieldSet& fs = set.value();
     CHECK(fs.run_id == job.id);
     CHECK_FALSE(fs.time.has_value());
-    // Every edge is placed (its ends are `.ext` nodes, not rnodes; see
-    // above) and has no value: never |I| / w (Q-MISC-115).
+    // Every edge is placed and has M9's linear density as its value.
     CHECK(fs.no_position == 0);
     REQUIRE(fs.samples.size() == 3);
-    CHECK(fs.samples[2].key == "well_n8_8#:well_n8_8#-out");
-    CHECK(fs.no_value == 3);
-    for (const ov::FieldSample& s : fs.samples) {
-      CHECK(std::isnan(s.value));
+    CHECK(fs.samples[2].key == "out:out.t0-out.t1");
+    CHECK(fs.no_value == 0);
+    for (std::size_t i = 0; i < 3; ++i) {
+      CHECK(fs.samples[i].value == *currents.value()[i].linear_density);
     }
 
     const ov::OverlayScene scene =
@@ -244,10 +266,9 @@ TEST_CASE("Current density from a simulation result: a real M9 job of a small ce
     CHECK(scene.legend.unit == "mA/µm");
     CHECK(scene.dataset.run_id == job.id);
     CHECK(scene.legend.notice.find("Run " + job.id) != std::string::npos);
-    CHECK(scene.notice.find("3 items have no current.density value") != std::string::npos);
+    CHECK(scene.notice.find("have no current.density value") == std::string::npos);
     REQUIRE_FALSE(scene.prisms.empty());
-    for (const ov::ColoredPrism& p : scene.prisms) {
-      CHECK(p.rgb == ov::kNoDataColor);
-    }
+    CHECK(std::any_of(scene.prisms.begin(), scene.prisms.end(),
+                      [](const ov::ColoredPrism& p) { return p.rgb != ov::kNoDataColor; }));
   }
 }

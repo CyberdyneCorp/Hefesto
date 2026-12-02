@@ -1,0 +1,24 @@
+* SIM-XP-01 reference deck chain: input/chain.cir plus its control block
+* SPDX-License-Identifier: Apache-2.0
+* Copyright 2026 The Hefesto Authors
+.lib "/work/input/pdk/sky130A/libs.tech/combined/sky130.lib.spice" tt
+.subckt inv A Y VPWR VGND
+X1 Y A VGND VGND sky130_fd_pr__nfet_01v8 w=0.65 l=0.15
+X2 Y A VPWR VPWR sky130_fd_pr__pfet_01v8_hvt w=1 l=0.15
+C1 Y VGND 2f
+.ends
+Vdd vdd 0 1.8
+Vin n0 0 pulse(0 1.8 1n 100p 100p 5n 10n)
+X0 n0 n1 vdd 0 inv
+X1 n1 n2 vdd 0 inv
+X2 n2 n3 vdd 0 inv
+X3 n3 n4 vdd 0 inv
+X4 n4 n5 vdd 0 inv
+.tran 10p 20n
+.control
+set numdgt=12
+run
+setplot tran1
+write /work/out/chain.raw
+.endc
+.end

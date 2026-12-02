@@ -165,3 +165,36 @@ TEST_CASE("Verilog, .sim and .ext reads use their readers", "[cap:lvs-netlist-in
   CHECK(r.has_cell("x.ext", 2));
   CHECK(r.db.next_file == 3);
 }
+
+namespace {
+
+/// The NG-READ-01 numbering: `x.sim` took 3; `star` and `bar` have no known
+/// suffix and are detected by their first character.
+void first_character_numbers(bool compat, lvs::FileNumber star, lvs::FileNumber suffixed) {
+  Reading r;
+  r.add_file("/in/star", "* star\n.subckt st a b\nR1 a b 1k\n.ends\n");
+  r.add_file("/in/x.spice", "* x\n.subckt xs a b\n.ends\n");
+  const auto by_content = lvs::resolve_source(path("/in/star"), r.files);
+  REQUIRE(by_content.ok());
+  CHECK(by_content.value().from_content);
+  CHECK(lvs::automatic_file_number(4, by_content.value(), compat) == star);
+  const auto by_suffix = lvs::resolve_source(path("/in/x.spice"), r.files);
+  REQUIRE(by_suffix.ok());
+  CHECK_FALSE(by_suffix.value().from_content);
+  CHECK(lvs::automatic_file_number(4, by_suffix.value(), compat) == suffixed);
+  // In memory, a source without a known suffix is detected by content too.
+  const auto memory = lvs::resolve_source(in_memory("bar", "| units: 100\n"), r.files);
+  REQUIRE(memory.ok());
+  CHECK(memory.value().from_content);
+}
+
+}  // namespace
+
+TEST_CASE("R6-14: a read detected by its first character skips a file number, netgen-compat ON (NG-READ-01)",
+          "[cap:lvs-netlist-input][req:Format selection]") {
+  first_character_numbers(true, 5, 4);
+}
+
+TEST_CASE("R6-14: no file number is skipped, netgen-compat OFF", "[cap:lvs-netlist-input][req:Format selection]") {
+  first_character_numbers(false, 4, 4);
+}

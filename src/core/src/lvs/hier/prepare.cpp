@@ -59,7 +59,7 @@ std::optional<std::size_t> flatten_bounded(RunState& state, bool first, CellId p
                                                           std::to_string(limit) + " devices in a cell.");
     return std::nullopt;
   }
-  // Proposed row R6-22: ON evaluates copied expressions with the
+  // R6-22: ON evaluates copied expressions with the
   // subcircuit's own defaults (NG-HIER-13), OFF with the instance's.
   return flatten_instances(db, parent, klass, !state.options.netgen_compat);
 }
@@ -199,7 +199,7 @@ class PreMatch {
   /// agreement (none moves away, at least one gets closer). With no such
   /// child class the condition holds vacuously, so a class pair whose cells
   /// hold no instances is flattened in both (NG-PROP-10, NG-SET-08;
-  /// proposed row R6-24).
+  /// row R6-24).
   bool both_improve(const std::string& key, const Tally& t1, const Tally& t2, CellId x1, CellId x2) const {
     const Tally child1 = tally(true, x1);
     const Tally child2 = tally(false, x2);
@@ -303,7 +303,7 @@ std::vector<bool> nets_in_use(const Cell& cell) {
 /// an empty line, then these lines for either cell (the NG-* captures).
 void log_disconnected_ports(RunState& state, const Cell& cell) {
   // netgen-compat ON: netgen logs no disconnected node of a cell read from
-  // structural Verilog (NG-NAME-02, NG-PIN-04; proposed row R6-26).
+  // structural Verilog (NG-NAME-02, NG-PIN-04; row R6-26).
   if (state.options.netgen_compat && cell.flags.verilog) {
     return;
   }
@@ -325,7 +325,8 @@ void begin_attempt(RunState& state, CellId cell1, CellId cell2) {
 /// anything.
 bool prematch_round(RunState& state, CellId cell1, CellId cell2, bool top) {
   const bool flattened = PreMatch{state, cell1, cell2}.round();
-  const auto zero = remove_zero_valued(state.db1, cell1, state.db2, cell2, top);
+  const auto zero = remove_zero_valued(state.db1, cell1, state.db2, cell2, top,
+                                       state.options.netgen_compat);
   log_lines(state, zero.log, false);
   return flattened || zero.zero_valued_removed > 0;
 }

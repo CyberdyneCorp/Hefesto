@@ -1,0 +1,9 @@
+free_rawfile(): clearing data
+raw_read(): no useful data found
+extra_rawfile() read: /work/out/test_inv.raw not found or no "op" analysis
+free_rawfile(): clearing data
+raw_read(): no useful data found
+extra_rawfile() read: /work/out/test_inv.raw not found or no "dc" analysis
+Raw file data read: /work/out/test_inv.raw
+points=9040, vars=131, datasets=2 sim_type=tran
+free_rawfile(): clearing data

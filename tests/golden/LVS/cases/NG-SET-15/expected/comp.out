@@ -1,0 +1,39 @@
+
+Subcircuit summary:
+Circuit 1: blk                             |Circuit 2: blk2                            
+-------------------------------------------|-------------------------------------------
+nmos (1)                                   |nmos (1)                                   
+Number of devices: 1                       |Number of devices: 1                       
+Number of nets: 2                          |Number of nets: 2                          
+---------------------------------------------------------------------------------------
+Netlists match uniquely.
+
+Subcircuit pins:
+Circuit 1: blk                             |Circuit 2: blk2                            
+-------------------------------------------|-------------------------------------------
+q                                          |x **Mismatch**                             
+p                                          |y **Mismatch**                             
+---------------------------------------------------------------------------------------
+Cell pin lists for blk and blk2 altered to match.
+Device classes blk and blk2 are equivalent.
+
+Subcircuit summary:
+Circuit 1: top                             |Circuit 2: top                             
+-------------------------------------------|-------------------------------------------
+blk (1)                                    |blk2 (1)                                   
+Number of devices: 1                       |Number of devices: 1                       
+Number of nets: 2                          |Number of nets: 2                          
+---------------------------------------------------------------------------------------
+Netlists match uniquely.
+
+Subcircuit pins:
+Circuit 1: top                             |Circuit 2: top                             
+-------------------------------------------|-------------------------------------------
+y                                          |y                                          
+a                                          |a                                          
+---------------------------------------------------------------------------------------
+Cell pin lists are equivalent.
+Device classes top and top are equivalent.
+
+Final result: Circuits match uniquely.
+.

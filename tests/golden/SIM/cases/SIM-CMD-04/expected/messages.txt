@@ -1,0 +1,2 @@
+inv_xx: ERROR, library file <work>/input/pdk/sky130A/libs.tech/combined/sky130.lib.spice, section definition xx not found
+inv_xx: ERROR: fatal error in ngspice, exit(1)

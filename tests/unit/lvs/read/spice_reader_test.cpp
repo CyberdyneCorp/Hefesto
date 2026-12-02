@@ -124,33 +124,55 @@ TEST_CASE("binary input stops the read", "[cap:lvs-netlist-input][req:SPICE lexi
   REQUIRE_FALSE(read.ok());
   CHECK(read.error().code == codes::kBinary);
   CHECK(read.error().text == "Input file \"in.spice\" appears to be binary. . . bailing out");
-  // A token is binary when it is shorter than four times its count of
-  // non-ASCII bytes; a longer UTF-8 name is not.
-  Reading utf8;
-  CHECK(utf8.read("R1 n\xC3\xA9t_a_b b 1k\n").ok());
+  // An unknown card's first token is binary when it is shorter than four
+  // times its count of non-ASCII bytes; a longer one is not.
+  Reading longer;
+  CHECK(longer.read("Zn\xC3\xA9t_a_b b 1k\n").ok());
 }
 
-TEST_CASE("a short UTF-8 name, netgen-compat ON (NG-NAME-03, R6-11)",
-          "[cap:lvs-netlist-input][req:SPICE lexical structure]") {
-  // The capture shows netgen reading `n\xc3\xa9t1`: well-formed UTF-8
-  // sequences are not counted as binary bytes.
-  Reading r;
-  REQUIRE(r.read("R1 n\xC3\xA9t1 b 1k\nR2 n\xC3\xA9t b 1k\n").ok());
-  const auto& top = r.cell("in.spice");
-  CHECK(top.find_net("n\xC3\xA9t1") != lvs::kNoNet);
-  // a stray high byte that is no UTF-8 sequence still counts
-  Reading stray;
-  CHECK_FALSE(stray.read("R1 n\xE9t b 1k\n").ok());
+namespace {
+
+// R6-1 (A), approved 2026-12-01 (replaces R6-11): the binary-input test
+// reads only the first token of a card no rule recognises, in both modes.
+void binary_test_reads_unknown_cards_only(bool compat) {
+  Reading names;
+  names.options.netgen_compat = compat;
+  // Names and values with mostly non-ASCII bytes are never tested
+  // (NG-NAME-03 reads the port and net `n\xc3\xa9t1`), nor is a stray
+  // high byte that forms no UTF-8 sequence.
+  REQUIRE(names.read(".subckt top n\xC3\xA9t1\nR1 n\xC3\xA9t1 b 1k\nR2 n\xE9t b \xE9\xE9\n.ends\n").ok());
+  CHECK(names.cell("top").find_net("n\xC3\xA9t1") != lvs::kNoNet);
+  CHECK(names.cell("top").find_net("n\xE9t") != lvs::kNoNet);
+  // A known card whose first token is mostly non-ASCII is not tested
+  // either: `X\xE9\xE9` is a call.
+  Reading call;
+  call.options.netgen_compat = compat;
+  REQUIRE(call.read(".subckt sub a\n.ends\nX\xE9\xE9 n sub\n").ok());
+  // The first token of an unknown card, and of an unknown dot card, is.
+  for (const std::string& text : {std::string{"R1 a b 1k\n\xE9\xE9t a b\n"}, std::string{".\xE9\xE9 a b\n"}}) {
+    Reading unknown;
+    unknown.options.netgen_compat = compat;
+    const auto read = unknown.read(text);
+    REQUIRE_FALSE(read.ok());
+    CHECK(read.error().code == codes::kBinary);
+  }
+  // An unknown card whose first token is mostly ASCII is ignored.
+  Reading ascii;
+  ascii.options.netgen_compat = compat;
+  REQUIRE(ascii.read("Zn\xC3\xA9t_a_b a b\n").ok());
+  CHECK(ascii.texts(codes::kIgnoredCard) == Names{"Ignoring line starting with token: Zn\xC3\xA9t_a_b"});
 }
 
-TEST_CASE("a short UTF-8 name, netgen-compat OFF (NG-NAME-03, R6-11)",
+}  // namespace
+
+TEST_CASE("R6-1: the binary-input test reads only an unknown card's first token, netgen-compat ON",
           "[cap:lvs-netlist-input][req:SPICE lexical structure]") {
-  // The spec rule: every byte of 0x80 and above counts.
-  Reading r;
-  r.options.netgen_compat = false;
-  const auto read = r.read("R1 n\xC3\xA9t1 b 1k\n");
-  REQUIRE_FALSE(read.ok());
-  CHECK(read.error().code == codes::kBinary);
+  binary_test_reads_unknown_cards_only(true);
+}
+
+TEST_CASE("R6-1: the binary-input test reads only an unknown card's first token, netgen-compat OFF",
+          "[cap:lvs-netlist-input][req:SPICE lexical structure]") {
+  binary_test_reads_unknown_cards_only(false);
 }
 
 // ---------------------------------------------------------------- .subckt
@@ -278,6 +300,7 @@ TEST_CASE("plain resistor", "[cap:lvs-netlist-input][req:SPICE primitive device 
 
 TEST_CASE("value and model tokens of C and R", "[cap:lvs-netlist-input][req:SPICE primitive device cards]") {
   Reading r;
+  r.options.netgen_compat = false;  // the CDL meaning of `$[rpoly]` (R6-6)
   REQUIRE(r.read("C1 a b 1p cmim\nC2 a b\nR2 a b 2k $[rpoly] m=2\nR3 a b rhigh\n").ok());
   const auto& cmim = r.cell("cmim");
   CHECK(cmim.device_class == lvs::DeviceClass::capacitor);
@@ -292,6 +315,26 @@ TEST_CASE("value and model tokens of C and R", "[cap:lvs-netlist-input][req:SPIC
   CHECK(property(r2, "m") == "2");
   CHECK(r.cell("rpoly").properties[0].type == lvs::PropertyType::value);
   CHECK(property(instance(top, "rhigh:3"), "value") == "<none>");
+}
+
+TEST_CASE("R6-6: a CDL $[name] model token, netgen-compat ON, is the whole token (NG-READ-06)",
+          "[cap:lvs-netlist-input][req:SPICE primitive device cards]") {
+  Reading r;
+  REQUIRE(r.read(".subckt top a b\nR5 a b $[rpoly] 1k\n.ends\n").ok());
+  CHECK_FALSE(r.has_cell("rpoly"));
+  CHECK(r.cell("$[rpoly]").device_class == lvs::DeviceClass::resistor);
+  // The token does not stop the value that follows it.
+  CHECK(property(instance(r.cell("top"), "$[rpoly]:5"), "value") == "1k");
+}
+
+TEST_CASE("R6-6: a CDL $[name] model token, netgen-compat OFF, names the model",
+          "[cap:lvs-netlist-input][req:SPICE primitive device cards]") {
+  Reading r;
+  r.options.netgen_compat = false;
+  REQUIRE(r.read(".subckt top a b\nR5 a b $[rpoly] 1k\n.ends\n").ok());
+  CHECK_FALSE(r.has_cell("$[rpoly]"));
+  CHECK(r.cell("rpoly").device_class == lvs::DeviceClass::resistor);
+  CHECK(property(instance(r.cell("top"), "rpoly:5"), "value") == "1k");
 }
 
 TEST_CASE("every primitive card makes its class", "[cap:lvs-netlist-input][req:SPICE primitive device cards]") {
@@ -452,13 +495,29 @@ TEST_CASE("a cell named like a parameter is a cell", "[cap:lvs-netlist-input][re
   CHECK(property(x1, "m") == "3");
 }
 
-TEST_CASE("a cell instanced inside itself stops the read",
+TEST_CASE("R8-6: a cell instanced inside itself fails the read, netgen-compat OFF",
           "[cap:lvs-netlist-input][req:SPICE subcircuit calls and placeholders]") {
   Reading r;
-  const auto read = r.read(".subckt loop a\nX1 a loop\n.ends\n");
+  r.options.netgen_compat = false;
+  const auto read = r.read(".subckt loop a\nX1 a loop\n.ends\n.subckt after b\n.ends\n");
   REQUIRE_FALSE(read.ok());
   CHECK(read.error().code == codes::kSelfInstance);
   CHECK(read.error().text == "Fatal: Class \"loop\" is instanced inside of itself!");
+  CHECK_FALSE(r.has_cell("loop"));
+}
+
+TEST_CASE("R8-6: a cell instanced inside itself stops the read and keeps it, netgen-compat ON (NG-READ-07)",
+          "[cap:lvs-netlist-input][req:SPICE subcircuit calls and placeholders]") {
+  Reading r;
+  const auto read = r.read(".subckt inv A Y\n.ends\n.subckt loop a\nX1 a loop\n.ends\n.subckt after b\n.ends\n");
+  REQUIRE(read.ok());
+  CHECK(r.texts(codes::kSelfInstance) == Names{"Fatal: Class \"loop\" is instanced inside of itself!"});
+  CHECK(r.has_cell("inv"));
+  CHECK(r.has_cell("loop"));
+  CHECK(r.cell("loop").instances.empty());
+  CHECK_FALSE(r.has_cell("after"));  // reading stopped at the call
+  CHECK(r.texts(codes::kMissingEnds).empty());
+  CHECK(r.texts(codes::kSummary).empty());
 }
 
 TEST_CASE("ignored and shorted classes", "[cap:lvs-netlist-input][req:SPICE subcircuit calls and placeholders]") {

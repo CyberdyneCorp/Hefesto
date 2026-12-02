@@ -24,29 +24,6 @@
 
 namespace hefesto::sim::cmdimpl {
 
-namespace {
-
-constexpr std::array<const char*, 8> kStateNames{"queued",    "preparing", "loading",  "running",
-                                                 "paused",    "completed", "failed",   "cancelled"};
-
-/// Facts of the pinned engine build (third_party/ngspice/pin.json, the
-/// manifest's `<release>-hefesto<n>` and the spec's feature table). The
-/// worker's hello carries the version only; these stay constants until it
-/// reports its features (open item of M9 R4).
-constexpr std::string_view kEngineVersion = "47-hefesto2";
-constexpr std::string_view kEngineFeatures = "xspice,osdi,klu";
-constexpr std::string_view kEngineOsdi = "psp103_nqs,r3_cmc,mosvar";
-constexpr bool kIpad = kPlatformResultBudget == kIpadResultBudget;
-
-std::string state_name(JobState s) {
-  return kStateNames[static_cast<std::size_t>(s)];
-}
-
-bool is_final(JobState s) {
-  return s == JobState::completed || s == JobState::failed || s == JobState::cancelled;
-}
-
-/// The plot name of a job's vectors: the analysis named by its scale.
 std::string plot_name(const std::vector<Vector>& vectors) {
   if (vectors.empty()) {
     return {};
@@ -59,6 +36,27 @@ std::string plot_name(const std::vector<Vector>& vectors) {
     return vectors.size() > 1 && ascii_lower(vectors[1].name).starts_with("onoise") ? "noise1" : "ac1";
   }
   return vectors.front().real.size() <= 1 ? "op1" : "dc1";
+}
+
+namespace {
+
+constexpr std::array<const char*, 8> kStateNames{"queued",    "preparing", "loading",  "running",
+                                                 "paused",    "completed", "failed",   "cancelled"};
+
+/// Facts of the pinned engine build (the spec's feature table; the version
+/// is kEngineVersion, sim_command.hpp). The worker's hello carries the
+/// version only; these stay constants until it reports its features (open
+/// item of M9 R4).
+constexpr std::string_view kEngineFeatures = "xspice,osdi,klu";
+constexpr std::string_view kEngineOsdi = "psp103_nqs,r3_cmc,mosvar";
+constexpr bool kIpad = kPlatformResultBudget == kIpadResultBudget;
+
+std::string state_name(JobState s) {
+  return kStateNames[static_cast<std::size_t>(s)];
+}
+
+bool is_final(JobState s) {
+  return s == JobState::completed || s == JobState::failed || s == JobState::cancelled;
 }
 
 diag::Diagnostic no_job(const std::string& id) {
@@ -110,36 +108,6 @@ std::string job_diagnostic(const JobRecord& rec) {
   return rec.diagnostics.empty() ? std::string{"no diagnostic"} : rec.diagnostics.front().text;
 }
 
-/// Writes result.raw, log.txt and deck.spice of a final job (Result
-/// storage); failures to write are reported, not fatal to the job.
-void store_job(Call& call, const JobId& id, const PreparedDeck& deck) {
-  const JobRecord* rec = call.jobs().record(id);
-  if (rec == nullptr) {
-    return;
-  }
-  ResultStore& store = call.results();
-  const platform::Path folder = store.root / id;
-  (void)store.files->create_directories(folder);
-  std::string log;
-  for (const LogLine& line : rec->log) {
-    log += (line.error ? "E " : "O ") + line.text + "\n";
-  }
-  std::string text;
-  for (const std::string& line : deck.lines) {
-    text += line + "\n";
-  }
-  bool ok = store.files->write_atomic(folder / "log.txt", log).ok();
-  ok = store.files->write_atomic(folder / "deck.spice", text).ok() && ok;
-  if (!rec->vectors.empty()) {
-    ok = store.write_raw(id, Plot{plot_name(rec->vectors), rec->vectors}).ok() && ok;
-  }
-  if (!ok) {
-    call.ctx.emit(diag::make(cmd_codes::kStoreWarning, "sim: the results of job " + id + " could not be stored in " +
-                                                    folder.string()));
-  }
-}
-
-
 Result run_single(Call& call, const Testbench& base, const std::optional<std::string>& corner, bool wait) {
   Testbench tb = base;
   if (corner) {
@@ -149,17 +117,20 @@ Result run_single(Call& call, const Testbench& base, const std::optional<std::st
   if (!deck.ok()) {
     return Call::fail(deck.error());
   }
-  const PreparedDeck kept = deck.value();
+  PreparedDeck kept = deck.value();
   auto id = call.jobs().submit(std::move(deck.value()), JobOptions{tb.name, tb.corner.empty() ? "default" : tb.corner,
                                                                    std::nullopt, 1, layout_dut(tb)});
   if (!id.ok()) {
     return Call::fail(id.error());
   }
   call.remember_job(id.value());
+  // M9 R7 fix pass: stored when it ends, with or without -wait (job.json too).
+  keep_for_store(call.ctx, call.session, id.value(), std::move(kept));
   call.jobs().poll();
+  store_finished_jobs(call.ctx, call.session);
   if (wait) {
     call.wait_for({id.value()});
-    store_job(call, id.value(), kept);
+    store_finished_jobs(call.ctx, call.session);
     if (auto failed = first_unfinished(call, {id.value()})) {
       return *failed;
     }

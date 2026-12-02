@@ -1,0 +1,25 @@
+* load the written raw files
+* SPDX-License-Identifier: Apache-2.0
+* Copyright 2026 The Hefesto Authors
+.control
+set numdgt=12
+load /work/out/op-bin.raw
+let hv_op_bin = v(out)
+echo "CSV load_op-bin,$&hv_op_bin"
+load /work/out/op-ascii.raw
+let hv_op_ascii = v(out)
+echo "CSV load_op-ascii,$&hv_op_ascii"
+load /work/out/tran-bin.raw
+let hv_tran_bin = v(out)[length(time)-1]
+echo "CSV load_tran-bin,$&hv_tran_bin"
+load /work/out/tran-ascii.raw
+let hv_tran_ascii = v(out)[length(time)-1]
+echo "CSV load_tran-ascii,$&hv_tran_ascii"
+load /work/out/ac-bin.raw
+let hv_ac_bin = mag(v(out)[10])
+echo "CSV load_ac-bin,$&hv_ac_bin"
+load /work/out/ac-ascii.raw
+let hv_ac_ascii = mag(v(out)[10])
+echo "CSV load_ac-ascii,$&hv_ac_ascii"
+.endc
+.end

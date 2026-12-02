@@ -164,7 +164,7 @@ struct Comparison::State {
   [[nodiscard]] bool mismatched() const;
   /// True when a net of net class `c` is on a pin of a device whose class is
   /// illegal (a matched net pair next to a mismatched device, NG-HIER-07;
-  /// proposed row R6-17).
+  /// row R6-17).
   [[nodiscard]] bool touches_illegal_device(std::size_t c) const;
   /// The classes of `partition` the mismatch reports list (see
   /// Comparison::illegal_net_classes), each vertex mapped by `id_of`; a

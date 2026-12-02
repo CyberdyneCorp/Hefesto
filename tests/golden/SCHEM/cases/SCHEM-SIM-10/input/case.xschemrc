@@ -1,0 +1,2 @@
+# The models of the sky130-ngspice data set (staged under input/pdk), after the PDK's xschemrc.
+set SKYWATER_MODELS /work/input/pdk/sky130A/libs.tech/combined

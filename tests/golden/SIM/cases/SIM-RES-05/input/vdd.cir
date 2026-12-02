@@ -1,0 +1,8 @@
+* SIM-RES-05 deck vdd (Hefesto-authored, tools/golden/authoring/sim_cases.py)
+* SPDX-License-Identifier: Apache-2.0
+* Copyright 2026 The Hefesto Authors
+Vdd vdd 0 1.8
+R1 vdd out 1k
+C1 out 0 1p
+.tran 10p 5n
+.end

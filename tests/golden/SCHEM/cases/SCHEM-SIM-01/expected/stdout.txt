@@ -1,0 +1,43 @@
+raw_read op -> 0 1
+raw loaded -> 0 0
+raw rawfile -> 0 /work/out/dc_lv_nmos.raw
+raw sim_type -> 0 op
+raw vars -> 0 9
+raw datasets -> 0 1
+raw points -> 0 1
+raw points 0 -> 0 1
+raw list -> 0 {v(g)
+v(d)
+v(n.xm1.nsg13_lv_nmos#gp)
+v(n.xm1.nsg13_lv_nmos#noi)
+v(n.xm1.nsg13_lv_nmos#si)
+v(net1)
+i(vd)
+i(vds)
+i(vgs)}
+op i(vd) -> 0 0.00025905424
+op v(g) -> 0 1.2
+op values i(vd) -> 0 {0.0002590542429090786 }
+raw_read dc -> 0 1
+raw loaded -> 0 0
+raw rawfile -> 0 /work/out/dc_lv_nmos.raw
+raw sim_type -> 0 dc
+raw vars -> 0 10
+raw datasets -> 0 1
+raw points -> 0 968
+raw points 0 -> 0 968
+raw list -> 0 {v(v-sweep)
+v(d)
+v(g)
+v(n.xm1.nsg13_lv_nmos#gp)
+v(n.xm1.nsg13_lv_nmos#noi)
+v(n.xm1.nsg13_lv_nmos#si)
+v(net1)
+i(vd)
+i(vds)
+i(vgs)}
+dc points 1 -> 0 {}
+dc value i(vd) 10 2 -> 0 0
+dc values i(vd) 3 -> 0 {}
+raw_clear -> 0 {}
+raw loaded -> 0 -1

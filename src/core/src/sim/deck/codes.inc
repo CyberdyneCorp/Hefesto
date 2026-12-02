@@ -35,3 +35,9 @@ HEFESTO_SIM_CODE("SIM-DECK-019", warning, "A layout DUT is simulated from its ex
 HEFESTO_SIM_CODE("SIM-DECK-020", warning, "A net of a layout DUT has no layout name.")
 HEFESTO_SIM_CODE("SIM-DECK-021", error, "The resistance extraction of a layout DUT failed.")
 HEFESTO_SIM_CODE("SIM-DECK-022", error, "The net-name map limit of a layout DUT was exceeded.")
+
+// M9 R7 (SIMCORE, tasks 13.1 and 13.2): model library resolution and the descriptors.
+HEFESTO_SIM_CODE("SIM-DECK-023", error, "A deck file reference names an environment variable other than $PDK_ROOT or $PDKPATH.")
+HEFESTO_SIM_CODE("SIM-DECK-024", warning, "A file reference of a schematic deck resolves nowhere and is commented out.")
+HEFESTO_SIM_CODE("SIM-DECK-025", error, "No bundled model descriptor for the PDK.")
+HEFESTO_SIM_CODE("SIM-DECK-026", error, "A PDK descriptor command other than set, unset or option.")

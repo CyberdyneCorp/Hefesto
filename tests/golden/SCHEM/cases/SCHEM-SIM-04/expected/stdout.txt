@@ -1,0 +1,252 @@
+placed M1 gf180mcu_fd_pr/annotate_fet_params.sym
+placed M2 gf180mcu_fd_pr/nfet3_03v3.sym
+placed M3 gf180mcu_fd_pr/nfet3_03v3_dss.sym
+placed M4 gf180mcu_fd_pr/nfet3_05v0.sym
+placed M5 gf180mcu_fd_pr/nfet3_06v0.sym
+placed M6 gf180mcu_fd_pr/nfet3_06v0_dss.sym
+placed M7 gf180mcu_fd_pr/nfet3_06v0_nvt.sym
+skipped nfet3_10v0_asym.sym
+placed M8 gf180mcu_fd_pr/nfet_03v3.sym
+placed M9 gf180mcu_fd_pr/nfet_03v3_dss.sym
+placed M10 gf180mcu_fd_pr/nfet_05v0.sym
+placed M11 gf180mcu_fd_pr/nfet_06v0.sym
+placed M12 gf180mcu_fd_pr/nfet_06v0_dss.sym
+placed M13 gf180mcu_fd_pr/nfet_06v0_nvt.sym
+skipped nfet_10v0_asym.sym
+placed M14 gf180mcu_fd_pr/pfet3_03v3.sym
+placed M15 gf180mcu_fd_pr/pfet3_03v3_dss.sym
+placed M16 gf180mcu_fd_pr/pfet3_05v0.sym
+placed M17 gf180mcu_fd_pr/pfet3_06v0.sym
+placed M18 gf180mcu_fd_pr/pfet3_06v0_dss.sym
+skipped pfet3_10v0_asym.sym
+placed M19 gf180mcu_fd_pr/pfet_03v3.sym
+placed M20 gf180mcu_fd_pr/pfet_03v3_dss.sym
+placed M21 gf180mcu_fd_pr/pfet_05v0.sym
+placed M22 gf180mcu_fd_pr/pfet_06v0.sym
+placed M23 gf180mcu_fd_pr/pfet_06v0_dss.sym
+skipped pfet_10v0_asym.sym
+netlist 1
+annotate_op -> 0 {}
+raw loaded -> 0 0
+M1 text 1: {}
+M1 text 2: M1
+M2 text 1: XM2
+M2 text 2: S
+M2 text 3: D
+M2 text 4: G
+M2 text 5: nfet_03v3
+M2 text 6: GND
+M2 text 7: {1 x 0.22u / 0.28u}
+M2 text 8: nf=1
+M2 text 9: gm=?
+M2 text 10: {}
+M3 text 1: S
+M3 text 2: D
+M3 text 3: G
+M3 text 4: nfet_03v3_dss
+M3 text 5: GND
+M3 text 6: {1 x 0.22u / 0.28u}
+M3 text 7: nf=1
+M3 text 8: gm=?
+M3 text 9: {}
+M3 text 10: XM3
+M4 text 1: S
+M4 text 2: D
+M4 text 3: G
+M4 text 4: nfet_05v0
+M4 text 5: GND
+M4 text 6: {1 x 0.30u / 0.60u}
+M4 text 7: nf=1
+M4 text 8: gm=?
+M4 text 9: {}
+M4 text 10: XM4
+M5 text 1: S
+M5 text 2: D
+M5 text 3: G
+M5 text 4: nfet_06v0
+M5 text 5: GND
+M5 text 6: {1 x 0.30u / 0.70u}
+M5 text 7: nf=1
+M5 text 8: gm=?
+M5 text 9: {}
+M5 text 10: XM5
+M6 text 1: S
+M6 text 2: D
+M6 text 3: G
+M6 text 4: nfet_06v0_dss
+M6 text 5: GND
+M6 text 6: {1 x 0.30u / 0.70u}
+M6 text 7: nf=1
+M6 text 8: gm=?
+M6 text 9: {}
+M6 text 10: XM6
+M7 text 1: S
+M7 text 2: D
+M7 text 3: G
+M7 text 4: nfet_06v0
+M7 text 5: GND
+M7 text 6: {1 x 0.80u / 1.80u}
+M7 text 7: nf=1
+M7 text 8: gm=?
+M7 text 9: {}
+M7 text 10: XM7
+M8 text 1: XM8
+M8 text 2: S
+M8 text 3: D
+M8 text 4: B
+M8 text 5: G
+M8 text 6: nfet_03v3
+M8 text 7: {1 x 0.22u / 0.28u}
+M8 text 8: nf=1
+M8 text 9: gm=?
+M8 text 10: {}
+M9 text 1: S
+M9 text 2: D
+M9 text 3: B
+M9 text 4: G
+M9 text 5: nfet_03v3_dss
+M9 text 6: {1 x 0.22u / 0.28u}
+M9 text 7: nf=1
+M9 text 8: gm=?
+M9 text 9: {}
+M9 text 10: XM9
+M10 text 1: S
+M10 text 2: D
+M10 text 3: B
+M10 text 4: G
+M10 text 5: nfet_05v0
+M10 text 6: {1 x 0.30u / 0.60u}
+M10 text 7: nf=1
+M10 text 8: gm=?
+M10 text 9: {}
+M10 text 10: XM10
+M11 text 1: S
+M11 text 2: D
+M11 text 3: B
+M11 text 4: G
+M11 text 5: nfet_06v0
+M11 text 6: {1 x 0.30u / 0.70u}
+M11 text 7: nf=1
+M11 text 8: gm=?
+M11 text 9: {}
+M11 text 10: XM11
+M12 text 1: S
+M12 text 2: D
+M12 text 3: B
+M12 text 4: G
+M12 text 5: nfet_06v0_dss
+M12 text 6: {1 x 0.30u / 0.70u}
+M12 text 7: nf=1
+M12 text 8: gm=?
+M12 text 9: {}
+M12 text 10: XM12
+M13 text 1: S
+M13 text 2: D
+M13 text 3: B
+M13 text 4: G
+M13 text 5: nfet_06v0
+M13 text 6: {1 x 0.80u / 1.80u}
+M13 text 7: nf=1
+M13 text 8: gm=?
+M13 text 9: {}
+M13 text 10: XM13
+M14 text 1: D
+M14 text 2: S
+M14 text 3: G
+M14 text 4: pfet_03v3
+M14 text 5: VDD
+M14 text 6: {1 x 0.22u / 0.28u}
+M14 text 7: nf=1
+M14 text 8: gm=?
+M14 text 9: {}
+M14 text 10: XM14
+M15 text 1: D
+M15 text 2: S
+M15 text 3: G
+M15 text 4: pfet_03v3_dss
+M15 text 5: VDD
+M15 text 6: {1 x 0.22u / 0.28u}
+M15 text 7: nf=1
+M15 text 8: gm=?
+M15 text 9: {}
+M15 text 10: XM15
+M16 text 1: D
+M16 text 2: S
+M16 text 3: G
+M16 text 4: pfet_05v0
+M16 text 5: VDD
+M16 text 6: {1 x 0.30u / 0.50u}
+M16 text 7: nf=1
+M16 text 8: gm=?
+M16 text 9: {}
+M16 text 10: XM16
+M17 text 1: D
+M17 text 2: S
+M17 text 3: G
+M17 text 4: pfet_06v0
+M17 text 5: VDD
+M17 text 6: {1 x 0.30u / 0.55u}
+M17 text 7: nf=1
+M17 text 8: gm=?
+M17 text 9: {}
+M17 text 10: XM17
+M18 text 1: D
+M18 text 2: S
+M18 text 3: G
+M18 text 4: pfet_06v0_dss
+M18 text 5: VDD
+M18 text 6: {1 x 0.30u / 0.50u}
+M18 text 7: nf=1
+M18 text 8: gm=?
+M18 text 9: {}
+M18 text 10: XM18
+M19 text 1: D
+M19 text 2: S
+M19 text 3: B
+M19 text 4: G
+M19 text 5: pfet_03v3
+M19 text 6: {1 x 0.22u / 0.28u}
+M19 text 7: nf=1
+M19 text 8: gm=?
+M19 text 9: {}
+M19 text 10: XM19
+M20 text 1: D
+M20 text 2: S
+M20 text 3: B
+M20 text 4: G
+M20 text 5: pfet_03v3_dss
+M20 text 6: {1 x 0.22u / 0.28u}
+M20 text 7: nf=1
+M20 text 8: gm=?
+M20 text 9: {}
+M20 text 10: XM20
+M21 text 1: D
+M21 text 2: S
+M21 text 3: B
+M21 text 4: G
+M21 text 5: pfet_05v0
+M21 text 6: {1 x 0.30u / 0.50u}
+M21 text 7: nf=1
+M21 text 8: gm=?
+M21 text 9: {}
+M21 text 10: XM21
+M22 text 1: D
+M22 text 2: S
+M22 text 3: B
+M22 text 4: G
+M22 text 5: pfet_06v0
+M22 text 6: {1 x 0.30u / 0.55u}
+M22 text 7: nf=1
+M22 text 8: gm=?
+M22 text 9: {}
+M22 text 10: XM22
+M23 text 1: D
+M23 text 2: S
+M23 text 3: B
+M23 text 4: G
+M23 text 5: pfet_06v0_dss
+M23 text 6: {1 x 0.30u / 0.50u}
+M23 text 7: nf=1
+M23 text 8: gm=?
+M23 text 9: {}
+M23 text 10: XM23

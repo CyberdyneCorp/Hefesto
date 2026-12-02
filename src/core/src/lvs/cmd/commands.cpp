@@ -14,7 +14,10 @@
 
 #include "hefesto/lvs/cmd/commands.hpp"
 
+#include <filesystem>
+#include <system_error>
 #include <utility>
+#include <vector>
 
 #include "hefesto/cmd/command.hpp"
 #include "hefesto/cmd/context.hpp"
@@ -36,6 +39,20 @@
 namespace hefesto::lvs {
 
 namespace {
+
+/// Grants a setup file's reads the folder of `file` (R4-2). The sandbox
+/// drops relative roots and resolves relative requests against the working
+/// directory, so the folder is made absolute the same way.
+void add_read_root(std::vector<platform::Path>& roots, const platform::Path& file) {
+  if (!file.has_parent_path()) {
+    return;
+  }
+  std::error_code error;
+  const platform::Path folder = std::filesystem::absolute(file.parent_path(), error);
+  if (!error) {
+    roots.push_back(folder);
+  }
+}
 
 class LvsCommand {
  public:
@@ -224,9 +241,9 @@ diag::Status LvsCommand::evaluate(const LvsArguments& args, LvsJob& job) {
   context.netgen_compat = job.options.netgen_compat;
   context.seed = job.options.seed;
   context.sandbox.read_only_roots = ctx_.services().pdks.roots();
-  const platform::Path document{job.document};
-  if (document.has_parent_path()) {
-    context.sandbox.read_only_roots.push_back(document.parent_path());
+  add_read_root(context.sandbox.read_only_roots, platform::Path{job.document});
+  if (path) {
+    add_read_root(context.sandbox.read_only_roots, *path);
   }
   context.cancel.flag = session().cancel.get();
   auto setup = evaluate_setup(Source{name, std::nullopt}, context);
