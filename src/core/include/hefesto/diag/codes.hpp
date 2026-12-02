@@ -69,10 +69,11 @@ inline constexpr std::string_view kM9NotImplemented = "CORE-NOTIMPL-009";
 // implemented it (plot/not_implemented.hpp, route/not_implemented.hpp).
 // Retired at M10 exit.
 inline constexpr std::string_view kPlotRouteNotImplemented = "CORE-NOTIMPL-010";
-// Scaffold stubs of the M13 tapeout area, shared by m13-tapeout-fill,
-// -sealring, -signoff and -shuttle (openspec/changes/m13-tapeout-shuttle
+// Scaffold stubs of the M13 tapeout area, shared by the four tapeout changes
+// (fill, sealring, signoff, shuttle; openspec/changes/m13-tapeout-shuttle/
 // design.md D3): a command or function declared before its workstream
-// implemented it. Retired at M13 exit by the last of the four.
+// implemented it (e.g. tapeout/shuttle/not_implemented.hpp). Retired at M13
+// exit by the last of the four.
 inline constexpr std::string_view kTapeoutNotImplemented = "CORE-NOTIMPL-011";
 // Retired codes keep their table rows (never reused) but have no constant:
 // CLI-TECH-001 (M1: `-T` loads the technology), CORE-NOTIMPL-001 (M1: no stub left),

@@ -1,25 +1,22 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 The Hefesto Authors
 //
-// Diagnostic codes of the "tapeout" area (see diag/area_codes.hpp), shared
-// by the four M13 tapeout changes and assembled from one fragment per change
-// (openspec/changes/m13-tapeout-shuttle/design.md D3):
+// Diagnostic codes of the "tapeout" area (see diag/area_codes.hpp), shared by
+// the four M13 tapeout changes (openspec/changes/m13-tapeout-shuttle/design.md
+// D3). Each change owns one fragment, compiled in only once it exists:
 //
-//   tapeout/fill/codes.inc      m13-tapeout-fill
-//   tapeout/sealring/codes.inc  m13-tapeout-sealring  (TAPEOUT-SEALRING-*)
-//   tapeout/signoff/codes.inc   m13-tapeout-signoff
-//   tapeout/shuttle/codes.inc   m13-tapeout-shuttle   (TAPEOUT-SHUTTLE-*)
+//   tapeout/fill/codes.inc      TAPEOUT-FILL-*      m13-tapeout-fill
+//   tapeout/sealring/codes.inc  TAPEOUT-SEALRING-*  m13-tapeout-sealring
+//   tapeout/signoff/codes.inc   TAPEOUT-SIGNOFF-*   m13-tapeout-signoff
+//   tapeout/shuttle/codes.inc   TAPEOUT-SHUTTLE-*   m13-tapeout-shuttle
 //
-// A fragment is included only once it exists (__has_include), so the four
-// changes land in any order without editing this file. The rows are sorted
-// while compiling (diag/sorted_codes.hpp); each fragment may list its codes
-// in any order. A fragment line reads
-//   HEFESTO_TAPEOUT_CODE("TAPEOUT-SEALRING-001", error, "One-line summary.")
+// The rows are sorted while compiling (diag/sorted_codes.hpp); each fragment
+// may list its codes in any order. A fragment line reads
+//   HEFESTO_TAPEOUT_CODE("TAPEOUT-SUB-001", error, "One-line summary.")
 // Never renumber or reuse a code once released. After a change regenerate
 // docs/diagnostics/codes/tapeout.md with `hefesto-cli --diagnostic-codes=tapeout`.
 //
-// Owner: shared (created by the first tapeout scaffold to land); each
-// fragment is owned by its change.
+// Owner: shared by the four changes (created by the first to land); never edit.
 
 #include "diag/area_codes.hpp"
 #include "diag/sorted_codes.hpp"
