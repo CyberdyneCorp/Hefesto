@@ -326,3 +326,229 @@ Compatibility: native
 #### Scenario: CI-friendly output
 - **WHEN** sign-off runs headless on desktop
 - **THEN** `results.xml` SHALL contain one `testcase` per item, and the process SHALL exit non-zero if the run is not `ready`
+
+### Requirement: Sign-off input identity and freshness
+The input SHA-256 SHALL be computed over the file bytes exactly as submitted. For a `.gds.gz` input, the SHA-256 of the decompressed stream SHALL also be recorded. An OASIS input SHALL be decoded with Hefesto's OASIS codec, and the record-level items SHALL run on its decoded cells and elements with the same checks as GDS records, naming offenders with the OASIS cell names.
+
+The run key SHALL be the input SHA-256, the PDK family, variant and version hash, and the profile id and version. A change to any part of the run key SHALL make every item stale. Each item SHALL also record a fingerprint of its other inputs: the SHA-256 of each extra file it read (reference netlist, LEF, Verilog, pin template, deck), the deck path, the `-rd` variables and the KLayout version string. A change to an item's fingerprint SHALL make only that item stale. A change to the waiver store SHALL re-evaluate `ready` without re-running items. Editing the open layout without exporting again SHALL NOT make results stale; the desktop SHALL show that the open layout differs from the signed-off file. A different Hefesto version SHALL be recorded and shown, and SHALL NOT make results stale.
+
+Compatibility: native
+
+(Hefesto decision: docs/decisions/product.md#P-15; see Q-TAPEOUT-53, Q-TAPEOUT-54)
+
+#### Scenario: Compressed input
+- **GIVEN** `top.gds.gz` whose decompressed stream equals `top.gds`
+- **WHEN** sign-off runs on each file
+- **THEN** the two runs SHALL have different input hashes and the same recorded decompressed hash
+
+#### Scenario: New reference netlist
+- **GIVEN** a `ready` run whose LVS item read reference netlist `n1`
+- **WHEN** the reference netlist file changes
+- **THEN** only the LVS item SHALL be shown as stale, and the run SHALL no longer be `ready`
+
+### Requirement: Sign-off run isolation and execution
+Each run SHALL use its own sign-off session: a fresh editor state with the technology of the pinned PDK, in which the input is read back. The user's open layout, undo history and DRC state SHALL NOT be changed by a run. Items SHALL run one after another in profile order, off the UI thread, and the run SHALL be cancellable between items and inside the Magic DRC, antenna, LVS and KLayout items. A cancelled run SHALL be recorded as `incomplete` and SHALL never count as the current run.
+
+The structural items (items 1 to 8, and the record-based presence checks of items 9 and 10) SHALL read the GDS records (or the decoded OASIS elements) in one streaming pass, not the imported layout. The pass SHALL keep only the structure table (names, references, per-structure bounding boxes and layer pairs), so that its memory grows with the number of structures and references and not with the number of shapes.
+
+Compatibility: native
+
+(Hefesto decision: docs/decisions/product.md#P-15; see Q-TAPEOUT-57, Q-TAPEOUT-58)
+
+#### Scenario: Open layout untouched
+- **GIVEN** an open layout with unsaved edits and an undo history
+- **WHEN** a sign-off run reads its exported GDS back and runs Magic DRC
+- **THEN** the open layout, its undo history and its DRC markers SHALL be unchanged
+
+#### Scenario: Degenerate path seen on records
+- **GIVEN** a GDS with a two-point path whose points are equal, which the GDS reader drops on import
+- **WHEN** sign-off runs
+- **THEN** the zero-area item SHALL report that path
+
+### Requirement: Export-dependent findings
+The dropped-type finding of "Layer-map sanity" SHALL be computed from the loaded layout and the active `cifoutput` style when the session has the checked top cell loaded. The renamed-name finding of "Cell-name legality and uniqueness" SHALL come from the `gds write` messages of the export that produced the file, when that export happened in the same session and its output hash equals the input hash. The unread-input-layer finding SHALL come from the Magic DRC item's read-back. When the source of a finding is not available, the finding SHALL be `not-applicable` with its reason, and SHALL NOT be reported as a pass.
+
+Compatibility: native
+
+(Hefesto decision: docs/decisions/product.md#P-15; see Q-TAPEOUT-59)
+
+#### Scenario: Headless run of a foreign file
+- **WHEN** sign-off runs headless on a GDS that this session did not export
+- **THEN** the renamed-name and dropped-type findings SHALL be `not-applicable` with the reason "file not exported in this session"
+
+### Requirement: Checklist profiles
+The checklist SHALL read the program profile of capability `tapeout-shuttle-packages` (Requirement "Program profile format"). It uses:
+- the id and version, the PDK family and variants
+- the top rule, the die area and the boundary layer
+- the valid and forbidden layers, the pin layers, the power pins and the pin template
+- the required flags
+- the ordered checks, each with severity, waivable flag, program check name and, for a deck item, its deck, `-rd` variables and informational categories
+- the seal ring marker layer and cell names, and the manufacturing grid
+
+The manufacturing grid, the informational categories, the seal ring marker layer and cell names, and the pin template SHALL be optional profile fields. When a profile omits them, the built-in per-family defaults SHALL apply. A profile SHALL also be loadable from a JSON file given to the `signoff` command.
+
+Hefesto SHALL provide one generic profile per supported PDK (`generic-sky130`, `generic-gf180mcu`, `generic-ihp-sg13g2`), used when no program is selected. A generic profile SHALL have:
+- the default check order, no top rule and no die area
+- Magic DRC gating on sky130 and `warning` elsewhere
+- the KLayout decks of Requirement "Position on KLayout DRC decks" for its PDK, as gating items
+- antenna as in Requirement "Antenna check item"
+- no seal ring or fill requirement
+- LVS blocking when a reference netlist is set, and `not-applicable` otherwise
+- every item waivable
+
+The manufacturing grid SHALL come from a built-in table per PDK family (5 nm for sky130, gf180mcu, ihp-sg13g2 and sg13cmos5l), unless the profile overrides it. The valid-layer list SHALL be read from the pinned PDK's `.lyp` file, then the profile's additions and forbidden entries SHALL apply. When the `.lyp` file is missing, the layer item SHALL be `not-run` and SHALL name the path it looked for.
+
+Compatibility: native
+
+(Hefesto decision: docs/decisions/product.md#P-15; see Q-TAPEOUT-60, Q-TAPEOUT-65)
+
+#### Scenario: No program selected
+- **GIVEN** a gf180mcuD project with no program profile, on desktop without `klayout`
+- **WHEN** sign-off runs
+- **THEN** the run SHALL use `generic-gf180mcu`, the Magic DRC item SHALL have severity `warning`, the KLayout DRC item SHALL be `not-run`, and the run SHALL not be `ready`
+
+### Requirement: Results from other capabilities
+The density, fill, seal ring, LVS and electromigration items SHALL obtain their results through provider interfaces defined by the checklist, which the providing capabilities implement. When no provider is available:
+- the density item and the electromigration and IR-drop item SHALL be `not-run`, with the message that the check is not available in this build
+- fill presence SHALL be checked on the GDS records (a structure named `<top>_fill_pattern` or `<top>_fill` instanced by the top cell), and fill freshness SHALL be a `warning` that freshness is unknown
+- the seal ring SHALL be found on the GDS records with the rule of capability `tapeout-seal-ring` (Requirement "Seal ring recognition"), extended by the cell names in the profile's seal ring cell list
+
+The LVS item SHALL run the built-in `lvs` command in the sign-off session and read its JSON file (capability `lvs-reports`). When no reference netlist is set, the LVS item SHALL be `not-run` and SHALL name the setting to fix.
+
+The pin template SHALL come from the profile, and the LEF and Verilog files from the run request. DEF and LEF SHALL be read with Hefesto's `def read` and `lef read` readers, and Verilog ports with Hefesto's Verilog netlist reader. When the profile has no pin template, the pin item SHALL be `not-applicable`. When the profile requires a LEF or Verilog file that was not given, the item SHALL fail with "required file not provided".
+
+Compatibility: native
+
+(Hefesto decision: docs/decisions/product.md#P-15; see Q-TAPEOUT-64, Q-TAPEOUT-69)
+
+#### Scenario: Density provider missing
+- **GIVEN** a build without a density provider, and a profile whose density item is blocking
+- **WHEN** sign-off runs
+- **THEN** the density item SHALL be `not-run`, and the run SHALL not be `ready`
+
+#### Scenario: Seal ring by marker layer
+- **GIVEN** a wafer.space profile, and a GDS with a shape on 167/5 in a subcell of the top cell
+- **WHEN** sign-off runs without a seal ring provider
+- **THEN** the seal ring item SHALL pass
+
+### Requirement: KLayout deck invocation and report import
+Hefesto SHALL find `klayout` through the setting `signoff.klayout_path`, else on `PATH`, and SHALL record the output of `klayout -v` in the run. A deck SHALL be started with an argument vector, never through a shell: `-b -r <deck> -rd input=<file> -rd report=<lyrdb> -rd topcell=<top>`, followed by the profile's `-rd` variables. A profile SHALL NOT set `input`, `report` or `topcell`. Variable names SHALL match `[A-Za-z_][A-Za-z0-9_]*`, and values SHALL contain no NUL or newline. The deck and the child's `PDK_ROOT` SHALL come from the private per-run PDK root (see Q-TAPEOUT-14). The working directory SHALL be `signoff/<run-id>/klayout/<item-id>/`, which SHALL also keep the deck's stdout and stderr logs.
+
+A deck SHALL time out after the setting `signoff.klayout_timeout_s` (default 4 hours). Cancelling SHALL stop the deck and its child processes. A non-zero exit or a missing report SHALL fail the item, with the log tail. A timeout or a cancel SHALL make the item `not-run`.
+
+Each `.lyrdb` item SHALL become a marker with its category path as the rule, its cell, and its geometry converted to the input's database units. Categories that the profile lists as informational SHALL be reported without failing the item. Every deck run by Hefesto SHALL write `<report>.meta.json` beside the report, with the input SHA-256 and file size.
+
+An attached report SHALL be accepted when its sidecar names the input SHA-256. It SHALL also be accepted when its top cell equals the input's top cell and the input's file size equals the size that its sidecar records, or, without a sidecar, the size of the file that its `<original-file>` names when that file is readable beside the report. It SHALL then be marked "matched by top cell and size". Any other report SHALL be refused with the reason.
+
+Compatibility: native
+
+(Hefesto decision: docs/decisions/product.md#P-18; see Q-TAPEOUT-61, Q-TAPEOUT-62)
+
+#### Scenario: Reserved variable in a profile
+- **GIVEN** a profile whose deck item sets `-rd input=other.gds`
+- **WHEN** the profile is loaded
+- **THEN** Hefesto SHALL refuse the profile, naming the reserved variable
+
+#### Scenario: Foreign report with a different top cell
+- **GIVEN** an iPadOS project with top `chip_top`
+- **WHEN** the user attaches a `.lyrdb` whose top cell is `chip_core`
+- **THEN** Hefesto SHALL refuse the report, and the deck item SHALL stay `not-run`
+
+### Requirement: Waiver store
+Waivers SHALL be stored in `signoff/waivers.json`, sorted by item id, rule and geometry. Each waiver SHALL have:
+- a stable id, the item id and an optional rule
+- an optional marker geometry, in integer database units of the top cell
+- a non-empty reason of at most 4 096 bytes
+- an author and a creation date
+
+A marker waiver SHALL match only a marker of the same item and rule with exactly the same geometry. An item-level waiver SHALL record the SHA-256 of the item's sorted messages, and SHALL lapse when they change. Lapsed waivers SHALL stay in the file, SHALL be shown as lapsed in every report, and SHALL never count toward `ready`.
+
+Compatibility: native
+
+(Hefesto decision: docs/decisions/product.md#P-15; see Q-TAPEOUT-56)
+
+#### Scenario: Marker moved by one grid unit
+- **GIVEN** a waived DRC marker
+- **WHEN** its geometry moves by 5 nm and sign-off runs again
+- **THEN** the waiver SHALL be shown as lapsed, and the marker SHALL count as a failure
+
+### Requirement: Run folders and report details
+The run id SHALL be `<UTC yyyymmddThhmmssZ>-<first 12 hex digits of the input SHA-256>`, with `-2`, `-3` and so on appended on a clash. `signoff/latest.json` SHALL name the newest completed run. Runs SHALL be kept until the user deletes them. Every report file SHALL be written through a temporary file and a rename.
+
+`results.json` SHALL carry `"schema": 1` and keys in a fixed order, with every timestamp, duration and host name inside a `timing` object. In `results.xml`:
+- a blocking `fail` SHALL give an `error` element
+- a `fail` of a warning item, and a `warning`, SHALL give a `system-out` element with the messages
+- `not-run`, `not-applicable` and an unresolved `external` SHALL give a `skipped` element
+- `waived` SHALL give a passing test case with a `waived` property
+- the test suite's `errors` count SHALL equal the number of blocking failures
+
+Compatibility: native
+
+(Hefesto decision: docs/decisions/product.md#P-15; see Q-TAPEOUT-55, Q-TAPEOUT-66)
+
+#### Scenario: Deterministic reports
+- **WHEN** sign-off runs twice on the same input, PDK pin and profile
+- **THEN** the two `results.json` files SHALL be byte-identical once their `timing` objects are removed, and the `results.md` and `results.xml` files SHALL be identical apart from timestamps and durations
+
+### Requirement: Sign-off command and headless mode
+Hefesto SHALL provide the command `signoff` with these subcommands:
+- `run [-profile <id|file>] [-out <dir>] [-lef <file>] [-verilog <file>] [-netlist <file>] <file>`
+- `status [<run-id>]`, which returns `ready` or `not-ready` and the blocking item ids
+- `list`, `report <run-id>`, `delete <run-id>` and `profiles`
+- `waive <item> [-rule <rule>] [-marker <n>] -reason <text>` and `unwaive <waiver-id>`
+- `attach <item> <report.lyrdb>`
+
+The command-line tool SHALL accept `--signoff <file> [--profile <id|file>] [--out <dir>]`. It SHALL run headless and exit with:
+- 0 when the run is `ready`
+- 1 when the run completed but is not `ready`
+- 2 on a usage or input error
+- 3 when the run could not complete
+
+Compatibility: native
+
+(Hefesto decision: docs/decisions/product.md#P-15; see Q-TAPEOUT-67)
+
+#### Scenario: Unknown profile
+- **WHEN** `hefesto-cli --signoff top.gds --profile no-such-profile` runs
+- **THEN** it SHALL print the error and exit with status 2, and no run folder SHALL be created
+
+### Requirement: Sign-off panel
+The desktop SHALL provide a dockable Sign-off panel, opened from Window > Sign-off and from the "Sign-off" row of the DRC panel. The panel SHALL provide:
+- a profile picker, and the file to check (the project's last export by default)
+- Run and Cancel, with per-item progress
+- the checklist in run order, with result, severity and stale state
+- per item: messages, markers selectable on the canvas, evidence files, and the waive and attach actions
+- the run history, and an action that opens the report folder
+
+The panel SHALL show a banner when the open layout differs from the signed-off file. Without `klayout`, it SHALL name the deck items that need a desktop with KLayout. The panel's view model SHALL have no toolkit dependency, so that the iPadOS shell can reuse it.
+
+Compatibility: native
+
+(Hefesto decision: docs/decisions/product.md#P-15; see Q-TAPEOUT-68)
+
+#### Scenario: Select an imported marker
+- **GIVEN** a run whose KLayout item imported a marker of rule `M2.b`, and the open layout has the checked top cell
+- **WHEN** the user selects the marker in the panel
+- **THEN** the canvas SHALL zoom to the marker and highlight it
+
+### Requirement: Sign-off input safety and limits
+Every file and argument the checklist reads SHALL be checked against these limits, in both `magic-compat` modes:
+- GDS record pass: the `gds-read` record limits, at most 1 000 000 structures, at most 65 535 bytes per name, and at most 100 000 listed offenders per item (further offenders are counted)
+- `.lyrdb`: at most 512 MiB, 2 000 000 items, 100 000 categories and XML depth 64, with no DTD and no entities beyond the five predefined ones
+- `.lyp`: at most 16 MiB and 10 000 layer entries
+- `waivers.json`: at most 16 MiB and 100 000 entries
+- checklist profile JSON: at most 4 MiB
+- provider result files, and `results.json` read back: at most 256 MiB each
+- run ids: at most 64 characters of `[0-9A-Za-z-]`
+- KLayout logs: the last 1 MiB of stdout and of stderr
+
+A file or input over a limit SHALL fail the item or be refused, with a diagnostic code that names the limit. It SHALL NOT crash, hang or truncate silently.
+
+Compatibility: native
+
+(Hefesto decision: docs/decisions/product.md#P-15; see Q-TAPEOUT-63)
+
+#### Scenario: Entity expansion in a report
+- **GIVEN** a `.lyrdb` file with a DTD that defines nested entities
+- **WHEN** the user attaches it
+- **THEN** Hefesto SHALL refuse it with the code for the DTD limit, without expanding any entity
