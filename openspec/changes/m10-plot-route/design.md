@@ -394,6 +394,7 @@ As landed (R4, 2026-12-02): both benches use base and op scripts per workload (`
 - `CORE-NOTIMPL-010` marks the unimplemented paths of this change while it lands (M9's plan uses 009) and is retired at exit.
 - `docs/decisions/m4-decision-table.md`, `openspec/changes/m4-scripting/tasks.md:150-153`: the M10 follow-up noted as done.
 - As landed (round 4, EXIT, 2026-12-02): `TOOLS-MAZE-001` is retired (round 3); SCRIPT-AUX-02 replays; UI-G-005 names only M12 commands; the M4 coverage deferral is gone. `plot/not_implemented.{hpp,cpp}` are removed (no plot/ path reported CORE-NOTIMPL-010 any more). `route/not_implemented.{hpp,cpp}` has no caller but still exists (route/ is MZFIX's this round), so the `CORE-NOTIMPL-010` row of `diag/codes.cpp` ("Retired in M10, never reused") and `kPlotRouteNotImplemented` in `diag/codes.hpp` are retired at the round integration, as M7 did for 008. LEG-MZ-02, -25, -26 and -32 still carry `deferred = "M10"` until MZFIX lands.
+- Round 4 integration (2026-12-02, PR #164): `route/not_implemented.{hpp,cpp}` are removed, the `CORE-NOTIMPL-010` row of `diag/codes.cpp` is marked retired ("Retired in M10, never reused") and `kPlotRouteNotImplemented` is gone from `diag/codes.hpp`, `docs/diagnostics/codes.md` and both `sources.cmake`. No LEG-MZ case carries `deferred = "M10"`: LEG-MZ-02 replays, LEG-MZ-25 and -26 are documented deviations citing Q-LEGACY-113 (LEG-MZ-25 also Q-LEGACY-130) and LEG-MZ-32 one citing Q-TECH-10.
 
 ### D23. The M11 seam
 

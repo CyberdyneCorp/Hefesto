@@ -15,11 +15,14 @@ release notices.
   how to regenerate the PNM Lanczos table.
 - **File > Export Image… in the desktop.** A dialog for PostScript, PNM,
   SVG and PNG export of the box or the whole cell; each export runs the
-  typed `plot` command, echoed in the console, and can be cancelled.
+  typed `plot` command, echoed in the console. The dialog's Stop does not
+  yet take a click while an export runs (open item).
 - **Maze helper panel (Options > Maze Router).** Load a netlist, route,
   rip up and verify nets, sort them, build a fence, and save or load the
-  failed nets, as Magic's maze-router helper does (proposed Q-LEGACY-138..140,
-  Q-SCRIPT-70; the 64 MiB file limit Q-SCRIPT-71).
+  failed nets, as Magic's maze-router helper does (Q-LEGACY-138..141,
+  Q-SCRIPT-70; the 64 MiB file limit Q-SCRIPT-71, applied to the read
+  itself). Sort with magic-compat ON looks nets up in the order of Tcl's
+  merge sort, as Magic does.
 - **Plot and route benchmarks.** `bench/plot/` and `bench/route/` with the
   `plot-bench` and `route-bench` jobs of `perf.yml`: callgrind counts
   against Magic for `plot postscript`, `plot pnm`, the routed LEG-MZ cases
@@ -39,10 +42,11 @@ release notices.
 
 - **A walled-in maze-route destination no longer hangs the search.**
   Without a bloom limit, a destination enclosed by other mask data made
-  the search run forever, as in Magic; it now ends before the first bloom
-  as an exhausted search (`Route failure`), in both modes (proposed
-  Q-LEGACY-130). The search-memory account of the blockage planes is
-  constant time.
+  the search run forever, as in Magic; it now ends as an exhausted search
+  (`Route failure`), in both modes (Q-LEGACY-130): before the first bloom,
+  or, when the first blockage does not reach the wall, at a later check
+  that generates the blockage on a copy of the planes. The search-memory
+  account of the blockage planes is constant time.
 - **The `mzrouter` section's errors are reported on a failed technology
   load** (LEG-MZ-02 replays).
 

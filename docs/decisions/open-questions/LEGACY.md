@@ -678,38 +678,54 @@ Each entry records a Magic behavior (at commit fc5daa9e) that looks accidental, 
 
 ### Q-LEGACY-130: A walled-in destination never ends the maze search
 - Kind: bug (hang; standing rule of 2026-11-25)
-- Status: proposed 2026-12-02 (raised by M10 round 4 MZFIX; implemented as recommended under the standing rule for hangs)
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation; raised by M10 round 4 MZFIX; implemented as recommended under the standing rule for hangs)
 - Magic behavior: the estimate plane is built from subcells, fences and destination tiles only, so a destination enclosed by other mask data has a finite estimate. Without a bloom limit the search keeps generating blockage at new bounds edges about once per bloom and never ends short of an interrupt. Seen in LEG-MZ-25's A to C with fresh marks; Magic's own capture shows instead the stale-mark result of Q-LEGACY-113.
 - Evidence: mzrouter/mzEstimate.c:201-330 (mzBuildEstimate), mzrouter/mzSearch.c:409-418, mzrouter/mzBlock.c (mzExtendBlockBounds)
-- Options: (a) before the first bloom, flood the generated blockage planes from the destination areas (unblocked layer tiles joined where they touch and across active contacts) and end the search as exhausted when the flood stays inside the generated area and reaches no initial path | (b) a default bloom limit | (c) leave it to the memory limit, `-timeout` and the interrupt key
-- Recommendation: (a), in both modes. Routes that can complete are unchanged; the output is that of an exhausted search (Initial Cost Estimate, `Blms:0(0)` statistics, `Route Failed.`, result `Route failure`). Branch point: none (`Engine::destination_enclosed`, `src/core/src/route/maze/enclosure.cpp`). Tests `regression: a walled-in destination ends the search without a bloom limit`, `a destination with an opening in its wall is still routed`, `a walled-in start still ends as an exhausted search` (`tests/unit/route/maze/enclosure_test.cpp`) and `regression: iroute route to a walled-in destination ends without a bloom limit` (`tests/unit/route/iroute/route_test.cpp`).
+- Options: (a) flood the blockage planes from the destination areas (unblocked layer tiles inside the routing bounds, joined where they touch and across active contacts) and end the search as exhausted when the flood reaches no initial path: before the first bloom over the blockage generated so far, and, when that flood reaches ungenerated area and so gives no answer, again after 1024 blooms and each time the bloom count doubles on a copy of the planes that is generated over the flood's frontier | (b) a default bloom limit | (c) leave it to the memory limit, `-timeout` and the interrupt key
+- Recommendation: (a), in both modes. Routes that can complete are unchanged; the output is that of an exhausted search (Initial Cost Estimate, `Blms:0(0)` statistics, `Route Failed.`, result `Route failure`). Branch point: none (`Engine::check_enclosure`, `Engine::destination_reach`, `src/core/src/route/maze/enclosure.cpp`). Tests `regression: a walled-in destination ends the search without a bloom limit`, `a destination with an opening in its wall is still routed`, `a walled-in start still ends as an exhausted search` (`tests/unit/route/maze/enclosure_test.cpp`) and `regression: iroute route to a walled-in destination ends without a bloom limit` (`tests/unit/route/iroute/route_test.cpp`).
+- Amendment (round 4 review fix pass, 2026-12-02): the first check alone gave no answer when the flood reached ungenerated blockage (a `boundsIncrement` of 1, or a ring wider than about 60 pitches around the destination), and was never run again, so those searches still hung. The later check generates blockage only on a copy (`Engine(const Engine&, BlockageCopy)`), so the search's own blockage, bounds edges and paths are unchanged; it gives no answer only when the route is cancelled or the copy would pass the search-memory limit (the search then ends at that limit as before). A flood that reaches an initial path is open and the check stops. Tests `regression: a walled-in destination past the first blockage ends the search` and `an open destination past the first blockage is still routed` (both modes, 10 s deadline).
+- Resolution: approved 2026-12-02 as recommended, as implemented: (a) in both modes, with the round-4 amendment (the later check on a generated copy of the planes).
 
 
 ### Q-LEGACY-138: The maze helper's Save failed overwrites the netlist
 - Kind: bug (data loss)
-- Status: proposed 2026-12-02 (raised by M10 round 4 SHELL; implemented as recommended)
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation; proposed 2026-12-02, raised by M10 round 4 SHELL; implemented as recommended)
 - Magic behavior: `savefailed` sets `netfile` to the netlist label's text, works out `<name>.failed` and never uses it: it opens `$netfile` for writing, which overwrites the loaded `.net` netlist (relative to the working directory) with the failed list.
 - Evidence: tcltk/mazeroute.tcl:447-471
 - Options: (a) Save failed… opens a save dialog that proposes `<netlist rootname>.failed` and writes the file the user picks, in both modes | (b) copy Magic with magic-compat ON
 - Recommendation: (a), in both modes: Magic's behaviour loses data and the desktop asks for the file anyway. Branch point: none (`MazeHelperModel::default_failed_file` / `save_failed`, `MazeHelperPanel::save_failed`). Test `Save failed… and Load failed… write and read the unrouted nets` (`tests/unit/shell/maze_helper_model_test.cpp`).
+- Resolution: approved 2026-12-02 as recommended, as implemented: (a) in both modes: Save failed… proposes `<netlist>.failed` and writes the chosen file.
 
 
 ### Q-LEGACY-139: The maze helper's Interrupt control
 - Kind: native
-- Status: proposed 2026-12-02 (raised by M10 round 4 SHELL; implemented as recommended)
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation; proposed 2026-12-02, raised by M10 round 4 SHELL; implemented as recommended)
 - Magic behavior: Magic's helper has no Interrupt control; during `routenet` the interrupt key stops only the route that is running, because each Tcl command clears the interrupt.
 - Evidence: tcltk/mazeroute.tcl:498-531
 - Options: (a) the panel's Interrupt (board MazeHelper pin 2) sets the interrupt token and ends the run after the current route; that net is judged by `routenet`'s acceptance when it was its last route and otherwise stays as it was and is deselected; nets not yet tried stay selected; both modes | (b) the same, but with magic-compat ON the run continues with the next net
 - Recommendation: (a), in both modes. Branch point: none (`MazeHelperModel::route_chain` / `route_net`, `MazeHelperPanel::route_or_interrupt`). Test `the panel's Interrupt ends the run after the current route` (`tests/unit/shell/maze_helper_model_test.cpp`).
+- Resolution: approved 2026-12-02 as recommended, as implemented: (a) in both modes: the panel's Interrupt ends the run after the current route. The desktop panel cannot yet take the click while a run goes (the run is synchronous on the UI thread; tasks.md 13.3, open SHELL item); the model behaviour is implemented and tested.
 
 
 ### Q-LEGACY-140: The maze helper's endpoint-obstruction flag survives a new netlist
 - Kind: quirk
-- Status: proposed 2026-12-02 (raised by M10 round 4 SHELL; implemented as recommended)
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation; proposed 2026-12-02, raised by M10 round 4 SHELL; implemented as recommended)
 - Magic behavior: `loadnetlist` runs `set $Opts(preproutes) 0`, which sets the variable named by the flag's value rather than the flag, so the endpoint-obstruction flag survives loading a new netlist and the new nets' endpoints are never obstructed.
 - Evidence: tcltk/mazeroute.tcl:170
 - Options: (a) magic-compat ON keeps the flag (Magic); OFF clears it on load | (b) clear it in both modes
 - Recommendation: (a), compat. Branch point `MazeHelperModel::load_netlist_text`. Tests `a new netlist keeps the obstruction flag with magic-compat ON` and `... clears ... OFF` (`tests/unit/shell/maze_helper_model_test.cpp`).
+- Resolution: approved 2026-12-02 as recommended, as implemented: (a), compat: magic-compat ON keeps the flag on a new netlist, OFF clears it.
+
+
+### Q-LEGACY-141: The maze helper's Sort moves the box as Magic's merge sort does
+- Kind: compat
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation; raised by the M10 round 4 review fix pass; implemented as recommended)
+- Magic behavior: `sortnets` runs `lsort -command routecomp`; `routecomp` compares pin counts and, only when they tie, runs `getnetleft` on both nets, which runs `goto` on every pin (moving the box) each time two tied nets are compared, in the order of Tcl's bottom-up merge sort (`tclCmdIL.c` `MergeLists`). The panel ran `goto` on every pin of every net once, before sorting: the order matched, the console lines and the final box did not.
+- Evidence: tcltk/mazeroute.tcl:309-350; Tcl 8.6 generic/tclCmdIL.c (Tcl_LsortObjCmd, MergeLists)
+- Options: (a) magic-compat ON: Tcl's merge sort with `routecomp`, so the `goto` lines and the final box are Magic's; OFF: look up each net that shares its pin count with another once, sort stably, and restore the box (`pushbox`/`popbox`) | (b) Magic's sequence in both modes | (c) keep the up-front lookups (a native row)
+- Recommendation: (a). Branch point `MazeHelperModel::sort` (`TclMergeSort`, `routecomp`, `native_sort_order`). Tests `Sort puts nets with more pins first, then the leftmost` (both modes) and `regression: Sort with magic-compat ON looks nets up in Tcl's merge order` (`tests/unit/shell/maze_helper_model_test.cpp`).
+- Resolution: approved 2026-12-02 as recommended, as implemented: (a).
+
 
 ### Q-LEGACY-97: Plowed subcells use a truncated "unset move" sentinel
 - Kind: bug

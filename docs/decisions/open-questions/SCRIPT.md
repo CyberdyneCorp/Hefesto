@@ -541,11 +541,12 @@ Magic reference: fc5daa9e (8.3.694).
 
 ### Q-SCRIPT-70: The maze helper's netlist line rules
 - Kind: compat
-- Status: proposed 2026-12-02 (raised by M10 round 4 SHELL; implemented as recommended)
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation; proposed 2026-12-02, raised by M10 round 4 SHELL; implemented as recommended)
 - Magic behavior: the helper's `loadnetlist` treats only an empty line as a net separator and every other line as a pin, the same as `mazeroute` (Q-SCRIPT-60).
 - Evidence: tcltk/mazeroute.tcl:172-191, tcltk/mazeroute.tcl:24
 - Options: (a) follow Q-SCRIPT-60 by mode for the helper too (ON: the script; OFF: lines of only spaces and tabs separate nets, lines starting with `#` are comments) | (b) the script in both modes
 - Recommendation: (a). Branch point `shell::parse_netlist` / `MazeHelperModel::load_netlist_text` (`NetLineRules` by magic-compat). Tests `netlist lines with magic-compat ON...` and `...OFF...` (`tests/unit/shell/maze_helper_model_test.cpp`).
+- Resolution: approved 2026-12-02 as recommended, as implemented: (a), the line rules of Q-SCRIPT-60 by mode.
 
 ### Q-SCRIPT-71: Size limit of the maze helper's netlist and failed files
 - Kind: fix (resource limit)
@@ -555,3 +556,4 @@ Magic reference: fc5daa9e (8.3.694).
 - Options: (a) refuse files over `tools::kMaxNetFileBytes` (64 MiB, as Q-SCRIPT-62) in both modes | (b) no limit
 - Recommendation: (a), 64 MiB, in both modes, with the console line `File <f> is larger than 67108864 bytes; nothing loaded.` and both lists left unchanged.
 - Resolution: fix in both modes with the recommended value (standing rule): a helper netlist or failed file over 64 MiB is refused and nothing is loaded. Test `netlist files over the size limit are refused` (`tests/unit/shell/maze_helper_model_test.cpp`).
+- Amendment (round 4 review fix pass, 2026-12-02): the limit is applied to the read itself (`shell::read_capped` stops one chunk past it), so a file that grows after its size check is refused too; the Load failed… path is tested over the limit. Test `regression: the helper's read stops past the limit, not at the size check`.
