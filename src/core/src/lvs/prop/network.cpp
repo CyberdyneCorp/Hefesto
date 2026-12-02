@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <optional>
 #include <vector>
 
 #include "lvs/prop/records.hpp"
@@ -315,6 +316,122 @@ void fold(Network& network, const Keys& keys, bool series, const PropertySetting
     }
   }
   network = std::move(out);
+}
+
+namespace {
+
+/// Joins two values of `key` in one direction: combined by the direction's
+/// add or par rule, else kept when they match, else no value.
+std::optional<Value> join(const Key& key, const Value& a, const Value& b, bool series,
+                          const PropertySettings& settings) {
+  const Direction dir = direction(series);
+  if (foldable(key, dir)) {
+    return combine(a, b, (key.merge & dir.par) != 0);
+  }
+  if (same_value(key, a, b, settings)) {
+    return a;
+  }
+  return std::nullopt;
+}
+
+/// Reads a network as a circuit for one key: a record without a marker is
+/// in parallel with the record before it, a series marker starts a new term
+/// of the current branch, and a group-open marker starts a new branch in
+/// parallel with the branches before it.
+class TopologyValue {
+ public:
+  TopologyValue(const Key& key, const PropertySettings& settings) : key_(key), settings_(settings) {}
+
+  /// Adds one record's value; false when two values cannot be joined.
+  bool add(const Record& record, const Value& value) {
+    if (!term_) {
+      term_ = value;
+      return true;
+    }
+    if (record.tag.find('(') != std::string::npos) {
+      if (!close_branch()) {
+        return false;
+      }
+      term_ = value;
+      return true;
+    }
+    if (joins_in_series(record.tag)) {
+      if (!close_term()) {
+        return false;
+      }
+      term_ = value;
+      return true;
+    }
+    term_ = join(key_, *term_, value, false, settings_);
+    return term_.has_value();
+  }
+
+  [[nodiscard]] std::optional<Value> finish() {
+    if (!close_branch()) {
+      return std::nullopt;
+    }
+    return branches_;
+  }
+
+ private:
+  bool close_term() {
+    branch_ = branch_ ? join(key_, *branch_, *term_, true, settings_) : term_;
+    term_.reset();
+    return branch_.has_value();
+  }
+
+  bool close_branch() {
+    if (!close_term()) {
+      return false;
+    }
+    branches_ = branches_ ? join(key_, *branches_, *branch_, false, settings_) : branch_;
+    branch_.reset();
+    return branches_.has_value();
+  }
+
+  const Key& key_;
+  const PropertySettings& settings_;
+  std::optional<Value> term_;
+  std::optional<Value> branch_;
+  std::optional<Value> branches_;
+};
+
+/// Folds M and S into each record's foldable values; false when a record
+/// keeps a multiplier no property absorbs.
+bool absorb_all_counts(Network& network, const Keys& keys) {
+  for (auto& record : network) {
+    absorb_count(record, keys, direction(false));
+    absorb_count(record, keys, direction(true));
+    if (count_of(record, Keys::kM) != 1 || count_of(record, Keys::kS) != 1) {
+      return false;
+    }
+  }
+  return true;
+}
+
+}  // namespace
+
+bool fold_topology(Network& network, const Keys& keys, const PropertySettings& settings) {
+  if (network.empty() || !absorb_all_counts(network, keys)) {
+    return false;
+  }
+  Record result = network.front();
+  result.tag.clear();
+  for (std::size_t i = 2; i < keys.list.size(); ++i) {
+    TopologyValue value{keys.list[i], settings};
+    for (const auto& record : network) {
+      if (!value.add(record, record.values[i])) {
+        return false;
+      }
+    }
+    auto folded = value.finish();
+    if (!folded) {
+      return false;
+    }
+    result.values[i] = std::move(*folded);
+  }
+  network.assign(1, std::move(result));
+  return true;
 }
 
 namespace {

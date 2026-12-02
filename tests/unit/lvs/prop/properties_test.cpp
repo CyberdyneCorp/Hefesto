@@ -378,6 +378,68 @@ TEST_CASE("Fingers versus wide device", "[cap:lvs-property-matching][req:Series/
   CHECK(result.console[0] == "No more changes can be made to series/parallel networks.");
 }
 
+namespace {
+
+/// A resistor-like class whose `value` adds in series and combines by par in
+/// parallel (`property default` for resistors).
+Check resistor_check(bool compat) {
+  Check check{fet({def("value", lvs::PropertyType::real, 0.01, rule::kParallelPar | rule::kSeriesAdd)})};
+  check.settings.netgen_compat = compat;
+  return check;
+}
+
+}  // namespace
+
+TEST_CASE("R6-3: a series merge after a parallel merge is read as a circuit with netgen-compat OFF",
+          "[cap:lvs-property-matching][req:Series/parallel network reconciliation]") {
+  // NG-HIER-08: circuit 2 is 1k + (2k || 1k) = 1666.67, circuit 1 two 1k in series.
+  const Check check = resistor_check(false);
+  const auto chain = device("r:1", {{{"value", "1000"}}, {{"_tag", "+"}, {"value", "1000"}}});
+  const auto network =
+      device("r:1", {{{"value", "1000"}}, {{"_tag", "+"}, {"value", "2000"}}, {{"value", "1000"}}});
+  const auto result = check.run(chain, network);
+  CHECK(result.outcome == lvs::PropertyOutcome::mismatch);
+  CHECK(reported(result, " value circuit1: 2000   circuit2: 1666.67   (delta=16.7%, cutoff=1%)"));
+  // NG-PROP-13 (P7-1): 1k + (2k || 3k) = 2200 against 1k.
+  const auto p71 =
+      device("r:1", {{{"value", "1000"}}, {{"_tag", "+"}, {"value", "2000"}}, {{"value", "3000"}}});
+  CHECK(check.run(device("r:1", {{{"value", "2200"}}}), p71).outcome == lvs::PropertyOutcome::match);
+  // Two parallel pairs in series (NG-PROP-15): (1k || 2k) + (3k || 6k).
+  const auto pairs = device("r:1", {{{"value", "1000"}}, {{"value", "2000"}}, {{"_tag", "+"}, {"value", "3000"}},
+                                    {{"value", "6000"}}});
+  CHECK(check.run(device("r:1", {{{"value", "2666.6667"}}}), pairs).outcome == lvs::PropertyOutcome::match);
+}
+
+TEST_CASE("R6-3: the records of a merged network fold as netgen does with netgen-compat ON",
+          "[cap:lvs-property-matching][req:Series/parallel network reconciliation]") {
+  // NG-PROP-13 (P7-1, run 46793954631): netgen combines all three records in
+  // parallel, 1k || 2k || 3k = 545.455, against 1k.
+  const Check check = resistor_check(true);
+  const auto p71 =
+      device("r:1", {{{"value", "1000"}}, {{"_tag", "+"}, {"value", "2000"}}, {{"value", "3000"}}});
+  const auto result = check.run(device("r:1", {{{"value", "1000"}}}), p71);
+  CHECK(result.outcome == lvs::PropertyOutcome::mismatch);
+  CHECK(reported(result, " value circuit1: 1000   circuit2: 545.455   (delta=58.8%, cutoff=1%)"));
+}
+
+TEST_CASE("R6-3: groups of series branches in parallel are read as a circuit with netgen-compat OFF",
+          "[cap:lvs-property-matching][req:Series/parallel network reconciliation]") {
+  // NG-RED-04 / NG-RED-07 (P7-2): (1k + 1k) || (1k + x) with the group markers of a
+  // parallel merge of two series-merged devices.
+  const Check check = resistor_check(false);
+  const auto network = [](const char* last) {
+    return device("r:1", {{{"_tag", ")"}, {"_tag", "("}, {"value", "1000"}},
+                          {{"_tag", "+"}, {"value", "1000"}},
+                          {{"_tag", "("}, {"value", "1000"}},
+                          {{"_tag", "+"}, {"value", last}}});
+  };
+  const auto one_k = device("r:1", {{{"value", "1000"}}});
+  CHECK(check.run(network("1000"), one_k).outcome == lvs::PropertyOutcome::match);
+  const auto result = check.run(network("2000"), one_k);
+  CHECK(result.outcome == lvs::PropertyOutcome::mismatch);
+  CHECK(reported(result, " value circuit1: 1200   circuit2: 1000   (delta=16.7%, cutoff=1%)"));
+}
+
 TEST_CASE("Critical width is not folded (verify against netgen)",
           "[cap:lvs-property-matching][req:Series/parallel network reconciliation]") {
   const Check check{fet({def("w", lvs::PropertyType::real, 0.01, rule::kParallelAdd | rule::kParallelCritical),

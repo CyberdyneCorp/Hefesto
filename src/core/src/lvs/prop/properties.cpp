@@ -69,6 +69,10 @@ class Checker {
       check_missing_records(one, two);
       return std::move(out_);
     }
+    if ((one.size() > 1 || two.size() > 1) && fold_as_circuits(one, two)) {
+      compare_with_retry(std::move(one), std::move(two));
+      return std::move(out_);
+    }
     if (one.size() > 1 || two.size() > 1) {
       if (prop::reconcile(one, two, keys_, settings_) > 1) {
         out_.console.emplace_back("No more changes can be made to series/parallel networks.");
@@ -79,6 +83,27 @@ class Checker {
   }
 
  private:
+  /// R6-3 (A), approved 2026-12-01: with netgen-compat OFF each network is
+  /// read as the circuit its markers describe (NG-HIER-08's circuit 2 is
+  /// 1k + (2k || 1k), 1666.67) before any record is merged, and the folded
+  /// records are compared. ON, and OFF when a network cannot be folded that
+  /// way, reconcile the records as netgen does (NG-HIER-08: 4000).
+  bool fold_as_circuits(Network& one, Network& two) const {
+    if (settings_.netgen_compat) {
+      return false;
+    }
+    Network a = one;
+    Network b = two;
+    prop::apply_defaults(a, keys_);
+    prop::apply_defaults(b, keys_);
+    if (!prop::fold_topology(a, keys_, settings_) || !prop::fold_topology(b, keys_, settings_)) {
+      return false;
+    }
+    one = std::move(a);
+    two = std::move(b);
+    return true;
+  }
+
   void mismatch(std::string text, const std::string& key) {
     if (!header_) {
       out_.report.push_back(std::string{printed_name(first_.name)} + " vs. " +
