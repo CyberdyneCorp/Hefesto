@@ -200,7 +200,7 @@ TEST_CASE("Reserved variable in a profile", kKlayout) {
   CHECK(status.error().code == "TAPEOUT-SIGNOFF-005");
 }
 
-TEST_CASE("-rd variable names and values follow the Q-TAPEOUT-61 rules", kKlayout) {
+TEST_CASE("the Q-TAPEOUT-61 rules for -rd variable names and values", kKlayout) {
   CHECK(so::is_valid_variable_name("feol"));
   CHECK(so::is_valid_variable_name("_x9"));
   CHECK_FALSE(so::is_valid_variable_name(""));
