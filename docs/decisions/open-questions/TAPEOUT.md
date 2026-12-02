@@ -576,3 +576,187 @@ Sources:
 - Recommendation: (1). Deterministic and simple to check against the rules; the optimiser can come later behind a recipe option.
 - Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m13-tapeout-fill`)
 - Resolution: option (1). Specified in "Native fill for KLayout-only PDKs" (amended).
+
+### Q-TAPEOUT-53: Sign-off input identity and OASIS input
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by the `m13-tapeout-signoff` plan.
+- Question: `tapeout-signoff-checklist` "Checklist model" identifies the input by its SHA-256, but does not say which bytes are hashed for a compressed `.gds.gz`, or how the record-level items (cell names, zero-area paths, layer pairs) run on an OASIS input.
+- Options:
+  - (a) Hash the file bytes exactly as they will be submitted (the compressed bytes for `.gds.gz`), and also record the SHA-256 of the decompressed stream; decode OASIS with Hefesto's OASIS codec (M6) and feed its decoded cells and elements to the same record-level checks as GDS records, through one element-event interface that both sources implement, naming offenders with the OASIS cell names.
+  - (b) Hash only the decompressed stream; refuse OASIS input.
+  - (c) Hash the file bytes only; check OASIS inputs on the imported layout instead of records.
+- Recommendation: (a). The submitted file is what the program receives, so its bytes are the identity; the decompressed hash lets a `.gds` and its `.gds.gz` be recognised as the same layout. Decoding with the M6 codec into one event interface keeps one implementation of every record-level check.
+- Resolution: approved 2026-12-02 with (a): the input identity is the SHA-256 of the file bytes as submitted, with the decompressed-stream SHA-256 recorded beside it for `.gds.gz`; OASIS inputs are decoded with the M6 OASIS codec and checked by the same record-level checks as GDS, through one element-event interface.
+
+### Q-TAPEOUT-54: What makes a sign-off result stale
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by the `m13-tapeout-signoff` plan.
+- Question: the spec makes every result stale when the input hash, the PDK pin or the profile version changes. Items also read other inputs (the LVS reference netlist, the LEF, Verilog and pin template, a KLayout deck and its `-rd` variables, the KLayout version, the waiver store), and the open layout can be edited without a new export. Which of these make a result stale, and does a new Hefesto version?
+- Options:
+  - (a) Run key = input SHA-256 + PDK family, variant and version hash + profile id and version: any change makes every item stale (the spec rule). Each item also records an input fingerprint (the SHA-256 of each extra file it read, the deck path and its SHA-256, the `-rd` variables, the KLayout version string); a change marks only that item stale. A waiver change re-evaluates `ready` without re-running items. Editing the open layout after the export does not make results stale; the panel shows "The open layout differs from the signed-off file" until a new export. A different Hefesto version is recorded and shown, and does not make results stale.
+  - (b) Only the spec's three inputs; everything else is the user's responsibility.
+  - (c) (a), but any layout edit also makes every item stale.
+- Recommendation: (a). It keeps the spec rule, catches an item that would otherwise silently use an old netlist or deck, and does not mark a submitted file stale for edits that are not in it.
+- Resolution: approved 2026-12-02 with (a).
+
+### Q-TAPEOUT-55: Sign-off run folder, run id and retention
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by the `m13-tapeout-signoff` plan.
+- Question: the spec puts each run in `signoff/<run-id>/` but does not define the run id, which run is the current one, how many runs are kept, or where a headless run without a project writes.
+- Options:
+  - (a) Run id `<UTC yyyymmddThhmmssZ>-<first 12 hex digits of the input SHA-256>`, with `-2`, `-3` … appended on a clash; `signoff/latest.json` names the newest completed run and is replaced atomically; every run is kept until the user deletes it (the panel and `signoff delete <run-id>`); a cancelled or crashed run keeps its folder with `results.json` `"state": "incomplete"`, never counts as current, and is listed as such. Without a project, the headless mode writes to `--out <dir>` (default `./signoff/`). Every file is written through a temporary file and a rename.
+  - (b) A sequential integer run id, only the last 10 runs kept.
+  - (c) One folder per input hash, overwritten by each run.
+- Recommendation: (a). Ids sort by time, name the file they checked and do not collide across machines; nothing is deleted behind the user's back, which matters for a record of what was submitted.
+- Resolution: approved 2026-12-02 with (a).
+
+### Q-TAPEOUT-56: Waiver store format and matching
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by the `m13-tapeout-signoff` plan.
+- Question: the spec keys waivers by item id, rule and marker geometry and says a waiver lapses when the marker no longer matches. The file, the geometry match and the lapse of an item-level waiver are not defined.
+- Options:
+  - (a) One JSON file `signoff/waivers.json` (`"schema": 1`), entries sorted by item id, rule and geometry, each with a stable waiver id, item id, optional rule, optional marker (the marker's rectangles or polygon in integer database units of the top cell, sorted), reason (non-empty, at most 4 096 bytes), author (the settings user name, may be empty) and creation date. A marker waiver matches only a marker of the same item and rule with exactly the same geometry. An item-level waiver records the SHA-256 of the item's sorted message list when it is made and lapses when that changes. Lapsed waivers stay in the file, are shown as lapsed in every report, and never count toward `ready`. When the profile marks an item not waivable, its waivers are inert and a new one is refused with the spec's message.
+  - (b) Tolerance-based geometry match (markers within one grid unit).
+  - (c) Waivers stored inside each run folder.
+- Recommendation: (a). Exact matching is deterministic and conservative (a moved marker is a new problem until a person looks at it); one file under version control is reviewable; keeping lapsed waivers keeps the history visible.
+- Resolution: approved 2026-12-02 with (a).
+
+### Q-TAPEOUT-57: Sign-off session isolation and execution order
+- Kind: platform
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by the `m13-tapeout-signoff` plan.
+- Question: the Magic DRC, antenna and LVS items read the submitted GDS back. Does that happen in the user's editing session, and may items run in parallel?
+- Options:
+  - (a) Every run uses its own sign-off session: a fresh editor state with the technology of the pinned PDK (the project pin, or the enabled version headless), in which the GDS is read back; the user's open layout, undo history and DRC state are never touched. The run executes on the task executor, off the UI thread, items one after another in profile order, cancellable between items and inside the DRC, antenna, LVS and KLayout items through their cancel flags. A cancelled run is `incomplete`.
+  - (b) Run in the user's session after saving.
+  - (c) (a) with items in parallel.
+- Recommendation: (a). The submitted file, not the editor state, is what is checked (`tapeout-shuttle-packages` "Final layout assembly" requires the read-back too), and a sequential order keeps reports deterministic and the code simple; parallel items can come later behind the same interface if the benchmarks call for it.
+- Resolution: approved 2026-12-02 with (a).
+
+### Q-TAPEOUT-58: Structural items read GDS records, not the imported layout
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by the `m13-tapeout-signoff` plan.
+- Question: items 1–8 and the record-based parts of 9 and 10 (top cell, units and origin, boundary and size, cell names, layer pairs, zero-area and off-grid geometry, seal ring and fill presence) could run on Hefesto's imported database or on the GDS records. Import normalises (renames, drops degenerate elements, maps layers through the input style), which would hide what these items look for.
+- Options:
+  - (a) A streaming pass over the GDS records with the existing `gds/stream` record reader, keeping only the structure table (names, references, per-structure bounding boxes, layer pairs used) and reporting offenders as it goes; the top cell's bounding box is computed through references with their GDS transforms, in integer database units. Memory is bounded by the number of structures and references, not shapes.
+  - (b) The imported database.
+  - (c) KLayout scripts on desktop only.
+- Recommendation: (a). It sees the file as the program's precheck does, works on every platform, and stays fast on large files.
+- Resolution: approved 2026-12-02 with (a).
+
+### Q-TAPEOUT-59: Source of the export-dependent layer and name findings
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by the `m13-tapeout-signoff` plan.
+- Question: "Layer-map sanity" asks for the Magic types that had no GDS mapping on export and the GDS layers the input style did not read; "Cell-name legality and uniqueness" asks for the names Hefesto renamed on export. A GDS alone does not carry these facts.
+- Options:
+  - (a) When the run starts from a session that has the checked top cell loaded (the desktop panel, or a script), the checklist computes the dropped types from the loaded layout and the active `cifoutput` style, and takes the renamed names from the `gds write` messages of the export that produced the file, when that export happened in the same session and its output hash equals the input hash; the unread input layers come from the Magic DRC item's read-back. A finding whose source is missing is `not-applicable` with the reason ("no layout loaded", "file not exported in this session"), never a pass.
+  - (b) Extend `gds-write` to write an export manifest next to the GDS.
+  - (c) Leave these findings out.
+- Recommendation: (a) now; (b) is a `gds-write` change for a later milestone if headless users ask for it. (a) needs no edit outside the sign-off area and never invents a result.
+- Resolution: approved 2026-12-02 with (a).
+
+### Q-TAPEOUT-60: Manufacturing grid and valid-layer list sources
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by the `m13-tapeout-signoff` plan.
+- Question: the off-grid item needs the PDK manufacturing grid and the layer item needs the valid-layer list "derived from the PDK's layer properties file". Neither the Magic technology file nor the program profile format carries the grid, and Hefesto has no `.lyp` reader.
+- Options:
+  - (a) A built-in per-family table (sky130, gf180mcu, ihp-sg13g2 and sg13cmos5l: 5 nm, with each family's `.lyp` path inside `libs.tech/klayout/`) that a checklist profile may override with `manufacturing_grid_nm`; the valid list is read from the pinned PDK's `.lyp` with a small native XML reader that collects each `<source>` layer/datatype pair, then the profile's `valid` additions and `forbidden` entries apply. A PDK without the `.lyp` makes the layer item `not-run`, naming the path it looked for.
+  - (b) Both lists as profile data only.
+  - (c) Valid pairs from the PDK's Magic `cifoutput` style.
+- Recommendation: (a). It follows the spec (derived from the `.lyp`), stays right when the PDK updates its layer list, and the XML reader is shared with the `.lyrdb` import.
+- Resolution: approved 2026-12-02 with (a).
+
+### Q-TAPEOUT-61: KLayout deck invocation contract
+- Kind: platform
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by the `m13-tapeout-signoff` plan.
+- Question: P-18 runs the user's `klayout` as an external process. The executable lookup, the arguments Hefesto controls, the PDK root the deck sees, timeouts and cancellation are not specified, and the core `platform::ProcessRunner` has no cancellation or timeout.
+- Options:
+  - (a) Executable: the setting `signoff.klayout_path`, else `klayout` on `PATH`; `klayout -v` runs once per run and its output is recorded (no minimum version is enforced; a deck failure is reported with that version). Arguments are an argv vector, never a shell string: `-b -r <deck> -rd input=<absolute file> -rd report=<absolute lyrdb> -rd topcell=<top>` plus the profile's `-rd` variables; a profile may not set `input`, `report` or `topcell`, its variable names must match `[A-Za-z_][A-Za-z0-9_]*`, and no value may contain NUL or a newline. The deck path and the child's `PDK_ROOT` come from the private per-run PDK root of Q-TAPEOUT-14. The working directory is `signoff/<run-id>/klayout/<item-id>/`, which also keeps the stdout and stderr logs. The sign-off area defines an `ExternalToolRunner` interface with a cancel flag and a timeout (default 4 hours per deck, setting `signoff.klayout_timeout_s`); the CLI and desktop hosts implement it with a process group so that cancelling also stops the deck's children. A non-zero exit or a missing report makes the item `fail` with the log tail; a timeout or a cancel makes it `not-run`.
+  - (b) Use `platform::ProcessRunner` as is (no cancel or timeout).
+  - (c) Run decks through a shell script the user edits.
+- Recommendation: (a). It is the smallest contract that is safe (no shell, reserved variables), reproducible (pinned deck, recorded version) and stoppable.
+- Resolution: approved 2026-12-02 with (a).
+
+### Q-TAPEOUT-62: `.lyrdb` import and reports produced elsewhere
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by the `m13-tapeout-signoff` plan.
+- Question: the spec imports a KLayout report database as checklist results and accepts a report produced elsewhere "that names the same input hash or the same top cell and file size". A `.lyrdb` stores the top cell and the original file name, not a hash or a size. How are categories and geometry mapped, and how is a foreign report matched?
+- Options:
+  - (a) Each `<item>` becomes a marker with its category path as the rule (`M2.b`), its cell, and its geometry (`box`, `polygon`, `edge`, `edge-pair`, `path`, `text`; µm values converted to the input's database units, rounded half away from zero); categories in the profile item's `informational` list are reported but do not fail the item; the item fails when any other marker exists. Every deck run by Hefesto writes `<report>.meta.json` beside the `.lyrdb` with the input SHA-256 and file size. An attached report is accepted when its sidecar names the input SHA-256, or when its `<top-cell>` equals the input's top cell and the input's file size equals the size its sidecar records or, without a sidecar, the size of the file its `<original-file>` names when that file is readable beside the report; it is then marked "matched by top cell and size". Anything else is refused with the reason.
+  - (b) Accept on the top-cell name alone, with a warning.
+  - (c) Accept only reports run by Hefesto.
+- Recommendation: (a). It honours both spec rules without guessing, and lets a desktop run or a program CI artefact unblock an iPad project when the facts match.
+- Resolution: approved 2026-12-02 with (a).
+
+### Q-TAPEOUT-63: Input limits of the sign-off readers
+- Kind: platform
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation; input-limit caps are pre-approved with the recommended value). Raised by the `m13-tapeout-signoff` plan.
+- Question: which caps apply to the files and user inputs the checklist reads?
+- Options:
+  - (a) GDS record pass: the `gds-read` record limits, plus at most 1 000 000 structures, 65 535 bytes per name and 100 000 listed offenders per item (further offenders are counted, not listed); `.lyrdb`: at most 512 MiB, 2 000 000 items, 100 000 categories, XML depth 64, no DTD, no entities beyond the five predefined ones; `.lyp`: at most 16 MiB and 10 000 layer entries; `waivers.json`: at most 16 MiB and 100 000 entries; checklist profile JSON: at most 4 MiB; provider result files (density JSON, LVS JSON, fill and seal ring status): at most 256 MiB each; `results.json` read back for freshness: at most 256 MiB; `signoff` command arguments: the command layer's limits, run ids at most 64 characters of `[0-9A-Za-z-]`; KLayout logs: the last 1 MiB of stdout and of stderr kept. Exceeding a cap fails the item, or refuses the file, with a code naming the cap; nothing crashes or truncates silently. Both modes.
+  - (b) No caps beyond the available memory.
+- Recommendation: (a). Each cap is far above real files and turns a hostile or corrupt file into a reported error.
+- Resolution: approved 2026-12-02 with (a).
+
+### Q-TAPEOUT-64: Results consumed from fill, density, seal ring, LVS and EM/IR
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by the `m13-tapeout-signoff` plan.
+- Question: the density, fill, seal ring, LVS and EM/IR items depend on capabilities planned in parallel (`m13-tapeout-fill`, `m13-tapeout-sealring`, M9 LVS round 8) or later (`reliability-em-check`). What does the checklist call, and what does it report when a provider is missing?
+- Options:
+  - (a) The checklist defines one small provider interface per item in its own area (`DensityProvider`, `FillStatusProvider`, `SealRingProvider`, `LvsProvider`, `ReliabilityProvider`), each returning the item result, messages, markers and evidence files; providers register in a registry the session owns. Without a registered provider: density and EM/IR are `not-run` ("not available in this build"); fill presence is checked on the GDS records (a structure named `<top>_fill_pattern` or `<top>_fill` instanced by the top) and its freshness is a `warning` ("fill freshness unknown") unless a provider reports fresh or stale; the seal ring is found on the records (an instance of a recipe top cell, `advSeal_6um_gen`, `sealring_complete` or a cell named in the profile's seal ring cell list, or a shape on the profile's seal ring marker layer, such as gf180mcu `GUARD_RING_MK` 167/5, anywhere in the top hierarchy); LVS runs the built-in `lvs` command in the sign-off session and reads its JSON file (`lvs-reports` "JSON file"), passing only on the unique-match classification. A missing reference netlist makes LVS `not-run`, naming the setting to fix. EM/IR is not in the default order and appears only when a profile enables it. The parallel changes' approved rows fix how the providers work once they land: the seal ring provider calls `tapeout::sealring::find_seal_ring` on the sign-off session's read-back (Q-TAPEOUT-42), so the record fallback uses the same recognition rule; the fill provider reports freshness from the fill digest `HEFESTO_FILL_DIGEST` of the loaded project layout (Q-TAPEOUT-48), which a GDS alone does not carry; the density provider runs the density rules in-process on the sign-off session's read-back and links its report files (named as Q-TAPEOUT-50 names them) as evidence, and a density report produced earlier is never taken as a result, because it does not identify the file it measured; and the KLayout density decks are ordinary deck items of the checklist (Q-TAPEOUT-51), whose latest results the Fill & Density panel may read from the run folder.
+  - (b) Call the other areas' internals directly.
+  - (c) Leave the dependent items `not-run` until every provider exists.
+- Recommendation: (a). The change stays inside its area, the parallel changes plug in without editing it, and no item reports a pass it did not check.
+- Resolution: approved 2026-12-02 with (a).
+
+### Q-TAPEOUT-65: Checklist profile interface and the generic profiles
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by the `m13-tapeout-signoff` plan.
+- Question: the program profile model belongs to `m13-tapeout-shuttle` (Q-TAPEOUT-27 (a)), whose header is not on main yet. What does the checklist read meanwhile, where do the fields the checklist needs beyond the published format live, and which checklist runs when no program is selected?
+- Options:
+  - (a) The checklist reads the shuttle change's program profile model (`hefesto/tapeout/shuttle/profile/profile.hpp`) as a read-only contract. Until that header is on main, MODEL uses an interim `ChecklistProfile` with only the fields the checklist reads, named as in the program profile JSON (`pdk`, `top`, `slots`, `layers`, `requires`, `checks`), and the shuttle change's sign-off adapter (Q-TAPEOUT-25) maps between the two; INTEGRATION retires the interim type at the M13 exit, as Q-TAPEOUT-27 says. The fields the checklist needs beyond the published format (manufacturing grid, a deck's `informational` categories, seal ring marker layer and cell names, pin template path) are requested from the shuttle change as additive optional fields; until they exist, a built-in per-family table supplies them. Generic profiles: one per supported PDK (`generic-sky130`, `generic-gf180mcu`, `generic-ihp-sg13g2`, version 1), data files in the program profile format under `assets/tapeout/signoff/profiles/`, with the spec's default order, no top rule or die area, LVS blocking when a reference netlist is set and `not-applicable` otherwise, the KLayout decks of the spec's table for that PDK as gating items, Magic DRC gating on sky130 and `warning` elsewhere, antenna per "Antenna check item", seal ring and fill not required, every item waivable. A profile can also be loaded from a JSON file given to the `signoff` command.
+  - (b) A separate checklist profile model that the shuttle change converts into (rejected by Q-TAPEOUT-27 as two models).
+  - (c) No sign-off without a program profile.
+- Recommendation: (a). It follows Q-TAPEOUT-27 (one model, owned by the capability whose requirement defines it), lets the checklist land before the shuttle header, gives a useful check before a program is chosen, and keeps every program rule in data.
+- Resolution: approved 2026-12-02 with (a).
+
+### Q-TAPEOUT-66: Report formats in detail
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by the `m13-tapeout-signoff` plan.
+- Question: the spec lists `results.json`, `results.md` and `results.xml` but not how each result maps to JUnit, how determinism is kept, or the JSON layout.
+- Options:
+  - (a) `results.json`: `"schema": 1`, keys in a fixed order, and every non-deterministic value (start and end time, durations, host name) inside one `"timing"` object per level so that a comparison drops only those; the run key, `state`, `ready`, the blocking item ids, then the items in run order with `id`, `title`, `category`, `severity`, `program_name`, `result`, `stale`, `fingerprint`, `waivers`, `messages` (sorted as each item defines) and `evidence` (paths relative to the run folder). `results.md`: the spec's `| Check | Result |` table, then one section per item that did not pass, with its first 50 messages. `results.xml`: one `testsuite` per run and one `testcase` per item, named by the program check name or else the title; a blocking `fail` gives `<error>`; a `fail` of a warning item and a `warning` give `<system-out>` with the messages; `not-run`, `not-applicable` and an unresolved `external` give `<skipped message=…>`; `waived` gives a passing testcase with a `waived` property; the `testsuite` `errors` count equals the blocking failures.
+  - (b) Map every non-pass to `<failure>`.
+- Recommendation: (a). CI fails exactly when the run is not `ready`, and the timing split makes "deterministic apart from timestamps and durations" testable byte for byte.
+- Resolution: approved 2026-12-02 with (a).
+
+### Q-TAPEOUT-67: Sign-off command and headless mode
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by the `m13-tapeout-signoff` plan.
+- Question: the scenario "CI-friendly output" needs a headless entry point, and scripts need a command. Neither is named, nor are the exit codes.
+- Options:
+  - (a) A Hefesto command `signoff` (native, not a Magic command) with subcommands `run [-profile <id|file.json>] [-out <dir>] [-lef <f>] [-verilog <f>] [-netlist <f>] <file>`, `status [<run-id>]`, `list`, `report <run-id>`, `waive <item> [-rule <r>] [-marker <n>] -reason <text>`, `unwaive <waiver-id>`, `attach <item> <report.lyrdb>`, `delete <run-id>` and `profiles`; Tcl results are lists (`status` returns `ready` or `not-ready` and the blocking item ids). The CLI gains `hefesto-cli --signoff <file> [--profile <id|file>] [--out <dir>]`, which runs headless and exits 0 when the run is `ready`, 1 when it completed but is not `ready`, 2 on a usage or input error (unreadable file, unknown profile) and 3 when the run could not complete (cancelled, internal error).
+  - (b) A CLI flag only.
+  - (c) A separate executable.
+- Recommendation: (a). The command serves scripts, the console and the M11 agent alike, the CLI flag maps onto it, and distinct exit codes let CI tell "not ready" from "broken".
+- Resolution: approved 2026-12-02 with (a).
+
+### Q-TAPEOUT-68: Desktop Sign-off panel scope
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by the `m13-tapeout-signoff` plan.
+- Question: where does the desktop show sign-off, and what can the user do there?
+- Options:
+  - (a) A dockable Sign-off panel (Window > Sign-off; the "Sign-off" row of the DRC panel, which today says it arrives in M13, opens it): profile picker; the file to check (the project's last export by default, or a chosen file); Run and Cancel with per-item progress; the checklist in run order with result chips, stale state and severity; a details pane per item with messages, markers (selecting one zooms the canvas to it, on a marker overlay owned by the panel, when the open layout has the checked top cell), evidence files, and the waive and attach actions; the run history; "Open report folder". A banner shows "The open layout differs from the signed-off file" (Q-TAPEOUT-54) and, without `klayout`, which deck items need a desktop with KLayout. iPadOS screens are M14; this change builds the view model so that M14 only draws it.
+  - (b) A modal dialog with the results table only.
+  - (c) Console only.
+- Recommendation: (a), with the board drawn first per the design system (`docs/design/mockups/Signoff.dc.html`).
+- Resolution: approved 2026-12-02 with (a).
+
+### Q-TAPEOUT-69: Inputs of the pin and power-pin items
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by the `m13-tapeout-signoff` plan.
+- Question: the pin item compares the submitted LEF and GDS pins against a DEF template, and the power-pin item reads the Verilog. Where do these files come from, which readers parse them, and what happens when one is missing?
+- Options:
+  - (a) The template DEF path comes from the checklist profile (the shuttle change selects it); the LEF and Verilog paths come from the run request (the shuttle change passes its package files; the command takes `-lef` and `-verilog`; the panel uses the project's last `lef write` output and `src/project.v` when present). DEF and LEF are parsed with Hefesto's `def read` and `lef read` readers in the sign-off session; the Verilog top-module ports are read through the M9 Verilog reader's public header, read-only. GDS pins are the label texts on the profile's pin layers. Without a template the pin item is `not-applicable`; when the profile requires a LEF or Verilog file that was not given, the item fails with "required file not provided".
+  - (b) Parse the files with separate readers in the sign-off area.
+- Recommendation: (a). It reuses the readers that already match Magic and the M9 netlist code, and never passes an item whose input is missing.
+- Resolution: approved 2026-12-02 with (a).
