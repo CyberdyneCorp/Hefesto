@@ -76,6 +76,7 @@
 #include "hefesto/shell/console_session.hpp"
 #include "hefesto/shell/mask_job_host.hpp"
 #include "hefesto/shell/lvs_status.hpp"
+#include "lvs_panel.hpp"
 #include "hefesto/shell/extract_button.hpp"
 #include "hefesto/shell/file_picker_host.hpp"
 #include "hefesto/shell/tcl_console.hpp"
@@ -171,6 +172,18 @@ class MainWindow {
   /// The top bar's Netlist button, driven by SchematicView::netlist_button_view.
   TopButton add_netlist_button(ui::Box& row);
   void refresh_netlist_button();
+  /// M9 R9 (lvs_window.cpp, task 17.2): the LVS status chip (opens the
+  /// result browser), the browser card, cross-probing and the Schematic
+  /// tab's Run LVS.
+  void build_lvs_chip(ui::Box& row);
+  void build_lvs_browser();
+  void show_lvs_browser(bool on);
+  void refresh_lvs_browser();
+  void probe_lvs_row(std::size_t row);
+  void clear_lvs_probe();
+  bool show_lvs_schematic(const netlist::SchematicRef& ref);
+  TopButton add_lvs_run_button(ui::Box& row);
+  [[nodiscard]] std::optional<std::string> schematic_lvs_command();
   /// M7 (task 16.1, m7_window.cpp): the top bar's Extract button, driven by
   /// extract_button_view; a click runs `extract all` as a typed line.
   TopButton add_extract_button(ui::Box& row, std::string_view label);
@@ -503,6 +516,10 @@ class MainWindow {
   std::unique_ptr<TclConsoleSession> console_session_;
   std::unique_ptr<MaskJobHost> mask_jobs_;
   std::unique_ptr<LvsShellLink> lvs_link_;  // M9 LVSFLOW: runs, replace flow, stale hook, chip
+  std::unique_ptr<LvsPanel> lvs_panel_;     // M9 R9: the result browser card over the canvas
+  bool lvs_visible_ = false;
+  bool lvs_result_changed_ = false;  // a run ended since the browser's rows were built
+  std::string lvs_shown_;            // the document the browser's rows show
   std::unique_ptr<TclConsole> tcl_console_;
   std::unique_ptr<ConsolePanel> console_panel_;
   std::unique_ptr<ManagerPanels> managers_;

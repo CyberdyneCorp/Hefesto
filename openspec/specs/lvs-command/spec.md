@@ -178,7 +178,7 @@ Only one LVS run at a time SHALL be in progress per document (R3-11):
 
 Runs are never queued.
 
-Interim (M9 round 4): an `lvs` typed in the desktop Console panel while a run is in progress is not yet offered the replace confirmation. The Console holds every line typed during a GUI job, as it does behind a running script, so the line waits and runs as a new run once the running run has ended. This deviation ends when the Console panel routes `lvs` lines through the replace confirmation (open item for the Console panel's owner, SHELL/M8); the command bar already does.
+In the desktop GUI, an `lvs` entered in the command bar or typed in the Console panel while a run is in progress SHALL ask for the confirmation; the Console panel SHALL neither hold such a line nor run it after the running run (M9 round 9; the round-4 interim deviation, in which the Console held it and ran it later, is closed). Other lines typed in the Console during a run still wait until it ends.
 Compatibility: native
 (Hefesto decision: docs/decisions/product.md#P-5)
 
@@ -200,6 +200,11 @@ Compatibility: native
 - **GIVEN** the same run in progress
 - **WHEN** the user starts LVS again and declines the replacement
 - **THEN** the first run SHALL continue, and no second run SHALL start
+
+#### Scenario: Console lvs during a run asks to replace it
+- **GIVEN** an LVS run in progress in the desktop GUI
+- **WHEN** the user types `lvs inv.spice inv.sch` in the Console panel and declines the replacement
+- **THEN** the first run SHALL continue, and the typed `lvs` SHALL not run, neither then nor after the first run ends
 
 ### Requirement: Result browser
 After a run, the GUI SHALL show the structured result (capability `lvs-reports`, Requirement "Result classification"):

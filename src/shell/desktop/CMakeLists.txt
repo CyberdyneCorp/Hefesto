@@ -194,3 +194,12 @@ install(TARGETS hefesto RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(DIRECTORY "${PROJECT_SOURCE_DIR}/assets/fonts" "${PROJECT_SOURCE_DIR}/assets/icons"
         DESTINATION ${CMAKE_INSTALL_DATADIR}/hefesto/assets)
 install(DIRECTORY "${PROJECT_SOURCE_DIR}/assets/schematic" DESTINATION assets)
+
+# M9 R9 (openspec/changes/m9-lvs-simulation task 17.2, LVS half, SHELL): the LVS
+# result browser (rows, card), cross-probing (layout highlights, schematic
+# objects) and the main window's LVS chip, browser and Run LVS wiring.
+target_sources(hefesto_shell_desktop PRIVATE
+  src/lvs_browser.cpp
+  src/lvs_panel.cpp
+  src/lvs_probe.cpp
+  src/lvs_window.cpp)
