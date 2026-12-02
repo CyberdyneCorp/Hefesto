@@ -114,6 +114,8 @@ Sources:
 - Kind: platform
 - Finding: the only gf180mcu seal ring generator is the PDK's KLayout `sealring.py` (with `pymacros/sealring_cells`). Its source was not examined here.
 - Recommendation: review it as Apache-2.0 source and implement natively. Generate golden GDS with KLayout outside Hefesto for several sizes, and XOR-test against it.
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation)
+- Resolution: a native C++ generator written from the reviewed Apache-2.0 source; KLayout is not linked or bundled (P-18). The reference GDS of the gf180mcu TAPEOUT-SEAL cases is produced by the PDK's own KLayout generator inside the golden capture image (KLayout 0.30.0), for the four wafer.space slot sizes and one small square die, and Hefesto's output must XOR to zero against it on every layer, `GUARD_RING_MK` 167/5 included. The reference script and its pin are settled by Q-TAPEOUT-37 (`openspec/changes/m13-tapeout-sealring`, design D7).
 
 ### Q-TAPEOUT-12: sky130 seal ring rounding mismatch
 - Kind: quirk
@@ -123,12 +125,16 @@ Sources:
   - replicate
   - fix (snap inputs to the 5 nm grid first, so that both agree)
 - Recommendation: replicate. Input validation already snaps W and H to the grid, which avoids the mismatch for valid inputs.
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation)
+- Resolution: replicate, in both `magic-compat` modes: `swidth` rounds half to even and `dwidth` truncates, as the reference does. Hefesto's own entry points (the `sealring` command and the Seal Ring dialog) first offer the nearest larger on-grid size (requirement "Seal ring input validation"), so the mismatch is reachable only with `sealring generate … -exact`, which keeps the requested size for reference parity (TAPEOUT-SEAL-03); Hefesto then warns `TAPEOUT-SEALRING-004`, naming the 5 nm quadrant misalignment (`openspec/changes/m13-tapeout-sealring`, design D5).
 
 ### Q-TAPEOUT-13: IHP seal ring Magic cells versus KLayout PCell
 - Kind: ambiguity
 - Finding: IHP's Magic scripts define only `sealring_side` and `sealring_corner` cells. No assembly is given, and the side length defaults to 21600. The flow uses IHP's KLayout `sealring` PCell instead, called by LibreLane `KLayout.SealRing`. LibreLane passes `width = DIE_AREA[3]` and `height = DIE_AREA[2]`, which looks swapped. Whether the Magic cells reproduce the PCell geometry is unknown.
 - Evidence: IHP `libs.tech/magic/sealring_side.tcl`, `libs.tech/klayout/python/sg13g2_pycell_lib/ihp/sealring_code.py`; LibreLane `librelane/steps/klayout.py:971-1010`.
 - Recommendation: XOR the Magic-cell assembly against the PCell for square and non-square dies. If they differ, follow the PCell.
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation)
+- Resolution: verify, as a conditional rule. The Magic-cell assembly is the one the PDK's own `generate_seal.py` builds (Q-TAPEOUT-32). The golden capture runs it in Magic, runs IHP's KLayout `sealring` PCell in KLayout 0.30.0 for a 2 × 2 mm and a 1 × 3 mm die (TAPEOUT-SEAL-07), and XORs the two per GDS layer. If the XOR is empty, Hefesto's IHP ring is the Magic-cell assembly. If it is not, Hefesto's default IHP ring follows the PCell geometry (the ring LibreLane's flow inserts), the Magic-cell assembly stays available as `sealring generate ihp-sg13g2 … -magic` with its exact geometry, and the outcome is recorded here as a `Verified` line with the capture run id before the IHP assembly task starts (`openspec/changes/m13-tapeout-sealring`, task 2.6, design D6). LibreLane's apparent `width`/`height` swap is not reproduced: the capture calls the PCell with the die's real width and height, and a non-square case shows which orientation the PCell draws.
 
 ### Q-TAPEOUT-14: Project pin versus global `current` for child processes
 - Kind: platform
@@ -335,3 +341,127 @@ Sources:
 - Options: (a) Hefesto proposes four random digits (from the platform random source, not seeded) and the user keeps or edits them; an existing `doc/info.json` is merged as the program merges it (existing values win, unknown keys kept); `pdk_version` is always set from the project's PDK pin and `technology` to `IHP`; `process` defaults as the program's does and is editable; the category table is profile data from `ip-categories.json` @ `18b9e30f` | (b) derive the digits from a hash of the top cell name | (c) require the user to type the name
 - Recommendation: (a). It produces what the program's own generator produces, and the user decides the final name.
 - Resolution: approved 2026-12-02 as recommended: (a). `tapeout-shuttle-packages` "IHP Open-Silicon-MPW metadata".
+
+### Q-TAPEOUT-32: IHP seal ring assembly follows the PDK's `generate_seal.py`
+- Kind: ambiguity
+- Finding: Q-TAPEOUT-13 and the spec say IHP's Magic scripts give cells only. At the IHP pin `5e6d592e`, `libs.tech/magic/generate_seal.py` (Apache-2.0, written for IHP in 2025) does assemble them. It takes the padframe width and height in µm and an optional extra separation, adds a separation of `u2i(10.8 + 2·extra)` to each dimension, and sets the side length to that sum minus 7000 internal units. It names the side cells `sealring_side` (square frame) or `sealring_side_topbottom` and `sealring_side_leftright` (not square), and places `sealring_corner` and the sides in a new cell `sealring_complete`, with the instance names `sealring_corner_sw|se|nw|ne` and `sealring_side_s|w|e|n`, at fixed offsets (5640, −1360, +2140 internal units). It writes `.mag` files with `writeall force`. The spec's `_h`/`_v` suffixes and its "edge length minus the two corner spans" were a guess.
+- Evidence: IHP `ihp-sg13g2/libs.tech/magic/generate_seal.py:96-200`.
+- Options:
+  - (a) follow `generate_seal.py`: its inputs, separation, cell and instance names, placements and `sealring_complete` top cell; amend the spec
+  - (b) keep the spec's own assembly with `_h`/`_v` suffixes
+- Recommendation: (a). It is the PDK's Magic-based reference, so it can be captured from Magic in CI and matched exactly; (b) would be a Hefesto invention with no reference.
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation)
+- Resolution: (a). The IHP recipe reproduces `generate_seal.py`'s assembly; `tapeout-seal-ring` "IHP seal ring cells" is amended and "IHP seal ring assembly" is added (`openspec/changes/m13-tapeout-sealring`, design D6). Its two suspect behaviours are Q-TAPEOUT-33 and Q-TAPEOUT-34.
+
+### Q-TAPEOUT-33: `generate_seal.py` adds the separation twice to the height of a square frame
+- Kind: bug (to verify)
+- Behavior: for a non-square frame the script sets `sealring_iheight = u2i(H) + separation`. For a square frame it sets `sealring_iheight = sealring_iwidth + separation`, and `sealring_iwidth` already includes the separation, so the height gets it twice. The vertical sides still use the side cell of length `iwidth − 7000`, placed from y = 5640, while the north corners are placed at `iheight − 1360`. This reads as a gap of one separation (at least 10.8 µm) between each vertical side and its north corner, and a "square" ring taller than it is wide.
+- Evidence: IHP `ihp-sg13g2/libs.tech/magic/generate_seal.py:118-140, 160-175`.
+- Options:
+  - replicate
+  - fix: `sealring_iheight = u2i(H) + separation` in both branches, so a square frame gives a square, closed ring
+- Recommendation: verify with the capture (TAPEOUT-SEAL-10, a square 1000 µm frame). If Magic's `sealring_complete` shows the gap or the extra height, fix it in both `magic-compat` modes (a ring with a gap is not a seal ring) and record the case as a documented deviation; if it does not, replicate.
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation)
+- Resolution: verify, as a conditional rule: fix in both modes, with a documented TAPEOUT-SEAL-10 deviation, if the capture shows the gap or the taller ring; replicate otherwise. The outcome is recorded here as a `Verified` line with the capture run id (`openspec/changes/m13-tapeout-sealring`, task 2.6, design D6).
+
+### Q-TAPEOUT-34: `generate_seal.py` decides "square" by comparing the argument strings
+- Kind: quirk
+- Behavior: `frame_width != frame_height` compares the command-line strings, so `1000 1000.0` is treated as not square: the script makes two side cells of the same length, `sealring_side_topbottom` and `sealring_side_leftright`, instead of one `sealring_side`. Apart from Q-TAPEOUT-33, only the cell names differ.
+- Evidence: IHP `ihp-sg13g2/libs.tech/magic/generate_seal.py:88-92, 126-140`.
+- Options:
+  - replicate (compare the strings)
+  - fix: compare the parsed values in internal units
+- Recommendation: fix, in both modes. Hefesto's inputs are numbers (from the dialog or the command), and cell names must not depend on how a number was typed.
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation)
+- Resolution: fix in both modes: the frame is square when its two dimensions are equal in internal units. TAPEOUT-SEAL-11 captures `1000 1000.0` and carries a documented deviation for its cell names (`openspec/changes/m13-tapeout-sealring`, design D6).
+
+### Q-TAPEOUT-35: Where the sky130 seal ring templates come from
+- Kind: platform
+- Finding: the sky130 generator stretches template `.mag` files and interprets them in the seal-ring-only technology `sky130seal_ring.tech`. open_pdks installs all of them in `<variant>/libs.tech/magic/seal_ring_generator/` (present in the pinned stand-in `5740c4a8` of `c6df28c1`). The iPadOS "layout essentials" set includes `libs.tech` (Q-TAPEOUT-17).
+- Options:
+  - (a) read the templates and the technology from the PDK version the project pins, read-only; error `TAPEOUT-SEALRING-010` naming the missing file when they are absent
+  - (b) bundle a copy of the templates with Hefesto
+- Recommendation: (a). The ring then follows the pinned PDK version with no second copy of PDK data to keep in step, and the PDK manager already verifies the files.
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation)
+- Resolution: (a), on every platform (`openspec/changes/m13-tapeout-sealring`, design D5).
+
+### Q-TAPEOUT-36: How the IHP cells are generated: native, PDK Tcl, or both
+- Kind: platform
+- Finding: the IHP cells are defined by two Tcl scripts: `sealring_side.tcl` (18 rectangles parameterised by `L`) and `sealring_corner.tcl` (219 fixed rectangles). Hefesto embeds Tcl, but on iPadOS PDK scripts may run only from curated packs (`hefesto-scripting` "App Store fallback for iPadOS"). Device PCells already follow a rule: a native generator, byte-identical to the Tcl one, used only for the PDK version it was checked against, with the Tcl generator as the fallback (`hefesto-scripting` "Native PCell generators validated against Tcl").
+- Options:
+  - (a) the PCell rule: native C++ cells for the pinned IHP version (the corner as a generated, committed table); for any other version, source the PDK's scripts in the project interpreter; CI checks native against Tcl
+  - (b) always source the PDK's Tcl scripts
+  - (c) native only, for every IHP version
+- Recommendation: (a). It works on iPadOS without running PDK scripts, follows the device PCells' rule, and cannot silently diverge from a newer PDK.
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation)
+- Resolution: (a). The native cells are keyed to the SHA-256 of the two scripts at IHP `5e6d592e`; another digest falls back to the scripts or, where scripts may not run, reports `TAPEOUT-SEALRING-011` (`openspec/changes/m13-tapeout-sealring`, design D6).
+
+### Q-TAPEOUT-37: Reference generator and pin for the gf180mcu seal ring
+- Kind: platform
+- Finding: the spec names "the PDK's KLayout `sealring.py`", run by LibreLane `KLayout.SealRing` (LibreLane `8494d4fe`, `librelane/steps/klayout.py:898-1018`); the wafer.space template inserts it the same way (gf180mcu-project-template `d99f6e1b`). Neither the script's path nor its commit is pinned, and the gf180mcuD data set of `scripts/fetch_pdk.py` holds only `libs.tech/magic`.
+- Options:
+  - (a) pin the exact script LibreLane `8494d4fe` runs for gf180mcuD, at the PDK version the wafer.space template `d99f6e1b` pins, as a new data set `gf180mcu-sealring` of `fetch_pdk.py`; run it in the capture image with KLayout 0.30.0 for the four wafer.space slot sizes and a small square die; write Hefesto's native generator from that file
+  - (b) commit seal ring GDS taken from the wafer.space template's own outputs
+- Recommendation: (a). It is reproducible in CI, covers sizes the template never builds, and ties the native code to one reviewed source.
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation)
+- Resolution: (a). Task 2.1 records the path, commit and SHA-256 in `tools/golden/pins.toml`, and here as a `Verified` line, before the native generator starts. Outside a program profile the recipe's ring width is the reference script's default; the wafer.space profile sets 26 µm (`openspec/changes/m13-tapeout-sealring`, design D7).
+
+### Q-TAPEOUT-38: "Wrap chip" for IHP and gf180mcu
+- Kind: ambiguity
+- Finding: the spec defines "wrap chip" only for sky130 (ring at the origin, chip at 6 µm). The IHP and gf180mcu rings have their own inner offsets.
+- Options:
+  - (a) one "wrap chip" for every recipe: read the chip area from the top cell's boundary, generate the ring for it, create `<top>_sealed`, place the ring at the origin and the top at the recipe's inner offset (sky130 6 µm; IHP the offset at which `generate_seal.py`'s frame starts inside `sealring_complete`; gf180mcu the ring width, 26 µm for wafer.space)
+  - (b) sky130 only; the user places IHP and gf180mcu rings by hand
+- Recommendation: (a). The same action on every PDK, each offset taken from the reference geometry.
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation)
+- Resolution: (a); requirement "Wrap chip for every recipe" is added to `tapeout-seal-ring` (`openspec/changes/m13-tapeout-sealring`, design D8).
+
+### Q-TAPEOUT-39: Overwriting existing outputs for the IHP and gf180mcu recipes
+- Kind: ambiguity
+- Finding: the sky130 reference refuses to overwrite its outputs unless forced (spec, "sky130 seal ring assembly"); IHP's `generate_seal.py` always overwrites (`writeall force`); the gf180mcu reference writes a GDS through KLayout.
+- Options:
+  - (a) one rule for every recipe: an existing target file is left unchanged and named in an error unless `-force` (or the dialog's "Replace") is given
+  - (b) replicate each reference (IHP always overwrites)
+- Recommendation: (a). An editor must not silently replace user files, and the references are host scripts, not Magic behaviour.
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation)
+- Resolution: (a), in both modes; error `TAPEOUT-SEALRING-020` (`openspec/changes/m13-tapeout-sealring`, design D9).
+
+### Q-TAPEOUT-40: Command and desktop surface of seal ring generation
+- Kind: ambiguity
+- Finding: the spec describes the generators and "wrap chip" but no command or dialog.
+- Options:
+  - (a) a Hefesto console command `sealring` (subcommands `recipes`, `generate`, `wrap`, `find`), callable from Tcl, the console and `hefesto-cli` scripts, plus a desktop "Tapeout > Seal Ring…" dialog with recipe, die size, `outer`, separation and placement fields and a live preview of the ring's outline over the chip; the dialog only issues `sealring` commands
+  - (b) Tcl procedures that mirror the reference scripts' arguments, and no dialog
+- Recommendation: (a). One command layer for scripts, CLI and UI (as `plot` and its export dialog), and a preview so the user sees the ring before any file is written.
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation)
+- Resolution: (a); requirements "Seal ring command" and "Seal Ring dialog" are added to `tapeout-seal-ring` (`openspec/changes/m13-tapeout-sealring`, design D9, D10).
+
+### Q-TAPEOUT-41: Input limits of seal ring generation
+- Kind: platform (hardening)
+- Finding: the generators take die sizes from the user and read PDK template and script files, and nothing bounds them. A huge die overflows the 32-bit internal coordinates (sky130 `magscale 1 2`: 1 µm = 200 units) and the slot-array counts.
+- Options:
+  - (a) each die side at most 50 000 µm after the ring is added (above any reticle field); sizes are finite decimals with at most 6 fractional digits; each template or script file at most 4 MiB, 64 MiB in total; the preview computed off the UI thread and cancellable; over a limit the request fails with a coded error and nothing is written
+  - (b) no limits beyond the 32-bit range
+- Recommendation: (a), in both `magic-compat` modes.
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation)
+- Resolution: (a), in both modes; requirement "Seal ring input limits" is added (`openspec/changes/m13-tapeout-sealring`, design D13).
+
+### Q-TAPEOUT-42: How a placed seal ring is recognised
+- Kind: ambiguity
+- Finding: fill (obstruction), density (boundary) and the sign-off checklist (ring present) need to know whether and where a top cell has a seal ring, also for rings made outside Hefesto.
+- Options:
+  - (a) by reference geometry: a child instance of a cell named as a recipe's top cell (`advSeal_6um_gen`, `sealring_complete`, the gf180mcu reference's top cell) or, for gf180mcu, `GUARD_RING_MK` 167/5 shapes; one query, `tapeout::sealring::find_seal_ring`, returns the recipe, the instance and the ring's outer and inner rectangles; no new file property
+  - (b) a Hefesto property written into the generated cell's `.mag`
+- Recommendation: (a). It also recognises rings made by the reference scripts, and keeps the `.mag` files identical to the references.
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation)
+- Resolution: (a); requirement "Seal ring recognition" is added; m13-tapeout-fill and m13-tapeout-signoff call the query (`openspec/changes/m13-tapeout-sealring`, design D11).
+
+### Q-TAPEOUT-43: How DRC cleanliness of a generated ring is shown
+- Kind: ambiguity
+- Finding: the spec requires that DRC errors under a ring are reported, not waived, but says nothing about showing that Hefesto's ring itself is clean. Sign-off DRC for gf180mcu and IHP is a KLayout deck (P-18), and the sky130 ring is a GDS-backed abstract view, so Magic DRC does not see its geometry.
+- Options:
+  - (a) two checks: a golden case per PDK in which Magic's DRC result on the sealed test chip is captured and Hefesto's DRC must report the same; and a CI-only `sealring-validate` mode of `golden-capture.yml` that runs the PDK's KLayout DRC deck (KLayout in the capture image) on the reference ring and on Hefesto's ring, where Hefesto's ring may not report any rule the reference ring does not
+  - (b) Magic DRC only
+- Recommendation: (a). It shows the ring is as clean as the PDK's own, under the deck the fab gates on, without running KLayout in Hefesto.
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation)
+- Resolution: (a); requirement "Seal ring DRC cleanliness" is added (`openspec/changes/m13-tapeout-sealring`, design D12).

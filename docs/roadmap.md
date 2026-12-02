@@ -389,6 +389,8 @@ Round 10 (integration, 2026-11-29, PR #150): Q-SCHEM-73..78 approved; 79 records
 - **Release gates:** license and acknowledgements checks. Every open question is resolved for the shipped scope.
 - **Clean-room counsel review (exit item):** legal counsel has reviewed the two-team clean-room processes of the schematic editor (xschem) and of LVS (netgen, Q-LVS-30) and the system-library interface table, and the review is recorded (J-1, Q-SCHEM-10, Q-LVS-30; capability `hefesto-licensing`, Requirement "Two-team clean-room process for specs written from GPL source", scenario "Counsel review before Desktop 1.0"; early de-risking schedule, "Before Desktop 1.0"). Desktop 1.0 does not ship the xschem-compatible system symbol library without it.
 
+**Seal rings (pulled forward, plan 2026-12-02):** OpenSpec change `openspec/changes/m13-tapeout-sealring` plans `tapeout-seal-ring` (sky130, IHP sg13g2, gf180mcu; the `sealring` command and the Seal Ring dialog). Q-TAPEOUT-11..13 and -32..43 are approved under the user's standing rule of 2026-12-02; implementation rounds 1–4 follow its design D1.
+
 **Desktop 1.0:** release on Linux and macOS, ready to take a design to a shuttle.
 
 **Pulled forward (2026-12-02):** shuttle export packages are planned in OpenSpec change `m13-tapeout-shuttle` (Q-TAPEOUT-15 resolved, Q-TAPEOUT-18..31 approved), in parallel with `m13-tapeout-fill`, `m13-tapeout-sealring` and `m13-tapeout-signoff`.
