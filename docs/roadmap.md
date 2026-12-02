@@ -397,6 +397,8 @@ Round 10 (integration, 2026-11-29, PR #150): Q-SCHEM-73..78 approved; 79 records
 
 **Status (fill and density, pulled forward):** plan `openspec/changes/m13-tapeout-fill` drafted 2026-12-02; Q-TAPEOUT-4..10, -16 and -44..52 approved 2026-12-02 under the user's standing rule; round 1 may start.
 
+**Status (shuttle export packages, round 1, 2026-12-02):** `m13-tapeout-shuttle` round 1 created the shared `tapeout` core area (`CORE-NOTIMPL-011` for unimplemented paths) and landed the sign-off, seal-ring and fill ports with stubs that never report a package ready, the seven built-in program profiles with verification records, project profiles, the bounded `info.yaml` reader, round-trip writer and Tiny Tapeout checks, the program-tool golden stage with the TAPEOUT-SHUTTLE-02..06, 13 and 14 captures, and the Export for Shuttle board. Q-TAPEOUT-100..103 are approved under the standing rule. Package writing, the IHP metadata and the real `shuttle` command follow in round 2.
+
 ## M14 — iPadOS app → iPad 1.0
 
 Starts after Desktop 1.0, or earlier only if the desktop core's golden suite has been stable for a full milestone (P-11).
