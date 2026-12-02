@@ -271,6 +271,14 @@ TEST_CASE("each profile validation error has its code", kProfiles) {
   }
 }
 
+TEST_CASE("Deeply nested profile", kLimits) {
+  // Q-TAPEOUT-91: depth 64 is accepted by the depth check, 65 is refused before parsing.
+  const std::string at_cap = std::string(64, '[') + std::string(64, ']');
+  CHECK(code_of(so::parse_profile(at_cap)) == "TAPEOUT-SIGNOFF-004");  // valid JSON, not an object
+  const std::string past = std::string(65, '[') + std::string(65, ']');
+  CHECK(code_of(so::parse_profile(past)) == "TAPEOUT-SIGNOFF-003");
+}
+
 TEST_CASE("the profile cap is 4 MiB, at and one past the cap, in both modes", kLimits) {
   // The readers take no compat setting: the result is pinned in both modes.
   for (const bool magic_compat : {true, false}) {

@@ -383,6 +383,33 @@ TEST_CASE("deck items not run or external, and incomplete runs, are never ready"
   CHECK_FALSE(so::evaluate_ready(run, so::ChecklistProfile{}, so::WaiverEvaluation{}).ready);
 }
 
+TEST_CASE("Not-applicable blocking item", kModel) {
+  // Q-TAPEOUT-80: not-applicable satisfies a blocking item.
+  so::RunResult run = ready_run();
+  REQUIRE(item_of(run, "pins").severity == so::Severity::blocking);
+  item_of(run, "pins").result = so::Result::not_applicable;
+  CHECK(so::evaluate_ready(run, so::ChecklistProfile{}, so::WaiverEvaluation{}).ready);
+}
+
+TEST_CASE("Warning on a blocking item", kModel) {
+  // Q-TAPEOUT-81: a blocking item whose result is warning blocks ready.
+  so::RunResult run = ready_run();
+  REQUIRE(item_of(run, "fill").severity == so::Severity::blocking);
+  item_of(run, "fill").result = so::Result::warning;
+  const auto ready = so::evaluate_ready(run, so::ChecklistProfile{}, so::WaiverEvaluation{});
+  CHECK_FALSE(ready.ready);
+  CHECK(ready.blocking == std::vector<std::string>{"fill"});
+}
+
+TEST_CASE("Required item missing from a profile", kOrder) {
+  // Q-TAPEOUT-82: a missing non-optional item is inserted back, not refused.
+  so::ChecklistProfile profile;
+  profile.checks = {spec("top-cell"), spec("boundary"), spec("magic-drc"), spec("klayout:x")};
+  CHECK(ids(so::run_order(profile)) ==
+        std::vector<std::string>{"top-cell", "top-name", "units-origin", "boundary", "cell-names", "layers",
+                                 "zero-area", "off-grid", "magic-drc", "klayout:x"});
+}
+
 TEST_CASE("Fingerprint keeps its entries sorted and unique", kIdentity) {
   so::Fingerprint fp;
   fp.set("rd:feol", "true");

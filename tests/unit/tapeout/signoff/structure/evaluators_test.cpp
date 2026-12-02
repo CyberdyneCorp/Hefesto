@@ -107,3 +107,15 @@ TEST_CASE("a malformed input fails item 1 with the scan diagnostic",
   CHECK(top.result == so::Result::fail);
   CHECK(top.messages.front().code == "TAPEOUT-SIGNOFF-100");
 }
+
+TEST_CASE("Malformed stream framing", "[cap:tapeout-signoff-checklist][req:Top-cell rules]") {
+  // Q-TAPEOUT-85: strict framing; a structure without ENDSTR stops the run at item 1.
+  GdsBuilder b;
+  b.begin("top").rect(1, 0, 0, 0, 1, 1);
+  StructureRun r(b.unfinished());
+  const auto run = so::run_signoff(r.request, r.context);
+  REQUIRE(run.ok());
+  CHECK(r.item(run.value(), "top-cell").messages.front().code == "TAPEOUT-SIGNOFF-100");
+  CHECK(r.item(run.value(), "top-name").result == so::Result::not_run);
+  CHECK(r.item(run.value(), "magic-drc").result == so::Result::not_run);
+}

@@ -332,6 +332,15 @@ TEST_CASE("off-grid vertices against the profile grid or the built-in 5 nm",
   CHECK(st::builtin_grid_nm("sg13cmos5l") == 5.0);
 }
 
+TEST_CASE("Text off grid", "[cap:tapeout-signoff-checklist][req:Zero-area and off-grid geometry]") {
+  // Q-TAPEOUT-87: text positions and reference origins are not vertices.
+  GdsBuilder b;
+  b.begin("leaf").rect(68, 20, 0, 0, 10, 10).end();
+  b.begin("c").rect(68, 20, 0, 0, 10, 10).text(68, 5, 3, 0, "A").sref("leaf", 3, 0).end();
+  const so::ChecklistProfile sky = profile();
+  CHECK(st::check_off_grid(table_for(b.finish(), sky), sky).result == so::Result::pass);
+}
+
 TEST_CASE("an item lists 100 000 offenders and counts the rest",
           "[cap:tapeout-signoff-checklist][req:Zero-area and off-grid geometry]") {
   GdsBuilder b;
@@ -379,6 +388,17 @@ TEST_CASE("seal ring by recipe top cell or profile cell list",
   CHECK(st::check_seal_ring_presence(must_table(marker.finish()), p).result == so::Result::fail);
   CHECK(st::check_seal_ring_presence(must_table(fixture("counter.gds")), profile()).result ==
         so::Result::not_applicable);
+}
+
+TEST_CASE("Seal ring cell below the top", "[cap:tapeout-signoff-checklist][req:Results from other capabilities]") {
+  // Q-TAPEOUT-90: seal ring and fill cells count only as direct children of the top.
+  so::ChecklistProfile p = profile();
+  p.requirements.seal_ring = true;
+  GdsBuilder b;
+  b.begin("sealring_complete").rect(1, 0, 0, 0, 1, 1).end();
+  b.begin("wrapper").sref("sealring_complete", 0, 0).end();
+  b.begin("chip").sref("wrapper", 0, 0).end();
+  CHECK(st::check_seal_ring_presence(must_table(b.finish()), p).result == so::Result::fail);
 }
 
 TEST_CASE("record-based fill presence, with freshness a warning",
