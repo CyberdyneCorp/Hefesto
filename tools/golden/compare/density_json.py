@@ -15,12 +15,14 @@ report" (windows in row-major order, y then x; fixed key order). Both sides must
     a *projection* written from the deck's report (tools/golden/authoring/tapeout_fill_klayout.py), holding
     only what the deck states. Every key of an expected object must be in the actual object and match;
     other actual keys and the key order are not compared; the expected keys ``reference`` (the deck and tool
-    the projection came from) and ``deck`` (a rule's deck-side notes) are not compared. Numbers match within ``abs``. Arrays of objects carrying
-    ``id`` are matched by ``id`` and arrays of objects carrying ``origin`` by ``origin`` (each expected
+    the projection came from) and ``deck`` (a rule's deck-side notes) are not compared. Numbers match within
+    ``abs``. Arrays of objects carrying ``id`` are matched by ``id`` and arrays of objects carrying ``origin``
+    by ``origin`` (each expected
     element must have its partner; actual may have more); other arrays element by element, same length.
     An expected rule's ``failing_windows`` (the windows a deck reports, which are only the violating ones)
     is matched against the actual rule's ``windows`` whose ``pass`` is false: the same origins, each
-    ``value`` within ``abs``.
+    ``value`` within ``abs``. When the actual rule carries ``failing_windows`` itself (a fresh capture of the
+    deck compared with the committed one, ``capture.py --verify``), the two lists are matched directly.
 
 The fields this relies on in ``hefesto.density/1`` are ``schema``, ``rules`` (objects with ``id``),
 a rule's ``pass``, ``value`` and ``unmerged`` (global rules; Q-TAPEOUT-10), ``scope``,
@@ -124,9 +126,12 @@ def _projected_list(expected: list, actual: list, path: str, tol: float) -> str 
 
 def _failing_windows(expected: list, rule: dict, path: str, tol: float) -> str | None:
     windows = rule.get("windows")
-    if not isinstance(windows, list):
+    if isinstance(rule.get("failing_windows"), list):  # the actual side is a projection too (capture --verify)
+        failing = rule["failing_windows"]
+    elif isinstance(windows, list):
+        failing = [w for w in windows if isinstance(w, dict) and w.get("pass") is False]
+    else:
         return f"{path}: the actual rule has no windows"
-    failing = [w for w in windows if isinstance(w, dict) and w.get("pass") is False]
     if len(failing) != len(expected):
         return f"{path}: {len(expected)} failing windows expected, got {len(failing)}"
     return _projected_list(expected, failing, path, tol)

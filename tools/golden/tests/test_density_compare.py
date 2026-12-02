@@ -177,6 +177,13 @@ class DensityJsonToleranceTest(unittest.TestCase):
                                                                 {"origin": [200, 400], "value": 0.1}]}])
         self.assertIn("[origin=0,0].value: expected 0.21, got 0.2 (tolerance 0.001)", self.check(off, report()))
 
+    def test_projection_against_a_fresh_projection(self):
+        """capture.py --verify compares a committed deck projection with a fresh one (both failing_windows)."""
+        deck = projection([{"id": "AFil.g2", "failing_windows": [{"origin": [0, 0], "value": 0.2}]}])
+        self.assertIsNone(self.check(deck, deck))
+        moved = deck.replace(b"[0, 0]", b"[0, 400]")
+        self.assertIn("[origin=0,0]: missing", self.check(deck, moved))
+
     def test_reference_block_and_extra_actual_keys_not_compared(self):
         deck = projection([{"id": "M1.j", "pass": True}], pdk="ihp-sg13g2")
         self.assertIsNone(self.check(deck, report()))
