@@ -403,3 +403,13 @@ Capture in CI (`.github/workflows/golden-capture.yml`):
 - A case whose `case.toml` sets `capture_blocked = "<reason>"` (Magic crashes on it, its output differs between runs, it writes no output) is skipped by every `capture.py` mode with its reason, so golden-capture.yml stays green; the flag is an error once the case has `expected/`. Its milestone driver keeps it deferred, so `--exit-check` lists it (M6: `m6_cases.py` `LEFDEF_CAPTURE_BLOCKED` and `oasis_cases.py` `CAPTURE_BLOCKED`) until a user decision defers it to a later milestone (`m6_cases.py` `LATER`).
 - Pull requests that add or edit a `case.toml` or `input/` run both steps: a fresh capture of the captured cases must match `expected/` (verify), and the cases without `expected/` are captured and uploaded as the `golden-expected` artifact (paths under `tests/golden/`), to review and commit. `SOURCE_DATE_EPOCH` is the commit time, so provenance is reproducible.
 - `workflow_dispatch` takes `mode` (`both`, `verify`, `capture`) and an optional list of case directories; the weekly schedule verifies only.
+
+## M13: the TAPEOUT fill and density cases
+
+`authoring/tapeout_fill_cases.py` writes the 21 `TAPEOUT-FILL-*` rows of `tests/golden/TAPEOUT/CASES.md` (openspec/changes/m13-tapeout-fill design D16, task 4.2; the module docstring has the four case kinds). The open_pdks scripts (`generate_fill.py`, `generate_fill_mag.py`, `check_density.py` at c6df28c1) and the KLayout density decks (mpw_precheck 0941bdc1, IHP at the IHP data-set pin, gf180mcu_fd_pv) are pinned in `pins.toml` `[pdk_scripts.*]` and fetched by commit into the image by `container/fetch_pdk_scripts.py` (`/opt/ref/share/pdk_scripts/<name>`). A script case runs `input/reference.sh` in Magic's image with the sky130 data set's `libs.tech/magic` as `PDK_ROOT`; a deck case runs `input/klayout_density.py` (a copy of `authoring/tapeout_fill_klayout.py`), which writes what the deck states as a `hefesto.density/1` projection for `density-json:tol=<abs>`. The comparators are `density-text` (the check_density.py report byte for byte after its time stamps) and `density-json` (compare/density_text.py, density_json.py). golden-capture.yml captures the selected cases without `expected/` in their own step of the `capture` job, after a smoke of the pinned scripts in the image.
+
+```sh
+python3 authoring/tapeout_fill_cases.py              # write the cases (never expected/)
+python3 authoring/tapeout_fill_cases.py --check      # the committed cases equal a fresh write
+python3 authoring/tapeout_fill_cases.py --dispatch   # the golden-capture.yml capture command
+```

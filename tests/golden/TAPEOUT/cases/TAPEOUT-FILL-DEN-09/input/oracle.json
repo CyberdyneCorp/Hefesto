@@ -1,0 +1,5 @@
+{
+  "from": "TAPEOUT-FILL-DEN-03 expected/chip.check_density.log",
+  "check": "windows y then x; values equal to the report's",
+  "source": "hand oracle (spec: Density report)"
+}

@@ -1,0 +1,10 @@
+{
+  "nobound": {
+    "boundary_source": "bbox"
+  },
+  "twobound": {
+    "boundary_source": "prBoundary",
+    "warning": "prBoundary and EdgeSeal differ"
+  },
+  "source": "hand oracle (spec: Density boundary selection)"
+}

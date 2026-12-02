@@ -1,0 +1,511 @@
+# The KLayout deck run of this case (input/klayout_density.py, a copy of
+# tools/golden/authoring/tapeout_fill_klayout.py).
+schema = 1
+deck = "gf180mcu"
+mode = "rules"
+extent_um = [0.0, 0.0, 1000.0, 1000.0]
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_000"
+density = 0.00
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_001"
+density = 0.01
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_002"
+density = 0.02
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_003"
+density = 0.03
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_004"
+density = 0.04
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_005"
+density = 0.05
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_006"
+density = 0.06
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_007"
+density = 0.07
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_008"
+density = 0.08
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_009"
+density = 0.09
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_010"
+density = 0.10
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_011"
+density = 0.11
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_012"
+density = 0.12
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_013"
+density = 0.13
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_014"
+density = 0.14
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_015"
+density = 0.15
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_016"
+density = 0.16
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_017"
+density = 0.17
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_018"
+density = 0.18
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_019"
+density = 0.19
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_020"
+density = 0.20
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_021"
+density = 0.21
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_022"
+density = 0.22
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_023"
+density = 0.23
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_024"
+density = 0.24
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_025"
+density = 0.25
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_026"
+density = 0.26
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_027"
+density = 0.27
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_028"
+density = 0.28
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_029"
+density = 0.29
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_030"
+density = 0.30
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_031"
+density = 0.31
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_032"
+density = 0.32
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_033"
+density = 0.33
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_034"
+density = 0.34
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_035"
+density = 0.35
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_036"
+density = 0.36
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_037"
+density = 0.37
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_038"
+density = 0.38
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_039"
+density = 0.39
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_040"
+density = 0.40
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_041"
+density = 0.41
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_042"
+density = 0.42
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_043"
+density = 0.43
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_044"
+density = 0.44
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_045"
+density = 0.45
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_046"
+density = 0.46
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_047"
+density = 0.47
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_048"
+density = 0.48
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_049"
+density = 0.49
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_050"
+density = 0.50
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_051"
+density = 0.51
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_052"
+density = 0.52
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_053"
+density = 0.53
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_054"
+density = 0.54
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_055"
+density = 0.55
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_056"
+density = 0.56
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_057"
+density = 0.57
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_058"
+density = 0.58
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_059"
+density = 0.59
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_060"
+density = 0.60
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_061"
+density = 0.61
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_062"
+density = 0.62
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_063"
+density = 0.63
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_064"
+density = 0.64
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_065"
+density = 0.65
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_066"
+density = 0.66
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_067"
+density = 0.67
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_068"
+density = 0.68
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_069"
+density = 0.69
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_070"
+density = 0.70
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_071"
+density = 0.71
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_072"
+density = 0.72
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_073"
+density = 0.73
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_074"
+density = 0.74
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_075"
+density = 0.75
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_076"
+density = 0.76
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_077"
+density = 0.77
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_078"
+density = 0.78
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_079"
+density = 0.79
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_080"
+density = 0.80
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_081"
+density = 0.81
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_082"
+density = 0.82
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_083"
+density = 0.83
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_084"
+density = 0.84
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_085"
+density = 0.85
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_086"
+density = 0.86
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_087"
+density = 0.87
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_088"
+density = 0.88
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_089"
+density = 0.89
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_090"
+density = 0.90
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_091"
+density = 0.91
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_092"
+density = 0.92
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_093"
+density = 0.93
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_094"
+density = 0.94
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_095"
+density = 0.95
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_096"
+density = 0.96
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_097"
+density = 0.97
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_098"
+density = 0.98
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_099"
+density = 0.99
+
+[[layouts]]
+gds = "input/steps.gds"
+top = "den_100"
+density = 1.00
