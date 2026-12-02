@@ -395,6 +395,8 @@ Round 10 (integration, 2026-11-29, PR #150): Q-SCHEM-73..78 approved; 79 records
 
 **Pulled forward (2026-12-02):** shuttle export packages are planned in OpenSpec change `m13-tapeout-shuttle` (Q-TAPEOUT-15 resolved, Q-TAPEOUT-18..31 approved), in parallel with `m13-tapeout-fill`, `m13-tapeout-sealring` and `m13-tapeout-signoff`.
 
+**Status (fill and density, pulled forward):** plan `openspec/changes/m13-tapeout-fill` drafted 2026-12-02; Q-TAPEOUT-4..10, -16 and -44..52 approved 2026-12-02 under the user's standing rule; round 1 may start.
+
 ## M14 — iPadOS app → iPad 1.0
 
 Starts after Desktop 1.0, or earlier only if the desktop core's golden suite has been stable for a full milestone (P-11).

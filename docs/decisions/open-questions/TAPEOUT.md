@@ -60,6 +60,8 @@ Sources:
   - replicate
   - fix (clamp to `xmax`/`ymax`)
 - Recommendation: replicate in the exact recipe, because golden outputs depend on it. Warn when `xbase ≠ 0` or `ybase ≠ 0`, and offer a "fixed" recipe variant.
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m13-tapeout-fill`)
+- Resolution: replicate. The exact sky130 recipe keeps the reference clamp (the tile edge is compared with `xmax − xbase`), so TAPEOUT-FILL-02 matches the capture. Fill warns with `TAPEOUT-FILLGEN-004` when `xbase ≠ 0` or `ybase ≠ 0`. The recipe option `clamp = "extent"` (built-in recipe `sky130-fill-extent`) clamps to `xmax`/`ymax` instead. This is a recipe option, not a `magic-compat` branch, because the behaviour comes from open_pdks, not from Magic.
 
 ### Q-TAPEOUT-5: sky130 check_density tile denominator
 - Kind: quirk
@@ -69,6 +71,8 @@ Sources:
   - replicate (exact mode)
   - fix (use the tile box as denominator)
 - Recommendation: replicate in the exact report, and also compute the true-window density in the native report. Highlight where the two differ. Verify against Magic.
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m13-tapeout-fill`)
+- Resolution: replicate. The exact report reproduces `check_density.py`, denominator included (the bounding box of the flattened tile content). The native report also gives the true-window density (the 70 µm tile box as denominator), and the JSON flags every window where the two differ by 0.001 or more. For sky130 the sign-off verdict uses the reference values, as the open_pdks flow does; the true-window values are advisory, and the heat map can show either. TAPEOUT-FILL-DEN-05 checks both against Magic.
 
 ### Q-TAPEOUT-6: gf180mcu `metfill` obstruction sets look accidental
 - Kind: quirk
@@ -82,6 +86,8 @@ Sources:
   - fix
   - disable diff and poly fill for gf180 until clarified
 - Recommendation: replicate geometry generation exactly. In the fill recipe, enable only the metal layers by default until the PDK maintainer confirms. File the issue upstream.
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m13-tapeout-fill`)
+- Resolution: replicate the geometry. The `metfill` style is evaluated exactly, obstructions included (TAPEOUT-FILL-05, TAPEOUT-FILL-06). The built-in `gf180mcu-metfill` recipe enables only the metal fill layers (met1fill to mettpfill) by default. `difffill` and `polyfill` are generated only when the recipe's `layers` list names them, with warning `TAPEOUT-FILLGEN-010`. A maintainer files the upstream open_pdks issue; it does not block this change.
 
 ### Q-TAPEOUT-7: Canonical fill and density for gf180mcu
 - Kind: ambiguity
@@ -91,11 +97,15 @@ Sources:
 - The density limits per window for gf180mcu come from the PDK's `gf180mcu.drc` (decks `density`), which was not captured here. Only the Caravel global COMP ≤ 70% rule was seen.
 - Evidence: open_pdks `gf180mcu/librelane/config.tcl:165-181`; mpw_precheck `checks/drc_checks/klayout/gf180mcu_density.lydrc`.
 - Recommendation: capture the gf180mcu density rule values from the PDK deck into the profile. Make the native fill target those values. Keep `metfill` as an alternative recipe.
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m13-tapeout-fill`)
+- Resolution: capture the gf180mcu window density rules (rule name, layer expression, window, step, bounds) from the PDK's KLayout density deck at the pinned PDK version, in CI (TAPEOUT-FILL-DEN-10), into the built-in gf180mcu rule set, with a source trace per rule. The default gf180mcu recipe becomes `native` (`gf180mcu-native`), targeting those values; `metfill` stays as the alternative exact recipe `gf180mcu-metfill`. Until the capture lands, the gf180mcu rule set holds only the Caravel COMP global rule, and native fill targets the window density recorded in the recipe (0.50 for every fill layer). The spec's recipe table is amended accordingly.
 
 ### Q-TAPEOUT-8: IHP fill has no Magic reference
 - Kind: platform
 - Finding: IHP fill exists only as KLayout macros and scripts (`sg13g2_filler_ActGatP.lym`, `sg13g2_filler_Metal.lym`, `sg13g2_filler_TopMetal.lym`, `scripts/filler.py`). The IHP Magic tech has fill layers but no fill style.
 - Recommendation: native algorithm (spec'd) validated by IHP density and `*Fil.*` rules. Optionally port `filler.py`'s algorithm clean-room (Apache-2.0) to reach equal output. Decide whether output equality is required.
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m13-tapeout-fill`)
+- Resolution: native; output equality with IHP's scripts is not required. IHP fill uses the spec's native lattice algorithm with the parameters of Q-TAPEOUT-52. It is validated by IHP's `density.drc` and `*Fil.*` rules, run with KLayout in CI (TAPEOUT-FILL-07) and, on desktop, by the sign-off checklist's external KLayout runner (P-18). Hefesto does not port `filler.py`; that is revisited only if a shuttle requires IHP's own filler output.
 
 ### Q-TAPEOUT-9: sky130 fill output GDS layers
 - Kind: ambiguity
@@ -103,12 +113,16 @@ Sources:
 - Evidence: open_pdks `sky130/magic/sky130gds.tech:795-830, 1100-1460`; `sky130/magic/sky130-cifout.tech:1395-1500`; mpw_precheck `met_min_ca_density.lydrc:28-45`.
 - Question: Does the foundry or the shuttle accept x/99? Is a remap step expected at merge time?
 - Recommendation: verify with a precheck run. Until confirmed, the sky130 recipe uses `sky130A-GDS.tech`, with a profile option to remap to x/28.
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m13-tapeout-fill`)
+- Resolution: x/99 by default, x/28 on request. The sky130 recipe writes the layers of `sky130A-GDS.tech` (65/99 to 72/99). The recipe option `gds_layers = "x28"` remaps fill output to 23/28, 28/28, 56/28, 36/28, 41/28, 34/28, 51/28 and 59/28 through a mapping table in the recipe. Shuttle profiles whose valid-layer list lacks x/99 (Tiny Tapeout, ChipFoundry Caravel) set the option (capability `tapeout-shuttle-packages` reads it; this change provides it). TAPEOUT-FILL-11 runs the Tiny Tapeout precheck layer check on both outputs in CI. Whether a foundry accepts x/99 directly is an outside confirmation and does not block, because the remap covers both cases.
 
 ### Q-TAPEOUT-10: Unmerged area in sky130 precheck density
 - Kind: quirk
 - Behavior: the KLayout clear-area density check sums `polygons(...).area` in deep mode without merging. Overlapping drawn and fill shapes are therefore counted twice.
 - Evidence: mpw_precheck `checks/drc_checks/klayout/met_min_ca_density.lydrc:22-131`.
 - Recommendation: Hefesto reports merged density as authoritative. It also reports the unmerged figure when that figure would change the precheck verdict.
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m13-tapeout-fill`)
+- Resolution: merged is authoritative. Global density uses the merged area. The unmerged sum is also computed; when it would change the precheck verdict, the report shows it with warning `TAPEOUT-DENSITY-006` and the JSON field `unmerged`. TAPEOUT-FILL-DEN-06 compares both against the mpw_precheck KLayout deck.
 
 ### Q-TAPEOUT-11: Native gf180mcu seal ring
 - Kind: platform
@@ -163,6 +177,8 @@ Sources:
 - Behavior: `check_density.py` prints POLY window and global densities but applies no limit.
 - Evidence: open_pdks `sky130/custom/scripts/check_density.py:455-481`.
 - Recommendation: replicate. Show POLY as informational.
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m13-tapeout-fill`)
+- Resolution: replicate. POLY density is measured and printed as `check_density.py` does, with no limit. The native report and the heat map show POLY as informational, with no bound and no failing window.
 
 ### Q-TAPEOUT-17: PDK size on iPadOS and App Review
 - Kind: platform
@@ -465,3 +481,98 @@ Sources:
 - Recommendation: (a). It shows the ring is as clean as the PDK's own, under the deck the fab gates on, without running KLayout in Hefesto.
 - Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation)
 - Resolution: (a); requirement "Seal ring DRC cleanliness" is added (`openspec/changes/m13-tapeout-sealring`, design D12).
+
+### Q-TAPEOUT-44: Command names for fill and density
+- Kind: ambiguity
+- Finding: the spec requires CLI and script access to fill and density but names no command. Magic already has a `fill` command (extend paint across the box, `commands/CmdFI.c`; registered in Hefesto by `db/commands_paint.cpp`), so that name cannot be reused. The open_pdks flows are Python scripts (`generate_fill.py`, `check_density.py`) with their own arguments. The other M13 changes (seal ring, sign-off, shuttle packages) add their own commands.
+- Options:
+  1. Two native commands, `fillgen` (`run`, `clear`, `status`, `recipe`, `nofill`) and `density` (`check`, `rules`, `report`), plus `hefesto-cli --fill <layout>` and `--density <layout>` for headless runs with the reference scripts' options (`-keep`) and exit status.
+  2. One `tapeout` command with `fill` and `density` subcommands, shared with the other M13 changes.
+  3. Script commands only, no CLI flags.
+- Recommendation: (1). Separate roots avoid a command shared with the parallel M13 changes; the CLI flags make CI use one line, as the open_pdks scripts are. Exit status 0 when every blocking rule passes, 10 when a density rule fails, 1 for other errors (the `--netlist` convention).
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m13-tapeout-fill`)
+- Resolution: option (1). `fillgen` and `density` commands, and `hefesto-cli --fill` and `--density` with exit status 0 / 10 / 1. Specified in `tapeout-fill-and-density` "Fill and density commands".
+
+### Q-TAPEOUT-45: Format and location of fill recipes and density rule sets
+- Kind: ambiguity
+- Finding: the spec says recipes and rule sets are data "shipped in the PDK pack or in Hefesto's PDK profile" but gives no format, schema, lookup order or override.
+- Options:
+  1. JSON with a `schema` version, bundled as `assets/tapeout/fill/<family>.json` (recipes and rule sets of one PDK family), overridable by a project file named in `hefesto.project` (`tapeout.fill.recipes`); unknown fields rejected; each rule carries its source trace.
+  2. TOML, same layout.
+  3. Compiled-in C++ tables, no data files.
+- Recommendation: (1). JSON is already parsed in the core (nlohmann_json); data files let the PDK pack and the project override values without a rebuild; rejecting unknown fields catches typos in limits that gate tapeout.
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m13-tapeout-fill`)
+- Resolution: option (1). Lookup order: project file, then the PDK pack's `libs.tech/hefesto/fill.json` when present, then the bundled asset; the first file that defines a recipe or rule id wins for that id. Specified in "Fill recipe and rule-set data".
+
+### Q-TAPEOUT-46: Input and resource limits for fill and density
+- Kind: platform
+- Finding: fill and density read recipe and rule-set files, project settings, command arguments, `.mag` properties written by Hefesto (the fill digest and the no-fill list) and any layout size. Without caps, a crafted recipe (a 1 nm tile on a 10 mm die) or a huge die can exhaust memory or run for hours, on iPadOS especially.
+- Options:
+  1. Fixed caps in both modes, each with its own diagnostic and nothing written at the cap: data file 1 MiB; 256 recipes and 1,024 rules per file; 64 fill layers per recipe; tile, window and step sizes 1 µm to 100 mm; halo at most half the tile; 65,536 fill tiles per run; 4,194,304 density tiles or windows per rule; fill shapes per run `tapeout.fill.max-shapes` (default 50,000,000 desktop, 10,000,000 iPadOS; a setting); 65,536 entries in the no-fill list; property values 1 MiB.
+  2. No caps beyond memory.
+- Recommendation: (1), under the user's standing rule for input limits (fixes in both modes, recommended values).
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation; input limits are also pre-approved by the user's standing rule for fuzz and hardening caps)
+- Resolution: option (1), in both modes, with diagnostics `TAPEOUT-FILLGEN-003` and `TAPEOUT-DENSITY-007`. Specified in "Fill and density input limits".
+
+### Q-TAPEOUT-47: Intermediate tile data of the sky130 flow
+- Kind: platform
+- Finding: `generate_fill.py` writes one GDS file per tile and then a top `.gds.gz` whose tiles are read-only abstracts pointing at those files through `GDS_FILE`; it uses temporary script files and removes intermediates unless `-keep` is given. The spec forbids `/tmp` files and subprocesses but does not say where the tile streams live.
+- Options:
+  1. Hold each tile's GDS stream in memory; spill to the project cache (`<project>/.hefesto/cache/tapeout-fill/`) when the streams exceed 512 MiB; remove the cache files after the final write; `-keep` (and `fillgen run -keep`) writes the tile files next to the output, as the reference does.
+  2. Always write tile files next to the output.
+  3. Memory only.
+- Recommendation: (1). Same output bytes as the reference; bounded memory on iPadOS; no system temporary directory.
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m13-tapeout-fill`)
+- Resolution: option (1). Specified in "In-process execution on every platform" (amended).
+
+### Q-TAPEOUT-48: How stale fill is detected and persisted
+- Kind: ambiguity
+- Finding: the spec says fill is stale "whenever any drawn geometry in the top hierarchy changes after generation" and that the sign-off checklist reports it, but not how a change is detected, nor across save and reopen. The cell database has a `modified` flag and timestamps but no edit counter.
+- Options:
+  1. A SHA-256 digest of the drawn geometry reachable from the top cell (paint per plane and type, uses with their transforms and arrays; labels and the fill cells excluded), computed at generation and stored with the recipe id as the top-cell property `HEFESTO_FILL_DIGEST`. Status queries recompute it on demand (the desktop after each command that modified a cell, debounced); `stale` when it differs, `none` without a fill cell, `current` otherwise.
+  2. Compare cell timestamps.
+  3. Track edits through the undo log in the session only.
+- Recommendation: (1). It survives save, reopen and edits made outside Hefesto; timestamps change on mere saves and miss external edits; undo-log tracking is lost on reopen.
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m13-tapeout-fill`)
+- Resolution: option (1). Specified in "Fill staleness".
+
+### Q-TAPEOUT-49: Where "no fill over" is stored
+- Kind: ambiguity
+- Finding: the spec lets the user mark a cell instance "no fill over" but does not say where the mark lives. Magic 8.3.694 `.mag` files keep properties on cell definitions, not on uses.
+- Options:
+  1. A property on the parent cell, `HEFESTO_NOFILL`, listing the use ids; Magic keeps the property and ignores it; renaming a use updates the list; a deleted use drops out.
+  2. Paint `fillblock` (or the PDK's blockage layer) over the instance's bounding box.
+  3. A project sidecar file.
+- Recommendation: (1). It travels with the layout, stays editable, and does not add geometry that Magic or a foundry would see.
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m13-tapeout-fill`)
+- Resolution: option (1). Specified in "Fill blockage and protected regions" (amended).
+
+### Q-TAPEOUT-50: Names and location of the density report files
+- Kind: ambiguity
+- Finding: the spec lists a JSON report, a table and the reference text, but no file names or directory.
+- Options:
+  1. `<project>/tapeout/density/<top>.json`, `<top>.txt` (table) and, for exact rule sets, `<top>.check_density.log` (the reference text); next to the layout when there is no project; written atomically; `density check -o <dir>` overrides.
+  2. Report to the console only.
+- Recommendation: (1). The sign-off checklist and shuttle packages can link stable paths.
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m13-tapeout-fill`)
+- Resolution: option (1). Specified in "Density report" (amended).
+
+### Q-TAPEOUT-51: Who runs the KLayout density decks
+- Kind: platform
+- Finding: P-18 says KLayout-based density sign-off runs as an external process on desktop. The density rules of IHP, gf180mcu (LibreLane, wafer.space) and the sky130 precheck exist as KLayout decks. Both this capability and `tapeout-signoff-checklist` could own that runner.
+- Options:
+  1. The sign-off checklist owns the external KLayout runner and its report import; this capability computes native density for every rule set, labels results of KLayout-defined rules "native (not sign-off)", and the Fill & Density panel shows imported deck results next to native ones when the checklist provides them.
+  2. This capability runs the density decks itself.
+- Recommendation: (1). One external-process runner for all KLayout items; no overlap between the parallel M13 changes.
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m13-tapeout-fill`)
+- Resolution: option (1). Specified in "KLayout density decks".
+
+### Q-TAPEOUT-52: Lattice parameters of native fill
+- Kind: ambiguity
+- Finding: the native algorithm places fill "on a fixed lattice anchored at the chip origin" but the spec gives no cell size, pitch or order for IHP or gf180mcu.
+- Options:
+  1. Per fill layer in the recipe: a square cell size and a pitch (cell size plus the fill-to-fill spacing), with values from the PDK's fill rules and filler macro defaults, each with a source trace; sites visited row-major (y, then x) from the lattice origin; a site is legal when the cell, grown by the fill-to-drawn spacing, misses every obstruction; placement in a window stops at the target density.
+  2. A free-form optimiser that maximises uniformity.
+- Recommendation: (1). Deterministic and simple to check against the rules; the optimiser can come later behind a recipe option.
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m13-tapeout-fill`)
+- Resolution: option (1). Specified in "Native fill for KLayout-only PDKs" (amended).
