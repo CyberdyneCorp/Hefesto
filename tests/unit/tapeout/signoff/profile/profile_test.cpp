@@ -298,3 +298,30 @@ TEST_CASE("the profile cap is 4 MiB, at and one past the cap, in both modes", kL
     CHECK(code_of(so::parse_profile(past)) == "TAPEOUT-SIGNOFF-002");
   }
 }
+
+TEST_CASE("A slot without a size", kProfiles) {
+  // Regression: a fixed slot with no width_um or height_um read as 0 x 0, so
+  // every design failed with "Shapes outside project area".
+  const auto profile_with = [](std::string_view slot) {
+    return R"({"id": "p", "version": 1, "pdk": {"family": "sky130"}, "slots": [)" + std::string{slot} + "]}";
+  };
+  CHECK(code_of(so::parse_profile(profile_with(R"({"name": "1x1"})"))) == "TAPEOUT-SIGNOFF-004");
+  CHECK(code_of(so::parse_profile(profile_with(R"({"name": "1x1", "width_um": 161.0})"))) == "TAPEOUT-SIGNOFF-004");
+  CHECK(code_of(so::parse_profile(profile_with(R"({"name": "1x1", "width_um": 0, "height_um": 111.52})"))) ==
+        "TAPEOUT-SIGNOFF-004");
+  CHECK(so::parse_profile(profile_with(R"({"name": "1x1", "width_um": 161.0, "height_um": 111.52})")).ok());
+  CHECK(so::parse_profile(profile_with(R"({"name": "2x2", "generator": "waferspace"})")).ok());
+}
+
+TEST_CASE("Unknown check id", kProfiles) {
+  // Q-TAPEOUT-94: a typo such as "top_cell" used to become a blocking item
+  // with no evaluator, `not-run` for ever, so the run was never ready.
+  CHECK(code_of(so::parse_profile(with_checks(R"({"id": "top_cell"})"))) == "TAPEOUT-SIGNOFF-007");
+  const auto refused = so::parse_profile(with_checks(R"({"id": "top_cell"})"));
+  REQUIRE_FALSE(refused.ok());
+  CHECK(refused.error().text.find("checks[0].id: unknown check id \"top_cell\"") != std::string::npos);
+  CHECK(so::parse_profile(with_checks(R"({"id": "precheck_pdn", "program_name": "pdn"})")).ok());
+  CHECK(so::parse_profile(with_checks(R"({"id": "platform-review", "external": "https://example.org/check"})")).ok());
+  CHECK(so::parse_profile(with_checks(R"({"id": "klayout:extra", "deck": "x.drc"})")).ok());
+  CHECK(so::parse_profile(with_checks(R"({"id": "em-ir"})")).ok());
+}

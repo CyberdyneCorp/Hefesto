@@ -182,6 +182,11 @@ std::vector<Slot> read_slots(const Json& root) {
     slot.width_um = positive_number(object, "width_um", path);
     slot.height_um = positive_number(object, "height_um", path);
     slot.generator = string_or_empty(object, "generator", path);
+    // A fixed slot needs its size: a missing or zero size would be a 0 x 0
+    // die that every design fails as "shapes outside".
+    if (slot.generator.empty() && !(slot.width_um > 0 && slot.height_um > 0)) {
+      schema(path, "a slot without a generator needs width_um and height_um above 0");
+    }
     slots.push_back(std::move(slot));
   }
   return slots;
@@ -290,6 +295,18 @@ std::optional<DeckSpec> read_deck(const Json& check, const std::string& path) {
   return DeckSpec{deck_path.value_or(std::string{}), std::move(variables), std::move(informational)};
 }
 
+// An id Hefesto has no evaluator for would stay `not-run` for ever and,
+// blocking by default, keep the run from being ready (a typo such as
+// "top_cell" for "top-cell"). Such an id needs `external` or
+// `program_name`, the program's own check (Q-TAPEOUT-94).
+void check_known_id(const ItemSpec& spec, const std::string& path) {
+  const bool known = default_item(spec.id).has_value() || spec.id.starts_with("klayout:");
+  if (!known && spec.external.empty() && spec.program_name.empty()) {
+    refuse(profile_codes::kSemantic, join(path, "id") + ": unknown check id \"" + spec.id +
+                                   "\": not a default item or klayout:<name>, and no external or program_name");
+  }
+}
+
 ItemSpec read_check(const Json& value, const std::string& path) {
   const Json& check = require_object(value, path);
   ItemSpec spec = check_defaults(required_text(check, "id", path));
@@ -303,6 +320,7 @@ ItemSpec read_check(const Json& value, const std::string& path) {
   spec.optional = bool_or(check, "optional", path, spec.optional);
   spec.external = string_or_empty(check, "external", path);
   spec.deck = read_deck(check, path);
+  check_known_id(spec, path);
   return with_defaults(std::move(spec));
 }
 

@@ -14,7 +14,7 @@ HEFESTO_TAPEOUT_CODE("TAPEOUT-SIGNOFF-003", error, "A checklist profile file is 
 HEFESTO_TAPEOUT_CODE("TAPEOUT-SIGNOFF-004", error, "A checklist profile does not follow the profile schema (a missing or empty required field, a field of the wrong type, or an unknown enumeration value); the profile is refused.")
 HEFESTO_TAPEOUT_CODE("TAPEOUT-SIGNOFF-005", error, "A deck item of a checklist profile sets a reserved -rd variable (input, report or topcell; Q-TAPEOUT-61); the profile is refused.")
 HEFESTO_TAPEOUT_CODE("TAPEOUT-SIGNOFF-006", error, "A deck item of a checklist profile has an -rd variable name outside [A-Za-z_][A-Za-z0-9_]* or a value with a NUL or line break; the profile is refused.")
-HEFESTO_TAPEOUT_CODE("TAPEOUT-SIGNOFF-007", error, "A checklist profile repeats a check id, or a KLayout deck item has no deck path; the profile is refused.")
+HEFESTO_TAPEOUT_CODE("TAPEOUT-SIGNOFF-007", error, "A checklist profile repeats a check id, has a KLayout deck item without a deck path, or has a check id Hefesto does not know without external or program_name; the profile is refused.")
 HEFESTO_TAPEOUT_CODE("TAPEOUT-SIGNOFF-010", info, "not run: <id> failed. A blocking failure of the top-cell, top-name or units-origin item stops the run, so this later item was not run.")
 HEFESTO_TAPEOUT_CODE("TAPEOUT-SIGNOFF-011", warning, "The sign-off run was cancelled before this item; the run is recorded as incomplete and never counts as the current run.")
 HEFESTO_TAPEOUT_CODE("TAPEOUT-SIGNOFF-012", info, "This check is not available in this build (no evaluator or provider is registered for it); the item is not-run.")
