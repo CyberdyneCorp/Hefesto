@@ -1306,3 +1306,13 @@ Branch `m9-round8` merges `m9-round8-decide`, `m9-round8-lvsread`, `m9-round8-lv
 - **Row numbers.** R8-DECIDE-1..4 are R8-1..R8-4 (R8-READ-3 is R8-2), R8-READ-1, -2, -4, -5 are R8-5 to R8-8, R8-CORE-1 is R8-9, LVSCORE's fold rule is R8-10, R8-FLOW-1 is R8-11 and the setup read limit is R8-12 (approved under the standing rule). Comments, tests and specs follow.
 - **Golden tables.** NG-PROP-16, NG-PROP-17, NG-HIER-18 and NG-SET-16 `comp.out` replay on the merged branch and left `COMP_DEFERRED`; `tests/golden/deviations.toml` regenerated.
 - **Open after this round.** R6-3 ON for NG-HIER-08 and R8-3; R6-5 ON (NG-RED-04/-07); R6-28 ON and the compared values in `comp.json` (NG-REP-08); R8-4 (NG-PIN-10); NG-REP-04/-07's empty pin table; the next captures P8-1 to P8-4; `fuzz_lvs_setup` with a memory file system so `readnet` reaches the reader.
+
+### As landed (round-8 fix pass, M9 R8, 2026-12-02)
+
+LVS implementation team (Q-LVS-30 clean room; no netgen or xschem source read). From the review of PR #162:
+
+- R6-28 (C), ON half (`lvs/hier/fragments.cpp`): `merged_multiplier` skips series-joined records in both modes; `property_pairs` no longer takes the mode. NG-REP-08 lists no `M` for two series 1k against one 3k, where NG-REP-02 lists a parallel pair's `M`, so the chain counts once. P8-1 is withdrawn.
+- Proposed row R8-13 (`lvs/hier/pins.cpp`, unchanged code): the ON doubling of unpaired circuit-2 pins applies on every matching path when each cell is a placeholder or holds no device (NG-SET-09); `lvs-hierarchy` "Pin matching" states it outside "Forced mode".
+- R8-14 (standing rule): `ReadLimits::generate_iterations` defaults to 65536 (was 16777216); `fuzz_lvs_verilog` no longer lowers it. `VerilogReader::take()` returns a reference into the token list (complete before parsing), and the token-walking loops no longer copy each token; `timeout_elaborated_bits.v` takes 4.9 s of CPU in a Debug build of the harness.
+- Comments and tests cite approved rows by plain ID; `LVS.md` amendment lines for R8-1 to R8-14; R8-1 test for a read that fails after content detection.
+
