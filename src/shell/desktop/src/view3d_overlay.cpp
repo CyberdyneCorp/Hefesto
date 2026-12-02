@@ -718,7 +718,9 @@ std::optional<FinishedRun> latest_finished_run(std::span<const sim::JobRecord* c
   for (auto it = records.rbegin(); it != records.rend(); ++it) {
     const sim::JobRecord* record = *it;
     if (record == nullptr || record->job.state != sim::JobState::completed) continue;
-    if (!record->job.dut.empty() && record->job.dut != cell) continue;  // a run of another cell
+    // A run of another cell, or of a raw, SPICE, schematic or imported deck
+    // (no DUT cell, no net-name map: the feed answers SIM-PROBE-007).
+    if (record->job.dut != cell) continue;
     return FinishedRun{record->job, field_time_point(*record)};
   }
   return std::nullopt;
@@ -736,10 +738,10 @@ bool field_binding_changed(const FieldSourceContext& a, const FieldSourceContext
 
 std::shared_ptr<const ov::FieldSource> default_field_source(const FieldSourceContext& context) {
   // Without a finished run the field entries stay disabled, the missing run
-  // named. With one, Current density is bound; until M9's sim::OverlayFeed
-  // lands (CORE-NOTIMPL-009) its load shows VIEW3D-OVERLAY-005 naming the run.
-  // The IR-drop and EM producers (reliability-visualization) bind later
-  // through view3d::overlay::DatasetFieldSource.
+  // named. With one, Current density is bound to M9's sim::OverlayFeed; a
+  // feed failure shows VIEW3D-OVERLAY-005 naming the run. The IR-drop and
+  // EM producers (reliability-visualization) bind later through
+  // view3d::overlay::DatasetFieldSource.
   if (!context.run || context.editor == nullptr) return nullptr;
   return std::make_shared<const RunCurrentSource>(context, *context.editor);
 }

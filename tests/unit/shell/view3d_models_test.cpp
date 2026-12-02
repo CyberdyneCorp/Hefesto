@@ -2900,10 +2900,14 @@ TEST_CASE("Field overlays: a finished run of another cell is not bound",
   CHECK(latest_finished_run(records, "inv_1").value().job.id == "run-a");  // b was submitted later, on another cell
   CHECK(latest_finished_run(records, "wire").value().job.id == "run-b");
   CHECK_FALSE(latest_finished_run(records, "dfxtp_1").has_value());
-  // A raw or imported deck names no DUT: it is bound to any cell.
+  // A raw, SPICE, schematic or imported deck names no DUT cell and has no
+  // net-name map (the feed answers SIM-PROBE-007). Regression (M10 3D task
+  // 15.4, after M9 R5 set Job::dut): such a run was bound to any cell, so a
+  // later SPICE run hid the cell's own layout run behind a notice.
   records.push_back(&raw);
-  CHECK(latest_finished_run(records, "inv_1").value().job.id == "run-raw");
-  CHECK(latest_finished_run(records, "dfxtp_1").value().job.id == "run-raw");
+  CHECK(latest_finished_run(records, "inv_1").value().job.id == "run-a");
+  CHECK(latest_finished_run(records, "wire").value().job.id == "run-b");
+  CHECK_FALSE(latest_finished_run(records, "dfxtp_1").has_value());
 }
 
 TEST_CASE("Field overlays: the run's source reads with the loader's file system and reports the readers' warnings",
@@ -2931,7 +2935,7 @@ TEST_CASE("Field overlays: the run's source reads with the loader's file system 
     hefesto::diag::CollectingSink sink;
     const auto set = source->load_reporting(ov::FieldQuantity::current_density, sink);
     REQUIRE_FALSE(set.ok());
-    CHECK(set.error().code == "VIEW3D-OVERLAY-005");  // the file was found in `fs`; the stub feed fails after
+    CHECK(set.error().code == "VIEW3D-OVERLAY-005");  // the file was found in `fs`; the feed fails after (no map)
     bool reported = false;
     for (const auto& d : sink.snapshot()) reported = reported || d.code == "VIEW3D-OVERLAY-004";
     CHECK(reported);

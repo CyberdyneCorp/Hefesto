@@ -1,0 +1,35 @@
+Title: * hefesto testbench tb corner 
+Date: Tue Dec  1 14:44:55  2026
+Command: ngspice-45.2, Build 
+Plotname: Operating Point
+Flags: real
+No. Variables: 13
+No. Points: 1       
+Variables:
+	0	v(xdut.out.t1)	voltage
+	1	v(in)	voltage
+	2	v(xdut.active_204_20#)	voltage
+	3	v(xdut.out.t3)	voltage
+	4	v(xdut.active_196_20#)	voltage
+	5	v(xdut.active_404_20#)	voltage
+	6	v(xdut.out.t2)	voltage
+	7	v(xdut.active_396_20#)	voltage
+	8	v(xdut.out.t0)	voltage
+	9	v(vdd)	voltage
+	10	v(xdut.well_n8_8#)	voltage
+	11	i(vin)	current
+	12	i(vdd)	current
+Values:
+0		8.440978191939159e-01
+	9.000000000000000e-01
+	2.500754491757997e-29
+	8.440978191939160e-01
+	2.500754491757997e-29
+	2.500754491757997e-29
+	8.440978191939160e-01
+	2.500754491757997e-29
+	8.442778991948772e-01
+	1.800000000000000e+00
+	1.688247515804515e+00
+	0.000000000000000e+00
+	-1.600000008539697e-04

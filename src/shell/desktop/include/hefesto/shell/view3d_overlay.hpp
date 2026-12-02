@@ -490,8 +490,9 @@ struct FieldRun {
 };
 /// The session's last submitted finished M9 job of `cell` (the last of
 /// JobManager::ids(), which are in submission order, in state `completed`
-/// whose DUT is `cell` or empty: a raw or imported deck names no cell)
-/// and the last point of its plot's scale (the first vector when its type
+/// whose DUT (Job::dut, the layout cell of its deck) is `cell`; a raw,
+/// SPICE, schematic or imported deck names no cell and has no net-name
+/// map, so it is never bound) and the last point of its plot's scale (the first vector when its type
 /// is `time`; 0 otherwise, e.g. an `op` plot, which has no time point).
 /// A run of another cell is never bound: its node names (`out.t0`) are
 /// not unique across cells. JobRecord keeps no finish time, so a job
@@ -535,8 +536,8 @@ using FieldSourceFactory =
 /// The product's factory: null without a finished run; with one, Current
 /// density through CORE's SimFieldSource over M9's sim::OverlayFeed (the
 /// `.res.ext` / `.ext` are read in load(), off the UI thread, with
-/// `context.fs`; load_reporting() forwards the readers' warnings; while the
-/// feed is a stub the load fails with VIEW3D-OVERLAY-005 naming the run).
+/// `context.fs`; load_reporting() forwards the readers' warnings; a feed
+/// failure is VIEW3D-OVERLAY-005 naming the run).
 /// The IR-drop and EM producers bind later through DatasetFieldSource.
 [[nodiscard]] std::shared_ptr<const view3d::overlay::FieldSource> default_field_source(
     const FieldSourceContext& context);
