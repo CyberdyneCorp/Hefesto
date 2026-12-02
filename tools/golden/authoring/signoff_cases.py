@@ -30,10 +30,11 @@ touched.
 from __future__ import annotations
 
 import argparse
-import gzip
 import hashlib
 import json
+import struct
 import sys
+import zlib
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -113,8 +114,20 @@ def ws_chip(top: str, slot: str, *elements: bytes, seal: bool = True) -> bytes:
 
 
 def gz_stored(data: bytes) -> bytes:
-    """``data`` as a gzip member with stored deflate blocks and mtime 0: the same bytes on every zlib."""
-    return gzip.compress(data, compresslevel=0, mtime=0)
+    """``data`` as a gzip member with stored deflate blocks, mtime 0, XFL 0 and OS 255.
+
+    Built by hand: ``gzip.compress`` stamps a different XFL and OS byte depending on the
+    Python version and platform (3.11-3.12 hand the header to zlib), so the bytes would
+    differ between this Mac and the CI runners.
+    """
+    header = bytes([0x1F, 0x8B, 8, 0, 0, 0, 0, 0, 0, 0xFF])
+    blocks = bytearray()
+    chunks = [data[i:i + 0xFFFF] for i in range(0, len(data), 0xFFFF)] or [b""]
+    for index, chunk in enumerate(chunks):
+        final = 1 if index == len(chunks) - 1 else 0
+        blocks += bytes([final]) + struct.pack("<HH", len(chunk), len(chunk) ^ 0xFFFF) + chunk
+    trailer = struct.pack("<II", zlib.crc32(data) & 0xFFFFFFFF, len(data) & 0xFFFFFFFF)
+    return header + bytes(blocks) + trailer
 
 
 def sha256(data: bytes) -> str:
