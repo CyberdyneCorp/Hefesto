@@ -65,9 +65,24 @@ class DensityTextTest(unittest.TestCase):
         self.assertIsNone(self.check(changed(b"10:00:09", b"23:59:59")))
         self.assertIsNone(self.check(changed(b"Started reading GDS: 12/02/26 10:00:00", b"Started reading GDS: x")))
 
-    def test_only_the_three_stamps_are_masked(self):
-        self.assertIn("line 1 (run)", self.check(changed(b"chip.gds", b"chip2.gds")))
+    def test_only_the_documented_fields_are_masked(self):
+        self.assertIn("line 3 (run)", self.check(changed(b"chip.gds", b"chip2.gds")))
         self.assertIn("line 13 (run)", self.check(changed(b"status 0", b"status 1")))
+        banner = b"Magic 8.3 revision 694 - Compiled on Wed Dec  2 15:42:53 UTC 2026.\n"
+        limit = b"WARNING: RLIMIT_NOFILE is above 1024 [rlim_cur=65536]\n"
+        with_host = changed(b"Reading", banner + limit + b"Reading")
+        self.assertTrue(compare_bytes(with_host, with_host.replace(b"Dec  2", b"Dec  3")
+                                      .replace(b"65536", b"4096"), density_text.NAME).equal)
+        self.assertFalse(compare_bytes(with_host, with_host.replace(b"revision 694", b"revision 695"),
+                                       density_text.NAME).equal)
+
+    def test_run_messages_may_interleave_but_data_lines_keep_their_order(self):
+        """check_density.py interleaves Magic's stdout and stderr by timing (select loop)."""
+        moved = changed(b'Reading "chip".\n', b"").replace(b"YFRAC: 1.0\n", b'YFRAC: 1.0\nReading "chip".\n')
+        self.assertIsNone(self.check(moved))
+        swapped = changed(b"FOM: 0.5\nMET1: 0.25\n", b"MET1: 0.25\nFOM: 0.5\n")
+        self.assertIn("(tile x=0 y=0)", self.check(swapped))
+        self.assertIn("line", self.check(changed(b'Reading "chip".\n', b"")))
 
     def test_sections_name_the_part_of_the_report(self):
         self.assertIn("(tile x=0 y=0)", self.check(changed(b"MET1: 0.25", b"MET1: 0.26")))

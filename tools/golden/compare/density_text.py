@@ -4,27 +4,38 @@
 
 openspec/changes/m13-tapeout-fill design D16 (TAPEOUT-FILL-DEN-02..05) and spec tapeout-fill-and-density,
 requirement "Density report": for an exact rule set, ``<top>.check_density.log`` equals the output of open_pdks
-``check_density.py`` (c6df28c1) byte for byte. The text is compared byte for byte after one mask: the
-three wall-clock stamps the script prints (check_density.py writes them through Magic's ``orig_clock``) are
-documented as time-dependent (decision X-1), so the value after the prefix becomes ``<time>`` on both sides:
+``check_density.py`` (c6df28c1). The text has two parts:
 
-=============================  ==============================
-line prefix                    printed
-=============================  ==============================
-``Started reading GDS: ``      before the layout is read
-``Starting density checks: ``  before the tile loop
-``Ended: ``                    after the tile loop
-=============================  ==============================
+* the **run**: the script's first line, then Magic's output, up to and including the script's line
+  ``Magic exited with status <n>``. check_density.py reads Magic's stdout and stderr through ``select()``
+  (check_density.py:300-345), so where Magic's messages (start-up, warnings, the read) fall among the lines
+  depends on timing (TAPEOUT-FILL-DEN-02, golden-capture run 46914409174). The run's *data* lines, ``XTILES``,
+  ``YTILES``, ``XFRAC``, ``YFRAC``, ``Density results for tile x=<x> y=<y>`` and the per-tile coverage lines
+  ``<LAYER>: <v>``, are compared in order; every other line of the run is compared as a multiset (canonical
+  form: those lines sorted, ahead of the data lines).
+* the **report**: everything after that line, byte for byte.
 
-Nothing else is masked or reordered. On a difference the report names the first differing line, its
-number and the part of the report it is in, so a reviewer sees at once whether the run, a tile's
-coverage values, a layer's stepped windows or the global values differ:
+Masks (decision X-1: documented time- or host-dependent fields; each value becomes ``<time>``, ``<date>`` or
+``<n>`` on both sides, nothing else is masked):
+
+===============================================  ======================================================
+field                                            printed by
+===============================================  ======================================================
+``Started reading GDS: <t>``                     check_density.tcl, before the read (``orig_clock``)
+``Starting density checks: <t>``                 check_density.tcl, before the tile loop
+``Ended: <t>``                                   check_density.tcl, after the tile loop
+``Magic 8.3 revision 694 - Compiled on <d>.``    Magic's banner: the image build time
+``[rlim_cur=<n>]``                               Magic's RLIMIT_NOFILE warning: the host's open-file limit
+===============================================  ======================================================
+
+On a difference the report names the first differing line of the canonical form, its number and its
+section, so a reviewer sees at once whether the run, a tile's coverage values, a layer's stepped windows or
+the global values differ:
 
 ========================  ===============================================================================
 section                   starts at the line
 ========================  ===============================================================================
-``run``                   the first line (the script's own lines, Magic's start-up and read messages), and
-                          again at ``Ended: <time>`` (the end of Magic's run and the script's status line)
+``run``                   the first line, and again at ``Magic exited with status <n>``
 ``tile x=<x> y=<y>``      ``Density results for tile x=<x> y=<y>`` (the per-tile coverage lines)
 ``stepped``               ``Stepped area density results (total tiles = <n>):``
 ``<LAYER> windows``       ``<LAYER> Density:`` alone on its line (``Tile (x, y):   v`` and error lines)
@@ -41,18 +52,35 @@ import re
 
 NAME = "density-text"
 
-_STAMP = re.compile(rb"^(Started reading GDS: |Starting density checks: |Ended: ).*$", re.MULTILINE)
+_MASKS = (
+    (re.compile(rb"^(Started reading GDS: |Starting density checks: |Ended: ).*$", re.MULTILINE), rb"\1<time>"),
+    (re.compile(rb"(Compiled on ).*?\.(\r?)$", re.MULTILINE), rb"\1<date>.\2"),
+    (re.compile(rb"\[rlim_cur=\d+\]"), rb"[rlim_cur=<n>]"),
+)
+_DATA = re.compile(rb"^(XTILES|YTILES|XFRAC|YFRAC|FOM|POLY|LI1|MET[1-5]): |^Density results for tile ")
+_EXITED = b"Magic exited with status"
 _TILE = re.compile(rb"^Density results for tile x=(-?\d+) y=(-?\d+)\r?$")
 _WINDOWS = re.compile(rb"^(\w+) Density:\r?$")
 _GLOBAL_VALUE = re.compile(rb"^(\w+) Density: \S")
 _STEPPED = b"Stepped area density results"
 _GLOBAL = b"Whole-chip (global) density results:"
-_ENDED = b"Ended: "
+
+
+def masked(data: bytes) -> bytes:
+    for pattern, replacement in _MASKS:
+        data = pattern.sub(replacement, data)
+    return data
 
 
 def canonicalize(data: bytes) -> bytes:
-    """``data`` with the three time stamps' values replaced by ``<time>``."""
-    return _STAMP.sub(rb"\1<time>", data)
+    """The masked text with the run's message lines sorted ahead of its data lines (module docstring)."""
+    lines = masked(data).split(b"\n")
+    end = next((i for i, line in enumerate(lines) if line.startswith(_EXITED)), None)
+    if end is None:
+        return b"\n".join(lines)
+    run = lines[:end]
+    messages = sorted(line for line in run if not _DATA.match(line))
+    return b"\n".join([*messages, *(line for line in run if _DATA.match(line)), *lines[end:]])
 
 
 def _next_section(line: bytes, section: str) -> str:
@@ -60,7 +88,7 @@ def _next_section(line: bytes, section: str) -> str:
     tile = _TILE.match(line)
     if tile:
         return f"tile x={tile.group(1).decode()} y={tile.group(2).decode()}"
-    if line.startswith(_ENDED):
+    if line.startswith(_EXITED):
         return "run"
     if line.startswith(_STEPPED):
         return "stepped"
@@ -76,7 +104,7 @@ def _next_section(line: bytes, section: str) -> str:
 
 
 def section_of(lines: list[bytes], index: int) -> str:
-    """The section of line ``index`` (0-based) of a report split into ``lines``."""
+    """The section of line ``index`` (0-based) of a canonical text split into ``lines``."""
     section = "run"
     for line in lines[: index + 1]:
         section = _next_section(line, section)
@@ -84,7 +112,7 @@ def section_of(lines: list[bytes], index: int) -> str:
 
 
 def compare(expected: bytes, actual: bytes) -> str | None:
-    """None when the masked texts are equal, else the first differing line with its section."""
+    """None when the canonical texts are equal, else the first differing line with its section."""
     exp, act = canonicalize(expected), canonicalize(actual)
     if exp == act:
         return None

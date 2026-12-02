@@ -23,7 +23,7 @@ report" (windows in row-major order, y then x; fixed key order). Both sides must
     ``value`` within ``abs``.
 
 The fields this relies on in ``hefesto.density/1`` are ``schema``, ``rules`` (objects with ``id``),
-a rule's ``pass``, ``value``, ``unmerged`` and ``unmerged_pass`` (global rules; Q-TAPEOUT-10), ``scope``,
+a rule's ``pass``, ``value`` and ``unmerged`` (global rules; Q-TAPEOUT-10), ``scope``,
 ``min`` and ``max`` (the rule set of TAPEOUT-FILL-DEN-10) and ``windows`` (objects with ``origin``
 ``[x, y]`` in µm, ``value`` and ``pass``). The difference names the JSON path of the first mismatch,
 e.g. ``$.rules[id=AFil.g2].windows[origin=0,400].value``.
