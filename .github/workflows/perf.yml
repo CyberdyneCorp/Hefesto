@@ -72,6 +72,12 @@
 #                not gated (D17: llvmpipe frame times are information only); the gated frame
 #                rate is the M3 Pro's. Results: the job summary and the artifact "view3d-bench";
 #                recorded in docs/design/m10-3d-ui-conformance.md "Performance".
+#   plot-bench   The plot instruction gate (openspec/changes/m10-plot-route design D21, task 14.1): `plot
+#                postscript` and `plot pnm` of the all-cells block under callgrind against Magic
+#                (bench/plot/plot_gate.py), plus the `plot pnm` memory gate. Artifact "plot-bench".
+#   route-bench  The maze-route instruction gate (design D21, task 14.2): the routed LEG-MZ cases and a
+#                20-net `mazeroute` workload against Magic (bench/route/route_gate.py), plus the agent
+#                route timing (information on the runner; gated on the M3 Pro). Artifact "route-bench".
 #
 # `plan` picks the jobs: on pull requests the DRC jobs (drc-bench, drc-profile, golden-slow) run
 # only when a DRC path changed, the GDS jobs only when a GDS, mask, CIF or use-index path
@@ -140,6 +146,13 @@ on:
       - src/core/src/antenna/**
       - bench/extract/**
       - bench/extresist/**
+      - src/core/include/hefesto/plot/**
+      - src/core/src/plot/**
+      - src/core/include/hefesto/route/**
+      - src/core/src/route/**
+      - src/core/src/tools/**
+      - bench/plot/**
+      - bench/route/**
       - .github/workflows/perf.yml
   pull_request:
     paths:
@@ -195,6 +208,13 @@ on:
       - src/core/src/antenna/**
       - bench/extract/**
       - bench/extresist/**
+      - src/core/include/hefesto/plot/**
+      - src/core/src/plot/**
+      - src/core/include/hefesto/route/**
+      - src/core/src/route/**
+      - src/core/src/tools/**
+      - bench/plot/**
+      - bench/route/**
       - .github/workflows/perf.yml
   schedule:
     - cron: "41 3 * * 2"
