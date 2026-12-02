@@ -46,8 +46,9 @@
 //     subcircuit `x...`), tried below `xdut.` first and then at the top
 //     level (a raw deck); none gives SIM-PROBE-010 `No current saved for
 //     device <name>; enable "save currents" and run again`. Schematic nets
-//     (task 16, SCHEMSIM's NameMap and schem::vector_name) still answer
-//     CORE-NOTIMPL-009.
+//     (M9 R7, task 16.2): `target.name` is the net's schem::vector_name;
+//     schem::schematic_net_vectors finds `v(<name>)` or `<name>`
+//     case-insensitively; none saved gives SIM-PROBE-009.
 //   - probe() returns the TraceId of the first vector found: its index in
 //     the job's plot, until the viewer (17.2) keeps traces.
 //   - trace_highlight gives the layout net of a trace's vector (the map
@@ -65,6 +66,7 @@
 
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <optional>
@@ -108,7 +110,61 @@ struct LayoutSelection {
   const db::CellDef* root = nullptr;
   LayoutPoint point;
   NodeNaming naming;  // added in M9 R1
+  /// Added in M9 R7 (SIMLAYOUT): which paint at `point` is the node when
+  /// several planes have paint there (a diffusion inside a well). `type`:
+  /// the tile type name the netlister's map gives (the `.ext` node's
+  /// layer; empty: unknown); `also_on`: points the node must also reach
+  /// (other nodes of the same `extresist` network). The node is the first
+  /// paint at the point, in plane order, of type `type` (when given) whose
+  /// node reaches every point of `also_on`; when none qualifies, the first
+  /// paint at the point, as before.
+  std::string type;
+  std::vector<LayoutPoint> also_on;
 };
+
+/// Added in M9 R7 (SIMLAYOUT): the two ends of an `extresist` resistor
+/// (its `rnode` points).
+struct SegmentEnds {
+  LayoutPoint a;
+  LayoutPoint b;
+};
+
+/// The segment's width across its conductor and that layer's thickness, in
+/// µm; nullopt when unknown.
+struct SegmentSize {
+  std::optional<double> width_um;
+  std::optional<double> thickness_um;
+
+  friend bool operator==(const SegmentSize&, const SegmentSize&) = default;
+};
+
+/// M9 R7 fix pass (crafted-input limit, standing rule of 2026-11-25; row
+/// R7-SIMLAYOUT-7): the search steps segment_sizes spends per call.
+inline constexpr std::size_t kSegmentSearchLimit = 10'000'000;
+
+/// Added in M9 R7 (SIMLAYOUT; simulation-ui-and-crossprobe "Data feed to 3D
+/// overlays"): the size of each segment of the node of `selection` (found
+/// as node_name finds it). The `.res.ext` file keeps no resistor geometry,
+/// so it is measured on the layout: a segment runs east-west when its ends
+/// differ at least as much in x as in y, else north-south; its conductor is
+/// the node's tile of a non-contact type with a resistance class, among
+/// those whose closed extent meets the closed bounding box of the ends
+/// widened across the direction by a margin of 0, 1, 2, 4, ... units (at
+/// most the ends' distance along it; the first margin whose best tile
+/// overlaps the whole span ends the search),
+/// whose extent along that direction overlaps the ends' span the most
+/// (ties: the nearest across it, then search order); the width is that
+/// tile's extent across the direction (corner-stitched tiles are maximal
+/// horizontal strips, as the tiles extresist measures), the thickness the
+/// extraction style's thickness of its type (none when zero).
+/// `microns_per_unit` converts internal units. A segment no such tile
+/// overlaps has no size. M9 R7 fix pass: the search is indexed and costs at
+/// most `search_limit` steps (an index cell or a tile listed in it) per
+/// call; segments left when it is spent have no size.
+[[nodiscard]] diag::Outcome<std::vector<SegmentSize>> segment_sizes(const LayoutSelection& selection,
+                                                                   const std::vector<SegmentEnds>& segments,
+                                                                   double microns_per_unit,
+                                                                   std::size_t search_limit = kSegmentSearchLimit);
 
 /// True when `point` lies on the selected node, following the node's
 /// connectivity through the extracted hierarchy.

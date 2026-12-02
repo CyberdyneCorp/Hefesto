@@ -40,7 +40,10 @@ bool dut_node(const NetNameEntry& entry) {
 
 }  // namespace
 
-NetNameMap::NetNameMap(std::vector<NetNameEntry> entries) : entries_(std::move(entries)) {
+NetNameMap::NetNameMap(std::vector<NetNameEntry> entries, std::vector<ResistorSegment> segments)
+    : entries_(std::move(entries)), segments_(std::move(segments)) {
+  std::stable_sort(segments_.begin(), segments_.end(),
+                   [](const ResistorSegment& a, const ResistorSegment& b) { return a.name < b.name; });
   std::stable_sort(entries_.begin(), entries_.end(), spice_less);
   by_layout_name_.resize(entries_.size());
   std::iota(by_layout_name_.begin(), by_layout_name_.end(), std::size_t{0});
@@ -63,6 +66,12 @@ const NetNameEntry* NetNameMap::find_dut_node(std::string_view name) const {
     return nullptr;
   }
   return &entries_[*it];
+}
+
+const ResistorSegment* NetNameMap::find_segment(std::string_view name) const {
+  const auto it = std::lower_bound(segments_.begin(), segments_.end(), name,
+                                   [](const ResistorSegment& s, std::string_view key) { return s.name < key; });
+  return it == segments_.end() || it->name != name ? nullptr : &*it;
 }
 
 const NetNameEntry* NetNameMap::find_layout_name(std::string_view name) const {

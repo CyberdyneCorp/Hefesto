@@ -8,7 +8,9 @@
 //   point and layer (efnode_loc, inside the node);
 // - one device entry per device line, named by the line's first word
 //   (`M1000`, `XR0`, the `B` half of a resistor tee), with the device's
-//   instance path and its location in its own cell.
+//   instance path and its location in its own cell;
+// - one resistor entry per explicit `.res.ext` resistor line (M9 R7,
+//   SIMLAYOUT), with its two nodes' SPICE names.
 // Collecting reads the writer's state after the lines are written and never
 // changes the text.
 //
@@ -70,6 +72,10 @@ void FlatWriter::collect_device(std::size_t index, std::size_t start) {
   for (std::string& name : element_names(std::string_view{out}.substr(start))) {
     map->devices.push_back(DeviceEntry{std::move(name), dev.prefix, map_scope, LayoutPoint{dev.prefix, where, {}}});
   }
+}
+
+void FlatWriter::collect_resistor(std::string name, std::string node1, std::string node2) {
+  map->resistors.push_back(ResistorEntry{std::move(name), map_scope, std::move(node1), std::move(node2)});
 }
 
 }  // namespace hefesto::netlist::spice::detail

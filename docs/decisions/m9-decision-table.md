@@ -917,6 +917,113 @@ The user approved every pending round-4 and round-6 row with its recommendation 
 - Capture cases first (golden-capture.yml), then implement: R6-3, R6-5, R6-7, R6-28.
 - Still awaiting the user personally: the clean-room roster attestation; the outside reviewer of the `hefesto-licensing` mapping table; the Desktop Beta sign-off (task 20.5); the `UndoLog::changes_cell_since` addition.
 
+## Round 7 (2026-12-01)
+
+Recorded by the GOLDEN/DECIDE workstream of M9 round 7 (branch `m9-round7-golden`). Team: SIM golden authoring ("either" team) and, for task 3.9, the M8 spec team on the xschem clean-room spec side: xschem was consulted only by web fetch of pinned raw files (`src/scheduler.c`, `src/xschem.tcl` at `4142e6d6`), never onto disk; no netgen source was read; no `src/**` or `schem/**` file was edited. `scripts/check_cleanroom.py` is clean.
+
+### Recordings of the user decisions of 2026-12-01
+- R5-2 and R5-3: `docs/decisions/open-questions/SIM.md` Q-SIM-29 and Q-SIM-30, each `Status: approved 2026-12-01` with a `- Resolution:` line (the six items of each row as implemented, both `magic-compat` modes).
+- R5-4 ((a), (b), (d), (e) approved; (c) interim, to be re-checked with the task 3.9 captures) and R5-7 (a): `docs/decisions/open-questions/SCHEM.md` Q-SCHEM-80 and Q-SCHEM-81, each `Status: approved 2026-12-01` with a `- Resolution:` line. The re-check against the captures is R7-GOLDEN-1 to R7-GOLDEN-3 below.
+- R5-7 (b): append-only amendment line under Q-LVS-32 of `docs/decisions/open-questions/LVS.md` (`ensure_extracted`: a `.ext` stale only by its `tech` or `style` line is re-extracted alone). `lvs-command` scenario "One cell written under another technology" exists (Requirement "Layout netlist from extraction"); `lvs-command` is not edited here.
+- No `Resolution:` line changed; amendment lines and new entries only.
+
+### Capture runs (tasks 3.7 SIM part and 3.9)
+- Capture: golden-capture.yml runs 46797409189 (61 of 62 cases), 46801097525 (26 re-authored cases), 46802470829 (SCHEM-SIM-04..07, SIM-RES-03 retry), 46803785943 (SIM-RES-03, SIM-NET-02, -12), 46805160454 (the seven layout testbench cases). Verify on a fresh image build: run 46809518871 (all 62 cases match; runs 46806285994 and 46807781960 before it found three time-dependent lines, now masked: Magic's build stamp, a raw `Date:` line, ngspice's transient progress lines).
+- Crafted-input limits (standing rule of 2026-11-25): none new this round (this workstream changes no code).
+
+### R7-GOLDEN: xschem-compat ON against the task 3.9 captures (proposed, for SCHEMSIM's next round)
+Each row: the captured xschem output differs from the as-implemented behaviour of R5-4 (c) / R5-7 (a) (`schematic-command` "xschem compatibility command"). Recommendation for each: align `xschem-compat` ON with the capture, keep OFF as implemented; one regression test per mode. No code is edited here.
+- **R7-GOLDEN-1 (`xschem raw_read`; R5-4 (b), (e)).** Capture (SCHEM-SIM-01, -08, -09): `raw_read <file> [<type>]` returns the load status, `1` on success; with no file argument it returns `0` and loads nothing; for a missing file it returns `0`, prints `raw_read(): failed to open file <file> for reading` on stderr and leaves nothing loaded (`raw loaded` then answers -1). As implemented: the result is empty and a missing file raises `SCHEM-SIM-006` and keeps the results loaded before. Proposed: ON returns `1`/`0` and unloads on failure, without an error; OFF as implemented.
+- **R7-GOLDEN-2 (`xschem simulate`; R5-4 (a), R5-7 (a)).** Capture (SCHEM-SIM-09, "Ngspice batch" entry in the foreground): `xschem simulate <callback>` returns an empty result; the callback runs when the simulator ends with nothing loaded (`raw loaded` -1 inside it; the callback's own `raw_read` then loads the run's raw file). As implemented: the result is the job id and the job's result is loaded before the callback. Proposed: ON returns empty and loads nothing before the callback; OFF as implemented.
+- **R7-GOLDEN-3 (`xschem raw` formats; R5-4 (c) interim).** Capture (SCHEM-SIM-01, -08): (a) a nested `dc` sweep is one dataset (`raw datasets` 1 for 968 points in SCHEM-SIM-01, 1 for 9 in SCHEM-SIM-08), where the interim rule splits it where the scale reverses; (b) a dataset or point out of range and an unknown vector give values, not errors: `raw points 1` and `raw values v(out) 1` give an empty result, `raw value v(out) 2 1` and `raw value v(out) 99` give `0`, `raw value nosuch 0` an empty result; (c) `raw value` prints 8 significant digits (`0.57142857`, `0.00025905424`), `raw values` prints `%.16g` numbers each followed by one space (`0 0.2857142857142858 ... `), and `raw values <node> -1` prints every dataset; (d) with nothing loaded, `raw rawfile`, `raw vars` and `raw value` raise `No raw file loaded` (the interim rule answers empty or 0 for `rawfile` and `vars`); (e) an unknown subcommand raises `Wrong command`; (f) a successful load prints `Raw file data read: <file>` and `points=<n>, vars=<n>, datasets=<n> sim_type=<type>` on stderr, and each unload `free_rawfile(): clearing data`. Proposed: ON copies (a) to (f) ((f) as console text); OFF keeps the interim rule.
+- **Pinned for task 16.2 (spec text, not a row):** `to_eng` gives `131u` (131e-6), `0`, `1`, `-2.5p`, `1k`, `1.235G` (1.234567e9: four significant digits), a non-numeric argument back unchanged (`abc`) and an empty argument empty; `tabulate "W,Del\n1,2.5e-9\n10,3e-9" ,` draws a box-drawing table with a `╞══╪══╡` rule under the first row (SCHEM-SIM-10 `stdout.txt`). The SIM-ENG and SCHEM-SIM texts are open items for the spec owners (task 3.8, 16.2).
+
+### Findings for the code workstreams (no decision needed)
+- Magic with the forced `ext2spice` settings of "Layout DUT netlist generation" (SIM-NET-02, run 46803785943): the hierarchical netlist of the restest inverter has no node capacitors in modes `c` and `rc` although its `.ext` has them (`in` 3.4 fF, `out` 94 fF), and `extresist` with the default options outputs 0 of 9 nets when `out` is a port (NL-RES-01 outputs `out` when it is a label only). A Hefesto layout DUT must match this text in replay (SIMLAYOUT; the 14.2 extresist `w=` work).
+- ngspice 47-hefesto2 exits with status 139 (crash) on 13 of the 50 malformed decks of SIM-ENG-07 (`exit.csv`); Hefesto's worker isolation covers this on desktop (D-25), the case is M14's.
+
+### Still awaiting the user personally (not approved)
+- The clean-room roster attestation (`docs/contributing/cleanroom.md` "LVS roster").
+- The outside reviewer of the `hefesto-licensing` mapping table.
+- The Desktop Beta sign-off (task 20.5).
+- The `UndoLog::changes_cell_since` addition for the exact LVS stale signal (design O2 (b)).
+- New this round, proposed: R7-GOLDEN-1 to R7-GOLDEN-3 above. (R4-1 to R4-4 and every R6 row were approved 2026-12-01 and belong to LVS round 8.)
+
+### Round 7 integration records (2026-12-02)
+
+Recorded by INTEGRATION of round 7 (branch `m9-round7`), from the reports of the SIMLAYOUT, SIMCORE, SCHEMSIM and GOLDEN/DECIDE workstreams. INTEGRATION is on neither LVS team and reads no netgen or xschem source. No Q-row numbers collided at merge (Q-SIM-29, Q-SIM-30, Q-SCHEM-80, Q-SCHEM-81 are new); no diagnostic code collided (`SIM-DECK-023`..`026` from SIMCORE, `SCHEM-SIM-007` from SCHEMSIM, none from SIMLAYOUT).
+
+#### R7-n crafted-input limits (standing rule)
+- No workstream and no integration change added a crafted-input limit this round.
+
+#### R7-SIMLAYOUT-1 to R7-SIMLAYOUT-5: layout DUT overlay feed
+- Status: approved 2026-12-02 (the recommended option: each as implemented). Same in both `magic-compat` modes (Magic has no such feed); design.md "As landed (SIMLAYOUT; M9 R7)".
+- Resolution: as implemented, layout measurement of segment widths (not an `extresist` change).
+  - R7-SIMLAYOUT-1: an `extresist` segment's width is measured on the layout (`.res.ext` keeps no geometry): east-west when its rnode points differ at least as much in x as in y, else north-south; the conductor is the net's non-contact tile with a resistance class that overlaps the segment's span most; the width is its extent across; a card's own `w=` wins. Alternative: `extresist` keeps `rr_width` and the layer for the netlister.
+  - R7-SIMLAYOUT-2: an rnode is a node `<net>.<suffix>` that ends a `.res.ext` resistor; a killed net's rnodes are named at the first rnode's point on the paint that also reaches the next two rnodes; each rnode keeps its own point.
+  - R7-SIMLAYOUT-3: map names are taken on the netlister's layer (the `.ext` node type), else on the first plane's paint.
+  - R7-SIMLAYOUT-4: a net `extresist` killed takes its voltage overlay value, op label and probe from its first rnode.
+  - R7-SIMLAYOUT-5: the segment thickness is the extraction style's thickness for the layer even when defaulted; zero counts as unknown.
+
+#### R7-SIMCORE-1 to R7-SIMCORE-8: deck preparation and job store
+- Status: approved 2026-12-02 (the recommended option). The reference tool is ngspice, so both modes behave the same.
+- Resolution: -1 to -5 and -7 as implemented; -6 and -8 by amending the spec text to the implementation (`simulation-analyses-and-results` "Result storage" now says `sim/<job-id>/`; `simulation-netlist-preparation` rule 7 now gives the `SIM-DECK-001` text, scenario "Raw deck with a file found nowhere" with its test in `tests/unit/sim/deck/deck_test.cpp`).
+  - R7-SIMCORE-1: an analysis command (`op`, `dc`, `ac`, `tran`, `noise`, `tf`, `pz`, `sp`, `pss`, `disto`) inside a kept `.control` section counts as the deck's analysis, for every deck whose sections are kept.
+  - R7-SIMCORE-2: in a schematic source's deck, an `.include`/`.lib` found nowhere is commented out with warning `SIM-DECK-024`; other decks still fail (`SIM-DECK-001`/`-016`). Integration made `prepare_schematic_deck` set it too, so `schematic simulate` behaves as `sim run` (regression test "prepare_schematic_deck comments out unresolved file references").
+  - R7-SIMCORE-3: a deck without a PDK looks for relative files in the model folder of every bundled descriptor present in the PDK store.
+  - R7-SIMCORE-4: the project folder is the process's working folder; it is resolution rule 6 and the base of a relative `sim dut schematic` path.
+  - R7-SIMCORE-5: `job.json` details: plot `type` = analysis prefix of the plot name, `title` = deck title, `netMap` entries `{layoutName, spiceName, simName, rnode, point{usePath,x,y}}`, PDK version `hefesto-bundled-1`, `started` = entering `preparing`.
+  - R7-SIMCORE-6 (decision needed): "Result storage" says `simulations/<testbench>/<job-id>/`; design D12 and the code since R4 use `sim/<job-id>/`. Recommendation: amend the spec to `sim/<job-id>/`.
+  - R7-SIMCORE-7: a PDK without a bundled descriptor is prepared without one, no error, `set ngbehavior=hsa`.
+  - R7-SIMCORE-8: decks that are not schematic sources keep `File not found: <path> (<file>:<line>)` (`SIM-DECK-001`) instead of rule 7's `Cannot find included file <f> (from <file>)`. Recommendation: amend the spec text.
+
+#### R7-SCHEMSIM-1 to R7-SCHEMSIM-6: schematic annotation, probes, graphs, cross-probing
+- Status: approved 2026-12-02 (the recommended option: as implemented). Same in both `xschem-compat` modes until the task 3.9 captures are replayed (R7-GOLDEN-1..3 cover the parts the captures already show).
+- Resolution: as implemented; the spec paragraphs that named them "proposed" now say approved.
+  - R7-SCHEMSIM-1: `spice_get_*` lookup: node voltage `v(<name>)` or `<name>` case-insensitively; `spice_get_voltage(<net>)` in the instance's scope, else the global net; device current the first saved of `i(d)`, `d#branch`, `@d[id]`, `@d[i]`, `@l.d[id]`, `@l.d[i]`, `l.d#branch`; a parameter `@d[p]`, else `@l.d[p]`; `spice_get_node` takes one vector (arithmetic shows `-`, pending SCHEM-SIM-02) and shows a 0 as `0`.
+  - R7-SCHEMSIM-2: `schematic probe` gives `v(<vector name>)` for nets and `i(<device>)` for other instances; trace-to-net matches path components to instance names or `x`+name, case-insensitively. Integration wired the same lookup into `sim::probe_vectors`' schematic-net branch (was `CORE-NOTIMPL-009`; test "Probe a schematic net").
+  - R7-SCHEMSIM-3: graph rules: a `sim_type`/`rawfile` mismatch or a dataset out of range shows no data; a missing colour repeats the previous one (4 first); expressions are single vectors.
+  - R7-SCHEMSIM-4: `schematic annotate on` uses the last `simulate -wait` result, else the newest stored job, returns the job id; a non-op plot without cursor B raises `SCHEM-SIM-006`.
+  - R7-SCHEMSIM-5: `xschem annotate_op` takes no arguments, uses loaded op results first, raises `SCHEM-SIM-006` without results (stops a launcher).
+  - R7-SCHEMSIM-6: schematic-to-layout cross-probing pairs only pins until the LVS result records name pairs; `SCHEM-SIM-007` is a warning.
+
+#### Integration changes (no decision needed)
+- `schematic simulate` now uses the `sim` command's job manager and job store (`sim::job_manager`, `sim::store_job`), so it also writes `job.json` (the R5/R7 SCHEMSIM and SIMCORE open item).
+- "Simulate an IHP testbench" prepares the deck now (R7-SIMCORE-1, -2); on the CI legs the xschem data set has no IHP ngspice models, so the commented-out `.lib` leaves the model subcircuits undefined (`SIM-DECK-007`) and the test skips with that reason (macOS xcode-oldest leg of CI run 46815439211). It runs once the ihp-ngspice models are staged in the store.
+- Spec scenarios landed from the round's open items: `simulation-netlist-preparation` "Schematic deck with a file found nowhere", "Analysis inside a kept .control section", "Vector names of a two-instance layout DUT (SIM-NET-03)" and an "As implemented (M9 R7)" paragraph under "Model library resolution"; `simulation-ui-and-crossprobe` "Probe of an instance node (SIM-UI-04)" and "Device-current vector names (SIM-UI-04)".
+
+#### Still awaiting the user personally (never marked approved)
+- The clean-room roster attestation, the outside reviewer of the `hefesto-licensing` mapping table, the Desktop Beta sign-off (task 20.5), the `UndoLog::changes_cell_since` addition.
+
+#### User decisions of 2026-12-02
+The user asked to follow every recommendation of round 7 ("let's follow all recommendation for the decisions"). Recorded here; nothing above changes its `Resolution:` lines from earlier rounds.
+- R7-SIMLAYOUT-1 to -5, R7-SIMCORE-1 to -8 and R7-SCHEMSIM-1 to -6: approved as their `Status:` lines above say.
+- R7-GOLDEN-1 to R7-GOLDEN-3: Status: approved 2026-12-02 (the recommended option).
+  - Resolution: `xschem-compat` ON copies xschem as captured in SCHEM-SIM-01, -08 and -09 (`raw_read` returns `1`/`0` and unloads on failure without an error; `xschem simulate <callback>` returns empty and loads nothing before the callback; `xschem raw` follows (a) to (f) of R7-GOLDEN-3); OFF keeps the behaviour as implemented (R5-4, R5-7 (a)). One regression test per mode. Implementation is the next SCHEMSIM round's (planner's deferred list: "Re-alignment of R5-4 (c) / R5-7 (a) with xschem-compat ON"); until then both modes behave as OFF, which is the R5-4 (c) interim rule.
+- No new crafted-input limits.
+- Still with the user personally, never marked approved: the clean-room roster attestation, the outside reviewer of the `hefesto-licensing` mapping table, the Desktop Beta sign-off (task 20.5), the `UndoLog::changes_cell_since` addition.
+
+### Round 7 fix pass (2026-12-02)
+
+Recorded by the round-7 fix pass (branch `m9-round7`, PR #163; neither LVS team, no netgen or xschem source read).
+
+#### R7-SIMLAYOUT-6: which dotted nodes are rnodes
+- Status: proposed (user decision needed). Same in both `magic-compat` modes (Magic has no net map).
+- Magic keeps the original node name for one node of a split network (`resis/ResRex.c`), so a labelled net `bus.1` ends a `.res.ext` resistor itself, and R7-SIMLAYOUT-2 filed it as an rnode of `bus`. Implemented: a node `<net>.<suffix>` is an rnode only when `<suffix>` is `t`, `n` or `r` followed by digits (the names `extresist` generates). Alternative: build the rnode set from the `.res.ext` `rnode` lines. Recommendation: keep the suffix rule (it amends R7-SIMLAYOUT-2).
+
+#### R7-SIMLAYOUT-7: segment search limit (crafted-input limit)
+- Status: approved 2026-12-02 under the standing rule of 2026-11-25 (both modes, the recommended value).
+- Resolution: `segment_sizes` stops after 10 000 000 search steps (an index cell or a tile listed in it) per net; the segments left have no width, so the overlay shows their current only.
+
+#### R7-SIMLAYOUT-8: a segment's conductor lies near the segment
+- Status: proposed (user decision needed). Same in both modes.
+- R7-SIMLAYOUT-1 took the tile overlapping the span most, however far across it lay (one scan of every tile per segment, N^2 on a long power net). Implemented: the conductor is searched, through a grid index, among the tiles whose closed extent meets the segment's closed bounding box widened across it by a margin of 0, 1, 2, 4, ... units up to the segment's length, stopping at the first margin whose best tile overlaps the whole span (rnodes often sit on a device terminal a few units beside the wire, as in NL-RES-01); a segment no such tile overlaps has no width. Alternative: keep candidates at any distance with an exact but more complex index. Recommendation: approve (a tile farther away than the segment is long carries none of its current).
+
+#### R7-GOLDEN-1 to R7-GOLDEN-3: implementation status
+- Approved 2026-12-02 but not implemented this round: `raw_formats(true)`, `raw_read` and `xschem simulate <callback>` still give the OFF behaviour in both modes. Open item for the next SCHEMSIM round (one regression test per mode).
+
+#### Still with the user personally (never marked approved)
+- The clean-room roster attestation, the outside reviewer of the `hefesto-licensing` mapping table, the Desktop Beta sign-off (task 20.5), the `UndoLog::changes_cell_since` addition.
 ## Round 8 (2026-12-01)
 
 Recorded by the LVS spec team (Q-LVS-30) on branch `m9-round8-decide`. The session read netgen 1.5.327 behaviour only through pinned raw web fetches at `93dcda14d36349d0b0ca63168d3cbbab20fe2ece` (`base/spice.c`, `base/hash.c`, `base/objlist.c`), nothing saved to disk, and the committed black-box captures under `tests/golden/LVS/cases/*/expected/`. No code, test or golden input changed.

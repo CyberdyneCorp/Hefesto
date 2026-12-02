@@ -10,6 +10,7 @@
 
 #pragma once
 
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -69,6 +70,25 @@ class ProgressTracker {
   std::size_t current_ = 0;
   double fraction_ = 0.0;
   std::optional<std::uint64_t> iteration_;
+};
+
+/// Added in M9 R7: "The UI SHALL update progress at most 10 times per
+/// second": the shortest time between two shown updates.
+inline constexpr std::chrono::milliseconds kProgressInterval{100};
+
+/// Added in M9 R7: the 10 Hz throttle of shown progress (Q-SIM-14). A view
+/// asks admit() before it shows a job's progress: the first update is
+/// admitted, then one per kProgressInterval; a final update (the job's end)
+/// is always admitted, so the last value shown is never stale. One
+/// throttle per job and view.
+class ProgressThrottle {
+ public:
+  using Clock = std::chrono::steady_clock;
+
+  [[nodiscard]] bool admit(Clock::time_point now, bool final = false);
+
+ private:
+  std::optional<Clock::time_point> last_;
 };
 
 }  // namespace hefesto::sim

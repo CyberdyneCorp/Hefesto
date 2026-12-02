@@ -1,0 +1,2 @@
+ps: Error: Could not find include file tt
+ps: ERROR: fatal error in ngspice, exit(1)

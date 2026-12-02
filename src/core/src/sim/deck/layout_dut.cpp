@@ -15,6 +15,7 @@
 #include <limits>
 #include <map>
 #include <set>
+#include <string_view>
 #include <tuple>
 #include <utility>
 
@@ -292,8 +293,31 @@ std::vector<std::string> without_end(std::vector<std::string> lines) {
   return lines;
 }
 
-/// The node words of one subcircuit holding a `.` (rnode candidates), each
-/// once, by the part before their last `.` (the parent net).
+/// True when `name` ends in one of the suffixes `extresist` generates for
+/// an rnode: `.t<n>`, `.n<n>` or `.r<n>` (Magic resis/ResRex.c and
+/// resis/ResPrint.c). A labelled net such as `bus.1` is no rnode.
+bool has_rnode_suffix(const std::string& name) {
+  const std::size_t dot = name.rfind('.');
+  if (dot == std::string::npos || dot + 2 >= name.size()) {
+    return false;
+  }
+  const char kind = name[dot + 1];
+  if (kind != 't' && kind != 'n' && kind != 'r') {
+    return false;
+  }
+  const std::string_view digits = std::string_view(name).substr(dot + 2);
+  return std::all_of(digits.begin(), digits.end(), [](char c) { return c >= '0' && c <= '9'; });
+}
+
+/// The net an rnode name belongs to: the part before its `extresist`
+/// suffix (any other name is its own parent).
+std::string parent_of(const std::string& name) {
+  return has_rnode_suffix(name) ? name.substr(0, name.rfind('.')) : name;
+}
+
+/// The node words of one subcircuit with an `extresist` suffix (rnode
+/// candidates), each once, by the part before their last `.` (the parent
+/// net).
 struct Dotted {
   std::set<std::string> seen;
   std::map<std::string, std::vector<std::string>> by_parent;
@@ -317,13 +341,12 @@ void note_dotted(Structure& s, const Card& card) {
   const auto [begin, end] = node_range(card.words);
   for (std::size_t i = begin; i < end; ++i) {
     const std::string& word = card.words[i];
-    const std::size_t dot = word.rfind('.');
-    if (dot == std::string::npos) {
+    if (!has_rnode_suffix(word)) {
       continue;
     }
     Dotted& dotted = s.dotted[card.scope];
     if (dotted.seen.insert(word).second) {
-      dotted.by_parent[word.substr(0, dot)].push_back(word);
+      dotted.by_parent[parent_of(word)].push_back(word);
     }
   }
 }
@@ -378,6 +401,19 @@ struct Visit {
   std::vector<std::string> uses;  // the use path from the DUT cell
 };
 
+/// M9 R7 (SIMLAYOUT): the netlister's nets of one subcircuit section. In
+/// mode rc a net named `<parent>.<suffix>` (suffix `t`, `n` or `r` and a
+/// number, as `extresist` writes them) that ends a `.res.ext` resistor
+/// of the section is an `extresist` rnode of `<parent>`, whether or not
+/// `extresist` killed the parent net (the netlister lists every rnode as a
+/// node of its own).
+struct SectionNets {
+  std::vector<const DutNet*> nets;
+  std::map<std::string, std::vector<const DutNet*>> rnodes;  // by parent net
+  std::set<std::string> names;                               // of `nets`
+  std::map<std::string, const DutNet*> by_name;              // every net and rnode
+};
+
 class MapBuilder {
  public:
   MapBuilder(const Testbench& tb, const Structure& s, const std::vector<Rename>& renames, const LayoutBackend& backend,
@@ -399,12 +435,11 @@ class MapBuilder {
 
   /// One entry per SPICE node: the nets of each section, instance by
   /// instance from the DUT down (SIM-DECK-022 past the limit).
-  diag::Status build(const std::vector<DutNet>& nets, bool rnodes) {
-    std::map<std::string, std::vector<const DutNet*>> by_scope;
-    for (const DutNet& net : nets) {
-      by_scope[net.section.empty() ? dut_scope() : ascii_lower(net.section)].push_back(&net);
+  diag::Status build(const DutNetlist& dut, bool rnodes) {
+    for (const DutNet& net : dut.nets) {
       map_names_.insert(net.name);
     }
+    classify(dut, rnodes);
     std::vector<Visit> stack{Visit{dut_scope(), "xdut.", {}}};
     while (!stack.empty()) {
       Visit visit = std::move(stack.back());
@@ -412,9 +447,7 @@ class MapBuilder {
       if (!count(1)) {
         return over_limit();
       }
-      for (const DutNet* net : by_scope[visit.scope]) {
-        add(*net, visit, rnodes);
-      }
+      visit_section(visit, rnodes);
       if (count_ > limit_) {
         return over_limit();
       }
@@ -423,10 +456,71 @@ class MapBuilder {
     return diag::Done{};
   }
 
+  /// M9 R7 (SIMLAYOUT): the segment geometry of the DUT subcircuit's
+  /// `.res.ext` resistors (by card name as the deck writes it), one backend
+  /// call per parent net.
+  [[nodiscard]] std::vector<ResistorSegment> segments(const std::vector<DutResistor>& resistors) const {
+    std::vector<ResistorSegment> out;
+    if (!backend_.segments) {
+      return out;
+    }
+    std::map<std::string, std::vector<std::pair<const DutResistor*, SegmentEnds>>> groups;
+    for (const DutResistor& r : resistors) {
+      if (std::optional<SegmentEnds> ends = ends_of(r)) {
+        groups[parent_of(r.node1)].emplace_back(&r, std::move(*ends));
+      }
+    }
+    for (const auto& [parent, group] : groups) {
+      add_segments(group, out);
+    }
+    return out;
+  }
+
   [[nodiscard]] std::vector<NetNameEntry> take() { return std::move(entries_); }
 
  private:
   [[nodiscard]] std::string dut_scope() const { return ascii_lower(s_.subckt); }
+
+  [[nodiscard]] std::string scope_of(const std::string& section) const {
+    return section.empty() ? dut_scope() : ascii_lower(section);
+  }
+
+  void classify(const DutNetlist& dut, bool rnodes) {
+    std::set<std::pair<std::string, std::string>> ends;
+    if (rnodes) {
+      for (const DutResistor& r : dut.resistors) {
+        ends.emplace(scope_of(r.section), r.node1);
+        ends.emplace(scope_of(r.section), r.node2);
+      }
+    }
+    for (const DutNet& net : dut.nets) {
+      const std::string scope = scope_of(net.section);
+      SectionNets& section = sections_[scope];
+      section.by_name.emplace(net.name, &net);
+      if (has_rnode_suffix(net.name) && ends.contains({scope, net.name})) {
+        section.rnodes[parent_of(net.name)].push_back(&net);
+        continue;
+      }
+      section.nets.push_back(&net);
+      section.names.insert(net.name);
+    }
+  }
+
+  void visit_section(const Visit& visit, bool rnodes) {
+    const auto found = sections_.find(visit.scope);
+    if (found == sections_.end()) {
+      return;
+    }
+    const SectionNets& section = found->second;
+    for (const DutNet* net : section.nets) {
+      add(*net, visit, rnodes);
+    }
+    for (const auto& [parent, group] : section.rnodes) {
+      if (!section.names.contains(parent)) {
+        add_orphans(group, visit);
+      }
+    }
+  }
 
   bool count(std::size_t n) {
     count_ += n;
@@ -463,22 +557,67 @@ class MapBuilder {
     return ports == s_.section_ports.end() || !ports->second.contains(net.name);
   }
 
+  /// `net`'s point with the visit's use path in front.
+  static std::optional<LayoutPoint> placed(const DutNet& net, const Visit& visit) {
+    if (!net.point) {
+      return std::nullopt;
+    }
+    LayoutPoint point{visit.uses, net.point->point};
+    point.use_path.insert(point.use_path.end(), net.point->use_path.begin(), net.point->use_path.end());
+    return point;
+  }
+
   void add(const DutNet& net, const Visit& visit, bool rnodes) {
     if (!own_node(net, visit)) {
       return;
     }
-    std::optional<LayoutPoint> point;
-    if (net.point) {
-      point = LayoutPoint{visit.uses, net.point->point};
-      point->use_path.insert(point->use_path.end(), net.point->use_path.begin(), net.point->use_path.end());
-    }
-    const std::string layout = layout_name(net, point);
+    const std::optional<LayoutPoint> point = placed(net, visit);
+    const std::string layout = layout_name(net, point, NodeHint{net.type, {}});
     const std::string spice_name = name_in(visit.scope, net.name, false);
     count_ += 1;
-    entries_.push_back(NetNameEntry{layout, spice_name, sim_name(net, visit, spice_name), point.value_or(LayoutPoint{}), {}});
+    entries_.push_back(
+        NetNameEntry{layout, spice_name, sim_name(net, visit, spice_name), point.value_or(LayoutPoint{}), {}});
     if (rnodes) {
       add_rnodes(net, visit, layout, point.value_or(LayoutPoint{}));
+      add_group(net.name, visit, layout, point.value_or(LayoutPoint{}));
     }
+  }
+
+  /// The netlister's rnodes of a net that is in the map carry the net's
+  /// layout name and point.
+  void add_group(const std::string& parent, const Visit& visit, const std::string& layout, const LayoutPoint& point) {
+    const SectionNets& section = sections_.at(visit.scope);
+    const auto group = section.rnodes.find(parent);
+    if (group == section.rnodes.end()) {
+      return;
+    }
+    for (const DutNet* rnode : group->second) {
+      add_rnode(*rnode, visit, layout, point);
+    }
+  }
+
+  /// M9 R7 (SIMLAYOUT): the rnodes of a net `extresist` killed. Their layout
+  /// name is the node's at the first rnode's point, on the paint that also
+  /// reaches the next rnodes (never a well under the point, which the
+  /// layer-less `rnode` lines of the `.res.ext` file cannot tell apart);
+  /// each keeps its own point.
+  void add_orphans(const std::vector<const DutNet*>& group, const Visit& visit) {
+    NodeHint hint;
+    for (std::size_t i = 1; i < group.size() && hint.also_on.size() < kAlsoOn; ++i) {
+      if (std::optional<LayoutPoint> p = placed(*group[i], visit)) {
+        hint.also_on.push_back(std::move(*p));
+      }
+    }
+    const std::string layout = layout_name(*group.front(), placed(*group.front(), visit), hint);
+    for (const DutNet* rnode : group) {
+      add_rnode(*rnode, visit, layout, placed(*rnode, visit).value_or(LayoutPoint{}));
+    }
+  }
+
+  void add_rnode(const DutNet& rnode, const Visit& visit, const std::string& layout, const LayoutPoint& point) {
+    const std::string spice_name = name_in(visit.scope, rnode.name, false);
+    count_ += 1;
+    entries_.push_back(NetNameEntry{layout, spice_name, visit.path + ascii_lower(spice_name), point, spice_name});
   }
 
   [[nodiscard]] std::string name_in(const std::string& scope, const std::string& name, bool instance) const {
@@ -512,12 +651,12 @@ class MapBuilder {
 
   /// D4: the layout name is the naming rule at the entry's point, never a
   /// string taken from the netlist.
-  std::string layout_name(const DutNet& net, const std::optional<LayoutPoint>& point) {
+  std::string layout_name(const DutNet& net, const std::optional<LayoutPoint>& point, const NodeHint& hint) {
     if (!point) {
       warn("net " + net.name + ": the netlister's map has no layout point");
       return {};
     }
-    auto name = backend_.layout_name(tb_.dut.name, *point);
+    auto name = backend_.layout_name(tb_.dut.name, *point, hint);
     if (name.ok()) {
       return std::move(name).value();
     }
@@ -526,7 +665,8 @@ class MapBuilder {
   }
 
   /// "Net name map": the `rnode` network nodes `<net>.<suffix>` of a net in
-  /// mode rc carry the net's layout name and point.
+  /// mode rc that the netlister's map does not list carry the net's layout
+  /// name and point.
   void add_rnodes(const DutNet& net, const Visit& visit, const std::string& layout, const LayoutPoint& point) {
     const auto dotted = s_.dotted.find(visit.scope);
     if (dotted == s_.dotted.end()) {
@@ -546,7 +686,49 @@ class MapBuilder {
     }
   }
 
+  /// The point of node `name` of the DUT section; nullptr without one.
+  [[nodiscard]] const LayoutPoint* dut_point(const std::string& name) const {
+    const auto section = sections_.find(dut_scope());
+    if (section == sections_.end()) {
+      return nullptr;
+    }
+    const auto net = section->second.by_name.find(name);
+    return net == section->second.by_name.end() || !net->second->point ? nullptr : &*net->second->point;
+  }
+
+  /// The ends of a DUT-level resistor whose two nodes have map points.
+  [[nodiscard]] std::optional<SegmentEnds> ends_of(const DutResistor& r) const {
+    if (scope_of(r.section) != dut_scope()) {
+      return std::nullopt;
+    }
+    const LayoutPoint* a = dut_point(r.node1);
+    const LayoutPoint* b = dut_point(r.node2);
+    if (a == nullptr || b == nullptr) {
+      return std::nullopt;
+    }
+    return SegmentEnds{*a, *b};
+  }
+
+  void add_segments(const std::vector<std::pair<const DutResistor*, SegmentEnds>>& group,
+                    std::vector<ResistorSegment>& out) const {
+    std::vector<SegmentEnds> ends;
+    for (const auto& [resistor, end] : group) {
+      ends.push_back(end);
+    }
+    const auto sizes = backend_.segments(tb_.dut.name, ends.front().a, NodeHint{{}, {ends.front().b}}, ends);
+    if (!sizes.ok() || sizes.value().size() != group.size()) {
+      return;
+    }
+    for (std::size_t i = 0; i < group.size(); ++i) {
+      const SegmentSize& size = sizes.value()[i];
+      out.push_back(ResistorSegment{name_in(dut_scope(), group[i].first->name, true), size.width_um, size.thickness_um});
+    }
+  }
+
   void warn(std::string text) { out_.diagnostics.push_back(diag::make("SIM-DECK-020", std::move(text))); }
+
+  /// How many further rnodes the naming of a killed net's rnodes checks.
+  static constexpr std::size_t kAlsoOn = 2;
 
   const Testbench& tb_;
   const Structure& s_;
@@ -554,6 +736,7 @@ class MapBuilder {
   std::size_t limit_;
   PreparedDeck& out_;
   std::map<std::tuple<std::string, std::string, bool>, std::string> renamed_;
+  std::map<std::string, SectionNets> sections_;
   std::set<std::string> map_names_;
   std::set<std::string> emitted_globals_;
   std::vector<NetNameEntry> entries_;
@@ -595,10 +778,12 @@ diag::Outcome<PreparedDeck> compose_layout(const Testbench& tb, const DeckContex
     (void)add_mismatch_flag(lines);
   }
   MapBuilder map(tb, *structure, renames, backend, context.limits.max_map_entries, out);
-  if (diag::Status built = map.build(dut.nets, request.mode == ParasiticMode::rc); !built.ok()) {
+  const bool rc = request.mode == ParasiticMode::rc;
+  if (diag::Status built = map.build(dut, rc); !built.ok()) {
     return built.error();
   }
-  out.names = NetNameMap(map.take());
+  std::vector<ResistorSegment> segments = rc ? map.segments(dut.resistors) : std::vector<ResistorSegment>{};
+  out.names = NetNameMap(map.take(), std::move(segments));
   Testbench composed = tb;
   composed.subckt = structure->subckt;
   return compose_dut(composed, DutText{std::move(lines), structure->ports, map.port_nodes()}, std::move(out),

@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "case": "SIM-UI-04",
+  "area": "SIM",
+  "tool": "ngspice",
+  "tool_repo": "https://git.code.sf.net/p/ngspice/ngspice",
+  "tool_version": "47-hefesto2",
+  "tool_commit": "a80f6e3e95d51534905b1f23410a951802666656",
+  "runner": "container",
+  "reference_captured": true,
+  "image": "hefesto-golden:ci",
+  "image_id": "sha256:3b823cd66e1877661e76b42f6b15c1753cd07ba44655f4ccd47d64a476cb7e52",
+  "image_repo_digests": [],
+  "image_manifest": {
+    "schema": 1,
+    "glibc": {
+      "ldd_version": "ldd (Debian GLIBC 2.41-12+deb13u4) 2.41",
+      "gnu_libc_version": "2.41",
+      "getconf": "glibc 2.41"
+    },
+    "magic": {
+      "commit": "fc5daa9e2856b89a0a3056f296ded1fd4474e39e"
+    },
+    "extcheck": {
+      "build": "unavailable",
+      "reason": "tcl-tree: link failed: 152 undefined symbols, e.g. CIFCurStyle CIFGetContactSize CIFReadTechFinal CIFReadTechInit CIFReadTechLine CIFReadTechStyleInit CIFTechFinal CIFTechInit ;tcl-free: link failed: 147 undefined symbols, e.g. CIFCurStyle CIFGetContactSize CIFReadTechFinal CIFReadTechInit CIFReadTechLine CIFReadTechStyleInit CIFTechFinal CIFTechInit "
+    }
+  },
+  "command": [
+    "sh",
+    "/work/input/run.sh"
+  ],
+  "environment": {
+    "TZ": "UTC",
+    "LC_ALL": "C"
+  },
+  "captured_at": "2026-12-02T03:47:28Z",
+  "outputs": {
+    "buf.spice": "71e8fe28221ef784fa0569ee80d66b652e873c60b1cc898d2976efce3c2283f8",
+    "exit.csv": "fb1089b1e651b4454cd6fbbf48032426d7e42aaf6db3ff4f1044fe7373411f8f",
+    "magic.txt": "e634b0c4fee3e0c29b49dc7aab9039ae4ed3509b8dfdd915d757da4d33ad149e",
+    "names.txt": "0e6a31bd9619e1619eb9434d3b818cb3943f1f5c72f4b49efc0ead333178dafe"
+  }
+}

@@ -1,0 +1,10 @@
+tran0: Error on line 10 or its substitute:
+tran0: Error: incomplete or empty netlist
+acdec0: Warning, ngspice assumes default parameter(s) for ac simulation
+dcsrc: Error: incomplete or empty netlist
+noisesrc: Warning: Noise input source v9 not in circuit
+noisesrc: Error: incomplete or empty netlist
+tfsrc: Warning: Transfer function source v9 not in circuit
+tfsrc: Warning: Transfer function source v9 not in circuit
+trannegative: Error on line 10 or its substitute:
+trannegative: Error: incomplete or empty netlist
