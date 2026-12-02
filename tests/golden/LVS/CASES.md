@@ -185,3 +185,15 @@ Written from the specs only by `lvs_cases.py` (`r8_cases()`, provenance `hefesto
 | NG-REP-08 | lvs-reports | two series-merged resistors against one of another value, `-json` (R6-28; NG-REP-06 matched, so its JSON lists no properties) | merged `M` and value in `properties` | JSON file |
 
 Captures (netgen 1.5.327): `golden-capture.yml` run 46793954631 (the 24 cases above NG-REP-08) and run 46797821327 (NG-REP-08); verified on a fresh image build by run 46797836174 (24 of 24 match) and run 46799331551 (NG-REP-08). What they establish is recorded under task 3.8 in `openspec/changes/m9-lvs-simulation/tasks.md` (round 8). Replay after M9 R8: `comp.out` of NG-PROP-13..15, NG-SET-14, -15, -17..19, NG-ALG-08, NG-HIER-14, NG-REP-06 (and its `comp.json`), NG-REP-08, and of NG-PROP-06, -12, -18 replays and is compared; the other new outputs are in `COMP_DEFERRED` with a reason each, NG-HIER-17 (R6-25) and NG-REP-07 `comp.json` (Q-LVS-13) in `COMP_DECIDED`.
+
+## Added in M9 R9 (CORE, LVS implementation team)
+
+Written from the specs only by `lvs_cases.py` (`r9_cases()`, provenance `hefesto`) for the capture proposal P8-4 of `docs/decisions/m9-decision-table.md` (R8-3: the value `netgen-compat` ON compares when a merged network's partner is a series chain or a parallel pair). Each runs `lvs` once.
+
+| ID | capability | input description (tech, layout, commands) | what to capture | requirement(s) covered |
+|---|---|---|---|---|
+| NG-PROP-19 | lvs-property-matching | series chain `1k` + `1k` (circuit 1) against the parallel pair `3k`, `6k` (P8-4, R8-3) | both compared values | Series/parallel network reconciliation |
+| NG-PROP-20 | lvs-property-matching | NG-PROP-19 with the circuits swapped (P8-4, R8-3) | both compared values | Series/parallel network reconciliation |
+| NG-PROP-21 | lvs-property-matching | NG-HIER-08 flat: chain `1k` + `1k` against `1k` in series with `2k` ∥ `1k` (P8-4, R8-3) | both compared values | Series/parallel network reconciliation |
+| NG-PROP-22 | lvs-property-matching | NG-PROP-21 with the parallel pair first (P8-4, R8-3) | both compared values | Series/parallel network reconciliation |
+| NG-PROP-23 | lvs-property-matching | two series chains `1k` + `1k` against `1k` + `3k` (P8-4, R8-3) | both compared values | Series/parallel network reconciliation |

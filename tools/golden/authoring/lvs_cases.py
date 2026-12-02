@@ -1037,9 +1037,40 @@ def r8_cases() -> list[Case]:
     return r8_red_prop_cases() + r8_setup_cases() + r8_alg_read_cases() + r8_hier_rep_cases()
 
 
+def r9_cases() -> list[Case]:
+    """P8-4 (decision table R8-3): a series chain against a parallel pair and the NG-HIER-08 shape variants,
+    written from the specs only (M9 R9, LVS implementation team)."""
+    run = lvs("input/a.spice top", "input/b.spice top")
+    prop = "lvs-property-matching"
+    req = ["Series/parallel network reconciliation"]
+    chain = _r8_top("R1 a m 1k", "R2 m b 1k")
+    return [
+        Case("NG-PROP-19", prop, req,
+             "A series chain 1k + 1k (circuit 1) against a parallel pair 3k, 6k (circuit 2): the values netgen "
+             "compares for each side (decision table R8-3, P8-4).",
+             [run], {"a.spice": chain, "b.spice": _r8_top("R1 a b 3k", "R2 a b 6k")}, lvs_outputs=True),
+        Case("NG-PROP-20", prop, req,
+             "NG-PROP-19 with the circuits swapped: a parallel pair 3k, 6k (circuit 1) against a series chain "
+             "1k + 1k (circuit 2) (R8-3, P8-4).",
+             [run], {"a.spice": _r8_top("R1 a b 3k", "R2 a b 6k"), "b.spice": chain}, lvs_outputs=True),
+        Case("NG-PROP-21", prop, req,
+             "NG-HIER-08 without the hierarchy: the chain 1k + 1k against 1k in series with the parallel pair "
+             "2k, 1k, both flat (R8-3, P8-4).",
+             [run], {"a.spice": chain, "b.spice": _r8_top("R1 a n1 1k", "R2 n1 b 2k", "R3 n1 b 1k")},
+             lvs_outputs=True),
+        Case("NG-PROP-22", prop, req,
+             "NG-PROP-21 with the parallel pair 2k, 1k before the series 1k (R8-3, P8-4).",
+             [run], {"a.spice": chain, "b.spice": _r8_top("R1 a n1 2k", "R2 a n1 1k", "R3 n1 b 1k")},
+             lvs_outputs=True),
+        Case("NG-PROP-23", prop, req,
+             "Two series chains of two records with different values, 1k + 1k against 1k + 3k (R8-3, P8-4).",
+             [run], {"a.spice": chain, "b.spice": _r8_top("R1 a m 1k", "R2 m b 3k")}, lvs_outputs=True),
+    ]
+
+
 def all_cases() -> list[Case]:
     return (set_cases() + pdk_cases() + read_cases() + name_cases() + hier_cases() + pin_cases() + rep_cases() +
-            cmd_cases() + alg_cases() + red_cases() + prop_cases() + r8_cases())
+            cmd_cases() + alg_cases() + red_cases() + prop_cases() + r8_cases() + r9_cases())
 
 
 # --- writing ----------------------------------------------------------------------------------------------
