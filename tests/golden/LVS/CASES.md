@@ -182,3 +182,4 @@ Written from the specs only by `lvs_cases.py` (`r8_cases()`, provenance `hefesto
 | NG-PIN-10 | lvs-hierarchy | forced pin pairing by name, one name without a partner | pin table | Pin matching; Black boxes and flattening prohibitions |
 | NG-REP-06 | lvs-reports | two series-merged resistors against one, `-json` (R6-28) | merged `M` in `comp.json` | JSON file |
 | NG-REP-07 | lvs-reports | NG-REP-04 without `%` in the names | pin table, JSON pins | Device mismatch report; JSON file |
+| NG-REP-08 | lvs-reports | two series-merged resistors against one of another value, `-json` (R6-28; NG-REP-06 matched, so its JSON lists no properties) | merged `M` and value in `properties` | JSON file |

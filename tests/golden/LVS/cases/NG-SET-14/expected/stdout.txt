@@ -1,0 +1,52 @@
+Netgen 1.5.327 compiled on Wed Dec  2 02:35:59 UTC 2026
+Warning: netgen command 'format' use fully-qualified name '::netgen::format'
+Warning: netgen command 'global' use fully-qualified name '::netgen::global'
+Reading netlist file input/a.spice for input/a.spice top
+Reading netlist file input/b.spice for input/b.spice top
+
+Reading setup file input/setup.tcl
+
+Device classes blk and blk2 are equivalent.
+Comparison output logged to file comp.out
+Logging to file "comp.out" enabled
+
+Contents of circuit 1:  Circuit: 'blk'
+Circuit blk contains 1 device instances.
+  Class: nmos                  instances:   1
+Circuit contains 2 nets.
+Contents of circuit 2:  Circuit: 'blk2'
+Circuit blk2 contains 1 device instances.
+  Class: nmos                  instances:   1
+Circuit contains 2 nets.
+
+Circuit 1 contains 1 devices, Circuit 2 contains 1 devices.
+Circuit 1 contains 2 nets,    Circuit 2 contains 2 nets.
+
+
+Contents of circuit 1:  Circuit: 'top'
+Circuit top contains 1 device instances.
+  Class: blk                   instances:   1
+Circuit contains 2 nets.
+Contents of circuit 2:  Circuit: 'top'
+Circuit top contains 1 device instances.
+  Class: blk2                  instances:   1
+Circuit contains 2 nets.
+
+Circuit 1 contains 1 devices, Circuit 2 contains 1 devices.
+Circuit 1 contains 2 nets,    Circuit 2 contains 2 nets.
+
+
+Final result: 
+Circuits match uniquely.
+.
+Logging to file "comp.out" disabled
+LVS Done.
+(1) code 0: 
+p
+q
+Cell blk contains 2 ports.
+(2) code 0: 
+x
+y
+Cell blk2 contains 2 ports.
+(3) code 0: 

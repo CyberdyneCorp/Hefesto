@@ -1018,6 +1018,13 @@ def r8_hier_rep_cases() -> list[Case]:
              [lvs("input/a.spice top", "input/b.spice top", "", "-json")],
              {"a.spice": _r8_top("R1 a m 1k", "R2 m b 1k"), "b.spice": _r8_top("R1 a b 2k")},
              lvs_outputs=True, json=True),
+        Case("NG-REP-08", "lvs-reports", ["JSON file"],
+             "Two series-merged 1k resistors against one 3k resistor with -json: the M and the value of the "
+             "merged device in the properties of comp.json (decision table R6-28; NG-REP-06 matched and lists "
+             "no properties).",
+             [lvs("input/a.spice top", "input/b.spice top", "", "-json")],
+             {"a.spice": _r8_top("R1 a m 1k", "R2 m b 1k"), "b.spice": _r8_top("R1 a b 3k")},
+             lvs_outputs=True, json=True),
         Case("NG-REP-07", "lvs-reports", ["Device mismatch report", "JSON file"],
              "NG-REP-04 without % in the names (a_d, b\"q, n_s): the pin table and the pins of the JSON file.",
              [lvs("input/a.spice top", "input/b.spice top", "", "-json")],
@@ -1169,6 +1176,31 @@ COMP_DEFERRED: dict[str, tuple[tuple[str, ...], str]] = {
     "NG-SET-09": (("comp.out",), "the setup side matches (R6-12); lvs/hier writes netgen's unmatched-pin rows "
                   "of the pin-list equate once, netgen twice, and the parent's pre-match flatten of blk2 "
                   "(Q-LVS-11) differs (decision table R6-7)"),
+    # M9 R8 (LVSCORE) captures, run 46793954631: outputs that do not replay yet.
+    "NG-PROP-16": (("comp.out",), "netgen prints 'cutoff=0%' for a 'property add {AS double}' with no tolerance, "
+                   "Hefesto 1% (lvs/setup property add default tolerance, LVSREAD; as NG-HIER-13)"),
+    "NG-PROP-17": (("comp.out",), "netgen prints 'cutoff=0%' for a 'property add {AS double}' with no tolerance, "
+                   "Hefesto 1% (lvs/setup, LVSREAD; as NG-HIER-13)"),
+    "NG-HIER-18": (("comp.out",), "netgen prints 'cutoff=0%' for a 'property add {v double}' with no tolerance, "
+                   "Hefesto 1% (lvs/setup, LVSREAD; as NG-HIER-13)"),
+    "NG-PROP-18": (("comp.out",), "as NG-PROP-12: netgen writes the pin-connection mismatch without the 'nmos:1 vs. "
+                   "nmos:1:' line and names each pin by its net (x, n1) (lvs/prop, LVSCORE)"),
+    "NG-RED-07": (("comp.out",), "netgen folds the four records of the 2x2 network in parallel (285.714) without "
+                  "first merging the equal series branch; lvs/prop merges it (800); R6-5 ON is not established by "
+                  "this capture (LVSCORE, deferred)"),
+    "NG-SET-16": (("comp.out",), "the {name index} pin-list form of equate classes: netgen compares blk/blk2 as a "
+                  "pair with both pins marked Mismatch, Hefesto flattens them (R6-7, lvs/setup and lvs/hier)"),
+    "NG-READ-14": (("comp.out",), "netgen reads p=x\"1 + 2\" and q=y'1 + 2' as unresolved expressions, Hefesto as "
+                   "the strings x\"1 and y'1+2' (lvs/read quotes, LVSREAD)"),
+    "NG-HIER-15": (("comp.out",), "after a readnet of a third file netgen numbers the compared circuits 1 and 2, "
+                   "Hefesto 0 and 1 (lvs/cmd session files, LVSFLOW)"),
+    "NG-HIER-16": (("comp.out",), "netgen writes no summary and no Netlists line for a pair whose circuit 2 has no "
+                   "devices (lvs/hier per-pair flow, LVSFLOW)"),
+    "NG-PIN-10": (("comp.out",), "forced pin pairing: netgen lists circuit 2's unpaired C twice and names the proxy "
+                  "net dummy_4 (lvs/hier pins, LVSFLOW)"),
+    "NG-REP-07": (("comp.out",), "without % in the names netgen still writes an empty pin table for the top pair "
+                  "and 'Netlists do not match.' as its final result (lvs/hier pins, LVSFLOW; settles NG-REP-04's "
+                  "empty pin table as not caused by %)"),
 }
 # Outputs that differ from netgen by decision: (decisions, outputs, reason).
 COMP_DECIDED: dict[str, tuple[tuple[str, ...], tuple[str, ...], str]] = {
@@ -1182,6 +1214,11 @@ COMP_DECIDED: dict[str, tuple[tuple[str, ...], tuple[str, ...], str]] = {
                    "netgen's zero-valued removal leaves circuit 1's buf with no devices ('Circuit buf contains no "
                    "devices.'), so no summary is logged and the pins pair by name; Hefesto removes only the "
                    "zero-valued R2 in both modes (decision table R6-25 (B), approved 2026-12-01)"),
+    "NG-HIER-17": (("Q-LVS-28",), ("comp.out",),
+                   "as NG-HIER-07 with the ports in the order Y2 Y1: netgen leaves circuit 1's buf with no devices, "
+                   "Hefesto removes only the zero-valued R2 (decision table R6-25 (B), approved 2026-12-01)"),
+    "NG-REP-07": (("Q-LVS-13",), ("comp.json",),
+                  "netgen writes the net b\"q unescaped, so its comp.json is not valid JSON (Q-LVS-13 fix)"),
     "NG-SET-13": (("Q-LVS-16",), ("stdout.txt", "comp.out"),
                   "format 0 is rejected (Q-LVS-16 Resolution: widths at or below zero are not applied, both "
                   "modes); netgen applies 0 0 (R3-10 e, approved 2026-11-28)"),
