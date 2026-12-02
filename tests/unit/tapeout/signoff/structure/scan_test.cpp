@@ -32,6 +32,13 @@ std::string error_code(Bytes bytes) {
   return table.ok() ? std::string{} : table.error().code;
 }
 
+std::string scan_code_with(Bytes bytes, const st::ScanLimits& limits) {
+  st::TableOptions options;
+  options.limits = limits;
+  auto table = table_of(std::move(bytes), options);
+  return table.ok() ? std::string{} : table.error().code;
+}
+
 /// The fields of a structure the three containers must agree on.
 void require_same(const st::StructureTable& a, const st::StructureTable& b) {
   REQUIRE(a.units.present == b.units.present);
@@ -147,6 +154,71 @@ TEST_CASE("a large OASIS shape grid is reported by its extreme and first-step in
   const st::StructureTable table = must_table(bytes);
   REQUIRE(table.structures.front().local_box);
   CHECK(*table.structures.front().local_box == st::Box{0, 0, 9995, 9995});
+}
+
+namespace {
+
+/// A type-10 list of `count` instances: offsets (10 i, 7 i mod 50 - 20).
+oasis::Repetition irregular_list(int count) {
+  oasis::Repetition list;
+  list.type = 10;
+  for (int i = 1; i < count; ++i) {
+    list.offsets.push_back({i * 10, (i * 7) % 50 - 20});
+  }
+  return list;
+}
+
+}  // namespace
+
+TEST_CASE("a large OASIS list repetition is reported by its first and extreme instances",
+          "[cap:tapeout-signoff-checklist][req:Sign-off input safety and limits]") {
+  // Regression: a list repetition was expanded for every element, so a
+  // modal list reused by many elements made elements x instances sink
+  // calls and, for a placement, as many references in the table.
+  oasis::Element e;
+  e.kind = oasis::ElementKind::rectangle;
+  e.layer = 1;
+  e.position = {0, 0};
+  e.size = {5, 5};
+  e.repetition = irregular_list(100);
+  OasisBuilder b(1000.0, false);
+  b.cell("leaf").rect(2, 0, 0, 0, 5, 5);
+  b.cell("top").element(e).placement("leaf", 0, 0, irregular_list(100));
+  const Bytes bytes = b.finish();
+  RecordingSink sink;
+  auto source = source_of(bytes);
+  check(st::scan_input(*source, st::ScanLimits{}, sink));
+  const auto shapes = std::count(sink.events.begin(), sink.events.end(), "boundary 1/0 4");
+  const auto refs = std::count_if(sink.events.begin(), sink.events.end(),
+                                  [](const std::string& event) { return event.starts_with("ref leaf"); });
+  CHECK(shapes >= 1);
+  CHECK(shapes <= 5);
+  CHECK(refs >= 1);
+  CHECK(refs <= 5);
+  const st::StructureTable table = must_table(bytes);
+  const st::StructureInfo& top = table.structures[*table.find("top")];
+  const st::Box expected{0, -20, 995, 34};  // x 0..990 + 5; y -20..29 + 5
+  REQUIRE(top.local_box);
+  CHECK(*top.local_box == expected);
+  CHECK(top.references.size() <= 5);
+  REQUIRE(top.box);
+  CHECK(*top.box == expected);
+}
+
+TEST_CASE("Modal list repetition reused by many elements",
+          "[cap:tapeout-signoff-checklist][req:Sign-off input safety and limits]") {
+  // modal_list_reuse.oas: a 1000-instance list reused by 50 one-element
+  // records; each reuse is charged (Q-TAPEOUT-95). Native: one run covers
+  // both magic-compat modes.
+  st::ScanLimits limits;
+  CHECK(limits.max_list_instances == 1'000'000'000);
+  limits.max_list_instances = 51'000;
+  CHECK(scan_code_with(fixture("modal_list_reuse.oas"), limits).empty());
+  limits.max_list_instances = 50'999;
+  CHECK(scan_code_with(fixture("modal_list_reuse.oas"), limits) == "TAPEOUT-SIGNOFF-105");
+  const st::StructureTable table = must_table(fixture("modal_list_reuse.oas"));
+  REQUIRE(table.structures.front().local_box);
+  CHECK(*table.structures.front().local_box == st::Box{0, 0, 9995, 5});
 }
 
 TEST_CASE("detect_format tells OASIS from GDS by the magic bytes and rewinds",

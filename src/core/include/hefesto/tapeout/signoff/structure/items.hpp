@@ -85,8 +85,11 @@ struct StructureInputs {
 [[nodiscard]] bool glob_match(std::string_view pattern, std::string_view name) noexcept;
 
 /// The seal ring recipe top cells of tapeout-seal-ring "Seal ring
-/// recognition" (Q-TAPEOUT-42).
-inline constexpr std::string_view kSealRingCells[] = {"advSeal_6um_gen", "sealring_complete"};
+/// recognition" (Q-TAPEOUT-42): sky130, IHP and the gf180mcu reference's
+/// top cell. The gf180mcu name is the one m13-tapeout-sealring's recipe
+/// uses ("sealring") until its golden task records the reference script's
+/// name; keep the two in step.
+inline constexpr std::string_view kSealRingCells[] = {"advSeal_6um_gen", "sealring_complete", "sealring"};
 /// GUARD_RING_MK of gf180mcu.
 inline constexpr LayerPair kGf180SealMarker{167, 5};
 

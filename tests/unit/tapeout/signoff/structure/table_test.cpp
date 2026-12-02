@@ -210,6 +210,24 @@ TEST_CASE("the structure cap refuses one structure past it with TAPEOUT-SIGNOFF-
   CHECK(scan_code(past.finish(), limits) == "TAPEOUT-SIGNOFF-101");
 }
 
+TEST_CASE("names only references introduce count against the structure cap",
+          "[cap:tapeout-signoff-checklist][req:Sign-off input safety and limits]") {
+  // Regression: each new SNAME added a table entry past the structure cap
+  // (10M SREFs to 10M undefined names made 10M entries). Native: one run
+  // covers both magic-compat modes.
+  st::ScanLimits limits;
+  limits.max_structures = 3;
+  GdsBuilder at;
+  at.begin("a").sref("b", 0, 0).sref("c", 0, 0).end();
+  CHECK(scan_code(at.finish(), limits).empty());
+  GdsBuilder past;
+  past.begin("a").sref("b", 0, 0).end().begin("b").end().begin("c").sref("d", 0, 0).end();
+  CHECK(scan_code(past.finish(), limits) == "TAPEOUT-SIGNOFF-101");
+  OasisBuilder oasis_past(1000.0, false);
+  oasis_past.cell("a").placement("b", 0, 0).placement("c", 0, 0).placement("d", 0, 0);
+  CHECK(scan_code(oasis_past.finish(), limits) == "TAPEOUT-SIGNOFF-101");
+}
+
 TEST_CASE("the name cap refuses a name of 65 536 bytes with TAPEOUT-SIGNOFF-102",
           "[cap:tapeout-signoff-checklist][req:Sign-off input safety and limits]") {
   SECTION("OASIS cell names at the default cap and one past it") {

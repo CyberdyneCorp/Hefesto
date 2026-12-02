@@ -7,7 +7,7 @@
 //
 // Seal ring recognition (tapeout-seal-ring "Seal ring recognition",
 // Q-TAPEOUT-42): an instance in the top cell of a recipe top cell
-// (advSeal_6um_gen, sealring_complete), of a cell in the profile's seal
+// (advSeal_6um_gen, sealring_complete, gf180mcu's sealring), of a cell in the profile's seal
 // ring list or matching its seal_ring_cell pattern; or shapes on the
 // marker layer (the profile's, else GUARD_RING_MK 167/5 on gf180mcu)
 // anywhere in the top hierarchy. Fill presence: an instance in the top
@@ -73,7 +73,7 @@ std::string offender_text(const StructureTable& table, const Offender& o) {
 }
 
 ItemResult offender_item(std::string_view id, const StructureTable& table, const OffenderList& list) {
-  ItemBuilder item(id);
+  ItemBuilder item(id, table.max_listed);
   for (const Offender& o : list.listed) {
     const std::string& cell = table.structures[o.structure].name;
     item.error(code_of(o.kind), offender_text(table, o), MessageLocation{cell, model_point(o.at)});
@@ -83,7 +83,7 @@ ItemResult offender_item(std::string_view id, const StructureTable& table, const
   if (list.capped()) {
     const std::uint64_t unlisted = list.total - list.listed.size();
     item.unlisted(unlisted);
-    item.note("TAPEOUT-SIGNOFF-103", messages::more_offenders(unlisted, list.listed.size()));
+    item.summary(kUnlistedCode, messages::more_offenders(unlisted, list.listed.size()));
   }
   return std::move(item).done();
 }
@@ -136,11 +136,7 @@ ItemResult check_zero_area(const StructureTable& table, const ChecklistProfile& 
 
 ItemResult check_off_grid(const StructureTable& table, const ChecklistProfile& profile) {
   if (table.grid_nm <= 0.0) {
-    ItemResult r;
-    r.id = "off-grid";
-    r.messages.push_back(Message{"", "not run: no manufacturing grid for PDK family " + profile.pdk.family,
-                                 std::nullopt});
-    return r;  // not_run
+    return not_run("off-grid", kNoGridCode, "not run: no manufacturing grid for PDK family " + profile.pdk.family);
   }
   return offender_item("off-grid", table, table.off_grid);
 }

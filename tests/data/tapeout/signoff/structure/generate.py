@@ -18,6 +18,9 @@ independent encoder. Run from anywhere; the files land next to this script and a
 - ``sealring_marker.gds``: wafer.space-like top ``chip`` placing ``guard`` with a shape on
   167/5 ("Seal ring by marker layer").
 - ``slash.gds``: top ``top`` placing ``top/inv`` ("Slash in subcell name").
+- ``modal_list_reuse.oas``: one rectangle with a 1000-instance list repetition reused by 50
+  three-byte rectangles through the modal repetition (Q-TAPEOUT-95, TAPEOUT-SIGNOFF-105; also
+  the fuzz seeds ``hostile-modal-list-reuse-m00``/``-m04`` of ``fuzz_signoff_oasis_scan``).
 """
 from __future__ import annotations
 
@@ -60,6 +63,16 @@ def layout_oas() -> bytes:
     ])
 
 
+def modal_list_reuse_oas(instances: int = 1000, reuses: int = 50) -> bytes:
+    """Top ``top``: one 5 x 5 RECTANGLE on 1/0 with a type-4 list repetition of ``instances``
+    x offsets 10 apart, then ``reuses`` three-byte RECTANGLEs that reuse every modal field,
+    the repetition included (type 0): the decoder hands over the whole list again each time."""
+    rep = o.repetition(4, instances - 2, *([10] * (instances - 1)))
+    records = [o.cell("top"), o.rectangle(layer=1, datatype=0, width=5, height=5, x=0, y=0, rep=rep)]
+    records += [o.rectangle(rep=o.repetition(0))] * reuses
+    return o.oasis_file(records)
+
+
 def simple(top: str, children: dict[str, list[bytes]], top_elements: list[bytes]) -> bytes:
     structures = [g.structure(name, elements) for name, elements in children.items()]
     return g.library("lib", structures + [g.structure(top, top_elements)])
@@ -80,6 +93,7 @@ def main() -> None:
         "sealring_marker.gds": simple("chip", {"guard": [g.rect(167, 5, 0, 0, 26000, 26000)]},
                                       [g.sref("guard", (0, 0)), g.rect(0, 0, 0, 0, 26000, 26000)]),
         "slash.gds": simple("top", {"top/inv": [g.rect(68, 20, 0, 0, 10, 10)]}, [g.sref("top/inv", (0, 0))]),
+        "modal_list_reuse.oas": modal_list_reuse_oas(),
     }
     files["layout.gds.gz"] = gzip.compress(files["layout.gds"], mtime=0)
     for name, data in files.items():

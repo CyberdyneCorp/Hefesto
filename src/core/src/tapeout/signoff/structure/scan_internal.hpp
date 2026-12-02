@@ -25,10 +25,18 @@ inline constexpr std::string_view kMalformedCode = "TAPEOUT-SIGNOFF-100";
 inline constexpr std::string_view kStructureCapCode = "TAPEOUT-SIGNOFF-101";
 inline constexpr std::string_view kNameCapCode = "TAPEOUT-SIGNOFF-102";
 inline constexpr std::string_view kOasisCode = "TAPEOUT-SIGNOFF-104";
+inline constexpr std::string_view kListInstancesCode = "TAPEOUT-SIGNOFF-105";
 
 [[nodiscard]] inline diag::Diagnostic malformed(std::uint64_t offset, std::string_view what) {
   return diag::make(kMalformedCode, "The GDS stream is malformed at byte position " + std::to_string(offset) + ": " +
                                         std::string(what) + ".");
+}
+
+/// TAPEOUT-SIGNOFF-101: more than `max` structures, defined or only
+/// referenced.
+[[nodiscard]] inline diag::Diagnostic structure_cap(std::size_t max) {
+  return diag::make(kStructureCapCode, "The input has more than " + std::to_string(max) +
+                                           " structures (defined or referenced), the structural pass limit.");
 }
 
 /// Counts structures and checks name lengths against ScanLimits.
@@ -40,8 +48,7 @@ class NameLimiter {
   /// cap, TAPEOUT-SIGNOFF-102 past the name cap.
   [[nodiscard]] diag::Status structure(std::string_view name) {
     if (++structures_ > limits_.max_structures) {
-      return diag::make(kStructureCapCode, "The input has more than " + std::to_string(limits_.max_structures) +
-                                               " structures, the structural pass limit.");
+      return structure_cap(limits_.max_structures);
     }
     return reference(name);
   }

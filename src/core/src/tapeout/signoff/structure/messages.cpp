@@ -37,10 +37,13 @@ std::string layer_text(std::uint64_t layer, std::uint64_t type) {
   return std::to_string(layer) + "/" + std::to_string(type);
 }
 
-std::string several_top_cells(std::span<const std::string> names) {
-  std::string text = "Found " + std::to_string(names.size()) + " top-level structures:";
+std::string several_top_cells(std::span<const std::string> names, std::size_t total) {
+  std::string text = "Found " + std::to_string(total) + " top-level structures:";
   for (const std::string& n : names) {
     text += " " + n;
+  }
+  if (total > names.size()) {
+    text += " and " + std::to_string(total - names.size()) + " more";
   }
   return text;
 }

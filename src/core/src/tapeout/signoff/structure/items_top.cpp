@@ -64,15 +64,15 @@ void check_die_box(ItemBuilder& item, const StructureTable& table, const Box& bo
 }  // namespace
 
 ItemResult check_top_cell(const StructureTable& table, const ChecklistProfile& /*profile*/) {
-  ItemBuilder item("top-cell");
+  ItemBuilder item("top-cell", table.max_listed);
   if (table.tops.empty()) {
     item.error("TAPEOUT-SIGNOFF-110", std::string(messages::kNoTopCell));
   } else if (table.tops.size() > 1) {
     std::vector<std::string> names;
-    for (const std::uint32_t i : table.tops) {
-      names.push_back(table.structures[i].name);
+    for (std::size_t k = 0; k < table.tops.size() && k < table.max_listed; ++k) {
+      names.push_back(table.structures[table.tops[k]].name);
     }
-    item.error("TAPEOUT-SIGNOFF-110", messages::several_top_cells(names));
+    item.error("TAPEOUT-SIGNOFF-110", messages::several_top_cells(names, table.tops.size()));
   }
   for (const StructureInfo& s : table.structures) {
     if (s.definitions == 0) {
@@ -93,10 +93,7 @@ ItemResult check_top_name(const StructureTable& table, const ChecklistProfile& p
   }
   const auto top = single_top(table);
   if (!top) {
-    ItemResult r;
-    r.id = "top-name";
-    r.messages.push_back(Message{"", "not run: top-cell failed", std::nullopt});
-    return r;  // not_run
+    return not_run("top-name", kTopNotRunCode, "not run: top-cell failed");
   }
   const std::string& name = table.structures[*top].name;
   ItemBuilder item("top-name");

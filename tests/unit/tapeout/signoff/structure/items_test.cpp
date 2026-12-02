@@ -429,3 +429,110 @@ TEST_CASE("the spec's message texts word for word",
   CHECK(msg::kBoundaryNotCovering == "Boundary layer doesn't cover project area");
   CHECK(msg::missing_prefix("adder", "tt_um_bob_x_").starts_with("adder does not start with tt_um_bob_x_"));
 }
+
+namespace {
+
+st::StructureTable capped_table(Bytes bytes, std::size_t max_listed) {
+  st::TableOptions options;
+  options.limits.max_offenders = max_listed;
+  return must_table(std::move(bytes), options);
+}
+
+}  // namespace
+
+TEST_CASE("item messages past the offender cap are counted, not listed",
+          "[cap:tapeout-signoff-checklist][req:Sign-off input safety and limits]") {
+  // Regression: notes on undefined structures and cycles, cell-name errors
+  // and prefix warnings had no cap, so results.json could pass its own
+  // 256 MiB read cap. The structural pass is native: one run covers both
+  // magic-compat modes.
+  SECTION("undefined structures on the top-cell item") {
+    GdsBuilder b;
+    b.begin("chip");
+    for (int i = 0; i < 6; ++i) {
+      b.sref("missing" + std::to_string(i), 0, 0);
+    }
+    b.end();
+    const so::ItemResult r = st::check_top_cell(capped_table(b.finish(), 4), profile());
+    CHECK(r.result == so::Result::pass);
+    REQUIRE(r.messages.size() == 5);
+    CHECK(r.messages[3].code == "TAPEOUT-SIGNOFF-107");
+    CHECK(r.messages[4].code == "TAPEOUT-SIGNOFF-103");
+    CHECK(r.messages[4].text == "2 more messages not listed (4 listed)");
+  }
+  SECTION("cell-name errors and warnings keep the item's result") {
+    so::ChecklistProfile p = profile();
+    p.cell_names = so::CellNameRules{32, std::string{"top"}};
+    GdsBuilder b;
+    for (int i = 0; i < 6; ++i) {
+      b.begin("bad/" + std::to_string(i)).end();
+    }
+    b.begin("chip");
+    for (int i = 0; i < 6; ++i) {
+      b.sref("bad/" + std::to_string(i), 0, 0);
+    }
+    b.end();
+    const so::ItemResult r = st::check_cell_names(capped_table(b.finish(), 4), p, {});
+    CHECK(r.result == so::Result::fail);
+    REQUIRE(r.messages.size() == 5);
+    CHECK(r.messages.back().text == "8 more messages not listed (4 listed)");  // 6 errors + 6 prefix warnings
+  }
+  SECTION("several top cells are named up to the cap") {
+    GdsBuilder b;
+    for (int i = 0; i < 6; ++i) {
+      b.begin("t" + std::to_string(i)).end();
+    }
+    const so::ItemResult r = st::check_top_cell(capped_table(b.finish(), 4), profile());
+    CHECK(r.result == so::Result::fail);
+    CHECK(texts(r) == std::vector<std::string>{"Found 6 top-level structures: t0 t1 t2 t3 and 2 more"});
+  }
+  SECTION("an offender list keeps its own count note") {
+    GdsBuilder b;
+    b.begin("c");
+    for (int i = 0; i < 6; ++i) {
+      b.boundary(68, 20, {{i * 10, 0}, {i * 10, 0}, {i * 10, 5}, {i * 10, 0}});
+    }
+    b.end();
+    const so::ItemResult r = st::check_zero_area(capped_table(b.finish(), 4), profile());
+    REQUIRE(r.messages.size() == 5);
+    CHECK(r.messages.back().text == "2 more offenders not listed (4 listed)");
+    CHECK(r.unlisted_markers == 2);
+  }
+}
+
+TEST_CASE("not-run and not-applicable structural items carry a diagnostic code",
+          "[cap:tapeout-signoff-checklist][req:Sign-off reports]") {
+  // Regression: these reasons had an empty code, printed as "- `` reason"
+  // in results.md and ": reason" in results.xml.
+  GdsBuilder two;
+  two.begin("a").end().begin("b").end();
+  const st::StructureTable tops = must_table(two.finish());
+  const so::ItemResult name = st::check_top_name(tops, tiny_tapeout("a"), stem("a"));
+  CHECK(name.result == so::Result::not_run);
+  REQUIRE(name.messages.size() == 1);
+  CHECK(name.messages[0].code == "TAPEOUT-SIGNOFF-109");
+  CHECK(name.messages[0].text == "not run: top-cell failed");
+  const so::ChecklistProfile other = profile("unknown-family");
+  const so::ItemResult grid = st::check_off_grid(table_for(fixture("counter.gds"), other), other);
+  CHECK(grid.result == so::Result::not_run);
+  REQUIRE(grid.messages.size() == 1);
+  CHECK(grid.messages[0].code == "TAPEOUT-SIGNOFF-133");
+  const so::ItemResult none = st::check_top_name(tops, profile(), stem("a"));
+  CHECK(none.result == so::Result::not_applicable);
+  REQUIRE(none.messages.size() == 1);
+  CHECK(none.messages[0].code == "TAPEOUT-SIGNOFF-108");
+}
+
+TEST_CASE("the gf180mcu reference's seal ring top cell is recognised on any PDK",
+          "[cap:tapeout-signoff-checklist][req:Results from other capabilities]") {
+  // tapeout-seal-ring "Seal ring recognition" names the gf180mcu
+  // reference's top cell next to advSeal_6um_gen and sealring_complete.
+  so::ChecklistProfile p = profile();
+  p.requirements.seal_ring = true;
+  GdsBuilder b;
+  b.begin("sealring").rect(1, 0, 0, 0, 1, 1).end();
+  b.begin("chip").sref("sealring", 0, 0).end();
+  const so::ItemResult r = st::check_seal_ring_presence(must_table(b.finish()), p);
+  CHECK(r.result == so::Result::pass);
+  CHECK(texts(r) == std::vector<std::string>{"Seal ring found: an instance of sealring"});
+}

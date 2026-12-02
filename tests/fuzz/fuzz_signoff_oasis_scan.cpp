@@ -8,15 +8,19 @@
 // out as fuzz_oasis_reader's bit 0 so that its corpus seeds this target:
 //   bit 0  gzip: rest that starts with the gzip magic is inflated as given;
 //          any other rest is compressed here first
-//   bit 2  tiny caps (8 structures, 16-byte names, 4 listed offenders)
+//   bit 2  tiny caps (8 structures, 16-byte names, 4 listed offenders,
+//          64 list-repetition instances)
 //   bit 3  the off-grid check on a 7 nm grid instead of 5 nm
 // The rest is the OASIS file. The target runs scan_oasis directly (both
 // passes: name tables, then cells) into the structure table, then reads
 // the top-cell boxes and reachable sets.
 //
 // Resource caps: the decoder's (CBLOCK inflation cap; repetitions never
-// expanded into a list by the decoder); the scanner's shape repetition
-// bound kMaxExpandedRepetition; the structural pass caps of ScanLimits.
+// expanded into a list by the decoder); the scanner's repetition bound
+// kMaxExpandedRepetition (larger grids and lists are summarised); the
+// structural pass caps of ScanLimits, including the list-instance budget
+// that bounds a modal list reused by one-byte elements (seeds
+// hostile-modal-list-reuse-*).
 //
 // Owner: STRUCT (design D3).
 
@@ -77,7 +81,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
   const auto [mode, rest] = hefesto::fuzz::split_mode(hefesto::fuzz::as_text(data, size));
   st::TableOptions options;
   if ((mode & kTinyCaps) != 0) {
-    options.limits = st::ScanLimits{8, 16, 4};
+    options.limits = st::ScanLimits{8, 16, 4, 64};
   }
   options.grid_nm = (mode & kOddGrid) != 0 ? 7.0 : 5.0;
   auto source = open(mode, rest);

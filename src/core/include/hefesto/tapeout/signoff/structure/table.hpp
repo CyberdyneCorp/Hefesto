@@ -147,6 +147,9 @@ struct StructureTable {
   OffenderList off_grid;
   std::vector<TrackedRectangle> rectangles;  // on TableOptions::rectangle_layers
   double grid_nm = 0.0;  // the grid the off-grid list was computed for
+  /// The most messages an item lists (ScanLimits::max_offenders); the rest
+  /// are counted in one TAPEOUT-SIGNOFF-103 note.
+  std::size_t max_listed = 100'000;
 
   /// The index of the structure named `name` (exact bytes).
   [[nodiscard]] std::optional<std::uint32_t> find(std::string_view name) const;
@@ -177,7 +180,9 @@ class TableBuilder final : public ElementSink {
   [[nodiscard]] StructureTable finish();
 
  private:
-  std::uint32_t intern(std::string_view name);
+  /// The index of `name`, added when new; TAPEOUT-SIGNOFF-101 when a new
+  /// name would pass ScanLimits::max_structures.
+  [[nodiscard]] diag::Outcome<std::uint32_t> intern(std::string_view name);
   void shape(LayerPair layer, std::span<const Point> points, OffenderKind zero_kind);
   void grid_check(LayerPair layer, std::span<const Point> points);
   void track_rectangle(LayerPair layer, std::span<const Point> ring);

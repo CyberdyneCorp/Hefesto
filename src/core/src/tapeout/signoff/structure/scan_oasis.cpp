@@ -43,42 +43,99 @@ bool is_grid(const oasis::Repetition& r) {
   return r.type == 1 || r.type == 2 || r.type == 3 || r.type == 8 || r.type == 9;
 }
 
-/// The offsets at which a shape is reported (scan.hpp): every instance of a
-/// list repetition or a small grid, else the extreme instances and the first
-/// step along each axis.
-std::vector<Point> shape_offsets(const std::optional<oasis::Repetition>& repetition) {
-  if (!repetition) {
-    return {Point{}};
+void add_unique(std::vector<Point>& out, Point p) {
+  if (std::find(out.begin(), out.end(), p) == out.end()) {
+    out.push_back(p);
   }
-  const oasis::Repetition& r = *repetition;
-  const std::uint64_t count = oasis::instance_count(r);
-  std::vector<Point> out;
-  if (!is_grid(r) || count <= kMaxExpandedRepetition) {
-    for (std::uint64_t i = 0; i < count; ++i) {
-      out.push_back(point_of(oasis::offset_at(r, i)));
-    }
-    return out;
-  }
+}
+
+/// A large grid: the extreme instances and the first step along each axis.
+std::vector<Point> grid_summary(const oasis::Repetition& r) {
   const std::array<std::array<std::uint64_t, 2>, 6> picks{{{0, 0},
                                                              {1, 0},
                                                              {r.columns - 1, 0},
                                                              {0, 1},
                                                              {0, r.rows - 1},
                                                              {r.columns - 1, r.rows - 1}}};
+  std::vector<Point> out;
   for (const auto& [i, j] : picks) {
     const Point c{sat_mul(i, r.column_step.x), sat_mul(i, r.column_step.y)};
     const Point w{sat_mul(j, r.row_step.x), sat_mul(j, r.row_step.y)};
-    const Point p = sat_add(c, w);
-    if (i < r.columns && j < r.rows && std::find(out.begin(), out.end(), p) == out.end()) {
-      out.push_back(p);
+    if (i < r.columns && j < r.rows) {
+      add_unique(out, sat_add(c, w));
     }
   }
   return out;
 }
 
+/// A large list: the first instance and those at the extreme x and y
+/// offsets, which give the exact bounding box of every instance.
+std::vector<Point> list_summary(const oasis::Repetition& r, std::uint64_t count) {
+  const Point first = point_of(oasis::offset_at(r, 0));
+  std::array<Point, 4> extreme{first, first, first, first};  // min x, max x, min y, max y
+  for (std::uint64_t i = 1; i < count; ++i) {
+    const Point p = point_of(oasis::offset_at(r, i));
+    extreme[0] = p.x < extreme[0].x ? p : extreme[0];
+    extreme[1] = p.x > extreme[1].x ? p : extreme[1];
+    extreme[2] = p.y < extreme[2].y ? p : extreme[2];
+    extreme[3] = p.y > extreme[3].y ? p : extreme[3];
+  }
+  std::vector<Point> out{first};
+  for (const Point& p : extreme) {
+    add_unique(out, p);
+  }
+  return out;
+}
+
+/// The offsets at which an element is reported (scan.hpp): every instance
+/// of a repetition of at most kMaxExpandedRepetition instances, else the
+/// grid or list summary.
+std::vector<Point> instance_offsets(const std::optional<oasis::Repetition>& repetition) {
+  if (!repetition) {
+    return {Point{}};
+  }
+  const oasis::Repetition& r = *repetition;
+  const std::uint64_t count = oasis::instance_count(r);
+  if (count > kMaxExpandedRepetition) {
+    return is_grid(r) ? grid_summary(r) : list_summary(r, count);
+  }
+  std::vector<Point> out;
+  for (std::uint64_t i = 0; i < count; ++i) {
+    out.push_back(point_of(oasis::offset_at(r, i)));
+  }
+  return out;
+}
+
+/// The list-repetition instances one pass has decoded (Q-TAPEOUT-95): the
+/// decoder hands over the whole modal list again for every element that
+/// reuses it, so each use is charged.
+class ListBudget {
+ public:
+  explicit ListBudget(std::uint64_t max) : max_(max) {}
+
+  [[nodiscard]] diag::Status charge(const oasis::Record& r) {
+    if (!r.element || !r.element->repetition || is_grid(*r.element->repetition)) {
+      return diag::Done{};
+    }
+    const std::uint64_t count = oasis::instance_count(*r.element->repetition);
+    if (count > max_ - used_) {
+      return diag::make(kListInstancesCode, "The OASIS input repeats elements over more than " +
+                                                std::to_string(max_) +
+                                                " list-repetition instances, the structural pass limit.");
+    }
+    used_ += count;
+    return diag::Done{};
+  }
+
+ private:
+  std::uint64_t max_;
+  std::uint64_t used_ = 0;
+};
+
 /// Pass 1: the name tables, or the decoding error.
-diag::Outcome<oasis::NameTables> read_names(gds::ByteSource& source) {
+diag::Outcome<oasis::NameTables> read_names(gds::ByteSource& source, const ScanLimits& limits) {
   oasis::Decoder decoder(source);
+  ListBudget budget(limits.max_list_instances);
   for (;;) {
     auto record = decoder.next();
     if (!record.ok()) {
@@ -86,6 +143,10 @@ diag::Outcome<oasis::NameTables> read_names(gds::ByteSource& source) {
     }
     if (!record.value()) {
       return decoder.names();
+    }
+    auto charged = budget.charge(*record.value());
+    if (!charged.ok()) {
+      return charged.error();
     }
   }
 }
@@ -105,7 +166,10 @@ class OasisScanner {
       if (!record.value()) {
         return close_cell();
       }
-      auto status = on_record(*record.value());
+      auto status = budget_.charge(*record.value());
+      if (status.ok()) {
+        status = on_record(*record.value());
+      }
       if (!status.ok()) {
         return status;
       }
@@ -191,7 +255,7 @@ class OasisScanner {
 
   template <typename Report>
   diag::Status each_offset(const oasis::Element& e, Report report) {
-    for (const Point& at : shape_offsets(e.repetition)) {
+    for (const Point& at : instance_offsets(e.repetition)) {
       auto status = report(at);
       if (!status.ok()) {
         return status;
@@ -259,23 +323,21 @@ class OasisScanner {
     return sink_.reference(name, t, Lattice{r.columns, r.rows, point_of(r.column_step), point_of(r.row_step)});
   }
 
+  /// One plain reference per reported instance (at most five for a large
+  /// list), never one per list instance.
   diag::Status list_placement(const oasis::Element& e, const std::string& name, Transform t) {
     const Point origin = t.origin;
-    const std::uint64_t count = e.repetition ? oasis::instance_count(*e.repetition) : 1;
-    for (std::uint64_t i = 0; i < count; ++i) {
-      t.origin = e.repetition ? sat_add(origin, point_of(oasis::offset_at(*e.repetition, i))) : origin;
-      auto status = sink_.reference(name, t, Lattice{});
-      if (!status.ok()) {
-        return status;
-      }
-    }
-    return diag::Done{};
+    return each_offset(e, [&](Point at) {
+      t.origin = sat_add(origin, at);
+      return sink_.reference(name, t, Lattice{});
+    });
   }
 
   const oasis::NameTables& names_;
   const ScanLimits& limits_;
   ElementSink& sink_;
   NameLimiter limiter_{limits_};
+  ListBudget budget_{limits_.max_list_instances};
   std::vector<Point> points_;
   bool in_cell_ = false;
 };
@@ -305,7 +367,7 @@ diag::Outcome<InputFormat> detect_format(gds::ByteSource& source) {
 
 diag::Status scan_oasis(gds::ByteSource& source, const ScanLimits& limits, ElementSink& sink) {
   const std::uint64_t start = source.position();
-  auto names = read_names(source);
+  auto names = read_names(source, limits);
   if (!names.ok()) {
     return names.error();
   }

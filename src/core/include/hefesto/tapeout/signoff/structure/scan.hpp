@@ -18,13 +18,22 @@
 //   kMaxExpandedRepetition instances is reported once per instance; a larger
 //   grid repetition is reported by its extreme instances and the first step
 //   along each axis, which keeps the bounding box and the grid check exact
-//   without expanding it. A placement repetition is a Lattice (grid types)
-//   or one reference per displacement (list types).
+//   without expanding it. A larger list repetition is reported by its first
+//   instance and the instances at its extreme x and y offsets (at most
+//   five), which keeps the bounding box exact; the grid check sees those
+//   instances only (Q-TAPEOUT-95). A placement repetition is a Lattice
+//   (grid types) or, for list types, one reference per reported instance,
+//   so the table never holds one reference per list instance.
+//   Both passes charge every list instance the decoder hands over (a modal
+//   repetition reused by a one-byte element included) against
+//   ScanLimits::max_list_instances (TAPEOUT-SIGNOFF-105, Q-TAPEOUT-95).
 // - scan_input picks the format by the first bytes (the OASIS magic, else
 //   GDS) and rewinds the source.
 //
 // Both enforce the structure-count and name-length caps of ScanLimits
-// (TAPEOUT-SIGNOFF-101, -102) before calling the sink.
+// (TAPEOUT-SIGNOFF-101, -102) before calling the sink; the table builder
+// also counts the names only references introduce against the structure
+// cap (Q-TAPEOUT-95).
 //
 // Owner: STRUCT (design D3).
 
@@ -47,6 +56,8 @@ struct ScanLimits {
   std::size_t max_structures = 1'000'000;  // TAPEOUT-SIGNOFF-101
   std::size_t max_name_bytes = 65'535;     // TAPEOUT-SIGNOFF-102
   std::size_t max_offenders = 100'000;     // listed per item; the rest counted (TAPEOUT-SIGNOFF-103)
+  /// OASIS list-repetition instances decoded per pass (TAPEOUT-SIGNOFF-105).
+  std::uint64_t max_list_instances = 1'000'000'000;
 };
 
 /// The largest OASIS shape repetition reported instance by instance.

@@ -216,6 +216,7 @@ std::size_t StructureTable::footprint() const {
 
 TableBuilder::TableBuilder(TableOptions options) : options_(options) {
   table_.grid_nm = options_.grid_nm;
+  table_.max_listed = options_.limits.max_offenders;
 }
 
 diag::Status TableBuilder::units(double user, double db) {
@@ -234,13 +235,21 @@ diag::Status TableBuilder::units(double user, double db) {
   return diag::Done{};
 }
 
-std::uint32_t TableBuilder::intern(std::string_view name) {
-  auto [it, inserted] = table_.index.try_emplace(std::string(name), static_cast<std::uint32_t>(table_.structures.size()));
-  if (inserted) {
-    table_.structures.push_back(StructureInfo{});
-    table_.structures.back().name = std::string(name);
+diag::Outcome<std::uint32_t> TableBuilder::intern(std::string_view name) {
+  std::string key(name);
+  if (const auto found = table_.index.find(key); found != table_.index.end()) {
+    return found->second;
   }
-  return it->second;
+  // A name only a reference introduces is a table entry too, so it counts
+  // against the structure cap (Q-TAPEOUT-95).
+  if (table_.structures.size() >= options_.limits.max_structures) {
+    return structure_cap(options_.limits.max_structures);
+  }
+  const auto index = static_cast<std::uint32_t>(table_.structures.size());
+  table_.structures.push_back(StructureInfo{});
+  table_.structures.back().name = key;
+  table_.index.emplace(std::move(key), index);
+  return index;
 }
 
 StructureInfo& TableBuilder::current() {
@@ -248,7 +257,11 @@ StructureInfo& TableBuilder::current() {
 }
 
 diag::Status TableBuilder::begin_structure(std::string_view name) {
-  current_ = intern(name);
+  auto index = intern(name);
+  if (!index.ok()) {
+    return index.error();
+  }
+  current_ = index.value();
   ++current().definitions;
   return diag::Done{};
 }
@@ -263,7 +276,11 @@ diag::Status TableBuilder::reference(std::string_view name, const Transform& tra
     return diag::Done{};
   }
   const std::uint32_t parent = *current_;
-  const std::uint32_t child = intern(name);
+  auto interned = intern(name);
+  if (!interned.ok()) {
+    return interned.error();
+  }
+  const std::uint32_t child = interned.value();
   StructureInfo& s = table_.structures[parent];
   s.references.push_back(Reference{child, transform, lattice});
   if (child != parent) {

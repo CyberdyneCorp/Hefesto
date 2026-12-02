@@ -95,7 +95,7 @@ void prefix_rule(ItemBuilder& item, const StructureTable& table, const Checklist
 
 ItemResult check_cell_names(const StructureTable& table, const ChecklistProfile& profile,
                             const StructureInputs& inputs) {
-  ItemBuilder item("cell-names");
+  ItemBuilder item("cell-names", table.max_listed);
   for (const StructureInfo& s : table.structures) {
     if (s.definitions > 0) {
       legality(item, s, profile);

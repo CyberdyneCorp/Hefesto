@@ -13,6 +13,7 @@
 
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <span>
 #include <string>
@@ -22,7 +23,9 @@ namespace hefesto::tapeout::signoff::structure::messages {
 
 // top-cell (TAPEOUT-SIGNOFF-110)
 inline constexpr std::string_view kNoTopCell = "No top-level structure found";
-[[nodiscard]] std::string several_top_cells(std::span<const std::string> names);
+/// "Found <total> top-level structures: <names>", with " and <n> more" when
+/// `names` lists fewer than `total` (the item's message cap).
+[[nodiscard]] std::string several_top_cells(std::span<const std::string> names, std::size_t total);
 [[nodiscard]] std::string undefined_structure(std::string_view name);  // TAPEOUT-SIGNOFF-107
 
 // top-name (TAPEOUT-SIGNOFF-111 against the literal or pattern, -112
