@@ -222,6 +222,26 @@ TEST_CASE("Highlight unmatched net", "[cap:lvs-command][req:Cross-probing]") {
   CHECK(none.error().text == "no layout counterpart");
 }
 
+TEST_CASE("A probed name deeper than the level limit is not resolved", "[cap:lvs-command][req:Cross-probing]") {
+  const auto result = lvs_hier_test::run(kInv, kInv);
+  // Every level names a call of the section `x` into itself.
+  const auto layout = netlist::NameMap::make({layout_net("n", "x", {1, 1})},
+                                             {call("Xx", "", {"x"}), call("Xx", "x", {"x"})});
+  std::string deep;
+  for (std::size_t i = 0; i < lvs::kMaxProbeLevels + 10; ++i) {
+    deep += "x:x/";
+  }
+  lvs::ProbeRequest request;
+  request.name = deep + "n";
+  const auto places = lvs::probe(result, lvs::ProbeMaps{&layout, nullptr}, request);
+  REQUIRE_FALSE(places.ok());
+  CHECK(places.error().code == lvs::cmd_codes::kNoCounterpart);
+  request.name = "x:x/x:x/n";  // within the limit
+  const auto shallow = lvs::probe(result, lvs::ProbeMaps{&layout, nullptr}, request);
+  REQUIRE(shallow.ok());
+  CHECK(shallow.value().layout[0].use_path == std::vector<std::string>{"x", "x"});
+}
+
 TEST_CASE("Probing a merged device highlights all of its original devices", "[cap:lvs-command][req:Cross-probing]") {
   const std::string one = ".subckt inv A Y VDD VSS\nM1 Y A VDD VDD pfet\nM3 Y A VDD VDD pfet\n"
                           "M2 Y A VSS VSS nfet\n.ends\n";
