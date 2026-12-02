@@ -6,6 +6,12 @@
       "magic": 36900527493,
       "run": "46810518783",
       "commit": "01652ade"
+    },
+    "postscript": {
+      "instructions": 30777675,
+      "magic": 34385298,
+      "run": "46882904230",
+      "commit": "a626e9cc"
     }
   }
 }
