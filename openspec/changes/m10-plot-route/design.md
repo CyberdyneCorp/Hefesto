@@ -455,8 +455,8 @@ The scaffold (tasks.md 3.1, branch `m10-plot-route-round0-scaffold` from main at
 
 | Path | Contents | Owner (fills in) |
 |---|---|---|
-| `plot/{sources.cmake,codes.cpp,not_implemented.cpp}`, `plot/not_implemented.hpp` | area sources, the code table assembled from `plot/<sub>/codes.inc`, `plot::not_implemented` (CORE-NOTIMPL-010) | SCAFFOLD |
-| `route/{sources.cmake,codes.cpp,not_implemented.cpp}`, `route/not_implemented.hpp` | the same for `route` | SCAFFOLD |
+| `plot/{sources.cmake,codes.cpp}` | area sources and the code table assembled from `plot/<sub>/codes.inc` (the scaffold's `plot::not_implemented`, CORE-NOTIMPL-010, was removed at the M10 exit) | SCAFFOLD |
+| `route/{sources.cmake,codes.cpp}` | the same for `route` (`route::not_implemented` removed at the M10 exit) | SCAFFOLD |
 | `plot/<sub>/{sources.cmake,codes.inc}` for `tech`, `params`, `cmd`, `io`, `ps`, `pnm`; `route/<sub>/…` for `tech`, `maze`, `iroute`, `diag` | one directory per workstream, codes `PLOT-TECH`, `-PARAM`, `-CMD`, `-IO`, `-PS`, `-PNM`; `ROUTE-TECH`, `-MZ`, `-IROUTE`, `-DIAG` | as D3 |
 | `plot/tech/plot_tech.hpp` | `PsPattern`, `PsColor`, `PsStyle` (`kPsCross`, `kPsBorder`, `kPsSolid`), `Rgb`, `PnmPaint`, `PlotTech`, `StyleSource`, `read_plot_section` | PLOTTECH |
 | `plot/params/params.hpp` | `Params` (the 14 parameters with Magic's defaults; `print`, `set`) | PLOTCMD |

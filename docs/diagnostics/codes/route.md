@@ -18,9 +18,9 @@ The rows are sorted while compiling (`src/core/src/diag/sorted_codes.hpp`):
 | `src/core/src/route/iroute/codes.inc` | `ROUTE-IROUTE-*` | IROUTE |
 | `src/core/src/route/diag/codes.inc` | `ROUTE-DIAG-*` | IROUTE |
 
-The scaffold (tasks.md 3.1) declared no code. Until a workstream lands its
+The scaffold (tasks.md 3.1) declared no code. Until a workstream landed its
 part, `iroute`, `*iroute`, `*mzroute` and the area-contract functions
-report `CORE-NOTIMPL-010` ([../codes.md](../codes.md)).
+reported `CORE-NOTIMPL-010` ([../codes.md](../codes.md)), retired at the M10 exit.
 
 ## MZTECH
 
