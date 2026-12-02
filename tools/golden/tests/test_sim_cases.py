@@ -104,5 +104,15 @@ class SimCasesTest(unittest.TestCase):
                     self.assertIn("set numdgt=12", text)
 
 
+    def test_status_loops_end_on_every_final_state(self):
+        # Regression (M9 R7 integration): a loop that waited for `completed` or
+        # a progress value spun until replay's timeout when the job failed.
+        loop = re.compile(r"while \{([^{}]|\{[^{}]*\})*sim status")
+        for path in sorted((REPO / "tests/golden/SIM/cases").glob("*/input/hefesto.tcl")):
+            for line in path.read_text().splitlines():
+                if loop.search(line):
+                    with self.subTest(case=path.parts[-3], line=line):
+                        self.assertIn("ni {completed failed cancelled}", line)
+
 if __name__ == "__main__":
     unittest.main()
