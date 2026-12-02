@@ -58,6 +58,7 @@ document, so parallel work never edits the same table
 | sim | SIM | `src/core/src/sim/codes.cpp` (fragments `sim/<sub>/codes.inc`) | [codes/sim.md](codes/sim.md) |
 | plot | PLOT | `src/core/src/plot/codes.cpp` (fragments `plot/<sub>/codes.inc`) | [codes/plot.md](codes/plot.md) |
 | route | ROUTE | `src/core/src/route/codes.cpp` (fragments `route/<sub>/codes.inc`) | [codes/route.md](codes/route.md) |
+| tapeout | TAPEOUT | `src/core/src/tapeout/codes.cpp` (fragments `tapeout/<sub>/codes.inc`; M13, `openspec/changes/m13-tapeout-shuttle/design.md` D3) | [codes/tapeout.md](codes/tapeout.md) |
 
 Regenerate the core table with:
 
