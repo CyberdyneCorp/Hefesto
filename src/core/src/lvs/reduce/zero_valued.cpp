@@ -87,8 +87,14 @@ NetId surviving_net(const Cell& cell, NetId a, NetId b) {
 class ZeroValued {
  public:
   ZeroValued(NetlistDb& db, CellId id, const NetlistDb& other_db, const Cell& other, bool queue_top,
-             ReductionSummary& summary)
-      : db_(db), id_(id), other_db_(other_db), other_(other), queue_top_(queue_top), summary_(summary) {}
+             bool keep_port_shorts, ReductionSummary& summary)
+      : db_(db),
+        id_(id),
+        other_db_(other_db),
+        other_(other),
+        queue_top_(queue_top),
+        keep_port_shorts_(keep_port_shorts),
+        summary_(summary) {}
 
   void run() {
     const bool insensitive = compare_case_insensitive(db_.cells.at(id_), other_);
@@ -113,7 +119,7 @@ class ZeroValued {
   void remove_class(CellId klass) {
     for (std::size_t i = 0; i < db_.cells.at(id_).instances.size();) {
       const Instance& instance = db_.cells.at(id_).instances[i];
-      if (instance.cell != klass || !zero_valued(instance)) {
+      if (instance.cell != klass || !zero_valued(instance) || kept_port_short(instance)) {
         ++i;
         continue;
       }
@@ -121,19 +127,39 @@ class ZeroValued {
     }
   }
 
+  /// Whether `instance` joins two different ports of a cell that is not the
+  /// queue top and is not a current source (the case of the warning).
+  [[nodiscard]] bool port_short(const Instance& instance) const {
+    const Cell& cell = db_.cells.at(id_);
+    const NetId a = instance.connections.empty() ? kNoNet : instance.connections[0];
+    const NetId b = instance.connections.size() < 2 ? kNoNet : instance.connections[1];
+    if (queue_top_ || a == kNoNet || b == kNoNet || a == b ||
+        db_.cells.at(instance.cell).device_class == DeviceClass::isource) {
+      return false;
+    }
+    const auto ports = reduce_detail::port_nets(cell);
+    return ports[a] && ports[b];
+  }
+
+  /// R4-4 (B), approved 2026-12-01: with netgen-compat ON circuit 2 silently
+  /// keeps a zero-valued device that joins two of its ports (netgen applies
+  /// the port-to-port removal to circuit 1 only); OFF both circuits remove it.
+  [[nodiscard]] bool kept_port_short(const Instance& instance) const {
+    return keep_port_shorts_ && port_short(instance);
+  }
+
   void remove(std::size_t index) {
     Cell& cell = db_.cells.at(id_);
     const Instance instance = cell.instances[index];
     const Cell& klass = db_.cells.at(instance.cell);
+    const bool warn = port_short(instance);
     cell.instances.erase(cell.instances.begin() + static_cast<std::ptrdiff_t>(index));
     const NetId a = instance.connections.empty() ? kNoNet : instance.connections[0];
     const NetId b = instance.connections.size() < 2 ? kNoNet : instance.connections[1];
     const bool isource = klass.device_class == DeviceClass::isource;
     const NetId keep = surviving_net(cell, a, b);
     const NetId drop = keep == a ? b : a;
-    const auto ports = reduce_detail::port_nets(cell);
-    const bool both_ports = a != kNoNet && b != kNoNet && ports[a] && ports[b];
-    if (!queue_top_ && !isource && both_ports && a != b) {
+    if (warn) {
       // The warning names the port whose net does not survive (NG-HIER-07).
       summary_.log.push_back("Warning: zero-valued device connects port " + port_name(cell, drop) +
                              " to another port;  pin matching may be affected.");
@@ -153,15 +179,17 @@ class ZeroValued {
   const NetlistDb& other_db_;
   const Cell& other_;
   bool queue_top_;
+  bool keep_port_shorts_;
   ReductionSummary& summary_;
 };
 
 }  // namespace
 
-ReductionSummary remove_zero_valued(NetlistDb& db1, CellId cell1, NetlistDb& db2, CellId cell2, bool queue_top) {
+ReductionSummary remove_zero_valued(NetlistDb& db1, CellId cell1, NetlistDb& db2, CellId cell2, bool queue_top,
+                                    bool netgen_compat) {
   ReductionSummary summary;
-  ZeroValued{db1, cell1, db2, db2.cells.at(cell2), queue_top, summary}.run();
-  ZeroValued{db2, cell2, db1, db1.cells.at(cell1), queue_top, summary}.run();
+  ZeroValued{db1, cell1, db2, db2.cells.at(cell2), queue_top, false, summary}.run();
+  ZeroValued{db2, cell2, db1, db1.cells.at(cell1), queue_top, netgen_compat, summary}.run();
   return summary;
 }
 

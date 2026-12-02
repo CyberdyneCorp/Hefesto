@@ -69,6 +69,10 @@ class Checker {
       check_missing_records(one, two);
       return std::move(out_);
     }
+    if ((one.size() > 1 || two.size() > 1) && fold_as_circuits(one, two)) {
+      compare_with_retry(std::move(one), std::move(two));
+      return std::move(out_);
+    }
     if (one.size() > 1 || two.size() > 1) {
       if (prop::reconcile(one, two, keys_, settings_) > 1) {
         out_.console.emplace_back("No more changes can be made to series/parallel networks.");
@@ -79,8 +83,29 @@ class Checker {
   }
 
  private:
-  void mismatch(std::string text, const std::string& key) {
-    if (!header_) {
+  /// R6-3 (A), approved 2026-12-01: with netgen-compat OFF each network is
+  /// read as the circuit its markers describe (NG-HIER-08's circuit 2 is
+  /// 1k + (2k || 1k), 1666.67) before any record is merged, and the folded
+  /// records are compared. ON, and OFF when a network cannot be folded that
+  /// way, reconcile the records as netgen does (NG-HIER-08: 4000).
+  bool fold_as_circuits(Network& one, Network& two) const {
+    if (settings_.netgen_compat) {
+      return false;
+    }
+    Network a = one;
+    Network b = two;
+    prop::apply_defaults(a, keys_);
+    prop::apply_defaults(b, keys_);
+    if (!prop::fold_topology(a, keys_, settings_) || !prop::fold_topology(b, keys_, settings_)) {
+      return false;
+    }
+    one = std::move(a);
+    two = std::move(b);
+    return true;
+  }
+
+  void mismatch(std::string text, const std::string& key, bool header = true) {
+    if (header && !header_) {
       out_.report.push_back(std::string{printed_name(first_.name)} + " vs. " +
                             std::string{printed_name(second_.name)} + ":");
       header_ = true;
@@ -122,18 +147,34 @@ class Checker {
       return;
     }
     const std::size_t pin = *straight;
-    const auto pin_name = [](const DeviceSide& side, std::size_t i) {
-      return i < side.klass->ports.size() ? side.klass->ports[i].name : std::to_string(i + 1);
-    };
     const auto line = [&](int circuit, const DeviceSide& side) {
       const OpenPin state = open_pin(*side.instance, pin);
       return "    Circuit" + std::to_string(circuit) + " instance " + std::string{printed_name(side.name)} +
-             " pin " + pin_name(side, pin) + " connections are " + std::string{open_pin_text(state)} + " (" +
+             " pin " + pin_label(side, pin) + " connections are " + std::string{open_pin_text(state)} + " (" +
              std::to_string(open_pin_flag(state)) + ")";
     };
-    mismatch("  Parallelized instances disagree on pin connections.", pin_name(first_, pin));
+    // Proposed row R8-CORE-1 (NG-PROP-12, NG-PROP-18): netgen-compat ON
+    // writes these lines without the `<i1> vs. <i2>:` header and names each
+    // pin by its net; OFF keeps the header and the class's pin name.
+    const bool header = !settings_.netgen_compat;
+    mismatch("  Parallelized instances disagree on pin connections.", pin_name(first_, pin), header);
     out_.report.push_back(line(1, first_));
     out_.report.push_back(line(2, second_));
+  }
+
+  static std::string pin_name(const DeviceSide& side, std::size_t i) {
+    return i < side.klass->ports.size() ? side.klass->ports[i].name : std::to_string(i + 1);
+  }
+
+  /// The pin's name in a pin-connection line: its net with netgen-compat ON
+  /// (when the side knows its parent cell), its class pin name otherwise.
+  [[nodiscard]] std::string pin_label(const DeviceSide& side, std::size_t i) const {
+    const auto& connections = side.instance->connections;
+    if (settings_.netgen_compat && side.parent != nullptr && i < connections.size() && connections[i] != kNoNet &&
+        connections[i] <= side.parent->nets.size()) {
+      return side.parent->nets[connections[i] - 1].name;
+    }
+    return pin_name(side, i);
   }
 
   // ---------------------------------------------------- missing records
@@ -170,7 +211,7 @@ class Checker {
 
   [[nodiscard]] bool swapped(const Key& key) const {
     const auto pin = key.pin.empty() ? std::nullopt : port_position(*first_.klass, key.pin);
-    if (!pin || !key.swap_partner) {
+    if (!settings_.swap_associated || !pin || !key.swap_partner) {
       return false;
     }
     const auto other = port_position(*first_.klass, keys_.list[*key.swap_partner].pin);

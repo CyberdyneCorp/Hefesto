@@ -272,6 +272,46 @@ TEST_CASE("Parallelized instances disagree on pin connections",
   CHECK(permuted.run(a, b).outcome == lvs::PropertyOutcome::match);
 }
 
+namespace {
+
+/// A pin-connection disagreement on the source pin, with the instances in a
+/// parent cell whose net 3 is `tied` (proposed row R8-CORE-1).
+lvs::PairCheck pin_connection_check(bool compat) {
+  Check check{fet({})};
+  check.settings.netgen_compat = compat;
+  lvs::Cell parent{"top"};
+  for (const char* net : {"d", "g", "tied", "b"}) {
+    parent.add_net(net);
+  }
+  auto a = device("nmos:1", {{}});
+  auto b = device("nmos:1", {{}});
+  a.open_pins = {lvs::OpenPin::none, lvs::OpenPin::none, lvs::OpenPin::tied_together, lvs::OpenPin::none};
+  b.open_pins = {lvs::OpenPin::none, lvs::OpenPin::none, lvs::OpenPin::no_connects, lvs::OpenPin::none};
+  const lvs::DeviceSide one{a.name, &check.class1, &a, {}, &parent};
+  const lvs::DeviceSide two{b.name, &check.class2, &b, {}, &parent};
+  return lvs::check_device_pair(one, two, check.settings);
+}
+
+}  // namespace
+
+TEST_CASE("Pin-connection lines name the net and print no header with netgen-compat ON",
+          "[cap:lvs-property-matching][req:When properties are checked]") {
+  // NG-PROP-12, NG-PROP-18 (run 46793954631); proposed row R8-CORE-1.
+  const auto result = pin_connection_check(true);
+  REQUIRE(result.report.size() == 3);
+  CHECK(result.report[0] == "  Parallelized instances disagree on pin connections.");
+  CHECK(result.report[1] == "    Circuit1 instance nmos:1 pin tied connections are tied together (0)");
+  CHECK(result.report[2] == "    Circuit2 instance nmos:1 pin tied connections are no connects (1)");
+}
+
+TEST_CASE("Pin-connection lines keep the header and the pin name with netgen-compat OFF",
+          "[cap:lvs-property-matching][req:When properties are checked]") {
+  const auto result = pin_connection_check(false);
+  REQUIRE(result.report.size() == 4);
+  CHECK(result.report[0] == "nmos:1 vs. nmos:1:");
+  CHECK(result.report[2] == "    Circuit1 instance nmos:1 pin source connections are tied together (0)");
+}
+
 // ---------------------------------------------------- pin associated
 
 TEST_CASE("Source/drain area swap", "[cap:lvs-property-matching][req:Pin-associated properties]") {
@@ -289,6 +329,83 @@ TEST_CASE("Source/drain area swap", "[cap:lvs-property-matching][req:Pin-associa
   CHECK(check.run(layout, schematic, {10, 11, 12, 13}, {10, 11, 12, 13}).outcome == lvs::PropertyOutcome::mismatch);
 }
 
+namespace {
+
+/// NG-PROP-06's inputs (Hefesto-authored): `AS`/`AD` associated to source and
+/// drain, `permute default`, circuit 2's device flipped with the values
+/// exchanged; the pair compared with `netgen_compat` set to `compat`.
+lvs::PairResult flipped_device(bool compat, std::string_view second_values = "AS=2p AD=1p") {
+  lvs::NetlistDb db;
+  const auto one = lvs::read_netlist(
+      db, lvs::Source{"a.spice", std::string{".subckt top d g s b\nM1 d g s b nmos W=1u L=0.15u AS=1p AD=2p\n.ends\n"}},
+      lvs::Format::spice, {});
+  const auto two = lvs::read_netlist(
+      db, lvs::Source{"b.spice", ".subckt top d g s b\nM1 s g d b nmos W=1u L=0.15u " + std::string{second_values} +
+                                     "\n.ends\n"},
+      lvs::Format::spice, {});
+  REQUIRE(one.ok());
+  REQUIRE(two.ok());
+  for (lvs::FileNumber file : {0, 1}) {
+    const auto id = db.find_cell("nmos", file);
+    REQUIRE(id.has_value());
+    auto& klass = db.cells.at(*id);
+    klass.permutes.push_back(lvs::PinPair{"drain", "source"});
+    auto as = def("AS", lvs::PropertyType::real, 0.01);
+    as.pin = "source";
+    auto ad = def("AD", lvs::PropertyType::real, 0.01);
+    ad.pin = "drain";
+    klass.properties.push_back(as);
+    klass.properties.push_back(ad);
+  }
+  lvs::CompareOptions options;
+  options.netgen_compat = compat;
+  lvs::Comparison comparison{db, one.value(), db, two.value(), options};
+  return comparison.resolve();
+}
+
+bool logged_line(const lvs::PairResult& result, std::string_view text) {
+  for (const auto& line : result.log) {
+    if (line.text == text) {
+      return true;
+    }
+  }
+  return false;
+}
+
+}  // namespace
+
+TEST_CASE("R6-4: a flipped device's associated properties fail without detail lines with netgen-compat ON",
+          "[cap:lvs-property-matching][req:Pin-associated properties]") {
+  // R6-4 (A), approved 2026-12-01 (NG-PROP-06): the check made during
+  // verification does not exchange AS and AD, the report check does.
+  const auto result = flipped_device(true);
+  CHECK(result.status == lvs::PairStatus::match_property_errors);
+  CHECK(result.property_state == lvs::PropertyState::errors);
+  CHECK(logged_line(result, "Netlists match uniquely with property errors."));
+  CHECK(result.property_errors.empty());
+  for (const auto& line : result.log) {
+    CHECK_FALSE(line.text.ends_with(" vs. M1:"));
+  }
+}
+
+TEST_CASE("R6-4: a flipped device's associated properties follow the exchange with netgen-compat OFF",
+          "[cap:lvs-property-matching][req:Pin-associated properties]") {
+  const auto result = flipped_device(false);
+  CHECK(result.status == lvs::PairStatus::match);
+  CHECK(result.property_state == lvs::PropertyState::none);
+  CHECK(logged_line(result, "Netlists match uniquely."));
+}
+
+TEST_CASE("R6-4: a real difference after the exchange is printed in both modes",
+          "[cap:lvs-property-matching][req:Pin-associated properties]") {
+  for (const bool compat : {true, false}) {
+    const auto result = flipped_device(compat, "AS=2p AD=3p");
+    CHECK(result.status == lvs::PairStatus::match_property_errors);
+    REQUIRE(result.property_errors.size() == 1);
+    CHECK(result.property_errors[0].property == "AS");
+  }
+}
+
 // --------------------------------------------------- reconciliation
 
 TEST_CASE("Fingers versus wide device", "[cap:lvs-property-matching][req:Series/parallel network reconciliation]") {
@@ -299,6 +416,68 @@ TEST_CASE("Fingers versus wide device", "[cap:lvs-property-matching][req:Series/
   CHECK(result.outcome == lvs::PropertyOutcome::match);
   REQUIRE(result.console.size() == 1);
   CHECK(result.console[0] == "No more changes can be made to series/parallel networks.");
+}
+
+namespace {
+
+/// A resistor-like class whose `value` adds in series and combines by par in
+/// parallel (`property default` for resistors).
+Check resistor_check(bool compat) {
+  Check check{fet({def("value", lvs::PropertyType::real, 0.01, rule::kParallelPar | rule::kSeriesAdd)})};
+  check.settings.netgen_compat = compat;
+  return check;
+}
+
+}  // namespace
+
+TEST_CASE("R6-3: a series merge after a parallel merge is read as a circuit with netgen-compat OFF",
+          "[cap:lvs-property-matching][req:Series/parallel network reconciliation]") {
+  // NG-HIER-08: circuit 2 is 1k + (2k || 1k) = 1666.67, circuit 1 two 1k in series.
+  const Check check = resistor_check(false);
+  const auto chain = device("r:1", {{{"value", "1000"}}, {{"_tag", "+"}, {"value", "1000"}}});
+  const auto network =
+      device("r:1", {{{"value", "1000"}}, {{"_tag", "+"}, {"value", "2000"}}, {{"value", "1000"}}});
+  const auto result = check.run(chain, network);
+  CHECK(result.outcome == lvs::PropertyOutcome::mismatch);
+  CHECK(reported(result, " value circuit1: 2000   circuit2: 1666.67   (delta=16.7%, cutoff=1%)"));
+  // NG-PROP-13 (P7-1): 1k + (2k || 3k) = 2200 against 1k.
+  const auto p71 =
+      device("r:1", {{{"value", "1000"}}, {{"_tag", "+"}, {"value", "2000"}}, {{"value", "3000"}}});
+  CHECK(check.run(device("r:1", {{{"value", "2200"}}}), p71).outcome == lvs::PropertyOutcome::match);
+  // Two parallel pairs in series (NG-PROP-15): (1k || 2k) + (3k || 6k).
+  const auto pairs = device("r:1", {{{"value", "1000"}}, {{"value", "2000"}}, {{"_tag", "+"}, {"value", "3000"}},
+                                    {{"value", "6000"}}});
+  CHECK(check.run(device("r:1", {{{"value", "2666.6667"}}}), pairs).outcome == lvs::PropertyOutcome::match);
+}
+
+TEST_CASE("R6-3: the records of a merged network fold as netgen does with netgen-compat ON",
+          "[cap:lvs-property-matching][req:Series/parallel network reconciliation]") {
+  // NG-PROP-13 (P7-1, run 46793954631): netgen combines all three records in
+  // parallel, 1k || 2k || 3k = 545.455, against 1k.
+  const Check check = resistor_check(true);
+  const auto p71 =
+      device("r:1", {{{"value", "1000"}}, {{"_tag", "+"}, {"value", "2000"}}, {{"value", "3000"}}});
+  const auto result = check.run(device("r:1", {{{"value", "1000"}}}), p71);
+  CHECK(result.outcome == lvs::PropertyOutcome::mismatch);
+  CHECK(reported(result, " value circuit1: 1000   circuit2: 545.455   (delta=58.8%, cutoff=1%)"));
+}
+
+TEST_CASE("R6-3: groups of series branches in parallel are read as a circuit with netgen-compat OFF",
+          "[cap:lvs-property-matching][req:Series/parallel network reconciliation]") {
+  // NG-RED-04 / NG-RED-07 (P7-2): (1k + 1k) || (1k + x) with the group markers of a
+  // parallel merge of two series-merged devices.
+  const Check check = resistor_check(false);
+  const auto network = [](const char* last) {
+    return device("r:1", {{{"_tag", ")"}, {"_tag", "("}, {"value", "1000"}},
+                          {{"_tag", "+"}, {"value", "1000"}},
+                          {{"_tag", "("}, {"value", "1000"}},
+                          {{"_tag", "+"}, {"value", last}}});
+  };
+  const auto one_k = device("r:1", {{{"value", "1000"}}});
+  CHECK(check.run(network("1000"), one_k).outcome == lvs::PropertyOutcome::match);
+  const auto result = check.run(network("2000"), one_k);
+  CHECK(result.outcome == lvs::PropertyOutcome::mismatch);
+  CHECK(reported(result, " value circuit1: 1200   circuit2: 1000   (delta=16.7%, cutoff=1%)"));
 }
 
 TEST_CASE("Critical width is not folded (verify against netgen)",

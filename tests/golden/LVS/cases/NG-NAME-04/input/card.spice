@@ -1,0 +1,6 @@
+* unknown card
+.subckt top a b
+R1 a b 1k
+ééx a b
+R2 a b 2k
+.ends
