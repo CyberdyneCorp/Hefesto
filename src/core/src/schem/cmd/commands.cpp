@@ -128,6 +128,7 @@ OptionHandler cmd_handler(std::string_view option) {
       {"resolve", option_resolve}, {"save", option_save},
       {"simulate", option_simulate}, {"vector", option_vector},
       {"annotate", option_annotate}, {"probe", option_probe},
+      {"lvs", option_lvs},  // M9 R9 (SCHEM, schem/lvs/lvs_option.cpp)
   };
   const auto* found = std::find_if(std::begin(kHandlers), std::end(kHandlers),
                                    [option](const Entry& entry) { return entry.name == option; });
