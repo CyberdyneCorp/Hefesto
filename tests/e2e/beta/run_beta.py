@@ -34,7 +34,7 @@ set, gf180mcuD and ihp-sg13g2 from the <pdk>-netgen sets). Passes when the circu
 and `Circuits match uniquely.` in comp.out).
 
 lvs-sch (M9 R9): the layout and schematic steps in one folder, then, in one Magic-mode session on a
-PDK root that joins the Magic, xschem and netgen sets (<work>/pdk, symbolic links),
+PDK root that joins the Magic, xschem and netgen sets (<work>/pdk, copies of their libs.tech folders),
 `lvs -layout beta_inv beta_inv.sch <setup> comp.out -json`: the layout is extracted and the schematic
 netlisted in memory (not the pre-written beta_inv.spice). Passes on exit 0, `Circuits match
 uniquely.` and a comp.json without bad nets, bad elements or property errors. For ihp it also runs
@@ -122,8 +122,8 @@ def draw_layout(cli: str, source: Path, pdk: str, work: Path, cell: str = "beta_
     if not rc.is_file():
         print(f"SKIP: PDK data set not installed ({rc}); run scripts/fetch_pdk.py")
         return SKIP, ""
-    for old in work.glob(f"{cell}.*"):
-        old.unlink()
+    for suffix in (".mag", ".gds", ".ext"):  # the layout's files only (beta_inv.sch may share the folder)
+        (work / f"{cell}{suffix}").unlink(missing_ok=True)
     script = work / f"run_{cell}.tcl"
     script.write_text(layout_script(pdk, cell), encoding="utf-8")
     cmd = [cli, "--trust-pdk", variant, "--magic", "-dnull", "-noconsole", "-rcfile", str(rc), str(script)]
@@ -424,12 +424,15 @@ BROKEN_Y_BOXES = {
     "gf180mcu": [(1.88, 1.60, 2.20, 3.77), (1.50, 3.00, 2.40, 4.22)],
     "ihp": [(1.00, 1.40, 1.26, 2.89), (0.83, 2.20, 1.33, 3.32)],
 }
-PROBE_UNAVAILABLE = re.compile(r"unknown|ambiguous|bad option|usage|wrong # args|not implemented", re.IGNORECASE)
+PROBE_UNAVAILABLE = re.compile(r"unknown|ambiguous|bad option|usage|wrong # args|not implemented|no probe subcommand",
+                               re.IGNORECASE)
+PROBE_MISSING = re.compile(r"unable to find file 'probe'")
 
 
 def joined_pdk_root(source: Path, pdk: str, work: Path) -> tuple[Path, str] | None:
-    """<work>/pdk: one PDK root whose libs.tech links the Magic, xschem and netgen sets (one
-    --pdk-root for the rc file, the schematic symbols and the setup file); None when a set is absent."""
+    """<work>/pdk/ciel/<family>/versions/<pin>: one PDK version directory whose libs.tech holds copies of
+    the Magic, xschem and netgen folders (one PDK root for the rc file, the schematic symbols and the
+    setup file); None when a set is absent."""
     magic, variant = pdk_root(source, pdk)
     xschem = pdk_root(source, pdk, "xschem")[0]
     netgen = xschem if pdk == "sky130" else pdk_root(source, pdk, "netgen")[0]
@@ -442,14 +445,13 @@ def joined_pdk_root(source: Path, pdk: str, work: Path) -> tuple[Path, str] | No
     tech = work / "pdk" / version / variant / "libs.tech"
     tech.mkdir(parents=True, exist_ok=True)
     for name, root in parts.items():
-        link = tech / name
-        if not link.is_symlink():
-            link.symlink_to(root / variant / "libs.tech" / name, target_is_directory=True)
-    return work / "pdk", variant
+        # Copied (a few MB): the session's file service does not follow links out of the PDK root.
+        shutil.copytree(root / variant / "libs.tech" / name, tech / name, dirs_exist_ok=True)
+    return work / "pdk" / version, variant
 
 
 def lvs_sch_script(cell: str, schematic: str, variant: str, probe: bool) -> str:
-    lines = [f"load {cell}",
+    lines = [f"schematic pdk {variant}", f"load {cell}",
              f"set r [catch {{lvs -layout {cell} {schematic} {variant} comp.out -json}} msg]",
              'puts "BETA lvs $r"']
     if probe:
@@ -464,7 +466,7 @@ def run_lvs_sch(cli: str, work: Path, root: Path, variant: str, cell: str, schem
     (work / "comp.json").unlink(missing_ok=True)
     script = work / f"run_lvs_{cell}.tcl"
     script.write_text(lvs_sch_script(cell, schematic, variant, probe), encoding="utf-8")
-    rc = next(root.glob("ciel/*/versions/*")) / variant / "libs.tech" / "magic" / f"{variant}.magicrc"
+    rc = root / variant / "libs.tech" / "magic" / f"{variant}.magicrc"
     cmd = [cli, "--trust-pdk", variant, f"--pdk-root={root}", "--magic", "-dnull", "-noconsole", "-rcfile",
            str(rc), str(script)]
     return run_cli(cmd, work, dict(os.environ, PDK_ROOT=str(root), PDK=variant))
@@ -491,17 +493,18 @@ def check_clean(work: Path) -> list[str]:
 
 
 def prepare_lvs(cli: str, source: Path, pdk: str, work: Path, cell: str) -> tuple[int, Path | None, str]:
-    """Draws `cell` and beta_inv.sch in `work`; (status, joined PDK root, variant)."""
+    """Draws beta_inv.sch, then `cell`, in `work` (the schematic step clears beta_inv.*); (status, joined
+    PDK root, variant)."""
     joined = joined_pdk_root(source, pdk, work)
     if joined is None:
         return SKIP, None, ""
+    status = schematic_step(cli, source, pdk, work)
+    if status != 0:
+        return status, None, ""
     status, output = draw_layout(cli, source, pdk, work, cell)
-    if status == SKIP and not output:
-        return SKIP, None, ""
     if not (work / f"{cell}.mag").is_file():
         return report([f"no layout {cell}.mag"], status or 1), None, ""
-    status = schematic_step(cli, source, pdk, work)
-    return status, joined[0], joined[1]
+    return 0, joined[0], joined[1]
 
 
 def lvs_sch_step(cli: str, source: Path, pdk: str, work: Path) -> int:
@@ -519,7 +522,7 @@ def lvs_sch_step(cli: str, source: Path, pdk: str, work: Path) -> int:
 
 def ihp_cross_check(cli: str, work: Path, root: Path, variant: str) -> None:
     """The PDK's sg13g2_inv_1.sch against beta_inv, when the ihp-xschem set holds it (reported only)."""
-    found = sorted(root.glob(f"ciel/*/versions/*/{variant}/libs.tech/xschem/**/sg13g2_inv_1.sch"))
+    found = sorted(root.glob(f"{variant}/libs.tech/xschem/**/sg13g2_inv_1.sch"))
     if not found:
         print("NOTE: sg13g2_inv_1.sch is not in the ihp-xschem set; the IHP cross-check is not run")
         return
@@ -547,7 +550,7 @@ def on_boxes(point: tuple[float, float], boxes: list[tuple[float, float, float, 
     return any(x1 - 1e-6 <= x <= x2 + 1e-6 and y1 - 1e-6 <= y <= y2 + 1e-6 for x1, y1, x2, y2 in boxes)
 
 
-def check_broken(pdk: str, work: Path, output: str) -> list[str]:
+def check_broken(work: Path) -> list[str]:
     text = (work / "comp.out").read_text(encoding="utf-8", errors="replace") if (work / "comp.out").is_file() else ""
     problems = [] if "Netlists do not match." in text else ["comp.out has no `Netlists do not match.`"]
     data = comp_json(work)
@@ -555,7 +558,15 @@ def check_broken(pdk: str, work: Path, output: str) -> list[str]:
         return problems + ["no valid comp.json"]
     if not any(re.search(r'"Y"', json.dumps(pair.get("badnets", []))) for pair in data):
         problems.append("comp.json does not list net Y among the bad nets")
+    return problems
+
+
+def check_probe(pdk: str, output: str) -> list[str]:
+    """Every layout point of `lvs probe net 1 Y` lies on Y's drawn geometry."""
+    problems: list[str] = []
     points, error = probe_points(output)
+    if PROBE_MISSING.search(output):
+        error = "lvs probe is read as an lvs run (no probe subcommand)"
     if error and PROBE_UNAVAILABLE.search(error):
         print(f"NOTE: lvs probe is not available in this build ({error}); layout cross-probe not checked")
     elif error:
@@ -572,10 +583,14 @@ def lvs_broken_step(cli: str, source: Path, pdk: str, work: Path) -> int:
     status, root, variant = prepare_lvs(cli, source, pdk, work, "beta_inv_broken")
     if status != 0 or root is None:
         return status
-    code, output = run_lvs_sch(cli, work, root, variant, "beta_inv_broken", "beta_inv.sch", probe=True)
-    problems = check_broken(pdk, work, output)
+    code, output = run_lvs_sch(cli, work, root, variant, "beta_inv_broken", "beta_inv.sch")
+    problems = check_broken(work)
     if code != 1:
         problems.append(f"exit status {code}, expected 1 (a completed comparison that does not match)")
+    # The cross-probe runs in a second session: before `lvs probe` exists, `lvs probe ...` is read as
+    # an lvs run of a file `probe`, which would replace the exit status checked above.
+    _, output = run_lvs_sch(cli, work, root, variant, "beta_inv_broken", "beta_inv.sch", probe=True)
+    problems += check_probe(pdk, output)
     return report(problems, 0)
 
 

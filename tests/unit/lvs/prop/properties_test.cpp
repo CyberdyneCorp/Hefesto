@@ -475,6 +475,11 @@ TEST_CASE("R8-3: a network against a series chain sums every record with netgen-
   CHECK(reported(result, " value circuit1: 2000   circuit2: 4000   (delta=66.7%, cutoff=1%)"));
   // A single record against a chain keeps its value: two series 1k against 2k match.
   CHECK(check.run(chain, device("r:1", {{{"value", "2000"}}})).outcome == lvs::PropertyOutcome::match);
+  // NG-PROP-19, -20 (P8-4, run 46933453545): a parallel pair 3k, 6k against the
+  // chain is summed too (9000), in either circuit.
+  const auto pair = device("r:1", {{{"value", "3000"}}, {{"value", "6000"}}});
+  CHECK(reported(check.run(chain, pair), " value circuit1: 2000   circuit2: 9000   (delta=127%, cutoff=1%)"));
+  CHECK(reported(check.run(pair, chain), " value circuit1: 9000   circuit2: 2000   (delta=127%, cutoff=1%)"));
 }
 
 TEST_CASE("R8-3: a network against a series chain is read as a circuit with netgen-compat OFF",
@@ -484,6 +489,9 @@ TEST_CASE("R8-3: a network against a series chain is read as a circuit with netg
   const auto network =
       device("r:1", {{{"value", "1000"}}, {{"_tag", "+"}, {"value", "2000"}}, {{"value", "1000"}}});
   CHECK(reported(check.run(chain, network), " value circuit1: 2000   circuit2: 1666.67   (delta=16.7%, cutoff=1%)"));
+  // The parallel pair 3k, 6k is 2000 electrically, so it matches the chain.
+  const auto pair = device("r:1", {{{"value", "3000"}}, {{"value", "6000"}}});
+  CHECK(check.run(chain, pair).outcome == lvs::PropertyOutcome::match);
 }
 
 TEST_CASE("R6-3: groups of series branches in parallel are read as a circuit with netgen-compat OFF",
