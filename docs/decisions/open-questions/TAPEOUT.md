@@ -760,3 +760,19 @@ Sources:
   - (b) Parse the files with separate readers in the sign-off area.
 - Recommendation: (a). It reuses the readers that already match Magic and the M9 netlist code, and never passes an item whose input is missing.
 - Resolution: approved 2026-12-02 with (a).
+
+### Q-TAPEOUT-70: Tiny Tapeout tile table of the built-in profiles
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-shuttle` round 1 (GOLDEN, reading the pinned program tools for TAPEOUT-SHUTTLE-02..05).
+- Finding: the proposal's "Sources" table and Q-TAPEOUT-21 list the tiles `1x1, 1x2, 2x2, 3x2, 4x2, 6x2, 8x2`, which is the comment of the ttsky-verilog-template `info.yaml` @ `a42e6662`. The program's own data at the pin is wider: tt-support-tools @ `9d13ff3e` `tech/sky130A/tile_sizes.yaml` has twelve entries (also `3x4`, `4x4`, `5x4`, `6x4`, `8x4`), and its project loader (`project.py` → `project_info.py`) validates `tiles` against that file, not the comment. Analog tiles have their own die area: `tech/sky130A/def/analog/tt_analog_1x2_3v3.def` has `DIEAREA ( 0 0 ) ( 145360 225760 )` while `tile_sizes.yaml` gives `1x2` as 161.00 × 225.76 µm.
+- Options: (a) each Tiny Tapeout profile's tile table is the PDK's `tile_sizes.yaml` at the pinned commit; the die area of a digital tile is its `tt_block_*` DEF's DIEAREA and that of an analog tile the DIEAREA of the analog template the selection rule picks; the drift job (Q-TAPEOUT-21) watches `tile_sizes.yaml` | (b) only the seven sizes of the template comment | (c) the `tile_sizes.yaml` sizes for every tile, analog included
+- Recommendation: (a). It is what the program's loader and precheck accept, and the analog die area is the one the precheck's boundary check compares against.
+- Resolution: approved 2026-12-02 as recommended: (a). PROFILE takes the tile names from `tile_sizes.yaml` and every die area from the template DEF (task 3.5); TAPEOUT-SHUTTLE-02 captures the sky130A table and the 1x1 and 2x2 DIEAREAs.
+
+### Q-TAPEOUT-71: Python of the program prechecks in the capture image
+- Kind: platform
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-shuttle` round 1 (GOLDEN, task 5.1).
+- Finding: the capture image runs Debian trixie's CPython 3.13. tt-support-tools @ `9d13ff3e` pins its precheck to `numpy==1.26.4`, `gdstk==0.9.52` and `pyyaml==6.0.1` (`precheck/requirements.txt`), none of which has a CPython 3.13 wheel on PyPI (checked 2026-12-02), and `klayout>=0.30.8,<0.31.0`; cf-precheck @ `fd84d3a6` pins the `klayout` module to `0.29.12` (`pyproject.toml`), while the image's KLayout is 0.30.0. Round 1 needs neither (its captures use the standard library and PyYAML); the R2 precheck runs (TAPEOUT-SHUTTLE-06..12, task 8.6) need both.
+- Options: (a) a pinned CPython 3.12 (a python-build-standalone release, URL and SHA-256 in `pins.toml`) in the program-tool stage, with one virtual environment per program holding exactly that program's pinned requirements (tt-support-tools `precheck/requirements.txt` with `klayout==0.30.8`, the lowest it allows; cf-precheck's dependencies with `klayout==0.29.12`); the Debian KLayout 0.30.0 stays for the other cases | (b) install the newest versions that have CPython 3.13 wheels, outside the programs' pins | (c) build numpy, gdstk and PyYAML from source on 3.13
+- Recommendation: (a). The prechecks then run with the versions their programs pin, which is what a submitter's CI runs, and the image stays reproducible.
+- Resolution: approved 2026-12-02 as recommended: (a). Implemented with the R2 precheck runs (task 8.6), in the program-tool stage of `tools/golden/container/Containerfile`.

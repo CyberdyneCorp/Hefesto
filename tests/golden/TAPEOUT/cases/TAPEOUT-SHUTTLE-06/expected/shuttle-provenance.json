@@ -1,0 +1,21 @@
+{
+  "case": "TAPEOUT-SHUTTLE-06",
+  "captured_by": "tools/golden/shuttle_validate.py capture",
+  "image": "hefesto-golden, --build-arg WITH_PROGRAM_TOOLS=1 (tools/golden/container/Containerfile)",
+  "runner": "container --network=none",
+  "env": {
+    "TZ": "UTC",
+    "LC_ALL": "C"
+  },
+  "captured_at": "2026-12-02T16:21:52Z",
+  "tools": {
+    "magic": {
+      "repo": "https://github.com/RTimothyEdwards/magic",
+      "commit": "fc5daa9e2856b89a0a3056f296ded1fd4474e39e"
+    }
+  },
+  "outputs": {
+    "magic/tt_um_hefesto_inv.gds": "0788ffa7cd72f83d5789ca1c91f4beb494996739061e39d4b2e876eb12aac5a2",
+    "magic/tt_um_hefesto_inv.lef": "9495632fc6056eaa588e76ee7eb5e7f4fb4b9d3cca5c1b40b72b925cc8884f70"
+  }
+}

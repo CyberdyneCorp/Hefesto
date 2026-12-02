@@ -1,0 +1,161 @@
+magic
+tech shuttle130
+timestamp 100
+<< metal1 >>
+rect 2000 2075 2560 2085
+<< metal4 >>
+rect 14659 11052 14689 11152
+rect 14383 11052 14413 11152
+rect 14107 11052 14137 11152
+rect 13831 11052 13861 11152
+rect 13555 11052 13585 11152
+rect 13279 11052 13309 11152
+rect 13003 11052 13033 11152
+rect 12727 11052 12757 11152
+rect 12451 11052 12481 11152
+rect 12175 11052 12205 11152
+rect 11899 11052 11929 11152
+rect 11623 11052 11653 11152
+rect 11347 11052 11377 11152
+rect 11071 11052 11101 11152
+rect 10795 11052 10825 11152
+rect 10519 11052 10549 11152
+rect 10243 11052 10273 11152
+rect 9967 11052 9997 11152
+rect 9691 11052 9721 11152
+rect 9415 11052 9445 11152
+rect 9139 11052 9169 11152
+rect 8863 11052 8893 11152
+rect 8587 11052 8617 11152
+rect 8311 11052 8341 11152
+rect 8035 11052 8065 11152
+rect 7759 11052 7789 11152
+rect 7483 11052 7513 11152
+rect 7207 11052 7237 11152
+rect 6931 11052 6961 11152
+rect 6655 11052 6685 11152
+rect 6379 11052 6409 11152
+rect 6103 11052 6133 11152
+rect 5827 11052 5857 11152
+rect 5551 11052 5581 11152
+rect 5275 11052 5305 11152
+rect 4999 11052 5029 11152
+rect 4723 11052 4753 11152
+rect 4447 11052 4477 11152
+rect 4171 11052 4201 11152
+rect 3895 11052 3925 11152
+rect 3619 11052 3649 11152
+rect 3343 11052 3373 11152
+rect 3067 11052 3097 11152
+rect 100 500 250 10652
+rect 500 500 650 10652
+<< prboundary >>
+rect 0 0 16100 11152
+use inv  inv_0
+timestamp 100
+transform 1 0 2000 0 1 2000
+box 0 0 120 160
+use inv  inv_1
+timestamp 100
+transform 1 0 2140 0 1 2000
+box 0 0 120 160
+use inv  inv_2
+timestamp 100
+transform 1 0 2280 0 1 2000
+box 0 0 120 160
+use inv  inv_3
+timestamp 100
+transform 1 0 2420 0 1 2000
+box 0 0 120 160
+<< labels >>
+rlabel metal4 14659 11052 14689 11152 0 ena
+port 1 nsew signal input
+rlabel metal4 14383 11052 14413 11152 0 clk
+port 2 nsew signal input
+rlabel metal4 14107 11052 14137 11152 0 rst_n
+port 3 nsew signal input
+rlabel metal4 13831 11052 13861 11152 0 ui_in[0]
+port 4 nsew signal input
+rlabel metal4 13555 11052 13585 11152 0 ui_in[1]
+port 5 nsew signal input
+rlabel metal4 13279 11052 13309 11152 0 ui_in[2]
+port 6 nsew signal input
+rlabel metal4 13003 11052 13033 11152 0 ui_in[3]
+port 7 nsew signal input
+rlabel metal4 12727 11052 12757 11152 0 ui_in[4]
+port 8 nsew signal input
+rlabel metal4 12451 11052 12481 11152 0 ui_in[5]
+port 9 nsew signal input
+rlabel metal4 12175 11052 12205 11152 0 ui_in[6]
+port 10 nsew signal input
+rlabel metal4 11899 11052 11929 11152 0 ui_in[7]
+port 11 nsew signal input
+rlabel metal4 11623 11052 11653 11152 0 uio_in[0]
+port 12 nsew signal input
+rlabel metal4 11347 11052 11377 11152 0 uio_in[1]
+port 13 nsew signal input
+rlabel metal4 11071 11052 11101 11152 0 uio_in[2]
+port 14 nsew signal input
+rlabel metal4 10795 11052 10825 11152 0 uio_in[3]
+port 15 nsew signal input
+rlabel metal4 10519 11052 10549 11152 0 uio_in[4]
+port 16 nsew signal input
+rlabel metal4 10243 11052 10273 11152 0 uio_in[5]
+port 17 nsew signal input
+rlabel metal4 9967 11052 9997 11152 0 uio_in[6]
+port 18 nsew signal input
+rlabel metal4 9691 11052 9721 11152 0 uio_in[7]
+port 19 nsew signal input
+rlabel metal4 9415 11052 9445 11152 0 uo_out[0]
+port 20 nsew signal output
+rlabel metal4 9139 11052 9169 11152 0 uo_out[1]
+port 21 nsew signal output
+rlabel metal4 8863 11052 8893 11152 0 uo_out[2]
+port 22 nsew signal output
+rlabel metal4 8587 11052 8617 11152 0 uo_out[3]
+port 23 nsew signal output
+rlabel metal4 8311 11052 8341 11152 0 uo_out[4]
+port 24 nsew signal output
+rlabel metal4 8035 11052 8065 11152 0 uo_out[5]
+port 25 nsew signal output
+rlabel metal4 7759 11052 7789 11152 0 uo_out[6]
+port 26 nsew signal output
+rlabel metal4 7483 11052 7513 11152 0 uo_out[7]
+port 27 nsew signal output
+rlabel metal4 7207 11052 7237 11152 0 uio_out[0]
+port 28 nsew signal output
+rlabel metal4 6931 11052 6961 11152 0 uio_out[1]
+port 29 nsew signal output
+rlabel metal4 6655 11052 6685 11152 0 uio_out[2]
+port 30 nsew signal output
+rlabel metal4 6379 11052 6409 11152 0 uio_out[3]
+port 31 nsew signal output
+rlabel metal4 6103 11052 6133 11152 0 uio_out[4]
+port 32 nsew signal output
+rlabel metal4 5827 11052 5857 11152 0 uio_out[5]
+port 33 nsew signal output
+rlabel metal4 5551 11052 5581 11152 0 uio_out[6]
+port 34 nsew signal output
+rlabel metal4 5275 11052 5305 11152 0 uio_out[7]
+port 35 nsew signal output
+rlabel metal4 4999 11052 5029 11152 0 uio_oe[0]
+port 36 nsew signal output
+rlabel metal4 4723 11052 4753 11152 0 uio_oe[1]
+port 37 nsew signal output
+rlabel metal4 4447 11052 4477 11152 0 uio_oe[2]
+port 38 nsew signal output
+rlabel metal4 4171 11052 4201 11152 0 uio_oe[3]
+port 39 nsew signal output
+rlabel metal4 3895 11052 3925 11152 0 uio_oe[4]
+port 40 nsew signal output
+rlabel metal4 3619 11052 3649 11152 0 uio_oe[5]
+port 41 nsew signal output
+rlabel metal4 3343 11052 3373 11152 0 uio_oe[6]
+port 42 nsew signal output
+rlabel metal4 3067 11052 3097 11152 0 uio_oe[7]
+port 43 nsew signal output
+rlabel metal4 100 500 250 10652 0 VDPWR
+port 44 nsew power inout
+rlabel metal4 500 500 650 10652 0 VGND
+port 45 nsew ground inout
+<< end >>

@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The Hefesto Authors
+# Written by tools/golden/authoring/shuttle_cases.py; do not edit.
+schema = 1
+id = "TAPEOUT-SHUTTLE-16"
+area = "TAPEOUT"
+capability = "tapeout-shuttle-packages"
+requirements = ["Submission readiness summary", "Shuttle export command", "Program sources and verification"]
+oracle = "hand-derived (informative text)"
+status = "pending-r2"
+note = "The exit statuses are hand-derived from the spec (expected/hand/exit_status.json); the summary text is pending R2 (task 8.6): the expected files need a package Hefesto writes (PACKAGE, CMD)"
+
+[[outputs]]
+path = "expected/hand/exit_status.json"
+comparator = "bytes"
+masks = []

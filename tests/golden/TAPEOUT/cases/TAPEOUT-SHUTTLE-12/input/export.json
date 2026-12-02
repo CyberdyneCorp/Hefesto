@@ -1,0 +1,6 @@
+{
+  "profile": "waferspace-gf180mcu",
+  "slot": "0p5x1",
+  "cob": true,
+  "complete_cob": "the four id cells at the project template's positions (gf180mcu-project-template @ d99f6e1b), assembled in R2"
+}

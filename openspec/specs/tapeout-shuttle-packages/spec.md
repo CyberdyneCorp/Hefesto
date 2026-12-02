@@ -81,6 +81,16 @@ Compatibility: behavioral
 - **WHEN** a Caravel project is checked
 - **THEN** every shape outside (0,0)–(2920 µm, 3520 µm) of `user_project_wrapper` that differs from the golden empty wrapper SHALL be reported (XOR item)
 
+#### Scenario: Earlier Caravel id
+- **GIVEN** a script that names the profile `caravel-user-project`
+- **WHEN** the profile is looked up
+- **THEN** the built-in `chipfoundry-caravel` profile SHALL be returned, and `shuttle profiles` SHALL list it once, as `chipfoundry-caravel` with the alias `caravel-user-project` (Q-TAPEOUT-19)
+
+#### Scenario: Project profile with a higher version
+- **GIVEN** the built-in `tinytapeout-sky130A` profile at version 1 and a project profile `<project>/shuttle/profiles/tt.json` with the same `id` at version 2
+- **WHEN** the profiles are listed
+- **THEN** version 2 SHALL be used and shown with the source "project", and version 1 SHALL NOT be listed beside it (Q-TAPEOUT-22)
+
 ### Requirement: Tiny Tapeout metadata
 For Tiny Tapeout profiles, Hefesto SHALL create and edit `info.yaml` with `yaml_version: 6`. The file SHALL contain:
 - `project`:
@@ -109,6 +119,16 @@ Compatibility: behavioral
 - **WHEN** the package is validated
 - **THEN** export SHALL stop with "Projects with VAPWR power need at least one analog pin"
 
+#### Scenario: Unchanged file written back
+- **GIVEN** the template `info.yaml` of ttsky-verilog-template @ `a42e6662`, with its comments
+- **WHEN** it is read and written back without an edit
+- **THEN** the written file SHALL be byte-identical to the input (Q-TAPEOUT-23)
+
+#### Scenario: Edit keeps comments and unknown keys
+- **GIVEN** that template with the user's fields filled in and an unknown key `hefesto_unknown_key` in `project`
+- **WHEN** `tiles` is set to `"2x2"` and `top_module` to `"tt_um_hefesto_counter"`
+- **THEN** only those two values SHALL change, and every comment, the key order, the alignment and the unknown key SHALL be kept (TAPEOUT-SHUTTLE-04)
+
 ### Requirement: Tiny Tapeout pin template selection
 For Tiny Tapeout, the pin template DEF SHALL be chosen as the program's tools choose it. `def_root` is `tech/<pdk>/def`.
 - **Analog** (`analog_pins > 0`): use `<def_root>/analog/tt_analog_<tiles>`.
@@ -127,6 +147,11 @@ Compatibility: behavioral
 - **GIVEN** an ihp-sg13g2 digital project with `tiles: "2x2"`
 - **WHEN** the template is selected
 - **THEN** it SHALL be `tt_block_2x2_pgvdd.def`
+
+#### Scenario: sky130A analog tile with VAPWR
+- **GIVEN** a sky130A project with `analog_pins: 2`, `uses_vapwr: true` and `tiles: "1x2"`
+- **WHEN** the template is selected
+- **THEN** it SHALL be `analog/tt_analog_1x2_3v3.def`, because sky130A has no `tt_analog_1x2_pgvaa.def` (TAPEOUT-SHUTTLE-03)
 
 ### Requirement: Package layout templates
 A profile's `package` SHALL list each output path, using placeholders `{top}`, `{pdk}` and `{slot}`, together with:
@@ -217,6 +242,11 @@ Compatibility: native
 - **GIVEN** an exported package whose KLayout DRC item is `not-run` on iPadOS
 - **WHEN** the summary is shown
 - **THEN** it SHALL say that the package is not ready, name the KLayout DRC item, and explain that the program's CI runs it after the push
+
+#### Scenario: Sign-off checklist not available
+- **GIVEN** a build whose sign-off port is the stub adapter (Q-TAPEOUT-25)
+- **WHEN** a package is exported with any built-in profile
+- **THEN** every check item of the profile SHALL be `not-run`, the package SHALL NOT be ready, and the summary SHALL say "sign-off checklist not available in this build"
 
 ### Requirement: Program sources and verification
 Every program profile SHALL carry a `verification` record with:
@@ -312,3 +342,23 @@ Compatibility: native
 - **GIVEN** a project-local profile whose package lists `../../.ssh/config`
 - **WHEN** the profile is loaded
 - **THEN** it SHALL be refused with a diagnostic naming the path, and it SHALL NOT be listed by `shuttle profiles`
+
+#### Scenario: Profile over a limit
+- **GIVEN** a project profile larger than 1 MiB, or nested deeper than 32 levels, or holding an array of 4 097 items or a string of 4 097 bytes
+- **WHEN** the profile is loaded, with `magic-compat` ON or OFF
+- **THEN** it SHALL be refused with a `TAPEOUT-SHUTTLE` diagnostic naming the limit, before the value over the limit is built, and it SHALL NOT be listed by `shuttle profiles`
+
+#### Scenario: info.yaml over a limit
+- **GIVEN** an `info.yaml` larger than 256 KiB, or with more than 4 096 lines, a line longer than 4 096 bytes, or nesting deeper than 16 levels
+- **WHEN** it is read, with `magic-compat` ON or OFF
+- **THEN** the read SHALL be refused with a `TAPEOUT-SHUTTLE` diagnostic naming the limit, and nothing SHALL be written
+
+#### Scenario: YAML outside the subset
+- **GIVEN** an `info.yaml` that uses an anchor (`&a`), an alias (`*a`), a tag (`!!str`) or a second document
+- **WHEN** it is read
+- **THEN** the read SHALL be refused with a `TAPEOUT-SHUTTLE` diagnostic naming the construct and its line (Q-TAPEOUT-23)
+
+#### Scenario: Too many project profiles
+- **GIVEN** a project folder `shuttle/profiles/` holding 65 profile files
+- **WHEN** the profiles are listed
+- **THEN** the first 64 files in file-name order SHALL be read and the rest SHALL be ignored with one warning naming the limit (design D12 of `m13-tapeout-shuttle`)

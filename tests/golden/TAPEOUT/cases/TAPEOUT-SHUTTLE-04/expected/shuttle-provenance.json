@@ -1,0 +1,22 @@
+{
+  "case": "TAPEOUT-SHUTTLE-04",
+  "captured_by": "tools/golden/shuttle_validate.py capture",
+  "image": "hefesto-golden, --build-arg WITH_PROGRAM_TOOLS=1 (tools/golden/container/Containerfile)",
+  "runner": "container --network=none",
+  "env": {
+    "TZ": "UTC",
+    "LC_ALL": "C"
+  },
+  "captured_at": "2026-12-02T16:21:52Z",
+  "tools": {
+    "tt-support-tools": {
+      "repo": "https://github.com/TinyTapeout/tt-support-tools",
+      "commit": "9d13ff3e3e6202090740110438c6a10c1d62ca0f",
+      "version": "-"
+    }
+  },
+  "outputs": {
+    "program/loader.json": "3ee7975ff4fcb7e008f116d9d1b6b680a63b73e852b33f32f06e481bbfc8d05c",
+    "program/safe_load.json": "53292098613a1fe51efffcc84d1e4375a4b3de47314c91ad13b10f7d39b43701"
+  }
+}

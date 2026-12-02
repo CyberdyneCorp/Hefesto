@@ -1,0 +1,27 @@
+{
+  "case": "TAPEOUT-SHUTTLE-02",
+  "captured_by": "tools/golden/shuttle_validate.py capture",
+  "image": "hefesto-golden, --build-arg WITH_PROGRAM_TOOLS=1 (tools/golden/container/Containerfile)",
+  "runner": "container --network=none",
+  "env": {
+    "TZ": "UTC",
+    "LC_ALL": "C"
+  },
+  "captured_at": "2026-12-02T16:21:52Z",
+  "tools": {
+    "magic": {
+      "repo": "https://github.com/RTimothyEdwards/magic",
+      "commit": "fc5daa9e2856b89a0a3056f296ded1fd4474e39e"
+    },
+    "tt-support-tools": {
+      "repo": "https://github.com/TinyTapeout/tt-support-tools",
+      "commit": "9d13ff3e3e6202090740110438c6a10c1d62ca0f",
+      "version": "-"
+    }
+  },
+  "outputs": {
+    "magic/die_area_1x1.txt": "be55a8ec443f9bb2ae213bfbbe25a50e5041ad8a4ddbf75df75206a8a8e0f3fa",
+    "magic/die_area_2x2.txt": "38d128e94f70dd379524ddc7301225e71a25b4bfbb66f5c25d1479a712f6e3c8",
+    "program/tech_data.json": "ee2ef71969379a9fffac85e3bbbef2cc9cad9af1b924a182540a7a3ccd9252d1"
+  }
+}

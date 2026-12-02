@@ -280,3 +280,12 @@ COMPARATORS[pnm_image.NAME] = pnm_image.canonicalize
 COMPARATORS[svg_shape.NAME] = svg_shape.canonicalize
 PAIRWISE[ps_text.NAME] = ps_text.compare
 PAIRWISE[pnm_image.NAME] = pnm_image.compare
+
+# The M13 shuttle comparators (m13-tapeout-shuttle design D13, task 5.3); their rules are in package_tree.py's
+# docstring: ``package-tree`` (a package listing in MANIFEST.sha256 form, pairwise: missing, extra and changed
+# paths) and ``program-verdicts`` (a program precheck's normalised verdicts: check names and verdicts in order).
+from . import package_tree  # noqa: E402
+
+COMPARATORS[package_tree.NAME] = package_tree.canonicalize
+COMPARATORS[package_tree.VERDICTS_NAME] = package_tree.canonicalize_verdicts
+PAIRWISE[package_tree.NAME] = package_tree.compare
