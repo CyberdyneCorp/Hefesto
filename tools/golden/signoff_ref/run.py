@@ -15,7 +15,9 @@ step runs in its own directory (``<work>/<case>/<step>/``, with ``input`` linkin
 ``magic``
     ``magic -dnull -noconsole -rcfile <rc> <script>``;
 ``netgen``
-    ``netgen -batch <argv>``.
+    ``netgen -batch <argv>``;
+``deck``
+    a PDK KLayout deck, ``klayout -b -r <deck> -rd <name>=<value>...``.
 
 Each step's result is written to ``<out>/tests/golden/TAPEOUT/<case>/expected/<step>.json``: the verdict,
 the message, the return value or exit status, and the log, output and result lines with every absolute
@@ -165,7 +167,21 @@ def netgen_step(step: dict, ctx: Context, step_dir: Path) -> dict:
     return {"verdict": "pass" if proc.returncode == 0 else "fail", "exit_code": proc.returncode, "result_lines": lines}
 
 
-KINDS = {"python": python_step, "python-script": python_step, "magic": magic_step, "netgen": netgen_step}
+def deck_step(step: dict, ctx: Context, step_dir: Path) -> dict:
+    """A PDK KLayout deck run directly: ``klayout -b -r <deck> -rd <name>=<value>...``; the verdict is the
+    exit status and the item count of the report ``-rd report`` names."""
+    argv = ["klayout", "-b", "-r", ctx.resolve(step["deck"])]
+    for name, value in step["rd"].items():
+        argv += ["-rd", f"{name}={ctx.resolve(value)}"]
+    proc = run_process(argv, step_dir, ctx.resolve(step.get("env", {})), step_dir / "klayout.log")
+    report = Path(ctx.resolve(step["rd"]["report"]))
+    items = report.read_bytes().count(b"<item>") if report.is_file() else None
+    verdict = "pass" if proc.returncode == 0 and items == 0 else "fail"
+    return {"verdict": verdict, "exit_code": proc.returncode, "report_items": items}
+
+
+KINDS = {"python": python_step, "python-script": python_step, "magic": magic_step, "netgen": netgen_step,
+         "deck": deck_step}
 
 
 # --- cases ---------------------------------------------------------------------------------------------------
