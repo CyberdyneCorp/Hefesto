@@ -43,7 +43,8 @@ typed (or as snapped to the grid). The texts:
 - `TAPEOUT-SEALRING-003`: `invalid size "<text>": not a finite decimal
   number` (also for `inf`, `nan` and exponent forms such as `1e3`),
   `invalid size "<text>": more than 6 fractional digits`, `invalid size
-  "<text>": more than 32 characters`, `invalid size "<text>": must be
+  "<text>": more than 32 characters`, `invalid size "<text>": too large`
+  (more than 9 integer digits), `invalid size "<text>": must be
   positive`, and the minimum: `<recipe> seal ring: chip width <w> µm is too
   small; the minimum chip width is 38 µm` (sky130; `height` for the height;
   with `-outer`, `outer width <w> µm is too small; the minimum outer width
