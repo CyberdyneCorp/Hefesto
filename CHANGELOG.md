@@ -4,6 +4,22 @@ User-visible changes to Hefesto, newest first. Milestone details live in
 `openspec/changes/` and `docs/roadmap.md`; this file lists what a user of a
 release notices.
 
+## Unreleased (M10: plotting and routing, round 4)
+
+### Added
+
+- **Contributor guide for plotting and routing.**
+  `docs/contributing/plot-route.md` describes the plot, view-export and
+  route areas with their owners and tests, the `magic-cairo` capture
+  variant, the five plot and route fuzz targets and how to run them, and
+  how to regenerate the PNM Lanczos table.
+
+### Changed
+
+- **Exit check table.** The M10 plotting and routing section of
+  `docs/roadmap.md` has an exit table, with one row per item of design
+  D24 and its status and run id.
+
 ## Unreleased (M10: plotting and routing, round 3)
 
 ### Added
