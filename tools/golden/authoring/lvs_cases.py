@@ -828,9 +828,211 @@ def cmd_cases() -> list[Case]:
     ]
 
 
+# --- M9 R8 (LVSCORE): capture cases for decision-table rows that need netgen's observable result -----------
+# Written from the specs only (Q-LVS-30) for the round-7 proposals P7-1..P7-12 of docs/decisions/
+# m9-decision-table.md, R6-28 and the round-4/6 items "not established". Each case runs lvs at most once.
+
+R8_TOP_R = "* single\n.subckt top a b\nR1 a b 1k\n.ends\n"
+
+
+def _r8_top(*cards: str) -> str:
+    return "* network\n.subckt top a b\n" + "".join(c + "\n" for c in cards) + ".ends\n"
+
+
+def _r8_pinlist_case(cid: str, lists: str, blk2: str, top2: str, what: str) -> Case:
+    """P7-4 (R6-7): the pin-list form of equate classes on two non-empty cells with distinct pin names."""
+    return Case(cid, "lvs-setup-file", ["equate classes"],
+                f"equate classes \"-circuit1 blk\" ... \"-circuit2 blk2\" ... with {what} on two non-empty cells "
+                "blk (p q) and blk2 (x y); the pin table of the pair and ports of both cells after the run "
+                "(decision table R6-7, P7-4).",
+                [lvs("input/a.spice top", "input/b.spice top", "input/setup.tcl"),
+                 "ports \"-circuit1 blk\"", "ports \"-circuit2 blk2\""],
+                {"a.spice": "* a\n.subckt blk p q\nM1 p q p p nmos W=1u L=0.15u\n.ends\n"
+                            ".subckt top a y\nX1 a y blk\n.ends\n",
+                 "b.spice": "* b\n" + blk2 + top2,
+                 "setup.tcl": f"equate classes \"-circuit1 blk\" {lists}\n"}, lvs_outputs=True)
+
+
+def r8_red_prop_cases() -> list[Case]:
+    run = lvs("input/a.spice top", "input/b.spice top")
+    run_setup = lvs("input/a.spice top", "input/b.spice top", "input/setup.tcl")
+    nmos_assoc = ("permute default\nproperty {* nmos} add {AS double} {AD double}\n"
+                  "property {* nmos} associate {AS source} {AD drain}\n")
+    prop = "lvs-property-matching"
+    return [
+        Case("NG-PROP-13", prop, ["Series/parallel network reconciliation"],
+             "R1 1k in series with the parallel pair 2k, 3k (series device first) against one 1k resistor: the "
+             "circuit2 value netgen compares (decision table R6-3, P7-1).",
+             [run], {"a.spice": R8_TOP_R,
+                     "b.spice": _r8_top("R1 a n1 1k", "R2 n1 b 2k", "R3 n1 b 3k")}, lvs_outputs=True),
+        Case("NG-PROP-14", prop, ["Series/parallel network reconciliation"],
+             "The parallel pair 2k, 3k before the series device R3 1k, against one 1k resistor (R6-3, P7-1).",
+             [run], {"a.spice": R8_TOP_R,
+                     "b.spice": _r8_top("R1 a n1 2k", "R2 a n1 3k", "R3 n1 b 1k")}, lvs_outputs=True),
+        Case("NG-PROP-15", prop, ["Series/parallel network reconciliation"],
+             "Two parallel pairs in series (1k, 2k then 3k, 6k) against one 1k resistor (R6-3, P7-1).",
+             [run], {"a.spice": R8_TOP_R,
+                     "b.spice": _r8_top("R1 a n1 1k", "R2 a n1 2k", "R3 n1 b 3k", "R4 n1 b 6k")},
+             lvs_outputs=True),
+        Case("NG-RED-07", "lvs-device-reduction", ["Reduction schedule"],
+             "NG-RED-04's 2x2 network with one branch 1k, 2k against one 1k resistor and property default: the "
+             "failing check and its network dump (decision table R6-5, P7-2).",
+             [run_setup], {"a.spice": _r8_top("R1 a m 1k", "R2 m b 1k", "R3 a n 1k", "R4 n b 2k"),
+                           "b.spice": R8_TOP_R, "setup.tcl": "property default\n"}, lvs_outputs=True),
+        Case("NG-PROP-16", prop, ["Pin-associated properties"],
+             "NG-PROP-06's setup with only AS differing and no flip: whether detail lines appear (R6-4, P7-3).",
+             [run_setup],
+             {"a.spice": "* a\n.subckt top d g s b\nM1 d g s b nmos W=1u L=0.15u AS=1p AD=2p\n.ends\n",
+              "b.spice": "* b\n.subckt top d g s b\nM1 d g s b nmos W=1u L=0.15u AS=3p AD=2p\n.ends\n",
+              "setup.tcl": nmos_assoc}, lvs_outputs=True),
+        Case("NG-PROP-17", prop, ["Pin-associated properties"],
+             "NG-PROP-06's flipped device with the AS/AD values swapped and no associate: whether detail lines "
+             "appear (R6-4, P7-3).",
+             [run_setup],
+             {"a.spice": "* a\n.subckt top d g s b\nM1 d g s b nmos W=1u L=0.15u AS=1p AD=2p\n.ends\n",
+              "b.spice": "* b\n.subckt top d g s b\nM1 s g d b nmos W=1u L=0.15u AS=2p AD=1p\n.ends\n",
+              "setup.tcl": "permute default\nproperty {* nmos} add {AS double} {AD double}\n"},
+             lvs_outputs=True),
+        Case("NG-PROP-18", prop, ["When properties are checked"],
+             "NG-PROP-12 with the circuits swapped (tied drains in circuit 1, no-connect drains in circuit 2): the "
+             "(<flag>) value printed for each circuit (R3-7 d, OI-4).",
+             [run_setup],
+             {"a.spice": "* a\n.subckt top g s b\nM1 x g s b nmos W=1u L=0.15u\nM2 x g s b nmos W=1u L=0.15u\n.ends\n",
+              "b.spice": "* b\n.subckt top g s b\nM1 n1 g s b nmos W=1u L=0.15u\nM2 n2 g s b nmos W=1u L=0.15u\n.ends\n",
+              "setup.tcl": "property {* nmos} parallel {W add}\n"}, lvs_outputs=True),
+    ]
+
+
+def r8_setup_cases() -> list[Case]:
+    cap = "lvs-setup-file"
+    run_setup = lvs("input/a.spice top", "input/b.spice top", "input/setup.tcl")
+    par = {"a.spice": _r8_top("R1 a b 1k", "R2 a b 3k"), "b.spice": R8_TOP_R}
+    same = (".subckt blk2 x y\nM1 x y x x nmos W=1u L=0.15u\n.ends\n", ".subckt top a y\nX1 a y blk2\n.ends\n")
+    swap = (".subckt blk2 x y\nM1 y x y y nmos W=1u L=0.15u\n.ends\n", ".subckt top a y\nX1 y a blk2\n.ends\n")
+    return [
+        _r8_pinlist_case("NG-SET-14", "{p q} \"-circuit2 blk2\" {x y}", *same, "one-entry lists in the same order"),
+        _r8_pinlist_case("NG-SET-15", "{p q} \"-circuit2 blk2\" {y x}", *swap, "one-entry lists in swapped order"),
+        _r8_pinlist_case("NG-SET-16", "{{p 2} {q 1}} \"-circuit2 blk2\" {{x 2} {y 1}}", *same,
+                         "two-entry {name index} lists"),
+        Case("NG-SET-17", cap, ["property series and parallel controls"],
+             "property {* r} parallel {value add} then {value par} on 1k parallel 3k against one 1k resistor: the "
+             "compared value (4000 or 750) (P7-5).",
+             [run_setup], {**par, "setup.tcl": "property {* r} parallel {value add}\n"
+                                               "property {* r} parallel {value par}\n"}, lvs_outputs=True),
+        Case("NG-SET-18", cap, ["property series and parallel controls"],
+             "The reverse order of NG-SET-17: {value par} then {value add} (P7-5).",
+             [run_setup], {**par, "setup.tcl": "property {* r} parallel {value par}\n"
+                                               "property {* r} parallel {value add}\n"}, lvs_outputs=True),
+        Case("NG-SET-19", cap, ["permute command"],
+             "permute default with a resistor-class cell rmod defined as a subcircuit with pins end_a and x (no "
+             "end_b): the messages and whether its swapped instances match (P7-6).",
+             [run_setup],
+             {"a.spice": "* a\n.subckt rmod end_a x\nR1 end_a x 1k\n.ends\n.subckt top a b\nX1 a b rmod\n.ends\n",
+              "b.spice": "* b\n.subckt rmod end_a x\nR1 end_a x 1k\n.ends\n.subckt top a b\nX1 b a rmod\n.ends\n",
+              "setup.tcl": "model \"-circuit1 rmod\" resistor\nmodel \"-circuit2 rmod\" resistor\npermute default\n"},
+             lvs_outputs=True),
+    ]
+
+
+def r8_alg_read_cases() -> list[Case]:
+    bin_name = "ééx"
+    return [
+        Case("NG-ALG-08", "lvs-comparison-algorithm", ["Forced equivalences"],
+             "equate nodes and equate elements lines (four-name and two-name forms) in a setup file: stdout, "
+             "stderr and the Error <file>:<line> lines (P7-7).",
+             [lvs("input/a.spice top", "input/b.spice top", "input/setup.tcl")],
+             {"a.spice": "* a\n.subckt top a b\nR1 a b 1k\n.ends\n",
+              "b.spice": "* b\n.subckt top a b\nR1 a b 1k\n.ends\n",
+              "setup.tcl": inline_setup("equate nodes {top 0} a {top 1} a", "equate nodes a a",
+                                        "equate elements {top 0} R1 {top 1} R1", "equate elements R1 R1",
+                                        "puts done")}, lvs_outputs=True),
+        Case("NG-NAME-04", "lvs-netlist-input", ["SPICE lexical structure"],
+             "An unknown card whose first token is mostly non-ASCII bytes, then a net name of the same bytes in "
+             "another file: whether 'appears to be binary' appears and where reading stops (decision table R6-1, "
+             "P7-8).",
+             ["readnet spice input/card.spice", "contents {top 0}", "readnet spice input/net.spice",
+              "contents {top 1}"],
+             {"card.spice": f"* unknown card\n.subckt top a b\nR1 a b 1k\n{bin_name} a b\nR2 a b 2k\n.ends\n",
+              "net.spice": f"* net name\n.subckt top a b\nR1 a {bin_name} 1k\nR2 {bin_name} b 2k\n.ends\n"}),
+        Case("NG-READ-14", "lvs-netlist-input", ["SPICE lexical structure"],
+             "X1 a b sub p=x\"1 + 2\" and a single quote after a letter with a partner (q=y'1 + 2'): the parameter "
+             "token, through string properties compared against plain values (P7-9).",
+             [lvs("input/a.spice top", "input/b.spice top", "input/setup.tcl")],
+             {"a.spice": "* a\n.subckt sub p n\n.ends\n.subckt sub2 p n\n.ends\n.subckt top a b\n"
+                         "X1 a b sub p=x\"1 + 2\"\nX2 b a sub2 q=y'1 + 2'\n.ends\n",
+              "b.spice": "* b\n.subckt sub p n\n.ends\n.subckt sub2 p n\n.ends\n.subckt top a b\n"
+                         "X1 a b sub p=z\nX2 b a sub2 q=z\n.ends\n",
+              "setup.tcl": "property {* sub} add {p string}\nproperty {* sub2} add {q string}\n"},
+             lvs_outputs=True),
+    ]
+
+
+def r8_hier_rep_cases() -> list[Case]:
+    cap = "lvs-hierarchy"
+    p10 = {"a.spice": "* a\n.subckt top a b\nX1 a b r1 w=1\nX2 a b r1\n.ends\n.subckt r1 p n w=1\n.ends\n",
+           "b.spice": "* b\n.subckt top a b\nX1 a b r1 w=2\n.ends\n.subckt r1 p n w=1\n.ends\n",
+           "setup.tcl": "property {* r1} add {w double}\nproperty {* r1} parallel {w add}\n"}
+    buf = ".subckt buf A Y2 Y1\nR1 A Y1 1k\n{zero}.ends\n.subckt top a y\nX1 a y y buf\n.ends\n"
+    return [
+        Case("NG-HIER-14", cap, ["Final result"],
+             "NG-PROP-10 with the two files swapped: the file named by 'Verify:  cell <c> has no elements' "
+             "(P7-10).",
+             [lvs("input/b.spice top", "input/a.spice top", "input/setup.tcl")], dict(p10), lvs_outputs=True),
+        Case("NG-HIER-15", cap, ["Final result"],
+             "NG-PROP-10 after readnet of a third file: the file named by 'Verify:  cell <c> has no elements' "
+             "(P7-10).",
+             ["readnet spice input/c.spice", lvs("input/a.spice top", "input/b.spice top", "input/setup.tcl")],
+             {**p10, "c.spice": "* third\n.subckt other a b\nR1 a b 1k\n.ends\n"}, lvs_outputs=True),
+        Case("NG-HIER-16", cap, ["lvs per-pair flow"],
+             "A subcell pair sub where only circuit 2's sub has no devices: the summary and the Netlists line of "
+             "the pair (P7-11).",
+             [lvs("input/a.spice top", "input/b.spice top")],
+             {"a.spice": "* a\n.subckt sub a b\nR1 a b 1k\nR2 a b 2k\n.ends\n"
+                         ".subckt top a b\nX1 a b sub\nR1 a b 5k\n.ends\n",
+              "b.spice": "* b\n.subckt sub a b\n.ends\n.subckt top a b\nX1 a b sub\nR1 a b 5k\n.ends\n"},
+             lvs_outputs=True),
+        Case("NG-HIER-17", cap, ["Duplicate and shorted pins"],
+             "NG-HIER-07 with the ports in the order Y2 Y1: the order of the names in 'Pins ... are shorted' "
+             "and the dropped port (P7-12).",
+             [lvs("input/a.spice top", "input/b.spice top")],
+             {"a.spice": buf.format(zero="R2 Y1 Y2 0\n"), "b.spice": buf.format(zero="")}, lvs_outputs=True),
+        Case("NG-HIER-18", cap, ["Flattening semantics"],
+             "The setup command flatten class on a cell whose device takes v='w*2' from the call's w=3 (default "
+             "w=1), against a flat cdev v=6: whether the setup flatten re-evaluates the expression.",
+             [lvs("input/a.spice top", "input/b.spice top", "input/setup.tcl")],
+             {"a.spice": ".subckt cdev p n\n.ends\n.subckt sub a b w=1\nX1 a b cdev v='w*2'\n.ends\n"
+                         ".subckt top a b\nX1 a b sub w=3\n.ends\n",
+              "b.spice": ".subckt cdev p n\n.ends\n.subckt top a b\nX1 a b cdev v=6\n.ends\n",
+              "setup.tcl": "property {* cdev} add {v double}\nflatten class \"-circuit1 sub\"\n"},
+             lvs_outputs=True),
+        Case("NG-PIN-10", cap, ["Pin matching", "Black boxes and flattening prohibitions"],
+             "A mismatched subcell sub kept whole by -noflatten={sub} whose port B is named C in circuit 2: "
+             "forced pin pairing by name when one name has no partner.",
+             [lvs("input/a.spice top", "input/b.spice top", "", "-noflatten={sub}")],
+             {"a.spice": ".subckt sub A B Y\nR1 A Y 1k\nR2 B Y 2k\n.ends\n.subckt top a b y\nX1 a b y sub\n.ends\n",
+              "b.spice": ".subckt sub Y C A\nR1 A Y 1k\nR2 C Y 2k\nR3 A C 3k\n.ends\n"
+                         ".subckt top a b y\nX1 y b a sub\n.ends\n"}, lvs_outputs=True),
+        Case("NG-REP-06", "lvs-reports", ["JSON file"],
+             "Two series-merged 1k resistors against one 2k resistor with -json: the M of the merged device in "
+             "comp.json (decision table R6-28).",
+             [lvs("input/a.spice top", "input/b.spice top", "", "-json")],
+             {"a.spice": _r8_top("R1 a m 1k", "R2 m b 1k"), "b.spice": _r8_top("R1 a b 2k")},
+             lvs_outputs=True, json=True),
+        Case("NG-REP-07", "lvs-reports", ["Device mismatch report", "JSON file"],
+             "NG-REP-04 without % in the names (a_d, b\"q, n_s): the pin table and the pins of the JSON file.",
+             [lvs("input/a.spice top", "input/b.spice top", "", "-json")],
+             {"a.spice": ".subckt top a_d b\"q\nR1 a_d b\"q 1k\nR2 a_d n_s 1k\n.ends\n",
+              "b.spice": ".subckt top a_d b\"q\nR1 a_d b\"q 1k\n.ends\n"}, lvs_outputs=True, json=True),
+    ]
+
+
+def r8_cases() -> list[Case]:
+    return r8_red_prop_cases() + r8_setup_cases() + r8_alg_read_cases() + r8_hier_rep_cases()
+
+
 def all_cases() -> list[Case]:
     return (set_cases() + pdk_cases() + read_cases() + name_cases() + hier_cases() + pin_cases() + rep_cases() +
-            cmd_cases() + alg_cases() + red_cases() + prop_cases())
+            cmd_cases() + alg_cases() + red_cases() + prop_cases() + r8_cases())
 
 
 # --- writing ----------------------------------------------------------------------------------------------

@@ -151,3 +151,34 @@ Captures (netgen 1.5.327): `golden-capture.yml` run 46467964752 (NG-HIER-11..13,
 - NG-PROP-12: the OI-4 flags are `(1)` for no connects and `(0)` for tied pins.
 
 Replay after M9 R6 (LVSFLOW): `comp.out` of NG-HIER-11, NG-PIN-03, -07, NG-PROP-10 and NG-SET-08 now replays and is compared; NG-PDK-01 (both outputs) replays on the ci.yml legs that stage the sky130-xschem set. Still deferred, with the reason in `lvs_cases.py`: NG-HIER-07 (lvs/reduce), NG-HIER-12, NG-PIN-02, -05 (pin matching of a pair that is not equivalent needs lvs/cmp's class partition), NG-HIER-13 (`property add` default tolerance, lvs/setup), NG-PIN-08 (lvs/cmp), NG-PIN-09, NG-PROP-12 (lvs/prop), NG-REP-02, -03 `comp.json` (property values, lvs/hier/fragments.cpp), NG-PDK-02, -03 (no ci.yml leg stages their sets).
+
+## Added in M9 R8 (LVSCORE, LVS implementation team)
+
+Written from the specs only by `lvs_cases.py` (`r8_cases()`, provenance `hefesto`) for the round-7 capture-case proposals P7-1..P7-12 of `docs/decisions/m9-decision-table.md`, R6-28 and the round-4/6 items the spec team could not establish. Each runs `lvs` at most once, so its `comp.out` is the only run's.
+
+| ID | capability | input description (tech, layout, commands) | what to capture | requirement(s) covered |
+|---|---|---|---|---|
+| NG-PROP-13 | lvs-property-matching | `R1 1k` in series with the parallel pair `2k`, `3k` against one `1k` (P7-1, R6-3) | `circuit2:` value | Series/parallel network reconciliation |
+| NG-PROP-14 | lvs-property-matching | the parallel pair `2k`, `3k` before the series `1k` (P7-1, R6-3) | `circuit2:` value | Series/parallel network reconciliation |
+| NG-PROP-15 | lvs-property-matching | two parallel pairs (`1k`, `2k`; `3k`, `6k`) in series (P7-1, R6-3) | `circuit2:` value | Series/parallel network reconciliation |
+| NG-RED-07 | lvs-device-reduction | NG-RED-04 with one branch `1k`, `2k`, `property default` (P7-2, R6-5) | network dump, compared values | Reduction schedule |
+| NG-PROP-16 | lvs-property-matching | NG-PROP-06's setup, only `AS` differing, no flip (P7-3, R6-4) | detail lines | Pin-associated properties |
+| NG-PROP-17 | lvs-property-matching | NG-PROP-06's flip without `associate` (P7-3, R6-4) | detail lines | Pin-associated properties |
+| NG-PROP-18 | lvs-property-matching | NG-PROP-12 with the circuits swapped (R3-7 d, OI-4) | `(<flag>)` per circuit | When properties are checked |
+| NG-SET-14 | lvs-setup-file | pin-list `equate classes`, one-entry lists, same order, non-empty cells (P7-4, R6-7) | pin table, `ports` | equate classes |
+| NG-SET-15 | lvs-setup-file | the same with swapped order (P7-4, R6-7) | pin table, `ports` | equate classes |
+| NG-SET-16 | lvs-setup-file | the same with `{name index}` entries (P7-4, R6-7) | pin table, `ports` | equate classes |
+| NG-SET-17 | lvs-setup-file | `parallel {value add}` then `{value par}` on `1k` ∥ `3k` (P7-5) | compared value | property series and parallel controls |
+| NG-SET-18 | lvs-setup-file | the reverse order (P7-5) | compared value | property series and parallel controls |
+| NG-SET-19 | lvs-setup-file | `permute default` with a resistor-class subcircuit lacking `end_b` (P7-6) | messages, permutation | permute command |
+| NG-ALG-08 | lvs-comparison-algorithm | `equate nodes`/`equate elements` in a setup file (P7-7) | stdout, stderr, `Error` lines | Forced equivalences |
+| NG-NAME-04 | lvs-netlist-input | unknown card with a mostly non-ASCII first token; a net name of the same bytes (P7-8, R6-1) | `appears to be binary`, where reading stops | SPICE lexical structure |
+| NG-READ-14 | lvs-netlist-input | `p=x"1 + 2"` and `q=y'1 + 2'` on calls (P7-9) | the parameter token | SPICE lexical structure |
+| NG-HIER-14 | lvs-hierarchy | NG-PROP-10 with the files swapped (P7-10) | the `Verify:  cell <c>` name | Final result |
+| NG-HIER-15 | lvs-hierarchy | NG-PROP-10 after `readnet` of a third file (P7-10) | the `Verify:  cell <c>` name | Final result |
+| NG-HIER-16 | lvs-hierarchy | subcell pair where only circuit 2 has no devices (P7-11) | summary, `Netlists` line | lvs per-pair flow |
+| NG-HIER-17 | lvs-hierarchy | NG-HIER-07 with the ports in the order `Y2 Y1` (P7-12) | `Pins … are shorted` order | Duplicate and shorted pins |
+| NG-HIER-18 | lvs-hierarchy | setup `flatten class` on a cell with an expression property | the compared value | Flattening semantics |
+| NG-PIN-10 | lvs-hierarchy | forced pin pairing by name, one name without a partner | pin table | Pin matching; Black boxes and flattening prohibitions |
+| NG-REP-06 | lvs-reports | two series-merged resistors against one, `-json` (R6-28) | merged `M` in `comp.json` | JSON file |
+| NG-REP-07 | lvs-reports | NG-REP-04 without `%` in the names | pin table, JSON pins | Device mismatch report; JSON file |
