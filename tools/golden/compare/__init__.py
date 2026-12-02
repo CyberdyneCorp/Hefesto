@@ -280,3 +280,16 @@ COMPARATORS[pnm_image.NAME] = pnm_image.canonicalize
 COMPARATORS[svg_shape.NAME] = svg_shape.canonicalize
 PAIRWISE[ps_text.NAME] = ps_text.compare
 PAIRWISE[pnm_image.NAME] = pnm_image.compare
+
+# The M13 fill and density comparators (m13-tapeout-fill design D16, task 4.3); their rules are in each module's
+# docstring: ``density-text`` (the check_density.py report byte for byte after its three time stamps, the
+# difference named by report section, density_text.py) and ``density-json[:tol=<abs>]`` (hefesto.density/1
+# reports: exact, or against a KLayout deck's projection within a tolerance, density_json.py), both pairwise.
+from . import density_json, density_text  # noqa: E402
+
+COMPARATORS[density_text.NAME] = density_text.canonicalize
+COMPARATORS[density_json.NAME] = density_json.canonicalize
+_Comparators.PARAMETRIZED[density_json.NAME] = density_json.parametrized
+PAIRWISE[density_text.NAME] = density_text.compare
+PAIRWISE[density_json.NAME] = density_json.compare
+_Pairwise.PARAMETRIZED[density_json.NAME] = density_json.pairwise
