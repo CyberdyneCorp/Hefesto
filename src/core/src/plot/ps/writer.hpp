@@ -20,7 +20,9 @@
 
 #pragma once
 
+#include <algorithm>
 #include <array>
+#include <charconv>
 #include <cstdint>
 #include <functional>
 #include <ostream>
@@ -128,6 +130,28 @@ class Writer {
   void cell_outline(const db::CellUse& use, std::int32_t x, std::int32_t y, const db::Transform& to_root);
   void label_marker(const db::Rect& root_rect);
   void label_text(const db::Label& label);
+
+  /// Writes `values` separated by spaces, then `suffix` (at most 8
+  /// characters), in one write: the paint lines are most of a plot, and
+  /// std::to_chars prints integers exactly as `<<` does (task 14.1).
+  template <typename... Ints>
+  void emit(std::string_view suffix, Ints... values) {
+    constexpr std::size_t kIntChars = 24;
+    std::array<char, (kIntChars * sizeof...(Ints)) + 8> buffer{};
+    char* p = buffer.data();
+    char* const end = buffer.data() + buffer.size();
+    bool first = true;
+    const auto put = [&](auto value) {
+      if (!first) {
+        *p++ = ' ';
+      }
+      first = false;
+      p = std::to_chars(p, end, value).ptr;
+    };
+    (put(values), ...);
+    p = std::copy_n(suffix.data(), std::min<std::size_t>(suffix.size(), 8), p);
+    out_.write(buffer.data(), p - buffer.data());
+  }
 
   std::ostream& out_;
   const Region& region_;
