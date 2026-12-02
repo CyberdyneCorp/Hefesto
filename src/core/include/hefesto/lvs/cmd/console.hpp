@@ -13,7 +13,7 @@
 // two `Warning: netgen command ...` lines for the netgen commands that a
 // Tcl builtin of the same name keeps qualified). OFF prints one banner line
 // naming Hefesto's console and no warnings: the commands that stay
-// qualified are documented, not announced (proposed decision row R9-CMD-1).
+// qualified are documented, not announced (decision row R9-CMD-1).
 //
 // Added in M9 R9. Owner: LVSCMD.
 
@@ -49,7 +49,7 @@ enum class ConsoleStream : std::uint8_t { out, err };
 /// the reader's undefined-cell warnings (LVS-READ-016, `Call to undefined
 /// subcircuit <c>` and `Creating placeholder cell definition.`) go to stdout
 /// as netgen prints them (golden captures NG-PROP-02, NG-PDK-01, ...;
-/// proposed decision row R9-CMD-3); OFF they are warnings on stderr.
+/// decision row R9-CMD-3); OFF they are warnings on stderr.
 [[nodiscard]] ConsoleStream console_stream(const diag::Diagnostic& diagnostic, bool netgen_compat = false) noexcept;
 
 /// The text the console prints for `diagnostic`: the message alone, without

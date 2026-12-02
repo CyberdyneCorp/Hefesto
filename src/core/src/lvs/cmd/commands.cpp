@@ -190,7 +190,7 @@ std::string name_word(const NetlistName& name) {
 
 /// With netgen-compat ON and a log, netgen's log-close text `Logging to file
 /// "<log>" disabled` comes before the run's last line `LVS Done.` (golden
-/// captures of tests/golden/LVS; proposed decision row R9-CMD-4).
+/// captures of tests/golden/LVS; decision row R9-CMD-4).
 std::string with_log_close(std::string text, const std::string& log, bool netgen_log) {
   constexpr std::string_view kDone = "LVS Done.\n";
   if (netgen_log && text.ends_with(kDone)) {
@@ -388,7 +388,7 @@ diag::Status LvsCommand::evaluate(const LvsArguments& args, LvsJob& job) {
 // before the netlists are read ("lvs command syntax"; M9 R9: `-json` and
 // `-list` printed theirs after the run). With netgen-compat ON a
 // `-noflatten` value is announced as netgen's console does (`Will not
-// flatten these subcells: <entries>`; proposed decision row R9-CMD-2); OFF
+// flatten these subcells: <entries>`; decision row R9-CMD-2); OFF
 // prints nothing for it, as the spec states no message.
 void LvsCommand::announce_options(const std::vector<std::string>& words, const RunOptions& options) {
   for (const auto& word : words) {
@@ -500,7 +500,7 @@ cmd::CommandResult LvsCommand::start(const cmd::Invocation& invocation) {
   }
   if (!logging_off(args.log)) {
     say("Comparison output logged to file " + args.log);
-    if (job.options.netgen_compat) {  // netgen's log-open text (proposed decision row R9-CMD-4)
+    if (job.options.netgen_compat) {  // netgen's log-open text (decision row R9-CMD-4)
       say("Logging to file \"" + args.log + "\" enabled");
       say("");
     }

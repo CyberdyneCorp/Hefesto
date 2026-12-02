@@ -385,3 +385,11 @@ Magic reference: commit fc5daa9e (8.3.694).
 - Evidence: golden UI-G-002 (`id` fails with an empty result, run 42803858356); utils/lookup.c:90-103 (Lookup), dbwind/DBWcommands.c:349 and :366 (the `get<TAB>OR` and `id<TAB>OR` entries), tcltk/tclmagic.c (quiet dispatch).
 - Options: replicate with magic-compat on (aliases fail quietly; with magic-compat off they run `identify` and `getcell`) | fix everywhere (`id` and `get` run `identify` and `getcell`; record UI-G-002 as a deviation)
 - Recommendation: replicate under magic-compat (X-2 tier 2: a cosmetic lookup quirk, observable in scripts), which is what the round-3 tree implements (`ui::magic_lookup_ambiguous`, tests "id is an alias of identify only with magic-compat off" and "get is an alias of getcell only with magic-compat off"); with magic-compat off the aliases work.
+
+## Round 9 rows (M9 LVS shell, 2026-12-02)
+
+Behaviours no Q-row covered, raised by the SHELL workstream of M9 round 9 (`docs/decisions/m9-decision-table.md` "Rows of round 9") and approved with the recommended option under the user's standing rule of 2026-12-02 (follow the recommendation). The LVS-Browser board's design sign-off stays with the user personally.
+
+### R9-SHELL-1 to R9-SHELL-3: the LVS result browser
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation)
+- Resolution: the browser is a card floating over the canvas, top right (R9-SHELL-1); one probe highlights at most 65536 tiles and says `first 65536` beyond that (R9-SHELL-2); a probe place in a subcell pair is not drawn while another root cell is shown, the status reads `not in the shown layout` (R9-SHELL-3).

@@ -289,7 +289,7 @@ Decision X-2 (tiered bug handling) applies to these entries, behind the `netgen-
 - Resolution: decided by D-2 (2026-11-06): a separate `netgen-compat` project setting, default ON, defined in capability `hefesto-magic-compat-mode` next to `magic-compat` (X-2 amendment).
 - Amendment (round 8, R8-1, R8-3, R8-6, R8-8, R8-9, R8-10): Status: approved 2026-12-02 (user: follow every recommendation of the round-8 decisions; `docs/decisions/m9-decision-table.md` R8-1, R8-3, R8-6, R8-8, R8-9, R8-10, each (A); the `Resolution:` above is unchanged)
 - Resolution (amendment, approved 2026-12-02): a failed read takes no file number, in both modes (R8-1). With `netgen-compat` ON the compared value of a merged network uses the par rule over every record against a single record and the sum against a series chain; OFF the electrical value (R8-3; ON against a series chain not yet implemented). With ON a class instanced inside itself prints netgen's `Fatal:` line, stops the read and keeps what was read; OFF the read fails and is rolled back (R8-6). Indices of `{name index}` pin lists count from 1 in both modes (R8-8). With ON the `Parallelized instances disagree on pin connections` block has no `<i1> vs. <i2>:` header and names each pin by its net; OFF keeps the header and the class pin name (R8-9). OFF folds `M` and `S` into each record and reads the markers as series terms and parallel branches (R8-10).
-- Amendment (round 9, R8-3 implementation; `docs/decisions/m9-decision-table.md` "Round 9 (2026-12-02)"; the `Resolution:` lines above are unchanged): with `netgen-compat` ON a network whose partner is a series chain is now summed over every record (NG-HIER-08: 4000), each record counting `M` x `S` times (proposed row R9-CORE-1 for an `M` read from the netlist); capture P8-4 (NG-PROP-19 to -23) agrees, a parallel pair against a chain being summed too.
+- Amendment (round 9, R8-3 implementation; `docs/decisions/m9-decision-table.md` "Round 9 (2026-12-02)"; the `Resolution:` lines above are unchanged): with `netgen-compat` ON a network whose partner is a series chain is now summed over every record (NG-HIER-08: 4000), each record counting `M` x `S` times (row R9-CORE-1 for an `M` read from the netlist); capture P8-4 (NG-PROP-19 to -23) agrees, a parallel pair against a chain being summed too.
 
 ### Q-LVS-29: `equate classes -unique` uses a random suffix
 - Kind: quirk
@@ -410,3 +410,19 @@ Decision X-2 (tiered bug handling) applies to these entries, behind the `netgen-
 - Resolution (addition, approved 2026-11-26): fix, in both modes — one read also stops with `LVS-READ-025` after 65,536 `.INCLUDE` reads, and once the files it includes hold more than 64 times the logical-line limit in bytes (1 GiB with the default limit), so an include tree that multiplies below the depth limit cannot make a read run for hours; these two guards follow from the limits above and are not separate settings. The include depth counts the top file (the top file is depth 1, so the default allows 63 nested includes). The device limit counts every instance of the netlist database the read adds to (all files read into it), not the instances of one file. `lvs-netlist-input` "Input limits" states this with four scenarios. Approved under the user's standing rule 2026-11-26.
 - Amendment (round 8, R8-12 and R8-14): Status: approved 2026-12-01 (R8-12) and 2026-12-02 (R8-14) under the user's standing rule of 2026-11-25 for crafted-input resource limits in both modes (`docs/decisions/m9-decision-table.md` R8-12, R8-14; the `Resolution:` above is unchanged)
 - Resolution (amendment, approved under the standing rule): one setup evaluation makes at most 256 `readnet`/`readlib` reads (`LVS-SETUP-006` past it; lowerable, capped at 512) (R8-12); one structural Verilog read makes at most 65536 generate-loop iterations (`LVS-READ-028`; it was 16777216; lowerable, capped at 131072) (R8-14). Both modes.
+
+## Round 9 rows (M9, 2026-12-02)
+
+Behaviours no Q-row covered, raised by M9 round 9 (`docs/decisions/m9-decision-table.md` "Round 9 (2026-12-02)", "Rows of round 9", which holds each row's question, options and tests) and approved with the recommended option under the user's standing rule of 2026-12-02 (follow the recommendation).
+
+### R9-CORE-1: a record with `M` > 1 summed against a series chain
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation)
+- Resolution: (A): with `netgen-compat` ON every record counts `M` x `S` times in series in the sum against a series chain (R8-3), whatever the origin of `M`; OFF unchanged. Capture P9-1 is added to the next capture batch.
+
+### R9-CMD-1 to R9-CMD-4: the `--netgen` console texts
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation)
+- Resolution: (A) for each: with `netgen-compat` ON the console copies netgen's banner (R9-CMD-1), the `Will not flatten these subcells: <entries>` announcement (R9-CMD-2), the undefined-cell warnings on stdout (R9-CMD-3) and the `Logging to file "<log>" enabled|disabled` texts (R9-CMD-4); OFF prints one Hefesto banner line, no announcement, the warnings on stderr and no log texts.
+
+### R9-CMD-5: probe hierarchy levels (standing rule for crafted-input limits)
+- Status: approved 2026-12-02 under the standing rule of 2026-11-25 (both modes, the recommended value)
+- Resolution: `lvs probe` peels at most 512 hierarchy levels of one probed name (`lvs::kMaxProbeLevels`).

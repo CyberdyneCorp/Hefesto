@@ -730,3 +730,21 @@ xschem is GPL-2.0-or-later, including its `xschem_library/devices` symbols (they
 - Spec effect: `schematic-command` "xschem compatibility command" row `simulate` (fix pass of M9 R5 text).
 - Resolution: other: (a): `xschem simulate [<callback>]` loads the job's result from the session's result store root (`<root>/<job>/result.raw`, `sim` when unset). When the result could not be stored (`SIM-CMD-015`), nothing is loaded before the callback; a stored result that cannot be read raises `SCHEM-SIM-006`, keeps the results loaded before and runs no callback; a run that gives no plot fails the job, so `xschem simulate` raises before the callback. Both `xschem-compat` modes until the task 3.9 capture SCHEM-SIM-09 is compared; where it differs, `xschem-compat` ON is aligned with it (decision table R7-GOLDEN rows). Approved by the user 2026-12-01 with the recommended option (R5-7 (a)).
 - Amendment 2026-12-02 (user decision, recommended option of R7-GOLDEN-2 of `docs/decisions/m9-decision-table.md`): with `xschem-compat` ON, `xschem simulate <callback>` returns empty and loads nothing before the callback, as SCHEM-SIM-09; OFF keeps the resolution above. Implemented by the next SCHEMSIM round; both modes behave as OFF until then.
+
+## Round 9 rows (M9 schematic-driven LVS, 2026-12-02)
+
+Behaviours no Q-row covered, raised by the SCHEMLVS workstream of M9 round 9 (`docs/decisions/m9-decision-table.md` "Rows of round 9" holds the questions and options) and approved with the recommended option under the user's standing rule of 2026-12-02 (follow the recommendation). None differs by compat mode.
+
+### R9-SCHEM-1 to R9-SCHEM-4: `schematic lvs`
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation)
+- Resolution: (a) for each: the layout cell defaults to the schematic file name without `.sch` and the setup to the active schematic PDK's netgen setup file (R9-SCHEM-1); a document with unsaved changes is refused with `SCHEM-CMD-004` (R9-SCHEM-2); SCHEM-LVS-01's `stdout.txt` and `stderr.txt` (the consoles of Magic, xschem and netgen) are an approved deviation (R9-SCHEM-3); `schematic lvs -toschematic` selects only in the active document and returns the file and object, the desktop opens or descends (R9-SCHEM-4).
+
+### Q-SCHEM-82: SCHEM-LVS-01 console outputs (records R9-SCHEM-3)
+- Kind: other
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation) (recorded by the M9 round-9 integration from R9-SCHEM-3 so the golden deviation of SCHEM-LVS-01 can cite it)
+- xschem behavior: SCHEM-LVS-01's capture runs Magic (extraction), xschem (netlist) and netgen (`lvs`) in one driver, so its `stdout.txt` and `stderr.txt` hold the three tools' consoles (banners, extraction and netgen texts); `hefesto-cli` runs the same flow as `schematic lvs` in one session and prints none of them.
+- Evidence: golden case SCHEM-LVS-01 (`stdout.txt`, `stderr.txt`); `docs/decisions/m9-decision-table.md` row R9-SCHEM-3.
+- Options: (a) an approved deviation for `stdout.txt` and `stderr.txt`; `inv_1.spice`, `layout.spice`, `lvs.out` and the exit status stay compared | (b) re-author the case so the capture keeps only the files | (c) keep them deferred.
+- Recommendation: (a): the consoles are the three tools' own, not schematic-LVS results.
+- Spec effect: none (`schematic-simulation-integration` "Schematic-driven LVS command" names the result files, not console text).
+- Resolution: other: (a): SCHEM-LVS-01 `stdout.txt` and `stderr.txt` are an approved deviation; `lvs.out` stays deferred to M9 (the order of the top pair's final "Subcircuit pins" table, an LVS-engine item).

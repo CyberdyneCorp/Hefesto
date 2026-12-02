@@ -1268,15 +1268,72 @@ Recorded by the CORE workstream of M9 round 9 (branch `m9-round9-lvs-core`), whi
 | NG-PROP-22 | NG-PROP-21 with the pair first: `circuit1: 2000   circuit2: 4000` | same | R8-3 |
 | NG-PROP-23 | chains 1k + 1k and 1k + 3k: `circuit1: 2000   circuit2: 4000` | same | R8-3 |
 
-### Proposed rows of round 9 (not approved; for the user)
+### Rows of round 9
 
-Each follows the standing rule (`netgen-compat` ON copies a capture where one exists, OFF does the intended thing). INTEGRATION adds the other workstreams' R9 rows here.
+Each follows the standing rule for behaviour no Q-row covers (`netgen-compat` ON copies a capture where one exists, OFF does the intended thing). Raised as proposals by the CORE, LVSCMD, SCHEMLVS and SHELL workstreams; recorded by the round-9 INTEGRATION step (branch `m9-round9-lvs`) and approved 2026-12-02 with the recommended option under the user's standing rule of 2026-12-02 (follow the recommendation). The row IDs carry their workstream and do not collide, so none was renumbered.
 
 #### R9-CORE-1: a record with `M` > 1 summed against a series chain
-- Status: proposed 2026-12-02 (CORE, M9 round 9; implemented; awaiting the user)
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Was: proposed (CORE, M9 round 9; implemented).
+- Resolution: (A), as implemented: with `netgen-compat` ON every record counts `M` x `S` times in series in the sum against a series chain, whatever the origin of `M`; OFF unchanged. Capture P9-1 (`R1 a b 1k M=2` against the chain 1k + 1k, `-json`) goes into the next capture batch; if it disagrees the row is reopened.
 - Question: R8-3 (A) sums every record of a network whose partner is a series chain. NG-HIER-08 shows netgen summing to 4000 after Hefesto's reconciliation merged two of the three records in parallel into one record with `M` = 2, so that record must count twice. No capture shows a record whose `M` was read from the netlist (`R1 a b 1k M=2`) summed against a chain.
 - Options: (A) with `netgen-compat` ON every record counts `M` x `S` times in series in the sum, whatever the origin of `M` (`R1 a b 1k M=2` against 1k + 1k compares as 2000 and matches); OFF unchanged (the electrical value: 1k ∥ 1k = 500 against 2000, an `M` error); (B) only an `M` made by a merge counts in the sum (needs a merge-origin flag on records); (C) capture P9-1 (`R1 a b 1k M=2` against the chain 1k + 1k, `-json`) first, then ON copies it.
 - Recommendation: (A) now, with (C)'s capture added to the next capture batch. Spec: `lvs-property-matching` "Series/parallel network reconciliation" (sentence "In that sum a record with a multiplier ..."), `lvs-reports` scenario "Multiplier of a series merge". Test: "The merged multiplier of a series chain counts the chain once with netgen-compat ON" (`tests/unit/lvs/hier/round8_test.cpp`; its second check expected an `M` error before R8-3 was implemented).
+
+#### R9-CMD-1: the `hefesto-cli --netgen` console banner
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Was: proposed (LVSCMD, M9 round 9; implemented).
+- Resolution: (A): with `netgen-compat` ON the console prints netgen's `Netgen 1.5.327 compiled on <date>` and the two `Warning: netgen command '<c>' use fully-qualified name '::netgen::<c>'` lines (`format`, `global`); OFF one line `Hefesto <version> LVS console (netgen 1.5.327 commands)`.
+- Options: (A) per mode as above; (B) netgen's banner in both modes. Spec: `lvs-command` "netgen command namespace". Tests: `tests/unit/lvs/cmd/console_test.cpp` (banner ON, banner OFF), ctests `hefesto-cli: --netgen console with netgen-compat ON|OFF`.
+
+#### R9-CMD-2: the `-noflatten` announcement
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Was: proposed (LVSCMD, M9 round 9; implemented).
+- Resolution: (A): ON prints `Will not flatten these subcells: <entries>` while the options are processed (NG-HIER-10, -11, -12, NG-PIN-07, -10); OFF prints nothing (the spec names no message).
+- Options: (A) per mode; (B) print it in both modes. Spec: `lvs-command` (console routing paragraph). Tests: "The log's open and close texts with netgen-compat ON|OFF" in `tests/unit/lvs/cmd/probe_test.cpp` (they check the announcement) and the NG replay.
+
+#### R9-CMD-3: undefined-cell warnings on the console
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Was: proposed (LVSCMD, M9 round 9; implemented).
+- Resolution: (A): `LVS-READ-016` (`Call to undefined subcircuit <c>`, `Creating placeholder cell definition.`) prints on stdout with `netgen-compat` ON as netgen does, and on stderr as a warning with it OFF.
+- Options: (A) per mode; (B) stdout in both modes. Test: "Undefined-cell warnings go to stdout only with netgen-compat ON" (`tests/unit/lvs/cmd/console_test.cpp`).
+
+#### R9-CMD-4: log open and close texts
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Was: proposed (LVSCMD, M9 round 9; implemented).
+- Resolution: (A): ON prints `Logging to file "<log>" enabled` plus an empty line after `Comparison output logged to file <log>`, and `Logging to file "<log>" disabled` before `LVS Done.`; OFF prints neither.
+- Options: (A) per mode; (B) both modes. Tests: "The log's open and close texts with netgen-compat ON" and "... OFF" (`tests/unit/lvs/cmd/probe_test.cpp`).
+
+#### R9-CMD-5: probe hierarchy levels (crafted-input limit, standing rule)
+- Status: approved 2026-12-02 under the standing rule of 2026-11-25 (both modes, the recommended value).
+- Resolution: `lvs probe` peels at most 512 hierarchy levels of one probed name (`lvs::kMaxProbeLevels`), in both modes; past it the probe fails with a message. Test: "A probed name deeper than the level limit is not resolved" (`tests/unit/lvs/cmd/probe_test.cpp`).
+
+#### R9-SCHEM-1: defaults of `schematic lvs`
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Was: proposed (SCHEMLVS, M9 round 9; implemented).
+- Resolution: (a): the layout cell is the schematic file name without `.sch`; the setup is the active schematic PDK's netgen setup file when `lvs::resolve_setup` finds one, else `lvs`'s own default. Same in both modes (`schematic lvs` passes `netgen-compat` through to `lvs`).
+- Options: (a) as above; (b) the editor's current edit cell; (c) always require `-layout` and a setup. Spec: `schematic-simulation-integration` "Schematic-driven LVS command". Test: `tests/unit/schem/lvs/schematic_lvs_test.cpp`.
+
+#### R9-SCHEM-2: `schematic lvs` on a document with unsaved changes
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Was: proposed (SCHEMLVS, M9 round 9; implemented).
+- Resolution: (a): refused with `SCHEM-CMD-004` (unsaved or never saved); both modes.
+- Options: (a) refuse; (b) save automatically and run; (c) compare the file on disk with a warning. Test: `tests/unit/schem/lvs/schematic_lvs_test.cpp` (unsaved case).
+
+#### R9-SCHEM-3: SCHEM-LVS-01 console outputs
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Was: proposed (SCHEMLVS, M9 round 9).
+- Resolution: (a): `stdout.txt` and `stderr.txt` of SCHEM-LVS-01 hold the consoles of Magic, xschem and netgen (banners, extraction and netgen texts), which `hefesto-cli` does not print; they are an approved deviation, and the case compares `inv_1.spice`, `layout.spice`, `lvs.out` and the exit status. `lvs.out` stays deferred (the top pair's final "Subcircuit pins" order, LVS engine). Implemented by INTEGRATION in `tools/golden/authoring/schem_cases.py` and `tests/golden/deviations.toml`.
+- Options: (a) approved deviation for the two console outputs; (b) re-author the case so the capture keeps only the files; (c) keep them deferred.
+
+#### R9-SCHEM-4: `schematic lvs -toschematic` for an object in another file
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Was: proposed (SCHEMLVS, M9 round 9; implemented).
+- Resolution: (a): the core command selects only in the active document and returns the file and object; the desktop opens or descends to the file. Both modes.
+- Options: (a) as above; (b) open the file as a new document from the core command. Spec: `schematic-simulation-integration` "Schematic to layout cross-probing".
+
+#### R9-SHELL-1: the LVS result browser is a floating card
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Was: proposed (SHELL, M9 round 9; implemented).
+- Resolution: keep the card floating over the canvas, top right (under the DRC stepper), rather than a docked panel like the DRC browser, so the canvas stays visible while probing. The LVS-Browser board shows it; the board's design sign-off stays with the user personally.
+
+#### R9-SHELL-2: tiles highlighted per probe
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation; a UI bound, not a crafted-input limit). Was: proposed (SHELL, M9 round 9; implemented).
+- Resolution: one probe highlights at most 65536 tiles (`kMaxProbeAreas`) and the status says `first 65536` beyond that.
+
+#### R9-SHELL-3: a probe place in a subcell pair while another root is shown
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Was: proposed (SHELL, M9 round 9; implemented).
+- Resolution: keep for now: such a place is not drawn and the status reads `not in the shown layout`; highlighting every placement of the subcell is a later follow-up.
 
 ### Findings for other workstreams (no decision needed)
 - `lvs -layout <cell> <file>.sch` in a Magic-mode session (`hefesto-cli --magic`) netlists the schematic with an empty symbol search path unless the session first runs `schematic pdk <variant>`: every PDK symbol is then missing and the schematic side is an empty cell (`Circuit beta_inv contains 0 device instances`, `Top level cell failed pin matching`), with no warning about the missing symbols. The Beta steps run `schematic pdk <variant>` first. Open item for LVSCMD/SCHEM (`lvs/cmd/sources.cpp`, the schematic search path of a layout session).
