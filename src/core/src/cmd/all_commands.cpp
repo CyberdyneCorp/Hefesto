@@ -40,6 +40,7 @@
 #include "hefesto/view3d/client/commands.hpp"
 #include "hefesto/view3d/export/command.hpp"
 #include "hefesto/wiring/commands.hpp"
+#include "hefesto/tapeout/shuttle/cmd/commands.hpp"
 
 namespace hefesto::cmd {
 
@@ -98,6 +99,8 @@ bool register_all_commands(CommandRegistry& registry, pdk::CommandHosts pdk_host
   ok = route::register_route_diag_commands(registry) && ok;
   // M9 (openspec/changes/m9-lvs-simulation design.md D3, SIMCMD): `sim`.
   ok = sim::register_sim_command(registry) && ok;
+  // M13 (openspec/changes/m13-tapeout-shuttle/design.md D10): `shuttle`.
+  ok = tapeout::shuttle::register_shuttle_command(registry) && ok;
   return ok;
 }
 
