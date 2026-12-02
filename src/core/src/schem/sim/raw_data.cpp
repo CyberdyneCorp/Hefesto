@@ -78,13 +78,21 @@ std::string bare_name(std::string_view name) {
   return lower;
 }
 
-std::optional<std::size_t> vector_index(const sim::Plot& plot, std::string_view name) {
+}  // namespace
+
+std::optional<std::size_t> raw_vector_index(const sim::Plot& plot, std::string_view name) {
   const std::string wanted = bare_name(name);
   for (std::size_t i = 0; i < plot.vectors.size(); ++i) {
     const sim::Vector& v = plot.vectors[i];
     if (bare_name(v.name) == wanted || bare_name(sim::display_name(v)) == wanted) return i;
   }
   return std::nullopt;
+}
+
+namespace {
+
+std::optional<std::size_t> vector_index(const sim::Plot& plot, std::string_view name) {
+  return raw_vector_index(plot, name);
 }
 
 std::size_t point_count(const sim::Plot& plot) {
@@ -234,6 +242,20 @@ diag::Outcome<RawResults> read_raw_results(platform::FileSystem& files, const pl
     if (type.empty() || raw_sim_type(plot) == sim_text::lower(type)) return raw_results(name, std::move(plot));
   }
   return raw_error("xschem raw_read: no " + std::string{type} + " plot in " + name);
+}
+
+diag::Status write_raw_results(platform::FileSystem& files, const platform::Path& path, const RawResults& loaded,
+                               bool ascii) {
+  sim::RawWriteOptions options;
+  options.binary = !ascii;
+  options.title = loaded.rawfile;
+  options.date = "Thu Jan  1 00:00:00 1970";  // deterministic: the results carry no date
+  auto text = sim::render_raw({loaded.plot}, options);
+  if (!text.ok()) return raw_error("raw write: " + text.error().text);
+  if (auto written = files.write_atomic(path, text.value()); !written.ok()) {
+    return raw_error("raw write: cannot write " + path.generic_string() + ": " + written.error().text);
+  }
+  return diag::Done{};
 }
 
 diag::Outcome<cmd::Value> raw_query(const std::optional<RawResults>& loaded, Args args) {

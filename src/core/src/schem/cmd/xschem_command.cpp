@@ -7,12 +7,12 @@
 // the session directly; everything that changes a document, reads files or
 // needs the editor runs `::magic::schematic` in the same interpreter, so it
 // is dispatched, logged and undone like any other `schematic` command.
-// `annotate_op` (task 16.2) answers CORE-NOTIMPL, as the table says. Since
-// M9 R5 (SCHEMSIM, task 16.1) `simulate` runs `schematic simulate -wait` and
-// loads the job's stored result, `raw_read` loads a raw file, and `raw` and
-// `raw_clear` query and unload the loaded results (schem/sim/raw_data.hpp,
-// kept per interpreter). `search` and `selected_set` match
-// and format in xschem_search.cpp. Bus expansions take their text from
+// Since M9 R5 (SCHEMSIM, task 16.1) `simulate` runs `schematic simulate
+// -wait` and loads the job's stored result, `raw_read` loads a raw file, and
+// `raw` and `raw_clear` query and unload the loaded results
+// (schem/sim/raw_data.hpp, kept per interpreter); since M9 R7 (task 16.2)
+// `annotate_op` turns operating-point annotation on (schem/sim/annotate.hpp).
+// `search` and `selected_set` match and format in xschem_search.cpp. Bus expansions take their text from
 // the session's budget (Q-SCHEM-41). The interpreter also gets the
 // `abs_sym_path` and `rel_sym_path` procedures, resolved against the active
 // document (Q-SCHEM-30).
@@ -38,6 +38,7 @@
 #include "hefesto/schem/not_implemented.hpp"
 #include "hefesto/schem/sim/deck.hpp"
 #include "hefesto/schem/sim/raw_data.hpp"
+#include "hefesto/schem/sim/annotate.hpp"
 #include "hefesto/schem/sim/simulate.hpp"
 #include "hefesto/schem/sym/tokens.hpp"
 #include "hefesto/script/interp.hpp"
@@ -174,7 +175,7 @@ class Xschem {
 
   static const std::map<std::string_view, Method>& handlers() {
     static const std::map<std::string_view, Method> table{
-        {"annotate_op", &Xschem::m9},         {"change_sch_path", &Xschem::change_sch_path},
+        {"annotate_op", &Xschem::annotate_op},       {"change_sch_path", &Xschem::change_sch_path},
         {"clear", &Xschem::clear},            {"copy", &Xschem::copy},
         {"descend", &Xschem::descend},        {"expandlabel", &Xschem::expandlabel},
         {"get", &Xschem::get},                {"get_tok", &Xschem::get_tok},
@@ -237,11 +238,26 @@ class Xschem {
 
   // ---- no-ops, M9 and the editor -------------------------------------------
   cmd::CommandResult nothing(Args /*args*/) { return done(); }
-  cmd::CommandResult m9(Args /*args*/) { return fail(not_implemented("xschem simulation results (M9)")); }  // annotate_op
   cmd::CommandResult place_symbol(Args /*args*/) { return needs_editor("place_symbol"); }
   cmd::CommandResult version(Args args) { return args.empty() ? done(std::string{kWriterVersion}) : wrong_args("version"); }
 
   // ---- simulation results (M9 R5; schem/sim/raw_data.hpp) -----------------
+  // `xschem annotate_op` (M9 R7, task 16.2): annotation from the loaded
+  // results when they are an `op` plot, else `schematic annotate on` (the
+  // last simulated job's operating point). No results to annotate raises
+  // SCHEM-SIM-006. Result: empty.
+  cmd::CommandResult annotate_op(Args args) {
+    if (!args.empty()) return wrong_args("annotate_op");
+    if (state_.raw && raw_sim_type(state_.raw->plot) == "op") {
+      auto values = op_values(*state_.raw);
+      if (!values.ok()) return fail(values.error());
+      session_.annotation = std::make_shared<const OpValues>(std::move(values).value());
+      return done();
+    }
+    cmd::CommandResult on = schematic({"annotate", "on"});
+    return on.ok() ? done() : on;
+  }
+
   cmd::CommandResult raw(Args args) {
     auto value = raw_query(state_.raw, args);
     return value.ok() ? done(std::move(value).value()) : fail(value.error());

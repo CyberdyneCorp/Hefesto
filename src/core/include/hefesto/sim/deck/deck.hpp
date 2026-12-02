@@ -60,6 +60,7 @@
 #include "hefesto/diag/diagnostic.hpp"
 #include "hefesto/diag/outcome.hpp"
 #include "hefesto/schem/cmd/session_environment.hpp"
+#include "hefesto/schem/sim/deck.hpp"
 #include "hefesto/sim/probe/net_name_map.hpp"
 
 namespace hefesto::editor {
@@ -222,6 +223,11 @@ struct PreparedDeck {
   /// Added in M9 R5 (task 13.4): the DUT cell of a layout source (what
   /// Job::dut holds); empty for the other sources.
   std::string dut;
+  /// Added in M9 R7 (SCHEMSIM, task 16.2): the capture points of a
+  /// schematic source's translated `.control` blocks (schem::Deck::captures,
+  /// in deck order; `echo hefesto-capture <n>` indexes them); empty for the
+  /// other sources.
+  std::vector<schem::DeckCapture> captures;
 };
 
 [[nodiscard]] diag::Outcome<PreparedDeck> prepare(const Testbench& testbench, const DeckContext& context);

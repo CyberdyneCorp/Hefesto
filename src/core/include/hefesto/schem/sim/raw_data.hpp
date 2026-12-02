@@ -67,6 +67,11 @@ struct RawResults {
 /// The first point of each dataset of `plot` (see the file comment).
 [[nodiscard]] std::vector<std::size_t> raw_dataset_starts(const sim::Plot& plot);
 
+/// Added in M9 R7: the index of vector `name` in `plot`, matched as the
+/// queries match names (the vector name or its display name,
+/// case-insensitively, `v(<node>)` also by its node); nullopt when absent.
+[[nodiscard]] std::optional<std::size_t> raw_vector_index(const sim::Plot& plot, std::string_view name);
+
 /// `plot` as loaded results named `rawfile`.
 [[nodiscard]] RawResults raw_results(std::string rawfile, sim::Plot plot);
 
@@ -76,6 +81,13 @@ struct RawResults {
 /// or holds no plot of `type`.
 [[nodiscard]] diag::Outcome<RawResults> read_raw_results(platform::FileSystem& files, const platform::Path& path,
                                                          std::string_view type);
+
+/// Added in M9 R7 ("Results interchange with xschem"): writes `loaded` as an
+/// ngspice raw file (binary unless `ascii`) through sim::render_raw, its
+/// vector names as loaded (the names of "Simulator vector names" for a
+/// schematic job). SCHEM-SIM-006 when it cannot be rendered or written.
+[[nodiscard]] diag::Status write_raw_results(platform::FileSystem& files, const platform::Path& path,
+                                             const RawResults& loaded, bool ascii = false);
 
 /// `xschem raw <what> ...` (`args` starts with `<what>`) over `loaded`.
 [[nodiscard]] diag::Outcome<cmd::Value> raw_query(const std::optional<RawResults>& loaded,

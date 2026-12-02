@@ -87,6 +87,9 @@ diag::Outcome<PreparedDeck> prepare_schematic_deck(const Testbench& testbench, c
   if (!prepared.ok()) return prepared.error();
   PreparedDeck out = std::move(prepared).value();
   out.diagnostics.insert(out.diagnostics.begin(), deck.diagnostics.begin(), deck.diagnostics.end());
+  // M9 R7 (task 16.2): the job runner acts on `echo hefesto-capture <n>`
+  // lines through these (R5 open item: they were dropped here).
+  out.captures = deck.captures;
   return out;
 }
 
