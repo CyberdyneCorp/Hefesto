@@ -56,6 +56,7 @@ constexpr std::pair<std::string_view, diag::Severity> kD19[] = {
     {fill::codes::kUnmergedVerdict, diag::Severity::warning},
     {fill::codes::kDensityLimit, diag::Severity::error},
     {fill::codes::kNativeNotSignoff, diag::Severity::info},
+    {fill::codes::kDensityCancelled, diag::Severity::error},
 };
 
 // Runs `name args...` through a dispatcher over `registry` with an editor session.

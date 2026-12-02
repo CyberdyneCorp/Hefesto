@@ -265,7 +265,7 @@ TEST_CASE("A cancelled density check produces nothing", "[cap:tapeout-fill-and-d
   req.controls.cancel = &cancel;
   const diag::Outcome<SteppedResult> r = stepped_check(req);
   REQUIRE_FALSE(r.ok());
-  CHECK(r.error().code == "TAPEOUT-FILLGEN-006");
+  CHECK(r.error().code == "TAPEOUT-DENSITY-009");
 }
 
 TEST_CASE("The stepped check is independent of the thread count",

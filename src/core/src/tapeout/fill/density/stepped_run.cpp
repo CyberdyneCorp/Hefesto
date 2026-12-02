@@ -153,7 +153,7 @@ class TileRun {
       t.join();
     }
     if (cancelled_.load()) {
-      return diag::make(codes::kFillCancelled, "The density check was cancelled; nothing was reported.");
+      return diag::make(codes::kDensityCancelled, "The density check was cancelled; nothing was reported.");
     }
     for (std::optional<diag::Diagnostic>& e : errors_) {  // the first error by tile index
       if (e) {

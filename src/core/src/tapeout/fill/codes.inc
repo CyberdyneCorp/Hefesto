@@ -28,3 +28,4 @@ HEFESTO_TAPEOUT_CODE("TAPEOUT-DENSITY-005", error, "A density rule is violated."
 HEFESTO_TAPEOUT_CODE("TAPEOUT-DENSITY-006", warning, "The unmerged area changes the verdict of a global density rule; the merged value is authoritative.")
 HEFESTO_TAPEOUT_CODE("TAPEOUT-DENSITY-007", error, "A density input limit was reached; the rule stops before any window is measured.")
 HEFESTO_TAPEOUT_CODE("TAPEOUT-DENSITY-008", info, "The result of a KLayout-defined density rule is native, not sign-off.")
+HEFESTO_TAPEOUT_CODE("TAPEOUT-DENSITY-009", error, "The density check was cancelled; nothing was reported.")

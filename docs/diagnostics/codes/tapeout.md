@@ -88,6 +88,8 @@ there).
   is measured; the other rules still run.
 - `TAPEOUT-DENSITY-008` (info): the result of a KLayout-defined rule is
   native, not sign-off (Q-TAPEOUT-51).
+- `TAPEOUT-DENSITY-009`: the density check was cancelled; no result or
+  report is produced.
 
 ## SEALRING
 
