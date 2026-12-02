@@ -18,7 +18,7 @@ catch {box values 62um 10um 75um 90um} result; puts $result
 catch {paint MET1} result; puts $result
 catch {box values 79um 10um 90um 90um} result; puts $result
 catch {paint MET1} result; puts $result
-catch {cif ostyle wafflefill} result; puts $result
+catch {cif ostyle wafflefill()} result; puts $result
 catch {gds datestamp 0} result; puts $result
 catch {gds write fill03} result; puts $result
 quit -noprompt

@@ -112,7 +112,7 @@ class LayoutTest(unittest.TestCase):
         holes = cases.tile_holes((0.0, 0.0, 2920.0, 3520.0))
         self.assertEqual(len(holes), 30)  # spec "Tile count and names": 5 x 6 tiles
         last = holes[-1]  # tile (4, 5): 120 x 20 um, the hole at its middle
-        self.assertEqual(last, (2854.0, 3504.0, 2866.0, 3516.0))
+        self.assertEqual(last, (2856.0, 3506.0, 2864.0, 3514.0))
 
     def test_blocked_chip_leaves_the_holes_free(self):
         hole = (100.0, 100.0, 112.0, 112.0)
@@ -216,8 +216,8 @@ class HarnessTest(unittest.TestCase):
 
     def test_mpw_projection(self):
         rules = harness.projection("mpw-precheck", CONSOLE, self.report)
-        self.assertEqual(rules, [{"id": "li1.pd.1d", "unmerged": 0.3, "unmerged_pass": True},
-                                 {"id": "m2.pd.1d", "unmerged": 0.65, "unmerged_pass": True}])
+        self.assertEqual(rules, [{"id": "li1.pd.1d", "value": 0.3, "pass": True},
+                                 {"id": "m2.pd.1d", "value": 0.65, "pass": True}])
 
     def test_rule_observations_give_scope_and_bound(self):
         observations = harness.RuleObservations()

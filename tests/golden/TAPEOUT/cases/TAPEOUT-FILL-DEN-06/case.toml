@@ -10,7 +10,7 @@ area = "TAPEOUT"
 capability = "tapeout-fill-and-density"
 requirements = ["Density rule sets"]
 tool = "magic"
-description = "mpw_precheck met_min_ca_density.lydrc on a 1000 um sky130 chip whose met2 and met2fill overlap: the deck's (unmerged) values and verdicts; merged values by oracle (Q-TAPEOUT-10)."
+description = "mpw_precheck met_min_ca_density.lydrc on a 1000 um sky130 chip whose met2 and met2fill overlap: the deck's values and verdicts (KLayout measures the merged area); the unmerged sum by oracle (Q-TAPEOUT-10)."
 
 [reference]
 argv = ["python3", "input/klayout_density.py", "input/deck.toml"]

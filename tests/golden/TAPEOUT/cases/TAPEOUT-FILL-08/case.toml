@@ -33,13 +33,7 @@ path = "sky130A/libs.tech/magic"
 to = "pdk/sky130A/libs.tech/magic"
 
 [[outputs]]
-name = "fill_pattern.hierarchy.gds"
-source = "fill_pattern.gds"
-comparator = "stream-hierarchy"
-masks = []
-
-[[outputs]]
-name = "fill_pattern.geometry.gds"
+name = "fill_pattern.gds"
 source = "fill_pattern.gds"
 comparator = "stream-geometry"
 masks = []

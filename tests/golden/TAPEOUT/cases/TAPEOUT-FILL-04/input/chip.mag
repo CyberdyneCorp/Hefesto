@@ -1,7 +1,7 @@
 magic
 tech sky130A
-timestamp 100
 magscale 1 2
+timestamp 100
 << obsactive >>
 rect 0 0 140000 56000
 rect 0 64000 140000 140000

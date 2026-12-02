@@ -26,8 +26,9 @@ console in ``<top>.log`` in the work directory). What the deck states is then wr
 * projection: ``rules`` in the order the deck executed them (its ``Executing rule <id>`` lines), each
   ``{"id", "pass"}``; a rule with report items is failing and carries ``failing_windows`` (window items:
   origin and size in µm, ``value`` = the item's ``ratio_percent`` / 100) or ``value`` (global items).
-  The mpw_precheck deck logs ``<layer>_ca_density is <v>``: its rules ``<layer>.pd.1d`` carry
-  ``unmerged`` = 1 - v and ``unmerged_pass`` (the deck sums the areas of unmerged polygons, Q-TAPEOUT-10).
+  The mpw_precheck deck logs ``<layer>_ca_density is <v>``: its rules ``<layer>.pd.1d`` carry ``value``
+  = 1 - v and ``pass``. (Q-TAPEOUT-10 expected the deck to sum unmerged areas; KLayout 0.30.0 measures the
+  merged area of ``polygons(a, b)``, so the deck's value is the merged density: TAPEOUT-FILL-DEN-06.)
 * rules: every rule the deck executed, with its ``scope`` (``global`` when each marker is the chip extent,
   else ``region``) and the bound the stepped layouts show: ``min`` t when the rule fires exactly for the
   densities below t, ``max`` t when it fires exactly above t. The per-rule block ``deck`` (not compared)
@@ -176,7 +177,7 @@ def mpw_rules(console: str, failing: set[str]) -> list[dict]:
     rules = []
     for layer, value in _CA_DENSITY.findall(console):
         rule = f"{layer}.pd.1d"
-        rules.append({"id": rule, "unmerged": round(1.0 - float(value), 9), "unmerged_pass": rule not in failing})
+        rules.append({"id": rule, "value": round(1.0 - float(value), 9), "pass": rule not in failing})
     return rules
 
 

@@ -127,7 +127,7 @@ def square(cx: float, cy: float, size: float) -> Rect:
 
 # --- sky130 fill layouts --------------------------------------------------------------------------
 
-def tile_holes(extent: Rect, step: float = 700.0, size: float = 12.0, offset: float = 300.0) -> list[Rect]:
+def tile_holes(extent: Rect, step: float = 700.0, size: float = 8.0, offset: float = 300.0) -> list[Rect]:
     """One ``size`` µm hole per ``step`` tile of ``extent``, ``offset`` µm in (or at the middle of a clipped tile)."""
     x0, y0, x1, y1 = extent
     holes = []
@@ -152,8 +152,9 @@ def blocked_chip(top: str, extent: Rect, holes: list[Rect], patches: tuple[Rect,
 
 
 def caravel_like(origin: tuple[float, float]) -> bytes:
-    """The 2920 × 3520 µm test chip of TAPEOUT-FILL-01 at ``origin``: blocked except one 12 µm hole per
-    700 µm tile and a 24 µm hole across the corner of the first four tiles."""
+    """The 2920 × 3520 µm test chip of TAPEOUT-FILL-01 at ``origin``: blocked except one 8 µm hole per
+    700 µm tile (FOM and POLY fill only: the metal keepout is 3 µm) and a 24 µm hole across the corner of the
+    first four tiles (every layer)."""
     x0, y0 = origin
     extent = (x0, y0, x0 + 2920.0, y0 + 3520.0)
     holes = [*tile_holes(extent), square(x0 + 700.0, y0 + 700.0, 24.0)]
@@ -171,8 +172,8 @@ def analog_cell() -> bytes:
 
 def nofill_chip() -> bytes:
     """TAPEOUT-FILL-08: a 700 µm chip; hole A holds the analog instance, hole B a fill-blockage patch."""
-    holes = [(190.0, 190.0, 240.0, 240.0), (450.0, 450.0, 490.0, 490.0)]
-    return blocked_chip("chip", (0.0, 0.0, 700.0, 700.0), holes, patches=((465.0, 465.0, 475.0, 475.0),),
+    holes = [(197.0, 197.0, 233.0, 233.0), (458.0, 458.0, 482.0, 482.0)]
+    return blocked_chip("chip", (0.0, 0.0, 700.0, 700.0), holes, patches=((466.0, 466.0, 474.0, 474.0),),
                         refs=(("analog_blk", ANALOG_BOX[:2]),), cells=(analog_cell(),))
 
 
@@ -202,22 +203,22 @@ def vendor_gds() -> tuple[bytes, int, int]:
 
 def vendor_mag(start: int, end: int) -> str:
     """The abstract view of ``vendor_ip``: met1 and li1 only, pointing to the vendor GDS."""
-    body = ("magscale 1 2\n<< locali >>\n" + mag_rects([(4.0, 4.0, 16.0, 6.0)]) + "<< metal1 >>\n"
+    body = ("<< locali >>\n" + mag_rects([(4.0, 4.0, 16.0, 6.0)]) + "<< metal1 >>\n"
             + mag_rects([(0.0, 0.0, 20.0, 20.0)]) + "<< properties >>\n"
             f"string GDS_FILE vendor_ip.gds\nstring GDS_START {start}\nstring GDS_END {end}\n"
             f"string FIXED_BBOX 0 0 {mag_units(20.0)} {mag_units(20.0)}\n")
-    return f"magic\ntech sky130A\ntimestamp 100\n{body}<< end >>\n"
+    return f"magic\ntech sky130A\nmagscale 1 2\ntimestamp 100\n{body}<< end >>\n"
 
 
 def chip_mag() -> str:
     """A 700 µm ``.mag`` top, obstructed (obsactive, fillblock) except a 40 µm hole around the vendor block."""
     free = subtract((0.0, 0.0, 700.0, 700.0), [(280.0, 280.0, 320.0, 320.0)])
     x, y = mag_units(290.0), mag_units(290.0)
-    body = ("magscale 1 2\n<< obsactive >>\n" + mag_rects(free) + "<< fillblock >>\n" + mag_rects(free)
+    body = ("<< obsactive >>\n" + mag_rects(free) + "<< fillblock >>\n" + mag_rects(free)
             + f"use vendor_ip vendor_ip_0\ntimestamp 100\ntransform 1 0 {x} 0 1 {y}\n"
             f"box 0 0 {mag_units(20.0)} {mag_units(20.0)}\n"
             f"<< properties >>\nstring FIXED_BBOX 0 0 {mag_units(700.0)} {mag_units(700.0)}\n")
-    return f"magic\ntech sky130A\ntimestamp 100\n{body}<< end >>\n"
+    return f"magic\ntech sky130A\nmagscale 1 2\ntimestamp 100\n{body}<< end >>\n"
 
 
 # --- sky130 density layouts (check_density.py) -------------------------------------------------------
@@ -491,8 +492,11 @@ def deck_toml(deck: str, layouts: list[dict], mode: str = "projection", extent: 
 
 
 KLAYOUT_REFERENCE = {"argv": ["python3", "input/klayout_density.py", "input/deck.toml"], "timeout_s": 3600}
-FILL_OUTPUTS = [("fill_pattern.hierarchy.gds", "fill_pattern.gds", "stream-hierarchy", []),
-                ("fill_pattern.geometry.gds", "fill_pattern.gds", "stream-geometry", [])]
+# One output per case: stream-hierarchy compares each tile's own geometry per layer as well as the
+# structures, so it covers stream-geometry for the tiled outputs (TAPEOUT-FILL-01, -02); the single-tile
+# cases (-04, -08) use stream-geometry, design D16.
+HIERARCHY_OUTPUT = [("fill_pattern.gds", "fill_pattern.gds", "stream-hierarchy", [])]
+GEOMETRY_OUTPUT = [("fill_pattern.gds", "fill_pattern.gds", "stream-geometry", [])]
 REQ_TILED = "sky130 tiled fill generation"
 REQ_WAFFLE = "sky130 wafflefill style semantics"
 REQ_STEPPED = "sky130 stepped density check"
@@ -506,10 +510,11 @@ def harness_files() -> dict[str, str]:
 # --- the cases -------------------------------------------------------------------------------------------
 
 def fill_script_case(case_id: str, requirements: list[str], description: str, files: dict,
-                     script: str = "generate_fill.py", layout: str = "chip.gds", extra_tcl=(), notes=()) -> Case:
+                     script: str = "generate_fill.py", layout: str = "chip.gds", extra_tcl=(), notes=(),
+                     outputs=None) -> Case:
     return Case(case_id, requirements, description,
                 reference={"argv": ["sh", "input/reference.sh"], "timeout_s": 3600},
-                outputs=list(FILL_OUTPUTS), externals=[dict(PDK_MAGIC)], env=dict(SKY_ENV),
+                outputs=list(outputs or GEOMETRY_OUTPUT), externals=[dict(PDK_MAGIC)], env=dict(SKY_ENV),
                 files={**files, "reference.sh": fill_reference(case_id, script, layout),
                        "hefesto.tcl": hefesto_fill_tcl(case_id, layout, tuple(extra_tcl))},
                 notes=list(notes))
@@ -520,10 +525,11 @@ def fill_script_cases() -> list[Case]:
         fill_script_case("TAPEOUT-FILL-01", [REQ_TILED, REQ_WAFFLE],
                          "generate_fill.py on a 2920 x 3520 um Caravel-like chip (boundary 235/4, fill-blocked "
                          "except one hole per tile): 30 tiles, names, COMMENT boxes, fill per layer.",
-                         {"chip.gds": caravel_like((0.0, 0.0))}),
+                         {"chip.gds": caravel_like((0.0, 0.0))}, outputs=HIERARCHY_OUTPUT),
         fill_script_case("TAPEOUT-FILL-02", [REQ_TILED],
                          "TAPEOUT-FILL-01 with the origin at (100, 100) um: the clamp of Q-TAPEOUT-4 leaves the last "
-                         "column 20 um wide.", {"chip.gds": caravel_like((100.0, 100.0))}),
+                         "column 20 um wide.", {"chip.gds": caravel_like((100.0, 100.0))},
+                         outputs=HIERARCHY_OUTPUT),
         fill_script_case("TAPEOUT-FILL-04", [REQ_TILED],
                          "generate_fill_mag.py on a .mag top with a vendor abstract (met1 and li1 only; the vendor "
                          "GDS has diffusion and nsdm): fill lands over the vendor block.",
@@ -610,8 +616,9 @@ REPLAY_JOB = ("the KLayout replay job of round 3 (design D1, task 4.4) runs the 
 def klayout_cases() -> list[Case]:
     return [
         klayout_case("TAPEOUT-FILL-DEN-06", [REQ_RULES], "mpw_precheck met_min_ca_density.lydrc on a 1000 um sky130 "
-                     "chip whose met2 and met2fill overlap: the deck's (unmerged) values and verdicts; merged values "
-                     "by oracle (Q-TAPEOUT-10).", "mpw-precheck", {"chip.gds": precheck_chip()}, ["chip.json"],
+                     "chip whose met2 and met2fill overlap: the deck's values and verdicts (KLayout measures the "
+                     "merged area); the unmerged sum by oracle (Q-TAPEOUT-10).", "mpw-precheck",
+                     {"chip.gds": precheck_chip()}, ["chip.json"],
                      files={"oracle.json": json.dumps(PRECHECK_ORACLE, indent=2) + "\n"}),
         klayout_case("TAPEOUT-FILL-DEN-07", [REQ_RULES, "Density boundary selection"], "IHP density.drc on a 1000 x "
                      "1000 um and a 1700 x 900 um chip: failing 800/400 um windows with the backup edge row and "
@@ -711,7 +718,7 @@ def wafflefill_spec() -> casegen.Spec:
     channels = [(10.0, 10.0, 40.0, 90.0), (41.5, 10.0, 60.0, 90.0), (62.0, 10.0, 75.0, 90.0), (79.0, 10.0, 90.0, 90.0)]
     cmds = [*SESSION, "tech load input/sky130A-GDS.tech -noprompt", "tech unlock *", "scalegrid 1 2", "snap internal",
             "load fill03", *paint("COMMENT", (0.0, 0.0, 100.0, 100.0)), *paint("MET1", *channels),
-            "cif ostyle wafflefill", "gds datestamp 0", "gds write fill03"]
+            "cif ostyle wafflefill()", "gds datestamp 0", "gds write fill03"]
     return casegen.Spec("TAPEOUT-FILL-03", CAPABILITY, [REQ_WAFFLE], "wafflefill variant () on a 100 um tile with met1 "
                         "obstructions leaving 1.5, 2 and 4 um channels.", cmds, outputs=["fill03.gds"],
                         output_comparators={"fill03.gds": "stream-geometry"}, external=[dict(GDS_TECH)],
