@@ -41,4 +41,4 @@ masks = ["magic-stamp-note", "magic-tech-sections"]
 name = "fill03.gds"
 source = "fill03.gds"
 comparator = "stream-geometry"
-masks = []
+masks = ["gds-mod-dates"]

@@ -95,6 +95,15 @@ class InventoryTest(unittest.TestCase):
     def test_committed_cases_are_what_the_script_writes(self):
         self.assertEqual(cases.check(), [])
 
+    def test_tcl_gds_outputs_mask_the_modification_dates(self):
+        # The cross-platform determinism job compares replay outputs byte for byte after their masks;
+        # `gds datestamp 0` leaves the run's modification dates in BGNLIB and BGNSTR.
+        for spec in cases.tcl_specs():
+            for source in spec.outputs:
+                if source.endswith(".gds"):
+                    with self.subTest(case=spec.id, output=source):
+                        self.assertIn("gds-mod-dates", spec.output_masks.get(source, []))
+
     def test_committed_deviation_block_is_current(self):
         text = cases.DEVIATIONS.read_text(encoding="utf-8")
         self.assertIn(cases.deviation_block(), text)

@@ -750,7 +750,9 @@ def wafflefill_spec() -> casegen.Spec:
     return casegen.Spec("TAPEOUT-FILL-03", CAPABILITY, [REQ_WAFFLE], "wafflefill variant () on a 100 um tile with met1 "
                         "obstructions leaving 1.5, 2 and 4 um channels (every other fill layer blocked).", cmds,
                         outputs=["fill03.gds"],
-                        output_comparators={"fill03.gds": "stream-geometry"}, external=[dict(GDS_TECH)],
+                        output_comparators={"fill03.gds": "stream-geometry"},
+                        # gds datestamp 0 fixes the creation dates only; the modification dates are the run's.
+                        output_masks={"fill03.gds": ["gds-mod-dates"]}, external=[dict(GDS_TECH)],
                         driver=DRIVER)
 
 
