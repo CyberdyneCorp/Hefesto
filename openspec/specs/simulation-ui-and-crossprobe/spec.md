@@ -154,6 +154,11 @@ Compatibility: native
 - **WHEN** the user probes the net whose hierarchical name is `inv_0/mid`
 - **THEN** the trace of `v(inv_0.mid)` SHALL be added (vector names compare case-insensitively, `simName` and `v(<simName>)` alike)
 
+#### Scenario: Probe of an instance node (SIM-UI-04)
+- **GIVEN** cell `buf` simulated with save mode `all` or `default`
+- **WHEN** `inv_0/mid` is probed
+- **THEN** the vector SHALL be `v(xdut.xinv_0.mid)`
+
 ### Requirement: Probing device currents
 Selecting a device in the layout and choosing "probe current" SHALL list the device's current vectors available in the job. ngspice names these `@<device path>[<param>]`, for example `@m.xdut.xm1[id]`, and they exist only when the job used mode `all+currents` or listed them explicitly. The device path SHALL be derived from the device's netlist instance name, through the net-name map's instance entries. When the PDK wraps devices in subcircuits, the path ends at the primitive inside the wrapper subcircuit. If no current vector exists, the probe SHALL fail with `No current saved for device <name>; enable "save currents" and run again`.
 
@@ -180,6 +185,11 @@ Compatibility: native
 - **GIVEN** a completed job of DUT `inv` that saved no current vector of device `M4`
 - **WHEN** the user probes M4's current
 - **THEN** the probe SHALL fail with `SIM-PROBE-010` `No current saved for device M4; enable "save currents" and run again`
+
+#### Scenario: Device-current vector names (SIM-UI-04)
+- **GIVEN** save mode `all+currents`
+- **WHEN** the min-tech primitive `M1000` of `inv_0` in `buf` and the sky130 wrapped device `X1` (`sky130_fd_pr__nfet_01v8`) are probed
+- **THEN** the vectors SHALL be `i(@m.xdut.xinv_0.m1000[id])` and `i(@m.x1.msky130_fd_pr__nfet_01v8[id])`, with `[ib]`, `[ig]` and `[is]` beside `[id]`
 
 ### Requirement: Highlighting the layout net of a trace
 Selecting a trace whose vector maps back to a net through the net-name map SHALL highlight that net's connected geometry in every layout window rooted at the DUT cell. The highlight uses the net-highlight mechanism of capability `hefesto-3d-visualization` in 3D views, and the selection highlight in 2D views. A trace with no net (a current, or a vector from a raw deck) SHALL highlight nothing and SHALL show `No layout net for <vector>`.

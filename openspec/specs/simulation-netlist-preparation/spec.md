@@ -201,6 +201,11 @@ Compatibility: native
 - **WHEN** the map is built
 - **THEN** the entry with `spiceName` `out__c1` SHALL have `layoutName` `out` and a point on the net labelled `out`
 
+#### Scenario: Vector names of a two-instance layout DUT (SIM-NET-03)
+- **GIVEN** cell `buf` with instances `inv_0` and `inv_1` of cell `inv`, netlisted with the forced settings and simulated with save mode `all`
+- **WHEN** the vectors of the transient plot are listed
+- **THEN** the internal node `mid` of each instance SHALL be `xdut.xinv_0.mid` and `xdut.xinv_1.mid` (path `xdut.x<use id>.<node>`), and the parent-level net that Magic names `inv_1/in` SHALL be `xdut.inv_1/in`
+
 ### Requirement: Case-collision handling
 ngspice treats node and instance names case-insensitively, but layout names are case-sensitive. Before a deck is passed to ngspice, Hefesto SHALL detect any two distinct SPICE node names in the same subcircuit that are equal when lowercased. Each name after the first, in netlist order, SHALL be renamed to `<name>__c<k>`, with `k` starting at 1 for each collision group. The renaming SHALL be applied to the deck text and recorded in the net-name map. The job log SHALL get the warning `Renamed node <old> to <new> (case collision)`. Instance names SHALL be checked in the same way.
 
@@ -366,6 +371,8 @@ Hefesto SHALL resolve every file reference in a deck to an absolute path before 
 
 The rewritten line SHALL quote the absolute path. On iPadOS, every resolved file SHALL lie inside the PDK store or a folder the user has granted access to. Security-scoped access to each such folder SHALL be held from deck loading until the job reaches a final state.
 
+As implemented (M9 R7): `$PDK_ROOT` is the PDK store and `$PDKPATH` the PDK's folder in it. Without a PDK, rule 5 searches the model folder of each bundled descriptor present in the store (proposed row R7-SIMCORE-3). The project folder of rule 6 is the process's working folder (R7-SIMCORE-4). In the deck of a schematic source, a reference that rule 7 reaches is not an error: the line is commented out as `* hefesto unresolved: <line>` with the warning `SIM-DECK-024` `Cannot find included file <f> (from <file>); the line is commented out` (R7-SIMCORE-2). Any other deck keeps the message `File not found: <path> (<file>:<line>)` (`SIM-DECK-001`), or `SIM-DECK-016` for a `.lib` file outside the PDK store, instead of the rule-7 text (R7-SIMCORE-8, proposed).
+
 Compatibility: native
 
 (Hefesto decision: docs/decisions/product.md#P-7) (ngspice ref: src/frontend/inpcom.c:2016-2106, src/frontend/inpcom.c:2136-2290) (See Q-SIM-13.)
@@ -379,6 +386,11 @@ Compatibility: native
 - **GIVEN** an imported netlist containing `.include $MYLIB/cells.sp`
 - **WHEN** the deck is prepared
 - **THEN** preparation SHALL fail with `Unresolved variable $MYLIB in <netlist file>`
+
+#### Scenario: Schematic deck with a file found nowhere
+- **GIVEN** the deck of a schematic source containing `.include dc_lv_nmos.save`, a file that no rule finds
+- **WHEN** the deck is prepared
+- **THEN** preparation SHALL succeed, the line SHALL be passed as `* hefesto unresolved: .include dc_lv_nmos.save`, and the job log SHALL get the warning `SIM-DECK-024` `Cannot find included file dc_lv_nmos.save (from <file>); the line is commented out` (proposed row R7-SIMCORE-2; the same through `sim run` and `schematic simulate`)
 
 ### Requirement: PDK initialisation commands
 Before each deck is loaded, the engine adapter SHALL send the initialisation commands of the PDK descriptor in use, in descriptor order. These SHALL be followed by `set ngbehavior=<value>` exactly once: the descriptor's value, or `hsa` if the descriptor has none. A raw deck with no PDK SHALL get `set ngbehavior=hsa`. Because the compatibility mode is re-read every time a circuit is parsed, these commands apply to the next `ngSpice_Circ` call. Descriptor commands SHALL be limited to `set`, `unset` and `option`; any other command in a descriptor SHALL be rejected when the PDK is imported.
@@ -464,6 +476,11 @@ Compatibility: native
 - **GIVEN** a raw deck containing only an RC circuit and `.end`
 - **WHEN** it is run
 - **THEN** the job SHALL be rejected with `Deck has no analysis`
+
+#### Scenario: Analysis inside a kept .control section
+- **GIVEN** a deck whose only analysis is `tran 1n 10n` inside a `.control` section kept by `allowControl` or by a schematic source
+- **WHEN** the deck is prepared
+- **THEN** preparation SHALL succeed: an analysis command (`op`, `dc`, `ac`, `tran`, `noise`, `tf`, `pz`, `sp`, `pss`, `disto`) inside a kept `.control` section counts as the deck's analysis (proposed row R7-SIMCORE-1)
 
 ### Requirement: Deck delivery
 The engine adapter SHALL pass the final deck with `ngSpice_Circ`. The deck is an array of lines without line terminators: the first is the title line, the last non-null entry is `.end`, and a null pointer ends the array. Lines SHALL be UTF-8. Lines longer than 65 535 bytes SHALL be split with `+` continuation lines at a space boundary, except the title line and comment lines, which SHALL be cut at 65 535 bytes (ngspice joins a `+` line to the previous card). If XSPICE file-reading code models are used, `ngCM_Input_Path` SHALL be set to the project folder before loading.

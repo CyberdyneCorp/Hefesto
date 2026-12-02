@@ -934,3 +934,46 @@ Each row: the captured xschem output differs from the as-implemented behaviour o
 - The Desktop Beta sign-off (task 20.5).
 - The `UndoLog::changes_cell_since` addition for the exact LVS stale signal (design O2 (b)).
 - New this round, proposed: R7-GOLDEN-1 to R7-GOLDEN-3 above. (R4-1 to R4-4 and every R6 row were approved 2026-12-01 and belong to LVS round 8.)
+
+### Round 7 integration records (2026-12-02)
+
+Recorded by INTEGRATION of round 7 (branch `m9-round7`), from the reports of the SIMLAYOUT, SIMCORE, SCHEMSIM and GOLDEN/DECIDE workstreams. INTEGRATION is on neither LVS team and reads no netgen or xschem source. No Q-row numbers collided at merge (Q-SIM-29, Q-SIM-30, Q-SCHEM-80, Q-SCHEM-81 are new); no diagnostic code collided (`SIM-DECK-023`..`026` from SIMCORE, `SCHEM-SIM-007` from SCHEMSIM, none from SIMLAYOUT).
+
+#### R7-n crafted-input limits (standing rule)
+- No workstream and no integration change added a crafted-input limit this round.
+
+#### R7-SIMLAYOUT-1 to R7-SIMLAYOUT-5: layout DUT overlay feed (proposed, awaiting the user)
+- Status: proposed 2026-12-02. Same in both `magic-compat` modes (Magic has no such feed). Recommendation: approve each as implemented (design.md "As landed (SIMLAYOUT; M9 R7)").
+  - R7-SIMLAYOUT-1: an `extresist` segment's width is measured on the layout (`.res.ext` keeps no geometry): east-west when its rnode points differ at least as much in x as in y, else north-south; the conductor is the net's non-contact tile with a resistance class that overlaps the segment's span most; the width is its extent across; a card's own `w=` wins. Alternative: `extresist` keeps `rr_width` and the layer for the netlister.
+  - R7-SIMLAYOUT-2: an rnode is a node `<net>.<suffix>` that ends a `.res.ext` resistor; a killed net's rnodes are named at the first rnode's point on the paint that also reaches the next two rnodes; each rnode keeps its own point.
+  - R7-SIMLAYOUT-3: map names are taken on the netlister's layer (the `.ext` node type), else on the first plane's paint.
+  - R7-SIMLAYOUT-4: a net `extresist` killed takes its voltage overlay value, op label and probe from its first rnode.
+  - R7-SIMLAYOUT-5: the segment thickness is the extraction style's thickness for the layer even when defaulted; zero counts as unknown.
+
+#### R7-SIMCORE-1 to R7-SIMCORE-8: deck preparation and job store (proposed, awaiting the user)
+- Status: proposed 2026-12-02. The reference tool is ngspice, so both modes behave the same. Recommendation: approve as implemented, except R7-SIMCORE-6 and R7-SIMCORE-8 (amend the spec text to the implementation).
+  - R7-SIMCORE-1: an analysis command (`op`, `dc`, `ac`, `tran`, `noise`, `tf`, `pz`, `sp`, `pss`, `disto`) inside a kept `.control` section counts as the deck's analysis, for every deck whose sections are kept.
+  - R7-SIMCORE-2: in a schematic source's deck, an `.include`/`.lib` found nowhere is commented out with warning `SIM-DECK-024`; other decks still fail (`SIM-DECK-001`/`-016`). Integration made `prepare_schematic_deck` set it too, so `schematic simulate` behaves as `sim run` (regression test "prepare_schematic_deck comments out unresolved file references").
+  - R7-SIMCORE-3: a deck without a PDK looks for relative files in the model folder of every bundled descriptor present in the PDK store.
+  - R7-SIMCORE-4: the project folder is the process's working folder; it is resolution rule 6 and the base of a relative `sim dut schematic` path.
+  - R7-SIMCORE-5: `job.json` details: plot `type` = analysis prefix of the plot name, `title` = deck title, `netMap` entries `{layoutName, spiceName, simName, rnode, point{usePath,x,y}}`, PDK version `hefesto-bundled-1`, `started` = entering `preparing`.
+  - R7-SIMCORE-6 (decision needed): "Result storage" says `simulations/<testbench>/<job-id>/`; design D12 and the code since R4 use `sim/<job-id>/`. Recommendation: amend the spec to `sim/<job-id>/`.
+  - R7-SIMCORE-7: a PDK without a bundled descriptor is prepared without one, no error, `set ngbehavior=hsa`.
+  - R7-SIMCORE-8: decks that are not schematic sources keep `File not found: <path> (<file>:<line>)` (`SIM-DECK-001`) instead of rule 7's `Cannot find included file <f> (from <file>)`. Recommendation: amend the spec text.
+
+#### R7-SCHEMSIM-1 to R7-SCHEMSIM-6: schematic annotation, probes, graphs, cross-probing (proposed, awaiting the user)
+- Status: proposed 2026-12-02. Same in both `xschem-compat` modes until the task 3.9 captures are replayed (R7-GOLDEN-1..3 cover the parts the captures already show). Recommendation: approve as implemented.
+  - R7-SCHEMSIM-1: `spice_get_*` lookup: node voltage `v(<name>)` or `<name>` case-insensitively; `spice_get_voltage(<net>)` in the instance's scope, else the global net; device current the first saved of `i(d)`, `d#branch`, `@d[id]`, `@d[i]`, `@l.d[id]`, `@l.d[i]`, `l.d#branch`; a parameter `@d[p]`, else `@l.d[p]`; `spice_get_node` takes one vector (arithmetic shows `-`, pending SCHEM-SIM-02) and shows a 0 as `0`.
+  - R7-SCHEMSIM-2: `schematic probe` gives `v(<vector name>)` for nets and `i(<device>)` for other instances; trace-to-net matches path components to instance names or `x`+name, case-insensitively. Integration wired the same lookup into `sim::probe_vectors`' schematic-net branch (was `CORE-NOTIMPL-009`; test "Probe a schematic net").
+  - R7-SCHEMSIM-3: graph rules: a `sim_type`/`rawfile` mismatch or a dataset out of range shows no data; a missing colour repeats the previous one (4 first); expressions are single vectors.
+  - R7-SCHEMSIM-4: `schematic annotate on` uses the last `simulate -wait` result, else the newest stored job, returns the job id; a non-op plot without cursor B raises `SCHEM-SIM-006`.
+  - R7-SCHEMSIM-5: `xschem annotate_op` takes no arguments, uses loaded op results first, raises `SCHEM-SIM-006` without results (stops a launcher).
+  - R7-SCHEMSIM-6: schematic-to-layout cross-probing pairs only pins until the LVS result records name pairs; `SCHEM-SIM-007` is a warning.
+
+#### Integration changes (no decision needed)
+- `schematic simulate` now uses the `sim` command's job manager and job store (`sim::job_manager`, `sim::store_job`), so it also writes `job.json` (the R5/R7 SCHEMSIM and SIMCORE open item).
+- "Simulate an IHP testbench" no longer skips on a refused deck; it still skips when the ihp-sg13g2 xschem data set is not fetched.
+- Spec scenarios landed from the round's open items: `simulation-netlist-preparation` "Schematic deck with a file found nowhere", "Analysis inside a kept .control section", "Vector names of a two-instance layout DUT (SIM-NET-03)" and an "As implemented (M9 R7)" paragraph under "Model library resolution"; `simulation-ui-and-crossprobe` "Probe of an instance node (SIM-UI-04)" and "Device-current vector names (SIM-UI-04)".
+
+#### Still awaiting the user personally (never marked approved)
+- The clean-room roster attestation, the outside reviewer of the `hefesto-licensing` mapping table, the Desktop Beta sign-off (task 20.5), the `UndoLog::changes_cell_since` addition.

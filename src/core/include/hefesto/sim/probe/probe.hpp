@@ -46,8 +46,9 @@
 //     subcircuit `x...`), tried below `xdut.` first and then at the top
 //     level (a raw deck); none gives SIM-PROBE-010 `No current saved for
 //     device <name>; enable "save currents" and run again`. Schematic nets
-//     (task 16, SCHEMSIM's NameMap and schem::vector_name) still answer
-//     CORE-NOTIMPL-009.
+//     (M9 R7, task 16.2): `target.name` is the net's schem::vector_name;
+//     schem::schematic_net_vectors finds `v(<name>)` or `<name>`
+//     case-insensitively; none saved gives SIM-PROBE-009.
 //   - probe() returns the TraceId of the first vector found: its index in
 //     the job's plot, until the viewer (17.2) keeps traces.
 //   - trace_highlight gives the layout net of a trace's vector (the map

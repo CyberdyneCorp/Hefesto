@@ -144,6 +144,9 @@ TEST_CASE("schematic simulate runs the active testbench as a job", TABLE SOURCE)
     CHECK(deck.find("\n.op\n") != std::string::npos);
     CHECK(deck.ends_with(".end\n"));
     CHECK(std::filesystem::exists(b.s.folder().path() / "sim" / id / "result.raw"));
+    // M9 R7: stored through sim::store_job, so job.json is written too.
+    const std::string json = b.s.folder().read("sim/" + id + "/job.json");
+    CHECK(json.find("\"" + id + "\"") != std::string::npos);
     CHECK(b.s.editor().sim.stored_jobs == std::vector<std::string>{id});
     CHECK_FALSE(b.s.schem().documents.back().document.modified);
   }
@@ -319,10 +322,10 @@ TEST_CASE("a launcher's simulate starts a job", LAUNCHERS) {
 // "Simulate an IHP testbench", with the fake engine: IHP dc_lv_nmos.sch's
 // deck (built as for golden case SCHEM-NL-07) through sim::prepare's raw
 // path, then a job. Skipped when the ihp-sg13g2 xschem data set is not
-// fetched, and while simulation-netlist-preparation refuses this deck (open
-// items of M9 R5 for SIMDECK: its analyses are only inside `.control`,
-// SIM-DECK-008; its `.include dc_lv_nmos.save` and relative `.lib
-// cornerMOSlv.lib mos_tt` name no file, SIM-DECK-001 and SIM-DECK-016).
+// fetched. Since M9 R7 the raw path accepts the deck: its analyses inside
+// `.control` count (R7-SIMCORE-1) and its unresolved `.include
+// dc_lv_nmos.save` and relative `.lib cornerMOSlv.lib mos_tt` are commented
+// out with SIM-DECK-024 (R7-SIMCORE-2).
 TEST_CASE("Simulate an IHP testbench", SOURCE) {
   using hefesto::test::kIhpSg13g2;
   namespace dl = hefesto::test::devlib;
@@ -350,13 +353,7 @@ TEST_CASE("Simulate an IHP testbench", SOURCE) {
   context.pdk_store = root.generic_string();
   context.base_dir = top.parent_path().generic_string();
   auto prepared = sim::prepare_schematic_deck(tb, deck.value(), context);
-  if (!prepared.ok()) {
-    const std::string code = prepared.error().code;
-    if (code == "SIM-DECK-008" || code == "SIM-DECK-001" || code == "SIM-DECK-016") {
-      SKIP("deck refused by the raw path (" + code + ": " + prepared.error().text + "); SIMDECK open item of M9 R5");
-    }
-    FAIL(code + " " + prepared.error().text);
-  }
+  if (!prepared.ok()) FAIL(prepared.error().code + " " + prepared.error().text);
   hefesto::test::simcmd::EngineHost host;
   sim::JobManagerOptions o;
   o.make_engine = [&host]() -> hefesto::diag::Outcome<std::unique_ptr<sim::Engine>> {

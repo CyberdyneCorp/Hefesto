@@ -83,7 +83,11 @@ Testbench schematic_raw_testbench(const Testbench& testbench, const schem::Deck&
 
 diag::Outcome<PreparedDeck> prepare_schematic_deck(const Testbench& testbench, const schem::Deck& deck,
                                                    const DeckContext& context) {
-  auto prepared = prepare(schematic_raw_testbench(testbench, deck), context);
+  // M9 R7 integration: `schematic simulate` comes here directly, so its
+  // deck's unresolved file references are commented out too (R7-SIMCORE-2).
+  DeckContext schematic = context;
+  schematic.schematic_source = true;
+  auto prepared = prepare(schematic_raw_testbench(testbench, deck), schematic);
   if (!prepared.ok()) return prepared.error();
   PreparedDeck out = std::move(prepared).value();
   out.diagnostics.insert(out.diagnostics.begin(), deck.diagnostics.begin(), deck.diagnostics.end());

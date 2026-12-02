@@ -20,7 +20,7 @@
 #include <utility>
 
 #include "hefesto/db/cell.hpp"
-#include "hefesto/sim/not_implemented.hpp"
+#include "hefesto/schem/sim/crossprobe.hpp"
 #include "hefesto/sim/probe/probe.hpp"
 #include "sim/probe/sampling.hpp"
 
@@ -169,6 +169,18 @@ diag::Outcome<NetNameEntry> resolve_probe(const NetNameMap& map, const LayoutSel
   return diag::make("SIM-PROBE-001", "Net " + name.value() + " is not in the netlist of this run");
 }
 
+namespace {
+
+// M9 R7 (task 16.2, schematic-simulation-integration "Waveform
+// cross-probing"): `name` is the net's schem::vector_name.
+diag::Outcome<ProbeResult> probe_schematic_net(const std::vector<Vector>& vectors, const std::string& name) {
+  std::vector<std::string> names = schem::schematic_net_vectors(vectors, name);
+  if (names.empty()) return diag::make("SIM-PROBE-009", "Net " + name + " was not saved in this run");
+  return ProbeResult{std::move(names)};
+}
+
+}  // namespace
+
 diag::Outcome<ProbeResult> probe_vectors(const Job& job, const ProbeTarget& target) {
   auto vectors = pd::completed_vectors(job);
   if (!vectors.ok()) {
@@ -180,9 +192,9 @@ diag::Outcome<ProbeResult> probe_vectors(const Job& job, const ProbeTarget& targ
     case ProbeTarget::Kind::device_current:
       return probe_device(*vectors.value(), target.name);
     case ProbeTarget::Kind::schematic_net:
-      break;
+      return probe_schematic_net(*vectors.value(), target.name);
   }
-  return not_implemented("sim::probe_vectors (schematic nets, task 16)");
+  return diag::make("SIM-PROBE-009", "Net " + target.name + " was not saved in this run");
 }
 
 diag::Outcome<TraceId> probe(const Job& job, const ProbeTarget& target) {
