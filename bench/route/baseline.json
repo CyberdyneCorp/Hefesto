@@ -1,0 +1,4 @@
+{
+  "comment": "Hefesto's callgrind instructions per maze-route workload (op minus base, bench/route/route_bench.py: the routed LEG-MZ golden cases and the 20-net scmos mazeroute workload) on the x86_64 runner, GCC 14 Release with -g -fno-omit-frame-pointer. bench/route/route_gate.py gates each workload at or below Magic 8.3.694's count until its baseline is recorded here, then at the baseline + 2 % (m10-plot-route design D21, task 14.2). A workload is recorded only when it is at or below Magic's count (route_gate.py --record). Entry: {\"instructions\": N, \"magic\": <Magic's count>, \"run\": <Performance run id>, \"commit\": <sha>}.",
+  "workloads": {}
+}
