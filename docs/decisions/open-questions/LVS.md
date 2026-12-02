@@ -24,6 +24,8 @@ Decision X-2 (tiered bug handling) applies to these entries, behind the `netgen-
 - Recommendation: fix, following decision X-1. Compare these sections as sets (capability `lvs-reports`, Requirement "Canonical golden comparison").
 - Resolution: fix — every report section is written in one deterministic order on every platform (X-1); the hash- and partition-ordered sections (pin table rows, mismatch fragment groups, `Contents of circuit` class lists, property indices, property-error blocks) are compared as sets (`lvs-reports` "Canonical golden comparison"). Approved by the user 2026-11-22.
 - Amendment (spec text, round 6, 2026-11-30; no decision change, `Resolution:` unchanged): the capture-fixed texts of the set sections are written into `lvs-reports` from the committed NG-* captures (task 3.8): the lines between the summary's empty line and its heading, pairs without devices, summary class rows, fragment rows, pin rows, and the `-list`/JSON `devices`, `pins` and fragment orders, each compared as a set (`docs/decisions/m9-decision-table.md` "Round 6 (2026-11-30)"). R6-8 (`-noflatten` patterns matched in hash order) is raised to the user, not approved.
+- Amendment (round 8, R4-3 and R6-8): Status: approved 2026-12-01 (user decision with the recommended options; `docs/decisions/m9-decision-table.md` R4-3 (A), R6-8 (A); the `Resolution:` above is unchanged and these apply it)
+- Resolution (amendment, approved 2026-12-01): the printed `cells` lines (`Cell: <name> (instanced <k> times)`) are written in the cells' read order, not netgen's hash order, and golden cases compare them as a set; the header's bins-used count, which depends on netgen's hashing, is printed as the smaller of the cell count and 1000 (proposed row R8-DECIDE-2). With `netgen-compat` ON a `-noflatten` pattern prohibits the first matching cell in the netlist's read order instead of hash order; with it OFF every matching cell (`lvs-setup-file` "Query and output commands available to setup files", `lvs-hierarchy` "Black boxes and flattening prohibitions").
 
 ### Q-LVS-3: Case-insensitive matching versus hashing; high bytes
 - Kind: bug
@@ -34,6 +36,8 @@ Decision X-2 (tiered bug handling) applies to these entries, behind the `netgen-
 - Recommendation: fix (tier 1 for the out-of-bounds index). Folding brackets in the hash changes only lookups that netgen fails. Golden cases NG-NAME-02 and NG-NAME-03 measure the effect.
 - Resolution: fix — names with bytes ≥ 0x80 are folded without out-of-range reads, and finding a cell by name folds brackets as name equality does (X-2 tier 1, 2026-11-07; reworded 2026-11-27, OI-3).
 - Amendment (raised 2026-11-30, awaiting the user; `Resolution:` unchanged): NG-NAME-03 shows netgen pairing `nét1` with `NÉT1` through the out-of-range reads this entry fixes; R6-2 of `docs/decisions/m9-decision-table.md` asks whether to record that as a decision deviation. `lvs-netlist-input` scenario "Bytes above 0x7F are compared as bytes" states the current rule.
+- Amendment (round 8, R6-2): Status: approved 2026-12-01 (user decision with the recommended option; `docs/decisions/m9-decision-table.md` R6-2 (A); replaces the "awaiting the user" amendment above, `Resolution:` unchanged)
+- Resolution (amendment, approved 2026-12-01): the spec holds in both `netgen-compat` modes: bytes above 0x7F compare as bytes, so `nét1` and `NÉT1` differ; NG-NAME-03's pin table and final result, which netgen 1.5.327 reached through the out-of-range reads this entry fixes, are a decision deviation under this entry (`lvs-netlist-input` "Name matching and case sensitivity").
 
 ### Q-LVS-4: Hash collisions and pseudo-random labels
 - Kind: ambiguity
@@ -114,6 +118,8 @@ Decision X-2 (tiered bug handling) applies to these entries, behind the `netgen-
 - Recommendation: behavioral compatibility, validated by the NG-HIER golden cases. Record any divergence as a new entry.
 - Resolution: replicate (behavioural) — the pre-match flattening heuristic matches netgen's observable behaviour, validated by the NG-HIER golden cases; any divergence found is recorded as a new entry. Approved by the user 2026-11-22.
 - Amendment (spec text, round 6, 2026-11-30; no decision change, `Resolution:` unchanged): `lvs-hierarchy` "Pre-match flattening" states the behaviour NG-PROP-10 and NG-SET-08 show: a child condition over no children holds, so empty subcircuit pairs whose counts differ are flattened in both circuits, circuit 1 first; scenario "Empty subcircuits with different counts".
+- Amendment (round 8, R6-25): Status: approved 2026-12-01 (user decision with the recommended option; `docs/decisions/m9-decision-table.md` R6-25 (B); a divergence recorded as this entry's `Resolution:` asks, which is unchanged)
+- Resolution (amendment, approved 2026-12-01): a zero-valued device removed during pre-match removes only that device, in both `netgen-compat` modes; NG-HIER-07, where netgen 1.5.327 leaves circuit 1's `buf` with no devices after the removal, is a decision deviation (`lvs-device-reduction` "Zero-valued device removal").
 
 ### Q-LVS-12: Report text used as a printf format
 - Kind: bug
@@ -135,6 +141,8 @@ Decision X-2 (tiered bug handling) applies to these entries, behind the `netgen-
 - Recommendation: fix the escaping and empty lists (invalid output is data loss for consumers). Replicate the naming for names that have an extension, and append `.json` otherwise.
 - Resolution: fix — JSON output uses full JSON string escaping and valid empty lists in both modes; the file name keeps netgen's rule when the given name has an extension, and `.json` is appended otherwise. Approved by the user 2026-11-22.
 - Amendment (spec text, round 6, 2026-11-30; no decision change, `Resolution:` unchanged): `lvs-reports` "JSON file" now states this `Resolution:` (`.json` appended to a name without `.`, full JSON escaping, empty `devices` as an empty array) in place of netgen's naming and escaping, plus the capture-fixed JSON texts of NG-REP-02..-04; NG-REP-04's `comp.json` (invalid JSON from netgen) is a decision deviation under this entry.
+- Amendment (round 8, R6-28): Status: approved 2026-12-01 (user decision with the recommended option; `docs/decisions/m9-decision-table.md` R6-28 (C); `Resolution:` unchanged)
+- Resolution (amendment, approved 2026-12-01): the `M` written in `comp.json` for a series-merged device follows netgen's value with `netgen-compat` ON once a series capture case is recorded (until then the sum over all records); with it OFF a series chain counts once (`lvs-reports` "JSON file").
 
 ### Q-LVS-14: `.include` home-directory expansion [platform]
 - Kind: platform

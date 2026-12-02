@@ -104,6 +104,8 @@ Every argument documented as `valid_cellname` SHALL accept the forms below. Circ
 | `*` used alone | `Wildcards must be used with a valid cellname` |
 
 Commands that take a wildcard file SHALL apply to both compared circuits when circuits are assigned.
+
+**`-current`.** The most recently read cell SHALL be the top cell of the netlist read last by `readnet` or `readlib`, including a read made by the setup file itself (Requirement "Query and output commands available to setup files"), whatever circuits are being compared, in both `netgen-compat` modes (R4-1). It is circuit 2's top cell only while circuit 2's netlist is the last one read.
 Compatibility: exact
 (netgen ref: tcltk/tclnetgen.c:285-658)
 
@@ -117,6 +119,11 @@ Compatibility: exact
 - **WHEN** `property {nosuch 0}`, `property {7 nmos}` and `property nosuch` are evaluated
 - **THEN** the first two SHALL fail with `No such cell or bad file number!` and the third with `No such cell!` (NG-SET-03)
 
+#### Scenario: -current after a library read in a setup file
+- **GIVEN** `lvs` compares `layout.spice` (file 0) and `schem.spice` (file 1), and its setup file runs `readlib spice lib.spice`, which is read as file 2
+- **WHEN** the setup file then evaluates `cells list -current`
+- **THEN** the cells listed SHALL be those of file 2 (`lib.spice`), not circuit 2's, in both `netgen-compat` modes (R4-1)
+
 ### Requirement: permute command
 `permute` SHALL declare pairs of interchangeable pins on a device class. Forms:
 
@@ -124,7 +131,7 @@ Compatibility: exact
   - source/drain on every transistor class (nmos, pmos, fet, and their 4-pin forms)
   - end_a/end_b on every resistor class and inductor
 
-  A pair SHALL be declared on a class only when both of its pins exist there. Whether `permute default` prints a message for a class that lacks one of them is not yet specified.
+  A pair SHALL be declared on a class only when both of its pins exist there. For a class that lacks one of them, `permute default` SHALL print `No such pin <p> in model <c>` on stdout, once for each such class in each netlist, and SHALL go on; the command does not fail and prints no `Unable to permute` line (NG-SET-19: `No such pin end_b in model rmod` twice, the swapped instances then failing pin matching).
 - **`permute transistors`**, **`permute resistors`**, **`permute inductors`**, **`permute capacitors`**: declare only the corresponding pair. The capacitor pair is top/bottom; `permute default` does not include it.
 - **`permute [pins] <valid_cellname> <pin1> <pin2>`**: declare that pair on that cell. On success it SHALL print `Model <c> pin <p1> == <p2>`. If the model is missing it SHALL print `No such model <c>`; if a pin is missing, `No such pin <p> in model <c>`. On either failure it SHALL then print `Unable to permute model <c> pins <p1>, <p2>.` on stderr (the line before goes to stdout; R3-10 d); the command does not fail.
 - **`permute forget [<valid_cellname> [<pin1> <pin2>]]`**:
@@ -249,11 +256,13 @@ Yes/no words SHALL use unique-prefix matching:
 | Combine word | Series effect | Parallel effect |
 |---|---|---|
 | `none` | Clears the series rule and disables series combination | Clears the parallel rule and disables parallel combination |
-| `par` | Sets series-par (replaces the other series settings) | Adds parallel-par |
-| `add` | Adds series-add | Adds parallel-add |
+| `par` | Sets series-par (replaces the other series settings) | Sets parallel-par, replacing a parallel-add of the key |
+| `add` | Adds series-add | Sets parallel-add, replacing a parallel-par of the key |
 | `critical` | Adds series-critical | Adds parallel-critical |
 
 Combination SHALL be enabled for every word except `none`. A malformed pair SHALL set `Not a {key merge_type} pair list.`
+
+In the parallel direction the later of `add` and `par` for one key SHALL win, also across two calls: after `property {* r} parallel {value add}` then `property {* r} parallel {value par}`, 1k ∥ 3k compares as 750, and in the reverse order as 4000 (NG-SET-17, NG-SET-18). No capture shows two calls in the series direction.
 
 **Global forms.**
 - `property parallel none` SHALL disable parallel combination for all existing cells and for every cell defined later.
@@ -289,7 +298,7 @@ Compatibility: exact
 - `property topology relaxed` (the default) SHALL allow it.
 - `property topology` SHALL return `Strict topology property matching.` or `Relaxed topology property matching.`
 
-**Derived properties.** `property <c> derive area|perimeter <wkey> <lkey>` SHALL declare a double property of interest `area` or `perimeter` (tolerance 0.01); the definitions of `<wkey>` and `<lkey>` stay. With `netgen-compat` ON, a key SHALL be used only when it is a property of interest of the class (declared, for example, with `property <c> add`): an instance whose `<wkey>` or `<lkey>` is not one gets no derived value (NG-PROP-11, where `w` and `l` were not declared and `property {cap_mim 0}` then returns `{area double 0.01}`). With `netgen-compat` OFF the declaration check SHALL NOT apply: the keys are read from the instance whether or not the class declares them (proposed row R6-13). For every instance of `<c>` that has both `<wkey>` and `<lkey>` and lacks the derived key, it SHALL add:
+**Derived properties.** `property <c> derive area|perimeter <wkey> <lkey>` SHALL declare a double property of interest `area` or `perimeter` (tolerance 0.01); the definitions of `<wkey>` and `<lkey>` stay. With `netgen-compat` ON, a key SHALL be used only when it is a property of interest of the class (declared, for example, with `property <c> add`): an instance whose `<wkey>` or `<lkey>` is not one gets no derived value (NG-PROP-11, where `w` and `l` were not declared and `property {cap_mim 0}` then returns `{area double 0.01}`). With `netgen-compat` OFF the declaration check SHALL NOT apply: the keys are read from the instance whether or not the class declares them (R6-13). For every instance of `<c>` that has both `<wkey>` and `<lkey>` and lacks the derived key, it SHALL add:
 - area = w × l
 - perimeter = 2 × (w + l)
 
@@ -310,7 +319,7 @@ Compatibility: exact
 #### Scenario: Undeclared width and length with netgen-compat OFF
 - **GIVEN** `netgen-compat` OFF and an instance of `cap_mim` with `w=2` and `l=3`, where `cap_mim` declares no property `w` or `l`
 - **WHEN** `property {cap_mim 0} derive area w l` is evaluated
-- **THEN** the instance SHALL gain `area` = 6 (proposed row R6-13)
+- **THEN** the instance SHALL gain `area` = 6 (R6-13)
 
 ### Requirement: equate classes
 `equate [-unique] classes <cellA> <cellB>` SHALL declare two device classes in different netlists equivalent, so that their instances are matched as the same device type.
@@ -337,7 +346,9 @@ The messages SHALL go to stdout; in a setup file the error is then reported as `
 - `All list items must have the same number of entries.`
 - `No pin order information  for the cell.`
 
-How the one-entry form renames pins and the two-entry form renumbers them is not yet specified (R6-7: NG-SET-09 shows the result netgen 1.5.327 gives for `{p q}` against `{y x}`).
+How the lists pair pins depends on the mode (R6-7; R6-12 is part of it):
+- With `netgen-compat` OFF the lists SHALL pair element by element: the i-th pin of `<pinsB>` corresponds to the i-th pin of `<pinsA>` and SHALL take its name; with `{name index}` elements B's pins SHALL also be renumbered to A's indices, and every instance of B SHALL follow the new port order. After `{p q}` against `{y x}`, B's `y` is named `p` and B's `x` is named `q`, so circuit 1's `p` pairs with circuit 2's former `y` and `q` with its former `x`.
+- With `netgen-compat` ON the result SHALL be netgen's observable one (NG-SET-09, NG-SET-14, NG-SET-15, NG-SET-16): B's pins SHALL keep their own names; the lists SHALL still pair element by element, and B's ports SHALL be reordered so that each listed B pin takes the port position of its A partner, every instance of B following (NG-SET-16: the `{name index}` lists `{{p 2} {q 1}}` and `{{x 2} {y 1}}` pair `p` with `x` and `q` with `y` and reorder neither cell). When the pair is then pin-matched by position, each row SHALL show `<A pin>` | `<B pin> **Mismatch**` where the names differ, followed by `Cell pin lists for <A> and <B> altered to match.` (NG-SET-15: `{p q}` against `{y x}` gives the rows `q` | `x **Mismatch**` and `p` | `y **Mismatch**`, and `ports` of `blk2` then lists `y` and `x`). When the two cells are black boxes, whose pins are matched by name, the kept names pair nothing: NG-SET-09's table below.
 Compatibility: exact
 (netgen ref: tcltk/tclnetgen.c:3243-3392, base/netcmp.c:7258-7340)
 
@@ -350,6 +361,16 @@ Compatibility: exact
 - **GIVEN** setup-file line 3 `puts [equate classes "-circuit1 nosuch" "-circuit2 inv"]` and line 4 `equate classes "-circuit1 XY_inv" "-circuit1 blk"`
 - **WHEN** the setup file is evaluated
 - **THEN** stdout SHALL show `Cell to equate does not exist.` and `Cells to equate are in the same netlist.`, and stderr SHALL show `Error setup.tcl:3 (ignoring), 0` and `Error setup.tcl:4 (ignoring), 0` (NG-SET-09)
+
+#### Scenario: Pin-list form per mode
+- **GIVEN** black boxes `blk` (ports `p q`) in circuit 1 and `blk2` (ports `x y`) in circuit 2, both empty, each instanced once in `top`, and the setup line `equate classes "-circuit1 blk" {p q} "-circuit2 blk2" {y x}`
+- **WHEN** `lvs` compares `top`
+- **THEN** with `netgen-compat` ON the pin table of `blk`/`blk2` SHALL list `(no matching pin)` | `x`, `(no matching pin)` | `x`, `(no matching pin)` | `y`, `(no matching pin)` | `y`, `p` | `(no matching pin)` and `q` | `(no matching pin)`, then `Cell pin lists are equivalent.`, and the parent SHALL log `Flattening instances of blk2 in cell top (1) makes a better match` (NG-SET-09); with `netgen-compat` OFF the pin table SHALL pair `p` with circuit 2's `y` and `q` with circuit 2's `x` (now named `p` and `q`), and `blk` and `blk2` SHALL match without flattening (R6-7)
+
+#### Scenario: Pin-list form on cells with devices, netgen-compat ON
+- **GIVEN** `blk` (ports `p q`) in circuit 1 and `blk2` (ports `x y`) in circuit 2, each holding one nmos `M1` between its two pins, each instanced once in `top`
+- **WHEN** `lvs` compares `top` after the setup line `equate classes "-circuit1 blk" {p q} "-circuit2 blk2" {x y}`, then after `… {p q} … {y x}`, then after `… {{p 2} {q 1}} … {{x 2} {y 1}}`
+- **THEN** each run SHALL log `Netlists match uniquely.` for `blk`/`blk2`, the pin rows (compared as a set) SHALL be `q` | `y **Mismatch**` and `p` | `x **Mismatch**` for the first and third runs and `q` | `x **Mismatch**` and `p` | `y **Mismatch**` for the second, each followed by `Cell pin lists for blk and blk2 altered to match.`, the final result SHALL be `Circuits match uniquely.`, and `ports "-circuit2 blk2"` SHALL list `x y`, `y x` and `x y` (NG-SET-14, NG-SET-15, NG-SET-16; R6-7)
 
 ### Requirement: ignore command
 `ignore class|shorted <valid_cellname>` SHALL record the class in an ignore list. The keyword SHALL use unique-prefix matching against `class shorted`.
@@ -453,9 +474,18 @@ These commands SHALL be available:
 
 PDK setup files use `cells list -all -circuit1`.
 
+The printed form (`cells` without `list`, and without `-all` or `-top`) SHALL be netgen's, in both `netgen-compat` modes (R4-3):
+- first the header `Hash table: <u> of 1000 bins used; <n> cells total (<r> per bin)`, where `<n>` counts every cell of the database, primitive cells and the cells of every netlist included, whatever cell argument is given; `<u>` is the number of bins used, which Hefesto SHALL print as the smaller of `<n>` and 1000 (netgen's value depends on its name hashing, which Hefesto does not copy; the two agree whenever netgen's names fall in distinct bins, as in every committed capture; proposed row R8-DECIDE-2); and `<r>` is `<n>` / `<u>` printed with `%.2f`, or `0.00` when `<u>` is 0;
+- then one line `Cell: <name> (instanced <k> times)` for each subcircuit or module cell of the selected netlists (every netlist without a cell argument), `<k>` being the number of instances made of the cell since its current definition was created (instances made of a placeholder before the `.SUBCKT` that defines the cell are not counted: NG-READ-03 prints `Cell: res2 (instanced 0 times)` for a cell called once before its definition); primitive cells SHALL be counted in the header but SHALL NOT be listed;
+- the lines in the cells' read order (Q-LVS-2: by file number, then in the order the cells were created), where netgen prints them in hash order; golden cases compare these lines as a set.
+
+The printed forms with `-all` or `-top` are informative.
+
 **`ports <c>`** SHALL print the ports of the cell.
 
-**Other commands.** `nodes`, `elements`, `instances`, `contents`, `describe`, `leaves`, `log`, `readnet`, `readlib`, `writenet`, `canonical` and `help` SHALL be available as diagnostic commands. Their text output is informative.
+**Reads during setup (R4-2).** `readnet` and `readlib` SHALL be available during setup evaluation, in both `netgen-compat` modes. They SHALL read through the sandboxed file service of the run (capability `hefesto-security`), with the same formats, messages, file numbers and result as at the top level (capability `lvs-netlist-input`), and the cell they read becomes `-current` (Requirement "Cell reference syntax"). `writenet` SHALL stay refused during setup evaluation, so that setup evaluation writes no file: it SHALL fail with the error `writenet: not available while a setup file is evaluated`, reported like any other failing setup command (Requirement "Setup file evaluation"). netgen 1.5.327 places no restriction on `writenet` in a setup file; this is a decision deviation (R4-2).
+
+**Other commands.** `nodes`, `elements`, `instances`, `contents`, `describe`, `leaves`, `log`, `canonical` and `help` SHALL be available as diagnostic commands. Their text output is informative.
 Compatibility: behavioral
 (netgen ref: tcltk/tclnetgen.c:2056-2110, tcltk/tclnetgen.c:1467-1552, tcltk/tclnetgen.c:110-262)
 
@@ -468,6 +498,21 @@ Compatibility: behavioral
 - **GIVEN** a setup file that evaluates `format 50 30`, then `puts [format 0]`, then `puts [format]`
 - **WHEN** it is evaluated by Hefesto
 - **THEN** `Column width cannot be zero or less` SHALL be printed and then `50 30`, where netgen prints `0 0` (decision deviation for NG-SET-13, Q-LVS-16)
+
+#### Scenario: Printed cells list
+- **GIVEN** a single SPICE file `input/lex.spice` read as file 0, defining `top` (whose `X1` calls `res2` before `res2` is defined) and `res2`, and using the primitive resistor `r`
+- **WHEN** `cells` is evaluated
+- **THEN** stdout SHALL show `Hash table: 4 of 1000 bins used; 4 cells total (1.00 per bin)` and then the three lines `Cell: input/lex.spice (instanced 0 times)`, `Cell: top (instanced 0 times)` and `Cell: res2 (instanced 0 times)`, compared as a set, with no line for `r` (NG-READ-03; R4-3)
+
+#### Scenario: Printed cells list of an empty database
+- **GIVEN** no netlist has been read
+- **WHEN** `cells` is evaluated
+- **THEN** stdout SHALL show only `Hash table: 0 of 1000 bins used; 0 cells total (0.00 per bin)` (R4-3)
+
+#### Scenario: readlib in a setup file, writenet refused
+- **GIVEN** a setup file whose line 2 is `readlib spice lib.spice` and whose line 3 is `writenet spice out.spice`, with `lib.spice` readable through the run's file service
+- **WHEN** the setup file is evaluated, with `netgen-compat` ON or OFF
+- **THEN** `lib.spice` SHALL be read as the next file number with its cells as black boxes, stderr SHALL show `Error setup.tcl:3 (ignoring), writenet: not available while a setup file is evaluated`, and no file `out.spice` SHALL be written (R4-2)
 
 ### Requirement: PDK setup files evaluate unchanged
 The installed netgen setup files of the three supported PDKs SHALL evaluate with no error and no warning that the same file does not give in netgen 1.5.327, with `netgen-compat` ON:
