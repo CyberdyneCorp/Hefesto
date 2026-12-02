@@ -29,10 +29,19 @@
 
 #include "hefesto/cmd/registry.hpp"
 #include "hefesto/diag/outcome.hpp"
+#include "hefesto/platform/file_system.hpp"
+#include "hefesto/sim/engine/job.hpp"
+
+namespace hefesto::cmd {
+class CommandContext;
+}
 
 namespace hefesto::sim {
 
 struct Session;
+class JobManager;
+struct ResultStore;
+struct PreparedDeck;
 
 /// Crafted-input limits of the command (standing rule of 2026-11-25, both
 /// compat modes): a numeric word longer than this is `sim: bad number`
@@ -68,5 +77,25 @@ inline constexpr std::size_t kMaxListItems = 100'000;
 /// the session ended `failed`. hefesto-cli calls it when a script ends and
 /// exits non-zero on true.
 [[nodiscard]] bool wait_for_jobs(Session& session, std::optional<std::chrono::milliseconds> timeout = std::nullopt);
+
+/// Added in M9 R7 (SIMCORE): the session's job manager, set up on first use
+/// over the session's platform::WorkerHost (make_worker_engine, the PDK
+/// roots as read-only roots, the pool of this host); a host that cannot
+/// start workers leaves Session::engine `unavailable`. Every `sim` call and
+/// `schematic simulate` share it.
+[[nodiscard]] JobManager& job_manager(cmd::CommandContext& ctx, Session& session);
+
+/// Added in M9 R7 (SIMCORE): the session's result store, rooted at `sim/` of
+/// the project on first use.
+[[nodiscard]] ResultStore& result_store(cmd::CommandContext& ctx, Session& session);
+
+/// Added in M9 R7 (SIMCORE): stores the files of a final job `id` under
+/// `<result root>/<id>/` (simulation-analyses-and-results "Result storage"):
+/// `deck.spice` (the deck's lines, each followed by a newline), `log.txt`
+/// (`O `/`E ` lines), `job.json` and, when the job has vectors,
+/// `result.raw`. A write that fails is the warning SIM-CMD-015, emitted on
+/// `ctx`. Returns the `result.raw` written, or an empty path (no vectors, an
+/// unknown job, or a failed write).
+platform::Path store_job(cmd::CommandContext& ctx, Session& session, const JobId& id, const PreparedDeck& deck);
 
 }  // namespace hefesto::sim

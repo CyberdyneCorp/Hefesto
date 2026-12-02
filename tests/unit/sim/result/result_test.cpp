@@ -13,6 +13,7 @@
 #include <cmath>
 #include <cstring>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "hefesto/platform/file_system.hpp"
@@ -340,4 +341,42 @@ TEST_CASE("Two analyses", "[cap:simulation-analyses-and-results][req:Progress re
   CHECK(tracker.progress() == 0.75);
   CHECK(sim::analyses_of({"* t", ".control", "tran 1n 2n", ".endc", ".AC dec 10 1 1e9"}) ==
         std::vector<sim::AnalysisSpan>{{"ac", 0, 0}});
+}
+
+// M9 R7 (task 13.3): "Raw files in golden comparisons": two writes of the
+// same plot on different days differ only in their `Date:` and `Command:`
+// lines, which the golden comparison ignores; the data is little-endian.
+TEST_CASE("Same run on another day", "[cap:simulation-analyses-and-results][req:Raw files in golden comparisons]") {
+  sim::RawWriteOptions monday;
+  monday.title = "tb";
+  monday.date = "Mon Nov  2 10:00:00 2026";
+  monday.command = "hefesto-0.0.1 ngspice-47-hefesto1";
+  sim::RawWriteOptions tuesday = monday;
+  tuesday.date = "Tue Nov  3 11:00:00 2026";
+  tuesday.command = "hefesto-0.0.2 ngspice-47-hefesto2";
+  const auto a = sim::render_raw({dc_plot()}, monday);
+  const auto b = sim::render_raw({dc_plot()}, tuesday);
+  REQUIRE(a.ok());
+  REQUIRE(b.ok());
+  CHECK(a.value() != b.value());
+  const auto without_volatile = [](const std::string& raw) {
+    std::string out;
+    std::size_t start = 0;
+    while (start < raw.size()) {
+      std::size_t end = raw.find('\n', start);
+      end = end == std::string::npos ? raw.size() : end + 1;
+      const std::string_view line{raw.data() + start, end - start};
+      if (!line.starts_with("Date:") && !line.starts_with("Command:")) {
+        out.append(line);
+      }
+      start = end;
+    }
+    return out;
+  };
+  CHECK(without_volatile(a.value()) == without_volatile(b.value()));
+  // The binary data after `Binary:` is little-endian: 1.0 is 00 .. f0 3f.
+  const std::size_t data = a.value().find("Binary:\n");
+  REQUIRE(data != std::string::npos);
+  const std::string one{"\x00\x00\x00\x00\x00\x00\xf0\x3f", 8};
+  CHECK(a.value().find(one, data) != std::string::npos);
 }

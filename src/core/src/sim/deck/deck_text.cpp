@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cctype>
 #include <filesystem>
 #include <optional>
 #include <utility>
@@ -22,6 +23,12 @@ constexpr std::array<std::string_view, 10> kForbidden = {"shell", "cd",     "cod
                                                          "load",  "source", "write",     "wrdata", "quit"};
 constexpr std::array<std::string_view, 10> kAnalysisCards = {".op", ".dc", ".ac",  ".tran", ".noise",
                                                              ".tf", ".pz", ".sp", ".pss",  ".disto"};
+
+// M9 R7: the analysis cards as `.control` commands (`tran 1n 10n`).
+bool is_control_analysis(std::string_view command) {
+  return std::any_of(kAnalysisCards.begin(), kAnalysisCards.end(),
+                     [command](std::string_view card) { return card.substr(1) == command; });
+}
 
 bool is_blank_or_comment(std::string_view line) {
   const std::size_t at = line.find_first_not_of(" \t\r");
@@ -89,6 +96,25 @@ std::filesystem::path resolved(const std::string& file, const std::filesystem::p
   return (given.is_relative() ? dir / given : given).lexically_normal();
 }
 
+// M9 R7: the variable a file reference starts with (`$NAME`), else empty.
+std::string_view leading_variable(std::string_view file) {
+  if (file.size() < 2 || file.front() != '$') {
+    return {};
+  }
+  std::size_t end = 1;
+  while (end < file.size() && (std::isalnum(static_cast<unsigned char>(file[end])) != 0 || file[end] == '_')) {
+    ++end;
+  }
+  return file.substr(0, end);
+}
+
+// A file reference after "Model library resolution" (M9 R7): where it
+// points and whether a file is there.
+struct Reference {
+  std::filesystem::path path;
+  bool found = false;
+};
+
 class Inliner {
  public:
   explicit Inliner(const IncludeContext& context) : context_(context) {}
@@ -113,31 +139,90 @@ class Inliner {
                     std::string_view name, std::size_t depth) {
     const std::string kind = card_of(line);
     if (kind == ".include" || kind == ".inc") {
-      return include(line, dir, at, depth);
+      return include(line, dir, at, name, depth);
     }
     if (kind != ".lib") {
       return add(line, name);
     }
-    auto reference = library(line, dir, at);
+    auto reference = library(line, dir, at, name);
     return reference.ok() ? add(std::move(reference.value()), name) : diag::Status{reference.error()};
   }
 
   /// A `.lib <file> <section>` line, its file made absolute; a `.lib
   /// <section>` line (a section of a library file) as it is.
   [[nodiscard]] diag::Outcome<std::string> library(const std::string& line, const std::filesystem::path& dir,
-                                                   const std::string& at) const {
+                                                   const std::string& at, std::string_view name) const {
     const auto [file, rest] = first_argument(line);
     if (file.empty() || rest.find_first_not_of(" \t") == std::string_view::npos) {
       return line;
     }
-    const std::filesystem::path path = resolved(file, dir);
+    auto reference = resolve(file, dir, name);
+    if (!reference.ok()) {
+      return reference.error();
+    }
+    if (!reference.value().found && context_.comment_unresolved) {
+      return unresolved(line, file, name);
+    }
+    const std::filesystem::path& path = reference.value().path;
     if (!below_store(path)) {
       return diag::make("SIM-DECK-016", ".lib file " + path.generic_string() + " is outside the PDK store (" + at + ")");
     }
-    if (!std::filesystem::path{file}.is_relative()) {
+    if (std::filesystem::path{file}.is_absolute()) {
       return line;
     }
     return ".lib \"" + path.generic_string() + "\"" + std::string{rest};
+  }
+
+  /// "Model library resolution" (M9 R7): `$PDK_ROOT`/`$PDKPATH` from the PDK
+  /// store, another `$VAR` refused; a relative file next to the including
+  /// file, else in the search folders. Not found: the path next to the
+  /// including file.
+  [[nodiscard]] diag::Outcome<Reference> resolve(const std::string& file, const std::filesystem::path& dir,
+                                                 std::string_view name) const {
+    const std::string_view variable = leading_variable(file);
+    if (!variable.empty()) {
+      return expand(file, variable, name);
+    }
+    Reference first{resolved(file, dir), false};
+    first.found = context_.files->exists(first.path);
+    if (first.found || std::filesystem::path{file}.is_absolute()) {
+      return first;
+    }
+    for (const std::string& folder : context_.search_dirs) {
+      const std::filesystem::path candidate = resolved(file, std::filesystem::path{folder});
+      if (context_.files->exists(candidate)) {
+        return Reference{candidate, true};
+      }
+    }
+    return first;
+  }
+
+  [[nodiscard]] diag::Outcome<Reference> expand(const std::string& file, std::string_view variable,
+                                                std::string_view name) const {
+    std::string base;
+    if (variable == "$PDK_ROOT") {
+      base = context_.pdk_store;
+    } else if (variable == "$PDKPATH") {
+      base = context_.pdk_path.empty() ? context_.pdk_store : context_.pdk_path;
+    } else {
+      return diag::make("SIM-DECK-023", "Unresolved variable " + std::string{variable} + " in " + std::string{name});
+    }
+    const std::filesystem::path path =
+        std::filesystem::path{base + file.substr(variable.size())}.lexically_normal();
+    return Reference{path, context_.files->exists(path)};
+  }
+
+  /// A schematic deck's reference found nowhere: commented out, with a
+  /// warning (proposed row R7-SIMCORE-2).
+  [[nodiscard]] std::string unresolved(const std::string& line, const std::string& file,
+                                       std::string_view name) const {
+    if (context_.warnings != nullptr) {
+      diag::Diagnostic warning = diag::make("SIM-DECK-024", "Cannot find included file " + file + " (from " +
+                                                                std::string{name} + "); the line is commented out");
+      warning.severity = diag::Severity::warning;
+      context_.warnings->push_back(std::move(warning));
+    }
+    return "* hefesto unresolved: " + line;
   }
 
   [[nodiscard]] bool below_store(const std::filesystem::path& path) const {
@@ -152,13 +237,20 @@ class Inliner {
     return !relative.empty() && *relative.begin() != "..";
   }
 
-  diag::Status include(std::string_view line, const std::filesystem::path& dir, const std::string& at,
-                       std::size_t depth) {
+  diag::Status include(const std::string& line, const std::filesystem::path& dir, const std::string& at,
+                       std::string_view from, std::size_t depth) {
     const std::string file = include_path(line);
     if (file.empty()) {
       return diag::make("SIM-DECK-001", at + ": .include names no file");
     }
-    const std::filesystem::path path = resolved(file, dir);
+    auto reference = resolve(file, dir, from);
+    if (!reference.ok()) {
+      return reference.error();
+    }
+    if (!reference.value().found && context_.comment_unresolved) {
+      return add(unresolved(line, file, from), from);
+    }
+    const std::filesystem::path path = reference.value().path;
     if (depth + 1 > context_.limits.max_include_depth) {
       return diag::make("SIM-DECK-002", "include depth limit " + std::to_string(context_.limits.max_include_depth) +
                                             " exceeded by " + path.generic_string() + " (" + at + ")");
@@ -384,6 +476,8 @@ diag::Status validate(const std::vector<std::string>& lines, bool raw) {
       continue;
     }
     if (control) {
+      // M9 R7: an analysis command of a kept `.control` section.
+      s.has_analysis = s.has_analysis || is_control_analysis(card);
       continue;
     }
     if (auto error = scan_card(line, s)) {

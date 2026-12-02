@@ -16,9 +16,12 @@
 
 #include <algorithm>
 #include <atomic>
+#include <bit>
 #include <chrono>
+#include <cstdint>
 #include <deque>
 #include <functional>
+#include <limits>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -525,4 +528,60 @@ TEST_CASE("streamed data frames reach on_data", "[cap:simulation-engine-embeddin
   host.channel_->emit(frames::Data{{{"time", 1e-9}, {"v(out)", 0.5}}});
   std::lock_guard lock{mutex};
   CHECK(seen == std::vector<std::pair<std::string, double>>{{"time", 1e-9}, {"v(out)", 0.5}});
+}
+
+// M9 R7 (task 13.3): "Chunked result transfer": the chunks of a vector are
+// assembled in point order into Hefesto-owned storage, bit for bit (signed
+// zero, subnormals, infinities and NaN payloads included).
+namespace {
+
+const std::vector<double>& awkward_values() {
+  static const std::vector<double> values{-0.0,
+                                          std::numeric_limits<double>::denorm_min(),
+                                          std::numeric_limits<double>::infinity(),
+                                          std::bit_cast<double>(std::uint64_t{0x7FF8000000000123ULL}),
+                                          1.0 / 3.0,
+                                          -1e308};
+  return values;
+}
+
+void chunked(const frames::Message& message, FakeChannel& worker) {
+  if (const auto* load = std::get_if<frames::Load>(&message)) {
+    if ((load->flags & frames::kLoadLast) != 0) {
+      worker.emit(frames::Reply{frames::kRequestLoad, true, ""});
+    }
+    return;
+  }
+  const auto& cmd = std::get<frames::Cmd>(message);
+  worker.emit(frames::Reply{static_cast<std::uint8_t>(cmd.command), true, ""});
+  if (cmd.command == frames::Command::run) {
+    const std::vector<double>& v = awkward_values();
+    const auto n = static_cast<std::uint64_t>(v.size());
+    worker.emit(frames::StateChange{frames::State::running});
+    worker.emit(frames::VecChunk{"time", "time", false, n, 0, {v[0], v[1]}, {}});
+    worker.emit(frames::VecChunk{"time", "time", false, n, 2, {v[2], v[3], v[4]}, {}});
+    worker.emit(frames::VecChunk{"time", "time", false, n, 5, {v[5]}, {}});
+    worker.emit(frames::VectorsDone{1});
+    worker.emit(frames::StateChange{frames::State::loaded});
+  }
+}
+
+}  // namespace
+
+TEST_CASE("Vector chunks are assembled bit for bit in point order",
+          "[cap:simulation-analyses-and-results][req:Chunked result transfer]") {
+  FakeHost host{chunked};
+  const auto engine = start(host);
+  REQUIRE(engine->load({"* rc", "R1 a 0 1k"}).ok());
+  REQUIRE(engine->run().ok());
+  const auto vectors = engine->vectors();
+  REQUIRE(vectors.ok());
+  REQUIRE(vectors.value().size() == 1);
+  const std::vector<double>& got = vectors.value()[0].real;
+  const std::vector<double>& want = awkward_values();
+  REQUIRE(got.size() == want.size());
+  for (std::size_t i = 0; i < want.size(); ++i) {
+    INFO(i);
+    CHECK(std::bit_cast<std::uint64_t>(got[i]) == std::bit_cast<std::uint64_t>(want[i]));
+  }
 }

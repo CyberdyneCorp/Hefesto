@@ -44,6 +44,20 @@
 // from sim::node_name at each entry's point, design D4). Additive:
 // DeckContext::magic_compat, PreparedDeck::dut.
 //
+// M9 R7 (SIMCORE, tasks 13.1 and 13.2): ModelDescriptor::load gives the
+// bundled descriptors of sky130A/B, gf180mcuC/D and sg13g2 (model root, model
+// lines, init commands, OSDI modules, the corner table); model_lines_at and
+// model_dir place them under a PDK root; engine_init_commands is what the
+// engine gets before a deck (`set ngbehavior=<v>` exactly once). Include and
+// `.lib` files resolve by "Model library resolution": `$PDK_ROOT` and
+// `$PDKPATH` from the PDK store, any other `$VAR` refused (SIM-DECK-023), a
+// relative file next to the including file, then in the descriptor's model
+// folder, then in the project folder. A schematic source's deck comments
+// out a file reference that resolves nowhere, with the warning SIM-DECK-024.
+// An analysis command inside a `.control` section the deck keeps counts as
+// the deck's analysis. Additive: ModelLine, the ModelDescriptor fields
+// after `corners`, DeckContext::schematic_source.
+//
 // Owner: SIMDECK.
 
 #pragma once
@@ -60,6 +74,7 @@
 #include "hefesto/diag/diagnostic.hpp"
 #include "hefesto/diag/outcome.hpp"
 #include "hefesto/schem/cmd/session_environment.hpp"
+#include "hefesto/sim/corner_table.hpp"
 #include "hefesto/sim/probe/net_name_map.hpp"
 
 namespace hefesto::editor {
@@ -177,16 +192,58 @@ struct Testbench {
   std::shared_ptr<const TestbenchExtras> extras;
 };
 
+/// Added in M9 R7: one model-line template of a descriptor, `.include
+/// <file>` or `.lib <file> <section word of variable>`.
+struct ModelLine {
+  bool include = false;
+  std::string file;      // relative to the descriptor's model root
+  std::string variable;  // `.lib` only: the section variable (`proc`, `mos`, ...)
+
+  friend bool operator==(const ModelLine&, const ModelLine&) = default;
+};
+
 /// "Simulation model descriptor in the PDK store".
 struct ModelDescriptor {
   std::string pdk;
   std::vector<std::string> init_commands;   // "PDK initialisation commands"
-  std::vector<std::string> model_libraries;  // "Model library resolution"
-  std::vector<std::string> corners;
+  std::vector<std::string> model_libraries;  // "Model library resolution": model files, relative to the model root
+  std::vector<std::string> corners;          // the corner names, in table order
 
-  /// The bundled descriptor of `pdk` (sky130, gf180mcu, ihp-sg13g2).
+  // Added in M9 R7 (task 13.2):
+  std::string variant;                 // the PDK folder below a PDK root (`sky130A`, `ihp-sg13g2`)
+  std::string model_root;              // relative to the variant folder (`libs.tech/combined`)
+  std::vector<ModelLine> model_lines;  // in deck order
+  std::string default_corner;
+  std::vector<std::string> osdi;  // the OSDI modules the worker must have
+  std::string version;            // the descriptor version job.json records
+  /// The corner table (simulation-corners "Bundled corner tables"); nullopt
+  /// for a descriptor without one.
+  std::optional<CornerTable> corner_table;
+
+  /// The bundled descriptor of `pdk`: sky130A, sky130B, gf180mcuC,
+  /// gf180mcuD, sg13g2 (also `ihp-sg13g2`). SIM-DECK-025 for another name.
   [[nodiscard]] static diag::Outcome<ModelDescriptor> load(std::string_view pdk);
 };
+
+/// Added in M9 R7: `<root>/<variant>/<model root>`.
+[[nodiscard]] std::string model_dir(const ModelDescriptor& descriptor, std::string_view root);
+
+/// Added in M9 R7: the model lines of `descriptor` at `corner` (its default
+/// corner when empty or unknown) with their files below `model_dir(root)`,
+/// each path quoted. A `.lib` line is written only for a variable the table
+/// marks always used ("Bundled corner tables"). Empty when one of those
+/// files is missing there.
+[[nodiscard]] std::vector<std::string> model_lines_at(const ModelDescriptor& descriptor, platform::FileSystem& files,
+                                                      std::string_view root, std::string_view corner);
+
+/// Added in M9 R7: "PDK initialisation commands": the descriptor's commands
+/// in order without its `set ngbehavior=` lines, then `set ngbehavior=<v>`
+/// once: the descriptor's last value, or `hsa`.
+[[nodiscard]] std::vector<std::string> engine_init_commands(const ModelDescriptor& descriptor);
+
+/// Added in M9 R7: every descriptor command is `set`, `unset` or `option`;
+/// SIM-DECK-026 `PDK descriptor command not allowed: <cmd>` otherwise.
+[[nodiscard]] diag::Status check_descriptor_commands(const ModelDescriptor& descriptor);
 
 struct DeckContext {
   platform::FileSystem* files = nullptr;   // includes and the PDK store; required
@@ -209,6 +266,15 @@ struct DeckContext {
   /// Interrupt) a `schematic <file>` source netlists in, as `schematic deck`
   /// does; empty: a bare environment.
   schem::EnvironmentScope schematic_environment;
+  // Added in M9 R7 (SIMCORE): the deck is a schematic source's (prepare sets
+  // it for Kind::schematic). A file reference of such a deck that resolves
+  // nowhere is commented out with the warning SIM-DECK-024 instead of
+  // failing the preparation (proposed row R7-SIMCORE-2).
+  bool schematic_source = false;
+  /// Added in M9 R7: the project folder, the last place a relative file
+  /// reference is looked for ("Model library resolution" rule 6); empty:
+  /// not searched.
+  std::string project_dir;
 };
 
 struct PreparedDeck {
