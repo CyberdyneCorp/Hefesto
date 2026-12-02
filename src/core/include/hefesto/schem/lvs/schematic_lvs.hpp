@@ -14,9 +14,9 @@
 //   - schematic_lvs_view(): the cross-probe view of the last LVS run that
 //     compared a schematic file: its two name maps, the cells of its top
 //     pair, and the partner lookup of its result (lvs_partners()).
-//   - lvs_partners(): the name pairs the structured result records (the
-//     pins of each compared pair; matched nets and devices once the result
-//     records them).
+//   - lvs_partners(): the partners the structured result records (the
+//     matched nets, devices and pins of each compared pair, through
+//     lvs::find_partner; the pin tables otherwise).
 //
 // The desktop's schematic tab calls these (and the `schematic lvs` command
 // for the run); drawing the highlights is the shell's.
@@ -69,10 +69,21 @@ struct SchematicLvsArguments {
                                                            const platform::Path& schematic,
                                                            std::string_view default_setup);
 
-/// The partners the structured result records: the pins of each compared
-/// pair (pin_partners()), and the matched nets and devices once the result
-/// carries their name pairs.
-[[nodiscard]] LvsPartnerLookup lvs_partners(const lvs::LvsResult& result);
+/// The name maps of the two circuits of a run and the cells of its top
+/// pair (a map's top-level entries have no hier_path); nullptr for a
+/// netlist file.
+struct LvsNameMaps {
+  std::shared_ptr<const netlist::NameMap> first;
+  std::shared_ptr<const netlist::NameMap> second;
+  std::string top1;
+  std::string top2;
+};
+
+/// The partners the structured result records, through lvs::find_partner
+/// (the matched nets, devices and pins of each compared pair; M9 R9), else
+/// the pin tables (pin_partners()). Device names are translated between the
+/// maps' netlist names (`M1`) and the result's (`<class>:<n>`) with `maps`.
+[[nodiscard]] LvsPartnerLookup lvs_partners(const lvs::LvsResult& result, LvsNameMaps maps = {});
 
 /// The cross-probe view of an LVS run of a schematic against a layout. The
 /// maps are shared with lvs::Session; `sides` points into them.

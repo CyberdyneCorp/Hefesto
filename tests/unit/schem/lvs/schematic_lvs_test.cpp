@@ -213,12 +213,61 @@ TEST_CASE("Layout object back to the schematic after schematic lvs", XPROBE) {
   const auto& selections = r.s.editor.schem.edit.selections;
   REQUIRE(selections.size() == 1);
   CHECK(selections.begin()->second.size() == 1);
+  // A device: the result's matched device pair (layout M1000, schematic M1;
+  // the result names them nfet:1000 and nfet:1).
+  const auto device = r.run("schematic lvs -toschematic device M1000");
+  REQUIRE(device.ok());
+  INFO(device.value.to_string());
+  CHECK(device.value.to_string() == "/w/fet.sch instance 0");
+  CHECK(selections.begin()->second == schem::Selection{schem::ObjectRef{schem::ObjectKind::instance, 0}});
+  // And from the selected transistor to the layout device.
+  const auto there = r.run("schematic lvs -tolayout -selection");
+  REQUIRE(there.ok());
+  REQUIRE(list_of(there.value).size() == 1);
+  CHECK(list_of(list_of(there.value)[0]).size() == 4);  // {use path} x y type
   (void)r.printed();
-  const auto none = r.run("schematic lvs -toschematic device M1000");
+  const auto none = r.run("schematic lvs -toschematic device M9");
   REQUIRE(none.ok());
   CHECK(none.value.to_string().empty());
   CHECK(r.printed().find("no schematic counterpart") != std::string::npos);
   CHECK_FALSE(r.run("schematic lvs -toschematic pin g").ok());
+}
+
+// Internal nets and devices cross-probe through the result's matched name
+// pairs (PairReport::net_pairs, device_pairs), not only the pins.
+TEST_CASE("internal nets and devices cross-probe through the matching", XPROBE) {
+  const std::string sch = "/p/inv.sch";
+  const auto wire = [&](std::string name, std::size_t index) {
+    return hefesto::netlist::NetEntry{name, name, {}, hefesto::netlist::SchematicRef{sch, {schem::ObjectKind::wire, index}}};
+  };
+  const auto place = [](std::string name, int x) {
+    return hefesto::netlist::NetEntry{name, name, {}, hefesto::netlist::LayoutPoint{{}, {x, 0}, "metal1"}};
+  };
+  const auto schematic = hefesto::netlist::NameMap::make(
+      {wire("A", 0), wire("mid", 1)},
+      {hefesto::netlist::DeviceEntry{"XM1", {}, {}, hefesto::netlist::SchematicRef{sch, {schem::ObjectKind::instance, 2}}}});
+  const auto layout = hefesto::netlist::NameMap::make(
+      {place("A", 0), place("a_1_2#", 20)},
+      {hefesto::netlist::DeviceEntry{"X0", {}, {}, hefesto::netlist::LayoutPoint{{}, {5, 5}, "nfet"}}});
+  lvs::LvsResult result;
+  lvs::PairReport top;
+  top.cell1 = "inv";
+  top.cell2 = "inv";
+  top.pins = std::make_pair(std::vector<std::string>{"A"}, std::vector<std::string>{"A"});
+  top.net_pairs = {{"A", "A"}, {"a_1_2#", "mid"}};
+  top.device_pairs = {{"X0", "XM1"}};
+  top.device_members = {{{"X0"}, {"XM1"}}};
+  result.reports.push_back(top);
+  schem::LvsSides sides{&schematic, &layout, 2, "inv", "inv"};
+  const auto partners = schem::lvs_partners(result);
+  const auto mid = schem::schematic_to_layout(sides, partners, {sch, {schem::ObjectKind::wire, 1}, "mid"});
+  REQUIRE(mid.ok());
+  CHECK(mid.value().front().point == hefesto::db::Point{20, 0});
+  const auto device = schem::layout_to_schematic(sides, partners, {lvs::ObjectRef::Kind::device, "inv", "X0"});
+  REQUIRE(device.ok());
+  CHECK(device.value().object == schem::ObjectRef{schem::ObjectKind::instance, 2});
+  // pin_partners() alone pairs only the pins.
+  CHECK_FALSE(schem::schematic_to_layout(sides, schem::pin_partners(result), {sch, {schem::ObjectKind::wire, 1}, "mid"}).ok());
 }
 
 TEST_CASE("cross-probing needs an LVS run of this schematic", XPROBE) {
