@@ -163,10 +163,16 @@ TEST_CASE("R6-7: equate classes with pin lists renames and renumbers pins, netge
       "equate classes {blk 0} {{p 1 2} q} {blk2 1} {x y}\n"
       "equate classes {blk 0} {{p 1} q} {blk2 1} {x y}\n"
       "equate classes {r 0} {a b} {r 1} {a b}\n"
-      "equate classes {blk 0} {{p 0} {q 1}} {blk2 1} {{x 0} {y 1}}\n",
+      "equate classes {blk 0} {{p 0} {q 1}} {blk2 1} {{x 0} {y 1}}\n"
+      "equate classes {blk 0} {{p 1} {q 2}} {blk2 1} {{x 1} {x 2}}\n",
       false);
   // R8-READ-5: indices count from 1.
   CHECK(logged_error(state, "Error setup.tcl:6 (ignoring), No pin order information  for the cell."));
+  // Regression: a pin listed twice is refused (it was renamed twice and left an unlisted pin unmoved).
+  CHECK(logged_error(state, "Error setup.tcl:7 (ignoring), No pin order information  for the cell."));
+  CHECK(swapped.cell(2, "blk2").ports.size() == 2);
+  CHECK_FALSE(swapped.cell(2, "blk2").ports.at(0).name.empty());
+  CHECK_FALSE(swapped.cell(2, "blk2").ports.at(1).name.empty());
   CHECK(logged_error(state, "Error setup.tcl:1 (ignoring), Pin lists are different length, cannot match pins!"));
   CHECK(logged_error(state, "Error setup.tcl:2 (ignoring), List length does not match  number of pins in cell."));
   CHECK(logged_error(state, "Error setup.tcl:3 (ignoring), All list items must have one or two entries."));
