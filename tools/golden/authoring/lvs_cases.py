@@ -1159,8 +1159,6 @@ COMP_DEFERRED: dict[str, tuple[tuple[str, ...], str]] = {
     "NG-HIER-13": (("comp.out",), "netgen prints 'cutoff=0%' for a 'property add {v double}' with no tolerance, "
                    "Hefesto 1% (lvs/setup property add default tolerance, LVSREAD)"),
     "NG-PROP-05": (("comp.out",), TWO_RUNS),
-    "NG-PROP-06": (("comp.out",), "as/ad associated to source/drain on a flipped device: netgen reports property "
-                   "errors where the spec scenario swaps as/ad (spec versus capture, asked of the LVS spec team)"),
     "NG-PROP-07": (("comp.out",), TWO_RUNS),
     "NG-RED-03": (("comp.out",), TWO_RUNS),
     "NG-RED-04": (("comp.out",), "netgen reports property errors with no detail lines for the 2x2 resistor "
