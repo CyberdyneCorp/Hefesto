@@ -12,6 +12,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <chrono>
+#include <ctime>
 #include <optional>
 #include <string>
 #include <vector>
@@ -132,9 +133,12 @@ TEST_CASE("Segment sizes of a net with many tiles without a quadratic search",
   const std::vector<sim::SegmentEnds> ends = comb(l, top, kFingers);
   const sim::LayoutSelection s = l.select(top, {}, {1, 102});
   HEFESTO_SKIP_UNDER_TSAN();
-  const auto start = std::chrono::steady_clock::now();
+  // Processor time, not wall-clock time: under a parallel ctest on a loaded
+  // runner the wall clock of this 4-5 s search reached 10.1 s (M9 R9 CI);
+  // a quadratic search still exceeds the bound by orders of magnitude.
+  const std::clock_t start = std::clock();
   const auto sizes = sim::segment_sizes(s, ends, 1.0);
-  const auto elapsed = std::chrono::steady_clock::now() - start;
+  const auto elapsed = std::chrono::duration<double>(static_cast<double>(std::clock() - start) / CLOCKS_PER_SEC);
   REQUIRE(sizes.ok());
   REQUIRE(sizes.value().size() == ends.size());
   CHECK(sizes.value().front().width_um == 2.0);
