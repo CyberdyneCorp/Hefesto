@@ -106,7 +106,9 @@ env:
   # The seal ring reference sets (gf180mcu-sealring, ihp-sealring; openspec/changes/m13-tapeout-sealring task 2.1):
   # "true" makes `capture` restore them, fetch the missing ones (their tree digests are verified either way) and
   # save them, for the KLayout TAPEOUT-SEAL cases (task 2.5) and the sealring-validate mode (task 2.7).
-  FETCH_SEALRING_SETS: "true"
+  # "false" until task 2.5 lists the sets in goldenlib/external.py PDK_SETS: no case consumes them before that
+  # (the digests were verified with "true" in run 46914302611).
+  FETCH_SEALRING_SETS: "false"
 
 jobs:
   # Splits the selected cases: the MASK-RT-* round trips go to capture-gds-rt (a matrix of the shards

@@ -95,6 +95,18 @@ class RingClosedTest(unittest.TestCase):
         data = stream(frame(20, 20, 120, 120, 10) + [chamfer])
         self.assertIn("layer 8/0 non-manhattan 1\n", verdict(data))
 
+    def test_grid_is_capped(self):
+        # 2100 teeth (4200 distinct x edges) and 1000 stacked bars (2000 y edges): a grid of 8.4 million
+        # cells, over the cap, is refused before any cell is filled.
+        teeth = [(4 * i, 0, 4 * i + 2, 10) for i in range(2100)]
+        bars = [(0, 20 + 4 * j, 10, 22 + 4 * j) for j in range(1000)]
+        self.assertEqual(ring_closed.classify(teeth + bars), "too-large grid 4202 x 2004 cells")
+
+    def test_many_components_report_the_smallest_gap(self):
+        # 400 squares 3 apart: classified from the filled cells and merged rectangles, not the whole grid.
+        squares = [(5 * i, 0, 5 * i + 2, 2) for i in range(400)]
+        self.assertEqual(ring_closed.classify(squares), "components 400 gap 3 bbox 0 0 1997 2")
+
     def test_undecodable_stream_is_an_error_line(self):
         self.assertTrue(verdict(b"not a stream").startswith("error "))
 

@@ -441,12 +441,14 @@ def seal_03() -> SealCase:
                            "202400.98 -> 202400 (equal); 1012.0075*100 = 101200.75 -> 101201, *200 = 202401.5 "
                            "-> 202401 = 2*101201 - 1. Design D14 names only 1000.0049, which does not reach the "
                            "mismatch; 1000.0075 is added for Q-TAPEOUT-12.",
-                           "Documented deviation (Q-TAPEOUT-12, task 2.6): Hefesto also warns TAPEOUT-SEALRING-004 "
-                           "for the second size; the console is not compared, the unit tests check the warning."],
+                           "Hefesto also warns TAPEOUT-SEALRING-004 for the second size (Q-TAPEOUT-12). The "
+                           "console is not an output of this case, so the warning is not compared here; the unit "
+                           "test 'Option -exact keeps an off-grid size and warns' checks it. Task 2.6 adds a "
+                           "messages output and its deviation entry."],
                     inventory=("S: `sky130_gen_sealring.py 1000.0049 1000 out` and `1000.0075 1000 out_mismatch`; "
                                "Hefesto with `-exact`",
                                "both rings as TAPEOUT-SEAL-01 (swidth/dwidth agree, then disagree by one unit); "
-                               "Hefesto warns TAPEOUT-SEALRING-004 (documented deviation)",
+                               "the TAPEOUT-SEALRING-004 warning is not compared yet (unit-tested; task 2.6)",
                                f"{R_DIMS}; {R_VALIDATION} (Q-TAPEOUT-12)"))
 
 

@@ -29,6 +29,9 @@ Rules:
   merged area by ``A`` square database units): instances drawn on top of each other where a ring should
   abut. Overlaps inside one polygon list (self-overlapping polygons) count too.
 * ``ring-closed:<L/D>[,<L/D>...]`` restricts the report to the listed layers (the metal layers of a PDK).
+* A layer whose compressed grid would have more than ``MAX_GRID_CELLS`` cells (thousands of distinct edges,
+  such as a slot array) gives ``too-large grid NX x NY cells`` instead of a verdict: the classification
+  is linear in the grid's cells, which grow with the square of the edges.
 
 A stream that cannot be decoded gives one ``error`` line, as in ``stream-geometry``.
 
@@ -73,22 +76,34 @@ class _Grid:
         yi = {y: j + 1 for j, y in enumerate(self.ys)}
         self.nx, self.ny = len(self.xs) + 1, len(self.ys) + 1  # cells 0..nx, 0..ny with the padding
         self.filled: set[tuple[int, int]] = set()
+        if self.cells() > MAX_GRID_CELLS:
+            return  # classify() reports the size; nothing is filled
         for x1, y1, x2, y2 in rects:
             self.filled.update((i, j) for i in range(xi[x1], xi[x2]) for j in range(yi[y1], yi[y2]))
 
     def inside(self, cell: tuple[int, int]) -> bool:
         return 0 <= cell[0] <= self.nx and 0 <= cell[1] <= self.ny
 
-    def components(self, want_filled: bool, steps) -> list[set[tuple[int, int]]]:
-        """The connected regions of filled (or empty) cells, through ``steps``."""
+    def cells(self) -> int:
+        """The number of cells of the padded grid."""
+        return (self.nx + 1) * (self.ny + 1)
+
+    def parts(self) -> list[set[tuple[int, int]]]:
+        """The connected regions of filled cells, through shared edges (flooded from filled cells only)."""
         seen: set[tuple[int, int]] = set()
-        regions = []
-        for i in range(self.nx + 1):
-            for j in range(self.ny + 1):
-                if (i, j) in seen or ((i, j) in self.filled) != want_filled:
-                    continue
-                regions.append(self._flood((i, j), want_filled, steps, seen))
-        return regions
+        return [self._flood(cell, True, EDGES, seen) for cell in sorted(self.filled) if cell not in seen]
+
+    def holes(self) -> list[set[tuple[int, int]]]:
+        """The empty regions (through edges and corners) that do not reach the outside: the outside is
+        flooded once from the padding's corner, every empty cell left over belongs to a hole."""
+        seen: set[tuple[int, int]] = set()
+        self._flood((0, 0), False, EDGES_AND_CORNERS, seen)
+        holes = []
+        for i in range(1, self.nx):
+            for j in range(1, self.ny):
+                if (i, j) not in seen and (i, j) not in self.filled:
+                    holes.append(self._flood((i, j), False, EDGES_AND_CORNERS, seen))
+        return holes
 
     def _flood(self, start, want_filled: bool, steps, seen: set) -> set[tuple[int, int]]:
         region = {start}
@@ -110,10 +125,8 @@ class _Grid:
         j1, j2 = min(j for _, j in region), max(j for _, j in region)
         return self.xs[i1 - 1], self.ys[j1 - 1], self.xs[i2], self.ys[j2]
 
-    def touches_border(self, region: set[tuple[int, int]]) -> bool:
-        return any(i in (0, self.nx) or j in (0, self.ny) for i, j in region)
 
-
+MAX_GRID_CELLS = 4_000_000
 EDGES = ((1, 0), (-1, 0), (0, 1), (0, -1))
 EDGES_AND_CORNERS = (*EDGES, (1, 1), (1, -1), (-1, 1), (-1, -1))
 
@@ -128,7 +141,8 @@ def _gap(a: list[Rect], b: list[Rect]) -> int:
 
 
 def _component_rects(grid: _Grid, region: set[tuple[int, int]]) -> list[Rect]:
-    return [(grid.xs[i - 1], grid.ys[j - 1], grid.xs[i], grid.ys[j]) for i, j in region]
+    """A component's cells merged back into maximal rectangles (far fewer than its cells)."""
+    return canonical_rects([(grid.xs[i - 1], grid.ys[j - 1], grid.xs[i], grid.ys[j]) for i, j in region])
 
 
 def _min_gap(grid: _Grid, regions: list[set[tuple[int, int]]]) -> int:
@@ -142,8 +156,10 @@ def classify(rects: list[Rect]) -> str:
     if not merged:
         return ""
     grid = _Grid(merged)
-    parts = grid.components(True, EDGES)
-    holes = [r for r in grid.components(False, EDGES_AND_CORNERS) if not grid.touches_border(r)]
+    if grid.cells() > MAX_GRID_CELLS:
+        return f"too-large grid {grid.nx + 1} x {grid.ny + 1} cells"
+    parts = grid.parts()
+    holes = grid.holes()
     whole = grid.bbox(set().union(*parts))
     if len(parts) > 1:
         return f"components {len(parts)} gap {_min_gap(grid, parts)} bbox {_rect_text(whole)}"
