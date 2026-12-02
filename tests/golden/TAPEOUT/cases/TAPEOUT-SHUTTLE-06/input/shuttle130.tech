@@ -1,0 +1,133 @@
+tech
+    format 35
+    shuttle130
+end
+
+planes
+    well,w
+    active,a
+    metal1,m1
+    metal2,m2
+    metal3,m3
+    metal4,m4
+    metal5,m5
+    bnd,bd
+end
+
+types
+    well      nwell,nw
+    active    ndiffusion,ndiff
+    active    pdiffusion,pdiff
+    active    polysilicon,poly
+    metal1    metal1,m1
+    metal1    via1,v1
+    metal2    metal2,m2
+    metal2    via2,v2
+    metal3    metal3,m3
+    metal3    via3,v3
+    metal4    metal4,m4
+    metal4    via4,v4
+    metal5    metal5,m5
+    bnd       prboundary,prb
+end
+
+contact
+    via1  metal1 metal2
+    via2  metal2 metal3
+    via3  metal3 metal4
+    via4  metal4 metal5
+end
+
+styles
+    styletype mos
+end
+
+connect
+    metal1 via1
+    metal2 via1,via2
+    metal3 via2,via3
+    metal4 via3,via4
+    metal5 via4
+end
+
+cifoutput
+style gdsii
+    scalefactor 10 nanometers
+    layer NWELL nwell
+        calma 64 20
+    layer DIFF ndiff,pdiff
+        calma 65 20
+    layer POLY poly
+        labels poly
+        calma 66 20
+    layer M1 metal1,via1
+        labels metal1
+        calma 68 20
+    layer VIA1 via1
+        squares 5 20 20
+        calma 68 44
+    layer M2 metal2,via1,via2
+        labels metal2
+        calma 69 20
+    layer VIA2 via2
+        squares 5 20 20
+        calma 69 44
+    layer M3 metal3,via2,via3
+        labels metal3
+        calma 70 20
+    layer VIA3 via3
+        squares 5 20 20
+        calma 70 44
+    layer M4 metal4,via3,via4
+        labels metal4
+        calma 71 20
+    layer VIA4 via4
+        squares 5 20 20
+        calma 71 44
+    layer M5 metal5,via4
+        labels metal5
+        calma 72 20
+    layer BOUND prboundary
+        calma 235 4
+end
+
+cifinput
+end
+
+drc
+end
+
+lef
+    masterslice poly poly
+    routing metal1 metal1 met1
+    routing metal2 metal2 met2
+    routing metal3 metal3 met3
+    routing metal4 metal4 met4
+    routing metal5 metal5 met5
+    cut via1 via1 via
+    cut via2 via2
+    cut via3 via3
+    cut via4 via4
+end
+
+extract
+    style shuttle130
+    lambda 1
+    step 100
+    sidehalo 0
+    planeorder well 0
+    planeorder active 1
+    planeorder metal1 2
+    planeorder metal2 3
+    planeorder metal3 4
+    planeorder metal4 5
+    planeorder metal5 6
+    planeorder bnd 7
+    resist ndiff,pdiff 1000
+    resist poly 500
+    resist metal1,via1/m1 100
+    resist metal2,via1/m2,via2/m2 50
+    resist metal3,via2/m3,via3/m3 30
+    resist metal4,via3/m4,via4/m4 20
+    resist metal5,via4/m5 10
+end

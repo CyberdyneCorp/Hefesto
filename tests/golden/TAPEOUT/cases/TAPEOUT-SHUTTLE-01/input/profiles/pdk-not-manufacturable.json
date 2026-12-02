@@ -1,0 +1,55 @@
+{
+ "id": "test-minimal",
+ "version": 1,
+ "title": "Minimal test profile",
+ "url": "https://example.invalid/",
+ "pdk": {
+  "family": "freepdk45",
+  "variants": [
+   "freepdk45"
+  ]
+ },
+ "slots": [
+  {
+   "name": "die",
+   "width_um": 100.0,
+   "height_um": 100.0
+  }
+ ],
+ "top": {
+  "literal": "top"
+ },
+ "layers": {
+  "valid": [],
+  "forbidden": [
+   "met5.drawing"
+  ],
+  "boundary": "prBoundary.boundary",
+  "pin_layers": []
+ },
+ "requires": {
+  "seal_ring": false,
+  "fill": false,
+  "lvs": false,
+  "origin_zero": true,
+  "dbu_0_001": true
+ },
+ "checks": [],
+ "package": [
+  {
+   "path": "gds/{top}.gds",
+   "generator": "gds",
+   "required": true
+  }
+ ],
+ "notes": "",
+ "verification": {
+  "sources": [
+   {
+    "url": "https://example.invalid/",
+    "read": "2026-12-02"
+   }
+  ],
+  "unverified": []
+ }
+}

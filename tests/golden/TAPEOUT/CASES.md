@@ -78,11 +78,19 @@ Each PDK is pinned to a recorded version hash.
 | SO-14 | tapeout-signoff-checklist | LVS with one missing net | item result and report link | LVS item |
 | SO-15 | tapeout-signoff-checklist | waive a DRC marker, then move the geometry; try to waive a TT boundary item | waiver lapse; refusal | Waivers |
 | SO-16 | tapeout-signoff-checklist | headless run | `results.json`, `results.md`, `results.xml`; exit code | Sign-off reports; Checklist model |
-| PKG-01 | tapeout-shuttle-packages | profile JSON with an unknown field, a bad schema and a non-manufacturable PDK | accept or reject | Program profile format |
-| PKG-02 | tapeout-shuttle-packages | TT sky130 `info.yaml` with `tiles: 1x1`; `uses_vapwr` without analog pins | die area; error | Built-in program profiles; Tiny Tapeout metadata |
-| PKG-03 | tapeout-shuttle-packages | TT template selection for analog with and without vapwr, IHP digital and sky130 digital | chosen DEF path | Tiny Tapeout pin template selection |
-| PKG-04 | tapeout-shuttle-packages | export into a TT analog template clone | file list; `MANIFEST.sha256`; untouched `.github/` | Package layout templates; Generated companion views |
-| PKG-05 | tapeout-shuttle-packages | Caravel export, plus XOR vs. the golden empty wrapper outside the user area | file list; XOR result | Built-in program profiles; Reproduced program prechecks |
-| PKG-06 | tapeout-shuttle-packages | wafer.space CoB with a missing marker cell; complete package | error; assembled hierarchy | Final layout assembly |
-| PKG-07 | tapeout-shuttle-packages | TT sky130 package; compare the check list to the tt-support-tools precheck output | check names and order | Reproduced program prechecks |
-| PKG-08 | tapeout-shuttle-packages | iPadOS export with a KLayout item not-run | summary text | Submission readiness summary |
+| TAPEOUT-SHUTTLE-01 | tapeout-shuttle-packages | profiles: unknown key, schema error, non-manufacturable PDK, `../` path, over-deep JSON | accept/reject, codes | Program profile format; Package input limits (Q-TAPEOUT-24) |
+| TAPEOUT-SHUTTLE-02 | tapeout-shuttle-packages | sky130A TT `tiles: 1x1`, `2x2` | die area, forbidden layers | Built-in program profiles |
+| TAPEOUT-SHUTTLE-03 | tapeout-shuttle-packages | pin template selection: analog with and without VAPWR (sky130A, gf180mcuD), IHP digital, gf180 digital, sky130 digital | DEF path | Tiny Tapeout pin template selection |
+| TAPEOUT-SHUTTLE-04 | tapeout-shuttle-packages | `info.yaml` edit: change `tiles` and `top_module` of the template file, keep comments and an unknown key | file, loader verdict | Tiny Tapeout metadata |
+| TAPEOUT-SHUTTLE-05 | tapeout-shuttle-packages | `uses_vapwr: true`, `analog_pins: 0`; missing pinout key; `top_module` without `tt_um_` | error texts | Tiny Tapeout metadata |
+| TAPEOUT-SHUTTLE-06 | tapeout-shuttle-packages | sky130A digital tile (inverter chain) exported into a ttsky-verilog-template clone | file list, untouched `.github/`, precheck check names, order and verdicts, GDS (stream comparators), LEF (`lef-text`) | Package layout templates; Generated companion views; Reproduced program prechecks |
+| TAPEOUT-SHUTTLE-07 | tapeout-shuttle-packages | sky130A analog tile with `ua[0]`, VAPWR | `src/project.v`, verdicts | Generated companion views (Q-TAPEOUT-29) |
+| TAPEOUT-SHUTTLE-08 | tapeout-shuttle-packages | ihp-sg13g2 digital `2x2` | template DEF, verdicts | Tiny Tapeout pin template selection; Reproduced program prechecks |
+| TAPEOUT-SHUTTLE-09 | tapeout-shuttle-packages | ChipFoundry wrapper export | file list, verdicts | Built-in program profiles; Reproduced program prechecks (Q-TAPEOUT-19) |
+| TAPEOUT-SHUTTLE-10 | tapeout-shuttle-packages | ChipFoundry `verilog/gl/<top>.v` without `vccd1` | error | Generated companion views |
+| TAPEOUT-SHUTTLE-11 | tapeout-shuttle-packages | wafer.space 0.5×1 chip, `.gds.gz` | verdicts | Built-in program profiles; Final layout assembly (Q-TAPEOUT-20) |
+| TAPEOUT-SHUTTLE-12 | tapeout-shuttle-packages | wafer.space CoB without marker; complete CoB | error, instance counts | Final layout assembly |
+| TAPEOUT-SHUTTLE-13 | tapeout-shuttle-packages | IHP export `IHP__OPA1234` | tree (paths), `doc/info.json` keys and merged values | IHP Open-Silicon-MPW metadata (Q-TAPEOUT-18, Q-TAPEOUT-31) |
+| TAPEOUT-SHUTTLE-14 | tapeout-shuttle-packages | TAPEOUT-SHUTTLE-06 package (R1: a hand-assembled Tiny Tapeout package) | `MANIFEST.sha256` (bytes) | Package layout templates |
+| TAPEOUT-SHUTTLE-15 | tapeout-shuttle-packages | `.zip` of TAPEOUT-SHUTTLE-06 | archive bytes | Package layout templates (Q-TAPEOUT-28) |
+| TAPEOUT-SHUTTLE-16 | tapeout-shuttle-packages | readiness with the stub sign-off port and an unverified IHP fact; `hefesto-cli --shuttle` exit statuses | summary text, exit status | Submission readiness summary; Shuttle export command; Program sources and verification (Q-TAPEOUT-15, Q-TAPEOUT-25) |

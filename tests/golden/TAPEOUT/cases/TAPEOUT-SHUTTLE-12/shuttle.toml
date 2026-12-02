@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The Hefesto Authors
+# Written by tools/golden/authoring/shuttle_cases.py; do not edit.
+schema = 1
+id = "TAPEOUT-SHUTTLE-12"
+area = "TAPEOUT"
+capability = "tapeout-shuttle-packages"
+requirements = ["Final layout assembly"]
+oracle = "gf180mcu-precheck `--cob`; hand-derived error"
+status = "pending-r2"
+note = "The missing-marker error is hand-derived (expected/hand/error.json); the complete CoB is pending R2 (task 8.6): the expected files need a package Hefesto writes (PACKAGE, CMD)"
+
+[[outputs]]
+path = "expected/hand/error.json"
+comparator = "bytes"
+masks = []
