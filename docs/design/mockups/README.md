@@ -18,6 +18,7 @@ Mockups"), which is no longer updated.
 | M3 boards | `DRC-Browser.dc.html`, `M3-*.dc.html` | see below |
 | M4 boards | `M4-*.dc.html` | see below |
 | M10 plot/route boards | `PlotExport.dc.html`, `MazeHelper.dc.html` | see below |
+| M13 shuttle export board | `ShuttleExport.dc.html` | see below |
 
 ## M2 boards (interactive editing)
 
@@ -80,6 +81,17 @@ renders yet.
 |---|---|---|---|
 | Export Image | `PlotExport.dc.html` | File > Export Image… dialog with the four formats (PostScript, PNM, SVG, PNG), their options and the exact console command; progress and Cancel; the console echo with an interrupt and PLOT-CMD-004; the File menu entry; the iPadOS note | none yet |
 | Maze helper | `MazeHelper.dc.html` | Options > Maze Router helper panel: net list, route, rip up, verify, save and load of failed nets; a net with fewer than two pins left unrouted with a note (Q-LEGACY-49); no parameter window (Q-LEGACY-54) | none yet |
+
+## M13 shuttle export board
+
+Design D11 of `openspec/changes/m13-tapeout-shuttle` (task 10.1). Drafted in round 1 in the M2–M4/M10 board format
+(shared token `<style>` block, numbered annotation pins, "Notes for SHELL"); the file has a second root with the five
+steps in the light theme. The design review sign-off is pending and is recorded in
+`docs/design/m13-tapeout-shuttle-ui-conformance.md`. `canvas.json` places it below the M10 boards. No PNG renders yet.
+
+| Board | File | Screen states | Renders (`docs/images/ui/`) |
+|---|---|---|---|
+| Export for Shuttle | `ShuttleExport.dc.html` | File > Export for Shuttle… wizard: Program (profiles with version, PDK, source and verification badges; other-PDK profiles disabled), Design (top cell, tiles, die area, forbidden and pin layers, pin template), Metadata (info.yaml form, edited in place), Checks (sign-off table in the program's names with the stub-port note), Export (folder kind, `.zip`); errors VAPWR without analog pins, top mismatch, refused folder, symbolic link; progress with Cancel; not-ready and ready summaries; the File menu entry, the iPadOS note and the console echo | none yet |
 
 The M2, M3 and M4 boards use the forge tokens as CSS variables on the root element: set `data-theme="light"` on it for the
 light theme. The layout canvas and everything drawn on it keep the dark tokens in both themes (as the M1 shell does).
