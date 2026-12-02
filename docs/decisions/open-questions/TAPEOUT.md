@@ -760,3 +760,44 @@ Sources:
   - (b) Parse the files with separate readers in the sign-off area.
 - Recommendation: (a). It reuses the readers that already match Magic and the M9 netlist code, and never passes an item whose input is missing.
 - Resolution: approved 2026-12-02 with (a).
+
+### Q-TAPEOUT-70: Nesting depth of fill recipe and rule-set files
+- Kind: hardening
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: new crafted-input resource limits in both modes are approved with the recommended value). Raised by `m13-tapeout-fill` round 1 (RECIPE).
+- Question: Q-TAPEOUT-46 caps a recipe or rule-set file at 1 MiB, but a 1 MiB file of nested brackets is a deep tree that the JSON parser and its destructor walk; no cap bounds the depth.
+- Options:
+  - (a) Reject a file nested deeper than 64 levels before parsing, with `TAPEOUT-FILLGEN-003` naming the limit and the depth, in both magic-compat modes (the schema needs 5 levels).
+  - (b) No depth cap.
+- Recommendation: (a).
+- Resolution: approved 2026-12-02 with (a): `Limits::max_json_depth = 64`, checked on the raw text (strings skipped) before parsing; tests in `tests/unit/tapeout/fill/recipe_parse_test.cpp`.
+
+### Q-TAPEOUT-71: Count limits inside a data file: stop or reject
+- Kind: ambiguity
+- Status: proposed. Raised by `m13-tapeout-fill` round 1 (RECIPE).
+- Question: "Fill and density input limits" lists the file size and the recipe, rule and layer counts per file among the limits at which the operation stops with `TAPEOUT-FILLGEN-003`/`TAPEOUT-DENSITY-007`, but also says a value out of range inside a file rejects that file (`-002`) and lookup goes on. Which applies to a project file over 1 MiB or with 300 recipes?
+- Options:
+  - (a) Size, depth and count limits stop the lookup with `-003` (recipes, layers, size, depth) or `-007` (rules); values out of range (sizes, halo, densities, GDS numbers) reject the file with `-002` and lookup goes on with the next file.
+  - (b) Every problem in a file, limits included, rejects that file with `-002` and lookup goes on.
+- Recommendation: (a). It follows the limits table literally and a file that large is almost certainly not a recipe file; (b) would silently fall back to the bundled data.
+- Implemented: (a) (`src/core/src/tapeout/fill/recipe/parse.cpp`, `catalog.cpp`).
+
+### Q-TAPEOUT-72: gf180mcu density boundary layer
+- Kind: ambiguity
+- Status: proposed. Raised by `m13-tapeout-fill` round 1 (RECIPE).
+- Question: "Density boundary selection" names gf180mcu `PR_bndry` (0/0 in `gf180mcu-cifout.tech` style gdsii), but the Caravel precheck `comp.density` rule (mpw_precheck 0941bdc1 `gf180mcu_density.lydrc:31`) measures over 235/4.
+- Options:
+  - (a) Boundary list `PR_bndry` 0/0, then 235/4; the report states which was used.
+  - (b) 235/4 only (precheck).
+  - (c) `PR_bndry` only (spec).
+- Recommendation: (a). It keeps the spec's order and still finds the boundary Caravel layouts carry.
+- Implemented: (a) (`assets/tapeout/fill/gf180mcu.json`, rule set `gf180mcu-precheck`).
+
+### Q-TAPEOUT-73: Provisional window of gf180mcu-native fill
+- Kind: ambiguity
+- Status: proposed. Raised by `m13-tapeout-fill` round 1 (RECIPE).
+- Question: Q-TAPEOUT-7 makes `gf180mcu-native` the default with a provisional target of 0.50 until TAPEOUT-FILL-DEN-10 captures the gf180mcu density deck, but gives no window size for the native fill before then.
+- Options:
+  - (a) A 100 µm window with a 100 µm step, flagged provisional with the target, replaced by the deck's windows in tasks.md 4.5.
+  - (b) One window over the whole chip (global target only).
+- Recommendation: (a). Local uniformity is what fill is for; 100 µm keeps window counts small on any gf180mcu die.
+- Implemented: (a) (`assets/tapeout/fill/gf180mcu.json`).
