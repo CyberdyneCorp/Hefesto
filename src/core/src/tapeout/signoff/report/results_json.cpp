@@ -161,12 +161,20 @@ std::string text(const Json& object, std::string_view key, const std::string& pa
   return value.get<std::string>();
 }
 
+// An integer that fits `Int` exactly; anything else is refused rather than
+// narrowed or wrapped (a negative size, a profile version past 2^32).
 template <typename Int>
 Int integer(const Json& value, const std::string& path) {
   if (!value.is_number_integer()) {
     refuse(path, "expected an integer");
   }
-  return value.get<Int>();
+  const bool fits = value.is_number_unsigned() ? std::in_range<Int>(value.get<std::uint64_t>())
+                                               : std::in_range<Int>(value.get<std::int64_t>());
+  if (!fits) {
+    refuse(path, "integer out of range");
+  }
+  return value.is_number_unsigned() ? static_cast<Int>(value.get<std::uint64_t>())
+                                    : static_cast<Int>(value.get<std::int64_t>());
 }
 
 bool boolean(const Json& object, std::string_view key, const std::string& path) {
@@ -195,10 +203,14 @@ Enum enum_field(const Json& object, std::string_view key, const std::string& pat
   return *parsed;
 }
 
+// The largest duration_ms read back: its nanoseconds fit in int64 (about
+// 9.22e18), so the conversion below is defined (about 292 years).
+constexpr double kMaxDurationMs = 9.2e12;
+
 std::chrono::nanoseconds duration(const Json& timing, const std::string& path) {
   const Json& value = field(timing, "duration_ms", path);
-  if (!value.is_number() || value.get<double>() < 0 || value.get<double>() > 1e15) {
-    refuse(path + ".duration_ms", "expected a duration");
+  if (!value.is_number() || !(value.get<double>() >= 0 && value.get<double>() <= kMaxDurationMs)) {
+    refuse(path + ".duration_ms", "expected a duration from 0 to 9.2e12 ms");
   }
   return std::chrono::nanoseconds{static_cast<std::int64_t>(value.get<double>() * 1e6)};
 }
@@ -234,8 +246,11 @@ Marker read_marker(const Json& value, const std::string& path) {
   marker.cell = text(value, "cell", path);
   const Json& layer = field(value, "layer", path);
   if (!layer.is_null()) {
-    const Point pair = read_point(layer, path + ".layer");
-    marker.layer = LayerPair{static_cast<std::int32_t>(pair.x), static_cast<std::int32_t>(pair.y)};
+    if (!layer.is_array() || layer.size() != 2) {
+      refuse(path + ".layer", "expected [layer, datatype]");
+    }
+    marker.layer = LayerPair{integer<std::int32_t>(layer[0], path + ".layer"),
+                             integer<std::int32_t>(layer[1], path + ".layer")};
   }
   const Json& geometry = field(value, "geometry", path);
   const std::string gpath = path + ".geometry";

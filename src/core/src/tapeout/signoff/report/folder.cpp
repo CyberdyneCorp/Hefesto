@@ -80,14 +80,16 @@ diag::Outcome<RunFolder> RunFolder::create(platform::FileSystem& files, const pl
   }
   for (int suffix = 1; suffix <= kMaxRunIdClash; ++suffix) {
     std::string id = suffix == 1 ? stem : stem + "-" + std::to_string(suffix);
-    if (files.exists(base / id)) {
-      continue;
-    }
-    auto made = files.create_directories(base / id);
+    // An exclusive create: a folder another run made meanwhile (the panel and
+    // the command in the same second) answers false and takes the next
+    // suffix, so two runs never share a folder (Q-TAPEOUT-55).
+    auto made = files.create_directory_new(base / id);
     if (!made.ok()) {
       return write_error(base / id, made.error());
     }
-    return RunFolder{files, base, std::move(id)};
+    if (made.value()) {
+      return RunFolder{files, base, std::move(id)};
+    }
   }
   return diag::make(report_codes::kNoFreeId, "no free run id for " + stem + " in " + base.generic_string());
 }

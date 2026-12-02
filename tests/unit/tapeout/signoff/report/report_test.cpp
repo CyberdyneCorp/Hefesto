@@ -12,8 +12,10 @@
 
 #include <chrono>
 #include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <optional>
 #include <regex>
 #include <sstream>
 #include <string>
@@ -437,4 +439,117 @@ TEST_CASE("results.xml of the sample run is written for the JUnit schema check",
   waivers.covered = {"lvs"};
   so::write_results_xml(sample_run(), so::ChecklistProfile{}, waivers, out);
   CHECK(out.good());
+}
+
+TEST_CASE("results.json refuses a duration_ms whose nanoseconds do not fit in 64 bits", kLimits) {
+  // Regression: 1e15 ms was accepted and converted to 1e21 ns, past INT64_MAX
+  // (undefined behaviour, UBSan float-cast-overflow).
+  const std::string good = json_of(sample_run());
+  for (const bool magic_compat : {true, false}) {
+    INFO("magic-compat " << magic_compat);
+    hefesto::compat::CompatSettings compat;
+    compat.magic_compat = magic_compat;
+    auto doc = nlohmann::ordered_json::parse(good);
+    doc["timing"]["duration_ms"] = 1e15;
+    CHECK(so::read_results_json(doc.dump()).error().code == "TAPEOUT-SIGNOFF-553");
+    doc = nlohmann::ordered_json::parse(good);
+    doc["items"][0]["timing"]["duration_ms"] = 9.3e12;
+    CHECK(so::read_results_json(doc.dump()).error().code == "TAPEOUT-SIGNOFF-553");
+    doc = nlohmann::ordered_json::parse(good);
+    doc["items"][0]["timing"]["duration_ms"] = 9.2e12;
+    const auto at_cap = so::read_results_json(doc.dump());
+    REQUIRE(at_cap.ok());
+    CHECK(at_cap.value().run.items[0].timing.duration == std::chrono::nanoseconds{9'200'000'000'000'000'000});
+  }
+}
+
+TEST_CASE("results.json refuses integers outside their field's range instead of wrapping them", kLimits) {
+  // Regression: profile.version -1 or 2^40 wrapped into uint32 (another run
+  // key), negative sizes into uint64, and layers past int32 were narrowed.
+  using J = nlohmann::ordered_json;
+  const std::string good = json_of(sample_run());
+  const auto refused = [&](auto&& change) {
+    auto doc = J::parse(good);
+    change(doc);
+    const auto read = so::read_results_json(doc.dump());
+    return !read.ok() && read.error().code == "TAPEOUT-SIGNOFF-553";
+  };
+  CHECK(refused([](J& d) { d["profile"]["version"] = -1; }));
+  CHECK(refused([](J& d) { d["profile"]["version"] = std::uint64_t{1} << 40U; }));
+  CHECK(refused([](J& d) { d["input"]["size"] = -1; }));
+  CHECK(refused([](J& d) { d["items"][1]["unlisted_markers"] = -3; }));
+  CHECK(refused([](J& d) { d["items"][1]["markers"][0]["layer"] = J::array({std::int64_t{1} << 31U, 0}); }));
+  CHECK(refused([](J& d) { d["items"][1]["markers"][0]["layer"] = J::array({0, -(std::int64_t{1} << 32U)}); }));
+  CHECK(refused(
+      [](J& d) { d["items"][1]["markers"][0]["geometry"]["points"][0] = J::array({std::uint64_t{1} << 63U, 0}); }));
+  CHECK_FALSE(refused([](J& d) { d["profile"]["version"] = std::uint32_t{4'294'967'295U}; }));
+  CHECK_FALSE(refused([](J& d) {
+    d["items"][1]["markers"][0]["layer"] = J::array({std::int32_t{2'147'483'647}, std::int32_t{-2'147'483'647 - 1}});
+  }));
+}
+
+namespace {
+
+/// A file system on which another run creates the run folder between this
+/// run's existence check and its create (the panel and the command in the
+/// same second).
+class RacingFileSystem final : public platform::FileSystem {
+ public:
+  platform::MemoryFileSystem inner;
+  std::optional<platform::Path> race;
+
+  diag::Outcome<std::string> read(const platform::Path& p) override { return inner.read(p); }
+  diag::Status write_atomic(const platform::Path& p, std::string_view d) override { return inner.write_atomic(p, d); }
+  diag::Status append(const platform::Path& p, std::string_view d) override { return inner.append(p, d); }
+  bool exists(const platform::Path& p) override {
+    const bool there = inner.exists(p);
+    if (race && p == *race) {
+      (void)inner.create_directories(p);  // the other run creates it now
+      race.reset();
+    }
+    return there;
+  }
+  diag::Outcome<std::uint64_t> size(const platform::Path& p) override { return inner.size(p); }
+  diag::Outcome<std::vector<platform::Path>> list(const platform::Path& d) override { return inner.list(d); }
+  diag::Status create_directories(const platform::Path& d) override { return inner.create_directories(d); }
+  diag::Outcome<bool> create_directory_new(const platform::Path& d) override {
+    (void)exists(d);  // the window between a check and the create
+    if (inner.exists(d)) {
+      return false;  // an exclusive create sees the other run's folder
+    }
+    auto made = inner.create_directories(d);
+    if (!made.ok()) {
+      return made.error();
+    }
+    return true;
+  }
+  diag::Status rename(const platform::Path& from, const platform::Path& to) override { return inner.rename(from, to); }
+  diag::Status remove(const platform::Path& p) override { return inner.remove(p); }
+};
+
+}  // namespace
+
+TEST_CASE("a run folder another run creates in the same second takes the next suffix", kDetails) {
+  // Regression: exists() then create_directories() let two runs share one
+  // folder; the create is now exclusive and the run that loses moves to -2.
+  RacingFileSystem files;
+  files.race = platform::Path{"/p/signoff/20261202T102030Z-abcdef012345"};
+  platform::FixedClock clock{at(1'796'206'830)};
+  const auto folder = so::RunFolder::create(files, "/p/signoff", key(), clock);
+  REQUIRE(folder.ok());
+  CHECK(folder.value().id() == "20261202T102030Z-abcdef012345-2");
+}
+
+TEST_CASE("the local file system creates a run folder exclusively", kDetails) {
+  const auto base = std::filesystem::temp_directory_path() /
+                    ("hefesto-signoff-exclusive-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+  platform::LocalFileSystem files;
+  const auto first = files.create_directory_new(base / "a" / "run");
+  REQUIRE(first.ok());
+  CHECK(first.value());
+  const auto second = files.create_directory_new(base / "a" / "run");
+  REQUIRE(second.ok());
+  CHECK_FALSE(second.value());
+  std::error_code ec;
+  std::filesystem::remove_all(base, ec);
 }
