@@ -17,7 +17,8 @@ diag::Outcome<std::string> read_capped(platform::FileSystem& fs, const platform:
     return diag::make(codes::kTemplateMissing, "seal ring template missing: " + path.string());
   }
   // One byte over the cap is enough to know the file is too large.
-  auto text = fs.read_at_most(path, static_cast<std::size_t>(budget.per_file + 1));
+  const std::size_t cap = budget.per_file + 1;  // std::uint64_t is std::size_t's width on every target
+  auto text = fs.read_at_most(path, cap);
   if (!text) {
     return diag::make(codes::kTemplateMissing, "seal ring template missing: " + path.string());
   }
