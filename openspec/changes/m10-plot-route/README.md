@@ -10,3 +10,5 @@ Collaboration and diff, the EM/IR reliability capabilities and the digital flow 
 - The spec deltas are synced into the living specs and `skip_specs: true` is set; `check_milestone_readiness.py --milestone M10` reports no `plot-output`, `router-maze` or `router-maze-iroute` entry.
 
 Sections 2–15 of `tasks.md` may start (design D1).
+
+**Rounds (2026-12-02):** rounds 0 to 3 merged (PRs #131, #149, #158); round 4 (the walled-in destination fix, the desktop screens, the benchmarks and the exit check of task 15.4) in progress. The exit table is in `docs/roadmap.md`, M10 section. The archive (15.5) runs after the round-4 PR merges.

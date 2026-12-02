@@ -393,6 +393,7 @@ As landed (R4, 2026-12-02): both benches use base and op scripts per workload (`
 - `scripts/check_requirement_coverage.py`: the M4 deferral of "Netlist maze-routing script" removed.
 - `CORE-NOTIMPL-010` marks the unimplemented paths of this change while it lands (M9's plan uses 009) and is retired at exit.
 - `docs/decisions/m4-decision-table.md`, `openspec/changes/m4-scripting/tasks.md:150-153`: the M10 follow-up noted as done.
+- As landed (round 4, EXIT, 2026-12-02): `TOOLS-MAZE-001` is retired (round 3); SCRIPT-AUX-02 replays; UI-G-005 names only M12 commands; the M4 coverage deferral is gone. `plot/not_implemented.{hpp,cpp}` are removed (no plot/ path reported CORE-NOTIMPL-010 any more). `route/not_implemented.{hpp,cpp}` has no caller but still exists (route/ is MZFIX's this round), so the `CORE-NOTIMPL-010` row of `diag/codes.cpp` ("Retired in M10, never reused") and `kPlotRouteNotImplemented` in `diag/codes.hpp` are retired at the round integration, as M7 did for 008. LEG-MZ-02, -25, -26 and -32 still carry `deferred = "M10"` until MZFIX lands.
 
 ### D23. The M11 seam
 
@@ -412,6 +413,8 @@ M10 does not decide Q-AGENT-1 (analog routing). The `router-maze` requirement "M
 - `TOOLS-MAZE-001` and `CORE-NOTIMPL-010` retired; the M4 deferral and UI-G-005's M10 names removed.
 - `THIRD_PARTY_NOTICES.md` rows and `check_third_party_notices.py`.
 - `openspec validate --all --strict`; roadmap status and CHANGELOG.
+
+As landed (round 4, EXIT, 2026-12-02): the exit table is in `docs/roadmap.md` (M10, "Plotting and routing exit table"), one row per item above with its status and run id. The golden list grew to LEG-MZ-01..33 (LEG-MZ-32 and -33 were added by the round 0 review), and the documented deviations are more than D19 named: MISC-PLOT-11 (Q-MISC-103, -105) and LEG-MZ-01, -09, -10, -11, -15, -22, -30, -31, each with an approved decision; LEG-MZ-29 replays exactly and needs none. The rows that depend on MZFIX, SHELL and PERF are "pending round merge" and are checked on the merged branch before task 15.4 ticks.
 
 ## Area contracts
 

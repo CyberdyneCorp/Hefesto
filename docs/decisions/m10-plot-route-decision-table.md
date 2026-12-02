@@ -122,7 +122,7 @@ The **Kind** column is the kind of the recommendation, as X-2 (`docs/decisions/c
 | Q-LEGACY-42 | Already routed prints "Route Failed." | **compat** | ON: `Route Failed.` OFF: `Already routed.` (information). Script result unchanged. | approved 2026-11-25: compat |
 | Q-LEGACY-43 | Saved spacings in internal units read back as lambda | **compat** | ON: bare integer. OFF: the `i` suffix (precedent Q-UI-24). | approved 2026-11-25: compat |
 | Q-LEGACY-44 | Sourcing a `saveParameters` file in a Tcl session | **verify** | Replicate if Magic's Tcl `source` restores the parameters (LEG-MZ-11); otherwise compat (OFF accepts the leading `:`). | approved 2026-11-25: conditional on LEG-MZ-11 (compat if Magic fails on the leading `:`; otherwise replicate); verified 2026-11-26 by LEG-MZ-11 (run 45817717718): `invalid command name ":iroute"` — **compat** |
-| Q-LEGACY-45 | Route coordinates reject unit suffixes; `-dRect` not normalised | **compat** | ON: Magic. OFF: any coordinate form, rectangle normalised. | approved 2026-11-25: compat; amended 2026-12-01 by Q-LEGACY-123/-126 (ON reads as Magic's code does: suffixes pass, rectangle normalised), for sign-off |
+| Q-LEGACY-45 | Route coordinates reject unit suffixes; `-dRect` not normalised | **compat** | ON: Magic. OFF: any coordinate form, rectangle normalised. | approved 2026-11-25: compat; amended 2026-12-01 by Q-LEGACY-123/-126 (ON reads as Magic's code does: suffixes pass, rectangle normalised); amendment approved 2026-12-01 |
 | Q-LEGACY-46 | `iroute` parameter and message quirks | **replicate** | Value cycling, partial spacing sets, Magic's texts and help as they are. | approved 2026-11-25: replicate |
 | Q-LEGACY-47 | The maze-router penalty is unchecked | **fix** / **replicate** | Reject values whose mantissa overflows 32 bits, in `iroute wizard penalty` and in the technology `search` statement; keep negative values for `wizard penalty`. | approved 2026-11-25: fix (`wizard penalty` and the `search` statement) |
 | Q-LEGACY-48 | Maze search memory is unbounded | **platform** | (a) `router.max-search-memory` (1 GiB desktop, 256 MiB iPadOS), ending as an interrupt. | approved 2026-11-25: platform (a) |
@@ -155,7 +155,7 @@ The **Kind** column is the kind of the recommendation, as X-2 (`docs/decisions/c
 
 Total: 43 entries (19 blocking, Q-MISC-45, Q-MISC-47 and 22 new), plus D-37, D-38, six judgement items and three planning questions.
 
-Raised by the round 0 fix pass on 2026-11-26 and not in the counts above: MISC-56 (fix, approved), MISC-57 (platform, pending), LEGACY-106 (compat, pending), LEGACY-107 (replicate, pending).
+Raised by the round 0 fix pass on 2026-11-26 and not in the counts above: MISC-56 (fix, approved 2026-11-26 under the standing rule), MISC-57 (platform, approved 2026-11-30), LEGACY-106 (compat, approved 2026-11-30), LEGACY-107 (replicate, approved 2026-11-30).
 
 ## Spec changes the recommendations imply
 
@@ -341,7 +341,7 @@ Raised 2026-11-29 by the EXPORT workstream (tasks 8.1-8.3); the entries are in `
 
 ### Round 3 rows (PLOT-EXPORT)
 
-Raised 2026-11-30 by the M10 plot/route round 3 PLOT-EXPORT workstream (task 8.3 and Q-MISC-110 (a)); the entries are in `open-questions/MISC.md`. Each is implemented as recommended, in both `magic-compat` settings, pending the user's decision.
+Raised 2026-11-30 by the M10 plot/route round 3 PLOT-EXPORT workstream (task 8.3 and Q-MISC-110 (a)); the entries are in `open-questions/MISC.md`. Each is implemented as recommended, in both `magic-compat` settings; the user approved both rows with the recommended option on 2026-12-01.
 
 | ID | Question | Kind | Recommendation | Status |
 |---|---|---|---|---|
@@ -378,3 +378,7 @@ Raised by the round 3 IROUTE workstream (tasks.md 11.2-11.4); entries in
 ### User decisions of 2026-12-01 (round 3)
 
 The user approved every round-3 row with its recommendation on 2026-12-01: Q-LEGACY-121 (recorded as not reproduced, covered by a test), Q-LEGACY-123, -124, -125 (with its round-3 amendment), -126, -127; Q-MISC-120 (a) and Q-MISC-121 (a) (cited from `hefesto-rendering` again); Q-SCRIPT-60, -61 (with its round-3 amendment) and -63; and confirmed the round-3 amendment of Q-LEGACY-45. Q-LEGACY-122 and Q-SCRIPT-62 were already approved under the standing rule. The user also signed off the round's edits outside its ownership table: `ui/line.*`, `script/binding/bind.cpp`, `src/cli/app.cpp`, `view/window.*`, `display/scene.*`, `cmd/coordinates.*` and `tools/golden/tests/test_legacy_cases.py`.
+
+### Round 4 (2026-12-02): decision hygiene
+
+Every row of this table was checked against its entry in `open-questions/{MISC,LEGACY,SCRIPT}.md`: each carries a `Status:` line naming the approval date and a `- Resolution:` line, and each Status cell above agrees. Stale wording was removed: the Q-LEGACY-45 row and entry no longer list the round-3 amendment for sign-off (the user approved it on 2026-12-01), the round-0 fix-pass line gives MISC-57, LEGACY-106 and LEGACY-107 as approved 2026-11-30, and the round-3 PLOT-EXPORT note records the approval of Q-MISC-120 and -121. No row was added or approved by the exit workstream. Numbers reserved for rows raised in round 4: Q-LEGACY-130..142, Q-MISC-130..135 and Q-SCRIPT-70..72 for the MZFIX, SHELL and PERF workstreams (recorded at the round integration), Q-MISC-136..139 and Q-SCRIPT-73..75 for the exit workstream (none used). The highest numbers on any remote branch on 2026-12-02 were Q-MISC-121, Q-LEGACY-127 and Q-SCRIPT-63. `check_milestone_readiness.py --milestone M10` lists only Q-DIGITAL-2..10 and Q-RELIABILITY-1..8, -10..12 (later M10 changes).
