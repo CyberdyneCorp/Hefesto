@@ -101,7 +101,7 @@ Flattening an instance i of subcircuit s into parent p SHALL:
 1. Replace i with copies of s's contents.
 2. Name each copied instance `<i>/<name>` and each internal net `<i>/<net>`. `<i>` is the instance name; a leading `/` added by the SPICE reader is part of it.
 3. Connect s's port nets to the parent nets on i's pins.
-4. Evaluate s's property defaults and expressions: with `netgen-compat` OFF with i's parameters, then s's defaults; with `netgen-compat` ON with s's own defaults only, ignoring i's parameters (NG-HIER-13; proposed row R6-22). This holds for the `lvs` flow and for the setup `flatten` command alike.
+4. Evaluate s's property defaults and expressions: with `netgen-compat` OFF with i's parameters, then s's defaults; with `netgen-compat` ON with s's own defaults only, ignoring i's parameters (NG-HIER-13; R6-22). This holds for the `lvs` flow and for the setup `flatten` command alike.
 5. Copy s's global nets into p.
 
 Flattening SHALL never apply to:
@@ -122,7 +122,7 @@ Compatibility: exact
 #### Scenario: Copied expressions per mode
 - **GIVEN** subcircuit `res` with default `w=1` holding `R1 a b 'w*2'`, instanced in `top` as `X1 a b res w=5`
 - **WHEN** `X1` is flattened, by `lvs` or by the setup command `flatten {top 0}`
-- **THEN** the copied resistor's value SHALL be `2` with `netgen-compat` ON and `10` with `netgen-compat` OFF (proposed row R6-22)
+- **THEN** the copied resistor's value SHALL be `2` with `netgen-compat` ON and `10` with `netgen-compat` OFF (R6-22)
 
 ### Requirement: Duplicate and shorted pins
 Before comparison, and before any pin matching, the engine SHALL examine every pair of ports of a cell that share a net:
@@ -223,9 +223,9 @@ netgen also defines the results −1 and −2 (`Cell pin lists for <a> and <b> d
 
 **Forced mode.** `-force` SHALL match pins by name alone, ignoring the partition. `lvs` uses it for black boxes and for cells it continues past.
 
-**Placeholders.** When no partition exists and black-boxing is off, if either cell is a placeholder, both SHALL be marked placeholders and `Warning: Equate pins:  cell <c> is a placeholder, treated as a black box.` SHALL be printed to the log once for each of the two cells that is a placeholder (its flag set before this marking), circuit 1's cell first, each line naming its own cell, also when the two cells have the same name (NG-PDK-01 prints the line twice for each pair of black boxes), in both `netgen-compat` modes (proposed row R6-19). A pair that `lvs` black-boxes (it continues past it) is marked placeholders first, so it writes two lines.
+**Placeholders.** When no partition exists and black-boxing is off, if either cell is a placeholder, both SHALL be marked placeholders and `Warning: Equate pins:  cell <c> is a placeholder, treated as a black box.` SHALL be printed to the log once for each of the two cells that is a placeholder (its flag set before this marking), circuit 1's cell first, each line naming its own cell, also when the two cells have the same name (NG-PDK-01 prints the line twice for each pair of black boxes), in both `netgen-compat` modes (R6-19). A pair that `lvs` black-boxes (it continues past it) is marked placeholders first, so it writes two lines.
 
-**Proxy nets.** The new parent net of a proxy pin (`lvs-reports` "Pin table") SHALL be named `dummy_<n>`, n being the parent's net count before it; when the parent already has a net of that name, n SHALL be the next number that names no net, in both `netgen-compat` modes (proposed row R6-23).
+**Proxy nets.** The new parent net of a proxy pin (`lvs-reports` "Pin table") SHALL be named `dummy_<n>`, n being the parent's net count before it; when the parent already has a net of that name, n SHALL be the next number that names no net, in both `netgen-compat` modes (R6-23).
 Compatibility: exact
 (netgen ref: tcltk/tclnetgen.c:3115-3205, base/netcmp.c:7344-7480, base/netcmp.c:7483-7620, base/netcmp.c:7636-8525)
 
@@ -252,12 +252,12 @@ Compatibility: exact
 #### Scenario: Placeholder warning only for the placeholder cell
 - **GIVEN** pin matching without a partition, black-boxing off, circuit 1's cell `bb` with contents and circuit 2's cell `bb_ph` a placeholder
 - **WHEN** the pins are matched, in either `netgen-compat` mode
-- **THEN** the log SHALL contain `Warning: Equate pins:  cell bb_ph is a placeholder, treated as a black box.` once and no such line for `bb`, and both cells SHALL be marked placeholders (proposed row R6-19)
+- **THEN** the log SHALL contain `Warning: Equate pins:  cell bb_ph is a placeholder, treated as a black box.` once and no such line for `bb`, and both cells SHALL be marked placeholders (R6-19)
 
 #### Scenario: Proxy net name already taken
 - **GIVEN** circuit 1's `top` with four nets, one of them `dummy_4`, whose instance of `sub` gets a proxy pin
 - **WHEN** pin matching adds the proxy pin's parent net
-- **THEN** the new net SHALL be `dummy_5` and the pin table SHALL show `(no pin, node is dummy_5)` (proposed row R6-23)
+- **THEN** the new net SHALL be `dummy_5` and the pin table SHALL show `(no pin, node is dummy_5)` (R6-23)
 
 ### Requirement: Black boxes and flattening prohibitions
 A cell SHALL be treated as a black box when any of these holds:
@@ -269,7 +269,9 @@ Black boxes SHALL be compared only by their pins, matched by name with `-force`.
 
 `flatten prohibit` and the `lvs` option `-noflatten=<list|file>` SHALL keep a cell from ever being flattened. A file argument is read line by line, and lines whose first element is `#` are ignored. Names are matched as anchored regular expressions against each netlist's cell list. When a prohibited pair fails to match, it SHALL be recorded as a failed subcell instead of being flattened.
 
-**`-noflatten` syntax.** The value after `-noflatten=` SHALL name a file when a file of that name exists, and SHALL otherwise be a list, read after removing enclosing double quotes or braces. A file SHALL be read line by line, each line split as a Tcl list; a line whose first word is exactly `#` SHALL be skipped, and a `#` anywhere else is part of a name (`#note` is a name). The names of a file SHALL be added to the list built so far; a list value SHALL replace it, so the order of repeated options matters. Each name SHALL be matched as the regular expression `^<name>$`, case-sensitive and with its special characters taken as regular-expression syntax, against each netlist's cell list separately, and in each netlist only the first matching cell is prohibited (which cell is first is R6-8). When a mismatched pair is checked against the list (Requirement "lvs per-pair flow"), its cell names SHALL be compared with the entries as plain strings, so an entry that is a pattern can prohibit flattening up front and still not match at that check.
+**`-noflatten` syntax.** The value after `-noflatten=` SHALL name a file when a file of that name exists, and SHALL otherwise be a list, read after removing enclosing double quotes or braces. A file SHALL be read line by line, each line split as a Tcl list; a line whose first word is exactly `#` SHALL be skipped, and a `#` anywhere else is part of a name (`#note` is a name). The names of a file SHALL be added to the list built so far; a list value SHALL replace it, so the order of repeated options matters. Each name SHALL be matched as the regular expression `^<name>$`, case-sensitive and with its special characters taken as regular-expression syntax, against each netlist's cell list separately. Which cells an entry prohibits depends on the mode (R6-8, read with R6-21):
+- With `netgen-compat` ON, an entry that names no cell exactly and matches cells only as a pattern SHALL end the run with `LVS-HIER-007` and the text `No such cell or bad file number!` (NG-HIER-10). Otherwise, in each netlist only the first matching cell in the netlist's cell read order (Q-LVS-2; netgen uses its hash order, which Hefesto does not copy) SHALL be prohibited. When a mismatched pair is checked against the list (Requirement "lvs per-pair flow"), its cell names SHALL be compared with the entries as plain strings, so an entry can prohibit flattening up front and still not match at that check.
+- With `netgen-compat` OFF, every cell that the anchored pattern matches SHALL be prohibited, in each netlist, and the per-pair check SHALL use the same anchored pattern match (NG-HIER-12 confirms the anchoring).
 Compatibility: exact
 (netgen ref: tcltk/netgen.tcl.in:376-418, tcltk/netgen.tcl.in:480-490, tcltk/tclnetgen.c:1060-1070)
 
@@ -282,6 +284,16 @@ Compatibility: exact
 - **GIVEN** a file `keep.txt` with the lines `# cells to keep`, `nand2 nor2` and `#note`
 - **WHEN** `lvs … -noflatten=keep.txt` reads it
 - **THEN** the list SHALL be `nand2`, `nor2` and `#note`, and the first line SHALL add nothing
+
+#### Scenario: A pattern entry per mode
+- **GIVEN** both netlists define `sram_a` and then `sram_b` and no cell named `sram.*`, and `lvs … -noflatten=sram.*`
+- **WHEN** `lvs` runs
+- **THEN** with `netgen-compat` ON the run SHALL end with `LVS-HIER-007` `No such cell or bad file number!` (R6-21); with `netgen-compat` OFF both `sram_a` and `sram_b` SHALL be prohibited from flattening in both netlists, and a mismatched pair `sram_b` SHALL be recorded as a failed subcell (R6-8)
+
+#### Scenario: First match in read order with netgen-compat ON
+- **GIVEN** a netlist that defines `axb` and then `a.b`, and `lvs … -noflatten=a.b`
+- **WHEN** `lvs` runs with `netgen-compat` ON
+- **THEN** only `axb`, the first cell in read order that `^a.b$` matches, SHALL be prohibited, and a mismatched pair `a.b` SHALL match the entry at the per-pair check, compared as a plain string (R6-8)
 
 ### Requirement: Final result
 After the queue is exhausted, the `lvs` command SHALL log `\nFinal result: ` and then:

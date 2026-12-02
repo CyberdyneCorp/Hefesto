@@ -167,6 +167,14 @@ Source consulted: this LVS spec-team session (branch `m9-round4-decide`) fetched
 
 Source consulted: this LVS spec-team session (branch `m9-round6-decide`) fetched the pinned raw URLs of `base/netfile.c`, `base/spice.c`, `base/netcmp.c`, `base/netgen.c`, `tcltk/tclnetgen.c` and `tcltk/netgen.tcl.in` at `93dcda14d36349d0b0ca63168d3cbbab20fe2ece`, asking only for observable behaviour. Nothing was cloned, downloaded or saved to disk. It never edits `src/core/**/lvs/**`, `tests/unit/lvs/**`, `tools/golden/authoring/lvs_cases.py` or the inputs of `tests/golden/LVS/**`.
 
+## Round 8 (2026-12-01)
+
+- **Approved rows written as behaviour.** The rows the user approved on 2026-12-01 (R4-1 to R4-4, R6-1 to R6-8, R6-13, R6-16, R6-19, R6-21 to R6-23, R6-25, R6-28) are now requirement text and scenarios under existing headings (decision table "Round 8 (2026-12-01)"). Each states inputs, printed texts and results per `netgen-compat` mode; none names a netgen function, variable, structure or source line. The binary-input paragraph (`lvs-netlist-input` "SPICE lexical structure") and the `cells` printed form (`lvs-setup-file` "Query and output commands available to setup files") were re-read for paraphrase: they describe which token is checked, the message, the header and line texts and their counts, not how netgen computes them.
+- **OI-4: still unconfirmed by a capture.** No capture of the LVS implementation team's round-8 batch had landed when this section was written; the spec text stands.
+- No new open item.
+
+Source consulted: this LVS spec-team session (branch `m9-round8-decide`) fetched the pinned raw URLs of `base/spice.c`, `base/hash.c` and `base/objlist.c` at `93dcda14d36349d0b0ca63168d3cbbab20fe2ece`, asking only for observable behaviour (which token the binary check reads; the `cells` header and line texts). Nothing was cloned, downloaded or saved to disk. It never edits `src/core/**/lvs/**`, `tests/unit/lvs/**`, `tools/golden/authoring/lvs_cases.py` or the inputs of `tests/golden/LVS/**`.
+
 ## Sign-off
 
 | Role | Session or person | Date | Result |
@@ -176,3 +184,4 @@ Source consulted: this LVS spec-team session (branch `m9-round6-decide`) fetched
 | LVS spec team, round 3 (closing OI-3) | LVS spec-team agent session of M9 round 3 (branch `m9-round3-decide`) | 2026-11-27 | OI-3 applied after the user's approval of 2026-11-27 and closed; OI-2 and OI-4 checked against netgen and raised to the user (R3-7 b, d); both still open |
 | LVS spec team, round 4 (closing OI-2 and OI-4) | LVS spec-team agent session of M9 round 4 (branch `m9-round4-decide`) | 2026-11-28 | OI-2 and OI-4 written as spec text after the user's approval of R3-7 (2026-11-28) and closed; OI-4's value awaits confirmation by a later NG-PROP capture |
 | LVS spec team, round 6 (capture-fixed texts) | LVS spec-team agent session of M9 round 6 (branch `m9-round6-decide`) | 2026-11-30 | OI-2 marker texts confirmed and closed for good; OI-4 awaits the round-7 capture; round-6 spec text reviewed for paraphrase, no new open item |
+| LVS spec team, round 8 (approved rows) | LVS spec-team agent session of M9 round 8 (branch `m9-round8-decide`) | 2026-12-01 | approved rows of 2026-12-01 written as spec text and reviewed for paraphrase; OI-4 still awaits a capture; no new open item |

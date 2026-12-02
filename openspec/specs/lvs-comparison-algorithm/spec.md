@@ -163,7 +163,7 @@ After each of a–c, the engine SHALL re-partition, enable exhaustive mode, refi
 - On −2: `Netlists match uniquely with port errors.`, or `Netlists match uniquely with port and property errors.` followed by the property report
 - Otherwise: `Netlists match uniquely` or `Netlists match with <k> symmetry|symmetries`, followed by `.` or ` with property errors.` (the latter followed by the property report)
 
-With `netgen-compat` ON, the message SHALL be chosen from the last verification made before the arbitrary stage (d): stage d breaks the symmetries that remain, but its own result SHALL NOT change the message. A pair whose symmetries only stage d resolves therefore prints `Netlists match with <k> symmetry|symmetries`, with the `<k>` of that earlier verification, and then verifies as a unique match (`verify unique` returns 1) (NG-ALG-04). With `netgen-compat` OFF the message SHALL be chosen from the verification after stage d, so that pair prints `Netlists match uniquely.` (proposed row R6-16).
+With `netgen-compat` ON, the message SHALL be chosen from the last verification made before the arbitrary stage (d): stage d breaks the symmetries that remain, but its own result SHALL NOT change the message. A pair whose symmetries only stage d resolves therefore prints `Netlists match with <k> symmetry|symmetries`, with the `<k>` of that earlier verification, and then verifies as a unique match (`verify unique` returns 1) (NG-ALG-04). With `netgen-compat` OFF the message SHALL be chosen from the verification after stage d, so that pair prints `Netlists match uniquely.` (R6-16).
 Compatibility: exact
 (netgen ref: tcltk/tclnetgen.c:2502-2568, base/netcmp.c:6623-6877)
 
@@ -180,7 +180,7 @@ Compatibility: exact
 #### Scenario: Symmetry message after the arbitrary stage with netgen-compat OFF
 - **GIVEN** `netgen-compat` OFF and the four parallel inverters of the previous scenario
 - **WHEN** `lvs` compares `top`
-- **THEN** the log SHALL contain `Netlists match uniquely.` and SHALL NOT contain `Netlists match with 1 symmetry.` (proposed row R6-16)
+- **THEN** the log SHALL contain `Netlists match uniquely.` and SHALL NOT contain `Netlists match with 1 symmetry.` (R6-16)
 
 ### Requirement: verify command
 `verify [-list] [nodes|elements|properties|only|all|equivalent|unique]` SHALL report on the current partition. Options SHALL use unique-prefix matching.
