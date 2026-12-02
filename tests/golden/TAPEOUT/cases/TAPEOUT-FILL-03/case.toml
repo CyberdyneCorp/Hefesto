@@ -11,7 +11,7 @@ area = "TAPEOUT"
 capability = "tapeout-fill-and-density"
 requirements = ["sky130 wafflefill style semantics"]
 tool = "magic"
-description = "wafflefill variant () on a 100 um tile with met1 obstructions leaving 1.5, 2 and 4 um channels."
+description = "wafflefill variant () on a 100 um tile with met1 obstructions leaving 1.5, 2 and 4 um channels (every other fill layer blocked)."
 
 [reference]
 script = "input/commands.tcl"

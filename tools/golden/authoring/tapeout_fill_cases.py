@@ -228,18 +228,26 @@ UNIFORM = {"FOM": 0.45, "POLY": 0.20, "LI1": 0.50, "MET1": 0.50, "MET2": 0.30, "
            "MET5": 0.60}
 
 
-# Layers alternate between the tile's left and right edges, so that the flattened content of every tile spans
-# the whole tile (check_density.py measures each tile over its content's bounding box).
+# The li1 and metal layers alternate between the tile's left and right edges, so that the flattened content
+# of every tile spans the whole tile (check_density.py measures each tile over its content's bounding box).
+# FOM and POLY stay INSET µm inside the tile: on read, sky130's cifinput grows a pwell 0.13 µm around
+# diffusion (and poly over diffusion makes devices), which would reach into the neighbouring tiles and past
+# the layout's extent (golden-capture run 46921876421).
 RIGHT_EDGE = frozenset({"POLY", "MET1", "MET3", "MET5"})
+INSET = frozenset({"FOM", "POLY"})
+MARGIN = 2.0
 
 
 def strips(tile: Rect, fraction: float, layer: str) -> list[Rect]:
-    """``fraction`` of ``tile`` as one full-height strip at its left or right edge (RIGHT_EDGE)."""
+    """``fraction`` of ``tile`` as one strip at its left or right edge (RIGHT_EDGE): full height, or inset by
+    MARGIN on every side for INSET layers (width on the 10 nm grid)."""
     x1, y1, x2, y2 = tile
-    width = (x2 - x1) * fraction
+    margin = MARGIN if layer in INSET else 0.0
+    width = round((x2 - x1) * (y2 - y1) * fraction / (y2 - y1 - 2 * margin), 2)
     if width <= 0:
         return []
-    return [(x2 - width, y1, x2, y2)] if layer in RIGHT_EDGE else [(x1, y1, x1 + width, y2)]
+    left, right, bottom, top = x1 + margin, x2 - margin, y1 + margin, y2 - margin
+    return [(right - width, bottom, right, top)] if layer in RIGHT_EDGE else [(left, bottom, left + width, top)]
 
 
 def tiles(width: float, height: float):
@@ -714,13 +722,20 @@ def paint(layer: str, *rects: Rect) -> list[str]:
     return [cmd for rect in rects for cmd in (box(rect), f"paint {layer}")]
 
 
+# TAPEOUT-FILL-03 keeps every fill layer but met1 out of the tile, so the case is about the met1 channels.
+FILL03_BLOCKS = ("DIFFBLOCK", "POLYBLOCK", "LIBLOCK", "MET2BLOCK", "MET3BLOCK", "MET4BLOCK", "MET5BLOCK")
+
+
 def wafflefill_spec() -> casegen.Spec:
     channels = [(10.0, 10.0, 40.0, 90.0), (41.5, 10.0, 60.0, 90.0), (62.0, 10.0, 75.0, 90.0), (79.0, 10.0, 90.0, 90.0)]
     cmds = [*SESSION, "tech load input/sky130A-GDS.tech -noprompt", "tech unlock *", "scalegrid 1 2", "snap internal",
-            "load fill03", *paint("COMMENT", (0.0, 0.0, 100.0, 100.0)), *paint("MET1", *channels),
+            "load fill03", *paint("COMMENT", (0.0, 0.0, 100.0, 100.0)),
+            *(cmd for block in FILL03_BLOCKS for cmd in paint(block, (0.0, 0.0, 100.0, 100.0))),
+            *paint("MET1", *channels),
             "cif ostyle wafflefill()", "gds datestamp 0", "gds write fill03"]
     return casegen.Spec("TAPEOUT-FILL-03", CAPABILITY, [REQ_WAFFLE], "wafflefill variant () on a 100 um tile with met1 "
-                        "obstructions leaving 1.5, 2 and 4 um channels.", cmds, outputs=["fill03.gds"],
+                        "obstructions leaving 1.5, 2 and 4 um channels (every other fill layer blocked).", cmds,
+                        outputs=["fill03.gds"],
                         output_comparators={"fill03.gds": "stream-geometry"}, external=[dict(GDS_TECH)],
                         driver=DRIVER)
 
