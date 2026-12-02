@@ -241,12 +241,6 @@ decisions = ["Q-MODEL-9"]
 outputs = ["stdout.txt"]
 reason = "cellname list top sorts inv before inv2 (the total natural order, a proper prefix first); Magic's strcmpbynum is not antisymmetric and its qsort put inv2 first"
 
-[SCRIPT-AUX-02]
-decisions = ["Q-SCRIPT-30"]
-deferred = "M10"
-outputs = ["stdout.txt", "stderr.txt"]
-reason = "mazeroute drives iroute, so it is implemented with the maze router; until then it reports that it arrives with router-maze-iroute"
-
 [SCRIPT-RSP-02]
 decisions = ["Q-SCRIPT-32"]
 outputs = ["stdout.txt"]
@@ -774,20 +768,10 @@ decisions = ["Q-MISC-103", "Q-MISC-105"]
 outputs = ["stdout.txt", "stderr.txt", "exit.txt", "collected/*"]
 reason = "Q-MISC-103/-105: Magic exits with SIGSEGV (139) on plot postscript and plot pnm without a plot section; Hefesto warns, writes x.ps and x.pnm with the defaults and continues, in both modes. Magic's crash leaves nothing to compare the collected files with; their content is checked by tests/unit/plot/ps/postscript_test.cpp and tests/unit/plot/pnm/pnm_test.cpp"
 
-[MISC-PLOT-12]
-deferred = "M10"
-outputs = ["v.svg"]
-reason = "captured from Magic 8.3.694 (m10-plot-route design D19); hefesto-cli answers CORE-NOTIMPL-010 for plot until PLOTCMD, PS, PNM and EXPORT land (tasks 5-8): the owning workstream drops this deferral when the case replays"
-
 [MISC-PLOT-13]
 decisions = ["Q-MISC-51"]
 outputs = ["stdout.txt"]
 reason = "Q-MISC-51 (a): Versatec and HP RTL plotting are dropped (platform deviation); only the masked lines listed in the case's case.toml notes may differ"
-
-[MISC-PLOT-16]
-deferred = "M10"
-outputs = ["stdout.txt", "stderr.txt", "inv.pnm"]
-reason = "captured from Magic 8.3.694 (m10-plot-route design D19); hefesto-cli answers CORE-NOTIMPL-010 for plot until PLOTCMD, PS, PNM and EXPORT land (tasks 5-8): the owning workstream drops this deferral when the case replays"
 
 [MISC-PLOT-17]
 decisions = ["Q-MISC-51"]
@@ -801,42 +785,12 @@ reason = "Q-MISC-51 (a): Versatec and HP RTL plotting are dropped (platform devi
 [LEG-MZ-01]
 decisions = ["Q-LEGACY-35", "Q-LEGACY-36"]
 outputs = ["stderr.txt", "p.ir"]
-reason = "Q-LEGACY-35: Magic lists a spacing for every type slot up to TT_MAXTYPES, printing the unnamed ones as (null); Hefesto lists the defined types only (fixed in both modes); Q-LEGACY-36: Magic's SetNoisyBool reports a null-value boolean error whenever it only displays a boolean; Hefesto prints no error (fixed in both modes). Every p.ir line except the (null) slots is compared with the capture by tests/unit/route/maze/golden_engine_test.cpp"
+reason = "Q-LEGACY-35: Magic lists a spacing for every type slot up to TT_MAXTYPES, printing the unnamed ones as (null); Hefesto lists the defined types only (fixed in both modes); Q-LEGACY-36: Magic's SetNoisyBool reports a null-value boolean error whenever it only displays a boolean; Hefesto prints no error (fixed in both modes)"
 
 [LEG-MZ-02]
 deferred = "M10"
 outputs = ["stdout.txt", "stderr.txt"]
-reason = "captured from Magic 8.3.694 (m10-plot-route design D19); hefesto-cli answers CORE-NOTIMPL-010 for iroute until MZTECH, MZ and IROUTE land (tasks 9-11): the owning workstream drops this deferral when the case replays"
-
-[LEG-MZ-03]
-deferred = "M10"
-outputs = ["stdout.txt", "stderr.txt", "routed.mag"]
-reason = "captured from Magic 8.3.694 (m10-plot-route design D19); hefesto-cli answers CORE-NOTIMPL-010 for iroute until MZTECH, MZ and IROUTE land (tasks 9-11): the owning workstream drops this deferral when the case replays"
-
-[LEG-MZ-04]
-deferred = "M10"
-outputs = ["stdout.txt", "stderr.txt", "routed.mag"]
-reason = "captured from Magic 8.3.694 (m10-plot-route design D19); hefesto-cli answers CORE-NOTIMPL-010 for iroute until MZTECH, MZ and IROUTE land (tasks 9-11): the owning workstream drops this deferral when the case replays"
-
-[LEG-MZ-05]
-deferred = "M10"
-outputs = ["stdout.txt", "stderr.txt", "routed.mag"]
-reason = "captured from Magic 8.3.694 (m10-plot-route design D19); hefesto-cli answers CORE-NOTIMPL-010 for iroute until MZTECH, MZ and IROUTE land (tasks 9-11): the owning workstream drops this deferral when the case replays"
-
-[LEG-MZ-06]
-deferred = "M10"
-outputs = ["stdout.txt", "stderr.txt", "routed.mag"]
-reason = "captured from Magic 8.3.694 (m10-plot-route design D19); hefesto-cli answers CORE-NOTIMPL-010 for iroute until MZTECH, MZ and IROUTE land (tasks 9-11): the owning workstream drops this deferral when the case replays"
-
-[LEG-MZ-07]
-deferred = "M10"
-outputs = ["stdout.txt", "stderr.txt", "routed.mag"]
-reason = "captured from Magic 8.3.694 (m10-plot-route design D19); hefesto-cli answers CORE-NOTIMPL-010 for iroute until MZTECH, MZ and IROUTE land (tasks 9-11): the owning workstream drops this deferral when the case replays"
-
-[LEG-MZ-08]
-deferred = "M10"
-outputs = ["stdout.txt", "stderr.txt", "routed.mag"]
-reason = "captured from Magic 8.3.694 (m10-plot-route design D19); hefesto-cli answers CORE-NOTIMPL-010 for iroute until MZTECH, MZ and IROUTE land (tasks 9-11): the owning workstream drops this deferral when the case replays"
+reason = "captured from Magic 8.3.694 (m10-plot-route design D19); hefesto-cli reports the missing cifoutput section of the case's small technology before the mzrouter section errors Magic prints (MZTECH, tasks.md 9)"
 
 [LEG-MZ-09]
 decisions = ["Q-LEGACY-35", "Q-LEGACY-36"]
@@ -844,90 +798,34 @@ outputs = ["stdout.txt", "stderr.txt"]
 reason = "Q-LEGACY-35: Magic lists a spacing for every type slot up to TT_MAXTYPES, printing the unnamed ones as (null); Hefesto lists the defined types only (fixed in both modes); Q-LEGACY-36: Magic's SetNoisyBool reports a null-value boolean error whenever it only displays a boolean; Hefesto prints no error (fixed in both modes)"
 
 [LEG-MZ-10]
-deferred = "M10"
+decisions = ["Q-LEGACY-121"]
 outputs = ["stdout.txt", "stderr.txt", "exit.txt"]
-reason = "captured from Magic 8.3.694 (m10-plot-route design D19); hefesto-cli answers CORE-NOTIMPL-010 for iroute until MZTECH, MZ and IROUTE land (tasks 9-11): the owning workstream drops this deferral when the case replays"
+reason = "Q-LEGACY-121: Magic exits with status 139 in the third probe (a route whose start already connects to the destination, after a failed label lookup); Hefesto reports the already-routed result (the crash is not reproduced in Hefesto, both modes)"
 
 [LEG-MZ-11]
-deferred = "M10"
-outputs = ["stdout.txt", "stderr.txt", "p.ir"]
-reason = "captured from Magic 8.3.694 (m10-plot-route design D19); hefesto-cli answers CORE-NOTIMPL-010 for iroute until MZTECH, MZ and IROUTE land (tasks 9-11): the owning workstream drops this deferral when the case replays"
-
-[LEG-MZ-12]
-deferred = "M10"
-outputs = ["stdout.txt", "stderr.txt", "r1.mag", "r2.mag"]
-reason = "captured from Magic 8.3.694 (m10-plot-route design D19); hefesto-cli answers CORE-NOTIMPL-010 for iroute until MZTECH, MZ and IROUTE land (tasks 9-11): the owning workstream drops this deferral when the case replays"
-
-[LEG-MZ-13]
-deferred = "M10"
-outputs = ["stdout.txt", "stderr.txt", "routed.mag"]
-reason = "captured from Magic 8.3.694 (m10-plot-route design D19); hefesto-cli answers CORE-NOTIMPL-010 for iroute until MZTECH, MZ and IROUTE land (tasks 9-11): the owning workstream drops this deferral when the case replays"
-
-[LEG-MZ-14]
-deferred = "M10"
-outputs = ["stdout.txt", "stderr.txt", "r1.mag", "r2.mag"]
-reason = "captured from Magic 8.3.694 (m10-plot-route design D19); hefesto-cli answers CORE-NOTIMPL-010 for iroute until MZTECH, MZ and IROUTE land (tasks 9-11): the owning workstream drops this deferral when the case replays"
+decisions = ["Q-LEGACY-35", "Q-LEGACY-36"]
+outputs = ["stderr.txt", "p.ir"]
+reason = "Q-LEGACY-35: Magic lists a spacing for every type slot up to TT_MAXTYPES, printing the unnamed ones as (null); Hefesto lists the defined types only (fixed in both modes); Q-LEGACY-36: Magic's SetNoisyBool reports a null-value boolean error whenever it only displays a boolean; Hefesto prints no error (fixed in both modes)"
 
 [LEG-MZ-15]
-deferred = "M10"
-outputs = ["stdout.txt", "stderr.txt", "exit.txt", "collected/*"]
-reason = "captured from Magic 8.3.694 (m10-plot-route design D19); hefesto-cli answers CORE-NOTIMPL-010 for iroute until MZTECH, MZ and IROUTE land (tasks 9-11): the owning workstream drops this deferral when the case replays"
-
-[LEG-MZ-16]
-deferred = "M10"
-outputs = ["stdout.txt", "stderr.txt", "routed.mag"]
-reason = "captured from Magic 8.3.694 (m10-plot-route design D19); hefesto-cli answers CORE-NOTIMPL-010 for iroute until MZTECH, MZ and IROUTE land (tasks 9-11): the owning workstream drops this deferral when the case replays"
-
-[LEG-MZ-17]
-deferred = "M10"
-outputs = ["stdout.txt", "stderr.txt", "up.mag", "down.mag"]
-reason = "captured from Magic 8.3.694 (m10-plot-route design D19); hefesto-cli answers CORE-NOTIMPL-010 for iroute until MZTECH, MZ and IROUTE land (tasks 9-11): the owning workstream drops this deferral when the case replays"
-
-[LEG-MZ-18]
-deferred = "M10"
-outputs = ["stdout.txt", "stderr.txt", "routed.mag"]
-reason = "captured from Magic 8.3.694 (m10-plot-route design D19); hefesto-cli answers CORE-NOTIMPL-010 for iroute until MZTECH, MZ and IROUTE land (tasks 9-11): the owning workstream drops this deferral when the case replays"
-
-[LEG-MZ-19]
-deferred = "M10"
-outputs = ["stdout.txt", "stderr.txt", "routed.mag"]
-reason = "captured from Magic 8.3.694 (m10-plot-route design D19); hefesto-cli answers CORE-NOTIMPL-010 for iroute until MZTECH, MZ and IROUTE land (tasks 9-11): the owning workstream drops this deferral when the case replays"
-
-[LEG-MZ-20]
-deferred = "M10"
-outputs = ["stdout.txt", "stderr.txt", "routed.mag"]
-reason = "captured from Magic 8.3.694 (m10-plot-route design D19); hefesto-cli answers CORE-NOTIMPL-010 for iroute until MZTECH, MZ and IROUTE land (tasks 9-11): the owning workstream drops this deferral when the case replays"
+decisions = ["Q-LEGACY-111"]
+outputs = ["stdout.txt", "exit.txt", "collected/*"]
+reason = "Q-LEGACY-111: Magic dereferences a null pointer in the nested destination contact-walk pass (exit 139); Hefesto paints the walks and routes (fixed in both modes)"
 
 [LEG-MZ-22]
 decisions = ["Q-LEGACY-36"]
 outputs = ["stderr.txt"]
 reason = "Q-LEGACY-36: Magic's SetNoisyBool reports a null-value boolean error whenever it only displays a boolean; Hefesto prints no error (fixed in both modes)"
 
-[LEG-MZ-24]
-deferred = "M10"
-outputs = ["stdout.txt", "stderr.txt"]
-reason = "captured from Magic 8.3.694 (m10-plot-route design D19); hefesto-cli answers CORE-NOTIMPL-010 for iroute until MZTECH, MZ and IROUTE land (tasks 9-11): the owning workstream drops this deferral when the case replays"
-
 [LEG-MZ-25]
 deferred = "M10"
 outputs = ["stdout.txt", "stderr.txt", "routed.mag"]
-reason = "captured from Magic 8.3.694 (m10-plot-route design D19); hefesto-cli answers CORE-NOTIMPL-010 for iroute until MZTECH, MZ and IROUTE land (tasks 9-11): the owning workstream drops this deferral when the case replays"
+reason = "re-authored in round 3 with verbosity 2 and bloomLimit 20000 and recaptured (golden-capture run 46682604139): Magic's estimate for the walled-in destination C is infinite (Initial Cost Estimate 2305843009213693952, no point added, Route failure at once) where Hefesto's is 3296 and its search runs to the bloom limit (without one it never ends); for A to E (already joined) Magic reports No reachable destination area! and Route unroutable where Hefesto reports Zero length route! and Route already routed (MZ engine estimate and destination marking; open item of round 3)"
 
 [LEG-MZ-26]
 deferred = "M10"
 outputs = ["stdout.txt", "stderr.txt", "routed.mag"]
-reason = "captured from Magic 8.3.694 (m10-plot-route design D19); hefesto-cli answers CORE-NOTIMPL-010 for iroute until MZTECH, MZ and IROUTE land (tasks 9-11): the owning workstream drops this deferral when the case replays"
-
-[LEG-MZ-28]
-deferred = "M10"
-outputs = ["stdout.txt", "stderr.txt", "exit.txt", "collected/*"]
-reason = "captured from Magic 8.3.694 (m10-plot-route design D19); hefesto-cli answers CORE-NOTIMPL-010 for iroute until MZTECH, MZ and IROUTE land (tasks 9-11): the owning workstream drops this deferral when the case replays"
-
-[LEG-MZ-29]
-decisions = ["Q-LEGACY-38"]
-deferred = "M10"
-outputs = ["stdout.txt", "stderr.txt", "routed.mag"]
-reason = "Q-LEGACY-38: Magic leaves undo off after a route that registers start points on both sides of a fence, so the later undo does nothing; Hefesto keeps undo on (fixed in both modes); captured from Magic 8.3.694 (m10-plot-route design D19); hefesto-cli answers CORE-NOTIMPL-010 for iroute until MZTECH, MZ and IROUTE land (tasks 9-11): the owning workstream drops this deferral when the case replays"
+reason = "captured from Magic 8.3.694 (m10-plot-route design D19); the first two routes replay, the third (`-dBox` over the metal1 square at (100, 80) after the two routes) finds a path in hefesto-cli where Magic reports Route failure (MZ engine, tasks.md 10; open item of round 3)"
 
 [LEG-MZ-30]
 decisions = ["Q-LEGACY-35", "Q-LEGACY-36"]
@@ -935,19 +833,14 @@ outputs = ["stdout.txt", "stderr.txt", "q.ir"]
 reason = "Q-LEGACY-35: Magic lists a spacing for every type slot up to TT_MAXTYPES, printing the unnamed ones as (null); Hefesto lists the defined types only (fixed in both modes); Q-LEGACY-36: Magic's SetNoisyBool reports a null-value boolean error whenever it only displays a boolean; Hefesto prints no error (fixed in both modes)"
 
 [LEG-MZ-31]
-deferred = "M10"
-outputs = ["stdout.txt", "stderr.txt"]
-reason = "captured from Magic 8.3.694 (m10-plot-route design D19); hefesto-cli answers CORE-NOTIMPL-010 for iroute until MZTECH, MZ and IROUTE land (tasks 9-11): the owning workstream drops this deferral when the case replays"
+decisions = ["Q-LEGACY-125"]
+outputs = ["stdout.txt"]
+reason = "Q-LEGACY-125: `*mzroute parms` and `*iroute parms` list a spacing for the defined types only, as Q-LEGACY-35 does for `iroute spacings`; Magic prints every type slot up to TT_MAXTYPES (fixed in both modes)"
 
 [LEG-MZ-32]
 deferred = "M10"
 outputs = ["stdout.txt", "stderr.txt"]
-reason = "captured from Magic 8.3.694 (m10-plot-route design D19); hefesto-cli answers CORE-NOTIMPL-010 for iroute until MZTECH, MZ and IROUTE land (tasks 9-11): the owning workstream drops this deferral when the case replays"
-
-[LEG-MZ-33]
-deferred = "M10"
-outputs = ["stdout.txt", "stderr.txt"]
-reason = "captured from Magic 8.3.694 (m10-plot-route design D19); hefesto-cli answers CORE-NOTIMPL-010 for iroute until MZTECH, MZ and IROUTE land (tasks 9-11): the owning workstream drops this deferral when the case replays"
+reason = "captured in round 3 (golden-capture run 46681043543); Magic reports the missing irouter style for the first `iroute spacings metal1` but finds the style after `scalegrid 1 2` and prints its spacings, while hefesto-cli reports the missing style both times (MZTECH, route/tech; open item of round 3)"
 
 # --- END M10 maze-router deferrals ---
 

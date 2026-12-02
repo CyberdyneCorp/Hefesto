@@ -63,6 +63,7 @@ set(HEFESTO_FUZZ_TARGETS
   fuzz_extract_layout   # decoded layouts extracted, netlisted and run through extresist (extract-*; m7 design D22)
   fuzz_maze_route       # crafted styles and layouts routed by the maze engine (router-maze; m10-plot-route design D20)
   fuzz_overlay_res_ext  # the 3D overlay `.res.ext` and `.ext` reads and scenes (hefesto-3d-visualization; m10 task 15.3)
+  fuzz_iroute_commands  # crafted iroute, *iroute and *mzroute command lines (router-maze-iroute; m10-plot-route design D20)
   fuzz_lvs_verilog      # LVS structural Verilog, .sim and legacy .ext netlists (lvs-netlist-input; m9 tasks.md 6.3)
 )
 

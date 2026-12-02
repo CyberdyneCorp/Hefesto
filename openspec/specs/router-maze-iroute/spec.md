@@ -37,7 +37,7 @@ Compatibility: behavioral
 | `-spoint` | x y | start point (edit-cell coordinates) |
 | `-timeout` | seconds | interrupt the search after the given integer time |
 
-Errors: `Bad option to 'iroute route':  '%s'`, `Ambiguous option to 'iroute route':  '%s'`, `Missing label.`, `Missing layer list.`, `No active route layers in destination list!` / `... start list!`, `Incomplete coordinates.`, `Nonnumeric coordinate: %s` (the first `-drect` field reports `Non coordinate: %s`), `No timeout value given.`, `Noninteger timeout value: %s`. Any error aborts the command without routing. When multiple start/destination options are given the last one wins. The documented form `iroute route node_name...` is not implemented (see Q-LEGACY-34).
+Errors: `Bad option to 'iroute route':  '%s'`, `Ambiguous option to 'iroute route':  '%s'`, `Missing label.`, `Missing layer list.`, `No active route layers in destination list!` / `... start list!`, `Incomplete coordinates.`, `Nonnumeric coordinate: %s` (the first `-drect` field reports `Non coordinate: %s`), `No timeout value given.`, `Noninteger timeout value: %s`. Any error aborts the command without routing. When multiple start/destination options are given the last one wins. A `-spoint`/`-drect` number that is not finite or lies beyond the usable plane, or a word whose expression or unit conversion does not fit in 32 bits (which Magic's `cmdParseCoord` would wrap into the plane), is reported as a nonnumeric coordinate in both `magic-compat` settings (Q-LEGACY-122). The `-drect` rectangle is normalised in both settings, as Magic's `GeoTransRect` does (Q-LEGACY-123). The documented form `iroute route node_name...` is not implemented (see Q-LEGACY-34).
 
 Compatibility: behavioral
 (Magic ref: irouter/irCommand.c:1445-1725)
@@ -50,6 +50,18 @@ Compatibility: behavioral
 #### Scenario: Bad option
 - **WHEN** `iroute route -foo` is executed
 - **THEN** `Bad option to 'iroute route':  '-foo'` is reported and nothing is routed
+
+#### Scenario: Coordinate beyond the usable plane
+- **WHEN** `iroute route -spoint 1e300 0 -dlabel B` is executed, with `magic-compat` ON or OFF
+- **THEN** `Nonnumeric coordinate: 1e300` is reported and nothing is routed (Q-LEGACY-122)
+
+#### Scenario: Coordinate expression that wraps 32 bits
+- **WHEN** `iroute route -sPoint 1000000000*5 0 -dlabel B` is executed, with `magic-compat` ON or OFF
+- **THEN** `Nonnumeric coordinate: 1000000000*5` is reported and nothing is routed, although the wrapped value lies inside the plane (Q-LEGACY-122)
+
+#### Scenario: Inverted destination rectangle
+- **WHEN** `iroute route -sPoint 2 2 -dRect 104 4 100 0` is executed, with `magic-compat` ON or OFF
+- **THEN** the route ends in the rectangle (100, 0)-(104, 4) (Q-LEGACY-123)
 
 ### Requirement: Route context and endpoints
 Routing SHALL use as reference window the window set by `wizard window` (if its id exists; otherwise `Couldn't find route window (%d),using command window as reference.`) or the command window; without a layout window: `Point to a layout window first.`; if the edit cell is not being edited in that window's root: `Nothing being edited in route window.`. Everything visible (expanded) in that window is seen by the router, the result is painted into the edit cell.
@@ -82,6 +94,16 @@ Compatibility: behavioral
 - **GIVEN** the start point lies on material already connected to the destination
 - **WHEN** `iroute` runs
 - **THEN** nothing is painted and the result is `Route already routed`
+
+#### Scenario: One undo group
+- **GIVEN** a route from label `A` to label `B` that paints metal1, metal2 and contacts
+- **WHEN** `undo` is executed after it
+- **THEN** all of the route's paint is removed at once
+
+#### Scenario: Probes after a failed label lookup
+- **GIVEN** labels `A` and `B` already joined by metal1
+- **WHEN** `iroute route -foo`, `iroute route -slabel nosuch -dlabel B` and `iroute route -slabel A -dlabel B` are executed in turn, with `magic-compat` ON or OFF
+- **THEN** the third reports the already-routed result and the session goes on (Magic exits with status 139 there; Q-LEGACY-121)
 
 ### Requirement: Layer and contact parameter tables
 `iroute layers` and `iroute contacts` SHALL show or set route-type parameters. Layer parameters (in order): `active`, `width`, `length`, `hCost`, `vCost`, `jogCost`, `hintCost`, `overCost`. Contact parameters: `active`, `width`, `length`, `cost`. Argument forms (`T` = type or `*`, `P` = parameter or `*`):
@@ -212,14 +234,34 @@ Compatibility: informative
 - **THEN** the route usage lists `-sLayers`, `-sCursor`, `-sLabel`, `-sPoint`, `-dLayers`, `-dBox`, `-dLabel`, `-dRect` and `-dSelection`
 
 ### Requirement: Interactive router diagnostics
-The wizard command `*iroute` with subcommands `debug`, `help` and `parms` SHALL be treated as developer diagnostics.
+The wizard commands `*iroute` (subcommands `debug`, `help`, `parms`) and `*mzroute` (`debug`, `dumpEstimates`, `dumpTags`, `help`, `numberLine`, `parms`, `plane`, `version`) SHALL be treated as developer diagnostics: they print Magic's texts, set the session's debug flags and never change the layout. In both `magic-compat` settings: the estimate plane of a route is kept for `*mzroute dumpEstimates` only while `*iroute debug noclean` is set, otherwise `No estimate plane!` is printed as Magic (LEG-MZ-13), and a dumped tile is named by its 1-based position printed with Magic's `%lx` format (hexadecimal without `0x`), not its address (Q-LEGACY-124); `parms` lists spacing and bloat columns for the defined types only, its ` --more--` line never waits, and `plane` and `dumpTags` have no engine state to show (Q-LEGACY-125). The effective width and bloats of `parms` are Magic's with `magic-compat` ON (`effWidth = 0` and zero bloats until a route derives them for the irouter copy) and the derived values at all times with it OFF (Q-LEGACY-125). `*iroute debug endpts true` prints the endpoint layer lists of each route, as Magic.
 
 Compatibility: informative
-(Magic ref: irouter/irTestCmd.c:215-314)
+(Magic ref: irouter/irTestCmd.c:215-314, mzrouter/mzTestCmd.c, mzrouter/mzDebug.c:138-292, mzrouter/mzEstimate.c:1925-2020) (See Q-LEGACY-124, Q-LEGACY-125.)
 
 #### Scenario: Diagnostics have no layout effect
 - **WHEN** `*iroute parms` is executed
 - **THEN** the parameters are printed and the layout is unchanged
+
+#### Scenario: Derived route values in parms with magic-compat on
+- **GIVEN** `magic-compat` ON and a technology just loaded
+- **WHEN** `*iroute parms` is executed before and after a route
+- **THEN** each route type shows `effWidth = 0` before the route and its derived effective width after it, as Magic
+
+#### Scenario: Derived route values in parms with magic-compat off
+- **GIVEN** `magic-compat` OFF and a technology just loaded
+- **WHEN** `*iroute parms` is executed before any route
+- **THEN** each route type shows its derived effective width and bloats
+
+#### Scenario: Estimates after a route with magic-compat on
+- **GIVEN** `magic-compat` ON and a route just made
+- **WHEN** `*mzroute dumpEstimates` is executed with a box
+- **THEN** `No estimate plane!` and `(Must ``:*ir deb noclean true'' and do a route first.)` are printed, as Magic
+
+#### Scenario: Estimates kept by noclean with magic-compat off
+- **GIVEN** `magic-compat` OFF, `*iroute debug noclean true`, and a route just made
+- **WHEN** `*mzroute dumpEstimates` is executed with a box
+- **THEN** the estimate tiles under the box are printed, numbered in hexadecimal without `0x` (`tile 1` … `tile 9`, `tile a`, ...); after `*iroute debug noclean false` and another route `No estimate plane!` is printed again
 
 ### Requirement: Derived irouter style
 With `magic-compat` OFF and no style named `irouter` in the technology's `mzrouter` section, Hefesto SHALL derive one when the technology is loaded or the grid is rescaled:
@@ -258,19 +300,19 @@ Compatibility: behavioral
 
 ### Requirement: iroute behaviour with magic-compat off
 With `magic-compat` OFF, `iroute` SHALL differ from Magic in exactly these points; with it ON, each is as the other requirements of this capability state:
-- **Already routed (Q-LEGACY-42).** When the start already connects to the destination, `Already routed.` is printed as information instead of the error `Route Failed.`; the scripting result is `Route already routed` in both settings.
+- **Already routed (Q-LEGACY-42, Q-LEGACY-127).** When the start already connects to the destination, `Already routed.` is printed as information instead of the errors `Zero length route!` and `Route Failed.`; the scripting result is `Route already routed` in both settings.
 - **Saved spacings (Q-LEGACY-43).** `saveParameters` writes each spacing value with the `i` suffix (internal units), e.g. `:iroute spacings metal2 metal2 4i`, so the file restores the same spacings under any `units` setting and after `scalegrid`.
-- **Coordinates (Q-LEGACY-45).** `-spoint` and `-drect` accept every coordinate form of the standard coordinate parser (unit suffixes included), and the `-drect` rectangle is normalised to lower-left and upper-right corners.
-- **Sourcing saved files (Q-LEGACY-44).** If the LEG-MZ-11 capture shows that Magic's Tcl `source` does not accept the leading `:` of `saveParameters` lines, the scripting layer accepts it with `magic-compat` OFF (`script::source_line_prefix`) and `source` fails as Magic's with it ON; if the capture shows that it does, it is accepted in both settings and this point is void.
+- **Coordinates (Q-LEGACY-45, Q-LEGACY-126).** `-spoint` and `-drect` take a word only when the standard coordinate parser reads all of it (unit suffixes and expressions that start with a number included). With `magic-compat` ON the word must pass Magic's StrIsNumeric (strtod reads a number at its start, so `1um` passes, LEG-MZ-24) and is then read by cmdParseCoord, which takes what it cannot parse as 0 with its warning. The `-drect` rectangle is normalised in both settings (Q-LEGACY-123).
+- **Sourcing saved files (Q-LEGACY-44, compat, verified by LEG-MZ-11).** A sourced Tcl script line whose command word has one leading `:` (`:iroute verbosity 0`) runs the command without it (`ui::source_line_prefix`, called by the scripting layer's `unknown` handler only while a script is being sourced); with `magic-compat` ON the line fails with `invalid command name ":iroute"`, as Magic's Tcl `source`. The interactive console's own `:` stripping is unchanged.
 
 Compatibility: native
 
-(Hefesto decision: docs/decisions/cross-cutting.md#X-2) (See Q-LEGACY-42, Q-LEGACY-43, Q-LEGACY-44, Q-LEGACY-45.)
+(Hefesto decision: docs/decisions/cross-cutting.md#X-2) (See Q-LEGACY-42, Q-LEGACY-43, Q-LEGACY-44, Q-LEGACY-45, Q-LEGACY-126, Q-LEGACY-127.)
 
 #### Scenario: Suffixed coordinates in both settings
-- **GIVEN** `magic-compat` OFF and an `irouter` style
-- **WHEN** `iroute route -spoint 1um 1um -drect 10um 10um 2um 2um` is executed
-- **THEN** the route starts at (1 µm, 1 µm) and ends in the rectangle (2 µm, 2 µm)-(10 µm, 10 µm); with `magic-compat` ON `Nonnumeric coordinate: 1um` is reported and nothing is routed
+- **GIVEN** an `irouter` style
+- **WHEN** `iroute route -spoint 4i 4i -drect 104i 4i 100i 0i` is executed
+- **THEN** in both settings the route starts at (4, 4) and ends in the rectangle (100, 0)-(104, 4) (Magic's StrIsNumeric reads the number before the suffix, LEG-MZ-24); a word that does not start with a number (`x`, `(2+3)`) is reported as `Nonnumeric coordinate` with `magic-compat` ON
 
 #### Scenario: Saved spacings after scalegrid with magic-compat off
 - **GIVEN** `magic-compat` OFF, `scalegrid 1 2`, and a metal2-to-metal2 spacing of 8 internal units
@@ -295,4 +337,9 @@ Compatibility: native
 #### Scenario: Sourcing a saved file with magic-compat off
 - **GIVEN** `magic-compat` OFF and a file written by `iroute saveParameters p.ir`
 - **WHEN** `source p.ir` is executed in a Tcl session
-- **THEN** every `:iroute` line is run and the parameters are restored, whatever the LEG-MZ-11 capture shows; with `magic-compat` ON the result is Magic's as that capture records it
+- **THEN** every `:iroute` line is run and the parameters are restored
+
+#### Scenario: Sourcing a saved file with magic-compat on
+- **GIVEN** `magic-compat` ON and a file written by `iroute saveParameters p.ir`
+- **WHEN** the technology is reloaded and `source p.ir` is executed in a Tcl session
+- **THEN** `source` fails with `invalid command name ":iroute"` and the reloaded values stay, as LEG-MZ-11 records

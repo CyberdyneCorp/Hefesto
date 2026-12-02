@@ -10,5 +10,6 @@ target_sources(hefesto_core PRIVATE
   ${CMAKE_CURRENT_LIST_DIR}/auxiliary.cpp
   ${CMAKE_CURRENT_LIST_DIR}/codes.cpp
   ${CMAKE_CURRENT_LIST_DIR}/commands.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/mazeroute.cpp
   ${CMAKE_CURRENT_LIST_DIR}/readspice.cpp
   ${CMAKE_CURRENT_LIST_DIR}/spice_lines.cpp)

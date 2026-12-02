@@ -9,8 +9,8 @@
 // report text of the command is dropped (Magic's TxPrintOff), errors are
 // still shown. As in Magic's Tcl build the command returns normally after
 // its own errors (TxError text, an empty result), so `catch` gives 0.
-// `iroute route` and the bare `iroute` are task 11.2 (R3) and fail with
-// CORE-NOTIMPL-010 meanwhile.
+// `iroute route` and the bare `iroute` (route from the cursor to the box)
+// are in route_options.cpp and route_run.cpp.
 //
 // Ported from Magic VLSI 8.3.694 irouter/irCommand.c (IRCommand,
 // irHelpCmd, irSubcommands), Copyright (C) 1987, 1990 Michael H. Arnold,
@@ -28,7 +28,6 @@
 #include "hefesto/cmd/all_commands.hpp"
 #include "hefesto/cmd/command.hpp"
 #include "hefesto/editor/editor_state.hpp"
-#include "hefesto/route/not_implemented.hpp"
 #include "route/iroute/internal.hpp"
 
 namespace hefesto::route {
@@ -41,10 +40,6 @@ using iroute_detail::Request;
 using Handler = cmd::CommandResult (*)(Request&);
 
 cmd::CommandResult help_cmd(Request& q);
-
-cmd::CommandResult route_cmd(Request& /*q*/) {
-  return cmd::CommandResult::failure(not_implemented("iroute route"));
-}
 
 /// Magic's irSubcommands: name, procedure, comment, usage.
 struct Subcommand {
@@ -61,7 +56,7 @@ constexpr std::array<Subcommand, 10> kSubcommands = {{
     {"layers", iroute_detail::layers_cmd, "set route-layer parameters",
      "layers [type] [parameter] [value1] ... [valuen]\n\t(can use '*' for type or parameter)"},
     // Magic's usage omits -timeout (Q-LEGACY-46 (4), replicate).
-    {"route", route_cmd, "connect point to node(s)",
+    {"route", iroute_detail::route_cmd, "connect point to node(s)",
      "route [options]\n"
      "\t-sLayers layers = layers route may start on.\n"
      "\t-sCursor = start route at cursor (DEFAULT)\n"
@@ -150,8 +145,9 @@ cmd::CommandResult run_iroute(cmd::CommandContext& ctx, const cmd::Invocation& i
   derived_notice(session, out);
   Request q{ctx, editor, *editor.technology, session, *session.irouter, out, inv, ctx.project().compat.magic_compat};
   if (inv.args.empty()) {
+    cmd::CommandResult result = iroute_detail::route_default(q);
     out.finish();
-    return cmd::CommandResult::failure(not_implemented("iroute (route from the cursor to the box)"));
+    return result;
   }
   const int which = iroute_detail::lookup(inv.args[0], kNames);
   if (which < 0) {

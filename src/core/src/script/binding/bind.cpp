@@ -13,7 +13,9 @@
 
 #include <array>
 #include <memory>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "binding_internal.hpp"
@@ -24,6 +26,7 @@
 #include "hefesto/script/binding/window_commands.hpp"
 #include "hefesto/script/pdk/helper_origins.hpp"
 #include "hefesto/script/tcl/sandbox.hpp"
+#include "hefesto/ui/line.hpp"
 
 namespace hefesto::script {
 
@@ -73,6 +76,16 @@ proc unknown { args } {
       } else {
          return -code $ret -errorcode $::errorCode $result
       }
+   }
+   # Q-LEGACY-44 (magic-compat OFF): a sourced line written with Magic's
+   # leading ':' (iroute saveParameters) runs the command without it.
+   set bare [::hefesto::_source_line_prefix $cmd]
+   if {$bare ne {} && [info script] ne {} && [namespace which -command $bare] ne {}} {
+      set code [catch {uplevel 1 [lreplace $args 0 0 $bare]} result options]
+      if {$code} {
+         return -options $options $result
+      }
+      return $result
    }
    return [eval [concat tcl_unknown $args]]
 }
@@ -359,6 +372,12 @@ void define_application_helpers(const Binding& b) {
   }
   b.interp.define_command("::hefesto::_tcl_load_text", [b](const cmd::Invocation& call) {
     return cmd::CommandResult::success(cmd::Value{b.magic_compat() ? tcl_load_failure(call.args) : std::string{}});
+  });
+  // Q-LEGACY-44: ui::source_line_prefix for the unknown handler.
+  b.interp.define_command("::hefesto::_source_line_prefix", [b](const cmd::Invocation& call) {
+    const std::optional<std::string_view> bare =
+        call.args.size() == 1 ? ui::source_line_prefix(call.args[0], b.magic_compat()) : std::nullopt;
+    return cmd::CommandResult::success(cmd::Value{bare ? std::string{*bare} : std::string{}});
   });
   b.interp.define_command("::hefesto::_rebase_cell_paths", [b](const cmd::Invocation& call) {
     if (b.editor() != nullptr && call.args.size() == 2) {

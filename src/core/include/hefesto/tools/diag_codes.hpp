@@ -13,8 +13,10 @@
 
 namespace hefesto::tools::codes {
 
-// mazeroute arrives with router-maze-iroute (M10; Q-SCRIPT-30).
-inline constexpr std::string_view kMazeRoute = "TOOLS-MAZE-001";
+// mazeroute (scripting-auxiliary-tools "Netlist maze-routing script";
+// TOOLS-MAZE-001, the M4 stub, is retired).
+inline constexpr std::string_view kMazeNoFile = "TOOLS-MAZE-002";
+inline constexpr std::string_view kMazeTooLarge = "TOOLS-MAZE-003";
 // readspice (capability readspice).
 inline constexpr std::string_view kReadSpiceNote = "TOOLS-RSP-001";
 inline constexpr std::string_view kReadSpiceNoFile = "TOOLS-RSP-002";

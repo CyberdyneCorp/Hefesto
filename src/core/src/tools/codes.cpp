@@ -20,7 +20,9 @@ using enum Severity;
 
 // Keep sorted by code. Never renumber or reuse a code once released.
 constexpr std::array kCodes{
-    CodeInfo{"TOOLS-MAZE-001", error, "`mazeroute` is not available yet: it arrives with the maze router `iroute` (router-maze-iroute, M10)."},
+    CodeInfo{"TOOLS-MAZE-001", error, "Retired in M10, never reused. Was: `mazeroute` is not available yet: it arrives with the maze router `iroute` (router-maze-iroute, M10)."},
+    CodeInfo{"TOOLS-MAZE-002", warning, "`mazeroute` cannot read the netlist file or `<netfile>.net` (`Can't read netlist file F`, on stderr); the result is 1."},
+    CodeInfo{"TOOLS-MAZE-003", warning, "`mazeroute` refuses a netlist file larger than 64 MiB (`Netlist file F is larger than 67108864 bytes; nothing routed.`; Q-SCRIPT-62); the result is 1."},
     CodeInfo{"TOOLS-RSP-001", info, "`readspice` progress (`Annotating port orders from F`, `Annotating cell C`, `Cell C port order was modified.`, `Cell C in netlist has not been loaded.`)."},
     CodeInfo{"TOOLS-RSP-002", warning, "`readspice` cannot read the netlist file or any of its extension candidates (`Error:  Can't read netlist file F`); the result is 1."},
     CodeInfo{"TOOLS-RSP-003", warning, "A `.PININFO` entry names a pin that the subcircuit line did not list (`.PININFO error:  Pin P not found.`)."},

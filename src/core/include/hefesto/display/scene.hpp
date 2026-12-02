@@ -103,6 +103,14 @@ struct SceneLabel {
   std::int32_t size = 0;            // 1/8 units
   std::vector<std::vector<PointF>> outline_polygons;
   db::Rect font_bbox;
+  /// Font labels only (Q-MISC-110): the rotation in integer degrees
+  /// (FontLabelGeometry::rotation, in [0, 360) for angles in (-360, 720)),
+  /// the font's name, and the unrotated, justified, offset text box in 1/8
+  /// units relative to the centre of `rect` (the glyphs are laid in it and
+  /// turned about that centre; FontLabelGeometry::text_box).
+  std::int32_t rotation = 0;
+  std::string font_name;
+  db::Rect text_box;
 };
 
 /// An unexpanded subcell: its outline and captions ("Subcell display").

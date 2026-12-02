@@ -502,7 +502,27 @@ Magic reference: `RTimothyEdwards/magic` @ `fc5daa9e`.
 - Recommendation: (a); until then the case stays deferred in `deviations.toml`. `plot svg` itself writes the window's screen area in both modes (497 × 469 headless, 512 × 484 for a host-managed 512 × 484 window).
 - Resolution: platform, option (a) — MISC-PLOT-12 is re-authored (GOLDEN) so that Magic's layout window is resized to a 512 × 484 drawing area before `plot svg`, and Hefesto's first `-d XR` window follows the chrome defaults (VIEWER), so both windows are 512 × 484; the re-authoring is a later-round task (`openspec/changes/m10-plot-route/tasks.md`) and the case stays deferred in `deviations.toml` until then. `plot svg` writes the window's screen area in both modes. Approved 2026-11-30.
 
+### Q-MISC-120: `plot svg` with no display styles and no `7bit` style files reachable
+- Kind: platform
+- Status: approved 2026-12-01 (user decision with the recommended option; proposed 2026-11-30, raised by M10 round 3 PLOT-EXPORT; implemented as recommended)
+- Magic behavior: Magic reads `<styletype>.7bit.dstyle` (and its colour map) while it loads the technology's `styles` section, from `.` and its system library path; when the file is not found it reports `Couldn't open display styles file "<name>"` and the section, so the technology, fails to load. A Magic installation always has `mos.7bit.dstyle` and `mos.7bit.std.cmap` in `${PREFIX}/lib/magic/sys`, so a Magic session that loaded a `mos` technology always has these styles. Hefesto has no system library path on iPadOS and bundles the two files (Q-MISC-44); `plot pnm` already falls back to them, but `plot svg` in a session without display styles reported `DISPLAY-EXPORT-004` and wrote nothing when the files were not on the search path.
+- Evidence: dbwind/DBWdisplay.c:1765-1766, graphics/grDStyle.c:436-446, graphics/grMain.c:215-216; openspec/changes/m10-plot-route/tasks.md 8.3 (round 2 integration note)
+- Options: (a) both `plot pnm` and `plot svg` fall back to the bundled `mos.7bit.dstyle` and `mos.7bit.std.cmap` (style type `mos` only), in both modes; the bundled set moves to `display/` (`display::bundled_7bit_style_set`, `assets/display/`) so the view export can use it | (b) keep `DISPLAY-EXPORT-004` for `plot svg` when no file is found
+- Recommendation: (a). It is the drawing a Magic installation gives (its files are the bundled ones, unmodified), on every platform; another style type, which has no bundled set, still reports `DISPLAY-EXPORT-004` and writes nothing.
+- Resolution: approved 2026-12-01 as recommended, as implemented: (a). It is the drawing a Magic installation gives (its files are the bundled ones, unmodified), on every platform; another style type, which has no bundled set, still reports `DISPLAY-EXPORT-004` and writes nothing.
+
+
+### Q-MISC-121: Placement and font of a rotated font label's text in the SVG export
+- Kind: platform
+- Status: approved 2026-12-01 (user decision with the recommended option; proposed 2026-11-30, raised by M10 round 3 PLOT-EXPORT; implemented as recommended). Cited from `hefesto-rendering` again since its approval.
+- Magic behavior: Magic's `plot svg` is Cairo's recording of the display, which draws a font label's glyph outlines along its rotated baseline in its own font, turned by a further 180 degrees when the rotation is in [90, 270) so the text reads upright (`DBFontLabelSetBBox`, `GrFontText`). Q-MISC-110 (a) writes the text as an SVG `text` with `rotate(-r x y)` and the font name, but leaves open which point the text is anchored at and turned about, how the extra 180-degree turn is written, and what happens to a font name that is not a valid CSS family name (font files name their fonts freely).
+- Evidence: database/DBlabel.c:1352-1493 (`DBFontLabelSetBBox`), graphics/grTCairo3.c:514-580; src/core/src/display/font.cpp `font_label_polygons`
+- Options: (a) anchor the text on the lower-left corner of its unrotated text box and turn it about the centre of the label rectangle (the glyphs' pivot) by `rotate(-r cx cy)`; for [90, 270) append `translate(x0 + x1, y0 + y1) scale(-1)` (the 180-degree turn about the text box's centre, integers only); put the font name first in `font-family` only when it is a plain identifier (a letter, then letters, digits, `_`, `-`), else the generic list alone; both modes | (b) compute the rotated baseline start with `sin`/`cos` and write a single `rotate` about it (platform maths in the file) | (c) quote any font name as a CSS string
+- Recommendation: (a). Every number in the file stays an integer computed without `sin`/`cos`, so the bytes are the same on the three platforms, and the text covers the place its glyphs cover; a name that is not a plain identifier cannot break the attribute or the family list.
+
 ## view-3d
+- Resolution: approved 2026-12-01 as recommended, as implemented: (a). Every number in the file stays an integer computed without `sin`/`cos`, so the bytes are the same on the three platforms, and the text covers the place its glyphs cover; a name that is not a plain identifier cannot break the attribute or the family list.
+
 
 ### Q-MISC-70: 3D view clips subcell tiles in the wrong coordinate system
 - Kind: bug

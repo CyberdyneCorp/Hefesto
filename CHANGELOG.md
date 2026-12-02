@@ -4,6 +4,42 @@ User-visible changes to Hefesto, newest first. Milestone details live in
 `openspec/changes/` and `docs/roadmap.md`; this file lists what a user of a
 release notices.
 
+## Unreleased (M10: plotting and routing, round 3)
+
+### Added
+
+- **`iroute route`.** `iroute route` and the bare `iroute` route through
+  the maze engine with Magic's options, endpoints, prompts and results;
+  `-timeout` is a per-command deadline that never outlives the command
+  (Q-LEGACY-41). The `*iroute` and `*mzroute` diagnostics work. A
+  sourced script line with a leading `:` runs with magic-compat OFF
+  (Q-LEGACY-44).
+- **`mazeroute <netfile>`** routes the nets of a netlist file as chains
+  of `iroute route` commands, as Magic's script does (`.net` fallback,
+  header skipped, nets separated by empty lines). TOOLS-MAZE-001 is
+  retired; TOOLS-MAZE-002/-003 report an unreadable file and a file
+  over 64 MiB.
+- **`plot svg` without style files** draws with the bundled mos 7bit
+  display styles when the session has no display styles and no style
+  file is reachable, as `plot pnm` does (Q-MISC-120, approved 2026-12-01). The SVG
+  export writes a rotated font label's text with its angle and font
+  name (Q-MISC-110 (a), Q-MISC-121, approved 2026-12-01).
+- **Golden plot validation.** The CI-only `plot-validate` mode of the
+  golden capture runs Ghostscript and resvg on the plot files.
+
+### Fixed
+
+- **`iroute route` coordinates** beyond the usable plane, or whose
+  expression or unit conversion wraps 32 bits, are refused
+  (Q-LEGACY-122). The Magic crash of LEG-MZ-10 (a route after a
+  failed label lookup, Q-LEGACY-121) does not occur in Hefesto.
+- **`mazeroute` with magic-compat OFF** goes on after a route stopped
+  by its `-timeout`, and stops after a user interrupt even when the
+  route painted its best path (Q-SCRIPT-61).
+- **First `-d XR` window size.** hefesto-cli's first window now uses
+  the chrome defaults, so its drawing area is 512 x 484 as Magic's
+  (Q-MISC-114 (a)).
+
 ## Unreleased (M10: plotting and routing, round 2)
 
 ### Added

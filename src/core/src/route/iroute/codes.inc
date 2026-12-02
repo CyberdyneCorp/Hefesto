@@ -18,3 +18,7 @@ HEFESTO_ROUTE_CODE("ROUTE-IROUTE-006", warning, "`iroute layers`/`contacts`: the
 HEFESTO_ROUTE_CODE("ROUTE-IROUTE-007", error, "`iroute saveParameters` has no file name or too many, or the file cannot be written.")
 HEFESTO_ROUTE_CODE("ROUTE-IROUTE-008", error, "`iroute wizard penalty` value whose mantissa does not fit in 32 bits (Q-LEGACY-47); the penalty is unchanged.")
 HEFESTO_ROUTE_CODE("ROUTE-IROUTE-009", error, "`iroute wizard window .` with no layout window to point at.")
+HEFESTO_ROUTE_CODE("ROUTE-IROUTE-010", error, "Bad, ambiguous or incomplete `iroute route` option; nothing is routed.")
+HEFESTO_ROUTE_CODE("ROUTE-IROUTE-011", error, "`iroute route` cannot set up the route: no layout window or edit cell, or an endpoint (cursor, box, label) is missing.")
+HEFESTO_ROUTE_CODE("ROUTE-IROUTE-012", error, "`iroute route` found no path, or the search was interrupted (Magic's `Route Failed.`, `Route Interrupted!`, `Search Interrupted!`).")
+HEFESTO_ROUTE_CODE("ROUTE-IROUTE-013", info, "`iroute route` with magic-compat OFF: the start already connects to the destination (`Already routed.`, Q-LEGACY-42).")

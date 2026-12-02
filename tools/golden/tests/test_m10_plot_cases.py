@@ -79,7 +79,8 @@ class PlotCaseSpecTest(unittest.TestCase):
         for spec in SPECS:
             for output in spec.outputs:
                 with self.subTest(case=spec.id, output=output):
-                    expected = {".ps": "ps-text", ".svg": "svg-shape"}.get(Path(output).suffix, "pnm-image")
+                    expected = {".ps": "ps-text", ".svg": "svg-shape", ".txt": "bytes"}.get(Path(output).suffix,
+                                                                                            "pnm-image")
                     if output == "exitcode":
                         expected = "bytes"
                     self.assertEqual(spec.output_comparators[output], expected)
@@ -126,9 +127,24 @@ class CairoVariantTest(unittest.TestCase):
             self.assertEqual(case.reference["argv"][:3], ["magic", "-d", "XR"])
             self.assertEqual(default_argv(case)[:len(XVFB_PREFIX)], XVFB_PREFIX)
 
-    def test_svg_case_compares_the_shape_only(self):
+    def test_svg_case_compares_the_drawing_area_and_the_shape_only(self):
         case = load_case(CASES_DIR / "MISC-PLOT-12", COMPARATORS)
-        self.assertEqual([(o.name, o.comparator) for o in case.outputs], [("v.svg", "svg-shape")])
+        self.assertEqual([(o.name, o.comparator) for o in case.outputs],
+                         [("area.txt", "bytes"), ("v.svg", "svg-shape")])
+
+    def test_svg_case_sizes_magics_drawing_area_first(self):
+        """Q-MISC-114 (a): Magic's Tk drawing area is sized to 512 x 484 (wm geometry, checked with winfo)
+        before `plot svg`; hefesto-cli records its window's screen area from windowpositions."""
+        spec = SPECS[11]
+        self.assertEqual(spec.id, "MISC-PLOT-12")
+        magic, hefesto = spec.body, spec.hefesto_body
+        self.assertLess(magic.index("wm geometry $top"), magic.index("plot svg v"))
+        self.assertIn("set area [size_drawing_area $w 512 484]", magic)
+        self.assertIn("[winfo width $w] [winfo height $w]", magic)
+        self.assertLess(hefesto.index("windowpositions"), hefesto.index("plot svg v"))
+        self.assertNotIn("winfo", hefesto)
+        case = load_case(CASES_DIR / "MISC-PLOT-12", COMPARATORS)
+        self.assertEqual(case.hefesto["args"][-1], "input/hefesto.tcl")
 
     def test_capture_image_selection(self):
         case = load_case(CASES_DIR / "MISC-PLOT-13", COMPARATORS)

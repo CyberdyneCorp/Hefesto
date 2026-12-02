@@ -27,6 +27,7 @@ namespace hefesto::route {
 
 void IrouteSession::reset_from(MazeStyles derived) {
   styles = std::move(derived);
+  routed = false;  // MZAfterTech: mzRouteLayers is the last style read again
   const MazeStyle* style = find_style(styles, "irouter");
   irouter = style == nullptr ? std::nullopt : std::optional<MazeStyle>{*style};
 }

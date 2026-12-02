@@ -122,7 +122,7 @@ The **Kind** column is the kind of the recommendation, as X-2 (`docs/decisions/c
 | Q-LEGACY-42 | Already routed prints "Route Failed." | **compat** | ON: `Route Failed.` OFF: `Already routed.` (information). Script result unchanged. | approved 2026-11-25: compat |
 | Q-LEGACY-43 | Saved spacings in internal units read back as lambda | **compat** | ON: bare integer. OFF: the `i` suffix (precedent Q-UI-24). | approved 2026-11-25: compat |
 | Q-LEGACY-44 | Sourcing a `saveParameters` file in a Tcl session | **verify** | Replicate if Magic's Tcl `source` restores the parameters (LEG-MZ-11); otherwise compat (OFF accepts the leading `:`). | approved 2026-11-25: conditional on LEG-MZ-11 (compat if Magic fails on the leading `:`; otherwise replicate); verified 2026-11-26 by LEG-MZ-11 (run 45817717718): `invalid command name ":iroute"` — **compat** |
-| Q-LEGACY-45 | Route coordinates reject unit suffixes; `-dRect` not normalised | **compat** | ON: Magic. OFF: any coordinate form, rectangle normalised. | approved 2026-11-25: compat |
+| Q-LEGACY-45 | Route coordinates reject unit suffixes; `-dRect` not normalised | **compat** | ON: Magic. OFF: any coordinate form, rectangle normalised. | approved 2026-11-25: compat; amended 2026-12-01 by Q-LEGACY-123/-126 (ON reads as Magic's code does: suffixes pass, rectangle normalised), for sign-off |
 | Q-LEGACY-46 | `iroute` parameter and message quirks | **replicate** | Value cycling, partial spacing sets, Magic's texts and help as they are. | approved 2026-11-25: replicate |
 | Q-LEGACY-47 | The maze-router penalty is unchecked | **fix** / **replicate** | Reject values whose mantissa overflows 32 bits, in `iroute wizard penalty` and in the technology `search` statement; keep negative values for `wizard penalty`. | approved 2026-11-25: fix (`wizard penalty` and the `search` statement) |
 | Q-LEGACY-48 | Maze search memory is unbounded | **platform** | (a) `router.max-search-memory` (1 GiB desktop, 256 MiB iPadOS), ending as an interrupt. | approved 2026-11-25: platform (a) |
@@ -316,6 +316,17 @@ Raised 2026-11-29 by the round 2 PNM and IROUTE workstream; each is implemented 
 | Q-MISC-108 | Magic's null display (`-dnull`) gives every display style write mask 0, so `default`/`draw <type>` PNM plots are the background only (every PNM capture) | **compat** | Headless session, ON: display-derived write masks 0, as the captures (`dstyle`-file masks still paint). OFF, or a session with a display: the `7bit` write masks (colours). Implemented (`PnmPaint::null_display_wmask`, `PnmScene::null_display`); the writer matches the 12 captured images. | approved 2026-11-30 (user decision, recommended option): compat |
 | Q-LEGACY-120 | `iroute` integer parameters outside the int range wrap (`atoi`) | **fix** | Refuse the value with the parameter's own error; the parameter keeps its value. | approved 2026-11-30 (user decision, recommended option): fix |
 
+### Round 3 rows (MAZETOOL)
+
+Raised 2026-11-30 by the round 3 MAZETOOL workstream (task 12.1, `mazeroute`); entries in [open-questions/SCRIPT.md](open-questions/SCRIPT.md). Each is implemented as recommended: magic-compat ON copies Magic, OFF the intended behaviour; resource limits in both modes (standing rule).
+
+| ID | Question | Kind | Recommendation | Status |
+|---|---|---|---|---|
+| Q-SCRIPT-60 | `mazeroute` routes comment and blank-looking lines as terminals | **compat** | ON: only an empty line separates nets (the script). OFF: a line of spaces and tabs also separates, a `#` line is a comment. Branch point `tools::NetLineRules`. | approved 2026-12-01 |
+| Q-SCRIPT-61 | An interrupt stops one route of `mazeroute`, not the file | **compat** | ON: each route clears a pending interrupt (TxTclDispatch). OFF: a user interrupt (pending, or counted by `iroute`) ends the file; a route's own timeout or memory limit does not (amended 2026-12-01). | approved 2026-12-01 |
+| Q-SCRIPT-62 | Size limit of the `mazeroute` netlist file | **fix** (resource limit) | Both modes: a file over 64 MiB is refused before any route (TOOLS-MAZE-003, result `1`). | approved 2026-11-30 (standing rule): fix |
+| Q-SCRIPT-63 | `mazeroute` never closes its netlist file | **fix** | Both modes: the file is read whole and released before the first route. | approved 2026-12-01 |
+
 ### Round 2 rows (EXPORT)
 
 Raised 2026-11-29 by the EXPORT workstream (tasks 8.1-8.3); the entries are in `open-questions/MISC.md`. Approved by the user on 2026-11-30 with the recommended options; the user also accepted the SVG 1.1 change recorded in `openspec/changes/m10-plot-route/design.md` ("View export requirement (round 2, EXPORT)": the document is `version="1.1"`, not 1.2).
@@ -328,6 +339,15 @@ Raised 2026-11-29 by the EXPORT workstream (tasks 8.1-8.3); the entries are in `
 | Q-MISC-113 | `plot svg` to a file that cannot be created | **compat** | ON: silent, nothing written (Magic's unchecked Cairo surface). OFF: `PLOT-CMD-004`. Branch point `run_plot_svg`. | approved 2026-11-30 (user decision, recommended option): compat |
 | Q-MISC-114 | MISC-PLOT-12 compares windows of different sizes (Magic 815 × 718, Hefesto headless 497 × 469) | **platform** | (a) Re-author the case to size Magic's window to 512 × 484 and give Hefesto's first `-d XR` window no chrome; the case stays deferred until then. | approved 2026-11-30 (user decision, recommended option): (a) |
 
+### Round 3 rows (PLOT-EXPORT)
+
+Raised 2026-11-30 by the M10 plot/route round 3 PLOT-EXPORT workstream (task 8.3 and Q-MISC-110 (a)); the entries are in `open-questions/MISC.md`. Each is implemented as recommended, in both `magic-compat` settings, pending the user's decision.
+
+| ID | Question | Kind | Recommendation | Status |
+|---|---|---|---|---|
+| Q-MISC-120 | `plot svg` with no display styles and no `7bit` style files reachable reported `DISPLAY-EXPORT-004` (Magic cannot load the technology without them; its installation always has them) | **platform** | (a) Fall back to the bundled `mos.7bit.dstyle`/`.std.cmap` as `plot pnm` does (style type `mos` only; moved to `display::bundled_7bit_style_set`, `assets/display/`); another style type still `DISPLAY-EXPORT-004`. | approved 2026-12-01 (implemented as recommended) |
+| Q-MISC-121 | Anchor, upright turn and font name of a rotated font label's SVG `text` | **platform** | (a) Lower-left of the unrotated text box, `rotate(-r cx cy)` about the label rectangle's centre, `translate(x0+x1 y0+y1) scale(-1)` appended in [90, 270); font name first in `font-family` only when a plain identifier. Integers only. | approved 2026-12-01 (implemented as recommended) |
+
 ### Round 2 rows (MAZE)
 
 Raised by the M10 plot/route round 2 MAZE workstream (tasks.md 10.x); entries in [open-questions/LEGACY.md](open-questions/LEGACY.md). Each is implemented as recommended: magic-compat ON copies Magic, OFF the intended behaviour; crashes and resource limits fixed in both modes. The rows raised in round 2 were approved (or confirmed) by the user on 2026-11-30 with the recommended option.
@@ -339,3 +359,22 @@ Raised by the M10 plot/route round 2 MAZE workstream (tasks.md 10.x); entries in
 | Q-LEGACY-112 | Endpoint expansion off adds no start term | **compat** | ON: no start term, the route fails as Magic. OFF: the tiles of connecting types under the start point are the start terms. | approved 2026-11-30 (user decision, recommended option): compat |
 | Q-LEGACY-113 | Connected-tile marks outlive the route | **fix** | Both modes: the marks live in the route call; the engine keeps no state between calls. | approved 2026-11-30 (user decision, recommended option): fix |
 | Q-LEGACY-114 | Bounds increment below 1 | **fix** (resource limit) | Both modes: the engine uses max(bounds increment, 1); Magic never ends the search. | approved 2026-11-29 (standing rule): fix |
+
+### Round 3 rows (IROUTE)
+
+Raised by the round 3 IROUTE workstream (tasks.md 11.2-11.4); entries in
+`docs/decisions/open-questions/LEGACY.md`.
+
+| Row | Topic | Proposed mode | Behaviour | Status |
+|---|---|---|---|---|
+| Q-LEGACY-121 | A route after a failed label lookup crashes Magic | **fix** (not reproduced) | Both modes: the Magic crash is not reproduced (each engine call already owned its state, Q-LEGACY-113), so LEG-MZ-10's third probe reports the already-routed result where Magic exits 139; covered by a behaviour test, no code change. | approved 2026-12-01 |
+| Q-LEGACY-122 | `iroute route` coordinates beyond the usable plane | **fix** (resource limit) | Both modes: a `-sPoint`/`-dRect` number that is not finite or exceeds the usable plane is reported as `Nonnumeric coordinate` and nothing is routed. | approved 2026-11-30 (standing rule): fix |
+| Q-LEGACY-123 | `-dRect` corners are ordered by Magic too | **replicate** | Both modes: the rectangle is normalised (Magic's `GeoTransRect`); the `-dRect` half of Q-LEGACY-45 has no ON/OFF difference. | approved 2026-12-01 |
+| Q-LEGACY-124 | `*mzroute dumpEstimates` after a route | **replicate** (tile names fixed) | Both modes: the estimate plane is kept only while `*iroute debug noclean` is set (otherwise `No estimate plane!`, LEG-MZ-13); tiles are numbered (1-based, Magic's `%lx`: hexadecimal without `0x`), not named by address. | approved 2026-12-01 |
+| Q-LEGACY-125 | `*iroute parms` / `*mzroute parms` details | **fix** | Both modes: spacing and bloat columns for defined types only (as Q-LEGACY-35), the pager line never waits, `plane`/`dumpTags` have nothing to show. effWidth and bloats: ON Magic's (zero until a route derives them), OFF derived always (amended 2026-12-01). LEG-MZ-31 is a documented deviation. | approved 2026-12-01 |
+| Q-LEGACY-126 | What `iroute route` coordinates Magic accepts | **compat** (Q-LEGACY-45 restated) | ON: StrIsNumeric then cmdParseCoord (`1um` passes, LEG-MZ-24). OFF: the standard parser must read the whole word. | approved 2026-12-01 |
+| Q-LEGACY-127 | `Zero length route!` with magic-compat OFF | **compat** | ON: `Zero length route!` and `Route Failed.`. OFF: only `Already routed.` (information). | approved 2026-12-01 |
+
+### User decisions of 2026-12-01 (round 3)
+
+The user approved every round-3 row with its recommendation on 2026-12-01: Q-LEGACY-121 (recorded as not reproduced, covered by a test), Q-LEGACY-123, -124, -125 (with its round-3 amendment), -126, -127; Q-MISC-120 (a) and Q-MISC-121 (a) (cited from `hefesto-rendering` again); Q-SCRIPT-60, -61 (with its round-3 amendment) and -63; and confirmed the round-3 amendment of Q-LEGACY-45. Q-LEGACY-122 and Q-SCRIPT-62 were already approved under the standing rule. The user also signed off the round's edits outside its ownership table: `ui/line.*`, `script/binding/bind.cpp`, `src/cli/app.cpp`, `view/window.*`, `display/scene.*`, `cmd/coordinates.*` and `tools/golden/tests/test_legacy_cases.py`.

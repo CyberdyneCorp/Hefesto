@@ -131,7 +131,7 @@ Every row is approved (2026-11-11); the Decision column is the `Resolution:` rec
 
 ## Entries that do not need to block M4
 
-- **Q-SCRIPT-30**: `mazeroute.tcl` drives `iroute`, which belongs to `router-maze-iroute` (M10). It can be resolved with M10.
+- **Q-SCRIPT-30**: `mazeroute.tcl` drives `iroute`, which belongs to `router-maze-iroute` (M10). It can be resolved with M10. Follow-up (M10 plot/route round 3, 2026-12-01): `mazeroute` landed in `src/core/src/tools/mazeroute.cpp` with `iroute route`; its requirement is tested (`tests/unit/tools/mazeroute_test.cpp`), its coverage deferral is removed and SCRIPT-AUX-02 replays.
 - **Q-SCRIPT-44**: the seed matters for output only through the GDS full-dump prefix (`gds-write`, M5), where Q-MASK-211 is still open. The harness rule already exists.
 - **Q-SCRIPT-45**: affects only the native sg13g2 generators. The Tcl path runs the PDK code unchanged. It needs the SCRIPT-PDK-14 capture, not a decision.
 - **Q-SCRIPT-31 and Q-SCRIPT-38**: the reported defect does not exist (corrected). They can be closed as `n/a` once the specs' wording is fixed.
