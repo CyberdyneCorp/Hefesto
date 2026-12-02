@@ -60,7 +60,7 @@ Run run_cli(const Args& args) {
 
 }  // namespace
 
-TEST_CASE("--shuttle option parsing", SHUTTLE_TAGS) {
+TEST_CASE("hefesto-cli --shuttle option parsing", SHUTTLE_TAGS) {
   const auto parsed = cli::parse_args(Args{"--shuttle", "tinytapeout-sky130A", "-o", "out", "--top", "tt_um_x",
                                            "--slot=1x2", "--zip", "out.zip", "--draft", "--project=proj"});
   REQUIRE_FALSE(parsed.error.has_value());
@@ -84,7 +84,7 @@ TEST_CASE("--shuttle option parsing", SHUTTLE_TAGS) {
   CHECK_FALSE(cli::parse_args(Args{"-c", "echo"}).options.shuttle.has_value());
 }
 
-TEST_CASE("--shuttle usage errors", SHUTTLE_TAGS) {
+TEST_CASE("hefesto-cli --shuttle usage errors", SHUTTLE_TAGS) {
   CHECK(cli::parse_args(Args{"--shuttle", "x"}).error == std::optional<std::string>{"--shuttle needs -o <folder>"});
   CHECK(cli::parse_args(Args{"--shuttle"}).error.has_value());
   CHECK(cli::parse_args(Args{"--shuttle", "x", "-o", "y", "-c", "echo"}).error.has_value());
@@ -96,7 +96,7 @@ TEST_CASE("--shuttle usage errors", SHUTTLE_TAGS) {
   CHECK(run_cli(Args{"--no-log", "--shuttle", "x"}).status == cli::kExitUsage);
 }
 
-TEST_CASE("--shuttle x -o y exits 2 with CORE-NOTIMPL-011 and writes nothing", SHUTTLE_TAGS) {
+TEST_CASE("hefesto-cli --shuttle x -o y exits 2 with CORE-NOTIMPL-011 and writes nothing", SHUTTLE_TAGS) {
   std::random_device rd;
   const auto folder =
       std::filesystem::temp_directory_path() / ("hefesto-cli-shuttle-" + std::to_string(rd()) + std::to_string(rd()));
