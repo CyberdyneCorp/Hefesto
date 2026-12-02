@@ -523,12 +523,15 @@ def seal_06() -> SealCase:
                mag_output("sealring_corner.mag")]
     reference = ["magic", "-dnull", "-noconsole", "-rcfile", IHP_RC, "input/commands.tcl"]
     return SealCase(6, [R_IHP_CELLS], description, reference,
-                    magic_args(IHP_RC, "input/commands.tcl", "ihp-sg13g2"), outputs,
-                    files={"commands.tcl": tcl(case_id, description, script)},
-                    external=[IHP_EXTERNAL], env=dict(IHP_ENV), requires=[],
-                    notes=["Magic and hefesto-cli both run input/commands.tcl: Hefesto sources the PDK's cell "
-                           "scripts as Magic does (the Tcl fallback of Q-TAPEOUT-36); the native cells must save "
-                           "the same files (design D6)."],
+                    IHP_HEFESTO, outputs,
+                    files={"commands.tcl": tcl(case_id, description, script),
+                           "hefesto.tcl": tcl(case_id, "gated on the sealring command, then the reference script",
+                                              ["set ::recipes [sealring recipes]", "source input/commands.tcl"])},
+                    external=[IHP_EXTERNAL], env=dict(IHP_ENV),
+                    notes=["hefesto-cli runs input/commands.tcl after `sealring recipes`: it sources the PDK's cell "
+                           "scripts as Magic does (the Tcl fallback of Q-TAPEOUT-36), and the native cells must "
+                           "save the same files (design D6). The gate keeps the case out of replay until the "
+                           "sealring command lands with the IHP cells (task 6.1)."],
                     inventory=("I: source `sealring_side.tcl` (default and `sealring_width 50000`, suffix `_long`) "
                                "and `sealring_corner.tcl` in Magic", "`.mag` of each cell", R_IHP_CELLS))
 
