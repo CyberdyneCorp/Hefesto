@@ -32,24 +32,27 @@ Each PDK is pinned to a recorded version hash.
 | PDK-13 | hefesto-pdk-manager | export a pack, then import on an offline host; tamper with one asset | install result; failing asset | Offline PDK packs |
 | PDK-14 | hefesto-pdk-manager | iPadOS simulator: install with low free space; background the app mid-download | refusal message; completed install | iPadOS sandbox storage |
 | PDK-15 | hefesto-pdk-manager | open a layout using a ciel-installed (external) version | consent prompt shown once per version | Script trust for managed PDKs |
-| FILL-01 | tapeout-fill-and-density | S: `generate_fill.py chip.gds` on a 2920 × 3520 µm Caravel-like test chip with `FIXED_BBOX` | `chip_fill_pattern.gds.gz` (structures, XOR per layer), tile names, tile `COMMENT` boxes | sky130 tiled fill generation; sky130 wafflefill style semantics |
-| FILL-02 | tapeout-fill-and-density | S: same as FILL-01 with origin at (100 µm, 100 µm) | output, showing the clamp quirk | sky130 tiled fill generation (Q-TAPEOUT-4) |
-| FILL-03 | tapeout-fill-and-density | S: 100 × 100 µm tile with met1 obstructions leaving 1.5 µm, 2 µm and 4 µm channels; `wafflefill` variant `()` | fill geometry per layer | sky130 wafflefill style semantics |
-| FILL-04 | tapeout-fill-and-density | S: `generate_fill_mag.py` on a `.mag` top with a vendor abstract | fill output; warning text | sky130 tiled fill generation |
-| FILL-05 | tapeout-fill-and-density | G: empty 100 × 100 µm top; `cif ostyle metfill`; `cif paint` each fill layer | painted fill types per layer | gf180mcu metfill style (Q-TAPEOUT-6) |
-| FILL-06 | tapeout-fill-and-density | G: drawn met1/met2 block, then metfill | fill geometry, showing obstructions | gf180mcu metfill style |
-| FILL-07 | tapeout-fill-and-density | I: 1000 × 1000 µm chip with 5% Metal2; native fill; then the IHP KLayout density deck | per-window density; deck result | Native fill for KLayout-only PDKs; Density rule sets |
-| FILL-08 | tapeout-fill-and-density | S: instance marked "no fill over"; `fillblock` paint | fill absent over both regions | Fill blockage and protected regions |
-| FILL-09 | tapeout-fill-and-density | S: regenerate after an edit; undo | fill cell replaced; stale flag; undo restores | Fill output and regeneration |
-| DEN-01 | tapeout-fill-and-density | S: `cif list coverage m1_all box` on known 70 µm boxes (0%, 50%, 100%, empty) | returned float | Window coverage measurement |
-| DEN-02 | tapeout-fill-and-density | S: `check_density.py` on a 700 × 700 µm uniform-density layout | full stdout | sky130 stepped density check |
-| DEN-03 | tapeout-fill-and-density | S: `check_density.py` on a 735 × 700 µm layout | full stdout (xfrac 0.500, A = 95, A_g = 105) | sky130 stepped density check |
-| DEN-04 | tapeout-fill-and-density | S: `check_density.py` on a 500 × 900 µm layout | error output | sky130 stepped density check |
-| DEN-05 | tapeout-fill-and-density | S: tile with sparse content in one corner | per-tile value vs. true-window value | sky130 stepped density check (Q-TAPEOUT-5) |
-| DEN-06 | tapeout-fill-and-density | S: mpw_precheck `met_min_ca_density.lydrc` on a chip with overlapping met2 and met2fill | KLayout result vs. Hefesto merged and unmerged densities | Density rule sets (Q-TAPEOUT-10) |
-| DEN-07 | tapeout-fill-and-density | I: IHP `density.drc` on 1000 × 1000 µm and 1700 × 900 µm chips | `.lyrdb` windows, including backup edge windows | Density rule sets; Density boundary selection |
-| DEN-08 | tapeout-fill-and-density | S/I: top with no boundary layer; IHP with differing prBoundary and EdgeSeal | boundary source reported; warning | Density boundary selection |
-| DEN-09 | tapeout-fill-and-density | S: DEN-03 input; Hefesto JSON report | window order and values | Density report |
+| TAPEOUT-FILL-01 | tapeout-fill-and-density | S: `generate_fill.py chip.gds` on a 2920 × 3520 µm Caravel-like test chip with `FIXED_BBOX` | `chip_fill_pattern.gds.gz` (structures, XOR per layer), tile names, tile `COMMENT` boxes | sky130 tiled fill generation; sky130 wafflefill style semantics |
+| TAPEOUT-FILL-02 | tapeout-fill-and-density | S: same as TAPEOUT-FILL-01 with origin at (100 µm, 100 µm) | output, showing the clamp quirk | sky130 tiled fill generation (Q-TAPEOUT-4) |
+| TAPEOUT-FILL-03 | tapeout-fill-and-density | S: 100 × 100 µm tile with met1 obstructions leaving 1.5 µm, 2 µm and 4 µm channels; `wafflefill` variant `()` | fill geometry per layer | sky130 wafflefill style semantics |
+| TAPEOUT-FILL-04 | tapeout-fill-and-density | S: `generate_fill_mag.py` on a `.mag` top with a vendor abstract | fill output; warning text | sky130 tiled fill generation |
+| TAPEOUT-FILL-05 | tapeout-fill-and-density | G: empty 100 × 100 µm top; `cif ostyle metfill`; `cif paint` each fill layer | painted fill types per layer | gf180mcu metfill style (Q-TAPEOUT-6) |
+| TAPEOUT-FILL-06 | tapeout-fill-and-density | G: drawn met1/met2 block, then metfill | fill geometry, showing obstructions | gf180mcu metfill style |
+| TAPEOUT-FILL-07 | tapeout-fill-and-density | I: 1000 × 1000 µm chip with 5% Metal2; native fill; then the IHP KLayout density deck | per-window density; deck result | Native fill for KLayout-only PDKs; Density rule sets |
+| TAPEOUT-FILL-08 | tapeout-fill-and-density | S: instance marked "no fill over"; `fillblock` paint | fill absent over both regions | Fill blockage and protected regions |
+| TAPEOUT-FILL-09 | tapeout-fill-and-density | S: regenerate after an edit; undo | fill cell replaced; stale flag; undo restores | Fill output and regeneration |
+| TAPEOUT-FILL-10 | tapeout-fill-and-density | G: 2 × 2 mm chip with 10% Metal2 and a COMP block; `gf180mcu-native` fill; then the PDK's KLayout density deck | deck verdict and per-window values | Fill recipe registry; Native fill for KLayout-only PDKs (Q-TAPEOUT-7) |
+| TAPEOUT-FILL-11 | tapeout-fill-and-density | S: TAPEOUT-FILL-01 input with `gds_layers` x99 and x28; Tiny Tapeout precheck layer check on each output | check verdicts; layer list | Fill recipe registry (Q-TAPEOUT-9) |
+| TAPEOUT-FILL-DEN-01 | tapeout-fill-and-density | S: `cif list coverage m1_all box` on known 70 µm boxes (0%, 50%, 100%, empty) | returned float | Window coverage measurement |
+| TAPEOUT-FILL-DEN-02 | tapeout-fill-and-density | S: `check_density.py` on a 700 × 700 µm uniform-density layout | full stdout | sky130 stepped density check |
+| TAPEOUT-FILL-DEN-03 | tapeout-fill-and-density | S: `check_density.py` on a 735 × 700 µm layout | full stdout (xfrac 0.500, A = 95, A_g = 105) | sky130 stepped density check |
+| TAPEOUT-FILL-DEN-04 | tapeout-fill-and-density | S: `check_density.py` on a 500 × 900 µm layout | error output | sky130 stepped density check |
+| TAPEOUT-FILL-DEN-05 | tapeout-fill-and-density | S: tile with sparse content in one corner | per-tile value vs. true-window value | sky130 stepped density check (Q-TAPEOUT-5) |
+| TAPEOUT-FILL-DEN-06 | tapeout-fill-and-density | S: mpw_precheck `met_min_ca_density.lydrc` on a chip with overlapping met2 and met2fill | KLayout result vs. Hefesto merged and unmerged densities | Density rule sets (Q-TAPEOUT-10) |
+| TAPEOUT-FILL-DEN-07 | tapeout-fill-and-density | I: IHP `density.drc` on 1000 × 1000 µm and 1700 × 900 µm chips | `.lyrdb` windows, including backup edge windows | Density rule sets; Density boundary selection |
+| TAPEOUT-FILL-DEN-08 | tapeout-fill-and-density | S/I: top with no boundary layer; IHP with differing prBoundary and EdgeSeal | boundary source reported; warning | Density boundary selection |
+| TAPEOUT-FILL-DEN-09 | tapeout-fill-and-density | S: TAPEOUT-FILL-DEN-03 input; Hefesto JSON report | window order and values | Density report |
+| TAPEOUT-FILL-DEN-10 | tapeout-fill-and-density | G: the PDK's KLayout density deck on generated layouts that step each layer's density across its bounds | rule names, layer expressions, window, step and bounds (`rules.json`) | Density rule sets (Q-TAPEOUT-7) |
 | SEAL-01 | tapeout-seal-ring | S: `sky130_gen_sealring.py 1000 1000 out` | `advSeal_6um_gen.gds` (XOR), `advSeal_6um_gen.mag` text, slot array lines | sky130 seal ring dimensions; sky130 seal ring assembly |
 | SEAL-02 | tapeout-seal-ring | S: `sky130_gen_sealring.py 2932 3532 out -outer` | same as SEAL-01 | sky130 seal ring dimensions |
 | SEAL-03 | tapeout-seal-ring | S: W = 1000.0049 (off-grid) | swidth and dwidth values; quadrant overlap | sky130 seal ring dimensions (Q-TAPEOUT-12) |
