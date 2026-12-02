@@ -16,6 +16,7 @@
 //   extend.cpp     mzExtendRight/Left/Up/Down (one template)
 //   contacts.cpp   mzExtendViaLRContacts/UDContacts, mzWalk*
 //   search.cpp     MZRoute, mzSearch, mzAddPoint, mzBloomInit
+//   enclosure.cpp  the walled-in destination check (no Magic counterpart)
 //   paint_path.cpp MZCleanupPath, MZPaintPath, mzPaintContact
 //
 // Owner: MZ.
@@ -44,6 +45,10 @@ namespace hefesto::route::maze::detail {
 
 /// Magic's TT_SUBCELL column of the spacing tables.
 inline constexpr std::size_t kSubcell = tech::kMaxTileTypes;
+
+/// Approximate bytes of one plane tile (tile record and stitches) for the
+/// search-memory account (Q-LEGACY-48).
+inline constexpr std::size_t kPlaneTileBytes = 64;
 
 /// Extend codes (mzrouter.h EC_*).
 enum ExtendCode : std::uint32_t {
@@ -191,11 +196,13 @@ template <bool Horizontal, bool Positive>
 class DirExtender;
 
 struct EngineTestAccess;  // tests/unit/route/maze
+class EnclosureFlood;     // enclosure.cpp
 
 class Engine {
   template <bool Horizontal, bool Positive>
   friend class DirExtender;
   friend struct EngineTestAccess;
+  friend class EnclosureFlood;
 
  public:
   explicit Engine(const RouteRequest& request);
@@ -299,6 +306,9 @@ class Engine {
   void walk_contact(PathId path, bool lr);
   [[nodiscard]] Cost hint_cost(std::size_t layer, db::Point lo, db::Coord hi, bool horizontal) const;
   [[nodiscard]] static std::uint32_t walk_code(tech::TileType label) noexcept;
+
+  // enclosure.cpp
+  [[nodiscard]] bool destination_enclosed() const;
 
   // search.cpp
   void search();

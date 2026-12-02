@@ -77,6 +77,11 @@ struct EngineTestAccess {
     e.dispatch(id, prev, p.orient, p.layer, p.togo);
   }
   static void set_source(Engine& e, Source s) { e.source_ = s; }
+  static std::size_t plane_bytes(Engine& e) {
+    e.account_planes();
+    return e.plane_bytes_;
+  }
+  static constexpr std::size_t tile_bytes() { return kPlaneTileBytes; }
 };
 
 }  // namespace hefesto::route::maze::detail

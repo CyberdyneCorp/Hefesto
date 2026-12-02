@@ -117,15 +117,30 @@ class StripPlane {
   [[nodiscard]] db::Rect bounding_box() const;
 
   [[nodiscard]] bool vertical() const noexcept { return vertical_; }
-  [[nodiscard]] std::size_t tile_count() const { return plane_.tile_count(); }
+  /// The number of tiles, kept up to date by paint() (constant time, for
+  /// the search-memory account of every lazy blockage generation).
+  [[nodiscard]] std::size_t tile_count() const noexcept { return tiles_; }
+  /// The number of tiles counted over the whole plane (tests); the tiles
+  /// it visits are added to visited_tiles().
+  [[nodiscard]] std::size_t counted_tiles() const {
+    const std::size_t n = plane_.tile_count();
+    visited_ += n;
+    return n;
+  }
+  /// The tiles visited to keep and check the count so far.
+  [[nodiscard]] std::uint64_t visited_tiles() const noexcept { return visited_; }
 
  private:
   [[nodiscard]] db::Rect stored(const db::Rect& r) const noexcept;
   [[nodiscard]] db::Point stored(db::Point p) const noexcept;
   [[nodiscard]] StripTile view(const db::TileView& t) const noexcept;
 
+  [[nodiscard]] std::size_t tiles_near(const db::Rect& stored_area) const;
+
   bool vertical_;
   db::Plane plane_;
+  std::size_t tiles_ = 1;  // a new plane is one space tile
+  mutable std::uint64_t visited_ = 0;
 };
 
 }  // namespace hefesto::route::maze::detail

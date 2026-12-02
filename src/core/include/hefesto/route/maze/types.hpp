@@ -142,8 +142,10 @@ struct EstimateTile {
   std::vector<EstimateTerm> estimates;  // Magic's list order
 };
 
-/// Why the search loop stopped.
-enum class EndReason : std::uint8_t { none, complete, bloom_limit, interrupted, memory_limit, exhausted };
+/// Why the search loop stopped. `enclosed`: the destination is walled in
+/// by blockage and no path can complete (proposed Q-LEGACY-130); the route
+/// fails as an exhausted search does.
+enum class EndReason : std::uint8_t { none, complete, bloom_limit, interrupted, memory_limit, exhausted, enclosed };
 
 /// The counters of Magic's mzMakeStatReport at one moment (the
 /// verbosity-2 lines are built from them).

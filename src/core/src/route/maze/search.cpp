@@ -10,7 +10,9 @@
 // counts. Q-LEGACY-48 (platform (a)): the search memory is checked where a
 // bloom is selected and ends the search as an interrupt. The style's
 // bloomLimit stops the search where and as Magic stops it
-// (mzSearch.c:409-418).
+// (mzSearch.c:409-418). Q-LEGACY-130 (proposed, both modes): a destination
+// walled in by blockage ends the search before the first bloom
+// (enclosure.cpp), where Magic's search never ends.
 // (Magic ref: mzrouter/mzMain.c:724-860 MZRoute, mzrouter/mzSearch.c)
 //
 // Owner: MZ.
@@ -344,7 +346,14 @@ void Engine::search() {
   if (verbose(2)) {
     message("ROUTE-MZ-007", printf_text("Initial Cost Estimate:   %.0f", static_cast<double>(initial_estimate_)));
   }
-  while (!interrupted()) {
+  if (!complete_.top() && destination_enclosed()) {
+    // Q-LEGACY-130: no path can complete. The window is the one the first
+    // selection sets, so the statistics read as an exhausted search's.
+    window_min_ = w_initial_min_;
+    window_max_ = w_initial_max_;
+    result_.stats.end_reason = EndReason::enclosed;
+  }
+  while (result_.stats.end_reason != EndReason::enclosed && !interrupted()) {
     PathId id = kNoPath;
     if (pop_stack(id)) {
       process_popped(id);
