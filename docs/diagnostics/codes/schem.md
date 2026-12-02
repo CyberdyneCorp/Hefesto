@@ -505,7 +505,7 @@ fails when the two disagree.
 | `SCHEM-SIM-004` | error | The testbench of a schematic circuit source could not be netlisted, so no simulation deck was built. |
 | `SCHEM-SIM-005` | error | The simulation job of `schematic simulate -wait` (or `xschem simulate`) did not complete. |
 | `SCHEM-SIM-006` | error | `xschem raw_read` could not load results, an `xschem raw` query names no loaded vector, point or dataset (or nothing is loaded), or operating-point annotation has no `op` point to show. |
-| `SCHEM-SIM-007` | warning | Cross-probing found no partner of a schematic or layout object in the last LVS comparison (`no layout counterpart`, `no schematic counterpart`); also from `schematic lvs -tolayout` / `-toschematic` (M9 R9). |
+| `SCHEM-SIM-007` | warning | Cross-probing found no partner of a schematic or layout object in the last LVS comparison (`no layout counterpart`, `no schematic counterpart`). |
 | `SCHEM-SYM-001` | warning | Pins of a symbol share a `sim_pinnumber`; they keep their file order (Q-SCHEM-5). |
 | `SCHEM-SYM-002` | warning | A displayed-text token is undefined while an identifier prefix of it is defined: a token ends only before a blank, `@` or `%` (Q-SCHEM-26). |
 | `SCHEM-TCL-001` | error | A procedure provided to `tcleval` values (`abs_sym_path`, `write_data`, ...) was called with the wrong arguments or refused. |
