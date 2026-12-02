@@ -137,6 +137,7 @@ class Capture:
         self.manifest = tomllib.loads((case_dir / "shuttle.toml").read_text(encoding="utf-8"))
         self.programs = programs
         self.out = out_root / case_dir.resolve().relative_to(REPO) / "expected"
+        self.log_dir = out_root / "logs" / self.manifest["id"]
         self.work = scratch / self.manifest["id"]
         shutil.copytree(case_dir / "input", self.work)
         self.outputs: dict[str, bytes] = {}
@@ -156,10 +157,15 @@ class Capture:
         return self.programs / tool / relpath
 
     def magic(self, script: str) -> None:
-        """Magic at its pin, as goldenlib/refrunners.py runs it: ``magic -dnull -noconsole -T <tech> <script>``."""
+        """Magic at its pin, as the LEFDEF cases run it: ``magic -dnull -noconsole -norc <script>``; the script
+        loads ``shuttle130.tech`` itself (``tech load ... -noprompt``). The console goes to ``logs/`` beside the
+        expected trees (informative, not compared)."""
         self.tools.add("magic")
-        argv = ["magic", "-dnull", "-noconsole", "-T", "./shuttle130.tech", script]
+        argv = ["magic", "-dnull", "-noconsole", "-norc", script]
         run = subprocess.run(argv, cwd=self.work, capture_output=True, timeout=MAGIC_TIMEOUT_S, check=False)
+        log = self.log_dir / f"{script}.log"
+        log.parent.mkdir(parents=True, exist_ok=True)
+        log.write_bytes(run.stdout + b"\n--- stderr ---\n" + run.stderr)
         if run.returncode != 0:
             raise CaptureError(f"{self.manifest['id']}: {' '.join(argv)} exited {run.returncode}: "
                                f"{run.stderr.decode(errors='replace')[-800:]}")
@@ -220,6 +226,8 @@ def capture_02(cap: Capture) -> None:
                         cap.work / f"tt_block_{tiles}_pg.def")
         cap.magic(f"die_area_{tiles}.tcl")
         cap.collect(f"die_area_{tiles}.txt", f"magic/die_area_{tiles}.txt")
+        if not cap.outputs[f"magic/die_area_{tiles}.txt"].startswith(b"tech shuttle130\n"):
+            raise CaptureError(f"{cap.manifest['id']}: Magic did not load shuttle130.tech (see logs/)")
     data = runpy.run_path(str(cap.program_file(TT, "precheck/tech_data.py")))
     tech = "sky130A"
     cap.put_json("program/tech_data.json", {
@@ -266,6 +274,8 @@ def capture_05(cap: Capture) -> None:
 
 def capture_06(cap: Capture) -> None:
     cap.magic("write_views.tcl")
+    if b"tech shuttle130" not in (cap.log_dir / "write_views.tcl.log").read_bytes():
+        raise CaptureError(f"{cap.manifest['id']}: Magic did not load shuttle130.tech (see logs/)")
     for ext in ("gds", "lef"):
         cap.collect(f"tt_um_hefesto_inv.{ext}", f"magic/tt_um_hefesto_inv.{ext}")
 

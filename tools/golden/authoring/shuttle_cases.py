@@ -158,9 +158,12 @@ def case_01() -> ShuttleCase:
 
 DIE_AREA_TCL = """\
 # TAPEOUT-SHUTTLE-02: the die area Magic reads from a Tiny Tapeout template DEF (DIEAREA -> FIXED_BBOX).
+tech load shuttle130.tech -noprompt
+puts "tech [tech name]"
 def read {stem}
 load tt_um_template
 set out [open die_area_{tiles}.txt w]
+puts $out "tech [tech name]"
 puts $out "def {stem}.def"
 puts $out "fixed_bbox [property FIXED_BBOX]"
 puts $out "cif_scale_output [cif scale output]"
@@ -331,7 +334,10 @@ def digital_tile() -> dict[str, bytes]:
 
 WRITE_VIEWS_TCL = """\
 # TAPEOUT-SHUTTLE-06: Magic's GDS and LEF of the assembled top (the package views Hefesto writes in R2).
+tech load shuttle130.tech -noprompt
+puts "tech [tech name]"
 load tt_um_hefesto_inv
+puts "bbox [box values]"
 gds datestamp 0
 gds write tt_um_hefesto_inv
 lef write tt_um_hefesto_inv
