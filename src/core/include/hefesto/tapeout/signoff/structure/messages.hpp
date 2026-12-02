@@ -25,9 +25,9 @@ inline constexpr std::string_view kNoTopCell = "No top-level structure found";
 [[nodiscard]] std::string several_top_cells(std::span<const std::string> names);
 [[nodiscard]] std::string undefined_structure(std::string_view name);  // TAPEOUT-SIGNOFF-107
 
-// top-name (TAPEOUT-SIGNOFF-111, -112)
+// top-name (TAPEOUT-SIGNOFF-111 against the literal or pattern, -112
+// against the file stem; the same text, as the Tiny Tapeout rule is the stem)
 [[nodiscard]] std::string wrong_top_name(std::string_view expected, std::string_view got);
-[[nodiscard]] std::string top_not_file_stem(std::string_view top, std::string_view stem);
 
 // units-origin (TAPEOUT-SIGNOFF-113, -114)
 [[nodiscard]] std::string wrong_units(double user, double db);
@@ -61,7 +61,7 @@ inline constexpr std::string_view kFillFreshnessUnknown =
 [[nodiscard]] std::string fill_found(std::string_view cell);
 [[nodiscard]] std::string no_seal_ring(std::string_view top);
 [[nodiscard]] std::string seal_ring_cell(std::string_view cell);
-[[nodiscard]] std::string seal_ring_marker(std::string_view cell);
+[[nodiscard]] std::string seal_ring_marker(std::string_view cell, std::string_view layer);
 
 /// "<layer>/<type>".
 [[nodiscard]] std::string layer_text(std::uint64_t layer, std::uint64_t type);

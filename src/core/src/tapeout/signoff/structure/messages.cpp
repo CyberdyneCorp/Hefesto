@@ -53,10 +53,6 @@ std::string wrong_top_name(std::string_view expected, std::string_view got) {
   return "expected " + std::string(expected) + ", got " + std::string(got);
 }
 
-std::string top_not_file_stem(std::string_view top, std::string_view stem) {
-  return "Top cell " + std::string(top) + " does not match the file name " + std::string(stem);
-}
-
 std::string wrong_units(double user, double db) {
   return "Database unit is " + number(user) + " user units (" + number(db) +
          " m), expected 0.001 user units (1e-09 m)";
@@ -123,8 +119,8 @@ std::string seal_ring_cell(std::string_view cell) {
   return "Seal ring found: an instance of " + std::string(cell);
 }
 
-std::string seal_ring_marker(std::string_view cell) {
-  return "Seal ring found: GUARD_RING_MK 167/5 shapes in " + std::string(cell);
+std::string seal_ring_marker(std::string_view cell, std::string_view layer) {
+  return "Seal ring found: shapes on marker layer " + std::string(layer) + " in " + std::string(cell);
 }
 
 }  // namespace hefesto::tapeout::signoff::structure::messages

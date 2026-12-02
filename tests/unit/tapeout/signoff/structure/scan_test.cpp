@@ -138,12 +138,13 @@ TEST_CASE("a large OASIS shape grid is reported by its extreme and first-step in
   e.repetition = grid;
   OasisBuilder b(1000.0, false);
   b.cell("top").element(e);
+  const Bytes bytes = b.finish();
   RecordingSink sink;
-  auto source = source_of(b.finish());
+  auto source = source_of(bytes);
   check(st::scan_input(*source, st::ScanLimits{}, sink));
   // (0,0), (1,0), (999,0), (0,1), (0,999), (999,999): six instances, not a million
   CHECK(std::count(sink.events.begin(), sink.events.end(), "boundary 1/0 4") == 6);
-  const st::StructureTable table = must_table(b.finish());
+  const st::StructureTable table = must_table(bytes);
   REQUIRE(table.structures.front().local_box);
   CHECK(*table.structures.front().local_box == st::Box{0, 0, 9995, 9995});
 }
