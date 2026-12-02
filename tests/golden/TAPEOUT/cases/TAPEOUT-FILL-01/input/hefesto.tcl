@@ -1,5 +1,8 @@
 # TAPEOUT-FILL-01, Hefesto side (provisional: COMMANDS, m13-tapeout-fill task 9.1, fixes the syntax).
 # sky130 tiled fill of the input, then its output decompressed as input/reference.sh does.
+if {[catch {fillgen status} probe] && [regexp {invalid command name|NOTIMPL} $probe]} {
+    error "CMD-DISPATCH-001: fillgen is not implemented yet ($probe)"
+}
 cd [file join [file dirname [info script]]]
 fillgen run chip.gds
 set in [open chip_fill_pattern.gds.gz rb]

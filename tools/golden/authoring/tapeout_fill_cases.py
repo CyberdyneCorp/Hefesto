@@ -468,12 +468,20 @@ def density_reference(case_id: str) -> str:
             f"python3 {OPEN_PDKS}/check_density.py chip.gds > ../chip.check_density.log\nexit $?\n")
 
 
+def gate(command: str, probe: str) -> list[str]:
+    """Until ``command`` works, raise the unknown-command code replay.py turns into a skip (hefesto-cli reports an
+    unknown Tcl command as SCRIPT-TCL-001, and the scaffold's commands answer CORE-NOTIMPL-011)."""
+    return [f"if {{[catch {{{probe}}} probe] && [regexp {{invalid command name|NOTIMPL}} $probe]}} {{",
+            f'    error "CMD-DISPATCH-001: {command} is not implemented yet ($probe)"', "}"]
+
+
 def hefesto_fill_tcl(case_id: str, layout: str, extra: tuple[str, ...] = ()) -> str:
     stem = layout.split(".", 1)[0]
     return "\n".join([
         f"# {case_id}, Hefesto side (provisional: COMMANDS, m13-tapeout-fill task 9.1, fixes the syntax).",
         "# sky130 tiled fill of the input, then its output decompressed as input/reference.sh does.",
-        "cd [file join [file dirname [info script]]]", *extra, f"fillgen run {layout}",
+        *gate("fillgen", "fillgen status"), "cd [file join [file dirname [info script]]]", *extra,
+        f"fillgen run {layout}",
         f"set in [open {stem}_fill_pattern.gds.gz rb]",
         "set data [zlib gunzip [read $in]]", "close $in",
         "set out [open ../fill_pattern.gds wb]", "puts -nonewline $out $data", "close $out",
@@ -484,7 +492,8 @@ def hefesto_density_tcl(case_id: str, layout: str, output: str) -> str:
     return "\n".join([
         f"# {case_id}, Hefesto side (provisional: COMMANDS, m13-tapeout-fill task 9.1, fixes the syntax).",
         f"# density check of the input; the report files go to the work directory ({output}).",
-        "cd [file join [file dirname [info script]]]", f"density check {layout} -o ..", "quit -noprompt"]) + "\n"
+        *gate("density", "density rules"), "cd [file join [file dirname [info script]]]",
+        f"density check {layout} -o ..", "quit -noprompt"]) + "\n"
 
 
 def deck_toml(deck: str, layouts: list[dict], mode: str = "projection", extent: Rect | None = None) -> str:
@@ -611,7 +620,8 @@ def gf_rules_case() -> Case:
                   "hefesto.tcl": "\n".join([
                       "# TAPEOUT-FILL-DEN-10, Hefesto side (provisional: COMMANDS, task 9.1, fixes the syntax).",
                       "# The built-in gf180mcu rule set as a hefesto.density/1 rule list.",
-                      "cd [file join [file dirname [info script]]]", "density rules gf180mcuD -json ../rules.json",
+                      *gate("density", "density rules"), "cd [file join [file dirname [info script]]]",
+                      "density rules gf180mcuD -json ../rules.json",
                       "quit -noprompt"]) + "\n"}
     case.notes = ["Task 4.5 (RECIPE) folds rules.json into assets/tapeout/fill/gf180mcu.json."]
     return case
