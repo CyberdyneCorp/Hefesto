@@ -162,9 +162,14 @@ class Capture:
         expected trees (informative, not compared)."""
         self.tools.add("magic")
         argv = ["magic", "-dnull", "-noconsole", "-norc", script]
-        run = subprocess.run(argv, cwd=self.work, capture_output=True, timeout=MAGIC_TIMEOUT_S, check=False)
         log = self.log_dir / f"{script}.log"
         log.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            run = subprocess.run(argv, cwd=self.work, stdin=subprocess.DEVNULL, capture_output=True,
+                                 timeout=MAGIC_TIMEOUT_S, check=False)
+        except subprocess.TimeoutExpired as exc:
+            log.write_bytes((exc.stdout or b"") + b"\n--- stderr ---\n" + (exc.stderr or b""))
+            raise CaptureError(f"{self.manifest['id']}: {script} timed out (see logs/)") from exc
         log.write_bytes(run.stdout + b"\n--- stderr ---\n" + run.stderr)
         if run.returncode != 0:
             raise CaptureError(f"{self.manifest['id']}: {' '.join(argv)} exited {run.returncode}: "
