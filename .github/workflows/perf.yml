@@ -2075,6 +2075,8 @@ jobs:
               --top 30 > "functions-hefesto-$w.txt"
           done
           docker run --rm -v "$PWD:/out" -v "$PWD/../bench/drc:/bench:ro" -w /out hefesto-golden:ci bash -c '
+              { apt-get -o Acquire::Check-Valid-Until=false update && apt-get install -y --no-install-recommends valgrind; } \
+                > /dev/null 2>&1
               for w in postscript pnm; do
                 python3 /bench/callgrind_pass_diff.py "callgrind.magic.$w.base" "callgrind.magic.$w.op" \
                   --top 30 > "functions-magic-$w.txt"
@@ -2259,6 +2261,21 @@ jobs:
           echo "Done Routing. lines per op run:"
           grep -c "Done Routing" route-bench/*.op.log || true
           exit "$status"
+
+      - name: Instructions by function, mazeroute (information)
+        if: steps.select.outputs.run == 'true'
+        shell: bash
+        continue-on-error: true
+        run: |
+          cd route-bench
+          python3 ../bench/drc/callgrind_pass_diff.py callgrind.hefesto.mazeroute.base callgrind.hefesto.mazeroute.op \
+            --top 30 > functions-hefesto-mazeroute.txt
+          docker run --rm -v "$PWD:/out" -v "$PWD/../bench/drc:/bench:ro" -w /out hefesto-golden:ci bash -c '
+              { apt-get -o Acquire::Check-Valid-Until=false update && apt-get install -y --no-install-recommends valgrind; } \
+                > /dev/null 2>&1
+              python3 /bench/callgrind_pass_diff.py callgrind.magic.mazeroute.base callgrind.magic.mazeroute.op \
+                --top 30 > functions-magic-mazeroute.txt
+              chmod a+rw functions-magic-*.txt'
 
       - name: Instruction gate (Magic's count, then the baseline + 2 %)
         if: steps.select.outputs.run == 'true'
