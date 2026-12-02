@@ -397,7 +397,8 @@ TEST_CASE("Import xschem raw file", INTERCHANGE) {
     hefesto::platform::LocalFileSystem files;
     const auto loaded = schem::read_raw_results(files, b.s.folder().path() / "w/tb.raw", "");
     REQUIRE(loaded.ok());
-    const schem::GraphModel graph = schem::graph_model("flags=graph node=\"v(in) v(out)\" sim_type=op", &loaded.value());
+    const schem::GraphModel graph =
+        schem::graph_model("flags=graph node=\"v(in) v(out)\" sim_type=op", &loaded.value());
     REQUIRE(graph.traces.size() == 2);
     CHECK(graph.traces[1].y == std::vector<double>{0.4});
   }

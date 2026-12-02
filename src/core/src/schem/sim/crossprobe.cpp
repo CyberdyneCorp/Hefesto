@@ -106,7 +106,8 @@ diag::Diagnostic no_counterpart(std::string_view side) {
 
 // The netlist name and cell of a selected schematic object, as circuit
 // `sides.schematic_circuit` names it.
-std::optional<LvsPartner> schematic_name(const LvsSides& sides, const SchematicObject& object, lvs::ObjectRef::Kind& kind) {
+std::optional<LvsPartner> schematic_name(const LvsSides& sides, const SchematicObject& object,
+                                         lvs::ObjectRef::Kind& kind) {
   if (object.object.kind == ObjectKind::instance) {
     if (const netlist::DeviceEntry* device = schematic_device(*sides.schematic, object)) {
       kind = lvs::ObjectRef::Kind::device;
@@ -132,6 +133,21 @@ std::vector<netlist::LayoutPoint> layout_places(const LvsSides& sides, lvs::Obje
   const netlist::NetEntry* net = sides.layout->find_net(partner.name, section);
   if (net != nullptr && net->layout() != nullptr) places.push_back(*net->layout());
   return places;
+}
+
+// The partner of pin `name` of `cell` (circuit `circuit`) in one pair: its
+// pins are aligned (circuit 2's in circuit 1's order); an unmatched pin
+// (`(no matching pin)` or empty) has none.
+std::optional<LvsPartner> pin_partner(const lvs::PairReport& report, int circuit, std::string_view cell,
+                                      std::string_view name) {
+  if (!report.pins || (circuit == 1 ? report.cell1 : report.cell2) != cell) return std::nullopt;
+  const auto& from = circuit == 1 ? report.pins->first : report.pins->second;
+  const auto& to = circuit == 1 ? report.pins->second : report.pins->first;
+  const auto it = std::ranges::find(from, name);
+  if (it == from.end()) return std::nullopt;
+  const auto i = static_cast<std::size_t>(it - from.begin());
+  if (i >= to.size() || to[i].empty() || to[i].front() == '(') return std::nullopt;
+  return LvsPartner{circuit == 1 ? report.cell2 : report.cell1, to[i]};
 }
 
 }  // namespace
@@ -185,13 +201,7 @@ LvsPartnerLookup pin_partners(const lvs::LvsResult& result) {
                    std::string_view name) -> std::optional<LvsPartner> {
     if (kind != lvs::ObjectRef::Kind::net && kind != lvs::ObjectRef::Kind::pin) return std::nullopt;
     for (const lvs::PairReport& report : *reports) {
-      if (!report.pins || (circuit == 1 ? report.cell1 : report.cell2) != cell) continue;
-      const auto& from = circuit == 1 ? report.pins->first : report.pins->second;
-      const auto& to = circuit == 1 ? report.pins->second : report.pins->first;
-      for (std::size_t i = 0; i < from.size() && i < to.size(); ++i) {
-        if (from[i] != name || to[i].empty() || to[i].front() == '(') continue;
-        return LvsPartner{circuit == 1 ? report.cell2 : report.cell1, to[i]};
-      }
+      if (auto found = pin_partner(report, circuit, cell, name)) return found;
     }
     return std::nullopt;
   };
