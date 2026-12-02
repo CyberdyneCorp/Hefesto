@@ -81,7 +81,7 @@ TEST_CASE("off-grid sizes snap to the nearest larger on-grid size", "[cap:tapeou
   CHECK(exact.value().width.to_string() == "1000.0049");
 }
 
-TEST_CASE("-exact warns when the sky130 quadrants misalign", "[cap:tapeout-seal-ring][req:Seal ring input validation]") {
+TEST_CASE("Option -exact warns when the sky130 quadrants misalign", "[cap:tapeout-seal-ring][req:Seal ring input validation]") {
   // W = 1000.0075: fwidth = 1012.0075; swidth = round(101200.75) = 101201,
   // dwidth = trunc(202401.5) = 202401 != 2 * 101201 = 202402.
   const auto r = request("1000.0075", "1000", false, true);

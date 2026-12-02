@@ -123,7 +123,7 @@ TEST_CASE("Die too large (console, both modes)", "[cap:tapeout-seal-ring][req:Se
   }
 }
 
-TEST_CASE("-exact keeps an off-grid size and warns (both modes)", "[cap:tapeout-seal-ring][req:Seal ring input validation]") {
+TEST_CASE("Option -exact keeps an off-grid size and warns (both modes)", "[cap:tapeout-seal-ring][req:Seal ring input validation]") {
   for (const bool compat : {true, false}) {
     INFO("magic-compat " << compat);
     test::Console c;
