@@ -801,3 +801,63 @@ Sources:
   - (b) One window over the whole chip (global target only).
 - Recommendation: (a). Local uniformity is what fill is for; 100 µm keeps window counts small on any gf180mcu die.
 - Implemented: (a) (`assets/tapeout/fill/gf180mcu.json`).
+
+### Q-TAPEOUT-74: Zero-tile extent in the sky130 stepped check
+- Kind: magic-difference
+- Status: proposed. Raised by `m13-tapeout-fill` round 1 (COVERAGE).
+- Question: With a zero-width or zero-height `FIXED_BBOX`, `xtiles` or `ytiles` is 0 and `check_density.py` (open_pdks c6df28c1) prints `Failed to read XTILES or YTILES from output.` and exits 1. What does Hefesto report?
+- Options:
+  - (a) Replicate that text when magic-compat is ON; too-small failure when OFF.
+  - (b) Report the too-small failure `TAPEOUT-DENSITY-001` in both modes.
+- Recommendation: (b). The message is an artifact of the script parsing Magic's console output, not density behaviour, and a bounding box can never be 0 × 0.
+- Implemented: (b) (`src/core/src/tapeout/fill/density/stepped.cpp`).
+
+### Q-TAPEOUT-75: True-window value of a fractional last tile
+- Kind: ambiguity
+- Status: proposed. Raised by `m13-tapeout-fill` round 1 (COVERAGE).
+- Question: Q-TAPEOUT-5 reports a true-window value next to the reference value, with "the 70 µm tile box as denominator". For the fractional last row or column the tile box extends past the layout extent. Which area is the denominator?
+- Options:
+  - (a) The full 70 µm tile boxes, even past the extent.
+  - (b) The window clipped to the extent: covered area over the window area inside the layout.
+- Recommendation: (b). It matches the reference's `xfrac`/`yfrac` weighting and equals the true density of a layout made of whole tiles.
+- Implemented: (b) (`src/core/src/tapeout/fill/density/stepped_run.cpp`).
+
+### Q-TAPEOUT-76: The sky130 KLayout precheck measures merged area
+- Kind: magic-difference
+- Status: proposed. Raised by `m13-tapeout-fill` round 1 (GOLDEN); amends the premise of Q-TAPEOUT-10.
+- Question: "Global density" says the sky130 KLayout precheck sums unmerged polygon areas. TAPEOUT-FILL-DEN-06 (mpw_precheck 0941bdc1 `met_min_ca_density.lydrc`, KLayout 0.30.0) measured the merged met2 ∪ met2fill area: 0.55, not the unmerged 0.65.
+- Options:
+  - (a) The spec sentence becomes "the precheck measures merged area"; the unmerged sum stays an informational value, and `TAPEOUT-DENSITY-006` can no longer change a verdict against the deck.
+  - (b) Keep the spec text and the unmerged verdict check as written.
+- Recommendation: (a). The captured deck output is the evidence.
+- Implemented: nothing yet; the global rules land in RULES (6.3, round 2). The spec sentence is unchanged until this row is decided.
+
+### Q-TAPEOUT-77: gf180mcu density deck has global rules only
+- Kind: ambiguity
+- Status: proposed. Raised by `m13-tapeout-fill` round 1 (GOLDEN); follows Q-TAPEOUT-7.
+- Question: Q-TAPEOUT-7 and task 4.5 expect window rules from the gf180mcu PDK density deck. TAPEOUT-FILL-DEN-10 (gf180mcu_fd_pv 6290c634, the deck open_pdks 5740c4a8 installs) has none: DCF.1b COMP ≥ 25 %, DCF.1d ≤ 70 %, PL.8 Poly2 ≥ 14 %, M1.4..M5.4 and MT.3 ≥ 30 %, plus the region rule DCF.1a.
+- Options:
+  - (a) The built-in gf180mcu rule set takes these global rules with traces; `gf180mcu-native` fills to at least the global minimums (30 % metal, 25 % COMP, 14 % Poly2) inside its window loop and keeps the per-window target as a recipe value. Task 4.5 folds global rules, not window rules.
+  - (b) Keep looking for window rules in another deck; leave gf180mcu-native provisional.
+- Recommendation: (a).
+- Implemented: nothing yet (task 4.5, round 2).
+
+### Q-TAPEOUT-78: What the TAPEOUT-FILL golden cases compare
+- Kind: ambiguity
+- Status: proposed. Raised by `m13-tapeout-fill` round 1 (GOLDEN).
+- Question: (1) "Report files" asks for a byte-equal `<top>.check_density.log`, but `check_density.py` interleaves Magic's stdout and stderr in timing order and prints Magic's banner, build date, host `rlim_cur` and the PDK rc's start-up messages. (2) Design D16 lists `stream_hierarchy` plus `stream_geometry` for TAPEOUT-FILL-01/-02.
+- Options:
+  - (a) (1) Equality is defined by the `density-text` comparator: time stamps, build date and `rlim_cur` masked, the run's message lines compared as a multiset, data lines and the report part in order; Hefesto writes the data lines and report part exactly and the Magic-console lines it can reproduce. (2) Commit `stream_hierarchy` only, which already compares each tile's geometry per layer, halving the committed size.
+  - (b) (1) Byte equality of the whole log. (2) Commit both outputs as D16 says.
+- Recommendation: (a). Byte equality of a timing-ordered log is not reproducible even between two Magic runs.
+- Implemented: (a) (`tools/golden/compare/density_text.py`, `tests/golden/TAPEOUT/TAPEOUT-FILL-01`, `-02`).
+
+### Q-TAPEOUT-79: Choosing sky130 fill GDS layers from the panel and scripts
+- Kind: ambiguity
+- Status: proposed. Raised by `m13-tapeout-fill` round 1 (DESIGN); follows Q-TAPEOUT-9.
+- Question: Q-TAPEOUT-9 adds the `gds_layers="x28"` remap set by shuttle profiles, but "Fill and density commands" gives `fillgen run` only `-recipe`, `-keep` and `-o`, so the panel's x/99 / x/28 choice has no console line.
+- Options:
+  - (a) Add `fillgen run -gds_layers x99|x28` and the matching hefesto-cli flag; the default comes from the recipe or shuttle profile.
+  - (b) x/28 only through a project recipe file or a shuttle profile; the panel segment is read-only.
+- Recommendation: (a).
+- Implemented: nothing yet (COMMANDS 9.1, round 3); the board keeps the segment disabled unless the recipe or a profile sets it.
