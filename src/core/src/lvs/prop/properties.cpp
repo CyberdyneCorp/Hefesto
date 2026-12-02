@@ -170,7 +170,7 @@ class Checker {
 
   [[nodiscard]] bool swapped(const Key& key) const {
     const auto pin = key.pin.empty() ? std::nullopt : port_position(*first_.klass, key.pin);
-    if (!pin || !key.swap_partner) {
+    if (!settings_.swap_associated || !pin || !key.swap_partner) {
       return false;
     }
     const auto other = port_position(*first_.klass, keys_.list[*key.swap_partner].pin);

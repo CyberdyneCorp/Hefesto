@@ -1137,10 +1137,6 @@ PARTITION = ("the pin table of a pair that is not equivalent pairs the nets of i
 COMP_DEFERRED: dict[str, tuple[tuple[str, ...], str]] = {
     "NG-HIER-04": (("comp.out",), TWO_RUNS),
     "NG-HIER-06": (("comp.out",), TWO_RUNS),
-    "NG-HIER-07": (("comp.out",), "netgen's zero-valued removal leaves circuit 1's buf with no devices (its "
-                   "console: 'Circuit buf contains 0 device instances', then 'Circuit buf contains no devices.'), "
-                   "so no summary is logged, the pins pair by name and Y2/Y1 are shorted; lvs/reduce removes only "
-                   "the zero-valued R2 (LVSCORE; proposed netgen-compat row)"),
     "NG-HIER-08": (("comp.out",), "a series merge after a parallel merge: netgen sums the three resistors "
                    "(4000), Hefesto reconciles 2k||1k in series with 1k (record order of the merge, spec text "
                    "asked of the LVS spec team)"),
@@ -1184,6 +1180,10 @@ COMP_DECIDED: dict[str, tuple[tuple[str, ...], tuple[str, ...], str]] = {
     "NG-NAME-03": (("Q-LVS-3",), ("comp.out",),
                    "bytes >= 0x80 are not case-folded (Q-LVS-3 fix, both modes; decision table R6-2): netgen's "
                    "out-of-range fold matched the lower- and upper-case UTF-8 spellings of net1 with an e-acute"),
+    "NG-HIER-07": (("Q-LVS-28",), ("comp.out",),
+                   "netgen's zero-valued removal leaves circuit 1's buf with no devices ('Circuit buf contains no "
+                   "devices.'), so no summary is logged and the pins pair by name; Hefesto removes only the "
+                   "zero-valued R2 in both modes (decision table R6-25 (B), approved 2026-12-01)"),
     "NG-SET-13": (("Q-LVS-16",), ("stdout.txt", "comp.out"),
                   "format 0 is rejected (Q-LVS-16 Resolution: widths at or below zero are not applied, both "
                   "modes); netgen applies 0 0 (R3-10 e, approved 2026-11-28)"),

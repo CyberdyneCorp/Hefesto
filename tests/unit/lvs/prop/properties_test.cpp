@@ -289,6 +289,83 @@ TEST_CASE("Source/drain area swap", "[cap:lvs-property-matching][req:Pin-associa
   CHECK(check.run(layout, schematic, {10, 11, 12, 13}, {10, 11, 12, 13}).outcome == lvs::PropertyOutcome::mismatch);
 }
 
+namespace {
+
+/// NG-PROP-06's inputs (Hefesto-authored): `AS`/`AD` associated to source and
+/// drain, `permute default`, circuit 2's device flipped with the values
+/// exchanged; the pair compared with `netgen_compat` set to `compat`.
+lvs::PairResult flipped_device(bool compat, std::string_view second_values = "AS=2p AD=1p") {
+  lvs::NetlistDb db;
+  const auto one = lvs::read_netlist(
+      db, lvs::Source{"a.spice", std::string{".subckt top d g s b\nM1 d g s b nmos W=1u L=0.15u AS=1p AD=2p\n.ends\n"}},
+      lvs::Format::spice, {});
+  const auto two = lvs::read_netlist(
+      db, lvs::Source{"b.spice", ".subckt top d g s b\nM1 s g d b nmos W=1u L=0.15u " + std::string{second_values} +
+                                     "\n.ends\n"},
+      lvs::Format::spice, {});
+  REQUIRE(one.ok());
+  REQUIRE(two.ok());
+  for (lvs::FileNumber file : {0, 1}) {
+    const auto id = db.find_cell("nmos", file);
+    REQUIRE(id.has_value());
+    auto& klass = db.cells.at(*id);
+    klass.permutes.push_back(lvs::PinPair{"drain", "source"});
+    auto as = def("AS", lvs::PropertyType::real, 0.01);
+    as.pin = "source";
+    auto ad = def("AD", lvs::PropertyType::real, 0.01);
+    ad.pin = "drain";
+    klass.properties.push_back(as);
+    klass.properties.push_back(ad);
+  }
+  lvs::CompareOptions options;
+  options.netgen_compat = compat;
+  lvs::Comparison comparison{db, one.value(), db, two.value(), options};
+  return comparison.resolve();
+}
+
+bool logged_line(const lvs::PairResult& result, std::string_view text) {
+  for (const auto& line : result.log) {
+    if (line.text == text) {
+      return true;
+    }
+  }
+  return false;
+}
+
+}  // namespace
+
+TEST_CASE("R6-4: a flipped device's associated properties fail without detail lines with netgen-compat ON",
+          "[cap:lvs-property-matching][req:Pin-associated properties]") {
+  // R6-4 (A), approved 2026-12-01 (NG-PROP-06): the check made during
+  // verification does not exchange AS and AD, the report check does.
+  const auto result = flipped_device(true);
+  CHECK(result.status == lvs::PairStatus::match_property_errors);
+  CHECK(result.property_state == lvs::PropertyState::errors);
+  CHECK(logged_line(result, "Netlists match uniquely with property errors."));
+  CHECK(result.property_errors.empty());
+  for (const auto& line : result.log) {
+    CHECK_FALSE(line.text.ends_with(" vs. M1:"));
+  }
+}
+
+TEST_CASE("R6-4: a flipped device's associated properties follow the exchange with netgen-compat OFF",
+          "[cap:lvs-property-matching][req:Pin-associated properties]") {
+  const auto result = flipped_device(false);
+  CHECK(result.status == lvs::PairStatus::match);
+  CHECK(result.property_state == lvs::PropertyState::none);
+  CHECK(logged_line(result, "Netlists match uniquely."));
+}
+
+TEST_CASE("R6-4: a real difference after the exchange is printed in both modes",
+          "[cap:lvs-property-matching][req:Pin-associated properties]") {
+  for (const bool compat : {true, false}) {
+    const auto result = flipped_device(compat, "AS=2p AD=3p");
+    CHECK(result.status == lvs::PairStatus::match_property_errors);
+    REQUIRE(result.property_errors.size() == 1);
+    CHECK(result.property_errors[0].property == "AS");
+  }
+}
+
 // --------------------------------------------------- reconciliation
 
 TEST_CASE("Fingers versus wide device", "[cap:lvs-property-matching][req:Series/parallel network reconciliation]") {

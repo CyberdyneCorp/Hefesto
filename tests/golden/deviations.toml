@@ -1029,9 +1029,11 @@ outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
 reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8); comp.out: comp.out is the second lvs run's: after netgen's failed reset the second run reads the netlists again into files 2 and 3 of the same session, which the lvs command does not do (lvs/cmd session)"
 
 [NG-HIER-07]
+decisions = ["Q-LVS-28"]
 deferred = "M9"
+deferred_outputs = { "stdout.txt" = "M9", "stderr.txt" = "M9", "exitcode.txt" = "M9" }
 outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8); comp.out: netgen's zero-valued removal leaves circuit 1's buf with no devices (its console: 'Circuit buf contains 0 device instances', then 'Circuit buf contains no devices.'), so no summary is logged, the pins pair by name and Y2/Y1 are shorted; lvs/reduce removes only the zero-valued R2 (LVSCORE; proposed netgen-compat row)"
+reason = "comp.out: netgen's zero-valued removal leaves circuit 1's buf with no devices ('Circuit buf contains no devices.'), so no summary is logged and the pins pair by name; Hefesto removes only the zero-valued R2 in both modes (decision table R6-25 (B), approved 2026-12-01); captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
 
 [NG-HIER-08]
 deferred = "M9"

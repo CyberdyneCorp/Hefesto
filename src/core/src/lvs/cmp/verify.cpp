@@ -43,7 +43,26 @@ PairCheck check_pair(const Comparison::State& state, std::uint32_t a, std::uint3
   const Instance& ib = state.instance_of(b);
   const DeviceSide first{ia.name, &state.class_of_device(a), &ia, keys_a};
   const DeviceSide second{ib.name, &state.class_of_device(b), &ib, keys_b};
-  return check_device_pair(first, second, property_settings(state));
+  PropertySettings settings = property_settings(state);
+  if (!state.options.netgen_compat) {
+    return check_device_pair(first, second, settings);
+  }
+  // R6-4 (A), approved 2026-12-01 (NG-PROP-06): with netgen-compat ON the
+  // check made during verification compares pin-associated properties
+  // without exchanging them on a flipped device, while the report check
+  // ("When properties are checked", "Report check") applies the exchange
+  // and prints only what it finds. A pair that fails only without the
+  // exchange keeps the property-error result and prints no line. OFF
+  // compares with the exchange in both checks.
+  settings.swap_associated = false;
+  PairCheck verification = check_device_pair(first, second, settings);
+  if (verification.outcome != PropertyOutcome::mismatch) {
+    return verification;
+  }
+  settings.swap_associated = true;
+  PairCheck report = check_device_pair(first, second, settings);
+  report.outcome = verification.outcome;
+  return report;
 }
 
 /// Folds one pair's remembered check into the comparison's property state.

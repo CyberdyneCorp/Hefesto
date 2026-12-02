@@ -49,6 +49,10 @@ struct PropertySettings {
   bool netgen_compat = true;      // design D5 (Q-LVS-7)
   bool strict_topology = false;   // `property topology strict`
   bool case_insensitive = true;   // the session's name matching (string values, keys)
+  /// Whether a pin-associated key is compared with its partner when the
+  /// device's permutable pins are exchanged ("Pin-associated properties").
+  /// R6-4 (A): the verification-time check of netgen-compat ON clears it.
+  bool swap_associated = true;
 };
 
 /// A net key per pin that is equal for two pins exactly when their nets
