@@ -10,12 +10,18 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
+#include <algorithm>
+#include <filesystem>
+#include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "hefesto/platform/file_system.hpp"
 #include "hefesto/sim/deck/deck.hpp"
 #include "hefesto/sim/deck/spice_text.hpp"
+#include "hefesto/sim/runset/corners.hpp"
+#include "reference_data.hpp"
 
 namespace diag = hefesto::diag;
 namespace platform = hefesto::platform;
@@ -462,4 +468,269 @@ TEST_CASE("SPICE numbers take scale suffixes", "[cap:simulation-netlist-preparat
   CHECK_THAT(sim::parse_spice_number("-1e-9s").value(), WithinRel(-1e-9));
   CHECK_FALSE(sim::parse_spice_number("abc").has_value());
   CHECK(sim::format_g12(1e-11) == "1e-11");
+}
+
+// --- M9 R7 (SIMCORE): .control analyses, model library resolution, descriptors ---
+
+// Regression (M9 R5 integration open item): a deck whose analyses are only
+// inside a `.control` section it keeps was refused with "Deck has no
+// analysis"; ngspice runs those commands after the deck loads.
+TEST_CASE("An analysis inside a kept .control section is the deck's analysis",
+          "[cap:simulation-netlist-preparation][req:Raw decks]") {
+  Fixture f;
+  sim::Testbench tb = raw_bench({"* tb", "V1 a 0 1", "R1 a 0 1k", ".control", "op", "tran 1n 10n", ".endc", ".end"});
+  tb.allow_control = true;
+  const auto kept = sim::prepare(tb, f.context);
+  REQUIRE(kept.ok());
+  CHECK(contains(kept.value().lines, "tran 1n 10n"));
+  // Stripped (allowControl off), the section's analyses are gone: no analysis.
+  tb.allow_control = false;
+  const auto stripped = sim::prepare(tb, f.context);
+  REQUIRE_FALSE(stripped.ok());
+  CHECK(stripped.error().code == "SIM-DECK-008");
+  // `run` and `print` are not analyses.
+  sim::Testbench other = raw_bench({"* tb", "R1 a 0 1k", ".control", "run", "print v(a)", ".endc", ".end"});
+  other.allow_control = true;
+  CHECK(sim::prepare(other, f.context).error().code == "SIM-DECK-008");
+}
+
+TEST_CASE("A relative library is found in the descriptor's model folder",
+          "[cap:simulation-netlist-preparation][req:Model library resolution]") {
+  Fixture f;
+  f.write("/pdk/ihp-sg13g2/libs.tech/ngspice/models/cornerMOSlv.lib", ".lib mos_tt\n.endl mos_tt\n");
+  f.write("/pdk/ihp-sg13g2/libs.tech/ngspice/models/extra.inc", "* extra\n");
+  sim::Testbench tb = raw_bench({"* t", ".lib cornerMOSlv.lib mos_tt", ".include extra.inc", "X1 a b sg13_lv_nmos",
+                                 ".op", ".end"});
+  tb.pdk = "sg13g2";
+  const auto deck = sim::prepare(tb, f.context);
+  REQUIRE(deck.ok());
+  CHECK(contains(deck.value().lines, ".lib \"/pdk/ihp-sg13g2/libs.tech/ngspice/models/cornerMOSlv.lib\" mos_tt"));
+  CHECK(contains(deck.value().lines, "* hefesto include /pdk/ihp-sg13g2/libs.tech/ngspice/models/extra.inc"));
+  // Without a PDK, the model folders of the bundled descriptors present in
+  // the store are searched.
+  tb.pdk.clear();
+  CHECK(sim::prepare(tb, f.context).ok());
+  // A file next to the including file wins over the model folder.
+  f.write("/proj/cornerMOSlv.lib", ".lib mos_tt\n.endl mos_tt\n");
+  tb.pdk = "sg13g2";
+  const auto local = sim::prepare(tb, f.context);
+  REQUIRE_FALSE(local.ok());  // found in /proj, which is outside the PDK store
+  CHECK(local.error().code == "SIM-DECK-016");
+}
+
+TEST_CASE("A relative file is looked for in the project folder last",
+          "[cap:simulation-netlist-preparation][req:Model library resolution]") {
+  Fixture f;
+  f.write("/proj/lib/cells.inc", "* cells\n");
+  f.write("/proj/sub/deck.inc", ".include cells.inc\n");
+  sim::DeckContext context = f.context;
+  context.project_dir = "/proj/lib";
+  const auto deck = sim::prepare(raw_bench({"* t", ".include sub/deck.inc", "R1 a 0 1", ".op", ".end"}), context);
+  REQUIRE(deck.ok());
+  CHECK(contains(deck.value().lines, "* hefesto include /proj/lib/cells.inc"));
+  // Not searched without a project folder: not found next to sub/deck.inc.
+  const auto missing = sim::prepare(raw_bench({"* t", ".include sub/deck.inc", "R1 a 0 1", ".op", ".end"}), f.context);
+  REQUIRE_FALSE(missing.ok());
+  CHECK(missing.error().code == "SIM-DECK-001");
+}
+
+TEST_CASE("Unknown environment variable", "[cap:simulation-netlist-preparation][req:Model library resolution]") {
+  Fixture f;
+  const auto deck = sim::prepare(raw_bench({"* t", ".include $MYLIB/cells.sp", ".op", ".end"}), f.context);
+  REQUIRE_FALSE(deck.ok());
+  CHECK(deck.error().code == "SIM-DECK-023");
+  CHECK(deck.error().text == "Unresolved variable $MYLIB in raw deck");
+  // $PDK_ROOT is the PDK store and $PDKPATH the PDK's folder in it.
+  f.write("/pdk/sky130A/libs.tech/combined/sky130.lib.spice", ".lib tt\n.endl tt\n");
+  f.write("/pdk/sky130A/cells.sp", "* cells\n");
+  sim::Testbench tb = raw_bench({"* t", ".lib $PDK_ROOT/sky130A/libs.tech/combined/sky130.lib.spice tt",
+                                 ".include $PDKPATH/cells.sp", ".op", ".end"});
+  tb.pdk = "sky130A";
+  const auto rooted = sim::prepare(tb, f.context);
+  REQUIRE(rooted.ok());
+  CHECK(contains(rooted.value().lines, ".lib \"/pdk/sky130A/libs.tech/combined/sky130.lib.spice\" tt"));
+  CHECK(contains(rooted.value().lines, "* hefesto include /pdk/sky130A/cells.sp"));
+}
+
+// Regression (M9 R5 integration open item): the IHP testbench's
+// `.include dc_lv_nmos.save` and relative `.lib cornerMOSlv.lib mos_tt`
+// failed a schematic source's deck with SIM-DECK-001 and SIM-DECK-016.
+TEST_CASE("A schematic deck's unresolved file references are commented out",
+          "[cap:simulation-netlist-preparation][req:Model library resolution]") {
+  Fixture f;
+  sim::Testbench tb = raw_bench({"** sch_path: /proj/dc_lv_nmos.sch", ".include dc_lv_nmos.save",
+                                 ".lib cornerMOSlv.lib mos_tt", "R1 a 0 1", ".control", "op", ".endc", ".end"});
+  tb.allow_control = true;
+  sim::DeckContext context = f.context;
+  context.schematic_source = true;
+  const auto deck = sim::prepare(tb, context);
+  REQUIRE(deck.ok());
+  CHECK(contains(deck.value().lines, "* hefesto unresolved: .include dc_lv_nmos.save"));
+  CHECK(contains(deck.value().lines, "* hefesto unresolved: .lib cornerMOSlv.lib mos_tt"));
+  REQUIRE(deck.value().diagnostics.size() == 2);
+  CHECK(deck.value().diagnostics[0].code == "SIM-DECK-024");
+  CHECK(deck.value().diagnostics[0].severity == diag::Severity::warning);
+  CHECK(deck.value().diagnostics[0].text ==
+        "Cannot find included file dc_lv_nmos.save (from raw deck); the line is commented out");
+  // Any other deck still fails on them.
+  context.schematic_source = false;
+  CHECK(sim::prepare(tb, context).error().code == "SIM-DECK-001");
+  // A schematic deck still refuses an unknown variable.
+  context.schematic_source = true;
+  tb.lines[1] = ".include $MYLIB/x.sp";
+  CHECK(sim::prepare(tb, context).error().code == "SIM-DECK-023");
+}
+
+TEST_CASE("Default corner for sky130A",
+          "[cap:simulation-netlist-preparation][req:Simulation model descriptor in the PDK store]") {
+  platform::MemoryFileSystem files;
+  REQUIRE(files.write_atomic("/store/sky130A/libs.tech/combined/sky130.lib.spice", ".lib tt\n.endl tt\n").ok());
+  const auto d = sim::ModelDescriptor::load("sky130A");
+  REQUIRE(d.ok());
+  CHECK(d.value().default_corner == "tt");
+  CHECK(d.value().model_root == "libs.tech/combined");
+  CHECK(sim::model_dir(d.value(), "/store") == "/store/sky130A/libs.tech/combined");
+  CHECK(sim::model_lines_at(d.value(), files, "/store", "") ==
+        std::vector<std::string>{".lib \"/store/sky130A/libs.tech/combined/sky130.lib.spice\" tt"});
+  CHECK(sim::model_lines_at(d.value(), files, "/store", "ss") ==
+        std::vector<std::string>{".lib \"/store/sky130A/libs.tech/combined/sky130.lib.spice\" ss"});
+  CHECK(sim::model_lines_at(d.value(), files, "/elsewhere", "").empty());  // the file is not there
+  REQUIRE(d.value().corner_table.has_value());
+  CHECK(d.value().corner_table->default_set == "pvt");
+}
+
+TEST_CASE("Bundled descriptors: model lines, corners and OSDI modules",
+          "[cap:simulation-netlist-preparation][req:Simulation model descriptor in the PDK store]") {
+  const auto gf = sim::ModelDescriptor::load("gf180mcuC");
+  REQUIRE(gf.ok());
+  CHECK(gf.value().model_root == "libs.tech/ngspice");
+  REQUIRE(gf.value().model_lines.size() >= 2);
+  CHECK(gf.value().model_lines[0] == sim::ModelLine{true, "design.ngspice", {}});
+  CHECK(gf.value().model_lines[1] == sim::ModelLine{false, "sm141064.ngspice", "mos"});
+  CHECK(gf.value().model_libraries == std::vector<std::string>{"design.ngspice", "sm141064.ngspice"});
+  CHECK(gf.value().default_corner == "typical");
+  const auto ihp = sim::ModelDescriptor::load("ihp-sg13g2");
+  REQUIRE(ihp.ok());
+  CHECK(ihp.value().variant == "ihp-sg13g2");
+  CHECK(ihp.value().model_root == "libs.tech/ngspice/models");
+  CHECK(ihp.value().model_lines.front() == sim::ModelLine{false, "cornerMOSlv.lib", "mos"});
+  const auto unknown = sim::ModelDescriptor::load("mypdk");
+  REQUIRE_FALSE(unknown.ok());
+  CHECK(unknown.error().code == "SIM-DECK-025");
+}
+
+TEST_CASE("Bundled init commands",
+          "[cap:simulation-netlist-preparation][req:Simulation model descriptor in the PDK store]") {
+  const auto sky = sim::ModelDescriptor::load("sky130A");
+  const auto gf = sim::ModelDescriptor::load("gf180mcuC");
+  const auto ihp = sim::ModelDescriptor::load("sg13g2");
+  REQUIRE(sky.ok());
+  REQUIRE(gf.ok());
+  REQUIRE(ihp.ok());
+  CHECK(sky.value().init_commands == std::vector<std::string>{"set ngbehavior=hsa"});
+  CHECK(gf.value().init_commands == std::vector<std::string>{"set ngbehavior=hs"});
+  CHECK(ihp.value().osdi ==
+        std::vector<std::string>{"psp103", "psp103_nqs", "r3_cmc", "mosvar", "cap_cmomi", "cap_cmomf"});
+  CHECK(sim::check_descriptor_commands(sky.value()).ok());
+  CHECK(sim::check_descriptor_commands(gf.value()).ok());
+  CHECK(sim::check_descriptor_commands(ihp.value()).ok());
+}
+
+TEST_CASE("Shell command in descriptor", "[cap:simulation-netlist-preparation][req:PDK initialisation commands]") {
+  sim::ModelDescriptor d;
+  d.init_commands = {"set ngbehavior=hs", "option klu", "unset x", "shell rm -rf ~"};
+  const auto status = sim::check_descriptor_commands(d);
+  REQUIRE_FALSE(status.ok());
+  CHECK(status.error().code == "SIM-DECK-026");
+  CHECK(status.error().text == "PDK descriptor command not allowed: shell");
+}
+
+TEST_CASE("Compatibility mode per job", "[cap:simulation-netlist-preparation][req:PDK initialisation commands]") {
+  // Exactly one `set ngbehavior=`, last: the descriptor's value, else hsa.
+  CHECK(sim::engine_init_commands(sim::ModelDescriptor{}) == std::vector<std::string>{"set ngbehavior=hsa"});
+  sim::ModelDescriptor ps;
+  ps.init_commands = {"set ngbehavior=ps", "set skywaterpdk"};
+  CHECK(sim::engine_init_commands(ps) == std::vector<std::string>{"set skywaterpdk", "set ngbehavior=ps"});
+  // The prepared deck carries the descriptor of the testbench's PDK.
+  Fixture f;
+  sim::Testbench tb = inverter_bench();
+  tb.pdk = "sky130A";
+  const auto deck = sim::prepare(tb, f.context);
+  REQUIRE(deck.ok());
+  CHECK(deck.value().descriptor.pdk == "sky130A");
+  CHECK(sim::engine_init_commands(deck.value().descriptor) == std::vector<std::string>{"set ngbehavior=hsa"});
+  tb.pdk = "mypdk";  // no bundled descriptor: the name only, hsa
+  const auto other = sim::prepare(tb, f.context);
+  REQUIRE(other.ok());
+  CHECK(other.value().descriptor.pdk == "mypdk");
+  CHECK(other.value().descriptor.init_commands.empty());
+}
+
+namespace {
+
+/// The PDK root of a pinned ngspice set (`.../versions/<pin>`, above the
+/// variant folder), from one of its files; nullopt when the set is not
+/// fetched.
+std::optional<std::filesystem::path> pinned_ngspice_root(const hefesto::test::PinnedToolFile& file) {
+  const auto path = hefesto::test::pinned_tool_file(file);
+  if (!path) {
+    return std::nullopt;
+  }
+  std::filesystem::path root = *path;
+  const std::filesystem::path relative{std::string{file.path}};
+  for (auto it = relative.begin(); it != relative.end(); ++it) {
+    root = root.parent_path();
+  }
+  return root.parent_path();
+}
+
+}  // namespace
+
+// Q-SIM-8 as verified (task 3.3): every always-used model line and its
+// process sections are in the pinned ngspice data sets.
+TEST_CASE("Bundled descriptors match the pinned ngspice data sets",
+          "[cap:simulation-netlist-preparation][req:Simulation model descriptor in the PDK store]") {
+  using hefesto::test::PinnedToolFile;
+  const std::vector<std::pair<const char*, const PinnedToolFile*>> cases{
+      {"sky130A", &hefesto::test::kSky130CombinedLib},
+      {"gf180mcuD", &hefesto::test::kGf180mcuNgspiceLib},
+      {"sg13g2", &hefesto::test::kIhpNgspiceMosLib}};
+  platform::LocalFileSystem files;
+  std::size_t checked = 0;
+  for (const auto& [pdk, file] : cases) {
+    const auto root = pinned_ngspice_root(*file);
+    if (!root) {
+      continue;
+    }
+    const auto d = sim::ModelDescriptor::load(pdk);
+    REQUIRE(d.ok());
+    REQUIRE(d.value().corner_table.has_value());
+    INFO(pdk);
+    CHECK_FALSE(sim::model_lines_at(d.value(), files, root->generic_string(), "").empty());
+    const sim::CornerTable& table = *d.value().corner_table;
+    for (const sim::ModelLine& line : d.value().model_lines) {
+      const sim::SectionVariable* var = line.include ? nullptr : table.variable(line.variable);
+      if (var == nullptr || !var->always_used) {
+        continue;
+      }
+      auto text = files.read(std::filesystem::path{sim::model_dir(d.value(), root->generic_string())} / line.file);
+      REQUIRE(text.ok());
+      const std::vector<std::string> sections = sim::library_sections(text.value());
+      for (const sim::CornerDefinition& corner : table.corners) {
+        if (corner.kind != sim::CornerKind::process) {
+          continue;
+        }
+        for (const auto& [name, word] : table.words_of(corner)) {
+          if (name == line.variable) {
+            INFO(line.file << " " << word);
+            CHECK(std::find(sections.begin(), sections.end(), word) != sections.end());
+          }
+        }
+      }
+    }
+    ++checked;
+  }
+  if (checked == 0) {
+    SKIP("no pinned ngspice data set fetched (scripts/fetch_pdk.py)");
+  }
 }

@@ -48,6 +48,16 @@ struct IncludeContext {
   std::string pdk_store;  // `.lib` files must lie below it (until task 13.2)
   bool title = false;     // the first top-level line is a deck title: kept as is
   std::size_t depth = 1;  // the level of the top-level lines (0: they are not a file)
+  // Added in M9 R7 ("Model library resolution"):
+  /// Where a relative file not found next to its including file is looked
+  /// for next, in order: the descriptor's model folder(s), then the project
+  /// folder.
+  std::vector<std::string> search_dirs;
+  std::string pdk_path;   // what `$PDKPATH` names (empty: the PDK store)
+  /// A schematic source's deck: a file reference found nowhere is commented
+  /// out with the warning SIM-DECK-024 (into `warnings`).
+  bool comment_unresolved = false;
+  std::vector<diag::Diagnostic>* warnings = nullptr;
 };
 
 /// Replaces every `.include` / `.inc` line by the file's lines (resolved
@@ -58,6 +68,11 @@ struct IncludeContext {
 /// past the include count. A `.lib <file> <section>` line with a relative
 /// file is rewritten with the absolute path, quoted; SIM-DECK-016 when the
 /// file is not below the PDK store.
+/// M9 R7: a file starting with `$PDK_ROOT` or `$PDKPATH` is taken from the
+/// PDK store, any other `$VAR` is SIM-DECK-023; a relative file missing
+/// next to its including file is looked for in `search_dirs`; with
+/// `comment_unresolved`, a reference found nowhere becomes a comment line
+/// (warning SIM-DECK-024).
 [[nodiscard]] diag::Outcome<std::vector<std::string>> inline_includes(const std::vector<std::string>& lines,
                                                                       const IncludeContext& context);
 
@@ -73,7 +88,9 @@ struct IncludeContext {
 /// (SIM-DECK-006) and the subcircuits that instances call (SIM-DECK-007;
 /// not checked when the deck has `.lib` lines, whose PDK subcircuits are
 /// exempt). `raw`: also "Raw decks" (SIM-DECK-008 no analysis, SIM-DECK-009
-/// no final `.end`).
+/// no final `.end`). M9 R7: an analysis command (`op`, `dc`, `ac`, `tran`,
+/// `noise`, `tf`, `pz`, `sp`, `pss`, `disto`) inside a `.control` section
+/// still in `lines` (one sanitisation kept) is an analysis of the deck.
 [[nodiscard]] diag::Status validate(const std::vector<std::string>& lines, bool raw);
 
 /// "Deck delivery": lines longer than kMaxDeliveredLine split with `+`

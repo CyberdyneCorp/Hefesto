@@ -3,8 +3,10 @@
 //
 // Deck preparation (task 13.1): the `spice` and `raw` sources, testbench
 // composition and stimuli; M9 R5 (task 13.4): the `layout` source
-// (sim/deck/layout_dut.cpp). The schematic source (task 16.1) and
-// ModelDescriptor::load (task 13.2) fail with CORE-NOTIMPL-009.
+// (sim/deck/layout_dut.cpp); M9 R5 (task 16.1): the schematic source
+// (sim/deck/schematic_source.cpp). M9 R7 (task 13.2): the descriptor of the
+// testbench's PDK goes with the prepared deck (sim/deck/descriptor.cpp), and
+// file references resolve by "Model library resolution" (deck_text.cpp).
 //
 // Owner: SIMDECK.
 
@@ -21,7 +23,6 @@
 #include "hefesto/pdk/sha256.hpp"
 #include "hefesto/platform/file_system.hpp"
 #include "hefesto/sim/deck/spice_text.hpp"
-#include "hefesto/sim/not_implemented.hpp"
 #include "sim/deck/compose.hpp"
 #include "sim/deck/deck_text.hpp"
 #include "sim/deck/layout_dut.hpp"
@@ -199,12 +200,61 @@ struct Composer {
   }
 };
 
+/// The bundled descriptor of `pdk`, or nullopt (no PDK, or one without a
+/// bundled descriptor).
+std::optional<ModelDescriptor> descriptor_of(std::string_view pdk) {
+  if (pdk.empty()) {
+    return std::nullopt;
+  }
+  auto loaded = ModelDescriptor::load(pdk);
+  return loaded.ok() ? std::optional{std::move(loaded.value())} : std::nullopt;
+}
+
+constexpr std::array<std::string_view, 5> kBundledPdks{"sky130A", "sky130B", "gf180mcuC", "gf180mcuD", "sg13g2"};
+
+/// "Model library resolution" rules 5 and 6 (M9 R7): the model folder of
+/// the testbench's descriptor below the PDK store (without a PDK: of every
+/// bundled descriptor present there), then the project folder.
+std::vector<std::string> search_dirs(const Testbench& tb, const DeckContext& context) {
+  std::vector<std::string> dirs;
+  if (!context.pdk_store.empty()) {
+    if (const auto d = descriptor_of(tb.pdk)) {
+      dirs.push_back(model_dir(*d, context.pdk_store));
+    } else if (tb.pdk.empty()) {
+      for (const std::string_view pdk : kBundledPdks) {
+        const std::string dir = model_dir(*descriptor_of(pdk), context.pdk_store);
+        if (context.files->exists(dir)) {
+          dirs.push_back(dir);
+        }
+      }
+    }
+  }
+  if (!context.project_dir.empty()) {
+    dirs.push_back(context.project_dir);
+  }
+  return dirs;
+}
+
 /// The include context of a raw deck (its first line a title, itself the
 /// first level) or of a spice source's DUT include line (not a file: the
-/// DUT file is the first level).
-deck::IncludeContext include_context(const DeckContext& context, std::string source, bool raw) {
-  return deck::IncludeContext{context.files, context.base_dir, context.limits, std::move(source),
-                              context.pdk_store, raw, raw ? std::size_t{1} : std::size_t{0}};
+/// DUT file is the first level). Warnings go to `warnings`.
+deck::IncludeContext include_context(const Testbench& tb, const DeckContext& context, std::string source, bool raw,
+                                     std::vector<diag::Diagnostic>& warnings) {
+  deck::IncludeContext out;
+  out.files = context.files;
+  out.base_dir = context.base_dir;
+  out.limits = context.limits;
+  out.source = std::move(source);
+  out.pdk_store = context.pdk_store;
+  out.title = raw;
+  out.depth = raw ? std::size_t{1} : std::size_t{0};
+  out.search_dirs = search_dirs(tb, context);
+  if (const auto d = descriptor_of(tb.pdk); d && !context.pdk_store.empty()) {
+    out.pdk_path = (std::filesystem::path{context.pdk_store} / d->variant).lexically_normal().generic_string();
+  }
+  out.comment_unresolved = context.schematic_source;
+  out.warnings = &warnings;
+  return out;
 }
 
 /// Sanitises, validates and delivers `lines` into `out`.
@@ -242,11 +292,12 @@ diag::Outcome<PreparedDeck> prepare_raw(const Testbench& tb, const DeckContext& 
     const auto at = deck_lines.empty() ? deck_lines.end() : deck_lines.begin() + 1;
     deck_lines.insert(at, tb.model_lines.begin(), tb.model_lines.end());
   }
-  auto lines = deck::inline_includes(deck_lines, include_context(context, "raw deck", true));
+  PreparedDeck out;
+  auto lines = deck::inline_includes(deck_lines, include_context(tb, context, "raw deck", true, out.diagnostics));
   if (!lines.ok()) {
     return lines.error();
   }
-  return finish(std::move(lines.value()), true, tb.allow_control, PreparedDeck{}, context.limits);
+  return finish(std::move(lines.value()), true, tb.allow_control, std::move(out), context.limits);
 }
 
 diag::Outcome<PreparedDeck> prepare_spice(const Testbench& tb, const DeckContext& context) {
@@ -255,7 +306,8 @@ diag::Outcome<PreparedDeck> prepare_spice(const Testbench& tb, const DeckContext
     file = std::filesystem::path{context.base_dir} / file;
   }
   const std::string include = ".include \"" + file.lexically_normal().generic_string() + "\"";
-  auto dut = deck::inline_includes({include}, include_context(context, tb.name, false));
+  PreparedDeck out;
+  auto dut = deck::inline_includes({include}, include_context(tb, context, tb.name, false, out.diagnostics));
   if (!dut.ok()) {
     return dut.error();
   }
@@ -263,7 +315,7 @@ diag::Outcome<PreparedDeck> prepare_spice(const Testbench& tb, const DeckContext
   if (!ports) {
     return diag::make("SIM-DECK-013", "subcircuit " + tb.subckt + " is not defined in " + tb.dut.name);
   }
-  return deck::compose_dut(tb, deck::DutText{std::move(dut.value()), *ports, {}}, PreparedDeck{}, context.limits);
+  return deck::compose_dut(tb, deck::DutText{std::move(dut.value()), *ports, {}}, std::move(out), context.limits);
 }
 
 }  // namespace
@@ -324,17 +376,19 @@ diag::Outcome<std::string> stimulus_line(const Stimulus& s) {
   return line;
 }
 
-diag::Outcome<ModelDescriptor> ModelDescriptor::load(std::string_view /*pdk*/) {
-  return not_implemented("sim::ModelDescriptor::load");
-}
+namespace {
 
-diag::Outcome<PreparedDeck> prepare(const Testbench& testbench, const DeckContext& context) {
+diag::Outcome<PreparedDeck> prepare_source(const Testbench& testbench, const DeckContext& context) {
   using Kind = CircuitSource::Kind;
   if (testbench.dut.kind == Kind::layout) {
     return prepare_layout(testbench, context);
   }
   if (testbench.dut.kind == Kind::schematic) {
-    return prepare_schematic(testbench, context);  // M9 R5 (SCHEMSIM, task 16.1)
+    // M9 R5 (SCHEMSIM, task 16.1); M9 R7: its deck's unresolved file
+    // references are commented out (R7-SIMCORE-2).
+    DeckContext schematic = context;
+    schematic.schematic_source = true;
+    return prepare_schematic(testbench, schematic);
   }
   if (context.files == nullptr) {
     return diag::make("SIM-DECK-013", "deck preparation needs a file system");
@@ -343,6 +397,21 @@ diag::Outcome<PreparedDeck> prepare(const Testbench& testbench, const DeckContex
     return limits.error();
   }
   return testbench.dut.kind == Kind::raw ? prepare_raw(testbench, context) : prepare_spice(testbench, context);
+}
+
+}  // namespace
+
+diag::Outcome<PreparedDeck> prepare(const Testbench& testbench, const DeckContext& context) {
+  auto out = prepare_source(testbench, context);
+  if (out.ok()) {
+    // M9 R7 (task 13.2): the descriptor in use (init commands, job.json).
+    if (auto descriptor = descriptor_of(testbench.pdk)) {
+      out.value().descriptor = std::move(*descriptor);
+    } else {
+      out.value().descriptor.pdk = testbench.pdk;
+    }
+  }
+  return out;
 }
 
 }  // namespace hefesto::sim
