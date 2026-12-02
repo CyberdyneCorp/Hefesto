@@ -128,6 +128,7 @@ fails when the two disagree.
 | `TAPEOUT-DENSITY-006` | warning | The unmerged area changes the verdict of a global density rule; the merged value is authoritative. |
 | `TAPEOUT-DENSITY-007` | error | A density input limit was reached; the rule stops before any window is measured. |
 | `TAPEOUT-DENSITY-008` | info | The result of a KLayout-defined density rule is native, not sign-off. |
+| `TAPEOUT-DENSITY-009` | error | The density check was cancelled; nothing was reported. |
 | `TAPEOUT-FILLGEN-001` | error | No fill recipe for the project's PDK, or the recipe id is unknown. |
 | `TAPEOUT-FILLGEN-002` | error | Invalid fill recipe file (JSON, schema, unknown or missing field, type or range); the whole file is rejected. |
 | `TAPEOUT-FILLGEN-003` | error | A fill input limit was reached; nothing was written and the previous fill is unchanged. |
