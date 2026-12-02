@@ -102,7 +102,7 @@ Hefesto runs each case through `hefesto-cli` with the same inputs.
 | NG-PDK-01 | lvs-hierarchy | sky130A `sky130A_setup.tcl`, Magic-extracted `inv` (`ext2spice lvs`) vs xschem netlist | full comp.out, JSON | all lvs-* (integration) |
 | NG-PDK-02 | lvs-hierarchy | gf180mcuD setup, standard-cell block with fill/decap cells | full comp.out | ignore command; Compare queue construction |
 | NG-PDK-03 | lvs-hierarchy | `ihp-sg13g2_setup.tcl` (Q-LVS-31), resistor/capacitor PCells with series/parallel segments | full comp.out | Series/parallel network reconciliation |
-| NG-CMD-01 | lvs-command | Hefesto only: `lvs -layout inv inv.spice sky130A` vs netgen on the `ext2spice lvs` file | equality of result and canonical comp.out | Layout netlist from extraction |
+| NG-CMD-01 | lvs-command | `lvs -layout sky130_fd_sc_hd__inv_1` vs netgen on Magic's `ext2spice lvs` netlist of the same cell (M9 R9: the capture image runs Magic, then netgen) against a Hefesto-authored schematic netlist, `sky130A_setup.tcl` | equality of result and canonical comp.out | Layout netlist from extraction |
 
 ## As authored (M9 R3, task 3.5)
 
@@ -119,7 +119,7 @@ Differences from the table above:
 - NG-REP-04 uses `%%` in net names only: netgen writes report names through printf (Q-LVS-12), and the first `%x` in a cell name printed an address that changed between captures. Hefesto writes names literally, so its `comp.out` differs from netgen's there by design (Q-LVS-12 fix).
 - Cases that run `lvs` more than once separate the runs with `reset`, which netgen 1.5.327 does not have: its line records `invalid command name "reset"` and the next `lvs` reads its netlists again, as the captures show. Replay must give the same error.
 - The stdout comparison masks netgen's banner time (`regex:compiled on ...`).
-- Capture-blocked: NG-SET-10, because netgen 1.5.327 still exits 139 on its `ignore` commands with the wildcard and the unknown keyword removed (run 46058187767); NG-PDK-02 and -03 until `tools/golden/goldenlib/external.py` accepts the `gf180mcu-netgen` and `ihp-netgen` sets; NG-CMD-01 until the capture can produce Magic's `ext2spice lvs` netlist of the inv layout before netgen runs.
+- Capture-blocked: NG-SET-10, because netgen 1.5.327 still exits 139 on its `ignore` commands with the wildcard and the unknown keyword removed (run 46058187767); NG-PDK-02 and -03 until `tools/golden/goldenlib/external.py` accepts the `gf180mcu-netgen` and `ihp-netgen` sets. NG-CMD-01 was blocked until M9 R9, when its driver (`input/run.sh`) has Magic write `inv_ext.spice` for the sky130 `inv_1` cell before netgen runs; Hefesto replays `input/replay.tcl` (`lvs -layout`).
 
 ## Replay (M9 R4, LVS implementation team)
 
@@ -137,7 +137,7 @@ Differences from the table above:
 
 **Decided:** NG-SET-13 (`format 0`, Q-LVS-16; R3-10 e) and NG-REP-04 (names written literally, Q-LVS-12; valid JSON, Q-LVS-13).
 
-NG-SET-10 and NG-CMD-01 stay capture-blocked.
+NG-SET-10 stays capture-blocked (NG-CMD-01: captured in M9 R9).
 
 ## Added in M9 R6 (LVSFLOW, LVS implementation team)
 
