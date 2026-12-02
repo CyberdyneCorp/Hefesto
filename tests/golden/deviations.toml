@@ -787,11 +787,6 @@ decisions = ["Q-LEGACY-35", "Q-LEGACY-36"]
 outputs = ["stderr.txt", "p.ir"]
 reason = "Q-LEGACY-35: Magic lists a spacing for every type slot up to TT_MAXTYPES, printing the unnamed ones as (null); Hefesto lists the defined types only (fixed in both modes); Q-LEGACY-36: Magic's SetNoisyBool reports a null-value boolean error whenever it only displays a boolean; Hefesto prints no error (fixed in both modes)"
 
-[LEG-MZ-02]
-deferred = "M10"
-outputs = ["stdout.txt", "stderr.txt"]
-reason = "captured from Magic 8.3.694 (m10-plot-route design D19); hefesto-cli reports the missing cifoutput section of the case's small technology before the mzrouter section errors Magic prints (MZTECH, tasks.md 9)"
-
 [LEG-MZ-09]
 decisions = ["Q-LEGACY-35", "Q-LEGACY-36"]
 outputs = ["stdout.txt", "stderr.txt"]
@@ -818,14 +813,14 @@ outputs = ["stderr.txt"]
 reason = "Q-LEGACY-36: Magic's SetNoisyBool reports a null-value boolean error whenever it only displays a boolean; Hefesto prints no error (fixed in both modes)"
 
 [LEG-MZ-25]
-deferred = "M10"
-outputs = ["stdout.txt", "stderr.txt", "routed.mag"]
-reason = "re-authored in round 3 with verbosity 2 and bloomLimit 20000 and recaptured (golden-capture run 46682604139): Magic's estimate for the walled-in destination C is infinite (Initial Cost Estimate 2305843009213693952, no point added, Route failure at once) where Hefesto's is 3296 and its search runs to the bloom limit (without one it never ends); for A to E (already joined) Magic reports No reachable destination area! and Route unroutable where Hefesto reports Zero length route! and Route already routed (MZ engine estimate and destination marking; open item of round 3)"
+decisions = ["Q-LEGACY-113"]
+outputs = ["stdout.txt", "stderr.txt"]
+reason = "Q-LEGACY-113: Magic's connected-tile marks outlive a route, so a later route skips the tiles an earlier one marked; Hefesto's marks live in one route call (fixed in both modes). A to C: the start tile under A is still marked from A to B, so Magic adds no start point (Initial Cost Estimate 2305843009213693952, Pts:0(0), Route failure at once) where Hefesto starts at A and finds C walled in before the first bloom (estimate 3296, Blms:0(0), Route failure; without a bloom limit the search never ended, proposed Q-LEGACY-130, both modes); A to E: E's tiles are still marked as a destination from D to B, so Magic paints no destination area (No reachable destination area!, Route unroutable) where Hefesto finds the start on the destination (Zero length route!, Route already routed, Q-LEGACY-127 ON)"
 
 [LEG-MZ-26]
-deferred = "M10"
+decisions = ["Q-LEGACY-113"]
 outputs = ["stdout.txt", "stderr.txt", "routed.mag"]
-reason = "captured from Magic 8.3.694 (m10-plot-route design D19); the first two routes replay, the third (`-dBox` over the metal1 square at (100, 80) after the two routes) finds a path in hefesto-cli where Magic reports Route failure (MZ engine, tasks.md 10; open item of round 3)"
+reason = "Q-LEGACY-113: Magic's connected-tile marks outlive a route, so a later route skips the tiles an earlier one marked; Hefesto's marks live in one route call (fixed in both modes). The third route: the start tile under (2, 2) is still marked from the second route, so Magic adds no start term and reports Route failure; Hefesto routes to the box"
 
 [LEG-MZ-30]
 decisions = ["Q-LEGACY-35", "Q-LEGACY-36"]
@@ -838,9 +833,9 @@ outputs = ["stdout.txt"]
 reason = "Q-LEGACY-125: `*mzroute parms` and `*iroute parms` list a spacing for the defined types only, as Q-LEGACY-35 does for `iroute spacings`; Magic prints every type slot up to TT_MAXTYPES (fixed in both modes)"
 
 [LEG-MZ-32]
-deferred = "M10"
+decisions = ["Q-TECH-10"]
 outputs = ["stdout.txt", "stderr.txt"]
-reason = "captured in round 3 (golden-capture run 46681043543); Magic reports the missing irouter style for the first `iroute spacings metal1` but finds the style after `scalegrid 1 2` and prints its spacings, while hefesto-cli reports the missing style both times (MZTECH, route/tech; open item of round 3)"
+reason = "Q-TECH-10: a failed load is atomic in Hefesto. Magic keeps the failed load's tables (the mzrouter styles of input/mzspace.tech, which has no cifoutput section) and runs MZAfterTech and IRAfterTech only on the next scalegrid, so the irouter style is missing first and found after `scalegrid 1 2`; Hefesto keeps the previous technology, whose irouter style is missing both times (fixed in both modes)"
 
 # --- END M10 maze-router deferrals ---
 

@@ -33,6 +33,7 @@ Rules:
 - `search`: exactly 4 fields; sets window rate and window width (positive integers) and the penalty factor (stored as the integer `floor(p * 2)` interpreted as `/2`, i.e. 0.5 resolution; see Q-LEGACY-32).
 - `width`: sets route-type width and optional minimum length (default = width). With `magic-compat` ON it is overridden later by DRC derivation, as in Magic; with it OFF it overrides the derived values (requirement "Maze router behaviour with magic-compat off"; see Q-LEGACY-33).
 - Route layers, contacts and types are kept in the order they appear in the file.
+- The section's errors are reported as its lines are read (Magic's `MZTechLine`), so they come before the messages of later sections and before the missing-section report of the load, and a load that fails still reports them (capability `tech-loading-and-scaling`, "Full technology load": a failed load keeps its diagnostics, Q-TECH-10).
 
 Example (scmos):
 
@@ -64,6 +65,11 @@ Compatibility: exact
 - **GIVEN** an mzrouter section whose first line is `layer m1 64 32`
 - **WHEN** the section is read
 - **THEN** `Missing style line.` is reported and nothing is defined
+
+#### Scenario: Errors of a load that fails
+- **GIVEN** a technology file whose `mzrouter` section has a statement before its `style` line and a layer with cost 0, and which has no `cifoutput` section (LEG-MZ-02)
+- **WHEN** it is loaded
+- **THEN** `Missing style line.` and `hCost must be > 0` are reported in file order, before `Section "cifoutput" was missing from <file>.`, and the load fails
 
 #### Scenario: Contact with an undeclared layer defines nothing
 - **GIVEN** a style with route layer metal1 only and the line `contact m2contact metal1 metal2 1024`
@@ -732,11 +738,13 @@ In both `magic-compat` settings the maze router SHALL NOT crash, hang or leave t
 - **Destination contact walks (Q-LEGACY-111).** Building the contact walks of a destination larger than an active contact paints the walks; Magic dereferences a null pointer there (exit 139 with endpoint expansion on).
 - **Connected-tile marks (Q-LEGACY-113).** The marks of connected start and destination tiles live in one route call; a later route sees the layout as the first did.
 - **Bounds increment (Q-LEGACY-114).** A style bounds increment below 1 is used as 1, so lazy blockage generation always covers new area and the search ends.
+- **Walled-in destination (Q-LEGACY-130, proposed; standing rule).** Magic's estimate plane sees subcells and fences only, so a destination walled in by other material has a finite estimate and, without a bloom limit, Magic's search never ends (its blockage bounds grow about once per bloom). Before the first bloom the router SHALL flood the blockage planes generated so far from the destination areas: the unblocked tiles of each active route layer, joined where they touch and, through each active contact, across layers where the contact's own plane is unblocked. When that flood stays inside the generated blockage and reaches no initial path, no path can complete: the search ends as an exhausted search ends (`Route failure`, with the verbosity-2 statistics of a search with no bloom), in both `magic-compat` settings. A flood that reaches ungenerated area or a start decides nothing, so routes that can complete are unchanged.
+- **Search memory accounting.** The blockage and bounds planes keep their tile counts as they are painted, so the memory check after each lazy blockage generation costs constant time; it recounted every plane (quadratic in a long search).
 - **Penalty (Q-LEGACY-47).** At both places a penalty is set, the technology `search` statement and `iroute wizard penalty`, a penalty whose stored mantissa floor(p × 2) does not fit in 32 bits is rejected with `Penalty value out of range: %s` and the penalty is unchanged; a `search` statement with such a penalty defines nothing (whole-statement validation).
 
 Compatibility: native
 
-(Hefesto decisions: docs/decisions/cross-cutting.md#X-2, docs/decisions/cross-cutting.md#X-4) (See Q-LEGACY-38, Q-LEGACY-47, Q-LEGACY-48, Q-LEGACY-90, Q-LEGACY-111, Q-LEGACY-113, Q-LEGACY-114.)
+(Hefesto decisions: docs/decisions/cross-cutting.md#X-2, docs/decisions/cross-cutting.md#X-4) (See Q-LEGACY-38, Q-LEGACY-47, Q-LEGACY-48, Q-LEGACY-90, Q-LEGACY-111, Q-LEGACY-113, Q-LEGACY-114, Q-LEGACY-130.)
 
 #### Scenario: Undo after a fence route
 - **GIVEN** start points on both sides of fence paint
@@ -762,3 +770,18 @@ Compatibility: native
 - **GIVEN** a style with bounds increment 0
 - **WHEN** a route runs
 - **THEN** blockage is generated with increment 1 and the search ends
+
+#### Scenario: Walled-in destination without a bloom limit
+- **GIVEN** a destination square inside a ring of other metal1 under a metal2 cover, a start outside it and a style with no bloom limit (LEG-MZ-25's A to C)
+- **WHEN** the route runs, in either `magic-compat` setting
+- **THEN** the search ends before its first bloom and the route fails, where Magic's search does not end
+
+#### Scenario: Opening in the wall
+- **GIVEN** the same destination with an opening in its metal1 ring and no metal2 cover
+- **WHEN** the route runs
+- **THEN** the flood reaches ungenerated area, the search runs as before and the route succeeds
+
+#### Scenario: Connected-tile marks of earlier routes
+- **GIVEN** LEG-MZ-26: routes from `-sPoint 2 2` to `-dRect 100 0 104 4`, then to `-dSelection`, then to `-dBox` over the metal1 square at (100, 80)
+- **WHEN** the third route runs, in either `magic-compat` setting
+- **THEN** it starts at (2, 2) and succeeds, where Magic's marks from the second route leave it without a start term and it reports `Route failure` (Q-LEGACY-113)
