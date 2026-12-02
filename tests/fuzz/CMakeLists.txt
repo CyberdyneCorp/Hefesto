@@ -65,6 +65,7 @@ set(HEFESTO_FUZZ_TARGETS
   fuzz_overlay_res_ext  # the 3D overlay `.res.ext` and `.ext` reads and scenes (hefesto-3d-visualization; m10 task 15.3)
   fuzz_iroute_commands  # crafted iroute, *iroute and *mzroute command lines (router-maze-iroute; m10-plot-route design D20)
   fuzz_lvs_verilog      # LVS structural Verilog, .sim and legacy .ext netlists (lvs-netlist-input; m9 tasks.md 6.3)
+  fuzz_shuttle_info_yaml  # Tiny Tapeout info.yaml YAML subset, read, validated and round-trip written (tapeout-shuttle-packages; m13-tapeout-shuttle D14)
 )
 
 if(HEFESTO_BUILD_FUZZ)
