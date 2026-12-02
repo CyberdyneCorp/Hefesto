@@ -13,12 +13,38 @@ release notices.
   route areas with their owners and tests, the `magic-cairo` capture
   variant, the five plot and route fuzz targets and how to run them, and
   how to regenerate the PNM Lanczos table.
+- **File > Export Image… in the desktop.** A dialog for PostScript, PNM,
+  SVG and PNG export of the box or the whole cell; each export runs the
+  typed `plot` command, echoed in the console, and can be cancelled.
+- **Maze helper panel (Options > Maze Router).** Load a netlist, route,
+  rip up and verify nets, sort them, build a fence, and save or load the
+  failed nets, as Magic's maze-router helper does (proposed Q-LEGACY-138..140,
+  Q-SCRIPT-70; the 64 MiB file limit Q-SCRIPT-71).
+- **Plot and route benchmarks.** `bench/plot/` and `bench/route/` with the
+  `plot-bench` and `route-bench` jobs of `perf.yml`: callgrind counts
+  against Magic for `plot postscript`, `plot pnm`, the routed LEG-MZ cases
+  and a 20-net `mazeroute`, the `plot pnm` memory and the agent route time.
 
 ### Changed
 
 - **Exit check table.** The M10 plotting and routing section of
   `docs/roadmap.md` has an exit table, with one row per item of design
   D24 and its status and run id.
+- **CORE-NOTIMPL-010 retired.** The plot and route scaffold stubs are gone;
+  the code's row stays, never reused.
+- **Plot files are written through a 64 KiB buffer**, so `plot postscript`
+  and `plot pnm` no longer write a character at a time.
+
+### Fixed
+
+- **A walled-in maze-route destination no longer hangs the search.**
+  Without a bloom limit, a destination enclosed by other mask data made
+  the search run forever, as in Magic; it now ends before the first bloom
+  as an exhausted search (`Route failure`), in both modes (proposed
+  Q-LEGACY-130). The search-memory account of the blockage planes is
+  constant time.
+- **The `mzrouter` section's errors are reported on a failed technology
+  load** (LEG-MZ-02 replays).
 
 ## Unreleased (M10: plotting and routing, round 3)
 
