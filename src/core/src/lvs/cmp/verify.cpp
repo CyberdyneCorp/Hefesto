@@ -41,8 +41,8 @@ PairCheck check_pair(const Comparison::State& state, std::uint32_t a, std::uint3
   const auto keys_b = pin_keys(state, b);
   const Instance& ia = state.instance_of(a);
   const Instance& ib = state.instance_of(b);
-  const DeviceSide first{ia.name, &state.class_of_device(a), &ia, keys_a};
-  const DeviceSide second{ib.name, &state.class_of_device(b), &ib, keys_b};
+  const DeviceSide first{ia.name, &state.class_of_device(a), &ia, keys_a, &state.cell_of_device(a)};
+  const DeviceSide second{ib.name, &state.class_of_device(b), &ib, keys_b, &state.cell_of_device(b)};
   PropertySettings settings = property_settings(state);
   if (!state.options.netgen_compat) {
     return check_device_pair(first, second, settings);

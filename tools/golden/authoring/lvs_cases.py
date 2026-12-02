@@ -1171,8 +1171,6 @@ COMP_DEFERRED: dict[str, tuple[tuple[str, ...], str]] = {
     "NG-RED-04": (("comp.out",), "netgen reports property errors with no detail lines for the 2x2 resistor "
                   "network, Hefesto reconciles it to a match (Q-LVS-10 failure path, lvs/prop)"),
     "NG-RED-05": (("comp.out",), TWO_RUNS),
-    "NG-PROP-12": (("comp.out",), "netgen writes the pin-connection mismatch without the 'nmos:1 vs. nmos:1:' "
-                   "line and names each pin by its net (n1, x); the (1)/(0) flags agree (OI-4; lvs/prop, LVSCORE)"),
     "NG-SET-09": (("comp.out",), "the setup side matches (R6-12); lvs/hier writes netgen's unmatched-pin rows "
                   "of the pin-list equate once, netgen twice, and the parent's pre-match flatten of blk2 "
                   "(Q-LVS-11) differs (decision table R6-7)"),
@@ -1183,8 +1181,6 @@ COMP_DEFERRED: dict[str, tuple[tuple[str, ...], str]] = {
                    "Hefesto 1% (lvs/setup, LVSREAD; as NG-HIER-13)"),
     "NG-HIER-18": (("comp.out",), "netgen prints 'cutoff=0%' for a 'property add {v double}' with no tolerance, "
                    "Hefesto 1% (lvs/setup, LVSREAD; as NG-HIER-13)"),
-    "NG-PROP-18": (("comp.out",), "as NG-PROP-12: netgen writes the pin-connection mismatch without the 'nmos:1 vs. "
-                   "nmos:1:' line and names each pin by its net (x, n1) (lvs/prop, LVSCORE)"),
     "NG-RED-07": (("comp.out",), "netgen folds the four records of the 2x2 network in parallel (285.714) without "
                   "first merging the equal series branch; lvs/prop merges it (800); R6-5 ON is not established by "
                   "this capture (LVSCORE, deferred)"),

@@ -272,6 +272,46 @@ TEST_CASE("Parallelized instances disagree on pin connections",
   CHECK(permuted.run(a, b).outcome == lvs::PropertyOutcome::match);
 }
 
+namespace {
+
+/// A pin-connection disagreement on the source pin, with the instances in a
+/// parent cell whose net 3 is `tied` (proposed row R8-CORE-1).
+lvs::PairCheck pin_connection_check(bool compat) {
+  Check check{fet({})};
+  check.settings.netgen_compat = compat;
+  lvs::Cell parent{"top"};
+  for (const char* net : {"d", "g", "tied", "b"}) {
+    parent.add_net(net);
+  }
+  auto a = device("nmos:1", {{}});
+  auto b = device("nmos:1", {{}});
+  a.open_pins = {lvs::OpenPin::none, lvs::OpenPin::none, lvs::OpenPin::tied_together, lvs::OpenPin::none};
+  b.open_pins = {lvs::OpenPin::none, lvs::OpenPin::none, lvs::OpenPin::no_connects, lvs::OpenPin::none};
+  const lvs::DeviceSide one{a.name, &check.class1, &a, {}, &parent};
+  const lvs::DeviceSide two{b.name, &check.class2, &b, {}, &parent};
+  return lvs::check_device_pair(one, two, check.settings);
+}
+
+}  // namespace
+
+TEST_CASE("Pin-connection lines name the net and print no header with netgen-compat ON",
+          "[cap:lvs-property-matching][req:When properties are checked]") {
+  // NG-PROP-12, NG-PROP-18 (run 46793954631); proposed row R8-CORE-1.
+  const auto result = pin_connection_check(true);
+  REQUIRE(result.report.size() == 3);
+  CHECK(result.report[0] == "  Parallelized instances disagree on pin connections.");
+  CHECK(result.report[1] == "    Circuit1 instance nmos:1 pin tied connections are tied together (0)");
+  CHECK(result.report[2] == "    Circuit2 instance nmos:1 pin tied connections are no connects (1)");
+}
+
+TEST_CASE("Pin-connection lines keep the header and the pin name with netgen-compat OFF",
+          "[cap:lvs-property-matching][req:When properties are checked]") {
+  const auto result = pin_connection_check(false);
+  REQUIRE(result.report.size() == 4);
+  CHECK(result.report[0] == "nmos:1 vs. nmos:1:");
+  CHECK(result.report[2] == "    Circuit1 instance nmos:1 pin source connections are tied together (0)");
+}
+
 // ---------------------------------------------------- pin associated
 
 TEST_CASE("Source/drain area swap", "[cap:lvs-property-matching][req:Pin-associated properties]") {

@@ -104,8 +104,8 @@ class Checker {
     return true;
   }
 
-  void mismatch(std::string text, const std::string& key) {
-    if (!header_) {
+  void mismatch(std::string text, const std::string& key, bool header = true) {
+    if (header && !header_) {
       out_.report.push_back(std::string{printed_name(first_.name)} + " vs. " +
                             std::string{printed_name(second_.name)} + ":");
       header_ = true;
@@ -147,18 +147,34 @@ class Checker {
       return;
     }
     const std::size_t pin = *straight;
-    const auto pin_name = [](const DeviceSide& side, std::size_t i) {
-      return i < side.klass->ports.size() ? side.klass->ports[i].name : std::to_string(i + 1);
-    };
     const auto line = [&](int circuit, const DeviceSide& side) {
       const OpenPin state = open_pin(*side.instance, pin);
       return "    Circuit" + std::to_string(circuit) + " instance " + std::string{printed_name(side.name)} +
-             " pin " + pin_name(side, pin) + " connections are " + std::string{open_pin_text(state)} + " (" +
+             " pin " + pin_label(side, pin) + " connections are " + std::string{open_pin_text(state)} + " (" +
              std::to_string(open_pin_flag(state)) + ")";
     };
-    mismatch("  Parallelized instances disagree on pin connections.", pin_name(first_, pin));
+    // Proposed row R8-CORE-1 (NG-PROP-12, NG-PROP-18): netgen-compat ON
+    // writes these lines without the `<i1> vs. <i2>:` header and names each
+    // pin by its net; OFF keeps the header and the class's pin name.
+    const bool header = !settings_.netgen_compat;
+    mismatch("  Parallelized instances disagree on pin connections.", pin_name(first_, pin), header);
     out_.report.push_back(line(1, first_));
     out_.report.push_back(line(2, second_));
+  }
+
+  static std::string pin_name(const DeviceSide& side, std::size_t i) {
+    return i < side.klass->ports.size() ? side.klass->ports[i].name : std::to_string(i + 1);
+  }
+
+  /// The pin's name in a pin-connection line: its net with netgen-compat ON
+  /// (when the side knows its parent cell), its class pin name otherwise.
+  [[nodiscard]] std::string pin_label(const DeviceSide& side, std::size_t i) const {
+    const auto& connections = side.instance->connections;
+    if (settings_.netgen_compat && side.parent != nullptr && i < connections.size() && connections[i] != kNoNet &&
+        connections[i] <= side.parent->nets.size()) {
+      return side.parent->nets[connections[i] - 1].name;
+    }
+    return pin_name(side, i);
   }
 
   // ---------------------------------------------------- missing records

@@ -66,6 +66,9 @@ struct DeviceSide {
   const Cell* klass = nullptr;           // the device class: properties of interest, permutes
   const Instance* instance = nullptr;    // the property records and pin states
   std::span<const std::uint32_t> pin_keys;  // one per pin, or empty
+  /// The cell that holds the instance, whose nets name its connections; set
+  /// by the comparison (netgen-compat ON names a pin by its net), or null.
+  const Cell* parent = nullptr;
 };
 
 enum class PropertyOutcome : std::uint8_t { match, mismatch, failure };
