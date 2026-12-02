@@ -75,6 +75,34 @@ The structural pass over GDS records and decoded OASIS elements (`structure/`).
 
 | Code | When |
 |---|---|
+| `TAPEOUT-SIGNOFF-100` | The GDS stream is malformed: an element outside a structure, a structure inside another, an element without ENDEL, an AREF without COLROW or three points, or no ENDLIB. Names the byte offset; the top-cell item fails with it. |
+| `TAPEOUT-SIGNOFF-101` | More than 1 000 000 structures (Q-TAPEOUT-63); exactly 1 000 000 is read. |
+| `TAPEOUT-SIGNOFF-102` | A structure or reference name longer than 65 535 bytes (Q-TAPEOUT-63); a GDS string record holds at most 65 531, so only OASIS reaches it. |
+| `TAPEOUT-SIGNOFF-103` | Item message `<n> more offenders not listed (<k> listed)`: past 100 000 offenders per item the rest are counted (`unlisted_markers`). |
+| `TAPEOUT-SIGNOFF-104` | The OASIS input cannot be decoded (either pass); the decoder's code and text follow. |
+| `TAPEOUT-SIGNOFF-106` | Top-cell item note `Reference cycle <parent> -> <child>`: the closing reference is left out of the bounding boxes. |
+| `TAPEOUT-SIGNOFF-107` | Top-cell item note `Structure <name> is referenced but not defined`. |
+| `TAPEOUT-SIGNOFF-110` | `No top-level structure found` or `Found <n> top-level structures: <names>`. |
+| `TAPEOUT-SIGNOFF-111` | `expected <name or pattern>, got <top>`. |
+| `TAPEOUT-SIGNOFF-112` | `expected <file stem>, got <top>` (the profile requires the top to equal the file stem). |
+| `TAPEOUT-SIGNOFF-113` | `Database unit is <u> user units (<m> m), expected 0.001 user units (1e-09 m)`, or `The input has no UNITS record`. |
+| `TAPEOUT-SIGNOFF-114` | `Top cell lower-left corner is at (<x>, <y>), expected (0.000, 0.000)`, or `The top cell is empty`. |
+| `TAPEOUT-SIGNOFF-115` | `Shapes outside project area` (an edge of the top box past the die area, in integer nm). |
+| `TAPEOUT-SIGNOFF-116` | `Boundary layer doesn't cover project area` (the top box inside the die area but not equal). |
+| `TAPEOUT-SIGNOFF-117` | `No rectangle on <boundary layer> in <top> equals the project area`. |
+| `TAPEOUT-SIGNOFF-118` | The selected slot is not one the profile defines (or several slots and none selected). |
+| `TAPEOUT-SIGNOFF-120` | `Cell name <name> contains invalid character '<c>'` (`#` or `/`). |
+| `TAPEOUT-SIGNOFF-121` | `Cell name <name> is longer than 32 characters` (profile `cell_names.max_length`). |
+| `TAPEOUT-SIGNOFF-122` | `Cell name <name> is defined <n> times`. |
+| `TAPEOUT-SIGNOFF-123` | Warning `Cell names <a> and <b> differ only in case and have different content` (content hashes differ). |
+| `TAPEOUT-SIGNOFF-124` | Warning `<name> does not start with <prefix>; rename it to <prefix><name>` (PDK library cells exempt). |
+| `TAPEOUT-SIGNOFF-130` | `Zero-area BOUNDARY` or `Zero-area BOX in <cell> on <l>/<d> at (<x>, <y>)`. |
+| `TAPEOUT-SIGNOFF-131` | `Zero-length PATH in <cell> on <l>/<d> at (<x>, <y>)`. |
+| `TAPEOUT-SIGNOFF-132` | `Off-grid vertex in <cell> on <l>/<d> at (<x>, <y>) (grid <g> nm)`. |
+| `TAPEOUT-SIGNOFF-140` | `The program requires fill, but neither <top>_fill_pattern nor <top>_fill is placed in <top>`. |
+| `TAPEOUT-SIGNOFF-141` | Warning `Fill freshness is unknown: no fill provider in this build`. |
+| `TAPEOUT-SIGNOFF-142` | `The program requires a seal ring, but none was found in <top>`. |
+| `TAPEOUT-SIGNOFF-143` | Note naming the fill cell or the seal ring cell or marker-layer holder that was found. |
 
 ### LAYERS
 
@@ -167,6 +195,34 @@ fails when the two disagree.
 | `TAPEOUT-SIGNOFF-012` | info | This check is not available in this build (no evaluator or provider is registered for it); the item is not-run. |
 | `TAPEOUT-SIGNOFF-013` | error | The sign-off input file cannot be read, so its SHA-256 (the run key) cannot be computed; no run is started. |
 | `TAPEOUT-SIGNOFF-014` | error | The decompressed stream of a .gds.gz sign-off input is corrupt or over the gzip limits, so its decompressed SHA-256 cannot be recorded; no run is started. |
+| `TAPEOUT-SIGNOFF-100` | error | The GDS stream is malformed for the sign-off structural pass (an element outside a structure, a missing ENDEL or ENDSTR, or no ENDLIB). |
+| `TAPEOUT-SIGNOFF-101` | error | The input has more than 1 000 000 structures, the limit of the sign-off structural pass. |
+| `TAPEOUT-SIGNOFF-102` | error | A structure name is longer than 65 535 bytes, the limit of the sign-off structural pass. |
+| `TAPEOUT-SIGNOFF-103` | warning | A sign-off item has more than 100 000 offenders; the rest are counted, not listed. |
+| `TAPEOUT-SIGNOFF-104` | error | The OASIS input cannot be decoded for the sign-off structural pass. |
+| `TAPEOUT-SIGNOFF-106` | warning | The structure hierarchy has a reference cycle; the closing reference is left out of the bounding boxes. |
+| `TAPEOUT-SIGNOFF-107` | warning | A structure is referenced but never defined. |
+| `TAPEOUT-SIGNOFF-110` | error | The input does not have exactly one top-level structure. |
+| `TAPEOUT-SIGNOFF-111` | error | The top cell name does not match the profile's top rule. |
+| `TAPEOUT-SIGNOFF-112` | error | The top cell name does not equal the file stem the profile requires. |
+| `TAPEOUT-SIGNOFF-113` | error | The database unit is not 0.001 user units (1e-9 m), or the input has no UNITS record. |
+| `TAPEOUT-SIGNOFF-114` | error | The top cell's lower-left corner is not at (0, 0), or the top cell is empty. |
+| `TAPEOUT-SIGNOFF-115` | error | Shapes outside project area: the top cell's bounding box extends past the die area. |
+| `TAPEOUT-SIGNOFF-116` | error | Boundary layer doesn't cover project area: the top cell's bounding box is inside but not equal to the die area. |
+| `TAPEOUT-SIGNOFF-117` | error | The top cell has no rectangle on the profile's boundary layer equal to the die area. |
+| `TAPEOUT-SIGNOFF-118` | error | The profile's die area or wafer.space slot is not one the boundary item knows. |
+| `TAPEOUT-SIGNOFF-120` | error | A cell name contains '#' or '/'. |
+| `TAPEOUT-SIGNOFF-121` | error | A cell name is longer than the classic GDS limit of 32 characters. |
+| `TAPEOUT-SIGNOFF-122` | error | A cell name appears in more than one STRNAME record. |
+| `TAPEOUT-SIGNOFF-123` | warning | Two cells with different content have names that differ only in case. |
+| `TAPEOUT-SIGNOFF-124` | warning | A non-PDK cell name does not carry the profile's submission prefix. |
+| `TAPEOUT-SIGNOFF-130` | error | A BOUNDARY or BOX element has zero area. |
+| `TAPEOUT-SIGNOFF-131` | error | A PATH element's points are all identical. |
+| `TAPEOUT-SIGNOFF-132` | error | A vertex is not on the PDK manufacturing grid. |
+| `TAPEOUT-SIGNOFF-140` | error | The profile requires fill and no fill cell is placed in the top cell. |
+| `TAPEOUT-SIGNOFF-141` | warning | Fill freshness is unknown because no fill provider is registered. |
+| `TAPEOUT-SIGNOFF-142` | error | The profile requires a seal ring and none is found on the records. |
+| `TAPEOUT-SIGNOFF-143` | info | A record-based presence check found its fill or seal ring cell. |
 | `TAPEOUT-SIGNOFF-550` | error | A sign-off run folder or report file cannot be written: creating the folder, writing the temporary file or renaming it failed; no partial report file is left. |
 | `TAPEOUT-SIGNOFF-551` | error | A run id is empty, longer than 64 characters or has a character outside [0-9A-Za-z-] (Q-TAPEOUT-63); it is refused. |
 | `TAPEOUT-SIGNOFF-552` | error | A results.json or latest.json file read back is larger than 256 MiB (Q-TAPEOUT-63); it is refused. |
