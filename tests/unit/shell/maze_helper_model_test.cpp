@@ -13,6 +13,7 @@
 // Owner: SHELL.
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <algorithm>
 #include <cstdlib>
@@ -332,19 +333,51 @@ TEST_CASE("Verify moves a routed net that fails back and prints Magic's errors",
 }
 
 TEST_CASE("Sort puts nets with more pins first, then the leftmost", HELPER_REQ) {
+  const bool compat = GENERATE(true, false);
+  INFO("magic-compat " << compat);
   ScriptedHost host;
-  MazeHelperModel model;
+  MazeHelperModel model(compat);
   model.load_netlist_text(" h\nb1\nb2\n\nt1\nt2\nt3\n\na1\na2\n", "f.net", host);
-  // `goto <pin>` then `box values` for each pin in list order: b at x 50, t at 0, a at 10.
+  // Only the two-pin nets tie, so only their pins are looked up: b at x 50, a at 10.
   host.answer("box values", cmd::Value{"50 0 54 4"});
   host.answer("box values", cmd::Value{"50 0 54 4"});
-  host.answer("box values", cmd::Value{"0 0 4 4"});
-  host.answer("box values", cmd::Value{"0 0 4 4"});
-  host.answer("box values", cmd::Value{"0 0 4 4"});
   host.answer("box values", cmd::Value{"10 0 14 4"});
   host.answer("box values", cmd::Value{"10 0 14 4"});
+  host.lines.clear();
   model.sort(host);
   CHECK(texts(model.nets(MazeList::unrouted)) == std::vector<std::string>{"{t1 t2 t3}", "{a1 a2}", "{b1 b2}"});
+  CHECK(host.count("goto t1") == 0);
+  CHECK(host.count("goto b1") == 1);
+  CHECK(host.count("goto a1") == 1);
+  CHECK(host.lines.back() == (compat ? "box values" : "popbox"));  // OFF restores the box
+}
+
+TEST_CASE("regression: Sort with magic-compat ON looks nets up in Tcl's merge order", HELPER_REQ) {
+  // Q-LEGACY-141. Sort ran `goto` on every pin of every net before sorting,
+  // so the console lines and the final box differed from Magic's, whose
+  // `lsort -command routecomp` calls getnetleft on both nets of each tied
+  // comparison, in its merge sort's order. Four two-pin nets x, y, z, w:
+  // Tcl merges (x,y), then (z,w), then the two pairs.
+  ScriptedHost host;
+  MazeHelperModel model(true);
+  model.load_netlist_text(" h\nx1\nx2\n\ny1\ny2\n\nz1\nz2\n\nw1\nw2\n", "f.net", host);
+  const std::map<std::string, std::string> at = {{"x", "40 0 44 4"}, {"y", "10 0 14 4"}, {"z", "30 0 34 4"},
+                                                 {"w", "20 0 24 4"}};
+  // The comparisons: (x,y) -> y x; (z,w) -> w z; (y,w) -> y; (x,w) -> w; (x,z) -> z x.
+  for (const char* net : {"x", "y", "z", "w", "y", "w", "x", "w", "x", "z"}) {
+    host.answer("box values", cmd::Value{at.at(net)});
+    host.answer("box values", cmd::Value{at.at(net)});
+  }
+  host.lines.clear();
+  model.sort(host);
+  CHECK(texts(model.nets(MazeList::unrouted)) == std::vector<std::string>{"{y1 y2}", "{w1 w2}", "{z1 z2}", "{x1 x2}"});
+  std::vector<std::string> gotos;
+  for (const std::string& line : host.lines) {
+    if (line.starts_with("goto ")) gotos.push_back(line.substr(5, 1));
+  }
+  CHECK(gotos == std::vector<std::string>{"x", "x", "y", "y", "z", "z", "w", "w", "y", "y", "w", "w", "x", "x",
+                                          "w", "w", "x", "x", "z", "z"});
+  CHECK(host.lines.back() == "box values");  // the box stays at z, Magic's last goto
 }
 
 TEST_CASE("Fence paints a ring around the top cell, then erases it", HELPER_REQ) {
@@ -460,8 +493,29 @@ TEST_CASE("netlist files over the size limit are refused", HELPER_REQ) {
   CHECK(host.printed.back().first.ends_with("is larger than 67108864 bytes; nothing loaded."));
   CHECK_FALSE(model.load_netlist(dir / "missing", host));
   CHECK(host.printed.back() == std::make_pair("Can't read netlist file " + (dir / "missing").string(), true));
+  fs::rename(dir / "big.net", dir / "big.failed");
+  model.load_netlist_text(" h\nA\nY/a\n", "inv.net", host);
+  CHECK_FALSE(model.load_failed(dir / "big", host));  // the .failed fallback is over the limit too
+  CHECK(host.printed.back().first.ends_with("is larger than 67108864 bytes; nothing loaded."));
+  CHECK(model.nets(MazeList::unrouted).size() == 1);  // the loaded nets are kept
   std::error_code ec;
   fs::remove_all(dir, ec);
+}
+
+TEST_CASE("regression: the helper's read stops past the limit, not at the size check", HELPER_REQ) {
+  // read_text checked file_size and then read to the end of the file, so a
+  // file that grew between the two bypassed the Q-SCRIPT-71 limit. The read
+  // itself is capped now; a stream stands in for the growing file.
+  std::string text;
+  std::istringstream at_limit(std::string(100, 'a'));
+  CHECK(shell::read_capped(at_limit, 100, text));
+  CHECK(text.size() == 100);
+  std::istringstream grown(std::string(200000, 'a'));
+  CHECK_FALSE(shell::read_capped(grown, 100, text));
+  CHECK(text.empty());
+  std::istringstream empty;
+  CHECK(shell::read_capped(empty, 100, text));
+  CHECK(text.empty());
 }
 
 TEST_CASE("the panel's empty state and buttons", HELPER_REQ) {

@@ -8,10 +8,13 @@
 #include "hefesto/shell/maze_helper_model.hpp"
 
 #include <algorithm>
+#include <array>
 #include <charconv>
 #include <fstream>
+#include <functional>
 #include <iterator>
 #include <limits>
+#include <map>
 #include <sstream>
 #include <utility>
 
@@ -73,6 +76,23 @@ LineKind classify(const std::string& line, tools::NetLineRules rules) {
   return line.front() == '#' ? LineKind::comment : LineKind::pin;
 }
 
+}  // namespace
+
+bool read_capped(std::istream& in, std::size_t limit, std::string& text) {
+  text.clear();
+  std::array<char, 65536> chunk{};
+  while (in.read(chunk.data(), static_cast<std::streamsize>(chunk.size())) || in.gcount() > 0) {
+    text.append(chunk.data(), static_cast<std::size_t>(in.gcount()));
+    if (text.size() > limit) {
+      text.clear();
+      return false;
+    }
+  }
+  return true;
+}
+
+namespace {
+
 /// A file's text when it opens and is not over the netlist size limit
 /// (Q-SCRIPT-62's limit, proposed for the helper's files).
 enum class ReadState : std::uint8_t { ok, missing, too_large };
@@ -85,8 +105,9 @@ ReadState read_text(const std::filesystem::path& path, std::string& text) {
   if (size > tools::kMaxNetFileBytes) return ReadState::too_large;
   std::ifstream in(path, std::ios::binary);
   if (!in) return ReadState::missing;
-  text.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
-  return ReadState::ok;
+  // The read itself is capped: a file that grew after the size check is
+  // refused too.
+  return read_capped(in, tools::kMaxNetFileBytes, text) ? ReadState::ok : ReadState::too_large;
 }
 
 /// `file`, else `file<ext>` (the scripts' fallback).
@@ -192,6 +213,90 @@ long long net_left(MazeHelperHost& host, const MazeNet& net) {
   long long left = std::numeric_limits<long long>::max();
   for (const std::string& pin : net.pins) left = std::min(left, box_left(host, pin));
   return left;
+}
+
+/// Tcl's `lsort -command` (tclCmdIL.c Tcl_LsortObjCmd and MergeLists): a
+/// bottom-up merge sort over linked elements, so the comparator runs on
+/// the same pairs in the same order as Magic's script. `cmp(a, b)` takes
+/// element indexes and answers <0, 0 or >0; returns the sorted indexes.
+class TclMergeSort {
+ public:
+  using Cmp = std::function<int(std::size_t, std::size_t)>;
+
+  TclMergeSort(std::size_t n, Cmp cmp) : next_(n, kNil), cmp_(std::move(cmp)) {}
+
+  std::vector<std::size_t> run() {
+    std::array<std::size_t, kLists> sub{};
+    sub.fill(kNil);
+    for (std::size_t j = 0; j < next_.size(); ++j) {
+      std::size_t el = j;
+      std::size_t i = 0;
+      for (; i < kLists && sub[i] != kNil; ++i) {
+        el = merge(sub[i], el);
+        sub[i] = kNil;
+      }
+      sub[std::min(i, kLists - 1)] = el;
+    }
+    std::size_t el = kNil;
+    for (const std::size_t s : sub) el = merge(s, el);
+    std::vector<std::size_t> order;
+    order.reserve(next_.size());
+    for (; el != kNil; el = next_[el]) order.push_back(el);
+    return order;
+  }
+
+ private:
+  static constexpr std::size_t kNil = std::numeric_limits<std::size_t>::max();
+  static constexpr std::size_t kLists = 30;  // NUM_LISTS
+
+  std::size_t merge(std::size_t left, std::size_t right) {
+    if (left == kNil) return right;
+    if (right == kNil) return left;
+    std::size_t head = kNil;
+    std::size_t tail = kNil;
+    while (left != kNil && right != kNil) {
+      std::size_t& from = cmp_(left, right) > 0 ? right : left;
+      (head == kNil ? head : next_[tail]) = from;
+      tail = from;
+      from = next_[from];
+    }
+    next_[tail] = left != kNil ? left : right;
+    return head;
+  }
+
+  std::vector<std::size_t> next_;
+  Cmp cmp_;
+};
+
+/// `routecomp` (mazeroute.tcl:322-335): more pins first; on a tie the net
+/// whose leftmost pin is further left, by `getnetleft` on both nets each
+/// time (its `goto`s move the box). Never 0.
+int routecomp(MazeHelperHost& host, const MazeNet& a, const MazeNet& b) {
+  if (a.pins.size() != b.pins.size()) return a.pins.size() > b.pins.size() ? -1 : 1;
+  const long long aleft = net_left(host, a);
+  const long long bleft = net_left(host, b);
+  return aleft > bleft ? 1 : -1;
+}
+
+/// Native Sort (magic-compat OFF): each net's leftmost pin is looked up
+/// once, only for nets that share their pin count with another net, and
+/// the box is restored afterwards.
+std::vector<std::size_t> native_sort_order(MazeHelperHost& host, const std::vector<MazeNet>& nets) {
+  std::map<std::size_t, int> per_count;
+  for (const MazeNet& n : nets) ++per_count[n.pins.size()];
+  std::vector<long long> left(nets.size(), 0);
+  (void)host.run({"pushbox"});
+  for (std::size_t i = 0; i < nets.size(); ++i) {
+    if (per_count[nets[i].pins.size()] > 1) left[i] = net_left(host, nets[i]);
+  }
+  (void)host.run({"popbox"});
+  std::vector<std::size_t> order(nets.size());
+  for (std::size_t i = 0; i < order.size(); ++i) order[i] = i;
+  std::stable_sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b) {
+    if (nets[a].pins.size() != nets[b].pins.size()) return nets[a].pins.size() > nets[b].pins.size();
+    return left[a] < left[b];
+  });
+  return order;
 }
 
 std::vector<MazeRow> rows(const std::vector<MazeNet>& nets) {
@@ -523,17 +628,19 @@ void MazeHelperModel::verify(MazeHelperHost& host, MazeList column, bool verbose
 // --- sort, fence ---------------------------------------------------------------------------
 
 void MazeHelperModel::sort(MazeHelperHost& host) {
-  // mazeroute.tcl:309-350: more pins first, then the leftmost pin; Tcl's
-  // `lsort -command` is a stable merge sort, and routecomp never answers 0.
-  std::vector<std::pair<long long, MazeNet>> keyed;
-  keyed.reserve(unrouted_.size());
-  for (MazeNet& n : unrouted_) keyed.emplace_back(net_left(host, n), std::move(n));
-  std::stable_sort(keyed.begin(), keyed.end(), [](const auto& a, const auto& b) {
-    if (a.second.pins.size() != b.second.pins.size()) return a.second.pins.size() > b.second.pins.size();
-    return a.first < b.first;
-  });
-  unrouted_.clear();
-  for (auto& [left, net] : keyed) unrouted_.push_back(std::move(net));
+  // mazeroute.tcl:309-350: more pins first, then the leftmost pin. Q-LEGACY-141:
+  // magic-compat ON runs routecomp in Tcl's merge order, so the `goto`s and
+  // the final box are Magic's; OFF looks each tied net up once and keeps the box.
+  const std::vector<std::size_t> order =
+      magic_compat_
+          ? TclMergeSort(unrouted_.size(),
+                         [&](std::size_t a, std::size_t b) { return routecomp(host, unrouted_[a], unrouted_[b]); })
+                .run()
+          : native_sort_order(host, unrouted_);
+  std::vector<MazeNet> sorted;
+  sorted.reserve(order.size());
+  for (const std::size_t i : order) sorted.push_back(std::move(unrouted_[i]));
+  unrouted_ = std::move(sorted);
 }
 
 void MazeHelperModel::fence(MazeHelperHost& host) {

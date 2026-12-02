@@ -18,13 +18,17 @@
 //   - Q-LEGACY-49: Route leaves a net with fewer than two pins in the
 //     unrouted list with a ▲ mark and a console note, and goes on;
 //   - Q-LEGACY-54: no parameter window, no Params button;
-//   - proposed rows of round 4 (see design.md D15 notes): the netlist's
-//     line rules follow Q-SCRIPT-60 per mode; netlist and failed-net files
-//     over tools::kMaxNetFileBytes are refused; Save failed… writes the file
-//     the user chose (Magic's `savefailed` overwrites the loaded netlist);
-//     the panel's Interrupt ends the run after the current route; with
+//   - rows of round 4 (approved 2026-12-02): the netlist's line rules
+//     follow Q-SCRIPT-60 per mode (Q-SCRIPT-70); netlist and failed-net
+//     files over tools::kMaxNetFileBytes are refused, the read itself capped
+//     (Q-SCRIPT-71); Save failed… writes the file the user chose (Magic's
+//     `savefailed` overwrites the loaded netlist; Q-LEGACY-138); the panel's
+//     Interrupt ends the run after the current route (Q-LEGACY-139); with
 //     `magic-compat` OFF a new netlist clears the endpoint-obstruction flag
-//     (Magic's `set $Opts(preproutes) 0` sets another variable).
+//     (Magic's `set $Opts(preproutes) 0` sets another variable; Q-LEGACY-140);
+//     Sort with `magic-compat` ON compares nets in Tcl's merge-sort order, so
+//     its `goto`s and final box are Magic's, and OFF looks each tied net up
+//     once and restores the box (Q-LEGACY-141).
 //
 // Toolkit-free and unit-tested (tests/unit/shell/maze_helper_model_test.cpp).
 // Not on iPadOS (hefesto-ipad-feature-scope).
@@ -36,6 +40,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <iosfwd>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -45,6 +50,11 @@
 #include "hefesto/tools/mazeroute.hpp"
 
 namespace hefesto::shell {
+
+/// Reads `in` into `text`, stopping past `limit` bytes: false (with
+/// `text` cleared) when the stream holds more than `limit` bytes, so a
+/// file that grows after its size check is refused too (Q-SCRIPT-71).
+bool read_capped(std::istream& in, std::size_t limit, std::string& text);
 
 /// The panel's two lists.
 enum class MazeList : std::uint8_t { unrouted, routed };
