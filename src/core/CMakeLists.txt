@@ -102,9 +102,6 @@ add_library(hefesto::core ALIAS hefesto_core)
 #       LVSHIER, lvs/report LVSREP, lvs/cmd LVSCMD, sim/engine SIMENG,
 #       sim/deck SIMDECK, sim/result SIMRES, sim/probe SIMPROBE, sim/cmd
 #       SIMCMD, sim/runset SIMADV, sim/meas SIMMEAS)
-#   M13 (openspec/changes/m13-tapeout-signoff/design.md D3): tapeout/ shared
-#       by the fill, sealring, signoff and shuttle changes (shell created by
-#       the first to merge; each owns its subdirectory and its sources.cmake)
 set(HEFESTO_CORE_AREAS tech db cell display view pdk app undo select connect ui wiring drc hints
                        script pcell tools gui mask gds cif lef def oasis extflat extract schem view3d
                        netlist extresist antenna lvs sim plot route tapeout)
