@@ -12,7 +12,7 @@ G (wafer.space 0p5x0p5): three Metal1 shapes 0.20 um wide.
 
 ## Reference
 
-KLayout 0.30.0 running the pinned `gf180mcu.drc` with decks `all,-density,-antenna`, and Magic 8.3.694 running tt's `magic_drc.tcl` with the gf180mcuD `.magicrc`. tt's `klayout_gf180mcuD_drc` runs the deck in `deep` mode, which stops in KLayout 0.30.0 with "Heap lost: the DeepShapeStore container no longer exists in Region::edges" at rule V1.1 (tt asks for KLayout >= 0.30.8); its failed verdict is kept, and the deck reference is the same deck run directly with `run_mode=flat` (step `deck-gf180mcu-flat`).
+KLayout 0.30.0 running the pinned `gf180mcu.drc` with decks `all,-density,-antenna`, and Magic 8.3.694 running tt's `magic_drc.tcl` with the gf180mcuD `.magicrc`. tt's `klayout_gf180mcuD_drc` runs the deck in `deep` mode, which stops in KLayout 0.30.0 with "Heap lost: the DeepShapeStore container no longer exists in Region::edges" at rule V1.1 (tt asks for KLayout >= 0.30.8); its failed verdict is kept, and the same deck run directly with `run_mode=flat` (step `deck-gf180mcu-flat`) stops at rule DN.1 with "'nets': No netlist extractor available" (its connectivity rules need deep mode). Both deck runs are captured as they end (deterministic, but aborted: the 0-item report is not a deck verdict), so the deck item of this case has no tool reference in the capture image; its oracle is the hand derivation below.
 
 - `tt-magic_drc-gf180mcuD` (python)
 - `tt-klayout_gf180mcuD_drc` (python)
@@ -30,5 +30,11 @@ The three Metal1 rectangles are 0.20 um wide, under gf180mcu M1.1 (0.23 um), so 
 errors. wafer.space runs Magic DRC as non-gating, so the item's severity is `warning` and it never blocks
 `ready` (scenario "Non-gating for wafer.space"). `ready` is then decided by the gating deck item: it is
 `ready` only if the captured `gf180mcu.drc` report has no item (and every other blocking item passes); the
-deck may flag the same Metal1 widths, in which case the run is not `ready`. Replay checks this against
-`expected/ws_magic_errors.gf180mcu_drc.lyrdb.json`.
+deck may flag the same Metal1 widths, in which case the run is not `ready`. The pinned `gf180mcu.drc` does not
+complete in KLayout 0.30.0 (see Reference), so the deck verdict is not captured: replay runs the deck item
+through a fake runner and checks only the Magic item's severity and that `ready` follows the deck item. Magic's
+own report (`expected/ws_magic_errors.magic_drc.txt`) is a tool reference.
+
+## Notes
+
+KLayout deck reference missing: the capture image's KLayout 0.30.0 cannot finish the pinned gf180mcu.drc (deep mode: DeepShapeStore heap lost; flat mode: connectivity rules need deep mode).

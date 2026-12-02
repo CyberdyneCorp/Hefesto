@@ -565,7 +565,9 @@ def case09() -> Case:
         derivation="""The clean tile has one 1 x 1 um met1 square (width and area above met1.1 0.14 um and met1.6
 0.083 um2): `[INFO]: COUNT: 0` and pass (scenario "Clean sky130 tile"). The error tile adds three met1
 rectangles 0.10 um wide, 10 um apart: each violates met1.1, so the item fails; the rectangles Magic reports
-for them (and so the COUNT) are the reference's.""")
+for them (and so the COUNT) are the reference's.""",
+        notes="Captured: Magic 8.3.694 reports `[INFO]: COUNT: 2` for the three straps (two met1.1 rectangles, at "
+              "x = 20.100 and 30.100 um; none for the strap at x = 40 um). Hefesto's report must reproduce that.")
 
 
 def case10() -> Case:
@@ -590,7 +592,10 @@ def case10() -> Case:
         "running tt's `magic_drc.tcl` with the gf180mcuD `.magicrc`. tt's `klayout_gf180mcuD_drc` runs the deck in "
         "`deep` mode, which stops in KLayout 0.30.0 with \"Heap lost: the DeepShapeStore container no longer "
         "exists in Region::edges\" at rule V1.1 (tt asks for KLayout >= 0.30.8); its failed verdict is kept, and "
-        "the deck reference is the same deck run directly with `run_mode=flat` (step `deck-gf180mcu-flat`).",
+        "the same deck run directly with `run_mode=flat` (step `deck-gf180mcu-flat`) stops at rule DN.1 with \"'nets': "
+        "No netlist extractor available\" (its connectivity rules need deep mode). Both deck runs are captured as "
+        "they end (deterministic, but aborted: the 0-item report is not a deck verdict), so the deck item of this case "
+        "has no tool reference in the capture image; its oracle is the hand derivation below.",
         "the Magic DRC item's severity (`oracle.json`); the deck item's result against the captured `.lyrdb`; "
         "`ready` as derived below.",
         files, [signoff_run("ws", "ws_magic_errors.gds", "waferspace-gf180mcu", overrides={"slot": "0p5x0p5"},
@@ -599,8 +604,12 @@ def case10() -> Case:
 errors. wafer.space runs Magic DRC as non-gating, so the item's severity is `warning` and it never blocks
 `ready` (scenario "Non-gating for wafer.space"). `ready` is then decided by the gating deck item: it is
 `ready` only if the captured `gf180mcu.drc` report has no item (and every other blocking item passes); the
-deck may flag the same Metal1 widths, in which case the run is not `ready`. Replay checks this against
-`expected/ws_magic_errors.gf180mcu_drc.lyrdb.json`.""")
+deck may flag the same Metal1 widths, in which case the run is not `ready`. The pinned `gf180mcu.drc` does not
+complete in KLayout 0.30.0 (see Reference), so the deck verdict is not captured: replay runs the deck item
+through a fake runner and checks only the Magic item's severity and that `ready` follows the deck item. Magic's
+own report (`expected/ws_magic_errors.magic_drc.txt`) is a tool reference.""",
+        notes="KLayout deck reference missing: the capture image's KLayout 0.30.0 cannot finish the pinned "
+              "gf180mcu.drc (deep mode: DeepShapeStore heap lost; flat mode: connectivity rules need deep mode).")
 
 
 def ihp_chip(top: str, *shapes: bytes) -> bytes:

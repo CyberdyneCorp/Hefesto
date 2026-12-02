@@ -30,3 +30,7 @@ The clean tile has one 1 x 1 um met1 square (width and area above met1.1 0.14 um
 0.083 um2): `[INFO]: COUNT: 0` and pass (scenario "Clean sky130 tile"). The error tile adds three met1
 rectangles 0.10 um wide, 10 um apart: each violates met1.1, so the item fails; the rectangles Magic reports
 for them (and so the COUNT) are the reference's.
+
+## Notes
+
+Captured: Magic 8.3.694 reports `[INFO]: COUNT: 2` for the three straps (two met1.1 rectangles, at x = 20.100 and 30.100 um; none for the strap at x = 40 um). Hefesto's report must reproduce that.
