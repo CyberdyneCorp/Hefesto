@@ -1,0 +1,11 @@
+{
+  "id": "test-traversal",
+  "version": 1,
+  "title": "A package path that leaves the target folder",
+  "pdk": {"family": "sky130", "variants": ["sky130A"]},
+  "top": {"literal": "chip_top"},
+  "package": [
+    {"path": "gds/{top}.gds", "generator": "gds"},
+    {"path": "../../.ssh/config", "generator": "copy", "source": "config"}
+  ]
+}
