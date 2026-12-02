@@ -1,0 +1,286 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 The Hefesto Authors
+//
+// lvs-hierarchy and lvs-reports, M9 round 8 (LVSFLOW): R6-8 (which cells a
+// `-noflatten` entry prohibits, read with R6-21), R6-28 (`M` of a
+// series-merged device in the structured result) and the linear rule-2 pin
+// name pass. Every netlist is Hefesto-authored from the spec.
+//
+// Owner: LVSHIER.
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <chrono>
+#include <cstddef>
+#include <optional>
+#include <random>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "hefesto/lvs/net/names.hpp"
+#include "hier_fixture.hpp"
+#include "sanitizers.hpp"
+
+namespace {
+
+using lvs_hier_test::circuit;
+using lvs_hier_test::contains;
+using lvs_hier_test::log_of;
+using lvs_hier_test::run;
+namespace lvs = hefesto::lvs;
+
+// ------------------------------------------------------------ R6-8
+
+/// Two subcells that differ between the circuits (`bottom` is the class of
+/// one device), `axb` read before `a.b`: the entry `a.b` names `a.b`, and
+/// as the pattern `^a.b$` also matches `axb`.
+std::string dotted_pair(std::string_view bottom) {
+  std::string text;
+  for (const std::string name : {"axb", "a.b"}) {
+    text += ".subckt " + name + " A Y VDD VSS\nM1 Y A VDD VDD pfet\nM2 Y A VSS VSS " + std::string{bottom} +
+            "\n.ends\n";
+  }
+  return text + ".subckt top A Y Z VDD VSS\nX1 A Y VDD VSS axb\nX2 A Z VDD VSS a.b\n.ends\n";
+}
+
+lvs::LvsResult dotted_run(bool compat) {
+  lvs::RunOptions options;
+  options.netgen_compat = compat;
+  options.noflatten = {"a.b"};
+  return run(dotted_pair("nfet"), dotted_pair("pfet"), options);
+}
+
+TEST_CASE("A no-flatten pattern prohibits only its first match in read order with netgen-compat ON",
+          "[cap:lvs-hierarchy][req:Black boxes and flattening prohibitions]") {
+  // R6-8 (A), approved 2026-12-01, read with R6-21: `a.b` names a cell, so
+  // the run goes on; up front it prohibits only `axb` (the first match in
+  // read order), and the per-pair check compares the entry as a plain
+  // string, so only the pair `a.b` is black-boxed. `axb` is logged as to be
+  // flattened but stays prohibited.
+  const auto result = dotted_run(true);
+  CHECK_FALSE(result.input_error);
+  const auto log = log_of(result);
+  CHECK(result.failed_subcells == std::vector<std::string>{"a.b(0)", "a.b(1)"});
+  CHECK(contains(log, "  Continuing with black-boxed subcircuits a.b a.b\n"));
+  CHECK(contains(log, "  Flattening non-matched subcircuits axb axb\n"));
+  CHECK_FALSE(contains(log, "black-boxed subcircuits axb axb"));
+}
+
+TEST_CASE("A no-flatten pattern prohibits every matching cell with netgen-compat OFF",
+          "[cap:lvs-hierarchy][req:Black boxes and flattening prohibitions]") {
+  // R6-8 (A), approved 2026-12-01: OFF prohibits every cell `^a.b$`
+  // matches and applies the same pattern at the per-pair check.
+  const auto result = dotted_run(false);
+  CHECK_FALSE(result.input_error);
+  const auto log = log_of(result);
+  CHECK(contains(log, "  Continuing with black-boxed subcircuits axb axb\n"));
+  CHECK(contains(log, "  Continuing with black-boxed subcircuits a.b a.b\n"));
+  CHECK_FALSE(contains(log, "Flattening non-matched subcircuits"));
+  CHECK(result.failed_subcells.size() == 4);
+}
+
+TEST_CASE("A pattern-only no-flatten entry still ends the run with netgen-compat ON",
+          "[cap:lvs-hierarchy][req:Black boxes and flattening prohibitions]") {
+  // R6-21 runs before R6-8: `a.?b` names no cell, so ON stops with
+  // LVS-HIER-007 while OFF black-boxes both pairs.
+  lvs::RunOptions options;
+  options.noflatten = {"a.?b"};
+  options.netgen_compat = true;
+  CHECK(run(dotted_pair("nfet"), dotted_pair("pfet"), options).input_error);
+  options.netgen_compat = false;
+  const auto off = run(dotted_pair("nfet"), dotted_pair("pfet"), options);
+  CHECK_FALSE(off.input_error);
+  CHECK(off.failed_subcells.size() == 4);
+}
+
+// ------------------------------------------------------------ R6-28
+
+/// `M` reported for circuit 1's device of the first property pair whose
+/// key is `M`, or nullopt.
+std::optional<std::string> reported_m(const lvs::LvsResult& result) {
+  for (const auto& report : result.reports) {
+    for (const auto& pair : report.properties) {
+      for (const auto& value : pair.values1) {
+        if (value.key == "M") {
+          return value.value;
+        }
+      }
+    }
+  }
+  return std::nullopt;
+}
+
+// Circuit 1: a parallel pair of 1k resistors in series with a third
+// (records {value=1k}, {value=1k}, {_tag=+, value=1k}); circuit 2: one
+// resistor with M=4, so the pair has an `M` property error (the text
+// report prints `M circuit1: 2   circuit2: 4`).
+constexpr std::string_view kSeriesOne = ".subckt top a b\nR1 a m 1k\nR2 a m 1k\nR3 m b 1k\n.ends\n";
+constexpr std::string_view kSeriesTwo = ".subckt top a b\nR1 a b 1k M=4\n.ends\n";
+
+/// `one` against `two` with series merging allowed for class `r`.
+lvs::LvsResult series_run(std::string_view one, std::string_view two, bool compat) {
+  auto first = circuit(one, "one.spice", 0);
+  auto second = circuit(two, "two.spice", 1);
+  lvs_hier_test::cell(first, "r", 0).flags.series_combinable = true;
+  lvs_hier_test::cell(second, "r", 1).flags.series_combinable = true;
+  lvs::RunOptions options;
+  options.netgen_compat = compat;
+  return run(std::move(first), std::move(second), options);
+}
+
+TEST_CASE("The merged multiplier of a series chain counts the chain once with netgen-compat OFF",
+          "[cap:lvs-reports][req:JSON file]") {
+  // R6-28 (C), approved 2026-12-01: OFF sums `M` only over records that
+  // do not join their predecessor in series.
+  const auto m = reported_m(series_run(kSeriesOne, kSeriesTwo, false));
+  REQUIRE(m.has_value());
+  CHECK(*m == "2");
+  // Two resistors in series against one with M=2: the chain counts once.
+  const auto chain = reported_m(series_run(".subckt top a b\nR1 a m 1k\nR2 m b 1k\n.ends\n",
+                                           ".subckt top a b\nR1 a b 1k M=2\n.ends\n", false));
+  REQUIRE(chain.has_value());
+  CHECK(*chain == "1");
+}
+
+TEST_CASE("The merged multiplier sums every record with netgen-compat ON",
+          "[cap:lvs-reports][req:JSON file]") {
+  // R6-28 (C): ON keeps the sum over every record until the series capture
+  // of round 8 shows netgen's value (deferred).
+  const auto m = reported_m(series_run(kSeriesOne, kSeriesTwo, true));
+  REQUIRE(m.has_value());
+  CHECK(*m == "3");
+}
+
+TEST_CASE("The merged multiplier is reported for a class that declares no M",
+          "[cap:lvs-reports][req:JSON file]") {
+  // Proposed row R8-FLOW-1 (both modes): `M` is implicit on every class, so
+  // two parallel resistors against one report `M` "2" against "1" in the
+  // structured result, as the text report prints them; it was
+  // `(no matching parameter)` because the resistor class declares no `M`.
+  for (const bool compat : {true, false}) {
+    lvs::RunOptions options;
+    options.netgen_compat = compat;
+    const auto result = run(".subckt top a b\nR1 a b 1k\nR2 a b 1k\n.ends\n", ".subckt top a b\nR1 a b 1k\n.ends\n",
+                            options);
+    const auto m = reported_m(result);
+    REQUIRE(m.has_value());
+    CHECK(*m == "2");
+  }
+}
+
+// ------------------------------------------------------------ pin names
+
+/// A cell named `name` with one disconnected port per entry of `ports`.
+lvs::CellId port_cell(lvs::NetlistDb& db, const std::string& name, const std::vector<std::string>& ports,
+                      lvs::FileNumber file) {
+  lvs::Cell cell{name, file};
+  cell.device_class = lvs::DeviceClass::subcircuit;
+  for (const auto& port : ports) {
+    const auto net = cell.add_net("n" + std::to_string(cell.nets.size()));
+    cell.ports.push_back(lvs::Port{port, net, false});
+  }
+  return db.add_cell(std::move(cell));
+}
+
+/// The pre-round-8 rule 2 (ports1 x ports2) for cells whose ports are all
+/// disconnected, as rows: each circuit-1 port with its partner, then the
+/// unpaired circuit-2 ports.
+std::vector<lvs::PinRow> reference_rows(const std::vector<std::string>& a, const std::vector<std::string>& b,
+                                        bool ci) {
+  const auto proxied = [ci](const std::string& p, const std::string& n) {
+    return p.starts_with("proxy") && lvs::names_equal(p.substr(5), n, ci);
+  };
+  std::vector<bool> used(b.size(), false);
+  std::vector<lvs::PinRow> rows;
+  for (const auto& n1 : a) {
+    std::string partner = "(no matching pin)";
+    for (std::size_t j = 0; j < b.size(); ++j) {
+      if (!used[j] && (lvs::pin_names_equal(n1, b[j], ci, false) || proxied(n1, b[j]) || proxied(b[j], n1))) {
+        used[j] = true;
+        partner = b[j];
+        break;
+      }
+    }
+    rows.push_back(lvs::PinRow{n1, partner});
+  }
+  for (std::size_t j = 0; j < b.size(); ++j) {
+    if (!used[j]) {
+      rows.push_back(lvs::PinRow{"(no matching pin)", b[j]});
+    }
+  }
+  return rows;
+}
+
+std::vector<std::string> random_names(std::mt19937& rng, std::size_t n) {
+  static const std::vector<std::string> bases{"a", "A", "b", "a!", "\\a", "\\a ", "\\A ", "proxya", "PROXYa",
+                                              "proxy\\a", "\\proxya", "a[0]", "\\b!", "b ", "\\"};
+  std::uniform_int_distribution<std::size_t> pick(0, bases.size() - 1);
+  std::vector<std::string> names;
+  for (std::size_t k = 0; k < n; ++k) {
+    names.push_back(bases[pick(rng)]);
+  }
+  return names;
+}
+
+TEST_CASE("Pin matching by name pairs as the quadratic rule did", "[cap:lvs-hierarchy][req:Pin matching]") {
+  // Round-8 hardening: rule 2 goes through a name index. Its pairs must be
+  // those of the former scan (first unused circuit-2 port in port order) for
+  // escaped names, `!`, `proxy` prefixes and duplicates, in both case modes
+  // and both netgen-compat modes.
+  std::mt19937 rng{20261201};
+  for (int round = 0; round < 200; ++round) {
+    const auto a = random_names(rng, 8);
+    const auto b = random_names(rng, 8);
+    for (const bool ci : {true, false}) {
+      for (const bool compat : {true, false}) {
+        lvs::NetlistDb db1;
+        lvs::NetlistDb db2;
+        const auto c1 = port_cell(db1, "c", a, 0);
+        const auto c2 = port_cell(db2, "c", b, 1);
+        lvs::PinMatchInput input;
+        input.case_insensitive = ci;
+        input.netgen_compat = compat;
+        const auto result = lvs::match_pins(db1, c1, db2, c2, input, {});
+        const auto expected = reference_rows(a, b, ci);
+        REQUIRE(result.rows.size() == expected.size());
+        for (std::size_t k = 0; k < expected.size(); ++k) {
+          CHECK(result.rows[k].left == expected[k].left);
+          CHECK(result.rows[k].right == expected[k].right);
+        }
+      }
+    }
+  }
+}
+
+TEST_CASE("Pin matching by name is linear in the port counts", "[cap:lvs-hierarchy][req:Pin matching]") {
+  // Round-8 hardening (open item of the round-6 fix pass): 40 000 ports per
+  // cell in reverse order, case-folded, took ports1 x ports2 name
+  // comparisons (1.6e9); the index makes it linear. Both modes.
+  constexpr std::size_t kPorts = 40'000;
+  std::vector<std::string> a;
+  std::vector<std::string> b;
+  for (std::size_t k = 0; k < kPorts; ++k) {
+    a.push_back("p" + std::to_string(k));
+    b.push_back("P" + std::to_string(kPorts - 1 - k));
+  }
+  for (const bool compat : {true, false}) {
+    lvs::NetlistDb db1;
+    lvs::NetlistDb db2;
+    const auto c1 = port_cell(db1, "big", a, 0);
+    const auto c2 = port_cell(db2, "big", b, 1);
+    lvs::PinMatchInput input;
+    input.netgen_compat = compat;
+    input.forced = true;
+    const auto start = std::chrono::steady_clock::now();
+    const auto result = lvs::match_pins(db1, c1, db2, c2, input, {});
+    const auto elapsed = std::chrono::steady_clock::now() - start;
+    CHECK(result.result == 1);
+    REQUIRE(result.pins2.size() == kPorts);
+    CHECK(result.pins2.front() == "P0");
+    CHECK(result.pins2.back() == "P" + std::to_string(kPorts - 1));
+    CHECK(elapsed < hefesto::test::kLinearTimeBound);
+  }
+}
+
+}  // namespace
