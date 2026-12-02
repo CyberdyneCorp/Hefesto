@@ -1,0 +1,18 @@
+* SIM-NET-07 reference deck ihp: input/ihp.cir plus its control block
+* SPDX-License-Identifier: Apache-2.0
+* Copyright 2026 The Hefesto Authors
+.lib "/work/input/pdk/ihp-sg13g2/libs.tech/ngspice/models/cornerMOSlv.lib" mos_tt
+Vd d 0 1.2
+Vg g 0 1.2
+Vm d d1 0
+XM1 d1 g 0 0 sg13_lv_nmos w=1u l=0.13u ng=1
+.op
+.control
+set numdgt=12
+run
+setplot op1
+write /work/out/ihp.raw
+let hv_ihp_id = i(Vm)
+echo "CSV ihp_id,$&hv_ihp_id"
+.endc
+.end

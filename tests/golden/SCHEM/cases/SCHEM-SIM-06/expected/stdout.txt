@@ -1,0 +1,45 @@
+placed M1 sg13g2_pr/sg13_lv_nmos.sym
+placed Q1 sg13g2_pr/npn13G2.sym
+placed annot_M1 /pdk/ihp-sg13g2/libs.tech/xschem/sg13g2_pr/annotate_fet_params.sym
+placed annot_Q1 /pdk/ihp-sg13g2/libs.tech/xschem/sg13g2_pr/annotate_bip_params.sym
+netlist 1
+annotate_op -> 0 {}
+raw loaded -> 0 0
+M1 text 1: M1
+M1 text 2: G
+M1 text 3: sg13_lv_nmos
+M1 text 4: m=1
+M1 text 5: ng=1
+M1 text 6: l=0.13u
+M1 text 7: w=0.15u
+M1 text 8: S
+M1 text 9: D
+M1 text 10: B
+Q1 text 1: Nx=1
+Q1 text 2: npn13G2
+Q1 text 3: S
+Q1 text 4: Q1
+annot_M1 text 1: {ids   = NaN
+gm    = NaN
+gds   = NaN
+vth   = NaN
+vgs   = NaN
+vdss  = NaN
+vds   = NaN
+cgg   = NaN
+ft    = NaN
+gm/id = NaN
+}
+annot_M1 text 2: M1
+annot_Q1 text 1: {gm   = NaN
+go   = NaN
+rin  = NaN
+vbe  = NaN
+vce  = NaN
+ib   = NaN
+ic   = NaN
+cbe  = NaN
+cbc  = NaN
+ft   = NaN
+}
+annot_Q1 text 2: Q1

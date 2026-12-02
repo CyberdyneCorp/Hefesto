@@ -1,0 +1,18 @@
+* SIM-RES-04 reference deck rc1: input/rc1.cir plus its control block
+* SPDX-License-Identifier: Apache-2.0
+* Copyright 2026 The Hefesto Authors
+V1 in 0 PULSE(0 1 0 1p 1p 1 2)
+R1 in out 1k
+C1 out 0 1p
+.tran 100p 100n
+.control
+set numdgt=12
+run
+setplot tran1
+write /work/out/rc1.raw
+let hv_v_out_end = v(out)[length(time)-1]
+echo "CSV v_out_end,$&hv_v_out_end"
+let hv_t_end = time[length(time)-1]
+echo "CSV t_end,$&hv_t_end"
+.endc
+.end

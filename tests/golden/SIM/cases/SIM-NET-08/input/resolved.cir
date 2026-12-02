@@ -1,0 +1,8 @@
+* SIM-NET-08 deck resolved (Hefesto-authored, tools/golden/authoring/sim_cases.py)
+* SPDX-License-Identifier: Apache-2.0
+* Copyright 2026 The Hefesto Authors
+.include /work/input/models/local.lib
+X1 a 0 rload
+V1 a 0 1
+.op
+.end

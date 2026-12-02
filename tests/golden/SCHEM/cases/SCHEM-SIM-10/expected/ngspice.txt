@@ -1,0 +1,263 @@
+== simulate: exit 0
+Note: v1: dc value used for op instead of transient time=0 value.
+
+Note: Compatibility modes selected: hs a
+
+
+Circuit: ** sch_path: /pdk/sky130a/libs.tech/xschem/sky130_tests/test_customplot.sch
+
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+Reset re-loads circuit ** sch_path: /pdk/sky130a/libs.tech/xschem/sky130_tests/test_customplot.sch
+
+Circuit: ** sch_path: /pdk/sky130a/libs.tech/xschem/sky130_tests/test_customplot.sch
+
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+ Reference value :  0.00000e+00Note: v1: dc value used for op instead of transient time=0 value.
+
+No. of Data Rows : 1
+binary raw file "test_customplot.raw"
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+Operating point simulation skipped by 'uic',
+  now using transient initial conditions.
+
+No. of Data Rows : 5018
+Note: v1: dc value used for op instead of transient time=0 value.
+Note: v1: dc value used for op instead of transient time=0 value.
+tdiff               =  3.20076e-07 targ=  3.20576e-07 trig=  5.00000e-10
+binary raw file "test_customplot.raw"
+Reset re-loads circuit ** sch_path: /pdk/sky130a/libs.tech/xschem/sky130_tests/test_customplot.sch
+
+Circuit: ** sch_path: /pdk/sky130a/libs.tech/xschem/sky130_tests/test_customplot.sch
+
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+No. of Data Rows : 1
+binary raw file "test_customplot.raw"
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+Operating point simulation skipped by 'uic',
+  now using transient initial conditions.
+
+No. of Data Rows : 5020
+Note: v1: dc value used for op instead of transient time=0 value.
+Note: v1: dc value used for op instead of transient time=0 value.
+tdiff               =  1.41176e-07 targ=  1.41676e-07 trig=  5.00000e-10
+binary raw file "test_customplot.raw"
+Reset re-loads circuit ** sch_path: /pdk/sky130a/libs.tech/xschem/sky130_tests/test_customplot.sch
+
+Circuit: ** sch_path: /pdk/sky130a/libs.tech/xschem/sky130_tests/test_customplot.sch
+
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+No. of Data Rows : 1
+binary raw file "test_customplot.raw"
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+Operating point simulation skipped by 'uic',
+  now using transient initial conditions.
+
+No. of Data Rows : 5020
+Note: v1: dc value used for op instead of transient time=0 value.
+Note: v1: dc value used for op instead of transient time=0 value.
+tdiff               =  9.02390e-08 targ=  9.07390e-08 trig=  5.00000e-10
+binary raw file "test_customplot.raw"
+Reset re-loads circuit ** sch_path: /pdk/sky130a/libs.tech/xschem/sky130_tests/test_customplot.sch
+
+Circuit: ** sch_path: /pdk/sky130a/libs.tech/xschem/sky130_tests/test_customplot.sch
+
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+No. of Data Rows : 1
+binary raw file "test_customplot.raw"
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+Operating point simulation skipped by 'uic',
+  now using transient initial conditions.
+
+No. of Data Rows : 5020
+Note: v1: dc value used for op instead of transient time=0 value.
+Note: v1: dc value used for op instead of transient time=0 value.
+tdiff               =  6.62153e-08 targ=  6.67153e-08 trig=  5.00000e-10
+binary raw file "test_customplot.raw"
+Reset re-loads circuit ** sch_path: /pdk/sky130a/libs.tech/xschem/sky130_tests/test_customplot.sch
+
+Circuit: ** sch_path: /pdk/sky130a/libs.tech/xschem/sky130_tests/test_customplot.sch
+
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+No. of Data Rows : 1
+binary raw file "test_customplot.raw"
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+Operating point simulation skipped by 'uic',
+  now using transient initial conditions.
+
+No. of Data Rows : 5020
+Note: v1: dc value used for op instead of transient time=0 value.
+Note: v1: dc value used for op instead of transient time=0 value.
+tdiff               =  5.22213e-08 targ=  5.27213e-08 trig=  5.00000e-10
+binary raw file "test_customplot.raw"
+Reset re-loads circuit ** sch_path: /pdk/sky130a/libs.tech/xschem/sky130_tests/test_customplot.sch
+
+Circuit: ** sch_path: /pdk/sky130a/libs.tech/xschem/sky130_tests/test_customplot.sch
+
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+No. of Data Rows : 1
+binary raw file "test_customplot.raw"
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+Operating point simulation skipped by 'uic',
+  now using transient initial conditions.
+
+No. of Data Rows : 5020
+Note: v1: dc value used for op instead of transient time=0 value.
+Note: v1: dc value used for op instead of transient time=0 value.
+tdiff               =  4.31388e-08 targ=  4.36388e-08 trig=  5.00000e-10
+binary raw file "test_customplot.raw"
+Reset re-loads circuit ** sch_path: /pdk/sky130a/libs.tech/xschem/sky130_tests/test_customplot.sch
+
+Circuit: ** sch_path: /pdk/sky130a/libs.tech/xschem/sky130_tests/test_customplot.sch
+
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+No. of Data Rows : 1
+binary raw file "test_customplot.raw"
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+Operating point simulation skipped by 'uic',
+  now using transient initial conditions.
+
+No. of Data Rows : 5020
+Note: v1: dc value used for op instead of transient time=0 value.
+Note: v1: dc value used for op instead of transient time=0 value.
+tdiff               =  3.67660e-08 targ=  3.72660e-08 trig=  5.00000e-10
+binary raw file "test_customplot.raw"
+Reset re-loads circuit ** sch_path: /pdk/sky130a/libs.tech/xschem/sky130_tests/test_customplot.sch
+
+Circuit: ** sch_path: /pdk/sky130a/libs.tech/xschem/sky130_tests/test_customplot.sch
+
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+No. of Data Rows : 1
+binary raw file "test_customplot.raw"
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+Operating point simulation skipped by 'uic',
+  now using transient initial conditions.
+
+No. of Data Rows : 5020
+Note: v1: dc value used for op instead of transient time=0 value.
+Note: v1: dc value used for op instead of transient time=0 value.
+tdiff               =  3.20609e-08 targ=  3.25609e-08 trig=  5.00000e-10
+binary raw file "test_customplot.raw"
+Reset re-loads circuit ** sch_path: /pdk/sky130a/libs.tech/xschem/sky130_tests/test_customplot.sch
+
+Circuit: ** sch_path: /pdk/sky130a/libs.tech/xschem/sky130_tests/test_customplot.sch
+
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+No. of Data Rows : 1
+binary raw file "test_customplot.raw"
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+Operating point simulation skipped by 'uic',
+  now using transient initial conditions.
+
+No. of Data Rows : 5020
+Note: v1: dc value used for op instead of transient time=0 value.
+Note: v1: dc value used for op instead of transient time=0 value.
+tdiff               =  2.84443e-08 targ=  2.89443e-08 trig=  5.00000e-10
+binary raw file "test_customplot.raw"
+Reset re-loads circuit ** sch_path: /pdk/sky130a/libs.tech/xschem/sky130_tests/test_customplot.sch
+
+Circuit: ** sch_path: /pdk/sky130a/libs.tech/xschem/sky130_tests/test_customplot.sch
+
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+No. of Data Rows : 1
+binary raw file "test_customplot.raw"
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+Operating point simulation skipped by 'uic',
+  now using transient initial conditions.
+
+No. of Data Rows : 5020
+tdiff               =  2.55688e-08 targ=  2.60688e-08 trig=  5.00000e-10
+binary raw file "test_customplot.raw"
+binary raw file "delay.raw"
+Note: Simulation executed from .control section 

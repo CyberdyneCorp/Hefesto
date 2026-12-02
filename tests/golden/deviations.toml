@@ -415,7 +415,7 @@ reason = "cellname list allcells sorts inv before inv_1 (the total natural order
 # sections 6-11) until it replays (schem_cases.REPLAYED); a replayed case has an entry only for
 # what schem_cases.REPLAYED_OPEN lists (the capture drops xschem's driver text from stdout.txt
 # and stderr.txt, Q-SCHEM-46). SCHEM-PR-05 keeps its approved decision
-# (schem_cases.DECIDED); SCHEM-SIM-01/02 and SCHEM-LVS-01 are deferred to M9 (schem_cases.LATER);
+# (schem_cases.DECIDED); the SCHEM-SIM results and SCHEM-LVS-01 are deferred to M9 (schem_cases.LATER);
 # M8 checks SCHEM-LVS-01's inv_1.spice (Q-SCHEM-39).
 
 [SCHEM-RT-02]
@@ -513,6 +513,16 @@ decisions = ["Q-SCHEM-79"]
 outputs = ["stderr.txt"]
 reason = "generator stderr ('tier node=VDD', 'tier node=VSS', 'res value=|100|') copied once per generator run, a cached reference does not repeat it, where xschem repeats the three lines for each of its three loads of the symbols (SR9-2)"
 
+[SCHEM-SIM-01]
+deferred = "M9"
+outputs = ["dc_lv_nmos.raw", "ngspice.txt", "stdout.txt", "stderr.txt", "exitcode.txt"]
+reason = "re-captured with results loaded (m9 task 3.9): the image's ngspice run with the ihp-ngspice models and OSDI psp103 (dc_lv_nmos.raw, ngspice.txt) and the xschem raw_read/raw queries on it (stdout.txt); the Hefesto side is m9 tasks 16.1/16.2; dc_lv_nmos.spice stays compared"
+
+[SCHEM-SIM-02]
+deferred = "M9"
+outputs = ["ngspice.txt", "stdout.txt", "stderr.txt", "exitcode.txt"]
+reason = "re-captured with results loaded (m9 task 3.9): xschem annotate_op of test_inv.raw from a real ngspice run with the sky130-ngspice models, then the @spice_get_voltage/@spice_get_current texts and ngspice::get_voltage; operating-point annotation is m9 task 16.2"
+
 [SCHEM-SIM-03]
 decisions = ["Q-SCHEM-60"]
 outputs = ["stderr.txt"]
@@ -522,6 +532,41 @@ reason = "its diagnostics differ in text from xschem's (Hefesto's coded SCHEM-* 
 deferred = "M9"
 outputs = ["layout.spice", "lvs.out", "stdout.txt", "stderr.txt"]
 reason = "schematic-driven LVS (lvs.out, the match result and the cross-probe map) needs the lvs-* capabilities, which m8-schematic design D13 places in M9 (Q-SCHEM-39, approved 2026-11-22); the captures are kept; M8 checks inv_1.spice (deferred_outputs); stdout.txt holds netgen's comparison report"
+
+[SCHEM-SIM-04]
+deferred = "M9"
+outputs = ["ngspice.txt", "stdout.txt", "stderr.txt", "exitcode.txt"]
+reason = "captured with simulation results loaded (m9-lvs-simulation task 3.9); the Hefesto side needs m9 task 16.2 (operating-point annotation, embedded graphs, results interchange with xschem, tabulate/to_eng pinned from these captures)"
+
+[SCHEM-SIM-05]
+deferred = "M9"
+outputs = ["ngspice.txt", "stdout.txt", "stderr.txt", "exitcode.txt"]
+reason = "captured with simulation results loaded (m9-lvs-simulation task 3.9); the Hefesto side needs m9 task 16.2 (operating-point annotation, embedded graphs, results interchange with xschem, tabulate/to_eng pinned from these captures)"
+
+[SCHEM-SIM-06]
+deferred = "M9"
+outputs = ["ngspice.txt", "stdout.txt", "stderr.txt", "exitcode.txt"]
+reason = "captured with simulation results loaded (m9-lvs-simulation task 3.9); the Hefesto side needs m9 task 16.2 (operating-point annotation, embedded graphs, results interchange with xschem, tabulate/to_eng pinned from these captures)"
+
+[SCHEM-SIM-07]
+deferred = "M9"
+outputs = ["ngspice.txt", "stdout.txt", "stderr.txt", "exitcode.txt"]
+reason = "captured with simulation results loaded (m9-lvs-simulation task 3.9); the Hefesto side needs m9 task 16.2 (operating-point annotation, embedded graphs, results interchange with xschem, tabulate/to_eng pinned from these captures)"
+
+[SCHEM-SIM-08]
+deferred = "M9"
+outputs = ["sim08.raw", "ngspice.txt", "stdout.txt", "stderr.txt", "exitcode.txt"]
+reason = "captured with simulation results loaded (m9-lvs-simulation task 3.9); the Hefesto side needs m9 task 16.2 (operating-point annotation, embedded graphs, results interchange with xschem, tabulate/to_eng pinned from these captures)"
+
+[SCHEM-SIM-09]
+deferred = "M9"
+outputs = ["ngspice.txt", "stdout.txt", "stderr.txt", "exitcode.txt"]
+reason = "captured with simulation results loaded (m9-lvs-simulation task 3.9); the Hefesto side needs m9 task 16.2 (operating-point annotation, embedded graphs, results interchange with xschem, tabulate/to_eng pinned from these captures)"
+
+[SCHEM-SIM-10]
+deferred = "M9"
+outputs = ["ngspice.txt", "stdout.txt", "stderr.txt", "exitcode.txt"]
+reason = "captured with simulation results loaded (m9-lvs-simulation task 3.9); the Hefesto side needs m9 task 16.2 (operating-point annotation, embedded graphs, results interchange with xschem, tabulate/to_eng pinned from these captures)"
 
 # --- end SCHEM ---
 
@@ -1278,3 +1323,274 @@ outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
 reason = "stdout.txt, comp.out: format 0 is rejected (Q-LVS-16 Resolution: widths at or below zero are not applied, both modes); netgen applies 0 0 (R3-10 e, approved 2026-11-28); captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
 
 # --- END LVS deferrals ---
+
+# --- SIM deferrals (m9-lvs-simulation task 3.6; tools/golden/authoring/sim_cases.py) ---
+
+[SIM-CMD-01]
+deferred = "M9"
+outputs = ["div.raw", "values.csv", "exit.csv"]
+reason = "the Hefesto-only part of the case (states, timelines, texts) has no reference-tool counterpart and is checked by the unit tests of its requirement; the reference vectors replay once no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-CMD-02]
+deferred = "M9"
+outputs = ["tb.raw", "exit.csv"]
+reason = "needs the PDK ngspice data sets on a ci.yml replay leg (only golden-capture.yml fetches them) and the replay driver; no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-CMD-03]
+deferred = "M9"
+outputs = ["values.csv", "messages.txt", "exit.csv"]
+reason = "no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-CMD-04]
+deferred = "M9"
+outputs = ["inv_tt.raw", "inv_ss.raw", "messages.txt", "exit.csv"]
+reason = "needs the PDK ngspice data sets on a ci.yml replay leg (only golden-capture.yml fetches them) and the replay driver; no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-CMD-05]
+deferred = "M9"
+outputs = ["div.raw", "values.csv", "exit.csv"]
+reason = "the Hefesto-only part of the case (states, timelines, texts) has no reference-tool counterpart and is checked by the unit tests of its requirement; the reference vectors replay once no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-ENG-01]
+deferred = "M9"
+deferred_outputs = { "ipados-values.csv" = "M14" }
+outputs = ["div.raw", "values.csv", "ipados-values.csv", "exit.csv"]
+reason = "no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2)); ipados-values.csv is the iPadOS leg of design D19: needs the iPadOS in-process engine (M14)"
+
+[SIM-ENG-02]
+deferred = "M9"
+outputs = ["inv.raw", "values.csv", "messages.txt", "exit.csv"]
+reason = "needs the PDK ngspice data sets on a ci.yml replay leg (only golden-capture.yml fetches them) and the replay driver; no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-ENG-03]
+deferred = "M9"
+outputs = ["noise-1.raw", "values.csv", "exit.csv"]
+reason = "no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-ENG-04]
+deferred = "M9"
+outputs = ["b.raw", "values.csv", "exit.csv"]
+reason = "the Hefesto-only part of the case (states, timelines, texts) has no reference-tool counterpart and is checked by the unit tests of its requirement; the reference vectors replay once no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-ENG-05]
+deferred = "M9"
+outputs = ["rc1.raw", "values.csv", "exit.csv"]
+reason = "the Hefesto-only part of the case (states, timelines, texts) has no reference-tool counterpart and is checked by the unit tests of its requirement; the reference vectors replay once no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-ENG-06]
+deferred = "M9"
+outputs = ["div.raw", "values.csv", "messages.txt", "exit.csv"]
+reason = "the Hefesto-only part of the case (states, timelines, texts) has no reference-tool counterpart and is checked by the unit tests of its requirement; the reference vectors replay once no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-ENG-07]
+deferred = "M14"
+outputs = ["div.raw", "values.csv", "exit.csv"]
+reason = "needs the iPadOS in-process engine (M14)"
+
+[SIM-ENG-08]
+deferred = "M9"
+outputs = ["div.raw", "values.csv", "exit.csv"]
+reason = "the Hefesto-only part of the case (states, timelines, texts) has no reference-tool counterpart and is checked by the unit tests of its requirement; the reference vectors replay once no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-ENG-09]
+deferred = "M14"
+outputs = ["rc1.raw", "values.csv", "exit.csv"]
+reason = "needs the iPadOS in-process engine (M14)"
+
+[SIM-ENG-10]
+deferred = "M14"
+outputs = ["rc1.raw", "values.csv", "exit.csv"]
+reason = "needs the iPadOS in-process engine (M14)"
+
+[SIM-ENG-11]
+deferred = "M9"
+outputs = ["inv_tt.raw", "inv_ff.raw", "inv_ss.raw", "inv_sf.raw", "inv_fs.raw", "values.csv", "exit.csv"]
+reason = "needs the PDK ngspice data sets on a ci.yml replay leg (only golden-capture.yml fetches them) and the replay driver; no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-ENG-12]
+deferred = "M14"
+outputs = ["values.csv", "messages.txt", "exit.csv"]
+reason = "needs the iPadOS in-process engine (M14)"
+
+[SIM-ENG-13]
+deferred = "M9"
+deferred_outputs = { "ipados-inv.raw" = "M14" }
+outputs = ["inv.raw", "ipados-inv.raw", "values.csv", "exit.csv"]
+reason = "needs the PDK ngspice data sets on a ci.yml replay leg (only golden-capture.yml fetches them) and the replay driver; no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2)); ipados-inv.raw is the iPadOS leg of design D19: needs the iPadOS in-process engine (M14)"
+
+[SIM-ENG-14]
+deferred = "M9"
+outputs = ["values.csv"]
+reason = "the Hefesto-only part of the case (states, timelines, texts) has no reference-tool counterpart and is checked by the unit tests of its requirement; the reference vectors replay once no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-ENG-15]
+deferred = "M9"
+outputs = ["values.csv"]
+reason = "the Hefesto-only part of the case (states, timelines, texts) has no reference-tool counterpart and is checked by the unit tests of its requirement; the reference vectors replay once no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-NET-01]
+deferred = "M9"
+outputs = ["inv-before.spice", "inv.spice", "magic.txt", "tran.raw", "values.csv", "exit.csv"]
+reason = "the layout DUT path needs the 13.4/14.2 layout netlister fixes of round 7 (extresist w=, rnode names) and the replay driver of the compared files (task 14.1); no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-NET-02]
+deferred = "M9"
+outputs = ["inv-none.spice", "inv-c.spice", "inv-rc.spice", "magic.txt"]
+reason = "the layout DUT path needs the 13.4/14.2 layout netlister fixes of round 7 (extresist w=, rnode names) and the replay driver of the compared files (task 14.1); no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-NET-03]
+deferred = "M9"
+outputs = ["buf.spice", "magic.txt", "tran.raw", "vectors.txt", "exit.csv"]
+reason = "the layout DUT path needs the 13.4/14.2 layout netlister fixes of round 7 (extresist w=, rnode names) and the replay driver of the compared files (task 14.1); no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-NET-04]
+deferred = "M9"
+outputs = ["inv.spice", "magic.txt", "op.raw", "messages.txt", "exit.csv"]
+reason = "the layout DUT path needs the 13.4/14.2 layout netlister fixes of round 7 (extresist w=, rnode names) and the replay driver of the compared files (task 14.1); no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-NET-05]
+deferred = "M9"
+outputs = ["tb.raw", "values.csv", "messages.txt", "exit.csv"]
+reason = "needs the PDK ngspice data sets on a ci.yml replay leg (only golden-capture.yml fetches them) and the replay driver; no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-NET-06]
+deferred = "M9"
+outputs = ["sources.raw", "acsrc.raw", "messages.txt", "exit.csv"]
+reason = "no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-NET-07]
+deferred = "M9"
+outputs = ["values.csv", "exit.csv"]
+reason = "needs the PDK ngspice data sets on a ci.yml replay leg (only golden-capture.yml fetches them) and the replay driver; no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-NET-08]
+deferred = "M9"
+outputs = ["values.csv", "messages.txt", "exit.csv"]
+reason = "no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-NET-09]
+deferred = "M9"
+outputs = ["values.csv", "exit.csv"]
+reason = "needs the PDK ngspice data sets on a ci.yml replay leg (only golden-capture.yml fetches them) and the replay driver; no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-NET-10]
+deferred = "M9"
+outputs = ["final.raw", "values.csv", "exit.csv"]
+reason = "no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-NET-11]
+deferred = "M9"
+outputs = ["rc1.raw", "values.csv", "messages.txt", "exit.csv"]
+reason = "no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-NET-12]
+deferred = "M9"
+outputs = ["inv-before.spice", "inv-after.spice", "magic.txt"]
+reason = "the layout DUT path needs the 13.4/14.2 layout netlister fixes of round 7 (extresist w=, rnode names) and the replay driver of the compared files (task 14.1); no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-RES-01]
+deferred = "M9"
+outputs = ["op.raw", "dc.raw", "ac.raw", "tran.raw", "noise.raw", "tf.raw", "values.csv", "exit.csv"]
+reason = "no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-RES-02]
+deferred = "M9"
+outputs = ["messages.txt", "exit.csv"]
+reason = "no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-RES-03]
+deferred = "M9"
+outputs = ["values.csv", "messages.txt", "exit.csv"]
+reason = "no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-RES-04]
+deferred = "M9"
+outputs = ["rc1.raw", "values.csv", "exit.csv"]
+reason = "the Hefesto-only part of the case (states, timelines, texts) has no reference-tool counterpart and is checked by the unit tests of its requirement; the reference vectors replay once no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-RES-05]
+deferred = "M9"
+outputs = ["vdd.raw", "values.csv", "exit.csv"]
+reason = "no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-RES-06]
+deferred = "M9"
+outputs = ["buf.spice", "magic.txt", "default.raw", "all.raw", "currents.raw", "list.raw", "exit.csv"]
+reason = "the layout DUT path needs the 13.4/14.2 layout netlister fixes of round 7 (extresist w=, rnode names) and the replay driver of the compared files (task 14.1); no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-RES-07]
+deferred = "M14"
+outputs = ["values.csv", "exit.csv"]
+reason = "needs the iPadOS in-process engine (M14)"
+
+[SIM-RES-08]
+deferred = "M9"
+outputs = ["div.raw", "values.csv", "exit.csv"]
+reason = "the Hefesto-only part of the case (states, timelines, texts) has no reference-tool counterpart and is checked by the unit tests of its requirement; the reference vectors replay once no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-RES-09]
+deferred = "M9"
+outputs = ["op-bin.raw", "op-ascii.raw", "tran-bin.raw", "tran-ascii.raw", "ac-bin.raw", "ac-ascii.raw", "values.csv", "exit.csv"]
+reason = "no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-RES-10]
+deferred = "M9"
+outputs = ["rc1.raw", "ac.raw", "values.csv", "exit.csv"]
+reason = "no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-RES-11]
+deferred = "M9"
+outputs = ["tran47.raw", "tran47a.raw", "acnopad.raw", "acpad.raw", "multi.raw", "trunc.raw", "values.csv", "messages.txt", "exit.csv"]
+reason = "no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-RES-12]
+deferred = "M9"
+outputs = ["values.csv", "exit.csv"]
+reason = "no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-RUN-03]
+deferred = "M9"
+outputs = ["optran.raw", "values.csv", "exit.csv"]
+reason = "the Hefesto-only part of the case (states, timelines, texts) has no reference-tool counterpart and is checked by the unit tests of its requirement; the reference vectors replay once no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-UI-01]
+deferred = "M9"
+outputs = ["inv_tt.raw", "inv_ss.raw", "values.csv", "exit.csv"]
+reason = "needs the PDK ngspice data sets on a ci.yml replay leg (only golden-capture.yml fetches them) and the replay driver; no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-UI-02]
+deferred = "M9"
+outputs = ["tran.raw", "ac.raw", "values.csv", "exit.csv"]
+reason = "the Hefesto-only part of the case (states, timelines, texts) has no reference-tool counterpart and is checked by the unit tests of its requirement; the reference vectors replay once no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-UI-03]
+deferred = "M9"
+outputs = ["values.csv", "exit.csv"]
+reason = "the Hefesto-only part of the case (states, timelines, texts) has no reference-tool counterpart and is checked by the unit tests of its requirement; the reference vectors replay once no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-UI-04]
+deferred = "M9"
+outputs = ["buf.spice", "magic.txt", "names.txt", "exit.csv"]
+reason = "the layout DUT path needs the 13.4/14.2 layout netlister fixes of round 7 (extresist w=, rnode names) and the replay driver of the compared files (task 14.1); no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-UI-05]
+deferred = "M9"
+outputs = ["inv.spice", "magic.txt", "op.raw", "values.csv", "exit.csv"]
+reason = "the layout DUT path needs the 13.4/14.2 layout netlister fixes of round 7 (extresist w=, rnode names) and the replay driver of the compared files (task 14.1); no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-UI-06]
+deferred = "M9"
+outputs = ["inv-rc.spice", "magic.txt", "rc.raw", "values.csv", "exit.csv"]
+reason = "the layout DUT path needs the 13.4/14.2 layout netlister fixes of round 7 (extresist w=, rnode names) and the replay driver of the compared files (task 14.1); no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-UI-07]
+deferred = "M9"
+outputs = ["div.raw", "values.csv", "exit.csv"]
+reason = "the Hefesto-only part of the case (states, timelines, texts) has no reference-tool counterpart and is checked by the unit tests of its requirement; the reference vectors replay once no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-XP-01]
+deferred = "M9"
+outputs = ["chain.raw", "exit.csv"]
+reason = "needs the PDK ngspice data sets on a ci.yml replay leg (only golden-capture.yml fetches them) and the replay driver; no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+# --- END SIM deferrals ---
