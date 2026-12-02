@@ -208,6 +208,73 @@ diag::Outcome<PlacedCell> place(const db::CellDef& root, const std::vector<std::
   return placed;
 }
 
+namespace {
+
+/// The node of the paint of `type` at the selection's point on `plane`.
+diag::Outcome<SelectedNet> search_from(const LayoutSelection& selection, const PlacedCell& placed,
+                                       tech::TileType type) {
+  const db::Point p = selection.point.point;
+  connect::SearchStart start;
+  start.area = db::apply(placed.to_root, db::Rect{p.x, p.y, p.x + 1, p.y + 1});
+  start.types = tech::TypeMask::of(type);
+  connect::SearchOptions options;
+  options.magic_compat = selection.naming.magic_compat;
+  SelectedNet net;
+  CollectNet collect(net.tiles);
+  if (auto status = connect::search_hierarchical(*selection.root, *selection.naming.technology, start, options, collect);
+      !status.ok()) {
+    return status.error();
+  }
+  return net;
+}
+
+/// M9 R7: the type named `name` (nullopt: none given or unknown).
+std::optional<tech::TileType> wanted_type(const LayoutSelection& selection) {
+  if (selection.type.empty()) {
+    return std::nullopt;
+  }
+  return selection.naming.technology->find_type(selection.type).id;
+}
+
+/// The type of the paint at `p` on each plane that has some, in plane
+/// order.
+std::vector<tech::TileType> paints_at(const db::CellDef& def, const tech::Technology& technology, db::Point p) {
+  std::vector<tech::TileType> out;
+  for (std::size_t plane = tech::kFirstUserPlane; plane < technology.plane_count(); ++plane) {
+    const db::TileView view = def.plane(static_cast<tech::PlaneId>(plane)).tile_at(p);
+    if (view.type != tech::kSpace) {
+      out.push_back(view.type);
+    }
+  }
+  return out;
+}
+
+bool reaches_all(const db::CellDef& root, const std::vector<connect::NetTile>& tiles,
+                 const std::vector<LayoutPoint>& points) {
+  return std::all_of(points.begin(), points.end(),
+                     [&](const LayoutPoint& point) { return on_tiles(root, tiles, point); });
+}
+
+}  // namespace
+
+bool on_tiles(const db::CellDef& root, const std::vector<connect::NetTile>& tiles, const LayoutPoint& point) {
+  auto placed = place(root, point.use_path);
+  if (!placed.ok()) {
+    return false;
+  }
+  // Compared in the cell's own coordinates, where the tiles are half open.
+  const db::Transform from_root = db::invert(placed.value().to_root);
+  const db::Point p = point.point;
+  std::string path;
+  for (const std::string& element : point.use_path) {
+    path += path.empty() ? element : "/" + element;
+  }
+  return std::any_of(tiles.begin(), tiles.end(), [&](const connect::NetTile& t) {
+    const db::Rect r = db::apply(from_root, t.tile.area);
+    return t.use_path == path && r.x0 <= p.x && p.x < r.x1 && r.y0 <= p.y && p.y < r.y1;
+  });
+}
+
 diag::Outcome<SelectedNet> find_selected_net(const LayoutSelection& selection) {
   const NodeNaming& naming = selection.naming;
   if (selection.root == nullptr || naming.technology == nullptr || naming.style == nullptr) {
@@ -219,26 +286,26 @@ diag::Outcome<SelectedNet> find_selected_net(const LayoutSelection& selection) {
   }
   const db::CellDef& def = *placed.value().def;
   const db::Point p = selection.point.point;
-  for (std::size_t plane = tech::kFirstUserPlane; plane < naming.technology->plane_count(); ++plane) {
-    const db::TileView view = def.plane(static_cast<tech::PlaneId>(plane)).tile_at(p);
-    if (view.type == tech::kSpace) {
-      continue;
-    }
-    connect::SearchStart start;
-    start.area = db::apply(placed.value().to_root, db::Rect{p.x, p.y, p.x + 1, p.y + 1});
-    start.types = tech::TypeMask::of(view.type);
-    connect::SearchOptions options;
-    options.magic_compat = naming.magic_compat;
-    SelectedNet net;
-    CollectNet collect(net.tiles);
-    if (auto status = connect::search_hierarchical(*selection.root, *naming.technology, start, options, collect);
-        !status.ok()) {
-      return status.error();
-    }
-    return net;
+  const std::vector<tech::TileType> paints = paints_at(def, *naming.technology, p);
+  if (paints.empty()) {
+    return diag::make("SIM-PROBE-004", "no paint at (" + std::to_string(p.x) + ", " + std::to_string(p.y) +
+                                           ") in cell " + def.name());
   }
-  return diag::make("SIM-PROBE-004", "no paint at (" + std::to_string(p.x) + ", " + std::to_string(p.y) + ") in cell " +
-                                         def.name());
+  // M9 R7 (SIMLAYOUT): with a type or further points, the paint that is
+  // that type and reaches them; otherwise (and as the fallback) the first.
+  const std::optional<tech::TileType> type = wanted_type(selection);
+  if (type || !selection.also_on.empty()) {
+    for (const tech::TileType paint : paints) {
+      if (type && paint != *type) {
+        continue;
+      }
+      auto net = search_from(selection, placed.value(), paint);
+      if (!net.ok() || reaches_all(*selection.root, net.value().tiles, selection.also_on)) {
+        return net;
+      }
+    }
+  }
+  return search_from(selection, placed.value(), paints.front());
 }
 
 namespace {
@@ -334,23 +401,7 @@ diag::Outcome<OnSelectedNode> selected_node_predicate(const LayoutSelection& sel
   }
   auto tiles = std::make_shared<const std::vector<connect::NetTile>>(std::move(net.value().tiles));
   const db::CellDef* root = selection.root;
-  return OnSelectedNode{[root, tiles](const LayoutPoint& point) {
-    auto placed = place(*root, point.use_path);
-    if (!placed.ok()) {
-      return false;
-    }
-    // Compared in the cell's own coordinates, where the tiles are half open.
-    const db::Transform from_root = db::invert(placed.value().to_root);
-    const db::Point p = point.point;
-    std::string path;
-    for (const std::string& element : point.use_path) {
-      path += path.empty() ? element : "/" + element;
-    }
-    return std::any_of(tiles->begin(), tiles->end(), [&](const connect::NetTile& t) {
-      const db::Rect r = db::apply(from_root, t.tile.area);
-      return t.use_path == path && r.x0 <= p.x && p.x < r.x1 && r.y0 <= p.y && p.y < r.y1;
-    });
-  }};
+  return OnSelectedNode{[root, tiles](const LayoutPoint& point) { return on_tiles(*root, *tiles, point); }};
 }
 
 }  // namespace hefesto::sim

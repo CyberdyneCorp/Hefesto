@@ -235,7 +235,8 @@ diag::Outcome<std::vector<OpAnnotation>> op_annotations(const Job& job, double t
   const pd::VectorIndex index(*vectors.value());
   std::vector<OpAnnotation> out;
   for (const NetNameEntry& entry : map.value()->entries()) {
-    const Vector* v = entry.rnode.empty() ? index.find(entry.sim_name) : nullptr;
+    // One label per net (M9 R7: a killed net's on its first rnode).
+    const Vector* v = pd::net_value_entry(*map.value(), entry) ? index.find(entry.sim_name) : nullptr;
     if (v != nullptr) {
       const double volts = pd::value_at(*v, at.value());
       out.push_back(OpAnnotation{entry.layout_name, entry.point, volts, format_op_voltage(volts)});

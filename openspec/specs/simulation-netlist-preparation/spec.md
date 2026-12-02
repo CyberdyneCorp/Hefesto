@@ -81,6 +81,11 @@ Compatibility: native
 - **WHEN** a layout simulation runs and then the user runs `ext2spice`
 - **THEN** the interactive run SHALL still use format hspice
 
+#### Scenario: Reuse warning without a staleness check
+- **GIVEN** a testbench with `extraction: reuse` whose DUT `inv` has not changed since its last extraction
+- **WHEN** the deck is prepared
+- **THEN** the job log SHALL still get the warning `Simulating stale extraction of inv` (`SIM-DECK-019`): the warning is given whenever reuse is set, without checking whether the extraction is stale (decision R5-2 (f), approved 2026-12-01)
+
 ### Requirement: Parasitic modes
 A layout DUT SHALL be netlisted in one of three parasitic modes:
 
@@ -108,6 +113,11 @@ Compatibility: native
 - **WHEN** the deck is prepared again with no edit
 - **THEN** resistance extraction SHALL NOT run again (`leaf` never gets a `.res.ext` file, and `top.res.ext` is current)
 
+#### Scenario: Resistance extraction runs on the DUT cell
+- **GIVEN** a DUT `sub` with a `.ext` file and no `.res.ext` file, a box in another cell, and session `extresist` options that pass every net over
+- **WHEN** the deck is prepared in mode `rc`
+- **THEN** resistance extraction SHALL run on `sub` (not on the box cell) with Magic's default options for that run only, and the session's `extresist` options SHALL be unchanged afterwards (decision R5-2 (c), approved 2026-12-01; both `magic-compat` modes)
+
 #### Scenario: Mode none has no capacitors
 - **WHEN** a DUT is netlisted in mode `none`
 - **THEN** it SHALL contain no capacitor line whose name starts with `C` and whose value comes from extraction
@@ -128,6 +138,12 @@ For each resistor network node created by an `rnode` record in mode `rc`, the ma
 As implemented (M9 R5):
 - The netlister's map (Q-LVS-33 (a)) has one entry per net of each subcircuit section. The simulation map is built instance by instance from the DUT down: each net of a section gets one entry per instance of that section, its `point` use path prefixed with the use path of the instance (the use id is the call's name without its `X`, `|` read as `,`). A port of an instantiated subcircuit is the parent's node and gets no entry of its own; a `.global` name gets one entry, with `simName` the lowercased global name.
 - An rnode is a node `<net>.<suffix>` of the same section that the netlister's map does not name; its entry carries the net's `layoutName` and `point`, and `rnode` holds its name.
+- A `.global` net gets one entry, named by the global, however many sections write it (decision R5-2 (d), approved 2026-12-01).
+
+As implemented (M9 R7, SIMLAYOUT), in both `magic-compat` modes:
+- The netlister lists each `rnode` as a node of its own. A node `<net>.<suffix>` of a section that ends a `.res.ext` resistor of that section (the netlister's map lists those resistors) is an rnode of `<net>`, whether or not `extresist` killed `<net>`. When the map has an entry for `<net>`, its rnodes carry that entry's `layoutName` and `point`; when `extresist` killed `<net>` (no entry of its own), its rnodes carry the `layoutName` of the node at the first rnode's point and each keeps its own point.
+- `layoutName` is computed on the right paint where several planes have paint at the point (a diffusion inside a well): on the tile type the netlister's map gives for the net (the `.ext` node's layer); for the rnodes of a killed net, whose `rnode` lines carry no layer, on the paint whose node also reaches the next two rnodes' points; else, as before, on the first plane's paint.
+- The map also carries the segment geometry of the DUT subcircuit's `.res.ext` resistors (capability `simulation-ui-and-crossprobe`, Requirement "Data feed to 3D overlays"); the DUT text is not changed (no `w=`), so it stays the netlister's.
 - An entry whose map entry has no layout point, or whose point the naming rule cannot name, keeps an empty `layoutName` (a probe then resolves it by connectivity, or not at all) and the job log gets the warning `SIM-DECK-020` naming the net.
 - The map is bounded by Requirement "Deck limits".
 
@@ -149,6 +165,26 @@ Compatibility: native
 - **GIVEN** a DUT netlisted in mode `rc` whose net `a` has network nodes `a.t0` and `a.n0`
 - **WHEN** the map is built
 - **THEN** it SHALL have entries with `rnode` `a.t0` and `a.n0`, each with the `layoutName` and point of `a`
+
+#### Scenario: Rnodes of a net extresist killed
+- **GIVEN** a DUT netlisted in mode `rc` whose net `out` `extresist` killed, leaving rnodes `out.t0` to `out.t3` that the netlister lists as nodes of their own
+- **WHEN** the map is built
+- **THEN** it SHALL have entries with `rnode` `out.t0` to `out.t3`, each with `layoutName` `out` and its own `rnode` point, and no entry with `spiceName` `out`
+
+#### Scenario: Node inside a well
+- **GIVEN** a DUT whose rnode `out.t0` lies at a point on a pfet drain inside an n-well, and whose net `VDD` has its map point inside the same well
+- **WHEN** the map is built
+- **THEN** `out.t0` SHALL have `layoutName` `out` and `VDD` SHALL have `layoutName` `VDD`, never the name of the well's node
+
+#### Scenario: Global net
+- **GIVEN** a DUT `buf` with two instances of `inv`, whose section writes the `.global` net `VDD`
+- **WHEN** the map is built
+- **THEN** it SHALL have exactly one entry with `spiceName` `VDD`, with `simName` `vdd`
+
+#### Scenario: Net the naming rule cannot name
+- **GIVEN** a DUT net `B` whose netlister map entry has no layout point
+- **WHEN** the map is built
+- **THEN** the entry SHALL keep an empty `layoutName`, preparation SHALL go on, and the job log SHALL get the warning `SIM-DECK-020` naming `B` (decision R5-2 (e), approved 2026-12-01)
 
 #### Scenario: Internal node of a subcell
 - **GIVEN** DUT cell `buf` containing instance `inv_0` of cell `inv`, whose local net `mid` is not a port
@@ -183,6 +219,11 @@ Compatibility: native
 - **GIVEN** a subcircuit with nodes `N`, `n` and `n__c1`, in that order
 - **WHEN** the deck is prepared
 - **THEN** `n` SHALL become `n__c2`
+
+#### Scenario: Instance names that differ only in case
+- **GIVEN** a subcircuit with instances `M0` and `m0` and a node also named `m0`
+- **WHEN** the deck is prepared
+- **THEN** instance `m0` SHALL become `m0__c1` with the warning `Renamed instance m0 to m0__c1 (case collision)` (`SIM-DECK-018`), and node `m0` SHALL keep its name, because nodes and instances are separate namespaces (decision R5-2 (a), approved 2026-12-01)
 
 ### Requirement: Testbench composition
 For DUT sources `layout` and `netlist`, Hefesto SHALL compose the deck in exactly this order:
@@ -456,6 +497,11 @@ Compatibility: native
 - **GIVEN** an extracted sg13g2 differential pair with no `mm_ok` parameter on its devices
 - **WHEN** a Monte Carlo run in mode `mismatch` with 50 samples is prepared and run
 - **THEN** every MOS instance line of the prepared deck SHALL carry `mm_ok=1`, the input offset SHALL vary between samples, and the project's `.spice` file SHALL be unchanged
+
+#### Scenario: Mismatch flag by model name and mode
+- **GIVEN** a layout DUT with `X` cards of models `sg13_lv_nmos` and `sg13_hv_pmos` (one already with `mm_ok=0`) and an `M` card of model `sg13_lv_pmos`
+- **WHEN** the deck is prepared under the Monte Carlo modes `mismatch`, `both` and `process`
+- **THEN** with `mismatch` and `both` the cards without `mm_ok` SHALL get ` mm_ok=1` and the one with `mm_ok=0` SHALL be unchanged, and with `process` no card SHALL change, whatever the PDK is called (decision R5-2 (b), approved 2026-12-01)
 
 ### Requirement: Deck limits
 Deck preparation SHALL enforce these limits:

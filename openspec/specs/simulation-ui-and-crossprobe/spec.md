@@ -111,6 +111,8 @@ Selecting a net in the layout and choosing "probe" SHALL resolve the net to a si
 4. Find the vector whose name equals `simName` case-insensitively in the job's plot. If none, the probe fails with `Net <name> was not saved in this run`. Hefesto SHALL then offer to add `simName` to the testbench's saved vectors and run again.
 5. If the job has no net-name map (raw deck or imported), compare the layout name, with `/` replaced by `.`, to vector names case-insensitively.
 
+As implemented (M9 R7): where several planes have paint at the selected point (a diffusion inside a well), the selection carries the selected paint's type and the node is named on that paint; without a type, on the first plane's paint. A probe of a net `extresist` killed resolves to its first rnode entry (by rnode name).
+
 Selecting paint that covers several nets SHALL probe each net.
 
 Compatibility: native
@@ -164,6 +166,16 @@ Compatibility: native
 - **WHEN** the user probes M1's current
 - **THEN** vector `@m.xdut.m1[id]` SHALL be offered
 
+#### Scenario: Device current inside a PDK wrapper
+- **GIVEN** a completed job of DUT `inv` whose device `XM2` is a PDK wrapper subcircuit around the primitive `msky130_fd_pr__nfet_01v8`, with vector `@m.xdut.xm2.msky130_fd_pr__nfet_01v8[id]` saved
+- **WHEN** the user probes XM2's current
+- **THEN** that vector SHALL be offered (decision R5-3 (e), approved 2026-12-01)
+
+#### Scenario: Device current of a raw deck
+- **GIVEN** a completed job of a raw deck with top-level device `m3` and vector `@m3[id]` saved
+- **WHEN** the user probes m3's current
+- **THEN** vector `@m3[id]` SHALL be offered: ngspice names a top-level device's vectors without its letter (decision R5-3 (e), approved 2026-12-01)
+
 #### Scenario: Device current not saved
 - **GIVEN** a completed job of DUT `inv` that saved no current vector of device `M4`
 - **WHEN** the user probes M4's current
@@ -198,6 +210,16 @@ Compatibility: native
 - **WHEN** operating-point annotation is turned on
 - **THEN** a temporary label `1.20V` SHALL appear on net `Y`, and saving the cell SHALL write no such label
 
+#### Scenario: Microvolt label
+- **GIVEN** an op result with a mapped net at 1 µV
+- **WHEN** operating-point annotation is turned on
+- **THEN** the label SHALL read `1.00uV`, with the ASCII `u` for micro, and SHALL be a view-only record, never a label of the cell (decision R5-3 (f), approved 2026-12-01)
+
+#### Scenario: Label of a net extresist killed
+- **GIVEN** an op result of a DUT in mode `rc` whose net `out` `extresist` killed, with rnodes `out.t0` at 1.0 V and `out.t1` at 0.9 V
+- **WHEN** operating-point annotation is turned on
+- **THEN** net `out` SHALL get one label, `1.00V`, the value of its first rnode `out.t0` (M9 R7)
+
 ### Requirement: Data feed to 3D overlays
 For a job of a layout DUT, Hefesto SHALL provide capability `hefesto-3d-visualization` with overlay datasets. Each dataset is a time series indexed by the plot scale, or a single point for `op`. Two kinds SHALL be provided:
 - **Net voltage.** For every mapped net with a saved vector: the net's voltage, in V.
@@ -209,6 +231,11 @@ A segment with unknown `w` or `t` SHALL report `I` only. Values SHALL come direc
 
 The datasets SHALL be read from a completed job only (`SIM-PROBE-005` otherwise). A job without a net-name map (a raw, imported or SPICE-source deck) has no datasets (`SIM-PROBE-007`). A time outside the plot scale SHALL be refused with `SIM-PROBE-006`, never clamped to the first or last sample; an `op` result ignores the time. Complex plots (`ac`, `noise`) have no datasets (`SIM-PROBE-012`). The DUT cell of a job is the cell of the deck it runs (a run-set point's deck is its run set's), whatever the testbench names later (fix pass of M9 R5). The resistors are the `R` cards of the DUT subcircuit in the job's deck whose two nodes are entries of the net-name map for nodes of the DUT subcircuit itself (never the entry of a node of the same name inside an instance below it; fix pass of M9 R5); a resistor-edge value names its two nodes by their `extresist` network names (a net entry by its layout name), and the edge's net by the first node's layout name. (Proposed with these values in M9 R5; see the SIMPROBE as-landed notes of change m9-lvs-simulation.)
 
+As implemented (M9 R7, SIMLAYOUT), in both `magic-compat` modes:
+- The `.res.ext` overlay keeps no resistor geometry, and the netlister writes its resistors without a width, as Magic does, so the netlist text stays the netlister's. The width is measured on the layout when the deck is prepared and carried in the net-name map, by resistor card: a segment runs east-west when its two `rnode` points differ at least as much in x as in y, else north-south; its conductor is the tile of its net, of a non-contact type with a resistance class, whose extent along that direction overlaps the span of the two points the most (ties: the nearest across it, then search order); the width `w` is that tile's extent across the direction (corner-stitched tiles are maximal horizontal strips, like the tiles `extresist` measures), and the thickness `t` is the extraction style's thickness of its type (none when zero). A segment no such tile overlaps has no width. A card's own `w=` (metres) wins over the measured width. Lengths are converted to µm with the technology's µm per internal unit.
+- A net `extresist` killed has only rnode entries; its net voltage is its first rnode's (by rnode name), one value per net.
+- A node's vector is `<simName>` or `v(<simName>)`, ignoring case (decision R5-3 (c), approved 2026-12-01).
+
 Compatibility: native
 
 (Hefesto decision: docs/decisions/product.md#P-4, docs/decisions/product.md#P-7)
@@ -217,6 +244,21 @@ Compatibility: native
 - **GIVEN** an extresist resistor of 10 Ω between nodes at 1.000 V and 0.990 V, with segment width 0.5 µm and metal thickness 0.36 µm
 - **WHEN** the overlay dataset is computed
 - **THEN** it SHALL report I = 1 mA, Jw = 2 mA/µm and J ≈ 5.556 mA/µm²
+
+#### Scenario: Segment width measured on the layout
+- **GIVEN** a layout DUT in mode `rc` whose net `out` runs along a metal1 wire 2 units (0.2 µm) wide and 0.05 µm thick, which `extresist` splits into resistors whose cards give no width
+- **WHEN** the overlay dataset is computed from an op result with 0.16 mA through one of them
+- **THEN** that resistor SHALL report Jw = 0.8 mA/µm and J = 16 mA/µm², and the deck text SHALL have no `w=` on those resistor cards
+
+#### Scenario: AC plot has no overlay values
+- **GIVEN** a completed `ac` job of a layout DUT
+- **WHEN** the overlay asks for the voltages or currents
+- **THEN** the feed SHALL fail with `SIM-PROBE-012`, and no value SHALL be taken from the complex vectors (decision R5-3 (b), approved 2026-12-01)
+
+#### Scenario: Vector named in either form
+- **GIVEN** a completed job whose plot names net `a`'s vector `V(XDUT.A)` and net `b`'s `Xdut.B`
+- **WHEN** the voltage overlay is computed
+- **THEN** both nets SHALL get their values, and a net without a vector of either form SHALL get none
 
 #### Scenario: Time scrubbing
 - **GIVEN** a transient job feeding the voltage overlay

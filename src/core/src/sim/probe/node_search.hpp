@@ -42,4 +42,9 @@ struct SelectedNet {
 /// first paint plane with a non-space tile there).
 [[nodiscard]] diag::Outcome<SelectedNet> find_selected_net(const LayoutSelection& selection);
 
+/// Added in M9 R7: true when `point` (its use path and a point in that
+/// cell) lies on one of `tiles` (root coordinates, half open).
+[[nodiscard]] bool on_tiles(const db::CellDef& root, const std::vector<connect::NetTile>& tiles,
+                            const LayoutPoint& point);
+
 }  // namespace hefesto::sim

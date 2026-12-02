@@ -296,6 +296,12 @@ release notices.
   such as `1e-6`. 39 `comp.out`/`comp.json` golden outputs now replay.
 - **`si` in the command bar** runs `sideways` again with magic-compat ON, as
   in Magic; with it OFF it is ambiguous between `sideways` and `sim`.
+- **Layout simulation in parasitic mode `rc`.** The resistor network
+  nodes of a net that `extresist` split are mapped as nodes of that net,
+  named after the net rather than a well under them, so probes, op labels
+  and the 3D overlays find them; each `extresist` resistor gets the width
+  and thickness of its wire from the layout, so the 3D view shows current
+  density for a layout simulation. The SPICE text is unchanged.
 
 ## Unreleased (M8: schematic capture, in progress)
 
