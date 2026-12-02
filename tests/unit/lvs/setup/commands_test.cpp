@@ -109,14 +109,24 @@ constexpr std::string_view kBlkB = ".subckt blk2 x y\n.ends\n.subckt top a b\nX1
 
 }  // namespace
 
-TEST_CASE("equate classes with a name-only pin list, netgen-compat ON (NG-SET-09, R6-12)",
+TEST_CASE("R6-7: the pin-list forms keep B's pins, netgen-compat ON (NG-SET-09, NG-SET-14..16)",
           "[cap:lvs-setup-file][req:equate classes]") {
-  // The capture: after `{p q} ... {y x}` blk2 keeps its pins x and y.
-  Pair pair(kBlkA, kBlkB);
-  const auto state = pair.ok("equate classes {blk 0} {p q} {blk2 1} {y x}\n", true);
-  CHECK(logged(state, "Device classes blk and blk2 are equivalent."));
-  CHECK(pair.cell(2, "blk2").ports.at(0).name == "x");
-  CHECK(pair.cell(2, "blk2").ports.at(1).name == "y");
+  // The P7-4 captures: after `{p q} ... {x y}`, `{p q} ... {y x}` and
+  // `{{p 2} {q 1}} ... {{x 2} {y 1}}` netgen accepts the lists (no error)
+  // and blk2 keeps its pin names; pin matching then pairs the pins by
+  // their nets and marks the names **Mismatch**.
+  for (const std::string_view lists : {std::string_view{"{p q} {blk2 1} {x y}"}, std::string_view{"{p q} {blk2 1} {y x}"},
+                                       std::string_view{"{{p 2} {q 1}} {blk2 1} {{x 2} {y 1}}"}}) {
+    Pair pair(kBlkA, kBlkB);
+    const auto state = pair.ok("puts [equate classes {blk 0} " + std::string{lists} + "]\n", true);
+    CHECK(logged(state, "Device classes blk and blk2 are equivalent."));
+    CHECK(logged(state, "1"));
+    CHECK(state.errors == 0);
+    CHECK(pair.cell(2, "blk2").ports.at(0).name == "x");
+    CHECK(pair.cell(2, "blk2").ports.at(1).name == "y");
+    const auto& instance = pair.cell(2, "top").instances.front();
+    CHECK(pair.cell(2, "top").net(instance.connections.at(0)).name == "a");
+  }
 }
 
 TEST_CASE("R6-7: equate classes {p q} against {y x} pairs p with y and q with x, netgen-compat OFF",
@@ -132,7 +142,7 @@ TEST_CASE("R6-7: equate classes {p q} against {y x} pairs p with y and q with x,
   CHECK(pair.cell(2, "blk2").ports.at(1).name == "p");  // was y
 }
 
-TEST_CASE("equate classes with pin lists renames and renumbers pins, netgen-compat OFF (R6-12)",
+TEST_CASE("R6-7: equate classes with pin lists renames and renumbers pins, netgen-compat OFF",
           "[cap:lvs-setup-file][req:equate classes]") {
   constexpr std::string_view kA = kBlkA;
   constexpr std::string_view kB = kBlkB;
@@ -142,7 +152,7 @@ TEST_CASE("equate classes with pin lists renames and renumbers pins, netgen-comp
   CHECK(pair.cell(2, "blk2").ports.at(0).name == "p");
   CHECK(pair.cell(2, "blk2").ports.at(1).name == "q");
   Pair swapped(kA, kB);
-  state = swapped.ok("equate classes {blk 0} {{p 1} {q 0}} {blk2 1} {{x 0} {y 1}}\n", false);
+  state = swapped.ok("equate classes {blk 0} {{p 2} {q 1}} {blk2 1} {{x 1} {y 2}}\n", false);  // indices from 1
   CHECK(swapped.cell(2, "blk2").ports.at(0).name == "q");
   CHECK(swapped.cell(2, "blk2").ports.at(1).name == "p");
   const auto& instance = swapped.cell(2, "top").instances.front();
@@ -152,8 +162,11 @@ TEST_CASE("equate classes with pin lists renames and renumbers pins, netgen-comp
       "equate classes {blk 0} {p q r} {blk2 1} {x y r}\n"
       "equate classes {blk 0} {{p 1 2} q} {blk2 1} {x y}\n"
       "equate classes {blk 0} {{p 1} q} {blk2 1} {x y}\n"
-      "equate classes {r 0} {a b} {r 1} {a b}\n",
+      "equate classes {r 0} {a b} {r 1} {a b}\n"
+      "equate classes {blk 0} {{p 0} {q 1}} {blk2 1} {{x 0} {y 1}}\n",
       false);
+  // R8-READ-5: indices count from 1.
+  CHECK(logged_error(state, "Error setup.tcl:6 (ignoring), No pin order information  for the cell."));
   CHECK(logged_error(state, "Error setup.tcl:1 (ignoring), Pin lists are different length, cannot match pins!"));
   CHECK(logged_error(state, "Error setup.tcl:2 (ignoring), List length does not match  number of pins in cell."));
   CHECK(logged_error(state, "Error setup.tcl:3 (ignoring), All list items must have one or two entries."));
