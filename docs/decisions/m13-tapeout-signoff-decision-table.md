@@ -50,6 +50,27 @@ Design D1 splits the change into rounds R1–R4; the workstreams are the section
 | Q-TAPEOUT-68 | Desktop Sign-off panel scope | ambiguity | (a) Dockable Sign-off panel from Window > Sign-off and the DRC panel's Sign-off row: profile picker, Run/Cancel, checklist, per-item details with canvas markers, waive and attach, run history, "open layout differs" banner; toolkit-free view model; iPadOS screens are M14. | D15 | R1 DESIGN (board `Signoff.dc.html`); R3 SHELL (panel) | approved 2026-12-02: (a) |
 | Q-TAPEOUT-69 | Inputs of the pin and power-pin items | ambiguity | (a) Template DEF from the profile; LEF and Verilog from the request; read with the DEF/LEF readers and the M9 Verilog reader; no template → `not-applicable`; a missing required file fails the item. | D10 | R2 PINS | approved 2026-12-02: (a) |
 
+## Entries raised by round 1
+
+Round 1 (CORE, STRUCT, GOLDEN) met behaviours no entry covered. Each was implemented natively, identically in both `magic-compat` modes, and recorded as Q-TAPEOUT-80 to -93. They are numbered from 80 to stay clear of the rows that m13-tapeout-fill, -shuttle and -sealring raise in parallel from 70. Each is approved under the standing rule and carries a spec scenario (except -84, -86, -88 and -89, which amend requirement text that existing tests already pin) and a regression test.
+
+| ID | Question | Kind | Approved option | Spec | Implemented by | Status |
+|---|---|---|---|---|---|---|
+| Q-TAPEOUT-80 | `not-applicable` blocking item and `ready` | ambiguity | (a) `not-applicable` satisfies a blocking item. | Checklist model ("Not-applicable blocking item") | R1 CORE | approved 2026-12-02: (a) |
+| Q-TAPEOUT-81 | `warning` on a blocking item | ambiguity | (a) blocks `ready`; can be waived. | Checklist model ("Warning on a blocking item") | R1 CORE | approved 2026-12-02: (a) |
+| Q-TAPEOUT-82 | Profile leaves out a required item | ambiguity | (a) inserted back before the first later default item. | Default check order ("Required item missing from a profile") | R1 CORE | approved 2026-12-02: (a) |
+| Q-TAPEOUT-83 | PDK library cells for the prefix rule | ambiguity | (a) library name or its family namespace prefix. | Cell-name legality and uniqueness | R1 STRUCT | approved 2026-12-02: (a) |
+| Q-TAPEOUT-84 | File-stem top-name message | ambiguity | (a) `expected <stem>, got <top>`. | Top-cell rules | R1 STRUCT | approved 2026-12-02: (a) |
+| Q-TAPEOUT-85 | Strict GDS framing | ambiguity | (a) fail item 1 with TAPEOUT-SIGNOFF-100. | Top-cell rules ("Malformed stream framing") | R1 STRUCT | approved 2026-12-02: (a) |
+| Q-TAPEOUT-86 | Top bounding box contents | ambiguity | (a) texts included; exact Manhattan paths; outward rounding otherwise. | Boundary and size | R1 STRUCT | approved 2026-12-02: (a) |
+| Q-TAPEOUT-87 | Off-grid points | ambiguity | (a) BOUNDARY, BOX and PATH centerline vertices only. | Zero-area and off-grid geometry ("Text off grid") | R1 STRUCT | approved 2026-12-02: (a) |
+| Q-TAPEOUT-88 | Large OASIS repetitions | ambiguity | (a) extreme and first-step instances, no expansion. | Zero-area and off-grid geometry | R1 STRUCT | approved 2026-12-02: (a) |
+| Q-TAPEOUT-89 | Undefined references and cycles | ambiguity | (a) notes on item 1, result unchanged. | Top-cell rules | R1 STRUCT | approved 2026-12-02: (a) |
+| Q-TAPEOUT-90 | Where fill and seal ring cells are recognised | ambiguity | (a) direct children of the top; marker layer anywhere below it. | Results from other capabilities ("Seal ring cell below the top") | R1 STRUCT | approved 2026-12-02: (a) |
+| Q-TAPEOUT-91 | JSON nesting depth | input-limit | (a) depth 64 (TAPEOUT-SIGNOFF-003, -553). Pre-approved. | Sign-off input safety and limits ("Deeply nested profile") | R1 CORE | approved 2026-12-02: (a) |
+| Q-TAPEOUT-92 | LVS item without a reference netlist | ambiguity | (a) `not-applicable` when LVS is optional, `not-run` when required. | Results from other capabilities ("No reference netlist on a generic profile") | R2 PROVIDERS (10.3) | approved 2026-12-02: (a) |
+| Q-TAPEOUT-93 | KLayout version of the capture image | tooling | (a) raise `tools.klayout` to >= 0.30.8 and capture TAPEOUT-SIGNOFF-10. | (none) | owner of the image pins | approved 2026-12-02: (a) |
+
 ## Cited entries already resolved
 
 | ID | Question | Decision | Design sections | Status |
@@ -61,11 +82,15 @@ Design D1 splits the change into rounds R1–R4; the workstreams are the section
 
 | Kind | Count | IDs (without `Q-TAPEOUT-`) |
 |---|---|---|
-| ambiguity | 14 | 53, 54, 55, 56, 58, 59, 60, 62, 64, 65, 66, 67, 68, 69 |
+| ambiguity | 14 + 12 | 53, 54, 55, 56, 58, 59, 60, 62, 64, 65, 66, 67, 68, 69; round 1: 80-90, 92 |
 | platform | 3 | 57, 61, 63 |
+| input-limit | 1 | 91 |
+| tooling | 1 | 93 |
 
-Total: 17 entries, all approved with option (a) on 2026-12-02, plus the two cited resolved entries.
+Total: 17 plan entries and 14 round-1 entries, all approved with option (a) on 2026-12-02, plus the two cited resolved entries.
 
 ## Spec changes
 
-None from this table: the living spec's requirements and scenarios for these decisions landed with the plan (section 1, DECIDE), and the decisions match them. A later disagreement between a `Resolution:` line and the spec is reported as an open item, not edited here.
+Plan entries: none; the living spec's requirements and scenarios for Q-TAPEOUT-53 to -69 landed with the plan (section 1, DECIDE), and the decisions match them.
+
+Round-1 entries: round integration amended `openspec/specs/tapeout-signoff-checklist/spec.md` additively for Q-TAPEOUT-80 to -92 (requirement text and the scenarios named above; the "ready" sentence of "Checklist model" and the LVS sentence of "Results from other capabilities" were reworded to match the approved options). A later disagreement between a `Resolution:` line and the spec is reported as an open item, not edited here.
