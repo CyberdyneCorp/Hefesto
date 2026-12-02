@@ -213,9 +213,14 @@ Compatibility: exact
 - **THEN** the read SHALL NOT stop, and `top` SHALL have the port `nét1` (NG-NAME-03; R6-1)
 
 #### Scenario: Unknown card of mostly non-ASCII bytes
-- **GIVEN** a line whose first token is 4 bytes, 2 of them above 0x7F, and which no reader rule recognises
-- **WHEN** the file `f.spice` is read, with `netgen-compat` ON or OFF
-- **THEN** reading SHALL stop at that line with `Input file "f.spice" appears to be binary. . . bailing out`, and no `Ignoring line starting with token` warning SHALL be printed for it (R6-1)
+- **GIVEN** `input/card.spice` with `.subckt top a b`, `R1 a b 1k`, then a line whose first token `ééx` (5 bytes, 4 of them above 0x7F) no reader rule recognises, then `R2 a b 2k` and `.ends`
+- **WHEN** `readnet spice input/card.spice` is evaluated, with `netgen-compat` ON or OFF
+- **THEN** stderr SHALL show `Input file "input/card.spice" appears to be binary. . . bailing out` and no `Ignoring line starting with token` warning, the command SHALL return the file number 0, and `top` SHALL hold `R1` and not `R2` (NG-NAME-04; R6-1)
+
+#### Scenario: Non-ASCII net name in a later file
+- **GIVEN** a second file whose `top` uses the net `ééx` on two resistor cards
+- **WHEN** it is read after `input/card.spice`, with `netgen-compat` ON or OFF
+- **THEN** it SHALL be read in full as file 1, and `top` SHALL hold the node `ééx` (NG-NAME-04; R6-1)
 
 ### Requirement: SPICE subcircuit definitions
 The reader SHALL handle subcircuit definitions as follows.

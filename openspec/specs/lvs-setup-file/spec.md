@@ -131,7 +131,7 @@ Compatibility: exact
   - source/drain on every transistor class (nmos, pmos, fet, and their 4-pin forms)
   - end_a/end_b on every resistor class and inductor
 
-  A pair SHALL be declared on a class only when both of its pins exist there. Whether `permute default` prints a message for a class that lacks one of them is not yet specified.
+  A pair SHALL be declared on a class only when both of its pins exist there. For a class that lacks one of them, `permute default` SHALL print `No such pin <p> in model <c>` on stdout, once for each such class in each netlist, and SHALL go on; the command does not fail and prints no `Unable to permute` line (NG-SET-19: `No such pin end_b in model rmod` twice, the swapped instances then failing pin matching).
 - **`permute transistors`**, **`permute resistors`**, **`permute inductors`**, **`permute capacitors`**: declare only the corresponding pair. The capacitor pair is top/bottom; `permute default` does not include it.
 - **`permute [pins] <valid_cellname> <pin1> <pin2>`**: declare that pair on that cell. On success it SHALL print `Model <c> pin <p1> == <p2>`. If the model is missing it SHALL print `No such model <c>`; if a pin is missing, `No such pin <p> in model <c>`. On either failure it SHALL then print `Unable to permute model <c> pins <p1>, <p2>.` on stderr (the line before goes to stdout; R3-10 d); the command does not fail.
 - **`permute forget [<valid_cellname> [<pin1> <pin2>]]`**:
@@ -256,11 +256,13 @@ Yes/no words SHALL use unique-prefix matching:
 | Combine word | Series effect | Parallel effect |
 |---|---|---|
 | `none` | Clears the series rule and disables series combination | Clears the parallel rule and disables parallel combination |
-| `par` | Sets series-par (replaces the other series settings) | Adds parallel-par |
-| `add` | Adds series-add | Adds parallel-add |
+| `par` | Sets series-par (replaces the other series settings) | Sets parallel-par, replacing a parallel-add of the key |
+| `add` | Adds series-add | Sets parallel-add, replacing a parallel-par of the key |
 | `critical` | Adds series-critical | Adds parallel-critical |
 
 Combination SHALL be enabled for every word except `none`. A malformed pair SHALL set `Not a {key merge_type} pair list.`
+
+In the parallel direction the later of `add` and `par` for one key SHALL win, also across two calls: after `property {* r} parallel {value add}` then `property {* r} parallel {value par}`, 1k ∥ 3k compares as 750, and in the reverse order as 4000 (NG-SET-17, NG-SET-18). No capture shows two calls in the series direction.
 
 **Global forms.**
 - `property parallel none` SHALL disable parallel combination for all existing cells and for every cell defined later.
@@ -346,7 +348,7 @@ The messages SHALL go to stdout; in a setup file the error is then reported as `
 
 How the lists pair pins depends on the mode (R6-7; R6-12 is part of it):
 - With `netgen-compat` OFF the lists SHALL pair element by element: the i-th pin of `<pinsB>` corresponds to the i-th pin of `<pinsA>` and SHALL take its name; with `{name index}` elements B's pins SHALL also be renumbered to A's indices, and every instance of B SHALL follow the new port order. After `{p q}` against `{y x}`, B's `y` is named `p` and B's `x` is named `q`, so circuit 1's `p` pairs with circuit 2's former `y` and `q` with its former `x`.
-- With `netgen-compat` ON the result SHALL be netgen's observable one: the one-entry form SHALL keep B's pin names, so after `{p q}` against `{y x}` the pin table of the pair is netgen's NG-SET-09 table (scenario "Pin-list form per mode"), in which no pin of A pairs with a pin of B. netgen's rule for the other list shapes (lists in the same order, `{name index}` renumbering) is written after the round-7 capture case P7-4 is recorded; until then, with ON, the two-entry form SHALL renumber as with OFF and keep B's names.
+- With `netgen-compat` ON the result SHALL be netgen's observable one (NG-SET-09, NG-SET-14, NG-SET-15, NG-SET-16): B's pins SHALL keep their own names; the lists SHALL still pair element by element, and B's ports SHALL be reordered so that each listed B pin takes the port position of its A partner, every instance of B following (NG-SET-16: the `{name index}` lists `{{p 2} {q 1}}` and `{{x 2} {y 1}}` pair `p` with `x` and `q` with `y` and reorder neither cell). When the pair is then pin-matched by position, each row SHALL show `<A pin>` | `<B pin> **Mismatch**` where the names differ, followed by `Cell pin lists for <A> and <B> altered to match.` (NG-SET-15: `{p q}` against `{y x}` gives the rows `q` | `x **Mismatch**` and `p` | `y **Mismatch**`, and `ports` of `blk2` then lists `y` and `x`). When the two cells are black boxes, whose pins are matched by name, the kept names pair nothing: NG-SET-09's table below.
 Compatibility: exact
 (netgen ref: tcltk/tclnetgen.c:3243-3392, base/netcmp.c:7258-7340)
 
@@ -364,6 +366,11 @@ Compatibility: exact
 - **GIVEN** black boxes `blk` (ports `p q`) in circuit 1 and `blk2` (ports `x y`) in circuit 2, both empty, each instanced once in `top`, and the setup line `equate classes "-circuit1 blk" {p q} "-circuit2 blk2" {y x}`
 - **WHEN** `lvs` compares `top`
 - **THEN** with `netgen-compat` ON the pin table of `blk`/`blk2` SHALL list `(no matching pin)` | `x`, `(no matching pin)` | `x`, `(no matching pin)` | `y`, `(no matching pin)` | `y`, `p` | `(no matching pin)` and `q` | `(no matching pin)`, then `Cell pin lists are equivalent.`, and the parent SHALL log `Flattening instances of blk2 in cell top (1) makes a better match` (NG-SET-09); with `netgen-compat` OFF the pin table SHALL pair `p` with circuit 2's `y` and `q` with circuit 2's `x` (now named `p` and `q`), and `blk` and `blk2` SHALL match without flattening (R6-7)
+
+#### Scenario: Pin-list form on cells with devices, netgen-compat ON
+- **GIVEN** `blk` (ports `p q`) in circuit 1 and `blk2` (ports `x y`) in circuit 2, each holding one nmos `M1` between its two pins, each instanced once in `top`
+- **WHEN** `lvs` compares `top` after the setup line `equate classes "-circuit1 blk" {p q} "-circuit2 blk2" {x y}`, then after `… {p q} … {y x}`, then after `… {{p 2} {q 1}} … {{x 2} {y 1}}`
+- **THEN** each run SHALL log `Netlists match uniquely.` for `blk`/`blk2`, the pin rows (compared as a set) SHALL be `q` | `y **Mismatch**` and `p` | `x **Mismatch**` for the first and third runs and `q` | `x **Mismatch**` and `p` | `y **Mismatch**` for the second, each followed by `Cell pin lists for blk and blk2 altered to match.`, the final result SHALL be `Circuits match uniquely.`, and `ports "-circuit2 blk2"` SHALL list `x y`, `y x` and `x y` (NG-SET-14, NG-SET-15, NG-SET-16; R6-7)
 
 ### Requirement: ignore command
 `ignore class|shorted <valid_cellname>` SHALL record the class in an ignore list. The keyword SHALL use unique-prefix matching against `class shorted`.

@@ -739,7 +739,7 @@ The rows below are places where a committed capture shows netgen doing something
 
 #### R6-3: series merge after a parallel merge (NG-HIER-08)
 - Status: approved 2026-12-01 (user decision with the recommendation: (A) ON sums as netgen, OFF reduces the parallel group first; a round-7 capture case pins netgen's grouping before the ON rule is written); raised 2026-11-30
-- Resolution: (A) `netgen-compat` ON sums the record list as netgen does (NG-HIER-08: 4000); OFF reduces the parallel group with its par rule before the series sum (1666.67). The general ON grouping rule is written after capture P7-1. `lvs-property-matching` "Series/parallel network reconciliation".
+- Resolution: (A) `netgen-compat` ON copies netgen's compared value (NG-HIER-08: 4000, the whole list summed against a series chain; the P7-1 captures NG-PROP-13 to -15: the par rule over every record against a single resistor); OFF reduces each parallel group with its par rule before the series sum (1666.67). The rule for shapes no capture shows is the proposed row R8-DECIDE-3. `lvs-property-matching` "Series/parallel network reconciliation".
 - Question: circuit 2 holds `R1 a n1 1k`, `R2 n1 b 2k`, `R3 n1 b 1k`. The parallel pass merges R2 and R3 (records 2000, 1000), then the series pass merges R1 with them, so by the spec's merge rules the surviving resistor's records are R1's 1000, then R2's 2000 marked `+`, then R3's 1000 (only the second device's first record is marked). netgen then compares `circuit2: 4000` against circuit 1's 2000: the whole record list is summed as one series group. The electrical value is 1000 + (2000 ∥ 1000) = 1666.67. The spec's topology-string rules do not say how a series marker followed by a parallel group (`D+DD`) is grouped.
 - Options: (A) ON copies netgen (sum the whole list: 4000), OFF reduces the parallel group with its par rule before the series sum (1666.67); (B) netgen's grouping in both modes; (C) the electrical grouping in both modes.
 - Recommendation: (A), with a round-7 capture case (below) to pin netgen's grouping rule beyond this one input before the ON rule is written.
@@ -754,7 +754,7 @@ The rows below are places where a committed capture shows netgen doing something
 
 #### R6-5: a 2×2 resistor network with `property default` (NG-RED-04)
 - Status: approved 2026-12-01 (user decision with the recommendation: (A) ON copies netgen, OFF the spec; a round-7 capture case pins the failing check); raised 2026-11-30
-- Resolution: (A) `netgen-compat` ON copies netgen (NG-RED-04: property-error result without detail lines for that network shape); OFF the spec (the network reduces to 1k and matches cleanly). Which verification-time check fails with ON is written after capture P7-2. `lvs-property-matching` "Series/parallel network reconciliation".
+- Resolution: (A) `netgen-compat` ON copies netgen (NG-RED-04: property-error result without detail lines for that network shape); OFF the spec (the network reduces to 1k and matches cleanly). P7-2 (NG-RED-07) shows the ON value with one branch unequal: every record combined by the par rule (285.714 against 1000), printed by the report check with no network dump. `lvs-property-matching` "Series/parallel network reconciliation".
 - Question: circuit 1 holds four 1k resistors, two in series in each of two parallel branches, circuit 2 one 1k resistor, setup `property default`. The log shows `Class top (0):  Merged 2 series devices.`, `Class top (0):  Merged 1 parallel devices.`, the summary `r (4->1)` | `r (1)` and `Netlists match uniquely with property errors.` with no detail line. Under the spec (series `value` add, parallel `value` par) the network reduces to 1k and matches.
 - Options: (A) ON copies netgen (property-error result without detail lines for this network shape), OFF the spec (a clean match); (B) netgen in both modes; (C) the spec in both modes.
 - Recommendation: (A), with a round-7 capture case that dumps the records (an unequal second branch makes the report check print the network dump) to pin which verification-time check fails.
@@ -769,7 +769,7 @@ The rows below are places where a committed capture shows netgen doing something
 
 #### R6-7: the pin-list form of `equate classes` (NG-SET-09)
 - Status: approved 2026-12-01 (user decision with the recommendation: (A) ON netgen's observable result, OFF pairs the listed pins; after the round-7 capture cases); raised 2026-11-30
-- Resolution: (A) `netgen-compat` ON: netgen's observable NG-SET-09 result (cell B keeps its pin names, R6-12 ON); OFF: the listed pins pair element by element (`p` | `y`, `q` | `x`; B's paired pins take A's names, and with `{name index}` A's positions). The ON rule beyond NG-SET-09 is written after capture P7-4. R6-12 is subsumed. `lvs-setup-file` "equate classes".
+- Resolution: (A) `netgen-compat` ON: netgen's observable NG-SET-09 result (cell B keeps its pin names, R6-12 ON); OFF: the listed pins pair element by element (`p` | `y`, `q` | `x`; B's paired pins take A's names, and with `{name index}` A's positions). P7-4 (NG-SET-14 to -16) shows the ON rule for cells with devices: B keeps its names, the lists pair element by element, B's ports are reordered to A's positions, and the pin rows show `**Mismatch**` with `Cell pin lists … altered to match.`; black boxes give NG-SET-09's table. R6-12 is subsumed. `lvs-setup-file` "equate classes".
 - Question: after `equate classes "-circuit1 blk" {p q} "-circuit2 blk2" {y x}` (accepted: `Device classes blk and blk2 are equivalent.`), with `blk` ports `p q` and `blk2` ports `x y`, both empty, netgen's pin table for the pair is `(no matching pin)` | `x`, `(no matching pin)` | `x`, `(no matching pin)` | `y`, `(no matching pin)` | `y`, `p` | `(no matching pin)`, `q` | `(no matching pin)`, then `Cell pin lists are equivalent.`; the parent then logs `Flattening instances of blk2 in cell top (1) makes a better match` and matches uniquely with one device per circuit. The intended meaning of the lists is that `p` corresponds to `y` and `q` to `x`. The spec says only that the form renames or renumbers pins.
 - Options: (A) ON copies netgen's observable result (the table above), OFF pairs the listed pins (`p` | `y`, `q` | `x`, result 1); (B) netgen in both modes; (C) the intended pairing in both modes.
 - Recommendation: (A), after the round-7 capture cases (below) separate the one-entry renaming from the `{name index}` renumbering.
@@ -991,4 +991,46 @@ The decision table assigns the authoring of capture inputs to the LVS implementa
 | NG-REP-07 | NG-REP-04 without `%` |
 | NG-PROP-18 | R3-7 d `(<flag>)` values (OI-4) |
 
-Captured texts recorded this round: see "Round 8 capture texts" below (appended when the captures land; if that subsection is absent, none had landed and the "after capture" qualifiers of R6-3, R6-5, R6-7 and R6-28 stand).
+Captured texts recorded this round: see "Round 8 capture texts" below.
+
+### Round 8 capture texts (task 3.8)
+
+Read from `golden-capture.yml` run 46793954631 (dispatched by LVSCORE on `m9-round8-lvscore`, conclusion success), artifact `golden-expected`, read-only; LVSCORE commits the `expected/` folders on its branch, this branch does not. Each text is written as a spec scenario under an existing heading.
+
+| Case | Captured (netgen 1.5.327) | Recorded in | Row |
+|---|---|---|---|
+| NG-PROP-13 | 1k in series with 2k ∥ 3k against one 1k: ` value circuit1: 1000   circuit2: 545.455   (delta=58.8%, cutoff=1%)` | `lvs-property-matching` "Series/parallel network reconciliation", scenario "Series and parallel network against one resistor" | R6-3 (ON value); R8-DECIDE-3 |
+| NG-PROP-14 | 2k ∥ 3k in series with 1k against one 1k: `circuit2: 545.455` | same paragraph | R6-3 |
+| NG-PROP-15 | 1k ∥ 2k in series with 3k ∥ 6k against one 1k: `Merged 2 parallel devices.`, `r (4->1)`, `circuit2: 500   (delta=66.7%, cutoff=1%)` | scenario "Two parallel pairs in series against one resistor" | R6-3 |
+| NG-RED-07 | NG-RED-04 with one branch 1k + 2k: ` value circuit1: 285.714   circuit2: 1000   (delta=111%, cutoff=1%)`, no network dump | scenario "Unequal branch under property default" | R6-5 |
+| NG-PROP-16, -17 | associations and no flip: the `AS` line prints; the flip without associations: `AD` and `AS` lines print | "Pin-associated properties" | R6-4 (confirms) |
+| NG-SET-14, -15, -16 | `equate classes` pin lists on cells with devices: rows `q` \| `y **Mismatch**`, `p` \| `x **Mismatch**` (swapped lists: `q` \| `x **Mismatch**`, `p` \| `y **Mismatch**`), `Cell pin lists for blk and blk2 altered to match.`, `Circuits match uniquely.`; `ports` of `blk2` afterwards `x y`, `y x`, `x y` | `lvs-setup-file` "equate classes", scenario "Pin-list form on cells with devices, netgen-compat ON" | R6-7 (ON rule) |
+| NG-SET-17, -18 | `{value add}` then `{value par}`: 750; the reverse: 4000 (the later call wins) | "property series and parallel controls" | not established (round 4/6), settled |
+| NG-SET-19 | `permute default` on a resistor-class cell without `end_b`: `No such pin end_b in model rmod` on stdout, once per netlist; the swapped instances then fail pin matching | "permute command" | settled |
+| NG-ALG-08 | `equate nodes` in setup: `Cell has no nodes.`; `equate elements`: `Equate elements:  cell R1 and/or R1 has no elements.`; both on stderr, no `Error` line | `lvs-comparison-algorithm` "Forced equivalences", scenario "equate nodes and elements in a setup file" | settled |
+| NG-NAME-04 | unknown card `ééx a b`: `Input file "input/card.spice" appears to be binary. . . bailing out` on stderr, read returns 0 with the cards before it; a net `ééx` in another file is read | `lvs-netlist-input` "SPICE lexical structure", scenarios "Unknown card of mostly non-ASCII bytes", "Non-ASCII net name in a later file" | R6-1 (confirms) |
+| NG-READ-14 | `p=x"1 + 2"` and `q=y'1 + 2'` both become unresolved expressions; a string in the type-mismatch line is printed in double quotes: ` q circuit1: (unresolved expression)   "z"  (property type mismatch)` | `lvs-property-matching` "Value types and promotion" | settled (string form); the token text itself is not shown, so "Quotes" stays as written |
+| NG-HIER-14, -15 | `Verify:  cell input/a.spice …` with the files swapped; `input/b.spice` after a third file was read first | `lvs-hierarchy` "Final result" | R6-24 (confirms circuit 2's file) |
+| NG-HIER-16 | circuit 2's `sub` alone without devices: disconnected-node lines, then `Class sub (0):  Merged 1 parallel devices.`, no summary, no `Netlists …` line; final `Circuits match uniquely.` | `lvs-reports` "Subcircuit summary section" (disconnected-node lines before merge lines; scenario "Attempt with an empty circuit" now cites NG-HIER-16, since NG-HIER-07's empty `buf` is the R6-25 deviation) | settled |
+| NG-HIER-17 | ports `A Y2 Y1`: `Warning: zero-valued device connects port Y1 …`; `Pins Y1 and Y2 are shorted in cell buf (0)` | `lvs-hierarchy` "Duplicate and shorted pins" | settled (later port named first) |
+| NG-HIER-18 | setup `flatten class`: `v circuit1: 2   circuit2: 6` (subcircuit default) | `lvs-hierarchy` "Flattening semantics" item 4 | R6-22 (confirms ON) |
+| NG-PIN-10 | forced pin matching of a black-boxed pair: `C` listed twice as `(no matching pin)` \| `C`, `B` once | `lvs-hierarchy` "Pin matching" | R8-DECIDE-4 |
+| NG-PROP-18 | `pin x connections are tied together (0)`, `pin n1 connections are no connects (1)` | `lvs-property-matching` "When properties are checked" | OI-4 confirmed |
+| NG-REP-06 | two series-merged 1k against one 2k: `Netlists match uniquely.`, `comp.json` without a `properties` key | `lvs-reports` "JSON file" | R6-28 not settled (no property error, so no `M` shown) |
+| NG-REP-07 | NG-REP-04 without `%`: the pin table is still empty (`Cell pin lists are equivalent.`) and JSON `pins` are `[""]` | not written | `%` is not the cause; the cause is not established |
+
+Still missing (deferred): netgen's `M` for a series chain in `comp.json` (R6-28 ON: needs a series case with a property error); the cause of NG-REP-04/-07's empty pin table; the file number after a failed read (R8-DECIDE-1); netgen's grouping for shapes P7-1 did not cover (R8-DECIDE-3). Proposed next captures (for the LVS implementation team): P8-1 two series-merged 1k against one 3k with `-json`; P8-2 NG-REP-07 without the `"` and with equal device counts; P8-3 `readnet` of a file of unknown type, then of a file detected by suffix; P8-4 a series chain against a parallel pair (R8-DECIDE-3).
+
+#### R8-DECIDE-3: compared value of a merged network the captures do not cover
+- Status: proposed 2026-12-01 (LVS spec team, round 8)
+- Question: R6-3 (A) and R6-5 (A) make `netgen-compat` ON copy netgen's compared value. The captures show two behaviours: against a single resistor every record of the network is combined by the par rule (NG-PROP-13 to -15, NG-RED-07), against a series chain every record is summed (NG-HIER-08). Shapes no capture shows need a rule.
+- Options: (A) ON: the par rule over every record when the partner holds one record, the sum when the partner's records carry a series marker; OFF the electrical value (both as specified now); (B) capture P8-4 and further shapes first and keep (A) until then.
+- Recommendation: (A) now, with (B)'s captures added. Spec: `lvs-property-matching` "Series/parallel network reconciliation".
+
+#### R8-DECIDE-4: unpaired circuit-2 pins of a placeholder pair listed twice
+- Status: proposed 2026-12-01 (LVS spec team, round 8)
+- Question: in forced (by-name) pin matching of a placeholder pair, netgen 1.5.327 lists each circuit-2 pin with no partner twice as `(no matching pin)` | `<pin>` (NG-PIN-10, NG-SET-09); circuit-1 pins once. The spec lists each pin once.
+- Options: (A) ON lists them twice as captured, OFF once; (B) once in both modes (a deviation for NG-PIN-10 and NG-SET-09).
+- Recommendation: (A), the standing rule. Spec: `lvs-hierarchy` "Pin matching" paragraph "Forced mode".
+
+Still with the user personally after this round (never marked approved here): the clean-room roster attestation; the outside reviewer of the `hefesto-licensing` mapping table; the Desktop Beta sign-off (task 20.5); the `UndoLog::changes_cell_since` addition. Proposed for the user: R8-DECIDE-1 to R8-DECIDE-4.

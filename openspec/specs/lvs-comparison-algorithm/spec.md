@@ -234,6 +234,8 @@ Compatibility: exact
 - Failure: `Unable to equate nodes <a> and <b>.` or `Unable to equate elements <a> and <b>.`, with result 0.
 - No current comparison: `Circuits not being compared, must specify netlists.`
 - Same netlist: `Objects in the same netlist cannot be equated.`
+
+**In a setup file.** While `lvs` evaluates its setup file, before the comparison graph is built, `equate nodes` (both forms) SHALL print `Cell has no nodes.` on stderr and `equate elements <e1> <e2>` (both forms) `Equate elements:  cell <e1> and/or <e2> has no elements.` on stderr; neither SHALL raise a Tcl error, so no `Error <setupfile>:<line>` line follows, and the run goes on (NG-ALG-08).
 Compatibility: exact
 (netgen ref: tcltk/tclnetgen.c:3061-3110, base/netcmp.c:7087-7210)
 
@@ -241,6 +243,11 @@ Compatibility: exact
 - **GIVEN** net `a` of circuit 1 and net `b` of circuit 2 are in different classes
 - **WHEN** `equate nodes a b` is issued
 - **THEN** the result SHALL be 0
+
+#### Scenario: equate nodes and elements in a setup file
+- **GIVEN** a setup file with the lines `equate nodes {top 0} a {top 1} a`, `equate nodes a a`, `equate elements {top 0} R1 {top 1} R1` and `equate elements R1 R1`
+- **WHEN** `lvs` evaluates it
+- **THEN** stderr SHALL show `Cell has no nodes.` twice and `Equate elements:  cell R1 and/or R1 has no elements.` twice, with no `Error input/setup.tcl:<line>` line, and the comparison SHALL run (NG-ALG-08)
 
 ### Requirement: Pseudo-random labels
 Fresh labels SHALL be drawn from a deterministic pseudo-random generator, so that a given comparison always produces the same partition. Pin labels for a class SHALL be derived deterministically from the class identity, so that equal identities in both circuits give equal labels. Which generator netgen uses, and the exact label values, are not observable in results. Hefesto MAY use any generator that meets these determinism and equality properties (see Q-LVS-4).

@@ -101,7 +101,7 @@ Flattening an instance i of subcircuit s into parent p SHALL:
 1. Replace i with copies of s's contents.
 2. Name each copied instance `<i>/<name>` and each internal net `<i>/<net>`. `<i>` is the instance name; a leading `/` added by the SPICE reader is part of it.
 3. Connect s's port nets to the parent nets on i's pins.
-4. Evaluate s's property defaults and expressions: with `netgen-compat` OFF with i's parameters, then s's defaults; with `netgen-compat` ON with s's own defaults only, ignoring i's parameters (NG-HIER-13; R6-22). This holds for the `lvs` flow and for the setup `flatten` command alike.
+4. Evaluate s's property defaults and expressions: with `netgen-compat` OFF with i's parameters, then s's defaults; with `netgen-compat` ON with s's own defaults only, ignoring i's parameters (NG-HIER-13; R6-22). This holds for the `lvs` flow and for the setup `flatten` command alike (NG-HIER-18: after the setup line `flatten class`, a device `v='w*2'` called with `w=3` and default `w=1` compares as `v circuit1: 2` with `netgen-compat` ON).
 5. Copy s's global nets into p.
 
 Flattening SHALL never apply to:
@@ -127,7 +127,7 @@ Compatibility: exact
 ### Requirement: Duplicate and shorted pins
 Before comparison, and before any pin matching, the engine SHALL examine every pair of ports of a cell that share a net:
 - **Equal names (duplicate pin).** All but the first SHALL be removed from the cell and from every instance, and the corresponding parent nets merged. The engine SHALL print `Duplicate pin <p> in cell <c> (<f>)` (console).
-- **Different names (shorted pins).** Both ports SHALL stay, SHALL be declared permutable, and `Pins <a> and <b> are shorted in cell <c> (<f>)` SHALL be printed (console).
+- **Different names (shorted pins).** Both ports SHALL stay, SHALL be declared permutable, and `Pins <a> and <b> are shorted in cell <c> (<f>)` SHALL be printed (console), `<a>` being the later of the two ports in the cell's port order and `<b>` the earlier (NG-HIER-07: ports `A Y1 Y2` give `Pins Y2 and Y1`; NG-HIER-17: ports `A Y2 Y1` give `Pins Y1 and Y2`).
 
 Ports that lost all connections through flattening SHALL be removed from the cell and all instances when pin matching marks them (cleanup).
 Compatibility: exact
@@ -221,7 +221,7 @@ Compatibility: exact
 
 netgen also defines the results −1 and −2 (`Cell pin lists for <a> and <b> do not match.` and `Attempt to match empty cell to non-empty cell.`), but never returns them (see Q-LVS-17).
 
-**Forced mode.** `-force` SHALL match pins by name alone, ignoring the partition. `lvs` uses it for black boxes and for cells it continues past.
+**Forced mode.** `-force` SHALL match pins by name alone, ignoring the partition. `lvs` uses it for black boxes and for cells it continues past. With `netgen-compat` ON, each circuit-2 pin of a placeholder pair that pairs with no circuit-1 pin SHALL be listed twice as `(no matching pin)` | `<pin>`, as netgen 1.5.327 lists it (NG-PIN-10: `C` twice, NG-SET-09: `x` and `y` twice each); with `netgen-compat` OFF once (proposed row R8-DECIDE-4). An unpaired circuit-1 pin is listed once in both modes (NG-PIN-10: `B` | `(no matching pin)`).
 
 **Placeholders.** When no partition exists and black-boxing is off, if either cell is a placeholder, both SHALL be marked placeholders and `Warning: Equate pins:  cell <c> is a placeholder, treated as a black box.` SHALL be printed to the log once for each of the two cells that is a placeholder (its flag set before this marking), circuit 1's cell first, each line naming its own cell, also when the two cells have the same name (NG-PDK-01 prints the line twice for each pair of black boxes), in both `netgen-compat` modes (R6-19). A pair that `lvs` black-boxes (it continues past it) is marked placeholders first, so it writes two lines.
 
@@ -300,7 +300,7 @@ After the queue is exhausted, the `lvs` command SHALL log `\nFinal result: ` and
 - If a top-level pin mismatch or a failed subcell occurred: `Subcell(s) failed matching.` (if any subcell failed), then `Top level cell failed pin matching.` (if the top pair's pin result was 0).
 - Otherwise the output of `verify only` on the top pair (capability `lvs-comparison-algorithm`).
 
-When the top pair holds no devices in either circuit, `verify only` finds no partition, and the line SHALL be `Verify:  cell <c> has no elements and/or nodes.  Not checked.` with no `.` line after it, where `<c>` is the file name of circuit 2's netlist as given to `lvs` (NG-PROP-10: `input/b.spice`; NG-SET-08: `input/schem.spice`).
+When the top pair holds no devices in either circuit, `verify only` finds no partition, and the line SHALL be `Verify:  cell <c> has no elements and/or nodes.  Not checked.` with no `.` line after it, where `<c>` is the file name of circuit 2's netlist as given to `lvs` (NG-PROP-10: `input/b.spice`; NG-SET-08: `input/schem.spice`), also when the files are given in the other order (NG-HIER-14: `input/a.spice`) and when another netlist was read before `lvs` (NG-HIER-15: `input/b.spice`, not the file read first).
 
 Then:
 - If any pairs had property errors: `\nThe following cells had property errors:\n ` followed by their circuit-1 names joined by `\n `, then `\n`.
