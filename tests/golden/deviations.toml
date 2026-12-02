@@ -813,7 +813,7 @@ outputs = ["stderr.txt"]
 reason = "Q-LEGACY-36: Magic's SetNoisyBool reports a null-value boolean error whenever it only displays a boolean; Hefesto prints no error (fixed in both modes)"
 
 [LEG-MZ-25]
-decisions = ["Q-LEGACY-113"]
+decisions = ["Q-LEGACY-113", "Q-LEGACY-130"]
 outputs = ["stdout.txt", "stderr.txt"]
 reason = "Q-LEGACY-113: Magic's connected-tile marks outlive a route, so a later route skips the tiles an earlier one marked; Hefesto's marks live in one route call (fixed in both modes). A to C: the start tile under A is still marked from A to B, so Magic adds no start point (Initial Cost Estimate 2305843009213693952, Pts:0(0), Route failure at once) where Hefesto starts at A and finds C walled in before the first bloom (estimate 3296, Blms:0(0), Route failure; without a bloom limit the search never ended, proposed Q-LEGACY-130, both modes); A to E: E's tiles are still marked as a destination from D to B, so Magic paints no destination area (No reachable destination area!, Route unroutable) where Hefesto finds the start on the destination (Zero length route!, Route already routed, Q-LEGACY-127 ON)"
 

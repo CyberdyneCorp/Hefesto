@@ -379,6 +379,22 @@ Raised by the round 3 IROUTE workstream (tasks.md 11.2-11.4); entries in
 
 The user approved every round-3 row with its recommendation on 2026-12-01: Q-LEGACY-121 (recorded as not reproduced, covered by a test), Q-LEGACY-123, -124, -125 (with its round-3 amendment), -126, -127; Q-MISC-120 (a) and Q-MISC-121 (a) (cited from `hefesto-rendering` again); Q-SCRIPT-60, -61 (with its round-3 amendment) and -63; and confirmed the round-3 amendment of Q-LEGACY-45. Q-LEGACY-122 and Q-SCRIPT-62 were already approved under the standing rule. The user also signed off the round's edits outside its ownership table: `ui/line.*`, `script/binding/bind.cpp`, `src/cli/app.cpp`, `view/window.*`, `display/scene.*`, `cmd/coordinates.*` and `tools/golden/tests/test_legacy_cases.py`.
 
+### Round 4 rows (MZFIX, SHELL)
+
+Raised by the round 4 MZFIX workstream (tasks.md 11.2, 15.2) and SHELL workstream (13.2, 13.3); entries in
+`docs/decisions/open-questions/{LEGACY,SCRIPT}.md`. Each is implemented as recommended; the proposed ones wait for the user's decision.
+
+| Row | Topic | Proposed mode | Behaviour | Status |
+|---|---|---|---|---|
+| Q-LEGACY-130 | A walled-in destination never ends the maze search | **fix** (hang, standing rule) | Both modes: before the first bloom, flood the generated blockage from the destination areas; enclosed with no start inside means the search ends as exhausted (`Route failure`). Routable cases unchanged. | proposed 2026-12-02 |
+| Q-LEGACY-138 | Maze helper Save failed target | **fix** | Both modes: Save failed… proposes `<netlist>.failed` and writes the chosen file (Magic overwrites the loaded netlist). | proposed 2026-12-02 |
+| Q-LEGACY-139 | Maze helper Interrupt | **native** | Both modes: the panel's Interrupt ends the run after the current route; nets not yet tried stay selected. | proposed 2026-12-02 |
+| Q-LEGACY-140 | Maze helper `preproutes` flag on a new netlist | **compat** | ON: the flag survives loading a netlist (Magic sets the wrong variable). OFF: loading a netlist clears it. | proposed 2026-12-02 |
+| Q-SCRIPT-70 | Maze helper netlist line rules | **compat** (Q-SCRIPT-60 per mode) | ON: only an empty line separates nets. OFF: blank lines separate, `#` lines are comments. | proposed 2026-12-02 |
+| Q-SCRIPT-71 | Maze helper netlist/failed file size limit | **fix** (resource limit) | Both modes: files over 64 MiB are refused, nothing is loaded. | approved 2026-12-02 (standing rule): fix |
+
 ### Round 4 (2026-12-02): decision hygiene
 
 Every row of this table was checked against its entry in `open-questions/{MISC,LEGACY,SCRIPT}.md`: each carries a `Status:` line naming the approval date and a `- Resolution:` line, and each Status cell above agrees. Stale wording was removed: the Q-LEGACY-45 row and entry no longer list the round-3 amendment for sign-off (the user approved it on 2026-12-01), the round-0 fix-pass line gives MISC-57, LEGACY-106 and LEGACY-107 as approved 2026-11-30, and the round-3 PLOT-EXPORT note records the approval of Q-MISC-120 and -121. No row was added or approved by the exit workstream. Numbers reserved for rows raised in round 4: Q-LEGACY-130..142, Q-MISC-130..135 and Q-SCRIPT-70..72 for the MZFIX, SHELL and PERF workstreams (recorded at the round integration), Q-MISC-136..139 and Q-SCRIPT-73..75 for the exit workstream (none used). The highest numbers on any remote branch on 2026-12-02 were Q-MISC-121, Q-LEGACY-127 and Q-SCRIPT-63. `check_milestone_readiness.py --milestone M10` lists only Q-DIGITAL-2..10 and Q-RELIABILITY-1..8, -10..12 (later M10 changes).
+
+Round 4 integration (2026-12-02): the rows the MZFIX and SHELL workstreams raised are recorded above under "Round 4 rows" and in the open-questions files: Q-LEGACY-130, -138, -139, -140 and Q-SCRIPT-70 as proposed (each implemented as recommended, awaiting the user's decision), Q-SCRIPT-71 approved under the standing rule for crafted-input resource limits. PERF and EXIT raised no rows; Q-LEGACY-131..137, -141, -142, Q-MISC-130..139 and Q-SCRIPT-72..75 are unused. LEG-MZ-25's deviation cites Q-LEGACY-113 and Q-LEGACY-130.

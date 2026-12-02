@@ -105,7 +105,7 @@ DECISIONS: dict[str, tuple[list[str], list[str], str]] = {
     "LEG-MZ-11": (["Q-LEGACY-35", "Q-LEGACY-36"], ["stderr.txt", "p.ir"], Q35 + "; " + Q36),
     "LEG-MZ-15": (["Q-LEGACY-111"], ["stdout.txt", "exit.txt", "collected/*"], Q111),
     "LEG-MZ-31": (["Q-LEGACY-125"], ["stdout.txt"], Q125),
-    "LEG-MZ-25": (["Q-LEGACY-113"], ["stdout.txt", "stderr.txt"], Q113_25),
+    "LEG-MZ-25": (["Q-LEGACY-113", "Q-LEGACY-130"], ["stdout.txt", "stderr.txt"], Q113_25),
     "LEG-MZ-26": (["Q-LEGACY-113"], ["stdout.txt", "stderr.txt", "routed.mag"], Q113_26),
     "LEG-MZ-32": (["Q-TECH-10"], ["stdout.txt", "stderr.txt"], QTECH10),
 }
