@@ -102,9 +102,6 @@ diag::Diagnostic SpiceReader::error(const FileState& file, std::string_view code
 
 diag::Status SpiceReader::check_tokens(const FileState& file, const Tokens& tokens) const {
   for (const auto& token : tokens) {
-    if (read::looks_binary(token, options_.netgen_compat)) {
-      return error(file, codes::kBinary, "Input file \"" + file.name + "\" appears to be binary. . . bailing out");
-    }
     if (token.find('=') == std::string::npos && token.size() > options_.limits.name_length) {
       return error(file, codes::kNameLength,
                    "name of " + std::to_string(token.size()) + " bytes exceeds the name-length limit of " +
@@ -157,23 +154,48 @@ diag::Outcome<CellId> SpiceReader::read_top(std::string_view bytes) {
          "Warning:  A case-sensitive file has been read and so the SPICE netlist must be treated case-sensitive to "
          "match.");
   }
+  bool stopped = false;
   if (auto status = read_text(file, bytes); !status) {
-    return status.error();
+    if (!keeps_read(status.error())) {
+      return status.error();
+    }
+    stopped = true;
   }
-  if (library_skip_ > 0) {
-    warn(file, codes::kMissingEnds, "Missing .ENDS statement on subcircuit.");
-  }
-  while (!open_.empty()) {
-    warn(file, codes::kMissingEnds, "Missing .ENDS statement on subcircuit.");
-    close_definition(open_.back());
-  }
+  close_open_definitions(file, !stopped);
   finish_instances();
-  if (file.warnings > 0) {
+  if (file.warnings > 0 && !stopped) {
     note(file, codes::kSummary,
          "File " + file.name + " read with " + std::to_string(file.warnings) +
              (file.warnings == 1 ? " warning." : " warnings."));
   }
   return top_cell();
+}
+
+// Proposed row R8-READ-2 (no row covers it; standing rule): with
+// netgen-compat ON a class instanced inside itself stops the read as netgen
+// does in NG-READ-07: the message is printed, what was read so far is kept
+// and the read succeeds, with no `Missing .ENDS` or summary line. OFF the
+// read fails and nothing of it is kept.
+bool SpiceReader::keeps_read(const diag::Diagnostic& stop) const {
+  if (!options_.netgen_compat || stop.code != codes::kSelfInstance) {
+    return false;
+  }
+  if (options_.sink != nullptr) {
+    options_.sink->emit(stop);
+  }
+  return true;
+}
+
+void SpiceReader::close_open_definitions(FileState& file, bool warn_missing) {
+  if (library_skip_ > 0 && warn_missing) {
+    warn(file, codes::kMissingEnds, "Missing .ENDS statement on subcircuit.");
+  }
+  while (!open_.empty()) {
+    if (warn_missing) {
+      warn(file, codes::kMissingEnds, "Missing .ENDS statement on subcircuit.");
+    }
+    close_definition(open_.back());
+  }
 }
 
 diag::Status SpiceReader::read_text(FileState& file, std::string_view bytes) {
@@ -233,8 +255,20 @@ diag::Status SpiceReader::process(FileState& file, const Tokens& tokens) {
     case 'V':
     case 'I':
     case 'E': return options_.library ? diag::Status{diag::Done{}} : primitive(file, tokens);
-    default: warn(file, codes::kIgnoredCard, "Ignoring line starting with token: " + first); return diag::Done{};
+    default: return unknown_card(file, first);
   }
+}
+
+// R6-1 (A), approved 2026-12-01, both netgen-compat modes (replaces R6-11):
+// the binary-input test reads only the first token of a card that no rule
+// recognises; names and values are never tested (NG-NAME-03 reads the net
+// `n\xc3\xa9t1`).
+diag::Status SpiceReader::unknown_card(FileState& file, const std::string& first) {
+  if (read::looks_binary(first)) {
+    return error(file, codes::kBinary, "Input file \"" + file.name + "\" appears to be binary. . . bailing out");
+  }
+  warn(file, codes::kIgnoredCard, "Ignoring line starting with token: " + first);
+  return diag::Done{};
 }
 
 diag::Status SpiceReader::dot_card(FileState& file, const Tokens& tokens) {
@@ -256,7 +290,7 @@ diag::Status SpiceReader::dot_card(FileState& file, const Tokens& tokens) {
   } else if (keyword_equal(card, ".control")) {
     file.control = true;
   } else if (!keyword_equal(card, ".end")) {
-    warn(file, codes::kIgnoredCard, "Ignoring line starting with token: " + card);
+    return unknown_card(file, card);
   }
   return diag::Done{};
 }
@@ -283,9 +317,22 @@ std::optional<CellId> SpiceReader::reuse_placeholder(FileState& file, std::strin
     replacements_.emplace_back(db_, *existing);
     pending_note_.emplace_back(file.name, file.line);
   }
+  placeholder.calls_before_definition = calls_of(*existing);
   read::clear_definition(placeholder);
   placeholder.device_class = options_.library ? DeviceClass::module : DeviceClass::subcircuit;
   return existing;
+}
+
+std::uint64_t SpiceReader::calls_of(CellId klass) const {
+  std::uint64_t calls = 0;
+  for (const Cell& parent : db_.cells) {
+    if (parent.file != file_) {
+      continue;
+    }
+    calls += static_cast<std::uint64_t>(std::count_if(parent.instances.begin(), parent.instances.end(),
+                                                      [klass](const Instance& i) { return i.cell == klass; }));
+  }
+  return calls;
 }
 
 void SpiceReader::rename_duplicate(FileState& file, CellId existing) {

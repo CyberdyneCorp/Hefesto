@@ -119,7 +119,7 @@ diag::Outcome<PropertyDef> three_word_spec(const std::vector<std::string>& spec)
 }
 
 /// One `add` spec (Q-LVS-6).
-diag::Outcome<PropertyDef> parse_spec(std::string_view text) {
+diag::Outcome<PropertyDef> parse_spec(std::string_view text, bool netgen_compat) {
   auto list = split_list(text);
   if (!list) {
     return list.error();
@@ -135,7 +135,15 @@ diag::Outcome<PropertyDef> parse_spec(std::string_view text) {
   }
   if (spec.size() == 2) {
     if (const auto word = match_keyword(spec[1], kTypes)) {
-      return typed(spec[0], *word);
+      PropertyDef def = typed(spec[0], *word);
+      // Proposed row R8-READ-4 (no row covers it; standing rule): with
+      // netgen-compat ON `{key double}` has tolerance 0, as NG-HIER-13 prints
+      // `cutoff=0%` for `property {* cdev} add {v double}`; OFF the spec's
+      // 0.01.
+      if (netgen_compat && *word == kDouble) {
+        def.tolerance = 0.0;
+      }
+      return def;
     }
     auto tol = tolerance_number(spec[0], spec[1], false);  // Q-LVS-6 fix: an error, never a garbage value
     if (!tol) {
@@ -155,7 +163,7 @@ diag::Outcome<PropertyDef> parse_spec(std::string_view text) {
 
 cmd::CommandResult add(Runtime& runtime, const Resolved& cells, std::span<const std::string> specs) {
   for (const auto& text : specs) {
-    auto def = parse_spec(text);
+    auto def = parse_spec(text, runtime.context().netgen_compat);
     if (!def) {
       auto result = cmd::CommandResult::failure(def.error());
       result.raises = true;

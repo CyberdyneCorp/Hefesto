@@ -112,6 +112,11 @@ Codes of setup-file evaluation (`lvs/setup/`; capability lvs-setup-file,
   limit in both modes.
 - `LVS-SETUP-008` refuses a context without both circuits or with a step or
   time budget of zero or above twice its default.
+- M9 R8 (R4-2): `readnet` and `readlib` read during setup evaluation through
+  the sandboxed file service, at most 256 reads per evaluation (a
+  crafted-input limit in both modes, lowerable, capped at twice the
+  default); a read past it, a failed read and `writenet` (refused) are
+  `LVS-SETUP-006` errors of the line.
 
 ## LVSALG
 
@@ -300,5 +305,5 @@ fails when the two disagree.
 | `LVS-SETUP-005` | warning | The run was cancelled during setup evaluation; evaluation stops and the run is cancelled. |
 | `LVS-SETUP-006` | error | A setup command raised an error (the netgen message, e.g. `No such cell!`); inside a setup file it is reported as LVS-SETUP-001. |
 | `LVS-SETUP-007` | error | The setup file is larger than the setup-file limit (16 MiB, a crafted-input limit in both modes); nothing is evaluated. |
-| `LVS-SETUP-008` | error | The setup context is incomplete (a circuit is missing), or its step or time budget is zero or above twice the default. |
+| `LVS-SETUP-008` | error | The setup context is incomplete (a circuit is missing), or its step or time budget or its read limit (256 `readnet`/`readlib` calls) is zero or above twice the default. |
 <!-- END DIAGNOSTIC CODES -->
