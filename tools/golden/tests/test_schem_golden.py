@@ -185,15 +185,18 @@ class AuthoredCasesTest(unittest.TestCase):
             with self.subTest(case=case_id):
                 entry = schem_cases.deviation_entry(next(s for s in self.specs if s.id == case_id))
                 self.assertIn('deferred = "M9"', entry)
-                # Q-SCHEM-39: M8 checks the LVS case's netlist output (replayed: not listed at all).
-                self.assertFalse(any(line.startswith("deferred_outputs") for line in entry))
+                # Q-SCHEM-39: M8 checks the LVS case's netlist output (replayed: not listed at all); only
+                # lvs.out is still deferred (M9 R9).
+                self.assertIn('deferred_outputs = { "lvs.out" = "M9" }', entry)
         lvs = schem_cases.deviation_entry(next(s for s in self.specs if s.id == "SCHEM-LVS-01"))
         # M9 R9 (task 16.3): the replay extracts the cell and runs `schematic lvs`; layout.spice matches.
+        # Q-SCHEM-82 (records R9-SCHEM-3): the three tools' consoles are an approved deviation.
+        self.assertIn('decisions = ["Q-SCHEM-82"]', lvs)
         self.assertIn('outputs = ["lvs.out", "stdout.txt", "stderr.txt"]', lvs)
         with mock.patch.object(schem_cases, "REPLAYED", frozenset()):
             before = schem_cases.deviation_entry(next(s for s in self.specs if s.id == "SCHEM-LVS-01"))
             sim02 = schem_cases.deviation_entry(next(s for s in self.specs if s.id == "SCHEM-SIM-02"))
-        self.assertIn('deferred_outputs = { "inv_1.spice" = "M8" }', before)
+        self.assertTrue(any(line.startswith('deferred_outputs = { "inv_1.spice" = "M8"') for line in before))
         self.assertIn('deferred = "M9"', sim02)
         # m9 task 3.9: SCHEM-SIM-02 is re-captured with results loaded (annotate_op after a real ngspice run), so
         # its texts are deferred to M9 again, and no entry speaks of texts with no simulation loaded.

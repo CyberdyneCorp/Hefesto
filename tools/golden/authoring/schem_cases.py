@@ -1654,6 +1654,12 @@ DECIDED: dict[str, tuple[list[str], list[str], str]] = {
                     "generator stderr ('tier node=VDD', 'tier node=VSS', 'res value=|100|') copied once per "
                     "generator run, a cached reference does not repeat it, where xschem repeats the three lines "
                     "for each of its three loads of the symbols (SR9-2)"),
+    # Q-SCHEM-82 (records R9-SCHEM-3, approved 2026-12-02): the capture's consoles are Magic's, xschem's and
+    # netgen's; layout.spice, inv_1.spice and the exit status replay (M9 R9, task 16.3).
+    "SCHEM-LVS-01": (["Q-SCHEM-82"], ["stdout.txt", "stderr.txt"],
+                     "schematic-driven LVS replays (layout.spice and inv_1.spice match); stdout.txt and stderr.txt "
+                     "are the consoles of Magic, xschem and netgen (banners, extraction and netgen texts), which "
+                     "hefesto-cli does not print"),
 }
 
 # Cases whose reference needs a later milestone: case id -> (milestone, reason). User decision of
@@ -1696,14 +1702,11 @@ REPLAYED_OPEN: dict[str, tuple[str, list[str], str]] = {
                      "it (stdout.txt); the Hefesto side is m9 tasks 16.1/16.2; dc_lv_nmos.spice stays compared"),
     # M9 R9 (task 16.3): the replay extracts the cell and runs `schematic lvs`; layout.spice and inv_1.spice
     # match. lvs.out differs only in the order of the top pair's final pin table (the LVS engine's, an open
-    # item for LVSCMD); stdout.txt and stderr.txt are the consoles of Magic, xschem and netgen (proposed row
-    # R9-SCHEM-3).
-    "SCHEM-LVS-01": ("M9", ["lvs.out", "stdout.txt", "stderr.txt"],
-                     "schematic-driven LVS replays (layout.spice and inv_1.spice match; m9 task 16.3, M9 R9); "
+    # item for LVSCMD); stdout.txt and stderr.txt are decided (Q-SCHEM-82, records R9-SCHEM-3, DECIDED).
+    "SCHEM-LVS-01": ("M9", ["lvs.out"],
                      "lvs.out differs only in the order of the top pair's final 'Subcircuit pins' table (netgen "
-                     "lists circuit 2's port order reversed, Hefesto sorts the names): LVSCMD; stdout.txt and "
-                     "stderr.txt are the consoles of Magic, xschem and netgen (banners, extraction and netgen "
-                     "texts), which hefesto-cli does not print (proposed decision row R9-SCHEM-3)"),
+                     "lists circuit 2's port order reversed, Hefesto sorts the names): LVS engine (m9 task 16.3, "
+                     "M9 R9)"),
 }
 
 # Why a case not yet replayed still differs; the others keep M8_REASON. Empty since M8 round 10: SCHEM-NL-05

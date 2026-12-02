@@ -529,9 +529,11 @@ outputs = ["stderr.txt"]
 reason = "its diagnostics differ in text from xschem's (Hefesto's coded SCHEM-* warnings against xschem's ERC and loader lines): approved deviation Q-SCHEM-60 for stderr.txt; the files, the exit status and stdout.txt stay compared, and the message texts are covered by the 'Errors and warnings' and 'Malformed input' unit tests"
 
 [SCHEM-LVS-01]
+decisions = ["Q-SCHEM-82"]
 deferred = "M9"
+deferred_outputs = { "lvs.out" = "M9" }
 outputs = ["lvs.out", "stdout.txt", "stderr.txt"]
-reason = "schematic-driven LVS replays (layout.spice and inv_1.spice match; m9 task 16.3, M9 R9); lvs.out differs only in the order of the top pair's final 'Subcircuit pins' table (netgen lists circuit 2's port order reversed, Hefesto sorts the names): LVSCMD; stdout.txt and stderr.txt are the consoles of Magic, xschem and netgen (banners, extraction and netgen texts), which hefesto-cli does not print (proposed decision row R9-SCHEM-3)"
+reason = "schematic-driven LVS replays (layout.spice and inv_1.spice match); stdout.txt and stderr.txt are the consoles of Magic, xschem and netgen (banners, extraction and netgen texts), which hefesto-cli does not print; lvs.out differs only in the order of the top pair's final 'Subcircuit pins' table (netgen lists circuit 2's port order reversed, Hefesto sorts the names): LVS engine (m9 task 16.3, M9 R9)"
 
 [SCHEM-SIM-04]
 deferred = "M9"
