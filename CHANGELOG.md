@@ -21,9 +21,9 @@ release notices.
   over 64 MiB.
 - **`plot svg` without style files** draws with the bundled mos 7bit
   display styles when the session has no display styles and no style
-  file is reachable, as `plot pnm` does (proposed Q-MISC-120). The SVG
+  file is reachable, as `plot pnm` does (Q-MISC-120, approved 2026-12-01). The SVG
   export writes a rotated font label's text with its angle and font
-  name (Q-MISC-110 (a), proposed Q-MISC-121).
+  name (Q-MISC-110 (a), Q-MISC-121, approved 2026-12-01).
 - **Golden plot validation.** The CI-only `plot-validate` mode of the
   golden capture runs Ghostscript and resvg on the plot files.
 
