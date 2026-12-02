@@ -109,6 +109,7 @@ between the markers below. Area codes follow the same steps in the area's
 | `CORE-NOTIMPL-008` | error | Retired in M7, never reused. Was: an M7 extraction or netlisting command option or function declared by the M7 scaffold before its workstream landed it. |
 | `CORE-NOTIMPL-009` | error | Not implemented yet: an M9 LVS or simulation command or function declared by the M9 scaffold before its workstream landed it (retired at M9 exit). |
 | `CORE-NOTIMPL-010` | error | Not implemented yet: an M10 plotting or maze-routing command or function declared by the M10 plot/route scaffold before its workstream landed it (retired at M10 exit). |
+| `CORE-NOTIMPL-011` | error | Not implemented yet: an M13 tapeout command or function declared before its workstream landed it (fill, seal ring, sign-off or shuttle export; retired at M13 exit). |
 | `PLATFORM-IO-001` | error | A file cannot be read. |
 | `PLATFORM-IO-002` | error | A file cannot be written. |
 | `PLATFORM-IO-003` | error | A directory cannot be created, listed or removed. |
