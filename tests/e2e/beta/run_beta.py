@@ -4,7 +4,7 @@
 """Desktop Beta flow steps (Q-SIM-27; m9-lvs-simulation task 20.2): layout, schematic, simulate, extract, lvs.
 
     run_beta.py --cli <hefesto-cli> --source-dir <Hefesto checkout> --pdk sky130|gf180mcu|ihp
-                --work <dir> [--step layout|schematic|simulate|extract|lvs]
+                --work <dir> [--step layout|schematic|simulate|extract|lvs|lvs-sch|lvs-broken]
 
 layout (default): runs tests/e2e/beta/<pdk>/beta_inv.tcl with the PDK's Magic rc file (so its tech
 file and DRC rules) from the pinned data set in <source>/.cache/pdks/ciel (scripts/fetch_pdk.py, the
@@ -31,13 +31,27 @@ transistors.
 lvs: the extract and schematic steps (in <work>/layout and <work>/schematic), then `lvs` on the
 extracted netlist and beta_inv.spice with the PDK's netgen setup file (sky130A from the sky130-xschem
 set, gf180mcuD and ihp-sg13g2 from the <pdk>-netgen sets). Passes when the circuits match (exit 0
-and `Circuits match uniquely.` in comp.out). The IHP sg13g2_inv_1.sch cross-check is not run yet.
+and `Circuits match uniquely.` in comp.out).
+
+lvs-sch (M9 R9): the layout and schematic steps in one folder, then, in one Magic-mode session on a
+PDK root that joins the Magic, xschem and netgen sets (<work>/pdk, copies of their libs.tech folders),
+`lvs -layout beta_inv beta_inv.sch <setup> comp.out -json`: the layout is extracted and the schematic
+netlisted in memory (not the pre-written beta_inv.spice). Passes on exit 0, `Circuits match
+uniquely.` and a comp.json without bad nets, bad elements or property errors. For ihp it also runs
+the PDK's sg13g2_inv_1.sch against beta_inv when the ihp-xschem set holds it (a match is expected:
+the same two transistors; reported, not required, when the PDK cell's sizes differ).
+
+lvs-broken (M9 R9): as lvs-sch with the layout beta_inv_broken (beta_inv with the drain strip cut,
+<pdk>/beta_inv_broken.tcl). Passes when the run reports the mismatch (exit 1, `Netlists do not
+match.`), comp.json lists Y among the bad nets, and, when `lvs probe` is available, every layout
+reference of net Y lies on Y's drawn geometry (BROKEN_Y_BOXES, in microns).
 
 Exit status 77 (CTest SKIP_RETURN_CODE) when the step's PDK set (or the engine) is absent.
 """
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import re
 import shutil
@@ -89,21 +103,37 @@ def check_layout(output: str, gds: Path) -> list[str]:
     return problems
 
 
-def layout_step(cli: str, source: Path, pdk: str, work: Path) -> int:
+def layout_script(pdk: str, cell: str) -> str:
+    """beta_inv.tcl drawn as `cell`; beta_inv_broken also runs <pdk>/beta_inv_broken.tcl before
+    `finish`. The script runs sandboxed with the work directory as its root, so the helpers are
+    prepended instead of sourced from the checkout."""
+    body = (HERE / pdk / "beta_inv.tcl").read_text(encoding="utf-8")
+    if cell != "beta_inv":
+        cut = (HERE / pdk / f"{cell}.tcl").read_text(encoding="utf-8")
+        body = body.replace("load beta_inv\n", f"load {cell}\n").replace(
+            "finish beta_inv\n", cut + f"\nfinish {cell}\n")
+    return (HERE / "beta_common.tcl").read_text(encoding="utf-8") + "\n" + body
+
+
+def draw_layout(cli: str, source: Path, pdk: str, work: Path, cell: str = "beta_inv") -> tuple[int, str]:
+    """Draws `cell` in `work`; (SKIP, "") without the PDK set."""
     root, variant = pdk_root(source, pdk)
     rc = root / variant / "libs.tech" / "magic" / f"{variant}.magicrc"
     if not rc.is_file():
         print(f"SKIP: PDK data set not installed ({rc}); run scripts/fetch_pdk.py")
-        return SKIP
-    for old in work.glob("beta_inv.*"):
-        old.unlink()
-    # The script runs sandboxed with the work directory as its root, so the helpers are prepended
-    # instead of sourced from the checkout.
-    script = work / "run_beta_inv.tcl"
-    script.write_text((HERE / "beta_common.tcl").read_text(encoding="utf-8") + "\n" +
-                      (HERE / pdk / "beta_inv.tcl").read_text(encoding="utf-8"), encoding="utf-8")
+        return SKIP, ""
+    for suffix in (".mag", ".gds", ".ext"):  # the layout's files only (beta_inv.sch may share the folder)
+        (work / f"{cell}{suffix}").unlink(missing_ok=True)
+    script = work / f"run_{cell}.tcl"
+    script.write_text(layout_script(pdk, cell), encoding="utf-8")
     cmd = [cli, "--trust-pdk", variant, "--magic", "-dnull", "-noconsole", "-rcfile", str(rc), str(script)]
-    status, output = run_cli(cmd, work, dict(os.environ, PDK_ROOT=str(root), PDK=variant))
+    return run_cli(cmd, work, dict(os.environ, PDK_ROOT=str(root), PDK=variant))
+
+
+def layout_step(cli: str, source: Path, pdk: str, work: Path) -> int:
+    status, output = draw_layout(cli, source, pdk, work)
+    if status == SKIP and not output:
+        return SKIP
     return report(check_layout(output, work / "beta_inv.gds"), status)
 
 
@@ -385,6 +415,229 @@ def lvs_step(cli: str, source: Path, pdk: str, work: Path) -> int:
     return report(problems, code)
 
 
+# ------------------------------------------------- lvs-sch and lvs-broken steps
+
+# Y's drawn geometry in beta_inv_broken after the cut (microns, x1 y1 x2 y2): the Y pad and the strip
+# above the cut, the pfet drain contact and the pfet drain diffusion (from <pdk>/beta_inv.tcl).
+BROKEN_Y_BOXES = {
+    "sky130": [(1.30, 1.30, 1.70, 1.85), (1.34, 1.25, 1.59, 2.68), (1.15, 2.00, 1.75, 3.00)],
+    "gf180mcu": [(1.88, 1.60, 2.20, 3.77), (1.50, 3.00, 2.40, 4.22)],
+    "ihp": [(1.00, 1.40, 1.26, 2.89), (0.83, 2.20, 1.33, 3.32)],
+}
+PROBE_UNAVAILABLE = re.compile(r"unknown|ambiguous|bad option|usage|wrong # args|not implemented|no probe subcommand",
+                               re.IGNORECASE)
+PROBE_MISSING = re.compile(r"unable to find file 'probe'")
+
+
+def joined_pdk_root(source: Path, pdk: str, work: Path) -> tuple[Path, str] | None:
+    """<work>/pdk/ciel/<family>/versions/<pin>: one PDK version directory whose libs.tech holds copies of
+    the Magic, xschem and netgen folders (one PDK root for the rc file, the schematic symbols and the
+    setup file); None when a set is absent."""
+    magic, variant = pdk_root(source, pdk)
+    xschem = pdk_root(source, pdk, "xschem")[0]
+    netgen = xschem if pdk == "sky130" else pdk_root(source, pdk, "netgen")[0]
+    parts = {"magic": magic, "xschem": xschem, "netgen": netgen}
+    for name, root in parts.items():
+        if not (root / variant / "libs.tech" / name).is_dir():
+            print(f"SKIP: {name} data set not installed ({root / variant}); run scripts/fetch_pdk.py")
+            return None
+    version = magic.relative_to(source / ".cache" / "pdks")
+    tech = work / "pdk" / version / variant / "libs.tech"
+    tech.mkdir(parents=True, exist_ok=True)
+    for name, root in parts.items():
+        # Copied (a few MB): the session's file service does not follow links out of the PDK root.
+        shutil.copytree(root / variant / "libs.tech" / name, tech / name, dirs_exist_ok=True)
+    return work / "pdk" / version, variant
+
+
+def lvs_sch_script(cell: str, schematic: str, variant: str, probe: bool) -> str:
+    lines = [f"schematic pdk {variant}", f"load {cell}",
+             f"set r [catch {{lvs -layout {cell} {schematic} {variant} comp.out -json}} msg]",
+             'puts "BETA lvs $r"']
+    if probe:
+        for circuit in (1, 2):
+            lines.append(f'if {{[catch {{lvs probe net {circuit} Y}} p]}} {{puts "BETA probe{circuit}-error $p"}} '
+                         f'else {{puts "BETA probe{circuit} $p"}}')
+        lines += ["box 0 0 1um 1um", 'puts "BETA scale [lindex [box values] 2]"']
+    return "\n".join(lines + ["quit -noprompt"]) + "\n"
+
+
+def run_lvs_sch(cli: str, work: Path, root: Path, variant: str, cell: str, schematic: str,
+                probe: bool = False) -> tuple[int, str]:
+    (work / "comp.out").unlink(missing_ok=True)
+    (work / "comp.json").unlink(missing_ok=True)
+    script = work / f"run_lvs_{cell}.tcl"
+    script.write_text(lvs_sch_script(cell, schematic, variant, probe), encoding="utf-8")
+    rc = root / variant / "libs.tech" / "magic" / f"{variant}.magicrc"
+    cmd = [cli, "--trust-pdk", variant, f"--pdk-root={root}", "--magic", "-dnull", "-noconsole", "-rcfile",
+           str(rc), str(script)]
+    return run_cli(cmd, work, dict(os.environ, PDK_ROOT=str(root), PDK=variant))
+
+
+def comp_json(work: Path) -> list | None:
+    path = work / "comp.json"
+    try:
+        return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
+    except ValueError:
+        return None
+
+
+def check_clean(work: Path) -> list[str]:
+    text = (work / "comp.out").read_text(encoding="utf-8", errors="replace") if (work / "comp.out").is_file() else ""
+    problems = [] if "Circuits match uniquely." in text else ["comp.out has no `Circuits match uniquely.`"]
+    data = comp_json(work)
+    if data is None:
+        return problems + ["no valid comp.json"]
+    for pair in data:
+        if pair.get("badnets") or pair.get("badelements") or pair.get("properties"):
+            problems.append(f"comp.json pair {pair.get('name')} is not clean")
+    return problems
+
+
+def prepare_lvs(cli: str, source: Path, pdk: str, work: Path, cell: str) -> tuple[int, Path | None, str]:
+    """Draws beta_inv.sch, then `cell`, in `work` (the schematic step clears beta_inv.*); (status, joined
+    PDK root, variant)."""
+    joined = joined_pdk_root(source, pdk, work)
+    if joined is None:
+        return SKIP, None, ""
+    status = schematic_step(cli, source, pdk, work)
+    if status != 0:
+        return status, None, ""
+    status, output = draw_layout(cli, source, pdk, work, cell)
+    if not (work / f"{cell}.mag").is_file():
+        return report([f"no layout {cell}.mag"], status or 1), None, ""
+    return 0, joined[0], joined[1]
+
+
+def lvs_sch_step(cli: str, source: Path, pdk: str, work: Path) -> int:
+    status, root, variant = prepare_lvs(cli, source, pdk, work, "beta_inv")
+    if status != 0 or root is None:
+        return status
+    code, output = run_lvs_sch(cli, work, root, variant, "beta_inv", "beta_inv.sch")
+    problems = check_clean(work)
+    if "BETA lvs 0" not in output:
+        problems.append("lvs -layout beta_inv beta_inv.sch raised an error")
+    if pdk == "ihp":
+        ihp_cross_check(cli, work, root, variant)
+    return report(problems, code)
+
+
+def ihp_cross_check(cli: str, work: Path, root: Path, variant: str) -> None:
+    """The PDK's sg13g2_inv_1.sch against beta_inv, when the ihp-xschem set holds it (reported only)."""
+    found = sorted(root.glob(f"{variant}/libs.tech/xschem/**/sg13g2_inv_1.sch"))
+    if not found:
+        print("NOTE: sg13g2_inv_1.sch is not in the ihp-xschem set; the IHP cross-check is not run")
+        return
+    _, output = run_lvs_sch(cli, work, root, variant, "beta_inv", str(found[0]))
+    text = (work / "comp.out").read_text(encoding="utf-8", errors="replace") if (work / "comp.out").is_file() else ""
+    print(f"NOTE: IHP cross-check sg13g2_inv_1.sch: {'match' if 'Circuits match uniquely.' in text else 'differs'}")
+
+
+# `lvs probe` places (lvs/cmd): {layout <cell> {<use path>} <x> <y> <type>} and
+# {schematic <file> <kind> <index>}; layout points in the units of `box values`.
+LAYOUT_PLACE = re.compile(r"\{layout (?:\{[^}]*\}|\S+) (?:\{[^}]*\}|\S+) (-?\d+) (-?\d+)")
+SCHEMATIC_PLACE = re.compile(r"\{schematic (\{[^}]*\}|\S+) (\S+) (\d+)\}")
+
+
+def probe_text(output: str, circuit: int) -> tuple[str, str]:
+    """The result of `lvs probe net <circuit> Y` and its error text."""
+    error = re.search(rf"^BETA probe{circuit}-error (.*)$", output, re.MULTILINE)
+    if error:
+        return "", error.group(1)
+    found = re.search(rf"^BETA probe{circuit} (.*)$", output, re.MULTILINE)
+    return (found.group(1), "") if found else ("", "no probe output")
+
+
+def probe_points(output: str) -> tuple[list[tuple[float, float]], str]:
+    """The layout points of `lvs probe net 1 Y`, in microns, and the probe's error text."""
+    text, error = probe_text(output, 1)
+    scale = re.search(r"^BETA scale (\S+)", output, re.MULTILINE)
+    if error or not scale or float(scale.group(1)) <= 0:
+        return [], error or "no scale"
+    unit = float(scale.group(1))
+    return [(float(x) / unit, float(y) / unit) for x, y in LAYOUT_PLACE.findall(text)], ""
+
+
+def schematic_object(sch: Path, kind: str, index: int) -> str:
+    """The `index`-th record of `kind` (instance: `C`, wire: `N`) of an xschem file, or ''."""
+    tag = {"instance": "C", "wire": "N"}.get(kind)
+    records = [line for line in sch.read_text(encoding="utf-8", errors="replace").splitlines()
+               if tag and line.startswith(tag + " ")]
+    return records[index] if 0 <= index < len(records) else ""
+
+
+def check_schematic_probe(work: Path, output: str) -> list[str]:
+    """`lvs probe net 2 Y` names an object of beta_inv.sch on net Y: a wire or a label of Y."""
+    text, error = probe_text(output, 2)
+    if error:
+        return [f"lvs probe net 2 Y: {error}"]
+    places = SCHEMATIC_PLACE.findall(text)
+    if not places:
+        # Open item of M9 R9: the LVSCMD interface on this branch gives no schematic place for a net of
+        # an in-memory netlisted .sch; checked as soon as it does.
+        print("NOTE: lvs probe net 2 Y gives no schematic place in this build; schematic cross-probe not checked")
+        return []
+    problems = []
+    for file, kind, index in places:
+        record = schematic_object(work / "beta_inv.sch", kind, int(index))
+        if not file.strip("{}").endswith("beta_inv.sch") or not record:
+            problems.append(f"schematic place {file} {kind} {index} is not an object of beta_inv.sch")
+        elif kind == "instance" and not re.search(r"\blab=Y\b", record):
+            problems.append(f"schematic place {kind} {index} is not a label of Y: {record}")
+    return problems
+
+
+def on_boxes(point: tuple[float, float], boxes: list[tuple[float, float, float, float]]) -> bool:
+    x, y = point
+    return any(x1 - 1e-6 <= x <= x2 + 1e-6 and y1 - 1e-6 <= y <= y2 + 1e-6 for x1, y1, x2, y2 in boxes)
+
+
+def check_broken(work: Path) -> list[str]:
+    text = (work / "comp.out").read_text(encoding="utf-8", errors="replace") if (work / "comp.out").is_file() else ""
+    problems = [] if "Netlists do not match." in text else ["comp.out has no `Netlists do not match.`"]
+    data = comp_json(work)
+    if data is None:
+        return problems + ["no valid comp.json"]
+    if not any(re.search(r'"Y"', json.dumps(pair.get("badnets", []))) for pair in data):
+        problems.append("comp.json does not list net Y among the bad nets")
+    return problems
+
+
+def check_probe(pdk: str, work: Path, output: str) -> list[str]:
+    """Every layout point of `lvs probe net 1 Y` lies on Y's drawn geometry, and `lvs probe net 2 Y`
+    names a schematic object of Y."""
+    problems: list[str] = []
+    points, error = probe_points(output)
+    if PROBE_MISSING.search(output):
+        error = "lvs probe is read as an lvs run (no probe subcommand)"
+    if error and PROBE_UNAVAILABLE.search(error):
+        print(f"NOTE: lvs probe is not available in this build ({error}); layout cross-probe not checked")
+    elif error:
+        problems.append(f"lvs probe net 1 Y: {error}")
+    elif not points:
+        problems.append("lvs probe net 1 Y gave no layout point")
+    else:
+        problems += [f"probe point {p} of Y is off Y's drawn geometry" for p in points
+                     if not on_boxes(p, BROKEN_Y_BOXES[pdk])]
+        problems += check_schematic_probe(work, output)
+    return problems
+
+
+def lvs_broken_step(cli: str, source: Path, pdk: str, work: Path) -> int:
+    status, root, variant = prepare_lvs(cli, source, pdk, work, "beta_inv_broken")
+    if status != 0 or root is None:
+        return status
+    code, output = run_lvs_sch(cli, work, root, variant, "beta_inv_broken", "beta_inv.sch")
+    problems = check_broken(work)
+    if code != 1:
+        problems.append(f"exit status {code}, expected 1 (a completed comparison that does not match)")
+    # The cross-probe runs in a second session: before `lvs probe` exists, `lvs probe ...` is read as
+    # an lvs run of a file `probe`, which would replace the exit status checked above.
+    _, output = run_lvs_sch(cli, work, root, variant, "beta_inv_broken", "beta_inv.sch", probe=True)
+    problems += check_probe(pdk, work, output)
+    return report(problems, 0)
+
+
 def report(problems: list[str], status: int) -> int:
     for p in problems:
         print(f"FAIL: {p}")
@@ -392,7 +645,7 @@ def report(problems: list[str], status: int) -> int:
 
 
 STEPS = {"layout": layout_step, "schematic": schematic_step, "simulate": simulate_step, "extract": extract_step,
-         "lvs": lvs_step}
+         "lvs": lvs_step, "lvs-sch": lvs_sch_step, "lvs-broken": lvs_broken_step}
 
 
 def main(argv: list[str]) -> int:

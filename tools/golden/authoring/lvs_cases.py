@@ -1076,9 +1076,40 @@ def r8_cases() -> list[Case]:
     return r8_red_prop_cases() + r8_setup_cases() + r8_alg_read_cases() + r8_hier_rep_cases()
 
 
+def r9_cases() -> list[Case]:
+    """P8-4 (decision table R8-3): a series chain against a parallel pair and the NG-HIER-08 shape variants,
+    written from the specs only (M9 R9, LVS implementation team)."""
+    run = lvs("input/a.spice top", "input/b.spice top")
+    prop = "lvs-property-matching"
+    req = ["Series/parallel network reconciliation"]
+    chain = _r8_top("R1 a m 1k", "R2 m b 1k")
+    return [
+        Case("NG-PROP-19", prop, req,
+             "A series chain 1k + 1k (circuit 1) against a parallel pair 3k, 6k (circuit 2): the values netgen "
+             "compares for each side (decision table R8-3, P8-4).",
+             [run], {"a.spice": chain, "b.spice": _r8_top("R1 a b 3k", "R2 a b 6k")}, lvs_outputs=True),
+        Case("NG-PROP-20", prop, req,
+             "NG-PROP-19 with the circuits swapped: a parallel pair 3k, 6k (circuit 1) against a series chain "
+             "1k + 1k (circuit 2) (R8-3, P8-4).",
+             [run], {"a.spice": _r8_top("R1 a b 3k", "R2 a b 6k"), "b.spice": chain}, lvs_outputs=True),
+        Case("NG-PROP-21", prop, req,
+             "NG-HIER-08 without the hierarchy: the chain 1k + 1k against 1k in series with the parallel pair "
+             "2k, 1k, both flat (R8-3, P8-4).",
+             [run], {"a.spice": chain, "b.spice": _r8_top("R1 a n1 1k", "R2 n1 b 2k", "R3 n1 b 1k")},
+             lvs_outputs=True),
+        Case("NG-PROP-22", prop, req,
+             "NG-PROP-21 with the parallel pair 2k, 1k before the series 1k (R8-3, P8-4).",
+             [run], {"a.spice": chain, "b.spice": _r8_top("R1 a n1 2k", "R2 a n1 1k", "R3 n1 b 1k")},
+             lvs_outputs=True),
+        Case("NG-PROP-23", prop, req,
+             "Two series chains of two records with different values, 1k + 1k against 1k + 3k (R8-3, P8-4).",
+             [run], {"a.spice": chain, "b.spice": _r8_top("R1 a m 1k", "R2 m b 3k")}, lvs_outputs=True),
+    ]
+
+
 def all_cases() -> list[Case]:
     return (set_cases() + pdk_cases() + read_cases() + name_cases() + hier_cases() + pin_cases() + rep_cases() +
-            cmd_cases() + alg_cases() + red_cases() + prop_cases() + r8_cases())
+            cmd_cases() + alg_cases() + red_cases() + prop_cases() + r8_cases() + r9_cases())
 
 
 # --- writing ----------------------------------------------------------------------------------------------
@@ -1201,9 +1232,6 @@ STDERR_DEFERRED: dict[str, str] = {
 STD_UNVERIFIED = ("NG-PDK-02", "NG-PDK-03", "NG-SET-10")
 TWO_RUNS = ("comp.out is the second lvs run's: after netgen's failed reset the second run reads the netlists "
             "again into files 2 and 3 of the same session, which the lvs command does not do (lvs/cmd session)")
-PDK_UNREPLAYED = ("not replayed yet: no ci.yml leg stages the gf180mcu-netgen or ihp-netgen data set (only "
-                  "golden-capture.yml fetches them) and no local run has it, so the comp outputs were never "
-                  "compared (ci.yml owner: stage the set on one leg)")
 PARTITION = ("the pin table of a pair that is not equivalent pairs the nets of its illegal classes (netgen: "
              "'(no pin, node is a)' | 'b'); lvs/hier pin matching gets only the matched nets until it uses "
              "lvs/cmp's class partition (illegal_net_classes, LVSCORE M9 R6)")
@@ -1211,12 +1239,7 @@ PARTITION = ("the pin table of a pair that is not equivalent pairs the nets of i
 COMP_DEFERRED: dict[str, tuple[tuple[str, ...], str]] = {
     "NG-HIER-04": (("comp.out",), TWO_RUNS),
     "NG-HIER-06": (("comp.out",), TWO_RUNS),
-    "NG-HIER-08": (("comp.out",), "a series merge after a parallel merge: netgen sums the three resistors "
-                   "(4000), Hefesto reconciles 2k||1k in series with 1k (record order of the merge, spec text "
-                   "asked of the LVS spec team)"),
     "NG-PIN-02": (("comp.out",), PARTITION),
-    "NG-PDK-02": (("comp.out", "comp.json"), PDK_UNREPLAYED),
-    "NG-PDK-03": (("comp.out", "comp.json"), PDK_UNREPLAYED),
     "NG-PIN-04": (("comp.out",), "pin matching of a Verilog top against an empty SPICE top: netgen pairs VDD "
                   "with VDD!, lists circuit 2's unmatched A twice and ends with the no-elements verdict; lvs/hier "
                   "pairs VDD with VDD only by name and reports failed pin matching (lvs/hier pins.cpp)"),

@@ -65,6 +65,10 @@ class Checker {
     check_open_pins();
     Network one = prop::build_network(*first_.instance, keys_);
     Network two = prop::build_network(*second_.instance, keys_);
+    // R8-3 (A): with netgen-compat ON a side whose partner is a series chain
+    // is summed, so the partners are noted before any record merge.
+    sum1_ = settings_.netgen_compat && prop::carries_series_marker(two);
+    sum2_ = settings_.netgen_compat && prop::carries_series_marker(one);
     if (one.empty() || two.empty()) {
       check_missing_records(one, two);
       return std::move(out_);
@@ -323,14 +327,30 @@ class Checker {
     }
   }
 
+  /// Folds M, then S, into the additive properties ("Retry"). With `sum`
+  /// (R8-3 (A), netgen-compat ON, against a partner that is a series chain)
+  /// every record counts M x S times in series and the add rule joins them
+  /// all (NG-HIER-08: 1000 x 2 + 2000 = 4000).
+  void fold_counts(Network& network, bool sum) const {
+    for (auto& record : network) {
+      const std::int64_t m = prop::count_of(record, Keys::kM);
+      if (sum && m != 1) {
+        prop::set_count(record, Keys::kS, prop::count_of(record, Keys::kS) * m);
+        prop::set_count(record, Keys::kM, 1);
+      }
+    }
+    prop::fold(network, keys_, sum, settings_);
+    prop::fold(network, keys_, !sum, settings_);
+  }
+
   void compare_with_retry(Network one, Network two) {
     Outcome outcome = compare_networks(one, two);
     if (outcome.counts) {
-      // Fold M (then S) into the additive properties and compare again.
-      for (const bool series : {false, true}) {
-        prop::fold(one, keys_, series, settings_);
-        prop::fold(two, keys_, series, settings_);
-      }
+      // Fold M (then S) into the additive properties and compare again;
+      // R8-3 (A), netgen-compat ON: a side whose partner is a series chain
+      // folds S first, so all its records are summed (NG-HIER-08: 4000).
+      fold_counts(one, sum1_);
+      fold_counts(two, sum2_);
       outcome = compare_networks(one, two);
     }
     if (one.size() != two.size()) {
@@ -353,6 +373,8 @@ class Checker {
   Keys keys_;
   PairCheck out_;
   bool header_ = false;
+  bool sum1_ = false;  // R8-3 (A): circuit 1's partner is a series chain
+  bool sum2_ = false;
 };
 
 }  // namespace

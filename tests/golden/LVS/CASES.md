@@ -189,3 +189,16 @@ Captures (netgen 1.5.327): `golden-capture.yml` run 46793954631 (the 24 cases ab
 ## Console replay (M9 R9, LVSCMD, LVS implementation team)
 
 Every NG case replays through `hefesto-cli --netgen --no-log {input}/run.tcl` (lvs-command "netgen command namespace": netgen's banner with `netgen-compat` ON, bare console text with the run's output on stdout and warnings and errors on stderr, no result echo, `exit <n>`). The exit status of every captured case and the stderr of all but the cases in `lvs_cases.py` `STDERR_DEFERRED` replay; stdout stays deferred for every case (`DEFERRAL_REASON`: console texts written by lvs/hier, lvs/report, lvs/setup and lvs/read, and the netgen commands other than `lvs` at top level). NG-CMD-01 was captured by `golden-capture.yml` run 46934124974 (Magic extracts `sky130_fd_sc_hd__inv_1`, netgen compares it with the Hefesto-authored schematic netlist: `Circuits match uniquely.`); Hefesto's `lvs -layout` replay gives the same canonical `comp.out`, stderr and exit status.
+## Added in M9 R9 (CORE, LVS implementation team)
+
+Written from the specs only by `lvs_cases.py` (`r9_cases()`, provenance `hefesto`) for the capture proposal P8-4 of `docs/decisions/m9-decision-table.md` (R8-3: the value `netgen-compat` ON compares when a merged network's partner is a series chain or a parallel pair). Each runs `lvs` once.
+
+| ID | capability | input description (tech, layout, commands) | what to capture | requirement(s) covered |
+|---|---|---|---|---|
+| NG-PROP-19 | lvs-property-matching | series chain `1k` + `1k` (circuit 1) against the parallel pair `3k`, `6k` (P8-4, R8-3) | both compared values | Series/parallel network reconciliation |
+| NG-PROP-20 | lvs-property-matching | NG-PROP-19 with the circuits swapped (P8-4, R8-3) | both compared values | Series/parallel network reconciliation |
+| NG-PROP-21 | lvs-property-matching | NG-HIER-08 flat: chain `1k` + `1k` against `1k` in series with `2k` ∥ `1k` (P8-4, R8-3) | both compared values | Series/parallel network reconciliation |
+| NG-PROP-22 | lvs-property-matching | NG-PROP-21 with the parallel pair first (P8-4, R8-3) | both compared values | Series/parallel network reconciliation |
+| NG-PROP-23 | lvs-property-matching | two series chains `1k` + `1k` against `1k` + `3k` (P8-4, R8-3) | both compared values | Series/parallel network reconciliation |
+
+Captures (netgen 1.5.327): `golden-capture.yml` run 46933453545 (NG-PROP-19..23); verified with NG-HIER-08 by run 46935431578. Each agrees with R8-3 (A): against a partner that is a series chain every record is summed (NG-PROP-19, -20: 9000 against 2000; NG-PROP-21, -22, -23: 4000 against 2000). Replay after M9 R9: the `comp.out` of NG-PROP-19..23 and of NG-HIER-08 (left `COMP_DEFERRED`) replays and is compared.

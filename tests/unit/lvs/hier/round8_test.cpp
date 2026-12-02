@@ -154,10 +154,12 @@ TEST_CASE("The merged multiplier of a series chain counts the chain once with ne
   const auto m = reported_m(series_run(kSeriesOne, kSeriesTwo, true));
   REQUIRE(m.has_value());
   CHECK(*m == "2");
-  const auto chain = reported_m(series_run(".subckt top a b\nR1 a m 1k\nR2 m b 1k\n.ends\n",
-                                           ".subckt top a b\nR1 a b 1k M=2\n.ends\n", true));
-  REQUIRE(chain.has_value());
-  CHECK(*chain == "1");
+  // Two resistors in series against one with M=2: with R8-3 (A) a record
+  // summed against a series chain counts M times in series (proposed row
+  // R9-CORE-1), so 1k M=2 compares as 2000 and the pair has no property error.
+  const auto chain = series_run(".subckt top a b\nR1 a m 1k\nR2 m b 1k\n.ends\n",
+                                ".subckt top a b\nR1 a b 1k M=2\n.ends\n", true);
+  CHECK_FALSE(reported_m(chain).has_value());
 }
 
 TEST_CASE("A series pair against one device of another value reports no M in either mode",
