@@ -43,9 +43,10 @@ struct PairCells {
                                                                           const Matching& matching);
 
 /// The `properties` entries of the pair's property errors, grouped per
-/// device pair in order of first error.
-[[nodiscard]] std::vector<PropertyPair> property_pairs(const PairCells& cells,
-                                                       const std::vector<PropertyError>& errors);
+/// device pair in order of first error. `netgen_compat` picks the merged
+/// `M` of a series chain (R6-28).
+[[nodiscard]] std::vector<PropertyPair> property_pairs(const PairCells& cells, const std::vector<PropertyError>& errors,
+                                                       bool netgen_compat);
 
 /// The pin label of port `pin` of `klass`: its name, or `(a|b|...)` for a
 /// group of permutable pins.

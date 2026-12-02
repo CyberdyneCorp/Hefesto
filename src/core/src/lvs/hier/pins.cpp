@@ -12,6 +12,10 @@
 #include <algorithm>
 #include <map>
 #include <optional>
+#include <string>
+#include <string_view>
+#include <unordered_map>
+#include <vector>
 
 #include "hefesto/lvs/hier/hierarchy.hpp"
 #include "hefesto/lvs/net/names.hpp"
@@ -44,6 +48,90 @@ namespace {
 
 constexpr int kUnpaired = -1;
 constexpr int kNoPinOnNet = -2;  // the partner net has no port: `(no pin, node is <net2>)`
+
+/// The escape form of a name as names_equal() sees it: plain, `\x`, or
+/// `\x ` (the escaped-name trailing space). Two case-insensitive names are
+/// equal exactly when their name_key()s are equal and their forms are not
+/// one of each escaped form (`\x` and `\x ` compare raw and differ).
+enum class EscapeForm : char { plain = 'p', escaped = 'e', escaped_space = 's' };
+
+EscapeForm escape_form(std::string_view name) {
+  if (!name.starts_with('\\')) {
+    return EscapeForm::plain;
+  }
+  return name.size() > 1 && name.ends_with(' ') ? EscapeForm::escaped_space : EscapeForm::escaped;
+}
+
+/// Circuit-2 ports bucketed by an exact names_equal() equivalence, each
+/// bucket in port order with a cursor past its used ports: a lookup costs
+/// the used ports it skips once, so a pass over every circuit-1 port is
+/// linear in the two port counts (round-8 hardening of rule 2; it was
+/// ports1 x ports2).
+class PortNameIndex {
+ public:
+  explicit PortNameIndex(bool case_insensitive) : case_insensitive_(case_insensitive) {}
+
+  /// Adds port `j` under `name` (an empty name equals nothing: skipped).
+  void add(std::string_view name, std::size_t j) {
+    if (!name.empty()) {
+      buckets_[bucket_key(name, escape_form(name))].ports.push_back(j);
+    }
+  }
+
+  /// The lowest unused port whose name equals `name`, if any.
+  [[nodiscard]] std::optional<std::size_t> first_unused(std::string_view name, const std::vector<bool>& used) {
+    if (name.empty()) {
+      return std::nullopt;
+    }
+    std::optional<std::size_t> best;
+    for (const EscapeForm form : compatible_forms(escape_form(name))) {
+      const auto it = buckets_.find(bucket_key(name, form));
+      if (it == buckets_.end()) {
+        continue;
+      }
+      const auto j = it->second.first_unused(used);
+      if (j && (!best || *j < *best)) {
+        best = j;
+      }
+    }
+    return best;
+  }
+
+ private:
+  struct Bucket {
+    std::vector<std::size_t> ports;
+    std::size_t cursor = 0;
+
+    std::optional<std::size_t> first_unused(const std::vector<bool>& used) {
+      while (cursor < ports.size() && used[ports[cursor]]) {
+        ++cursor;
+      }
+      return cursor < ports.size() ? std::optional<std::size_t>{ports[cursor]} : std::nullopt;
+    }
+  };
+
+  [[nodiscard]] std::vector<EscapeForm> compatible_forms(EscapeForm form) const {
+    if (!case_insensitive_) {
+      return {EscapeForm::plain};
+    }
+    if (form == EscapeForm::plain) {
+      return {EscapeForm::plain, EscapeForm::escaped, EscapeForm::escaped_space};
+    }
+    return {EscapeForm::plain, form};
+  }
+
+  /// Case-sensitive: the bytes (equality is byte equality). Insensitive:
+  /// the form, then name_key().
+  [[nodiscard]] std::string bucket_key(std::string_view name, EscapeForm form) const {
+    if (!case_insensitive_) {
+      return std::string{name};
+    }
+    return static_cast<char>(form) + name_key(name);
+  }
+
+  bool case_insensitive_;
+  std::unordered_map<std::string, Bucket> buckets_;
+};
 
 /// Rebuilds `list` in `order`; a position past its end gets an empty value.
 template <typename List>
@@ -165,6 +253,12 @@ class PinMatcher {
     std::map<NetId, NetId> partner_net(in_.matching->nets.begin(), in_.matching->nets.end());
     const Cell& a = db1_.cells[c1_];
     const Cell& b = db2_.cells[c2_];
+    ports_on_net2_.assign(b.nets.size() + 1, {});
+    for (std::size_t j = 0; j < b.ports.size(); ++j) {
+      if (b.ports[j].net < ports_on_net2_.size()) {
+        ports_on_net2_[b.ports[j].net].push_back(j);
+      }
+    }
     for (std::size_t i = 0; i < a.ports.size(); ++i) {
       const auto it = partner_net.find(a.ports[i].net);
       if (a.ports[i].net == kNoNet || it == partner_net.end()) {
@@ -187,10 +281,15 @@ class PinMatcher {
   }
 
   /// The unused port of `b` on `net` with `name`, else the first unused one.
+  /// Scans only the ports on `net` (round-8 hardening: it scanned every
+  /// port of `b` for each circuit-1 port).
   std::optional<std::size_t> port_on(const Cell& b, NetId net, std::string_view name) const {
     std::optional<std::size_t> first;
-    for (std::size_t j = 0; j < b.ports.size(); ++j) {
-      if (used2_[j] || b.ports[j].net != net) {
+    if (net >= ports_on_net2_.size()) {
+      return first;
+    }
+    for (const std::size_t j : ports_on_net2_[net]) {
+      if (used2_[j]) {
         continue;
       }
       if (names_equal(b.ports[j].name, name, in_.case_insensitive)) {
@@ -207,40 +306,85 @@ class PinMatcher {
     rows_[i] = PinRow{db1_.cells[c1_].ports[i].name, db2_.cells[c2_].ports[j].name};
   }
 
-  [[nodiscard]] bool may_pair_by_name(std::size_t i, std::size_t j) const {
-    const Cell& a = db1_.cells[c1_];
-    const Cell& b = db2_.cells[c2_];
-    const bool open1 = disconnected(pins1_, a.ports[i].net);
-    const bool open2 = disconnected(pins2_, b.ports[j].net);
-    return in_.forced || in_.matching == nullptr || (open1 && open2) ||
-           (a.flags.placeholder && b.flags.placeholder);
+  /// Whether rule 2 may pair a port without both being disconnected:
+  /// forced, no partition, or two placeholders.
+  [[nodiscard]] bool pairs_any_by_name() const {
+    const bool placeholders = db1_.cells[c1_].flags.placeholder && db2_.cells[c2_].flags.placeholder;
+    return in_.forced || in_.matching == nullptr || placeholders;
   }
 
-  [[nodiscard]] bool names_match(std::size_t i, std::size_t j) const {
-    const auto& n1 = db1_.cells[c1_].ports[i].name;
-    const auto& n2 = db2_.cells[c2_].ports[j].name;
-    if (pin_names_equal(n1, n2, in_.case_insensitive, array_equivalence_)) {
-      return true;
+  /// The three name indexes of rule 2 over the circuit-2 ports it may pair
+  /// (all of them, or only the disconnected ones when pairs_any_by_name()
+  /// is false), one per way a name matches:
+  /// - `normalized`: pin_names_equal() (both names normalized);
+  /// - `open_raw`: a disconnected port's own name, for a circuit-1
+  ///   `proxy<name>`;
+  /// - `proxied`: `<name>` of a circuit-2 `proxy<name>`, for a disconnected
+  ///   circuit-1 port.
+  struct NameIndexes {
+    PortNameIndex normalized;
+    PortNameIndex open_raw;
+    PortNameIndex proxied;
+  };
+
+  [[nodiscard]] NameIndexes name_indexes() const {
+    const Cell& b = db2_.cells[c2_];
+    NameIndexes idx{PortNameIndex{in_.case_insensitive}, PortNameIndex{in_.case_insensitive},
+                    PortNameIndex{in_.case_insensitive}};
+    const bool any = pairs_any_by_name();
+    for (std::size_t j = 0; j < b.ports.size(); ++j) {
+      const bool open2 = disconnected(pins2_, b.ports[j].net);
+      if (used2_[j] || !(any || open2)) {
+        continue;
+      }
+      const std::string& name = b.ports[j].name;
+      idx.normalized.add(normalized(name, array_equivalence_), j);
+      if (open2) {
+        idx.open_raw.add(name, j);
+      }
+      if (name.starts_with("proxy")) {
+        idx.proxied.add(std::string_view{name}.substr(5), j);
+      }
     }
-    // A `proxy` prefix matches a disconnected pin of that name.
-    const bool open2 = disconnected(pins2_, db2_.cells[c2_].ports[j].net);
-    const bool open1 = disconnected(pins1_, db1_.cells[c1_].ports[i].net);
-    return (open2 && n1.starts_with("proxy") && names_equal(n1.substr(5), n2, in_.case_insensitive)) ||
-           (open1 && n2.starts_with("proxy") && names_equal(n2.substr(5), n1, in_.case_insensitive));
+    return idx;
   }
 
-  /// Rule 2: still-unpaired circuit-1 ports, by name.
+  /// The first unused circuit-2 port that rule 2 pairs with circuit-1 port
+  /// `i`: the lowest index over the indexes its name may match in.
+  [[nodiscard]] std::optional<std::size_t> name_partner(NameIndexes& idx, std::size_t i) const {
+    const std::string& n1 = db1_.cells[c1_].ports[i].name;
+    const bool open1 = disconnected(pins1_, db1_.cells[c1_].ports[i].net);
+    if (!pairs_any_by_name() && !open1) {
+      return std::nullopt;
+    }
+    std::optional<std::size_t> best = idx.normalized.first_unused(normalized(n1, array_equivalence_), used2_);
+    const auto lower = [&best](std::optional<std::size_t> j) {
+      if (j && (!best || *j < *best)) {
+        best = j;
+      }
+    };
+    if (n1.starts_with("proxy")) {
+      lower(idx.open_raw.first_unused(std::string_view{n1}.substr(5), used2_));
+    }
+    if (open1) {
+      lower(idx.proxied.first_unused(n1, used2_));
+    }
+    return best;
+  }
+
+  /// Rule 2: still-unpaired circuit-1 ports, by name. Each takes the first
+  /// unused circuit-2 port in port order whose name matches (normalized
+  /// names; a `proxy` prefix against a disconnected pin) and that it may
+  /// pair with (forced, no partition, both disconnected, or both
+  /// placeholders). Linear through name_indexes() (round-8 hardening).
   void by_name() {
-    const Cell& b = db2_.cells[c2_];
+    auto idx = name_indexes();
     for (std::size_t i = 0; i < partner_.size(); ++i) {
       if (partner_[i] != kUnpaired) {
         continue;
       }
-      for (std::size_t j = 0; j < b.ports.size(); ++j) {
-        if (!used2_[j] && names_match(i, j) && may_pair_by_name(i, j)) {
-          pair(i, j);
-          break;
-        }
+      if (const auto j = name_partner(idx, i)) {
+        pair(i, *j);
       }
     }
   }
@@ -271,6 +415,7 @@ class PinMatcher {
   std::map<std::size_t, NetId> net2_;
   std::map<std::size_t, NetId> net1_;  // circuit-2 port -> partner circuit-1 net
   std::vector<bool> used2_;
+  std::vector<std::vector<std::size_t>> ports_on_net2_;  // circuit-2 ports per net (index NetId), port order
   std::vector<std::optional<PinRow>> rows_;
 };
 
