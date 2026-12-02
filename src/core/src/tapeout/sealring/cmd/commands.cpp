@@ -7,6 +7,13 @@
 // Tcl error, and nothing is written when the command fails. Round 1:
 // `recipes` and sky130 `generate`; `wrap`, `find` and the IHP and gf180mcu
 // generators answer CORE-NOTIMPL-011 until round 2 (tasks 8.x, 9.2).
+// Generation runs under the session's progress host (the M5 job host the
+// desktop sets on `editor.mask.write_host`: progress card, frames, Cancel)
+// and its interrupt. `generate` writes the files and does not read the ring
+// cell into the session, as the reference generator runs outside Magic
+// (TAPEOUT-SEAL-13's `getcell` then reads it as Magic's does; proposed
+// decision, round 1 fix pass). `-dir` defaults to the project folder, the
+// session's working folder (as R7-SIMCORE-4 defines it).
 // Owner: CMD.
 
 #include "hefesto/tapeout/sealring/cmd/commands.hpp"
@@ -20,6 +27,7 @@
 #include "hefesto/cmd/command.hpp"
 #include "hefesto/cmd/context.hpp"
 #include "hefesto/editor/editor_state.hpp"
+#include "hefesto/mask/gen/progress.hpp"
 #include "hefesto/tapeout/sealring/codes.hpp"
 #include "hefesto/tapeout/sealring/recipe/recipe.hpp"
 #include "hefesto/tapeout/sealring/sky130/sky130.hpp"
@@ -135,7 +143,7 @@ diag::Outcome<RingRequest> build_request(const Recipe& recipe, const GenerateArg
     return height.error();
   }
   if (args.separation) {
-    auto separation = parse_decimal(*args.separation);
+    auto separation = parse_decimal(*args.separation, Quantity::separation);
     if (!separation) {
       return separation.error();
     }
@@ -187,10 +195,12 @@ diag::Outcome<Prepared> prepare(const editor::EditorState& editor, const std::ve
   return prepared;
 }
 
-// A failure of generation; an interrupt fails with no diagnostic of its
-// own, the dispatcher reports UI-INTERRUPT-001 ("[Interrupted]").
-CommandResult generation_failure(const diag::Diagnostic& error) {
-  if (error.code == ui::codes::kInterrupted) {
+// A failure of generation. The session's interrupt fails with no
+// diagnostic of its own: the dispatcher reports UI-INTERRUPT-001
+// ("[Interrupted]") as it clears the flag. A Cancel of the job host leaves
+// that flag clear, so its UI-INTERRUPT-001 is reported here.
+CommandResult generation_failure(const editor::EditorState& editor, const diag::Diagnostic& error) {
+  if (error.code == ui::codes::kInterrupted && ui::state(editor).interrupt_pending.load()) {
     CommandResult result;
     result.status = cmd::Status::failed;
     result.raises = true;
@@ -210,8 +220,22 @@ diag::Outcome<GeneratedRing> run_generator(cmd::CommandContext& ctx, editor::Edi
                                                    " was not loaded from a PDK's libs.tech/magic folder");
   }
   sky130::GenerationHost host{ctx.registry(), ctx.services(), ctx.project().compat.magic_compat};
-  const CancelToken cancel{&ui::state(editor).interrupt_pending};
-  return sky130::generate_sky130(prepared.request, pdk, host, cancel);
+  CancelToken cancel{&ui::state(editor).interrupt_pending};
+  const mask::ProgressHost& job = editor.mask.write_host;
+  if (!job) {
+    return sky130::generate_sky130(prepared.request, pdk, host, cancel);
+  }
+  // The job host reports progress and may cancel; the outcome is kept here.
+  diag::Outcome<GeneratedRing> out = cancelled();
+  (void)job(std::string{sky130::kTop} + ".gds", [&](const mask::Progress* progress) {
+    if (progress != nullptr) {
+      host.progress = [progress](double fraction) { progress->update(fraction); };
+      cancel.job = progress->cancel;
+    }
+    out = sky130::generate_sky130(prepared.request, pdk, host, cancel);
+    return out ? CommandResult::success() : CommandResult::failure(out.error());
+  });
+  return out;
 }
 
 CommandResult run_generate(cmd::CommandContext& ctx, editor::EditorState& editor, const cmd::Invocation& inv) {
@@ -221,7 +245,7 @@ CommandResult run_generate(cmd::CommandContext& ctx, editor::EditorState& editor
   }
   auto ring = run_generator(ctx, editor, prepared.value());
   if (!ring) {
-    return generation_failure(ring.error());
+    return generation_failure(editor, ring.error());
   }
   CommandResult result = CommandResult::success(cmd::Value{ring.value().top_cell});
   result.diagnostics = std::move(prepared.value().warnings);

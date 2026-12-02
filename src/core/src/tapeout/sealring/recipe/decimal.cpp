@@ -2,7 +2,8 @@
 // Copyright 2026 The Hefesto Authors
 //
 // Decimal sizes (Q-TAPEOUT-41): a finite decimal with at most 6 fractional
-// digits and 32 characters, kept exactly as a count of 10^-6 µm.
+// digits and 32 characters, kept exactly as a count of 10^-6 µm; one with
+// more than 9 integer digits is over the input limits (TAPEOUT-SEALRING-040).
 // Owner: RECIPE.
 
 #include <cstdint>
@@ -55,6 +56,18 @@ Parts split(std::string_view body) {
   return parts;
 }
 
+// A number too long to hold: over every limit, so the limit's own message
+// (validate's texts, with the number as typed).
+diag::Diagnostic too_large(std::string_view text, bool negative, Quantity quantity) {
+  if (quantity == Quantity::separation) {
+    return diag::make(codes::kLimit, "separation " + std::string{text} + " µm is outside 0..1000 µm");
+  }
+  if (negative) {
+    return invalid(text, "must be positive");
+  }
+  return diag::make(codes::kLimit, "die side " + std::string{text} + " µm exceeds the 50 000 µm limit");
+}
+
 std::string_view strip_leading_zeros(std::string_view digits) {
   while (digits.size() > 1 && digits.front() == '0') {
     digits.remove_prefix(1);
@@ -83,7 +96,7 @@ std::string Decimal::to_string() const {
   return out;
 }
 
-diag::Outcome<Decimal> parse_decimal(std::string_view text) {
+diag::Outcome<Decimal> parse_decimal(std::string_view text, Quantity quantity) {
   if (text.size() > limits::kMaxSizeChars) {
     return invalid(text, "more than 32 characters");
   }
@@ -101,7 +114,7 @@ diag::Outcome<Decimal> parse_decimal(std::string_view text) {
   }
   const std::string_view integer = strip_leading_zeros(parts.integer);
   if (integer.size() > kMaxIntegerDigits) {
-    return invalid(text, "too large");
+    return too_large(text, negative, quantity);
   }
   std::int64_t micro = 0;
   for (const char c : integer) {

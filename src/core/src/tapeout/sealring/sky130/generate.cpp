@@ -11,6 +11,7 @@
 // sky130_gen_sealring.py:296-333)
 // Owner: SKY.
 
+#include <cstddef>
 #include <memory>
 #include <string>
 
@@ -29,6 +30,23 @@ namespace hefesto::tapeout::sealring::sky130 {
 namespace {
 
 const platform::Path kWorkDir{"/sealring"};
+
+// The fractions reported around the generate_gds.tcl steps.
+constexpr double kTemplatesRead = 0.1;
+constexpr double kStepsStart = 0.2;
+constexpr double kStepsEnd = 0.9;
+
+void report(const GenerationHost& host, double fraction) {
+  if (host.progress) {
+    host.progress(fraction);
+  }
+}
+
+// A failure of the private session as the command's own code (design D9):
+// the inner code and text are kept for the user.
+diag::Diagnostic generation_failed(const diag::Diagnostic& inner) {
+  return diag::make(codes::kWriteFailed, "seal ring GDS generation failed: " + inner.code + ": " + inner.text);
+}
 
 // The private session: an editor with its own technology on `files`.
 class PrivateSession {
@@ -55,10 +73,10 @@ class PrivateSession {
         if (d.severity == diag::Severity::error) {
           diag::Diagnostic first = loaded.error();
           first.text += ": " + d.code + ": " + d.text;
-          return first;
+          return generation_failed(first);
         }
       }
-      return loaded.error();
+      return generation_failed(loaded.error());
     }
     (void)editor_.windows.open_frame(nullptr);  // magic -dnull's layout window
     return diag::Done{};
@@ -74,7 +92,7 @@ class PrivateSession {
     }
     for (const diag::Diagnostic& d : result.diagnostics) {
       if (d.severity == diag::Severity::error) {
-        return d;
+        return generation_failed(d);
       }
     }
     return diag::make(codes::kWriteFailed, "seal ring GDS generation failed");
@@ -92,8 +110,9 @@ diag::Status put(platform::FileSystem& fs, const platform::Path& path, std::stri
   return fs.write_atomic(path, text);
 }
 
-// The steps of generate_gds.tcl after `tech load`, each interruptible.
-diag::Status run_generate_gds(PrivateSession& session, const CancelToken& cancel) {
+// The steps of generate_gds.tcl after `tech load`, each interruptible and
+// each reported.
+diag::Status run_generate_gds(PrivateSession& session, const GenerationHost& host, const CancelToken& cancel) {
   const std::vector<std::pair<std::string, std::vector<std::string>>> steps = {
       {"drc", {"off"}},
       {"load", {(kWorkDir / std::string{kTop}).string()}},
@@ -103,13 +122,15 @@ diag::Status run_generate_gds(PrivateSession& session, const CancelToken& cancel
       {"cif", {"*array", "write", "disable"}},
       {"gds", {"write", (kWorkDir / std::string{kTop}).string()}},
   };
-  for (const auto& [name, args] : steps) {
+  for (std::size_t i = 0; i < steps.size(); ++i) {
     if (cancel.requested()) {
       return cancelled();
     }
-    if (auto ran = session.run(name, args); !ran) {
+    if (auto ran = session.run(steps[i].first, steps[i].second); !ran) {
       return ran.error();
     }
+    report(host, kStepsStart + ((kStepsEnd - kStepsStart) * static_cast<double>(i + 1) /
+                                static_cast<double>(steps.size())));
   }
   return diag::Done{};
 }
@@ -154,7 +175,7 @@ diag::Outcome<std::string> generate_gds(const StretchedCells& cells, const Templ
   if (auto loaded = session->load_technology(tech_file); !loaded) {
     return loaded.error();
   }
-  if (auto ran = run_generate_gds(*session, cancel); !ran) {
+  if (auto ran = run_generate_gds(*session, host, cancel); !ran) {
     return ran.error();
   }
   auto gds = files.read(kWorkDir / (std::string{kTop} + ".gds"));
@@ -174,8 +195,10 @@ diag::Outcome<GeneratedRing> generate_sky130(const RingRequest& request, const P
   if (!templates) {
     return templates.error();
   }
+  report(host, kTemplatesRead);
   const Sky130Dims dims = sky130_dims(request.width.to_double(), request.height.to_double(), request.outer);
   const StretchedCells cells = stretch(templates.value(), dims, abstract_tech(pdk.variant, host.magic_compat));
+  report(host, kStepsStart);
   auto gds = generate_gds(cells, templates.value(), host, cancel);
   if (!gds) {
     return gds.error();
@@ -196,6 +219,7 @@ diag::Outcome<GeneratedRing> generate_sky130(const RingRequest& request, const P
       return written.error();
     }
   }
+  report(host, 1.0);
   GeneratedRing ring{std::string{kTop}, {paths.begin(), paths.end()}, {}};
   const std::vector<Recipe> recipes = recipes_for_name(request.recipe);
   if (!recipes.empty()) {

@@ -17,4 +17,4 @@ HEFESTO_TAPEOUT_CODE("TAPEOUT-SEALRING-020", error, "A seal ring output file exi
 HEFESTO_TAPEOUT_CODE("TAPEOUT-SEALRING-021", error, "Cell `<top>_sealed` exists and `-force` was not given; the chip is not wrapped (Q-TAPEOUT-39).")
 HEFESTO_TAPEOUT_CODE("TAPEOUT-SEALRING-030", error, "The current program profile supplies its own seal ring (named); no ring is generated or wrapped.")
 HEFESTO_TAPEOUT_CODE("TAPEOUT-SEALRING-040", error, "A seal ring input limit is exceeded (named: die side 50 000 um, separation 0..1000 um, 4 MiB per file, 64 MiB per ring); nothing is written (Q-TAPEOUT-41).")
-HEFESTO_TAPEOUT_CODE("TAPEOUT-SEALRING-050", error, "A seal ring output file cannot be written (named); the files not yet written are left unchanged.")
+HEFESTO_TAPEOUT_CODE("TAPEOUT-SEALRING-050", error, "A seal ring output file cannot be written (named), or the private generation session failed (its code and text kept); the files not yet written are left unchanged.")

@@ -53,10 +53,17 @@ struct Decimal {
   friend constexpr auto operator<=>(const Decimal&, const Decimal&) = default;
 };
 
+/// What a parsed number is, for the message of one too large to hold.
+enum class Quantity : std::uint8_t { side, separation };
+
 /// Parses a size: a finite decimal number (optional sign, digits, optional
 /// '.' and at most 6 fractional digits), at most 32 characters. Non-finite
-/// values, exponent forms and anything else give TAPEOUT-SEALRING-003.
-[[nodiscard]] diag::Outcome<Decimal> parse_decimal(std::string_view text);
+/// values, exponent forms and anything else give TAPEOUT-SEALRING-003. A
+/// number with more than 9 integer digits is over every input limit, so it
+/// fails as validate() would with TAPEOUT-SEALRING-040: the die side limit
+/// for a side (003 "must be positive" when negative), the separation range
+/// for a separation (Q-TAPEOUT-41).
+[[nodiscard]] diag::Outcome<Decimal> parse_decimal(std::string_view text, Quantity quantity = Quantity::side);
 
 enum class Kind : std::uint8_t { sky130_quadrant, ihp_side_corner, native_gf180 };
 
@@ -105,11 +112,18 @@ struct GeneratedRing {
 };
 
 /// How a long computation is stopped: the preview's own flag (a newer edit)
-/// or the session's interrupt. nullptr = not cancellable.
+/// or the session's interrupt, and the progress host's Cancel (`job`).
+/// nullptr = not cancellable through that flag.
 struct CancelToken {
   const std::atomic<bool>* flag = nullptr;
+  const std::atomic<bool>* job = nullptr;
 
-  [[nodiscard]] bool requested() const noexcept { return flag != nullptr && flag->load(std::memory_order_relaxed); }
+  [[nodiscard]] bool requested() const noexcept { return set(flag) || set(job); }
+
+ private:
+  [[nodiscard]] static bool set(const std::atomic<bool>* f) noexcept {
+    return f != nullptr && f->load(std::memory_order_relaxed);
+  }
 };
 
 /// The diagnostic of a cancelled computation (UI-INTERRUPT-001).

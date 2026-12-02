@@ -44,7 +44,23 @@ TEST_CASE("sizes are finite decimals with at most 6 fractional digits", "[cap:ta
     INFO(bad);
     CHECK(reason(bad).ends_with("not a finite decimal number"));
   }
-  CHECK(reason("1234567890") == "invalid size \"1234567890\": too large");
+}
+
+TEST_CASE("a number too long to hold is over the input limits", "[cap:tapeout-seal-ring][req:Seal ring input limits]") {
+  // Regression: more than 9 integer digits used to fail with 003 "too large"
+  // while 123456789 failed with 040; both are over the 50 000 µm limit.
+  const auto side = sr::parse_decimal("1234567890");
+  REQUIRE_FALSE(side.ok());
+  CHECK(side.error().code == "TAPEOUT-SEALRING-040");
+  CHECK(side.error().text == "die side 1234567890 µm exceeds the 50 000 µm limit");
+  const auto separation = sr::parse_decimal("99999999999", sr::Quantity::separation);
+  REQUIRE_FALSE(separation.ok());
+  CHECK(separation.error().code == "TAPEOUT-SEALRING-040");
+  CHECK(separation.error().text == "separation 99999999999 µm is outside 0..1000 µm");
+  CHECK(sr::parse_decimal("-99999999999", sr::Quantity::separation).error().code == "TAPEOUT-SEALRING-040");
+  CHECK(reason("-1234567890") == "invalid size \"-1234567890\": must be positive");
+  // Nine digits still parse; validate() applies the limit.
+  CHECK(sr::parse_decimal("999999999.999999").value().micro == 999'999'999'999'999);
 }
 
 TEST_CASE("a decimal converts to double as Python's float() does", "[cap:tapeout-seal-ring][req:Seal ring input limits]") {

@@ -10,9 +10,14 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
+#include <atomic>
 #include <string>
+#include <string_view>
+#include <vector>
 
 #include "hefesto/cmd/value.hpp"
+#include "hefesto/mask/gen/progress.hpp"
 #include "hefesto/ui/state.hpp"
 #include "sealring_fixture.hpp"
 
@@ -190,4 +195,112 @@ TEST_CASE("round-2 paths answer CORE-NOTIMPL-011", "[cap:tapeout-seal-ring][req:
   CHECK(both_modes("sealring generate gf180mcuD 60000 5070", "gf180mcuD").code == "TAPEOUT-SEALRING-040");
   CHECK(both_modes("sealring generate ihp-sg13g2 1000 -separation 2000", "ihp-sg13g2").code ==
         "TAPEOUT-SEALRING-040");
+}
+
+TEST_CASE("a size too long to hold is TAPEOUT-SEALRING-040 (console, both modes)",
+          "[cap:tapeout-seal-ring][req:Seal ring input limits]") {
+  // Regression: ten integer digits failed with 003 "too large" while nine
+  // failed with 040 (the die side limit).
+  const Outcome side = both_modes("sealring generate sky130A 1234567890 -dir /out");
+  CHECK(side.code == "TAPEOUT-SEALRING-040");
+  CHECK(side.text == "die side 1234567890 µm exceeds the 50 000 µm limit");
+  CHECK(both_modes("sealring generate sky130A 123456789 -dir /out").code == "TAPEOUT-SEALRING-040");
+  const Outcome separation = both_modes("sealring generate ihp-sg13g2 1000 -separation 99999999999", "ihp-sg13g2");
+  CHECK(separation.code == "TAPEOUT-SEALRING-040");
+  CHECK(separation.text == "separation 99999999999 µm is outside 0..1000 µm");
+}
+
+TEST_CASE("template files over the size caps are TAPEOUT-SEALRING-040 (console, both modes)",
+          "[cap:tapeout-seal-ring][req:Seal ring input limits]") {
+  const hefesto::platform::Path dir = test::kPdkMagic / "seal_ring_generator";
+  const std::string four_mib(std::size_t{4} << 20U, 'x');
+  for (const bool compat : {true, false}) {
+    INFO("magic-compat " << compat);
+    {
+      test::Console c;
+      c.compat(compat);
+      const hefesto::platform::Path big = dir / "nikon_sealring_shape.mag";
+      REQUIRE(c.fs().write_atomic(big, four_mib + "x").ok());
+      const Outcome o = run(c, "sealring generate sky130A 1000 -dir /out");
+      CHECK(o.code == "TAPEOUT-SEALRING-040");
+      CHECK(o.text == big.string() + " is larger than the 4 MiB limit");
+      CHECK_FALSE(c.exists("/out"));
+    }
+    {
+      // Seventeen files of exactly 4 MiB: each at the per-file cap, 68 MiB together.
+      test::Console c;
+      c.compat(compat);
+      for (std::size_t i = 0; i < 17; ++i) {
+        const std::string name{hefesto::tapeout::sealring::sky130::kPolygons.at(i)};
+        REQUIRE(c.fs().write_atomic(dir / (name + ".mag"), four_mib).ok());
+      }
+      const Outcome o = run(c, "sealring generate sky130A 1000 -dir /out");
+      CHECK(o.code == "TAPEOUT-SEALRING-040");
+      CHECK(o.text == "the files read for one ring exceed the 64 MiB limit");
+      CHECK_FALSE(c.exists("/out"));
+    }
+  }
+}
+
+TEST_CASE("a failure inside the private session is TAPEOUT-SEALRING-050", "[cap:tapeout-seal-ring][req:Seal ring command]") {
+  // Regression: the private session's own TECH-* error reached the user as is.
+  for (const bool compat : {true, false}) {
+    INFO("magic-compat " << compat);
+    test::Console c;
+    c.compat(compat);
+    REQUIRE(c.fs().write_atomic(test::kPdkMagic / "seal_ring_generator/sky130seal_ring.tech", "not a technology\n").ok());
+    const Outcome o = run(c, "sealring generate sky130A 1000 -dir /out");
+    CHECK(o.code == "TAPEOUT-SEALRING-050");
+    CHECK(o.text.starts_with("seal ring GDS generation failed: "));
+    CHECK(o.text.find(": TECH-") != std::string::npos);
+    CHECK_FALSE(c.exists("/out/advSeal_6um_gen.gds"));
+  }
+}
+
+namespace {
+
+// A job host as the desktop's MaskJobHost: runs the work with a Progress
+// whose reports it records and whose Cancel may be set beforehand.
+struct RecordingJobHost {
+  std::vector<double> fractions;
+  std::vector<std::string> labels;
+  std::atomic<bool> cancel{false};
+
+  hefesto::mask::ProgressHost host() {
+    return [this](std::string_view label, const hefesto::mask::ProgressWork& work) {
+      labels.emplace_back(label);
+      hefesto::mask::Progress progress;
+      progress.report = [this](double fraction) { fractions.push_back(fraction); };
+      progress.cancel = &cancel;
+      return work(&progress);
+    };
+  }
+};
+
+}  // namespace
+
+TEST_CASE("generate reports progress through the session's job host", "[cap:tapeout-seal-ring][req:Seal ring command]") {
+  // Regression: generation ran with the interrupt only and reported no progress.
+  test::Console c;
+  RecordingJobHost job;
+  c.editor.mask.write_host = job.host();
+  REQUIRE(c.run("sealring generate sky130A 1000 -dir /out").ok());
+  CHECK(job.labels == std::vector<std::string>{"advSeal_6um_gen.gds"});
+  REQUIRE(job.fractions.size() >= 3);
+  CHECK(std::is_sorted(job.fractions.begin(), job.fractions.end()));
+  CHECK(job.fractions.front() > 0.0);
+  CHECK(job.fractions.back() == 1.0);
+  CHECK(c.exists("/out/advSeal_6um_gen.gds"));
+}
+
+TEST_CASE("the job host's Cancel stops generate and writes nothing", "[cap:tapeout-seal-ring][req:Seal ring command]") {
+  test::Console c;
+  RecordingJobHost job;
+  job.cancel = true;
+  c.editor.mask.write_host = job.host();
+  const cmd::CommandResult r = c.run("sealring generate sky130A 1000 -dir /out");
+  CHECK_FALSE(r.ok());
+  CHECK(test::first_code(r) == "UI-INTERRUPT-001");
+  CHECK_FALSE(c.exists("/out/advSeal_6um_gen.gds"));
+  CHECK_FALSE(c.exists("/out/advSeal_6um_gen.mag"));
 }

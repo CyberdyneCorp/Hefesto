@@ -15,6 +15,7 @@
 
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -136,6 +137,11 @@ struct GenerationHost {
   const cmd::CommandRegistry& registry;
   platform::PlatformServices services;  // `files` is where outputs go
   bool magic_compat = true;
+  /// Called with the fraction done in [0, 1] after each step (templates
+  /// read, cells stretched, each generate_gds.tcl step, files written): the
+  /// session's progress display (the command passes its job host's report).
+  /// May be empty.
+  std::function<void(double fraction)> progress = {};
 };
 
 /// The three output files of a request's folder.
@@ -146,6 +152,8 @@ struct GenerationHost {
 
 /// The GDS of the stretched cells, written by the private session's
 /// `gds write` as generate_gds.tcl does; nothing touches the user's files.
+/// A failure inside the private session (its technology load or a step)
+/// is TAPEOUT-SEALRING-050 carrying the inner code and text.
 [[nodiscard]] diag::Outcome<std::string> generate_gds(const StretchedCells& cells, const Templates& templates,
                                                       GenerationHost& host, const CancelToken& cancel);
 
