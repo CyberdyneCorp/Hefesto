@@ -139,13 +139,16 @@ struct Refusal {
   throw Refusal{path + ": " + std::string{what}};
 }
 
-const Json& field(const Json& object, std::string_view key, const std::string& path) {
+// `path` is taken by value in the reference-returning helpers: GCC's
+// -Wdangling-reference flags a returned reference when a temporary is bound
+// to a reference parameter.
+const Json& field(const Json& object, std::string_view key, std::string_view path) {
   if (!object.is_object()) {
-    refuse(path, "expected an object");
+    refuse(std::string{path}, "expected an object");
   }
   const auto it = object.find(std::string{key});
   if (it == object.end()) {
-    refuse(path + "." + std::string{key}, "missing");
+    refuse(std::string{path} + "." + std::string{key}, "missing");
   }
   return *it;
 }
@@ -174,10 +177,10 @@ bool boolean(const Json& object, std::string_view key, const std::string& path) 
   return value.get<bool>();
 }
 
-const Json& array(const Json& object, std::string_view key, const std::string& path) {
+const Json& array(const Json& object, std::string_view key, std::string_view path) {
   const Json& value = field(object, key, path);
   if (!value.is_array()) {
-    refuse(path + "." + std::string{key}, "expected an array");
+    refuse(std::string{path} + "." + std::string{key}, "expected an array");
   }
   return value;
 }

@@ -58,9 +58,11 @@ const Json* member(const Json& object, std::string_view key) {
   return it == object.end() || it->is_null() ? nullptr : &*it;
 }
 
-const Json& require_object(const Json& value, const std::string& path) {
+// `path` is taken by value: GCC's -Wdangling-reference flags a returned
+// reference when a temporary is bound to a reference parameter.
+const Json& require_object(const Json& value, std::string_view path) {
   if (!value.is_object()) {
-    schema(path, "expected an object");
+    schema(std::string{path}, "expected an object");
   }
   return value;
 }

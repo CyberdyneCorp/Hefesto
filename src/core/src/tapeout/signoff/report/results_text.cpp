@@ -203,8 +203,8 @@ void write_results_xml(const RunResult& run, const ChecklistProfile& profile, co
   std::size_t errors = 0;
   std::size_t skips = 0;
   for (const auto& item : run.items) {
-    errors += failed_blocking(item) && !(item.waivable && waivers.covers(item.id)) ? 1 : 0;
-    skips += skipped(item) ? 1 : 0;
+    errors += failed_blocking(item) && !(item.waivable && waivers.covers(item.id)) ? 1U : 0U;
+    skips += skipped(item) ? 1U : 0U;
   }
   const std::string counts = "tests=\"" + std::to_string(run.items.size()) + "\" failures=\"0\" errors=\"" +
                              std::to_string(errors) + "\" skipped=\"" + std::to_string(skips) + "\"";
