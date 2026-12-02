@@ -148,6 +148,9 @@ class ArgParser {
       o.interactive = true;
     } else if (arg == "--no-log") {
       o.no_log = true;
+    } else if (arg == "--netgen") {
+      o.netgen_mode = true;
+      o.diagnostics = diag::Format::magic;
     } else if (arg == "--") {
       options_ended_ = true;
     } else if (arg == "--magic") {
@@ -253,6 +256,7 @@ std::string usage_text() {
          "                            file in <dir> (reference-library stripper) and exit\n"
          "  --log-dir=<dir>           session log directory (default: app storage)\n"
          "  --no-log                  do not write a session log\n"
+         "  --netgen                  run scripts in the LVS console (netgen's banner, exit <n>)\n"
          "  --diagnostic-codes[=AREA] print a diagnostic code table (Markdown); AREA is\n"
          "                            core (default), tech, db, cell, display, view, pdk,\n"
          "                            app, undo, select, connect, ui, wiring, drc, script,\n"

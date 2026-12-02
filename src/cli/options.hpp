@@ -49,6 +49,12 @@ struct Options {
   /// file arguments, `.tcl` script), parsed by app::parse_startup_options;
   /// commands are then read from standard input.
   bool magic_mode = false;
+  /// --netgen (M9 R9; lvs-command "netgen command namespace"): the explicit
+  /// LVS console. Script files run as `netgen -batch source` runs them (no
+  /// result echo, `exit <n>` ends the run with status n), the console prints
+  /// netgen's banner first (lvs::console_banner) and the diagnostics as
+  /// bare console text (--diagnostics=magic routing).
+  bool netgen_mode = false;
   /// --interactive: after the scripts, read commands line by line from
   /// standard input at a prompt, with the background DRC checker running
   /// while it waits (m3-drc design D8). Implied in --magic mode without

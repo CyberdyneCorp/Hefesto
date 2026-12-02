@@ -1,0 +1,55 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 The Hefesto Authors
+//
+// The explicit LVS console mode (capability lvs-command "netgen command
+// namespace"; design D-34): a headless session that runs a netgen script
+// as netgen's own shell does (`hefesto-cli --netgen <script>`). Core only:
+// the front end prints the banner, routes each line of the run to stdout or
+// stderr with console_stream() and accepts `exit <n>` as the end of the
+// script with that status.
+//
+// netgen-compat ON copies netgen 1.5.327's console (the golden captures of
+// tests/golden/LVS: the `Netgen 1.5.327 compiled on <date>` banner and the
+// two `Warning: netgen command ...` lines for the netgen commands that a
+// Tcl builtin of the same name keeps qualified). OFF prints one banner line
+// naming Hefesto's console and no warnings: the commands that stay
+// qualified are documented, not announced (proposed decision row R9-CMD-1).
+//
+// Added in M9 R9. Owner: LVSCMD.
+
+#pragma once
+
+#include <cstdint>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "hefesto/diag/diagnostic.hpp"
+
+namespace hefesto::lvs {
+
+/// The netgen release whose console the mode copies.
+inline constexpr std::string_view kNetgenConsoleVersion = "1.5.327";
+
+/// The netgen commands that a Tcl builtin of the same name keeps qualified
+/// in the console (`::netgen::format`, `::netgen::global`).
+[[nodiscard]] std::vector<std::string> qualified_only_commands();
+
+/// The console's first lines, each without its line end. `build_date` is
+/// the build's date text (`Fri Nov 27 19:10:16 UTC 2026`; the golden
+/// comparison masks it).
+[[nodiscard]] std::vector<std::string> console_banner(bool netgen_compat, std::string_view build_date,
+                                                      std::string_view hefesto_version);
+
+enum class ConsoleStream : std::uint8_t { out, err };
+
+/// Where the console prints `diagnostic`: the run's own output (LVS-CMD-001
+/// lines and every info or debug diagnostic) on stdout, warnings and errors
+/// on stderr, as netgen's Printf and Fprintf(stderr).
+[[nodiscard]] ConsoleStream console_stream(const diag::Diagnostic& diagnostic) noexcept;
+
+/// The text the console prints for `diagnostic`: the message alone, without
+/// a code or a severity prefix.
+[[nodiscard]] std::string console_line(const diag::Diagnostic& diagnostic);
+
+}  // namespace hefesto::lvs

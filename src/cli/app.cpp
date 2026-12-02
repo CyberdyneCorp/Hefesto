@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <ctime>
 #include <filesystem>
 #include <iostream>
 #include <iterator>
@@ -24,6 +25,7 @@
 #include "hefesto/editor/editor_state.hpp"
 #include "hefesto/gui/tk_model.hpp"
 #include "hefesto/gui/wrapper.hpp"
+#include "hefesto/lvs/cmd/console.hpp"
 #include "hefesto/pdk/manager.hpp"
 #include "hefesto/platform/file_system.hpp"
 #include "hefesto/platform/services.hpp"
@@ -322,6 +324,9 @@ class Session {
       wrapper_display_ = display.ok() && !display.value().headless;
     }
     run_startup(startup);
+    if (options_.netgen_mode) {
+      print_netgen_banner();
+    }
     if (options_.netlist) {
       const int netlist_status = run_netlist(*options_.netlist);
       log(diag::Severity::info, "session end exit=" + std::to_string(netlist_status));
@@ -344,6 +349,20 @@ class Session {
   }
 
  private:
+  // --netgen (M9 R9): the LVS console's banner (lvs::console_banner) in the
+  // session's netgen-compat mode, with the session's start time as the
+  // build date netgen prints.
+  void print_netgen_banner() {
+    const std::time_t now = std::time(nullptr);
+    std::tm utc{};
+    gmtime_r(&now, &utc);
+    char date[64] = {};
+    static_cast<void>(std::strftime(date, sizeof date, "%a %b %d %H:%M:%S UTC %Y", &utc));
+    for (const auto& line : lvs::console_banner(project_.compat.netgen_compat, date, version())) {
+      print_line(out_, line);
+    }
+  }
+
   // hefesto-files-and-pdks: the session's PdkStore resolves through the PDK
   // manager's installs (pinned, enabled, <root>/<name>, PDKPATH) under the root
   // of --pdk-root, PDK_ROOT or ~/.ciel. Before the dispatcher takes its view.
@@ -485,6 +504,17 @@ class Session {
       if (wrapper_display_) {
         install_wrapper(interp);
       }
+      if (options_.netgen_mode) {
+        // netgen's shell: `exit ?n?` ends the run with status n (`quit n`).
+        interp.define_command("::exit", [&interp](const cmd::Invocation& inv) {
+          std::string script = "::quit";
+          for (const auto& word : inv.args) {
+            script += ' ';
+            script += script::quote_list_element(word);
+          }
+          return interp.evaluate(script + " -noprompt");
+        });
+      }
     };
     env.open_wrapper = [this] { open_wrapper(); };
     return env;
@@ -560,6 +590,9 @@ class Session {
     const cmd::Origin origin = source.kind == Kind::file ? cmd::Origin::script : cmd::Origin::cli;
     if (source.kind == Kind::inline_text) {
       return {"-c", true, false, true, origin};
+    }
+    if (options_.netgen_mode) {
+      return {source.value, false, false, false, origin};  // `netgen -batch source <file>`
     }
     if (options_.magic_mode) {
       return {source.value, false, true, false, origin};
