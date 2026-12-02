@@ -972,7 +972,7 @@ Recorded by INTEGRATION of round 7 (branch `m9-round7`), from the reports of the
 
 #### Integration changes (no decision needed)
 - `schematic simulate` now uses the `sim` command's job manager and job store (`sim::job_manager`, `sim::store_job`), so it also writes `job.json` (the R5/R7 SCHEMSIM and SIMCORE open item).
-- "Simulate an IHP testbench" no longer skips on a refused deck; it still skips when the ihp-sg13g2 xschem data set is not fetched.
+- "Simulate an IHP testbench" prepares the deck now (R7-SIMCORE-1, -2); on the CI legs the xschem data set has no IHP ngspice models, so the commented-out `.lib` leaves the model subcircuits undefined (`SIM-DECK-007`) and the test skips with that reason (macOS xcode-oldest leg of CI run 46815439211). It runs once the ihp-ngspice models are staged in the store.
 - Spec scenarios landed from the round's open items: `simulation-netlist-preparation` "Schematic deck with a file found nowhere", "Analysis inside a kept .control section", "Vector names of a two-instance layout DUT (SIM-NET-03)" and an "As implemented (M9 R7)" paragraph under "Model library resolution"; `simulation-ui-and-crossprobe` "Probe of an instance node (SIM-UI-04)" and "Device-current vector names (SIM-UI-04)".
 
 #### Still awaiting the user personally (never marked approved)
