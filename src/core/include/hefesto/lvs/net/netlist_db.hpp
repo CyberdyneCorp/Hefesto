@@ -152,6 +152,11 @@ struct Cell {
   std::vector<PropertyDef> properties;  // the properties of interest
   std::vector<PinPair> permutes;
   CellFlags flags;
+  /// Added in M9 R8: the instances of this cell made while it was a
+  /// placeholder, before a definition replaced it. With netgen-compat ON
+  /// `cells` leaves them out of `instanced <k> times` (NG-READ-03: `res2`
+  /// called before its .SUBCKT is `instanced 0 times`; proposed row R8-READ-1).
+  std::uint64_t calls_before_definition = 0;
 
   /// The net named `net_name` under the cell's case sensitivity, or kNoNet.
   [[nodiscard]] NetId find_net(std::string_view net_name) const;

@@ -958,8 +958,6 @@ COMP_DEFERRED: dict[str, tuple[tuple[str, ...], str]] = {
                    "refines them into three classes after the pmos class turns illegal (lvs/cmp refinement next to "
                    "illegal classes, decision table R6-15; LVSCORE)"),
     "NG-HIER-12": (("comp.out",), PARTITION),
-    "NG-HIER-13": (("comp.out",), "netgen prints 'cutoff=0%' for a 'property add {v double}' with no tolerance, "
-                   "Hefesto 1% (lvs/setup property add default tolerance, LVSREAD)"),
     "NG-PROP-05": (("comp.out",), TWO_RUNS),
     "NG-PROP-06": (("comp.out",), "as/ad associated to source/drain on a flipped device: netgen reports property "
                    "errors where the spec scenario swaps as/ad (spec versus capture, asked of the LVS spec team)"),

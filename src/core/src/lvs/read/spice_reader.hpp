@@ -75,6 +75,9 @@ class SpiceReader {
   void note(const FileState& file, std::string_view code, std::string text);
   [[nodiscard]] diag::Diagnostic error(const FileState& file, std::string_view code, std::string text) const;
   diag::Status check_tokens(const FileState& file, const Tokens& tokens) const;
+  /// A card no rule recognises: the binary-input test of its first token
+  /// (R6-1), else the "Ignoring line" warning.
+  diag::Status unknown_card(FileState& file, const std::string& first);
   /// The cell elements go into: the innermost open definition, else the
   /// cell named after the file (opened on first use).
   CellId current_cell();
@@ -93,11 +96,17 @@ class SpiceReader {
 
  private:
   void close_definition(CellId id);
+  /// Whether the read keeps what it read after `stop` (R8-READ-2).
+  [[nodiscard]] bool keeps_read(const diag::Diagnostic& stop) const;
+  /// Closes every open definition; `warn_missing` reports each missing .ENDS.
+  void close_open_definitions(FileState& file, bool warn_missing);
   void finish_replacement(CellId id);
   void finish_ports(Cell& cell);
   void finish_instances();
   std::optional<CellId> reuse_placeholder(FileState& file, std::string_view name, diag::Status& status);
   void rename_duplicate(FileState& file, CellId existing);
+  /// The instances of `klass` in this file's cells.
+  [[nodiscard]] std::uint64_t calls_of(CellId klass) const;
   diag::Status skip_library_body(FileState& file, const Tokens& tokens);
   [[nodiscard]] CellId top_cell();
 

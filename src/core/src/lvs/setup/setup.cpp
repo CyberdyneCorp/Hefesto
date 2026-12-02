@@ -320,9 +320,11 @@ void apply_default_setup(SetupContext& context, SetupState& state) {
 diag::Outcome<SetupState> evaluate_setup(const Source& setup, SetupContext& context) {
   if (context.first == nullptr || context.second == nullptr || context.step_budget == 0 ||
       context.step_budget > 2 * kSetupStepBudget || context.time_budget.count() <= 0 ||
-      context.time_budget > 2 * kSetupTimeBudget) {
+      context.time_budget > 2 * kSetupTimeBudget || context.read_limit == 0 ||
+      context.read_limit > 2 * kSetupReadLimit) {
     return diag::make(setup_codes::kBadContext,
-                      "Setup evaluation needs both circuits, and step and time budgets from 1 to twice the default");
+                      "Setup evaluation needs both circuits, and step and time budgets and a read limit from 1 to "
+                      "twice the default");
   }
   SetupState state;
   Runtime runtime(context, state);

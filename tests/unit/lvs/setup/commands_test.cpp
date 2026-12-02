@@ -119,6 +119,19 @@ TEST_CASE("equate classes with a name-only pin list, netgen-compat ON (NG-SET-09
   CHECK(pair.cell(2, "blk2").ports.at(1).name == "y");
 }
 
+TEST_CASE("R6-7: equate classes {p q} against {y x} pairs p with y and q with x, netgen-compat OFF",
+          "[cap:lvs-setup-file][req:equate classes]") {
+  // R6-7 (A), approved 2026-12-01, OFF half: the listed pins correspond, so
+  // B's `y` takes A's name `p` and `x` takes `q`; the result is 1.
+  Pair pair(kBlkA, kBlkB);
+  const auto state = pair.ok("puts [equate classes {blk 0} {p q} {blk2 1} {y x}]\n", false);
+  CHECK(logged(state, "Device classes blk and blk2 are equivalent."));
+  CHECK(logged(state, "1"));
+  CHECK(state.errors == 0);
+  CHECK(pair.cell(2, "blk2").ports.at(0).name == "q");  // was x
+  CHECK(pair.cell(2, "blk2").ports.at(1).name == "p");  // was y
+}
+
 TEST_CASE("equate classes with pin lists renames and renumbers pins, netgen-compat OFF (R6-12)",
           "[cap:lvs-setup-file][req:equate classes]") {
   constexpr std::string_view kA = kBlkA;
@@ -375,11 +388,13 @@ TEST_CASE("cells list -all -circuit1 lists cells and primitives", "[cap:lvs-setu
       "ports -circuit1\n"
       "puts [canonical {nfet 1}]\n"
       "describe {inv 0}\n"
-      "readnet x.spice\n");
+      "writenet x.spice\n");
   INFO(setup_test::log_text(state));
-  // The SPICE reader's file cell (layout.spice) is a top cell too.
-  CHECK(logged(state, "inv nfet pfet layout.spice"));
-  CHECK(logged(state, "inv layout.spice"));
+  // The SPICE reader's file cell (layout.spice) is a top cell too; it comes
+  // first (R4-3's order).
+  CHECK(logged(state, "layout.spice inv nfet pfet"));
+  CHECK(logged(state, "layout.spice inv"));
+  CHECK(logged_error(state, "Error setup.tcl:7 (ignoring), writenet: a setup file writes no files"));  // R4-2
   CHECK(logged(state, "4"));
   CHECK(logged(state, "VSS"));
   CHECK(logged(state, "Cell inv contains 4 ports."));

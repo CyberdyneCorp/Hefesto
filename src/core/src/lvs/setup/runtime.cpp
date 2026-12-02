@@ -42,6 +42,13 @@ bool is_circuit_keyword(std::string_view word) noexcept {
 
 Runtime::Runtime(SetupContext& context, SetupState& state) : context_(context), state_(state), rng_(context.seed) {
   number_netlists();
+  // R4-1 (A), approved 2026-12-01: `-current` is the most recently read
+  // cell. Circuit 2 is read after circuit 1, so before any read of the
+  // setup it is the top cell of circuit 2's last file.
+  if (!netlists_.empty()) {
+    const Netlist& last = netlists_.back();
+    current_ = Target{last.circuit, last.side, last.top, last.number};
+  }
 }
 
 void Runtime::number_netlists() {
@@ -145,10 +152,13 @@ diag::Outcome<Resolved> Runtime::resolve(std::string_view reference) const {
 }
 
 diag::Outcome<Target> Runtime::circuit_top(std::string_view keyword) const {
-  int side = keyword == "-circuit1" ? 1 : 2;
   if (keyword == "-current") {
-    side = circuit(2) != nullptr ? 2 : 1;
+    if (!current_) {
+      return message(kNoCircuit);
+    }
+    return *current_;
   }
+  const int side = keyword == "-circuit1" ? 1 : 2;
   Circuit* c = circuit(side);
   if (c == nullptr) {
     return message(kNoCircuit);

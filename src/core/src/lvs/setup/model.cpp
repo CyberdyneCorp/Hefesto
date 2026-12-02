@@ -128,7 +128,7 @@ std::string copy_class(Runtime& runtime, const Target& target) {
     return "Circuits have not been queued for comparison.";
   }
   Circuit* own = target.side == 1 ? one : two;
-  if (own->db.cells.at(*own->top).file != target.get().file) {
+  if (target.side == 0 || own->db.cells.at(*own->top).file != target.get().file) {  // side 0: R4-2
     return "The referenced netlist is not being compared.";
   }
   Circuit* other = target.side == 1 ? two : one;
@@ -222,8 +222,11 @@ cmd::CommandResult ignore_command(Runtime& runtime, const Words& words) {
     } else {
       drop_instances(target.circuit->db, file, [klass](const Instance& i) { return i.cell == klass && shorted(i); });
     }
-    runtime.state().ignored.emplace_back(
-        target.side, IgnoredClass{target.get().name, *kind == 0 ? IgnoredClass::Kind::class_ : IgnoredClass::Kind::shorted});
+    if (target.side != 0) {  // side 0: a netlist the setup read (R4-2), no later read of a compared circuit
+      runtime.state().ignored.emplace_back(
+          target.side,
+          IgnoredClass{target.get().name, *kind == 0 ? IgnoredClass::Kind::class_ : IgnoredClass::Kind::shorted});
+    }
   }
   return cmd::CommandResult::success();
 }
