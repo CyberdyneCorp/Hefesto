@@ -163,6 +163,10 @@ cmd::CommandResult option_netlist(cmd::CommandContext&, Session&, std::span<cons
 cmd::CommandResult option_check(cmd::CommandContext&, Session&, std::span<const std::string>);
 cmd::CommandResult option_deck(cmd::CommandContext&, Session&, std::span<const std::string>);
 cmd::CommandResult option_vector(cmd::CommandContext&, Session&, std::span<const std::string>);
+// M9 R7 (SCHEMSIM): the options that use simulation results (sim_options.cpp).
+cmd::CommandResult option_simulate(cmd::CommandContext&, Session&, std::span<const std::string>);
+cmd::CommandResult option_annotate(cmd::CommandContext&, Session&, std::span<const std::string>);
+cmd::CommandResult option_probe(cmd::CommandContext&, Session&, std::span<const std::string>);
 
 /// The value of `getprop` for one property string: the whole string without
 /// a key, else the decoded value of `key` (empty when absent).

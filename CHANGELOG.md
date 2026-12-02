@@ -276,6 +276,14 @@ release notices.
   `.ext` files (`use` records flattened). New Verilog input limits (bus
   width, elaborated bits, generate iterations and tokens, nesting
   depth) stop a read with LVS-READ-028 in both modes.
+- **Schematic results.** `schematic annotate on [<job>]|off` and `xschem
+  annotate_op` show a simulation's operating point in the
+  `@spice_get_*` texts (`-` for an unsaved vector, `0.0` on ground);
+  `schematic probe` returns the traces of a net or the selection
+  (`v(out)`, `i(r2)`); graph boxes, trace-to-net cross-probing, raw file
+  export and schematic-to-layout cross-probing through an LVS result
+  have their core models. `xschem annotate_op` no longer answers
+  "not implemented yet"; with no results it raises SCHEM-SIM-006.
 
 ### Changed
 

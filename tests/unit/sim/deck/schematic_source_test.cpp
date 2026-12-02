@@ -220,3 +220,35 @@ TEST_CASE("the schematic source netlists tcleval values like schematic deck", SO
   REQUIRE(schematic.ok());
   CHECK(schematic.value.to_string().find("R1 in GND A=1e-11") != std::string::npos);
 }
+
+// M9 R7 (task 16.2; R5 open item): the deck's capture points reach the
+// prepared deck (PreparedDeck::captures), indexed as the `echo
+// hefesto-capture <n>` lines of the translated `.control` block; they were
+// dropped, so the job runner could not tell what `write` captured.
+TEST_CASE("Raw file write captured: the capture points reach the prepared deck",
+          "[cap:schematic-simulation-integration][req:Control block translation]") {
+  Console c;
+  testbench(c, "V1 in 0 1\n.op\n.control\nsave all\nop\nwrite tb.raw\nset appendwrite\ndc V1 0 1 0.5\n"
+               "write tb.raw v(in)\nwrdata tb.txt v(in)\n.endc");
+  const auto deck = prepare(c);
+  INFO((deck.ok() ? std::string{} : deck.error().code + " " + deck.error().text));
+  REQUIRE(deck.ok());
+  const std::vector<hefesto::schem::DeckCapture> expected{
+      {"tb.raw", {}, false, false}, {"tb.raw", {"v(in)"}, false, true}, {"tb.txt", {"v(in)"}, true, true}};
+  CHECK(deck.value().captures == expected);
+  const std::vector<std::string>& lines = deck.value().lines;
+  for (std::size_t n = 0; n < expected.size(); ++n) {
+    CHECK(std::find(lines.begin(), lines.end(), "echo hefesto-capture " + std::to_string(n)) != lines.end());
+  }
+
+  // A raw deck has none.
+  sim::Testbench raw;
+  raw.name = "raw";
+  raw.dut = sim::CircuitSource{sim::CircuitSource::Kind::raw, {}, sim::ParasiticMode::none};
+  raw.lines = {"* raw", "V1 a 0 1", "R1 a 0 1k", ".op", ".end"};
+  sim::DeckContext context;
+  context.files = &c.services.files();
+  const auto plain = sim::prepare(raw, context);
+  REQUIRE(plain.ok());
+  CHECK(plain.value().captures.empty());
+}
