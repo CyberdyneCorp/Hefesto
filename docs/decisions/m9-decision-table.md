@@ -914,7 +914,7 @@ Recorded by the GOLDEN/DECIDE workstream of M9 round 7 (branch `m9-round7-golden
 - No `Resolution:` line changed; amendment lines and new entries only.
 
 ### Capture runs (tasks 3.7 SIM part and 3.9)
-- Capture: golden-capture.yml runs 46797409189 (61 of 62 cases), 46801097525 (26 re-authored cases), 46802470829 (SCHEM-SIM-04..07, SIM-RES-03 retry), 46803785943 (SIM-RES-03, SIM-NET-02, -12), 46805160454 (the seven layout testbench cases). Verify on a fresh image build: see the tasks.md 3.7 note.
+- Capture: golden-capture.yml runs 46797409189 (61 of 62 cases), 46801097525 (26 re-authored cases), 46802470829 (SCHEM-SIM-04..07, SIM-RES-03 retry), 46803785943 (SIM-RES-03, SIM-NET-02, -12), 46805160454 (the seven layout testbench cases). Verify on a fresh image build: run 46809518871 (all 62 cases match; runs 46806285994 and 46807781960 before it found three time-dependent lines, now masked: Magic's build stamp, a raw `Date:` line, ngspice's transient progress lines).
 - Crafted-input limits (standing rule of 2026-11-25): none new this round (this workstream changes no code).
 
 ### R7-GOLDEN: xschem-compat ON against the task 3.9 captures (proposed, for SCHEMSIM's next round)
