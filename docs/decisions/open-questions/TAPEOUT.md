@@ -148,6 +148,9 @@ Sources:
   - **wafer.space.** Runs 1 and 2 are documented, and run 3 was not announced as of 2026-11-06. The slot sizes and checks come from `gf180mcu-precheck`. Whether the platform adds fill or a seal ring itself was not confirmed. The template inserts the seal ring with `KLayout.SealRing`.
   - **Tiny Tapeout.** Tile tables change per shuttle and per PDK.
 - Recommendation: ship these profiles as catalog data marked "unverified" until a maintainer checks each one against the program's current documentation. Re-verify before each run.
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation); verified in part 2026-12-02 by the `m13-tapeout-shuttle` plan
+- Verified (2026-12-02): ChipFoundry runs Caravel shuttles with its own precheck, cf-precheck @ `fd84d3a6` (check names and order), and caravel_user_project @ `b510613c` (sky130 only; `user_project_wrapper`; `cf precheck`), see Q-TAPEOUT-19. IHP's open MPW now takes designs as submodules of IHP-GmbH/Open-Silicon-MPW @ `18b9e30f` (`IHP__<abbrev><NNNN>` repositories, `doc/info.json`, filler and seal ring required, LVS clean, minimal DRC rules), see Q-TAPEOUT-18. wafer.space announces GF180MCU Run 3 (submission deadline 16 December 2026, the four slot sizes, a seal ring of about 26 µm per side), see Q-TAPEOUT-20. Tiny Tapeout's tt-support-tools head moved to `76fd03a5` (2026-12-02); the profile data stays at the pinned `9d13ff3e`, see Q-TAPEOUT-21. Still unconfirmed: the IHP die-area limit and deadline, ChipFoundry's gf180mcu and OpenFrame programs, who adds fill on wafer.space.
+- Resolution: approved 2026-12-02 as recommended. Every built-in profile carries a `verification` record (source URL, commit, date read, and the list of unverified facts); the facts confirmed on 2026-12-02 are verified, every other fact is marked unverified. Export with an unverified fact is allowed; the readiness summary lists each unverified fact with the source to check, and an unverified fact alone does not make a package not ready. The profiles are re-verified before each program run (task in `openspec/changes/m13-tapeout-shuttle`). `tapeout-shuttle-packages` "Program sources and verification".
 
 ### Q-TAPEOUT-16: sky130 POLY density is measured but not limited
 - Kind: quirk
@@ -160,3 +163,175 @@ Sources:
 - Question: A full sky130A install is several GB. Should iPadOS default to a reduced library set, for example without `sky130_fd_io` GDS? Does App Review accept downloading PDK script content? (See the App Store fallback in `hefesto-scripting`.)
 - Recommendation: offer a "layout essentials" set on iPadOS (`libs.tech`, `sky130_fd_pr`, one standard-cell library), and get pre-submission App Review guidance.
 - Resolution: platform — iPadOS offers a "layout essentials" set by default (`libs.tech`, `sky130_fd_pr`, one standard-cell library), with the rest optional; pre-submission App Review guidance is requested together with the X-3 inquiry in M4 (P-13, X-3, D-5, approved 2026-11-07, 2026-11-07).
+### Q-LEGACY-121: A route after a failed label lookup crashes Magic
+- Kind: bug
+- Status: proposed 2026-11-30 (raised by M10 round 3 IROUTE; implemented as recommended)
+- Magic behavior: in LEG-MZ-10 the third probe (`iroute route -slabel A -dlabel B` on a cell where A and B are already joined, after `iroute route -foo` and a `-slabel nosuch` lookup that aborted) ends Magic with exit status 139 before any result is printed. The aborted route leaves the mzrouter's global state (start list, marked tiles, estimate plane) to the next `MZInitRoute`; the crash site is not visible from the source alone.
+- Evidence: tests/golden/LEGACY/cases/LEG-MZ-10/expected/exit.txt (139); irouter/irRoute.c:463-480 (the `abort` path), mzrouter/mzMain.c:724-875 (`MZ_ALREADY_ROUTED`), mzrouter/mzStart.c:275
+- Options: fix (each route owns its engine state; the probe reports the already-routed result) | replicate (not possible: a crash)
+- Recommendation: fix in both modes (standing rule: crashes). Every `route::maze::route` call owns its state (requirement "Maze router engine interface", Q-LEGACY-113), so the third probe reports `Zero length route!` and `Route Failed.` (magic-compat ON) or `Already routed.` (OFF), result `Route already routed`. Regression test `regression: LEG-MZ-10's probes after a failed label lookup do not crash` (tests/unit/route/iroute/route_test.cpp, both modes); LEG-MZ-10 is a documented deviation.
+
+### Q-LEGACY-122: `iroute route` coordinates beyond the usable plane
+- Kind: bug
+- Status: approved 2026-11-30 (standing rule of 2026-11-25 for crafted-input resource limits; raised by M10 round 3 IROUTE)
+- Magic behavior: `-sPoint` and `-dRect` words pass `StrIsNumeric` (strtod reads a number) and `cmdParseCoord` converts them to `int`, so `1e300` or `inf` overflow (undefined behaviour in C; Hefesto's coordinate parser wraps to 32 bits) and the router gets a point anywhere in the plane, or beyond the area its blockage planes can hold.
+- Evidence: irouter/irCommand.c:1545-1660, commands/CmdSubrs.c:123-342 (`cmdScaleCoord`, `cmdParseCoord`), utils/strdup.c:154-165
+- Options: refuse a number whose magnitude exceeds the usable plane, or that is not finite | replicate the wrap
+- Recommendation: refuse in both modes with Magic's `Nonnumeric coordinate: <v>` (the first `-dRect` field: `Non coordinate: <v>`); nothing is routed.
+- Resolution: refuse in both modes — a `-sPoint`/`-dRect` word whose leading number is not finite or exceeds the usable plane (kPlaneMax) is reported as a nonnumeric coordinate and nothing is routed (branch point `route::iroute::parse_route_coord`; test `regression: a route coordinate outside the usable plane is refused`, tests/unit/route/iroute/route_test.cpp). Approved 2026-11-30 under the standing rule.
+
+### Q-LEGACY-123: `-dRect` corners are ordered by Magic too
+- Kind: ambiguity
+- Status: proposed 2026-11-30 (raised by M10 round 3 IROUTE; implemented as recommended)
+- Magic behavior: Q-LEGACY-45 assumed `-dRect 10 10 0 0` gives an inverted destination; but `irGetDestRect` passes the rectangle through `GeoTransRect(&EditToRootTransform, ...)`, which orders the corners, so Magic routes to the normalised rectangle.
+- Evidence: irouter/irRoute.c:641-646, utils/geometry.c:205-240
+- Options: replicate (normalise in both modes) | keep Q-LEGACY-45's ON wording (inverted rectangle)
+- Recommendation: replicate: the rectangle is normalised in both modes, so the `-dRect` half of Q-LEGACY-45 has no ON/OFF difference. Test `an inverted -dRect is ordered in both modes`.
+
+### Q-LEGACY-124: `*mzroute dumpEstimates` after a route
+- Kind: quirk
+- Status: proposed 2026-11-30 (raised by M10 round 3 IROUTE; implemented as recommended)
+- Magic behavior: `MZClean` frees the estimate plane after every route, so `*mzroute dumpEstimates` prints `No estimate plane!` (LEG-MZ-13) unless `*iroute debug noclean true` was set, which skips `MZClean`; the dump names each tile by its address (`tile %p`).
+- Evidence: irouter/irRoute.c:474-477, mzrouter/mzEstimate.c:1936-1955, :1979-2020; tests/golden/LEGACY/cases/LEG-MZ-13/expected/stdout.txt
+- Options: replicate the plane lifetime and name tiles by their 1-based position (a memory address is not reproducible) | keep the plane after every route with magic-compat OFF
+- Recommendation: keep Magic's lifetime in both modes (the plane is kept, `RunControls::keep_estimates`, only while `noclean` is set; without it Magic's two lines) and name each tile by its position in the plane's enumeration order (`tile 1`). Tests in tests/unit/route/diag/diag_test.cpp (ON: `No estimate plane!`; OFF with `noclean`: the tiles).
+
+### Q-LEGACY-125: `*iroute parms` and `*mzroute parms` details
+- Kind: quirk
+- Status: proposed 2026-11-30 (raised by M10 round 3 IROUTE; implemented as recommended)
+- Magic behavior: `mzPrintRT` prints a spacing for every type slot below TT_MAXTYPES, the unnamed ones as `(null)`; the bloat and effective-width values are recomputed by each route; `TxMore` waits for RETURN; `*mzroute plane` shows a `__BLOCK` cell's blockage plane and `dumpTags` walks the last route's tiles.
+- Evidence: mzrouter/mzDebug.c:138-146, :227-260, :285-292; mzrouter/mzTestCmd.c; tests/golden/LEGACY/cases/LEG-MZ-31/expected/stdout.txt
+- Options: list the defined types only, as Q-LEGACY-35 for `iroute spacings`; print the pager line without waiting; nothing to show for `plane`/`dumpTags` (the engine keeps no state between calls, design D4) | replicate
+- Recommendation: the first option in both modes. LEG-MZ-31 is a documented deviation (its spacing lines only).
+
+### Q-LEGACY-126: What `iroute route` coordinates Magic actually accepts
+- Kind: ambiguity
+- Status: proposed 2026-11-30 (raised by M10 round 3 IROUTE; implemented as recommended)
+- Magic behavior: Q-LEGACY-45 said Magic rejects suffixed coordinates; `StrIsNumeric` only asks strtod to read a number at the start of the word, so `1um` or `4i` passes and `cmdParseCoord` converts the suffix (LEG-MZ-24 probes `-spoint 1um 1um` and gets `Can not use box for dest:  No Box.`). Only words strtod cannot start (`x`, `(2+3)`) are refused, and a word cmdParseCoord cannot read after its number is taken as 0 with a warning.
+- Evidence: utils/strdup.c:154-165, irouter/irCommand.c:1545-1660, tests/golden/LEGACY/cases/LEG-MZ-24/expected/stderr.txt
+- Options: keep Q-LEGACY-45 compat as Magic reads it: ON StrIsNumeric then cmdParseCoord; OFF the standard coordinate parser must read the whole word | treat ON as rejecting every suffix
+- Recommendation: the first option; the spec scenario "Suffixed coordinates in both settings" is corrected (with ON `1um` is accepted, as LEG-MZ-24 shows). Tests `route coordinates with magic-compat on/off ...`.
+
+### Q-LEGACY-127: The engine's `Zero length route!` with magic-compat OFF
+- Kind: quirk
+- Status: proposed 2026-11-30 (raised by M10 round 3 IROUTE; implemented as recommended)
+- Magic behavior: an already-routed start prints the mzrouter's `Zero length route!` error, then irRoute's `Route Failed.`.
+- Evidence: mzrouter/mzStart.c:275, irouter/irRoute.c:456-462
+- Options: OFF prints only Q-LEGACY-42's information `Already routed.` | OFF prints `Zero length route!` and `Already routed.`
+- Recommendation: the first option: with magic-compat OFF no error is reported for a start that already connects; ON keeps both of Magic's lines. Tests `already routed with magic-compat on/off ...`.
+
+
+### Q-TAPEOUT-18: IHP open MPW submission form
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation); proposed 2026-12-02 by the `m13-tapeout-shuttle` plan
+- Finding: the spec described IHP submissions as a design folder in a per-run `IHP-GmbH/TO_<run>` repository. On 2026-12-02 the program's public repository is IHP-GmbH/Open-Silicon-MPW: each design is its own repository `IHP__<abbrev><NNNN>` (abbreviation from `ip-categories.json`, four random digits from `gen_structure.py`), added as a submodule under `<Month-Year>/<Category>/` after an issue titled "Request for submission <run> <repository name>". The repository holds `doc/info.json`, `doc/TRL-<kind>.md`, `release/<version>/{gds,netlist,doc}`. Rules: "Filler cells must be generated and included", "A seal ring must be present", "LVS clean against the final netlist", DRC clean with the official SG13G2 KLayout deck "including the minimal rules". The die-area limit is not stated.
+- Evidence: Open-Silicon-MPW @ `18b9e30f` `README.md`, `IP-development-steps.md`, `Submission-process.md`, `gen_structure.py`, `ip-categories.json`, `Packaging.md` (QFN64, 18 mm² padframe).
+- Options: (a) rewrite the `ihp-openmpw` profile to the Open-Silicon-MPW form: the IP repository tree, `doc/info.json` metadata, fill, seal ring and LVS required, KLayout SG13G2 minimal DRC gating, the issue as the external step; the area limit unverified | (b) keep the `TO_<run>` description | (c) drop the IHP profile until the program publishes an area rule
+- Recommendation: (a). It is what the program documents today; the unconfirmed area limit is shown as unverified (Q-TAPEOUT-15) instead of blocking the profile.
+- Resolution: approved 2026-12-02 as recommended: (a). `tapeout-shuttle-packages` "Built-in program profiles", "Reproduced program prechecks", "Submission readiness summary" and "IHP Open-Silicon-MPW metadata" amended on 2026-12-02.
+
+### Q-TAPEOUT-19: ChipFoundry Caravel profile
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation); proposed 2026-12-02 by the `m13-tapeout-shuttle` plan
+- Finding: Efabless's mpw_precheck is no longer the program's precheck. ChipFoundry's cf-precheck runs, in order, `topcell_check`, `gpio_defines`, `pdn`, `metal_check`, `xor`, `magic_drc` (off unless `--magic-drc`), `klayout_feol`, `klayout_beol`, `klayout_offgrid`, `klayout_metal_minimum_clear_area_density`, `klayout_pin_label_purposes_overlapping_drawing`, `klayout_zero_area`, `spike_check`, `illegal_cellname_check`, `openram_sram_check`, `oeb`, `lvs`. ChipFoundry's caravel_user_project names only Skywater 130 nm. ChipFoundry also publishes OpenFrame and double-wide OpenFrame harnesses; their rules were not read in full.
+- Evidence: cf-precheck @ `fd84d3a6` `README.md`; caravel_user_project @ `b510613c` `README.md`; GitHub organisation `chipfoundry` listing, 2026-12-02.
+- Options: (a) profile `chipfoundry-caravel` (sky130A only), with cf-precheck's names and order, `magic_drc` non-gating, `gpio_defines`, `pdn` and `openram_sram_check` as `external`; `caravel-user-project` kept as an alias id; no gf180mcu and no OpenFrame profile yet | (b) keep the mpw_precheck list and the gf180mcu variants | (c) also ship OpenFrame profiles, unverified
+- Recommendation: (a). It matches the program's current tool; the gf180mcu variants and OpenFrame are not documented, so shipping them would invent rules.
+- Resolution: approved 2026-12-02 as recommended: (a). `tapeout-shuttle-packages` "Built-in program profiles" and "Reproduced program prechecks" amended on 2026-12-02.
+
+### Q-TAPEOUT-20: wafer.space seal ring and fill responsibility
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation); proposed 2026-12-02 by the `m13-tapeout-shuttle` plan
+- Finding: the program page (read 2026-12-02) announces GF180MCU Run 3 with the 1x1, 0.5x1, 1x0.5 and 0.5x0.5 slots and says usable area is smaller "due to the seal ring (~26µm each side)". It does not say who inserts the seal ring or the fill. The project template inserts the seal ring with LibreLane's `KLayout.SealRing` and fills with the PDK's KLayout script; the precheck checks density.
+- Evidence: `https://wafer.space/` (2026-12-02); ws-precheck @ `9b4e7dab` `README.md`; gf180mcu-project-template @ `d99f6e1b`.
+- Options: (a) the profile requires the seal ring and fill in the submitted layout (`requires.seal_ring`, `requires.fill` true), as the template produces them; the slot table and Run 3 deadlines are profile data and `notes` | (b) assume the platform adds them and require neither | (c) require the seal ring only
+- Recommendation: (a). A layout that already has both passes the precheck either way; a layout without them fails the density check today.
+- Resolution: approved 2026-12-02 as recommended: (a).
+
+### Q-TAPEOUT-21: Tiny Tapeout profile data pin
+- Kind: platform
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation); proposed 2026-12-02 by the `m13-tapeout-shuttle` plan
+- Finding: tt-support-tools moved from the pinned `9d13ff3e` to `76fd03a5` (2026-12-02). Tile tables, pin templates and check lists change per shuttle (TTSKY, TTIHP, TTGF series). The ttsky template's `info.yaml` (`a42e6662`) lists tiles `1x1, 1x2, 2x2, 3x2, 4x2, 6x2, 8x2` and `yaml_version: 6`.
+- Options: (a) keep the profile data at the pinned commit; a CI job (`shuttle-drift`, informative, weekly) reads the tools at their head and reports any change to the tile table, the template DEF names, the check list or `yaml_version`; a maintainer re-pins with a new profile version | (b) follow the head automatically | (c) pin and never check
+- Recommendation: (a). The pin keeps golden cases reproducible; the drift report tells a maintainer when a profile update is due.
+- Resolution: approved 2026-12-02 as recommended: (a).
+
+### Q-TAPEOUT-22: Program profile delivery before the catalog carries programs
+- Kind: platform
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation); proposed 2026-12-02 by the `m13-tapeout-shuttle` plan
+- Finding: the spec distributes profiles through the PDK catalog, but `pdk::Catalog` has no program index today.
+- Options: (a) a `ProfileSource` interface with three sources, in priority order: project-local files `<project>/shuttle/profiles/*.json` (marked "project"), the catalog (marked "catalog", through an adapter added when the catalog gains an optional `programs` index, an additive edit of `pdk/catalog`), and the built-in profiles embedded as assets (marked "built-in"); the highest version of an id wins and the source is shown | (b) wait for the catalog | (c) compile profiles into C++
+- Recommendation: (a). Profiles stay data, as P-15 requires, and the catalog channel is added without changing the profile model.
+- Resolution: approved 2026-12-02 as recommended: (a).
+
+### Q-TAPEOUT-23: Reading and writing Tiny Tapeout `info.yaml`
+- Kind: platform
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation); proposed 2026-12-02 by the `m13-tapeout-shuttle` plan
+- Finding: Hefesto has no YAML reader. The spec requires unknown keys to be preserved; the template file carries comments that users rely on.
+- Options: (a) a native, bounded YAML-subset reader and writer in `tapeout/shuttle/meta/`: block mappings and sequences, plain, single- and double-quoted scalars, comments, optional `---` markers around one document; edits keep key order, comments and unknown keys; anchors, aliases, tags, flow collections other than `[]` and `{}`, and multiple documents are rejected | (b) add yaml-cpp | (c) regenerate the file, dropping comments
+- Recommendation: (a). The subset is what the program's template uses, a native reader stays within the input limits (Q-TAPEOUT-24) and needs no new dependency, and round-tripping keeps the user's comments.
+- Resolution: approved 2026-12-02 as recommended: (a).
+
+### Q-TAPEOUT-24: Input limits of shuttle export
+- Kind: platform
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02 for crafted-input resource limits in both modes, with the recommended values); proposed 2026-12-02 by the `m13-tapeout-shuttle` plan
+- Finding: shuttle export reads profiles (some project-local, so untrusted), metadata files, a template clone and a manifest, and writes paths taken from profile data.
+- Options: (a) the limits of `tapeout-shuttle-packages` "Package input limits" (profile 1 MiB, depth 32, 4 096 array items, 4 096-byte strings; `info.yaml` 256 KiB, 4 096 lines of 4 096 bytes, depth 16, no anchors, aliases, tags or second document; `doc/info.json` 256 KiB, depth 32; manifest 1 MiB, 16 384 lines; package paths relative, no `..`/`.`/empty segment, no NUL, backslash or colon, 255 bytes per segment, 1 024 in all, 256 entries; `.zip` 65 535 entries and under 4 GiB; never write through a symbolic link), in both modes, each with a `TAPEOUT-SHUTTLE` code naming the limit, nothing written | (b) no limits
+- Recommendation: (a).
+- Resolution: approved 2026-12-02 as recommended: (a). `tapeout-shuttle-packages` "Package input limits".
+
+### Q-TAPEOUT-25: Sign-off result before the checklist lands
+- Kind: platform
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation); proposed 2026-12-02 by the `m13-tapeout-shuttle` plan
+- Finding: export and the readiness summary need the sign-off result (`tapeout-signoff-checklist`), which the parallel change `m13-tapeout-signoff` builds and which is not on main.
+- Options: (a) a `SignoffPort` interface owned by this change (`run(request) -> SignoffSummary`: ready flag, per item id, program name, result, severity, stale flag, report folder), a stub adapter that reports every program item `not-run` and the package not ready with "sign-off checklist not available in this build", a scripted test adapter, and an adapter to the checklist's API in `tapeout/shuttle/signoff/` once it is on main | (b) wait for the checklist | (c) run a private subset of checks in this change
+- Recommendation: (a). Export, validation and the wizard can land and be tested now, the stub can never claim `ready`, and no check is implemented twice.
+- Resolution: approved 2026-12-02 as recommended: (a).
+
+### Q-TAPEOUT-26: Seal-ring and fill steps of final assembly before their changes land
+- Kind: platform
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation); proposed 2026-12-02 by the `m13-tapeout-shuttle` plan
+- Finding: "Final layout assembly" adds the seal ring and the fill cell when the profile requires them; `m13-tapeout-sealring` and `m13-tapeout-fill` build those generators in parallel.
+- Options: (a) `SealRingPort` and `FillPort` interfaces with stub adapters that report "unavailable"; when a required step's port is unavailable, export accepts a seal ring or fill already in the user's layout (detected through the profile's `seal_ring_cell` and `fill_cell` name patterns), else it stops with a `TAPEOUT-SHUTTLE` code naming the step; `-draft` writes the package anyway and the readiness summary says not ready | (b) skip the step silently | (c) refuse every required-step export until both changes land
+- Recommendation: (a). Users who made their seal ring and fill with the PDK's own scripts can export today, and nothing incomplete is presented as ready.
+- Resolution: approved 2026-12-02 as recommended: (a).
+
+### Q-TAPEOUT-27: Owner of the program profile model
+- Kind: platform
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation); proposed 2026-12-02 by the `m13-tapeout-shuttle` plan
+- Finding: "Program profile format" is a requirement of `tapeout-shuttle-packages`, but the checklist (`m13-tapeout-signoff`) reads the profile's `checks`, `requires`, `layers` and `slots`.
+- Options: (a) this change owns the profile model and reader (`hefesto/tapeout/shuttle/profile/profile.hpp`) and publishes it as a read-only contract in its round-1 scaffold; the checklist reads it; if the checklist lands an interim profile type first, the adapter of Q-TAPEOUT-25 maps between them and the interim type is retired at the M13 exit | (b) the checklist owns it | (c) two separate models
+- Recommendation: (a). The requirement lives in this capability; one model avoids two readers of the same JSON.
+- Resolution: approved 2026-12-02 as recommended: (a).
+
+### Q-TAPEOUT-28: `.zip` package format
+- Kind: platform
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation); proposed 2026-12-02 by the `m13-tapeout-shuttle` plan
+- Finding: the spec exports a `.zip` archive on iPadOS. Hefesto has a tar writer and zlib, but no ZIP writer.
+- Options: (a) a Hefesto ZIP writer on zlib: deflate (method 8), entries sorted by path, every timestamp 1980-01-01 00:00, no extra fields, file mode 0644, no ZIP64 (limits in Q-TAPEOUT-24), `MANIFEST.sha256` included, so identical packages give identical archives; on desktop with `-zip`, on iPadOS always | (b) store-only entries | (c) `.tar.gz`
+- Recommendation: (a). Deterministic, readable by every platform's archive tool, and no new dependency.
+- Resolution: approved 2026-12-02 as recommended: (a).
+
+### Q-TAPEOUT-29: Port order and directions of the black-box Verilog
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation); proposed 2026-12-02 by the `m13-tapeout-shuttle` plan
+- Finding: "Generated companion views" fixes the port set of `src/project.v` but not its order, bus form or what to do with a port that has no `class`.
+- Options: (a) bits of one bus (`name[i]`) collapsed to `name[msb:lsb]`; ports in the order of the program's template module when the profile gives one (Tiny Tapeout: `ui_in`, `uo_out`, `uio_in`, `uio_out`, `uio_oe`, `ua`, `ena`, `clk`, `rst_n`, then `VGND`, `VDPWR`, `VAPWR` present), else signal ports sorted by name then power pins; a port with no `class` is written `inout` with a warning; a bus with missing bits stops export naming the bits | (b) LEF pin order | (c) always sorted by name
+- Recommendation: (a). It matches the template a reviewer compares against and is deterministic.
+- Resolution: approved 2026-12-02 as recommended: (a).
+
+### Q-TAPEOUT-30: Target folder rules
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation); proposed 2026-12-02 by the `m13-tapeout-shuttle` plan
+- Finding: the spec writes only the listed files into a template clone and leaves the rest unchanged, but does not say what happens in a non-empty folder that is not a clone, or to files left by a previous export.
+- Options: (a) a target is accepted when it is empty, a template clone (the profile's `template_marker` path exists, for example `info.yaml` with `.github/` for Tiny Tapeout), or a folder holding a `MANIFEST.sha256` that Hefesto wrote; files of an earlier manifest that this export no longer lists are reported in the summary and kept; any other non-empty folder is refused; every file is written to a temporary name and renamed, and `MANIFEST.sha256` last | (b) overwrite whatever is there | (c) always require an empty folder
+- Recommendation: (a). Nothing the user did not ask for is deleted, a re-export into the same clone works, and an interrupted export never leaves a manifest that matches partial content.
+- Resolution: approved 2026-12-02 as recommended: (a).
+
+### Q-TAPEOUT-31: IHP repository name and `doc/info.json` generation
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation); proposed 2026-12-02 by the `m13-tapeout-shuttle` plan
+- Finding: the program's `gen_structure.py` draws the four digits at random without a collision check, writes `info.json` with `setdefault` (existing values win), and defaults `process` to `SG13CMOS`.
+- Options: (a) Hefesto proposes four random digits (from the platform random source, not seeded) and the user keeps or edits them; an existing `doc/info.json` is merged as the program merges it (existing values win, unknown keys kept); `pdk_version` is always set from the project's PDK pin and `technology` to `IHP`; `process` defaults as the program's does and is editable; the category table is profile data from `ip-categories.json` @ `18b9e30f` | (b) derive the digits from a hash of the top cell name | (c) require the user to type the name
+- Recommendation: (a). It produces what the program's own generator produces, and the user decides the final name.
+- Resolution: approved 2026-12-02 as recommended: (a). `tapeout-shuttle-packages` "IHP Open-Silicon-MPW metadata".
