@@ -231,6 +231,34 @@ TEST_CASE("lvs netlists a .sch side in memory in LVS mode", "[cap:lvs-command][r
   CHECK(s.editor.lvs.names1 == nullptr);
 }
 
+// M9 R9 integration (open item carried from round 7): the `.sch` side is
+// netlisted with option lvs_ignore on, so an instance marked lvs_ignore=true
+// is left out of the compared netlist (before the fix it was written).
+TEST_CASE("an LVS .sch side leaves out lvs_ignore instances",
+          "[cap:schematic-simulation-integration][req:Schematic to layout cross-probing]") {
+  Session s;
+  platform::LocalFileSystem local;
+  const platform::Path devices = platform::Path{HEFESTO_SOURCE_DIR} / "tests/data/schem/net/devices";
+  for (const std::string name : {"res.sym", "lab_pin.sym"}) {
+    auto text = local.read(devices / name);
+    REQUIRE(text.ok());
+    s.file(name, text.value());
+  }
+  s.file("rign.sch",
+         "v {xschem version=3.4.8RC file_version=1.3}\nG {}\nK {}\nV {}\nS {}\nE {}\n"
+         "C {res.sym} 0 0 0 0 {name=R1 value=1k}\n"
+         "C {res.sym} 100 0 0 0 {name=R2 value=2k lvs_ignore=true}\n"
+         "C {lab_pin.sym} 0 -30 0 0 {name=l1 lab=a}\n"
+         "C {lab_pin.sym} 0 30 0 0 {name=l2 lab=b}\n");
+  s.editor.schem.search_path = hefesto::schem::SearchPath{std::vector<platform::Path>{platform::Path{"/w"}}};
+  const auto circuit = lvs::schematic_circuit(s.editor, s.files(), "/w/rign.sch", s.project.compat);
+  REQUIRE(circuit.ok());
+  REQUIRE(circuit.value().source.bytes.has_value());
+  INFO(*circuit.value().source.bytes);
+  CHECK(circuit.value().source.bytes->find("R1 a b 1k") != std::string::npos);
+  CHECK(circuit.value().source.bytes->find("R2") == std::string::npos);
+}
+
 // Fix pass (review of PR #155): with the session's environment
 // (schem::session_environment, as `lvs` passes it), a `.sch` side is the
 // netlist `schematic netlist -lvs` gives: `tcleval` values are evaluated in
