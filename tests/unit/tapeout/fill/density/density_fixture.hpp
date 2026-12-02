@@ -46,14 +46,15 @@ struct DensityFixture {
     REQUIRE(b.add_plane("well").ok());
     REQUIRE(b.add_plane("active").ok());
     REQUIRE(b.add_plane("local").ok());
+    for (std::size_t i = 0; i < metal.size(); ++i) {
+      REQUIRE(b.add_plane("metal" + std::to_string(i + 1)).ok());  // every plane before the types
+    }
     nwell = b.add_type("well", "nwell").value();
     diff = b.add_type("active", "diff").value();
     poly = b.add_type("active", "poly").value();
     li = b.add_type("local", "li").value();
     for (std::size_t i = 0; i < metal.size(); ++i) {
-      const std::string plane = "metal" + std::to_string(i + 1);
-      REQUIRE(b.add_plane(plane).ok());
-      metal[i] = b.add_type(plane, "m" + std::to_string(i + 1)).value();
+      metal[i] = b.add_type("metal" + std::to_string(i + 1), "m" + std::to_string(i + 1)).value();
     }
     tech = b.finalize().value();
     ed.technology = tech;

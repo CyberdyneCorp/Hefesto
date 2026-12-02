@@ -137,7 +137,9 @@ TEST_CASE("Reference and true-window values diverge on sparse tiles",
   db::CellDef& top = f.cell("chip");
   // No background: each tile cell's bounding box is its 35 x 70 metal, so
   // the reference reads 1.0 where the true density is 0.5 (Q-TAPEOUT-5).
+  // FIXED_BBOX keeps the extent at 700 x 700 (the paint ends at x = 665).
   f.half_metal1(top, Rect{0, 0, 700, 700}, 70);
+  db::set_property(top, "FIXED_BBOX", db::DimensionList{{0, 0, 700, 700}});
   const diag::Outcome<SteppedResult> r = stepped_check(request(f, top));
   REQUIRE(r.ok());
   const SteppedLayerResult& met1 = r.value().layers[kMet1];
