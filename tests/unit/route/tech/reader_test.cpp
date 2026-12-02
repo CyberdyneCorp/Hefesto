@@ -332,3 +332,42 @@ TEST_CASE("a technology without an mzrouter section has no style", "[cap:router-
   CHECK(tech->maze_styles().styles.empty());
   CHECK(route::read_mzrouter_section(nullptr, *tech, sink).styles.empty());
 }
+
+namespace {
+
+// The index of the first diagnostic whose text starts with `text`, or the
+// count when none does.
+std::size_t first_index(const std::vector<diag::Diagnostic>& all, std::string_view text) {
+  for (std::size_t i = 0; i < all.size(); ++i) {
+    if (all[i].text.starts_with(text)) {
+      return i;
+    }
+  }
+  return all.size();
+}
+
+}  // namespace
+
+TEST_CASE("regression: a failed load still reports the mzrouter section's errors, in file order",
+          "[cap:router-maze][req:mzrouter section grammar]") {
+  // LEG-MZ-02: Magic's MZTechLine reports each error as its line is read,
+  // before the missing-section report of the failed load; Hefesto read the
+  // section only when the load succeeded, so a failed load lost them
+  // (Q-TECH-10 keeps a failed load's diagnostics).
+  std::string text = tech_text("layer m1 64 32 256 1\nstyle irouter\nlayer m2 0 32 256 1\n");
+  const std::string_view cifoutput = "cifoutput\nend\n";
+  const std::size_t cif = text.find(cifoutput);
+  REQUIRE(cif != std::string::npos);
+  text.erase(cif, cifoutput.size());
+  hefesto::platform::MemoryFileSystem fs;
+  diag::CollectingSink sink;
+  const auto loaded = hefesto::tech::load_technology_text(text, "/test/route.tech", fs, {}, sink);
+  CHECK_FALSE(loaded.ok());
+  const std::vector<diag::Diagnostic> all = sink.snapshot();
+  const std::size_t style = first_index(all, "Missing style line.");
+  const std::size_t cost = first_index(all, "hCost must be > 0");
+  const std::size_t missing = first_index(all, "Section \"cifoutput\" was missing");
+  CHECK(style < cost);
+  CHECK(cost < missing);
+  CHECK(missing < all.size());
+}
