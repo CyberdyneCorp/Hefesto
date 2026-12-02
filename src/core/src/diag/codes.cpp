@@ -67,8 +67,8 @@ constexpr bool is_word(std::string_view part) noexcept {
   return !part.empty() && std::all_of(part.begin(), part.end(), is_upper_alnum);
 }
 
-const std::array<CodeArea, 36>& areas() noexcept {
-  static const std::array<CodeArea, 36> table = {
+const std::array<CodeArea, 37>& areas() noexcept {
+  static const std::array<CodeArea, 37> table = {
       CodeArea{"core", "", "docs/diagnostics/codes.md", kTable},
       CodeArea{"tech", "TECH", "docs/diagnostics/codes/tech.md", area_codes::tech()},
       CodeArea{"db", "DB", "docs/diagnostics/codes/db.md", area_codes::db()},
@@ -114,6 +114,8 @@ const std::array<CodeArea, 36>& areas() noexcept {
       // M10 plot/route areas (openspec/changes/m10-plot-route/design.md D3).
       CodeArea{"plot", "PLOT", "docs/diagnostics/codes/plot.md", area_codes::plot()},
       CodeArea{"route", "ROUTE", "docs/diagnostics/codes/route.md", area_codes::route()},
+      // M13 tapeout area (openspec/changes/m13-tapeout-shuttle/design.md D3).
+      CodeArea{"tapeout", "TAPEOUT", "docs/diagnostics/codes/tapeout.md", area_codes::tapeout()},
   };
   return table;
 }
