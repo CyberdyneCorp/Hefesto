@@ -1,30 +1,38 @@
 # Diagnostic codes: tapeout area
 
-Codes `TAPEOUT-<TOPIC>-<NNN>` emitted by `src/core/src/tapeout/`, the M13
-tapeout area shared by four changes: `m13-tapeout-fill` (fill and density),
-`m13-tapeout-sealring` (seal rings), `m13-tapeout-signoff` (the sign-off
-checklist) and `m13-tapeout-shuttle` (shuttle packages). Conventions and the
-renderings are described in [../codes.md](../codes.md).
+Codes `TAPEOUT-<SUB>-<NNN>` emitted by `src/core/src/tapeout/` (M13: fill and
+density, seal ring, the sign-off checklist and shuttle export packages).
+Conventions and the renderings are described in [../codes.md](../codes.md).
 
-The area's table is assembled by `src/core/src/tapeout/codes.cpp` from one
-fragment per change, each included only when it exists
-(`openspec/changes/m13-tapeout-signoff/design.md` D3,
-`openspec/changes/m13-tapeout-shuttle/design.md` D3). The rows are sorted
-while compiling (`src/core/src/diag/sorted_codes.hpp`):
+The area is shared by four parallel changes under the protocol of
+`openspec/changes/m13-tapeout-shuttle/design.md` D3. Its table is assembled by
+`src/core/src/tapeout/codes.cpp` from one fragment per change, each compiled
+in only once it exists. The rows are sorted while compiling
+(`src/core/src/diag/sorted_codes.hpp`):
 
-| Fragment | Topics | Owner |
+| Fragment | Codes | Owner |
 |---|---|---|
 | `src/core/src/tapeout/fill/codes.inc` | `TAPEOUT-FILLGEN-*`, `TAPEOUT-DENSITY-*` | `m13-tapeout-fill` |
 | `src/core/src/tapeout/sealring/codes.inc` | `TAPEOUT-SEALRING-*` | `m13-tapeout-sealring` |
 | `src/core/src/tapeout/signoff/codes.inc` | `TAPEOUT-SIGNOFF-*` | `m13-tapeout-signoff` |
 | `src/core/src/tapeout/shuttle/codes.inc` | `TAPEOUT-SHUTTLE-*` | `m13-tapeout-shuttle` |
 
-This document has one section per change; each change edits only its own
-section (and regenerates the table at the end). Until a workstream lands its
-part, the commands and area-contract functions of the four changes report
-`CORE-NOTIMPL-011` ([../codes.md](../codes.md)), retired at the M13 exit.
+Each change edits only its own section below. Until a workstream lands its
+part, a command or function the four changes declared reports the shared
+core code `CORE-NOTIMPL-011` ([../codes.md](../codes.md)), retired at the M13
+exit.
 
-## Sign-off
+## FILL
+
+Codes of fill generation and density checks (`tapeout/fill/`; change
+`m13-tapeout-fill`). None yet.
+
+## SEALRING
+
+Codes of seal-ring generation (`tapeout/sealring/`; change
+`m13-tapeout-sealring`). None yet.
+
+## SIGNOFF
 
 Codes `TAPEOUT-SIGNOFF-NNN` of the sign-off checklist (capability
 `tapeout-signoff-checklist`; `openspec/changes/m13-tapeout-signoff/design.md`
@@ -59,10 +67,10 @@ The run model, checklist profiles, run key, freshness and orchestration
 | `TAPEOUT-SIGNOFF-001` | `-profile` names no generic profile, program profile or readable profile file. |
 | `TAPEOUT-SIGNOFF-002` | A profile file is over 4 MiB (checked before parsing; exactly 4 MiB is read). |
 | `TAPEOUT-SIGNOFF-003` | A profile file is not JSON, or nests deeper than 64 levels (checked before parsing). |
-| `TAPEOUT-SIGNOFF-004` | Schema error: names the JSON path, e.g. `checks[2].severity: expected "blocking" or "warning"`. |
+| `TAPEOUT-SIGNOFF-004` | Schema error: names the JSON path, e.g. `checks[2].severity: expected "blocking" or "warning"`, or `slots[0]: a slot without a generator needs width_um and height_um above 0`. |
 | `TAPEOUT-SIGNOFF-005` | `variables` of a deck item sets `input`, `report` or `topcell`: `check klayout:drc sets reserved -rd variable input`. |
 | `TAPEOUT-SIGNOFF-006` | An `-rd` name outside `[A-Za-z_][A-Za-z0-9_]*`, or a value with NUL, CR or LF. |
-| `TAPEOUT-SIGNOFF-007` | A check id appears twice, or a `klayout:` item has no `deck`. |
+| `TAPEOUT-SIGNOFF-007` | A check id appears twice, a `klayout:` item has no `deck`, or a check id is neither a default item nor `klayout:<name>` and sets no `external` or `program_name` (Q-TAPEOUT-94): `checks[0].id: unknown check id "top_cell": ...`. |
 | `TAPEOUT-SIGNOFF-010` | Item message `not run: <id> failed` after a blocking failure of `top-cell`, `top-name` or `units-origin`. |
 | `TAPEOUT-SIGNOFF-011` | Item message of every item left when the run was cancelled; the run is `incomplete`. |
 | `TAPEOUT-SIGNOFF-012` | Item message `not available in this build` when no evaluator or provider is registered for the item. |
@@ -76,13 +84,16 @@ The structural pass over GDS records and decoded OASIS elements (`structure/`).
 | Code | When |
 |---|---|
 | `TAPEOUT-SIGNOFF-100` | The GDS stream is malformed: an element outside a structure, a structure inside another, an element without ENDEL, an AREF without COLROW or three points, or no ENDLIB. Names the byte offset; the top-cell item fails with it. |
-| `TAPEOUT-SIGNOFF-101` | More than 1 000 000 structures (Q-TAPEOUT-63); exactly 1 000 000 is read. |
+| `TAPEOUT-SIGNOFF-101` | More than 1 000 000 structures (Q-TAPEOUT-63); exactly 1 000 000 is read. A name only a reference introduces (an undefined structure, an unresolved OASIS reference number `#<n>`) counts too (Q-TAPEOUT-95). |
 | `TAPEOUT-SIGNOFF-102` | A structure or reference name longer than 65 535 bytes (Q-TAPEOUT-63); a GDS string record holds at most 65 531, so only OASIS reaches it. |
-| `TAPEOUT-SIGNOFF-103` | Item message `<n> more offenders not listed (<k> listed)`: past 100 000 offenders per item the rest are counted (`unlisted_markers`). |
+| `TAPEOUT-SIGNOFF-103` | Item message `<n> more offenders not listed (<k> listed)`: past 100 000 offenders per item the rest are counted (`unlisted_markers`). Any other item message past 100 000 (undefined structures, cycles, cell-name errors and warnings) is counted in `<n> more messages not listed (<k> listed)` (Q-TAPEOUT-95). |
 | `TAPEOUT-SIGNOFF-104` | The OASIS input cannot be decoded (either pass); the decoder's code and text follow. |
+| `TAPEOUT-SIGNOFF-105` | The OASIS input repeats elements over more than 1 000 000 000 list-repetition instances in one pass, each reuse of the modal repetition counted (Q-TAPEOUT-95); the top-cell item fails with it. |
 | `TAPEOUT-SIGNOFF-106` | Top-cell item note `Reference cycle <parent> -> <child>`: the closing reference is left out of the bounding boxes. |
 | `TAPEOUT-SIGNOFF-107` | Top-cell item note `Structure <name> is referenced but not defined`. |
-| `TAPEOUT-SIGNOFF-110` | `No top-level structure found` or `Found <n> top-level structures: <names>`. |
+| `TAPEOUT-SIGNOFF-108` | The reason of a `not-applicable` structural item, e.g. `The profile has no top-cell rule`. |
+| `TAPEOUT-SIGNOFF-109` | Top-name item `not run: top-cell failed` (the input has no single top cell). |
+| `TAPEOUT-SIGNOFF-110` | `No top-level structure found` or `Found <n> top-level structures: <names>` (at most 100 000 names, then `and <m> more`). |
 | `TAPEOUT-SIGNOFF-111` | `expected <name or pattern>, got <top>`. |
 | `TAPEOUT-SIGNOFF-112` | `expected <file stem>, got <top>` (the profile requires the top to equal the file stem). |
 | `TAPEOUT-SIGNOFF-113` | `Database unit is <u> user units (<m> m), expected 0.001 user units (1e-09 m)`, or `The input has no UNITS record`. |
@@ -99,6 +110,7 @@ The structural pass over GDS records and decoded OASIS elements (`structure/`).
 | `TAPEOUT-SIGNOFF-130` | `Zero-area BOUNDARY` or `Zero-area BOX in <cell> on <l>/<d> at (<x>, <y>)`. |
 | `TAPEOUT-SIGNOFF-131` | `Zero-length PATH in <cell> on <l>/<d> at (<x>, <y>)`. |
 | `TAPEOUT-SIGNOFF-132` | `Off-grid vertex in <cell> on <l>/<d> at (<x>, <y>) (grid <g> nm)`. |
+| `TAPEOUT-SIGNOFF-133` | Off-grid item `not run: no manufacturing grid for PDK family <family>`. |
 | `TAPEOUT-SIGNOFF-140` | `The program requires fill, but neither <top>_fill_pattern nor <top>_fill is placed in <top>`. |
 | `TAPEOUT-SIGNOFF-141` | Warning `Fill freshness is unknown: no fill provider in this build`. |
 | `TAPEOUT-SIGNOFF-142` | `The program requires a seal ring, but none was found in <top>`. |
@@ -155,7 +167,7 @@ Run folders, `latest.json` and the three report files (`report/`; Q-TAPEOUT-55, 
 | `TAPEOUT-SIGNOFF-550` | Creating the run folder, writing `<name>.tmp` or renaming it onto the report name failed; the temporary file is removed. |
 | `TAPEOUT-SIGNOFF-551` | A run id is empty, over 64 characters or has a character outside `[0-9A-Za-z-]`. |
 | `TAPEOUT-SIGNOFF-552` | `results.json` or `latest.json` read back is over 256 MiB (exactly 256 MiB is read). |
-| `TAPEOUT-SIGNOFF-553` | `results.json` read back is not JSON, has `schema` other than 1, or a field of the wrong type. |
+| `TAPEOUT-SIGNOFF-553` | `results.json` read back is not JSON, has `schema` other than 1, a field of the wrong type, an integer outside its field's range (a negative size, a profile version past 2^32 - 1, a layer outside int32) or a `duration_ms` outside 0 to 9.2e12. |
 | `TAPEOUT-SIGNOFF-554` | `latest.json` is not JSON, has `schema` other than 1, or names an invalid run id. |
 | `TAPEOUT-SIGNOFF-555` | The run id and its clash suffixes `-2` to `-999` are all taken. |
 
@@ -173,6 +185,15 @@ The Sign-off panel view model (`view/`).
 | Code | When |
 |---|---|
 
+## SHUTTLE
+
+Codes of shuttle export packages (`tapeout/shuttle/`; change
+`m13-tapeout-shuttle`). None yet.
+
+## Table
+
+The table below is generated from the fragments:
+
 ```sh
 hefesto-cli --diagnostic-codes=tapeout
 ```
@@ -189,19 +210,22 @@ fails when the two disagree.
 | `TAPEOUT-SIGNOFF-004` | error | A checklist profile does not follow the profile schema (a missing or empty required field, a field of the wrong type, or an unknown enumeration value); the profile is refused. |
 | `TAPEOUT-SIGNOFF-005` | error | A deck item of a checklist profile sets a reserved -rd variable (input, report or topcell; Q-TAPEOUT-61); the profile is refused. |
 | `TAPEOUT-SIGNOFF-006` | error | A deck item of a checklist profile has an -rd variable name outside [A-Za-z_][A-Za-z0-9_]* or a value with a NUL or line break; the profile is refused. |
-| `TAPEOUT-SIGNOFF-007` | error | A checklist profile repeats a check id, or a KLayout deck item has no deck path; the profile is refused. |
+| `TAPEOUT-SIGNOFF-007` | error | A checklist profile repeats a check id, has a KLayout deck item without a deck path, or has a check id Hefesto does not know without external or program_name; the profile is refused. |
 | `TAPEOUT-SIGNOFF-010` | info | not run: <id> failed. A blocking failure of the top-cell, top-name or units-origin item stops the run, so this later item was not run. |
 | `TAPEOUT-SIGNOFF-011` | warning | The sign-off run was cancelled before this item; the run is recorded as incomplete and never counts as the current run. |
 | `TAPEOUT-SIGNOFF-012` | info | This check is not available in this build (no evaluator or provider is registered for it); the item is not-run. |
 | `TAPEOUT-SIGNOFF-013` | error | The sign-off input file cannot be read, so its SHA-256 (the run key) cannot be computed; no run is started. |
 | `TAPEOUT-SIGNOFF-014` | error | The decompressed stream of a .gds.gz sign-off input is corrupt or over the gzip limits, so its decompressed SHA-256 cannot be recorded; no run is started. |
 | `TAPEOUT-SIGNOFF-100` | error | The GDS stream is malformed for the sign-off structural pass (an element outside a structure, a missing ENDEL or ENDSTR, or no ENDLIB). |
-| `TAPEOUT-SIGNOFF-101` | error | The input has more than 1 000 000 structures, the limit of the sign-off structural pass. |
+| `TAPEOUT-SIGNOFF-101` | error | The input has more than 1 000 000 structures, defined or only referenced, the limit of the sign-off structural pass. |
 | `TAPEOUT-SIGNOFF-102` | error | A structure name is longer than 65 535 bytes, the limit of the sign-off structural pass. |
-| `TAPEOUT-SIGNOFF-103` | warning | A sign-off item has more than 100 000 offenders; the rest are counted, not listed. |
+| `TAPEOUT-SIGNOFF-103` | warning | A sign-off item has more than 100 000 offenders or messages; the rest are counted, not listed. |
 | `TAPEOUT-SIGNOFF-104` | error | The OASIS input cannot be decoded for the sign-off structural pass. |
+| `TAPEOUT-SIGNOFF-105` | error | The OASIS input repeats elements over more than 1 000 000 000 list-repetition instances, the limit of the sign-off structural pass. |
 | `TAPEOUT-SIGNOFF-106` | warning | The structure hierarchy has a reference cycle; the closing reference is left out of the bounding boxes. |
 | `TAPEOUT-SIGNOFF-107` | warning | A structure is referenced but never defined. |
+| `TAPEOUT-SIGNOFF-108` | info | A structural item does not apply to the profile (not-applicable); the message gives the reason. |
+| `TAPEOUT-SIGNOFF-109` | info | The top-name item is not run because the input does not have exactly one top-level structure. |
 | `TAPEOUT-SIGNOFF-110` | error | The input does not have exactly one top-level structure. |
 | `TAPEOUT-SIGNOFF-111` | error | The top cell name does not match the profile's top rule. |
 | `TAPEOUT-SIGNOFF-112` | error | The top cell name does not equal the file stem the profile requires. |
@@ -219,6 +243,7 @@ fails when the two disagree.
 | `TAPEOUT-SIGNOFF-130` | error | A BOUNDARY or BOX element has zero area. |
 | `TAPEOUT-SIGNOFF-131` | error | A PATH element's points are all identical. |
 | `TAPEOUT-SIGNOFF-132` | error | A vertex is not on the PDK manufacturing grid. |
+| `TAPEOUT-SIGNOFF-133` | warning | The off-grid item is not run: the profile sets no manufacturing grid and the PDK family has no built-in one. |
 | `TAPEOUT-SIGNOFF-140` | error | The profile requires fill and no fill cell is placed in the top cell. |
 | `TAPEOUT-SIGNOFF-141` | warning | Fill freshness is unknown because no fill provider is registered. |
 | `TAPEOUT-SIGNOFF-142` | error | The profile requires a seal ring and none is found on the records. |
@@ -226,7 +251,7 @@ fails when the two disagree.
 | `TAPEOUT-SIGNOFF-550` | error | A sign-off run folder or report file cannot be written: creating the folder, writing the temporary file or renaming it failed; no partial report file is left. |
 | `TAPEOUT-SIGNOFF-551` | error | A run id is empty, longer than 64 characters or has a character outside [0-9A-Za-z-] (Q-TAPEOUT-63); it is refused. |
 | `TAPEOUT-SIGNOFF-552` | error | A results.json or latest.json file read back is larger than 256 MiB (Q-TAPEOUT-63); it is refused. |
-| `TAPEOUT-SIGNOFF-553` | error | A results.json file read back is not valid JSON, has a schema other than 1, or has a field of the wrong type; it is refused. |
+| `TAPEOUT-SIGNOFF-553` | error | A results.json file read back is not valid JSON, has a schema other than 1, or has a field of the wrong type or out of its range; it is refused. |
 | `TAPEOUT-SIGNOFF-554` | error | signoff/latest.json is not valid JSON, has a schema other than 1, or names an invalid run id; it is refused. |
 | `TAPEOUT-SIGNOFF-555` | error | No free run id: the run folder name and its clash suffixes -2 to -999 are all taken. |
 <!-- END DIAGNOSTIC CODES -->
