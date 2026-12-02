@@ -25,6 +25,7 @@
 #include "hefesto/platform/file_system.hpp"
 #include "hefesto/sim/cmd/testbench_state.hpp"
 #include "hefesto/sim/deck/deck.hpp"
+#include "sanitizers.hpp"
 #include "sim/deck/layout_dut.hpp"
 
 namespace sim = hefesto::sim;
@@ -40,15 +41,26 @@ struct Fake {
   std::vector<deck::DutNet> nets;
   std::map<std::pair<int, int>, std::string> names;  // local point -> node name
   std::vector<deck::LayoutRequest> requests;
+  std::vector<deck::DutResistor> resistors;            // M9 R7: the netlister's overlay resistors
+  std::vector<deck::NodeHint> hints;                   // M9 R7: the hint of each naming call
+  /// M9 R7: names that answer only with this hint type (a point with two
+  /// paints: the well without a type, the net with it).
+  std::map<std::pair<int, int>, std::pair<std::string, std::string>> typed;  // point -> (type, name)
 
   deck::LayoutBackend backend() {
     deck::LayoutBackend b;
     b.netlist = [this](const deck::LayoutRequest& r) -> hefesto::diag::Outcome<deck::DutNetlist> {
       requests.push_back(r);
-      return deck::DutNetlist{text, nets, {}};
+      return deck::DutNetlist{text, nets, {}, resistors};
     };
-    b.layout_name = [this](std::string_view, const sim::LayoutPoint& p) -> hefesto::diag::Outcome<std::string> {
-      const auto hit = names.find({static_cast<int>(p.point.x), static_cast<int>(p.point.y)});
+    b.layout_name = [this](std::string_view, const sim::LayoutPoint& p,
+                           const deck::NodeHint& hint) -> hefesto::diag::Outcome<std::string> {
+      hints.push_back(hint);
+      const std::pair<int, int> at{static_cast<int>(p.point.x), static_cast<int>(p.point.y)};
+      if (const auto t = typed.find(at); t != typed.end() && t->second.first == hint.type) {
+        return t->second.second;
+      }
+      const auto hit = names.find(at);
       if (hit == names.end()) {
         return hefesto::diag::make("SIM-PROBE-002", "no node here");
       }
@@ -62,7 +74,7 @@ struct Fake {
   }
 
   void net(const std::string& section, const std::string& name, int x, int y, std::string layout = {}) {
-    nets.push_back(deck::DutNet{section, name, sim::LayoutPoint{{}, db::Point{x, y}}});
+    nets.push_back(deck::DutNet{section, name, sim::LayoutPoint{{}, db::Point{x, y}}, {}});
     names[{x, y}] = layout.empty() ? name : layout;
   }
 };
@@ -185,6 +197,27 @@ TEST_CASE("Internal node of a subcell",
   // The ports of an instance are its parent's nodes, not nodes of their own.
   CHECK(d.value().names.find_layout_name("inv_0/in") == nullptr);
   CHECK(d.value().names.entries().size() == 6);  // A Y Z VSS + two mid
+}
+
+// Decision R5-2 (d), approved 2026-12-01: a `.global` net has one entry,
+// named by the global, however many instances write it.
+TEST_CASE("Global net", "[cap:simulation-netlist-preparation][req:Net name map]") {
+  Fake f;
+  f.text = ".global VDD\n.subckt inv in out\nM0 out in VDD VDD pfet\n.ends\n\n"
+           ".subckt buf A Y\nXinv_0 A Y inv\nXinv_1 Y Z inv\n.ends\n";
+  f.net("inv", "in", 30, 30);
+  f.net("inv", "out", 31, 31);
+  f.net("inv", "VDD", 9, 9);
+  f.net("buf", "A", 1, 1);
+  f.net("buf", "Y", 2, 2);
+  f.net("buf", "Z", 3, 3);
+  const auto d = deck::prepare_layout(layout_tb("buf"), context(), f.backend());
+  REQUIRE(d.ok());
+  const auto entries = d.value().names.entries();
+  const auto vdd = std::count_if(entries.begin(), entries.end(),
+                                 [](const sim::NetNameEntry& e) { return e.spice_name == "VDD"; });
+  CHECK(vdd == 1);
+  CHECK(by_spice(d.value(), "VDD")->sim_name == "vdd");
 }
 
 TEST_CASE("Nets A and a", "[cap:simulation-netlist-preparation][req:Case-collision handling]") {
@@ -333,6 +366,9 @@ TEST_CASE("Mode rc maps many rnodes without a quadratic search",
     }
   }
   f.text = text + ".ends\n";
+  // M9 R7: a wall-clock bound, so not under ThreadSanitizer (10.1 s on
+  // linux-tsan) and wider under AddressSanitizer.
+  HEFESTO_SKIP_UNDER_TSAN();
   const auto start = std::chrono::steady_clock::now();
   const auto rc = deck::prepare_layout(layout_tb("top", sim::ParasiticMode::rc), context(), f.backend());
   const auto elapsed = std::chrono::steady_clock::now() - start;
@@ -341,7 +377,103 @@ TEST_CASE("Mode rc maps many rnodes without a quadratic search",
   const sim::NetNameEntry* last = by_spice(rc.value(), "n1999.20");
   REQUIRE(last != nullptr);
   CHECK(last->layout_name == "n1999");
-  CHECK(elapsed < std::chrono::seconds(10));
+  CHECK(elapsed < hefesto::test::kLinearTimeBound);
+}
+
+// M9 R7 (SIMLAYOUT), bug found by M10 3D PR #160: the netlister lists every
+// rnode as a net of its own, so when extresist killed the parent net the
+// rnodes were mapped as nets (no `rnode` name). A net `<parent>.<suffix>`
+// that ends a `.res.ext` resistor is an rnode of `<parent>`.
+TEST_CASE("Rnodes the netlister lists as nets are rnode entries of their killed net",
+          "[cap:simulation-netlist-preparation][req:Net name map]") {
+  Fake f;
+  f.text = ".subckt top b\nR0 a.t0 a.t1 2.0005\nR1 a.t1 b 1.0\nM0 b a.t0 b b n\n.ends\n";
+  f.net("top", "a.t0", 1, 1, "a");
+  f.net("top", "a.t1", 5, 1, "a");
+  f.net("top", "b", 9, 9);
+  f.resistors = {deck::DutResistor{"top", "R0", "a.t0", "a.t1"}, deck::DutResistor{"top", "R1", "a.t1", "b"}};
+  const auto rc = deck::prepare_layout(layout_tb("top", sim::ParasiticMode::rc), context(), f.backend());
+  REQUIRE(rc.ok());
+  for (const std::string name : {"a.t0", "a.t1"}) {
+    const sim::NetNameEntry* e = by_spice(rc.value(), name);
+    REQUIRE(e != nullptr);
+    CHECK(e->rnode == name);
+    CHECK(e->layout_name == "a");
+    CHECK(e->sim_name == "xdut." + name);
+  }
+  CHECK(by_spice(rc.value(), "a.t1")->point.point == db::Point{5, 1});  // its own point
+  CHECK(by_spice(rc.value(), "b")->rnode.empty());
+  // One naming call for the group, checking the next rnode's point.
+  const auto named = std::count_if(f.hints.begin(), f.hints.end(),
+                                   [](const deck::NodeHint& h) { return !h.also_on.empty(); });
+  CHECK(named == 1);
+  // In mode c the same nets are plain nets.
+  const auto c = deck::prepare_layout(layout_tb("top", sim::ParasiticMode::c), context(), f.backend());
+  REQUIRE(c.ok());
+  CHECK(by_spice(c.value(), "a.t0")->rnode.empty());
+}
+
+// M9 R7 (SIMLAYOUT), bug found by M10 3D PR #160: a point with two paints
+// (a diffusion inside a well) was named on the first plane's, the well. The
+// naming call gets the netlister map's layer of the net, and the rnodes of
+// a killed net get the points of the next rnodes, which the well misses.
+TEST_CASE("A net is named on its layer from the netlister's map",
+          "[cap:simulation-netlist-preparation][req:Net name map]") {
+  Fake f;
+  f.text = ".subckt top VDD\nR0 a.t0 a.t1 1\n.ends\n";
+  f.net("top", "VDD", 1, 1, "well_n0_0#");
+  f.nets.back().type = "metal1";
+  f.typed[{1, 1}] = {"metal1", "VDD"};
+  f.net("top", "a.t0", 3, 3, "well_n0_0#");
+  f.net("top", "a.t1", 7, 3, "a");
+  f.resistors = {deck::DutResistor{"top", "R0", "a.t0", "a.t1"}};
+  const auto rc = deck::prepare_layout(layout_tb("top", sim::ParasiticMode::rc), context(), f.backend());
+  REQUIRE(rc.ok());
+  CHECK(by_spice(rc.value(), "VDD")->layout_name == "VDD");
+  REQUIRE_FALSE(f.hints.empty());
+  CHECK(f.hints.front().type == "metal1");
+  const auto group = std::find_if(f.hints.begin(), f.hints.end(), [](const deck::NodeHint& h) {
+    return h.also_on.size() == 1 && h.also_on.front().point == db::Point{7, 3};
+  });
+  CHECK(group != f.hints.end());
+}
+
+// M9 R7 (SIMLAYOUT): the map carries the segment geometry of the DUT's
+// `.res.ext` resistors from the backend, one call per parent net, by the
+// card name the deck writes; resistors inside subcircuits and mode c get
+// none.
+TEST_CASE("The map carries the segment geometry of the DUT's extresist resistors",
+          "[cap:simulation-ui-and-crossprobe][req:Data feed to 3D overlays]") {
+  Fake f;
+  f.text = ".subckt top b\nR0 a.t0 a.t1 2\nR1 a.t1 b 1\n.ends\n";
+  f.net("top", "a.t0", 1, 1, "a");
+  f.net("top", "a.t1", 5, 1, "a");
+  f.net("top", "b", 9, 1);
+  f.resistors = {deck::DutResistor{"top", "R0", "a.t0", "a.t1"}, deck::DutResistor{"top", "R1", "a.t1", "b"}};
+  int calls = 0;
+  deck::LayoutBackend backend = f.backend();
+  backend.segments = [&calls](std::string_view, const sim::LayoutPoint&, const deck::NodeHint&,
+                              const std::vector<sim::SegmentEnds>& ends)
+      -> hefesto::diag::Outcome<std::vector<sim::SegmentSize>> {
+    ++calls;
+    std::vector<sim::SegmentSize> out;
+    for (const sim::SegmentEnds& e : ends) {
+      out.push_back(sim::SegmentSize{static_cast<double>(e.b.point.x - e.a.point.x), 0.5});
+    }
+    return out;
+  };
+  const auto rc = deck::prepare_layout(layout_tb("top", sim::ParasiticMode::rc), context(), backend);
+  REQUIRE(rc.ok());
+  CHECK(calls == 1);  // both resistors' first node is on `a`
+  const sim::ResistorSegment* r0 = rc.value().names.find_segment("R0");
+  REQUIRE(r0 != nullptr);
+  CHECK(r0->width_um == 4.0);
+  CHECK(r0->thickness_um == 0.5);
+  REQUIRE(rc.value().names.find_segment("R1") != nullptr);
+  CHECK(rc.value().names.find_segment("R1")->width_um == 4.0);
+  const auto c = deck::prepare_layout(layout_tb("top", sim::ParasiticMode::c), context(), backend);
+  REQUIRE(c.ok());
+  CHECK(c.value().names.segments().empty());
 }
 
 TEST_CASE("Mismatch on an extracted sg13g2 pair",
@@ -443,7 +575,7 @@ TEST_CASE("A net the naming function cannot name keeps its entry with a warning"
   Fake f;
   f.text = ".subckt top A\nR0 A B 1\n.ends\n";
   f.net("top", "A", 1, 1);
-  f.nets.push_back(deck::DutNet{"top", "B", std::nullopt});
+  f.nets.push_back(deck::DutNet{"top", "B", std::nullopt, {}});
   const auto d = deck::prepare_layout(layout_tb("top"), context(), f.backend());
   REQUIRE(d.ok());
   CHECK(by_spice(d.value(), "B")->layout_name.empty());
