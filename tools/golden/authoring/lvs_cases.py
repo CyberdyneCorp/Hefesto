@@ -1101,9 +1101,9 @@ def run_script(case: Case) -> str:
     return "\n".join(lines) + "\n"
 
 
-# hefesto-cli's words before the script: no session log (M9 R9: plus "--netgen" once the netgen console
-# replays, see HEFESTO_ARGS below).
-HEFESTO_ARGS: tuple[str, ...] = ("--no-log",)
+# hefesto-cli's words before the script: the LVS console of lvs-command "netgen command namespace" (M9 R9:
+# netgen's banner, bare console text on stdout and stderr, no result echo, `exit <n>`) and no session log.
+HEFESTO_ARGS: tuple[str, ...] = ("--netgen", "--no-log")
 
 # netgen's first stdout line names the image build time ("Netgen 1.5.327 compiled on <date>").
 BANNER_MASK = r"regex:compiled on [^\n]*"
@@ -1174,11 +1174,31 @@ DEVIATIONS = REPO / "tests" / "golden" / "deviations.toml"
 DEFERRAL_BEGIN = "# --- LVS deferrals (m9-lvs-simulation task 3.5; tools/golden/authoring/lvs_cases.py) ---\n"
 DEFERRAL_END = "# --- END LVS deferrals ---\n"
 STD_OUTPUTS = ("stdout.txt", "stderr.txt", "exitcode.txt")
-DEFERRAL_REASON = ("captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit "
-                   "status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or "
-                   "'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the "
-                   "netgen commands other than lvs at top level, and exit refused in the script sandbox, exit "
-                   "status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)")
+DEFERRAL_REASON = ("captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen "
+                   "(M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit "
+                   "status replays; stdout still differs in texts other areas write: the comparison's console texts "
+                   "(lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 "
+                   "contains <n> nets' line, the console form of the final result, a second run's reads), the "
+                   "setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary "
+                   "(lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: "
+                   "the console does not import them yet)")
+# M9 R9: cases whose stderr does not replay yet through hefesto-cli --netgen (local replay of the committed
+# captures), with the reason; every other captured case's stderr replays.
+STDERR_DEFERRED: dict[str, str] = {
+    **{cid: "netgen commands other than lvs at top level (not in the console yet)" for cid in (
+        "NG-ALG-07", "NG-ALG-08", "NG-NAME-04", "NG-PROP-11", "NG-READ-01", "NG-READ-03", "NG-READ-04",
+        "NG-READ-06", "NG-READ-07", "NG-READ-08", "NG-READ-10", "NG-SET-03", "NG-SET-05", "NG-SET-11")},
+    "NG-HIER-10": "netgen ends lvs with the -noflatten lookup error as its Tcl result before the setup is read "
+                  "(lvs/hier R6-21 raises it during the run)",
+    "NG-HIER-13": "netgen warns 'Property v passed to cell cdev which does not define a default.' (lvs/read)",
+    "NG-HIER-18": "netgen warns 'Property v passed to cell cdev which does not define a default.' (lvs/read)",
+    "NG-READ-14": "netgen warns 'Property p passed to cell sub which does not define a default.' (lvs/read)",
+    "NG-SET-02": "a later lvs without a setup prints 'No setup file specified.  Continuing without a setup.' on "
+                 "stderr (lvs/setup, netgen session state)",
+}
+# Captured cases never replayed locally in M9 R9 (no capture yet, or a PDK set not staged): every console
+# stream stays deferred.
+STD_UNVERIFIED = ("NG-PDK-02", "NG-PDK-03", "NG-SET-10")
 TWO_RUNS = ("comp.out is the second lvs run's: after netgen's failed reset the second run reads the netlists "
             "again into files 2 and 3 of the same session, which the lvs command does not do (lvs/cmd session)")
 PDK_UNREPLAYED = ("not replayed yet: no ci.yml leg stages the gf180mcu-netgen or ihp-netgen data set (only "
@@ -1270,15 +1290,21 @@ def output_names(case: Case) -> list[str]:
 
 
 def deferred_outputs(case: Case) -> list[str]:
-    """The outputs of ``case`` that do not replay: the console streams, plus its COMP_DEFERRED entry, plus
-    any extra output (log files are not replayed yet)."""
+    """The outputs of ``case`` that do not replay: stdout (and stderr when STDERR_DEFERRED lists the case;
+    every console stream of a case in STD_UNVERIFIED), plus its COMP_DEFERRED entry, plus any extra output
+    (log files are not replayed yet)."""
     comp = COMP_DEFERRED.get(case.id, ((), ""))[0]
-    return [n for n in output_names(case) if n in STD_OUTPUTS or n in comp or n not in ("comp.out", "comp.json")]
+    std = STD_OUTPUTS if case.id in STD_UNVERIFIED else ("stdout.txt",) + (
+        ("stderr.txt",) if case.id in STDERR_DEFERRED else ())
+    compared = ("comp.out", "comp.json", *STD_OUTPUTS)
+    return [n for n in output_names(case) if n in std or n in comp or n not in compared]
 
 
 def _deferral_entry(case: Case) -> str:
     outputs = deferred_outputs(case)
     reason = DEFERRAL_REASON
+    if case.id in STDERR_DEFERRED:
+        reason += "; stderr.txt: " + STDERR_DEFERRED[case.id]
     if case.id in COMP_DEFERRED:
         reason += "; " + ", ".join(COMP_DEFERRED[case.id][0]) + ": " + COMP_DEFERRED[case.id][1]
     if case.id not in COMP_DECIDED:

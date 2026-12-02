@@ -83,6 +83,8 @@ Compatibility: behavioral
 - each command's diagnostics are printed as bare text, the run's own output (LVS-CMD-001 and other informational lines) on stdout and warnings and errors on stderr; a command's result is not echoed;
 - `exit ?<n>?` ends the script and the run with status `<n>` (0 when omitted), as `quit <n>` does.
 
+With `netgen-compat` ON the console also copies netgen's routing and texts where its captures differ from Hefesto's own (proposed decision rows R9-CMD-2 to R9-CMD-4): the reader's `Call to undefined subcircuit <c>` and `Creating placeholder cell definition.` warnings print on stdout; a `-noflatten` value is announced as `Will not flatten these subcells: <entries>` when the options are processed; and with a log, `Logging to file "<log>" enabled` and an empty line follow `Comparison output logged to file <log>`, and `Logging to file "<log>" disabled` precedes `LVS Done.`. With it OFF those warnings stay on stderr and the three texts are not printed. In both modes the setup file's error lines (netgen's stderr) print on stderr.
+
 With `netgen-compat` ON the banner copies netgen 1.5.327's: `Netgen 1.5.327 compiled on <date>`, then `Warning: netgen command '<c>' use fully-qualified name '::netgen::<c>'` for `format` and for `global`, the netgen commands that a Tcl builtin of the same name keeps qualified. With it OFF the banner is one line, `Hefesto <version> LVS console (netgen 1.5.327 commands)`, and the qualified names are documented here instead of announced (proposed decision row R9-CMD-1).
 
 Compatibility: behavioral

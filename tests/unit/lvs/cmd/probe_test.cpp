@@ -273,13 +273,16 @@ TEST_CASE("Probing a schematic net shows its layout partner", "[cap:lvs-command]
 
 TEST_CASE("Probing a schematic net without a partner shows no layout counterpart",
           "[cap:lvs-command][req:Cross-probing]") {
-  const auto result = lvs_hier_test::run(kInv, inv_broken());
+  // The schematic side has an extra nfet on its own net Q: Q has no partner.
+  std::string two{kInv};
+  two.insert(two.find(".ends"), "M3 Q A VSS VSS nfet W=1 L=0.15\n");
+  const auto result = lvs_hier_test::run(kInv, two);
   const auto layout = netlist::NameMap::make({layout_net("Y", "", {4, 5})}, {});
-  const auto schematic = netlist::NameMap::make({wire("Y", 3)}, {});
+  const auto schematic = netlist::NameMap::make({wire("Y", 3), wire("Q", 4)}, {});
   lvs::ProbeRequest request;
   request.circuit = 2;
-  request.name = "Y";
-  REQUIRE_FALSE(lvs::find_partner(result, 2, lvs::ObjectRef::Kind::net, "", "Y"));
+  request.name = "Q";
+  REQUIRE_FALSE(lvs::find_partner(result, 2, lvs::ObjectRef::Kind::net, "", "Q"));
   const auto places = lvs::probe(result, lvs::ProbeMaps{&layout, &schematic}, request);
   REQUIRE_FALSE(places.ok());
   CHECK(places.error().text == "no layout counterpart");
@@ -364,4 +367,64 @@ TEST_CASE("The browser lists each pair's matched names", "[cap:lvs-command][req:
   CHECK(model.pairs[0].net_pairs.size() == 4);
   CHECK(model.pairs[0].device_pairs == std::vector<Pair>{{"pfet:1", "pfet:1"}, {"nfet:2", "nfet:2"}});
   CHECK_FALSE(model.comp_out.empty());
+}
+
+// ------------------------------------------------------------ console texts (M9 R9)
+
+namespace {
+
+std::string printed(const Console& console) {
+  std::string text;
+  for (const auto& d : console.sink.snapshot()) {
+    if (d.code == lvs::cmd_codes::kOutput) {
+      text += d.text + "\n";
+    }
+  }
+  return text;
+}
+
+}  // namespace
+
+TEST_CASE("The log's open and close texts with netgen-compat ON", "[cap:lvs-command][req:lvs command syntax]") {
+  Console console;
+  console.project.compat.netgen_compat = true;
+  console.file("a.spice", kInv);
+  console.file("b.spice", kInv);
+  REQUIRE(console.lvs({"a.spice", "b.spice", "setup.tcl", "comp.out", "-noflatten={inv x}"}).ok());
+  const auto text = printed(console);
+  CHECK(lvs_hier_test::contains(text, "Will not flatten these subcells: inv x\n"));
+  CHECK(lvs_hier_test::contains(text, "Comparison output logged to file comp.out\nLogging to file \"comp.out\" enabled\n\n"));
+  CHECK(text.ends_with("Logging to file \"comp.out\" disabled\nLVS Done.\n"));
+}
+
+TEST_CASE("Setup errors are printed on the console's stderr", "[cap:lvs-command][req:netgen command namespace]") {
+  Console console;
+  console.file("a.spice", kInv);
+  console.file("b.spice", kInv);
+  console.file("bad.tcl", "permute default\nnosuchcommand x\n");
+  REQUIRE(console.lvs({"a.spice", "b.spice", "bad.tcl", "comp.out"}).ok());
+  bool error_line = false;
+  for (const auto& d : console.sink.snapshot()) {
+    if (d.code == lvs::cmd_codes::kOutput && d.text.starts_with("Error bad.tcl:2 (ignoring)")) {
+      error_line = true;
+      CHECK(d.severity == diag::Severity::warning);  // netgen's stderr; it was output on stdout
+    }
+    if (d.code == lvs::cmd_codes::kOutput && d.text == "LVS Done.") {
+      CHECK(d.severity == diag::Severity::info);
+    }
+  }
+  CHECK(error_line);
+}
+
+TEST_CASE("The log's open and close texts with netgen-compat OFF", "[cap:lvs-command][req:lvs command syntax]") {
+  Console console;
+  console.project.compat.netgen_compat = false;
+  console.file("a.spice", kInv);
+  console.file("b.spice", kInv);
+  REQUIRE(console.lvs({"a.spice", "b.spice", "setup.tcl", "comp.out", "-noflatten={inv x}"}).ok());
+  const auto text = printed(console);
+  CHECK_FALSE(lvs_hier_test::contains(text, "Will not flatten these subcells"));
+  CHECK_FALSE(lvs_hier_test::contains(text, "Logging to file"));
+  CHECK(lvs_hier_test::contains(text, "Comparison output logged to file comp.out\n"));
+  CHECK(text.ends_with("LVS Done.\n"));
 }

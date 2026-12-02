@@ -45,8 +45,12 @@ enum class ConsoleStream : std::uint8_t { out, err };
 
 /// Where the console prints `diagnostic`: the run's own output (LVS-CMD-001
 /// lines and every info or debug diagnostic) on stdout, warnings and errors
-/// on stderr, as netgen's Printf and Fprintf(stderr).
-[[nodiscard]] ConsoleStream console_stream(const diag::Diagnostic& diagnostic) noexcept;
+/// on stderr, as netgen's Printf and Fprintf(stderr). With netgen-compat ON
+/// the reader's undefined-cell warnings (LVS-READ-016, `Call to undefined
+/// subcircuit <c>` and `Creating placeholder cell definition.`) go to stdout
+/// as netgen prints them (golden captures NG-PROP-02, NG-PDK-01, ...;
+/// proposed decision row R9-CMD-3); OFF they are warnings on stderr.
+[[nodiscard]] ConsoleStream console_stream(const diag::Diagnostic& diagnostic, bool netgen_compat = false) noexcept;
 
 /// The text the console prints for `diagnostic`: the message alone, without
 /// a code or a severity prefix.

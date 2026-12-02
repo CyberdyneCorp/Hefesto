@@ -48,3 +48,10 @@ TEST_CASE("The console prints output on stdout and problems on stderr",
   CHECK(lvs::console_stream(error) == lvs::ConsoleStream::err);
   CHECK(lvs::console_line(error) == "Cannot find cell x in file a.spice");
 }
+
+TEST_CASE("Undefined-cell warnings go to stdout only with netgen-compat ON",
+          "[cap:lvs-command][req:netgen command namespace]") {
+  const auto warning = diag::make("LVS-READ-016", "Call to undefined subcircuit cdev");
+  CHECK(lvs::console_stream(warning, true) == lvs::ConsoleStream::out);
+  CHECK(lvs::console_stream(warning, false) == lvs::ConsoleStream::err);
+}

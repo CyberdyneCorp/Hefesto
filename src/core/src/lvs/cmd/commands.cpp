@@ -170,6 +170,7 @@ class LvsCommand {
   diag::Outcome<Circuit> read_schematic(const NetlistName& name, const ReadOptions& options);
   diag::Outcome<Circuit> read_layout(const std::string& cell, const ReadOptions& options);
   diag::Status read_circuits(const LvsArguments& args, LvsJob& job);
+  void announce_options(const std::vector<std::string>& words, const RunOptions& options);
   diag::Status evaluate(const LvsArguments& args, LvsJob& job);
   diag::Status write_outputs(const LvsArguments& args, const LvsResult& result);
   cmd::CommandResult finish(const LvsArguments& args, const LvsResult& result);
@@ -179,6 +180,24 @@ class LvsCommand {
   Session local_session_;
   std::vector<Session::InputStamp> stamps_;
 };
+
+/// The name argument as the user wrote it (`<file>` or `<file> <cell>`),
+/// which `Reading netlist file <file> for <name>` prints (M9 R9: it printed
+/// the cell alone).
+std::string name_word(const NetlistName& name) {
+  return name.cell.empty() ? name.file : name.file + " " + name.cell;
+}
+
+/// With netgen-compat ON and a log, netgen's log-close text `Logging to file
+/// "<log>" disabled` comes before the run's last line `LVS Done.` (golden
+/// captures of tests/golden/LVS; proposed decision row R9-CMD-4).
+std::string with_log_close(std::string text, const std::string& log, bool netgen_log) {
+  constexpr std::string_view kDone = "LVS Done.\n";
+  if (netgen_log && text.ends_with(kDone)) {
+    text.insert(text.size() - kDone.size(), "Logging to file \"" + log + "\" disabled\n");
+  }
+  return text;
+}
 
 cmd::CommandResult fail(diag::Diagnostic error) {
   return cmd::CommandResult::failure(std::move(error));
@@ -209,7 +228,7 @@ diag::Outcome<Circuit> LvsCommand::read_circuit(const NetlistName& name, const R
   if (!detected) {
     return detected.error();
   }
-  say("Reading netlist file " + name.file + " for " + (name.cell.empty() ? name.file : name.cell));
+  say("Reading netlist file " + name.file + " for " + name_word(name));
   Circuit circuit;
   circuit.source = detected.value().source;
   circuit.format = detected.value().format;
@@ -244,7 +263,7 @@ diag::Outcome<Circuit> LvsCommand::read_schematic(const NetlistName& name, const
   if (editor == nullptr) {
     return diag::make(cmd_codes::kNetlist, "Cannot netlist schematic " + name.file + ": no editor session");
   }
-  say("Reading schematic " + name.file + " for " + (name.cell.empty() ? name.file : name.cell));
+  say("Reading schematic " + name.file + " for " + name_word(name));
   auto circuit = schematic_circuit(*editor, files_, platform::Path{name.file}, ctx_.project().compat,
                                    schem::session_environment(ctx_, editor->schem));
   if (!circuit) {
@@ -350,13 +369,43 @@ diag::Status LvsCommand::evaluate(const LvsArguments& args, LvsJob& job) {
   }
   job.setup = std::move(setup).value();
   for (const auto& message : job.setup.log) {
-    say(message.text);
+    // M9 R9: netgen's stderr lines of the setup (SetupMessage::Stream::err)
+    // are warnings, so a console prints them on stderr; they were output.
+    auto line = diag::make(cmd_codes::kOutput, message.text);
+    if (message.stream == SetupMessage::Stream::err) {
+      line.severity = diag::Severity::warning;
+    }
+    ctx_.emit(line);
   }
   apply_setup(job.setup, job.options);
   if (path) {
     stamps_.push_back(stamp_input(files_, *path));
   }
   return diag::Done{};
+}
+
+// The options' messages, in argument order, when the options are processed
+// before the netlists are read ("lvs command syntax"; M9 R9: `-json` and
+// `-list` printed theirs after the run). With netgen-compat ON a
+// `-noflatten` value is announced as netgen's console does (`Will not
+// flatten these subcells: <entries>`; proposed decision row R9-CMD-2); OFF
+// prints nothing for it, as the spec states no message.
+void LvsCommand::announce_options(const std::vector<std::string>& words, const RunOptions& options) {
+  for (const auto& word : words) {
+    if (word == "-blackbox") {
+      say("Treating empty subcircuits as black-box cells");
+    } else if (word == "-json") {
+      say("Generating JSON file result");
+    } else if (word == "-list") {
+      say("Generating list result");
+    } else if (word.starts_with("-noflatten=") && options.netgen_compat) {
+      std::string text = "Will not flatten these subcells:";
+      for (const auto& entry : options.noflatten) {
+        text += " " + entry;
+      }
+      say(text);
+    }
+  }
 }
 
 diag::Status LvsCommand::write_outputs(const LvsArguments& args, const LvsResult& result) {
@@ -366,7 +415,6 @@ diag::Status LvsCommand::write_outputs(const LvsArguments& args, const LvsResult
     }
   }
   if (args.json) {
-    say("Generating JSON file result");
     const auto name = json_file_name(args.log);
     if (auto status = files_.write_atomic(name, write_json(result).value()); !status) {
       return diag::make(cmd_codes::kWrite, "Could not write " + name + ": " + status.error().text);
@@ -376,7 +424,8 @@ diag::Status LvsCommand::write_outputs(const LvsArguments& args, const LvsResult
 }
 
 cmd::CommandResult LvsCommand::finish(const LvsArguments& args, const LvsResult& result) {
-  say_text(console_text(result, !logging_off(args.log)));
+  say_text(with_log_close(console_text(result, !logging_off(args.log)), args.log,
+                          result.netgen_compat && !logging_off(args.log)));
   for (const auto& d : result.diagnostics) {
     if (!result.input_error) {
       ctx_.emit(d);
@@ -393,7 +442,6 @@ cmd::CommandResult LvsCommand::finish(const LvsArguments& args, const LvsResult&
     return cmd::CommandResult::success();
   }
   if (args.list) {
-    say("Generating list result");
     return cmd::CommandResult::success(to_list(result).value());
   }
   return cmd::CommandResult::success();
@@ -433,9 +481,6 @@ cmd::CommandResult LvsCommand::start(const cmd::Invocation& invocation) {
   job.options.netgen_compat = ctx_.project().compat.netgen_compat;
   job.options.blackbox = args.blackbox;
   job.options.log_name = args.log;
-  if (args.blackbox) {
-    say("Treating empty subcircuits as black-box cells");
-  }
   if (args.noflatten) {
     auto entries = parse_noflatten(*args.noflatten, files_);
     if (!entries) {
@@ -443,6 +488,7 @@ cmd::CommandResult LvsCommand::start(const cmd::Invocation& invocation) {
     }
     job.options.noflatten = std::move(entries).value();
   }
+  announce_options(invocation.args, job.options);
   const auto input = [&] {
     auto status = read_circuits(args, job);
     return status ? evaluate(args, job) : status;
@@ -454,6 +500,10 @@ cmd::CommandResult LvsCommand::start(const cmd::Invocation& invocation) {
   }
   if (!logging_off(args.log)) {
     say("Comparison output logged to file " + args.log);
+    if (job.options.netgen_compat) {  // netgen's log-open text (proposed decision row R9-CMD-4)
+      say("Logging to file \"" + args.log + "\" enabled");
+      say("");
+    }
   }
   const std::string document = job.document;
   Session::NameMaps maps{job.first.names, job.second.names};

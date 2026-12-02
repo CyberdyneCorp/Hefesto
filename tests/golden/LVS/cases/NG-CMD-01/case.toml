@@ -17,7 +17,7 @@ provenance = ["hefesto", "pdk:sky130-xschem:sky130A/libs.tech/netgen/sky130A_set
 argv = ["sh", "/work/input/run.sh"]
 
 [hefesto]
-args = ["--no-log", "{input}/replay.tcl"]
+args = ["--netgen", "--no-log", "{input}/replay.tcl"]
 requires_commands = ["lvs"]
 
 [[external]]

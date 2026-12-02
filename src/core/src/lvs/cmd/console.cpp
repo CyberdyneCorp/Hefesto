@@ -7,6 +7,8 @@
 
 #include "hefesto/lvs/cmd/console.hpp"
 
+#include "hefesto/lvs/read/codes.hpp"
+
 namespace hefesto::lvs {
 
 std::vector<std::string> qualified_only_commands() {
@@ -27,7 +29,10 @@ std::vector<std::string> console_banner(bool netgen_compat, std::string_view bui
   return lines;
 }
 
-ConsoleStream console_stream(const diag::Diagnostic& diagnostic) noexcept {
+ConsoleStream console_stream(const diag::Diagnostic& diagnostic, bool netgen_compat) noexcept {
+  if (netgen_compat && diagnostic.code == read_codes::kUndefinedCell) {
+    return ConsoleStream::out;
+  }
   const bool printed = diagnostic.severity == diag::Severity::info || diagnostic.severity == diag::Severity::debug;
   return printed ? ConsoleStream::out : ConsoleStream::err;
 }
