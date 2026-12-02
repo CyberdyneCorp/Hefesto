@@ -195,7 +195,7 @@ class TileRun {
     const std::lock_guard<std::mutex> lock(progress_mutex_);
     ++done_;
     if (controls_.progress) {
-      controls_.progress(done_, static_cast<std::uint64_t>(count_));
+      controls_.progress(done_, count_);
     }
   }
 
