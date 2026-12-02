@@ -194,6 +194,16 @@ RUN bash /opt/src/build_extcheck.sh /opt/src/magic "${MAGIC_REPO}" "${MAGIC_COMM
 COPY container/write_manifest.sh /opt/src/
 RUN bash /opt/src/write_manifest.sh "${MAGIC_COMMIT}" "${PREFIX}"
 
+# The PDK flow scripts and density decks of the TAPEOUT fill and density cases (openspec/changes/m13-tapeout-fill
+# design D16, task 4.1): pins.toml [pdk_scripts.*] read directly (no ARG copies), each fetched by commit with a
+# sparse checkout, HEAD and the listed SHA-256 values checked, installed under /opt/ref/share/pdk_scripts/<name>.
+# They run only here: the open_pdks scripts drive Magic, KLayout runs the decks (P-18).
+COPY pins.toml container/fetch_pdk_scripts.py /opt/src/pdk_scripts/
+RUN set -eux; \
+    python3 /opt/src/pdk_scripts/fetch_pdk_scripts.py /opt/src/pdk_scripts/pins.toml; \
+    test -s /opt/ref/share/pdk_scripts/open_pdks/sky130/custom/scripts/generate_fill.py; \
+    test -s /opt/ref/share/pdk_scripts/open_pdks/sky130/custom/scripts/check_density.py
+
 # The magic-gl variant (openspec/changes/m10-3d-view design D13, Open Question 3 (a)): the same Magic
 # commit built again with OpenGL, against Mesa (llvmpipe through GLX), for the MISC-3D-* cases only;
 # they run `magic -d OGL -noconsole` under xvfb-run with the GLX extension (goldenlib/refrunners.py).
