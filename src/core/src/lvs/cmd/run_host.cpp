@@ -9,6 +9,9 @@
 #include "hefesto/lvs/cmd/run_host.hpp"
 
 #include <algorithm>
+#include <filesystem>
+#include <system_error>
+#include <vector>
 
 #include "hefesto/lvs/cmd/codes.hpp"
 #include "hefesto/lvs/cmd/lvs_command.hpp"
@@ -61,6 +64,33 @@ std::size_t note_layout_edit(Session& session, std::string_view cell) {
   for (const auto& [document, result] : session.last_results) {
     (void)result;
     if (read_cell(session, document, cell) && session.changed.insert(document).second) {
+      ++marked;
+    }
+  }
+  return marked;
+}
+
+namespace {
+
+platform::Path normalized(std::string_view path) {
+  std::error_code error;
+  platform::Path absolute = std::filesystem::absolute(platform::Path{path}, error);
+  return (error ? platform::Path{path} : absolute).lexically_normal();
+}
+
+bool read_input(const std::vector<Session::InputStamp>& stamps, const platform::Path& path) {
+  return std::any_of(stamps.begin(), stamps.end(),
+                     [&](const Session::InputStamp& stamp) { return normalized(stamp.path) == path; });
+}
+
+}  // namespace
+
+std::size_t note_input_edit(Session& session, std::string_view path) {
+  const platform::Path edited = normalized(path);
+  std::size_t marked = 0;
+  for (const auto& [document, stamps] : session.inputs) {
+    if (session.last_results.count(document) != 0 && read_input(stamps, edited) &&
+        session.changed.insert(document).second) {
       ++marked;
     }
   }
