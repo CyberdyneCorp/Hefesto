@@ -8,6 +8,7 @@
 //
 // Owner: LVSHIER.
 
+#include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
@@ -144,18 +145,45 @@ TEST_CASE("The merged multiplier of a series chain counts the chain once with ne
   CHECK(*chain == "1");
 }
 
-TEST_CASE("The merged multiplier sums every record with netgen-compat ON",
+TEST_CASE("The merged multiplier of a series chain counts the chain once with netgen-compat ON",
           "[cap:lvs-reports][req:JSON file]") {
-  // R6-28 (C): ON keeps the sum over every record until the series capture
-  // of round 8 shows netgen's value (deferred).
+  // R6-28 (C), ON half: NG-REP-08 (two series 1k against one 3k, `-json`)
+  // has netgen list only `value` for the pair and no `M`, while NG-REP-02
+  // shows it listing a parallel pair's `M` of 2 against 1, so a series
+  // chain counts once. It was 3 (every record summed).
   const auto m = reported_m(series_run(kSeriesOne, kSeriesTwo, true));
   REQUIRE(m.has_value());
-  CHECK(*m == "3");
+  CHECK(*m == "2");
+  const auto chain = reported_m(series_run(".subckt top a b\nR1 a m 1k\nR2 m b 1k\n.ends\n",
+                                           ".subckt top a b\nR1 a b 1k M=2\n.ends\n", true));
+  REQUIRE(chain.has_value());
+  CHECK(*chain == "1");
+}
+
+TEST_CASE("A series pair against one device of another value reports no M in either mode",
+          "[cap:lvs-reports][req:JSON file]") {
+  // NG-REP-08's shape: netgen's comp.json holds `value` for the pair and no
+  // `M` entry (R6-28).
+  for (const bool compat : {true, false}) {
+    CAPTURE(compat);
+    const auto result = series_run(".subckt top a b\nR1 a m 1k\nR2 m b 1k\n.ends\n",
+                                   ".subckt top a b\nR1 a b 3k\n.ends\n", compat);
+    CHECK_FALSE(reported_m(result).has_value());
+    bool value_listed = false;
+    for (const auto& report : result.reports) {
+      for (const auto& pair : report.properties) {
+        for (const auto& value : pair.values1) {
+          value_listed = value_listed || value.key == "value";
+        }
+      }
+    }
+    CHECK(value_listed);
+  }
 }
 
 TEST_CASE("The merged multiplier is reported for a class that declares no M",
           "[cap:lvs-reports][req:JSON file]") {
-  // Proposed row R8-11 (both modes): `M` is implicit on every class, so
+  // R8-11 (both modes): `M` is implicit on every class, so
   // the structured result reports the merged count of a resistor, as the
   // text report prints it; it was `(no matching parameter)` because the
   // resistor class declares no `M`. ON: two parallel resistors against one
@@ -355,6 +383,41 @@ TEST_CASE("R8-4: an unpaired circuit-2 pin of a placeholder pair is listed once 
   const auto rows = placeholder_rows(false);
   CHECK(rows_with(rows, "(no matching pin)", "C") == 1);
   CHECK(rows_with(rows, "B", "(no matching pin)") == 1);
+  CHECK(rows.size() == 4);
+}
+
+// ------------------------------------------------------------ R8-13
+
+/// NG-SET-09's shape: defined cells `blk` (p q) and `blk2` (x y) without
+/// devices, neither a placeholder, matched by name without `-force` and
+/// without a partition.
+std::vector<lvs::PinRow> empty_cell_rows(bool compat) {
+  lvs::NetlistDb db1;
+  lvs::NetlistDb db2;
+  const auto c1 = port_cell(db1, "blk", {"p", "q"}, 0);
+  const auto c2 = port_cell(db2, "blk2", {"x", "y"}, 1);
+  lvs::PinMatchInput input;
+  input.netgen_compat = compat;
+  return lvs::match_pins(db1, c1, db2, c2, input, {}).rows;
+}
+
+TEST_CASE("R8-13: unpaired circuit-2 pins of empty cells matched without a partition are listed twice with "
+          "netgen-compat ON",
+          "[cap:lvs-hierarchy][req:Pin matching]") {
+  const auto rows = empty_cell_rows(true);
+  CHECK(rows_with(rows, "(no matching pin)", "x") == 2);
+  CHECK(rows_with(rows, "(no matching pin)", "y") == 2);
+  CHECK(rows_with(rows, "p", "(no matching pin)") == 1);
+  CHECK(rows_with(rows, "q", "(no matching pin)") == 1);
+  CHECK(rows.size() == 6);
+}
+
+TEST_CASE("R8-13: unpaired circuit-2 pins of empty cells matched without a partition are listed once with "
+          "netgen-compat OFF",
+          "[cap:lvs-hierarchy][req:Pin matching]") {
+  const auto rows = empty_cell_rows(false);
+  CHECK(rows_with(rows, "(no matching pin)", "x") == 1);
+  CHECK(rows_with(rows, "(no matching pin)", "y") == 1);
   CHECK(rows.size() == 4);
 }
 

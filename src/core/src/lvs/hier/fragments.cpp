@@ -217,16 +217,16 @@ bool joins_in_series(const PropertyRecord& record) {
 /// `M`, each record without one counting its default (NG-REP-02: two merged
 /// devices give `2`), 1 when the class declares no `M`; nullopt when a
 /// record's `M` is not a number. R6-28
-/// (approved 2026-12-01, option (C)): with `netgen-compat` OFF a series
-/// chain counts once, so a record that joins its predecessor in series adds
-/// nothing; with ON every record is summed until the round-8 series capture
-/// shows netgen's value.
+/// (approved 2026-12-01, option (C)): a series chain counts once, so a
+/// record that joins its predecessor in series adds nothing. Both modes:
+/// NG-REP-08 (two series 1k against one 3k) reports no `M` error, where
+/// NG-REP-02 shows netgen reporting a parallel pair's `M` of 2 against 1.
 std::optional<double> merged_multiplier(const Cell& klass, const Instance& instance, const std::string& key,
-                                        const PropertyDef* def, bool netgen_compat) {
+                                        const PropertyDef* def) {
   const double fallback = def != nullptr ? parse_si_value(def->default_value).value_or(1.0) : 1.0;
   double total = 0.0;
   for (const auto& record : instance.properties) {
-    if (!netgen_compat && joins_in_series(record)) {
+    if (joins_in_series(record)) {
       continue;
     }
     const Property* m = find_property(record, key);
@@ -247,7 +247,7 @@ std::optional<double> merged_multiplier(const Cell& klass, const Instance& insta
 /// or for a numeric property its number, else `(unresolved expression)`
 /// (Q-LVS-19); `M` is the device's merged count, its default when unset
 /// (NG-REP-02).
-PropertyValue value_of(const NetlistDb& db, const Instance* instance, const std::string& key, bool netgen_compat) {
+PropertyValue value_of(const NetlistDb& db, const Instance* instance, const std::string& key) {
   if (instance == nullptr || instance->properties.empty()) {
     return PropertyValue{"(no matching parameter)", "(no value)"};
   }
@@ -257,7 +257,7 @@ PropertyValue value_of(const NetlistDb& db, const Instance* instance, const std:
   // does not declare it still reports the merged count, as the text report
   // does (R8-11; it was `(no matching parameter)`).
   if (key == "M") {
-    if (const auto total = merged_multiplier(klass, *instance, key, def, netgen_compat)) {
+    if (const auto total = merged_multiplier(klass, *instance, key, def)) {
       return PropertyValue{key, structured_number(*total)};
     }
   }
@@ -275,8 +275,7 @@ PropertyValue value_of(const NetlistDb& db, const Instance* instance, const std:
 
 }  // namespace
 
-std::vector<PropertyPair> property_pairs(const PairCells& cells, const std::vector<PropertyError>& errors,
-                                         bool netgen_compat) {
+std::vector<PropertyPair> property_pairs(const PairCells& cells, const std::vector<PropertyError>& errors) {
   std::vector<PropertyPair> pairs;
   for (const auto& error : errors) {
     auto it = std::find_if(pairs.begin(), pairs.end(), [&](const PropertyPair& p) {
@@ -291,8 +290,8 @@ std::vector<PropertyPair> property_pairs(const PairCells& cells, const std::vect
     }
     const Instance* one = find_instance(cells.first(), error.device1);
     const Instance* two = find_instance(cells.second(), error.device2);
-    it->values1.push_back(value_of(*cells.db1, one, error.property, netgen_compat));
-    it->values2.push_back(value_of(*cells.db2, two, error.property, netgen_compat));
+    it->values1.push_back(value_of(*cells.db1, one, error.property));
+    it->values2.push_back(value_of(*cells.db2, two, error.property));
   }
   return pairs;
 }

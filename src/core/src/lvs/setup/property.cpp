@@ -136,7 +136,7 @@ diag::Outcome<PropertyDef> parse_spec(std::string_view text, bool netgen_compat)
   if (spec.size() == 2) {
     if (const auto word = match_keyword(spec[1], kTypes)) {
       PropertyDef def = typed(spec[0], *word);
-      // Proposed row R8-7 (no row covers it; standing rule): with
+      // R8-7 (approved 2026-12-02): with
       // netgen-compat ON `{key double}` has tolerance 0, as NG-HIER-13 prints
       // `cutoff=0%` for `property {* cdev} add {v double}`; OFF the spec's
       // 0.01.

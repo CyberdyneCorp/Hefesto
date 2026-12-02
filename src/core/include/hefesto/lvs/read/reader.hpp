@@ -54,7 +54,10 @@ struct ReadLimits {
   // blocks, generate constructs and macro expansions.
   std::size_t bus_width = std::size_t{1} << 20;                 // 1048576 bits
   std::uint64_t elaborated_bits = std::uint64_t{1} << 24;      // 16777216 per read
-  std::uint64_t generate_iterations = std::uint64_t{1} << 24;  // 16777216 per read
+  // R8-14 (standing rule, both modes): 65536 generate-loop iterations per
+  // read (was 16777216). An iteration elaborates its body (about 70 us per
+  // instance in a Debug build), so a 354-byte loop ran for minutes.
+  std::uint64_t generate_iterations = std::uint64_t{1} << 16;  // 65536 per read
   std::size_t nesting = 64;
   // M9 R6 integration (standing rule, both modes, LVS-READ-028): the
   // tokens the generate-loop iterations of one read visit (condition, step

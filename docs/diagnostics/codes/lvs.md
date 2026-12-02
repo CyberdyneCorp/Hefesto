@@ -75,8 +75,8 @@ Verilog, `.sim` and `.ext` readers (tasks.md 6.3) still fail with
   the module does not have) and stops with `-028` on a Verilog limit (both
   `netgen-compat` modes, standing rule of 2026-11-25): bus width 1048576
   bits per range, replication or literal; 16777216 elaborated bits (nets
-  and connection bits) per read; 16777216 generate-loop iterations per
-  read; nesting 64 (expressions, blocks, generate constructs, macro
+  and connection bits) per read; 65536 generate-loop iterations per
+  read (R8-14; 16777216 before round 8); nesting 64 (expressions, blocks, generate constructs, macro
   expansions); macro expansions count with included files against the
   `-025` byte cap. A Verilog placeholder replaced by a later SPICE
   definition is reported with `-026` (info). The `.sim` and `.ext` readers
@@ -294,7 +294,7 @@ fails when the two disagree.
 | `LVS-READ-025` | error | One read performs more than 65536 `.INCLUDE` reads, or its includes hold more than 64 times the logical-line limit in bytes (an include tree that multiplies, below the depth limit); the read stops. |
 | `LVS-READ-026` | info | A Verilog placeholder is replaced by a SPICE definition (`Verilog placeholder <c> replaced by SPICE definition`); its instances follow the SPICE port order by pin name. |
 | `LVS-READ-027` | warning | A Verilog statement is skipped: a syntax error, an unsupported construct, an undefined macro or a port the module does not have. |
-| `LVS-READ-028` | error | A Verilog limit is exceeded (bus width 1048576 bits, 16777216 elaborated bits or generate-loop iterations per read, 1048576 generate-loop tokens per read beyond 64 per elaborated bit or instance, nesting depth 64, macro expansion bytes); the read stops. |
+| `LVS-READ-028` | error | A Verilog limit is exceeded (bus width 1048576 bits, 16777216 elaborated bits or 65536 generate-loop iterations per read, 1048576 generate-loop tokens per read beyond 64 per elaborated bit or instance, nesting depth 64, macro expansion bytes); the read stops. |
 | `LVS-READ-029` | warning | A `.sim` or `.ext` record is malformed or names an unknown use; the record is skipped. |
 | `LVS-REDUCE-001` | warning | A permutable pair of a class names a pin the class does not have (`Class <c> does not have pin <p>.`); no permutation of that class is applied. |
 | `LVS-REPORT-001` | error | A `format` column width is not between 1 and 4096 (Q-LVS-16). |

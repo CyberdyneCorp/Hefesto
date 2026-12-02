@@ -318,7 +318,7 @@ void verify_mismatch(VerifyOption option, VerifyOutput& out) {
     return;
   }
   out.lines.push_back(LogLine{"Netlists do not match.", false});
-  // Proposed row R6-18 (both modes).
+  // R6-18 (both modes).
   out.lines.push_back(LogLine{"Port matching may fail to disambiguate symmetries.", false});
 }
 

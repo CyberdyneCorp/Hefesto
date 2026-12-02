@@ -186,8 +186,9 @@ release notices.
   merged series/parallel networks are compared by their electrical value.
   The binary-input check reads only the first token of an unknown card.
   Pin matching by name is linear in the port count. With netgen-compat ON
-  an unpaired circuit-2 pin of a placeholder pair is listed twice in the
-  pin table, as netgen lists it (R8-4).
+  an unpaired circuit-2 pin is listed twice in the pin table, as netgen
+  lists it, when each cell of the pair is a placeholder or holds no device
+  (R8-4, proposed R8-13).
 - **M9 decisions (G0).** The M9 decision table (LVS, simulation, advanced
   simulation) is approved and its spec changes are in `openspec/specs/`.
   The simulation engine is pinned to ngspice-47 (`a80f6e3e`) and every

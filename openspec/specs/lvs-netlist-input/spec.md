@@ -545,7 +545,8 @@ The readers SHALL enforce these limits in both `netgen-compat` modes:
 - include depth 64, counting the top file (`LVS-READ-019`);
 - one logical line, after continuation lines are joined, 16 MiB;
 - one name 4 KiB;
-- 50 million devices in the netlist database, counted over every file read into it (`LVS-NET-001`).
+- 50 million devices in the netlist database, counted over every file read into it (`LVS-NET-001`);
+- 65,536 structural Verilog generate-loop iterations per read (`LVS-READ-028`; R8-14, standing rule of 2026-11-25; it was 16,777,216, which let a 354-byte loop that elaborates two instances per iteration run for minutes).
 
 Two guards follow from these limits and are not separate settings: one read SHALL stop with `LVS-READ-025` when it would perform more than 65,536 `.INCLUDE` reads, or when the files it includes hold more than 64 times the logical-line limit in bytes (1 GiB with the default limit), counting a file again each time it is included (Q-LVS-36, addition of 2026-11-26).
 
@@ -579,6 +580,11 @@ Compatibility: native
 - **GIVEN** the device limit is lowered to 1,000, and `a.spice` and `b.spice` hold 600 devices each
 - **WHEN** `a.spice` and then `b.spice` are read into the same netlist database
 - **THEN** the read of `a.spice` SHALL succeed, and the read of `b.spice` SHALL stop with `LVS-NET-001`
+
+#### Scenario: Generate-loop iterations per read
+- **GIVEN** the default limits (R8-14)
+- **WHEN** a module holding `for (genvar i = 0; i < 65537; i = i + 1) cell u (.a(x));` is read
+- **THEN** the read SHALL stop with `LVS-READ-028` naming the limit of 65536 generate-loop iterations per read, in both `netgen-compat` modes
 
 #### Scenario: Generate-loop tokens are charged only beyond what an iteration elaborates
 - **GIVEN** the default limits (M9 R6, R6-9: among the structural Verilog limits that stop a read with `LVS-READ-028`, 1,048,576 generate-loop tokens per read, where an iteration is charged the tokens of its condition, step and body less 64 for each bit or instance it elaborates)

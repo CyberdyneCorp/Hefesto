@@ -59,7 +59,7 @@ std::optional<std::size_t> flatten_bounded(RunState& state, bool first, CellId p
                                                           std::to_string(limit) + " devices in a cell.");
     return std::nullopt;
   }
-  // Proposed row R6-22: ON evaluates copied expressions with the
+  // R6-22: ON evaluates copied expressions with the
   // subcircuit's own defaults (NG-HIER-13), OFF with the instance's.
   return flatten_instances(db, parent, klass, !state.options.netgen_compat);
 }

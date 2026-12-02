@@ -45,16 +45,13 @@ lvs::ReadOptions options_for(std::uint8_t mode, hefesto::diag::DiagnosticSink& s
     options.limits.include_depth = 8;
     options.limits.logical_line = 1U << 16U;
   } else {
-    // The default limits, except the elaborated bits and the generate-loop
-    // iterations per read: a crafted generate loop that stops only at the
-    // default 16777216 bits needs more than libFuzzer's 10 s per input under
-    // ASan (CI run 46805523564; 69 s in a Debug build), and with 1048576
-    // bits the same seed still took 9.8 s in a Debug build (CI run
-    // 46815599428 timed out). The read stays bounded; the time budget is
-    // the harness's, so this mode fuzzes the reader with 1048576 bits and
-    // 16384 iterations (65536 still took 4.7 s in a Debug build).
+    // The default limits, except the elaborated bits per read: a crafted
+    // generate loop that stops only at the default 16777216 bits needs more
+    // than libFuzzer's 10 s per input under ASan (CI run 46805523564; 69 s
+    // in a Debug build). The generate-loop iterations stay at the reader's
+    // default (65536 since R8-14), which bounds that seed
+    // (timeout_elaborated_bits.v) in this mode.
     options.limits.elaborated_bits = std::uint64_t{1} << 20U;
-    options.limits.generate_iterations = std::uint64_t{1} << 14U;
   }
   return options;
 }

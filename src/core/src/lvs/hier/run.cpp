@@ -242,7 +242,7 @@ void PairRun::compare(Comparison& comparison) {
     state_.result.property_errors.insert(state_.result.property_errors.end(), pair_.property_errors.begin(),
                                          pair_.property_errors.end());
   }
-  report_.properties = property_pairs(cells_, pair_.property_errors, state_.options.netgen_compat);
+  report_.properties = property_pairs(cells_, pair_.property_errors);
 }
 
 void PairRun::decide_flattening() {

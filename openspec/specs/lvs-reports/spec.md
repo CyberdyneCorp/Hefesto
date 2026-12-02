@@ -357,7 +357,7 @@ The file SHALL be written line by line in this format. Indentation is exact. Eve
 - A `(no matching net)` entry SHALL carry the single fanout entry `[ "", "", 0 ]`, and a `(no matching instance)` entry the single pin entry `[ "", 0 ]` (NG-REP-04).
 - A group of permutable pins SHALL appear in `badnets` as one pin string that joins the names with `|` (`"end_a|end_b"`), and in `badelements` as one entry with the group's first pin name and first count as `comp.out` lists them (`[ "end_a", 2 ]` where `comp.out` has `(end_a,end_b) = (2,1)`) (NG-REP-04).
 - `devices` SHALL hold the counts after reduction (`["nmos", 1]` for the summary entry `nmos (2->1)`, NG-REP-02).
-- The `M` written in `properties` for a merged device depends on the mode (R6-28). With `netgen-compat` OFF it SHALL be the sum of `M` over the records of parallel groups, a series chain counting once (two resistors merged in series give `["M", "1"]`; two merged in parallel give `["M", "2"]`, NG-REP-02). With `netgen-compat` ON it SHALL be netgen's value; the series capture NG-REP-06 (two series-merged 1k resistors against one 2k resistor) matched without a property error and so wrote no `properties` key, which leaves netgen's value of a series chain unshown; until a series case with a property error is captured, ON SHALL sum `M` over every record (two resistors merged in series give `["M", "2"]`).
+- The `M` written in `properties` for a merged device SHALL be, in both `netgen-compat` modes, the sum of `M` over the records of parallel groups, a series chain counting once (two resistors merged in series give `["M", "1"]`; two merged in parallel give `["M", "2"]`, NG-REP-02) (R6-28). With `netgen-compat` ON this copies netgen: NG-REP-08 (two series-merged 1k resistors against one 3k resistor) lists only `value` for the pair and no `M`, where NG-REP-02 lists a parallel pair's `M` of 2 against 1.
 - In `properties`, instances SHALL be named as in the property error report (`nmos:1`), and each value SHALL be a string: an integer in decimal (`"2"`), a double in `%g` form with no leading zeros in its exponent (`"1e-6"` and `"1.05e-6"`, where `comp.out` prints `1e-06` and `1.05e-06`) (NG-REP-02, NG-REP-03).
 - Names SHALL be written as stored: `a%%d` is `"a%%d"` in the file (NG-REP-04; Hefesto writes `comp.out` literally too, Q-LVS-12).
 - The order of `devices`, `pins` and fragment entries follows netgen's internal order (NG-REP-03 lists the pins of a cell with ports `d g s b` as `g s d b`); they SHALL be compared as sets (Q-LVS-2).
@@ -386,10 +386,15 @@ Compatibility: exact
 - **WHEN** `comp.json` is written
 - **THEN** the first file SHALL hold `["nmos", 1]` in both `devices` lists and the property entries `"nmos:1"` with `["M", "2"]` and `"nmos:1"` with `["M", "1"]`; the second SHALL hold `["W", "1e-6"]` and `["W", "1.05e-6"]`
 
-#### Scenario: Multiplier of a series merge with netgen-compat OFF
-- **GIVEN** `netgen-compat` OFF, circuit 1 `top` with `R1 a m 1k` and `R2 m b 1k` merged in series into one resistor, and circuit 2 `top` with `R1 a b 3k`, so the pair has a property error
+#### Scenario: Multiplier of a series merge
+- **GIVEN** either `netgen-compat` mode, circuit 1 `top` with `R1 a m 1k` and `R2 m b 1k` merged in series into one resistor, and circuit 2 `top` with `R1 a b 1k M=2`, so the pair has an `M` property error
 - **WHEN** `comp.json` is written
 - **THEN** circuit 1's property entry SHALL hold `["M", "1"]`, the series chain counting once (R6-28)
+
+#### Scenario: Series merge against a device of another value
+- **GIVEN** either `netgen-compat` mode, circuit 1 `top` with `R1 a m 1k` and `R2 m b 1k` merged in series, and circuit 2 `top` with `R1 a b 3k` (NG-REP-08)
+- **WHEN** `comp.json` is written
+- **THEN** the pair's property entries SHALL hold `value` and no `M` entry (R6-28)
 
 ### Requirement: Result classification
 Hefesto SHALL expose each compared pair, and the overall run, as a structured result through the command API (capability `hefesto-architecture`). The status SHALL be exactly one of the values below; `uresult` is the netgen `verify unique` code:

@@ -122,8 +122,8 @@ const Token& VerilogReader::peek(std::size_t ahead) const noexcept {
   return tokens_[std::min(pos_ + ahead, tokens_.size() - 1)];
 }
 
-Token VerilogReader::take() {
-  Token token = peek();
+const Token& VerilogReader::take() noexcept {
+  const Token& token = peek();
   pos_ += pos_ + 1 < tokens_.size() ? 1U : 0U;
   return token;
 }
@@ -155,7 +155,8 @@ bool VerilogReader::expect(std::string_view symbol, const Token& where) {
 
 void VerilogReader::skip_statement() {
   std::size_t depth = 0;
-  for (Token t = peek(); t.kind != Token::Kind::end; t = peek()) {
+  for (const Token* tp = &peek(); tp->kind != Token::Kind::end; tp = &peek()) {
+    const Token& t = *tp;
     if (depth == 0 && (t.is_word("endmodule") || t.is_word("end"))) {
       return;  // never skip past the end of the enclosing module or block
     }
@@ -169,7 +170,8 @@ void VerilogReader::skip_statement() {
 }
 
 void VerilogReader::skip_until(std::string_view end_word) {
-  for (Token t = peek(); t.kind != Token::Kind::end && !t.is_word("endmodule"); t = peek()) {
+  for (const Token* tp = &peek(); tp->kind != Token::Kind::end && !tp->is_word("endmodule"); tp = &peek()) {
+    const Token& t = *tp;
     (void)take();
     if (t.is_word(end_word)) {
       return;

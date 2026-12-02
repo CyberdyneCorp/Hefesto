@@ -221,6 +221,25 @@ TEST_CASE("R8-1: a failed setup read takes no file number in both modes",
   }
 }
 
+TEST_CASE("R8-1: a setup read that fails after content detection takes no file number in both modes",
+          "[cap:lvs-netlist-input][req:Format selection]") {
+  // R8-1's second failure kind: `blob` has no known suffix and its first
+  // character selects no format (`don't know type of file`). With
+  // netgen-compat ON a read detected by content skips a number (R6-14);
+  // a failed one must not, so the next good read still takes 2.
+  for (const bool compat : {true, false}) {
+    Reads reads;
+    reads.add("blob", "hello\n");
+    reads.add("x.spice", "* x\n.subckt xs a b\n.ends\n");
+    const auto state =
+        reads.ok("readnet " + path("blob") + "\nputs \"x [readnet " + path("x.spice") + "]\"\n", compat);
+    CHECK(state.errors == 1);
+    CHECK(logged_error(state, "Error setup.tcl:1 (ignoring), ReadNetlist: don't know type of file '" + path("blob") +
+                                  "'"));
+    CHECK(logged(state, "x 2"));
+  }
+}
+
 // ---------------------------------------------------------------- R4-3
 
 namespace {
