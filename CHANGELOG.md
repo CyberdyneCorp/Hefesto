@@ -319,6 +319,10 @@ release notices.
   section count. Each stored job gets `job.json`. `hefesto-cli` waits for
   queued simulation jobs at the end of a script and exits non-zero when
   one failed.
+- **`schematic simulate` shares the `sim` job store** (it also writes
+  `job.json`) and comments out a testbench's missing include files like
+  `sim run`; probing a schematic net finds its vector instead of answering
+  "not implemented".
 
 ## Unreleased (M8: schematic capture, in progress)
 
