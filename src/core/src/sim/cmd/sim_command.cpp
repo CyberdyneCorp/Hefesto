@@ -272,6 +272,7 @@ Result run_sim(cmd::CommandContext& ctx, const cmd::Invocation& invocation) {
   // Engine events wait for a poll: every `sim` call applies them first.
   if (editor.value()->sim.engine != EngineStatus::unknown) {
     editor.value()->sim.jobs.poll();
+    store_finished_jobs(ctx, editor.value()->sim);  // M9 R7 fix pass: jobs that ended since
   }
   for (const Route& route : kRoutes) {
     if (route.option == option.value()) {
@@ -311,6 +312,7 @@ bool wait_for_jobs(Session& session, std::optional<std::chrono::milliseconds> ti
   while (pending() && std::chrono::steady_clock::now() < deadline) {
     session.jobs.poll_for(std::chrono::milliseconds(5));
   }
+  store_finished_jobs(session);
   return std::any_of(ids.begin(), ids.end(),
                      [&](const JobId& id) { return session.jobs.state(id) == JobState::failed; });
 }

@@ -8,7 +8,9 @@
 #include "hefesto/schem/sim/graph.hpp"
 
 #include <charconv>
+#include <cmath>
 #include <cstdlib>
+#include <limits>
 #include <utility>
 
 #include "hefesto/platform/file_system.hpp"
@@ -37,7 +39,11 @@ std::optional<double> number(std::string_view props, std::string_view key) {
 
 int integer(std::string_view props, std::string_view key, int fallback) {
   const auto value = number(props, key);
-  return value ? static_cast<int>(*value) : fallback;
+  // A crafted value (inf, nan, 1e300) must not reach an out-of-range cast.
+  const bool in_range = value && std::isfinite(*value) &&
+                        *value >= static_cast<double>(std::numeric_limits<int>::min()) &&
+                        *value <= static_cast<double>(std::numeric_limits<int>::max());
+  return in_range ? static_cast<int>(*value) : fallback;
 }
 
 bool flag(std::string_view props, std::string_view key) {

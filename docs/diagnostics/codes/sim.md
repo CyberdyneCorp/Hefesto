@@ -187,7 +187,10 @@ bundled descriptors.
 - `SIM-DECK-023` `Unresolved variable $<VAR> in <file>`: an `.include` or
   `.lib` file starts with a variable other than `$PDK_ROOT` (the PDK store)
   or `$PDKPATH` (the PDK's folder in it); the process environment is never
-  read ("Model library resolution", Q-SIM-13).
+  read ("Model library resolution", Q-SIM-13). `$PDK_ROOT` or `$PDKPATH`
+  without a PDK store gives `Unresolved variable $<VAR> in <file>: no PDK
+  store` (M9 R7 fix pass; the path is never taken from the filesystem
+  root).
 - `SIM-DECK-024` (warning) `Cannot find included file <f> (from <file>);
   the line is commented out`: a schematic source's deck names a file found
   neither next to its including file, nor in the descriptor's model folder,

@@ -133,18 +133,26 @@ diag::Outcome<sim::JobId> simulate(cmd::CommandContext& ctx, const Document& tes
   // The warnings of preparation (the deck's own, Deck::diagnostics, are the
   // caller's: `schematic deck` emitted them when it built the deck).
   for (const diag::Diagnostic& d : prepared.value().diagnostics) ctx.emit(d);
-  const sim::PreparedDeck kept = prepared.value();
+  sim::PreparedDeck kept = prepared.value();
   sim::Session& session = editor->sim;
   sim::JobManager& jobs = session_jobs(ctx, session);
   auto id = jobs.submit(std::move(prepared).value(), sim::JobOptions{tb.name, tb.corner, std::nullopt, 1});
   if (!id.ok()) return id.error();
+  // M9 R7 fix pass: a job is stored when it ends, with or without -wait.
+  sim::keep_for_store(ctx, session, id.value(), std::move(kept));
   if (std::find(session.stored_jobs.begin(), session.stored_jobs.end(), id.value()) == session.stored_jobs.end()) {
     session.stored_jobs.push_back(id.value());
   }
   (void)jobs.poll();
-  if (!request.wait) return id;
+  if (!request.wait) {
+    sim::store_finished_jobs(ctx, session);
+    return id;
+  }
   wait_for(jobs, id.value());
-  editor->schem.last_simulation_result = sim::store_job(ctx, session, id.value(), kept);
+  if (auto node = session.unstored.extract(id.value())) {
+    editor->schem.last_simulation_result = sim::store_job(ctx, session, id.value(), node.mapped());
+  }
+  sim::store_finished_jobs(ctx, session);
   const sim::JobRecord* record = jobs.record(id.value());
   if (record != nullptr && record->job.state != sim::JobState::completed) return job_failure(*record);
   return id;

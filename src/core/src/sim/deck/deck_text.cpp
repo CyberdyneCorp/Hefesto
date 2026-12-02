@@ -207,6 +207,10 @@ class Inliner {
     } else {
       return diag::make("SIM-DECK-023", "Unresolved variable " + std::string{variable} + " in " + std::string{name});
     }
+    if (base.empty()) {  // M9 R7 fix pass: never resolved from the filesystem root
+      return diag::make("SIM-DECK-023", "Unresolved variable " + std::string{variable} + " in " + std::string{name} +
+                                            ": no PDK store");
+    }
     const std::filesystem::path path =
         std::filesystem::path{base + file.substr(variable.size())}.lexically_normal();
     return Reference{path, context_.files->exists(path)};

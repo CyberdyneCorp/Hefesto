@@ -71,6 +71,24 @@ TEST_CASE("job.json carries the net-name map and the PDK descriptor",
   CHECK(text.find("\"started\": \"" + sim::iso8601_local(*job.started) + "\"") != std::string::npos);
 }
 
+// M9 R7 fix pass: the deck title, vector names and net names come from user
+// files; nlohmann's dump threw on invalid UTF-8, after store_job had written
+// the other files, so job.json was missing.
+TEST_CASE("job.json replaces invalid UTF-8 in names instead of failing",
+          "[cap:simulation-analyses-and-results][req:Result storage]") {
+  const std::string latin1 = "caf\xE9";  // "café" in Latin-1
+  const sim::NetNameMap map{{sim::NetNameEntry{latin1, latin1, "xdut." + latin1, {{}, {0, 0}}, {}}}};
+  sim::JobMetadata job;
+  job.id = "j";
+  job.title = latin1;
+  job.net_map = &map;
+  job.plots = {sim::Plot{"op1", {sim::Vector{"v(" + latin1 + ")", "voltage", false, {}, {}}}}};
+  std::string text;
+  REQUIRE_NOTHROW(text = sim::render_job_json(job));
+  CHECK(text.find("caf\xEF\xBF\xBD") != std::string::npos);  // U+FFFD
+  CHECK(text.find(latin1 + "\"") == std::string::npos);
+}
+
 TEST_CASE("Progress shown at most 10 times per second",
           "[cap:simulation-analyses-and-results][req:Progress reporting]") {
   using Clock = sim::ProgressThrottle::Clock;

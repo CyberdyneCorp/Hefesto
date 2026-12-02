@@ -988,3 +988,25 @@ The user asked to follow every recommendation of round 7 ("let's follow all reco
   - Resolution: `xschem-compat` ON copies xschem as captured in SCHEM-SIM-01, -08 and -09 (`raw_read` returns `1`/`0` and unloads on failure without an error; `xschem simulate <callback>` returns empty and loads nothing before the callback; `xschem raw` follows (a) to (f) of R7-GOLDEN-3); OFF keeps the behaviour as implemented (R5-4, R5-7 (a)). One regression test per mode. Implementation is the next SCHEMSIM round's (planner's deferred list: "Re-alignment of R5-4 (c) / R5-7 (a) with xschem-compat ON"); until then both modes behave as OFF, which is the R5-4 (c) interim rule.
 - No new crafted-input limits.
 - Still with the user personally, never marked approved: the clean-room roster attestation, the outside reviewer of the `hefesto-licensing` mapping table, the Desktop Beta sign-off (task 20.5), the `UndoLog::changes_cell_since` addition.
+
+### Round 7 fix pass (2026-12-02)
+
+Recorded by the round-7 fix pass (branch `m9-round7`, PR #163; neither LVS team, no netgen or xschem source read).
+
+#### R7-SIMLAYOUT-6: which dotted nodes are rnodes
+- Status: proposed (user decision needed). Same in both `magic-compat` modes (Magic has no net map).
+- Magic keeps the original node name for one node of a split network (`resis/ResRex.c`), so a labelled net `bus.1` ends a `.res.ext` resistor itself, and R7-SIMLAYOUT-2 filed it as an rnode of `bus`. Implemented: a node `<net>.<suffix>` is an rnode only when `<suffix>` is `t`, `n` or `r` followed by digits (the names `extresist` generates). Alternative: build the rnode set from the `.res.ext` `rnode` lines. Recommendation: keep the suffix rule (it amends R7-SIMLAYOUT-2).
+
+#### R7-SIMLAYOUT-7: segment search limit (crafted-input limit)
+- Status: approved 2026-12-02 under the standing rule of 2026-11-25 (both modes, the recommended value).
+- Resolution: `segment_sizes` stops after 10 000 000 search steps (an index cell or a tile listed in it) per net; the segments left have no width, so the overlay shows their current only.
+
+#### R7-SIMLAYOUT-8: a segment's conductor lies near the segment
+- Status: proposed (user decision needed). Same in both modes.
+- R7-SIMLAYOUT-1 took the tile overlapping the span most, however far across it lay (one scan of every tile per segment, N^2 on a long power net). Implemented: the conductor is searched, through a grid index, among the tiles whose closed extent meets the segment's closed bounding box widened across it by a margin of 0, 1, 2, 4, ... units up to the segment's length, stopping at the first margin whose best tile overlaps the whole span (rnodes often sit on a device terminal a few units beside the wire, as in NL-RES-01); a segment no such tile overlaps has no width. Alternative: keep candidates at any distance with an exact but more complex index. Recommendation: approve (a tile farther away than the segment is long carries none of its current).
+
+#### R7-GOLDEN-1 to R7-GOLDEN-3: implementation status
+- Approved 2026-12-02 but not implemented this round: `raw_formats(true)`, `raw_read` and `xschem simulate <callback>` still give the OFF behaviour in both modes. Open item for the next SCHEMSIM round (one regression test per mode).
+
+#### Still with the user personally (never marked approved)
+- The clean-room roster attestation, the outside reviewer of the `hefesto-licensing` mapping table, the Desktop Beta sign-off (task 20.5), the `UndoLog::changes_cell_since` addition.

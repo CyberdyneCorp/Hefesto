@@ -382,6 +382,18 @@ TEST_CASE("graph nodes, labels, colours, datasets and rawfile", GRAPHS) {
   CHECK(schem::graph_model("flags=graph node=v(out) dataset=5", &loaded).traces[0].y.empty());
 }
 
+// M9 R7 fix pass: `dataset=1e300`, `inf` or `nan` in a crafted .sch was an
+// out-of-range float-to-int conversion (undefined behaviour, UBSan's
+// float-cast-overflow); such a value now takes the default, -1 (all).
+TEST_CASE("A graph's dataset outside the int range takes the default", GRAPHS) {
+  for (const char* value : {"1e300", "-1e300", "inf", "-inf", "nan", "3e9"}) {
+    CAPTURE(value);
+    CHECK(schem::graph_model(std::string{"flags=graph node=v(out) dataset="} + value, nullptr).dataset == -1);
+  }
+  CHECK(schem::graph_model("flags=graph node=v(out) dataset=2", nullptr).dataset == 2);
+  CHECK(schem::graph_model("flags=graph node=v(out) dataset=-2147483648", nullptr).dataset == -2147483647 - 1);
+}
+
 // ---- Results interchange with xschem ----------------------------------------
 
 // Scenario "Import xschem raw file": a raw file written by ngspice for

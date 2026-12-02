@@ -318,15 +318,17 @@ def hef_raw(tb: str, deck: str, exports: list[str] | None = None, extra: list[st
 
 
 # Reasons a case does not replay yet (deviations.toml, deferred = "M9").
-WHOLE = ("no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and "
-         "a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside "
-         "hefesto-cli in the build tree (task 14.1 round-4 open item (2))")
+WRITERS = ("hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' "
+           "(task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 "
+           "round-4 open item (2))")
+WHOLE = "no Hefesto-side writer of the compared files yet: " + WRITERS
 LAYOUT = ("the layout DUT path needs the 13.4/14.2 layout netlister fixes of round 7 (extresist w=, rnode names) and "
           "the replay driver of the compared files (task 14.1); " + WHOLE)
 PDKSET = ("needs the PDK ngspice data sets on a ci.yml replay leg (only golden-capture.yml fetches them) and the "
           "replay driver; " + WHOLE)
 SPECFIXED = ("the Hefesto-only part of the case (states, timelines, texts) has no reference-tool counterpart and is "
-             "checked by the unit tests of its requirement; the reference vectors replay once " + WHOLE)
+             "checked by the unit tests of its requirement; the reference vectors replay once there is a Hefesto-side "
+             "writer of the compared files: " + WRITERS)
 
 
 # --- SIM-ENG: simulation-engine-embedding --------------------------------------------------------------

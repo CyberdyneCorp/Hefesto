@@ -137,7 +137,7 @@ For each resistor network node created by an `rnode` record in mode `rc`, the ma
 
 As implemented (M9 R5):
 - The netlister's map (Q-LVS-33 (a)) has one entry per net of each subcircuit section. The simulation map is built instance by instance from the DUT down: each net of a section gets one entry per instance of that section, its `point` use path prefixed with the use path of the instance (the use id is the call's name without its `X`, `|` read as `,`). A port of an instantiated subcircuit is the parent's node and gets no entry of its own; a `.global` name gets one entry, with `simName` the lowercased global name.
-- An rnode is a node `<net>.<suffix>` of the same section that the netlister's map does not name; its entry carries the net's `layoutName` and `point`, and `rnode` holds its name.
+- An rnode is a node `<net>.<suffix>` of the same section that the netlister's map does not name, where `<suffix>` is one that `extresist` generates: `t`, `n` or `r` followed by decimal digits (a labelled net such as `bus.1` is no rnode); its entry carries the net's `layoutName` and `point`, and `rnode` holds its name.
 - A `.global` net gets one entry, named by the global, however many sections write it (decision R5-2 (d), approved 2026-12-01).
 
 As implemented (M9 R7, SIMLAYOUT), in both `magic-compat` modes:
@@ -170,6 +170,11 @@ Compatibility: native
 - **GIVEN** a DUT netlisted in mode `rc` whose net `out` `extresist` killed, leaving rnodes `out.t0` to `out.t3` that the netlister lists as nodes of their own
 - **WHEN** the map is built
 - **THEN** it SHALL have entries with `rnode` `out.t0` to `out.t3`, each with `layoutName` `out` and its own `rnode` point, and no entry with `spiceName` `out`
+
+#### Scenario: Labelled net with a dot
+- **GIVEN** a DUT netlisted in mode `rc` with nets `bus` and `bus.1`, whose network `extresist` split into `bus.1` (the name Magic keeps for one node) and the rnode `bus.1.t0`
+- **WHEN** the map is built
+- **THEN** `bus.1` SHALL be an entry of its own with an empty `rnode` and `layoutName` `bus.1`, and `bus.1.t0` SHALL be an rnode of `bus.1`, never of `bus`
 
 #### Scenario: Node inside a well
 - **GIVEN** a DUT whose rnode `out.t0` lies at a point on a pfet drain inside an n-well, and whose net `VDD` has its map point inside the same well
@@ -371,7 +376,7 @@ Hefesto SHALL resolve every file reference in a deck to an absolute path before 
 
 The rewritten line SHALL quote the absolute path. On iPadOS, every resolved file SHALL lie inside the PDK store or a folder the user has granted access to. Security-scoped access to each such folder SHALL be held from deck loading until the job reaches a final state.
 
-As implemented (M9 R7): `$PDK_ROOT` is the PDK store and `$PDKPATH` the PDK's folder in it. Without a PDK, rule 5 searches the model folder of each bundled descriptor present in the store (row R7-SIMCORE-3, approved 2026-12-02). The project folder of rule 6 is the process's working folder (R7-SIMCORE-4). In the deck of a schematic source, a reference that rule 7 reaches is not an error: the line is commented out as `* hefesto unresolved: <line>` with the warning `SIM-DECK-024` `Cannot find included file <f> (from <file>); the line is commented out` (R7-SIMCORE-2). Any other deck keeps the message `File not found: <path> (<file>:<line>)` (`SIM-DECK-001`), or `SIM-DECK-016` for a `.lib` file outside the PDK store, (R7-SIMCORE-8, approved 2026-12-02).
+As implemented (M9 R7): `$PDK_ROOT` is the PDK store and `$PDKPATH` the PDK's folder in it. Without a PDK store either variable fails preparation with `SIM-DECK-023` `Unresolved variable $<VAR> in <file>: no PDK store`, never resolving from the filesystem root. Without a PDK, rule 5 searches the model folder of each bundled descriptor present in the store (row R7-SIMCORE-3, approved 2026-12-02). The project folder of rule 6 is the process's working folder (R7-SIMCORE-4). In the deck of a schematic source, a reference that rule 7 reaches is not an error: the line is commented out as `* hefesto unresolved: <line>` with the warning `SIM-DECK-024` `Cannot find included file <f> (from <file>); the line is commented out` (R7-SIMCORE-2). Any other deck keeps the message `File not found: <path> (<file>:<line>)` (`SIM-DECK-001`), or `SIM-DECK-016` for a `.lib` file outside the PDK store, (R7-SIMCORE-8, approved 2026-12-02).
 
 Compatibility: native
 

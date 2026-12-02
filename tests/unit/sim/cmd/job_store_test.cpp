@@ -10,8 +10,10 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <chrono>
 #include <filesystem>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include <nlohmann/json.hpp>
@@ -119,6 +121,41 @@ TEST_CASE("The job manager and the job store are shared with other commands",
   Context other{fresh};
   (void)sim::job_manager(other.ctx, fresh.editor.sim);
   CHECK(fresh.editor.sim.engine == sim::EngineStatus::unavailable);
+}
+
+// M9 R7 fix pass: store_job was called only on the -wait paths, so a job
+// run without -wait never got its folder ("each job that reaches a final
+// state SHALL be stored").
+TEST_CASE("A job run without -wait is stored by the next sim call after it ends",
+          "[cap:simulation-analyses-and-results][req:Result storage]") {
+  Console c;
+  c.inverter_testbench();
+  const std::string id = c.ok({"run"});
+  const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(30);
+  while (!c.ok({"status", id}).starts_with("completed") && std::chrono::steady_clock::now() < deadline) {
+    std::this_thread::sleep_for(std::chrono::milliseconds(1));
+  }
+  // The `status` call that saw it completed stored it.
+  for (const char* file : {"deck.spice", "result.raw", "log.txt", "job.json"}) {
+    INFO(file);
+    CHECK(c.services.files().exists("sim/" + id + "/" + file));
+  }
+  CHECK(nlohmann::json::parse(c.read("sim/" + id + "/job.json"))["state"] == "completed");
+  CHECK(c.editor.sim.unstored.empty());
+}
+
+TEST_CASE("wait_for_jobs stores the jobs that end while it waits",
+          "[cap:simulation-analyses-and-results][req:Result storage]") {
+  Console c;
+  c.inverter_testbench();
+  c.ok({"extra", "add", "*", "hold-run"});
+  const std::string id = c.ok({"run"});
+  CHECK_FALSE(c.services.files().exists("sim/" + id + "/job.json"));  // still running
+  c.ok({"cancel", id});
+  REQUIRE_FALSE(sim::wait_for_jobs(c.editor.sim));
+  REQUIRE(c.services.files().exists("sim/" + id + "/job.json"));
+  CHECK(nlohmann::json::parse(c.read("sim/" + id + "/job.json"))["state"] == "cancelled");
+  CHECK(c.read("sim/" + id + "/deck.spice").starts_with("* hefesto testbench inv_tran"));
 }
 
 // Task 13.2: the `sim` command takes its model lines from the bundled

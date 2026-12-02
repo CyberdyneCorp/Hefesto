@@ -566,6 +566,22 @@ TEST_CASE("Unknown environment variable", "[cap:simulation-netlist-preparation][
   CHECK(contains(rooted.value().lines, "* hefesto include /pdk/sky130A/cells.sp"));
 }
 
+// M9 R7 fix pass: without a PDK store `$PDK_ROOT/x.spice` became
+// `/x.spice`, a file at the filesystem root.
+TEST_CASE("PDK variables without a PDK store are unresolved",
+          "[cap:simulation-netlist-preparation][req:Model library resolution]") {
+  Fixture f;
+  f.write("/x.spice", "* at the filesystem root\n");
+  sim::DeckContext context = f.context;
+  context.pdk_store.clear();
+  for (const std::string variable : {"$PDK_ROOT", "$PDKPATH"}) {
+    const auto deck = sim::prepare(raw_bench({"* t", ".include " + variable + "/x.spice", ".op", ".end"}), context);
+    REQUIRE_FALSE(deck.ok());
+    CHECK(deck.error().code == "SIM-DECK-023");
+    CHECK(deck.error().text == "Unresolved variable " + variable + " in raw deck: no PDK store");
+  }
+}
+
 // Regression (M9 R5 integration open item): the IHP testbench's
 // `.include dc_lv_nmos.save` and relative `.lib cornerMOSlv.lib mos_tt`
 // failed a schematic source's deck with SIM-DECK-001 and SIM-DECK-016.

@@ -12,6 +12,7 @@
 #include <string>
 #include <thread>
 #include <utility>
+#include <vector>
 
 #include "hefesto/cmd/context.hpp"
 #include "hefesto/platform/services.hpp"
@@ -143,25 +144,82 @@ ResultStore& result_store(cmd::CommandContext& ctx, Session& session) {
   return session.results;
 }
 
+namespace {
+
+bool is_final(JobState s) {
+  return s == JobState::completed || s == JobState::failed || s == JobState::cancelled;
+}
+
+/// The files of a final job. False when a write failed; `raw` is the
+/// `result.raw` written (empty without vectors or on a failed write).
+bool write_job_files(ResultStore& store, const JobRecord& rec, const PreparedDeck& deck, platform::Path& raw) {
+  const JobId& id = rec.job.id;
+  const platform::Path folder = store.root / id;
+  (void)store.files->create_directories(folder);
+  bool ok = store.files->write_atomic(folder / "log.txt", log_of(rec)).ok();
+  ok = store.files->write_atomic(folder / "deck.spice", text_of(deck.lines)).ok() && ok;
+  const bool has_vectors = !rec.vectors.empty();
+  const bool raw_ok = has_vectors && store.write_raw(id, Plot{cmdimpl::plot_name(rec.vectors), rec.vectors}).ok();
+  ok = (!has_vectors || raw_ok) && ok;
+  ok = store.files->write_atomic(folder / "job.json", render_job_json(metadata(rec, deck))).ok() && ok;
+  raw = raw_ok ? folder / "result.raw" : platform::Path{};
+  return ok;
+}
+
+/// The kept jobs that reached a final state, each taken out of
+/// Session::unstored with its deck.
+std::vector<std::pair<JobId, PreparedDeck>> take_finished(Session& session) {
+  std::vector<std::pair<JobId, PreparedDeck>> out;
+  for (auto it = session.unstored.begin(); it != session.unstored.end();) {
+    const auto state = session.jobs.state(it->first);
+    if (state && !is_final(*state)) {
+      ++it;
+      continue;
+    }
+    out.emplace_back(it->first, std::move(it->second));
+    it = session.unstored.erase(it);
+  }
+  return out;
+}
+
+}  // namespace
+
 platform::Path store_job(cmd::CommandContext& ctx, Session& session, const JobId& id, const PreparedDeck& deck) {
   const JobRecord* rec = session.jobs.record(id);
   if (rec == nullptr) {
     return {};
   }
   ResultStore& store = result_store(ctx, session);
-  const platform::Path folder = store.root / id;
-  (void)store.files->create_directories(folder);
-  bool ok = store.files->write_atomic(folder / "log.txt", log_of(*rec)).ok();
-  ok = store.files->write_atomic(folder / "deck.spice", text_of(deck.lines)).ok() && ok;
-  const bool has_vectors = !rec->vectors.empty();
-  const bool raw = has_vectors && store.write_raw(id, Plot{cmdimpl::plot_name(rec->vectors), rec->vectors}).ok();
-  ok = (!has_vectors || raw) && ok;
-  ok = store.files->write_atomic(folder / "job.json", render_job_json(metadata(*rec, deck))).ok() && ok;
-  if (!ok) {
-    ctx.emit(diag::make(cmd_codes::kStoreWarning,
-                        "sim: the results of job " + id + " could not be stored in " + folder.generic_string()));
+  platform::Path raw;
+  if (!write_job_files(store, *rec, deck, raw)) {
+    ctx.emit(diag::make(cmd_codes::kStoreWarning, "sim: the results of job " + id + " could not be stored in " +
+                                                      (store.root / id).generic_string()));
   }
-  return raw ? folder / "result.raw" : platform::Path{};
+  session.unstored.erase(id);  // stored once
+  return raw;
+}
+
+void keep_for_store(cmd::CommandContext& ctx, Session& session, const JobId& id, PreparedDeck deck) {
+  (void)result_store(ctx, session);
+  session.unstored.insert_or_assign(id, std::move(deck));
+}
+
+void store_finished_jobs(cmd::CommandContext& ctx, Session& session) {
+  for (const auto& [id, deck] : take_finished(session)) {
+    (void)store_job(ctx, session, id, deck);
+  }
+}
+
+void store_finished_jobs(Session& session) {
+  if (session.results.files == nullptr) {
+    return;  // keep_for_store sets the store up; nothing was kept
+  }
+  for (const auto& [id, deck] : take_finished(session)) {
+    if (const JobRecord* rec = session.jobs.record(id)) {
+      platform::Path raw;
+      (void)write_job_files(session.results, *rec, deck, raw);
+    }
+  }
 }
 
 }  // namespace hefesto::sim

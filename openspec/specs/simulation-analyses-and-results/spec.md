@@ -209,6 +209,16 @@ Compatibility: native
 - **WHEN** it is stored
 - **THEN** its `job.json` SHALL hold `state` `failed`, `partial` true, `pdk` with name `sky130A` and the descriptor version, `deckSha256` equal to the SHA-256 of its `deck.spice`, and `started` and `finished` in ISO 8601 with a UTC offset (for example `2026-11-05T14:30:00+01:00`)
 
+#### Scenario: Job run without waiting is stored
+- **GIVEN** a job started with `sim run` without `-wait`
+- **WHEN** it completes and the next `sim` command runs (or the headless script ends and its jobs are waited for)
+- **THEN** its folder `sim/<job-id>/` SHALL hold `deck.spice`, `result.raw`, `log.txt` and `job.json`
+
+#### Scenario: Names that are not UTF-8
+- **GIVEN** a job whose deck title and net names hold Latin-1 bytes
+- **WHEN** it is stored
+- **THEN** `job.json` SHALL be valid UTF-8, each invalid byte sequence replaced by U+FFFD, and the job SHALL be stored like any other
+
 ### Requirement: Raw file format
 Hefesto SHALL write and read raw files in the ngspice raw format, so that ngspice's `load` command and tools such as xschem and gaw can read them. Each plot is written as:
 

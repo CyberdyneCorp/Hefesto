@@ -117,17 +117,20 @@ Result run_single(Call& call, const Testbench& base, const std::optional<std::st
   if (!deck.ok()) {
     return Call::fail(deck.error());
   }
-  const PreparedDeck kept = deck.value();
+  PreparedDeck kept = deck.value();
   auto id = call.jobs().submit(std::move(deck.value()), JobOptions{tb.name, tb.corner.empty() ? "default" : tb.corner,
                                                                    std::nullopt, 1, layout_dut(tb)});
   if (!id.ok()) {
     return Call::fail(id.error());
   }
   call.remember_job(id.value());
+  // M9 R7 fix pass: stored when it ends, with or without -wait (job.json too).
+  keep_for_store(call.ctx, call.session, id.value(), std::move(kept));
   call.jobs().poll();
+  store_finished_jobs(call.ctx, call.session);
   if (wait) {
     call.wait_for({id.value()});
-    (void)store_job(call.ctx, call.session, id.value(), kept);  // M9 R7: also job.json
+    store_finished_jobs(call.ctx, call.session);
     if (auto failed = first_unfinished(call, {id.value()})) {
       return *failed;
     }

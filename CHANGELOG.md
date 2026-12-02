@@ -316,9 +316,12 @@ release notices.
   PDK). Deck files resolve through `$PDK_ROOT`/`$PDKPATH`, the PDK's model
   folder and the project folder; a schematic deck's missing files are
   commented out with a warning, and analyses inside a kept `.control`
-  section count. Each stored job gets `job.json`. `hefesto-cli` waits for
-  queued simulation jobs at the end of a script and exits non-zero when
-  one failed.
+  section count. Every job is stored in `sim/<job-id>/` with `job.json`
+  when it ends, also when it was started without `-wait`. A labelled net
+  with a dot in its name (`bus.1`) is no longer taken for a resistor
+  network node; `$PDK_ROOT` without a PDK store is an error instead of a
+  path at the filesystem root; and a graph box's out-of-range `dataset`
+  is ignored.
 - **`schematic simulate` shares the `sim` job store** (it also writes
   `job.json`) and comments out a testbench's missing include files like
   `sim run`; probing a schematic net finds its vector instead of answering

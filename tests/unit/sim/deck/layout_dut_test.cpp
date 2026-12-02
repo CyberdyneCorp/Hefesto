@@ -361,8 +361,8 @@ TEST_CASE("Mode rc maps many rnodes without a quadratic search",
     const std::string net = "n" + std::to_string(n);
     f.net("top", net, n, 0);
     for (int k = 0; k < kPerNet; ++k) {
-      text += "R" + std::to_string(n) + "_" + std::to_string(k) + " " + net + "." + std::to_string(k) + " " + net +
-              "." + std::to_string(k + 1) + " 1\n";
+      text += "R" + std::to_string(n) + "_" + std::to_string(k) + " " + net + ".t" + std::to_string(k) + " " + net +
+              ".t" + std::to_string(k + 1) + " 1\n";
     }
   }
   f.text = text + ".ends\n";
@@ -374,7 +374,7 @@ TEST_CASE("Mode rc maps many rnodes without a quadratic search",
   const auto elapsed = std::chrono::steady_clock::now() - start;
   REQUIRE(rc.ok());
   CHECK(rc.value().names.entries().size() == static_cast<std::size_t>(kNets * (kPerNet + 2)));
-  const sim::NetNameEntry* last = by_spice(rc.value(), "n1999.20");
+  const sim::NetNameEntry* last = by_spice(rc.value(), "n1999.t20");
   REQUIRE(last != nullptr);
   CHECK(last->layout_name == "n1999");
   CHECK(elapsed < hefesto::test::kLinearTimeBound);
@@ -411,6 +411,36 @@ TEST_CASE("Rnodes the netlister lists as nets are rnode entries of their killed 
   const auto c = deck::prepare_layout(layout_tb("top", sim::ParasiticMode::c), context(), f.backend());
   REQUIRE(c.ok());
   CHECK(by_spice(c.value(), "a.t0")->rnode.empty());
+}
+
+// M9 R7 fix pass: Magic keeps a split net's own name for one node of its
+// network (resis/ResRex.c), so a labelled net `bus.1` ends a resistor
+// itself. Only `extresist`'s suffixes `.t<n>`, `.n<n>`, `.r<n>` make an
+// rnode; `bus.1` stays a net, and `bus.1.t0` is its rnode.
+TEST_CASE("A labelled net with a dot that ends a resistor is a net, not an rnode",
+          "[cap:simulation-netlist-preparation][req:Net name map]") {
+  Fake f;
+  f.text = ".subckt top bus.1 b\nR0 bus.1 bus.1.t0 2\nR1 bus.1.t0 b 1\n.ends\n";
+  f.net("top", "bus", 7, 7);
+  f.net("top", "bus.1", 1, 1);
+  f.net("top", "bus.1.t0", 5, 1, "bus.1");
+  f.net("top", "b", 9, 9);
+  f.resistors = {deck::DutResistor{"top", "R0", "bus.1", "bus.1.t0"},
+                 deck::DutResistor{"top", "R1", "bus.1.t0", "b"}};
+  const auto rc = deck::prepare_layout(layout_tb("top", sim::ParasiticMode::rc), context(), f.backend());
+  REQUIRE(rc.ok());
+  const sim::NetNameEntry* own = by_spice(rc.value(), "bus.1");
+  REQUIRE(own != nullptr);
+  CHECK(own->rnode.empty());
+  CHECK(own->layout_name == "bus.1");
+  CHECK(own->point.point == db::Point{1, 1});
+  const sim::NetNameEntry* rnode = by_spice(rc.value(), "bus.1.t0");
+  REQUIRE(rnode != nullptr);
+  CHECK(rnode->rnode == "bus.1.t0");
+  CHECK(rnode->layout_name == "bus.1");
+  const sim::NetNameEntry* bus = by_spice(rc.value(), "bus");
+  REQUIRE(bus != nullptr);
+  CHECK(bus->layout_name == "bus");
 }
 
 // M9 R7 (SIMLAYOUT), bug found by M10 3D PR #160: a point with two paints

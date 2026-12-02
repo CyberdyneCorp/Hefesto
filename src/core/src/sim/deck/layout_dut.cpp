@@ -15,6 +15,7 @@
 #include <limits>
 #include <map>
 #include <set>
+#include <string_view>
 #include <tuple>
 #include <utility>
 
@@ -292,8 +293,31 @@ std::vector<std::string> without_end(std::vector<std::string> lines) {
   return lines;
 }
 
-/// The node words of one subcircuit holding a `.` (rnode candidates), each
-/// once, by the part before their last `.` (the parent net).
+/// True when `name` ends in one of the suffixes `extresist` generates for
+/// an rnode: `.t<n>`, `.n<n>` or `.r<n>` (Magic resis/ResRex.c and
+/// resis/ResPrint.c). A labelled net such as `bus.1` is no rnode.
+bool has_rnode_suffix(const std::string& name) {
+  const std::size_t dot = name.rfind('.');
+  if (dot == std::string::npos || dot + 2 >= name.size()) {
+    return false;
+  }
+  const char kind = name[dot + 1];
+  if (kind != 't' && kind != 'n' && kind != 'r') {
+    return false;
+  }
+  const std::string_view digits = std::string_view(name).substr(dot + 2);
+  return std::all_of(digits.begin(), digits.end(), [](char c) { return c >= '0' && c <= '9'; });
+}
+
+/// The net an rnode name belongs to: the part before its `extresist`
+/// suffix (any other name is its own parent).
+std::string parent_of(const std::string& name) {
+  return has_rnode_suffix(name) ? name.substr(0, name.rfind('.')) : name;
+}
+
+/// The node words of one subcircuit with an `extresist` suffix (rnode
+/// candidates), each once, by the part before their last `.` (the parent
+/// net).
 struct Dotted {
   std::set<std::string> seen;
   std::map<std::string, std::vector<std::string>> by_parent;
@@ -317,13 +341,12 @@ void note_dotted(Structure& s, const Card& card) {
   const auto [begin, end] = node_range(card.words);
   for (std::size_t i = begin; i < end; ++i) {
     const std::string& word = card.words[i];
-    const std::size_t dot = word.rfind('.');
-    if (dot == std::string::npos) {
+    if (!has_rnode_suffix(word)) {
       continue;
     }
     Dotted& dotted = s.dotted[card.scope];
     if (dotted.seen.insert(word).second) {
-      dotted.by_parent[word.substr(0, dot)].push_back(word);
+      dotted.by_parent[parent_of(word)].push_back(word);
     }
   }
 }
@@ -378,14 +401,9 @@ struct Visit {
   std::vector<std::string> uses;  // the use path from the DUT cell
 };
 
-/// The part of a name before its last `.` (the name itself without one).
-std::string parent_of(const std::string& name) {
-  const std::size_t dot = name.rfind('.');
-  return dot == std::string::npos ? name : name.substr(0, dot);
-}
-
 /// M9 R7 (SIMLAYOUT): the netlister's nets of one subcircuit section. In
-/// mode rc a net named `<parent>.<suffix>` that ends a `.res.ext` resistor
+/// mode rc a net named `<parent>.<suffix>` (suffix `t`, `n` or `r` and a
+/// number, as `extresist` writes them) that ends a `.res.ext` resistor
 /// of the section is an `extresist` rnode of `<parent>`, whether or not
 /// `extresist` killed the parent net (the netlister lists every rnode as a
 /// node of its own).
@@ -479,7 +497,7 @@ class MapBuilder {
       const std::string scope = scope_of(net.section);
       SectionNets& section = sections_[scope];
       section.by_name.emplace(net.name, &net);
-      if (net.name.find('.') != std::string::npos && ends.contains({scope, net.name})) {
+      if (has_rnode_suffix(net.name) && ends.contains({scope, net.name})) {
         section.rnodes[parent_of(net.name)].push_back(&net);
         continue;
       }

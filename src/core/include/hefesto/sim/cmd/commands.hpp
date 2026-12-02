@@ -74,8 +74,10 @@ inline constexpr std::size_t kMaxListItems = 100'000;
 
 /// "Headless and batch use": polls the session's jobs until none is queued
 /// or running (or `timeout` passes, when set). Returns true when any job of
-/// the session ended `failed`. hefesto-cli calls it when a script ends and
-/// exits non-zero on true.
+/// the session ended `failed`. hefesto-cli is to call it when a script ends
+/// and exit non-zero on true (the call is M8's open item in src/cli/app.cpp).
+/// M9 R7 fix pass: the kept jobs that ended are stored as store_job stores
+/// them; a write that fails there is not reported (no command context).
 [[nodiscard]] bool wait_for_jobs(Session& session, std::optional<std::chrono::milliseconds> timeout = std::nullopt);
 
 /// Added in M9 R7 (SIMCORE): the session's job manager, set up on first use
@@ -97,5 +99,19 @@ inline constexpr std::size_t kMaxListItems = 100'000;
 /// `ctx`. Returns the `result.raw` written, or an empty path (no vectors, an
 /// unknown job, or a failed write).
 platform::Path store_job(cmd::CommandContext& ctx, Session& session, const JobId& id, const PreparedDeck& deck);
+
+/// M9 R7 fix pass ("Result storage": each job that reaches a final state is
+/// stored): keeps the prepared deck of a submitted job `id` until the job
+/// is stored (Session::unstored), and sets up the result store.
+void keep_for_store(cmd::CommandContext& ctx, Session& session, const JobId& id, PreparedDeck deck);
+
+/// M9 R7 fix pass: stores every kept job that reached a final state
+/// (store_job), so a job submitted without `-wait` is stored by the next
+/// `sim` call, `schematic simulate` or wait_for_jobs after it ends.
+void store_finished_jobs(cmd::CommandContext& ctx, Session& session);
+
+/// M9 R7 fix pass: store_finished_jobs without a command context (for
+/// wait_for_jobs): a write that fails is not reported.
+void store_finished_jobs(Session& session);
 
 }  // namespace hefesto::sim

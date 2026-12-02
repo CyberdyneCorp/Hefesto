@@ -124,7 +124,8 @@ std::string render_job_json(const JobMetadata& job) {
                  {"finished", time_json(job.finished)},
                  {"plots", std::move(plots)},
                  {"netMap", net_map_json(job.net_map)}};
-  return out.dump(2) + "\n";
+  // Names come from user files; invalid UTF-8 is replaced, never thrown.
+  return out.dump(2, ' ', false, Json::error_handler_t::replace) + "\n";
 }
 
 }  // namespace hefesto::sim

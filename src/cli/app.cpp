@@ -39,7 +39,6 @@
 #include "hefesto/script/pdk/consent.hpp"
 #include "hefesto/script/pdk/startup.hpp"
 #include "hefesto/script/project.hpp"
-#include "hefesto/sim/cmd/commands.hpp"
 #include "hefesto/tools/auxiliary.hpp"
 #include "hefesto/ui/bindings.hpp"
 #include "hefesto/ui/diag_codes.hpp"
@@ -329,7 +328,6 @@ class Session {
       return netlist_status;
     }
     const bool ok = script_session_.quit_requested || run_sources();
-    const bool sim_failed = sim::wait_for_jobs(editor_.sim);
     magic_console_.flush();
     cell::end_crash_session(editor_, services_.files());  // normal exit: drop this session's backup and lock
     // `quit N` sets the status (app-startup "quit command and exit
@@ -337,7 +335,7 @@ class Session {
     // A headless `lvs` sets 1 (no match) or 2 (input error) (lvs-command
     // "Headless LVS").
     const auto lvs_status = editor_.lvs.headless_status;
-    const int fallback = lvs_status && *lvs_status != 0 ? *lvs_status : (ok && !sim_failed ? kExitOk : kExitFailure);
+    const int fallback = lvs_status && *lvs_status != 0 ? *lvs_status : (ok ? kExitOk : kExitFailure);
     // An explicit `quit <n>` is used as given, 0 included (Q-SCHEM-71).
     const int status =
         script_session_.exit_status_given || script_session_.exit_status != 0 ? script_session_.exit_status : fallback;

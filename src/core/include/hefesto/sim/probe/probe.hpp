@@ -66,6 +66,7 @@
 
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <optional>
@@ -137,21 +138,33 @@ struct SegmentSize {
   friend bool operator==(const SegmentSize&, const SegmentSize&) = default;
 };
 
+/// M9 R7 fix pass (crafted-input limit, standing rule of 2026-11-25; row
+/// R7-SIMLAYOUT-7): the search steps segment_sizes spends per call.
+inline constexpr std::size_t kSegmentSearchLimit = 10'000'000;
+
 /// Added in M9 R7 (SIMLAYOUT; simulation-ui-and-crossprobe "Data feed to 3D
 /// overlays"): the size of each segment of the node of `selection` (found
 /// as node_name finds it). The `.res.ext` file keeps no resistor geometry,
 /// so it is measured on the layout: a segment runs east-west when its ends
 /// differ at least as much in x as in y, else north-south; its conductor is
-/// the node's tile of a non-contact type with a resistance class whose
-/// extent along that direction overlaps the ends' span the most (ties: the
-/// nearest across it, then search order); the width is that tile's extent
-/// across the direction (corner-stitched tiles are maximal horizontal
-/// strips, as the tiles extresist measures), the thickness the extraction
-/// style's thickness of its type (none when zero). `microns_per_unit`
-/// converts internal units. A segment no tile overlaps has no size.
+/// the node's tile of a non-contact type with a resistance class, among
+/// those whose closed extent meets the closed bounding box of the ends
+/// widened across the direction by a margin of 0, 1, 2, 4, ... units (at
+/// most the ends' distance along it; the first margin whose best tile
+/// overlaps the whole span ends the search),
+/// whose extent along that direction overlaps the ends' span the most
+/// (ties: the nearest across it, then search order); the width is that
+/// tile's extent across the direction (corner-stitched tiles are maximal
+/// horizontal strips, as the tiles extresist measures), the thickness the
+/// extraction style's thickness of its type (none when zero).
+/// `microns_per_unit` converts internal units. A segment no such tile
+/// overlaps has no size. M9 R7 fix pass: the search is indexed and costs at
+/// most `search_limit` steps (an index cell or a tile listed in it) per
+/// call; segments left when it is spent have no size.
 [[nodiscard]] diag::Outcome<std::vector<SegmentSize>> segment_sizes(const LayoutSelection& selection,
                                                                    const std::vector<SegmentEnds>& segments,
-                                                                   double microns_per_unit);
+                                                                   double microns_per_unit,
+                                                                   std::size_t search_limit = kSegmentSearchLimit);
 
 /// True when `point` lies on the selected node, following the node's
 /// connectivity through the extracted hierarchy.
