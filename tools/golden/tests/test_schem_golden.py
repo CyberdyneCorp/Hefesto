@@ -188,7 +188,8 @@ class AuthoredCasesTest(unittest.TestCase):
                 # Q-SCHEM-39: M8 checks the LVS case's netlist output (replayed: not listed at all).
                 self.assertFalse(any(line.startswith("deferred_outputs") for line in entry))
         lvs = schem_cases.deviation_entry(next(s for s in self.specs if s.id == "SCHEM-LVS-01"))
-        self.assertIn('outputs = ["layout.spice", "lvs.out", "stdout.txt", "stderr.txt"]', lvs)
+        # M9 R9 (task 16.3): the replay extracts the cell and runs `schematic lvs`; layout.spice matches.
+        self.assertIn('outputs = ["lvs.out", "stdout.txt", "stderr.txt"]', lvs)
         with mock.patch.object(schem_cases, "REPLAYED", frozenset()):
             before = schem_cases.deviation_entry(next(s for s in self.specs if s.id == "SCHEM-LVS-01"))
             sim02 = schem_cases.deviation_entry(next(s for s in self.specs if s.id == "SCHEM-SIM-02"))

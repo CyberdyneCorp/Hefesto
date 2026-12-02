@@ -3,6 +3,14 @@ if 1 {
 schematic pdk sky130A
 schematic open input/inv_1.sch
 schematic netlist out/inv_1.spice -lvs -lvsignore
+tech load input/sky130A.tech -noprompt
+load input/sky130_fd_sc_hd__inv_1.mag
+extract path out
+extract do local
+extract all
+ext2spice lvs
+ext2spice -o out/sky130_fd_sc_hd__inv_1.spice
+schematic lvs -layout sky130_fd_sc_hd__inv_1 input/sky130A_setup.tcl out/lvs.out
 schematic close -discard
 list
 }
