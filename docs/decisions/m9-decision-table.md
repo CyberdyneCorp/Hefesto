@@ -558,25 +558,25 @@ Recorded by the LVS spec team (Q-LVS-30) on branch `m9-round4-decide`. The sessi
 Task 3.8 asked the spec team to check the spec-silent choices of the LVS implementation team of round 3 (design "As landed (LVSSETUP, GOLDEN LVS inputs; M9 R3)" and "As landed (LVSHIER, LVSREP, LVSCMD; M9 R3)") against netgen. The rows below differ from netgen. The specs keep their text where it already states netgen's behaviour (R4-1, and R4-2 and R4-3, where "Query and output commands available to setup files" lists the commands as available), say "not yet specified" where they would have to choose (R4-4), and the code stays as landed until the user decides.
 
 #### R4-1: what `-current` names
-- Status: raised 2026-11-28, awaiting the user
+- Status: approved 2026-12-01 (user decision with the recommendation: (A) netgen's rule: the most recently read cell); raised 2026-11-28
 - Question: `lvs-setup-file` "Cell reference syntax" says `-current` is the most recently read cell. Hefesto (LVSSETUP) makes it circuit 2's top cell when circuit 2 exists. netgen resolves it to the cell it read last (`readnet`, `readlib`), whatever the compared circuits are. The two differ after a later `readnet` or `readlib`, including one in a setup file (once R4-2 allows it).
 - Options: (A) netgen's rule: the most recently read cell; (B) keep circuit 2's top.
 - Recommendation: (A); the requirement is `exact` and its text already states it.
 
 #### R4-2: `readnet`, `readlib` and `writenet` during setup
-- Status: raised 2026-11-28, awaiting the user
+- Status: approved 2026-12-01 (user decision with the recommendation: (B) `readnet` and `readlib` through the sandboxed file service, `writenet` refused (decision deviation)); raised 2026-11-28
 - Question: Hefesto fails these three commands during setup evaluation. netgen places no restriction on them there. PDK setup files do not use them, but a user setup file can read a library with `readlib`.
 - Options: (A) allow all three as netgen does, through the sandboxed file service; (B) allow `readnet` and `readlib` through the sandboxed file service and keep `writenet` refused (a setup file writes no files), recorded as a decision deviation; (C) keep all three refused.
 - Recommendation: (B); reading through the sandbox keeps netgen's behaviour for the cases that matter, and refusing writes keeps setup evaluation free of side effects on disk (`lvs-setup-file` "Setup evaluation is bounded and cancellable").
 
 #### R4-3: the printed form of `cells`
-- Status: raised 2026-11-28, awaiting the user
+- Status: approved 2026-12-01 (user decision with the recommendation: (A) netgen's header and line texts, cells in the Q-LVS-2 order); raised 2026-11-28
 - Question: Hefesto's `cells` (without `list`) prints one cell name per line. netgen prints a header `Hash table: <u> of 1000 bins used; <n> cells total (<r> per bin)` and one line `Cell: <name> (instanced <k> times)` per cell, in hash order, and leaves primitive cells out of the lines while counting them in the header (NG-READ-03: `4 cells total` over three `Cell:` lines; NG-READ-07 shows the empty form).
 - Options: (A) netgen's header and line texts, with the cells in a defined order instead of hash order (as Q-LVS-2 decides for reports); (B) keep one name per line (the spec calls the output informative).
 - Recommendation: (A); the texts are visible in golden stdout, and the order follows the Q-LVS-2 rule.
 
 #### R4-4: zero-valued device between two ports in circuit 2
-- Status: raised 2026-11-28, awaiting the user
+- Status: approved 2026-12-01 (user decision with the recommendation: (B) netgen's asymmetry with `netgen-compat` ON, the circuit-1 rule in both circuits with it OFF); raised 2026-11-28
 - Question: `lvs-device-reduction` "Zero-valued device removal" applies the same check to both circuits and prints `Warning: zero-valued device connects port <p> to another port;  pin matching may be affected.` before removing a device that joins two ports of a cell that is not the top of the compare queue. netgen does that for circuit 1 only. In circuit 2 the same device (not a current source) is silently kept, so the device counts and the match result can differ with circuit order.
 - Options: (A) replicate netgen's asymmetry (`exact`; golden cases compare the results); (B) replicate it with `netgen-compat` ON and apply the circuit-1 rule to both circuits with it OFF; (C) the circuit-1 rule in both circuits in both modes.
 - Recommendation: (B); the asymmetry changes match results with circuit order, which Hefesto's own mode should not, and ON keeps the golden cases.
@@ -719,53 +719,53 @@ Recorded by the LVS spec team (Q-LVS-30) on branch `m9-round6-decide`. The sessi
 The rows below are places where a committed capture shows netgen doing something the `lvs-*` specs state differently, or where netgen's result comes from undefined behaviour. Each spec keeps its text and says "not yet specified" where it would have to choose. The recommendations follow the standing rule: `netgen-compat` ON copies netgen, OFF does the intended thing; crashes and undefined behaviour are fixed in both modes.
 
 #### R6-1: which tokens the binary-input check reads (NG-NAME-03)
-- Status: raised 2026-11-30, awaiting the user
+- Status: approved 2026-12-01 (user decision with the recommendation: (A) netgen's rule in both modes (the check guards only the first token of an unknown card); replaces R6-11); raised 2026-11-30
 - Question: `lvs-netlist-input` "SPICE lexical structure" stops the read when any token has non-ASCII bytes and is shorter than four times their count. NG-NAME-03 reads the port and net `nét1` (5 bytes, 2 of them non-ASCII) without stopping. netgen applies the check only to the first token of a card that no reader rule recognises (an unknown card), never to names or values.
 - Options: (A) netgen's rule in both modes (the check only guards unknown cards; it is a heuristic, not a crash fix); (B) ON netgen's rule, OFF every token; (C) keep the spec text.
 - Recommendation: (A). The spec text came from a paraphrase that dropped the condition; with (C) any UTF-8 net name shorter than four times its non-ASCII bytes stops the read, which netgen never does.
 
 #### R6-2: names with bytes above 0x7F under case-insensitive matching (NG-NAME-03)
-- Status: raised 2026-11-30, awaiting the user
+- Status: approved 2026-12-01 (user decision with the recommendation: (A) the spec in both modes; NG-NAME-03's pin table and result are a decision deviation under Q-LVS-3); raised 2026-11-30
 - Question: Q-LVS-3 fixes the out-of-range reads of netgen's fold tables, and the spec's fold table maps only `a`–`z` and the brackets, so `nét1` and `NÉT1` differ: the pin table would show `NÉT1 **Mismatch**`, `Cell pin lists for top and top altered to match.` and `Top level cell failed pin matching.`. netgen 1.5.327 paired them as equal (`Cell pin lists are equivalent.`, `Circuits match uniquely.`), through the out-of-range reads Q-LVS-3 removes, so its result is undefined behaviour of the capture platform.
 - Options: (A) keep the spec in both modes and record NG-NAME-03's pin table and final result as a decision deviation under Q-LVS-3; (B) fold UTF-8 letters by Unicode simple case folding in both modes (new behaviour, matches the capture here); (C) ON fold bytes as netgen's tables happened to read them on the capture platform.
 - Recommendation: (A). (C) copies undefined behaviour, which the standing rule fixes in both modes; (B) is a new feature with no netgen counterpart.
 - Spec text: scenario "Bytes above 0x7F are compared as bytes" (`lvs-netlist-input` "Name matching and case sensitivity") states the current rule and cites this row.
 
 #### R6-3: series merge after a parallel merge (NG-HIER-08)
-- Status: raised 2026-11-30, awaiting the user
+- Status: approved 2026-12-01 (user decision with the recommendation: (A) ON sums as netgen, OFF reduces the parallel group first; a round-7 capture case pins netgen's grouping before the ON rule is written); raised 2026-11-30
 - Question: circuit 2 holds `R1 a n1 1k`, `R2 n1 b 2k`, `R3 n1 b 1k`. The parallel pass merges R2 and R3 (records 2000, 1000), then the series pass merges R1 with them, so by the spec's merge rules the surviving resistor's records are R1's 1000, then R2's 2000 marked `+`, then R3's 1000 (only the second device's first record is marked). netgen then compares `circuit2: 4000` against circuit 1's 2000: the whole record list is summed as one series group. The electrical value is 1000 + (2000 ∥ 1000) = 1666.67. The spec's topology-string rules do not say how a series marker followed by a parallel group (`D+DD`) is grouped.
 - Options: (A) ON copies netgen (sum the whole list: 4000), OFF reduces the parallel group with its par rule before the series sum (1666.67); (B) netgen's grouping in both modes; (C) the electrical grouping in both modes.
 - Recommendation: (A), with a round-7 capture case (below) to pin netgen's grouping rule beyond this one input before the ON rule is written.
 - Spec text: scenario "Series merge after a parallel merge" (`lvs-property-matching` "Series/parallel network reconciliation"), with the compared value not yet specified.
 
 #### R6-4: pin-associated properties on a flipped device (NG-PROP-06)
-- Status: raised 2026-11-30, awaiting the user
+- Status: approved 2026-12-01 (user decision with the recommendation: (A) ON copies netgen, OFF the spec); raised 2026-11-30
 - Question: with `AS` associated to source and `AD` to drain, `permute default`, circuit 1 `M1 d g s b nmos … AS=1p AD=2p` and circuit 2 `M1 s g d b nmos … AS=2p AD=1p`, the spec ("Pin-associated properties") compares `AS` with the swapped `AD` and finds a match. netgen reports `Netlists match uniquely with property errors.` and lists `top` under `The following cells had property errors:`, with no detail line. By the printing rule now in the spec, that means a check during verification failed while the report check, which applies the swap, passed; which part of the verification-time check fails is not established.
 - Options: (A) ON copies netgen (the property-error result without detail lines), OFF the spec (a clean match); (B) netgen in both modes; (C) the spec in both modes.
 - Recommendation: (A). The general printing rule is now spec text ("Report check" in `lvs-property-matching` "When properties are checked"); what this row decides is whether Hefesto's verification-time check skips the swap with ON.
 
 #### R6-5: a 2×2 resistor network with `property default` (NG-RED-04)
-- Status: raised 2026-11-30, awaiting the user
+- Status: approved 2026-12-01 (user decision with the recommendation: (A) ON copies netgen, OFF the spec; a round-7 capture case pins the failing check); raised 2026-11-30
 - Question: circuit 1 holds four 1k resistors, two in series in each of two parallel branches, circuit 2 one 1k resistor, setup `property default`. The log shows `Class top (0):  Merged 2 series devices.`, `Class top (0):  Merged 1 parallel devices.`, the summary `r (4->1)` | `r (1)` and `Netlists match uniquely with property errors.` with no detail line. Under the spec (series `value` add, parallel `value` par) the network reduces to 1k and matches.
 - Options: (A) ON copies netgen (property-error result without detail lines for this network shape), OFF the spec (a clean match); (B) netgen in both modes; (C) the spec in both modes.
 - Recommendation: (A), with a round-7 capture case that dumps the records (an unequal second branch makes the report check print the network dump) to pin which verification-time check fails.
 
 #### R6-6: the CDL `$[name]` model token on an `R` card (NG-READ-06)
-- Status: raised 2026-11-30, awaiting the user
+- Status: approved 2026-12-01 (user decision with the recommendation: (A) ON the whole token is the model name, OFF the CDL meaning); raised 2026-11-30
 - Question: `lvs-netlist-input` "SPICE primitive device cards" says a CDL token `$[name]` sets the model. For `R5 a b $[rpoly] 1k` netgen creates the class `$[rpoly]` (brackets kept: `cells list -all` lists `{$[rpoly]}`, `property {rpoly 0}` fails with `No such cell or bad file number!`), so the token is taken as a plain model name.
 - Options: (A) ON copies netgen (the whole token is the model name), OFF the CDL meaning (model `rpoly`); (B) netgen in both modes; (C) the CDL meaning in both modes.
 - Recommendation: (A). Netlists written by Magic's `ext2spice` with CDL options carry `$[...]`, so OFF should read them as CDL means; ON keeps NG-READ-06.
 - Spec text: the "Models" item now says which name such a token gives is not yet specified (R6-6).
 
 #### R6-7: the pin-list form of `equate classes` (NG-SET-09)
-- Status: raised 2026-11-30, awaiting the user
+- Status: approved 2026-12-01 (user decision with the recommendation: (A) ON netgen's observable result, OFF pairs the listed pins; after the round-7 capture cases); raised 2026-11-30
 - Question: after `equate classes "-circuit1 blk" {p q} "-circuit2 blk2" {y x}` (accepted: `Device classes blk and blk2 are equivalent.`), with `blk` ports `p q` and `blk2` ports `x y`, both empty, netgen's pin table for the pair is `(no matching pin)` | `x`, `(no matching pin)` | `x`, `(no matching pin)` | `y`, `(no matching pin)` | `y`, `p` | `(no matching pin)`, `q` | `(no matching pin)`, then `Cell pin lists are equivalent.`; the parent then logs `Flattening instances of blk2 in cell top (1) makes a better match` and matches uniquely with one device per circuit. The intended meaning of the lists is that `p` corresponds to `y` and `q` to `x`. The spec says only that the form renames or renumbers pins.
 - Options: (A) ON copies netgen's observable result (the table above), OFF pairs the listed pins (`p` | `y`, `q` | `x`, result 1); (B) netgen in both modes; (C) the intended pairing in both modes.
 - Recommendation: (A), after the round-7 capture cases (below) separate the one-entry renaming from the `{name index}` renumbering.
 - Spec text: `lvs-setup-file` "equate classes" says how the forms rename and renumber pins is not yet specified (R6-7).
 
 #### R6-8: which cell a `-noflatten` pattern prohibits
-- Status: raised 2026-11-30, awaiting the user
+- Status: approved 2026-12-01 (user decision with the recommendation: (A) ON the first match in read order, OFF every matching cell (read with R6-21)); raised 2026-11-30
 - Question: netgen matches each `-noflatten` name as `^<name>$` against each netlist's cell list and prohibits only the first match, in its cell-list order, which is hash order. A pattern that matches several cells (`sram.*`) therefore prohibits one cell chosen by hashing, and the per-pair check later compares names as plain strings.
 - Options: (A) ON prohibits the first match in the netlist's cell read order (the deterministic order of Q-LVS-2, since hash order cannot be copied), OFF prohibits every matching cell and uses the same pattern match at the per-pair check; (B) the first match in read order in both modes; (C) every match in both modes.
 - Recommendation: (A).
@@ -852,7 +852,7 @@ Recorded by INTEGRATION of round 6 (branch `m9-round6`), from the reports of the
 - The LVSCORE and LVSFLOW workstreams and INTEGRATION added no limits.
 
 #### R6-10 to R6-26: behaviours no Q-row covers (round 6)
-- Status: proposed 2026-11-30, awaiting the user (not approved). Each implemented row follows the standing rule (`netgen-compat` ON copies the black-box capture, OFF does the intended thing) with one regression test per mode where the modes differ.
+- Status: approved 2026-12-01 (user decision with the recommendation: each row as implemented, R6-19, R6-22 and R6-23 as amended or extended by the round 6 fix pass; R6-11 replaced by R6-1 (A); R6-14 implemented with `netgen-compat` ON only in round 7; R6-25 (B), the spec in both modes with NG-HIER-07 recorded as a decision deviation unless a round-7 capture shows the behaviour is deliberate); proposed 2026-11-30. Each implemented row follows the standing rule (`netgen-compat` ON copies the black-box capture, OFF does the intended thing) with one regression test per mode where the modes differ.
 - Rows (recommendation for each: keep as implemented, unless a row says otherwise):
   - R6-10 (NG-READ-01, LVSREAD): ON, a Verilog read after a case-insensitive SPICE read is matched case-insensitively and prints netgen's `A case-insensitive file has been read ...` warning; OFF, Verilog stays case-sensitive.
   - R6-11 (NG-NAME-03, LVSREAD): ON, the binary-input test does not count the bytes of well-formed UTF-8 sequences, so `nét1` is read; OFF, the spec rule (every byte above 0x7F counts). Overlaps R6-1: if R6-1 (A) is approved, the check moves to the first token of an unknown card in both modes and this row is replaced.
@@ -890,7 +890,15 @@ Recorded by the round 6 fix pass (branch `m9-round6`), on the LVS implementation
 - **R6-23 (extended, proposed, both modes).** A proxy pin's parent net `dummy_<n>` takes the next free n when the parent already has a net of that name (it was added a second time). Spec `lvs-hierarchy` "Proxy nets"; regression test "A proxy pin's parent net never takes an existing net's name".
 - **R6-13, R6-16 (spec OFF clauses).** `lvs-setup-file` "Derived properties" and `lvs-comparison-algorithm` "Symmetry resolution" now state the ON rule under `netgen-compat` ON and the implemented OFF rule, with an OFF scenario each; the rows themselves stay proposed.
 - **Pin matching, hardening (both modes).** The circuit-1 partner of each circuit-2 net is built once per pair; the unpaired circuit-2 port pass scanned every matched net per port (ports times nets). Results unchanged (existing NG-PIN-09 test). The rule-2 name pass (`by_name`) is still ports1 times ports2; open item for round 7.
-- **R6-28: `M` of a series-merged device in `comp.json` (new; raised 2026-12-01, awaiting the user; not implemented).** `fragments.cpp` `merged_multiplier` sums `M` over every property record, so two series-merged resistors (`_tag` `+`) report `M = 2`. No capture covers a series merge (NG-REP-02 is parallel). Options: (A) keep the sum over all records in both modes; (B) sum only the records of parallel groups (a series chain counts once) in both modes until a capture shows netgen's value; (C) capture a series case in round 7 (golden-capture.yml), then ON copies it and OFF uses (B). Recommendation: (C).
+- **R6-28: `M` of a series-merged device in `comp.json` (raised 2026-12-01; approved 2026-12-01 with the recommendation (C): capture a series case in round 7, then ON copies it and OFF counts a series chain once; not yet implemented).** `fragments.cpp` `merged_multiplier` sums `M` over every property record, so two series-merged resistors (`_tag` `+`) report `M = 2`. No capture covers a series merge (NG-REP-02 is parallel). Options: (A) keep the sum over all records in both modes; (B) sum only the records of parallel groups (a series chain counts once) in both modes until a capture shows netgen's value; (C) capture a series case in round 7 (golden-capture.yml), then ON copies it and OFF uses (B). Recommendation: (C).
 - **Not changed: black-boxed pairs set `flags.placeholder` on the run's cells.** Each `lvs` command reads its two netlists afresh (`commands.cpp` reads them and moves them into the job), and the run already changes its databases in place (flattening, pin reordering, proxies), so no later run sees the flag.
 - **Traceability.** The `lvs/cmp` and `lvs/hier` code comments and the matching tests now cite R6-15 to R6-24 and R6-26.
 - **Still awaiting the user personally (not approved), after this pass:** the clean-room roster attestation; the outside reviewer of the `hefesto-licensing` mapping table; the Desktop Beta sign-off (task 20.5); R4-1 to R4-4; the `UndoLog::changes_cell_since` addition (pending); R6-1 to R6-8; R6-10 to R6-26 (R6-19, R6-22 and R6-23 as amended or extended above); R6-28 (raised 2026-12-01).
+
+### User decisions of 2026-12-01 (rounds 4 to 6)
+
+The user approved every pending round-4 and round-6 row with its recommendation on 2026-12-01 ("approve all recommended"); each row's `Status:` line above records the option. Implementation work this creates for later rounds:
+
+- To implement (LVS implementation team, both modes as each row says): R4-1 (A), R4-2 (B), R4-3 (A), R4-4 (B), R6-1 (A) (replacing R6-11), R6-4 (A), R6-6 (A), R6-8 (A), R6-14 (ON only), R6-25 (B) with the NG-HIER-07 deviation, R6-2 (A) NG-NAME-03 deviation recorded.
+- Capture cases first (golden-capture.yml), then implement: R6-3, R6-5, R6-7, R6-28.
+- Still awaiting the user personally: the clean-room roster attestation; the outside reviewer of the `hefesto-licensing` mapping table; the Desktop Beta sign-off (task 20.5); the `UndoLog::changes_cell_since` addition.
