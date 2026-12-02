@@ -17,6 +17,7 @@ catch {ext2spice merge none}
 catch {ext2spice short resistor}
 catch {ext2spice cthresh 0}
 catch {ext2spice extresist on}
+puts "rc: cthresh [ext2spice cthresh] extresist [ext2spice extresist]"
 catch {ext2spice inv} r; puts "ext2spice rc: $r"
 catch {file rename -force inv.spice /work/out/inv-rc.spice} r
 quit -noprompt

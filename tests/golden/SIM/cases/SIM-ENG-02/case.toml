@@ -10,7 +10,7 @@ area = "SIM"
 capability = "simulation-engine-embedding"
 requirements = ["Deterministic engine initialisation"]
 tool = "ngspice"
-description = "A .spiceinit with 'set ngbehavior=ps' in HOME and in the working folder; sky130A inverter testbench. Reference: the run with the engine's init (hsa; inv.raw), which Hefesto must reproduce with the stray files present; the run that reads the stray file (ps-inv.raw) and the effective modes are kept beside it."
+description = "A .spiceinit with 'set ngbehavior=ps' in HOME and in the working folder; sky130A inverter testbench. Reference: the run with the engine's init (hsa; inv.raw), which Hefesto must reproduce with the stray files present; the run that reads the stray file (ps mode: the sky130 .lib fails to load) is kept as its exit status and messages."
 provenance = ["hefesto", "pdk:sky130-ngspice:sky130A/libs.tech/combined/sky130.lib.spice"]
 
 [reference]
@@ -41,15 +41,15 @@ comparator = "raw-tolerance"
 masks = []
 
 [[outputs]]
-name = "ps-inv.raw"
-source = "out/ps-inv.raw"
-comparator = "raw-tolerance"
-masks = []
-
-[[outputs]]
 name = "values.csv"
 source = "out/values.csv"
 comparator = "meas-table:value=1e-3/1e-12"
+masks = []
+
+[[outputs]]
+name = "messages.txt"
+source = "out/messages.txt"
+comparator = "bytes"
 masks = []
 
 [[outputs]]

@@ -30,7 +30,12 @@ ng() {
 magic_run() {
   mkdir -p /work/dut && cp /work/input/*.mag /work/dut/
   (cd /work/dut && magic -dnull -noconsole "$1") > /work/runs/magic.log 2>&1
-  echo "== magic: exit $?"; cat /work/runs/magic.log
+  rc=$?
+  echo "== magic: exit $rc"; cat /work/runs/magic.log
+  # Magic's console, the files it wrote and the node lines of its .ext files (out/magic.txt)
+  { echo "== magic: exit $rc"; sed 's|/work/|<work>/|g' /work/runs/magic.log; echo "== files"
+    (cd /work/dut && ls); for f in /work/dut/*.ext; do echo "== $(basename "$f")"; grep -E '^(node|cap|resist|port) ' "$f"; done
+  } > out/magic.txt
 }
 # dutinc <spice> <out>: the DUT text without its top-level .end (simulation-netlist-preparation)
 dutinc() { grep -v -i '^\.end *$' "$1" > "$2"; }
@@ -48,11 +53,11 @@ tb() { sed "s|@XDUT@|$2|" "/work/input/ref/$1.cir" > "/work/input/ref/$3.cir"; }
 magic_run /work/input/dut.tcl
 [ -f out/buf.spice ] || echo 'buf.spice: not written' >> out/messages.txt
 dutinc out/buf.spice out/buf.inc
-tb tb_all "$(xdut out/buf.inc buf A=in Y=out GND!=0 VDD!=vdd)" all
+tb tb_all "$(xdut out/buf.inc buf A=in Y=out GND=0 VDD=vdd)" all
 ng all all
-tb tb_default "$(xdut out/buf.inc buf A=in Y=out GND!=0 VDD!=vdd)" default
+tb tb_default "$(xdut out/buf.inc buf A=in Y=out GND=0 VDD=vdd)" default
 ng default default
-tb tb_currents "$(xdut out/buf.inc buf A=in Y=out GND!=0 VDD!=vdd)" currents
+tb tb_currents "$(xdut out/buf.inc buf A=in Y=out GND=0 VDD=vdd)" currents
 ng currents currents
 ng sky130 sky130 'set ngbehavior=hsa'
 for f in all default currents sky130; do awk -v m=$f '/^Binary:/ {exit} f {print m ": " $2} /^Variables:/ {f = 1}' out/$f.raw; done > out/names.txt

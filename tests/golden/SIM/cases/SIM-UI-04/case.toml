@@ -41,6 +41,12 @@ comparator = "bytes"
 masks = []
 
 [[outputs]]
+name = "magic.txt"
+source = "out/magic.txt"
+comparator = "bytes"
+masks = []
+
+[[outputs]]
 name = "names.txt"
 source = "out/names.txt"
 comparator = "bytes"

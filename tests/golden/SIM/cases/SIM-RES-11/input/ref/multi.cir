@@ -8,7 +8,8 @@ C1 out 0 1p
 .op
 .control
 set numdgt=12
-run
+op
+tran 1p 10n
 setplot op1
 write /work/out/multi.raw
 set appendwrite

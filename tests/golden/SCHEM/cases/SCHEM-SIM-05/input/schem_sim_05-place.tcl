@@ -10,8 +10,8 @@ proc file_texts {path} {
 }
 proc shown {inst text} {
   if {[catch {xschem translate $inst $text} r]} { return "translate error: $r" }
-  if {[regexp {^tcleval\((.*)\)$} $r -> body]} {
-    if {[catch {uplevel #0 [list subst $body]} v]} { return "tcleval error: $v" }
+  if {[string match {tcleval(*} $r]} {
+    if {[catch {tclpropeval2 $r} v]} { return "tcleval error: $v" }
     return $v
   }
   return $r
@@ -66,12 +66,12 @@ proc vectors_of {text} {
 
 xschem clear force schematic
 set n 0
-foreach path [lsort [glob -nocomplain $librootgf180mcu_fd_pr/nfet_03v3.sym]] {
+foreach path [lsort [glob -nocomplain ${libroot}gf180mcu_fd_pr/nfet_03v3.sym]] {
   incr n; place $path mos M$n
 }
 if {$n == 0} { puts "no symbol matches gf180mcu_fd_pr/nfet_03v3.sym" }
 set n 0
-foreach path [lsort [glob -nocomplain $librootgf180mcu_fd_pr/*npn*.sym]] {
+foreach path [lsort [glob -nocomplain ${libroot}gf180mcu_fd_pr/*npn*.sym]] {
   incr n; place $path bip Q$n
 }
 if {$n == 0} { puts "no symbol matches gf180mcu_fd_pr/*npn*.sym" }

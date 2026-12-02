@@ -30,7 +30,12 @@ ng() {
 magic_run() {
   mkdir -p /work/dut && cp /work/input/*.mag /work/dut/
   (cd /work/dut && magic -dnull -noconsole "$1") > /work/runs/magic.log 2>&1
-  echo "== magic: exit $?"; cat /work/runs/magic.log
+  rc=$?
+  echo "== magic: exit $rc"; cat /work/runs/magic.log
+  # Magic's console, the files it wrote and the node lines of its .ext files (out/magic.txt)
+  { echo "== magic: exit $rc"; sed 's|/work/|<work>/|g' /work/runs/magic.log; echo "== files"
+    (cd /work/dut && ls); for f in /work/dut/*.ext; do echo "== $(basename "$f")"; grep -E '^(node|cap|resist|port) ' "$f"; done
+  } > out/magic.txt
 }
 # dutinc <spice> <out>: the DUT text without its top-level .end (simulation-netlist-preparation)
 dutinc() { grep -v -i '^\.end *$' "$1" > "$2"; }
@@ -49,6 +54,6 @@ magic_run /work/input/dut.tcl
 [ -f out/inv-before.spice ] || echo 'inv-before.spice: not written' >> out/messages.txt
 [ -f out/inv.spice ] || echo 'inv.spice: not written' >> out/messages.txt
 dutinc out/inv.spice out/inv.inc
-tb tb "$(xdut out/inv.inc inv in=in out=out GND!=0 VDD!=vdd)" tran
+tb tb "$(xdut out/inv.inc inv in=in out=out GND=0 VDD=vdd)" tran
 ng tran tran
 exit 0

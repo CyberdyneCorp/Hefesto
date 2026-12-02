@@ -189,7 +189,12 @@ MAGIC_HELPERS = """# magic <script>: headless Magic in /work/dut (the case's .ma
 magic_run() {
   mkdir -p /work/dut && cp /work/input/*.mag /work/dut/
   (cd /work/dut && magic -dnull -noconsole "$1") > /work/runs/magic.log 2>&1
-  echo "== magic: exit $?"; cat /work/runs/magic.log
+  rc=$?
+  echo "== magic: exit $rc"; cat /work/runs/magic.log
+  # Magic's console, the files it wrote and the node lines of its .ext files (out/magic.txt)
+  { echo "== magic: exit $rc"; sed 's|/work/|<work>/|g' /work/runs/magic.log; echo "== files"
+    (cd /work/dut && ls); for f in /work/dut/*.ext; do echo "== $(basename "$f")"; grep -E '^(node|cap|resist|port) ' "$f"; done
+  } > out/magic.txt
 }
 # dutinc <spice> <out>: the DUT text without its top-level .end (simulation-netlist-preparation)
 dutinc() { grep -v -i '^\\.end *$' "$1" > "$2"; }
@@ -260,8 +265,10 @@ EXITS = text_out("exit.csv")
 DIV = "V1 in 0 1.8\nR1 in out 1k\nR2 out 0 2k\n.op"
 RC1_CIRCUIT = "V1 in 0 PULSE(0 1 0 1p 1p 1 2)\nR1 in out 1k\nC1 out 0 1p"
 RC1 = RC1_CIRCUIT + "\n.tran 1p 10n"
-# "RC1 with tstop 1 ms": a 10 ns step keeps it at 1e5 points (with a 1 ps step the default TMAX is 1 ps).
-RC1_LONG = RC1_CIRCUIT + "\n.tran 10n 1m"
+# "RC1 with tstop 1 ms": a 1 us step keeps it at about 1000 points (with a 1 ps step the default TMAX is 1 ps).
+RC1_LONG = RC1_CIRCUIT + "\n.tran 1u 1m"
+# RC1 for the ASCII raw files: a 10 ps step (1000 points) keeps the committed file small.
+RC1_ASCII = RC1_CIRCUIT + "\n.tran 10p 10n"
 END = "length(time)-1"
 
 
@@ -284,7 +291,7 @@ def sky130_inverter(corner: str = "tt", vdd: str = "1.8", temp: str = "") -> str
 
 def sky130_tran_deck(name: str, corner: str = "tt", vdd: str = "1.8", temp: str = "") -> Deck:
     return Deck(name, sky130_inverter(corner, vdd, temp), ["tran1"],
-                echoes=[("v_out_end", f"v(out)[{END}]")])
+                echoes=[(f"v_out_end_{name}", f"v(out)[{END}]")])
 
 
 def single(case_id: str, capability: str, requirements: list[str], description: str, decks: list[Deck],
@@ -361,15 +368,17 @@ def eng_cases() -> list[Case]:
         "SIM-ENG-02", ENG, ["Deterministic engine initialisation"],
         "A .spiceinit with 'set ngbehavior=ps' in HOME and in the working folder; sky130A inverter testbench. "
         "Reference: the run with the engine's init (hsa; inv.raw), which Hefesto must reproduce with the stray "
-        "files present; the run that reads the stray file (ps-inv.raw) and the effective modes are kept beside it.",
+        "files present; the run that reads the stray file (ps mode: the sky130 .lib fails to load) is kept as its "
+        "exit status and messages.",
         [Deck("inv", sky130_inverter(), ["tran1"], echoes=[("v_out_end", f"v(out)[{END}]")],
               extra=['echo "CSV ngbehavior,$ngbehavior"'])],
         [ng("inv", "inv", "sky130"), f"mkdir -p runs/ps && echo '{ps}' > runs/ps/.spiceinit",
          "sed 's|/work/out/inv.raw|/work/out/ps-inv.raw|' input/ref/inv.cir > input/ref/ps-inv.cir",
          "(cd runs/ps && HOME=/work/runs/ps ngspice -b /work/input/ref/ps-inv.cir) > runs/ps.log 2>&1; "
          "echo \"ps,$?\" >> out/exit.csv; cat runs/ps.log",
+         "grep -E '^ *(Error|ERROR)' runs/ps.log | sed 's|/work/|<work>/|g; s|^|ps: |' >> out/messages.txt",
          "grep '^CSV ngbehavior' runs/ps.log | sed 's/^CSV ngbehavior/ps_ngbehavior/' >> out/values.csv"],
-        [raw_out("inv.raw"), raw_out("ps-inv.raw"), VALUES, EXITS],
+        [raw_out("inv.raw"), VALUES, MESSAGES, EXITS],
         ["file mkdir home", "set f [open home/.spiceinit w]; puts $f {set ngbehavior=ps}; close $f",
          "set f [open .spiceinit w]; puts $f {set ngbehavior=ps}; close $f", "set env(HOME) [file normalize home]",
          "sim testbench new eng02", "sim pdk sky130A", "sim dut none input/inv.cir",
@@ -539,19 +548,21 @@ def magic_script(cell: str, steps: list[tuple[str, str]], edit: list[str] = ()) 
         if mode == "rc":
             lines.append("catch {extresist} r; puts \"extresist: $r\"")
         lines += [f"catch {{ext2spice {s}}}" for s in FORCED + MODE[mode]]
+        lines.append(f'puts "{mode}: cthresh [ext2spice cthresh] extresist [ext2spice extresist]"')
         lines += [f"catch {{ext2spice {cell}}} r; puts \"ext2spice {mode}: $r\"",
                   f"catch {{file rename -force {cell}.spice /work/out/{target}}} r"]
     return "\n".join(lines + ["quit -noprompt"]) + "\n"
 
 
 MIN_MODELS = ".model nfet nmos level=1 vto=0.5 kp=200u\n.model pfet pmos level=1 vto=-0.5 kp=100u"
-INV_BINDS = "in=in out=out GND!=0 VDD!=vdd"
-BUF_BINDS = "A=in Y=out GND!=0 VDD!=vdd"
+INV_BINDS = "in=in out=out GND=0 VDD=vdd"
+BUF_BINDS = "A=in Y=out GND=0 VDD=vdd"
 
 
 def layout_tb(name: str, inc: str, analysis: str = ".tran 10p 10n", sources: str = "") -> str:
     src = sources or "Vdd vdd 0 3.3\nVin in 0 pulse(0 3.3 1n 100p 100p 4n 8n)"
-    return f".include /work/out/{inc}\n{MIN_MODELS}\n{src}\n@XDUT@\n{analysis}"
+    # Magic writes the global labels GND! and VDD! as '.global VDD GND': GND is tied to ground here.
+    return f".include /work/out/{inc}\n{MIN_MODELS}\n{src}\nVgnd GND 0 0\n@XDUT@\n{analysis}"
 
 
 def tb_case(case: Case, template: Deck, inc: str, cell: str, binds: str, deck: str) -> None:
@@ -567,7 +578,7 @@ def layout_case(case_id: str, capability: str, requirements: list[str], descript
              "dut.tcl": magic_script(cell, steps, edit)}
     run = ["magic_run /work/input/dut.tcl", *(f"[ -f out/{t} ] || echo '{t}: not written' >> out/messages.txt"
                                              for _, t in steps)]
-    outputs = [(t, f"out/{t}", "bytes", []) for _, t in steps]
+    outputs = [(t, f"out/{t}", "bytes", []) for _, t in steps] + [text_out("magic.txt")]
     return Case(case_id, capability, requirements, description, [], run, outputs, hefesto, files,
                 reason=LAYOUT, magic=True)
 
@@ -624,7 +635,7 @@ def net_layout_cases() -> list[Case]:
                     files={"inv.mag": inv_mag(labels)})
     c.run.append("dutinc out/inv.spice out/inv.inc")
     tb_case(c, Deck("tb", layout_tb("tb", "inv.inc", ".op"), ["op1"], raw="op.raw"), "inv.inc", "inv",
-            "A=in a=out GND!=0 VDD!=vdd", "op")
+            "A=in a=out GND=0 VDD=vdd", "op")
     c.outputs += [raw_out("op.raw"), MESSAGES, EXITS]
     out.append(c)
     c = layout_case("SIM-NET-12", NET, ["Deck delivery"],
@@ -778,8 +789,7 @@ def res_cases() -> list[Case]:
                                                      for _, card in BAD_ANALYSES)],
                       WHOLE, outputs=[MESSAGES, EXITS]))
     stiff = ("V1 in 0 pulse(0 100 1n 1f 1f 1n 2n)\nR1 in out 1\nD1 out 0 dmod\nC1 out 0 1f\n"
-             ".model dmod d is=1e-14 n=0.1\n.options itl4=1 reltol=1e-9 abstol=1e-18 vntol=1e-12 method=gear\n"
-             ".tran 1p 10n")
+             ".model dmod d is=1e-14 n=0.1\n.options delmin=1e-10\n.tran 1p 10n")
     out.append(single("SIM-RES-03", RES, ["Job lifecycle"],
                       "A deck failing with 'Timestep too small': the final state, the diagnostic and the partial data "
                       "(the reference's messages and the plot it keeps).",
@@ -788,7 +798,8 @@ def res_cases() -> list[Case]:
     out.append(single("SIM-RUN-03", RES, ["Progress reporting"],
                       "An .op + .tran job, then the same job run 3 more times in one engine: the status strings and "
                       "derived progress (Q-SIM-14) are Hefesto's; the reference gives both plots.",
-                      [Deck("optran", RC1 + "\n.op", ["op1", "tran1"], echoes=[("v_out_end", f"v(out)[{END}]")])],
+                      [Deck("optran", RC1 + "\n.op", ["op1", "tran1"], control=["op", "tran 1p 10n"],
+                            echoes=[("v_out_end", f"v(out)[{END}]")])],
                       ["sim testbench new run03", "sim dut none input/optran.cir", "set f [open out/progress.txt w]",
                        "for {set k 0} {$k < 4} {incr k} {set j [sim run]; while {[lindex [sim status $j] 0] ne "
                        "{completed}} {puts $f \"$k [sim status $j]\"}}", "close $f",
@@ -796,7 +807,7 @@ def res_cases() -> list[Case]:
     out.append(single("SIM-RES-04", RES, ["Pause, resume and cancel"],
                       "RC1 with tstop 100 ns paused at about 40 ns and resumed: the time vector is monotonic and the "
                       "vectors equal the uninterrupted reference run.",
-                      [rc1_deck("rc1", RC1_CIRCUIT + "\n.tran 1p 100n")],
+                      [rc1_deck("rc1", RC1_CIRCUIT + "\n.tran 100p 100n")],
                       ["sim testbench new res04", "sim dut none input/rc1.cir", "set j [sim run]",
                        "while {[lindex [sim status $j] 1] < 0.4} {after 1}", "sim pause $j", "after 100",
                        "sim resume $j", "while {[lindex [sim status $j] 0] ne {completed}} {after 10}",
@@ -862,7 +873,7 @@ def res09() -> Case:
     for name, body, plot in (("op", DIV, "op1"), ("tran", RC1, "tran1"),
                              ("ac", ANALYSIS_CIRCUIT + "\n.ac dec 10 1 1g", "ac1")):
         decks.append(Deck(f"{name}-bin", body, [plot]))
-        decks.append(Deck(f"{name}-ascii", body, [plot], ascii=True))
+        decks.append(Deck(f"{name}-ascii", RC1_ASCII if name == "tran" else body, [plot], ascii=True))
     load = ".control\nset numdgt=12\n" + "\n".join(
         f"load /work/out/{d.name}.raw\nlet hv_{d.name.replace('-', '_')} = {e}\necho \"CSV load_{d.name},$&hv_{d.name.replace('-', '_')}\""
         for d, e in zip(decks, ["v(out)", "v(out)", f"v(out)[{END}]", f"v(out)[{END}]", "mag(v(out)[10])",
@@ -879,8 +890,8 @@ def res09() -> Case:
 
 
 def res11() -> Case:
-    multi = Deck("multi", RC1 + "\n.op", ["op1", "tran1"])
-    decks = [Deck("tran47", RC1, ["tran1"]), Deck("tran47a", RC1, ["tran1"], ascii=True),
+    multi = Deck("multi", RC1 + "\n.op", ["op1", "tran1"], control=["op", "tran 1p 10n"])
+    decks = [Deck("tran47", RC1, ["tran1"]), Deck("tran47a", RC1_ASCII, ["tran1"], ascii=True),
              Deck("acnopad", ANALYSIS_CIRCUIT + "\n.ac dec 10 1 1g", ["ac1"], control=["set nopadding", "run"]),
              Deck("acpad", ANALYSIS_CIRCUIT + "\n.ac dec 10 1 1g", ["ac1"]), multi]
     imports = ["tran47", "tran47a", "acnopad", "acpad", "multi", "trunc"]

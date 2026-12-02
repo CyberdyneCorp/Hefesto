@@ -30,7 +30,12 @@ ng() {
 magic_run() {
   mkdir -p /work/dut && cp /work/input/*.mag /work/dut/
   (cd /work/dut && magic -dnull -noconsole "$1") > /work/runs/magic.log 2>&1
-  echo "== magic: exit $?"; cat /work/runs/magic.log
+  rc=$?
+  echo "== magic: exit $rc"; cat /work/runs/magic.log
+  # Magic's console, the files it wrote and the node lines of its .ext files (out/magic.txt)
+  { echo "== magic: exit $rc"; sed 's|/work/|<work>/|g' /work/runs/magic.log; echo "== files"
+    (cd /work/dut && ls); for f in /work/dut/*.ext; do echo "== $(basename "$f")"; grep -E '^(node|cap|resist|port) ' "$f"; done
+  } > out/magic.txt
 }
 # dutinc <spice> <out>: the DUT text without its top-level .end (simulation-netlist-preparation)
 dutinc() { grep -v -i '^\.end *$' "$1" > "$2"; }
@@ -48,6 +53,6 @@ tb() { sed "s|@XDUT@|$2|" "/work/input/ref/$1.cir" > "/work/input/ref/$3.cir"; }
 magic_run /work/input/dut.tcl
 [ -f out/inv.spice ] || echo 'inv.spice: not written' >> out/messages.txt
 dutinc out/inv.spice out/inv.inc
-tb tb "$(xdut out/inv.inc inv A=in a=out GND!=0 VDD!=vdd)" op
+tb tb "$(xdut out/inv.inc inv A=in a=out GND=0 VDD=vdd)" op
 ng op op
 exit 0

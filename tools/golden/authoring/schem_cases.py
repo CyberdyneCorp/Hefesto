@@ -1049,7 +1049,7 @@ NGSPICE_LOG = ("ngspice.txt", "out/ngspice.txt", "bytes",
 
 # Tcl helpers of the xschem passes: the text records of a schematic or symbol file (a 'T {text} ...' record is a
 # Tcl list, completed over lines with 'info complete'), and the display value of a text: xschem translate, then,
-# for a 'tcleval(...)' result, its body substituted at the global level (what a displayed tcleval text shows).
+# for a 'tcleval(...)' result, xschem's own tclpropeval2 of it (what a displayed tcleval text shows).
 SIM_TCL_HELPERS = r'''proc file_texts {path} {
   set f [open $path]; set lines [split [read $f] \n]; close $f
   set out {}; set acc {}
@@ -1062,8 +1062,8 @@ SIM_TCL_HELPERS = r'''proc file_texts {path} {
 }
 proc shown {inst text} {
   if {[catch {xschem translate $inst $text} r]} { return "translate error: $r" }
-  if {[regexp {^tcleval\((.*)\)$} $r -> body]} {
-    if {[catch {uplevel #0 [list subst $body]} v]} { return "tcleval error: $v" }
+  if {[string match {tcleval(*} $r]} {
+    if {[catch {tclpropeval2 $r} v]} { return "tcleval error: $v" }
     return $v
   }
   return $r
@@ -1180,7 +1180,7 @@ def place_pass1(name: str, devices: list[tuple[str, str, str]], annotators: list
     print the SAVE lines of every text."""
     lines = [SIM_TCL_HELPERS + PLACE_TCL, "xschem clear force schematic"]
     for pattern, kind, prefix in devices:
-        lines.append(f'set n 0\nforeach path [lsort [glob -nocomplain $libroot{pattern}]] {{\n'
+        lines.append(f'set n 0\nforeach path [lsort [glob -nocomplain ${{libroot}}{pattern}]] {{\n'
                      f'  incr n; place $path {kind} {prefix}$n\n}}\n'
                      f'if {{$n == 0}} {{ puts "no symbol matches {pattern}" }}')
     for pattern, ref in annotators:

@@ -30,5 +30,6 @@ ng inv inv 'set ngbehavior=hsa'
 mkdir -p runs/ps && echo 'set ngbehavior=ps' > runs/ps/.spiceinit
 sed 's|/work/out/inv.raw|/work/out/ps-inv.raw|' input/ref/inv.cir > input/ref/ps-inv.cir
 (cd runs/ps && HOME=/work/runs/ps ngspice -b /work/input/ref/ps-inv.cir) > runs/ps.log 2>&1; echo "ps,$?" >> out/exit.csv; cat runs/ps.log
+grep -E '^ *(Error|ERROR)' runs/ps.log | sed 's|/work/|<work>/|g; s|^|ps: |' >> out/messages.txt
 grep '^CSV ngbehavior' runs/ps.log | sed 's/^CSV ngbehavior/ps_ngbehavior/' >> out/values.csv
 exit 0

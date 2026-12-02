@@ -16,6 +16,7 @@ catch {ext2spice merge none}
 catch {ext2spice short resistor}
 catch {ext2spice cthresh infinite}
 catch {ext2spice extresist off}
+puts "none: cthresh [ext2spice cthresh] extresist [ext2spice extresist]"
 catch {ext2spice inv} r; puts "ext2spice none: $r"
 catch {file rename -force inv.spice /work/out/inv-none.spice} r
 catch {ext2spice format ngspice}
@@ -30,6 +31,7 @@ catch {ext2spice merge none}
 catch {ext2spice short resistor}
 catch {ext2spice cthresh 0}
 catch {ext2spice extresist off}
+puts "c: cthresh [ext2spice cthresh] extresist [ext2spice extresist]"
 catch {ext2spice inv} r; puts "ext2spice c: $r"
 catch {file rename -force inv.spice /work/out/inv-c.spice} r
 catch {extresist} r; puts "extresist: $r"
@@ -45,6 +47,7 @@ catch {ext2spice merge none}
 catch {ext2spice short resistor}
 catch {ext2spice cthresh 0}
 catch {ext2spice extresist on}
+puts "rc: cthresh [ext2spice cthresh] extresist [ext2spice extresist]"
 catch {ext2spice inv} r; puts "ext2spice rc: $r"
 catch {file rename -force inv.spice /work/out/inv-rc.spice} r
 quit -noprompt

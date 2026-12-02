@@ -1466,7 +1466,7 @@ reason = "no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim e
 
 [SIM-ENG-02]
 deferred = "M9"
-outputs = ["inv.raw", "ps-inv.raw", "values.csv", "exit.csv"]
+outputs = ["inv.raw", "values.csv", "messages.txt", "exit.csv"]
 reason = "needs the PDK ngspice data sets on a ci.yml replay leg (only golden-capture.yml fetches them) and the replay driver; no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
 
 [SIM-ENG-03]
@@ -1537,22 +1537,22 @@ reason = "the Hefesto-only part of the case (states, timelines, texts) has no re
 
 [SIM-NET-01]
 deferred = "M9"
-outputs = ["inv-before.spice", "inv.spice", "tran.raw", "values.csv", "exit.csv"]
+outputs = ["inv-before.spice", "inv.spice", "magic.txt", "tran.raw", "values.csv", "exit.csv"]
 reason = "the layout DUT path needs the 13.4/14.2 layout netlister fixes of round 7 (extresist w=, rnode names) and the replay driver of the compared files (task 14.1); no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
 
 [SIM-NET-02]
 deferred = "M9"
-outputs = ["inv-none.spice", "inv-c.spice", "inv-rc.spice"]
+outputs = ["inv-none.spice", "inv-c.spice", "inv-rc.spice", "magic.txt"]
 reason = "the layout DUT path needs the 13.4/14.2 layout netlister fixes of round 7 (extresist w=, rnode names) and the replay driver of the compared files (task 14.1); no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
 
 [SIM-NET-03]
 deferred = "M9"
-outputs = ["buf.spice", "tran.raw", "vectors.txt", "exit.csv"]
+outputs = ["buf.spice", "magic.txt", "tran.raw", "vectors.txt", "exit.csv"]
 reason = "the layout DUT path needs the 13.4/14.2 layout netlister fixes of round 7 (extresist w=, rnode names) and the replay driver of the compared files (task 14.1); no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
 
 [SIM-NET-04]
 deferred = "M9"
-outputs = ["inv.spice", "op.raw", "messages.txt", "exit.csv"]
+outputs = ["inv.spice", "magic.txt", "op.raw", "messages.txt", "exit.csv"]
 reason = "the layout DUT path needs the 13.4/14.2 layout netlister fixes of round 7 (extresist w=, rnode names) and the replay driver of the compared files (task 14.1); no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
 
 [SIM-NET-05]
@@ -1592,7 +1592,7 @@ reason = "no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim e
 
 [SIM-NET-12]
 deferred = "M9"
-outputs = ["inv-before.spice", "inv-after.spice"]
+outputs = ["inv-before.spice", "inv-after.spice", "magic.txt"]
 reason = "the layout DUT path needs the 13.4/14.2 layout netlister fixes of round 7 (extresist w=, rnode names) and the replay driver of the compared files (task 14.1); no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
 
 [SIM-RES-01]
@@ -1622,7 +1622,7 @@ reason = "no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim e
 
 [SIM-RES-06]
 deferred = "M9"
-outputs = ["buf.spice", "default.raw", "all.raw", "currents.raw", "list.raw", "exit.csv"]
+outputs = ["buf.spice", "magic.txt", "default.raw", "all.raw", "currents.raw", "list.raw", "exit.csv"]
 reason = "the layout DUT path needs the 13.4/14.2 layout netlister fixes of round 7 (extresist w=, rnode names) and the replay driver of the compared files (task 14.1); no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
 
 [SIM-RES-07]
@@ -1677,17 +1677,17 @@ reason = "the Hefesto-only part of the case (states, timelines, texts) has no re
 
 [SIM-UI-04]
 deferred = "M9"
-outputs = ["buf.spice", "names.txt", "exit.csv"]
+outputs = ["buf.spice", "magic.txt", "names.txt", "exit.csv"]
 reason = "the layout DUT path needs the 13.4/14.2 layout netlister fixes of round 7 (extresist w=, rnode names) and the replay driver of the compared files (task 14.1); no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
 
 [SIM-UI-05]
 deferred = "M9"
-outputs = ["inv.spice", "op.raw", "values.csv", "exit.csv"]
+outputs = ["inv.spice", "magic.txt", "op.raw", "values.csv", "exit.csv"]
 reason = "the layout DUT path needs the 13.4/14.2 layout netlister fixes of round 7 (extresist w=, rnode names) and the replay driver of the compared files (task 14.1); no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
 
 [SIM-UI-06]
 deferred = "M9"
-outputs = ["inv-rc.spice", "rc.raw", "values.csv", "exit.csv"]
+outputs = ["inv-rc.spice", "magic.txt", "rc.raw", "values.csv", "exit.csv"]
 reason = "the layout DUT path needs the 13.4/14.2 layout netlister fixes of round 7 (extresist w=, rnode names) and the replay driver of the compared files (task 14.1); no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
 
 [SIM-UI-07]

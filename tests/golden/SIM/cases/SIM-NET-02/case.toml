@@ -39,3 +39,9 @@ name = "inv-rc.spice"
 source = "out/inv-rc.spice"
 comparator = "bytes"
 masks = []
+
+[[outputs]]
+name = "magic.txt"
+source = "out/magic.txt"
+comparator = "bytes"
+masks = []
