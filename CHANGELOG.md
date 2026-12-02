@@ -260,6 +260,15 @@ release notices.
   such as `1e-6`. 39 `comp.out`/`comp.json` golden outputs now replay.
 - **`si` in the command bar** runs `sideways` again with magic-compat ON, as
   in Magic; with it OFF it is ambiguous between `sideways` and `sim`.
+- **Simulation round 7.** The PDK model descriptors of sky130A/B,
+  gf180mcuC/D and sg13g2 are bundled (model lines, corners, init commands);
+  every job is loaded with exactly one `set ngbehavior=` (`hsa` without a
+  PDK). Deck files resolve through `$PDK_ROOT`/`$PDKPATH`, the PDK's model
+  folder and the project folder; a schematic deck's missing files are
+  commented out with a warning, and analyses inside a kept `.control`
+  section count. Each stored job gets `job.json`. `hefesto-cli` waits for
+  queued simulation jobs at the end of a script and exits non-zero when
+  one failed.
 
 ## Unreleased (M8: schematic capture, in progress)
 
