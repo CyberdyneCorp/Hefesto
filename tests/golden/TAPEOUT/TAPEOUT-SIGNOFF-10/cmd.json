@@ -94,9 +94,28 @@
       "patch": {
         "REPORTS_PATH": "{out}"
       },
+      "keep": []
+    },
+    {
+      "name": "deck-gf180mcu-flat",
+      "kind": "deck",
+      "deck": "{pdk_root}/gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc",
+      "rd": {
+        "input": "{input}/ws_magic_errors.gds",
+        "report": "{out}/gf180mcu_drc.lyrdb",
+        "topcell": "ws_magic_errors",
+        "variant": "gf180mcuD",
+        "run_mode": "flat",
+        "threads": "1",
+        "decks": "all,-density,-antenna"
+      },
+      "env": {
+        "PDK_ROOT": "{pdk_root}",
+        "PDK": "gf180mcuD"
+      },
       "keep": [
         {
-          "from": "drc_gf180mcuD.xml",
+          "from": "gf180mcu_drc.lyrdb",
           "to": "ws_magic_errors.gf180mcu_drc.lyrdb",
           "format": "lyrdb",
           "raw": false

@@ -574,13 +574,23 @@ def case10() -> Case:
     ref = [tt_check("tt-magic_drc-gf180mcuD", "magic_drc", "{input}/ws_magic_errors.gds", "ws_magic_errors",
                     pdk="gf180mcuD", keep=(keep("magic_drc.txt", "ws_magic_errors.magic_drc.txt"),)),
            tt_check("tt-klayout_gf180mcuD_drc", "klayout_gf180mcuD_drc", "{input}/ws_magic_errors.gds", "ws_magic_errors",
-                    pdk="gf180mcuD", keep=(keep("drc_gf180mcuD.xml", "ws_magic_errors.gf180mcu_drc.lyrdb", "lyrdb"),))]
+                    pdk="gf180mcuD"),
+           {"name": "deck-gf180mcu-flat", "kind": "deck",
+            "deck": "{pdk_root}/gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc",
+            "rd": {"input": "{input}/ws_magic_errors.gds", "report": "{out}/gf180mcu_drc.lyrdb",
+                   "topcell": "ws_magic_errors", "variant": "gf180mcuD", "run_mode": "flat", "threads": "1",
+                   "decks": "all,-density,-antenna"},
+            "env": {"PDK_ROOT": "{pdk_root}", "PDK": "gf180mcuD"},
+            "keep": [keep("gf180mcu_drc.lyrdb", "ws_magic_errors.gf180mcu_drc.lyrdb", "lyrdb")]}]
     oracle = [{"name": "ws", "items": [item("magic-drc", "warning", severity="warning")]}]
     return Case(
         10, "Magic DRC non-gating on wafer.space", ["Magic DRC sign-off run", "Position on KLayout DRC decks"],
         "gf180mcuD", "G (wafer.space 0p5x0p5): three Metal1 shapes 0.20 um wide", "item severities; ready state",
-        "KLayout 0.30.0 running the pinned `gf180mcu.drc` (tt's `klayout_gf180mcuD_drc`, decks "
-        "`all,-density,-antenna`) and Magic 8.3.694 running tt's `magic_drc.tcl` with the gf180mcuD `.magicrc`.",
+        "KLayout 0.30.0 running the pinned `gf180mcu.drc` with decks `all,-density,-antenna`, and Magic 8.3.694 "
+        "running tt's `magic_drc.tcl` with the gf180mcuD `.magicrc`. tt's `klayout_gf180mcuD_drc` runs the deck in "
+        "`deep` mode, which stops in KLayout 0.30.0 with \"Heap lost: the DeepShapeStore container no longer "
+        "exists in Region::edges\" at rule V1.1 (tt asks for KLayout >= 0.30.8); its failed verdict is kept, and "
+        "the deck reference is the same deck run directly with `run_mode=flat` (step `deck-gf180mcu-flat`).",
         "the Magic DRC item's severity (`oracle.json`); the deck item's result against the captured `.lyrdb`; "
         "`ready` as derived below.",
         files, [signoff_run("ws", "ws_magic_errors.gds", "waferspace-gf180mcu", overrides={"slot": "0p5x0p5"},

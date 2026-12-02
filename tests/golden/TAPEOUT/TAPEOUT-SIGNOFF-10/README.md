@@ -12,10 +12,11 @@ G (wafer.space 0p5x0p5): three Metal1 shapes 0.20 um wide.
 
 ## Reference
 
-KLayout 0.30.0 running the pinned `gf180mcu.drc` (tt's `klayout_gf180mcuD_drc`, decks `all,-density,-antenna`) and Magic 8.3.694 running tt's `magic_drc.tcl` with the gf180mcuD `.magicrc`.
+KLayout 0.30.0 running the pinned `gf180mcu.drc` with decks `all,-density,-antenna`, and Magic 8.3.694 running tt's `magic_drc.tcl` with the gf180mcuD `.magicrc`. tt's `klayout_gf180mcuD_drc` runs the deck in `deep` mode, which stops in KLayout 0.30.0 with "Heap lost: the DeepShapeStore container no longer exists in Region::edges" at rule V1.1 (tt asks for KLayout >= 0.30.8); its failed verdict is kept, and the deck reference is the same deck run directly with `run_mode=flat` (step `deck-gf180mcu-flat`).
 
 - `tt-magic_drc-gf180mcuD` (python)
 - `tt-klayout_gf180mcuD_drc` (python)
+- `deck-gf180mcu-flat` (deck)
 
 Reference outputs are captured only in CI (`golden-capture.yml`, job `signoff-ref`) into `expected/`.
 
