@@ -14,7 +14,6 @@
 
 #include <algorithm>
 #include <array>
-#include <cstdio>
 #include <set>
 
 #include "runtime.hpp"
@@ -121,11 +120,11 @@ bool selected(const CellEntry& entry, const CellsQuery& query) noexcept {
 std::string hash_header(std::size_t total) {
   constexpr std::size_t kBins = 1000;
   const std::size_t used = std::min(total, kBins);
-  const double per_bin = used == 0 ? 0.0 : static_cast<double>(total) / static_cast<double>(used);
-  std::array<char, 32> ratio{};
-  std::snprintf(ratio.data(), ratio.size(), "%.2f", per_bin);
+  // n/u with two decimals, rounded half up, independent of the C locale.
+  const std::size_t hundredths = used == 0 ? 0 : (total * 200 + used) / (2 * used);
+  const std::string cents = std::to_string(100 + hundredths % 100).substr(1);
   return "Hash table: " + std::to_string(used) + " of " + std::to_string(kBins) + " bins used; " +
-         std::to_string(total) + " cells total (" + ratio.data() + " per bin)";
+         std::to_string(total) + " cells total (" + std::to_string(hundredths / 100) + "." + cents + " per bin)";
 }
 
 /// The words of `cells`; false when there are two cell references.
