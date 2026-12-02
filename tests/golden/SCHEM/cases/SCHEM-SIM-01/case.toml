@@ -52,7 +52,7 @@ masks = []
 name = "ngspice.txt"
 source = "out/ngspice.txt"
 comparator = "bytes"
-masks = ["regex:(?m)^.*([Ee]lapsed|CPU time|[Tt]otal analysis time|[Dd]ate:).*$", "regex:Reference value :[^\\n]*"]
+masks = ["regex:(?m)^.*([Ee]lapsed|CPU time|[Tt]otal analysis time|[Dd]ate:).*$", "regex:(?:\\n[ \\t\\r]*(?:Reference value :[^\\n]*)?)+(?=\\n)"]
 
 [[outputs]]
 name = "stdout.txt"
