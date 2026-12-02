@@ -334,6 +334,13 @@ std::optional<Value> join(const Key& key, const Value& a, const Value& b, bool s
   return std::nullopt;
 }
 
+// GCC 13 to 15 report a bogus -Wmaybe-uninitialized at -O2 for the
+// optional<Value> members of TopologyValue once inlined into fold_topology
+// (not Clang).
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wmaybe-uninitialized"
+#endif
 /// Reads a network as a circuit for one key: a record without a marker is
 /// in parallel with the record before it, a series marker starts a new term
 /// of the current branch, and a group-open marker starts a new branch in
@@ -433,6 +440,9 @@ bool fold_topology(Network& network, const Keys& keys, const PropertySettings& s
   network.assign(1, std::move(result));
   return true;
 }
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC diagnostic pop
+#endif
 
 namespace {
 
