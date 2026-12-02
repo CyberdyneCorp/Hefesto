@@ -556,7 +556,7 @@ void chunked(const frames::Message& message, FakeChannel& worker) {
   worker.emit(frames::Reply{static_cast<std::uint8_t>(cmd.command), true, ""});
   if (cmd.command == frames::Command::run) {
     const std::vector<double>& v = awkward_values();
-    const auto n = static_cast<std::uint64_t>(v.size());
+    const std::uint64_t n = v.size();
     worker.emit(frames::StateChange{frames::State::running});
     worker.emit(frames::VecChunk{"time", "time", false, n, 0, {v[0], v[1]}, {}});
     worker.emit(frames::VecChunk{"time", "time", false, n, 2, {v[2], v[3], v[4]}, {}});
