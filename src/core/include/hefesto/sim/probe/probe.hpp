@@ -108,7 +108,49 @@ struct LayoutSelection {
   const db::CellDef* root = nullptr;
   LayoutPoint point;
   NodeNaming naming;  // added in M9 R1
+  /// Added in M9 R7 (SIMLAYOUT): which paint at `point` is the node when
+  /// several planes have paint there (a diffusion inside a well). `type`:
+  /// the tile type name the netlister's map gives (the `.ext` node's
+  /// layer; empty: unknown); `also_on`: points the node must also reach
+  /// (other nodes of the same `extresist` network). The node is the first
+  /// paint at the point, in plane order, of type `type` (when given) whose
+  /// node reaches every point of `also_on`; when none qualifies, the first
+  /// paint at the point, as before.
+  std::string type;
+  std::vector<LayoutPoint> also_on;
 };
+
+/// Added in M9 R7 (SIMLAYOUT): the two ends of an `extresist` resistor
+/// (its `rnode` points).
+struct SegmentEnds {
+  LayoutPoint a;
+  LayoutPoint b;
+};
+
+/// The segment's width across its conductor and that layer's thickness, in
+/// µm; nullopt when unknown.
+struct SegmentSize {
+  std::optional<double> width_um;
+  std::optional<double> thickness_um;
+
+  friend bool operator==(const SegmentSize&, const SegmentSize&) = default;
+};
+
+/// Added in M9 R7 (SIMLAYOUT; simulation-ui-and-crossprobe "Data feed to 3D
+/// overlays"): the size of each segment of the node of `selection` (found
+/// as node_name finds it). The `.res.ext` file keeps no resistor geometry,
+/// so it is measured on the layout: a segment runs east-west when its ends
+/// differ at least as much in x as in y, else north-south; its conductor is
+/// the node's tile of a non-contact type with a resistance class whose
+/// extent along that direction overlaps the ends' span the most (ties: the
+/// nearest across it, then search order); the width is that tile's extent
+/// across the direction (corner-stitched tiles are maximal horizontal
+/// strips, as the tiles extresist measures), the thickness the extraction
+/// style's thickness of its type (none when zero). `microns_per_unit`
+/// converts internal units. A segment no tile overlaps has no size.
+[[nodiscard]] diag::Outcome<std::vector<SegmentSize>> segment_sizes(const LayoutSelection& selection,
+                                                                   const std::vector<SegmentEnds>& segments,
+                                                                   double microns_per_unit);
 
 /// True when `point` lies on the selected node, following the node's
 /// connectivity through the extracted hierarchy.

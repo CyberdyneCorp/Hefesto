@@ -120,6 +120,11 @@ std::optional<ResistorEdge> edge_of(const std::vector<std::string>& words, const
       edge.width_um = *width * kMetresToMicrons;
     }
   }
+  // M9 R7 (SIMLAYOUT): the segment geometry the preparation measured.
+  if (const ResistorSegment* segment = names.find_segment(words[0])) {
+    edge.width_um = edge.width_um ? edge.width_um : segment->width_um;
+    edge.thickness_um = segment->thickness_um;
+  }
   return edge;
 }
 

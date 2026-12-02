@@ -19,11 +19,18 @@
 // The map is immutable once built, ordered by `spice_name` for deterministic
 // iteration, with a second sorted index over `layout_name`.
 //
+// Added in M9 R7 (SIMLAYOUT): the map also carries the segment geometry of
+// the DUT subcircuit's `extresist` resistors (ResistorSegment, by card
+// name), which the deck text does not give (ext2spice writes no `w=` on
+// them, as Magic). sim::read_resistor_edges takes a resistor's width and
+// thickness from it when the card has no `w=`.
+//
 // Owner: SIMPROBE (SIMDECK builds the map).
 
 #pragma once
 
 #include <cstddef>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -52,10 +59,21 @@ struct NetNameEntry {
   std::string rnode;
 };
 
+/// Added in M9 R7 (SIMLAYOUT): the segment of an `extresist` resistor of
+/// the DUT subcircuit (card `name`, as the deck writes it): its width across
+/// the conductor and that layer's thickness, in µm; nullopt when unknown.
+struct ResistorSegment {
+  std::string name;
+  std::optional<double> width_um;
+  std::optional<double> thickness_um;
+
+  friend bool operator==(const ResistorSegment&, const ResistorSegment&) = default;
+};
+
 class NetNameMap {
  public:
   NetNameMap() = default;
-  explicit NetNameMap(std::vector<NetNameEntry> entries);
+  explicit NetNameMap(std::vector<NetNameEntry> entries, std::vector<ResistorSegment> segments = {});
 
   /// The entries sorted by (spice_name, rnode).
   [[nodiscard]] std::span<const NetNameEntry> entries() const noexcept { return entries_; }
@@ -73,9 +91,15 @@ class NetNameMap {
   /// `xdut.<lower-case name>`, or, for a DUT port, a global or ground, a
   /// name outside `xdut.`. nullptr when the DUT has no such node in the map.
   [[nodiscard]] const NetNameEntry* find_dut_node(std::string_view name) const;
+  /// Added in M9 R7: the segment of the DUT resistor card `name` (exact
+  /// name); nullptr when the map has none.
+  [[nodiscard]] const ResistorSegment* find_segment(std::string_view name) const;
+  /// The segments, sorted by name.
+  [[nodiscard]] std::span<const ResistorSegment> segments() const noexcept { return segments_; }
 
  private:
   std::vector<NetNameEntry> entries_;
+  std::vector<ResistorSegment> segments_;  // sorted by name
   std::vector<std::size_t> by_layout_name_;  // indices into entries_, sorted by (layout_name, rnode)
   std::vector<std::size_t> dut_nodes_;       // indices of the DUT's own entries, in entries_ order
 };
