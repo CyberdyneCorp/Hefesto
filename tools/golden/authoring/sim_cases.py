@@ -255,6 +255,10 @@ def text_out(name: str) -> tuple[str, str, str, list[str]]:
     return (name, f"out/{name}", "bytes", [])
 
 
+# Masks of time-dependent lines (verify run 46806285994): Magic's build stamp and the raw header's Date: line
+# of a file compared byte for byte.
+MAGIC_BUILD_MASK = "regex:Compiled on [^\n]*"
+DATE_MASK = "regex:(?m)^Date: [^\n]*"
 VALUES = values_out()
 MESSAGES = text_out("messages.txt")
 EXITS = text_out("exit.csv")
@@ -579,7 +583,7 @@ def layout_case(case_id: str, capability: str, requirements: list[str], descript
              "dut.tcl": magic_script(cell, steps, edit)}
     run = ["magic_run /work/input/dut.tcl", *(f"[ -f out/{t} ] || echo '{t}: not written' >> out/messages.txt"
                                              for _, t in steps)]
-    outputs = [(t, f"out/{t}", "bytes", []) for _, t in steps] + [text_out("magic.txt")]
+    outputs = [(t, f"out/{t}", "bytes", []) for _, t in steps] + [("magic.txt", "out/magic.txt", "bytes", [MAGIC_BUILD_MASK])]
     return Case(case_id, capability, requirements, description, [], run, outputs, hefesto, files,
                 reason=LAYOUT, magic=True)
 
@@ -907,7 +911,7 @@ def res11() -> Case:
                ["sim testbench new res11", *(f"catch {{sim import out/{n}.raw}} r; puts $r" for n in imports)], WHOLE)
     c.files["ref/load.cir"] = f"* load the raw files\n{DECK_HEADER}{load}\n.end\n"
     c.run += ["head -c 3000 out/tran47.raw > out/trunc.raw", "ng load load"]
-    c.outputs = [*(raw_out(f"{n}.raw") for n in imports[:-1]), text_out("trunc.raw"), VALUES, MESSAGES, EXITS]
+    c.outputs = [*(raw_out(f"{n}.raw") for n in imports[:-1]), ("trunc.raw", "out/trunc.raw", "bytes", [DATE_MASK]), VALUES, MESSAGES, EXITS]
     return c
 
 

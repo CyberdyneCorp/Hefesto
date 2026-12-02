@@ -38,7 +38,8 @@ masks = []
 name = "magic.txt"
 source = "out/magic.txt"
 comparator = "bytes"
-masks = []
+masks = ["regex:Compiled on [^
+]*"]
 
 [[outputs]]
 name = "tran.raw"

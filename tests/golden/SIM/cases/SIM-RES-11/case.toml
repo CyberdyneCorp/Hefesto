@@ -56,7 +56,8 @@ masks = []
 name = "trunc.raw"
 source = "out/trunc.raw"
 comparator = "bytes"
-masks = []
+masks = ["regex:(?m)^Date: [^
+]*"]
 
 [[outputs]]
 name = "values.csv"

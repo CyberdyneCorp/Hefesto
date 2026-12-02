@@ -1045,7 +1045,9 @@ mkdir -p /work/osdi
 ''' + "".join(f'openvaf-r -D__NGSPICE__ -o /work/osdi/{m}.osdi /work/input/pdk/ihp-sg13g2/libs.tech/verilog-a/{src} '
               f'> /work/runs/openvaf-{m}.log 2>&1 || echo "openvaf {m} failed"\n' for m, src in IHP_MODULES.items())
 NGSPICE_LOG = ("ngspice.txt", "out/ngspice.txt", "bytes",
-               [r"regex:(?m)^.*([Ee]lapsed|CPU time|[Tt]otal analysis time|[Dd]ate:).*$"])
+               [r"regex:(?m)^.*([Ee]lapsed|CPU time|[Tt]otal analysis time|[Dd]ate:).*$",
+                # the transient progress lines ngspice prints as it goes (verify run 46806285994)
+                r"regex:Reference value :[^\n]*"])
 
 # Tcl helpers of the xschem passes: the text records of a schematic or symbol file (a 'T {text} ...' record is a
 # Tcl list, completed over lines with 'info complete'), and the display value of a text: xschem translate, then,
