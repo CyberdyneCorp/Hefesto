@@ -321,3 +321,23 @@ These capabilities are `native` and have no Magic counterpart. "Evidence" theref
   - (c) No gate in M9.
 - Recommendation: (a). It measures what Hefesto controls, it is stable across runners because it is a ratio, and it catches a slow IPC path.
 - Resolution: platform — option (a): Hefesto overhead (job time minus ngspice's own `rusage` analysis time) at most 10 % of ngspice's time on the three reference decks; a 1 000-sample Monte Carlo of the inverter scales by at least 0.6 × `w` for every `w` up to `min(4, physical_cores − 1)` of the measuring runner. Approved by the user 2026-11-22.
+
+### Q-SIM-29: Layout DUT behaviours no Q-row covered (records R5-2)
+- Kind: other
+- Status: approved 2026-12-01 (user decision, recommended option: all six as implemented) (raised 2026-11-30 by SIMDECK as R5-2 of `docs/decisions/m9-decision-table.md`; heading added by the GOLDEN/DECIDE workstream of M9 round 7 so the row has an open-questions entry, no new choice)
+- ngspice behavior: n/a (native deck preparation; Magic's `ext2spice` writes the DUT text these rules act on).
+- Evidence: `docs/decisions/m9-decision-table.md` R5-2; design "As landed (SIMDECK layout DUT; M9 R5)"; `src/core/src/sim/deck/` layout DUT preparation; `tests/unit/sim/deck/layout_dut_test.cpp`.
+- Options: (a) keep all six as implemented, in both `magic-compat` modes | (b) decide each item separately
+- Recommendation: (a).
+- Spec effect: `simulation-netlist-preparation` "Case-collision handling", "sg13g2 mismatch flag on extracted devices", "Parasitic modes", "Net name map" (scenarios owned by SIMLAYOUT in round 7).
+- Resolution: other: (a): (a) case-collision renames skip a generated name already in use (`N`, `n`, `n__c1` gives `n__c2`); nodes and instances are separate namespaces per subcircuit; an instance rename logs `Renamed instance <old> to <new> (case collision)` (`SIM-DECK-018`); (b) `mm_ok=1` goes on `M`/`X` cards whose model matches `sg13_*_nmos|pmos`, whatever the PDK is called, only in the Monte Carlo modes `mismatch` and `both`; (c) mode `rc` runs `extresist` once on the DUT cell with Magic's default options when a cell's `.res.ext` is missing or older than its `.ext`, keeping the session's `extresist` options; (d) ports of instantiated subcells get no map entry of their own and a `.global` net gets one entry named by the global; (e) a net the naming function cannot name keeps an empty `layout_name` with warning `SIM-DECK-020`; (f) the reuse warning `SIM-DECK-019` is given whenever reuse is set. Both `magic-compat` modes. Approved by the user 2026-12-01 with the recommended option (R5-2).
+
+### Q-SIM-30: 3D feed, probe and op-annotation behaviours no Q-row covered (records R5-3)
+- Kind: other
+- Status: approved 2026-12-01 (user decision, recommended option: all six as implemented; native choice in both modes, the reference tools have no 3D feed or op overlay) (raised 2026-11-30 by SIMPROBE as R5-3 of `docs/decisions/m9-decision-table.md`; heading added by the GOLDEN/DECIDE workstream of M9 round 7, no new choice)
+- ngspice behavior: n/a (native); Magic's IRSIM `RSIM=` labels are the nearest Magic behaviour and are not reproduced.
+- Evidence: `docs/decisions/m9-decision-table.md` R5-3; design "As landed (SIMPROBE; M9 R5)"; `tests/unit/sim/probe/{overlay_feed,probe_vectors}_test.cpp`.
+- Options: (a) keep all six as implemented | (b) decide each item separately
+- Recommendation: (a).
+- Spec effect: `simulation-ui-and-crossprobe` "Data feed to 3D overlays", "Probing a layout net", "Probing device currents", "Operating-point annotation" (scenarios owned by SIMLAYOUT in round 7).
+- Resolution: other: (a): (a) a time outside the plot's scale is an error (`SIM-PROBE-006`), never clamped; (b) complex plots (`ac`, `noise`) give no overlay or annotation values (`SIM-PROBE-012`); (c) a node's vector is found as `<simName>` or `v(<simName>)`, ignoring case; (d) resistor edges are the `R` cards at the top level of the DUT subcircuit whose two nodes are map entries, naming nodes by rnode; (e) device-current vectors match `@<letter>.xdut.<path>[<param>]`, with a wrapper-subcircuit form and a raw-deck top-level form; (f) op labels have 3 significant digits with an SI prefix (ASCII `u` for micro) and are view-only records, never database labels. Both `magic-compat` modes. Approved by the user 2026-12-01 with the recommended option (R5-3).
