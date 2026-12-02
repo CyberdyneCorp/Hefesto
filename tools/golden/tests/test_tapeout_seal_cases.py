@@ -22,6 +22,7 @@ sys.path.insert(0, str(GOLDEN))
 
 import tapeout_seal_cases as seal  # noqa: E402
 from compare import COMPARATORS  # noqa: E402
+from compare.masks import get_mask  # noqa: E402
 from gdsgen import decode  # noqa: E402
 from goldenlib.case import load_case  # noqa: E402
 
@@ -124,9 +125,20 @@ class TapeoutSealCasesTest(unittest.TestCase):
         self.assertEqual(smallest, 38)
         case = CASES[8]
         self.assertTrue(case.hand_derived)
-        self.assertEqual(case.expected, {"result.txt": b"status 1\ncode 1\nminimum 1\nwritten 0\n"})
+        self.assertEqual(case.expected, {"result.txt": b"status 1\nminimum 1\nwritten 0\n"})
         self.assertIn("generate sky130A 20 20", case.files["hefesto.tcl"])
         self.assertTrue((seal.CASES / case.id / "expected" / "provenance.json").is_file())
+
+    def test_drc_cases_mask_only_the_script_line(self):
+        mask = get_mask(seal.SCRIPT_LINE_MASK)
+        magic = mask(b'Loading "input/commands.tcl" from command line.\n')
+        hefesto = mask(b'Loading "input/hefesto.tcl" from command line.\n')
+        self.assertEqual(magic, hefesto)
+        self.assertEqual(mask(b'Loading "input/chip.tcl" from command line.\n'),
+                         b'Loading "input/chip.tcl" from command line.\n')
+        for number in (13, 17, 18):
+            case = CASES[number - 1]
+            self.assertTrue(all(seal.SCRIPT_LINE_MASK in out.masks for out in case.outputs), number)
 
     def test_ihp_cases_run_generate_seal_with_the_planned_arguments(self):
         expected = {10: "generate_seal.py 1000 >", 11: "generate_seal.py 1000 1000.0 >",

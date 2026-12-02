@@ -14,6 +14,6 @@
     "derivation": "tools/golden/authoring/tapeout_seal_cases.py seal_09()"
   },
   "outputs": {
-    "result.txt": "03bb14ab997400cfef95616d5f6055cdda088eb2611e0472c37981eeb60aab97"
+    "result.txt": "383bfcd2a96ac88afdaba0dceb30f3deb6834b11323316f5f1b59374d23a6fd0"
   }
 }
