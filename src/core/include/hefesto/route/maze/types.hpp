@@ -143,7 +143,7 @@ struct EstimateTile {
 };
 
 /// Why the search loop stopped. `enclosed`: the destination is walled in
-/// by blockage and no path can complete (proposed Q-LEGACY-130); the route
+/// by blockage and no path can complete (Q-LEGACY-130); the route
 /// fails as an exhausted search does.
 enum class EndReason : std::uint8_t { none, complete, bloom_limit, interrupted, memory_limit, exhausted, enclosed };
 

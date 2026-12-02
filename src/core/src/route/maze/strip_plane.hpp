@@ -89,6 +89,22 @@ class StripPlane {
  public:
   explicit StripPlane(bool vertical_strips = false) : vertical_(vertical_strips) {}
 
+  /// A deep copy (the walled-in destination check generates blockage on
+  /// a copy of the planes); the visit counter starts at zero.
+  StripPlane(const StripPlane& other) : vertical_(other.vertical_), plane_(other.plane_.clone()), tiles_(other.tiles_) {}
+  StripPlane& operator=(const StripPlane& other) {
+    if (this != &other) {
+      vertical_ = other.vertical_;
+      plane_ = other.plane_.clone();
+      tiles_ = other.tiles_;
+      visited_ = 0;
+    }
+    return *this;
+  }
+  StripPlane(StripPlane&&) noexcept = default;
+  StripPlane& operator=(StripPlane&&) noexcept = default;
+  ~StripPlane() = default;
+
   /// Paints `row` over `area` (original coordinates), clipped to the usable
   /// plane; an area without extent does nothing (DBPaintPlane's test).
   void paint(const db::Rect& area, const db::PaintRow& row);

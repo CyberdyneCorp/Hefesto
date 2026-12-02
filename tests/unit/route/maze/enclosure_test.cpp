@@ -2,7 +2,7 @@
 // Copyright 2026 The Hefesto Authors
 //
 // The walled-in destination (capability router-maze "Maze search safety
-// and limits"; proposed Q-LEGACY-130, LEG-MZ-25) and the constant-time
+// and limits"; Q-LEGACY-130, LEG-MZ-25) and the constant-time
 // search-memory account of the blockage planes (Q-LEGACY-48;
 // m10-plot-route tasks.md 10.6, round 4).
 //
@@ -52,6 +52,25 @@ MazeFixture walled_in(bool compat, bool gap = false) {
   return f;
 }
 
+// A at the origin and C inside a metal1 ring 160 units wide under a
+// metal2 cover: with boundsIncrement 1 the first blockage around C is a
+// few units wide, so the ring's inside is not generated before the first
+// bloom. `gap`: no right wall and no cover (the destination is reachable).
+MazeFixture wide_ring(bool compat, bool gap = false) {
+  MazeFixture f(route::maze::test::kM1M2, compat);
+  f.style.bounds_increment = 1;
+  f.paint({0, 0, 4, 4}, "metal1");      // A
+  f.paint({200, 0, 204, 4}, "metal1");  // C
+  f.paint({118, -82, 282, -80}, "metal1");
+  f.paint({118, 84, 282, 86}, "metal1");
+  f.paint({118, -80, 120, 84}, "metal1");
+  if (!gap) {
+    f.paint({280, -80, 282, 84}, "metal1");
+    f.paint({114, -86, 286, 90}, "metal2");
+  }
+  return f;
+}
+
 // Runs the route under a wall-clock deadline: on timeout the route is
 // cancelled (so the test ends) and the test fails.
 maze::RouteResult route_with_deadline(maze::RouteRequest req) {
@@ -90,6 +109,34 @@ TEST_CASE("a destination with an opening in its wall is still routed", SAFETY_RE
   const bool compat = GENERATE(true, false);
   INFO("magic-compat " << compat);
   const MazeFixture f = walled_in(compat, true);
+  const maze::RouteResult result = route_with_deadline(f.route_request({0, 0}, {200, 0, 204, 4}, "metal1"));
+  CHECK(result.code == maze::ResultCode::success);
+  CHECK(result.stats.end_reason == maze::EndReason::complete);
+  CHECK_FALSE(result.paint.empty());
+}
+
+TEST_CASE("regression: a walled-in destination past the first blockage ends the search", SAFETY_REQ) {
+  // With boundsIncrement 1 the first blockage around C is a few units
+  // wide, so the flood before the first bloom reaches ungenerated area
+  // inside the ring and gives no answer. The search used to run on until the
+  // memory limit or forever; the later check generates the blockage over
+  // the flood's frontier on a copy of the planes and ends it, both modes.
+  const bool compat = GENERATE(true, false);
+  INFO("magic-compat " << compat);
+  const MazeFixture f = wide_ring(compat);
+  const maze::RouteResult result = route_with_deadline(f.route_request({0, 0}, {200, 0, 204, 4}, "metal1"));
+  CHECK(result.code == maze::ResultCode::failure);
+  CHECK(result.stats.end_reason == maze::EndReason::enclosed);
+  CHECK(result.stats.blooms >= 1024);
+  CHECK(result.paint.empty());
+}
+
+TEST_CASE("an open destination past the first blockage is still routed", SAFETY_REQ) {
+  // The later check runs on a copy of the planes: the search's own
+  // blockage is never generated early, so its route is unchanged.
+  const bool compat = GENERATE(true, false);
+  INFO("magic-compat " << compat);
+  const MazeFixture f = wide_ring(compat, true);
   const maze::RouteResult result = route_with_deadline(f.route_request({0, 0}, {200, 0, 204, 4}, "metal1"));
   CHECK(result.code == maze::ResultCode::success);
   CHECK(result.stats.end_reason == maze::EndReason::complete);

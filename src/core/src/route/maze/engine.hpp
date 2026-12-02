@@ -192,6 +192,13 @@ using TileKey = std::tuple<const void*, tech::PlaneId, db::Coord, db::Coord>;
 /// Mark values of mzMarkConnectedTiles (MZ_EXPAND_*).
 enum class Expand : std::uint8_t { none, start, dest };
 
+/// What the walled-in destination check found (enclosure.cpp).
+enum class Reach : std::uint8_t {
+  enclosed,  // no path can reach a destination
+  open,      // the destination's reach holds a start: never enclosed
+  unknown,   // the reach left the generated blockage (or the check stopped)
+};
+
 template <bool Horizontal, bool Positive>
 class DirExtender;
 
@@ -308,7 +315,11 @@ class Engine {
   [[nodiscard]] static std::uint32_t walk_code(tech::TileType label) noexcept;
 
   // enclosure.cpp
-  [[nodiscard]] bool destination_enclosed() const;
+  struct BlockageCopy {};
+  /// A copy holding only what lazy blockage generation reads and paints.
+  Engine(const Engine& owner, BlockageCopy);
+  [[nodiscard]] Reach destination_reach(bool generate) const;
+  void check_enclosure();
 
   // search.cpp
   void search();
@@ -420,6 +431,11 @@ class Engine {
   bool memory_hit_ = false;
   std::size_t plane_bytes_ = 0;
   std::size_t estimate_bytes_ = 0;
+
+  // The walled-in destination check (Q-LEGACY-130).
+  std::size_t initial_paths_ = 0;          // path records before the first bloom
+  std::int64_t next_enclosure_check_ = 0;  // bloom count of the next check
+  bool destination_open_ = false;          // a check found a start: stop checking
 
   std::vector<db::Plane> result_planes_;
 };
