@@ -171,6 +171,8 @@ class Capture:
             log.write_bytes((exc.stdout or b"") + b"\n--- stderr ---\n" + (exc.stderr or b""))
             raise CaptureError(f"{self.manifest['id']}: {script} timed out (see logs/)") from exc
         log.write_bytes(run.stdout + b"\n--- stderr ---\n" + run.stderr)
+        for probe in sorted(self.work.glob("diag_probe*")):
+            shutil.copyfile(probe, self.log_dir / probe.name)
         if run.returncode != 0:
             raise CaptureError(f"{self.manifest['id']}: {' '.join(argv)} exited {run.returncode}: "
                                f"{run.stderr.decode(errors='replace')[-800:]}")
@@ -224,11 +226,24 @@ def write_capture(cap: Capture, versions: dict, pins: dict) -> None:
 
 # --- the captures of round 1 ------------------------------------------------------------------------------
 
+def def_head(text: str) -> str:
+    """The program DEF's statements up to and including DIEAREA, then ``END DESIGN``. Magic 8.3.694 does not
+    return from ``def read`` of the whole template on the case technology (it stops after COMPONENTS, captures
+    of 2026-12-02), and the die area is all this case reads, so the PINS, NETS and SPECIALNETS sections are
+    left out. The lines kept are the program's, unchanged."""
+    lines = text.splitlines()
+    end = next((i for i, line in enumerate(lines) if line.startswith("DIEAREA")), None)
+    if end is None:
+        raise CaptureError("template DEF without DIEAREA")
+    return "\n".join(lines[:end + 1] + ["END DESIGN"]) + "\n"
+
+
 def capture_02(cap: Capture) -> None:
     """Die area of the sky130A 1x1 and 2x2 blocks read by Magic; the tile table and layer data of tech_data.py."""
     for tiles in ("1x1", "2x2"):
-        shutil.copyfile(cap.program_file(TT, f"tech/sky130A/def/tt_block_{tiles}_pg.def"),
-                        cap.work / f"tt_block_{tiles}_pg.def")
+        source = cap.program_file(TT, f"tech/sky130A/def/tt_block_{tiles}_pg.def")
+        (cap.work / f"tt_block_{tiles}_pg.def").write_text(def_head(source.read_text(encoding="utf-8")),
+                                                          encoding="utf-8")
         cap.magic(f"die_area_{tiles}.tcl")
         cap.collect(f"die_area_{tiles}.txt", f"magic/die_area_{tiles}.txt")
         if not cap.outputs[f"magic/die_area_{tiles}.txt"].startswith(b"tech shuttle130\n"):

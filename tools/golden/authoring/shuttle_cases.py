@@ -192,7 +192,8 @@ def case_02() -> ShuttleCase:
         2, ("Built-in program profiles",), "sky130A TT `tiles: 1x1`, `2x2`",
         "die area, forbidden layers",
         "tt-support-tools `tech_data.py`, `tile_sizes.yaml`; `tt_block_*_pg.def` DIEAREA read by Magic `def read`",
-        "capture-r1", files=files,
+        "capture-r1", note="Magic reads the template's statements through DIEAREA (shuttle_validate.py def_head): "
+        "its def read of the whole template does not return on the case technology.", files=files,
         outputs=(("expected/magic/die_area_1x1.txt", "bytes", ()), ("expected/magic/die_area_2x2.txt", "bytes", ()),
                  ("expected/program/tech_data.json", "bytes", ())))
 
@@ -346,10 +347,14 @@ WRITE_VIEWS_TCL = """\
 tech load shuttle130.tech -noprompt
 puts "tech [tech name]"
 load tt_um_hefesto_inv
-puts "bbox [box values]"
 gds datestamp 0
 gds write tt_um_hefesto_inv
 lef write tt_um_hefesto_inv
+# Informative probes for the capture log (logs/, not compared); they run after the writes.
+foreach probe {{cif ostyle} {select top cell} {what -list} {cif write diag_probe} {save diag_probe}} {
+    catch {uplevel #0 $probe} result
+    puts stderr "probe {$probe}: $result"
+}
 quit -noprompt
 """
 

@@ -173,6 +173,13 @@ class DriverTest(unittest.TestCase):
         self.assertNotEqual(shuttle_validate.masked_sha256({}, "magic/t.gds", first),
                             shuttle_validate.masked_sha256({}, "magic/t.gds", second))
 
+    def test_def_head_keeps_the_statements_through_diearea(self):
+        text = "VERSION 5.8 ;\nDESIGN t ;\nDIEAREA ( 0 0 ) ( 161000 111520 ) ;\nPINS 1 ;\nEND PINS\nEND DESIGN\n"
+        self.assertEqual(shuttle_validate.def_head(text),
+                         "VERSION 5.8 ;\nDESIGN t ;\nDIEAREA ( 0 0 ) ( 161000 111520 ) ;\nEND DESIGN\n")
+        with self.assertRaises(shuttle_validate.CaptureError):
+            shuttle_validate.def_head("VERSION 5.8 ;\n")
+
     def test_validate_reports_not_run_without_tools(self):
         entry = shuttle_validate.validate_pending("gf180mcu-precheck")(Path("."), Path("."), "gf180mcuD")
         self.assertEqual(entry[0]["verdict"], "not-run")
