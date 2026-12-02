@@ -11,6 +11,7 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
@@ -34,7 +35,7 @@ using Words = std::vector<std::string>;
 /// One netlist (file) a setup command can name.
 struct Netlist {
   Circuit* circuit = nullptr;
-  int side = 1;               // 1 or 2
+  int side = 1;               // 1 or 2; 0: read by the setup, not compared (R4-2)
   FileNumber local = 0;       // the number in the circuit's database
   FileNumber number = 0;      // the number setup commands use
   std::string name;           // the file's name (its file cell)
@@ -49,6 +50,14 @@ struct Target {
   FileNumber number = 0;  // the netlist number (Netlist::number)
 
   [[nodiscard]] Cell& get() const { return circuit->db.cells.at(cell); }
+};
+
+/// One `readnet` or `readlib` of a setup file (R4-2).
+struct ReadRequest {
+  std::string file;
+  std::optional<Format> format;      // nullopt: automatic detection
+  std::optional<FileNumber> number;  // nullopt: the next free number
+  bool library = false;              // readlib
 };
 
 /// The result of a cell reference: one target, or one per netlist that has
@@ -71,6 +80,10 @@ class Runtime {
   [[nodiscard]] Circuit* circuit(int side) const;
   /// The netlist holding `cell` of `circuit`.
   [[nodiscard]] const Netlist* netlist_of(const Circuit& circuit, CellId cell) const;
+
+  /// Reads a netlist through the sandboxed file service (R4-2, read.cpp);
+  /// the value is its setup number. A file already loaded gives its number.
+  [[nodiscard]] diag::Outcome<FileNumber> read(const ReadRequest& request);
 
   /// Resolves a `valid_cellname` argument; the error is the netgen message.
   [[nodiscard]] diag::Outcome<Resolved> resolve(std::string_view reference) const;
@@ -102,10 +115,18 @@ class Runtime {
   [[nodiscard]] const Netlist* netlist_by_file_name(std::string_view name) const;
   [[nodiscard]] const Netlist* netlist_by_top_cell(std::string_view name) const;
   void number_netlists();
+  [[nodiscard]] diag::Outcome<Netlist> read_destination(const ReadRequest& request, const Source& source,
+                                                        bool from_content);
+  void add_read(const Netlist& destination, const LoadedFile& file);
 
   SetupContext& context_;
   SetupState& state_;
   std::vector<Netlist> netlists_;
+  /// The cell `-current` names: the top cell of the netlist read last (R4-1).
+  std::optional<Target> current_;
+  /// The database of the setup's reads that name no compared netlist.
+  std::unique_ptr<Circuit> loaded_;
+  std::size_t reads_ = 0;
   std::uint64_t rng_ = 0;
   script::Interpreter* interpreter_ = nullptr;
   bool timed_out_ = false;
@@ -165,8 +186,10 @@ void apply_property_default(Runtime& runtime);
 [[nodiscard]] cmd::CommandResult cells_command(Runtime& runtime, const Words& words);
 [[nodiscard]] cmd::CommandResult ports_command(Runtime& runtime, const Words& words);
 /// nodes, elements, instances, contents, describe, leaves, log, readnet,
-/// readlib, writenet, canonical, help.
+/// readlib, writenet, canonical, help. readnet and readlib are read_command.
 [[nodiscard]] cmd::CommandResult diagnostic_command(Runtime& runtime, std::string_view name, const Words& words);
+/// `readnet [<format>] <file> [<filenum>]` and `readlib ...` (R4-2).
+[[nodiscard]] cmd::CommandResult read_command(Runtime& runtime, bool library, const Words& words);
 /// The names diagnostic_command answers.
 [[nodiscard]] std::span<const std::string_view> diagnostic_command_names() noexcept;
 

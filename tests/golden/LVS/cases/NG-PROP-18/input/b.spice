@@ -1,0 +1,5 @@
+* b
+.subckt top g s b
+M1 n1 g s b nmos W=1u L=0.15u
+M2 n2 g s b nmos W=1u L=0.15u
+.ends

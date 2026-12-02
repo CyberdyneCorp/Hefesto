@@ -325,6 +325,21 @@ TEST_CASE("A generate body that visits many tokens per elaborated item is charge
   }
 }
 
+TEST_CASE("R8-14: the default limit stops a read after 65536 generate-loop iterations in both modes",
+          "[cap:lvs-netlist-input][req:Input limits]") {
+  // Fuzz finding of round 8 (timeout_elaborated_bits.v): with the former
+  // default of 16777216 iterations a 354-byte loop elaborating two
+  // instances per iteration ran for minutes; the default is now 65536.
+  for (const bool compat : {true, false}) {
+    Reading r;
+    r.options.netgen_compat = compat;
+    const auto read = verilog(r, "module t; for (genvar i = 0; i < 65537; i = i + 1) cell u (.a(x)); endmodule\n");
+    REQUIRE_FALSE(read.ok());
+    CHECK(read.error().code == codes::kVerilogLimit);
+    CHECK(read.error().text.find("65536 generate-loop iterations") != std::string::npos);
+  }
+}
+
 TEST_CASE("A generate loop that does not advance stops at once in both modes",
           "[cap:lvs-netlist-input][req:Input limits]") {
   // Fuzz timeout of round 6: `i = i` ran to the default limit of 16777216

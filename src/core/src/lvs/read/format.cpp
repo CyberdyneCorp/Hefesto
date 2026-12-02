@@ -97,11 +97,12 @@ diag::Outcome<Format> by_first_character(std::string_view bytes, std::string_vie
   return unknown_type(name);
 }
 
-diag::Outcome<DetectedSource> detected(const Source& source, diag::Outcome<Format> format) {
+diag::Outcome<DetectedSource> detected(const Source& source, diag::Outcome<Format> format,
+                                       bool from_content = false) {
   if (!format) {
     return format.error();
   }
-  return DetectedSource{source, format.value()};
+  return DetectedSource{source, format.value(), from_content};
 }
 
 }  // namespace
@@ -118,7 +119,7 @@ diag::Outcome<Format> detect_format(const Source& source) {
 
 diag::Outcome<DetectedSource> resolve_source(const Source& source, platform::FileSystem& files) {
   if (source.bytes) {
-    return detected(source, detect_format(source));
+    return detected(source, detect_format(source), known_suffix(source.name) == nullptr);
   }
   if (const auto* entry = known_suffix(source.name)) {
     if (!files.exists(source.name)) {
@@ -139,7 +140,11 @@ diag::Outcome<DetectedSource> resolve_source(const Source& source, platform::Fil
   if (!first) {
     return first.error();
   }
-  return detected(source, by_first_character(first.value(), source.name));
+  return detected(source, by_first_character(first.value(), source.name), true);
+}
+
+FileNumber automatic_file_number(FileNumber next, const DetectedSource& detected, bool netgen_compat) noexcept {
+  return netgen_compat && detected.from_content ? next + 1 : next;
 }
 
 diag::Outcome<std::optional<Format>> parse_format_keyword(std::string_view word) {

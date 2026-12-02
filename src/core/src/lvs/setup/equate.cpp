@@ -69,6 +69,11 @@ bool needs_fresh_identity(const Runtime& runtime, const EquatedClass& pair) {
 }
 
 void declare(Runtime& runtime, EquatedClass pair, bool unique) {
+  if (pair.first.circuit == 0 || pair.second.circuit == 0) {
+    // A netlist the setup read and no comparison sees (R4-2): nothing to record.
+    runtime.print("Device classes " + pair.first.cell + " and " + pair.second.cell + " are equivalent.");
+    return;
+  }
   if (unique && needs_fresh_identity(runtime, pair)) {
     pair.identity = fresh_identity(runtime, pair.first.cell);
   }
