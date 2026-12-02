@@ -8,8 +8,8 @@
 // (this capability has no compat branch), so their results are the same in
 // both modes by construction.
 //
-// Owner: SCAFFOLD. INTEGRATION extends the never-ready test to the seven
-// built-in profiles once PROFILE's registry is on main.
+// Owner: SCAFFOLD. INTEGRATION extended the never-ready test to the seven
+// built-in profiles (task 2.3).
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -24,6 +24,8 @@
 #include "hefesto/tapeout/shuttle/codes.hpp"
 #include "hefesto/tapeout/shuttle/ports/scripted_ports.hpp"
 #include "hefesto/tapeout/shuttle/ports/shuttle_ports.hpp"
+#include "hefesto/tapeout/shuttle/profile/reader.hpp"
+#include "hefesto/tapeout/shuttle/profile/sources/source.hpp"
 #include "hefesto/tech/loader.hpp"
 #include "hefesto/tech/technology.hpp"
 
@@ -120,6 +122,25 @@ TEST_CASE("the stub sign-off summary is never ready", READINESS_TAGS) {
     REQUIRE(summary.diagnostics.size() == 1);
     CHECK(summary.diagnostics.front().code == shuttle::codes::kSignoffUnavailable);
     CHECK(summary.diagnostics.front().severity == diag::Severity::warning);
+  }
+}
+
+TEST_CASE("the stub sign-off summary is never ready for any built-in profile", READINESS_TAGS) {
+  const auto embedded = shuttle::embedded_profiles();
+  REQUIRE(embedded.size() == 7);
+  shuttle::StubSignoffPort port;
+  for (const shuttle::EmbeddedProfile& asset : embedded) {
+    INFO(asset.name);
+    const auto profile = shuttle::read_profile(asset.json);
+    REQUIRE(profile.ok());
+    REQUIRE_FALSE(profile.value().checks.empty());
+    const auto outcome = port.run(request_for(profile.value()), shuttle::CancelToken{});
+    REQUIRE(outcome.ok());
+    CHECK_FALSE(outcome.value().ready);
+    REQUIRE(outcome.value().items.size() == profile.value().checks.size());
+    for (const auto& item : outcome.value().items) {
+      CHECK(item.result == shuttle::CheckResult::not_run);
+    }
   }
 }
 
