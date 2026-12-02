@@ -26,8 +26,11 @@ profile version.
 Keys outside the model are kept as profile data and read by the code that
 needs them: `tinytapeout` (pin-template file list, `select_tt_template`),
 `ip_categories`, `design_types`, `trl_templates` and `info_json_defaults`
-(the IHP metadata, Q-TAPEOUT-31). The layer lists, tile sizes (from each pin
-template's `DIEAREA`), check names and order were transcribed from the
+(the IHP metadata, Q-TAPEOUT-31). The tile names are each PDK's
+`tile_sizes.yaml` at the tt-support-tools pin and the tile sizes each digital
+pin template's `DIEAREA` (Q-TAPEOUT-100; an analog tile's die area is the
+`DIEAREA` of the analog template `select_tt_template` picks). The layer lists,
+check names and order were transcribed from the
 Apache-2.0 sources above; see `../templates/README.md` for the bundled
 program files.
 

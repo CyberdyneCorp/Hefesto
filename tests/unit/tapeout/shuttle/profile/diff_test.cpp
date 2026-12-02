@@ -17,6 +17,9 @@ using shuttle::test::builtin;
 TEST_CASE("Profile update: the summary of what changed", "[cap:tapeout-shuttle-packages][req:Program profile format]") {
   shuttle::ProgramProfile v7 = builtin("tinytapeout-sky130A");
   v7.version = 7;
+  // The built-in table already lists 8x4 (Q-TAPEOUT-100); version 7 is the table without it.
+  REQUIRE(v7.slots.back().name == "8x4");
+  v7.slots.pop_back();
   shuttle::ProgramProfile v8 = v7;
   v8.version = 8;
   v8.slots.push_back(shuttle::Slot{"8x4", 1378.16, 511.36, {}, "tech/sky130A/def/tt_block_8x4_pg.def"});

@@ -52,6 +52,36 @@
       "width_um": 1378.16,
       "height_um": 225.76,
       "template_def": "tech/sky130A/def/tt_block_8x2_pg.def"
+    },
+    {
+      "name": "3x4",
+      "width_um": 508.76,
+      "height_um": 511.36,
+      "template_def": "tech/sky130A/def/tt_block_3x4_pg.def"
+    },
+    {
+      "name": "4x4",
+      "width_um": 682.64,
+      "height_um": 511.36,
+      "template_def": "tech/sky130A/def/tt_block_4x4_pg.def"
+    },
+    {
+      "name": "5x4",
+      "width_um": 856.52,
+      "height_um": 511.36,
+      "template_def": "tech/sky130A/def/tt_block_5x4_pg.def"
+    },
+    {
+      "name": "6x4",
+      "width_um": 1030.4,
+      "height_um": 511.36,
+      "template_def": "tech/sky130A/def/tt_block_6x4_pg.def"
+    },
+    {
+      "name": "8x4",
+      "width_um": 1378.16,
+      "height_um": 511.36,
+      "template_def": "tech/sky130A/def/tt_block_8x4_pg.def"
     }
   ],
   "top": {

@@ -77,12 +77,19 @@ TEST_CASE("Tiny Tapeout tile size", "[cap:tapeout-shuttle-packages][req:Built-in
     forbidden.push_back(layer.name);
   }
   CHECK(forbidden == std::vector<std::string>{"met5.drawing", "met5.pin", "met5.label"});
-  // The template info.yaml (ttsky-verilog-template a42e6662) lists these tiles.
+  // Q-TAPEOUT-100: the tile table is tt-support-tools 9d13ff3e tech/sky130A/tile_sizes.yaml
+  // (twelve sizes, TAPEOUT-SHUTTLE-02), not the seven of the template info.yaml comment.
   std::vector<std::string> tiles;
   for (const auto& s : profile.slots) {
     tiles.push_back(s.name);
   }
-  CHECK(tiles == std::vector<std::string>{"1x1", "1x2", "2x2", "3x2", "4x2", "6x2", "8x2"});
+  CHECK(tiles == std::vector<std::string>{"1x1", "1x2", "2x2", "3x2", "4x2", "6x2", "8x2", "3x4", "4x4", "5x4",
+                                          "6x4", "8x4"});
+  const auto big = std::find_if(profile.slots.begin(), profile.slots.end(), [](const auto& s) { return s.name == "8x4"; });
+  REQUIRE(big != profile.slots.end());
+  CHECK(big->width_um == 1378.16);
+  CHECK(big->height_um == 511.36);
+  CHECK(big->template_def == "tech/sky130A/def/tt_block_8x4_pg.def");
 }
 
 TEST_CASE("Tiny Tapeout profiles: top rule, power pins and package",
