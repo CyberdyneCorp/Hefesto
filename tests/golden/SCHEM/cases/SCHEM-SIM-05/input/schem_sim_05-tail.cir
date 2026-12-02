@@ -1,0 +1,14 @@
+* schem_sim_05: sources and models added to the placed schematic's netlist (tools/golden/authoring/schem_cases.py)
+Vd d 0 3.3
+Vg g 0 1.2
+Vc c 0 3.3
+Vb b 0 0.75
+.include /work/input/pdk/gf180mcuD/libs.tech/ngspice/design.ngspice
+.lib /work/input/pdk/gf180mcuD/libs.tech/ngspice/sm141064.ngspice typical
+.lib /work/input/pdk/gf180mcuD/libs.tech/ngspice/sm141064.ngspice bjt_typical
+.save all
+.control
+op
+write schem_sim_05.raw
+.endc
+.end

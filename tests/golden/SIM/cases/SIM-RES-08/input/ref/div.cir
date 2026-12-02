@@ -1,0 +1,16 @@
+* SIM-RES-08 reference deck div: input/div.cir plus its control block
+* SPDX-License-Identifier: Apache-2.0
+* Copyright 2026 The Hefesto Authors
+V1 in 0 1.8
+R1 in out 1k
+R2 out 0 2k
+.op
+.control
+set numdgt=12
+run
+setplot op1
+write /work/out/div.raw
+let hv_v_out = v(out)
+echo "CSV v_out,$&hv_v_out"
+.endc
+.end

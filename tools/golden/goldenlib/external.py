@@ -82,6 +82,8 @@ PDK_SETS = (
     "sky130-lef", "gf180mcu-lef", "ihp-lef",
     "sky130-xschem", "gf180mcu-xschem", "ihp-xschem",
     "gf180mcu-netgen", "ihp-netgen",
+    # The M9 ngspice model sets (m9-lvs-simulation design D19): the SIM and SCHEM-SIM cases stage them.
+    "sky130-ngspice", "gf180mcu-ngspice", "ihp-ngspice",
 )
 
 

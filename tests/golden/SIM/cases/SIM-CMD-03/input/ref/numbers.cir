@@ -1,0 +1,23 @@
+* SIM-CMD-03 reference deck numbers: input/numbers.cir plus its control block
+* SPDX-License-Identifier: Apache-2.0
+* Copyright 2026 The Hefesto Authors
+V1 a 0 1
+R1 a 0 1k
+.op
+.control
+set numdgt=12
+run
+let hv_n0 = 10ps
+echo "CSV n0,$&hv_n0"
+let hv_n1 = 20NS
+echo "CSV n1,$&hv_n1"
+let hv_n2 = 1meg
+echo "CSV n2,$&hv_n2"
+let hv_n3 = 1m
+echo "CSV n3,$&hv_n3"
+let hv_n4 = 1.8V
+echo "CSV n4,$&hv_n4"
+let hv_n5 = 1x
+echo "CSV n5,$&hv_n5"
+.endc
+.end

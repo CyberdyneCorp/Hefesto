@@ -1,0 +1,12 @@
+* SIM-NET-09 deck p_tt_27_1p0 (Hefesto-authored, tools/golden/authoring/sim_cases.py)
+* SPDX-License-Identifier: Apache-2.0
+* Copyright 2026 The Hefesto Authors
+.lib "/work/input/pdk/sky130A/libs.tech/combined/sky130.lib.spice" tt
+Vdd vdd 0 1.80
+Vin in 0 pulse(0 1.80 1n 100p 100p 5n 10n)
+X1 out in 0 0 sky130_fd_pr__nfet_01v8 w=0.65 l=0.15
+X2 out in vdd vdd sky130_fd_pr__pfet_01v8_hvt w=1 l=0.15
+C1 out 0 5f
+.temp 27
+.tran 10p 20n
+.end

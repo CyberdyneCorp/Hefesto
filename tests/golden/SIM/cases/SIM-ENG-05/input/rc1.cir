@@ -1,0 +1,8 @@
+* SIM-ENG-05 deck rc1 (Hefesto-authored, tools/golden/authoring/sim_cases.py)
+* SPDX-License-Identifier: Apache-2.0
+* Copyright 2026 The Hefesto Authors
+V1 in 0 PULSE(0 1 0 1p 1p 1 2)
+R1 in out 1k
+C1 out 0 1p
+.tran 10n 1m
+.end

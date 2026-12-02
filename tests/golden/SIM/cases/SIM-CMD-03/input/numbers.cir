@@ -1,0 +1,7 @@
+* SIM-CMD-03 deck numbers (Hefesto-authored, tools/golden/authoring/sim_cases.py)
+* SPDX-License-Identifier: Apache-2.0
+* Copyright 2026 The Hefesto Authors
+V1 a 0 1
+R1 a 0 1k
+.op
+.end

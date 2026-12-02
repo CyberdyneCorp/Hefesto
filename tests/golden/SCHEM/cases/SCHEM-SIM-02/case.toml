@@ -10,17 +10,37 @@ area = "SCHEM"
 capability = "schematic-simulation-integration"
 requirements = ["Operating-point annotation", "Simulator vector names"]
 tool = "xschem"
-description = "sky130 test_inv.sch: xschem translate of @spice_get_voltage texts with no simulation loaded (the annotate_op values need the sky130 models; they are M9)."
+description = "sky130 test_inv.sch netlisted and simulated by the image's ngspice (sky130-ngspice combined models, the schematic's own control block); xschem annotate_op of its raw file, then xschem translate of the @spice_get_voltage and @spice_get_current texts and ngspice::get_voltage."
 provenance = "pdk:sky130-xschem:sky130A/libs.tech/xschem/sky130_tests/test_inv.sch"
 
 [reference]
-argv = ["xschem", "-q", "-x", "-r", "--rcfile", "/work/input/xschemrc", "--script", "/work/input/case.tcl"]
+argv = ["sh", "/work/input/run.sh"]
 allow_nonzero_exit = true
 xschem_sets = ["sky130-xschem"]
+timeout_s = 1800
 
 [hefesto]
-args = ["--no-log", "{input}/hefesto.tcl"]
-requires_commands = ["xschem"]
+args = ["--no-log", "{input}/replay.hef"]
+requires_commands = ["schematic"]
+timeout_s = 1800
+
+[[external]]
+source = "pdk"
+set = "sky130-ngspice"
+path = "sky130A/libs.tech/combined"
+to = "pdk/sky130A/libs.tech/combined"
+
+[[external]]
+source = "pdk"
+set = "sky130-ngspice"
+path = "sky130A/libs.ref/sky130_fd_pr/spice"
+to = "pdk/sky130A/libs.ref/sky130_fd_pr/spice"
+
+[[outputs]]
+name = "ngspice.txt"
+source = "out/ngspice.txt"
+comparator = "bytes"
+masks = ["regex:(?m)^.*([Ee]lapsed|CPU time|[Tt]otal analysis time|[Dd]ate:).*$"]
 
 [[outputs]]
 name = "stdout.txt"

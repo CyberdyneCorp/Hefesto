@@ -1,0 +1,16 @@
+* SIM-NET-08 reference deck resolved: input/resolved.cir plus its control block
+* SPDX-License-Identifier: Apache-2.0
+* Copyright 2026 The Hefesto Authors
+.include /work/input/models/local.lib
+X1 a 0 rload
+V1 a 0 1
+.op
+.control
+set numdgt=12
+run
+setplot op1
+write /work/out/resolved.raw
+let hv_i_v1 = i(V1)
+echo "CSV i_v1,$&hv_i_v1"
+.endc
+.end

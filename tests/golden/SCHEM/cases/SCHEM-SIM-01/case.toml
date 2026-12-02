@@ -8,25 +8,51 @@ schema = 1
 id = "SCHEM-SIM-01"
 area = "SCHEM"
 capability = "schematic-simulation-integration"
-requirements = ["Schematic circuit source", "Control block translation"]
+requirements = ["Schematic circuit source", "Control block translation", "Results interchange with xschem"]
 tool = "xschem"
-description = "IHP dc_lv_nmos.sch: the deck xschem hands to ngspice (the simulation results need the IHP ngspice models, which no data set fetches yet; they are M9)."
+description = "IHP dc_lv_nmos.sch: the deck xschem hands to ngspice, simulated by the image's ngspice with the ihp-ngspice models (OSDI psp103): the raw file (op and dc plots) and the op and dc values through xschem raw_read and the xschem raw queries."
 provenance = "pdk:ihp-xschem:ihp-sg13g2/libs.tech/xschem/sg13g2_tests/dc_lv_nmos.sch"
 
 [reference]
 argv = ["sh", "/work/input/run.sh"]
 allow_nonzero_exit = true
 xschem_sets = ["ihp-xschem"]
+timeout_s = 1800
 
 [hefesto]
 args = ["--no-log", "{input}/replay.hef"]
 requires_commands = ["schematic"]
+timeout_s = 1800
+
+[[external]]
+source = "pdk"
+set = "ihp-ngspice"
+path = "ihp-sg13g2/libs.tech/ngspice"
+to = "pdk/ihp-sg13g2/libs.tech/ngspice"
+
+[[external]]
+source = "pdk"
+set = "ihp-ngspice"
+path = "ihp-sg13g2/libs.tech/verilog-a"
+to = "pdk/ihp-sg13g2/libs.tech/verilog-a"
 
 [[outputs]]
 name = "dc_lv_nmos.spice"
 source = "out/dc_lv_nmos.spice"
 comparator = "bytes"
 masks = ["schem-paths"]
+
+[[outputs]]
+name = "dc_lv_nmos.raw"
+source = "out/dc_lv_nmos.raw"
+comparator = "raw-tolerance"
+masks = []
+
+[[outputs]]
+name = "ngspice.txt"
+source = "out/ngspice.txt"
+comparator = "bytes"
+masks = ["regex:(?m)^.*([Ee]lapsed|CPU time|[Tt]otal analysis time|[Dd]ate:).*$"]
 
 [[outputs]]
 name = "stdout.txt"

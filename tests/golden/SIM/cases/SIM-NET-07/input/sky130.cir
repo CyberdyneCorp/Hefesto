@@ -1,0 +1,10 @@
+* SIM-NET-07 deck sky130 (Hefesto-authored, tools/golden/authoring/sim_cases.py)
+* SPDX-License-Identifier: Apache-2.0
+* Copyright 2026 The Hefesto Authors
+.lib "/work/input/pdk/sky130A/libs.tech/combined/sky130.lib.spice" tt
+Vd d 0 1.8
+Vg g 0 1.8
+Vm d d1 0
+X1 d1 g 0 0 sky130_fd_pr__nfet_01v8 w=1 l=0.15
+.op
+.end
