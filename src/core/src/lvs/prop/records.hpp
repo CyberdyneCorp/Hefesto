@@ -114,6 +114,11 @@ void fold(Network& network, const Keys& keys, bool series, const PropertySetting
 /// multiplier has no property to absorb it.
 [[nodiscard]] bool fold_topology(Network& network, const Keys& keys, const PropertySettings& settings);
 
+/// Whether a record of `network` joins the record before it in series (a
+/// `_tag` series marker without a group marker): the network is a series
+/// chain for R8-3 (A).
+[[nodiscard]] bool carries_series_marker(const Network& network) noexcept;
+
 /// The text of a value for reports: %g, %d or the string.
 [[nodiscard]] std::string value_text(const Value& value);
 

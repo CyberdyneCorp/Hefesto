@@ -302,6 +302,10 @@ void combine_into(Record& into, const Record& record, const Keys& keys, const Di
 
 }  // namespace
 
+bool carries_series_marker(const Network& network) noexcept {
+  return std::any_of(network.begin(), network.end(), [](const Record& record) { return joins_in_series(record.tag); });
+}
+
 void fold(Network& network, const Keys& keys, bool series, const PropertySettings& settings) {
   const Direction dir = direction(series);
   for (auto& record : network) {

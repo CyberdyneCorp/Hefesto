@@ -1175,9 +1175,6 @@ PARTITION = ("the pin table of a pair that is not equivalent pairs the nets of i
 COMP_DEFERRED: dict[str, tuple[tuple[str, ...], str]] = {
     "NG-HIER-04": (("comp.out",), TWO_RUNS),
     "NG-HIER-06": (("comp.out",), TWO_RUNS),
-    "NG-HIER-08": (("comp.out",), "a series merge after a parallel merge: netgen sums the three resistors "
-                   "(4000), Hefesto reconciles 2k||1k in series with 1k (record order of the merge, spec text "
-                   "asked of the LVS spec team)"),
     "NG-PIN-02": (("comp.out",), PARTITION),
     "NG-PDK-02": (("comp.out", "comp.json"), PDK_UNREPLAYED),
     "NG-PDK-03": (("comp.out", "comp.json"), PDK_UNREPLAYED),
