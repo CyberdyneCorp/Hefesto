@@ -14,7 +14,10 @@
 
 #include "hefesto/lvs/cmd/commands.hpp"
 
+#include <cstdint>
 #include <filesystem>
+#include <optional>
+#include <string_view>
 #include <system_error>
 #include <utility>
 #include <vector>
@@ -24,6 +27,7 @@
 #include "hefesto/diag/codes.hpp"
 #include "hefesto/editor/editor_state.hpp"
 #include "hefesto/lvs/cmd/codes.hpp"
+#include "hefesto/lvs/cmd/probe.hpp"
 #include "hefesto/lvs/cmd/lvs_command.hpp"
 #include "hefesto/lvs/cmd/run_host.hpp"
 #include "hefesto/cell/timestamps.hpp"
@@ -52,6 +56,100 @@ void add_read_root(std::vector<platform::Path>& roots, const platform::Path& fil
   if (!error) {
     roots.push_back(folder);
   }
+}
+
+// ---- `lvs probe` (M9 R9; lvs-command "Cross-probing") ----------------------
+
+constexpr std::string_view kProbeUsage = "lvs probe net|device|pin <circuit> <name> [<cell>] | lvs probe clear";
+
+std::string_view schematic_kind_name(schem::ObjectKind kind) {
+  switch (kind) {
+    case schem::ObjectKind::wire:
+      return "wire";
+    case schem::ObjectKind::instance:
+      return "instance";
+    case schem::ObjectKind::text:
+      return "text";
+    default:
+      return "object";
+  }
+}
+
+/// `{layout <cell> {<use path>} <x> <y> <type>}` and
+/// `{schematic <file> <kind> <index>}`, layout places first.
+cmd::Value probe_value(const ProbeResult& probe) {
+  cmd::Value::List places;
+  for (const auto& ref : probe.layout) {
+    cmd::Value::List path(ref.use_path.begin(), ref.use_path.end());
+    places.emplace_back(cmd::Value::List{"layout", ref.cell, std::move(path), static_cast<std::int64_t>(ref.point.x),
+                                         static_cast<std::int64_t>(ref.point.y), ref.type});
+  }
+  for (const auto& ref : probe.schematic) {
+    places.emplace_back(cmd::Value::List{"schematic", ref.schematic,
+                                         std::string{schematic_kind_name(ref.object.kind)},
+                                         static_cast<std::int64_t>(ref.object.index)});
+  }
+  return places;
+}
+
+std::optional<ObjectRef::Kind> probe_kind(std::string_view word) {
+  if (word == "net") {
+    return ObjectRef::Kind::net;
+  }
+  if (word == "device") {
+    return ObjectRef::Kind::device;
+  }
+  if (word == "pin") {
+    return ObjectRef::Kind::pin;
+  }
+  return std::nullopt;
+}
+
+diag::Outcome<ProbeRequest> parse_probe(const std::vector<std::string>& args) {
+  const auto kind = args.size() >= 4 && args.size() <= 5 ? probe_kind(args[1]) : std::nullopt;
+  if (!kind || (args[2] != "1" && args[2] != "2")) {
+    return diag::make(cmd_codes::kUsage, "Usage: " + std::string{kProbeUsage});
+  }
+  ProbeRequest request;
+  request.kind = *kind;
+  request.circuit = args[2] == "1" ? 1 : 2;
+  request.name = args[3];
+  request.cell = args.size() == 5 ? args[4] : std::string{};
+  return request;
+}
+
+/// `lvs probe ...` on the session's last completed run. A new probe
+/// replaces the highlights; `lvs probe clear` removes them.
+cmd::CommandResult run_probe(Session& session, const std::vector<std::string>& args, cmd::CommandContext& ctx) {
+  if (args.size() == 2 && args[1] == "clear") {
+    session.probe.reset();
+    ++session.probe_generation;
+    return cmd::CommandResult::success();
+  }
+  auto request = parse_probe(args);
+  if (!request) {
+    return cmd::CommandResult::raised(request.error());
+  }
+  const auto document = session.last_document;
+  const auto found = document ? session.last_results.find(*document) : session.last_results.end();
+  if (found == session.last_results.end()) {
+    return cmd::CommandResult::failure(diag::make(cmd_codes::kNoCounterpart, "no layout counterpart: LVS not run"));
+  }
+  const auto maps = session.name_maps.find(*document);
+  const ProbeMaps probe_maps = maps != session.name_maps.end()
+                                   ? ProbeMaps{maps->second.first.get(), maps->second.second.get()}
+                                   : ProbeMaps{session.names1.get(), session.names2.get()};
+  auto places = probe(found->second, probe_maps, request.value());
+  session.probe.reset();
+  ++session.probe_generation;
+  if (!places) {
+    return cmd::CommandResult::failure(places.error());
+  }
+  if (!places.value().note.empty()) {
+    ctx.emit(diag::make(cmd_codes::kOutput, places.value().note));
+  }
+  session.probe = places.value();
+  return cmd::CommandResult::success(probe_value(places.value()));
 }
 
 class LvsCommand {
@@ -306,6 +404,10 @@ cmd::CommandResult LvsCommand::run(const cmd::Invocation& invocation) {
   // not outlive a later one, and the cancel flag of a cancelled run does not
   // stop the next setup evaluation (the flag is the session's).
   Session& state = session();
+  // M9 R9: `lvs probe` reads the last result and leaves any run alone.
+  if (!invocation.args.empty() && invocation.args.front() == "probe") {
+    return run_probe(state, invocation.args, ctx_);
+  }
   // R3-11: a second run while one is in progress is refused here, before
   // anything is read or reset (the running run keeps its cancel flag and
   // its status); the desktop GUI asks to replace it before the line runs.
@@ -353,10 +455,13 @@ cmd::CommandResult LvsCommand::start(const cmd::Invocation& invocation) {
   if (!logging_off(args.log)) {
     say("Comparison output logged to file " + args.log);
   }
+  const std::string document = job.document;
+  Session::NameMaps maps{job.first.names, job.second.names};
   auto result = run_job(ctx_.services().tasks, session(), std::move(job), std::move(stamps_));
   if (!result) {
     return fail(result.error());
   }
+  session().name_maps[document] = std::move(maps);
   return finish(args, result.value());
 }
 
@@ -366,7 +471,8 @@ bool register_lvs_commands(cmd::CommandRegistry& registry) {
   cmd::CommandSpec spec{
       "lvs",
       "lvs <name1> <name2> [<setup> [<log>]] [-list] [-json] [-blackbox] [-noflatten=<file-or-list>]"
-      " | lvs -layout <cell> <schematic> [<setup> [<log>]] [option ...]",
+      " | lvs -layout <cell> <schematic> [<setup> [<log>]] [option ...]"
+      " | lvs probe net|device|pin <circuit> <name> [<cell>] | lvs probe clear",
       "Compares two netlists (layout versus schematic) as netgen's lvs does (capability lvs-command).",
       [](cmd::CommandContext& context, const cmd::Invocation& invocation) {
         return LvsCommand{context}.run(invocation);
@@ -396,7 +502,7 @@ diag::Outcome<std::vector<LayoutRef>> cross_probe(const LvsResult& result, const
     for (const auto& ref : result.reports[object.pair].references) {
       if (ref.source == ObjectReference::Source::layout && ref.kind == reference_kind(object.kind) &&
           ref.circuit == object.circuit && ref.name == object.name) {
-        places.push_back(LayoutRef{ref.use_path, ref.point});
+        places.push_back(LayoutRef{ref.use_path, ref.point, {}, {}});
       }
     }
   }

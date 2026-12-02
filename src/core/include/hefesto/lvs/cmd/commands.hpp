@@ -29,6 +29,7 @@
 #include "hefesto/db/geometry.hpp"
 #include "hefesto/diag/outcome.hpp"
 #include "hefesto/extract/command/run.hpp"
+#include "hefesto/lvs/cmd/probe.hpp"
 #include "hefesto/lvs/hier/run.hpp"
 #include "hefesto/lvs/net/circuit.hpp"
 #include "hefesto/netlist/spice/settings.hpp"
@@ -41,21 +42,7 @@ struct EditorState;
 
 namespace hefesto::lvs {
 
-/// An object of a structured result to cross-probe from.
-struct ObjectRef {
-  enum class Kind : std::uint8_t { net, device, pin };
-  Kind kind = Kind::net;
-  std::size_t pair = 0;  // index in LvsResult::pairs
-  int circuit = 1;       // 1 or 2
-  std::string name;
-};
-
-/// A place in the layout: the use path from the root cell and a point on
-/// the object.
-struct LayoutRef {
-  std::vector<std::string> use_path;
-  db::Point point;
-};
+// ObjectRef and LayoutRef: hefesto/lvs/cmd/probe.hpp (moved there in M9 R9).
 
 /// Adds `lvs` to `registry`; false on a duplicate (CMD-REGISTRY-001).
 [[nodiscard]] bool register_lvs_commands(cmd::CommandRegistry& registry);

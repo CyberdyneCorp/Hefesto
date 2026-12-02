@@ -15,6 +15,7 @@
 #include <cstdint>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "hefesto/lvs/hier/run.hpp"
@@ -38,6 +39,11 @@ struct BrowserPair {
   std::vector<MismatchClass<InstanceFragment>> device_fragments;
   std::vector<std::pair<std::string, std::string>> pins;  // pin pairs after matching
   std::vector<PropertyPair> properties;
+  /// M9 R9: the matched names of the pair, for selection and cross-probing
+  /// (PairReport::net_pairs, device_pairs, device_members).
+  std::vector<std::pair<std::string, std::string>> net_pairs;
+  std::vector<std::pair<std::string, std::string>> device_pairs;
+  std::vector<std::pair<std::vector<std::string>, std::vector<std::string>>> device_members;
 };
 
 struct BrowserModel {
