@@ -561,8 +561,9 @@ BUF_BINDS = "A=in Y=out GND=GND VDD=vdd"
 
 def layout_tb(name: str, inc: str, analysis: str = ".tran 10p 10n", sources: str = "") -> str:
     src = sources or "Vdd vdd 0 3.3\nVin in 0 pulse(0 3.3 1n 100p 100p 4n 8n)"
-    # Magic writes the global labels GND! and VDD! as '.global VDD GND': the DUT's GND port stays on that global node, which Vgnd ties to ground (binding it to 0 makes the run fail).
-    return f".include /work/out/{inc}\n{MIN_MODELS}\n{src}\nVgnd GND 0 0\n@XDUT@\n{analysis}"
+    # Magic writes the global labels GND! and VDD! as '.global VDD GND'; ngspice reads node gnd as ground (0), so
+    # the DUT's GND port needs no source (golden-capture run 46803785943: a 'Vgnd GND 0 0' failed every run).
+    return f".include /work/out/{inc}\n{MIN_MODELS}\n{src}\n@XDUT@\n{analysis}"
 
 
 def tb_case(case: Case, template: Deck, inc: str, cell: str, binds: str, deck: str) -> None:

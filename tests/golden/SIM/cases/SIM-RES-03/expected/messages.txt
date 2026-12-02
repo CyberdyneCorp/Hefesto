@@ -1,0 +1,2 @@
+stiff: doAnalyses: TRAN:  Timestep too small; time = 1e-09, timestep = 1.20643e-31: trouble with node "out"
+stiff: Error: incomplete or empty netlist
