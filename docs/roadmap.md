@@ -391,6 +391,8 @@ Round 10 (integration, 2026-11-29, PR #150): Q-SCHEM-73..78 approved; 79 records
 
 **Seal rings (pulled forward, plan 2026-12-02):** OpenSpec change `openspec/changes/m13-tapeout-sealring` plans `tapeout-seal-ring` (sky130, IHP sg13g2, gf180mcu; the `sealring` command and the Seal Ring dialog). Q-TAPEOUT-11..13 and -32..43 are approved under the user's standing rule of 2026-12-02; implementation rounds 1–4 follow its design D1.
 
+**Status (seal rings, round 1, 2026-12-02):** the shared `tapeout` core area and `CORE-NOTIMPL-011`, the recipe registry, input validation and limits, the sky130 generator and the `sealring` command (`recipes`, `generate` for sky130A; `wrap`, `find`, IHP and gf180mcu answer the not-implemented code) are in place. The KLayout references are pinned, TAPEOUT-SEAL-01..18 are authored, and the Magic cases were captured in CI (gate G1-SKY). SEAL-01..03 and the DRC case SEAL-13 replay; IHP, gf180mcu, wrap and the Seal Ring dialog follow in rounds 2–3.
+
 **Desktop 1.0:** release on Linux and macOS, ready to take a design to a shuttle.
 
 **Pulled forward (2026-12-02):** shuttle export packages are planned in OpenSpec change `m13-tapeout-shuttle` (Q-TAPEOUT-15 resolved, Q-TAPEOUT-18..31 approved), in parallel with `m13-tapeout-fill`, `m13-tapeout-sealring` and `m13-tapeout-signoff`.
