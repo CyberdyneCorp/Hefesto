@@ -71,7 +71,7 @@ TEST_CASE("job.json carries the net-name map and the PDK descriptor",
   CHECK(text.find("\"started\": \"" + sim::iso8601_local(*job.started) + "\"") != std::string::npos);
 }
 
-TEST_CASE("Shown progress updates at most 10 times per second",
+TEST_CASE("Progress shown at most 10 times per second",
           "[cap:simulation-analyses-and-results][req:Progress reporting]") {
   using Clock = sim::ProgressThrottle::Clock;
   sim::ProgressThrottle throttle;

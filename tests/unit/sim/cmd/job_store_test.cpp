@@ -16,6 +16,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include "hefesto/pdk/sha256.hpp"
 #include "hefesto/sim/cmd/commands.hpp"
 #include "hefesto/sim/result/job_json.hpp"
 #include "sim_fixture.hpp"
@@ -69,7 +70,7 @@ TEST_CASE("Stored job files", "[cap:simulation-analyses-and-results][req:Result 
   CHECK(json["netMap"].is_null());
 }
 
-TEST_CASE("A failed job's job.json records its state and partial mark",
+TEST_CASE("job.json of a failed job",
           "[cap:simulation-analyses-and-results][req:Result storage]") {
   Console c;
   c.inverter_testbench();
@@ -81,6 +82,10 @@ TEST_CASE("A failed job's job.json records its state and partial mark",
   const auto json = nlohmann::json::parse(c.read("sim/" + ids.front() + "/job.json"));
   CHECK(json["state"] == "failed");
   CHECK(json["partial"] == true);  // it kept the vectors computed before the error
+  hefesto::pdk::Sha256 hash;
+  hash.update(c.read("sim/" + ids.front() + "/deck.spice"));
+  CHECK(json["deckSha256"] == hash.finish_hex());
+  CHECK(json["pdk"]["name"] == "sky130A");
 }
 
 TEST_CASE("job.json times carry the UTC offset", "[cap:simulation-analyses-and-results][req:Result storage]") {

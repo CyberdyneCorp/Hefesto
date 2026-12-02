@@ -734,3 +734,18 @@ TEST_CASE("Bundled descriptors match the pinned ngspice data sets",
     SKIP("no pinned ngspice data set fetched (scripts/fetch_pdk.py)");
   }
 }
+
+TEST_CASE("Corner names", "[cap:simulation-netlist-preparation][req:Corners]") {
+  std::vector<std::string> names;
+  for (const char* section : {"tt", "ss"}) {
+    for (const double temperature : {27.0, -40.0}) {
+      for (const double factor : {1.0, 0.9}) {
+        names.push_back(sim::corner_name(section, temperature, 1.8 * factor));
+      }
+    }
+  }
+  CHECK(names.size() == 8);
+  CHECK(contains(names, "tt_27_1v8"));
+  CHECK(contains(names, "ss_m40_1v62"));
+  CHECK(contains(names, "tt_m40_1v62"));
+}

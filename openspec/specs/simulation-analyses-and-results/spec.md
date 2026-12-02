@@ -109,6 +109,11 @@ Compatibility: native
 - **WHEN** op has completed and the status string `tran: 50.0%` arrives
 - **THEN** the job progress SHALL be 0.75
 
+#### Scenario: Progress shown at most 10 times per second
+- **GIVEN** a running job whose engine reports a status string every millisecond
+- **WHEN** its progress is shown for one second and then the job ends
+- **THEN** at most 11 updates SHALL be shown in that second (the first, then one per 100 ms), and the update for the job's end SHALL be shown at once
+
 ### Requirement: Pause, resume and cancel
 A `running` job SHALL be pausable and resumable, and any non-final job SHALL be cancellable:
 - **Pause.** A running job SHALL pause through `bg_halt`, with state `paused`.
@@ -198,6 +203,11 @@ Compatibility: native
 - **GIVEN** job `20261105-143000-inv_tran-tt_27_1v8` completed
 - **WHEN** the project folder is listed
 - **THEN** `simulations/inv_tran/20261105-143000-inv_tran-tt_27_1v8/` SHALL contain `deck.spice`, `result.raw`, `log.txt` and `job.json`
+
+#### Scenario: job.json of a failed job
+- **GIVEN** a sky130A job that ends `failed` with `Error: Timestep too small` after computing some points
+- **WHEN** it is stored
+- **THEN** its `job.json` SHALL hold `state` `failed`, `partial` true, `pdk` with name `sky130A` and the descriptor version, `deckSha256` equal to the SHA-256 of its `deck.spice`, and `started` and `finished` in ISO 8601 with a UTC offset (for example `2026-11-05T14:30:00+01:00`)
 
 ### Requirement: Raw file format
 Hefesto SHALL write and read raw files in the ngspice raw format, so that ngspice's `load` command and tools such as xschem and gaw can read them. Each plot is written as:
