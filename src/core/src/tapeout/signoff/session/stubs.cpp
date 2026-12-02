@@ -7,7 +7,7 @@
 //
 // Owner: ENGINE (scaffold stubs: SCAFFOLD).
 
-#include "hefesto/tapeout/not_implemented.hpp"
+#include "hefesto/tapeout/signoff/not_implemented.hpp"
 #include "hefesto/tapeout/signoff/antenna/antenna.hpp"
 #include "hefesto/tapeout/signoff/drc/magic_drc.hpp"
 #include "hefesto/tapeout/signoff/session/session.hpp"
@@ -17,7 +17,7 @@ namespace hefesto::tapeout::signoff {
 namespace {
 
 ProviderOutcome not_run(std::string_view what) {
-  const auto error = tapeout::not_implemented(what);
+  const auto error = signoff::not_implemented(what);
   ProviderOutcome outcome;
   outcome.result = Result::not_run;
   outcome.messages.push_back(Message{error.code, error.text, std::nullopt});
@@ -28,7 +28,7 @@ ProviderOutcome not_run(std::string_view what) {
 
 diag::Outcome<std::unique_ptr<SignoffSession>> SignoffSession::open(const RunRequest& /*request*/,
                                                                     platform::PlatformServices /*services*/) {
-  return tapeout::not_implemented("signoff SignoffSession::open");
+  return signoff::not_implemented("signoff SignoffSession::open");
 }
 
 ProviderOutcome run_magic_drc(SignoffSession& /*session*/, const ItemSpec& /*spec*/,
@@ -38,7 +38,7 @@ ProviderOutcome run_magic_drc(SignoffSession& /*session*/, const ItemSpec& /*spe
 
 diag::Status format_magic_drc_report(std::string_view /*top*/, const DrcWhyList& /*errors*/, double /*scale*/,
                                      std::ostream& /*out*/) {
-  return tapeout::not_implemented("signoff format_magic_drc_report");
+  return signoff::not_implemented("signoff format_magic_drc_report");
 }
 
 ProviderOutcome run_antenna(SignoffSession& /*session*/, const ItemSpec& /*spec*/,

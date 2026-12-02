@@ -17,7 +17,7 @@
 #include "hefesto/cmd/command.hpp"
 #include "hefesto/cmd/registry.hpp"
 #include "hefesto/diag/codes.hpp"
-#include "hefesto/tapeout/not_implemented.hpp"
+#include "hefesto/tapeout/signoff/not_implemented.hpp"
 
 namespace hefesto::tapeout::signoff {
 
@@ -32,7 +32,7 @@ cmd::CommandResult run_signoff_command(cmd::CommandContext& /*ctx*/, const cmd::
   if (!known) {
     return cmd::CommandResult::failure(diag::make(diag::codes::kCmdUsage, "usage: " + std::string{kUsage}));
   }
-  return cmd::CommandResult::failure(tapeout::not_implemented("signoff " + inv.args.front()));
+  return cmd::CommandResult::failure(signoff::not_implemented("signoff " + inv.args.front()));
 }
 
 }  // namespace

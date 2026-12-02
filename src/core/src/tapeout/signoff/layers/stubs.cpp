@@ -10,13 +10,13 @@
 
 #include <array>
 
-#include "hefesto/tapeout/not_implemented.hpp"
+#include "hefesto/tapeout/signoff/not_implemented.hpp"
 #include "hefesto/tapeout/signoff/layers/layers.hpp"
 
 namespace hefesto::tapeout::signoff {
 
 diag::Outcome<std::vector<LayerPair>> read_lyp(gds::ByteSource& /*source*/, const LypLimits& /*limits*/) {
-  return tapeout::not_implemented("signoff read_lyp");
+  return signoff::not_implemented("signoff read_lyp");
 }
 
 std::optional<std::int64_t> grid_for(std::string_view family) noexcept {
@@ -37,7 +37,7 @@ ItemResult check_layers(const StructureTable& /*records*/, const LayerLists& /*l
   ItemResult item;
   item.id = "layers";
   item.result = Result::not_run;
-  const auto error = tapeout::not_implemented("signoff check_layers");
+  const auto error = signoff::not_implemented("signoff check_layers");
   item.messages.push_back(Message{error.code, error.text, std::nullopt});
   return item;
 }

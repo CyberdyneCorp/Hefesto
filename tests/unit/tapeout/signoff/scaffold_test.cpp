@@ -27,7 +27,7 @@
 #include "hefesto/gds/stream/io.hpp"
 #include "hefesto/platform/services.hpp"
 #include "hefesto/settings/project_settings.hpp"
-#include "hefesto/tapeout/not_implemented.hpp"
+#include "hefesto/tapeout/signoff/not_implemented.hpp"
 #include "hefesto/tapeout/signoff/cmd/command.hpp"
 #include "hefesto/tapeout/signoff/klayout/klayout.hpp"
 #include "hefesto/tapeout/signoff/layers/layers.hpp"
@@ -64,8 +64,8 @@ TEST_CASE("CORE-NOTIMPL-011 and the tapeout code area are declared", "[m13-tapeo
   REQUIRE(code.has_value());
   CHECK(code->severity == diag::Severity::error);
   CHECK(diag::codes::kTapeoutNotImplemented == kNotImplemented);
-  CHECK(hefesto::tapeout::not_implemented("x").code == kNotImplemented);
-  CHECK(hefesto::tapeout::not_implemented("x").text == "not implemented yet: x");
+  CHECK(hefesto::tapeout::signoff::not_implemented("x").code == kNotImplemented);
+  CHECK(hefesto::tapeout::signoff::not_implemented("x").text == "not implemented yet: x");
   const auto area = diag::find_code_area("tapeout");
   REQUIRE(area.has_value());
   CHECK(area->prefix == "TAPEOUT");

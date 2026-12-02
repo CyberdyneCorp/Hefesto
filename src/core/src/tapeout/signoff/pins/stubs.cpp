@@ -7,7 +7,7 @@
 //
 // Owner: PINS (scaffold stubs: SCAFFOLD).
 
-#include "hefesto/tapeout/not_implemented.hpp"
+#include "hefesto/tapeout/signoff/not_implemented.hpp"
 #include "hefesto/tapeout/signoff/pins/pins.hpp"
 
 namespace hefesto::tapeout::signoff {
@@ -15,7 +15,7 @@ namespace hefesto::tapeout::signoff {
 namespace {
 
 ItemResult not_run(std::string id, std::string_view what) {
-  const auto error = tapeout::not_implemented(what);
+  const auto error = signoff::not_implemented(what);
   ItemResult item;
   item.id = std::move(id);
   item.result = Result::not_run;

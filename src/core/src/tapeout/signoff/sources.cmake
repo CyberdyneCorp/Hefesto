@@ -20,6 +20,9 @@
 # Diagnostic codes: tapeout/signoff/codes.inc assembles <sub>/codes.inc.
 # Owner: SCAFFOLD. Never edit: the list already names every subdirectory.
 
+# The CORE-NOTIMPL-011 helper of the scaffold stubs (removed at the M13 exit).
+target_sources(hefesto_core PRIVATE ${CMAKE_CURRENT_LIST_DIR}/not_implemented.cpp)
+
 foreach(_signoff_sub IN ITEMS model profile run structure xml layers session drc antenna klayout providers
                               pins waivers report cmd view)
   if(EXISTS "${CMAKE_CURRENT_LIST_DIR}/${_signoff_sub}/sources.cmake")

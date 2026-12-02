@@ -7,13 +7,13 @@
 //
 // Owner: PROVIDERS (scaffold stub: SCAFFOLD).
 
-#include "hefesto/tapeout/not_implemented.hpp"
+#include "hefesto/tapeout/signoff/not_implemented.hpp"
 #include "hefesto/tapeout/signoff/providers/provider.hpp"
 
 namespace hefesto::tapeout::signoff {
 
 diag::Status register_builtin_providers(ProviderRegistry& /*registry*/) {
-  return tapeout::not_implemented("signoff register_builtin_providers");
+  return signoff::not_implemented("signoff register_builtin_providers");
 }
 
 }  // namespace hefesto::tapeout::signoff

@@ -6,7 +6,7 @@
 //
 // Owner: LAYERS (scaffold stub: SCAFFOLD).
 
-#include "hefesto/tapeout/not_implemented.hpp"
+#include "hefesto/tapeout/signoff/not_implemented.hpp"
 #include "hefesto/tapeout/signoff/xml/pull_reader.hpp"
 
 namespace hefesto::tapeout::signoff::xml {
@@ -14,7 +14,7 @@ namespace hefesto::tapeout::signoff::xml {
 diag::Outcome<Event> PullReader::next() {
   (void)document_;
   (void)limits_;
-  return tapeout::not_implemented("signoff xml::PullReader::next");
+  return signoff::not_implemented("signoff xml::PullReader::next");
 }
 
 }  // namespace hefesto::tapeout::signoff::xml

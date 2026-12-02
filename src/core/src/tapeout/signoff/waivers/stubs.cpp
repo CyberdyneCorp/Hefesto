@@ -10,7 +10,7 @@
 
 #include <algorithm>
 
-#include "hefesto/tapeout/not_implemented.hpp"
+#include "hefesto/tapeout/signoff/not_implemented.hpp"
 #include "hefesto/tapeout/signoff/waivers/waivers.hpp"
 
 namespace hefesto::tapeout::signoff {
@@ -20,24 +20,24 @@ bool WaiverEvaluation::covers(std::string_view item_id) const noexcept {
 }
 
 diag::Outcome<WaiverStore> WaiverStore::load(gds::ByteSource& /*source*/, const WaiverLimits& /*limits*/) {
-  return tapeout::not_implemented("signoff WaiverStore::load");
+  return signoff::not_implemented("signoff WaiverStore::load");
 }
 
 diag::Status WaiverStore::add(Waiver /*waiver*/) {
-  return tapeout::not_implemented("signoff WaiverStore::add");
+  return signoff::not_implemented("signoff WaiverStore::add");
 }
 
 diag::Status WaiverStore::remove(std::string_view /*waiver_id*/) {
-  return tapeout::not_implemented("signoff WaiverStore::remove");
+  return signoff::not_implemented("signoff WaiverStore::remove");
 }
 
 diag::Status WaiverStore::save(platform::FileSystem& /*files*/, const platform::Path& /*path*/) const {
-  return tapeout::not_implemented("signoff WaiverStore::save");
+  return signoff::not_implemented("signoff WaiverStore::save");
 }
 
 diag::Outcome<WaiverEvaluation> evaluate(const WaiverStore& /*store*/, const RunResult& /*run*/,
                                          const ChecklistProfile& /*profile*/) {
-  return tapeout::not_implemented("signoff waiver evaluate");
+  return signoff::not_implemented("signoff waiver evaluate");
 }
 
 }  // namespace hefesto::tapeout::signoff

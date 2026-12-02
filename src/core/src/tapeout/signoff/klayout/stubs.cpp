@@ -7,18 +7,18 @@
 //
 // Owner: KLAYOUT (scaffold stubs: SCAFFOLD).
 
-#include "hefesto/tapeout/not_implemented.hpp"
+#include "hefesto/tapeout/signoff/not_implemented.hpp"
 #include "hefesto/tapeout/signoff/klayout/klayout.hpp"
 
 namespace hefesto::tapeout::signoff {
 
 diag::Outcome<ToolRequest> build_deck_invocation(const DeckSpec& /*deck*/, const RunPaths& /*paths*/,
                                                  std::string_view /*top*/) {
-  return tapeout::not_implemented("signoff build_deck_invocation");
+  return signoff::not_implemented("signoff build_deck_invocation");
 }
 
 diag::Outcome<ReportDb> read_lyrdb(gds::ByteSource& /*source*/, const LyrdbLimits& /*limits*/) {
-  return tapeout::not_implemented("signoff read_lyrdb");
+  return signoff::not_implemented("signoff read_lyrdb");
 }
 
 Result classify(const ReportDb& /*report*/, const std::vector<std::string>& /*informational*/) {
@@ -27,16 +27,16 @@ Result classify(const ReportDb& /*report*/, const std::vector<std::string>& /*in
 
 diag::Status write_sidecar(platform::FileSystem& /*files*/, const platform::Path& /*path*/,
                            const Sidecar& /*sidecar*/) {
-  return tapeout::not_implemented("signoff write_sidecar");
+  return signoff::not_implemented("signoff write_sidecar");
 }
 
 diag::Outcome<Sidecar> read_sidecar(gds::ByteSource& /*source*/) {
-  return tapeout::not_implemented("signoff read_sidecar");
+  return signoff::not_implemented("signoff read_sidecar");
 }
 
 AttachDecision match_attached(const ReportDb& /*report*/, const std::optional<Sidecar>& /*sidecar*/,
                               std::optional<std::uint64_t> /*original_file_size*/, const RunResult& /*input*/) {
-  return AttachDecision{AttachMatch::refused, tapeout::not_implemented("signoff match_attached").text};
+  return AttachDecision{AttachMatch::refused, signoff::not_implemented("signoff match_attached").text};
 }
 
 }  // namespace hefesto::tapeout::signoff
