@@ -16,8 +16,12 @@ Reference sources (read-only, never executed):
 - mpw_precheck @ `0941bdc1b62b5c3f99c8683bd11199d330af2ef3` (`mpw_precheck ref:`)
 - wafer.space gf180mcu-precheck @ `9b4e7dab6af073d02b81ecc368069540d2f67db9` (`ws-precheck ref:`)
 - gf180mcu-project-template @ `d99f6e1ba14e549e80d5d83e113fbd82ed37ed5c` (`ws-template ref:`)
+- ChipFoundry cf-precheck @ `fd84d3a6ed6627a79eefb532963fb28049e89148` (`cf ref:`), read 2026-12-02
+- ChipFoundry caravel_user_project @ `b510613cec367828966b37583f9090ac5ddb6491` (`cf-template ref:`), read 2026-12-02
+- IHP-GmbH Open-Silicon-MPW @ `18b9e30fcc6d4cbb229099201ebb0ef562e82e42` (`ihp-mpw ref:`), read 2026-12-02
+- wafer.space program page `https://wafer.space/` (`ws-page ref:`), read 2026-12-02 (GF180MCU Run 3)
 
-Program requirements beyond these repositories (IHP open MPW, ChipFoundry's continuation of Caravel, future wafer.space runs) were not confirmed from primary sources. See Q-TAPEOUT-15.
+Each profile records which of its facts were confirmed against these sources, and when (see Requirement: Program sources and verification). Facts that are not confirmed are marked unverified (Q-TAPEOUT-15). ChipFoundry continues the Caravel shuttles after Efabless (Q-TAPEOUT-19). IHP's open MPW takes designs as Git submodules of its Open-Silicon-MPW repository (Q-TAPEOUT-18).
 
 ## Requirements
 
@@ -58,15 +62,15 @@ Hefesto SHALL ship initial profiles for the programs below. A catalog update may
 | id | PDK | top rule | die area | required files |
 |---|---|---|---|---|
 | `tinytapeout-<pdk>` | sky130A, gf180mcuD, ihp-sg13g2, ihp-sg13cmos5l | `tt_um_*`, equal to the file stem and to `info.yaml` `top_module` | the tile size chosen in `info.yaml` (`tiles`) from the program's tile table | `info.yaml`, `gds/<top>.gds` (or `.oas`), `lef/<top>.lef`, `src/project.v`, `docs/info.md` |
-| `caravel-user-project` | sky130A/B, gf180mcuC/D | `user_project_wrapper` (or `user_analog_project_wrapper`) | user area (0,0)–(2920 µm, 3520 µm) | `gds/<top>.gds` (compressed in repo), `lef/<top>.lef`, `def/<top>.def`, `mag/<top>.mag`, `verilog/gl/<top>.v` (with power pins), `verilog/rtl/user_defines.v`, `README.md`, `LICENSE` |
-| `waferspace-gf180mcu` | gf180mcuD | `chip_top` by default, equal to the file stem unless overridden | slot `1x1`, `0p5x1`, `1x0p5` or `0p5x0p5` from a 3932 µm × 5122 µm die with 60 µm saw street | one layout file `<top>.gds`, `.gds.gz` or `.oas` |
-| `ihp-openmpw` | ihp-sg13g2 | user-chosen | program-defined (≈ ≤ 2 mm²) | design folder with GDS and documentation, per the run's `TO_<run>` repository |
+| `chipfoundry-caravel` (ChipFoundry; the earlier id `caravel-user-project` is an alias) | sky130A | `user_project_wrapper` (or `user_analog_project_wrapper`) | user area (0,0)–(2920 µm, 3520 µm) | `gds/<top>.gds` (compressed in repo), `lef/<top>.lef`, `def/<top>.def`, `mag/<top>.mag`, `verilog/gl/<top>.v` (with power pins), `verilog/rtl/user_defines.v`, `README.md`, `LICENSE` |
+| `waferspace-gf180mcu` | gf180mcuD | `chip_top` by default, equal to the file stem unless overridden | slot `1x1`, `0p5x1`, `1x0p5` or `0p5x0p5` from a 3932 µm × 5122 µm die with 60 µm saw street; a seal ring of about 26 µm per side is inside the slot | one layout file `<top>.gds`, `.gds.gz` or `.oas` |
+| `ihp-openmpw` | ihp-sg13g2 | `doc/info.json` `top_cell_name`, which is the repository name without the `IHP__` prefix by default | program-defined (unverified, Q-TAPEOUT-15) | an IP repository `IHP__<abbrev><NNNN>/` with `README.md`, `doc/info.json`, `doc/TRL-<kind>.md`, `release/<version>/gds/<top>.gds`, `release/<version>/netlist/<top>.<ext>` and `release/<version>/doc/` (see Requirement: IHP Open-Silicon-MPW metadata) |
 
 The Tiny Tapeout tile table SHALL be profile data. For example, the sky130A 1x1 tile die area is 161.000 µm × 111.520 µm, from the program's `tt_block_1x1_pg.def`. Profile data also includes the forbidden top metal, the pin layers and the power-pin names `VGND`, `VDPWR` and `VAPWR`.
 
 Compatibility: behavioral
 
-(tt ref: precheck/precheck.py:408-490, precheck/tech_data.py:178-246; tt-template ref: info.yaml:1-56; caravel ref: Makefile:240-280; mpw_precheck ref: README.md:40-90; ws-precheck ref: README.md:1-80, scripts/klayout/check_size.py:8-110)
+(tt ref: precheck/precheck.py:408-490, precheck/tech_data.py:178-246; tt-template ref: info.yaml:1-56; caravel ref: Makefile:240-280; mpw_precheck ref: README.md:40-90; cf-template ref: README.md; ws-precheck ref: README.md:1-80, scripts/klayout/check_size.py:8-110; ws-page ref: Run 3 slot table; ihp-mpw ref: IP-development-steps.md, gen_structure.py)
 
 #### Scenario: Tiny Tapeout tile size
 - **GIVEN** a sky130A Tiny Tapeout project with `tiles: "1x1"`
@@ -180,14 +184,15 @@ Compatibility: native
 ### Requirement: Reproduced program prechecks
 For each program profile, Hefesto SHALL run the program's precheck items through the sign-off checklist, under the program's own check names and in the program's order. For example:
 - **Tiny Tapeout**: Magic DRC (sky130A only), KLayout FEOL, BEOL and offgrid (sky130A), pin label overlapping drawing, KLayout SG13G2 or SG13CMOS5L DRC (IHP), zero area, top name, forbidden layer, prBoundary, Pin check, Boundary check, Power pin check (sky130A, gf180mcuD), Layer check, Cell name check, urpm/nwell (sky130A), KLayout GF180MCU DRC and Antenna (gf180mcuD), Analog pin check, Verilog syntax check
-- **Caravel**: License, Makefile, Default, Documentation, Top Cell, Consistency, GPIO-Defines, XOR, Magic DRC, KLayout FEOL, BEOL, Offgrid, Metal Minimum Clear Area Density, Pin Label Purposes Overlapping Drawing, ZeroArea, Spike, Illegal Cellname, OEB, LVS
+- **ChipFoundry (Caravel)**: `topcell_check`, `gpio_defines`, `pdn`, `metal_check`, `xor`, `magic_drc` (non-gating; the program runs it only on request), `klayout_feol`, `klayout_beol`, `klayout_offgrid`, `klayout_metal_minimum_clear_area_density`, `klayout_pin_label_purposes_overlapping_drawing`, `klayout_zero_area`, `spike_check`, `illegal_cellname_check`, `openram_sram_check`, `oeb`, `lvs`
 - **wafer.space**: CheckTopLevel, CheckSize, GenerateID or pad mask (CoB), Density, ZeroArea, Antenna, Magic DRC (non-gating), KLayout DRC
+- **IHP Open-Silicon-MPW**: KLayout SG13G2 DRC with the minimal rules, filler present, seal ring present, LVS against the release netlist
 
-Items that Hefesto can evaluate natively SHALL run in-process, with the semantics in capability `tapeout-signoff-checklist`. These are the structural, geometric, layer, name, boundary, pin, density, Magic DRC and LVS items. Items that need a KLayout deck SHALL follow the KLayout position in that capability. Repository-policy items are outside layout scope. They include License, Makefile, Documentation, GPIO-Defines, Verilog syntax and OEB. They SHALL be shown as `external`, with a link to the program's own precheck.
+Items that Hefesto can evaluate natively SHALL run in-process, with the semantics in capability `tapeout-signoff-checklist`. These are the structural, geometric, layer, name, boundary, pin, density, Magic DRC and LVS items. Items that need a KLayout deck SHALL follow the KLayout position in that capability. Repository-policy items are outside layout scope. They include License, Makefile, Documentation, GPIO-Defines (`gpio_defines`), `pdn`, `openram_sram_check`, Verilog syntax and OEB. They SHALL be shown as `external`, with a link to the program's own precheck.
 
 Compatibility: behavioral
 
-(tt ref: precheck/precheck.py:489-600; mpw_precheck ref: check_manager/__init__.py:587-630; ws-precheck ref: precheck.py:437-470)
+(tt ref: precheck/precheck.py:489-600; mpw_precheck ref: check_manager/__init__.py:587-630; cf ref: README.md "Checks"; ws-precheck ref: precheck.py:437-470; ihp-mpw ref: IP-development-steps.md)
 
 #### Scenario: Same names as the program
 - **WHEN** a Tiny Tapeout sky130A package is checked
@@ -199,7 +204,8 @@ After export, Hefesto SHALL show a readiness summary with:
 - the manifest hash
 - the profile id and version
 - the sign-off result (`ready` or not, with blocking items)
-- the remaining external steps, for example "push to GitHub and let the Tiny Tapeout action run", "upload on platform.wafer.space" or "open a pull request on IHP-GmbH/TO_<run>"
+- the profile's verification state: the date its facts were last confirmed, and every unverified fact (Q-TAPEOUT-15)
+- the remaining external steps, for example "push to GitHub and let the Tiny Tapeout action run", "run `cf precheck` and push with the `cf` tool", "upload on platform.wafer.space" or "open an issue on IHP-GmbH/Open-Silicon-MPW requesting submodule inclusion of `IHP__<abbrev><NNNN>`"
 
 Hefesto SHALL NOT store program credentials. It SHALL NOT submit on the user's behalf.
 
@@ -211,3 +217,98 @@ Compatibility: native
 - **GIVEN** an exported package whose KLayout DRC item is `not-run` on iPadOS
 - **WHEN** the summary is shown
 - **THEN** it SHALL say that the package is not ready, name the KLayout DRC item, and explain that the program's CI runs it after the push
+
+### Requirement: Program sources and verification
+Every program profile SHALL carry a `verification` record with:
+- the source of each program fact it states: a URL, plus a commit hash for a repository
+- the date each source was read
+- the facts that could not be confirmed from a primary source, each marked `unverified`
+
+The built-in profiles SHALL be checked against the sources in this capability's Purpose, read on 2026-12-02. Exporting with a profile that has unverified facts SHALL be allowed. The readiness summary SHALL list every unverified fact and the source to check it against. An unverified fact SHALL NOT by itself make a package not ready.
+
+Compatibility: native
+
+(Hefesto decision: docs/decisions/open-questions/TAPEOUT.md#Q-TAPEOUT-15)
+
+#### Scenario: Unverified IHP area
+- **GIVEN** the built-in `ihp-openmpw` profile, whose die-area limit is unverified
+- **WHEN** a package is exported with it
+- **THEN** the readiness summary SHALL name the die-area limit as unverified and link `https://github.com/IHP-GmbH/Open-Silicon-MPW`
+
+### Requirement: IHP Open-Silicon-MPW metadata
+For the `ihp-openmpw` profile, Hefesto SHALL create and edit an IP repository named `IHP__<abbrev><NNNN>`. `<abbrev>` is a subcategory abbreviation from the program's category table (for example `OPA`, `ADC` or `LNA`), which is profile data. `<NNNN>` is four decimal digits. Hefesto SHALL propose four random digits, as the program's generator does, and SHALL let the user keep or change them. The repository SHALL hold:
+- `README.md`
+- `doc/info.json`
+- `doc/TRL-<kind>.md`, copied from the profile's template for the design type
+- `release/<version>/gds/<top>.gds`, `release/<version>/netlist/<top>.<ext>` and `release/<version>/doc/`
+
+`doc/info.json` SHALL contain at least `name`, `design_type` (`A`, `D`, `M`, `R` or `P`), `technology` (`IHP`), `unique_id` (the four digits), `license`, `trl`, `sealring_x`, `sealring_y`, `repository`, `pdk_version`, `process`, `dependencies`, `tools`, `top_cell_name` and `release` (`version`, `gds`, `netlist`, `doc`). Hefesto SHALL preserve keys it does not know. It SHALL fill `pdk_version` from the project's PDK pin. Before export, Hefesto SHALL validate that:
+- the repository name matches `IHP__<abbrev><NNNN>` with a known abbreviation
+- `top_cell_name` equals the GDS top cell
+- the `release` paths name folders that the export writes
+
+Compatibility: behavioral
+
+(ihp-mpw ref: gen_structure.py, IP-development-steps.md, Submission-process.md, ip-categories.json)
+
+#### Scenario: Top cell mismatch
+- **GIVEN** `doc/info.json` with `top_cell_name` `OPA4532` and a layout whose top cell is `opamp_top`
+- **WHEN** the package is validated
+- **THEN** export SHALL stop, naming both cell names
+
+### Requirement: Shuttle export command
+Hefesto SHALL provide a command `shuttle`, available in the console, in scripts and headless. Its subcommands are:
+- `shuttle profiles`: list the available profiles with id, version, title, PDK, source (built-in, catalog or project) and verification date
+- `shuttle export <profile> <folder> ?-top <cell>? ?-slot <name>? ?-zip <file>? ?-draft?`: assemble, write and validate the package
+- `shuttle validate <profile> <folder>`: validate an existing package folder against the profile, without writing
+- `shuttle metadata <profile> <folder> get|set <key> ?<value>?`: read or change one metadata field (`info.yaml` or `doc/info.json`)
+
+`hefesto-cli` SHALL accept `--shuttle <profile> -o <folder>` with the same options. It SHALL exit 0 only when the package is written and valid, 1 when it is written but not ready, and 2 when nothing was written. Every result SHALL also be returned as a structured value with the package folder, manifest hash, profile id and version, validation messages and readiness. `-draft` SHALL write a package whose fill or seal-ring step could not run; the package is then never ready.
+
+Compatibility: native
+
+(Hefesto decision: docs/decisions/product.md#P-15)
+
+#### Scenario: Headless export in CI
+- **GIVEN** a Tiny Tapeout project whose sign-off is not ready
+- **WHEN** `hefesto-cli --shuttle tinytapeout-sky130A -o out/` runs
+- **THEN** the package SHALL be written to `out/`, the readiness summary SHALL be printed, and the process SHALL exit with status 1
+
+### Requirement: Export for Shuttle wizard
+On desktop, Hefesto SHALL offer File > "Export for Shuttle…". It opens a wizard with these steps:
+1. Program: pick a profile. Each profile shows its version, PDK, deadlines from `notes`, and verification state.
+2. Design: pick the top cell, and the slot or tiles. The die area, origin, forbidden layers and pin layers of the choice are shown.
+3. Metadata: a form for the program's metadata file, validated as the user types.
+4. Checks: the sign-off result for this profile, with stale and `not-run` items marked. On desktop, KLayout items can be run from here.
+5. Export: the target folder, whether it is a template clone, the `.zip` option, then the readiness summary.
+
+Every step SHALL issue the same `shuttle` commands that a script would, and the console SHALL echo them. The wizard SHALL follow the `hefesto-design-system` patterns. On iPadOS (M14), the same steps SHALL export a `.zip` archive through the share sheet.
+
+Compatibility: native
+
+(Hefesto decision: docs/decisions/product.md#P-15)
+
+#### Scenario: Metadata error blocks the last step
+- **GIVEN** a Tiny Tapeout export in the wizard with `uses_vapwr` set and `analog_pins` 0
+- **WHEN** the user reaches the Export step
+- **THEN** the Export button SHALL be disabled, and the Metadata step SHALL show "Projects with VAPWR power need at least one analog pin"
+
+### Requirement: Package input limits
+Hefesto SHALL bound every file and value that shuttle export reads, in both `magic-compat` modes:
+- a profile: at most 1 MiB, nesting depth 32, 4 096 items in an array and 4 096 bytes in a string
+- `info.yaml`: at most 256 KiB, 4 096 lines of at most 4 096 bytes each, and nesting depth 16. Anchors, aliases, tags and more than one document SHALL be rejected.
+- `doc/info.json`: at most 256 KiB and nesting depth 32
+- a `MANIFEST.sha256` read back: at most 1 MiB and 16 384 lines
+- a package path: relative, `/`-separated, with no `..`, `.` or empty segment, no NUL, backslash or colon, at most 255 bytes per segment and 1 024 bytes in all. A profile lists at most 256 package entries.
+- a `.zip` archive: at most 65 535 entries and less than 4 GiB
+
+Export SHALL NOT write through a symbolic link, and SHALL refuse a target whose path to a listed file passes through one. A limit that is exceeded SHALL stop the read or the export with a `TAPEOUT-SHUTTLE` diagnostic that names the limit, and nothing SHALL be written.
+
+Compatibility: native
+
+(Hefesto decision: docs/decisions/open-questions/TAPEOUT.md#Q-TAPEOUT-24)
+
+#### Scenario: Path traversal in a profile
+- **GIVEN** a project-local profile whose package lists `../../.ssh/config`
+- **WHEN** the profile is loaded
+- **THEN** it SHALL be refused with a diagnostic naming the path, and it SHALL NOT be listed by `shuttle profiles`

@@ -32,8 +32,15 @@ The built-in recipes SHALL be:
 | PDK | kind | source |
 |---|---|---|
 | sky130A/B | `magic-tiled-style`, tech `<variant>-GDS.tech`, style `wafflefill(tiled)`, tile 700 µm, halo 1.6 µm | open_pdks `generate_fill.py` |
-| gf180mcuA–D | `magic-paint-style`, style `metfill` | open_pdks `gf180mcu-cifout.tech` |
+| gf180mcuA–D (default, `gf180mcu-native`) | `native`, targeting the PDK density deck's window rules | gf180mcu KLayout density deck (rules only; Q-TAPEOUT-7) |
+| gf180mcuA–D (alternative, `gf180mcu-metfill`) | `magic-paint-style`, style `metfill`, metal fill layers only by default | open_pdks `gf180mcu-cifout.tech` (Q-TAPEOUT-6) |
 | ihp-sg13g2, ihp-sg13cmos5l | `native` | IHP KLayout filler macros (rules only) |
+
+The sky130 recipe SHALL accept two options:
+- `clamp`: `reference` (default, the clamp of the reference script; Q-TAPEOUT-4) or `extent` (clamp to `xmax`/`ymax`; built-in recipe `sky130-fill-extent`)
+- `gds_layers`: `x99` (default, the layers of the recipe's tech file) or `x28` (fill output remapped to 23/28, 28/28, 56/28, 36/28, 41/28, 34/28, 51/28 and 59/28 through the recipe's mapping table; Q-TAPEOUT-9). Shuttle profiles whose valid-layer list lacks x/99 set it.
+
+A `gf180mcu-metfill` recipe SHALL generate `difffill` and `polyfill` only when its `layers` list names them, and SHALL then warn with `TAPEOUT-FILLGEN-010` (Q-TAPEOUT-6).
 
 Hefesto SHALL NOT execute KLayout Ruby or Python fill scripts in-process.
 
@@ -45,6 +52,16 @@ Compatibility: native
 - **WHEN** fill is requested for a project that pins sky130A
 - **THEN** Hefesto SHALL use the `magic-tiled-style` recipe with style `wafflefill(tiled)` loaded from `sky130A-GDS.tech`
 
+#### Scenario: gf180mcu default recipe
+- **GIVEN** a project that pins gf180mcuD and names no recipe
+- **WHEN** fill is requested
+- **THEN** Hefesto SHALL use recipe `gf180mcu-native`, and `fillgen recipe list` SHALL also list `gf180mcu-metfill`
+
+#### Scenario: sky130 fill remapped to x/28
+- **GIVEN** the sky130A recipe with `gds_layers = "x28"`
+- **WHEN** fill is written
+- **THEN** met1 fill SHALL be on GDS layer 36/28 and no shape SHALL be on any x/99 layer
+
 ### Requirement: sky130 tiled fill generation
 For a `magic-tiled-style` recipe, Hefesto SHALL produce the same fill geometry and the same fill cell structure as open_pdks `generate_fill.py`. Units are internal units with `scalegrid 1 2` and `snap internal`. `S` is the tile size (700 µm) converted to internal units.
 
@@ -53,7 +70,7 @@ For a `magic-tiled-style` recipe, Hefesto SHALL produce the same fill geometry a
 3. Compute `xtiles = ceil((xmax − xbase)/S)` and `ytiles = ceil((ymax − ybase)/S)`, using real division.
 4. For `y` in `0..ytiles−1` (outer) and `x` in `0..xtiles−1` (inner):
    - `xlo = xbase + x·S`, `ylo = ybase + y·S`, `xhi = xlo + S`, `yhi = ylo + S`.
-   - If `xhi > (xmax − xbase)` then `xhi = xmax − xbase`. Likewise for `yhi`. This compares an absolute coordinate with a width; see Q-TAPEOUT-4.
+   - If `xhi > (xmax − xbase)` then `xhi = xmax − xbase`. Likewise for `yhi`. This compares an absolute coordinate with a width; see Q-TAPEOUT-4. Hefesto SHALL replicate it with the recipe option `clamp = "reference"` and SHALL warn with `TAPEOUT-FILLGEN-004` when `xbase ≠ 0` or `ybase ≠ 0`; with `clamp = "extent"` the clamp is to `xmax` and `ymax`.
    - Grow the box `(xlo,ylo,xhi,yhi)` by 1.6 µm on every side.
    - Flatten that area, without labels, into a new cell `<top>_fill_pattern_<x>_<y>`.
    - In that cell, set `GDS_FILE` to empty, erase `COMMENT`, and paint `COMMENT` over exactly `(xlo,ylo,xhi,yhi)`.
@@ -136,6 +153,8 @@ The algorithm SHALL work as follows:
 2. Compute the free area per window, as the window minus the bloated drawn geometry and blockages.
 3. Place fill cells on a fixed lattice anchored at the chip origin, so that the output is deterministic, until the window's density reaches the recipe target or no legal site remains.
 
+The lattice SHALL be defined per fill layer in the recipe by a square cell size and a pitch (the cell size plus the fill-to-fill spacing), with values taken from the PDK's fill rules and filler macro defaults, each carrying a source trace (Q-TAPEOUT-52). Sites SHALL be visited row-major, y then x, from the lattice origin. A site is legal when the cell, grown by the layer's fill-to-drawn spacing, misses every obstruction and every already placed fill cell's spacing zone. A window that cannot reach its minimum SHALL be reported with `TAPEOUT-FILLGEN-007`.
+
 Fill SHALL go on the PDK's filler datatypes (for IHP, `<layer>.filler`, datatype 22 as in `Activ` 1/22). The result SHALL be checked against the PDK's density limits (see Requirement: Density rule sets). Hefesto SHALL NOT claim equality with IHP's KLayout filler scripts (see Q-TAPEOUT-8).
 
 Compatibility: native
@@ -153,7 +172,9 @@ Every recipe SHALL treat these as obstructions:
 - the seal ring cell area (capability `tapeout-seal-ring`)
 - any region a shuttle profile reserves (capability `tapeout-shuttle-packages`)
 
-Hefesto SHALL let the user paint fill-blockage on any layer in the editor. The user SHALL be able to mark a cell instance as "no fill over", which adds its bounding box to every fill layer's obstruction. Hefesto SHALL never place fill that overlaps drawn geometry on the same mask layer.
+Hefesto SHALL let the user paint fill-blockage on any layer in the editor. The user SHALL be able to mark a cell instance as "no fill over", which adds its bounding box to every fill layer's obstruction. The mark SHALL be stored as the parent cell's property `HEFESTO_NOFILL`, a space-separated list of use ids (Q-TAPEOUT-49): renaming a use SHALL update the list, and an id with no matching use SHALL be ignored and dropped on the next write. Hefesto SHALL never place fill that overlaps drawn geometry on the same mask layer.
+
+The seal ring area SHALL be found through capability `tapeout-seal-ring` (Requirement: Seal ring recognition), and shuttle-reserved regions SHALL be passed to fill by the caller as rectangles.
 
 Compatibility: native
 
@@ -165,7 +186,7 @@ Compatibility: native
 - **THEN** no fill shape on any layer SHALL intersect that instance's bounding box
 
 ### Requirement: Fill output and regeneration
-Generated fill SHALL be stored in a separate cell. For sky130 this is `<top>_fill_pattern`, as in the reference. Other PDKs use `<top>_fill`. The fill cell is instanced once in the top cell at the origin with identity transform. Fill SHALL never be merged into drawn cells. Regenerating fill SHALL replace the previous fill cell and its tiles atomically, within one undo group. Fill SHALL be stale whenever any drawn geometry in the top hierarchy changes after generation. The sign-off checklist SHALL report stale fill (capability `tapeout-signoff-checklist`). The fill cell SHALL be shown by default as a dimmed overlay that can be toggled.
+Generated fill SHALL be stored in a separate cell. For sky130 this is `<top>_fill_pattern`, as in the reference. Other PDKs use `<top>_fill`. The fill cell is instanced once in the top cell at the origin with identity transform. Fill SHALL never be merged into drawn cells. Regenerating fill SHALL replace the previous fill cell and its tiles atomically, within one undo group. Fill SHALL be stale whenever any drawn geometry in the top hierarchy changes after generation, as detected by Requirement: Fill staleness. The sign-off checklist SHALL report stale fill (capability `tapeout-signoff-checklist`). The fill cell SHALL be shown by default as a dimmed overlay that can be toggled.
 
 Compatibility: native
 
@@ -311,6 +332,13 @@ Every density run SHALL produce:
 
 The JSON SHALL list windows in row-major order, y then x ascending, so that it is deterministic (capability `hefesto-output-determinism`).
 
+The files SHALL be written atomically to `<project>/tapeout/density/` (next to the layout when there is no project, or to the directory given with `density check -o`): `<top>.json`, `<top>.txt` (the table) and, for exact rule sets, `<top>.check_density.log` (the reference text) (Q-TAPEOUT-50). For sky130 the JSON SHALL hold both the reference values and the true-window values of Q-TAPEOUT-5, and SHALL flag each window where they differ by 0.001 or more; the verdict SHALL use the reference values.
+
+#### Scenario: Report files
+- **GIVEN** a sky130A project whose top cell is `chip`
+- **WHEN** `density check` runs
+- **THEN** `tapeout/density/chip.json`, `chip.txt` and `chip.check_density.log` SHALL exist under the project, and the log SHALL equal the reference script's output byte for byte
+
 Compatibility: native
 
 (Hefesto decision: docs/decisions/product.md#P-15)
@@ -322,6 +350,8 @@ Compatibility: native
 ### Requirement: In-process execution on every platform
 Fill generation and every density rule SHALL run in-process with no external tools. This applies on Linux, macOS and iPadOS. The reference scripts are host mechanics and are informative. Hefesto SHALL NOT invoke a Magic subprocess, Python, Tcl wrapper scripts, `/tmp` files or multiprocessing pools. Long runs SHALL report progress per tile and SHALL be cancellable. Cancelling SHALL leave the previous fill cell unchanged.
 
+The per-tile GDS streams of the sky130 flow SHALL be held in memory and spilled to the project cache (`<project>/.hefesto/cache/tapeout-fill/`) when together they exceed 512 MiB; the cache files SHALL be removed after the final write. With `-keep`, the tile files SHALL be written next to the output, as the reference does (Q-TAPEOUT-47).
+
 Compatibility: native
 
 (Hefesto decision: docs/decisions/product.md#P-15)
@@ -330,3 +360,106 @@ Compatibility: native
 - **GIVEN** a sky130A project on iPadOS
 - **WHEN** fill is generated
 - **THEN** the result SHALL be identical to the result on macOS for the same input
+
+### Requirement: Fill recipe and rule-set data
+Fill recipes and density rule sets SHALL be JSON files with a `schema` version (Q-TAPEOUT-45). Each file holds the recipes and rule sets of one PDK family. Every rule SHALL carry its source trace (the deck or script and the rule name). Unknown fields, a wrong `schema` value, a missing required field, or a value of the wrong type SHALL reject the whole file with `TAPEOUT-FILLGEN-002` (recipes) or `TAPEOUT-DENSITY-002` (rule sets), naming the file, the JSON path and the problem; a rejected file contributes nothing.
+
+Lookup SHALL follow this order, and the first file that defines a recipe or rule-set id SHALL win for that id:
+1. the project file named by the project setting `tapeout.fill.recipes`
+2. the PDK pack's `libs.tech/hefesto/fill.json`, when present
+3. the file bundled with Hefesto, `assets/tapeout/fill/<family>.json`
+
+Compatibility: native
+
+(Hefesto decision: docs/decisions/product.md#P-15)
+
+#### Scenario: Unknown field rejected
+- **GIVEN** a project recipe file whose sky130A recipe has the field `tile_sise`
+- **WHEN** fill is requested
+- **THEN** Hefesto SHALL report `TAPEOUT-FILLGEN-002` naming the file and the path `/recipes/0/tile_sise`, and SHALL use the bundled sky130A recipe
+
+#### Scenario: Project override
+- **GIVEN** a project file defining rule set `sky130-checkdensity` with MET1 max 0.65
+- **WHEN** density runs
+- **THEN** the MET1 bound SHALL be 0.65, and the report SHALL name the project file as the rule set's source
+
+### Requirement: Fill and density commands
+Hefesto SHALL provide the native commands `fillgen` and `density` (Q-TAPEOUT-44). The name `fill` stays Magic's paint command.
+- `fillgen run [-recipe <id>] [-keep] [-o <dir>]` generates fill for the window's root cell; `fillgen clear` removes the fill cell in one undo group; `fillgen status` prints `none`, `current` or `stale` (and returns it in list form); `fillgen recipe list|show <id>` prints the recipes; `fillgen nofill add|remove|list [<use>]` edits the "no fill over" marks of the selected or named uses.
+- `density check [-rules <id>] [-o <dir>]` runs every rule of the PDK profile and writes the reports; `density rules` lists the rule sets; `density report [json|text]` prints the last report.
+
+`hefesto-cli --fill <layout>` and `hefesto-cli --density <layout>` SHALL run the same operations headless and exit with status 0 when every blocking rule passes, 10 when a density rule fails or fill could not reach a window minimum, and 1 for any other error. `--fill` accepts `-keep` as `generate_fill.py` does.
+
+Compatibility: native
+
+(Hefesto decision: docs/decisions/product.md#P-15)
+
+#### Scenario: Headless density failure
+- **GIVEN** a sky130A layout whose MET2 window density is 0.62
+- **WHEN** `hefesto-cli --density chip.gds` runs
+- **THEN** it SHALL exit with status 10 and write the reports
+
+#### Scenario: Fill status in a script
+- **GIVEN** fill was generated and a met2 wire was then painted
+- **WHEN** the script evaluates `fillgen status`
+- **THEN** the result SHALL be `stale`
+
+### Requirement: Fill and density input limits
+Fill and density SHALL enforce these limits in both `magic-compat` modes (Q-TAPEOUT-46). At a limit the operation SHALL stop with `TAPEOUT-FILLGEN-003` or `TAPEOUT-DENSITY-007`, naming the limit and the value, and SHALL write nothing and leave the previous fill unchanged. A value out of range inside a recipe or rule-set file SHALL instead reject that file, as Requirement: Fill recipe and rule-set data states.
+
+| input | limit |
+|---|---|
+| recipe or rule-set file | 1 MiB; 256 recipes and 1,024 rules per file; 64 fill layers per recipe |
+| tile, window and step sizes | 1 µm to 100 mm; halo at most half the tile |
+| sky130 fill tiles per run | 65,536 |
+| density tiles or windows per rule | 4,194,304 |
+| fill shapes per run | setting `tapeout.fill.max-shapes`: default 50,000,000 on desktop, 10,000,000 on iPadOS |
+| `HEFESTO_NOFILL` entries | 65,536 |
+| `HEFESTO_NOFILL` and `HEFESTO_FILL_DIGEST` property values | 1 MiB |
+
+Compatibility: native
+
+(Hefesto decision: docs/decisions/product.md#P-15)
+
+#### Scenario: Tiny tile rejected
+- **GIVEN** a project recipe with a tile size of 0.5 µm
+- **WHEN** the recipe file is read
+- **THEN** it SHALL be rejected with `TAPEOUT-FILLGEN-002` for the value out of range, and no fill SHALL be generated from it
+
+#### Scenario: Too many windows
+- **GIVEN** a rule with a 1 µm window and step on a 10 mm × 10 mm die
+- **WHEN** density runs
+- **THEN** that rule SHALL stop with `TAPEOUT-DENSITY-007` before any window is measured, and the other rules SHALL still run
+
+### Requirement: Fill staleness
+At generation, Hefesto SHALL compute a SHA-256 digest of the drawn geometry reachable from the top cell and store it, with the recipe id, as the top cell's property `HEFESTO_FILL_DIGEST` (Q-TAPEOUT-48). The digest covers paint per plane and tile type in a canonical order, and each use's cell, transform and array parameters; it excludes labels, the fill cell and its tiles. Fill status SHALL be:
+- `none` when the top cell has no fill cell instance
+- `stale` when the recomputed digest or the recipe id differs from the stored one, or when the property is missing
+- `current` otherwise
+
+The desktop SHALL recompute the status after each command that modified a cell, without blocking the UI. Undoing a fill regeneration SHALL restore the previous property value.
+
+Compatibility: native
+
+(Hefesto decision: docs/decisions/product.md#P-15)
+
+#### Scenario: Stale across reopen
+- **GIVEN** fill was generated and saved, and the layout was then edited outside Hefesto
+- **WHEN** the layout is reopened and `fillgen status` runs
+- **THEN** the status SHALL be `stale`
+
+#### Scenario: Label edit keeps fill current
+- **WHEN** only a label is added after fill
+- **THEN** the status SHALL stay `current`
+
+### Requirement: KLayout density decks
+Density rules whose source is a KLayout deck (IHP `density.drc`, the gf180mcu density deck, the sky130 precheck `met_min_ca_density.lydrc`) SHALL be computed natively by this capability on every platform, and their results SHALL be labelled "native (not sign-off)" (Q-TAPEOUT-51, P-18). Running the decks themselves with an external KLayout on desktop, and importing their results, belongs to capability `tapeout-signoff-checklist`. When imported deck results exist for the current layout, the Fill & Density panel SHALL show them next to the native values for the same rule.
+
+Compatibility: native
+
+(Hefesto decision: docs/decisions/product.md#P-18)
+
+#### Scenario: IHP native density on iPadOS
+- **GIVEN** an ihp-sg13g2 design on iPadOS
+- **WHEN** `density check` runs
+- **THEN** every IHP rule SHALL have a native value labelled "native (not sign-off)", and no rule SHALL be marked as signed off

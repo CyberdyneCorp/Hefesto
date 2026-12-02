@@ -1,0 +1,10 @@
+# m13-tapeout-shuttle
+
+Shuttle export packages (`tapeout-shuttle-packages`), pulled forward from M13 so that a design can go to a fab sooner. For each program (Tiny Tapeout, ChipFoundry Caravel, wafer.space and IHP Open-Silicon-MPW) it builds: the program profile (data), the files the program requires under its names and folder layout, the metadata file (`info.yaml`, `doc/info.json`), final layout assembly, validation of the package against the program's rules, `MANIFEST.sha256` and an optional deterministic `.zip`, the `shuttle` command and `hefesto-cli --shuttle`, and the desktop File > "Export for Shuttle…" wizard. It reads the sign-off result, the seal ring and the fill through ports with stub adapters, because `m13-tapeout-signoff`, `m13-tapeout-sealring` and `m13-tapeout-fill` run in parallel.
+
+**Status: plan drafted 2026-12-02; every decision approved 2026-12-02 under the user's standing rule (follow the recommendation); gate G0 passed 2026-12-02.**
+- Program requirements were re-read from the programs' public sources on 2026-12-02 (proposal "Sources"). Two programs changed since the spec was written: IHP now takes designs as submodules of IHP-GmbH/Open-Silicon-MPW (Q-TAPEOUT-18), and ChipFoundry runs Caravel shuttles with its own cf-precheck (Q-TAPEOUT-19).
+- Q-TAPEOUT-15 is resolved; Q-TAPEOUT-18 to -31 are new and approved. `check_milestone_readiness.py --milestone M13` lists no `tapeout-shuttle-packages` entry.
+- The spec amendments are applied directly to `openspec/specs/tapeout-shuttle-packages/spec.md` (`skip_specs: true`): five requirements modified, five added (proposal "Spec changes").
+
+Rounds 1–4 of `tasks.md` may start (design D1). Round 1 is in `tasks.md` sections 2–5.
