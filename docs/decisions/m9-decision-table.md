@@ -1008,7 +1008,9 @@ The user asked to follow every recommendation of round 7 ("let's follow all reco
 Recorded by the round-7 fix pass (branch `m9-round7`, PR #163; neither LVS team, no netgen or xschem source read).
 
 #### R7-SIMLAYOUT-6: which dotted nodes are rnodes
-- Status: proposed (user decision needed). Same in both `magic-compat` modes (Magic has no net map).
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Was: proposed.
+  - Resolution: as recommended and implemented: only Magic's generated suffixes make a dotted node an rnode (amends R7-SIMLAYOUT-2).
+- Same in both `magic-compat` modes (Magic has no net map).
 - Magic keeps the original node name for one node of a split network (`resis/ResRex.c`), so a labelled net `bus.1` ends a `.res.ext` resistor itself, and R7-SIMLAYOUT-2 filed it as an rnode of `bus`. Implemented: a node `<net>.<suffix>` is an rnode only when `<suffix>` is `t`, `n` or `r` followed by digits (the names `extresist` generates). Alternative: build the rnode set from the `.res.ext` `rnode` lines. Recommendation: keep the suffix rule (it amends R7-SIMLAYOUT-2).
 
 #### R7-SIMLAYOUT-7: segment search limit (crafted-input limit)
@@ -1016,7 +1018,9 @@ Recorded by the round-7 fix pass (branch `m9-round7`, PR #163; neither LVS team,
 - Resolution: `segment_sizes` stops after 10 000 000 search steps (an index cell or a tile listed in it) per net; the segments left have no width, so the overlay shows their current only.
 
 #### R7-SIMLAYOUT-8: a segment's conductor lies near the segment
-- Status: proposed (user decision needed). Same in both modes.
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Was: proposed.
+  - Resolution: as recommended and implemented: a segment's width comes only from a conductor tile near the segment, searched through the grid index in widening steps up to the segment's length (amends R7-SIMLAYOUT-1).
+- Same in both modes.
 - R7-SIMLAYOUT-1 took the tile overlapping the span most, however far across it lay (one scan of every tile per segment, N^2 on a long power net). Implemented: the conductor is searched, through a grid index, among the tiles whose closed extent meets the segment's closed bounding box widened across it by a margin of 0, 1, 2, 4, ... units up to the segment's length, stopping at the first margin whose best tile overlaps the whole span (rnodes often sit on a device terminal a few units beside the wire, as in NL-RES-01); a segment no such tile overlaps has no width. Alternative: keep candidates at any distance with an exact but more complex index. Recommendation: approve (a tile farther away than the segment is long carries none of its current).
 
 #### R7-GOLDEN-1 to R7-GOLDEN-3: implementation status
@@ -1232,6 +1236,8 @@ Recorded by the round-8 fix pass (branch `m9-round8`, LVS implementation team; n
 
 #### R8-13: unpaired circuit-2 pins of cells without devices matched without a partition
 - Status: proposed 2026-12-02 (LVS implementation team, round-8 fix pass; standing rule: `netgen-compat` ON copies the capture; implemented; awaiting the user)
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation): option (A).
+  - Resolution: with `netgen-compat` ON each unpaired circuit-2 pin is listed twice whenever each cell of the pair is a placeholder or holds no device, on every matching path; OFF once.
 - Question: NG-SET-09 matches the defined empty cells `blk` (p q) and `blk2` (x y) by name, without `-force` and without a partition, and netgen 1.5.327 lists `(no matching pin)` | `x` and `(no matching pin)` | `y` twice each; `p` and `q` once. R8-4 covers only a forced placeholder pair (NG-PIN-10).
 - Options: (A) ON lists each unpaired circuit-2 pin twice whenever each cell of the pair is a placeholder or holds no device, on every matching path; OFF once; (B) twice only on the forced placeholder path of R8-4, once otherwise (NG-SET-09 a deviation).
 - Recommendation: (A), the standing rule (it is what the code does since the round-8 second pass). Spec: `lvs-hierarchy` "Pin matching" paragraph "Unpaired circuit-2 pins of cells without devices", scenario "Unpaired pins of empty cells matched without a partition". Tests: "R8-13: ..." in `tests/unit/lvs/hier/round8_test.cpp`; the randomized rule-2 test ("Pin matching by name pairs as the quadratic rule did") also expects the doubled rows for its device-less cells with ON.

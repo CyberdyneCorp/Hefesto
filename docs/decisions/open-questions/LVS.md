@@ -190,7 +190,7 @@ Decision X-2 (tiered bug handling) applies to these entries, behind the `netgen-
 - Amendment (spec text, round 6, 2026-11-30; no decision change, `Resolution:` unchanged): `lvs-hierarchy` "Pin matching" adds what NG-PIN-03 and NG-PDK-01 show of results 1 and 0 (an unconnected extra subcell pin keeps result 1; the placeholder warning once per placeholder cell) and the proxy-pin names; −1 and −2 stay dead values.
 - Amendment (round 8, R8-4): Status: approved 2026-12-02 (user: follow every recommendation of the round-8 decisions; `docs/decisions/m9-decision-table.md` R8-4 (A); the `Resolution:` above is unchanged)
 - Resolution (amendment, approved 2026-12-02): with `netgen-compat` ON each circuit-2 pin of a forced placeholder pair that pairs with no circuit-1 pin is listed twice as `(no matching pin)` | `<pin>` (NG-PIN-10); with it OFF once; an unpaired circuit-1 pin once in both modes.
-- Amendment (round 8 fix pass, R8-13): Status: proposed 2026-12-02 (standing rule; implemented; awaiting the user, `docs/decisions/m9-decision-table.md` R8-13): the same doubling with `netgen-compat` ON for two cells without devices matched without `-force` and without a partition (NG-SET-09); not approved.
+- Amendment (round 8 fix pass, R8-13): Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation; option (A); was proposed, `docs/decisions/m9-decision-table.md` R8-13): the same doubling with `netgen-compat` ON for two cells without devices matched without `-force` and without a partition (NG-SET-09); not approved.
 
 ### Q-LVS-18: Missing double property takes a garbage default during merging
 - Kind: bug
