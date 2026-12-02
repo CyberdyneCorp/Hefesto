@@ -1,0 +1,17 @@
+in
+out
+time
+vdd
+vdd#branch
+vin#branch
+xdut.inv_1/in
+xdut.xinv_0.active_204_20#
+xdut.xinv_0.active_396_20#
+xdut.xinv_0.active_404_20#
+xdut.xinv_0.mid
+xdut.xinv_0.well_n8_8#
+xdut.xinv_1.active_204_20#
+xdut.xinv_1.active_396_20#
+xdut.xinv_1.active_404_20#
+xdut.xinv_1.mid
+xdut.xinv_1.well_n8_8#
