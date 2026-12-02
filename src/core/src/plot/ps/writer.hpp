@@ -138,19 +138,21 @@ class Writer {
   void emit(std::string_view suffix, Ints... values) {
     constexpr std::size_t kIntChars = 24;
     std::array<char, (kIntChars * sizeof...(Ints)) + 8> buffer{};
-    char* p = buffer.data();
-    char* const end = buffer.data() + buffer.size();
-    bool first = true;
+    // Indices rather than a moving pointer: GCC 14's -Wstringop-overflow
+    // misreads the pointer form.
+    std::size_t n = 0;
     const auto put = [&](auto value) {
-      if (!first) {
-        *p++ = ' ';
+      if (n != 0 && n < buffer.size()) {
+        buffer[n++] = ' ';
       }
-      first = false;
-      p = std::to_chars(p, end, value).ptr;
+      n = static_cast<std::size_t>(std::to_chars(buffer.data() + n, buffer.data() + buffer.size(), value).ptr -
+                                   buffer.data());
     };
     (put(values), ...);
-    p = std::copy_n(suffix.data(), std::min<std::size_t>(suffix.size(), 8), p);
-    out_.write(buffer.data(), p - buffer.data());
+    const std::size_t k = std::min(suffix.size(), buffer.size() - n);
+    std::copy_n(suffix.data(), k, buffer.data() + n);
+    n += k;
+    out_.write(buffer.data(), static_cast<std::streamsize>(n));
   }
 
   std::ostream& out_;
