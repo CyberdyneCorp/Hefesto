@@ -1,0 +1,5 @@
+* net name
+.subckt top a b
+R1 a ééx 1k
+R2 ééx b 2k
+.ends

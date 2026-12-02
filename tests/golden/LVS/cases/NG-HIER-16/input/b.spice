@@ -1,0 +1,7 @@
+* b
+.subckt sub a b
+.ends
+.subckt top a b
+X1 a b sub
+R1 a b 5k
+.ends

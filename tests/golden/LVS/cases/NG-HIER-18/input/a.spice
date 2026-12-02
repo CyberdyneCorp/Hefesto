@@ -1,0 +1,8 @@
+.subckt cdev p n
+.ends
+.subckt sub a b w=1
+X1 a b cdev v='w*2'
+.ends
+.subckt top a b
+X1 a b sub w=3
+.ends

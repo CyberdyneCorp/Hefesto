@@ -1,0 +1,2 @@
+mylib: Error: Cannot read environmental variable MYLIB
+mylib: ERROR: fatal error in ngspice, exit(1)

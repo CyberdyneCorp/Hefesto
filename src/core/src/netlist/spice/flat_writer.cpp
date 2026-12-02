@@ -468,8 +468,12 @@ void write_resists(FlatWriter& w) {
   for (const extflat::FlatResist& r : w.in.resists) {
     const std::string second = w.spice_name_of(r.b);
     const std::string first = w.spice_name_of(r.a);
-    w.out += "R" + std::to_string(w.res_num++) + " " + first + " " + second + " " +
+    const std::string name = "R" + std::to_string(w.res_num++);
+    w.out += name + " " + first + " " + second + " " +
              detail::format_g(detail::dbl(static_cast<float>(r.resistance)) / 1000.) + "\n";
+    if (w.map != nullptr) {
+      w.collect_resistor(name, first, second);  // M9 R7: the text is unchanged
+    }
     for (const std::string* alias : {&r.a, &r.b}) {
       if (const auto node = w.find_node(*alias)) {
         w.mark_used(*node);

@@ -1,0 +1,9 @@
+* b
+.subckt sub p n
+.ends
+.subckt sub2 p n
+.ends
+.subckt top a b
+X1 a b sub p=z
+X2 b a sub2 q=z
+.ends

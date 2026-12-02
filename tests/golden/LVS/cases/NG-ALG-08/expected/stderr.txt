@@ -1,0 +1,4 @@
+Cell has no nodes.
+Cell has no nodes.
+Equate elements:  cell R1 and/or R1 has no elements.
+Equate elements:  cell R1 and/or R1 has no elements.

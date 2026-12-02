@@ -1,0 +1,3 @@
+.subckt top a_d b"q
+R1 a_d b"q 1k
+.ends

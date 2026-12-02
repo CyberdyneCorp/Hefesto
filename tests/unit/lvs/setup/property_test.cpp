@@ -251,3 +251,22 @@ TEST_CASE("property derive area and perimeter, netgen-compat OFF (R6-13)",
                      "Error setup.tcl:3 (ignoring), wrong # args: should be \"property <valid_cellname> derive "
                      "area|perimeter <wkey> <lkey>\""));
 }
+
+TEST_CASE("R8-7: {key double} has tolerance 0, netgen-compat ON (NG-HIER-13)",
+          "[cap:lvs-setup-file][req:property add and type declarations]") {
+  Pair pair;
+  const auto state =
+      pair.ok("property {inv 0} add {v double} {r value} {k double 0.02}\nputs [property {inv 0}]\n", true);
+  CHECK(property(pair.cell(1, "inv"), "v")->tolerance == 0.0);
+  CHECK(property(pair.cell(1, "inv"), "r")->tolerance == 0.01);
+  CHECK(property(pair.cell(1, "inv"), "k")->tolerance == 0.02);
+  CHECK(logged(state, "{v double 0.0} {r value 0.01} {k double 0.02}"));
+}
+
+TEST_CASE("R8-7: {key double} has tolerance 0.01, netgen-compat OFF",
+          "[cap:lvs-setup-file][req:property add and type declarations]") {
+  Pair pair;
+  pair.ok("property {inv 0} add {v double} {r value}\n", false);
+  CHECK(property(pair.cell(1, "inv"), "v")->tolerance == 0.01);
+  CHECK(property(pair.cell(1, "inv"), "r")->tolerance == 0.01);
+}

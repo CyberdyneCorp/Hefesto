@@ -88,6 +88,9 @@ style probetest
     areacap metal2 1
     areacap poly 1
     areacap ndiff 1
+    resist metal1 100
+    resist poly 5000
+    height metal1 1.0 0.5
     device mosfet nfet nfet ndiff space GND!
 end
 )";

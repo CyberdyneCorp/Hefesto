@@ -106,7 +106,9 @@ class VerilogReader {
 
   // --- token stream (verilog_reader.cpp) ---
   [[nodiscard]] const Token& peek(std::size_t ahead = 0) const noexcept;
-  Token take();
+  /// The current token, then advances. A reference into the token list,
+  /// which is complete before parsing starts (R8-14: no copy per token).
+  const Token& take() noexcept;
   bool accept(std::string_view symbol);
   bool accept_word(std::string_view word);
   /// Takes `symbol` or warns about the statement at `where` and returns false.

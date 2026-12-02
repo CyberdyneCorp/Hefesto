@@ -49,6 +49,10 @@ struct PropertySettings {
   bool netgen_compat = true;      // design D5 (Q-LVS-7)
   bool strict_topology = false;   // `property topology strict`
   bool case_insensitive = true;   // the session's name matching (string values, keys)
+  /// Whether a pin-associated key is compared with its partner when the
+  /// device's permutable pins are exchanged ("Pin-associated properties").
+  /// R6-4 (A): the verification-time check of netgen-compat ON clears it.
+  bool swap_associated = true;
 };
 
 /// A net key per pin that is equal for two pins exactly when their nets
@@ -62,6 +66,9 @@ struct DeviceSide {
   const Cell* klass = nullptr;           // the device class: properties of interest, permutes
   const Instance* instance = nullptr;    // the property records and pin states
   std::span<const std::uint32_t> pin_keys;  // one per pin, or empty
+  /// The cell that holds the instance, whose nets name its connections; set
+  /// by the comparison (netgen-compat ON names a pin by its net), or null.
+  const Cell* parent = nullptr;
 };
 
 enum class PropertyOutcome : std::uint8_t { match, mismatch, failure };

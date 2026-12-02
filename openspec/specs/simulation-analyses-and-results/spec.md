@@ -109,6 +109,11 @@ Compatibility: native
 - **WHEN** op has completed and the status string `tran: 50.0%` arrives
 - **THEN** the job progress SHALL be 0.75
 
+#### Scenario: Progress shown at most 10 times per second
+- **GIVEN** a running job whose engine reports a status string every millisecond
+- **WHEN** its progress is shown for one second and then the job ends
+- **THEN** at most 11 updates SHALL be shown in that second (the first, then one per 100 ms), and the update for the job's end SHALL be shown at once
+
 ### Requirement: Pause, resume and cancel
 A `running` job SHALL be pausable and resumable, and any non-final job SHALL be cancellable:
 - **Pause.** A running job SHALL pause through `bg_halt`, with state `paused`.
@@ -169,7 +174,7 @@ Compatibility: native
 - **THEN** it SHALL be 4 GiB (4 294 967 296 bytes), and on iPadOS 512 MiB
 
 ### Requirement: Result storage
-Each job that reaches a final state SHALL be stored in the project, in folder `simulations/<testbench>/<job-id>/`, with these files. A run-set point job is stored instead in `simulations/<testbench>/<run set id>/p<index>/`, and its `result.raw` is kept only as the retention setting of capability `simulation-sweeps`, Requirement "Run set storage", allows:
+Each job that reaches a final state SHALL be stored in the project, in folder `sim/<job-id>/` (the job id already names the testbench and corner; decision R7-SIMCORE-6, approved 2026-12-02, design D12), with these files. A run-set point job is stored instead in `simulations/<testbench>/<run set id>/p<index>/`, and its `result.raw` is kept only as the retention setting of capability `simulation-sweeps`, Requirement "Run set storage", allows:
 
 | File | Content |
 |---|---|
@@ -197,7 +202,22 @@ Compatibility: native
 #### Scenario: Stored job files
 - **GIVEN** job `20261105-143000-inv_tran-tt_27_1v8` completed
 - **WHEN** the project folder is listed
-- **THEN** `simulations/inv_tran/20261105-143000-inv_tran-tt_27_1v8/` SHALL contain `deck.spice`, `result.raw`, `log.txt` and `job.json`
+- **THEN** `sim/20261105-143000-inv_tran-tt_27_1v8/` SHALL contain `deck.spice`, `result.raw`, `log.txt` and `job.json`
+
+#### Scenario: job.json of a failed job
+- **GIVEN** a sky130A job that ends `failed` with `Error: Timestep too small` after computing some points
+- **WHEN** it is stored
+- **THEN** its `job.json` SHALL hold `state` `failed`, `partial` true, `pdk` with name `sky130A` and the descriptor version, `deckSha256` equal to the SHA-256 of its `deck.spice`, and `started` and `finished` in ISO 8601 with a UTC offset (for example `2026-11-05T14:30:00+01:00`)
+
+#### Scenario: Job run without waiting is stored
+- **GIVEN** a job started with `sim run` without `-wait`
+- **WHEN** it completes and the next `sim` command runs (or the headless script ends and its jobs are waited for)
+- **THEN** its folder `sim/<job-id>/` SHALL hold `deck.spice`, `result.raw`, `log.txt` and `job.json`
+
+#### Scenario: Names that are not UTF-8
+- **GIVEN** a job whose deck title and net names hold Latin-1 bytes
+- **WHEN** it is stored
+- **THEN** `job.json` SHALL be valid UTF-8, each invalid byte sequence replaced by U+FFFD, and the job SHALL be stored like any other
 
 ### Requirement: Raw file format
 Hefesto SHALL write and read raw files in the ngspice raw format, so that ngspice's `load` command and tools such as xschem and gaw can read them. Each plot is written as:

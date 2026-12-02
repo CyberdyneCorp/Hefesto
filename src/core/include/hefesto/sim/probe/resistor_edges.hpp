@@ -15,6 +15,9 @@
 // (or `r=`) as a SPICE number; a card whose value is not a plain number, or
 // is zero or not finite, is left out. `w=` gives the segment width (metres,
 // SPICE units) in µm. A deck without an `Xdut` card has no edges.
+// Added in M9 R7 (SIMLAYOUT): a card without `w=` takes its width, and
+// every card its thickness, from the map's ResistorSegment of its name (the
+// layout DUT's extresist geometry; the netlist text stays Magic's).
 //
 // Owner: SIMPROBE.
 

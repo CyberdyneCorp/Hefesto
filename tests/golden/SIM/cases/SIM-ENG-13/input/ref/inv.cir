@@ -1,0 +1,19 @@
+* SIM-ENG-13 reference deck inv: input/inv.cir plus its control block
+* SPDX-License-Identifier: Apache-2.0
+* Copyright 2026 The Hefesto Authors
+.lib "/work/input/pdk/ihp-sg13g2/libs.tech/ngspice/models/cornerMOSlv.lib" mos_tt
+Vdd vdd 0 1.2
+Vin in 0 pulse(0 1.2 1n 50p 50p 2n 4n)
+XM1 out in 0 0 sg13_lv_nmos w=1u l=0.13u ng=1
+XM2 out in vdd vdd sg13_lv_pmos w=2u l=0.13u ng=1
+C1 out 0 5f
+.tran 5p 10n
+.control
+set numdgt=12
+run
+setplot tran1
+write /work/out/inv.raw
+let hv_v_out_end = v(out)[length(time)-1]
+echo "CSV v_out_end,$&hv_v_out_end"
+.endc
+.end

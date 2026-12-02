@@ -42,7 +42,10 @@
 #include "hefesto/schem/net/bus.hpp"
 #include "hefesto/schem/net/connectivity.hpp"
 #include "hefesto/schem/session.hpp"
+#include "hefesto/schem/sim/annotate.hpp"
+#include "hefesto/schem/sim/crossprobe.hpp"
 #include "hefesto/schem/sim/deck.hpp"
+#include "hefesto/schem/sym/instance.hpp"
 #include "hefesto/schem/sym/symbol.hpp"
 #include "hefesto/schem/sym/types.hpp"
 #include "schem/sim/text.hpp"
@@ -312,6 +315,46 @@ std::string single_pin_net(const Session& session, const Document& document, std
   const auto& nets = level.naming.pin_nets;
   if (instance >= nets.size() || nets[instance].size() != 1) return {};
   return without_hash(nets[instance].front());
+}
+
+// M9 R7 (task 16.2): the scope of an instance's `spice_get_*` tokens.
+SpiceGetScope spice_get_scope(const Session& session, const HierPath& path, const Document& document,
+                              std::size_t instance) {
+  SpiceGetScope scope;
+  if (instance >= document.instances.size()) return scope;
+  const InstanceRecord& record = document.instances[instance];
+  Symbols symbols(session);
+  const Symbol& symbol = symbols.of(record, document);
+  const std::string name = get_token(record.props, "name").value_or(std::string{});
+  const std::string spice_prefix = instance_attribute(record.props, symbol, "spiceprefix").value_or(std::string{});
+  scope.device = device_vector_name(path, spice_prefix + name);
+  HierPath inside = path;
+  inside.elements.push_back(name);
+  scope.inside = sim_text::lower(prefix(inside, inside.elements.size()));
+  const auto nets = pin_net_lookup(session, document, instance);
+  for (const PinIndex k : pin_order(symbol)) {
+    const std::string net = nets(k);
+    scope.pin_nets.push_back(net.empty() ? std::string{} : vector_name(session, path, net));
+  }
+  return scope;
+}
+
+// M9 R7 (task 16.2): the names of one level, for vector_net().
+LevelNames level_names(const Session& session, const Document& document) {
+  LevelNames names;
+  for (const InstanceRecord& record : document.instances) {
+    names.instances.push_back(get_token(record.props, "name").value_or(std::string{}));
+  }
+  Symbols symbols(session);
+  const LevelNets level = level_nets(document, symbols);
+  std::set<std::string> nets;
+  for (const std::string& net : level.naming.wire_nets) nets.insert(without_hash(net));
+  for (const std::vector<std::string>& pins : level.naming.pin_nets) {
+    for (const std::string& net : pins) nets.insert(without_hash(net));
+  }
+  nets.erase(std::string{});
+  names.nets.assign(nets.begin(), nets.end());
+  return names;
 }
 
 }  // namespace hefesto::schem

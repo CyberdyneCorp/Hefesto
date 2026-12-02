@@ -154,4 +154,12 @@ void ProgressTracker::advance(double fraction) {
   }
 }
 
+bool ProgressThrottle::admit(Clock::time_point now, bool final) {
+  if (!final && last_ && now - *last_ < kProgressInterval) {
+    return false;
+  }
+  last_ = now;
+  return true;
+}
+
 }  // namespace hefesto::sim

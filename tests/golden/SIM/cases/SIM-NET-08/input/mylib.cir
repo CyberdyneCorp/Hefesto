@@ -1,0 +1,8 @@
+* SIM-NET-08 deck mylib (Hefesto-authored, tools/golden/authoring/sim_cases.py)
+* SPDX-License-Identifier: Apache-2.0
+* Copyright 2026 The Hefesto Authors
+.include "$MYLIB/x.lib"
+V1 a 0 1
+R1 a 0 1k
+.op
+.end

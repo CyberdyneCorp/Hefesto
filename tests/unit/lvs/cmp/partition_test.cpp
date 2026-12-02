@@ -80,7 +80,7 @@ lvs::CompareOptions mode(bool netgen_compat) {
 
 TEST_CASE("Mismatch classes follow netgen's partition with netgen-compat ON",
           "[cap:lvs-comparison-algorithm][req:Iterative refinement]") {
-  // Regression (M9 R6, proposed row R6-15; NG-PIN-02): a pin whose neighbour is
+  // Regression (M9 R6, row R6-15; NG-PIN-02): a pin whose neighbour is
   // in an illegal class adds nothing to a key, so the 2:2 net class reached
   // only through the illegal resistor class is not split. Without the rule
   // every net ends in one illegal class.
@@ -249,7 +249,7 @@ X3 A Y VDD VSS inv
 
 TEST_CASE("The verdict counts the symmetries left for arbitrary pairing with netgen-compat ON",
           "[cap:lvs-comparison-algorithm][req:Symmetry resolution]") {
-  // Regression (M9 R6, proposed row R6-16; NG-ALG-04): netgen prints the verdict
+  // Regression (M9 R6, row R6-16; NG-ALG-04): netgen prints the verdict
   // of the name stages; the pair is still resolved, so its result is a
   // unique match.
   Pair pair{kFourParallel, kFourParallel};

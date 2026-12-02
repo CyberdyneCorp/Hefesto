@@ -1,0 +1,14 @@
+* SIM-UI-03 reference deck big: input/big.cir plus its control block
+* SPDX-License-Identifier: Apache-2.0
+* Copyright 2026 The Hefesto Authors
+V1 a 0 0
+R1 a 0 1
+.op
+.control
+set numdgt=12
+let v = vector(1000000) * 0
+let v[400000] = 1.8
+let hv_column_max = vecmax(v)
+echo "CSV column_max,$&hv_column_max"
+.endc
+.end

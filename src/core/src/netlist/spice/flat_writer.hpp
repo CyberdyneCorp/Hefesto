@@ -51,6 +51,7 @@ struct Terminals {
 struct MapCollector {
   std::vector<NetEntry> nets;
   std::vector<DeviceEntry> devices;
+  std::vector<ResistorEntry> resistors;  // M9 R7 (SIMLAYOUT): the overlay resistors
 };
 
 class FlatWriter {
@@ -111,6 +112,8 @@ class FlatWriter {
   void collect_nets();
   /// The device entries of the lines device `index` wrote from `start`.
   void collect_device(std::size_t index, std::size_t start);
+  /// M9 R7 (SIMLAYOUT): the entry of the overlay resistor line just written.
+  void collect_resistor(std::string name, std::string node1, std::string node2);
 
   // --- merge.cpp ------------------------------------------------------------
   void merge_devices();

@@ -1,0 +1,18 @@
+* SIM-UI-04 reference deck tb_default: input/tb_default.cir plus its control block
+* SPDX-License-Identifier: Apache-2.0
+* Copyright 2026 The Hefesto Authors
+.include /work/out/buf.inc
+.model nfet nmos level=1 vto=0.5 kp=200u
+.model pfet pmos level=1 vto=-0.5 kp=100u
+Vdd vdd 0 3.3
+Vin in 0 pulse(0 3.3 1n 100p 100p 4n 8n)
+
+@XDUT@
+.tran 10p 5n
+.control
+set numdgt=12
+run
+setplot tran1
+write /work/out/default.raw
+.endc
+.end
