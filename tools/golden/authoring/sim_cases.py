@@ -257,8 +257,8 @@ def text_out(name: str) -> tuple[str, str, str, list[str]]:
 
 # Masks of time-dependent lines (verify run 46806285994): Magic's build stamp and the raw header's Date: line
 # of a file compared byte for byte.
-MAGIC_BUILD_MASK = "regex:Compiled on [^\n]*"
-DATE_MASK = "regex:(?m)^Date: [^\n]*"
+MAGIC_BUILD_MASK = r"regex:Compiled on [^\n]*"
+DATE_MASK = r"regex:(?m)^Date: [^\n]*"
 VALUES = values_out()
 MESSAGES = text_out("messages.txt")
 EXITS = text_out("exit.csv")

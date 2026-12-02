@@ -32,8 +32,7 @@ masks = []
 name = "magic.txt"
 source = "out/magic.txt"
 comparator = "bytes"
-masks = ["regex:Compiled on [^
-]*"]
+masks = ["regex:Compiled on [^\\n]*"]
 
 [[outputs]]
 name = "op.raw"
