@@ -1,0 +1,10 @@
+{
+  "exit_code": -1,
+  "kept": [],
+  "kind": "python-script",
+  "log": [],
+  "name": "ws-check_size-1x1-as-0p5x1",
+  "stderr": "",
+  "stdout": "Layout size:\nlayout width:  3932.0\nlayout height: 5122.0\nExpected slot size:\nslot width:  1936.0\nslot height: 5122.0\n[Error]: Layout size does not match slot size 0p5x1.\n",
+  "verdict": "fail"
+}

@@ -1,0 +1,18 @@
+box 70 0 130 120
+feedback add "Antenna error at plane metal1
+" pale
+box 50 443 510 80360
+feedback add "Antenna error at plane metal1
+" pale
+box 50 397 87 443
+feedback add "Antenna error at plane metal1
+" pale
+box 87 397 133 443
+feedback add "Antenna error at plane metal1
+" pale
+box 133 397 510 443
+feedback add "Antenna error at plane metal1
+" pale
+box 50 360 510 397
+feedback add "Antenna error at plane metal1
+" pale

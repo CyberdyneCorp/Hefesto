@@ -1,0 +1,133 @@
+{
+  "schema": 1,
+  "id": "TAPEOUT-SIGNOFF-09",
+  "capability": "tapeout-signoff-checklist",
+  "requirements": [
+    "Magic DRC sign-off run"
+  ],
+  "title": "Magic DRC report on sky130A tiles",
+  "pdk": {
+    "family": "sky130",
+    "variant": "sky130A",
+    "version": "5740c4a81c42f9fe4af5ef2ee258a99151053d28"
+  },
+  "inputs": {
+    "input/tt_um_drc_clean.gds": {
+      "sha256": "42ff6033d8bca9d3aa070774b9a0724081edf717a1d43853f997c669226d0a8b",
+      "size": 2048
+    },
+    "input/tt_um_drc_errors.gds": {
+      "sha256": "3b960fb2317934310f90411787033719b1e3269f559bcd25087bf82870bca573",
+      "size": 2048
+    }
+  },
+  "runs": [
+    {
+      "name": "clean",
+      "input": "input/tt_um_drc_clean.gds",
+      "profile": "generic-sky130",
+      "command": [
+        "signoff",
+        "run",
+        "-profile",
+        "generic-sky130",
+        "-out",
+        "{work}/out/clean",
+        "{input}/tt_um_drc_clean.gds"
+      ],
+      "cli": [
+        "--signoff",
+        "{input}/tt_um_drc_clean.gds",
+        "--profile",
+        "generic-sky130",
+        "--out",
+        "{work}/out/clean"
+      ],
+      "settings": {
+        "signoff.klayout_path": ""
+      }
+    },
+    {
+      "name": "errors",
+      "input": "input/tt_um_drc_errors.gds",
+      "profile": "generic-sky130",
+      "command": [
+        "signoff",
+        "run",
+        "-profile",
+        "generic-sky130",
+        "-out",
+        "{work}/out/errors",
+        "{input}/tt_um_drc_errors.gds"
+      ],
+      "cli": [
+        "--signoff",
+        "{input}/tt_um_drc_errors.gds",
+        "--profile",
+        "generic-sky130",
+        "--out",
+        "{work}/out/errors"
+      ],
+      "settings": {
+        "signoff.klayout_path": ""
+      }
+    }
+  ],
+  "reference": [
+    {
+      "name": "tt-magic_drc-tt_um_drc_clean",
+      "kind": "python",
+      "repo": "tt_support_tools",
+      "module": "precheck/precheck.py",
+      "function": "magic_drc",
+      "args": [
+        "{input}/tt_um_drc_clean.gds",
+        "tt_um_drc_clean"
+      ],
+      "cwd": "precheck",
+      "env": {
+        "PDK": "sky130A",
+        "PDK_ROOT": "{pdk_root}"
+      },
+      "patch": {
+        "REPORTS_PATH": "{out}"
+      },
+      "keep": [
+        {
+          "from": "magic_drc.txt",
+          "to": "tt_um_drc_clean.magic_drc.txt",
+          "format": "text",
+          "raw": false
+        }
+      ]
+    },
+    {
+      "name": "tt-magic_drc-tt_um_drc_errors",
+      "kind": "python",
+      "repo": "tt_support_tools",
+      "module": "precheck/precheck.py",
+      "function": "magic_drc",
+      "args": [
+        "{input}/tt_um_drc_errors.gds",
+        "tt_um_drc_errors"
+      ],
+      "cwd": "precheck",
+      "env": {
+        "PDK": "sky130A",
+        "PDK_ROOT": "{pdk_root}"
+      },
+      "patch": {
+        "REPORTS_PATH": "{out}"
+      },
+      "keep": [
+        {
+          "from": "magic_drc.txt",
+          "to": "tt_um_drc_errors.magic_drc.txt",
+          "format": "text",
+          "raw": false
+        }
+      ]
+    }
+  ],
+  "oracle": "oracle.json"
+}

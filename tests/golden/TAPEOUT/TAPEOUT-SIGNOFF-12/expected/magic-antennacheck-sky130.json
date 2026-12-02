@@ -1,0 +1,12 @@
+{
+  "exit_code": 0,
+  "kept": [
+    "ant_sky130.antenna.txt"
+  ],
+  "kind": "magic",
+  "name": "magic-antennacheck-sky130",
+  "result_lines": [
+    "signoff-ref antenna ant_sky130 6"
+  ],
+  "verdict": "pass"
+}

@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "id": "TAPEOUT-SIGNOFF-09",
+  "runs": [
+    {
+      "name": "clean",
+      "items": [
+        {
+          "id": "magic-drc",
+          "result": "pass",
+          "messages": [
+            "[INFO]: COUNT: 0"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "errors",
+      "items": [
+        {
+          "id": "magic-drc",
+          "result": "fail"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "kept": [],
+  "kind": "python",
+  "log": [],
+  "name": "mpw-topcell-two_tops",
+  "return": false,
+  "stderr": "",
+  "stdout": "Error: Multiple top cells found in the GDS layout: ['alpha', 'beta']\n",
+  "verdict": "fail"
+}

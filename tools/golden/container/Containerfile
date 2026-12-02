@@ -290,3 +290,17 @@ LABEL org.opencontainers.image.title="hefesto-golden" \
       io.hefesto.apt.snapshot="${APT_SNAPSHOT}"
 
 WORKDIR /work
+
+# The program prechecks of the signoff-ref capture (openspec/changes/m13-tapeout-signoff design D12, task 6.2):
+# tools/golden/pins.toml [signoff_ref.repos.*]. They are fetched on the runner and mounted into the image by
+# tools/golden/signoff_ref/fetch.py and run.py, never built into it; the image only records their pins.
+# Declared after every other step, so no layer above changes.
+ARG TT_SUPPORT_TOOLS_REPO=https://github.com/TinyTapeout/tt-support-tools
+ARG TT_SUPPORT_TOOLS_COMMIT=9d13ff3e3e6202090740110438c6a10c1d62ca0f
+ARG MPW_PRECHECK_REPO=https://github.com/efabless/mpw_precheck
+ARG MPW_PRECHECK_COMMIT=0941bdc1b62b5c3f99c8683bd11199d330af2ef3
+ARG GF180MCU_PRECHECK_REPO=https://github.com/wafer-space/gf180mcu-precheck
+ARG GF180MCU_PRECHECK_COMMIT=9b4e7dab6af073d02b81ecc368069540d2f67db9
+LABEL io.hefesto.signoff_ref.tt_support_tools.commit="${TT_SUPPORT_TOOLS_COMMIT}" \
+      io.hefesto.signoff_ref.mpw_precheck.commit="${MPW_PRECHECK_COMMIT}" \
+      io.hefesto.signoff_ref.gf180mcu_precheck.commit="${GF180MCU_PRECHECK_COMMIT}"

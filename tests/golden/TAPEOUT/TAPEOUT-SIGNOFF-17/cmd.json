@@ -1,0 +1,82 @@
+{
+  "schema": 1,
+  "id": "TAPEOUT-SIGNOFF-17",
+  "capability": "tapeout-signoff-checklist",
+  "requirements": [
+    "Default check order",
+    "Checklist model"
+  ],
+  "title": "Stop rule and continue after failure",
+  "pdk": {
+    "family": "sky130",
+    "variant": "sky130A",
+    "version": "5740c4a81c42f9fe4af5ef2ee258a99151053d28"
+  },
+  "inputs": {
+    "input/dens_drc.gds": {
+      "sha256": "fa69ff45edee39665dfbfb8fc939b525d7d0c36a60db65015a1c79a8592efd62",
+      "size": 2048
+    },
+    "input/tt_um_carol_x.gds": {
+      "sha256": "3cdd2d1e3cddb9b982365149240ed3c32057bda16e865c4ef048e872c9d18bc5",
+      "size": 2048
+    }
+  },
+  "runs": [
+    {
+      "name": "stop",
+      "input": "input/tt_um_carol_x.gds",
+      "profile": "tinytapeout-sky130A",
+      "command": [
+        "signoff",
+        "run",
+        "-profile",
+        "tinytapeout-sky130A",
+        "-out",
+        "{work}/out/stop",
+        "{input}/tt_um_carol_x.gds"
+      ],
+      "cli": [
+        "--signoff",
+        "{input}/tt_um_carol_x.gds",
+        "--profile",
+        "tinytapeout-sky130A",
+        "--out",
+        "{work}/out/stop"
+      ],
+      "settings": {
+        "signoff.klayout_path": ""
+      }
+    },
+    {
+      "name": "continue",
+      "input": "input/dens_drc.gds",
+      "profile": "generic-sky130",
+      "command": [
+        "signoff",
+        "run",
+        "-profile",
+        "generic-sky130",
+        "-out",
+        "{work}/out/continue",
+        "{input}/dens_drc.gds"
+      ],
+      "cli": [
+        "--signoff",
+        "{input}/dens_drc.gds",
+        "--profile",
+        "generic-sky130",
+        "--out",
+        "{work}/out/continue"
+      ],
+      "settings": {
+        "signoff.klayout_path": "",
+        "providers": [
+          "density"
+        ]
+      }
+    }
+  ],
+  "reference": [],
+  "oracle": "oracle.json"
+}

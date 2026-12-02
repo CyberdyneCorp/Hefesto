@@ -1,0 +1,123 @@
+{
+  "schema": 1,
+  "id": "TAPEOUT-SIGNOFF-12",
+  "capability": "tapeout-signoff-checklist",
+  "requirements": [
+    "Antenna check item"
+  ],
+  "title": "Antenna item: sky130 gating, gf180 advisory",
+  "pdk": {
+    "family": "sky130",
+    "variant": "sky130A",
+    "version": "5740c4a81c42f9fe4af5ef2ee258a99151053d28"
+  },
+  "inputs": {
+    "input/ant_gf180.gds": {
+      "sha256": "67d9ff56c16f90f6b016379566181e60550bd24d278872fe64f43399f58b3af2",
+      "size": 2048
+    },
+    "input/ant_sky130.gds": {
+      "sha256": "eee03f21584cc16b66952b86235997e020bddca125340c531c982ee2c01a9d04",
+      "size": 2048
+    },
+    "input/antenna_gf180.tcl": {
+      "sha256": "4852b6300891b730806df735d64d4d9811072f496386cb57e0dc7addd43ef8e6",
+      "size": 284
+    },
+    "input/antenna_sky130.tcl": {
+      "sha256": "ffaf7e24966146c6359c69115ff905b2ae298bc24f59e9ffd63a3f0b11e6a340",
+      "size": 289
+    }
+  },
+  "runs": [
+    {
+      "name": "sky130",
+      "input": "input/ant_sky130.gds",
+      "profile": "generic-sky130",
+      "command": [
+        "signoff",
+        "run",
+        "-profile",
+        "generic-sky130",
+        "-out",
+        "{work}/out/sky130",
+        "{input}/ant_sky130.gds"
+      ],
+      "cli": [
+        "--signoff",
+        "{input}/ant_sky130.gds",
+        "--profile",
+        "generic-sky130",
+        "--out",
+        "{work}/out/sky130"
+      ],
+      "settings": {
+        "signoff.klayout_path": ""
+      }
+    },
+    {
+      "name": "gf180",
+      "input": "input/ant_gf180.gds",
+      "profile": "generic-gf180mcu",
+      "command": [
+        "signoff",
+        "run",
+        "-profile",
+        "generic-gf180mcu",
+        "-out",
+        "{work}/out/gf180",
+        "{input}/ant_gf180.gds"
+      ],
+      "cli": [
+        "--signoff",
+        "{input}/ant_gf180.gds",
+        "--profile",
+        "generic-gf180mcu",
+        "--out",
+        "{work}/out/gf180"
+      ],
+      "settings": {
+        "signoff.klayout_path": ""
+      }
+    }
+  ],
+  "reference": [
+    {
+      "name": "magic-antennacheck-sky130",
+      "kind": "magic",
+      "rcfile": "{pdk_root}/sky130A/libs.tech/magic/sky130A.magicrc",
+      "script": "{input}/antenna_sky130.tcl",
+      "env": {
+        "PDK_ROOT": "{pdk_root}",
+        "PDK": "sky130A"
+      },
+      "keep": [
+        {
+          "from": "ant_sky130.feedback.tcl",
+          "to": "ant_sky130.antenna.txt",
+          "format": "text",
+          "raw": false
+        }
+      ]
+    },
+    {
+      "name": "magic-antennacheck-gf180",
+      "kind": "magic",
+      "rcfile": "{pdk_root}/gf180mcuD/libs.tech/magic/gf180mcuD.magicrc",
+      "script": "{input}/antenna_gf180.tcl",
+      "env": {
+        "PDK_ROOT": "{pdk_root}",
+        "PDK": "gf180mcuD"
+      },
+      "keep": [
+        {
+          "from": "ant_gf180.feedback.tcl",
+          "to": "ant_gf180.antenna.txt",
+          "format": "text",
+          "raw": false
+        }
+      ]
+    }
+  ],
+  "oracle": "oracle.json"
+}
