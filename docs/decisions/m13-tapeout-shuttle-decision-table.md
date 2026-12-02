@@ -6,14 +6,14 @@ The change `openspec/changes/m13-tapeout-shuttle` (capability `tapeout-shuttle-p
 |---|---|
 | Entries cited by the spec before the plan (Q-TAPEOUT-15) | 1 |
 | New entries raised by the plan (Q-TAPEOUT-18 to -31) | 14 |
-| Entries raised by round 1 (Q-TAPEOUT-70, -71) | 2 |
+| Entries raised by round 1 (Q-TAPEOUT-100 to -103) | 4 |
 | Personal items (not decided here) | 2 |
 
 **Status: approved 2026-12-02.** Every row was approved on 2026-12-02 with its recommended option, under the user's standing rule of 2026-12-02 ("follow the recommendation"); Q-TAPEOUT-24 under the standing rule for crafted-input resource limits in both modes, with the recommended values. Each entry carries `Status: approved 2026-12-02 (...)` and a `- Resolution:` line in `docs/decisions/open-questions/TAPEOUT.md`. `python3 scripts/check_milestone_readiness.py --milestone M13` reports no `tapeout-shuttle-packages` entry (checked 2026-12-02, round 1).
 
 ## Method and sources
 
-The program facts were read on 2026-12-02 from the pinned sources of the spec's Purpose (proposal "Sources"): tt-support-tools @ `9d13ff3e`, ttsky-verilog-template @ `a42e6662`, cf-precheck @ `fd84d3a6`, ChipFoundry caravel_user_project @ `b510613c`, gf180mcu-precheck @ `9b4e7dab`, Open-Silicon-MPW @ `18b9e30f` and the wafer.space program page. Round 1 re-read the files the golden cases use (`tools/golden/pins.toml` `[program_tools.*]`, full commits and licences); Q-TAPEOUT-70 and -71 come from that reading. Nothing of a program is linked, shipped or run by Hefesto (design D2); the program tools run only in the CI capture image.
+The program facts were read on 2026-12-02 from the pinned sources of the spec's Purpose (proposal "Sources"): tt-support-tools @ `9d13ff3e`, ttsky-verilog-template @ `a42e6662`, cf-precheck @ `fd84d3a6`, ChipFoundry caravel_user_project @ `b510613c`, gf180mcu-precheck @ `9b4e7dab`, Open-Silicon-MPW @ `18b9e30f` and the wafer.space program page. Round 1 re-read the files the golden cases use (`tools/golden/pins.toml` `[program_tools.*]`, full commits and licences); Q-TAPEOUT-100 and -101 come from that reading. Nothing of a program is linked, shipped or run by Hefesto (design D2); the program tools run only in the CI capture image.
 
 Rounds and workstreams are those of design D1 and D3: R1 = SCAFFOLD, PROFILE, META, GOLDEN, FUZZ, DESIGN; R2 = PACKAGE, META (IHP), CMD, FUZZ; R3 = SHELL, adapters, PERF, `shuttle-drift`; R4 = INTEGRATION.
 
@@ -41,8 +41,12 @@ Rounds and workstreams are those of design D1 and D3: R1 = SCAFFOLD, PROFILE, ME
 
 | Row | Topic | Approved option | Status | Resolution | Implemented by | Spec requirement |
 |---|---|---|---|---|---|---|
-| Q-TAPEOUT-70 | Tiny Tapeout tile table | (a) tile names from the PDK's `tile_sizes.yaml` at the pin; die areas from the template DEFs (analog tiles from their analog template) | approved 2026-12-02 (standing rule) | tt-support-tools' loader validates `tiles` against `tile_sizes.yaml` (twelve sky130A sizes, not the seven of the template comment); the sky130A analog 1x2 die is 145.36 × 225.76 µm. | R1 PROFILE (task 3.5); GOLDEN (TAPEOUT-SHUTTLE-02) | Built-in program profiles; Tiny Tapeout metadata |
-| Q-TAPEOUT-71 | Python of the program prechecks in the capture image | (a) a pinned CPython 3.12 with one virtual environment per program and that program's own pins | approved 2026-12-02 (standing rule) | tt-support-tools' precheck pins have no CPython 3.13 wheels and cf-precheck pins `klayout` 0.29.12; round 1 needs neither. | R2 GOLDEN (task 8.6) | — (test infrastructure) |
+| Q-TAPEOUT-100 | Tiny Tapeout tile table | (a) tile names from the PDK's `tile_sizes.yaml` at the pin; die areas from the template DEFs (analog tiles from their analog template) | approved 2026-12-02 (standing rule) | tt-support-tools' loader validates `tiles` against `tile_sizes.yaml` (twelve sky130A sizes, not the seven of the template comment); the sky130A analog 1x2 die is 145.36 × 225.76 µm. | R1 PROFILE (task 3.5); GOLDEN (TAPEOUT-SHUTTLE-02) | Built-in program profiles; Tiny Tapeout metadata |
+| Q-TAPEOUT-101 | Python of the program prechecks in the capture image | (a) a pinned CPython 3.12 with one virtual environment per program and that program's own pins | approved 2026-12-02 (standing rule) | tt-support-tools' precheck pins have no CPython 3.13 wheels and cf-precheck pins `klayout` 0.29.12; round 1 needs neither. | R2 GOLDEN (task 8.6) | — (test infrastructure) |
+| Q-TAPEOUT-102 | Package path placeholders beyond `{top}`, `{pdk}`, `{slot}` | (a) profile-defined `{version}`, `{trl_kind}`, `{netlist_ext}` | approved 2026-12-02 (standing rule) | The IHP Open-Silicon-MPW tree needs the release version, the TRL document kind and the netlist extension; the built-in `ihp-openmpw` profile uses the three placeholders. | R1 PROFILE (profile data, task 3.5); R2 PACKAGE (`expand_paths`, task 6.1, with the spec amendment) | Package layout templates |
+| Q-TAPEOUT-103 | `info.yaml` reader and validation behaviours tt-support-tools leaves open | (1) as landed: duplicate keys refused, `ua[0..5]` required with analog pins, own GDS-stem message, new keys double-quoted, floats not resolved, control characters refused | approved 2026-12-02 (standing rule) | Same in both modes; each behaviour has a unit test in `tests/unit/tapeout/shuttle/meta/`. | R1 META (tasks 4.1-4.3) | Tiny Tapeout metadata; Package input limits |
+
+Q-TAPEOUT-100 and -101 were first numbered -70 and -71 on the GOLDEN branch; INTEGRATION renumbered them because the parallel `m13-tapeout-fill` round-1 branch takes -70 to -73 and `m13-tapeout-signoff` takes -80 to -93. Q-TAPEOUT-100 to -103 leave room for both.
 
 ## Spec scenarios added in round 1
 

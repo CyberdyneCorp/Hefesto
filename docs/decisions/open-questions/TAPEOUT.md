@@ -761,7 +761,7 @@ Sources:
 - Recommendation: (a). It reuses the readers that already match Magic and the M9 netlist code, and never passes an item whose input is missing.
 - Resolution: approved 2026-12-02 with (a).
 
-### Q-TAPEOUT-70: Tiny Tapeout tile table of the built-in profiles
+### Q-TAPEOUT-100: Tiny Tapeout tile table of the built-in profiles
 - Kind: ambiguity
 - Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-shuttle` round 1 (GOLDEN, reading the pinned program tools for TAPEOUT-SHUTTLE-02..05).
 - Finding: the proposal's "Sources" table and Q-TAPEOUT-21 list the tiles `1x1, 1x2, 2x2, 3x2, 4x2, 6x2, 8x2`, which is the comment of the ttsky-verilog-template `info.yaml` @ `a42e6662`. The program's own data at the pin is wider: tt-support-tools @ `9d13ff3e` `tech/sky130A/tile_sizes.yaml` has twelve entries (also `3x4`, `4x4`, `5x4`, `6x4`, `8x4`), and its project loader (`project.py` → `project_info.py`) validates `tiles` against that file, not the comment. Analog tiles have their own die area: `tech/sky130A/def/analog/tt_analog_1x2_3v3.def` has `DIEAREA ( 0 0 ) ( 145360 225760 )` while `tile_sizes.yaml` gives `1x2` as 161.00 × 225.76 µm.
@@ -769,10 +769,32 @@ Sources:
 - Recommendation: (a). It is what the program's loader and precheck accept, and the analog die area is the one the precheck's boundary check compares against.
 - Resolution: approved 2026-12-02 as recommended: (a). PROFILE takes the tile names from `tile_sizes.yaml` and every die area from the template DEF (task 3.5); TAPEOUT-SHUTTLE-02 captures the sky130A table and the 1x1 and 2x2 DIEAREAs.
 
-### Q-TAPEOUT-71: Python of the program prechecks in the capture image
+### Q-TAPEOUT-101: Python of the program prechecks in the capture image
 - Kind: platform
 - Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-shuttle` round 1 (GOLDEN, task 5.1).
 - Finding: the capture image runs Debian trixie's CPython 3.13. tt-support-tools @ `9d13ff3e` pins its precheck to `numpy==1.26.4`, `gdstk==0.9.52` and `pyyaml==6.0.1` (`precheck/requirements.txt`), none of which has a CPython 3.13 wheel on PyPI (checked 2026-12-02), and `klayout>=0.30.8,<0.31.0`; cf-precheck @ `fd84d3a6` pins the `klayout` module to `0.29.12` (`pyproject.toml`), while the image's KLayout is 0.30.0. Round 1 needs neither (its captures use the standard library and PyYAML); the R2 precheck runs (TAPEOUT-SHUTTLE-06..12, task 8.6) need both.
 - Options: (a) a pinned CPython 3.12 (a python-build-standalone release, URL and SHA-256 in `pins.toml`) in the program-tool stage, with one virtual environment per program holding exactly that program's pinned requirements (tt-support-tools `precheck/requirements.txt` with `klayout==0.30.8`, the lowest it allows; cf-precheck's dependencies with `klayout==0.29.12`); the Debian KLayout 0.30.0 stays for the other cases | (b) install the newest versions that have CPython 3.13 wheels, outside the programs' pins | (c) build numpy, gdstk and PyYAML from source on 3.13
 - Recommendation: (a). The prechecks then run with the versions their programs pin, which is what a submitter's CI runs, and the image stays reproducible.
 - Resolution: approved 2026-12-02 as recommended: (a). Implemented with the R2 precheck runs (task 8.6), in the program-tool stage of `tools/golden/container/Containerfile`.
+
+### Q-TAPEOUT-102: Package path placeholders beyond `{top}`, `{pdk}` and `{slot}`
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-shuttle` round 1 (PROFILE, task 3.5).
+- Finding: the IHP Open-Silicon-MPW package (`IHP-GmbH/Open-Silicon-MPW` @ `18b9e30f`, `gen_structure.py`) needs the release version (`release/<version>/...`), the TRL document kind (`doc/TRL-<kind>.md`) and the netlist extension (`<top>.<ext>`). The requirement "Package layout templates" names only `{top}`, `{pdk}` and `{slot}`.
+- Options: (a) allow the profile-defined placeholders `{version}`, `{trl_kind}` and `{netlist_ext}`, whose values come from the metadata (`doc/info.json` `release.version`, `design_type` mapped through the profile's `trl_templates`) and from the user's netlist file; amend the spec's placeholder list | (b) generate the IHP tree in code, outside the package templates
+- Recommendation: (a). It keeps every program's layout as profile data, which is what the built-in `ihp-openmpw` profile already uses.
+- Resolution: approved 2026-12-02 as recommended: (a). The built-in `ihp-openmpw` profile uses the three placeholders (round 1); R2 PACKAGE's `expand_paths` (task 6.1) accepts them and the spec's "Package layout templates" list gains them in the same round.
+
+### Q-TAPEOUT-103: Behaviours of the `info.yaml` reader and Tiny Tapeout validation that tt-support-tools leaves open
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-shuttle` round 1 (META, tasks 4.1-4.3). Same behaviour in both `magic-compat` modes (Magic has no such reader).
+- Finding: six behaviours of the native YAML subset reader (Q-TAPEOUT-23) and of `tt::validate` have no program counterpart or differ from PyYAML / tt-support-tools @ `9d13ff3e`:
+  - (a) a key repeated in one mapping: PyYAML keeps the last value;
+  - (b) the six `ua[0..5]` pinout keys when `analog_pins > 0`: tt-support-tools treats `ua` keys as optional;
+  - (c) a GDS stem that differs from `top_module`: `precheck.py` only asserts, with no message;
+  - (d) the quoting of a new string key written by an edit;
+  - (e) floats and YAML 1.1 sexagesimal values (`yaml_version: 6.0` is equal to 6 in Python);
+  - (f) control characters other than tab, a UTF-8 byte-order mark, invalid UTF-8.
+- Options: (1) as implemented: (a) refused with TAPEOUT-SHUTTLE-212, since a round-trip edit cannot tell which copy to change; (b) required, per the spec's "plus analog pin keys", and optional when `analog_pins = 0` as in tt-support-tools; (c) Hefesto's own message "The GDS file stem '<stem>' must equal top_module '<top>'" (TAPEOUT-SHUTTLE-235); (d) a new string key is written double-quoted, the template's style, and an edited value keeps its original style; (e) floats and sexagesimal values are not resolved, so `yaml_version: 6.0` is reported unsupported; (f) control characters other than tab refused, a byte-order mark accepted only at offset 0, invalid UTF-8 passed through | (2) copy PyYAML for (a), (e) and (f)
+- Recommendation: (1). The profile files never use floats, and refusing duplicates keeps every edit unambiguous.
+- Resolution: approved 2026-12-02 as recommended: (1), both modes, as landed in round 1 (`meta/yaml/scanner.cpp`, `meta/tinytapeout/info_yaml.cpp`; tests in `tests/unit/tapeout/shuttle/meta/`).
