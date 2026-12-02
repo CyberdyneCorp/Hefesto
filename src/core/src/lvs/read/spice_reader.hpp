@@ -14,12 +14,14 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "hefesto/diag/diagnostic.hpp"
 #include "hefesto/diag/outcome.hpp"
 #include "hefesto/lvs/net/netlist_db.hpp"
 #include "hefesto/lvs/read/reader.hpp"
+#include "lvs/read/read_common.hpp"
 
 namespace hefesto::lvs::spice {
 
@@ -91,6 +93,7 @@ class SpiceReader {
 
  private:
   void close_definition(CellId id);
+  void finish_replacement(CellId id);
   void finish_ports(Cell& cell);
   void finish_instances();
   std::optional<CellId> reuse_placeholder(FileState& file, std::string_view name, diag::Status& status);
@@ -112,6 +115,10 @@ class SpiceReader {
   std::size_t library_skip_ = 0;  // nesting of a skipped .SUBCKT body (readlib)
   std::uint64_t devices_ = 0;
   CellId first_new_cell_ = 0;
+  /// Verilog placeholders whose SPICE definition is open, and where each
+  /// definition started (for the replacement note).
+  std::vector<read::PlaceholderReplacement> replacements_;
+  std::vector<std::pair<std::string, std::uint32_t>> pending_note_;
 };
 
 /// Card names and keywords compare case-insensitively.

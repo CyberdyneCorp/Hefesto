@@ -123,6 +123,8 @@ Compatibility: exact
 - **`permute`** (no arguments) or **`permute default`**: for every cell in the database, declare these pairs:
   - source/drain on every transistor class (nmos, pmos, fet, and their 4-pin forms)
   - end_a/end_b on every resistor class and inductor
+
+  A pair SHALL be declared on a class only when both of its pins exist there. Whether `permute default` prints a message for a class that lacks one of them is not yet specified.
 - **`permute transistors`**, **`permute resistors`**, **`permute inductors`**, **`permute capacitors`**: declare only the corresponding pair. The capacitor pair is top/bottom; `permute default` does not include it.
 - **`permute [pins] <valid_cellname> <pin1> <pin2>`**: declare that pair on that cell. On success it SHALL print `Model <c> pin <p1> == <p2>`. If the model is missing it SHALL print `No such model <c>`; if a pin is missing, `No such pin <p> in model <c>`. On either failure it SHALL then print `Unable to permute model <c> pins <p1>, <p2>.` on stderr (the line before goes to stdout; R3-10 d); the command does not fail.
 - **`permute forget [<valid_cellname> [<pin1> <pin2>]]`**:
@@ -287,7 +289,7 @@ Compatibility: exact
 - `property topology relaxed` (the default) SHALL allow it.
 - `property topology` SHALL return `Strict topology property matching.` or `Relaxed topology property matching.`
 
-**Derived properties.** `property <c> derive area|perimeter <wkey> <lkey>` SHALL declare a double property of interest `area` or `perimeter` (tolerance 0.01). For every instance of `<c>` that has both `<wkey>` and `<lkey>` and lacks the derived key, it SHALL add:
+**Derived properties.** `property <c> derive area|perimeter <wkey> <lkey>` SHALL declare a double property of interest `area` or `perimeter` (tolerance 0.01); the definitions of `<wkey>` and `<lkey>` stay. With `netgen-compat` ON, a key SHALL be used only when it is a property of interest of the class (declared, for example, with `property <c> add`): an instance whose `<wkey>` or `<lkey>` is not one gets no derived value (NG-PROP-11, where `w` and `l` were not declared and `property {cap_mim 0}` then returns `{area double 0.01}`). With `netgen-compat` OFF the declaration check SHALL NOT apply: the keys are read from the instance whether or not the class declares them (proposed row R6-13). For every instance of `<c>` that has both `<wkey>` and `<lkey>` and lacks the derived key, it SHALL add:
 - area = w × l
 - perimeter = 2 × (w + l)
 
@@ -296,9 +298,19 @@ Compatibility: exact
 (netgen ref: tcltk/tclnetgen.c:3605-3638, tcltk/tclnetgen.c:4051-4078, base/netcmp.c:8651-8805)
 
 #### Scenario: Derived area
-- **GIVEN** an instance of `cap_mim` with `w=2` and `l=3`
+- **GIVEN** an instance of `cap_mim` with `w=2` and `l=3`, where `w` and `l` are double properties of interest of `cap_mim`
 - **WHEN** `property cap_mim derive area w l` is evaluated
 - **THEN** that instance SHALL gain `area` = 6
+
+#### Scenario: Undeclared width and length derive nothing
+- **GIVEN** an instance of `cap_mim` with `w=2` and `l=3`, where `cap_mim` declares no property `w` or `l`
+- **WHEN** `property {* cap_mim} derive area w l` is evaluated
+- **THEN** the instance SHALL get no `area`, and `property {cap_mim 0}` SHALL return `{area double 0.01}` (NG-PROP-11)
+
+#### Scenario: Undeclared width and length with netgen-compat OFF
+- **GIVEN** `netgen-compat` OFF and an instance of `cap_mim` with `w=2` and `l=3`, where `cap_mim` declares no property `w` or `l`
+- **WHEN** `property {cap_mim 0} derive area w l` is evaluated
+- **THEN** the instance SHALL gain `area` = 6 (proposed row R6-13)
 
 ### Requirement: equate classes
 `equate [-unique] classes <cellA> <cellB>` SHALL declare two device classes in different netlists equivalent, so that their instances are matched as the same device type.
@@ -324,6 +336,8 @@ The messages SHALL go to stdout; in a setup file the error is then reported as `
 - `All list items must have one or two entries.`
 - `All list items must have the same number of entries.`
 - `No pin order information  for the cell.`
+
+How the one-entry form renames pins and the two-entry form renumbers them is not yet specified (R6-7: NG-SET-09 shows the result netgen 1.5.327 gives for `{p q}` against `{y x}`).
 Compatibility: exact
 (netgen ref: tcltk/tclnetgen.c:3243-3392, base/netcmp.c:7258-7340)
 

@@ -23,6 +23,7 @@ Decision X-2 (tiered bug handling) applies to these entries, behind the `netgen-
 - Options: replicate (emulate the hash tables and partition lists exactly) | fix (deterministic order, compared order-insensitively)
 - Recommendation: fix, following decision X-1. Compare these sections as sets (capability `lvs-reports`, Requirement "Canonical golden comparison").
 - Resolution: fix — every report section is written in one deterministic order on every platform (X-1); the hash- and partition-ordered sections (pin table rows, mismatch fragment groups, `Contents of circuit` class lists, property indices, property-error blocks) are compared as sets (`lvs-reports` "Canonical golden comparison"). Approved by the user 2026-11-22.
+- Amendment (spec text, round 6, 2026-11-30; no decision change, `Resolution:` unchanged): the capture-fixed texts of the set sections are written into `lvs-reports` from the committed NG-* captures (task 3.8): the lines between the summary's empty line and its heading, pairs without devices, summary class rows, fragment rows, pin rows, and the `-list`/JSON `devices`, `pins` and fragment orders, each compared as a set (`docs/decisions/m9-decision-table.md` "Round 6 (2026-11-30)"). R6-8 (`-noflatten` patterns matched in hash order) is raised to the user, not approved.
 
 ### Q-LVS-3: Case-insensitive matching versus hashing; high bytes
 - Kind: bug
@@ -32,6 +33,7 @@ Decision X-2 (tiered bug handling) applies to these entries, behind the `netgen-
 - Options: replicate | fix (fold brackets in the hash too; index by unsigned byte)
 - Recommendation: fix (tier 1 for the out-of-bounds index). Folding brackets in the hash changes only lookups that netgen fails. Golden cases NG-NAME-02 and NG-NAME-03 measure the effect.
 - Resolution: fix — names with bytes ≥ 0x80 are folded without out-of-range reads, and finding a cell by name folds brackets as name equality does (X-2 tier 1, 2026-11-07; reworded 2026-11-27, OI-3).
+- Amendment (raised 2026-11-30, awaiting the user; `Resolution:` unchanged): NG-NAME-03 shows netgen pairing `nét1` with `NÉT1` through the out-of-range reads this entry fixes; R6-2 of `docs/decisions/m9-decision-table.md` asks whether to record that as a decision deviation. `lvs-netlist-input` scenario "Bytes above 0x7F are compared as bytes" states the current rule.
 
 ### Q-LVS-4: Hash collisions and pseudo-random labels
 - Kind: ambiguity
@@ -111,6 +113,7 @@ Decision X-2 (tiered bug handling) applies to these entries, behind the `netgen-
 - Options: replicate (exact emulation including order) | fix (an order-independent rule that agrees on all golden cases)
 - Recommendation: behavioral compatibility, validated by the NG-HIER golden cases. Record any divergence as a new entry.
 - Resolution: replicate (behavioural) — the pre-match flattening heuristic matches netgen's observable behaviour, validated by the NG-HIER golden cases; any divergence found is recorded as a new entry. Approved by the user 2026-11-22.
+- Amendment (spec text, round 6, 2026-11-30; no decision change, `Resolution:` unchanged): `lvs-hierarchy` "Pre-match flattening" states the behaviour NG-PROP-10 and NG-SET-08 show: a child condition over no children holds, so empty subcircuit pairs whose counts differ are flattened in both circuits, circuit 1 first; scenario "Empty subcircuits with different counts".
 
 ### Q-LVS-12: Report text used as a printf format
 - Kind: bug
@@ -131,6 +134,7 @@ Decision X-2 (tiered bug handling) applies to these entries, behind the `netgen-
 - Options: replicate | fix (append `.json` when there is no extension; full JSON escaping; valid empty lists)
 - Recommendation: fix the escaping and empty lists (invalid output is data loss for consumers). Replicate the naming for names that have an extension, and append `.json` otherwise.
 - Resolution: fix — JSON output uses full JSON string escaping and valid empty lists in both modes; the file name keeps netgen's rule when the given name has an extension, and `.json` is appended otherwise. Approved by the user 2026-11-22.
+- Amendment (spec text, round 6, 2026-11-30; no decision change, `Resolution:` unchanged): `lvs-reports` "JSON file" now states this `Resolution:` (`.json` appended to a name without `.`, full JSON escaping, empty `devices` as an empty array) in place of netgen's naming and escaping, plus the capture-fixed JSON texts of NG-REP-02..-04; NG-REP-04's `comp.json` (invalid JSON from netgen) is a decision deviation under this entry.
 
 ### Q-LVS-14: `.include` home-directory expansion [platform]
 - Kind: platform
@@ -169,6 +173,7 @@ Decision X-2 (tiered bug handling) applies to these entries, behind the `netgen-
 - Options: replicate
 - Recommendation: replicate (dead behavior). Document it in capability `lvs-hierarchy`.
 - Resolution: replicate — pin-match results −1 and −2 are never produced; `lvs-hierarchy` documents them as dead values. Approved by the user 2026-11-22.
+- Amendment (spec text, round 6, 2026-11-30; no decision change, `Resolution:` unchanged): `lvs-hierarchy` "Pin matching" adds what NG-PIN-03 and NG-PDK-01 show of results 1 and 0 (an unconnected extra subcell pin keeps result 1; the placeholder warning once per placeholder cell) and the proxy-pin names; −1 and −2 stay dead values.
 
 ### Q-LVS-18: Missing double property takes a garbage default during merging
 - Kind: bug

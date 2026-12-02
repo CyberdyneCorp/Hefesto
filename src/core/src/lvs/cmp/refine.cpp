@@ -11,6 +11,13 @@
 // signatures differ is split by signature. So a key collision never joins
 // two vertices whose neighbourhoods differ (Q-LVS-4), in both modes.
 //
+// M9 R6 (netgen-compat ON, proposed row R6-15): a pin whose
+// neighbour is in an illegal class adds nothing to a key or a signature, so
+// a class reached only through illegal classes is not split (NG-PIN-02,
+// NG-REP-04, NG-RED-03 keep their 2:2 net class whole; NG-PIN-05 still
+// refines through its legal devices). OFF refines to the coarsest equitable
+// partition as the spec states.
+//
 // Owner: LVSALG.
 
 #include <algorithm>
@@ -219,15 +226,35 @@ void Comparison::State::initial_partition() {
 
 namespace {
 
+/// Per class of `partition`: true when its vertices are left out of their
+/// neighbours' keys and signatures (netgen-compat ON: the class is illegal).
+/// Empty when nothing is left out.
+std::vector<bool> excluded_classes(const Partition& partition, bool netgen_compat) {
+  if (!netgen_compat) {
+    return {};
+  }
+  std::vector<bool> excluded(partition.classes.size(), false);
+  for (std::size_t c = 0; c < partition.classes.size(); ++c) {
+    excluded[c] = partition.classes[c].illegal || !partition.legal(c);
+  }
+  return excluded;
+}
+
+/// True when the class of vertex `v` of `partition` is left out.
+bool left_out(const Partition& partition, const std::vector<bool>& excluded, std::uint32_t v) {
+  return !excluded.empty() && excluded[partition.class_of[v]];
+}
+
 /// "Device keys": previous key XOR the sum of (pin label XOR net-class label).
 std::vector<std::uint64_t> device_keys(const cmp::Graph& graph, const Partition& devices, const Partition& nets,
-                                       std::uint64_t mask) {
+                                       const std::vector<bool>& excluded, std::uint64_t mask) {
   std::vector<std::uint64_t> keys(graph.devices);
   for (std::uint32_t d = 0; d < graph.devices; ++d) {
     std::uint64_t sum = 0;
     for (std::uint32_t p = graph.dev_offset[d]; p < graph.dev_offset[d + 1]; ++p) {
-      if (graph.dev_net[p] != cmp::kNoVertex) {
-        sum += graph.dev_label[p] ^ nets.classes[nets.class_of[graph.dev_net[p]]].label;
+      const auto n = graph.dev_net[p];
+      if (n != cmp::kNoVertex && !left_out(nets, excluded, n)) {
+        sum += graph.dev_label[p] ^ nets.classes[nets.class_of[n]].label;
       }
     }
     keys[d] = (devices.key[d] ^ sum) & mask;
@@ -236,33 +263,42 @@ std::vector<std::uint64_t> device_keys(const cmp::Graph& graph, const Partition&
 }
 
 /// "Net keys": the sum of (pin label XOR new device key XOR device-class label).
-std::vector<std::uint64_t> net_keys(const cmp::Graph& graph, const Partition& devices, std::uint64_t mask) {
+std::vector<std::uint64_t> net_keys(const cmp::Graph& graph, const Partition& devices,
+                                    const std::vector<bool>& excluded, std::uint64_t mask) {
   std::vector<std::uint64_t> keys(graph.nets, 0);
   for (std::uint32_t n = 0; n < graph.nets; ++n) {
     for (std::uint32_t p = graph.net_offset[n]; p < graph.net_offset[n + 1]; ++p) {
       const auto d = graph.net_dev[p];
-      keys[n] += graph.net_label[p] ^ devices.key[d] ^ devices.classes[devices.class_of[d]].label;
+      if (!left_out(devices, excluded, d)) {
+        keys[n] += graph.net_label[p] ^ devices.key[d] ^ devices.classes[devices.class_of[d]].label;
+      }
     }
     keys[n] &= mask;
   }
   return keys;
 }
 
-Signature device_signature(const cmp::Graph& graph, const Partition& nets, std::uint32_t d) {
+Signature device_signature(const cmp::Graph& graph, const Partition& nets, const std::vector<bool>& excluded,
+                           std::uint32_t d) {
   Signature signature;
   for (std::uint32_t p = graph.dev_offset[d]; p < graph.dev_offset[d + 1]; ++p) {
-    if (graph.dev_net[p] != cmp::kNoVertex) {
-      signature.emplace_back(graph.dev_label[p], nets.class_of[graph.dev_net[p]]);
+    const auto n = graph.dev_net[p];
+    if (n != cmp::kNoVertex && !left_out(nets, excluded, n)) {
+      signature.emplace_back(graph.dev_label[p], nets.class_of[n]);
     }
   }
   std::sort(signature.begin(), signature.end());
   return signature;
 }
 
-Signature net_signature(const cmp::Graph& graph, const Partition& devices, std::uint32_t n) {
+Signature net_signature(const cmp::Graph& graph, const Partition& devices, const std::vector<bool>& excluded,
+                        std::uint32_t n) {
   Signature signature;
   for (std::uint32_t p = graph.net_offset[n]; p < graph.net_offset[n + 1]; ++p) {
-    signature.emplace_back(graph.net_label[p], devices.class_of[graph.net_dev[p]]);
+    const auto d = graph.net_dev[p];
+    if (!left_out(devices, excluded, d)) {
+      signature.emplace_back(graph.net_label[p], devices.class_of[d]);
+    }
   }
   std::sort(signature.begin(), signature.end());
   return signature;
@@ -280,12 +316,15 @@ bool Comparison::State::round() {
   const auto before = std::make_pair(devices.classes.size(), nets.classes.size());
   relabel(devices, rng);
   relabel(nets, rng);
+  const bool compat = options.netgen_compat;
+  const auto nets_out = excluded_classes(nets, compat);
   split_partition(
-      devices, device_keys(graph, devices, nets, options.key_mask),
-      [this](std::uint32_t d) { return device_signature(graph, nets, d); }, exhaustive, rng);
+      devices, device_keys(graph, devices, nets, nets_out, options.key_mask),
+      [&](std::uint32_t d) { return device_signature(graph, nets, nets_out, d); }, exhaustive, rng);
+  const auto devices_out = excluded_classes(devices, compat);
   split_partition(
-      nets, net_keys(graph, devices, options.key_mask),
-      [this](std::uint32_t n) { return net_signature(graph, devices, n); }, exhaustive, rng);
+      nets, net_keys(graph, devices, devices_out, options.key_mask),
+      [&](std::uint32_t n) { return net_signature(graph, devices, devices_out, n); }, exhaustive, rng);
   const bool illegal_devices = devices.combine_illegal();
   const bool illegal_nets = nets.combine_illegal();
   bad_match = bad_match || illegal_devices || illegal_nets;

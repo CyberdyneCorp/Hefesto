@@ -7,6 +7,7 @@
 //
 // Owner: LVSALG.
 
+#include <array>
 #include <map>
 #include <string>
 
@@ -59,17 +60,38 @@ class GraphBuilder {
   }
 
  private:
-  [[nodiscard]] std::string canonical(const std::string& name) const {
-    std::string key = s_.case_insensitive ? name_key(name) : name;
-    const auto alias = aliases_.find(key);
-    return alias != aliases_.end() ? alias->second : key;
+  [[nodiscard]] std::string key_of(const std::string& name) const {
+    return s_.case_insensitive ? name_key(name) : name;
   }
 
+  /// The canonical class name of `name` in circuit `circuit` (0 or 1): its
+  /// key, or the identity an `equate classes` entry gave it on that side.
+  [[nodiscard]] std::string canonical(const std::string& name, std::size_t circuit) const {
+    std::string key = key_of(name);
+    const auto& aliases = aliases_.at(circuit);
+    const auto alias = aliases.find(key);
+    return alias != aliases.end() ? alias->second : key;
+  }
+
+  /// Side-aware `equate classes` aliases (lvs-setup-file "equate classes";
+  /// Q-LVS-29). A pair of `equated_classes` gives the circuit-2 class the
+  /// circuit-1 class's identity. An entry of `equated` gives its second
+  /// class the first's identity, both taking `identity` when `-unique` set
+  /// one; it is applied after the pairs, so it wins for its two classes. A
+  /// later entry for the same class wins.
   void collect_aliases() {
     for (const auto& [first, second] : s_.options.equated_classes) {
-      const std::string a = s_.case_insensitive ? name_key(first) : first;
-      const std::string b = s_.case_insensitive ? name_key(second) : second;
-      aliases_[b] = a;
+      aliases_[1][key_of(second)] = key_of(first);
+    }
+    for (const auto& entry : s_.options.equated) {
+      const int a = entry.first.circuit;
+      const int b = entry.second.circuit;
+      if (entry.wildcard || a == b || (a != 1 && a != 2) || (b != 1 && b != 2)) {
+        continue;  // a queue correspondence (lvs/hier), or not one class per circuit
+      }
+      const std::string target = key_of(entry.identity.empty() ? entry.first.cell : entry.identity);
+      aliases_.at(static_cast<std::size_t>(a - 1))[key_of(entry.first.cell)] = target;
+      aliases_.at(static_cast<std::size_t>(b - 1))[key_of(entry.second.cell)] = target;
     }
   }
 
@@ -104,7 +126,7 @@ class GraphBuilder {
     for (std::uint32_t i = 0; i < cell.instances.size(); ++i) {
       const Instance& instance = cell.instances[i];
       const Cell& klass = db.cells.at(instance.cell);
-      const std::string name = canonical(klass.name);
+      const std::string name = canonical(klass.name, circuit);
       const auto [kind, added] = kinds_.try_emplace(name, static_cast<std::uint32_t>(kinds_.size()));
       const std::uint64_t identity = name_hash(name);
       auto [group, fresh] = groups.try_emplace(instance.cell);
@@ -151,7 +173,7 @@ class GraphBuilder {
 
   Comparison::State& s_;
   cmp::Graph& g_;
-  std::map<std::string, std::string> aliases_;
+  std::array<std::map<std::string, std::string>, 2> aliases_;  // per circuit
   std::map<std::string, std::uint32_t> kinds_;
   std::vector<std::vector<std::uint32_t>> vertices_;  // per circuit: NetId -> net vertex
 };

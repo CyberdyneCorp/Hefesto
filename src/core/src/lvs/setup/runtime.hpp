@@ -190,8 +190,10 @@ void report_missing_property(Runtime& runtime, const Cell& cell, std::string_vie
 // --- flattening (flatten.cpp), shared with `flatten class` ------------------
 
 /// Flattens instance `index` of `parent` (lvs-hierarchy "Flattening
-/// semantics"); the instance's class must be a subcircuit.
-void flatten_instance(NetlistDb& db, CellId parent, std::size_t index);
+/// semantics"); the instance's class must be a subcircuit. Copied
+/// expressions see the instance's parameters only with
+/// `instance_parameters` (R6-22: false with netgen-compat ON).
+void flatten_instance(NetlistDb& db, CellId parent, std::size_t index, bool instance_parameters);
 /// Whether instances of `klass` may be flattened (subcircuit, not a
 /// placeholder, not prohibited).
 [[nodiscard]] bool flattenable(Runtime& runtime, const Target& klass);

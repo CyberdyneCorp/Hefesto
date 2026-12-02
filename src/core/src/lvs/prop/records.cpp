@@ -267,8 +267,12 @@ Network build_network(const Instance& instance, const Keys& keys) {
   network.reserve(instance.properties.size());
   for (const auto& raw : instance.properties) {
     Record record;
-    if (const auto* tag = find_property(raw, "_tag")) {
-      record.tag = tag->value;
+    // The topology string takes every `_tag` value of a record in order,
+    // front first (a parallel merge can insert several; M9 R6).
+    for (const auto& property : raw) {
+      if (property.key == "_tag") {
+        record.tag += property.value;
+      }
     }
     record.values.resize(keys.list.size());
     for (std::size_t i = 0; i < keys.list.size(); ++i) {

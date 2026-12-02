@@ -135,6 +135,31 @@ Matching Comparison::matching() const {
   return state_->matching();
 }
 
+bool Comparison::State::touches_illegal_device(std::size_t c) const {
+  for (const auto n : nets.classes[c].members) {
+    for (std::uint32_t p = graph.net_offset[n]; p < graph.net_offset[n + 1]; ++p) {
+      const auto d = devices.class_of[graph.net_dev[p]];
+      if (devices.classes[d].illegal || !devices.legal(d)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+std::vector<PartitionClass> Comparison::illegal_net_classes() const {
+  const State& s = *state_;
+  return s.mismatch_classes(
+      s.nets, [&s](std::uint32_t n) { return s.graph.net_id[n]; },
+      [&s](std::size_t c) { return s.touches_illegal_device(c); });
+}
+
+std::vector<PartitionClass> Comparison::illegal_device_classes() const {
+  const State& s = *state_;
+  return s.mismatch_classes(
+      s.devices, [&s](std::uint32_t d) { return s.graph.dev_instance[d]; }, [](std::size_t) { return false; });
+}
+
 namespace {
 
 /// The vertex of `name` among [begin, end), or kNoVertex.

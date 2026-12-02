@@ -5,7 +5,10 @@
 // (lvs-setup-file "equate classes", "Pin lists"): cell B's pins take the
 // names of cell A's paired pins; with `{name index}` elements B's pins are
 // also renumbered to A's indices, and every instance of B in its database
-// follows the new port order.
+// follows the new port order. M9 R6 (proposed row R6-12, standing rule of
+// 2026-11-25): with netgen-compat ON the name-only form keeps B's pin names
+// (the NG-SET-09 capture: blk2 keeps x and y after `{p q} ... {y x}`); OFF
+// renames them as above.
 //
 // Owner: LVSSETUP.
 
@@ -85,8 +88,9 @@ void reorder(NetlistDb& db, CellId klass, const std::vector<std::size_t>& order)
   }
 }
 
-/// Renames (and with indices, renumbers) the pins of B.
-std::string apply(const Target& b, const Items& a_items, const Items& b_items) {
+/// Renames (and with indices, renumbers) the pins of B; `rename` false keeps
+/// the names of a name-only list (netgen-compat ON).
+std::string apply(const Target& b, const Items& a_items, const Items& b_items, bool rename) {
   Cell& cell = b.get();
   const bool indexed = !a_items.empty() && a_items.front().size() == 2;
   std::vector<std::size_t> order(cell.ports.size());
@@ -107,7 +111,9 @@ std::string apply(const Target& b, const Items& a_items, const Items& b_items) {
       taken.at(target) = true;
     }
     order.at(*position) = target;
-    cell.ports.at(*position).name = a_items[i][0];
+    if (rename || indexed) {
+      cell.ports.at(*position).name = a_items[i][0];
+    }
   }
   if (indexed) {
     reorder(b.circuit->db, b.cell, order);
@@ -141,7 +147,7 @@ cmd::CommandResult pin_lists(Runtime& runtime, std::span<const std::string> args
   }
   std::string error = shape_error(a_items.value(), b_items.value(), tb.get());
   if (error.empty()) {
-    error = apply(tb, a_items.value(), b_items.value());
+    error = apply(tb, a_items.value(), b_items.value(), !runtime.context().netgen_compat);
   }
   if (!error.empty()) {
     return command_error(std::move(error));

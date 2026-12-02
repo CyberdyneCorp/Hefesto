@@ -12,6 +12,9 @@
 #include "hefesto/lvs/hier/run.hpp"
 
 #include <optional>
+#include <string>
+#include <utility>
+#include <vector>
 
 #include "hefesto/lvs/hier/codes.hpp"
 #include "hefesto/lvs/hier/hierarchy.hpp"
@@ -206,10 +209,17 @@ void PairRun::compare(Comparison& comparison) {
   }
   const auto& widths = state_.options.widths;
   if (!equivalent_) {
-    // The reports of `verify` (no option) for a pair that is not equivalent.
-    state_.text(net_report(first().name, second().name, report_.bad_nets, widths), false);
-    state_.text(device_report(first().name, second().name, report_.bad_elements, widths), false);
+    // The reports of `verify` (no option) for a pair that is not
+    // equivalent; a report with no fragments is not written (NG-PIN-05).
+    if (!report_.bad_nets.empty()) {
+      state_.text(net_report(first().name, second().name, report_.bad_nets, widths), false);
+    }
+    if (!report_.bad_elements.empty()) {
+      state_.text(device_report(first().name, second().name, report_.bad_elements, widths), false);
+    }
     state_.log("Netlists do not match.");
+    // Proposed row R6-18 (both modes; NG-PIN-05, NG-HIER-11, -12, NG-PIN-07).
+    state_.log("Port matching may fail to disambiguate symmetries.");
     return;
   }
   if (unique_ == 0) {
@@ -253,7 +263,14 @@ void PairRun::pins(const Comparison& comparison) {
   }
   const auto matching = comparison.matching();
   PinMatchInput input;
-  input.matching = comparison.initialized() ? &matching : nullptr;
+  // A black-boxed pair is matched as a pair of placeholders: no partition
+  // (NG-HIER-11, NG-PIN-07 write the placeholder warning for it; proposed
+  // row R6-19).
+  if (report_.black_boxed) {
+    state_.db1.cells[c1_].flags.placeholder = true;
+    state_.db2.cells[c2_].flags.placeholder = true;
+  }
+  input.matching = comparison.initialized() && !report_.black_boxed ? &matching : nullptr;
   input.forced = black_box || report_.black_boxed;
   input.top = top_;
   input.netgen_compat = state_.options.netgen_compat;
@@ -346,6 +363,7 @@ bool PairRun::run(std::optional<Comparison>& top_comparison, int& top_unique) {
   options.cancel = state_.options.cancel;
   options.strict_topology = state_.options.strict_topology;
   options.equated_classes = state_.equated;
+  options.equated = state_.options.equated;
   Comparison comparison{state_.db1, c1_, state_.db2, c2_, options};
   report_.has_devices = comparison.initialized();
   compare(comparison);
@@ -368,10 +386,30 @@ bool PairRun::run(std::optional<Comparison>& top_comparison, int& top_unique) {
   return true;
 }
 
+/// The name of the netlist file that `cell` of `db` was read from (the cell
+/// name when no file record has its number).
+std::string file_name(const NetlistDb& db, CellId cell) {
+  for (const auto& file : db.files) {
+    if (file.number == db.cells[cell].file) {
+      return file.name;
+    }
+  }
+  return db.cells[cell].name;
+}
+
 /// `verify only` on the top pair after `Final result: `. A console-only
 /// first line (the symmetry verdict with netgen-compat ON, Q-LVS-20) leaves
 /// the log ending with `Final result: `.
-void write_verdict(RunState& state, Comparison& top, const std::string& title) {
+void write_verdict(RunState& state, Comparison& top, const std::string& title, CellId top2) {
+  if (!top.initialized() && state.options.netgen_compat) {
+    // A top pair with no devices or nets: netgen names the current cell,
+    // which after the reads is circuit 2's netlist file (NG-PROP-10,
+    // NG-SET-08, NG-PIN-04; proposed row R6-24). Compat OFF names the cell
+    // (lvs/cmp's text).
+    state.text(title + "Verify:  cell " + file_name(state.db2, top2) + " has no elements and/or nodes.  Not checked.\n",
+               false);
+    return;
+  }
   const auto verify = top.verify(VerifyOption::only, false);
   if (verify.lines.empty() || verify.lines.front().console_only) {
     state.text(title, false);
@@ -383,8 +421,26 @@ void write_verdict(RunState& state, Comparison& top, const std::string& title) {
   }
 }
 
+/// The `<name>(<f>)` entries of the failed-subcell list as the log writes
+/// them: netgen-compat ON writes `<name>\"(<f>)\"` with the backslashes and
+/// quotes (NG-HIER-11, NG-PIN-07), OFF the entry itself (proposed row
+/// R6-20).
+std::vector<std::string> failed_subcell_text(const std::vector<std::string>& labels, bool netgen_compat) {
+  if (!netgen_compat) {
+    return labels;
+  }
+  std::vector<std::string> out;
+  out.reserve(labels.size());
+  for (const auto& label : labels) {
+    const auto open = label.rfind('(');
+    out.push_back(open == std::string::npos ? label
+                                            : label.substr(0, open) + "\\\"" + label.substr(open) + "\\\"");
+  }
+  return out;
+}
+
 /// "Final result" and the classification of "Result classification".
-void final_result(RunState& state, Comparison& top, int top_unique) {
+void final_result(RunState& state, Comparison& top, int top_unique, CellId top2) {
   LvsResult& result = state.result;
   result.final_output = result.output.size();
   const std::string title = "\nFinal result: ";
@@ -394,7 +450,7 @@ void final_result(RunState& state, Comparison& top, int top_unique) {
     text += result.top_pin_mismatch ? "Top level cell failed pin matching.\n" : "";
     state.text(text, false);
   } else {
-    write_verdict(state, top, title);
+    write_verdict(state, top, title, top2);
   }
   const auto list = [&state](const std::string& heading, const std::vector<std::string>& names) {
     std::string body = "\n" + heading + "\n ";
@@ -407,7 +463,8 @@ void final_result(RunState& state, Comparison& top, int top_unique) {
     list("The following cells had property errors:", result.property_error_cells);
   }
   if (!result.failed_subcells.empty()) {
-    list("The following subcells failed to match:", result.failed_subcells);
+    list("The following subcells failed to match:", failed_subcell_text(result.failed_subcells,
+                                                                        state.options.netgen_compat));
   }
   state.console("LVS Done.");
   result.clean = !result.top_pin_mismatch && result.failed_subcells.empty() &&
@@ -428,6 +485,38 @@ std::vector<bool> prohibited_cells(const NetlistDb& db, const RunOptions& option
     }
   }
   return prohibited;
+}
+
+/// Whether `pattern` names a cell of `db` by its literal name, and whether
+/// it matches one as a pattern.
+std::pair<bool, bool> pattern_hits(const NetlistDb& db, const std::string& pattern) {
+  bool literal = false;
+  bool matched = false;
+  for (const Cell& cell : db.cells) {
+    literal = literal || names_equal(pattern, cell.name, cell.flags.case_insensitive);
+    matched = matched || pattern_matches(pattern, cell.name);
+  }
+  return {literal, matched};
+}
+
+/// netgen-compat ON: netgen looks a matched `-noflatten` entry up as a cell
+/// name, so an entry that matches a cell only as a pattern ends `lvs` with
+/// `No such cell or bad file number!` (NG-HIER-10: `{nand.*}`; NG-HIER-12:
+/// `{and2}` matches nothing and the run goes on). OFF: the pattern applies
+/// (proposed row R6-21).
+std::optional<diag::Diagnostic> noflatten_lookup_error(const NetlistDb& db1, const NetlistDb& db2,
+                                                       const RunOptions& options) {
+  if (!options.netgen_compat) {
+    return std::nullopt;
+  }
+  for (const auto& pattern : options.noflatten) {
+    const auto [literal1, matched1] = pattern_hits(db1, pattern);
+    const auto [literal2, matched2] = pattern_hits(db2, pattern);
+    if ((matched1 || matched2) && !literal1 && !literal2) {
+      return diag::make(hier_codes::kNoSuchCell, "No such cell or bad file number!");
+    }
+  }
+  return std::nullopt;
 }
 
 /// The cell to compare of `circuit`, or LVS-HIER-002.
@@ -471,7 +560,7 @@ bool run_pairs(RunState& state, const std::vector<std::pair<CellId, CellId>>& qu
       return false;
     }
   }
-  final_result(state, *top, top_unique);
+  final_result(state, *top, top_unique, queue.back().second);
   return true;
 }
 
@@ -512,6 +601,9 @@ LvsResult run_lvs(Circuit first, Circuit second, const SetupState& /*setup*/, co
   const auto tops = hier_detail::find_tops(first, second, options);
   if (!tops) {
     return hier_detail::input_error(std::move(result), tops.error());
+  }
+  if (auto error = hier_detail::noflatten_lookup_error(first.db, second.db, options)) {
+    return hier_detail::input_error(std::move(result), std::move(*error));
   }
   const auto& t = tops.value();
   hier_detail::RunState state{options, first.db, second.db, result};

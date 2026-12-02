@@ -195,6 +195,10 @@ struct NetlistDb {
   /// A case-sensitive format (.sim, .ext, Verilog) was read into this
   /// database; later SPICE reads stay case-sensitive.
   bool case_sensitive_read = false;
+  /// Added in M9 R6: a SPICE netlist was read case-insensitively into this
+  /// database. With netgen-compat ON a later Verilog read follows it and is
+  /// case-insensitive too (the NG-READ-01 capture; proposed row R6-10).
+  bool case_insensitive_read = false;
   /// .PARAM values per file number.
   std::map<FileNumber, ParameterTable> parameters;
 

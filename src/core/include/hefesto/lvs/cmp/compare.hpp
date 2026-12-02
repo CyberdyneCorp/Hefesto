@@ -32,6 +32,7 @@
 #include "hefesto/lvs/cancel.hpp"
 #include "hefesto/lvs/net/netlist_db.hpp"
 #include "hefesto/lvs/prop/properties.hpp"
+#include "hefesto/lvs/setup/setup.hpp"
 
 namespace hefesto::lvs {
 
@@ -42,8 +43,21 @@ struct CompareOptions {
   /// `property topology strict` (lvs-property-matching).
   bool strict_topology = false;
   /// `equate classes` pairs: (circuit-1 class name, circuit-2 class name)
-  /// that share one class identity.
+  /// that share one class identity. Applied side-aware since M9 R6: the
+  /// circuit-2 class takes the circuit-1 class's identity and no other
+  /// class of either circuit changes. Kept for lvs/hier, which passes the
+  /// pairs its pin matching equated; prefer `equated`.
   std::vector<std::pair<std::string, std::string>> equated_classes;
+  /// M9 R6: `equate classes` declarations as the setup file recorded them
+  /// (SetupState::equated; lvs-setup-file "equate classes"). Side-aware:
+  /// `first` and `second` each name a class of their own circuit only. The
+  /// second takes the first's identity; both take `identity` when it is set
+  /// (`-unique`, Q-LVS-29: fixed in both modes), so a same-named class of
+  /// the other circuit keeps its own identity. Applied after
+  /// `equated_classes`, so an entry wins for its two classes. An entry
+  /// naming one circuit twice, or with a wildcard (a queue correspondence
+  /// of lvs/hier), is ignored here.
+  std::vector<EquatedClass> equated;
   /// Test hook: the refinement keys are ANDed with this mask, so a test can
   /// force every key to collide and check that the structural-signature
   /// check alone keeps the partition correct (Q-LVS-4). Always ~0 in use.
@@ -99,6 +113,15 @@ enum class VerifyOption : std::uint8_t { none, nodes, elements, properties, only
 /// equivalent unique`; nullopt when unknown or ambiguous.
 [[nodiscard]] std::optional<VerifyOption> parse_verify_option(std::string_view word);
 
+/// One class of the partition: its circuit-1 and circuit-2 members, as
+/// NetId (nets) or instance index (devices), each in vertex order.
+struct PartitionClass {
+  std::vector<std::uint32_t> first;
+  std::vector<std::uint32_t> second;
+
+  friend bool operator==(const PartitionClass&, const PartitionClass&) = default;
+};
+
 /// What `verify` printed and returned.
 struct VerifyOutput {
   std::optional<int> value;  // set for `equivalent` and `unique`
@@ -107,6 +130,10 @@ struct VerifyOutput {
   bool device_report = false;  // print the device mismatch report
   std::vector<std::string> bad_nets;      // `-list`: badnets
   std::vector<std::string> bad_elements;  // `-list`: badelements
+  /// M9 R6 (R3-9), with `list`: Comparison::illegal_net_classes() and
+  /// illegal_device_classes(), the grouping of the mismatch reports.
+  std::vector<PartitionClass> bad_net_classes;
+  std::vector<PartitionClass> bad_element_classes;
 };
 
 /// Q-LVS-20 (Resolution: compat), the one branch point of the symmetry
@@ -173,6 +200,17 @@ class Comparison {
   EquateOutput equate_elements(std::string_view device1, std::string_view device2);
 
   [[nodiscard]] Matching matching() const;
+
+  /// M9 R6 (R3-9): the classes the mismatch reports list, in class order
+  /// (lvs-reports "Net mismatch report", "Device mismatch report"): every
+  /// class with unequal counts or marked illegal, every class that holds
+  /// more than one vertex of a circuit (a class left unresolved), and every
+  /// net class with a net on a device of an illegal class (NG-HIER-07: the
+  /// matched nets next to a mismatched device are listed). Empty when
+  /// the pair is not initialized or is not a mismatch (no bad-match
+  /// condition and no illegal class).
+  [[nodiscard]] std::vector<PartitionClass> illegal_net_classes() const;
+  [[nodiscard]] std::vector<PartitionClass> illegal_device_classes() const;
 
   struct State;
 
