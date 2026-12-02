@@ -46,7 +46,7 @@ hefesto::diag::Outcome<sr::GeneratedRing> generate(test::Console& c, const sr::R
 
 }  // namespace
 
-TEST_CASE("generation writes the GDS, the abstract view and the corner", SEALRING_TAGS("sky130 seal ring assembly")) {
+TEST_CASE("generation writes the GDS, the abstract view and the corner", "[cap:tapeout-seal-ring][req:sky130 seal ring assembly]") {
   test::Console c;
   const auto ring = generate(c, square("/out"));
   INFO((ring.ok() ? std::string{} : ring.error().code + ": " + ring.error().text));
@@ -64,7 +64,7 @@ TEST_CASE("generation writes the GDS, the abstract view and the corner", SEALRIN
   CHECK(c.editor.technology->name() == "sky130A");
 }
 
-TEST_CASE("Existing output without force", SEALRING_TAGS("sky130 seal ring assembly")) {
+TEST_CASE("Existing output without force", "[cap:tapeout-seal-ring][req:sky130 seal ring assembly]") {
   for (const bool compat : {true, false}) {
     INFO("magic-compat " << compat);
     test::Console c;
@@ -90,7 +90,7 @@ TEST_CASE("Existing output without force", SEALRING_TAGS("sky130 seal ring assem
   }
 }
 
-TEST_CASE("iPad generation", SEALRING_TAGS("Reference generator host mechanics")) {
+TEST_CASE("iPad generation", "[cap:tapeout-seal-ring][req:Reference generator host mechanics]") {
   // In-process generation, no temporary folder in the user's file system,
   // and the same GDS bytes on every run apart from the date records (the
   // three-platform comparison is the CI replay of TAPEOUT-SEAL-01).
@@ -107,7 +107,7 @@ TEST_CASE("iPad generation", SEALRING_TAGS("Reference generator host mechanics")
   }
 }
 
-TEST_CASE("an interrupted generation writes nothing", SEALRING_TAGS("Seal ring command")) {
+TEST_CASE("an interrupted generation writes nothing", "[cap:tapeout-seal-ring][req:Seal ring command]") {
   test::Console c;
   std::atomic<bool> interrupt{true};
   const auto stopped = generate(c, square("/out"), &interrupt);
@@ -118,7 +118,7 @@ TEST_CASE("an interrupted generation writes nothing", SEALRING_TAGS("Seal ring c
   CHECK_FALSE(c.exists("/out/seal_ring_corner_abstract.mag"));
 }
 
-TEST_CASE("missing templates stop generation before any write", SEALRING_TAGS("sky130 seal ring assembly")) {
+TEST_CASE("missing templates stop generation before any write", "[cap:tapeout-seal-ring][req:sky130 seal ring assembly]") {
   test::Console c{"sky130A", false};
   const auto missing = generate(c, square("/out"));
   REQUIRE_FALSE(missing.ok());
@@ -126,7 +126,7 @@ TEST_CASE("missing templates stop generation before any write", SEALRING_TAGS("s
   CHECK_FALSE(c.exists("/out"));
 }
 
-TEST_CASE("generation from the pinned PDK's templates", SEALRING_TAGS("sky130 seal ring assembly")) {
+TEST_CASE("generation from the pinned PDK's templates", "[cap:tapeout-seal-ring][req:sky130 seal ring assembly]") {
   const auto variant = hefesto::test::pinned_sky130a();
   if (!variant) {
     SKIP("the pinned sky130A PDK is not in .cache/pdks (scripts/fetch_pdk.py sky130); synthetic templates only");

@@ -33,8 +33,6 @@
 
 namespace hefesto::tapeout::sealring::test {
 
-#define SEALRING_TAGS(req) "[cap:tapeout-seal-ring][req:" req "]"
-
 /// The folder of the synthetic PDK in the in-memory file system.
 inline const platform::Path kPdkMagic{"/pdk/sky130A/libs.tech/magic"};
 

@@ -15,7 +15,7 @@
 
 namespace sr = hefesto::tapeout::sealring;
 
-TEST_CASE("built-in recipes by technology name", SEALRING_TAGS("Seal ring recipe registry")) {
+TEST_CASE("built-in recipes by technology name", "[cap:tapeout-seal-ring][req:Seal ring recipe registry]") {
   for (const std::string name : {"sky130A", "sky130B"}) {
     const auto recipes = sr::recipes_for_name(name);
     REQUIRE(recipes.size() == 1);
@@ -46,7 +46,7 @@ TEST_CASE("built-in recipes by technology name", SEALRING_TAGS("Seal ring recipe
   CHECK(sr::recipes_for_name("gf180mcuE").empty());
 }
 
-TEST_CASE("an unknown recipe is TAPEOUT-SEALRING-002", SEALRING_TAGS("Seal ring recipe registry")) {
+TEST_CASE("an unknown recipe is TAPEOUT-SEALRING-002", "[cap:tapeout-seal-ring][req:Seal ring recipe registry]") {
   const auto found = sr::find_recipe(sr::recipes_for_name("sky130A"), "sky130B", "sky130A");
   REQUIRE_FALSE(found.ok());
   CHECK(found.error().code == "TAPEOUT-SEALRING-002");
@@ -57,7 +57,7 @@ TEST_CASE("an unknown recipe is TAPEOUT-SEALRING-002", SEALRING_TAGS("Seal ring 
   CHECK(sr::find_recipe(sr::recipes_for_name("sky130A"), "sky130A", "sky130A").ok());
 }
 
-TEST_CASE("Seal ring disabled for Tiny Tapeout", SEALRING_TAGS("Seal ring recipe registry")) {
+TEST_CASE("Seal ring disabled for Tiny Tapeout", "[cap:tapeout-seal-ring][req:Seal ring recipe registry]") {
   // The shuttle's program profile is not on main yet (design D11): the test
   // builds the policy a Tiny Tapeout profile gives.
   sr::ProgramSealPolicy tiny_tapeout;

@@ -27,7 +27,7 @@ std::string reason(std::string_view text) {
 
 }  // namespace
 
-TEST_CASE("sizes are finite decimals with at most 6 fractional digits", SEALRING_TAGS("Seal ring input limits")) {
+TEST_CASE("sizes are finite decimals with at most 6 fractional digits", "[cap:tapeout-seal-ring][req:Seal ring input limits]") {
   CHECK(sr::parse_decimal("1000").value().micro == 1'000'000'000);
   CHECK(sr::parse_decimal("1000.0049").value().micro == 1'000'004'900);
   CHECK(sr::parse_decimal("0.000001").value().micro == 1);
@@ -47,7 +47,7 @@ TEST_CASE("sizes are finite decimals with at most 6 fractional digits", SEALRING
   CHECK(reason("1234567890") == "invalid size \"1234567890\": too large");
 }
 
-TEST_CASE("a decimal converts to double as Python's float() does", SEALRING_TAGS("Seal ring input limits")) {
+TEST_CASE("a decimal converts to double as Python's float() does", "[cap:tapeout-seal-ring][req:Seal ring input limits]") {
   for (const std::string_view text : {"1000", "1000.0049", "8695.8", "0.1", "49987.999999", "2920.005", "0.000001"}) {
     INFO(text);
     const auto parsed = sr::parse_decimal(text);

@@ -49,7 +49,7 @@ Outcome both_modes(std::string_view line, std::string_view tech = "sky130A") {
 
 }  // namespace
 
-TEST_CASE("Generate from a script (console)", SEALRING_TAGS("Seal ring command")) {
+TEST_CASE("Generate from a script (console)", "[cap:tapeout-seal-ring][req:Seal ring command]") {
   test::Console c;
   const cmd::CommandResult r = c.run("sealring generate sky130A 1000 1000 -dir /out");
   INFO(test::first_code(r) << ": " << test::first_text(r));
@@ -63,7 +63,7 @@ TEST_CASE("Generate from a script (console)", SEALRING_TAGS("Seal ring command")
   CHECK(c.file("/square/advSeal_6um_gen.mag") == c.file("/out/advSeal_6um_gen.mag"));
 }
 
-TEST_CASE("sealring recipes", SEALRING_TAGS("Seal ring command")) {
+TEST_CASE("sealring recipes", "[cap:tapeout-seal-ring][req:Seal ring command]") {
   test::Console c;
   const cmd::CommandResult r = c.run("sealring recipes");
   REQUIRE(r.ok());
@@ -77,7 +77,7 @@ TEST_CASE("sealring recipes", SEALRING_TAGS("Seal ring command")) {
   CHECK(empty.value == cmd::Value{cmd::Value::List{}});
 }
 
-TEST_CASE("usage errors are TAPEOUT-SEALRING-001", SEALRING_TAGS("Seal ring command")) {
+TEST_CASE("usage errors are TAPEOUT-SEALRING-001", "[cap:tapeout-seal-ring][req:Seal ring command]") {
   for (const std::string_view line :
        {"sealring", "sealring bogus", "sealring recipes extra", "sealring generate", "sealring generate sky130A",
         "sealring generate sky130A 1 2 3", "sealring generate sky130A 1000 -dir", "sealring generate sky130A 1000 -bogus",
@@ -97,13 +97,13 @@ TEST_CASE("usage errors are TAPEOUT-SEALRING-001", SEALRING_TAGS("Seal ring comm
   CHECK(run(ihp, "sealring generate ihp-sg13g2 1000 -outer").code == "TAPEOUT-SEALRING-001");
 }
 
-TEST_CASE("an unknown recipe is TAPEOUT-SEALRING-002", SEALRING_TAGS("Seal ring command")) {
+TEST_CASE("an unknown recipe is TAPEOUT-SEALRING-002", "[cap:tapeout-seal-ring][req:Seal ring command]") {
   const Outcome o = both_modes("sealring generate sky130B 1000 -dir /out");
   CHECK(o.code == "TAPEOUT-SEALRING-002");
   CHECK(o.text == "unknown seal ring recipe \"sky130B\" for technology \"sky130A\"; recipes: sky130A");
 }
 
-TEST_CASE("sky130 too small (console, both modes)", SEALRING_TAGS("Seal ring input validation")) {
+TEST_CASE("sky130 too small (console, both modes)", "[cap:tapeout-seal-ring][req:Seal ring input validation]") {
   const Outcome o = both_modes("sealring generate sky130A 20 -dir /out");
   CHECK(o.code == "TAPEOUT-SEALRING-003");
   CHECK(o.text == "sky130A seal ring: chip width 20 µm is too small; the minimum chip width is 38 µm");
@@ -111,7 +111,7 @@ TEST_CASE("sky130 too small (console, both modes)", SEALRING_TAGS("Seal ring inp
   CHECK(both_modes("sealring generate sky130A 1000.1234567 -dir /out").code == "TAPEOUT-SEALRING-003");
 }
 
-TEST_CASE("Die too large (console, both modes)", SEALRING_TAGS("Seal ring input limits")) {
+TEST_CASE("Die too large (console, both modes)", "[cap:tapeout-seal-ring][req:Seal ring input limits]") {
   for (const bool compat : {true, false}) {
     INFO("magic-compat " << compat);
     test::Console c;
@@ -123,7 +123,7 @@ TEST_CASE("Die too large (console, both modes)", SEALRING_TAGS("Seal ring input 
   }
 }
 
-TEST_CASE("-exact keeps an off-grid size and warns (both modes)", SEALRING_TAGS("Seal ring input validation")) {
+TEST_CASE("-exact keeps an off-grid size and warns (both modes)", "[cap:tapeout-seal-ring][req:Seal ring input validation]") {
   for (const bool compat : {true, false}) {
     INFO("magic-compat " << compat);
     test::Console c;
@@ -144,7 +144,7 @@ TEST_CASE("-exact keeps an off-grid size and warns (both modes)", SEALRING_TAGS(
   }
 }
 
-TEST_CASE("existing outputs are TAPEOUT-SEALRING-020 (both modes)", SEALRING_TAGS("Seal ring command")) {
+TEST_CASE("existing outputs are TAPEOUT-SEALRING-020 (both modes)", "[cap:tapeout-seal-ring][req:Seal ring command]") {
   for (const bool compat : {true, false}) {
     INFO("magic-compat " << compat);
     test::Console c;
@@ -160,7 +160,7 @@ TEST_CASE("existing outputs are TAPEOUT-SEALRING-020 (both modes)", SEALRING_TAG
   }
 }
 
-TEST_CASE("missing templates are TAPEOUT-SEALRING-010", SEALRING_TAGS("Seal ring command")) {
+TEST_CASE("missing templates are TAPEOUT-SEALRING-010", "[cap:tapeout-seal-ring][req:Seal ring command]") {
   for (const bool compat : {true, false}) {
     test::Console c{"sky130A", false};
     c.compat(compat);
@@ -170,7 +170,7 @@ TEST_CASE("missing templates are TAPEOUT-SEALRING-010", SEALRING_TAGS("Seal ring
   }
 }
 
-TEST_CASE("an interrupt during generate writes nothing", SEALRING_TAGS("Seal ring command")) {
+TEST_CASE("an interrupt during generate writes nothing", "[cap:tapeout-seal-ring][req:Seal ring command]") {
   test::Console c;
   hefesto::ui::state(c.editor).interrupt_pending = true;  // Ctrl-C before the first step
   const cmd::CommandResult r = c.run("sealring generate sky130A 1000 -dir /out");
@@ -181,7 +181,7 @@ TEST_CASE("an interrupt during generate writes nothing", SEALRING_TAGS("Seal rin
   CHECK_FALSE(c.exists("/out/seal_ring_corner_abstract.mag"));
 }
 
-TEST_CASE("round-2 paths answer CORE-NOTIMPL-011", SEALRING_TAGS("Seal ring command")) {
+TEST_CASE("round-2 paths answer CORE-NOTIMPL-011", "[cap:tapeout-seal-ring][req:Seal ring command]") {
   CHECK(both_modes("sealring wrap").code == "CORE-NOTIMPL-011");
   CHECK(both_modes("sealring find").code == "CORE-NOTIMPL-011");
   CHECK(both_modes("sealring generate ihp-sg13g2 1000", "ihp-sg13g2").code == "CORE-NOTIMPL-011");

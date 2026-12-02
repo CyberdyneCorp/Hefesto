@@ -65,7 +65,7 @@ class ScratchDir {
 
 }  // namespace
 
-TEST_CASE("Generate from a script", SEALRING_TAGS("Seal ring command")) {
+TEST_CASE("Generate from a script", "[cap:tapeout-seal-ring][req:Seal ring command]") {
   const ScratchDir dir;
   const fs::path magic = dir.path() / "sky130A/libs.tech/magic";
   std::string tech{hefesto::tech::builtin_technology_text()};

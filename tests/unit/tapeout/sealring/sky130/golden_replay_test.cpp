@@ -36,22 +36,22 @@ void pending_replay(std::string_view id) {
 
 }  // namespace
 
-TEST_CASE("TAPEOUT-SEAL-01 replay (1000 x 1000)", SEALRING_TAGS("sky130 seal ring assembly")) {
+TEST_CASE("TAPEOUT-SEAL-01 replay (1000 x 1000)", "[cap:tapeout-seal-ring][req:sky130 seal ring assembly]") {
   pending_replay("TAPEOUT-SEAL-01");
 }
 
-TEST_CASE("TAPEOUT-SEAL-02 replay (2932 x 3532 -outer)", SEALRING_TAGS("sky130 seal ring dimensions")) {
+TEST_CASE("TAPEOUT-SEAL-02 replay (2932 x 3532 -outer)", "[cap:tapeout-seal-ring][req:sky130 seal ring dimensions]") {
   pending_replay("TAPEOUT-SEAL-02");
 }
 
-TEST_CASE("TAPEOUT-SEAL-03 replay (1000.0049 -exact)", SEALRING_TAGS("sky130 seal ring dimensions")) {
+TEST_CASE("TAPEOUT-SEAL-03 replay (1000.0049 -exact)", "[cap:tapeout-seal-ring][req:sky130 seal ring dimensions]") {
   pending_replay("TAPEOUT-SEAL-03");
 }
 
-TEST_CASE("TAPEOUT-SEAL-04 replay (existing outputs)", SEALRING_TAGS("sky130 seal ring assembly")) {
+TEST_CASE("TAPEOUT-SEAL-04 replay (existing outputs)", "[cap:tapeout-seal-ring][req:sky130 seal ring assembly]") {
   pending_replay("TAPEOUT-SEAL-04");
 }
 
-TEST_CASE("TAPEOUT-SEAL-15 replay (sky130B)", SEALRING_TAGS("sky130 seal ring assembly")) {
+TEST_CASE("TAPEOUT-SEAL-15 replay (sky130B)", "[cap:tapeout-seal-ring][req:sky130 seal ring assembly]") {
   pending_replay("TAPEOUT-SEAL-15");
 }

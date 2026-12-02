@@ -35,7 +35,7 @@ sr::RingGeometry geometry(std::string_view name, std::string_view w, std::string
 
 }  // namespace
 
-TEST_CASE("Preview follows the size", SEALRING_TAGS("Seal Ring dialog")) {
+TEST_CASE("Preview follows the size", "[cap:tapeout-seal-ring][req:Seal Ring dialog]") {
   // sky130 W = 2000, H = 1000: outer 2012 µm x 1012 µm (dwidth = 402400
   // units of 5 nm), inner 6 µm inside, slots every 25 µm.
   const sr::RingGeometry g = geometry("sky130A", "2000", "1000");
@@ -49,7 +49,7 @@ TEST_CASE("Preview follows the size", SEALRING_TAGS("Seal Ring dialog")) {
   CHECK(geometry("sky130A", "2932", "3532", true).outer == db::Rect{0, 0, 2'932'000, 3'532'000});
 }
 
-TEST_CASE("preview geometry of the IHP and gf180mcu recipes", SEALRING_TAGS("Seal ring recipe registry")) {
+TEST_CASE("preview geometry of the IHP and gf180mcu recipes", "[cap:tapeout-seal-ring][req:Seal ring recipe registry]") {
   // ihp-sg13g2 W = 1000, H = 1500, E = 0: iwidth = 200000 + 2160, iheight =
   // 300000 + 2160 (5 nm units); outer iwidth + 4280, band 2140, corners 5640.
   const sr::RingGeometry ihp = geometry("ihp-sg13g2", "1000", "1500");
@@ -64,7 +64,7 @@ TEST_CASE("preview geometry of the IHP and gf180mcu recipes", SEALRING_TAGS("Sea
   CHECK(gf.preview_outline.at(1) == db::Rect{3'906'000, 0, 3'932'000, 26000});
 }
 
-TEST_CASE("a cancelled preview computes nothing", SEALRING_TAGS("Seal ring input limits")) {
+TEST_CASE("a cancelled preview computes nothing", "[cap:tapeout-seal-ring][req:Seal ring input limits]") {
   std::atomic<bool> newer_edit{true};
   const auto recipes = sr::recipes_for_name("sky130A");
   sr::RingRequest r;

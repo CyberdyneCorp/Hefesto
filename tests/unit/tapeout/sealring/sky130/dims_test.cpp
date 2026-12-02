@@ -22,7 +22,7 @@
 namespace sr = hefesto::tapeout::sealring;
 namespace sky = hefesto::tapeout::sealring::sky130;
 
-TEST_CASE("1 mm square chip", SEALRING_TAGS("sky130 seal ring dimensions")) {
+TEST_CASE("1 mm square chip", "[cap:tapeout-seal-ring][req:sky130 seal ring dimensions]") {
   // fwidth = 1000 + 12 = 1012; swidth = round(101200.0) = 101200; dwidth =
   // trunc(202400.0) = 202400; qwidth = round(50600.0) = 50600; nslotsX =
   // trunc((1012 - 25) / 25) - 1 = trunc(39.48) - 1 = 38.
@@ -38,7 +38,7 @@ TEST_CASE("1 mm square chip", SEALRING_TAGS("sky130 seal ring dimensions")) {
   CHECK(d.aligned());
 }
 
-TEST_CASE("Outer dimensions", SEALRING_TAGS("sky130 seal ring dimensions")) {
+TEST_CASE("Outer dimensions", "[cap:tapeout-seal-ring][req:sky130 seal ring dimensions]") {
   // -outer 2932 x 3532: W = 2932 - 12 = 2920, H = 3532 - 12 = 3520, so
   // fwidth = 2932, fheight = 3532, as for 2920 x 3520 without -outer.
   const sky::Sky130Dims outer = sky::sky130_dims(2932, 3532, true);
@@ -53,7 +53,7 @@ TEST_CASE("Outer dimensions", SEALRING_TAGS("sky130 seal ring dimensions")) {
   CHECK(outer.nslots_y == 139);  // trunc(3507 / 25) - 1
 }
 
-TEST_CASE("round half to even as Python's round()", SEALRING_TAGS("sky130 seal ring dimensions")) {
+TEST_CASE("round half to even as Python's round()", "[cap:tapeout-seal-ring][req:sky130 seal ring dimensions]") {
   CHECK(sky::round_half_even(0.5) == 0.0);
   CHECK(sky::round_half_even(1.5) == 2.0);
   CHECK(sky::round_half_even(2.5) == 2.0);
@@ -72,7 +72,7 @@ TEST_CASE("round half to even as Python's round()", SEALRING_TAGS("sky130 seal r
   CHECK_FALSE(d.aligned());
 }
 
-TEST_CASE("rounding table of 10 000 decimals", SEALRING_TAGS("sky130 seal ring dimensions")) {
+TEST_CASE("rounding table of 10 000 decimals", "[cap:tapeout-seal-ring][req:sky130 seal ring dimensions]") {
   std::ifstream in(std::string{HEFESTO_TEST_DATA_DIR} + "/sky130/data/round_table.csv");
   REQUIRE(in);
   std::size_t rows = 0;

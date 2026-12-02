@@ -34,7 +34,7 @@ sky::PdkPaths memory_pdk(platform::MemoryFileSystem& fs) {
 }  // namespace
 
 TEST_CASE("token substitution replaces every occurrence in the reference's order",
-          SEALRING_TAGS("sky130 seal ring assembly")) {
+          "[cap:tapeout-seal-ring][req:sky130 seal ring assembly]") {
   const std::vector<std::pair<std::string, std::string>> tokens = {
       {"51200", "101200"}, {"51210", "101200"}, {"256000", "506000"}};
   CHECK(sky::substitute_tokens("rect 0 0 51200 51210\nbox 51200 x51200y\n", tokens) ==
@@ -48,7 +48,7 @@ TEST_CASE("token substitution replaces every occurrence in the reference's order
   CHECK(sky::substitute_tokens("", tokens).empty());
 }
 
-TEST_CASE("slot arrays span the ring", SEALRING_TAGS("sky130 seal ring assembly")) {
+TEST_CASE("slot arrays span the ring", "[cap:tapeout-seal-ring][req:sky130 seal ring assembly]") {
   const std::string array = test::synthetic_templates().at("seal_ring_slots_array.mag");
   const std::string rewritten = sky::rewrite_slot_arrays(array, 38, 40);
   // The first array line follows sealring_slots_Y (nslotsY), the second
@@ -61,7 +61,7 @@ TEST_CASE("slot arrays span the ring", SEALRING_TAGS("sky130 seal ring assembly"
   CHECK(x > rewritten.find("slots_X"));
 }
 
-TEST_CASE("Mirrored corners", SEALRING_TAGS("sky130 seal ring assembly")) {
+TEST_CASE("Mirrored corners", "[cap:tapeout-seal-ring][req:sky130 seal ring assembly]") {
   // W = H = 1000: dwidth = dheight = 202400, swidth = sheight = 101200.
   const sky::Sky130Dims d = sky::sky130_dims(1000, 1000, false);
   const std::string top = sky::gds_top_text(d);
@@ -81,7 +81,7 @@ TEST_CASE("Mirrored corners", SEALRING_TAGS("sky130 seal ring assembly")) {
   CHECK(top.ends_with("box 285 285 101200 101200\n<< end >>\n"));
 }
 
-TEST_CASE("abstract view in the variant's technology", SEALRING_TAGS("sky130 seal ring assembly")) {
+TEST_CASE("abstract view in the variant's technology", "[cap:tapeout-seal-ring][req:sky130 seal ring assembly]") {
   const sky::Sky130Dims d = sky::sky130_dims(1000, 1000, false);
   const std::string abstract = sky::abstract_top_text(d, "sky130B");
   CHECK(abstract.starts_with("magic\ntech sky130B\ntimestamp 1584566829\n"));
@@ -92,7 +92,7 @@ TEST_CASE("abstract view in the variant's technology", SEALRING_TAGS("sky130 sea
                            "string GDS_START 0\nstring FIXED_BBOX 0 0 101200 101200\n<< end >>\n"));
 }
 
-TEST_CASE("templates come from the pinned PDK under the caps", SEALRING_TAGS("sky130 seal ring assembly")) {
+TEST_CASE("templates come from the pinned PDK under the caps", "[cap:tapeout-seal-ring][req:sky130 seal ring assembly]") {
   platform::MemoryFileSystem fs;
   const sky::PdkPaths pdk = memory_pdk(fs);
   const auto read = sky::read_templates(fs, pdk);
@@ -141,7 +141,7 @@ TEST_CASE("templates come from the pinned PDK under the caps", SEALRING_TAGS("sk
   }
 }
 
-TEST_CASE("the ring's files are capped at 64 MiB in total", SEALRING_TAGS("Seal ring input limits")) {
+TEST_CASE("the ring's files are capped at 64 MiB in total", "[cap:tapeout-seal-ring][req:Seal ring input limits]") {
   platform::MemoryFileSystem fs;
   REQUIRE(fs.write_atomic("/a", std::string(1000, 'a')).ok());
   hefesto::tapeout::sealring::limits::FileBudget budget;
@@ -155,7 +155,7 @@ TEST_CASE("the ring's files are capped at 64 MiB in total", SEALRING_TAGS("Seal 
   CHECK(hefesto::tapeout::sealring::limits::kMaxFileBytes == std::uint64_t{4} << 20U);
 }
 
-TEST_CASE("the pinned PDK's templates substitute as the reference does", SEALRING_TAGS("sky130 seal ring assembly")) {
+TEST_CASE("the pinned PDK's templates substitute as the reference does", "[cap:tapeout-seal-ring][req:sky130 seal ring assembly]") {
   const auto variant = hefesto::test::pinned_sky130a();
   if (!variant) {
     SKIP("the pinned sky130A PDK is not in .cache/pdks (scripts/fetch_pdk.py sky130); synthetic templates only");
