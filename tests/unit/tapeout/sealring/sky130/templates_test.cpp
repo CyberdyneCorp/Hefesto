@@ -92,7 +92,35 @@ TEST_CASE("abstract view in the variant's technology", "[cap:tapeout-seal-ring][
                            "string GDS_START 0\nstring FIXED_BBOX 0 0 101200 101200\n<< end >>\n"));
 }
 
-TEST_CASE("templates come from the pinned PDK under the caps", "[cap:tapeout-seal-ring][req:sky130 seal ring assembly]") {
+// sky130_gen_sealring.py writes `tech sky130A` for every variant (line 263),
+// and the corner abstract template says sky130A too (TAPEOUT-SEAL-15):
+// magic-compat ON copies the reference, OFF names the project's variant.
+TEST_CASE("sky130B abstract views name sky130A with magic-compat ON, sky130B OFF",
+          "[cap:tapeout-seal-ring][req:sky130 seal ring assembly]") {
+  platform::MemoryFileSystem fs;
+  const auto templates = sky::read_templates(fs, memory_pdk(fs));
+  REQUIRE(templates.ok());
+  const sky::Sky130Dims d = sky::sky130_dims(1000, 1000, false);
+  SECTION("magic-compat ON") {
+    CHECK(sky::abstract_tech("sky130B", true) == "sky130A");
+    const sky::StretchedCells cells = sky::stretch(templates.value(), d, sky::abstract_tech("sky130B", true));
+    CHECK(cells.abstract_top.starts_with("magic\ntech sky130A\n"));
+    CHECK(cells.corner_abstract.starts_with("magic\ntech sky130A\ntimestamp 1625444453\n"));
+  }
+  SECTION("magic-compat OFF") {
+    CHECK(sky::abstract_tech("sky130B", false) == "sky130B");
+    const sky::StretchedCells cells = sky::stretch(templates.value(), d, sky::abstract_tech("sky130B", false));
+    CHECK(cells.abstract_top.starts_with("magic\ntech sky130B\n"));
+    CHECK(cells.corner_abstract.starts_with("magic\ntech sky130B\ntimestamp 1625444453\n"));
+    CHECK(cells.corner_abstract.find("rect 895 345 50600 355\n") != std::string::npos);
+  }
+  SECTION("sky130A is unchanged in both modes") {
+    CHECK(sky::abstract_tech("sky130A", true) == "sky130A");
+    CHECK(sky::abstract_tech("sky130A", false) == "sky130A");
+  }
+}
+
+TEST_CASE("templates come from the pinned PDK under the caps","[cap:tapeout-seal-ring][req:sky130 seal ring assembly]") {
   platform::MemoryFileSystem fs;
   const sky::PdkPaths pdk = memory_pdk(fs);
   const auto read = sky::read_templates(fs, pdk);

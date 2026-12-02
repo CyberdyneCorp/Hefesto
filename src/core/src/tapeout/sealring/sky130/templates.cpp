@@ -17,6 +17,20 @@ namespace hefesto::tapeout::sealring::sky130 {
 
 namespace {
 
+// The technology the reference's abstract views name for every variant
+// (sky130_gen_sealring.py:263 and the corner abstract template).
+constexpr std::string_view kReferenceTech = "sky130A";
+
+// The corner abstract with its `tech` header line naming `tech` (unchanged
+// when it already does, so magic-compat ON keeps the template's text).
+std::string with_tech(std::string text, std::string_view tech) {
+  const std::string from = "magic\ntech " + std::string{kReferenceTech} + "\n";
+  if (tech != kReferenceTech && text.starts_with(from)) {
+    text.replace(0, from.size(), "magic\ntech " + std::string{tech} + "\n");
+  }
+  return text;
+}
+
 // Python's str.splitlines() boundaries (after the universal-newline read,
 // so "\r" and "\r\n" too): the length of the line break at `i`, 0 if none.
 std::size_t line_break(std::string_view text, std::size_t i) {
@@ -181,6 +195,10 @@ std::string abstract_top_text(const Sky130Dims& d, std::string_view variant) {
   return out;
 }
 
+std::string_view abstract_tech(std::string_view variant, bool magic_compat) {
+  return magic_compat ? std::string_view{kReferenceTech} : variant;
+}
+
 StretchedCells stretch(const Templates& templates, const Sky130Dims& d, std::string_view variant) {
   const std::vector<std::pair<std::string, std::string>> polygon_tokens = {
       {"51200", str(d.swidth)}, {"51210", str(d.sheight)}, {"256000", str(d.swidthx5)}};
@@ -191,7 +209,7 @@ StretchedCells stretch(const Templates& templates, const Sky130Dims& d, std::str
   StretchedCells out;
   for (const auto& [name, text] : templates.cells) {
     if (name == kCornerAbstract) {
-      out.corner_abstract = substitute_tokens(text, abstract_tokens);
+      out.corner_abstract = with_tech(substitute_tokens(text, abstract_tokens), variant);
     } else if (name == kSlotsArray) {
       out.cells.emplace_back(name, rewrite_slot_arrays(text, d.nslots_x, d.nslots_y));
     } else if (name == kCorner) {

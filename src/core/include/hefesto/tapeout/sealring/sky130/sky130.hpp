@@ -116,7 +116,13 @@ struct StretchedCells {
   std::string corner_abstract;  // seal_ring_corner_abstract.mag
 };
 
+/// `variant` is the technology both abstract views name (abstract_tech).
 [[nodiscard]] StretchedCells stretch(const Templates& templates, const Sky130Dims& dims, std::string_view variant);
+
+/// The technology the abstract views name. sky130_gen_sealring.py writes
+/// `tech sky130A` for every variant, and so does its corner template:
+/// magic-compat ON copies that, OFF names the project's variant.
+[[nodiscard]] std::string_view abstract_tech(std::string_view variant, bool magic_compat);
 
 /// The top cell the reference writes for GDS generation (six instances).
 [[nodiscard]] std::string gds_top_text(const Sky130Dims& dims);

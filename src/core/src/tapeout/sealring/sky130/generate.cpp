@@ -175,7 +175,7 @@ diag::Outcome<GeneratedRing> generate_sky130(const RingRequest& request, const P
     return templates.error();
   }
   const Sky130Dims dims = sky130_dims(request.width.to_double(), request.height.to_double(), request.outer);
-  const StretchedCells cells = stretch(templates.value(), dims, pdk.variant);
+  const StretchedCells cells = stretch(templates.value(), dims, abstract_tech(pdk.variant, host.magic_compat));
   auto gds = generate_gds(cells, templates.value(), host, cancel);
   if (!gds) {
     return gds.error();
