@@ -398,7 +398,7 @@ Round 10 (integration, 2026-11-29, PR #150): Q-SCHEM-73..78 approved; 79 records
 
 **Pulled forward (2026-12-02):** shuttle export packages are planned in OpenSpec change `m13-tapeout-shuttle` (Q-TAPEOUT-15 resolved, Q-TAPEOUT-18..31 approved), in parallel with `m13-tapeout-fill`, `m13-tapeout-sealring` and `m13-tapeout-signoff`.
 
-**Status (fill and density, pulled forward):** plan `openspec/changes/m13-tapeout-fill` drafted 2026-12-02; Q-TAPEOUT-4..10, -16 and -44..52 approved 2026-12-02 under the user's standing rule; round 1 may start.
+**Status (fill and density, pulled forward):** plan `openspec/changes/m13-tapeout-fill` drafted 2026-12-02; Q-TAPEOUT-4..10, -16 and -44..52 approved 2026-12-02 under the user's standing rule. Round 1 (2026-12-02): shared `tapeout` area skeleton, `fillgen`/`density` registered (not implemented yet), recipe and rule-set data with the bundled sky130/gf180mcu/IHP files, window coverage and the sky130 stepped density check in the core, 15 TAPEOUT-FILL golden cases captured (gate G1), the Fill & Density board; Q-TAPEOUT-70 approved, Q-TAPEOUT-71..79 proposed.
 
 ## M14 — iPadOS app → iPad 1.0
 
