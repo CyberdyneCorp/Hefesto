@@ -12,11 +12,12 @@
 #include "lvs/hier/fragments.hpp"
 
 #include <algorithm>
-#include <set>
+#include <optional>
 #include <string>
 
 #include "hefesto/lvs/net/expression.hpp"
 #include "hefesto/lvs/net/permute.hpp"
+#include "hefesto/lvs/net/si_value.hpp"
 #include "hefesto/lvs/prop/properties.hpp"
 
 namespace hefesto::lvs::hier_detail {
@@ -126,32 +127,24 @@ InstanceFragment instance_fragment(const NetlistDb& db, const Cell& cell, const 
 
 namespace {
 
-std::set<std::string> name_set(const std::vector<std::string>& names) {
-  return {names.begin(), names.end()};
-}
-
-std::vector<NetFragment> unmatched_nets(const NetlistDb& db, const Cell& cell, const std::set<std::string>& bad,
-                                        const std::set<NetId>& matched) {
-  std::vector<NetFragment> result;
-  const auto counts = fanouts(cell);
-  for (NetId net = 1; net <= cell.nets.size(); ++net) {
-    if (counts[net] == 0 || matched.count(net) != 0 || bad.count(cell.net(net).name) == 0) {
-      continue;
+/// One mismatch class per partition class (R3-9, M9 R6): each side's
+/// fragments in vertex order; a class with no fragment on either side is
+/// dropped.
+template <typename Fragment, typename MakeFragment>
+std::vector<MismatchClass<Fragment>> classes_of(const std::vector<PartitionClass>& partition,
+                                                const MakeFragment& make) {
+  std::vector<MismatchClass<Fragment>> result;
+  for (const auto& cls : partition) {
+    MismatchClass<Fragment> out;
+    for (const auto id : cls.first) {
+      out.first.push_back(make(0, id));
     }
-    result.push_back(net_fragment(db, cell, net));
-  }
-  return result;
-}
-
-std::vector<InstanceFragment> unmatched_devices(const NetlistDb& db, const Cell& cell,
-                                                const std::set<std::string>& bad,
-                                                const std::set<std::uint32_t>& matched) {
-  std::vector<InstanceFragment> result;
-  for (std::uint32_t i = 0; i < cell.instances.size(); ++i) {
-    if (matched.count(i) != 0 || bad.count(cell.instances[i].name) == 0) {
-      continue;
+    for (const auto id : cls.second) {
+      out.second.push_back(make(1, id));
     }
-    result.push_back(instance_fragment(db, cell, cell.instances[i]));
+    if (!out.first.empty() || !out.second.empty()) {
+      result.push_back(std::move(out));
+    }
   }
   return result;
 }
@@ -159,39 +152,18 @@ std::vector<InstanceFragment> unmatched_devices(const NetlistDb& db, const Cell&
 }  // namespace
 
 std::vector<MismatchClass<NetFragment>> net_classes(const PairCells& cells, const VerifyOutput& bad,
-                                                    const Matching& matching) {
-  const auto names = name_set(bad.bad_nets);
-  std::set<NetId> matched1;
-  std::set<NetId> matched2;
-  for (const auto& [a, b] : matching.nets) {
-    matched1.insert(a);
-    matched2.insert(b);
-  }
-  MismatchClass<NetFragment> cls;
-  cls.first = unmatched_nets(*cells.db1, cells.first(), names, matched1);
-  cls.second = unmatched_nets(*cells.db2, cells.second(), names, matched2);
-  if (cls.first.empty() && cls.second.empty()) {
-    return {};
-  }
-  return {std::move(cls)};
+                                                    const Matching& /*matching*/) {
+  return classes_of<NetFragment>(bad.bad_net_classes, [&cells](int side, std::uint32_t net) {
+    return side == 0 ? net_fragment(*cells.db1, cells.first(), net) : net_fragment(*cells.db2, cells.second(), net);
+  });
 }
 
 std::vector<MismatchClass<InstanceFragment>> device_classes(const PairCells& cells, const VerifyOutput& bad,
-                                                            const Matching& matching) {
-  const auto names = name_set(bad.bad_elements);
-  std::set<std::uint32_t> matched1;
-  std::set<std::uint32_t> matched2;
-  for (const auto& [a, b] : matching.devices) {
-    matched1.insert(a);
-    matched2.insert(b);
-  }
-  MismatchClass<InstanceFragment> cls;
-  cls.first = unmatched_devices(*cells.db1, cells.first(), names, matched1);
-  cls.second = unmatched_devices(*cells.db2, cells.second(), names, matched2);
-  if (cls.first.empty() && cls.second.empty()) {
-    return {};
-  }
-  return {std::move(cls)};
+                                                            const Matching& /*matching*/) {
+  return classes_of<InstanceFragment>(bad.bad_element_classes, [&cells](int side, std::uint32_t index) {
+    const Cell& cell = side == 0 ? cells.first() : cells.second();
+    return instance_fragment(side == 0 ? *cells.db1 : *cells.db2, cell, cell.instances.at(index));
+  });
 }
 
 namespace {
@@ -205,26 +177,78 @@ const Instance* find_instance(const Cell& cell, const std::string& name) {
   return nullptr;
 }
 
+bool numeric_type(PropertyType type) noexcept {
+  return type == PropertyType::value || type == PropertyType::expression || type == PropertyType::real ||
+         type == PropertyType::integer;
+}
+
+/// A number as the structured outputs write it: `%g` with no leading zeros
+/// in the exponent (`1e-6`, where comp.out writes `1e-06`; lvs-reports
+/// "JSON file", NG-REP-03).
+std::string structured_number(double value) {
+  std::string text = format_g(value);
+  const auto e = text.find('e');
+  if (e == std::string::npos) {
+    return text;
+  }
+  std::size_t digits = e + 1;
+  if (digits < text.size() && (text[digits] == '+' || text[digits] == '-')) {
+    ++digits;
+  }
+  std::size_t end = digits;
+  while (end + 1 < text.size() && text[end] == '0') {
+    ++end;
+  }
+  text.erase(digits, end - digits);
+  return text;
+}
+
+/// The multiplier of a (possibly merged) device: the sum of its records'
+/// `M`, each record without one counting its default (NG-REP-02: two merged
+/// devices give `2`); nullopt when a record's `M` is not a number.
+std::optional<double> merged_multiplier(const Cell& klass, const Instance& instance, const std::string& key,
+                                        const PropertyDef& def) {
+  const double fallback = parse_si_value(def.default_value).value_or(1.0);
+  double total = 0.0;
+  for (const auto& record : instance.properties) {
+    const Property* m = find_property(record, key);
+    if (m == nullptr) {
+      total += fallback;
+      continue;
+    }
+    const auto resolved = resolve_value(m->value, ParameterScope{&record, &klass, nullptr});
+    if (resolved.type != PropertyType::value) {
+      return std::nullopt;
+    }
+    total += resolved.number;
+  }
+  return total;
+}
+
 /// The value of `key` on `instance` for the structured outputs: as written,
-/// or for a value or expression property its number, else
-/// `(unresolved expression)` (Q-LVS-19).
+/// or for a numeric property its number, else `(unresolved expression)`
+/// (Q-LVS-19); `M` is the device's merged count, its default when unset
+/// (NG-REP-02).
 PropertyValue value_of(const NetlistDb& db, const Instance* instance, const std::string& key) {
-  const Property* property =
-      instance == nullptr || instance->properties.empty() ? nullptr : find_property(instance->properties.front(), key);
-  if (property == nullptr) {
+  if (instance == nullptr || instance->properties.empty()) {
     return PropertyValue{"(no matching parameter)", "(no value)"};
   }
   const Cell& klass = db.cells[instance->cell];
   const PropertyDef* def = klass.find_property_def(key);
-  const bool numeric = def != nullptr && (def->type == PropertyType::value || def->type == PropertyType::expression);
-  if (!numeric) {
+  if (def != nullptr && key == "M") {
+    if (const auto total = merged_multiplier(klass, *instance, key, *def)) {
+      return PropertyValue{key, structured_number(*total)};
+    }
+  }
+  const Property* property = find_property(instance->properties.front(), key);
+  if (property == nullptr) {
+    return PropertyValue{"(no matching parameter)", "(no value)"};
+  }
+  if (def == nullptr || !numeric_type(def->type)) {
     return PropertyValue{key, property->value};
   }
-  ParameterScope scope;
-  scope.instance = &instance->properties.front();
-  scope.parent = &klass;
-  const auto resolved = resolve_value(property->value, scope);
-  return PropertyValue{key, resolved.type == PropertyType::value ? format_g(resolved.number)
+  const auto resolved = resolve_value(property->value, ParameterScope{&instance->properties.front(), &klass, nullptr});
+  return PropertyValue{key, resolved.type == PropertyType::value ? structured_number(resolved.number)
                                                                  : std::string{"(unresolved expression)"}};
 }
 

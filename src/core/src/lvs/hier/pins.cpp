@@ -74,8 +74,21 @@ std::size_t real_port_count(const Cell& cell) {
       std::count_if(cell.ports.begin(), cell.ports.end(), [](const Port& p) { return !p.proxy && !p.name.empty(); }));
 }
 
+/// A new net `dummy_<n>` of `parent`, n being its net count before it
+/// (NG-PIN-08, NG-PIN-09), or the next free n when the parent already has a
+/// net of that name (R6-23, fix pass: names stay unique in both modes).
+NetId add_dummy_net(Cell& parent) {
+  std::size_t n = parent.nets.size();
+  while (parent.find_net("dummy_" + std::to_string(n)) != kNoNet) {
+    ++n;
+  }
+  return parent.add_net("dummy_" + std::to_string(n));
+}
+
 /// Appends a port `proxy<name>` on `net` (a new net when kNoNet) to `cell`
-/// and an unconnected pin to every instance of it.
+/// and a pin to every instance of it. Each instance's new pin is on a new
+/// net `dummy_<n>` of its parent (`(no pin, node is dummy_3)` in the
+/// parent's pin table), so the parent's net count stays comparable.
 void add_proxy(NetlistDb& db, CellId id, const std::string& name, NetId net) {
   Cell& cell = db.cells[id];
   const std::string proxy = "proxy" + name;
@@ -83,10 +96,12 @@ void add_proxy(NetlistDb& db, CellId id, const std::string& name, NetId net) {
     net = cell.add_net(proxy);
   }
   cell.ports.push_back(Port{proxy, net, false});
-  for (auto& parent : db.cells) {
-    for (auto& instance : parent.instances) {
-      if (instance.cell == id) {
-        instance.connections.push_back(kNoNet);
+  for (CellId p = 0; p < db.cells.size(); ++p) {
+    Cell& parent = db.cells[p];
+    for (std::size_t k = 0; k < parent.instances.size(); ++k) {
+      if (parent.instances[k].cell == id && p != id) {
+        const NetId dummy = add_dummy_net(parent);
+        parent.instances[k].connections.push_back(dummy);
       }
     }
   }
@@ -110,6 +125,7 @@ class PinMatcher {
                          placeholder_pin_equivalence(b, in_.netgen_compat);
     pins1_ = device_pins(a);
     pins2_ = device_pins(b);
+    partner1_ = partners_of_second(b);
     partner_.assign(a.ports.size(), kUnpaired);
     used2_.assign(b.ports.size(), false);
     rows_.assign(a.ports.size(), std::nullopt);
@@ -124,9 +140,15 @@ class PinMatcher {
     if (in_.matching != nullptr || in_.blackbox || !(a.flags.placeholder || b.flags.placeholder)) {
       return;
     }
-    const Cell& shown = a.flags.placeholder ? a : b;
-    out_.output.push_back(OutputText{
-        "Warning: Equate pins:  cell " + shown.name + " is a placeholder, treated as a black box.\n", false});
+    // lvs-hierarchy "Placeholders", both modes (R6-19, fix pass): one line
+    // for each cell that is a placeholder, circuit 1's first (NG-PDK-01,
+    // NG-HIER-11, NG-PIN-07 black-box both cells, so two lines).
+    for (const Cell* cell : {&a, &b}) {
+      if (cell->flags.placeholder) {
+        out_.output.push_back(OutputText{
+            "Warning: Equate pins:  cell " + cell->name + " is a placeholder, treated as a black box.\n", false});
+      }
+    }
     a.flags.placeholder = true;
     b.flags.placeholder = true;
   }
@@ -227,6 +249,8 @@ class PinMatcher {
   /// messages.
   void finish(const ColumnWidths& widths);
   void unpaired_second(std::vector<std::size_t>& appended, std::vector<PinRow>& tail);
+  [[nodiscard]] NetId partner_of_second(NetId net) const;
+  [[nodiscard]] std::vector<NetId> partners_of_second(const Cell& b) const;
   void unpaired_first(std::vector<bool>& drop1);
   void reorder(const std::vector<std::size_t>& appended, const std::vector<bool>& drop1);
   [[nodiscard]] std::vector<std::size_t> new_order(const std::vector<std::size_t>& appended,
@@ -242,11 +266,35 @@ class PinMatcher {
   bool array_equivalence_ = false;
   std::vector<std::size_t> pins1_;
   std::vector<std::size_t> pins2_;
+  std::vector<NetId> partner1_;  // circuit-2 net -> its circuit-1 partner (index NetId)
   std::vector<int> partner_;
   std::map<std::size_t, NetId> net2_;
+  std::map<std::size_t, NetId> net1_;  // circuit-2 port -> partner circuit-1 net
   std::vector<bool> used2_;
   std::vector<std::optional<PinRow>> rows_;
 };
+
+/// The circuit-1 partner of each circuit-2 net (index NetId; kNoNet when
+/// none), built once so that the unpaired-port pass stays linear (fix pass:
+/// a scan of the matched nets per port was quadratic). The first pair of a
+/// net wins, as the scan did.
+std::vector<NetId> PinMatcher::partners_of_second(const Cell& b) const {
+  std::vector<NetId> partner(b.nets.size() + 1, kNoNet);
+  if (in_.matching == nullptr || in_.forced) {
+    return partner;
+  }
+  for (const auto& [n1, n2] : in_.matching->nets) {
+    if (n2 != kNoNet && n2 < partner.size() && partner[n2] == kNoNet) {
+      partner[n2] = n1;
+    }
+  }
+  return partner;
+}
+
+/// The circuit-1 partner of circuit-2 net `net`, or kNoNet.
+NetId PinMatcher::partner_of_second(NetId net) const {
+  return net < partner1_.size() ? partner1_[net] : kNoNet;
+}
 
 void PinMatcher::unpaired_second(std::vector<std::size_t>& appended, std::vector<PinRow>& tail) {
   const Cell& b = db2_.cells[c2_];
@@ -255,16 +303,22 @@ void PinMatcher::unpaired_second(std::vector<std::size_t>& appended, std::vector
       continue;
     }
     if (!disconnected(pins2_, b.ports[j].net)) {
+      // A port whose net has a circuit-1 partner names that net
+      // (NG-PIN-09; proposed row R6-23); the circuit-1 proxy goes on it.
+      const NetId partner = partner_of_second(b.ports[j].net);
+      net1_[j] = partner;
       appended.push_back(j);
-      tail.push_back(PinRow{"(no matching pin)", b.ports[j].name});
+      tail.push_back(PinRow{partner == kNoNet ? "(no matching pin)"
+                                              : "(no pin, node is " + db1_.cells[c1_].net(partner).name + ")",
+                            b.ports[j].name});
       out_.result = 0;
       continue;
     }
-    // A port emptied by flattening is removed (reorder() leaves it out).
-    if (in_.top) {
-      tail.push_back(PinRow{"(no matching pin)", b.ports[j].name});
-      out_.result = 0;
-    }
+    // A disconnected port is listed and removed (reorder() leaves it out);
+    // it alters the pin list only on the top pair (NG-PIN-03; proposed row
+    // R6-23).
+    tail.push_back(PinRow{"(no matching pin)", b.ports[j].name});
+    out_.result = in_.top ? 0 : out_.result;
   }
 }
 
@@ -306,7 +360,7 @@ std::vector<std::size_t> PinMatcher::new_order(const std::vector<std::size_t>& a
     order.push_back(db2_.cells[c2_].ports.size() - 1);
   }
   for (const auto j : appended) {
-    add_proxy(db1_, c1_, db2_.cells[c2_].ports[j].name, kNoNet);
+    add_proxy(db1_, c1_, db2_.cells[c2_].ports[j].name, net1_.count(j) != 0 ? net1_.at(j) : kNoNet);
     order.push_back(j);
   }
   return order;

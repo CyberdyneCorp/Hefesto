@@ -1,0 +1,75 @@
+
+Subcircuit summary:
+Circuit 1: sub                             |Circuit 2: sub                             
+-------------------------------------------|-------------------------------------------
+r (2)                                      |r (3) **Mismatch**                         
+Number of devices: 2 **Mismatch**          |Number of devices: 3 **Mismatch**          
+Number of nets: 3                          |Number of nets: 3                          
+---------------------------------------------------------------------------------------
+NET mismatches: Class fragments follow (with fanout counts):
+Circuit 1: sub                             |Circuit 2: sub                             
+
+---------------------------------------------------------------------------------------
+Net: A                                     |Net: A                                     
+  r/(end_a|end_b) = 1                      |  r/(end_a|end_b) = 2                      
+                                           |                                           
+Net: Y                                     |Net: Y                                     
+  r/(end_a|end_b) = 2                      |  r/(end_a|end_b) = 2                      
+                                           |                                           
+Net: B                                     |Net: B                                     
+  r/(end_a|end_b) = 1                      |  r/(end_a|end_b) = 2                      
+---------------------------------------------------------------------------------------
+DEVICE mismatches: Class fragments follow (with node fanout counts):
+Circuit 1: sub                             |Circuit 2: sub                             
+
+---------------------------------------------------------------------------------------
+Instance: r:1                              |Instance: r:1                              
+  (end_a,end_b) = (2,1)                    |  (end_a,end_b) = (2,2)                    
+                                           |                                           
+Instance: r:2                              |Instance: r:2                              
+  (end_a,end_b) = (2,1)                    |  (end_a,end_b) = (2,2)                    
+                                           |                                           
+(no matching instance)                     |Instance: r:3                              
+                                           |  (end_a,end_b) = (2,2)                    
+                                           |                                           
+---------------------------------------------------------------------------------------
+Netlists do not match.
+Port matching may fail to disambiguate symmetries.
+  Continuing with black-boxed subcircuits sub sub
+Warning: Equate pins:  cell sub is a placeholder, treated as a black box.
+Warning: Equate pins:  cell sub is a placeholder, treated as a black box.
+
+Subcircuit pins:
+Circuit 1: sub                             |Circuit 2: sub                             
+-------------------------------------------|-------------------------------------------
+A                                          |A                                          
+B                                          |B                                          
+Y                                          |Y                                          
+---------------------------------------------------------------------------------------
+Cell pin lists are equivalent.
+Device classes sub and sub are equivalent.
+
+Subcircuit summary:
+Circuit 1: top                             |Circuit 2: top                             
+-------------------------------------------|-------------------------------------------
+sub (1)                                    |sub (1)                                    
+Number of devices: 1                       |Number of devices: 1                       
+Number of nets: 3                          |Number of nets: 3                          
+---------------------------------------------------------------------------------------
+Netlists match uniquely.
+
+Subcircuit pins:
+Circuit 1: top                             |Circuit 2: top                             
+-------------------------------------------|-------------------------------------------
+y                                          |y                                          
+b                                          |b                                          
+a                                          |a                                          
+---------------------------------------------------------------------------------------
+Cell pin lists are equivalent.
+Device classes top and top are equivalent.
+
+Final result: Subcell(s) failed matching.
+
+The following subcells failed to match:
+ sub\"(0)\"
+ sub\"(1)\"

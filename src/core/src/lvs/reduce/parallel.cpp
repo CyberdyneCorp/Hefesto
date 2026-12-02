@@ -212,6 +212,7 @@ class ParallelPass {
       reduce_detail::append_parallel(survivor, cell_.instances[index], marks);
       dead[index] = true;
     }
+    reduce_detail::finish_parallel(survivor, marks);
   }
 
   NetlistDb& db_;

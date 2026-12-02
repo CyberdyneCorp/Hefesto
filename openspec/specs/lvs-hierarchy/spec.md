@@ -80,6 +80,8 @@ For a pair (c1, c2), the engine SHALL count the instances of each class in c1 an
 
 Each flattening SHALL print `Flattening instances of <c> in cell <p> (<f>) makes a better match`. Placeholder (black-box) cells SHALL never be flattened.
 
+A condition over the children of a class holds when the class has no children: a class pair of empty subcircuits (a `.SUBCKT` definition with no devices and no instances, which is not a placeholder) whose instance counts differ SHALL be flattened in both circuits under heuristic 1, circuit 1 first (NG-PROP-10, NG-SET-08).
+
 The exact acceptance test is a heuristic. Hefesto SHALL make the same flatten decisions for every golden case (see Q-LVS-11).
 Compatibility: behavioral
 (netgen ref: base/flatten.c:1560-1960, base/flatten.c:2230-2404)
@@ -89,12 +91,17 @@ Compatibility: behavioral
 - **WHEN** `top` is pre-matched
 - **THEN** `pair` SHALL be flattened in the layout and the `inv` counts SHALL then agree (4 = 4)
 
+#### Scenario: Empty subcircuits with different counts
+- **GIVEN** circuit 1 `top` with two instances of the empty subcircuit `r1` (ports `p n`, no devices) and circuit 2 `top` with one, and the pair `(r1, r1)` already compared
+- **WHEN** `top` is prepared
+- **THEN** the log SHALL contain `Flattening instances of r1 in cell top (0) makes a better match`, `Flattening instances of r1 in cell top (1) makes a better match` and `Making another compare attempt.`, the console SHALL show `Flattened mismatched instances and attempting compare again.`, and the new attempt SHALL log an empty line, `Cell top (0) disconnected node: a`, `Cell top (0) disconnected node: b`, `Cell top (1) disconnected node: a`, `Cell top (1) disconnected node: b` and the pin table with the rows `a` | `a` and `b` | `b` followed by `Cell pin lists are equivalent.` (NG-PROP-10)
+
 ### Requirement: Flattening semantics
 Flattening an instance i of subcircuit s into parent p SHALL:
 1. Replace i with copies of s's contents.
 2. Name each copied instance `<i>/<name>` and each internal net `<i>/<net>`. `<i>` is the instance name; a leading `/` added by the SPICE reader is part of it.
 3. Connect s's port nets to the parent nets on i's pins.
-4. Evaluate s's property defaults and expressions with i's parameters.
+4. Evaluate s's property defaults and expressions: with `netgen-compat` OFF with i's parameters, then s's defaults; with `netgen-compat` ON with s's own defaults only, ignoring i's parameters (NG-HIER-13; proposed row R6-22). This holds for the `lvs` flow and for the setup `flatten` command alike.
 5. Copy s's global nets into p.
 
 Flattening SHALL never apply to:
@@ -112,6 +119,11 @@ Compatibility: exact
 - **WHEN** it is flattened into `top`
 - **THEN** `top` SHALL contain a net named `/x1/n1`
 
+#### Scenario: Copied expressions per mode
+- **GIVEN** subcircuit `res` with default `w=1` holding `R1 a b 'w*2'`, instanced in `top` as `X1 a b res w=5`
+- **WHEN** `X1` is flattened, by `lvs` or by the setup command `flatten {top 0}`
+- **THEN** the copied resistor's value SHALL be `2` with `netgen-compat` ON and `10` with `netgen-compat` OFF (proposed row R6-22)
+
 ### Requirement: Duplicate and shorted pins
 Before comparison, and before any pin matching, the engine SHALL examine every pair of ports of a cell that share a net:
 - **Equal names (duplicate pin).** All but the first SHALL be removed from the cell and from every instance, and the corresponding parent nets merged. The engine SHALL print `Duplicate pin <p> in cell <c> (<f>)` (console).
@@ -125,6 +137,11 @@ Compatibility: exact
 - **GIVEN** cell `buf2` has ports `Y1` and `Y2` on the same net
 - **WHEN** it is prepared
 - **THEN** `Y1` and `Y2` SHALL be permutable, and neither SHALL be removed
+
+#### Scenario: Ports shorted by a zero-valued removal
+- **GIVEN** circuit 1 cell `buf` with ports `A Y1 Y2`, whose zero-valued `R2` between `Y1` and `Y2` is removed during pre-matching
+- **WHEN** the next compare attempt prepares `buf`
+- **THEN** the console SHALL show `Pins Y2 and Y1 are shorted in cell buf (0)`, both ports SHALL stay, and the parent's net report SHALL show them as one permutable group, `  buf/(Y1|Y2) = 2` (NG-HIER-07)
 
 ### Requirement: lvs per-pair flow
 For each pair popped from the queue, the `lvs` command SHALL run `run converge` and then act on the result as stated below, with its log output in the order of the items below. The top pair is the last pair; when it is popped, the queue is empty.
@@ -161,6 +178,11 @@ Compatibility: exact
 - **WHEN** `lvs` runs
 - **THEN** the log SHALL contain `  Continuing with black-boxed subcircuits nand2 nand2`, and the final result SHALL report `Subcell(s) failed matching.`
 
+#### Scenario: Mismatched top pair
+- **GIVEN** circuit 1 `top` connects both inputs `A` and `B` of its instance of `sub` to net `a`, and circuit 2 `top` connects them to its ports `a` and `b`, with `sub` matching
+- **WHEN** `lvs` processes the top pair
+- **THEN** the log SHALL contain, in order, the summary with `Number of nets: 2 **Mismatch**` | `Number of nets: 3 **Mismatch**`, the net report, `Netlists do not match.`, `Port matching may fail to disambiguate symmetries.`, the pin table with the rows `a` | `a`, `y` | `y` and `(no pin, node is a)` | `b`, `Cell pin lists for top and top altered to match.`, `Device classes top and top are equivalent.`, an empty line and `Final result: Top level cell failed pin matching.` (NG-PIN-05)
+
 ### Requirement: Pin matching
 `equate [-list] [-force] pins [<cellA> <cellB>]` SHALL match the ports of two compared cells. It then reorders circuit 2's ports, and the pins of every circuit-2 instance, to circuit 1's port order.
 
@@ -181,10 +203,11 @@ Compatibility: exact
    - both nets connect only to ports (shorted ports), with the correspondence kept consistent
    - they are members of permutable pairs whose partners sit on the same nets
 3. **Unpaired circuit-2 ports.**
-   - A port with real connections SHALL be appended to the order. A proxy port `proxy<name>` SHALL be added to circuit 1 and to every instance of it. The result becomes 0.
+   - A port with real connections SHALL be appended to the order. A proxy port `proxy<name>` SHALL be added to circuit 1 and to every instance of it, `<name>` being the circuit-2 port's name. The result becomes 0.
+   - A port that reaches no device pin and was not emptied by flattening SHALL show the row `(no matching pin)` | `<name>`; on a pair that is not the top pair the result stays 1 (NG-PIN-03).
    - A port whose net became empty after flattening SHALL be marked for removal. On the top pair this also makes the result 0.
 4. **Unpaired circuit-1 ports.**
-   - A still-connected port SHALL get a proxy port `proxy<name>` in circuit 2.
+   - A still-connected port SHALL get a proxy port in circuit 2, named `proxy` followed by the circuit-1 port's name. Where netgen has no port name to use there, it appends a random number instead; Hefesto SHALL draw that number from the seeded generator of Q-LVS-4 and write it in decimal, in both `netgen-compat` modes.
    - A disconnected port SHALL be removed, its row shown as `<name>` versus `(no matching pin)`.
 
 **Port connection errors.** When every port matched (result 1), (see Q-LVS-23 and Q-LVS-24) any net class whose port counts differ SHALL print `Port connection errors found:` and then, for each net in that class, `    <net> (<f>)` or `    <net> (<f>) (no port)`.
@@ -200,7 +223,9 @@ netgen also defines the results −1 and −2 (`Cell pin lists for <a> and <b> d
 
 **Forced mode.** `-force` SHALL match pins by name alone, ignoring the partition. `lvs` uses it for black boxes and for cells it continues past.
 
-**Placeholders.** When no partition exists and black-boxing is off, if either cell is a placeholder, both SHALL be marked placeholders and `Warning: Equate pins:  cell <c> is a placeholder, treated as a black box.` SHALL be printed.
+**Placeholders.** When no partition exists and black-boxing is off, if either cell is a placeholder, both SHALL be marked placeholders and `Warning: Equate pins:  cell <c> is a placeholder, treated as a black box.` SHALL be printed to the log once for each of the two cells that is a placeholder (its flag set before this marking), circuit 1's cell first, each line naming its own cell, also when the two cells have the same name (NG-PDK-01 prints the line twice for each pair of black boxes), in both `netgen-compat` modes (proposed row R6-19). A pair that `lvs` black-boxes (it continues past it) is marked placeholders first, so it writes two lines.
+
+**Proxy nets.** The new parent net of a proxy pin (`lvs-reports` "Pin table") SHALL be named `dummy_<n>`, n being the parent's net count before it; when the parent already has a net of that name, n SHALL be the next number that names no net, in both `netgen-compat` modes (proposed row R6-23).
 Compatibility: exact
 (netgen ref: tcltk/tclnetgen.c:3115-3205, base/netcmp.c:7344-7480, base/netcmp.c:7483-7620, base/netcmp.c:7636-8525)
 
@@ -214,6 +239,26 @@ Compatibility: exact
 - **WHEN** pins are matched on the top pair
 - **THEN** the table SHALL show `(no matching pin)` against `EN`, the result SHALL be 0, and the final result SHALL be `Top level cell failed pin matching.`
 
+#### Scenario: Unconnected extra pin of a subcell
+- **GIVEN** circuit 1 `sub` with ports `A Y`, circuit 2 `sub` with ports `A Y B`, where `B` reaches no device pin, and the same resistor between `A` and `Y` in both
+- **WHEN** `lvs` compares `(sub, sub)`
+- **THEN** the log SHALL contain `Netlists match uniquely with port errors.`, the pin table rows `A` | `A`, `Y` | `Y` and `(no matching pin)` | `B`, and `Cell pin lists are equivalent.` (NG-PIN-03)
+
+#### Scenario: Placeholder warning for each cell
+- **GIVEN** both circuits call the undefined subcircuit `sky130_fd_pr__nfet_01v8`, so both hold a placeholder of that name
+- **WHEN** `lvs` reaches that pair
+- **THEN** the log SHALL contain `Circuit 1 cell sky130_fd_pr__nfet_01v8 and Circuit 2 cell sky130_fd_pr__nfet_01v8 are black boxes.` followed by the line `Warning: Equate pins:  cell sky130_fd_pr__nfet_01v8 is a placeholder, treated as a black box.` twice (NG-PDK-01)
+
+#### Scenario: Placeholder warning only for the placeholder cell
+- **GIVEN** pin matching without a partition, black-boxing off, circuit 1's cell `bb` with contents and circuit 2's cell `bb_ph` a placeholder
+- **WHEN** the pins are matched, in either `netgen-compat` mode
+- **THEN** the log SHALL contain `Warning: Equate pins:  cell bb_ph is a placeholder, treated as a black box.` once and no such line for `bb`, and both cells SHALL be marked placeholders (proposed row R6-19)
+
+#### Scenario: Proxy net name already taken
+- **GIVEN** circuit 1's `top` with four nets, one of them `dummy_4`, whose instance of `sub` gets a proxy pin
+- **WHEN** pin matching adds the proxy pin's parent net
+- **THEN** the new net SHALL be `dummy_5` and the pin table SHALL show `(no pin, node is dummy_5)` (proposed row R6-23)
+
 ### Requirement: Black boxes and flattening prohibitions
 A cell SHALL be treated as a black box when any of these holds:
 - its class is module
@@ -223,6 +268,8 @@ A cell SHALL be treated as a black box when any of these holds:
 Black boxes SHALL be compared only by their pins, matched by name with `-force`.
 
 `flatten prohibit` and the `lvs` option `-noflatten=<list|file>` SHALL keep a cell from ever being flattened. A file argument is read line by line, and lines whose first element is `#` are ignored. Names are matched as anchored regular expressions against each netlist's cell list. When a prohibited pair fails to match, it SHALL be recorded as a failed subcell instead of being flattened.
+
+**`-noflatten` syntax.** The value after `-noflatten=` SHALL name a file when a file of that name exists, and SHALL otherwise be a list, read after removing enclosing double quotes or braces. A file SHALL be read line by line, each line split as a Tcl list; a line whose first word is exactly `#` SHALL be skipped, and a `#` anywhere else is part of a name (`#note` is a name). The names of a file SHALL be added to the list built so far; a list value SHALL replace it, so the order of repeated options matters. Each name SHALL be matched as the regular expression `^<name>$`, case-sensitive and with its special characters taken as regular-expression syntax, against each netlist's cell list separately, and in each netlist only the first matching cell is prohibited (which cell is first is R6-8). When a mismatched pair is checked against the list (Requirement "lvs per-pair flow"), its cell names SHALL be compared with the entries as plain strings, so an entry that is a pattern can prohibit flattening up front and still not match at that check.
 Compatibility: exact
 (netgen ref: tcltk/netgen.tcl.in:376-418, tcltk/netgen.tcl.in:480-490, tcltk/tclnetgen.c:1060-1070)
 
@@ -231,10 +278,17 @@ Compatibility: exact
 - **WHEN** `lvs` runs
 - **THEN** `adc` SHALL be compared only by pin names, and its contents SHALL never be compared
 
+#### Scenario: Comment lines of a no-flatten file
+- **GIVEN** a file `keep.txt` with the lines `# cells to keep`, `nand2 nor2` and `#note`
+- **WHEN** `lvs … -noflatten=keep.txt` reads it
+- **THEN** the list SHALL be `nand2`, `nor2` and `#note`, and the first line SHALL add nothing
+
 ### Requirement: Final result
 After the queue is exhausted, the `lvs` command SHALL log `\nFinal result: ` and then:
 - If a top-level pin mismatch or a failed subcell occurred: `Subcell(s) failed matching.` (if any subcell failed), then `Top level cell failed pin matching.` (if the top pair's pin result was 0).
 - Otherwise the output of `verify only` on the top pair (capability `lvs-comparison-algorithm`).
+
+When the top pair holds no devices in either circuit, `verify only` finds no partition, and the line SHALL be `Verify:  cell <c> has no elements and/or nodes.  Not checked.` with no `.` line after it, where `<c>` is the file name of circuit 2's netlist as given to `lvs` (NG-PROP-10: `input/b.spice`; NG-SET-08: `input/schem.spice`).
 
 Then:
 - If any pairs had property errors: `\nThe following cells had property errors:\n ` followed by their circuit-1 names joined by `\n `, then `\n`.
@@ -248,6 +302,11 @@ Compatibility: exact
 - **GIVEN** every pair matches uniquely and has no property errors
 - **WHEN** `lvs` finishes
 - **THEN** the log SHALL end with `Final result: Circuits match uniquely.`, a line `.`, and nothing else
+
+#### Scenario: Top pair without devices
+- **GIVEN** `lvs {input/a.spice top} {input/b.spice top} …` where pre-matching flattens every instance of `top` away in both circuits
+- **WHEN** `lvs` finishes
+- **THEN** the log SHALL end with `Final result: Verify:  cell input/b.spice has no elements and/or nodes.  Not checked.` (NG-PROP-10)
 
 ### Requirement: Hierarchy depth limit
 Building the compare queue and flattening SHALL traverse the hierarchy without recursion, using an explicit stack. A hierarchy deeper than 256 levels SHALL stop the run with a diagnostic that names the deepest cell, and the run SHALL be classified as an input error. This SHALL hold in both `netgen-compat` modes. The limit SHALL be a setting that can be lowered, and SHALL NOT be raised above 512.

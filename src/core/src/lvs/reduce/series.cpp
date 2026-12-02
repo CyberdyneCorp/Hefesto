@@ -43,6 +43,10 @@ class SeriesPass {
     }
     dead_.assign(cell_.instances.size(), false);
     removed_.assign(cell_.nets.size(), false);
+    balance_.resize(cell_.instances.size());
+    for (std::size_t i = 0; i < cell_.instances.size(); ++i) {
+      balance_[i] = reduce_detail::tag_balance(cell_.instances[i]);
+    }
     std::uint64_t merged = 0;
     for (NetId net = 1; net <= cell_.nets.size(); ++net) {
       if (poll_()) {
@@ -123,7 +127,7 @@ class SeriesPass {
     }
     fanout_[net] = 0;
     removed_[net - 1] = true;
-    reduce_detail::append_series(first, second);
+    balance_[a.instance] = reduce_detail::append_series(first, second, balance_[a.instance], balance_[b.instance]);
     dead_[b.instance] = true;
     return true;
   }
@@ -152,6 +156,7 @@ class SeriesPass {
   std::vector<std::vector<PinRef>> pins_;
   std::vector<bool> dead_;
   std::vector<bool> removed_;
+  std::vector<std::int64_t> balance_;  // per instance: `(` minus `)` of its `_tag` values
 };
 
 }  // namespace

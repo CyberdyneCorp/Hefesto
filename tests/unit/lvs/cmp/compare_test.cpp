@@ -265,10 +265,15 @@ TEST_CASE("Symmetry broken by property value", "[cap:lvs-comparison-algorithm][r
 }
 
 TEST_CASE("Arbitrary pairing resolves the rest", "[cap:lvs-comparison-algorithm][req:Symmetry resolution]") {
+  // The pair is resolved in both modes; the verdict line follows the mode
+  // (M9 R6, NG-ALG-04: netgen-compat ON prints the verdict of stages a-c).
   Pair pair{kSymmetric1, kSymmetric2};
+  lvs::CompareOptions off;
+  off.netgen_compat = false;
+  CHECK(logged(pair.compare(off), "Netlists match uniquely."));
   const auto result = pair.compare();
   CHECK(result.status == lvs::PairStatus::match);
-  CHECK(logged(result, "Netlists match uniquely."));
+  CHECK(result.verify == 0);
   CHECK(result.matching.devices.size() == 6);
 }
 

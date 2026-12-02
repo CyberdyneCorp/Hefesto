@@ -69,6 +69,21 @@ Verilog, `.sim` and `.ext` readers (tasks.md 6.3) still fail with
   parameters and placeholders (`-013`, `-016`, `-017`), case-sensitive SPICE
   matching (`-018`) and unreadable includes (`-023`). `-015` (info) reports a
   call dropped by the setup file's `ignore` list.
+- **Verilog, `.sim` and `.ext`** (M9 R6, task 6.3). The structural Verilog
+  reader skips a statement outside its subset with `-027` (warning: a syntax
+  error, an unsupported construct or expression, an instance array, a port
+  the module does not have) and stops with `-028` on a Verilog limit (both
+  `netgen-compat` modes, standing rule of 2026-11-25): bus width 1048576
+  bits per range, replication or literal; 16777216 elaborated bits (nets
+  and connection bits) per read; 16777216 generate-loop iterations per
+  read; nesting 64 (expressions, blocks, generate constructs, macro
+  expansions); macro expansions count with included files against the
+  `-025` byte cap. A Verilog placeholder replaced by a later SPICE
+  definition is reported with `-026` (info). The `.sim` and `.ext` readers
+  skip a malformed record or an `.ext` `use` of a missing file with `-029`;
+  `.ext` `use` reads count against the include depth (`-019`) and the
+  `-025` caps. With `netgen-compat` ON a Verilog read after a SPICE read
+  prints netgen's case-insensitive warning under `-018` (info).
 
 ## LVSSETUP
 
@@ -155,6 +170,11 @@ lvs-hierarchy). Constants: `hefesto/lvs/hier/codes.hpp`.
   approved under the standing rule of 2026-11-25, both `netgen-compat`
   modes; the setup `flatten` command stops at the same limit. Flattening also
   polls the run's cancel flag once per round.
+- `-007` (input error, netgen-compat ON only; M9 R6): netgen looks a
+  matched `-noflatten` entry up as a cell name, so an entry that matches a
+  cell only as a pattern (`{nand.*}` against `nand2`, NG-HIER-10) ends
+  `lvs` with `No such cell or bad file number!`. With netgen-compat OFF the
+  pattern applies (lvs-hierarchy "Black boxes and flattening prohibitions").
 - netgen's messages of the flow (`Flattening unmatched subcell ...`,
   `Making another compare attempt.`, `Final result: ...`) are report text,
   not codes: they are in `LvsResult::output` and `comp.out`.
@@ -240,6 +260,7 @@ fails when the two disagree.
 | `LVS-HIER-004` | info | The LVS run was cancelled; the pairs compared so far are kept. |
 | `LVS-HIER-005` | warning | Flattening of unmatched or mismatched subcells of a pair stopped after as many rounds as the hierarchy-depth limit. |
 | `LVS-HIER-006` | error | Flattening during the run would leave more than 50,000,000 device instances in one cell (kMaxDevicesPerRun, crafted-input limit, both netgen-compat modes); the run ends as an input error. |
+| `LVS-HIER-007` | error | netgen-compat ON: a `-noflatten` entry that matches a cell only as a pattern, not by its literal name, ends the run with netgen's `No such cell or bad file number!` before any pair is compared (NG-HIER-10). |
 | `LVS-NET-001` | error | A read would make its netlist database hold more devices than the device limit (default 50 million, Q-LVS-36; counted per netlist database, decision LVS-READ-025); the read stops and the run is an input error. |
 | `LVS-READ-001` | error | The netlist file does not exist (`ReadNetlist: unable to find file '<f>'`). |
 | `LVS-READ-002` | error | The netlist format cannot be detected from the suffix or the first character (`ReadNetlist: don't know type of file '<f>'`). |
@@ -266,6 +287,10 @@ fails when the two disagree.
 | `LVS-READ-023` | warning | An `.INCLUDE` file cannot be read; the line is skipped. |
 | `LVS-READ-024` | error | A path cannot be read: no file service was given, or a `~user` prefix cannot be expanded on this platform (Q-LVS-14). |
 | `LVS-READ-025` | error | One read performs more than 65536 `.INCLUDE` reads, or its includes hold more than 64 times the logical-line limit in bytes (an include tree that multiplies, below the depth limit); the read stops. |
+| `LVS-READ-026` | info | A Verilog placeholder is replaced by a SPICE definition (`Verilog placeholder <c> replaced by SPICE definition`); its instances follow the SPICE port order by pin name. |
+| `LVS-READ-027` | warning | A Verilog statement is skipped: a syntax error, an unsupported construct, an undefined macro or a port the module does not have. |
+| `LVS-READ-028` | error | A Verilog limit is exceeded (bus width 1048576 bits, 16777216 elaborated bits or generate-loop iterations per read, 1048576 generate-loop tokens per read beyond 64 per elaborated bit or instance, nesting depth 64, macro expansion bytes); the read stops. |
+| `LVS-READ-029` | warning | A `.sim` or `.ext` record is malformed or names an unknown use; the record is skipped. |
 | `LVS-REDUCE-001` | warning | A permutable pair of a class names a pin the class does not have (`Class <c> does not have pin <p>.`); no permutation of that class is applied. |
 | `LVS-REPORT-001` | error | A `format` column width is not between 1 and 4096 (Q-LVS-16). |
 | `LVS-SETUP-001` | warning | A setup-file command failed (`Error <setupfile>:<line> (ignoring), <message>`); evaluation continues with the next command, and `Warning:  There were errors reading the setup file` follows at the end. |

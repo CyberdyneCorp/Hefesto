@@ -159,6 +159,14 @@ OI-3 is applied and closed (user approval of 2026-11-27). OI-2 and OI-4 stay ope
 
 Source consulted: this LVS spec-team session (branch `m9-round4-decide`) fetched the pinned raw URLs of `base/netcmp.c`, `base/netgen.c`, `base/flatten.c`, `base/spice.c`, `base/objlist.h` and `tcltk/tclnetgen.c` at `93dcda14d36349d0b0ca63168d3cbbab20fe2ece`, asking only for observable behaviour. Nothing was cloned, downloaded or saved to disk. It never edits `src/core/**/lvs/**`, `src/core/include/hefesto/lvs/**`, `tests/unit/lvs/**`, `tools/golden/authoring/lvs_cases.py`, `tests/golden/LVS/**` or `src/shell/**`.
 
+## Round 6 (2026-11-30)
+
+- **OI-2: marker texts confirmed.** The exact group-marker texts the LVS implementation team asked for (R4-6 of `m9-decision-table.md`) were checked against the pinned source and agree with the round-4 text of `lvs-device-reduction` "Parallel combination" item 4; a scenario for the group left open was added. Nothing stays open under OI-2.
+- **OI-4: value still unconfirmed by a capture.** No committed capture prints `Parallelized instances disagree on pin connections`; the LVSFLOW workstream of round 6 is authoring a case, and its text is recorded in round 7. The spec text stands.
+- **New text of this round** (decision table "Round 6 spec changes") was written as behaviour from the committed captures where one shows it, and otherwise from pinned fetches asked only for observable behaviour. It names no netgen function, variable, structure or source line; the paragraphs "Report check" (`lvs-property-matching`) and "`-noflatten` syntax" (`lvs-hierarchy`) were re-read for paraphrase and describe printed text, results and inputs only. No new open item.
+
+Source consulted: this LVS spec-team session (branch `m9-round6-decide`) fetched the pinned raw URLs of `base/netfile.c`, `base/spice.c`, `base/netcmp.c`, `base/netgen.c`, `tcltk/tclnetgen.c` and `tcltk/netgen.tcl.in` at `93dcda14d36349d0b0ca63168d3cbbab20fe2ece`, asking only for observable behaviour. Nothing was cloned, downloaded or saved to disk. It never edits `src/core/**/lvs/**`, `tests/unit/lvs/**`, `tools/golden/authoring/lvs_cases.py` or the inputs of `tests/golden/LVS/**`.
+
 ## Sign-off
 
 | Role | Session or person | Date | Result |
@@ -167,3 +175,4 @@ Source consulted: this LVS spec-team session (branch `m9-round4-decide`) fetched
 | LVS spec team, second reviewer | LVS spec-team agent session of M9 round 2 (branch `m9-round2-decide`), not the first reviewer | 2026-11-26 | signed: concurs with LPR-1 to LPR-29, OI-1 and OI-2; 7 new findings rewritten (LPR-30 to LPR-36); new open item OI-4; OI-3 left for the user |
 | LVS spec team, round 3 (closing OI-3) | LVS spec-team agent session of M9 round 3 (branch `m9-round3-decide`) | 2026-11-27 | OI-3 applied after the user's approval of 2026-11-27 and closed; OI-2 and OI-4 checked against netgen and raised to the user (R3-7 b, d); both still open |
 | LVS spec team, round 4 (closing OI-2 and OI-4) | LVS spec-team agent session of M9 round 4 (branch `m9-round4-decide`) | 2026-11-28 | OI-2 and OI-4 written as spec text after the user's approval of R3-7 (2026-11-28) and closed; OI-4's value awaits confirmation by a later NG-PROP capture |
+| LVS spec team, round 6 (capture-fixed texts) | LVS spec-team agent session of M9 round 6 (branch `m9-round6-decide`) | 2026-11-30 | OI-2 marker texts confirmed and closed for good; OI-4 awaits the round-7 capture; round-6 spec text reviewed for paraphrase, no new open item |

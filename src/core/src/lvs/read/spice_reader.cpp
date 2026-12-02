@@ -15,16 +15,15 @@
 #include "lvs/read/spice_reader.hpp"
 
 #include <algorithm>
-#include <filesystem>
 #include <utility>
 #include <vector>
 
 #include "hefesto/diag/sink.hpp"
 #include "hefesto/lvs/net/codes.hpp"
 #include "hefesto/lvs/net/names.hpp"
-#include "hefesto/lvs/not_implemented.hpp"
 #include "hefesto/lvs/read/codes.hpp"
 #include "hefesto/platform/file_system.hpp"
+#include "lvs/read/read_common.hpp"
 #include "lvs/read/spice_lexer.hpp"
 
 namespace hefesto::lvs::spice {
@@ -37,23 +36,6 @@ constexpr std::uint32_t kMaxReportedWarnings = 100;
 
 char upper(char c) noexcept {
   return (c >= 'a' && c <= 'z') ? static_cast<char>(c - 'a' + 'A') : c;
-}
-
-bool is_high(char c) noexcept {
-  return static_cast<unsigned char>(c) >= 0x80;
-}
-
-/// Ports named 1, 2, ... (or one proxy port): a placeholder made by a call.
-bool numbered_ports(const Cell& cell) {
-  if (cell.ports.size() == 1 && cell.ports.front().proxy) {
-    return true;
-  }
-  for (std::size_t i = 0; i < cell.ports.size(); ++i) {
-    if (cell.ports[i].name != std::to_string(i + 1)) {
-      return false;
-    }
-  }
-  return true;
 }
 
 std::optional<DeviceClass> model_class(std::string_view type) {
@@ -71,17 +53,6 @@ std::optional<DeviceClass> model_class(std::string_view type) {
     }
   }
   return std::nullopt;
-}
-
-std::string strip_include_quotes(std::string_view raw) {
-  const auto is_quote = [](char c) { return c == '\'' || c == '"' || c == '`'; };
-  while (!raw.empty() && is_quote(raw.front())) {
-    raw.remove_prefix(1);
-  }
-  while (!raw.empty() && is_quote(raw.back())) {
-    raw.remove_suffix(1);
-  }
-  return std::string{raw};
 }
 
 }  // namespace
@@ -131,11 +102,7 @@ diag::Diagnostic SpiceReader::error(const FileState& file, std::string_view code
 
 diag::Status SpiceReader::check_tokens(const FileState& file, const Tokens& tokens) const {
   for (const auto& token : tokens) {
-    std::size_t high = 0;
-    for (const char c : token) {
-      high += is_high(c) ? std::size_t{1} : std::size_t{0};
-    }
-    if (high > 0 && token.size() < 4 * high) {
+    if (read::looks_binary(token, options_.netgen_compat)) {
       return error(file, codes::kBinary, "Input file \"" + file.name + "\" appears to be binary. . . bailing out");
     }
     if (token.find('=') == std::string::npos && token.size() > options_.limits.name_length) {
@@ -184,6 +151,7 @@ diag::Status SpiceReader::add_device(const FileState& file) {
 
 diag::Outcome<CellId> SpiceReader::read_top(std::string_view bytes) {
   FileState file{top_name_};
+  db_.case_insensitive_read = db_.case_insensitive_read || case_insensitive_;
   if (!case_insensitive_) {
     warn(file, codes::kCaseSensitive,
          "Warning:  A case-sensitive file has been read and so the SPICE netlist must be treated case-sensitive to "
@@ -307,32 +275,22 @@ std::optional<CellId> SpiceReader::reuse_placeholder(FileState& file, std::strin
   if (!existing || !cell(*existing).flags.placeholder) {
     return std::nullopt;
   }
+  (void)status;
   Cell& placeholder = cell(*existing);
-  if (!numbered_ports(placeholder)) {
-    // A Verilog placeholder: its pins are reordered by the pin matching of
-    // lvs-hierarchy once the Verilog reader exists (tasks.md 6.3).
-    (void)file;
-    status = not_implemented("lvs::read_netlist (Verilog placeholder replaced by SPICE definition)");
-    return std::nullopt;
+  if (!read::numbered_ports(placeholder)) {
+    // A Verilog placeholder (task 6.3): its instances follow the SPICE port
+    // order, by pin name, once the definition is closed.
+    replacements_.emplace_back(db_, *existing);
+    pending_note_.emplace_back(file.name, file.line);
   }
-  placeholder.ports.clear();
-  placeholder.clear_nets();
-  placeholder.instances.clear();
-  placeholder.properties.clear();
-  placeholder.flags.placeholder = false;
+  read::clear_definition(placeholder);
   placeholder.device_class = options_.library ? DeviceClass::module : DeviceClass::subcircuit;
   return existing;
 }
 
 void SpiceReader::rename_duplicate(FileState& file, CellId existing) {
   const std::string base = cell(existing).name;
-  std::string renamed;
-  for (std::size_t k = 0;; ++k) {
-    renamed = base + "[[" + std::to_string(k) + "]]";
-    if (!db_.find_cell_exact(renamed, file_)) {
-      break;
-    }
-  }
+  const std::string renamed = read::duplicate_name(db_, base, file_);
   warn(file, codes::kDuplicateCell, "Duplicate cell " + base + " in file");
   warn(file, codes::kDuplicateCell, "Renaming original cell to " + renamed);
   db_.rename_cell(existing, renamed);
@@ -465,11 +423,26 @@ void SpiceReader::close_definition(CellId id) {
   open_.pop_back();
   Cell& definition = cell(id);
   finish_ports(definition);
+  finish_replacement(id);
   if (options_.auto_blackbox && definition.instances.empty()) {
     definition.device_class = DeviceClass::module;
   }
   if (open_.empty()) {
     last_top_definition_ = id;
+  }
+}
+
+void SpiceReader::finish_replacement(CellId id) {
+  for (std::size_t i = 0; i < replacements_.size(); ++i) {
+    if (replacements_[i].cell() != id) {
+      continue;
+    }
+    replacements_[i].finish(db_);
+    const FileState at{pending_note_[i].first, pending_note_[i].second};
+    note(at, codes::kVerilogPlaceholder, "Verilog placeholder " + cell(id).name + " replaced by SPICE definition");
+    replacements_.erase(replacements_.begin() + static_cast<std::ptrdiff_t>(i));
+    pending_note_.erase(pending_note_.begin() + static_cast<std::ptrdiff_t>(i));
+    return;
   }
 }
 
@@ -537,32 +510,6 @@ void SpiceReader::model(const Tokens& tokens) {
   }
 }
 
-namespace {
-
-/// The path an .INCLUDE names: quotes stripped, `~` expanded through the
-/// host (Q-LVS-14), a relative path joined to the including file's folder.
-diag::Outcome<std::string> include_path(const ReadOptions& options, const FileState& file, std::string_view raw) {
-  std::string name = strip_include_quotes(raw);
-  if (name.starts_with('~')) {
-    const auto slash = name.find('/');
-    const std::string user = name.substr(1, slash == std::string::npos ? std::string::npos : slash - 1);
-    const auto home = options.home_directory ? options.home_directory(user) : std::nullopt;
-    if (!home) {
-      return diag::make(read_codes::kPathUnreadable,
-                        "cannot expand '~" + user + "' in include path '" + name + "' on this platform",
-                        diag::SourceLocation{file.name, file.line});
-    }
-    return *home + (slash == std::string::npos ? std::string{} : name.substr(slash));
-  }
-  const std::filesystem::path path{name};
-  if (path.is_absolute()) {
-    return name;
-  }
-  return (std::filesystem::path{file.name}.parent_path() / path).string();
-}
-
-}  // namespace
-
 diag::Status SpiceReader::include(FileState& file, const Tokens& tokens) {
   if (tokens.size() < 2) {
     warn(file, codes::kIncludeUnreadable, "Missing file name on .include line.");
@@ -578,7 +525,7 @@ diag::Status SpiceReader::include(FileState& file, const Tokens& tokens) {
                  "more than " + std::to_string(kMaxIncludes) + " include reads in one netlist at " + file.name +
                      " line " + std::to_string(file.line));
   }
-  auto path = include_path(options_, file, tokens[1]);
+  auto path = read::include_path(options_, file.name, file.line, tokens[1]);
   if (!path) {
     return path.error();
   }
@@ -587,8 +534,10 @@ diag::Status SpiceReader::include(FileState& file, const Tokens& tokens) {
   }
   auto bytes = options_.files->read(path.value());
   if (!bytes) {
-    // R3-7 k (approved 2026-11-28): netgen's text; reading continues.
-    warn(file, codes::kIncludeUnreadable, "Error in SPICE file include: No file " + path.value());
+    // R3-7 k (approved 2026-11-28): netgen's text, naming the file as the
+    // line writes it (quotes stripped, not the resolved path); reading
+    // continues.
+    warn(file, codes::kIncludeUnreadable, "Error in SPICE file include: No file " + read::strip_quotes(tokens[1]));
     return diag::Done{};
   }
   const std::uint64_t byte_limit = kIncludeBytesPerLogicalLine * options_.limits.logical_line;

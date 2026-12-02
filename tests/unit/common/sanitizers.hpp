@@ -23,3 +23,28 @@
 #else
 #define HEFESTO_SKIP_UNDER_TSAN() static_cast<void>(0)
 #endif
+
+// AddressSanitizer slows code about 2-3x. A near-linear bound that a Debug
+// build meets with little margin (e.g. LVS parallel merging of 200 000
+// devices, about 9 s per pass under ASan in CI) takes the longer bound
+// there; a quadratic regression still exceeds it by orders of magnitude.
+#if defined(__SANITIZE_ADDRESS__)
+#define HEFESTO_UNDER_ADDRESS_SANITIZER 1
+#elif defined(__has_feature)
+#if __has_feature(address_sanitizer)
+#define HEFESTO_UNDER_ADDRESS_SANITIZER 1
+#endif
+#endif
+
+#include <chrono>
+
+namespace hefesto::test {
+
+/// Wall-clock bound for a near-linear check: 10 s, 60 s under ASan.
+#ifdef HEFESTO_UNDER_ADDRESS_SANITIZER
+inline constexpr std::chrono::seconds kLinearTimeBound{60};
+#else
+inline constexpr std::chrono::seconds kLinearTimeBound{10};
+#endif
+
+}  // namespace hefesto::test

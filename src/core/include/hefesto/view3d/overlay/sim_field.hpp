@@ -45,8 +45,8 @@
 // point of the job's plot scale; an operating point ignores it); it is
 // FieldSet::time and the legend notice says "At t = <time> s.".
 //
-// A feed failure (for example CORE-NOTIMPL-009 while M9's feed is a stub)
-// is VIEW3D-OVERLAY-005 naming the run and the reason, returned by load();
+// A feed failure (for example SIM-PROBE-007 for a job without a net-name
+// map) is VIEW3D-OVERLAY-005 naming the run and the reason, returned by load();
 // the 3D view keeps drawing.
 //
 // Limits: the edge-current vector is untrusted input; at most E3 (2^22)

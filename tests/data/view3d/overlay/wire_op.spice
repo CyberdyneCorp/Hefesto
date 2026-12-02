@@ -1,0 +1,26 @@
+* hefesto testbench tb corner 
+* NGSPICE file created from wire.ext - technology: restest
+
+.global VDD GND 
+
+.subckt wire in
+M1000 out.t1 in GND GND nfet w=40n l=20n
++  ad=2.4f pd=0.2u as=2.4f ps=0.2u
+M1001 active_204_20# out.t3 active_196_20# GND nfet w=20n l=40n
++  ad=0.8f pd=0.12u as=0.8f ps=0.12u
+M1002 active_404_20# out.t2 active_396_20# GND nfet w=20n l=40n
++  ad=0.8f pd=0.12u as=0.8f ps=0.12u
+M1003 out.t0 in VDD well_n8_8# pfet w=40n l=20n
++  ad=2.4f pd=0.2u as=2.4f ps=0.2u
+R0 out.t3 out.t2 22.3672
+R1 out.t1 out.t3 9.63383
+R2 out.t0 out.t1 1.1255
+.ends
+
+Xdut in wire
+Vdd VDD 0 1.8
+Vin in 0 0.9
+.model nfet nmos level=1 vto=0.5 kp=1e-3
+.model pfet pmos level=1 vto=-0.5 kp=1e-3
+.op
+.end

@@ -237,6 +237,8 @@ On desktop, the top bar's LVS chip SHALL show the state of the last LVS run of t
 
 The state SHALL become stale when the layout or either input netlist changes after the run, whatever the run's result was; a layout edit sets it. A later run SHALL replace `LVS stale` with that run's state. A second `lvs` refused with `LVS-CMD-008` (Requirement "Execution model") SHALL NOT change the chip. Activating the chip SHALL open the result browser (Requirement "Result browser").
 
+**Interim rule until `lvs -layout`.** Until the layout source of `lvs -layout` exists (M9 task 11, after M7), the chip of the layout in the current window SHALL show the state of the latest run that read that layout cell; when no run read it, the state of the most recent completed run that read no layout (a netlist-file run); and otherwise `LVS not run`. A netlist-file run reads no layout cell, so only changes to its input netlists SHALL make it stale; a layout edit SHALL NOT.
+
 Compatibility: native
 
 (Hefesto decision: docs/decisions/product.md#P-5)
@@ -250,3 +252,8 @@ Compatibility: native
 - **GIVEN** the chip shows `LVS mismatch (1)` for cell `inv`
 - **WHEN** the user deletes a box in `inv`, and then runs LVS again and it matches
 - **THEN** the chip SHALL show `LVS stale` after the edit and `LVS match` after the new run
+
+#### Scenario: Netlist-file run shown until lvs -layout
+- **GIVEN** no run has read the layout cell `inv`, and `lvs a.spice b.spice` completed with one mismatched pair
+- **WHEN** the window showing `inv` is current
+- **THEN** the chip SHALL show `LVS mismatch (1)`; after the user paints metal1 in `inv` it SHALL still show `LVS mismatch (1)`, and after `a.spice` changes it SHALL show `LVS stale`

@@ -254,6 +254,7 @@ TEST_CASE("A missing nosetup name continues without a setup", "[cap:lvs-setup-fi
 TEST_CASE("The setup file's settings reach the comparison", "[cap:lvs-command][req:lvs command syntax]") {
   lvs::SetupState setup;
   setup.equated_classes = {{"inv", "inv_x"}};
+  setup.equated = {lvs::EquatedClass{{1, "inv"}, {2, "inv_x"}, "invQ", false}};
   setup.no_flatten = {{1, "a"}, {2, "b"}};
   setup.auto_blackbox = true;
   setup.strict_topology = true;
@@ -263,6 +264,7 @@ TEST_CASE("The setup file's settings reach the comparison", "[cap:lvs-command][r
   lvs::RunOptions options;
   lvs::apply_setup(setup, options);
   CHECK(options.equated_classes == setup.equated_classes);
+  CHECK(options.equated == setup.equated);
   CHECK(options.prohibited1 == std::vector<std::string>{"a"});
   CHECK(options.prohibited2 == std::vector<std::string>{"b"});
   CHECK(options.blackbox);
@@ -284,6 +286,26 @@ TEST_CASE("The setup file's settings reach the comparison", "[cap:lvs-command][r
   CHECK(contains(log, "\n" + std::string(32, '-') + "|" + std::string(52, '-') + "\n"));
   CHECK(contains(log, "\n" + std::string(85, '-') + "\n"));
   CHECK_FALSE(contains(log, std::string(87, '-')));
+}
+
+TEST_CASE("An equate classes -unique identity from the setup file reaches the comparison",
+          "[cap:lvs-command][req:lvs command syntax]") {
+  // Q-LVS-29 through the whole command (setup file -> apply_setup ->
+  // RunOptions -> CompareOptions): circuit 2 also has a class nfet, so
+  // -unique gives circuit 1's nfet and circuit 2's nmos_lvt a fresh identity
+  // and circuit 2's own nfet stays apart (a mismatch); the plain form
+  // aliases all three to nfet (a match).
+  const std::string one = ".subckt top a b c d\nM1 a b c c nfet\nM2 a b d d nfet\n.ends\n";
+  const std::string two = ".subckt top a b c d\nM1 a b c c nmos_lvt\nM2 a b d d nfet\n.ends\n";
+  for (const bool unique : {false, true}) {
+    Console console;
+    console.file("a.spice", one);
+    console.file("b.spice", two);
+    console.file("eq.tcl", std::string{"equate "} + (unique ? "-unique " : "") + "classes {nfet 0} {nmos_lvt 1}\n");
+    REQUIRE(console.lvs({"a.spice", "b.spice", "eq.tcl"}).ok());
+    REQUIRE(console.editor.lvs.headless_status);
+    CHECK(*console.editor.lvs.headless_status == (unique ? 1 : 0));
+  }
 }
 
 // ------------------------------------------------------------ namespace

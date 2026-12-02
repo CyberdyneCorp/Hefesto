@@ -57,6 +57,10 @@ struct RunOptions {
   // the hierarchical flow.
   /// `equate classes` pairs (circuit-1 class name, circuit-2 class name).
   std::vector<std::pair<std::string, std::string>> equated_classes;
+  /// The setup's typed `equate classes` entries (SetupState::equated),
+  /// passed to CompareOptions::equated: side-aware, and carrying the
+  /// `-unique` identity (Q-LVS-29).
+  std::vector<EquatedClass> equated;
   /// `-noflatten` entries: anchored patterns matched against each
   /// netlist's cell names ("Black boxes and flattening prohibitions").
   std::vector<std::string> noflatten;

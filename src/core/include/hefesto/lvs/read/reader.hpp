@@ -6,8 +6,8 @@
 // CDL, structural Verilog, `.sim` and legacy `.ext` are read into a
 // NetlistDb; includes resolve through the platform file service.
 //
-// M9 round 1 implements SPICE and CDL (tasks.md 6.1, 6.2). Verilog, `.sim`
-// and `.ext` (task 6.3) still fail with CORE-NOTIMPL-009.
+// M9 round 1 implements SPICE and CDL (tasks.md 6.1, 6.2); round 6 adds
+// structural Verilog, `.sim` and legacy `.ext` (task 6.3).
 //
 // Owner: LVSREAD.
 
@@ -47,6 +47,21 @@ struct ReadLimits {
   std::size_t logical_line = std::size_t{16} << 20;  // 16 MiB
   std::size_t name_length = 4096;                    // 4 KiB
   std::uint64_t devices = kMaxDevicesPerRun;         // instances in the netlist database
+  // Added in M9 R6 (task 6.3, Verilog; standing rule of 2026-11-25, both
+  // modes, LVS-READ-028): the bits of one range, replication or literal;
+  // the bits of nets and connections one read elaborates; the
+  // generate-loop iterations of one read; the nesting of expressions,
+  // blocks, generate constructs and macro expansions.
+  std::size_t bus_width = std::size_t{1} << 20;                 // 1048576 bits
+  std::uint64_t elaborated_bits = std::uint64_t{1} << 24;      // 16777216 per read
+  std::uint64_t generate_iterations = std::uint64_t{1} << 24;  // 16777216 per read
+  std::size_t nesting = 64;
+  // M9 R6 integration (standing rule, both modes, LVS-READ-028): the
+  // tokens the generate-loop iterations of one read visit (condition, step
+  // and body), less 64 per bit or instance each iteration elaborates (R6-9,
+  // fix pass), so a loop that elaborates nothing cannot run millions of
+  // iterations while an ordinary netlist loop is not limited by it.
+  std::uint64_t generate_tokens = std::uint64_t{1} << 20;  // 1048576 per read
 };
 
 /// LVS-READ-022 when a limit is zero or above twice its default.
