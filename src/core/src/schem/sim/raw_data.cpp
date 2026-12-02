@@ -78,13 +78,21 @@ std::string bare_name(std::string_view name) {
   return lower;
 }
 
-std::optional<std::size_t> vector_index(const sim::Plot& plot, std::string_view name) {
+}  // namespace
+
+std::optional<std::size_t> raw_vector_index(const sim::Plot& plot, std::string_view name) {
   const std::string wanted = bare_name(name);
   for (std::size_t i = 0; i < plot.vectors.size(); ++i) {
     const sim::Vector& v = plot.vectors[i];
     if (bare_name(v.name) == wanted || bare_name(sim::display_name(v)) == wanted) return i;
   }
   return std::nullopt;
+}
+
+namespace {
+
+std::optional<std::size_t> vector_index(const sim::Plot& plot, std::string_view name) {
+  return raw_vector_index(plot, name);
 }
 
 std::size_t point_count(const sim::Plot& plot) {
@@ -165,9 +173,9 @@ Result query_list(const RawResults& raw) {
 }
 
 // The queries without arguments.
-std::optional<cmd::Value> simple_query(const RawResults& raw, std::string_view what) {
+std::optional<cmd::Value> simple_query(const RawResults& raw, std::string_view what, const RawFormats& formats) {
   const auto count = [](std::size_t n) { return cmd::Value{static_cast<std::int64_t>(n)}; };
-  if (what == "loaded") return cmd::Value{0};
+  if (what == "loaded") return cmd::Value{formats.loaded};
   if (what == "rawfile") return cmd::Value{raw.rawfile};
   if (what == "sim_type") return cmd::Value{raw_sim_type(raw.plot)};
   if (what == "vars") return count(raw.plot.vectors.size());
@@ -177,8 +185,8 @@ std::optional<cmd::Value> simple_query(const RawResults& raw, std::string_view w
 }
 
 // The same queries with nothing loaded.
-std::optional<cmd::Value> empty_query(std::string_view what) {
-  if (what == "loaded") return cmd::Value{-1};
+std::optional<cmd::Value> empty_query(std::string_view what, const RawFormats& formats) {
+  if (what == "loaded") return cmd::Value{formats.not_loaded};
   if (what == "rawfile" || what == "sim_type") return cmd::Value{std::string{}};
   if (what == "vars" || what == "datasets") return cmd::Value{0};
   if (what == "list") return cmd::Value{cmd::Value::List{}};
@@ -236,10 +244,30 @@ diag::Outcome<RawResults> read_raw_results(platform::FileSystem& files, const pl
   return raw_error("xschem raw_read: no " + std::string{type} + " plot in " + name);
 }
 
-diag::Outcome<cmd::Value> raw_query(const std::optional<RawResults>& loaded, Args args) {
+diag::Status write_raw_results(platform::FileSystem& files, const platform::Path& path, const RawResults& loaded,
+                               bool ascii) {
+  sim::RawWriteOptions options;
+  options.binary = !ascii;
+  options.title = loaded.rawfile;
+  options.date = "Thu Jan  1 00:00:00 1970";  // deterministic: the results carry no date
+  auto text = sim::render_raw({loaded.plot}, options);
+  if (!text.ok()) return raw_error("raw write: " + text.error().text);
+  if (auto written = files.write_atomic(path, text.value()); !written.ok()) {
+    return raw_error("raw write: cannot write " + path.generic_string() + ": " + written.error().text);
+  }
+  return diag::Done{};
+}
+
+RawFormats raw_formats(bool /*xschem_compat*/) {
+  // R5-4 (c), interim: xschem-compat ON = OFF until the task 3.9 captures
+  // pin xschem's formats; a difference for ON goes here.
+  return RawFormats{};
+}
+
+diag::Outcome<cmd::Value> raw_query(const std::optional<RawResults>& loaded, Args args, const RawFormats& formats) {
   if (args.empty()) return diag::make(kUsageCode, "xschem raw: a query is required");
   const std::string_view what = args.front();
-  if (auto value = loaded ? simple_query(*loaded, what) : empty_query(what)) {
+  if (auto value = loaded ? simple_query(*loaded, what, formats) : empty_query(what, formats)) {
     if (args.size() != 1) return wrong_args(what);
     return *value;
   }

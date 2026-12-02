@@ -35,6 +35,7 @@ lvs::ReadOptions options_for(std::uint8_t mode, hefesto::diag::DiagnosticSink& s
   options.library = (mode & 1U) != 0;
   options.auto_blackbox = (mode & 2U) != 0;
   options.ignore_rc = (mode & 4U) != 0;
+  options.netgen_compat = (mode & 32U) == 0;  // both modes (R6-6, R8-6)
   if ((mode & 8U) != 0) {
     options.limits.include_depth = 4;
     options.limits.logical_line = 4096;

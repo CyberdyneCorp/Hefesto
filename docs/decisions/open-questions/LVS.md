@@ -24,6 +24,10 @@ Decision X-2 (tiered bug handling) applies to these entries, behind the `netgen-
 - Recommendation: fix, following decision X-1. Compare these sections as sets (capability `lvs-reports`, Requirement "Canonical golden comparison").
 - Resolution: fix — every report section is written in one deterministic order on every platform (X-1); the hash- and partition-ordered sections (pin table rows, mismatch fragment groups, `Contents of circuit` class lists, property indices, property-error blocks) are compared as sets (`lvs-reports` "Canonical golden comparison"). Approved by the user 2026-11-22.
 - Amendment (spec text, round 6, 2026-11-30; no decision change, `Resolution:` unchanged): the capture-fixed texts of the set sections are written into `lvs-reports` from the committed NG-* captures (task 3.8): the lines between the summary's empty line and its heading, pairs without devices, summary class rows, fragment rows, pin rows, and the `-list`/JSON `devices`, `pins` and fragment orders, each compared as a set (`docs/decisions/m9-decision-table.md` "Round 6 (2026-11-30)"). R6-8 (`-noflatten` patterns matched in hash order) is raised to the user, not approved.
+- Amendment (round 8, R4-3 and R6-8): Status: approved 2026-12-01 (user decision with the recommended options; `docs/decisions/m9-decision-table.md` R4-3 (A), R6-8 (A); the `Resolution:` above is unchanged and these apply it)
+- Resolution (amendment, approved 2026-12-01): the printed `cells` lines (`Cell: <name> (instanced <k> times)`) are written in the cells' read order, not netgen's hash order, and golden cases compare them as a set; the header's bins-used count, which depends on netgen's hashing, is printed as the smaller of the cell count and 1000 (R8-2). With `netgen-compat` ON a `-noflatten` pattern prohibits the first matching cell in the netlist's read order instead of hash order; with it OFF every matching cell (`lvs-setup-file` "Query and output commands available to setup files", `lvs-hierarchy` "Black boxes and flattening prohibitions").
+- Amendment (round 8, R8-2 and R8-5): Status: approved 2026-12-02 (user: follow every recommendation of the round-8 decisions; `docs/decisions/m9-decision-table.md` R8-2 (A), R8-5 (A); the `Resolution:` above is unchanged)
+- Resolution (amendment, approved 2026-12-02): the `cells` header's bins-used count is min(cell count, 1000) and its per-bin ratio the cell count over it with `%.2f` (`0.00` for an empty database), in both modes (R8-2). With `netgen-compat` ON a `Cell:` line's `instanced` count leaves out the calls made while the cell was a placeholder (NG-READ-03: `instanced 0 times`); OFF counts every instance (R8-5).
 
 ### Q-LVS-3: Case-insensitive matching versus hashing; high bytes
 - Kind: bug
@@ -34,6 +38,8 @@ Decision X-2 (tiered bug handling) applies to these entries, behind the `netgen-
 - Recommendation: fix (tier 1 for the out-of-bounds index). Folding brackets in the hash changes only lookups that netgen fails. Golden cases NG-NAME-02 and NG-NAME-03 measure the effect.
 - Resolution: fix — names with bytes ≥ 0x80 are folded without out-of-range reads, and finding a cell by name folds brackets as name equality does (X-2 tier 1, 2026-11-07; reworded 2026-11-27, OI-3).
 - Amendment (raised 2026-11-30, awaiting the user; `Resolution:` unchanged): NG-NAME-03 shows netgen pairing `nét1` with `NÉT1` through the out-of-range reads this entry fixes; R6-2 of `docs/decisions/m9-decision-table.md` asks whether to record that as a decision deviation. `lvs-netlist-input` scenario "Bytes above 0x7F are compared as bytes" states the current rule.
+- Amendment (round 8, R6-2): Status: approved 2026-12-01 (user decision with the recommended option; `docs/decisions/m9-decision-table.md` R6-2 (A); replaces the "awaiting the user" amendment above, `Resolution:` unchanged)
+- Resolution (amendment, approved 2026-12-01): the spec holds in both `netgen-compat` modes: bytes above 0x7F compare as bytes, so `nét1` and `NÉT1` differ; NG-NAME-03's pin table and final result, which netgen 1.5.327 reached through the out-of-range reads this entry fixes, are a decision deviation under this entry (`lvs-netlist-input` "Name matching and case sensitivity").
 
 ### Q-LVS-4: Hash collisions and pseudo-random labels
 - Kind: ambiguity
@@ -64,6 +70,8 @@ Decision X-2 (tiered bug handling) applies to these entries, behind the `netgen-
 - Recommendation: replicate the single-word rule, since PDK files may depend on it. Fix the uninitialized tolerance by raising an error (tier 1).
 - Resolution: replicate, with a tier-1 fix — netgen's single-word `property add` rule is copied in both modes; a `{key tol}` tolerance that is not a number raises an error in both modes instead of using an uninitialised value (X-2 tier 1). Approved by the user 2026-11-22.
 - Resolution (amendment, approved 2026-11-28): the `property` option word matches by unique prefix; a third word that is no option is the first spec of an implied `add`, the command returns normally and leaves the bad-option message as its result (empty after a `{key tol}` spec); property lists print the tolerance of string properties as a double (NG-SET-06). `lvs-setup-file` "property add and type declarations" states it. The error for a non-numeric tolerance is `Property <k>: tolerance "<t>" is not a number`. Approved by the user 2026-11-28 (R3-10 c).
+- Amendment (round 8, R8-7): Status: approved 2026-12-02 (user: follow every recommendation of the round-8 decisions; `docs/decisions/m9-decision-table.md` R8-7 (A); the `Resolution:` above is unchanged)
+- Resolution (amendment, approved 2026-12-02): `property add {key double}` has tolerance 0 with `netgen-compat` ON (netgen prints `cutoff=0%`: NG-HIER-13, NG-PROP-16, NG-PROP-17, NG-HIER-18) and 0.01 with it OFF.
 
 ### Q-LVS-7: Relative tolerance for zero or negative values
 - Kind: quirk
@@ -114,6 +122,8 @@ Decision X-2 (tiered bug handling) applies to these entries, behind the `netgen-
 - Recommendation: behavioral compatibility, validated by the NG-HIER golden cases. Record any divergence as a new entry.
 - Resolution: replicate (behavioural) — the pre-match flattening heuristic matches netgen's observable behaviour, validated by the NG-HIER golden cases; any divergence found is recorded as a new entry. Approved by the user 2026-11-22.
 - Amendment (spec text, round 6, 2026-11-30; no decision change, `Resolution:` unchanged): `lvs-hierarchy` "Pre-match flattening" states the behaviour NG-PROP-10 and NG-SET-08 show: a child condition over no children holds, so empty subcircuit pairs whose counts differ are flattened in both circuits, circuit 1 first; scenario "Empty subcircuits with different counts".
+- Amendment (round 8, R6-25): Status: approved 2026-12-01 (user decision with the recommended option; `docs/decisions/m9-decision-table.md` R6-25 (B); a divergence recorded as this entry's `Resolution:` asks, which is unchanged)
+- Resolution (amendment, approved 2026-12-01): a zero-valued device removed during pre-match removes only that device, in both `netgen-compat` modes; NG-HIER-07, where netgen 1.5.327 leaves circuit 1's `buf` with no devices after the removal, is a decision deviation (`lvs-device-reduction` "Zero-valued device removal").
 
 ### Q-LVS-12: Report text used as a printf format
 - Kind: bug
@@ -135,6 +145,10 @@ Decision X-2 (tiered bug handling) applies to these entries, behind the `netgen-
 - Recommendation: fix the escaping and empty lists (invalid output is data loss for consumers). Replicate the naming for names that have an extension, and append `.json` otherwise.
 - Resolution: fix — JSON output uses full JSON string escaping and valid empty lists in both modes; the file name keeps netgen's rule when the given name has an extension, and `.json` is appended otherwise. Approved by the user 2026-11-22.
 - Amendment (spec text, round 6, 2026-11-30; no decision change, `Resolution:` unchanged): `lvs-reports` "JSON file" now states this `Resolution:` (`.json` appended to a name without `.`, full JSON escaping, empty `devices` as an empty array) in place of netgen's naming and escaping, plus the capture-fixed JSON texts of NG-REP-02..-04; NG-REP-04's `comp.json` (invalid JSON from netgen) is a decision deviation under this entry.
+- Amendment (round 8, R6-28): Status: approved 2026-12-01 (user decision with the recommended option; `docs/decisions/m9-decision-table.md` R6-28 (C); `Resolution:` unchanged)
+- Resolution (amendment, approved 2026-12-01): the `M` written in `comp.json` for a series-merged device follows netgen's value with `netgen-compat` ON once a series capture case is recorded (until then the sum over all records); with it OFF a series chain counts once (`lvs-reports` "JSON file").
+- Amendment (round 8 fix pass, R6-28 ON): Status: approved 2026-12-01 (unchanged; implemented 2026-12-02 from the capture NG-REP-08; the `Resolution:` above is unchanged)
+- Resolution (amendment, approved 2026-12-01, implemented 2026-12-02): the `M` written in `properties` for a merged device counts a series chain once in both `netgen-compat` modes; NG-REP-08 (two series-merged 1k against one 3k) lists no `M`, where NG-REP-02 lists a parallel pair's `M` of 2 against 1.
 
 ### Q-LVS-14: `.include` home-directory expansion [platform]
 - Kind: platform
@@ -174,6 +188,9 @@ Decision X-2 (tiered bug handling) applies to these entries, behind the `netgen-
 - Recommendation: replicate (dead behavior). Document it in capability `lvs-hierarchy`.
 - Resolution: replicate — pin-match results −1 and −2 are never produced; `lvs-hierarchy` documents them as dead values. Approved by the user 2026-11-22.
 - Amendment (spec text, round 6, 2026-11-30; no decision change, `Resolution:` unchanged): `lvs-hierarchy` "Pin matching" adds what NG-PIN-03 and NG-PDK-01 show of results 1 and 0 (an unconnected extra subcell pin keeps result 1; the placeholder warning once per placeholder cell) and the proxy-pin names; −1 and −2 stay dead values.
+- Amendment (round 8, R8-4): Status: approved 2026-12-02 (user: follow every recommendation of the round-8 decisions; `docs/decisions/m9-decision-table.md` R8-4 (A); the `Resolution:` above is unchanged)
+- Resolution (amendment, approved 2026-12-02): with `netgen-compat` ON each circuit-2 pin of a forced placeholder pair that pairs with no circuit-1 pin is listed twice as `(no matching pin)` | `<pin>` (NG-PIN-10); with it OFF once; an unpaired circuit-1 pin once in both modes.
+- Amendment (round 8 fix pass, R8-13): Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation; option (A); was proposed, `docs/decisions/m9-decision-table.md` R8-13): the same doubling with `netgen-compat` ON for two cells without devices matched without `-force` and without a partition (NG-SET-09); not approved.
 
 ### Q-LVS-18: Missing double property takes a garbage default during merging
 - Kind: bug
@@ -191,6 +208,8 @@ Decision X-2 (tiered bug handling) applies to these entries, behind the `netgen-
 - Options: fix (write the numeric value, or `(unresolved expression)`)
 - Recommendation: fix. It affects only structured output.
 - Resolution: fix — list and JSON outputs write the numeric value of a value-type or expression property, or `(unresolved expression)`; only the structured outputs change, `comp.out` keeps netgen's text. Approved by the user 2026-11-22.
+- Amendment (round 8, R8-11): Status: approved 2026-12-02 (user: follow every recommendation of the round-8 decisions; `docs/decisions/m9-decision-table.md` R8-11 (A); the `Resolution:` above is unchanged)
+- Resolution (amendment, approved 2026-12-02): `M` is reported in the list result and `comp.json` as the merged count (each record without `M` counting 1) also for a class that declares no `M`, in both modes; it was `(no matching parameter)`.
 
 ### Q-LVS-20: Symmetry result missing from the log
 - Kind: quirk
@@ -267,6 +286,8 @@ Decision X-2 (tiered bug handling) applies to these entries, behind the `netgen-
 - Options: reuse `magic-compat` | add a separate `netgen-compat` setting (default ON)
 - Recommendation: a separate `netgen-compat` setting, so LVS fidelity can be toggled independently of layout output.
 - Resolution: decided by D-2 (2026-11-06): a separate `netgen-compat` project setting, default ON, defined in capability `hefesto-magic-compat-mode` next to `magic-compat` (X-2 amendment).
+- Amendment (round 8, R8-1, R8-3, R8-6, R8-8, R8-9, R8-10): Status: approved 2026-12-02 (user: follow every recommendation of the round-8 decisions; `docs/decisions/m9-decision-table.md` R8-1, R8-3, R8-6, R8-8, R8-9, R8-10, each (A); the `Resolution:` above is unchanged)
+- Resolution (amendment, approved 2026-12-02): a failed read takes no file number, in both modes (R8-1). With `netgen-compat` ON the compared value of a merged network uses the par rule over every record against a single record and the sum against a series chain; OFF the electrical value (R8-3; ON against a series chain not yet implemented). With ON a class instanced inside itself prints netgen's `Fatal:` line, stops the read and keeps what was read; OFF the read fails and is rolled back (R8-6). Indices of `{name index}` pin lists count from 1 in both modes (R8-8). With ON the `Parallelized instances disagree on pin connections` block has no `<i1> vs. <i2>:` header and names each pin by its net; OFF keeps the header and the class pin name (R8-9). OFF folds `M` and `S` into each record and reads the markers as series terms and parallel branches (R8-10).
 
 ### Q-LVS-29: `equate classes -unique` uses a random suffix
 - Kind: quirk
@@ -318,6 +339,7 @@ Decision X-2 (tiered bug handling) applies to these entries, behind the `netgen-
 - Options: (a) extract incrementally with `ensure_extracted`, treating a `.ext` file as stale when it is missing, when its timestamp differs, or when its `tech` or `style` line differs from the current ones (an open item against M7's `ensure_extracted`); the netlist equals the `extract all` netlist whenever the `.ext` files are current; (b) always run `extract all`; (c) a setting, defaulting to incremental.
 - Recommendation: (a). For an up-to-date hierarchy the result is the same, and LVS reruns on large layouts become fast. The header check closes the one case in which Magic's timestamp check would accept a file that `extract all` would not produce. A user who wants a full re-extraction can run `extract all` first.
 - Resolution: other — option (a): `lvs -layout` extracts incrementally through `extract::ensure_extracted` (m7-extraction D18); a `.ext` file is stale when it is missing, when its timestamp differs, or when its `tech` or `style` line differs from the current ones (an open item against M7's `ensure_extracted`); with current `.ext` files the netlist equals the `extract all` netlist. Approved by the user 2026-11-22.
+- Resolution (amendment, approved 2026-12-01; R5-7 (b) of `docs/decisions/m9-decision-table.md`, user decision with the recommendation; recorded by the GOLDEN/DECIDE workstream of M9 round 7, append only): a cell whose `.ext` is stale only by its `tech` or `style` line is re-extracted alone; its parents are re-extracted only when their own file is stale (an edited cell's parents are, by Magic's timestamp update), since a parent's file is written under the current technology and style and stays valid. Both `magic-compat` modes. Spec: `lvs-command` "Layout netlist from extraction", scenario "One cell written under another technology".
 
 ### Q-LVS-33: Name map from the layout netlist back to layout objects
 - Kind: platform
@@ -384,3 +406,5 @@ Decision X-2 (tiered bug handling) applies to these entries, behind the `netgen-
 - Recommendation: (c) with (a)'s defaults. Every PDK and golden input is far below these limits, and hostile inputs fail with a message instead of a stack overflow.
 - Resolution: fix — option (c): configurable limits in both modes, with option (a)'s values as defaults (include depth 64; one logical line 16 MiB; one name 4 KiB; hierarchy depth 256 with iterative traversal; 50 million devices per run); each has its own diagnostic, and exceeding one ends the run as `error`. Approved by the user 2026-11-22.
 - Resolution (addition, approved 2026-11-26): fix, in both modes — one read also stops with `LVS-READ-025` after 65,536 `.INCLUDE` reads, and once the files it includes hold more than 64 times the logical-line limit in bytes (1 GiB with the default limit), so an include tree that multiplies below the depth limit cannot make a read run for hours; these two guards follow from the limits above and are not separate settings. The include depth counts the top file (the top file is depth 1, so the default allows 63 nested includes). The device limit counts every instance of the netlist database the read adds to (all files read into it), not the instances of one file. `lvs-netlist-input` "Input limits" states this with four scenarios. Approved under the user's standing rule 2026-11-26.
+- Amendment (round 8, R8-12 and R8-14): Status: approved 2026-12-01 (R8-12) and 2026-12-02 (R8-14) under the user's standing rule of 2026-11-25 for crafted-input resource limits in both modes (`docs/decisions/m9-decision-table.md` R8-12, R8-14; the `Resolution:` above is unchanged)
+- Resolution (amendment, approved under the standing rule): one setup evaluation makes at most 256 `readnet`/`readlib` reads (`LVS-SETUP-006` past it; lowerable, capped at 512) (R8-12); one structural Verilog read makes at most 65536 generate-loop iterations (`LVS-READ-028`; it was 16777216; lowerable, capped at 131072) (R8-14). Both modes.

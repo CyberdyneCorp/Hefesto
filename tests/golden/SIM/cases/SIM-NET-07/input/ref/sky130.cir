@@ -1,0 +1,18 @@
+* SIM-NET-07 reference deck sky130: input/sky130.cir plus its control block
+* SPDX-License-Identifier: Apache-2.0
+* Copyright 2026 The Hefesto Authors
+.lib "/work/input/pdk/sky130A/libs.tech/combined/sky130.lib.spice" tt
+Vd d 0 1.8
+Vg g 0 1.8
+Vm d d1 0
+X1 d1 g 0 0 sky130_fd_pr__nfet_01v8 w=1 l=0.15
+.op
+.control
+set numdgt=12
+run
+setplot op1
+write /work/out/sky130.raw
+let hv_sky130_id = i(Vm)
+echo "CSV sky130_id,$&hv_sky130_id"
+.endc
+.end

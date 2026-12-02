@@ -1,0 +1,13 @@
+* SIM-CMD-02 deck tb (Hefesto-authored, tools/golden/authoring/sim_cases.py)
+* SPDX-License-Identifier: Apache-2.0
+* Copyright 2026 The Hefesto Authors
+.lib "/work/input/pdk/sky130A/libs.tech/combined/sky130.lib.spice" tt
+.subckt inv A Y VPWR VGND
+X1 Y A VGND VGND sky130_fd_pr__nfet_01v8 w=0.65 l=0.15
+X2 Y A VPWR VPWR sky130_fd_pr__pfet_01v8_hvt w=1 l=0.15
+.ends
+Vdd vdd 0 1.8
+Vin in 0 pulse(0 1.8 1n 100p 100p 5n 10n)
+Xdut in out vdd 0 inv
+.tran 10p 20n
+.end

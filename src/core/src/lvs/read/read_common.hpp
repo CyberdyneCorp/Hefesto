@@ -39,11 +39,11 @@ namespace hefesto::lvs::read {
 /// digits (`%.15g`), independent of the C locale.
 [[nodiscard]] std::string format_number(double value);
 
-/// The "Binary input" test of one token. netgen-compat OFF (the spec rule):
-/// the token has bytes of 0x80 and above and is shorter than four times
-/// their count. ON (the NG-NAME-03 capture: netgen reads `n\xc3\xa9t1`):
-/// bytes that form a well-formed UTF-8 sequence are not counted.
-[[nodiscard]] bool looks_binary(std::string_view token, bool netgen_compat) noexcept;
+/// The "Binary input" test of one token: it has bytes of 0x80 and above
+/// and is shorter than four times their count. The SPICE reader applies it
+/// only to the first token of a card no reader rule recognises (R6-1 (A),
+/// approved 2026-12-01, both netgen-compat modes; it replaces R6-11).
+[[nodiscard]] bool looks_binary(std::string_view token) noexcept;
 
 /// Ports named 1, 2, ... (or one proxy port): a placeholder made by a
 /// positional call.

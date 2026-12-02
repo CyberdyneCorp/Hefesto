@@ -1,0 +1,10 @@
+* SIM-NET-11 reference deck noan: input/noan.cir plus its control block
+* SPDX-License-Identifier: Apache-2.0
+* Copyright 2026 The Hefesto Authors
+V1 a 0 1
+R1 a 0 1k
+.control
+set numdgt=12
+run
+.endc
+.end

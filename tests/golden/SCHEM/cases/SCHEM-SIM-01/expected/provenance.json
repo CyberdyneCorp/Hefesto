@@ -9,7 +9,7 @@
   "runner": "container",
   "reference_captured": true,
   "image": "hefesto-golden:ci",
-  "image_id": "sha256:3eb01ec52eb71265587fe1eb0cf6f768176cc391edd556fe34f1971d47413b9e",
+  "image_id": "sha256:96d9c568262bda54060f70f5a6a735cc4be15df1c3faf33950566336465407e6",
   "image_repo_digests": [],
   "image_manifest": {
     "schema": 1,
@@ -34,12 +34,14 @@
     "TZ": "UTC",
     "LC_ALL": "C"
   },
-  "captured_at": "2026-11-26T11:53:39Z",
+  "captured_at": "2026-12-02T02:44:49Z",
   "stream_filter": "schem-driver (goldenlib/schem_driver.py, Q-SCHEM-46)",
   "outputs": {
+    "dc_lv_nmos.raw": "dcdb6654933c497533004f0f0256beccea29bc735a0cdb4dd3e5453ccfe6ed5e",
     "dc_lv_nmos.spice": "ab574c260bb10cd754401a7cf0e2469f759485784db829e9bef3ee31d82d3ccd",
     "exitcode.txt": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
-    "stderr.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "stdout.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    "ngspice.txt": "0afb5505908e984e9641abed553e5d7e53631db77541c18a502c43abf942c28b",
+    "stderr.txt": "00c23238da7a406a7ed47ea10f16377a77b1e51f106929a8ea2aab932d1bc41a",
+    "stdout.txt": "5eb6974002c1b678249f703e465dd357a2e70ee57e7ba89e76b495579a918768"
   }
 }

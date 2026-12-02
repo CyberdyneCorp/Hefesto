@@ -2,17 +2,17 @@
 // Copyright 2026 The Hefesto Authors
 //
 // The six-word form `equate classes <cellA> <pinsA> <cellB> <pinsB>`
-// (lvs-setup-file "equate classes", "Pin lists"): cell B's pins take the
-// names of cell A's paired pins; with `{name index}` elements B's pins are
-// also renumbered to A's indices, and every instance of B in its database
-// follows the new port order. M9 R6 (proposed row R6-12, standing rule of
-// 2026-11-25): with netgen-compat ON the name-only form keeps B's pin names
-// (the NG-SET-09 capture: blk2 keeps x and y after `{p q} ... {y x}`); OFF
-// renames them as above.
+// (lvs-setup-file "equate classes", "Pin lists"). R6-7 (A), approved
+// 2026-12-01, after the P7-4 captures (NG-SET-14..16): with netgen-compat ON
+// the lists are checked and B's pins keep their names and order; OFF B's
+// listed pins take the names of A's paired pins and, with `{name index}`
+// elements (indices from 1), move to the given positions, every instance of
+// B following the new port order.
 //
 // Owner: LVSSETUP.
 
 #include <algorithm>
+#include <optional>
 
 #include "hefesto/lvs/net/permute.hpp"
 #include "runtime.hpp"
@@ -88,35 +88,62 @@ void reorder(NetlistDb& db, CellId klass, const std::vector<std::size_t>& order)
   }
 }
 
-/// Renames (and with indices, renumbers) the pins of B; `rename` false keeps
-/// the names of a name-only list (netgen-compat ON).
-std::string apply(const Target& b, const Items& a_items, const Items& b_items, bool rename) {
-  Cell& cell = b.get();
+/// The 0-based position an index element names: indices count from 1
+/// (NG-SET-16 accepts `{p 2}` on a two-pin cell; R8-8,
+/// both modes); nullopt when it is not a free position of the cell.
+std::optional<std::size_t> index_position(const std::string& text, const std::vector<bool>& taken) {
+  const auto index = parse_integer(text);
+  if (!index || *index < 1 || static_cast<std::size_t>(*index) > taken.size() ||
+      taken.at(static_cast<std::size_t>(*index - 1))) {
+    return std::nullopt;
+  }
+  return static_cast<std::size_t>(*index - 1);
+}
+
+/// The new position of each of B's pins: B's listed pin i goes to the
+/// position A's element i gives (its index, or B's own position for a
+/// name-only list); empty when a pin or an index is not found.
+std::optional<std::vector<std::size_t>> new_order(const Cell& cell, const Items& a_items, const Items& b_items) {
   const bool indexed = !a_items.empty() && a_items.front().size() == 2;
   std::vector<std::size_t> order(cell.ports.size());
   std::vector<bool> taken(cell.ports.size(), false);
+  std::vector<bool> listed(cell.ports.size(), false);
   for (std::size_t i = 0; i < b_items.size(); ++i) {
     const auto position = port_position(cell, b_items[i][0]);
-    if (!position) {
-      return "No pin order information  for the cell.";
+    const std::optional<std::size_t> own =
+        position ? std::optional<std::size_t>{static_cast<std::size_t>(*position)} : std::nullopt;
+    const std::optional<std::size_t> target = indexed ? index_position(a_items[i][1], taken) : own;
+    if (!position || !target || listed.at(*position)) {  // a pin listed twice has no single position
+      return std::nullopt;
     }
-    std::size_t target = *position;
-    if (indexed) {
-      const auto index = parse_integer(a_items[i][1]);
-      if (!index || *index < 0 || static_cast<std::size_t>(*index) >= cell.ports.size() ||
-          taken.at(static_cast<std::size_t>(*index))) {
-        return "No pin order information  for the cell.";
-      }
-      target = static_cast<std::size_t>(*index);
-      taken.at(target) = true;
-    }
-    order.at(*position) = target;
-    if (rename || indexed) {
-      cell.ports.at(*position).name = a_items[i][0];
-    }
+    listed.at(*position) = true;
+    taken.at(*target) = true;
+    order.at(*position) = *target;
   }
-  if (indexed) {
-    reorder(b.circuit->db, b.cell, order);
+  return order;
+}
+
+/// R6-7 (A), approved 2026-12-01. netgen-compat ON copies netgen's
+/// observable result (captures NG-SET-14, -15, -16 of P7-4): the lists are
+/// checked and B keeps its pin names and order, so pin matching pairs the
+/// pins by their nets and marks the names `**Mismatch**` (R6-12 subsumed).
+/// OFF the listed pins correspond: B's listed pin i takes the name of A's
+/// pin i, and with `{name index}` elements B's pins also move to the given
+/// positions, with every instance of B in its database.
+std::string apply(const Target& b, const Items& a_items, const Items& b_items, bool netgen_compat) {
+  Cell& cell = b.get();
+  const auto order = new_order(cell, a_items, b_items);
+  if (!order) {
+    return "No pin order information  for the cell.";
+  }
+  if (netgen_compat) {
+    return {};
+  }
+  for (std::size_t i = 0; i < b_items.size(); ++i) {
+    cell.ports.at(*port_position(cell, b_items[i][0])).name = a_items[i][0];
+  }
+  if (!a_items.empty() && a_items.front().size() == 2) {
+    reorder(b.circuit->db, b.cell, *order);
   }
   return {};
 }
@@ -147,7 +174,7 @@ cmd::CommandResult pin_lists(Runtime& runtime, std::span<const std::string> args
   }
   std::string error = shape_error(a_items.value(), b_items.value(), tb.get());
   if (error.empty()) {
-    error = apply(tb, a_items.value(), b_items.value(), !runtime.context().netgen_compat);
+    error = apply(tb, a_items.value(), b_items.value(), runtime.context().netgen_compat);
   }
   if (!error.empty()) {
     return command_error(std::move(error));

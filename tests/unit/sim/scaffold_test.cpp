@@ -108,9 +108,10 @@ TEST_CASE("scaffold deck preparation has no stub left",
   }
 }
 
-TEST_CASE("scaffold model descriptor reports CORE-NOTIMPL-009",
+TEST_CASE("scaffold model descriptor loads the bundled descriptor",
           "[cap:simulation-netlist-preparation][req:Simulation model descriptor in the PDK store]") {
-  CHECK(is_not_implemented(sim::ModelDescriptor::load("sky130A")));
+  // M9 R7 (SIMCORE, task 13.2): the stub is gone.
+  CHECK(sim::ModelDescriptor::load("sky130A").ok());
 }
 
 TEST_CASE("the raw writer needs a file system", "[cap:simulation-analyses-and-results][req:Raw file format]") {

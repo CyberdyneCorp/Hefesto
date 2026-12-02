@@ -1,0 +1,14 @@
+* SIM-ENG-03 reference deck noise: input/noise.cir plus its control block
+* SPDX-License-Identifier: Apache-2.0
+* Copyright 2026 The Hefesto Authors
+V1 n 0 dc 0 trnoise(10m 1n 0 0)
+R1 n 0 1k
+.tran 1n 1u
+.control
+set numdgt=12
+run
+set filetype=ascii
+setplot tran1
+write /work/out/noise.raw
+.endc
+.end

@@ -1,0 +1,32 @@
+* SIM-RES-12 reference deck meas: input/meas.cir plus its control block
+* SPDX-License-Identifier: Apache-2.0
+* Copyright 2026 The Hefesto Authors
+V1 in 0 PULSE(0 1 0 1p 1p 1 2)
+R1 in out 1k
+C1 out 0 1p
+.tran 1p 10n
+V2 tri 0 pwl(0 0 1n 1 2n 0 3n 1 4n 0)
+R2 tri 0 1k
+.control
+set numdgt=12
+run
+meas tran tri_cross when v(tri)=0.5 cross=3
+meas tran tri_avg avg v(tri) from=0 to=4n
+meas tran tri_rms rms v(tri) from=0 to=4n
+meas tran out_avg avg v(out) from=0 to=10n
+meas tran out_rms rms v(out) from=0 to=10n
+meas tran tdelay trig v(in) val=0.5 rise=1 targ v(out) val=0.5 rise=1
+let hv_tri_cross = tri_cross
+echo "CSV tri_cross,$&hv_tri_cross"
+let hv_tri_avg = tri_avg
+echo "CSV tri_avg,$&hv_tri_avg"
+let hv_tri_rms = tri_rms
+echo "CSV tri_rms,$&hv_tri_rms"
+let hv_out_avg = out_avg
+echo "CSV out_avg,$&hv_out_avg"
+let hv_out_rms = out_rms
+echo "CSV out_rms,$&hv_out_rms"
+let hv_tdelay = tdelay
+echo "CSV tdelay,$&hv_tdelay"
+.endc
+.end

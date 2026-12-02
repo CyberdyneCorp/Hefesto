@@ -1,0 +1,6 @@
+* SIM-ENG-07 deck bad33 (Hefesto-authored, tools/golden/authoring/sim_cases.py)
+* SPDX-License-Identifier: Apache-2.0
+* Copyright 2026 The Hefesto Authors
+V1 a 0 PWL(0 0 1n)
+.op
+.end

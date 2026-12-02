@@ -1,0 +1,7 @@
+* a
+.subckt blk p q
+M1 p q p p nmos W=1u L=0.15u
+.ends
+.subckt top a y
+X1 a y blk
+.ends

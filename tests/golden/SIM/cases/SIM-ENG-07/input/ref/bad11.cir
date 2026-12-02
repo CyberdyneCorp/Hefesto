@@ -1,0 +1,11 @@
+* SIM-ENG-07 reference deck bad11: input/bad11.cir plus its control block
+* SPDX-License-Identifier: Apache-2.0
+* Copyright 2026 The Hefesto Authors
+R1 a 0 1k
+R1 a 0 2k
+.op
+.control
+set numdgt=12
+run
+.endc
+.end

@@ -1079,3 +1079,50 @@ TEST_CASE("Final vectors above the result budget fail the job with the budget di
     CHECK(rec->vectors.size() == 1);
   }
 }
+
+// --- M9 R7 (SIMCORE) ---
+
+// Regression: a deck without a descriptor (a raw deck with no PDK) reached
+// the engine with no `set ngbehavior=` at all; "PDK initialisation
+// commands" asks for `hsa` then.
+TEST_CASE("A raw deck with no PDK is loaded with set ngbehavior=hsa",
+          "[cap:simulation-netlist-preparation][req:PDK initialisation commands]") {
+  FakeHost host;
+  sim::JobManager jobs(options(host));
+  auto id = jobs.submit(deck("* ok"), sim::JobOptions{"tb", "tt", std::nullopt});
+  REQUIRE(id.ok());
+  settle(jobs);
+  CHECK(host.last_options.init_commands == std::vector<std::string>{"set ngbehavior=hsa"});
+  // A descriptor's own value is sent once, after its other commands.
+  sim::PreparedDeck d = deck("* ok");
+  d.descriptor.init_commands = {"set ngbehavior=hs", "set skywaterpdk"};
+  auto second = jobs.submit(std::move(d), sim::JobOptions{"tb", "tt", std::nullopt});
+  REQUIRE(second.ok());
+  settle(jobs);
+  CHECK(host.last_options.init_commands == std::vector<std::string>{"set skywaterpdk", "set ngbehavior=hs"});
+}
+
+TEST_CASE("A job records when it started and when it finished",
+          "[cap:simulation-analyses-and-results][req:Result storage]") {
+  FakeHost host;
+  sim::JobManager jobs(options(host));
+  const sim::JobId id = submit(jobs, "* ok");
+  CHECK_FALSE(jobs.record(id)->started.has_value());
+  settle(jobs);
+  const sim::JobRecord* rec = jobs.record(id);
+  REQUIRE(rec->job.state == sim::JobState::completed);
+  REQUIRE(rec->started.has_value());
+  REQUIRE(rec->finished.has_value());
+  CHECK(*rec->started <= *rec->finished);
+  // A job cancelled while queued never started.
+  sim::JobManager idle(options(host, sim::PoolInputs{1, 16 * kGiB, 4 * kGiB, std::nullopt}));
+  const sim::JobId first = submit(idle, "* hold");
+  settle(idle);
+  const sim::JobId queued = submit(idle, "* ok", "ss");
+  REQUIRE(idle.state(queued) == sim::JobState::queued);
+  REQUIRE(idle.cancel(queued).ok());
+  CHECK_FALSE(idle.record(queued)->started.has_value());
+  CHECK(idle.record(queued)->finished.has_value());
+  REQUIRE(idle.cancel(first).ok());
+  settle(idle);
+}

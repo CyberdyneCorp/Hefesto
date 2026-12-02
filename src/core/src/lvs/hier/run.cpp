@@ -11,6 +11,7 @@
 
 #include "hefesto/lvs/hier/run.hpp"
 
+#include <algorithm>
 #include <optional>
 #include <string>
 #include <utility>
@@ -96,6 +97,7 @@ class PairRun {
   void summary();
   void compare(Comparison& comparison);
   void mismatch_reports(Comparison& comparison);
+  void not_equivalent_reports();
   bool mismatched() const { return !equivalent_ || unique_ == 0 || unique_ == -2 || unique_ == -4; }
   void decide_flattening();
   void pins(const Comparison& comparison);
@@ -190,6 +192,21 @@ void PairRun::mismatch_reports(Comparison& comparison) {
   report_.bad_elements = device_classes(cells_, bad, matching);
 }
 
+/// The reports of `verify` (no option) for a pair that is not equivalent;
+/// a report with no fragments is not written (NG-PIN-05).
+void PairRun::not_equivalent_reports() {
+  const auto& widths = state_.options.widths;
+  if (!report_.bad_nets.empty()) {
+    state_.text(net_report(first().name, second().name, report_.bad_nets, widths), false);
+  }
+  if (!report_.bad_elements.empty()) {
+    state_.text(device_report(first().name, second().name, report_.bad_elements, widths), false);
+  }
+  state_.log("Netlists do not match.");
+  // R6-18 (both modes; NG-PIN-05, NG-HIER-11, -12, NG-PIN-07).
+  state_.log("Port matching may fail to disambiguate symmetries.");
+}
+
 void PairRun::compare(Comparison& comparison) {
   comparison.converge();
   const auto equivalent = comparison.verify(VerifyOption::equivalent, false);
@@ -209,17 +226,7 @@ void PairRun::compare(Comparison& comparison) {
   }
   const auto& widths = state_.options.widths;
   if (!equivalent_) {
-    // The reports of `verify` (no option) for a pair that is not
-    // equivalent; a report with no fragments is not written (NG-PIN-05).
-    if (!report_.bad_nets.empty()) {
-      state_.text(net_report(first().name, second().name, report_.bad_nets, widths), false);
-    }
-    if (!report_.bad_elements.empty()) {
-      state_.text(device_report(first().name, second().name, report_.bad_elements, widths), false);
-    }
-    state_.log("Netlists do not match.");
-    // Proposed row R6-18 (both modes; NG-PIN-05, NG-HIER-11, -12, NG-PIN-07).
-    state_.log("Port matching may fail to disambiguate symmetries.");
+    not_equivalent_reports();
     return;
   }
   if (unique_ == 0) {
@@ -244,8 +251,8 @@ void PairRun::decide_flattening() {
   }
   auto& p1 = state_.prohibited1;
   auto& p2 = state_.prohibited2;
-  if (!p1[c1_] && !p2[c2_]) {
-    to_flatten_ = true;
+  if (!state_.listed1[c1_] && !state_.listed2[c2_]) {
+    to_flatten_ = true;  // R6-8 ON: a cell a pattern prohibited is not flattened (may_flatten)
     return;
   }
   state_.log("  Continuing with black-boxed subcircuits " + first().name + " " + second().name);
@@ -253,6 +260,8 @@ void PairRun::decide_flattening() {
   state_.result.failed_subcells.push_back(cell_label(second()));
   p1[c1_] = true;
   p2[c2_] = true;
+  state_.listed1[c1_] = true;
+  state_.listed2[c2_] = true;
   report_.black_boxed = true;
 }
 
@@ -264,8 +273,8 @@ void PairRun::pins(const Comparison& comparison) {
   const auto matching = comparison.matching();
   PinMatchInput input;
   // A black-boxed pair is matched as a pair of placeholders: no partition
-  // (NG-HIER-11, NG-PIN-07 write the placeholder warning for it; proposed
-  // row R6-19).
+  // (NG-HIER-11, NG-PIN-07 write the placeholder warning for it; row
+  // R6-19).
   if (report_.black_boxed) {
     state_.db1.cells[c1_].flags.placeholder = true;
     state_.db2.cells[c2_].flags.placeholder = true;
@@ -404,7 +413,7 @@ void write_verdict(RunState& state, Comparison& top, const std::string& title, C
   if (!top.initialized() && state.options.netgen_compat) {
     // A top pair with no devices or nets: netgen names the current cell,
     // which after the reads is circuit 2's netlist file (NG-PROP-10,
-    // NG-SET-08, NG-PIN-04; proposed row R6-24). Compat OFF names the cell
+    // NG-SET-08, NG-PIN-04; row R6-24). Compat OFF names the cell
     // (lvs/cmp's text).
     state.text(title + "Verify:  cell " + file_name(state.db2, top2) + " has no elements and/or nodes.  Not checked.\n",
                false);
@@ -423,7 +432,7 @@ void write_verdict(RunState& state, Comparison& top, const std::string& title, C
 
 /// The `<name>(<f>)` entries of the failed-subcell list as the log writes
 /// them: netgen-compat ON writes `<name>\"(<f>)\"` with the backslashes and
-/// quotes (NG-HIER-11, NG-PIN-07), OFF the entry itself (proposed row
+/// quotes (NG-HIER-11, NG-PIN-07), OFF the entry itself (row
 /// R6-20).
 std::vector<std::string> failed_subcell_text(const std::vector<std::string>& labels, bool netgen_compat) {
   if (!netgen_compat) {
@@ -471,20 +480,61 @@ void final_result(RunState& state, Comparison& top, int top_unique, CellId top2)
                  result.property_error_cells.empty() && top_unique == 1;
 }
 
+/// The cells of `db` that `-noflatten` prohibits from flattening (R6-8,
+/// approved 2026-12-01, option (A)): each entry is matched as `^<entry>$`;
+/// with `netgen-compat` ON only the first matching cell in the netlist's
+/// cell read order (Q-LVS-2: cell id order; netgen's hash order cannot be
+/// copied) is prohibited, with OFF every matching cell.
+void prohibit_noflatten(const NetlistDb& db, const RunOptions& options, std::vector<bool>& prohibited) {
+  for (const auto& pattern : options.noflatten) {
+    for (std::size_t id = 0; id < db.cells.size(); ++id) {
+      if (pattern_matches(pattern, db.cells[id].name)) {
+        prohibited[id] = true;
+        if (options.netgen_compat) {
+          break;
+        }
+      }
+    }
+  }
+}
+
+/// The cells of `db` named by `flatten prohibit` (`names`).
+std::vector<bool> named_cells(const NetlistDb& db, const std::vector<std::string>& names) {
+  std::vector<bool> named(db.cells.size(), false);
+  for (std::size_t id = 0; id < db.cells.size(); ++id) {
+    const Cell& cell = db.cells[id];
+    named[id] = std::any_of(names.begin(), names.end(), [&cell](const std::string& name) {
+      return names_equal(name, cell.name, cell.flags.case_insensitive);
+    });
+  }
+  return named;
+}
+
 /// The cells of `db` that `options` prohibits from flattening.
 std::vector<bool> prohibited_cells(const NetlistDb& db, const RunOptions& options,
                                    const std::vector<std::string>& names) {
-  std::vector<bool> prohibited(db.cells.size(), false);
-  for (std::size_t id = 0; id < db.cells.size(); ++id) {
-    const Cell& cell = db.cells[id];
-    for (const auto& pattern : options.noflatten) {
-      prohibited[id] = prohibited[id] || pattern_matches(pattern, cell.name);
-    }
-    for (const auto& name : names) {
-      prohibited[id] = prohibited[id] || names_equal(name, cell.name, cell.flags.case_insensitive);
-    }
-  }
+  auto prohibited = named_cells(db, names);
+  prohibit_noflatten(db, options, prohibited);
   return prohibited;
+}
+
+/// The cells of `db` that the per-pair check of a mismatched pair finds in
+/// the no-flatten list (lvs-hierarchy "lvs per-pair flow"; R6-8 (A)). ON:
+/// the `flatten prohibit` cells and the cells whose name equals a
+/// `-noflatten` entry as a plain string, as netgen checks; OFF: the
+/// prohibited cells, the entries applied as the same anchored patterns.
+std::vector<bool> listed_cells(const NetlistDb& db, const RunOptions& options, const std::vector<std::string>& names,
+                               const std::vector<bool>& prohibited) {
+  if (!options.netgen_compat) {
+    return prohibited;
+  }
+  auto listed = named_cells(db, names);
+  for (std::size_t id = 0; id < db.cells.size(); ++id) {
+    const std::string& name = db.cells[id].name;
+    listed[id] = listed[id] || std::find(options.noflatten.begin(), options.noflatten.end(), name) !=
+                                   options.noflatten.end();
+  }
+  return listed;
 }
 
 /// Whether `pattern` names a cell of `db` by its literal name, and whether
@@ -503,7 +553,10 @@ std::pair<bool, bool> pattern_hits(const NetlistDb& db, const std::string& patte
 /// name, so an entry that matches a cell only as a pattern ends `lvs` with
 /// `No such cell or bad file number!` (NG-HIER-10: `{nand.*}`; NG-HIER-12:
 /// `{and2}` matches nothing and the run goes on). OFF: the pattern applies
-/// (proposed row R6-21).
+/// (R6-21, approved 2026-12-01). Composed with R6-8 (A): this check runs
+/// first, so with ON a surviving entry names a cell of either netlist
+/// literally or matches nothing; its first match in read order may still
+/// be another cell when the entry holds pattern characters.
 std::optional<diag::Diagnostic> noflatten_lookup_error(const NetlistDb& db1, const NetlistDb& db2,
                                                        const RunOptions& options) {
   if (!options.netgen_compat) {
@@ -611,6 +664,8 @@ LvsResult run_lvs(Circuit first, Circuit second, const SetupState& /*setup*/, co
   state.equated = options.equated_classes;
   state.prohibited1 = hier_detail::prohibited_cells(first.db, options, options.prohibited1);
   state.prohibited2 = hier_detail::prohibited_cells(second.db, options, options.prohibited2);
+  state.listed1 = hier_detail::listed_cells(first.db, options, options.prohibited1, state.prohibited1);
+  state.listed2 = hier_detail::listed_cells(second.db, options, options.prohibited2, state.prohibited2);
   const auto queue = build_compare_queue(
       QueueInput{&first.db, t.top1, t.depth1, &second.db, t.top2, t.depth2, state.identity()});
   for (const auto& [c1, c2] : queue) {

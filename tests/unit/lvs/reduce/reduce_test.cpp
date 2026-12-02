@@ -397,6 +397,94 @@ TEST_CASE("A zero-valued current source is open", "[cap:lvs-device-reduction][re
   CHECK(cell.instances[0].connections[0] != cell.instances[0].connections[2]);
 }
 
+namespace {
+
+/// Circuit 1 `c a b x` without the jumper, circuit 2 with `R1 a b 0` between
+/// its ports a and b (R4-4); the pair is not the queue top.
+struct PortShort {
+  lvs::NetlistDb db;
+  lvs::CellId one = 0;
+  lvs::CellId two = 0;
+
+  explicit PortShort(bool jumper_in_circuit2) {
+    const std::string with = ".subckt c a b x\nR1 a b 0\nM1 a x b b nfet\n.ends\n";
+    const std::string without = ".subckt c a b x\nM1 a x a a nfet\n.ends\n";
+    const auto first = lvs::read_netlist(db, lvs::Source{"one.spice", jumper_in_circuit2 ? without : with},
+                                         lvs::Format::spice, {});
+    const auto second = lvs::read_netlist(db, lvs::Source{"two.spice", jumper_in_circuit2 ? with : without},
+                                          lvs::Format::spice, {});
+    REQUIRE(first.ok());
+    REQUIRE(second.ok());
+    one = first.value();
+    two = second.value();
+  }
+};
+
+}  // namespace
+
+TEST_CASE("R4-4: circuit 2 keeps a port-to-port zero-valued device with netgen-compat ON",
+          "[cap:lvs-device-reduction][req:Zero-valued device removal]") {
+  PortShort pair{true};
+  const auto summary = lvs::remove_zero_valued(pair.db, pair.one, pair.db, pair.two, false, true);
+  CHECK(summary.zero_valued_removed == 0);
+  CHECK(summary.log.empty());  // silently kept: no warning, no removal line
+  CHECK(pair.db.cells.at(pair.two).instances.size() == 2);
+  CHECK(pair.db.cells.at(pair.two).find_net("b") != lvs::kNoNet);
+}
+
+TEST_CASE("R4-4: circuit 2 removes a port-to-port zero-valued device with netgen-compat OFF",
+          "[cap:lvs-device-reduction][req:Zero-valued device removal]") {
+  PortShort pair{true};
+  const auto summary = lvs::remove_zero_valued(pair.db, pair.one, pair.db, pair.two, false, false);
+  CHECK(summary.zero_valued_removed == 1);
+  CHECK(logged(summary, "Warning: zero-valued device connects port b to another port;  pin matching may be affected."));
+  CHECK(pair.db.cells.at(pair.two).instances.size() == 1);
+  CHECK(pair.db.cells.at(pair.two).find_net("b") == lvs::kNoNet);
+}
+
+TEST_CASE("R4-4: circuit 1 removes a port-to-port zero-valued device in both modes",
+          "[cap:lvs-device-reduction][req:Zero-valued device removal]") {
+  for (const bool compat : {true, false}) {
+    PortShort pair{false};
+    const auto summary = lvs::remove_zero_valued(pair.db, pair.one, pair.db, pair.two, false, compat);
+    CHECK(summary.zero_valued_removed == 1);
+    CHECK(logged(summary, "Warning: zero-valued device connects port b to another port;  pin matching may be affected."));
+  }
+}
+
+TEST_CASE("R4-4: at the queue top circuit 2 removes the device in both modes",
+          "[cap:lvs-device-reduction][req:Zero-valued device removal]") {
+  for (const bool compat : {true, false}) {
+    PortShort pair{true};
+    const auto summary = lvs::remove_zero_valued(pair.db, pair.one, pair.db, pair.two, true, compat);
+    CHECK(summary.zero_valued_removed == 1);
+    CHECK_FALSE(logged(summary, "Warning: zero-valued device connects port b to another port;  pin matching may be affected."));
+  }
+}
+
+TEST_CASE("R6-25: only the zero-valued device is removed in both modes (NG-HIER-07)",
+          "[cap:lvs-device-reduction][req:Zero-valued device removal]") {
+  // R6-25 (B), approved 2026-12-01: netgen's NG-HIER-07 capture leaves
+  // circuit 1's buf with no devices; Hefesto removes only R2 in both modes
+  // (decision deviation recorded in lvs_cases.py COMP_DECIDED).
+  for (const bool compat : {true, false}) {
+    lvs::NetlistDb db;
+    const auto one = lvs::read_netlist(
+        db, lvs::Source{"a.spice", std::string{".subckt buf A Y1 Y2\nR1 A Y1 1k\nR2 Y1 Y2 0\n.ends\n"}},
+        lvs::Format::spice, {});
+    const auto two = lvs::read_netlist(
+        db, lvs::Source{"b.spice", std::string{".subckt buf A Y1 Y2\nR1 A Y1 1k\n.ends\n"}}, lvs::Format::spice, {});
+    REQUIRE(one.ok());
+    REQUIRE(two.ok());
+    const auto summary = lvs::remove_zero_valued(db, one.value(), db, two.value(), false, compat);
+    CHECK(summary.zero_valued_removed == 1);
+    const auto& cell = db.cells.at(one.value());
+    REQUIRE(cell.instances.size() == 1);
+    CHECK(cell.instances[0].name == "r:1");  // R1, as netgen names it
+    CHECK(logged(summary, "Warning: zero-valued device connects port Y2 to another port;  pin matching may be affected."));
+  }
+}
+
 // ----------------------------------------------------- merged counts
 
 TEST_CASE("Four fingers merged", "[cap:lvs-device-reduction][req:Merged-device counts in the summary]") {

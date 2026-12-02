@@ -1,0 +1,20 @@
+* SIM-NET-06 reference deck sources: input/sources.cir plus its control block
+* SPDX-License-Identifier: Apache-2.0
+* Copyright 2026 The Hefesto Authors
+Vp p 0 pulse(0 1 1n 100p 100p 2n 5n)
+Rp p 0 1k
+Vs s 0 sin(0.5 1 100meg 1n 1e7 45)
+Rs s 0 1k
+Vw w 0 pwl(0 0 1n 1 2n 0.5 3n 0)
+Rw w 0 1k
+Va a 0 dc 0.9 ac 1 0
+Ra a b 1k
+Ca b 0 1p
+.tran 10p 10n
+.control
+set numdgt=12
+run
+setplot tran1
+write /work/out/sources.raw
+.endc
+.end

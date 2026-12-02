@@ -242,6 +242,22 @@ TEST_CASE("A setup file that does not exist ends the lvs command",
   CHECK(*console.editor.lvs.headless_status == 2);
 }
 
+TEST_CASE("A setup file reads a library beside relative netlist paths",
+          "[cap:lvs-setup-file][req:Query and output commands available to setup files]") {
+  // Regression (M9 R8 integration): the document folder was granted to the
+  // setup sandbox only as written, and the sandbox drops relative roots, so
+  // `readlib` of a file beside `in/a.spice` was refused (R4-2).
+  Console console;
+  console.file("in/a.spice", kInv);
+  console.file("in/b.spice", kInv);
+  console.file("in/lib.spice", "* lib\n.subckt blk p q\n.ends\n");
+  console.file("in/setup.tcl", "puts \"lib [readlib in/lib.spice]\"\n");
+  REQUIRE(console.lvs({"in/a.spice", "in/b.spice", "in/setup.tcl", "nolog"}).ok());
+  const auto printed = console.printed();
+  CHECK_FALSE(contains(printed, "unable to find file"));
+  CHECK(contains(printed, "lib 2\n"));
+}
+
 TEST_CASE("A missing nosetup name continues without a setup", "[cap:lvs-setup-file][req:Setup file evaluation]") {
   Console console;
   console.file("a.spice", kInv);
