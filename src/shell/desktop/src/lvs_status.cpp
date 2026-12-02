@@ -201,7 +201,8 @@ std::size_t LvsSchematicWatch::note_update(const schem::Session& schematics) {
 std::optional<std::string> schematic_lvs_line(std::string_view cell, std::string_view schematic,
                                               std::string_view setup) {
   if (cell.empty() || schematic.empty()) return std::nullopt;
-  std::string line = "lvs -layout " + command_word(cell) + " " + command_word(schematic);
+  // `schematic lvs` compares the active document, which is `schematic`.
+  std::string line = "schematic lvs -layout " + command_word(cell);
   if (!setup.empty()) line += " " + command_word(setup);
   return line;
 }

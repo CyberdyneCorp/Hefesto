@@ -159,8 +159,10 @@ struct LvsProbeView {
 };
 
 /// The Schematic tab's `Run LVS` (schematic-simulation-integration
-/// "Schematic-driven LVS command"): `lvs -layout <cell> <schematic>
-/// [<setup>]`, each argument one command word; nullopt without a schematic
+/// "Schematic-driven LVS command"): `schematic lvs -layout <cell> [<setup>]`
+/// (the active schematic against <cell>; without a setup the active
+/// schematic PDK's netgen setup, R9-SCHEM-1; an unsaved document is refused,
+/// R9-SCHEM-2), each argument one command word; nullopt without a schematic
 /// path or a layout cell.
 [[nodiscard]] std::optional<std::string> schematic_lvs_line(std::string_view cell, std::string_view schematic,
                                                             std::string_view setup = {});

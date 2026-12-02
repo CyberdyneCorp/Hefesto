@@ -241,9 +241,9 @@ TEST_CASE("A schematic input edit makes the chip stale", "[cap:lvs-command][req:
 }
 
 TEST_CASE("Run LVS from the Schematic tab", "[cap:lvs-command][req:LVS status chip]") {
-  CHECK(schematic_lvs_line("inv", "/p/inv.sch") == "lvs -layout inv /p/inv.sch");
-  CHECK(schematic_lvs_line("inv", "/my designs/inv.sch", "sky130A") ==
-        "lvs -layout inv {/my designs/inv.sch} sky130A");
+  // The schematic LVS command (SCHEM, M9 R9): the active schematic, its PDK's setup by default.
+  CHECK(schematic_lvs_line("inv", "/p/inv.sch") == "schematic lvs -layout inv");
+  CHECK(schematic_lvs_line("my inv", "/my designs/inv.sch", "sky130A") == "schematic lvs -layout {my inv} sky130A");
   CHECK_FALSE(schematic_lvs_line("", "/p/inv.sch"));
   CHECK_FALSE(schematic_lvs_line("inv", ""));
 }

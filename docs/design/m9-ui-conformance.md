@@ -50,7 +50,7 @@ until then. No PNG render exists yet (`docs/images/ui/m9-lvs-browser.png`, `-lig
 | Chip activation opens the browser | the chip is a `Role::button`; click toggles the card (`show_lvs_browser`); accessible name = the label | model; no capture yet |
 | `LVS stale` after a layout edit | `LvsEditWatch` (round 4) | model: "Edit after a match" (`lvs_probe_test.cpp`) |
 | `LVS stale` after a schematic input edit | `LvsSchematicWatch` (undo mark of each open schematic) → `lvs::note_input_edit` (LVSCMD) | model: "A schematic input edit makes the chip stale" |
-| Run LVS (Schematic tab) | top bar button beside Netlist, in the group that gives way first; `lvs -layout <cell> <schematic>` as a typed line (`schematic_lvs_line`), then opens the browser | model: "Run LVS from the Schematic tab"; SCHEM's schematic LVS command may replace the line (open item) |
+| Run LVS (Schematic tab) | top bar button beside Netlist, in the group that gives way first; `schematic lvs -layout <cell>` (SCHEM's schematic LVS command: the active schematic, its PDK's netgen setup; M9 R9 integration) as a typed line (`schematic_lvs_line`), then opens the browser | model: "Run LVS from the Schematic tab" |
 
 ## Result browser card
 

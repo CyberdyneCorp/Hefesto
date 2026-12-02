@@ -160,8 +160,8 @@ MainWindow::TopButton MainWindow::add_lvs_run_button(ui::Box& row) {
   button->set_size(width, static_cast<float>(kButtonHeight));
   button->set_role(ui::Role::button);
   button->set_accessible_name(kLabel);
-  button->set_tooltip("lvs -layout <cell> <schematic>: compare the layout cell named like the open schematic "
-                      "(else the shown layout) with that schematic");
+  button->set_tooltip("schematic lvs -layout <cell>: compare the layout cell named like the open schematic "
+                      "(else the shown layout) with that schematic, using its PDK's netgen setup");
   button->on_click([this](float, float) {
     if (const std::optional<std::string> line = schematic_lvs_command()) {
       run_typed_line(*line);
