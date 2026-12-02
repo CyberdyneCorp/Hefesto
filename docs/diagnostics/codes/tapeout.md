@@ -59,12 +59,12 @@ Codes of the ports to the parallel changes (`tapeout/shuttle/ports/`;
 Q-TAPEOUT-26). The stub ports stand in until the seal-ring, fill and
 sign-off adapters land; none of them can make a package `ready`.
 
-- `TAPEOUT-SHUTTLE-001`: `seal ring required by <profile>: the seal-ring
-  generator is not available in this build and no cell matches <pattern>`.
+- `TAPEOUT-SHUTTLE-001`: `seal ring required by <profile>: the seal ring
+  generator is not available in this build and no cell matches <patterns>`.
   Returned by the stub seal-ring port's `place`; export stops unless
   `-draft` is given, and a draft package is never ready (Q-TAPEOUT-26).
 - `TAPEOUT-SHUTTLE-002`: `fill required by <profile>: the fill generator is
-  not available in this build and no cell matches <pattern>`. Returned by
+  not available in this build and no cell matches <patterns>`. Returned by
   the stub fill port's `ensure`; same rule as 001.
 - `TAPEOUT-SHUTTLE-003`: `sign-off checklist not available in this build`.
   The stub sign-off port reports every profile check `not-run` with
