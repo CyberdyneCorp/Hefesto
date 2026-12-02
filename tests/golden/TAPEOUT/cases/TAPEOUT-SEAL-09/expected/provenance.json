@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "case": "TAPEOUT-SEAL-09",
+  "area": "TAPEOUT",
+  "tool": "magic",
+  "tool_version": "8.3.694",
+  "tool_commit": "fc5daa9e2856b89a0a3056f296ded1fd4474e39e",
+  "reference_captured": false,
+  "hand_derived": {
+    "reason": "hand-derived oracle (design D14): the reference generator does not check its input (W = 20 gives `array 0 -1 ...`), so the expected result is derived from requirement \"Seal ring input validation\" by tools/golden/authoring/tapeout_seal_cases.py seal_09()",
+    "decisions": [
+      "Q-TAPEOUT-41"
+    ],
+    "derivation": "tools/golden/authoring/tapeout_seal_cases.py seal_09()"
+  },
+  "outputs": {
+    "result.txt": "03bb14ab997400cfef95616d5f6055cdda088eb2611e0472c37981eeb60aab97"
+  }
+}
