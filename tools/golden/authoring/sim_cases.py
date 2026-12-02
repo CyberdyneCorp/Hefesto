@@ -555,13 +555,13 @@ def magic_script(cell: str, steps: list[tuple[str, str]], edit: list[str] = ()) 
 
 
 MIN_MODELS = ".model nfet nmos level=1 vto=0.5 kp=200u\n.model pfet pmos level=1 vto=-0.5 kp=100u"
-INV_BINDS = "in=in out=out GND=0 VDD=vdd"
-BUF_BINDS = "A=in Y=out GND=0 VDD=vdd"
+INV_BINDS = "in=in out=out GND=GND VDD=vdd"
+BUF_BINDS = "A=in Y=out GND=GND VDD=vdd"
 
 
 def layout_tb(name: str, inc: str, analysis: str = ".tran 10p 10n", sources: str = "") -> str:
     src = sources or "Vdd vdd 0 3.3\nVin in 0 pulse(0 3.3 1n 100p 100p 4n 8n)"
-    # Magic writes the global labels GND! and VDD! as '.global VDD GND': GND is tied to ground here.
+    # Magic writes the global labels GND! and VDD! as '.global VDD GND': the DUT's GND port stays on that global node, which Vgnd ties to ground (binding it to 0 makes the run fail).
     return f".include /work/out/{inc}\n{MIN_MODELS}\n{src}\nVgnd GND 0 0\n@XDUT@\n{analysis}"
 
 
@@ -635,7 +635,7 @@ def net_layout_cases() -> list[Case]:
                     files={"inv.mag": inv_mag(labels)})
     c.run.append("dutinc out/inv.spice out/inv.inc")
     tb_case(c, Deck("tb", layout_tb("tb", "inv.inc", ".op"), ["op1"], raw="op.raw"), "inv.inc", "inv",
-            "A=in a=out GND=0 VDD=vdd", "op")
+            "A=in a=out GND=GND VDD=vdd", "op")
     c.outputs += [raw_out("op.raw"), MESSAGES, EXITS]
     out.append(c)
     c = layout_case("SIM-NET-12", NET, ["Deck delivery"],
@@ -788,8 +788,10 @@ def res_cases() -> list[Case]:
                       ["sim testbench new res02", *(f"catch {{sim analysis add {card[1:]}}} err; puts $err"
                                                      for _, card in BAD_ANALYSES)],
                       WHOLE, outputs=[MESSAGES, EXITS]))
-    # v(a) = 1/(1n - time) diverges at 1 ns: the step shrinks until ngspice gives up ('Timestep too small').
-    stiff = "B1 a 0 V = 1/(1n - time)\nR1 a 0 1k\n.tran 1p 2n"
+    # A diode switched by a 1 fs edge under tolerances no float can meet: the step shrinks until ngspice gives
+    # up ('Timestep too small'). (A source diverging at 1 ns, golden-capture run 46802470829, still completed.)
+    stiff = ("V1 in 0 pulse(0 5 1n 1f 1f 1n 2n)\nR1 in out 1\nD1 out 0 dmod\nC1 out 0 1f\n.model dmod d is=1e-14\n"
+             ".options reltol=1e-20 abstol=1e-30 vntol=1e-30 chgtol=1e-40\n.tran 1p 10n")
     out.append(single("SIM-RES-03", RES, ["Job lifecycle"],
                       "A deck failing with 'Timestep too small': the final state, the diagnostic and the partial data "
                       "(the reference's messages and the plot it keeps).",

@@ -54,6 +54,6 @@ magic_run /work/input/dut.tcl
 [ -f out/inv-before.spice ] || echo 'inv-before.spice: not written' >> out/messages.txt
 [ -f out/inv.spice ] || echo 'inv.spice: not written' >> out/messages.txt
 dutinc out/inv.spice out/inv.inc
-tb tb "$(xdut out/inv.inc inv in=in out=out GND=0 VDD=vdd)" tran
+tb tb "$(xdut out/inv.inc inv in=in out=out GND=GND VDD=vdd)" tran
 ng tran tran
 exit 0

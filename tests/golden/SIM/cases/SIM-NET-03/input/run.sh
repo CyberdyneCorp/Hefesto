@@ -53,7 +53,7 @@ tb() { sed "s|@XDUT@|$2|" "/work/input/ref/$1.cir" > "/work/input/ref/$3.cir"; }
 magic_run /work/input/dut.tcl
 [ -f out/buf.spice ] || echo 'buf.spice: not written' >> out/messages.txt
 dutinc out/buf.spice out/buf.inc
-tb tb "$(xdut out/buf.inc buf A=in Y=out GND=0 VDD=vdd)" tran
+tb tb "$(xdut out/buf.inc buf A=in Y=out GND=GND VDD=vdd)" tran
 ng tran tran
 sed -n 's/^  *\([^ ][^:]*[^ ]\) *: .*/\1/p' runs/tran.log | sort > out/vectors.txt
 exit 0

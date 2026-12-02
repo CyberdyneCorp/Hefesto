@@ -53,11 +53,11 @@ tb() { sed "s|@XDUT@|$2|" "/work/input/ref/$1.cir" > "/work/input/ref/$3.cir"; }
 magic_run /work/input/dut.tcl
 [ -f out/buf.spice ] || echo 'buf.spice: not written' >> out/messages.txt
 dutinc out/buf.spice out/buf.inc
-tb tb_all "$(xdut out/buf.inc buf A=in Y=out GND=0 VDD=vdd)" all
+tb tb_all "$(xdut out/buf.inc buf A=in Y=out GND=GND VDD=vdd)" all
 ng all all
-tb tb_default "$(xdut out/buf.inc buf A=in Y=out GND=0 VDD=vdd)" default
+tb tb_default "$(xdut out/buf.inc buf A=in Y=out GND=GND VDD=vdd)" default
 ng default default
-tb tb_currents "$(xdut out/buf.inc buf A=in Y=out GND=0 VDD=vdd)" currents
+tb tb_currents "$(xdut out/buf.inc buf A=in Y=out GND=GND VDD=vdd)" currents
 ng currents currents
 ng sky130 sky130 'set ngbehavior=hsa'
 for f in all default currents sky130; do awk -v m=$f '/^Binary:/ {exit} f {print m ": " $2} /^Variables:/ {f = 1}' out/$f.raw; done > out/names.txt

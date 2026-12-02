@@ -53,12 +53,12 @@ tb() { sed "s|@XDUT@|$2|" "/work/input/ref/$1.cir" > "/work/input/ref/$3.cir"; }
 magic_run /work/input/dut.tcl
 [ -f out/buf.spice ] || echo 'buf.spice: not written' >> out/messages.txt
 dutinc out/buf.spice out/buf.inc
-tb tb_default "$(xdut out/buf.inc buf A=in Y=out GND=0 VDD=vdd)" default
+tb tb_default "$(xdut out/buf.inc buf A=in Y=out GND=GND VDD=vdd)" default
 ng default default
-tb tb_all "$(xdut out/buf.inc buf A=in Y=out GND=0 VDD=vdd)" all
+tb tb_all "$(xdut out/buf.inc buf A=in Y=out GND=GND VDD=vdd)" all
 ng all all
-tb tb_currents "$(xdut out/buf.inc buf A=in Y=out GND=0 VDD=vdd)" currents
+tb tb_currents "$(xdut out/buf.inc buf A=in Y=out GND=GND VDD=vdd)" currents
 ng currents currents
-tb tb_list "$(xdut out/buf.inc buf A=in Y=out GND=0 VDD=vdd)" list
+tb tb_list "$(xdut out/buf.inc buf A=in Y=out GND=GND VDD=vdd)" list
 ng list list
 exit 0

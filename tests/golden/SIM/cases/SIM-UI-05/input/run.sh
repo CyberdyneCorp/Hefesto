@@ -53,6 +53,6 @@ tb() { sed "s|@XDUT@|$2|" "/work/input/ref/$1.cir" > "/work/input/ref/$3.cir"; }
 magic_run /work/input/dut.tcl
 [ -f out/inv.spice ] || echo 'inv.spice: not written' >> out/messages.txt
 dutinc out/inv.spice out/inv.inc
-tb tb "$(xdut out/inv.inc inv in=in out=out GND=0 VDD=vdd)" op
+tb tb "$(xdut out/inv.inc inv in=in out=out GND=GND VDD=vdd)" op
 ng op op
 exit 0
