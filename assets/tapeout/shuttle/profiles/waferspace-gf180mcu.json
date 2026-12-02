@@ -1,0 +1,176 @@
+{
+  "id": "waferspace-gf180mcu",
+  "version": 1,
+  "title": "wafer.space GF180MCU",
+  "url": "https://wafer.space/",
+  "aliases": [],
+  "pdk": {
+    "family": "gf180mcu",
+    "variants": [
+      "gf180mcuD"
+    ]
+  },
+  "slots": [
+    {
+      "name": "1x1",
+      "width_um": 3932.0,
+      "height_um": 5122.0
+    },
+    {
+      "name": "0p5x1",
+      "width_um": 1936.0,
+      "height_um": 5122.0
+    },
+    {
+      "name": "1x0p5",
+      "width_um": 3932.0,
+      "height_um": 2531.0
+    },
+    {
+      "name": "0p5x0p5",
+      "width_um": 1936.0,
+      "height_um": 2531.0
+    }
+  ],
+  "top": {
+    "pattern": "*",
+    "equals_file_stem": true
+  },
+  "layers": {
+    "valid": [],
+    "forbidden": [
+      {
+        "name": "Via5",
+        "layer": 82,
+        "datatype": 0
+      },
+      {
+        "name": "MetalTop",
+        "layer": 53,
+        "datatype": 0
+      }
+    ],
+    "boundary": "",
+    "pin_layers": [],
+    "power_pins": []
+  },
+  "requires": {
+    "seal_ring": true,
+    "fill": true,
+    "lvs": false,
+    "origin_zero": true,
+    "dbu_0_001": true,
+    "seal_ring_cell": [
+      "*sealring*",
+      "*seal_ring*"
+    ],
+    "fill_cell": [
+      "*FILL*",
+      "*fill*"
+    ],
+    "identification_cells": [
+      "gf180mcu_ws_ip__qrcode_id",
+      "gf180mcu_ws_ip__shuttle_id",
+      "gf180mcu_ws_ip__project_id",
+      "gf180mcu_ws_ip__marker"
+    ],
+    "identification_option": "cob"
+  },
+  "checks": [
+    {
+      "id": "check-top-level",
+      "program_name": "KLayout.CheckTopLevel",
+      "severity": "error",
+      "waivable": false
+    },
+    {
+      "id": "check-size",
+      "program_name": "KLayout.CheckSize",
+      "severity": "error",
+      "waivable": false
+    },
+    {
+      "id": "check-pad-mask",
+      "program_name": "KLayout.CheckPadMask",
+      "severity": "error",
+      "waivable": false,
+      "option": "cob"
+    },
+    {
+      "id": "generate-id",
+      "program_name": "KLayout.GenerateID",
+      "severity": "error",
+      "waivable": false
+    },
+    {
+      "id": "density",
+      "program_name": "KLayout.Density",
+      "severity": "error",
+      "waivable": false
+    },
+    {
+      "id": "zero-area-polygons",
+      "program_name": "KLayout.ZeroAreaPolygons",
+      "severity": "error",
+      "waivable": false
+    },
+    {
+      "id": "antenna",
+      "program_name": "KLayout.Antenna",
+      "severity": "error",
+      "waivable": false
+    },
+    {
+      "id": "magic-drc",
+      "program_name": "Magic.DRC",
+      "severity": "warning",
+      "waivable": false
+    },
+    {
+      "id": "klayout-drc",
+      "program_name": "KLayout.DRC",
+      "severity": "error",
+      "waivable": false
+    }
+  ],
+  "package": [
+    {
+      "path": "{top}.gds",
+      "generator": "gds",
+      "required": true
+    }
+  ],
+  "template_marker": {
+    "paths": [],
+    "template_url": "https://github.com/wafer-space/gf180mcu-project-template"
+  },
+  "external_steps": [
+    "upload on platform.wafer.space"
+  ],
+  "verification": {
+    "sources": [
+      {
+        "url": "https://wafer.space/",
+        "commit": "",
+        "date_read": "2026-12-02"
+      },
+      {
+        "url": "https://github.com/wafer-space/gf180mcu-precheck",
+        "commit": "9b4e7dab6af073d02b81ecc368069540d2f67db9",
+        "date_read": "2026-12-02"
+      }
+    ],
+    "unverified": [
+      {
+        "fact": "who inserts the fill (the profile requires it in the layout, Q-TAPEOUT-20)",
+        "check_against": "https://wafer.space/"
+      },
+      {
+        "fact": "who inserts the seal ring (the profile requires it in the layout, Q-TAPEOUT-20)",
+        "check_against": "https://wafer.space/"
+      }
+    ],
+    "last_confirmed": "2026-12-02"
+  },
+  "notes": "GF180MCU Run 3: submission deadline 16 December 2026. Slots 1x1, 0p5x1, 1x0p5 and 0p5x0p5 of a 3932 um x 5122 um die with a 60 um saw street; a seal ring of about 26 um per side lies inside the slot. The top cell is chip_top by default and equals the file stem unless -top overrides it. Layout formats .gds, .gds.gz and .oas. KLayout.CheckPadMask runs with Chip-on-Board (--cob) only. Magic.DRC runs with ERROR_ON_MAGIC_DRC false and does not gate."
+}
