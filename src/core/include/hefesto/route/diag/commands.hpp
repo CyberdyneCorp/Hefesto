@@ -5,7 +5,7 @@
 // router-maze-iroute; openspec/changes/m10-plot-route/design.md D12,
 // "Area contracts" IROUTE).
 //
-// Until IROUTE lands, both fail with CORE-NOTIMPL-010.
+// Informative diagnostics with no layout effect (route/diag/commands.cpp).
 // cmd::register_all_commands calls register_route_diag_commands.
 //
 // Owner: IROUTE.

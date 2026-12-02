@@ -78,18 +78,18 @@ TEST_CASE("the stripper reports a file it cannot rewrite and continues",
   CHECK(files.inner.read("/d/good.mag").value() == "x\n");
 }
 
-TEST_CASE("mazeroute is registered and says it arrives with the maze router (M10)",
-          "[cap:scripting-auxiliary-tools]") {
-  // Q-SCRIPT-30: the "Netlist maze-routing script" requirement is tested
-  // with router-maze-iroute in M10; until then the command names it.
+TEST_CASE("mazeroute is registered as a procedure and reads its netlist file",
+          "[cap:scripting-auxiliary-tools][req:Netlist maze-routing script]") {
+  // Q-SCRIPT-30: the M4 stub (TOOLS-MAZE-001) is retired; the behaviour is
+  // tested in mazeroute_test.cpp. Both names reach the command.
   Session s;
-  const auto r = s.run("mazeroute f.net");
-  REQUIRE_FALSE(r.ok());
-  REQUIRE_FALSE(r.diagnostics.empty());
-  CHECK(r.diagnostics.front().code == tools::codes::kMazeRoute);
-  CHECK(r.diagnostics.front().text.find("router-maze-iroute") != std::string::npos);
-  CHECK(r.diagnostics.front().text.find("M10") != std::string::npos);
-  CHECK(s.run("magic::mazeroute").diagnostics.front().code == tools::codes::kMazeRoute);
+  for (const char* line : {"mazeroute nothere", "magic::mazeroute nothere"}) {
+    const auto r = s.run(line);
+    REQUIRE(r.ok());
+    CHECK(r.value.to_string() == "1");
+    REQUIRE_FALSE(r.diagnostics.empty());
+    CHECK(r.diagnostics.front().code == tools::codes::kMazeNoFile);
+  }
 }
 
 TEST_CASE("the socket server, BSI helpers, rev-0 toolkit and tech builder are not loaded",

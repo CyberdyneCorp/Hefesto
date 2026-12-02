@@ -154,4 +154,11 @@ std::vector<std::string> command_file_lines(std::string_view text) {
   return out;
 }
 
+std::optional<std::string_view> source_line_prefix(std::string_view word, bool magic_compat) noexcept {
+  if (magic_compat || word.size() < 2 || word[0] != ':' || word[1] == ':') {
+    return std::nullopt;
+  }
+  return word.substr(1);
+}
+
 }  // namespace hefesto::ui

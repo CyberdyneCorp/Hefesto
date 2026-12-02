@@ -16,7 +16,9 @@
 #include <string>
 
 #include "hefesto/db/cell.hpp"
+#include "hefesto/db/label.hpp"
 #include "hefesto/display/export/export.hpp"
+#include "hefesto/display/font.hpp"
 #include "hefesto/platform/file_system.hpp"
 #include "hefesto/tech/technology.hpp"
 
@@ -148,6 +150,43 @@ TEST_CASE("A crafted label extent does not overflow the window's scene area", kT
   CHECK(options.label_extent > 0);
   std::ostringstream out;
   CHECK(display::export_window_svg(window, f.sources(true), out).ok());
+}
+
+TEST_CASE("The scene gives a font label's rotation, font name and text box to the export",
+          "[cap:hefesto-rendering][req:View export to SVG and PNG]") {
+  // Q-MISC-110 (a): build_scene fills the SceneLabel fields the SVG text
+  // uses; the window export then writes the label's integer angle and font.
+  Fixture f;
+  auto font = std::make_shared<display::OutlineFont>();
+  font->name = "Tiny";
+  font->extents = db::Rect{0, 0, 4, 8};
+  display::GlyphOutline& bar = font->glyphs[static_cast<std::size_t>('I' - 32)];
+  bar.advance = db::Point{4, 0};
+  bar.bbox = db::Rect{0, 0, 4, 8};
+  bar.contours = {{{1, 0}, {3, 0}, {3, 8}, {1, 8}}};
+  f.fonts.fonts.push_back(font);
+  db::Label label;
+  label.text = "I";
+  label.rect = db::Rect{10, 2, 10, 2};
+  label.justification = 2;  // GEO_NORTHEAST
+  label.font = 0;
+  label.size = 64;
+  label.rotation = 90;
+  f.top->labels().push_back(label);
+  const auto scene = display::build_scene(*f.top, *f.tech, f.styles, f.fonts, display::SceneOptions{});
+  REQUIRE(scene.ok());
+  REQUIRE(scene.value().labels.size() == 1);
+  const display::SceneLabel& out = scene.value().labels[0];
+  CHECK(out.font_label);
+  CHECK(out.rotation == 90);
+  CHECK(out.font_name == "Tiny");
+  CHECK(out.text_box == db::Rect{0, 0, 32, 64});  // 4 x 8 units in 1/8 units, north-east of the point
+  CHECK(out.text_box == display::font_label_geometry(label, *font).text_box);
+  view::LayoutWindow& window = f.window();
+  std::ostringstream svg;
+  REQUIRE(display::export_window_svg(window, f.sources(false), svg).ok());
+  CHECK(contains(save("window_font_label", svg.str()), R"(font-family="Tiny, Helvetica, Arial, sans-serif")"));
+  CHECK(contains(svg.str(), R"(transform="rotate(-90 )"));
 }
 
 TEST_CASE("Null-display styles need a styletype", kTag) {

@@ -500,3 +500,40 @@ Magic reference: fc5daa9e (8.3.694).
 - Options: accept | always name the sandbox
 - Recommendation: accept.
 - Resolution: compat (user decision 2026-11-12) — the ON-mode text is kept as implemented (X-2 tier 2). Approved 2026-11-12.
+
+### Q-SCRIPT-60: `mazeroute` routes comment and blank-looking lines as terminals
+- Kind: compat
+- Status: approved 2026-12-01 (user decision with the recommended option; proposed 2026-11-30, raised by M10 round 3 MAZETOOL; implemented as recommended)
+- Magic behavior: `mazeroute` separates nets only at an empty line (`if {$line == ""}`); every other line is a terminal name. A `#` comment line is routed as a label named `# ...`, and a line of spaces or tabs does not end the net, so the nets before and after it are chained into one (a short between two nets when the routes succeed). Magic's own netlist reader treats `#` lines as comments and ends a net at an empty line or a line starting with a space.
+- Evidence: tcltk/mazeroute.tcl:23-32; netmenu/NMnetlist.c:468-485 (fc5daa9e)
+- Options: replicate | compat (ON: the script's rule; OFF: a line of spaces and tabs also separates nets, a line starting with `#` is a comment) | compat with Magic's netlist-reader rule OFF (a line starting with a space separates)
+- Recommendation: compat. OFF keeps terminals that start with a space (as SCRIPT-AUX-02's input has them), so only lines with no terminal in them change meaning. Branch point `tools::NetLineRules`; tests "mazeroute routes comment and blank-looking lines as terminals with magic-compat ON" and "mazeroute skips comments and separates at blank lines with magic-compat OFF" (`tests/unit/tools/mazeroute_test.cpp`).
+- Resolution: approved 2026-12-01 as recommended, as implemented: compat. OFF keeps terminals that start with a space (as SCRIPT-AUX-02's input has them), so only lines with no terminal in them change meaning. Branch point `tools::NetLineRules`; tests "mazeroute routes comment and blank-looking lines as terminals with magic-compat ON" and "mazeroute skips comments and separates at blank lines with magic-compat OFF" (`tests/unit/tools/mazeroute_test.cpp`).
+
+### Q-SCRIPT-61: An interrupt stops one route of `mazeroute`, not the file
+- Kind: compat
+- Status: approved 2026-12-01 (user decision with the recommended option; proposed 2026-11-30, raised by M10 round 3 MAZETOOL; implemented as recommended)
+- Magic behavior: `mazeroute` is a Tcl procedure; each `iroute route` it runs goes through `TxTclDispatch`, which clears `SigInterruptPending` before the command. The interrupt key therefore stops the route running at the time (`Route interrupted`, ignored by the script) and the next route starts; an interrupt pressed between two routes is lost. A long netlist cannot be stopped short of one interrupt per remaining route.
+- Evidence: tcltk/mazeroute.tcl:23-33; textio/txCommands.c:1491-1510 (fc5daa9e)
+- Options: replicate | compat (ON: each route clears a pending interrupt, as Magic; OFF: a user interrupt ends the file) | fix
+- Recommendation: compat. Branch point `ContextRunner::run` (ON) and `interrupt_stop` (OFF) in `tools/mazeroute.cpp`; tests "an interrupt stops one route of mazeroute with magic-compat ON" and "an interrupt ends mazeroute with magic-compat OFF".
+- Amendment (round 3 review, 2026-12-01): OFF stops on a user interrupt only: the session's interrupt flag is pending, or `iroute` counted the interrupt key for the route (`IrouteSession::user_interrupts`; `iroute` clears the flag itself after painting a best-before-interrupt path). The result text is not used: a route stopped by its `-timeout 3` or by the search-memory limit also answers `Route interrupted`, and it no longer ends the file. Tests "regression: a route stopped by its timeout does not end mazeroute with magic-compat OFF" and "a route stopped by the interrupt key is counted for mazeroute".
+- Resolution: approved 2026-12-01 as recommended, as implemented: compat. Branch point `ContextRunner::run` (ON) and `interrupt_stop` (OFF) in `tools/mazeroute.cpp`; tests "an interrupt stops one route of mazeroute with magic-compat ON" and "an interrupt ends mazeroute with magic-compat OFF". With the round-3 amendment (OFF stops on a user interrupt only).
+
+### Q-SCRIPT-62: Size limit of the `mazeroute` netlist file
+- Kind: fix (resource limit)
+- Status: approved 2026-11-30 (standing rule for crafted-input resource limits, 2026-11-25; raised by M10 round 3 MAZETOOL)
+- Magic behavior: `mazeroute` reads the file line by line with no limit; Tcl keeps each line in memory, and a file of one huge line takes memory in proportion.
+- Evidence: tcltk/mazeroute.tcl:19-33 (fc5daa9e)
+- Options: no limit | refuse a file over a fixed size before routing
+- Recommendation: refuse a netlist file over 64 MiB (`tools::kMaxNetFileBytes`) in both modes, with `Netlist file F is larger than 67108864 bytes; nothing routed.` (TOOLS-MAZE-003, warning) and the result `1`, as for an unreadable file. A real `.net` file is a few bytes per terminal, so 64 MiB is millions of terminals, each a route of up to 3 s.
+- Resolution: fix in both modes — a netlist file over 64 MiB is refused before any route with TOOLS-MAZE-003 and the result `1`. Test "mazeroute refuses a netlist file over 64 MiB" (`tests/unit/tools/mazeroute_test.cpp`).
+
+### Q-SCRIPT-63: `mazeroute` never closes its netlist file
+- Kind: bug
+- Status: approved 2026-12-01 (user decision with the recommended option; proposed 2026-11-30, raised by M10 round 3 MAZETOOL; implemented as recommended)
+- Magic behavior: the procedure opens the file and never closes the channel (no `close $fnet`), so each run leaks one Tcl channel and its file descriptor until Magic exits; `file channels` lists them.
+- Evidence: tcltk/mazeroute.tcl:12-34 (fc5daa9e); `loadnetlist` and `loadfailed` in the same file do close theirs
+- Options: replicate | fix
+- Recommendation: fix in both modes: the file is read whole (within Q-SCRIPT-62's limit) and released before the first route. Nothing a script can observe besides the channel list changes.
+- Resolution: approved 2026-12-01 as recommended, as implemented: fix in both modes: the file is read whole (within Q-SCRIPT-62's limit) and released before the first route. Nothing a script can observe besides the channel list changes.

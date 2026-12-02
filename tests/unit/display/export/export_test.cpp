@@ -17,9 +17,12 @@
 #include <sstream>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
+#include "hefesto/db/label.hpp"
 #include "hefesto/display/export/export.hpp"
+#include "hefesto/display/font.hpp"
 
 namespace display = hefesto::display;
 namespace db = hefesto::db;
@@ -436,6 +439,48 @@ TEST_CASE("PNG export draws font label glyphs from their outlines", kTag) {
   CHECK(decode(png_of(scene, options(8, 8))).rgb(2, 1) == 0x000000);
 }
 
+TEST_CASE("PNG export draws a rotated font label's glyphs on hand-computed pixels", kTag) {
+  // Font `Tiny`: 8 font units high; `I` is the bar (1,0)-(3,8), advance 4.
+  // At size 64 (1/8 units: 8 units high) one font unit is one layout unit.
+  // Justified north-east of (10,2), the text box is (0,0)-(4,8) units from
+  // that point; turned by 90 degrees about it the bar becomes
+  // (2,3)-(10,5): pixel columns 2..9, rows 3..4 (centres inside).
+  display::OutlineFont font;
+  font.name = "Tiny";
+  font.extents = db::Rect{0, 0, 4, 8};
+  display::GlyphOutline& bar = font.glyphs[static_cast<std::size_t>('I' - 32)];
+  bar.advance = db::Point{4, 0};
+  bar.bbox = db::Rect{0, 0, 4, 8};
+  bar.contours = {{{1, 0}, {3, 0}, {3, 8}, {1, 8}}};
+  db::Label source;
+  source.text = "I";
+  source.rect = db::Rect{10, 2, 10, 2};
+  source.justification = 2;  // GEO_NORTHEAST
+  source.font = 0;
+  source.size = 64;
+  source.rotation = 90;
+  display::LayoutScene scene;
+  display::SceneLabel label;
+  label.text = source.text;
+  label.font_label = true;
+  label.size = source.size;
+  label.rotation = source.rotation;
+  label.style = style(0xffff00, display::kStyleLabels);
+  label.rect = source.rect;
+  label.outline_polygons = display::font_label_polygons(source, font);
+  scene.labels.push_back(label);
+  const Png png = decode(png_of(scene, options(16, 16)));
+  for (const auto& [x, y] : {std::pair{2U, 3U}, std::pair{9U, 4U}, std::pair{5U, 3U}, std::pair{5U, 4U}}) {
+    INFO(x << "," << y);
+    CHECK(png.rgb(x, y) == 0xffff00);
+  }
+  for (const auto& [x, y] : {std::pair{1U, 3U}, std::pair{10U, 4U}, std::pair{5U, 5U}, std::pair{5U, 2U},
+                            std::pair{11U, 6U}}) {  // (11,6): the unrotated bar
+    INFO(x << "," << y);
+    CHECK(png.rgb(x, y) == 0x000000);
+  }
+}
+
 /// metal1_scene() at 64 x 48 as PNG, in hexadecimal: the bytes every platform
 /// writes (no rotated label; zlib 1.3.1 is built from its pinned sources).
 constexpr std::string_view kMetal1PngHex =
@@ -515,11 +560,70 @@ TEST_CASE("SVG writes a font label's text on its rendered box at its pixel heigh
   label.style = style(0xffff00, display::kStyleLabels);
   label.rect = db::Rect{2, 2, 2, 2};
   label.font_bbox = db::Rect{2, 3, 20, 11};
+  label.text_box = db::Rect{0, 8, 144, 72};  // 1/8 units from the centre (2,2): (2,3)-(20,11)
   scene.labels.push_back(label);
   const std::string svg = svg_of("font_label", scene, options(32, 16));
   CHECK(contains(svg, R"(<text x="2" y="13" font-family="Helvetica, Arial, sans-serif" font-size="8" fill="#ffff00">clk</text>)"));
   scene.labels[0].size = 32;  // 4 pixels: under the 5-pixel threshold, no text
   CHECK_FALSE(contains(svg_of("font_label_small", scene, options(32, 16)), "clk"));
+}
+
+namespace {
+
+/// A font label `clk` of font FreeSans, 8 pixels high, its text box 8 x 8
+/// units to the north-east of (10,4), turned by `rotation` degrees.
+display::LayoutScene rotated_font_label(std::int32_t rotation) {
+  display::LayoutScene scene;
+  display::SceneLabel label;
+  label.text = "clk";
+  label.font_label = true;
+  label.size = 64;
+  label.style = style(0xffff00, display::kStyleLabels);
+  label.rect = db::Rect{10, 4, 10, 4};
+  label.font_bbox = db::Rect{2, 0, 18, 12};
+  label.text_box = db::Rect{0, 0, 64, 64};
+  label.rotation = rotation;
+  label.font_name = "FreeSans";
+  scene.labels.push_back(label);
+  return scene;
+}
+
+}  // namespace
+
+TEST_CASE("SVG writes a rotated font label's text with its integer angle and font name", kTag) {
+  // Q-MISC-110 (a): rotate(-r) about the centre of the label rectangle
+  // (45 degrees: outside [90, 270), so no upright turn),
+  // pixel (10,4), row 16 - 4 = 12 from the top; the text box's lower-left
+  // corner is that same pixel.
+  const std::string svg = svg_of("font_label_rotated", rotated_font_label(45), options(32, 16));
+  CHECK(contains(svg, R"(<text x="10" y="12" font-family="FreeSans, Helvetica, Arial, sans-serif" font-size="8" )"
+                      R"x(fill="#ffff00" transform="rotate(-45 10 12)">clk</text>)x"));
+  // A negative angle is written in [0, 360).
+  CHECK(contains(svg_of("font_label_rotated_neg", rotated_font_label(-90), options(32, 16)),
+                 R"x(transform="rotate(-270 10 12)">clk</text>)x"));
+  // Unrotated: no transform.
+  CHECK(contains(svg_of("font_label_rotated_0", rotated_font_label(0), options(32, 16)),
+                 R"(fill="#ffff00">clk</text>)"));
+}
+
+TEST_CASE("SVG turns a font label rotated from 90 up to 270 degrees upright as its glyphs", kTag) {
+  // The glyphs are also turned by 180 degrees about the text box's centre:
+  // the reflection through it is translate(x0 + x1, y0 + y1) scale(-1) in
+  // SVG rows, the box being columns 10..18 and rows 4..12 from the top.
+  const std::string svg = svg_of("font_label_flipped", rotated_font_label(180), options(32, 16));
+  CHECK(contains(svg, R"(<text x="10" y="12" font-family="FreeSans, Helvetica, Arial, sans-serif" font-size="8" )"
+                      R"x(fill="#ffff00" transform="rotate(-180 10 12) translate(28 16) scale(-1)">clk</text>)x"));
+  // 90 is the first angle turned upright (font_label_polygons: [90, 270)).
+  CHECK(contains(svg_of("font_label_flipped_90", rotated_font_label(90), options(32, 16)),
+                 R"x(transform="rotate(-90 10 12) translate(28 16) scale(-1)">clk</text>)x"));
+}
+
+TEST_CASE("SVG keeps a font name that is not a plain identifier out of font-family", kTag) {
+  display::LayoutScene scene = rotated_font_label(0);
+  scene.labels[0].font_name = "Bad\" Name";
+  const std::string svg = svg_of("font_label_bad_name", scene, options(32, 16));
+  CHECK(contains(svg, R"(font-family="Helvetica, Arial, sans-serif" font-size="8")"));
+  CHECK_FALSE(contains(svg, "Bad"));
 }
 
 TEST_CASE("cross styles draw both diagonals, skipped under 4 pixels", kTag) {

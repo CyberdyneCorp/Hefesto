@@ -48,6 +48,10 @@ inline constexpr std::string_view kValueCount = "ROUTE-IROUTE-006";
 inline constexpr std::string_view kSaveFile = "ROUTE-IROUTE-007";
 inline constexpr std::string_view kPenaltyRange = "ROUTE-IROUTE-008";
 inline constexpr std::string_view kNoWindow = "ROUTE-IROUTE-009";
+inline constexpr std::string_view kRouteOption = "ROUTE-IROUTE-010";
+inline constexpr std::string_view kRouteSetup = "ROUTE-IROUTE-011";
+inline constexpr std::string_view kRouteFailed = "ROUTE-IROUTE-012";
+inline constexpr std::string_view kAlreadyRouted = "ROUTE-IROUTE-013";
 
 /// LookupStruct over `table`: the index of the exact match, else of the
 /// only entry `word` is a prefix of (letters compared without case); -1
@@ -59,6 +63,9 @@ inline constexpr std::string_view kNoWindow = "ROUTE-IROUTE-009";
 /// StrIsInt then atoi, or nullopt when the word is not an integer or does
 /// not fit in an int (Q-LEGACY-120: Magic's atoi wraps).
 [[nodiscard]] std::optional<int> magic_int(std::string_view word) noexcept;
+/// SetNoisyBool's table (unique prefixes of yes no true false 1 0 on
+/// off); nullopt when the word is ambiguous or matches none.
+[[nodiscard]] std::optional<bool> magic_bool(std::string_view word) noexcept;
 /// StrIsNumeric: strtod reads a number at the start of the word.
 [[nodiscard]] bool str_is_numeric(std::string_view word);
 
@@ -82,7 +89,8 @@ inline constexpr std::string_view kNoWindow = "ROUTE-IROUTE-009";
 /// are emitted at once, whatever the verbosity.
 class Console {
  public:
-  Console(diag::DiagnosticSink& sink, bool quiet) : sink_(sink), quiet_(quiet) {}
+  Console(diag::DiagnosticSink& sink, bool quiet, std::string_view report_code = kReport)
+      : sink_(sink), quiet_(quiet), report_code_(report_code) {}
   Console(const Console&) = delete;
   Console& operator=(const Console&) = delete;
   ~Console() { finish(); }
@@ -91,6 +99,10 @@ class Console {
   /// One TxError line (the text has no final line feed).
   void error(std::string_view code, std::string text);
   void warn(std::string_view code, std::string text);
+  /// A diagnostic of another layer (the maze engine's lines, a layer-list
+  /// error) in order after the text printed so far; an info diagnostic is
+  /// dropped at verbosity 0, as Magic's TxPrintf is.
+  void emit(const diag::Diagnostic& diagnostic);
   /// Emits the partial line left, if any.
   void finish();
 
@@ -99,6 +111,7 @@ class Console {
 
   diag::DiagnosticSink& sink_;  // NOLINT(cppcoreguidelines-avoid-const-or-ref-data-members)
   bool quiet_ = false;
+  std::string_view report_code_;
   std::string pending_;
 };
 
@@ -131,6 +144,11 @@ struct Request {
   }
 };
 
+/// irWindow: the window the command applies to (the one under the
+/// pointer, else a session's only layout window, as windCheckOnlyWindow);
+/// nullopt when there is none.
+[[nodiscard]] std::optional<int> command_window(const editor::EditorState& editor);
+
 /// DBTechNameType: the type a name gives, or -1 when unknown or ambiguous.
 [[nodiscard]] int name_type(const tech::Technology& tech, std::string_view name);
 /// DBTypeLongNameTbl.
@@ -145,6 +163,10 @@ cmd::CommandResult verbosity_cmd(Request& q);
 cmd::CommandResult version_cmd(Request& q);
 cmd::CommandResult wizard_cmd(Request& q);
 cmd::CommandResult save_parameters_cmd(Request& q);
+/// `iroute route` (route_command.cpp) and the bare `iroute` (irRoute from
+/// the cursor to the box).
+cmd::CommandResult route_cmd(Request& q);
+cmd::CommandResult route_default(Request& q);
 
 /// The values saveParameters writes after ":iroute contact|layer <name> * "
 /// (tables.cpp, in the tables' column order).

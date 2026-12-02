@@ -129,8 +129,8 @@ std::string search_value(MazeStyle& style, Console& out, std::size_t which, std:
   return noisy_dlong(out, which == 0 ? style.window_rate : style.window_width, value);
 }
 
-/// irWindow: the window the command applies to (the one under the pointer,
-/// else the only layout window, as windCheckOnlyWindow).
+}  // namespace
+
 std::optional<int> command_window(const editor::EditorState& editor) {
   const view::LayoutWindow* window = nullptr;
   if (editor.command_point) {
@@ -141,6 +141,8 @@ std::optional<int> command_window(const editor::EditorState& editor) {
   }
   return window != nullptr ? std::optional<int>{window->id()} : std::nullopt;
 }
+
+namespace {
 
 /// "Unrecognized parameter: <p>" and the list of valid names.
 void unknown_parameter(Console& out, std::string_view word, std::string_view valid,

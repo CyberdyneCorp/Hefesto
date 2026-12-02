@@ -140,3 +140,30 @@ display_type = "OGL"
 [image_variants.magic-cairo]
 build_args = { WITH_CAIRO = "1" }
 display_type = "XR"
+
+# CI-only validators of the plot files (openspec/changes/m10-plot-route design D2, task 2.8): golden-capture.yml
+# mode `plot-validate` runs tools/golden/plot_validate.py with Ghostscript on every captured and replayed `.ps`
+# and resvg on every Hefesto `.svg`. They run on the CI runner only; Hefesto never links, ships or runs them,
+# and they are not part of the capture image. Each is pinned by its release artifact and SHA-256 (the GitHub
+# release asset digest); upstream_commit is the release tag's commit (GitHub refs API, 2026-11-30).
+#   ghostscript: built from the release source tarball in the job (Artifex publishes no Linux binaries).
+#   resvg: the upstream static Linux x86_64 binary.
+[ci_tools.ghostscript]
+repo = "https://github.com/ArtifexSoftware/ghostpdl"
+version = "10.08.0"
+upstream_commit = "05631c2cba4e578fdd6bd25cae6f0939436de848"
+source = "release-source"
+url = "https://github.com/ArtifexSoftware/ghostpdl-downloads/releases/download/gs10080/ghostscript-10.08.0.tar.xz"
+sha256 = "c20492bc8ebb96c87fa2e52a0926e1cda8cde95d66145e018ac713fed5da38cf"
+licence = "AGPL-3.0-or-later"
+use = "ci-only"
+
+[ci_tools.resvg]
+repo = "https://github.com/linebender/resvg"
+version = "0.49.0"
+upstream_commit = "66ee0dc7d787d7e0b0ab3085b7849f78838cf2ba"
+source = "binary"
+url = "https://github.com/linebender/resvg/releases/download/v0.49.0/resvg-linux-x86_64.tar.gz"
+sha256 = "216637e75e909e53e3098b0875cd5f7da2fdc8b4359771b4a29b539afff9d3f5"
+licence = "Apache-2.0 OR MIT"
+use = "ci-only"

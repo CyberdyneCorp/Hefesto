@@ -47,9 +47,9 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "verify (captured cases), capture (cases without expected/), both, d19-timing (m5 task 1.1), ext-inputs or oasis-validate (m6 tasks 1.6, 1.7), sim-refruns (m9 task 3.3)"
+        description: "verify (captured cases), capture (cases without expected/), both, d19-timing (m5 task 1.1), ext-inputs or oasis-validate (m6 tasks 1.6, 1.7), sim-refruns (m9 task 3.3), plot-validate (m10-plot-route task 2.8)"
         type: choice
-        options: [both, verify, capture, d19-timing, ext-inputs, oasis-validate, sim-refruns]
+        options: [both, verify, capture, d19-timing, ext-inputs, oasis-validate, sim-refruns, plot-validate]
         default: both
       cases:
         description: "Space-separated case directories (e.g. tests/golden/TECH/cases/TECH-G01); empty = all"
@@ -126,7 +126,7 @@ jobs:
         shell: bash
         run: |
           if [ "$MODE" = "d19-timing" ] || [ "$MODE" = "ext-inputs" ] || [ "$MODE" = "oasis-validate" ] ||
-             [ "$MODE" = "sim-refruns" ]; then
+             [ "$MODE" = "sim-refruns" ] || [ "$MODE" = "plot-validate" ]; then
             { echo "regular=0"; echo "rt_any=false"; echo 'rt_matrix={"include":[]}'; echo 'rt_sets={"include":[]}'; } \
               >> "$GITHUB_OUTPUT"
             exit 0
@@ -979,6 +979,88 @@ jobs:
         with:
           name: oasis-validate
           path: oasis-validate/
+          if-no-files-found: ignore
+          retention-days: 30
+
+  # Task 2.8 of m10-plot-route (design D2): Ghostscript renders every captured and replayed PostScript plot
+  # (a PostScript error fails the job) and resvg every Hefesto SVG plot (a parse or render error fails it).
+  # Both are CI-only tools pinned in tools/golden/pins.toml [ci_tools.*] (Ghostscript built from its release
+  # source, resvg the release binary); Hefesto never links or ships them. hefesto-cli replays the MISC-PLOT
+  # cases with .ps or .svg outputs (or the dispatch's `cases`) into plot-validate/replayed/; a replay
+  # mismatch is reported but does not stop the validation. Verdicts: the job summary and the artifact
+  # plot-validate. How to run it: docs/contributing/plot-assets.md.
+  plot-validate:
+    name: Plot validation (Ghostscript, resvg)
+    if: github.event_name == 'workflow_dispatch' && inputs.mode == 'plot-validate'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build hefesto-cli
+        env:
+          CC: gcc-14
+          CXX: g++-14
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* && sudo apt-get update && sudo apt-get install -y --no-install-recommends libssl-dev  # libcurl's TLS
+          python3 -m pip install "cmake==3.31.6" "ninja==1.11.1.4"
+          cmake --preset linux-release -DHEFESTO_BUILD_TESTS=OFF -DHEFESTO_BUILD_DESKTOP=OFF
+          cmake --build --preset linux-release --target hefesto-cli
+      # The mos.7bit display styles the plottest cases stage as magic-sys inputs.
+      - name: Fetch the Magic reference data
+        run: python3 scripts/fetch_pdk.py magic-ref
+      - name: Install resvg (pinned, --ci-tool resvg)
+        shell: bash
+        run: |
+          eval "$(python3 tools/golden/plot_validate.py --ci-tool resvg | sed 's/^/pin_/')"
+          mkdir -p .ci-tools/bin
+          curl -fsSL --retry 3 "$pin_url" -o .ci-tools/resvg.tar.gz
+          echo "$pin_sha256  .ci-tools/resvg.tar.gz" | sha256sum -c -
+          mkdir -p .ci-tools/resvg-dist && tar -xzf .ci-tools/resvg.tar.gz -C .ci-tools/resvg-dist
+          install -m 755 "$(find .ci-tools/resvg-dist -type f -name resvg | head -n 1)" .ci-tools/bin/resvg
+          .ci-tools/bin/resvg --version
+      - name: Build Ghostscript (pinned, --ci-tool ghostscript)
+        shell: bash
+        run: |
+          eval "$(python3 tools/golden/plot_validate.py --ci-tool ghostscript | sed 's/^/pin_/')"
+          mkdir -p .ci-tools/src
+          curl -fsSL --retry 3 "$pin_url" -o .ci-tools/ghostscript.tar.xz
+          echo "$pin_sha256  .ci-tools/ghostscript.tar.xz" | sha256sum -c -
+          tar -xJf .ci-tools/ghostscript.tar.xz -C .ci-tools/src --strip-components=1
+          cd .ci-tools/src
+          ./configure --prefix="$GITHUB_WORKSPACE/.ci-tools" --without-x --disable-cups --disable-gtk \
+            --disable-dbus --without-tesseract > ../configure.log
+          make -j4 > ../make.log && make install > ../install.log
+          "$GITHUB_WORKSPACE/.ci-tools/bin/gs" --version | grep -Fx "$pin_version"
+      - name: Replay the plot cases
+        shell: bash
+        run: |
+          read -ra cases <<< "${CASES:-}"  # CASES comes from the workflow env
+          if [ "${#cases[@]}" -eq 0 ]; then
+            mapfile -t cases < <(grep -lE '^(source = ".*\.(ps|svg)"|pattern = ".*\.ps")$' \
+              tests/golden/MISC/cases/MISC-PLOT-*/case.toml | xargs -n1 dirname | sort)
+          fi
+          python3 tools/golden/replay.py --hefesto-cli build/linux-release/src/cli/hefesto-cli \
+            --output-dir plot-validate/replayed "${cases[@]}" ||
+            echo "::warning::replay reported differences (see the log); the files written are validated"
+      - name: Validate with Ghostscript and resvg
+        shell: bash
+        run: |
+          status=0
+          expected=()
+          for d in tests/golden/MISC/cases/MISC-PLOT-*/expected; do expected+=(--ps "$d"); done
+          python3 tools/golden/plot_validate.py --gs .ci-tools/bin/gs --resvg .ci-tools/bin/resvg \
+            --ps plot-validate/replayed --svg plot-validate/replayed --out plot-validate \
+            "${expected[@]}" || status=$?
+          cat plot-validate/summary.md >> "$GITHUB_STEP_SUMMARY" || true
+          exit "$status"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: plot-validate
+          path: plot-validate/
           if-no-files-found: ignore
           retention-days: 30
 

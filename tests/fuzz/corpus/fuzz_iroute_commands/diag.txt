@@ -1,0 +1,8 @@
+iroute route -sPoint 2 2 -dSelection
+*iroute debug noclean true
+*iroute debug endpts true
+iroute route -sPoint 2 2 -dSelection
+*mzroute dumpEstimates
+*mzroute dumpTags
+*mzroute parms
+*iroute parms

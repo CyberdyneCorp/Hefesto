@@ -5,6 +5,7 @@
 
 #include "hefesto/cmd/context.hpp"
 #include "hefesto/tools/diag_codes.hpp"
+#include "hefesto/tools/mazeroute.hpp"
 #include "hefesto/tools/readspice.hpp"
 
 namespace hefesto::tools {
@@ -32,11 +33,12 @@ CommandResult cmd_readspice(CommandContext& ctx, const Invocation& inv) {
   return readspice(ctx, inv.args[0], options);
 }
 
-// Q-SCRIPT-30: mazeroute drives `iroute` (router-maze-iroute, M10).
-CommandResult cmd_mazeroute(CommandContext& /*ctx*/, const Invocation& /*inv*/) {
-  return CommandResult::failure(diag::make(
-      codes::kMazeRoute, "mazeroute is not available yet: it arrives with the maze router iroute "
-                         "(router-maze-iroute, M10)"));
+// `mazeroute netfile` (mazeroute.tcl:11).
+CommandResult cmd_mazeroute(CommandContext& ctx, const Invocation& inv) {
+  if (inv.args.size() != 1) {
+    return wrong_args("mazeroute netfile");
+  }
+  return mazeroute(ctx, inv.args[0], inv.origin);
 }
 
 }  // namespace
@@ -52,7 +54,7 @@ bool register_tools_commands(cmd::CommandRegistry& registry) {
                  .has_value();
   ok = !registry
             .add({"mazeroute", "mazeroute <netfile>",
-                  "Route the nets of a netlist file with the maze router (arrives with router-maze-iroute, M10).",
+                  "Route the nets of a netlist file with the maze router, each net as a chain of iroute routes.",
                   cmd_mazeroute},
                  cmd::kScriptClient)
             .has_value() &&

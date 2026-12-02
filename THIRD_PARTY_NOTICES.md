@@ -91,7 +91,7 @@ six sg13g2 modules above; `ngspice-manifest.json` lists each with its source's S
 | Component | Version / pin | License | Shipped in | Source |
 |---|---|---|---|---|
 | cgltf | v1.15, commit `360db1a95480fe102ae9c69b27c5d101167ff5ba` | MIT | all packages (core, header-only; the 3D view's glTF export) | https://github.com/jkuhlmann/cgltf |
-| Magic scmos display-style and colour-map files (`mos.7bit.dstyle`, `mos.7bit.std.cmap`, `mos.7bit.mraster.cmap`, `mos.7bit.mraster_dstyle`) | Magic 8.3.694, commit `fc5daa9e2856b89a0a3056f296ded1fd4474e39e`, `scmos/`, unmodified | UC Berkeley permissive notice (Magic) and, for `mos.7bit.dstyle`, the MOSIS/USC notice kept in the file's header | all packages (`assets/plot/`, embedded in the core for the PNM plot colours; plot-output "Platform mechanism of plot output", Q-MISC-44) | https://github.com/RTimothyEdwards/magic |
+| Magic scmos display-style and colour-map files (`mos.7bit.dstyle`, `mos.7bit.std.cmap`, `mos.7bit.mraster.cmap`, `mos.7bit.mraster_dstyle`) | Magic 8.3.694, commit `fc5daa9e2856b89a0a3056f296ded1fd4474e39e`, `scmos/`, unmodified | UC Berkeley permissive notice (Magic) and, for `mos.7bit.dstyle`, the MOSIS/USC notice kept in the file's header | all packages (`mos.7bit.dstyle` and `mos.7bit.std.cmap` in `assets/display/`, embedded in the core as the bundled 7bit display style set for the PNM plot colours and `plot svg`; `mos.7bit.mraster.cmap` and `mos.7bit.mraster_dstyle` in `assets/plot/`; plot-output "Platform mechanism of plot output", Q-MISC-44, Q-MISC-120) | https://github.com/RTimothyEdwards/magic |
 | Magic PostScript prologue (`magicps.pro`) | Magic 8.3.694, commit `fc5daa9e2856b89a0a3056f296ded1fd4474e39e`, `magic/magicps.pro`, unmodified (SHA-256 in `docs/contributing/plot-assets.md`) | UC Berkeley permissive notice (Magic) | all packages (`assets/plot/`, embedded in the core as the PostScript plot prologue; plot-output "PostScript file layout", Q-MISC-44) | https://github.com/RTimothyEdwards/magic |
 
 ## libcurl
@@ -295,7 +295,7 @@ In M3 (`openspec/changes/m3-drc`):
 | `drc` command and reporting (including the option help text) | `src/core/src/drc/commands/` | `commands/CmdCD.c` (`CmdDrc`, `cmdDrcOption`), `drc/DRCmain.c`, `drc/DRCtech.c`, `dbwind/DBWprocs.c`, `dbwind/DBWtools.c`, `utils/lookup.c` |
 | mask hints | `src/core/src/hints/`, the hint paths of `src/core/src/db/{property,flatten,commands_labels}.cpp` and `src/core/src/cell/mag_reader_records.cpp` | `database/DBprop.c`, `database/DBio.c`, `database/DBcellcopy.c`, `database/DBcellsrch.c`, `database/DBtiles.c`, `drc/DRCbasic.c` (exception scoping), `cif/CIFgen.c` (`CIFOP_MASKHINTS`), `cif/CIFrdcl.c` (`gds maskhints`) |
 
-In M10 (`openspec/changes/m10-plot-route`; the `plot` and `mzrouter` technology sections landed in round 0, the rest in round 2):
+In M10 (`openspec/changes/m10-plot-route`; the `plot` and `mzrouter` technology sections landed in round 0, the plot writers, the engine and the `iroute` parameters in round 2, `iroute route`, the diagnostics and `mazeroute` in round 3):
 
 | Area | Hefesto files | Magic sources |
 |---|---|---|
@@ -307,6 +307,9 @@ In M10 (`openspec/changes/m10-plot-route`; the `plot` and `mzrouter` technology 
 | `mzrouter` technology section | `src/core/src/route/tech/` | `mzrouter/mzTech.c`, `mzrouter/mzMain.c` |
 | maze router engine | `src/core/src/route/maze/` | `mzrouter/mzMain.c`, `mzrouter/mzStart.c`, `mzrouter/mzBlock.c`, `mzrouter/mzHint.c`, `mzrouter/mzEstimate.c`, `mzrouter/mzSearch.c`, `mzrouter/mzXtnd{Rght,Left,Up,Down}.c`, `mzrouter/mzWalk.c`, `mzrouter/mzSubrs.c`, `mzrouter/mzInternal.h`, `utils/heap.c`, `database/DBpaint.c`, `database/DBtiles.c`, `database/DBtreesrch.c` |
 | `iroute` dispatch, help and parameter subcommands | `src/core/src/route/iroute/` | `irouter/irCommand.c`, `irouter/irMain.c`, `mzrouter/mzTech.c`, `utils/lookup.c`, `utils/set.c`, `utils/strdup.c` |
+| `iroute route` (options, endpoints, results) | `src/core/src/route/iroute/{route_options,endpoints,route_run}.cpp` | `irouter/irRoute.c` (`irRoute`, `irGetStartPoint`, `irGetDestRect`, `irChooseEndPtLayers`), `irouter/irCommand.c` (`irRouteCmd`) |
+| `*iroute` and `*mzroute` diagnostics | `src/core/src/route/diag/commands.cpp` | `irouter/irTestCmd.c`, `mzrouter/mzTestCmd.c`, `mzrouter/mzDebug.c`, `mzrouter/mzEstimate.c` (`mzDumpEstimates`), `mzrouter/mzNumLine.c`, `debug/debugFlags.c` |
+| `mazeroute` | `src/core/src/tools/mazeroute.cpp` | `tcltk/mazeroute.tcl` (the `mazeroute` procedure and the `routenet` result acceptance) |
 
 Magic's license (`LICENSE` at the pinned commit):
 
@@ -723,6 +726,10 @@ for any purpose.  It is provided "as is" without express or implied
 warranty.  Export of this software outside of the United States of America
 may require an export license.
 ```
+
+Ghostscript 10.x (AGPL-3.0-or-later) and resvg (Apache-2.0 OR MIT) are used only in CI by the optional
+`plot-validate` mode of `golden-capture.yml`, run as subprocesses on plot files; neither is linked,
+vendored or shipped with Hefesto. Versions and SHA-256 are pinned in `tools/golden/pins.toml` `[ci_tools]`.
 
 ## PDK script excerpts in test inputs (not shipped)
 

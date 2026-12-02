@@ -17,6 +17,7 @@ Mockups"), which is no longer updated.
 | M2 boards | `M2-*.dc.html` | see below |
 | M3 boards | `DRC-Browser.dc.html`, `M3-*.dc.html` | see below |
 | M4 boards | `M4-*.dc.html` | see below |
+| M10 plot/route boards | `PlotExport.dc.html`, `MazeHelper.dc.html` | see below |
 
 ## M2 boards (interactive editing)
 
@@ -67,6 +68,18 @@ they are re-rendered). Generated-cell suffixes are illustrative.
 | Script consent | `M4-Script-Consent.dc.html` | consent prompt with the script origin and PDK version (store release and auto-discovered variant); trusted PDK versions in the PDK panel; declined read-only state with `minimum`; sandbox-denial diagnostics; a long-running script with Interrupt, and the interrupted result | `m4-script-consent.png`, `-light` |
 | Managers | `M4-Managers.dc.html` | cell manager (Cells tab), library manager (Libraries tab), technology manager, text helper, layer toolbar order, reorder dialog | `m4-managers.png`, `-light` |
 | Tcl console | `M4-Console.dc.html` | Console tab as a Tcl console: transcript with input, continuation lines, stdout, results, stderr and errors; multi-line input with an incomplete command; running with Interrupt; interrupted; window command entry | `m4-console.png`, `-light` |
+
+## M10 plot and route boards
+
+Design D17 of `openspec/changes/m10-plot-route` (task 13.1). Drafted in round 3 in the M2–M4 board format (shared
+token `<style>` block, numbered annotation pins, "Notes for SHELL"); the design review sign-off is pending and is
+recorded in `docs/design/m10-plot-route-ui-conformance.md`. `canvas.json` places them below the M4 boards. No PNG
+renders yet.
+
+| Board | File | Screen states | Renders (`docs/images/ui/`) |
+|---|---|---|---|
+| Export Image | `PlotExport.dc.html` | File > Export Image… dialog with the four formats (PostScript, PNM, SVG, PNG), their options and the exact console command; progress and Cancel; the console echo with an interrupt and PLOT-CMD-004; the File menu entry; the iPadOS note | none yet |
+| Maze helper | `MazeHelper.dc.html` | Options > Maze Router helper panel: net list, route, rip up, verify, save and load of failed nets; a net with fewer than two pins left unrouted with a note (Q-LEGACY-49); no parameter window (Q-LEGACY-54) | none yet |
 
 The M2, M3 and M4 boards use the forge tokens as CSS variables on the root element: set `data-theme="light"` on it for the
 light theme. The layout canvas and everything drawn on it keep the dark tokens in both themes (as the M1 shell does).

@@ -173,25 +173,30 @@ std::int64_t round_operand(double v) noexcept {
   return static_cast<std::int64_t>(std::round(std::clamp(v, -kLimit, kLimit)));
 }
 
-std::int32_t wrap32(std::int64_t v) noexcept {
-  return static_cast<std::int32_t>(static_cast<std::uint32_t>(static_cast<std::uint64_t>(v) & 0xFFFFFFFFULL));
+// C's 32-bit int arithmetic; `wrapped` (when given) is set if `v` does not fit.
+std::int32_t wrap32(std::int64_t v, bool* wrapped = nullptr) noexcept {
+  const auto r = static_cast<std::int32_t>(static_cast<std::uint32_t>(static_cast<std::uint64_t>(v) & 0xFFFFFFFFULL));
+  if (wrapped != nullptr && r != v) {
+    *wrapped = true;
+  }
+  return r;
 }
 
-diag::Outcome<std::int32_t> apply_op(char op, std::int32_t acc, std::int32_t operand) {
+diag::Outcome<std::int32_t> apply_op(char op, std::int32_t acc, std::int32_t operand, bool* wrapped) {
   const std::int64_t a = acc;
   const std::int64_t b = operand;
   switch (op) {
     case '+':
-      return wrap32(a + b);
+      return wrap32(a + b, wrapped);
     case '-':
-      return wrap32(a - b);
+      return wrap32(a - b, wrapped);
     case '*':
-      return wrap32(a * b);
+      return wrap32(a * b, wrapped);
     case '/':
       if (b == 0) {
         return invalid("Division by zero in coordinate expression");  // Q-CMDEDIT-5
       }
-      return wrap32(a / b);
+      return wrap32(a / b, wrapped);
     default:
       return operand;
   }
@@ -258,10 +263,11 @@ void report_ignored(std::string_view rest, diag::DiagnosticSink* sink) {
   warn(sink, "Ignored text after unit suffix: \"" + std::string{rest} + "\"");
 }
 
-}  // namespace
-
-diag::Outcome<std::int32_t> parse_distance(std::string_view text, const CoordinateUnits& units,
-                                           const DistanceRequest& request, diag::DiagnosticSink* sink) {
+// parse_distance; `wrapped` (when given) is set when an operand or a
+// partial result does not fit in 32 bits.
+diag::Outcome<std::int32_t> evaluate_distance(std::string_view text, const CoordinateUnits& units,
+                                              const DistanceRequest& request, diag::DiagnosticSink* sink,
+                                              bool* wrapped) {
   std::size_t pos = skip_lead(text);
   std::int32_t acc = 0;
   char op = 0;
@@ -276,7 +282,7 @@ diag::Outcome<std::int32_t> parse_distance(std::string_view text, const Coordina
     if (!value.ok()) {
       return value.error();
     }
-    const auto applied = apply_op(op, acc, wrap32(round_operand(value.value())));
+    const auto applied = apply_op(op, acc, wrap32(round_operand(value.value()), wrapped), wrapped);
     if (!applied.ok()) {
       return applied.error();
     }
@@ -294,6 +300,19 @@ diag::Outcome<std::int32_t> parse_distance(std::string_view text, const Coordina
     pos = c.next;
   }
   return acc;
+}
+
+}  // namespace
+
+diag::Outcome<std::int32_t> parse_distance(std::string_view text, const CoordinateUnits& units,
+                                           const DistanceRequest& request, diag::DiagnosticSink* sink) {
+  return evaluate_distance(text, units, request, sink, nullptr);
+}
+
+bool distance_overflows(std::string_view text, const CoordinateUnits& units, const DistanceRequest& request) {
+  bool wrapped = false;
+  (void)evaluate_distance(text, units, request, nullptr, &wrapped);
+  return wrapped;
 }
 
 diag::Outcome<double> parse_coordinate(std::string_view text, const CoordinateUnits& units, Axis axis, bool relative,

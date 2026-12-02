@@ -68,6 +68,16 @@ Compatibility: informative
 2. Treat blank lines as net separators.
 3. Within each net, route consecutive terminal pairs as a chain: for each terminal after the first, run `iroute route -dlabel <previous> -slabel <current> -timeout 3`.
 
+A line ends at `\n`, `\r\n` or `\r` (Tcl's `gets`); each terminal name is passed to `iroute` as one word, leading spaces included. Each route SHALL be issued through the command layer as the script's `iroute` line is: with the project's interpreter it is evaluated as a Tcl command in the procedure's frame (so a script that redefines `iroute` sees its own procedure called), so its console messages and its Tcl result are Magic's. The result of a route is discarded and the next route is attempted; a route that raises a Tcl error (or any failed route in strict mode, or a missing `iroute` command) ends the procedure with that error. The command's result is empty when the file was read. A net with a single terminal issues no route.
+
+Differences from the script (Q-SCRIPT-60..63):
+- **Separator and comment lines (Q-SCRIPT-60).** With `magic-compat` ON only an empty line separates nets and every other line is a terminal, as in the script. With it OFF a line of spaces and tabs also separates nets, and a line starting with `#` is a comment that neither names a terminal nor ends the net.
+- **Interrupt (Q-SCRIPT-61).** With `magic-compat` ON each route clears a pending interrupt before it starts, as Magic's Tcl dispatch does, so an interrupt stops only the route running at the time. With it OFF a user interrupt ends the file: one still pending, or one that stopped a route (counted by `iroute` even when it painted the best path found before the interrupt). A route stopped by its `-timeout` or by the search-memory limit is not a user interrupt, although it also answers `Route interrupted`, and the file goes on.
+- **Size limit (Q-SCRIPT-62).** In both settings a netlist file larger than 64 MiB is refused before any route with `Netlist file <netfile> is larger than 67108864 bytes; nothing routed.` (TOOLS-MAZE-003) and the result `1`.
+- **File release (Q-SCRIPT-63).** In both settings the file is read whole and released before the first route (Magic's procedure never closes it).
+
+The maze helper's acceptance of a route result (`routenet`) SHALL take `Route success`, `Route best before interrupt` and `Route already routed` as routed and any other result as a failure.
+
 The script also defines an interactive "maze helper" window, with lists of unrouted and routed nets, route/rip-up/verify actions, and saving and loading of failed nets. It is reachable from the wrapper's Options menu as `Maze Router`. Hefesto provides the helper as a desktop panel (not on iPadOS) driving the same commands, with two differences from Magic's script, in both `magic-compat` settings:
 - **Nets with fewer than two pins (Q-LEGACY-49).** Routing such a net leaves it in the unrouted list with a console note and goes on with the next selected net (Magic's helper stops with an unset-variable Tcl error, or reuses the previous net's result).
 - **No parameter window (Q-LEGACY-54).** The helper has no Params button; Magic's `genmazeparams` window fails before it opens. The route parameters are set with `iroute layers`, `iroute contacts`, `iroute spacings` and `iroute wizard`.
@@ -75,12 +85,62 @@ The script also defines an interactive "maze helper" window, with lists of unrou
 The `.net` fallback and the chain order are reproduced in both `magic-compat` settings (Q-SCRIPT-30, resolution: replicate). The script drives `iroute` (capability `router-maze-iroute`), so it is provided and tested together with that capability.
 Compatibility: behavioral
 
-(Magic ref: tcltk/mazeroute.tcl:1-675) (See Q-SCRIPT-30, Q-LEGACY-49, Q-LEGACY-54.)
+(Magic ref: tcltk/mazeroute.tcl:1-675, textio/txCommands.c:1491-1510, netmenu/NMnetlist.c:468-485) (See Q-SCRIPT-30, Q-SCRIPT-60, Q-SCRIPT-61, Q-SCRIPT-62, Q-SCRIPT-63, Q-LEGACY-49, Q-LEGACY-54.)
 
 #### Scenario: Chain routing order
 - **GIVEN** a `.net` file whose first line is a header, followed by the lines `a`, `b`, `c`, an empty line, and `d`, `e`
 - **WHEN** `mazeroute f.net` runs
 - **THEN** the routes SHALL be attempted in this order: a←b, b←c, d←e (destination←source)
+
+#### Scenario: Netlist file fallback
+- **GIVEN** a file `f.net` and no file `f`
+- **WHEN** `mazeroute f` runs
+- **THEN** the nets of `f.net` SHALL be routed; when both `f` and `f.net` exist, `f` SHALL be read
+
+#### Scenario: Unreadable netlist file
+- **GIVEN** neither `nothere` nor `nothere.net` can be read
+- **WHEN** `mazeroute nothere` runs
+- **THEN** `Can't read netlist file nothere` SHALL be printed on stderr, no route SHALL be issued, and the result SHALL be `1` (not a Tcl error)
+
+#### Scenario: Net with one terminal
+- **GIVEN** a `.net` file with a header, the net `lone`, an empty line and the net `x`, `y`
+- **WHEN** `mazeroute` runs
+- **THEN** only the route x←y SHALL be attempted
+
+#### Scenario: Comment and blank-looking lines with magic-compat ON
+- **GIVEN** `magic-compat` ON and a `.net` file with a header and the lines `# c`, `a`, two spaces, `b`
+- **WHEN** `mazeroute` runs
+- **THEN** the routes SHALL be `# c`←`a`, `a`←(two spaces), (two spaces)←`b`
+
+#### Scenario: Comment and blank-looking lines with magic-compat OFF
+- **GIVEN** `magic-compat` OFF and a `.net` file with a header and the lines `# c`, `a`, `#x`, `b`, a line of a space, a tab and a space, `c`, `d`
+- **WHEN** `mazeroute` runs
+- **THEN** the routes SHALL be a←b and c←d
+
+#### Scenario: Interrupt during mazeroute with magic-compat ON
+- **GIVEN** `magic-compat` ON, a net `a`, `b`, `c`, `d`, and an interrupt during the first route
+- **WHEN** `mazeroute` runs
+- **THEN** the first route SHALL be interrupted and the routes b←c and c←d SHALL still be attempted
+
+#### Scenario: Interrupt during mazeroute with magic-compat OFF
+- **GIVEN** `magic-compat` OFF, a net `a`, `b`, `c`, `d`, and an interrupt during the first route
+- **WHEN** `mazeroute` runs
+- **THEN** no further route SHALL be attempted, also when the first route painted the best path found before the interrupt
+
+#### Scenario: A route timeout does not end mazeroute with magic-compat OFF
+- **GIVEN** `magic-compat` OFF, a net `a`, `b`, `c`, `d`, and a first route stopped by its `-timeout` with no interrupt pressed
+- **WHEN** `mazeroute` runs
+- **THEN** the routes b←c and c←d SHALL still be attempted
+
+#### Scenario: Netlist file over the size limit
+- **GIVEN** a `.net` file larger than 64 MiB
+- **WHEN** `mazeroute` runs, in either `magic-compat` setting
+- **THEN** TOOLS-MAZE-003 SHALL be reported, no route SHALL be issued, and the result SHALL be `1`
+
+#### Scenario: A failing route ends the procedure only as Tcl does
+- **GIVEN** a net `a`, `b`, `c` whose first route fails without a Tcl error
+- **WHEN** `mazeroute` runs outside strict mode
+- **THEN** the route b←c SHALL still be attempted; in strict mode, or when the first route raises a Tcl error, `mazeroute` SHALL fail with that error and attempt no further route
 
 #### Scenario: Helper net with one pin
 - **GIVEN** the maze helper with the nets `n1` (pins `a`, `b`) and `n2` (pin `c` only) selected in the unrouted list

@@ -43,6 +43,7 @@
 #include "hefesto/ui/bindings.hpp"
 #include "hefesto/ui/diag_codes.hpp"
 #include "hefesto/version.hpp"
+#include "hefesto/view/window.hpp"
 #include "worker_host_posix.hpp"
 #include "hefesto/view3d/client/face_log.hpp"
 #include "interactive.hpp"
@@ -522,6 +523,12 @@ class Session {
     // openwrapper's first window (wrapper.tcl:1061-1065): Tk draws the chrome.
     for (const char* chrome : {"windowcaption", "windowscrollbars", "windowborder"}) {
       (void)dispatcher_->execute(cmd::Invocation{chrome, {"off"}, cmd::Origin::cli, std::nullopt});
+    }
+    // Magic turns the chrome off before openwrapper creates that window, so
+    // the startup window (already open here) takes the new defaults: its
+    // screen area is the whole frame, 512 x 484 in kNullScreen (Q-MISC-114).
+    if (const view::LayoutWindow* first = editor_.windows.current(); first != nullptr && editor_.windows.size() == 1) {
+      editor_.windows.apply_chrome(first->id(), editor_.windows.chrome_defaults());
     }
     cmd::CommandContext ctx(services_.view(), project_, script_session_, console_sink(), registry_, &editor_);
     const cmd::CommandResult adopted = gui::adopt_wrapper(ctx, ".layout1");

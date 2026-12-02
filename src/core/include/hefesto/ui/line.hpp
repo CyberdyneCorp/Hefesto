@@ -52,4 +52,16 @@ std::vector<cmd::CommandResult> run_command_line(cmd::Dispatcher& dispatcher, st
 /// removed.
 [[nodiscard]] std::vector<std::string> command_file_lines(std::string_view text);
 
+/// The command word of a sourced script line written with Magic's leading
+/// `:` (`:iroute verbosity 0`, as `iroute saveParameters` writes every
+/// line; Q-LEGACY-44, compat; design D5 calls it script::source_line_prefix):
+/// with magic-compat OFF, `word` without its one leading `:` when it has
+/// exactly one (not `::`, a Tcl namespace) and something follows; nullopt
+/// otherwise. With magic-compat ON it is always nullopt, so the line fails
+/// with `invalid command name ":iroute"`, as Magic's Tcl `source` does
+/// (LEG-MZ-11). The interactive console's own `:` stripping (Magic's
+/// txCommands.c:1414-1416) is not this function's.
+/// IROUTE's named ownership exception (m10-plot-route design D3).
+[[nodiscard]] std::optional<std::string_view> source_line_prefix(std::string_view word, bool magic_compat) noexcept;
+
 }  // namespace hefesto::ui
