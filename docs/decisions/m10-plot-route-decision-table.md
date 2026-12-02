@@ -122,7 +122,7 @@ The **Kind** column is the kind of the recommendation, as X-2 (`docs/decisions/c
 | Q-LEGACY-42 | Already routed prints "Route Failed." | **compat** | ON: `Route Failed.` OFF: `Already routed.` (information). Script result unchanged. | approved 2026-11-25: compat |
 | Q-LEGACY-43 | Saved spacings in internal units read back as lambda | **compat** | ON: bare integer. OFF: the `i` suffix (precedent Q-UI-24). | approved 2026-11-25: compat |
 | Q-LEGACY-44 | Sourcing a `saveParameters` file in a Tcl session | **verify** | Replicate if Magic's Tcl `source` restores the parameters (LEG-MZ-11); otherwise compat (OFF accepts the leading `:`). | approved 2026-11-25: conditional on LEG-MZ-11 (compat if Magic fails on the leading `:`; otherwise replicate); verified 2026-11-26 by LEG-MZ-11 (run 45817717718): `invalid command name ":iroute"` — **compat** |
-| Q-LEGACY-45 | Route coordinates reject unit suffixes; `-dRect` not normalised | **compat** | ON: Magic. OFF: any coordinate form, rectangle normalised. | approved 2026-11-25: compat; amended 2026-12-01 by Q-LEGACY-123/-126 (ON reads as Magic's code does: suffixes pass, rectangle normalised), for sign-off |
+| Q-LEGACY-45 | Route coordinates reject unit suffixes; `-dRect` not normalised | **compat** | ON: Magic. OFF: any coordinate form, rectangle normalised. | approved 2026-11-25: compat; amended 2026-12-01 by Q-LEGACY-123/-126 (ON reads as Magic's code does: suffixes pass, rectangle normalised); amendment approved 2026-12-01 |
 | Q-LEGACY-46 | `iroute` parameter and message quirks | **replicate** | Value cycling, partial spacing sets, Magic's texts and help as they are. | approved 2026-11-25: replicate |
 | Q-LEGACY-47 | The maze-router penalty is unchecked | **fix** / **replicate** | Reject values whose mantissa overflows 32 bits, in `iroute wizard penalty` and in the technology `search` statement; keep negative values for `wizard penalty`. | approved 2026-11-25: fix (`wizard penalty` and the `search` statement) |
 | Q-LEGACY-48 | Maze search memory is unbounded | **platform** | (a) `router.max-search-memory` (1 GiB desktop, 256 MiB iPadOS), ending as an interrupt. | approved 2026-11-25: platform (a) |
@@ -155,7 +155,7 @@ The **Kind** column is the kind of the recommendation, as X-2 (`docs/decisions/c
 
 Total: 43 entries (19 blocking, Q-MISC-45, Q-MISC-47 and 22 new), plus D-37, D-38, six judgement items and three planning questions.
 
-Raised by the round 0 fix pass on 2026-11-26 and not in the counts above: MISC-56 (fix, approved), MISC-57 (platform, pending), LEGACY-106 (compat, pending), LEGACY-107 (replicate, pending).
+Raised by the round 0 fix pass on 2026-11-26 and not in the counts above: MISC-56 (fix, approved 2026-11-26 under the standing rule), MISC-57 (platform, approved 2026-11-30), LEGACY-106 (compat, approved 2026-11-30), LEGACY-107 (replicate, approved 2026-11-30).
 
 ## Spec changes the recommendations imply
 
@@ -341,7 +341,7 @@ Raised 2026-11-29 by the EXPORT workstream (tasks 8.1-8.3); the entries are in `
 
 ### Round 3 rows (PLOT-EXPORT)
 
-Raised 2026-11-30 by the M10 plot/route round 3 PLOT-EXPORT workstream (task 8.3 and Q-MISC-110 (a)); the entries are in `open-questions/MISC.md`. Each is implemented as recommended, in both `magic-compat` settings, pending the user's decision.
+Raised 2026-11-30 by the M10 plot/route round 3 PLOT-EXPORT workstream (task 8.3 and Q-MISC-110 (a)); the entries are in `open-questions/MISC.md`. Each is implemented as recommended, in both `magic-compat` settings; the user approved both rows with the recommended option on 2026-12-01.
 
 | ID | Question | Kind | Recommendation | Status |
 |---|---|---|---|---|

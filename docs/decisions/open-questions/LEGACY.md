@@ -233,13 +233,13 @@ Each entry records a Magic behavior (at commit fc5daa9e) that looks accidental, 
 
 ### Q-LEGACY-45: `iroute route` coordinates reject unit suffixes and `-dRect` is not normalised
 - Kind: quirk
-- Status: approved 2026-11-25 (raised 2026-11-24 by the m10-plot-route plan, `docs/decisions/m10-plot-route-decision-table.md`; approved by the user with the recommended option)
+- Status: approved 2026-11-25 (raised 2026-11-24 by the m10-plot-route plan, `docs/decisions/m10-plot-route-decision-table.md`; approved by the user with the recommended option; round-3 amendment approved 2026-12-01)
 - Magic behavior: each `-sPoint` and `-dRect` value must pass a plain-number test before the coordinate parser sees it, so `10um` or `5i` is rejected ("Nonnumeric coordinate: %s"; the first `-dRect` field says "Non coordinate: %s"), although every other command accepts suffixed coordinates. `-dRect` takes the corners as given, so `-dRect 10 10 0 0` gives an inverted destination rectangle.
 - Evidence: irouter/irCommand.c:1580-1650 (`StrIsNumeric` before `cmdParseCoord`), irouter/irRoute.c:629-750
 - Options: replicate | compat (ON as Magic; OFF accept every coordinate form and normalise the rectangle)
 - Recommendation: compat (standing rule: the command's result differs). With `magic-compat` ON the values are rejected as Magic and the rectangle is used as given; with it OFF any value the standard coordinate parser accepts is taken and `-dRect` is normalised (lower-left, upper-right). The agent's typed wrapper always passes plain internal-unit integers, so it behaves the same in both modes.
 - Resolution: compat — with `magic-compat` ON `-sPoint` and `-dRect` values must be plain numbers and the rectangle is used as given, as Magic; with it OFF every coordinate form the standard parser accepts is taken and `-dRect` is normalised (branch point `route::iroute::parse_route_coord`; approved 2026-11-25).
-- Amendment (round 3, 2026-12-01; confirmed by the user 2026-12-01): reading Magic's code showed two parts of this row's ON description to be wrong, so the implementation follows Magic instead: `StrIsNumeric` only checks that strtod reads a number at the start of the word, so `1um` or `4i` passes with `magic-compat` ON and `cmdParseCoord` converts the suffix (Q-LEGACY-126, LEG-MZ-24); and `GeoTransRect` orders the `-dRect` corners, so the rectangle is normalised in both modes (Q-LEGACY-123). OFF is unchanged. This amends an approved resolution and is listed for the user's sign-off.
+- Amendment (round 3, 2026-12-01; confirmed by the user 2026-12-01): reading Magic's code showed two parts of this row's ON description to be wrong, so the implementation follows Magic instead: `StrIsNumeric` only checks that strtod reads a number at the start of the word, so `1um` or `4i` passes with `magic-compat` ON and `cmdParseCoord` converts the suffix (Q-LEGACY-126, LEG-MZ-24); and `GeoTransRect` orders the `-dRect` corners, so the rectangle is normalised in both modes (Q-LEGACY-123). OFF is unchanged. The user approved this amendment of the approved resolution on 2026-12-01.
 
 ### Q-LEGACY-46: `iroute` parameter and message quirks
 - Kind: quirk
