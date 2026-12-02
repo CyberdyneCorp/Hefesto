@@ -1,0 +1,10 @@
+{
+  "exit_code": -1,
+  "kept": [],
+  "kind": "python-script",
+  "log": [],
+  "name": "ws-check_size",
+  "stderr": "",
+  "stdout": "[Error]: Layer 'MetalTop' is used. wafers.space uses the 5LM metal stackup.\n",
+  "verdict": "fail"
+}

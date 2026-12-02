@@ -1,0 +1,12 @@
+{
+  "exit_code": 0,
+  "kept": [
+    "ant_gf180.antenna.txt"
+  ],
+  "kind": "magic",
+  "name": "magic-antennacheck-gf180",
+  "result_lines": [
+    "signoff-ref antenna ant_gf180 6"
+  ],
+  "verdict": "pass"
+}

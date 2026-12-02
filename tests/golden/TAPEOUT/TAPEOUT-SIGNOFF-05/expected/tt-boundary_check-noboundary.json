@@ -1,0 +1,11 @@
+{
+  "exception_type": "PrecheckFailure",
+  "kept": [],
+  "kind": "python",
+  "log": [],
+  "message": "Missing top-level prBoundary rectangle with right size",
+  "name": "tt-boundary_check-noboundary",
+  "stderr": "",
+  "stdout": "",
+  "verdict": "fail"
+}
