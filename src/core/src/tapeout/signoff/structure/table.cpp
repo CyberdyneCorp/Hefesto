@@ -210,6 +210,7 @@ std::size_t StructureTable::footprint() const {
   }
   bytes += tops.capacity() * sizeof(std::uint32_t);
   bytes += (zero_area.listed.capacity() + off_grid.listed.capacity()) * sizeof(Offender);
+  bytes += rectangles.capacity() * sizeof(TrackedRectangle);
   return bytes;
 }
 
@@ -304,6 +305,35 @@ void TableBuilder::grid_check(LayerPair layer, std::span<const Point> points) {
   }
 }
 
+namespace {
+
+/// Whether `ring` is an axis-aligned rectangle (four vertices, two x and
+/// two y values, consecutive vertices sharing one coordinate).
+bool is_rectangle(std::span<const Point> ring) {
+  if (ring.size() != 4) {
+    return false;
+  }
+  for (std::size_t i = 0; i < 4; ++i) {
+    const Point a = ring[i];
+    const Point b = ring[(i + 1) % 4];
+    if ((a.x == b.x) == (a.y == b.y)) {
+      return false;  // diagonal, or a repeated vertex
+    }
+  }
+  return true;
+}
+
+}  // namespace
+
+void TableBuilder::track_rectangle(LayerPair layer, std::span<const Point> ring) {
+  const auto& tracked = options_.rectangle_layers;
+  if (std::find(tracked.begin(), tracked.end(), layer) == tracked.end() || !is_rectangle(ring) ||
+      table_.rectangles.size() >= options_.limits.max_offenders) {
+    return;
+  }
+  table_.rectangles.push_back(TrackedRectangle{*current_, layer, bounds(ring)});
+}
+
 void TableBuilder::shape(LayerPair layer, std::span<const Point> points, OffenderKind zero_kind) {
   StructureInfo& s = current();
   s.layers.insert(layer);
@@ -316,6 +346,7 @@ void TableBuilder::shape(LayerPair layer, std::span<const Point> points, Offende
     extend(bounds(ring));
   }
   grid_check(layer, ring);
+  track_rectangle(layer, ring);
 }
 
 diag::Status TableBuilder::boundary(LayerPair layer, std::span<const Point> points) {

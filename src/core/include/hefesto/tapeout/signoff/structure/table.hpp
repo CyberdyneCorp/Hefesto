@@ -124,6 +124,18 @@ struct TableOptions {
   /// The manufacturing grid in nanometres for the off-grid list (0: no
   /// off-grid check).
   double grid_nm = 5.0;
+  /// Layers whose axis-aligned rectangles are kept (the boundary layer),
+  /// at most ScanLimits::max_offenders of them.
+  std::vector<LayerPair> rectangle_layers;
+};
+
+/// An axis-aligned rectangle on one of TableOptions::rectangle_layers.
+struct TrackedRectangle {
+  std::uint32_t structure = 0;
+  LayerPair layer;
+  Box box;
+
+  friend bool operator==(const TrackedRectangle&, const TrackedRectangle&) = default;
 };
 
 struct StructureTable {
@@ -133,6 +145,7 @@ struct StructureTable {
   std::vector<std::string> cycles;        // "parent -> child" of each reference left out
   OffenderList zero_area;                 // zero-area BOUNDARY/BOX and degenerate PATH
   OffenderList off_grid;
+  std::vector<TrackedRectangle> rectangles;  // on TableOptions::rectangle_layers
   double grid_nm = 0.0;  // the grid the off-grid list was computed for
 
   /// The index of the structure named `name` (exact bytes).
@@ -167,6 +180,7 @@ class TableBuilder final : public ElementSink {
   std::uint32_t intern(std::string_view name);
   void shape(LayerPair layer, std::span<const Point> points, OffenderKind zero_kind);
   void grid_check(LayerPair layer, std::span<const Point> points);
+  void track_rectangle(LayerPair layer, std::span<const Point> ring);
   void add_offender(OffenderList& list, Offender offender) const;
   void extend(const Box& box);
   StructureInfo& current();
