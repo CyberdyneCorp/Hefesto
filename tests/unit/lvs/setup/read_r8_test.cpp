@@ -5,7 +5,7 @@
 // (R4-1), `readnet`/`readlib`/`writenet` during setup (R4-2), the printed
 // form of `cells` (R4-3), the file number after a read detected by content
 // (R6-14) and the `instanced` count of a placeholder defined later
-// (proposed row R8-5). Netlists and setup texts are Hefesto-authored
+// (R8-5). Netlists and setup texts are Hefesto-authored
 // or the committed NG-READ inputs; nothing of netgen's source was read
 // (Q-LVS-30).
 //
@@ -208,7 +208,7 @@ TEST_CASE("R6-14: a setup read detected by content takes the next number, netgen
 
 TEST_CASE("R8-1: a failed setup read takes no file number in both modes",
           "[cap:lvs-netlist-input][req:Format selection]") {
-  // Proposed row R8-1 (was R8-DECIDE-1): no capture shows a read after a
+  // Row R8-1 (was R8-DECIDE-1): no capture shows a read after a
   // failed one; the next good read takes the number the failed one would
   // have taken.
   for (const bool compat : {true, false}) {

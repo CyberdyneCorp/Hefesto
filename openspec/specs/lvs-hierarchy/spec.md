@@ -221,7 +221,7 @@ Compatibility: exact
 
 netgen also defines the results −1 and −2 (`Cell pin lists for <a> and <b> do not match.` and `Attempt to match empty cell to non-empty cell.`), but never returns them (see Q-LVS-17).
 
-**Forced mode.** `-force` SHALL match pins by name alone, ignoring the partition. `lvs` uses it for black boxes and for cells it continues past. With `netgen-compat` ON, each circuit-2 pin of a placeholder pair that pairs with no circuit-1 pin SHALL be listed twice as `(no matching pin)` | `<pin>`, as netgen 1.5.327 lists it (NG-PIN-10: `C` twice, NG-SET-09: `x` and `y` twice each); with `netgen-compat` OFF once (proposed row R8-4). An unpaired circuit-1 pin is listed once in both modes (NG-PIN-10: `B` | `(no matching pin)`).
+**Forced mode.** `-force` SHALL match pins by name alone, ignoring the partition. `lvs` uses it for black boxes and for cells it continues past. With `netgen-compat` ON, each circuit-2 pin that pairs with no circuit-1 pin SHALL be listed twice as `(no matching pin)` | `<pin>` when each of the two cells is a placeholder or holds no device, as netgen 1.5.327 lists it (NG-PIN-10: `C` twice, NG-SET-09: `x` and `y` twice each); with `netgen-compat` OFF once (R8-4). An unpaired circuit-1 pin is listed once in both modes (NG-PIN-10: `B` | `(no matching pin)`).
 
 **Placeholders.** When no partition exists and black-boxing is off, if either cell is a placeholder, both SHALL be marked placeholders and `Warning: Equate pins:  cell <c> is a placeholder, treated as a black box.` SHALL be printed to the log once for each of the two cells that is a placeholder (its flag set before this marking), circuit 1's cell first, each line naming its own cell, also when the two cells have the same name (NG-PDK-01 prints the line twice for each pair of black boxes), in both `netgen-compat` modes (R6-19). A pair that `lvs` black-boxes (it continues past it) is marked placeholders first, so it writes two lines.
 
@@ -258,6 +258,16 @@ Compatibility: exact
 - **GIVEN** circuit 1's `top` with four nets, one of them `dummy_4`, whose instance of `sub` gets a proxy pin
 - **WHEN** pin matching adds the proxy pin's parent net
 - **THEN** the new net SHALL be `dummy_5` and the pin table SHALL show `(no pin, node is dummy_5)` (R6-23)
+
+#### Scenario: Unpaired circuit-2 pin of a placeholder pair, netgen-compat ON
+- **GIVEN** placeholder cells `sub` with ports `A B Y` in circuit 1 and `Y C A` in circuit 2, matched by name
+- **WHEN** the pins are matched with `netgen-compat` ON
+- **THEN** the pin table SHALL hold the row `(no matching pin)` | `C` twice and the row `B` | `(no matching pin)` once (NG-PIN-10, R8-4)
+
+#### Scenario: Unpaired circuit-2 pin of a placeholder pair, netgen-compat OFF
+- **GIVEN** the same placeholder cells
+- **WHEN** the pins are matched with `netgen-compat` OFF
+- **THEN** the pin table SHALL hold the row `(no matching pin)` | `C` once and the row `B` | `(no matching pin)` once (R8-4)
 
 ### Requirement: Black boxes and flattening prohibitions
 A cell SHALL be treated as a black box when any of these holds:

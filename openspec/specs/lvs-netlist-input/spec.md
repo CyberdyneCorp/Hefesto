@@ -94,7 +94,7 @@ A missing file SHALL fail with `ReadNetlist: unable to find file '<f>'`.
 
 On success the command SHALL return the file number.
 
-**File number after first-character detection (R6-14).** Without an explicit file number a read SHALL take the next free file number, with one exception under `netgen-compat` ON: a read whose format was chosen by the file's first character (step 3) SHALL leave the next free number unused and take the one after it (NG-READ-01: after files 0 to 3, a file starting with `*` is read as file 5, and then a file starting with `|` as file 7). With `netgen-compat` OFF such a read SHALL take the next free number like any other. A read whose detection fails (`don't know type of file`) or whose file is missing SHALL return -1 and SHALL take no file number, in both modes (no capture shows the number after a failed read; proposed row R8-1).
+**File number after first-character detection (R6-14).** Without an explicit file number a read SHALL take the next free file number, with one exception under `netgen-compat` ON: a read whose format was chosen by the file's first character (step 3) SHALL leave the next free number unused and take the one after it (NG-READ-01: after files 0 to 3, a file starting with `*` is read as file 5, and then a file starting with `|` as file 7). With `netgen-compat` OFF such a read SHALL take the next free number like any other. A read whose detection fails (`don't know type of file`) or whose file is missing SHALL return -1 and SHALL take no file number, in both modes (no capture shows the number after a failed read; R8-1).
 Compatibility: exact
 (netgen ref: base/netfile.c:910-1002, base/netfile.h:4-22, tcltk/tclnetgen.c:709-847)
 
@@ -350,7 +350,7 @@ An `X` card SHALL be read as `X<name> n1 … nk cell [key=value …]`. The parsi
 **Instance name.** The instance name SHALL be `<cell>:<name>`, unless `<name>` already starts with `<cell>`, in which case it SHALL be `/<name>`.
 
 **Rejected calls.**
-- If the cell is the one being defined, the reader SHALL print `Fatal: Class "<c>" is instanced inside of itself!` and stop reading the file. With `netgen-compat` ON what was read SHALL be kept and the read SHALL succeed, with no `Missing .ENDS` or summary line (NG-READ-07); with OFF the read SHALL fail and leave the database as it was (proposed row R8-6).
+- If the cell is the one being defined, the reader SHALL print `Fatal: Class "<c>" is instanced inside of itself!` and stop reading the file. With `netgen-compat` ON what was read SHALL be kept and the read SHALL succeed, with no `Missing .ENDS` or summary line (NG-READ-07); with OFF the read SHALL fail and leave the database as it was (R8-6).
 - If the cell is in the ignore list with type class, the call SHALL be dropped with `Class '<c>' instanced in input but is being ignored.`
 - If the cell is in the ignore list with type shorted and all its connections are the same net (case-insensitive), the call SHALL be dropped with `Instance of '<c>' is shorted, ignoring.`
 

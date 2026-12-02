@@ -115,8 +115,8 @@ bool selected(const CellEntry& entry, const CellsQuery& query) noexcept {
 
 /// R4-3 (A), approved 2026-12-01, both modes: netgen's header. netgen
 /// counts the bins of its hash table that hold a cell; Hefesto keeps no
-/// such table and takes one cell per bin, `min(n, 1000)` bins (proposed
-/// row R8-2; NG-READ-03 and NG-READ-07 have no collision).
+/// such table and takes one cell per bin, `min(n, 1000)` bins (row
+/// R8-2; NG-READ-03 and NG-READ-07 have no collision).
 std::string hash_header(std::size_t total) {
   constexpr std::size_t kBins = 1000;
   const std::size_t used = std::min(total, kBins);

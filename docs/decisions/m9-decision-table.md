@@ -932,16 +932,18 @@ Recorded by the LVS spec team (Q-LVS-30) on branch `m9-round8-decide`. The sessi
 Behaviours no approved row fixes, met while writing the approved rows as spec text. Each follows the standing rule (`netgen-compat` ON copies a capture where one exists, OFF does the intended thing); the specs cite them as proposed.
 
 #### R8-1 (was R8-DECIDE-1): file number after a failed read
-- Status: proposed 2026-12-01 (LVS spec team, round 8)
+- Status: approved 2026-12-02 (user: follow every recommendation of the round-8 decisions; option (A)); proposed 2026-12-01 (LVS spec team, round 8)
 - Question: R6-14 makes a read whose format came from the file's first character skip one file number with `netgen-compat` ON (NG-READ-01: 5 after 3, then 7). NG-READ-01's two failing reads (`don't know type of file`, a missing file) are its last commands, so no capture shows whether a failed read uses up a number.
 - Options: (A) a failed read takes no file number, in both modes; (B) capture a failing read followed by a good one first, then ON copies it.
 - Recommendation: (A) now, with (B)'s capture added to the next capture batch. Spec: `lvs-netlist-input` "Format selection" paragraph "File number after first-character detection".
+- Resolution: (A), as recommended; implemented in both modes (`lvs/setup/read.cpp`; test "R8-1: a failed setup read takes no file number in both modes"); capture P8-3 stays proposed.
 
 #### R8-2 (was R8-DECIDE-2): the bins-used count of the `cells` header
-- Status: proposed 2026-12-01 (LVS spec team, round 8)
+- Status: approved 2026-12-02 (user: follow every recommendation of the round-8 decisions; option (A)); proposed 2026-12-01 (LVS spec team, round 8)
 - Question: R4-3 (A) prints netgen's header `Hash table: <u> of 1000 bins used; <n> cells total (<r> per bin)`. `<u>` is the number of netgen's 1000 name-hash bins that hold a cell, which depends on netgen's hash function; Q-LVS-2 does not copy hash order. Every committed capture has `<u>` = `<n>` (no two cell names in one bin).
 - Options: (A) `<u>` = min(`<n>`, 1000) and `<r>` = `<n>`/`<u>` with `%.2f` (`0.00` for an empty database), in both modes; (B) copy netgen's name hash for this count only, with `netgen-compat` ON.
 - Recommendation: (A); the count carries no information for a user, and (A) agrees with every capture. Spec: `lvs-setup-file` "Query and output commands available to setup files".
+- Resolution: (A), as recommended; implemented in both modes (`lvs/setup/query.cpp` `hash_header`).
 
 ### Round 8 spec changes (2026-12-01)
 
@@ -1022,16 +1024,18 @@ Read from `golden-capture.yml` run 46793954631 (dispatched by LVSCORE on `m9-rou
 Still missing (deferred): netgen's `M` for a series chain in `comp.json` (R6-28 ON: needs a series case with a property error); the cause of NG-REP-04/-07's empty pin table; the file number after a failed read (R8-1); netgen's grouping for shapes P7-1 did not cover (R8-3). Proposed next captures (for the LVS implementation team): P8-1 two series-merged 1k against one 3k with `-json`; P8-2 NG-REP-07 without the `"` and with equal device counts; P8-3 `readnet` of a file of unknown type, then of a file detected by suffix; P8-4 a series chain against a parallel pair (R8-3).
 
 #### R8-3 (was R8-DECIDE-3): compared value of a merged network the captures do not cover
-- Status: proposed 2026-12-01 (LVS spec team, round 8)
+- Status: approved 2026-12-02 (user: follow every recommendation of the round-8 decisions; option (A)); proposed 2026-12-01 (LVS spec team, round 8)
 - Question: R6-3 (A) and R6-5 (A) make `netgen-compat` ON copy netgen's compared value. The captures show two behaviours: against a single resistor every record of the network is combined by the par rule (NG-PROP-13 to -15, NG-RED-07), against a series chain every record is summed (NG-HIER-08). Shapes no capture shows need a rule.
 - Options: (A) ON: the par rule over every record when the partner holds one record, the sum when the partner's records carry a series marker; OFF the electrical value (both as specified now); (B) capture P8-4 and further shapes first and keep (A) until then.
 - Recommendation: (A) now, with (B)'s captures added. Spec: `lvs-property-matching` "Series/parallel network reconciliation".
+- Resolution: (A), as recommended; not implemented yet with `netgen-compat` ON for a series-chain partner (NG-HIER-08: Hefesto ON 400, netgen 4000; the par-rule half matches NG-PROP-13 to -15); left for the LVS implementation team (lvs/prop reconciliation), NG-HIER-08 stays in `COMP_DEFERRED`; OFF implemented (R8-10).
 
 #### R8-4 (was R8-DECIDE-4): unpaired circuit-2 pins of a placeholder pair listed twice
-- Status: proposed 2026-12-01 (LVS spec team, round 8)
+- Status: approved 2026-12-02 (user: follow every recommendation of the round-8 decisions; option (A)); proposed 2026-12-01 (LVS spec team, round 8)
 - Question: in forced (by-name) pin matching of a placeholder pair, netgen 1.5.327 lists each circuit-2 pin with no partner twice as `(no matching pin)` | `<pin>` (NG-PIN-10, NG-SET-09); circuit-1 pins once. The spec lists each pin once.
 - Options: (A) ON lists them twice as captured, OFF once; (B) once in both modes (a deviation for NG-PIN-10 and NG-SET-09).
 - Recommendation: (A), the standing rule. Spec: `lvs-hierarchy` "Pin matching" paragraph "Forced mode".
+- Resolution: (A), as recommended; implemented by INTEGRATION in `lvs/hier/pins.cpp` (ON: twice when each cell is a placeholder or holds no device, which also covers NG-SET-09's empty cells; OFF once); tests "R8-4: ..." in `tests/unit/lvs/hier/round8_test.cpp`. NG-PIN-10 and NG-SET-09 stay in `COMP_DEFERRED` for other differences (the top proxy net `dummy_4`; the pre-match flatten of `blk2`).
 
 Still with the user personally after this round (never marked approved here): the clean-room roster attestation; the outside reviewer of the `hefesto-licensing` mapping table; the Desktop Beta sign-off (task 20.5); the `UndoLog::changes_cell_since` addition. Proposed for the user: R8-1 to R8-4.
 
@@ -1040,46 +1044,53 @@ Still with the user personally after this round (never marked approved here): th
 Recorded by INTEGRATION of round 8 (branch `m9-round8`), from the reports of the DECIDE, LVSREAD/LVSSETUP, LVSCORE and LVSFLOW workstreams. INTEGRATION never reads netgen or xschem source. The workstreams numbered their proposals independently (R8-DECIDE-n, R8-READ-n, R8-CORE-n, R8-FLOW-n); they are renumbered R8-n here, and the specs, code comments and test names follow the new numbers. R8-1 to R8-4 are the spec team's rows above; R8-2 also covers the LVSREAD row with the same rule (was R8-READ-3).
 
 #### R8-5: `instanced` count of a cell called before its definition (was R8-READ-1)
-- Status: proposed 2026-12-01 (LVSREAD, standing rule; implemented)
+- Status: approved 2026-12-02 (user: follow every recommendation of the round-8 decisions; option (A)); proposed 2026-12-01 (LVSREAD, standing rule; implemented)
 - Question: NG-READ-03 prints `Cell: res2 (instanced 0 times)` for a cell called once while it was a placeholder. No row says whether those calls count.
 - Options: (A) `netgen-compat` ON leaves out the calls made before the definition (`Cell::calls_before_definition`), OFF counts every instance; (B) leave them out in both modes.
 - Recommendation: (A), the standing rule. Spec: `lvs-setup-file` "Query and output commands available to setup files". Tests: `read_r8_test.cpp` (R4-3 NG-READ-03 cases).
+- Resolution: (A), as recommended; implemented (R4-3 `cells` tests).
 
 #### R8-6: a class instanced inside itself (was R8-READ-2)
-- Status: proposed 2026-12-01 (LVSREAD, standing rule; implemented)
+- Status: approved 2026-12-02 (user: follow every recommendation of the round-8 decisions; option (A)); proposed 2026-12-01 (LVSREAD, standing rule; implemented)
 - Question: NG-READ-07 shows netgen printing `Fatal: Class "<c>" is instanced inside of itself!`, stopping the read, keeping what it read and succeeding, with no `Missing .ENDS` or summary line.
 - Options: (A) ON copies the capture, OFF fails the read and rolls it back (the earlier behaviour of both modes); (B) fail and roll back in both modes.
 - Recommendation: (A). Spec: `lvs-netlist-input` "SPICE subcircuit calls and placeholders" ("Rejected calls"). Tests: `R8-6: …` in `spice_reader_test.cpp`.
+- Resolution: (A), as recommended; implemented (`R8-6: ...` tests).
 
 #### R8-7: tolerance of `property add {key double}` (was R8-READ-4)
-- Status: proposed 2026-12-01 (LVSREAD, standing rule; implemented)
+- Status: approved 2026-12-02 (user: follow every recommendation of the round-8 decisions; option (A)); proposed 2026-12-01 (LVSREAD, standing rule; implemented)
 - Question: the spec table gives `{key double}` tolerance 0.01; netgen prints `cutoff=0%` for it (NG-HIER-13, NG-PROP-16, NG-PROP-17, NG-HIER-18).
 - Options: (A) tolerance 0 with ON, 0.01 with OFF; (B) 0 in both modes.
 - Recommendation: (A). This also changes PDK setups that declare `{k double}` under ON; NG-PDK-01 to -03 are re-checked on the CI golden leg. Spec: `lvs-setup-file` "property add and type declarations". Tests: `R8-7: …` in `property_test.cpp`.
+- Resolution: (A), as recommended; implemented (`R8-7: ...` tests); NG-PDK-01 to -03 are re-checked on the CI golden leg.
 
 #### R8-8: indices of `{name index}` pin lists count from 1 (was R8-READ-5)
-- Status: proposed 2026-12-01 (LVSREAD; implemented, both modes)
+- Status: approved 2026-12-02 (user: follow every recommendation of the round-8 decisions; option (A)); proposed 2026-12-01 (LVSREAD; implemented, both modes)
 - Question: NG-SET-16 shows netgen accepting `{p 2} {q 1}` on a two-pin cell; the round-3 code counted from 0. A pin listed twice was renamed twice and left another pin unplaced.
 - Options: (A) indices count from 1 in both modes; 0, an index above the pin count, a repeated index or a pin listed twice give `No pin order information  for the cell.`; (B) count from 0 with OFF.
 - Recommendation: (A). Spec: `lvs-setup-file` "equate classes". Tests: `commands_test.cpp`, `R6-7: …` cases.
+- Resolution: (A), as recommended; implemented in both modes.
 
 #### R8-9: the `Parallelized instances disagree on pin connections` lines (was R8-CORE-1)
-- Status: proposed 2026-12-01 (LVSCORE, standing rule; implemented)
+- Status: approved 2026-12-02 (user: follow every recommendation of the round-8 decisions; option (A)); proposed 2026-12-01 (LVSCORE, standing rule; implemented)
 - Question: NG-PROP-12 and NG-PROP-18 print the block without the `<i1> vs. <i2>:` header and name each pin by its net.
 - Options: (A) ON copies the captures, OFF keeps the header and the class pin name; (B) the capture's form in both modes.
 - Recommendation: (A). Spec: `lvs-property-matching` "When properties are checked". Tests: `properties_test.cpp` ("Pin-connection lines …").
+- Resolution: (A), as recommended; implemented (`Pin-connection lines ...` tests).
 
 #### R8-10: how R6-3 OFF reads a merged network (LVSCORE fold rule)
-- Status: proposed 2026-12-01 (LVSCORE; implemented, OFF only; R6-3 (A) is approved, the exact OFF rule is new)
+- Status: approved 2026-12-02 (user: follow every recommendation of the round-8 decisions; option (A)); proposed 2026-12-01 (LVSCORE; implemented, OFF only; R6-3 (A) is approved, the exact OFF rule is new)
 - Question: R6-3 (A) makes OFF reduce a merged network electrically; the marker reading is not fixed by the row.
 - Options: (A) before any record merge, `M` and `S` folded into each record; a record without a marker is in parallel with the record before it; a series marker starts a new term of the branch; a group-open marker starts a new branch in parallel with the branches before it; when two values can be neither joined nor kept equal, the reconciliation is used; (B) another reading to be specified.
 - Recommendation: (A) (`prop::fold_topology`; NG-HIER-08 OFF gives 1666.67; the 2x2 network of R6-5 matches). Spec: `lvs-property-matching` "Series/parallel network reconciliation". Tests: `R6-3: …` in `tests/unit/lvs/prop/`.
+- Resolution: (A), as recommended; implemented, OFF only (`R6-3: ...` tests).
 
 #### R8-11: `M` in `comp.json` for a class that declares no `M` (was R8-FLOW-1)
-- Status: proposed 2026-12-01 (LVSFLOW; implemented, both modes)
+- Status: approved 2026-12-02 (user: follow every recommendation of the round-8 decisions; option (A)); proposed 2026-12-01 (LVSFLOW; implemented, both modes)
 - Question: two parallel resistors (a class without an `M` property) reported `(no matching parameter)` for `M` in `comp.json` and the list result, while `comp.out` prints the merged count. No capture shows netgen's value.
 - Options: (A) report the merged count (default 1 per record) in both modes; (B) keep `(no matching parameter)`.
 - Recommendation: (A). Spec: `lvs-reports` "JSON file". Test: "The merged multiplier is reported for a class that declares no M".
+- Resolution: (A), as recommended; implemented in both modes.
 
 #### R8-12: setup-file read limit (standing rule)
 - Status: approved 2026-12-01 (user's standing rule of 2026-11-25: new crafted-input resource limits in both modes are approved with the recommended value; raised by LVSREAD, recorded by INTEGRATION)
@@ -1094,3 +1105,10 @@ Recorded by INTEGRATION of round 8 (branch `m9-round8`), from the reports of the
 - Rule-2 pin name pass (`by_name`): linear in both modes (LVSFLOW), the hardening item of the round-6 fix pass is closed.
 
 Still with the user personally (never marked approved here): the clean-room roster attestation; the outside reviewer of the `hefesto-licensing` mapping table; the Desktop Beta sign-off (task 20.5); the `UndoLog::changes_cell_since` addition. Proposed for the user: R8-1 to R8-11.
+
+### Round 8 integration records, second pass (2026-12-02)
+
+- The user approved every recommendation of the round-8 decisions on 2026-12-02: R8-1 to R8-11 are approved with option (A) (Status and Resolution lines above). R8-12 was approved on 2026-12-01 under the standing rule. The "Proposed for the user" notes above are superseded.
+- R8-4 (A) is now implemented (`lvs/hier/pins.cpp`; ON lists an unpaired circuit-2 pin twice when each cell of the pair is a placeholder or holds no device, OFF once). R8-3 (A) stays open with `netgen-compat` ON for a series-chain partner (NG-HIER-08), for the LVS implementation team in round 9.
+- `fuzz_lvs_verilog` (CI runs 46815599428 and the nightly fuzz on main 46795825588): in its default-limit mode the harness also lowers the generate-loop iterations to 16384. The seed `timeout_elaborated_bits.v` (a `for` loop whose condition `!i < 3` is always true) took 9.8 s per input in a Debug build with 1048576 elaborated bits; it now takes about 1 s. The reader stays bounded by its limits at their defaults; each iteration costs about 70 µs in a Debug build, which is a performance item for LVSREAD (no new limit).
+- Still with the user personally (never marked approved here): the clean-room roster attestation; the outside reviewer of the `hefesto-licensing` mapping table; the Desktop Beta sign-off (task 20.5); the `UndoLog::changes_cell_since` addition.

@@ -10,6 +10,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <chrono>
 #include <cstddef>
 #include <optional>
@@ -191,7 +192,7 @@ lvs::CellId port_cell(lvs::NetlistDb& db, const std::string& name, const std::ve
 /// disconnected, as rows: each circuit-1 port with its partner, then the
 /// unpaired circuit-2 ports.
 std::vector<lvs::PinRow> reference_rows(const std::vector<std::string>& a, const std::vector<std::string>& b,
-                                        bool ci) {
+                                        bool ci, bool twice) {
   const auto proxied = [ci](const std::string& p, const std::string& n) {
     return p.starts_with("proxy") && lvs::names_equal(p.substr(5), n, ci);
   };
@@ -211,6 +212,9 @@ std::vector<lvs::PinRow> reference_rows(const std::vector<std::string>& a, const
   for (std::size_t j = 0; j < b.size(); ++j) {
     if (!used[j]) {
       rows.push_back(lvs::PinRow{"(no matching pin)", b[j]});
+      if (twice) {
+        rows.push_back(lvs::PinRow{"(no matching pin)", b[j]});  // R8-4: cells without devices, ON
+      }
     }
   }
   return rows;
@@ -246,7 +250,7 @@ TEST_CASE("Pin matching by name pairs as the quadratic rule did", "[cap:lvs-hier
         input.case_insensitive = ci;
         input.netgen_compat = compat;
         const auto result = lvs::match_pins(db1, c1, db2, c2, input, {});
-        const auto expected = reference_rows(a, b, ci);
+        const auto expected = reference_rows(a, b, ci, compat);
         REQUIRE(result.rows.size() == expected.size());
         for (std::size_t k = 0; k < expected.size(); ++k) {
           CHECK(result.rows[k].left == expected[k].left);
@@ -312,6 +316,46 @@ TEST_CASE("A run removes circuit 2's port-to-port zero-valued device with netgen
           "[cap:lvs-device-reduction][req:Zero-valued device removal]") {
   const auto log = log_of(port_short_run(false));
   CHECK(contains(log, "Warning: zero-valued device connects port"));
+}
+
+
+// ------------------------------------------------------------ R8-4
+
+/// Matches a placeholder pair `sub` with ports A B Y against Y C A, as
+/// NG-PIN-10's subcell after it is black-boxed, and returns the rows.
+std::vector<lvs::PinRow> placeholder_rows(bool compat) {
+  lvs::NetlistDb db1;
+  lvs::NetlistDb db2;
+  const auto c1 = port_cell(db1, "sub", {"A", "B", "Y"}, 0);
+  const auto c2 = port_cell(db2, "sub", {"Y", "C", "A"}, 1);
+  db1.cells[c1].flags.placeholder = true;
+  db2.cells[c2].flags.placeholder = true;
+  lvs::PinMatchInput input;
+  input.forced = true;
+  input.netgen_compat = compat;
+  return lvs::match_pins(db1, c1, db2, c2, input, {}).rows;
+}
+
+std::size_t rows_with(const std::vector<lvs::PinRow>& rows, std::string_view left, std::string_view right) {
+  return static_cast<std::size_t>(std::count_if(rows.begin(), rows.end(), [&](const lvs::PinRow& row) {
+    return row.left == left && row.right == right;
+  }));
+}
+
+TEST_CASE("R8-4: an unpaired circuit-2 pin of a placeholder pair is listed twice with netgen-compat ON",
+          "[cap:lvs-hierarchy][req:Pin matching]") {
+  const auto rows = placeholder_rows(true);
+  CHECK(rows_with(rows, "(no matching pin)", "C") == 2);
+  CHECK(rows_with(rows, "B", "(no matching pin)") == 1);
+  CHECK(rows_with(rows, "A", "A") == 1);
+}
+
+TEST_CASE("R8-4: an unpaired circuit-2 pin of a placeholder pair is listed once with netgen-compat OFF",
+          "[cap:lvs-hierarchy][req:Pin matching]") {
+  const auto rows = placeholder_rows(false);
+  CHECK(rows_with(rows, "(no matching pin)", "C") == 1);
+  CHECK(rows_with(rows, "B", "(no matching pin)") == 1);
+  CHECK(rows.size() == 4);
 }
 
 }  // namespace

@@ -273,8 +273,8 @@ void PairRun::pins(const Comparison& comparison) {
   const auto matching = comparison.matching();
   PinMatchInput input;
   // A black-boxed pair is matched as a pair of placeholders: no partition
-  // (NG-HIER-11, NG-PIN-07 write the placeholder warning for it; proposed
-  // row R6-19).
+  // (NG-HIER-11, NG-PIN-07 write the placeholder warning for it; row
+  // R6-19).
   if (report_.black_boxed) {
     state_.db1.cells[c1_].flags.placeholder = true;
     state_.db2.cells[c2_].flags.placeholder = true;
@@ -432,7 +432,7 @@ void write_verdict(RunState& state, Comparison& top, const std::string& title, C
 
 /// The `<name>(<f>)` entries of the failed-subcell list as the log writes
 /// them: netgen-compat ON writes `<name>\"(<f>)\"` with the backslashes and
-/// quotes (NG-HIER-11, NG-PIN-07), OFF the entry itself (proposed row
+/// quotes (NG-HIER-11, NG-PIN-07), OFF the entry itself (row
 /// R6-20).
 std::vector<std::string> failed_subcell_text(const std::vector<std::string>& labels, bool netgen_compat) {
   if (!netgen_compat) {

@@ -89,7 +89,7 @@ void reorder(NetlistDb& db, CellId klass, const std::vector<std::size_t>& order)
 }
 
 /// The 0-based position an index element names: indices count from 1
-/// (NG-SET-16 accepts `{p 2}` on a two-pin cell; proposed row R8-8,
+/// (NG-SET-16 accepts `{p 2}` on a two-pin cell; R8-8,
 /// both modes); nullopt when it is not a free position of the cell.
 std::optional<std::size_t> index_position(const std::string& text, const std::vector<bool>& taken) {
   const auto index = parse_integer(text);

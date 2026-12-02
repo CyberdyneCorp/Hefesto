@@ -443,6 +443,17 @@ NetId PinMatcher::partner_of_second(NetId net) const {
 
 void PinMatcher::unpaired_second(std::vector<std::size_t>& appended, std::vector<PinRow>& tail) {
   const Cell& b = db2_.cells[c2_];
+  // R8-4 (A): with netgen-compat ON each unpaired circuit-2 pin of a pair of
+  // placeholders (NG-PIN-10) or of cells without devices (NG-SET-09) is
+  // listed twice; once with OFF.
+  const auto bare = [](const Cell& cell) { return cell.flags.placeholder || cell.instances.empty(); };
+  const bool twice = in_.netgen_compat && bare(db1_.cells[c1_]) && bare(b);
+  const auto list = [&tail, twice](const PinRow& row) {
+    tail.push_back(row);
+    if (twice) {
+      tail.push_back(row);
+    }
+  };
   for (std::size_t j = 0; j < b.ports.size(); ++j) {
     if (used2_[j] || b.ports[j].proxy) {
       continue;
@@ -453,16 +464,16 @@ void PinMatcher::unpaired_second(std::vector<std::size_t>& appended, std::vector
       const NetId partner = partner_of_second(b.ports[j].net);
       net1_[j] = partner;
       appended.push_back(j);
-      tail.push_back(PinRow{partner == kNoNet ? "(no matching pin)"
-                                              : "(no pin, node is " + db1_.cells[c1_].net(partner).name + ")",
-                            b.ports[j].name});
+      list(PinRow{partner == kNoNet ? "(no matching pin)"
+                                    : "(no pin, node is " + db1_.cells[c1_].net(partner).name + ")",
+                  b.ports[j].name});
       out_.result = 0;
       continue;
     }
     // A disconnected port is listed and removed (reorder() leaves it out);
-    // it alters the pin list only on the top pair (NG-PIN-03; proposed row
+    // it alters the pin list only on the top pair (NG-PIN-03; row
     // R6-23).
-    tail.push_back(PinRow{"(no matching pin)", b.ports[j].name});
+    list(PinRow{"(no matching pin)", b.ports[j].name});
     out_.result = in_.top ? 0 : out_.result;
   }
 }

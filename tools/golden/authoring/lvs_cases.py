@@ -1170,9 +1170,8 @@ COMP_DEFERRED: dict[str, tuple[tuple[str, ...], str]] = {
                   "network, Hefesto's netgen-compat ON reconciles it to a match: R6-5 (A), approved 2026-12-01, ON "
                   "not established by NG-RED-07 (P7-2), deferred; OFF matches as the spec states (LVSCORE)"),
     "NG-RED-05": (("comp.out",), TWO_RUNS),
-    "NG-SET-09": (("comp.out",), "the setup side matches (R6-12); lvs/hier writes netgen's unmatched-pin rows "
-                  "of the pin-list equate once, netgen twice, and the parent's pre-match flatten of blk2 "
-                  "(Q-LVS-11) differs (decision table R6-7)"),
+    "NG-SET-09": (("comp.out",), "the setup side matches (R6-12) and the unmatched-pin rows are listed twice "
+                  "(R8-4); the parent's pre-match flatten of blk2 (Q-LVS-11) differs (decision table R6-7)"),
     # M9 R8 (LVSCORE) captures, run 46793954631: outputs that do not replay yet.
     "NG-RED-07": (("comp.out",), "netgen folds the four records of the 2x2 network in parallel (285.714) without "
                   "first merging the equal series branch; lvs/prop merges it (800); R6-5 ON is not established by "
@@ -1183,8 +1182,8 @@ COMP_DEFERRED: dict[str, tuple[tuple[str, ...], str]] = {
                    "Hefesto 0 and 1 (lvs/cmd session files, LVSFLOW)"),
     "NG-HIER-16": (("comp.out",), "netgen writes no summary and no Netlists line for a pair whose circuit 2 has no "
                    "devices (lvs/hier per-pair flow, LVSFLOW)"),
-    "NG-PIN-10": (("comp.out",), "forced pin pairing: netgen lists circuit 2's unpaired C twice and names the proxy "
-                  "net dummy_4 (lvs/hier pins, LVSFLOW)"),
+    "NG-PIN-10": (("comp.out",), "forced pin pairing: the unpaired C is listed twice (R8-4); netgen names the "
+                  "top proxy net dummy_4, Hefesto dummy_3 (lvs/hier pins, LVSFLOW)"),
     "NG-REP-08": (("comp.json",), "netgen's properties of a series-merged pair hold the compared values as "
                   "doubles (value 2000.0 against 3000.0) and no M entry; Hefesto writes the first record's value "
                   "(1000) and 3000 (lvs/hier/fragments.cpp, LVSFLOW; decision table R6-28)"),
