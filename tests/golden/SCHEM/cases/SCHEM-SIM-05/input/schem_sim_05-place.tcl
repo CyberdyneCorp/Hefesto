@@ -67,11 +67,13 @@ proc vectors_of {text} {
 xschem clear force schematic
 set n 0
 foreach path [lsort [glob -nocomplain ${libroot}gf180mcu_fd_pr/nfet_03v3.sym]] {
+  if {[string match *10v0_asym* $path]} { puts "skipped [file tail $path]"; continue }
   incr n; place $path mos M$n
 }
 if {$n == 0} { puts "no symbol matches gf180mcu_fd_pr/nfet_03v3.sym" }
 set n 0
 foreach path [lsort [glob -nocomplain ${libroot}gf180mcu_fd_pr/*npn*.sym]] {
+  if {[string match *10v0_asym* $path]} { puts "skipped [file tail $path]"; continue }
   incr n; place $path bip Q$n
 }
 if {$n == 0} { puts "no symbol matches gf180mcu_fd_pr/*npn*.sym" }

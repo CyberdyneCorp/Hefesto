@@ -788,8 +788,8 @@ def res_cases() -> list[Case]:
                       ["sim testbench new res02", *(f"catch {{sim analysis add {card[1:]}}} err; puts $err"
                                                      for _, card in BAD_ANALYSES)],
                       WHOLE, outputs=[MESSAGES, EXITS]))
-    stiff = ("V1 in 0 pulse(0 100 1n 1f 1f 1n 2n)\nR1 in out 1\nD1 out 0 dmod\nC1 out 0 1f\n"
-             ".model dmod d is=1e-14 n=0.1\n.options delmin=1e-10\n.tran 1p 10n")
+    # v(a) = 1/(1n - time) diverges at 1 ns: the step shrinks until ngspice gives up ('Timestep too small').
+    stiff = "B1 a 0 V = 1/(1n - time)\nR1 a 0 1k\n.tran 1p 2n"
     out.append(single("SIM-RES-03", RES, ["Job lifecycle"],
                       "A deck failing with 'Timestep too small': the final state, the diagnostic and the partial data "
                       "(the reference's messages and the plot it keeps).",

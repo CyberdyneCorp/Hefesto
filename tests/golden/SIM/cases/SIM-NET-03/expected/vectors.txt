@@ -1,0 +1,9 @@
+FALSE
+TRUE
+boltz
+echarge
+kelvin
+no
+pi
+planck
+yes

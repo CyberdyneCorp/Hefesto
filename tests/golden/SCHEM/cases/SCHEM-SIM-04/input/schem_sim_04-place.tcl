@@ -67,6 +67,7 @@ proc vectors_of {text} {
 xschem clear force schematic
 set n 0
 foreach path [lsort [glob -nocomplain ${libroot}gf180mcu_fd_pr/*fet*.sym]] {
+  if {[string match *10v0_asym* $path]} { puts "skipped [file tail $path]"; continue }
   incr n; place $path mos M$n
 }
 if {$n == 0} { puts "no symbol matches gf180mcu_fd_pr/*fet*.sym" }

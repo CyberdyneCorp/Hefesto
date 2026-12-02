@@ -25,7 +25,7 @@ spice() {
 XS="xschem -q -x -r --rcfile /work/input/xschemrc"
 run place sh -c '$0 "$@" | tee /work/runs/place.out' $XS --script /work/input/schem_sim_04-place.tcl
 [ -f out/schem_sim_04.spice ] || echo 'schem_sim_04.spice not written'
-{ grep -v -i '^\.end *$' out/schem_sim_04.spice; sed -n 's/^SAVE /.save /p' /work/runs/place.out; cat /work/input/schem_sim_04-tail.cir; } > out/schem_sim_04-deck.spice
+{ grep -v -i '^\.end *$' out/schem_sim_04.spice; cat /work/input/schem_sim_04-tail.cir; printf '.control\nsave all\n'; sed -n 's/^SAVE /save /p' /work/runs/place.out; printf 'op\nwrite schem_sim_04.raw\n.endc\n.end\n'; } > out/schem_sim_04-deck.spice
 spice op schem_sim_04-deck.spice 'set ngbehavior=hs'
 run annotate $XS --script /work/input/schem_sim_04-annotate.tcl
 rm -f out/schem_sim_04.raw

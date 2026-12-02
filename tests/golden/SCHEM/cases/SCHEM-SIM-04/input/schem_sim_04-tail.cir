@@ -6,9 +6,3 @@ Vb b 0 0.75
 .include /work/input/pdk/gf180mcuD/libs.tech/ngspice/design.ngspice
 .lib /work/input/pdk/gf180mcuD/libs.tech/ngspice/sm141064.ngspice typical
 .lib /work/input/pdk/gf180mcuD/libs.tech/ngspice/sm141064.ngspice bjt_typical
-.save all
-.control
-op
-write schem_sim_04.raw
-.endc
-.end

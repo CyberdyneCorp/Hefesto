@@ -33,7 +33,7 @@ openvaf-r -D__NGSPICE__ -o /work/osdi/cap_cmomi.osdi /work/input/pdk/ihp-sg13g2/
 openvaf-r -D__NGSPICE__ -o /work/osdi/cap_cmomf.osdi /work/input/pdk/ihp-sg13g2/libs.tech/verilog-a/cap_cmomf/cap_cmomf.va > /work/runs/openvaf-cap_cmomf.log 2>&1 || echo "openvaf cap_cmomf failed"
 run place sh -c '$0 "$@" | tee /work/runs/place.out' $XS --script /work/input/schem_sim_06-place.tcl
 [ -f out/schem_sim_06.spice ] || echo 'schem_sim_06.spice not written'
-{ grep -v -i '^\.end *$' out/schem_sim_06.spice; sed -n 's/^SAVE /.save /p' /work/runs/place.out; cat /work/input/schem_sim_06-tail.cir; } > out/schem_sim_06-deck.spice
+{ grep -v -i '^\.end *$' out/schem_sim_06.spice; cat /work/input/schem_sim_06-tail.cir; printf '.control\nsave all\n'; sed -n 's/^SAVE /save /p' /work/runs/place.out; printf 'op\nwrite schem_sim_06.raw\n.endc\n.end\n'; } > out/schem_sim_06-deck.spice
 spice op schem_sim_06-deck.spice 'set ngbehavior=hsa' 'set sourcepath = ( /work/input/pdk/ihp-sg13g2/libs.tech/ngspice/models )' 'osdi /work/osdi/psp103.osdi' 'osdi /work/osdi/psp103_nqs.osdi' 'osdi /work/osdi/r3_cmc.osdi' 'osdi /work/osdi/mosvar.osdi' 'osdi /work/osdi/cap_cmomi.osdi' 'osdi /work/osdi/cap_cmomf.osdi'
 run annotate $XS --script /work/input/schem_sim_06-annotate.tcl
 rm -f out/schem_sim_06.raw

@@ -1,0 +1,50 @@
+== magic: exit 0
+
+Magic 8.3 revision 694 - Compiled on Wed Dec  2 03:15:50 UTC 2026.
+Starting magic under Tcl interpreter
+Using the terminal as the console.
+WARNING: RLIMIT_NOFILE is above 1024 and Tcl_Version<9 this may cause runtime issues [rlim_cur=65536]
+Using NULL graphics device.
+Processing system .magicrc file
+Switching to WIRING tool.
+Switching to NETLIST tool.
+Switching to PICK tool.
+Switching to BOX tool.
+Loading "<work>/input/dut.tcl" from command line.
+Cell inv read from current working directory
+Extracting inv into inv.ext:
+Processing inv
+extract: 
+none: cthresh infinite extresist off
+exttospice finished.
+ext2spice none: 
+c: cthresh 0.0 extresist off
+exttospice finished.
+ext2spice c: 
+Extracting out
+Total Nets: 9
+Nets extracted: 1 (0.111111)
+Nets output: 0 (0.000000)
+extresist: 
+rc: cthresh 0.0 extresist on
+exttospice finished.
+ext2spice rc: 
+== files
+inv.ext
+inv.mag
+inv.res.ext
+== inv.ext
+port "GND!" 3 -6 -2 -6 -2 m1
+port "in" 1 0 -8 0 -8 m1
+port "VDD!" 4 -6 18 -6 18 m1
+port "out" 2 300 6 300 6 m1
+node "GND!" 2 2400 -6 -2 m1 24 20 0 0 24 20 0 0
+node "in" 45 3400 0 -8 m1 0 0 36 40 16 16 0 0
+node "VDD!" 2 3200 -6 18 m1 24 20 0 0 32 24 0 0
+node "active_404_20#" 2 0 404 20 nd 8 12 0 0 0 0 0 0
+node "active_396_20#" 2 0 396 20 nd 8 12 0 0 0 0 0 0
+node "active_204_20#" 2 0 204 20 nd 8 12 0 0 0 0 0 0
+node "mid" 2 0 196 20 nd 8 12 0 0 0 0 0 0
+node "out" 102 94000 300 6 m1 48 40 112 88 884 848 0 0
+node "well_n8_8#" 0 0 -8 8 nw 0 0 0 0 0 0 0 0
+== inv.res.ext

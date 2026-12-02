@@ -5,9 +5,3 @@ Vc c 0 1.2
 Vb b 0 0.75
 .lib cornerMOSlv.lib mos_tt
 .lib cornerHBT.lib hbt_typ
-.save all
-.control
-op
-write schem_sim_06.raw
-.endc
-.end

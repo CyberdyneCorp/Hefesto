@@ -1181,6 +1181,7 @@ def place_pass1(name: str, devices: list[tuple[str, str, str]], annotators: list
     lines = [SIM_TCL_HELPERS + PLACE_TCL, "xschem clear force schematic"]
     for pattern, kind, prefix in devices:
         lines.append(f'set n 0\nforeach path [lsort [glob -nocomplain ${{libroot}}{pattern}]] {{\n'
+                     f'  if {{[string match *10v0_asym* $path]}} {{ puts "skipped [file tail $path]"; continue }}\n'
                      f'  incr n; place $path {kind} {prefix}$n\n}}\n'
                      f'if {{$n == 0}} {{ puts "no symbol matches {pattern}" }}')
     for pattern, ref in annotators:
@@ -1228,15 +1229,15 @@ def place_tail(name: str, pdk_set: str) -> str:
     """The deck lines run.sh appends to a placed schematic's netlist: sources, PDK models, op, the raw file."""
     models, vd, vg = PLACE_DECK[pdk_set]
     return (f"* {name}: sources and models added to the placed schematic's netlist ({DRIVER})\n"
-            f"Vd d 0 {vd}\nVg g 0 {vg}\nVc c 0 {vd}\nVb b 0 0.75\n{models}\n.save all\n"
-            f".control\nop\nwrite {name}.raw\n.endc\n.end\n")
+            f"Vd d 0 {vd}\nVg g 0 {vg}\nVc c 0 {vd}\nVb b 0 0.75\n{models}\n")
 
 
 def place_steps(name: str, pdk_set: str) -> list[str]:
     return [f"run place sh -c '$0 \"$@\" | tee /work/runs/place.out' $XS --script /work/input/{name}-place.tcl",
             f"[ -f out/{name}.spice ] || echo '{name}.spice not written'",
-            f"{{ grep -v -i '^\\.end *$' out/{name}.spice; sed -n 's/^SAVE /.save /p' /work/runs/place.out; "
-            f"cat /work/input/{name}-tail.cir; }} > out/{name}-deck.spice",
+            f"{{ grep -v -i '^\\.end *$' out/{name}.spice; cat /work/input/{name}-tail.cir; "
+            f"printf '.control\\nsave all\\n'; sed -n 's/^SAVE /save /p' /work/runs/place.out; "
+            f"printf 'op\\nwrite {name}.raw\\n.endc\\n.end\\n'; }} > out/{name}-deck.spice",
             spice_line("op", f"{name}-deck.spice", pdk_set), xs_script("annotate", f"{name}-annotate.tcl"),
             f"rm -f out/{name}.raw"]
 

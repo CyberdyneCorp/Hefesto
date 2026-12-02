@@ -1,11 +1,7 @@
 * SIM-RES-03 deck stiff (Hefesto-authored, tools/golden/authoring/sim_cases.py)
 * SPDX-License-Identifier: Apache-2.0
 * Copyright 2026 The Hefesto Authors
-V1 in 0 pulse(0 100 1n 1f 1f 1n 2n)
-R1 in out 1
-D1 out 0 dmod
-C1 out 0 1f
-.model dmod d is=1e-14 n=0.1
-.options delmin=1e-10
-.tran 1p 10n
+B1 a 0 V = 1/(1n - time)
+R1 a 0 1k
+.tran 1p 2n
 .end

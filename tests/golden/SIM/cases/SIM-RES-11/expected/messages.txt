@@ -1,0 +1,3 @@
+multi: Error: no data saved for Transient analysis; analysis not run
+load: Error: bad rawfile
+load: Error: incomplete or empty netlist
