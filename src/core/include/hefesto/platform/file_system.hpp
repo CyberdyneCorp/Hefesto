@@ -61,6 +61,12 @@ class FileSystem {
   /// Direct children of a directory, sorted by path so callers are deterministic.
   [[nodiscard]] virtual diag::Outcome<std::vector<Path>> list(const Path& directory) = 0;
   [[nodiscard]] virtual diag::Status create_directories(const Path& directory) = 0;
+  /// Creates `directory` (its parents as needed) and answers whether this
+  /// call made it: false when it already existed, so two writers never both
+  /// claim one new folder. The default checks exists() and then calls
+  /// create_directories(), exclusive only without concurrent writers;
+  /// LocalFileSystem creates the last component with one mkdir.
+  [[nodiscard]] virtual diag::Outcome<bool> create_directory_new(const Path& directory);
   /// Renames, replacing `to` if it exists.
   [[nodiscard]] virtual diag::Status rename(const Path& from, const Path& to) = 0;
   /// Removes a file; removing a missing file succeeds.
@@ -92,6 +98,7 @@ class LocalFileSystem final : public FileSystem {
   diag::Outcome<std::uint64_t> size(const Path& path) override;
   diag::Outcome<std::vector<Path>> list(const Path& directory) override;
   diag::Status create_directories(const Path& directory) override;
+  diag::Outcome<bool> create_directory_new(const Path& directory) override;
   diag::Status rename(const Path& from, const Path& to) override;
   diag::Status remove(const Path& path) override;
   std::optional<std::filesystem::file_time_type> modified_time(const Path& path) override;
