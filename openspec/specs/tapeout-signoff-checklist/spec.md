@@ -423,6 +423,8 @@ The checklist SHALL read the program profile of capability `tapeout-shuttle-pack
 
 The manufacturing grid, the informational categories, the seal ring marker layer and cell names, and the pin template SHALL be optional profile fields. When a profile omits them, the built-in per-family defaults SHALL apply. A profile SHALL also be loadable from a JSON file given to the `signoff` command.
 
+A profile SHALL be refused (TAPEOUT-SIGNOFF-004) when a slot without a generator lacks a width or height above 0. It SHALL be refused (TAPEOUT-SIGNOFF-007) when a check id is neither a default item id nor `klayout:<name>` and the check sets neither `external` nor `program_name`.
+
 Hefesto SHALL provide one generic profile per supported PDK (`generic-sky130`, `generic-gf180mcu`, `generic-ihp-sg13g2`), used when no program is selected. A generic profile SHALL have:
 - the default check order, no top rule and no die area
 - Magic DRC gating on sky130 and `warning` elsewhere
@@ -436,12 +438,22 @@ The manufacturing grid SHALL come from a built-in table per PDK family (5 nm for
 
 Compatibility: native
 
-(Hefesto decision: docs/decisions/product.md#P-15; see Q-TAPEOUT-60, Q-TAPEOUT-65)
+(Hefesto decision: docs/decisions/product.md#P-15; see Q-TAPEOUT-60, Q-TAPEOUT-65, Q-TAPEOUT-94)
 
 #### Scenario: No program selected
 - **GIVEN** a gf180mcuD project with no program profile, on desktop without `klayout`
 - **WHEN** sign-off runs
 - **THEN** the run SHALL use `generic-gf180mcu`, the Magic DRC item SHALL have severity `warning`, the KLayout DRC item SHALL be `not-run`, and the run SHALL not be `ready`
+
+#### Scenario: A slot without a size
+- **GIVEN** a profile slot `1x1` with no `generator` and no `height_um`
+- **WHEN** the profile is loaded
+- **THEN** Hefesto SHALL refuse it with TAPEOUT-SIGNOFF-004 naming `slots[0]`, instead of checking the design against a 0 x 0 die
+
+#### Scenario: Unknown check id
+- **GIVEN** a profile whose checks list `{"id": "top_cell"}`, with no `external` or `program_name`
+- **WHEN** the profile is loaded
+- **THEN** Hefesto SHALL refuse it with TAPEOUT-SIGNOFF-007 naming `checks[0].id`; the same id with a `program_name` SHALL load
 
 ### Requirement: Results from other capabilities
 The density, fill, seal ring, LVS and electromigration items SHALL obtain their results through provider interfaces defined by the checklist, which the providing capabilities implement. When no provider is available:
@@ -521,7 +533,7 @@ Compatibility: native
 - **THEN** the waiver SHALL be shown as lapsed, and the marker SHALL count as a failure
 
 ### Requirement: Run folders and report details
-The run id SHALL be `<UTC yyyymmddThhmmssZ>-<first 12 hex digits of the input SHA-256>`, with `-2`, `-3` and so on appended on a clash. `signoff/latest.json` SHALL name the newest completed run. Runs SHALL be kept until the user deletes them. Every report file SHALL be written through a temporary file and a rename.
+The run id SHALL be `<UTC yyyymmddThhmmssZ>-<first 12 hex digits of the input SHA-256>`, with `-2`, `-3` and so on appended on a clash. `signoff/latest.json` SHALL name the newest completed run. The run folder SHALL be created exclusively, so that two runs started in the same second never share one. Runs SHALL be kept until the user deletes them. Every report file SHALL be written through a temporary file and a rename. When a final report or `latest.json` cannot be written, the run SHALL be `incomplete` with reason `write-failed`; it SHALL NOT be `ready`.
 
 `results.json` SHALL carry `"schema": 1` and keys in a fixed order, with every timestamp, duration and host name inside a `timing` object. In `results.xml`:
 - a blocking `fail` SHALL give an `error` element
@@ -532,7 +544,12 @@ The run id SHALL be `<UTC yyyymmddThhmmssZ>-<first 12 hex digits of the input SH
 
 Compatibility: native
 
-(Hefesto decision: docs/decisions/product.md#P-15; see Q-TAPEOUT-55, Q-TAPEOUT-66)
+(Hefesto decision: docs/decisions/product.md#P-15; see Q-TAPEOUT-55, Q-TAPEOUT-66, Q-TAPEOUT-96)
+
+#### Scenario: Final reports cannot be written
+- **GIVEN** a run whose items all pass, on a disk that fills up before the final `results.json` is written
+- **WHEN** the run finishes
+- **THEN** the run SHALL be `incomplete` with reason `write-failed`, SHALL NOT be `ready`, and `latest.json` SHALL NOT name it
 
 #### Scenario: Deterministic reports
 - **WHEN** sign-off runs twice on the same input, PDK pin and profile
@@ -581,7 +598,8 @@ Compatibility: native
 
 ### Requirement: Sign-off input safety and limits
 Every file and argument the checklist reads SHALL be checked against these limits, in both `magic-compat` modes:
-- GDS record pass: the `gds-read` record limits, at most 1 000 000 structures, at most 65 535 bytes per name, and at most 100 000 listed offenders per item (further offenders are counted)
+- GDS record pass: the `gds-read` record limits, at most 1 000 000 structures (names that only references introduce count too), at most 65 535 bytes per name, and at most 100 000 listed offenders and 100 000 listed messages per item (further offenders and messages are counted)
+- OASIS structural pass: at most 1 000 000 000 list-repetition instances decoded per pass, each reuse of the modal repetition counted again
 - `.lyrdb`: at most 512 MiB, 2 000 000 items, 100 000 categories and XML depth 64, with no DTD and no entities beyond the five predefined ones
 - `.lyp`: at most 16 MiB and 10 000 layer entries
 - `waivers.json`: at most 16 MiB and 100 000 entries
@@ -594,7 +612,7 @@ A file or input over a limit SHALL fail the item or be refused, with a diagnosti
 
 Compatibility: native
 
-(Hefesto decision: docs/decisions/product.md#P-15; see Q-TAPEOUT-63, Q-TAPEOUT-91)
+(Hefesto decision: docs/decisions/product.md#P-15; see Q-TAPEOUT-63, Q-TAPEOUT-91, Q-TAPEOUT-95)
 
 #### Scenario: Entity expansion in a report
 - **GIVEN** a `.lyrdb` file with a DTD that defines nested entities
@@ -605,3 +623,8 @@ Compatibility: native
 - **GIVEN** a checklist profile JSON nested 65 levels deep
 - **WHEN** it is loaded
 - **THEN** Hefesto SHALL refuse it with TAPEOUT-SIGNOFF-003, before parsing it
+
+#### Scenario: Modal list repetition reused by many elements
+- **GIVEN** an OASIS file whose first rectangle has a 1000-instance list repetition and whose next 50 rectangles reuse it through the modal repetition
+- **WHEN** the structural pass reads it with a list-instance limit of 50 999
+- **THEN** it SHALL stop with TAPEOUT-SIGNOFF-105; with a limit of 51 000 it SHALL read the file, reporting each large list by its first and extreme instances, and the top cell's bounding box SHALL be exact

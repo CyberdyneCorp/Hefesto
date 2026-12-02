@@ -902,3 +902,34 @@ Sources:
   - (b) Keep 0.30.0 and keep -10's deck verdict as a hand oracle.
 - Recommendation: (a).
 - Resolution: approved 2026-12-02 with (a). The pin is shared with the OASIS golden cases, so the change is made by the owner of the image pins (`tools/golden/pins.toml`, `tools.klayout`), not by this change. Until then -10's deck verdict stays a hand oracle.
+
+### Q-TAPEOUT-94: Check ids Hefesto has no evaluator for
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-signoff` round 1 (fix pass, review finding 15).
+- Question: a profile check whose id is neither a default item nor `klayout:<name>` (a typo such as `top_cell`) became a blocking `package` item with no evaluator: `not-run` for ever, so the run was never ready, while the real `top-cell` was quietly inserted back (Q-TAPEOUT-82).
+- Options:
+  - (a) Refuse the profile with TAPEOUT-SIGNOFF-007 naming `checks[i].id`, unless the check sets `external` or `program_name` (a program's own check, reported by the program).
+  - (b) Accept it with severity `warning`, so it never blocks.
+  - (c) Accept it as today.
+- Recommendation: (a): a typo is caught when the profile is loaded; program-specific checks stay possible.
+- Resolution: approved 2026-12-02 with (a). Spec scenario "Unknown check id" (Requirement "Checklist profiles"); test of the same name.
+
+### Q-TAPEOUT-95: Structural pass limits on references, list repetitions and item messages
+- Kind: input-limit
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation; new crafted-input resource limits are pre-approved with the recommended value). Raised by `m13-tapeout-signoff` round 1 (fix pass, review findings 1-3).
+- Question: Q-TAPEOUT-63's caps did not bound three paths: names only references introduce (10M SREFs to undefined names made 10M table entries), OASIS list repetitions (each element using the modal repetition gets the whole list again from the decoder, up to 2^24 offsets, so N one-byte elements made N x 2^24 sink calls and, for placements, as many references), and item messages other than offenders (undefined structures, cycles, cell-name errors and warnings), which could make a results.json its own reader refuses.
+- Options:
+  - (a) Count every interned name against the 1 000 000 structure cap (TAPEOUT-SIGNOFF-101); report a list repetition of more than 16 instances by its first instance and the instances at its extreme x and y offsets (exact bounding box; the grid check sees those instances only, as Q-TAPEOUT-88 does for grids), a list placement as one reference per reported instance; charge every decoded list instance, modal reuse included, against 1 000 000 000 per pass (TAPEOUT-SIGNOFF-105); list at most 100 000 messages per item and count the rest in one TAPEOUT-SIGNOFF-103 note.
+  - (b) As (a) but expand list repetitions of shapes in full (exact grid check) within the instance budget.
+- Recommendation: (a): every path is bounded and the work per element is constant past 16 instances.
+- Resolution: approved 2026-12-02 with (a). Spec scenario "Modal list repetition reused by many elements" (Requirement "Sign-off input safety and limits"); regression tests for each path.
+
+### Q-TAPEOUT-96: A run whose final reports cannot be written
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-signoff` round 1 (fix pass, review finding 6).
+- Question: when the final `results.*` or `latest.json` cannot be written (a full disk, a read-only `signoff/`), the run returned `complete`, so `--signoff` could exit 0 or 1 with no report on disk.
+- Options:
+  - (a) Mark the run `incomplete` with reason `write-failed`, try the reports once more with that state, never write `latest.json` for it; `--signoff` then exits 3 (Q-TAPEOUT-67).
+  - (b) Fail `run_signoff` with TAPEOUT-SIGNOFF-550 and no run result.
+- Recommendation: (a): the items' results stay visible in the panel and the exit code says the run is not usable.
+- Resolution: approved 2026-12-02 with (a). Spec scenario "Final reports cannot be written" (Requirement "Run folders and report details"); test of the same name.

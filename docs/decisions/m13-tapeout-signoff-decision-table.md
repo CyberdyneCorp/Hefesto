@@ -52,7 +52,7 @@ Design D1 splits the change into rounds R1–R4; the workstreams are the section
 
 ## Entries raised by round 1
 
-Round 1 (CORE, STRUCT, GOLDEN) met behaviours no entry covered. Each was implemented natively, identically in both `magic-compat` modes, and recorded as Q-TAPEOUT-80 to -93. They are numbered from 80 to stay clear of the rows that m13-tapeout-fill, -shuttle and -sealring raise in parallel from 70. Each is approved under the standing rule and carries a spec scenario (except -84, -86, -88 and -89, which amend requirement text that existing tests already pin) and a regression test.
+Round 1 (CORE, STRUCT, GOLDEN) met behaviours no entry covered. Each was implemented natively, identically in both `magic-compat` modes, and recorded as Q-TAPEOUT-80 to -93; the round 1 fix pass added -94 to -96. They are numbered from 80 to stay clear of the rows that m13-tapeout-fill, -shuttle and -sealring raise in parallel from 70. Each is approved under the standing rule and carries a spec scenario (except -84, -86, -88 and -89, which amend requirement text that existing tests already pin) and a regression test.
 
 | ID | Question | Kind | Approved option | Spec | Implemented by | Status |
 |---|---|---|---|---|---|---|
@@ -70,6 +70,9 @@ Round 1 (CORE, STRUCT, GOLDEN) met behaviours no entry covered. Each was impleme
 | Q-TAPEOUT-91 | JSON nesting depth | input-limit | (a) depth 64 (TAPEOUT-SIGNOFF-003, -553). Pre-approved. | Sign-off input safety and limits ("Deeply nested profile") | R1 CORE | approved 2026-12-02: (a) |
 | Q-TAPEOUT-92 | LVS item without a reference netlist | ambiguity | (a) `not-applicable` when LVS is optional, `not-run` when required. | Results from other capabilities ("No reference netlist on a generic profile") | R2 PROVIDERS (10.3) | approved 2026-12-02: (a) |
 | Q-TAPEOUT-93 | KLayout version of the capture image | tooling | (a) raise `tools.klayout` to >= 0.30.8 and capture TAPEOUT-SIGNOFF-10. | (none) | owner of the image pins | approved 2026-12-02: (a) |
+| Q-TAPEOUT-94 | Check ids Hefesto has no evaluator for | ambiguity | (a) refuse with TAPEOUT-SIGNOFF-007 unless `external` or `program_name` is set. | Checklist profiles ("Unknown check id") | R1 fix pass | approved 2026-12-02: (a) |
+| Q-TAPEOUT-95 | Structural pass limits on references, list repetitions and messages | input-limit | (a) referenced names count against 1e6 structures; lists past 16 instances summarised; 1e9 list instances per pass (TAPEOUT-SIGNOFF-105); 1e5 listed messages per item. Pre-approved. | Sign-off input safety and limits ("Modal list repetition reused by many elements") | R1 fix pass | approved 2026-12-02: (a) |
+| Q-TAPEOUT-96 | Final reports cannot be written | ambiguity | (a) run `incomplete`, reason `write-failed`; never `latest.json`; exit 3. | Run folders and report details ("Final reports cannot be written") | R1 fix pass | approved 2026-12-02: (a) |
 
 ## Cited entries already resolved
 
