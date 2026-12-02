@@ -174,7 +174,7 @@ Compatibility: native
 - **THEN** it SHALL be 4 GiB (4 294 967 296 bytes), and on iPadOS 512 MiB
 
 ### Requirement: Result storage
-Each job that reaches a final state SHALL be stored in the project, in folder `simulations/<testbench>/<job-id>/`, with these files. A run-set point job is stored instead in `simulations/<testbench>/<run set id>/p<index>/`, and its `result.raw` is kept only as the retention setting of capability `simulation-sweeps`, Requirement "Run set storage", allows:
+Each job that reaches a final state SHALL be stored in the project, in folder `sim/<job-id>/` (the job id already names the testbench and corner; decision R7-SIMCORE-6, approved 2026-12-02, design D12), with these files. A run-set point job is stored instead in `simulations/<testbench>/<run set id>/p<index>/`, and its `result.raw` is kept only as the retention setting of capability `simulation-sweeps`, Requirement "Run set storage", allows:
 
 | File | Content |
 |---|---|
@@ -202,7 +202,7 @@ Compatibility: native
 #### Scenario: Stored job files
 - **GIVEN** job `20261105-143000-inv_tran-tt_27_1v8` completed
 - **WHEN** the project folder is listed
-- **THEN** `simulations/inv_tran/20261105-143000-inv_tran-tt_27_1v8/` SHALL contain `deck.spice`, `result.raw`, `log.txt` and `job.json`
+- **THEN** `sim/20261105-143000-inv_tran-tt_27_1v8/` SHALL contain `deck.spice`, `result.raw`, `log.txt` and `job.json`
 
 #### Scenario: job.json of a failed job
 - **GIVEN** a sky130A job that ends `failed` with `Error: Timestep too small` after computing some points

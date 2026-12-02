@@ -367,11 +367,11 @@ Hefesto SHALL resolve every file reference in a deck to an absolute path before 
 4. **Relative to the including file.** `d/f`, if it exists.
 5. **Relative to the PDK model root.** `<model root>/f`, if it exists.
 6. **Relative to the project folder.** `<project folder>/f`, if it exists.
-7. **Not found.** Resolution fails with `Cannot find included file <f> (from <file>)`.
+7. **Not found.** Resolution fails with `File not found: <path> (<file>:<line>)` (`SIM-DECK-001`), or `SIM-DECK-016` for a `.lib` file outside the PDK store; in the deck of a schematic source the line is commented out instead (see below; decision R7-SIMCORE-8, approved 2026-12-02).
 
 The rewritten line SHALL quote the absolute path. On iPadOS, every resolved file SHALL lie inside the PDK store or a folder the user has granted access to. Security-scoped access to each such folder SHALL be held from deck loading until the job reaches a final state.
 
-As implemented (M9 R7): `$PDK_ROOT` is the PDK store and `$PDKPATH` the PDK's folder in it. Without a PDK, rule 5 searches the model folder of each bundled descriptor present in the store (proposed row R7-SIMCORE-3). The project folder of rule 6 is the process's working folder (R7-SIMCORE-4). In the deck of a schematic source, a reference that rule 7 reaches is not an error: the line is commented out as `* hefesto unresolved: <line>` with the warning `SIM-DECK-024` `Cannot find included file <f> (from <file>); the line is commented out` (R7-SIMCORE-2). Any other deck keeps the message `File not found: <path> (<file>:<line>)` (`SIM-DECK-001`), or `SIM-DECK-016` for a `.lib` file outside the PDK store, instead of the rule-7 text (R7-SIMCORE-8, proposed).
+As implemented (M9 R7): `$PDK_ROOT` is the PDK store and `$PDKPATH` the PDK's folder in it. Without a PDK, rule 5 searches the model folder of each bundled descriptor present in the store (row R7-SIMCORE-3, approved 2026-12-02). The project folder of rule 6 is the process's working folder (R7-SIMCORE-4). In the deck of a schematic source, a reference that rule 7 reaches is not an error: the line is commented out as `* hefesto unresolved: <line>` with the warning `SIM-DECK-024` `Cannot find included file <f> (from <file>); the line is commented out` (R7-SIMCORE-2). Any other deck keeps the message `File not found: <path> (<file>:<line>)` (`SIM-DECK-001`), or `SIM-DECK-016` for a `.lib` file outside the PDK store, (R7-SIMCORE-8, approved 2026-12-02).
 
 Compatibility: native
 
@@ -390,7 +390,12 @@ Compatibility: native
 #### Scenario: Schematic deck with a file found nowhere
 - **GIVEN** the deck of a schematic source containing `.include dc_lv_nmos.save`, a file that no rule finds
 - **WHEN** the deck is prepared
-- **THEN** preparation SHALL succeed, the line SHALL be passed as `* hefesto unresolved: .include dc_lv_nmos.save`, and the job log SHALL get the warning `SIM-DECK-024` `Cannot find included file dc_lv_nmos.save (from <file>); the line is commented out` (proposed row R7-SIMCORE-2; the same through `sim run` and `schematic simulate`)
+- **THEN** preparation SHALL succeed, the line SHALL be passed as `* hefesto unresolved: .include dc_lv_nmos.save`, and the job log SHALL get the warning `SIM-DECK-024` `Cannot find included file dc_lv_nmos.save (from <file>); the line is commented out` (row R7-SIMCORE-2, approved 2026-12-02; the same through `sim run` and `schematic simulate`)
+
+#### Scenario: Raw deck with a file found nowhere
+- **GIVEN** a raw deck whose line 2 is `.include nope.spice`, a file that no rule finds, with project folder `/proj`
+- **WHEN** the deck is prepared
+- **THEN** preparation SHALL fail with `SIM-DECK-001` `File not found: /proj/nope.spice (raw deck:2)` (row R7-SIMCORE-8, approved 2026-12-02; the same in both `magic-compat` modes)
 
 ### Requirement: PDK initialisation commands
 Before each deck is loaded, the engine adapter SHALL send the initialisation commands of the PDK descriptor in use, in descriptor order. These SHALL be followed by `set ngbehavior=<value>` exactly once: the descriptor's value, or `hsa` if the descriptor has none. A raw deck with no PDK SHALL get `set ngbehavior=hsa`. Because the compatibility mode is re-read every time a circuit is parsed, these commands apply to the next `ngSpice_Circ` call. Descriptor commands SHALL be limited to `set`, `unset` and `option`; any other command in a descriptor SHALL be rejected when the PDK is imported.
@@ -480,7 +485,7 @@ Compatibility: native
 #### Scenario: Analysis inside a kept .control section
 - **GIVEN** a deck whose only analysis is `tran 1n 10n` inside a `.control` section kept by `allowControl` or by a schematic source
 - **WHEN** the deck is prepared
-- **THEN** preparation SHALL succeed: an analysis command (`op`, `dc`, `ac`, `tran`, `noise`, `tf`, `pz`, `sp`, `pss`, `disto`) inside a kept `.control` section counts as the deck's analysis (proposed row R7-SIMCORE-1)
+- **THEN** preparation SHALL succeed: an analysis command (`op`, `dc`, `ac`, `tran`, `noise`, `tf`, `pz`, `sp`, `pss`, `disto`) inside a kept `.control` section counts as the deck's analysis (row R7-SIMCORE-1, approved 2026-12-02)
 
 ### Requirement: Deck delivery
 The engine adapter SHALL pass the final deck with `ngSpice_Circ`. The deck is an array of lines without line terminators: the first is the title line, the last non-null entry is `.end`, and a null pointer ends the array. Lines SHALL be UTF-8. Lines longer than 65 535 bytes SHALL be split with `+` continuation lines at a space boundary, except the title line and comment lines, which SHALL be cut at 65 535 bytes (ngspice joins a `+` line to the previous card). If XSPICE file-reading code models are used, `ngCM_Input_Path` SHALL be set to the project folder before loading.

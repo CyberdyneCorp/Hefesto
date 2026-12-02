@@ -942,16 +942,18 @@ Recorded by INTEGRATION of round 7 (branch `m9-round7`), from the reports of the
 #### R7-n crafted-input limits (standing rule)
 - No workstream and no integration change added a crafted-input limit this round.
 
-#### R7-SIMLAYOUT-1 to R7-SIMLAYOUT-5: layout DUT overlay feed (proposed, awaiting the user)
-- Status: proposed 2026-12-02. Same in both `magic-compat` modes (Magic has no such feed). Recommendation: approve each as implemented (design.md "As landed (SIMLAYOUT; M9 R7)").
+#### R7-SIMLAYOUT-1 to R7-SIMLAYOUT-5: layout DUT overlay feed
+- Status: approved 2026-12-02 (the recommended option: each as implemented). Same in both `magic-compat` modes (Magic has no such feed); design.md "As landed (SIMLAYOUT; M9 R7)".
+- Resolution: as implemented, layout measurement of segment widths (not an `extresist` change).
   - R7-SIMLAYOUT-1: an `extresist` segment's width is measured on the layout (`.res.ext` keeps no geometry): east-west when its rnode points differ at least as much in x as in y, else north-south; the conductor is the net's non-contact tile with a resistance class that overlaps the segment's span most; the width is its extent across; a card's own `w=` wins. Alternative: `extresist` keeps `rr_width` and the layer for the netlister.
   - R7-SIMLAYOUT-2: an rnode is a node `<net>.<suffix>` that ends a `.res.ext` resistor; a killed net's rnodes are named at the first rnode's point on the paint that also reaches the next two rnodes; each rnode keeps its own point.
   - R7-SIMLAYOUT-3: map names are taken on the netlister's layer (the `.ext` node type), else on the first plane's paint.
   - R7-SIMLAYOUT-4: a net `extresist` killed takes its voltage overlay value, op label and probe from its first rnode.
   - R7-SIMLAYOUT-5: the segment thickness is the extraction style's thickness for the layer even when defaulted; zero counts as unknown.
 
-#### R7-SIMCORE-1 to R7-SIMCORE-8: deck preparation and job store (proposed, awaiting the user)
-- Status: proposed 2026-12-02. The reference tool is ngspice, so both modes behave the same. Recommendation: approve as implemented, except R7-SIMCORE-6 and R7-SIMCORE-8 (amend the spec text to the implementation).
+#### R7-SIMCORE-1 to R7-SIMCORE-8: deck preparation and job store
+- Status: approved 2026-12-02 (the recommended option). The reference tool is ngspice, so both modes behave the same.
+- Resolution: -1 to -5 and -7 as implemented; -6 and -8 by amending the spec text to the implementation (`simulation-analyses-and-results` "Result storage" now says `sim/<job-id>/`; `simulation-netlist-preparation` rule 7 now gives the `SIM-DECK-001` text, scenario "Raw deck with a file found nowhere" with its test in `tests/unit/sim/deck/deck_test.cpp`).
   - R7-SIMCORE-1: an analysis command (`op`, `dc`, `ac`, `tran`, `noise`, `tf`, `pz`, `sp`, `pss`, `disto`) inside a kept `.control` section counts as the deck's analysis, for every deck whose sections are kept.
   - R7-SIMCORE-2: in a schematic source's deck, an `.include`/`.lib` found nowhere is commented out with warning `SIM-DECK-024`; other decks still fail (`SIM-DECK-001`/`-016`). Integration made `prepare_schematic_deck` set it too, so `schematic simulate` behaves as `sim run` (regression test "prepare_schematic_deck comments out unresolved file references").
   - R7-SIMCORE-3: a deck without a PDK looks for relative files in the model folder of every bundled descriptor present in the PDK store.
@@ -961,8 +963,9 @@ Recorded by INTEGRATION of round 7 (branch `m9-round7`), from the reports of the
   - R7-SIMCORE-7: a PDK without a bundled descriptor is prepared without one, no error, `set ngbehavior=hsa`.
   - R7-SIMCORE-8: decks that are not schematic sources keep `File not found: <path> (<file>:<line>)` (`SIM-DECK-001`) instead of rule 7's `Cannot find included file <f> (from <file>)`. Recommendation: amend the spec text.
 
-#### R7-SCHEMSIM-1 to R7-SCHEMSIM-6: schematic annotation, probes, graphs, cross-probing (proposed, awaiting the user)
-- Status: proposed 2026-12-02. Same in both `xschem-compat` modes until the task 3.9 captures are replayed (R7-GOLDEN-1..3 cover the parts the captures already show). Recommendation: approve as implemented.
+#### R7-SCHEMSIM-1 to R7-SCHEMSIM-6: schematic annotation, probes, graphs, cross-probing
+- Status: approved 2026-12-02 (the recommended option: as implemented). Same in both `xschem-compat` modes until the task 3.9 captures are replayed (R7-GOLDEN-1..3 cover the parts the captures already show).
+- Resolution: as implemented; the spec paragraphs that named them "proposed" now say approved.
   - R7-SCHEMSIM-1: `spice_get_*` lookup: node voltage `v(<name>)` or `<name>` case-insensitively; `spice_get_voltage(<net>)` in the instance's scope, else the global net; device current the first saved of `i(d)`, `d#branch`, `@d[id]`, `@d[i]`, `@l.d[id]`, `@l.d[i]`, `l.d#branch`; a parameter `@d[p]`, else `@l.d[p]`; `spice_get_node` takes one vector (arithmetic shows `-`, pending SCHEM-SIM-02) and shows a 0 as `0`.
   - R7-SCHEMSIM-2: `schematic probe` gives `v(<vector name>)` for nets and `i(<device>)` for other instances; trace-to-net matches path components to instance names or `x`+name, case-insensitively. Integration wired the same lookup into `sim::probe_vectors`' schematic-net branch (was `CORE-NOTIMPL-009`; test "Probe a schematic net").
   - R7-SCHEMSIM-3: graph rules: a `sim_type`/`rawfile` mismatch or a dataset out of range shows no data; a missing colour repeats the previous one (4 first); expressions are single vectors.
@@ -977,3 +980,11 @@ Recorded by INTEGRATION of round 7 (branch `m9-round7`), from the reports of the
 
 #### Still awaiting the user personally (never marked approved)
 - The clean-room roster attestation, the outside reviewer of the `hefesto-licensing` mapping table, the Desktop Beta sign-off (task 20.5), the `UndoLog::changes_cell_since` addition.
+
+#### User decisions of 2026-12-02
+The user asked to follow every recommendation of round 7 ("let's follow all recommendation for the decisions"). Recorded here; nothing above changes its `Resolution:` lines from earlier rounds.
+- R7-SIMLAYOUT-1 to -5, R7-SIMCORE-1 to -8 and R7-SCHEMSIM-1 to -6: approved as their `Status:` lines above say.
+- R7-GOLDEN-1 to R7-GOLDEN-3: Status: approved 2026-12-02 (the recommended option).
+  - Resolution: `xschem-compat` ON copies xschem as captured in SCHEM-SIM-01, -08 and -09 (`raw_read` returns `1`/`0` and unloads on failure without an error; `xschem simulate <callback>` returns empty and loads nothing before the callback; `xschem raw` follows (a) to (f) of R7-GOLDEN-3); OFF keeps the behaviour as implemented (R5-4, R5-7 (a)). One regression test per mode. Implementation is the next SCHEMSIM round's (planner's deferred list: "Re-alignment of R5-4 (c) / R5-7 (a) with xschem-compat ON"); until then both modes behave as OFF, which is the R5-4 (c) interim rule.
+- No new crafted-input limits.
+- Still with the user personally, never marked approved: the clean-room roster attestation, the outside reviewer of the `hefesto-licensing` mapping table, the Desktop Beta sign-off (task 20.5), the `UndoLog::changes_cell_since` addition.

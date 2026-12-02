@@ -238,6 +238,20 @@ TEST_CASE("Subcircuit structure and calls are checked",
   CHECK(missing_file.error().text == "File not found: /proj/nope.spice (raw deck:2)");
 }
 
+TEST_CASE("Raw deck with a file found nowhere",
+          "[cap:simulation-netlist-preparation][req:Model library resolution]") {
+  // R7-SIMCORE-8 (approved 2026-12-02): a deck that is not a schematic source keeps the
+  // SIM-DECK-001 text, not the rule-7 wording, in both magic-compat modes.
+  for (const bool compat : {false, true}) {
+    Fixture f;
+    f.context.magic_compat = compat;
+    auto deck = sim::prepare(raw_bench({"* t", ".include nope.spice", ".op", ".end"}), f.context);
+    REQUIRE_FALSE(deck.ok());
+    CHECK(deck.error().code == "SIM-DECK-001");
+    CHECK(deck.error().text == "File not found: /proj/nope.spice (raw deck:2)");
+  }
+}
+
 TEST_CASE("Raw deck without analysis", "[cap:simulation-netlist-preparation][req:Raw decks]") {
   Fixture f;
   const auto deck = sim::prepare(raw_bench({"* rc", "R1 a 0 1k", "C1 a 0 1p", ".end"}), f.context);
