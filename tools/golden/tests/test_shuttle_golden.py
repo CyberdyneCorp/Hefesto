@@ -9,6 +9,7 @@ cap:hefesto-testing-strategy req:Golden compatibility suite
 from __future__ import annotations
 
 import io
+import json
 import re
 import sys
 import tempfile
@@ -58,6 +59,20 @@ class AuthoredCasesTest(unittest.TestCase):
         captured = sorted(i for i, m in manifests().items() if m["status"] == "capture-r1")
         self.assertEqual(captured, sorted(shuttle_validate.CAPTURES))
         self.assertEqual(captured, [f"TAPEOUT-SHUTTLE-{n:02d}" for n in (2, 3, 4, 5, 6, 13, 14)])
+
+    def test_captured_outputs_match_their_provenance(self):
+        """Every committed capture is the one its shuttle-provenance.json hashes (after the output's masks)."""
+        found = 0
+        for case_id, manifest in manifests().items():
+            prov_path = shuttle_cases.CASES_DIR / case_id / "expected" / "shuttle-provenance.json"
+            if not prov_path.is_file():
+                continue
+            prov = json.loads(prov_path.read_text(encoding="utf-8"))
+            for rel, digest in prov["outputs"].items():
+                found += 1
+                data = (prov_path.parent / rel).read_bytes()
+                self.assertEqual(shuttle_validate.masked_sha256(manifest, rel, data), digest, f"{case_id} {rel}")
+        self.assertGreater(found, 0)
 
     def test_cases_md_rows_replace_only_pkg(self):
         text = shuttle_cases.CASES_MD.read_text(encoding="utf-8")
