@@ -25,10 +25,8 @@
 #pragma once
 
 #include <array>
-#include <atomic>
 #include <cstddef>
 #include <cstdint>
-#include <functional>
 #include <optional>
 #include <span>
 #include <string>
@@ -38,6 +36,7 @@
 #include "hefesto/db/cell.hpp"
 #include "hefesto/db/geometry.hpp"
 #include "hefesto/diag/outcome.hpp"
+#include "hefesto/tapeout/fill/api.hpp"
 
 namespace hefesto::editor {
 struct EditorState;
@@ -169,18 +168,6 @@ struct SteppedResult {
 /// CPython's builtin sum() over floats (Neumaier compensation, start 0).
 [[nodiscard]] double python_sum(std::span<const double> values) noexcept;
 
-/// How a run is controlled (design D13).
-struct SteppedControls {
-  /// Checked before every tile; set = stop with the cancellation code.
-  const std::atomic<bool>* cancel = nullptr;
-  /// Called after every tile with (tiles done, tile count), from any worker
-  /// thread but never concurrently. May be empty.
-  std::function<void(std::size_t, std::size_t)> progress;
-  /// Worker threads; 0 = the hardware concurrency. The result does not
-  /// depend on it (tiles are stored by index).
-  unsigned threads = 1;
-};
-
 struct SteppedRequest {
   const editor::EditorState* session = nullptr;  // read only (caller holds the read lock)
   const db::CellDef* top = nullptr;
@@ -191,7 +178,12 @@ struct SteppedRequest {
   std::int64_t step = 0;
   /// The Q-MASK-325 split-tile rule and the flatten's compat behaviour.
   bool magic_compat = true;
-  SteppedControls controls;
+  /// cancel (checked before every tile; set = stop with
+  /// TAPEOUT-FILLGEN-006), progress (after every tile, (tiles done, tile
+  /// count), from any worker thread but never concurrently) and threads
+  /// (0 = hardware concurrency; the result does not depend on it). The other
+  /// fields are not used here.
+  RunControls controls;
 };
 
 /// The whole check on `request.top`. Errors: TAPEOUT-DENSITY-001 (too

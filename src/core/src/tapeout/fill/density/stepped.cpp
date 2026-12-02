@@ -12,6 +12,7 @@
 //
 // Owner: COVERAGE.
 
+#include "hefesto/tapeout/fill/codes.hpp"
 #include "hefesto/tapeout/fill/density/stepped.hpp"
 
 #include <algorithm>
@@ -21,7 +22,6 @@
 #include <string>
 #include <vector>
 
-#include "density_codes.hpp"
 
 namespace hefesto::tapeout::fill {
 
@@ -219,12 +219,12 @@ SteppedShape stepped_shape(const db::Rect& extent, std::int64_t step_x, std::int
 
 diag::Status check_stepped_shape(const SteppedShape& shape) {
   if (shape.xtiles < kSteppedWindowTiles || shape.ytiles < kSteppedWindowTiles) {
-    return diag::make(density_codes::kTooSmall, "Layout is < 700um x 700um;  cannot run density checks.");
+    return diag::make(codes::kLayoutTooSmall, "Layout is < 700um x 700um;  cannot run density checks.");
   }
   // Each factor first, so the product cannot overflow.
   if (shape.xtiles > kMaxDensityWindows || shape.ytiles > kMaxDensityWindows ||
       shape.tile_count() > kMaxDensityWindows) {
-    return diag::make(density_codes::kLimit, "The density check would measure " + std::to_string(shape.xtiles) +
+    return diag::make(codes::kDensityLimit, "The density check would measure " + std::to_string(shape.xtiles) +
                                                  " x " + std::to_string(shape.ytiles) +
                                                  " tiles, over the limit of " + std::to_string(kMaxDensityWindows) +
                                                  " density tiles or windows per rule.");

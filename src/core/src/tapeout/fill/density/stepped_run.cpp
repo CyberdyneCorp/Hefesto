@@ -27,7 +27,6 @@
 #include <utility>
 #include <vector>
 
-#include "density_codes.hpp"
 #include "hefesto/cmd/coordinates.hpp"
 #include "hefesto/db/hierarchy.hpp"
 #include "hefesto/db/paint.hpp"
@@ -37,6 +36,7 @@
 #include "hefesto/hints/hints.hpp"
 #include "hefesto/mask/gen/generate.hpp"
 #include "hefesto/tapeout/fill/density/coverage.hpp"
+#include "hefesto/tapeout/fill/codes.hpp"
 #include "hefesto/tapeout/fill/density/stepped.hpp"
 
 namespace hefesto::tapeout::fill {
@@ -76,7 +76,7 @@ diag::Outcome<std::int64_t> session_step(const editor::EditorState& editor, bool
     return d.error();
   }
   if (d.value() <= 0) {
-    return diag::make(density_codes::kLimit, "The 70um density step is " + std::to_string(d.value()) +
+    return diag::make(codes::kDensityLimit, "The 70um density step is " + std::to_string(d.value()) +
                                                  " internal units; it must be at least 1.");
   }
   return std::int64_t{d.value()};
@@ -137,7 +137,7 @@ class TileMeasurer {
 // The tiles of a run, measured by a pool of workers and kept by index.
 class TileRun {
  public:
-  TileRun(const TileInputs& in, const SteppedControls& controls)
+  TileRun(const TileInputs& in, const RunControls& controls)
       : in_(in), controls_(controls), count_(static_cast<std::size_t>(in.shape.tile_count())), tiles_(count_),
         errors_(count_) {}
 
@@ -153,7 +153,7 @@ class TileRun {
       t.join();
     }
     if (cancelled_.load()) {
-      return diag::make(density_codes::kCancelled, "The density check was cancelled; nothing was reported.");
+      return diag::make(codes::kFillCancelled, "The density check was cancelled; nothing was reported.");
     }
     for (std::optional<diag::Diagnostic>& e : errors_) {  // the first error by tile index
       if (e) {
@@ -195,19 +195,19 @@ class TileRun {
     const std::lock_guard<std::mutex> lock(progress_mutex_);
     ++done_;
     if (controls_.progress) {
-      controls_.progress(done_, count_);
+      controls_.progress(done_, static_cast<std::uint64_t>(count_));
     }
   }
 
   const TileInputs& in_;
-  const SteppedControls& controls_;
+  const RunControls& controls_;
   std::size_t count_;
   std::vector<SteppedTile> tiles_;
   std::vector<std::optional<diag::Diagnostic>> errors_;
   std::atomic<std::size_t> next_{0};
   std::atomic<bool> cancelled_{false};
   std::mutex progress_mutex_;
-  std::size_t done_ = 0;
+  std::uint64_t done_ = 0;
 };
 
 // The grid of `request.top` with the step resolved and checked.
