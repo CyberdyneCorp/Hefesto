@@ -171,8 +171,8 @@ class Capture:
             log.write_bytes((exc.stdout or b"") + b"\n--- stderr ---\n" + (exc.stderr or b""))
             raise CaptureError(f"{self.manifest['id']}: {script} timed out (see logs/)") from exc
         log.write_bytes(run.stdout + b"\n--- stderr ---\n" + run.stderr)
-        for probe in sorted(self.work.glob("diag_probe*")):
-            shutil.copyfile(probe, self.log_dir / probe.name)
+        if b"was missing from" in run.stderr:
+            raise CaptureError(f"{self.manifest['id']}: the case technology did not load completely (see logs/)")
         if run.returncode != 0:
             raise CaptureError(f"{self.manifest['id']}: {' '.join(argv)} exited {run.returncode}: "
                                f"{run.stderr.decode(errors='replace')[-800:]}")

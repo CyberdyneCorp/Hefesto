@@ -76,6 +76,9 @@ styles
     styletype mos
 end
 
+compose
+end
+
 connect
     metal1 via1
     metal2 via1,via2
