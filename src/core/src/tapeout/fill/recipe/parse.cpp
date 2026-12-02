@@ -589,7 +589,7 @@ CatalogFile read_file(std::string_view text, const Limits& limits) {
     fail("", "not valid JSON");
   }
   object_at(doc, "", {"schema", "family", "recipes", "rule_sets", "note"});
-  const json& schema = required(doc, "", "schema");
+  const json schema = required(doc, "", "schema");  // a copy: GCC 13 -Wdangling-reference
   if (!schema.is_number_integer() || schema.get<std::int64_t>() != kRecipeSchema) {
     fail("/schema", "unsupported schema (this build reads schema " + std::to_string(kRecipeSchema) + ")");
   }
