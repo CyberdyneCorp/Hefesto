@@ -55,7 +55,7 @@ How this plan runs:
 
 ## 7. DESIGN: Sign-off board (R1; before 16)
 
-- [ ] 7.1 `docs/design/mockups/Signoff.dc.html` with the forge components and the states of design D15; the conformance table in `docs/design/m13-tapeout-signoff-ui-conformance.md`; the mockups `README.md` and `canvas.json` rows. Verify the board renders, every state of D15 is drawn, and the conformance table lists each component. The design review sign-off is the user's.
+- [x] 7.1 `docs/design/mockups/Signoff.dc.html` with the forge components and the states of design D15; the conformance table in `docs/design/m13-tapeout-signoff-ui-conformance.md`; the mockups `README.md` and `canvas.json` rows. Verify the board renders, every state of D15 is drawn, and the conformance table lists each component. The design review sign-off is the user's. **As landed (2026-12-02, round 1):** board 1440 × 3680 in the M10 board format (forge tokens, dark and light, 15 annotation pins, "Notes for SHELL"; six new icons), rendered in WebKit (1440 px WKWebView snapshot, both themes, nothing clipped); the conformance table maps each D15 state to its pins and lists 24 components with Shell/Status left open (todo) for SHELL (R3); README section "M13 sign-off board" and `canvas.json` board, order and title note appended; decision record `docs/decisions/m13-tapeout-signoff-decision-table.md`. Design review sign-off: pending (user); PNG renders made with the review.
 
 ## 8. LAYERS: XML, `.lyp`, layer item, export findings (R2; after 4.1)
 
