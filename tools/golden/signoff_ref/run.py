@@ -204,6 +204,16 @@ def keep_files(step: dict, ctx: Context, step_dir: Path, expected: Path) -> list
     return kept
 
 
+def save_logs(step_dir: Path, expected: Path, name: str) -> None:
+    """The step's tool logs (``*.log``, the KLayout, Magic and netgen output) into ``<out>/logs/``, beside the
+    artifact's ``tests/`` tree: for review only, never committed (they hold times and memory figures)."""
+    logs = expected.parents[4] / "logs" / expected.parent.name / name
+    for log in sorted(step_dir.rglob("*.log")):
+        target = logs / log.relative_to(step_dir)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(log, target)
+
+
 def run_step(step: dict, case_work: Path, src: Path, expected: Path) -> dict:
     step_dir = case_work / step["name"]
     step_dir.mkdir(parents=True)
@@ -217,6 +227,7 @@ def run_step(step: dict, case_work: Path, src: Path, expected: Path) -> dict:
     except StepError as error:
         result = {"verdict": "error", "message": str(error)}
     result = normalised_result({"name": step["name"], "kind": step["kind"], **result}, ctx)
+    save_logs(step_dir, expected, step["name"])
     (expected / f"{step['name']}.json").write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     return result
 
