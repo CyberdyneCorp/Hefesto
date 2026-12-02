@@ -412,4 +412,7 @@ Capture in CI (`.github/workflows/golden-capture.yml`):
 python3 authoring/tapeout_fill_cases.py              # write the cases (never expected/)
 python3 authoring/tapeout_fill_cases.py --check      # the committed cases equal a fresh write
 python3 authoring/tapeout_fill_cases.py --dispatch   # the golden-capture.yml capture command
+python3 authoring/tapeout_fill_cases.py --deviations # rewrite the M13 TAPEOUT fill block of deviations.toml
 ```
+
+A captured case whose Hefesto side does not replay yet (`fillgen` and `density` answer `CORE-NOTIMPL-011`) is deferred to M13 in a generated block of `tests/golden/deviations.toml`; the workstream that makes it replay adds it to `REPLAYED` and reruns `--deviations`.

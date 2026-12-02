@@ -95,6 +95,16 @@ class InventoryTest(unittest.TestCase):
     def test_committed_cases_are_what_the_script_writes(self):
         self.assertEqual(cases.check(), [])
 
+    def test_committed_deviation_block_is_current(self):
+        text = cases.DEVIATIONS.read_text(encoding="utf-8")
+        self.assertIn(cases.deviation_block(), text)
+
+    def test_every_captured_case_replays_or_is_deferred(self):
+        deferred = {c.id for c in cases.deferred_cases()}
+        self.assertLessEqual(cases.REPLAYED, CAPTURED)
+        self.assertEqual(deferred | cases.REPLAYED, CAPTURED)
+        self.assertFalse(deferred & cases.REPLAYED)
+
     def test_manifests_validate_with_the_comparators(self):
         for case_id in cases.case_ids():
             with self.subTest(case=case_id):
