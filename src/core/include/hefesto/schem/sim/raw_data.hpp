@@ -39,6 +39,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <span>
 #include <string>
@@ -89,8 +90,23 @@ struct RawResults {
 [[nodiscard]] diag::Status write_raw_results(platform::FileSystem& files, const platform::Path& path,
                                              const RawResults& loaded, bool ascii = false);
 
+/// Added in M9 R7: the result formats of `xschem raw` that the task 3.9
+/// captures may pin differently for `xschem-compat` ON (R5-4 (c), approved
+/// 2026-12-01 as interim). The one place a per-mode difference goes: until
+/// the captures exist both modes give Hefesto's formats.
+struct RawFormats {
+  std::int64_t loaded = 0;       // `raw loaded` with results loaded
+  std::int64_t not_loaded = -1;  // `raw loaded` with nothing loaded
+
+  friend bool operator==(const RawFormats&, const RawFormats&) = default;
+};
+
+/// The formats of `xschem raw` for the session's `xschem-compat` setting.
+[[nodiscard]] RawFormats raw_formats(bool xschem_compat);
+
 /// `xschem raw <what> ...` (`args` starts with `<what>`) over `loaded`.
 [[nodiscard]] diag::Outcome<cmd::Value> raw_query(const std::optional<RawResults>& loaded,
-                                                  std::span<const std::string> args);
+                                                  std::span<const std::string> args,
+                                                  const RawFormats& formats = RawFormats{});
 
 }  // namespace hefesto::schem

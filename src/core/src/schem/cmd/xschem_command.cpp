@@ -259,7 +259,7 @@ class Xschem {
   }
 
   cmd::CommandResult raw(Args args) {
-    auto value = raw_query(state_.raw, args);
+    auto value = raw_query(state_.raw, args, raw_formats(session_compat(session_)));
     return value.ok() ? done(std::move(value).value()) : fail(value.error());
   }
 

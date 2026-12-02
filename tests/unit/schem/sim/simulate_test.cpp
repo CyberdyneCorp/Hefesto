@@ -26,6 +26,7 @@
 #include "../devlib/netlist_support.hpp"
 #include "hefesto/schem/file/save.hpp"
 #include "hefesto/schem/sim/deck.hpp"
+#include "hefesto/schem/sim/raw_data.hpp"
 #include "hefesto/schem/tcl/permission.hpp"
 #include "hefesto/sim/result/raw.hpp"
 #include "reference_data.hpp"
@@ -371,4 +372,65 @@ TEST_CASE("Simulate an IHP testbench", SOURCE) {
   }
   CHECK(jobs.state(id.value()) == sim::JobState::completed);
   CHECK_FALSE(jobs.record(id.value())->vectors.empty());
+}
+
+// R5-4 (c), approved 2026-12-01 as interim: the `xschem raw` formats are
+// Hefesto's in both modes of `xschem-compat` until the task 3.9 captures
+// pin xschem's; raw_formats() is the one place a difference for ON goes.
+TEST_CASE("Raw query formats are the same in both modes until the captures", XSCHEM) {
+  CHECK(schem::raw_formats(true) == schem::raw_formats(false));
+  for (const bool compat : {true, false}) {
+    CAPTURE(compat);
+    Bench b(kOp, compat);
+    CHECK(b.tcl("xschem raw loaded") == "-1");
+    CHECK(b.tcl("xschem raw sim_type").empty());
+    CHECK(b.tcl("xschem raw datasets") == "0");
+    const sim::Plot dc{"DC transfer characteristic",
+                       {sim::Vector{"v-sweep", "voltage", false, {0, 1, 0, 1}, {}},
+                        sim::Vector{"v(out)", "voltage", false, {0, 1, 2, 3}, {}}}};
+    sim::RawWriteOptions options;
+    options.binary = false;
+    options.date = "Mon Nov 30 12:00:00 2026";
+    b.s.folder().write("w/dc.raw", sim::render_raw({dc}, options).value());
+    CHECK(b.tcl("xschem raw_read dc.raw").empty());
+    CHECK(b.tcl("xschem raw loaded") == "0");
+    CHECK(b.tcl("xschem raw datasets") == "2");
+    CHECK(b.tcl("xschem raw values OUT 1") == "2.0 3.0");
+    CHECK(b.tcl("xschem raw index v(OUT)") == "1");
+  }
+}
+
+// R5-4 (d), approved 2026-12-01: `-corner` only labels the job; the deck
+// (with the schematic's own corner lines) is the same.
+TEST_CASE("Simulate with a corner label", TABLE) {
+  for (const bool compat : {true, false}) {
+    CAPTURE(compat);
+    Bench b("V1 in 0 1\n.param corner=tt\n.op", compat);
+    const std::string plain = b.tcl("schematic simulate -wait");
+    const std::string labelled = b.tcl("schematic simulate -wait -corner ss");
+    REQUIRE(b.record(labelled) != nullptr);
+    CHECK(b.record(labelled)->options.corner == "ss");
+    CHECK(b.record(plain)->options.corner == "default");
+    const auto deck = [&](const std::string& id) { return b.s.folder().read("sim/" + id + "/deck.spice"); };
+    CHECK(deck(plain) == deck(labelled));
+    CHECK(deck(labelled).find(".param corner=tt") != std::string::npos);
+  }
+}
+
+// R5-4 (e), approved 2026-12-01: a launcher's `xschem raw_read` of a missing
+// file stops the launcher (a Tcl error, SCHEM-SIM-006), not a skipped
+// command.
+TEST_CASE("Unreadable raw file stops the launcher", LAUNCHERS) {
+  for (const bool compat : {true, false}) {
+    CAPTURE(compat);
+    Bench b(kOp, compat);
+    schem::LauncherPermission permission;
+    const schem::ConfirmLauncher ask = [](std::string_view) { return true; };
+    const auto result = schem::run_launcher(*b.s.editor().script.interp, permission, 1,
+                                            "xschem raw_read missing.raw; set ::after 1", ask);
+    CHECK_FALSE(result.ok());
+    CHECK(SchemSession::message(result).starts_with("xschem raw_read: cannot read missing.raw"));
+    for (const auto& d : result.diagnostics) CHECK(d.code != "SCHEM-SIM-003");
+    CHECK(b.tcl("info exists ::after") == "0");
+  }
 }

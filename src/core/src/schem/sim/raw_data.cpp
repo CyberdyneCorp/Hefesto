@@ -173,9 +173,9 @@ Result query_list(const RawResults& raw) {
 }
 
 // The queries without arguments.
-std::optional<cmd::Value> simple_query(const RawResults& raw, std::string_view what) {
+std::optional<cmd::Value> simple_query(const RawResults& raw, std::string_view what, const RawFormats& formats) {
   const auto count = [](std::size_t n) { return cmd::Value{static_cast<std::int64_t>(n)}; };
-  if (what == "loaded") return cmd::Value{0};
+  if (what == "loaded") return cmd::Value{formats.loaded};
   if (what == "rawfile") return cmd::Value{raw.rawfile};
   if (what == "sim_type") return cmd::Value{raw_sim_type(raw.plot)};
   if (what == "vars") return count(raw.plot.vectors.size());
@@ -185,8 +185,8 @@ std::optional<cmd::Value> simple_query(const RawResults& raw, std::string_view w
 }
 
 // The same queries with nothing loaded.
-std::optional<cmd::Value> empty_query(std::string_view what) {
-  if (what == "loaded") return cmd::Value{-1};
+std::optional<cmd::Value> empty_query(std::string_view what, const RawFormats& formats) {
+  if (what == "loaded") return cmd::Value{formats.not_loaded};
   if (what == "rawfile" || what == "sim_type") return cmd::Value{std::string{}};
   if (what == "vars" || what == "datasets") return cmd::Value{0};
   if (what == "list") return cmd::Value{cmd::Value::List{}};
@@ -258,10 +258,16 @@ diag::Status write_raw_results(platform::FileSystem& files, const platform::Path
   return diag::Done{};
 }
 
-diag::Outcome<cmd::Value> raw_query(const std::optional<RawResults>& loaded, Args args) {
+RawFormats raw_formats(bool /*xschem_compat*/) {
+  // R5-4 (c), interim: xschem-compat ON = OFF until the task 3.9 captures
+  // pin xschem's formats; a difference for ON goes here.
+  return RawFormats{};
+}
+
+diag::Outcome<cmd::Value> raw_query(const std::optional<RawResults>& loaded, Args args, const RawFormats& formats) {
   if (args.empty()) return diag::make(kUsageCode, "xschem raw: a query is required");
   const std::string_view what = args.front();
-  if (auto value = loaded ? simple_query(*loaded, what) : empty_query(what)) {
+  if (auto value = loaded ? simple_query(*loaded, what, formats) : empty_query(what, formats)) {
     if (args.size() != 1) return wrong_args(what);
     return *value;
   }
