@@ -1169,7 +1169,8 @@ COMP_DEFERRED: dict[str, tuple[tuple[str, ...], str]] = {
     "NG-PROP-07": (("comp.out",), TWO_RUNS),
     "NG-RED-03": (("comp.out",), TWO_RUNS),
     "NG-RED-04": (("comp.out",), "netgen reports property errors with no detail lines for the 2x2 resistor "
-                  "network, Hefesto reconciles it to a match (Q-LVS-10 failure path, lvs/prop)"),
+                  "network, Hefesto's netgen-compat ON reconciles it to a match: R6-5 (A), approved 2026-12-01, ON "
+                  "not established by NG-RED-07 (P7-2), deferred; OFF matches as the spec states (LVSCORE)"),
     "NG-RED-05": (("comp.out",), TWO_RUNS),
     "NG-SET-09": (("comp.out",), "the setup side matches (R6-12); lvs/hier writes netgen's unmatched-pin rows "
                   "of the pin-list equate once, netgen twice, and the parent's pre-match flatten of blk2 "
@@ -1194,6 +1195,9 @@ COMP_DEFERRED: dict[str, tuple[tuple[str, ...], str]] = {
                    "devices (lvs/hier per-pair flow, LVSFLOW)"),
     "NG-PIN-10": (("comp.out",), "forced pin pairing: netgen lists circuit 2's unpaired C twice and names the proxy "
                   "net dummy_4 (lvs/hier pins, LVSFLOW)"),
+    "NG-REP-08": (("comp.json",), "netgen's properties of a series-merged pair hold the compared values as "
+                  "doubles (value 2000.0 against 3000.0) and no M entry; Hefesto writes the first record's value "
+                  "(1000) and 3000 (lvs/hier/fragments.cpp, LVSFLOW; decision table R6-28)"),
     "NG-REP-07": (("comp.out",), "without % in the names netgen still writes an empty pin table for the top pair "
                   "and 'Netlists do not match.' as its final result (lvs/hier pins, LVSFLOW; settles NG-REP-04's "
                   "empty pin table as not caused by %)"),
