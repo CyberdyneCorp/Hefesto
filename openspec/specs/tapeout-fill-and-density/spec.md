@@ -240,7 +240,7 @@ Limits (strict `<` min, else strict `>` max):
 | LI1, MET1–MET4 | 0.35 | 0.60 |
 | MET5 | 0.45 | 0.76 |
 
-POLY is measured and reported but has no limit (see Q-TAPEOUT-16).
+POLY is measured and reported but has no limit (see Q-TAPEOUT-16). The reference prints the local-interconnect layer as `LI` (`LI Density:`, `***Error:  LI Density < 35%`), not `LI1`; the exact output SHALL use `LI`.
 
 Output SHALL be, in this order:
 - `Stepped area density results (total tiles = N):` with N = (ytiles−9)(xtiles−9)
