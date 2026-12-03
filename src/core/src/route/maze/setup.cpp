@@ -156,6 +156,23 @@ void Engine::compute_bounds_rect() {
   bounds_ = db::Rect{db::kPlaneMin + halo, db::kPlaneMin + halo, db::kPlaneMax - halo, db::kPlaneMax - halo};
 }
 
+// The automatic bounds increment: 30 times the smallest active layer pitch
+// (width + own spacing), 100 without one. Q-LEGACY-146 (both modes): a
+// layer of pitch 0 or less (no DRC width or spacing rule, as the derived
+// sky130A style's metalrdl) is skipped; Magic takes its pitch 0, so every
+// lazy blockage generation covers a point and the search never ends.
+int Engine::automatic_bounds_increment() const {
+  int min_pitch = std::numeric_limits<int>::max();
+  for (const std::size_t li : active_layers_) {
+    const EngineType& t = layer_type(li);
+    const int pitch = t.width + t.spacing[t.type];
+    if (pitch > 0) {
+      min_pitch = std::min(min_pitch, pitch);
+    }
+  }
+  return min_pitch == std::numeric_limits<int>::max() ? 100 : 30 * min_pitch;
+}
+
 void Engine::compute_derived() {
   compute_bloats();
   context_radius_ = 0;
@@ -166,12 +183,7 @@ void Engine::compute_derived() {
   max_walk_ = req_.style.max_walk_length == -1 ? 2 * context_radius_ : req_.style.max_walk_length;
   bounds_increment_ = req_.style.bounds_increment;
   if (bounds_increment_ == -1) {
-    int min_pitch = std::numeric_limits<int>::max();
-    for (const std::size_t li : active_layers_) {
-      const EngineType& t = layer_type(li);
-      min_pitch = std::min(min_pitch, t.width + t.spacing[t.type]);
-    }
-    bounds_increment_ = min_pitch == std::numeric_limits<int>::max() ? 100 : 30 * min_pitch;
+    bounds_increment_ = automatic_bounds_increment();
   }
   // Q-LEGACY-114 (standing rule): a bounds increment below 1 generates no
   // blockage and the extenders' coverage loop never ends in Magic.

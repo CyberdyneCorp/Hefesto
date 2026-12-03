@@ -438,6 +438,10 @@ class Engine {
   bool destination_open_ = false;          // a check found a start: stop checking
 
   std::vector<db::Plane> result_planes_;
+
+  // --- round 5 AGENT
+  // setup.cpp: the automatic bounds increment (Q-LEGACY-146).
+  [[nodiscard]] int automatic_bounds_increment() const;
 };
 
 }  // namespace hefesto::route::maze::detail
