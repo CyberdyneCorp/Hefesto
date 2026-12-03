@@ -80,13 +80,14 @@ DENSITY_SELF_TEST_PAIRS = (
 )
 
 
-# The density pairs run after the plot pairs, with their own summary line (the plot summary is unchanged).
-_plot_self_test = self_test
+# The density pairs run after the plot pairs, with their own summary line (the plot summary is unchanged). The
+# saved name is this block's own: a later wrapper that rebinds a shared module global would make this call itself.
+_density_base_self_test = self_test
 
 
 def self_test(stream=sys.stdout) -> int:
     """Run SELF_TEST_PAIRS, then DENSITY_SELF_TEST_PAIRS; 0 when every verdict is the expected one, else 1."""
-    status = _plot_self_test(stream)
+    status = _density_base_self_test(stream)
     failures = 0
     for comparator, label, expected, actual, should_match in DENSITY_SELF_TEST_PAIRS:
         result = compare_bytes(expected, actual, comparator)
