@@ -1,0 +1,13 @@
+{
+  "kept": [],
+  "kind": "python",
+  "log": [
+    "ERROR Found '#' in subcell: a#b",
+    "ERROR Found '/' in subcell: top/inv"
+  ],
+  "name": "mpw-illegal_cellname-illegal",
+  "return": false,
+  "stderr": "",
+  "stdout": "",
+  "verdict": "fail"
+}

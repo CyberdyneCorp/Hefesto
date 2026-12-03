@@ -1,0 +1,93 @@
+{
+  "schema": 1,
+  "id": "TAPEOUT-SIGNOFF-22",
+  "runs": [
+    {
+      "name": "sky130",
+      "ready": false,
+      "exit_code": 1,
+      "items": [
+        {
+          "id": "magic-drc",
+          "result": "pass",
+          "severity": "blocking"
+        },
+        {
+          "id": "seal-ring",
+          "result": "not-applicable"
+        },
+        {
+          "id": "fill",
+          "result": "not-applicable"
+        },
+        {
+          "id": "density",
+          "result": "not-run"
+        }
+      ],
+      "match": {
+        "klayout:*": {
+          "result": "not-run"
+        }
+      }
+    },
+    {
+      "name": "gf180mcu",
+      "ready": false,
+      "exit_code": 1,
+      "items": [
+        {
+          "id": "magic-drc",
+          "result": "pass",
+          "severity": "warning"
+        },
+        {
+          "id": "seal-ring",
+          "result": "not-applicable"
+        },
+        {
+          "id": "fill",
+          "result": "not-applicable"
+        },
+        {
+          "id": "density",
+          "result": "not-run"
+        }
+      ],
+      "match": {
+        "klayout:*": {
+          "result": "not-run"
+        }
+      }
+    },
+    {
+      "name": "ihp-sg13g2",
+      "ready": false,
+      "exit_code": 1,
+      "items": [
+        {
+          "id": "magic-drc",
+          "result": "pass",
+          "severity": "warning"
+        },
+        {
+          "id": "seal-ring",
+          "result": "not-applicable"
+        },
+        {
+          "id": "fill",
+          "result": "not-applicable"
+        },
+        {
+          "id": "density",
+          "result": "not-run"
+        }
+      ],
+      "match": {
+        "klayout:*": {
+          "result": "not-run"
+        }
+      }
+    }
+  ]
+}

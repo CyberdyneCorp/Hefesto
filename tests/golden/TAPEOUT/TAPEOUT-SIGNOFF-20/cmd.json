@@ -1,0 +1,89 @@
+{
+  "schema": 1,
+  "id": "TAPEOUT-SIGNOFF-20",
+  "capability": "tapeout-signoff-checklist",
+  "requirements": [
+    "Cell-name legality and uniqueness",
+    "Export-dependent findings"
+  ],
+  "title": "Case-only collisions, renames and the prefix rule",
+  "pdk": {
+    "family": "sky130",
+    "variant": "sky130A",
+    "version": "5740c4a81c42f9fe4af5ef2ee258a99151053d28"
+  },
+  "inputs": {
+    "input/tt_um_bob_x.gds": {
+      "sha256": "42c6777d739eb9425336d7097d146654706d1d716a51cc808fa0fbd93a3f9680",
+      "size": 2048
+    }
+  },
+  "runs": [
+    {
+      "name": "tt",
+      "input": "input/tt_um_bob_x.gds",
+      "profile": "tinytapeout-sky130A",
+      "command": [
+        "signoff",
+        "run",
+        "-profile",
+        "tinytapeout-sky130A",
+        "-out",
+        "{work}/out/tt",
+        "{input}/tt_um_bob_x.gds"
+      ],
+      "cli": [
+        "--signoff",
+        "{input}/tt_um_bob_x.gds",
+        "--profile",
+        "tinytapeout-sky130A",
+        "--out",
+        "{work}/out/tt"
+      ],
+      "settings": {
+        "signoff.klayout_path": ""
+      },
+      "profile_overrides": {
+        "prefix_rule": true
+      }
+    }
+  ],
+  "reference": [
+    {
+      "name": "tt-cell_name_check",
+      "kind": "python",
+      "repo": "tt_support_tools",
+      "module": "precheck/precheck.py",
+      "function": "cell_name_check",
+      "args": [
+        "{input}/tt_um_bob_x.gds"
+      ],
+      "cwd": "precheck",
+      "env": {
+        "PDK": "sky130A",
+        "PDK_ROOT": "{pdk_root}"
+      },
+      "patch": {
+        "REPORTS_PATH": "{out}"
+      },
+      "keep": []
+    },
+    {
+      "name": "mpw-illegal_cellname",
+      "kind": "python",
+      "repo": "mpw_precheck",
+      "module": "checks/illegal_cellname_check/illegal_cellname.py",
+      "function": "run_illegal_cellname_check",
+      "args": [
+        "{input}/tt_um_bob_x.gds"
+      ],
+      "cwd": ".",
+      "env": {
+        "PDK_ROOT": "{pdk_root}"
+      },
+      "patch": {},
+      "keep": []
+    }
+  ],
+  "oracle": "oracle.json"
+}

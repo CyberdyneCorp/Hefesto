@@ -1,0 +1,13 @@
+{
+  "exception_type": "PrecheckFailure",
+  "kept": [],
+  "kind": "python",
+  "log": [
+    "INFO Running top macro name check..."
+  ],
+  "message": "Top macro name mismatch: expected tt_um_alice_counter, got counter",
+  "name": "tt-klayout_checks",
+  "stderr": "",
+  "stdout": "",
+  "verdict": "fail"
+}

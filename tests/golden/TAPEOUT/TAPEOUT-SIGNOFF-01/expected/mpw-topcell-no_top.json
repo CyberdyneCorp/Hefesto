@@ -1,0 +1,10 @@
+{
+  "kept": [],
+  "kind": "python",
+  "log": [],
+  "name": "mpw-topcell-no_top",
+  "return": false,
+  "stderr": "",
+  "stdout": "Error: No top cell found in the GDS layout.\n",
+  "verdict": "fail"
+}

@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "id": "TAPEOUT-SIGNOFF-06",
+  "runs": [
+    {
+      "name": "1x1",
+      "items": [
+        {
+          "id": "boundary",
+          "result": "pass"
+        }
+      ]
+    },
+    {
+      "name": "0p5x1",
+      "items": [
+        {
+          "id": "boundary",
+          "result": "pass"
+        }
+      ]
+    },
+    {
+      "name": "1x0p5",
+      "items": [
+        {
+          "id": "boundary",
+          "result": "pass"
+        }
+      ]
+    },
+    {
+      "name": "0p5x0p5",
+      "items": [
+        {
+          "id": "boundary",
+          "result": "pass"
+        }
+      ]
+    },
+    {
+      "name": "1x1-as-0p5x1",
+      "items": [
+        {
+          "id": "boundary",
+          "result": "fail"
+        }
+      ]
+    }
+  ]
+}

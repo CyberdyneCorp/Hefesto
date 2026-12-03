@@ -1,0 +1,10 @@
+{
+  "exit_code": 1,
+  "kept": [
+    "ws_magic_errors.gf180mcu_drc.lyrdb.json"
+  ],
+  "kind": "deck",
+  "name": "deck-gf180mcu-flat",
+  "report_items": 0,
+  "verdict": "fail"
+}

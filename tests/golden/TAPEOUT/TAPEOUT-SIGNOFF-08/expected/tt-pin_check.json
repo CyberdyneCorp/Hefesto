@@ -1,0 +1,20 @@
+{
+  "exception_type": "PrecheckFailure",
+  "kept": [],
+  "kind": "python",
+  "log": [
+    "INFO Running pin check...",
+    "INFO * gds: {input}/tt_um_pins.gds",
+    "INFO * lef: {input}/tt_um_pins.lef",
+    "INFO * template_def: {input}/template.def",
+    "INFO * toplevel: tt_um_pins",
+    "INFO * uses_vapwr: False",
+    "ERROR Port ui_in[0] has different dimensions in {input}/tt_um_pins.lef and {input}/template.def",
+    "ERROR Pin uo_out[0] not found in {input}/tt_um_pins.lef"
+  ],
+  "message": "Some ports are missing or have wrong dimensions, see 2 LEF errors above",
+  "name": "tt-pin_check",
+  "stderr": "",
+  "stdout": "",
+  "verdict": "fail"
+}

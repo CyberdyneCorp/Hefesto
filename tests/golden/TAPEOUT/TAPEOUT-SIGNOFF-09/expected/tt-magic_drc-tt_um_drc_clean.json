@@ -1,0 +1,14 @@
+{
+  "kept": [
+    "tt_um_drc_clean.magic_drc.txt"
+  ],
+  "kind": "python",
+  "log": [
+    "INFO Running magic DRC on {input}/tt_um_drc_clean.gds (module=tt_um_drc_clean)"
+  ],
+  "name": "tt-magic_drc-tt_um_drc_clean",
+  "return": null,
+  "stderr": "",
+  "stdout": "",
+  "verdict": "pass"
+}

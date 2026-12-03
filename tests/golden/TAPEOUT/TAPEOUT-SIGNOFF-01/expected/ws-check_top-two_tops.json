@@ -1,0 +1,10 @@
+{
+  "exit_code": 1,
+  "kept": [],
+  "kind": "python-script",
+  "log": [],
+  "name": "ws-check_top-two_tops",
+  "stderr": "",
+  "stdout": "[Error] More than one top-level cell in {input}/two_tops.gds!\n",
+  "verdict": "fail"
+}

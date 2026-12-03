@@ -1,0 +1,55 @@
+{
+  "schema": 1,
+  "id": "TAPEOUT-SIGNOFF-04",
+  "runs": [
+    {
+      "name": "tt",
+      "items": [
+        {
+          "id": "layers",
+          "result": "fail",
+          "messages": [
+            "(68, 99)",
+            "met5"
+          ],
+          "offenders": [
+            {
+              "layer": [
+                68,
+                99
+              ]
+            },
+            {
+              "layer": [
+                72,
+                20
+              ],
+              "forbidden": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ws",
+      "items": [
+        {
+          "id": "layers",
+          "result": "fail",
+          "messages": [
+            "MetalTop"
+          ],
+          "offenders": [
+            {
+              "layer": [
+                53,
+                0
+              ],
+              "forbidden": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
