@@ -219,6 +219,11 @@ paths = ["ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks",
          "ihp-sg13g2/libs.tech/klayout/python/sg13g2_pycell_lib/sg13g2_tech_mod.json"]
 install = "/opt/ref/share/pdk_scripts/ihp_klayout"
 
+# The files the deck cases run or read; the rest of rule_decks/ is covered by the HEAD check of `commit`.
+[pdk_scripts.ihp_klayout.sha256]
+"ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/density.drc" = "ef143b293fbbb1722f590d59cd3d942fec5bde6ae216e8a8224d46b87010f8dd"
+"ihp-sg13g2/libs.tech/klayout/python/sg13g2_pycell_lib/sg13g2_tech_mod.json" = "229029e23785f3ae58c9645d47acfe326c56f0ec41d940bf9383c7063380f9ff"
+
 [pdk_scripts.gf180mcu_fd_pv]
 repo = "https://github.com/fossi-foundation/globalfoundries-pdk-libs-gf180mcu_fd_pv"
 commit = "6290c6342fdbf2849179bda6d345c72ed15b285b"
@@ -226,3 +231,14 @@ licence = "Apache-2.0"
 paths = ["klayout/drc/gf180mcu.drc", "klayout/drc/rule_framework.rb", "klayout/drc/generic_layers.rb",
          "klayout/drc/options.rb", "klayout/drc/connectivity.rb", "klayout/drc/helper.rb", "klayout/drc/rule_decks"]
 install = "/opt/ref/share/pdk_scripts/gf180mcu_fd_pv"
+
+# The deck, the framework files it loads and its density rules; the rest of rule_decks/ is covered by the HEAD
+# check of `commit`.
+[pdk_scripts.gf180mcu_fd_pv.sha256]
+"klayout/drc/gf180mcu.drc" = "e7c7d2597890cfcb4cf0e5312f5652051a119fb3e1cc1772a6e5c04594bc65d8"
+"klayout/drc/rule_framework.rb" = "2a6c37c4151adfd3288fec0e7ff4d17feb79ac653e586b152f0bb7d6ddceb31b"
+"klayout/drc/generic_layers.rb" = "f479825c3b9593c3018e4760d1bcfc690ba47ccbb7b4f8cb6dbdba8f2d6f2ad1"
+"klayout/drc/options.rb" = "4f18b50fda76df03f7aef2fa121ce33dd16d654cf1e37e0c2ef2ae58ec99c24f"
+"klayout/drc/connectivity.rb" = "26d72515c85eac67e158d169b839e7f22c9f672ea38089e3499d067e8c55d045"
+"klayout/drc/helper.rb" = "3e8dc681ec13ea95b09b47e9579e70f3a666be5bbcdc6b17cff5b93cbb6522dd"
+"klayout/drc/rule_decks/density.rb" = "5c15fd9dce0070d41d6f12e84e63502728a117a64b5307a86a9703f48eefe5ac"

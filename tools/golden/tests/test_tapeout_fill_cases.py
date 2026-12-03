@@ -281,7 +281,8 @@ class PinsTest(unittest.TestCase):
                 self.assertEqual(pin["install"], f"/opt/ref/share/pdk_scripts/{name}")
                 self.assertTrue(pin["paths"] and all(not p.startswith("/") and ".." not in p for p in pin["paths"]))
                 for rel, digest in pin.get("sha256", {}).items():
-                    self.assertIn(rel, pin["paths"])
+                    # a listed file, or a file under a listed directory
+                    self.assertTrue(any(rel == p or rel.startswith(p + "/") for p in pin["paths"]), rel)
                     self.assertRegex(digest, r"^[0-9a-f]{64}$")
 
     def test_harness_decks_are_pinned(self):
