@@ -232,3 +232,9 @@ if(HEFESTO_TEST_DESKTOP_WINDOW)
     endforeach()
   endif()
 endif()
+
+# M9 R9 LVS result browser, cross-probing, schematic stale hook and the
+# Console panel's hold filter (openspec/changes/m9-lvs-simulation task 17.2, SHELL).
+target_sources(hefesto_shell_tests PRIVATE
+  lvs_browser_test.cpp
+  lvs_probe_test.cpp)

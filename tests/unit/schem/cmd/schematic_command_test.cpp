@@ -156,7 +156,8 @@ TEST_CASE("the option table holds every option of the Subcommand table", kTable)
       "order",     "clipboard", "paste",   "merge",    "getprop", "setprop",        "replace",
       "instances", "nets",      "net",     "descend",
       "ascend",    "hierarchy", "hilight", "undo",     "redo",    "netlist",        "check",   "symbol",
-      "simulate",  "deck",      "vector",  "annotate", "probe",   "export",         "pdk",     "help"};
+      "simulate",  "deck",      "vector",  "annotate", "probe",   "lvs",            "export",  "pdk",
+      "help"};
   CHECK(names == expected);
 }
 

@@ -221,7 +221,16 @@ capability lvs-command). Constants: `hefesto/lvs/cmd/codes.hpp`.
   input error with `-003` (`LVS run failed: ...`), and the document is free
   for the next run.
 - `-011`: `cross_probe` found no layout reference for the object (`no layout
-  counterpart`).
+  counterpart`). M9 R9: also `lvs::probe` and `lvs probe net|device|pin`
+  when neither the object nor its matched partner has a layout place (a
+  netlist-file run, a name the side's name map does not hold, or a
+  schematic object without a partner), and `lvs probe` before any run
+  (`no layout counterpart: LVS not run`). A probe that finds layout places
+  but no schematic place while one side is a schematic prints `no schematic
+  counterpart` (`-001`) and succeeds.
+- `-002` also covers an `lvs probe` usage error (M9 R9): a kind other than
+  `net`, `device` or `pin`, a circuit other than 1 or 2, or a cell that no
+  compared pair has.
 - `-003` also ends `lvs -layout` (M9 R5) when the cell is not loaded
   (`Cannot find layout cell <cell>`), when extraction fails (`Cannot extract
   layout cell <cell>: ...`) or when its netlist cannot be produced (`Cannot
@@ -255,7 +264,7 @@ fails when the two disagree.
 | `LVS-CMD-008` | error | An LVS run is already in progress for this document. |
 | `LVS-CMD-009` | warning | Retired (M9 R3): a setup file that does not exist ends the run with LVS-SETUP-002 (lvs-setup-file "Setup file evaluation"). |
 | `LVS-CMD-010` | error | A `-noflatten` entry is longer than 4096 bytes, or the list has more than 65536 entries (crafted-input limit, both netgen-compat modes). |
-| `LVS-CMD-011` | error | The result object has no layout counterpart in this run (`no layout counterpart`). |
+| `LVS-CMD-011` | error | The result object, or its matched partner, has no layout counterpart in this run (`no layout counterpart`; `lvs probe`, cross-probing). |
 | `LVS-CMP-001` | error | A compared circuit has no devices or no nets (`Circuit <c> contains no devices.`, `... no nets.`); the comparison stops. |
 | `LVS-CMP-002` | warning | The comparison was cancelled between refinement rounds; the partition is kept, so reports can still be written, and the result is marked cancelled. |
 | `LVS-CMP-003` | warning | Refinement stopped at its round limit (twice the vertex count) without converging; the partition is kept (a Hefesto guard against a cycling partition). |

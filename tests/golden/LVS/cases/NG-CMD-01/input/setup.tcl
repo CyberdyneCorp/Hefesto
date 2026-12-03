@@ -1,2 +1,0 @@
-permute default
-property default

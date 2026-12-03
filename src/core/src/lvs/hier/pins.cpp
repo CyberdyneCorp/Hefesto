@@ -446,7 +446,7 @@ void PinMatcher::unpaired_second(std::vector<std::size_t>& appended, std::vector
   // With netgen-compat ON each unpaired circuit-2 pin is listed twice when
   // each cell is a placeholder or holds no device, on every matching path:
   // a forced placeholder pair (R8-4, NG-PIN-10) and empty cells matched by
-  // name without a partition (proposed R8-13, NG-SET-09); once with OFF.
+  // name without a partition (R8-13, NG-SET-09); once with OFF.
   const auto bare = [](const Cell& cell) { return cell.flags.placeholder || cell.instances.empty(); };
   const bool twice = in_.netgen_compat && bare(db1_.cells[c1_]) && bare(b);
   const auto list = [&tail, twice](const PinRow& row) {

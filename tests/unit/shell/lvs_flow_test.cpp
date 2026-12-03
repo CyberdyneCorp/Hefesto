@@ -241,7 +241,49 @@ TEST_CASE("The replace dialog and lvs lines", "[cap:lvs-command][req:Execution m
   CHECK(is_lvs_line("\tlvs;"));
   CHECK_FALSE(is_lvs_line("lvsx a b"));
   CHECK_FALSE(is_lvs_line("puts lvs"));
-  CHECK_FALSE(is_lvs_line("   "));
+  CHECK_FALSE(is_lvs_line("lvs probe net 1 a"));
+  CHECK_FALSE(is_lvs_line("  ::lvs probe clear"));
+  CHECK(is_lvs_line("lvs probes.spice b.spice"));
+  CHECK(is_lvs_line("schematic lvs -layout inv"));
+  CHECK(is_lvs_line("::schematic lvs"));
+  CHECK_FALSE(is_lvs_line("schematic lvs -tolayout net n1"));
+  CHECK_FALSE(is_lvs_line("schematic lvs -toschematic net 1 n1"));
+  CHECK_FALSE(is_lvs_line("schematic netlist -lvs"));
+}
+
+TEST_CASE("lvs probe during a run neither asks nor cancels", "[cap:lvs-command][req:Cross-probing]") {
+  // Regression (M9 R9 review): `lvs probe` lines from the result browser
+  // matched the R3-11 interception, so probing a row during a run offered
+  // to replace the run and, on Replace, cancelled it.
+  lvs::Session session;
+  session.running = "inv";
+  int asked = 0;
+  LvsReplaceFlow flow{session, [&](const PromptDialog&) {
+                        ++asked;
+                        return true;
+                      }};
+  CHECK(flow.offer("lvs probe net 1 out") == LvsLineAction::run);
+  CHECK(flow.offer("lvs probe clear") == LvsLineAction::run);
+  CHECK(flow.offer("schematic lvs -tolayout net out") == LvsLineAction::run);
+  CHECK(asked == 0);
+  CHECK_FALSE(session.cancel->load());
+  CHECK_FALSE(flow.waiting());
+}
+
+TEST_CASE("Run LVS's schematic lvs during a run asks to replace it", "[cap:lvs-command][req:Execution model]") {
+  // Regression (M9 R9 review): the Run LVS button issues `schematic lvs
+  // -layout <cell>`, which the R3-11 interception did not recognise, so a
+  // click during a run was refused as a busy second run without asking.
+  lvs::Session session;
+  session.running = "inv";
+  int asked = 0;
+  LvsReplaceFlow flow{session, [&](const PromptDialog&) {
+                        ++asked;
+                        return false;  // Keep running
+                      }};
+  CHECK(flow.offer("schematic lvs -layout inv") == LvsLineAction::kept);
+  CHECK(asked == 1);
+  CHECK_FALSE(session.cancel->load());
 }
 
 // ------------------------------------------------------------ the chip

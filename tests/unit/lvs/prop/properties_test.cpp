@@ -462,6 +462,61 @@ TEST_CASE("R6-3: the records of a merged network fold as netgen does with netgen
   CHECK(reported(result, " value circuit1: 1000   circuit2: 545.455   (delta=58.8%, cutoff=1%)"));
 }
 
+TEST_CASE("R8-3: a network against a series chain sums every record with netgen-compat ON",
+          "[cap:lvs-property-matching][req:Series/parallel network reconciliation]") {
+  // NG-HIER-08 (netgen 1.5.327): circuit 2's 1k + (2k || 1k) compares as the
+  // sum of its three records, 4000, against the chain 1k + 1k (2000).
+  const Check check = resistor_check(true);
+  const auto chain = device("r:1", {{{"value", "1000"}}, {{"_tag", "+"}, {"value", "1000"}}});
+  const auto network =
+      device("r:1", {{{"value", "1000"}}, {{"_tag", "+"}, {"value", "2000"}}, {{"value", "1000"}}});
+  const auto result = check.run(chain, network);
+  CHECK(result.outcome == lvs::PropertyOutcome::mismatch);
+  CHECK(reported(result, " value circuit1: 2000   circuit2: 4000   (delta=66.7%, cutoff=1%)"));
+  // A single record against a chain keeps its value: two series 1k against 2k match.
+  CHECK(check.run(chain, device("r:1", {{{"value", "2000"}}})).outcome == lvs::PropertyOutcome::match);
+  // NG-PROP-19, -20 (P8-4, run 46933453545): a parallel pair 3k, 6k against the
+  // chain is summed too (9000), in either circuit.
+  const auto pair = device("r:1", {{{"value", "3000"}}, {{"value", "6000"}}});
+  CHECK(reported(check.run(chain, pair), " value circuit1: 2000   circuit2: 9000   (delta=127%, cutoff=1%)"));
+  CHECK(reported(check.run(pair, chain), " value circuit1: 9000   circuit2: 2000   (delta=127%, cutoff=1%)"));
+}
+
+TEST_CASE("R8-3: a network against a series chain is read as a circuit with netgen-compat OFF",
+          "[cap:lvs-property-matching][req:Series/parallel network reconciliation]") {
+  const Check check = resistor_check(false);
+  const auto chain = device("r:1", {{{"value", "1000"}}, {{"_tag", "+"}, {"value", "1000"}}});
+  const auto network =
+      device("r:1", {{{"value", "1000"}}, {{"_tag", "+"}, {"value", "2000"}}, {{"value", "1000"}}});
+  CHECK(reported(check.run(chain, network), " value circuit1: 2000   circuit2: 1666.67   (delta=16.7%, cutoff=1%)"));
+  // The parallel pair 3k, 6k is 2000 electrically, so it matches the chain.
+  const auto pair = device("r:1", {{{"value", "3000"}}, {{"value", "6000"}}});
+  CHECK(check.run(chain, pair).outcome == lvs::PropertyOutcome::match);
+}
+
+TEST_CASE("R8-3: hostile M and S against a series chain saturate with netgen-compat ON",
+          "[cap:lvs-property-matching][req:Series/parallel network reconciliation]") {
+  // Regression (M9 R9 review): folding M into S for the sum multiplied two
+  // netlist counts in int64, so M = S = 2^32 overflowed (UB; UBSan aborts).
+  const Check check = resistor_check(true);
+  const auto chain = device("r:1", {{{"value", "1000"}}, {{"_tag", "+"}, {"value", "1000"}}});
+  const auto hostile = device("r:1", {{{"value", "1000"}, {"M", "4294967296"}, {"S", "4294967296"}}});
+  CHECK(check.run(chain, hostile).outcome == lvs::PropertyOutcome::mismatch);
+  CHECK(check.run(hostile, chain).outcome == lvs::PropertyOutcome::mismatch);
+}
+
+TEST_CASE("Parallel merges of hostile M saturate in either mode",
+          "[cap:lvs-property-matching][req:Series/parallel network reconciliation]") {
+  // Regression (M9 R9 review): merging equal records in parallel added their
+  // M in int64, so two records at the int64 maximum overflowed.
+  for (const bool compat : {false, true}) {
+    const Check check = resistor_check(compat);
+    const auto big = device("r:1", {{{"value", "1000"}, {"M", "9223372036854775807"}},
+                                    {{"value", "1000"}, {"M", "9223372036854775807"}}});
+    CHECK(check.run(big, device("r:1", {{{"value", "1000"}}})).outcome == lvs::PropertyOutcome::mismatch);
+  }
+}
+
 TEST_CASE("R6-3: groups of series branches in parallel are read as a circuit with netgen-compat OFF",
           "[cap:lvs-property-matching][req:Series/parallel network reconciliation]") {
   // NG-RED-04 / NG-RED-07 (P7-2): (1k + 1k) || (1k + x) with the group markers of a

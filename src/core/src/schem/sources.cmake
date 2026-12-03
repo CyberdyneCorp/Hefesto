@@ -14,6 +14,6 @@ target_sources(hefesto_core PRIVATE
   ${CMAKE_CURRENT_LIST_DIR}/codes.cpp
   ${CMAKE_CURRENT_LIST_DIR}/not_implemented.cpp)
 
-foreach(_schem_sub IN ITEMS file sym lib tcl net edit cmd sim)
+foreach(_schem_sub IN ITEMS file sym lib tcl net edit cmd sim lvs)
   include("${CMAKE_CURRENT_LIST_DIR}/${_schem_sub}/sources.cmake")
 endforeach()

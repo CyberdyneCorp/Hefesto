@@ -102,7 +102,7 @@ Hefesto runs each case through `hefesto-cli` with the same inputs.
 | NG-PDK-01 | lvs-hierarchy | sky130A `sky130A_setup.tcl`, Magic-extracted `inv` (`ext2spice lvs`) vs xschem netlist | full comp.out, JSON | all lvs-* (integration) |
 | NG-PDK-02 | lvs-hierarchy | gf180mcuD setup, standard-cell block with fill/decap cells | full comp.out | ignore command; Compare queue construction |
 | NG-PDK-03 | lvs-hierarchy | `ihp-sg13g2_setup.tcl` (Q-LVS-31), resistor/capacitor PCells with series/parallel segments | full comp.out | Series/parallel network reconciliation |
-| NG-CMD-01 | lvs-command | Hefesto only: `lvs -layout inv inv.spice sky130A` vs netgen on the `ext2spice lvs` file | equality of result and canonical comp.out | Layout netlist from extraction |
+| NG-CMD-01 | lvs-command | `lvs -layout sky130_fd_sc_hd__inv_1` vs netgen on Magic's `ext2spice lvs` netlist of the same cell (M9 R9: the capture image runs Magic, then netgen) against a Hefesto-authored schematic netlist, `sky130A_setup.tcl` | equality of result and canonical comp.out | Layout netlist from extraction |
 
 ## As authored (M9 R3, task 3.5)
 
@@ -119,7 +119,7 @@ Differences from the table above:
 - NG-REP-04 uses `%%` in net names only: netgen writes report names through printf (Q-LVS-12), and the first `%x` in a cell name printed an address that changed between captures. Hefesto writes names literally, so its `comp.out` differs from netgen's there by design (Q-LVS-12 fix).
 - Cases that run `lvs` more than once separate the runs with `reset`, which netgen 1.5.327 does not have: its line records `invalid command name "reset"` and the next `lvs` reads its netlists again, as the captures show. Replay must give the same error.
 - The stdout comparison masks netgen's banner time (`regex:compiled on ...`).
-- Capture-blocked: NG-SET-10, because netgen 1.5.327 still exits 139 on its `ignore` commands with the wildcard and the unknown keyword removed (run 46058187767); NG-PDK-02 and -03 until `tools/golden/goldenlib/external.py` accepts the `gf180mcu-netgen` and `ihp-netgen` sets; NG-CMD-01 until the capture can produce Magic's `ext2spice lvs` netlist of the inv layout before netgen runs.
+- Capture-blocked: NG-SET-10, because netgen 1.5.327 still exits 139 on its `ignore` commands with the wildcard and the unknown keyword removed (run 46058187767); NG-PDK-02 and -03 until `tools/golden/goldenlib/external.py` accepts the `gf180mcu-netgen` and `ihp-netgen` sets. NG-CMD-01 was blocked until M9 R9, when its driver (`input/run.sh`) has Magic write `inv_ext.spice` for the sky130 `inv_1` cell before netgen runs; Hefesto replays `input/replay.tcl` (`lvs -layout`).
 
 ## Replay (M9 R4, LVS implementation team)
 
@@ -137,7 +137,7 @@ Differences from the table above:
 
 **Decided:** NG-SET-13 (`format 0`, Q-LVS-16; R3-10 e) and NG-REP-04 (names written literally, Q-LVS-12; valid JSON, Q-LVS-13).
 
-NG-SET-10 and NG-CMD-01 stay capture-blocked.
+NG-SET-10 stays capture-blocked (NG-CMD-01: captured in M9 R9).
 
 ## Added in M9 R6 (LVSFLOW, LVS implementation team)
 
@@ -185,3 +185,20 @@ Written from the specs only by `lvs_cases.py` (`r8_cases()`, provenance `hefesto
 | NG-REP-08 | lvs-reports | two series-merged resistors against one of another value, `-json` (R6-28; NG-REP-06 matched, so its JSON lists no properties) | merged `M` and value in `properties` | JSON file |
 
 Captures (netgen 1.5.327): `golden-capture.yml` run 46793954631 (the 24 cases above NG-REP-08) and run 46797821327 (NG-REP-08); verified on a fresh image build by run 46797836174 (24 of 24 match) and run 46799331551 (NG-REP-08). What they establish is recorded under task 3.8 in `openspec/changes/m9-lvs-simulation/tasks.md` (round 8). Replay after M9 R8: `comp.out` of NG-PROP-13..15, NG-SET-14, -15, -17..19, NG-ALG-08, NG-HIER-14, NG-REP-06 (and its `comp.json`), NG-REP-08, and of NG-PROP-06, -12, -18 replays and is compared; the other new outputs are in `COMP_DEFERRED` with a reason each, NG-HIER-17 (R6-25) and NG-REP-07 `comp.json` (Q-LVS-13) in `COMP_DECIDED`.
+
+## Console replay (M9 R9, LVSCMD, LVS implementation team)
+
+Every NG case replays through `hefesto-cli --netgen --no-log {input}/run.tcl` (lvs-command "netgen command namespace": netgen's banner with `netgen-compat` ON, bare console text with the run's output on stdout and warnings and errors on stderr, no result echo, `exit <n>`). The exit status of every captured case and the stderr of all but the cases in `lvs_cases.py` `STDERR_DEFERRED` replay; stdout stays deferred for every case (`DEFERRAL_REASON`: console texts written by lvs/hier, lvs/report, lvs/setup and lvs/read, and the netgen commands other than `lvs` at top level). NG-CMD-01 was captured by `golden-capture.yml` run 46934124974 (Magic extracts `sky130_fd_sc_hd__inv_1`, netgen compares it with the Hefesto-authored schematic netlist: `Circuits match uniquely.`); Hefesto's `lvs -layout` replay gives the same canonical `comp.out`, stderr and exit status.
+## Added in M9 R9 (CORE, LVS implementation team)
+
+Written from the specs only by `lvs_cases.py` (`r9_cases()`, provenance `hefesto`) for the capture proposal P8-4 of `docs/decisions/m9-decision-table.md` (R8-3: the value `netgen-compat` ON compares when a merged network's partner is a series chain or a parallel pair). Each runs `lvs` once.
+
+| ID | capability | input description (tech, layout, commands) | what to capture | requirement(s) covered |
+|---|---|---|---|---|
+| NG-PROP-19 | lvs-property-matching | series chain `1k` + `1k` (circuit 1) against the parallel pair `3k`, `6k` (P8-4, R8-3) | both compared values | Series/parallel network reconciliation |
+| NG-PROP-20 | lvs-property-matching | NG-PROP-19 with the circuits swapped (P8-4, R8-3) | both compared values | Series/parallel network reconciliation |
+| NG-PROP-21 | lvs-property-matching | NG-HIER-08 flat: chain `1k` + `1k` against `1k` in series with `2k` ∥ `1k` (P8-4, R8-3) | both compared values | Series/parallel network reconciliation |
+| NG-PROP-22 | lvs-property-matching | NG-PROP-21 with the parallel pair first (P8-4, R8-3) | both compared values | Series/parallel network reconciliation |
+| NG-PROP-23 | lvs-property-matching | two series chains `1k` + `1k` against `1k` + `3k` (P8-4, R8-3) | both compared values | Series/parallel network reconciliation |
+
+Captures (netgen 1.5.327): `golden-capture.yml` run 46933453545 (NG-PROP-19..23); verified with NG-HIER-08 by run 46935431578. Each agrees with R8-3 (A): against a partner that is a series chain every record is summed (NG-PROP-19, -20: 9000 against 2000; NG-PROP-21, -22, -23: 4000 against 2000). Replay after M9 R9: the `comp.out` of NG-PROP-19..23 and of NG-HIER-08 (left `COMP_DEFERRED`) replays and is compared.

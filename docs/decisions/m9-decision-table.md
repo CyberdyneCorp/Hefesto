@@ -639,6 +639,7 @@ Recorded by INTEGRATION of round 4 (branch `m9-round4`). Not on either LVS team'
 
 #### R4-6: behaviours no Q-row covers, implemented under the standing rule (round 4)
 - Status: implemented 2026-11-28 under the standing rule; reported to the user, no decision needed unless the user objects
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: every proposed decision row is approved with its recommended option; the behaviours below as implemented)
 - Resolution:
   - netgen (both `netgen-compat` modes, taken from black-box captures by the LVS implementation team): a double quote directly after a letter or digit opens no quoted string in the SPICE lexer, so `b"q` is one name (NG-REP-04); the zero-valued-removal warning names the port whose net is dropped (NG-HIER-07). The spec text is still to be written by the LVS spec team (`lvs-netlist-input` "Quotes", `lvs-device-reduction` "Zero-valued device removal").
   - Magic (command bar): registering `sim` made the typed abbreviation `si` ambiguous between `sideways` and `sim`; Magic, which has no `sim`, runs `sideways`. With `magic-compat` ON a typed word that is ambiguous only because of commands Magic does not have now resolves as Magic's own tables resolve it (`si` runs `sideways`); with it OFF the whole registry decides and `si` is ambiguous. Fix pass: as in Magic's `WindSendCommand`, a word stays ambiguous when either of Magic's two tables (the client's and `*window`) finds it ambiguous (`g`, `lo`, `p` in a layout window; the first cut ran `grow`, `logcommands`, `pushbutton`), runs the one command when only one table finds it, and, when both do, matches the two names against each other. `ui-command-dispatch` "Command name lookup" states it, with a scenario; regression test in `tests/unit/ui/dispatch_test.cpp` covers both modes. Script lines use exact names and were never affected.
@@ -1139,7 +1140,7 @@ Still missing (deferred): the cause of NG-REP-04/-07's empty pin table; the file
 - Question: R6-3 (A) and R6-5 (A) make `netgen-compat` ON copy netgen's compared value. The captures show two behaviours: against a single resistor every record of the network is combined by the par rule (NG-PROP-13 to -15, NG-RED-07), against a series chain every record is summed (NG-HIER-08). Shapes no capture shows need a rule.
 - Options: (A) ON: the par rule over every record when the partner holds one record, the sum when the partner's records carry a series marker; OFF the electrical value (both as specified now); (B) capture P8-4 and further shapes first and keep (A) until then.
 - Recommendation: (A) now, with (B)'s captures added. Spec: `lvs-property-matching` "Series/parallel network reconciliation".
-- Resolution: (A), as recommended; not implemented yet with `netgen-compat` ON for a series-chain partner (NG-HIER-08: Hefesto ON 400, netgen 4000; the par-rule half matches NG-PROP-13 to -15); left for the LVS implementation team (lvs/prop reconciliation), NG-HIER-08 stays in `COMP_DEFERRED`; OFF implemented (R8-10).
+- Resolution: (A), as recommended; implemented in both modes (round 9, branch `m9-round9-lvs-core`): with `netgen-compat` ON a side whose partner's records carry a series marker (read before any record merge) is summed over every record, each record counting `M` x `S` times in series (`lvs/prop/properties.cpp` `fold_counts`, `prop::carries_series_marker`); against a single record the par rule over every record (NG-PROP-13 to -15); OFF the electrical value (R8-10). Capture P8-4 (NG-PROP-19 to -23, run 46933453545) agrees with (A) in every shape: a parallel pair against a chain is summed too (9000 against 2000, either circuit). NG-HIER-08 and NG-PROP-19 to -23 replay their `comp.out`; NG-HIER-08 left `COMP_DEFERRED`. Tests "R8-3: ..." in `tests/unit/lvs/prop/properties_test.cpp` (the ON one fails without the fix). How a record read with `M` > 1 counts in the sum is the proposed row R9-CORE-1.
 
 #### R8-4 (was R8-DECIDE-4): unpaired circuit-2 pins of a placeholder pair listed twice
 - Status: approved 2026-12-02 (user: follow every recommendation of the round-8 decisions; option (A)); proposed 2026-12-01 (LVS spec team, round 8)
@@ -1237,7 +1238,7 @@ Recorded by the round-8 fix pass (branch `m9-round8`, LVS implementation team; n
 #### R8-13: unpaired circuit-2 pins of cells without devices matched without a partition
 - Status: proposed 2026-12-02 (LVS implementation team, round-8 fix pass; standing rule: `netgen-compat` ON copies the capture; implemented; awaiting the user)
 - Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation): option (A).
-  - Resolution: with `netgen-compat` ON each unpaired circuit-2 pin is listed twice whenever each cell of the pair is a placeholder or holds no device, on every matching path; OFF once.
+- Resolution: (A), as recommended; with `netgen-compat` ON each unpaired circuit-2 pin is listed twice whenever each cell of the pair is a placeholder or holds no device, on every matching path (forced or not, with or without a partition); OFF once; an unpaired circuit-1 pin once in both modes. Implemented in `lvs/hier/pins.cpp` (`twice`); tests "R8-13: ..." in `tests/unit/lvs/hier/round8_test.cpp` (the ON test fails without the doubling, checked in round 9). `lvs-hierarchy` "Pin matching" paragraph "Unpaired circuit-2 pins of cells without devices", scenario "Unpaired pins of empty cells matched without a partition".
 - Question: NG-SET-09 matches the defined empty cells `blk` (p q) and `blk2` (x y) by name, without `-force` and without a partition, and netgen 1.5.327 lists `(no matching pin)` | `x` and `(no matching pin)` | `y` twice each; `p` and `q` once. R8-4 covers only a forced placeholder pair (NG-PIN-10).
 - Options: (A) ON lists each unpaired circuit-2 pin twice whenever each cell of the pair is a placeholder or holds no device, on every matching path; OFF once; (B) twice only on the forced placeholder path of R8-4, once otherwise (NG-SET-09 a deviation).
 - Recommendation: (A), the standing rule (it is what the code does since the round-8 second pass). Spec: `lvs-hierarchy` "Pin matching" paragraph "Unpaired circuit-2 pins of cells without devices", scenario "Unpaired pins of empty cells matched without a partition". Tests: "R8-13: ..." in `tests/unit/lvs/hier/round8_test.cpp`; the randomized rule-2 test ("Pin matching by name pairs as the quadratic rule did") also expects the doubled rows for its device-less cells with ON.
@@ -1246,3 +1247,114 @@ Recorded by the round-8 fix pass (branch `m9-round8`, LVS implementation team; n
 - Status: approved 2026-12-02 (user's standing rule of 2026-11-25: new crafted-input resource limits in both modes are approved with the recommended value; raised by the round-8 fix pass)
 - Question: the default of 16777216 generate-loop iterations per structural Verilog read let the 354-byte fuzz seed `timeout_elaborated_bits.v` (a loop whose condition `!i < 3` is always true, two instances per iteration) run for minutes; each iteration elaborates its body (about 30 us per instance in a Debug build, with no single hot spot), and the elaborated-bit limit stops it only after millions of iterations.
 - Resolution: in both `netgen-compat` modes one read makes at most 65536 generate-loop iterations (`ReadLimits::generate_iterations`, lowerable, capped at 131072 by the twice-the-default rule); past it the read stops with `LVS-READ-028` (`Verilog limit of 65536 generate-loop iterations per read exceeded`). The scenario "Generate-loop tokens are charged only beyond what an iteration elaborates" (65536 iterations succeed) still holds. The reader also no longer copies a token (and its text) on each `take()` and in its token-walking loops; with both changes the seed takes 4.9 s of CPU in a Debug build of the harness (two Verilog reads), against minutes before. Spec: `lvs-netlist-input` "Input limits" (new item, scenario "Generate-loop iterations per read"). Test: "R8-14: the default limit stops a read after 65536 generate-loop iterations in both modes".
+
+## Round 9 (2026-12-02)
+
+Recorded by the CORE workstream of M9 round 9 (branch `m9-round9-lvs-core`), which is also the round's DECIDE workstream. Team: LVS implementation team, no netgen reader (Q-LVS-30): no netgen or xschem source was read, on disk or on the web; only the living specs, the decision records and the committed black-box captures. `scripts/check_cleanroom.py` is clean.
+
+### Round 9 decision records
+- **R8-13 (A)**, approved 2026-12-02 under the user's standing rule (follow the recommendation): `Status:` and `- Resolution:` lines of the row above; `LVS.md` Q-LVS-17 amendment line (the stale "not approved" words removed) and a `Resolution (amendment, approved 2026-12-02)` line. Implementation re-checked: `lvs/hier/pins.cpp` (`twice`); the ON test "R8-13: unpaired circuit-2 pins of empty cells matched without a partition are listed twice with netgen-compat ON" fails when the doubling is switched off (checked locally, 4 tests fail: both R8-13 and R8-4 ON tests and the randomized rule-2 test), and passes with it. `lvs-hierarchy` "Pin matching" paragraph "Unpaired circuit-2 pins of cells without devices" and its scenario state both modes; the paragraph's "proposed R8-13" now reads "R8-13, approved 2026-12-02".
+- **R8-14**, approved 2026-12-02 under the standing rule for crafted-input limits (65536 generate-loop iterations per Verilog read, both modes, `LVS-READ-028`): recorded in the row above, `LVS.md` Q-LVS-36 amendment lines and `lvs-netlist-input` "Input limits" (item and scenario "Generate-loop iterations per read"). Nothing missing.
+- **Earlier rows.** R4-1 to R4-5, R6-1 to R6-10 (with the R6-10 to R6-26 block), R6-28 and R8-1 to R8-12 each carry an approved `Status:` and a `- Resolution:` line. R4-6 (behaviours no Q-row covers, round 4) had only "implemented ... no decision needed unless the user objects": it now carries `Status: approved 2026-12-02` under the standing rule (as implemented). R4-7, R4-8 and R6-27 are fix records (golden input bug, review fixes, integration items), not decisions; their `Status:`/`Resolution:` lines stand.
+- **R8-3 (A)**: implemented with `netgen-compat` ON for a series-chain partner (Resolution line of the row above). Capture P8-4 authored as NG-PROP-19 to -23 (`lvs_cases.py` `r9_cases()`, provenance `hefesto`), captured by `golden-capture.yml` run 46933453545 (mode capture) and verified by run 46935431578 (mode verify, with NG-HIER-08). `lvs-property-matching` "Series/parallel network reconciliation" states the captured shapes, with the scenario "Parallel pair against a series chain per mode"; `lvs-reports` scenario "Multiplier of a series merge" now gives each mode.
+
+### Round 9 captures (P8-4)
+
+| Case | Captured (netgen 1.5.327) | Hefesto ON | Row |
+|---|---|---|---|
+| NG-PROP-19 | chain 1k + 1k against the pair 3k ∥ 6k: ` value circuit1: 2000   circuit2: 9000   (delta=127%, cutoff=1%)` | same | R8-3 |
+| NG-PROP-20 | the pair in circuit 1: `circuit1: 9000   circuit2: 2000` | same | R8-3 |
+| NG-PROP-21 | NG-HIER-08 flat: `circuit1: 2000   circuit2: 4000` | same | R8-3 |
+| NG-PROP-22 | NG-PROP-21 with the pair first: `circuit1: 2000   circuit2: 4000` | same | R8-3 |
+| NG-PROP-23 | chains 1k + 1k and 1k + 3k: `circuit1: 2000   circuit2: 4000` | same | R8-3 |
+
+### Rows of round 9
+
+Each follows the standing rule for behaviour no Q-row covers (`netgen-compat` ON copies a capture where one exists, OFF does the intended thing). Raised as proposals by the CORE, LVSCMD, SCHEMLVS and SHELL workstreams; recorded by the round-9 INTEGRATION step (branch `m9-round9-lvs`) and approved 2026-12-02 with the recommended option under the user's standing rule of 2026-12-02 (follow the recommendation). The row IDs carry their workstream and do not collide, so none was renumbered.
+
+#### R9-CORE-1: a record with `M` > 1 summed against a series chain
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Was: proposed (CORE, M9 round 9; implemented).
+- Resolution: (A), as implemented: with `netgen-compat` ON every record counts `M` x `S` times in series in the sum against a series chain, whatever the origin of `M`; OFF unchanged. Capture P9-1 (`R1 a b 1k M=2` against the chain 1k + 1k, `-json`) goes into the next capture batch; if it disagrees the row is reopened.
+- Question: R8-3 (A) sums every record of a network whose partner is a series chain. NG-HIER-08 shows netgen summing to 4000 after Hefesto's reconciliation merged two of the three records in parallel into one record with `M` = 2, so that record must count twice. No capture shows a record whose `M` was read from the netlist (`R1 a b 1k M=2`) summed against a chain.
+- Options: (A) with `netgen-compat` ON every record counts `M` x `S` times in series in the sum, whatever the origin of `M` (`R1 a b 1k M=2` against 1k + 1k compares as 2000 and matches); OFF unchanged (the electrical value: 1k ∥ 1k = 500 against 2000, an `M` error); (B) only an `M` made by a merge counts in the sum (needs a merge-origin flag on records); (C) capture P9-1 (`R1 a b 1k M=2` against the chain 1k + 1k, `-json`) first, then ON copies it.
+- Recommendation: (A) now, with (C)'s capture added to the next capture batch. Spec: `lvs-property-matching` "Series/parallel network reconciliation" (sentence "In that sum a record with a multiplier ..."), `lvs-reports` scenario "Multiplier of a series merge". Test: "The merged multiplier of a series chain counts the chain once with netgen-compat ON" (`tests/unit/lvs/hier/round8_test.cpp`; its second check expected an `M` error before R8-3 was implemented).
+
+#### R9-CMD-1: the `hefesto-cli --netgen` console banner
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Was: proposed (LVSCMD, M9 round 9; implemented).
+- Resolution: (A): with `netgen-compat` ON the console prints netgen's `Netgen 1.5.327 compiled on <date>` and the two `Warning: netgen command '<c>' use fully-qualified name '::netgen::<c>'` lines (`format`, `global`); OFF one line `Hefesto <version> LVS console (netgen 1.5.327 commands)`.
+- Options: (A) per mode as above; (B) netgen's banner in both modes. Spec: `lvs-command` "netgen command namespace". Tests: `tests/unit/lvs/cmd/console_test.cpp` (banner ON, banner OFF), ctests `hefesto-cli: --netgen console with netgen-compat ON|OFF`.
+
+#### R9-CMD-2: the `-noflatten` announcement
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Was: proposed (LVSCMD, M9 round 9; implemented).
+- Resolution: (A): ON prints `Will not flatten these subcells: <entries>` while the options are processed (NG-HIER-10, -11, -12, NG-PIN-07, -10); OFF prints nothing (the spec names no message).
+- Options: (A) per mode; (B) print it in both modes. Spec: `lvs-command` (console routing paragraph). Tests: "The log's open and close texts with netgen-compat ON|OFF" in `tests/unit/lvs/cmd/probe_test.cpp` (they check the announcement) and the NG replay.
+
+#### R9-CMD-3: undefined-cell warnings on the console
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Was: proposed (LVSCMD, M9 round 9; implemented).
+- Resolution: (A): `LVS-READ-016` (`Call to undefined subcircuit <c>`, `Creating placeholder cell definition.`) prints on stdout with `netgen-compat` ON as netgen does, and on stderr as a warning with it OFF.
+- Options: (A) per mode; (B) stdout in both modes. Test: "Undefined-cell warnings go to stdout only with netgen-compat ON" (`tests/unit/lvs/cmd/console_test.cpp`).
+
+#### R9-CMD-4: log open and close texts
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Was: proposed (LVSCMD, M9 round 9; implemented).
+- Resolution: (A): ON prints `Logging to file "<log>" enabled` plus an empty line after `Comparison output logged to file <log>`, and `Logging to file "<log>" disabled` before `LVS Done.`; OFF prints neither.
+- Options: (A) per mode; (B) both modes. Tests: "The log's open and close texts with netgen-compat ON" and "... OFF" (`tests/unit/lvs/cmd/probe_test.cpp`).
+
+#### R9-CMD-5: probe hierarchy levels (crafted-input limit, standing rule)
+- Status: approved 2026-12-02 under the standing rule of 2026-11-25 (both modes, the recommended value).
+- Resolution: `lvs probe` peels at most 512 hierarchy levels of one probed name (`lvs::kMaxProbeLevels`), in both modes; past it the rest of the name is looked up as a plain name only, so the probe normally fails with LVS-CMD-011 `no layout counterpart` (no separate message). Failed lookups are remembered per probe, so a name whose instances match several calls and sections resolves in polynomial time (M9 R9 fix pass; test "A failing probe through branching prefix sections stays fast"). Test: "A probed name deeper than the level limit is not resolved" (`tests/unit/lvs/cmd/probe_test.cpp`).
+
+#### R9-SCHEM-1: defaults of `schematic lvs`
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Was: proposed (SCHEMLVS, M9 round 9; implemented).
+- Resolution: (a): the layout cell is the schematic file name without `.sch`; the setup is the active schematic PDK's netgen setup file when `lvs::resolve_setup` finds one, else `lvs`'s own default. Same in both modes (`schematic lvs` passes `netgen-compat` through to `lvs`).
+- Options: (a) as above; (b) the editor's current edit cell; (c) always require `-layout` and a setup. Spec: `schematic-simulation-integration` "Schematic-driven LVS command". Test: `tests/unit/schem/lvs/schematic_lvs_test.cpp`.
+
+#### R9-SCHEM-2: `schematic lvs` on a document with unsaved changes
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Was: proposed (SCHEMLVS, M9 round 9; implemented).
+- Resolution: (a): refused with `SCHEM-CMD-004` (unsaved or never saved); both modes.
+- Options: (a) refuse; (b) save automatically and run; (c) compare the file on disk with a warning. Test: `tests/unit/schem/lvs/schematic_lvs_test.cpp` (unsaved case).
+
+#### R9-SCHEM-3: SCHEM-LVS-01 console outputs
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Was: proposed (SCHEMLVS, M9 round 9).
+- Resolution: (a): `stdout.txt` and `stderr.txt` of SCHEM-LVS-01 hold the consoles of Magic, xschem and netgen (banners, extraction and netgen texts), which `hefesto-cli` does not print; they are an approved deviation, and the case compares `inv_1.spice`, `layout.spice`, `lvs.out` and the exit status. `lvs.out` stays deferred (the top pair's final "Subcircuit pins" order, LVS engine). Implemented by INTEGRATION in `tools/golden/authoring/schem_cases.py` and `tests/golden/deviations.toml`.
+- Options: (a) approved deviation for the two console outputs; (b) re-author the case so the capture keeps only the files; (c) keep them deferred.
+
+#### R9-SCHEM-4: `schematic lvs -toschematic` for an object in another file
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Was: proposed (SCHEMLVS, M9 round 9; implemented).
+- Resolution: (a): the core command selects only in the active document and returns the file and object; the desktop opens or descends to the file. Both modes.
+- Options: (a) as above; (b) open the file as a new document from the core command. Spec: `schematic-simulation-integration` "Schematic to layout cross-probing".
+
+#### R9-SHELL-1: the LVS result browser is a floating card
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Was: proposed (SHELL, M9 round 9; implemented).
+- Resolution: keep the card floating over the canvas, top right (under the DRC stepper), rather than a docked panel like the DRC browser, so the canvas stays visible while probing. The LVS-Browser board shows it; the board's design sign-off stays with the user personally.
+- Question: where does the desktop show the LVS result browser?
+- Options: (A) a card floating over the canvas, top right; (B) a docked side panel like the DRC browser; (C) a separate window.
+- Recommendation: (A), the canvas stays visible while rows are probed and no dock layout changes. Test: `tests/unit/shell/lvs_browser_test.cpp`.
+
+#### R9-SHELL-2: tiles highlighted per probe
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation; a UI bound, not a crafted-input limit). Was: proposed (SHELL, M9 round 9; implemented).
+- Resolution: one probe highlights at most 65536 tiles (`kMaxProbeAreas`) and the status says `first 65536` beyond that.
+- Question: how many tiles may one probe highlight?
+- Options: (A) at most 65536, with `first 65536` in the status; (B) no bound; (C) a lower bound (4096).
+- Recommendation: (A), a net of a large layout stays drawable and the user is told the highlight is partial. Test: `tests/unit/shell/lvs_probe_test.cpp`.
+
+#### R9-SHELL-3: a probe place in a subcell pair while another root is shown
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Was: proposed (SHELL, M9 round 9; implemented).
+- Resolution: keep for now: such a place is not drawn and the status reads `not in the shown layout`; highlighting every placement of the subcell is a later follow-up.
+- Question: what does the desktop draw for a probe place that starts in another cell than the shown root?
+- Options: (A) nothing, the status reads `not in the shown layout`; (B) every placement of that cell under the shown root; (C) switch the window to that cell.
+- Recommendation: (A) for this round; (B) is a later follow-up.
+- Amended (M9 R9 fix pass, same option): a top-pair place starts at the run's top layout cell (`ProbeResult::layout_top`), so it is withheld the same way when another root is shown; before, it was mapped onto whatever cell was shown. Test: "A top-pair place is drawn only on the run's top cell" (`tests/unit/shell/lvs_probe_test.cpp`).
+
+#### R9-CORE-2: R8-13 for a cell whose only instances are subcircuit calls
+- Status: approved 2026-12-03 (user's standing rule of 2026-12-02: follow the recommendation). Was: proposed (M9 round 9 fix pass; implemented as recommended).
+- Resolution: (A); reopen if the next capture batch shows a cell whose only instances are subcircuit calls doubling its pins.
+- Question: R8-13 (A) lists each unpaired circuit-2 pin twice with `netgen-compat` ON when both cells hold no device. Does a cell whose only instances are unflattened subcircuit calls count as holding no device? No capture shows this shape.
+- Options: (A) no: the rule applies to cells that hold no instance at all (device or subcircuit call), as netgen's own instance counts include subcircuit calls; such a cell lists its pins once in both modes; (B) yes: count only device instances, so such a cell's pins are doubled with ON; (C) capture first (two cells, one holding only a call of an empty subcircuit, matched by name without a partition), then ON copies it.
+- Recommendation: (A), the code as landed (`lvs/hier/pins.cpp` `bare()`: `instances.empty()`), with (C)'s capture in the next capture batch; reopen if it disagrees. Spec: `lvs-hierarchy` "Pin matching" ("holds no instance"). Test: "R9-CORE-2: a cell whose only instance is a subcircuit call lists its unpaired pins once in both modes" (`tests/unit/lvs/hier/round8_test.cpp`).
+
+### Findings for other workstreams (no decision needed)
+- `lvs -layout <cell> <file>.sch` in a Magic-mode session (`hefesto-cli --magic`) netlists the schematic with an empty symbol search path unless the session first runs `schematic pdk <variant>`: every PDK symbol is then missing and the schematic side is an empty cell (`Circuit beta_inv contains 0 device instances`, `Top level cell failed pin matching`), with no warning about the missing symbols. The Beta steps run `schematic pdk <variant>` first. Open item for LVSCMD/SCHEM (`lvs/cmd/sources.cpp`, the schematic search path of a layout session).
+- NG-RED-04 and NG-RED-07 (R6-5 ON) still differ: netgen combines the four records of the 2x2 network by the par rule (285.714) where Hefesto's reconciliation first merges the equal series branch (800). Counting `S` as parallel repeats in the par fold fixes NG-RED-07 but breaks NG-REP-06 and -08 (a series pair against one resistor, where netgen sums), so the cause is in the reconciliation order, not the fold; left deferred (capture of NG-RED-04 with tolerance 100 % still proposed).
+
+### Still with the user personally (never marked approved here)
+The clean-room roster attestation (`docs/contributing/cleanroom.md` "LVS roster"); the outside reviewer of the `hefesto-licensing` mapping table; the Desktop Beta sign-off (task 20.5); the `UndoLog::changes_cell_since` addition; the design-board sign-off of the LVS-Browser board.
