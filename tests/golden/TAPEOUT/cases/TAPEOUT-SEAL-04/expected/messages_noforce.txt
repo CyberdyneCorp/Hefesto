@@ -1,0 +1,3 @@
+ERROR: advSeal_6um_gen.gds already exists at target!  Use -force to overwrite.
+ERROR: advSeal_6um_gen.mag already exists at target!  Use -force to overwrite.
+ERROR: seal_ring_corner_abstract.mag already exists at target!  Use -force to overwrite.

@@ -1,0 +1,47 @@
+magic
+tech ihp-sg13g2
+timestamp 1796226589
+<< pwell >>
+rect -13 -13 25013 363
+<< sealcont >>
+rect 0 130 25000 146
+<< psubdiff >>
+rect 0 146 25000 350
+rect 0 0 25000 130
+<< metal1 >>
+rect 0 149 25000 350
+rect 0 0 25000 130
+<< sealvia1 >>
+rect 0 130 25000 149
+<< metal2 >>
+rect 0 149 25000 350
+rect 0 0 25000 130
+<< sealvia2 >>
+rect 0 130 25000 149
+<< metal3 >>
+rect 0 149 25000 350
+rect 0 0 25000 130
+<< sealvia3 >>
+rect 0 130 25000 149
+<< metal4 >>
+rect 0 149 25000 350
+rect 0 0 25000 130
+<< sealvia4 >>
+rect 0 130 25000 149
+<< metal5 >>
+rect 0 172 25000 350
+rect 0 0 25000 130
+<< sealvia5 >>
+rect 0 130 25000 172
+<< metal6 >>
+rect 0 220 25000 350
+rect 0 0 25000 130
+<< sealvia6 >>
+rect 0 130 25000 220
+<< metal7 >>
+rect 0 0 25000 350
+<< seal >>
+rect 0 -720 25000 -300
+<< properties >>
+string FIXED_BBOX 0 -720 25000 350
+<< end >>
