@@ -72,6 +72,8 @@
 #include "hefesto/shell/pcell_dialog_model.hpp"
 #include "hefesto/shell/script_consent_model.hpp"
 #include "pcell_dialog.hpp"
+#include "plot_export_dialog.hpp"
+#include "maze_helper_panel.hpp"
 #include "console_panel.hpp"
 #include "hefesto/shell/console_session.hpp"
 #include "hefesto/shell/mask_job_host.hpp"
@@ -608,6 +610,18 @@ class MainWindow {
   bool reveal_diagnostics_ = false;  // an error outside the command bar: open the Diagnostics tab
   const tech::Technology* styled_tech_ = nullptr;  // technology whose display styles are loaded
   bool dirty_ = true;
+
+  // M10 plot/route (openspec/changes/m10-plot-route tasks 13.2, 13.3, SHELL):
+  // File > Export Image… (plot_export_window.cpp) and Options > Maze Router
+  // (maze_helper_window.cpp); built in build_m4, synced in refresh_m4.
+  void build_m10_plot_route();
+  void refresh_m10_plot_route();
+  void teardown_m10_plot_route();
+  /// The M10 menu items; true when `item` was one (and was handled).
+  bool choose_m10_plot_route_item(const MenuBarItem& item);
+  void set_maze_router_option(bool open);
+  std::unique_ptr<PlotExportDialog> plot_export_;
+  std::unique_ptr<MazeHelperPanel> maze_helper_;
 };
 
 }  // namespace hefesto::shell

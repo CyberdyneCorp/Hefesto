@@ -519,9 +519,19 @@ Magic reference: `RTimothyEdwards/magic` @ `fc5daa9e`.
 - Evidence: database/DBlabel.c:1352-1493 (`DBFontLabelSetBBox`), graphics/grTCairo3.c:514-580; src/core/src/display/font.cpp `font_label_polygons`
 - Options: (a) anchor the text on the lower-left corner of its unrotated text box and turn it about the centre of the label rectangle (the glyphs' pivot) by `rotate(-r cx cy)`; for [90, 270) append `translate(x0 + x1, y0 + y1) scale(-1)` (the 180-degree turn about the text box's centre, integers only); put the font name first in `font-family` only when it is a plain identifier (a letter, then letters, digits, `_`, `-`), else the generic list alone; both modes | (b) compute the rotated baseline start with `sin`/`cos` and write a single `rotate` about it (platform maths in the file) | (c) quote any font name as a CSS string
 - Recommendation: (a). Every number in the file stays an integer computed without `sin`/`cos`, so the bytes are the same on the three platforms, and the text covers the place its glyphs cover; a name that is not a plain identifier cannot break the attribute or the family list.
+- Resolution: approved 2026-12-01 as recommended, as implemented: (a). Every number in the file stays an integer computed without `sin`/`cos`, so the bytes are the same on the three platforms, and the text covers the place its glyphs cover; a name that is not a plain identifier cannot break the attribute or the family list.
+
+
+### Q-MISC-136: Height of a `plot pnm` image of an expanded sky130A block
+- Kind: compat (geometry difference)
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation; raised by the M10 round 4 review fix pass). Not yet implemented: the cause is open (PNM owner, next round).
+- Magic behavior: `plot pnm block.pnm 4000` over the expanded sky130A plot-bench block writes a 4000 x 796 image (9,552,016 bytes) where Hefesto writes 4000 x 772 (9,264,016 bytes). The width agrees, so the difference is in the height Magic derives from `pnmBBOX`'s bounding box (`im_y = bb_ysize / scale`) or in the rows it writes: Magic's box is about 3 % taller, which also makes the plot-bench `pnm` comparison plot fewer rows in Hefesto.
+- Evidence: plot/plotPNM.c:300-350 (pnmBBOX), plot/plotPNM.c:640-745 (PlotPNM); Performance run 46882904230 (plot-bench `pnm` outputs); openspec/changes/m10-plot-route/tasks.md 14.1
+- Options: (a) magic-compat ON: the bounding box and rows are Magic's, found with a golden case on a small layout that isolates the difference and then copied; OFF: the same, unless the cause is a Magic defect, which then gets its own row | (b) keep Hefesto's height in both modes as a documented deviation
+- Recommendation: (a). A plot of the same area should have Magic's size; the bench comparison is only fair at the same size.
+- Resolution: approved 2026-12-02 as recommended: (a). Open item for the PNM owner: author a MISC-PLOT case that isolates the difference (no case reproduces it yet, so no capture was dispatched in round 4), dispatch golden-capture, implement for magic-compat ON, then re-run plot-bench.
 
 ## view-3d
-- Resolution: approved 2026-12-01 as recommended, as implemented: (a). Every number in the file stays an integer computed without `sin`/`cos`, so the bytes are the same on the three platforms, and the text covers the place its glyphs cover; a name that is not a plain identifier cannot break the attribute or the family list.
 
 
 ### Q-MISC-70: 3D view clips subcell tiles in the wrong coordinate system
