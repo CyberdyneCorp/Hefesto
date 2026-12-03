@@ -44,6 +44,9 @@
 #   plot/ route/  SCAFFOLD (M10 plot/route shared tests); each subdirectory
 #            is owned by its workstream (openspec/changes/m10-plot-route
 #            design.md D3)                  (always)
+#   tapeout/ SCAFFOLD (M13 shared tests of the four tapeout changes); each
+#            change owns its subdirectory (openspec/changes/m13-tapeout-signoff
+#            design.md D3)                  (always)
 #   render/  VIEWER                        (desktop builds, if present)
 #   shell/   SHELL                          (desktop builds, if present)
 #   common/  INTEGRATION: header-only helpers shared by the area tests
@@ -104,13 +107,9 @@ endfunction()
 
 foreach(_area IN ITEMS tech db cell display view pdk app undo select connect ui wiring drc hints
                       script pcell tools gui mask gds cif lef def oasis extflat extract schem view3d
-                      netlist extresist antenna lvs sim plot route)
+                      netlist extresist antenna lvs sim plot route tapeout)
   add_subdirectory(${_area})
 endforeach()
-
-# M13 tapeout area: tapeout/sealring (openspec/changes/m13-tapeout-sealring
-# design.md D3; owner SCAFFOLD of that change).
-add_subdirectory(tapeout/sealring)
 
 if(TARGET hefesto-cli)
   add_subdirectory(cli)

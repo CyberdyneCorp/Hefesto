@@ -1,0 +1,108 @@
+{
+  "schema": 1,
+  "id": "TAPEOUT-SIGNOFF-08",
+  "capability": "tapeout-signoff-checklist",
+  "requirements": [
+    "Pin and power-pin checks",
+    "Results from other capabilities"
+  ],
+  "title": "Pin and power-pin checks against a TT template",
+  "pdk": {
+    "family": "sky130",
+    "variant": "sky130A",
+    "version": "5740c4a81c42f9fe4af5ef2ee258a99151053d28"
+  },
+  "inputs": {
+    "input/template.def": {
+      "sha256": "9fe791a6d82e8352ef04ef2936528bb809ce81e31c1429526cb28e5044a6807f",
+      "size": 819
+    },
+    "input/tt_um_pins.gds": {
+      "sha256": "29f1c159d47c46a728f3d6e6f204ba65f095b338f95dae619deee2cdd334c8bb",
+      "size": 2048
+    },
+    "input/tt_um_pins.lef": {
+      "sha256": "80c66f85b480920d40079046b7bea22a01b3edc6273b6f281062db5097631257",
+      "size": 821
+    },
+    "input/tt_um_pins.v": {
+      "sha256": "fc804cc795b9bed81ad4af2c2be0561902854f142974dce8b4db87d6e53d1653",
+      "size": 263
+    }
+  },
+  "runs": [
+    {
+      "name": "tt",
+      "input": "input/tt_um_pins.gds",
+      "profile": "tinytapeout-sky130A",
+      "command": [
+        "signoff",
+        "run",
+        "-profile",
+        "tinytapeout-sky130A",
+        "-out",
+        "{work}/out/tt",
+        "-lef",
+        "{input}/tt_um_pins.lef",
+        "-verilog",
+        "{input}/tt_um_pins.v",
+        "{input}/tt_um_pins.gds"
+      ],
+      "cli": null,
+      "settings": {
+        "signoff.klayout_path": ""
+      },
+      "profile_overrides": {
+        "pin_template": "input/template.def"
+      }
+    }
+  ],
+  "reference": [
+    {
+      "name": "tt-pin_check",
+      "kind": "python",
+      "repo": "tt_support_tools",
+      "module": "precheck/pin_check.py",
+      "function": "pin_check",
+      "args": [
+        "{input}/tt_um_pins.gds",
+        "{input}/tt_um_pins.lef",
+        "{input}/template.def",
+        "tt_um_pins",
+        false,
+        "sky130A"
+      ],
+      "cwd": "precheck",
+      "env": {
+        "PDK": "sky130A",
+        "PDK_ROOT": "{pdk_root}"
+      },
+      "patch": {
+        "REPORTS_PATH": "{out}"
+      },
+      "keep": []
+    },
+    {
+      "name": "tt-power_pin_check",
+      "kind": "python",
+      "repo": "tt_support_tools",
+      "module": "precheck/precheck.py",
+      "function": "power_pin_check",
+      "args": [
+        "{input}/tt_um_pins.v",
+        "{input}/tt_um_pins.lef",
+        false
+      ],
+      "cwd": "precheck",
+      "env": {
+        "PDK": "sky130A",
+        "PDK_ROOT": "{pdk_root}"
+      },
+      "patch": {
+        "REPORTS_PATH": "{out}"
+      },
+      "keep": []
+    }
+  ],
+  "oracle": "oracle.json"
+}

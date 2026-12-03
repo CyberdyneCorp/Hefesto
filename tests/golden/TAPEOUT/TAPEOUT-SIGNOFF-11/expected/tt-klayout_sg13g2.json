@@ -1,0 +1,16 @@
+{
+  "exception_type": "PrecheckFailure",
+  "kept": [
+    "ihp_m2b.sg13g2_drc.lyrdb.json",
+    "ihp_m2b.sg13g2_drc.lyrdb"
+  ],
+  "kind": "python",
+  "log": [
+    "INFO Running klayout sg13g2 on {input}/ihp_m2b.gds"
+  ],
+  "message": "Klayout sg13g2 failed with 2 DRC violations",
+  "name": "tt-klayout_sg13g2",
+  "stderr": "",
+  "stdout": "",
+  "verdict": "fail"
+}

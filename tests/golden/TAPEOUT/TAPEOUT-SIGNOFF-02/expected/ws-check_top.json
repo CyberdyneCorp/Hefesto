@@ -1,0 +1,10 @@
+{
+  "exit_code": 1,
+  "kept": [],
+  "kind": "python-script",
+  "log": [],
+  "name": "ws-check_top",
+  "stderr": "",
+  "stdout": "[Error] Top-level cell name 'counter' does not match expected name 'tt_um_alice_counter'!\n",
+  "verdict": "fail"
+}

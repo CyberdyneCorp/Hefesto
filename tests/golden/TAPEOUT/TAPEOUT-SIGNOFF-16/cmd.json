@@ -1,0 +1,77 @@
+{
+  "schema": 1,
+  "id": "TAPEOUT-SIGNOFF-16",
+  "capability": "tapeout-signoff-checklist",
+  "requirements": [
+    "Sign-off reports",
+    "Checklist model",
+    "Run folders and report details",
+    "Sign-off command and headless mode"
+  ],
+  "title": "Headless run reports and exit codes",
+  "pdk": {
+    "family": "sky130",
+    "variant": "sky130A",
+    "version": "5740c4a81c42f9fe4af5ef2ee258a99151053d28"
+  },
+  "inputs": {
+    "input/headless_top.gds": {
+      "sha256": "a1ef7c054504fb3098984478740d7a11a40e2ce7395bd688df361e8b7403d209",
+      "size": 2048
+    }
+  },
+  "runs": [
+    {
+      "name": "headless",
+      "input": "input/headless_top.gds",
+      "profile": "generic-sky130",
+      "command": [
+        "signoff",
+        "run",
+        "-profile",
+        "generic-sky130",
+        "-out",
+        "{work}/out/headless",
+        "{input}/headless_top.gds"
+      ],
+      "cli": [
+        "--signoff",
+        "{input}/headless_top.gds",
+        "--profile",
+        "generic-sky130",
+        "--out",
+        "{work}/out/headless"
+      ],
+      "settings": {
+        "signoff.klayout_path": ""
+      }
+    },
+    {
+      "name": "bad-profile",
+      "input": "input/headless_top.gds",
+      "profile": "no-such-profile",
+      "command": [
+        "signoff",
+        "run",
+        "-profile",
+        "no-such-profile",
+        "-out",
+        "{work}/out/bad-profile",
+        "{input}/headless_top.gds"
+      ],
+      "cli": [
+        "--signoff",
+        "{input}/headless_top.gds",
+        "--profile",
+        "no-such-profile",
+        "--out",
+        "{work}/out/bad-profile"
+      ],
+      "settings": {
+        "signoff.klayout_path": ""
+      }
+    }
+  ],
+  "reference": [],
+  "oracle": "oracle.json"
+}

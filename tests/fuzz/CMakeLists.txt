@@ -67,6 +67,18 @@ set(HEFESTO_FUZZ_TARGETS
   fuzz_lvs_verilog      # LVS structural Verilog, .sim and legacy .ext netlists (lvs-netlist-input; m9 tasks.md 6.3)
 )
 
+# M13 sign-off checklist (tapeout-signoff-checklist; m13-tapeout-signoff
+# design.md D13): each target joins the list once its source exists, so
+# MODEL (fuzz_signoff_profile), REPORT (fuzz_signoff_results) and STRUCT
+# (fuzz_signoff_gds_scan, fuzz_signoff_oasis_scan) add a source and its
+# corpus/<target>/ without editing this file.
+foreach(_signoff_fuzz IN ITEMS fuzz_signoff_profile fuzz_signoff_results fuzz_signoff_gds_scan
+                               fuzz_signoff_oasis_scan)
+  if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${_signoff_fuzz}.cpp")
+    list(APPEND HEFESTO_FUZZ_TARGETS ${_signoff_fuzz})
+  endif()
+endforeach()
+
 if(HEFESTO_BUILD_FUZZ)
   include(CheckCXXSourceCompiles)
   set(CMAKE_REQUIRED_FLAGS "-fsanitize=fuzzer")

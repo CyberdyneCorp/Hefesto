@@ -1,0 +1,7 @@
+* TAPEOUT-SIGNOFF-14 layout netlist: net mid merged into Y
+.subckt buf A Y VPWR VGND
+XM1 Y A VGND VGND sky130_fd_pr__nfet_01v8 w=0.42 l=0.15
+XM2 Y A VPWR VPWR sky130_fd_pr__pfet_01v8_hvt w=0.84 l=0.15
+XM3 Y Y VGND VGND sky130_fd_pr__nfet_01v8 w=0.42 l=0.15
+XM4 Y Y VPWR VPWR sky130_fd_pr__pfet_01v8_hvt w=0.84 l=0.15
+.ends

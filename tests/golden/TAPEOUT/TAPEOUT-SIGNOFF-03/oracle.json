@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "id": "TAPEOUT-SIGNOFF-03",
+  "runs": [
+    {
+      "name": "illegal",
+      "items": [
+        {
+          "id": "cell-names",
+          "result": "fail",
+          "messages": [
+            "Cell name a#b contains invalid character '#'",
+            "Cell name top/inv contains invalid character '/'"
+          ],
+          "offenders": [
+            {
+              "name": "a#b"
+            },
+            {
+              "name": "top/inv"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "duplicate",
+      "items": [
+        {
+          "id": "cell-names",
+          "result": "fail",
+          "messages": [
+            "dup"
+          ],
+          "offenders": [
+            {
+              "name": "dup"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

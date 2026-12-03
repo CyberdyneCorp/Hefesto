@@ -423,3 +423,25 @@ TEST_CASE("catch into a variable that cannot be set does not use the freed resul
   CHECK(p.value("catch {error boom} v o; dict get $o -code") == "1");
   CHECK(p.value("expr {1+1}") == "2");
 }
+
+TEST_CASE("incr of a missing variable by a non-integer frees its new zero", SANDBOXED "[regression]") {
+  // Regression (fuzz_lvs_setup, CI run 47038001238): TclPtrIncrObjVarIdx
+  // leaked the 0 it starts a missing variable from when the increment was
+  // not an integer (third_party/patches/tcl/0002-incrobjvar-free-new-zero-
+  // on-error.patch). LeakSanitizer reports 48 bytes when the patch is missing.
+  SandboxedProject p;
+  const std::string message = "expected integer but got \"notanint\"";
+  for (const char* script : {"incr nosuchvar notanint",                         // incr command
+                             "proc p {i} {incr v $i}; p notanint",              // compiled, local
+                             "proc q {i} {incr a(x) $i}; q notanint",           // compiled, element
+                             "set inc notanint; incr nosucharray(x) $inc"}) {  // global element
+    CAPTURE(script);
+    const auto result = p.run(script);
+    REQUIRE_FALSE(result.ok());
+    CHECK(error_text(result) == message);
+  }
+  CHECK(p.value("info exists nosuchvar") == "0");
+  // An existing variable keeps its value; a valid increment still creates one.
+  CHECK(p.value("set n 5; catch {incr n notanint}; set n") == "5");
+  CHECK(p.value("incr fresh 2") == "2");
+}

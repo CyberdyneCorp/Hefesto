@@ -1,0 +1,127 @@
+{
+  "schema": 1,
+  "id": "TAPEOUT-SIGNOFF-10",
+  "capability": "tapeout-signoff-checklist",
+  "requirements": [
+    "Magic DRC sign-off run",
+    "Position on KLayout DRC decks"
+  ],
+  "title": "Magic DRC non-gating on wafer.space",
+  "pdk": {
+    "family": "gf180mcu",
+    "variant": "gf180mcuD",
+    "version": "5740c4a81c42f9fe4af5ef2ee258a99151053d28"
+  },
+  "inputs": {
+    "input/ws_magic_errors.gds": {
+      "sha256": "472d28a2c1293c6acf6ba368a47b6d5fc4311d0f8ae6dd9d84abdcfb20195b5d",
+      "size": 2048
+    }
+  },
+  "runs": [
+    {
+      "name": "ws",
+      "input": "input/ws_magic_errors.gds",
+      "profile": "waferspace-gf180mcu",
+      "command": [
+        "signoff",
+        "run",
+        "-profile",
+        "waferspace-gf180mcu",
+        "-out",
+        "{work}/out/ws",
+        "{input}/ws_magic_errors.gds"
+      ],
+      "cli": [
+        "--signoff",
+        "{input}/ws_magic_errors.gds",
+        "--profile",
+        "waferspace-gf180mcu",
+        "--out",
+        "{work}/out/ws"
+      ],
+      "settings": {
+        "signoff.klayout_path": "klayout"
+      },
+      "profile_overrides": {
+        "slot": "0p5x0p5"
+      }
+    }
+  ],
+  "reference": [
+    {
+      "name": "tt-magic_drc-gf180mcuD",
+      "kind": "python",
+      "repo": "tt_support_tools",
+      "module": "precheck/precheck.py",
+      "function": "magic_drc",
+      "args": [
+        "{input}/ws_magic_errors.gds",
+        "ws_magic_errors"
+      ],
+      "cwd": "precheck",
+      "env": {
+        "PDK": "gf180mcuD",
+        "PDK_ROOT": "{pdk_root}"
+      },
+      "patch": {
+        "REPORTS_PATH": "{out}"
+      },
+      "keep": [
+        {
+          "from": "magic_drc.txt",
+          "to": "ws_magic_errors.magic_drc.txt",
+          "format": "text",
+          "raw": false
+        }
+      ]
+    },
+    {
+      "name": "tt-klayout_gf180mcuD_drc",
+      "kind": "python",
+      "repo": "tt_support_tools",
+      "module": "precheck/precheck.py",
+      "function": "klayout_gf180mcuD_drc",
+      "args": [
+        "{input}/ws_magic_errors.gds",
+        "ws_magic_errors"
+      ],
+      "cwd": "precheck",
+      "env": {
+        "PDK": "gf180mcuD",
+        "PDK_ROOT": "{pdk_root}"
+      },
+      "patch": {
+        "REPORTS_PATH": "{out}"
+      },
+      "keep": []
+    },
+    {
+      "name": "deck-gf180mcu-flat",
+      "kind": "deck",
+      "deck": "{pdk_root}/gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc",
+      "rd": {
+        "input": "{input}/ws_magic_errors.gds",
+        "report": "{out}/gf180mcu_drc.lyrdb",
+        "topcell": "ws_magic_errors",
+        "variant": "gf180mcuD",
+        "run_mode": "flat",
+        "threads": "1",
+        "decks": "all,-density,-antenna"
+      },
+      "env": {
+        "PDK_ROOT": "{pdk_root}",
+        "PDK": "gf180mcuD"
+      },
+      "keep": [
+        {
+          "from": "gf180mcu_drc.lyrdb",
+          "to": "ws_magic_errors.gf180mcu_drc.lyrdb",
+          "format": "lyrdb",
+          "raw": false
+        }
+      ]
+    }
+  ],
+  "oracle": "oracle.json"
+}

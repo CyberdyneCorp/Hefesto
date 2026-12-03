@@ -1,0 +1,11 @@
+{
+  "exception_type": "PrecheckFailure",
+  "kept": [],
+  "kind": "python",
+  "log": [],
+  "message": "Shapes outside project area",
+  "name": "tt-boundary_check-outside",
+  "stderr": "",
+  "stdout": "",
+  "verdict": "fail"
+}

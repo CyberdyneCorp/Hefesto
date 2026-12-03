@@ -1,0 +1,53 @@
+{
+  "schema": 1,
+  "id": "TAPEOUT-SIGNOFF-01",
+  "runs": [
+    {
+      "name": "two-tops",
+      "exit_code": 1,
+      "ready": false,
+      "items": [
+        {
+          "id": "top-cell",
+          "result": "fail",
+          "messages": [
+            "alpha",
+            "beta"
+          ],
+          "offenders": [
+            {
+              "name": "alpha"
+            },
+            {
+              "name": "beta"
+            }
+          ]
+        }
+      ],
+      "rest": {
+        "result": "not-run",
+        "messages": [
+          "not run: top-cell failed"
+        ]
+      }
+    },
+    {
+      "name": "no-top",
+      "exit_code": 1,
+      "ready": false,
+      "items": [
+        {
+          "id": "top-cell",
+          "result": "fail",
+          "offenders": []
+        }
+      ],
+      "rest": {
+        "result": "not-run",
+        "messages": [
+          "not run: top-cell failed"
+        ]
+      }
+    }
+  ]
+}

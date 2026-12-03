@@ -1,0 +1,15 @@
+{
+  "exception_type": "PrecheckFailure",
+  "kept": [
+    "vendor.tt_zero_area.lyrdb.json"
+  ],
+  "kind": "python",
+  "log": [
+    "INFO Running klayout zero_area on {input}/vendor.gds"
+  ],
+  "message": "Klayout zero_area failed",
+  "name": "tt-klayout_zero_area",
+  "stderr": "",
+  "stdout": "",
+  "verdict": "fail"
+}

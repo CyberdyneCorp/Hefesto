@@ -1,0 +1,81 @@
+{
+  "schema": 1,
+  "id": "TAPEOUT-SIGNOFF-18",
+  "capability": "tapeout-signoff-checklist",
+  "requirements": [
+    "Sign-off input identity and freshness",
+    "Checklist model"
+  ],
+  "title": "Staleness per item",
+  "pdk": {
+    "family": "sky130",
+    "variant": "sky130A",
+    "version": "5740c4a81c42f9fe4af5ef2ee258a99151053d28"
+  },
+  "inputs": {
+    "input/a/stale_top.gds": {
+      "sha256": "8a4183bb789282eaf79af2ab0ff937d62a4a5c067493d3e33e9ac02f8e285af6",
+      "size": 2048
+    },
+    "input/b/stale_top.gds": {
+      "sha256": "68ca972750da28146651e7fe798b2b48be5c4bdd0f5aa5f88c4d04a65dd0e827",
+      "size": 2048
+    },
+    "input/n1.spice": {
+      "sha256": "c9a6ea48fbf931642f625b85bbc0e060807e15121800d64f8a21b04ee7e19592",
+      "size": 331
+    },
+    "input/n2.spice": {
+      "sha256": "19fefa003623973f855af8e10e9c69af95d03eb7a628dfc82f3c860759150a01",
+      "size": 331
+    }
+  },
+  "runs": [
+    {
+      "name": "base",
+      "input": "input/a/stale_top.gds",
+      "profile": "generic-sky130",
+      "command": [
+        "signoff",
+        "run",
+        "-profile",
+        "generic-sky130",
+        "-out",
+        "{work}/out/base",
+        "-netlist",
+        "{input}/n1.spice",
+        "{input}/a/stale_top.gds"
+      ],
+      "cli": null,
+      "settings": {
+        "signoff.klayout_path": ""
+      },
+      "changes": [
+        {
+          "name": "input",
+          "replace": {
+            "input/a/stale_top.gds": "input/b/stale_top.gds"
+          }
+        },
+        {
+          "name": "netlist",
+          "replace": {
+            "input/n1.spice": "input/n2.spice"
+          }
+        },
+        {
+          "name": "waiver",
+          "command": [
+            "signoff",
+            "waive",
+            "lvs",
+            "-reason",
+            "reference netlist under review"
+          ]
+        }
+      ]
+    }
+  ],
+  "reference": [],
+  "oracle": "oracle.json"
+}

@@ -149,6 +149,17 @@ std::optional<fs::file_time_type> FileSystem::modified_time(const Path& /*path*/
   return std::nullopt;
 }
 
+diag::Outcome<bool> FileSystem::create_directory_new(const Path& directory) {
+  if (exists(directory)) {
+    return false;
+  }
+  auto made = create_directories(directory);
+  if (!made.ok()) {
+    return made.error();
+  }
+  return true;
+}
+
 diag::Outcome<std::string> LocalFileSystem::read_at_most(const Path& path, std::size_t max_bytes) {
   std::ifstream in;
   if (auto error = open_regular(path, in)) {
@@ -266,6 +277,21 @@ diag::Status LocalFileSystem::create_directories(const Path& directory) {
     return io_error(codes::kPlatformDirectory, "cannot create directory", directory, ec);
   }
   return Done{};
+}
+
+diag::Outcome<bool> LocalFileSystem::create_directory_new(const Path& directory) {
+  std::error_code ec;
+  if (directory.has_parent_path()) {
+    fs::create_directories(directory.parent_path(), ec);
+    if (ec) {
+      return io_error(codes::kPlatformDirectory, "cannot create directory", directory.parent_path(), ec);
+    }
+  }
+  const bool made = fs::create_directory(directory, ec);  // one mkdir: EEXIST answers false
+  if (ec) {
+    return io_error(codes::kPlatformDirectory, "cannot create directory", directory, ec);
+  }
+  return made;
 }
 
 diag::Status LocalFileSystem::rename(const Path& from, const Path& to) {

@@ -1,0 +1,13 @@
+{
+  "exception_type": "PrecheckFailure",
+  "kept": [],
+  "kind": "python",
+  "log": [
+    "INFO Running klayout gf180mcuD on {input}/ws_magic_errors.gds"
+  ],
+  "message": "Klayout gf180mcuD failed",
+  "name": "tt-klayout_gf180mcuD_drc",
+  "stderr": "",
+  "stdout": "",
+  "verdict": "fail"
+}

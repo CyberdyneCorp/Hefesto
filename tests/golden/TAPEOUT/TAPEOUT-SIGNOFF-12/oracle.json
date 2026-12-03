@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "id": "TAPEOUT-SIGNOFF-12",
+  "runs": [
+    {
+      "name": "sky130",
+      "items": [
+        {
+          "id": "antenna",
+          "result": "fail",
+          "severity": "blocking"
+        }
+      ]
+    },
+    {
+      "name": "gf180",
+      "items": [
+        {
+          "id": "antenna",
+          "result": "warning",
+          "severity": "warning"
+        },
+        {
+          "id": "klayout-antenna",
+          "result": "not-run"
+        }
+      ]
+    }
+  ]
+}

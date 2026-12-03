@@ -1,0 +1,10 @@
+{
+  "exit_code": 0,
+  "kept": [],
+  "kind": "python-script",
+  "log": [],
+  "name": "ws-check_size-0p5x0p5",
+  "stderr": "",
+  "stdout": "Layout size:\nlayout width:  1936.0\nlayout height: 2531.0\nExpected slot size:\nslot width:  1936.0\nslot height: 2531.0\nLayout dimension matches the selected slot size 0p5x0p5.\n",
+  "verdict": "pass"
+}

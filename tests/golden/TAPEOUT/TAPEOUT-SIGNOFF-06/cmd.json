@@ -1,0 +1,252 @@
+{
+  "schema": 1,
+  "id": "TAPEOUT-SIGNOFF-06",
+  "capability": "tapeout-signoff-checklist",
+  "requirements": [
+    "Boundary and size"
+  ],
+  "title": "wafer.space slot sizes",
+  "pdk": {
+    "family": "gf180mcu",
+    "variant": "gf180mcuD",
+    "version": "5740c4a81c42f9fe4af5ef2ee258a99151053d28"
+  },
+  "inputs": {
+    "input/ws_0p5x0p5.gds": {
+      "sha256": "b9253b7cf6ac91334b96f47b772e84db91724ccb67a150048ca210f88739f147",
+      "size": 2048
+    },
+    "input/ws_0p5x1.gds": {
+      "sha256": "6496a9ca37582bc411811f8170055d6bbb410aec28adf17766ce04890e144502",
+      "size": 2048
+    },
+    "input/ws_1x0p5.gds": {
+      "sha256": "8445e9b3ab3bdd27f7835ed26a12f80a1f8d4c1ebfd3d85fa943694304481ac0",
+      "size": 2048
+    },
+    "input/ws_1x1.gds": {
+      "sha256": "5415b83d8be2fe4443650158c23eebd5765e63446dbad7412193c5bb05600d93",
+      "size": 2048
+    }
+  },
+  "runs": [
+    {
+      "name": "1x1",
+      "input": "input/ws_1x1.gds",
+      "profile": "waferspace-gf180mcu",
+      "command": [
+        "signoff",
+        "run",
+        "-profile",
+        "waferspace-gf180mcu",
+        "-out",
+        "{work}/out/1x1",
+        "{input}/ws_1x1.gds"
+      ],
+      "cli": [
+        "--signoff",
+        "{input}/ws_1x1.gds",
+        "--profile",
+        "waferspace-gf180mcu",
+        "--out",
+        "{work}/out/1x1"
+      ],
+      "settings": {
+        "signoff.klayout_path": ""
+      },
+      "profile_overrides": {
+        "slot": "1x1"
+      }
+    },
+    {
+      "name": "0p5x1",
+      "input": "input/ws_0p5x1.gds",
+      "profile": "waferspace-gf180mcu",
+      "command": [
+        "signoff",
+        "run",
+        "-profile",
+        "waferspace-gf180mcu",
+        "-out",
+        "{work}/out/0p5x1",
+        "{input}/ws_0p5x1.gds"
+      ],
+      "cli": [
+        "--signoff",
+        "{input}/ws_0p5x1.gds",
+        "--profile",
+        "waferspace-gf180mcu",
+        "--out",
+        "{work}/out/0p5x1"
+      ],
+      "settings": {
+        "signoff.klayout_path": ""
+      },
+      "profile_overrides": {
+        "slot": "0p5x1"
+      }
+    },
+    {
+      "name": "1x0p5",
+      "input": "input/ws_1x0p5.gds",
+      "profile": "waferspace-gf180mcu",
+      "command": [
+        "signoff",
+        "run",
+        "-profile",
+        "waferspace-gf180mcu",
+        "-out",
+        "{work}/out/1x0p5",
+        "{input}/ws_1x0p5.gds"
+      ],
+      "cli": [
+        "--signoff",
+        "{input}/ws_1x0p5.gds",
+        "--profile",
+        "waferspace-gf180mcu",
+        "--out",
+        "{work}/out/1x0p5"
+      ],
+      "settings": {
+        "signoff.klayout_path": ""
+      },
+      "profile_overrides": {
+        "slot": "1x0p5"
+      }
+    },
+    {
+      "name": "0p5x0p5",
+      "input": "input/ws_0p5x0p5.gds",
+      "profile": "waferspace-gf180mcu",
+      "command": [
+        "signoff",
+        "run",
+        "-profile",
+        "waferspace-gf180mcu",
+        "-out",
+        "{work}/out/0p5x0p5",
+        "{input}/ws_0p5x0p5.gds"
+      ],
+      "cli": [
+        "--signoff",
+        "{input}/ws_0p5x0p5.gds",
+        "--profile",
+        "waferspace-gf180mcu",
+        "--out",
+        "{work}/out/0p5x0p5"
+      ],
+      "settings": {
+        "signoff.klayout_path": ""
+      },
+      "profile_overrides": {
+        "slot": "0p5x0p5"
+      }
+    },
+    {
+      "name": "1x1-as-0p5x1",
+      "input": "input/ws_1x1.gds",
+      "profile": "waferspace-gf180mcu",
+      "command": [
+        "signoff",
+        "run",
+        "-profile",
+        "waferspace-gf180mcu",
+        "-out",
+        "{work}/out/1x1-as-0p5x1",
+        "{input}/ws_1x1.gds"
+      ],
+      "cli": [
+        "--signoff",
+        "{input}/ws_1x1.gds",
+        "--profile",
+        "waferspace-gf180mcu",
+        "--out",
+        "{work}/out/1x1-as-0p5x1"
+      ],
+      "settings": {
+        "signoff.klayout_path": ""
+      },
+      "profile_overrides": {
+        "slot": "0p5x1"
+      }
+    }
+  ],
+  "reference": [
+    {
+      "name": "ws-check_size-1x1",
+      "kind": "python-script",
+      "repo": "gf180mcu_precheck",
+      "script": "scripts/klayout/check_size.py",
+      "argv": [
+        "{input}/ws_1x1.gds",
+        "--slot",
+        "1x1"
+      ],
+      "cwd": ".",
+      "env": {
+        "PDK_ROOT": "{pdk_root}"
+      }
+    },
+    {
+      "name": "ws-check_size-0p5x1",
+      "kind": "python-script",
+      "repo": "gf180mcu_precheck",
+      "script": "scripts/klayout/check_size.py",
+      "argv": [
+        "{input}/ws_0p5x1.gds",
+        "--slot",
+        "0p5x1"
+      ],
+      "cwd": ".",
+      "env": {
+        "PDK_ROOT": "{pdk_root}"
+      }
+    },
+    {
+      "name": "ws-check_size-1x0p5",
+      "kind": "python-script",
+      "repo": "gf180mcu_precheck",
+      "script": "scripts/klayout/check_size.py",
+      "argv": [
+        "{input}/ws_1x0p5.gds",
+        "--slot",
+        "1x0p5"
+      ],
+      "cwd": ".",
+      "env": {
+        "PDK_ROOT": "{pdk_root}"
+      }
+    },
+    {
+      "name": "ws-check_size-0p5x0p5",
+      "kind": "python-script",
+      "repo": "gf180mcu_precheck",
+      "script": "scripts/klayout/check_size.py",
+      "argv": [
+        "{input}/ws_0p5x0p5.gds",
+        "--slot",
+        "0p5x0p5"
+      ],
+      "cwd": ".",
+      "env": {
+        "PDK_ROOT": "{pdk_root}"
+      }
+    },
+    {
+      "name": "ws-check_size-1x1-as-0p5x1",
+      "kind": "python-script",
+      "repo": "gf180mcu_precheck",
+      "script": "scripts/klayout/check_size.py",
+      "argv": [
+        "{input}/ws_1x1.gds",
+        "--slot",
+        "0p5x1"
+      ],
+      "cwd": ".",
+      "env": {
+        "PDK_ROOT": "{pdk_root}"
+      }
+    }
+  ],
+  "oracle": "oracle.json"
+}

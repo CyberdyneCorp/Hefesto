@@ -1,0 +1,188 @@
+{
+  "schema": 1,
+  "id": "TAPEOUT-SIGNOFF-01",
+  "capability": "tapeout-signoff-checklist",
+  "requirements": [
+    "Top-cell rules",
+    "Default check order"
+  ],
+  "title": "Top-cell rules: two tops and no top",
+  "pdk": {
+    "family": "sky130",
+    "variant": "sky130A",
+    "version": "5740c4a81c42f9fe4af5ef2ee258a99151053d28"
+  },
+  "inputs": {
+    "input/no_top.gds": {
+      "sha256": "4368d638787110923bb00f1c5a20f39c5bb194e3ff3066cc60ccd463258e1882",
+      "size": 2048
+    },
+    "input/template.def": {
+      "sha256": "9fe791a6d82e8352ef04ef2936528bb809ce81e31c1429526cb28e5044a6807f",
+      "size": 819
+    },
+    "input/two_tops.gds": {
+      "sha256": "57b4a90c5a7d67f9c80d5f0a17a416ff21ec3b0d23927e108cbff6345ec15985",
+      "size": 2048
+    }
+  },
+  "runs": [
+    {
+      "name": "two-tops",
+      "input": "input/two_tops.gds",
+      "profile": "generic-sky130",
+      "command": [
+        "signoff",
+        "run",
+        "-profile",
+        "generic-sky130",
+        "-out",
+        "{work}/out/two-tops",
+        "{input}/two_tops.gds"
+      ],
+      "cli": [
+        "--signoff",
+        "{input}/two_tops.gds",
+        "--profile",
+        "generic-sky130",
+        "--out",
+        "{work}/out/two-tops"
+      ],
+      "settings": {
+        "signoff.klayout_path": ""
+      }
+    },
+    {
+      "name": "no-top",
+      "input": "input/no_top.gds",
+      "profile": "generic-sky130",
+      "command": [
+        "signoff",
+        "run",
+        "-profile",
+        "generic-sky130",
+        "-out",
+        "{work}/out/no-top",
+        "{input}/no_top.gds"
+      ],
+      "cli": [
+        "--signoff",
+        "{input}/no_top.gds",
+        "--profile",
+        "generic-sky130",
+        "--out",
+        "{work}/out/no-top"
+      ],
+      "settings": {
+        "signoff.klayout_path": ""
+      }
+    }
+  ],
+  "reference": [
+    {
+      "name": "mpw-topcell-two_tops",
+      "kind": "python",
+      "repo": "mpw_precheck",
+      "module": "checks/topcell_check/topcell.py",
+      "function": "check_top_cells",
+      "args": [
+        "{input}/two_tops.gds"
+      ],
+      "cwd": ".",
+      "env": {
+        "PDK_ROOT": "{pdk_root}"
+      },
+      "patch": {},
+      "keep": []
+    },
+    {
+      "name": "mpw-topcell-no_top",
+      "kind": "python",
+      "repo": "mpw_precheck",
+      "module": "checks/topcell_check/topcell.py",
+      "function": "check_top_cells",
+      "args": [
+        "{input}/no_top.gds"
+      ],
+      "cwd": ".",
+      "env": {
+        "PDK_ROOT": "{pdk_root}"
+      },
+      "patch": {},
+      "keep": []
+    },
+    {
+      "name": "ws-check_top-two_tops",
+      "kind": "python-script",
+      "repo": "gf180mcu_precheck",
+      "script": "scripts/klayout/check_top.py",
+      "argv": [
+        "{input}/two_tops.gds",
+        "--top",
+        "alpha"
+      ],
+      "cwd": ".",
+      "env": {
+        "PDK_ROOT": "{pdk_root}"
+      }
+    },
+    {
+      "name": "ws-check_top-no_top",
+      "kind": "python-script",
+      "repo": "gf180mcu_precheck",
+      "script": "scripts/klayout/check_top.py",
+      "argv": [
+        "{input}/no_top.gds",
+        "--top",
+        "alpha"
+      ],
+      "cwd": ".",
+      "env": {
+        "PDK_ROOT": "{pdk_root}"
+      }
+    },
+    {
+      "name": "tt-boundary_check-two_tops",
+      "kind": "python",
+      "repo": "tt_support_tools",
+      "module": "precheck/precheck.py",
+      "function": "boundary_check",
+      "args": [
+        "{input}/two_tops.gds",
+        "{input}/template.def",
+        "sky130A"
+      ],
+      "cwd": "precheck",
+      "env": {
+        "PDK": "sky130A",
+        "PDK_ROOT": "{pdk_root}"
+      },
+      "patch": {
+        "REPORTS_PATH": "{out}"
+      },
+      "keep": []
+    },
+    {
+      "name": "tt-boundary_check-no_top",
+      "kind": "python",
+      "repo": "tt_support_tools",
+      "module": "precheck/precheck.py",
+      "function": "boundary_check",
+      "args": [
+        "{input}/no_top.gds",
+        "{input}/template.def",
+        "sky130A"
+      ],
+      "cwd": "precheck",
+      "env": {
+        "PDK": "sky130A",
+        "PDK_ROOT": "{pdk_root}"
+      },
+      "patch": {
+        "REPORTS_PATH": "{out}"
+      },
+      "keep": []
+    }
+  ],
+  "oracle": "oracle.json"
+}

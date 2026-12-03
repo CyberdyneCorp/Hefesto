@@ -644,6 +644,21 @@ TEST_CASE("CTRAPEZOID modal width and height become the bounding box",
   CHECK(bad.text("OASIS-CODEC-021") == "invalid CTRAPEZOID type 26");
 }
 
+TEST_CASE("CTRAPEZOID whose bounding box does not fit in 64 bits is dropped",
+          "[cap:oasis-format][req:CTRAPEZOID record]") {
+  // Type 12 spans y from h - w to w: with w near INT64_MAX the height 2w - h
+  // overflowed (UBSan, found by fuzz_signoff_oasis_scan). Both magic-compat
+  // modes decode the same way: the element is dropped with OASIS-CODEC-008.
+  std::vector<std::byte> body = hex("1A E3 31 00 0C");
+  oasis::write_unsigned(body, 9'223'372'036'854'769'056ULL);
+  oasis::write_unsigned(body, 31);
+  File f;
+  f.add("0E").add(str("top")).add(body);
+  const auto d = oasis_test::decode(f.end());
+  CHECK(d.elements().empty());
+  CHECK(d.text("OASIS-CODEC-008") == "coordinate overflow");
+}
+
 TEST_CASE("CIRCLE fields", "[cap:oasis-format][req:CIRCLE record]") {
   const auto e = only_element(oasis_test::decode(cell_file("1B 3B 02 00 0A 64 64")));
   CHECK(e.kind == oasis::ElementKind::circle);

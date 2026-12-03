@@ -47,8 +47,9 @@ const T& modal_value(const std::optional<T>& slot, std::string_view name) {
   return *slot;
 }
 
-/// Width and height of the bounding box of `vertices`.
-Point64 extent(const std::vector<Point64>& vertices) {
+/// Width and height of the bounding box of `vertices`, or Drop
+/// (OASIS-CODEC-008) when a side does not fit in 64 bits.
+Point64 extent(const std::vector<Point64>& vertices, detail::Drop& drop) {
   if (vertices.empty()) {
     return {};
   }
@@ -58,7 +59,12 @@ Point64 extent(const std::vector<Point64>& vertices) {
     lo = {std::min(lo.x, v.x), std::min(lo.y, v.y)};
     hi = {std::max(hi.x, v.x), std::max(hi.y, v.y)};
   }
-  return {hi.x - lo.x, hi.y - lo.y};
+  Point64 box;
+  if (__builtin_sub_overflow(hi.x, lo.x, &box.x) || __builtin_sub_overflow(hi.y, lo.y, &box.y)) {
+    drop.set("OASIS-CODEC-008", "coordinate overflow");
+    return {};
+  }
+  return box;
 }
 
 }  // namespace
@@ -316,7 +322,7 @@ void Decoder::Impl::ctrapezoid() {
   e.size = {ctrapezoid_uses_width(type) ? w : 0, ctrapezoid_uses_height(type) ? h : 0};
   position_fields(e, info);
   if (valid) {
-    const Point64 box = extent(outline(e));
+    const Point64 box = extent(outline(e), drop);
     modal.geometry_w = box.x;  // Q-OASIS-4: the decoded bounding box
     modal.geometry_h = box.y;
     drop_unless_outline(e);
