@@ -69,7 +69,11 @@ struct PointKeyMix {
     h ^= h >> 33U;
     h *= 0xc4ceb9fe1a85ec53ULL;
     h ^= h >> 33U;
-    return static_cast<std::size_t>(h);
+    // std::uint64_t is std::size_t on Linux and a different 64-bit type on
+    // macOS: an implicit conversion, so no cast is useless on either.
+    static_assert(sizeof(std::size_t) == sizeof(std::uint64_t));
+    const std::size_t hash = h;
+    return hash;
   }
 };
 
