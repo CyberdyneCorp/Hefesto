@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 The Hefesto Authors
-"""The 110 LVS golden cases (77 of task 3.5, 8 added in M9 R6, 25 in M9 R8) of tests/golden/LVS/CASES.md written by authoring/lvs_cases.py
+"""The 115 LVS golden cases (77 of task 3.5, 8 added in M9 R6, 25 in M9 R8, 5 in M9 R9) of tests/golden/LVS/CASES.md written by authoring/lvs_cases.py
 (m9-lvs-simulation task 3.5, design D19; clean room Q-LVS-30).
 
 cap:hefesto-testing-strategy req:Golden compatibility suite
@@ -24,7 +24,7 @@ from compare import COMPARATORS  # noqa: E402
 from goldenlib.case import load_case  # noqa: E402
 
 CASES = lvs_cases.all_cases()
-GROUPS = {"SET": 19, "READ": 14, "PROP": 18, "HIER": 18, "ALG": 8, "RED": 7, "PIN": 10, "REP": 8, "NAME": 4,
+GROUPS = {"SET": 19, "READ": 14, "PROP": 23, "HIER": 18, "ALG": 8, "RED": 7, "PIN": 10, "REP": 8, "NAME": 4,
           "PDK": 3, "CMD": 1}
 
 

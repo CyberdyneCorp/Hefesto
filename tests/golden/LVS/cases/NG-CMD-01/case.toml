@@ -10,16 +10,51 @@ area = "LVS"
 capability = "lvs-command"
 requirements = ["Layout netlist from extraction"]
 tool = "netgen"
-description = "Hefesto only: lvs -layout inv inv.spice sky130A against netgen on the ext2spice lvs file of the same layout; the result and the canonical comp.out are equal."
-provenance = "hefesto"
-capture_blocked = "needs Magic's ext2spice lvs netlist of the inv layout (inv_ext.spice), produced by the capture image before netgen runs; Hefesto's side is the lvs -layout command (LVSCMD, task 12)"
+description = "lvs -layout sky130_fd_sc_hd__inv_1 against netgen comparing Magic's ext2spice lvs netlist of the same sky130 layout (inv_ext.spice, written by the capture image before netgen runs) with a schematic netlist, setup sky130A_setup.tcl; the result and the canonical comp.out are equal."
+provenance = ["hefesto", "pdk:sky130-xschem:sky130A/libs.tech/netgen/sky130A_setup.tcl"]
 
 [reference]
-script = "input/run.tcl"
+argv = ["sh", "/work/input/run.sh"]
 
 [hefesto]
-args = ["--no-log", "{input}/run.tcl"]
+args = ["--netgen", "--no-log", "{input}/replay.tcl"]
 requires_commands = ["lvs"]
+
+[[external]]
+source = "pdk"
+path = "sky130A/libs.tech/magic/sky130A.tech"
+to = "sky130A.tech"
+
+[[external]]
+source = "pdk"
+path = "sky130A/libs.tech/magic/sky130A-cifout.tech"
+to = "sky130A-cifout.tech"
+
+[[external]]
+source = "pdk"
+path = "sky130A/libs.tech/magic/sky130A-cifin.tech"
+to = "sky130A-cifin.tech"
+
+[[external]]
+source = "pdk"
+path = "sky130A/libs.tech/magic/sky130A-drc.tech"
+to = "sky130A-drc.tech"
+
+[[external]]
+source = "pdk"
+path = "sky130A/libs.tech/magic/sky130A-extract.tech"
+to = "sky130A-extract.tech"
+
+[[external]]
+source = "pdk"
+path = "sky130A/libs.ref/sky130_fd_sc_hd/mag/sky130_fd_sc_hd__inv_1.mag"
+to = "sky130_fd_sc_hd__inv_1.mag"
+
+[[external]]
+source = "pdk"
+set = "sky130-xschem"
+path = "sky130A/libs.tech/netgen/sky130A_setup.tcl"
+to = "sky130A_setup.tcl"
 
 [[outputs]]
 name = "stdout.txt"

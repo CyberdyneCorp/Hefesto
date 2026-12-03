@@ -152,6 +152,10 @@ schem::NetlistResult lvs_netlist(editor::EditorState& editor, platform::FileSyst
   schem::SymbolCache symbols;
   schem::NetlistOptions options;
   options.lvs_netlist = true;
+  // schematic-simulation-integration "Schematic to layout cross-probing":
+  // LVS netlist mode with option lvs_ignore on (an lvs_ignore=true instance
+  // or wire is left out, =short shorts its pins).
+  options.lvs_ignore = true;
   if (!scope) {
     const schem::NetlistEnvironment environment{symbols, editor.schem.search_path, files, nullptr, {}, 4};
     return schem::netlist(environment, document, options, compat);

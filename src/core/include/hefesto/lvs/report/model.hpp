@@ -142,6 +142,22 @@ struct PairReport {
   /// Layout or schematic places of the entries above (empty for netlist
   /// files). Never written to `comp.out`, the list result or `comp.json`.
   std::vector<ObjectReference> references;
+
+  // M9 R9 (LVSCMD, additive; lvs-command "Cross-probing"): the partners
+  // the comparison matched, for cross-probing and the result browser. Filled
+  // by lvs/hier/partners.cpp after the pair's comparison (before its cells
+  // are flattened into their parents). Never written to `comp.out`, the
+  // list result or `comp.json`.
+  /// Matched nets: (circuit-1 name, circuit-2 name) as the cells name them
+  /// after any flattening (`/x1/n3`), in circuit-1 net order.
+  std::vector<std::pair<std::string, std::string>> net_pairs;
+  /// Matched devices: (circuit-1 name, circuit-2 name) without the reader's
+  /// leading '/', in circuit-1 instance order.
+  std::vector<std::pair<std::string, std::string>> device_pairs;
+  /// One entry per device_pairs entry: the original devices of each side,
+  /// the device first and then those parallel or series reduction merged
+  /// into it (lvs-device-reduction), without the leading '/'.
+  std::vector<std::pair<std::vector<std::string>, std::vector<std::string>>> device_members;
 };
 
 }  // namespace hefesto::lvs

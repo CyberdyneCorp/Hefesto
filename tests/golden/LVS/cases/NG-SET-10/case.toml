@@ -18,7 +18,7 @@ capture_blocked = "netgen 1.5.327 exits 139 (segmentation fault) on this case's 
 script = "input/run.tcl"
 
 [hefesto]
-args = ["--no-log", "{input}/run.tcl"]
+args = ["--netgen", "--no-log", "{input}/run.tcl"]
 requires_commands = ["lvs"]
 
 [[outputs]]

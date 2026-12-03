@@ -78,10 +78,35 @@ These commands SHALL be imported unqualified only inside setup-file evaluation a
 Compatibility: behavioral
 (netgen ref: tcltk/tclnetgen.c:117-262, tcltk/netgen.tcl.in:736-764)
 
+**Explicit LVS console mode (M9 R9).** `hefesto-cli --netgen <script>` runs a netgen script as `netgen -batch source <script>` does:
+- the console prints its banner before the script runs;
+- each command's diagnostics are printed as bare text, the run's own output (LVS-CMD-001 and other informational lines) on stdout and warnings and errors on stderr; a command's result is not echoed;
+- `exit ?<n>?` ends the script and the run with status `<n>` (0 when omitted), as `quit <n>` does.
+
+With `netgen-compat` ON the console also copies netgen's routing and texts where its captures differ from Hefesto's own (decision rows R9-CMD-2 to R9-CMD-4): the reader's `Call to undefined subcircuit <c>` and `Creating placeholder cell definition.` warnings print on stdout; a `-noflatten` value is announced as `Will not flatten these subcells: <entries>` when the options are processed; and with a log, `Logging to file "<log>" enabled` and an empty line follow `Comparison output logged to file <log>`, and `Logging to file "<log>" disabled` precedes `LVS Done.`. With it OFF those warnings stay on stderr and the three texts are not printed. In both modes the setup file's error lines (netgen's stderr) print on stderr.
+
+With `netgen-compat` ON the banner copies netgen 1.5.327's: `Netgen 1.5.327 compiled on <date>`, then `Warning: netgen command '<c>' use fully-qualified name '::netgen::<c>'` for `format` and for `global`, the netgen commands that a Tcl builtin of the same name keeps qualified. With it OFF the banner is one line, `Hefesto <version> LVS console (netgen 1.5.327 commands)`, and the qualified names are documented here instead of announced (decision row R9-CMD-1).
+
+Compatibility: behavioral
+
 #### Scenario: No clash with Magic
 - **GIVEN** Magic's `flatten` command in the `magic::` namespace
 - **WHEN** a setup file calls `flatten class "-circuit1 x"`
 - **THEN** the netgen `flatten` SHALL run inside setup evaluation, and Magic's `flatten` SHALL be unaffected elsewhere
+
+#### Scenario: Console banner with netgen-compat ON
+- **GIVEN** `netgen-compat` is ON
+- **WHEN** `hefesto-cli --netgen run.tcl` starts
+- **THEN** stdout SHALL begin with `Netgen 1.5.327 compiled on <date>` and the two `Warning: netgen command ...` lines for `format` and `global`
+
+#### Scenario: Console banner with netgen-compat OFF
+- **GIVEN** `netgen-compat` is OFF
+- **WHEN** `hefesto-cli --netgen run.tcl` starts
+- **THEN** stdout SHALL begin with the single line `Hefesto <version> LVS console (netgen 1.5.327 commands)`
+
+#### Scenario: exit ends the console run
+- **WHEN** a script run by `hefesto-cli --netgen` ends with `exit 0` after a mismatching `lvs`
+- **THEN** the run SHALL end with status 0 and print nothing after the `exit`
 
 ### Requirement: Layout netlist from extraction
 When `lvs` is invoked through Hefesto's layout-aware form, `lvs -layout <cell> <schematic> [<setup>] [<log>] [option …]`, the layout side SHALL be generated internally:
@@ -153,7 +178,7 @@ Only one LVS run at a time SHALL be in progress per document (R3-11):
 
 Runs are never queued.
 
-Interim (M9 round 4): an `lvs` typed in the desktop Console panel while a run is in progress is not yet offered the replace confirmation. The Console holds every line typed during a GUI job, as it does behind a running script, so the line waits and runs as a new run once the running run has ended. This deviation ends when the Console panel routes `lvs` lines through the replace confirmation (open item for the Console panel's owner, SHELL/M8); the command bar already does.
+In the desktop GUI, an `lvs` entered in the command bar or typed in the Console panel while a run is in progress SHALL ask for the confirmation; the Console panel SHALL neither hold such a line nor run it after the running run (M9 round 9; the round-4 interim deviation, in which the Console held it and ran it later, is closed). Other lines typed in the Console during a run still wait until it ends. A `schematic lvs` that starts a run (the Run LVS button's `schematic lvs -layout <cell>` included) SHALL ask in the same way; `lvs probe` and the `schematic lvs -tolayout` and `-toschematic` cross-probes start no run, so they SHALL neither ask nor cancel the running run (M9 R9 fix pass).
 Compatibility: native
 (Hefesto decision: docs/decisions/product.md#P-5)
 
@@ -171,10 +196,25 @@ Compatibility: native
 - **WHEN** the user starts LVS again and confirms the replacement
 - **THEN** the first run SHALL end `cancelled`, and the second SHALL start without blocking the GUI
 
+#### Scenario: Probing during a run leaves it alone
+- **GIVEN** an LVS run in progress in the desktop GUI
+- **WHEN** the user clicks a row of the result browser, which runs `lvs probe net 1 out`
+- **THEN** no replacement SHALL be asked, the run SHALL go on, and the probe SHALL run at once
+
+#### Scenario: Run LVS during a run asks to replace it
+- **GIVEN** an LVS run in progress in the desktop GUI
+- **WHEN** the user presses Run LVS, which issues `schematic lvs -layout inv`
+- **THEN** the replacement SHALL be asked as for a typed `lvs`
+
 #### Scenario: GUI keeps the run when declined
 - **GIVEN** the same run in progress
 - **WHEN** the user starts LVS again and declines the replacement
 - **THEN** the first run SHALL continue, and no second run SHALL start
+
+#### Scenario: Console lvs during a run asks to replace it
+- **GIVEN** an LVS run in progress in the desktop GUI
+- **WHEN** the user types `lvs inv.spice inv.sch` in the Console panel and declines the replacement
+- **THEN** the first run SHALL continue, and the typed `lvs` SHALL not run, neither then nor after the first run ends
 
 ### Requirement: Result browser
 After a run, the GUI SHALL show the structured result (capability `lvs-reports`, Requirement "Result classification"):
@@ -183,8 +223,15 @@ After a run, the GUI SHALL show the structured result (capability `lvs-reports`,
 - the raw `comp.out` text
 
 Entries SHALL be selectable. The browser SHALL use the same command API as scripts. The same data SHALL be available from `lvs … -list` in Tcl.
+
+For each pair the structured result SHALL also hold the partners the comparison matched (M9 R9): the matched nets and devices as (circuit 1, circuit 2) name pairs, and for each matched device the original devices of each side (the device and those parallel or series reduction merged into it). They are for selection and cross-probing only: `comp.out`, the `-list` result and `comp.json` SHALL be byte-identical with and without them.
 Compatibility: native
 (Hefesto decision: docs/decisions/product.md#P-5)
+
+#### Scenario: Matched names leave the outputs unchanged
+- **GIVEN** a run of two netlists in which one pair mismatches and is flattened
+- **WHEN** the matched name pairs are removed from the structured result
+- **THEN** `comp.out`, `comp.json` and the `-list` result written from it SHALL be byte-identical to those written with them
 
 #### Scenario: Navigate to failing cell
 - **GIVEN** pair `(nand2, nand2)` is `mismatch` and was flattened into `top`
@@ -197,6 +244,10 @@ Selecting a layout-side net or device in the result browser SHALL highlight it i
 - **Device.** The device's terminal and gate geometry SHALL be highlighted. A device merged by parallel or series reduction SHALL highlight all of its original devices (capability `lvs-device-reduction`).
 
 Selecting a schematic-side object SHALL highlight its layout partner when the pair is matched, and SHALL show `no layout counterpart` otherwise. Cross-probing SHALL be a command, `lvs probe net|device <circuit> <name>`, so scripts can use it. Highlights SHALL be cleared by `lvs probe clear`.
+
+**Command form (M9 R9).** `lvs probe net|device|pin <circuit> <name> [<cell>]` probes object `<name>` of circuit 1 or 2 in the pair whose circuit-`<circuit>` cell is `<cell>` (the top pair when omitted; a `pin` is probed as its net) in the session's last completed run. It returns the places of the object and of its matched partner, layout places first, each `{layout <cell> {<use path>} <x> <y> <type>}` (`<cell>` empty for the run's top cell) or `{schematic <file> <kind> <index>}`, and they become the session's highlights, replacing the previous ones. It fails with LVS-CMD-011 `no layout counterpart` when no layout place is found; when one side is a schematic and only the schematic place is missing it prints `no schematic counterpart` and succeeds. A usage error is LVS-CMD-002. `lvs probe` does not disturb a run in progress.
+
+**Names.** A name with flattening prefixes is resolved one instance at a time: the instance's call in the side's name map gives the next use path element and the called subcircuit, in which the rest of the name is looked up. A database device name (`<model>:<n>` or `/<n>`) matches the name map's netlist word (`M<n>`, `X<n>`) whose part after the first letter is `<n>`.
 Compatibility: native
 (Hefesto decision: docs/decisions/product.md#P-5)
 
@@ -204,6 +255,26 @@ Compatibility: native
 - **GIVEN** fragment `Net: /x1/n3` in the layout circuit
 - **WHEN** the user taps it
 - **THEN** the paint of net `n3` inside instance `x1` SHALL be highlighted, and the view SHALL zoom to its bounding box
+
+#### Scenario: Merged device highlights its originals
+- **GIVEN** layout devices `M1` and `M3` merged in parallel and matched to schematic device `M1`
+- **WHEN** `lvs probe device 2 pfet:1` runs
+- **THEN** the places of both `M1` and `M3` SHALL be returned and highlighted
+
+#### Scenario: Schematic net with a partner
+- **GIVEN** circuit 2 is a `.sch` side whose net `Y` is matched to layout net `Y`
+- **WHEN** `lvs probe net 2 Y` runs
+- **THEN** it SHALL return the layout place of `Y` and the schematic wire of `Y`
+
+#### Scenario: Schematic net without a partner
+- **GIVEN** circuit 2 is a `.sch` side whose net `Y` is in a mismatched class
+- **WHEN** `lvs probe net 2 Y` runs
+- **THEN** it SHALL fail with `no layout counterpart` (LVS-CMD-011)
+
+#### Scenario: Clear the highlights
+- **GIVEN** a probe whose places are highlighted
+- **WHEN** `lvs probe clear` runs
+- **THEN** the session SHALL hold no highlights
 
 ### Requirement: Headless LVS
 The headless tool (capability `hefesto-architecture`, Requirement "Headless command-line tool") SHALL run LVS from a command script. It SHALL exit with:
@@ -235,7 +306,7 @@ On desktop, the top bar's LVS chip SHALL show the state of the last LVS run of t
 | error or cancelled | `LVS error` or `LVS cancelled` |
 | stale | `LVS stale` |
 
-The state SHALL become stale when the layout or either input netlist changes after the run, whatever the run's result was; a layout edit sets it. A later run SHALL replace `LVS stale` with that run's state. A second `lvs` refused with `LVS-CMD-008` (Requirement "Execution model") SHALL NOT change the chip. Activating the chip SHALL open the result browser (Requirement "Result browser").
+The state SHALL become stale when the layout or either input netlist changes after the run, whatever the run's result was; a layout edit sets it. An input netlist or `.sch` document edited in memory and not yet saved SHALL also make it stale (M9 R9: the editor reports the edit with the file's path, which is compared as a normalized absolute path with the run's inputs). A later run SHALL replace `LVS stale` with that run's state. A second `lvs` refused with `LVS-CMD-008` (Requirement "Execution model") SHALL NOT change the chip. Activating the chip SHALL open the result browser (Requirement "Result browser").
 
 **Interim rule until `lvs -layout`.** Until the layout source of `lvs -layout` exists (M9 task 11, after M7), the chip of the layout in the current window SHALL show the state of the latest run that read that layout cell; when no run read it, the state of the most recent completed run that read no layout (a netlist-file run); and otherwise `LVS not run`. A netlist-file run reads no layout cell, so only changes to its input netlists SHALL make it stale; a layout edit SHALL NOT.
 
@@ -252,6 +323,11 @@ Compatibility: native
 - **GIVEN** the chip shows `LVS mismatch (1)` for cell `inv`
 - **WHEN** the user deletes a box in `inv`, and then runs LVS again and it matches
 - **THEN** the chip SHALL show `LVS stale` after the edit and `LVS match` after the new run
+
+#### Scenario: In-memory schematic edit
+- **GIVEN** the chip shows `LVS match` for cell `inv` after `lvs -layout inv lib/inv.sch`
+- **WHEN** the user edits `lib/inv.sch` in the schematic editor without saving it
+- **THEN** the chip SHALL show `LVS stale`
 
 #### Scenario: Netlist-file run shown until lvs -layout
 - **GIVEN** no run has read the layout cell `inv`, and `lvs a.spice b.spice` completed with one mismatched pair

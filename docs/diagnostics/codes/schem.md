@@ -414,7 +414,13 @@ design D13). Owner: SIMINT; SCHEMSIM since M9 (m9-lvs-simulation D17).
   object, or the layout net or device of the result browser, is not in its
   side's name map or has no partner in the last LVS comparison (the
   structured result pairs only the pins of each compared pair until LVSCMD
-  records the matching's name pairs).
+  records the matching's name pairs). Since M9 R9 (task 16.3) the matched
+  nets, devices and pins of every compared pair are used, and `schematic lvs
+  -tolayout` / `-toschematic` report it for an object without a partner, or
+  when the last LVS runs did not compare the schematic shown against a
+  layout; the command still succeeds with an empty result. `schematic lvs`
+  adds no code of its own: unsaved changes are `SCHEM-CMD-004`, usage errors
+  `SCHEM-CMD-002`, and a failing `lvs` call raises the `LVS-*` diagnostic.
 
 ## Table
 

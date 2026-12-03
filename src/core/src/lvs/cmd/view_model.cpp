@@ -46,6 +46,9 @@ BrowserPair browser_pair(const PairResult& pair, const PairReport& report) {
     }
   }
   row.properties = report.properties;
+  row.net_pairs = report.net_pairs;
+  row.device_pairs = report.device_pairs;
+  row.device_members = report.device_members;
   return row;
 }
 

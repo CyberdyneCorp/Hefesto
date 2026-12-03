@@ -387,9 +387,9 @@ Compatibility: exact
 - **THEN** the first file SHALL hold `["nmos", 1]` in both `devices` lists and the property entries `"nmos:1"` with `["M", "2"]` and `"nmos:1"` with `["M", "1"]`; the second SHALL hold `["W", "1e-6"]` and `["W", "1.05e-6"]`
 
 #### Scenario: Multiplier of a series merge
-- **GIVEN** either `netgen-compat` mode, circuit 1 `top` with `R1 a m 1k` and `R2 m b 1k` merged in series into one resistor, and circuit 2 `top` with `R1 a b 1k M=2`, so the pair has an `M` property error
+- **GIVEN** `netgen-compat` OFF, circuit 1 `top` with `R1 a m 1k` and `R2 m b 1k` merged in series into one resistor, and circuit 2 `top` with `R1 a b 1k M=2`, so the pair has an `M` property error
 - **WHEN** `comp.json` is written
-- **THEN** circuit 1's property entry SHALL hold `["M", "1"]`, the series chain counting once (R6-28)
+- **THEN** circuit 1's property entry SHALL hold `["M", "1"]`, the series chain counting once (R6-28); with `netgen-compat` ON circuit 2's record is summed against the chain as two 1k records in series (`lvs-property-matching` "Series/parallel network reconciliation", R8-3, row R9-CORE-1), so the pair has no property error and no `M` entry is written
 
 #### Scenario: Series merge against a device of another value
 - **GIVEN** either `netgen-compat` mode, circuit 1 `top` with `R1 a m 1k` and `R2 m b 1k` merged in series, and circuit 2 `top` with `R1 a b 3k` (NG-REP-08)

@@ -225,7 +225,7 @@ bool merge_step(Network& network, const Keys& keys, bool series, const PropertyS
   std::vector<bool> removed(network.size(), false);
   for (std::size_t j = group.first + 1; j < group.second; ++j) {
     if (mergeable(network[keep], network[j], keys, dir, settings)) {
-      set_count(network[keep], dir.count, count_of(network[keep], dir.count) + count_of(network[j], dir.count));
+      set_count(network[keep], dir.count, count_sum(count_of(network[keep], dir.count), count_of(network[j], dir.count)));
       removed[j] = true;
       changed = true;
     } else {
@@ -301,6 +301,10 @@ void combine_into(Record& into, const Record& record, const Keys& keys, const Di
 }
 
 }  // namespace
+
+bool carries_series_marker(const Network& network) noexcept {
+  return std::any_of(network.begin(), network.end(), [](const Record& record) { return joins_in_series(record.tag); });
+}
 
 void fold(Network& network, const Keys& keys, bool series, const PropertySettings& settings) {
   const Direction dir = direction(series);

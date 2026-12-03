@@ -39,4 +39,14 @@ if(TARGET hefesto-cli)
                    "-DPDK=${PROJECT_SOURCE_DIR}/.cache/pdks/ciel/sky130/versions/5740c4a81c42f9fe4af5ef2ee258a99151053d28/sky130A"
                    "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/cli_lvs_layout" -P "${CMAKE_CURRENT_SOURCE_DIR}/cli_lvs_layout.cmake")
   set_tests_properties("${name}" PROPERTIES LABELS "unit;cli;lvs" SKIP_REGULAR_EXPRESSION "SKIPPED:")
+  # [cap:lvs-command][req:netgen command namespace] (M9 R9): the explicit
+  # LVS console, hefesto-cli --netgen, in both netgen-compat modes.
+  foreach(compat IN ITEMS ON OFF)
+    set(name "hefesto-cli: --netgen console with netgen-compat ${compat}")
+    add_test(NAME "${name}"
+             COMMAND "${CMAKE_COMMAND}" -DCLI=$<TARGET_FILE:hefesto-cli>
+                     "-DDATA=${PROJECT_SOURCE_DIR}/tests/data/lvs/cmd" "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/cli_lvs_netgen_${compat}"
+                     -DCOMPAT=${compat} -P "${CMAKE_CURRENT_SOURCE_DIR}/cli_lvs_netgen.cmake")
+    set_tests_properties("${name}" PROPERTIES LABELS "unit;cli;lvs")
+  endforeach()
 endif()

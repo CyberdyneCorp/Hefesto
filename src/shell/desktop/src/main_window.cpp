@@ -129,6 +129,7 @@ MainWindow::MainWindow(ui::Runtime& runtime, const ShellOptions& options, std::m
   build_status_bar();
   build_m4();
   build_m4b();
+  build_lvs_browser();  // M9 R9: after build_m4b (the Console panel's hold filter)
   window_.install_key_hook([this](int key, std::uint8_t modifiers) { return on_shortcut(key, modifiers); });
   build_drop_band();  // CARRY: over root_, the window's content (after the key hook: the drop)
   // M6 (D16): a layout file dropped from the file manager opens by content.
@@ -296,27 +297,9 @@ void MainWindow::build_top_bar() {
   row.add(spacer, 1.0F);
   build_drc_chip(row);
   build_wiring_chip(row);  // CARRY: "Wiring · tracking"
-  {  // M9 (LVSFLOW): the LVS status chip of the shown layout (lvs-command "LVS status chip")
-    auto widget = make_painted(ctx_, [this](ui::Painter& p, float w, float h, const ThemeTokens& t) {
-      paint::chip(p, w, h, lvs_link_->chip(), t);
-    });
-    // Wide enough for "■ LVS mismatch (8888)": the bar does not shift.
-    const float chip_width = paint::chip_width(ctx_.runtime, StatusChip{StatusKind::error, "LVS mismatch (8888)"});
-    widget->set_size(chip_width, static_cast<float>(kChipHeight));
-    chips.width += chip_width;
-    chips.widgets.push_back(widget.get());
-    widget->set_role(ui::Role::text);
-    widget->set_accessible_name(lvs_link_->chip().label());
-    // The accessible name follows the chip after each post-command update:
-    // a run ends inside its `lvs` command, and an edit makes it stale.
-    hefesto::ui::state(ctx_.editor())
-        .update_handlers.emplace_back([this, chip_widget = widget.get()](editor::EditorState&) {
-          chip_widget->set_accessible_name(lvs_link_->chip().label());
-        });
-    widget->set_tooltip("LVS status of the shown layout (the lvs command); stale after an edit");
-    row.add_centered(*widget);
-    painted_.push_back(std::move(widget));
-  }
+  // M9 (LVSFLOW; R9 lvs_window.cpp): the LVS status chip of the shown layout
+  // (lvs-command "LVS status chip"); activating it opens the result browser.
+  build_lvs_chip(row);
   add_top_button(row, "Open", "open", paint::ButtonStyle::secondary,
                  "Open a layout file: a Magic cell, GDS or OASIS (by content)", [this] { open_file(); });
   add_top_button(row, "PDKs", "pdk", paint::ButtonStyle::secondary, "PDK manager: install, enable and pin PDKs",
@@ -328,6 +311,9 @@ void MainWindow::build_top_bar() {
   const TopButton netlist = add_netlist_button(row);
   deferred.width += netlist.width;
   deferred.widgets.push_back(netlist.widget);
+  const TopButton run_lvs = add_lvs_run_button(row);  // M9 R9: schematic-driven LVS, beside Netlist
+  deferred.width += run_lvs.width;
+  deferred.widgets.push_back(run_lvs.widget);
   for (const DeferredControl& c : deferred_actions()) {
     const bool agent = c.label == "Ask agent";
     // M7 (task 16.1): Extract is live, in its M1 slot and hiding group.
@@ -1037,6 +1023,7 @@ void MainWindow::refresh_all() {
   refresh_color_panel();
   if (keys_shown_) refresh_keys();
   refresh_drc();
+  refresh_lvs_browser();  // M9 R9
   refresh_status();
 }
 
