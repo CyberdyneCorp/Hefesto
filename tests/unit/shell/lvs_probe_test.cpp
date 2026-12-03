@@ -140,6 +140,25 @@ TEST_CASE("Highlight unmatched net",
   CHECK(link.highlight().areas().empty());
 }
 
+TEST_CASE("A top-pair place is drawn only on the run's top cell", "[cap:lvs-command][req:Cross-probing]") {
+  // Regression (M9 R9 review): a top-pair place (empty cell) was mapped onto
+  // whatever layout cell was shown, while a subcell-pair place was withheld.
+  HEFESTO_SELECT_MT(mt);
+  Layout l;
+  build(l, mt);
+  LvsShellLink link{l.editor, nullptr, nullptr};
+  leave_probe(l.editor.lvs, lvs::ObjectRef::Kind::net, "/x1/n3", {place({"x1"}, db::Point{5, 5}, "", "metal1")});
+  l.editor.lvs.probe->layout_top = "other";  // the run compared cell `other`; `top` is shown
+  CHECK(link.sync_probe());
+  CHECK(link.probe_view().areas == 0);
+  CHECK(link.probe_view().not_shown == 1);
+  CHECK(link.highlight().areas().empty());
+  leave_probe(l.editor.lvs, lvs::ObjectRef::Kind::net, "/x1/n3", {place({"x1"}, db::Point{5, 5}, "", "metal1")});
+  l.editor.lvs.probe->layout_top = "top";  // the run's top cell is shown
+  CHECK(link.sync_probe());
+  CHECK(link.probe_view().areas == 1);
+}
+
 TEST_CASE("A probe outside the shown layout highlights nothing", "[cap:lvs-command][req:Cross-probing]") {
   HEFESTO_SELECT_MT(mt);
   Layout l;
@@ -194,6 +213,16 @@ TEST_CASE("A probed schematic place is highlighted in the Schematic tab", "[cap:
   doc.instances.push_back(schem::InstanceRecord{"inv.sym", {}, 0, 0, "name=x1"});
   CHECK(schematic_probe_lines(netlist::SchematicRef{"inv.sch", {schem::ObjectKind::instance, 0}}, doc) ==
         std::vector<std::string>{"schematic hilight clear", "schematic hilight instance x1"});
+}
+
+TEST_CASE("A schematic place is shown only in its own document", "[cap:lvs-command][req:Cross-probing]") {
+  // Regression (M9 R9 review): the desktop matched the probed schematic by
+  // file name alone, so a place of a/inv.sch was highlighted in b/inv.sch.
+  const netlist::SchematicRef ref{"/w/a/inv.sch", schem::ObjectRef{schem::ObjectKind::wire, 0}};
+  CHECK(same_schematic(ref, "/w/a/inv.sch"));
+  CHECK(same_schematic(ref, "/w/b/../a/./inv.sch"));
+  CHECK_FALSE(same_schematic(ref, "/w/b/inv.sch"));
+  CHECK_FALSE(same_schematic(ref, ""));
 }
 
 TEST_CASE("Edit after a match", "[cap:lvs-command][req:LVS status chip]") {

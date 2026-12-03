@@ -423,4 +423,23 @@ TEST_CASE("R8-13: unpaired circuit-2 pins of empty cells matched without a parti
   CHECK(rows.size() == 4);
 }
 
+TEST_CASE("R9-CORE-2: a cell whose only instance is a subcircuit call lists its unpaired pins once in both modes",
+          "[cap:lvs-hierarchy][req:Pin matching]") {
+  // M9 R9 fix pass: R8-13 doubles the pins of cells that hold no instance;
+  // an unflattened subcircuit call is an instance, as in netgen's counts.
+  for (const bool compat : {true, false}) {
+    lvs::NetlistDb db1;
+    lvs::NetlistDb db2;
+    const auto c1 = port_cell(db1, "blk", {"p", "q"}, 0);
+    const auto leaf = port_cell(db2, "leaf", {}, 1);
+    const auto c2 = port_cell(db2, "blk2", {"x", "y"}, 1);
+    db2.cells[c2].instances.push_back(lvs::Instance{leaf, "/x1", {}, {}});
+    lvs::PinMatchInput input;
+    input.netgen_compat = compat;
+    const auto rows = lvs::match_pins(db1, c1, db2, c2, input, {}).rows;
+    CHECK(rows_with(rows, "(no matching pin)", "x") == 1);
+    CHECK(rows_with(rows, "(no matching pin)", "y") == 1);
+  }
+}
+
 }  // namespace

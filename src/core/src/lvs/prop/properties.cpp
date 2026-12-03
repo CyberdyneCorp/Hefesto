@@ -335,7 +335,7 @@ class Checker {
     for (auto& record : network) {
       const std::int64_t m = prop::count_of(record, Keys::kM);
       if (sum && m != 1) {
-        prop::set_count(record, Keys::kS, prop::count_of(record, Keys::kS) * m);
+        prop::set_count(record, Keys::kS, prop::count_product(prop::count_of(record, Keys::kS), m));
         prop::set_count(record, Keys::kM, 1);
       }
     }

@@ -91,6 +91,12 @@ void apply_defaults(Network& network, const Keys& keys);
 [[nodiscard]] std::int64_t count_of(const Record& record, std::size_t key);
 void set_count(Record& record, std::size_t key, std::int64_t count);
 
+/// The product and the sum of two counts, saturated to the int64 range: a
+/// netlist's `M` and `S` are any int64, so a crafted `M=2^32 S=2^32` would
+/// otherwise overflow (M9 R9 review; both netgen-compat modes).
+[[nodiscard]] std::int64_t count_product(std::int64_t a, std::int64_t b) noexcept;
+[[nodiscard]] std::int64_t count_sum(std::int64_t a, std::int64_t b) noexcept;
+
 /// The type of a value with `value` read as `real`.
 [[nodiscard]] PropertyType normal_type(const Value& value) noexcept;
 

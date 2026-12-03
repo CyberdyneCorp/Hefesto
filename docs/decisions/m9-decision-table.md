@@ -1301,7 +1301,7 @@ Each follows the standing rule for behaviour no Q-row covers (`netgen-compat` ON
 
 #### R9-CMD-5: probe hierarchy levels (crafted-input limit, standing rule)
 - Status: approved 2026-12-02 under the standing rule of 2026-11-25 (both modes, the recommended value).
-- Resolution: `lvs probe` peels at most 512 hierarchy levels of one probed name (`lvs::kMaxProbeLevels`), in both modes; past it the probe fails with a message. Test: "A probed name deeper than the level limit is not resolved" (`tests/unit/lvs/cmd/probe_test.cpp`).
+- Resolution: `lvs probe` peels at most 512 hierarchy levels of one probed name (`lvs::kMaxProbeLevels`), in both modes; past it the rest of the name is looked up as a plain name only, so the probe normally fails with LVS-CMD-011 `no layout counterpart` (no separate message). Failed lookups are remembered per probe, so a name whose instances match several calls and sections resolves in polynomial time (M9 R9 fix pass; test "A failing probe through branching prefix sections stays fast"). Test: "A probed name deeper than the level limit is not resolved" (`tests/unit/lvs/cmd/probe_test.cpp`).
 
 #### R9-SCHEM-1: defaults of `schematic lvs`
 - Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Was: proposed (SCHEMLVS, M9 round 9; implemented).
@@ -1326,14 +1326,30 @@ Each follows the standing rule for behaviour no Q-row covers (`netgen-compat` ON
 #### R9-SHELL-1: the LVS result browser is a floating card
 - Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Was: proposed (SHELL, M9 round 9; implemented).
 - Resolution: keep the card floating over the canvas, top right (under the DRC stepper), rather than a docked panel like the DRC browser, so the canvas stays visible while probing. The LVS-Browser board shows it; the board's design sign-off stays with the user personally.
+- Question: where does the desktop show the LVS result browser?
+- Options: (A) a card floating over the canvas, top right; (B) a docked side panel like the DRC browser; (C) a separate window.
+- Recommendation: (A), the canvas stays visible while rows are probed and no dock layout changes. Test: `tests/unit/shell/lvs_browser_test.cpp`.
 
 #### R9-SHELL-2: tiles highlighted per probe
 - Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation; a UI bound, not a crafted-input limit). Was: proposed (SHELL, M9 round 9; implemented).
 - Resolution: one probe highlights at most 65536 tiles (`kMaxProbeAreas`) and the status says `first 65536` beyond that.
+- Question: how many tiles may one probe highlight?
+- Options: (A) at most 65536, with `first 65536` in the status; (B) no bound; (C) a lower bound (4096).
+- Recommendation: (A), a net of a large layout stays drawable and the user is told the highlight is partial. Test: `tests/unit/shell/lvs_probe_test.cpp`.
 
 #### R9-SHELL-3: a probe place in a subcell pair while another root is shown
 - Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Was: proposed (SHELL, M9 round 9; implemented).
 - Resolution: keep for now: such a place is not drawn and the status reads `not in the shown layout`; highlighting every placement of the subcell is a later follow-up.
+- Question: what does the desktop draw for a probe place that starts in another cell than the shown root?
+- Options: (A) nothing, the status reads `not in the shown layout`; (B) every placement of that cell under the shown root; (C) switch the window to that cell.
+- Recommendation: (A) for this round; (B) is a later follow-up.
+- Amended (M9 R9 fix pass, same option): a top-pair place starts at the run's top layout cell (`ProbeResult::layout_top`), so it is withheld the same way when another root is shown; before, it was mapped onto whatever cell was shown. Test: "A top-pair place is drawn only on the run's top cell" (`tests/unit/shell/lvs_probe_test.cpp`).
+
+#### R9-CORE-2: R8-13 for a cell whose only instances are subcircuit calls
+- Status: proposed (M9 round 9 fix pass; implemented as recommended). Not approved here: the round prompt asks that a behaviour no row covers be reported as a proposed row.
+- Question: R8-13 (A) lists each unpaired circuit-2 pin twice with `netgen-compat` ON when both cells hold no device. Does a cell whose only instances are unflattened subcircuit calls count as holding no device? No capture shows this shape.
+- Options: (A) no: the rule applies to cells that hold no instance at all (device or subcircuit call), as netgen's own instance counts include subcircuit calls; such a cell lists its pins once in both modes; (B) yes: count only device instances, so such a cell's pins are doubled with ON; (C) capture first (two cells, one holding only a call of an empty subcircuit, matched by name without a partition), then ON copies it.
+- Recommendation: (A), the code as landed (`lvs/hier/pins.cpp` `bare()`: `instances.empty()`), with (C)'s capture in the next capture batch; reopen if it disagrees. Spec: `lvs-hierarchy` "Pin matching" ("holds no instance"). Test: "R9-CORE-2: a cell whose only instance is a subcircuit call lists its unpaired pins once in both modes" (`tests/unit/lvs/hier/round8_test.cpp`).
 
 ### Findings for other workstreams (no decision needed)
 - `lvs -layout <cell> <file>.sch` in a Magic-mode session (`hefesto-cli --magic`) netlists the schematic with an empty symbol search path unless the session first runs `schematic pdk <variant>`: every PDK symbol is then missing and the schematic side is an empty cell (`Circuit beta_inv contains 0 device instances`, `Top level cell failed pin matching`), with no warning about the missing symbols. The Beta steps run `schematic pdk <variant>` first. Open item for LVSCMD/SCHEM (`lvs/cmd/sources.cpp`, the schematic search path of a layout session).

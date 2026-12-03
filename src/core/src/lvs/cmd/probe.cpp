@@ -152,8 +152,8 @@ const netlist::NetEntry* net_in(const netlist::NameMap& map, std::string_view se
   return nullptr;
 }
 
-/// The sections the instance `instance` may call, most specific first.
-std::vector<std::string> called_sections(const netlist::NameMap& map, std::string_view instance) {
+/// Every section of `map`, sorted and unique (built once per probe).
+std::vector<std::string> all_sections(const netlist::NameMap& map) {
   std::set<std::string> sections;
   for (const auto& entry : map.nets) {
     sections.insert(entry.hier_path);
@@ -161,6 +161,12 @@ std::vector<std::string> called_sections(const netlist::NameMap& map, std::strin
   for (const auto& entry : map.devices) {
     sections.insert(entry.hier_path);
   }
+  return {sections.begin(), sections.end()};
+}
+
+/// The sections (of `sections`) the instance `instance` may call, most
+/// specific first.
+std::vector<std::string> called_sections(const std::vector<std::string>& sections, std::string_view instance) {
   const auto colon = instance.find(':');
   std::vector<std::string> out;
   for (const auto& section : sections) {
@@ -170,7 +176,7 @@ std::vector<std::string> called_sections(const netlist::NameMap& map, std::strin
       out.push_back(section);
     }
   }
-  std::sort(out.begin(), out.end(), [](const std::string& a, const std::string& b) { return a.size() > b.size(); });
+  std::stable_sort(out.begin(), out.end(), [](const std::string& a, const std::string& b) { return a.size() > b.size(); });
   return out;
 }
 
@@ -183,9 +189,22 @@ struct Level {
 
 class Resolver {
  public:
-  Resolver(const netlist::NameMap& map, std::string cell, ProbeResult& out) : map_(map), cell_(std::move(cell)), out_(out) {}
+  Resolver(const netlist::NameMap& map, std::string cell, ProbeResult& out)
+      : map_(map), sections_(all_sections(map)), cell_(std::move(cell)), out_(out) {}
 
-  /// The places of `name` (kind `kind`) in `level`; true when one was found.
+  /// The places of the probed `name` (kind `kind`) from `level`; true
+  /// when one was found.
+  bool resolve_name(ObjectRef::Kind kind, const Level& level, std::string_view name) {
+    failed_.clear();
+    return resolve(kind, level, name, 0);
+  }
+
+ private:
+  /// One level of resolve_name; `name` is a suffix of the probed name.
+  /// Whether a lookup succeeds depends only on the section and the suffix
+  /// (its length, which also fixes the depth), and a failed one adds no
+  /// place, so failures are remembered: a name whose instances each match
+  /// several calls and sections resolves in polynomial time (M9 R9 review).
   bool resolve(ObjectRef::Kind kind, const Level& level, std::string_view name, std::size_t depth) {
     if (direct(kind, level, name)) {
       return true;
@@ -194,11 +213,18 @@ class Resolver {
     if (slash == std::string_view::npos || depth >= kMaxProbeLevels) {
       return false;
     }
+    auto key = std::make_pair(level.section, name.size());
+    if (failed_.contains(key)) {
+      return false;
+    }
     const std::string_view instance = without_slash(name.substr(0, slash));
-    return through_instance(kind, level, instance, name.substr(slash + 1), depth);
+    if (through_instance(kind, level, instance, name.substr(slash + 1), depth)) {
+      return true;
+    }
+    failed_.insert(std::move(key));
+    return false;
   }
 
- private:
   bool direct(ObjectRef::Kind kind, const Level& level, std::string_view name) {
     if (kind == ObjectRef::Kind::device) {
       bool found = false;
@@ -214,7 +240,7 @@ class Resolver {
   bool through_instance(ObjectRef::Kind kind, const Level& level, std::string_view instance, std::string_view rest,
                         std::size_t depth) {
     for (const auto* call : devices_in(map_, level.section, instance)) {
-      for (const auto& section : called_sections(map_, instance)) {
+      for (const auto& section : called_sections(sections_, instance)) {
         Level inner{section, level.use_path};
         inner.use_path.insert(inner.use_path.end(), call->use_path.begin(), call->use_path.end());
         if (resolve(kind, inner, rest, depth + 1)) {
@@ -244,17 +270,39 @@ class Resolver {
   }
 
   const netlist::NameMap& map_;
+  std::vector<std::string> sections_;
   std::string cell_;
   ProbeResult& out_;
+  std::set<std::pair<std::string, std::size_t>> failed_;  // (section, suffix length)
 };
 
-bool schematic_map(const netlist::NameMap* map) {
+template <typename Origin>
+bool holds_origin(const netlist::NameMap* map) {
   if (map == nullptr) {
     return false;
   }
-  const auto is_wire = [](const auto& e) { return std::holds_alternative<netlist::SchematicRef>(e.origin); };
-  return std::any_of(map->nets.begin(), map->nets.end(), is_wire) ||
-         std::any_of(map->devices.begin(), map->devices.end(), is_wire);
+  const auto is_one = [](const auto& e) { return std::holds_alternative<Origin>(e.origin); };
+  return std::any_of(map->nets.begin(), map->nets.end(), is_one) ||
+         std::any_of(map->devices.begin(), map->devices.end(), is_one);
+}
+
+bool schematic_map(const netlist::NameMap* map) {
+  return holds_origin<netlist::SchematicRef>(map);
+}
+
+/// ProbeResult::layout_top: the probed circuit's top cell when its side is
+/// a layout, else the other circuit's.
+std::string layout_top(const LvsResult& result, const ProbeMaps& maps, int circuit) {
+  const PairReport& top = result.reports.back();
+  const auto* own = circuit == 1 ? maps.first : maps.second;
+  const auto* other_map = circuit == 1 ? maps.second : maps.first;
+  if (holds_origin<netlist::LayoutPoint>(own)) {
+    return circuit == 1 ? top.cell1 : top.cell2;
+  }
+  if (holds_origin<netlist::LayoutPoint>(other_map)) {
+    return circuit == 1 ? top.cell2 : top.cell1;
+  }
+  return {};
 }
 
 /// The section of `cell` in a side's map: empty for the top pair's cell.
@@ -272,7 +320,7 @@ void resolve_names(const LvsResult& result, const netlist::NameMap* map, int cir
   Resolver resolver{*map, section, out};  // a place starts from the pair's cell
   const ObjectRef::Kind kind = request.kind == ObjectRef::Kind::device ? request.kind : ObjectRef::Kind::net;
   for (const auto& name : names) {
-    (void)resolver.resolve(kind, Level{section, {}}, name, 0);
+    (void)resolver.resolve_name(kind, Level{section, {}}, name);
   }
 }
 
@@ -363,6 +411,7 @@ diag::Outcome<ProbeResult> probe(const LvsResult& result, const ProbeMaps& maps,
   if (out.layout.empty()) {
     return no_counterpart("layout");
   }
+  out.layout_top = layout_top(result, maps, request.circuit);
   if ((schematic_map(maps.first) || schematic_map(maps.second)) && out.schematic.empty()) {
     out.note = "no schematic counterpart";
   }

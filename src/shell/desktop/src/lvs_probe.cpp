@@ -97,9 +97,11 @@ class AreaCollector final : public connect::NetVisitor {
   std::size_t found_ = 0;
 };
 
-/// The root point of `place`, when it starts at `root` and its uses exist.
-std::optional<db::Point> root_point(const db::CellDef& root, const lvs::LayoutRef& place) {
-  if (!place.cell.empty() && place.cell != root.name()) return std::nullopt;
+/// The root point of `place`, when it starts at `root` and its uses exist;
+/// a top-pair place (empty `cell`) starts at the run's `top` cell.
+std::optional<db::Point> root_point(const db::CellDef& root, std::string_view top, const lvs::LayoutRef& place) {
+  const std::string_view cell = place.cell.empty() ? top : std::string_view{place.cell};
+  if (!cell.empty() && cell != root.name()) return std::nullopt;
   const std::optional<db::Transform> to_root = use_path_transform(root, place.use_path);
   if (!to_root) return std::nullopt;
   return db::apply(*to_root, place.point);
@@ -143,7 +145,7 @@ std::optional<db::Transform> use_path_transform(const db::CellDef& root, const s
 }
 
 LvsProbeAreas lvs_probe_areas(const db::CellDef& root, const tech::Technology& tech, lvs::ObjectRef::Kind kind,
-                              const std::vector<lvs::LayoutRef>& places, bool magic_compat) {
+                              const std::vector<lvs::LayoutRef>& places, bool magic_compat, std::string_view top) {
   LvsProbeAreas out;
   connect::SearchOptions options;
   options.magic_compat = magic_compat;
@@ -151,7 +153,7 @@ LvsProbeAreas lvs_probe_areas(const db::CellDef& root, const tech::Technology& t
     options.connect = [](tech::TileType type) { return tech::TypeMask::of(type); };
   }
   for (const lvs::LayoutRef& place : places) {
-    const std::optional<db::Point> p = out.truncated ? std::nullopt : root_point(root, place);
+    const std::optional<db::Point> p = out.truncated ? std::nullopt : root_point(root, top, place);
     if (!p) {
       ++out.unresolved;
       continue;
@@ -235,6 +237,10 @@ std::vector<std::string> schematic_probe_lines(const netlist::SchematicRef& ref,
     if (name && !name->empty()) return {"schematic hilight clear", "schematic hilight instance " + command_word(*name)};
   }
   return {};
+}
+
+bool same_schematic(const netlist::SchematicRef& ref, const platform::Path& document_path) {
+  return !document_path.empty() && platform::Path{ref.schematic}.lexically_normal() == document_path.lexically_normal();
 }
 
 }  // namespace hefesto::shell

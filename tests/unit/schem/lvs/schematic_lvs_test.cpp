@@ -12,6 +12,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -268,6 +269,31 @@ TEST_CASE("internal nets and devices cross-probe through the matching", XPROBE) 
   CHECK(device.value().object == schem::ObjectRef{schem::ObjectKind::instance, 2});
   // pin_partners() alone pairs only the pins.
   CHECK_FALSE(schem::schematic_to_layout(sides, schem::pin_partners(result), {sch, {schem::ObjectKind::wire, 1}, "mid"}).ok());
+}
+
+TEST_CASE("cross-probing pairs a result with its own run's name maps", XPROBE) {
+  // Regression (M9 R9 review): schematic_lvs_view paired the last result
+  // with names1/names2, which a later `lvs` overwrites while reading its
+  // inputs even when its setup then fails, so cross-probes used another
+  // run's layout map against this run's matching.
+  LvsRun r;
+  REQUIRE(r.run("schematic lvs /w/setup.tcl /w/comp.out").ok());
+  lvs::Session& session = r.s.editor.lvs;
+  const auto recorded = session.name_maps.find("fet");
+  REQUIRE(recorded != session.name_maps.end());
+  // What a later failed run leaves: its own maps in names1/names2.
+  // (another layout's map: `d` at another place).
+  session.names1 = std::make_shared<const hefesto::netlist::NameMap>(hefesto::netlist::NameMap::make(
+      {hefesto::netlist::NetEntry{"d", "d", {}, hefesto::netlist::LayoutPoint{{}, {999, 999}, "metal1"}}}, {}));
+  session.names2 = recorded->second.second;
+  const auto view = schem::schematic_lvs_view(session, "/w/fet.sch");
+  REQUIRE(view);
+  CHECK(view->layout_names == recorded->second.first);
+  CHECK(view->layout_names != session.names1);
+  const auto places = r.run("schematic lvs -tolayout d");
+  REQUIRE(places.ok());
+  REQUIRE(list_of(places.value).size() == 1);
+  CHECK(list_of(list_of(places.value)[0])[3].to_string() == "nd");  // this run's place, not the other map's
 }
 
 TEST_CASE("cross-probing needs an LVS run of this schematic", XPROBE) {

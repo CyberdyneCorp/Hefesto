@@ -392,4 +392,4 @@ Behaviours no Q-row covered, raised by the SHELL workstream of M9 round 9 (`docs
 
 ### R9-SHELL-1 to R9-SHELL-3: the LVS result browser
 - Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation)
-- Resolution: the browser is a card floating over the canvas, top right (R9-SHELL-1); one probe highlights at most 65536 tiles and says `first 65536` beyond that (R9-SHELL-2); a probe place in a subcell pair is not drawn while another root cell is shown, the status reads `not in the shown layout` (R9-SHELL-3).
+- Resolution: the browser is a card floating over the canvas, top right (R9-SHELL-1); one probe highlights at most 65536 tiles and says `first 65536` beyond that (R9-SHELL-2); a probe place in a subcell pair is not drawn while another root cell is shown, the status reads `not in the shown layout` (R9-SHELL-3). Fix pass: a top-pair place is withheld the same way when the shown root is not the run's top layout cell.

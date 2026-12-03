@@ -74,7 +74,9 @@ namespace hefesto::shell {
 /// cancelled and stale, ◆ (info) not run.
 [[nodiscard]] StatusChip lvs_chip(const lvs::StatusChip& chip);
 
-/// True when the first command word of `line` is `lvs` (or `::lvs`).
+/// True when `line` starts an LVS run: its first command word is `lvs` (or
+/// `::lvs`) and the second is not `probe`, or it is `schematic lvs` other
+/// than the `-tolayout` and `-toschematic` cross-probes (M9 R9).
 [[nodiscard]] bool is_lvs_line(std::string_view line);
 
 /// The answer index of "Replace" in lvs_replace_dialog (Window::run_dialog

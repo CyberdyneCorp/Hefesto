@@ -105,6 +105,12 @@ struct ProbeResult {
   /// `no schematic counterpart` when one side is a schematic and neither
   /// the object nor its partner has a schematic place; else empty.
   std::string note;
+  /// The run's top layout cell, which a LayoutRef with an empty `cell`
+  /// starts from: the top pair's cell of the probed circuit when its side
+  /// is a layout, else of the other circuit; empty when neither side has
+  /// layout places (M9 R9 review: the shell draws top-pair places only on
+  /// that cell).
+  std::string layout_top;
 
   friend bool operator==(const ProbeResult&, const ProbeResult&) = default;
 };
@@ -122,8 +128,10 @@ struct ProbeMaps {
 [[nodiscard]] diag::Outcome<ProbeResult> probe(const LvsResult& result, const ProbeMaps& maps,
                                                const ProbeRequest& request);
 
-/// Crafted-input limit (both netgen-compat modes): a probed name with more
-/// hierarchy levels than this is resolved as a plain name only.
+/// Crafted-input limit (both netgen-compat modes, row R9-CMD-5): past this
+/// many hierarchy levels of a probed name, the rest of the name is looked
+/// up as a plain name only, so the probe normally fails with LVS-CMD-011
+/// `no layout counterpart`.
 inline constexpr std::size_t kMaxProbeLevels = 512;
 
 }  // namespace hefesto::lvs

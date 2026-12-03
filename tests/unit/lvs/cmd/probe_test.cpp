@@ -15,6 +15,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <chrono>
 #include <memory>
 #include <string>
 #include <utility>
@@ -222,6 +223,23 @@ TEST_CASE("Highlight unmatched net", "[cap:lvs-command][req:Cross-probing]") {
   CHECK(none.error().text == "no layout counterpart");
 }
 
+TEST_CASE("A probe names the run's top layout cell", "[cap:lvs-command][req:Cross-probing]") {
+  // M9 R9 review: top-pair places carry an empty cell, so the result names
+  // the layout side's top cell for the shell to compare with the shown one.
+  const auto result = lvs_hier_test::run(kInv, kInv);
+  const auto layout = netlist::NameMap::make({layout_net("Y", "", {1, 1})}, {});
+  lvs::ProbeRequest request;
+  request.name = "Y";
+  const auto own = lvs::probe(result, lvs::ProbeMaps{&layout, nullptr}, request);
+  REQUIRE(own.ok());
+  CHECK(own.value().layout_top == result.reports.back().cell1);
+  request.circuit = 2;  // probed from the netlist side: the layout side's cell
+  const auto other = lvs::probe(result, lvs::ProbeMaps{&layout, nullptr}, request);
+  REQUIRE(other.ok());
+  CHECK(other.value().layout_top == result.reports.back().cell1);
+  CHECK_FALSE(other.value().layout_top.empty());
+}
+
 TEST_CASE("A probed name deeper than the level limit is not resolved", "[cap:lvs-command][req:Cross-probing]") {
   const auto result = lvs_hier_test::run(kInv, kInv);
   // Every level names a call of the section `x` into itself.
@@ -240,6 +258,31 @@ TEST_CASE("A probed name deeper than the level limit is not resolved", "[cap:lvs
   const auto shallow = lvs::probe(result, lvs::ProbeMaps{&layout, nullptr}, request);
   REQUIRE(shallow.ok());
   CHECK(shallow.value().layout[0].use_path == std::vector<std::string>{"x", "x"});
+}
+
+TEST_CASE("A failing probe through branching prefix sections stays fast", "[cap:lvs-command][req:Cross-probing]") {
+  // Regression (M9 R9 review): every level tried every call times every
+  // section whose name starts the instance name, and a failing lookup
+  // explored all of them, 2^40 for this name. Failed lookups are remembered.
+  const auto result = lvs_hier_test::run(kInv, kInv);
+  const auto layout = netlist::NameMap::make(
+      {layout_net("n", "X", {1, 1})},
+      {call("Xab", "", {"a"}), call("Xab", "X", {"b"}), call("Xab", "Xa", {"c"})});
+  std::string deep;
+  for (int i = 0; i < 40; ++i) {
+    deep += "Xab/";
+  }
+  lvs::ProbeRequest request;
+  request.name = deep + "zz";
+  const auto start = std::chrono::steady_clock::now();
+  const auto places = lvs::probe(result, lvs::ProbeMaps{&layout, nullptr}, request);
+  CHECK(std::chrono::steady_clock::now() - start < std::chrono::seconds{5});
+  REQUIRE_FALSE(places.ok());
+  CHECK(places.error().code == lvs::cmd_codes::kNoCounterpart);
+  request.name = deep + "n";  // the same name ending in a net of X resolves
+  const auto found = lvs::probe(result, lvs::ProbeMaps{&layout, nullptr}, request);
+  REQUIRE(found.ok());
+  CHECK(found.value().layout.size() == 1);
 }
 
 TEST_CASE("Probing a merged device highlights all of its original devices", "[cap:lvs-command][req:Cross-probing]") {

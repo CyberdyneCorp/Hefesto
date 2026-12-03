@@ -42,6 +42,7 @@
 #include "hefesto/db/transform.hpp"
 #include "hefesto/lvs/cmd/probe.hpp"
 #include "hefesto/netlist/name_map.hpp"
+#include "hefesto/platform/file_system.hpp"
 #include "hefesto/tech/technology.hpp"
 #include "hefesto/view/highlights.hpp"
 
@@ -80,9 +81,12 @@ struct LvsProbeAreas {
 };
 
 /// The paint of `places` under `root` (the caller holds the database lock).
+/// A place with an empty cell starts at the run's top layout cell `top`
+/// (ProbeResult::layout_top), so it is not drawn on another root; an empty
+/// `top` accepts any root.
 [[nodiscard]] LvsProbeAreas lvs_probe_areas(const db::CellDef& root, const tech::Technology& tech,
                                             lvs::ObjectRef::Kind kind, const std::vector<lvs::LayoutRef>& places,
-                                            bool magic_compat);
+                                            bool magic_compat, std::string_view top = {});
 
 /// The union of `areas`; nullopt when empty.
 [[nodiscard]] std::optional<db::Rect> bounding_box(const std::vector<db::Rect>& areas);
@@ -121,5 +125,10 @@ class LvsLayoutHighlight {
 /// when the object is not in `document`.
 [[nodiscard]] std::vector<std::string> schematic_probe_lines(const netlist::SchematicRef& ref,
                                                              const schem::Document& document);
+
+/// True when `ref` is an object of the document saved at `document_path`:
+/// the two paths are equal once lexically normalised (a file name alone
+/// would take `b/inv.sch` for `a/inv.sch`).
+[[nodiscard]] bool same_schematic(const netlist::SchematicRef& ref, const platform::Path& document_path);
 
 }  // namespace hefesto::shell

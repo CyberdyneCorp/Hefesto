@@ -213,11 +213,15 @@ LvsPartnerLookup lvs_partners(const lvs::LvsResult& result, LvsNameMaps maps) {
 
 std::optional<SchematicLvsView> schematic_lvs_view(const lvs::Session& session, const platform::Path& schematic) {
   const std::string file = normal_file(schematic.generic_string());
-  // The last run first (its maps are names1/names2), then the other
-  // documents' last runs.
+  // The last run first, then the other documents' last runs. Each result
+  // is paired with the maps recorded with it: names1/names2 are those of
+  // the latest input read, which may belong to a run that failed or is in
+  // progress (M9 R9 review), as `lvs probe` does.
   if (session.last_document) {
-    const lvs::Session::NameMaps last{session.names1, session.names2};
-    if (auto view = view_of(session, *session.last_document, last, file)) return view;
+    const auto last = session.name_maps.find(*session.last_document);
+    if (last != session.name_maps.end()) {
+      if (auto view = view_of(session, last->first, last->second, file)) return view;
+    }
   }
   for (const auto& [document, maps] : session.name_maps) {
     if (auto view = view_of(session, document, maps, file)) return view;

@@ -424,9 +424,10 @@ BROKEN_Y_BOXES = {
     "gf180mcu": [(1.88, 1.60, 2.20, 3.77), (1.50, 3.00, 2.40, 4.22)],
     "ihp": [(1.00, 1.40, 1.26, 2.89), (0.83, 2.20, 1.33, 3.32)],
 }
-PROBE_UNAVAILABLE = re.compile(r"unknown|ambiguous|bad option|usage|wrong # args|not implemented|no probe subcommand",
-                               re.IGNORECASE)
-PROBE_MISSING = re.compile(r"unable to find file 'probe'")
+# Known gap (open item of M9 R9): `lvs probe net 2 Y` gives no schematic place for a net of an
+# in-memory netlisted .sch. While True, a missing schematic place prints a NOTE; set it to False when
+# the gap is closed so that a missing place fails the step. Every other probe failure always fails.
+SCHEMATIC_PROBE_KNOWN_GAP = True
 
 
 def joined_pdk_root(source: Path, pdk: str, work: Path) -> tuple[Path, str] | None:
@@ -573,9 +574,10 @@ def check_schematic_probe(work: Path, output: str) -> list[str]:
         return [f"lvs probe net 2 Y: {error}"]
     places = SCHEMATIC_PLACE.findall(text)
     if not places:
-        # Open item of M9 R9: the LVSCMD interface on this branch gives no schematic place for a net of
-        # an in-memory netlisted .sch; checked as soon as it does.
-        print("NOTE: lvs probe net 2 Y gives no schematic place in this build; schematic cross-probe not checked")
+        if not SCHEMATIC_PROBE_KNOWN_GAP:
+            return ["lvs probe net 2 Y gave no schematic place"]
+        print("NOTE: lvs probe net 2 Y gives no schematic place (known gap SCHEMATIC_PROBE_KNOWN_GAP); "
+              "schematic cross-probe not checked")
         return []
     problems = []
     for file, kind, index in places:
@@ -608,11 +610,7 @@ def check_probe(pdk: str, work: Path, output: str) -> list[str]:
     names a schematic object of Y."""
     problems: list[str] = []
     points, error = probe_points(output)
-    if PROBE_MISSING.search(output):
-        error = "lvs probe is read as an lvs run (no probe subcommand)"
-    if error and PROBE_UNAVAILABLE.search(error):
-        print(f"NOTE: lvs probe is not available in this build ({error}); layout cross-probe not checked")
-    elif error:
+    if error:
         problems.append(f"lvs probe net 1 Y: {error}")
     elif not points:
         problems.append("lvs probe net 1 Y gave no layout point")
@@ -631,8 +629,7 @@ def lvs_broken_step(cli: str, source: Path, pdk: str, work: Path) -> int:
     problems = check_broken(work)
     if code != 1:
         problems.append(f"exit status {code}, expected 1 (a completed comparison that does not match)")
-    # The cross-probe runs in a second session: before `lvs probe` exists, `lvs probe ...` is read as
-    # an lvs run of a file `probe`, which would replace the exit status checked above.
+    # The cross-probe runs in a second session, so its exit status does not replace the one above.
     _, output = run_lvs_sch(cli, work, root, variant, "beta_inv_broken", "beta_inv.sch", probe=True)
     problems += check_probe(pdk, work, output)
     return report(problems, 0)

@@ -3,7 +3,7 @@
 Normative specs live in `openspec/specs/`; conventions in `docs/spec-conventions.md`; delivery plan in `docs/roadmap.md`.
 Each area has an open-questions log (`docs/decisions/open-questions/<AREA>.md`) and a golden-case inventory (`tests/golden/<AREA>/CASES.md`).
 
-**Totals:** 169 capabilities, 2064 requirements, 4196 scenarios, 1208 open questions.
+**Totals:** 169 capabilities, 2064 requirements, 4198 scenarios, 1208 open questions.
 
 ## Hefesto product (native)
 
@@ -164,7 +164,7 @@ Open questions: [36](decisions/open-questions/LVS.md) · Golden cases: [CASES.md
 
 | Capability | Req | Scen | Purpose |
 |---|---|---|---|
-| [`lvs-command`](../openspec/specs/lvs-command/spec.md) | 9 | 30 | Defines Hefesto's LVS entry points: - the netgen-compatible `lvs` command and its arguments - the lower-level netgen command set exposed to scripts - obtaining the layout netlist f… |
+| [`lvs-command`](../openspec/specs/lvs-command/spec.md) | 9 | 32 | Defines Hefesto's LVS entry points: - the netgen-compatible `lvs` command and its arguments - the lower-level netgen command set exposed to scripts - obtaining the layout netlist f… |
 | [`lvs-comparison-algorithm`](../openspec/specs/lvs-comparison-algorithm/spec.md) | 14 | 22 | Defines how two flat views of a cell pair (circuit 1 and circuit 2) are compared for graph isomorphism. It covers: - the bipartite device/net graph - the initial partition - iterat… |
 | [`lvs-device-reduction`](../openspec/specs/lvs-device-reduction/spec.md) | 9 | 24 | Defines how devices are reduced before and during LVS comparison: - combining parallel devices into one device with several property records - combining series devices into one dev… |
 | [`lvs-hierarchy`](../openspec/specs/lvs-hierarchy/spec.md) | 10 | 29 | Defines hierarchical LVS: - building the bottom-up compare queue of matching cell pairs - the per-pair comparison flow of the `lvs` command - flattening unmatched or mismatched sub… |

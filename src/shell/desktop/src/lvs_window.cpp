@@ -142,7 +142,7 @@ bool MainWindow::show_lvs_schematic(const netlist::SchematicRef& ref) {
   // The Schematic tab highlights the object when it shows its document;
   // descending to another level is the schematic cross-probe API's (SCHEM).
   const schem::OpenDocument* active = schem::active_document(ctx_.editor().schem);
-  if (active == nullptr || platform::Path{ref.schematic}.filename() != active->document.path.filename()) return false;
+  if (active == nullptr || !same_schematic(ref, active->document.path)) return false;
   const std::vector<std::string> lines = schematic_probe_lines(ref, active->document);
   for (const std::string& line : lines) run_line(line);
   return !lines.empty();

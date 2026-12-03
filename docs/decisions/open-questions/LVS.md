@@ -425,4 +425,8 @@ Behaviours no Q-row covered, raised by M9 round 9 (`docs/decisions/m9-decision-t
 
 ### R9-CMD-5: probe hierarchy levels (standing rule for crafted-input limits)
 - Status: approved 2026-12-02 under the standing rule of 2026-11-25 (both modes, the recommended value)
-- Resolution: `lvs probe` peels at most 512 hierarchy levels of one probed name (`lvs::kMaxProbeLevels`).
+- Resolution: `lvs probe` peels at most 512 hierarchy levels of one probed name (`lvs::kMaxProbeLevels`). Past it the rest of the name is looked up as a plain name only, so the probe normally fails with LVS-CMD-011 `no layout counterpart`; failed lookups are remembered per probe (M9 R9 fix pass).
+
+### R9-CORE-2: R8-13 for a cell whose only instances are subcircuit calls
+- Status: proposed (M9 round 9 fix pass; implemented as recommended; question, options and tests in `docs/decisions/m9-decision-table.md` "Rows of round 9")
+- Recommendation: (A): R8-13 doubles the unpaired circuit-2 pins only of cells that hold no instance at all; a cell whose only instances are subcircuit calls lists them once in both modes. A capture of that shape goes into the next capture batch.

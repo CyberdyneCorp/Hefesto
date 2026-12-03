@@ -494,6 +494,29 @@ TEST_CASE("R8-3: a network against a series chain is read as a circuit with netg
   CHECK(check.run(chain, pair).outcome == lvs::PropertyOutcome::match);
 }
 
+TEST_CASE("R8-3: hostile M and S against a series chain saturate with netgen-compat ON",
+          "[cap:lvs-property-matching][req:Series/parallel network reconciliation]") {
+  // Regression (M9 R9 review): folding M into S for the sum multiplied two
+  // netlist counts in int64, so M = S = 2^32 overflowed (UB; UBSan aborts).
+  const Check check = resistor_check(true);
+  const auto chain = device("r:1", {{{"value", "1000"}}, {{"_tag", "+"}, {"value", "1000"}}});
+  const auto hostile = device("r:1", {{{"value", "1000"}, {"M", "4294967296"}, {"S", "4294967296"}}});
+  CHECK(check.run(chain, hostile).outcome == lvs::PropertyOutcome::mismatch);
+  CHECK(check.run(hostile, chain).outcome == lvs::PropertyOutcome::mismatch);
+}
+
+TEST_CASE("Parallel merges of hostile M saturate in either mode",
+          "[cap:lvs-property-matching][req:Series/parallel network reconciliation]") {
+  // Regression (M9 R9 review): merging equal records in parallel added their
+  // M in int64, so two records at the int64 maximum overflowed.
+  for (const bool compat : {false, true}) {
+    const Check check = resistor_check(compat);
+    const auto big = device("r:1", {{{"value", "1000"}, {"M", "9223372036854775807"}},
+                                    {{"value", "1000"}, {"M", "9223372036854775807"}}});
+    CHECK(check.run(big, device("r:1", {{{"value", "1000"}}})).outcome == lvs::PropertyOutcome::mismatch);
+  }
+}
+
 TEST_CASE("R6-3: groups of series branches in parallel are read as a circuit with netgen-compat OFF",
           "[cap:lvs-property-matching][req:Series/parallel network reconciliation]") {
   // NG-RED-04 / NG-RED-07 (P7-2): (1k + 1k) || (1k + x) with the group markers of a

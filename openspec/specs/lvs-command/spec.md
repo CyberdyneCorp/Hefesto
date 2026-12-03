@@ -178,7 +178,7 @@ Only one LVS run at a time SHALL be in progress per document (R3-11):
 
 Runs are never queued.
 
-In the desktop GUI, an `lvs` entered in the command bar or typed in the Console panel while a run is in progress SHALL ask for the confirmation; the Console panel SHALL neither hold such a line nor run it after the running run (M9 round 9; the round-4 interim deviation, in which the Console held it and ran it later, is closed). Other lines typed in the Console during a run still wait until it ends.
+In the desktop GUI, an `lvs` entered in the command bar or typed in the Console panel while a run is in progress SHALL ask for the confirmation; the Console panel SHALL neither hold such a line nor run it after the running run (M9 round 9; the round-4 interim deviation, in which the Console held it and ran it later, is closed). Other lines typed in the Console during a run still wait until it ends. A `schematic lvs` that starts a run (the Run LVS button's `schematic lvs -layout <cell>` included) SHALL ask in the same way; `lvs probe` and the `schematic lvs -tolayout` and `-toschematic` cross-probes start no run, so they SHALL neither ask nor cancel the running run (M9 R9 fix pass).
 Compatibility: native
 (Hefesto decision: docs/decisions/product.md#P-5)
 
@@ -195,6 +195,16 @@ Compatibility: native
 - **GIVEN** an LVS run in progress on the active layout in the desktop GUI
 - **WHEN** the user starts LVS again and confirms the replacement
 - **THEN** the first run SHALL end `cancelled`, and the second SHALL start without blocking the GUI
+
+#### Scenario: Probing during a run leaves it alone
+- **GIVEN** an LVS run in progress in the desktop GUI
+- **WHEN** the user clicks a row of the result browser, which runs `lvs probe net 1 out`
+- **THEN** no replacement SHALL be asked, the run SHALL go on, and the probe SHALL run at once
+
+#### Scenario: Run LVS during a run asks to replace it
+- **GIVEN** an LVS run in progress in the desktop GUI
+- **WHEN** the user presses Run LVS, which issues `schematic lvs -layout inv`
+- **THEN** the replacement SHALL be asked as for a typed `lvs`
 
 #### Scenario: GUI keeps the run when declined
 - **GIVEN** the same run in progress

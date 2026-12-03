@@ -8,6 +8,7 @@
 
 #include "hefesto/shell/lvs_status.hpp"
 
+#include <algorithm>
 #include <tuple>
 #include <utility>
 
@@ -92,13 +93,32 @@ StatusChip lvs_chip(const lvs::StatusChip& chip) {
   return StatusChip{chip_kind(chip.state), chip.text};
 }
 
-bool is_lvs_line(std::string_view line) {
+namespace {
+
+// Removes and returns the next command word of `line` (empty at the end
+// of the command).
+std::string_view next_word(std::string_view& line) {
   const std::size_t start = line.find_first_not_of(kBlanks);
-  if (start == std::string_view::npos) return false;
+  if (start == std::string_view::npos) return {};
   line.remove_prefix(start);
-  const std::size_t end = line.find_first_of(" \t\r\n;");
+  if (line.front() == ';') return {};
+  const std::size_t end = std::min(line.find_first_of(" \t\r\n;"), line.size());
   const std::string_view word = line.substr(0, end);
-  return word == "lvs" || word == "::lvs";
+  line.remove_prefix(end);
+  return word;
+}
+
+}  // namespace
+
+bool is_lvs_line(std::string_view line) {
+  const std::string_view word = next_word(line);
+  if (word == "lvs" || word == "::lvs") {
+    return next_word(line) != "probe";  // `lvs probe` leaves a run alone
+  }
+  if (word != "schematic" && word != "::schematic") return false;
+  if (next_word(line) != "lvs") return false;
+  const std::string_view option = next_word(line);
+  return option != "-tolayout" && option != "-toschematic";  // the cross-probes leave a run alone
 }
 
 PromptDialog lvs_replace_dialog(std::string_view question) {
@@ -241,7 +261,7 @@ bool LvsShellLink::sync_probe() {
     if (root != nullptr && editor_.technology) {
       const db::DatabaseLock::Shared reading(editor_.database_lock);
       areas = lvs_probe_areas(*root, *editor_.technology, probe.request.kind, probe.layout,
-                              editor_.drc.compat_settings().magic_compat);
+                              editor_.drc.compat_settings().magic_compat, probe.layout_top);
     } else {
       areas.unresolved = probe.layout.size();
     }
