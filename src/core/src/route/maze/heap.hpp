@@ -114,6 +114,9 @@ class PointIndex {
   }
 
   [[nodiscard]] std::size_t size() const noexcept { return size_; }
+  /// Bytes held by the table (for the search-memory account): its whole
+  /// capacity, which is at least twice the number of keys.
+  [[nodiscard]] std::size_t bytes() const noexcept { return entries_.capacity() * sizeof(Entry); }
 
  private:
   struct Entry {

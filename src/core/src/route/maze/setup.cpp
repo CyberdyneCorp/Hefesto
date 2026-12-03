@@ -10,6 +10,7 @@
 // Owner: MZ.
 
 #include <algorithm>
+#include <cstdint>
 #include <limits>
 #include <tuple>
 
@@ -111,8 +112,16 @@ void Engine::link_contacts() {
 
 namespace {
 
+// A derived quantity summed in 64 bits, saturated to int: a rescaled width
+// or spacing saturates at INT_MAX (iroute's scaled_value), so sums of them
+// may not fit an int (both modes).
+int saturated(std::int64_t value) {
+  return static_cast<int>(
+      std::clamp<std::int64_t>(value, std::numeric_limits<int>::min(), std::numeric_limits<int>::max()));
+}
+
 std::pair<int, int> bloat_pair(int width, int spacing) {
-  return spacing >= 0 ? std::make_pair(width + spacing - 1, spacing) : std::make_pair(-1, -1);
+  return spacing >= 0 ? std::make_pair(saturated(std::int64_t{width} + spacing - 1), spacing) : std::make_pair(-1, -1);
 }
 
 }  // namespace
@@ -152,7 +161,9 @@ void Engine::compute_bounds_rect() {
     max_width = std::max(max_width, t.width);
     max_spacing = std::max(max_spacing, *std::max_element(t.spacing.begin(), t.spacing.end()));
   }
-  const db::Coord halo = 3 * (max_spacing + max_width + 2);
+  // At most INT_MAX, so the shrunk plane below stays representable (it is
+  // empty for such widths).
+  const db::Coord halo = saturated(3 * (std::int64_t{max_spacing} + max_width + 2));
   bounds_ = db::Rect{db::kPlaneMin + halo, db::kPlaneMin + halo, db::kPlaneMax - halo, db::kPlaneMax - halo};
 }
 
@@ -162,15 +173,15 @@ void Engine::compute_bounds_rect() {
 // sky130A style's metalrdl) is skipped; Magic takes its pitch 0, so every
 // lazy blockage generation covers a point and the search never ends.
 int Engine::automatic_bounds_increment() const {
-  int min_pitch = std::numeric_limits<int>::max();
+  std::int64_t min_pitch = 0;
   for (const std::size_t li : active_layers_) {
     const EngineType& t = layer_type(li);
-    const int pitch = t.width + t.spacing[t.type];
-    if (pitch > 0) {
-      min_pitch = std::min(min_pitch, pitch);
+    const std::int64_t pitch = std::int64_t{t.width} + t.spacing[t.type];
+    if (pitch > 0 && (min_pitch == 0 || pitch < min_pitch)) {
+      min_pitch = pitch;
     }
   }
-  return min_pitch == std::numeric_limits<int>::max() ? 100 : 30 * min_pitch;
+  return min_pitch == 0 ? 100 : saturated(30 * min_pitch);
 }
 
 void Engine::compute_derived() {
@@ -180,7 +191,8 @@ void Engine::compute_derived() {
     const EngineType& t = types_[ti];
     context_radius_ = std::max(context_radius_, *std::max_element(t.bloat_bot.begin(), t.bloat_bot.end()));
   }
-  max_walk_ = req_.style.max_walk_length == -1 ? 2 * context_radius_ : req_.style.max_walk_length;
+  max_walk_ =
+      req_.style.max_walk_length == -1 ? saturated(2 * std::int64_t{context_radius_}) : req_.style.max_walk_length;
   bounds_increment_ = req_.style.bounds_increment;
   if (bounds_increment_ == -1) {
     bounds_increment_ = automatic_bounds_increment();

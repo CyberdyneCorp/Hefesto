@@ -19,6 +19,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <limits>
 #include <utility>
 
@@ -26,17 +27,19 @@
 
 namespace hefesto::route {
 
+// The pitch is summed in 64 bits: a rescaled width saturates at INT_MAX
+// (scaled_value), so width + spacing may not fit an int.
 int derived_window_scale(const MazeStyle& style) {
-  int min_pitch = 0;
+  std::int64_t min_pitch = 0;
   for (const RouteLayer& layer : style.layers) {
     const RouteType& t = layer.route;
     const int own = t.type < t.spacing.size() ? std::max(t.spacing[t.type], 0) : 0;
-    const int pitch = t.width + own;
+    const std::int64_t pitch = std::int64_t{t.width} + own;
     if (t.active && pitch > 0 && (min_pitch == 0 || pitch < min_pitch)) {
       min_pitch = pitch;
     }
   }
-  return std::max(1, (min_pitch + kScmosIrouterPitch / 2) / kScmosIrouterPitch);
+  return static_cast<int>(std::max<std::int64_t>(1, (min_pitch + kScmosIrouterPitch / 2) / kScmosIrouterPitch));
 }
 
 void IrouteSession::reset_from(MazeStyles derived) {

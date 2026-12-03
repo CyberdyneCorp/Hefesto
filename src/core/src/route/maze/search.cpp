@@ -27,13 +27,6 @@
 
 namespace hefesto::route::maze::detail {
 
-namespace {
-
-// Approximate bytes of one hash entry (key, value, node and bucket share).
-constexpr std::size_t kHashEntryBytes = 48;
-
-}  // namespace
-
 bool Engine::interrupted() noexcept {
   if (req_.controls.cancel != nullptr && req_.controls.cancel->load(std::memory_order_relaxed)) {
     cancelled_ = true;
@@ -51,7 +44,7 @@ bool Engine::check_memory() {
   const std::size_t stacks =
       (bloom_stack_.capacity() + straight_stack_.capacity() + downhill_stack_.capacity() + walk_stack_.capacity()) *
       sizeof(PathId);
-  const std::size_t bytes = paths_.capacity() * sizeof(Path) + points_.size() * kHashEntryBytes + max_togo_.bytes() +
+  const std::size_t bytes = paths_.capacity() * sizeof(Path) + points_.bytes() + max_togo_.bytes() +
                             min_cost_.bytes() + min_adj_.bytes() + complete_.bytes() + stacks + plane_bytes_ +
                             estimate_bytes_;
   result_.stats.memory_peak = std::max(result_.stats.memory_peak, bytes);

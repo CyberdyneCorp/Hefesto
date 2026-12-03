@@ -13,8 +13,10 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <array>
+#include <cstdint>
 #include <cstdio>
 #include <filesystem>
+#include <limits>
 #include <memory>
 #include <sstream>
 #include <string>
@@ -242,6 +244,22 @@ TEST_CASE("derived window scale: smallest positive active pitch over scmos's", D
   CHECK(route::derived_window_scale(style) == 9);
   style.layers.push_back(layer(4, 34, 34, true));  // larger: the smallest wins
   CHECK(route::derived_window_scale(style) == 9);
+}
+
+TEST_CASE("derived window scale sums a width near INT_MAX without overflow", DERIVED_REQ) {
+  // A rescale saturates a width at INT_MAX (scaled_value); width + spacing
+  // overflowed an int before, the wrapped pitch was skipped and the scale
+  // was 1. The scale only applies to a derived style (magic-compat OFF).
+  route::MazeStyle style;
+  route::RouteLayer l;
+  l.route.type = 1;
+  l.route.width = std::numeric_limits<int>::max() - 2;
+  l.route.active = true;
+  l.route.spacing.assign(8, 0);
+  l.route.spacing[1] = 10;
+  style.layers.push_back(l);
+  const std::int64_t pitch = std::int64_t{std::numeric_limits<int>::max()} + 8;
+  CHECK(route::derived_window_scale(style) == (pitch + route::kScmosIrouterPitch / 2) / route::kScmosIrouterPitch);
 }
 
 // ------------------------------------------------------------------ tables

@@ -10,6 +10,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <cstdint>
 #include <random>
 #include <unordered_map>
@@ -83,4 +84,21 @@ TEST_CASE("keys that differ only in layer or orientation are distinct points", H
   CHECK(*index.find(detail::PointKey{p, 0, 'V'}) == 2);
   CHECK(*index.find(detail::PointKey{p, 1, 'H'}) == 3);
   CHECK(index.find(detail::PointKey{p, 1, 'V'}) == nullptr);
+}
+
+TEST_CASE("the point index's bytes count its whole table", HASH_REQ) {
+  // The search-memory account (Q-LEGACY-48) counts the table the index
+  // allocates: at least twice as many slots as keys, each a key and an id,
+  // and four times as many right after a growth. The first round-5 account
+  // counted a flat 48 bytes per key, half the table after a growth.
+  Index index;
+  CHECK(index.bytes() == 0);
+  std::mt19937 rng(7);
+  std::size_t most_per_key = 0;
+  for (std::uint32_t id = 0; id < 5000; ++id) {
+    *index.slot(random_key(rng), detail::kNoPath).first = id;
+    REQUIRE(index.bytes() >= 2 * index.size() * (sizeof(detail::PointKey) + sizeof(std::uint32_t)));
+    most_per_key = std::max(most_per_key, index.bytes() / index.size());
+  }
+  CHECK(most_per_key >= 4 * (sizeof(detail::PointKey) + sizeof(std::uint32_t)));
 }

@@ -17,6 +17,9 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
+#include <limits>
+
 #include "maze_fixture.hpp"
 
 using namespace hefesto;
@@ -130,6 +133,27 @@ TEST_CASE("automatic bounds increment with no layer of positive pitch", DERIVED_
   Engine e(req);
   e.init_route();
   CHECK(e.bounds_increment() == 100);  // as with no active layer
+}
+
+TEST_CASE("derived quantities saturate for widths near INT_MAX", DERIVED_REQ) {
+  // A rescale saturates a width at INT_MAX (iroute's scaled_value), so
+  // width + spacing, 30 times the pitch and twice the context radius do not
+  // fit an int: they saturate in both modes (before, they overflowed and
+  // the wrapped, negative pitch was skipped, giving the increment 100).
+  constexpr int kHuge = std::numeric_limits<int>::max() - 2;
+  for (const bool compat : {true, false}) {
+    INFO("magic-compat " << compat);
+    MazeFixture f(route::maze::test::kM1Only, compat);
+    for (route::RouteLayer& l : f.style.layers) {
+      l.route.width = kHuge;
+      std::fill(l.route.spacing.begin(), l.route.spacing.end(), 10);
+    }
+    const auto req = f.request();
+    Engine e(req);
+    e.init_route();
+    CHECK(e.bounds_increment() == std::numeric_limits<int>::max());
+    CHECK(e.max_walk_length() == std::numeric_limits<int>::max());
+  }
 }
 
 TEST_CASE("agent route over a block with a pitch-0 layer with magic-compat on", LAZY_REQ) {
