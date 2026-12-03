@@ -29,7 +29,6 @@
 #include <optional>
 #include <string>
 #include <tuple>
-#include <unordered_map>
 #include <unordered_set>
 #include <vector>
 
@@ -399,7 +398,6 @@ class Engine {
   EstimatePlane estimate_;
 
   std::vector<Path> paths_;
-  std::unordered_map<PointKey, PathId, PointKeyHash> hash_;  // lookup only
   MagicHeap max_togo_{true};
   MagicHeap min_cost_{false};
   MagicHeap min_adj_{false};
@@ -440,9 +438,12 @@ class Engine {
   std::vector<db::Plane> result_planes_;
 
   // --- round 5 MZPERF
-  /// The point hash (Magic's mzPointHash) the search uses; hash_ above is
-  /// no longer used.
+  /// The point hash (Magic's mzPointHash) the search uses.
   PointIndex<PointKey, PointKeyMix> points_;
+
+  // --- round 5 AGENT
+  // setup.cpp: the automatic bounds increment (Q-LEGACY-146).
+  [[nodiscard]] int automatic_bounds_increment() const;
 };
 
 }  // namespace hefesto::route::maze::detail

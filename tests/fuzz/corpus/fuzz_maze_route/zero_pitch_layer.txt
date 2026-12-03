@@ -1,0 +1,17 @@
+style irouter
+layer m2 32 64 256 1
+layer m1 64 32 256 1
+layer nwell 32 64 256 1
+contact via metal1 metal2 1024
+%%
+paint metal1 -400 -2 150 2
+paint metal1 170 -2 400 2
+paint metal1 -400 38 250 42
+paint metal1 270 38 400 42
+paint metal1 -400 78 50 82
+paint metal1 70 78 400 82
+paint metal2 -380 10 -376 14
+paint metal2 376 60 380 64
+start metal2 -380 10
+dest metal2 376 60 380 64
+param bounds -1
