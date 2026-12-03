@@ -48,7 +48,7 @@ def plot_rows() -> list[str]:
 
 class PlotCaseSpecTest(unittest.TestCase):
     def test_every_row_is_authored(self):
-        ids = [f"MISC-PLOT-{n:02d}" for n in range(1, 21)]
+        ids = [f"MISC-PLOT-{n:02d}" for n in range(1, len(SPECS) + 1)]
         self.assertEqual([s.id for s in SPECS], ids)
         self.assertEqual(plot_rows(), ids)
 
@@ -176,7 +176,7 @@ class PlotDeviationBlockTest(unittest.TestCase):
             else:
                 self.assertIn(f"[{spec.id}]\n", block)
                 self.assertEqual("deferred" in entry, spec.id not in m10_cases.PLOT_REPLAYED)
-        self.assertEqual(block.count('deferred = "M10"'), 20 - len(m10_cases.PLOT_REPLAYED))
+        self.assertEqual(block.count('deferred = "M10"'), len(SPECS) - len(m10_cases.PLOT_REPLAYED))
 
     def test_decisions(self):
         saved = set(m10_cases.PLOT_REPLAYED)

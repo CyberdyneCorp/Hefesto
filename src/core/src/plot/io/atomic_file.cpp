@@ -33,6 +33,7 @@
 #include <string>
 #include <system_error>
 #include <utility>
+#include <vector>
 
 #include "hefesto/diag/diagnostic.hpp"
 
@@ -41,12 +42,20 @@ namespace hefesto::plot {
 namespace detail {
 
 /// The temporary file: a C stream created with "wbx" (exclusive) and an
-/// std::streambuf over it.
+/// std::streambuf over it. The put area is a buffer of its own, so the
+/// writers' `<<` of single characters and numbers stays inside the buffer
+/// instead of a virtual overflow and a locked fputc per character (task 14.1,
+/// the plot postscript instruction gate); a failed write of the buffer sets
+/// the stream's badbit, and close() reports a failed last write.
 struct AtomicStream final : std::streambuf {
+  static constexpr std::size_t kBufferBytes = std::size_t{64} * 1024;
+
   std::FILE* file = nullptr;
+  std::vector<char> buffer = std::vector<char>(kBufferBytes);
   std::ostream out{this};
 
   explicit AtomicStream(std::FILE* f) : file(f) {
+    setp(buffer.data(), buffer.data() + buffer.size());
     if (file == nullptr) {
       out.setstate(std::ios::badbit);
     }
@@ -57,30 +66,42 @@ struct AtomicStream final : std::streambuf {
   AtomicStream& operator=(AtomicStream&&) = delete;
   ~AtomicStream() override { close(); }
 
-  /// Closes the C stream; false when the close (its last flush) failed.
+  /// Writes the buffered characters and closes the C stream; false when the
+  /// write or the close (its last flush) failed.
   bool close() noexcept {
     if (file == nullptr) {
       return true;
     }
-    const bool ok = std::fclose(file) == 0;
+    const bool drained = drain();
+    const bool ok = std::fclose(file) == 0 && drained;
     file = nullptr;
     return ok;
   }
 
  protected:
   int_type overflow(int_type c) override {
+    if (!drain()) {
+      return traits_type::eof();
+    }
     if (traits_type::eq_int_type(c, traits_type::eof())) {
       return traits_type::not_eof(c);
     }
-    return file != nullptr && std::fputc(c, file) != EOF ? c : traits_type::eof();
+    *pptr() = traits_type::to_char_type(c);
+    pbump(1);
+    return c;
   }
-  std::streamsize xsputn(const char* s, std::streamsize n) override {
-    if (file == nullptr || n <= 0) {
-      return 0;
+  int sync() override { return drain() && file != nullptr && std::fflush(file) == 0 ? 0 : -1; }
+
+ private:
+  /// Writes the put area to the C stream and empties it; false on a failed write.
+  bool drain() noexcept {
+    const auto pending = static_cast<std::size_t>(pptr() - pbase());
+    setp(buffer.data(), buffer.data() + buffer.size());
+    if (pending == 0) {
+      return true;
     }
-    return static_cast<std::streamsize>(std::fwrite(s, 1, static_cast<std::size_t>(n), file));
+    return file != nullptr && std::fwrite(buffer.data(), 1, pending, file) == pending;
   }
-  int sync() override { return file != nullptr && std::fflush(file) == 0 ? 0 : -1; }
 };
 
 bool sync_unsupported(int error) noexcept {

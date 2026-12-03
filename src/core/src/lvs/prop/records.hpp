@@ -91,6 +91,12 @@ void apply_defaults(Network& network, const Keys& keys);
 [[nodiscard]] std::int64_t count_of(const Record& record, std::size_t key);
 void set_count(Record& record, std::size_t key, std::int64_t count);
 
+/// The product and the sum of two counts, saturated to the int64 range: a
+/// netlist's `M` and `S` are any int64, so a crafted `M=2^32 S=2^32` would
+/// otherwise overflow (M9 R9 review; both netgen-compat modes).
+[[nodiscard]] std::int64_t count_product(std::int64_t a, std::int64_t b) noexcept;
+[[nodiscard]] std::int64_t count_sum(std::int64_t a, std::int64_t b) noexcept;
+
 /// The type of a value with `value` read as `real`.
 [[nodiscard]] PropertyType normal_type(const Value& value) noexcept;
 
@@ -104,6 +110,20 @@ std::size_t reconcile(Network& first, Network& second, const Keys& keys, const P
 /// Folds the multiplier (`series` false: M; true: S) into the additive
 /// properties and collapses consecutive records ("Merging with comb").
 void fold(Network& network, const Keys& keys, bool series, const PropertySettings& settings);
+
+/// R6-3 (A), netgen-compat OFF: folds the whole network into one record by
+/// reading its topology markers as a circuit (records without a marker in
+/// parallel, series terms within a branch, branches in parallel), after
+/// folding M and S into the records. Values are joined by the direction's
+/// add or par rule, or kept when they match. Returns false, and the network
+/// may be partly folded, when two values can be neither joined nor kept or a
+/// multiplier has no property to absorb it.
+[[nodiscard]] bool fold_topology(Network& network, const Keys& keys, const PropertySettings& settings);
+
+/// Whether a record of `network` joins the record before it in series (a
+/// `_tag` series marker without a group marker): the network is a series
+/// chain for R8-3 (A).
+[[nodiscard]] bool carries_series_marker(const Network& network) noexcept;
 
 /// The text of a value for reports: %g, %d or the string.
 [[nodiscard]] std::string value_text(const Value& value);

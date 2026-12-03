@@ -1,0 +1,5 @@
+.include "models/local.lib"
+.include "$PDK_ROOT/sky130A/libs.tech/combined/continuous/nothing.spice"
+X1 a 0 rload
+V1 a 0 1
+.op

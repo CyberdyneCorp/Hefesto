@@ -16,4 +16,4 @@ HEFESTO_LVS_CODE("LVS-SETUP-004", error, "Setup evaluation ran out of its step b
 HEFESTO_LVS_CODE("LVS-SETUP-005", warning, "The run was cancelled during setup evaluation; evaluation stops and the run is cancelled.")
 HEFESTO_LVS_CODE("LVS-SETUP-006", error, "A setup command raised an error (the netgen message, e.g. `No such cell!`); inside a setup file it is reported as LVS-SETUP-001.")
 HEFESTO_LVS_CODE("LVS-SETUP-007", error, "The setup file is larger than the setup-file limit (16 MiB, a crafted-input limit in both modes); nothing is evaluated.")
-HEFESTO_LVS_CODE("LVS-SETUP-008", error, "The setup context is incomplete (a circuit is missing), or its step or time budget is zero or above twice the default.")
+HEFESTO_LVS_CODE("LVS-SETUP-008", error, "The setup context is incomplete (a circuit is missing), or its step or time budget or its read limit (256 `readnet`/`readlib` calls) is zero or above twice the default.")

@@ -1,0 +1,11 @@
+{
+  "exception_type": "PrecheckFailure",
+  "kept": [],
+  "kind": "python",
+  "log": [],
+  "message": "Invalid layers in GDS: {(68, 99)}",
+  "name": "tt-layer_check",
+  "stderr": "",
+  "stdout": "",
+  "verdict": "fail"
+}

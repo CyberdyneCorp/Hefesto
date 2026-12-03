@@ -195,6 +195,11 @@ struct JobRecord {
   bool partial = false;
   /// M9 R3: the result-size estimate when the budget was exceeded, else 0.
   std::uint64_t budget_exceeded = 0;
+  /// M9 R7 (job.json): when the job entered `preparing`, and when it
+  /// reached its final state, by JobManagerOptions::now; nullopt until then
+  /// (a job cancelled while queued never started).
+  std::optional<std::chrono::system_clock::time_point> started;
+  std::optional<std::chrono::system_clock::time_point> finished;
 };
 
 class JobManager {

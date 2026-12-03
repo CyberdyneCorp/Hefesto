@@ -1,0 +1,6 @@
+raw_read(): failed to open file /work/out/schem_sim_07.raw for reading
+extra_rawfile() read: /work/out/schem_sim_07.raw not found or no "op" analysis
+raw_read(): failed to open file /work/out/schem_sim_07.raw for reading
+extra_rawfile() read: /work/out/schem_sim_07.raw not found or no "dc" analysis
+raw_read(): failed to open file /work/out/schem_sim_07.raw for reading
+extra_rawfile() read: /work/out/schem_sim_07.raw not found or no "tran" analysis

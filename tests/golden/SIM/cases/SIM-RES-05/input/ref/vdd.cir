@@ -1,0 +1,16 @@
+* SIM-RES-05 reference deck vdd: input/vdd.cir plus its control block
+* SPDX-License-Identifier: Apache-2.0
+* Copyright 2026 The Hefesto Authors
+Vdd vdd 0 1.8
+R1 vdd out 1k
+C1 out 0 1p
+.tran 10p 5n
+.control
+set numdgt=12
+run
+setplot tran1
+write /work/out/vdd.raw
+let hv_i_vdd_end = i(Vdd)[length(time)-1]
+echo "CSV i_vdd_end,$&hv_i_vdd_end"
+.endc
+.end

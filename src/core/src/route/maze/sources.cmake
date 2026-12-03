@@ -9,6 +9,7 @@ target_sources(hefesto_core PRIVATE
   ${CMAKE_CURRENT_LIST_DIR}/blockage.cpp
   ${CMAKE_CURRENT_LIST_DIR}/contacts.cpp
   ${CMAKE_CURRENT_LIST_DIR}/dest.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/enclosure.cpp
   ${CMAKE_CURRENT_LIST_DIR}/estimate.cpp
   ${CMAKE_CURRENT_LIST_DIR}/estimate_build.cpp
   ${CMAKE_CURRENT_LIST_DIR}/extend.cpp

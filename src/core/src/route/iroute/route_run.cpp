@@ -28,6 +28,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <string>
 #include <utility>
 
 #include "hefesto/db/cell.hpp"
@@ -198,6 +199,16 @@ void emit_messages(Request& q, const maze::RouteResult& r) {
   }
 }
 
+/// With magic-compat OFF at verbosity 2 or more, the engine's search-memory
+/// peak after its statistics (Magic prints no such line, so ON mode keeps
+/// Magic's output): the figure route-bench gates against 256 MiB.
+void report_search_memory(Request& q, const maze::RouteResult& r) {
+  if (q.magic_compat || q.style.verbosity < 2) {
+    return;
+  }
+  q.out.print("  Search memory peak: " + std::to_string(r.stats.memory_peak) + " bytes\n");
+}
+
 /// The request: the destinations, then the starts (irRoute's MZAddDest
 /// before MZAddStart), with a copy of the session style.
 std::optional<maze::RouteRequest> build_request(Request& q, const RouteOptions& o, const RouteFrame& f) {
@@ -243,6 +254,7 @@ std::optional<maze::ResultCode> run_route(Request& q, const RouteOptions& o) {
     ++q.session.user_interrupts;  // the key, not the deadline or the memory limit
   }
   emit_messages(q, result);
+  report_search_memory(q, result);
   report_result(q, result);
   clean(q, req->controls.keep_estimates ? std::optional{std::move(result.estimates)} : std::nullopt);
   return result.code;

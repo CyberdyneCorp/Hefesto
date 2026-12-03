@@ -128,6 +128,17 @@ target_sources(hefesto_shell_desktop PRIVATE
   src/extract_button.cpp
   src/m7_window.cpp)
 
+# M10 (openspec/changes/m10-plot-route tasks 13.2, 13.3, SHELL): File > Export
+# Image… (view model and dialog) and the maze helper panel (Options > Maze Router).
+target_sources(hefesto_shell_desktop PRIVATE
+  src/maze_helper_model.cpp
+  src/maze_helper_panel.cpp
+  src/maze_helper_window.cpp
+  src/plot_export_dialog.cpp
+  src/plot_export_model.cpp
+  src/plot_export_window.cpp
+  src/plot_route_job_host.cpp)
+
 # POSIX host services (fcntl locks, file ownership/ctime, process liveness,
 # posix_spawn process runner): hefesto::platform_posix, and the HTTPS Fetcher
 # (URLSession or libcurl): hefesto::platform_net, both added by the root
@@ -194,3 +205,12 @@ install(TARGETS hefesto RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(DIRECTORY "${PROJECT_SOURCE_DIR}/assets/fonts" "${PROJECT_SOURCE_DIR}/assets/icons"
         DESTINATION ${CMAKE_INSTALL_DATADIR}/hefesto/assets)
 install(DIRECTORY "${PROJECT_SOURCE_DIR}/assets/schematic" DESTINATION assets)
+
+# M9 R9 (openspec/changes/m9-lvs-simulation task 17.2, LVS half, SHELL): the LVS
+# result browser (rows, card), cross-probing (layout highlights, schematic
+# objects) and the main window's LVS chip, browser and Run LVS wiring.
+target_sources(hefesto_shell_desktop PRIVATE
+  src/lvs_browser.cpp
+  src/lvs_panel.cpp
+  src/lvs_probe.cpp
+  src/lvs_window.cpp)

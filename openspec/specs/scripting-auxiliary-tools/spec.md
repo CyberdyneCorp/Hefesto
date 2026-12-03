@@ -78,14 +78,20 @@ Differences from the script (Q-SCRIPT-60..63):
 
 The maze helper's acceptance of a route result (`routenet`) SHALL take `Route success`, `Route best before interrupt` and `Route already routed` as routed and any other result as a failure.
 
-The script also defines an interactive "maze helper" window, with lists of unrouted and routed nets, route/rip-up/verify actions, and saving and loading of failed nets. It is reachable from the wrapper's Options menu as `Maze Router`. Hefesto provides the helper as a desktop panel (not on iPadOS) driving the same commands, with two differences from Magic's script, in both `magic-compat` settings:
+The script also defines an interactive "maze helper" window, with lists of unrouted and routed nets, route/rip-up/verify actions, and saving and loading of failed nets. It is reachable from the wrapper's Options menu as `Maze Router`. Hefesto provides the helper as a desktop panel (not on iPadOS) driving the same commands, with these differences from Magic's script (in both `magic-compat` settings unless a setting is named):
 - **Nets with fewer than two pins (Q-LEGACY-49).** Routing such a net leaves it in the unrouted list with a console note and goes on with the next selected net (Magic's helper stops with an unset-variable Tcl error, or reuses the previous net's result).
 - **No parameter window (Q-LEGACY-54).** The helper has no Params button; Magic's `genmazeparams` window fails before it opens. The route parameters are set with `iroute layers`, `iroute contacts`, `iroute spacings` and `iroute wizard`.
+- **Netlist line rules (Q-SCRIPT-70).** The helper reads a netlist with the line rules of `mazeroute` (Q-SCRIPT-60): with `magic-compat` ON only an empty line separates nets; with it OFF a line of spaces and tabs also separates nets and a line starting with `#` is a comment.
+- **Size limit (Q-SCRIPT-71).** A netlist or failed-net file larger than 64 MiB is refused with `File <file> is larger than 67108864 bytes; nothing loaded.` and the lists are kept; the limit also holds for a file that grows after its size is checked (the read stops past the limit).
+- **Save failed target (Q-LEGACY-138).** Save failed… proposes `<netlist>.failed` and writes the file the user chose (Magic's `savefailed` writes the failed nets over the loaded netlist file).
+- **Interrupt (Q-LEGACY-139).** While a Route run goes, Route becomes Interrupt; it stops the running route through the interrupt token and no further net is attempted.
+- **Endpoint obstruction flag (Q-LEGACY-140).** With `magic-compat` ON the flag that obstructs net endpoints before routing survives loading a new netlist (Magic's `set $Opts(preproutes) 0` sets a variable named after the flag's value); with it OFF loading a netlist clears it.
+- **Sort (Q-LEGACY-141).** Nets with more pins come first, and nets with the same pin count by their leftmost pin, as `sortnets`. With `magic-compat` ON the nets are compared in the order of Tcl's `lsort -command` merge sort and each comparison of two nets with the same pin count runs `goto` on every pin of both, so the console lines and the final box are Magic's; with it OFF each net that shares its pin count with another is looked up once and the box is restored afterwards.
 
 The `.net` fallback and the chain order are reproduced in both `magic-compat` settings (Q-SCRIPT-30, resolution: replicate). The script drives `iroute` (capability `router-maze-iroute`), so it is provided and tested together with that capability.
 Compatibility: behavioral
 
-(Magic ref: tcltk/mazeroute.tcl:1-675, textio/txCommands.c:1491-1510, netmenu/NMnetlist.c:468-485) (See Q-SCRIPT-30, Q-SCRIPT-60, Q-SCRIPT-61, Q-SCRIPT-62, Q-SCRIPT-63, Q-LEGACY-49, Q-LEGACY-54.)
+(Magic ref: tcltk/mazeroute.tcl:1-675, textio/txCommands.c:1491-1510, netmenu/NMnetlist.c:468-485) (See Q-SCRIPT-30, Q-SCRIPT-60, Q-SCRIPT-61, Q-SCRIPT-62, Q-SCRIPT-63, Q-SCRIPT-70, Q-SCRIPT-71, Q-LEGACY-49, Q-LEGACY-54, Q-LEGACY-138, Q-LEGACY-139, Q-LEGACY-140, Q-LEGACY-141.)
 
 #### Scenario: Chain routing order
 - **GIVEN** a `.net` file whose first line is a header, followed by the lines `a`, `b`, `c`, an empty line, and `d`, `e`
@@ -146,6 +152,66 @@ Compatibility: behavioral
 - **GIVEN** the maze helper with the nets `n1` (pins `a`, `b`) and `n2` (pin `c` only) selected in the unrouted list
 - **WHEN** the user runs Route
 - **THEN** `n2` stays in the unrouted list with a console note, and `n1` is routed as a chain
+
+#### Scenario: Helper failed net put back reordered
+- **GIVEN** the maze helper with the net `VDD p1/s n2/s p3/s` selected and its second route answering `Route unroutable`
+- **WHEN** the user runs Route
+- **THEN** the routes are `iroute route -slabel VDD -dlabel p1/s -timeout 3` then `-slabel p1/s -dlabel n2/s`, and the net goes back to the unrouted list where the selection started as `p1/s n2/s p3/s VDD` (Magic's `routenet`)
+
+#### Scenario: Helper Verify of a routed net
+- **GIVEN** a routed net whose layout carries a label not in the net
+- **WHEN** the user runs Verify on it
+- **THEN** the console shows Magic's `ERROR:  Net entry <x> in layout is not in the netlist!` line and the net moves to the unrouted list; a net whose labels match prints `VERIFIED` and stays
+
+#### Scenario: Helper Interrupt (Q-LEGACY-139)
+- **GIVEN** a Route run over several selected nets
+- **WHEN** the user presses the panel's Interrupt during a route
+- **THEN** that route is stopped through the interrupt token, its net is judged by `routenet`'s acceptance when it was the net's last route (else it stays as it was), and no further net is attempted
+
+#### Scenario: Interrupt during a helper run
+- **GIVEN** the desktop maze helper running Route over three selected nets
+- **WHEN** the user clicks Interrupt while the second route of the first net searches, or in a frame drawn between two of the run's commands
+- **THEN** the click is taken mid-run (the desktop draws frames between the run's commands and while one reports); a running route stops at its next check of the interrupt token, a click between two commands sets no token, the run ends after the current route, the nets not yet tried stay selected in the unrouted list, DRC is turned back on as the run ends, and until then the panel's other buttons and lists take no action and console lines wait
+
+#### Scenario: Helper netlist lines with magic-compat ON (Q-SCRIPT-70)
+- **GIVEN** `magic-compat` ON and a netlist whose nets are separated by a line of spaces and hold a line `# note`
+- **WHEN** the helper loads it
+- **THEN** only empty lines separate nets, so the line of spaces and `# note` are pins of the nets they appear in
+
+#### Scenario: Helper netlist lines with magic-compat OFF (Q-SCRIPT-70)
+- **GIVEN** `magic-compat` OFF and the same netlist
+- **WHEN** the helper loads it
+- **THEN** the line of spaces separates nets and `# note` is a comment that names no pin
+
+#### Scenario: A new netlist keeps the obstruction flag with magic-compat ON (Q-LEGACY-140)
+- **GIVEN** `magic-compat` ON and the endpoint obstruction flag set
+- **WHEN** the helper loads another netlist
+- **THEN** the flag is still set
+
+#### Scenario: A new netlist clears the obstruction flag with magic-compat OFF (Q-LEGACY-140)
+- **GIVEN** `magic-compat` OFF and the endpoint obstruction flag set
+- **WHEN** the helper loads another netlist
+- **THEN** the flag is cleared
+
+#### Scenario: Save failed proposes the .failed file (Q-LEGACY-138)
+- **GIVEN** the helper with the netlist `inv.net` loaded and unrouted nets
+- **WHEN** the user runs Save failed…
+- **THEN** the proposed file is `inv.failed`, the unrouted nets are written to the file the user chose, one Tcl list per line, and `inv.net` is unchanged
+
+#### Scenario: Helper files over 64 MiB are refused (Q-SCRIPT-71)
+- **GIVEN** a netlist or failed-net file larger than 67108864 bytes, or one that grows past that size while it is read
+- **WHEN** the helper loads it with Load netlist or Load failed…
+- **THEN** the console shows `File <file> is larger than 67108864 bytes; nothing loaded.` and the lists are unchanged
+
+#### Scenario: Helper Sort with magic-compat ON (Q-LEGACY-141)
+- **GIVEN** `magic-compat` ON and unrouted two-pin nets `x`, `y`, `z`, `w`
+- **WHEN** the user runs Sort
+- **THEN** the nets are ordered by their leftmost pin and the `goto` lines are those of Tcl's merge sort comparing (x, y), (z, w), (y, w), (x, w), (x, z), each running `goto` on both nets' pins, so the box ends where Magic's does
+
+#### Scenario: Helper Sort with magic-compat OFF (Q-LEGACY-141)
+- **GIVEN** `magic-compat` OFF and unrouted nets with pin counts 2, 3 and 2
+- **WHEN** the user runs Sort
+- **THEN** the three-pin net comes first, only the two two-pin nets are looked up, each once, and the box is restored
 
 ### Requirement: Console integration
 When run under the tkcon console, the console interpreter SHALL provide:

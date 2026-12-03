@@ -1,0 +1,19 @@
+* SIM-RES-03 reference deck stiff: input/stiff.cir plus its control block
+* SPDX-License-Identifier: Apache-2.0
+* Copyright 2026 The Hefesto Authors
+V1 in 0 pulse(0 5 1n 1f 1f 1n 2n)
+R1 in out 1
+D1 out 0 dmod
+C1 out 0 1f
+.model dmod d is=1e-14
+.options reltol=1e-20 abstol=1e-30 vntol=1e-30 chgtol=1e-40
+.tran 1p 10n
+.control
+set numdgt=12
+run
+setplot tran1
+write /work/out/stiff.raw
+let hv_t_last = time[length(time)-1]
+echo "CSV t_last,$&hv_t_last"
+.endc
+.end

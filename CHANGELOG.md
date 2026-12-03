@@ -4,6 +4,70 @@ User-visible changes to Hefesto, newest first. Milestone details live in
 `openspec/changes/` and `docs/roadmap.md`; this file lists what a user of a
 release notices.
 
+## Unreleased (M10: plotting and routing, round 5)
+
+### Changed
+
+- **Faster maze routes.** The maze engine looks points up from recently found tiles, skips blockage paints that change nothing and keeps its point hash in one array; routes, costs and messages are unchanged.
+
+### Fixed
+
+- **`plot pnm` sizes the image as Magic does**: with magic-compat ON a pending DRC check area enters the image's bounding box and DRC error and hint tiles are drawn (sky130A block: 4000 x 796, as Magic); OFF leaves the check area out (Q-MISC-136, Q-MISC-137).
+- **A maze route over a large block with a layer that has no width rule no longer runs for hours** (the automatic bounds increment skips layers of pitch 0, Q-LEGACY-146; the derived `irouter` style's search window follows the technology's pitch, Q-LEGACY-147; `iroute verbosity 2` with magic-compat OFF prints the search-memory peak).
+- **Export Image's Stop and the maze helper's Interrupt take a click while the export or the Route run goes** (frames are drawn during the job; `PlotRouteJobHost`).
+- **The maze router's search-memory peak counts the point hash's whole table**, so the figure `iroute verbosity 2` prints and `router.max-search-memory` checks is no longer about half the table's size after it grows; the maze engine caps route widths and spacings at 2^25 so its derived quantities cannot overflow.
+
+## Unreleased (M10: plotting and routing, round 4)
+
+### Added
+
+- **Contributor guide for plotting and routing.**
+  `docs/contributing/plot-route.md` describes the plot, view-export and
+  route areas with their owners and tests, the `magic-cairo` capture
+  variant, the five plot and route fuzz targets and how to run them, and
+  how to regenerate the PNM Lanczos table.
+- **File > Export Image… in the desktop.** A dialog for PostScript, PNM,
+  SVG and PNG export of the box or the whole cell; each export runs the
+  typed `plot` command, echoed in the console. The dialog's Stop does not
+  yet take a click while an export runs (open item).
+- **Maze helper panel (Options > Maze Router).** Load a netlist, route,
+  rip up and verify nets, sort them, build a fence, and save or load the
+  failed nets, as Magic's maze-router helper does (Q-LEGACY-138..141,
+  Q-SCRIPT-70; the 64 MiB file limit Q-SCRIPT-71, applied to the read
+  itself). Sort with magic-compat ON looks nets up in the order of Tcl's
+  merge sort, as Magic does.
+- **Plot and route benchmarks.** `bench/plot/` and `bench/route/` with the
+  `plot-bench` and `route-bench` jobs of `perf.yml`: callgrind counts
+  against Magic for `plot postscript`, `plot pnm`, the routed LEG-MZ cases
+  and a 20-net `mazeroute`, the `plot pnm` memory and the agent route time.
+
+### Changed
+
+- **Exit check table.** The M10 plotting and routing section of
+  `docs/roadmap.md` has an exit table, with one row per item of design
+  D24 and its status and run id.
+- **CORE-NOTIMPL-010 retired.** The plot and route scaffold stubs are gone;
+  the code's row stays, never reused.
+- **Plot files are written through a 64 KiB buffer**, so `plot postscript`
+  and `plot pnm` no longer write a character at a time.
+
+### Fixed
+
+- **`incr` of a missing variable by a non-integer no longer leaks.**
+  Tcl 8.6.16 kept the new 0 it starts the variable from when the increment
+  failed (`incr nosuch notanint`), in scripts and LVS setup files alike;
+  Hefesto now carries a Tcl patch for it
+  (`third_party/patches/tcl/0002-incrobjvar-free-new-zero-on-error.patch`).
+- **A walled-in maze-route destination no longer hangs the search.**
+  Without a bloom limit, a destination enclosed by other mask data made
+  the search run forever, as in Magic; it now ends as an exhausted search
+  (`Route failure`), in both modes (Q-LEGACY-130): before the first bloom,
+  or, when the first blockage does not reach the wall, at a later check
+  that generates the blockage on a copy of the planes. The search-memory
+  account of the blockage planes is constant time.
+- **The `mzrouter` section's errors are reported on a failed technology
+  load** (LEG-MZ-02 replays).
+
 ## Unreleased (M10: plotting and routing, round 3)
 
 ### Added
@@ -176,6 +240,44 @@ release notices.
 
 ### Added
 
+- **LVS end to end (round 9).** `lvs probe net|device|pin <circuit>
+  <name> [<cell>]` and `lvs probe clear` cross-probe a result to the
+  layout (use path, point, type) and the schematic (file, object); a
+  merged device lists its original devices. `schematic lvs [-layout
+  <cell>] [<setup>]` compares the open schematic with a layout cell using
+  the schematic PDK's netgen setup, and `schematic lvs -tolayout` /
+  `-toschematic` cross-probe its last run. In the desktop app the LVS
+  chip opens a result browser card (pairs, mismatches, pins, properties,
+  `comp.out`) whose rows highlight their layout and schematic places;
+  the Schematic tab's top bar has Run LVS; a schematic edit after a run
+  makes the chip stale. `hefesto-cli --netgen` is a netgen-style console
+  (netgen's banner and texts with netgen-compat ON, R9-CMD-1 to -4). With
+  netgen-compat ON a network summed against a series chain counts every
+  record (R8-3, R9-CORE-1), and R8-13 is approved.
+
+### Fixed
+
+- The schematic side of `lvs` is netlisted with `lvs_ignore` on, so
+  instances marked `lvs_ignore=true` are no longer compared.
+- `lvs` prints `Reading netlist file <file> for <name>` with the name as
+  written, prints `-json`/`-list` messages before the reads and reports
+  setup error lines as warnings.
+
+### Added (earlier rounds)
+
+- **LVS decisions of 2026-12-01 (round 8).** Setup files can `readnet`
+  and `readlib` through the sandboxed file service (at most 256 reads per
+  evaluation; `writenet` stays refused); `cells` prints netgen's hash-table
+  header and `Cell:` lines; `-current` names the cell read last. With
+  netgen-compat ON a zero-valued device joining two ports of circuit 2 is
+  kept as netgen keeps it, a `-noflatten` pattern prohibits only its first
+  match, and CDL `$[name]` models keep the whole token; with it OFF
+  merged series/parallel networks are compared by their electrical value.
+  The binary-input check reads only the first token of an unknown card.
+  Pin matching by name is linear in the port count. With netgen-compat ON
+  an unpaired circuit-2 pin is listed twice in the pin table, as netgen
+  lists it, when each cell of the pair is a placeholder or holds no device
+  (R8-4, proposed R8-13).
 - **M9 decisions (G0).** The M9 decision table (LVS, simulation, advanced
   simulation) is approved and its spec changes are in `openspec/specs/`.
   The simulation engine is pinned to ngspice-47 (`a80f6e3e`) and every
@@ -276,6 +378,14 @@ release notices.
   `.ext` files (`use` records flattened). New Verilog input limits (bus
   width, elaborated bits, generate iterations and tokens, nesting
   depth) stop a read with LVS-READ-028 in both modes.
+- **Schematic results.** `schematic annotate on [<job>]|off` and `xschem
+  annotate_op` show a simulation's operating point in the
+  `@spice_get_*` texts (`-` for an unsaved vector, `0.0` on ground);
+  `schematic probe` returns the traces of a net or the selection
+  (`v(out)`, `i(r2)`); graph boxes, trace-to-net cross-probing, raw file
+  export and schematic-to-layout cross-probing through an LVS result
+  have their core models. `xschem annotate_op` no longer answers
+  "not implemented yet"; with no results it raises SCHEM-SIM-006.
 
 ### Changed
 
@@ -296,6 +406,28 @@ release notices.
   such as `1e-6`. 39 `comp.out`/`comp.json` golden outputs now replay.
 - **`si` in the command bar** runs `sideways` again with magic-compat ON, as
   in Magic; with it OFF it is ambiguous between `sideways` and `sim`.
+- **Layout simulation in parasitic mode `rc`.** The resistor network
+  nodes of a net that `extresist` split are mapped as nodes of that net,
+  named after the net rather than a well under them, so probes, op labels
+  and the 3D overlays find them; each `extresist` resistor gets the width
+  and thickness of its wire from the layout, so the 3D view shows current
+  density for a layout simulation. The SPICE text is unchanged.
+- **Simulation round 7.** The PDK model descriptors of sky130A/B,
+  gf180mcuC/D and sg13g2 are bundled (model lines, corners, init commands);
+  every job is loaded with exactly one `set ngbehavior=` (`hsa` without a
+  PDK). Deck files resolve through `$PDK_ROOT`/`$PDKPATH`, the PDK's model
+  folder and the project folder; a schematic deck's missing files are
+  commented out with a warning, and analyses inside a kept `.control`
+  section count. Every job is stored in `sim/<job-id>/` with `job.json`
+  when it ends, also when it was started without `-wait`. A labelled net
+  with a dot in its name (`bus.1`) is no longer taken for a resistor
+  network node; `$PDK_ROOT` without a PDK store is an error instead of a
+  path at the filesystem root; and a graph box's out-of-range `dataset`
+  is ignored.
+- **`schematic simulate` shares the `sim` job store** (it also writes
+  `job.json`) and comments out a testbench's missing include files like
+  `sim run`; probing a schematic net finds its vector instead of answering
+  "not implemented".
 
 ## Unreleased (M8: schematic capture, in progress)
 

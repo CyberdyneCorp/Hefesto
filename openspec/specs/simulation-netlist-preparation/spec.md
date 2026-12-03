@@ -81,6 +81,11 @@ Compatibility: native
 - **WHEN** a layout simulation runs and then the user runs `ext2spice`
 - **THEN** the interactive run SHALL still use format hspice
 
+#### Scenario: Reuse warning without a staleness check
+- **GIVEN** a testbench with `extraction: reuse` whose DUT `inv` has not changed since its last extraction
+- **WHEN** the deck is prepared
+- **THEN** the job log SHALL still get the warning `Simulating stale extraction of inv` (`SIM-DECK-019`): the warning is given whenever reuse is set, without checking whether the extraction is stale (decision R5-2 (f), approved 2026-12-01)
+
 ### Requirement: Parasitic modes
 A layout DUT SHALL be netlisted in one of three parasitic modes:
 
@@ -108,6 +113,11 @@ Compatibility: native
 - **WHEN** the deck is prepared again with no edit
 - **THEN** resistance extraction SHALL NOT run again (`leaf` never gets a `.res.ext` file, and `top.res.ext` is current)
 
+#### Scenario: Resistance extraction runs on the DUT cell
+- **GIVEN** a DUT `sub` with a `.ext` file and no `.res.ext` file, a box in another cell, and session `extresist` options that pass every net over
+- **WHEN** the deck is prepared in mode `rc`
+- **THEN** resistance extraction SHALL run on `sub` (not on the box cell) with Magic's default options for that run only, and the session's `extresist` options SHALL be unchanged afterwards (decision R5-2 (c), approved 2026-12-01; both `magic-compat` modes)
+
 #### Scenario: Mode none has no capacitors
 - **WHEN** a DUT is netlisted in mode `none`
 - **THEN** it SHALL contain no capacitor line whose name starts with `C` and whose value comes from extraction
@@ -127,7 +137,13 @@ For each resistor network node created by an `rnode` record in mode `rc`, the ma
 
 As implemented (M9 R5):
 - The netlister's map (Q-LVS-33 (a)) has one entry per net of each subcircuit section. The simulation map is built instance by instance from the DUT down: each net of a section gets one entry per instance of that section, its `point` use path prefixed with the use path of the instance (the use id is the call's name without its `X`, `|` read as `,`). A port of an instantiated subcircuit is the parent's node and gets no entry of its own; a `.global` name gets one entry, with `simName` the lowercased global name.
-- An rnode is a node `<net>.<suffix>` of the same section that the netlister's map does not name; its entry carries the net's `layoutName` and `point`, and `rnode` holds its name.
+- An rnode is a node `<net>.<suffix>` of the same section that the netlister's map does not name, where `<suffix>` is one that `extresist` generates: `t`, `n` or `r` followed by decimal digits (a labelled net such as `bus.1` is no rnode); its entry carries the net's `layoutName` and `point`, and `rnode` holds its name.
+- A `.global` net gets one entry, named by the global, however many sections write it (decision R5-2 (d), approved 2026-12-01).
+
+As implemented (M9 R7, SIMLAYOUT), in both `magic-compat` modes:
+- The netlister lists each `rnode` as a node of its own. A node `<net>.<suffix>` of a section that ends a `.res.ext` resistor of that section (the netlister's map lists those resistors) is an rnode of `<net>`, whether or not `extresist` killed `<net>`. When the map has an entry for `<net>`, its rnodes carry that entry's `layoutName` and `point`; when `extresist` killed `<net>` (no entry of its own), its rnodes carry the `layoutName` of the node at the first rnode's point and each keeps its own point.
+- `layoutName` is computed on the right paint where several planes have paint at the point (a diffusion inside a well): on the tile type the netlister's map gives for the net (the `.ext` node's layer); for the rnodes of a killed net, whose `rnode` lines carry no layer, on the paint whose node also reaches the next two rnodes' points; else, as before, on the first plane's paint.
+- The map also carries the segment geometry of the DUT subcircuit's `.res.ext` resistors (capability `simulation-ui-and-crossprobe`, Requirement "Data feed to 3D overlays"); the DUT text is not changed (no `w=`), so it stays the netlister's.
 - An entry whose map entry has no layout point, or whose point the naming rule cannot name, keeps an empty `layoutName` (a probe then resolves it by connectivity, or not at all) and the job log gets the warning `SIM-DECK-020` naming the net.
 - The map is bounded by Requirement "Deck limits".
 
@@ -150,6 +166,31 @@ Compatibility: native
 - **WHEN** the map is built
 - **THEN** it SHALL have entries with `rnode` `a.t0` and `a.n0`, each with the `layoutName` and point of `a`
 
+#### Scenario: Rnodes of a net extresist killed
+- **GIVEN** a DUT netlisted in mode `rc` whose net `out` `extresist` killed, leaving rnodes `out.t0` to `out.t3` that the netlister lists as nodes of their own
+- **WHEN** the map is built
+- **THEN** it SHALL have entries with `rnode` `out.t0` to `out.t3`, each with `layoutName` `out` and its own `rnode` point, and no entry with `spiceName` `out`
+
+#### Scenario: Labelled net with a dot
+- **GIVEN** a DUT netlisted in mode `rc` with nets `bus` and `bus.1`, whose network `extresist` split into `bus.1` (the name Magic keeps for one node) and the rnode `bus.1.t0`
+- **WHEN** the map is built
+- **THEN** `bus.1` SHALL be an entry of its own with an empty `rnode` and `layoutName` `bus.1`, and `bus.1.t0` SHALL be an rnode of `bus.1`, never of `bus`
+
+#### Scenario: Node inside a well
+- **GIVEN** a DUT whose rnode `out.t0` lies at a point on a pfet drain inside an n-well, and whose net `VDD` has its map point inside the same well
+- **WHEN** the map is built
+- **THEN** `out.t0` SHALL have `layoutName` `out` and `VDD` SHALL have `layoutName` `VDD`, never the name of the well's node
+
+#### Scenario: Global net
+- **GIVEN** a DUT `buf` with two instances of `inv`, whose section writes the `.global` net `VDD`
+- **WHEN** the map is built
+- **THEN** it SHALL have exactly one entry with `spiceName` `VDD`, with `simName` `vdd`
+
+#### Scenario: Net the naming rule cannot name
+- **GIVEN** a DUT net `B` whose netlister map entry has no layout point
+- **WHEN** the map is built
+- **THEN** the entry SHALL keep an empty `layoutName`, preparation SHALL go on, and the job log SHALL get the warning `SIM-DECK-020` naming `B` (decision R5-2 (e), approved 2026-12-01)
+
 #### Scenario: Internal node of a subcell
 - **GIVEN** DUT cell `buf` containing instance `inv_0` of cell `inv`, whose local net `mid` is not a port
 - **WHEN** the map is built
@@ -164,6 +205,11 @@ Compatibility: native
 - **GIVEN** DUT cell `top` with distinct nets labelled `OUT` and `out`
 - **WHEN** the map is built
 - **THEN** the entry with `spiceName` `out__c1` SHALL have `layoutName` `out` and a point on the net labelled `out`
+
+#### Scenario: Vector names of a two-instance layout DUT (SIM-NET-03)
+- **GIVEN** cell `buf` with instances `inv_0` and `inv_1` of cell `inv`, netlisted with the forced settings and simulated with save mode `all`
+- **WHEN** the vectors of the transient plot are listed
+- **THEN** the internal node `mid` of each instance SHALL be `xdut.xinv_0.mid` and `xdut.xinv_1.mid` (path `xdut.x<use id>.<node>`), and the parent-level net that Magic names `inv_1/in` SHALL be `xdut.inv_1/in`
 
 ### Requirement: Case-collision handling
 ngspice treats node and instance names case-insensitively, but layout names are case-sensitive. Before a deck is passed to ngspice, Hefesto SHALL detect any two distinct SPICE node names in the same subcircuit that are equal when lowercased. Each name after the first, in netlist order, SHALL be renamed to `<name>__c<k>`, with `k` starting at 1 for each collision group. The renaming SHALL be applied to the deck text and recorded in the net-name map. The job log SHALL get the warning `Renamed node <old> to <new> (case collision)`. Instance names SHALL be checked in the same way.
@@ -183,6 +229,11 @@ Compatibility: native
 - **GIVEN** a subcircuit with nodes `N`, `n` and `n__c1`, in that order
 - **WHEN** the deck is prepared
 - **THEN** `n` SHALL become `n__c2`
+
+#### Scenario: Instance names that differ only in case
+- **GIVEN** a subcircuit with instances `M0` and `m0` and a node also named `m0`
+- **WHEN** the deck is prepared
+- **THEN** instance `m0` SHALL become `m0__c1` with the warning `Renamed instance m0 to m0__c1 (case collision)` (`SIM-DECK-018`), and node `m0` SHALL keep its name, because nodes and instances are separate namespaces (decision R5-2 (a), approved 2026-12-01)
 
 ### Requirement: Testbench composition
 For DUT sources `layout` and `netlist`, Hefesto SHALL compose the deck in exactly this order:
@@ -321,9 +372,11 @@ Hefesto SHALL resolve every file reference in a deck to an absolute path before 
 4. **Relative to the including file.** `d/f`, if it exists.
 5. **Relative to the PDK model root.** `<model root>/f`, if it exists.
 6. **Relative to the project folder.** `<project folder>/f`, if it exists.
-7. **Not found.** Resolution fails with `Cannot find included file <f> (from <file>)`.
+7. **Not found.** Resolution fails with `File not found: <path> (<file>:<line>)` (`SIM-DECK-001`), or `SIM-DECK-016` for a `.lib` file outside the PDK store; in the deck of a schematic source the line is commented out instead (see below; decision R7-SIMCORE-8, approved 2026-12-02).
 
 The rewritten line SHALL quote the absolute path. On iPadOS, every resolved file SHALL lie inside the PDK store or a folder the user has granted access to. Security-scoped access to each such folder SHALL be held from deck loading until the job reaches a final state.
+
+As implemented (M9 R7): `$PDK_ROOT` is the PDK store and `$PDKPATH` the PDK's folder in it. Without a PDK store either variable fails preparation with `SIM-DECK-023` `Unresolved variable $<VAR> in <file>: no PDK store`, never resolving from the filesystem root. Without a PDK, rule 5 searches the model folder of each bundled descriptor present in the store (row R7-SIMCORE-3, approved 2026-12-02). The project folder of rule 6 is the process's working folder (R7-SIMCORE-4). In the deck of a schematic source, a reference that rule 7 reaches is not an error: the line is commented out as `* hefesto unresolved: <line>` with the warning `SIM-DECK-024` `Cannot find included file <f> (from <file>); the line is commented out` (R7-SIMCORE-2). Any other deck keeps the message `File not found: <path> (<file>:<line>)` (`SIM-DECK-001`), or `SIM-DECK-016` for a `.lib` file outside the PDK store, (R7-SIMCORE-8, approved 2026-12-02).
 
 Compatibility: native
 
@@ -338,6 +391,16 @@ Compatibility: native
 - **GIVEN** an imported netlist containing `.include $MYLIB/cells.sp`
 - **WHEN** the deck is prepared
 - **THEN** preparation SHALL fail with `Unresolved variable $MYLIB in <netlist file>`
+
+#### Scenario: Schematic deck with a file found nowhere
+- **GIVEN** the deck of a schematic source containing `.include dc_lv_nmos.save`, a file that no rule finds
+- **WHEN** the deck is prepared
+- **THEN** preparation SHALL succeed, the line SHALL be passed as `* hefesto unresolved: .include dc_lv_nmos.save`, and the job log SHALL get the warning `SIM-DECK-024` `Cannot find included file dc_lv_nmos.save (from <file>); the line is commented out` (row R7-SIMCORE-2, approved 2026-12-02; the same through `sim run` and `schematic simulate`)
+
+#### Scenario: Raw deck with a file found nowhere
+- **GIVEN** a raw deck whose line 2 is `.include nope.spice`, a file that no rule finds, with project folder `/proj`
+- **WHEN** the deck is prepared
+- **THEN** preparation SHALL fail with `SIM-DECK-001` `File not found: /proj/nope.spice (raw deck:2)` (row R7-SIMCORE-8, approved 2026-12-02; the same in both `magic-compat` modes)
 
 ### Requirement: PDK initialisation commands
 Before each deck is loaded, the engine adapter SHALL send the initialisation commands of the PDK descriptor in use, in descriptor order. These SHALL be followed by `set ngbehavior=<value>` exactly once: the descriptor's value, or `hsa` if the descriptor has none. A raw deck with no PDK SHALL get `set ngbehavior=hsa`. Because the compatibility mode is re-read every time a circuit is parsed, these commands apply to the next `ngSpice_Circ` call. Descriptor commands SHALL be limited to `set`, `unset` and `option`; any other command in a descriptor SHALL be rejected when the PDK is imported.
@@ -424,6 +487,11 @@ Compatibility: native
 - **WHEN** it is run
 - **THEN** the job SHALL be rejected with `Deck has no analysis`
 
+#### Scenario: Analysis inside a kept .control section
+- **GIVEN** a deck whose only analysis is `tran 1n 10n` inside a `.control` section kept by `allowControl` or by a schematic source
+- **WHEN** the deck is prepared
+- **THEN** preparation SHALL succeed: an analysis command (`op`, `dc`, `ac`, `tran`, `noise`, `tf`, `pz`, `sp`, `pss`, `disto`) inside a kept `.control` section counts as the deck's analysis (row R7-SIMCORE-1, approved 2026-12-02)
+
 ### Requirement: Deck delivery
 The engine adapter SHALL pass the final deck with `ngSpice_Circ`. The deck is an array of lines without line terminators: the first is the title line, the last non-null entry is `.end`, and a null pointer ends the array. Lines SHALL be UTF-8. Lines longer than 65 535 bytes SHALL be split with `+` continuation lines at a space boundary, except the title line and comment lines, which SHALL be cut at 65 535 bytes (ngspice joins a `+` line to the previous card). If XSPICE file-reading code models are used, `ngCM_Input_Path` SHALL be set to the project folder before loading.
 
@@ -456,6 +524,11 @@ Compatibility: native
 - **GIVEN** an extracted sg13g2 differential pair with no `mm_ok` parameter on its devices
 - **WHEN** a Monte Carlo run in mode `mismatch` with 50 samples is prepared and run
 - **THEN** every MOS instance line of the prepared deck SHALL carry `mm_ok=1`, the input offset SHALL vary between samples, and the project's `.spice` file SHALL be unchanged
+
+#### Scenario: Mismatch flag by model name and mode
+- **GIVEN** a layout DUT with `X` cards of models `sg13_lv_nmos` and `sg13_hv_pmos` (one already with `mm_ok=0`) and an `M` card of model `sg13_lv_pmos`
+- **WHEN** the deck is prepared under the Monte Carlo modes `mismatch`, `both` and `process`
+- **THEN** with `mismatch` and `both` the cards without `mm_ok` SHALL get ` mm_ok=1` and the one with `mm_ok=0` SHALL be unchanged, and with `process` no card SHALL change, whatever the PDK is called (decision R5-2 (b), approved 2026-12-01)
 
 ### Requirement: Deck limits
 Deck preparation SHALL enforce these limits:

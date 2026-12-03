@@ -18,6 +18,9 @@ Mockups"), which is no longer updated.
 | M3 boards | `DRC-Browser.dc.html`, `M3-*.dc.html` | see below |
 | M4 boards | `M4-*.dc.html` | see below |
 | M10 plot/route boards | `PlotExport.dc.html`, `MazeHelper.dc.html` | see below |
+| M13 sign-off board | `Signoff.dc.html` | see below |
+| M13 seal ring board | `SealRing.dc.html` | see below |
+| M13 shuttle export board | `ShuttleExport.dc.html` | see below |
 
 ## M2 boards (interactive editing)
 
@@ -81,6 +84,39 @@ renders yet.
 | Export Image | `PlotExport.dc.html` | File > Export Image… dialog with the four formats (PostScript, PNM, SVG, PNG), their options and the exact console command; progress and Cancel; the console echo with an interrupt and PLOT-CMD-004; the File menu entry; the iPadOS note | none yet |
 | Maze helper | `MazeHelper.dc.html` | Options > Maze Router helper panel: net list, route, rip up, verify, save and load of failed nets; a net with fewer than two pins left unrouted with a note (Q-LEGACY-49); no parameter window (Q-LEGACY-54) | none yet |
 
+## M13 sign-off board
+
+Design D15 of `openspec/changes/m13-tapeout-signoff` (task 7.1). Drafted in round 1 in the M2–M4/M10 board format (shared
+token `<style>` block, numbered annotation pins, "Notes for SHELL"); the design review sign-off is the user's and is pending,
+recorded in `docs/design/m13-tapeout-signoff-ui-conformance.md`. `canvas.json` places it below the M10 boards. No PNG
+renders yet. iPadOS screens are M14.
+
+| Board | File | Screen states | Renders (`docs/images/ui/`) |
+|---|---|---|---|
+| Sign-off panel | `Signoff.dc.html` | docked Sign-off panel idle with a generic profile; running with per-item progress and Cancel; a finished not-ready run beside the canvas (failing Magic DRC item with markers, `not run` KLayout deck items with the "needs a desktop with KLayout" banner, a stale item, a lapsed waiver, the "open layout differs" banner, the details pane with markers, evidence and fingerprint); the waive dialog and the refusal for an unwaivable item; the attach dialog with its three outcomes; the run history; the console echo; Window > Sign-off and the enabled Sign-off row of the DRC panel | none yet |
+
+## M13 seal ring board
+
+Design D10 of `openspec/changes/m13-tapeout-sealring` (task 10.1). Drafted in round 1 in the M2–M4 board format (shared
+token `<style>` block, numbered annotation pins, "Notes for SHELL"); the design review sign-off is pending and is
+recorded in `docs/design/m13-tapeout-sealring-ui-conformance.md`. `canvas.json` places it below the M10 boards. No PNG
+renders yet.
+
+| Board | File | Screen states | Renders (`docs/images/ui/`) |
+|---|---|---|---|
+| Seal Ring | `SealRing.dc.html` | Tapeout > Seal Ring… dialog: sky130 with the live preview (ring outline, corner cells, slot pitch over the chip outline); IHP non-square with the extra separation and the conditional "Magic cell assembly" row (Q-TAPEOUT-13); gf180mcu wafer.space slot; invalid size with the nearest valid size and Generate disabled (TAPEOUT-SEALRING-003, -040); outputs exist with "Replace?" and `-force`; program supplies its ring (Tiny Tapeout, TAPEOUT-SEALRING-030); running with Cancel and the preview cancelled on edit; the console echo; the Tapeout menu; the iPadOS note | none yet |
+
+## M13 shuttle export board
+
+Design D11 of `openspec/changes/m13-tapeout-shuttle` (task 10.1). Drafted in round 1 in the M2–M4/M10 board format
+(shared token `<style>` block, numbered annotation pins, "Notes for SHELL"); the file has a second root with the five
+steps in the light theme. The design review sign-off is pending and is recorded in
+`docs/design/m13-tapeout-shuttle-ui-conformance.md`. `canvas.json` places it below the M10 boards. No PNG renders yet.
+
+| Board | File | Screen states | Renders (`docs/images/ui/`) |
+|---|---|---|---|
+| Export for Shuttle | `ShuttleExport.dc.html` | File > Export for Shuttle… wizard: Program (profiles with version, PDK, source and verification badges; other-PDK profiles disabled), Design (top cell, tiles, die area, forbidden and pin layers, pin template), Metadata (info.yaml form, edited in place), Checks (sign-off table in the program's names with the stub-port note), Export (folder kind, `.zip`); errors VAPWR without analog pins, top mismatch, refused folder, symbolic link; progress with Cancel; not-ready and ready summaries; the File menu entry, the iPadOS note and the console echo | none yet |
+
 The M2, M3 and M4 boards use the forge tokens as CSS variables on the root element: set `data-theme="light"` on it for the
 light theme. The layout canvas and everything drawn on it keep the dark tokens in both themes (as the M1 shell does).
 Numbered purple pins are annotations, not UI; the "Notes for SHELL" under each board explain them. Each board says
@@ -90,3 +126,14 @@ Each `.dc.html` is self-contained HTML (inline styles; the M2 boards add one sha
 colors, sizes and spacing can be read directly. PNG renders are in `docs/images/ui/`: the M2, M3 and M4 boards are rendered at
 1x in both themes (`<board>.png` dark, `<board>-light.png` light) with WebKit (macOS Quick Look for M2; a 1440 px
 WKWebView snapshot for M3 and M4, the light one with `data-theme="light"` on the root), fonts from `assets/fonts/`.
+
+## M9 LVS board
+
+Design D23 of `openspec/changes/m9-lvs-simulation` (task 17.1, LVS half). Drafted in round 9 in the M2–M4 board format
+(shared token `<style>` block, numbered annotation pins, "Notes for SHELL"); the design-board sign-off is the user's and
+is pending (recorded in `docs/design/m9-ui-conformance.md`). `canvas.json` places it below the M10 plot and route boards.
+The Waveforms board (`Waveforms.dc.html`) is deferred to a later round. No PNG renders yet.
+
+| Board | File | Screen states | Renders (`docs/images/ui/`) |
+|---|---|---|---|
+| LVS results browser | `LVS-Browser.dc.html` | top bar with the six-state LVS chip (activating it opens the browser); browser card over the canvas with pairs in queue order (status, device and net counts, flattened / black-boxed markers), mismatch groups (net and device fragments by circuit), pin table, property errors, the raw `comp.out` tab, Clear highlights; a probed net outlined on the canvas; not run / running / stale body states; the Schematic tab's Run LVS and the probed wire | none yet |

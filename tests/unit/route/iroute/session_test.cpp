@@ -186,3 +186,31 @@ TEST_CASE("the irouter copy is the last style named irouter", LOOKUP_REQ) {
     CHECK(s.editor.iroute.irouter->layers[0].route.type == type_named(*s.editor.technology, "metal2"));
   }
 }
+
+TEST_CASE("a failed load keeps the previous irouter style through scalegrid", LOOKUP_REQ) {
+  // LEG-MZ-32: Magic keeps a failed load's tables (here the mzrouter styles
+  // of a file without cifoutput) and runs MZAfterTech/IRAfterTech only on
+  // the next scalegrid, so the style is missing first and found after it.
+  // Hefesto's loads are atomic (Q-TECH-10): the previous technology and
+  // its irouter style stay in effect before and after the scalegrid.
+  for (const bool compat : {true, false}) {
+    INFO("magic-compat " << compat);
+    Session s(compat);
+    s.load();
+    REQUIRE(s.irouter_layer("metal1").width == 3);
+    std::string broken = route::test::tech_text("style irouter\nlayer m1 64 32 256 1\n");
+    const std::string_view cifoutput = "cifoutput\nend\n";
+    const auto at = broken.find(cifoutput);
+    REQUIRE(at != std::string::npos);
+    broken.erase(at, cifoutput.size());
+    s.file("/t/broken.tech", broken);
+    for (const auto& r : hefesto::ui::run_command_line(*s.dispatcher, "tech load /t/broken.tech -noprompt",
+                                                       hefesto::cmd::Origin::script)) {
+      CHECK(r.value.to_string() == "Error in loading technology file\n");
+    }
+    CHECK(s.editor.technology->file_name() == "/t/route.tech");
+    CHECK(s.m2_spacing() == 5);  // the previous style's explicit spacing
+    s.run("scalegrid 1 2");
+    CHECK(s.irouter_layer("metal1").width == 6);
+  }
+}

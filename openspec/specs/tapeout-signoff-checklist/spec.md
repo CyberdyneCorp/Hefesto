@@ -43,7 +43,7 @@ A sign-off run SHALL evaluate an ordered list of check items against one immutab
 - the program check name it mirrors, if any
 - a result: `pass`, `fail`, `warning`, `waived`, `not-applicable`, `not-run` or `external`
 
-A run SHALL be `ready` only when every blocking item is `pass` or `waived`, and the profile allows waivers for that item. A result SHALL be stale as soon as the input hash, the PDK pin or the profile version changes. Stale results SHALL be shown as stale and SHALL never count toward `ready`.
+A run SHALL be `ready` only when every blocking item is `pass`, `not-applicable` or `waived`, and the profile allows waivers for that item. A blocking item whose result is `warning` SHALL block `ready`. A result SHALL be stale as soon as the input hash, the PDK pin or the profile version changes. Stale results SHALL be shown as stale and SHALL never count toward `ready`.
 
 Compatibility: native
 
@@ -53,6 +53,16 @@ Compatibility: native
 - **GIVEN** a run on GDS with SHA-256 `h1` is `ready`
 - **WHEN** the layout is edited and GDS is exported again with hash `h2`
 - **THEN** the checklist SHALL show every item as stale, until it is re-run on `h2`
+
+#### Scenario: Not-applicable blocking item
+- **GIVEN** a generic profile with no pin template, whose pin item is blocking and `not-applicable`, and every other blocking item `pass`
+- **WHEN** `ready` is evaluated
+- **THEN** the run SHALL be `ready` (see Q-TAPEOUT-80)
+
+#### Scenario: Warning on a blocking item
+- **GIVEN** a run whose blocking fill item is `warning` because fill freshness is unknown, and every other blocking item `pass`
+- **WHEN** `ready` is evaluated
+- **THEN** the run SHALL NOT be `ready`, and the fill item SHALL be listed as blocking (see Q-TAPEOUT-81)
 
 ### Requirement: Default check order
 The default checklist SHALL run in this order. A program profile MAY drop items marked optional, add program items, or reorder them to match the program's own precheck:
@@ -75,6 +85,8 @@ The default checklist SHALL run in this order. A program profile MAY drop items 
 16. LVS
 17. Electromigration and IR drop (optional; capability `reliability-em-check`)
 
+When a profile leaves out a non-optional item (items 1 to 8), that item SHALL be inserted back before the first later default item of the profile, or at the end when there is none; the profile SHALL NOT be refused for it.
+
 Cheap structural checks SHALL run before DRC. A blocking failure in items 1 to 3 SHALL stop the run, because later items depend on a valid top cell. Every other failure SHALL let the run continue, so that all problems are reported at once.
 
 Compatibility: native
@@ -91,8 +103,15 @@ Compatibility: native
 - **WHEN** sign-off runs
 - **THEN** item 1 SHALL fail, listing both names, and items 2 to 16 SHALL be `not-run`
 
+#### Scenario: Required item missing from a profile
+- **GIVEN** a profile whose checks are `top-cell`, `boundary`, `magic-drc` and one deck item
+- **WHEN** the run order is built
+- **THEN** `top-name` and `units-origin` SHALL be inserted before `boundary`, and `cell-names`, `layers`, `zero-area` and `off-grid` before `magic-drc` (see Q-TAPEOUT-82)
+
 ### Requirement: Top-cell rules
 The submitted GDS SHALL have exactly one top-level structure, meaning a structure that no other structure references. If there are zero or several, the item SHALL fail and list their names. When the profile specifies a top-cell name, the name SHALL be equal to it. The profile may give a literal name, or a pattern such as `tt_um_*`. When the profile requires it, the name SHALL also equal the file stem.
+
+The structural pass SHALL require strict framing: an element outside a structure, a missing ENDEL or ENDSTR, or a stream without ENDLIB SHALL fail item 1 with TAPEOUT-SIGNOFF-100 (see Q-TAPEOUT-85). Undefined references and reference cycles SHALL be reported as notes on item 1 and SHALL NOT change its result (see Q-TAPEOUT-89). When the name must equal the file stem, the failure message SHALL be `expected <stem>, got <top>` (see Q-TAPEOUT-84).
 
 For profiles that require it, the top cell's bounding box SHALL have its lower-left corner at (0, 0), and the database unit SHALL be 0.001 µm. In GDS terms, the UNITS record's user unit SHALL be 0.001 and its database unit 1e-9 m.
 
@@ -105,13 +124,18 @@ Compatibility: behavioral
 - **WHEN** sign-off runs
 - **THEN** the top-name item SHALL fail with `expected tt_um_alice_counter, got counter`
 
+#### Scenario: Malformed stream framing
+- **GIVEN** a GDS stream whose last structure has no ENDSTR record
+- **WHEN** sign-off runs
+- **THEN** item 1 SHALL fail with TAPEOUT-SIGNOFF-100, and items 2 to 16 SHALL be `not-run`
+
 ### Requirement: Cell-name legality and uniqueness
 Every structure name in the GDS SHALL be checked, including the top and every subcell:
 - It SHALL NOT contain `#` or `/`.
 - It SHALL be at most 32 characters when the profile sets the classic GDS limit.
 - It SHALL appear in at most one STRNAME record.
 
-A name violation SHALL fail the item and list every offending name. The checklist SHALL also warn when two cells that are different in content were exported under names that differ only in case. It SHALL report every name that Hefesto renamed on export to avoid a collision (capability `gds-write` structure naming). When the profile requires submission-unique names, every non-PDK cell name SHALL carry the profile's prefix. Examples are cells merged into a shuttle-level GDS, such as Tiny Tapeout tiles or IHP shared reticles. The prefix may be the top-cell name or a user prefix. PDK library cells, recognised by the installed `libs.ref` names, SHALL be exempt.
+A name violation SHALL fail the item and list every offending name. The checklist SHALL also warn when two cells that are different in content were exported under names that differ only in case. It SHALL report every name that Hefesto renamed on export to avoid a collision (capability `gds-write` structure naming). When the profile requires submission-unique names, every non-PDK cell name SHALL carry the profile's prefix. Examples are cells merged into a shuttle-level GDS, such as Tiny Tapeout tiles or IHP shared reticles. The prefix may be the top-cell name or a user prefix. PDK library cells, recognised by the installed `libs.ref` names, SHALL be exempt. A cell SHALL count as a library cell when its name starts with a `libs.ref` library name, or with that library's family namespace: the library name up to and including its first `_`, for example `sg13g2_` for `sg13g2_stdcell` (see Q-TAPEOUT-83).
 
 Compatibility: behavioral
 
@@ -126,6 +150,11 @@ Compatibility: behavioral
 - **GIVEN** a Tiny Tapeout profile with prefix rule on, top `tt_um_bob_x`, and user subcell `adder`
 - **WHEN** sign-off runs
 - **THEN** the item SHALL warn that `adder` does not start with `tt_um_bob_x_`, and SHALL offer to rename it
+
+#### Scenario: PDK library cells of IHP are exempt by their family namespace
+- **GIVEN** an IHP profile with the prefix rule on and installed library `sg13g2_stdcell`
+- **WHEN** the GDS has subcell `sg13g2_inv_1`
+- **THEN** the prefix rule SHALL NOT report it
 
 ### Requirement: Layer-map sanity
 Every (layer, datatype) and (layer, texttype) pair used in the GDS SHALL appear in the PDK profile's valid-layer list. This list is derived from the PDK's layer properties file, for example `sky130A.lyp`, `sg13g2.lyp` or `gf180mcu.lyp`. Pairs not in the list SHALL fail the item and be listed. Pairs in the profile's forbidden list SHALL fail separately. Examples of forbidden layers:
@@ -151,6 +180,8 @@ When the profile defines a die area, the top cell's bounding box SHALL equal it 
 - if any edge lies outside the die area, the result SHALL be "Shapes outside project area"
 - otherwise it SHALL be "Boundary layer doesn't cover project area"
 
+The top cell's bounding box SHALL include text positions. Path outlines SHALL be exact for Manhattan segments, with interior joins extended by the half-width; non-Manhattan transforms and segments SHALL be rounded outward (see Q-TAPEOUT-86).
+
 When the profile names a boundary layer, there SHALL be a rectangle on that layer in the top cell exactly equal to the die area. Examples are sky130 and IHP `prBoundary.boundary`, and gf180mcu `PR_bndry`.
 
 For wafer.space, the slot size SHALL be computed from the user die `(3880 + 2·26) µm × (5070 + 2·26) µm`, divided by `div_x` and `div_y`, with saw-street allowance 60 µm: `slot = (die − (div − 1)·60)/div`. The divisors for slots `1x1`, `0p5x1`, `1x0p5` and `0p5x0p5` are (1,1), (2,1), (1,2) and (2,2).
@@ -169,7 +200,7 @@ Compatibility: behavioral
 - **THEN** the boundary item SHALL fail with "Shapes outside project area"
 
 ### Requirement: Zero-area and off-grid geometry
-The checklist SHALL fail on any BOUNDARY or BOX element of zero area, and on any PATH whose points are all identical. It SHALL also fail on any vertex not on the PDK manufacturing grid (5 nm for sky130, gf180mcu and IHP). Each offender SHALL be reported with its structure, layer and coordinates. Hefesto's own GDS writer never produces zero-area elements. These checks guard against imported or verbatim-copied cells.
+The checklist SHALL fail on any BOUNDARY or BOX element of zero area, and on any PATH whose points are all identical. It SHALL also fail on any vertex not on the PDK manufacturing grid (5 nm for sky130, gf180mcu and IHP). Each offender SHALL be reported with its structure, layer and coordinates. The off-grid check SHALL test the vertices of BOUNDARY and BOX elements and of PATH centerlines; text positions and reference origins SHALL NOT be tested (see Q-TAPEOUT-87). An OASIS shape repetition of more than 16 instances SHALL be checked through its extreme and first-step instances without expansion, and its offenders SHALL be counted per representative instance (see Q-TAPEOUT-88). Hefesto's own GDS writer never produces zero-area elements. These checks guard against imported or verbatim-copied cells.
 
 Compatibility: behavioral
 
@@ -179,6 +210,11 @@ Compatibility: behavioral
 - **GIVEN** a verbatim-copied vendor cell with a two-point path whose points are equal
 - **WHEN** sign-off runs
 - **THEN** the zero-area item SHALL fail, naming that cell and layer
+
+#### Scenario: Text off grid
+- **GIVEN** a 5 nm grid and a text whose position is at x = 0.003 µm, and every shape vertex on the grid
+- **WHEN** sign-off runs
+- **THEN** the off-grid item SHALL pass
 
 ### Requirement: Pin and power-pin checks
 When the profile supplies a pin template, the pin check SHALL compare the submitted LEF and GDS pins against the template. A pin template is a DEF giving pin names, layers and rectangles. The comparison SHALL check:
@@ -387,6 +423,8 @@ The checklist SHALL read the program profile of capability `tapeout-shuttle-pack
 
 The manufacturing grid, the informational categories, the seal ring marker layer and cell names, and the pin template SHALL be optional profile fields. When a profile omits them, the built-in per-family defaults SHALL apply. A profile SHALL also be loadable from a JSON file given to the `signoff` command.
 
+A profile SHALL be refused (TAPEOUT-SIGNOFF-004) when a slot without a generator lacks a width or height above 0. It SHALL be refused (TAPEOUT-SIGNOFF-007) when a check id is neither a default item id nor `klayout:<name>` and the check sets neither `external` nor `program_name`.
+
 Hefesto SHALL provide one generic profile per supported PDK (`generic-sky130`, `generic-gf180mcu`, `generic-ihp-sg13g2`), used when no program is selected. A generic profile SHALL have:
 - the default check order, no top rule and no die area
 - Magic DRC gating on sky130 and `warning` elsewhere
@@ -400,12 +438,22 @@ The manufacturing grid SHALL come from a built-in table per PDK family (5 nm for
 
 Compatibility: native
 
-(Hefesto decision: docs/decisions/product.md#P-15; see Q-TAPEOUT-60, Q-TAPEOUT-65)
+(Hefesto decision: docs/decisions/product.md#P-15; see Q-TAPEOUT-60, Q-TAPEOUT-65, Q-TAPEOUT-94)
 
 #### Scenario: No program selected
 - **GIVEN** a gf180mcuD project with no program profile, on desktop without `klayout`
 - **WHEN** sign-off runs
 - **THEN** the run SHALL use `generic-gf180mcu`, the Magic DRC item SHALL have severity `warning`, the KLayout DRC item SHALL be `not-run`, and the run SHALL not be `ready`
+
+#### Scenario: A slot without a size
+- **GIVEN** a profile slot `1x1` with no `generator` and no `height_um`
+- **WHEN** the profile is loaded
+- **THEN** Hefesto SHALL refuse it with TAPEOUT-SIGNOFF-004 naming `slots[0]`, instead of checking the design against a 0 x 0 die
+
+#### Scenario: Unknown check id
+- **GIVEN** a profile whose checks list `{"id": "top_cell"}`, with no `external` or `program_name`
+- **WHEN** the profile is loaded
+- **THEN** Hefesto SHALL refuse it with TAPEOUT-SIGNOFF-007 naming `checks[0].id`; the same id with a `program_name` SHALL load
 
 ### Requirement: Results from other capabilities
 The density, fill, seal ring, LVS and electromigration items SHALL obtain their results through provider interfaces defined by the checklist, which the providing capabilities implement. When no provider is available:
@@ -413,7 +461,9 @@ The density, fill, seal ring, LVS and electromigration items SHALL obtain their 
 - fill presence SHALL be checked on the GDS records (a structure named `<top>_fill_pattern` or `<top>_fill` instanced by the top cell), and fill freshness SHALL be a `warning` that freshness is unknown
 - the seal ring SHALL be found on the GDS records with the rule of capability `tapeout-seal-ring` (Requirement "Seal ring recognition"), extended by the cell names in the profile's seal ring cell list
 
-The LVS item SHALL run the built-in `lvs` command in the sign-off session and read its JSON file (capability `lvs-reports`). When no reference netlist is set, the LVS item SHALL be `not-run` and SHALL name the setting to fix.
+Fill and seal ring cells SHALL be recognised by name only as direct children of the top cell; a seal ring marker layer SHALL be searched across the whole top hierarchy (see Q-TAPEOUT-90).
+
+The LVS item SHALL run the built-in `lvs` command in the sign-off session and read its JSON file (capability `lvs-reports`). When no reference netlist is set, the LVS item SHALL be `not-applicable` when the profile marks LVS optional, and `not-run`, naming the setting to fix, when the profile marks LVS required (see Q-TAPEOUT-92).
 
 The pin template SHALL come from the profile, and the LEF and Verilog files from the run request. DEF and LEF SHALL be read with Hefesto's `def read` and `lef read` readers, and Verilog ports with Hefesto's Verilog netlist reader. When the profile has no pin template, the pin item SHALL be `not-applicable`. When the profile requires a LEF or Verilog file that was not given, the item SHALL fail with "required file not provided".
 
@@ -430,6 +480,16 @@ Compatibility: native
 - **GIVEN** a wafer.space profile, and a GDS with a shape on 167/5 in a subcell of the top cell
 - **WHEN** sign-off runs without a seal ring provider
 - **THEN** the seal ring item SHALL pass
+
+#### Scenario: Seal ring cell below the top
+- **GIVEN** a profile that requires a seal ring, and a GDS whose cell `sealring_complete` is placed inside a subcell of the top cell rather than by the top cell
+- **WHEN** sign-off runs without a seal ring provider
+- **THEN** the seal ring item SHALL fail
+
+#### Scenario: No reference netlist on a generic profile
+- **GIVEN** a generic profile and no reference netlist
+- **WHEN** sign-off runs
+- **THEN** the LVS item SHALL be `not-applicable`
 
 ### Requirement: KLayout deck invocation and report import
 Hefesto SHALL find `klayout` through the setting `signoff.klayout_path`, else on `PATH`, and SHALL record the output of `klayout -v` in the run. A deck SHALL be started with an argument vector, never through a shell: `-b -r <deck> -rd input=<file> -rd report=<lyrdb> -rd topcell=<top>`, followed by the profile's `-rd` variables. A profile SHALL NOT set `input`, `report` or `topcell`. Variable names SHALL match `[A-Za-z_][A-Za-z0-9_]*`, and values SHALL contain no NUL or newline. The deck and the child's `PDK_ROOT` SHALL come from the private per-run PDK root (see Q-TAPEOUT-14). The working directory SHALL be `signoff/<run-id>/klayout/<item-id>/`, which SHALL also keep the deck's stdout and stderr logs.
@@ -473,7 +533,7 @@ Compatibility: native
 - **THEN** the waiver SHALL be shown as lapsed, and the marker SHALL count as a failure
 
 ### Requirement: Run folders and report details
-The run id SHALL be `<UTC yyyymmddThhmmssZ>-<first 12 hex digits of the input SHA-256>`, with `-2`, `-3` and so on appended on a clash. `signoff/latest.json` SHALL name the newest completed run. Runs SHALL be kept until the user deletes them. Every report file SHALL be written through a temporary file and a rename.
+The run id SHALL be `<UTC yyyymmddThhmmssZ>-<first 12 hex digits of the input SHA-256>`, with `-2`, `-3` and so on appended on a clash. `signoff/latest.json` SHALL name the newest completed run. The run folder SHALL be created exclusively, so that two runs started in the same second never share one. Runs SHALL be kept until the user deletes them. Every report file SHALL be written through a temporary file and a rename. When a final report or `latest.json` cannot be written, the run SHALL be `incomplete` with reason `write-failed`; it SHALL NOT be `ready`.
 
 `results.json` SHALL carry `"schema": 1` and keys in a fixed order, with every timestamp, duration and host name inside a `timing` object. In `results.xml`:
 - a blocking `fail` SHALL give an `error` element
@@ -484,7 +544,12 @@ The run id SHALL be `<UTC yyyymmddThhmmssZ>-<first 12 hex digits of the input SH
 
 Compatibility: native
 
-(Hefesto decision: docs/decisions/product.md#P-15; see Q-TAPEOUT-55, Q-TAPEOUT-66)
+(Hefesto decision: docs/decisions/product.md#P-15; see Q-TAPEOUT-55, Q-TAPEOUT-66, Q-TAPEOUT-96)
+
+#### Scenario: Final reports cannot be written
+- **GIVEN** a run whose items all pass, on a disk that fills up before the final `results.json` is written
+- **WHEN** the run finishes
+- **THEN** the run SHALL be `incomplete` with reason `write-failed`, SHALL NOT be `ready`, and `latest.json` SHALL NOT name it
 
 #### Scenario: Deterministic reports
 - **WHEN** sign-off runs twice on the same input, PDK pin and profile
@@ -533,12 +598,13 @@ Compatibility: native
 
 ### Requirement: Sign-off input safety and limits
 Every file and argument the checklist reads SHALL be checked against these limits, in both `magic-compat` modes:
-- GDS record pass: the `gds-read` record limits, at most 1 000 000 structures, at most 65 535 bytes per name, and at most 100 000 listed offenders per item (further offenders are counted)
+- GDS record pass: the `gds-read` record limits, at most 1 000 000 structures (names that only references introduce count too), at most 65 535 bytes per name, and at most 100 000 listed offenders and 100 000 listed messages per item (further offenders and messages are counted)
+- OASIS structural pass: at most 1 000 000 000 list-repetition instances decoded per pass, each reuse of the modal repetition counted again
 - `.lyrdb`: at most 512 MiB, 2 000 000 items, 100 000 categories and XML depth 64, with no DTD and no entities beyond the five predefined ones
 - `.lyp`: at most 16 MiB and 10 000 layer entries
 - `waivers.json`: at most 16 MiB and 100 000 entries
-- checklist profile JSON: at most 4 MiB
-- provider result files, and `results.json` read back: at most 256 MiB each
+- checklist profile JSON: at most 4 MiB and nesting depth 64
+- provider result files, and `results.json` read back: at most 256 MiB each, and `results.json` nesting depth 64
 - run ids: at most 64 characters of `[0-9A-Za-z-]`
 - KLayout logs: the last 1 MiB of stdout and of stderr
 
@@ -546,9 +612,19 @@ A file or input over a limit SHALL fail the item or be refused, with a diagnosti
 
 Compatibility: native
 
-(Hefesto decision: docs/decisions/product.md#P-15; see Q-TAPEOUT-63)
+(Hefesto decision: docs/decisions/product.md#P-15; see Q-TAPEOUT-63, Q-TAPEOUT-91, Q-TAPEOUT-95)
 
 #### Scenario: Entity expansion in a report
 - **GIVEN** a `.lyrdb` file with a DTD that defines nested entities
 - **WHEN** the user attaches it
 - **THEN** Hefesto SHALL refuse it with the code for the DTD limit, without expanding any entity
+
+#### Scenario: Deeply nested profile
+- **GIVEN** a checklist profile JSON nested 65 levels deep
+- **WHEN** it is loaded
+- **THEN** Hefesto SHALL refuse it with TAPEOUT-SIGNOFF-003, before parsing it
+
+#### Scenario: Modal list repetition reused by many elements
+- **GIVEN** an OASIS file whose first rectangle has a 1000-instance list repetition and whose next 50 rectangles reuse it through the modal repetition
+- **WHEN** the structural pass reads it with a list-instance limit of 50 999
+- **THEN** it SHALL stop with TAPEOUT-SIGNOFF-105; with a limit of 51 000 it SHALL read the file, reporting each large list by its first and extreme instances, and the top cell's bounding box SHALL be exact

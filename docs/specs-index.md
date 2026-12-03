@@ -3,7 +3,7 @@
 Normative specs live in `openspec/specs/`; conventions in `docs/spec-conventions.md`; delivery plan in `docs/roadmap.md`.
 Each area has an open-questions log (`docs/decisions/open-questions/<AREA>.md`) and a golden-case inventory (`tests/golden/<AREA>/CASES.md`).
 
-**Totals:** 169 capabilities, 2064 requirements, 4086 scenarios, 1190 open questions.
+**Totals:** 169 capabilities, 2064 requirements, 4241 scenarios, 1238 open questions.
 
 ## Hefesto product (native)
 
@@ -27,7 +27,7 @@ Decisions: [product.md](decisions/product.md) · [cross-cutting.md](decisions/cr
 | [`hefesto-onboarding-and-help`](../openspec/specs/hefesto-onboarding-and-help/spec.md) | 4 | 4 | Defines how new users get started and how every user finds help (decision P-16). This covers: - a new-project wizard - project templates and example designs per PDK - interactive t… |
 | [`hefesto-output-determinism`](../openspec/specs/hefesto-output-determinism/spec.md) | 5 | 8 | Implements decision X-1 (as amended on 2026-11-06). Hefesto reproduces Magic's ordering wherever that ordering is a deterministic function of the input: Magic's canonical tile deco… |
 | [`hefesto-pdk-manager`](../openspec/specs/hefesto-pdk-manager/spec.md) | 19 | 29 | Defines the in-app PDK manager. On every platform, users browse, download, install, update, pin and remove open PDKs from inside Hefesto. On iPadOS this is the only way to get a PD… |
-| [`hefesto-performance`](../openspec/specs/hefesto-performance/spec.md) | 6 | 12 | Sets measurable performance targets for interactive editing, rendering and batch operations. Each target has a reference workload, so CI benchmarks can catch regressions. The numbe… |
+| [`hefesto-performance`](../openspec/specs/hefesto-performance/spec.md) | 6 | 13 | Sets measurable performance targets for interactive editing, rendering and batch operations. Each target has a reference workload, so CI benchmarks can catch regressions. The numbe… |
 | [`hefesto-platform-targets`](../openspec/specs/hefesto-platform-targets/spec.md) | 4 | 6 | Defines what Hefesto is built from and where it runs: the language standard, the supported compilers, and the supported operating systems and architectures. Every other `hefesto-*`… |
 | [`hefesto-product-operations`](../openspec/specs/hefesto-product-operations/spec.md) | 5 | 5 | Defines how Hefesto runs as a shipped product (decision P-22): - opt-in crash reporting and usage telemetry that never collect design data - signed desktop updates with stable and … |
 | [`hefesto-rendering`](../openspec/specs/hefesto-rendering/spec.md) | 5 | 12 | Defines Hefesto's GPU rendering for the 2D layout view. One internal rendering interface sits over two backends. On the desktop (Linux and macOS) the backend is Vulkan, through Mol… |
@@ -164,31 +164,31 @@ Open questions: [36](decisions/open-questions/LVS.md) · Golden cases: [CASES.md
 
 | Capability | Req | Scen | Purpose |
 |---|---|---|---|
-| [`lvs-command`](../openspec/specs/lvs-command/spec.md) | 9 | 20 | Defines Hefesto's LVS entry points: - the netgen-compatible `lvs` command and its arguments - the lower-level netgen command set exposed to scripts - obtaining the layout netlist f… |
-| [`lvs-comparison-algorithm`](../openspec/specs/lvs-comparison-algorithm/spec.md) | 14 | 21 | Defines how two flat views of a cell pair (circuit 1 and circuit 2) are compared for graph isomorphism. It covers: - the bipartite device/net graph - the initial partition - iterat… |
-| [`lvs-device-reduction`](../openspec/specs/lvs-device-reduction/spec.md) | 9 | 22 | Defines how devices are reduced before and during LVS comparison: - combining parallel devices into one device with several property records - combining series devices into one dev… |
-| [`lvs-hierarchy`](../openspec/specs/lvs-hierarchy/spec.md) | 10 | 24 | Defines hierarchical LVS: - building the bottom-up compare queue of matching cell pairs - the per-pair comparison flow of the `lvs` command - flattening unmatched or mismatched sub… |
-| [`lvs-netlist-input`](../openspec/specs/lvs-netlist-input/spec.md) | 16 | 44 | Defines how the built-in layout-versus-schematic (LVS) engine reads the two netlists it compares. Decision P-5 requires the results to be compatible with netgen. This covers: - the… |
-| [`lvs-property-matching`](../openspec/specs/lvs-property-matching/spec.md) | 10 | 23 | Defines how the properties of matched devices are compared: - which properties are compared (properties of interest) - value types and promotion between them - tolerance rules for … |
-| [`lvs-reports`](../openspec/specs/lvs-reports/spec.md) | 12 | 26 | Defines the outputs of LVS: - which messages go to the comparison log (`comp.out`) and which go only to the console - the two-column side-by-side layout - the exact text of each re… |
-| [`lvs-setup-file`](../openspec/specs/lvs-setup-file/spec.md) | 17 | 31 | Defines the LVS setup file and the commands that PDK setup files use to configure a comparison. Examples of such files are `sky130A_setup.tcl`, `gf180mcuD_setup.tcl` and `ihp-sg13g… |
+| [`lvs-command`](../openspec/specs/lvs-command/spec.md) | 9 | 32 | Defines Hefesto's LVS entry points: - the netgen-compatible `lvs` command and its arguments - the lower-level netgen command set exposed to scripts - obtaining the layout netlist f… |
+| [`lvs-comparison-algorithm`](../openspec/specs/lvs-comparison-algorithm/spec.md) | 14 | 22 | Defines how two flat views of a cell pair (circuit 1 and circuit 2) are compared for graph isomorphism. It covers: - the bipartite device/net graph - the initial partition - iterat… |
+| [`lvs-device-reduction`](../openspec/specs/lvs-device-reduction/spec.md) | 9 | 24 | Defines how devices are reduced before and during LVS comparison: - combining parallel devices into one device with several property records - combining series devices into one dev… |
+| [`lvs-hierarchy`](../openspec/specs/lvs-hierarchy/spec.md) | 10 | 29 | Defines hierarchical LVS: - building the bottom-up compare queue of matching cell pairs - the per-pair comparison flow of the `lvs` command - flattening unmatched or mismatched sub… |
+| [`lvs-netlist-input`](../openspec/specs/lvs-netlist-input/spec.md) | 16 | 50 | Defines how the built-in layout-versus-schematic (LVS) engine reads the two netlists it compares. Decision P-5 requires the results to be compatible with netgen. This covers: - the… |
+| [`lvs-property-matching`](../openspec/specs/lvs-property-matching/spec.md) | 10 | 29 | Defines how the properties of matched devices are compared: - which properties are compared (properties of interest) - value types and promotion between them - tolerance rules for … |
+| [`lvs-reports`](../openspec/specs/lvs-reports/spec.md) | 12 | 28 | Defines the outputs of LVS: - which messages go to the comparison log (`comp.out`) and which go only to the console - the two-column side-by-side layout - the exact text of each re… |
+| [`lvs-setup-file`](../openspec/specs/lvs-setup-file/spec.md) | 17 | 38 | Defines the LVS setup file and the commands that PDK setup files use to configure a comparison. Examples of such files are `sky130A_setup.tcl`, `gf180mcuD_setup.tcl` and `ihp-sg13g… |
 
 ## Embedded simulation (ngspice) (SIM)
 
-Open questions: [28](decisions/open-questions/SIM.md) · Golden cases: [CASES.md](../tests/golden/SIM/CASES.md)
+Open questions: [30](decisions/open-questions/SIM.md) · Golden cases: [CASES.md](../tests/golden/SIM/CASES.md)
 
 | Capability | Req | Scen | Purpose |
 |---|---|---|---|
-| [`simulation-analyses-and-results`](../openspec/specs/simulation-analyses-and-results/spec.md) | 13 | 24 | Defines which analyses Hefesto runs through the embedded ngspice engine (capability `simulation-engine-embedding`), and the job lifecycle around them: states, progress reporting, c… |
+| [`simulation-analyses-and-results`](../openspec/specs/simulation-analyses-and-results/spec.md) | 13 | 28 | Defines which analyses Hefesto runs through the embedded ngspice engine (capability `simulation-engine-embedding`), and the job lifecycle around them: states, progress reporting, c… |
 | [`simulation-command`](../openspec/specs/simulation-command/spec.md) | 8 | 15 | Defines the `sim` command: the command-API surface (capability `hefesto-architecture`, Requirement "Single command API") through which the GUI, touch gestures, scripts and the head… |
 | [`simulation-corners`](../openspec/specs/simulation-corners/spec.md) | 9 | 11 | Defines corner analysis in Hefesto (decision P-19): - the corner definitions and corner sets held by each PDK's simulation model descriptor in the PDK store - the bundled corner ta… |
 | [`simulation-engine-embedding`](../openspec/specs/simulation-engine-embedding/spec.md) | 17 | 46 | Defines how Hefesto embeds the ngspice circuit simulator as a library so that SPICE simulation works on Linux, macOS and iPadOS (decision P-7). It covers how ngspice is built and l… |
 | [`simulation-measurements-and-statistics`](../openspec/specs/simulation-measurements-and-statistics/spec.md) | 13 | 19 | Defines how Hefesto turns simulation results into numbers and verdicts, and how it summarises many runs (decision P-19): - named measurements on stored vectors, extending the wavef… |
 | [`simulation-monte-carlo`](../openspec/specs/simulation-monte-carlo/spec.md) | 12 | 21 | Defines Monte Carlo analysis in Hefesto (decision P-19): - the Monte Carlo modes (process, mismatch, both) and how each maps onto a PDK's own statistical model sections and switche… |
-| [`simulation-netlist-preparation`](../openspec/specs/simulation-netlist-preparation/spec.md) | 16 | 39 | Defines how Hefesto builds the SPICE deck that the embedded ngspice engine runs (capability `simulation-engine-embedding`). The deck is built from: - a circuit under test (DUT): ex… |
+| [`simulation-netlist-preparation`](../openspec/specs/simulation-netlist-preparation/spec.md) | 16 | 52 | Defines how Hefesto builds the SPICE deck that the embedded ngspice engine runs (capability `simulation-engine-embedding`). The deck is built from: - a circuit under test (DUT): ex… |
 | [`simulation-optimization-hooks`](../openspec/specs/simulation-optimization-hooks/spec.md) | 7 | 8 | Defines an optional evaluation interface through which optimisation loops drive simulation (decision P-19). The main client is the AI agent (decision P-10): its sizing and post-lay… |
 | [`simulation-sweeps`](../openspec/specs/simulation-sweeps/spec.md) | 11 | 19 | Defines how Hefesto runs one testbench many times with different values (decision P-19): - run sets, the batch object shared by sweeps, corners (capability `simulation-corners`) an… |
-| [`simulation-ui-and-crossprobe`](../openspec/specs/simulation-ui-and-crossprobe/spec.md) | 14 | 27 | Defines the waveform viewer and the links between simulation results and layout: - probing layout nets and devices to show their vectors - highlighting the layout net of a waveform… |
+| [`simulation-ui-and-crossprobe`](../openspec/specs/simulation-ui-and-crossprobe/spec.md) | 14 | 37 | Defines the waveform viewer and the links between simulation results and layout: - probing layout nets and devices to show their vectors - highlighting the layout net of a waveform… |
 
 ## AI layout agent (AGENT)
 
@@ -207,27 +207,27 @@ Open questions: [6](decisions/open-questions/AGENT.md) · Golden cases: [CASES.m
 
 ## Schematic capture (xschem-compatible) (SCHEM)
 
-Open questions: [71](decisions/open-questions/SCHEM.md) · Golden cases: [CASES.md](../tests/golden/SCHEM/CASES.md)
+Open questions: [74](decisions/open-questions/SCHEM.md) · Golden cases: [CASES.md](../tests/golden/SCHEM/CASES.md)
 
 | Capability | Req | Scen | Purpose |
 |---|---|---|---|
-| [`schematic-command`](../openspec/specs/schematic-command/spec.md) | 6 | 48 | Defines the `schematic` command: the command-API surface (capability `hefesto-architecture`, Requirement "Single command API") through which the GUI, touch gestures, key bindings, … |
+| [`schematic-command`](../openspec/specs/schematic-command/spec.md) | 6 | 55 | Defines the `schematic` command: the command-API surface (capability `hefesto-architecture`, Requirement "Single command API") through which the GUI, touch gestures, key bindings, … |
 | [`schematic-editing`](../openspec/specs/schematic-editing/spec.md) | 19 | 49 | Defines the editing model of Hefesto's schematic and symbol editor (decision P-12): the document and object model, snapping, selection, placing and changing wires, instances, label… |
 | [`schematic-file-format`](../openspec/specs/schematic-file-format/spec.md) | 22 | 51 | Defines the on-disk format of schematic (`.sch`) and symbol (`.sym`) files used by Hefesto's built-in schematic editor (decision P-12). Hefesto SHALL read and write these files so … |
 | [`schematic-netlisting`](../openspec/specs/schematic-netlisting/spec.md) | 24 | 87 | Defines how Hefesto turns a schematic hierarchy into a SPICE netlist that is identical to the one xschem produces (decision P-12). The netlist feeds embedded simulation (capabiliti… |
-| [`schematic-simulation-integration`](../openspec/specs/schematic-simulation-integration/spec.md) | 11 | 26 | Defines how schematics drive simulation and LVS in Hefesto (decisions P-12, P-7 and P-5). This covers: - testbench schematics and their code blocks (`.include`, `.lib`, `.param`, `… |
+| [`schematic-simulation-integration`](../openspec/specs/schematic-simulation-integration/spec.md) | 11 | 40 | Defines how schematics drive simulation and LVS in Hefesto (decisions P-12, P-7 and P-5). This covers: - testbench schematics and their code blocks (`.include`, `.lib`, `.param`, `… |
 | [`schematic-symbols-and-libraries`](../openspec/specs/schematic-symbols-and-libraries/spec.md) | 19 | 73 | Defines what a schematic symbol means and how symbols are found. Decision P-12 requires the xschem symbol libraries of the sky130, gf180mcu and IHP sg13g2 PDKs to work in Hefesto u… |
 
 ## Tapeout readiness (TAPEOUT)
 
-Open questions: [76](decisions/open-questions/TAPEOUT.md) · Golden cases: [CASES.md](../tests/golden/TAPEOUT/CASES.md)
+Open questions: [107](decisions/open-questions/TAPEOUT.md) · Golden cases: [CASES.md](../tests/golden/TAPEOUT/CASES.md)
 
 | Capability | Req | Scen | Purpose |
 |---|---|---|---|
 | [`tapeout-fill-and-density`](../openspec/specs/tapeout-fill-and-density/spec.md) | 18 | 29 | Defines how Hefesto generates metal, poly and diffusion fill and checks layout density before tapeout: - per-PDK fill recipes - density windows and limits - the reports |
 | [`tapeout-seal-ring`](../openspec/specs/tapeout-seal-ring/spec.md) | 16 | 24 | Defines how Hefesto generates the die seal ring for each supported PDK and places it around a chip. Where the PDK ships a Magic-based generator, Hefesto reproduces its geometry exa… |
-| [`tapeout-shuttle-packages`](../openspec/specs/tapeout-shuttle-packages/spec.md) | 14 | 15 | Defines how Hefesto exports a design as a submission package for an open shuttle program. A package contains: - the files the program requires, under the required names and folder … |
-| [`tapeout-signoff-checklist`](../openspec/specs/tapeout-signoff-checklist/spec.md) | 26 | 35 | Defines Hefesto's sign-off checklist. It is an ordered, reproducible set of checks that runs on the exact GDS to be submitted. Its result tells the user whether the design is ready… |
+| [`tapeout-shuttle-packages`](../openspec/specs/tapeout-shuttle-packages/spec.md) | 14 | 35 | Defines how Hefesto exports a design as a submission package for an open shuttle program. A package contains: - the files the program requires, under the required names and folder … |
+| [`tapeout-signoff-checklist`](../openspec/specs/tapeout-signoff-checklist/spec.md) | 26 | 48 | Defines Hefesto's sign-off checklist. It is an ordered, reproducible set of checks that runs on the exact GDS to be submitted. Its result tells the user whether the design is ready… |
 
 ## Digital flow (desktop-only) (DIGITAL)
 
@@ -293,33 +293,33 @@ Open questions: [44](decisions/open-questions/UI.md) · Golden cases: [CASES.md]
 
 ## Scripting, PCells, Tcl tools (SCRIPT)
 
-Open questions: [56](decisions/open-questions/SCRIPT.md) · Golden cases: [CASES.md](../tests/golden/SCRIPT/CASES.md)
+Open questions: [58](decisions/open-questions/SCRIPT.md) · Golden cases: [CASES.md](../tests/golden/SCRIPT/CASES.md)
 
 | Capability | Req | Scen | Purpose |
 |---|---|---|---|
 | [`pcell-toolkit`](../openspec/specs/pcell-toolkit/spec.md) | 18 | 34 | Specifies the "gencell" framework that Magic provides in `toolkit.tcl`. Every open PDK (sky130, gf180mcu, IHP sg13g2) builds its device generators ("PCells") on this framework. The… |
 | [`readspice`](../openspec/specs/readspice/spec.md) | 5 | 11 | Specifies the `readspice <netlist>` command. It is defined by `readspice.tcl` and loaded at startup when present. The command annotates already-loaded layout cells with the port or… |
 | [`scripting-api`](../openspec/specs/scripting-api/spec.md) | 20 | 54 | Defines the scripting surface that Hefesto exposes to scripts. This is the surface that Magic exposes to Tcl when it is built as the `tclmagic` extension. It covers command binding… |
-| [`scripting-auxiliary-tools`](../openspec/specs/scripting-auxiliary-tools/spec.md) | 8 | 21 | Documents the auxiliary Tcl scripts and launchers that are installed with Magic: - the socket command server; - the BSI menu helpers; - the reference-library stripper; - the netlis… |
+| [`scripting-auxiliary-tools`](../openspec/specs/scripting-auxiliary-tools/spec.md) | 8 | 33 | Documents the auxiliary Tcl scripts and launchers that are installed with Magic: - the socket command server; - the BSI menu helpers; - the reference-library stripper; - the netlis… |
 | [`scripting-pdk-integration`](../openspec/specs/scripting-pdk-integration/spec.md) | 14 | 29 | Specifies what open-PDK support files expect from the layout editor and what the editor does on their behalf. This covers sky130A/B, gf180mcuA-D, IHP sg13g2 and other PDKs generate… |
 | [`ui-box-stack-and-measure`](../openspec/specs/ui-box-stack-and-measure/spec.md) | 9 | 16 | Specifies the script-level helper commands that Magic defines in `tools.tcl` and that layout-generating scripts use heavily, PDK device generators in particular: - the cursor-box s… |
 | [`ui-gui-managers`](../openspec/specs/ui-gui-managers/spec.md) | 18 | 22 | Specifies Magic's Tcl/Tk GUI layer (`wrapper.tcl` and the scripts it sources). It covers: - the wrapper layout window, its menus, title-bar captions and the hook points that PDK sc… |
 
 ## Antenna, mask hints, fonts, 3D, plot (MISC)
 
-Open questions: [85](decisions/open-questions/MISC.md) · Golden cases: [CASES.md](../tests/golden/MISC/CASES.md)
+Open questions: [87](decisions/open-questions/MISC.md) · Golden cases: [CASES.md](../tests/golden/MISC/CASES.md)
 
 | Capability | Req | Scen | Purpose |
 |---|---|---|---|
 | [`antenna-check`](../openspec/specs/antenna-check/spec.md) | 9 | 25 | Defines the process-antenna (plasma-induced gate damage) check: the extract-section technology keywords that declare antenna rules (`antenna`, `model`, `tiedown`), the exact antenn… |
 | [`font-labels`](../openspec/specs/font-labels/spec.md) | 10 | 16 | Defines rendered ("font") labels: labels drawn with a vector outline font at a given size, rotation and offset, as opposed to default labels drawn with a fixed screen font. Covers … |
 | [`mask-hints`](../openspec/specs/mask-hints/spec.md) | 8 | 23 | Defines mask hints: per-cell geometric annotations stored as cell properties whose key starts with `MASKHINTS_`. A mask hint is a set of rectangles (a Manhattan region) in the cell… |
-| [`plot-output`](../openspec/specs/plot-output/spec.md) | 17 | 49 | Defines hard-copy/plot output of layout: the `plot` command and its subcommands (`postscript`, `pnm`, `svg`, `parameters` and `help`; Magic's `versatec`, `gremlin` and `pixels` are… |
+| [`plot-output`](../openspec/specs/plot-output/spec.md) | 17 | 54 | Defines hard-copy/plot output of layout: the `plot` command and its subcommands (`postscript`, `pnm`, `svg`, `parameters` and `help`; Magic's `versatec`, `gremlin` and `pixels` are… |
 | [`view-3d`](../openspec/specs/view-3d/spec.md) | 8 | 54 | Defines the 3D rendering view of a layout ("wind3d" window client): how it is opened and what it renders, its command set and key bindings, the cifoutput-section `render` statement… |
 
 ## Legacy: routers, plow, wiring, netlist window, IRSIM (LEGACY)
 
-Open questions: [89](decisions/open-questions/LEGACY.md) · Golden cases: [CASES.md](../tests/golden/LEGACY/CASES.md)
+Open questions: [97](decisions/open-questions/LEGACY.md) · Golden cases: [CASES.md](../tests/golden/LEGACY/CASES.md)
 
 | Capability | Req | Scen | Purpose |
 |---|---|---|---|
@@ -329,8 +329,8 @@ Open questions: [89](decisions/open-questions/LEGACY.md) · Golden cases: [CASES
 | [`plow`](../openspec/specs/plow/spec.md) | 27 | 33 | Defines Magic's plowing facility: the `plow` and `straighten` commands, the `plowing` technology section, the plowing rule tables derived from the DRC section, and the complete edg… |
 | [`router-channel`](../openspec/specs/router-channel/spec.md) | 37 | 50 | Defines the netlist-driven channel router (`route`, `channels`): the `router` technology section, the routing grid, channel decomposition of empty space, obstacle and hazard maps, … |
 | [`router-gate-array`](../openspec/specs/router-gate-array/spec.md) | 11 | 13 | Defines the gate-array router driven by the `garoute` command: user-defined routing channels (normal and river-routing), automatic channel-definition generation, channel initializa… |
-| [`router-maze`](../openspec/specs/router-maze/spec.md) | 23 | 57 | Defines Magic's maze router ("mzrouter"): the `mzrouter` technology section (styles, route layers, route contacts, spacings, search parameters, widths), the derivation of widths an… |
-| [`router-maze-iroute`](../openspec/specs/router-maze-iroute/spec.md) | 13 | 35 | Defines the `iroute` command: point-to-point routing with the maze router (capability `router-maze`), start/destination specification, endpoint layer selection, result codes, paint… |
+| [`router-maze`](../openspec/specs/router-maze/spec.md) | 23 | 65 | Defines Magic's maze router ("mzrouter"): the `mzrouter` technology section (styles, route layers, route contacts, spacings, search parameters, widths), the derivation of widths an… |
+| [`router-maze-iroute`](../openspec/specs/router-maze-iroute/spec.md) | 13 | 42 | Defines the `iroute` command: point-to-point routing with the maze router (capability `router-maze`), start/destination specification, endpoint layer selection, result codes, paint… |
 | [`router-net2ir`](../openspec/specs/router-net2ir/spec.md) | 3 | 4 | Defines `net2ir`, a standalone converter shipped with Magic that turns a saved feedback file (label locations produced by the netlist `find` command followed by `feedback save`) pl… |
 | [`scheme-interpreter`](../openspec/specs/scheme-interpreter/spec.md) | 3 | 3 | Documents Magic's optional built-in mini-Scheme interpreter (selected at build time with `--with-interpreter=scheme`, mutually exclusive with the Tcl interpreter). It is legacy: cu… |
 | [`wiring-tool`](../openspec/specs/wiring-tool/spec.md) | 8 | 12 | Defines Magic's wiring interface: the `wiring` technology section (contact definitions used for layer switches), the `wire` command and all its subcommands (type selection, legs, c… |

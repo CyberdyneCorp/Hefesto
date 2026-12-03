@@ -192,7 +192,8 @@ void VerilogReader::port_names(ModuleState& module) {
 
 void VerilogReader::skip_parenthesized_rest() {
   std::size_t depth = 1;
-  for (Token t = peek(); t.kind != Token::Kind::end && depth > 0; t = peek()) {
+  for (const Token* tp = &peek(); tp->kind != Token::Kind::end && depth > 0; tp = &peek()) {
+    const Token& t = *tp;
     (void)take();
     depth += t.is("(") ? 1U : 0U;
     depth -= t.is(")") ? 1U : 0U;
@@ -496,7 +497,9 @@ void VerilogReader::overrides(PendingInstance& pending) {
 // --- module items -------------------------------------------------------------
 
 void VerilogReader::module_items(ModuleState& module, std::size_t depth, bool in_block) {
-  for (Token t = peek(); !failed() && t.kind != Token::Kind::end && !t.is_word("endmodule"); t = peek()) {
+  for (const Token* tp = &peek(); !failed() && tp->kind != Token::Kind::end && !tp->is_word("endmodule");
+       tp = &peek()) {
+    const Token& t = *tp;
     if (t.is_word("end")) {
       if (in_block) {
         return;

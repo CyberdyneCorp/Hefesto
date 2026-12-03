@@ -31,86 +31,6 @@ std::string strip_quotes(std::string_view raw) {
   return std::string{raw};
 }
 
-namespace {
-
-bool is_high(unsigned char c) noexcept {
-  return c >= 0x80;
-}
-
-bool is_continuation(unsigned char c) noexcept {
-  return c >= 0x80 && c <= 0xBF;
-}
-
-/// The bounds of the second byte after lead byte `lead` (RFC 3629), and the
-/// sequence length; length 0 when `lead` starts no sequence.
-struct LeadRule {
-  std::size_t length = 0;
-  unsigned char low = 0x80;
-  unsigned char high = 0xBF;
-};
-
-LeadRule lead_rule(unsigned char lead) noexcept {
-  if (lead >= 0xC2 && lead <= 0xDF) {
-    return {2, 0x80, 0xBF};
-  }
-  if (lead == 0xE0) {
-    return {3, 0xA0, 0xBF};
-  }
-  if (lead == 0xED) {
-    return {3, 0x80, 0x9F};
-  }
-  if (lead >= 0xE1 && lead <= 0xEF) {
-    return {3, 0x80, 0xBF};
-  }
-  if (lead == 0xF0) {
-    return {4, 0x90, 0xBF};
-  }
-  if (lead >= 0xF1 && lead <= 0xF3) {
-    return {4, 0x80, 0xBF};
-  }
-  if (lead == 0xF4) {
-    return {4, 0x80, 0x8F};
-  }
-  return {};
-}
-
-/// The length of the well-formed UTF-8 sequence at `pos`, or 0.
-std::size_t utf8_sequence(std::string_view text, std::size_t pos) noexcept {
-  const LeadRule rule = lead_rule(static_cast<unsigned char>(text[pos]));
-  if (rule.length == 0 || pos + rule.length > text.size()) {
-    return 0;
-  }
-  const auto second = static_cast<unsigned char>(text[pos + 1]);
-  if (second < rule.low || second > rule.high) {
-    return 0;
-  }
-  for (std::size_t k = 2; k < rule.length; ++k) {
-    if (!is_continuation(static_cast<unsigned char>(text[pos + k]))) {
-      return 0;
-    }
-  }
-  return rule.length;
-}
-
-/// Bytes of 0x80 and above that are not part of a well-formed UTF-8
-/// sequence.
-std::size_t stray_high_bytes(std::string_view token) noexcept {
-  std::size_t count = 0;
-  std::size_t pos = 0;
-  while (pos < token.size()) {
-    if (!is_high(static_cast<unsigned char>(token[pos]))) {
-      ++pos;
-      continue;
-    }
-    const std::size_t length = utf8_sequence(token, pos);
-    count += length == 0 ? 1 : 0;
-    pos += length == 0 ? 1 : length;
-  }
-  return count;
-}
-
-}  // namespace
-
 diag::Outcome<std::string> include_path(const ReadOptions& options, std::string_view including_file,
                                         std::uint32_t line, std::string_view raw) {
   std::string name = strip_quotes(raw);
@@ -139,17 +59,9 @@ std::string format_number(double value) {
   return std::string{buffer.data(), result.ptr};
 }
 
-bool looks_binary(std::string_view token, bool netgen_compat) noexcept {
-  std::size_t high = 0;
-  for (const char c : token) {
-    high += is_high(static_cast<unsigned char>(c)) ? std::size_t{1} : std::size_t{0};
-  }
-  if (high == 0) {
-    return false;
-  }
-  if (netgen_compat) {
-    high = stray_high_bytes(token);
-  }
+bool looks_binary(std::string_view token) noexcept {
+  const auto high = static_cast<std::size_t>(
+      std::count_if(token.begin(), token.end(), [](char c) { return static_cast<unsigned char>(c) >= 0x80; }));
   return high > 0 && token.size() < 4 * high;
 }
 

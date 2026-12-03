@@ -501,7 +501,9 @@ diag::Outcome<RenderedNetlist> render_with_map(editor::EditorState& editor, plat
   if (!written.ok()) {
     return written.error();
   }
-  return RenderedNetlist{std::move(written).value().text, NameMap::make(std::move(map.nets), std::move(map.devices))};
+  NameMap name_map = NameMap::make(std::move(map.nets), std::move(map.devices));
+  name_map.resistors = std::move(map.resistors);  // M9 R7 (SIMLAYOUT)
+  return RenderedNetlist{std::move(written).value().text, std::move(name_map)};
 }
 
 cmd::CommandResult run(editor::EditorState& editor, const SpiceRun& request) {

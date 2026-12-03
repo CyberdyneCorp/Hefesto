@@ -13,7 +13,7 @@ How this plan runs:
 
 ## 1. DECIDE (R0; gate G0)
 
-- [x] 1.1 Resolve Q-TAPEOUT-4..10 and -16 and raise and resolve Q-TAPEOUT-44..40 with options and recommendations, recorded as approved 2026-12-02 under the user's standing rule. Verify `check_milestone_readiness.py --milestone M13` lists no `tapeout-fill-and-density` entry.
+- [x] 1.1 Resolve Q-TAPEOUT-4..10 and -16 and raise and resolve Q-TAPEOUT-44..52 with options and recommendations, recorded as approved 2026-12-02 under the user's standing rule. Verify `check_milestone_readiness.py --milestone M13` lists no `tapeout-fill-and-density` entry.
 - [x] 1.2 Amend the living spec with the answers (six MODIFIED, five ADDED requirements), set `skip_specs: true`, regenerate `docs/specs-index.md`. Verify `openspec validate --all --strict`.
 
 ## 2. SCAFFOLD (R1)

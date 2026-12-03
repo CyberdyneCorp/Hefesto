@@ -224,6 +224,12 @@ struct JobManager::Impl {
     }
     rec.job.state = state;
     peak = std::max(peak, active);
+    // M9 R7 (job.json `started`, `finished`).
+    if (state == JobState::preparing) {
+      rec.started = now();
+    } else if (state == JobState::completed || state == JobState::failed || state == JobState::cancelled) {
+      rec.finished = now();
+    }
   }
 
   [[nodiscard]] std::optional<std::size_t> slot_of(std::size_t job) const {
@@ -326,7 +332,8 @@ struct JobManager::Impl {
     set_state(rec, JobState::preparing);
     trackers[job] = ProgressTracker{analyses_of(decks[job].lines)};
     set_state(rec, JobState::loading);
-    LoadOptions load_options{std::move(decks[job].descriptor.init_commands), rec.options.seed};
+    // M9 R7: "PDK initialisation commands", `set ngbehavior=<v>` exactly once.
+    LoadOptions load_options{engine_init_commands(decks[job].descriptor), rec.options.seed};
     std::vector<std::string> lines = std::move(decks[job].lines);
     decks[job] = PreparedDeck{};
     slot.loader = std::make_unique<Loader>();

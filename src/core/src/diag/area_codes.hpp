@@ -79,5 +79,8 @@ namespace hefesto::diag::area_codes {
 // M10 plot/route areas (openspec/changes/m10-plot-route/design.md D3).
 [[nodiscard]] std::span<const CodeInfo> plot() noexcept;
 [[nodiscard]] std::span<const CodeInfo> route() noexcept;
+// M13 tapeout area, shared by the four tapeout changes
+// (openspec/changes/m13-tapeout-shuttle/design.md D3).
+[[nodiscard]] std::span<const CodeInfo> tapeout() noexcept;
 
 }  // namespace hefesto::diag::area_codes

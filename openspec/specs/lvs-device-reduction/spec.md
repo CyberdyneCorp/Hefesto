@@ -178,7 +178,11 @@ During pre-match of a cell pair, the engine SHALL look at each device class of c
 
 For each such device, if a property `value` or `length` is zero, the device SHALL be removed and its two terminal nets merged. "Zero" means the string `0`, the integer 0, or the double 0.0.
 
-**Surviving net.** When exactly one of the two terminal nets is a port of the cell, the merged net SHALL be that port's net (its name and port position stay). When neither is a port, the merged net SHALL be the net of the device's first terminal (pin 0). When both nets are ports, the merged net SHALL be the one whose port comes first in the cell's port order (R3-7 h). In circuit 2, a device that is not a current source and connects two ports of a cell that is not the top of the compare queue is not yet specified (`docs/decisions/m9-decision-table.md` R4-4).
+**Surviving net.** When exactly one of the two terminal nets is a port of the cell, the merged net SHALL be that port's net (its name and port position stay). When neither is a port, the merged net SHALL be the net of the device's first terminal (pin 0). When both nets are ports, the merged net SHALL be the one whose port comes first in the cell's port order (R3-7 h).
+
+**Port-to-port devices in circuit 2 (R4-4).** With `netgen-compat` ON, a device in circuit 2 that is not a current source and connects two ports of a cell that is not the top of the compare queue SHALL be kept: it is neither removed nor warned about, as in netgen 1.5.327, so the device counts can differ with circuit order. With `netgen-compat` OFF the circuit-1 rule SHALL apply to circuit 2 as well: the warning below is printed and the device is removed.
+
+**Only the zero-valued device is removed (R6-25).** A removal SHALL remove that device only; the cell's other devices and nets SHALL stay, and the compare attempt that follows SHALL treat the cell like any other, in both `netgen-compat` modes. In NG-HIER-07 netgen 1.5.327 leaves circuit 1's `buf` with no devices after removing its zero-valued resistor (no summary for the second attempt, the pins paired by name, `Y1` and `Y2` shorted); that `comp.out` is a decision deviation.
 
 **Current sources.** A zero-valued current source SHALL be treated as an open: it SHALL be removed, with the removal message below, but its two terminal nets SHALL NOT be merged (R3-7 h).
 
@@ -217,6 +221,16 @@ Compatibility: exact
 - **GIVEN** circuit 1 cell `buf`, not the top of the compare queue, with ports `A Y1 Y2`, `R1 A Y1 1k` and `R2 Y1 Y2 0`, and circuit 2 cell `buf` with only `R1 A Y1 1k`
 - **WHEN** the cells are pre-matched
 - **THEN** the log SHALL contain `Warning: zero-valued device connects port Y2 to another port;  pin matching may be affected.`, `Removing zero-valued device r from cell buf (0) makes a better match` and `Making another compare attempt.`, and the merged net SHALL be the port `Y1`, which comes first in port order (NG-HIER-07)
+
+#### Scenario: Other devices stay after the removal
+- **GIVEN** the cells of scenario "Warning names the dropped port"
+- **WHEN** the second compare attempt of `buf` runs, with `netgen-compat` ON or OFF
+- **THEN** circuit 1's `buf` SHALL still hold `R1`, the attempt SHALL log the subcircuit summary of `buf` with `r (1)` in both columns, and `buf` SHALL match; NG-HIER-07's `comp.out`, where netgen's `buf` lost every device, is a decision deviation (R6-25)
+
+#### Scenario: Port-to-port device in circuit 2 per mode
+- **GIVEN** circuit 1 cell `buf`, not the top of the compare queue, with ports `A Y1 Y2` and only `R1 A Y1 1k`, and circuit 2 cell `buf` with the same ports, `R1 A Y1 1k` and `R2 Y1 Y2 0`
+- **WHEN** the cells are pre-matched
+- **THEN** with `netgen-compat` ON `R2` SHALL be kept, with no warning and no removal line; with `netgen-compat` OFF the log SHALL contain `Warning: zero-valued device connects port Y2 to another port;  pin matching may be affected.` and `Removing zero-valued device r from cell buf (1) makes a better match`, and the merged net SHALL be the port `Y1` (R4-4)
 
 ### Requirement: Merged-device counts in the summary
 In the subcircuit summary, each class entry SHALL show the number of devices after reduction (C). It SHALL also show the total multiplicity before reduction (M), which is the sum over property records of their integer `M` value, counting a record with no `M` as 1. When M = C the entry SHALL read `<class> (<C>)`; otherwise it SHALL read `<class> (<M>-><C>)`.

@@ -238,3 +238,25 @@ TEST_CASE("Operating-point labels have 3 significant digits",
   CHECK(sim::format_op_voltage(999.6) == "1.00kV");
   CHECK(sim::format_op_voltage(0.0123) == "12.3mV");
 }
+
+// M9 R7 integration (task 16.2): the schematic branch of probe_vectors went
+// to CORE-NOTIMPL-009 before; it now finds the net's vector by its
+// schem::vector_name.
+TEST_CASE("Probe a schematic net", "[cap:schematic-simulation-integration][req:Waveform cross-probing]") {
+  const sim::Job job = completed("tb", {}, {vec("time"), vec("v(out)"), vec("in")});
+  sim::ProbeTarget t;
+  t.kind = sim::ProbeTarget::Kind::schematic_net;
+  t.name = "OUT";
+  const auto out = sim::probe_vectors(job, t);
+  REQUIRE(out.ok());
+  CHECK(out.value().vectors == std::vector<std::string>{"v(out)"});
+  CHECK_FALSE(out.value().entry.has_value());
+  CHECK(sim::probe(job, t).value() == 1);
+  t.name = "in";
+  CHECK(sim::probe_vectors(job, t).value().vectors == std::vector<std::string>{"in"});
+  t.name = "nosuch";
+  const auto none = sim::probe_vectors(job, t);
+  REQUIRE_FALSE(none.ok());
+  CHECK(none.error().code == "SIM-PROBE-009");
+  CHECK(none.error().text == "Net nosuch was not saved in this run");
+}

@@ -1,0 +1,7 @@
+name,value
+load_op-bin,1.2
+load_op-ascii,1.2
+load_tran-bin,0.999955
+load_tran-ascii,0.999955
+load_ac-bin,0.769231
+load_ac-ascii,0.769231

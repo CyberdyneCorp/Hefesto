@@ -474,6 +474,99 @@ jobs:
           path: pcell-equivalence/
           if-no-files-found: ignore
 
+  # Desktop Beta end to end, LVS steps (openspec/changes/m9-lvs-simulation task 20.2, M9 round 9): the
+  # e2e.beta.<pdk>.{layout,schematic,extract,lvs-sch,lvs-broken} CTests per PDK, with the netgen setup sets of
+  # gf180mcu and ihp (sky130's comes with sky130-xschem), which no build leg stages. e2e.beta.ihp.lvs (the
+  # extracted netlist against the simulation netlist, whose sg13 devices carry mm_ok) is left out: an open
+  # item of task 20.2. The simulate step needs the engine and is not run here.
+  beta-e2e:
+    name: Desktop Beta e2e (LVS)
+    needs: reference-data
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      CC: gcc-14
+      CXX: g++-14
+      CMAKE_C_COMPILER_LAUNCHER: ""
+      CMAKE_CXX_COMPILER_LAUNCHER: ""
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Install CMake, Ninja and the OpenSSL headers
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* && sudo apt-get update && sudo apt-get install -y --no-install-recommends libssl-dev
+          python3 -m pip install "cmake==${CMAKE_VERSION}" "ninja==${NINJA_VERSION}"
+      - uses: actions/cache@v4
+        with:
+          path: .cache/deps
+          key: deps-beta-e2e-${{ hashFiles('cmake/Dependencies.cmake', 'cmake/Tcl.cmake', 'third_party/patches/**') }}
+          restore-keys: deps-beta-e2e-
+      - name: Cache keys of the netgen sets
+        id: keys
+        run: python3 scripts/fetch_pdk.py --cache-info | grep '_netgen_' >> "$GITHUB_OUTPUT"
+      - name: Restore sky130
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ needs.reference-data.outputs.sky130_path }}
+          key: ${{ needs.reference-data.outputs.sky130_key }}
+      - name: Restore gf180mcu
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ needs.reference-data.outputs.gf180mcu_path }}
+          key: ${{ needs.reference-data.outputs.gf180mcu_key }}
+      - name: Restore ihp
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ needs.reference-data.outputs.ihp_path }}
+          key: ${{ needs.reference-data.outputs.ihp_key }}
+      - name: Restore sky130-xschem
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ needs.reference-data.outputs.sky130_xschem_path }}
+          key: ${{ needs.reference-data.outputs.sky130_xschem_key }}
+      - name: Restore gf180mcu-xschem
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ needs.reference-data.outputs.gf180mcu_xschem_path }}
+          key: ${{ needs.reference-data.outputs.gf180mcu_xschem_key }}
+      - name: Restore ihp-xschem
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ needs.reference-data.outputs.ihp_xschem_path }}
+          key: ${{ needs.reference-data.outputs.ihp_xschem_key }}
+      - name: Cache gf180mcu-netgen
+        uses: actions/cache@v4
+        with:
+          path: ${{ steps.keys.outputs.gf180mcu_netgen_path }}
+          key: ${{ steps.keys.outputs.gf180mcu_netgen_key }}
+      - name: Cache ihp-netgen
+        uses: actions/cache@v4
+        with:
+          path: ${{ steps.keys.outputs.ihp_netgen_path }}
+          key: ${{ steps.keys.outputs.ihp_netgen_key }}
+      - name: Build hefesto-cli
+        run: |
+          cmake --preset linux-release -DHEFESTO_BUILD_DESKTOP=OFF
+          cmake --build --preset linux-release --target hefesto-cli
+      - name: Verify or fetch the PDK data sets
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          python3 scripts/fetch_pdk.py sky130 gf180mcu ihp sky130-xschem gf180mcu-xschem ihp-xschem \
+            gf180mcu-netgen ihp-netgen --cli build/linux-release/src/cli/hefesto-cli
+      - name: Beta e2e (layout, schematic, extract, lvs-sch, lvs-broken)
+        run: |
+          ctest --test-dir build/linux-release -L beta -R '\.(layout|schematic|extract|lvs-sch|lvs-broken)$' \
+            --output-on-failure --no-tests=error
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: beta-e2e
+          path: build/linux-release/tests/e2e/beta/
+          if-no-files-found: ignore
+
   build:
     name: ${{ matrix.name }}
     needs: reference-data
@@ -537,6 +630,13 @@ jobs:
         run: |
           df -h /
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          # Since M9 round 9 the gcc-latest Debug desktop leg runs out while compiling too: also drop the other
+          # unused toolchains (keep /opt/hostedtoolcache/Python for setup-python) and the preloaded Docker images
+          # (this job runs no container).
+          sudo rm -rf /usr/local/share/boost /usr/local/share/powershell /usr/share/swift /usr/local/lib/node_modules \
+            /opt/hostedtoolcache/go /opt/hostedtoolcache/PyPy /opt/hostedtoolcache/Ruby /opt/hostedtoolcache/node \
+            /opt/microsoft /opt/google /usr/lib/jvm
+          docker image prune --all --force > /dev/null 2>&1 || true
           df -h /
 
       - name: Select the oldest installed Xcode
@@ -729,6 +829,16 @@ jobs:
         run: |
           xvfb-run -a -s "-screen 0 1920x1080x24" ctest --preset ${{ matrix.preset }} -LE 'desktop-window|golden-slow|golden-gds-rt'
           xvfb-run -a -s "-screen 0 1920x1080x24" ctest --preset ${{ matrix.preset }} -L desktop-window-x11
+
+      # The Debug desktop legs hold every test executable plus its objects; after the X11 pass the
+      # Wayland pass ran the runner out of disk ("No space left on device", M9 round 9 with the M13
+      # tapeout tests). The executables are linked, so the objects and static archives are not needed.
+      - name: Free build intermediates before the Wayland pass
+        if: matrix.desktop && runner.os == 'Linux'
+        run: |
+          df -h /
+          find build -type f \( -name '*.o' -o -name '*.a' \) -delete
+          df -h /
 
       - name: Test under Wayland (headless Weston)
         if: matrix.desktop

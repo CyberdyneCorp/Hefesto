@@ -156,7 +156,8 @@ TEST_CASE("the option table holds every option of the Subcommand table", kTable)
       "order",     "clipboard", "paste",   "merge",    "getprop", "setprop",        "replace",
       "instances", "nets",      "net",     "descend",
       "ascend",    "hierarchy", "hilight", "undo",     "redo",    "netlist",        "check",   "symbol",
-      "simulate",  "deck",      "vector",  "annotate", "probe",   "export",         "pdk",     "help"};
+      "simulate",  "deck",      "vector",  "annotate", "probe",   "lvs",            "export",  "pdk",
+      "help"};
   CHECK(names == expected);
 }
 
@@ -325,30 +326,31 @@ TEST_CASE("netlist options are checked before the run", kTable) {
   CHECK(SchemSession::message(s.schematic({"netlist", "-buschar"})) == usage);
 }
 
-// Scenario "Simulator options before M9" (paragraph "Options that need the
-// simulator"; Q-SCHEM-77 (a), approved 2026-11-29): until the M8 exit the
-// options and the xschem result subcommands keep CORE-NOTIMPL-007 with a
-// message naming M9 (CORE-NOTIMPL-009 only after the exit); nothing
-// changes; both modes. M9 R5 (task 16.1): `simulate`, `xschem simulate` and
-// the raw subcommands run (simulate_test.cpp); `annotate`, `probe` and
-// `xschem annotate_op` wait for task 16.2.
-TEST_CASE("Simulator options before M9", kTable) {
+// Scenario "Simulator options without results" (paragraph "Options that
+// need the simulator"): since M9 R7 (task 16.2) `annotate`, `probe` and
+// `xschem annotate_op` run. With no simulation results, `annotate on` and
+// `xschem annotate_op` raise SCHEM-SIM-006, `probe -selection` with nothing
+// selected returns no trace; nothing changes; both modes. The M8 test of
+// CORE-NOTIMPL-007 is gone with the stubs.
+TEST_CASE("Simulator options without results", kTable) {
   for (const bool compat : {true, false}) {
     CAPTURE(compat);
     SchemSession s;
     s.project().compat.xschem_compat = compat;
     open_two_instances(s);
-    const std::vector<std::vector<std::string>> calls{{"annotate", "on"}, {"probe", "-selection"}};
-    for (const auto& call : calls) {
-      const auto result = s.schematic(call);
-      CHECK_FALSE(result.ok());
-      CHECK(result.raises);
-      CHECK(result.diagnostics.back().code == "CORE-NOTIMPL-007");
-      CHECK(SchemSession::message(result) == "not implemented yet: schematic " + call.front() + " (M9)");
-    }
+    const auto annotate = s.schematic({"annotate", "on"});
+    CHECK_FALSE(annotate.ok());
+    CHECK(annotate.raises);
+    CHECK(annotate.diagnostics.back().code == "SCHEM-SIM-006");
+    CHECK(SchemSession::message(annotate) == "schematic annotate: no simulation results to annotate");
+    const auto probe = s.schematic({"probe", "-selection"});
+    REQUIRE(probe.ok());
+    CHECK(probe.value.to_string().empty());
+    CHECK(s.schematic({"annotate", "off"}).ok());
     const auto caught = s.tcl("list [catch {xschem annotate_op} msg] $msg");
     REQUIRE(caught.ok());
-    CHECK(caught.value.to_string() == "1 {not implemented yet: xschem simulation results (M9)}");
+    CHECK(caught.value.to_string() == "1 {schematic annotate: no simulation results to annotate}");
+    CHECK(s.schem().annotation == nullptr);
     CHECK_FALSE(s.schem().documents.back().document.modified);
   }
 }

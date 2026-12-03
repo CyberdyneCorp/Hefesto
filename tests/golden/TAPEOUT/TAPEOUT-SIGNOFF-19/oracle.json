@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "id": "TAPEOUT-SIGNOFF-19",
+  "runs": [
+    {
+      "name": "attach",
+      "attach": [
+        {
+          "report": "sidecar_hash/chip_top.lyrdb",
+          "accepted": true,
+          "match": "input hash"
+        },
+        {
+          "report": "sidecar_size/chip_top.lyrdb",
+          "accepted": true,
+          "match": "matched by top cell and size"
+        },
+        {
+          "report": "plain/chip_core.lyrdb",
+          "accepted": false,
+          "messages": [
+            "chip_core"
+          ]
+        }
+      ]
+    }
+  ]
+}

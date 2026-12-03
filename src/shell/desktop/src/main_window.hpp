@@ -72,10 +72,13 @@
 #include "hefesto/shell/pcell_dialog_model.hpp"
 #include "hefesto/shell/script_consent_model.hpp"
 #include "pcell_dialog.hpp"
+#include "plot_export_dialog.hpp"
+#include "maze_helper_panel.hpp"
 #include "console_panel.hpp"
 #include "hefesto/shell/console_session.hpp"
 #include "hefesto/shell/mask_job_host.hpp"
 #include "hefesto/shell/lvs_status.hpp"
+#include "lvs_panel.hpp"
 #include "hefesto/shell/extract_button.hpp"
 #include "hefesto/shell/file_picker_host.hpp"
 #include "hefesto/shell/tcl_console.hpp"
@@ -171,6 +174,18 @@ class MainWindow {
   /// The top bar's Netlist button, driven by SchematicView::netlist_button_view.
   TopButton add_netlist_button(ui::Box& row);
   void refresh_netlist_button();
+  /// M9 R9 (lvs_window.cpp, task 17.2): the LVS status chip (opens the
+  /// result browser), the browser card, cross-probing and the Schematic
+  /// tab's Run LVS.
+  void build_lvs_chip(ui::Box& row);
+  void build_lvs_browser();
+  void show_lvs_browser(bool on);
+  void refresh_lvs_browser();
+  void probe_lvs_row(std::size_t row);
+  void clear_lvs_probe();
+  bool show_lvs_schematic(const netlist::SchematicRef& ref);
+  TopButton add_lvs_run_button(ui::Box& row);
+  [[nodiscard]] std::optional<std::string> schematic_lvs_command();
   /// M7 (task 16.1, m7_window.cpp): the top bar's Extract button, driven by
   /// extract_button_view; a click runs `extract all` as a typed line.
   TopButton add_extract_button(ui::Box& row, std::string_view label);
@@ -503,6 +518,10 @@ class MainWindow {
   std::unique_ptr<TclConsoleSession> console_session_;
   std::unique_ptr<MaskJobHost> mask_jobs_;
   std::unique_ptr<LvsShellLink> lvs_link_;  // M9 LVSFLOW: runs, replace flow, stale hook, chip
+  std::unique_ptr<LvsPanel> lvs_panel_;     // M9 R9: the result browser card over the canvas
+  bool lvs_visible_ = false;
+  bool lvs_result_changed_ = false;  // a run ended since the browser's rows were built
+  std::string lvs_shown_;            // the document the browser's rows show
   std::unique_ptr<TclConsole> tcl_console_;
   std::unique_ptr<ConsolePanel> console_panel_;
   std::unique_ptr<ManagerPanels> managers_;
@@ -608,6 +627,18 @@ class MainWindow {
   bool reveal_diagnostics_ = false;  // an error outside the command bar: open the Diagnostics tab
   const tech::Technology* styled_tech_ = nullptr;  // technology whose display styles are loaded
   bool dirty_ = true;
+
+  // M10 plot/route (openspec/changes/m10-plot-route tasks 13.2, 13.3, SHELL):
+  // File > Export Image… (plot_export_window.cpp) and Options > Maze Router
+  // (maze_helper_window.cpp); built in build_m4, synced in refresh_m4.
+  void build_m10_plot_route();
+  void refresh_m10_plot_route();
+  void teardown_m10_plot_route();
+  /// The M10 menu items; true when `item` was one (and was handled).
+  bool choose_m10_plot_route_item(const MenuBarItem& item);
+  void set_maze_router_option(bool open);
+  std::unique_ptr<PlotExportDialog> plot_export_;
+  std::unique_ptr<MazeHelperPanel> maze_helper_;
 };
 
 }  // namespace hefesto::shell

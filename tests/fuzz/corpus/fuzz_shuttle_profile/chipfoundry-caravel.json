@@ -1,0 +1,278 @@
+{
+  "id": "chipfoundry-caravel",
+  "version": 1,
+  "title": "ChipFoundry Caravel (sky130A)",
+  "url": "https://chipfoundry.io/",
+  "aliases": [
+    "caravel-user-project"
+  ],
+  "pdk": {
+    "family": "sky130",
+    "variants": [
+      "sky130A"
+    ]
+  },
+  "slots": [
+    {
+      "name": "user_area",
+      "width_um": 2920.0,
+      "height_um": 3520.0
+    }
+  ],
+  "top": {
+    "literal": [
+      "user_project_wrapper",
+      "user_analog_project_wrapper"
+    ],
+    "equals_file_stem": true
+  },
+  "layers": {
+    "valid": [],
+    "forbidden": [],
+    "boundary": "",
+    "pin_layers": [],
+    "power_pins": [
+      {
+        "name": "vdda1",
+        "use": "power"
+      },
+      {
+        "name": "vdda2",
+        "use": "power"
+      },
+      {
+        "name": "vssa1",
+        "use": "ground"
+      },
+      {
+        "name": "vssa2",
+        "use": "ground"
+      },
+      {
+        "name": "vccd1",
+        "use": "power"
+      },
+      {
+        "name": "vccd2",
+        "use": "power"
+      },
+      {
+        "name": "vssd1",
+        "use": "ground"
+      },
+      {
+        "name": "vssd2",
+        "use": "ground"
+      }
+    ]
+  },
+  "requires": {
+    "seal_ring": false,
+    "fill": false,
+    "lvs": true,
+    "origin_zero": true,
+    "dbu_0_001": true
+  },
+  "checks": [
+    {
+      "id": "topcell-check",
+      "program_name": "topcell_check",
+      "severity": "error",
+      "waivable": false
+    },
+    {
+      "id": "gpio-defines",
+      "program_name": "gpio_defines",
+      "severity": "error",
+      "waivable": false,
+      "external": "https://github.com/chipfoundry/cf-precheck"
+    },
+    {
+      "id": "pdnmulti",
+      "program_name": "pdnmulti",
+      "severity": "error",
+      "waivable": false,
+      "external": "https://github.com/chipfoundry/cf-precheck",
+      "pdk_variants": [
+        "gf180mcuC",
+        "gf180mcuD"
+      ]
+    },
+    {
+      "id": "metalcheck",
+      "program_name": "metalcheck",
+      "severity": "error",
+      "waivable": false
+    },
+    {
+      "id": "xor",
+      "program_name": "xor",
+      "severity": "error",
+      "waivable": false
+    },
+    {
+      "id": "magic-drc",
+      "program_name": "magic_drc",
+      "severity": "warning",
+      "waivable": false
+    },
+    {
+      "id": "klayout-feol",
+      "program_name": "klayout_feol",
+      "severity": "error",
+      "waivable": false
+    },
+    {
+      "id": "klayout-beol",
+      "program_name": "klayout_beol",
+      "severity": "error",
+      "waivable": false
+    },
+    {
+      "id": "klayout-offgrid",
+      "program_name": "klayout_offgrid",
+      "severity": "error",
+      "waivable": false
+    },
+    {
+      "id": "klayout-met-min-ca-density",
+      "program_name": "klayout_met_min_ca_density",
+      "severity": "error",
+      "waivable": false
+    },
+    {
+      "id": "klayout-pin-label-purposes-overlapping-drawing",
+      "program_name": "klayout_pin_label_purposes_overlapping_drawing",
+      "severity": "error",
+      "waivable": false
+    },
+    {
+      "id": "klayout-zeroarea",
+      "program_name": "klayout_zeroarea",
+      "severity": "error",
+      "waivable": false
+    },
+    {
+      "id": "spike-check",
+      "program_name": "spike_check",
+      "severity": "error",
+      "waivable": false
+    },
+    {
+      "id": "illegal-cellname-check",
+      "program_name": "illegal_cellname_check",
+      "severity": "error",
+      "waivable": false
+    },
+    {
+      "id": "openram-sram-check",
+      "program_name": "openram_sram_check",
+      "severity": "error",
+      "waivable": false,
+      "external": "https://github.com/chipfoundry/cf-precheck"
+    },
+    {
+      "id": "lvs",
+      "program_name": "lvs",
+      "severity": "error",
+      "waivable": false
+    },
+    {
+      "id": "oeb",
+      "program_name": "oeb",
+      "severity": "error",
+      "waivable": false,
+      "external": "https://github.com/chipfoundry/cf-precheck"
+    }
+  ],
+  "package": [
+    {
+      "path": "gds/{top}.gds",
+      "generator": "gds",
+      "required": true
+    },
+    {
+      "path": "lef/{top}.lef",
+      "generator": "lef",
+      "required": true
+    },
+    {
+      "path": "def/{top}.def",
+      "generator": "def",
+      "required": true
+    },
+    {
+      "path": "mag/{top}.mag",
+      "generator": "mag",
+      "required": true
+    },
+    {
+      "path": "verilog/gl/{top}.v",
+      "generator": "verilog-gl",
+      "required": true,
+      "source": "verilog/gl/{top}.v"
+    },
+    {
+      "path": "verilog/rtl/user_defines.v",
+      "generator": "copy",
+      "required": true,
+      "source": "verilog/rtl/user_defines.v"
+    },
+    {
+      "path": "README.md",
+      "generator": "copy",
+      "required": true,
+      "source": "README.md"
+    },
+    {
+      "path": "LICENSE",
+      "generator": "copy",
+      "required": true,
+      "source": "LICENSE"
+    }
+  ],
+  "template_marker": {
+    "paths": [
+      ".github/workflows/user_project_ci.yml",
+      "verilog/rtl/user_defines.v"
+    ],
+    "template_url": "https://github.com/chipfoundry/caravel_user_project"
+  },
+  "external_steps": [
+    "run `cf precheck` and push with the `cf` tool"
+  ],
+  "verification": {
+    "sources": [
+      {
+        "url": "https://github.com/chipfoundry/cf-precheck",
+        "commit": "fd84d3a6ed6627a79eefb532963fb28049e89148",
+        "date_read": "2026-12-02"
+      },
+      {
+        "url": "https://github.com/chipfoundry/caravel_user_project",
+        "commit": "b510613cec367828966b37583f9090ac5ddb6491",
+        "date_read": "2026-12-02"
+      }
+    ],
+    "unverified": [
+      {
+        "fact": "whether the program adds fill and the seal ring at chip level",
+        "check_against": "https://github.com/chipfoundry/caravel_user_project"
+      },
+      {
+        "fact": "the KLayout decks and -rd variables behind each cf-precheck check",
+        "check_against": "https://github.com/chipfoundry/cf-precheck"
+      },
+      {
+        "fact": "valid, forbidden and pin layers of the user area",
+        "check_against": "https://github.com/chipfoundry/cf-precheck"
+      },
+      {
+        "fact": "shuttle deadlines",
+        "check_against": "https://chipfoundry.io/"
+      }
+    ],
+    "last_confirmed": "2026-12-02"
+  },
+  "notes": "cf-precheck's ALL_CHECKS (src/cf_precheck/check_manager.py @ fd84d3a6) lists these 17 checks in this order, under these names; build_sequence skips a check whose PDK or project type does not match: pdnmulti runs on gf180mcuC/D digital projects only and never on sky130A, metalcheck runs on mini projects only, and magic_drc is optional (--magic-drc) and does not gate. sky130A only; ChipFoundry's gf180mcu and OpenFrame programs are not profiled (Q-TAPEOUT-19, -104). The top is user_project_wrapper or user_analog_project_wrapper; the user area is (0,0)-(2920 um, 3520 um)."
+}

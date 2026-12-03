@@ -1,0 +1,13 @@
+{
+  "base": "gds/user_project_wrapper_empty.gds.gz of the golden Caravel root",
+  "place": [
+    {
+      "cell": "hefesto_macro",
+      "at_um": [
+        1000,
+        1000
+      ]
+    }
+  ],
+  "top": "user_project_wrapper"
+}

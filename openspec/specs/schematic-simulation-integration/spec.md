@@ -105,7 +105,7 @@ xschem testbenches drive ngspice from `.control` blocks that write raw files and
 
 `.control` blocks SHALL then be allowed for schematic-source decks without setting `allowControl`. Messages that ngspice prints from the control block SHALL appear in the job log.
 
-Each `;`-separated command of a control line SHALL be checked. In the deck, each `write` and `wrdata` command SHALL become a capture point, the line `echo hefesto-capture <n>`, where `<n>` indexes the deck's list of captures (the file name, the named vectors, whether it is `wrdata`, and whether `set appendwrite` is in effect); the job runner captures the plot when ngspice prints that line. A `write` without a file name captures under `rawspice.raw`. A command word that names no command until run time (a word starting with `$` or `!`), an `alias` whose command is a refused command, and a backquoted command that is refused SHALL be refused like the refused command itself, with the same message naming that word (`SCHEM-SIM-001`), in both modes of `xschem-compat`. As ngspice reads them, a command word SHALL be compared without its quote characters (`"shell"` and `'sh'ell` are `shell`), and a `+` continuation line inside a `.control` block SHALL be joined, with one space, to the control line before it before the check (the joined line is what the deck holds); a `+` line directly after `.control` has no line to join and SHALL be refused, naming `+`. Output redirection (`>`, `>>`, `<`) and `wrs2p` are passed through; where they may write is checked by the job runner (M9).
+Each `;`-separated command of a control line SHALL be checked. In the deck, each `write` and `wrdata` command SHALL become a capture point, the line `echo hefesto-capture <n>`, where `<n>` indexes the deck's list of captures (the file name, the named vectors, whether it is `wrdata`, and whether `set appendwrite` is in effect); the job runner captures the plot when ngspice prints that line. The list reaches the prepared deck of `simulation-netlist-preparation` (its `captures`, in deck order) for the `schematic <file>` source and `schematic simulate` alike (M9 R7); a deck of any other source has none. A `write` without a file name captures under `rawspice.raw`. A command word that names no command until run time (a word starting with `$` or `!`), an `alias` whose command is a refused command, and a backquoted command that is refused SHALL be refused like the refused command itself, with the same message naming that word (`SCHEM-SIM-001`), in both modes of `xschem-compat`. As ngspice reads them, a command word SHALL be compared without its quote characters (`"shell"` and `'sh'ell` are `shell`), and a `+` continuation line inside a `.control` block SHALL be joined, with one space, to the control line before it before the check (the joined line is what the deck holds); a `+` line directly after `.control` has no line to join and SHALL be refused, naming `+`. Output redirection (`>`, `>>`, `<`) and `wrs2p` are passed through; where they may write is checked by the job runner (M9).
 
 #### Scenario: Quoted shell and continuation refused
 - **GIVEN** a code block holding, inside `.control`, `"shell" ls`, or the two lines `echo x ;` and `+ shell rm -f y`
@@ -125,6 +125,11 @@ Compatibility: native
 - **GIVEN** a code block `.control` / `save all` / `op` / `write dc_lv_nmos.raw` / `set appendwrite` / `dc Vds 0 1.2 0.01 Vgs 0.3 1.0 0.1` / `write dc_lv_nmos.raw` / `.endc`
 - **WHEN** the testbench is simulated
 - **THEN** the job SHALL contain two plots under the name `dc_lv_nmos.raw`, an `op` plot and a `dc` plot, and no file SHALL be written with default settings
+
+#### Scenario: Capture points handed to the job runner
+- **GIVEN** a code block `.control` / `save all` / `op` / `write tb.raw` / `set appendwrite` / `dc V1 0 1 0.5` / `write tb.raw v(in)` / `wrdata tb.txt v(in)` / `.endc`
+- **WHEN** it is prepared as a `schematic <file>` source
+- **THEN** the prepared deck SHALL hold the lines `echo hefesto-capture 0` to `2` and the captures `tb.raw` (current plot), `tb.raw` (`v(in)`, appending) and `tb.txt` (`v(in)`, text, appending), in that order
 
 #### Scenario: Shell through an alias refused
 - **GIVEN** a code block containing `alias sh shell` inside `.control`
@@ -170,6 +175,13 @@ After an `op` analysis, or at cursor B of a DC or transient plot, Hefesto SHALL 
 
 Values SHALL be formatted in engineering notation with the `ev_precision` setting (default 4) significant digits (capability `schematic-netlisting`, Requirement "expr evaluation", for the suffix rules). A net named `0` or `GND` (case-insensitive) SHALL show `0.0`. A vector that is not in the results SHALL show `-`. Before any results are loaded, the tokens SHALL show nothing. PDK annotation symbols that use `tcleval(... ngspice::get_node ...)` (for example `annotate_fet_params.sym`) SHALL work through the Tcl procedures of capability `schematic-symbols-and-libraries`. Annotations SHALL NOT be saved.
 
+As landed in M9 R7 (task 16.2; the same in both modes of `xschem-compat` until the task 3.9 captures, SCHEM-SIM-02 and the new SCHEM-SIM cases, pin xschem's texts; row R7-SCHEMSIM-1, approved 2026-12-02):
+- annotation is turned on by `schematic annotate on [<job>]` and `xschem annotate_op` (capability `schematic-command`) and reads one point: point 0 of an `op` plot, or the point whose scale value is nearest to cursor B (the first on a tie); results of another analysis without cursor B annotate nothing (`SCHEM-SIM-006`);
+- a node voltage is the vector `v(<name>)` or `<name>` of Requirement "Simulator vector names", matched case-insensitively; `@spice_get_voltage(<net>)` is `<instance scope>.<net>`, else the global `<net>`;
+- a device current of device `d` (its path prefix, `spiceprefix` and name, lowercased; `l` the first letter of its name) is the first saved of `i(d)`, `d#branch`, `@d[id]`, `@d[i]`, `@l.d[id]`, `@l.d[i]`, `l.d#branch`; a parameter `p` is `@d[p]`, else `@l.d[p]`;
+- `@spice_get_node <expr> [<unit>]`: `<expr>` names one vector (`v(<node>)`, `i(<vector>)` with backslashes removed, or a vector name); arithmetic over vectors is pending (SCHEM-SIM-02) and shows `-`;
+- the token texts reach the drawn symbol texts through capability `schematic-symbols-and-libraries` "Text substitution tokens" (pending: that capability's resolver and the `ngspice::` procedures still give nothing; open item of M9 R7 for its owner).
+
 Compatibility: exact
 
 (xschem ref: token.c:4797-5220, editprop.c:590-621)
@@ -183,6 +195,16 @@ Compatibility: exact
 - **GIVEN** an op result with the drain current of `M1` = 2.5e-5 A
 - **WHEN** a text `@spice_get_current` on `M1` is drawn
 - **THEN** it SHALL read `25u`
+
+#### Scenario: Voltages in the instance's scope and between pins
+- **GIVEN** an op result with `v(x2.a)` = 0.5, `v(vdd)` = 1.8 and `v(out)` = 0.3, and instance `x2` with pins on `vdd` and `out`
+- **WHEN** its texts `@spice_get_voltage(a)`, `@spice_get_voltage(VDD)` and `@spice_get_diff_voltage` are drawn
+- **THEN** they SHALL read `0.5`, `1.8` (the global net) and `1.5`
+
+#### Scenario: Annotation at cursor B of a DC plot
+- **GIVEN** a DC plot whose sweep is 0, 0.5 and 1 with `v(out)` 0, 0.25 and 0.5
+- **WHEN** annotation is asked without cursor B, then with cursor B at 0.6
+- **THEN** the first SHALL fail with `SCHEM-SIM-006`, and the second SHALL annotate the point at 0.5: `@spice_get_voltage` on `out` reads `0.25`
 
 ### Requirement: Embedded graphs
 A box on layer 2 whose property has `flags` containing `graph` SHALL be a waveform graph. Hefesto SHALL preserve all its attributes byte-for-byte on save, and SHALL draw it from the current job results using these keys:
@@ -201,7 +223,9 @@ A box on layer 2 whose property has `flags` containing `graph` SHALL be a wavefo
 | `autoload` | 1: load the named results automatically when the schematic opens |
 | `digital`, `mode`, `sweep`, `legend`, `cursor1_x`, `cursor2_x`, `hcursor1_y`, `hcursor2_y`, `hilight_wave`, `linewidth_mult`, `rainbow`, ... | Display options, preserved; supported as in capability `simulation-ui-and-crossprobe` where it has an equivalent |
 
-Interacting with a graph (zoom, cursors) MAY update `x1`, `x2`, `y1`, `y2` and cursor keys, and that SHALL mark the document modified, as in xschem. Graph boxes inside a schematic used as a symbol SHALL be dropped (capability `schematic-symbols-and-libraries`).
+Interacting with a graph (zoom, cursors) MAY update `x1`, `x2`, `y1`, `y2` and cursor keys, and that SHALL mark the document modified, as in xschem.
+
+As landed in M9 R7 (task 16.2, the graph model a view draws; the drawing is the desktop's; the same in both modes of `xschem-compat` until the task 3.9 captures; row R7-SCHEMSIM-3, approved 2026-12-02): a graph whose `sim_type` names another analysis than the loaded results', or whose `rawfile` names other results (compared by file name), shows no data; a node is `label;expr` or `expr`, quoted entries kept whole; an expression is one vector matched as `xschem raw` matches names (arithmetic is pending with SCHEM-SIM-02 and gives a trace without data); a missing `color` entry repeats the previous node's layer (4 for the first); a `dataset` outside the results shows no data. Graph boxes inside a schematic used as a symbol SHALL be dropped (capability `schematic-symbols-and-libraries`).
 
 Compatibility: behavioral
 
@@ -212,8 +236,20 @@ Compatibility: behavioral
 - **WHEN** the testbench has been simulated
 - **THEN** the graph SHALL show the drain current against the swept voltage from 0 to 1.2
 
+#### Scenario: Graph of other results shows no data
+- **GIVEN** a graph with `sim_type=dc`, or with `rawfile=other.raw`
+- **WHEN** an `op` result, or results read from `tb.raw`, are loaded
+- **THEN** its traces SHALL show no data
+
+#### Scenario: Labelled node, colours and dataset
+- **GIVEN** a graph with `node="\"Out;v(out)\" in"`, `color="7 8"` and `dataset=1`, and a DC result of two datasets
+- **WHEN** it is drawn
+- **THEN** the traces SHALL be labelled `Out` (layer 7) and `in` (layer 8) and SHALL show the second dataset only
+
 ### Requirement: Waveform cross-probing
 Selecting a schematic net (wire, label or pin) and asking to probe it SHALL add the net's vector (Requirement "Simulator vector names") as a trace in the waveform viewer (capability `simulation-ui-and-crossprobe`). Probing a device SHALL add its current. Selecting a trace in the viewer SHALL highlight the corresponding schematic net at the current hierarchy level, and SHALL highlight it after descending or ascending (capability `schematic-editing`, Requirement "Net highlighting"). An option ("auto-highlight", xschem's `auto_hilight`) SHALL highlight nets automatically when they are selected.
+
+As landed in M9 R7 (task 16.2; core view-model form, the viewer and the highlight drawing are the desktop's; row R7-SCHEMSIM-2, approved 2026-12-02): `schematic probe` (capability `schematic-command`) gives the trace names; a schematic net's vectors in a job are `v(<name>)` or `<name>`, case-insensitively (the schematic branch of `simulation-ui-and-crossprobe` "Probing" uses this rule); a device's current vectors follow the order of Requirement "Operating-point annotation". From a trace back to the schematic: the path components of a node vector name instances of each level (a component equals the instance name, or `x` followed by it, case-insensitively) and its last component names the level's net, case-insensitively (the lowercased name when no net matches); a current vector names no net.
 
 Compatibility: behavioral
 
@@ -224,12 +260,23 @@ Compatibility: behavioral
 - **WHEN** the user selects the wire of net `out` and chooses Probe
 - **THEN** the trace `v(out)` SHALL be added to the waveform viewer
 
+#### Scenario: Trace back to a net below the top
+- **GIVEN** a top level with instance `X1` whose schematic has the net `MID`
+- **WHEN** the trace `x1.mid` is selected in the viewer
+- **THEN** net `MID` SHALL be highlighted at hierarchy path `.X1.`; the trace `i(v1)` SHALL highlight no net
+
 ### Requirement: Schematic to layout cross-probing
 When LVS compares a layout against a schematic (capability `lvs-command`), Hefesto SHALL be able to take the schematic side directly from a schematic file: it SHALL netlist the schematic in LVS netlist mode (capability `schematic-netlisting`, Requirement "LVS netlist mode", with option `lvs_ignore` on) in memory and pass the text to the LVS reader (capability `lvs-netlist-input`). After a comparison, Hefesto SHALL keep a map from each schematic-side netlist name to the schematic object it came from:
 - net names to the hierarchical schematic net (Requirement "Simulator vector names" without lowercasing and without the `x` prefix rule)
 - device and subcircuit instance names (including any `spiceprefix`) to the schematic instance and hierarchy path
 
 Selecting a schematic net or instance SHALL highlight its layout partner (capability `lvs-command`, Requirement "Cross-probing"), or show `no layout counterpart`. Selecting a layout net or device in the LVS result browser SHALL highlight the matched schematic net or instance, descending to its hierarchy level if needed. Unmatched schematic objects SHALL be listed in the result browser with a link to the schematic.
+
+As landed in M9 R7 (task 16.3; core view-model form, read-only use of the public `lvs-command` headers): a selected wire or label maps to its net's entry of the schematic side's name map (its level's file and net name), an instance to its device entry; the netlist name maps to its partner in the other circuit of the comparison, and the partner to the layout side's name map entry and its layout point (the way back is the same in reverse). The structured result of `lvs-command` records name pairs only for the pins of each compared pair, so until it records the matching's net and device pairs (open item of M9 R7 for `lvs-command`) only port nets cross-probe from a result; anything without a partner shows `no layout counterpart` or `no schematic counterpart` (`SCHEM-SIM-007`, a warning).
+
+As landed in M9 R9 (task 16.3; no netgen reader, public `lvs-command` headers only): the partners come from the matching the structured result now records for every compared pair (`lvs-command` "Cross-probing": matched nets, devices and pins), so internal nets and devices cross-probe as well as the pins; a pair's pin table is used when the matching names no partner. A device is named in the result as the comparison names it (`<class>:<n>`, for example `nfet:1000`) and in a name map by its netlist name (`M1000`); the two are the same device when the names are equal ignoring case, or when the map name without its first letter equals the text after the result name's last `:`. The cross-probe view is that of the last LVS run whose schematic-side name map was made from the schematic shown at the top of the hierarchy (the active document when none was descended into) and whose other side is a layout: the most recent run first, then each document's last run. From the schematic command (capability `schematic-command`, option `lvs`):
+- `schematic lvs -tolayout <net>` gives the layout places of the partner of net `<net>` of the level shown, and `schematic lvs -tolayout -selection` those of the selected objects in selection order (a wire, label or port: its net; any other instance: its device); each place is `{<use path> <x> <y> <type>}` in internal units, the use path from the layout side's top cell. An object without a partner adds nothing and reports `SCHEM-SIM-007` `no layout counterpart` as a warning; the command still succeeds.
+- `schematic lvs -toschematic net|device <name> [<cell>]` gives the schematic object matched to a layout net or device of `<cell>` (default: the layout side's top cell) as `<file> wire|instance <index>`; when that file is the active document, the object becomes the selection and is highlighted as `schematic hilight selection` highlights it. Without a partner the result is empty and `SCHEM-SIM-007` `no schematic counterpart` is reported as a warning. Descending to the object's level when it is in another file is the desktop's (the shell opens `<file>`).
 
 Compatibility: native
 
@@ -245,8 +292,30 @@ Compatibility: native
 - **WHEN** the user taps `X0` in the result browser
 - **THEN** the schematic instance `M1` SHALL be selected and highlighted
 
+#### Scenario: Net without a partner
+- **GIVEN** the same run, with the internal schematic net `mid` and a pin `VSS` that pin matching left unmatched
+- **WHEN** the user selects either and chooses "Show in layout"
+- **THEN** `no layout counterpart` SHALL be shown (`SCHEM-SIM-007`)
+
+#### Scenario: Internal net through the matching
+- **GIVEN** an LVS run in which the layout's internal net `a_1_2#` is matched to the schematic net `mid`
+- **WHEN** the user selects the `mid` wire and chooses "Show in layout"
+- **THEN** the layout place of `a_1_2#` SHALL be highlighted (M9 R9)
+
+#### Scenario: Show in layout from the schematic command
+- **GIVEN** `schematic lvs` compared the active document `fet.sch` with layout `fet` and matched port `d`
+- **WHEN** `schematic lvs -tolayout d` is executed
+- **THEN** it SHALL return one place `{{} <x> <y> <type>}` on the layout net `d`, and `schematic lvs -tolayout nope` SHALL return an empty list and report `no layout counterpart` (`SCHEM-SIM-007`, a warning)
+
+#### Scenario: Layout device back to the schematic command
+- **GIVEN** the same run, with layout device `M1000` (named `nfet:1000` in the result) matched to schematic instance 0 `M1`
+- **WHEN** `schematic lvs -toschematic device M1000` is executed
+- **THEN** it SHALL return `/w/fet.sch instance 0` and instance 0 SHALL be the selection of the active document, highlighted
+
 ### Requirement: Schematic-driven LVS command
-The `lvs` command (capability `lvs-command`) SHALL accept a schematic file wherever it accepts a schematic netlist file: a `.sch` path SHALL be netlisted as in Requirement "Schematic to layout cross-probing", using the PDK's LVS conventions (`lvs_format`, `lvs_ignore`). The generated text SHALL be retrievable (`schematic netlist -lvs -lvsignore`, capability `schematic-command`) for comparison with the netlist xschem produces. The `.sch` side SHALL be netlisted in the session's netlist environment, as `schematic netlist` runs (the Tcl bridge for `tcleval(...)` values, the active PDK root, the Interrupt), so it is the text `schematic netlist -lvs` gives (fix pass of M9 R5).
+The `lvs` command (capability `lvs-command`) SHALL accept a schematic file wherever it accepts a schematic netlist file: a `.sch` path SHALL be netlisted as in Requirement "Schematic to layout cross-probing", using the PDK's LVS conventions (`lvs_format`, `lvs_ignore`). The generated text SHALL be retrievable (`schematic netlist -lvs -lvsignore`, capability `schematic-command`) for comparison with the netlist xschem produces. The `.sch` side SHALL be netlisted in the session's netlist environment, as `schematic netlist` runs (the Tcl bridge for `tcleval(...)` values, the active PDK root, the Interrupt), so it is the text `schematic netlist -lvs -lvsignore` gives (fix pass of M9 R5; `lvs_ignore` on since M9 R9).
+
+From the schematic (M9 R9, task 16.3): `schematic lvs [-layout <cell>] [<setup> [<log>]] [-list] [-json] [-blackbox] [-noflatten=<file-or-list>]` (capability `schematic-command`, option `lvs`) SHALL run `lvs -layout <cell> <file> [<setup> [<log>]] [options]` through the command registry, as a script would, where `<file>` is the active document's file and `<cell>` defaults to the cell named like the schematic's top level (the file name without `.sch`). Without `<setup>`, the netgen setup file of the active schematic PDK (capability `schematic-command` option `pdk`; `<PDK>/libs.tech/netgen/<PDK>_setup.tcl` under the PDK roots, as `lvs-command` "Setup file and input resolution" finds it) SHALL be passed when it exists; otherwise `lvs` uses its own default. The options are matched exactly, as `lvs` matches them, and may appear anywhere; an unknown option, `-layout` without its cell or given twice, or more than two positional words raise the usage error (`SCHEM-CMD-002`). The result, the log, `comp.json`, the headless status, the status chip and the result browser are those of the `lvs` call, and an `lvs` failure raises from `schematic lvs` with the `lvs` diagnostic. Because `lvs` reads the file, a document with unsaved changes, or one never saved, SHALL be refused with `SCHEM-CMD-004` `schematic: unsaved changes` before anything runs. The comparison is never made here: there is no netgen reader in the schematic area, and every comparison goes through `lvs-command`.
 
 Compatibility: native
 
@@ -256,12 +325,29 @@ Compatibility: native
 - **WHEN** the user runs `lvs -layout inv inv.sch sky130A`
 - **THEN** `inv.sch` SHALL be netlisted in LVS mode in memory and compared with the layout netlist
 
+#### Scenario: LVS from the schematic tab
+- **GIVEN** the saved schematic `fet.sch` is the active document and layout cell `fet` is loaded
+- **WHEN** `schematic lvs setup.tcl comp.out` is executed (the desktop's schematic tab runs the same command)
+- **THEN** it SHALL run `lvs -layout fet <path of fet.sch> setup.tcl comp.out`, the result, `comp.out` and the status SHALL be those of that `lvs` call, and the run's name maps SHALL be kept for cross-probing
+
+#### Scenario: Schematic LVS refuses unsaved changes
+- **GIVEN** the active document has changes that are not saved
+- **WHEN** `schematic lvs` is executed
+- **THEN** it SHALL raise `SCHEM-CMD-004` `schematic: unsaved changes` and SHALL not run `lvs`
+
 ### Requirement: Results interchange with xschem
 Hefesto SHALL export job results as ngspice raw files (capability `simulation-analyses-and-results`) that xschem can load, and SHALL import raw files written by ngspice runs started from xschem, so that graphs and annotations work on results from either tool. Vector names in exported files SHALL follow Requirement "Simulator vector names".
 
 Compatibility: behavioral
 
 (xschem ref: save.c:925-1186, save.c:1414-1488)
+
+As landed in M9 R7 (task 16.2): import is `xschem raw_read` (capability `schematic-command`); export writes loaded results as an ngspice raw file, binary by default or ASCII, with the vector names as loaded (`SCHEM-SIM-006` when it cannot be written). The command that exports from the desktop is the waveform viewer's (task 17.2).
+
+#### Scenario: Export and read back
+- **GIVEN** the stored result of a `schematic simulate -wait` job
+- **WHEN** it is written as a binary and as an ASCII raw file and each is read back with `xschem raw_read`
+- **THEN** both SHALL hold the same vector names and values
 
 #### Scenario: Import xschem raw file
 - **GIVEN** `tb.raw` written by ngspice when the testbench was simulated from xschem
@@ -271,7 +357,7 @@ Compatibility: behavioral
 ### Requirement: Simulation launchers
 xschem testbenches often contain launcher instances whose `tclcommand` runs xschem Tcl commands (`xschem netlist`, `simulate`, `xschem raw_read <file> <type>`, `xschem annotate_op`, `xschem setprop ...`). Hefesto SHALL map these commands, run in the sandboxed Tcl interpreter, to its own operations: `xschem netlist` to `schematic netlist`, `simulate` to `schematic simulate`, `xschem raw_read` and `xschem annotate_op` to loading the named results and turning annotation on. Unsupported commands SHALL report `xschem command '<cmd>' is not supported` and SHALL NOT stop the rest of the script. Changes to the xschem simulator command variables (`sim(spice,...)`) SHALL be ignored, because the simulator is embedded.
 
-The launcher SHALL run only after the user confirmed launchers for its document (capability `schematic-symbols-and-libraries`, Requirement "Script execution permission"). A command that is not supported, or that needs results not available yet (`xschem annotate_op` until task 16.2: `not implemented yet`), SHALL be reported as a warning (`SCHEM-SIM-003`) with its message, and the script SHALL go on; any other error SHALL stop the script as in Tcl. Since M9 R5 `simulate` and `xschem simulate` start a job (capability `schematic-command`) and `xschem raw_read` loads results; their errors (for example a raw file that cannot be read, `SCHEM-SIM-006`) stop the script. The `sim` array SHALL be as it was before the launcher ran.
+The launcher SHALL run only after the user confirmed launchers for its document (capability `schematic-symbols-and-libraries`, Requirement "Script execution permission"). A command that is not supported, or that answers `not implemented yet`, SHALL be reported as a warning (`SCHEM-SIM-003`) with its message, and the script SHALL go on; any other error SHALL stop the script as in Tcl. Since M9 R5 `simulate` and `xschem simulate` start a job (capability `schematic-command`) and `xschem raw_read` loads results, and since M9 R7 (task 16.2) `xschem annotate_op` turns annotation on; their errors (for example a raw file that cannot be read, or no results to annotate, `SCHEM-SIM-006`) stop the script (R5-4 (e), approved 2026-12-01). The `sim` array SHALL be as it was before the launcher ran.
 
 Compatibility: behavioral
 
@@ -286,6 +372,11 @@ Compatibility: behavioral
 - **GIVEN** a confirmed launcher `tclcommand="xschem no_such_command; xschem netlist"`
 - **WHEN** it runs
 - **THEN** warning `SCHEM-SIM-003` SHALL report `xschem command 'no_such_command' is not supported`, and the netlist SHALL be written
+
+#### Scenario: Unreadable raw file stops the launcher
+- **GIVEN** a confirmed launcher `tclcommand="xschem raw_read missing.raw; set after 1"`, with `xschem-compat` ON or OFF
+- **WHEN** it runs
+- **THEN** it SHALL stop with `xschem raw_read: cannot read missing.raw ...` (`SCHEM-SIM-006`), no `SCHEM-SIM-003` SHALL be reported and `after` SHALL not be set
 
 #### Scenario: IHP OP annotate launcher
 - **GIVEN** the launcher `descr="OP annotate" tclcommand="xschem annotate_op"` in an IHP testbench that has been simulated

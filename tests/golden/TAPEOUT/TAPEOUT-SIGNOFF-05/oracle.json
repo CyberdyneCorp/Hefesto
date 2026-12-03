@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "id": "TAPEOUT-SIGNOFF-05",
+  "runs": [
+    {
+      "name": "outside",
+      "items": [
+        {
+          "id": "boundary",
+          "result": "fail",
+          "messages": [
+            "Shapes outside project area"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "noboundary",
+      "items": [
+        {
+          "id": "boundary",
+          "result": "fail"
+        }
+      ]
+    },
+    {
+      "name": "ok",
+      "items": [
+        {
+          "id": "boundary",
+          "result": "pass"
+        }
+      ]
+    }
+  ]
+}

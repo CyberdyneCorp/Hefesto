@@ -133,10 +133,10 @@ auto preview(const Recipe&, const RingRequest&, const CancelToken&) -> diag::Out
 
 ### D5. sky130 generator (SKY; Q-TAPEOUT-12, -35)
 
-- **Dimensions.** The formulas of "sky130 seal ring dimensions" in IEEE double: `round` is Python's round-half-to-even (`std::nearbyint` under `FE_TONEAREST`, checked at start-up), `trunc` is `std::trunc`. Without `-exact`, `validate` has already snapped W and H to 5 nm, so `dwidth = 2·swidth` holds; with `-exact`, a mismatch warns `TAPEOUT-SEALRING-004` (Q-TAPEOUT-12).
+- **Dimensions.** The formulas of "sky130 seal ring dimensions" in IEEE double: `round` is Python's round-half-to-even (`std::nearbyint` under `FE_TONEAREST`, checked at start-up), `trunc` is `std::trunc`. Without `-exact`, `validate` snaps W and H up to 5 nm. **Amended in the round 1 fix pass:** snapping does not make `dwidth = 2·swidth` hold. An on-grid size can still round the two ways: 1000.005 µm gives `swidth` 101200 (half-even down) and `dwidth` 202401, so the default path can write a ring whose mirrored quadrants are misaligned by 5 nm, with no warning, exactly as the reference does for that size. Only `-exact` warns `TAPEOUT-SEALRING-004` (Q-TAPEOUT-12); whether the default path should warn too is a proposed decision of the round 1 report.
 - **Templates.** Read from `<variant>/libs.tech/magic/seal_ring_generator/` of the project's pinned PDK (Q-TAPEOUT-35), each through the size caps of D13. Token substitution is plain substring replacement of every occurrence, in the reference's order (`51200`, `51210`, `256000` in the polygon cells and `seal_ring_corner`; `25600`, `25605` in the abstract); the `array` lines of `seal_ring_slots_array` are rewritten after the first line containing `slots_X` as the spec states. The substituted text goes to the existing `.mag` reader from memory, never to a temporary directory ("Reference generator host mechanics").
 - **Technology.** `sky130seal_ring.tech` is loaded as a second, private technology for the generation only (the loader already supports any `.tech`); the session's technology is not changed. Its `cifoutput` writes `advSeal_6um_gen.gds` through the existing `gds write` (structure order and dates as Magic's; the GDS date records are the only allowed difference, as in the iPad scenario).
-- **Abstract view.** `advSeal_6um_gen.mag` (tech `<variant>`, no `magscale`, four `seal_ring_corner_abstract` instances and the four properties) and `seal_ring_corner_abstract.mag` are written through the cell save path (`cell-io-safety`, temporary file and rename). The view is a read-only vendor view backed by its GDS, copied verbatim by `gds write` (`gds/write/vendor.cpp`).
+- **Abstract view.** `advSeal_6um_gen.mag` (tech `<variant>`, no `magscale`, four `seal_ring_corner_abstract` instances and the four properties) and `seal_ring_corner_abstract.mag` are written as the stretched template text, atomically (`FileSystem::write_atomic`: temporary file and rename). **Amended in the round 1 fix pass:** they do not go through the cell save path. The text is the reference's template output, token for token, and a save from a cell definition would re-serialize it (order, `magscale`, properties) and lose that parity. The view is a read-only vendor view backed by its GDS, copied verbatim by `gds write` (`gds/write/vendor.cpp`).
 - **Order of output and the no-overwrite rule.** All three targets are checked first; any existing one without `-force` stops the command before anything is written (`TAPEOUT-SEALRING-020`).
 
 ### D6. IHP generator (IHP; Q-TAPEOUT-13, -32, -33, -34, -36)
@@ -296,6 +296,17 @@ The SEAL rows of `tests/golden/TAPEOUT/CASES.md` become TAPEOUT-SEAL-NN and are 
 `void register_sealring_commands(cmd::Registry&)`.
 
 `GeneratedRing` = `{std::string top_cell; std::vector<std::filesystem::path> files; RingGeometry geometry;}`.
+
+### Amendments as landed (round 1 and its fix pass)
+
+- `cell::Session` does not exist: the generators take `sky130::GenerationHost` (command registry, platform services, compat mode, and an optional `progress` callback reporting the fraction done after each step).
+- `RingGeometry` adds `slot_pitch_nm`.
+- `parse_decimal(std::string_view, Quantity = Quantity::side)`: a number with more than 9 integer digits fails with the input limit's own `TAPEOUT-SEALRING-040` text (the die side limit, or the separation range), not with 003.
+- `CancelToken` has a second flag, `job`: the progress host's Cancel, next to the session interrupt or the preview's own flag.
+- D5 "Dimensions": the default (snapped) path can still be misaligned by 5 nm with no warning (see D5).
+- D5 "Abstract view": written atomically as text, not through the cell save path (see D5).
+- `sealring generate` runs under the session's progress host (`editor.mask.write_host`, the M5 job host: progress card, frames, Cancel) when one is set, and under the session interrupt in every case. Private-session failures (its technology load, a `generate_gds.tcl` step) are `TAPEOUT-SEALRING-050` with the inner code and text.
+- `sealring generate` writes the files and does not read the ring cell into the session; `-dir` defaults to the project folder, which is the session's working folder (R7-SIMCORE-4). Both are proposed decisions of the round 1 fix pass (the spec's "loads the ring cell" waits for them).
 
 ## Risks / Trade-offs
 

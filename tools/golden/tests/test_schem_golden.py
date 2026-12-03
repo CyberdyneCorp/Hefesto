@@ -116,7 +116,7 @@ class AuthoredCasesTest(unittest.TestCase):
 
     def test_one_case_per_cases_md_row(self):
         rows = re.findall(r"^\| (SCHEM-[A-Z]+-\d+) \|", CASES_MD.read_text(encoding="utf-8"), re.MULTILINE)
-        self.assertEqual(len(rows), 42)
+        self.assertEqual(len(rows), 49)  # 42 of M8, SCHEM-SIM-04..10 of m9 task 3.9
         self.assertEqual(sorted(s.id for s in self.specs), sorted(rows))
 
     def test_committed_cases_match_the_generator(self):
@@ -185,23 +185,38 @@ class AuthoredCasesTest(unittest.TestCase):
             with self.subTest(case=case_id):
                 entry = schem_cases.deviation_entry(next(s for s in self.specs if s.id == case_id))
                 self.assertIn('deferred = "M9"', entry)
-                # Q-SCHEM-39: M8 checks the LVS case's netlist output (replayed: not listed at all).
-                self.assertFalse(any(line.startswith("deferred_outputs") for line in entry))
+                # Q-SCHEM-39: M8 checks the LVS case's netlist output (replayed: not listed at all); only
+                # lvs.out is still deferred (M9 R9).
+                self.assertIn('deferred_outputs = { "lvs.out" = "M9" }', entry)
         lvs = schem_cases.deviation_entry(next(s for s in self.specs if s.id == "SCHEM-LVS-01"))
-        self.assertIn('outputs = ["layout.spice", "lvs.out", "stdout.txt", "stderr.txt"]', lvs)
+        # M9 R9 (task 16.3): the replay extracts the cell and runs `schematic lvs`; layout.spice matches.
+        # Q-SCHEM-82 (records R9-SCHEM-3): the three tools' consoles are an approved deviation.
+        self.assertIn('decisions = ["Q-SCHEM-82"]', lvs)
+        self.assertIn('outputs = ["lvs.out", "stdout.txt", "stderr.txt"]', lvs)
         with mock.patch.object(schem_cases, "REPLAYED", frozenset()):
             before = schem_cases.deviation_entry(next(s for s in self.specs if s.id == "SCHEM-LVS-01"))
             sim02 = schem_cases.deviation_entry(next(s for s in self.specs if s.id == "SCHEM-SIM-02"))
-        self.assertIn('deferred_outputs = { "inv_1.spice" = "M8" }', before)
+        self.assertTrue(any(line.startswith('deferred_outputs = { "inv_1.spice" = "M8"') for line in before))
         self.assertIn('deferred = "M9"', sim02)
-        # SCHEM-SIM-02's texts with no simulation loaded replay since round 7 (CI run 46044902742).
-        self.assertEqual(schem_cases.deviation_entry(next(s for s in self.specs if s.id == "SCHEM-SIM-02")), [])
+        # m9 task 3.9: SCHEM-SIM-02 is re-captured with results loaded (annotate_op after a real ngspice run), so
+        # its texts are deferred to M9 again, and no entry speaks of texts with no simulation loaded.
+        sim02 = schem_cases.deviation_entry(next(s for s in self.specs if s.id == "SCHEM-SIM-02"))
+        self.assertIn('deferred = "M9"', sim02)
+        self.assertIn('outputs = ["ngspice.txt", "stdout.txt", "stderr.txt", "exitcode.txt"]', sim02)
+        self.assertNotIn("no simulation loaded", (REPO / "tests" / "golden" / "deviations.toml").read_text(encoding="utf-8"))
+        for number in range(4, 11):
+            entry = schem_cases.deviation_entry(next(s for s in self.specs if s.id == f"SCHEM-SIM-{number:02d}"))
+            with self.subTest(case=f"SCHEM-SIM-{number:02d}"):
+                self.assertIn('deferred = "M9"', entry)
 
     def test_replayed_deck_of_a_later_case_has_no_entry(self):
-        # SCHEM-SIM-01 captures only the deck, which replays; its simulation results stay M9's (LATER).
+        # SCHEM-SIM-01's deck replays; since m9 task 3.9 its simulation results (the raw file, the xschem raw
+        # queries) are captured too and stay deferred to M9 (REPLAYED_OPEN), the deck is not listed.
         sim01 = next(s for s in self.specs if s.id == "SCHEM-SIM-01")
         self.assertIn("SCHEM-SIM-01", schem_cases.REPLAYED)
-        self.assertEqual(schem_cases.deviation_entry(sim01), [])
+        entry = schem_cases.deviation_entry(sim01)
+        self.assertIn('deferred = "M9"', entry)
+        self.assertFalse(any("dc_lv_nmos.spice" in line for line in entry if line.startswith("outputs")))
 
     def test_replayed_cases_keep_their_open_outputs(self):
         # NL-14: stderr.txt is decided (Q-SCHEM-60) and stdout.txt too (Q-SCHEM-74, approved 2026-11-29: the

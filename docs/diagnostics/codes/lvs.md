@@ -75,8 +75,8 @@ Verilog, `.sim` and `.ext` readers (tasks.md 6.3) still fail with
   the module does not have) and stops with `-028` on a Verilog limit (both
   `netgen-compat` modes, standing rule of 2026-11-25): bus width 1048576
   bits per range, replication or literal; 16777216 elaborated bits (nets
-  and connection bits) per read; 16777216 generate-loop iterations per
-  read; nesting 64 (expressions, blocks, generate constructs, macro
+  and connection bits) per read; 65536 generate-loop iterations per
+  read (R8-14; 16777216 before round 8); nesting 64 (expressions, blocks, generate constructs, macro
   expansions); macro expansions count with included files against the
   `-025` byte cap. A Verilog placeholder replaced by a later SPICE
   definition is reported with `-026` (info). The `.sim` and `.ext` readers
@@ -112,6 +112,11 @@ Codes of setup-file evaluation (`lvs/setup/`; capability lvs-setup-file,
   limit in both modes.
 - `LVS-SETUP-008` refuses a context without both circuits or with a step or
   time budget of zero or above twice its default.
+- M9 R8 (R4-2): `readnet` and `readlib` read during setup evaluation through
+  the sandboxed file service, at most 256 reads per evaluation (a
+  crafted-input limit in both modes, lowerable, capped at twice the
+  default); a read past it, a failed read and `writenet` (refused) are
+  `LVS-SETUP-006` errors of the line.
 
 ## LVSALG
 
@@ -216,7 +221,16 @@ capability lvs-command). Constants: `hefesto/lvs/cmd/codes.hpp`.
   input error with `-003` (`LVS run failed: ...`), and the document is free
   for the next run.
 - `-011`: `cross_probe` found no layout reference for the object (`no layout
-  counterpart`).
+  counterpart`). M9 R9: also `lvs::probe` and `lvs probe net|device|pin`
+  when neither the object nor its matched partner has a layout place (a
+  netlist-file run, a name the side's name map does not hold, or a
+  schematic object without a partner), and `lvs probe` before any run
+  (`no layout counterpart: LVS not run`). A probe that finds layout places
+  but no schematic place while one side is a schematic prints `no schematic
+  counterpart` (`-001`) and succeeds.
+- `-002` also covers an `lvs probe` usage error (M9 R9): a kind other than
+  `net`, `device` or `pin`, a circuit other than 1 or 2, or a cell that no
+  compared pair has.
 - `-003` also ends `lvs -layout` (M9 R5) when the cell is not loaded
   (`Cannot find layout cell <cell>`), when extraction fails (`Cannot extract
   layout cell <cell>: ...`) or when its netlist cannot be produced (`Cannot
@@ -250,7 +264,7 @@ fails when the two disagree.
 | `LVS-CMD-008` | error | An LVS run is already in progress for this document. |
 | `LVS-CMD-009` | warning | Retired (M9 R3): a setup file that does not exist ends the run with LVS-SETUP-002 (lvs-setup-file "Setup file evaluation"). |
 | `LVS-CMD-010` | error | A `-noflatten` entry is longer than 4096 bytes, or the list has more than 65536 entries (crafted-input limit, both netgen-compat modes). |
-| `LVS-CMD-011` | error | The result object has no layout counterpart in this run (`no layout counterpart`). |
+| `LVS-CMD-011` | error | The result object, or its matched partner, has no layout counterpart in this run (`no layout counterpart`; `lvs probe`, cross-probing). |
 | `LVS-CMP-001` | error | A compared circuit has no devices or no nets (`Circuit <c> contains no devices.`, `... no nets.`); the comparison stops. |
 | `LVS-CMP-002` | warning | The comparison was cancelled between refinement rounds; the partition is kept, so reports can still be written, and the result is marked cancelled. |
 | `LVS-CMP-003` | warning | Refinement stopped at its round limit (twice the vertex count) without converging; the partition is kept (a Hefesto guard against a cycling partition). |
@@ -289,7 +303,7 @@ fails when the two disagree.
 | `LVS-READ-025` | error | One read performs more than 65536 `.INCLUDE` reads, or its includes hold more than 64 times the logical-line limit in bytes (an include tree that multiplies, below the depth limit); the read stops. |
 | `LVS-READ-026` | info | A Verilog placeholder is replaced by a SPICE definition (`Verilog placeholder <c> replaced by SPICE definition`); its instances follow the SPICE port order by pin name. |
 | `LVS-READ-027` | warning | A Verilog statement is skipped: a syntax error, an unsupported construct, an undefined macro or a port the module does not have. |
-| `LVS-READ-028` | error | A Verilog limit is exceeded (bus width 1048576 bits, 16777216 elaborated bits or generate-loop iterations per read, 1048576 generate-loop tokens per read beyond 64 per elaborated bit or instance, nesting depth 64, macro expansion bytes); the read stops. |
+| `LVS-READ-028` | error | A Verilog limit is exceeded (bus width 1048576 bits, 16777216 elaborated bits or 65536 generate-loop iterations per read, 1048576 generate-loop tokens per read beyond 64 per elaborated bit or instance, nesting depth 64, macro expansion bytes); the read stops. |
 | `LVS-READ-029` | warning | A `.sim` or `.ext` record is malformed or names an unknown use; the record is skipped. |
 | `LVS-REDUCE-001` | warning | A permutable pair of a class names a pin the class does not have (`Class <c> does not have pin <p>.`); no permutation of that class is applied. |
 | `LVS-REPORT-001` | error | A `format` column width is not between 1 and 4096 (Q-LVS-16). |
@@ -300,5 +314,5 @@ fails when the two disagree.
 | `LVS-SETUP-005` | warning | The run was cancelled during setup evaluation; evaluation stops and the run is cancelled. |
 | `LVS-SETUP-006` | error | A setup command raised an error (the netgen message, e.g. `No such cell!`); inside a setup file it is reported as LVS-SETUP-001. |
 | `LVS-SETUP-007` | error | The setup file is larger than the setup-file limit (16 MiB, a crafted-input limit in both modes); nothing is evaluated. |
-| `LVS-SETUP-008` | error | The setup context is incomplete (a circuit is missing), or its step or time budget is zero or above twice the default. |
+| `LVS-SETUP-008` | error | The setup context is incomplete (a circuit is missing), or its step or time budget or its read limit (256 `readnet`/`readlib` calls) is zero or above twice the default. |
 <!-- END DIAGNOSTIC CODES -->

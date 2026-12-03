@@ -94,6 +94,14 @@ bool answer_replace(Session& session, bool confirmed);
 /// documents turned stale.
 std::size_t note_layout_edit(Session& session, std::string_view cell);
 
+/// Added in M9 R9: the input edit hook. An input netlist or `.sch` document
+/// at `path` was changed in memory (an edit not yet saved, which the file
+/// stamps cannot see). Every document whose last run read that file (one of
+/// its Session::inputs, compared as normalized absolute paths) is added to
+/// Session::changed, so its chip shows `LVS stale`; a new run clears it.
+/// Returns how many documents turned stale.
+std::size_t note_input_edit(Session& session, std::string_view path);
+
 /// The document the status chip of the active layout `cell` shows: the
 /// document of a run that read the cell (the most recent one when several
 /// did); else the most recent run when it read no layout (a netlist-file

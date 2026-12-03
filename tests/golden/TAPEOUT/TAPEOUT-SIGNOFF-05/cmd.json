@@ -1,0 +1,184 @@
+{
+  "schema": 1,
+  "id": "TAPEOUT-SIGNOFF-05",
+  "capability": "tapeout-signoff-checklist",
+  "requirements": [
+    "Boundary and size"
+  ],
+  "title": "Boundary and size of a Tiny Tapeout tile",
+  "pdk": {
+    "family": "sky130",
+    "variant": "sky130A",
+    "version": "5740c4a81c42f9fe4af5ef2ee258a99151053d28"
+  },
+  "inputs": {
+    "input/template.def": {
+      "sha256": "9fe791a6d82e8352ef04ef2936528bb809ce81e31c1429526cb28e5044a6807f",
+      "size": 819
+    },
+    "input/tt_um_tile_noboundary.gds": {
+      "sha256": "f5661ce6db925ffa2a112438b4d7975cbe0a351afeb2585f8ff9c8142a8d9e08",
+      "size": 2048
+    },
+    "input/tt_um_tile_ok.gds": {
+      "sha256": "08243cc17818fc02fd7e6efc6da8b7d79caaba1d3e448e84c442e502a370e1fc",
+      "size": 2048
+    },
+    "input/tt_um_tile_outside.gds": {
+      "sha256": "baf2b34a26b1ce0e4197afc92151dbef556b6fad07319c37d551e352804340a2",
+      "size": 2048
+    }
+  },
+  "runs": [
+    {
+      "name": "outside",
+      "input": "input/tt_um_tile_outside.gds",
+      "profile": "tinytapeout-sky130A",
+      "command": [
+        "signoff",
+        "run",
+        "-profile",
+        "tinytapeout-sky130A",
+        "-out",
+        "{work}/out/outside",
+        "{input}/tt_um_tile_outside.gds"
+      ],
+      "cli": [
+        "--signoff",
+        "{input}/tt_um_tile_outside.gds",
+        "--profile",
+        "tinytapeout-sky130A",
+        "--out",
+        "{work}/out/outside"
+      ],
+      "settings": {
+        "signoff.klayout_path": ""
+      },
+      "profile_overrides": {
+        "tiles": "1x1"
+      }
+    },
+    {
+      "name": "noboundary",
+      "input": "input/tt_um_tile_noboundary.gds",
+      "profile": "tinytapeout-sky130A",
+      "command": [
+        "signoff",
+        "run",
+        "-profile",
+        "tinytapeout-sky130A",
+        "-out",
+        "{work}/out/noboundary",
+        "{input}/tt_um_tile_noboundary.gds"
+      ],
+      "cli": [
+        "--signoff",
+        "{input}/tt_um_tile_noboundary.gds",
+        "--profile",
+        "tinytapeout-sky130A",
+        "--out",
+        "{work}/out/noboundary"
+      ],
+      "settings": {
+        "signoff.klayout_path": ""
+      },
+      "profile_overrides": {
+        "tiles": "1x1"
+      }
+    },
+    {
+      "name": "ok",
+      "input": "input/tt_um_tile_ok.gds",
+      "profile": "tinytapeout-sky130A",
+      "command": [
+        "signoff",
+        "run",
+        "-profile",
+        "tinytapeout-sky130A",
+        "-out",
+        "{work}/out/ok",
+        "{input}/tt_um_tile_ok.gds"
+      ],
+      "cli": [
+        "--signoff",
+        "{input}/tt_um_tile_ok.gds",
+        "--profile",
+        "tinytapeout-sky130A",
+        "--out",
+        "{work}/out/ok"
+      ],
+      "settings": {
+        "signoff.klayout_path": ""
+      },
+      "profile_overrides": {
+        "tiles": "1x1"
+      }
+    }
+  ],
+  "reference": [
+    {
+      "name": "tt-boundary_check-outside",
+      "kind": "python",
+      "repo": "tt_support_tools",
+      "module": "precheck/precheck.py",
+      "function": "boundary_check",
+      "args": [
+        "{input}/tt_um_tile_outside.gds",
+        "{input}/template.def",
+        "sky130A"
+      ],
+      "cwd": "precheck",
+      "env": {
+        "PDK": "sky130A",
+        "PDK_ROOT": "{pdk_root}"
+      },
+      "patch": {
+        "REPORTS_PATH": "{out}"
+      },
+      "keep": []
+    },
+    {
+      "name": "tt-boundary_check-noboundary",
+      "kind": "python",
+      "repo": "tt_support_tools",
+      "module": "precheck/precheck.py",
+      "function": "boundary_check",
+      "args": [
+        "{input}/tt_um_tile_noboundary.gds",
+        "{input}/template.def",
+        "sky130A"
+      ],
+      "cwd": "precheck",
+      "env": {
+        "PDK": "sky130A",
+        "PDK_ROOT": "{pdk_root}"
+      },
+      "patch": {
+        "REPORTS_PATH": "{out}"
+      },
+      "keep": []
+    },
+    {
+      "name": "tt-boundary_check-ok",
+      "kind": "python",
+      "repo": "tt_support_tools",
+      "module": "precheck/precheck.py",
+      "function": "boundary_check",
+      "args": [
+        "{input}/tt_um_tile_ok.gds",
+        "{input}/template.def",
+        "sky130A"
+      ],
+      "cwd": "precheck",
+      "env": {
+        "PDK": "sky130A",
+        "PDK_ROOT": "{pdk_root}"
+      },
+      "patch": {
+        "REPORTS_PATH": "{out}"
+      },
+      "keep": []
+    }
+  ],
+  "oracle": "oracle.json"
+}

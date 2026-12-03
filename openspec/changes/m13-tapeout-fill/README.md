@@ -5,7 +5,7 @@ M13 fill generation and density checks (`tapeout-fill-and-density`), pulled forw
 Seal rings, the sign-off checklist (with its external KLayout runner) and shuttle packages are the parallel changes `m13-tapeout-sealring`, `m13-tapeout-signoff` and `m13-tapeout-shuttle`; they consume this change's `status()`, `check()`, `gds_layers` option and `reserved` regions (design D4). The `tapeout` core area skeleton is shared by the four (design D3).
 
 **Status: plan drafted 2026-12-02; decisions approved 2026-12-02; gate G0 passed 2026-12-02.**
-- Every row the capability cites (Q-TAPEOUT-4..10, -16) and the nine new rows (Q-TAPEOUT-44..40) were approved with the recommended option under the user's standing rule of 2026-12-02 (follow the recommendation); each has a `Resolution:` line in `docs/decisions/open-questions/TAPEOUT.md`.
+- Every row the capability cites (Q-TAPEOUT-4..10, -16) and the nine new rows (Q-TAPEOUT-44..52) were approved with the recommended option under the user's standing rule of 2026-12-02 (follow the recommendation); each has a `Resolution:` line in `docs/decisions/open-questions/TAPEOUT.md`.
 - The living spec carries the answers (six requirements amended, five added; 18 in total) and the change has `skip_specs: true`.
 - `check_milestone_readiness.py --milestone M13` lists no `tapeout-fill-and-density` entry.
 

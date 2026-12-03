@@ -1,0 +1,8 @@
+{
+  "argv": [
+    "IHP",
+    "OPA"
+  ],
+  "random_digits": "1234",
+  "network": "none (the generator falls back to its local ip-categories.json, TRL-templates/ and workflows/)"
+}

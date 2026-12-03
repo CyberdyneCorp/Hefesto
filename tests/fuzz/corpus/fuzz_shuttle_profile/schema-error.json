@@ -1,0 +1,7 @@
+{
+  "id": "test-schema-error",
+  "version": "seven",
+  "title": "Version is not an integer",
+  "pdk": {"family": "sky130", "variants": ["sky130A"]},
+  "top": {"literal": "chip_top"}
+}

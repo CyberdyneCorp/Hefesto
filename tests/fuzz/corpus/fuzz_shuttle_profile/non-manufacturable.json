@@ -1,0 +1,7 @@
+{
+  "id": "test-non-manufacturable",
+  "version": 1,
+  "title": "A PDK the catalog does not list as manufacturable",
+  "pdk": {"family": "freepdk45", "variants": ["freepdk45"]},
+  "top": {"literal": "chip_top"}
+}

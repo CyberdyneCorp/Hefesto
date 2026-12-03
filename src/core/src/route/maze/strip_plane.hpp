@@ -25,8 +25,10 @@
 #pragma once
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
+#include <utility>
 
 #include "hefesto/db/geometry.hpp"
 #include "hefesto/db/plane.hpp"
@@ -79,9 +81,42 @@ struct StripTile {
   tech::TileType type = kFree;
 };
 
+/// The last few tiles the point lookups of a plane found (stored
+/// coordinates): a lookup inside one of them needs no stitch walk, and any
+/// other starts its walk from the latest (Magic's hint tile). The views
+/// are valid until the plane next changes; clear() then.
+class RecentTiles {
+ public:
+  static constexpr std::size_t kSize = 4;
+
+  /// A remembered tile holding the unit square at `s`, or null.
+  [[nodiscard]] const db::TileView* holding(db::Point s) const noexcept {
+    for (std::size_t i = 0; i < count_; ++i) {
+      const db::Rect& r = tiles_[i].area;
+      if (r.x0 <= s.x && s.x < r.x1 && r.y0 <= s.y && s.y < r.y1) {
+        return &tiles_[i];
+      }
+    }
+    return nullptr;
+  }
+  /// The tile found last, or null.
+  [[nodiscard]] const db::TileView* latest() const noexcept { return count_ == 0 ? nullptr : &tiles_[latest_]; }
+  const db::TileView& remember(const db::TileView& t) noexcept {
+    latest_ = count_ < kSize ? count_++ : (latest_ + 1) % kSize;
+    tiles_[latest_] = t;
+    return tiles_[latest_];
+  }
+  void clear() noexcept { count_ = 0; }
+
+ private:
+  std::array<db::TileView, kSize> tiles_{};
+  std::size_t count_ = 0;
+  std::size_t latest_ = 0;
+};
+
 /// The paint row "max(paint, have)", painting space erases
-/// (mzBlockPaintTbl, mzEstimatePaintTbl).
-[[nodiscard]] db::PaintRow max_row(tech::TileType paint);
+/// (mzBlockPaintTbl, mzEstimatePaintTbl); built once per label.
+[[nodiscard]] const db::PaintRow& max_row(tech::TileType paint);
 /// The row of the bounds plane (mzBoundsPaintTbl).
 [[nodiscard]] db::PaintRow bounds_row(tech::TileType paint);
 
@@ -89,13 +124,60 @@ class StripPlane {
  public:
   explicit StripPlane(bool vertical_strips = false) : vertical_(vertical_strips) {}
 
+  /// A deep copy (the walled-in destination check generates blockage on
+  /// a copy of the planes); the visit counter starts at zero.
+  /// The copy starts without remembered tiles (they are the source's).
+  StripPlane(const StripPlane& other) : vertical_(other.vertical_), plane_(other.plane_.clone()), tiles_(other.tiles_) {}
+  StripPlane& operator=(const StripPlane& other) {
+    if (this != &other) {
+      vertical_ = other.vertical_;
+      plane_ = other.plane_.clone();
+      tiles_ = other.tiles_;
+      visited_ = 0;
+      recent_.clear();
+    }
+    return *this;
+  }
+  /// A move keeps the remembered tiles (they move with the plane) and
+  /// clears the source's.
+  StripPlane(StripPlane&& other) noexcept
+      : vertical_(other.vertical_),
+        plane_(std::move(other.plane_)),
+        tiles_(other.tiles_),
+        visited_(other.visited_),
+        recent_(std::exchange(other.recent_, RecentTiles{})) {}
+  StripPlane& operator=(StripPlane&& other) noexcept {
+    if (this != &other) {
+      vertical_ = other.vertical_;
+      plane_ = std::move(other.plane_);
+      tiles_ = other.tiles_;
+      visited_ = other.visited_;
+      recent_ = std::exchange(other.recent_, RecentTiles{});
+    }
+    return *this;
+  }
+  ~StripPlane() = default;
+
   /// Paints `row` over `area` (original coordinates), clipped to the usable
-  /// plane; an area without extent does nothing (DBPaintPlane's test).
+  /// plane; an area without extent does nothing (DBPaintPlane's test). A
+  /// paint that changes no tile type under `area` leaves the plane as it
+  /// is: the maximal-strip decomposition depends only on the geometry
+  /// ("Canonical maximal-horizontal-strip decomposition"), so the paint
+  /// itself is skipped.
   void paint(const db::Rect& area, const db::PaintRow& row);
 
   /// The tile holding the unit square at `p` (TiSrPoint), or a boundary
-  /// tile beyond the plane.
-  [[nodiscard]] StripTile at(db::Point p) const;
+  /// tile beyond the plane. A tile a recent lookup found answers at once
+  /// when it holds `p`; otherwise the point location walks the stitches
+  /// from the latest one (Magic's hint tile). The result never depends on
+  /// them (the label planes hold no split tiles).
+  [[nodiscard]] StripTile at(db::Point p) const {
+    const db::Point s = stored(p);
+    // Points beyond the usable plane are answered (or clamped) by locate().
+    const bool usable = s.x >= db::kPlaneMin && s.x < db::kPlaneMax && s.y >= db::kPlaneMin && s.y < db::kPlaneMax;
+    const db::TileView* known = usable ? recent_.holding(s) : nullptr;
+    return known != nullptr ? view(*known) : locate(s);
+  }
   [[nodiscard]] tech::TileType type_at(db::Point p) const { return at(p).type; }
 
   // Corner stitches and the NEXT_TILE_* walks, geometrically.
@@ -117,15 +199,37 @@ class StripPlane {
   [[nodiscard]] db::Rect bounding_box() const;
 
   [[nodiscard]] bool vertical() const noexcept { return vertical_; }
-  [[nodiscard]] std::size_t tile_count() const { return plane_.tile_count(); }
+  /// The number of tiles, kept up to date by paint() (constant time, for
+  /// the search-memory account of every lazy blockage generation).
+  [[nodiscard]] std::size_t tile_count() const noexcept { return tiles_; }
+  /// The number of tiles counted over the whole plane (tests); the tiles
+  /// it visits are added to visited_tiles().
+  [[nodiscard]] std::size_t counted_tiles() const {
+    const std::size_t n = plane_.tile_count();
+    visited_ += n;
+    return n;
+  }
+  /// The tiles visited to keep and check the count so far.
+  [[nodiscard]] std::uint64_t visited_tiles() const noexcept { return visited_; }
 
  private:
-  [[nodiscard]] db::Rect stored(const db::Rect& r) const noexcept;
-  [[nodiscard]] db::Point stored(db::Point p) const noexcept;
-  [[nodiscard]] StripTile view(const db::TileView& t) const noexcept;
+  [[nodiscard]] db::Rect stored(const db::Rect& r) const noexcept {
+    return vertical_ ? db::Rect{r.y0, r.x0, r.y1, r.x1} : r;
+  }
+  [[nodiscard]] db::Point stored(db::Point p) const noexcept { return vertical_ ? db::Point{p.y, p.x} : p; }
+  [[nodiscard]] StripTile view(const db::TileView& t) const noexcept { return StripTile{stored(t.area), t.type}; }
+  /// at() for a point no remembered tile holds (`s` in stored coordinates).
+  [[nodiscard]] StripTile locate(db::Point s) const;
+
+  [[nodiscard]] std::size_t tiles_near(const db::Rect& stored_area) const;
 
   bool vertical_;
   db::Plane plane_;
+  std::size_t tiles_ = 1;  // a new plane is one space tile
+  mutable std::uint64_t visited_ = 0;
+  /// The tiles recent point lookups found; none after a paint that changed
+  /// the plane.
+  mutable RecentTiles recent_;
 };
 
 }  // namespace hefesto::route::maze::detail

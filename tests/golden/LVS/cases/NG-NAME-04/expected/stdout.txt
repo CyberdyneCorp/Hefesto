@@ -1,0 +1,23 @@
+Netgen 1.5.327 compiled on Wed Dec  2 02:35:59 UTC 2026
+Warning: netgen command 'format' use fully-qualified name '::netgen::format'
+Warning: netgen command 'global' use fully-qualified name '::netgen::global'
+(1) code 0: 0
+Circuit: 'top'
+a           port                         Net #: 1
+b           port                         Net #: 2
+r:1/end_a   pin 1                        Net #: 1
+r:1/end_b   pin 2                        Net #: 2
+properties  properties                  
+(2) code 0: 
+(3) code 0: 1
+Circuit: 'top'
+a           port                         Net #: 1
+b           port                         Net #: 3
+ééx       node                         Net #: 2
+r:1/end_a   pin 1                        Net #: 1
+r:1/end_b   pin 2                        Net #: 2
+properties  properties                  
+r:2/end_a   pin 1                        Net #: 2
+r:2/end_b   pin 2                        Net #: 3
+properties  properties                  
+(4) code 0: 

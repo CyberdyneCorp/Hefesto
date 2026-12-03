@@ -1,0 +1,11 @@
+{
+  "exception_type": "PrecheckFailure",
+  "kept": [],
+  "kind": "python",
+  "log": [],
+  "message": "GDS top level not unique",
+  "name": "tt-boundary_check-two_tops",
+  "stderr": "",
+  "stdout": "",
+  "verdict": "fail"
+}

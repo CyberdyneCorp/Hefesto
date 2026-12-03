@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "hefesto/diag/format.hpp"
+#include "hefesto/tapeout/shuttle/cmd/commands.hpp"
 
 namespace hefesto::cli {
 
@@ -49,6 +50,12 @@ struct Options {
   /// file arguments, `.tcl` script), parsed by app::parse_startup_options;
   /// commands are then read from standard input.
   bool magic_mode = false;
+  /// --netgen (M9 R9; lvs-command "netgen command namespace"): the explicit
+  /// LVS console. Script files run as `netgen -batch source` runs them (no
+  /// result echo, `exit <n>` ends the run with status n), the console prints
+  /// netgen's banner first (lvs::console_banner) and the diagnostics as
+  /// bare console text (--diagnostics=magic routing).
+  bool netgen_mode = false;
   /// --interactive: after the scripts, read commands line by line from
   /// standard input at a prompt, with the background DRC checker running
   /// while it waits (m3-drc design D8). Implied in --magic mode without
@@ -72,6 +79,12 @@ struct Options {
   /// --netlist <file.sch>: netlist the schematic and exit (status 0, 10 for a
   /// failed netlist run, 1 for other errors). -o, --lvs and --pdk need it.
   std::optional<NetlistRequest> netlist;
+  /// --shuttle <profile> -o <folder> [--top <cell>] [--slot <name>] [--zip
+  /// <file>] [--draft]: export a shuttle package and exit 0 (written and
+  /// ready), 1 (written, not ready) or 2 (nothing written)
+  /// (tapeout-shuttle-packages "Shuttle export command"). --project is the
+  /// global option.
+  std::optional<tapeout::shuttle::CliShuttleOptions> shuttle;
   diag::Format diagnostics = diag::Format::text;
   std::optional<std::filesystem::path> log_dir;
   bool no_log = false;

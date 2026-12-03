@@ -22,6 +22,7 @@
 #include "../cmd/sim_fixture.hpp"
 #include "hefesto/compat/compat_settings.hpp"
 #include "hefesto/sim/deck/deck.hpp"
+#include "sim/deck/schematic_source.hpp"
 
 namespace sim = hefesto::sim;
 using hefesto::test::simcmd::Console;
@@ -219,4 +220,56 @@ TEST_CASE("the schematic source netlists tcleval values like schematic deck", SO
   const auto schematic = c.run("schematic", {"deck"});
   REQUIRE(schematic.ok());
   CHECK(schematic.value.to_string().find("R1 in GND A=1e-11") != std::string::npos);
+}
+
+// M9 R7 (task 16.2; R5 open item): the deck's capture points reach the
+// prepared deck (PreparedDeck::captures), indexed as the `echo
+// hefesto-capture <n>` lines of the translated `.control` block; they were
+// dropped, so the job runner could not tell what `write` captured.
+TEST_CASE("Raw file write captured: the capture points reach the prepared deck",
+          "[cap:schematic-simulation-integration][req:Control block translation]") {
+  Console c;
+  testbench(c, "V1 in 0 1\n.op\n.control\nsave all\nop\nwrite tb.raw\nset appendwrite\ndc V1 0 1 0.5\n"
+               "write tb.raw v(in)\nwrdata tb.txt v(in)\n.endc");
+  const auto deck = prepare(c);
+  INFO((deck.ok() ? std::string{} : deck.error().code + " " + deck.error().text));
+  REQUIRE(deck.ok());
+  const std::vector<hefesto::schem::DeckCapture> expected{
+      {"tb.raw", {}, false, false}, {"tb.raw", {"v(in)"}, false, true}, {"tb.txt", {"v(in)"}, true, true}};
+  CHECK(deck.value().captures == expected);
+  const std::vector<std::string>& lines = deck.value().lines;
+  for (std::size_t n = 0; n < expected.size(); ++n) {
+    CHECK(std::find(lines.begin(), lines.end(), "echo hefesto-capture " + std::to_string(n)) != lines.end());
+  }
+
+  // A raw deck has none.
+  sim::Testbench raw;
+  raw.name = "raw";
+  raw.dut = sim::CircuitSource{sim::CircuitSource::Kind::raw, {}, sim::ParasiticMode::none};
+  raw.lines = {"* raw", "V1 a 0 1", "R1 a 0 1k", ".op", ".end"};
+  sim::DeckContext context;
+  context.files = &c.services.files();
+  const auto plain = sim::prepare(raw, context);
+  REQUIRE(plain.ok());
+  CHECK(plain.value().captures.empty());
+}
+
+// M9 R7 integration (R7-SIMCORE-2): `schematic simulate` calls
+// prepare_schematic_deck directly, not through sim::prepare's schematic
+// source; its deck's unresolved file references are commented out too.
+TEST_CASE("prepare_schematic_deck comments out unresolved file references",
+          "[cap:simulation-netlist-preparation][req:Model library resolution]") {
+  Console c;
+  hefesto::schem::Deck deck;
+  deck.text = "** sch_path: /w/tb.sch\n.include tb.save\nR1 a 0 1\n.control\nop\n.endc\n.end\n";
+  deck.control = true;
+  sim::DeckContext context;
+  context.files = &c.services.files();
+  context.editor = &c.editor;
+  const auto prepared = sim::prepare_schematic_deck(schematic_testbench("/w/tb.sch"), deck, context);
+  INFO((prepared.ok() ? std::string{} : prepared.error().code + " " + prepared.error().text));
+  REQUIRE(prepared.ok());
+  const std::vector<std::string>& lines = prepared.value().lines;
+  CHECK(std::find(lines.begin(), lines.end(), "* hefesto unresolved: .include tb.save") != lines.end());
+  CHECK(has_code(prepared.value().diagnostics, "SIM-DECK-024"));
 }

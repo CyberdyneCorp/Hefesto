@@ -1,0 +1,45 @@
+raw loaded (nothing) -> 0 -1
+raw rawfile (nothing) -> 1 {No raw file loaded}
+raw vars (nothing) -> 1 {No raw file loaded}
+raw value (nothing) -> 1 {No raw file loaded}
+raw_read dc -> 0 1
+raw loaded -> 0 0
+raw rawfile -> 0 /work/out/sim08.raw
+raw sim_type -> 0 dc
+raw vars -> 0 6
+raw datasets -> 0 1
+raw points -> 0 9
+raw points 0 -> 0 9
+raw list -> 0 {v(v-sweep)
+v(b)
+v(in)
+v(out)
+i(v1)
+i(v2)}
+raw index v(out) -> 0 3
+raw index out -> 0 3
+raw index nosuch -> 0 -1
+raw points 1 -> 0 {}
+raw points 2 -> 0 {}
+raw points 3 -> 0 {}
+raw values v(out) -> 0 {0 0.2857142857142858 0.5714285714285715 0.07142857142857144 0.3571428571428572 0.6428571428571429 0.1428571428571429 0.4285714285714286 0.7142857142857143 }
+raw values v(out) 1 -> 0 {}
+raw values v(out) -1 -> 0 {0 0.2857142857142858 0.5714285714285715 0.07142857142857144 0.3571428571428572 0.6428571428571429 0.1428571428571429 0.4285714285714286 0.7142857142857143 }
+raw value v(out) 2 -> 0 0.57142857
+raw value v(out) 2 1 -> 0 0
+raw value V(OUT) 4 -> 0 0.35714286
+raw value v(out) 99 -> 0 0
+raw value nosuch 0 -> 0 {}
+raw frob -> 1 {Wrong command}
+raw_read (no file) -> 0 0
+raw_read op -> 0 1
+raw sim_type -> 0 op
+raw points -> 0 1
+raw value v(out) 0 -> 0 1.0285714
+raw_read (no type) -> 0 1
+raw sim_type -> 0 op
+raw_read missing -> 0 0
+raw loaded -> 0 -1
+raw_clear -> 0 {}
+raw loaded -> 0 -1
+raw rawfile -> 1 {No raw file loaded}

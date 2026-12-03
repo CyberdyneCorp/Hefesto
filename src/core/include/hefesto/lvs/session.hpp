@@ -10,6 +10,7 @@
 #pragma once
 
 #include <atomic>
+#include <cstdint>
 #include <filesystem>
 #include <functional>
 #include <map>
@@ -19,6 +20,7 @@
 #include <string>
 #include <vector>
 
+#include "hefesto/lvs/cmd/probe.hpp"
 #include "hefesto/lvs/hier/run.hpp"
 
 namespace hefesto::netlist {
@@ -72,6 +74,20 @@ struct Session {
   /// waits, the Interrupt card); nullptr headless. Not owned: the shell
   /// sets it and clears it before it goes away.
   RunHost* host = nullptr;
+
+  /// LVSCMD (M9 R9): the name maps of each document's last completed run
+  /// (circuit 1, circuit 2; nullptr for a netlist file), for `lvs probe`
+  /// after a later run of another document replaced names1/names2.
+  struct NameMaps {
+    std::shared_ptr<const netlist::NameMap> first;
+    std::shared_ptr<const netlist::NameMap> second;
+  };
+  std::map<std::string, NameMaps, std::less<>> name_maps;
+  /// LVSCMD (M9 R9): the places of the last `lvs probe` (nullopt after
+  /// `lvs probe clear`), which the desktop highlight layer draws, and a
+  /// counter that every probe and clear increments so the shell redraws.
+  std::optional<ProbeResult> probe;
+  std::uint64_t probe_generation = 0;
 };
 
 }  // namespace hefesto::lvs

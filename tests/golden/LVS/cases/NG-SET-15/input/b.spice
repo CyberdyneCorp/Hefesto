@@ -1,0 +1,7 @@
+* b
+.subckt blk2 x y
+M1 y x y y nmos W=1u L=0.15u
+.ends
+.subckt top a y
+X1 y a blk2
+.ends

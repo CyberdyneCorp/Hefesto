@@ -71,6 +71,14 @@ on:
         description: "m10-plot-route task 7.1: also run tools/golden/gen_lanczos_table.py in the capture image (artifact lanczos-table)"
         type: boolean
         default: false
+      signoff-ref:
+        description: "m13-tapeout-signoff task 6.2: also run the sign-off references of TAPEOUT-SIGNOFF-* (artifact signoff-ref)"
+        type: boolean
+        default: false
+      shuttle-validate:
+        description: "m13-tapeout-shuttle tasks 5.4, 5.5: also run the shuttle-validate job on these TAPEOUT-SHUTTLE case directories ('all' = every capture-r1 case; empty = off)"
+        type: string
+        default: ""
   pull_request:
     paths:
       - tools/golden/container/**
@@ -103,6 +111,12 @@ env:
   # openspec/changes/m9-lvs-simulation tasks 3.1 and 3.7): "true" makes `capture` restore them, fetch the
   # missing ones and save them, for the LVS, SIM and SIMADV cases. `sim-refruns` uses the three ngspice sets.
   FETCH_M9_SETS: "true"
+  # The seal ring reference sets (gf180mcu-sealring, ihp-sealring; openspec/changes/m13-tapeout-sealring task 2.1):
+  # "true" makes `capture` restore them, fetch the missing ones (their tree digests are verified either way) and
+  # save them, for the KLayout TAPEOUT-SEAL cases (task 2.5) and the sealring-validate mode (task 2.7).
+  # "false" until task 2.5 lists the sets in goldenlib/external.py PDK_SETS: no case consumes them before that
+  # (the digests were verified with "true" in run 46914302611).
+  FETCH_SEALRING_SETS: "false"
 
 jobs:
   # Splits the selected cases: the MASK-RT-* round trips go to capture-gds-rt (a matrix of the shards
@@ -427,6 +441,54 @@ jobs:
         with:
           path: ${{ steps.keys.outputs.ihp_ngspice_path }}
           key: ${{ steps.keys.outputs.ihp_ngspice_key }}
+
+      # The seal ring reference sets (m13-tapeout-sealring task 2.1), only with FETCH_SEALRING_SETS: restored,
+      # fetched on a miss (hefesto-cli built when not built above) and saved; a restored set has its digest verified.
+      - name: Restore gf180mcu-sealring
+        id: gf180mcu_sealring
+        if: env.FETCH_SEALRING_SETS == 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ steps.keys.outputs.gf180mcu_sealring_path }}
+          key: ${{ steps.keys.outputs.gf180mcu_sealring_key }}
+      - name: Restore ihp-sealring
+        id: ihp_sealring
+        if: env.FETCH_SEALRING_SETS == 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ steps.keys.outputs.ihp_sealring_path }}
+          key: ${{ steps.keys.outputs.ihp_sealring_key }}
+      - name: Fetch or verify the seal ring sets
+        if: env.FETCH_SEALRING_SETS == 'true'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          CC: gcc-14
+          CXX: g++-14
+          GF_HIT: ${{ steps.gf180mcu_sealring.outputs.cache-hit }}
+          IHP_HIT: ${{ steps.ihp_sealring.outputs.cache-hit }}
+        run: |
+          if { [ "$GF_HIT" != "true" ] || [ "$IHP_HIT" != "true" ]; } && [ ! -x build/linux-release/src/cli/hefesto-cli ]; then
+            sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* && sudo apt-get update && sudo apt-get install -y --no-install-recommends libssl-dev
+            python3 -m pip install "cmake==3.31.6" "ninja==1.11.1.4"
+            cmake --preset linux-release -DHEFESTO_BUILD_TESTS=OFF -DHEFESTO_BUILD_DESKTOP=OFF
+            cmake --build --preset linux-release --target hefesto-cli
+          fi
+          python3 scripts/fetch_pdk.py gf180mcu-sealring ihp-sealring --cli build/linux-release/src/cli/hefesto-cli
+          for set in gf180mcu-sealring ihp-sealring; do
+            echo "::notice::$set tree digest $(python3 scripts/fetch_pdk.py --print-digest "$set")"
+          done
+      - name: Save gf180mcu-sealring
+        if: env.FETCH_SEALRING_SETS == 'true' && steps.gf180mcu_sealring.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ steps.keys.outputs.gf180mcu_sealring_path }}
+          key: ${{ steps.keys.outputs.gf180mcu_sealring_key }}
+      - name: Save ihp-sealring
+        if: env.FETCH_SEALRING_SETS == 'true' && steps.ihp_sealring.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ steps.keys.outputs.ihp_sealring_path }}
+          key: ${{ steps.keys.outputs.ihp_sealring_key }}
 
       - name: Build reference-tool image
         run: docker build -f tools/golden/container/Containerfile -t hefesto-golden:ci tools/golden
@@ -1199,3 +1261,129 @@ jobs:
           name: lanczos-table
           path: lanczos/
           retention-days: 90
+
+  # m13-tapeout-signoff task 6.2 (design D12): the references of the sign-off golden cases
+  # tests/golden/TAPEOUT/TAPEOUT-SIGNOFF-*. tools/golden/signoff_ref/fetch.py fetches, on the runner, the program
+  # prechecks (tt-support-tools, mpw_precheck, gf180mcu-precheck; Apache-2.0, CI-only references, design D2),
+  # the ciel `common` archives of the pinned PDK versions (only their KLayout, Magic and netgen libs.tech
+  # trees are kept) and two wheels, all from tools/golden/pins.toml [signoff_ref.*] with their SHA-256. Then
+  # tools/golden/signoff_ref/run.py runs each case's `reference` steps (cmd.json) in the capture image with
+  # --network=none: the prechecks' named check functions in KLayout 0.30.0's Python (`klayout -b -r`, the PDK
+  # decks they start), Magic 8.3.694 and netgen. The artifact signoff-ref holds tests/golden/TAPEOUT/<case>/
+  # expected/ to be reviewed and committed (captures are compared across three runs first) and summary.md.
+  # Dispatch with signoff-ref set (and, to keep the rest short, mode verify with one small case).
+  signoff-ref:
+    name: Sign-off references (m13-tapeout-signoff task 6.2)
+    if: github.event_name == 'workflow_dispatch' && inputs.signoff-ref
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Fetch the pinned prechecks, PDK trees and wheels
+        run: python3 tools/golden/signoff_ref/fetch.py --out .signoff-ref
+      - name: Build reference-tool image
+        run: docker build -f tools/golden/container/Containerfile -t hefesto-golden:ci tools/golden
+      - name: Run the sign-off references
+        shell: bash
+        run: |
+          docker run --rm hefesto-golden:ci klayout -v | tee klayout-version.txt
+          read -ra cases <<< "${CASES:-}"  # CASES comes from the workflow env; empty = every case
+          signoff_cases=()
+          for c in "${cases[@]}"; do case "$c" in *TAPEOUT-SIGNOFF-*) signoff_cases+=("$c") ;; esac; done
+          status=0
+          docker run --rm --network=none -v "$PWD:/work" -w /work --user "$(id -u):$(id -g)" \
+            -e HOME=/tmp -e TZ=UTC -e LC_ALL=C hefesto-golden:ci \
+            python3 -I tools/golden/signoff_ref/run.py --src .signoff-ref --out signoff-ref \
+              --work .signoff-ref-work "${signoff_cases[@]}" || status=$?
+          { cat klayout-version.txt; cat signoff-ref/summary.md; } >> "$GITHUB_STEP_SUMMARY" || true
+          exit "$status"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: signoff-ref
+          path: signoff-ref/
+          if-no-files-found: ignore
+          retention-days: 90
+
+  # m13-tapeout-shuttle tasks 5.1, 5.4 and 5.5 (design D13): the program tools at their pins (pins.toml
+  # [program_tools.*], the program-tool stage of the Containerfile, built here with WITH_PROGRAM_TOOLS=1) run
+  # in the capture image with --network=none. `shuttle_validate.py capture` writes the expected/ files of the
+  # TAPEOUT-SHUTTLE cases whose shuttle.toml says `status = "capture-r1"` (Magic, the program tools,
+  # coreutils) and `validate` stores a program's normalised verdicts on a package folder (here a dry run on
+  # the hand-assembled Tiny Tapeout package of TAPEOUT-SHUTTLE-14). Artifact shuttle-validate: shuttle-out/
+  # (tests/golden/... paths to review and commit; validate/ the verdicts). Dispatch with shuttle-validate set
+  # and, to keep the other jobs short, mode verify with one hand-derived case:
+  #   python3 -I tools/golden/authoring/shuttle_cases.py --dispatch
+  shuttle-validate:
+    name: Shuttle program tools (m13-tapeout-shuttle tasks 5.4, 5.5)
+    if: github.event_name == 'workflow_dispatch' && inputs.shuttle-validate != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    env:
+      SHUTTLE_CASES: ${{ inputs.shuttle-validate }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Self-tests (package-tree comparator, authored cases up to date)
+        run: |
+          python3 -I tools/golden/compare/package_tree.py --self-test
+          python3 -I tools/golden/authoring/shuttle_cases.py --check
+      - name: Build the program-tool image variant
+        run: >
+          docker build -f tools/golden/container/Containerfile --build-arg WITH_PROGRAM_TOOLS=1
+          -t hefesto-golden-programs:ci tools/golden
+      - name: Report the program tools' pins
+        shell: bash
+        run: |
+          docker run --rm hefesto-golden-programs:ci cat /opt/programs/versions.tsv | tee versions.tsv
+          magic_commit="$(docker inspect -f '{{ index .Config.Labels "io.hefesto.magic.commit" }}' hefesto-golden-programs:ci)"
+          echo "magic: $magic_commit"
+          {
+            echo '### Program tools (WITH_PROGRAM_TOOLS=1)'
+            echo '| tool | repository | commit | version |'
+            echo '|---|---|---|---|'
+            sed 's/\t/ | /g; s/^/| /; s/$/ |/' versions.tsv
+            echo "| magic | pins.toml [tools.magic] | $magic_commit | 8.3.694 |"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Capture the TAPEOUT-SHUTTLE cases
+        shell: bash
+        run: |
+          # Reproducible provenance: the capture time is the commit time.
+          SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
+          export SOURCE_DATE_EPOCH
+          read -ra cases <<< "$SHUTTLE_CASES"
+          mkdir -p shuttle-out
+          status=0
+          docker run --rm --network=none -v "$PWD:/work" -w /work --user "$(id -u):$(id -g)" \
+            -e HOME=/tmp -e TZ=UTC -e LC_ALL=C -e SOURCE_DATE_EPOCH hefesto-golden-programs:ci \
+            python3 -I tools/golden/shuttle_validate.py capture --out shuttle-out "${cases[@]}" 2>&1 |
+            tee shuttle-capture.log || status=$?
+          (cd shuttle-out && find tests -type f | LC_ALL=C sort | xargs -r sha256sum) | tee shuttle-out/SHA256SUMS
+          grep ': error: ' shuttle-capture.log | sed 's/^/::error::/' || true
+          exit "$status"
+      - name: Dry run of validate on a hand-assembled Tiny Tapeout package
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          docker run --rm --network=none -v "$PWD:/work" -w /work --user "$(id -u):$(id -g)" \
+            -e HOME=/tmp -e TZ=UTC -e LC_ALL=C hefesto-golden-programs:ci \
+            python3 -I tools/golden/shuttle_validate.py validate --program tinytapeout --tech sky130A \
+              --package tests/golden/TAPEOUT/cases/TAPEOUT-SHUTTLE-14/input/package \
+              --out shuttle-out/validate/tinytapeout-dry-run.json
+          { echo '### validate --program tinytapeout (dry run)'; echo '```json';
+            cat shuttle-out/validate/tinytapeout-dry-run.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shuttle-validate
+          path: |
+            shuttle-out/
+            shuttle-capture.log
+            versions.tsv
+          if-no-files-found: ignore
+          retention-days: 30

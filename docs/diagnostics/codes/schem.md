@@ -389,9 +389,9 @@ design D13). Owner: SIMINT; SCHEMSIM since M9 (m9-lvs-simulation D17).
 - `SCHEM-SIM-003` (warning): `Launcher command skipped: <message>; the
   launcher went on` ("Simulation launchers"): a confirmed launcher's `xschem`
   command is not supported (`xschem command '<cmd>' is not supported`), or
-  `xschem annotate_op` needs results not available yet (`not implemented
-  yet: ...`, until task 16.2). Since M9 R5 `simulate`, `xschem simulate` and
-  `xschem raw_read` run and are no longer skipped.
+  answered `not implemented yet: ...`. Since M9 R5 `simulate`, `xschem
+  simulate` and `xschem raw_read` run and are no longer skipped; since M9 R7
+  (task 16.2) neither is `xschem annotate_op`.
 - `SCHEM-SIM-004` (error): `Simulation deck not built: <first netlist
   error>` ("Schematic circuit source"): the testbench failed to netlist
   (for example a short, SCHEM-NET-001).
@@ -404,7 +404,23 @@ design D13). Owner: SIMINT; SCHEMSIM since M9 (m9-lvs-simulation D17).
   cannot be read or parsed, is larger than the raw import limit (4 GiB), or
   holds no plot of the type asked for (the results loaded before are kept);
   or a query names a vector, point or dataset that the loaded results do not
-  hold, or nothing is loaded.
+  hold, or nothing is loaded. Since M9 R7 (task 16.2) also `schematic
+  annotate: ...` or `annotation: ...` (schematic-command rows `annotate`,
+  `xschem annotate_op`): no stored result to annotate, a result that cannot
+  be read, or results that are not an `op` plot (another analysis needs
+  cursor B).
+- `SCHEM-SIM-007` (warning, M9 R7): `no layout counterpart` or `no schematic
+  counterpart` ("Schematic to layout cross-probing"): the selected schematic
+  object, or the layout net or device of the result browser, is not in its
+  side's name map or has no partner in the last LVS comparison (the
+  structured result pairs only the pins of each compared pair until LVSCMD
+  records the matching's name pairs). Since M9 R9 (task 16.3) the matched
+  nets, devices and pins of every compared pair are used, and `schematic lvs
+  -tolayout` / `-toschematic` report it for an object without a partner, or
+  when the last LVS runs did not compare the schematic shown against a
+  layout; the command still succeeds with an empty result. `schematic lvs`
+  adds no code of its own: unsaved changes are `SCHEM-CMD-004`, usage errors
+  `SCHEM-CMD-002`, and a failing `lvs` call raises the `LVS-*` diagnostic.
 
 ## Table
 
@@ -485,10 +501,11 @@ fails when the two disagree.
 | `SCHEM-NET-022` | warning | Included subcircuit pin order: the `spice_sym_def` file of an instance cannot be opened or is larger than 268435456 bytes, it holds no `.subckt` line for the cell, or its ports do not all name pins of the symbol; `@pinlist` uses the symbol's pin order. |
 | `SCHEM-SIM-001` | error | A `.control` line of a schematic-source deck names a command that is not allowed in simulation decks (`shell`, `cd`, `load`, `source`, `codemodel`, `osdi`, `pre_osdi`, or one named only at run time). |
 | `SCHEM-SIM-002` | warning | A `.include` or `.lib` path of a schematic-source deck names no file in the netlist folder, the schematic's folder or the PDK store; it is kept as written. |
-| `SCHEM-SIM-003` | warning | A launcher's `xschem` command is not supported, or needs results not available yet (`xschem annotate_op`, task 16.2); it was skipped and the rest of the launcher ran. |
+| `SCHEM-SIM-003` | warning | A launcher's `xschem` command is not supported (or answered `not implemented yet`); it was skipped and the rest of the launcher ran. |
 | `SCHEM-SIM-004` | error | The testbench of a schematic circuit source could not be netlisted, so no simulation deck was built. |
 | `SCHEM-SIM-005` | error | The simulation job of `schematic simulate -wait` (or `xschem simulate`) did not complete. |
-| `SCHEM-SIM-006` | error | `xschem raw_read` could not load results, or an `xschem raw` query names no loaded vector, point or dataset (or nothing is loaded). |
+| `SCHEM-SIM-006` | error | `xschem raw_read` could not load results, an `xschem raw` query names no loaded vector, point or dataset (or nothing is loaded), or operating-point annotation has no `op` point to show. |
+| `SCHEM-SIM-007` | warning | Cross-probing found no partner of a schematic or layout object in the last LVS comparison (`no layout counterpart`, `no schematic counterpart`). |
 | `SCHEM-SYM-001` | warning | Pins of a symbol share a `sim_pinnumber`; they keep their file order (Q-SCHEM-5). |
 | `SCHEM-SYM-002` | warning | A displayed-text token is undefined while an identifier prefix of it is defined: a token ends only before a blank, `@` or `%` (Q-SCHEM-26). |
 | `SCHEM-TCL-001` | error | A procedure provided to `tcleval` values (`abs_sym_path`, `write_data`, ...) was called with the wrong arguments or refused. |

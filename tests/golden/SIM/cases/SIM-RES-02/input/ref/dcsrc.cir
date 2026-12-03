@@ -1,0 +1,15 @@
+* SIM-RES-02 reference deck dcsrc: input/dcsrc.cir plus its control block
+* SPDX-License-Identifier: Apache-2.0
+* Copyright 2026 The Hefesto Authors
+V1 in 0 dc 1 ac 1
+R1 in out 1k
+C1 out 0 1p
+R2 out 0 10k
+V2 b 0 1
+R3 b out 5k
+.dc V9 0 1 0.1
+.control
+set numdgt=12
+run
+.endc
+.end

@@ -138,3 +138,8 @@ Compatibility: native
 #### Scenario: Agent route time and memory
 - **WHEN** the `agent-route` workload runs on the M3 Pro with `magic-compat` OFF
 - **THEN** it SHALL finish within 2 s, and its peak search memory SHALL be under 256 MiB
+
+#### Scenario: Plot pnm memory above the set-up
+- **GIVEN** the `block` workload with every cell expanded and the default `pnmmaxmem` (65536 KB)
+- **WHEN** a script runs `plot pnm <file> 4000`, and the same script runs without the plot
+- **THEN** the peak resident set of the first run SHALL exceed that of the second by at most `pnmmaxmem` + 64 MiB

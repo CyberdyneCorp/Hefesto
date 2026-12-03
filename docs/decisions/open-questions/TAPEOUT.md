@@ -260,6 +260,7 @@ Sources:
 - Options: (a) profile `chipfoundry-caravel` (sky130A only), with cf-precheck's names and order, `magic_drc` non-gating, `gpio_defines`, `pdn` and `openram_sram_check` as `external`; `caravel-user-project` kept as an alias id; no gf180mcu and no OpenFrame profile yet | (b) keep the mpw_precheck list and the gf180mcu variants | (c) also ship OpenFrame profiles, unverified
 - Recommendation: (a). It matches the program's current tool; the gf180mcu variants and OpenFrame are not documented, so shipping them would invent rules.
 - Resolution: approved 2026-12-02 as recommended: (a). `tapeout-shuttle-packages` "Built-in program profiles" and "Reproduced program prechecks" amended on 2026-12-02.
+- Correction: the check names, their order and the `external` list above come from cf-precheck's README; Q-TAPEOUT-104 replaces them with the code's `ALL_CHECKS` names and order (`pdnmulti`, `metalcheck`, `klayout_met_min_ca_density`, `klayout_zeroarea`, `lvs` before `oeb`; `oeb` external).
 
 ### Q-TAPEOUT-20: wafer.space seal ring and fill responsibility
 - Kind: ambiguity
@@ -421,6 +422,7 @@ Sources:
 - Recommendation: (a). It is reproducible in CI, covers sizes the template never builds, and ties the native code to one reviewed source.
 - Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation)
 - Resolution: (a). Task 2.1 records the path, commit and SHA-256 in `tools/golden/pins.toml`, and here as a `Verified` line, before the native generator starts. Outside a program profile the recipe's ring width is the reference script's default; the wafer.space profile sets 26 µm (`openspec/changes/m13-tapeout-sealring`, design D7).
+- Verified 2026-12-02 (task 2.1): wafer.space gf180mcu-project-template `d99f6e1b` pins PDK version `792ef67037d74c8c51811eab3ce23cf793491296` (its Makefile's `PDK_COMMIT`; ciel release `gf180mcu-792ef670…`, open_pdks VERSION 1.0.616). At that version open_pdks `gf180mcu/librelane/config.tcl:181` sets `KLAYOUT_SEALRING_SCRIPT` to `$PDK_ROOT/$PDK/libs.tech/klayout/tech/scripts/sealring.py`, which LibreLane `8494d4fe` `KLayout.SealRing` runs for gf180mcuD (`librelane/steps/klayout.py:898-1018`, `run_generic`: `--input`, `--output`, `--die-width`, `--die-height`). The script is `cells/klayout/scripts/sealring.py` of fossi-foundation/globalfoundries-pdk-libs-gf180mcu_fd_pr @ `5e4be8726e2ae8be099c4131f697a353d6457874`, installed as `gf180mcuD/libs.tech/klayout/tech/scripts/sealring.py`, SHA-256 `84cfcb8e2d5cacb018af11856fe8df07f77f10a5b27a476247d5e2599f800ece` (Apache-2.0); it draws the PCell of `tech/pymacros/sealring_cells` (default metal level Metal5, packaging "bonding", ring 16 µm wide, `GUARD_RING_MK` 167/5 over the whole band). Pinned as `[references.gf180mcu-sealring]` in `tools/golden/pins.toml` and the `gf180mcu-sealring` data set of `scripts/fetch_pdk.py` (tree digest `7c701327…`); see `docs/contributing/sealring-references.md`.
 
 ### Q-TAPEOUT-38: "Wrap chip" for IHP and gf180mcu
 - Kind: ambiguity
@@ -760,3 +762,299 @@ Sources:
   - (b) Parse the files with separate readers in the sign-off area.
 - Recommendation: (a). It reuses the readers that already match Magic and the M9 netlist code, and never passes an item whose input is missing.
 - Resolution: approved 2026-12-02 with (a).
+
+<!-- Q-TAPEOUT-80..93: raised by m13-tapeout-signoff round 1. Numbered from 80 to stay clear of the rows that m13-tapeout-fill, -shuttle and -sealring raise in parallel from 70. -->
+
+### Q-TAPEOUT-80: Does a `not-applicable` blocking item count toward `ready`?
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-signoff` round 1 (CORE).
+- Question: Requirement "Checklist model" names only `pass` and `waived` as satisfying a blocking item. A generic profile with no pin template or no reference netlist then could never be `ready`.
+- Options:
+  - (a) `not-applicable` satisfies a blocking item, like `pass`.
+  - (b) Follow the text literally; only `pass` and `waived` count.
+- Recommendation: (a). `not-applicable` is only given when the profile does not ask for the check; it never stands for a missing input (that is `not-run` or a failure).
+- Resolution: approved 2026-12-02 with (a). Spec scenario "Not-applicable blocking item"; test of the same name in `tests/unit/tapeout/signoff/run/run_test.cpp`.
+
+### Q-TAPEOUT-81: Does a `warning` result on a blocking item block `ready`?
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-signoff` round 1 (CORE).
+- Question: some blocking items end in `warning` rather than `fail`, for example fill presence when freshness is unknown. Is that run `ready`?
+- Options:
+  - (a) No: a blocking item must be `pass`, `not-applicable` or `waived`; a `warning` blocks and can be waived.
+  - (b) Yes: `warning` never blocks.
+- Recommendation: (a). It follows the spec text and keeps an unknown state from passing silently; the user can waive it.
+- Resolution: approved 2026-12-02 with (a). Spec scenario "Warning on a blocking item"; test of the same name.
+
+### Q-TAPEOUT-82: A profile that leaves out a required default item
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-signoff` round 1 (CORE).
+- Question: a profile may drop only optional items. What happens when it leaves out one of items 1 to 8?
+- Options:
+  - (a) Insert the item back before the first later default item of the profile (at the end when there is none).
+  - (b) Refuse the profile.
+- Recommendation: (a). Program profiles list the program's own checks; refusing them for omitting Hefesto's structural items would make every such profile restate them.
+- Resolution: approved 2026-12-02 with (a). Spec scenario "Required item missing from a profile"; test of the same name.
+
+### Q-TAPEOUT-83: Which cells count as PDK library cells for the prefix rule
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-signoff` round 1 (STRUCT).
+- Question: library cell names often start with a family namespace (`sg13g2_inv_1` in `sg13g2_stdcell`), not the full library name.
+- Options:
+  - (a) Exempt names that start with a `libs.ref` library name or with its family namespace (the library name up to and including its first `_`).
+  - (b) Exempt only names that start with the full library name.
+- Recommendation: (a). It matches how the PDKs name their cells. The cost is that a user cell named `sky130_*` is also exempt.
+- Resolution: approved 2026-12-02 with (a). Spec scenario "PDK library cells of IHP are exempt by their family namespace"; test of the same name.
+
+### Q-TAPEOUT-84: Message of the file-stem top-name rule
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-signoff` round 1 (STRUCT).
+- Question: which text does the top-name item give when the top must equal the file stem?
+- Options:
+  - (a) `expected <stem>, got <top>`, the same form as the literal rule and the Tiny Tapeout oracle.
+  - (b) A separate text naming the file.
+- Recommendation: (a).
+- Resolution: approved 2026-12-02 with (a). Requirement "Top-cell rules"; test "top name by pattern and by file stem".
+
+### Q-TAPEOUT-85: Strict GDS framing in the structural pass
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-signoff` round 1 (STRUCT).
+- Question: Magic's reader tolerates an element outside a structure, a missing ENDEL or ENDSTR, and a stream without ENDLIB. Does sign-off?
+- Options:
+  - (a) No: fail item 1 with TAPEOUT-SIGNOFF-100, which stops the run.
+  - (b) Tolerate them as Magic does.
+- Recommendation: (a). The file is what the foundry receives, and its readers need not be lenient. Native, the same in both `magic-compat` modes.
+- Resolution: approved 2026-12-02 with (a). Spec scenario "Malformed stream framing"; test of the same name.
+
+### Q-TAPEOUT-86: What the top bounding box includes
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-signoff` round 1 (STRUCT).
+- Question: does the box include text positions, and how are path outlines and non-Manhattan transforms bounded?
+- Options:
+  - (a) Include text positions, as KLayout's bbox does; Manhattan path outlines exact, with interior joins extended by the half-width; non-Manhattan transforms and segments rounded outward.
+  - (b) Shapes only.
+- Recommendation: (a). It matches the program prechecks, which use KLayout's bbox.
+- Resolution: approved 2026-12-02 with (a). Requirement "Boundary and size"; tests "path_box follows the path outline" and "transform_box applies Manhattan transforms exactly and others outward".
+
+### Q-TAPEOUT-87: Which points the off-grid check tests
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-signoff` round 1 (STRUCT).
+- Question: are text positions and reference origins vertices for the off-grid check?
+- Options:
+  - (a) Test BOUNDARY, BOX and PATH centerline vertices only.
+  - (b) Also test text positions and reference origins.
+- Recommendation: (a). Texts and placements are not mask geometry; off-grid placed shapes are found through the shapes themselves.
+- Resolution: approved 2026-12-02 with (a). Spec scenario "Text off grid"; test of the same name.
+
+### Q-TAPEOUT-88: Large OASIS repetitions in the structural pass
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-signoff` round 1 (STRUCT).
+- Question: expanding an OASIS shape repetition can produce millions of instances. How does the pass report them?
+- Options:
+  - (a) A repetition of more than 16 grid instances is reported by its extreme and first-step instances, without expansion; offenders are counted per representative instance.
+  - (b) Expand every instance.
+- Recommendation: (a). The bbox and grid checks stay exact, and memory stays independent of the shape count (Q-TAPEOUT-58).
+- Resolution: approved 2026-12-02 with (a). Requirement "Zero-area and off-grid geometry"; test "a large OASIS shape grid is reported by its extreme and first-step instances".
+
+### Q-TAPEOUT-89: Undefined references and reference cycles
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-signoff` round 1 (STRUCT).
+- Question: how does item 1 treat a reference to an undefined structure, or a reference cycle?
+- Options:
+  - (a) Notes on item 1 (TAPEOUT-SIGNOFF-107, -106) that do not change its result; the cycle is left out of the closure box.
+  - (b) Fail item 1.
+- Recommendation: (a). Neither changes which structure is the top; the DRC and LVS items report their consequences.
+- Resolution: approved 2026-12-02 with (a). Requirement "Top-cell rules"; tests "a single top cell passes item 1 and notes undefined references" and "a reference cycle is recorded and left out of the closure".
+
+### Q-TAPEOUT-90: Where fill and seal ring cells are recognised
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-signoff` round 1 (STRUCT).
+- Question: the record-based fallbacks look for fill and seal ring cells by name. Anywhere in the hierarchy, or only under the top?
+- Options:
+  - (a) Cells by name only as direct children of the top cell; a seal ring marker layer (gf180mcu 167/5 or the profile's) across the whole top hierarchy.
+  - (b) Cells by name anywhere.
+- Recommendation: (a). The recipes place fill and the ring in the top cell; a marker layer is found wherever the ring's shapes are.
+- Resolution: approved 2026-12-02 with (a). Spec scenario "Seal ring cell below the top"; test of the same name.
+
+### Q-TAPEOUT-91: Nesting depth of profile and results JSON
+- Kind: input-limit
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation; new crafted-input resource limits are pre-approved with the recommended value). Raised by `m13-tapeout-signoff` round 1 (CORE).
+- Question: Q-TAPEOUT-63 caps file sizes but not JSON nesting, which can exhaust the parser's stack.
+- Options:
+  - (a) Depth 64, checked before parsing: TAPEOUT-SIGNOFF-003 for a profile, TAPEOUT-SIGNOFF-553 for `results.json`.
+  - (b) No depth cap.
+- Recommendation: (a), the same depth as the `.lyrdb` cap.
+- Resolution: approved 2026-12-02 with (a). Spec scenario "Deeply nested profile"; test of the same name.
+
+### Q-TAPEOUT-92: LVS item when no reference netlist is set
+- Kind: ambiguity (spec inconsistency)
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-signoff` round 1 (GOLDEN).
+- Question: Requirement "Checklist profiles" makes the LVS item `not-applicable` without a reference netlist on a generic profile; Requirement "Results from other capabilities" makes it `not-run` naming the setting.
+- Options:
+  - (a) `not-applicable` when the profile marks LVS optional (generic profiles); `not-run`, naming the setting, when the profile marks it required.
+  - (b) Always `not-run`.
+- Recommendation: (a).
+- Resolution: approved 2026-12-02 with (a). Spec scenario "No reference netlist on a generic profile". Implemented with the LVS provider in R2 (PROVIDERS, tasks.md 10.3); TAPEOUT-SIGNOFF-22's oracle gets the LVS result then.
+
+### Q-TAPEOUT-93: KLayout version of the golden capture image
+- Kind: tooling
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-signoff` round 1 (GOLDEN).
+- Question: the pinned gf180mcu.drc (open_pdks 5740c4a8) does not finish in KLayout 0.30.0 (deep mode: "Heap lost: the DeepShapeStore container no longer exists"; flat: "No netlist extractor available"), and tt-support-tools requires klayout >= 0.30.8. TAPEOUT-SIGNOFF-10's deck reference cannot be captured.
+- Options:
+  - (a) Raise the capture image's `tools.klayout` pin to >= 0.30.8, re-capture the golden cases that use it, then capture TAPEOUT-SIGNOFF-10 three times.
+  - (b) Keep 0.30.0 and keep -10's deck verdict as a hand oracle.
+- Recommendation: (a).
+- Resolution: approved 2026-12-02 with (a). The pin is shared with the OASIS golden cases, so the change is made by the owner of the image pins (`tools/golden/pins.toml`, `tools.klayout`), not by this change. Until then -10's deck verdict stays a hand oracle.
+
+### Q-TAPEOUT-94: Check ids Hefesto has no evaluator for
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-signoff` round 1 (fix pass, review finding 15).
+- Question: a profile check whose id is neither a default item nor `klayout:<name>` (a typo such as `top_cell`) became a blocking `package` item with no evaluator: `not-run` for ever, so the run was never ready, while the real `top-cell` was quietly inserted back (Q-TAPEOUT-82).
+- Options:
+  - (a) Refuse the profile with TAPEOUT-SIGNOFF-007 naming `checks[i].id`, unless the check sets `external` or `program_name` (a program's own check, reported by the program).
+  - (b) Accept it with severity `warning`, so it never blocks.
+  - (c) Accept it as today.
+- Recommendation: (a): a typo is caught when the profile is loaded; program-specific checks stay possible.
+- Resolution: approved 2026-12-02 with (a). Spec scenario "Unknown check id" (Requirement "Checklist profiles"); test of the same name.
+
+### Q-TAPEOUT-95: Structural pass limits on references, list repetitions and item messages
+- Kind: input-limit
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation; new crafted-input resource limits are pre-approved with the recommended value). Raised by `m13-tapeout-signoff` round 1 (fix pass, review findings 1-3).
+- Question: Q-TAPEOUT-63's caps did not bound three paths: names only references introduce (10M SREFs to undefined names made 10M table entries), OASIS list repetitions (each element using the modal repetition gets the whole list again from the decoder, up to 2^24 offsets, so N one-byte elements made N x 2^24 sink calls and, for placements, as many references), and item messages other than offenders (undefined structures, cycles, cell-name errors and warnings), which could make a results.json its own reader refuses.
+- Options:
+  - (a) Count every interned name against the 1 000 000 structure cap (TAPEOUT-SIGNOFF-101); report a list repetition of more than 16 instances by its first instance and the instances at its extreme x and y offsets (exact bounding box; the grid check sees those instances only, as Q-TAPEOUT-88 does for grids), a list placement as one reference per reported instance; charge every decoded list instance, modal reuse included, against 1 000 000 000 per pass (TAPEOUT-SIGNOFF-105); list at most 100 000 messages per item and count the rest in one TAPEOUT-SIGNOFF-103 note.
+  - (b) As (a) but expand list repetitions of shapes in full (exact grid check) within the instance budget.
+- Recommendation: (a): every path is bounded and the work per element is constant past 16 instances.
+- Resolution: approved 2026-12-02 with (a). Spec scenario "Modal list repetition reused by many elements" (Requirement "Sign-off input safety and limits"); regression tests for each path.
+
+### Q-TAPEOUT-96: A run whose final reports cannot be written
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-signoff` round 1 (fix pass, review finding 6).
+- Question: when the final `results.*` or `latest.json` cannot be written (a full disk, a read-only `signoff/`), the run returned `complete`, so `--signoff` could exit 0 or 1 with no report on disk.
+- Options:
+  - (a) Mark the run `incomplete` with reason `write-failed`, try the reports once more with that state, never write `latest.json` for it; `--signoff` then exits 3 (Q-TAPEOUT-67).
+  - (b) Fail `run_signoff` with TAPEOUT-SIGNOFF-550 and no run result.
+- Recommendation: (a): the items' results stay visible in the panel and the exit code says the run is not usable.
+- Resolution: approved 2026-12-02 with (a). Spec scenario "Final reports cannot be written" (Requirement "Run folders and report details"); test of the same name.
+### Q-TAPEOUT-70: Abstract views of sky130B seal rings name `sky130A`
+- Kind: divergence
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-sealring` round 1 (PR #165).
+- Question: the reference generator writes `tech sky130A` into the abstract views for every variant. Should Hefesto copy that?
+- Options: (a) magic-compat ON writes `tech sky130A` as the reference does; OFF writes the project's variant | (b) always the project's variant | (c) always `sky130A`
+- Recommendation: (a), as implemented in PR #165, with one test per mode.
+- Resolution: approved 2026-12-02 with (a).
+
+### Q-TAPEOUT-71: Warning for 5 nm quadrant misalignment on the default path
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-sealring` round 1 (PR #165).
+- Question: without `-exact`, a size on the grid such as 1000.005 µm gives a ring whose quadrants are 5 nm off, with no warning. Should the default path warn?
+- Options: (a) issue the TAPEOUT-SEALRING-004 warning on the default path too, in both modes; the geometry stays the reference's | (b) no warning | (c) refuse such sizes
+- Recommendation: (a).
+- Resolution: approved 2026-12-02 with (a); implementation in round 2.
+
+### Q-TAPEOUT-72: `sealring generate` writes files only
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-sealring` round 1 (PR #165).
+- Question: the spec said `sealring generate` also loads the ring cell. Loading inside `generate` prints the read lines and rescales the session before the user's own `getcell`, which breaks console parity with Magic in TAPEOUT-SEAL-13.
+- Options: (a) amend the spec: `generate` only writes the files and `wrap` loads them | (b) load the cell in `generate` and accept the deviation
+- Recommendation: (a).
+- Resolution: approved 2026-12-02 with (a); the spec text follows in round 2.
+
+### Q-TAPEOUT-73: Default `-dir` of `sealring generate`
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-sealring` round 1 (PR #165).
+- Question: the spec says the default folder is "the project's layout folder". What is that folder for a session?
+- Options: (a) the project folder, which is the session's working folder, as R7-SIMCORE-4 defines it | (b) a separate `layout/` subfolder
+- Recommendation: (a); the spec wording already says this.
+- Resolution: approved 2026-12-02 with (a).
+
+### Q-TAPEOUT-74: "Wrap chip after generating" in the Seal Ring dialog
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-sealring` round 1 (PR #165).
+- Question: what does the dialog's "Wrap chip after generating" option run?
+- Options: (a) one `sealring wrap <recipe>` after a successful generate | (b) a separate wrap step the user starts
+- Recommendation: (a), as drawn on the board. The board's design sign-off stays with the user.
+- Resolution: approved 2026-12-02 with (a).
+
+### Q-TAPEOUT-100: Tiny Tapeout tile table of the built-in profiles
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-shuttle` round 1 (GOLDEN, reading the pinned program tools for TAPEOUT-SHUTTLE-02..05).
+- Finding: the proposal's "Sources" table and Q-TAPEOUT-21 list the tiles `1x1, 1x2, 2x2, 3x2, 4x2, 6x2, 8x2`, which is the comment of the ttsky-verilog-template `info.yaml` @ `a42e6662`. The program's own data at the pin is wider: tt-support-tools @ `9d13ff3e` `tech/sky130A/tile_sizes.yaml` has twelve entries (also `3x4`, `4x4`, `5x4`, `6x4`, `8x4`), and its project loader (`project.py` → `project_info.py`) validates `tiles` against that file, not the comment. Analog tiles have their own die area: `tech/sky130A/def/analog/tt_analog_1x2_3v3.def` has `DIEAREA ( 0 0 ) ( 145360 225760 )` while `tile_sizes.yaml` gives `1x2` as 161.00 × 225.76 µm.
+- Options: (a) each Tiny Tapeout profile's tile table is the PDK's `tile_sizes.yaml` at the pinned commit; the die area of a digital tile is its `tt_block_*` DEF's DIEAREA and that of an analog tile the DIEAREA of the analog template the selection rule picks; the drift job (Q-TAPEOUT-21) watches `tile_sizes.yaml` | (b) only the seven sizes of the template comment | (c) the `tile_sizes.yaml` sizes for every tile, analog included
+- Recommendation: (a). It is what the program's loader and precheck accept, and the analog die area is the one the precheck's boundary check compares against.
+- Resolution: approved 2026-12-02 as recommended: (a). PROFILE takes the tile names from `tile_sizes.yaml` and every die area from the template DEF (task 3.5); TAPEOUT-SHUTTLE-02 captures the sky130A table and the 1x1 and 2x2 DIEAREAs.
+
+### Q-TAPEOUT-101: Python of the program prechecks in the capture image
+- Kind: platform
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-shuttle` round 1 (GOLDEN, task 5.1).
+- Finding: the capture image runs Debian trixie's CPython 3.13. tt-support-tools @ `9d13ff3e` pins its precheck to `numpy==1.26.4`, `gdstk==0.9.52` and `pyyaml==6.0.1` (`precheck/requirements.txt`), none of which has a CPython 3.13 wheel on PyPI (checked 2026-12-02), and `klayout>=0.30.8,<0.31.0`; cf-precheck @ `fd84d3a6` pins the `klayout` module to `0.29.12` (`pyproject.toml`), while the image's KLayout is 0.30.0. Round 1 needs neither (its captures use the standard library and PyYAML); the R2 precheck runs (TAPEOUT-SHUTTLE-06..12, task 8.6) need both.
+- Options: (a) a pinned CPython 3.12 (a python-build-standalone release, URL and SHA-256 in `pins.toml`) in the program-tool stage, with one virtual environment per program holding exactly that program's pinned requirements (tt-support-tools `precheck/requirements.txt` with `klayout==0.30.8`, the lowest it allows; cf-precheck's dependencies with `klayout==0.29.12`); the Debian KLayout 0.30.0 stays for the other cases | (b) install the newest versions that have CPython 3.13 wheels, outside the programs' pins | (c) build numpy, gdstk and PyYAML from source on 3.13
+- Recommendation: (a). The prechecks then run with the versions their programs pin, which is what a submitter's CI runs, and the image stays reproducible.
+- Resolution: approved 2026-12-02 as recommended: (a). Implemented with the R2 precheck runs (task 8.6), in the program-tool stage of `tools/golden/container/Containerfile`.
+
+### Q-TAPEOUT-102: Package path placeholders beyond `{top}`, `{pdk}` and `{slot}`
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-shuttle` round 1 (PROFILE, task 3.5).
+- Finding: the IHP Open-Silicon-MPW package (`IHP-GmbH/Open-Silicon-MPW` @ `18b9e30f`, `gen_structure.py`) needs the release version (`release/<version>/...`), the TRL document kind (`doc/TRL-<kind>.md`) and the netlist extension (`<top>.<ext>`). The requirement "Package layout templates" names only `{top}`, `{pdk}` and `{slot}`.
+- Options: (a) allow the profile-defined placeholders `{version}`, `{trl_kind}` and `{netlist_ext}`, whose values come from the metadata (`doc/info.json` `release.version`, `design_type` mapped through the profile's `trl_templates`) and from the user's netlist file; amend the spec's placeholder list | (b) generate the IHP tree in code, outside the package templates
+- Recommendation: (a). It keeps every program's layout as profile data, which is what the built-in `ihp-openmpw` profile already uses.
+- Resolution: approved 2026-12-02 as recommended: (a). The built-in `ihp-openmpw` profile uses the three placeholders (round 1); R2 PACKAGE's `expand_paths` (task 6.1) accepts them and the spec's "Package layout templates" list gains them in the same round.
+
+### Q-TAPEOUT-103: Behaviours of the `info.yaml` reader and Tiny Tapeout validation that tt-support-tools leaves open
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-shuttle` round 1 (META, tasks 4.1-4.3). Same behaviour in both `magic-compat` modes (Magic has no such reader).
+- Finding: six behaviours of the native YAML subset reader (Q-TAPEOUT-23) and of `tt::validate` have no program counterpart or differ from PyYAML / tt-support-tools @ `9d13ff3e`:
+  - (a) a key repeated in one mapping: PyYAML keeps the last value;
+  - (b) the six `ua[0..5]` pinout keys when `analog_pins > 0`: tt-support-tools treats `ua` keys as optional;
+  - (c) a GDS stem that differs from `top_module`: `precheck.py` only asserts, with no message;
+  - (d) the quoting of a new string key written by an edit;
+  - (e) floats and YAML 1.1 sexagesimal values (`yaml_version: 6.0` is equal to 6 in Python);
+  - (f) control characters other than tab, a UTF-8 byte-order mark, invalid UTF-8.
+- Options: (1) as implemented: (a) refused with TAPEOUT-SHUTTLE-212, since a round-trip edit cannot tell which copy to change; (b) required, per the spec's "plus analog pin keys", and optional when `analog_pins = 0` as in tt-support-tools; (c) Hefesto's own message "The GDS file stem '<stem>' must equal top_module '<top>'" (TAPEOUT-SHUTTLE-235); (d) a new string key is written double-quoted, the template's style, and an edited value keeps its original style; (e) floats and sexagesimal values are not resolved, so `yaml_version: 6.0` is reported unsupported; (f) control characters other than tab refused, a byte-order mark accepted only at offset 0, invalid UTF-8 passed through | (2) copy PyYAML for (a), (e) and (f)
+- Recommendation: (1). The profile files never use floats, and refusing duplicates keeps every edit unambiguous.
+- Resolution: approved 2026-12-02 as recommended: (1), both modes, as landed in round 1 (`meta/yaml/scanner.cpp`, `meta/tinytapeout/info_yaml.cpp`; tests in `tests/unit/tapeout/shuttle/meta/`).
+
+### Q-TAPEOUT-104: ChipFoundry check names, order and external items from the cf-precheck code
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by the `m13-tapeout-shuttle` round-1 review fix. Same in both `magic-compat` modes (profile data). Corrects the check list of Q-TAPEOUT-19's finding, which was read from cf-precheck's README.
+- Finding: cf-precheck @ `fd84d3a6` names its checks by each class's `__ref__` in `src/cf_precheck/check_manager.py:47-65` (`ALL_CHECKS`), and its results use those names: `topcell_check`, `gpio_defines`, `pdnmulti`, `metalcheck`, `xor`, `magic_drc`, `klayout_feol`, `klayout_beol`, `klayout_offgrid`, `klayout_met_min_ca_density`, `klayout_pin_label_purposes_overlapping_drawing`, `klayout_zeroarea`, `spike_check`, `illegal_cellname_check`, `openram_sram_check`, `lvs`, `oeb`. Five differ from the README (`pdn`, `metal_check`, `klayout_metal_minimum_clear_area_density`, `klayout_zero_area`, and `oeb` before `lvs`). `build_sequence` skips a check by PDK and project type: `pdnmulti` runs on gf180mcuC/D digital projects only (never on sky130A), `metalcheck` on `mini` projects only, and `magic_drc` is `__optional__`. `oeb` runs `be_checks/run_oeb_check` (an extraction-based check); Q-TAPEOUT-19 named only `gpio_defines`, `pdn` and `openram_sram_check` as external, while the spec's repository-policy list also has OEB.
+- Options: (a) the 17 `ALL_CHECKS` names in that order; `pdnmulti` kept with `pdk_variants` gf180mcuC/D so it never applies to the sky130A profile; `metalcheck` kept and noted as mini-only (the profile model has no project type yet); `gpio_defines`, `pdnmulti`, `openram_sram_check` and `oeb` `external`; the spec's ChipFoundry list and repository-policy list amended to these names | (b) keep the README names and map them to the code names when comparing | (c) drop the checks that never run on a sky130A user_project_wrapper (`pdnmulti`, `metalcheck`)
+- Recommendation: (a). The names then equal the keys of cf-precheck's own results, which TAPEOUT-SHUTTLE-09 and -10 compare in round 2, and the list stays the program's whole sequence.
+- Resolution: approved 2026-12-02 as recommended: (a). `assets/tapeout/shuttle/profiles/chipfoundry-caravel.json`; spec "Reproduced program prechecks" (list, repository-policy list, cf ref, scenario "ChipFoundry names from the program code"); test `tests/unit/tapeout/shuttle/profile/builtin_test.cpp`. A per-item project type (digital, analog, mini, openframe) is left to round 2 if the checklist needs it.
+
+### Q-TAPEOUT-105: Tiny Tapeout tile with no template DEF
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by the `m13-tapeout-shuttle` round-1 review fix. Same in both `magic-compat` modes.
+- Finding: tt-support-tools @ `9d13ff3e` `tech/ihp-sg13g2/tile_sizes.yaml` and `tech/ihp-sg13cmos5l/tile_sizes.yaml` list 17 tiles; `2x1`, `3x1`, `4x1`, `6x1` and `8x1` have no `tt_block_<tiles>_pgvdd.def` under `tech/<pdk>/def/` at that commit. The program's loader accepts those `tiles` values (it validates against `tile_sizes.yaml`); its precheck would then fail to open the template DEF. Q-TAPEOUT-100 (a) takes die areas from the template DEFs, which these tiles lack.
+- Options: (a) list all 17 tiles in the IHP profiles, the five without a DEF with their `tile_sizes.yaml` size and no `template_def`; `info.yaml` validation accepts them; the pin-template selection reports TAPEOUT-SHUTTLE-115 naming the missing file, so export stops before writing; the weekly drift job (Q-TAPEOUT-21) reports when the DEFs appear | (b) leave the five tiles out (the profile then refuses a value the program accepts) | (c) derive a template for them
+- Recommendation: (a). Validation matches the program, and no package is produced for a tile the program itself cannot harden.
+- Resolution: approved 2026-12-02 as recommended: (a). `assets/tapeout/shuttle/profiles/tinytapeout-ihp-*.json`; spec scenarios "IHP Tiny Tapeout tile table" and "Tile with no template DEF"; tests in `builtin_test.cpp` (tile tables of all four PDKs against `tile_sizes.yaml`) and `tt_template_test.cpp`.
+
+### Q-TAPEOUT-106: Two profiles with the same id in one source
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by the `m13-tapeout-shuttle` round-1 review fix. Same in both `magic-compat` modes.
+- Finding: Q-TAPEOUT-22 and design D4 say the highest version of an id wins between sources; round 1 refused the second file of one project folder as a duplicate, so `a.json` at version 1 hid `b.json` at version 2.
+- Options: (a) inside one source too, the higher version is used and the other file is ignored with a TAPEOUT-SHUTTLE-117 warning naming both files; on equal versions the file first in file-name order is kept | (b) refuse both files | (c) keep the first file (round 1)
+- Recommendation: (a). It is the Q-TAPEOUT-22 rule applied without exception, and the warning tells the user which file is dead.
+- Resolution: approved 2026-12-02 as recommended: (a). `profile/sources/source.cpp`; code TAPEOUT-SHUTTLE-117; spec scenario "Two project profiles with the same id"; test `sources_test.cpp`.
+
+### Q-TAPEOUT-107: wafer.space default top and alternative layout formats
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by the `m13-tapeout-shuttle` round-1 review fix. Same in both `magic-compat` modes.
+- Finding: the spec gives wafer.space's top as "`chip_top` by default, equal to the file stem unless overridden" and its layout file as `<top>.gds`, `.gds.gz` or `.oas` (Tiny Tapeout also allows `.oas`); the profile format had no default for a pattern rule and no way to list alternative layout formats.
+- Options: (a) add an optional `default` member to `top` (the wafer.space profile sets `chip_top`; a literal rule's default must be one of its names) now; leave the layout-format choice to round 2 PACKAGE, where the export's format option picks one of `gds`, `gds.gz` or `oas` for the profile's layout entry | (b) a literal `chip_top` rule (forbids the override the spec allows) | (c) list three optional layout entries now (then none is required)
+- Recommendation: (a). The default is data the wizard and CLI need; the format choice belongs to the export options and needs no profile change if the layout entry's generator is chosen at export time.
+- Resolution: approved 2026-12-02 as recommended: (a). `TopRule::default_name` (additive model field), reader and validator; `assets/tapeout/shuttle/profiles/waferspace-gf180mcu.json`; spec "Program profile format" and scenario "wafer.space default top"; tests in `reader_test.cpp`, `validate_test.cpp`, `builtin_test.cpp`. Layout formats: R2 PACKAGE (task 6.1).
+
+### Q-TAPEOUT-108: Reader and writer edge cases found by the round-1 review
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by the `m13-tapeout-shuttle` round-1 review fix. Same in both `magic-compat` modes (Magic has no such reader); crafted-input limits under the standing rule for resource limits.
+- Finding: six cases no row covered:
+  - (a) a double-quoted `info.yaml` escape (`\0`, `\x01`, `\n`, `\e`, ...) decoded a control character that Q-TAPEOUT-103 (f) refuses raw, so `top_module: "tt_um_a\0b"` parsed;
+  - (b) a key added to a CRLF `info.yaml` was preceded by a bare LF, leaving mixed line ends;
+  - (c) the JSON profile reader kept the last of two equal keys (`{"version": 1, "version": 9}` loaded as 9), unlike the `info.yaml` reader;
+  - (d) for a Wokwi project with a `top_module` key, the GDS stem was compared with `tt_um_wokwi_<id>`, while `precheck.py:450-452` uses `top_module` when present;
+  - (e) `Document::set` could write a value with a control character that the reader then refuses;
+  - (f) the project profile folder listing collected every `*.json` entry before applying the 64-file limit.
+- Options: (1) (a) refused with TAPEOUT-SHUTTLE-210 like a raw control character (tab still allowed); (b) the added line takes the line end of the line it follows (at the end of an unterminated file, the file's first line end); (c) refused with TAPEOUT-SHUTTLE-110 naming the key; (d) the stem is compared with `top_module` when the key is present, else `tt_um_wokwi_<wokwi_id>`; (e) refused with TAPEOUT-SHUTTLE-220; (f) the listing stops after 4096 `*.json` entries, reported as "more than 4096 files" | (2) copy PyYAML / nlohmann for (a) and (c) (accept the escape; keep the last key)
+- Recommendation: (1). A control character never reaches a file name or Verilog, a CRLF file stays CRLF, both readers refuse ambiguous duplicates, and the GDS check matches the program.
+- Resolution: approved 2026-12-02 as recommended: (1). `meta/yaml/scanner.cpp`, `meta/yaml/document.cpp`, `profile/limit_parser.cpp`, `meta/tinytapeout/info_yaml.cpp`, `profile/sources/project.cpp`; spec scenarios "Escaped control character", "Key added to a CRLF file", "Wokwi project with a top_module key", "Repeated key in a profile"; one regression test each in `tests/unit/tapeout/shuttle/`.

@@ -166,7 +166,10 @@ TEST_CASE("netgen-style invocation", "[cap:lvs-command][req:lvs command syntax]"
   const auto json = console.read("comp.json");
   CHECK(json.starts_with("[\n  {\n"));
   const auto printed = console.printed();
-  CHECK(contains(printed, "Reading netlist file inv.spice for top\n"));
+  // M9 R9: the name is printed as written (it was the cell alone), and the
+  // options' messages come before the netlists are read.
+  CHECK(contains(printed, "Reading netlist file inv.spice for inv.spice top\n"));
+  CHECK(printed.find("Generating JSON file result\n") < printed.find("Reading netlist file"));
   CHECK(contains(printed, "Comparison output logged to file comp.out\n"));
   CHECK(contains(printed, "Generating JSON file result\n"));
   CHECK(contains(printed, "LVS Done.\n"));
@@ -240,6 +243,22 @@ TEST_CASE("A setup file that does not exist ends the lvs command",
   CHECK_FALSE(console.services.files().exists("comp.out"));
   REQUIRE(console.editor.lvs.headless_status);
   CHECK(*console.editor.lvs.headless_status == 2);
+}
+
+TEST_CASE("A setup file reads a library beside relative netlist paths",
+          "[cap:lvs-setup-file][req:Query and output commands available to setup files]") {
+  // Regression (M9 R8 integration): the document folder was granted to the
+  // setup sandbox only as written, and the sandbox drops relative roots, so
+  // `readlib` of a file beside `in/a.spice` was refused (R4-2).
+  Console console;
+  console.file("in/a.spice", kInv);
+  console.file("in/b.spice", kInv);
+  console.file("in/lib.spice", "* lib\n.subckt blk p q\n.ends\n");
+  console.file("in/setup.tcl", "puts \"lib [readlib in/lib.spice]\"\n");
+  REQUIRE(console.lvs({"in/a.spice", "in/b.spice", "in/setup.tcl", "nolog"}).ok());
+  const auto printed = console.printed();
+  CHECK_FALSE(contains(printed, "unable to find file"));
+  CHECK(contains(printed, "lib 2\n"));
 }
 
 TEST_CASE("A missing nosetup name continues without a setup", "[cap:lvs-setup-file][req:Setup file evaluation]") {

@@ -1,0 +1,38 @@
+[
+  {
+    "name": "sky130-analog-vapwr",
+    "tech": "sky130A",
+    "template_def": "tech/sky130A/def/analog/tt_analog_1x2_3v3.def",
+    "exists": true
+  },
+  {
+    "name": "sky130-analog",
+    "tech": "sky130A",
+    "template_def": "tech/sky130A/def/analog/tt_analog_1x2.def",
+    "exists": true
+  },
+  {
+    "name": "ihp-digital",
+    "tech": "ihp-sg13g2",
+    "template_def": "tech/ihp-sg13g2/def/tt_block_2x2_pgvdd.def",
+    "exists": true
+  },
+  {
+    "name": "gf180-digital",
+    "tech": "gf180mcuD",
+    "template_def": "tech/gf180mcuD/def/tt_block_2x2_pgvdd.def",
+    "exists": true
+  },
+  {
+    "name": "gf180-analog-vapwr",
+    "tech": "gf180mcuD",
+    "template_def": "tech/gf180mcuD/def/analog/tt_analog_2x2_pgvaa.def",
+    "exists": true
+  },
+  {
+    "name": "sky130-digital",
+    "tech": "sky130A",
+    "template_def": "tech/sky130A/def/tt_block_1x1_pg.def",
+    "exists": true
+  }
+]

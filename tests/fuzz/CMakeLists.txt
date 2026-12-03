@@ -65,7 +65,21 @@ set(HEFESTO_FUZZ_TARGETS
   fuzz_overlay_res_ext  # the 3D overlay `.res.ext` and `.ext` reads and scenes (hefesto-3d-visualization; m10 task 15.3)
   fuzz_iroute_commands  # crafted iroute, *iroute and *mzroute command lines (router-maze-iroute; m10-plot-route design D20)
   fuzz_lvs_verilog      # LVS structural Verilog, .sim and legacy .ext netlists (lvs-netlist-input; m9 tasks.md 6.3)
+  fuzz_shuttle_profile  # shuttle program profiles read and validated (tapeout-shuttle-packages; m13-tapeout-shuttle design D14)
+  fuzz_shuttle_info_yaml  # Tiny Tapeout info.yaml YAML subset, read, validated and round-trip written (tapeout-shuttle-packages; m13-tapeout-shuttle D14)
 )
+
+# M13 sign-off checklist (tapeout-signoff-checklist; m13-tapeout-signoff
+# design.md D13): each target joins the list once its source exists, so
+# MODEL (fuzz_signoff_profile), REPORT (fuzz_signoff_results) and STRUCT
+# (fuzz_signoff_gds_scan, fuzz_signoff_oasis_scan) add a source and its
+# corpus/<target>/ without editing this file.
+foreach(_signoff_fuzz IN ITEMS fuzz_signoff_profile fuzz_signoff_results fuzz_signoff_gds_scan
+                               fuzz_signoff_oasis_scan)
+  if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${_signoff_fuzz}.cpp")
+    list(APPEND HEFESTO_FUZZ_TARGETS ${_signoff_fuzz})
+  endif()
+endforeach()
 
 if(HEFESTO_BUILD_FUZZ)
   include(CheckCXXSourceCompiles)

@@ -1,0 +1,29 @@
+[
+  {
+    "input": "unknown-key.json",
+    "verdict": "accept",
+    "rule": "unknown keys are kept and ignored"
+  },
+  {
+    "input": "schema-error.json",
+    "verdict": "reject",
+    "rule": "schema: version is an integer"
+  },
+  {
+    "input": "pdk-not-manufacturable.json",
+    "verdict": "reject",
+    "rule": "pdk family freepdk45 is not manufacturable (hefesto-pdk-manager)"
+  },
+  {
+    "input": "path-traversal.json",
+    "verdict": "reject",
+    "rule": "package path ../../.ssh/config has a '..' segment",
+    "names": "../../.ssh/config",
+    "listed_by_shuttle_profiles": false
+  },
+  {
+    "input": "too-deep.json",
+    "verdict": "reject",
+    "rule": "nesting depth 33 exceeds the limit of 32"
+  }
+]

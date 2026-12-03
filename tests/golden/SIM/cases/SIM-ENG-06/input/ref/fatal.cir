@@ -1,0 +1,13 @@
+* SIM-ENG-06 reference deck fatal: input/fatal.cir plus its control block
+* SPDX-License-Identifier: Apache-2.0
+* Copyright 2026 The Hefesto Authors
+.subckt s a b
+R1 a b 1k
+X1 1 0 s
+V1 1 0 1
+.op
+.control
+set numdgt=12
+run
+.endc
+.end

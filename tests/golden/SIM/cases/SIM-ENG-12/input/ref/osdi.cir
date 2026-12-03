@@ -1,0 +1,14 @@
+* SIM-ENG-12 reference deck osdi: input/osdi.cir plus its control block
+* SPDX-License-Identifier: Apache-2.0
+* Copyright 2026 The Hefesto Authors
+V1 a 0 1
+R1 a 0 1k
+.op
+.control
+set numdgt=12
+pre_osdi /x/mymodel.osdi
+run
+let hv_v_a = v(a)
+echo "CSV v_a,$&hv_v_a"
+.endc
+.end

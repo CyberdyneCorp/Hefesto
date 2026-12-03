@@ -168,6 +168,164 @@ sha256 = "216637e75e909e53e3098b0875cd5f7da2fdc8b4359771b4a29b539afff9d3f5"
 licence = "Apache-2.0 OR MIT"
 use = "ci-only"
 
+# The signoff-ref capture of the sign-off golden cases TAPEOUT-SIGNOFF-* (openspec/changes/m13-tapeout-signoff
+# design D2 and D12, task 6.2). CI only: tools/golden/signoff_ref/fetch.py fetches these on the runner and
+# signoff_ref/run.py runs the prechecks' named check functions in the capture image's KLayout 0.30.0 Python,
+# Magic and netgen (--network=none). Hefesto never links, ships or runs any of them; no precheck code is copied.
+# The repos are mounted into the image, not built into it; container/Containerfile repeats their commits as
+# ARGs recorded in image labels (tests/test_signoff_cases.py checks both). Resolved 2026-12-02:
+#   repos: GitHub commits API of each short SHA of the spec pins -> full SHA; licence from the repos API.
+#   pdk:   the ciel release `common.tar.zst` of the TAPEOUT inventory's version hashes (scripts/fetch_pdk.py
+#          OPEN_PDKS_PIN and IHP_PIN), sha256 = the GitHub release asset digest; `paths` are the libs.tech
+#          subtrees unpacked (KLayout decks and .lyp, Magic .magicrc and tech, netgen setup).
+#   python: PyPI JSON API; click for the wafer.space click scripts, PyYAML for tt precheck.py's import
+#          (the image's python3 and KLayout's Python are CPython 3.13).
+[signoff_ref.repos.tt_support_tools]
+repo = "https://github.com/TinyTapeout/tt-support-tools"
+commit = "9d13ff3e3e6202090740110438c6a10c1d62ca0f"
+licence = "Apache-2.0"
+use = "ci-only"
+
+[signoff_ref.repos.mpw_precheck]
+repo = "https://github.com/efabless/mpw_precheck"
+commit = "0941bdc1b62b5c3f99c8683bd11199d330af2ef3"
+licence = "Apache-2.0"
+use = "ci-only"
+
+[signoff_ref.repos.gf180mcu_precheck]
+repo = "https://github.com/wafer-space/gf180mcu-precheck"
+commit = "9b4e7dab6af073d02b81ecc368069540d2f67db9"
+licence = "Apache-2.0"
+use = "ci-only"
+
+[signoff_ref.pdk.sky130A]
+release = "sky130-5740c4a81c42f9fe4af5ef2ee258a99151053d28"
+url = "https://github.com/fossi-foundation/ciel-releases/releases/download/sky130-5740c4a81c42f9fe4af5ef2ee258a99151053d28/common.tar.zst"
+sha256 = "465dc8ccf2d2e967f05a361a2b5c357f79942b65fc7d5490cdded6d15fd61324"
+paths = ["sky130A/libs.tech/klayout", "sky130A/libs.tech/magic", "sky130A/libs.tech/netgen"]
+
+[signoff_ref.pdk.gf180mcuD]
+release = "gf180mcu-5740c4a81c42f9fe4af5ef2ee258a99151053d28"
+url = "https://github.com/fossi-foundation/ciel-releases/releases/download/gf180mcu-5740c4a81c42f9fe4af5ef2ee258a99151053d28/common.tar.zst"
+sha256 = "1d66be6bcf81599b1887c172b7ddbc61f4647b89eeedde3c7b170701221fcf05"
+paths = ["gf180mcuD/libs.tech/klayout", "gf180mcuD/libs.tech/magic"]
+
+[signoff_ref.pdk.ihp-sg13g2]
+release = "ihp-sg13g2-5e6d592e4002946a4616f798c357f0f3c06cf3b6"
+url = "https://github.com/fossi-foundation/ciel-releases/releases/download/ihp-sg13g2-5e6d592e4002946a4616f798c357f0f3c06cf3b6/common.tar.zst"
+sha256 = "1d0515292819360b54bec5d60060b7fe9fd91f5e10c3a1450161a7339b9d37e9"
+paths = ["ihp-sg13g2/libs.tech/klayout", "ihp-sg13g2/libs.tech/magic"]
+
+[signoff_ref.python.click]
+version = "8.1.8"
+url = "https://files.pythonhosted.org/packages/7e/d4/7ebdbd03970677812aac39c869717059dbb71a4cfc033ca6e5221787892c/click-8.1.8-py3-none-any.whl"
+sha256 = "63c132bbbed01578a06712a2d1f497bb62d9c1c0d329b7903a866228027263b2"
+
+[signoff_ref.python.pyyaml]
+version = "6.0.2"
+url = "https://files.pythonhosted.org/packages/04/24/b7721e4845c2f162d26f50521b825fb061bc0a5afcf9a386840f23ea19fa/PyYAML-6.0.2-cp313-cp313-manylinux_2_17_x86_64.manylinux2014_x86_64.whl"
+sha256 = "70b189594dbe54f75ab3a1acec5f1e3faa7e8cf2f1e08d9b561cb41b845f69d5"
+# Seal ring references of openspec/changes/m13-tapeout-sealring (task 2.1; Q-TAPEOUT-37, Q-TAPEOUT-13; design D2,
+# D7, D12). KLayout runs them only in the capture image (P-18); Hefesto never links, bundles or runs them. The
+# trees are the scripts/fetch_pdk.py data sets named by `data_set` (tree digest there); `sha256` is the file's own
+# digest. Resolved 2026-12-02 (GitHub API and the ciel release archives; docs/contributing/sealring-references.md):
+#   gf180mcu: wafer.space gf180mcu-project-template d99f6e1b Makefile PDK_COMMIT = 792ef670 (ciel release
+#     gf180mcu-792ef670..., open_pdks VERSION 1.0.616); open_pdks gf180mcu/librelane/config.tcl:181 sets
+#     KLAYOUT_SEALRING_SCRIPT to libs.tech/klayout/tech/scripts/sealring.py, which LibreLane 8494d4fe
+#     KLayout.SealRing (librelane/steps/klayout.py:898-1018, run_generic) runs with --die-width/--die-height. The
+#     installed file is gf180mcu_fd_pr 5e4be872 cells/klayout/scripts/sealring.py byte for byte (open_pdks
+#     gf180mcu/Makefile.in klayout-%; gf180mcu.json reference block).
+#   IHP: IHP-Open-PDK 5e6d592e (the `ihp` set's pin); the PCell is sg13g2_pycell_lib/ihp/sealring_code.py,
+#     instantiated by tech/scripts/sealring.py (LibreLane's KLAYOUT_SEALRING_SCRIPT for ihp-sg13g2,
+#     libs.tech/librelane/sg13g2_io/config.tcl:34).
+[references.gf180mcu-sealring]
+repo = "https://github.com/fossi-foundation/globalfoundries-pdk-libs-gf180mcu_fd_pr"
+commit = "5e4be8726e2ae8be099c4131f697a353d6457874"
+source_path = "cells/klayout/scripts/sealring.py"
+pdk_release = "gf180mcu-792ef67037d74c8c51811eab3ce23cf793491296"
+open_pdks_commit = "792ef67037d74c8c51811eab3ce23cf793491296"
+open_pdks_version = "1.0.616"
+installed_path = "gf180mcuD/libs.tech/klayout/tech/scripts/sealring.py"
+sha256 = "84cfcb8e2d5cacb018af11856fe8df07f77f10a5b27a476247d5e2599f800ece"
+cell_library = "gf180mcuD/libs.tech/klayout/tech/pymacros/sealring_cells"
+drc_deck = "gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc"
+drc_deck_sha256 = "e7c7d2597890cfcb4cf0e5312f5652051a119fb3e1cc1772a6e5c04594bc65d8"
+invoked_by = "LibreLane 8494d4fea0ddd9bee12ea5e42a38b59438c2b128 KLayout.SealRing"
+template = "wafer.space gf180mcu-project-template d99f6e1ba14e549e80d5d83e113fbd82ed37ed5c"
+data_set = "gf180mcu-sealring"
+licence = "Apache-2.0"
+use = "ci-only"
+
+[references.ihp-sealring-pcell]
+repo = "https://github.com/IHP-GmbH/IHP-Open-PDK"
+commit = "5e6d592e4002946a4616f798c357f0f3c06cf3b6"
+pdk_release = "ihp-sg13g2-5e6d592e4002946a4616f798c357f0f3c06cf3b6"
+pcell_path = "ihp-sg13g2/libs.tech/klayout/python/sg13g2_pycell_lib/ihp/sealring_code.py"
+sha256 = "03d25883ee0ba81a5bec5d04f9a23f304b7de8383c911a4c9b5c982b1150c472"
+script_path = "ihp-sg13g2/libs.tech/klayout/tech/scripts/sealring.py"
+script_sha256 = "fbdcaee50df153f5e47612a1bb745ecded256665c6e8cfa2fe1331ba151efcba"
+drc_deck = "ihp-sg13g2/libs.tech/klayout/tech/drc/ihp-sg13g2.drc"
+drc_deck_sha256 = "22a570bfb43d564b7ce3de9d7df0795197be79f86c8a484b4959932c8dd75961"
+data_set = "ihp-sealring"
+licence = "Apache-2.0 (sg13g2_pycell_lib, scripts, decks); GPL-3.0 (pycell4klayout-api, the PCell's runtime)"
+use = "ci-only"
+
+# Program tools of the shuttle cases (openspec/changes/m13-tapeout-shuttle design D2, D13; task 5.1). They run
+# only in the capture image built with --build-arg WITH_PROGRAM_TOOLS=1 (the program-tool stage at the end of
+# container/Containerfile, built by golden-capture.yml's shuttle-validate job only), under /opt/programs, with
+# --network=none; Hefesto never links, ships or runs them. Each is checked out at its full commit, verified
+# after checkout. Resolved 2026-12-02 with `gh api repos/<owner>/<repo>/commits/<short>`; licences from each
+# repository's LICENSE at the commit (Open-Silicon-MPW's LICENSE is the Apache-2.0 text; GitHub reports
+# NOASSERTION for it). Python: the round-1 captures use only the standard library and PyYAML (python3-yaml of
+# the APT snapshot); the prechecks' own Python requirements (tt-support-tools precheck, cf-precheck) come with
+# the round-2 runs (task 8.6), see the stage's comment in the Containerfile.
+[program_tools.tt_support_tools]
+repo = "https://github.com/TinyTapeout/tt-support-tools"
+commit = "9d13ff3e3e6202090740110438c6a10c1d62ca0f"
+licence = "Apache-2.0"
+use = "capture-image (WITH_PROGRAM_TOOLS=1)"
+
+[program_tools.cf_precheck]
+repo = "https://github.com/chipfoundry/cf-precheck"
+commit = "fd84d3a6ed6627a79eefb532963fb28049e89148"
+version = "1.3.9"
+licence = "Apache-2.0"
+use = "capture-image (WITH_PROGRAM_TOOLS=1)"
+
+# The golden Caravel root cf-precheck reads (-c): the empty user_project_wrapper and the Makefile's `uncompress`
+# target. A blob-less, sparse checkout of the paths below only (the repository is about 16 GB); main on
+# 2026-12-02 (a commit of 2026-03-30).
+[program_tools.caravel_golden]
+repo = "https://github.com/chipfoundry/caravel"
+commit = "01fb61d4397c5e7308c3e277031b326eca6ce475"
+licence = "Apache-2.0"
+use = "capture-image (WITH_PROGRAM_TOOLS=1)"
+sparse = ["/Makefile", "/gds/user_project_wrapper_empty.gds.gz", "/lef/user_project_wrapper_empty.lef",
+          "/verilog/rtl/__user_project_wrapper.v", "/verilog/gl/__user_project_wrapper.v"]
+
+[program_tools.gf180mcu_precheck]
+repo = "https://github.com/wafer-space/gf180mcu-precheck"
+commit = "9b4e7dab6af073d02b81ecc368069540d2f67db9"
+licence = "Apache-2.0"
+use = "capture-image (WITH_PROGRAM_TOOLS=1)"
+
+[program_tools.open_silicon_mpw]
+repo = "https://github.com/IHP-GmbH/Open-Silicon-MPW"
+commit = "18b9e30fcc6d4cbb229099201ebb0ef562e82e42"
+licence = "Apache-2.0"
+use = "capture-image (WITH_PROGRAM_TOOLS=1)"
+
+[program_tools.ttsky_verilog_template]
+repo = "https://github.com/TinyTapeout/ttsky-verilog-template"
+commit = "a42e6662fab316e93b4e26399e21d41664a460b7"
+licence = "Apache-2.0"
+use = "capture-image (WITH_PROGRAM_TOOLS=1)"
+
+[program_tools_stage]
+build_args = { WITH_PROGRAM_TOOLS = "1" }
+root = "/opt/programs"
+apt_packages = ["python3-yaml"]  # at base_image.apt_snapshot
+
 # The PDK flow scripts and density decks of the TAPEOUT fill and density cases (openspec/changes/m13-tapeout-fill
 # design D2 and D16, task 4.1). Each is fetched into the capture image by commit (container/fetch_pdk_scripts.py:
 # a shallow, blob-filtered fetch of the commit, a sparse checkout of `paths`, HEAD checked against `commit`, and

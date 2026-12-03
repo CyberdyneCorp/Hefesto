@@ -1,0 +1,7 @@
+* a
+.subckt rmod end_a x
+R1 end_a x 1k
+.ends
+.subckt top a b
+X1 a b rmod
+.ends

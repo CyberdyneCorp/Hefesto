@@ -85,6 +85,8 @@ constexpr std::array kOptions{
     SchematicOption{"vector", "vector <net> [-path <hierarchy path>]"},
     SchematicOption{"annotate", "annotate on [<job>]|off"},
     SchematicOption{"probe", "probe [<net>|-selection]"},
+    SchematicOption{"lvs", "lvs [-layout <cell>] [<setup> [<log>]] [-list] [-json] [-blackbox] [-noflatten=<v>] | "
+                           "lvs -tolayout <net>|-selection | lvs -toschematic net|device <name> [<cell>]"},
     SchematicOption{"export", "export svg|pdf|png <file> [-selection]"},
     SchematicOption{"pdk", "pdk [<name>]", false},
     SchematicOption{"help", "help", false},

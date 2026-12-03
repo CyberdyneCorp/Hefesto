@@ -1,0 +1,12 @@
+* SIM-NET-08 reference deck mylib: input/mylib.cir plus its control block
+* SPDX-License-Identifier: Apache-2.0
+* Copyright 2026 The Hefesto Authors
+.include "$MYLIB/x.lib"
+V1 a 0 1
+R1 a 0 1k
+.op
+.control
+set numdgt=12
+run
+.endc
+.end

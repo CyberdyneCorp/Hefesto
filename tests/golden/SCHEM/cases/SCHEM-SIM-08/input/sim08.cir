@@ -1,0 +1,14 @@
+* SCHEM-SIM-08 (Hefesto-authored): an op plot and a nested dc sweep (three datasets) in one raw file
+V1 in 0 1.8
+V2 b 0 0
+R1 in out 1k
+R2 out 0 2k
+R3 b out 4k
+.control
+op
+write sim08.raw
+set appendwrite
+dc V1 0 1 0.5 V2 0 1 0.5
+write sim08.raw
+.endc
+.end

@@ -1,0 +1,79 @@
+{
+  "schema": 1,
+  "id": "TAPEOUT-SIGNOFF-07",
+  "runs": [
+    {
+      "name": "vendor",
+      "items": [
+        {
+          "id": "zero-area",
+          "result": "fail",
+          "offenders": [
+            {
+              "cell": "vendor_cell",
+              "layer": [
+                68,
+                20
+              ],
+              "kind": "boundary"
+            },
+            {
+              "cell": "vendor_cell",
+              "layer": [
+                68,
+                20
+              ],
+              "kind": "box"
+            },
+            {
+              "cell": "vendor_cell",
+              "layer": [
+                68,
+                20
+              ],
+              "kind": "path",
+              "points": [
+                [
+                  5000,
+                  0
+                ],
+                [
+                  5000,
+                  0
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "off-grid",
+          "result": "fail",
+          "offenders": [
+            {
+              "cell": "vendor_cell",
+              "layer": [
+                68,
+                20
+              ],
+              "point": [
+                1002,
+                2000
+              ]
+            },
+            {
+              "cell": "vendor_cell",
+              "layer": [
+                68,
+                20
+              ],
+              "point": [
+                1002,
+                3000
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -303,6 +303,11 @@ std::optional<ConsoleCompletion> TclConsole::complete_input(std::size_t cursor) 
 }
 
 void TclConsole::hold(const std::string& command, bool echo_input) {
+  if (hold_filter && hold_filter(command)) {  // M9 R9: taken (an `lvs` that asks to replace the run)
+    if (echo_input) transcript_.add_input(command);
+    touch();
+    return;
+  }
   if (echo_input) {
     transcript_.add_input(command);
     transcript_.add(ConsoleLineKind::info, "queued until it ends");

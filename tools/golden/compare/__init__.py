@@ -281,6 +281,35 @@ COMPARATORS[svg_shape.NAME] = svg_shape.canonicalize
 PAIRWISE[ps_text.NAME] = ps_text.compare
 PAIRWISE[pnm_image.NAME] = pnm_image.compare
 
+# The M13 sign-off comparators (m13-tapeout-signoff design D12, task 6.2); their rules are in the module docstring:
+# ``signoff-results`` (results JSON with the ``timing`` objects removed, offender sets compared as sets) and
+# ``signoff-results-subset`` (a hand oracle of oracle.json against a run's results.json), both pairwise.
+from . import signoff_results  # noqa: E402
+
+COMPARATORS[signoff_results.NAME] = signoff_results.canonicalize
+COMPARATORS[signoff_results.SUBSET] = signoff_results.canonicalize_subset
+PAIRWISE[signoff_results.NAME] = signoff_results.compare
+PAIRWISE[signoff_results.SUBSET] = signoff_results.compare_subset
+
+# The M13 seal ring checker (openspec/changes/m13-tapeout-sealring task 2.3, design D14): ``ring-closed`` (one
+# verdict per layer: closed annulus, open, several components, self-intersecting; overlaps and non-Manhattan
+# polygons noted) and ``ring-closed:<L/D>,...`` (restricted to those layers), ring_closed.py. The TAPEOUT-SEAL
+# cases use the existing comparators for the rest (stream-geometry, stream-hierarchy, mag-backup, drc-console),
+# with the ``gds-dates`` mask on every GDS output (BGNLIB/BGNSTR dates ignored).
+from . import ring_closed  # noqa: E402
+
+COMPARATORS[ring_closed.NAME] = ring_closed.canonicalize
+_Comparators.PARAMETRIZED[ring_closed.NAME] = ring_closed.parametrized
+
+# The M13 shuttle comparators (m13-tapeout-shuttle design D13, task 5.3); their rules are in package_tree.py's
+# docstring: ``package-tree`` (a package listing in MANIFEST.sha256 form, pairwise: missing, extra and changed
+# paths) and ``program-verdicts`` (a program precheck's normalised verdicts: check names and verdicts in order).
+from . import package_tree  # noqa: E402
+
+COMPARATORS[package_tree.NAME] = package_tree.canonicalize
+COMPARATORS[package_tree.VERDICTS_NAME] = package_tree.canonicalize_verdicts
+PAIRWISE[package_tree.NAME] = package_tree.compare
+
 # The M13 fill and density comparators (m13-tapeout-fill design D16, task 4.3); their rules are in each module's
 # docstring: ``density-text`` (the check_density.py report byte for byte after its three time stamps, the
 # difference named by report section, density_text.py) and ``density-json[:tol=<abs>]`` (hefesto.density/1

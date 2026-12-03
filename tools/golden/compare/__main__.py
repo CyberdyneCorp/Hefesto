@@ -123,5 +123,16 @@ def main(argv: list[str]) -> int:
     return 0 if result.equal else 1
 
 
+# The sign-off comparators (m13-tapeout-signoff task 6.2) check their own pairs after the plot comparators',
+# with their own summary line (compare/signoff_results.py SELF_TEST_PAIRS).
+from . import signoff_results  # noqa: E402
+
+_plot_self_test = self_test
+
+
+def self_test(stream=sys.stdout) -> int:  # noqa: F811
+    return _plot_self_test(stream) | signoff_results.self_test(stream)
+
+
 if __name__ == "__main__":
     sys.exit(main(sys.argv[1:]))

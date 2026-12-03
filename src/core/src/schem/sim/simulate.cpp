@@ -9,14 +9,13 @@
 
 #include <algorithm>
 #include <chrono>
-#include <thread>
 #include <utility>
 #include <vector>
 
 #include "hefesto/editor/editor_state.hpp"
 #include "hefesto/platform/services.hpp"
+#include "hefesto/sim/cmd/commands.hpp"
 #include "hefesto/sim/engine/engine.hpp"
-#include "hefesto/sim/engine/pool.hpp"
 #include "hefesto/sim/result/result_store.hpp"
 #include "schem/sim/text.hpp"
 #include "sim/deck/schematic_source.hpp"
@@ -81,42 +80,6 @@ std::string pdk_store(const std::vector<std::string>& roots, const Deck& deck) {
   return roots.empty() ? std::string{} : roots.front();
 }
 
-// The plot name `sim run -wait` stores a job's vectors under.
-std::string plot_name(const std::vector<sim::Vector>& vectors) {
-  if (vectors.empty()) return {};
-  const std::string scale = sim_text::lower(vectors.front().name);
-  if (scale == "time") return "tran1";
-  if (scale == "frequency") return "ac1";
-  return vectors.front().real.size() <= 1 ? "op1" : "dc1";
-}
-
-// Stores the job's log, deck and vectors as `sim run -wait` does; a failed
-// write is reported as a warning. Returns the result file written, or an
-// empty path (no vectors, or the write failed).
-platform::Path store_job(cmd::CommandContext& ctx, sim::Session& session, const sim::JobId& id,
-                         const sim::PreparedDeck& deck) {
-  const sim::JobRecord* record = session.jobs.record(id);
-  if (record == nullptr) return {};
-  sim::ResultStore& store = session.results;
-  if (store.files == nullptr) store.files = &ctx.services().files;
-  if (store.root.empty()) store.root = kResultRoot;
-  const platform::Path folder = store.root / id;
-  (void)store.files->create_directories(folder);
-  std::string log;
-  for (const sim::LogLine& line : record->log) log += (line.error ? "E " : "O ") + line.text + "\n";
-  std::string text;
-  for (const std::string& line : deck.lines) text += line + "\n";
-  bool ok = store.files->write_atomic(folder / "log.txt", log).ok();
-  ok = store.files->write_atomic(folder / "deck.spice", text).ok() && ok;
-  bool raw = false;
-  if (!record->vectors.empty()) raw = store.write_raw(id, sim::Plot{plot_name(record->vectors), record->vectors}).ok();
-  if (!ok || (!record->vectors.empty() && !raw)) {
-    ctx.emit(diag::make("SIM-CMD-015", "sim: the results of job " + id + " could not be stored in " +
-                                           folder.generic_string()));
-  }
-  return raw ? stored_result_path(session, id) : platform::Path{};
-}
-
 diag::Diagnostic job_failure(const sim::JobRecord& record) {
   std::string text = "schematic simulate: job " + record.job.id + " " + std::string{state_name(record.job.state)};
   if (!record.diagnostics.empty()) text += ": " + record.diagnostics.front().text;
@@ -143,24 +106,11 @@ sim::Testbench testbench_of(const Document& document, const SimulateRequest& req
 
 }  // namespace
 
+// M9 R7 integration: the `sim` command's job manager and job store
+// (hefesto/sim/cmd/commands.hpp), so both commands share one set-up and
+// `schematic simulate` also writes job.json.
 sim::JobManager& session_jobs(cmd::CommandContext& ctx, sim::Session& session) {
-  if (session.engine != sim::EngineStatus::unknown) return session.jobs;
-  platform::WorkerHost& host = ctx.services().workers;
-  sim::JobManagerOptions options;
-  options.pool.physical_cores = std::max(1U, std::thread::hardware_concurrency());
-  if (host.supported()) {
-    options.make_engine = [&host, roots = pdk_roots(ctx)]() {
-      sim::WorkerEngineOptions worker;
-      worker.readonly_roots = roots;
-      return sim::make_worker_engine(&host, worker);
-    };
-    session.engine = sim::EngineStatus::available;
-  } else {
-    session.engine = sim::EngineStatus::unavailable;
-    session.engine_reason = "this platform cannot start the simulation worker";
-  }
-  session.jobs = sim::JobManager(std::move(options));
-  return session.jobs;
+  return sim::job_manager(ctx, session);
 }
 
 platform::Path stored_result_path(const sim::Session& session, const sim::JobId& id) {
@@ -183,18 +133,26 @@ diag::Outcome<sim::JobId> simulate(cmd::CommandContext& ctx, const Document& tes
   // The warnings of preparation (the deck's own, Deck::diagnostics, are the
   // caller's: `schematic deck` emitted them when it built the deck).
   for (const diag::Diagnostic& d : prepared.value().diagnostics) ctx.emit(d);
-  const sim::PreparedDeck kept = prepared.value();
+  sim::PreparedDeck kept = prepared.value();
   sim::Session& session = editor->sim;
   sim::JobManager& jobs = session_jobs(ctx, session);
   auto id = jobs.submit(std::move(prepared).value(), sim::JobOptions{tb.name, tb.corner, std::nullopt, 1});
   if (!id.ok()) return id.error();
+  // M9 R7 fix pass: a job is stored when it ends, with or without -wait.
+  sim::keep_for_store(ctx, session, id.value(), std::move(kept));
   if (std::find(session.stored_jobs.begin(), session.stored_jobs.end(), id.value()) == session.stored_jobs.end()) {
     session.stored_jobs.push_back(id.value());
   }
   (void)jobs.poll();
-  if (!request.wait) return id;
+  if (!request.wait) {
+    sim::store_finished_jobs(ctx, session);
+    return id;
+  }
   wait_for(jobs, id.value());
-  editor->schem.last_simulation_result = store_job(ctx, session, id.value(), kept);
+  if (auto node = session.unstored.extract(id.value())) {
+    editor->schem.last_simulation_result = sim::store_job(ctx, session, id.value(), node.mapped());
+  }
+  sim::store_finished_jobs(ctx, session);
   const sim::JobRecord* record = jobs.record(id.value());
   if (record != nullptr && record->job.state != sim::JobState::completed) return job_failure(*record);
   return id;

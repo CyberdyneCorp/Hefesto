@@ -1,0 +1,49 @@
+placed M1 gf180mcu_fd_pr/nfet_03v3.sym
+placed Q1 gf180mcu_fd_pr/npn_00p54x02p00.sym
+placed Q2 gf180mcu_fd_pr/npn_00p54x04p00.sym
+placed Q3 gf180mcu_fd_pr/npn_00p54x08p00.sym
+placed Q4 gf180mcu_fd_pr/npn_00p54x16p00.sym
+placed Q5 gf180mcu_fd_pr/npn_05p00x05p00.sym
+placed Q6 gf180mcu_fd_pr/npn_10p00x10p00.sym
+placed annot_M1 /pdk/gf180mcuD/libs.tech/xschem/gf180mcu_fd_pr/annotate_fet_params.sym
+no symbol matches */annotate_bip_params.sym
+netlist 1
+annotate_op -> 0 {}
+raw loaded -> 0 0
+M1 text 1: XM1
+M1 text 2: S
+M1 text 3: D
+M1 text 4: B
+M1 text 5: G
+M1 text 6: nfet_03v3
+M1 text 7: {1 x 0.22u / 0.28u}
+M1 text 8: nf=1
+M1 text 9: gm=?
+M1 text 10: {}
+Q1 text 1: m=1
+Q1 text 2: npn_00p54x02p00
+Q1 text 3: S
+Q1 text 4: XQ1
+Q2 text 1: m=1
+Q2 text 2: npn_00p54x04p00
+Q2 text 3: S
+Q2 text 4: XQ2
+Q3 text 1: m=1
+Q3 text 2: npn_00p54x08p00
+Q3 text 3: S
+Q3 text 4: XQ3
+Q4 text 1: m=1
+Q4 text 2: npn_00p54x16p00
+Q4 text 3: S
+Q4 text 4: XQ4
+Q5 text 1: m=1
+Q5 text 2: npn_05p00x05p00
+Q5 text 3: S
+Q5 text 4: XQ5
+Q6 text 1: m=1
+Q6 text 2: npn_10p00x10p00
+Q6 text 3: S
+Q6 text 4: XQ6
+annot_M1 text 1: {?
+}
+annot_M1 text 2: M1

@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "id": "TAPEOUT-SIGNOFF-15",
+  "runs": [
+    {
+      "name": "first",
+      "items": [
+        {
+          "id": "magic-drc",
+          "result": "waived"
+        }
+      ]
+    },
+    {
+      "name": "moved",
+      "items": [
+        {
+          "id": "magic-drc",
+          "result": "fail",
+          "waivers": [
+            {
+              "state": "lapsed"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "tt",
+      "waive": {
+        "item": "boundary",
+        "refused": true,
+        "messages": [
+          "precheck"
+        ]
+      }
+    }
+  ]
+}

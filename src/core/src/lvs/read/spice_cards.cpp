@@ -107,9 +107,23 @@ std::optional<Property> key_value(std::string_view token) {
 }
 
 /// Whether `token` is the card's value: the first number or expression
-/// before any model, on a card that takes a value.
-bool is_value_token(const CardSpec& spec, bool value_seen, const std::string& model, const std::string& token) {
-  return spec.takes_value && !value_seen && model.empty() && (is_si_number(token) || is_expression_text(token));
+/// before any model (a CDL `$[name]` model does not count), on a card that
+/// takes a value.
+bool is_value_token(const CardSpec& spec, bool value_seen, bool model_seen, const std::string& token) {
+  return spec.takes_value && !value_seen && !model_seen && (is_si_number(token) || is_expression_text(token));
+}
+
+/// A CDL model token `$[name]`.
+bool is_cdl_model(std::string_view token) noexcept {
+  return token.starts_with("$[") && token.ends_with(']') && token.size() > 3;
+}
+
+/// R6-6 (A), approved 2026-12-01: the model a CDL `$[name]` token names.
+/// netgen-compat ON the whole token, brackets kept (NG-READ-06 lists the
+/// class `$[rpoly]`); OFF the CDL meaning, `name`. Either way the token
+/// does not stop a later value token.
+std::string cdl_model(std::string_view token, bool netgen_compat) {
+  return std::string{netgen_compat ? token : token.substr(2, token.size() - 3)};
 }
 
 /// Gives a card without a model the table's default; false when the card
@@ -125,7 +139,7 @@ bool take_default_model(ParsedCard& card, const CardSpec& spec) {
 
 /// The terminals, model, value and key=value properties of a primitive
 /// card; nullopt when it is badly formed.
-std::optional<ParsedCard> parse_card(const CardSpec& spec, const Tokens& tokens) {
+std::optional<ParsedCard> parse_card(const CardSpec& spec, const Tokens& tokens, bool netgen_compat) {
   if (tokens.size() < 1 + spec.terminals) {
     return std::nullopt;
   }
@@ -136,19 +150,22 @@ std::optional<ParsedCard> parse_card(const CardSpec& spec, const Tokens& tokens)
   bool value_seen = false;
   std::string ignored;  // a model token on a card whose model is fixed
   std::string& model = spec.fixed_model ? ignored : card.model;
+  bool plain_model = false;  // a model token other than `$[name]` was read
   for (std::size_t i = 1 + spec.terminals; i < tokens.size(); ++i) {
     const std::string& token = tokens[i];
-    if (token.starts_with("$[") && token.ends_with(']') && token.size() > 3) {
-      model = token.substr(2, token.size() - 3);
+    if (is_cdl_model(token)) {
+      model = cdl_model(token, netgen_compat);
     } else if (auto property = key_value(token)) {
       card.record.push_back(std::move(*property));
     } else if (spec.model_first && model.empty()) {
       model = token;
-    } else if (is_value_token(spec, value_seen, model, token)) {
+      plain_model = true;
+    } else if (is_value_token(spec, value_seen, plain_model, token)) {
       card.record.push_back(Property{"value", token});
       value_seen = true;
     } else if (model.empty()) {
       model = token;
+      plain_model = true;
     }
   }
   if (card.model.empty() && !take_default_model(card, spec)) {
@@ -207,7 +224,7 @@ diag::Status SpiceReader::primitive(FileState& file, const Tokens& tokens) {
   if (options().ignore_rc && (spec.letter == 'C' || spec.letter == 'R')) {
     return diag::Done{};
   }
-  auto card = parse_card(spec, tokens);
+  auto card = parse_card(spec, tokens, options().netgen_compat);
   if (!card) {
     warn(file, codes::kBadlyFormed, "Badly formed line in input.");
     return diag::Done{};

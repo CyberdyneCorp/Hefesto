@@ -129,4 +129,19 @@ struct MenuBarInputs {
 /// "▲ 2 menu statements of mymenus.tcl were skipped"; empty for none.
 [[nodiscard]] std::string skipped_statements_message(const std::vector<script::SkippedStatement>& statements);
 
+// --- M10 plot/route (openspec/changes/m10-plot-route tasks 13.2, 13.3, SHELL) -----------
+
+/// File > "Export Image…" (board PlotExport.dc.html tile 7; a native
+/// addition: Magic's Print… item is commented out). Its script is not Tcl:
+/// the window opens the Export Image dialog for it (plot_export_dialog).
+inline constexpr std::string_view kExportImageLabel = "Export Image…";
+inline constexpr std::string_view kExportImageScript = "hefesto::export_image";
+/// Options > Maze Router (gui::wrapper_menus with the maze helper): its
+/// command opens or closes the maze helper panel (maze_helper_panel).
+inline constexpr std::string_view kMazeRouterCommand = "magic::mazehelper";
+
+/// Adds File > "Export Image…" after Write GDS (at the end of File when
+/// there is no Write GDS); no change when the bar has no File menu.
+void add_export_image_item(MenuBarView& view);
+
 }  // namespace hefesto::shell

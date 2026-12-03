@@ -1,0 +1,53 @@
+d IHP__OPA1234/
+d IHP__OPA1234/.github/
+d IHP__OPA1234/.github/workflows/
+f 96be8fb87512d10f0ad5c3f3a11971be1afd9b302442a765bc8acdf5e6ed3fc1 IHP__OPA1234/.github/workflows/check-workflow-sync.yml
+d IHP__OPA1234/OPA1234-main/
+f c1225114f5c721ed7208015c61a9c972d593527513f8e46bff088f0aa3b201dd IHP__OPA1234/OPA1234-main/README.md
+d IHP__OPA1234/OPA1234-main/layout/
+d IHP__OPA1234/OPA1234-main/layout/def/
+d IHP__OPA1234/OPA1234-main/layout/klayout/
+d IHP__OPA1234/OPA1234-main/layout/lef/
+d IHP__OPA1234/OPA1234-main/layout/magic/
+d IHP__OPA1234/OPA1234-main/model/
+d IHP__OPA1234/OPA1234-main/model/spice/
+d IHP__OPA1234/OPA1234-main/model/verilog-A/
+d IHP__OPA1234/OPA1234-main/netlist/
+d IHP__OPA1234/OPA1234-main/netlist/layout/
+d IHP__OPA1234/OPA1234-main/netlist/pex/
+d IHP__OPA1234/OPA1234-main/netlist/rcx/
+d IHP__OPA1234/OPA1234-main/netlist/schematic/
+d IHP__OPA1234/OPA1234-main/schematic/
+d IHP__OPA1234/OPA1234-main/schematic/qucs-s/
+d IHP__OPA1234/OPA1234-main/schematic/xschem/
+d IHP__OPA1234/OPA1234-main/testbenches/
+d IHP__OPA1234/OPA1234-main/testbenches/ac/
+d IHP__OPA1234/OPA1234-main/testbenches/ac/qucs-s/
+d IHP__OPA1234/OPA1234-main/testbenches/ac/xschem/
+d IHP__OPA1234/OPA1234-main/testbenches/corners/
+d IHP__OPA1234/OPA1234-main/testbenches/corners/qucs-s/
+d IHP__OPA1234/OPA1234-main/testbenches/corners/xschem/
+d IHP__OPA1234/OPA1234-main/testbenches/noise/
+d IHP__OPA1234/OPA1234-main/testbenches/noise/qucs-s/
+d IHP__OPA1234/OPA1234-main/testbenches/noise/xschem/
+d IHP__OPA1234/OPA1234-main/testbenches/tran/
+d IHP__OPA1234/OPA1234-main/testbenches/tran/qucs-s/
+d IHP__OPA1234/OPA1234-main/testbenches/tran/xschem/
+d IHP__OPA1234/OPA1234-main/verification/
+d IHP__OPA1234/OPA1234-main/verification/drc/
+d IHP__OPA1234/OPA1234-main/verification/lvs/
+f 60abffe2cae2f9920b538649438864b55634b93f61c5b01869383ed5b3de6476 IHP__OPA1234/README.md
+d IHP__OPA1234/dependencies/
+d IHP__OPA1234/doc/
+f e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 IHP__OPA1234/doc/Datasheet.md
+f e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 IHP__OPA1234/doc/Specification.md
+f 8dd820315e323c0ae6aebbd89e7d984c23bb982ab414a43fa6c4c3f5c16d7ec7 IHP__OPA1234/doc/TRL-Analog.md
+f 2d83b58bc257b5df8708a307355dc6f9128afe2fce74f558c942643e317e24d8 IHP__OPA1234/doc/info.json
+d IHP__OPA1234/measurements/
+d IHP__OPA1234/measurements/v.1.0.0/
+d IHP__OPA1234/release/
+d IHP__OPA1234/release/v.1.0.0/
+f e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 IHP__OPA1234/release/v.1.0.0/ReleaseNote.md
+d IHP__OPA1234/release/v.1.0.0/doc/
+d IHP__OPA1234/release/v.1.0.0/gds/
+d IHP__OPA1234/release/v.1.0.0/netlist/

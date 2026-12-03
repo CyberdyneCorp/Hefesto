@@ -1,0 +1,86 @@
+{
+  "schema": 1,
+  "id": "TAPEOUT-SIGNOFF-02",
+  "capability": "tapeout-signoff-checklist",
+  "requirements": [
+    "Top-cell rules"
+  ],
+  "title": "Top-cell name for Tiny Tapeout",
+  "pdk": {
+    "family": "sky130",
+    "variant": "sky130A",
+    "version": "5740c4a81c42f9fe4af5ef2ee258a99151053d28"
+  },
+  "inputs": {
+    "input/tt_um_alice_counter.gds": {
+      "sha256": "ea18e20fa582b9227993cd3fd11975d90fedb4d69b6e487b0745483f42277889",
+      "size": 2048
+    }
+  },
+  "runs": [
+    {
+      "name": "tt",
+      "input": "input/tt_um_alice_counter.gds",
+      "profile": "tinytapeout-sky130A",
+      "command": [
+        "signoff",
+        "run",
+        "-profile",
+        "tinytapeout-sky130A",
+        "-out",
+        "{work}/out/tt",
+        "{input}/tt_um_alice_counter.gds"
+      ],
+      "cli": [
+        "--signoff",
+        "{input}/tt_um_alice_counter.gds",
+        "--profile",
+        "tinytapeout-sky130A",
+        "--out",
+        "{work}/out/tt"
+      ],
+      "settings": {
+        "signoff.klayout_path": ""
+      }
+    }
+  ],
+  "reference": [
+    {
+      "name": "tt-klayout_checks",
+      "kind": "python",
+      "repo": "tt_support_tools",
+      "module": "precheck/precheck.py",
+      "function": "klayout_checks",
+      "args": [
+        "{input}/tt_um_alice_counter.gds",
+        "tt_um_alice_counter",
+        "sky130A"
+      ],
+      "cwd": "precheck",
+      "env": {
+        "PDK": "sky130A",
+        "PDK_ROOT": "{pdk_root}"
+      },
+      "patch": {
+        "REPORTS_PATH": "{out}"
+      },
+      "keep": []
+    },
+    {
+      "name": "ws-check_top",
+      "kind": "python-script",
+      "repo": "gf180mcu_precheck",
+      "script": "scripts/klayout/check_top.py",
+      "argv": [
+        "{input}/tt_um_alice_counter.gds",
+        "--top",
+        "tt_um_alice_counter"
+      ],
+      "cwd": ".",
+      "env": {
+        "PDK_ROOT": "{pdk_root}"
+      }
+    }
+  ],
+  "oracle": "oracle.json"
+}

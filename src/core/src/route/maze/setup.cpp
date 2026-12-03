@@ -10,6 +10,7 @@
 // Owner: MZ.
 
 #include <algorithm>
+#include <cstddef>
 #include <limits>
 #include <tuple>
 
@@ -51,7 +52,8 @@ bool Engine::connects(tech::TileType a, tech::TileType b) const {
   return tech_->connects_to(a).test(b);
 }
 
-// The style copy in Magic's list orders (MZCopyParms keeps them).
+// The style copy in Magic's list orders (MZCopyParms keeps them). Widths,
+// lengths and spacings are capped at kMaxRouteDistance (both modes).
 void Engine::load_style() {
   const MazeStyle& style = req_.style;
   std::vector<std::size_t> layer_rt(style.layers.size());
@@ -65,11 +67,12 @@ void Engine::load_style() {
     t.active = src.active;
     t.contact = ref.kind == RouteTypeRef::Kind::contact;
     t.index = ref.index;
-    t.width = src.width;
-    t.length = src.length;
+    t.width = std::min(src.width, kMaxRouteDistance);
+    t.length = std::min(src.length, kMaxRouteDistance);
     t.spacing.assign(kSubcell + 1, 0);
-    std::copy_n(src.spacing.begin(), std::min(src.spacing.size(), kSubcell), t.spacing.begin());
-    t.spacing[kSubcell] = src.subcell_spacing;
+    std::transform(src.spacing.begin(), src.spacing.begin() + std::ptrdiff_t(std::min(src.spacing.size(), kSubcell)),
+                   t.spacing.begin(), [](int d) { return std::min(d, kMaxRouteDistance); });
+    t.spacing[kSubcell] = std::min(src.subcell_spacing, kMaxRouteDistance);
     t.planes = tech_->type_planes(src.type);
     (t.contact ? contact_rt : layer_rt)[ref.index] = i;
   }
@@ -156,6 +159,23 @@ void Engine::compute_bounds_rect() {
   bounds_ = db::Rect{db::kPlaneMin + halo, db::kPlaneMin + halo, db::kPlaneMax - halo, db::kPlaneMax - halo};
 }
 
+// The automatic bounds increment: 30 times the smallest active layer pitch
+// (width + own spacing), 100 without one. Q-LEGACY-146 (both modes): a
+// layer of pitch 0 or less (no DRC width or spacing rule, as the derived
+// sky130A style's metalrdl) is skipped; Magic takes its pitch 0, so every
+// lazy blockage generation covers a point and the search never ends.
+int Engine::automatic_bounds_increment() const {
+  int min_pitch = std::numeric_limits<int>::max();
+  for (const std::size_t li : active_layers_) {
+    const EngineType& t = layer_type(li);
+    const int pitch = t.width + t.spacing[t.type];
+    if (pitch > 0) {
+      min_pitch = std::min(min_pitch, pitch);
+    }
+  }
+  return min_pitch == std::numeric_limits<int>::max() ? 100 : 30 * min_pitch;
+}
+
 void Engine::compute_derived() {
   compute_bloats();
   context_radius_ = 0;
@@ -166,12 +186,7 @@ void Engine::compute_derived() {
   max_walk_ = req_.style.max_walk_length == -1 ? 2 * context_radius_ : req_.style.max_walk_length;
   bounds_increment_ = req_.style.bounds_increment;
   if (bounds_increment_ == -1) {
-    int min_pitch = std::numeric_limits<int>::max();
-    for (const std::size_t li : active_layers_) {
-      const EngineType& t = layer_type(li);
-      min_pitch = std::min(min_pitch, t.width + t.spacing[t.type]);
-    }
-    bounds_increment_ = min_pitch == std::numeric_limits<int>::max() ? 100 : 30 * min_pitch;
+    bounds_increment_ = automatic_bounds_increment();
   }
   // Q-LEGACY-114 (standing rule): a bounds increment below 1 generates no
   // blockage and the extenders' coverage loop never ends in Magic.

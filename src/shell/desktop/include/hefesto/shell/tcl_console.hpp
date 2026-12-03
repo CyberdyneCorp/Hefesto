@@ -298,6 +298,14 @@ class TclConsole {
   /// Bumped on every change, so the widget refreshes only when needed.
   [[nodiscard]] std::uint64_t revision() const noexcept { return revision_; }
 
+  /// M9 R9 (lvs-command "Execution model", decision R3-11): asked first for
+  /// every line about to be held behind a running command (Return while one
+  /// runs, a queued run()). True: the line was taken (an `lvs` while an LVS
+  /// run is in progress asks to replace it, as the command bar does) and is
+  /// neither held nor run; its input is still echoed. The main window sets
+  /// it; unset, every line is held.
+  std::function<bool(const std::string&)> hold_filter;
+
  private:
   void show_result(const ConsoleEvaluation& evaluation, std::size_t edits);
   void hold(const std::string& command, bool echo_input);

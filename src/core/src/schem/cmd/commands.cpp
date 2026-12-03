@@ -19,7 +19,6 @@
 #include "hefesto/editor/editor_state.hpp"
 #include "hefesto/schem/edit/operations.hpp"
 #include "hefesto/schem/not_implemented.hpp"
-#include "hefesto/schem/sim/simulate.hpp"
 #include "internal.hpp"
 
 namespace hefesto::schem {
@@ -53,12 +52,9 @@ cmd::CommandResult run_option(cmd::CommandContext& ctx, const cmd::Invocation& i
     const std::span<const std::string> args(inv.args.begin() + 1, inv.args.end());
     return handler(ctx, editor.schem, args);
   }
-  // annotate and probe need simulation results (schematic-command
-  // "Subcommand table", paragraph "Options that need the simulator"; task
-  // 16.2). `simulate` runs since M9 R5 (option_simulate).
-  static constexpr std::array<std::string_view, 2> kNeedSimulator{"annotate", "probe"};
-  const bool m9 = std::ranges::find(kNeedSimulator, option.name) != kNeedSimulator.end();
-  return fail(not_implemented("schematic " + std::string{option.name} + (m9 ? " (M9)" : "")));
+  // `simulate` (M9 R5), `annotate` and `probe` (M9 R7) run since task 16
+  // (sim_options.cpp); nothing here needs the simulator any more.
+  return fail(not_implemented("schematic " + std::string{option.name}));
 }
 
 // With xschem-compat ON and no editor attached, what a symbol generator
@@ -116,30 +112,6 @@ cmd::CommandResult option_help(cmd::CommandContext& /*ctx*/, Session& /*session*
   return cmd::CommandResult::success(std::move(text));
 }
 
-// `simulate [-wait] [-corner <name>]` (Subcommand table row `simulate`; M9
-// R5, task 16.1): the deck of the active testbench, as `schematic deck`
-// builds it in the session's netlist environment (its warnings are
-// emitted), runs as a `schematic <file>` source (schem/sim/simulate.hpp).
-// The result is the job id; with `-wait` the call returns when the job
-// ended and fails with SCHEM-SIM-005 when it did not complete.
-cmd::CommandResult option_simulate(cmd::CommandContext& ctx, Session& session, std::span<const std::string> args) {
-  static constexpr std::array kFlags{FlagSpec{"-wait", false}, FlagSpec{"-corner", true}};
-  const auto parsed = parse_args(args, kFlags, "simulate");
-  if (!parsed) return fail(parsed.error());
-  if (!parsed.value().positional.empty()) return usage("simulate");
-  const cmd::CommandResult deck = option_deck(ctx, session, {});
-  if (!deck.ok()) return deck;
-  SimulateRequest request;
-  request.wait = parsed.value().has(0);
-  request.corner = parsed.value().flags[1].value_or(std::string{});
-  request.pdk = active_pdk(ctx, session);
-  Deck built;
-  built.text = deck.value.to_string();
-  const auto job = simulate(ctx, active_document(session)->document, built, request);
-  if (!job.ok()) return fail(job.error());
-  return cmd::CommandResult::success(job.value());
-}
-
 OptionHandler cmd_handler(std::string_view option) {
   struct Entry {
     std::string_view name;
@@ -155,6 +127,8 @@ OptionHandler cmd_handler(std::string_view option) {
       {"reload", option_reload},   {"reload_symbols", option_reload_symbols},
       {"resolve", option_resolve}, {"save", option_save},
       {"simulate", option_simulate}, {"vector", option_vector},
+      {"annotate", option_annotate}, {"probe", option_probe},
+      {"lvs", option_lvs},  // M9 R9 (SCHEM, schem/lvs/lvs_option.cpp)
   };
   const auto* found = std::find_if(std::begin(kHandlers), std::end(kHandlers),
                                    [option](const Entry& entry) { return entry.name == option; });

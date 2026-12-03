@@ -16,6 +16,7 @@
 //   extend.cpp     mzExtendRight/Left/Up/Down (one template)
 //   contacts.cpp   mzExtendViaLRContacts/UDContacts, mzWalk*
 //   search.cpp     MZRoute, mzSearch, mzAddPoint, mzBloomInit
+//   enclosure.cpp  the walled-in destination check (no Magic counterpart)
 //   paint_path.cpp MZCleanupPath, MZPaintPath, mzPaintContact
 //
 // Owner: MZ.
@@ -28,7 +29,6 @@
 #include <optional>
 #include <string>
 #include <tuple>
-#include <unordered_map>
 #include <unordered_set>
 #include <vector>
 
@@ -44,6 +44,17 @@ namespace hefesto::route::maze::detail {
 
 /// Magic's TT_SUBCELL column of the spacing tables.
 inline constexpr std::size_t kSubcell = tech::kMaxTileTypes;
+/// The largest width, length or spacing the engine takes from a style
+/// (larger ones are capped, in both modes): a rescale saturates a distance
+/// at INT_MAX (iroute's scaled_value), and the derived quantities (bloats,
+/// 2 * contextRadius, 30 * pitch, the plane's halo) must fit an int. 2^25
+/// is far above any real design rule.
+inline constexpr int kMaxRouteDistance = 1 << 25;
+static_assert(30LL * 2 * kMaxRouteDistance <= 2147483647LL, "30 * pitch must fit an int");
+
+/// Approximate bytes of one plane tile (tile record and stitches) for the
+/// search-memory account (Q-LEGACY-48).
+inline constexpr std::size_t kPlaneTileBytes = 64;
 
 /// Extend codes (mzrouter.h EC_*).
 enum ExtendCode : std::uint32_t {
@@ -187,15 +198,24 @@ using TileKey = std::tuple<const void*, tech::PlaneId, db::Coord, db::Coord>;
 /// Mark values of mzMarkConnectedTiles (MZ_EXPAND_*).
 enum class Expand : std::uint8_t { none, start, dest };
 
+/// What the walled-in destination check found (enclosure.cpp).
+enum class Reach : std::uint8_t {
+  enclosed,  // no path can reach a destination
+  open,      // the destination's reach holds a start: never enclosed
+  unknown,   // the reach left the generated blockage (or the check stopped)
+};
+
 template <bool Horizontal, bool Positive>
 class DirExtender;
 
 struct EngineTestAccess;  // tests/unit/route/maze
+class EnclosureFlood;     // enclosure.cpp
 
 class Engine {
   template <bool Horizontal, bool Positive>
   friend class DirExtender;
   friend struct EngineTestAccess;
+  friend class EnclosureFlood;
 
  public:
   explicit Engine(const RouteRequest& request);
@@ -300,6 +320,13 @@ class Engine {
   [[nodiscard]] Cost hint_cost(std::size_t layer, db::Point lo, db::Coord hi, bool horizontal) const;
   [[nodiscard]] static std::uint32_t walk_code(tech::TileType label) noexcept;
 
+  // enclosure.cpp
+  struct BlockageCopy {};
+  /// A copy holding only what lazy blockage generation reads and paints.
+  Engine(const Engine& owner, BlockageCopy);
+  [[nodiscard]] Reach destination_reach(bool generate) const;
+  void check_enclosure();
+
   // search.cpp
   void search();
   bool pop_stack(PathId& out);
@@ -378,7 +405,6 @@ class Engine {
   EstimatePlane estimate_;
 
   std::vector<Path> paths_;
-  std::unordered_map<PointKey, PathId, PointKeyHash> hash_;  // lookup only
   MagicHeap max_togo_{true};
   MagicHeap min_cost_{false};
   MagicHeap min_adj_{false};
@@ -411,7 +437,20 @@ class Engine {
   std::size_t plane_bytes_ = 0;
   std::size_t estimate_bytes_ = 0;
 
+  // The walled-in destination check (Q-LEGACY-130).
+  std::size_t initial_paths_ = 0;          // path records before the first bloom
+  std::int64_t next_enclosure_check_ = 0;  // bloom count of the next check
+  bool destination_open_ = false;          // a check found a start: stop checking
+
   std::vector<db::Plane> result_planes_;
+
+  // --- round 5 MZPERF
+  /// The point hash (Magic's mzPointHash) the search uses.
+  PointIndex<PointKey, PointKeyMix> points_;
+
+  // --- round 5 AGENT
+  // setup.cpp: the automatic bounds increment (Q-LEGACY-146).
+  [[nodiscard]] int automatic_bounds_increment() const;
 };
 
 }  // namespace hefesto::route::maze::detail
