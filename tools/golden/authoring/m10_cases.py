@@ -698,7 +698,8 @@ PLOT_REASON = ("captured from Magic 8.3.694 (m10-plot-route design D19); hefesto
 PLOT_REPLAYED: set[str] = {"MISC-PLOT-01", "MISC-PLOT-02", "MISC-PLOT-03", "MISC-PLOT-04", "MISC-PLOT-05",
                            "MISC-PLOT-06", "MISC-PLOT-07", "MISC-PLOT-08", "MISC-PLOT-09", "MISC-PLOT-10",
                            "MISC-PLOT-11", "MISC-PLOT-12", "MISC-PLOT-13", "MISC-PLOT-14", "MISC-PLOT-15",
-                           "MISC-PLOT-16", "MISC-PLOT-17", "MISC-PLOT-18", "MISC-PLOT-19", "MISC-PLOT-20"}
+                           "MISC-PLOT-16", "MISC-PLOT-17", "MISC-PLOT-18", "MISC-PLOT-19", "MISC-PLOT-20",
+                           "MISC-PLOT-21"}
 VERSATEC_REASON = ("Q-MISC-51 (a): Versatec and HP RTL plotting are dropped (platform deviation); only the "
                    "masked lines listed in the case's case.toml notes may differ")
 # Cases whose Magic output shows a decision Hefesto does not reproduce: (decisions, outputs, reason).
