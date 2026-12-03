@@ -1,0 +1,80 @@
+{
+  "schema": 1,
+  "id": "TAPEOUT-SIGNOFF-14",
+  "capability": "tapeout-signoff-checklist",
+  "requirements": [
+    "LVS item",
+    "Results from other capabilities"
+  ],
+  "title": "LVS item with one missing net",
+  "pdk": {
+    "family": "sky130",
+    "variant": "sky130A",
+    "version": "5740c4a81c42f9fe4af5ef2ee258a99151053d28"
+  },
+  "inputs": {
+    "input/layout.spice": {
+      "sha256": "37b031c9b9b28db5f95535f73e7548239470648314dbfb3a4f63103352bd7e7a",
+      "size": 323
+    },
+    "input/lvs.tcl": {
+      "sha256": "8d2a62eb048aa57155fb7eb51cf6fed8e35bb3cb172f378245b56539b2f77dfc",
+      "size": 300
+    },
+    "input/schematic.spice": {
+      "sha256": "c9a6ea48fbf931642f625b85bbc0e060807e15121800d64f8a21b04ee7e19592",
+      "size": 331
+    }
+  },
+  "runs": [
+    {
+      "name": "lvs",
+      "input": "input/layout.spice",
+      "profile": "generic-sky130",
+      "command": [
+        "signoff",
+        "run",
+        "-profile",
+        "generic-sky130",
+        "-out",
+        "{work}/out/lvs",
+        "-netlist",
+        "{input}/schematic.spice",
+        "{input}/layout.spice"
+      ],
+      "cli": null,
+      "settings": {
+        "signoff.klayout_path": ""
+      },
+      "note": "The LVS provider's input is the layout netlist; until the sign-off session extracts a layout for this case (R2 PROVIDERS), replay feeds layout.spice as the extracted netlist."
+    }
+  ],
+  "reference": [
+    {
+      "name": "netgen-lvs",
+      "kind": "netgen",
+      "argv": [
+        "source",
+        "input/lvs.tcl"
+      ],
+      "env": {
+        "PDK_ROOT": "{pdk_root}"
+      },
+      "keep": [
+        {
+          "from": "comp.out",
+          "to": "buf.comp.out",
+          "format": "text",
+          "raw": false
+        },
+        {
+          "from": "comp.json",
+          "to": "buf.comp.json",
+          "format": "text",
+          "raw": false
+        }
+      ]
+    }
+  ],
+  "oracle": "oracle.json"
+}

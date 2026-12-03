@@ -1,0 +1,1 @@
+{"id": "p", "version": 3, "pdk": {"family": "sky130"}, "checks": [{"id": "klayout:drc", "deck": "d.drc", "variables": {"input": "other.gds"}}]}

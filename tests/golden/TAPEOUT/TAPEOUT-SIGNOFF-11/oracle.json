@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "id": "TAPEOUT-SIGNOFF-11",
+  "runs": [
+    {
+      "name": "desktop",
+      "items": [
+        {
+          "id": "klayout:ihp-sg13g2",
+          "result": "fail",
+          "markers": [
+            {
+              "rule": "M2.b"
+            },
+            {
+              "rule": "M2.b"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "unsupported",
+      "ready": false,
+      "items": [
+        {
+          "id": "klayout:ihp-sg13g2",
+          "result": "not-run"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "exception_type": "PrecheckFailure",
+  "kept": [
+    "tt_um_drc_errors.magic_drc.txt"
+  ],
+  "kind": "python",
+  "log": [
+    "INFO Running magic DRC on {input}/tt_um_drc_errors.gds (module=tt_um_drc_errors)",
+    "WARNING No sky130 devices present - was the design flattened?"
+  ],
+  "message": "Magic DRC failed",
+  "name": "tt-magic_drc-tt_um_drc_errors",
+  "stderr": "",
+  "stdout": "",
+  "verdict": "fail"
+}

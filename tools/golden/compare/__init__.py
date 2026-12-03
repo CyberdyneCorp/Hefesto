@@ -294,6 +294,16 @@ _Comparators.PARAMETRIZED[density_json.NAME] = density_json.parametrized
 PAIRWISE[density_text.NAME] = density_text.compare
 PAIRWISE[density_json.NAME] = density_json.compare
 _Pairwise.PARAMETRIZED[density_json.NAME] = density_json.pairwise
+# The M13 sign-off comparators (m13-tapeout-signoff design D12, task 6.2); their rules are in the module docstring:
+# ``signoff-results`` (results JSON with the ``timing`` objects removed, offender sets compared as sets) and
+# ``signoff-results-subset`` (a hand oracle of oracle.json against a run's results.json), both pairwise.
+from . import signoff_results  # noqa: E402
+
+COMPARATORS[signoff_results.NAME] = signoff_results.canonicalize
+COMPARATORS[signoff_results.SUBSET] = signoff_results.canonicalize_subset
+PAIRWISE[signoff_results.NAME] = signoff_results.compare
+PAIRWISE[signoff_results.SUBSET] = signoff_results.compare_subset
+
 # The M13 seal ring checker (openspec/changes/m13-tapeout-sealring task 2.3, design D14): ``ring-closed`` (one
 # verdict per layer: closed annulus, open, several components, self-intersecting; overlaps and non-Manhattan
 # polygons noted) and ``ring-closed:<L/D>,...`` (restricted to those layers), ring_closed.py. The TAPEOUT-SEAL

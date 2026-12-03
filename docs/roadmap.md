@@ -429,6 +429,8 @@ Round 10 (integration, 2026-11-29, PR #150): Q-SCHEM-73..78 approved; 79 records
 
 **Status (fill and density, pulled forward):** plan `openspec/changes/m13-tapeout-fill` drafted 2026-12-02; Q-TAPEOUT-4..10, -16 and -44..52 approved 2026-12-02 under the user's standing rule. Round 1 (2026-12-02): shared `tapeout` area skeleton, `fillgen`/`density` registered (not implemented yet), recipe and rule-set data with the bundled sky130/gf180mcu/IHP files, window coverage and the sky130 stepped density check in the core, 15 TAPEOUT-FILL golden cases captured (gate G1), the Fill & Density board; Q-TAPEOUT-120 approved, Q-TAPEOUT-75..79 and -121..124 proposed (fill's rows 70..74 were renumbered 120..124 when seal ring's 70..74 landed first).
 
+**Status (sign-off checklist, pulled forward):** change `openspec/changes/m13-tapeout-signoff`, round 1 of 4 (branch `m13-signoff-round1`): the `tapeout` core area, checklist profiles (generic sky130, gf180mcu and IHP sg13g2), run order, run key and staleness, run folders and the results.json/.md/.xml reports, and the structural items 1-5, 7 and 8 with record-based fill and seal ring presence on GDS, `.gds.gz` and OASIS; golden cases TAPEOUT-SIGNOFF-01..22 with tool references captured in CI; the Sign-off panel board. Q-TAPEOUT-53..69 and -80..93 approved 2026-12-02. The `signoff` command answers CORE-NOTIMPL-011 until round 2.
+
 ## M14 — iPadOS app → iPad 1.0
 
 Starts after Desktop 1.0, or earlier only if the desktop core's golden suite has been stable for a full milestone (P-11).

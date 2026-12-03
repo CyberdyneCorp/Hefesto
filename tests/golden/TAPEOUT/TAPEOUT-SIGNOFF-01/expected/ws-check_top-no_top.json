@@ -1,0 +1,10 @@
+{
+  "exit_code": 1,
+  "kept": [],
+  "kind": "python-script",
+  "log": [],
+  "name": "ws-check_top-no_top",
+  "stderr": "",
+  "stdout": "[Error] No top-level cell in {input}/no_top.gds!\n",
+  "verdict": "fail"
+}

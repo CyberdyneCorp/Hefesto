@@ -1,0 +1,53 @@
+{
+  "schema": 1,
+  "id": "TAPEOUT-SIGNOFF-13",
+  "capability": "tapeout-signoff-checklist",
+  "requirements": [
+    "Density, fill and seal ring items",
+    "Results from other capabilities"
+  ],
+  "title": "Fill freshness and missing seal ring",
+  "pdk": {
+    "family": "gf180mcu",
+    "variant": "gf180mcuD",
+    "version": "5740c4a81c42f9fe4af5ef2ee258a99151053d28"
+  },
+  "inputs": {
+    "input/ws_chip.gds": {
+      "sha256": "2a154d68663b76599cba2ee594cacda85dcc65b1d1c99dc884c1500f08c1d5f3",
+      "size": 2048
+    }
+  },
+  "runs": [
+    {
+      "name": "ws",
+      "input": "input/ws_chip.gds",
+      "profile": "waferspace-gf180mcu",
+      "command": [
+        "signoff",
+        "run",
+        "-profile",
+        "waferspace-gf180mcu",
+        "-out",
+        "{work}/out/ws",
+        "{input}/ws_chip.gds"
+      ],
+      "cli": [
+        "--signoff",
+        "{input}/ws_chip.gds",
+        "--profile",
+        "waferspace-gf180mcu",
+        "--out",
+        "{work}/out/ws"
+      ],
+      "settings": {
+        "signoff.klayout_path": ""
+      },
+      "profile_overrides": {
+        "slot": "0p5x0p5"
+      }
+    }
+  ],
+  "reference": [],
+  "oracle": "oracle.json"
+}

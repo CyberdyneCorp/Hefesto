@@ -3,7 +3,7 @@
 Normative specs live in `openspec/specs/`; conventions in `docs/spec-conventions.md`; delivery plan in `docs/roadmap.md`.
 Each area has an open-questions log (`docs/decisions/open-questions/<AREA>.md`) and a golden-case inventory (`tests/golden/<AREA>/CASES.md`).
 
-**Totals:** 169 capabilities, 2064 requirements, 4181 scenarios, 1217 open questions.
+**Totals:** 169 capabilities, 2064 requirements, 4194 scenarios, 1234 open questions.
 
 ## Hefesto product (native)
 
@@ -220,14 +220,14 @@ Open questions: [73](decisions/open-questions/SCHEM.md) · Golden cases: [CASES.
 
 ## Tapeout readiness (TAPEOUT)
 
-Open questions: [91](decisions/open-questions/TAPEOUT.md) · Golden cases: [CASES.md](../tests/golden/TAPEOUT/CASES.md)
+Open questions: [108](decisions/open-questions/TAPEOUT.md) · Golden cases: [CASES.md](../tests/golden/TAPEOUT/CASES.md)
 
 | Capability | Req | Scen | Purpose |
 |---|---|---|---|
 | [`tapeout-fill-and-density`](../openspec/specs/tapeout-fill-and-density/spec.md) | 18 | 30 | Defines how Hefesto generates metal, poly and diffusion fill and checks layout density before tapeout: - per-PDK fill recipes - density windows and limits - the reports |
 | [`tapeout-seal-ring`](../openspec/specs/tapeout-seal-ring/spec.md) | 16 | 24 | Defines how Hefesto generates the die seal ring for each supported PDK and places it around a chip. Where the PDK ships a Magic-based generator, Hefesto reproduces its geometry exa… |
 | [`tapeout-shuttle-packages`](../openspec/specs/tapeout-shuttle-packages/spec.md) | 14 | 15 | Defines how Hefesto exports a design as a submission package for an open shuttle program. A package contains: - the files the program requires, under the required names and folder … |
-| [`tapeout-signoff-checklist`](../openspec/specs/tapeout-signoff-checklist/spec.md) | 26 | 35 | Defines Hefesto's sign-off checklist. It is an ordered, reproducible set of checks that runs on the exact GDS to be submitted. Its result tells the user whether the design is ready… |
+| [`tapeout-signoff-checklist`](../openspec/specs/tapeout-signoff-checklist/spec.md) | 26 | 48 | Defines Hefesto's sign-off checklist. It is an ordered, reproducible set of checks that runs on the exact GDS to be submitted. Its result tells the user whether the design is ready… |
 
 ## Digital flow (desktop-only) (DIGITAL)
 

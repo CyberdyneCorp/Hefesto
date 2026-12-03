@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "id": "TAPEOUT-SIGNOFF-10",
+  "runs": [
+    {
+      "name": "ws",
+      "items": [
+        {
+          "id": "magic-drc",
+          "result": "warning",
+          "severity": "warning"
+        }
+      ]
+    }
+  ]
+}

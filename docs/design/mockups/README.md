@@ -19,6 +19,7 @@ Mockups"), which is no longer updated.
 | M4 boards | `M4-*.dc.html` | see below |
 | M10 plot/route boards | `PlotExport.dc.html`, `MazeHelper.dc.html` | see below |
 | M13 fill and density board | `FillDensity.dc.html` | Tapeout > Fill & Density… panel (idle, running, results, stale), density heat map, fill overlay, "No fill over"; table and review in `docs/design/m13-tapeout-fill-ui-conformance.md` |
+| M13 sign-off board | `Signoff.dc.html` | see below |
 | M13 seal ring board | `SealRing.dc.html` | see below |
 
 ## M2 boards (interactive editing)
@@ -82,6 +83,17 @@ renders yet.
 |---|---|---|---|
 | Export Image | `PlotExport.dc.html` | File > Export Image… dialog with the four formats (PostScript, PNM, SVG, PNG), their options and the exact console command; progress and Cancel; the console echo with an interrupt and PLOT-CMD-004; the File menu entry; the iPadOS note | none yet |
 | Maze helper | `MazeHelper.dc.html` | Options > Maze Router helper panel: net list, route, rip up, verify, save and load of failed nets; a net with fewer than two pins left unrouted with a note (Q-LEGACY-49); no parameter window (Q-LEGACY-54) | none yet |
+
+## M13 sign-off board
+
+Design D15 of `openspec/changes/m13-tapeout-signoff` (task 7.1). Drafted in round 1 in the M2–M4/M10 board format (shared
+token `<style>` block, numbered annotation pins, "Notes for SHELL"); the design review sign-off is the user's and is pending,
+recorded in `docs/design/m13-tapeout-signoff-ui-conformance.md`. `canvas.json` places it below the M10 boards. No PNG
+renders yet. iPadOS screens are M14.
+
+| Board | File | Screen states | Renders (`docs/images/ui/`) |
+|---|---|---|---|
+| Sign-off panel | `Signoff.dc.html` | docked Sign-off panel idle with a generic profile; running with per-item progress and Cancel; a finished not-ready run beside the canvas (failing Magic DRC item with markers, `not run` KLayout deck items with the "needs a desktop with KLayout" banner, a stale item, a lapsed waiver, the "open layout differs" banner, the details pane with markers, evidence and fingerprint); the waive dialog and the refusal for an unwaivable item; the attach dialog with its three outcomes; the run history; the console echo; Window > Sign-off and the enabled Sign-off row of the DRC panel | none yet |
 
 ## M13 seal ring board
 
