@@ -498,7 +498,8 @@ std::optional<Bits> VerilogReader::concatenation(ModuleState& module, std::size_
 std::string VerilogReader::expression_text() {
   std::string text;
   std::size_t depth = 0;
-  for (Token t = peek(); t.kind != Token::Kind::end; t = peek()) {
+  for (const Token* tp = &peek(); tp->kind != Token::Kind::end; tp = &peek()) {
+    const Token& t = *tp;
     if (depth == 0 && (t.is(",") || t.is(")") || t.is(";"))) {
       break;
     }

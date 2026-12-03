@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <filesystem>
 #include <memory>
 #include <optional>
 #include <string>
@@ -54,16 +55,6 @@ std::size_t current_index(const std::vector<Testbench>& tbs) {
     }
   }
   return tbs.size();
-}
-
-/// The pool inputs of this host (Q-SIMADV-13): the cores the standard
-/// library reports. No platform service reports the physical memory yet, so
-/// the memory term is left out (job_budget 0; open item of M9 R4).
-PoolInputs host_pool() {
-  PoolInputs pool;
-  pool.physical_cores = std::max(1U, std::thread::hardware_concurrency());
-  pool.job_budget = 0;
-  return pool;
 }
 
 }  // namespace
@@ -146,39 +137,11 @@ Result Call::replace_all(std::vector<Testbench> next, const std::vector<std::str
 }
 
 JobManager& Call::jobs() {
-  if (session.engine != EngineStatus::unknown) {
-    return session.jobs;
-  }
-  platform::WorkerHost& host = ctx.services().workers;
-  JobManagerOptions options;
-  options.pool = host_pool();
-  if (host.supported()) {
-    std::vector<std::string> roots;
-    for (const auto& root : ctx.services().pdks.roots()) {
-      roots.push_back(root.string());
-    }
-    options.make_engine = [&host, roots]() {
-      WorkerEngineOptions worker;
-      worker.readonly_roots = roots;
-      return make_worker_engine(&host, worker);
-    };
-    session.engine = EngineStatus::available;
-  } else {
-    session.engine = EngineStatus::unavailable;
-    session.engine_reason = "this platform cannot start the simulation worker";
-  }
-  session.jobs = JobManager(std::move(options));
-  return session.jobs;
+  return job_manager(ctx, session);  // M9 R7: shared with `schematic simulate`
 }
 
 ResultStore& Call::results() {
-  if (session.results.files == nullptr) {
-    session.results.files = &ctx.services().files;
-  }
-  if (session.results.root.empty()) {
-    session.results.root = "sim";
-  }
-  return session.results;
+  return result_store(ctx, session);
 }
 
 namespace {
@@ -202,11 +165,27 @@ extract::RunRequest extraction_request(cmd::CommandContext& ctx, editor::EditorS
   return r;
 }
 
+/// The project folder: the folder hefesto-cli and the desktop shell run a
+/// project in, which relative project paths resolve against (as the
+/// `schematic` commands make their file names absolute).
+std::string project_folder() {
+  std::error_code ec;
+  const std::filesystem::path folder = std::filesystem::current_path(ec);
+  return ec ? std::string{} : folder.generic_string();
+}
+
 }  // namespace
 
 diag::Outcome<PreparedDeck> Call::prepare_deck(const Testbench& tb) const {
   DeckContext context;
   context.files = &ctx.services().files;
+  // M9 R7: "Model library resolution" rule 6, and a relative `sim dut
+  // schematic <file>` resolves against the project folder, so its document
+  // and symbol folders are absolute as the schematic netlister needs.
+  context.project_dir = project_folder();
+  if (tb.dut.kind == CircuitSource::Kind::schematic) {
+    context.base_dir = context.project_dir;
+  }
   context.editor = &editor;
   context.magic_compat = ctx.project().compat.magic_compat;  // a layout DUT follows the session's mode
   context.extraction = std::make_shared<const extract::RunRequest>(extraction_request(ctx, editor));
@@ -293,6 +272,7 @@ Result run_sim(cmd::CommandContext& ctx, const cmd::Invocation& invocation) {
   // Engine events wait for a poll: every `sim` call applies them first.
   if (editor.value()->sim.engine != EngineStatus::unknown) {
     editor.value()->sim.jobs.poll();
+    store_finished_jobs(ctx, editor.value()->sim);  // M9 R7 fix pass: jobs that ended since
   }
   for (const Route& route : kRoutes) {
     if (route.option == option.value()) {
@@ -332,6 +312,7 @@ bool wait_for_jobs(Session& session, std::optional<std::chrono::milliseconds> ti
   while (pending() && std::chrono::steady_clock::now() < deadline) {
     session.jobs.poll_for(std::chrono::milliseconds(5));
   }
+  store_finished_jobs(session);
   return std::any_of(ids.begin(), ids.end(),
                      [&](const JobId& id) { return session.jobs.state(id) == JobState::failed; });
 }

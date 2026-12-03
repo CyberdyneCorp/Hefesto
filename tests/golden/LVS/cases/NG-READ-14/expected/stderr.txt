@@ -1,0 +1,4 @@
+Warning:  Property p passed to cell sub which does not define a default.
+Warning:  Property q passed to cell sub2 which does not define a default.
+Warning:  Property p passed to cell sub which does not define a default.
+Warning:  Property q passed to cell sub2 which does not define a default.

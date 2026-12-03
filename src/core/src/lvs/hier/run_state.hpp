@@ -34,6 +34,12 @@ struct RunState {
   /// the pairs continued as black boxes.
   std::vector<bool> prohibited1;
   std::vector<bool> prohibited2;
+  /// Cells the per-pair check of a mismatched pair finds in the no-flatten
+  /// list (R6-8: equal to prohibited1/2 with netgen-compat OFF; with ON the
+  /// `-noflatten` entries are compared as plain strings), and the pairs
+  /// continued as black boxes.
+  std::vector<bool> listed1;
+  std::vector<bool> listed2;
   /// Set when a crafted-input limit ends the run (LVS-HIER-006); the run is
   /// then an input error.
   std::optional<diag::Diagnostic> stop;

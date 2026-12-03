@@ -63,7 +63,7 @@ A definition with string type and no default SHALL take the type and value of th
 6. string from circuit 2
 7. otherwise circuit 1's definition
 
-If the promoted types still differ, the property SHALL be a mismatch, reported as the line ` <key> circuit1: <a>   <b>  (property type mismatch)` (R3-7 f): circuit 1's value, three spaces, circuit 2's value, two spaces and the note. Each value SHALL be printed as its own type prints it: a double with `%g`, an integer with `%d`, and an unresolved expression as `(unresolved expression)`. How a string value is printed in this line is not yet specified.
+If the promoted types still differ, the property SHALL be a mismatch, reported as the line ` <key> circuit1: <a>   <b>  (property type mismatch)` (R3-7 f): circuit 1's value, three spaces, circuit 2's value, two spaces and the note. Each value SHALL be printed as its own type prints it: a double with `%g`, an integer with `%d`, and an unresolved expression as `(unresolved expression)`. A string value SHALL be printed in double quotes: ` q circuit1: (unresolved expression)   "z"  (property type mismatch)` (NG-READ-14).
 Compatibility: exact
 (netgen ref: base/netgen.c:2193-2400, base/netcmp.c:5720-5810)
 
@@ -121,11 +121,11 @@ Compatibility: exact
 Properties SHALL be checked for every device class that holds exactly one device from each circuit. The check SHALL run each time a match is verified: a pair that has passed SHALL not be checked again, and a pair that failed SHALL be checked again at each later verification (capability `lvs-comparison-algorithm`, Requirement "Match verification"). Checks made during verification SHALL print nothing; the report lines of this capability are written once, after the result.
 
 Before comparing two devices, the engine SHALL check that pins connected to no-connect nets agree. If they disagree even after trying permutable alternatives, the report SHALL contain these three lines, and the pair SHALL count one mismatch:
-- `  Parallelized instances disagree on pin connections.`
+- `  Parallelized instances disagree on pin connections.` With `netgen-compat` ON the lines that follow SHALL carry no `<i1> vs. <i2>:` header and SHALL name each pin by the net it connects to, as NG-PROP-12 and NG-PROP-18 print; with OFF they SHALL keep the header and name the class pin (R8-9).
 - `    Circuit1 instance <i> pin <n> connections are tied together|no connects (<flag>)`
 - `    Circuit2 instance <i> pin <n> connections are tied together|no connects (<flag>)`
 
-`<flag>` SHALL be `0` with `tied together` and `1` with `no connects` (R3-7 d): a net that stands for the cell's no-connects carries the no-connect flag 1, and any other net carries 0.
+`<flag>` SHALL be `0` with `tied together` and `1` with `no connects` (R3-7 d): a net that stands for the cell's no-connects carries the no-connect flag 1, and any other net carries 0. NG-PROP-18 shows both: `    Circuit1 instance nmos:1 pin x connections are tied together (0)` and `    Circuit2 instance nmos:1 pin n1 connections are no connects (1)`.
 
 Symmetric device classes SHALL use property matching only to break symmetries, never to report errors (capability `lvs-comparison-algorithm`, Requirement "Symmetry resolution").
 
@@ -156,7 +156,9 @@ Compatibility: exact
 ### Requirement: Pin-associated properties
 If a property of interest is associated with a pin (`property <c> associate {key pin}`) and that pin is permutable, the engine SHALL check whether the two devices connect the matched nets to swapped pins. If they do, the circuit-1 value of `key` SHALL be compared against the circuit-2 value of the other associated key whose pin is the swapped one. Example: compare `as` against `ad` when source and drain are swapped.
 
-Whether the checks made during verification apply this swap is not yet specified: with `as` and `ad` associated to source and drain and the circuit-2 device flipped, netgen 1.5.327 reports the pair as a property error without detail lines (NG-PROP-06; R6-4).
+The report check (Requirement "When properties are checked") SHALL apply this swap in both `netgen-compat` modes. The checks made during verification depend on the mode (R6-4):
+- With `netgen-compat` ON they SHALL NOT apply the swap: each associated key is compared with the same key of the partner. A pair whose circuit-2 device is flipped and whose associated values differ therefore fails during verification and passes the report check, so the result is `… with property errors.` with no detail line for the pair (NG-PROP-06). NG-PROP-16 and NG-PROP-17 agree: with the associations and no flip, a differing `AS` prints its detail line; with the flip and no association, the report check compares `AS` with `AS` and `AD` with `AD` and prints both lines.
+- With `netgen-compat` OFF they SHALL apply the swap as the report check does, so that pair matches cleanly.
 Compatibility: exact
 (netgen ref: base/netcmp.c:5655-5700)
 
@@ -164,6 +166,11 @@ Compatibility: exact
 - **GIVEN** `as` is associated with source and `ad` with drain, with source/drain permutable, and the layout device is flipped relative to the schematic
 - **WHEN** compared
 - **THEN** layout `as` SHALL be compared with schematic `ad`
+
+#### Scenario: Flipped device with associated areas per mode
+- **GIVEN** `as` associated with source and `ad` with drain, `permute default`, circuit 1 `M1 d g s b nmos … AS=1p AD=2p` and circuit 2 `M1 s g d b nmos … AS=2p AD=1p`
+- **WHEN** `lvs` compares the pair
+- **THEN** with `netgen-compat` ON the log SHALL contain `Netlists match uniquely with property errors.` and no `vs.` line for the pair, and the final result SHALL list `top` under `The following cells had property errors:` (NG-PROP-06); with `netgen-compat` OFF the log SHALL contain `Netlists match uniquely.` and no property error (R6-4)
 
 ### Requirement: Series/parallel network reconciliation
 When both devices of a pair have property records and either has more than one, the engine SHALL reconcile the two record lists before comparing them one-to-one.
@@ -208,6 +215,12 @@ Equality within tolerance SHALL use |a − b| ≤ t for integers and |a − b| /
 **Retry.** If a one-to-one comparison of records then fails because of an `M` mismatch (or an `S` mismatch), both sides SHALL be folded to `M` = 1 (or `S` = 1) with comb, and compared again. A difference in record counts SHALL be reported as `Circuit 1 parallel/series network does not match Circuit 2` (or the mirror), followed by a dump of both networks, circuit 1's first (R3-7 e). Each network dump SHALL be:
 - a header line `Circuit <n> instance <inst> network:`
 - then, for each record in order: each `_tag` value alone on its own line, with no key and no indent, and each other property on its own line as `  <key> = <value>` (two spaces of indent), the value printed as its type prints it (a double with `%g`, an integer with `%d`, a string as its text); `M` and `S` SHALL be dumped like any other property when the record holds them, in the record's order
+
+**Merged networks against a different topology (R6-3, R6-5).** When a merged resistor network and its partner cannot be paired record by record, the compared value depends on the mode:
+- With `netgen-compat` ON the values SHALL be netgen's, as captured: against a partner that holds a single record, every record of the network is combined by the par rule, whatever its series and parallel grouping (NG-PROP-13: 1k in series with 2k ∥ 3k compares as 545.455; NG-PROP-14: 2k ∥ 3k in series with 1k, 545.455; NG-PROP-15: 1k ∥ 2k in series with 3k ∥ 6k, 500; NG-RED-07: two branches 1k + 1k and 1k + 2k in parallel, 285.714); against a partner that is itself a series chain, every record is summed (NG-HIER-08: records 1000, `+`2000, 1000 against the chain 1000, `+`1000 compare as 4000 against 2000). For shapes no capture shows, ON SHALL choose by the partner in the same way: the par rule over every record when the partner holds one record, the sum when the partner's records carry a series marker (R8-3).
+- With `netgen-compat` OFF each network SHALL be reduced electrically: each parallel group by its par rule, each series group by its add rule, innermost first (NG-HIER-08: 1000 + (2000 ∥ 1000) = 1666.67; NG-PROP-13: 2200; NG-RED-07: 2000 ∥ 3000 = 1200). The network SHALL be read from its markers before any record merge (R8-10): `M` and `S` folded into each record first; a record without a marker in parallel with the record before it; a series marker starting a new term of the branch; a group-open marker starting a new branch in parallel with the branches before it. Where two values can be neither joined by the direction's rule nor kept as equal, the reconciliation of netgen-compat ON SHALL be used for that pair.
+
+**Networks that reduce to the partner's value under `property default` (R6-5).** With `netgen-compat` ON, NG-RED-04's network (two branches of two 1k resistors in series in parallel, against one 1k resistor) SHALL give netgen's result: the check made during verification fails and the report check passes, so the result is `Netlists match uniquely with property errors.` with no detail line (paragraph "Report check"); with one branch unequal (NG-RED-07) the report check fails too and prints ` value circuit1: 285.714   circuit2: 1000   (delta=111%, cutoff=1%)`, with no network dump. With `netgen-compat` OFF NG-RED-04's pair SHALL match without a property error.
 
 **Completion.** When more than one round ran, the engine SHALL print `No more changes can be made to series/parallel networks.` (console only).
 Compatibility: exact
@@ -256,7 +269,27 @@ Compatibility: exact
 #### Scenario: Series merge after a parallel merge
 - **GIVEN** circuit 1 `top` with an instance `X1` of `sub`, which holds `R1 a n1 1k` and `R2 n1 b 1k`, and circuit 2 `top` with `R1 a n1 1k`, `R2 n1 b 2k` and `R3 n1 b 1k`, no setup file
 - **WHEN** `lvs` compares `top`
-- **THEN** the log SHALL contain `Flattening unmatched subcell sub in circuit top (0)(1 instance)`, an empty line, `Class top (0):  Merged 1 series devices.`, `Class top (1):  Merged 1 parallel devices.`, `Class top (1):  Merged 1 series devices.`, the summary row `r (2->1)` | `r (3->1)`, `Netlists match uniquely with property errors.` and `sub:1/r:1 vs. r:1:`; the circuit-2 value compared is not yet specified (R6-3: netgen prints ` value circuit1: 2000   circuit2: 4000   (delta=66.7%, cutoff=1%)`) (NG-HIER-08)
+- **THEN** the log SHALL contain `Flattening unmatched subcell sub in circuit top (0)(1 instance)`, an empty line, `Class top (0):  Merged 1 series devices.`, `Class top (1):  Merged 1 parallel devices.`, `Class top (1):  Merged 1 series devices.`, the summary row `r (2->1)` | `r (3->1)`, `Netlists match uniquely with property errors.` and `sub:1/r:1 vs. r:1:`, followed with `netgen-compat` ON by ` value circuit1: 2000   circuit2: 4000   (delta=66.7%, cutoff=1%)` (NG-HIER-08) and with `netgen-compat` OFF by a `value` line comparing 2000 with 1666.67 (R6-3)
+
+#### Scenario: Series and parallel network against one resistor
+- **GIVEN** no setup file, circuit 1 `top` with `R1 a b 1k`, and circuit 2 `top` with `R1 a n1 1k`, `R2 n1 b 2k` and `R3 n1 b 3k`
+- **WHEN** `lvs` compares `top`
+- **THEN** the log SHALL contain `Class top (1):  Merged 1 parallel devices.`, `Class top (1):  Merged 1 series devices.`, the summary row `r (1)` | `r (3->1)`, `Netlists match uniquely with property errors.` and `r:1 vs. r:1:`, followed with `netgen-compat` ON by ` value circuit1: 1000   circuit2: 545.455   (delta=58.8%, cutoff=1%)` (NG-PROP-13) and with `netgen-compat` OFF by a `value` line comparing 1000 with 2200 (R6-3)
+
+#### Scenario: Two parallel pairs in series against one resistor
+- **GIVEN** no setup file, circuit 1 `top` with `R1 a b 1k`, and circuit 2 `top` with `R1 a n1 1k`, `R2 a n1 2k`, `R3 n1 b 3k` and `R4 n1 b 6k`
+- **WHEN** `lvs` compares `top`
+- **THEN** the log SHALL contain `Class top (1):  Merged 2 parallel devices.`, `Class top (1):  Merged 1 series devices.` and the summary row `r (1)` | `r (4->1)`; the compared circuit-2 value SHALL be 500 with `netgen-compat` ON (` value circuit1: 1000   circuit2: 500   (delta=66.7%, cutoff=1%)`, NG-PROP-15) and 2666.67 with `netgen-compat` OFF (R6-3)
+
+#### Scenario: Two series branches in parallel under property default
+- **GIVEN** setup `property default`, circuit 1 `top` with `R1 a m 1k`, `R2 m b 1k`, `R3 a n 1k` and `R4 n b 1k`, and circuit 2 `top` with `R1 a b 1k`
+- **WHEN** `lvs` compares `top`
+- **THEN** the log SHALL contain `Class top (0):  Merged 2 series devices.`, `Class top (0):  Merged 1 parallel devices.` and the summary row `r (4->1)` | `r (1)`; with `netgen-compat` ON it SHALL then contain `Netlists match uniquely with property errors.` and no `vs.` line (NG-RED-04), and with `netgen-compat` OFF `Netlists match uniquely.` and no property error (R6-5)
+
+#### Scenario: Unequal branch under property default
+- **GIVEN** setup `property default`, circuit 1 `top` with `R1 a m 1k`, `R2 m b 1k`, `R3 a n 1k` and `R4 n b 2k`, and circuit 2 `top` with `R1 a b 1k`
+- **WHEN** `lvs` compares `top` with `netgen-compat` ON
+- **THEN** the log SHALL contain `Class top (0):  Merged 2 series devices.`, `Class top (0):  Merged 1 parallel devices.`, the summary row `r (4->1)` | `r (1)`, `Netlists match uniquely with property errors.`, `r:1 vs. r:1:` and ` value circuit1: 285.714   circuit2: 1000   (delta=111%, cutoff=1%)`, and no network dump (NG-RED-07; R6-5)
 
 ### Requirement: Property error results
 When any matched pair fails its property check, the comparison result SHALL become "unique with property errors" (verify `unique` = −3), or "port and property errors" (−4) when port errors also exist. In `lvs`, the cell pair SHALL be added to the list of cells with property errors. The final report SHALL end with:

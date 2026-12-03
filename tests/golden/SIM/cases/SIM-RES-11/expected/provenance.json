@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "case": "SIM-RES-11",
+  "area": "SIM",
+  "tool": "ngspice",
+  "tool_repo": "https://git.code.sf.net/p/ngspice/ngspice",
+  "tool_version": "47-hefesto2",
+  "tool_commit": "a80f6e3e95d51534905b1f23410a951802666656",
+  "runner": "container",
+  "reference_captured": true,
+  "image": "hefesto-golden:ci",
+  "image_id": "sha256:99c94b74bcf43ec307f93ce01f595c8d713970f0bbfda094f9b48b0864158b5e",
+  "image_repo_digests": [],
+  "image_manifest": {
+    "schema": 1,
+    "glibc": {
+      "ldd_version": "ldd (Debian GLIBC 2.41-12+deb13u4) 2.41",
+      "gnu_libc_version": "2.41",
+      "getconf": "glibc 2.41"
+    },
+    "magic": {
+      "commit": "fc5daa9e2856b89a0a3056f296ded1fd4474e39e"
+    },
+    "extcheck": {
+      "build": "unavailable",
+      "reason": "tcl-tree: link failed: 152 undefined symbols, e.g. CIFCurStyle CIFGetContactSize CIFReadTechFinal CIFReadTechInit CIFReadTechLine CIFReadTechStyleInit CIFTechFinal CIFTechInit ;tcl-free: link failed: 147 undefined symbols, e.g. CIFCurStyle CIFGetContactSize CIFReadTechFinal CIFReadTechInit CIFReadTechLine CIFReadTechStyleInit CIFTechFinal CIFTechInit "
+    }
+  },
+  "command": [
+    "sh",
+    "/work/input/run.sh"
+  ],
+  "environment": {
+    "TZ": "UTC",
+    "LC_ALL": "C"
+  },
+  "captured_at": "2026-12-02T03:14:25Z",
+  "outputs": {
+    "acnopad.raw": "404dddda0732029f399121ae3ff26de5d9a4df07a09113fb794f36397069b697",
+    "acpad.raw": "90dc6331ce5251ec2718bfb3bbd8d2ea0dd7c6faa8ce3ad56249cb73ff7cd3b6",
+    "exit.csv": "7d146156262206032d36cbdf11c5bf569e71147b6d08227ab65cd4d54808f96d",
+    "messages.txt": "a6c1fd6cb3f0efa6632c6efdf07ee5eb1b0b4389176828774c3f2e8b8f175ad7",
+    "multi.raw": "546237eb717136b599ffb5089edaba161b644ae8095105f4d15fd9667af8cb1d",
+    "tran47.raw": "506b26ca4c2a3f7ff5c62f47137961d589c14dc51a811c4dd0dc920973c230b7",
+    "tran47a.raw": "0f6d697ccc8656f46d072b4517231637d29a8dac9a8b72039086005f139b9da4",
+    "trunc.raw": "1c943e633ad4a8c59ad259e1fa1531ccaff8c6b28829178bc9f93b2275c14a10",
+    "values.csv": "70b585dc10abe5ab832ff45b7fdb625d3e6be1f8b399e2549795f12d9adaf93c"
+  }
+}

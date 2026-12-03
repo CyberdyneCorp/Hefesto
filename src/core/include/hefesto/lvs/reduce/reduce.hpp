@@ -62,9 +62,14 @@ std::uint64_t parallel_pass(NetlistDb& db, CellId cell, const ReduceOptions& opt
 std::uint64_t series_pass(NetlistDb& db, CellId cell, const ReduceOptions& options, ReductionSummary& summary);
 
 /// "Zero-valued device removal" during pre-match of a cell pair; `queue_top`
-/// is set when the pair is the top of the compare queue.
+/// is set when the pair is the top of the compare queue. R4-4 (B), approved
+/// 2026-12-01: with `netgen_compat` circuit 2 silently keeps a zero-valued
+/// device (not a current source) that joins two of its ports in a cell that
+/// is not the queue top, as netgen does; without it both circuits apply
+/// circuit 1's rule. The default keeps the rule of both circuits until every
+/// caller passes its mode.
 [[nodiscard]] ReductionSummary remove_zero_valued(NetlistDb& db1, CellId cell1, NetlistDb& db2, CellId cell2,
-                                                  bool queue_top);
+                                                  bool queue_top, bool netgen_compat = false);
 
 /// "Shorted ports": declares the different-named ports of `cell` that share
 /// a net permutable and returns the console messages.

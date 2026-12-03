@@ -1,0 +1,10 @@
+* SIM-NET-07 deck ihp (Hefesto-authored, tools/golden/authoring/sim_cases.py)
+* SPDX-License-Identifier: Apache-2.0
+* Copyright 2026 The Hefesto Authors
+.lib "/work/input/pdk/ihp-sg13g2/libs.tech/ngspice/models/cornerMOSlv.lib" mos_tt
+Vd d 0 1.2
+Vg g 0 1.2
+Vm d d1 0
+XM1 d1 g 0 0 sg13_lv_nmos w=1u l=0.13u ng=1
+.op
+.end

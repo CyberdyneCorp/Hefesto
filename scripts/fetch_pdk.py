@@ -67,6 +67,14 @@ their own PDK roots ``<root>/netgen/`` and ``<root>/ngspice/``:
 ``gf180mcu-ngspice``  gf180mcuD/libs.tech/ngspice (170 MB downloaded, 1.6 MB kept)
 ``ihp-ngspice``       ihp-sg13g2/libs.tech/ngspice and ihp-sg13g2/libs.tech/verilog-a (435 MB downloaded, 1.2 MB kept)
 
+Seal ring reference sets (openspec/changes/m13-tapeout-sealring task 2.1, Q-TAPEOUT-37), under their own PDK
+root ``<root>/sealring/``, fetched only when named (docs/contributing/sealring-references.md):
+
+``gf180mcu-sealring``  ciel gf180mcu-792ef670 (the wafer.space template's pin), gf180mcuD/libs.tech/klayout/tech/
+                       {scripts,pymacros/sealring_cells,drc} (170 MB downloaded, 17 MB kept, 188 files)
+``ihp-sealring``       ihp-sg13g2/libs.tech/klayout/{python,tech/pymacros,tech/scripts,tech/drc}
+                       (435 MB downloaded, 105 MB kept, 271 files)
+
 After an install the set's tree digest (SHA-256 over the sorted
 "path NUL sha256 LF" records of every file in its subset, paths relative to the
 version directory) must equal the set's pinned digest.
@@ -282,6 +290,32 @@ DATA_SETS.update({
     "ihp-ngspice": tool_set("ihp-ngspice", DATA_SETS["ihp"], "sg13g2_pr",
                             ("ihp-sg13g2/libs.tech/ngspice", "ihp-sg13g2/libs.tech/verilog-a"),
                             "89ad3139194e79c84db1b02bdc5b11ac4920551e8330396b5b5cd678c73dfa0d", "ngspice"),
+})
+
+# The seal ring reference sets (openspec/changes/m13-tapeout-sealring task 2.1, Q-TAPEOUT-37; design D2, D7,
+# D12), under their own PDK root ``<root>/sealring``, for the KLayout cases TAPEOUT-SEAL-07, -08, -14, -16, -18
+# and the CI-only sealring-validate mode (P-18: KLayout runs only in the capture image).
+# gf180mcu-sealring is the release wafer.space gf180mcu-project-template d99f6e1b pins (its Makefile's
+# PDK_COMMIT, open_pdks 792ef670, VERSION 1.0.616): LibreLane 8494d4fe KLayout.SealRing runs
+# libs.tech/klayout/tech/scripts/sealring.py (KLAYOUT_SEALRING_SCRIPT of open_pdks gf180mcu/librelane/config.tcl),
+# which loads tech/pymacros/sealring_cells; tech/drc holds gf180mcu.drc and its rule decks.
+# ihp-sealring is the IHP 5e6d592e release of the `ihp` set: libs.tech/klayout/python (sg13g2_pycell_lib with the
+# `sealring` PCell, pycell4klayout-api, pypreprocessor), tech/pymacros (autorun.lym, which registers SG13_dev),
+# tech/scripts (sealring.py, LibreLane's KLAYOUT_SEALRING_SCRIPT for ihp-sg13g2) and tech/drc (ihp-sg13g2.drc
+# and its rule decks). Both trees come from the release's common archive; tech/drc keeps its testing/ data
+# (`-only` takes directories), 16 MB for gf180mcu and 102 MB for IHP.
+GF180MCU_SEALRING_PIN = "792ef67037d74c8c51811eab3ce23cf793491296"
+DATA_SETS.update({
+    "gf180mcu-sealring": DataSet(
+        "gf180mcu-sealring", "gf180mcu", "gf180mcuD", GF180MCU_SEALRING_PIN, ("gf180mcu_fd_pr",),
+        ("gf180mcuD/libs.tech/klayout/tech/scripts", "gf180mcuD/libs.tech/klayout/tech/pymacros/sealring_cells",
+         "gf180mcuD/libs.tech/klayout/tech/drc"),
+        "7c7013277573b7fcb6a09905cda46173821471b5e5adf721bcb5c6de65dbb61a", "sealring"),
+    "ihp-sealring": DataSet(
+        "ihp-sealring", "ihp-sg13", "ihp-sg13g2", IHP_PIN, ("sg13g2_pr",),
+        ("ihp-sg13g2/libs.tech/klayout/python", "ihp-sg13g2/libs.tech/klayout/tech/pymacros",
+         "ihp-sg13g2/libs.tech/klayout/tech/scripts", "ihp-sg13g2/libs.tech/klayout/tech/drc"),
+        "15a68dbea7f53032bb94276b5818376fe243a4618aa26b84940f1ee8bfc5e3e1", "sealring"),
 })
 ALIASES = {"pdk": "sky130"}
 

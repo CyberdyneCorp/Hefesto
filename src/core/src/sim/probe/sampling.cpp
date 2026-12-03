@@ -95,4 +95,8 @@ const Vector* VectorIndex::find(std::string_view name) const {
   return it == by_name_.end() ? nullptr : &(*vectors_)[it->second];
 }
 
+bool net_value_entry(const NetNameMap& map, const NetNameEntry& entry) {
+  return entry.rnode.empty() || map.find_layout_name(entry.layout_name) == &entry;
+}
+
 }  // namespace hefesto::sim::probe_detail

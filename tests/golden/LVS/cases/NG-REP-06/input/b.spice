@@ -1,0 +1,4 @@
+* network
+.subckt top a b
+R1 a b 2k
+.ends

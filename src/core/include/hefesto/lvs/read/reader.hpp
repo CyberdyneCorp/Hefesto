@@ -54,7 +54,10 @@ struct ReadLimits {
   // blocks, generate constructs and macro expansions.
   std::size_t bus_width = std::size_t{1} << 20;                 // 1048576 bits
   std::uint64_t elaborated_bits = std::uint64_t{1} << 24;      // 16777216 per read
-  std::uint64_t generate_iterations = std::uint64_t{1} << 24;  // 16777216 per read
+  // R8-14 (standing rule, both modes): 65536 generate-loop iterations per
+  // read (was 16777216). An iteration elaborates its body (about 70 us per
+  // instance in a Debug build), so a 354-byte loop ran for minutes.
+  std::uint64_t generate_iterations = std::uint64_t{1} << 16;  // 65536 per read
   std::size_t nesting = 64;
   // M9 R6 integration (standing rule, both modes, LVS-READ-028): the
   // tokens the generate-loop iterations of one read visit (condition, step
@@ -118,7 +121,18 @@ struct ReadOptions {
 struct DetectedSource {
   Source source;
   Format format = Format::spice;
+  /// The format came from the file's first character (no known suffix).
+  /// Added in M9 R8 for R6-14.
+  bool from_content = false;
 };
+
+/// The number a read of `detected` takes when no number is given: `next`,
+/// or with netgen-compat ON `next + 1` when the format came from the file's
+/// first character (R6-14, approved 2026-12-01 for netgen-compat ON only:
+/// netgen skips one file number there; NG-READ-01 numbers `star` 5 and
+/// `bar` 7 after `x.sim` took 3).
+[[nodiscard]] FileNumber automatic_file_number(FileNumber next, const DetectedSource& detected,
+                                               bool netgen_compat) noexcept;
 
 /// The whole "Automatic detection" of a path: known suffix, then each
 /// suffix appended (the first existing file is used), then the file's first

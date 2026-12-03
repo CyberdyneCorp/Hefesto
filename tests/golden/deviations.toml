@@ -415,7 +415,7 @@ reason = "cellname list allcells sorts inv before inv_1 (the total natural order
 # sections 6-11) until it replays (schem_cases.REPLAYED); a replayed case has an entry only for
 # what schem_cases.REPLAYED_OPEN lists (the capture drops xschem's driver text from stdout.txt
 # and stderr.txt, Q-SCHEM-46). SCHEM-PR-05 keeps its approved decision
-# (schem_cases.DECIDED); SCHEM-SIM-01/02 and SCHEM-LVS-01 are deferred to M9 (schem_cases.LATER);
+# (schem_cases.DECIDED); the SCHEM-SIM results and SCHEM-LVS-01 are deferred to M9 (schem_cases.LATER);
 # M8 checks SCHEM-LVS-01's inv_1.spice (Q-SCHEM-39).
 
 [SCHEM-RT-02]
@@ -513,6 +513,16 @@ decisions = ["Q-SCHEM-79"]
 outputs = ["stderr.txt"]
 reason = "generator stderr ('tier node=VDD', 'tier node=VSS', 'res value=|100|') copied once per generator run, a cached reference does not repeat it, where xschem repeats the three lines for each of its three loads of the symbols (SR9-2)"
 
+[SCHEM-SIM-01]
+deferred = "M9"
+outputs = ["dc_lv_nmos.raw", "ngspice.txt", "stdout.txt", "stderr.txt", "exitcode.txt"]
+reason = "re-captured with results loaded (m9 task 3.9): the image's ngspice run with the ihp-ngspice models and OSDI psp103 (dc_lv_nmos.raw, ngspice.txt) and the xschem raw_read/raw queries on it (stdout.txt); the Hefesto side is m9 tasks 16.1/16.2; dc_lv_nmos.spice stays compared"
+
+[SCHEM-SIM-02]
+deferred = "M9"
+outputs = ["ngspice.txt", "stdout.txt", "stderr.txt", "exitcode.txt"]
+reason = "re-captured with results loaded (m9 task 3.9): xschem annotate_op of test_inv.raw from a real ngspice run with the sky130-ngspice models, then the @spice_get_voltage/@spice_get_current texts and ngspice::get_voltage; operating-point annotation is m9 task 16.2"
+
 [SCHEM-SIM-03]
 decisions = ["Q-SCHEM-60"]
 outputs = ["stderr.txt"]
@@ -522,6 +532,41 @@ reason = "its diagnostics differ in text from xschem's (Hefesto's coded SCHEM-* 
 deferred = "M9"
 outputs = ["layout.spice", "lvs.out", "stdout.txt", "stderr.txt"]
 reason = "schematic-driven LVS (lvs.out, the match result and the cross-probe map) needs the lvs-* capabilities, which m8-schematic design D13 places in M9 (Q-SCHEM-39, approved 2026-11-22); the captures are kept; M8 checks inv_1.spice (deferred_outputs); stdout.txt holds netgen's comparison report"
+
+[SCHEM-SIM-04]
+deferred = "M9"
+outputs = ["ngspice.txt", "stdout.txt", "stderr.txt", "exitcode.txt"]
+reason = "captured with simulation results loaded (m9-lvs-simulation task 3.9); the Hefesto side needs m9 task 16.2 (operating-point annotation, embedded graphs, results interchange with xschem, tabulate/to_eng pinned from these captures)"
+
+[SCHEM-SIM-05]
+deferred = "M9"
+outputs = ["ngspice.txt", "stdout.txt", "stderr.txt", "exitcode.txt"]
+reason = "captured with simulation results loaded (m9-lvs-simulation task 3.9); the Hefesto side needs m9 task 16.2 (operating-point annotation, embedded graphs, results interchange with xschem, tabulate/to_eng pinned from these captures)"
+
+[SCHEM-SIM-06]
+deferred = "M9"
+outputs = ["ngspice.txt", "stdout.txt", "stderr.txt", "exitcode.txt"]
+reason = "captured with simulation results loaded (m9-lvs-simulation task 3.9); the Hefesto side needs m9 task 16.2 (operating-point annotation, embedded graphs, results interchange with xschem, tabulate/to_eng pinned from these captures)"
+
+[SCHEM-SIM-07]
+deferred = "M9"
+outputs = ["ngspice.txt", "stdout.txt", "stderr.txt", "exitcode.txt"]
+reason = "captured with simulation results loaded (m9-lvs-simulation task 3.9); the Hefesto side needs m9 task 16.2 (operating-point annotation, embedded graphs, results interchange with xschem, tabulate/to_eng pinned from these captures)"
+
+[SCHEM-SIM-08]
+deferred = "M9"
+outputs = ["sim08.raw", "ngspice.txt", "stdout.txt", "stderr.txt", "exitcode.txt"]
+reason = "captured with simulation results loaded (m9-lvs-simulation task 3.9); the Hefesto side needs m9 task 16.2 (operating-point annotation, embedded graphs, results interchange with xschem, tabulate/to_eng pinned from these captures)"
+
+[SCHEM-SIM-09]
+deferred = "M9"
+outputs = ["ngspice.txt", "stdout.txt", "stderr.txt", "exitcode.txt"]
+reason = "captured with simulation results loaded (m9-lvs-simulation task 3.9); the Hefesto side needs m9 task 16.2 (operating-point annotation, embedded graphs, results interchange with xschem, tabulate/to_eng pinned from these captures)"
+
+[SCHEM-SIM-10]
+deferred = "M9"
+outputs = ["ngspice.txt", "stdout.txt", "stderr.txt", "exitcode.txt"]
+reason = "captured with simulation results loaded (m9-lvs-simulation task 3.9); the Hefesto side needs m9 task 16.2 (operating-point annotation, embedded graphs, results interchange with xschem, tabulate/to_eng pinned from these captures)"
 
 # --- end SCHEM ---
 
@@ -876,6 +921,11 @@ deferred = "M9"
 outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
 reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
 
+[NG-ALG-08]
+deferred = "M9"
+outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+
 [NG-CMD-01]
 deferred = "M9"
 outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
@@ -912,9 +962,11 @@ outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
 reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8); comp.out: comp.out is the second lvs run's: after netgen's failed reset the second run reads the netlists again into files 2 and 3 of the same session, which the lvs command does not do (lvs/cmd session)"
 
 [NG-HIER-07]
+decisions = ["Q-LVS-28"]
 deferred = "M9"
+deferred_outputs = { "stdout.txt" = "M9", "stderr.txt" = "M9", "exitcode.txt" = "M9" }
 outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8); comp.out: netgen's zero-valued removal leaves circuit 1's buf with no devices (its console: 'Circuit buf contains 0 device instances', then 'Circuit buf contains no devices.'), so no summary is logged, the pins pair by name and Y2/Y1 are shorted; lvs/reduce removes only the zero-valued R2 (LVSCORE; proposed netgen-compat row)"
+reason = "comp.out: netgen's zero-valued removal leaves circuit 1's buf with no devices ('Circuit buf contains no devices.'), so no summary is logged and the pins pair by name; Hefesto removes only the zero-valued R2 in both modes (decision table R6-25 (B), approved 2026-12-01); captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
 
 [NG-HIER-08]
 deferred = "M9"
@@ -943,8 +995,35 @@ reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, s
 
 [NG-HIER-13]
 deferred = "M9"
+outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+
+[NG-HIER-14]
+deferred = "M9"
+outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+
+[NG-HIER-15]
+deferred = "M9"
 outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8); comp.out: netgen prints 'cutoff=0%' for a 'property add {v double}' with no tolerance, Hefesto 1% (lvs/setup property add default tolerance, LVSREAD)"
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8); comp.out: after a readnet of a third file netgen numbers the compared circuits 1 and 2, Hefesto 0 and 1 (lvs/cmd session files, LVSFLOW)"
+
+[NG-HIER-16]
+deferred = "M9"
+outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8); comp.out: netgen writes no summary and no Netlists line for a pair whose circuit 2 has no devices (lvs/hier per-pair flow, LVSFLOW)"
+
+[NG-HIER-17]
+decisions = ["Q-LVS-28"]
+deferred = "M9"
+deferred_outputs = { "stdout.txt" = "M9", "stderr.txt" = "M9", "exitcode.txt" = "M9" }
+outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
+reason = "comp.out: as NG-HIER-07 with the ports in the order Y2 Y1: netgen leaves circuit 1's buf with no devices, Hefesto removes only the zero-valued R2 (decision table R6-25 (B), approved 2026-12-01); captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+
+[NG-HIER-18]
+deferred = "M9"
+outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
 
 [NG-NAME-01]
 deferred = "M9"
@@ -962,6 +1041,11 @@ deferred = "M9"
 deferred_outputs = { "stdout.txt" = "M9", "stderr.txt" = "M9", "exitcode.txt" = "M9" }
 outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
 reason = "comp.out: bytes >= 0x80 are not case-folded (Q-LVS-3 fix, both modes; decision table R6-2): netgen's out-of-range fold matched the lower- and upper-case UTF-8 spellings of net1 with an e-acute; captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+
+[NG-NAME-04]
+deferred = "M9"
+outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
 
 [NG-PDK-01]
 deferred = "M9"
@@ -1023,6 +1107,11 @@ deferred = "M9"
 outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
 reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8); comp.out: netgen reports the dangling pin of circuit 1's r:2 as a property error ('Parallelized instances disagree on pin connections.' on an unmerged device; lvs/prop, LVSCORE)"
 
+[NG-PIN-10]
+deferred = "M9"
+outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8); comp.out: forced pin pairing: the unpaired C is listed twice (R8-4); netgen names the top proxy net dummy_4, Hefesto dummy_3 (lvs/hier pins, LVSFLOW)"
+
 [NG-PROP-01]
 deferred = "M9"
 outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
@@ -1050,8 +1139,8 @@ reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, s
 
 [NG-PROP-06]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8); comp.out: as/ad associated to source/drain on a flipped device: netgen reports property errors where the spec scenario swaps as/ad (spec versus capture, asked of the LVS spec team)"
+outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
 
 [NG-PROP-07]
 deferred = "M9"
@@ -1080,8 +1169,38 @@ reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, s
 
 [NG-PROP-12]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8); comp.out: netgen writes the pin-connection mismatch without the 'nmos:1 vs. nmos:1:' line and names each pin by its net (n1, x); the (1)/(0) flags agree (OI-4; lvs/prop, LVSCORE)"
+outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+
+[NG-PROP-13]
+deferred = "M9"
+outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+
+[NG-PROP-14]
+deferred = "M9"
+outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+
+[NG-PROP-15]
+deferred = "M9"
+outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+
+[NG-PROP-16]
+deferred = "M9"
+outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+
+[NG-PROP-17]
+deferred = "M9"
+outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+
+[NG-PROP-18]
+deferred = "M9"
+outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
 
 [NG-READ-01]
 deferred = "M9"
@@ -1148,6 +1267,11 @@ deferred = "M9"
 outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
 reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
 
+[NG-READ-14]
+deferred = "M9"
+outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8); comp.out: netgen reads p=x\"1 + 2\" and q=y'1 + 2' as unresolved expressions, Hefesto as the strings x\"1 and y'1+2' (lvs/read quotes, LVSREAD)"
+
 [NG-RED-01]
 deferred = "M9"
 outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
@@ -1166,7 +1290,7 @@ reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, s
 [NG-RED-04]
 deferred = "M9"
 outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8); comp.out: netgen reports property errors with no detail lines for the 2x2 resistor network, Hefesto reconciles it to a match (Q-LVS-10 failure path, lvs/prop)"
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8); comp.out: netgen reports property errors with no detail lines for the 2x2 resistor network, Hefesto's netgen-compat ON reconciles it to a match: R6-5 (A), approved 2026-12-01, ON not established by NG-RED-07 (P7-2), deferred; OFF matches as the spec states (LVSCORE)"
 
 [NG-RED-05]
 deferred = "M9"
@@ -1177,6 +1301,11 @@ reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, s
 deferred = "M9"
 outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
 reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+
+[NG-RED-07]
+deferred = "M9"
+outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8); comp.out: netgen folds the four records of the 2x2 network in parallel (285.714) without first merging the equal series branch; lvs/prop merges it (800); R6-5 ON is not established by this capture (LVSCORE, deferred)"
 
 [NG-REP-01]
 deferred = "M9"
@@ -1204,6 +1333,23 @@ reason = "comp.out, comp.json: names are written literally, not as printf format
 deferred = "M9"
 outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
 reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+
+[NG-REP-06]
+deferred = "M9"
+outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+
+[NG-REP-07]
+decisions = ["Q-LVS-13"]
+deferred = "M9"
+deferred_outputs = { "stdout.txt" = "M9", "stderr.txt" = "M9", "exitcode.txt" = "M9", "comp.out" = "M9" }
+outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out", "comp.json"]
+reason = "comp.json: netgen writes the net b\"q unescaped, so its comp.json is not valid JSON (Q-LVS-13 fix); captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8); comp.out: without % in the names netgen still writes an empty pin table for the top pair and 'Netlists do not match.' as its final result (lvs/hier pins, LVSFLOW; settles NG-REP-04's empty pin table as not caused by %)"
+
+[NG-REP-08]
+deferred = "M9"
+outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.json"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8); comp.json: netgen's properties of a series-merged pair hold the compared values as doubles (value 2000.0 against 3000.0) and no M entry; Hefesto writes the first record's value (1000) and 3000 (lvs/hier/fragments.cpp, LVSFLOW; decision table R6-28)"
 
 [NG-SET-01]
 deferred = "M9"
@@ -1248,7 +1394,7 @@ reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, s
 [NG-SET-09]
 deferred = "M9"
 outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8); comp.out: the setup side matches (R6-12); lvs/hier writes netgen's unmatched-pin rows of the pin-list equate once, netgen twice, and the parent's pre-match flatten of blk2 (Q-LVS-11) differs (decision table R6-7)"
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8); comp.out: the setup side matches (R6-12) and the unmatched-pin rows are listed twice (R8-4); the parent's pre-match flatten of blk2 (Q-LVS-11) differs (decision table R6-7)"
 
 [NG-SET-10]
 deferred = "M9"
@@ -1272,4 +1418,369 @@ deferred_outputs = { "stderr.txt" = "M9", "exitcode.txt" = "M9" }
 outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
 reason = "stdout.txt, comp.out: format 0 is rejected (Q-LVS-16 Resolution: widths at or below zero are not applied, both modes); netgen applies 0 0 (R3-10 e, approved 2026-11-28); captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
 
+[NG-SET-14]
+deferred = "M9"
+outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+
+[NG-SET-15]
+deferred = "M9"
+outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+
+[NG-SET-16]
+deferred = "M9"
+outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+
+[NG-SET-17]
+deferred = "M9"
+outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+
+[NG-SET-18]
+deferred = "M9"
+outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+
+[NG-SET-19]
+deferred = "M9"
+outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+
 # --- END LVS deferrals ---
+
+# --- BEGIN TAPEOUT-SEAL (m13-tapeout-sealring; round 1 entries, task 2.6 completes the block in round 2) ---
+
+[TAPEOUT-SEAL-04]
+decisions = ["Q-TAPEOUT-39"]
+outputs = ["messages_noforce.txt"]
+reason = "Q-TAPEOUT-39 (a), both modes: an existing target fails once with TAPEOUT-SEALRING-020 naming the first file ('out/advSeal_6um_gen.gds already exists; use -force to replace it'); sky130_gen_sealring.py prints one 'ERROR: <file> already exists at target!' line per file. The files left unchanged and the -force replacement match"
+
+[TAPEOUT-SEAL-05]
+deferred = "M13"
+outputs = ["chip_sealed.mag", "chip.mag", "extent.txt"]
+reason = "sealring wrap answers CORE-NOTIMPL-011 in round 1; wrap_chip and seal_into arrive with m13-tapeout-sealring tasks 8.1-8.2 (round 2)"
+
+[TAPEOUT-SEAL-10]
+deferred = "M13"
+outputs = ["sealring_complete.mag", "sealring_side.mag", "sealring_corner.mag", "sealring_complete.gds", "sealring_complete.hier.gds", "sealring_complete.ring.txt", "extent.txt"]
+reason = "sealring generate ihp-sg13g2 answers CORE-NOTIMPL-011 in round 1; the generate_seal.py assembly arrives with m13-tapeout-sealring task 6.3 (round 2), where the capture's open, taller square ring (Q-TAPEOUT-33 fix branch) becomes a decided deviation (task 2.6)"
+
+[TAPEOUT-SEAL-11]
+deferred = "M13"
+outputs = ["cells.mag.txt", "sealring_complete.mag"]
+reason = "sealring generate ihp-sg13g2 answers CORE-NOTIMPL-011 in round 1; the generate_seal.py assembly arrives with m13-tapeout-sealring tasks 6.3-6.4 (round 2)"
+
+[TAPEOUT-SEAL-12]
+deferred = "M13"
+outputs = ["sealring_complete.mag", "sealring_side_topbottom.mag", "sealring_side_leftright.mag", "sealring_corner.mag", "sealring_complete.gds", "sealring_complete.hier.gds", "sealring_complete.ring.txt", "extent.txt"]
+reason = "sealring generate ihp-sg13g2 answers CORE-NOTIMPL-011 in round 1; the generate_seal.py assembly arrives with m13-tapeout-sealring task 6.3 (round 2)"
+
+[TAPEOUT-SEAL-07]
+deferred = "M13"
+outputs = ["xor_2000x2000.txt", "xor_1000x3000.txt", "sq__pcell.gds", "sq__pcell.hier.gds", "rect__pcell.gds", "rect__pcell.hier.gds", "sq__sealring_complete.gds", "sq__sealring_complete.hier.gds", "rect__sealring_complete.gds", "rect__sealring_complete.hier.gds"]
+reason = "capture-blocked: goldenlib/external.py PDK_SETS does not list the ihp-sealring set yet, so the KLayout PCell cannot be staged, and sealring generate ihp-sg13g2 answers CORE-NOTIMPL-011 in round 1 (m13-tapeout-sealring tasks 2.5, 6.3, round 2); no expected output, so it covers no requirement yet"
+
+[TAPEOUT-SEAL-08]
+deferred = "M13"
+outputs = ["ring_3932x5122.gds", "ring_1936x5122.gds", "ring_3932x2531.gds", "ring_1936x2531.gds", "ring_500x500.gds"]
+reason = "capture-blocked: the gf180mcu-sealring set is not in goldenlib/external.py PDK_SETS yet, and sealring generate gf180mcuD answers CORE-NOTIMPL-011 in round 1 (m13-tapeout-sealring tasks 2.5, 7.1, round 2); no expected output, so it covers no requirement yet"
+
+[TAPEOUT-SEAL-14]
+deferred = "M13"
+outputs = ["rules_sky130A.txt", "rules_ihp-sg13g2.txt", "rules_gf180mcuD.txt"]
+reason = "capture-blocked: the KLayout DRC decks of the seal ring sets are not staged by goldenlib/external.py yet (m13-tapeout-sealring tasks 2.5, 2.7, round 2); no expected output, so it covers no requirement yet"
+
+[TAPEOUT-SEAL-15]
+deferred = "M13"
+outputs = ["out__advSeal_6um_gen.gds", "out__advSeal_6um_gen.hier.gds", "out__advSeal_6um_gen.mag", "out__seal_ring_corner_abstract.mag"]
+reason = "the replay loads sky130A, whose recipe list has no sky130B ('unknown seal ring recipe \"sky130B\" for technology \"sky130A\"'); no data set holds sky130B/libs.tech/magic yet (golden tooling, round 2), and the abstract view's `tech` line waits for the proposed sky130B decision row"
+
+[TAPEOUT-SEAL-16]
+deferred = "M13"
+outputs = ["sealed.gds"]
+reason = "capture-blocked: the gf180mcu-sealring set is not staged by goldenlib/external.py yet, and the gf180mcu generator and wrap answer CORE-NOTIMPL-011 in round 1 (m13-tapeout-sealring tasks 2.5, 7.1, 8.x, round 2); no expected output, so it covers no requirement yet"
+
+[TAPEOUT-SEAL-17]
+deferred = "M13"
+outputs = ["stdout.txt", "stderr.txt"]
+reason = "not captured in round 1: Magic DRC on a reference-sealed chip is captured with the KLayout cases (m13-tapeout-sealring task 2.5, round 2); no expected output, so it covers no requirement yet"
+
+[TAPEOUT-SEAL-18]
+deferred = "M13"
+outputs = ["stdout.txt", "stderr.txt"]
+reason = "capture-blocked: the gf180mcu reference ring needs the gf180mcu-sealring set staged by goldenlib/external.py (m13-tapeout-sealring task 2.5, round 2); no expected output, so it covers no requirement yet"
+
+# --- END TAPEOUT-SEAL ---
+
+# --- SIM deferrals (m9-lvs-simulation task 3.6; tools/golden/authoring/sim_cases.py) ---
+
+[SIM-CMD-01]
+deferred = "M9"
+outputs = ["div.raw", "values.csv", "exit.csv"]
+reason = "the Hefesto-only part of the case (states, timelines, texts) has no reference-tool counterpart and is checked by the unit tests of its requirement; the reference vectors replay once there is a Hefesto-side writer of the compared files: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-CMD-02]
+deferred = "M9"
+outputs = ["tb.raw", "exit.csv"]
+reason = "needs the PDK ngspice data sets on a ci.yml replay leg (only golden-capture.yml fetches them) and the replay driver; no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-CMD-03]
+deferred = "M9"
+outputs = ["values.csv", "messages.txt", "exit.csv"]
+reason = "no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-CMD-04]
+deferred = "M9"
+outputs = ["inv_tt.raw", "inv_ss.raw", "messages.txt", "exit.csv"]
+reason = "needs the PDK ngspice data sets on a ci.yml replay leg (only golden-capture.yml fetches them) and the replay driver; no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-CMD-05]
+deferred = "M9"
+outputs = ["div.raw", "values.csv", "exit.csv"]
+reason = "the Hefesto-only part of the case (states, timelines, texts) has no reference-tool counterpart and is checked by the unit tests of its requirement; the reference vectors replay once there is a Hefesto-side writer of the compared files: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-ENG-01]
+deferred = "M9"
+deferred_outputs = { "ipados-values.csv" = "M14" }
+outputs = ["div.raw", "values.csv", "ipados-values.csv", "exit.csv"]
+reason = "no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2)); ipados-values.csv is the iPadOS leg of design D19: needs the iPadOS in-process engine (M14)"
+
+[SIM-ENG-02]
+deferred = "M9"
+outputs = ["inv.raw", "values.csv", "messages.txt", "exit.csv"]
+reason = "needs the PDK ngspice data sets on a ci.yml replay leg (only golden-capture.yml fetches them) and the replay driver; no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-ENG-03]
+deferred = "M9"
+outputs = ["noise-1.raw", "values.csv", "exit.csv"]
+reason = "no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-ENG-04]
+deferred = "M9"
+outputs = ["b.raw", "values.csv", "exit.csv"]
+reason = "the Hefesto-only part of the case (states, timelines, texts) has no reference-tool counterpart and is checked by the unit tests of its requirement; the reference vectors replay once there is a Hefesto-side writer of the compared files: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-ENG-05]
+deferred = "M9"
+outputs = ["rc1.raw", "values.csv", "exit.csv"]
+reason = "the Hefesto-only part of the case (states, timelines, texts) has no reference-tool counterpart and is checked by the unit tests of its requirement; the reference vectors replay once there is a Hefesto-side writer of the compared files: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-ENG-06]
+deferred = "M9"
+outputs = ["div.raw", "values.csv", "messages.txt", "exit.csv"]
+reason = "the Hefesto-only part of the case (states, timelines, texts) has no reference-tool counterpart and is checked by the unit tests of its requirement; the reference vectors replay once there is a Hefesto-side writer of the compared files: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-ENG-07]
+deferred = "M14"
+outputs = ["div.raw", "values.csv", "exit.csv"]
+reason = "needs the iPadOS in-process engine (M14)"
+
+[SIM-ENG-08]
+deferred = "M9"
+outputs = ["div.raw", "values.csv", "exit.csv"]
+reason = "the Hefesto-only part of the case (states, timelines, texts) has no reference-tool counterpart and is checked by the unit tests of its requirement; the reference vectors replay once there is a Hefesto-side writer of the compared files: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-ENG-09]
+deferred = "M14"
+outputs = ["rc1.raw", "values.csv", "exit.csv"]
+reason = "needs the iPadOS in-process engine (M14)"
+
+[SIM-ENG-10]
+deferred = "M14"
+outputs = ["rc1.raw", "values.csv", "exit.csv"]
+reason = "needs the iPadOS in-process engine (M14)"
+
+[SIM-ENG-11]
+deferred = "M9"
+outputs = ["inv_tt.raw", "inv_ff.raw", "inv_ss.raw", "inv_sf.raw", "inv_fs.raw", "values.csv", "exit.csv"]
+reason = "needs the PDK ngspice data sets on a ci.yml replay leg (only golden-capture.yml fetches them) and the replay driver; no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-ENG-12]
+deferred = "M14"
+outputs = ["values.csv", "messages.txt", "exit.csv"]
+reason = "needs the iPadOS in-process engine (M14)"
+
+[SIM-ENG-13]
+deferred = "M9"
+deferred_outputs = { "ipados-inv.raw" = "M14" }
+outputs = ["inv.raw", "ipados-inv.raw", "values.csv", "exit.csv"]
+reason = "needs the PDK ngspice data sets on a ci.yml replay leg (only golden-capture.yml fetches them) and the replay driver; no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2)); ipados-inv.raw is the iPadOS leg of design D19: needs the iPadOS in-process engine (M14)"
+
+[SIM-ENG-14]
+deferred = "M9"
+outputs = ["values.csv"]
+reason = "the Hefesto-only part of the case (states, timelines, texts) has no reference-tool counterpart and is checked by the unit tests of its requirement; the reference vectors replay once there is a Hefesto-side writer of the compared files: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-ENG-15]
+deferred = "M9"
+outputs = ["values.csv"]
+reason = "the Hefesto-only part of the case (states, timelines, texts) has no reference-tool counterpart and is checked by the unit tests of its requirement; the reference vectors replay once there is a Hefesto-side writer of the compared files: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-NET-01]
+deferred = "M9"
+outputs = ["inv-before.spice", "inv.spice", "magic.txt", "tran.raw", "values.csv", "exit.csv"]
+reason = "the layout DUT path needs the 13.4/14.2 layout netlister fixes of round 7 (extresist w=, rnode names) and the replay driver of the compared files (task 14.1); no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-NET-02]
+deferred = "M9"
+outputs = ["inv-none.spice", "inv-c.spice", "inv-rc.spice", "magic.txt"]
+reason = "the layout DUT path needs the 13.4/14.2 layout netlister fixes of round 7 (extresist w=, rnode names) and the replay driver of the compared files (task 14.1); no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-NET-03]
+deferred = "M9"
+outputs = ["buf.spice", "magic.txt", "tran.raw", "vectors.txt", "exit.csv"]
+reason = "the layout DUT path needs the 13.4/14.2 layout netlister fixes of round 7 (extresist w=, rnode names) and the replay driver of the compared files (task 14.1); no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-NET-04]
+deferred = "M9"
+outputs = ["inv.spice", "magic.txt", "op.raw", "messages.txt", "exit.csv"]
+reason = "the layout DUT path needs the 13.4/14.2 layout netlister fixes of round 7 (extresist w=, rnode names) and the replay driver of the compared files (task 14.1); no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-NET-05]
+deferred = "M9"
+outputs = ["tb.raw", "values.csv", "messages.txt", "exit.csv"]
+reason = "needs the PDK ngspice data sets on a ci.yml replay leg (only golden-capture.yml fetches them) and the replay driver; no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-NET-06]
+deferred = "M9"
+outputs = ["sources.raw", "acsrc.raw", "messages.txt", "exit.csv"]
+reason = "no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-NET-07]
+deferred = "M9"
+outputs = ["values.csv", "exit.csv"]
+reason = "needs the PDK ngspice data sets on a ci.yml replay leg (only golden-capture.yml fetches them) and the replay driver; no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-NET-08]
+deferred = "M9"
+outputs = ["values.csv", "messages.txt", "exit.csv"]
+reason = "no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-NET-09]
+deferred = "M9"
+outputs = ["values.csv", "exit.csv"]
+reason = "needs the PDK ngspice data sets on a ci.yml replay leg (only golden-capture.yml fetches them) and the replay driver; no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-NET-10]
+deferred = "M9"
+outputs = ["final.raw", "values.csv", "exit.csv"]
+reason = "no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-NET-11]
+deferred = "M9"
+outputs = ["rc1.raw", "values.csv", "messages.txt", "exit.csv"]
+reason = "no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-NET-12]
+deferred = "M9"
+outputs = ["inv-before.spice", "inv-after.spice", "magic.txt"]
+reason = "the layout DUT path needs the 13.4/14.2 layout netlister fixes of round 7 (extresist w=, rnode names) and the replay driver of the compared files (task 14.1); no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-RES-01]
+deferred = "M9"
+outputs = ["op.raw", "dc.raw", "ac.raw", "tran.raw", "noise.raw", "tf.raw", "values.csv", "exit.csv"]
+reason = "no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-RES-02]
+deferred = "M9"
+outputs = ["messages.txt", "exit.csv"]
+reason = "no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-RES-03]
+deferred = "M9"
+outputs = ["values.csv", "messages.txt", "exit.csv"]
+reason = "no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-RES-04]
+deferred = "M9"
+outputs = ["rc1.raw", "values.csv", "exit.csv"]
+reason = "the Hefesto-only part of the case (states, timelines, texts) has no reference-tool counterpart and is checked by the unit tests of its requirement; the reference vectors replay once there is a Hefesto-side writer of the compared files: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-RES-05]
+deferred = "M9"
+outputs = ["vdd.raw", "values.csv", "exit.csv"]
+reason = "no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-RES-06]
+deferred = "M9"
+outputs = ["buf.spice", "magic.txt", "default.raw", "all.raw", "currents.raw", "list.raw", "exit.csv"]
+reason = "the layout DUT path needs the 13.4/14.2 layout netlister fixes of round 7 (extresist w=, rnode names) and the replay driver of the compared files (task 14.1); no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-RES-07]
+deferred = "M14"
+outputs = ["values.csv", "exit.csv"]
+reason = "needs the iPadOS in-process engine (M14)"
+
+[SIM-RES-08]
+deferred = "M9"
+outputs = ["div.raw", "values.csv", "exit.csv"]
+reason = "the Hefesto-only part of the case (states, timelines, texts) has no reference-tool counterpart and is checked by the unit tests of its requirement; the reference vectors replay once there is a Hefesto-side writer of the compared files: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-RES-09]
+deferred = "M9"
+outputs = ["op-bin.raw", "op-ascii.raw", "tran-bin.raw", "tran-ascii.raw", "ac-bin.raw", "ac-ascii.raw", "values.csv", "exit.csv"]
+reason = "no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-RES-10]
+deferred = "M9"
+outputs = ["rc1.raw", "ac.raw", "values.csv", "exit.csv"]
+reason = "no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-RES-11]
+deferred = "M9"
+outputs = ["tran47.raw", "tran47a.raw", "acnopad.raw", "acpad.raw", "multi.raw", "trunc.raw", "values.csv", "messages.txt", "exit.csv"]
+reason = "no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-RES-12]
+deferred = "M9"
+outputs = ["values.csv", "exit.csv"]
+reason = "no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-RUN-03]
+deferred = "M9"
+outputs = ["optran.raw", "values.csv", "exit.csv"]
+reason = "the Hefesto-only part of the case (states, timelines, texts) has no reference-tool counterpart and is checked by the unit tests of its requirement; the reference vectors replay once there is a Hefesto-side writer of the compared files: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-UI-01]
+deferred = "M9"
+outputs = ["inv_tt.raw", "inv_ss.raw", "values.csv", "exit.csv"]
+reason = "needs the PDK ngspice data sets on a ci.yml replay leg (only golden-capture.yml fetches them) and the replay driver; no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-UI-02]
+deferred = "M9"
+outputs = ["tran.raw", "ac.raw", "values.csv", "exit.csv"]
+reason = "the Hefesto-only part of the case (states, timelines, texts) has no reference-tool counterpart and is checked by the unit tests of its requirement; the reference vectors replay once there is a Hefesto-side writer of the compared files: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-UI-03]
+deferred = "M9"
+outputs = ["values.csv", "exit.csv"]
+reason = "the Hefesto-only part of the case (states, timelines, texts) has no reference-tool counterpart and is checked by the unit tests of its requirement; the reference vectors replay once there is a Hefesto-side writer of the compared files: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-UI-04]
+deferred = "M9"
+outputs = ["buf.spice", "magic.txt", "names.txt", "exit.csv"]
+reason = "the layout DUT path needs the 13.4/14.2 layout netlister fixes of round 7 (extresist w=, rnode names) and the replay driver of the compared files (task 14.1); no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-UI-05]
+deferred = "M9"
+outputs = ["inv.spice", "magic.txt", "op.raw", "values.csv", "exit.csv"]
+reason = "the layout DUT path needs the 13.4/14.2 layout netlister fixes of round 7 (extresist w=, rnode names) and the replay driver of the compared files (task 14.1); no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-UI-06]
+deferred = "M9"
+outputs = ["inv-rc.spice", "magic.txt", "rc.raw", "values.csv", "exit.csv"]
+reason = "the layout DUT path needs the 13.4/14.2 layout netlister fixes of round 7 (extresist w=, rnode names) and the replay driver of the compared files (task 14.1); no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-UI-07]
+deferred = "M9"
+outputs = ["div.raw", "values.csv", "exit.csv"]
+reason = "the Hefesto-only part of the case (states, timelines, texts) has no reference-tool counterpart and is checked by the unit tests of its requirement; the reference vectors replay once there is a Hefesto-side writer of the compared files: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+[SIM-XP-01]
+deferred = "M9"
+outputs = ["chain.raw", "exit.csv"]
+reason = "needs the PDK ngspice data sets on a ci.yml replay leg (only golden-capture.yml fetches them) and the replay driver; no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
+
+# --- END SIM deferrals ---

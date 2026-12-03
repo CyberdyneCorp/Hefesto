@@ -222,6 +222,19 @@ release notices.
 
 ### Added
 
+- **LVS decisions of 2026-12-01 (round 8).** Setup files can `readnet`
+  and `readlib` through the sandboxed file service (at most 256 reads per
+  evaluation; `writenet` stays refused); `cells` prints netgen's hash-table
+  header and `Cell:` lines; `-current` names the cell read last. With
+  netgen-compat ON a zero-valued device joining two ports of circuit 2 is
+  kept as netgen keeps it, a `-noflatten` pattern prohibits only its first
+  match, and CDL `$[name]` models keep the whole token; with it OFF
+  merged series/parallel networks are compared by their electrical value.
+  The binary-input check reads only the first token of an unknown card.
+  Pin matching by name is linear in the port count. With netgen-compat ON
+  an unpaired circuit-2 pin is listed twice in the pin table, as netgen
+  lists it, when each cell of the pair is a placeholder or holds no device
+  (R8-4, proposed R8-13).
 - **M9 decisions (G0).** The M9 decision table (LVS, simulation, advanced
   simulation) is approved and its spec changes are in `openspec/specs/`.
   The simulation engine is pinned to ngspice-47 (`a80f6e3e`) and every
@@ -322,6 +335,14 @@ release notices.
   `.ext` files (`use` records flattened). New Verilog input limits (bus
   width, elaborated bits, generate iterations and tokens, nesting
   depth) stop a read with LVS-READ-028 in both modes.
+- **Schematic results.** `schematic annotate on [<job>]|off` and `xschem
+  annotate_op` show a simulation's operating point in the
+  `@spice_get_*` texts (`-` for an unsaved vector, `0.0` on ground);
+  `schematic probe` returns the traces of a net or the selection
+  (`v(out)`, `i(r2)`); graph boxes, trace-to-net cross-probing, raw file
+  export and schematic-to-layout cross-probing through an LVS result
+  have their core models. `xschem annotate_op` no longer answers
+  "not implemented yet"; with no results it raises SCHEM-SIM-006.
 
 ### Changed
 
@@ -342,6 +363,28 @@ release notices.
   such as `1e-6`. 39 `comp.out`/`comp.json` golden outputs now replay.
 - **`si` in the command bar** runs `sideways` again with magic-compat ON, as
   in Magic; with it OFF it is ambiguous between `sideways` and `sim`.
+- **Layout simulation in parasitic mode `rc`.** The resistor network
+  nodes of a net that `extresist` split are mapped as nodes of that net,
+  named after the net rather than a well under them, so probes, op labels
+  and the 3D overlays find them; each `extresist` resistor gets the width
+  and thickness of its wire from the layout, so the 3D view shows current
+  density for a layout simulation. The SPICE text is unchanged.
+- **Simulation round 7.** The PDK model descriptors of sky130A/B,
+  gf180mcuC/D and sg13g2 are bundled (model lines, corners, init commands);
+  every job is loaded with exactly one `set ngbehavior=` (`hsa` without a
+  PDK). Deck files resolve through `$PDK_ROOT`/`$PDKPATH`, the PDK's model
+  folder and the project folder; a schematic deck's missing files are
+  commented out with a warning, and analyses inside a kept `.control`
+  section count. Every job is stored in `sim/<job-id>/` with `job.json`
+  when it ends, also when it was started without `-wait`. A labelled net
+  with a dot in its name (`bus.1`) is no longer taken for a resistor
+  network node; `$PDK_ROOT` without a PDK store is an error instead of a
+  path at the filesystem root; and a graph box's out-of-range `dataset`
+  is ignored.
+- **`schematic simulate` shares the `sim` job store** (it also writes
+  `job.json`) and comments out a testbench's missing include files like
+  `sim run`; probing a schematic net finds its vector instead of answering
+  "not implemented".
 
 ## Unreleased (M8: schematic capture, in progress)
 

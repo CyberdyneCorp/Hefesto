@@ -6,8 +6,8 @@
 // capability schematic-simulation-integration "Simulation launchers"): the
 // launcher runs in the project's sandboxed interpreter after one
 // confirmation per document, `xschem` commands map to Hefesto's, an
-// unsupported or not yet available one is skipped with SCHEM-SIM-003 and the
-// rest of the script runs, and changes to `sim(...)` are ignored.
+// unsupported one is skipped with SCHEM-SIM-003 and the rest of the script
+// runs, and changes to `sim(...)` are ignored.
 //
 // Owner: SIMINT.
 
@@ -59,22 +59,20 @@ TEST_CASE("an unsupported xschem command is reported and the launcher goes on", 
   CHECK(l.asked == 1);
 }
 
-// The calls that need results not available yet answer CORE-NOTIMPL: the
-// launcher of IHP's "OP annotate" (`xschem annotate_op`, task 16.2) is
-// skipped with its message, the rest runs. Since M9 R5 `simulate` and
-// `xschem raw_read` run (simulate_test.cpp).
-TEST_CASE("simulation commands are skipped until M9", LAUNCHERS) {
+// A command that answers `not implemented yet` is still skipped with its
+// message. Since M9 R7 (task 16.2) `xschem annotate_op` runs: with no
+// results it raises SCHEM-SIM-006, an error that stops the launcher like
+// `xschem raw_read`'s (the IHP "OP annotate" launcher after a simulation is
+// in annotate_test.cpp).
+TEST_CASE("OP annotate without results stops the launcher", LAUNCHERS) {
   Launcher l;
   l.s.folder().write("w/tb.sch", "v {xschem version=3.4.8RC file_version=1.3}\nG {}\nK {}\nV {}\nS {}\nE {}\n");
   REQUIRE(l.s.schematic({"open", l.s.folder().str("w/tb.sch")}).ok());
   const auto result = l.run("xschem annotate_op; set ::after 2");
-  INFO(SchemSession::message(result));
-  REQUIRE(result.ok());
-  CHECK(count_code(result, "SCHEM-SIM-003") == 1);
-  for (const auto& d : result.diagnostics) {
-    if (d.code == "SCHEM-SIM-003") CHECK(d.text.find("not implemented yet") != std::string::npos);
-  }
-  CHECK(l.value("set ::after") == "2");
+  CHECK_FALSE(result.ok());
+  CHECK(SchemSession::message(result) == "schematic annotate: no simulation results to annotate");
+  CHECK(count_code(result, "SCHEM-SIM-003") == 0);
+  CHECK(l.value("info exists ::after") == "0");
 }
 
 TEST_CASE("xschem netlist runs schematic netlist", LAUNCHERS) {

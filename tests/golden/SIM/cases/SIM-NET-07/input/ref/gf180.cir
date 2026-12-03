@@ -1,0 +1,19 @@
+* SIM-NET-07 reference deck gf180: input/gf180.cir plus its control block
+* SPDX-License-Identifier: Apache-2.0
+* Copyright 2026 The Hefesto Authors
+.include "/work/input/pdk/gf180mcuD/libs.tech/ngspice/design.ngspice"
+.lib "/work/input/pdk/gf180mcuD/libs.tech/ngspice/sm141064.ngspice" typical
+Vd d 0 3.3
+Vg g 0 3.3
+Vm d d1 0
+X1 d1 g 0 0 nfet_03v3 w=1u l=0.28u
+.op
+.control
+set numdgt=12
+run
+setplot op1
+write /work/out/gf180.raw
+let hv_gf180_id = i(Vm)
+echo "CSV gf180_id,$&hv_gf180_id"
+.endc
+.end

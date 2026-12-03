@@ -1,0 +1,9 @@
+* SIM-ENG-06 deck fatal (Hefesto-authored, tools/golden/authoring/sim_cases.py)
+* SPDX-License-Identifier: Apache-2.0
+* Copyright 2026 The Hefesto Authors
+.subckt s a b
+R1 a b 1k
+X1 1 0 s
+V1 1 0 1
+.op
+.end

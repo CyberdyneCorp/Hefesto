@@ -1,0 +1,58 @@
+Netgen 1.5.327 compiled on Wed Dec  2 02:35:59 UTC 2026
+Warning: netgen command 'format' use fully-qualified name '::netgen::format'
+Warning: netgen command 'global' use fully-qualified name '::netgen::global'
+Reading netlist file input/a.spice for input/a.spice top
+Reading netlist file input/b.spice for input/b.spice top
+
+Reading setup file input/setup.tcl
+
+Device sub already has property named "p"
+Device sub already has property named "p"
+Device sub2 already has property named "q"
+Device sub2 already has property named "q"
+Comparison output logged to file comp.out
+Logging to file "comp.out" enabled
+
+Contents of circuit 1:  Circuit: 'sub'
+Circuit sub contains 0 device instances.
+Circuit contains 0 nets, and 2 disconnected pins.
+Contents of circuit 2:  Circuit: 'sub'
+Circuit sub contains 0 device instances.
+Circuit contains 0 nets, and 2 disconnected pins.
+
+Circuit sub contains no devices.
+
+Contents of circuit 1:  Circuit: 'sub2'
+Circuit sub2 contains 0 device instances.
+Circuit contains 0 nets, and 2 disconnected pins.
+Contents of circuit 2:  Circuit: 'sub2'
+Circuit sub2 contains 0 device instances.
+Circuit contains 0 nets, and 2 disconnected pins.
+
+Circuit sub2 contains no devices.
+
+Contents of circuit 1:  Circuit: 'top'
+Circuit top contains 2 device instances.
+  Class: sub                   instances:   1
+  Class: sub2                  instances:   1
+Circuit contains 2 nets.
+Contents of circuit 2:  Circuit: 'top'
+Circuit top contains 2 device instances.
+  Class: sub                   instances:   1
+  Class: sub2                  instances:   1
+Circuit contains 2 nets.
+
+Circuit 1 contains 2 devices, Circuit 2 contains 2 devices.
+Circuit 1 contains 2 nets,    Circuit 2 contains 2 nets.
+
+
+Final result: 
+Circuits match uniquely.
+Property errors were found.
+
+The following cells had property errors:
+ top
+
+Logging to file "comp.out" disabled
+LVS Done.
+(1) code 0: 

@@ -203,14 +203,32 @@ std::string structured_number(double value) {
   return text;
 }
 
+/// Whether `record` joins the record before it in series: one of its
+/// `_tag` values holds the series marker (`+`, or the `S` that a series
+/// merge prepends to an existing `_tag`; lvs-device-reduction "Series
+/// combination", topology marker).
+bool joins_in_series(const PropertyRecord& record) {
+  return std::any_of(record.begin(), record.end(), [](const Property& p) {
+    return p.key == "_tag" && p.value.find_first_of("+S") != std::string::npos;
+  });
+}
+
 /// The multiplier of a (possibly merged) device: the sum of its records'
 /// `M`, each record without one counting its default (NG-REP-02: two merged
-/// devices give `2`); nullopt when a record's `M` is not a number.
+/// devices give `2`), 1 when the class declares no `M`; nullopt when a
+/// record's `M` is not a number. R6-28
+/// (approved 2026-12-01, option (C)): a series chain counts once, so a
+/// record that joins its predecessor in series adds nothing. Both modes:
+/// NG-REP-08 (two series 1k against one 3k) reports no `M` error, where
+/// NG-REP-02 shows netgen reporting a parallel pair's `M` of 2 against 1.
 std::optional<double> merged_multiplier(const Cell& klass, const Instance& instance, const std::string& key,
-                                        const PropertyDef& def) {
-  const double fallback = parse_si_value(def.default_value).value_or(1.0);
+                                        const PropertyDef* def) {
+  const double fallback = def != nullptr ? parse_si_value(def->default_value).value_or(1.0) : 1.0;
   double total = 0.0;
   for (const auto& record : instance.properties) {
+    if (joins_in_series(record)) {
+      continue;
+    }
     const Property* m = find_property(record, key);
     if (m == nullptr) {
       total += fallback;
@@ -235,8 +253,11 @@ PropertyValue value_of(const NetlistDb& db, const Instance* instance, const std:
   }
   const Cell& klass = db.cells[instance->cell];
   const PropertyDef* def = klass.find_property_def(key);
-  if (def != nullptr && key == "M") {
-    if (const auto total = merged_multiplier(klass, *instance, key, *def)) {
+  // `M` is implicit on every class (lvs-property-matching): a class that
+  // does not declare it still reports the merged count, as the text report
+  // does (R8-11; it was `(no matching parameter)`).
+  if (key == "M") {
+    if (const auto total = merged_multiplier(klass, *instance, key, def)) {
       return PropertyValue{key, structured_number(*total)};
     }
   }
@@ -267,8 +288,10 @@ std::vector<PropertyPair> property_pairs(const PairCells& cells, const std::vect
     if (error.property.empty()) {
       continue;
     }
-    it->values1.push_back(value_of(*cells.db1, find_instance(cells.first(), error.device1), error.property));
-    it->values2.push_back(value_of(*cells.db2, find_instance(cells.second(), error.device2), error.property));
+    const Instance* one = find_instance(cells.first(), error.device1);
+    const Instance* two = find_instance(cells.second(), error.device2);
+    it->values1.push_back(value_of(*cells.db1, one, error.property));
+    it->values2.push_back(value_of(*cells.db2, two, error.property));
   }
   return pairs;
 }

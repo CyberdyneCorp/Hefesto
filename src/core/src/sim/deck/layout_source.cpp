@@ -13,11 +13,17 @@
 //     with the Magic default options for this run only;
 //   - netlist::spice::render_with_map with the simulation settings passed
 //     by value (the user's `ext2spice` settings are not changed);
-//   - sim::node_name at each net's point (the map's layout names).
+//   - sim::node_name at each net's point (the map's layout names), on the
+//     net's `.ext` layer, or for the rnodes of a net `extresist` killed on
+//     the paint that reaches the other rnodes (M9 R7);
+//   - sim::segment_sizes for the `.res.ext` resistors of the DUT (M9 R7,
+//     SIMLAYOUT): the overlay keeps no resistor geometry and the netlist
+//     text stays Magic's (no `w=`), so the width is measured on the layout.
 //
 // Owner: SIMDECK.
 
 #include <algorithm>
+#include <cstdint>
 #include <filesystem>
 #include <memory>
 #include <optional>
@@ -35,6 +41,7 @@
 #include "hefesto/netlist/spice/spice.hpp"
 #include "hefesto/platform/file_system.hpp"
 #include "hefesto/sim/probe/probe.hpp"
+#include "hefesto/tech/technology.hpp"
 #include "sim/deck/layout_dut.hpp"
 
 namespace hefesto::sim::deck {
@@ -152,13 +159,39 @@ diag::Outcome<DutNetlist> render_dut(editor::EditorState& editor, platform::File
   DutNetlist out;
   out.text = std::move(rendered.value().text);
   for (const netlist::NetEntry& entry : rendered.value().names.nets) {
-    DutNet net{entry.hier_path, entry.netlist_name, std::nullopt};
+    DutNet net{entry.hier_path, entry.netlist_name, std::nullopt, {}};
     if (const netlist::LayoutPoint* at = entry.layout()) {
       net.point = LayoutPoint{at->use_path, at->point};
+      net.type = at->type;
     }
     out.nets.push_back(std::move(net));
   }
+  for (const netlist::ResistorEntry& r : rendered.value().names.resistors) {
+    out.resistors.push_back(DutResistor{r.hier_path, r.netlist_name, r.node1, r.node2});
+  }
   return out;
+}
+
+/// µm per internal unit (as the `measure` command converts).
+double microns_per_unit(const editor::EditorState& editor) {
+  std::int64_t scale = editor.grid.lambda;
+  std::int64_t expander = editor.grid.internal;
+  if (const auto& cif = editor.technology->cif_output_grid()) {
+    scale *= cif->scale_factor;
+    expander *= cif->expander;
+  }
+  return expander == 0 ? 0.0 : static_cast<double>(scale) / static_cast<double>(expander) / 100.0;
+}
+
+LayoutSelection selection_of(const editor::EditorState& editor, bool compat, std::string_view cell,
+                             const LayoutPoint& point, const NodeHint& hint) {
+  LayoutSelection selection;
+  selection.root = editor.cells.find(cell);
+  selection.point = point;
+  selection.naming = NodeNaming{editor.technology.get(), editor.extract.current.get(), true, compat};
+  selection.type = hint.type;
+  selection.also_on = hint.also_on;
+  return selection;
 }
 
 }  // namespace
@@ -175,12 +208,13 @@ LayoutBackend layout_backend(const DeckContext& context) {
     }
     return render_dut(*editor, *files, request);
   };
-  backend.layout_name = [editor, compat](std::string_view cell, const LayoutPoint& point) -> diag::Outcome<std::string> {
-    LayoutSelection selection;
-    selection.root = editor->cells.find(cell);
-    selection.point = point;
-    selection.naming = NodeNaming{editor->technology.get(), editor->extract.current.get(), true, compat};
-    return node_name(selection);
+  backend.layout_name = [editor, compat](std::string_view cell, const LayoutPoint& point,
+                                         const NodeHint& hint) -> diag::Outcome<std::string> {
+    return node_name(selection_of(*editor, compat, cell, point, hint));
+  };
+  backend.segments = [editor, compat](std::string_view cell, const LayoutPoint& point, const NodeHint& hint,
+                                      const std::vector<SegmentEnds>& ends) {
+    return segment_sizes(selection_of(*editor, compat, cell, point, hint), ends, microns_per_unit(*editor));
   };
   return backend;
 }

@@ -181,6 +181,30 @@ the `net map` limit.
   4 194 304 net-name map entries and subcircuit instances
   (`DeckLimits::max_map_entries`; standing rule on crafted-input limits).
 
+M9 R7 (SIMCORE, tasks 13.1 and 13.2): model library resolution and the
+bundled descriptors.
+
+- `SIM-DECK-023` `Unresolved variable $<VAR> in <file>`: an `.include` or
+  `.lib` file starts with a variable other than `$PDK_ROOT` (the PDK store)
+  or `$PDKPATH` (the PDK's folder in it); the process environment is never
+  read ("Model library resolution", Q-SIM-13). `$PDK_ROOT` or `$PDKPATH`
+  without a PDK store gives `Unresolved variable $<VAR> in <file>: no PDK
+  store` (M9 R7 fix pass; the path is never taken from the filesystem
+  root).
+- `SIM-DECK-024` (warning) `Cannot find included file <f> (from <file>);
+  the line is commented out`: a schematic source's deck names a file found
+  neither next to its including file, nor in the descriptor's model folder,
+  nor in the project folder; the line becomes `* hefesto unresolved: <line>`
+  (proposed row R7-SIMCORE-2). Other decks fail with `SIM-DECK-001` or
+  `SIM-DECK-016` as before.
+- `SIM-DECK-025` `no bundled model descriptor for PDK <pdk>`:
+  `ModelDescriptor::load` knows sky130A/B, gf180mcuC/D and sg13g2 (also
+  `ihp-sg13g2`). A testbench with another PDK name is prepared without a
+  descriptor (no model lines, `set ngbehavior=hsa`).
+- `SIM-DECK-026` `PDK descriptor command not allowed: <cmd>`: a descriptor
+  init command other than `set`, `unset` or `option` ("PDK initialisation
+  commands").
+
 ## SIMRES
 
 Codes of result storage, raw files, CSV export and waveform measurements
@@ -404,6 +428,10 @@ fails when the two disagree.
 | `SIM-DECK-020` | warning | A net of a layout DUT has no layout name. |
 | `SIM-DECK-021` | error | The resistance extraction of a layout DUT failed. |
 | `SIM-DECK-022` | error | The net-name map limit of a layout DUT was exceeded. |
+| `SIM-DECK-023` | error | A deck file reference names an environment variable other than $PDK_ROOT or $PDKPATH. |
+| `SIM-DECK-024` | warning | A file reference of a schematic deck resolves nowhere and is commented out. |
+| `SIM-DECK-025` | error | No bundled model descriptor for the PDK. |
+| `SIM-DECK-026` | error | A PDK descriptor command other than set, unset or option. |
 | `SIM-ENGINE-001` | error | No worker host or engine plugin is available on this platform; simulation is unavailable. |
 | `SIM-ENGINE-002` | error | Simulation engine terminated: the worker did not complete its version handshake in time. |
 | `SIM-ENGINE-003` | error | Simulation engine terminated: the worker speaks another protocol version. |

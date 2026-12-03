@@ -9,7 +9,9 @@
 // `/p/a.inc`, which the deck (and the file itself) may include. Lowered
 // limits keep include loops and large decks cheap. A prepared deck must
 // hold no `.control` section unless allowed, and no line longer than the
-// delivery limit.
+// delivery limit. M9 R7: `/p` is also the PDK store and the project folder
+// (model library resolution, `$PDK_ROOT`), and each deck is prepared as a
+// schematic source's too (unresolved references commented out).
 //
 // Owner: SIMDECK; tests/fuzz/ is shared (INTEGRATION).
 
@@ -68,12 +70,16 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
   sim::DeckContext context;
   context.files = &files;
   context.base_dir = "/p";
+  context.pdk_store = "/p";
+  context.project_dir = "/p";
   context.limits = sim::DeckLimits{std::size_t{1} << 18, 8};
   sim::Testbench tb;
   tb.dut.kind = sim::CircuitSource::Kind::raw;
   tb.lines = split_lines(input.substr(0, nul));
-  for (const bool allow : {false, true}) {
+  for (const int mode : {0, 1, 2}) {
+    const bool allow = mode != 0;
     tb.allow_control = allow;
+    context.schematic_source = mode == 2;
     const auto deck = sim::prepare(tb, context);
     if (!deck.ok()) {
       continue;

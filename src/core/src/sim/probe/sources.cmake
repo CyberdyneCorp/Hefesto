@@ -13,4 +13,5 @@ target_sources(hefesto_core PRIVATE
   ${CMAKE_CURRENT_LIST_DIR}/probe.cpp
   ${CMAKE_CURRENT_LIST_DIR}/resistor_edges.cpp
   ${CMAKE_CURRENT_LIST_DIR}/sampling.cpp
-  ${CMAKE_CURRENT_LIST_DIR}/sampling.hpp)
+  ${CMAKE_CURRENT_LIST_DIR}/sampling.hpp
+  ${CMAKE_CURRENT_LIST_DIR}/segment.cpp)

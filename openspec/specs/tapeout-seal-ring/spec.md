@@ -297,7 +297,7 @@ Compatibility: behavioral
 ### Requirement: Seal ring command
 Hefesto SHALL provide the console command `sealring`, available in Tcl, in the desktop console and in `hefesto-cli` scripts:
 - `sealring recipes` lists the recipes available for the loaded technology, one per line: name, kind, ring width per side in µm, and whether the current program profile supplies its own ring.
-- `sealring generate <recipe> <width> [<height>] [-outer] [-separation <µm>] [-dir <path>] [-force] [-exact] [-magic]` generates the ring cell files for that recipe in `<path>` (default: the project's layout folder) and loads the ring cell. `-outer` applies to sky130, `-separation` to ihp-sg13g2 and `-magic` to ihp-sg13g2 when Q-TAPEOUT-13 makes the PCell geometry the default.
+- `sealring generate <recipe> <width> [<height>] [-outer] [-separation <µm>] [-dir <path>] [-force] [-exact] [-magic]` generates the ring cell files for that recipe in `<path>` (default: the project folder, which is the session's working folder on desktop hosts) and loads the ring cell. `-outer` applies to sky130, `-separation` to ihp-sg13g2 and `-magic` to ihp-sg13g2 when Q-TAPEOUT-13 makes the PCell geometry the default.
 - `sealring wrap [<recipe>] [-force]` runs "wrap chip" on the current top cell; the recipe defaults to the technology's only recipe.
 - `sealring find [<cell>]` returns the result of requirement "Seal ring recognition" as a Tcl list, or an empty list.
 

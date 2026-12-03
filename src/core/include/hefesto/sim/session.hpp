@@ -10,6 +10,7 @@
 #pragma once
 
 #include <cstdint>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -37,6 +38,10 @@ struct Session {
   // SIMRES: the result store and its index (the stored jobs, oldest first).
   ResultStore results;
   std::vector<JobId> stored_jobs;
+  /// M9 R7 fix pass: the prepared deck of each submitted job whose files
+  /// are not stored yet; store_finished_jobs (sim/cmd/commands.hpp) stores
+  /// a job when it reaches a final state, with or without `-wait`.
+  std::map<JobId, PreparedDeck> unstored;
 
   // SIMENG: the engine status and, when unavailable, the reason shown in
   // `simulation engine unavailable: <reason>`.

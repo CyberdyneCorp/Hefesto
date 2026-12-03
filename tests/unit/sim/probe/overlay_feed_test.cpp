@@ -20,6 +20,7 @@
 
 #include "hefesto/diag/codes.hpp"
 #include "hefesto/sim/probe/overlay_feed.hpp"
+#include "hefesto/sim/probe/probe.hpp"
 #include "hefesto/sim/probe/resistor_edges.hpp"
 
 namespace sim = hefesto::sim;
@@ -238,4 +239,69 @@ TEST_CASE("Resistor-edge nodes are the DUT's own, not an instance's", kTags) {
                                       "Xdut in top",   ".end"};
   CHECK(sim::read_resistor_edges(deck, sim::NetNameMap{{inner, port}}).empty());
   CHECK(sim::read_resistor_edges(deck, sim::NetNameMap{{inner, net("mid", "mid"), port}}).size() == 1);
+}
+
+// M9 R7 (SIMLAYOUT), bug found by M10 3D PR #160: the layout netlister
+// writes `.res.ext` resistors without `w=` (as Magic), so a layout DUT's
+// edges never had a width. The map's segment geometry gives it (and the
+// thickness); a card's own `w=` wins for the width.
+TEST_CASE("Resistor edges take their segment geometry from the net-name map", kTags) {
+  const sim::NetNameMap map{{net("out", "out.t0", "out.t0"), net("out", "out.t1", "out.t1")},
+                            {sim::ResistorSegment{"R2", 0.2, 0.05}, sim::ResistorSegment{"R3", 0.4, std::nullopt}}};
+  const std::vector<std::string> deck{".subckt wire in",         "R2 out.t0 out.t1 1.1255",
+                                      "R3 out.t0 out.t1 2 w=1u", "R4 out.t0 out.t1 3",
+                                      ".ends",                   "Xdut in wire",
+                                      ".end"};
+  const std::vector<sim::ResistorEdge> edges = sim::read_resistor_edges(deck, map);
+  REQUIRE(edges.size() == 3);
+  CHECK(edges[0].width_um == 0.2);
+  CHECK(edges[0].thickness_um == 0.05);
+  REQUIRE(edges[1].width_um.has_value());
+  CHECK(*edges[1].width_um == Approx(1.0));  // the card's `w=`
+  CHECK_FALSE(edges[1].thickness_um.has_value());
+  CHECK_FALSE(edges[2].width_um.has_value());  // no segment, no `w=`
+  // With a width and a thickness, both densities.
+  const sim::Job j = job({net("out", "out.t0", "out.t0"), net("out", "out.t1", "out.t1")},
+                         {vec("xdut.out.t0", {1.0}), vec("xdut.out.t1", {0.9})}, {edges[0]});
+  const auto currents = sim::OverlayFeed{}.currents(j, 0.0);
+  REQUIRE(currents.ok());
+  REQUIRE(currents.value().size() == 1);
+  REQUIRE(currents.value()[0].linear_density.has_value());
+  CHECK(*currents.value()[0].linear_density == Approx(0.1 / 1.1255 * 1e3 / 0.2));
+  CHECK(currents.value()[0].volumetric_density.has_value());
+}
+
+// M9 R7 (SIMLAYOUT): when extresist killed a net, the map has only its
+// rnode entries; the net still gets one voltage (and one op label), its
+// first rnode's, and a net with a net entry keeps that entry's.
+TEST_CASE("A net extresist killed gets the voltage of its first rnode", kTags) {
+  const sim::Job j = job({net("out", "out.t1", "out.t1"), net("out", "out.t0", "out.t0"), net("in", "in"),
+                          net("in", "in.t0", "in.t0")},
+                         {vec("xdut.out.t0", {1.0}), vec("xdut.out.t1", {0.9}), vec("xdut.in", {0.5}),
+                          vec("xdut.in.t0", {0.4})});
+  const auto volts = sim::OverlayFeed{}.voltages(j, 0.0);
+  REQUIRE(volts.ok());
+  REQUIRE(volts.value().size() == 2);
+  for (const sim::NetVoltage& v : volts.value()) {
+    CHECK(v.volts == (v.layout_name == "out" ? 1.0 : 0.5));
+  }
+  const auto labels = sim::op_annotations(j, 0.0);
+  REQUIRE(labels.ok());
+  REQUIRE(labels.value().size() == 2);
+  CHECK(labels.value()[0].text == "500mV");  // `in`, first in map order
+  CHECK(labels.value()[1].text == "1.00V");  // `out`, from out.t0
+}
+
+// Decision R5-3 (c), approved 2026-12-01: a node's vector is `<simName>` or
+// `v(<simName>)`, ignoring case.
+TEST_CASE("Vector names match simName or v(simName), ignoring case", kTags) {
+  const sim::Job j = job({net("a", "a"), net("b", "b"), net("c", "c")},
+                         {vec("V(XDUT.A)", {1.0}), vec("Xdut.B", {2.0}), vec("v(xdut.cc)", {3.0})});
+  const auto volts = sim::OverlayFeed{}.voltages(j, 0.0);
+  REQUIRE(volts.ok());
+  REQUIRE(volts.value().size() == 2);  // `c` has no vector
+  CHECK(volts.value()[0].layout_name == "a");
+  CHECK(volts.value()[0].volts == 1.0);
+  CHECK(volts.value()[1].layout_name == "b");
+  CHECK(volts.value()[1].volts == 2.0);
 }

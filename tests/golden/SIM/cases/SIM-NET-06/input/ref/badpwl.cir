@@ -1,0 +1,11 @@
+* SIM-NET-06 reference deck badpwl: input/badpwl.cir plus its control block
+* SPDX-License-Identifier: Apache-2.0
+* Copyright 2026 The Hefesto Authors
+Vw w 0 pwl(0 0 1n)
+Rw w 0 1k
+.tran 10p 2n
+.control
+set numdgt=12
+run
+.endc
+.end

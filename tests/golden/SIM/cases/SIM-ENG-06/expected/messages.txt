@@ -1,0 +1,2 @@
+fatal: Error: Mismatch of .subckt ... .ends statements!
+fatal: ERROR: fatal error in ngspice, exit(1)

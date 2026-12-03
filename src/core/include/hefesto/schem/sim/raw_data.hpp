@@ -39,6 +39,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <span>
 #include <string>
@@ -67,6 +68,11 @@ struct RawResults {
 /// The first point of each dataset of `plot` (see the file comment).
 [[nodiscard]] std::vector<std::size_t> raw_dataset_starts(const sim::Plot& plot);
 
+/// Added in M9 R7: the index of vector `name` in `plot`, matched as the
+/// queries match names (the vector name or its display name,
+/// case-insensitively, `v(<node>)` also by its node); nullopt when absent.
+[[nodiscard]] std::optional<std::size_t> raw_vector_index(const sim::Plot& plot, std::string_view name);
+
 /// `plot` as loaded results named `rawfile`.
 [[nodiscard]] RawResults raw_results(std::string rawfile, sim::Plot plot);
 
@@ -77,8 +83,30 @@ struct RawResults {
 [[nodiscard]] diag::Outcome<RawResults> read_raw_results(platform::FileSystem& files, const platform::Path& path,
                                                          std::string_view type);
 
+/// Added in M9 R7 ("Results interchange with xschem"): writes `loaded` as an
+/// ngspice raw file (binary unless `ascii`) through sim::render_raw, its
+/// vector names as loaded (the names of "Simulator vector names" for a
+/// schematic job). SCHEM-SIM-006 when it cannot be rendered or written.
+[[nodiscard]] diag::Status write_raw_results(platform::FileSystem& files, const platform::Path& path,
+                                             const RawResults& loaded, bool ascii = false);
+
+/// Added in M9 R7: the result formats of `xschem raw` that the task 3.9
+/// captures may pin differently for `xschem-compat` ON (R5-4 (c), approved
+/// 2026-12-01 as interim). The one place a per-mode difference goes: until
+/// the captures exist both modes give Hefesto's formats.
+struct RawFormats {
+  std::int64_t loaded = 0;       // `raw loaded` with results loaded
+  std::int64_t not_loaded = -1;  // `raw loaded` with nothing loaded
+
+  friend bool operator==(const RawFormats&, const RawFormats&) = default;
+};
+
+/// The formats of `xschem raw` for the session's `xschem-compat` setting.
+[[nodiscard]] RawFormats raw_formats(bool xschem_compat);
+
 /// `xschem raw <what> ...` (`args` starts with `<what>`) over `loaded`.
 [[nodiscard]] diag::Outcome<cmd::Value> raw_query(const std::optional<RawResults>& loaded,
-                                                  std::span<const std::string> args);
+                                                  std::span<const std::string> args,
+                                                  const RawFormats& formats = RawFormats{});
 
 }  // namespace hefesto::schem

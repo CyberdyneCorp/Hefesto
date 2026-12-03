@@ -1,0 +1,15 @@
+* SIM-RES-09 reference deck op-ascii: input/op-ascii.cir plus its control block
+* SPDX-License-Identifier: Apache-2.0
+* Copyright 2026 The Hefesto Authors
+V1 in 0 1.8
+R1 in out 1k
+R2 out 0 2k
+.op
+.control
+set numdgt=12
+run
+set filetype=ascii
+setplot op1
+write /work/out/op-ascii.raw
+.endc
+.end
