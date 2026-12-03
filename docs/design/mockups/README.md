@@ -21,6 +21,7 @@ Mockups"), which is no longer updated.
 | M13 sign-off board | `Signoff.dc.html` | see below |
 | M13 seal ring board | `SealRing.dc.html` | see below |
 | M13 shuttle export board | `ShuttleExport.dc.html` | see below |
+| M13 fill and density board | `FillDensity.dc.html` | Tapeout > Fill & Density… panel (idle, running with Cancel, results with failing windows and the rule table, stale status), density heat map, dimmed fill overlay, "No fill over" menu, iPad-width note; table and review in `docs/design/m13-tapeout-fill-ui-conformance.md` |
 
 ## M2 boards (interactive editing)
 
