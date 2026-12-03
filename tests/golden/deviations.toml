@@ -1482,6 +1482,70 @@ reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed 
 
 # --- END LVS deferrals ---
 
+# --- BEGIN TAPEOUT-SEAL (m13-tapeout-sealring; round 1 entries, task 2.6 completes the block in round 2) ---
+
+[TAPEOUT-SEAL-04]
+decisions = ["Q-TAPEOUT-39"]
+outputs = ["messages_noforce.txt"]
+reason = "Q-TAPEOUT-39 (a), both modes: an existing target fails once with TAPEOUT-SEALRING-020 naming the first file ('out/advSeal_6um_gen.gds already exists; use -force to replace it'); sky130_gen_sealring.py prints one 'ERROR: <file> already exists at target!' line per file. The files left unchanged and the -force replacement match"
+
+[TAPEOUT-SEAL-05]
+deferred = "M13"
+outputs = ["chip_sealed.mag", "chip.mag", "extent.txt"]
+reason = "sealring wrap answers CORE-NOTIMPL-011 in round 1; wrap_chip and seal_into arrive with m13-tapeout-sealring tasks 8.1-8.2 (round 2)"
+
+[TAPEOUT-SEAL-10]
+deferred = "M13"
+outputs = ["sealring_complete.mag", "sealring_side.mag", "sealring_corner.mag", "sealring_complete.gds", "sealring_complete.hier.gds", "sealring_complete.ring.txt", "extent.txt"]
+reason = "sealring generate ihp-sg13g2 answers CORE-NOTIMPL-011 in round 1; the generate_seal.py assembly arrives with m13-tapeout-sealring task 6.3 (round 2), where the capture's open, taller square ring (Q-TAPEOUT-33 fix branch) becomes a decided deviation (task 2.6)"
+
+[TAPEOUT-SEAL-11]
+deferred = "M13"
+outputs = ["cells.mag.txt", "sealring_complete.mag"]
+reason = "sealring generate ihp-sg13g2 answers CORE-NOTIMPL-011 in round 1; the generate_seal.py assembly arrives with m13-tapeout-sealring tasks 6.3-6.4 (round 2)"
+
+[TAPEOUT-SEAL-12]
+deferred = "M13"
+outputs = ["sealring_complete.mag", "sealring_side_topbottom.mag", "sealring_side_leftright.mag", "sealring_corner.mag", "sealring_complete.gds", "sealring_complete.hier.gds", "sealring_complete.ring.txt", "extent.txt"]
+reason = "sealring generate ihp-sg13g2 answers CORE-NOTIMPL-011 in round 1; the generate_seal.py assembly arrives with m13-tapeout-sealring task 6.3 (round 2)"
+
+[TAPEOUT-SEAL-07]
+deferred = "M13"
+outputs = ["xor_2000x2000.txt", "xor_1000x3000.txt", "sq__pcell.gds", "sq__pcell.hier.gds", "rect__pcell.gds", "rect__pcell.hier.gds", "sq__sealring_complete.gds", "sq__sealring_complete.hier.gds", "rect__sealring_complete.gds", "rect__sealring_complete.hier.gds"]
+reason = "capture-blocked: goldenlib/external.py PDK_SETS does not list the ihp-sealring set yet, so the KLayout PCell cannot be staged, and sealring generate ihp-sg13g2 answers CORE-NOTIMPL-011 in round 1 (m13-tapeout-sealring tasks 2.5, 6.3, round 2); no expected output, so it covers no requirement yet"
+
+[TAPEOUT-SEAL-08]
+deferred = "M13"
+outputs = ["ring_3932x5122.gds", "ring_1936x5122.gds", "ring_3932x2531.gds", "ring_1936x2531.gds", "ring_500x500.gds"]
+reason = "capture-blocked: the gf180mcu-sealring set is not in goldenlib/external.py PDK_SETS yet, and sealring generate gf180mcuD answers CORE-NOTIMPL-011 in round 1 (m13-tapeout-sealring tasks 2.5, 7.1, round 2); no expected output, so it covers no requirement yet"
+
+[TAPEOUT-SEAL-14]
+deferred = "M13"
+outputs = ["rules_sky130A.txt", "rules_ihp-sg13g2.txt", "rules_gf180mcuD.txt"]
+reason = "capture-blocked: the KLayout DRC decks of the seal ring sets are not staged by goldenlib/external.py yet (m13-tapeout-sealring tasks 2.5, 2.7, round 2); no expected output, so it covers no requirement yet"
+
+[TAPEOUT-SEAL-15]
+deferred = "M13"
+outputs = ["out__advSeal_6um_gen.gds", "out__advSeal_6um_gen.hier.gds", "out__advSeal_6um_gen.mag", "out__seal_ring_corner_abstract.mag"]
+reason = "the replay loads sky130A, whose recipe list has no sky130B ('unknown seal ring recipe \"sky130B\" for technology \"sky130A\"'); no data set holds sky130B/libs.tech/magic yet (golden tooling, round 2), and the abstract view's `tech` line waits for the proposed sky130B decision row"
+
+[TAPEOUT-SEAL-16]
+deferred = "M13"
+outputs = ["sealed.gds"]
+reason = "capture-blocked: the gf180mcu-sealring set is not staged by goldenlib/external.py yet, and the gf180mcu generator and wrap answer CORE-NOTIMPL-011 in round 1 (m13-tapeout-sealring tasks 2.5, 7.1, 8.x, round 2); no expected output, so it covers no requirement yet"
+
+[TAPEOUT-SEAL-17]
+deferred = "M13"
+outputs = ["stdout.txt", "stderr.txt"]
+reason = "not captured in round 1: Magic DRC on a reference-sealed chip is captured with the KLayout cases (m13-tapeout-sealring task 2.5, round 2); no expected output, so it covers no requirement yet"
+
+[TAPEOUT-SEAL-18]
+deferred = "M13"
+outputs = ["stdout.txt", "stderr.txt"]
+reason = "capture-blocked: the gf180mcu reference ring needs the gf180mcu-sealring set staged by goldenlib/external.py (m13-tapeout-sealring task 2.5, round 2); no expected output, so it covers no requirement yet"
+
+# --- END TAPEOUT-SEAL ---
+
 # --- SIM deferrals (m9-lvs-simulation task 3.6; tools/golden/authoring/sim_cases.py) ---
 
 [SIM-CMD-01]

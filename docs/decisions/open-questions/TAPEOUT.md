@@ -421,6 +421,7 @@ Sources:
 - Recommendation: (a). It is reproducible in CI, covers sizes the template never builds, and ties the native code to one reviewed source.
 - Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation)
 - Resolution: (a). Task 2.1 records the path, commit and SHA-256 in `tools/golden/pins.toml`, and here as a `Verified` line, before the native generator starts. Outside a program profile the recipe's ring width is the reference script's default; the wafer.space profile sets 26 µm (`openspec/changes/m13-tapeout-sealring`, design D7).
+- Verified 2026-12-02 (task 2.1): wafer.space gf180mcu-project-template `d99f6e1b` pins PDK version `792ef67037d74c8c51811eab3ce23cf793491296` (its Makefile's `PDK_COMMIT`; ciel release `gf180mcu-792ef670…`, open_pdks VERSION 1.0.616). At that version open_pdks `gf180mcu/librelane/config.tcl:181` sets `KLAYOUT_SEALRING_SCRIPT` to `$PDK_ROOT/$PDK/libs.tech/klayout/tech/scripts/sealring.py`, which LibreLane `8494d4fe` `KLayout.SealRing` runs for gf180mcuD (`librelane/steps/klayout.py:898-1018`, `run_generic`: `--input`, `--output`, `--die-width`, `--die-height`). The script is `cells/klayout/scripts/sealring.py` of fossi-foundation/globalfoundries-pdk-libs-gf180mcu_fd_pr @ `5e4be8726e2ae8be099c4131f697a353d6457874`, installed as `gf180mcuD/libs.tech/klayout/tech/scripts/sealring.py`, SHA-256 `84cfcb8e2d5cacb018af11856fe8df07f77f10a5b27a476247d5e2599f800ece` (Apache-2.0); it draws the PCell of `tech/pymacros/sealring_cells` (default metal level Metal5, packaging "bonding", ring 16 µm wide, `GUARD_RING_MK` 167/5 over the whole band). Pinned as `[references.gf180mcu-sealring]` in `tools/golden/pins.toml` and the `gf180mcu-sealring` data set of `scripts/fetch_pdk.py` (tree digest `7c701327…`); see `docs/contributing/sealring-references.md`.
 
 ### Q-TAPEOUT-38: "Wrap chip" for IHP and gf180mcu
 - Kind: ambiguity
@@ -759,4 +760,44 @@ Sources:
   - (a) The template DEF path comes from the checklist profile (the shuttle change selects it); the LEF and Verilog paths come from the run request (the shuttle change passes its package files; the command takes `-lef` and `-verilog`; the panel uses the project's last `lef write` output and `src/project.v` when present). DEF and LEF are parsed with Hefesto's `def read` and `lef read` readers in the sign-off session; the Verilog top-module ports are read through the M9 Verilog reader's public header, read-only. GDS pins are the label texts on the profile's pin layers. Without a template the pin item is `not-applicable`; when the profile requires a LEF or Verilog file that was not given, the item fails with "required file not provided".
   - (b) Parse the files with separate readers in the sign-off area.
 - Recommendation: (a). It reuses the readers that already match Magic and the M9 netlist code, and never passes an item whose input is missing.
+- Resolution: approved 2026-12-02 with (a).
+
+### Q-TAPEOUT-70: Abstract views of sky130B seal rings name `sky130A`
+- Kind: divergence
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-sealring` round 1 (PR #165).
+- Question: the reference generator writes `tech sky130A` into the abstract views for every variant. Should Hefesto copy that?
+- Options: (a) magic-compat ON writes `tech sky130A` as the reference does; OFF writes the project's variant | (b) always the project's variant | (c) always `sky130A`
+- Recommendation: (a), as implemented in PR #165, with one test per mode.
+- Resolution: approved 2026-12-02 with (a).
+
+### Q-TAPEOUT-71: Warning for 5 nm quadrant misalignment on the default path
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-sealring` round 1 (PR #165).
+- Question: without `-exact`, a size on the grid such as 1000.005 µm gives a ring whose quadrants are 5 nm off, with no warning. Should the default path warn?
+- Options: (a) issue the TAPEOUT-SEALRING-004 warning on the default path too, in both modes; the geometry stays the reference's | (b) no warning | (c) refuse such sizes
+- Recommendation: (a).
+- Resolution: approved 2026-12-02 with (a); implementation in round 2.
+
+### Q-TAPEOUT-72: `sealring generate` writes files only
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-sealring` round 1 (PR #165).
+- Question: the spec said `sealring generate` also loads the ring cell. Loading inside `generate` prints the read lines and rescales the session before the user's own `getcell`, which breaks console parity with Magic in TAPEOUT-SEAL-13.
+- Options: (a) amend the spec: `generate` only writes the files and `wrap` loads them | (b) load the cell in `generate` and accept the deviation
+- Recommendation: (a).
+- Resolution: approved 2026-12-02 with (a); the spec text follows in round 2.
+
+### Q-TAPEOUT-73: Default `-dir` of `sealring generate`
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-sealring` round 1 (PR #165).
+- Question: the spec says the default folder is "the project's layout folder". What is that folder for a session?
+- Options: (a) the project folder, which is the session's working folder, as R7-SIMCORE-4 defines it | (b) a separate `layout/` subfolder
+- Recommendation: (a); the spec wording already says this.
+- Resolution: approved 2026-12-02 with (a).
+
+### Q-TAPEOUT-74: "Wrap chip after generating" in the Seal Ring dialog
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-sealring` round 1 (PR #165).
+- Question: what does the dialog's "Wrap chip after generating" option run?
+- Options: (a) one `sealring wrap <recipe>` after a successful generate | (b) a separate wrap step the user starts
+- Recommendation: (a), as drawn on the board. The board's design sign-off stays with the user.
 - Resolution: approved 2026-12-02 with (a).
