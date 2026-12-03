@@ -47,4 +47,15 @@ inline constexpr std::chrono::seconds kLinearTimeBound{60};
 inline constexpr std::chrono::seconds kLinearTimeBound{10};
 #endif
 
+/// A scaling check that does not depend on the runner's speed: the same
+/// work timed at N and at 4N. Linear work grows about 4x, quadratic about
+/// 16x; more than 8x fails. Below kScalingFloor at 4N the times are too
+/// short to tell noise from growth, and the check passes (size N so that
+/// a quadratic run is far above the floor).
+inline constexpr std::chrono::seconds kScalingFloor{1};
+
+[[nodiscard]] inline bool grows_linearly(std::chrono::nanoseconds at_n, std::chrono::nanoseconds at_4n) {
+  return at_4n < kScalingFloor || at_4n < 8 * at_n;
+}
+
 }  // namespace hefesto::test
