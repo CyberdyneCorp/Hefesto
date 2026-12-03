@@ -1,0 +1,16 @@
+style irouter
+layer m2 32 64 256 1
+layer m1 64 32 256 1
+contact via metal1 metal2 1024
+%%
+paint metal1 0 0 4 4
+paint metal1 200 0 204 4
+paint metal1 194 -6 210 -4
+paint metal1 194 8 210 10
+paint metal1 194 -4 196 8
+paint metal1 208 -4 210 8
+paint metal2 190 -10 214 14
+param bloom 0
+param verbosity 2
+start metal1 0 0
+dest metal1 200 0 204 4

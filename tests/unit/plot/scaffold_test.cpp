@@ -52,7 +52,7 @@ TEST_CASE("CORE-NOTIMPL-010 and the plot code area are declared", "[m10-plot-rou
   const auto code = diag::find_code(kNotImplemented);
   REQUIRE(code.has_value());
   CHECK(code->severity == diag::Severity::error);
-  CHECK(diag::codes::kPlotRouteNotImplemented == kNotImplemented);
+  CHECK(code->summary.starts_with("Retired in M10, never reused."));
   const auto area = diag::find_code_area("plot");
   REQUIRE(area.has_value());
   CHECK(area->prefix == "PLOT");

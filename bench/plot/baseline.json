@@ -1,0 +1,17 @@
+{
+  "comment": "Hefesto's callgrind instructions per plot workload (op minus base, bench/plot/plot_bench.py on the all-cells sky130_fd_sc_hd block of bench/drc/drc_bench.py) on the x86_64 runner, GCC 14 Release with -g -fno-omit-frame-pointer. bench/plot/plot_gate.py gates each workload at or below Magic 8.3.694's count until its baseline is recorded here, then at the baseline + 2 % (m10-plot-route design D21, task 14.1). A workload is recorded only when it is at or below Magic's count (plot_gate.py --record). Entry: {\"instructions\": N, \"magic\": <Magic's count>, \"run\": <Performance run id>, \"commit\": <sha>}.",
+  "workloads": {
+    "pnm": {
+      "instructions": 17514362941,
+      "magic": 36900527493,
+      "run": "46810518783",
+      "commit": "01652ade"
+    },
+    "postscript": {
+      "instructions": 30777675,
+      "magic": 34385298,
+      "run": "46882904230",
+      "commit": "a626e9cc"
+    }
+  }
+}

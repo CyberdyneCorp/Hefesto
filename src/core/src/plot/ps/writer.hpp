@@ -20,7 +20,9 @@
 
 #pragma once
 
+#include <algorithm>
 #include <array>
+#include <charconv>
 #include <cstdint>
 #include <functional>
 #include <ostream>
@@ -128,6 +130,30 @@ class Writer {
   void cell_outline(const db::CellUse& use, std::int32_t x, std::int32_t y, const db::Transform& to_root);
   void label_marker(const db::Rect& root_rect);
   void label_text(const db::Label& label);
+
+  /// Writes `values` separated by spaces, then `suffix` (at most 8
+  /// characters), in one write: the paint lines are most of a plot, and
+  /// std::to_chars prints integers exactly as `<<` does (task 14.1).
+  template <typename... Ints>
+  void emit(std::string_view suffix, Ints... values) {
+    constexpr std::size_t kIntChars = 24;
+    std::array<char, (kIntChars * sizeof...(Ints)) + 8> buffer{};
+    // Indices rather than a moving pointer: GCC 14's -Wstringop-overflow
+    // misreads the pointer form.
+    std::size_t n = 0;
+    const auto put = [&](auto value) {
+      if (n != 0 && n < buffer.size()) {
+        buffer[n++] = ' ';
+      }
+      n = static_cast<std::size_t>(std::to_chars(buffer.data() + n, buffer.data() + buffer.size(), value).ptr -
+                                   buffer.data());
+    };
+    (put(values), ...);
+    const std::size_t k = std::min(suffix.size(), buffer.size() - n);
+    std::copy_n(suffix.data(), k, buffer.data() + n);
+    n += k;
+    out_.write(buffer.data(), static_cast<std::streamsize>(n));
+  }
 
   std::ostream& out_;
   const Region& region_;

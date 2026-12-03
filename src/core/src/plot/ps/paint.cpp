@@ -111,21 +111,21 @@ void Writer::flush_rect(int fill) {
     return;
   }
   if (fill == kPsSolid) {
-    out_ << curxbot_ << ' ' << curybot_ << ' ' << curwidth_ << ' ' << curheight_ << " ms\n";
+    emit(" ms\n", curxbot_, curybot_, curwidth_, curheight_);
   } else {
-    out_ << curxbot_ << ' ' << curybot_ << ' ' << curxbot_ + curwidth_ << ' ' << curybot_ + curheight_ << " fb\n";
+    emit(" fb\n", curxbot_, curybot_, curxbot_ + curwidth_, curybot_ + curheight_);
   }
 }
 
 void Writer::flush_line() {
   if (cury1_ == cury2_) {
     if (curx1_ != curx2_) {  // equal only when nothing is buffered
-      out_ << curx2_ - curx1_ << ' ' << curx1_ << ' ' << cury1_ << " hl\n";
+      emit(" hl\n", curx2_ - curx1_, curx1_, cury1_);
     }
   } else if (curx1_ == curx2_) {
-    out_ << cury2_ - cury1_ << ' ' << curx1_ << ' ' << cury1_ << " vl\n";
+    emit(" vl\n", cury2_ - cury1_, curx1_, cury1_);
   } else {
-    out_ << curx1_ << ' ' << cury1_ << ' ' << curx2_ << ' ' << cury2_ << " ml\n";
+    emit(" ml\n", curx1_, cury1_, curx2_, cury2_);
   }
 }
 
@@ -190,8 +190,8 @@ void Writer::emit_outline_rect(const db::Rect& root_rect, int fill) {
     return;  // OFF: any part touching the area is written; rectclip trims it
   }
   const char kind = fill == kPsCross ? 'x' : (fill == kPsSolid ? 's' : 'r');
-  out_ << r.x0 - bbox_.x0 << ' ' << r.y0 - bbox_.y0 << ' ' << r.x1 - r.x0 << ' ' << r.y1 - r.y0 << " m" << kind
-       << '\n';
+  const std::array<char, 4> suffix{' ', 'm', kind, '\n'};
+  emit(std::string_view{suffix.data(), suffix.size()}, r.x0 - bbox_.x0, r.y0 - bbox_.y0, r.x1 - r.x0, r.y1 - r.y0);
 }
 
 void Writer::paint_style(const PsStyle& style) {
@@ -242,9 +242,9 @@ void Writer::paint_triangle(const connect::TreeTile& t, const db::Rect& root) {
     db::Point& p = poly.points[static_cast<std::size_t>(i)];
     p.x -= bbox_.x0;
     p.y -= bbox_.y0;
-    out_ << p.x << ' ' << p.y << ' ';
+    emit(" ", p.x, p.y);
   }
-  out_ << poly.count << " tb\n";
+  emit(" tb\n", poly.count);
   if (!params_.ps_boundary) {
     return;
   }
@@ -253,7 +253,7 @@ void Writer::paint_triangle(const connect::TreeTile& t, const db::Rect& root) {
     const db::Point& a = poly.points[static_cast<std::size_t>(i)];
     const db::Point& b = poly.points[static_cast<std::size_t>((i + 1) % poly.count)];
     if (a.x != b.x && a.y != b.y) {
-      out_ << a.x << ' ' << a.y << ' ' << b.x << ' ' << b.y << " ml\n";
+      emit(" ml\n", a.x, a.y, b.x, b.y);
       break;
     }
   }
