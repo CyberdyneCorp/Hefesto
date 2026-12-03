@@ -83,7 +83,8 @@ class LoadedProfileSource : public ProfileSource {
   LoadedProfileSource() = default;
   /// Reads, validates and keeps one document, or records why it was refused
   /// (the diagnostic's location is `location`). A second profile with an id
-  /// already held is refused as a duplicate (TAPEOUT-SHUTTLE-110).
+  /// already held is kept only when its version is higher; the other one is
+  /// ignored with a TAPEOUT-SHUTTLE-117 warning (Q-TAPEOUT-22, -106).
   void add_document(std::string_view json, ProfileOrigin origin, const std::string& location,
                     const pdk::Catalog* catalog);
   void report(diag::Diagnostic diagnostic) { diagnostics_.push_back(std::move(diagnostic)); }
@@ -112,6 +113,9 @@ class BuiltinProfileSource final : public LoadedProfileSource {
 class ProjectProfileSource final : public LoadedProfileSource {
  public:
   static constexpr std::size_t kMaxFiles = 64;
+  /// The folder listing stops after this many `*.json` entries (a bounded
+  /// scan of a folder of any size); more are reported as "more than 4096".
+  static constexpr std::size_t kMaxListed = 4096;
 
   explicit ProjectProfileSource(const std::filesystem::path& project_dir, const pdk::Catalog* catalog = nullptr,
                                 std::size_t max_files = kMaxFiles);

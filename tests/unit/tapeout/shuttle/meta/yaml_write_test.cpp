@@ -268,6 +268,27 @@ TEST_CASE("a key appended to a file without a final line end", "[cap:tapeout-shu
   CHECK(yaml::write(doc) == "a:\n  b: 1\n  c: 3\nd: \"x y\"");
 }
 
+// Regression (round-1 review): an added key was always preceded by a bare
+// LF, so the last line of a CRLF file lost its CR (Q-TAPEOUT-108).
+TEST_CASE("Key added to a CRLF file", "[cap:tapeout-shuttle-packages][req:Tiny Tapeout metadata]") {
+  auto doc = read("a:\r\n  b: 1\r\nc: 2\r\n");
+  REQUIRE(doc.set({"a", "x"}, yaml::Scalar::of(std::int64_t{5})).ok());
+  REQUIRE(doc.set({"d"}, "e").ok());
+  CHECK(yaml::write(doc) == "a:\r\n  b: 1\r\n  x: 5\r\nc: 2\r\nd: \"e\"\r\n");
+  auto unterminated = read("a: 1\r\nb: 2");
+  REQUIRE(unterminated.set({"c"}, yaml::Scalar::of(std::int64_t{3})).ok());
+  CHECK(yaml::write(unterminated) == "a: 1\r\nb: 2\r\nc: 3");
+}
+
+TEST_CASE("set refuses a value with a control character the reader refuses",
+          "[cap:tapeout-shuttle-packages][req:Tiny Tapeout metadata]") {
+  auto doc = read("a: x\n");
+  CHECK(doc.set({"a"}, std::string{"x\ny"}).error().code == "TAPEOUT-SHUTTLE-220");
+  CHECK(doc.set({"b"}, std::string{"x\0y", 3}).error().code == "TAPEOUT-SHUTTLE-220");
+  CHECK_FALSE(doc.edited());
+  REQUIRE(doc.set({"a"}, "tab\tok").ok());
+}
+
 TEST_CASE("set refuses paths through non-mappings and collection values",
           "[cap:tapeout-shuttle-packages][req:Tiny Tapeout metadata]") {
   auto doc = read("a:\n  - 1\nb: {}\nc: 1\n");

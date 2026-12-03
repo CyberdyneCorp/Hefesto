@@ -241,13 +241,14 @@ bool map_top(Mapper& m, const json& value, const std::string& at, TopRule& out) 
   if (!m.expect_object(value, at)) {
     return false;
   }
-  m.keep_unknown(value, at, {"literal", "pattern", "from_field", "equals_file_stem"});
+  m.keep_unknown(value, at, {"literal", "pattern", "from_field", "equals_file_stem", "default"});
   const int forms = static_cast<int>(value.contains("literal")) + static_cast<int>(value.contains("pattern")) +
                     static_cast<int>(value.contains("from_field"));
   if (forms != 1) {
     return m.fail(codes::kTopRule, at, "exactly one of literal, pattern and from_field is required");
   }
-  if (!m.boolean(value, "equals_file_stem", at, out.equals_file_stem)) {
+  if (!m.boolean(value, "equals_file_stem", at, out.equals_file_stem) ||
+      !m.string(value, "default", at, out.default_name)) {
     return false;
   }
   if (value.contains("literal")) {

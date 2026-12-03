@@ -24,10 +24,20 @@
       "template_def": "tech/ihp-sg13g2/def/tt_block_1x2_pgvdd.def"
     },
     {
+      "name": "2x1",
+      "width_um": 419.52,
+      "height_um": 154.98
+    },
+    {
       "name": "2x2",
       "width_um": 419.52,
       "height_um": 313.74,
       "template_def": "tech/ihp-sg13g2/def/tt_block_2x2_pgvdd.def"
+    },
+    {
+      "name": "3x1",
+      "width_um": 636.96,
+      "height_um": 154.98
     },
     {
       "name": "3x2",
@@ -36,28 +46,21 @@
       "template_def": "tech/ihp-sg13g2/def/tt_block_3x2_pgvdd.def"
     },
     {
-      "name": "4x2",
-      "width_um": 854.4,
-      "height_um": 313.74,
-      "template_def": "tech/ihp-sg13g2/def/tt_block_4x2_pgvdd.def"
-    },
-    {
-      "name": "6x2",
-      "width_um": 1289.28,
-      "height_um": 313.74,
-      "template_def": "tech/ihp-sg13g2/def/tt_block_6x2_pgvdd.def"
-    },
-    {
-      "name": "8x2",
-      "width_um": 1724.16,
-      "height_um": 313.74,
-      "template_def": "tech/ihp-sg13g2/def/tt_block_8x2_pgvdd.def"
-    },
-    {
       "name": "3x4",
       "width_um": 636.96,
       "height_um": 710.64,
       "template_def": "tech/ihp-sg13g2/def/tt_block_3x4_pgvdd.def"
+    },
+    {
+      "name": "4x1",
+      "width_um": 854.4,
+      "height_um": 154.98
+    },
+    {
+      "name": "4x2",
+      "width_um": 854.4,
+      "height_um": 313.74,
+      "template_def": "tech/ihp-sg13g2/def/tt_block_4x2_pgvdd.def"
     },
     {
       "name": "4x4",
@@ -72,10 +75,32 @@
       "template_def": "tech/ihp-sg13g2/def/tt_block_5x4_pgvdd.def"
     },
     {
+      "name": "6x1",
+      "width_um": 1289.28,
+      "height_um": 154.98
+    },
+    {
+      "name": "6x2",
+      "width_um": 1289.28,
+      "height_um": 313.74,
+      "template_def": "tech/ihp-sg13g2/def/tt_block_6x2_pgvdd.def"
+    },
+    {
       "name": "6x4",
       "width_um": 1289.28,
       "height_um": 710.64,
       "template_def": "tech/ihp-sg13g2/def/tt_block_6x4_pgvdd.def"
+    },
+    {
+      "name": "8x1",
+      "width_um": 1724.16,
+      "height_um": 154.98
+    },
+    {
+      "name": "8x2",
+      "width_um": 1724.16,
+      "height_um": 313.74,
+      "template_def": "tech/ihp-sg13g2/def/tt_block_8x2_pgvdd.def"
     },
     {
       "name": "8x4",
@@ -458,7 +483,7 @@
     ],
     "last_confirmed": "2026-12-02"
   },
-  "notes": "Tile table and pin templates from tt-support-tools 9d13ff3e (tech/ihp-sg13g2/def); the pin template is chosen as precheck.py chooses it. Current shuttles: TTSKY26*, TTIHP26*, TTGF26* (tinytapeout.com, 2026-12-02).",
+  "notes": "Tile table and pin templates from tt-support-tools 9d13ff3e (tech/ihp-sg13g2/def); the pin template is chosen as precheck.py chooses it. The tiles 2x1, 3x1, 4x1, 6x1 and 8x1 are in tile_sizes.yaml but have no template DEF at the pin: info.yaml accepts them and their die area is the tile_sizes.yaml size, but the pin-template selection reports TAPEOUT-SHUTTLE-115 for them (Q-TAPEOUT-105). Current shuttles: TTSKY26*, TTIHP26*, TTGF26* (tinytapeout.com, 2026-12-02).",
   "tinytapeout": {
     "def_root": "tech/ihp-sg13g2/def",
     "templates": [

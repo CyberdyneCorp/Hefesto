@@ -454,7 +454,7 @@ def case_09() -> ShuttleCase:
     return ShuttleCase(
         9, ("Built-in program profiles", "Reproduced program prechecks"), "ChipFoundry wrapper export",
         "file list, verdicts",
-        "cf-precheck `topcell_check`, `xor`, `illegal_cellname_check`, `klayout_zero_area` on the package",
+        "cf-precheck `topcell_check`, `xor`, `illegal_cellname_check`, `klayout_zeroarea` on the package",
         "pending-r2", note=PENDING_R2, files=files, decisions="(Q-TAPEOUT-19)")
 
 

@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "hefesto/diag/diagnostic.hpp"
@@ -37,6 +38,14 @@ std::string joined(const Path& path) {
     out += key;
   }
   return out;
+}
+
+/// A C0 control character other than tab, or DEL: what the scanner refuses.
+bool has_refused_control(std::string_view text) noexcept {
+  return std::any_of(text.begin(), text.end(), [](char c) {
+    const auto u = static_cast<unsigned char>(c);
+    return (u < 0x20U && c != '\t') || u == 0x7FU;
+  });
 }
 
 diag::Diagnostic set_error(const Path& path, std::string_view why) {
@@ -84,12 +93,25 @@ std::string token_of(const Node& node) {
   return detail::format_value(value, node.style);
 }
 
-void collect(const Node& node, std::vector<Edit>& edits);
+/// The line end of the source line that ends at `at` (CRLF or LF); at the
+/// end of a file without a final line end, the first line end of the file.
+std::string_view line_end_at(std::string_view source, std::size_t at) noexcept {
+  if (at < source.size()) {
+    return source[at] == '\r' ? "\r\n" : "\n";
+  }
+  const std::size_t lf = source.find('\n');
+  return lf != std::string_view::npos && lf > 0 && source[lf - 1] == '\r' ? "\r\n" : "\n";
+}
 
-void collect_added(const Node& mapping, std::vector<Edit>& edits) {
+void collect(std::string_view source, const Node& node, std::vector<Edit>& edits);
+
+void collect_added(std::string_view source, const Node& mapping, std::vector<Edit>& edits) {
+  // Q-TAPEOUT-108: an added line takes the line end of the line it follows,
+  // so a CRLF file stays CRLF.
+  const std::string_view eol = line_end_at(source, mapping.append_at);
   std::string text;
   for (std::size_t i = mapping.source_entries; i < mapping.keys.size(); ++i) {
-    text += "\n";
+    text += eol;
     text.append(mapping.indent, ' ');
     text += detail::format_key(mapping.keys[i]) + ": " + token_of(mapping.children[i]);
   }
@@ -98,17 +120,17 @@ void collect_added(const Node& mapping, std::vector<Edit>& edits) {
   }
 }
 
-void collect(const Node& node, std::vector<Edit>& edits) {
+void collect(std::string_view source, const Node& node, std::vector<Edit>& edits) {
   if (node.edited) {
     const bool empty = node.span.begin == node.span.end;
     edits.push_back({node.span.begin, node.span.end, (empty ? " " : "") + token_of(node)});
   }
   const std::size_t sourced = node.kind == NodeKind::mapping ? node.source_entries : node.children.size();
   for (std::size_t i = 0; i < sourced; ++i) {
-    collect(node.children[i], edits);
+    collect(source, node.children[i], edits);
   }
   if (node.kind == NodeKind::mapping) {
-    collect_added(node, edits);
+    collect_added(source, node, edits);
   }
 }
 
@@ -162,6 +184,11 @@ diag::Status Document::set(const Path& path, const Scalar& value) {
   if (path.empty()) {
     return set_error(path, "the path is empty");
   }
+  // Q-TAPEOUT-108: never write a value the reader would refuse (control
+  // characters other than tab, Q-TAPEOUT-103 (f)).
+  if (value.type == Scalar::Type::string && has_refused_control(value.text)) {
+    return set_error(path, "the value holds a control character");
+  }
   Node* parent = &root_;
   for (std::size_t i = 0; i + 1 < path.size(); ++i) {
     parent = parent->find(path[i]);
@@ -196,7 +223,7 @@ std::string write(const Document& document) {
     return source;
   }
   std::vector<Edit> edits;
-  collect(document.root(), edits);
+  collect(source, document.root(), edits);
   std::stable_sort(edits.begin(), edits.end(), [](const Edit& a, const Edit& b) { return a.begin < b.begin; });
   std::string out;
   out.reserve(source.size() + 64);

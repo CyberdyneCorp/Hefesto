@@ -7,9 +7,12 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <filesystem>
 #include <string>
 
+#include "hefesto/tapeout/shuttle/meta/tinytapeout/info_yaml.hpp"
+#include "hefesto/tapeout/shuttle/meta/yaml/yaml.hpp"
 #include "hefesto/tapeout/shuttle/profile/codes.hpp"
 #include "hefesto/tapeout/shuttle/profile/tt_template.hpp"
 #include "profile_test_support.hpp"
@@ -69,6 +72,30 @@ TEST_CASE("a template the profile does not list is refused",
   CHECK(select("chipfoundry-caravel", {"sky130A", 0, false, "1x1"}) == missing);
 }
 
+// Regression (round-1 review): tiles: "2x1" was refused on IHP as an invalid
+// tiles value, while tt-support-tools' loader accepts it (Q-TAPEOUT-100, -105).
+TEST_CASE("Tile with no template DEF", "[cap:tapeout-shuttle-packages][req:Tiny Tapeout pin template selection]") {
+  for (const char* id : {"tinytapeout-ihp-sg13g2", "tinytapeout-ihp-sg13cmos5l"}) {
+    INFO(id);
+    const shuttle::ProgramProfile profile = builtin(id);
+    const std::string pdk = profile.pdk.variants.front();
+    for (const char* tiles : {"2x1", "3x1", "4x1", "6x1", "8x1"}) {
+      INFO(tiles);
+      const std::string text = std::string{"project:\n  title: t\n  author: a\n  description: d\n  language: Verilog\n"
+                                           "  top_module: \"tt_um_x\"\n  clock_hz: 0\n  tiles: \""} +
+                               tiles + "\"\n  source_files:\n    - \"project.v\"\nyaml_version: 6\n";
+      auto doc = shuttle::yaml::parse(text);
+      REQUIRE(doc.ok());
+      const auto errors = shuttle::tt::validate(shuttle::tt::InfoYaml::from(doc.value()), profile, {});
+      CHECK(std::none_of(errors.begin(), errors.end(), [](const auto& d) { return d.code == "TAPEOUT-SHUTTLE-236"; }));
+      const auto selected = shuttle::select_tt_template(profile, {pdk, 0, false, tiles});
+      REQUIRE_FALSE(selected);
+      CHECK(selected.error().code == codes::kTtTemplate);
+      CHECK(selected.error().text.find("tt_block_" + std::string{tiles} + "_pgvdd.def") != std::string::npos);
+    }
+  }
+}
+
 TEST_CASE("every listed template is bundled with the profile data",
           "[cap:tapeout-shuttle-packages][req:Tiny Tapeout pin template selection]") {
   for (const char* id : {"tinytapeout-sky130A", "tinytapeout-gf180mcuD", "tinytapeout-ihp-sg13g2",
@@ -83,8 +110,14 @@ TEST_CASE("every listed template is bundled with the profile data",
       CHECK(std::filesystem::is_regular_file(root / file));
     }
     for (const auto& slot : builtin(id).slots) {
-      REQUIRE(slot.template_def.has_value());
-      CHECK(slot.template_def->rfind(data.value().def_root + "/", 0) == 0);
+      INFO(slot.name);
+      // Q-TAPEOUT-105: the IHP x1 tiles of tile_sizes.yaml have no template DEF at the pin.
+      const bool no_def = std::string_view{id}.starts_with("tinytapeout-ihp-") && slot.name.ends_with("x1") &&
+                          slot.name != "1x1";
+      CHECK(slot.template_def.has_value() == !no_def);
+      if (slot.template_def) {
+        CHECK(slot.template_def->rfind(data.value().def_root + "/", 0) == 0);
+      }
     }
   }
 }

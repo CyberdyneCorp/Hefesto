@@ -46,14 +46,19 @@ struct ProfileDiff {
   /// "lvs", "origin_zero", "dbu_0_001", "seal_ring_cell", "fill_cell",
   /// "identification_cells", "identification_option".
   std::vector<std::string> requirements;
+  /// The other program members that differ, by JSON name: "pdk", "top",
+  /// "metadata_schema".
+  std::vector<std::string> members;
 
   /// True when none of the lists above has an entry.
   [[nodiscard]] bool empty() const noexcept;
   /// One line per changed part, e.g.
   ///   tinytapeout-sky130A version 7 -> 8
+  ///   changed pdk, top
   ///   slots: added 8x4; changed 1x1
   ///   checks: removed klayout-offgrid
-  /// or "<id> version A -> B: no change to slots, layers, checks, package or requires".
+  /// or "<id> version A -> B: no change to pdk, top, slots, layers, checks,
+  /// package, requires or metadata_schema".
   [[nodiscard]] std::string summary() const;
 
   friend bool operator==(const ProfileDiff&, const ProfileDiff&) = default;

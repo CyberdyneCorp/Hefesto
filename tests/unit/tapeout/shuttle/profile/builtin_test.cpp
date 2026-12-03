@@ -130,27 +130,113 @@ TEST_CASE("Tiny Tapeout profiles: top rule, power pins and package",
   CHECK(check(builtin("tinytapeout-sky130A"), "Verilog syntax check")->external.has_value());
 }
 
-TEST_CASE("ChipFoundry Caravel: cf-precheck's 17 checks in order",
-          "[cap:tapeout-shuttle-packages][req:Built-in program profiles]") {
+// Regression (round-1 review): the names came from cf-precheck's README
+// (pdn, metal_check, klayout_metal_minimum_clear_area_density,
+// klayout_zero_area, oeb before lvs); the program's results are keyed by the
+// `__ref__` names of ALL_CHECKS (Q-TAPEOUT-104).
+TEST_CASE("ChipFoundry names from the program code: cf-precheck's ALL_CHECKS in order",
+          "[cap:tapeout-shuttle-packages][req:Reproduced program prechecks]") {
   const shuttle::ProgramProfile profile = builtin("chipfoundry-caravel");
   CHECK(profile.aliases == std::vector<std::string>{"caravel-user-project"});
   CHECK(profile.pdk.variants == std::vector<std::string>{"sky130A"});
+  // cf-precheck @ fd84d3a6 src/cf_precheck/check_manager.py:47-65.
   CHECK(program_names(profile) ==
-        std::vector<std::string>{"topcell_check", "gpio_defines", "pdn", "metal_check", "xor", "magic_drc",
-                                 "klayout_feol", "klayout_beol", "klayout_offgrid",
-                                 "klayout_metal_minimum_clear_area_density",
-                                 "klayout_pin_label_purposes_overlapping_drawing", "klayout_zero_area", "spike_check",
-                                 "illegal_cellname_check", "openram_sram_check", "oeb", "lvs"});
+        std::vector<std::string>{"topcell_check", "gpio_defines", "pdnmulti", "metalcheck", "xor", "magic_drc",
+                                 "klayout_feol", "klayout_beol", "klayout_offgrid", "klayout_met_min_ca_density",
+                                 "klayout_pin_label_purposes_overlapping_drawing", "klayout_zeroarea", "spike_check",
+                                 "illegal_cellname_check", "openram_sram_check", "lvs", "oeb"});
   CHECK(check(profile, "magic_drc")->severity == shuttle::CheckSeverity::warning);
-  for (const char* name : {"gpio_defines", "pdn", "openram_sram_check"}) {
+  for (const char* name : {"gpio_defines", "pdnmulti", "openram_sram_check", "oeb"}) {
     INFO(name);
     CHECK(check(profile, name)->external == "https://github.com/chipfoundry/cf-precheck");
   }
+  // pdnmulti is gf180mcuC/D only (pdn.py __supported_pdks__): it never applies
+  // to this sky130A profile.
+  CHECK(check(profile, "pdnmulti")->pdk_variants == std::vector<std::string>{"gf180mcuC", "gf180mcuD"});
   CHECK_FALSE(check(profile, "xor")->external.has_value());
+  CHECK_FALSE(check(profile, "lvs")->external.has_value());
+}
+
+// Regression (round-1 review): the pattern user_*project_wrapper also
+// accepted user_foo_project_wrapper; cf-precheck's topcell_check names two
+// cells.
+TEST_CASE("Caravel area: the top is one of the two wrapper names",
+          "[cap:tapeout-shuttle-packages][req:Built-in program profiles]") {
+  const shuttle::ProgramProfile profile = builtin("chipfoundry-caravel");
   REQUIRE(profile.slots.size() == 1);
   CHECK(profile.slots[0].width_um == 2920.0);
   CHECK(profile.slots[0].height_um == 3520.0);
-  CHECK(profile.top.pattern == "user_*project_wrapper");
+  CHECK(profile.top.kind == shuttle::TopRule::Kind::literal);
+  CHECK(profile.top.literals == std::vector<std::string>{"user_project_wrapper", "user_analog_project_wrapper"});
+  CHECK(profile.top.equals_file_stem);
+}
+
+// Regression (round-1 review): the wafer.space top rule had no chip_top
+// default.
+TEST_CASE("wafer.space default top", "[cap:tapeout-shuttle-packages][req:Built-in program profiles]") {
+  const shuttle::ProgramProfile profile = builtin("waferspace-gf180mcu");
+  CHECK(profile.top.kind == shuttle::TopRule::Kind::pattern);
+  CHECK(profile.top.default_name == "chip_top");
+  CHECK(profile.top.equals_file_stem);
+}
+
+// Regression (round-1 review): the IHP profiles listed 12 of the 17 tiles.
+// Replays TAPEOUT-SHUTTLE-02's tile-table oracle for every Tiny Tapeout PDK:
+// tt-support-tools @ 9d13ff3e tech/<pdk>/tile_sizes.yaml ("0 0 <w> <h>").
+TEST_CASE("IHP Tiny Tapeout tile table: every profile's tiles are the PDK's tile_sizes.yaml",
+          "[cap:tapeout-shuttle-packages][req:Built-in program profiles]") {
+  struct Tile {
+    std::string name;
+    double width;
+    double height;
+  };
+  const std::vector<Tile> ihp{{"1x1", 202.08, 154.98},  {"1x2", 202.08, 313.74},  {"2x1", 419.52, 154.98},
+                              {"2x2", 419.52, 313.74},  {"3x1", 636.96, 154.98},  {"3x2", 636.96, 313.74},
+                              {"3x4", 636.96, 710.64},  {"4x1", 854.40, 154.98},  {"4x2", 854.40, 313.74},
+                              {"4x4", 854.40, 710.64},  {"5x4", 1071.84, 710.64}, {"6x1", 1289.28, 154.98},
+                              {"6x2", 1289.28, 313.74}, {"6x4", 1289.28, 710.64}, {"8x1", 1724.16, 154.98},
+                              {"8x2", 1724.16, 313.74}, {"8x4", 1724.16, 710.64}};
+  const std::vector<std::pair<std::string, std::vector<Tile>>> tables{
+      {"tinytapeout-ihp-sg13g2", ihp},
+      {"tinytapeout-ihp-sg13cmos5l", ihp},
+      {"tinytapeout-sky130A",
+       {{"1x1", 161.00, 111.52},
+        {"1x2", 161.00, 225.76},
+        {"2x2", 334.88, 225.76},
+        {"3x2", 508.76, 225.76},
+        {"3x4", 508.76, 511.36},
+        {"4x2", 682.64, 225.76},
+        {"4x4", 682.64, 511.36},
+        {"5x4", 856.52, 511.36},
+        {"6x2", 1030.40, 225.76},
+        {"6x4", 1030.40, 511.36},
+        {"8x2", 1378.16, 225.76},
+        {"8x4", 1378.16, 511.36}}},
+      {"tinytapeout-gf180mcuD",
+       {{"1x1", 346.64, 160.72},
+        {"2x1", 711.20, 160.72},
+        {"1x2", 346.64, 325.36},
+        {"2x2", 711.20, 325.36},
+        {"3x2", 1075.76, 325.36},
+        {"3x4", 1075.76, 736.96},
+        {"4x2", 1440.32, 325.36},
+        {"4x4", 1440.32, 736.96},
+        {"4x6", 1440.32, 1148.56},
+        {"4x8", 1440.32, 1560.16}}},
+  };
+  for (const auto& [id, expected] : tables) {
+    INFO(id);
+    const shuttle::ProgramProfile profile = builtin(id);
+    REQUIRE(profile.slots.size() == expected.size());
+    for (const Tile& tile : expected) {
+      INFO(tile.name);
+      const auto slot =
+          std::find_if(profile.slots.begin(), profile.slots.end(), [&](const auto& s) { return s.name == tile.name; });
+      REQUIRE(slot != profile.slots.end());
+      CHECK(slot->width_um == tile.width);
+      CHECK(slot->height_um == tile.height);
+    }
+  }
 }
 
 TEST_CASE("wafer.space: seal ring and fill required in the layout, Run 3 slots",
@@ -225,4 +311,16 @@ TEST_CASE("caravel-user-project is an alias of chipfoundry-caravel",
   CHECK(by_alias.value().profile.id == "chipfoundry-caravel");
   CHECK(by_alias.value().ref.origin == shuttle::ProfileOrigin::builtin);
   CHECK(registry.diagnostics().empty());
+}
+
+// Regression (round-1 review): the fuzz seed of tinytapeout-sky130A kept the
+// old 7-tile table after the asset changed.
+TEST_CASE("the fuzz seeds of the built-in profiles equal the assets",
+          "[cap:tapeout-shuttle-packages][req:Built-in program profiles]") {
+  const auto corpus =
+      shuttle::test::data_dir() / ".." / ".." / ".." / ".." / "fuzz" / "corpus" / "fuzz_shuttle_profile";
+  for (const std::string& id : kBuiltinIds) {
+    INFO(id);
+    CHECK(shuttle::test::read_text(corpus / (id + ".json")) == shuttle::test::builtin_json(id));
+  }
 }

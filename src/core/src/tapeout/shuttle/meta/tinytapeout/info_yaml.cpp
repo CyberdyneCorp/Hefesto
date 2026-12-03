@@ -295,11 +295,22 @@ class Checker {
         break;
       }
     }
-    if (stem != info_.top_module) {
-      add("TAPEOUT-SHUTTLE-235",
-          "The GDS file stem '" + std::string{stem} + "' must equal top_module '" + info_.top_module + "'",
+    const std::string top = precheck_top();
+    if (stem != top) {
+      add("TAPEOUT-SHUTTLE-235", "The GDS file stem '" + std::string{stem} + "' must equal top_module '" + top + "'",
           field("top_module"));
     }
+  }
+
+  /// The top precheck.py compares the GDS stem with (precheck.py:450-452):
+  /// `top_module` when the key is present, even for Wokwi, otherwise
+  /// `tt_um_wokwi_<wokwi_id>` (Q-TAPEOUT-108).
+  [[nodiscard]] std::string precheck_top() const {
+    if (const Node* top = field("top_module"); top != nullptr) {
+      return py_str(*top);
+    }
+    const Node* id = field("wokwi_id");
+    return "tt_um_wokwi_" + (id != nullptr ? py_str(*id) : std::string{"0"});
   }
 };
 

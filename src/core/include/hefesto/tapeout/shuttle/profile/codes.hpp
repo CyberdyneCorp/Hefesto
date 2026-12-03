@@ -29,5 +29,6 @@ inline constexpr std::string_view kNotFound = "TAPEOUT-SHUTTLE-113";
 inline constexpr std::string_view kProjectRead = "TAPEOUT-SHUTTLE-114";
 inline constexpr std::string_view kTtTemplate = "TAPEOUT-SHUTTLE-115";
 inline constexpr std::string_view kAliasIgnored = "TAPEOUT-SHUTTLE-116";
+inline constexpr std::string_view kShadowed = "TAPEOUT-SHUTTLE-117";
 
 }  // namespace hefesto::tapeout::shuttle::profile_codes

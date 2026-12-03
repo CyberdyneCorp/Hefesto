@@ -83,13 +83,23 @@ void LoadedProfileSource::add_document(std::string_view json, ProfileOrigin orig
   const std::string& id = profile.value().id;
   const auto at = std::lower_bound(entries_.begin(), entries_.end(), id,
                                    [](const Entry& entry, const std::string& key) { return entry.profile.id < key; });
-  if (at != entries_.end() && at->profile.id == id) {
-    report(diag::make(codes::kDuplicate, "profile id \"" + id + "\" is already defined by " + at->ref.location,
-                      diag::SourceLocation{location, 0}));
+  ProfileRef ref = make_ref(profile.value(), origin, location);
+  if (at == entries_.end() || at->profile.id != id) {
+    entries_.insert(at, Entry{std::move(profile).value(), std::move(ref)});
     return;
   }
-  ProfileRef ref = make_ref(profile.value(), origin, location);
-  entries_.insert(at, Entry{std::move(profile).value(), std::move(ref)});
+  // Q-TAPEOUT-22, -106: the highest version of an id wins inside one source
+  // too; on equal versions the file read first (file-name order) is kept.
+  const bool replaces = profile.value().version > at->profile.version;
+  const ProfileRef& kept = replaces ? ref : at->ref;
+  const ProfileRef& shadowed = replaces ? at->ref : ref;
+  report(diag::make(codes::kShadowed,
+                    "profile " + id + " version " + std::to_string(shadowed.version) + " in " + shadowed.location +
+                        " is ignored: version " + std::to_string(kept.version) + " in " + kept.location + " is used",
+                    diag::SourceLocation{shadowed.location, 0}));
+  if (replaces) {
+    *at = Entry{std::move(profile).value(), std::move(ref)};
+  }
 }
 
 }  // namespace hefesto::tapeout::shuttle

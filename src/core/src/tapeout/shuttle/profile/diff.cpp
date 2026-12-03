@@ -74,6 +74,19 @@ std::vector<std::string> diff_requires(const Requires& from, const Requires& to)
   return out;
 }
 
+std::vector<std::string> diff_members(const ProgramProfile& from, const ProgramProfile& to) {
+  std::vector<std::string> out;
+  const auto note = [&out](bool differs, const char* name) {
+    if (differs) {
+      out.emplace_back(name);
+    }
+  };
+  note(from.pdk != to.pdk, "pdk");
+  note(from.top != to.top, "top");
+  note(from.metadata != to.metadata, "metadata_schema");
+  return out;
+}
+
 /// The ids of `list` that `other` also has, in `list`'s order.
 std::vector<std::string> shared_ids(const std::vector<CheckItem>& list, const std::vector<CheckItem>& other) {
   std::vector<std::string> out;
@@ -108,16 +121,20 @@ std::string changes_line(const char* label, const NamedChanges& changes) {
 }  // namespace
 
 bool ProfileDiff::empty() const noexcept {
-  return slots.empty() && checks.empty() && !checks_reordered && package.empty() && layers.empty() &&
-         requirements.empty();
+  return members.empty() && slots.empty() && checks.empty() && !checks_reordered && package.empty() &&
+         layers.empty() && requirements.empty();
 }
 
 std::string ProfileDiff::summary() const {
   std::string out = id + " version " + std::to_string(from_version) + " -> " + std::to_string(to_version);
   if (empty()) {
-    return out + ": no change to slots, layers, checks, package or requires";
+    return out + ": no change to pdk, top, slots, layers, checks, package, requires or metadata_schema";
   }
-  std::vector<std::string> lines{changes_line("slots", slots)};
+  std::vector<std::string> lines;
+  if (!members.empty()) {
+    lines.push_back("changed " + joined(members));
+  }
+  lines.push_back(changes_line("slots", slots));
   if (!layers.empty()) {
     lines.push_back("layers: changed " + joined(layers));
   }
@@ -148,6 +165,7 @@ ProfileDiff diff_profiles(const ProgramProfile& from, const ProgramProfile& to) 
   out.package = diff_list(from.package, to.package, [](const PackageEntry& entry) { return entry.path; });
   out.layers = diff_layers(from.layers, to.layers);
   out.requirements = diff_requires(from.requirements, to.requirements);
+  out.members = diff_members(from, to);
   return out;
 }
 

@@ -186,15 +186,49 @@ TEST_CASE("project sources skip non-JSON files and a missing folder",
   CHECK(none.diagnostics().empty());
 }
 
-TEST_CASE("a second project profile with the same id is refused",
-          "[cap:tapeout-shuttle-packages][req:Program profile format]") {
+// Regression (round-1 review): inside one project folder the file first in
+// name order won, so a.json at v1 shadowed b.json at v2 (Q-TAPEOUT-22, -106).
+TEST_CASE("Two project profiles with the same id: the higher version wins, in both modes",
+          "[cap:tapeout-shuttle-packages][req:Built-in program profiles]") {
   const Project project;
   project.write("a.json", minimal("same", 1));
   project.write("b.json", minimal("same", 2));
-  const shuttle::ProjectProfileSource source(project.dir);
+  in_both_modes([&](const auto& /*settings*/) {
+    const shuttle::ProjectProfileSource source(project.dir);
+    REQUIRE(source.list().size() == 1);
+    CHECK(source.list()[0].version == 2);
+    CHECK(source.list()[0].location == (project.dir / "shuttle" / "profiles" / "b.json").generic_string());
+    REQUIRE(source.diagnostics().size() == 1);
+    CHECK(source.diagnostics()[0].code == codes::kShadowed);
+    const std::string dir = (project.dir / "shuttle" / "profiles").generic_string();
+    CHECK(source.diagnostics()[0].text ==
+          "profile same version 1 in " + dir + "/a.json is ignored: version 2 in " + dir + "/b.json is used");
+  });
+  // A lower version read later is the one ignored; equal versions keep the
+  // first file.
+  const Project later;
+  later.write("a.json", minimal("same", 3));
+  later.write("b.json", minimal("same", 2));
+  later.write("c.json", minimal("same", 3, R"(, "title": "c")"));
+  const shuttle::ProjectProfileSource source(later.dir);
   REQUIRE(source.list().size() == 1);
-  CHECK(source.list()[0].version == 1);
-  CHECK(codes_of(source.diagnostics()) == std::vector<std::string>{std::string{codes::kDuplicate}});
+  CHECK(source.list()[0].version == 3);
+  CHECK(source.list()[0].location == (later.dir / "shuttle" / "profiles" / "a.json").generic_string());
+  CHECK(codes_of(source.diagnostics()) ==
+        std::vector<std::string>{std::string{codes::kShadowed}, std::string{codes::kShadowed}});
+}
+
+TEST_CASE("the project folder listing is bounded at 4096 JSON files",
+          "[cap:tapeout-shuttle-packages][req:Package input limits]") {
+  const Project project;
+  for (std::size_t i = 0; i < shuttle::ProjectProfileSource::kMaxListed + 3; ++i) {
+    project.write("p" + std::to_string(10000 + i) + ".json", "{}");
+  }
+  const shuttle::ProjectProfileSource source(project.dir, nullptr, 1);
+  REQUIRE_FALSE(source.diagnostics().empty());
+  const auto& last = source.diagnostics().back();
+  CHECK(last.code == codes::kProjectFileLimit);
+  CHECK(last.text.starts_with("project profile limit exceeded: more than 4096 files in "));
 }
 
 TEST_CASE("aliases: lookup, and an alias that names another profile is ignored",

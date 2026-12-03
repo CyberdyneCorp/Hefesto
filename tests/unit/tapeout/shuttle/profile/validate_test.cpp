@@ -209,17 +209,21 @@ TEST_CASE("top rule forms", "[cap:tapeout-shuttle-packages][req:Program profile 
     return valid ? std::string{"accepted"} : valid.error().code;
   };
   const std::string top = std::string{codes::kTopRule};
-  profile.top = shuttle::TopRule{shuttle::TopRule::Kind::literal, {}, "", "", false};
+  profile.top = shuttle::TopRule{shuttle::TopRule::Kind::literal, {}, "", "", false, ""};
   CHECK(code() == top);
   profile.top.literals = {"a", ""};
   CHECK(code() == top);
   profile.top.literals = {"user_project_wrapper", "user_analog_project_wrapper"};
   CHECK(code() == "accepted");
-  profile.top = shuttle::TopRule{shuttle::TopRule::Kind::pattern, {}, "", "", true};
+  profile.top.default_name = "user_analog_project_wrapper";
+  CHECK(code() == "accepted");
+  profile.top.default_name = "chip_top";  // a literal rule's default must be one of its names
+  CHECK(code() == top);
+  profile.top = shuttle::TopRule{shuttle::TopRule::Kind::pattern, {}, "", "", true, "chip_top"};
   CHECK(code() == top);
   profile.top.pattern = "tt_um_*";
   CHECK(code() == "accepted");
-  profile.top = shuttle::TopRule{shuttle::TopRule::Kind::from_field, {}, "", "", false};
+  profile.top = shuttle::TopRule{shuttle::TopRule::Kind::from_field, {}, "", "", false, ""};
   CHECK(code() == top);
   profile.top.from_field = "top_cell_name";
   CHECK(code() == "accepted");

@@ -108,15 +108,18 @@ diagnostic carries the file as its location.
 - `TAPEOUT-SHUTTLE-109`: `package entry limit exceeded: <n> entries, at
   most 256`.
 - `TAPEOUT-SHUTTLE-110`: `<what> "<name>" appears more than once` for a
-  profile id or alias, slot name, check id or package path; or, from a
-  source, `profile id "<id>" is already defined by <location>` (the later
-  file is skipped).
+  profile id or alias, slot name, check id or package path; or, while
+  parsing, `profile key "<key>" appears more than once in one object`
+  (Q-TAPEOUT-108: a repeated JSON key is refused, as the `info.yaml` reader
+  refuses one, instead of keeping the last value).
 - `TAPEOUT-SHUTTLE-111`: `profile member /top: exactly one of literal,
   pattern and from_field is required`, or `top rule: <what>` for an empty
-  name.
+  name or a `default` that is not one of the literal names.
 - `TAPEOUT-SHUTTLE-112` (warning): `project profile limit exceeded: <n>
   files in <dir>, only the first 64 are read` (file-name order), reported
-  once.
+  once. The folder listing itself stops after 4096 `*.json` entries; the
+  message then says `more than 4096 files` and the 64 read are the first
+  in file-name order among the 4096 listed.
 - `TAPEOUT-SHUTTLE-113`: `no program profile "<name>"` (neither an id nor an
   alias of an available profile).
 - `TAPEOUT-SHUTTLE-114`: `cannot read project profile <file>`; the file is
@@ -129,6 +132,11 @@ diagnostic carries the file as its location.
 - `TAPEOUT-SHUTTLE-116` (warning): `alias "<a>" of profile <id> is ignored:
   the name is already taken` (another profile's id, or an alias claimed by
   a profile earlier in id order).
+- `TAPEOUT-SHUTTLE-117` (warning): `profile <id> version <a> in <file> is
+  ignored: version <b> in <file> is used`. Two profiles of one source (for
+  example two files of `<project>/shuttle/profiles/`) have the same id: the
+  higher version wins, as between sources (Q-TAPEOUT-22, -106); on equal
+  versions the file first in file-name order is kept.
 
 ### Metadata
 
@@ -228,13 +236,14 @@ fails when the two disagree.
 | `TAPEOUT-SHUTTLE-107` | error | A program profile names a PDK family or variant that the PDK catalog does not list as manufacturable. |
 | `TAPEOUT-SHUTTLE-108` | error | A package path of a program profile breaks the package path rules (relative, no '..', '.' or empty segment, no NUL, backslash or colon, 255 bytes per segment, 1024 in all). |
 | `TAPEOUT-SHUTTLE-109` | error | A program profile lists more than the package entry limit (256 entries). |
-| `TAPEOUT-SHUTTLE-110` | error | A program profile repeats an id, alias, slot name, check id or package path. |
+| `TAPEOUT-SHUTTLE-110` | error | A program profile repeats a key in one JSON object, an id, alias, slot name, check id or package path. |
 | `TAPEOUT-SHUTTLE-111` | error | The top rule of a program profile has none or more than one of the forms literal, pattern and from_field, or an empty name. |
 | `TAPEOUT-SHUTTLE-112` | warning | The project profile folder holds more than the project profile limit (64 files); the files after the first 64 are ignored. |
 | `TAPEOUT-SHUTTLE-113` | error | No available program profile has this id or alias. |
 | `TAPEOUT-SHUTTLE-114` | error | A project profile file cannot be read; it is skipped. |
 | `TAPEOUT-SHUTTLE-115` | error | The profile has no Tiny Tapeout pin template for the project's PDK and tiles. |
 | `TAPEOUT-SHUTTLE-116` | warning | An alias of a program profile names another profile's id or an alias already taken; the alias is ignored. |
+| `TAPEOUT-SHUTTLE-117` | warning | Two profiles of one source have the same id; the higher version is used (on equal versions the file read first) and the other is ignored. |
 | `TAPEOUT-SHUTTLE-201` | error | info.yaml is larger than the size limit (256 KiB, Q-TAPEOUT-24); the read is refused. |
 | `TAPEOUT-SHUTTLE-202` | error | info.yaml has more lines than the line limit (4 096, Q-TAPEOUT-24); the read is refused. |
 | `TAPEOUT-SHUTTLE-203` | error | An info.yaml line is longer than the line-length limit (4 096 bytes, Q-TAPEOUT-24); the read is refused. |

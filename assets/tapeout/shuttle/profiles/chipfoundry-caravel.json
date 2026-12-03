@@ -20,7 +20,10 @@
     }
   ],
   "top": {
-    "pattern": "user_*project_wrapper",
+    "literal": [
+      "user_project_wrapper",
+      "user_analog_project_wrapper"
+    ],
     "equals_file_stem": true
   },
   "layers": {
@@ -85,15 +88,19 @@
       "external": "https://github.com/chipfoundry/cf-precheck"
     },
     {
-      "id": "pdn",
-      "program_name": "pdn",
+      "id": "pdnmulti",
+      "program_name": "pdnmulti",
       "severity": "error",
       "waivable": false,
-      "external": "https://github.com/chipfoundry/cf-precheck"
+      "external": "https://github.com/chipfoundry/cf-precheck",
+      "pdk_variants": [
+        "gf180mcuC",
+        "gf180mcuD"
+      ]
     },
     {
-      "id": "metal-check",
-      "program_name": "metal_check",
+      "id": "metalcheck",
+      "program_name": "metalcheck",
       "severity": "error",
       "waivable": false
     },
@@ -128,8 +135,8 @@
       "waivable": false
     },
     {
-      "id": "klayout-metal-minimum-clear-area-density",
-      "program_name": "klayout_metal_minimum_clear_area_density",
+      "id": "klayout-met-min-ca-density",
+      "program_name": "klayout_met_min_ca_density",
       "severity": "error",
       "waivable": false
     },
@@ -140,8 +147,8 @@
       "waivable": false
     },
     {
-      "id": "klayout-zero-area",
-      "program_name": "klayout_zero_area",
+      "id": "klayout-zeroarea",
+      "program_name": "klayout_zeroarea",
       "severity": "error",
       "waivable": false
     },
@@ -165,17 +172,17 @@
       "external": "https://github.com/chipfoundry/cf-precheck"
     },
     {
+      "id": "lvs",
+      "program_name": "lvs",
+      "severity": "error",
+      "waivable": false
+    },
+    {
       "id": "oeb",
       "program_name": "oeb",
       "severity": "error",
       "waivable": false,
       "external": "https://github.com/chipfoundry/cf-precheck"
-    },
-    {
-      "id": "lvs",
-      "program_name": "lvs",
-      "severity": "error",
-      "waivable": false
     }
   ],
   "package": [
@@ -267,5 +274,5 @@
     ],
     "last_confirmed": "2026-12-02"
   },
-  "notes": "cf-precheck runs its 17 checks in this order; magic_drc runs only with --magic-drc and does not gate. sky130A only; ChipFoundry's gf180mcu and OpenFrame programs are not profiled (Q-TAPEOUT-19). The top is user_project_wrapper or user_analog_project_wrapper; the user area is (0,0)-(2920 um, 3520 um)."
+  "notes": "cf-precheck's ALL_CHECKS (src/cf_precheck/check_manager.py @ fd84d3a6) lists these 17 checks in this order, under these names; build_sequence skips a check whose PDK or project type does not match: pdnmulti runs on gf180mcuC/D digital projects only and never on sky130A, metalcheck runs on mini projects only, and magic_drc is optional (--magic-drc) and does not gate. sky130A only; ChipFoundry's gf180mcu and OpenFrame programs are not profiled (Q-TAPEOUT-19, -104). The top is user_project_wrapper or user_analog_project_wrapper; the user area is (0,0)-(2920 um, 3520 um)."
 }

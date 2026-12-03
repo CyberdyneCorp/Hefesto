@@ -268,3 +268,35 @@ TEST_CASE("profile limits can be lowered by the caller", "[cap:tapeout-shuttle-p
   REQUIRE_FALSE(refused);
   CHECK(refused.error().code == codes::kArrayLimit);
 }
+
+// Regression (round-1 review): nlohmann's DOM builder kept the last of two
+// equal keys, so {"version": 1, "version": 9} loaded as version 9.
+TEST_CASE("Repeated key in a profile: refused, in both modes",
+          "[cap:tapeout-shuttle-packages][req:Program profile format]") {
+  const std::string top_level = minimal_profile(R"("version": 9)");
+  const std::string nested = minimal_profile(R"("requires": {"fill": true, "fill": false})");
+  const std::string in_array = minimal_profile(R"("slots": [{"name": "a", "name": "b"}])");
+  in_both_modes([&](const auto& /*settings*/) {
+    for (const std::string* text : {&top_level, &nested, &in_array}) {
+      const auto refused = shuttle::read_profile(*text);
+      REQUIRE_FALSE(refused);
+      CHECK(refused.error().code == codes::kDuplicate);
+    }
+    CHECK(shuttle::read_profile(top_level).error().text ==
+          "profile key \"version\" appears more than once in one object");
+    // The same key in sibling objects is not a repeat.
+    CHECK(outcome_code(minimal_profile(R"("slots": [{"name": "a"}, {"name": "b"}])")) == "accepted");
+  });
+}
+
+TEST_CASE("a top rule may name a default", "[cap:tapeout-shuttle-packages][req:Program profile format]") {
+  const auto pattern = shuttle::read_profile(
+      R"({"id": "x", "version": 1, "pdk": {"family": "gf180mcu", "variants": ["gf180mcuD"]},
+          "top": {"pattern": "*", "equals_file_stem": true, "default": "chip_top"}})");
+  REQUIRE(pattern);
+  CHECK(pattern.value().top.default_name == "chip_top");
+  CHECK(pattern.value().extra.empty());
+  CHECK(outcome_code(
+            R"({"id": "x", "version": 1, "pdk": {"family": "sky130", "variants": ["sky130A"]},
+                        "top": {"pattern": "*", "default": 3}})") == std::string{codes::kSchema});
+}

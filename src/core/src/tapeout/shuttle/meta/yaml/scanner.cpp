@@ -41,6 +41,13 @@ bool is_blank(char c) noexcept {
   return c == ' ' || c == '\t';
 }
 
+/// A control character the subset refuses: C0 other than tab, and DEL
+/// (Q-TAPEOUT-103 (f)).
+bool is_refused_control(char c) noexcept {
+  const auto u = static_cast<unsigned char>(c);
+  return (u < 0x20U && c != '\t') || u == 0x7FU;
+}
+
 class Scanner {
  public:
   Scanner(std::string_view text, const Limits& limits) : text_(text), limits_(limits) {}
@@ -121,11 +128,7 @@ class Scanner {
                       std::to_string(limits_.max_line_bytes) + " bytes");
     }
     const std::string_view body = text_.substr(begin, end - begin);
-    const auto control = std::find_if(body.begin(), body.end(), [](char c) {
-      const auto u = static_cast<unsigned char>(c);
-      return (u < 0x20U && c != '\t') || u == 0x7FU;
-    });
-    if (control != body.end()) {
+    if (std::any_of(body.begin(), body.end(), is_refused_control)) {
       return fail("TAPEOUT-SHUTTLE-210", number, "a control character is not allowed");
     }
     Line line{begin, end, 0, number, LineKind::blank};
@@ -419,6 +422,11 @@ class Scanner {
     if (!detail::decode_double(inner, out.value)) {
       return fail("TAPEOUT-SHUTTLE-210", line.number, "an invalid escape in a double-quoted scalar");
     }
+    // Q-TAPEOUT-103 (f), -108: an escape may not bring back a control
+    // character the scanner refuses raw (tab excepted).
+    if (std::any_of(out.value.begin(), out.value.end(), is_refused_control)) {
+      return fail("TAPEOUT-SHUTTLE-210", line.number, "an escaped control character is not allowed");
+    }
     return true;
   }
 
@@ -488,21 +496,31 @@ class Scanner {
     if (!indicator(line, c, at(pos + 1, line), Context::mapping_value, refused) || refused) {
       return false;
     }
+    const std::size_t colon = key_colon(line, pos);
+    if (colon == std::string_view::npos) {
+      return fail("TAPEOUT-SHUTTLE-210", line.number, "expected `key: value`");
+    }
+    std::size_t key_end = colon;
+    while (key_end > pos && is_blank(text_[key_end - 1])) {
+      --key_end;
+    }
+    key = std::string{text_.substr(pos, key_end - pos)};
+    after_colon = colon + 1;
+    return true;
+  }
+
+  /// The `:` ending a plain key that starts at `pos`, before any comment;
+  /// npos when the line has none.
+  [[nodiscard]] std::size_t key_colon(const Line& line, std::size_t pos) const noexcept {
     for (std::size_t i = pos; i < line.end; ++i) {
       if (text_[i] == '#' && i > pos && is_blank(text_[i - 1])) {
         break;
       }
       if (text_[i] == ':' && (i + 1 == line.end || is_blank(text_[i + 1]))) {
-        std::size_t key_end = i;
-        while (key_end > pos && is_blank(text_[key_end - 1])) {
-          --key_end;
-        }
-        key = std::string{text_.substr(pos, key_end - pos)};
-        after_colon = i + 1;
-        return true;
+        return i;
       }
     }
-    return fail("TAPEOUT-SHUTTLE-210", line.number, "expected `key: value`");
+    return std::string_view::npos;
   }
 
   bool parse_quoted_key(const Line& line, std::size_t pos, std::string& key, std::size_t& after_colon) {

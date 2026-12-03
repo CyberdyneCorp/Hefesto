@@ -53,10 +53,31 @@ TEST_CASE("Profile update: reordered checks and an unchanged profile",
   to.version = 2;
   CHECK(shuttle::diff_profiles(from, to).empty());
   CHECK(shuttle::diff_profiles(from, to).summary() ==
-        "chipfoundry-caravel version 1 -> 2: no change to slots, layers, checks, package or requires");
+        "chipfoundry-caravel version 1 -> 2: no change to pdk, top, slots, layers, checks, package, requires or "
+        "metadata_schema");
   std::swap(to.checks[0], to.checks[1]);
   const shuttle::ProfileDiff diff = shuttle::diff_profiles(from, to);
   CHECK(diff.checks.empty());
   CHECK(diff.checks_reordered);
   CHECK(diff.summary() == "chipfoundry-caravel version 1 -> 2\nchecks: order changed");
+}
+
+// Regression (round-1 review): a version that changed only the PDK, the top
+// rule or the metadata schema was summarised as "no change".
+TEST_CASE("Profile update: a change to only the PDK, top rule or metadata schema is named",
+          "[cap:tapeout-shuttle-packages][req:Program profile format]") {
+  const shuttle::ProgramProfile from = builtin("tinytapeout-sky130A");
+  shuttle::ProgramProfile to = from;
+  to.version = 2;
+  to.pdk.variants.emplace_back("sky130B");
+  CHECK(shuttle::diff_profiles(from, to).members == std::vector<std::string>{"pdk"});
+  CHECK(shuttle::diff_profiles(from, to).summary() == "tinytapeout-sky130A version 1 -> 2\nchanged pdk");
+  to = from;
+  to.top.pattern = "tt_um_x*";
+  REQUIRE(to.metadata.has_value());
+  to.metadata->schema_version = "7";
+  const shuttle::ProfileDiff diff = shuttle::diff_profiles(from, to);
+  CHECK_FALSE(diff.empty());
+  CHECK(diff.members == std::vector<std::string>{"top", "metadata_schema"});
+  CHECK(diff.summary() == "tinytapeout-sky130A version 1 -> 1\nchanged top, metadata_schema");
 }

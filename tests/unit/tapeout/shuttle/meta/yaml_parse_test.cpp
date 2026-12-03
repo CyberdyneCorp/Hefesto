@@ -165,6 +165,22 @@ TEST_CASE("malformed YAML is refused with its line", "[cap:tapeout-shuttle-packa
   CHECK(error_line("a: 1\nb: 2\nc d\n") == 3);
 }
 
+// Regression (round-1 review): double-quoted escapes decoded control
+// characters the scanner refuses raw (Q-TAPEOUT-103 (f), -108).
+TEST_CASE("an escape that decodes to a control character is refused",
+          "[cap:tapeout-shuttle-packages][req:Tiny Tapeout metadata]") {
+  for (const char* text : {"top_module: \"tt_um_a\\0b\"\n", "a: \"\\x01\"\n", "a: \"x\\ny\"\n", "a: \"\\e\"\n",
+                           "a: \"\\r\"\n", "a: \"\\u007F\"\n", "a: \"\\U0000001f\"\n", "a:\n  - \"\\b\"\n"}) {
+    INFO(text);
+    CHECK(error_code(text) == "TAPEOUT-SHUTTLE-210");
+  }
+  CHECK(error_line("a: 1\nb: \"\\0\"\n") == 2);
+  // Tab and the printable escapes stay accepted.
+  const auto ok = yaml::parse("a: \"x\\ty\\u00e9\\\"\"\n");
+  REQUIRE(ok.ok());
+  CHECK(ok.value().root().find("a")->value == "x\ty\xC3\xA9\"");
+}
+
 TEST_CASE("a key repeated in one mapping is refused", "[cap:tapeout-shuttle-packages][req:Package input limits]") {
   CHECK(error_code("a: 1\nb: 2\na: 3\n") == "TAPEOUT-SHUTTLE-212");
   CHECK(error_code("a:\n  x: 1\nb:\n  x: 2\n") == "ok");

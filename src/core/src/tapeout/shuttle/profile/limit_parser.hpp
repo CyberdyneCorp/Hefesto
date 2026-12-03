@@ -2,9 +2,12 @@
 // Copyright 2026 The Hefesto Authors
 //
 // Bounded JSON parsing for program profiles (Q-TAPEOUT-24): a SAX handler
-// that checks the depth, array and string limits on every event and forwards
-// the event to nlohmann's DOM builder only when it is within them, so an
-// over-limit document is never built. Private to tapeout/shuttle/profile.
+// that checks the depth, array and string limits and refuses a repeated key
+// on every event, and forwards the event to nlohmann's DOM builder only when
+// it passes, so an over-limit value is never added to the document. The
+// lexer itself builds a string token before the handler sees it; the 1 MiB
+// size check, made before parsing, bounds that token. Private to
+// tapeout/shuttle/profile.
 //
 // Owner: PROFILE.
 

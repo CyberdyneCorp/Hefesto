@@ -26,14 +26,16 @@ namespace codes = profile_codes;
 namespace fs = std::filesystem;
 
 /// The regular `*.json` files of `dir`, sorted by name; empty when `dir` is
-/// missing or unreadable.
+/// missing or unreadable. The listing stops after `kMaxListed` + 1 files,
+/// so a folder of any size costs a bounded scan.
 std::vector<fs::path> json_files(const fs::path& dir) {
   std::vector<fs::path> out;
   std::error_code ec;
   if (!fs::is_directory(dir, ec)) {
     return out;
   }
-  for (fs::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec)) {
+  for (fs::directory_iterator it(dir, ec), end; !ec && it != end && out.size() <= ProjectProfileSource::kMaxListed;
+       it.increment(ec)) {
     if (it->path().extension() == ".json" && it->is_regular_file(ec)) {
       out.push_back(it->path());
     }
@@ -47,14 +49,17 @@ std::vector<fs::path> json_files(const fs::path& dir) {
 ProjectProfileSource::ProjectProfileSource(const fs::path& project_dir, const pdk::Catalog* catalog,
                                            std::size_t max_files) {
   const fs::path dir = project_dir / "shuttle" / "profiles";
-  const std::vector<fs::path> files = json_files(dir);
+  std::vector<fs::path> files = json_files(dir);
+  const bool truncated = files.size() > kMaxListed;
+  files.resize(std::min(files.size(), kMaxListed));
   for (std::size_t i = 0; i < files.size() && i < max_files; ++i) {
     read_file(files[i], catalog);
   }
-  if (files.size() > max_files) {
+  if (truncated || files.size() > max_files) {
+    const std::string count = truncated ? "more than " + std::to_string(kMaxListed) : std::to_string(files.size());
     report(diag::make(codes::kProjectFileLimit,
-                      "project profile limit exceeded: " + std::to_string(files.size()) + " files in " +
-                          dir.generic_string() + ", only the first " + std::to_string(max_files) + " are read",
+                      "project profile limit exceeded: " + count + " files in " + dir.generic_string() +
+                          ", only the first " + std::to_string(max_files) + " are read",
                       diag::SourceLocation{dir.generic_string(), 0}));
   }
 }

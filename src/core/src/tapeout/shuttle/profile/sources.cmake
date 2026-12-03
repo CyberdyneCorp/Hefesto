@@ -25,6 +25,9 @@ target_sources(hefesto_core PRIVATE
 function(hefesto_shuttle_embed_profiles out_cpp)
   file(GLOB _profiles CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/assets/tapeout/shuttle/profiles/*.json")
   list(SORT _profiles)
+  # CONFIGURE_DEPENDS tracks only the file list; this re-runs the configure
+  # step when a profile's content changes.
+  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${_profiles})
   set(_arrays "")
   set(_table "")
   set(_index 0)

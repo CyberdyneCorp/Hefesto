@@ -7,6 +7,7 @@ The change `openspec/changes/m13-tapeout-shuttle` (capability `tapeout-shuttle-p
 | Entries cited by the spec before the plan (Q-TAPEOUT-15) | 1 |
 | New entries raised by the plan (Q-TAPEOUT-18 to -31) | 14 |
 | Entries raised by round 1 (Q-TAPEOUT-100 to -103) | 4 |
+| Entries raised by the round-1 review fix (Q-TAPEOUT-104 to -108) | 5 |
 | Personal items (not decided here) | 2 |
 
 **Status: approved 2026-12-02.** Every row was approved on 2026-12-02 with its recommended option, under the user's standing rule of 2026-12-02 ("follow the recommendation"); Q-TAPEOUT-24 under the standing rule for crafted-input resource limits in both modes, with the recommended values. Each entry carries `Status: approved 2026-12-02 (...)` and a `- Resolution:` line in `docs/decisions/open-questions/TAPEOUT.md`. `python3 scripts/check_milestone_readiness.py --milestone M13` reports no `tapeout-shuttle-packages` entry (checked 2026-12-02, round 1).
@@ -45,6 +46,11 @@ Rounds and workstreams are those of design D1 and D3: R1 = SCAFFOLD, PROFILE, ME
 | Q-TAPEOUT-101 | Python of the program prechecks in the capture image | (a) a pinned CPython 3.12 with one virtual environment per program and that program's own pins | approved 2026-12-02 (standing rule) | tt-support-tools' precheck pins have no CPython 3.13 wheels and cf-precheck pins `klayout` 0.29.12; round 1 needs neither. | R2 GOLDEN (task 8.6) | — (test infrastructure) |
 | Q-TAPEOUT-102 | Package path placeholders beyond `{top}`, `{pdk}`, `{slot}` | (a) profile-defined `{version}`, `{trl_kind}`, `{netlist_ext}` | approved 2026-12-02 (standing rule) | The IHP Open-Silicon-MPW tree needs the release version, the TRL document kind and the netlist extension; the built-in `ihp-openmpw` profile uses the three placeholders. | R1 PROFILE (profile data, task 3.5); R2 PACKAGE (`expand_paths`, task 6.1, with the spec amendment) | Package layout templates |
 | Q-TAPEOUT-103 | `info.yaml` reader and validation behaviours tt-support-tools leaves open | (1) as landed: duplicate keys refused, `ua[0..5]` required with analog pins, own GDS-stem message, new keys double-quoted, floats not resolved, control characters refused | approved 2026-12-02 (standing rule) | Same in both modes; each behaviour has a unit test in `tests/unit/tapeout/shuttle/meta/`. | R1 META (tasks 4.1-4.3) | Tiny Tapeout metadata; Package input limits |
+| Q-TAPEOUT-104 | ChipFoundry check names from the cf-precheck code | (a) the 17 `ALL_CHECKS` `__ref__` names in code order (`lvs` before `oeb`); `pdnmulti` gf180-only; `gpio_defines`, `pdnmulti`, `openram_sram_check`, `oeb` external | approved 2026-12-02 (standing rule) | Corrects Q-TAPEOUT-19's README-based list; the names equal the keys of cf-precheck's results (cases 09, 10). | R1 fix (profile data) | Reproduced program prechecks |
+| Q-TAPEOUT-105 | Tiny Tapeout tile with no template DEF | (a) all 17 IHP tiles of `tile_sizes.yaml`; `tiles` accepted; template selection stops with TAPEOUT-SHUTTLE-115 | approved 2026-12-02 (standing rule) | `2x1`, `3x1`, `4x1`, `6x1`, `8x1` have no `_pgvdd.def` at `9d13ff3e`. | R1 fix (profile data) | Built-in program profiles; Tiny Tapeout pin template selection |
+| Q-TAPEOUT-106 | Two profiles with the same id in one source | (a) the higher version wins, the other is ignored with TAPEOUT-SHUTTLE-117; equal versions keep the first file | approved 2026-12-02 (standing rule) | Q-TAPEOUT-22 applied inside one source. | R1 fix (`profile/sources/source.cpp`) | Built-in program profiles |
+| Q-TAPEOUT-107 | wafer.space default top and alternative layout formats | (a) optional `top.default` (`chip_top`); the layout format is chosen by the export in round 2 | approved 2026-12-02 (standing rule) | Additive model field `TopRule::default_name`. | R1 fix (model, reader, validator, profile); R2 PACKAGE (formats, task 6.1) | Program profile format; Built-in program profiles |
+| Q-TAPEOUT-108 | Reader and writer edge cases found by the review | (1) escaped control characters refused; CRLF kept on added lines; repeated JSON keys refused; Wokwi GDS stem follows `top_module` when present; `set` refuses control characters; listing bounded at 4096 entries | approved 2026-12-02 (standing rule) | Same in both modes; one regression test each. | R1 fix (META, PROFILE) | Tiny Tapeout metadata; Program profile format; Package input limits |
 
 Q-TAPEOUT-100 and -101 were first numbered -70 and -71 on the GOLDEN branch; INTEGRATION renumbered them because the parallel `m13-tapeout-fill` round-1 branch takes -70 to -73 and `m13-tapeout-signoff` takes -80 to -93. Q-TAPEOUT-100 to -103 leave room for both.
 
@@ -64,6 +70,16 @@ Appended to `openspec/specs/tapeout-shuttle-packages/spec.md` on 2026-12-02 (sce
 | Package input limits | info.yaml over a limit | Q-TAPEOUT-24 |
 | Package input limits | YAML outside the subset | Q-TAPEOUT-23, -24 |
 | Package input limits | Too many project profiles | design D12 (64 files), standing rule for crafted-input limits |
+| Program profile format | Profile update that changes only the PDK or the top rule | design D5 (staleness) |
+| Program profile format | Repeated key in a profile | Q-TAPEOUT-108 |
+| Built-in program profiles | Two project profiles with the same id | Q-TAPEOUT-22, -106 |
+| Built-in program profiles | IHP Tiny Tapeout tile table | Q-TAPEOUT-100, -105 |
+| Built-in program profiles | wafer.space default top | Q-TAPEOUT-107 |
+| Tiny Tapeout metadata | Key added to a CRLF file | Q-TAPEOUT-108 |
+| Tiny Tapeout metadata | Escaped control character | Q-TAPEOUT-103, -108 |
+| Tiny Tapeout metadata | Wokwi project with a top_module key | Q-TAPEOUT-108 |
+| Tiny Tapeout pin template selection | Tile with no template DEF | Q-TAPEOUT-105 |
+| Reproduced program prechecks | ChipFoundry names from the program code | Q-TAPEOUT-104 |
 
 ## Personal items (pending; never marked approved here)
 

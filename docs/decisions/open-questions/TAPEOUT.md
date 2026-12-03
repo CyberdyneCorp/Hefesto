@@ -260,6 +260,7 @@ Sources:
 - Options: (a) profile `chipfoundry-caravel` (sky130A only), with cf-precheck's names and order, `magic_drc` non-gating, `gpio_defines`, `pdn` and `openram_sram_check` as `external`; `caravel-user-project` kept as an alias id; no gf180mcu and no OpenFrame profile yet | (b) keep the mpw_precheck list and the gf180mcu variants | (c) also ship OpenFrame profiles, unverified
 - Recommendation: (a). It matches the program's current tool; the gf180mcu variants and OpenFrame are not documented, so shipping them would invent rules.
 - Resolution: approved 2026-12-02 as recommended: (a). `tapeout-shuttle-packages` "Built-in program profiles" and "Reproduced program prechecks" amended on 2026-12-02.
+- Correction: the check names, their order and the `external` list above come from cf-precheck's README; Q-TAPEOUT-104 replaces them with the code's `ALL_CHECKS` names and order (`pdnmulti`, `metalcheck`, `klayout_met_min_ca_density`, `klayout_zeroarea`, `lvs` before `oeb`; `oeb` external).
 
 ### Q-TAPEOUT-20: wafer.space seal ring and fill responsibility
 - Kind: ambiguity
@@ -798,3 +799,49 @@ Sources:
 - Options: (1) as implemented: (a) refused with TAPEOUT-SHUTTLE-212, since a round-trip edit cannot tell which copy to change; (b) required, per the spec's "plus analog pin keys", and optional when `analog_pins = 0` as in tt-support-tools; (c) Hefesto's own message "The GDS file stem '<stem>' must equal top_module '<top>'" (TAPEOUT-SHUTTLE-235); (d) a new string key is written double-quoted, the template's style, and an edited value keeps its original style; (e) floats and sexagesimal values are not resolved, so `yaml_version: 6.0` is reported unsupported; (f) control characters other than tab refused, a byte-order mark accepted only at offset 0, invalid UTF-8 passed through | (2) copy PyYAML for (a), (e) and (f)
 - Recommendation: (1). The profile files never use floats, and refusing duplicates keeps every edit unambiguous.
 - Resolution: approved 2026-12-02 as recommended: (1), both modes, as landed in round 1 (`meta/yaml/scanner.cpp`, `meta/tinytapeout/info_yaml.cpp`; tests in `tests/unit/tapeout/shuttle/meta/`).
+
+### Q-TAPEOUT-104: ChipFoundry check names, order and external items from the cf-precheck code
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by the `m13-tapeout-shuttle` round-1 review fix. Same in both `magic-compat` modes (profile data). Corrects the check list of Q-TAPEOUT-19's finding, which was read from cf-precheck's README.
+- Finding: cf-precheck @ `fd84d3a6` names its checks by each class's `__ref__` in `src/cf_precheck/check_manager.py:47-65` (`ALL_CHECKS`), and its results use those names: `topcell_check`, `gpio_defines`, `pdnmulti`, `metalcheck`, `xor`, `magic_drc`, `klayout_feol`, `klayout_beol`, `klayout_offgrid`, `klayout_met_min_ca_density`, `klayout_pin_label_purposes_overlapping_drawing`, `klayout_zeroarea`, `spike_check`, `illegal_cellname_check`, `openram_sram_check`, `lvs`, `oeb`. Five differ from the README (`pdn`, `metal_check`, `klayout_metal_minimum_clear_area_density`, `klayout_zero_area`, and `oeb` before `lvs`). `build_sequence` skips a check by PDK and project type: `pdnmulti` runs on gf180mcuC/D digital projects only (never on sky130A), `metalcheck` on `mini` projects only, and `magic_drc` is `__optional__`. `oeb` runs `be_checks/run_oeb_check` (an extraction-based check); Q-TAPEOUT-19 named only `gpio_defines`, `pdn` and `openram_sram_check` as external, while the spec's repository-policy list also has OEB.
+- Options: (a) the 17 `ALL_CHECKS` names in that order; `pdnmulti` kept with `pdk_variants` gf180mcuC/D so it never applies to the sky130A profile; `metalcheck` kept and noted as mini-only (the profile model has no project type yet); `gpio_defines`, `pdnmulti`, `openram_sram_check` and `oeb` `external`; the spec's ChipFoundry list and repository-policy list amended to these names | (b) keep the README names and map them to the code names when comparing | (c) drop the checks that never run on a sky130A user_project_wrapper (`pdnmulti`, `metalcheck`)
+- Recommendation: (a). The names then equal the keys of cf-precheck's own results, which TAPEOUT-SHUTTLE-09 and -10 compare in round 2, and the list stays the program's whole sequence.
+- Resolution: approved 2026-12-02 as recommended: (a). `assets/tapeout/shuttle/profiles/chipfoundry-caravel.json`; spec "Reproduced program prechecks" (list, repository-policy list, cf ref, scenario "ChipFoundry names from the program code"); test `tests/unit/tapeout/shuttle/profile/builtin_test.cpp`. A per-item project type (digital, analog, mini, openframe) is left to round 2 if the checklist needs it.
+
+### Q-TAPEOUT-105: Tiny Tapeout tile with no template DEF
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by the `m13-tapeout-shuttle` round-1 review fix. Same in both `magic-compat` modes.
+- Finding: tt-support-tools @ `9d13ff3e` `tech/ihp-sg13g2/tile_sizes.yaml` and `tech/ihp-sg13cmos5l/tile_sizes.yaml` list 17 tiles; `2x1`, `3x1`, `4x1`, `6x1` and `8x1` have no `tt_block_<tiles>_pgvdd.def` under `tech/<pdk>/def/` at that commit. The program's loader accepts those `tiles` values (it validates against `tile_sizes.yaml`); its precheck would then fail to open the template DEF. Q-TAPEOUT-100 (a) takes die areas from the template DEFs, which these tiles lack.
+- Options: (a) list all 17 tiles in the IHP profiles, the five without a DEF with their `tile_sizes.yaml` size and no `template_def`; `info.yaml` validation accepts them; the pin-template selection reports TAPEOUT-SHUTTLE-115 naming the missing file, so export stops before writing; the weekly drift job (Q-TAPEOUT-21) reports when the DEFs appear | (b) leave the five tiles out (the profile then refuses a value the program accepts) | (c) derive a template for them
+- Recommendation: (a). Validation matches the program, and no package is produced for a tile the program itself cannot harden.
+- Resolution: approved 2026-12-02 as recommended: (a). `assets/tapeout/shuttle/profiles/tinytapeout-ihp-*.json`; spec scenarios "IHP Tiny Tapeout tile table" and "Tile with no template DEF"; tests in `builtin_test.cpp` (tile tables of all four PDKs against `tile_sizes.yaml`) and `tt_template_test.cpp`.
+
+### Q-TAPEOUT-106: Two profiles with the same id in one source
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by the `m13-tapeout-shuttle` round-1 review fix. Same in both `magic-compat` modes.
+- Finding: Q-TAPEOUT-22 and design D4 say the highest version of an id wins between sources; round 1 refused the second file of one project folder as a duplicate, so `a.json` at version 1 hid `b.json` at version 2.
+- Options: (a) inside one source too, the higher version is used and the other file is ignored with a TAPEOUT-SHUTTLE-117 warning naming both files; on equal versions the file first in file-name order is kept | (b) refuse both files | (c) keep the first file (round 1)
+- Recommendation: (a). It is the Q-TAPEOUT-22 rule applied without exception, and the warning tells the user which file is dead.
+- Resolution: approved 2026-12-02 as recommended: (a). `profile/sources/source.cpp`; code TAPEOUT-SHUTTLE-117; spec scenario "Two project profiles with the same id"; test `sources_test.cpp`.
+
+### Q-TAPEOUT-107: wafer.space default top and alternative layout formats
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by the `m13-tapeout-shuttle` round-1 review fix. Same in both `magic-compat` modes.
+- Finding: the spec gives wafer.space's top as "`chip_top` by default, equal to the file stem unless overridden" and its layout file as `<top>.gds`, `.gds.gz` or `.oas` (Tiny Tapeout also allows `.oas`); the profile format had no default for a pattern rule and no way to list alternative layout formats.
+- Options: (a) add an optional `default` member to `top` (the wafer.space profile sets `chip_top`; a literal rule's default must be one of its names) now; leave the layout-format choice to round 2 PACKAGE, where the export's format option picks one of `gds`, `gds.gz` or `oas` for the profile's layout entry | (b) a literal `chip_top` rule (forbids the override the spec allows) | (c) list three optional layout entries now (then none is required)
+- Recommendation: (a). The default is data the wizard and CLI need; the format choice belongs to the export options and needs no profile change if the layout entry's generator is chosen at export time.
+- Resolution: approved 2026-12-02 as recommended: (a). `TopRule::default_name` (additive model field), reader and validator; `assets/tapeout/shuttle/profiles/waferspace-gf180mcu.json`; spec "Program profile format" and scenario "wafer.space default top"; tests in `reader_test.cpp`, `validate_test.cpp`, `builtin_test.cpp`. Layout formats: R2 PACKAGE (task 6.1).
+
+### Q-TAPEOUT-108: Reader and writer edge cases found by the round-1 review
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by the `m13-tapeout-shuttle` round-1 review fix. Same in both `magic-compat` modes (Magic has no such reader); crafted-input limits under the standing rule for resource limits.
+- Finding: six cases no row covered:
+  - (a) a double-quoted `info.yaml` escape (`\0`, `\x01`, `\n`, `\e`, ...) decoded a control character that Q-TAPEOUT-103 (f) refuses raw, so `top_module: "tt_um_a\0b"` parsed;
+  - (b) a key added to a CRLF `info.yaml` was preceded by a bare LF, leaving mixed line ends;
+  - (c) the JSON profile reader kept the last of two equal keys (`{"version": 1, "version": 9}` loaded as 9), unlike the `info.yaml` reader;
+  - (d) for a Wokwi project with a `top_module` key, the GDS stem was compared with `tt_um_wokwi_<id>`, while `precheck.py:450-452` uses `top_module` when present;
+  - (e) `Document::set` could write a value with a control character that the reader then refuses;
+  - (f) the project profile folder listing collected every `*.json` entry before applying the 64-file limit.
+- Options: (1) (a) refused with TAPEOUT-SHUTTLE-210 like a raw control character (tab still allowed); (b) the added line takes the line end of the line it follows (at the end of an unterminated file, the file's first line end); (c) refused with TAPEOUT-SHUTTLE-110 naming the key; (d) the stem is compared with `top_module` when the key is present, else `tt_um_wokwi_<wokwi_id>`; (e) refused with TAPEOUT-SHUTTLE-220; (f) the listing stops after 4096 `*.json` entries, reported as "more than 4096 files" | (2) copy PyYAML / nlohmann for (a) and (c) (accept the escape; keep the last key)
+- Recommendation: (1). A control character never reaches a file name or Verilog, a CRLF file stays CRLF, both readers refuse ambiguous duplicates, and the GDS check matches the program.
+- Resolution: approved 2026-12-02 as recommended: (1). `meta/yaml/scanner.cpp`, `meta/yaml/document.cpp`, `profile/limit_parser.cpp`, `meta/tinytapeout/info_yaml.cpp`, `profile/sources/project.cpp`; spec scenarios "Escaped control character", "Key added to a CRLF file", "Wokwi project with a top_module key", "Repeated key in a profile"; one regression test each in `tests/unit/tapeout/shuttle/`.

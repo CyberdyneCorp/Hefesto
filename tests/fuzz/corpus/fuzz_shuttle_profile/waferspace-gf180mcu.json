@@ -34,7 +34,8 @@
   ],
   "top": {
     "pattern": "*",
-    "equals_file_stem": true
+    "equals_file_stem": true,
+    "default": "chip_top"
   },
   "layers": {
     "valid": [],

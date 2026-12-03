@@ -213,6 +213,23 @@ TEST_CASE("a Wokwi project derives its top module", "[cap:tapeout-shuttle-packag
   CHECK(validate_text(zero) == std::vector<std::string>{"Please provide a valid Wokwi project ID"});
 }
 
+// Regression (round-1 review): the GDS stem of a Wokwi project was always
+// compared with tt_um_wokwi_<id>; precheck.py uses top_module when present.
+TEST_CASE("Wokwi project with a top_module key: the GDS stem follows top_module",
+          "[cap:tapeout-shuttle-packages][req:Tiny Tapeout metadata]") {
+  const std::string text = "project:\n  title: t\n  author: a\n  description: d\n  language: Wokwi\n  wokwi_id: 1234\n"
+                           "  top_module: \"tt_um_custom\"\n  clock_hz: 0\n  tiles: 1x1\n" +
+                           pinout(false) + "yaml_version: 6\n";
+  auto doc = yaml::parse(text);
+  REQUIRE(doc.ok());
+  const auto info = tt::InfoYaml::from(doc.value());
+  CHECK(info.top_module == "tt_um_wokwi_1234");  // project_info.py's top module
+  CHECK(tt::validate(info, tt_profile(), {.gds_file = "gds/tt_um_custom.gds"}).empty());
+  const auto stem = tt::validate(info, tt_profile(), {.gds_file = "gds/tt_um_wokwi_1234.gds"});
+  REQUIRE(stem.size() == 1);
+  CHECK(stem[0].text == "The GDS file stem 'tt_um_wokwi_1234' must equal top_module 'tt_um_custom'");
+}
+
 TEST_CASE("unknown keys are preserved through validation and edits",
           "[cap:tapeout-shuttle-packages][req:Tiny Tapeout metadata]") {
   const std::string text = project("  doc_link: \"https://example.org\"\n  custom: {}\n") + pinout(false) +

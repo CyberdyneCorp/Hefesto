@@ -61,6 +61,10 @@ struct TopRule {
   std::string pattern;                // Kind::pattern, e.g. "tt_um_*"
   std::string from_field;             // Kind::from_field, e.g. "top_cell_name"
   bool equals_file_stem = false;      // the layout file stem must equal the top name
+  /// JSON `default`: the name proposed when the user names no top, for a
+  /// pattern or from_field rule (wafer.space `chip_top`); empty when the
+  /// program has none. A literal rule's default is its first name.
+  std::string default_name;
 
   friend bool operator==(const TopRule&, const TopRule&) = default;
 };

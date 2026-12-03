@@ -8,6 +8,7 @@
 #include "tapeout/shuttle/profile/limit_parser.hpp"
 
 #include <cstddef>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -38,7 +39,7 @@ class LimitHandler {
   bool string(json::string_t& value) { return item() && text(value) && dom_.string(value); }
   bool binary(json::binary_t& value) { return item() && dom_.binary(value); }
   bool start_object(std::size_t size) { return item() && open(false) && dom_.start_object(size); }
-  bool key(json::string_t& name) { return text(name) && dom_.key(name); }
+  bool key(json::string_t& name) { return text(name) && unique(name) && dom_.key(name); }
   bool end_object() {
     frames_.pop_back();
     return dom_.end_object();
@@ -65,7 +66,17 @@ class LimitHandler {
   struct Frame {
     bool array = false;
     std::size_t items = 0;
+    std::set<std::string> keys;  // an object's member names so far
   };
+
+  /// Refuses a member name already used in the innermost object
+  /// (Q-TAPEOUT-108): nlohmann's DOM builder would keep the last value.
+  bool unique(const json::string_t& name) {
+    if (frames_.empty() || frames_.back().keys.insert(name).second) {
+      return true;
+    }
+    return fail(codes::kDuplicate, "profile key \"" + name + "\" appears more than once in one object");
+  }
 
   /// Counts one value inside the innermost array.
   bool item() {
@@ -84,7 +95,7 @@ class LimitHandler {
       return fail(codes::kDepthLimit,
                   "profile depth limit exceeded: nesting deeper than " + std::to_string(limits_.max_depth));
     }
-    frames_.push_back(Frame{array, 0});
+    frames_.push_back(Frame{array, 0, {}});
     return true;
   }
 

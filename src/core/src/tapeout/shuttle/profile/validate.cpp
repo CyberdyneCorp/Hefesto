@@ -80,19 +80,28 @@ diag::Status check_pdk(const PdkRule& pdk, const pdk::Catalog& catalog) {
   return diag::Done{};
 }
 
+/// The rule a literal top rule breaks, or empty.
+std::string literal_rule(const TopRule& top) {
+  if (top.literals.empty()) {
+    return "literal names no cell";
+  }
+  if (std::any_of(top.literals.begin(), top.literals.end(), [](const std::string& name) { return name.empty(); })) {
+    return "literal has an empty cell name";
+  }
+  if (!top.default_name.empty() &&
+      std::find(top.literals.begin(), top.literals.end(), top.default_name) == top.literals.end()) {
+    return "default \"" + top.default_name + "\" is not one of the literal names";
+  }
+  return {};
+}
+
 diag::Status check_top(const TopRule& top) {
   const auto error = [](const std::string& what) { return diag::make(codes::kTopRule, "top rule: " + what); };
   switch (top.kind) {
-    case TopRule::Kind::literal:
-      if (top.literals.empty()) {
-        return error("literal names no cell");
-      }
-      for (const std::string& name : top.literals) {
-        if (name.empty()) {
-          return error("literal has an empty cell name");
-        }
-      }
-      return diag::Done{};
+    case TopRule::Kind::literal: {
+      const std::string rule = literal_rule(top);
+      return rule.empty() ? diag::Status{diag::Done{}} : diag::Status{error(rule)};
+    }
     case TopRule::Kind::pattern:
       return top.pattern.empty() ? diag::Status{error("pattern is empty")} : diag::Status{diag::Done{}};
     case TopRule::Kind::from_field:
