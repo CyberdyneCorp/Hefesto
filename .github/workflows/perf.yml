@@ -2311,7 +2311,11 @@ jobs:
             echo "LEG-MZ-25 and LEG-MZ-26 are left out until the walled-in destination fix of the MZ engine lands;"
             echo "LEG-MZ-10 and LEG-MZ-15 because Magic crashes in them (no Magic count)."
           } >> "$GITHUB_STEP_SUMMARY"
-          exit "$status"
+          # Report-only until m10-plot-route task 14.2 is met (user decision of 2026-12-02):
+          # a miss is a warning, not a failure. Restore `exit "$status"` when 14.2 lands.
+          if [ "$status" -ne 0 ]; then
+            echo "::warning title=Maze-route instruction gate (report-only until task 14.2)::route_gate.py exited $status; see the step summary"
+          fi
 
       - name: Wall time against Magic (same runner, information)
         if: always() && steps.select.outputs.run == 'true'
@@ -2348,7 +2352,10 @@ jobs:
             cat route-bench/agent-route.txt
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
-          exit "$status"
+          # Report-only until m10-plot-route task 14.2 is met (user decision of 2026-12-02).
+          if [ "$status" -ne 0 ]; then
+            echo "::warning title=Agent route (report-only until task 14.2)::route_bench.py exited $status; see the step summary"
+          fi
 
       - uses: actions/upload-artifact@v4
         if: always() && steps.select.outputs.run == 'true'
