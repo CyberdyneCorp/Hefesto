@@ -282,7 +282,7 @@ Compatibility: exact with magic-compat ON; with it OFF the DRC check plane does 
 - **THEN** scale = 2.0, 1/scale = 0.5 is not an integer, so scale_over_2 = 1 and the image is 50 pixels wide with antialiasing
 
 #### Scenario: Image size over a pending DRC check area
-- **GIVEN** a technology whose DRC halo is 20, `drc off`, metal1 painted by command over (0,0)-(100,10) (leaving `checkpaint` over (-20,-20)-(120,30)), the box (-50,-50)-(150,60) and `plot pnm halo 100` (Q-MISC-136, MISC-PLOT-21)
+- **GIVEN** a technology whose DRC halo is 20, `drc off`, an expanded subcell with metal1 over (0,0)-(100,10) placed by `getcell` (which leaves `checkpaint` over (-20,-20)-(120,30) in the parent), the box (-50,-50)-(150,60) and `plot pnm halo 100` (Q-MISC-136, MISC-PLOT-21)
 - **WHEN** the plot is written with magic-compat ON
 - **THEN** B is (-20,-20)-(120,30), scale = 1.4 and the file starts with `P6\n100 35\n255\n`; the check area is drawn as background
 - **AND** with magic-compat OFF B is the metal1 bar and the file starts with `P6\n100 10\n255\n` (Q-MISC-137)

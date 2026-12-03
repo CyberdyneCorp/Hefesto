@@ -69,7 +69,7 @@ Cases to be captured by running Magic (fc5daa9e) headless. "minimal tech" means 
 | MISC-PLOT-18 | plot-output | `plot pnm out 100`, `plot pnm ./out2 100`, `plot pnm sub.d/out3 100` | file names (out.pnm, out2, sub.d/out3) | Plot command and plotted region (extension rule, Q-MISC-55, ON) |
 | MISC-PLOT-19 | plot-output | empty area; `pnmbackground 0`; `pnmdownsample 1` | stdout, bg.pnm, ds.pnm | PNM rasterisation and file format; Plot parameters |
 | MISC-PLOT-20 | plot-output | tech plot section errors: line before `style`, three-field `style`, unknown style, four-field ps line, non-integer second field, bad third field; a well-formed `versatec` block (2- and 17-field lines) and a `gremlin` block | tech-load messages | Technology plot section structure; PostScript style lines; Raster printer and legacy plot devices |
-| MISC-PLOT-21 | plot-output | `drc off`; `paint m1` over (0,0)-(100,10) with one m1 spacing rule of 20 (the DRC halo); box (-50,-50)-(150,60); `plot pnm halo 100` | stdout, halo.pnm | PNM rasterisation and file format (Q-MISC-136: the pending DRC check area enters the image size, ON) |
+| MISC-PLOT-21 | plot-output | `drc off`; `getcell sub` (m1 over (0,0)-(100,10)) with one m1 spacing rule of 20 (the DRC halo), expanded; box (-50,-50)-(150,60); `plot pnm halo 100` | stdout, halo.pnm | PNM rasterisation and file format (Q-MISC-136: the pending DRC check area enters the image size, ON) |
 
 ## Authoring status (M1, M2)
 
