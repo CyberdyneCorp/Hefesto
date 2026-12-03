@@ -1,0 +1,6 @@
+{
+  "set": {
+    "project.tiles": "2x2",
+    "project.top_module": "tt_um_hefesto_counter"
+  }
+}

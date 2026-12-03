@@ -807,3 +807,12 @@ Each entry records a Magic behavior (at commit fc5daa9e) that looks accidental, 
 - Evidence: plow/PlowYank.c:107-220, plow/PlowMain.c:1745-1790
 - Options: replicate the loading heuristics exactly | load the whole cell
 - Recommendation: load the whole cell, and use golden cases with distant material (LEG-PL-21) to detect any divergence.
+
+### Q-LEGACY-148: Route distances past int range in the maze engine
+- Kind: bug (crafted input)
+- Status: approved 2026-12-03 (standing rule of 2026-11-25 for crafted-input resource limits; raised by the M10 round 5 review fix pass; implemented as recommended)
+- Magic behavior: the mzrouter adds and multiplies route-type widths, spacings and the minimum pitch (bloats, the bounds halo, `30 * min_pitch`, the context radius) in `int`; a crafted style with huge values overflows (undefined behaviour in C).
+- Evidence: mzrouter/mzTech.c, mzrouter/mzInit.c (bounds increment), mzrouter/mzBlock.c (bloats)
+- Options: (a) cap each width, length and spacing once when the style is loaded | (b) saturate every sum in the engine | (c) replicate
+- Recommendation: (a) with `kMaxRouteDistance` = 2^25 (a `static_assert` checks that 30 x the pitch fits an int); (b) costs about 16k instructions per route and broke the instruction gate on LEG-MZ-07 and -29.
+- Resolution: approved 2026-12-03 as recommended: (a), in `load_style` (src/core/src/route/maze/), both magic-compat modes; `route::derived_window_scale` sums the pitch in 64 bits. Regression tests in tests/unit/route/maze/ fail without the fix.

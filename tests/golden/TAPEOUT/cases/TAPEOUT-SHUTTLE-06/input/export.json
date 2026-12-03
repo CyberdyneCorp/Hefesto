@@ -1,0 +1,8 @@
+{
+  "profile": "tinytapeout-sky130A",
+  "top": "tt_um_hefesto_inv",
+  "target": "a clone of ttsky-verilog-template @ a42e6662 (/opt/programs)",
+  "untouched": [
+    ".github/"
+  ]
+}

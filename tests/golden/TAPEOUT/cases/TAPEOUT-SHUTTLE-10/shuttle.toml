@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The Hefesto Authors
+# Written by tools/golden/authoring/shuttle_cases.py; do not edit.
+schema = 1
+id = "TAPEOUT-SHUTTLE-10"
+area = "TAPEOUT"
+capability = "tapeout-shuttle-packages"
+requirements = ["Generated companion views"]
+oracle = "hand-derived"
+status = "hand"
+note = "The message text and code are PACKAGE's (R2); the hand oracle fixes the verdict and the missing pins."
+
+[[outputs]]
+path = "expected/hand/error.json"
+comparator = "bytes"
+masks = []

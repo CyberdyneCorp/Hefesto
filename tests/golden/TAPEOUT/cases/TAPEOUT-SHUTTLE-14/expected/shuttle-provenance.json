@@ -1,0 +1,21 @@
+{
+  "case": "TAPEOUT-SHUTTLE-14",
+  "captured_by": "tools/golden/shuttle_validate.py capture",
+  "image": "hefesto-golden, --build-arg WITH_PROGRAM_TOOLS=1 (tools/golden/container/Containerfile)",
+  "runner": "container --network=none",
+  "env": {
+    "TZ": "UTC",
+    "LC_ALL": "C"
+  },
+  "captured_at": "2026-12-02T16:21:52Z",
+  "tools": {
+    "coreutils": {
+      "repo": "https://www.gnu.org/software/coreutils/",
+      "commit": "",
+      "version": "sha256sum (GNU coreutils) 9.7"
+    }
+  },
+  "outputs": {
+    "program/MANIFEST.sha256": "21a9fd208f5bc1c8254442fa338772a05510fd107c8a556636ee984c1009dc5e"
+  }
+}

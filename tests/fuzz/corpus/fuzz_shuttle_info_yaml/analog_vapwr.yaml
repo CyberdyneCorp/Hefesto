@@ -1,0 +1,24 @@
+---
+# Hefesto-authored seed: an analog project with VAPWR and quoted styles.
+project:
+  title:        'Analog ''demo'''
+  author:       "Hefesto \"test\""
+  description:  plain text # comment
+  language:     Verilog
+  clock_hz:     0x10
+  tiles:        "1x2"
+  analog_pins:  2
+  uses_vapwr:   yes
+  top_module:   tt_um_analog
+  source_files:
+  - project.v
+  - "cells.v"
+  extra:
+    nested: {}
+    list: []
+pinout:
+  ui[0]: "in"
+  ua[0]: ""
+  ua[1]: ~
+yaml_version: 6
+...

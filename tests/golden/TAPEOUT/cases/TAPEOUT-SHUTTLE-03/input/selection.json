@@ -1,0 +1,26 @@
+[
+  {
+    "name": "sky130-analog-vapwr",
+    "tech": "sky130A"
+  },
+  {
+    "name": "sky130-analog",
+    "tech": "sky130A"
+  },
+  {
+    "name": "ihp-digital",
+    "tech": "ihp-sg13g2"
+  },
+  {
+    "name": "gf180-digital",
+    "tech": "gf180mcuD"
+  },
+  {
+    "name": "gf180-analog-vapwr",
+    "tech": "gf180mcuD"
+  },
+  {
+    "name": "sky130-digital",
+    "tech": "sky130A"
+  }
+]

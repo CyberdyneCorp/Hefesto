@@ -1,0 +1,10 @@
+{
+  "id": "test-unknown-key",
+  "version": 1,
+  "title": "Unknown keys are kept",
+  "url": "https://example.org/",
+  "pdk": {"family": "sky130", "variants": ["sky130A"], "foundry_note": "kept"},
+  "top": {"literal": "chip_top"},
+  "package": [{"path": "gds/{top}.gds", "generator": "gds", "required": true, "compress_level": 9}],
+  "future_key": {"a": [1, 2, 3]}
+}
