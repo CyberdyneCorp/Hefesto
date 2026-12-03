@@ -89,6 +89,22 @@ class StripPlane {
  public:
   explicit StripPlane(bool vertical_strips = false) : vertical_(vertical_strips) {}
 
+  /// A deep copy (the walled-in destination check generates blockage on
+  /// a copy of the planes); the visit counter starts at zero.
+  StripPlane(const StripPlane& other) : vertical_(other.vertical_), plane_(other.plane_.clone()), tiles_(other.tiles_) {}
+  StripPlane& operator=(const StripPlane& other) {
+    if (this != &other) {
+      vertical_ = other.vertical_;
+      plane_ = other.plane_.clone();
+      tiles_ = other.tiles_;
+      visited_ = 0;
+    }
+    return *this;
+  }
+  StripPlane(StripPlane&&) noexcept = default;
+  StripPlane& operator=(StripPlane&&) noexcept = default;
+  ~StripPlane() = default;
+
   /// Paints `row` over `area` (original coordinates), clipped to the usable
   /// plane; an area without extent does nothing (DBPaintPlane's test).
   void paint(const db::Rect& area, const db::PaintRow& row);
@@ -117,15 +133,30 @@ class StripPlane {
   [[nodiscard]] db::Rect bounding_box() const;
 
   [[nodiscard]] bool vertical() const noexcept { return vertical_; }
-  [[nodiscard]] std::size_t tile_count() const { return plane_.tile_count(); }
+  /// The number of tiles, kept up to date by paint() (constant time, for
+  /// the search-memory account of every lazy blockage generation).
+  [[nodiscard]] std::size_t tile_count() const noexcept { return tiles_; }
+  /// The number of tiles counted over the whole plane (tests); the tiles
+  /// it visits are added to visited_tiles().
+  [[nodiscard]] std::size_t counted_tiles() const {
+    const std::size_t n = plane_.tile_count();
+    visited_ += n;
+    return n;
+  }
+  /// The tiles visited to keep and check the count so far.
+  [[nodiscard]] std::uint64_t visited_tiles() const noexcept { return visited_; }
 
  private:
   [[nodiscard]] db::Rect stored(const db::Rect& r) const noexcept;
   [[nodiscard]] db::Point stored(db::Point p) const noexcept;
   [[nodiscard]] StripTile view(const db::TileView& t) const noexcept;
 
+  [[nodiscard]] std::size_t tiles_near(const db::Rect& stored_area) const;
+
   bool vertical_;
   db::Plane plane_;
+  std::size_t tiles_ = 1;  // a new plane is one space tile
+  mutable std::uint64_t visited_ = 0;
 };
 
 }  // namespace hefesto::route::maze::detail

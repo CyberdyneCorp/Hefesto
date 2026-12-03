@@ -23,9 +23,9 @@ The view export (`display/export/`, owner EXPORT) is part of the display
 area: its codes are `DISPLAY-EXPORT-*` in [display.md](display.md).
 
 The scaffold (tasks.md 3.1) declared no code; PLOTTECH (tasks 4.1, 4.2)
-adds the TECH codes below. Until a workstream lands its
-part, the `plot` command and the area-contract functions report
-`CORE-NOTIMPL-010` ([../codes.md](../codes.md)).
+adds the TECH codes below. Until a workstream landed its
+part, the `plot` command and the area-contract functions reported
+`CORE-NOTIMPL-010` ([../codes.md](../codes.md)), retired at the M10 exit.
 
 ## PLOTTECH
 

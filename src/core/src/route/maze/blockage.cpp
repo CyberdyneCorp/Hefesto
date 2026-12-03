@@ -19,10 +19,6 @@ namespace hefesto::route::maze::detail {
 
 namespace {
 
-// Approximate bytes of one plane tile (tile record and stitches) for the
-// search-memory account (Q-LEGACY-48).
-constexpr std::size_t kTileBytes = 64;
-
 // DBAllButSpaceAndDRCBits.
 tech::TypeMask all_but_space_and_drc() {
   tech::TypeMask m = tech::TypeMask::all();
@@ -199,13 +195,16 @@ void Engine::extend_bounds(const db::Rect& r) {
   check_memory();  // callers stop on interrupted() (Q-LEGACY-48)
 }
 
-// The planes' share of the search-memory account (Q-LEGACY-48).
+// The planes' share of the search-memory account (Q-LEGACY-48). The planes
+// keep their tile counts as they are painted, so this is constant time per
+// lazy blockage generation (it recounted every tile before, a quarter of
+// the samples of LEG-MZ-25's long search).
 void Engine::account_planes() {
   std::size_t tiles = h_bounds_.tile_count() + v_bounds_.tile_count();
   for (const EngineType& t : types_) {
     tiles += t.h.tile_count() + t.v.tile_count();
   }
-  plane_bytes_ = tiles * kTileBytes;
+  plane_bytes_ = tiles * kPlaneTileBytes;
 }
 
 }  // namespace hefesto::route::maze::detail

@@ -488,3 +488,18 @@ Compatibility: native
 - **GIVEN** a layout window with a box in its root cell
 - **WHEN** the user chooses File > "Export Image…", picks PostScript and the file `chip.ps`
 - **THEN** the console shows `plot postscript chip.ps` and the file is the same as the command writes
+
+#### Scenario: Export the whole cell with a box in it
+- **GIVEN** a layout window whose root cell holds the box, and the dialog's area set to Cell
+- **WHEN** the user exports as PostScript
+- **THEN** the console shows `pushbox`, `box values` with the cell's bounding box, the `plot postscript` line and `popbox`; the file is the plot of the whole cell and the box is as it was before
+
+#### Scenario: Export size limits in the dialog
+- **GIVEN** the Export Image dialog
+- **WHEN** the PNM width is outside 1 to 65 535 pixels, or a PNG side is outside 1 to 16 384 pixels
+- **THEN** the dialog shows the PLOT-PNM-003 or DISPLAY-EXPORT-001 error and Export is disabled
+
+#### Scenario: PNG export says what it leaves out
+- **GIVEN** the Export Image dialog with PNG chosen
+- **WHEN** it is shown
+- **THEN** the size defaults to the window's pixel size, the area and layers are disabled with the reason, and an ◆ note says that bitmap-font label text and cell names are not drawn (Q-MISC-111 (a)); the console shows a `#` comment line for the export
