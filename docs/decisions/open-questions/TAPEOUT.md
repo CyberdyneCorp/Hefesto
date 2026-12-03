@@ -820,7 +820,7 @@ Sources:
   - (a) The full 70 µm tile boxes, even past the extent.
   - (b) The window clipped to the extent: covered area over the window area inside the layout.
 - Recommendation: (b). It matches the reference's `xfrac`/`yfrac` weighting and equals the true density of a layout made of whole tiles.
-- Implemented: (b) (`src/core/src/tapeout/fill/density/stepped_run.cpp`).
+- Implemented: (b) (`src/core/src/tapeout/fill/density/stepped_run.cpp`): both the covered area and the window area are taken inside the extent, so paint past `FIXED_BBOX` raises the reference value only.
 
 ### Q-TAPEOUT-76: The sky130 KLayout precheck measures merged area
 - Kind: magic-difference

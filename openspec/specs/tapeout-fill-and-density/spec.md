@@ -348,7 +348,7 @@ Compatibility: native
 - **THEN** the view SHALL zoom to that window and show its coverage value
 
 ### Requirement: In-process execution on every platform
-Fill generation and every density rule SHALL run in-process with no external tools. This applies on Linux, macOS and iPadOS. The reference scripts are host mechanics and are informative. Hefesto SHALL NOT invoke a Magic subprocess, Python, Tcl wrapper scripts, `/tmp` files or multiprocessing pools. Long runs SHALL report progress per tile and SHALL be cancellable. Cancelling SHALL leave the previous fill cell unchanged.
+Fill generation and every density rule SHALL run in-process with no external tools. This applies on Linux, macOS and iPadOS. The reference scripts are host mechanics and are informative. Hefesto SHALL NOT invoke a Magic subprocess, Python, Tcl wrapper scripts, `/tmp` files or multiprocessing pools. Long runs SHALL report progress per tile and SHALL be cancellable; the density checks SHALL also report progress and check for cancellation once per window row of each rule. Cancelling SHALL leave the previous fill cell unchanged.
 
 The per-tile GDS streams of the sky130 flow SHALL be held in memory and spilled to the project cache (`<project>/.hefesto/cache/tapeout-fill/`) when together they exceed 512 MiB; the cache files SHALL be removed after the final write. With `-keep`, the tile files SHALL be written next to the output, as the reference does (Q-TAPEOUT-47).
 
@@ -362,7 +362,7 @@ Compatibility: native
 - **THEN** the result SHALL be identical to the result on macOS for the same input
 
 ### Requirement: Fill recipe and rule-set data
-Fill recipes and density rule sets SHALL be JSON files with a `schema` version (Q-TAPEOUT-45). Each file holds the recipes and rule sets of one PDK family. Every rule SHALL carry its source trace (the deck or script and the rule name). Unknown fields, a wrong `schema` value, a missing required field, or a value of the wrong type SHALL reject the whole file with `TAPEOUT-FILLGEN-002` (recipes) or `TAPEOUT-DENSITY-002` (rule sets), naming the file, the JSON path and the problem; a rejected file contributes nothing.
+Fill recipes and density rule sets SHALL be JSON files with a `schema` version (Q-TAPEOUT-45). Each file holds the recipes and rule sets of one PDK family. Every rule SHALL carry its source trace (the deck or script and the rule name). Unknown fields, a wrong `schema` value, a missing required field, or a value of the wrong type SHALL reject the whole file with `TAPEOUT-FILLGEN-002` (recipes) or `TAPEOUT-DENSITY-002` (rule sets), naming the file, the JSON path and the problem; a rejected file contributes nothing. A value that a run could not use SHALL reject the file the same way: a rule's `layer` that is neither a density-style layer name nor GDS terms `L/D` (D a comma list of datatypes and ranges `a-b` with b ≥ a, or `a-*`; numbers 0 to 65535) joined by `+` and `-`; a `step_um` larger than its `window_um`; an `x28_map` that remaps one GDS pair twice.
 
 Lookup SHALL follow this order, and the first file that defines a recipe or rule-set id SHALL win for that id:
 1. the project file named by the project setting `tapeout.fill.recipes`
@@ -377,6 +377,11 @@ Compatibility: native
 - **GIVEN** a project recipe file whose sky130A recipe has the field `tile_sise`
 - **WHEN** fill is requested
 - **THEN** Hefesto SHALL report `TAPEOUT-FILLGEN-002` naming the file and the path `/recipes/0/tile_sise`, and SHALL use the bundled sky130A recipe
+
+#### Scenario: Malformed layer expression rejected
+- **GIVEN** a project rule-set file whose first rule has the layer `8/0 ++ 8/22`
+- **WHEN** the rule-set file is read
+- **THEN** Hefesto SHALL report `TAPEOUT-DENSITY-002` naming the file and the path `/rule_sets/0/rules/0/layer`, and the file SHALL contribute nothing
 
 #### Scenario: Project override
 - **GIVEN** a project file defining rule set `sky130-checkdensity` with MET1 max 0.65
