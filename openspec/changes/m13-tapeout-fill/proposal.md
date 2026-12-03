@@ -1,6 +1,6 @@
 # Proposal: M13 fill generation and density checks (tapeout-fill-and-density)
 
-> **Status: plan drafted 2026-12-02; decisions approved 2026-12-02; gate G0 passed 2026-12-02.** Every row this capability cites (Q-TAPEOUT-4..10, -16) and the nine rows this plan raised (Q-TAPEOUT-44..40) were approved with the recommended option under the user's standing rule of 2026-12-02 ("follow the recommendation"). Each has a `Resolution:` line in `docs/decisions/open-questions/TAPEOUT.md`; the spec amendments they imply are in the living spec, and the change has `skip_specs: true`.
+> **Status: plan drafted 2026-12-02; decisions approved 2026-12-02; gate G0 passed 2026-12-02.** Every row this capability cites (Q-TAPEOUT-4..10, -16) and the nine rows this plan raised (Q-TAPEOUT-44..52) were approved with the recommended option under the user's standing rule of 2026-12-02 ("follow the recommendation"). Each has a `Resolution:` line in `docs/decisions/open-questions/TAPEOUT.md`; the spec amendments they imply are in the living spec, and the change has `skip_specs: true`.
 
 ## Why
 
@@ -17,7 +17,7 @@ What exists today (main at 4a3c709a):
 
 ## What Changes
 
-- **Decisions (done).** Q-TAPEOUT-4..10 and -16 resolved; Q-TAPEOUT-44..40 raised and resolved (commands, data format, input limits, tile storage, staleness digest, no-fill storage, report files, KLayout ownership, native lattice). The living spec is amended accordingly.
+- **Decisions (done).** Q-TAPEOUT-4..10 and -16 resolved; Q-TAPEOUT-44..52 raised and resolved (commands, data format, input limits, tile storage, staleness digest, no-fill storage, report files, KLayout ownership, native lattice). The living spec is amended accordingly.
 - **SCAFFOLD.** The `tapeout` core area (shared skeleton with the other M13 tapeout changes, design D3) and its `fill/` subdirectory, codes `TAPEOUT-FILLGEN-*` and `TAPEOUT-DENSITY-*`, commands registered.
 - **RECIPE.** JSON recipes and rule sets for sky130, gf180mcu and IHP sg13g2, with lookup, validation and limits.
 - **GOLDEN.** The TAPEOUT-FILL cases authored and captured in CI from Magic driving the open_pdks scripts, and from KLayout running the PDK and precheck decks; two comparators; TAPEOUT-FILL-10, TAPEOUT-FILL-11 and TAPEOUT-FILL-DEN-10 added.
