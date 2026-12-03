@@ -113,8 +113,8 @@ foreach(_area IN ITEMS tech db cell display view pdk app undo select connect ui 
 endforeach()
 
 # M13 tapeout area: tapeout/sealring (openspec/changes/m13-tapeout-sealring
-# design.md D3; owner SCAFFOLD of that change).
-add_subdirectory(tapeout/sealring)
+# design.md D3) is added by tapeout/CMakeLists.txt with the other tapeout
+# subdirectories.
 
 if(TARGET hefesto-cli)
   add_subdirectory(cli)
