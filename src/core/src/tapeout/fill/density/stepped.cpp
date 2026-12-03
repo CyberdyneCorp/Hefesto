@@ -18,8 +18,10 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <limits>
 #include <span>
 #include <string>
+#include <utility>
 #include <vector>
 
 
@@ -122,41 +124,82 @@ AreaSum area_sum(const LayerColumns& c, std::span<const SteppedTile> tiles, cons
   return sum;
 }
 
-db::Rect window_area(const SteppedShape& s, std::int64_t x, std::int64_t y) {
-  const db::Rect lo = s.tile_box(x, y);
-  const db::Rect hi = s.tile_box(x + kInner, y + kInner);
-  return db::Rect{lo.x0, lo.y0, std::min(hi.x1, s.extent.x1), std::min(hi.y1, s.extent.y1)};
-}
-
 bool differs(double reference, double true_value) noexcept {
   return std::fabs(reference - true_value) >= kTrueWindowTolerance;
 }
 
-SteppedLayerResult layer_result(const SteppedLayer& layer, const LayerColumns& c, std::span<const SteppedTile> tiles,
-                                const SteppedShape& s) {
-  SteppedLayerResult out;
-  out.windows.reserve(static_cast<std::size_t>(s.window_count()));
-  for (std::int64_t y = 0; y + kInner < s.ytiles; ++y) {
-    for (std::int64_t x = 0; x + kInner < s.xtiles; ++x) {
-      SteppedWindow w;
-      w.x = x;
-      w.y = y;
-      w.area = window_area(s, x, y);
-      w.reference = window_reference(c.reference, s, x, y);
-      w.true_value = area_sum(c, tiles, s, x, y, x + kSteppedWindowTiles, y + kSteppedWindowTiles).value();
-      w.differs = differs(w.reference, w.true_value);
-      w.check = check_bounds(layer, w.reference);
-      out.pass = out.pass && passes(w.check);
-      out.windows.push_back(w);
+// The window and whole-chip pass over the measured tiles, one layer at a
+// time, cancellable and reporting progress per window row.
+class Aggregation {
+ public:
+  Aggregation(const SteppedShape& s, std::span<const SteppedTile> tiles, const RunControls& controls,
+              std::uint64_t done)
+      : s_(s), tiles_(tiles), controls_(controls), done_(done), total_(stepped_progress_total(s)) {}
+
+  diag::Outcome<SteppedResult> run() {
+    SteppedResult out;
+    out.shape = s_;
+    const auto& layers = stepped_layers();
+    for (std::size_t l = 0; l < kSteppedLayerCount; ++l) {
+      const diag::Status st = layer(layers[l], columns(tiles_, l), out.layers[l]);
+      if (!st.ok()) {
+        return st.error();
+      }
+      out.pass = out.pass && out.layers[l].pass;
+    }
+    return out;
+  }
+
+ private:
+  [[nodiscard]] bool cancelled() const {
+    return controls_.cancel != nullptr && controls_.cancel->load(std::memory_order_relaxed);
+  }
+
+  void row_done() {
+    ++done_;
+    if (controls_.progress) {
+      controls_.progress(done_, total_);
     }
   }
-  out.global.reference = global_reference(c.reference, s);
-  out.global.true_value = area_sum(c, tiles, s, 0, 0, s.xtiles, s.ytiles).value();
-  out.global.differs = differs(out.global.reference, out.global.true_value);
-  out.global.check = check_bounds(layer, out.global.reference);
-  out.pass = out.pass && passes(out.global.check);
-  return out;
-}
+
+  void window_row(const SteppedLayer& layer, const LayerColumns& c, std::int64_t y, SteppedLayerResult& out) {
+    for (std::int64_t x = 0; x + kInner < s_.xtiles; ++x) {
+      const double reference = window_reference(c.reference, s_, x, y);
+      const double true_value =
+          area_sum(c, tiles_, s_, x, y, x + kSteppedWindowTiles, y + kSteppedWindowTiles).value();
+      const BoundCheck check = check_bounds(layer, reference);
+      out.pass = out.pass && passes(check);
+      out.windows.push_back(reference, true_value, differs(reference, true_value), check);
+    }
+  }
+
+  diag::Status layer(const SteppedLayer& layer, const LayerColumns& c, SteppedLayerResult& out) {
+    out.windows = SteppedWindows(s_);
+    out.windows.reserve(static_cast<std::size_t>(s_.window_count()));
+    for (std::int64_t y = 0; y + kInner < s_.ytiles; ++y) {
+      if (cancelled()) {
+        return diag::make(codes::kDensityCancelled, "The density check was cancelled; nothing was reported.");
+      }
+      window_row(layer, c, y, out);
+      row_done();
+    }
+    out.global.reference = global_reference(c.reference, s_);
+    out.global.true_value = area_sum(c, tiles_, s_, 0, 0, s_.xtiles, s_.ytiles).value();
+    out.global.differs = differs(out.global.reference, out.global.true_value);
+    out.global.check = check_bounds(layer, out.global.reference);
+    out.pass = out.pass && passes(out.global.check);
+    return diag::Done{};
+  }
+
+  const SteppedShape& s_;
+  std::span<const SteppedTile> tiles_;
+  const RunControls& controls_;
+  std::uint64_t done_;
+  std::uint64_t total_;
+};
+
+constexpr std::uint8_t kDiffersBit = 4;
+constexpr std::uint8_t kCheckMask = 3;
 
 }  // namespace
 
@@ -199,6 +242,38 @@ std::string stepped_error_line(const SteppedLayer& layer, BoundCheck check) {
   return {};
 }
 
+db::Rect SteppedShape::window_area(std::int64_t x, std::int64_t y) const noexcept {
+  const db::Rect lo = tile_box(x, y);
+  const db::Rect hi = tile_box(x + kInner, y + kInner);
+  return db::Rect{lo.x0, lo.y0, std::min(hi.x1, extent.x1), std::min(hi.y1, extent.y1)};
+}
+
+SteppedWindows::SteppedWindows(const SteppedShape& shape) : columns_(shape.xtiles - kInner), shape_(shape) {}
+
+SteppedWindow SteppedWindows::operator[](std::size_t i) const {
+  SteppedWindow w;
+  w.x = static_cast<std::int64_t>(i) % columns_;
+  w.y = static_cast<std::int64_t>(i) / columns_;
+  w.area = shape_.window_area(w.x, w.y);
+  w.reference = reference_[i];
+  w.true_value = true_value_[i];
+  w.differs = (flags_[i] & kDiffersBit) != 0;
+  w.check = static_cast<BoundCheck>(flags_[i] & kCheckMask);
+  return w;
+}
+
+void SteppedWindows::reserve(std::size_t n) {
+  reference_.reserve(n);
+  true_value_.reserve(n);
+  flags_.reserve(n);
+}
+
+void SteppedWindows::push_back(double reference, double true_value, bool differs, BoundCheck check) {
+  reference_.push_back(reference);
+  true_value_.push_back(true_value);
+  flags_.push_back(static_cast<std::uint8_t>(static_cast<std::uint8_t>(check) | (differs ? kDiffersBit : 0U)));
+}
+
 db::Rect SteppedShape::tile_box(std::int64_t x, std::int64_t y) const noexcept {
   const std::int64_t x0 = std::int64_t{extent.x0} + x * step_x;
   const std::int64_t y0 = std::int64_t{extent.y0} + y * step_y;
@@ -217,16 +292,16 @@ SteppedShape stepped_shape(const db::Rect& extent, std::int64_t step_x, std::int
   return s;
 }
 
-diag::Status check_stepped_shape(const SteppedShape& shape) {
+diag::Status check_stepped_shape(const SteppedShape& shape, std::uint64_t max_tiles) {
   if (shape.xtiles < kSteppedWindowTiles || shape.ytiles < kSteppedWindowTiles) {
     return diag::make(codes::kLayoutTooSmall, "Layout is < 700um x 700um;  cannot run density checks.");
   }
   // Each factor first, so the product cannot overflow.
-  if (shape.xtiles > kMaxDensityWindows || shape.ytiles > kMaxDensityWindows ||
-      shape.tile_count() > kMaxDensityWindows) {
+  const auto cap = static_cast<std::int64_t>(std::min<std::uint64_t>(max_tiles, std::numeric_limits<std::int64_t>::max()));
+  if (shape.xtiles > cap || shape.ytiles > cap || shape.tile_count() > cap) {
     return diag::make(codes::kDensityLimit, "The density check would measure " + std::to_string(shape.xtiles) +
                                                  " x " + std::to_string(shape.ytiles) +
-                                                 " tiles, over the limit of " + std::to_string(kMaxDensityWindows) +
+                                                 " tiles, over the limit of " + std::to_string(max_tiles) +
                                                  " density tiles or windows per rule.");
   }
   return diag::Done{};
@@ -257,15 +332,19 @@ double python_sum(std::span<const double> values) noexcept {
   return f;
 }
 
+std::uint64_t stepped_progress_total(const SteppedShape& shape) noexcept {
+  const std::int64_t rows = std::max<std::int64_t>(shape.ytiles - kInner, 0);
+  return static_cast<std::uint64_t>(shape.tile_count()) + kSteppedLayerCount * static_cast<std::uint64_t>(rows);
+}
+
+diag::Outcome<SteppedResult> aggregate_stepped(const SteppedShape& shape, std::span<const SteppedTile> tiles,
+                                               const RunControls& controls, std::uint64_t done) {
+  return Aggregation(shape, tiles, controls, done).run();
+}
+
 SteppedResult aggregate_stepped(const SteppedShape& shape, std::span<const SteppedTile> tiles) {
-  SteppedResult out;
-  out.shape = shape;
-  const auto& layers = stepped_layers();
-  for (std::size_t l = 0; l < kSteppedLayerCount; ++l) {
-    out.layers[l] = layer_result(layers[l], columns(tiles, l), tiles, shape);
-    out.pass = out.pass && out.layers[l].pass;
-  }
-  return out;
+  diag::Outcome<SteppedResult> out = aggregate_stepped(shape, tiles, RunControls{}, 0);
+  return std::move(out).value();  // never cancelled
 }
 
 }  // namespace hefesto::tapeout::fill

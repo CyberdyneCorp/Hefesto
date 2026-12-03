@@ -154,6 +154,27 @@ TEST_CASE("Reference and true-window values diverge on sparse tiles",
   CHECK_FALSE(r.value().pass);
 }
 
+TEST_CASE("Paint past FIXED_BBOX counts in the reference but not in the true value",
+          "[cap:tapeout-fill-and-density][req:Density report]") {
+  // Regression: the last column's true numerator was measured over the
+  // whole tile cell, so m1 at x = 735..770 (outside the 735 µm extent)
+  // raised the true values (Q-TAPEOUT-75 (b)).
+  DensityFixture f;
+  db::CellDef& top = f.cell("chip");
+  f.background(top, Rect{0, 0, 770, 700});
+  f.paint(top, f.metal[0], Rect{735, 0, 770, 700});
+  db::set_property(top, "FIXED_BBOX", db::DimensionList{{0, 0, 735, 700}});
+  const diag::Outcome<SteppedResult> r = stepped_check(request(f, top));
+  REQUIRE(r.ok());
+  const SteppedLayerResult& met1 = r.value().layers[kMet1];
+  REQUIRE(met1.windows.size() == 2);
+  // The script measures each last-column tile cell (700..770) whole: 0.5.
+  CHECK(met1.windows[1].reference == 2.5 / 95.0);
+  CHECK(met1.windows[1].true_value == 0.0);
+  CHECK(met1.windows[1].differs);
+  CHECK(met1.global.true_value == 0.0);
+}
+
 TEST_CASE("The true-window flag starts at a difference of 0.001",
           "[cap:tapeout-fill-and-density][req:Density report]") {
   const SteppedShape s = stepped_shape(Rect{0, 0, 700, 700}, kStep, kStep);
@@ -256,6 +277,54 @@ TEST_CASE("Too many density tiles stop before anything is measured",
   CHECK(measured == 0);
 }
 
+TEST_CASE("The density tile cap follows the run's limits",
+          "[cap:tapeout-fill-and-density][req:Fill and density input limits]") {
+  const SteppedShape s = stepped_shape(Rect{0, 0, 770, 770}, kStep, kStep);  // 11 x 11 tiles
+  CHECK(check_stepped_shape(s, 121).ok());
+  CHECK(check_stepped_shape(s, 120).error().code == "TAPEOUT-DENSITY-007");
+
+  DensityFixture f;
+  db::CellDef& top = f.cell("chip");
+  f.background(top, Rect{0, 0, 770, 770});
+  SteppedRequest req = request(f, top);
+  req.controls.limits.max_windows_per_rule = 120;
+  const diag::Outcome<SteppedResult> low = stepped_check(req);
+  REQUIRE_FALSE(low.ok());
+  CHECK(low.error().code == "TAPEOUT-DENSITY-007");
+  req.controls.limits.max_windows_per_rule = 121;
+  CHECK(stepped_check(req).ok());
+}
+
+TEST_CASE("Cancelling during the window pass produces nothing",
+          "[cap:tapeout-fill-and-density][req:In-process execution on every platform]") {
+  // Regression: cancel was checked only per tile, so the window and chip
+  // pass after the last tile could not be stopped.
+  DensityFixture f;
+  db::CellDef& top = f.cell("chip");
+  f.background(top, Rect{0, 0, 770, 840});  // 11 x 12 tiles, 3 window rows per layer
+  const SteppedShape shape = stepped_shape(Rect{0, 0, 770, 840}, kStep, kStep);
+  const auto tiles = static_cast<std::uint64_t>(shape.tile_count());
+  CHECK(stepped_progress_total(shape) == tiles + kSteppedLayerCount * 3);
+  for (const std::uint64_t at : {tiles, tiles + 4}) {
+    std::atomic<bool> cancel{false};
+    std::uint64_t last = 0;
+    SteppedRequest req = request(f, top);
+    req.controls.threads = 1;
+    req.controls.cancel = &cancel;
+    req.controls.progress = [&](std::uint64_t done, std::uint64_t total) {
+      CHECK(total == stepped_progress_total(shape));
+      last = done;
+      if (done == at) {
+        cancel.store(true);
+      }
+    };
+    const diag::Outcome<SteppedResult> r = stepped_check(req);
+    REQUIRE_FALSE(r.ok());
+    CHECK(r.error().code == "TAPEOUT-DENSITY-009");
+    CHECK(last == at);
+  }
+}
+
 TEST_CASE("A cancelled density check produces nothing", "[cap:tapeout-fill-and-density][req:In-process execution on every platform]") {
   DensityFixture f;
   db::CellDef& top = f.cell("chip");
@@ -292,7 +361,7 @@ TEST_CASE("The stepped check is independent of the thread count",
   const diag::Outcome<SteppedResult> b = stepped_check(many);
   REQUIRE(a.ok());
   REQUIRE(b.ok());
-  CHECK(calls == static_cast<std::size_t>(b.value().shape.tile_count()));
+  CHECK(calls == stepped_progress_total(b.value().shape));
   for (std::size_t l = 0; l < kSteppedLayerCount; ++l) {
     const SteppedLayerResult& x = a.value().layers[l];
     const SteppedLayerResult& y = b.value().layers[l];

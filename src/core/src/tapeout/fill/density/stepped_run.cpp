@@ -23,6 +23,7 @@
 #include <mutex>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <utility>
 #include <vector>
@@ -113,23 +114,46 @@ class TileMeasurer {
     (void)db::copy_paint(*in_.flat, box, db::kIdentity, tile, *in_.technology, all_but_space());
     hints::copy_hints(*in_.flat, tile, db::kIdentity, box);
     db::recompute_bbox(tile, in_.magic_compat);
+    const db::Rect inside{box.x0, box.y0, std::min(box.x1, in_.shape.extent.x1), std::min(box.y1, in_.shape.extent.y1)};
+    // The true numerator counts only the paint inside the extent
+    // (Q-TAPEOUT-75 (b)); the reference still measures past it, as the
+    // script does.
+    const db::Rect bbox = tile.bbox();
+    const db::Rect clipped{bbox.x0, bbox.y0, std::min(bbox.x1, inside.x1), std::min(bbox.y1, inside.y1)};
     SteppedTile out;
     const auto& layers = stepped_layers();
     for (std::size_t l = 0; l < kSteppedLayerCount; ++l) {
-      diag::Outcome<CoverageArea> c =
-          measure_coverage(in_.source, *in_.style, tile, layers[l].cif_layer, tile.bbox(), ctx_);
+      diag::Outcome<CoverageArea> c = measure_coverage(in_.source, *in_.style, tile, layers[l].cif_layer, bbox, ctx_);
       if (!c.ok()) {
         return c.error();
       }
       out.reference[l] = static_cast<double>(c.value().value());
       out.covered[l] = c.value().covered;
+      if (clipped != bbox) {
+        diag::Outcome<std::int64_t> t = covered_inside(tile, layers[l].cif_layer, clipped);
+        if (!t.ok()) {
+          return t.error();
+        }
+        out.covered[l] = t.value();
+      }
     }
-    const db::Rect inside{box.x0, box.y0, std::min(box.x1, in_.shape.extent.x1), std::min(box.y1, in_.shape.extent.y1)};
     out.area = inside.width() * inside.height() * in_.scale_squared;
     return out;
   }
 
  private:
+  // The covered area of `layer` over `area`; nothing when `area` is empty.
+  diag::Outcome<std::int64_t> covered_inside(const db::CellDef& tile, std::string_view layer, const db::Rect& area) {
+    if (area.x1 <= area.x0 || area.y1 <= area.y0) {
+      return std::int64_t{0};
+    }
+    diag::Outcome<CoverageArea> c = measure_coverage(in_.source, *in_.style, tile, layer, area, ctx_);
+    if (!c.ok()) {
+      return c.error();
+    }
+    return c.value().covered;
+  }
+
   const TileInputs& in_;
   mask::GenerationContext ctx_;
 };
@@ -138,8 +162,8 @@ class TileMeasurer {
 class TileRun {
  public:
   TileRun(const TileInputs& in, const RunControls& controls)
-      : in_(in), controls_(controls), count_(static_cast<std::size_t>(in.shape.tile_count())), tiles_(count_),
-        errors_(count_) {}
+      : in_(in), controls_(controls), count_(static_cast<std::size_t>(in.shape.tile_count())),
+        total_(stepped_progress_total(in.shape)), tiles_(count_) {}
 
   diag::Outcome<std::vector<SteppedTile>> run() {
     const std::size_t workers = worker_count();
@@ -155,10 +179,8 @@ class TileRun {
     if (cancelled_.load()) {
       return diag::make(codes::kDensityCancelled, "The density check was cancelled; nothing was reported.");
     }
-    for (std::optional<diag::Diagnostic>& e : errors_) {  // the first error by tile index
-      if (e) {
-        return std::move(*e);
-      }
+    if (error_) {  // the first error by tile index
+      return std::move(*error_);
     }
     return std::move(tiles_);
   }
@@ -185,28 +207,40 @@ class TileRun {
       if (t.ok()) {
         tiles_[i] = std::move(t).value();
       } else {
-        errors_[i] = t.error();
+        record_error(i, t.error());
       }
       report();
     }
   }
 
   void report() {
-    const std::lock_guard<std::mutex> lock(progress_mutex_);
+    const std::lock_guard<std::mutex> lock(mutex_);
     ++done_;
     if (controls_.progress) {
-      controls_.progress(done_, count_);
+      controls_.progress(done_, total_);
+    }
+  }
+
+  // Keeps only the error of the lowest tile index, so the result does not
+  // depend on the thread count.
+  void record_error(std::size_t index, diag::Diagnostic error) {
+    const std::lock_guard<std::mutex> lock(mutex_);
+    if (!error_ || index < error_index_) {
+      error_index_ = index;
+      error_ = std::move(error);
     }
   }
 
   const TileInputs& in_;
   const RunControls& controls_;
   std::size_t count_;
+  std::uint64_t total_;
   std::vector<SteppedTile> tiles_;
-  std::vector<std::optional<diag::Diagnostic>> errors_;
+  std::optional<diag::Diagnostic> error_;
+  std::size_t error_index_ = 0;
   std::atomic<std::size_t> next_{0};
   std::atomic<bool> cancelled_{false};
-  std::mutex progress_mutex_;
+  std::mutex mutex_;
   std::uint64_t done_ = 0;
 };
 
@@ -224,7 +258,7 @@ diag::Outcome<SteppedResult> grid_of(const SteppedRequest& request) {
   SteppedResult grid;
   grid.shape = stepped_shape(extent, step, step);
   grid.fixed_bbox = fixed;
-  const diag::Status ok = check_stepped_shape(grid.shape);
+  const diag::Status ok = check_stepped_shape(grid.shape, request.controls.limits.max_windows_per_rule);
   if (!ok.ok()) {
     return ok.error();
   }
@@ -265,8 +299,11 @@ diag::Outcome<SteppedResult> stepped_check(const SteppedRequest& request) {
   if (!tiles.ok()) {
     return tiles.error();
   }
-  SteppedResult result = aggregate_stepped(grid.value().shape, tiles.value());
-  result.fixed_bbox = grid.value().fixed_bbox;
+  diag::Outcome<SteppedResult> result = aggregate_stepped(grid.value().shape, tiles.value(), request.controls,
+                                                         static_cast<std::uint64_t>(tiles.value().size()));
+  if (result.ok()) {
+    result.value().fixed_bbox = grid.value().fixed_bbox;
+  }
   return result;
 }
 

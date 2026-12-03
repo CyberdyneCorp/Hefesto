@@ -44,9 +44,6 @@ struct EditorState;
 
 namespace hefesto::tapeout::fill {
 
-/// The cap on density tiles or windows of one rule (Q-TAPEOUT-46; at the cap
-/// the check stops with TAPEOUT-DENSITY-007 before measuring anything).
-inline constexpr std::int64_t kMaxDensityWindows = 4'194'304;
 /// Tiles per window side (700 µm / 70 µm).
 inline constexpr std::int64_t kSteppedWindowTiles = 10;
 /// Where the reference and true-window values are flagged as different.
@@ -102,6 +99,8 @@ struct SteppedShape {
   }
   /// The box of tile (x, y), not clipped (the script's flatten box).
   [[nodiscard]] db::Rect tile_box(std::int64_t x, std::int64_t y) const noexcept;
+  /// The tiles of window (x, y) clipped to the extent.
+  [[nodiscard]] db::Rect window_area(std::int64_t x, std::int64_t y) const noexcept;
 };
 
 /// The grid of `extent` with steps `step_x` x `step_y` (both > 0), the
@@ -114,7 +113,8 @@ struct SteppedTile {
   /// Magic's single-precision coverage over the tile cell's bounding box,
   /// widened to double as the script reads it.
   std::array<double, kSteppedLayerCount> reference{};
-  /// The covered area per layer (CIF units squared).
+  /// The covered area per layer inside the extent (CIF units squared): the
+  /// true numerator (Q-TAPEOUT-75 (b)); paint past FIXED_BBOX is not counted.
   std::array<std::int64_t, kSteppedLayerCount> covered{};
   /// The tile box clipped to the extent (CIF units squared): the true
   /// denominator.
@@ -140,8 +140,32 @@ struct SteppedGlobal {
   BoundCheck check = BoundCheck::pass;
 };
 
+/// The windows of one layer, y then x ascending (the script's order), kept
+/// as compact columns (17 bytes per window): a window's position and area
+/// follow from the grid, so operator[] rebuilds the SteppedWindow.
+class SteppedWindows {
+ public:
+  SteppedWindows() = default;
+  explicit SteppedWindows(const SteppedShape& shape);
+
+  [[nodiscard]] std::size_t size() const noexcept { return reference_.size(); }
+  [[nodiscard]] bool empty() const noexcept { return reference_.empty(); }
+  [[nodiscard]] SteppedWindow operator[](std::size_t i) const;
+
+  void reserve(std::size_t n);
+  /// Appends the next window in the script's order.
+  void push_back(double reference, double true_value, bool differs, BoundCheck check);
+
+ private:
+  std::int64_t columns_ = 0;  // windows per row
+  SteppedShape shape_;
+  std::vector<double> reference_;
+  std::vector<double> true_value_;
+  std::vector<std::uint8_t> flags_;  // BoundCheck in bits 0-1, differs in bit 2
+};
+
 struct SteppedLayerResult {
-  std::vector<SteppedWindow> windows;  // y then x ascending (the script's order)
+  SteppedWindows windows;
   SteppedGlobal global;
   bool pass = true;  // every window and the global value pass (always for POLY)
 };
@@ -155,14 +179,26 @@ struct SteppedResult {
 
 /// TAPEOUT-DENSITY-001 with the script's text when the grid has fewer than
 /// 10 tiles in x or y; TAPEOUT-DENSITY-007 when it has more tiles than
-/// kMaxDensityWindows. Nothing else is checked.
-[[nodiscard]] diag::Status check_stepped_shape(const SteppedShape& shape);
+/// `max_tiles` (Limits::max_windows_per_rule, Q-TAPEOUT-46). Nothing else is
+/// checked.
+[[nodiscard]] diag::Status check_stepped_shape(const SteppedShape& shape,
+                                               std::uint64_t max_tiles = Limits{}.max_windows_per_rule);
+
+/// The progress total of a run on `shape`: one step per tile, then one per
+/// window row of each layer.
+[[nodiscard]] std::uint64_t stepped_progress_total(const SteppedShape& shape) noexcept;
 
 /// Steps 6-7 and the limits on measured tiles (`tiles` row-major, one per
-/// tile of `shape`; shape checked by check_stepped_shape). Pure; the
-/// reference values are summed exactly as CPython >= 3.12 does (builtin
-/// sum() of floats is Neumaier-compensated), so they match the script bit
-/// for bit.
+/// tile of `shape`; shape checked by check_stepped_shape). The reference
+/// values are summed exactly as CPython >= 3.12 does (builtin sum() of
+/// floats is Neumaier-compensated), so they match the script bit for bit.
+/// `controls.cancel` is checked before every window row of every layer
+/// (set = TAPEOUT-DENSITY-009); `controls.progress` is called after every
+/// row, counting on from `done` towards stepped_progress_total().
+[[nodiscard]] diag::Outcome<SteppedResult> aggregate_stepped(const SteppedShape& shape,
+                                                             std::span<const SteppedTile> tiles,
+                                                             const RunControls& controls, std::uint64_t done);
+/// The same, never cancelled and without progress.
 [[nodiscard]] SteppedResult aggregate_stepped(const SteppedShape& shape, std::span<const SteppedTile> tiles);
 
 /// CPython's builtin sum() over floats (Neumaier compensation, start 0).
@@ -178,18 +214,19 @@ struct SteppedRequest {
   std::int64_t step = 0;
   /// The Q-MASK-325 split-tile rule and the flatten's compat behaviour.
   bool magic_compat = true;
-  /// cancel (checked before every tile; set = stop with
-  /// TAPEOUT-FILLGEN-006), progress (after every tile, (tiles done, tile
-  /// count), from any worker thread but never concurrently) and threads
-  /// (0 = hardware concurrency; the result does not depend on it). The other
-  /// fields are not used here.
+  /// cancel (checked before every tile and every window row; set = stop
+  /// with TAPEOUT-DENSITY-009), progress (after every tile and window row,
+  /// (steps done, stepped_progress_total()), from any worker thread but
+  /// never concurrently), threads (0 = hardware concurrency; the result does
+  /// not depend on it) and limits.max_windows_per_rule (TAPEOUT-DENSITY-007).
+  /// The other fields are not used here.
   RunControls controls;
 };
 
 /// The whole check on `request.top`. Errors: TAPEOUT-DENSITY-001 (too
 /// small), TAPEOUT-DENSITY-007 (too many tiles), the style errors of
 /// density_style(), MASK-GEN-001 when the style lacks a measured layer,
-/// TAPEOUT-FILLGEN-006 when cancelled. Nothing is produced on error.
+/// TAPEOUT-DENSITY-009 when cancelled. Nothing is produced on error.
 [[nodiscard]] diag::Outcome<SteppedResult> stepped_check(const SteppedRequest& request);
 
 }  // namespace hefesto::tapeout::fill
