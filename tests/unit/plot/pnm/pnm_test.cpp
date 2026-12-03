@@ -542,3 +542,75 @@ TEST_CASE("headless magic-compat ON: masks from a dstyle file still paint", PLAT
   CHECK(same(image.at(5, 5), kMetal1));
   CHECK(same(image.at(25, 5), kWhite));  // poly's mask came from a display style
 }
+
+// ------------------------- the DRC and hint planes (Q-MISC-136, -137)
+
+namespace {
+
+/// A `checkpaint` area in the cell's DRC check plane (what drc::check_this
+/// leaves after an edit: the changed area grown by the DRC halo).
+void mark_check(Fixture& f, const db::Rect& r) {
+  const db::PaintRow row = db::paint_row(*f.t, tech::kPlaneDrcCheck, tech::kCheckPaint);
+  REQUIRE(f.cell.plane(tech::kPlaneDrcCheck).paint(r, row).ok());
+}
+
+}  // namespace
+
+TEST_CASE("regression: magic-compat ON sizes a PNM plot over the DRC check area too", PNM_REQ) {
+  // Q-MISC-136 (MISC-PLOT-21): Magic's pnmBBOX runs DBTreeSrTiles from
+  // PL_PAINTBASE, so a pending `checkpaint` area (an m1 edit grown by the
+  // DRC halo) enters the bounding box: 140 x 50 units at 100 pixels give
+  // 100 x 35 (scale 1.4), where the paint alone gives 100 x 10. The check
+  // area is never drawn (checkpaint has no write mask).
+  Fixture f;
+  f.context.magic_compat = true;
+  f.paint({0, 0, 100, 10}, "metal1");
+  mark_check(f, {-20, -20, 120, 30});
+  std::ostringstream out;
+  const auto info = f.write({-50, -50, 150, 60}, 100, out);
+  REQUIRE(info.ok());
+  CHECK(info.value().width == 100);
+  CHECK(info.value().height == 35);
+  CHECK(out.str().starts_with("P6\n100 35\n255\n"));
+  const Image image = parse(out.str());
+  CHECK(same(image.at(50, 3), kWhite));    // the check area above the paint: background
+  CHECK(same(image.at(50, 18), kMetal1));  // the m1 bar: y 0..10 is rows 14..21
+  CHECK(same(image.at(50, 30), kWhite));
+}
+
+TEST_CASE("magic-compat OFF sizes a PNM plot over the plotted paint only", PNM_REQ) {
+  // Q-MISC-137: the DRC check plane is the checker's bookkeeping, not part
+  // of the layout, so it neither sizes nor enters the image.
+  Fixture f;
+  f.context.magic_compat = false;
+  f.paint({0, 0, 100, 10}, "metal1");
+  mark_check(f, {-20, -20, 120, 30});
+  std::ostringstream out;
+  const auto info = f.write({-50, -50, 150, 60}, 100, out);
+  REQUIRE(info.ok());
+  CHECK(info.value().height == 10);
+  CHECK(out.str().starts_with("P6\n100 10\n255\n"));
+}
+
+TEST_CASE("regression: DRC error tiles are plotted and size a PNM plot in both settings", PNM_REQ) {
+  // DBTreeSrUniqueTiles from PL_PAINTBASE paints error_p on its home plane
+  // with its PNM colour (error_waffle's in a `default` style).
+  constexpr plot::Rgb kError{240, 10, 10};
+  for (const bool compat : {true, false}) {
+    INFO("magic-compat " << compat);
+    Fixture f;
+    f.context.magic_compat = compat;
+    plot::PlotTech p = colours(*f.t);
+    p.pnm_paint[tech::kErrorP] = plot::PnmPaint{1, kError};
+    f.paint({0, 0, 10, 10}, "metal1");
+    const db::PaintRow row = db::paint_row(*f.t, tech::kPlaneDrcError, tech::kErrorP);
+    REQUIRE(f.cell.plane(tech::kPlaneDrcError).paint({10, 0, 20, 10}, row).ok());
+    std::ostringstream out;
+    const auto info = f.write({-50, -50, 100, 100}, 20, out, &p);
+    REQUIRE(info.ok());
+    CHECK(info.value().height == 10);
+    const Image image = parse(out.str());
+    CHECK(same(image.at(5, 5), kMetal1));
+    CHECK(same(image.at(15, 5), kError));
+  }
+}

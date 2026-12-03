@@ -1006,8 +1006,33 @@ def plot_misc_specs() -> list[TclCase]:
     ]
 
 
+# MISC-PLOT-21 (Q-MISC-136, round 5): Magic's pnmBBOX runs DBTreeSrTiles from PL_PAINTBASE, so the DRC check
+# plane's `checkpaint` (an edit's area grown by the DRC halo, left pending under `drc off`) enters the PNM
+# bounding box. plottest with one m1 spacing rule of 20 (the halo); `getcell` marks the new use's area
+# (DRCCheckThis(TT_CHECKSUBCELL), commands/CmdFI.c:1116, even with `drc off`, where `paint` does not); the box is
+# larger than the check area.
+HALO_DRC = '    spacing m1 m1 20 touching_ok "m1 spacing < 20"\n'
+HALO_SUB = mag("plottest", {"metal1": ["rect 0 0 100 10"]})
+
+
+def plot_halo_specs() -> list[TclCase]:
+    """MISC-PLOT-21: the size of a PNM plot over a pending DRC check area."""
+    tech_text = PLOT_TECH.replace("\ndrc\nend\n", f"\ndrc\n{HALO_DRC}end\n", 1)
+    return [
+        plot_case("MISC-PLOT-21", ["PNM rasterisation and file format"],
+                  "Q-MISC-136: drc off; getcell sub (m1 over (0,0)-(100,10)) at the origin, expanded "
+                  "(DRCCheckThis leaves checkpaint over the use grown by the halo of one m1 spacing rule of 20); "
+                  "box -50 -50 150 60; plot pnm halo 100 (the image height follows the check area's bounding box "
+                  "with magic-compat ON)",
+                  lines("drc off", "box 0 0 0 0", p("getcell sub"), "expand", "box -50 -50 150 60",
+                        p("plot pnm halo 100")),
+                  outputs=("halo.pnm",), cells={"top": top_mag({}), "sub": HALO_SUB}, tech="plothalo",
+                  tech_text=tech_text),
+    ]
+
+
 def plot_specs() -> list[TclCase]:
-    return [*plot_ps_specs(), *plot_pnm_specs(), *plot_cairo_specs(), *plot_misc_specs()]
+    return [*plot_ps_specs(), *plot_pnm_specs(), *plot_cairo_specs(), *plot_misc_specs(), *plot_halo_specs()]
 
 
 def plot_deviation_entry(spec: TclCase) -> str | None:

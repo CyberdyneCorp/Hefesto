@@ -261,15 +261,15 @@ pnm_line = ( "color" , [ ws , file ] ) | ( "dstyle" , [ ws , file ] ) | "default
 
 `plot pnm <file> [width [layers]]` SHALL produce a binary PPM image as follows (width default 1000 pixels; a non-integer width reports "Width should be an integer number of pixels"; width ≤ 0 reports "PNM module given negative pixel width; cannot plot"):
 
-1. B = bounding box of all plotted paint tiles clipped to the plotted area; if there is none, print "Empty region, no plot" and write nothing. Labels and cell outlines are not drawn in PNM output.
+1. B = bounding box of all tiles of the plotted layers clipped to the plotted area, searched in every expanded cell over every plane from the DRC check plane on (DRC check, DRC error and router-hint planes, then the technology's planes), as Magic's DBTreeSrTiles does; a pending DRC check area (an edit's area grown by the DRC halo, kept while `drc off`) therefore enlarges B though it is never drawn. With magic-compat OFF the DRC check plane is left out of B (Q-MISC-137). If there is none, print "Empty region, no plot" and write nothing. Labels and cell outlines are not drawn in PNM output.
 2. scale = 1 / (1 / (Bw / width)) (single precision); scale_over_2 = ceil(scale/2) if scale > 2 or 1/scale is not an integer, else 0. Image size im_x = trunc(Bw / scale), im_y = trunc(Bh / scale).
-3. The raster covers B grown by scale_over_2 on each side at one sample per internal unit (divided by 2^k when downsampling k is in effect; k is increased automatically, with the message "<2^k>X downsampling forced by memory size requirements." and two explanatory lines, while pnmmaxmem×1024 < (3·scale + 2·scale_over_2)·3·raster_width / 4^k). The raster is processed in horizontal strips from top to bottom when it does not fit in memory; each strip is cleared to the background grey and every paint tile (contacts once) is blended into it with its type colour, pixel by pixel; diagonal tiles fill the pixels whose position satisfies the triangle inequality of the split.
+3. The raster covers B grown by scale_over_2 on each side at one sample per internal unit (divided by 2^k when downsampling k is in effect; k is increased automatically, with the message "<2^k>X downsampling forced by memory size requirements." and two explanatory lines, while pnmmaxmem×1024 < (3·scale + 2·scale_over_2)·3·raster_width / 4^k). The raster is processed in horizontal strips from top to bottom when it does not fit in memory; each strip is cleared to the background grey and every paint tile (contacts once, on their home plane; DRC error and router-hint tiles too) whose type has a nonzero write mask is blended into it with its type colour, pixel by pixel; diagonal tiles fill the pixels whose position satisfies the triangle inequality of the split.
 4. Output pixel (i, j) (j = 0 at the top) samples raster position (x, y) = (scale_over_2 + scale·i, scale_over_2 + scale·(rows − 1 − j)) truncated to integers. Without antialiasing (scale_over_2 = 0) the raster value at (x, y) is copied. With antialiasing the value is Σ_dx Σ_dy w(dx)·w(dy)·R(x+dx, y+dy) / N over dx, dy ∈ [−h, h), h = scale_over_2 / 2^k, skipping rows beyond the raster top, where w(o) = L(min(1023, trunc(|o| / (scale / 2^(k+1)) × 1024))) with L(i) = sinc(i/1024)·sinc(i/2048) (L(0) = 1, π = 3.14159265), N = Σ over the full window of w(dx)·w(dy); each channel is truncated to 0..255.
 5. File: name gets `.pnm` appended if it contains no `.`; content `P6\n<im_x> <im_y>\n255\n` followed by im_y rows of im_x RGB byte triples, top row first. The message "PNM image dimensions: <im_x> x <im_y>" is printed.
 
-Compatibility: exact
+Compatibility: exact with magic-compat ON; with it OFF the DRC check plane does not enter B (Q-MISC-137)
 
-(Magic ref: plot/plotPNM.c:147-293, plot/plotPNM.c:314-535, plot/plotPNM.c:555-996, plot/plotCmd.c:290-338)
+(Magic ref: plot/plotPNM.c:147-293, plot/plotPNM.c:314-535, plot/plotPNM.c:555-996, plot/plotCmd.c:290-338, database/DBcellsrch.c:236-281, drc/DRCcontin.c:259-272)
 
 #### Scenario: One pixel per unit
 - **GIVEN** metal1 tiles (0,0)-(10,10) and (90,90)-(100,100), metal1 PNM colour C, background 255, and `plot pnm out 100 m1`
@@ -280,6 +280,12 @@ Compatibility: exact
 - **GIVEN** a 100-unit-wide plotted region and width 50
 - **WHEN** the plot is computed
 - **THEN** scale = 2.0, 1/scale = 0.5 is not an integer, so scale_over_2 = 1 and the image is 50 pixels wide with antialiasing
+
+#### Scenario: Image size over a pending DRC check area
+- **GIVEN** a technology whose DRC halo is 20, `drc off`, an expanded subcell with metal1 over (0,0)-(100,10) placed by `getcell` (which leaves `checkpaint` over (-20,-20)-(120,30) in the parent), the box (-50,-50)-(150,60) and `plot pnm halo 100` (Q-MISC-136, MISC-PLOT-21)
+- **WHEN** the plot is written with magic-compat ON
+- **THEN** B is (-20,-20)-(120,30), scale = 1.4 and the file starts with `P6\n100 35\n255\n`; the check area is drawn as background
+- **AND** with magic-compat OFF B is the metal1 bar and the file starts with `P6\n100 10\n255\n` (Q-MISC-137)
 
 ### Requirement: SVG plot
 
