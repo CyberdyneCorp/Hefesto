@@ -300,7 +300,7 @@ diag::Outcome<SteppedResult> stepped_check(const SteppedRequest& request) {
     return tiles.error();
   }
   diag::Outcome<SteppedResult> result = aggregate_stepped(grid.value().shape, tiles.value(), request.controls,
-                                                         static_cast<std::uint64_t>(tiles.value().size()));
+                                                         static_cast<std::uint64_t>(grid.value().shape.tile_count()));
   if (result.ok()) {
     result.value().fixed_bbox = grid.value().fixed_bbox;
   }
