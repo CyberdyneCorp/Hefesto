@@ -8,15 +8,39 @@
 #include "route/maze/strip_plane.hpp"
 
 #include <algorithm>
+#include <array>
 
 namespace hefesto::route::maze::detail {
 
-db::PaintRow max_row(tech::TileType paint) {
+namespace {
+
+db::PaintRow make_max_row(tech::TileType paint) {
   db::PaintRow row{};
   for (std::size_t have = 0; have < row.size(); ++have) {
     row[have] = paint == kFree ? paint : std::max(paint, static_cast<tech::TileType>(have));
   }
   return row;
+}
+
+// The labels of every label plane are below this (kBlocked is the highest).
+constexpr std::size_t kLabelRows = 16;
+
+}  // namespace
+
+const db::PaintRow& max_row(tech::TileType paint) {
+  static const std::array<db::PaintRow, kLabelRows> kRows = [] {
+    std::array<db::PaintRow, kLabelRows> rows{};
+    for (std::size_t label = 0; label < kLabelRows; ++label) {
+      rows[label] = make_max_row(static_cast<tech::TileType>(label));
+    }
+    return rows;
+  }();
+  if (paint < kLabelRows) {
+    return kRows[paint];
+  }
+  thread_local db::PaintRow other{};  // not a label: built on each call
+  other = make_max_row(paint);
+  return other;
 }
 
 db::PaintRow bounds_row(tech::TileType paint) {
@@ -28,17 +52,14 @@ db::PaintRow bounds_row(tech::TileType paint) {
   return row;
 }
 
-db::Rect StripPlane::stored(const db::Rect& r) const noexcept {
-  return vertical_ ? db::Rect{r.y0, r.x0, r.y1, r.x1} : r;
+namespace {
+
+// Whether `t` and `area` share interior (both non-empty).
+bool overlaps(const db::Rect& t, const db::Rect& area) noexcept {
+  return t.x0 < area.x1 && area.x0 < t.x1 && t.y0 < area.y1 && area.y0 < t.y1;
 }
 
-db::Point StripPlane::stored(db::Point p) const noexcept {
-  return vertical_ ? db::Point{p.y, p.x} : p;
-}
-
-StripTile StripPlane::view(const db::TileView& t) const noexcept {
-  return StripTile{stored(t.area), t.type};
-}
+}  // namespace
 
 // The tiles overlapping `stored_area` grown by one unit: every tile a
 // paint of `stored_area` splits, merges or creates touches the area, so
@@ -59,9 +80,22 @@ void StripPlane::paint(const db::Rect& area, const db::PaintRow& row) {
     return;
   }
   const db::Rect s = stored(clipped);
-  const std::size_t before = tiles_near(s);
+  // One pass counts the tiles near the area and finds whether the paint
+  // changes any type under it.
+  std::size_t before = 0;
+  bool changes = false;
+  plane_.enumerate(db::expand(s, 1), tech::TypeMask::all(), [&](const db::TileView& t) {
+    ++before;
+    changes = changes || (row[t.type] != t.type && overlaps(t.area, s));
+    return true;
+  });
+  visited_ += before;
+  if (!changes) {
+    return;  // same geometry, so the same tiles
+  }
   // The clipped area lies inside the usable plane, so paint cannot fail.
   (void)plane_.paint(s, row, db::PaintMerge::none);
+  recent_.clear();
   tiles_ = tiles_ + tiles_near(s) - before;
 }
 
@@ -85,8 +119,7 @@ db::TileView boundary_tile(db::Point s) noexcept {
 
 }  // namespace
 
-StripTile StripPlane::at(db::Point p) const {
-  db::Point s = stored(p);
+StripTile StripPlane::locate(db::Point s) const {
   if (s.x < db::kPlaneMin || s.x >= db::kInfinity || s.y < db::kPlaneMin || s.y >= db::kInfinity) {
     return view(boundary_tile(s));
   }
@@ -94,7 +127,7 @@ StripTile StripPlane::at(db::Point p) const {
   // edge; nothing is ever painted there.
   s.x = std::min(s.x, db::kPlaneMax - 1);
   s.y = std::min(s.y, db::kPlaneMax - 1);
-  return view(plane_.tile_at(s));
+  return view(recent_.remember(plane_.tile_at(s, recent_.latest())));
 }
 
 void StripPlane::enumerate(const db::Rect& area, const tech::TypeMask& types,

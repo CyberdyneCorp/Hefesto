@@ -51,7 +51,7 @@ bool Engine::check_memory() {
   const std::size_t stacks =
       (bloom_stack_.capacity() + straight_stack_.capacity() + downhill_stack_.capacity() + walk_stack_.capacity()) *
       sizeof(PathId);
-  const std::size_t bytes = paths_.capacity() * sizeof(Path) + hash_.size() * kHashEntryBytes + max_togo_.bytes() +
+  const std::size_t bytes = paths_.capacity() * sizeof(Path) + points_.size() * kHashEntryBytes + max_togo_.bytes() +
                             min_cost_.bytes() + min_adj_.bytes() + complete_.bytes() + stacks + plane_bytes_ +
                             estimate_bytes_;
   result_.stats.memory_peak = std::max(result_.stats.memory_peak, bytes);
@@ -123,9 +123,9 @@ void Engine::add_point(PathId prev, db::Point p, std::size_t layer, char orient,
     }
   }
   cost = sat_add(cost, togo);
-  const PointKey key{p, static_cast<std::uint32_t>(layer), orient};
-  const auto found = hash_.find(key);
-  if (found != hash_.end() && paths_[found->second].cost <= cost) {
+  // One hash lookup: the slot is made here and filled below.
+  const auto [slot, fresh] = points_.slot(PointKey{p, static_cast<std::uint32_t>(layer), orient}, kNoPath);
+  if (!fresh && paths_[*slot].cost <= cost) {
     return;
   }
   if (source_ == Source::init) {
@@ -133,7 +133,7 @@ void Engine::add_point(PathId prev, db::Point p, std::size_t layer, char orient,
   }
   const PathId id = add_raw_path(Path{p, static_cast<std::uint32_t>(layer), orient, extend, cost, togo, prev});
   ++paths_gened_;
-  hash_[key] = id;
+  *slot = id;
   if (extend == kEcComplete) {
     complete_.add(cost, id);
     report_completion(paths_[id]);
@@ -205,8 +205,8 @@ bool Engine::pop_stack(PathId& out) {
 // its key, blockage generated around its end, then extended.
 void Engine::process_popped(PathId id) {
   const Path path = paths_[id];
-  const auto hashed = hash_.find(PointKey{path.point, path.layer, path.orient});
-  if (hashed == hash_.end() || hashed->second != id) {
+  const PathId* hashed = points_.find(PointKey{path.point, path.layer, path.orient});
+  if (hashed == nullptr || *hashed != id) {
     return;
   }
   const StripTile hb = h_bounds_.at(path.point);

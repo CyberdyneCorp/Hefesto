@@ -89,8 +89,8 @@ std::size_t Engine::contact_between(std::uint32_t layer, std::uint32_t prev_laye
 void Engine::extend_via_contacts(PathId id, bool lr) {
   const Path path = paths_[id];
   const ContactContext ctx = make_contact_context(id, lr);
-  const std::vector<std::size_t> contacts = layers_[path.layer].contacts;
-  for (const std::size_t ci : contacts) {
+  // add_point grows paths_ only; the layers are fixed during the search.
+  for (const std::size_t ci : layers_[path.layer].contacts) {
     if (contact_rejected(ci, ctx, path, lr)) {
       continue;
     }
