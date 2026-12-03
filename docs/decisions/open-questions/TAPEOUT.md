@@ -421,6 +421,7 @@ Sources:
 - Recommendation: (a). It is reproducible in CI, covers sizes the template never builds, and ties the native code to one reviewed source.
 - Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation)
 - Resolution: (a). Task 2.1 records the path, commit and SHA-256 in `tools/golden/pins.toml`, and here as a `Verified` line, before the native generator starts. Outside a program profile the recipe's ring width is the reference script's default; the wafer.space profile sets 26 µm (`openspec/changes/m13-tapeout-sealring`, design D7).
+- Verified 2026-12-02 (task 2.1): wafer.space gf180mcu-project-template `d99f6e1b` pins PDK version `792ef67037d74c8c51811eab3ce23cf793491296` (its Makefile's `PDK_COMMIT`; ciel release `gf180mcu-792ef670…`, open_pdks VERSION 1.0.616). At that version open_pdks `gf180mcu/librelane/config.tcl:181` sets `KLAYOUT_SEALRING_SCRIPT` to `$PDK_ROOT/$PDK/libs.tech/klayout/tech/scripts/sealring.py`, which LibreLane `8494d4fe` `KLayout.SealRing` runs for gf180mcuD (`librelane/steps/klayout.py:898-1018`, `run_generic`: `--input`, `--output`, `--die-width`, `--die-height`). The script is `cells/klayout/scripts/sealring.py` of fossi-foundation/globalfoundries-pdk-libs-gf180mcu_fd_pr @ `5e4be8726e2ae8be099c4131f697a353d6457874`, installed as `gf180mcuD/libs.tech/klayout/tech/scripts/sealring.py`, SHA-256 `84cfcb8e2d5cacb018af11856fe8df07f77f10a5b27a476247d5e2599f800ece` (Apache-2.0); it draws the PCell of `tech/pymacros/sealring_cells` (default metal level Metal5, packaging "bonding", ring 16 µm wide, `GUARD_RING_MK` 167/5 over the whole band). Pinned as `[references.gf180mcu-sealring]` in `tools/golden/pins.toml` and the `gf180mcu-sealring` data set of `scripts/fetch_pdk.py` (tree digest `7c701327…`); see `docs/contributing/sealring-references.md`.
 
 ### Q-TAPEOUT-38: "Wrap chip" for IHP and gf180mcu
 - Kind: ambiguity
@@ -761,56 +762,45 @@ Sources:
 - Recommendation: (a). It reuses the readers that already match Magic and the M9 netlist code, and never passes an item whose input is missing.
 - Resolution: approved 2026-12-02 with (a).
 
-### Q-TAPEOUT-70: Nesting depth of fill recipe and rule-set files
-- Kind: hardening
-- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: new crafted-input resource limits in both modes are approved with the recommended value). Raised by `m13-tapeout-fill` round 1 (RECIPE).
-- Question: Q-TAPEOUT-46 caps a recipe or rule-set file at 1 MiB, but a 1 MiB file of nested brackets is a deep tree that the JSON parser and its destructor walk; no cap bounds the depth.
-- Options:
-  - (a) Reject a file nested deeper than 64 levels before parsing, with `TAPEOUT-FILLGEN-003` naming the limit and the depth, in both magic-compat modes (the schema needs 5 levels).
-  - (b) No depth cap.
+### Q-TAPEOUT-70: Abstract views of sky130B seal rings name `sky130A`
+- Kind: divergence
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-sealring` round 1 (PR #165).
+- Question: the reference generator writes `tech sky130A` into the abstract views for every variant. Should Hefesto copy that?
+- Options: (a) magic-compat ON writes `tech sky130A` as the reference does; OFF writes the project's variant | (b) always the project's variant | (c) always `sky130A`
+- Recommendation: (a), as implemented in PR #165, with one test per mode.
+- Resolution: approved 2026-12-02 with (a).
+
+### Q-TAPEOUT-71: Warning for 5 nm quadrant misalignment on the default path
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-sealring` round 1 (PR #165).
+- Question: without `-exact`, a size on the grid such as 1000.005 µm gives a ring whose quadrants are 5 nm off, with no warning. Should the default path warn?
+- Options: (a) issue the TAPEOUT-SEALRING-004 warning on the default path too, in both modes; the geometry stays the reference's | (b) no warning | (c) refuse such sizes
 - Recommendation: (a).
-- Resolution: approved 2026-12-02 with (a): `Limits::max_json_depth = 64`, checked on the raw text (strings skipped) before parsing; tests in `tests/unit/tapeout/fill/recipe_parse_test.cpp`.
+- Resolution: approved 2026-12-02 with (a); implementation in round 2.
 
-### Q-TAPEOUT-71: Count limits inside a data file: stop or reject
+### Q-TAPEOUT-72: `sealring generate` writes files only
 - Kind: ambiguity
-- Status: proposed. Raised by `m13-tapeout-fill` round 1 (RECIPE).
-- Question: "Fill and density input limits" lists the file size and the recipe, rule and layer counts per file among the limits at which the operation stops with `TAPEOUT-FILLGEN-003`/`TAPEOUT-DENSITY-007`, but also says a value out of range inside a file rejects that file (`-002`) and lookup goes on. Which applies to a project file over 1 MiB or with 300 recipes?
-- Options:
-  - (a) Size, depth and count limits stop the lookup with `-003` (recipes, layers, size, depth) or `-007` (rules); values out of range (sizes, halo, densities, GDS numbers) reject the file with `-002` and lookup goes on with the next file.
-  - (b) Every problem in a file, limits included, rejects that file with `-002` and lookup goes on.
-- Recommendation: (a). It follows the limits table literally and a file that large is almost certainly not a recipe file; (b) would silently fall back to the bundled data.
-- Implemented: (a) (`src/core/src/tapeout/fill/recipe/parse.cpp`, `catalog.cpp`).
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-sealring` round 1 (PR #165).
+- Question: the spec said `sealring generate` also loads the ring cell. Loading inside `generate` prints the read lines and rescales the session before the user's own `getcell`, which breaks console parity with Magic in TAPEOUT-SEAL-13.
+- Options: (a) amend the spec: `generate` only writes the files and `wrap` loads them | (b) load the cell in `generate` and accept the deviation
+- Recommendation: (a).
+- Resolution: approved 2026-12-02 with (a); the spec text follows in round 2.
 
-### Q-TAPEOUT-72: gf180mcu density boundary layer
+### Q-TAPEOUT-73: Default `-dir` of `sealring generate`
 - Kind: ambiguity
-- Status: proposed. Raised by `m13-tapeout-fill` round 1 (RECIPE).
-- Question: "Density boundary selection" names gf180mcu `PR_bndry` (0/0 in `gf180mcu-cifout.tech` style gdsii), but the Caravel precheck `comp.density` rule (mpw_precheck 0941bdc1 `gf180mcu_density.lydrc:31`) measures over 235/4.
-- Options:
-  - (a) Boundary list `PR_bndry` 0/0, then 235/4; the report states which was used.
-  - (b) 235/4 only (precheck).
-  - (c) `PR_bndry` only (spec).
-- Recommendation: (a). It keeps the spec's order and still finds the boundary Caravel layouts carry.
-- Implemented: (a) (`assets/tapeout/fill/gf180mcu.json`, rule set `gf180mcu-precheck`).
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-sealring` round 1 (PR #165).
+- Question: the spec says the default folder is "the project's layout folder". What is that folder for a session?
+- Options: (a) the project folder, which is the session's working folder, as R7-SIMCORE-4 defines it | (b) a separate `layout/` subfolder
+- Recommendation: (a); the spec wording already says this.
+- Resolution: approved 2026-12-02 with (a).
 
-### Q-TAPEOUT-73: Provisional window of gf180mcu-native fill
+### Q-TAPEOUT-74: "Wrap chip after generating" in the Seal Ring dialog
 - Kind: ambiguity
-- Status: proposed. Raised by `m13-tapeout-fill` round 1 (RECIPE).
-- Question: Q-TAPEOUT-7 makes `gf180mcu-native` the default with a provisional target of 0.50 until TAPEOUT-FILL-DEN-10 captures the gf180mcu density deck, but gives no window size for the native fill before then.
-- Options:
-  - (a) A 100 µm window with a 100 µm step, flagged provisional with the target, replaced by the deck's windows in tasks.md 4.5.
-  - (b) One window over the whole chip (global target only).
-- Recommendation: (a). Local uniformity is what fill is for; 100 µm keeps window counts small on any gf180mcu die.
-- Implemented: (a) (`assets/tapeout/fill/gf180mcu.json`).
-
-### Q-TAPEOUT-74: Zero-tile extent in the sky130 stepped check
-- Kind: magic-difference
-- Status: proposed. Raised by `m13-tapeout-fill` round 1 (COVERAGE).
-- Question: With a zero-width or zero-height `FIXED_BBOX`, `xtiles` or `ytiles` is 0 and `check_density.py` (open_pdks c6df28c1) prints `Failed to read XTILES or YTILES from output.` and exits 1. What does Hefesto report?
-- Options:
-  - (a) Replicate that text when magic-compat is ON; too-small failure when OFF.
-  - (b) Report the too-small failure `TAPEOUT-DENSITY-001` in both modes.
-- Recommendation: (b). The message is an artifact of the script parsing Magic's console output, not density behaviour, and a bounding box can never be 0 × 0.
-- Implemented: (b) (`src/core/src/tapeout/fill/density/stepped.cpp`).
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-sealring` round 1 (PR #165).
+- Question: what does the dialog's "Wrap chip after generating" option run?
+- Options: (a) one `sealring wrap <recipe>` after a successful generate | (b) a separate wrap step the user starts
+- Recommendation: (a), as drawn on the board. The board's design sign-off stays with the user.
+- Resolution: approved 2026-12-02 with (a).
 
 ### Q-TAPEOUT-75: True-window value of a fractional last tile
 - Kind: ambiguity
@@ -861,3 +851,54 @@ Sources:
   - (b) x/28 only through a project recipe file or a shuttle profile; the panel segment is read-only.
 - Recommendation: (a).
 - Implemented: nothing yet (COMMANDS 9.1, round 3); the board keeps the segment disabled unless the recipe or a profile sets it.
+
+### Q-TAPEOUT-120: Nesting depth of fill recipe and rule-set files
+- Kind: hardening
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: new crafted-input resource limits in both modes are approved with the recommended value). Raised by `m13-tapeout-fill` round 1 (RECIPE). Numbered Q-TAPEOUT-70 on the branch until seal ring's rows 70..74 reached main first.
+- Question: Q-TAPEOUT-46 caps a recipe or rule-set file at 1 MiB, but a 1 MiB file of nested brackets is a deep tree that the JSON parser and its destructor walk; no cap bounds the depth.
+- Options:
+  - (a) Reject a file nested deeper than 64 levels before parsing, with `TAPEOUT-FILLGEN-003` naming the limit and the depth, in both magic-compat modes (the schema needs 5 levels).
+  - (b) No depth cap.
+- Recommendation: (a).
+- Resolution: approved 2026-12-02 with (a): `Limits::max_json_depth = 64`, checked on the raw text (strings skipped) before parsing; tests in `tests/unit/tapeout/fill/recipe_parse_test.cpp`.
+
+### Q-TAPEOUT-121: Count limits inside a data file: stop or reject
+- Kind: ambiguity
+- Status: proposed. Raised by `m13-tapeout-fill` round 1 (RECIPE). Numbered Q-TAPEOUT-71 on the branch until seal ring's rows 70..74 reached main first.
+- Question: "Fill and density input limits" lists the file size and the recipe, rule and layer counts per file among the limits at which the operation stops with `TAPEOUT-FILLGEN-003`/`TAPEOUT-DENSITY-007`, but also says a value out of range inside a file rejects that file (`-002`) and lookup goes on. Which applies to a project file over 1 MiB or with 300 recipes?
+- Options:
+  - (a) Size, depth and count limits stop the lookup with `-003` (recipes, layers, size, depth) or `-007` (rules); values out of range (sizes, halo, densities, GDS numbers) reject the file with `-002` and lookup goes on with the next file.
+  - (b) Every problem in a file, limits included, rejects that file with `-002` and lookup goes on.
+- Recommendation: (a). It follows the limits table literally and a file that large is almost certainly not a recipe file; (b) would silently fall back to the bundled data.
+- Implemented: (a) (`src/core/src/tapeout/fill/recipe/parse.cpp`, `catalog.cpp`).
+
+### Q-TAPEOUT-122: gf180mcu density boundary layer
+- Kind: ambiguity
+- Status: proposed. Raised by `m13-tapeout-fill` round 1 (RECIPE). Numbered Q-TAPEOUT-72 on the branch until seal ring's rows 70..74 reached main first.
+- Question: "Density boundary selection" names gf180mcu `PR_bndry` (0/0 in `gf180mcu-cifout.tech` style gdsii), but the Caravel precheck `comp.density` rule (mpw_precheck 0941bdc1 `gf180mcu_density.lydrc:31`) measures over 235/4.
+- Options:
+  - (a) Boundary list `PR_bndry` 0/0, then 235/4; the report states which was used.
+  - (b) 235/4 only (precheck).
+  - (c) `PR_bndry` only (spec).
+- Recommendation: (a). It keeps the spec's order and still finds the boundary Caravel layouts carry.
+- Implemented: (a) (`assets/tapeout/fill/gf180mcu.json`, rule set `gf180mcu-precheck`).
+
+### Q-TAPEOUT-123: Provisional window of gf180mcu-native fill
+- Kind: ambiguity
+- Status: proposed. Raised by `m13-tapeout-fill` round 1 (RECIPE). Numbered Q-TAPEOUT-73 on the branch until seal ring's rows 70..74 reached main first.
+- Question: Q-TAPEOUT-7 makes `gf180mcu-native` the default with a provisional target of 0.50 until TAPEOUT-FILL-DEN-10 captures the gf180mcu density deck, but gives no window size for the native fill before then.
+- Options:
+  - (a) A 100 µm window with a 100 µm step, flagged provisional with the target, replaced by the deck's windows in tasks.md 4.5.
+  - (b) One window over the whole chip (global target only).
+- Recommendation: (a). Local uniformity is what fill is for; 100 µm keeps window counts small on any gf180mcu die.
+- Implemented: (a) (`assets/tapeout/fill/gf180mcu.json`).
+
+### Q-TAPEOUT-124: Zero-tile extent in the sky130 stepped check
+- Kind: magic-difference
+- Status: proposed. Raised by `m13-tapeout-fill` round 1 (COVERAGE). Numbered Q-TAPEOUT-74 on the branch until seal ring's rows 70..74 reached main first.
+- Question: With a zero-width or zero-height `FIXED_BBOX`, `xtiles` or `ytiles` is 0 and `check_density.py` (open_pdks c6df28c1) prints `Failed to read XTILES or YTILES from output.` and exits 1. What does Hefesto report?
+- Options:
+  - (a) Replicate that text when magic-compat is ON; too-small failure when OFF.
+  - (b) Report the too-small failure `TAPEOUT-DENSITY-001` in both modes.
+- Recommendation: (b). The message is an artifact of the script parsing Magic's console output, not density behaviour, and a bounding box can never be 0 × 0.
+- Implemented: (b) (`src/core/src/tapeout/fill/density/stepped.cpp`).

@@ -41,6 +41,7 @@
 #include "hefesto/view3d/client/commands.hpp"
 #include "hefesto/view3d/export/command.hpp"
 #include "hefesto/wiring/commands.hpp"
+#include "hefesto/tapeout/sealring/cmd/commands.hpp"
 
 namespace hefesto::cmd {
 
@@ -101,6 +102,8 @@ bool register_all_commands(CommandRegistry& registry, pdk::CommandHosts pdk_host
   ok = sim::register_sim_command(registry) && ok;
   // M13 (openspec/changes/m13-tapeout-fill/design.md D12): `fillgen`, `density`.
   ok = tapeout::fill::register_commands(registry) && ok;
+  // M13 (openspec/changes/m13-tapeout-sealring/design.md D9): `sealring`.
+  ok = tapeout::sealring::register_sealring_commands(registry) && ok;
   return ok;
 }
 
