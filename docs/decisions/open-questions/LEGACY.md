@@ -726,6 +726,24 @@ Each entry records a Magic behavior (at commit fc5daa9e) that looks accidental, 
 - Recommendation: (a). Branch point `MazeHelperModel::sort` (`TclMergeSort`, `routecomp`, `native_sort_order`). Tests `Sort puts nets with more pins first, then the leftmost` (both modes) and `regression: Sort with magic-compat ON looks nets up in Tcl's merge order` (`tests/unit/shell/maze_helper_model_test.cpp`).
 - Resolution: approved 2026-12-02 as recommended, as implemented: (a).
 
+### Q-LEGACY-146: Automatic bounds increment with an active route layer of pitch 0
+- Kind: fix (hang; both modes)
+- Status: approved 2026-12-03 (user's standing rule: follow the recommendation; raised by the M10 round 5 AGENT workstream; implemented as recommended)
+- Magic behavior: `mzComputeDerivedParms` takes min(width + spacing[own type]) over the active route layers, so a layer with no DRC width or spacing rule gives a minimum pitch of 0 and an automatic `mzBoundsIncrement` of 30 x 0 = 0. `mzExtendBlockBounds` then extends by 2 x 0, paints a zero-area window and generates nothing, so the coverage loop of every extension never ends.
+- Evidence: mzrouter/mzSubrs.c:197-217, mzrouter/mzBlock.c:660-670, mzrouter/mzXtndUp.c:111-165 (and the other three directions). The derived sky130A irouter style (magic-compat OFF) has metalrdl active with width 0 and spacing 0; with Q-LEGACY-114's clamp to 1 the 200 um agent route needed millions of lazy generations (548,249 in 40 s). Unit case: 100,517 generations against 21.
+- Options: (a) keep max(increment, 1) (Q-LEGACY-114 only): it ends in principle but takes hours on a block | (b) leave active layers of pitch <= 0 out of the minimum, and use 100 (Magic's value with no active layer) when none has a positive pitch, in both modes | (c) reject such styles with an error
+- Recommendation: (b). Any style it changes hangs Magic, so no ON-mode golden can differ; the LEG-MZ replay is unchanged (22 pass, 11 documented deviations, 0 fail).
+- Resolution: approved 2026-12-03 as recommended, as implemented: (b), `Engine::automatic_bounds_increment` (src/core/src/route/maze/setup.cpp); tests in tests/unit/route/maze/agent_route_test.cpp ("automatic bounds increment skips a route layer of pitch 0", "agent route over a block with a pitch-0 layer with magic-compat on/off"); fuzz seed fuzz_maze_route/zero_pitch_layer.txt; spec router-maze "Derived search quantities" and "Lazy blockage generation".
+
+### Q-LEGACY-147: Search window of the derived irouter style at the technology's scale
+- Kind: native (magic-compat OFF only; Magic never derives a style)
+- Status: approved 2026-12-03 (user's standing rule: follow the recommendation; raised by the M10 round 5 AGENT workstream; implemented as recommended)
+- Magic behavior: the window defaults are DEF_WINDOW_RATE 500 and DEF_WINDOW_WIDTH 10000, tuned for the scmos irouter style (active pitch 6).
+- Evidence: mzrouter/mzInternal.h:71-74, mzrouter/mzTech.c:526-527, scmos/scmos.tech.in:930-937. The derived style copies scmos's per-unit costs; at sky130A's pitch of 56 the window moves about 15 units per bloom, and the agent route took 2989 blooms, 5.1 M paths, a 568 MB search-memory peak and 11.4 s. With the factor 9 it takes 350 blooms, 0.95 M paths, 91 MB and 0.9 s, ending with Done Routing.
+- Options: (a) Magic's defaults (fails the 256 MiB agent-route gate) | (b) multiply rate and width by round(smallest positive active pitch / 6), at least 1, each time the style is derived | (c) scale by internal units per micron
+- Recommendation: (b).
+- Resolution: approved 2026-12-03 as recommended, as implemented: (b), in `IrouteSession::reset_from` (src/core/src/route/iroute/session.cpp, `route::derived_window_scale`); `iroute search` shows the scaled values and written styles are untouched. With magic-compat OFF, `iroute verbosity 2` also prints "  Search memory peak: N bytes" (Magic prints no such line, so ON output is unchanged). Tests in tests/unit/route/iroute/commands_test.cpp and route_test.cpp; spec router-maze-iroute "Derived irouter style" and "Route results".
+
 
 ### Q-LEGACY-97: Plowed subcells use a truncated "unset move" sentinel
 - Kind: bug
