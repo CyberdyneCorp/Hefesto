@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "hefesto/diag/format.hpp"
+#include "hefesto/tapeout/shuttle/cmd/commands.hpp"
 
 namespace hefesto::cli {
 
@@ -78,6 +79,12 @@ struct Options {
   /// --netlist <file.sch>: netlist the schematic and exit (status 0, 10 for a
   /// failed netlist run, 1 for other errors). -o, --lvs and --pdk need it.
   std::optional<NetlistRequest> netlist;
+  /// --shuttle <profile> -o <folder> [--top <cell>] [--slot <name>] [--zip
+  /// <file>] [--draft]: export a shuttle package and exit 0 (written and
+  /// ready), 1 (written, not ready) or 2 (nothing written)
+  /// (tapeout-shuttle-packages "Shuttle export command"). --project is the
+  /// global option.
+  std::optional<tapeout::shuttle::CliShuttleOptions> shuttle;
   diag::Format diagnostics = diag::Format::text;
   std::optional<std::filesystem::path> log_dir;
   bool no_log = false;

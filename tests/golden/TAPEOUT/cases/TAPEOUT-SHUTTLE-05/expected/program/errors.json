@@ -1,0 +1,30 @@
+[
+  {
+    "input": "missing-pinout-key.yaml",
+    "loader": {
+      "verdict": "rejected",
+      "errors": [
+        "Missing 'ui[3]' in 'pinout' section"
+      ]
+    }
+  },
+  {
+    "input": "top-module-prefix.yaml",
+    "loader": {
+      "verdict": "rejected",
+      "errors": [
+        "Top module must start with 'tt_um_' (e.g. tt_um_my_project)"
+      ]
+    }
+  },
+  {
+    "input": "vapwr-no-analog.yaml",
+    "loader": {
+      "verdict": "rejected",
+      "errors": [
+        "Projects with VAPWR power need at least one analog pin"
+      ]
+    },
+    "precheck_error": "Projects with VAPWR power need at least one analog pin"
+  }
+]

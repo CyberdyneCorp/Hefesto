@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The Hefesto Authors
+# Written by tools/golden/authoring/shuttle_cases.py; do not edit.
+schema = 1
+id = "TAPEOUT-SHUTTLE-14"
+area = "TAPEOUT"
+capability = "tapeout-shuttle-packages"
+requirements = ["Package layout templates"]
+oracle = "coreutils `sha256sum` over the sorted file list"
+status = "capture-r1"
+note = "R1 captures the manifest of the hand-assembled package input/package/; the re-capture over Hefesto's TAPEOUT-SHUTTLE-06 package is R2 task 8.6."
+
+[[outputs]]
+path = "expected/program/MANIFEST.sha256"
+comparator = "bytes"
+masks = []

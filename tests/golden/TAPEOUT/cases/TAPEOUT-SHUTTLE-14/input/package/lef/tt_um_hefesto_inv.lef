@@ -1,0 +1,9 @@
+VERSION 5.7 ;
+BUSBITCHARS "[]" ;
+DIVIDERCHAR "/" ;
+MACRO tt_um_hefesto_inv
+  CLASS BLOCK ;
+  ORIGIN 0 0 ;
+  SIZE 161.000 BY 111.520 ;
+END tt_um_hefesto_inv
+END LIBRARY

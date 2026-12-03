@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The Hefesto Authors
+# Written by tools/golden/authoring/shuttle_cases.py; do not edit.
+schema = 1
+id = "TAPEOUT-SHUTTLE-13"
+area = "TAPEOUT"
+capability = "tapeout-shuttle-packages"
+requirements = ["IHP Open-Silicon-MPW metadata"]
+oracle = "Open-Silicon-MPW `gen_structure.py` run for the same name in CI"
+status = "capture-r1"
+note = "R1 captures the generator's tree and doc/info.json; Hefesto's export of the same name is pending R2 (task 8.6): the expected files need a package Hefesto writes (PACKAGE, CMD)"
+
+[[outputs]]
+path = "expected/program/tree.txt"
+comparator = "bytes"
+masks = []
+
+[[outputs]]
+path = "expected/program/info.json"
+comparator = "bytes"
+masks = []

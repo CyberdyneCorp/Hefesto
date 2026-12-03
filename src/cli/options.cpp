@@ -26,6 +26,7 @@ class ArgParser {
         parse_option(arg);
       }
     }
+    check_shuttle();
     check_netlist();
     return std::move(result_);
   }
@@ -84,7 +85,7 @@ class ArgParser {
     } else if (is_option(arg, "--strip-reflibs")) {
       set_value(arg, "--strip-reflibs",
                 [this](std::string_view v) { result_.options.strip_reflibs = std::filesystem::path{v}; });
-    } else if (!parse_netlist_option(arg)) {
+    } else if (!parse_netlist_option(arg) && !parse_shuttle_option(arg)) {
       fail("unknown option '" + std::string{arg} + "'");
     }
   }
@@ -119,6 +120,51 @@ class ArgParser {
       result_.options.netlist = netlist_;
     } else if (netlist_ != NetlistRequest{}) {
       fail("-o, --lvs and --pdk need --netlist");
+    }
+  }
+
+  // --shuttle, --top, --slot, --zip and --draft; false when `arg` is none
+  // of them (-o is read by parse_netlist_option and moved here).
+  bool parse_shuttle_option(std::string_view arg) {
+    if (is_option(arg, "--shuttle")) {
+      set_value(arg, "--shuttle", [this](std::string_view v) { shuttle_.profile = std::string{v}; });
+      shuttle_given_ = true;
+    } else if (is_option(arg, "--top")) {
+      set_value(arg, "--top", [this](std::string_view v) { shuttle_.top = std::string{v}; });
+    } else if (is_option(arg, "--slot")) {
+      set_value(arg, "--slot", [this](std::string_view v) { shuttle_.slot = std::string{v}; });
+    } else if (is_option(arg, "--zip")) {
+      set_value(arg, "--zip", [this](std::string_view v) { shuttle_.zip = std::filesystem::path{v}; });
+    } else if (arg == "--draft") {
+      shuttle_.draft = true;
+    } else {
+      return false;
+    }
+    return true;
+  }
+
+  // --shuttle needs -o <folder> and takes no scripts, layout files, --magic
+  // or --netlist; --top, --slot, --zip and --draft need --shuttle.
+  void check_shuttle() {
+    if (result_.error) {
+      return;
+    }
+    if (!shuttle_given_) {
+      if (shuttle_ != tapeout::shuttle::CliShuttleOptions{}) {
+        fail("--top, --slot, --zip and --draft need --shuttle");
+      }
+      return;
+    }
+    const auto& o = result_.options;
+    if (netlist_given_ || !o.sources.empty() || !o.files.empty() || o.magic_mode) {
+      fail("--shuttle takes no scripts, layout files, --magic or --netlist");
+    } else if (!netlist_.output) {
+      fail("--shuttle needs -o <folder>");
+    } else {
+      shuttle_.folder = std::filesystem::path{*netlist_.output};
+      netlist_.output.reset();
+      shuttle_.project = o.project;
+      result_.options.shuttle = shuttle_;
     }
   }
 
@@ -198,6 +244,8 @@ class ArgParser {
   bool options_ended_ = false;
   bool netlist_given_ = false;
   NetlistRequest netlist_;
+  bool shuttle_given_ = false;
+  tapeout::shuttle::CliShuttleOptions shuttle_;
   ParsedArgs result_;
 };
 
@@ -221,6 +269,8 @@ std::string usage_text() {
   return "usage: hefesto-cli [options] [script | layout-file ...]\n"
          "       hefesto-cli [options] --magic [magic options] [file ...]\n"
          "       hefesto-cli [options] --netlist <file.sch> [-o <out>] [--lvs] [--pdk <name>]\n"
+         "       hefesto-cli [options] --shuttle <profile> -o <folder> [--top <cell>] [--slot <name>]\n"
+         "                   [--zip <file>] [--draft]\n"
          "\n"
          "Runs Hefesto command scripts headless. Startup (settings, technology,\n"
          "layout files) runs first; then scripts and -c commands run in\n"
@@ -252,6 +302,11 @@ std::string usage_text() {
          "  --netlist <file.sch>      netlist the schematic (SPICE) and exit; the netlist\n"
          "                            goes to stdout, or to -o <out>; --lvs sets the LVS\n"
          "                            options; --pdk <name> selects the PDK first\n"
+         "  --shuttle <profile>       export a shuttle package (Tiny Tapeout, ChipFoundry,\n"
+         "                            wafer.space, IHP) of the project to -o <folder>;\n"
+         "                            --top <cell>, --slot <name>, --zip <file>, --draft\n"
+         "                            as `shuttle export`; exits 0 written and ready,\n"
+         "                            1 written but not ready, 2 nothing written\n"
          "  --strip-reflibs <dir>     remove the GDS_START/GDS_END lines of every .mag\n"
          "                            file in <dir> (reference-library stripper) and exit\n"
          "  --log-dir=<dir>           session log directory (default: app storage)\n"

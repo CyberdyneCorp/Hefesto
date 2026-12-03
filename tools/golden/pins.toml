@@ -269,3 +269,59 @@ drc_deck_sha256 = "22a570bfb43d564b7ce3de9d7df0795197be79f86c8a484b4959932c8dd75
 data_set = "ihp-sealring"
 licence = "Apache-2.0 (sg13g2_pycell_lib, scripts, decks); GPL-3.0 (pycell4klayout-api, the PCell's runtime)"
 use = "ci-only"
+
+# Program tools of the shuttle cases (openspec/changes/m13-tapeout-shuttle design D2, D13; task 5.1). They run
+# only in the capture image built with --build-arg WITH_PROGRAM_TOOLS=1 (the program-tool stage at the end of
+# container/Containerfile, built by golden-capture.yml's shuttle-validate job only), under /opt/programs, with
+# --network=none; Hefesto never links, ships or runs them. Each is checked out at its full commit, verified
+# after checkout. Resolved 2026-12-02 with `gh api repos/<owner>/<repo>/commits/<short>`; licences from each
+# repository's LICENSE at the commit (Open-Silicon-MPW's LICENSE is the Apache-2.0 text; GitHub reports
+# NOASSERTION for it). Python: the round-1 captures use only the standard library and PyYAML (python3-yaml of
+# the APT snapshot); the prechecks' own Python requirements (tt-support-tools precheck, cf-precheck) come with
+# the round-2 runs (task 8.6), see the stage's comment in the Containerfile.
+[program_tools.tt_support_tools]
+repo = "https://github.com/TinyTapeout/tt-support-tools"
+commit = "9d13ff3e3e6202090740110438c6a10c1d62ca0f"
+licence = "Apache-2.0"
+use = "capture-image (WITH_PROGRAM_TOOLS=1)"
+
+[program_tools.cf_precheck]
+repo = "https://github.com/chipfoundry/cf-precheck"
+commit = "fd84d3a6ed6627a79eefb532963fb28049e89148"
+version = "1.3.9"
+licence = "Apache-2.0"
+use = "capture-image (WITH_PROGRAM_TOOLS=1)"
+
+# The golden Caravel root cf-precheck reads (-c): the empty user_project_wrapper and the Makefile's `uncompress`
+# target. A blob-less, sparse checkout of the paths below only (the repository is about 16 GB); main on
+# 2026-12-02 (a commit of 2026-03-30).
+[program_tools.caravel_golden]
+repo = "https://github.com/chipfoundry/caravel"
+commit = "01fb61d4397c5e7308c3e277031b326eca6ce475"
+licence = "Apache-2.0"
+use = "capture-image (WITH_PROGRAM_TOOLS=1)"
+sparse = ["/Makefile", "/gds/user_project_wrapper_empty.gds.gz", "/lef/user_project_wrapper_empty.lef",
+          "/verilog/rtl/__user_project_wrapper.v", "/verilog/gl/__user_project_wrapper.v"]
+
+[program_tools.gf180mcu_precheck]
+repo = "https://github.com/wafer-space/gf180mcu-precheck"
+commit = "9b4e7dab6af073d02b81ecc368069540d2f67db9"
+licence = "Apache-2.0"
+use = "capture-image (WITH_PROGRAM_TOOLS=1)"
+
+[program_tools.open_silicon_mpw]
+repo = "https://github.com/IHP-GmbH/Open-Silicon-MPW"
+commit = "18b9e30fcc6d4cbb229099201ebb0ef562e82e42"
+licence = "Apache-2.0"
+use = "capture-image (WITH_PROGRAM_TOOLS=1)"
+
+[program_tools.ttsky_verilog_template]
+repo = "https://github.com/TinyTapeout/ttsky-verilog-template"
+commit = "a42e6662fab316e93b4e26399e21d41664a460b7"
+licence = "Apache-2.0"
+use = "capture-image (WITH_PROGRAM_TOOLS=1)"
+
+[program_tools_stage]
+build_args = { WITH_PROGRAM_TOOLS = "1" }
+root = "/opt/programs"
+apt_packages = ["python3-yaml"]  # at base_image.apt_snapshot

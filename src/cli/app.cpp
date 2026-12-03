@@ -345,6 +345,13 @@ class Session {
       log(diag::Severity::info, "session end exit=" + std::to_string(netlist_status));
       return netlist_status;
     }
+    if (options_.shuttle) {
+      // tapeout-shuttle-packages "Shuttle export command": 0, 1 or 2.
+      DispatcherSink shuttle_sink{*dispatcher_};
+      const int shuttle_status = tapeout::shuttle::run_cli_shuttle(*options_.shuttle, editor_, shuttle_sink);
+      log(diag::Severity::info, "session end exit=" + std::to_string(shuttle_status));
+      return shuttle_status;
+    }
     const bool ok = script_session_.quit_requested || run_sources();
     magic_console_.flush();
     cell::end_crash_session(editor_, services_.files());  // normal exit: drop this session's backup and lock

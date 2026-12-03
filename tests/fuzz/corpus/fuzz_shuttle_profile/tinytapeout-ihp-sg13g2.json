@@ -1,0 +1,512 @@
+{
+  "id": "tinytapeout-ihp-sg13g2",
+  "version": 1,
+  "title": "Tiny Tapeout (IHP SG13G2)",
+  "url": "https://tinytapeout.com/",
+  "aliases": [],
+  "pdk": {
+    "family": "ihp-sg13",
+    "variants": [
+      "ihp-sg13g2"
+    ]
+  },
+  "slots": [
+    {
+      "name": "1x1",
+      "width_um": 202.08,
+      "height_um": 154.98,
+      "template_def": "tech/ihp-sg13g2/def/tt_block_1x1_pgvdd.def"
+    },
+    {
+      "name": "1x2",
+      "width_um": 202.08,
+      "height_um": 313.74,
+      "template_def": "tech/ihp-sg13g2/def/tt_block_1x2_pgvdd.def"
+    },
+    {
+      "name": "2x1",
+      "width_um": 419.52,
+      "height_um": 154.98
+    },
+    {
+      "name": "2x2",
+      "width_um": 419.52,
+      "height_um": 313.74,
+      "template_def": "tech/ihp-sg13g2/def/tt_block_2x2_pgvdd.def"
+    },
+    {
+      "name": "3x1",
+      "width_um": 636.96,
+      "height_um": 154.98
+    },
+    {
+      "name": "3x2",
+      "width_um": 636.96,
+      "height_um": 313.74,
+      "template_def": "tech/ihp-sg13g2/def/tt_block_3x2_pgvdd.def"
+    },
+    {
+      "name": "3x4",
+      "width_um": 636.96,
+      "height_um": 710.64,
+      "template_def": "tech/ihp-sg13g2/def/tt_block_3x4_pgvdd.def"
+    },
+    {
+      "name": "4x1",
+      "width_um": 854.4,
+      "height_um": 154.98
+    },
+    {
+      "name": "4x2",
+      "width_um": 854.4,
+      "height_um": 313.74,
+      "template_def": "tech/ihp-sg13g2/def/tt_block_4x2_pgvdd.def"
+    },
+    {
+      "name": "4x4",
+      "width_um": 854.4,
+      "height_um": 710.64,
+      "template_def": "tech/ihp-sg13g2/def/tt_block_4x4_pgvdd.def"
+    },
+    {
+      "name": "5x4",
+      "width_um": 1071.84,
+      "height_um": 710.64,
+      "template_def": "tech/ihp-sg13g2/def/tt_block_5x4_pgvdd.def"
+    },
+    {
+      "name": "6x1",
+      "width_um": 1289.28,
+      "height_um": 154.98
+    },
+    {
+      "name": "6x2",
+      "width_um": 1289.28,
+      "height_um": 313.74,
+      "template_def": "tech/ihp-sg13g2/def/tt_block_6x2_pgvdd.def"
+    },
+    {
+      "name": "6x4",
+      "width_um": 1289.28,
+      "height_um": 710.64,
+      "template_def": "tech/ihp-sg13g2/def/tt_block_6x4_pgvdd.def"
+    },
+    {
+      "name": "8x1",
+      "width_um": 1724.16,
+      "height_um": 154.98
+    },
+    {
+      "name": "8x2",
+      "width_um": 1724.16,
+      "height_um": 313.74,
+      "template_def": "tech/ihp-sg13g2/def/tt_block_8x2_pgvdd.def"
+    },
+    {
+      "name": "8x4",
+      "width_um": 1724.16,
+      "height_um": 710.64,
+      "template_def": "tech/ihp-sg13g2/def/tt_block_8x4_pgvdd.def"
+    }
+  ],
+  "top": {
+    "pattern": "tt_um_*",
+    "equals_file_stem": true
+  },
+  "layers": {
+    "valid": [
+      "Substrate.drawing",
+      "Substrate.text",
+      "Activ.drawing",
+      "Activ.label",
+      "Activ.nofill",
+      "Activ.pin",
+      "GatPoly.drawing",
+      "GatPoly.label",
+      "GatPoly.nofill",
+      "GatPoly.pin",
+      "PolyRes.drawing",
+      "PolyRes.label",
+      "PolyRes.pin",
+      "NWell.drawing",
+      "NWell.label",
+      "NWell.pin",
+      "nBuLay.drawing",
+      "nBuLay.label",
+      "nBuLay.pin",
+      "nBuLay.block",
+      "PWell.block",
+      "pSD.drawing",
+      "nSD.drawing",
+      "nSD.block",
+      "SalBlock.drawing",
+      "ThickGateOx.drawing",
+      "Cont.drawing",
+      "Metal1.drawing",
+      "Metal1.label",
+      "Metal1.nofill",
+      "Metal1.pin",
+      "Metal1.slit",
+      "Metal1.text",
+      "Metal1.res",
+      "Via1.drawing",
+      "Metal2.drawing",
+      "Metal2.label",
+      "Metal2.nofill",
+      "Metal2.pin",
+      "Metal2.slit",
+      "Metal2.text",
+      "Metal2.res",
+      "Via2.drawing",
+      "Via2.net",
+      "Via2.boundary",
+      "Metal3.drawing",
+      "Metal3.label",
+      "Metal3.nofill",
+      "Metal3.pin",
+      "Metal3.slit",
+      "Metal3.text",
+      "Metal3.res",
+      "MIM.drawing",
+      "Vmim.drawing",
+      "Via3.drawing",
+      "Metal4.drawing",
+      "Metal4.label",
+      "Metal4.nofill",
+      "Metal4.pin",
+      "Metal4.slit",
+      "Metal4.text",
+      "Metal4.res",
+      "Via4.drawing",
+      "Metal5.drawing",
+      "Metal5.label",
+      "Metal5.nofill",
+      "Metal5.pin",
+      "Metal5.slit",
+      "Metal5.text",
+      "Metal5.res",
+      "TopVia1.drawing",
+      "TopMetal1.drawing",
+      "TopMetal1.label",
+      "TopMetal1.nofill",
+      "TopMetal1.pin",
+      "TopMetal1.slit",
+      "TopMetal1.text",
+      "TopMetal1.res",
+      "TopMetal2.nofill",
+      "IND.drawing",
+      "IND.pin",
+      "IND.boundary",
+      "IND.text",
+      "TEXT.drawing",
+      "Recog.drawing",
+      "Recog.pin",
+      "Recog.esd",
+      "Recog.diode",
+      "Recog.tsv",
+      "Recog.pdiode",
+      "Recog.mom",
+      "DigiBnd.drawing",
+      "DigiBnd.drawing0",
+      "RES.drawing",
+      "RES.label",
+      "SRAM.drawing",
+      "SRAM.label",
+      "SRAM.boundary",
+      "DigiSub.drawing",
+      "HeatRes.drawing",
+      "NoRCX.drawing",
+      "NoRCX.m2m3",
+      "NoRCX.m2m4",
+      "NoRCX.m2m5",
+      "NoRCX.m2tm1",
+      "NoRCX.m2tm2",
+      "NoRCX.m3m4",
+      "NoRCX.m3m5",
+      "NoRCX.m3tm1",
+      "NoRCX.m3tm2",
+      "NoRCX.m4m5",
+      "NoRCX.m4tm1",
+      "NoRCX.m4tm2",
+      "NoRCX.m5tm1",
+      "NoRCX.m5tm2",
+      "NoRCX.tm1tm2",
+      "NoRCX.m1sub",
+      "NoRCX.m2sub",
+      "NoRCX.m3sub",
+      "NoRCX.m4sub",
+      "NoRCX.m5sub",
+      "NoRCX.tm1sub",
+      "Varicap.drawing",
+      "EXTBlock.drawing",
+      "prBoundary.label",
+      "prBoundary.boundary",
+      "isoNWell.drawing"
+    ],
+    "forbidden": [
+      "TopMetal2.drawing",
+      "TopMetal2.pin",
+      "TopMetal2.label"
+    ],
+    "boundary": "prBoundary.boundary",
+    "pin_layers": [
+      {
+        "name": "Metal1.pin",
+        "layer": 8,
+        "datatype": 2
+      },
+      {
+        "name": "Metal2.pin",
+        "layer": 10,
+        "datatype": 2
+      },
+      {
+        "name": "Metal3.pin",
+        "layer": 30,
+        "datatype": 2
+      },
+      {
+        "name": "Metal4.pin",
+        "layer": 50,
+        "datatype": 2
+      },
+      {
+        "name": "Metal5.pin",
+        "layer": 67,
+        "datatype": 2
+      },
+      {
+        "name": "TopMetal1.pin",
+        "layer": 126,
+        "datatype": 2
+      }
+    ],
+    "power_pins": [
+      {
+        "name": "VGND",
+        "use": "ground"
+      },
+      {
+        "name": "VDPWR",
+        "use": "power"
+      },
+      {
+        "name": "VAPWR",
+        "use": "power",
+        "optional": true
+      }
+    ]
+  },
+  "requires": {
+    "seal_ring": false,
+    "fill": false,
+    "lvs": false,
+    "origin_zero": true,
+    "dbu_0_001": true
+  },
+  "checks": [
+    {
+      "id": "klayout-pin-label-overlapping-drawing",
+      "program_name": "KLayout pin label overlapping drawing",
+      "severity": "error",
+      "waivable": false,
+      "klayout": {
+        "deck": "tech-files/pin_label_purposes_overlapping_drawing.rb.drc",
+        "variables": [
+          {
+            "name": "pin_label_purposes_overlapping_drawing",
+            "value": "true"
+          },
+          {
+            "name": "thr",
+            "value": "1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "klayout-sg13g2-drc",
+      "program_name": "KLayout SG13G2 DRC",
+      "severity": "error",
+      "waivable": false,
+      "klayout": {
+        "deck": "libs.tech/klayout/tech/drc/ihp-sg13g2.drc",
+        "variables": [
+          {
+            "name": "sg13g2",
+            "value": "true"
+          },
+          {
+            "name": "thr",
+            "value": "1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "klayout-zero-area",
+      "program_name": "KLayout zero area",
+      "severity": "error",
+      "waivable": false,
+      "klayout": {
+        "deck": "tech-files/zeroarea.rb.drc",
+        "variables": [
+          {
+            "name": "zero_area",
+            "value": "true"
+          },
+          {
+            "name": "thr",
+            "value": "1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "klayout-checks",
+      "program_name": "KLayout Checks",
+      "severity": "error",
+      "waivable": false
+    },
+    {
+      "id": "pin-check",
+      "program_name": "Pin check",
+      "severity": "error",
+      "waivable": false
+    },
+    {
+      "id": "boundary-check",
+      "program_name": "Boundary check",
+      "severity": "error",
+      "waivable": false
+    },
+    {
+      "id": "layer-check",
+      "program_name": "Layer check",
+      "severity": "error",
+      "waivable": false
+    },
+    {
+      "id": "cell-name-check",
+      "program_name": "Cell name check",
+      "severity": "error",
+      "waivable": false
+    },
+    {
+      "id": "analog-pin-check",
+      "program_name": "Analog pin check",
+      "severity": "error",
+      "waivable": false
+    },
+    {
+      "id": "verilog-syntax-check",
+      "program_name": "Verilog syntax check",
+      "severity": "error",
+      "waivable": false,
+      "external": "https://github.com/TinyTapeout/tt-support-tools/blob/9d13ff3e3e6202090740110438c6a10c1d62ca0f/precheck/precheck.py"
+    }
+  ],
+  "package": [
+    {
+      "path": "info.yaml",
+      "generator": "metadata",
+      "required": true
+    },
+    {
+      "path": "gds/{top}.gds",
+      "generator": "gds",
+      "required": true
+    },
+    {
+      "path": "lef/{top}.lef",
+      "generator": "lef",
+      "required": true
+    },
+    {
+      "path": "src/project.v",
+      "generator": "verilog-blackbox",
+      "required": true
+    },
+    {
+      "path": "docs/info.md",
+      "generator": "copy",
+      "required": true,
+      "source": "docs/info.md"
+    }
+  ],
+  "metadata_schema": {
+    "kind": "tinytapeout-info-yaml",
+    "path": "info.yaml",
+    "schema_version": "6"
+  },
+  "template_marker": {
+    "paths": [
+      ".github/workflows/gds.yaml",
+      "info.yaml"
+    ],
+    "template_url": "https://github.com/TinyTapeout/ttsky-verilog-template"
+  },
+  "external_steps": [
+    "push to GitHub and let the Tiny Tapeout action run"
+  ],
+  "verification": {
+    "sources": [
+      {
+        "url": "https://github.com/TinyTapeout/tt-support-tools",
+        "commit": "9d13ff3e3e6202090740110438c6a10c1d62ca0f",
+        "date_read": "2026-12-02"
+      },
+      {
+        "url": "https://github.com/TinyTapeout/ttsky-verilog-template",
+        "commit": "a42e6662fab316e93b4e26399e21d41664a460b7",
+        "date_read": "2026-12-02"
+      },
+      {
+        "url": "https://tinytapeout.com/",
+        "commit": "",
+        "date_read": "2026-12-02"
+      }
+    ],
+    "unverified": [
+      {
+        "fact": "the tile sizes offered on the current shuttle (the slots list every pin template at the pin; the template info.yaml lists sky130A tiles only)",
+        "check_against": "https://tinytapeout.com/"
+      },
+      {
+        "fact": "deadlines and tile prices of the current shuttles",
+        "check_against": "https://tinytapeout.com/"
+      },
+      {
+        "fact": "analog projects with VAPWR (tt-support-tools has no VAPWR analog pin rects for ihp-sg13g2 at the pin)",
+        "check_against": "https://github.com/TinyTapeout/tt-support-tools/blob/9d13ff3e3e6202090740110438c6a10c1d62ca0f/precheck/tech_data.py"
+      }
+    ],
+    "last_confirmed": "2026-12-02"
+  },
+  "notes": "Tile table and pin templates from tt-support-tools 9d13ff3e (tech/ihp-sg13g2/def); the pin template is chosen as precheck.py chooses it. The tiles 2x1, 3x1, 4x1, 6x1 and 8x1 are in tile_sizes.yaml but have no template DEF at the pin: info.yaml accepts them and their die area is the tile_sizes.yaml size, but the pin-template selection reports TAPEOUT-SHUTTLE-115 for them (Q-TAPEOUT-105). Current shuttles: TTSKY26*, TTIHP26*, TTGF26* (tinytapeout.com, 2026-12-02).",
+  "tinytapeout": {
+    "def_root": "tech/ihp-sg13g2/def",
+    "templates": [
+      "tt_block_1x1_pgvdd.def",
+      "tt_block_1x2_pgvdd.def",
+      "tt_block_2x2_pgvdd.def",
+      "tt_block_3x2_pgvdd.def",
+      "tt_block_3x4_pgvdd.def",
+      "tt_block_4x2_pgvdd.def",
+      "tt_block_4x4_pgvdd.def",
+      "tt_block_5x4_pgvdd.def",
+      "tt_block_6x2_pgvdd.def",
+      "tt_block_6x4_pgvdd.def",
+      "tt_block_8x2_pgvdd.def",
+      "tt_block_8x4_pgvdd.def",
+      "analog/tt_analog_1x2.def",
+      "analog/tt_analog_2x2.def"
+    ],
+    "analog_tiles": [
+      "1x2",
+      "2x2"
+    ],
+    "source": "https://github.com/TinyTapeout/tt-support-tools/tree/9d13ff3e3e6202090740110438c6a10c1d62ca0f/tech/ihp-sg13g2/def",
+    "bundled": "assets/tapeout/shuttle/templates/tinytapeout/tech/ihp-sg13g2/def"
+  }
+}

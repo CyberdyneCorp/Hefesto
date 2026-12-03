@@ -1,0 +1,234 @@
+{
+  "id": "ihp-openmpw",
+  "version": 1,
+  "title": "IHP Open-Silicon MPW (SG13G2)",
+  "url": "https://github.com/IHP-GmbH/Open-Silicon-MPW",
+  "aliases": [],
+  "pdk": {
+    "family": "ihp-sg13",
+    "variants": [
+      "ihp-sg13g2"
+    ]
+  },
+  "slots": [],
+  "top": {
+    "from_field": "top_cell_name"
+  },
+  "layers": {
+    "valid": [],
+    "forbidden": [],
+    "boundary": "",
+    "pin_layers": [],
+    "power_pins": []
+  },
+  "requires": {
+    "seal_ring": true,
+    "fill": true,
+    "lvs": true,
+    "origin_zero": false,
+    "dbu_0_001": false,
+    "seal_ring_cell": [
+      "*sealring*",
+      "*seal_ring*"
+    ],
+    "fill_cell": [
+      "*Filler*",
+      "*filler*",
+      "*FILL*",
+      "*fill*"
+    ]
+  },
+  "checks": [
+    {
+      "id": "seal-ring-present",
+      "program_name": "Seal ring present",
+      "severity": "error",
+      "waivable": false
+    },
+    {
+      "id": "fillers-included",
+      "program_name": "Fillers generated and included",
+      "severity": "error",
+      "waivable": false
+    },
+    {
+      "id": "klayout-sg13g2-drc",
+      "program_name": "DRC clean (including minimal precheck rules)",
+      "severity": "error",
+      "waivable": false,
+      "klayout": {
+        "deck": "libs.tech/klayout/tech/drc/ihp-sg13g2.drc",
+        "variables": []
+      }
+    },
+    {
+      "id": "lvs",
+      "program_name": "LVS clean against the final netlist",
+      "severity": "error",
+      "waivable": false
+    }
+  ],
+  "package": [
+    {
+      "path": "README.md",
+      "generator": "copy",
+      "required": true,
+      "source": "README.md"
+    },
+    {
+      "path": "doc/info.json",
+      "generator": "metadata",
+      "required": true
+    },
+    {
+      "path": "doc/TRL-{trl_kind}.md",
+      "generator": "copy",
+      "required": true,
+      "source": "TRL-templates/TRL-{trl_kind}.md"
+    },
+    {
+      "path": "release/{version}/gds/{top}.gds",
+      "generator": "gds",
+      "required": true
+    },
+    {
+      "path": "release/{version}/netlist/{top}.{netlist_ext}",
+      "generator": "copy",
+      "required": true,
+      "source": "netlist"
+    },
+    {
+      "path": "release/{version}/doc/ReleaseNote.md",
+      "generator": "copy",
+      "required": false,
+      "source": "ReleaseNote.md"
+    }
+  ],
+  "metadata_schema": {
+    "kind": "ihp-info-json",
+    "path": "doc/info.json",
+    "schema_version": ""
+  },
+  "template_marker": {
+    "paths": [
+      "doc/info.json"
+    ],
+    "template_url": "https://github.com/IHP-GmbH/Open-Silicon-MPW"
+  },
+  "external_steps": [
+    "push the IP repository to GitHub",
+    "open an issue on IHP-GmbH/Open-Silicon-MPW requesting submodule inclusion of IHP__<abbrev><NNNN>"
+  ],
+  "verification": {
+    "sources": [
+      {
+        "url": "https://github.com/IHP-GmbH/Open-Silicon-MPW",
+        "commit": "18b9e30fcc6d4cbb229099201ebb0ef562e82e42",
+        "date_read": "2026-12-02"
+      }
+    ],
+    "unverified": [
+      {
+        "fact": "die-area limit",
+        "check_against": "https://github.com/IHP-GmbH/Open-Silicon-MPW"
+      },
+      {
+        "fact": "run deadlines",
+        "check_against": "https://github.com/IHP-GmbH/Open-Silicon-MPW"
+      },
+      {
+        "fact": "the KLayout deck file and -rd variables of the minimal precheck rules",
+        "check_against": "https://github.com/IHP-GmbH/IHP-Open-PDK/blob/main/ihp-sg13g2/libs.tech/klayout/tech/drc/docs/precheck_rules.md"
+      },
+      {
+        "fact": "the TRL template of design type P (TRL-Photonics.md is not in the repository at the pin)",
+        "check_against": "https://github.com/IHP-GmbH/Open-Silicon-MPW"
+      }
+    ],
+    "last_confirmed": "2026-12-02"
+  },
+  "notes": "Each design is an IP repository IHP__<abbrev><NNNN> added as a submodule under <Month-Year>/<Category>/ after a GitHub issue titled 'Request for submission <run> <repository name>'. A seal ring and filler cells must be in the GDS; DRC clean with the official SG13G2 KLayout deck including the minimal rules; LVS clean against the release netlist. Packaging: QFN64 with an 18 sq. mm padframe.",
+  "ip_categories": {
+    "Analog": {
+      "Bandgap Reference": "BGR",
+      "Comparator": "CMP",
+      "Operational Amplifier": "OPA",
+      "Operational Transconductance Amplifier": "OTA",
+      "Low Dropout Regulator": "LDO",
+      "Voltage Reference": "VREF",
+      "Charge Pump": "CP",
+      "Temperature Sensor": "TSENSE",
+      "Oscillator": "OSC",
+      "Power Management IC": "PMIC",
+      "SW": "SW",
+      "TEST": "TEST"
+    },
+    "Digital": {
+      "Microcontroller": "MCU",
+      "Microprocessor": "MPU",
+      "RISC-V Core": "RISCV",
+      "RiscV based digital SoC": "RVSoC",
+      "Memory Controller": "MEMCTRL",
+      "DMA Controller": "DMA",
+      "Security Engine": "SEC",
+      "Cryptographic Accelerator": "CRYPTO",
+      "Interconnect/Fabric": "NOC",
+      "GPIO": "GPIO",
+      "Timer/Counter": "TIMER",
+      "UART": "UART",
+      "SPI": "SPI",
+      "I2C": "I2C",
+      "I2C device": "I2Cdev",
+      "FPGA": "FPGA",
+      "Tensor Processing Unit": "TPU",
+      "VGA": "VGA",
+      "Digital Signal Processor": "DSP"
+    },
+    "Mixed-Signal": {
+      "Analog to Digital Converter": "ADC",
+      "Digital to Analog Converter": "DAC",
+      "Phase-Locked Loop": "PLL",
+      "Sigma-Delta Modulator": "SDM",
+      "Clock and Data Recovery": "CDR",
+      "SerDes": "SERDES",
+      "Mixed-Signal PHY": "MSPHY",
+      "SystemOnChip": "SoC",
+      "RFID": "RFID",
+      "Multi Project Carrier": "MPC"
+    },
+    "RF": {
+      "Low Noise Amplifier": "LNA",
+      "Power Amplifier": "PA",
+      "Mixer": "MIX",
+      "Voltage-Controlled Oscillator": "VCO",
+      "RF PLL": "RFPLL",
+      "Frequency Synthesizer": "FSYN",
+      "RF Front End": "RFFE",
+      "RF Switch": "RFSW",
+      "Balun": "BALUN",
+      "Antenna": "ANT"
+    }
+  },
+  "design_types": {
+    "Analog": "A",
+    "Digital": "D",
+    "Mixed-Signal": "M",
+    "RF": "R",
+    "Photonics": "P"
+  },
+  "trl_templates": {
+    "A": "Analog",
+    "D": "Digital-Hard-IP",
+    "M": "Mixed-Signal-IP",
+    "R": "RF"
+  },
+  "info_json_defaults": {
+    "technology": "IHP",
+    "license": "Apache-2.0",
+    "trl": 0,
+    "sealring_x": 1.0,
+    "sealring_y": 1.0,
+    "process": "SG13CMOS",
+    "release_version": "v.1.0.0"
+  }
+}
