@@ -37,6 +37,7 @@ release notices.
   the code's row stays, never reused.
 - **Plot files are written through a 64 KiB buffer**, so `plot postscript`
   and `plot pnm` no longer write a character at a time.
+- **Faster maze routes (round 5).** The maze engine looks points up from recently found tiles, skips blockage paints that change nothing and keeps its point hash in one array; routes, costs and messages are unchanged.
 
 ### Fixed
 

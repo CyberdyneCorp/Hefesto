@@ -442,7 +442,7 @@ class Engine {
   // --- round 5 MZPERF
   /// The point hash (Magic's mzPointHash) the search uses; hash_ above is
   /// no longer used.
-  PointIndex<PointKey, PointKeyHash> points_;
+  PointIndex<PointKey, PointKeyMix> points_;
 };
 
 }  // namespace hefesto::route::maze::detail

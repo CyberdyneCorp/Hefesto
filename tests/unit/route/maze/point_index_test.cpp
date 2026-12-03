@@ -23,7 +23,7 @@ namespace detail = hefesto::route::maze::detail;
 
 namespace {
 
-using Index = detail::PointIndex<detail::PointKey, detail::PointKeyHash>;
+using Index = detail::PointIndex<detail::PointKey, detail::PointKeyMix>;
 using Reference = std::unordered_map<detail::PointKey, std::uint32_t, detail::PointKeyHash>;
 
 constexpr char kOrients[] = {'H', 'V', 'O', 'X'};

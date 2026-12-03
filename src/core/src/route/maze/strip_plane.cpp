@@ -14,7 +14,7 @@ namespace hefesto::route::maze::detail {
 
 namespace {
 
-db::PaintRow make_max_row(tech::TileType paint) {
+constexpr db::PaintRow make_max_row(tech::TileType paint) {
   db::PaintRow row{};
   for (std::size_t have = 0; have < row.size(); ++have) {
     row[have] = paint == kFree ? paint : std::max(paint, static_cast<tech::TileType>(have));
@@ -25,16 +25,18 @@ db::PaintRow make_max_row(tech::TileType paint) {
 // The labels of every label plane are below this (kBlocked is the highest).
 constexpr std::size_t kLabelRows = 16;
 
+// Built at compile time: a route that paints one label costs no table.
+constexpr std::array<db::PaintRow, kLabelRows> kRows = [] {
+  std::array<db::PaintRow, kLabelRows> rows{};
+  for (std::size_t label = 0; label < kLabelRows; ++label) {
+    rows[label] = make_max_row(static_cast<tech::TileType>(label));
+  }
+  return rows;
+}();
+
 }  // namespace
 
 const db::PaintRow& max_row(tech::TileType paint) {
-  static const std::array<db::PaintRow, kLabelRows> kRows = [] {
-    std::array<db::PaintRow, kLabelRows> rows{};
-    for (std::size_t label = 0; label < kLabelRows; ++label) {
-      rows[label] = make_max_row(static_cast<tech::TileType>(label));
-    }
-    return rows;
-  }();
   if (paint < kLabelRows) {
     return kRows[paint];
   }

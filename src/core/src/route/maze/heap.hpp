@@ -56,6 +56,23 @@ class MagicHeap {
   std::vector<Entry> list_;  // list_[0] is Magic's scratch slot; entries are 1..n
 };
 
+/// The hash of a point key (`p`, `layer`, `orient`): the 64-bit finalizer
+/// of MurmurHash3, so the index's low bits are well mixed whatever the
+/// grid of the coordinates.
+struct PointKeyMix {
+  template <class Key>
+  [[nodiscard]] std::size_t operator()(const Key& k) const noexcept {
+    std::uint64_t h = (std::uint64_t{static_cast<std::uint32_t>(k.p.x)} << 32U) | static_cast<std::uint32_t>(k.p.y);
+    h ^= ((std::uint64_t{k.layer} << 8U) | static_cast<unsigned char>(k.orient)) * 0x9e3779b97f4a7c15ULL;
+    h ^= h >> 33U;
+    h *= 0xff51afd7ed558ccdULL;
+    h ^= h >> 33U;
+    h *= 0xc4ceb9fe1a85ec53ULL;
+    h ^= h >> 33U;
+    return static_cast<std::size_t>(h);
+  }
+};
+
 /// A hash index from `Key` to a 32-bit id with linear probing, kept at most
 /// half full. `Key` needs `==` and `Hash`; `size()` counts the keys, as
 /// std::unordered_map::size() does.
@@ -100,7 +117,7 @@ class PointIndex {
     std::uint32_t id = 0;
     bool used = false;
   };
-  static constexpr std::size_t kFirstSize = 1024;
+  static constexpr std::size_t kFirstSize = 64;
 
   [[nodiscard]] std::size_t mask() const noexcept { return entries_.size() - 1; }
 
