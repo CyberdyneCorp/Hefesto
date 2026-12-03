@@ -761,3 +761,43 @@ Sources:
   - (b) Parse the files with separate readers in the sign-off area.
 - Recommendation: (a). It reuses the readers that already match Magic and the M9 netlist code, and never passes an item whose input is missing.
 - Resolution: approved 2026-12-02 with (a).
+
+### Q-TAPEOUT-70: Abstract views of sky130B seal rings name `sky130A`
+- Kind: divergence
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-sealring` round 1 (PR #165).
+- Question: the reference generator writes `tech sky130A` into the abstract views for every variant. Should Hefesto copy that?
+- Options: (a) magic-compat ON writes `tech sky130A` as the reference does; OFF writes the project's variant | (b) always the project's variant | (c) always `sky130A`
+- Recommendation: (a), as implemented in PR #165, with one test per mode.
+- Resolution: approved 2026-12-02 with (a).
+
+### Q-TAPEOUT-71: Warning for 5 nm quadrant misalignment on the default path
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-sealring` round 1 (PR #165).
+- Question: without `-exact`, a size on the grid such as 1000.005 µm gives a ring whose quadrants are 5 nm off, with no warning. Should the default path warn?
+- Options: (a) issue the TAPEOUT-SEALRING-004 warning on the default path too, in both modes; the geometry stays the reference's | (b) no warning | (c) refuse such sizes
+- Recommendation: (a).
+- Resolution: approved 2026-12-02 with (a); implementation in round 2.
+
+### Q-TAPEOUT-72: `sealring generate` writes files only
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-sealring` round 1 (PR #165).
+- Question: the spec said `sealring generate` also loads the ring cell. Loading inside `generate` prints the read lines and rescales the session before the user's own `getcell`, which breaks console parity with Magic in TAPEOUT-SEAL-13.
+- Options: (a) amend the spec: `generate` only writes the files and `wrap` loads them | (b) load the cell in `generate` and accept the deviation
+- Recommendation: (a).
+- Resolution: approved 2026-12-02 with (a); the spec text follows in round 2.
+
+### Q-TAPEOUT-73: Default `-dir` of `sealring generate`
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-sealring` round 1 (PR #165).
+- Question: the spec says the default folder is "the project's layout folder". What is that folder for a session?
+- Options: (a) the project folder, which is the session's working folder, as R7-SIMCORE-4 defines it | (b) a separate `layout/` subfolder
+- Recommendation: (a); the spec wording already says this.
+- Resolution: approved 2026-12-02 with (a).
+
+### Q-TAPEOUT-74: "Wrap chip after generating" in the Seal Ring dialog
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-sealring` round 1 (PR #165).
+- Question: what does the dialog's "Wrap chip after generating" option run?
+- Options: (a) one `sealring wrap <recipe>` after a successful generate | (b) a separate wrap step the user starts
+- Recommendation: (a), as drawn on the board. The board's design sign-off stays with the user.
+- Resolution: approved 2026-12-02 with (a).
