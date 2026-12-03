@@ -4,6 +4,13 @@ User-visible changes to Hefesto, newest first. Milestone details live in
 `openspec/changes/` and `docs/roadmap.md`; this file lists what a user of a
 release notices.
 
+## Unreleased (M13: fill and density, round 1)
+
+### Added
+
+- **`fillgen` and `density` commands (scaffold).** Both are registered and `help fillgen` / `help density` list their subcommands (`run`, `clear`, `status`, `recipe`, `nofill`; `check`, `rules`, `report`); each subcommand answers CORE-NOTIMPL-011 until fill and density land (Q-TAPEOUT-44). Magic's `fill` paint command is unchanged.
+- **Fill and density diagnostic codes.** TAPEOUT-FILLGEN-001..010 and TAPEOUT-DENSITY-001..008, documented in `docs/diagnostics/codes/tapeout.md`.
+
 ## Unreleased (M10: plotting and routing, round 5)
 
 ### Changed
