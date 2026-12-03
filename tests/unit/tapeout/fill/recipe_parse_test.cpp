@@ -216,3 +216,49 @@ TEST_CASE("recipe options: clamp, gds_layers and on-request layers", kData) {
               "");
   check_rejected(bad, fill::codes::kInvalidRecipeFile, "needs an x28_map");
 }
+
+namespace {
+
+// rule_file() with its layer expression replaced by `layer`.
+std::string rule_with_layer(std::string_view layer) {
+  std::string text = rule_file(R"("scope": "global", "max": 0.6)");
+  const std::string_view old{R"("layer": "8/0")"};
+  text.replace(text.find(old), old.size(), std::string{R"("layer": ")"} + std::string{layer} + "\"");
+  return text;
+}
+
+}  // namespace
+
+TEST_CASE("a rule's layer expression is checked when the file is read", kData) {
+  // Regression: the expression was stored unparsed, so a malformed one only
+  // failed when a run used it.
+  for (const char* good : {"m1_all", "8/0", "8/0 + 8/22 - 8/24", "67/0-4,6-9,11-43,45-* + 56/28", "65535/65535"}) {
+    INFO(good);
+    CHECK(fill::parse_catalog_json(rule_with_layer(good), "f", limits()).ok());
+  }
+  for (const char* bad : {"", "8/", "8/0 +", "8/0 ++ 8/1", "8/4-2", "65536/0", "8/0 * 9/0", "/0", "8/0,", "x y"}) {
+    INFO(bad);
+    check_rejected(rule_with_layer(bad), fill::codes::kInvalidRuleFile, "/rule_sets/0/rules/0/layer");
+  }
+}
+
+TEST_CASE("a window step larger than the window rejects the file", kData) {
+  // Regression: step > window left gaps between windows and was accepted.
+  CHECK(fill::parse_catalog_json(rule_file(R"("scope": "window", "window_um": 800, "step_um": 800)"), "f", limits())
+            .ok());
+  check_rejected(rule_file(R"("scope": "window", "window_um": 400, "step_um": 800)"), fill::codes::kInvalidRuleFile,
+                 "/rule_sets/0/rules/0/step_um");
+  std::string recipe = native_file();
+  const std::string_view step{R"("step_um": 50)"};
+  recipe.replace(recipe.find(step), step.size(), R"("step_um": 150)");
+  check_rejected(recipe, fill::codes::kInvalidRecipeFile, "/recipes/0/step_um");
+}
+
+TEST_CASE("an x28_map that remaps one GDS pair twice rejects the file", kData) {
+  // Regression: duplicate remap sources were accepted, the first silently winning.
+  const std::string text = R"({"schema": 1, "family": "t", "recipes": [{"id": "m", "pdks": ["p"],
+    "kind": "magic-paint-style", "style": "metfill",
+    "x28_map": [{"from": [65, 99], "to": [23, 28]}, {"from": [65, 99], "to": [24, 28]}],
+    "layers": [{"name": "difffill", "gds": [22, 4]}]}]})";
+  check_rejected(text, fill::codes::kInvalidRecipeFile, "/recipes/0/x28_map/1/from");
+}

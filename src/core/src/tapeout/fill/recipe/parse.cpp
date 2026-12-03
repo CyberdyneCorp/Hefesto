@@ -16,11 +16,13 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <functional>
 #include <initializer_list>
 #include <set>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include <nlohmann/json.hpp>
@@ -335,8 +337,12 @@ std::vector<GdsRemap> remap_table(const json& recipe, const std::string& path) {
   for (std::size_t i = 0; i < array_at(*value, at).size(); ++i) {
     const std::string row = child(at, i);
     object_at((*value)[i], row, {"from", "to"});
-    out.push_back(GdsRemap{gds_pair(required((*value)[i], row, "from"), child(row, "from")),
-                           gds_pair(required((*value)[i], row, "to"), child(row, "to"))});
+    const GdsPair from = gds_pair(required((*value)[i], row, "from"), child(row, "from"));
+    if (std::any_of(out.begin(), out.end(), [&](const GdsRemap& r) { return r.from == from; })) {
+      fail(child(row, "from"), "GDS " + std::to_string(from.layer) + "/" + std::to_string(from.datatype) +
+                                   " is remapped twice");
+    }
+    out.push_back(GdsRemap{from, gds_pair(required((*value)[i], row, "to"), child(row, "to"))});
   }
   return out;
 }
@@ -376,6 +382,9 @@ void check_tiled(const Recipe& recipe, const json& value, const std::string& pat
 void check_native(const Recipe& recipe, const json& value, const std::string& path, const Limits& limits) {
   if (recipe.window == 0 || recipe.step == 0) {
     static_cast<void>(required_size(value, path, recipe.window == 0 ? "window_um" : "step_um", limits));
+  }
+  if (recipe.step > recipe.window) {
+    fail(child(path, "step_um"), "the step must be at most the window");
   }
   for (std::size_t i = 0; i < recipe.layers.size(); ++i) {
     const FillLayer& layer = recipe.layers[i];
@@ -438,6 +447,110 @@ Recipe parse_recipe(const json& value, const std::string& path, const Limits& li
   return out;
 }
 
+// ---- layer expressions ----------------------------------------------------
+
+// A rule's layer: terms joined by `+` or `-`; a term is a density-style
+// layer name (`m1_all`) or GDS layers `L/D`, D a comma list of datatypes and
+// ranges `a-b` or `a-*` (`67/0-4,6-9,45-*`); numbers 0 to 65535.
+class LayerExpression {
+ public:
+  explicit LayerExpression(std::string_view text) : text_(text) {}
+
+  /// Empty when the expression is well formed, else the problem.
+  std::string problem() {
+    for (;;) {
+      spaces();
+      if (!term()) {
+        return "expected a layer name or GDS layer/datatype at offset " + std::to_string(pos_) + " of '" +
+               std::string{text_} + "'";
+      }
+      spaces();
+      if (pos_ == text_.size()) {
+        return {};
+      }
+      if (peek() != '+' && peek() != '-') {
+        return "expected + or - at offset " + std::to_string(pos_) + " of '" + std::string{text_} + "'";
+      }
+      ++pos_;
+    }
+  }
+
+ private:
+  [[nodiscard]] char peek(std::size_t ahead = 0) const {
+    return pos_ + ahead < text_.size() ? text_[pos_ + ahead] : '\0';
+  }
+  static bool is_digit(char c) { return c >= '0' && c <= '9'; }
+  static bool is_name(char c) {
+    return is_digit(c) || c == '_' || c == '.' || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
+  }
+
+  void spaces() {
+    while (peek() == ' ') {
+      ++pos_;
+    }
+  }
+
+  bool term() {
+    if (is_digit(peek())) {
+      return gds();
+    }
+    if (!is_name(peek())) {
+      return false;
+    }
+    while (is_name(peek())) {
+      ++pos_;
+    }
+    return true;
+  }
+
+  bool number(long& out) {
+    const std::size_t start = pos_;
+    out = 0;
+    while (is_digit(peek()) && pos_ - start < 6) {
+      out = out * 10 + (peek() - '0');
+      ++pos_;
+    }
+    return pos_ > start && out <= 65535 && !is_digit(peek());
+  }
+
+  bool gds() {
+    long layer = 0;
+    if (!number(layer) || peek() != '/') {
+      return false;
+    }
+    for (;;) {
+      ++pos_;  // the '/' or ','
+      if (!datatypes()) {
+        return false;
+      }
+      if (peek() != ',') {
+        return true;
+      }
+    }
+  }
+
+  // `a`, `a-b` (b >= a) or `a-*`.
+  bool datatypes() {
+    long low = 0;
+    if (!number(low)) {
+      return false;
+    }
+    if (peek() != '-' || (peek(1) != '*' && !is_digit(peek(1)))) {
+      return true;
+    }
+    ++pos_;
+    if (peek() == '*') {
+      ++pos_;
+      return true;
+    }
+    long high = 0;
+    return number(high) && high >= low;
+  }
+
+  std::string_view text_;
+  std::size_t pos_ = 0;
+};
+
 // ---- rule sets ------------------------------------------------------------
 
 RuleScope rule_scope(const std::string& text, const std::string& path) {
@@ -454,6 +567,12 @@ void check_rule(const DensityRule& rule, const json& value, const std::string& p
   }
   if (rule.scope == RuleScope::window && (rule.window == 0 || rule.step == 0)) {
     static_cast<void>(required_size(value, path, rule.window == 0 ? "window_um" : "step_um", limits));
+  }
+  if (rule.step > rule.window) {
+    fail(child(path, "step_um"), "the step must be at most the window");
+  }
+  if (const std::string problem = LayerExpression(rule.layer).problem(); !problem.empty()) {
+    fail(child(path, "layer"), problem);
   }
   if (rule.min && rule.max && *rule.min > *rule.max) {
     fail(child(path, "min"), "min is greater than max");
