@@ -40,6 +40,11 @@ release notices.
 
 ### Fixed
 
+- **`incr` of a missing variable by a non-integer no longer leaks.**
+  Tcl 8.6.16 kept the new 0 it starts the variable from when the increment
+  failed (`incr nosuch notanint`), in scripts and LVS setup files alike;
+  Hefesto now carries a Tcl patch for it
+  (`third_party/patches/tcl/0002-incrobjvar-free-new-zero-on-error.patch`).
 - **A walled-in maze-route destination no longer hangs the search.**
   Without a bloom limit, a destination enclosed by other mask data made
   the search run forever, as in Magic; it now ends as an exhausted search

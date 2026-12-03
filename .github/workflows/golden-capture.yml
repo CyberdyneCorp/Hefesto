@@ -71,6 +71,10 @@ on:
         description: "m10-plot-route task 7.1: also run tools/golden/gen_lanczos_table.py in the capture image (artifact lanczos-table)"
         type: boolean
         default: false
+      signoff-ref:
+        description: "m13-tapeout-signoff task 6.2: also run the sign-off references of TAPEOUT-SIGNOFF-* (artifact signoff-ref)"
+        type: boolean
+        default: false
       shuttle-validate:
         description: "m13-tapeout-shuttle tasks 5.4, 5.5: also run the shuttle-validate job on these TAPEOUT-SHUTTLE case directories ('all' = every capture-r1 case; empty = off)"
         type: string
@@ -1246,6 +1250,52 @@ jobs:
         with:
           name: lanczos-table
           path: lanczos/
+          retention-days: 90
+
+  # m13-tapeout-signoff task 6.2 (design D12): the references of the sign-off golden cases
+  # tests/golden/TAPEOUT/TAPEOUT-SIGNOFF-*. tools/golden/signoff_ref/fetch.py fetches, on the runner, the program
+  # prechecks (tt-support-tools, mpw_precheck, gf180mcu-precheck; Apache-2.0, CI-only references, design D2),
+  # the ciel `common` archives of the pinned PDK versions (only their KLayout, Magic and netgen libs.tech
+  # trees are kept) and two wheels, all from tools/golden/pins.toml [signoff_ref.*] with their SHA-256. Then
+  # tools/golden/signoff_ref/run.py runs each case's `reference` steps (cmd.json) in the capture image with
+  # --network=none: the prechecks' named check functions in KLayout 0.30.0's Python (`klayout -b -r`, the PDK
+  # decks they start), Magic 8.3.694 and netgen. The artifact signoff-ref holds tests/golden/TAPEOUT/<case>/
+  # expected/ to be reviewed and committed (captures are compared across three runs first) and summary.md.
+  # Dispatch with signoff-ref set (and, to keep the rest short, mode verify with one small case).
+  signoff-ref:
+    name: Sign-off references (m13-tapeout-signoff task 6.2)
+    if: github.event_name == 'workflow_dispatch' && inputs.signoff-ref
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Fetch the pinned prechecks, PDK trees and wheels
+        run: python3 tools/golden/signoff_ref/fetch.py --out .signoff-ref
+      - name: Build reference-tool image
+        run: docker build -f tools/golden/container/Containerfile -t hefesto-golden:ci tools/golden
+      - name: Run the sign-off references
+        shell: bash
+        run: |
+          docker run --rm hefesto-golden:ci klayout -v | tee klayout-version.txt
+          read -ra cases <<< "${CASES:-}"  # CASES comes from the workflow env; empty = every case
+          signoff_cases=()
+          for c in "${cases[@]}"; do case "$c" in *TAPEOUT-SIGNOFF-*) signoff_cases+=("$c") ;; esac; done
+          status=0
+          docker run --rm --network=none -v "$PWD:/work" -w /work --user "$(id -u):$(id -g)" \
+            -e HOME=/tmp -e TZ=UTC -e LC_ALL=C hefesto-golden:ci \
+            python3 -I tools/golden/signoff_ref/run.py --src .signoff-ref --out signoff-ref \
+              --work .signoff-ref-work "${signoff_cases[@]}" || status=$?
+          { cat klayout-version.txt; cat signoff-ref/summary.md; } >> "$GITHUB_STEP_SUMMARY" || true
+          exit "$status"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: signoff-ref
+          path: signoff-ref/
+          if-no-files-found: ignore
           retention-days: 90
 
   # m13-tapeout-shuttle tasks 5.1, 5.4 and 5.5 (design D13): the program tools at their pins (pins.toml

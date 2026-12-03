@@ -152,6 +152,10 @@ archive at configure time, and each patch file says why it exists:
   reference on the new value while it looks up the variable. Without it, `catch body var` where
   `var` cannot be set reads the freed interpreter result (heap use-after-free; Tcl 8.6.16, 8.6.18
   and 9.x). It is dropped once the pinned release contains an upstream fix.
+- `0002-incrobjvar-free-new-zero-on-error.patch` (`generic/tclVar.c`): `TclPtrIncrObjVarIdx` frees
+  the new 0 it starts a missing variable from when the increment is not an integer. Without it,
+  `incr nosuchvar notanint` leaks that object (Tcl 8.6.16). It is dropped once the pinned release
+  contains an upstream fix.
 
 ```text
 This software is copyrighted by the Regents of the University of

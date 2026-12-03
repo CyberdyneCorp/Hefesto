@@ -1,0 +1,7 @@
+* TAPEOUT-SIGNOFF-14 reference netlist: a two-stage buffer
+.subckt buf A Y VPWR VGND
+XM1 mid A VGND VGND sky130_fd_pr__nfet_01v8 w=0.42 l=0.15
+XM2 mid A VPWR VPWR sky130_fd_pr__pfet_01v8_hvt w=0.84 l=0.15
+XM3 Y mid VGND VGND sky130_fd_pr__nfet_01v8 w=0.42 l=0.15
+XM4 Y mid VPWR VPWR sky130_fd_pr__pfet_01v8_hvt w=0.84 l=0.15
+.ends

@@ -1,0 +1,35 @@
+{
+  "schema": 1,
+  "id": "TAPEOUT-SIGNOFF-16",
+  "runs": [
+    {
+      "name": "headless",
+      "exit_code": 1,
+      "ready": false,
+      "reports": [
+        "results.json",
+        "results.md",
+        "results.xml"
+      ],
+      "junit": {
+        "testcase_per_item": true,
+        "not-run": "skipped",
+        "not-applicable": "skipped",
+        "fail-blocking": "error",
+        "warning": "system-out",
+        "waived": "property"
+      },
+      "items": [
+        {
+          "id": "magic-drc",
+          "result": "pass"
+        }
+      ]
+    },
+    {
+      "name": "bad-profile",
+      "exit_code": 2,
+      "run_folder": false
+    }
+  ]
+}

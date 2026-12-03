@@ -1,0 +1,16 @@
+{
+  "kept": [
+    "vendor.zeroarea.lyrdb.json"
+  ],
+  "kind": "python",
+  "log": [
+    "INFO in CUSTOM klayout_gds_drc_check",
+    "INFO run: klayout -b -r {mpw_precheck}/checks/drc_checks/klayout/zeroarea.rb.drc -rd input={input}/vendor.gds -rd topcell=vendor -rd report={out}/outputs/reports/zeroarea_check.xml -rd thr=4 >& {out}/logs/zeroarea_check.log",
+    "ERROR ERROR zeroarea FAILED, stat=4, see {out}/logs/zeroarea_check.log"
+  ],
+  "name": "mpw-zeroarea",
+  "return": false,
+  "stderr": "",
+  "stdout": "",
+  "verdict": "fail"
+}

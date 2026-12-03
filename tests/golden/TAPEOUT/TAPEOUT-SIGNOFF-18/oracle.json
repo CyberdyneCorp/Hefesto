@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "id": "TAPEOUT-SIGNOFF-18",
+  "runs": [
+    {
+      "name": "base",
+      "staleness": {
+        "input": {
+          "*": "stale_run_key"
+        },
+        "netlist": {
+          "lvs": "stale_fingerprint",
+          "*": "fresh"
+        },
+        "waiver": {
+          "*": "fresh",
+          "ready_reevaluated": true
+        }
+      }
+    }
+  ]
+}

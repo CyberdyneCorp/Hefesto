@@ -32,6 +32,7 @@
 #include "hefesto/script/pdk/commands.hpp"
 #include "hefesto/select/commands.hpp"
 #include "hefesto/sim/cmd/commands.hpp"
+#include "hefesto/tapeout/signoff/cmd/command.hpp"
 #include "hefesto/tech/commands.hpp"
 #include "hefesto/tools/commands.hpp"
 #include "hefesto/ui/commands.hpp"
@@ -100,6 +101,8 @@ bool register_all_commands(CommandRegistry& registry, pdk::CommandHosts pdk_host
   ok = route::register_route_diag_commands(registry) && ok;
   // M9 (openspec/changes/m9-lvs-simulation design.md D3, SIMCMD): `sim`.
   ok = sim::register_sim_command(registry) && ok;
+  // M13 (openspec/changes/m13-tapeout-signoff/design.md D3 CMD): `signoff`.
+  ok = tapeout::signoff::register_signoff_command(registry) && ok;
   // M13 (openspec/changes/m13-tapeout-sealring/design.md D9): `sealring`.
   ok = tapeout::sealring::register_sealring_commands(registry) && ok;
   // M13 (openspec/changes/m13-tapeout-shuttle/design.md D10): `shuttle`.

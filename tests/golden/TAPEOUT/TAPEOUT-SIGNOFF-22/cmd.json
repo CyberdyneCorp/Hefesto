@@ -1,0 +1,108 @@
+{
+  "schema": 1,
+  "id": "TAPEOUT-SIGNOFF-22",
+  "capability": "tapeout-signoff-checklist",
+  "requirements": [
+    "Checklist profiles",
+    "Position on KLayout DRC decks"
+  ],
+  "title": "Generic profiles without KLayout",
+  "pdk": {
+    "family": "sky130",
+    "variant": "sky130A",
+    "version": "5740c4a81c42f9fe4af5ef2ee258a99151053d28"
+  },
+  "inputs": {
+    "input/gen_gf180.gds": {
+      "sha256": "0201a98cbbe76abf0e58bd9cae0854c95ff3239f6bd36ee7549a6d0417951934",
+      "size": 2048
+    },
+    "input/gen_ihp.gds": {
+      "sha256": "90582312e63c7365d16905b91a931504831dd2be7058752fc756a3c03687d8ce",
+      "size": 2048
+    },
+    "input/gen_sky130.gds": {
+      "sha256": "36b69b00f5860d329b07de8020588e80852bfd8b4b063a85f5ed353db721539e",
+      "size": 2048
+    }
+  },
+  "runs": [
+    {
+      "name": "sky130",
+      "input": "input/gen_sky130.gds",
+      "profile": "generic-sky130",
+      "command": [
+        "signoff",
+        "run",
+        "-profile",
+        "generic-sky130",
+        "-out",
+        "{work}/out/sky130",
+        "{input}/gen_sky130.gds"
+      ],
+      "cli": [
+        "--signoff",
+        "{input}/gen_sky130.gds",
+        "--profile",
+        "generic-sky130",
+        "--out",
+        "{work}/out/sky130"
+      ],
+      "settings": {
+        "signoff.klayout_path": ""
+      }
+    },
+    {
+      "name": "gf180mcu",
+      "input": "input/gen_gf180.gds",
+      "profile": "generic-gf180mcu",
+      "command": [
+        "signoff",
+        "run",
+        "-profile",
+        "generic-gf180mcu",
+        "-out",
+        "{work}/out/gf180mcu",
+        "{input}/gen_gf180.gds"
+      ],
+      "cli": [
+        "--signoff",
+        "{input}/gen_gf180.gds",
+        "--profile",
+        "generic-gf180mcu",
+        "--out",
+        "{work}/out/gf180mcu"
+      ],
+      "settings": {
+        "signoff.klayout_path": ""
+      }
+    },
+    {
+      "name": "ihp-sg13g2",
+      "input": "input/gen_ihp.gds",
+      "profile": "generic-ihp-sg13g2",
+      "command": [
+        "signoff",
+        "run",
+        "-profile",
+        "generic-ihp-sg13g2",
+        "-out",
+        "{work}/out/ihp-sg13g2",
+        "{input}/gen_ihp.gds"
+      ],
+      "cli": [
+        "--signoff",
+        "{input}/gen_ihp.gds",
+        "--profile",
+        "generic-ihp-sg13g2",
+        "--out",
+        "{work}/out/ihp-sg13g2"
+      ],
+      "settings": {
+        "signoff.klayout_path": ""
+      }
+    }
+  ],
+  "reference": [],
+  "oracle": "oracle.json"
+}

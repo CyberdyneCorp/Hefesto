@@ -44,9 +44,8 @@
 #   plot/ route/  SCAFFOLD (M10 plot/route shared tests); each subdirectory
 #            is owned by its workstream (openspec/changes/m10-plot-route
 #            design.md D3)                  (always)
-#   tapeout/ shared by the four M13 tapeout changes (fill, sealring, signoff,
-#            shuttle); each subdirectory is added only if it exists and is
-#            owned by its change (openspec/changes/m13-tapeout-shuttle
+#   tapeout/ SCAFFOLD (M13 shared tests of the four tapeout changes); each
+#            change owns its subdirectory (openspec/changes/m13-tapeout-signoff
 #            design.md D3)                  (always)
 #   render/  VIEWER                        (desktop builds, if present)
 #   shell/   SHELL                          (desktop builds, if present)
@@ -111,10 +110,6 @@ foreach(_area IN ITEMS tech db cell display view pdk app undo select connect ui 
                       netlist extresist antenna lvs sim plot route tapeout)
   add_subdirectory(${_area})
 endforeach()
-
-# M13 tapeout area: tapeout/sealring (openspec/changes/m13-tapeout-sealring
-# design.md D3; owner SCAFFOLD of that change) is added by tapeout/CMakeLists.txt
-# with the other M13 subdirectories (`tapeout` in the area list above).
 
 if(TARGET hefesto-cli)
   add_subdirectory(cli)

@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "id": "TAPEOUT-SIGNOFF-20",
+  "runs": [
+    {
+      "name": "tt",
+      "items": [
+        {
+          "id": "cell-names",
+          "result": "warning",
+          "messages": [
+            "Inv",
+            "inv",
+            "adder",
+            "tt_um_bob_x_"
+          ],
+          "offenders": [
+            {
+              "name": "Inv"
+            },
+            {
+              "name": "inv"
+            },
+            {
+              "name": "adder"
+            }
+          ]
+        },
+        {
+          "id": "renamed-names",
+          "result": "not-applicable",
+          "messages": [
+            "file not exported in this session"
+          ]
+        }
+      ]
+    }
+  ]
+}

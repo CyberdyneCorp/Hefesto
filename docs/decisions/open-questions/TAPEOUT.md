@@ -763,6 +763,178 @@ Sources:
 - Recommendation: (a). It reuses the readers that already match Magic and the M9 netlist code, and never passes an item whose input is missing.
 - Resolution: approved 2026-12-02 with (a).
 
+<!-- Q-TAPEOUT-80..93: raised by m13-tapeout-signoff round 1. Numbered from 80 to stay clear of the rows that m13-tapeout-fill, -shuttle and -sealring raise in parallel from 70. -->
+
+### Q-TAPEOUT-80: Does a `not-applicable` blocking item count toward `ready`?
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-signoff` round 1 (CORE).
+- Question: Requirement "Checklist model" names only `pass` and `waived` as satisfying a blocking item. A generic profile with no pin template or no reference netlist then could never be `ready`.
+- Options:
+  - (a) `not-applicable` satisfies a blocking item, like `pass`.
+  - (b) Follow the text literally; only `pass` and `waived` count.
+- Recommendation: (a). `not-applicable` is only given when the profile does not ask for the check; it never stands for a missing input (that is `not-run` or a failure).
+- Resolution: approved 2026-12-02 with (a). Spec scenario "Not-applicable blocking item"; test of the same name in `tests/unit/tapeout/signoff/run/run_test.cpp`.
+
+### Q-TAPEOUT-81: Does a `warning` result on a blocking item block `ready`?
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-signoff` round 1 (CORE).
+- Question: some blocking items end in `warning` rather than `fail`, for example fill presence when freshness is unknown. Is that run `ready`?
+- Options:
+  - (a) No: a blocking item must be `pass`, `not-applicable` or `waived`; a `warning` blocks and can be waived.
+  - (b) Yes: `warning` never blocks.
+- Recommendation: (a). It follows the spec text and keeps an unknown state from passing silently; the user can waive it.
+- Resolution: approved 2026-12-02 with (a). Spec scenario "Warning on a blocking item"; test of the same name.
+
+### Q-TAPEOUT-82: A profile that leaves out a required default item
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-signoff` round 1 (CORE).
+- Question: a profile may drop only optional items. What happens when it leaves out one of items 1 to 8?
+- Options:
+  - (a) Insert the item back before the first later default item of the profile (at the end when there is none).
+  - (b) Refuse the profile.
+- Recommendation: (a). Program profiles list the program's own checks; refusing them for omitting Hefesto's structural items would make every such profile restate them.
+- Resolution: approved 2026-12-02 with (a). Spec scenario "Required item missing from a profile"; test of the same name.
+
+### Q-TAPEOUT-83: Which cells count as PDK library cells for the prefix rule
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-signoff` round 1 (STRUCT).
+- Question: library cell names often start with a family namespace (`sg13g2_inv_1` in `sg13g2_stdcell`), not the full library name.
+- Options:
+  - (a) Exempt names that start with a `libs.ref` library name or with its family namespace (the library name up to and including its first `_`).
+  - (b) Exempt only names that start with the full library name.
+- Recommendation: (a). It matches how the PDKs name their cells. The cost is that a user cell named `sky130_*` is also exempt.
+- Resolution: approved 2026-12-02 with (a). Spec scenario "PDK library cells of IHP are exempt by their family namespace"; test of the same name.
+
+### Q-TAPEOUT-84: Message of the file-stem top-name rule
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-signoff` round 1 (STRUCT).
+- Question: which text does the top-name item give when the top must equal the file stem?
+- Options:
+  - (a) `expected <stem>, got <top>`, the same form as the literal rule and the Tiny Tapeout oracle.
+  - (b) A separate text naming the file.
+- Recommendation: (a).
+- Resolution: approved 2026-12-02 with (a). Requirement "Top-cell rules"; test "top name by pattern and by file stem".
+
+### Q-TAPEOUT-85: Strict GDS framing in the structural pass
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-signoff` round 1 (STRUCT).
+- Question: Magic's reader tolerates an element outside a structure, a missing ENDEL or ENDSTR, and a stream without ENDLIB. Does sign-off?
+- Options:
+  - (a) No: fail item 1 with TAPEOUT-SIGNOFF-100, which stops the run.
+  - (b) Tolerate them as Magic does.
+- Recommendation: (a). The file is what the foundry receives, and its readers need not be lenient. Native, the same in both `magic-compat` modes.
+- Resolution: approved 2026-12-02 with (a). Spec scenario "Malformed stream framing"; test of the same name.
+
+### Q-TAPEOUT-86: What the top bounding box includes
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-signoff` round 1 (STRUCT).
+- Question: does the box include text positions, and how are path outlines and non-Manhattan transforms bounded?
+- Options:
+  - (a) Include text positions, as KLayout's bbox does; Manhattan path outlines exact, with interior joins extended by the half-width; non-Manhattan transforms and segments rounded outward.
+  - (b) Shapes only.
+- Recommendation: (a). It matches the program prechecks, which use KLayout's bbox.
+- Resolution: approved 2026-12-02 with (a). Requirement "Boundary and size"; tests "path_box follows the path outline" and "transform_box applies Manhattan transforms exactly and others outward".
+
+### Q-TAPEOUT-87: Which points the off-grid check tests
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-signoff` round 1 (STRUCT).
+- Question: are text positions and reference origins vertices for the off-grid check?
+- Options:
+  - (a) Test BOUNDARY, BOX and PATH centerline vertices only.
+  - (b) Also test text positions and reference origins.
+- Recommendation: (a). Texts and placements are not mask geometry; off-grid placed shapes are found through the shapes themselves.
+- Resolution: approved 2026-12-02 with (a). Spec scenario "Text off grid"; test of the same name.
+
+### Q-TAPEOUT-88: Large OASIS repetitions in the structural pass
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-signoff` round 1 (STRUCT).
+- Question: expanding an OASIS shape repetition can produce millions of instances. How does the pass report them?
+- Options:
+  - (a) A repetition of more than 16 grid instances is reported by its extreme and first-step instances, without expansion; offenders are counted per representative instance.
+  - (b) Expand every instance.
+- Recommendation: (a). The bbox and grid checks stay exact, and memory stays independent of the shape count (Q-TAPEOUT-58).
+- Resolution: approved 2026-12-02 with (a). Requirement "Zero-area and off-grid geometry"; test "a large OASIS shape grid is reported by its extreme and first-step instances".
+
+### Q-TAPEOUT-89: Undefined references and reference cycles
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-signoff` round 1 (STRUCT).
+- Question: how does item 1 treat a reference to an undefined structure, or a reference cycle?
+- Options:
+  - (a) Notes on item 1 (TAPEOUT-SIGNOFF-107, -106) that do not change its result; the cycle is left out of the closure box.
+  - (b) Fail item 1.
+- Recommendation: (a). Neither changes which structure is the top; the DRC and LVS items report their consequences.
+- Resolution: approved 2026-12-02 with (a). Requirement "Top-cell rules"; tests "a single top cell passes item 1 and notes undefined references" and "a reference cycle is recorded and left out of the closure".
+
+### Q-TAPEOUT-90: Where fill and seal ring cells are recognised
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-signoff` round 1 (STRUCT).
+- Question: the record-based fallbacks look for fill and seal ring cells by name. Anywhere in the hierarchy, or only under the top?
+- Options:
+  - (a) Cells by name only as direct children of the top cell; a seal ring marker layer (gf180mcu 167/5 or the profile's) across the whole top hierarchy.
+  - (b) Cells by name anywhere.
+- Recommendation: (a). The recipes place fill and the ring in the top cell; a marker layer is found wherever the ring's shapes are.
+- Resolution: approved 2026-12-02 with (a). Spec scenario "Seal ring cell below the top"; test of the same name.
+
+### Q-TAPEOUT-91: Nesting depth of profile and results JSON
+- Kind: input-limit
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation; new crafted-input resource limits are pre-approved with the recommended value). Raised by `m13-tapeout-signoff` round 1 (CORE).
+- Question: Q-TAPEOUT-63 caps file sizes but not JSON nesting, which can exhaust the parser's stack.
+- Options:
+  - (a) Depth 64, checked before parsing: TAPEOUT-SIGNOFF-003 for a profile, TAPEOUT-SIGNOFF-553 for `results.json`.
+  - (b) No depth cap.
+- Recommendation: (a), the same depth as the `.lyrdb` cap.
+- Resolution: approved 2026-12-02 with (a). Spec scenario "Deeply nested profile"; test of the same name.
+
+### Q-TAPEOUT-92: LVS item when no reference netlist is set
+- Kind: ambiguity (spec inconsistency)
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-signoff` round 1 (GOLDEN).
+- Question: Requirement "Checklist profiles" makes the LVS item `not-applicable` without a reference netlist on a generic profile; Requirement "Results from other capabilities" makes it `not-run` naming the setting.
+- Options:
+  - (a) `not-applicable` when the profile marks LVS optional (generic profiles); `not-run`, naming the setting, when the profile marks it required.
+  - (b) Always `not-run`.
+- Recommendation: (a).
+- Resolution: approved 2026-12-02 with (a). Spec scenario "No reference netlist on a generic profile". Implemented with the LVS provider in R2 (PROVIDERS, tasks.md 10.3); TAPEOUT-SIGNOFF-22's oracle gets the LVS result then.
+
+### Q-TAPEOUT-93: KLayout version of the golden capture image
+- Kind: tooling
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-signoff` round 1 (GOLDEN).
+- Question: the pinned gf180mcu.drc (open_pdks 5740c4a8) does not finish in KLayout 0.30.0 (deep mode: "Heap lost: the DeepShapeStore container no longer exists"; flat: "No netlist extractor available"), and tt-support-tools requires klayout >= 0.30.8. TAPEOUT-SIGNOFF-10's deck reference cannot be captured.
+- Options:
+  - (a) Raise the capture image's `tools.klayout` pin to >= 0.30.8, re-capture the golden cases that use it, then capture TAPEOUT-SIGNOFF-10 three times.
+  - (b) Keep 0.30.0 and keep -10's deck verdict as a hand oracle.
+- Recommendation: (a).
+- Resolution: approved 2026-12-02 with (a). The pin is shared with the OASIS golden cases, so the change is made by the owner of the image pins (`tools/golden/pins.toml`, `tools.klayout`), not by this change. Until then -10's deck verdict stays a hand oracle.
+
+### Q-TAPEOUT-94: Check ids Hefesto has no evaluator for
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-signoff` round 1 (fix pass, review finding 15).
+- Question: a profile check whose id is neither a default item nor `klayout:<name>` (a typo such as `top_cell`) became a blocking `package` item with no evaluator: `not-run` for ever, so the run was never ready, while the real `top-cell` was quietly inserted back (Q-TAPEOUT-82).
+- Options:
+  - (a) Refuse the profile with TAPEOUT-SIGNOFF-007 naming `checks[i].id`, unless the check sets `external` or `program_name` (a program's own check, reported by the program).
+  - (b) Accept it with severity `warning`, so it never blocks.
+  - (c) Accept it as today.
+- Recommendation: (a): a typo is caught when the profile is loaded; program-specific checks stay possible.
+- Resolution: approved 2026-12-02 with (a). Spec scenario "Unknown check id" (Requirement "Checklist profiles"); test of the same name.
+
+### Q-TAPEOUT-95: Structural pass limits on references, list repetitions and item messages
+- Kind: input-limit
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation; new crafted-input resource limits are pre-approved with the recommended value). Raised by `m13-tapeout-signoff` round 1 (fix pass, review findings 1-3).
+- Question: Q-TAPEOUT-63's caps did not bound three paths: names only references introduce (10M SREFs to undefined names made 10M table entries), OASIS list repetitions (each element using the modal repetition gets the whole list again from the decoder, up to 2^24 offsets, so N one-byte elements made N x 2^24 sink calls and, for placements, as many references), and item messages other than offenders (undefined structures, cycles, cell-name errors and warnings), which could make a results.json its own reader refuses.
+- Options:
+  - (a) Count every interned name against the 1 000 000 structure cap (TAPEOUT-SIGNOFF-101); report a list repetition of more than 16 instances by its first instance and the instances at its extreme x and y offsets (exact bounding box; the grid check sees those instances only, as Q-TAPEOUT-88 does for grids), a list placement as one reference per reported instance; charge every decoded list instance, modal reuse included, against 1 000 000 000 per pass (TAPEOUT-SIGNOFF-105); list at most 100 000 messages per item and count the rest in one TAPEOUT-SIGNOFF-103 note.
+  - (b) As (a) but expand list repetitions of shapes in full (exact grid check) within the instance budget.
+- Recommendation: (a): every path is bounded and the work per element is constant past 16 instances.
+- Resolution: approved 2026-12-02 with (a). Spec scenario "Modal list repetition reused by many elements" (Requirement "Sign-off input safety and limits"); regression tests for each path.
+
+### Q-TAPEOUT-96: A run whose final reports cannot be written
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-signoff` round 1 (fix pass, review finding 6).
+- Question: when the final `results.*` or `latest.json` cannot be written (a full disk, a read-only `signoff/`), the run returned `complete`, so `--signoff` could exit 0 or 1 with no report on disk.
+- Options:
+  - (a) Mark the run `incomplete` with reason `write-failed`, try the reports once more with that state, never write `latest.json` for it; `--signoff` then exits 3 (Q-TAPEOUT-67).
+  - (b) Fail `run_signoff` with TAPEOUT-SIGNOFF-550 and no run result.
+- Recommendation: (a): the items' results stay visible in the panel and the exit code says the run is not usable.
+- Resolution: approved 2026-12-02 with (a). Spec scenario "Final reports cannot be written" (Requirement "Run folders and report details"); test of the same name.
 ### Q-TAPEOUT-70: Abstract views of sky130B seal rings name `sky130A`
 - Kind: divergence
 - Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-sealring` round 1 (PR #165).

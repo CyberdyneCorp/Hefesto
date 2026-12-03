@@ -71,22 +71,28 @@ Each PDK is pinned to a recorded version hash.
 | TAPEOUT-SEAL-16 | tapeout-seal-ring | G: wrap: reference ring for the 3932 x 5122 um die + `proj` (3880 x 5070 um) at (26, 26) um | extent, geometry | Native gf180mcu seal ring; Wrap chip for every recipe |
 | TAPEOUT-SEAL-17 | tapeout-seal-ring | I: Magic DRC of a 300 x 400 um chip sealed by `generate_seal.py` | `drc-console` | Seal ring DRC cleanliness (Q-TAPEOUT-43) |
 | TAPEOUT-SEAL-18 | tapeout-seal-ring | G: Magic DRC of a 200 x 200 um chip sealed by the reference ring (252 x 252 um die) | `drc-console` | Seal ring DRC cleanliness (Q-TAPEOUT-43) |
-| SO-01 | tapeout-signoff-checklist | GDS with two top cells; GDS with no top | item 1 result; later items not-run | Top-cell rules; Default check order |
-| SO-02 | tapeout-signoff-checklist | TT profile, top `counter` vs. required `tt_um_alice_counter` | message | Top-cell rules |
-| SO-03 | tapeout-signoff-checklist | GDS with structures `a#b`, `top/inv` and a duplicate STRNAME | messages | Cell-name legality and uniqueness |
-| SO-04 | tapeout-signoff-checklist | S: GDS with 68/99 and met5 on a TT profile; G: MetalTop on wafer.space | listed pairs; forbidden-layer messages | Layer-map sanity |
-| SO-05 | tapeout-signoff-checklist | TT sky130 1x1: shape at x = 161.20 µm; missing prBoundary; correct tile | messages | Boundary and size |
-| SO-06 | tapeout-signoff-checklist | wafer.space all four slot sizes | required width and height | Boundary and size |
-| SO-07 | tapeout-signoff-checklist | vendor GDS with a zero-area box, a degenerate path and an off-grid vertex | offenders listed | Zero-area and off-grid geometry |
-| SO-08 | tapeout-signoff-checklist | TT template DEF and LEF with a missing pin, a moved pin and a missing `USE GROUND` | messages | Pin and power-pin checks |
-| SO-09 | tapeout-signoff-checklist | S: Tiny Tapeout `magic_drc.tcl` on a clean tile and on a tile with 3 known errors | report file text (COUNT, coordinates `%.3f`) | Magic DRC sign-off run |
-| SO-10 | tapeout-signoff-checklist | G (wafer.space): Magic DRC errors with a clean KLayout run | item severities; ready state | Magic DRC sign-off run; Position on KLayout DRC decks |
-| SO-11 | tapeout-signoff-checklist | I: `ihp-sg13g2.drc` external run on a design with an M2.b violation; same on iPadOS | imported markers; not-run state | Position on KLayout DRC decks |
-| SO-12 | tapeout-signoff-checklist | S: antenna violation; G: advisory antenna | item results | Antenna check item |
-| SO-13 | tapeout-signoff-checklist | stale fill; missing seal ring for wafer.space | item results | Density, fill and seal ring items |
-| SO-14 | tapeout-signoff-checklist | LVS with one missing net | item result and report link | LVS item |
-| SO-15 | tapeout-signoff-checklist | waive a DRC marker, then move the geometry; try to waive a TT boundary item | waiver lapse; refusal | Waivers |
-| SO-16 | tapeout-signoff-checklist | headless run | `results.json`, `results.md`, `results.xml`; exit code | Sign-off reports; Checklist model |
+| TAPEOUT-SIGNOFF-01 | tapeout-signoff-checklist | GDS with two top cells (`alpha`, `beta` over `leaf`); GDS with no structure | item 1 result and listed names; later items `not-run` | Top-cell rules; Default check order |
+| TAPEOUT-SIGNOFF-02 | tapeout-signoff-checklist | TT profile; file `tt_um_alice_counter.gds` whose top is `counter` | top-name message | Top-cell rules |
+| TAPEOUT-SIGNOFF-03 | tapeout-signoff-checklist | structures `a#b`, `top/inv`; a second file with two STRNAME records `dup` | offender set; spec messages | Cell-name legality and uniqueness |
+| TAPEOUT-SIGNOFF-04 | tapeout-signoff-checklist | S: 68/99 and met5 (72/20) on a TT tile; G: MetalTop (53/0) on a wafer.space chip | listed pairs; forbidden-layer messages | Layer-map sanity |
+| TAPEOUT-SIGNOFF-05 | tapeout-signoff-checklist | TT sky130 1x1 tile: met1 reaching x = 161.20 um; no prBoundary; correct tile | messages | Boundary and size |
+| TAPEOUT-SIGNOFF-06 | tapeout-signoff-checklist | wafer.space chips of the four slot sizes; the 1x1 chip checked as 0p5x1 | required width and height | Boundary and size |
+| TAPEOUT-SIGNOFF-07 | tapeout-signoff-checklist | vendor cell with a zero-area BOUNDARY, a zero-area BOX, a two-point path of equal points and an off-grid vertex (x = 1.002 um) | offenders listed | Zero-area and off-grid geometry; Sign-off run isolation and execution |
+| TAPEOUT-SIGNOFF-08 | tapeout-signoff-checklist | TT template DEF and LEF: missing pin `uo_out[0]`, `ui_in[0]` moved 1 um, `VGND` without `USE GROUND` | messages | Pin and power-pin checks; Results from other capabilities |
+| TAPEOUT-SIGNOFF-09 | tapeout-signoff-checklist | S: tt `magic_drc.tcl` on a clean tile and on a tile with 3 known errors (met1 0.10 um wide) | report file text (COUNT, coordinates `%.3f`) | Magic DRC sign-off run |
+| TAPEOUT-SIGNOFF-10 | tapeout-signoff-checklist | G (wafer.space 0p5x0p5): three Metal1 shapes 0.20 um wide | item severities; ready state | Magic DRC sign-off run; Position on KLayout DRC decks |
+| TAPEOUT-SIGNOFF-11 | tapeout-signoff-checklist | I: three Metal2 bars 0.15 um apart (two M2.b violations); same with no tool runner | imported markers; not-run state | Position on KLayout DRC decks; KLayout deck invocation and report import |
+| TAPEOUT-SIGNOFF-12 | tapeout-signoff-checklist | S: an nfet gate on a 2 x 400 um met1 antenna; G: the same on gf180mcuD | item results and violation list | Antenna check item |
+| TAPEOUT-SIGNOFF-13 | tapeout-signoff-checklist | G (wafer.space): fill cell `ws_chip_fill` instanced, no 167/5 and no seal ring cell | item results | Density, fill and seal ring items; Results from other capabilities |
+| TAPEOUT-SIGNOFF-14 | tapeout-signoff-checklist | LVS of a two-stage buffer whose layout netlist merges net `mid` into `Y` | item result and report link | LVS item; Results from other capabilities |
+| TAPEOUT-SIGNOFF-15 | tapeout-signoff-checklist | waive a DRC marker, move its geometry by 5 nm; try to waive a TT boundary item | waiver lapse; refusal | Waivers; Waiver store |
+| TAPEOUT-SIGNOFF-16 | tapeout-signoff-checklist | headless run without `klayout`; the same with an unknown profile | `results.json`, `results.md`, `results.xml`; exit code | Sign-off reports; Checklist model; Run folders and report details; Sign-off command and headless mode |
+| TAPEOUT-SIGNOFF-17 | tapeout-signoff-checklist | blocking failure in item 2; Magic DRC and density failing in one run | `not-run` chain; both failures | Default check order; Checklist model |
+| TAPEOUT-SIGNOFF-18 | tapeout-signoff-checklist | run key change; reference netlist change; waiver change | stale flags per item | Sign-off input identity and freshness; Checklist model |
+| TAPEOUT-SIGNOFF-19 | tapeout-signoff-checklist | attached `.lyrdb`: sidecar hash; top cell and size; different top | accept, "matched by top cell and size", refusal | KLayout deck invocation and report import; Position on KLayout DRC decks |
+| TAPEOUT-SIGNOFF-20 | tapeout-signoff-checklist | cells `Inv` and `inv` of different content; user cell `adder` without prefix; a PDK cell | warnings and rename list | Cell-name legality and uniqueness; Export-dependent findings |
+| TAPEOUT-SIGNOFF-21 | tapeout-signoff-checklist | the same layout as `.gds`, `.gds.gz` and `.oas` | identical item results; hashes | Sign-off input identity and freshness; Sign-off run isolation and execution |
+| TAPEOUT-SIGNOFF-22 | tapeout-signoff-checklist | one small layout per PDK with its generic profile, on desktop without `klayout` | results and `ready` | Checklist profiles; Position on KLayout DRC decks |
 | TAPEOUT-SHUTTLE-01 | tapeout-shuttle-packages | profiles: unknown key, schema error, non-manufacturable PDK, `../` path, over-deep JSON | accept/reject, codes | Program profile format; Package input limits (Q-TAPEOUT-24) |
 | TAPEOUT-SHUTTLE-02 | tapeout-shuttle-packages | sky130A TT `tiles: 1x1`, `2x2` | die area, forbidden layers | Built-in program profiles |
 | TAPEOUT-SHUTTLE-03 | tapeout-shuttle-packages | pin template selection: analog with and without VAPWR (sky130A, gf180mcuD), IHP digital, gf180 digital, sky130 digital | DEF path | Tiny Tapeout pin template selection |
