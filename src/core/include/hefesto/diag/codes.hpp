@@ -63,12 +63,6 @@ inline constexpr std::string_view kSchemNotImplemented = "CORE-NOTIMPL-007";
 // or function the M9 scaffold declared before its workstream implemented it
 // (lvs/not_implemented.hpp, sim/not_implemented.hpp). Retired at M9 exit.
 inline constexpr std::string_view kM9NotImplemented = "CORE-NOTIMPL-009";
-// Scaffold stubs of the M10 areas plot and route (and display/export)
-// (openspec/changes/m10-plot-route/design.md D22, tasks.md 3.1): a command
-// or function the M10 plot/route scaffold declared before its workstream
-// implemented it (plot/not_implemented.hpp, route/not_implemented.hpp).
-// Retired at M10 exit.
-inline constexpr std::string_view kPlotRouteNotImplemented = "CORE-NOTIMPL-010";
 // Scaffold stubs of the M13 tapeout area, shared by the four tapeout changes
 // (fill, sealring, signoff, shuttle; openspec/changes/m13-tapeout-shuttle/
 // design.md D3): a command or function declared before its workstream
@@ -85,7 +79,8 @@ inline constexpr std::string_view kTapeoutNotImplemented = "CORE-NOTIMPL-011";
 // CORE-NOTIMPL-005 (M5: every scaffold stub is implemented), CORE-NOTIMPL-006
 // (M6: every scaffold stub is implemented; cmd/stubs.* removed), CORE-NOTIMPL-008
 // (M7: every extraction and netlisting option is implemented; cmd/m7_stubs.*
-// removed, tasks.md 19.5).
+// removed, tasks.md 19.5), CORE-NOTIMPL-010 (M10 plot/route: every scaffold
+// stub is implemented; plot/ and route/ not_implemented.* removed, design D22).
 }  // namespace codes
 
 /// One area of the code table. `prefix` is the AREA part every code of the

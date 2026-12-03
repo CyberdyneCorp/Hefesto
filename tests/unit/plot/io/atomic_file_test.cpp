@@ -219,6 +219,25 @@ TEST_CASE("an atomic plot file writes through a symbolic link", "[cap:plot-outpu
   CHECK(slurp(dir.path / "real.ps") == "new");
 }
 
+TEST_CASE("an atomic plot file larger than its stream buffer is written whole and in order",
+          "[cap:plot-output][req:Plot output safety and limits]") {
+  // The stream buffers 64 KiB of its own (task 14.1): single characters,
+  // numbers and long blocks that cross the buffer's end keep their order.
+  TempDir dir;
+  auto file = plot::open_atomic(dir.path / "big.ps");
+  REQUIRE(file.ok());
+  std::string expected;
+  for (int i = 0; i < 40000; ++i) {
+    file.value().stream() << i << ' ';
+    expected += std::to_string(i) + ' ';
+  }
+  const std::string block(200000, 'b');
+  file.value().stream() << block << '\n';
+  expected += block + '\n';
+  REQUIRE(file.value().commit().ok());
+  CHECK(slurp(dir.path / "big.ps") == expected);
+}
+
 TEST_CASE("the default extension looks at the whole path with magic-compat on",
           "[cap:plot-output][req:Plot behaviour with magic-compat off]") {
   CHECK(plot::with_default_extension("out", ".pnm", true) == "out.pnm");

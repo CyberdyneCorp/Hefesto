@@ -40,13 +40,29 @@ StripTile StripPlane::view(const db::TileView& t) const noexcept {
   return StripTile{stored(t.area), t.type};
 }
 
+// The tiles overlapping `stored_area` grown by one unit: every tile a
+// paint of `stored_area` splits, merges or creates touches the area, so
+// the count before and after a paint differ by the paint's change.
+std::size_t StripPlane::tiles_near(const db::Rect& stored_area) const {
+  std::size_t n = 0;
+  plane_.enumerate(db::expand(stored_area, 1), tech::TypeMask::all(), [&](const db::TileView&) {
+    ++n;
+    return true;
+  });
+  visited_ += n;
+  return n;
+}
+
 void StripPlane::paint(const db::Rect& area, const db::PaintRow& row) {
   const db::Rect clipped = clip(area, db::whole_plane());
   if (clipped.is_null()) {
     return;
   }
+  const db::Rect s = stored(clipped);
+  const std::size_t before = tiles_near(s);
   // The clipped area lies inside the usable plane, so paint cannot fail.
-  (void)plane_.paint(stored(clipped), row, db::PaintMerge::none);
+  (void)plane_.paint(s, row, db::PaintMerge::none);
+  tiles_ = tiles_ + tiles_near(s) - before;
 }
 
 namespace {

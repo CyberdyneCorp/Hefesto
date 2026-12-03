@@ -15,9 +15,10 @@
 # Floating point: hefesto_core is compiled with -ffp-contract=off (PUBLIC,
 # src/core/CMakeLists.txt), which covers these sources (design D20, Q-MISC-54).
 
+# route::not_implemented (CORE-NOTIMPL-010) was removed at the M10 exit:
+# every route/ stub is implemented (openspec/changes/m10-plot-route design D22).
 target_sources(hefesto_core PRIVATE
-  ${CMAKE_CURRENT_LIST_DIR}/codes.cpp
-  ${CMAKE_CURRENT_LIST_DIR}/not_implemented.cpp)
+  ${CMAKE_CURRENT_LIST_DIR}/codes.cpp)
 
 foreach(_route_sub IN ITEMS tech maze iroute diag)
   include("${CMAKE_CURRENT_LIST_DIR}/${_route_sub}/sources.cmake")

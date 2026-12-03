@@ -7,6 +7,7 @@ This page covers the day-to-day workflow: building, running each kind of test, a
 - Behavior is defined by the specs in `openspec/specs/`. Medium or large changes, and any change to a requirement, go through an OpenSpec change (`openspec/changes/<id>/`) with a proposal, design and tasks. Run `openspec validate --all --strict` before pushing.
 - Changes to scripting, the sandbox, consent or any command a script can reach follow [the scripting security model](security.md) (sandbox, trust, review findings, "Adding a command safely").
 - Hefesto is licensed under Apache-2.0 (decision P-9). Read the [clean-room rule](#clean-room-rule) before touching LVS, schematic or OASIS code, and the [schematic clean-room process](cleanroom.md) before taking any M8 task.
+- Plotting, view export and maze routing (M10): the areas, owners and test directories, the `magic-cairo` capture variant, the five fuzz targets and the Lanczos table generator are described in [plot-route.md](plot-route.md).
 - Supported compilers: GCC 11+, Clang 14+, Apple Clang 15+ (Xcode 15). CMake 3.25+ and Ninja.
 
 ## Build
@@ -94,7 +95,7 @@ mkdir -p /tmp/corpus
 build/linux-fuzz/tests/fuzz/fuzz_tcl_sandbox /tmp/corpus -max_total_time=60
 ```
 
-CI runs each target for 60 seconds on every pull request, and fails if any target with a seed corpus was not built. Seed corpora go in `tests/fuzz/corpus/<target>/`; a new target is added to `HEFESTO_FUZZ_TARGETS` in `tests/fuzz/CMakeLists.txt`, which refuses a target without a corpus. A crash found by fuzzing is fixed together with a regression test that replays the crashing input.
+CI runs each target for 60 seconds on every pull request, and fails if any target with a seed corpus was not built. Seed corpora go in `tests/fuzz/corpus/<target>/`; a new target is added to `HEFESTO_FUZZ_TARGETS` in `tests/fuzz/CMakeLists.txt`, which refuses a target without a corpus. A crash found by fuzzing is fixed together with a regression test that replays the crashing input. The M10 plot and route targets (`fuzz_plot_section`, `fuzz_pnm_cmap_dstyle`, `fuzz_mzrouter_section`, `fuzz_iroute_commands`, `fuzz_maze_route`) are described in [plot-route.md](plot-route.md#fuzz-targets).
 
 ## Checks that run in CI
 
@@ -116,6 +117,7 @@ CI runs each target for 60 seconds on every pull request, and fails if any targe
 | GDS read/write instructions against Magic (`gds-bench`, gated by `bench/gds/gds_gate.py` and `bench/gds/baseline.json`), every library GDS round trip with its equivalence report (`gds-roundtrip`) | `.github/workflows/perf.yml` (`bench/gds/`; unit tests `python3 -m unittest discover -s bench/gds/tests`) |
 | LEF/DEF read and write instructions against Magic (`lefdef-bench`) and OASIS read and write against Hefesto's GDS path (`oasis-bench`), each workload gated at its own baseline + 2 % by `bench/lefdef/baseline_gate.py` (`bench/lefdef/baseline.json`, `bench/oasis/baseline.json`; recording procedure in `docs/design/m6-ui-conformance.md` "Performance") | `.github/workflows/perf.yml` (`bench/lefdef/`, `bench/oasis/`; unit tests `python3 -m unittest discover -s bench/lefdef/tests`) |
 | OASIS outputs and the 419-byte reference file checked by KLayout and gdstk (`strmxor`, strict reads, `strmcmp`; skips with reasons: OASIS-055-names XOR, OASIS-062 gdstk read, Q-OASIS-55) | `golden-capture.yml` mode `oasis-validate` (`tools/golden/oasis_validate.py`; unit tests in `tools/golden/tests/test_oasis_validate.py`) |
+| MISC-PLOT PostScript and SVG files, captured and replayed, rendered by Ghostscript and resvg (CI-only tools, `tools/golden/pins.toml` `[ci_tools]`) | `golden-capture.yml` mode `plot-validate` (`tools/golden/plot_validate.py`; see [plot-assets.md](plot-assets.md#validating-plot-files-plot-validate)) |
 
 The build matrix covers the oldest and newest supported compilers: GCC 11 and the newest GCC on Ubuntu 22.04/24.04, Clang 14 and the newest Clang, Linux aarch64, and macOS arm64 with Xcode 15 and the newest Xcode (requirement "Supported toolchains"). The newest-Clang leg also builds the desktop shell and runs its tests under X11 (Xvfb) and Wayland (headless Weston). The job `gpu-readback-lavapipe` builds only `hefesto_render_tests` and runs it on Mesa's software Vulkan driver (lavapipe, loaded alone through `VK_DRIVER_FILES`) with `HEFESTO_REQUIRE_VULKAN_DEVICE=llvmpipe`, so the GPU readback tests (`tests/unit/render/headless_gpu_test.cpp`) must run there: without that variable they skip when no Vulkan device exists; with it a missing device, or a device whose name does not contain the value, fails the test.
 
