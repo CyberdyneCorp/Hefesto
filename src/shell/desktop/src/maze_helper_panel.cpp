@@ -22,31 +22,29 @@ std::string list_title(std::string_view name, std::size_t count) {
   return std::string{name} + "  " + std::to_string(count);
 }
 
+/// A list's rows: "▲ {A B}  ●" (one-pin mark, selection) and the pin count.
+void fill_list(ui::Table& table, const std::vector<MazeRow>& rows) {
+  table.set_rows(static_cast<int>(rows.size()), [&rows](int row, int col) {
+    const auto i = static_cast<std::size_t>(row);
+    if (i >= rows.size()) return std::string{};
+    if (col == 1) return std::to_string(rows[i].pins);
+    return (rows[i].warning ? "▲ " : "") + rows[i].text + (rows[i].selected ? "  ●" : "");
+  });
+}
+
 }  // namespace
 
-/// The model's host: commands through the window's run (console echo),
-/// notes to the console, and the panel's Interrupt.
-class MazeHelperPanel::Host final : public MazeHelperHost {
- public:
-  Host(Run& run, Print& print) : run_(run), print_(print) {}
-  cmd::CommandResult run(const std::vector<std::string>& words) override {
-    if (before) before();  // the footer names the pair being routed
-    return run_(command_line(words));
-  }
-  void print(const std::string& text, bool error) override { print_(text, error); }
-  bool interrupt_requested() override { return interrupt; }
-  bool interrupt = false;
-  std::function<void()> before;
-
- private:
-  Run& run_;
-  Print& print_;
-};
-
-MazeHelperPanel::MazeHelperPanel(ScreenContext& ctx, Run run, Print print)
-    : ctx_(ctx), run_(std::move(run)), print_(std::move(print)), host_(std::make_unique<Host>(run_, print_)) {
+MazeHelperPanel::MazeHelperPanel(ScreenContext& ctx, Run run, Print print, Pump pump)
+    : ctx_(ctx),
+      run_(std::move(run)),
+      print_(std::move(print)),
+      jobs_(::hefesto::ui::state(ctx.editor()).interrupt_pending, &ctx.core.dispatcher()),
+      host_(std::make_unique<JobMazeHost>(
+          jobs_, [this](const std::string& line) { return run_(line); },
+          [this](const std::string& text, bool error) { print_(text, error); })) {
+  jobs_.set_pump(std::move(pump));
   host_->before = [this] {
-    if (model_.running()) refresh();
+    if (model_.running()) refresh();  // the footer names the pair being routed
   };
 }
 
@@ -56,12 +54,20 @@ MazeHelperPanel::~MazeHelperPanel() {
 
 bool MazeHelperPanel::toggle() {
   if (window_) {
-    if (!model_.running()) close();
+    request_close();
+    (void)sync();
     return window_ != nullptr;
   }
   build();
   refresh();
   return true;
+}
+
+void MazeHelperPanel::request_close() {
+  // Closing during a run interrupts it; the panel closes once it ended.
+  close_requested_ = true;
+  (void)jobs_.request_cancel();
+  refresh();
 }
 
 bool MazeHelperPanel::sync() {
@@ -88,7 +94,7 @@ void MazeHelperPanel::build() {
   window_->set_min_size(480, 360);
   window_->set_topmost(true);
   window_->set_clear_color(ctx_.tokens().surface1);
-  window_->on_close_request([this] { close_requested_ = true; });
+  window_->on_close_request([this] { request_close(); });
   ui::Box column = ui::Box::vertical();
   column.set_padding(kPad, kPad, kPad, kPad);
   column.set_spacing(8.0F);
@@ -219,41 +225,39 @@ void MazeHelperPanel::refresh() {
   netlist_->set_text(view_.netlist);
   unrouted_title_->set_text(list_title("Unrouted", view_.unrouted.size()));
   routed_title_->set_text(list_title("Routed", view_.routed.size()));
-  const auto fill = [](ui::Table& table, const std::vector<MazeRow>& rows) {
-    table.set_rows(static_cast<int>(rows.size()), [&rows](int row, int col) {
-      const auto i = static_cast<std::size_t>(row);
-      if (i >= rows.size()) return std::string{};
-      if (col == 1) return std::to_string(rows[i].pins);
-      return (rows[i].warning ? "▲ " : "") + rows[i].text + (rows[i].selected ? "  ●" : "");
-    });
-  };
-  fill(*unrouted_, view_.unrouted);
-  fill(*routed_, view_.routed);
+  fill_list(*unrouted_, view_.unrouted);
+  fill_list(*routed_, view_.routed);
   unrouted_empty_->set_text(view_.unrouted_empty);
   unrouted_empty_->set_visible(!view_.unrouted_empty.empty());
   routed_empty_->set_text(view_.routed_empty);
   routed_empty_->set_visible(!view_.routed_empty.empty());
+  refresh_controls();
+}
+
+void MazeHelperPanel::refresh_controls() {
   route_->set_visible(!view_.running);
   route_->set_enabled(view_.can_route);
   interrupt_->set_visible(view_.running);
+  interrupt_->set_enabled(!jobs_.cancel_requested() || !view_.running);
   rip_up_->set_enabled(view_.can_rip_up);
   verify_->set_enabled(view_.can_verify);
-  footer_->set_text(view_.footer);
+  // The run's selection and lists stay as they are until it ends.
+  for (const std::unique_ptr<ui::Button>& button : buttons_) button->set_enabled(!view_.running);
+  unrouted_->set_enabled(!view_.running);
+  routed_->set_enabled(!view_.running);
+  footer_->set_text(view_.running && jobs_.cancel_requested() ? "Stopping after the current route" : view_.footer);
 }
 
 void MazeHelperPanel::route_or_interrupt() {
   if (model_.running()) {
-    // Board note 2: Interrupt stops the running route (the interrupt token)
-    // and the run ends after it.
-    host_->interrupt = true;
-    ::hefesto::ui::state(ctx_.editor()).interrupt_pending.store(true, std::memory_order_relaxed);
+    // Board note 2: Interrupt stops the running route (the interrupt token,
+    // while a command runs) and the run ends after it (Q-LEGACY-139).
+    (void)jobs_.request_cancel();
     refresh();
     return;
   }
-  host_->interrupt = false;
   refresh();
-  (void)model_.route(*host_);
-  host_->interrupt = false;
+  (void)model_.route_job(jobs_, *host_);
   refresh();
 }
 

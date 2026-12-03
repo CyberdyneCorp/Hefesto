@@ -48,6 +48,7 @@ release notices.
 
 ### Fixed
 
+- **Export Image's Stop and the maze helper's Interrupt take a click while the export or the Route run goes** (frames are drawn during the job; round 5).
 - **A walled-in maze-route destination no longer hangs the search.**
   Without a bloom limit, a destination enclosed by other mask data made
   the search run forever, as in Magic; it now ends as an exhausted search

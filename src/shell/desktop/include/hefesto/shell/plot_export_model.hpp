@@ -13,7 +13,10 @@
 // `plot svg …`) as typed lines through the window's command queue, so the
 // console echoes it and its messages, and the plot reports progress and
 // takes Ctrl-C / Interrupt as any long console command (the interrupt token
-// the writers poll, design D16). For the Cell area with a box in the root
+// the writers poll, design D16). The lines run as one job of a
+// PlotRouteJobHost (run_export_lines): frames are drawn between the lines
+// and while the plot reports, so the dialog's Stop takes a click during the
+// export and ends the plot at its next check of the token. For the Cell area with a box in the root
 // cell the lines save the box, set it to the cell's bounding box, plot and
 // restore it (`pushbox`, `box values …`, `plot …`, `popbox`; board note 1).
 // PNG has no Magic command: it is the view export of hefesto-rendering
@@ -35,9 +38,14 @@
 #include <string_view>
 #include <vector>
 
+#include <functional>
+
 #include "hefesto/cmd/command.hpp"
 #include "hefesto/db/geometry.hpp"
 #include "hefesto/diag/outcome.hpp"
+#include "hefesto/display/export/export.hpp"
+#include "hefesto/display/scene.hpp"
+#include "hefesto/shell/plot_route_job_host.hpp"
 
 namespace hefesto::editor {
 struct EditorState;
@@ -161,6 +169,31 @@ struct PlotExportPlan {
 [[nodiscard]] diag::Status export_window_png(const editor::EditorState& editor, int width, int height,
                                              const std::filesystem::path& path, bool magic_compat);
 
+/// export_window_png in two steps, so the dialog writes the file off the
+/// command thread (design D16: the view export is a pure function of an
+/// immutable scene): window_png reads the session on the command thread
+/// (the scene and the export options; the same diagnostics as
+/// export_window_png before the file), write_window_png only writes.
+struct WindowPng {
+  display::LayoutScene scene;
+  display::ExportOptions options;
+};
+[[nodiscard]] diag::Outcome<WindowPng> window_png(const editor::EditorState& editor, int width, int height,
+                                                  bool magic_compat);
+[[nodiscard]] diag::Status write_window_png(const WindowPng& png, const std::filesystem::path& path);
+
+/// Runs one console line of an export (the window's run_script_action).
+using ExportLineRun = std::function<cmd::CommandResult(const std::string& line)>;
+
+/// Runs Export's console lines, each as one command of the running job of
+/// `jobs` (frames are drawn after each line and while the plot reports;
+/// Stop then ends the plot at its next check of the interrupt token). The
+/// plot line's result is the export's. After Stop between two lines, the
+/// lines not yet run are skipped, except `popbox`, which restores the box
+/// `pushbox` saved; a skipped plot line answers UI-INTERRUPT-001.
+cmd::CommandResult run_export_lines(const std::vector<std::string>& lines, PlotRouteJobHost& jobs,
+                                    const ExportLineRun& run);
+
 /// An export in progress (board tile 5): the file, the progress line the
 /// plot writer printed last, Cancel through the interrupt token.
 class PlotExportRun {
@@ -172,6 +205,10 @@ class PlotExportRun {
   /// Cancel: sets the interrupt token (as Ctrl-C) while running; false when
   /// nothing runs.
   bool cancel(std::atomic<bool>& interrupt);
+  /// The dialog's Stop through the export's job host (request_cancel: the
+  /// token is set while a line runs); false when nothing runs or the job
+  /// cannot be stopped (a PNG export is one step).
+  bool stop(PlotRouteJobHost& jobs);
   /// The export ended with `result`: the console line to show
   /// ("● Exported inv.ps", "▲ [Interrupted]", "■ PLOT-CMD-004 …").
   std::string finish(const cmd::CommandResult& result);

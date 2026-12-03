@@ -509,3 +509,8 @@ Compatibility: native
 - **GIVEN** the Export Image dialog with PNG chosen
 - **WHEN** it is shown
 - **THEN** the size defaults to the window's pixel size, the area and layers are disabled with the reason, and an ◆ note says that bitmap-font label text and cell names are not drawn (Q-MISC-111 (a)); the console shows a `#` comment line for the export
+
+#### Scenario: Stop during a long export
+- **GIVEN** the dialog exporting the whole cell as PNM at 4000 pixels, with a box in the root cell
+- **WHEN** the user presses Stop on the dialog's running card while `plot pnm` runs
+- **THEN** the click is taken during the plot (the desktop draws frames while the export's commands run and report), the plot ends at its next check of the interrupt token, `popbox` still restores the box, the dialog and the console show `▲ [Interrupted]`, and console lines typed meanwhile wait until the export ended; Stop pressed between two of the export's lines sets no token and skips the lines not yet run except `popbox`

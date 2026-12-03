@@ -27,7 +27,12 @@ ui::Box row_box() {
 
 }  // namespace
 
-PlotExportDialog::PlotExportDialog(ScreenContext& ctx, Run run) : ctx_(ctx), run_(std::move(run)) {}
+PlotExportDialog::PlotExportDialog(ScreenContext& ctx, Run run, Pump pump)
+    : ctx_(ctx),
+      run_(std::move(run)),
+      jobs_(::hefesto::ui::state(ctx.editor()).interrupt_pending, &ctx.core.dispatcher()) {
+  jobs_.set_pump(std::move(pump));
+}
 
 PlotExportDialog::~PlotExportDialog() {
   if (window_) window_->destroy();
@@ -41,6 +46,12 @@ void PlotExportDialog::open() {
     build();
   }
   update();
+}
+
+void PlotExportDialog::request_close() {
+  // Closing during an export stops it; the dialog closes once it ended.
+  close_requested_ = true;
+  if (job_.stop(jobs_)) update();
 }
 
 void PlotExportDialog::sync() {
@@ -65,7 +76,7 @@ void PlotExportDialog::build() {
   window_->set_min_size(440, 420);
   window_->set_topmost(true);
   window_->set_clear_color(ctx_.tokens().surface1);
-  window_->on_close_request([this] { close_requested_ = true; });
+  window_->on_close_request([this] { request_close(); });
   ui::Box column = ui::Box::vertical();
   column.set_padding(kPad, kPad, kPad, kPad);
   column.set_spacing(10.0F);
@@ -219,7 +230,9 @@ void PlotExportDialog::add_progress_and_buttons(ui::Box& column) {
   progress_row_->add(*progress_, 1.0F);
   stop_ = ui::Button::create("Cancel", false);
   stop_->set_accessible_name("Cancel the export");
-  stop_->on_click([this] { (void)job_.cancel(::hefesto::ui::state(ctx_.editor()).interrupt_pending); });
+  stop_->on_click([this] {
+    if (job_.stop(jobs_)) update();
+  });
   progress_row_->add(*stop_);
   column.add(*progress_row_);
   ui::Box spacer = ui::Box::vertical();
@@ -228,7 +241,7 @@ void PlotExportDialog::add_progress_and_buttons(ui::Box& column) {
   ui::Box fill = ui::Box::horizontal();
   buttons.add(fill, 1.0F);
   cancel_ = ui::Button::create("Cancel", false);
-  cancel_->on_click([this] { close_requested_ = true; });
+  cancel_->on_click([this] { request_close(); });
   export_ = ui::Button::create("Export", true);
   export_->on_click([this] { export_now(); });
   buttons.add(*cancel_);
@@ -264,7 +277,10 @@ void PlotExportDialog::update() {
   error_->set_visible(!message.empty());
   progress_row_->set_visible(job_.running());
   progress_->set_text(job_.title() + (job_.cancel_requested() ? " · Stopping…" : " · Running"));
-  export_->set_enabled(view.can_export && !job_.running());
+  // A PNG export is one step (D16): it is not stopped midway.
+  const std::optional<PlotRouteJobState> running = jobs_.state();
+  stop_->set_enabled(running && running->kind != PlotRouteJobKind::export_png && !job_.cancel_requested());
+  export_->set_enabled(view.can_export && !job_.running() && !PlotRouteJobHost::any_busy());
 }
 
 void PlotExportDialog::choose_file() {
@@ -282,38 +298,36 @@ void PlotExportDialog::choose_file() {
   }
 }
 
-cmd::CommandResult PlotExportDialog::run_lines(const std::vector<std::string>& lines) {
-  // pushbox / box values / plot / popbox: the plot's result is the export's,
-  // and popbox runs whatever the plot did.
-  cmd::CommandResult plot = cmd::CommandResult::success();
-  for (const std::string& line : lines) {
-    cmd::CommandResult r = run_(line);
-    if (line.starts_with("plot ")) plot = std::move(r);
-  }
-  return plot;
+cmd::CommandResult PlotExportDialog::export_png(const PngExport& png) {
+  // The scene is read on the command thread; the file is written on a
+  // worker while frames are drawn (design D16).
+  const diag::Outcome<WindowPng> prepared =
+      window_png(ctx_.editor(), png.width, png.height, ctx_.core.project().compat.magic_compat);
+  if (!prepared.ok()) return cmd::CommandResult::failure(prepared.error());
+  return jobs_.run_on_worker([&prepared, &png] {
+    const diag::Status written = write_window_png(prepared.value(), png.file);
+    return written.ok() ? cmd::CommandResult::success() : cmd::CommandResult::failure(written.error());
+  });
 }
 
 void PlotExportDialog::export_now() {
   input_ = export_input(ctx_.editor());
   const diag::Outcome<PlotExportPlan> plan = plot_export_plan(input_, form_);
-  if (!plan.ok() || job_.running()) {
+  if (!plan.ok() || job_.running() || PlotRouteJobHost::any_busy()) {
     update();
     return;
   }
   const PlotExportPlan& p = plan.value();
-  job_.begin(p.png ? p.png->file : export_file(input_, form_));
+  const std::string file = p.png ? p.png->file : export_file(input_, form_);
+  job_.begin(file);
   update();
-  cmd::CommandResult result = cmd::CommandResult::success();
-  if (p.png) {
-    const diag::Status written = export_window_png(ctx_.editor(), p.png->width, p.png->height, p.png->file,
-                                                   ctx_.core.project().compat.magic_compat);
-    if (!written.ok()) result = cmd::CommandResult::failure(written.error());
-    status_ = job_.finish(result);
-    if (ctx_.echo) ctx_.echo(p.comment, status_);
-  } else {
-    result = run_lines(p.lines);
-    status_ = job_.finish(result);
-  }
+  const PlotRouteJobKind kind = p.png ? PlotRouteJobKind::export_png : PlotRouteJobKind::export_plot;
+  const cmd::CommandResult result = jobs_.run(kind, file, [this, &p] {
+    update();  // the running card, with Stop for a plot
+    return p.png ? export_png(*p.png) : run_export_lines(p.lines, jobs_, run_);
+  });
+  status_ = job_.finish(result);
+  if (p.png && ctx_.echo) ctx_.echo(p.comment, status_);
   if (result.ok()) close_requested_ = true;
   update();
 }
