@@ -43,6 +43,7 @@
 #include "hefesto/wiring/commands.hpp"
 #include "hefesto/tapeout/sealring/cmd/commands.hpp"
 #include "hefesto/tapeout/shuttle/cmd/commands.hpp"
+#include "hefesto/tapeout/fill/cmd/commands.hpp"
 
 namespace hefesto::cmd {
 
@@ -107,6 +108,8 @@ bool register_all_commands(CommandRegistry& registry, pdk::CommandHosts pdk_host
   ok = tapeout::sealring::register_sealring_commands(registry) && ok;
   // M13 (openspec/changes/m13-tapeout-shuttle/design.md D10): `shuttle`.
   ok = tapeout::shuttle::register_shuttle_command(registry) && ok;
+  // M13 (openspec/changes/m13-tapeout-fill/design.md D12): `fillgen`, `density`.
+  ok = tapeout::fill::register_commands(registry) && ok;
   return ok;
 }
 
