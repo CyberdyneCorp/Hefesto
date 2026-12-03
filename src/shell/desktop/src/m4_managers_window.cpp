@@ -22,6 +22,7 @@
 #include "hefesto/mask/session.hpp"
 #include "hefesto/script/interp.hpp"
 #include "hefesto/shell/gui_script.hpp"
+#include "hefesto/shell/plot_route_job_host.hpp"
 #include "hefesto/shell/script_consent_model.hpp"
 #include "main_window.hpp"
 #include "manager_panels.hpp"
@@ -68,7 +69,10 @@ void MainWindow::build_m4b_console() {
   mask_jobs_ = std::make_unique<MaskJobHost>(ctx_.core.editor().database_lock);
   mask_jobs_->set_pump([this] { pump_script_frame(); });
   // M9 (LVSFLOW): so does an LVS run (lvs_link_, built by the constructor).
-  console_session_->set_external_busy([this] { return mask_jobs_->busy() || (lvs_link_ && lvs_link_->busy()); });
+  // M10 (round 5): so does an Export Image or a maze helper Route run.
+  console_session_->set_external_busy([this] {
+    return mask_jobs_->busy() || (lvs_link_ && lvs_link_->busy()) || PlotRouteJobHost::any_busy();
+  });
   // The gds and cif commands reach the host through the session (D16).
   mask::MaskSession& mask_session = ctx_.core.editor().mask;
   mask_session.read_host = [this](std::string_view label, const mask::ProgressWork& work) {

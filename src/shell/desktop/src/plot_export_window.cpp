@@ -29,14 +29,8 @@ void MainWindow::build_m10_plot_route() {
         if (tcl_console_) tcl_console_->transcript().add(error ? ConsoleLineKind::err : ConsoleLineKind::out, text);
       },
       [this] { pump_script_frame(); });
-  // Console lines typed during an export or a Route run wait until it ends,
-  // as during a mask or LVS job (the same test as build_m4b_console's, with
-  // the M10 jobs added: see the round-5 open item to fold it in there).
-  if (console_session_) {
-    console_session_->set_external_busy([this] {
-      return (mask_jobs_ && mask_jobs_->busy()) || (lvs_link_ && lvs_link_->busy()) || PlotRouteJobHost::any_busy();
-    });
-  }
+  // Console lines typed during an export or a Route run wait until it ends:
+  // build_m4b_console's external-busy test includes PlotRouteJobHost::any_busy.
 }
 
 void MainWindow::teardown_m10_plot_route() {
