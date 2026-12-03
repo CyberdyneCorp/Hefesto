@@ -730,6 +730,16 @@ jobs:
           xvfb-run -a -s "-screen 0 1920x1080x24" ctest --preset ${{ matrix.preset }} -LE 'desktop-window|golden-slow|golden-gds-rt'
           xvfb-run -a -s "-screen 0 1920x1080x24" ctest --preset ${{ matrix.preset }} -L desktop-window-x11
 
+      # The Debug desktop legs hold every test executable plus its objects; after the X11 pass the
+      # Wayland pass ran the runner out of disk ("No space left on device", M9 round 9 with the M13
+      # tapeout tests). The executables are linked, so the objects and static archives are not needed.
+      - name: Free build intermediates before the Wayland pass
+        if: matrix.desktop && runner.os == 'Linux'
+        run: |
+          df -h /
+          find build -type f \( -name '*.o' -o -name '*.a' \) -delete
+          df -h /
+
       - name: Test under Wayland (headless Weston)
         if: matrix.desktop
         run: |
