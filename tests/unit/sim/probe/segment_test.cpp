@@ -49,6 +49,40 @@ std::vector<sim::SegmentEnds> comb(Layout& l, db::CellDef& top, int fingers) {
   return ends;
 }
 
+/// A zigzag of `strips` metal1 strips 6 units long and 2 tall, each on the
+/// row above the last and shifted 3 units left or right so that it
+/// overlaps it: one tile per strip, and one east-west segment along each.
+/// No tile, paint or space, borders more than a few others, so the net
+/// search is linear in the strips (on a comb it is not: corner stitching
+/// reaches a finger under the bar by walking the bar's lower edge from its
+/// corner).
+std::vector<sim::SegmentEnds> zigzag(Layout& l, db::CellDef& top, int strips) {
+  std::vector<sim::SegmentEnds> ends;
+  for (int i = 0; i < strips; ++i) {
+    const int x = (i % 2) * 3;
+    l.paint(top, "metal1", {x, i * 2, x + 6, i * 2 + 2});
+    ends.push_back({sim::LayoutPoint{{}, {x, i * 2 + 1}}, sim::LayoutPoint{{}, {x + 6, i * 2 + 1}}});
+  }
+  return ends;
+}
+
+/// The time segment_sizes takes on a zigzag of `strips`; every segment
+/// must be sized within the default search limit.
+std::chrono::nanoseconds time_zigzag(int strips) {
+  Layout l;
+  db::CellDef& top = l.cell("top");
+  const std::vector<sim::SegmentEnds> ends = zigzag(l, top, strips);
+  const sim::LayoutSelection s = l.select(top, {}, {1, 1});
+  const auto start = std::chrono::steady_clock::now();
+  const auto sizes = sim::segment_sizes(s, ends, 1.0);
+  const auto elapsed = std::chrono::steady_clock::now() - start;
+  REQUIRE(sizes.ok());
+  REQUIRE(sizes.value().size() == ends.size());
+  CHECK(sizes.value().front().width_um == 2.0);
+  CHECK(sizes.value().back().width_um == 2.0);
+  return elapsed;
+}
+
 }  // namespace
 
 TEST_CASE("A point with two paints is named on the first plane's without a hint",
@@ -123,23 +157,22 @@ TEST_CASE("A segment's thickness is its layer's in the extraction style",
 
 // M9 R7 fix pass: each segment scanned every tile of the net, so a
 // resistance-extracted net of N tiles (about one segment per tile) cost
-// N^2 fit checks. The tiles are indexed by a grid now.
+// N^2 fit checks. The tiles are indexed by a grid now. A quadratic scan
+// also spends the default search limit, so the last segment goes unsized.
+// The time is compared at N and 4N, not with a wall-clock bound: 30 000
+// comb fingers took 3.5 s in a macOS debug build and 10-12 s on the Linux
+// debug runners, nearly all of it the connectivity search on the comb, and
+// the bound failed without a regression. The zigzag keeps that search
+// linear (15 000 strips: 0.2 s in a macOS debug build; scanning every tile
+// per segment: 28 s).
 TEST_CASE("Segment sizes of a net with many tiles without a quadratic search",
           "[cap:simulation-ui-and-crossprobe][req:Data feed to 3D overlays]") {
-  constexpr int kFingers = 30'000;
-  Layout l;
-  db::CellDef& top = l.cell("top");
-  const std::vector<sim::SegmentEnds> ends = comb(l, top, kFingers);
-  const sim::LayoutSelection s = l.select(top, {}, {1, 102});
+  constexpr int kStrips = 15'000;
   HEFESTO_SKIP_UNDER_TSAN();
-  const auto start = std::chrono::steady_clock::now();
-  const auto sizes = sim::segment_sizes(s, ends, 1.0);
-  const auto elapsed = std::chrono::steady_clock::now() - start;
-  REQUIRE(sizes.ok());
-  REQUIRE(sizes.value().size() == ends.size());
-  CHECK(sizes.value().front().width_um == 2.0);
-  CHECK(sizes.value().back().width_um == 2.0);
-  CHECK(elapsed < hefesto::test::kLinearTimeBound);
+  const std::chrono::nanoseconds at_n = time_zigzag(kStrips / 4);
+  const std::chrono::nanoseconds at_4n = time_zigzag(kStrips);
+  INFO("N: " << at_n.count() / 1'000'000 << " ms, 4N: " << at_4n.count() / 1'000'000 << " ms");
+  CHECK(hefesto::test::grows_linearly(at_n, at_4n));
 }
 
 // The crafted-input limit (standing rule of 2026-11-25): the search stops
