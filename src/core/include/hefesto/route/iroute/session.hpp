@@ -79,9 +79,22 @@ struct IrouteSession {
   /// best-before-interrupt path.
   std::uint64_t user_interrupts = 0;
 
-  /// Replaces `styles` and re-copies `irouter` from them.
+  /// Replaces `styles` and re-copies `irouter` from them; a derived
+  /// `irouter` copy gets its window scaled by derived_window_scale.
   void reset_from(MazeStyles derived);
 };
+
+/// The smallest active pitch (width + own spacing) of scmos's `irouter`
+/// style, whose costs the derived style copies: metal1, 3 + 3.
+inline constexpr int kScmosIrouterPitch = 6;
+
+/// Q-LEGACY-147 (the derived style exists with magic-compat OFF only): the
+/// factor applied to the derived `irouter` style's window rate and width,
+/// the smallest positive pitch of its active layers over
+/// kScmosIrouterPitch, rounded, at least 1. Magic's default window (rate
+/// 500, width 10000) suits scmos's pitch; at sky130A's (56 units: factor 9)
+/// it sweeps the window a tenth of a pitch per bloom.
+[[nodiscard]] int derived_window_scale(const MazeStyle& style);
 
 /// A rescale as DRCTechScale(n, d) applies it: distances become value * d / n.
 struct StyleRescale {

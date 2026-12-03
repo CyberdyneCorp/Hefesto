@@ -5,7 +5,8 @@
 // glue; the work is MZTECH's derive_after_load. After a rescale, magic-compat
 // ON drops the explicit spacings as Magic's MZAfterTech does after its first
 // run; OFF carries the session's explicit values over, rescaled
-// (Q-LEGACY-106).
+// (Q-LEGACY-106). The derived `irouter` style's search window is scaled
+// to the technology's pitch (Q-LEGACY-147, derived_window_scale).
 //
 // Ported from Magic VLSI 8.3.694 mzrouter/mzTech.c (MZAfterTech) and
 // irouter/irMain.c (IRAfterTech), Copyright (C) 1988, 1990 Michael H.
@@ -25,11 +26,29 @@
 
 namespace hefesto::route {
 
+int derived_window_scale(const MazeStyle& style) {
+  int min_pitch = 0;
+  for (const RouteLayer& layer : style.layers) {
+    const RouteType& t = layer.route;
+    const int own = t.type < t.spacing.size() ? std::max(t.spacing[t.type], 0) : 0;
+    const int pitch = t.width + own;
+    if (t.active && pitch > 0 && (min_pitch == 0 || pitch < min_pitch)) {
+      min_pitch = pitch;
+    }
+  }
+  return std::max(1, (min_pitch + kScmosIrouterPitch / 2) / kScmosIrouterPitch);
+}
+
 void IrouteSession::reset_from(MazeStyles derived) {
   styles = std::move(derived);
   routed = false;  // MZAfterTech: mzRouteLayers is the last style read again
   const MazeStyle* style = find_style(styles, "irouter");
   irouter = style == nullptr ? std::nullopt : std::optional<MazeStyle>{*style};
+  if (irouter && irouter->derived) {
+    const int scale = derived_window_scale(*irouter);
+    irouter->window_rate *= scale;
+    irouter->window_width *= scale;
+  }
 }
 
 namespace {

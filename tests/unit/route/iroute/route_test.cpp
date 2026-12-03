@@ -484,3 +484,27 @@ TEST_CASE("verbosity 2 prints the search statistics", RESULTS_REQ) {
   CHECK(contains(p.out, "Blms:"));
   CHECK(p.value() == "Route success");
 }
+
+TEST_CASE("verbosity 2 with magic-compat off prints the search-memory peak", RESULTS_REQ OFF_REQ) {
+  // Magic prints no such line: with magic-compat ON the output stays Magic's.
+  for (const bool compat : {true, false}) {
+    INFO("magic-compat " << compat);
+    IrouteSession s(compat);
+    s.load(route::test::kTwoLabels);
+    s.run("iroute verbosity 2");
+    const Printed p = s.run("iroute route -slabel A -dlabel B");
+    CHECK(p.value() == "Route success");
+    const std::size_t at = p.out.find("  Search memory peak: ");
+    CHECK((at != std::string::npos) == !compat);
+    if (at != std::string::npos) {
+      CHECK(p.out.find(" bytes\nDone Routing.\n", at) != std::string::npos);
+      CHECK(p.out.find("peak: 0 bytes", at) == std::string::npos);
+    }
+  }
+}
+
+TEST_CASE("verbosity 1 prints no search-memory peak", RESULTS_REQ OFF_REQ) {
+  IrouteSession s(false);
+  s.load(route::test::kTwoLabels);
+  CHECK_FALSE(contains(s.run("iroute route -slabel A -dlabel B").out, "Search memory peak"));
+}

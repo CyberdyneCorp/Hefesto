@@ -87,8 +87,15 @@ Compatibility: behavioral
 ### Requirement: Route results
 After the search the command SHALL: if a path was found, copy its paint into the edit cell (one undoable operation), replace the selection with the route, request redisplay and DRC re-check of the changed area, and print `Done Routing.`; if the search was interrupted after a complete path was found, print `Search Interrupted!` and `Using best path found prior to interrupt.` and paint that path; if no path: `Route Failed.`; if interrupted: `Route Interrupted!`. The scripting result (when available) SHALL be one of `Route success`, `Route best before interrupt`, `Route failure`, `Route unroutable`, `Route interrupted`, `Route already routed`.
 
+With `magic-compat` OFF and verbosity 2 or more, after the engine's statistics and before the result lines, the command SHALL print `  Search memory peak: N bytes` (N: the most memory the route counted against the search-memory limit, capability `router-maze` "Maze search safety and limits"), the figure route-bench gates the agent route's memory with. Magic prints no such line, so with `magic-compat` ON the output stays Magic's.
+
 Compatibility: behavioral
 (Magic ref: irouter/irRoute.c:360-480, irouter/irCommand.c:1694-1725)
+
+#### Scenario: Search-memory peak with magic-compat off
+- **GIVEN** `iroute verbosity 2` and `magic-compat` OFF
+- **WHEN** a route between two labels succeeds
+- **THEN** `  Search memory peak: N bytes` with N > 0 is printed before `Done Routing.`; with `magic-compat` ON, or at verbosity 1, the line is not printed
 
 #### Scenario: Already connected
 - **GIVEN** the start point lies on material already connected to the destination
@@ -283,13 +290,24 @@ With `magic-compat` OFF and no style named `irouter` in the technology's `mzrout
 - route layers: the types named by the `routing` lines of the technology's `lef` section, in order, the first line lowest; at even positions (0, 2, …) hCost 32 and vCost 64, at odd positions hCost 64 and vCost 32; jogCost 256, hintCost 1, overCost 1; all active;
 - route contacts: the types named by the `cut` lines of the `lef` section whose two residue types are both derived route layers, in order, cost 1024, active;
 - widths, lengths and spacings: derived from DRC exactly as for a written style (capability `router-maze`, "Width and spacing derivation from DRC");
+- search window: the default window rate and width (500 and 10000) multiplied by the smallest positive pitch (width + own spacing) of the active route layers divided by 6, the pitch of scmos's `irouter` style whose costs the derived style copies, rounded to the nearest integer and at least 1 (Q-LEGACY-147); for sky130A (metal1 pitch 56) the factor is 9, rate 4500 and width 90000. The factor is recomputed whenever the style is derived again (technology load, grid rescale); a written `irouter` style keeps Magic's defaults;
 - every other parameter: the style defaults (capability `router-maze`, "Style defaults and lookup").
 
 A technology with no `routing` line gets no derived style and keeps the missing-style error. The first `iroute` of a session that uses the derived style prints, once, `Using the irouter style derived from the technology's lef section.` (suppressed at verbosity 0). `saveParameters` writes the derived style's parameters like any other; sourcing that file in a session with `magic-compat` ON fails with the missing-style error. A style named `irouter` in the technology always takes precedence.
 
 Compatibility: native
 
-(Hefesto decisions: docs/decisions/cross-cutting.md#X-2, docs/decisions/product.md#P-13) (See Q-LEGACY-37.)
+(Hefesto decisions: docs/decisions/cross-cutting.md#X-2, docs/decisions/product.md#P-13) (See Q-LEGACY-37, Q-LEGACY-147.)
+
+#### Scenario: Derived window at the technology's pitch
+- **GIVEN** a technology whose derived `irouter` style has metal1 width 3 and spacing 3, and `magic-compat` OFF
+- **WHEN** the style is derived, and again after `scalegrid 1 10`
+- **THEN** `iroute search` shows rate 500 and width 10000 first, then rate 5000 and width 100000; a written `irouter` style keeps 500 and 10000 after the rescale
+
+#### Scenario: Agent route with the derived window
+- **GIVEN** the `agent-route` workload of route-bench (sky130A `block`, labels 200 µm apart, derived style, `magic-compat` OFF)
+- **WHEN** the route runs at verbosity 2
+- **THEN** it ends with `Done Routing.` after about 350 blooms (about 3000 with Magic's default window) and a search-memory peak under 256 MiB
 
 #### Scenario: sky130A with magic-compat off
 - **GIVEN** the sky130A technology, whose `mzrouter` section is empty, and `magic-compat` OFF
