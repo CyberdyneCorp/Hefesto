@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The Hefesto Authors
+# Written by tools/golden/authoring/shuttle_cases.py; do not edit.
+schema = 1
+id = "TAPEOUT-SHUTTLE-04"
+area = "TAPEOUT"
+capability = "tapeout-shuttle-packages"
+requirements = ["Tiny Tapeout metadata"]
+oracle = "tt-support-tools project loader accepts it; PyYAML `safe_load` equals the expected mapping; text diff limited to the edited lines (hand)"
+status = "capture-r1"
+note = "expected/hand/info.yaml is hand-derived from ttsky-verilog-template @ a42e6662 (input/template-info.yaml)."
+
+[[outputs]]
+path = "expected/hand/info.yaml"
+comparator = "bytes"
+masks = []
+
+[[outputs]]
+path = "expected/program/loader.json"
+comparator = "bytes"
+masks = []
+
+[[outputs]]
+path = "expected/program/safe_load.json"
+comparator = "bytes"
+masks = []

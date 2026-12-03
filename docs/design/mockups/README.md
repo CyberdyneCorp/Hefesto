@@ -20,6 +20,7 @@ Mockups"), which is no longer updated.
 | M10 plot/route boards | `PlotExport.dc.html`, `MazeHelper.dc.html` | see below |
 | M13 sign-off board | `Signoff.dc.html` | see below |
 | M13 seal ring board | `SealRing.dc.html` | see below |
+| M13 shuttle export board | `ShuttleExport.dc.html` | see below |
 
 ## M2 boards (interactive editing)
 
@@ -104,6 +105,17 @@ renders yet.
 | Board | File | Screen states | Renders (`docs/images/ui/`) |
 |---|---|---|---|
 | Seal Ring | `SealRing.dc.html` | Tapeout > Seal Ring… dialog: sky130 with the live preview (ring outline, corner cells, slot pitch over the chip outline); IHP non-square with the extra separation and the conditional "Magic cell assembly" row (Q-TAPEOUT-13); gf180mcu wafer.space slot; invalid size with the nearest valid size and Generate disabled (TAPEOUT-SEALRING-003, -040); outputs exist with "Replace?" and `-force`; program supplies its ring (Tiny Tapeout, TAPEOUT-SEALRING-030); running with Cancel and the preview cancelled on edit; the console echo; the Tapeout menu; the iPadOS note | none yet |
+
+## M13 shuttle export board
+
+Design D11 of `openspec/changes/m13-tapeout-shuttle` (task 10.1). Drafted in round 1 in the M2–M4/M10 board format
+(shared token `<style>` block, numbered annotation pins, "Notes for SHELL"); the file has a second root with the five
+steps in the light theme. The design review sign-off is pending and is recorded in
+`docs/design/m13-tapeout-shuttle-ui-conformance.md`. `canvas.json` places it below the M10 boards. No PNG renders yet.
+
+| Board | File | Screen states | Renders (`docs/images/ui/`) |
+|---|---|---|---|
+| Export for Shuttle | `ShuttleExport.dc.html` | File > Export for Shuttle… wizard: Program (profiles with version, PDK, source and verification badges; other-PDK profiles disabled), Design (top cell, tiles, die area, forbidden and pin layers, pin template), Metadata (info.yaml form, edited in place), Checks (sign-off table in the program's names with the stub-port note), Export (folder kind, `.zip`); errors VAPWR without analog pins, top mismatch, refused folder, symbolic link; progress with Cancel; not-ready and ready summaries; the File menu entry, the iPadOS note and the console echo | none yet |
 
 The M2, M3 and M4 boards use the forge tokens as CSS variables on the root element: set `data-theme="light"` on it for the
 light theme. The layout canvas and everything drawn on it keep the dark tokens in both themes (as the M1 shell does).

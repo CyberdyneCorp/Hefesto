@@ -1,0 +1,5 @@
+{
+  "verdict": "error",
+  "input": "chip_top_no_marker.gds",
+  "missing_cell": "gf180mcu_ws_ip__marker"
+}

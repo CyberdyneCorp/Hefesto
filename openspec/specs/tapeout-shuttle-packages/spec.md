@@ -31,9 +31,10 @@ A program profile SHALL be a JSON document with these fields:
 - `pdk`: family and allowed variants. Optionally, a required PDK version hash or a minimum version hash.
 - `slots`: a list of `{name, width_um, height_um}` die areas, or the generator rule for them
 - `top`: one of these naming rules
-  - `{"literal": NAME}`
+  - `{"literal": NAME}` (or a list of names, the first being the default)
   - `{"pattern": GLOB, "equals_file_stem": bool}`
   - `{"from_field": PATH}`
+  - each form MAY carry `"default": NAME`, the name proposed when the user names no top (Q-TAPEOUT-107)
 - `layers`:
   - `valid`, a list of layer/datatype pairs or names resolved through the PDK `.lyp`
   - `forbidden`
@@ -55,6 +56,16 @@ Compatibility: native
 - **GIVEN** a project signed off against `tinytapeout-sky` profile version 7
 - **WHEN** version 8 is downloaded
 - **THEN** the project's sign-off SHALL be shown as stale, with a summary of what changed in the profile
+
+#### Scenario: Profile update that changes only the PDK or the top rule
+- **GIVEN** two versions of a profile that differ only in `pdk.variants`, `top` or `metadata_schema`
+- **WHEN** they are compared
+- **THEN** the summary SHALL name the changed member (`pdk`, `top` or `metadata_schema`), and SHALL NOT say that nothing changed
+
+#### Scenario: Repeated key in a profile
+- **GIVEN** a project profile with `"version": 1` and `"version": 9` in the same object
+- **WHEN** the profile is loaded, with `magic-compat` ON or OFF
+- **THEN** it SHALL be refused with TAPEOUT-SHUTTLE-110 naming the key, and SHALL NOT be listed (Q-TAPEOUT-108)
 
 ### Requirement: Built-in program profiles
 Hefesto SHALL ship initial profiles for the programs below. A catalog update may revise them.
@@ -80,6 +91,30 @@ Compatibility: behavioral
 #### Scenario: Caravel area
 - **WHEN** a Caravel project is checked
 - **THEN** every shape outside (0,0)–(2920 µm, 3520 µm) of `user_project_wrapper` that differs from the golden empty wrapper SHALL be reported (XOR item)
+
+#### Scenario: Earlier Caravel id
+- **GIVEN** a script that names the profile `caravel-user-project`
+- **WHEN** the profile is looked up
+- **THEN** the built-in `chipfoundry-caravel` profile SHALL be returned, and `shuttle profiles` SHALL list it once, as `chipfoundry-caravel` with the alias `caravel-user-project` (Q-TAPEOUT-19)
+
+#### Scenario: Project profile with a higher version
+- **GIVEN** the built-in `tinytapeout-sky130A` profile at version 1 and a project profile `<project>/shuttle/profiles/tt.json` with the same `id` at version 2
+- **WHEN** the profiles are listed
+- **THEN** version 2 SHALL be used and shown with the source "project", and version 1 SHALL NOT be listed beside it (Q-TAPEOUT-22)
+
+#### Scenario: Two project profiles with the same id
+- **GIVEN** `<project>/shuttle/profiles/a.json` and `b.json` with the same `id`, at versions 1 and 2
+- **WHEN** the profiles are listed
+- **THEN** version 2 from `b.json` SHALL be used, and `a.json` SHALL be ignored with one TAPEOUT-SHUTTLE-117 warning naming both files. With equal versions, the file first in file-name order SHALL be used (Q-TAPEOUT-106)
+
+#### Scenario: IHP Tiny Tapeout tile table
+- **WHEN** the `tinytapeout-ihp-sg13g2` or `tinytapeout-ihp-sg13cmos5l` profile is read
+- **THEN** its tile names and sizes SHALL be the 17 entries of tt-support-tools' `tech/<pdk>/tile_sizes.yaml` @ `9d13ff3e`, including `2x1`, `3x1`, `4x1`, `6x1` and `8x1`, which have no template DEF (Q-TAPEOUT-100, -105)
+
+#### Scenario: wafer.space default top
+- **GIVEN** a wafer.space export where the user names no top
+- **WHEN** the profile is applied
+- **THEN** the proposed top SHALL be `chip_top`, the profile's `top.default` (Q-TAPEOUT-107)
 
 ### Requirement: Tiny Tapeout metadata
 For Tiny Tapeout profiles, Hefesto SHALL create and edit `info.yaml` with `yaml_version: 6`. The file SHALL contain:
@@ -109,6 +144,31 @@ Compatibility: behavioral
 - **WHEN** the package is validated
 - **THEN** export SHALL stop with "Projects with VAPWR power need at least one analog pin"
 
+#### Scenario: Unchanged file written back
+- **GIVEN** the template `info.yaml` of ttsky-verilog-template @ `a42e6662`, with its comments
+- **WHEN** it is read and written back without an edit
+- **THEN** the written file SHALL be byte-identical to the input (Q-TAPEOUT-23)
+
+#### Scenario: Edit keeps comments and unknown keys
+- **GIVEN** that template with the user's fields filled in and an unknown key `hefesto_unknown_key` in `project`
+- **WHEN** `tiles` is set to `"2x2"` and `top_module` to `"tt_um_hefesto_counter"`
+- **THEN** only those two values SHALL change, and every comment, the key order, the alignment and the unknown key SHALL be kept (TAPEOUT-SHUTTLE-04)
+
+#### Scenario: Key added to a CRLF file
+- **GIVEN** an `info.yaml` whose lines end in CRLF
+- **WHEN** an edit adds a key to a mapping
+- **THEN** the added line SHALL end in CRLF like the others, and every other byte SHALL be unchanged (Q-TAPEOUT-108)
+
+#### Scenario: Escaped control character
+- **GIVEN** an `info.yaml` with `top_module: "tt_um_a\0b"` or another double-quoted escape that decodes to a control character other than tab
+- **WHEN** it is read, with `magic-compat` ON or OFF
+- **THEN** the read SHALL be refused with TAPEOUT-SHUTTLE-210 and the line, as a raw control character is (Q-TAPEOUT-103 (f), -108)
+
+#### Scenario: Wokwi project with a top_module key
+- **GIVEN** a Wokwi project with `wokwi_id: 1234` and also `top_module: "tt_um_custom"`
+- **WHEN** the GDS `tt_um_custom.gds` is checked
+- **THEN** the GDS stem check SHALL pass, because the program's precheck compares the stem with `top_module` when that key is present and with `tt_um_wokwi_<wokwi_id>` only otherwise (Q-TAPEOUT-108)
+
 ### Requirement: Tiny Tapeout pin template selection
 For Tiny Tapeout, the pin template DEF SHALL be chosen as the program's tools choose it. `def_root` is `tech/<pdk>/def`.
 - **Analog** (`analog_pins > 0`): use `<def_root>/analog/tt_analog_<tiles>`.
@@ -127,6 +187,16 @@ Compatibility: behavioral
 - **GIVEN** an ihp-sg13g2 digital project with `tiles: "2x2"`
 - **WHEN** the template is selected
 - **THEN** it SHALL be `tt_block_2x2_pgvdd.def`
+
+#### Scenario: sky130A analog tile with VAPWR
+- **GIVEN** a sky130A project with `analog_pins: 2`, `uses_vapwr: true` and `tiles: "1x2"`
+- **WHEN** the template is selected
+- **THEN** it SHALL be `analog/tt_analog_1x2_3v3.def`, because sky130A has no `tt_analog_1x2_pgvaa.def` (TAPEOUT-SHUTTLE-03)
+
+#### Scenario: Tile with no template DEF
+- **GIVEN** an ihp-sg13g2 digital project with `tiles: "2x1"`, a tile of the program's `tile_sizes.yaml` for which tt-support-tools @ `9d13ff3e` has no `tt_block_2x1_pgvdd.def`
+- **WHEN** the metadata is validated and the template is selected
+- **THEN** `tiles` SHALL be accepted, and the template selection SHALL fail with TAPEOUT-SHUTTLE-115 naming the missing file, so the export stops before any file is written (Q-TAPEOUT-105)
 
 ### Requirement: Package layout templates
 A profile's `package` SHALL list each output path, using placeholders `{top}`, `{pdk}` and `{slot}`, together with:
@@ -184,19 +254,23 @@ Compatibility: native
 ### Requirement: Reproduced program prechecks
 For each program profile, Hefesto SHALL run the program's precheck items through the sign-off checklist, under the program's own check names and in the program's order. For example:
 - **Tiny Tapeout**: Magic DRC (sky130A only), KLayout FEOL, BEOL and offgrid (sky130A), pin label overlapping drawing, KLayout SG13G2 or SG13CMOS5L DRC (IHP), zero area, top name, forbidden layer, prBoundary, Pin check, Boundary check, Power pin check (sky130A, gf180mcuD), Layer check, Cell name check, urpm/nwell (sky130A), KLayout GF180MCU DRC and Antenna (gf180mcuD), Analog pin check, Verilog syntax check
-- **ChipFoundry (Caravel)**: `topcell_check`, `gpio_defines`, `pdn`, `metal_check`, `xor`, `magic_drc` (non-gating; the program runs it only on request), `klayout_feol`, `klayout_beol`, `klayout_offgrid`, `klayout_metal_minimum_clear_area_density`, `klayout_pin_label_purposes_overlapping_drawing`, `klayout_zero_area`, `spike_check`, `illegal_cellname_check`, `openram_sram_check`, `oeb`, `lvs`
+- **ChipFoundry (Caravel)**: the names and order of cf-precheck's `ALL_CHECKS`: `topcell_check`, `gpio_defines`, `pdnmulti` (gf180mcuC/D digital projects only, so never on sky130A), `metalcheck` (mini projects only), `xor`, `magic_drc` (optional and non-gating; the program runs it only on request), `klayout_feol`, `klayout_beol`, `klayout_offgrid`, `klayout_met_min_ca_density`, `klayout_pin_label_purposes_overlapping_drawing`, `klayout_zeroarea`, `spike_check`, `illegal_cellname_check`, `openram_sram_check`, `lvs`, `oeb` (Q-TAPEOUT-104)
 - **wafer.space**: CheckTopLevel, CheckSize, GenerateID or pad mask (CoB), Density, ZeroArea, Antenna, Magic DRC (non-gating), KLayout DRC
 - **IHP Open-Silicon-MPW**: KLayout SG13G2 DRC with the minimal rules, filler present, seal ring present, LVS against the release netlist
 
-Items that Hefesto can evaluate natively SHALL run in-process, with the semantics in capability `tapeout-signoff-checklist`. These are the structural, geometric, layer, name, boundary, pin, density, Magic DRC and LVS items. Items that need a KLayout deck SHALL follow the KLayout position in that capability. Repository-policy items are outside layout scope. They include License, Makefile, Documentation, GPIO-Defines (`gpio_defines`), `pdn`, `openram_sram_check`, Verilog syntax and OEB. They SHALL be shown as `external`, with a link to the program's own precheck.
+Items that Hefesto can evaluate natively SHALL run in-process, with the semantics in capability `tapeout-signoff-checklist`. These are the structural, geometric, layer, name, boundary, pin, density, Magic DRC and LVS items. Items that need a KLayout deck SHALL follow the KLayout position in that capability. Repository-policy items are outside layout scope. They include License, Makefile, Documentation, GPIO-Defines (`gpio_defines`), `pdnmulti`, `openram_sram_check`, Verilog syntax and OEB (`oeb`). They SHALL be shown as `external`, with a link to the program's own precheck.
 
 Compatibility: behavioral
 
-(tt ref: precheck/precheck.py:489-600; mpw_precheck ref: check_manager/__init__.py:587-630; cf ref: README.md "Checks"; ws-precheck ref: precheck.py:437-470; ihp-mpw ref: IP-development-steps.md)
+(tt ref: precheck/precheck.py:489-600; mpw_precheck ref: check_manager/__init__.py:587-630; cf ref: src/cf_precheck/check_manager.py:47-65 (`ALL_CHECKS`), src/cf_precheck/checks/*.py `__ref__`; ws-precheck ref: precheck.py:437-470; ihp-mpw ref: IP-development-steps.md)
 
 #### Scenario: Same names as the program
 - **WHEN** a Tiny Tapeout sky130A package is checked
 - **THEN** the results table SHALL list `Magic DRC`, `KLayout FEOL`, `KLayout BEOL`, … under exactly the program's names, and in the program's order
+
+#### Scenario: ChipFoundry names from the program code
+- **WHEN** a ChipFoundry Caravel package is checked
+- **THEN** the results SHALL be keyed by cf-precheck's `__ref__` names, for example `klayout_zeroarea` and `klayout_met_min_ca_density`, with `lvs` before `oeb`, so that they match the keys of cf-precheck's own results (Q-TAPEOUT-104)
 
 ### Requirement: Submission readiness summary
 After export, Hefesto SHALL show a readiness summary with:
@@ -217,6 +291,11 @@ Compatibility: native
 - **GIVEN** an exported package whose KLayout DRC item is `not-run` on iPadOS
 - **WHEN** the summary is shown
 - **THEN** it SHALL say that the package is not ready, name the KLayout DRC item, and explain that the program's CI runs it after the push
+
+#### Scenario: Sign-off checklist not available
+- **GIVEN** a build whose sign-off port is the stub adapter (Q-TAPEOUT-25)
+- **WHEN** a package is exported with any built-in profile
+- **THEN** every check item of the profile SHALL be `not-run`, the package SHALL NOT be ready, and the summary SHALL say "sign-off checklist not available in this build"
 
 ### Requirement: Program sources and verification
 Every program profile SHALL carry a `verification` record with:
@@ -312,3 +391,23 @@ Compatibility: native
 - **GIVEN** a project-local profile whose package lists `../../.ssh/config`
 - **WHEN** the profile is loaded
 - **THEN** it SHALL be refused with a diagnostic naming the path, and it SHALL NOT be listed by `shuttle profiles`
+
+#### Scenario: Profile over a limit
+- **GIVEN** a project profile larger than 1 MiB, or nested deeper than 32 levels, or holding an array of 4 097 items or a string of 4 097 bytes
+- **WHEN** the profile is loaded, with `magic-compat` ON or OFF
+- **THEN** it SHALL be refused with a `TAPEOUT-SHUTTLE` diagnostic naming the limit, before the value over the limit is added to the profile document, and it SHALL NOT be listed by `shuttle profiles`
+
+#### Scenario: info.yaml over a limit
+- **GIVEN** an `info.yaml` larger than 256 KiB, or with more than 4 096 lines, a line longer than 4 096 bytes, or nesting deeper than 16 levels
+- **WHEN** it is read, with `magic-compat` ON or OFF
+- **THEN** the read SHALL be refused with a `TAPEOUT-SHUTTLE` diagnostic naming the limit, and nothing SHALL be written
+
+#### Scenario: YAML outside the subset
+- **GIVEN** an `info.yaml` that uses an anchor (`&a`), an alias (`*a`), a tag (`!!str`) or a second document
+- **WHEN** it is read
+- **THEN** the read SHALL be refused with a `TAPEOUT-SHUTTLE` diagnostic naming the construct and its line (Q-TAPEOUT-23)
+
+#### Scenario: Too many project profiles
+- **GIVEN** a project folder `shuttle/profiles/` holding 65 profile files
+- **WHEN** the profiles are listed
+- **THEN** the first 64 files in file-name order SHALL be read and the rest SHALL be ignored with one warning naming the limit (design D12 of `m13-tapeout-shuttle`)

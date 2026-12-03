@@ -1,0 +1,9 @@
+{
+  "verdict": "error",
+  "file": "verilog/gl/user_project_wrapper.v",
+  "missing_power_pins": [
+    "vccd1",
+    "vssd1"
+  ],
+  "rule": "Generated companion views: the gate-level netlist contains the power pins"
+}

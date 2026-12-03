@@ -1,0 +1,11 @@
+{
+  "tech": "sky130A",
+  "tiles": [
+    "1x1",
+    "2x2"
+  ],
+  "defs": [
+    "tech/sky130A/def/tt_block_1x1_pg.def",
+    "tech/sky130A/def/tt_block_2x2_pg.def"
+  ]
+}

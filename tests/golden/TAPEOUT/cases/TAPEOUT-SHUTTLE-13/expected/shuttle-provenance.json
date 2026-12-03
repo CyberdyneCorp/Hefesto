@@ -1,0 +1,22 @@
+{
+  "case": "TAPEOUT-SHUTTLE-13",
+  "captured_by": "tools/golden/shuttle_validate.py capture",
+  "image": "hefesto-golden, --build-arg WITH_PROGRAM_TOOLS=1 (tools/golden/container/Containerfile)",
+  "runner": "container --network=none",
+  "env": {
+    "TZ": "UTC",
+    "LC_ALL": "C"
+  },
+  "captured_at": "2026-12-02T16:21:52Z",
+  "tools": {
+    "Open-Silicon-MPW": {
+      "repo": "https://github.com/IHP-GmbH/Open-Silicon-MPW",
+      "commit": "18b9e30fcc6d4cbb229099201ebb0ef562e82e42",
+      "version": "-"
+    }
+  },
+  "outputs": {
+    "program/info.json": "2d83b58bc257b5df8708a307355dc6f9128afe2fce74f558c942643e317e24d8",
+    "program/tree.txt": "56437ecea69ae4b946966cc3dddeaea42fb6f431c4c37edcc8796f4897cf3f35"
+  }
+}

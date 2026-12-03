@@ -1,0 +1,523 @@
+{
+  "id": "tinytapeout-gf180mcuD",
+  "version": 1,
+  "title": "Tiny Tapeout (gf180mcuD)",
+  "url": "https://tinytapeout.com/",
+  "aliases": [],
+  "pdk": {
+    "family": "gf180mcu",
+    "variants": [
+      "gf180mcuD"
+    ]
+  },
+  "slots": [
+    {
+      "name": "1x1",
+      "width_um": 346.64,
+      "height_um": 160.72,
+      "template_def": "tech/gf180mcuD/def/tt_block_1x1_pgvdd.def"
+    },
+    {
+      "name": "2x1",
+      "width_um": 711.2,
+      "height_um": 160.72,
+      "template_def": "tech/gf180mcuD/def/tt_block_2x1_pgvdd.def"
+    },
+    {
+      "name": "1x2",
+      "width_um": 346.64,
+      "height_um": 325.36,
+      "template_def": "tech/gf180mcuD/def/tt_block_1x2_pgvdd.def"
+    },
+    {
+      "name": "2x2",
+      "width_um": 711.2,
+      "height_um": 325.36,
+      "template_def": "tech/gf180mcuD/def/tt_block_2x2_pgvdd.def"
+    },
+    {
+      "name": "3x2",
+      "width_um": 1075.76,
+      "height_um": 325.36,
+      "template_def": "tech/gf180mcuD/def/tt_block_3x2_pgvdd.def"
+    },
+    {
+      "name": "4x2",
+      "width_um": 1440.32,
+      "height_um": 325.36,
+      "template_def": "tech/gf180mcuD/def/tt_block_4x2_pgvdd.def"
+    },
+    {
+      "name": "3x4",
+      "width_um": 1075.76,
+      "height_um": 736.96,
+      "template_def": "tech/gf180mcuD/def/tt_block_3x4_pgvdd.def"
+    },
+    {
+      "name": "4x4",
+      "width_um": 1440.32,
+      "height_um": 736.96,
+      "template_def": "tech/gf180mcuD/def/tt_block_4x4_pgvdd.def"
+    },
+    {
+      "name": "4x6",
+      "width_um": 1440.32,
+      "height_um": 1148.56,
+      "template_def": "tech/gf180mcuD/def/tt_block_4x6_pgvdd.def"
+    },
+    {
+      "name": "4x8",
+      "width_um": 1440.32,
+      "height_um": 1560.16,
+      "template_def": "tech/gf180mcuD/def/tt_block_4x8_pgvdd.def"
+    }
+  ],
+  "top": {
+    "pattern": "tt_um_*",
+    "equals_file_stem": true
+  },
+  "layers": {
+    "valid": [
+      "PR_bndry",
+      "pass_mk",
+      "fail_mk",
+      "polygon_mk",
+      "NAT",
+      "violation_mk",
+      "MCELL_FEOL_MK",
+      "MVPSD",
+      "rule_txt_mk",
+      "DNWELL",
+      "PROBE_MK",
+      "case_txt_mk",
+      "Nwell",
+      "COMP",
+      "COMP_Dummy",
+      "COMP_Label",
+      "ESD",
+      "ESD_MK",
+      "Poly2",
+      "Poly2_Dummy",
+      "Poly2_Label",
+      "Pplus",
+      "Nplus",
+      "Contact",
+      "Metal1",
+      "Metal1_Slot",
+      "Metal1_Dummy",
+      "Metal1_BLK",
+      "Metal1_Label",
+      "Via1",
+      "Metal2",
+      "Metal2_Slot",
+      "Metal2_Dummy",
+      "Metal2_BLK",
+      "Metal2_Label",
+      "Pad",
+      "Via2",
+      "Via3",
+      "Via4",
+      "Metal3",
+      "Metal3_Slot",
+      "Metal3_Dummy",
+      "Metal3_BLK",
+      "Metal3_Label",
+      "Metal4",
+      "Metal4_Slot",
+      "Metal4_Dummy",
+      "Metal4_BLK",
+      "Metal4_Label",
+      "SAB",
+      "MetalTop",
+      "MetalTop_Slot",
+      "MetalTop_Dummy",
+      "MetalT_BLK",
+      "MetalTop_Label",
+      "Dualgate",
+      "Resistor",
+      "Border",
+      "FuseTop",
+      "EFUSE_MK",
+      "Metal5",
+      "Metal5_Slot",
+      "Metal5_Dummy",
+      "Metal5_BLK",
+      "Metal5_Label",
+      "Via5",
+      "YMTP_MK",
+      "NEO_EE_MK",
+      "FuseWindow_D",
+      "LVS_RF",
+      "LVS_Drain",
+      "LVS_Source",
+      "SramCore",
+      "RES_MK",
+      "Metal1_Res",
+      "Metal2_Res",
+      "Metal3_Res",
+      "Metal4_Res",
+      "Metal5_Res",
+      "Metal6_Res",
+      "NDMY",
+      "V5_XTOR",
+      "DIODE_MK",
+      "MDIODE",
+      "CAP_MK",
+      "MIM_L_MK",
+      "LVS_BJT",
+      "LVS_IO",
+      "MTPMARK",
+      "HVPOLYRS",
+      "OPC_drc",
+      "PLFUSE",
+      "DRC_BJT",
+      "DEV_WF_MK",
+      "Latchup_MK",
+      "IND_MK",
+      "PMNDMY",
+      "WELL_DIODE_MK",
+      "MOS_CAP_MK",
+      "GUARD_RING_MK",
+      "OTP_MK",
+      "ZENER",
+      "UBMPPeri",
+      "UBMPArray",
+      "UBMEPlate",
+      "LVPWELL",
+      "MVSD",
+      "POLYFUSE",
+      "LDMOS_XTOR",
+      "FHRES",
+      "Schottky_diode",
+      [
+        1,
+        222
+      ],
+      [
+        5,
+        222
+      ],
+      [
+        12,
+        222
+      ],
+      [
+        14,
+        222
+      ],
+      [
+        15,
+        222
+      ],
+      [
+        21,
+        10
+      ],
+      [
+        63,
+        63
+      ],
+      [
+        204,
+        10
+      ]
+    ],
+    "forbidden": [
+      "Metal5",
+      "Metal5_Label"
+    ],
+    "boundary": "PR_bndry",
+    "pin_layers": [
+      {
+        "name": "Metal1_label",
+        "layer": 34,
+        "datatype": 10
+      },
+      {
+        "name": "Metal2_label",
+        "layer": 36,
+        "datatype": 10
+      },
+      {
+        "name": "Metal3_label",
+        "layer": 42,
+        "datatype": 10
+      },
+      {
+        "name": "Metal4_label",
+        "layer": 46,
+        "datatype": 10
+      }
+    ],
+    "power_pins": [
+      {
+        "name": "VGND",
+        "use": "ground"
+      },
+      {
+        "name": "VDPWR",
+        "use": "power"
+      },
+      {
+        "name": "VAPWR",
+        "use": "power",
+        "optional": true
+      }
+    ]
+  },
+  "requires": {
+    "seal_ring": false,
+    "fill": false,
+    "lvs": false,
+    "origin_zero": true,
+    "dbu_0_001": true
+  },
+  "checks": [
+    {
+      "id": "klayout-pin-label-overlapping-drawing",
+      "program_name": "KLayout pin label overlapping drawing",
+      "severity": "error",
+      "waivable": false,
+      "klayout": {
+        "deck": "tech-files/pin_label_purposes_overlapping_drawing.rb.drc",
+        "variables": [
+          {
+            "name": "pin_label_purposes_overlapping_drawing",
+            "value": "true"
+          },
+          {
+            "name": "thr",
+            "value": "1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "klayout-zero-area",
+      "program_name": "KLayout zero area",
+      "severity": "error",
+      "waivable": false,
+      "klayout": {
+        "deck": "tech-files/zeroarea.rb.drc",
+        "variables": [
+          {
+            "name": "zero_area",
+            "value": "true"
+          },
+          {
+            "name": "thr",
+            "value": "1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "klayout-checks",
+      "program_name": "KLayout Checks",
+      "severity": "error",
+      "waivable": false
+    },
+    {
+      "id": "pin-check",
+      "program_name": "Pin check",
+      "severity": "error",
+      "waivable": false
+    },
+    {
+      "id": "boundary-check",
+      "program_name": "Boundary check",
+      "severity": "error",
+      "waivable": false
+    },
+    {
+      "id": "power-pin-check",
+      "program_name": "Power pin check",
+      "severity": "error",
+      "waivable": false
+    },
+    {
+      "id": "layer-check",
+      "program_name": "Layer check",
+      "severity": "error",
+      "waivable": false
+    },
+    {
+      "id": "cell-name-check",
+      "program_name": "Cell name check",
+      "severity": "error",
+      "waivable": false
+    },
+    {
+      "id": "klayout-gf180mcu-drc",
+      "program_name": "KLayout GF180MCU DRC",
+      "severity": "error",
+      "waivable": false,
+      "klayout": {
+        "deck": "libs.tech/klayout/tech/drc/gf180mcu.drc",
+        "variables": [
+          {
+            "name": "variant",
+            "value": "gf180mcuD"
+          },
+          {
+            "name": "run_mode",
+            "value": "deep"
+          },
+          {
+            "name": "threads",
+            "value": "1"
+          },
+          {
+            "name": "decks",
+            "value": "all,-density,-antenna"
+          }
+        ]
+      }
+    },
+    {
+      "id": "antenna-check",
+      "program_name": "Antenna check",
+      "severity": "error",
+      "waivable": false,
+      "klayout": {
+        "deck": "libs.tech/klayout/tech/drc/gf180mcu.drc",
+        "variables": [
+          {
+            "name": "variant",
+            "value": "gf180mcuD"
+          },
+          {
+            "name": "run_mode",
+            "value": "deep"
+          },
+          {
+            "name": "threads",
+            "value": "1"
+          },
+          {
+            "name": "decks",
+            "value": "antenna"
+          }
+        ]
+      }
+    },
+    {
+      "id": "analog-pin-check",
+      "program_name": "Analog pin check",
+      "severity": "error",
+      "waivable": false
+    },
+    {
+      "id": "verilog-syntax-check",
+      "program_name": "Verilog syntax check",
+      "severity": "error",
+      "waivable": false,
+      "external": "https://github.com/TinyTapeout/tt-support-tools/blob/9d13ff3e3e6202090740110438c6a10c1d62ca0f/precheck/precheck.py"
+    }
+  ],
+  "package": [
+    {
+      "path": "info.yaml",
+      "generator": "metadata",
+      "required": true
+    },
+    {
+      "path": "gds/{top}.gds",
+      "generator": "gds",
+      "required": true
+    },
+    {
+      "path": "lef/{top}.lef",
+      "generator": "lef",
+      "required": true
+    },
+    {
+      "path": "src/project.v",
+      "generator": "verilog-blackbox",
+      "required": true
+    },
+    {
+      "path": "docs/info.md",
+      "generator": "copy",
+      "required": true,
+      "source": "docs/info.md"
+    }
+  ],
+  "metadata_schema": {
+    "kind": "tinytapeout-info-yaml",
+    "path": "info.yaml",
+    "schema_version": "6"
+  },
+  "template_marker": {
+    "paths": [
+      ".github/workflows/gds.yaml",
+      "info.yaml"
+    ],
+    "template_url": "https://github.com/TinyTapeout/ttsky-verilog-template"
+  },
+  "external_steps": [
+    "push to GitHub and let the Tiny Tapeout action run"
+  ],
+  "verification": {
+    "sources": [
+      {
+        "url": "https://github.com/TinyTapeout/tt-support-tools",
+        "commit": "9d13ff3e3e6202090740110438c6a10c1d62ca0f",
+        "date_read": "2026-12-02"
+      },
+      {
+        "url": "https://github.com/TinyTapeout/ttsky-verilog-template",
+        "commit": "a42e6662fab316e93b4e26399e21d41664a460b7",
+        "date_read": "2026-12-02"
+      },
+      {
+        "url": "https://tinytapeout.com/",
+        "commit": "",
+        "date_read": "2026-12-02"
+      }
+    ],
+    "unverified": [
+      {
+        "fact": "the tile sizes offered on the current shuttle (the slots list every pin template at the pin; the template info.yaml lists sky130A tiles only)",
+        "check_against": "https://tinytapeout.com/"
+      },
+      {
+        "fact": "deadlines and tile prices of the current shuttles",
+        "check_against": "https://tinytapeout.com/"
+      }
+    ],
+    "last_confirmed": "2026-12-02"
+  },
+  "notes": "Tile table and pin templates from tt-support-tools 9d13ff3e (tech/gf180mcuD/def); the pin template is chosen as precheck.py chooses it. Current shuttles: TTSKY26*, TTIHP26*, TTGF26* (tinytapeout.com, 2026-12-02).",
+  "tinytapeout": {
+    "def_root": "tech/gf180mcuD/def",
+    "templates": [
+      "tt_block_1x1_pgvdd.def",
+      "tt_block_1x2_pgvdd.def",
+      "tt_block_2x1_pgvdd.def",
+      "tt_block_2x2_pgvdd.def",
+      "tt_block_3x2_pgvdd.def",
+      "tt_block_3x4_pgvdd.def",
+      "tt_block_4x2_pgvdd.def",
+      "tt_block_4x4_pgvdd.def",
+      "tt_block_4x6_pgvdd.def",
+      "tt_block_4x8_pgvdd.def",
+      "analog/tt_analog_1x2.def",
+      "analog/tt_analog_1x2_pgvaa.def",
+      "analog/tt_analog_2x2.def",
+      "analog/tt_analog_2x2_pgvaa.def",
+      "analog/tt_analog_3x2.def",
+      "analog/tt_analog_3x2_pgvaa.def",
+      "analog/tt_analog_4x2.def",
+      "analog/tt_analog_4x2_pgvaa.def"
+    ],
+    "analog_tiles": [
+      "1x2",
+      "2x2",
+      "3x2",
+      "4x2"
+    ],
+    "source": "https://github.com/TinyTapeout/tt-support-tools/tree/9d13ff3e3e6202090740110438c6a10c1d62ca0f/tech/gf180mcuD/def",
+    "bundled": "assets/tapeout/shuttle/templates/tinytapeout/tech/gf180mcuD/def"
+  }
+}

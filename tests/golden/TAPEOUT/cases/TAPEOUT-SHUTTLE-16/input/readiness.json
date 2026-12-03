@@ -1,0 +1,11 @@
+{
+  "profile": "ihp-openmpw",
+  "signoff_port": "stub (every item not-run, never ready, Q-TAPEOUT-25)",
+  "unverified": [
+    "die-area limit"
+  ],
+  "cli": [
+    "--shuttle tinytapeout-sky130A -o out/ (stub port): exit 1",
+    "--shuttle no-such-profile -o out/: exit 2"
+  ]
+}
