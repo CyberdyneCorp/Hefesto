@@ -7,6 +7,12 @@
 // to the background, painted with every plotted tile (contacts once, on
 // their home plane, as DBTreeSrUniqueTiles) and rendered to `P6` rows.
 //
+// Both searches cover every plane from Magic's PL_PAINTBASE on, as
+// DBTreeSrTiles and DBTreeSrUniqueTiles do: the DRC error and router-hint
+// planes, and with magic-compat ON the DRC check plane, whose `checkpaint`
+// areas (the edits still to check, grown by the DRC halo) enter the image's
+// bounding box though they are never drawn (Q-MISC-136, Q-MISC-137).
+//
 // With no `plot` section Magic prints its warning and derives the colours
 // from the display styles (Magic 8.3.694 crashed on the MISC-PLOT-11 run
 // that reached this path); Hefesto prints the warning and plots with those
@@ -103,6 +109,7 @@ class Writer {
       context_.sink->emit(diag::make(code, std::move(text)));
     }
   }
+  [[nodiscard]] bool search(const db::Rect& area, const connect::TileFn& visit) const;
   [[nodiscard]] std::optional<db::Rect> paint_bbox() const;
   [[nodiscard]] diag::Outcome<Plan> plan(const db::Rect& bb, int width) const;
   void report_forced(const Plan& plan) const;
@@ -121,6 +128,39 @@ class Writer {
   bool null_display_;                 // Q-MISC-108: display-derived write masks are 0
 };
 
+/// The tiles of `def`'s planes from `first` on overlapping `area` (def
+/// coordinates) whose type is in `types`, plane by plane.
+bool plane_tiles(const db::CellDef& def, tech::PlaneId first, const db::Rect& area, const tech::TypeMask& types,
+                 connect::TreeTile& found, const connect::TileFn& visit) {
+  found.def = &def;
+  const auto report = [&](const db::TileView& t) {
+    found.tile = t;
+    return visit(found);
+  };
+  for (std::size_t p = first; p < def.plane_count(); ++p) {
+    found.plane = static_cast<tech::PlaneId>(p);
+    if (!def.plane(found.plane).enumerate(area, types, report)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+bool Writer::search(const db::Rect& area, const connect::TileFn& visit) const {
+  // DBTreeSrTiles from PL_PAINTBASE: each descended cell's planes, then its
+  // children. Q-MISC-137: magic-compat OFF leaves out the DRC check plane
+  // (bookkeeping of the checker, never drawn).
+  const tech::PlaneId first = context_.magic_compat ? tech::kPlaneDrcCheck : tech::kPlaneDrcError;
+  return connect::search_tree_defs(
+      *region_.root, area, region_.expanded, context_.magic_compat,
+      [&](const db::CellDef& def, const db::Transform& to_root, const std::string& path) {
+        connect::TreeTile found;
+        found.to_root = to_root;
+        found.path = &path;
+        return plane_tiles(def, first, connect::to_local(to_root, area), region_.layers, found, visit);
+      });
+}
+
 std::optional<db::Rect> Writer::paint_bbox() const {
   // pnmBBOX over DBTreeSrTiles: every plotted tile, clipped to the area.
   std::optional<db::Rect> bb;
@@ -134,8 +174,7 @@ std::optional<db::Rect> Writer::paint_bbox() const {
             : r;
     return true;
   };
-  (void)connect::search_tree_tiles(*region_.root, region_.area, region_.layers, region_.expanded,
-                                   context_.magic_compat, visit);
+  (void)search(region_.area, visit);
   return bb;
 }
 
@@ -191,8 +230,7 @@ bool Writer::paint_tile(Raster& raster, const connect::TreeTile& found, const db
 
 bool Writer::paint_strip(Raster& raster, const db::Rect& strip) const {
   const auto visit = [&](const connect::TreeTile& found) { return paint_tile(raster, found, strip); };
-  return connect::search_tree_tiles(*region_.root, strip, region_.layers, region_.expanded, context_.magic_compat,
-                                    visit);
+  return search(strip, visit);
 }
 
 PnmInfo Writer::strips(const Plan& plan, const db::Rect& bb, std::ostream& out) const {
