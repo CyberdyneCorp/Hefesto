@@ -44,6 +44,13 @@ namespace hefesto::route::maze::detail {
 
 /// Magic's TT_SUBCELL column of the spacing tables.
 inline constexpr std::size_t kSubcell = tech::kMaxTileTypes;
+/// The largest width, length or spacing the engine takes from a style
+/// (larger ones are capped, in both modes): a rescale saturates a distance
+/// at INT_MAX (iroute's scaled_value), and the derived quantities (bloats,
+/// 2 * contextRadius, 30 * pitch, the plane's halo) must fit an int. 2^25
+/// is far above any real design rule.
+inline constexpr int kMaxRouteDistance = 1 << 25;
+static_assert(30LL * 2 * kMaxRouteDistance <= 2147483647LL, "30 * pitch must fit an int");
 
 /// Approximate bytes of one plane tile (tile record and stitches) for the
 /// search-memory account (Q-LEGACY-48).
