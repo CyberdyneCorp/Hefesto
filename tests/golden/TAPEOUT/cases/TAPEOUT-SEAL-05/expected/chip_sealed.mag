@@ -1,0 +1,14 @@
+magic
+tech sky130A
+timestamp 1796226588
+<< checkpaint >>
+rect -630 -630 101830 101830
+use advSeal_6um_gen  advSeal_6um_gen_0
+timestamp 1584566829
+transform 1 0 0 0 1 0
+box 0 0 101200 101200
+use chip  chip_0
+timestamp 1796226588
+transform 1 0 600 0 1 600
+box 0 0 100000 100000
+<< end >>

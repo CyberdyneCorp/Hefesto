@@ -19,6 +19,7 @@ Mockups"), which is no longer updated.
 | M4 boards | `M4-*.dc.html` | see below |
 | M10 plot/route boards | `PlotExport.dc.html`, `MazeHelper.dc.html` | see below |
 | M13 sign-off board | `Signoff.dc.html` | see below |
+| M13 seal ring board | `SealRing.dc.html` | see below |
 
 ## M2 boards (interactive editing)
 
@@ -92,6 +93,17 @@ renders yet. iPadOS screens are M14.
 | Board | File | Screen states | Renders (`docs/images/ui/`) |
 |---|---|---|---|
 | Sign-off panel | `Signoff.dc.html` | docked Sign-off panel idle with a generic profile; running with per-item progress and Cancel; a finished not-ready run beside the canvas (failing Magic DRC item with markers, `not run` KLayout deck items with the "needs a desktop with KLayout" banner, a stale item, a lapsed waiver, the "open layout differs" banner, the details pane with markers, evidence and fingerprint); the waive dialog and the refusal for an unwaivable item; the attach dialog with its three outcomes; the run history; the console echo; Window > Sign-off and the enabled Sign-off row of the DRC panel | none yet |
+
+## M13 seal ring board
+
+Design D10 of `openspec/changes/m13-tapeout-sealring` (task 10.1). Drafted in round 1 in the M2–M4 board format (shared
+token `<style>` block, numbered annotation pins, "Notes for SHELL"); the design review sign-off is pending and is
+recorded in `docs/design/m13-tapeout-sealring-ui-conformance.md`. `canvas.json` places it below the M10 boards. No PNG
+renders yet.
+
+| Board | File | Screen states | Renders (`docs/images/ui/`) |
+|---|---|---|---|
+| Seal Ring | `SealRing.dc.html` | Tapeout > Seal Ring… dialog: sky130 with the live preview (ring outline, corner cells, slot pitch over the chip outline); IHP non-square with the extra separation and the conditional "Magic cell assembly" row (Q-TAPEOUT-13); gf180mcu wafer.space slot; invalid size with the nearest valid size and Generate disabled (TAPEOUT-SEALRING-003, -040); outputs exist with "Replace?" and `-force`; program supplies its ring (Tiny Tapeout, TAPEOUT-SEALRING-030); running with Cancel and the preview cancelled on edit; the console echo; the Tapeout menu; the iPadOS note | none yet |
 
 The M2, M3 and M4 boards use the forge tokens as CSS variables on the root element: set `data-theme="light"` on it for the
 light theme. The layout canvas and everything drawn on it keep the dark tokens in both themes (as the M1 shell does).

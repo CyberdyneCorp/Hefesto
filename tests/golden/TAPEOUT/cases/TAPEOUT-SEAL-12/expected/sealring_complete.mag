@@ -1,0 +1,45 @@
+magic
+tech ihp-sg13g2
+timestamp 1796226591
+<< checkpaint >>
+rect -1001 152136 105221 155221
+rect -1001 150386 3834 152136
+rect 100386 150386 105221 152136
+rect -1001 3834 2084 150386
+rect 102136 3834 105221 150386
+rect -1001 2084 3834 3834
+rect 100386 2084 105221 3834
+rect -1001 -1001 105221 2084
+use sealring_corner  sealring_corner_ne
+timestamp 1796226591
+transform -1 0 103500 0 -1 153500
+box -720 -720 2113 2113
+use sealring_corner  sealring_corner_nw
+timestamp 1796226591
+transform 0 1 720 -1 0 153500
+box -720 -720 2113 2113
+use sealring_corner  sealring_corner_se
+timestamp 1796226591
+transform 0 -1 103500 1 0 720
+box -720 -720 2113 2113
+use sealring_corner  sealring_corner_sw
+timestamp 1796226591
+transform 1 0 720 0 1 720
+box -720 -720 2113 2113
+use sealring_side_leftright  sealring_side_e
+timestamp 1796226591
+transform 0 -1 103500 1 0 2820
+box -13 -720 148593 363
+use sealring_side_topbottom  sealring_side_n
+timestamp 1796226591
+transform -1 0 101400 0 -1 153500
+box -13 -720 98593 363
+use sealring_side_topbottom  sealring_side_s
+timestamp 1796226591
+transform 1 0 2820 0 1 720
+box -13 -720 98593 363
+use sealring_side_leftright  sealring_side_w
+timestamp 1796226591
+transform 0 1 720 -1 0 151400
+box -13 -720 148593 363
+<< end >>

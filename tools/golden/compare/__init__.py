@@ -290,3 +290,13 @@ COMPARATORS[signoff_results.NAME] = signoff_results.canonicalize
 COMPARATORS[signoff_results.SUBSET] = signoff_results.canonicalize_subset
 PAIRWISE[signoff_results.NAME] = signoff_results.compare
 PAIRWISE[signoff_results.SUBSET] = signoff_results.compare_subset
+
+# The M13 seal ring checker (openspec/changes/m13-tapeout-sealring task 2.3, design D14): ``ring-closed`` (one
+# verdict per layer: closed annulus, open, several components, self-intersecting; overlaps and non-Manhattan
+# polygons noted) and ``ring-closed:<L/D>,...`` (restricted to those layers), ring_closed.py. The TAPEOUT-SEAL
+# cases use the existing comparators for the rest (stream-geometry, stream-hierarchy, mag-backup, drc-console),
+# with the ``gds-dates`` mask on every GDS output (BGNLIB/BGNSTR dates ignored).
+from . import ring_closed  # noqa: E402
+
+COMPARATORS[ring_closed.NAME] = ring_closed.canonicalize
+_Comparators.PARAMETRIZED[ring_closed.NAME] = ring_closed.parametrized

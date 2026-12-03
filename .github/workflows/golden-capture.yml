@@ -107,6 +107,12 @@ env:
   # openspec/changes/m9-lvs-simulation tasks 3.1 and 3.7): "true" makes `capture` restore them, fetch the
   # missing ones and save them, for the LVS, SIM and SIMADV cases. `sim-refruns` uses the three ngspice sets.
   FETCH_M9_SETS: "true"
+  # The seal ring reference sets (gf180mcu-sealring, ihp-sealring; openspec/changes/m13-tapeout-sealring task 2.1):
+  # "true" makes `capture` restore them, fetch the missing ones (their tree digests are verified either way) and
+  # save them, for the KLayout TAPEOUT-SEAL cases (task 2.5) and the sealring-validate mode (task 2.7).
+  # "false" until task 2.5 lists the sets in goldenlib/external.py PDK_SETS: no case consumes them before that
+  # (the digests were verified with "true" in run 46914302611).
+  FETCH_SEALRING_SETS: "false"
 
 jobs:
   # Splits the selected cases: the MASK-RT-* round trips go to capture-gds-rt (a matrix of the shards
@@ -431,6 +437,54 @@ jobs:
         with:
           path: ${{ steps.keys.outputs.ihp_ngspice_path }}
           key: ${{ steps.keys.outputs.ihp_ngspice_key }}
+
+      # The seal ring reference sets (m13-tapeout-sealring task 2.1), only with FETCH_SEALRING_SETS: restored,
+      # fetched on a miss (hefesto-cli built when not built above) and saved; a restored set has its digest verified.
+      - name: Restore gf180mcu-sealring
+        id: gf180mcu_sealring
+        if: env.FETCH_SEALRING_SETS == 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ steps.keys.outputs.gf180mcu_sealring_path }}
+          key: ${{ steps.keys.outputs.gf180mcu_sealring_key }}
+      - name: Restore ihp-sealring
+        id: ihp_sealring
+        if: env.FETCH_SEALRING_SETS == 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ steps.keys.outputs.ihp_sealring_path }}
+          key: ${{ steps.keys.outputs.ihp_sealring_key }}
+      - name: Fetch or verify the seal ring sets
+        if: env.FETCH_SEALRING_SETS == 'true'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          CC: gcc-14
+          CXX: g++-14
+          GF_HIT: ${{ steps.gf180mcu_sealring.outputs.cache-hit }}
+          IHP_HIT: ${{ steps.ihp_sealring.outputs.cache-hit }}
+        run: |
+          if { [ "$GF_HIT" != "true" ] || [ "$IHP_HIT" != "true" ]; } && [ ! -x build/linux-release/src/cli/hefesto-cli ]; then
+            sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* && sudo apt-get update && sudo apt-get install -y --no-install-recommends libssl-dev
+            python3 -m pip install "cmake==3.31.6" "ninja==1.11.1.4"
+            cmake --preset linux-release -DHEFESTO_BUILD_TESTS=OFF -DHEFESTO_BUILD_DESKTOP=OFF
+            cmake --build --preset linux-release --target hefesto-cli
+          fi
+          python3 scripts/fetch_pdk.py gf180mcu-sealring ihp-sealring --cli build/linux-release/src/cli/hefesto-cli
+          for set in gf180mcu-sealring ihp-sealring; do
+            echo "::notice::$set tree digest $(python3 scripts/fetch_pdk.py --print-digest "$set")"
+          done
+      - name: Save gf180mcu-sealring
+        if: env.FETCH_SEALRING_SETS == 'true' && steps.gf180mcu_sealring.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ steps.keys.outputs.gf180mcu_sealring_path }}
+          key: ${{ steps.keys.outputs.gf180mcu_sealring_key }}
+      - name: Save ihp-sealring
+        if: env.FETCH_SEALRING_SETS == 'true' && steps.ihp_sealring.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ steps.keys.outputs.ihp_sealring_path }}
+          key: ${{ steps.keys.outputs.ihp_sealring_key }}
 
       - name: Build reference-tool image
         run: docker build -f tools/golden/container/Containerfile -t hefesto-golden:ci tools/golden
