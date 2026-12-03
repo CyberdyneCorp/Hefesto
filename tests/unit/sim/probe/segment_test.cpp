@@ -127,7 +127,10 @@ TEST_CASE("A segment's thickness is its layer's in the extraction style",
 // N^2 fit checks. The tiles are indexed by a grid now.
 TEST_CASE("Segment sizes of a net with many tiles without a quadratic search",
           "[cap:simulation-ui-and-crossprobe][req:Data feed to 3D overlays]") {
-  constexpr int kFingers = 30'000;
+  // 15000 fingers (was 30000, which took 10-11.5 s of processor time on
+  // loaded CI runners): about 1-2 s in a Debug build; the quadratic search it
+  // guards against makes about N^2 = 2.25e8 fit checks at this size.
+  constexpr int kFingers = 15'000;
   Layout l;
   db::CellDef& top = l.cell("top");
   const std::vector<sim::SegmentEnds> ends = comb(l, top, kFingers);
