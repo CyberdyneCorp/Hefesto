@@ -86,10 +86,10 @@
       "commit": "ab34e606"
     },
     "LEG-MZ-20": {
-      "instructions": 1957276,
-      "magic": 2049493,
-      "run": "47074257604",
-      "commit": "ab34e606"
+      "instructions": 2009109,
+      "magic": 2048019,
+      "run": "47089785541",
+      "commit": "9779256a"
     },
     "mazeroute": {
       "instructions": 99950809,

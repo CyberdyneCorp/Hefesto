@@ -2350,10 +2350,9 @@ jobs:
             cat route-bench/agent-route.txt
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
-          # Report-only until m10-plot-route task 14.2 is met (user decision of 2026-12-02).
-          if [ "$status" -ne 0 ]; then
-            echo "::warning title=Agent route (report-only until task 14.2)::route_bench.py exited $status; see the step summary"
-          fi
+          # Gated again since round 5 (m10-plot-route task 14.2; report-only from 2026-12-02 by the
+          # user's decision until the route finished: Performance 47089812077, 0.985 s, search memory 87.2 MiB).
+          exit "$status"
 
       - uses: actions/upload-artifact@v4
         if: always() && steps.select.outputs.run == 'true'
