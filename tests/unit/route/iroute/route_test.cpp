@@ -18,6 +18,7 @@
 #include <atomic>
 #include <chrono>
 #include <cstdint>
+#include <future>
 #include <optional>
 #include <span>
 #include <string>
@@ -69,6 +70,32 @@ constexpr std::string_view kDestinations =
     "magic\ntech routetest\ntimestamp 0\n"
     "<< metal1 >>\nrect 0 0 4 4\nrect 100 0 104 4\nrect 100 40 104 44\nrect 100 80 104 84\n"
     "<< labels >>\nrlabel metal1 0 0 4 4 0 A\nrlabel metal1 100 0 104 4 0 B\n<< end >>\n";
+
+/// LEG-MZ-25's layout: A and E joined, B open, C and D each in a metal1
+/// ring under a metal2 cover.
+constexpr std::string_view kWalledIn =
+    "magic\ntech routetest\ntimestamp 0\n"
+    "<< metal1 >>\nrect 0 0 4 4\nrect 100 0 104 4\nrect 200 0 204 4\n"
+    "rect 194 -6 210 -4\nrect 194 8 210 10\nrect 194 -4 196 8\nrect 208 -4 210 8\n"
+    "rect 300 0 304 4\nrect 294 -6 310 -4\nrect 294 8 310 10\nrect 294 -4 296 8\nrect 308 -4 310 8\n"
+    "rect 4 0 20 4\nrect 20 0 24 4\n"
+    "<< metal2 >>\nrect 190 -10 214 14\nrect 290 -10 314 14\n"
+    "<< labels >>\nrlabel metal1 0 0 4 4 0 A\nrlabel metal1 100 0 104 4 0 B\nrlabel metal1 200 0 204 4 0 C\n"
+    "rlabel metal1 300 0 304 4 0 D\nrlabel metal1 20 0 24 4 0 E\n<< end >>\n";
+
+/// Runs `line` under a wall-clock deadline: on timeout the interrupt key
+/// stops the route (so the test ends) and the test fails.
+Printed run_with_deadline(IrouteSession& s, const std::string& line) {
+  auto pending = std::async(std::launch::async, [&s, &line] { return s.run(line); });
+  const bool finished = pending.wait_for(std::chrono::seconds(10)) == std::future_status::ready;
+  if (!finished) {
+    hefesto::ui::state(s.editor).interrupt_pending.store(true);
+  }
+  Printed p = pending.get();
+  hefesto::ui::state(s.editor).interrupt_pending.store(false);
+  CHECK(finished);
+  return p;
+}
 
 }  // namespace
 
@@ -168,6 +195,86 @@ TEST_CASE("destinations: the rectangle, the selection and the box", ENDPOINTS_RE
   const Printed p = s.run("iroute route -sPoint 2 2 -dBox");
   CHECK_FALSE(contains(p.err, "Can not use box"));
   CHECK_FALSE(p.value().empty());
+}
+
+TEST_CASE("LEG-MZ-26: the third route reaches the box", ENDPOINTS_REQ) {
+  // Magic reports Route failure for the third route: its connected-tile
+  // marks outlive the second route, so the start tile under (2, 2) is
+  // still marked and no start term is added (Q-LEGACY-113, fixed in both
+  // modes: the marks live in one route call).
+  for (const bool compat : {true, false}) {
+    INFO("magic-compat " << compat);
+    IrouteSession s(compat);
+    s.load(kDestinations);
+    REQUIRE(s.run("iroute route -sPoint 2 2 -dRect 100 0 104 4").value() == "Route success");
+    s.run("box 100 40 104 44");
+    s.run("select area metal1");
+    REQUIRE(s.run("iroute route -sPoint 2 2 -dSelection").value() == "Route success");
+    s.run("select clear");
+    s.run("box 100 80 104 84");
+    const std::int64_t before = s.area("metal1") + s.area("metal2");
+    const Printed p = s.run("iroute route -sPoint 2 2 -dBox");
+    CHECK(p.value() == "Route success");
+    CHECK(s.area("metal1") + s.area("metal2") > before);
+  }
+}
+
+TEST_CASE("regression: iroute route to a walled-in destination ends without a bloom limit", RESULTS_REQ) {
+  // LEG-MZ-25's A to C without its bloomLimit: the search never ended
+  // (Q-LEGACY-130, both modes); now it ends before the first bloom.
+  for (const bool compat : {true, false}) {
+    INFO("magic-compat " << compat);
+    IrouteSession s(compat);
+    s.load(kWalledIn);
+    const std::int64_t before = s.area("metal1") + s.area("metal2");
+    s.run("iroute verbosity 2");
+    const Printed p = run_with_deadline(s, "iroute route -slabel A -dlabel C");
+    CHECK(p.value() == "Route failure");
+    CHECK(contains(p.out, "Blms:0(0)"));
+    CHECK(contains(p.err, "Route Failed."));
+    CHECK(s.area("metal1") + s.area("metal2") == before);
+  }
+}
+
+TEST_CASE("LEG-MZ-25's sequence: success, two failures and the already-joined pair", RESULTS_REQ OFF_REQ) {
+  // A to E are joined by metal1. Magic reports `No reachable destination
+  // area!` and `Route unroutable` there only because the marks of the
+  // routes before it are still on E's tiles (Q-LEGACY-113); with marks per
+  // call the start is on the destination: Q-LEGACY-127's zero-length report.
+  for (const bool compat : {true, false}) {
+    INFO("magic-compat " << compat);
+    IrouteSession s(compat);
+    s.load(kWalledIn);
+    CHECK(run_with_deadline(s, "iroute route -slabel A -dlabel B").value() == "Route success");
+    CHECK(run_with_deadline(s, "iroute route -slabel A -dlabel C").value() == "Route failure");
+    CHECK(run_with_deadline(s, "iroute route -slabel D -dlabel B").value() == "Route failure");
+    const Printed p = run_with_deadline(s, "iroute route -slabel A -dlabel E");
+    CHECK(p.value() == "Route already routed");
+    CHECK_FALSE(contains(p.out, "No reachable destination area!"));
+    if (compat) {
+      // One line per initial path on the destination (the start point and
+      // its initial contact), then irRoute's.
+      CHECK(contains(p.err, "Zero length route!\n"));
+      CHECK(p.err.ends_with("Route Failed.\n"));
+    } else {
+      CHECK(p.err.empty());
+      CHECK(contains(p.out, "Already routed.\n"));
+    }
+  }
+}
+
+TEST_CASE("a destination with no routable area is unroutable", RESULTS_REQ) {
+  // MZRoute's early exit: no destination tile of an active route type, so
+  // no alignment is recorded (mzMain.c:766-773).
+  for (const bool compat : {true, false}) {
+    INFO("magic-compat " << compat);
+    IrouteSession s(compat);
+    s.load(route::test::kTwoLabels);
+    s.run("iroute layers metal1 active 0");
+    const Printed p = run_with_deadline(s, "iroute route -slabel A -dlabel B");
+    CHECK(contains(p.out, "No reachable destination area!"));
+    CHECK(p.value() == "Route unroutable");
+  }
 }
 
 TEST_CASE("several nodes at the start point: a session that cannot ask connects the first", ENDPOINTS_REQ) {

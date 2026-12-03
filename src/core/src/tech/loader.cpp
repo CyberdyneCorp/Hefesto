@@ -91,6 +91,17 @@ bool repeat_is_error(int section) noexcept {
          section == kSecConnect;
 }
 
+// The mzrouter hand-off's messages, in file order: MZTechLine reports each
+// line's error as the line is read, before the sections after it and the
+// missing-section report, and a failed load keeps them (Q-TECH-10: the
+// same diagnostics). publish() reads the section again, silently.
+void report_mzrouter_section(const Data& current, diag::DiagnosticSink& sink) {
+  Data copy = current;
+  publish_contacts(copy);
+  const Technology view{std::make_shared<Data>(std::move(copy))};
+  (void)route::read_mzrouter_section(&current.raw_sections.back(), view, sink);
+}
+
 // --- the section client of TechLoad -----------------------------------
 
 class LoadClient final : public SectionClient {
@@ -127,6 +138,9 @@ class LoadClient final : public SectionClient {
     s_.r().set_location(end_line.where, section_name(section));
     read_ |= section_bit(section);
     section_final(s_, section);
+    if (section == kSecMzRouter) {
+      report_mzrouter_section(s_.d, sink_);
+    }
     if (section == kSecExtract && s_.magic_compat) {
       s_.d.fringe_halo = s_.d.format_version >= 34;  // Q-TECH-32
     }
@@ -325,8 +339,9 @@ void read_plot_and_route(const std::shared_ptr<Data>& data, const PublishInput& 
   }
   data->plot = std::make_shared<const plot::PlotTech>(
       plot::read_plot_section(last_raw_section(*data, "plot"), view, styles, in.sink));
+  diag::NullSink reported;  // at the section's end (report_mzrouter_section)
   data->maze_styles = std::make_shared<const route::MazeStyles>(
-      route::read_mzrouter_section(last_raw_section(*data, "mzrouter"), view, in.sink));
+      route::read_mzrouter_section(last_raw_section(*data, "mzrouter"), view, reported));
 }
 
 std::shared_ptr<const Technology> publish(Data d, const PublishInput& in) {

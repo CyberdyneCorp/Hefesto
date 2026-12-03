@@ -18,9 +18,9 @@ The rows are sorted while compiling (`src/core/src/diag/sorted_codes.hpp`):
 | `src/core/src/route/iroute/codes.inc` | `ROUTE-IROUTE-*` | IROUTE |
 | `src/core/src/route/diag/codes.inc` | `ROUTE-DIAG-*` | IROUTE |
 
-The scaffold (tasks.md 3.1) declared no code. Until a workstream lands its
+The scaffold (tasks.md 3.1) declared no code. Until a workstream landed its
 part, `iroute`, `*iroute`, `*mzroute` and the area-contract functions
-report `CORE-NOTIMPL-010` ([../codes.md](../codes.md)).
+reported `CORE-NOTIMPL-010` ([../codes.md](../codes.md)), retired at the M10 exit.
 
 ## MZTECH
 
@@ -64,7 +64,7 @@ them. The texts are Magic's (`mzrouter/mzMain.c`, `mzSearch.c`) in both
 | `ROUTE-MZ-004` | `Zero length route!` (a start point is already in a destination area; result already routed) |
 | `ROUTE-MZ-005` | `No reachable destination area!` (result unroutable) |
 | `ROUTE-MZ-006` | `Bloom limit (<n>) hit.` (verbosity 1 or more; the cheapest complete path found is used) |
-| `ROUTE-MZ-007` | Verbosity 2: `Initial Cost Estimate:   <cost>`, `  Blms:<n>(<n>)  Wndw:<cost>(<pct>%)  Pts:<n>(<n>)  Blkgen: <n>x<area>(<area>/icst)`, `PATH #<n>  cst:<cost>, (<est)\|overrun: <pct>%` |
+| `ROUTE-MZ-007` | Verbosity 2: `Initial Cost Estimate:   <cost>`, `  Blms:<n>(<n>)  Wndw:<cost>(<pct>%)  Pts:<n>(<n>)  Blkgen: <n>x<area>(<area>/icst)`, `PATH #<n>  cst:<cost>, (<est)\|overrun: <pct>%` (a destination walled in by blockage ends the search before its first bloom, both settings, proposed Q-LEGACY-130: the report shows `Blms:0(0)` and the route fails, where Magic's search never ends) |
 | `ROUTE-MZ-008` | `Diagnostic:  Overlapping contacts (<h>:<v>) at <x> <y>`, `Diagnostic:  Contacts too close (<h>:<v>) at <x> <y>`, `Diagnostic:  Path needs fix for type <case> DRC error at (<x>, <y>) dist <d>` (path cleanup; Magic prints them unconditionally) |
 
 ## IROUTE

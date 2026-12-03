@@ -216,7 +216,11 @@ MenuBarView session_menu_bar(const editor::EditorState& editor, bool scripts_dec
     if (!value) return std::nullopt;
     return tcl_true(value->to_string());
   };
-  return menu_bar_view(gui::wrapper_menus(".layout1"), editor.script.menu_model, editor.script.gencell.menus, inputs);
+  // M10 (tasks 13.2, 13.3): Options > Maze Router and File > Export Image….
+  MenuBarView view =
+      menu_bar_view(gui::wrapper_menus(".layout1", true), editor.script.menu_model, editor.script.gencell.menus, inputs);
+  add_export_image_item(view);
+  return view;
 }
 
 std::string menu_item_script(const MenuBarItem& item) {
@@ -261,6 +265,19 @@ std::string skipped_statements_message(const std::vector<script::SkippedStatemen
   const std::string noun = statements.size() == 1 ? " menu statement" : " menu statements";
   const std::string verb = statements.size() == 1 ? " was skipped" : " were skipped";
   return "▲ " + count + noun + (one_file && !file.empty() ? " of " + file : std::string{}) + verb;
+}
+
+void add_export_image_item(MenuBarView& view) {
+  for (MenuBarMenu& menu : view.menus) {
+    if (menu.pdk || menu.title != "File") continue;
+    const auto gds = std::find_if(menu.items.begin(), menu.items.end(),
+                                  [](const MenuBarItem& i) { return i.label == "Write GDS"; });
+    MenuBarItem item;
+    item.label = std::string{kExportImageLabel};
+    item.script = std::string{kExportImageScript};
+    menu.items.insert(gds == menu.items.end() ? gds : gds + 1, std::move(item));
+    return;
+  }
 }
 
 }  // namespace hefesto::shell

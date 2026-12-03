@@ -105,6 +105,21 @@ Compatibility: behavioral
 - **WHEN** `iroute route -foo`, `iroute route -slabel nosuch -dlabel B` and `iroute route -slabel A -dlabel B` are executed in turn, with `magic-compat` ON or OFF
 - **THEN** the third reports the already-routed result and the session goes on (Magic exits with status 139 there; Q-LEGACY-121)
 
+#### Scenario: Walled-in destination
+- **GIVEN** LEG-MZ-25's layout, verbosity 2 and no bloom limit
+- **WHEN** `iroute route -slabel A -dlabel C` is executed (C is walled in by metal1 under a metal2 cover), in either `magic-compat` setting
+- **THEN** it prints the initial estimate and the statistics of a search with no bloom (`Blms:0(0)`), `Route Failed.`, the result is `Route failure` and nothing is painted (capability `router-maze`, "Maze search safety and limits", Q-LEGACY-130)
+
+#### Scenario: Routes after earlier routes
+- **GIVEN** LEG-MZ-25's layout after the routes A to B, A to C and D to B
+- **WHEN** `iroute route -slabel A -dlabel E` is executed (A and E are joined)
+- **THEN** the result is `Route already routed` with Q-LEGACY-127's report for the mode; Magic reports `No reachable destination area!` and `Route unroutable` only because the marks of the earlier routes are still on E's tiles (Q-LEGACY-113)
+
+#### Scenario: No routable destination area
+- **GIVEN** a destination whose only type has no active route layer
+- **WHEN** a route to it is executed
+- **THEN** `No reachable destination area!` is printed and the result is `Route unroutable`
+
 ### Requirement: Layer and contact parameter tables
 `iroute layers` and `iroute contacts` SHALL show or set route-type parameters. Layer parameters (in order): `active`, `width`, `length`, `hCost`, `vCost`, `jogCost`, `hintCost`, `overCost`. Contact parameters: `active`, `width`, `length`, `cost`. Argument forms (`T` = type or `*`, `P` = parameter or `*`):
 
