@@ -53,15 +53,24 @@ Each PDK is pinned to a recorded version hash.
 | TAPEOUT-FILL-DEN-08 | tapeout-fill-and-density | S/I: top with no boundary layer; IHP with differing prBoundary and EdgeSeal | boundary source reported; warning | Density boundary selection |
 | TAPEOUT-FILL-DEN-09 | tapeout-fill-and-density | S: TAPEOUT-FILL-DEN-03 input; Hefesto JSON report | window order and values | Density report |
 | TAPEOUT-FILL-DEN-10 | tapeout-fill-and-density | G: the PDK's KLayout density deck on generated layouts that step each layer's density across its bounds | rule names, layer expressions, window, step and bounds (`rules.json`) | Density rule sets (Q-TAPEOUT-7) |
-| SEAL-01 | tapeout-seal-ring | S: `sky130_gen_sealring.py 1000 1000 out` | `advSeal_6um_gen.gds` (XOR), `advSeal_6um_gen.mag` text, slot array lines | sky130 seal ring dimensions; sky130 seal ring assembly |
-| SEAL-02 | tapeout-seal-ring | S: `sky130_gen_sealring.py 2932 3532 out -outer` | same as SEAL-01 | sky130 seal ring dimensions |
-| SEAL-03 | tapeout-seal-ring | S: W = 1000.0049 (off-grid) | swidth and dwidth values; quadrant overlap | sky130 seal ring dimensions (Q-TAPEOUT-12) |
-| SEAL-04 | tapeout-seal-ring | S: rerun into a folder with existing outputs, with and without force | files unchanged or replaced; messages | sky130 seal ring assembly |
-| SEAL-05 | tapeout-seal-ring | S: "wrap chip" on a 1000 × 1000 µm top | resulting hierarchy and extent | sky130 seal ring placement |
-| SEAL-06 | tapeout-seal-ring | I: source `sealring_side.tcl` (default and `sealring_width 50000`, suffix `_long`) and `sealring_corner.tcl` in Magic | `.mag` output of each cell | IHP seal ring cells |
-| SEAL-07 | tapeout-seal-ring | I: Hefesto assembly vs. KLayout `sealring` PCell, for a 2 × 2 mm and a 1 × 3 mm die | XOR per layer | IHP seal ring cells (Q-TAPEOUT-13) |
-| SEAL-08 | tapeout-seal-ring | G: KLayout `sealring.py` for 3932 × 5122 µm and 1936 × 5122 µm | XOR against native output; 167/5 present | Native gf180mcu seal ring |
-| SEAL-09 | tapeout-seal-ring | S: W = 20 | error with minimum width | Seal ring input validation |
+| TAPEOUT-SEAL-01 | tapeout-seal-ring | S: `sky130_gen_sealring.py 1000 1000 out`; Hefesto `sealring generate sky130A 1000 1000 -dir out` | `advSeal_6um_gen.gds` (geometry, hierarchy), `advSeal_6um_gen.mag`, `seal_ring_corner_abstract.mag` | sky130 seal ring dimensions; sky130 seal ring assembly; Reference generator host mechanics; Seal ring command |
+| TAPEOUT-SEAL-02 | tapeout-seal-ring | S: `sky130_gen_sealring.py 2932 3532 out -outer` | as TAPEOUT-SEAL-01 | sky130 seal ring dimensions; Seal ring command |
+| TAPEOUT-SEAL-03 | tapeout-seal-ring | S: `sky130_gen_sealring.py 1000.0049 1000 out` and `1000.0075 1000 out_mismatch`; Hefesto with `-exact` | both rings as TAPEOUT-SEAL-01 (swidth/dwidth agree, then disagree by one unit); the TAPEOUT-SEALRING-004 warning is not compared yet (unit-tested; task 2.6) | sky130 seal ring dimensions; Seal ring input validation (Q-TAPEOUT-12) |
+| TAPEOUT-SEAL-04 | tapeout-seal-ring | S: rerun into a folder with outputs (1000, then 1200 without and with `-force`) | the files after each run (unchanged, then replaced); messages (deviation: Hefesto's coded text) | sky130 seal ring assembly; Seal ring command (Q-TAPEOUT-39) |
+| TAPEOUT-SEAL-05 | tapeout-seal-ring | S: chip 1000 x 1000 um; reference: generator + `getcell` at (0, 0) and (6, 6) um; Hefesto `sealring wrap sky130A` | `chip_sealed.mag`, `chip.mag`, extent | sky130 seal ring placement; Wrap chip for every recipe |
+| TAPEOUT-SEAL-06 | tapeout-seal-ring | I: source `sealring_side.tcl` (default and `sealring_width 50000`, suffix `_long`) and `sealring_corner.tcl` in Magic | `.mag` of each cell | IHP seal ring cells |
+| TAPEOUT-SEAL-07 | tapeout-seal-ring | I: `generate_seal.py` (Magic) and the KLayout `sealring` PCell, 2 x 2 mm and 1 x 3 mm | XOR per layer between the two references (Q-TAPEOUT-13); Hefesto against the chosen one | IHP seal ring assembly; IHP seal ring cells (Q-TAPEOUT-13) |
+| TAPEOUT-SEAL-08 | tapeout-seal-ring | G: KLayout `sealring.py` (LibreLane KLayout.SealRing) for the four wafer.space slots (3932 x 5122, 1936 x 5122, 3932 x 2531, 1936 x 2531 um) and 500 x 500 um | per-layer geometry (zero XOR), 167/5 present | Native gf180mcu seal ring (Q-TAPEOUT-11) |
+| TAPEOUT-SEAL-09 | tapeout-seal-ring | S: W = 20 | error with the minimum width (hand-derived oracle: 38 um) | Seal ring input validation |
+| TAPEOUT-SEAL-10 | tapeout-seal-ring | I: `generate_seal.py 1000` (square) | `sealring_complete.mag`, cells; GDS; ring continuity (`ring-closed`) and extent | IHP seal ring assembly (Q-TAPEOUT-33, verify) |
+| TAPEOUT-SEAL-11 | tapeout-seal-ring | I: `generate_seal.py 1000 1000.0` | cell names (every `.mag`; documented deviation) | IHP seal ring assembly (Q-TAPEOUT-34) |
+| TAPEOUT-SEAL-12 | tapeout-seal-ring | I: `generate_seal.py 1000 1500 5` | every `.mag`; GDS; ring continuity and extent | IHP seal ring assembly |
+| TAPEOUT-SEAL-13 | tapeout-seal-ring | S: Magic DRC of a 100 x 100 um chip sealed by the reference generator (D12) | `drc check`, `drc listall why`, `drc count total` (`drc-console`) | Seal ring DRC cleanliness (Q-TAPEOUT-43) |
+| TAPEOUT-SEAL-14 | tapeout-seal-ring | all: `sealring-validate` (CI only): the KLayout decks on the reference and Hefesto rings | rule names reported (Hefesto's a subset of the reference's) | Seal ring DRC cleanliness (Q-TAPEOUT-43) |
+| TAPEOUT-SEAL-15 | tapeout-seal-ring | S: `sky130_gen_sealring.py 1000 1000 out` with sky130B | as TAPEOUT-SEAL-01 (the abstract's `tech` line) | sky130 seal ring dimensions; sky130 seal ring assembly |
+| TAPEOUT-SEAL-16 | tapeout-seal-ring | G: wrap: reference ring for the 3932 x 5122 um die + `proj` (3880 x 5070 um) at (26, 26) um | extent, geometry | Native gf180mcu seal ring; Wrap chip for every recipe |
+| TAPEOUT-SEAL-17 | tapeout-seal-ring | I: Magic DRC of a 300 x 400 um chip sealed by `generate_seal.py` | `drc-console` | Seal ring DRC cleanliness (Q-TAPEOUT-43) |
+| TAPEOUT-SEAL-18 | tapeout-seal-ring | G: Magic DRC of a 200 x 200 um chip sealed by the reference ring (252 x 252 um die) | `drc-console` | Seal ring DRC cleanliness (Q-TAPEOUT-43) |
 | SO-01 | tapeout-signoff-checklist | GDS with two top cells; GDS with no top | item 1 result; later items not-run | Top-cell rules; Default check order |
 | SO-02 | tapeout-signoff-checklist | TT profile, top `counter` vs. required `tt_um_alice_counter` | message | Top-cell rules |
 | SO-03 | tapeout-signoff-checklist | GDS with structures `a#b`, `top/inv` and a duplicate STRNAME | messages | Cell-name legality and uniqueness |

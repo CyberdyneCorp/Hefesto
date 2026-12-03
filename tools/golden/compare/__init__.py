@@ -281,6 +281,16 @@ COMPARATORS[svg_shape.NAME] = svg_shape.canonicalize
 PAIRWISE[ps_text.NAME] = ps_text.compare
 PAIRWISE[pnm_image.NAME] = pnm_image.compare
 
+# The M13 seal ring checker (openspec/changes/m13-tapeout-sealring task 2.3, design D14): ``ring-closed`` (one
+# verdict per layer: closed annulus, open, several components, self-intersecting; overlaps and non-Manhattan
+# polygons noted) and ``ring-closed:<L/D>,...`` (restricted to those layers), ring_closed.py. The TAPEOUT-SEAL
+# cases use the existing comparators for the rest (stream-geometry, stream-hierarchy, mag-backup, drc-console),
+# with the ``gds-dates`` mask on every GDS output (BGNLIB/BGNSTR dates ignored).
+from . import ring_closed  # noqa: E402
+
+COMPARATORS[ring_closed.NAME] = ring_closed.canonicalize
+_Comparators.PARAMETRIZED[ring_closed.NAME] = ring_closed.parametrized
+
 # The M13 shuttle comparators (m13-tapeout-shuttle design D13, task 5.3); their rules are in package_tree.py's
 # docstring: ``package-tree`` (a package listing in MANIFEST.sha256 form, pairwise: missing, extra and changed
 # paths) and ``program-verdicts`` (a program precheck's normalised verdicts: check names and verdicts in order).
