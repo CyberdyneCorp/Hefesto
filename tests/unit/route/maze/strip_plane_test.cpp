@@ -127,7 +127,7 @@ TEST_CASE("a paint that changes no label leaves the plane's tiles and count unch
   for (int i = 0; i < 600; ++i) {
     // Re-painting a label already present is a no-op about half the time.
     const db::Rect r = i % 2 == 0 ? paint.rect() : db::Rect{0, 0, 20, 20};
-    const tech::TileType label = i % 2 == 0 ? paint.next_label() : detail::kSameNode;
+    const tech::TileType label = i % 2 == 0 ? paint.next_label() : tech::TileType{detail::kSameNode};
     const std::vector<detail::StripTile> before = tiles_of(plane);
     plane.paint(r, detail::max_row(label));
     REQUIRE(reference.paint(r, detail::max_row(label), db::PaintMerge::none).ok());
