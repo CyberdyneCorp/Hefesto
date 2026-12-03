@@ -94,6 +94,8 @@ ROW_HEIGHT = 544        # sky130_fd_sc_hd row height, internal units
 AGENT_MAX_S = 2.0
 AGENT_MAX_MEMORY = 256 << 20
 AGENT_TIME = re.compile(r"^agent-route-us (\d+)\s*$", re.MULTILINE)
+# The engine's own figure (`iroute verbosity 2`, magic-compat OFF, Q-LEGACY-147 round 5).
+AGENT_MEMORY = re.compile(r"Search memory peak: (\d+) bytes")
 
 
 def _goldenlib():
@@ -191,7 +193,7 @@ def agent_workload(mag_dir: Path, timeout_s: int = 0) -> harness.Workload:
     a, b = agent_terminals(y1 - plot_bench.MARGIN)
     setup = plot_bench.block_setup(mag_dir) + pad("A", a) + pad("B", b)
     cap = f" -timeout {timeout_s}" if timeout_s > 0 else ""
-    operation = f"puts \"agent-route-us [lindex [time {{iroute route -slabel A -dlabel B{cap}}}] 0]\"\n"
+    operation = "iroute verbosity 2\n" + f"puts \"agent-route-us [lindex [time {{iroute route -slabel A -dlabel B{cap}}}] 0]\"\n"
     return harness.Workload("agent-route", setup, operation, tools=("hefesto",),
                             hefesto_args=("--setting", "magic-compat=off"))
 
@@ -229,6 +231,8 @@ def result_row(name: str, timing: harness.Timing) -> dict:
         times = [agent_seconds(r.text) for r in timing.op]
         row["route_s"] = [t for t in times if t is not None]
         row["memory_limit_hit"] = any("Search memory limit" in r.text for r in timing.op)
+        peaks = [int(m) for r in timing.op for m in AGENT_MEMORY.findall(r.text)]
+        row["search_memory"] = max(peaks) if peaks else None
     return row
 
 
@@ -238,8 +242,11 @@ def agent_failures(row: dict, max_s: float | None) -> list[str]:
         failures.append("agent-route: the route did not finish with `Done Routing.`")
     elif max_s is not None and min(row["route_s"]) > max_s:
         failures.append(f"agent-route: {min(row['route_s']):.3f} s is above {max_s:.1f} s")
-    if row["peak_rss_delta"] >= AGENT_MAX_MEMORY or row["memory_limit_hit"]:
-        failures.append(f"agent-route: memory +{row['peak_rss_delta'] / 2**20:.1f} MiB is not under 256 MiB")
+    search = row.get("search_memory")
+    used = search if search is not None else row["peak_rss_delta"]
+    if used >= AGENT_MAX_MEMORY or row["memory_limit_hit"]:
+        what = "search memory" if search is not None else "memory +"
+        failures.append(f"agent-route: {what} {used / 2**20:.1f} MiB is not under 256 MiB")
     return failures
 
 
@@ -258,6 +265,8 @@ def summary_line(name: str, row: dict) -> str:
     parts = []
     for tool, r in row.items():
         extra = f", route {min(r['route_s']):.3f} s" if r.get("route_s") else ""
+        if r.get("search_memory") is not None:
+            extra += f", search memory {r['search_memory'] / 2**20:.1f} MiB"
         parts.append(f"{tool} {r['s']:.3f} s{extra}, memory +{r['peak_rss_delta'] / 2**20:.1f} MiB, "
                      f"{r['routes']} x {DONE}")
     return f"{name}: " + "; ".join(parts)
