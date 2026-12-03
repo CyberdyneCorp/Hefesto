@@ -4,6 +4,12 @@ User-visible changes to Hefesto, newest first. Milestone details live in
 `openspec/changes/` and `docs/roadmap.md`; this file lists what a user of a
 release notices.
 
+## Unreleased (M10: plotting and routing, round 5)
+
+### Fixed
+
+- **`plot pnm` sizes the image as Magic does**: with magic-compat ON a pending DRC check area enters the image's bounding box and DRC error and hint tiles are drawn (sky130A block: 4000 x 796, as Magic); OFF leaves the check area out (Q-MISC-136, Q-MISC-137).
+
 ## Unreleased (M10: plotting and routing, round 4)
 
 ### Added
