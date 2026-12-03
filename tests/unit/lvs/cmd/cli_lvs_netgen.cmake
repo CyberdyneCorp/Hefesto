@@ -17,7 +17,7 @@ file(COPY "${DATA}/layout.spice" "${DATA}/mismatch.spice" DESTINATION "${WORK}")
 file(WRITE "${WORK}/run.tcl"
   "set code [catch {lvs layout.spice mismatch.spice nosetup comp.out} result]\n"
   "puts \"(1) code $code\"\n"
-  "set value 42\n"
+  "set value result_echo_marker\n"
   "exit 0\n"
   "puts \"after exit\"\n")
 if(COMPAT STREQUAL "ON")
@@ -48,7 +48,9 @@ foreach(text "(1) code 0" "LVS Done.")
     message(FATAL_ERROR "'${text}' is missing\nstdout:\n${out}\nstderr:\n${err}")
   endif()
 endforeach()
-foreach(text "after exit" "42")
+# A word that no banner date or console text holds (the banner's time, such
+# as 00:42:25, once contained the former marker 42).
+foreach(text "after exit" "result_echo_marker")
   string(FIND "${out}${err}" "${text}" found)
   if(NOT found EQUAL -1)
     message(FATAL_ERROR "'${text}' was printed\nstdout:\n${out}\nstderr:\n${err}")
