@@ -6,11 +6,16 @@ release notices.
 
 ## Unreleased (M10: plotting and routing, round 5)
 
+### Changed
+
+- **Faster maze routes.** The maze engine looks points up from recently found tiles, skips blockage paints that change nothing and keeps its point hash in one array; routes, costs and messages are unchanged.
+
 ### Fixed
 
 - **`plot pnm` sizes the image as Magic does**: with magic-compat ON a pending DRC check area enters the image's bounding box and DRC error and hint tiles are drawn (sky130A block: 4000 x 796, as Magic); OFF leaves the check area out (Q-MISC-136, Q-MISC-137).
 - **A maze route over a large block with a layer that has no width rule no longer runs for hours** (the automatic bounds increment skips layers of pitch 0, Q-LEGACY-146; the derived `irouter` style's search window follows the technology's pitch, Q-LEGACY-147; `iroute verbosity 2` with magic-compat OFF prints the search-memory peak).
 - **Export Image's Stop and the maze helper's Interrupt take a click while the export or the Route run goes** (frames are drawn during the job; `PlotRouteJobHost`).
+- **The maze router's search-memory peak counts the point hash's whole table**, so the figure `iroute verbosity 2` prints and `router.max-search-memory` checks is no longer about half the table's size after it grows; derived route quantities saturate instead of overflowing for widths near the int limit.
 
 ## Unreleased (M10: plotting and routing, round 4)
 
@@ -45,7 +50,6 @@ release notices.
   the code's row stays, never reused.
 - **Plot files are written through a 64 KiB buffer**, so `plot postscript`
   and `plot pnm` no longer write a character at a time.
-- **Faster maze routes (round 5).** The maze engine looks points up from recently found tiles, skips blockage paints that change nothing and keeps its point hash in one array; routes, costs and messages are unchanged.
 
 ### Fixed
 

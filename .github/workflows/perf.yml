@@ -2308,7 +2308,7 @@ jobs:
             echo
             cat route-bench/gate.txt
             echo
-            echo "LEG-MZ-25 and LEG-MZ-26 are left out until the walled-in destination fix of the MZ engine lands;"
+            echo "LEG-MZ-25 and LEG-MZ-26 are left out: they are documented deviations from Magic (Q-LEGACY-113), so there is no comparable Magic count;"
             echo "LEG-MZ-10 and LEG-MZ-15 because Magic crashes in them (no Magic count)."
           } >> "$GITHUB_STEP_SUMMARY"
           # Gating again since m10-plot-route round 5 (Performance 47074257604: every routed case and

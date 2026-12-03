@@ -12,8 +12,8 @@ conventions):
                base script the same without its `iroute route` lines. The
                case's input/ and external files are staged as replay.py
                stages them (tools/golden/goldenlib). LEG-MZ-25 and -26 are
-               left out until the walled-in destination fix of the MZ engine
-               lands (m10-plot-route round 4, MZFIX); LEG-MZ-10 and -15 are
+               left out because they are documented deviations from Magic
+               (Q-LEGACY-113), so there is no comparable Magic count; LEG-MZ-10 and -15 are
                left out because Magic 8.3.694 crashes in them (Q-LEGACY-121,
                Q-LEGACY-111), so there is no Magic count.
   mazeroute    20 two-terminal nets on scmos routed by `mazeroute nets.net`
@@ -29,8 +29,11 @@ conventions):
                with the subcells expanded and the derived `irouter` style
                (sky130A has none). The script times the route itself
                (Tcl's `time` around `iroute route`, printed as
-               `agent-route-us N`); the search memory is bounded by the
-               route's peak resident set above the base script's.
+               `agent-route-us N`; the route runs at `iroute verbosity 2`
+               for the engine's `Search memory peak` line, so the timed part
+               includes the console output of its statistics lines). The
+               search memory gated is that engine figure, or the route's peak
+               resident set above the base script's when the line is missing.
 
 perf.yml's route-bench job runs the LEG-MZ and mazeroute scripts of both tools
 under callgrind; bench/route/route_gate.py gates Hefesto's op minus base at or

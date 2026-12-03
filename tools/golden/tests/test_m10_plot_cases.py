@@ -48,7 +48,7 @@ def plot_rows() -> list[str]:
 
 class PlotCaseSpecTest(unittest.TestCase):
     def test_every_row_is_authored(self):
-        ids = [f"MISC-PLOT-{n:02d}" for n in range(1, 22)]
+        ids = [f"MISC-PLOT-{n:02d}" for n in range(1, len(SPECS) + 1)]
         self.assertEqual([s.id for s in SPECS], ids)
         self.assertEqual(plot_rows(), ids)
 

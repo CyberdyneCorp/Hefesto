@@ -134,6 +134,7 @@ Before each route the engine SHALL compute:
 - Max walk length AUTOMATIC → `2 * contextRadius`.
 - Bounds increment AUTOMATIC → `30 * min over active layers (width + spacing(layer, its own type))`, or 100 if no layer is active. A layer whose pitch (width + own spacing) is 0 or less, such as a type without DRC width and spacing rules, is left out of the minimum in both `magic-compat` settings, and the value is 100 when no active layer has a positive pitch (Q-LEGACY-146): Magic takes the pitch 0, so its increment is 0, every lazy generation covers a point and the coverage loop of an extension never ends.
 - Bounding rectangle `B`: the bounds hint expanded by `2*contextRadius` on every side, or else the whole representable plane shrunk on every side by `3 * (maxSpacing + maxWidth + 2)`, where the maxima are over all route types of the style (active or not) and all spacing entries.
+- In both `magic-compat` settings these quantities (bloats, `2 * contextRadius`, `30 * pitch` and the plane's shrink) are computed without overflow and saturate at the largest int: a rescale saturates a width or spacing there, and Magic's int arithmetic then overflows (undefined behavior).
 
 Enumeration orders (these determine tie-breaking everywhere below):
 - *Layer order*, *contact order* and *type order* = the order of the `layer` / `contact` statements in the style (style copies made for `iroute`/`garoute` preserve it).
@@ -153,6 +154,11 @@ Compatibility: exact
 - **GIVEN** active layers with (width, self-spacing) of (3,3) and (3,4), and a third active layer with width 0 and no spacing rule (the derived sky130A style's metalrdl), in either `magic-compat` setting
 - **WHEN** a route starts with bounds increment AUTOMATIC
 - **THEN** the bounds increment is 180, not 0 (used as 1), and a route across a block of rows with two terminals far apart completes after a bounded number of lazy generations, with the path and cost of the same route with the increment set to 180
+
+#### Scenario: Derived quantities near the int limit
+- **GIVEN** an active route layer with width 2147483645 and every spacing 10, in either `magic-compat` setting
+- **WHEN** a route starts with bounds increment and max walk length AUTOMATIC
+- **THEN** both are 2147483647 (saturated), not values from an overflowed pitch or radius
 
 #### Scenario: Contact bloat
 - **GIVEN** contact width 4 with spacing(contact, metal1) = 2, layer metal1 width 3 with spacing(metal1, metal1) = 3, layer metal2 width 3 with spacing(metal2, metal1) = -1
@@ -751,7 +757,7 @@ In both `magic-compat` settings the maze router SHALL NOT crash, hang or leave t
 - **Bounds increment (Q-LEGACY-114).** A style bounds increment below 1 is used as 1, so lazy blockage generation always covers new area and the search ends.
 - **Automatic bounds increment (Q-LEGACY-146).** The automatic bounds increment leaves out active layers of pitch 0 or less (requirement "Derived search quantities"), so a style with a layer that has no width or spacing rule does not generate blockage a few units at a time.
 - **Walled-in destination (Q-LEGACY-130; standing rule).** Magic's estimate plane sees subcells and fences only, so a destination walled in by other material has a finite estimate and, without a bloom limit, Magic's search never ends (its blockage bounds grow about once per bloom). The router SHALL flood the blockage planes from the destination areas: the unblocked tiles of each active route layer inside the routing bounds, joined where they touch and, through each active contact, across layers where the contact's own plane is unblocked. A flood that reaches no initial path proves that no path can complete: the search ends as an exhausted search ends (`Route failure`), in both `magic-compat` settings. A flood that reaches an initial path is open: the search runs as before and the check does not run again, so routes that can complete are unchanged. The first check runs before the first bloom over the blockage generated so far (an enclosed result ends the search with the verbosity-2 statistics of a search with no bloom). A flood that reaches ungenerated area gives no answer there; the check then runs again after 1024 blooms and each time the bloom count doubles, on a copy of the blockage planes that it generates over the flood's frontier as it goes (clipped to the routing bounds), so the search's own blockage, bounds and paths stay Magic's. That later check gives no answer only when the route is cancelled or the copy would pass the search-memory limit, and the search then ends at that limit or interrupt as before.
-- **Search memory accounting.** The blockage and bounds planes keep their tile counts as they are painted, so the memory check after each lazy blockage generation costs constant time; it recounted every plane (quadratic in a long search).
+- **Search memory accounting.** The blockage and bounds planes keep their tile counts as they are painted, so the memory check after each lazy blockage generation costs constant time; it recounted every plane (quadratic in a long search). The point hash counts its whole table (every slot it has allocated, at least twice the number of points and four times right after a growth), not a fixed size per point, so the peak reported at verbosity 2 and checked against the limit is not below the table's real size.
 - **Penalty (Q-LEGACY-47).** At both places a penalty is set, the technology `search` statement and `iroute wizard penalty`, a penalty whose stored mantissa floor(p × 2) does not fit in 32 bits is rejected with `Penalty value out of range: %s` and the penalty is unchanged; a `search` statement with such a penalty defines nothing (whole-statement validation).
 
 Compatibility: native
