@@ -1,0 +1,30 @@
+TclPtrIncrObjVarIdx: free the new 0 when the increment fails
+
+incr of a variable that does not exist starts from a new 0 object nobody
+holds (refCount 0). It is unshared, so it is incremented in place; when
+TclIncrObj fails (the increment is not an integer), the function returns
+NULL without releasing it, and the object leaks. The shared branch already
+frees its copy on the same failure. Reproducer: Tcl_EvalEx(interp,
+"catch {incr nosuchvar notanint}", -1, 0) under LeakSanitizer (48 bytes,
+allocated at TclNewIntObj in TclPtrIncrObjVarIdx).
+
+Affects Tcl 8.6.16. Carried by Hefesto until upstream ships a fix; see
+cmake/Tcl.cmake.
+
+--- a/generic/tclVar.c
++++ b/generic/tclVar.c
+@@ -2245,6 +2245,14 @@
+ 	    return TclPtrSetVarIdx(interp, varPtr, arrayPtr, part1Ptr,
+ 		    part2Ptr, varValuePtr, flags, index);
+ 	} else {
++	    /*
++	     * A value no variable holds is the 0 made above for a missing
++	     * variable: free it, as the shared branch frees its copy.
++	     */
++
++	    if (varValuePtr->refCount == 0) {
++		Tcl_DecrRefCount(varValuePtr);
++	    }
+ 	    return NULL;
+ 	}
+     }
