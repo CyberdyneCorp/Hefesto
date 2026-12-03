@@ -163,6 +163,8 @@ The review found 15 weaknesses. Each fix has a regression test named "security f
 
 Found later by `fuzz_tcl_sandbox` (CI run 43487286969): `catch body var` with a `var` that cannot be set read the freed interpreter result, a heap use-after-free in Tcl itself (8.6.16, also 8.6.18 and 9.x). It is fixed by the patch `third_party/patches/tcl/0001-objsetvar2-hold-value-across-lookup.patch`, which is carried until upstream ships a fix (see THIRD_PARTY_NOTICES.md). The test "catch into a variable that cannot be set does not use the freed result" is in `tests/unit/script/tcl/sandbox_test.cpp`.
 
+Found by `fuzz_lvs_setup` (CI run 47038001238): `incr` of a missing variable by a non-integer leaked the new 0 Tcl starts the variable from (48 bytes per call; Tcl 8.6.16). A script could repeat it to grow memory within its step budget. It is fixed by `third_party/patches/tcl/0002-incrobjvar-free-new-zero-on-error.patch`; the test "incr of a missing variable by a non-integer frees its new zero" is in `tests/unit/script/tcl/sandbox_test.cpp`, and the fuzz input is a `fuzz_lvs_setup` regression seed.
+
 Not a security issue, noted for BINDING: in `hefesto-cli` the `clock` command is missing (`invalid command name "clock"`, while `::tcl::clock::*` exists). The unit-test interpreter has it.
 
 ## Adding a command safely
