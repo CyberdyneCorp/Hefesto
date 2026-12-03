@@ -23,6 +23,7 @@
 #include "hefesto/lvs/reduce/reduce.hpp"
 #include "hefesto/lvs/report/format.hpp"
 #include "lvs/hier/fragments.hpp"
+#include "lvs/hier/partners.hpp"
 #include "lvs/hier/run_state.hpp"
 
 namespace hefesto::lvs {
@@ -376,6 +377,7 @@ bool PairRun::run(std::optional<Comparison>& top_comparison, int& top_unique) {
   Comparison comparison{state_.db1, c1_, state_.db2, c2_, options};
   report_.has_devices = comparison.initialized();
   compare(comparison);
+  fill_partners(state_.db1, c1_, state_.db2, c2_, pair_.matching, report_);  // M9 R9 (LVSCMD): cross-probing
   pair_.status = equivalent_ ? status_of_unique(unique_) : PairStatus::mismatch;
   if (pair_.cancelled) {
     state_.result.pairs.push_back(std::move(pair_));

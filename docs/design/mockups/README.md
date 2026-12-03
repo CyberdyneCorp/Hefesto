@@ -126,3 +126,14 @@ Each `.dc.html` is self-contained HTML (inline styles; the M2 boards add one sha
 colors, sizes and spacing can be read directly. PNG renders are in `docs/images/ui/`: the M2, M3 and M4 boards are rendered at
 1x in both themes (`<board>.png` dark, `<board>-light.png` light) with WebKit (macOS Quick Look for M2; a 1440 px
 WKWebView snapshot for M3 and M4, the light one with `data-theme="light"` on the root), fonts from `assets/fonts/`.
+
+## M9 LVS board
+
+Design D23 of `openspec/changes/m9-lvs-simulation` (task 17.1, LVS half). Drafted in round 9 in the M2–M4 board format
+(shared token `<style>` block, numbered annotation pins, "Notes for SHELL"); the design-board sign-off is the user's and
+is pending (recorded in `docs/design/m9-ui-conformance.md`). `canvas.json` places it below the M10 plot and route boards.
+The Waveforms board (`Waveforms.dc.html`) is deferred to a later round. No PNG renders yet.
+
+| Board | File | Screen states | Renders (`docs/images/ui/`) |
+|---|---|---|---|
+| LVS results browser | `LVS-Browser.dc.html` | top bar with the six-state LVS chip (activating it opens the browser); browser card over the canvas with pairs in queue order (status, device and net counts, flattened / black-boxed markers), mismatch groups (net and device fragments by circuit), pin table, property errors, the raw `comp.out` tab, Clear highlights; a probed net outlined on the canvas; not run / running / stale body states; the Schematic tab's Run LVS and the probed wire | none yet |

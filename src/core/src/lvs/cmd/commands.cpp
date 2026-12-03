@@ -14,7 +14,10 @@
 
 #include "hefesto/lvs/cmd/commands.hpp"
 
+#include <cstdint>
 #include <filesystem>
+#include <optional>
+#include <string_view>
 #include <system_error>
 #include <utility>
 #include <vector>
@@ -24,6 +27,7 @@
 #include "hefesto/diag/codes.hpp"
 #include "hefesto/editor/editor_state.hpp"
 #include "hefesto/lvs/cmd/codes.hpp"
+#include "hefesto/lvs/cmd/probe.hpp"
 #include "hefesto/lvs/cmd/lvs_command.hpp"
 #include "hefesto/lvs/cmd/run_host.hpp"
 #include "hefesto/cell/timestamps.hpp"
@@ -54,6 +58,100 @@ void add_read_root(std::vector<platform::Path>& roots, const platform::Path& fil
   }
 }
 
+// ---- `lvs probe` (M9 R9; lvs-command "Cross-probing") ----------------------
+
+constexpr std::string_view kProbeUsage = "lvs probe net|device|pin <circuit> <name> [<cell>] | lvs probe clear";
+
+std::string_view schematic_kind_name(schem::ObjectKind kind) {
+  switch (kind) {
+    case schem::ObjectKind::wire:
+      return "wire";
+    case schem::ObjectKind::instance:
+      return "instance";
+    case schem::ObjectKind::text:
+      return "text";
+    default:
+      return "object";
+  }
+}
+
+/// `{layout <cell> {<use path>} <x> <y> <type>}` and
+/// `{schematic <file> <kind> <index>}`, layout places first.
+cmd::Value probe_value(const ProbeResult& probe) {
+  cmd::Value::List places;
+  for (const auto& ref : probe.layout) {
+    cmd::Value::List path(ref.use_path.begin(), ref.use_path.end());
+    places.emplace_back(cmd::Value::List{"layout", ref.cell, std::move(path), static_cast<std::int64_t>(ref.point.x),
+                                         static_cast<std::int64_t>(ref.point.y), ref.type});
+  }
+  for (const auto& ref : probe.schematic) {
+    places.emplace_back(cmd::Value::List{"schematic", ref.schematic,
+                                         std::string{schematic_kind_name(ref.object.kind)},
+                                         static_cast<std::int64_t>(ref.object.index)});
+  }
+  return places;
+}
+
+std::optional<ObjectRef::Kind> probe_kind(std::string_view word) {
+  if (word == "net") {
+    return ObjectRef::Kind::net;
+  }
+  if (word == "device") {
+    return ObjectRef::Kind::device;
+  }
+  if (word == "pin") {
+    return ObjectRef::Kind::pin;
+  }
+  return std::nullopt;
+}
+
+diag::Outcome<ProbeRequest> parse_probe(const std::vector<std::string>& args) {
+  const auto kind = args.size() >= 4 && args.size() <= 5 ? probe_kind(args[1]) : std::nullopt;
+  if (!kind || (args[2] != "1" && args[2] != "2")) {
+    return diag::make(cmd_codes::kUsage, "Usage: " + std::string{kProbeUsage});
+  }
+  ProbeRequest request;
+  request.kind = *kind;
+  request.circuit = args[2] == "1" ? 1 : 2;
+  request.name = args[3];
+  request.cell = args.size() == 5 ? args[4] : std::string{};
+  return request;
+}
+
+/// `lvs probe ...` on the session's last completed run. A new probe
+/// replaces the highlights; `lvs probe clear` removes them.
+cmd::CommandResult run_probe(Session& session, const std::vector<std::string>& args, cmd::CommandContext& ctx) {
+  if (args.size() == 2 && args[1] == "clear") {
+    session.probe.reset();
+    ++session.probe_generation;
+    return cmd::CommandResult::success();
+  }
+  auto request = parse_probe(args);
+  if (!request) {
+    return cmd::CommandResult::raised(request.error());
+  }
+  const auto document = session.last_document;
+  const auto found = document ? session.last_results.find(*document) : session.last_results.end();
+  if (found == session.last_results.end()) {
+    return cmd::CommandResult::failure(diag::make(cmd_codes::kNoCounterpart, "no layout counterpart: LVS not run"));
+  }
+  const auto maps = session.name_maps.find(*document);
+  const ProbeMaps probe_maps = maps != session.name_maps.end()
+                                   ? ProbeMaps{maps->second.first.get(), maps->second.second.get()}
+                                   : ProbeMaps{session.names1.get(), session.names2.get()};
+  auto places = probe(found->second, probe_maps, request.value());
+  session.probe.reset();
+  ++session.probe_generation;
+  if (!places) {
+    return cmd::CommandResult::failure(places.error());
+  }
+  if (!places.value().note.empty()) {
+    ctx.emit(diag::make(cmd_codes::kOutput, places.value().note));
+  }
+  session.probe = places.value();
+  return cmd::CommandResult::success(probe_value(places.value()));
+}
+
 class LvsCommand {
  public:
   explicit LvsCommand(cmd::CommandContext& context) : ctx_(context), files_(context.services().files) {}
@@ -72,6 +170,7 @@ class LvsCommand {
   diag::Outcome<Circuit> read_schematic(const NetlistName& name, const ReadOptions& options);
   diag::Outcome<Circuit> read_layout(const std::string& cell, const ReadOptions& options);
   diag::Status read_circuits(const LvsArguments& args, LvsJob& job);
+  void announce_options(const std::vector<std::string>& words, const RunOptions& options);
   diag::Status evaluate(const LvsArguments& args, LvsJob& job);
   diag::Status write_outputs(const LvsArguments& args, const LvsResult& result);
   cmd::CommandResult finish(const LvsArguments& args, const LvsResult& result);
@@ -81,6 +180,24 @@ class LvsCommand {
   Session local_session_;
   std::vector<Session::InputStamp> stamps_;
 };
+
+/// The name argument as the user wrote it (`<file>` or `<file> <cell>`),
+/// which `Reading netlist file <file> for <name>` prints (M9 R9: it printed
+/// the cell alone).
+std::string name_word(const NetlistName& name) {
+  return name.cell.empty() ? name.file : name.file + " " + name.cell;
+}
+
+/// With netgen-compat ON and a log, netgen's log-close text `Logging to file
+/// "<log>" disabled` comes before the run's last line `LVS Done.` (golden
+/// captures of tests/golden/LVS; decision row R9-CMD-4).
+std::string with_log_close(std::string text, const std::string& log, bool netgen_log) {
+  constexpr std::string_view kDone = "LVS Done.\n";
+  if (netgen_log && text.ends_with(kDone)) {
+    text.insert(text.size() - kDone.size(), "Logging to file \"" + log + "\" disabled\n");
+  }
+  return text;
+}
 
 cmd::CommandResult fail(diag::Diagnostic error) {
   return cmd::CommandResult::failure(std::move(error));
@@ -111,7 +228,7 @@ diag::Outcome<Circuit> LvsCommand::read_circuit(const NetlistName& name, const R
   if (!detected) {
     return detected.error();
   }
-  say("Reading netlist file " + name.file + " for " + (name.cell.empty() ? name.file : name.cell));
+  say("Reading netlist file " + name.file + " for " + name_word(name));
   Circuit circuit;
   circuit.source = detected.value().source;
   circuit.format = detected.value().format;
@@ -146,7 +263,7 @@ diag::Outcome<Circuit> LvsCommand::read_schematic(const NetlistName& name, const
   if (editor == nullptr) {
     return diag::make(cmd_codes::kNetlist, "Cannot netlist schematic " + name.file + ": no editor session");
   }
-  say("Reading schematic " + name.file + " for " + (name.cell.empty() ? name.file : name.cell));
+  say("Reading schematic " + name.file + " for " + name_word(name));
   auto circuit = schematic_circuit(*editor, files_, platform::Path{name.file}, ctx_.project().compat,
                                    schem::session_environment(ctx_, editor->schem));
   if (!circuit) {
@@ -252,13 +369,43 @@ diag::Status LvsCommand::evaluate(const LvsArguments& args, LvsJob& job) {
   }
   job.setup = std::move(setup).value();
   for (const auto& message : job.setup.log) {
-    say(message.text);
+    // M9 R9: netgen's stderr lines of the setup (SetupMessage::Stream::err)
+    // are warnings, so a console prints them on stderr; they were output.
+    auto line = diag::make(cmd_codes::kOutput, message.text);
+    if (message.stream == SetupMessage::Stream::err) {
+      line.severity = diag::Severity::warning;
+    }
+    ctx_.emit(line);
   }
   apply_setup(job.setup, job.options);
   if (path) {
     stamps_.push_back(stamp_input(files_, *path));
   }
   return diag::Done{};
+}
+
+// The options' messages, in argument order, when the options are processed
+// before the netlists are read ("lvs command syntax"; M9 R9: `-json` and
+// `-list` printed theirs after the run). With netgen-compat ON a
+// `-noflatten` value is announced as netgen's console does (`Will not
+// flatten these subcells: <entries>`; decision row R9-CMD-2); OFF
+// prints nothing for it, as the spec states no message.
+void LvsCommand::announce_options(const std::vector<std::string>& words, const RunOptions& options) {
+  for (const auto& word : words) {
+    if (word == "-blackbox") {
+      say("Treating empty subcircuits as black-box cells");
+    } else if (word == "-json") {
+      say("Generating JSON file result");
+    } else if (word == "-list") {
+      say("Generating list result");
+    } else if (word.starts_with("-noflatten=") && options.netgen_compat) {
+      std::string text = "Will not flatten these subcells:";
+      for (const auto& entry : options.noflatten) {
+        text += " " + entry;
+      }
+      say(text);
+    }
+  }
 }
 
 diag::Status LvsCommand::write_outputs(const LvsArguments& args, const LvsResult& result) {
@@ -268,7 +415,6 @@ diag::Status LvsCommand::write_outputs(const LvsArguments& args, const LvsResult
     }
   }
   if (args.json) {
-    say("Generating JSON file result");
     const auto name = json_file_name(args.log);
     if (auto status = files_.write_atomic(name, write_json(result).value()); !status) {
       return diag::make(cmd_codes::kWrite, "Could not write " + name + ": " + status.error().text);
@@ -278,7 +424,8 @@ diag::Status LvsCommand::write_outputs(const LvsArguments& args, const LvsResult
 }
 
 cmd::CommandResult LvsCommand::finish(const LvsArguments& args, const LvsResult& result) {
-  say_text(console_text(result, !logging_off(args.log)));
+  say_text(with_log_close(console_text(result, !logging_off(args.log)), args.log,
+                          result.netgen_compat && !logging_off(args.log)));
   for (const auto& d : result.diagnostics) {
     if (!result.input_error) {
       ctx_.emit(d);
@@ -295,7 +442,6 @@ cmd::CommandResult LvsCommand::finish(const LvsArguments& args, const LvsResult&
     return cmd::CommandResult::success();
   }
   if (args.list) {
-    say("Generating list result");
     return cmd::CommandResult::success(to_list(result).value());
   }
   return cmd::CommandResult::success();
@@ -306,6 +452,10 @@ cmd::CommandResult LvsCommand::run(const cmd::Invocation& invocation) {
   // not outlive a later one, and the cancel flag of a cancelled run does not
   // stop the next setup evaluation (the flag is the session's).
   Session& state = session();
+  // M9 R9: `lvs probe` reads the last result and leaves any run alone.
+  if (!invocation.args.empty() && invocation.args.front() == "probe") {
+    return run_probe(state, invocation.args, ctx_);
+  }
   // R3-11: a second run while one is in progress is refused here, before
   // anything is read or reset (the running run keeps its cancel flag and
   // its status); the desktop GUI asks to replace it before the line runs.
@@ -331,9 +481,6 @@ cmd::CommandResult LvsCommand::start(const cmd::Invocation& invocation) {
   job.options.netgen_compat = ctx_.project().compat.netgen_compat;
   job.options.blackbox = args.blackbox;
   job.options.log_name = args.log;
-  if (args.blackbox) {
-    say("Treating empty subcircuits as black-box cells");
-  }
   if (args.noflatten) {
     auto entries = parse_noflatten(*args.noflatten, files_);
     if (!entries) {
@@ -341,6 +488,7 @@ cmd::CommandResult LvsCommand::start(const cmd::Invocation& invocation) {
     }
     job.options.noflatten = std::move(entries).value();
   }
+  announce_options(invocation.args, job.options);
   const auto input = [&] {
     auto status = read_circuits(args, job);
     return status ? evaluate(args, job) : status;
@@ -352,11 +500,18 @@ cmd::CommandResult LvsCommand::start(const cmd::Invocation& invocation) {
   }
   if (!logging_off(args.log)) {
     say("Comparison output logged to file " + args.log);
+    if (job.options.netgen_compat) {  // netgen's log-open text (decision row R9-CMD-4)
+      say("Logging to file \"" + args.log + "\" enabled");
+      say("");
+    }
   }
+  const std::string document = job.document;
+  Session::NameMaps maps{job.first.names, job.second.names};
   auto result = run_job(ctx_.services().tasks, session(), std::move(job), std::move(stamps_));
   if (!result) {
     return fail(result.error());
   }
+  session().name_maps[document] = std::move(maps);
   return finish(args, result.value());
 }
 
@@ -366,7 +521,8 @@ bool register_lvs_commands(cmd::CommandRegistry& registry) {
   cmd::CommandSpec spec{
       "lvs",
       "lvs <name1> <name2> [<setup> [<log>]] [-list] [-json] [-blackbox] [-noflatten=<file-or-list>]"
-      " | lvs -layout <cell> <schematic> [<setup> [<log>]] [option ...]",
+      " | lvs -layout <cell> <schematic> [<setup> [<log>]] [option ...]"
+      " | lvs probe net|device|pin <circuit> <name> [<cell>] | lvs probe clear",
       "Compares two netlists (layout versus schematic) as netgen's lvs does (capability lvs-command).",
       [](cmd::CommandContext& context, const cmd::Invocation& invocation) {
         return LvsCommand{context}.run(invocation);
@@ -396,7 +552,7 @@ diag::Outcome<std::vector<LayoutRef>> cross_probe(const LvsResult& result, const
     for (const auto& ref : result.reports[object.pair].references) {
       if (ref.source == ObjectReference::Source::layout && ref.kind == reference_kind(object.kind) &&
           ref.circuit == object.circuit && ref.name == object.name) {
-        places.push_back(LayoutRef{ref.use_path, ref.point});
+        places.push_back(LayoutRef{ref.use_path, ref.point, {}, {}});
       }
     }
   }

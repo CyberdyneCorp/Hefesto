@@ -529,9 +529,11 @@ outputs = ["stderr.txt"]
 reason = "its diagnostics differ in text from xschem's (Hefesto's coded SCHEM-* warnings against xschem's ERC and loader lines): approved deviation Q-SCHEM-60 for stderr.txt; the files, the exit status and stdout.txt stay compared, and the message texts are covered by the 'Errors and warnings' and 'Malformed input' unit tests"
 
 [SCHEM-LVS-01]
+decisions = ["Q-SCHEM-82"]
 deferred = "M9"
-outputs = ["layout.spice", "lvs.out", "stdout.txt", "stderr.txt"]
-reason = "schematic-driven LVS (lvs.out, the match result and the cross-probe map) needs the lvs-* capabilities, which m8-schematic design D13 places in M9 (Q-SCHEM-39, approved 2026-11-22); the captures are kept; M8 checks inv_1.spice (deferred_outputs); stdout.txt holds netgen's comparison report"
+deferred_outputs = { "lvs.out" = "M9" }
+outputs = ["lvs.out", "stdout.txt", "stderr.txt"]
+reason = "schematic-driven LVS replays (layout.spice and inv_1.spice match); stdout.txt and stderr.txt are the consoles of Magic, xschem and netgen (banners, extraction and netgen texts), which hefesto-cli does not print; lvs.out differs only in the order of the top pair's final 'Subcircuit pins' table (netgen lists circuit 2's port order reversed, Hefesto sorts the names): LVS engine (m9 task 16.3, M9 R9)"
 
 [SCHEM-SIM-04]
 deferred = "M9"
@@ -888,565 +890,590 @@ reason = "Q-TECH-10: a failed load is atomic in Hefesto. Magic keeps the failed 
 
 [NG-ALG-01]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet)"
 
 [NG-ALG-02]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet)"
 
 [NG-ALG-03]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet)"
 
 [NG-ALG-04]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet)"
 
 [NG-ALG-05]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet)"
 
 [NG-ALG-06]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet)"
 
 [NG-ALG-07]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt", "stderr.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet); stderr.txt: netgen commands other than lvs at top level (not in the console yet)"
 
 [NG-ALG-08]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt", "stderr.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet); stderr.txt: netgen commands other than lvs at top level (not in the console yet)"
 
 [NG-CMD-01]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet)"
 
 [NG-HIER-01]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet)"
 
 [NG-HIER-02]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet)"
 
 [NG-HIER-03]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet)"
 
 [NG-HIER-04]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8); comp.out: comp.out is the second lvs run's: after netgen's failed reset the second run reads the netlists again into files 2 and 3 of the same session, which the lvs command does not do (lvs/cmd session)"
+outputs = ["stdout.txt", "comp.out"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet); comp.out: comp.out is the second lvs run's: after netgen's failed reset the second run reads the netlists again into files 2 and 3 of the same session, which the lvs command does not do (lvs/cmd session)"
 
 [NG-HIER-05]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet)"
 
 [NG-HIER-06]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8); comp.out: comp.out is the second lvs run's: after netgen's failed reset the second run reads the netlists again into files 2 and 3 of the same session, which the lvs command does not do (lvs/cmd session)"
+outputs = ["stdout.txt", "comp.out"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet); comp.out: comp.out is the second lvs run's: after netgen's failed reset the second run reads the netlists again into files 2 and 3 of the same session, which the lvs command does not do (lvs/cmd session)"
 
 [NG-HIER-07]
 decisions = ["Q-LVS-28"]
 deferred = "M9"
-deferred_outputs = { "stdout.txt" = "M9", "stderr.txt" = "M9", "exitcode.txt" = "M9" }
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "comp.out: netgen's zero-valued removal leaves circuit 1's buf with no devices ('Circuit buf contains no devices.'), so no summary is logged and the pins pair by name; Hefesto removes only the zero-valued R2 in both modes (decision table R6-25 (B), approved 2026-12-01); captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+deferred_outputs = { "stdout.txt" = "M9" }
+outputs = ["stdout.txt", "comp.out"]
+reason = "comp.out: netgen's zero-valued removal leaves circuit 1's buf with no devices ('Circuit buf contains no devices.'), so no summary is logged and the pins pair by name; Hefesto removes only the zero-valued R2 in both modes (decision table R6-25 (B), approved 2026-12-01); captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet)"
 
 [NG-HIER-08]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8); comp.out: a series merge after a parallel merge: netgen sums the three resistors (4000), Hefesto reconciles 2k||1k in series with 1k (record order of the merge, spec text asked of the LVS spec team)"
+outputs = ["stdout.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet)"
 
 [NG-HIER-09]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet)"
 
 [NG-HIER-10]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt", "stderr.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet); stderr.txt: netgen ends lvs with the -noflatten lookup error as its Tcl result before the setup is read (lvs/hier R6-21 raises it during the run)"
 
 [NG-HIER-11]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8); comp.out: netgen lists the nets B, Y and VDD as one mismatch class; the comparison refines them into three classes after the pmos class turns illegal (lvs/cmp refinement next to illegal classes, decision table R6-15; LVSCORE)"
+outputs = ["stdout.txt", "comp.out"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet); comp.out: netgen lists the nets B, Y and VDD as one mismatch class; the comparison refines them into three classes after the pmos class turns illegal (lvs/cmp refinement next to illegal classes, decision table R6-15; LVSCORE)"
 
 [NG-HIER-12]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8); comp.out: the pin table of a pair that is not equivalent pairs the nets of its illegal classes (netgen: '(no pin, node is a)' | 'b'); lvs/hier pin matching gets only the matched nets until it uses lvs/cmp's class partition (illegal_net_classes, LVSCORE M9 R6)"
+outputs = ["stdout.txt", "comp.out"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet); comp.out: the pin table of a pair that is not equivalent pairs the nets of its illegal classes (netgen: '(no pin, node is a)' | 'b'); lvs/hier pin matching gets only the matched nets until it uses lvs/cmp's class partition (illegal_net_classes, LVSCORE M9 R6)"
 
 [NG-HIER-13]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt", "stderr.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet); stderr.txt: netgen warns 'Property v passed to cell cdev which does not define a default.' (lvs/read)"
 
 [NG-HIER-14]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet)"
 
 [NG-HIER-15]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8); comp.out: after a readnet of a third file netgen numbers the compared circuits 1 and 2, Hefesto 0 and 1 (lvs/cmd session files, LVSFLOW)"
+outputs = ["stdout.txt", "comp.out"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet); comp.out: after a readnet of a third file netgen numbers the compared circuits 1 and 2, Hefesto 0 and 1 (lvs/cmd session files, LVSFLOW)"
 
 [NG-HIER-16]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8); comp.out: netgen writes no summary and no Netlists line for a pair whose circuit 2 has no devices (lvs/hier per-pair flow, LVSFLOW)"
+outputs = ["stdout.txt", "comp.out"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet); comp.out: netgen writes no summary and no Netlists line for a pair whose circuit 2 has no devices (lvs/hier per-pair flow, LVSFLOW)"
 
 [NG-HIER-17]
 decisions = ["Q-LVS-28"]
 deferred = "M9"
-deferred_outputs = { "stdout.txt" = "M9", "stderr.txt" = "M9", "exitcode.txt" = "M9" }
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "comp.out: as NG-HIER-07 with the ports in the order Y2 Y1: netgen leaves circuit 1's buf with no devices, Hefesto removes only the zero-valued R2 (decision table R6-25 (B), approved 2026-12-01); captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+deferred_outputs = { "stdout.txt" = "M9" }
+outputs = ["stdout.txt", "comp.out"]
+reason = "comp.out: as NG-HIER-07 with the ports in the order Y2 Y1: netgen leaves circuit 1's buf with no devices, Hefesto removes only the zero-valued R2 (decision table R6-25 (B), approved 2026-12-01); captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet)"
 
 [NG-HIER-18]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt", "stderr.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet); stderr.txt: netgen warns 'Property v passed to cell cdev which does not define a default.' (lvs/read)"
 
 [NG-NAME-01]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet)"
 
 [NG-NAME-02]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet)"
 
 [NG-NAME-03]
 decisions = ["Q-LVS-3"]
 deferred = "M9"
-deferred_outputs = { "stdout.txt" = "M9", "stderr.txt" = "M9", "exitcode.txt" = "M9" }
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "comp.out: bytes >= 0x80 are not case-folded (Q-LVS-3 fix, both modes; decision table R6-2): netgen's out-of-range fold matched the lower- and upper-case UTF-8 spellings of net1 with an e-acute; captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+deferred_outputs = { "stdout.txt" = "M9" }
+outputs = ["stdout.txt", "comp.out"]
+reason = "comp.out: bytes >= 0x80 are not case-folded (Q-LVS-3 fix, both modes; decision table R6-2): netgen's out-of-range fold matched the lower- and upper-case UTF-8 spellings of net1 with an e-acute; captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet)"
 
 [NG-NAME-04]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt", "stderr.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet); stderr.txt: netgen commands other than lvs at top level (not in the console yet)"
 
 [NG-PDK-01]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet)"
 
 [NG-PDK-02]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out", "comp.json"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8); comp.out, comp.json: not replayed yet: no ci.yml leg stages the gf180mcu-netgen or ihp-netgen data set (only golden-capture.yml fetches them) and no local run has it, so the comp outputs were never compared (ci.yml owner: stage the set on one leg)"
+outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet)"
 
 [NG-PDK-03]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out", "comp.json"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8); comp.out, comp.json: not replayed yet: no ci.yml leg stages the gf180mcu-netgen or ihp-netgen data set (only golden-capture.yml fetches them) and no local run has it, so the comp outputs were never compared (ci.yml owner: stage the set on one leg)"
+outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet)"
 
 [NG-PIN-01]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet)"
 
 [NG-PIN-02]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8); comp.out: the pin table of a pair that is not equivalent pairs the nets of its illegal classes (netgen: '(no pin, node is a)' | 'b'); lvs/hier pin matching gets only the matched nets until it uses lvs/cmp's class partition (illegal_net_classes, LVSCORE M9 R6)"
+outputs = ["stdout.txt", "comp.out"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet); comp.out: the pin table of a pair that is not equivalent pairs the nets of its illegal classes (netgen: '(no pin, node is a)' | 'b'); lvs/hier pin matching gets only the matched nets until it uses lvs/cmp's class partition (illegal_net_classes, LVSCORE M9 R6)"
 
 [NG-PIN-03]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet)"
 
 [NG-PIN-04]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8); comp.out: pin matching of a Verilog top against an empty SPICE top: netgen pairs VDD with VDD!, lists circuit 2's unmatched A twice and ends with the no-elements verdict; lvs/hier pairs VDD with VDD only by name and reports failed pin matching (lvs/hier pins.cpp)"
+outputs = ["stdout.txt", "comp.out"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet); comp.out: pin matching of a Verilog top against an empty SPICE top: netgen pairs VDD with VDD!, lists circuit 2's unmatched A twice and ends with the no-elements verdict; lvs/hier pairs VDD with VDD only by name and reports failed pin matching (lvs/hier pins.cpp)"
 
 [NG-PIN-05]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8); comp.out: the pin table of a pair that is not equivalent pairs the nets of its illegal classes (netgen: '(no pin, node is a)' | 'b'); lvs/hier pin matching gets only the matched nets until it uses lvs/cmp's class partition (illegal_net_classes, LVSCORE M9 R6)"
+outputs = ["stdout.txt", "comp.out"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet); comp.out: the pin table of a pair that is not equivalent pairs the nets of its illegal classes (netgen: '(no pin, node is a)' | 'b'); lvs/hier pin matching gets only the matched nets until it uses lvs/cmp's class partition (illegal_net_classes, LVSCORE M9 R6)"
 
 [NG-PIN-06]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet)"
 
 [NG-PIN-07]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet)"
 
 [NG-PIN-08]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8); comp.out: netgen does not log 'Resolving symmetries by pin name.' for the sub pair, the comparison does (lvs/cmp symmetry resolution, LVSCORE)"
+outputs = ["stdout.txt", "comp.out"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet); comp.out: netgen does not log 'Resolving symmetries by pin name.' for the sub pair, the comparison does (lvs/cmp symmetry resolution, LVSCORE)"
 
 [NG-PIN-09]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8); comp.out: netgen reports the dangling pin of circuit 1's r:2 as a property error ('Parallelized instances disagree on pin connections.' on an unmerged device; lvs/prop, LVSCORE)"
+outputs = ["stdout.txt", "comp.out"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet); comp.out: netgen reports the dangling pin of circuit 1's r:2 as a property error ('Parallelized instances disagree on pin connections.' on an unmerged device; lvs/prop, LVSCORE)"
 
 [NG-PIN-10]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8); comp.out: forced pin pairing: the unpaired C is listed twice (R8-4); netgen names the top proxy net dummy_4, Hefesto dummy_3 (lvs/hier pins, LVSFLOW)"
+outputs = ["stdout.txt", "comp.out"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet); comp.out: forced pin pairing: the unpaired C is listed twice (R8-4); netgen names the top proxy net dummy_4, Hefesto dummy_3 (lvs/hier pins, LVSFLOW)"
 
 [NG-PROP-01]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet)"
 
 [NG-PROP-02]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet)"
 
 [NG-PROP-03]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet)"
 
 [NG-PROP-04]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet)"
 
 [NG-PROP-05]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8); comp.out: comp.out is the second lvs run's: after netgen's failed reset the second run reads the netlists again into files 2 and 3 of the same session, which the lvs command does not do (lvs/cmd session)"
+outputs = ["stdout.txt", "comp.out"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet); comp.out: comp.out is the second lvs run's: after netgen's failed reset the second run reads the netlists again into files 2 and 3 of the same session, which the lvs command does not do (lvs/cmd session)"
 
 [NG-PROP-06]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet)"
 
 [NG-PROP-07]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8); comp.out: comp.out is the second lvs run's: after netgen's failed reset the second run reads the netlists again into files 2 and 3 of the same session, which the lvs command does not do (lvs/cmd session)"
+outputs = ["stdout.txt", "comp.out"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet); comp.out: comp.out is the second lvs run's: after netgen's failed reset the second run reads the netlists again into files 2 and 3 of the same session, which the lvs command does not do (lvs/cmd session)"
 
 [NG-PROP-08]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet)"
 
 [NG-PROP-09]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet)"
 
 [NG-PROP-10]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet)"
 
 [NG-PROP-11]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt", "stderr.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet); stderr.txt: netgen commands other than lvs at top level (not in the console yet)"
 
 [NG-PROP-12]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet)"
 
 [NG-PROP-13]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet)"
 
 [NG-PROP-14]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet)"
 
 [NG-PROP-15]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet)"
 
 [NG-PROP-16]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet)"
 
 [NG-PROP-17]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet)"
 
 [NG-PROP-18]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet)"
+
+[NG-PROP-19]
+deferred = "M9"
+outputs = ["stdout.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet)"
+
+[NG-PROP-20]
+deferred = "M9"
+outputs = ["stdout.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet)"
+
+[NG-PROP-21]
+deferred = "M9"
+outputs = ["stdout.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet)"
+
+[NG-PROP-22]
+deferred = "M9"
+outputs = ["stdout.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet)"
+
+[NG-PROP-23]
+deferred = "M9"
+outputs = ["stdout.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet)"
 
 [NG-READ-01]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt", "stderr.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet); stderr.txt: netgen commands other than lvs at top level (not in the console yet)"
 
 [NG-READ-02]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet)"
 
 [NG-READ-03]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt", "stderr.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet); stderr.txt: netgen commands other than lvs at top level (not in the console yet)"
 
 [NG-READ-04]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt", "stderr.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet); stderr.txt: netgen commands other than lvs at top level (not in the console yet)"
 
 [NG-READ-05]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet)"
 
 [NG-READ-06]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt", "stderr.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet); stderr.txt: netgen commands other than lvs at top level (not in the console yet)"
 
 [NG-READ-07]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt", "stderr.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet); stderr.txt: netgen commands other than lvs at top level (not in the console yet)"
 
 [NG-READ-08]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt", "stderr.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet); stderr.txt: netgen commands other than lvs at top level (not in the console yet)"
 
 [NG-READ-09]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet)"
 
 [NG-READ-10]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt", "stderr.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet); stderr.txt: netgen commands other than lvs at top level (not in the console yet)"
 
 [NG-READ-11]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet)"
 
 [NG-READ-12]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet)"
 
 [NG-READ-13]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet)"
 
 [NG-READ-14]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8); comp.out: netgen reads p=x\"1 + 2\" and q=y'1 + 2' as unresolved expressions, Hefesto as the strings x\"1 and y'1+2' (lvs/read quotes, LVSREAD)"
+outputs = ["stdout.txt", "stderr.txt", "comp.out"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet); stderr.txt: netgen warns 'Property p passed to cell sub which does not define a default.' (lvs/read); comp.out: netgen reads p=x\"1 + 2\" and q=y'1 + 2' as unresolved expressions, Hefesto as the strings x\"1 and y'1+2' (lvs/read quotes, LVSREAD)"
 
 [NG-RED-01]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet)"
 
 [NG-RED-02]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet)"
 
 [NG-RED-03]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8); comp.out: comp.out is the second lvs run's: after netgen's failed reset the second run reads the netlists again into files 2 and 3 of the same session, which the lvs command does not do (lvs/cmd session)"
+outputs = ["stdout.txt", "comp.out"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet); comp.out: comp.out is the second lvs run's: after netgen's failed reset the second run reads the netlists again into files 2 and 3 of the same session, which the lvs command does not do (lvs/cmd session)"
 
 [NG-RED-04]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8); comp.out: netgen reports property errors with no detail lines for the 2x2 resistor network, Hefesto's netgen-compat ON reconciles it to a match: R6-5 (A), approved 2026-12-01, ON not established by NG-RED-07 (P7-2), deferred; OFF matches as the spec states (LVSCORE)"
+outputs = ["stdout.txt", "comp.out"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet); comp.out: netgen reports property errors with no detail lines for the 2x2 resistor network, Hefesto's netgen-compat ON reconciles it to a match: R6-5 (A), approved 2026-12-01, ON not established by NG-RED-07 (P7-2), deferred; OFF matches as the spec states (LVSCORE)"
 
 [NG-RED-05]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8); comp.out: comp.out is the second lvs run's: after netgen's failed reset the second run reads the netlists again into files 2 and 3 of the same session, which the lvs command does not do (lvs/cmd session)"
+outputs = ["stdout.txt", "comp.out"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet); comp.out: comp.out is the second lvs run's: after netgen's failed reset the second run reads the netlists again into files 2 and 3 of the same session, which the lvs command does not do (lvs/cmd session)"
 
 [NG-RED-06]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet)"
 
 [NG-RED-07]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8); comp.out: netgen folds the four records of the 2x2 network in parallel (285.714) without first merging the equal series branch; lvs/prop merges it (800); R6-5 ON is not established by this capture (LVSCORE, deferred)"
+outputs = ["stdout.txt", "comp.out"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet); comp.out: netgen folds the four records of the 2x2 network in parallel (285.714) without first merging the equal series branch; lvs/prop merges it (800); R6-5 ON is not established by this capture (LVSCORE, deferred)"
 
 [NG-REP-01]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet)"
 
 [NG-REP-02]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet)"
 
 [NG-REP-03]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet)"
 
 [NG-REP-04]
 decisions = ["Q-LVS-12", "Q-LVS-13"]
 deferred = "M9"
-deferred_outputs = { "stdout.txt" = "M9", "stderr.txt" = "M9", "exitcode.txt" = "M9" }
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out", "comp.json"]
-reason = "comp.out, comp.json: names are written literally, not as printf formats (Q-LVS-12 fix), and the JSON file is valid JSON (Q-LVS-13 fix); also the pin table of a pair that is not equivalent pairs the nets of its illegal classes (netgen: '(no pin, node is a)' | 'b'); lvs/hier pin matching gets only the matched nets until it uses lvs/cmp's class partition (illegal_net_classes, LVSCORE M9 R6); captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+deferred_outputs = { "stdout.txt" = "M9" }
+outputs = ["stdout.txt", "comp.out", "comp.json"]
+reason = "comp.out, comp.json: names are written literally, not as printf formats (Q-LVS-12 fix), and the JSON file is valid JSON (Q-LVS-13 fix); also the pin table of a pair that is not equivalent pairs the nets of its illegal classes (netgen: '(no pin, node is a)' | 'b'); lvs/hier pin matching gets only the matched nets until it uses lvs/cmp's class partition (illegal_net_classes, LVSCORE M9 R6); captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet)"
 
 [NG-REP-05]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet)"
 
 [NG-REP-06]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet)"
 
 [NG-REP-07]
 decisions = ["Q-LVS-13"]
 deferred = "M9"
-deferred_outputs = { "stdout.txt" = "M9", "stderr.txt" = "M9", "exitcode.txt" = "M9", "comp.out" = "M9" }
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out", "comp.json"]
-reason = "comp.json: netgen writes the net b\"q unescaped, so its comp.json is not valid JSON (Q-LVS-13 fix); captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8); comp.out: without % in the names netgen still writes an empty pin table for the top pair and 'Netlists do not match.' as its final result (lvs/hier pins, LVSFLOW; settles NG-REP-04's empty pin table as not caused by %)"
+deferred_outputs = { "stdout.txt" = "M9", "comp.out" = "M9" }
+outputs = ["stdout.txt", "comp.out", "comp.json"]
+reason = "comp.json: netgen writes the net b\"q unescaped, so its comp.json is not valid JSON (Q-LVS-13 fix); captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet); comp.out: without % in the names netgen still writes an empty pin table for the top pair and 'Netlists do not match.' as its final result (lvs/hier pins, LVSFLOW; settles NG-REP-04's empty pin table as not caused by %)"
 
 [NG-REP-08]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.json"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8); comp.json: netgen's properties of a series-merged pair hold the compared values as doubles (value 2000.0 against 3000.0) and no M entry; Hefesto writes the first record's value (1000) and 3000 (lvs/hier/fragments.cpp, LVSFLOW; decision table R6-28)"
+outputs = ["stdout.txt", "comp.json"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet); comp.json: netgen's properties of a series-merged pair hold the compared values as doubles (value 2000.0 against 3000.0) and no M entry; Hefesto writes the first record's value (1000) and 3000 (lvs/hier/fragments.cpp, LVSFLOW; decision table R6-28)"
 
 [NG-SET-01]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet)"
 
 [NG-SET-02]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt", "stderr.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet); stderr.txt: a later lvs without a setup prints 'No setup file specified.  Continuing without a setup.' on stderr (lvs/setup, netgen session state)"
 
 [NG-SET-03]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt", "stderr.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet); stderr.txt: netgen commands other than lvs at top level (not in the console yet)"
 
 [NG-SET-04]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet)"
 
 [NG-SET-05]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt", "stderr.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet); stderr.txt: netgen commands other than lvs at top level (not in the console yet)"
 
 [NG-SET-06]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet)"
 
 [NG-SET-07]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet)"
 
 [NG-SET-08]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet)"
 
 [NG-SET-09]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8); comp.out: the setup side matches (R6-12) and the unmatched-pin rows are listed twice (R8-4); the parent's pre-match flatten of blk2 (Q-LVS-11) differs (decision table R6-7)"
+outputs = ["stdout.txt", "comp.out"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet); comp.out: the setup side matches (R6-12) and the unmatched-pin rows are listed twice (R8-4); the parent's pre-match flatten of blk2 (Q-LVS-11) differs (decision table R6-7)"
 
 [NG-SET-10]
 deferred = "M9"
 outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet)"
 
 [NG-SET-11]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt", "stderr.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet); stderr.txt: netgen commands other than lvs at top level (not in the console yet)"
 
 [NG-SET-12]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet)"
 
 [NG-SET-13]
 decisions = ["Q-LVS-16"]
 deferred = "M9"
-deferred_outputs = { "stderr.txt" = "M9", "exitcode.txt" = "M9" }
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt", "comp.out"]
-reason = "stdout.txt, comp.out: format 0 is rejected (Q-LVS-16 Resolution: widths at or below zero are not applied, both modes); netgen applies 0 0 (R3-10 e, approved 2026-11-28); captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+deferred_outputs = {  }
+outputs = ["stdout.txt", "comp.out"]
+reason = "stdout.txt, comp.out: format 0 is rejected (Q-LVS-16 Resolution: widths at or below zero are not applied, both modes); netgen applies 0 0 (R3-10 e, approved 2026-11-28); captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet)"
 
 [NG-SET-14]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet)"
 
 [NG-SET-15]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet)"
 
 [NG-SET-16]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet)"
 
 [NG-SET-17]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet)"
 
 [NG-SET-18]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet)"
 
 [NG-SET-19]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); stdout, stderr and the exit status: hefesto-cli is not netgen's shell yet (no 'Netgen 1.5.327 compiled on' banner or 'Warning: netgen command' lines, its own startup line on stderr, the lvs console texts, the netgen commands other than lvs at top level, and exit refused in the script sandbox, exit status 1): LVSCMD (task 12.1, netgen namespace D-34) and src/cli (quit status, M8 round 8)"
+outputs = ["stdout.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit status replays; stdout still differs in texts other areas write: the comparison's console texts (lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 contains <n> nets' line, the console form of the final result, a second run's reads), the setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary (lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: the console does not import them yet)"
 
 # --- END LVS deferrals ---
 

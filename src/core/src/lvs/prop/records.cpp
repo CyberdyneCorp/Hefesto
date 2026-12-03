@@ -10,6 +10,7 @@
 #include <array>
 #include <charconv>
 #include <cmath>
+#include <limits>
 #include <optional>
 #include <utility>
 
@@ -306,6 +307,22 @@ std::int64_t count_of(const Record& record, std::size_t key) {
     return value.integer;
   }
   return value.numeric() && integral(value.number) ? static_cast<std::int64_t>(value.number) : 1;
+}
+
+std::int64_t count_product(std::int64_t a, std::int64_t b) noexcept {
+  std::int64_t out = 0;
+  if (!__builtin_mul_overflow(a, b, &out)) {
+    return out;
+  }
+  return (a < 0) == (b < 0) ? std::numeric_limits<std::int64_t>::max() : std::numeric_limits<std::int64_t>::min();
+}
+
+std::int64_t count_sum(std::int64_t a, std::int64_t b) noexcept {
+  std::int64_t out = 0;
+  if (!__builtin_add_overflow(a, b, &out)) {
+    return out;
+  }
+  return a < 0 ? std::numeric_limits<std::int64_t>::min() : std::numeric_limits<std::int64_t>::max();
 }
 
 void set_count(Record& record, std::size_t key, std::int64_t count) {

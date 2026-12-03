@@ -166,7 +166,10 @@ TEST_CASE("netgen-style invocation", "[cap:lvs-command][req:lvs command syntax]"
   const auto json = console.read("comp.json");
   CHECK(json.starts_with("[\n  {\n"));
   const auto printed = console.printed();
-  CHECK(contains(printed, "Reading netlist file inv.spice for top\n"));
+  // M9 R9: the name is printed as written (it was the cell alone), and the
+  // options' messages come before the netlists are read.
+  CHECK(contains(printed, "Reading netlist file inv.spice for inv.spice top\n"));
+  CHECK(printed.find("Generating JSON file result\n") < printed.find("Reading netlist file"));
   CHECK(contains(printed, "Comparison output logged to file comp.out\n"));
   CHECK(contains(printed, "Generating JSON file result\n"));
   CHECK(contains(printed, "LVS Done.\n"));

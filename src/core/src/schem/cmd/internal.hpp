@@ -167,6 +167,8 @@ cmd::CommandResult option_vector(cmd::CommandContext&, Session&, std::span<const
 cmd::CommandResult option_simulate(cmd::CommandContext&, Session&, std::span<const std::string>);
 cmd::CommandResult option_annotate(cmd::CommandContext&, Session&, std::span<const std::string>);
 cmd::CommandResult option_probe(cmd::CommandContext&, Session&, std::span<const std::string>);
+// M9 R9 (SCHEM): schematic-driven LVS and its cross-probing (schem/lvs/lvs_option.cpp).
+cmd::CommandResult option_lvs(cmd::CommandContext&, Session&, std::span<const std::string>);
 
 /// The value of `getprop` for one property string: the whole string without
 /// a key, else the decoded value of `key` (empty when absent).

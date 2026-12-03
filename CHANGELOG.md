@@ -227,6 +227,31 @@ release notices.
 
 ### Added
 
+- **LVS end to end (round 9).** `lvs probe net|device|pin <circuit>
+  <name> [<cell>]` and `lvs probe clear` cross-probe a result to the
+  layout (use path, point, type) and the schematic (file, object); a
+  merged device lists its original devices. `schematic lvs [-layout
+  <cell>] [<setup>]` compares the open schematic with a layout cell using
+  the schematic PDK's netgen setup, and `schematic lvs -tolayout` /
+  `-toschematic` cross-probe its last run. In the desktop app the LVS
+  chip opens a result browser card (pairs, mismatches, pins, properties,
+  `comp.out`) whose rows highlight their layout and schematic places;
+  the Schematic tab's top bar has Run LVS; a schematic edit after a run
+  makes the chip stale. `hefesto-cli --netgen` is a netgen-style console
+  (netgen's banner and texts with netgen-compat ON, R9-CMD-1 to -4). With
+  netgen-compat ON a network summed against a series chain counts every
+  record (R8-3, R9-CORE-1), and R8-13 is approved.
+
+### Fixed
+
+- The schematic side of `lvs` is netlisted with `lvs_ignore` on, so
+  instances marked `lvs_ignore=true` are no longer compared.
+- `lvs` prints `Reading netlist file <file> for <name>` with the name as
+  written, prints `-json`/`-list` messages before the reads and reports
+  setup error lines as warnings.
+
+### Added (earlier rounds)
+
 - **LVS decisions of 2026-12-01 (round 8).** Setup files can `readnet`
   and `readlib` through the sandboxed file service (at most 256 reads per
   evaluation; `writenet` stays refused); `cells` prints netgen's hash-table

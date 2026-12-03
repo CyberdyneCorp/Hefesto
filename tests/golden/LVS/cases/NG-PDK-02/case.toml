@@ -17,7 +17,7 @@ provenance = ["hefesto", "pdk:gf180mcu-netgen:gf180mcuD/libs.tech/netgen/gf180mc
 script = "input/run.tcl"
 
 [hefesto]
-args = ["--no-log", "{input}/run.tcl"]
+args = ["--netgen", "--no-log", "{input}/run.tcl"]
 requires_commands = ["lvs"]
 
 [[external]]

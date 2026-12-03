@@ -154,10 +154,12 @@ TEST_CASE("The merged multiplier of a series chain counts the chain once with ne
   const auto m = reported_m(series_run(kSeriesOne, kSeriesTwo, true));
   REQUIRE(m.has_value());
   CHECK(*m == "2");
-  const auto chain = reported_m(series_run(".subckt top a b\nR1 a m 1k\nR2 m b 1k\n.ends\n",
-                                           ".subckt top a b\nR1 a b 1k M=2\n.ends\n", true));
-  REQUIRE(chain.has_value());
-  CHECK(*chain == "1");
+  // Two resistors in series against one with M=2: with R8-3 (A) a record
+  // summed against a series chain counts M times in series (row R9-CORE-1,
+  // approved 2026-12-02), so 1k M=2 compares as 2000 and the pair has no property error.
+  const auto chain = series_run(".subckt top a b\nR1 a m 1k\nR2 m b 1k\n.ends\n",
+                                ".subckt top a b\nR1 a b 1k M=2\n.ends\n", true);
+  CHECK_FALSE(reported_m(chain).has_value());
 }
 
 TEST_CASE("A series pair against one device of another value reports no M in either mode",
@@ -419,6 +421,25 @@ TEST_CASE("R8-13: unpaired circuit-2 pins of empty cells matched without a parti
   CHECK(rows_with(rows, "(no matching pin)", "x") == 1);
   CHECK(rows_with(rows, "(no matching pin)", "y") == 1);
   CHECK(rows.size() == 4);
+}
+
+TEST_CASE("R9-CORE-2: a cell whose only instance is a subcircuit call lists its unpaired pins once in both modes",
+          "[cap:lvs-hierarchy][req:Pin matching]") {
+  // M9 R9 fix pass: R8-13 doubles the pins of cells that hold no instance;
+  // an unflattened subcircuit call is an instance, as in netgen's counts.
+  for (const bool compat : {true, false}) {
+    lvs::NetlistDb db1;
+    lvs::NetlistDb db2;
+    const auto c1 = port_cell(db1, "blk", {"p", "q"}, 0);
+    const auto leaf = port_cell(db2, "leaf", {}, 1);
+    const auto c2 = port_cell(db2, "blk2", {"x", "y"}, 1);
+    db2.cells[c2].instances.push_back(lvs::Instance{leaf, "/x1", {}, {}});
+    lvs::PinMatchInput input;
+    input.netgen_compat = compat;
+    const auto rows = lvs::match_pins(db1, c1, db2, c2, input, {}).rows;
+    CHECK(rows_with(rows, "(no matching pin)", "x") == 1);
+    CHECK(rows_with(rows, "(no matching pin)", "y") == 1);
+  }
 }
 
 }  // namespace

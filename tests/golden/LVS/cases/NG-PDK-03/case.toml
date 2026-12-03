@@ -17,7 +17,7 @@ provenance = ["hefesto", "pdk:ihp-netgen:ihp-sg13g2/libs.tech/netgen/ihp-sg13g2_
 script = "input/run.tcl"
 
 [hefesto]
-args = ["--no-log", "{input}/run.tcl"]
+args = ["--netgen", "--no-log", "{input}/run.tcl"]
 requires_commands = ["lvs"]
 
 [[external]]
