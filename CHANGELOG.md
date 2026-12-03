@@ -4,6 +4,10 @@ User-visible changes to Hefesto, newest first. Milestone details live in
 `openspec/changes/` and `docs/roadmap.md`; this file lists what a user of a
 release notices.
 
+## Unreleased (M10: plotting and routing, round 5)
+
+- **Fixed: a maze route over a large block with a layer that has no width rule no longer runs for hours** (the automatic bounds increment skips layers of pitch 0, Q-LEGACY-146; the derived `irouter` style's search window follows the technology's pitch, Q-LEGACY-147; `iroute verbosity 2` with magic-compat OFF prints the search-memory peak).
+
 ## Unreleased (M10: plotting and routing, round 4)
 
 ### Added
