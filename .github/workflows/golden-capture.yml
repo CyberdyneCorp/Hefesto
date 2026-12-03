@@ -75,6 +75,10 @@ on:
         description: "m13-tapeout-signoff task 6.2: also run the sign-off references of TAPEOUT-SIGNOFF-* (artifact signoff-ref)"
         type: boolean
         default: false
+      shuttle-validate:
+        description: "m13-tapeout-shuttle tasks 5.4, 5.5: also run the shuttle-validate job on these TAPEOUT-SHUTTLE case directories ('all' = every capture-r1 case; empty = off)"
+        type: string
+        default: ""
   pull_request:
     paths:
       - tools/golden/container/**
@@ -1303,3 +1307,83 @@ jobs:
           path: signoff-ref/
           if-no-files-found: ignore
           retention-days: 90
+
+  # m13-tapeout-shuttle tasks 5.1, 5.4 and 5.5 (design D13): the program tools at their pins (pins.toml
+  # [program_tools.*], the program-tool stage of the Containerfile, built here with WITH_PROGRAM_TOOLS=1) run
+  # in the capture image with --network=none. `shuttle_validate.py capture` writes the expected/ files of the
+  # TAPEOUT-SHUTTLE cases whose shuttle.toml says `status = "capture-r1"` (Magic, the program tools,
+  # coreutils) and `validate` stores a program's normalised verdicts on a package folder (here a dry run on
+  # the hand-assembled Tiny Tapeout package of TAPEOUT-SHUTTLE-14). Artifact shuttle-validate: shuttle-out/
+  # (tests/golden/... paths to review and commit; validate/ the verdicts). Dispatch with shuttle-validate set
+  # and, to keep the other jobs short, mode verify with one hand-derived case:
+  #   python3 -I tools/golden/authoring/shuttle_cases.py --dispatch
+  shuttle-validate:
+    name: Shuttle program tools (m13-tapeout-shuttle tasks 5.4, 5.5)
+    if: github.event_name == 'workflow_dispatch' && inputs.shuttle-validate != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    env:
+      SHUTTLE_CASES: ${{ inputs.shuttle-validate }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Self-tests (package-tree comparator, authored cases up to date)
+        run: |
+          python3 -I tools/golden/compare/package_tree.py --self-test
+          python3 -I tools/golden/authoring/shuttle_cases.py --check
+      - name: Build the program-tool image variant
+        run: >
+          docker build -f tools/golden/container/Containerfile --build-arg WITH_PROGRAM_TOOLS=1
+          -t hefesto-golden-programs:ci tools/golden
+      - name: Report the program tools' pins
+        shell: bash
+        run: |
+          docker run --rm hefesto-golden-programs:ci cat /opt/programs/versions.tsv | tee versions.tsv
+          magic_commit="$(docker inspect -f '{{ index .Config.Labels "io.hefesto.magic.commit" }}' hefesto-golden-programs:ci)"
+          echo "magic: $magic_commit"
+          {
+            echo '### Program tools (WITH_PROGRAM_TOOLS=1)'
+            echo '| tool | repository | commit | version |'
+            echo '|---|---|---|---|'
+            sed 's/\t/ | /g; s/^/| /; s/$/ |/' versions.tsv
+            echo "| magic | pins.toml [tools.magic] | $magic_commit | 8.3.694 |"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Capture the TAPEOUT-SHUTTLE cases
+        shell: bash
+        run: |
+          # Reproducible provenance: the capture time is the commit time.
+          SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
+          export SOURCE_DATE_EPOCH
+          read -ra cases <<< "$SHUTTLE_CASES"
+          mkdir -p shuttle-out
+          status=0
+          docker run --rm --network=none -v "$PWD:/work" -w /work --user "$(id -u):$(id -g)" \
+            -e HOME=/tmp -e TZ=UTC -e LC_ALL=C -e SOURCE_DATE_EPOCH hefesto-golden-programs:ci \
+            python3 -I tools/golden/shuttle_validate.py capture --out shuttle-out "${cases[@]}" 2>&1 |
+            tee shuttle-capture.log || status=$?
+          (cd shuttle-out && find tests -type f | LC_ALL=C sort | xargs -r sha256sum) | tee shuttle-out/SHA256SUMS
+          grep ': error: ' shuttle-capture.log | sed 's/^/::error::/' || true
+          exit "$status"
+      - name: Dry run of validate on a hand-assembled Tiny Tapeout package
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          docker run --rm --network=none -v "$PWD:/work" -w /work --user "$(id -u):$(id -g)" \
+            -e HOME=/tmp -e TZ=UTC -e LC_ALL=C hefesto-golden-programs:ci \
+            python3 -I tools/golden/shuttle_validate.py validate --program tinytapeout --tech sky130A \
+              --package tests/golden/TAPEOUT/cases/TAPEOUT-SHUTTLE-14/input/package \
+              --out shuttle-out/validate/tinytapeout-dry-run.json
+          { echo '### validate --program tinytapeout (dry run)'; echo '```json';
+            cat shuttle-out/validate/tinytapeout-dry-run.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shuttle-validate
+          path: |
+            shuttle-out/
+            shuttle-capture.log
+            versions.tsv
+          if-no-files-found: ignore
+          retention-days: 30

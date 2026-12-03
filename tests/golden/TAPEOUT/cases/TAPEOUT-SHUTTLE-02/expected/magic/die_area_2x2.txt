@@ -1,0 +1,4 @@
+tech shuttle130
+def tt_block_2x2_pg.def
+fixed_bbox 0 0 33488 22576
+cif_scale_output 0.009999999776482582

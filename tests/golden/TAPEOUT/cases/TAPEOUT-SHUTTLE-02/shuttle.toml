@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The Hefesto Authors
+# Written by tools/golden/authoring/shuttle_cases.py; do not edit.
+schema = 1
+id = "TAPEOUT-SHUTTLE-02"
+area = "TAPEOUT"
+capability = "tapeout-shuttle-packages"
+requirements = ["Built-in program profiles"]
+oracle = "tt-support-tools `tech_data.py`, `tile_sizes.yaml`; `tt_block_*_pg.def` DIEAREA read by Magic `def read`"
+status = "capture-r1"
+note = "Magic reads the template's statements through DIEAREA (shuttle_validate.py def_head): its def read of the whole template does not return on the case technology."
+
+[[outputs]]
+path = "expected/magic/die_area_1x1.txt"
+comparator = "bytes"
+masks = []
+
+[[outputs]]
+path = "expected/magic/die_area_2x2.txt"
+comparator = "bytes"
+masks = []
+
+[[outputs]]
+path = "expected/program/tech_data.json"
+comparator = "bytes"
+masks = []

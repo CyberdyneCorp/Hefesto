@@ -313,3 +313,12 @@ from . import ring_closed  # noqa: E402
 
 COMPARATORS[ring_closed.NAME] = ring_closed.canonicalize
 _Comparators.PARAMETRIZED[ring_closed.NAME] = ring_closed.parametrized
+
+# The M13 shuttle comparators (m13-tapeout-shuttle design D13, task 5.3); their rules are in package_tree.py's
+# docstring: ``package-tree`` (a package listing in MANIFEST.sha256 form, pairwise: missing, extra and changed
+# paths) and ``program-verdicts`` (a program precheck's normalised verdicts: check names and verdicts in order).
+from . import package_tree  # noqa: E402
+
+COMPARATORS[package_tree.NAME] = package_tree.canonicalize
+COMPARATORS[package_tree.VERDICTS_NAME] = package_tree.canonicalize_verdicts
+PAIRWISE[package_tree.NAME] = package_tree.compare

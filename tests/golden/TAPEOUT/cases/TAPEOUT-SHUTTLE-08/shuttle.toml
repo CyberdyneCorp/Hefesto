@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The Hefesto Authors
+# Written by tools/golden/authoring/shuttle_cases.py; do not edit.
+schema = 1
+id = "TAPEOUT-SHUTTLE-08"
+area = "TAPEOUT"
+capability = "tapeout-shuttle-packages"
+requirements = ["Tiny Tapeout pin template selection", "Reproduced program prechecks"]
+oracle = "tt-support-tools precheck (KLayout SG13G2 DRC included)"
+status = "pending-r2"
+note = "pending R2 (task 8.6): the expected files need a package Hefesto writes (PACKAGE, CMD)"

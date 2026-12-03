@@ -1,0 +1,16 @@
+magic
+tech shuttle130
+timestamp 100
+<< nwell >>
+rect 0 60 120 140
+<< pdiffusion >>
+rect 20 80 100 120
+<< ndiffusion >>
+rect 20 20 100 50
+<< polysilicon >>
+rect 55 10 65 130
+<< metal1 >>
+rect 0 140 120 160
+rect 0 0 120 10
+rect 75 20 95 120
+<< end >>
