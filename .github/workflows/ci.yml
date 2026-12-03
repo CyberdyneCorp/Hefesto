@@ -630,6 +630,13 @@ jobs:
         run: |
           df -h /
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          # Since M9 round 9 the gcc-latest Debug desktop leg runs out while compiling too: also drop the other
+          # unused toolchains (keep /opt/hostedtoolcache/Python for setup-python) and the preloaded Docker images
+          # (this job runs no container).
+          sudo rm -rf /usr/local/share/boost /usr/local/share/powershell /usr/share/swift /usr/local/lib/node_modules \
+            /opt/hostedtoolcache/go /opt/hostedtoolcache/PyPy /opt/hostedtoolcache/Ruby /opt/hostedtoolcache/node \
+            /opt/microsoft /opt/google /usr/lib/jvm
+          docker image prune --all --force > /dev/null 2>&1 || true
           df -h /
 
       - name: Select the oldest installed Xcode
