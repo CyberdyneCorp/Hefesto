@@ -168,6 +168,11 @@ Compatibility: behavioral
 - **WHEN** the user presses the panel's Interrupt during a route
 - **THEN** that route is stopped through the interrupt token, its net is judged by `routenet`'s acceptance when it was the net's last route (else it stays as it was), and no further net is attempted
 
+#### Scenario: Interrupt during a helper run
+- **GIVEN** the desktop maze helper running Route over three selected nets
+- **WHEN** the user clicks Interrupt while the second route of the first net searches, or in a frame drawn between two of the run's commands
+- **THEN** the click is taken mid-run (the desktop draws frames between the run's commands and while one reports); a running route stops at its next check of the interrupt token, a click between two commands sets no token, the run ends after the current route, the nets not yet tried stay selected in the unrouted list, DRC is turned back on as the run ends, and until then the panel's other buttons and lists take no action and console lines wait
+
 #### Scenario: Helper netlist lines with magic-compat ON (Q-SCRIPT-70)
 - **GIVEN** `magic-compat` ON and a netlist whose nets are separated by a line of spaces and hold a line `# note`
 - **WHEN** the helper loads it

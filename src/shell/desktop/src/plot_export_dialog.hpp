@@ -8,9 +8,13 @@
 // window, as the PCell dialog. Export runs the plan's console lines through
 // `run` (the project's interpreter; each line and its result are echoed in
 // the console and logged), or writes the PNG through the view export and
-// echoes the comment line. While it runs the dialog shows the progress
-// card; its Cancel sets the interrupt token (as Ctrl-C), which the plot
-// writers poll. Raven-free: built from the raven_ui wrappers.
+// echoes the comment line. The export is a job of the dialog's
+// PlotRouteJobHost: `pump` (the window's frame pump) draws frames between
+// the lines and while the plot reports, and the PNG file is written on a
+// worker thread, so the running card's Stop takes a click during the
+// export; it sets the interrupt token (as Ctrl-C), which the plot writers
+// poll. Closing the dialog during an export stops it and closes after.
+// Raven-free: built from the raven_ui wrappers.
 //
 // Owner: SHELL (openspec/changes/m10-plot-route/design.md D3).
 
@@ -23,6 +27,7 @@
 
 #include "hefesto/cmd/command.hpp"
 #include "hefesto/shell/plot_export_model.hpp"
+#include "hefesto/shell/plot_route_job_host.hpp"
 #include "raven_ui.hpp"
 #include "screen_context.hpp"
 
@@ -31,8 +36,10 @@ namespace hefesto::shell {
 class PlotExportDialog {
  public:
   using Run = std::function<cmd::CommandResult(const std::string& line)>;
+  /// Draws a frame from inside the export (the window's script pump).
+  using Pump = std::function<void()>;
 
-  PlotExportDialog(ScreenContext& ctx, Run run);
+  PlotExportDialog(ScreenContext& ctx, Run run, Pump pump);
   ~PlotExportDialog();
   PlotExportDialog(const PlotExportDialog&) = delete;
   PlotExportDialog& operator=(const PlotExportDialog&) = delete;
@@ -43,6 +50,8 @@ class PlotExportDialog {
   void sync();
   [[nodiscard]] bool is_open() const noexcept { return window_ != nullptr; }
   [[nodiscard]] const ui::Window* window() const noexcept { return window_.get(); }
+  /// An export runs.
+  [[nodiscard]] bool busy() const noexcept { return jobs_.busy(); }
 
  private:
   void build();
@@ -54,11 +63,13 @@ class PlotExportDialog {
   void update();
   void choose_file();
   void export_now();
-  cmd::CommandResult run_lines(const std::vector<std::string>& lines);
+  cmd::CommandResult export_png(const PngExport& png);
+  void request_close();
   [[nodiscard]] ui::Label row_key(std::string_view text) const;
 
   ScreenContext& ctx_;
   Run run_;
+  PlotRouteJobHost jobs_;
   std::unique_ptr<ui::Window> window_;
   bool close_requested_ = false;
   PlotExportInput input_;

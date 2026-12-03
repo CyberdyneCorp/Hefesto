@@ -1,17 +1,101 @@
 {
   "comment": "Hefesto's callgrind instructions per maze-route workload (op minus base, bench/route/route_bench.py: the routed LEG-MZ golden cases and the 20-net scmos mazeroute workload) on the x86_64 runner, GCC 14 Release with -g -fno-omit-frame-pointer. bench/route/route_gate.py gates each workload at or below Magic 8.3.694's count until its baseline is recorded here, then at the baseline + 2 % (m10-plot-route design D21, task 14.2). A workload is recorded only when it is at or below Magic's count (route_gate.py --record). Entry: {\"instructions\": N, \"magic\": <Magic's count>, \"run\": <Performance run id>, \"commit\": <sha>}.",
   "workloads": {
+    "LEG-MZ-03": {
+      "instructions": 2460335,
+      "magic": 2523623,
+      "run": "47150338001",
+      "commit": "50731729"
+    },
+    "LEG-MZ-04": {
+      "instructions": 2764617,
+      "magic": 3025113,
+      "run": "47150338001",
+      "commit": "50731729"
+    },
+    "LEG-MZ-05": {
+      "instructions": 2242840,
+      "magic": 2375634,
+      "run": "47150338001",
+      "commit": "50731729"
+    },
+    "LEG-MZ-06": {
+      "instructions": 2840910,
+      "magic": 3138706,
+      "run": "47150338001",
+      "commit": "50731729"
+    },
     "LEG-MZ-07": {
-      "instructions": 228905,
-      "magic": 398160,
-      "run": "46882904230",
-      "commit": "a626e9cc"
+      "instructions": 229582,
+      "magic": 399678,
+      "run": "47150338001",
+      "commit": "50731729"
+    },
+    "LEG-MZ-08": {
+      "instructions": 1279734,
+      "magic": 1716411,
+      "run": "47150338001",
+      "commit": "50731729"
+    },
+    "LEG-MZ-12": {
+      "instructions": 5601274,
+      "magic": 6163088,
+      "run": "47150338001",
+      "commit": "50731729"
+    },
+    "LEG-MZ-13": {
+      "instructions": 2633864,
+      "magic": 2767443,
+      "run": "47150338001",
+      "commit": "50731729"
+    },
+    "LEG-MZ-14": {
+      "instructions": 5401886,
+      "magic": 6353698,
+      "run": "47150338001",
+      "commit": "50731729"
+    },
+    "LEG-MZ-16": {
+      "instructions": 1654250,
+      "magic": 1743347,
+      "run": "47150338001",
+      "commit": "50731729"
+    },
+    "LEG-MZ-17": {
+      "instructions": 6155737,
+      "magic": 6881641,
+      "run": "47150338001",
+      "commit": "50731729"
+    },
+    "LEG-MZ-18": {
+      "instructions": 2596336,
+      "magic": 2797681,
+      "run": "47150338001",
+      "commit": "50731729"
+    },
+    "LEG-MZ-19": {
+      "instructions": 2481915,
+      "magic": 3114135,
+      "run": "47150338001",
+      "commit": "50731729"
+    },
+    "LEG-MZ-20": {
+      "instructions": 1947467,
+      "magic": 2049493,
+      "run": "47150338001",
+      "commit": "50731729"
     },
     "LEG-MZ-29": {
-      "instructions": 236336,
-      "magic": 443390,
-      "run": "46882904230",
-      "commit": "a626e9cc"
+      "instructions": 232085,
+      "magic": 445306,
+      "run": "47150338001",
+      "commit": "50731729"
+    },
+    "mazeroute": {
+      "instructions": 99960303,
+      "magic": 103430933,
+      "run": "47150338001",
+      "commit": "50731729"
     }
   }
 }

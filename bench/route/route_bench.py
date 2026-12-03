@@ -12,8 +12,8 @@ conventions):
                base script the same without its `iroute route` lines. The
                case's input/ and external files are staged as replay.py
                stages them (tools/golden/goldenlib). LEG-MZ-25 and -26 are
-               left out until the walled-in destination fix of the MZ engine
-               lands (m10-plot-route round 4, MZFIX); LEG-MZ-10 and -15 are
+               left out because they are documented deviations from Magic
+               (Q-LEGACY-113), so there is no comparable Magic count; LEG-MZ-10 and -15 are
                left out because Magic 8.3.694 crashes in them (Q-LEGACY-121,
                Q-LEGACY-111), so there is no Magic count.
   mazeroute    20 two-terminal nets on scmos routed by `mazeroute nets.net`
@@ -29,8 +29,11 @@ conventions):
                with the subcells expanded and the derived `irouter` style
                (sky130A has none). The script times the route itself
                (Tcl's `time` around `iroute route`, printed as
-               `agent-route-us N`); the search memory is bounded by the
-               route's peak resident set above the base script's.
+               `agent-route-us N`; the route runs at `iroute verbosity 2`
+               for the engine's `Search memory peak` line, so the timed part
+               includes the console output of its statistics lines). The
+               search memory gated is that engine figure, or the route's peak
+               resident set above the base script's when the line is missing.
 
 perf.yml's route-bench job runs the LEG-MZ and mazeroute scripts of both tools
 under callgrind; bench/route/route_gate.py gates Hefesto's op minus base at or
@@ -94,6 +97,8 @@ ROW_HEIGHT = 544        # sky130_fd_sc_hd row height, internal units
 AGENT_MAX_S = 2.0
 AGENT_MAX_MEMORY = 256 << 20
 AGENT_TIME = re.compile(r"^agent-route-us (\d+)\s*$", re.MULTILINE)
+# The engine's own figure (`iroute verbosity 2`, magic-compat OFF, Q-LEGACY-147 round 5).
+AGENT_MEMORY = re.compile(r"Search memory peak: (\d+) bytes")
 
 
 def _goldenlib():
@@ -191,7 +196,7 @@ def agent_workload(mag_dir: Path, timeout_s: int = 0) -> harness.Workload:
     a, b = agent_terminals(y1 - plot_bench.MARGIN)
     setup = plot_bench.block_setup(mag_dir) + pad("A", a) + pad("B", b)
     cap = f" -timeout {timeout_s}" if timeout_s > 0 else ""
-    operation = f"puts \"agent-route-us [lindex [time {{iroute route -slabel A -dlabel B{cap}}}] 0]\"\n"
+    operation = "iroute verbosity 2\n" + f"puts \"agent-route-us [lindex [time {{iroute route -slabel A -dlabel B{cap}}}] 0]\"\n"
     return harness.Workload("agent-route", setup, operation, tools=("hefesto",),
                             hefesto_args=("--setting", "magic-compat=off"))
 
@@ -229,6 +234,8 @@ def result_row(name: str, timing: harness.Timing) -> dict:
         times = [agent_seconds(r.text) for r in timing.op]
         row["route_s"] = [t for t in times if t is not None]
         row["memory_limit_hit"] = any("Search memory limit" in r.text for r in timing.op)
+        peaks = [int(m) for r in timing.op for m in AGENT_MEMORY.findall(r.text)]
+        row["search_memory"] = max(peaks) if peaks else None
     return row
 
 
@@ -238,8 +245,11 @@ def agent_failures(row: dict, max_s: float | None) -> list[str]:
         failures.append("agent-route: the route did not finish with `Done Routing.`")
     elif max_s is not None and min(row["route_s"]) > max_s:
         failures.append(f"agent-route: {min(row['route_s']):.3f} s is above {max_s:.1f} s")
-    if row["peak_rss_delta"] >= AGENT_MAX_MEMORY or row["memory_limit_hit"]:
-        failures.append(f"agent-route: memory +{row['peak_rss_delta'] / 2**20:.1f} MiB is not under 256 MiB")
+    search = row.get("search_memory")
+    used = search if search is not None else row["peak_rss_delta"]
+    if used >= AGENT_MAX_MEMORY or row["memory_limit_hit"]:
+        what = "search memory" if search is not None else "memory +"
+        failures.append(f"agent-route: {what} {used / 2**20:.1f} MiB is not under 256 MiB")
     return failures
 
 
@@ -258,6 +268,8 @@ def summary_line(name: str, row: dict) -> str:
     parts = []
     for tool, r in row.items():
         extra = f", route {min(r['route_s']):.3f} s" if r.get("route_s") else ""
+        if r.get("search_memory") is not None:
+            extra += f", search memory {r['search_memory'] / 2**20:.1f} MiB"
         parts.append(f"{tool} {r['s']:.3f} s{extra}, memory +{r['peak_rss_delta'] / 2**20:.1f} MiB, "
                      f"{r['routes']} x {DONE}")
     return f"{name}: " + "; ".join(parts)

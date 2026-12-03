@@ -29,7 +29,6 @@
 #include <optional>
 #include <string>
 #include <tuple>
-#include <unordered_map>
 #include <unordered_set>
 #include <vector>
 
@@ -45,6 +44,13 @@ namespace hefesto::route::maze::detail {
 
 /// Magic's TT_SUBCELL column of the spacing tables.
 inline constexpr std::size_t kSubcell = tech::kMaxTileTypes;
+/// The largest width, length or spacing the engine takes from a style
+/// (larger ones are capped, in both modes): a rescale saturates a distance
+/// at INT_MAX (iroute's scaled_value), and the derived quantities (bloats,
+/// 2 * contextRadius, 30 * pitch, the plane's halo) must fit an int. 2^25
+/// is far above any real design rule.
+inline constexpr int kMaxRouteDistance = 1 << 25;
+static_assert(30LL * 2 * kMaxRouteDistance <= 2147483647LL, "30 * pitch must fit an int");
 
 /// Approximate bytes of one plane tile (tile record and stitches) for the
 /// search-memory account (Q-LEGACY-48).
@@ -399,7 +405,6 @@ class Engine {
   EstimatePlane estimate_;
 
   std::vector<Path> paths_;
-  std::unordered_map<PointKey, PathId, PointKeyHash> hash_;  // lookup only
   MagicHeap max_togo_{true};
   MagicHeap min_cost_{false};
   MagicHeap min_adj_{false};
@@ -438,6 +443,14 @@ class Engine {
   bool destination_open_ = false;          // a check found a start: stop checking
 
   std::vector<db::Plane> result_planes_;
+
+  // --- round 5 MZPERF
+  /// The point hash (Magic's mzPointHash) the search uses.
+  PointIndex<PointKey, PointKeyMix> points_;
+
+  // --- round 5 AGENT
+  // setup.cpp: the automatic bounds increment (Q-LEGACY-146).
+  [[nodiscard]] int automatic_bounds_increment() const;
 };
 
 }  // namespace hefesto::route::maze::detail

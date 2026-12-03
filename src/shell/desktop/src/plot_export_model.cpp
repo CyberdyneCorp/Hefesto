@@ -16,6 +16,7 @@
 #include "hefesto/editor/editor_state.hpp"
 #include "hefesto/plot/io/atomic_file.hpp"
 #include "hefesto/shell/drc_models.hpp"
+#include "hefesto/ui/diag_codes.hpp"
 #include "hefesto/view/window.hpp"
 
 namespace hefesto::shell {
@@ -251,8 +252,7 @@ PlotExportInput export_input(const editor::EditorState& editor) {
   return input;
 }
 
-diag::Status export_window_png(const editor::EditorState& editor, int width, int height,
-                               const std::filesystem::path& path, bool magic_compat) {
+diag::Outcome<WindowPng> window_png(const editor::EditorState& editor, int width, int height, bool magic_compat) {
   const view::LayoutWindow* window = editor.windows.current();
   if (window == nullptr || window->root() == nullptr || !editor.technology || !editor.styles) {
     return diag::make(display::codes::kExportNoCell, "The window shows no cell, or its display styles are missing.");
@@ -261,7 +261,7 @@ diag::Status export_window_png(const editor::EditorState& editor, int width, int
     return diag::make(display::codes::kExportSize, "PNG size " + std::to_string(width) + " × " +
                                                         std::to_string(height) + " is outside 1 to 16 384 pixels per side.");
   }
-  const diag::Outcome<display::LayoutScene> scene =
+  diag::Outcome<display::LayoutScene> scene =
       display::build_scene(*window->root(), *editor.technology, *editor.styles, editor.fonts,
                            display::window_scene_options(*window, magic_compat));
   if (!scene.ok()) return scene.error();
@@ -272,12 +272,40 @@ diag::Status export_window_png(const editor::EditorState& editor, int width, int
     options.height = height;
     options.view = view::ViewMapping::fit(view::ScreenRect{0, 0, width - 1, height - 1}, window->mapping().surface);
   }
+  return WindowPng{std::move(scene).value(), options};
+}
+
+diag::Status write_window_png(const WindowPng& png, const std::filesystem::path& path) {
   diag::Outcome<plot::AtomicFile> file = plot::open_atomic(path);
   if (!file.ok()) return file.error();
-  if (diag::Status written = display::export_png(scene.value(), options, file.value().stream()); !written.ok()) {
+  if (diag::Status written = display::export_png(png.scene, png.options, file.value().stream()); !written.ok()) {
     return written;  // the temporary file goes with `file`
   }
   return file.value().commit();
+}
+
+diag::Status export_window_png(const editor::EditorState& editor, int width, int height,
+                               const std::filesystem::path& path, bool magic_compat) {
+  const diag::Outcome<WindowPng> png = window_png(editor, width, height, magic_compat);
+  if (!png.ok()) return png.error();
+  return write_window_png(png.value(), path);
+}
+
+cmd::CommandResult run_export_lines(const std::vector<std::string>& lines, PlotRouteJobHost& jobs,
+                                    const ExportLineRun& run) {
+  // pushbox / box values / plot / popbox: the plot's result is the export's,
+  // and popbox runs whatever the plot did (or whether it ran).
+  cmd::CommandResult plot = cmd::CommandResult::success();
+  for (const std::string& line : lines) {
+    const bool is_plot = line.starts_with("plot ");
+    if (jobs.cancel_requested() && line != "popbox") {
+      if (is_plot) plot = cmd::CommandResult::failure(diag::make(::hefesto::ui::codes::kInterrupted, "[Interrupted]"));
+      continue;
+    }
+    cmd::CommandResult r = jobs.command([&run, &line] { return run(line); });
+    if (is_plot) plot = std::move(r);
+  }
+  return plot;
 }
 
 void PlotExportRun::begin(std::string file) {
@@ -294,6 +322,12 @@ void PlotExportRun::progress(std::string line) {
 bool PlotExportRun::cancel(std::atomic<bool>& interrupt) {
   if (!running_) return false;
   interrupt.store(true, std::memory_order_relaxed);
+  cancel_requested_ = true;
+  return true;
+}
+
+bool PlotExportRun::stop(PlotRouteJobHost& jobs) {
+  if (!running_ || !jobs.request_cancel()) return false;
   cancel_requested_ = true;
   return true;
 }
