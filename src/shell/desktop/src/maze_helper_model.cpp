@@ -19,6 +19,7 @@
 #include <utility>
 
 #include "hefesto/pcell/framework/tcl_list.hpp"
+#include "hefesto/shell/manager_views.hpp"
 
 namespace hefesto::shell {
 
@@ -312,6 +313,23 @@ bool any_selected(const std::vector<MazeNet>& nets) {
 
 }  // namespace
 
+JobMazeHost::JobMazeHost(PlotRouteJobHost& jobs, Run run, Print print)
+    : jobs_(jobs), run_(std::move(run)), print_(std::move(print)) {}
+
+cmd::CommandResult JobMazeHost::run(const std::vector<std::string>& words) {
+  if (before) before();
+  const std::string line = command_line(words);
+  return jobs_.command([this, &line] { return run_(line); });
+}
+
+void JobMazeHost::print(const std::string& text, bool error) {
+  print_(text, error);
+}
+
+bool JobMazeHost::interrupt_requested() {
+  return jobs_.busy() && jobs_.cancel_requested();
+}
+
 std::string net_text(const std::vector<std::string>& pins) {
   return "{" + pcell::merge_tcl_list(pins) + "}";
 }
@@ -358,21 +376,27 @@ MazeHelperView MazeHelperModel::view() const {
 
 // --- selection ---------------------------------------------------------------------------
 
+// During a Route run the selection is the run's (routenet reads it): a
+// click on the lists changes nothing until the run ends.
+
 void MazeHelperModel::set_selected(MazeList which, std::size_t index, bool on) {
   std::vector<MazeNet>& l = list(which);
-  if (index < l.size()) l[index].selected = on;
+  if (!running_ && index < l.size()) l[index].selected = on;
 }
 
 void MazeHelperModel::select_only(MazeList which, std::size_t index) {
+  if (running_) return;
   clear_selection(which);
   set_selected(which, index, true);
 }
 
 void MazeHelperModel::select_all(MazeList which) {
+  if (running_) return;
   for (MazeNet& n : list(which)) n.selected = true;
 }
 
 void MazeHelperModel::clear_selection(MazeList which) {
+  if (running_) return;
   for (MazeNet& n : list(which)) n.selected = false;
 }
 
@@ -384,12 +408,14 @@ std::optional<std::size_t> MazeHelperModel::first_selected(MazeList which) const
 }
 
 void MazeHelperModel::select_at(MazeList which, std::size_t index) {
-  set_selected(which, index, true);  // Tk ignores an index past the end
+  std::vector<MazeNet>& l = list(which);
+  if (index < l.size()) l[index].selected = true;  // Tk ignores an index past the end
 }
 
 // --- files -------------------------------------------------------------------------------
 
 bool MazeHelperModel::load_netlist(const std::filesystem::path& file, MazeHelperHost& host) {
+  if (running_) return false;
   std::string text;
   const ReadState state = read_with_fallback(file, ".net", text);
   if (state == ReadState::too_large) {
@@ -405,6 +431,7 @@ bool MazeHelperModel::load_netlist(const std::filesystem::path& file, MazeHelper
 }
 
 void MazeHelperModel::load_netlist_text(std::string_view text, std::string label, MazeHelperHost& host) {
+  if (running_) return;
   unrouted_.clear();
   routed_.clear();
   // Magic's `set $Opts(preproutes) 0` sets the variable named after the
@@ -422,6 +449,7 @@ void MazeHelperModel::load_netlist_text(std::string_view text, std::string label
 }
 
 bool MazeHelperModel::load_failed(const std::filesystem::path& file, MazeHelperHost& host) {
+  if (running_) return false;
   std::string text;
   const ReadState state = read_with_fallback(file, ".failed", text);
   if (state == ReadState::too_large) {
@@ -501,6 +529,10 @@ std::optional<std::string> MazeHelperModel::route_chain(MazeHelperHost& host, co
 
 bool MazeHelperModel::route_net(MazeHelperHost& host, std::size_t at, MazeRouteReport& report,
                                 std::vector<MazeNet>& unroutable) {
+  if (host.interrupt_requested()) {  // Q-LEGACY-139: pressed between two nets; this one is not tried
+    report.interrupted = true;
+    return false;
+  }
   MazeNet net = unrouted_[at];
   if (net.pins.size() < 2) {  // Q-LEGACY-49: stays, with a note; the run goes on
     unrouted_[at].selected = false;
@@ -562,6 +594,19 @@ MazeRouteReport MazeHelperModel::route(MazeHelperHost& host) {
   if (drc_on) (void)host.run({"drc", "on"});
   running_ = false;
   footer_.clear();
+  return report;
+}
+
+MazeRouteReport MazeHelperModel::route_job(PlotRouteJobHost& jobs, MazeHelperHost& host) {
+  const auto selected = static_cast<std::size_t>(
+      std::count_if(unrouted_.begin(), unrouted_.end(), [](const MazeNet& n) { return n.selected; }));
+  MazeRouteReport report;
+  if (selected == 0 || running_) return report;
+  const std::string label = "Routing " + std::to_string(selected) + (selected == 1 ? " net" : " nets");
+  (void)jobs.run(PlotRouteJobKind::maze_route, label, [&] {
+    report = route(host);
+    return cmd::CommandResult::success();
+  });
   return report;
 }
 
@@ -631,6 +676,7 @@ void MazeHelperModel::sort(MazeHelperHost& host) {
   // mazeroute.tcl:309-350: more pins first, then the leftmost pin. Q-LEGACY-141:
   // magic-compat ON runs routecomp in Tcl's merge order, so the `goto`s and
   // the final box are Magic's; OFF looks each tied net up once and keeps the box.
+  if (running_) return;
   const std::vector<std::size_t> order =
       magic_compat_
           ? TclMergeSort(unrouted_.size(),
@@ -645,6 +691,7 @@ void MazeHelperModel::sort(MazeHelperHost& host) {
 
 void MazeHelperModel::fence(MazeHelperHost& host) {
   // mazeroute.tcl:373-407.
+  if (running_) return;
   (void)host.run({"pushbox"});
   (void)host.run({"select", "top", "cell"});
   if (fenced_) {
