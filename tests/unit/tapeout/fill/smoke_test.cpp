@@ -75,7 +75,8 @@ cmd::CommandResult run(const cmd::CommandRegistry& registry, std::string name, s
 
 }  // namespace
 
-TEST_CASE("CORE-NOTIMPL-011 and the tapeout code area are declared", "[m13-tapeout-fill-scaffold]") {
+TEST_CASE("CORE-NOTIMPL-011 and the tapeout code area are declared",
+          "[cap:tapeout-fill-and-density][req:Fill and density commands][m13-tapeout-fill-scaffold]") {
   const auto code = diag::find_code(kNotImplemented);
   REQUIRE(code.has_value());
   CHECK(code->severity == diag::Severity::error);
@@ -86,7 +87,8 @@ TEST_CASE("CORE-NOTIMPL-011 and the tapeout code area are declared", "[m13-tapeo
   CHECK(area->doc == "docs/diagnostics/codes/tapeout.md");
 }
 
-TEST_CASE("every fill and density code of design D19 is declared", "[m13-tapeout-fill-scaffold]") {
+TEST_CASE("every fill and density code of design D19 is declared",
+          "[cap:tapeout-fill-and-density][req:Fill and density commands][m13-tapeout-fill-scaffold]") {
   for (const auto& [name, severity] : kD19) {
     INFO(name);
     const auto code = diag::find_code(name);
@@ -122,7 +124,8 @@ TEST_CASE("the full command set registers fillgen and density and keeps Magic's 
   CHECK(registry.find("density") != nullptr);
 }
 
-TEST_CASE("the fill command stubs answer CORE-NOTIMPL-011", "[m13-tapeout-fill-scaffold]") {
+TEST_CASE("the fill command stubs answer CORE-NOTIMPL-011",
+          "[cap:tapeout-fill-and-density][req:Fill and density commands][m13-tapeout-fill-scaffold]") {
   cmd::CommandRegistry registry;
   REQUIRE(fill::register_commands(registry));
   for (const char* sub : {"run", "clear", "status", "recipe", "nofill"}) {
@@ -144,7 +147,7 @@ TEST_CASE("the fill command stubs answer CORE-NOTIMPL-011", "[m13-tapeout-fill-s
 }
 
 TEST_CASE("the fill API stubs answer CORE-NOTIMPL-011 or their documented values",
-          "[m13-tapeout-fill-scaffold]") {
+          "[cap:tapeout-fill-and-density][req:Fill and density commands][m13-tapeout-fill-scaffold]") {
   fill::Recipe recipe;
   for (const auto kind : {fill::RecipeKind::magic_tiled_style, fill::RecipeKind::magic_paint_style,
                           fill::RecipeKind::native}) {
