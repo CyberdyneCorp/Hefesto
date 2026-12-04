@@ -35,6 +35,7 @@
 #include "hefesto/mcp/codes.hpp"
 #include "hefesto/mcp/resources/catalogue.hpp"
 #include "hefesto/mcp/safety/audit_log.hpp"
+#include "hefesto/mcp/safety/paths.hpp"
 #include "hefesto/mcp/safety/provenance.hpp"
 #include "hefesto/mcp/scratch/redirecting_file_system.hpp"
 #include "hefesto/mcp/server/call_queue.hpp"
@@ -522,6 +523,11 @@ Served serve(const McpOptions& options, const McpIo& io, const McpProject& proje
   host.editor = &session.editor();
   host.files = session.tool_files(session_id);
   host.provenance = safety::agent_provenance_hook();
+  host.check_path = [&session, folder = project.folder](std::string_view path, bool write) -> diag::Status {
+    auto resolved = safety::resolve_tool_path(path, folder, session.editor().script.sandbox,
+                                              write ? safety::PathAccess::write : safety::PathAccess::read);
+    return resolved ? diag::Status{diag::Done{}} : diag::Status{resolved.error()};
+  };
   server.set_host(std::move(host));
   if (project.optin_warning) {
     server.log(*project.optin_warning);

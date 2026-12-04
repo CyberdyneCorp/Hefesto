@@ -13,7 +13,10 @@
 
 #include <functional>
 #include <string>
+#include <string_view>
 #include <vector>
+
+#include "hefesto/diag/outcome.hpp"
 
 namespace hefesto::mcp {
 
@@ -22,5 +25,11 @@ struct CallContext;
 }
 
 using ProvenanceHook = std::function<void(tools::CallContext& context, const std::vector<std::string>& cells)>;
+
+/// The host's check of a path argument against the project's sandbox with
+/// its links resolved (agent-mcp-server "Path sandboxing", Q-AGENT-24):
+/// MCP-ARG-001 when `path` (project-relative) may not be read, or written
+/// when `write`. Null: the tools' lexical check only.
+using PathCheck = std::function<diag::Status(std::string_view path, bool write)>;
 
 }  // namespace hefesto::mcp

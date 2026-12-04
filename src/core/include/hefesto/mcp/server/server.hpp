@@ -94,6 +94,7 @@ struct SessionHost {
   platform::FileSystem* files = nullptr;  // the sandboxed file system
   Approver* approver = nullptr;           // null: allow (headless)
   ProvenanceHook provenance;
+  PathCheck check_path;                   // null: the lexical check only
   Clock* clock = nullptr;
 };
 

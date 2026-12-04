@@ -358,6 +358,7 @@ void Server::Impl::run_tool_call(const rpc::RequestId& id, const Json& params,
   context.approver = host_.approver;
   context.audit = &audit_;
   context.provenance = host_.provenance;
+  context.check_path = host_.check_path;
   if (const tools::ToolDescriptor* descriptor = registry_.find(name)) {
     context.deadline = tools::call_deadline(*descriptor, arguments, config_.limits, context.clock->now());
     queue_.arm_deadline(connection_, key, context.deadline);

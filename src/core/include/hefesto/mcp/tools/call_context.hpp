@@ -61,6 +61,7 @@ struct CallContext {
   Approver* approver = nullptr;   // null: allow
   AuditSink* audit = nullptr;     // null: no audit record
   ProvenanceHook provenance;      // null: no provenance property
+  PathCheck check_path;           // null: the lexical check only (provenance.hpp)
 
   /// True when the call was cancelled or its deadline passed (which is
   /// then recorded as the stop reason). Tools check it between commands.

@@ -162,6 +162,26 @@ TEST_CASE("save_cell refuses paths outside the project", "[cap:agent-mcp-server]
   }
 }
 
+TEST_CASE("save_cell asks the host's path check (links out of the project)",
+          "[cap:agent-mcp-server][req:Path sandboxing]") {
+  McpSession s;
+  s.edit_new("t");
+  std::string asked;
+  tools::CallContext ctx = s.context();
+  ctx.check_path = [&](std::string_view path, bool write) -> hefesto::diag::Status {
+    asked = std::string{path} + (write ? " write" : " read");
+    return hefesto::diag::make(codes::kPathOutsideSandbox, "out is a link out of the project");
+  };
+  auto args = hefesto::mcp::parse_json(R"({"path":"out/t"})");
+  REQUIRE(args.ok());
+  const auto r = s.tools().call("save_cell", args.value(), ctx);
+  REQUIRE(r.ok());
+  CHECK(r.value().is_error);
+  CHECK(has_code(r.value(), codes::kPathOutsideSandbox));
+  CHECK(asked == "out/t.mag write");
+  CHECK_FALSE(s.files().exists("out/t.mag"));
+}
+
 TEST_CASE("label, port, copy, move and delete report the changed cell", "[cap:agent-mcp-server][req:Audit log and provenance]") {
   McpSession s;
   s.edit_new("t");

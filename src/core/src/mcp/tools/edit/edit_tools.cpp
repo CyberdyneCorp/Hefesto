@@ -391,8 +391,13 @@ ToolResult save_cell(CallContext& ctx, const Json& args) {
   if (const diag::Status checked = support::relative_path(path); !checked.ok()) {
     return support::error(checked.error());
   }
-  const bool overwrite = args.value("overwrite", false);
   const std::string file = path.ends_with(".mag") || path.ends_with(".tcl") ? path : path + ".mag";
+  if (ctx.check_path) {
+    if (const diag::Status allowed = ctx.check_path(file, true); !allowed.ok()) {
+      return support::error(allowed.error());  // a link out of the project (Q-AGENT-24)
+    }
+  }
+  const bool overwrite = args.value("overwrite", false);
   const bool exists = ctx.files != nullptr && ctx.files->exists(file);
   if (exists && !overwrite) {
     return support::error(codes::kPromptRefused, "File " + file + " already exists; save_cell replaces it only with "
