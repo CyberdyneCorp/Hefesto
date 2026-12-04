@@ -18,6 +18,17 @@ std::optional<std::size_t> HeadlessPromptHost::try_ask(std::string_view, std::sp
   return std::nullopt;
 }
 
+std::size_t AgentPromptHost::ask(std::string_view question, std::span<const std::string>,
+                                 std::size_t default_answer) {
+  questions_.emplace_back(question);
+  return default_answer;
+}
+
+std::optional<std::size_t> AgentPromptHost::try_ask(std::string_view question, std::span<const std::string> answers,
+                                                    std::size_t default_answer) {
+  return ask(question, answers, default_answer);
+}
+
 std::size_t ask(PromptHost* host, std::string_view question, std::span<const std::string> answers,
                 std::size_t default_answer) {
   if (host == nullptr) {

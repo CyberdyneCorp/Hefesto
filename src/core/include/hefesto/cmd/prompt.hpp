@@ -20,6 +20,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace hefesto::cmd {
 
@@ -54,6 +55,44 @@ class HeadlessPromptHost final : public PromptHost {
   /// Nobody can be asked: always nullopt.
   [[nodiscard]] std::optional<std::size_t> try_ask(std::string_view question, std::span<const std::string> answers,
                                                    std::size_t default_answer) override;
+};
+
+/// The host installed while a command with origin `agent` runs (capability
+/// agent-mcp-server "Tool registry shared with the layout agent",
+/// Q-AGENT-14): nobody is asked; every question gets its default answer (a
+/// confirmation's `no`, so nothing is overwritten or lost) and is recorded,
+/// and the dispatcher fails the command with MCP-TOOL-007 naming it.
+class AgentPromptHost final : public PromptHost {
+ public:
+  [[nodiscard]] std::size_t ask(std::string_view question, std::span<const std::string> answers,
+                                std::size_t default_answer) override;
+  /// The default answer, also here: a `confirm` must decline, whatever
+  /// magic-compat says about a question that could not be asked.
+  [[nodiscard]] std::optional<std::size_t> try_ask(std::string_view question, std::span<const std::string> answers,
+                                                   std::size_t default_answer) override;
+
+  /// The questions asked so far, oldest first.
+  [[nodiscard]] const std::vector<std::string>& questions() const noexcept { return questions_; }
+
+ private:
+  std::vector<std::string> questions_;
+};
+
+/// Installs an AgentPromptHost in `slot` (the editor's prompt host) for its
+/// lifetime and restores the previous host afterwards.
+class AgentPromptScope {
+ public:
+  explicit AgentPromptScope(PromptHost*& slot) noexcept : slot_(slot), saved_(slot) { slot_ = &host_; }
+  ~AgentPromptScope() { slot_ = saved_; }
+  AgentPromptScope(const AgentPromptScope&) = delete;
+  AgentPromptScope& operator=(const AgentPromptScope&) = delete;
+
+  [[nodiscard]] const std::vector<std::string>& questions() const noexcept { return host_.questions(); }
+
+ private:
+  PromptHost*& slot_;
+  PromptHost* saved_;
+  AgentPromptHost host_;
 };
 
 /// Asks through `host`, or returns `default_answer` when `host` is null.
