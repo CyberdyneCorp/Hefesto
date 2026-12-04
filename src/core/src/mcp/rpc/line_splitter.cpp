@@ -57,19 +57,23 @@ bool continuation_ok(std::string_view text, std::size_t i, const Lead& lead) noe
 
 }  // namespace
 
+std::size_t utf8_sequence_length(std::string_view text, std::size_t at) noexcept {
+  const auto c = static_cast<unsigned char>(text[at]);
+  if (c < 0x80) {
+    return 1;
+  }
+  const Lead lead = classify(c);
+  return lead.length != 0 && continuation_ok(text, at, lead) ? lead.length : 0;
+}
+
 bool is_valid_utf8(std::string_view text) noexcept {
   std::size_t i = 0;
   while (i < text.size()) {
-    const auto c = static_cast<unsigned char>(text[i]);
-    if (c < 0x80) {
-      ++i;
-      continue;
-    }
-    const Lead lead = classify(c);
-    if (lead.length == 0 || !continuation_ok(text, i, lead)) {
+    const std::size_t n = utf8_sequence_length(text, i);
+    if (n == 0) {
       return false;
     }
-    i += lead.length;
+    i += n;
   }
   return true;
 }
