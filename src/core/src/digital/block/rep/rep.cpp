@@ -27,6 +27,7 @@
 #include "hefesto/db/cell.hpp"
 #include "hefesto/db/hierarchy.hpp"
 #include "hefesto/diag/sink.hpp"
+#include "hefesto/digital/block/attach/attach.hpp"
 #include "hefesto/digital/block/check/check.hpp"
 #include "hefesto/digital/block/properties.hpp"
 #include "hefesto/digital/block/store/store.hpp"
@@ -241,6 +242,7 @@ void finish_top(editor::EditorState& editor, const BlockRecord& record, db::Cell
   top.flags().available = true;
   top.flags().no_edit = true;
   db::recompute_bbox(top, true);
+  unqueue_block_cells(editor, top);  // block cells are never checked (task 4.6)
   editor.windows.area_changed(top, top.bbox(), std::nullopt);
 }
 

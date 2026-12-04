@@ -82,6 +82,23 @@ TEST_CASE("the full representation is the read-only GDS annotated with the LEF (
   CHECK(std::find(labels.begin(), labels.end(), "stray") != labels.end());
 }
 
+// Regression: the readers queue the cells they create for DRC; a loaded
+// block (top and subcells) must leave the queue (task 4.6, "Read-only block
+// cells": block cells are not queued for DRC).
+TEST_CASE("a loaded block is not queued for DRC",
+          "[cap:digital-flow-block-import][req:Read-only block cells]") {
+  BlockSession s;
+  REQUIRE(s.import_final("spm_final").ok());
+  const db::CellDef* spm = s.editor().cells.find("spm");
+  const db::CellDef* cell_a = s.editor().cells.find("cell_a");
+  REQUIRE(spm != nullptr);
+  REQUIRE(cell_a != nullptr);
+  CHECK_FALSE(s.editor().drc.pending.contains(*spm));
+  CHECK_FALSE(s.editor().drc.pending.contains(*cell_a));
+  REQUIRE(s.session.run("block representation spm abstract").ok());
+  CHECK_FALSE(s.editor().drc.pending.contains(*spm));
+}
+
 TEST_CASE("Switching to abstract keeps placement", REPS) {
   BlockSession s;
   REQUIRE(s.import_final("spm_final").ok());
