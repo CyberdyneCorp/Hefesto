@@ -1,0 +1,45 @@
+108. Printing statistics.
+
+=== SPM_example ===
+
+        +----------Local Count, excluding submodules.
+        | 
+      511 wires
+     1272 wire bits
+      184 public wires
+      883 public wire bits
+       17 ports
+      607 port bits
+      696 cells
+       80   $_ANDNOT_
+       67   $_AND_
+      128   $_DFFE_PP0P_
+       32   $_DFFE_PP_
+       73   $_DFF_PP0_
+        1   $_DFF_PP1_
+      128   $_MUX_
+        7   $_NAND_
+        1   $_NOR_
+        1   $_NOT_
+        8   $_ORNOT_
+       99   $_OR_
+        1   $_SDFF_PP0_
+       65   $_XNOR_
+        5   $_XOR_
+
+   Area for cell type $_ANDNOT_ is unknown!
+   Area for cell type $_AND_ is unknown!
+   Area for cell type $_DFFE_PP0P_ is unknown!
+   Area for cell type $_DFFE_PP_ is unknown!
+   Area for cell type $_DFF_PP0_ is unknown!
+   Area for cell type $_DFF_PP1_ is unknown!
+   Area for cell type $_MUX_ is unknown!
+   Area for cell type $_NAND_ is unknown!
+   Area for cell type $_NOR_ is unknown!
+   Area for cell type $_NOT_ is unknown!
+   Area for cell type $_ORNOT_ is unknown!
+   Area for cell type $_OR_ is unknown!
+   Area for cell type $_SDFF_PP0_ is unknown!
+   Area for cell type $_XNOR_ is unknown!
+   Area for cell type $_XOR_ is unknown!
+

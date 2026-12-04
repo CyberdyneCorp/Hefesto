@@ -1,0 +1,42 @@
+[WARNING ORD-0039] .openroad ignored with -python
+[WARNING] Overriding minimum distance 0.1 with 0.42 for pins on side N to avoid overlap.
+Top-level design name: spm
+Block boundaries: 0 0 96600 107320
+Horizontal Tracks Origin: 340, Count: 158, Step: 680
+Vertical Tracks Origin: 230, Count: 210, Step: 460
+Placement details for the N side
+Virtual pin count:  0
+Actual pin count:  32
+Total pin count:  32
+Tracks count:  210
+Tracks per pin:  6
+Used tracks count:  187
+Unused track count:  23
+Starting track index:  11
+Placement details for the E side
+Virtual pin count:  0
+Actual pin count:  1
+Total pin count:  1
+Tracks count:  79
+Tracks per pin:  79
+Used tracks count:  1
+Unused track count:  78
+Starting track index:  39
+Placement details for the W side
+Virtual pin count:  0
+Actual pin count:  2
+Total pin count:  2
+Tracks count:  79
+Tracks per pin:  39
+Used tracks count:  40
+Unused track count:  39
+Starting track index:  19
+Placement details for the S side
+Virtual pin count:  1
+Actual pin count:  1
+Total pin count:  2
+Tracks count:  210
+Tracks per pin:  105
+Used tracks count:  106
+Unused track count:  104
+Starting track index:  52

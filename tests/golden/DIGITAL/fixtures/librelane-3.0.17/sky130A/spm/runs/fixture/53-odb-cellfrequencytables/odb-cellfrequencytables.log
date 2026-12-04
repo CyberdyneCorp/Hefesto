@@ -1,0 +1,63 @@
+[WARNING ORD-0039] .openroad ignored with -python
+                                Cells by Master                                 
+┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━┓
+┃ Cell                                                           ┃ Count       ┃
+┡━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━┩
+│ sky130_fd_sc_hd__a21bo_2                                       │ 31          │
+│ sky130_fd_sc_hd__a21o_2                                        │ 31          │
+│ sky130_fd_sc_hd__a21oi_2                                       │ 1           │
+│ sky130_fd_sc_hd__and3_2                                        │ 1           │
+│ sky130_fd_sc_hd__buf_2                                         │ 3           │
+│ sky130_fd_sc_hd__buf_4                                         │ 1           │
+│ sky130_fd_sc_hd__clkbuf_16                                     │ 9           │
+│ sky130_fd_sc_hd__clkbuf_4                                      │ 4           │
+│ sky130_fd_sc_hd__clkdlybuf4s25_1                               │ 52          │
+│ sky130_fd_sc_hd__decap_3                                       │ 627         │
+│ sky130_fd_sc_hd__dfrtp_2                                       │ 64          │
+│ sky130_fd_sc_hd__dlygate4sd3_1                                 │ 33          │
+│ sky130_fd_sc_hd__fill_1                                        │ 101         │
+│ sky130_fd_sc_hd__fill_2                                        │ 75          │
+│ sky130_fd_sc_hd__nand2_2                                       │ 31          │
+│ sky130_fd_sc_hd__nand3_2                                       │ 31          │
+│ sky130_fd_sc_hd__nor2_2                                        │ 1           │
+│ sky130_fd_sc_hd__tapvpwrvgnd_1                                 │ 99          │
+│ sky130_fd_sc_hd__xnor2_2                                       │ 31          │
+└────────────────────────────────────────────────────────────────┴─────────────┘
+                               Cells by Function                                
+┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━┓
+┃ Cell Function                                                  ┃ Count       ┃
+┡━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━┩
+│ sky130_fd_sc_hd__a21bo                                         │ 31          │
+│ sky130_fd_sc_hd__a21o                                          │ 31          │
+│ sky130_fd_sc_hd__a21oi                                         │ 1           │
+│ sky130_fd_sc_hd__and3                                          │ 1           │
+│ sky130_fd_sc_hd__buf                                           │ 4           │
+│ sky130_fd_sc_hd__clkbuf                                        │ 13          │
+│ sky130_fd_sc_hd__clkdlybuf4s25                                 │ 52          │
+│ sky130_fd_sc_hd__decap                                         │ 627         │
+│ sky130_fd_sc_hd__dfrtp                                         │ 64          │
+│ sky130_fd_sc_hd__dlygate4sd3                                   │ 33          │
+│ sky130_fd_sc_hd__fill                                          │ 176         │
+│ sky130_fd_sc_hd__nand2                                         │ 31          │
+│ sky130_fd_sc_hd__nand3                                         │ 31          │
+│ sky130_fd_sc_hd__nor2                                          │ 1           │
+│ sky130_fd_sc_hd__tapvpwrvgnd                                   │ 99          │
+│ sky130_fd_sc_hd__xnor2                                         │ 31          │
+└────────────────────────────────────────────────────────────────┴─────────────┘
+                                  Cells by SCL                                  
+┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━┓
+┃ SCL                                                   ┃ Count                ┃
+┡━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━┩
+│ sky130_fd_sc_hd                                       │ 1226                 │
+└───────────────────────────────────────────────────────┴──────────────────────┘
+                             Buffers by Cell Master                             
+┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━┓
+┃ Buffer                                                         ┃ Count       ┃
+┡━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━┩
+│ sky130_fd_sc_hd__buf_2                                         │ 3           │
+│ sky130_fd_sc_hd__buf_4                                         │ 1           │
+│ sky130_fd_sc_hd__clkbuf_16                                     │ 9           │
+│ sky130_fd_sc_hd__clkbuf_4                                      │ 4           │
+│ sky130_fd_sc_hd__clkdlybuf4s25_1                               │ 52          │
+│ sky130_fd_sc_hd__dlygate4sd3_1                                 │ 33          │
+└────────────────────────────────────────────────────────────────┴─────────────┘
