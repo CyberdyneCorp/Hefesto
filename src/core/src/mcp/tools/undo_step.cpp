@@ -20,17 +20,6 @@ namespace hefesto::mcp::tools {
 
 namespace {
 
-// Drops the undone steps (the redo list) when the undo log offers it; the
-// log of this release has no public call for it, so the reverted step stays
-// redoable until the next recorded change discards it (reported as an open
-// item of m11-agent-mcp-server round 1).
-template <typename Log>
-void drop_redo(Log& log) {
-  if constexpr (requires { log.discard_redo(); }) {
-    log.discard_redo();
-  }
-}
-
 // Reverts the steps made since `mark`: they are merged into one, which is
 // undone through the `undo` command (its magic-compat rule, notes and
 // redisplay), and dropped.
@@ -47,7 +36,7 @@ void roll_back(CallContext& context, const undo::StepMark& mark) {
   } else {
     (void)log.undo(*context.editor, 1);
   }
-  drop_redo(log);
+  log.discard_redo();  // not kept for redo (Q-AGENT-21)
 }
 
 ToolResult stopped_result(StopReason reason, ToolResult partial) {

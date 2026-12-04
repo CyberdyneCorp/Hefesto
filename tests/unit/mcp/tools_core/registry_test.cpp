@@ -247,6 +247,7 @@ TEST_CASE("Cancelled edit is rolled back", "[cap:agent-mcp-server][req:Cancellat
   CHECK(first_code(result.value()) == codes::kCancelled);
   CHECK(e.s.rects(e.mt.metal1) == std::vector<db::Rect>{{100, 100, 104, 104}});
   CHECK(e.s.editor.undo.position() == position);  // no done step for the call
+  CHECK(e.s.editor.undo.step_count() == position);  // and none kept for redo
   CHECK_FALSE(ui::state(e.s.editor).interrupt_pending.load());
   e.s.ok("undo");  // the user's own step is still there
   CHECK(e.s.rects(e.mt.metal1).empty());
