@@ -24,7 +24,7 @@ Renders in `docs/images/ui/` (`m13-fill-density.png`, `-light`) are not made yet
 | Recipe picker | Fill recipe registry; Fill recipe and rule-set data | dropdown input of the M4 boards; names in JetBrains Mono | Recipe dropdown `sky130-fill · PDK default` with its kind, style, tech, tile and halo; the open list per PDK (sky130-fill / sky130-fill-extent; gf180mcu-native default / gf180mcu-metfill; IHP native lattice) with the "PDK default" badge, pins 1–2 | 10.2 (model), 10.3 | | planned |
 | gf180mcu metfill layers note | Fill recipe registry (Q-TAPEOUT-6) | "Status is never color-only": ▲ with text | picker note: `difffill`/`polyfill` warn ▲ TAPEOUT-FILLGEN-010, pin 2 | 10.3 | | planned |
 | Clamp option | Fill recipe registry; sky130 tiled fill generation (Q-TAPEOUT-4) | segmented control of the M2–M10 boards | `Clamp` reference / extent; `extent` selects `sky130-fill-extent`; the ▲ TAPEOUT-FILLGEN-004 off-origin note, pin 3 | 10.2, 10.3 | | planned |
-| GDS layers option | Fill recipe registry (Q-TAPEOUT-9) | segmented control | `GDS layers` x/99 / x/28 with the remap list, pin 3 (see open item 1) | 10.2, 10.3 | | planned |
+| GDS layers option | Fill recipe registry (Q-TAPEOUT-9) | segmented control | `GDS layers` x/99 / x/28 with the remap list; issues `fillgen run -gds_layers` (Q-TAPEOUT-79), pin 3 | 10.2, 10.3 | | planned |
 | Layers and Keep tile files | Fill recipe registry; In-process execution on every platform (Q-TAPEOUT-47) | dropdown; check box | `Layers` "All fill layers (8)"; `Keep tile files` `-keep`; output and fill cell names, pin 1 | 10.3 | | planned |
 | Command rows | Fill and density commands (Q-TAPEOUT-44) | "Typography": commands in JetBrains Mono | `fillgen run -recipe sky130-fill`, `density check`, pin 1 | 10.2, 10.3 | | planned |
 | Generate fill, Clear fill, Check density | Fill output and regeneration; Fill and density commands | primary (ember) for the main action, ghost and secondary for the rest | footer buttons of the two sections, pin 1 | 10.3 | | planned |
@@ -67,9 +67,9 @@ Renders in `docs/images/ui/` (`m13-fill-density.png`, `-light`) are not made yet
 
 ## Open items for the round integration
 
-1. `fillgen run` has no flag for `gds_layers` (spec "Fill and density commands" lists `-recipe`, `-keep`, `-o` only), so the panel's x/99 / x/28 segment has no console line to issue. The board draws the segment and the notes say SHELL keeps it disabled unless the recipe or a shuttle profile sets it. A proposed decision row (add `fillgen run -gds_layers x99|x28`) is reported to the user.
+1. Resolved by Q-TAPEOUT-79 (a), approved 2026-12-02: "Fill and density commands" now has `fillgen run -gds_layers x99|x28` (and `hefesto-cli --fill -gds_layers`), so the panel's x/99 / x/28 segment issues that flag; its default comes from the recipe or the shuttle profile. The board note says so.
 2. `hefesto-design-system` has no heat-map (sequential) scale token. The board uses a lightness ramp from surface-2 (#20242B) to the icon token (#C9CED6), so no hue can be mistaken for a layer and the white selection stays distinct. A token row in "Color tokens and themes" belongs to the design-system owner.
-3. The IHP recipe id on the board (`ihp-sg13g2-native`) is illustrative; task 3.2 fixes the id in `assets/tapeout/fill/ihp.json`, and the board is updated to match.
+3. Resolved: task 3.2 fixed the IHP recipe id as `ihp-native` in `assets/tapeout/fill/ihp.json`, and the board uses it.
 4. `hefesto-design-system` "Screen patterns follow the reference mockups" needs a bullet for this screen (scenario "New screen"): "Fill and density: a Tapeout > Fill & Density… panel (recipe and options, run and cancel, fill status, rule results with failing windows and imported KLayout values), a per-layer density heat map and a dimmed fill overlay". That spec is outside this workstream.
 
 ## Sign-off

@@ -30,9 +30,10 @@ values come from:
 - IHP-Open-PDK 5e6d592e (Apache-2.0): `density.drc`, `layers_def.drc` and
   `sg13g2_tech_default.json`.
 
-`gf180mcu-native` is provisional (target 0.50 per layer, 100 µm window)
-until TAPEOUT-FILL-DEN-10 captures the gf180mcu density deck's window rules
-(Q-TAPEOUT-7, tasks.md 4.5).
+`gf180mcu-native` is provisional (target 0.50 per layer, 100 µm window and
+step; Q-TAPEOUT-123) until tasks.md 4.5 folds in the gf180mcu density deck's
+global rules (DCF.1b, PL.8, M1.4–M5.4, MT.3; Q-TAPEOUT-77), captured in
+TAPEOUT-FILL-DEN-10. The deck has no window rules (Q-TAPEOUT-7).
 
 ## Format (schema 1)
 

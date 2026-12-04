@@ -11,7 +11,7 @@
       "step_um": 100,
       "provisional": true,
       "rule_set": "gf180mcu-precheck",
-      "note": "Provisional (Q-TAPEOUT-7): target 0.50 per layer and a 100 um window until TAPEOUT-FILL-DEN-10 captures the window rules of the gf180mcu density deck (tasks.md 4.5). The lattice follows the metfill slot geometry and obstruction halo; layers a variant lacks are skipped.",
+      "note": "Provisional (Q-TAPEOUT-7, Q-TAPEOUT-123): target 0.50 per layer over a 100 um window, 100 um step, until tasks.md 4.5 retargets it from the gf180mcu density deck's global rules (DCF.1b, PL.8, M1.4-M5.4, MT.3; Q-TAPEOUT-77), captured in TAPEOUT-FILL-DEN-10. The lattice follows the metfill slot geometry and obstruction halo; layers a variant lacks are skipped.",
       "layers": [
         { "name": "COMP", "gds": [22, 4], "drawn": [22, 0], "target": 0.50, "lattice": { "cell_um": 2.0, "pitch_um": 3.0, "drawn_spacing_um": 2.01, "source": { "file": "gf180mcuD/libs.tech/magic/gf180mcuD-cifout.tech", "ref": "open_pdks 5740c4a81c42f9fe4af5ef2ee258a99151053d28", "rule": "style metfill: slots 0 2000 1000 (2 um fill, 1 um space); obstruct grow 2010", "lines": "653-688" } }, "source": { "file": "gf180mcuD/libs.tech/magic/gf180mcuD-cifout.tech", "ref": "open_pdks 5740c4a81c42f9fe4af5ef2ee258a99151053d28", "rule": "style gdsii: DIFFFILL calma 22 4", "lines": "85-87" } },
         { "name": "Poly2", "gds": [30, 4], "drawn": [30, 0], "target": 0.50, "lattice": { "cell_um": 2.0, "pitch_um": 3.0, "drawn_spacing_um": 2.01, "source": { "file": "gf180mcuD/libs.tech/magic/gf180mcuD-cifout.tech", "ref": "open_pdks 5740c4a81c42f9fe4af5ef2ee258a99151053d28", "rule": "style metfill: slots 0 2000 1000 (2 um fill, 1 um space); obstruct grow 2010", "lines": "653-688" } }, "source": { "file": "gf180mcuD/libs.tech/magic/gf180mcuD-cifout.tech", "ref": "open_pdks 5740c4a81c42f9fe4af5ef2ee258a99151053d28", "rule": "style gdsii: POLYFILL calma 30 4", "lines": "290-292" } },
@@ -22,7 +22,7 @@
         { "name": "Metal5", "gds": [81, 4], "drawn": [81, 0], "target": 0.50, "lattice": { "cell_um": 2.0, "pitch_um": 3.0, "drawn_spacing_um": 2.01, "source": { "file": "gf180mcuD/libs.tech/magic/gf180mcuD-cifout.tech", "ref": "open_pdks 5740c4a81c42f9fe4af5ef2ee258a99151053d28", "rule": "style metfill: slots 0 2000 1000 (2 um fill, 1 um space); obstruct grow 2010", "lines": "653-688" } }, "source": { "file": "gf180mcuD/libs.tech/magic/gf180mcuD-cifout.tech", "ref": "open_pdks 5740c4a81c42f9fe4af5ef2ee258a99151053d28", "rule": "style gdsii: M5FILL calma 81 4", "lines": "488-490" } }
       ],
       "blockages": ["111/5", "152/5"],
-      "source": { "file": "gf180mcu KLayout density deck (rules only)", "ref": "pending TAPEOUT-FILL-DEN-10", "rule": "Q-TAPEOUT-7: provisional target 0.50 per layer" }
+      "source": { "file": "gf180mcu KLayout density deck (rules only)", "ref": "pending tasks.md 4.5 (TAPEOUT-FILL-DEN-10 global rules, Q-TAPEOUT-77)", "rule": "Q-TAPEOUT-7, Q-TAPEOUT-123: provisional target 0.50 per layer" }
     },
     {
       "id": "gf180mcu-metfill",
@@ -53,7 +53,7 @@
         { "name": "PR_bndry", "gds": [0, 0] },
         { "name": "prBoundary (Caravel precheck)", "gds": [235, 4] }
       ],
-      "note": "The gf180mcu density deck's window rules are added by tasks.md 4.5 from TAPEOUT-FILL-DEN-10 (Q-TAPEOUT-7).",
+      "note": "The gf180mcu density deck's global rules (DCF.1b, PL.8, M1.4-M5.4, MT.3; Q-TAPEOUT-77) are added by tasks.md 4.5 from TAPEOUT-FILL-DEN-10; the deck has no window rules.",
       "rules": [
         { "id": "comp.density", "layer": "22/0 + 22/4", "scope": "global", "max": 0.70, "source": { "file": "checks/drc_checks/klayout/gf180mcu_density.lydrc", "ref": "mpw_precheck 0941bdc1b62b5c3f99c8683bd11199d330af2ef3", "rule": "comp.density: 0.7 max comp density", "lines": "26-38" } }
       ]

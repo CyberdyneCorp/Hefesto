@@ -1027,7 +1027,7 @@ Sources:
   - (a) Add `fillgen run -gds_layers x99|x28` and the matching hefesto-cli flag; the default comes from the recipe or shuttle profile.
   - (b) x/28 only through a project recipe file or a shuttle profile; the panel segment is read-only.
 - Recommendation: (a).
-- Implemented: nothing yet (COMMANDS 9.1, round 3); the board keeps the segment disabled unless the recipe or a profile sets it.
+- Implemented: the board's x/99 / x/28 segment issues `fillgen run -gds_layers x99|x28` (`docs/design/mockups/FillDensity.dc.html`); the command and the CLI flag land with COMMANDS (task 9.1, round 3).
 - Resolution: approved 2026-12-02 with (a): `fillgen run -gds_layers x99|x28` and the matching `hefesto-cli --fill` flag are in "Fill and density commands" (spec scenario "x/28 from the command line"); implemented by COMMANDS (task 9.1, round 3).
 
 ### Q-TAPEOUT-100: Tiny Tapeout tile table of the built-in profiles
