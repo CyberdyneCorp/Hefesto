@@ -237,7 +237,7 @@ std::string new_session_id() {
   static_cast<void>(std::strftime(stamp, sizeof stamp, "%Y%m%dT%H%M%SZ", &utc));
   std::random_device rd;
   char suffix[16] = {};
-  static_cast<void>(std::snprintf(suffix, sizeof suffix, "-%08x", static_cast<unsigned>(rd())));
+  static_cast<void>(std::snprintf(suffix, sizeof suffix, "-%08x", rd()));
   return std::string{stamp} + suffix;
 }
 
