@@ -1,0 +1,142 @@
+Reading timing models for corner nom_tt_025C_1v80…
+Reading timing library for the 'nom_tt_025C_1v80' corner at '/pdk/sky130A/libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__tt_025C_1v80.lib'…
+Reading OpenROAD database at '/design/runs/fixture/25-openroad-ioplacement/SPM_example.odb'…
+Reading design constraints file at '/nix/store/1pkfh3p98m8i3jp642n3bznpjfq65i6m-python3-3.13.9-env/lib/python3.13/site-packages/librelane/scripts/base.sdc'…
+[INFO] Using clock wb_clk_i…
+[INFO] Setting output delay to: 5.0
+[INFO] Setting input delay to: 5.0
+[INFO] Setting load to: 0.033442
+[INFO] Setting clock uncertainty to: 0.25
+[INFO] Setting clock transition to: 0.1499999999999999944488848768742172978818416595458984375
+[INFO] Setting timing derate to: 5.0%
+[INFO] Setting signal min routing layer to: met1 and clock min routing layer to met1. 
+[INFO] Setting signal max routing layer to: met4 and clock max routing layer to met4. 
++ global_placement -density 0.1550523 -routability_driven -pad_right 0 -pad_left 0 -init_wirelength_coef 0.25
+[INFO GPL-0001] ---- Initialize GPL Main Data Structures
+[INFO GPL-0002] DBU: 1000
+[INFO GPL-0003] SiteSize: (  0.460  2.720 ) um
+[INFO GPL-0004] CoreBBox: (  5.520 10.880 ) ( 594.320 587.520 ) um
+[INFO GPL-0036] Movable instances area:      12667.149 um^2
+[INFO GPL-0037] Total instances area:        20283.203 um^2
+[INFO GPL-0035] Pin density area adjust:       959.163 um^2
+[INFO GPL-0032] ---- Initialize Region: Top-level
+[INFO GPL-0006] Number of instances:              6398
+[INFO GPL-0007] Movable instances:                1159
+[INFO GPL-0008] Fixed instances:                  5239
+[INFO GPL-0009] Dummy instances:                     0
+[INFO GPL-0010] Number of nets:                   1526
+[INFO GPL-0011] Number of pins:                   4293
+[INFO GPL-0012] Die BBox:  (  0.000  0.000 ) ( 600.000 600.000 ) um
+[INFO GPL-0013] Core BBox: (  5.520 10.880 ) ( 594.320 587.520 ) um
+[INFO GPL-0016] Core area:                  339525.632 um^2
+[INFO GPL-0014] Region name: top-level.
+[INFO GPL-0015] Region area:                339525.632 um^2
+[INFO GPL-0017] Fixed instances area:         7616.054 um^2
+[INFO GPL-0018] Movable instances area:      13626.312 um^2
+[INFO GPL-0019] Utilization:                     4.105 %
+[INFO GPL-0020] Standard cells area:         13626.312 um^2
+[INFO GPL-0021] Large instances area:            0.000 um^2
+[INFO GPL-0005] ---- Execute Conjugate Gradient Initial Placement.
+[INFO GPL-0051] Source of initial instance position counters:
+	Odb location = 1159	Core center = 0	Region center = 0
+[InitialPlace]  Iter: 1 conjugate gradient residual: 0.00000560 HPWL: 62446010
+[InitialPlace]  Iter: 2 conjugate gradient residual: 0.00000756 HPWL: 42148134
+[InitialPlace]  Iter: 3 conjugate gradient residual: 0.00000387 HPWL: 40013939
+[InitialPlace]  Iter: 4 conjugate gradient residual: 0.00000383 HPWL: 39133937
+[InitialPlace]  Iter: 5 conjugate gradient residual: 0.00000569 HPWL: 38713445
+[INFO GPL-0033] ---- Initialize Nesterov Region: Top-level
+[INFO GPL-0023] Placement target density:       0.1551
+[INFO GPL-0024] Movable insts average area:     11.757 um^2
+[INFO GPL-0025] Ideal bin area:                 75.826 um^2
+[INFO GPL-0026] Ideal bin count:                  4477
+[INFO GPL-0027] Total bin area:             339525.632 um^2
+[INFO GPL-0028] Bin count (X, Y):          64 ,     64
+[INFO GPL-0029] Bin size (W * H):       9.200 *  9.010 um
+[INFO GPL-0030] Number of bins:                   4096
+[INFO GPL-0007] ---- Execute Nesterov Global Placement.
+[INFO GPL-0031] HPWL: Half-Perimeter Wirelength
+Iteration | Overflow |     HPWL (um) |  HPWL(%) |   Penalty | Group
+---------------------------------------------------------------
+        0 |   0.6161 |  3.309175e+04 |   +0.00% |  8.55e-14 |      
+[INFO GPL-0038] Routability snapshot saved at iter = 2
+        1 |   0.5846 |  3.335195e+04 |          |           |      
+       10 |   0.4870 |  3.282384e+04 |   -0.81% |  1.39e-13 |      
+       20 |   0.4909 |  3.254609e+04 |   -0.85% |  2.27e-13 |      
+       30 |   0.4830 |  3.257142e+04 |   +0.08% |  3.69e-13 |      
+       40 |   0.4767 |  3.253749e+04 |   -0.10% |  6.02e-13 |      
+       50 |   0.4759 |  3.251790e+04 |   -0.06% |  9.80e-13 |      
+       60 |   0.4723 |  3.255873e+04 |   +0.13% |  1.60e-12 |      
+       70 |   0.4729 |  3.256072e+04 |   +0.01% |  2.60e-12 |      
+       80 |   0.4678 |  3.269338e+04 |   +0.41% |  4.24e-12 |      
+       90 |   0.4608 |  3.277163e+04 |   +0.24% |  6.90e-12 |      
+      100 |   0.4589 |  3.276488e+04 |   -0.02% |  1.12e-11 |      
+      110 |   0.4694 |  3.264105e+04 |   -0.38% |  1.83e-11 |      
+      120 |   0.4781 |  3.259534e+04 |   -0.14% |  2.98e-11 |      
+      130 |   0.4643 |  3.272280e+04 |   +0.39% |  4.86e-11 |      
+      140 |   0.4589 |  3.282752e+04 |   +0.32% |  7.91e-11 |      
+      150 |   0.4570 |  3.298304e+04 |   +0.47% |  1.29e-10 |      
+      160 |   0.4555 |  3.304315e+04 |   +0.18% |  2.10e-10 |      
+      170 |   0.4524 |  3.287676e+04 |   -0.50% |  3.42e-10 |      
+      180 |   0.4456 |  3.285940e+04 |   -0.05% |  5.57e-10 |      
+      190 |   0.4400 |  3.316343e+04 |   +0.93% |  9.07e-10 |      
+      200 |   0.4313 |  3.297039e+04 |   -0.58% |  1.48e-09 |      
+      210 |   0.4164 |  3.315497e+04 |   +0.56% |  2.41e-09 |      
+      220 |   0.3979 |  3.323748e+04 |   +0.25% |  3.92e-09 |      
+      230 |   0.3751 |  3.326539e+04 |   +0.08% |  6.39e-09 |      
+      240 |   0.3488 |  3.333419e+04 |   +0.21% |  1.04e-08 |      
+      250 |   0.3318 |  3.340789e+04 |   +0.22% |  1.55e-08 |      
+      260 |   0.3110 |  3.349949e+04 |   +0.27% |  2.28e-08 |      
+[INFO GPL-0040] Routability iteration: 1
+[INFO GPL-0041] Total routing overflow: 0.0000
+[INFO GPL-0042] Number of overflowed tiles: 0 (0.00%)
+[INFO GPL-0043] Average top 0.5% routing congestion: 0.7179
+[INFO GPL-0044] Average top 1.0% routing congestion: 0.6867
+[INFO GPL-0045] Average top 2.0% routing congestion: 0.6612
+[INFO GPL-0046] Average top 5.0% routing congestion: 0.6165
+[INFO GPL-0047] Routability iteration weighted routing congestion: 0.7023
+[INFO GPL-0050] Weighted routing congestion is lower than target routing congestion(1.0100), end routability optimization.
+[INFO GPL-0090] Routability finished. Target routing congestion achieved succesfully.
+Iteration | Overflow |     HPWL (um) |  HPWL(%) |   Penalty | Group
+---------------------------------------------------------------
+      270 |   0.2854 |  3.352744e+04 |   +0.08% |  3.36e-08 |      
+      280 |   0.2642 |  3.367779e+04 |   +0.45% |  4.95e-08 |      
+      290 |   0.2466 |  3.390174e+04 |   +0.66% |  7.29e-08 |      
+      300 |   0.2274 |  3.411903e+04 |   +0.64% |  1.07e-07 |      
+      310 |   0.2081 |  3.431965e+04 |   +0.59% |  1.58e-07 |      
+      320 |   0.1885 |  3.459045e+04 |   +0.79% |  2.33e-07 |      
+      330 |   0.1683 |  3.473255e+04 |   +0.41% |  3.43e-07 |      
+      340 |   0.1508 |  3.502217e+04 |   +0.83% |  5.06e-07 |      
+      350 |   0.1259 |  3.529759e+04 |   +0.79% |  7.45e-07 |      
+      360 |   0.1096 |  3.558101e+04 |   +0.80% |  1.10e-06 |      
+      365 |   0.0985 |  3.570967e+04 |          |  1.38e-06 |      
+---------------------------------------------------------------
+[INFO GPL-1001] Global placement finished at iteration 365
+[INFO GPL-1003] Routability mode iteration count: 262
+[INFO GPL-1005] Routability final weighted congestion: 0.6974
+[INFO GPL-1002] Placed Cell Area            13626.3120
+[INFO GPL-1003] Available Free Area         331909.5776
+[INFO GPL-1004] Minimum Feasible Density        0.0500 (cell_area / free_area)
+[INFO GPL-1006]   Suggested Target Densities:
+[INFO GPL-1007]     - For 90% usage of free space: 0.0456
+[INFO GPL-1008]     - For 80% usage of free space: 0.0513
+[INFO GPL-1009]     - For 50% usage of free space: 0.0821
+[INFO GPL-1011] Original area (um^2): 13626.31
+[INFO GPL-1012] Total routability artificial inflation: 0.00 (+0.00%)
+[INFO GPL-1014] Final placement area: 13626.31 (+0.00%)
+Setting global connections for newly added cells…
+[INFO] Setting global connections...
+[INFO ODB-0403] 0 connections made, 0 conflicts skipped.
+Updating metrics…
+Cell type report:                       Count       Area
+  Fill cell                               424    1591.53
+  Tap cell                               4815    6024.53
+  Buffer                                   38     190.18
+  Inverter                                208     780.75
+  Sequential cell                         235    6009.51
+  Multi-Input combinational cell          678    5686.70
+  Total                                  6398   20283.20
+Writing OpenROAD database to '/design/runs/fixture/28-openroad-globalplacement/SPM_example.odb'…
+Writing netlist to '/design/runs/fixture/28-openroad-globalplacement/SPM_example.nl.v'…
+Writing powered netlist to '/design/runs/fixture/28-openroad-globalplacement/SPM_example.pnl.v'…
+Writing layout to '/design/runs/fixture/28-openroad-globalplacement/SPM_example.def'…
+Writing timing constraints to '/design/runs/fixture/28-openroad-globalplacement/SPM_example.sdc'…

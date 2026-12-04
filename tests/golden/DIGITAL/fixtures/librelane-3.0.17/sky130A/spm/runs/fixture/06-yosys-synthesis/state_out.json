@@ -1,0 +1,14 @@
+{
+    "json_h": "/design/runs/fixture/05-yosys-jsonheader/spm.h.json",
+    "nl": "/design/runs/fixture/06-yosys-synthesis/spm.nl.v",
+    "metrics": {
+        "design__lint_error__count": 0,
+        "design__lint_timing_construct__count": 0,
+        "design__lint_warning__count": 0,
+        "design__inferred_latch__count": 0,
+        "design__instance__count": 222,
+        "design__instance__area": 3294.4096,
+        "design__instance_unmapped__count": 0,
+        "synthesis__check_error__count": 0
+    }
+}

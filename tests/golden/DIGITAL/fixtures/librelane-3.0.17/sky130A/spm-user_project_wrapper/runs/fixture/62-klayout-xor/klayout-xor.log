@@ -1,0 +1,544 @@
+Using 4 threads…
+Using a tile size of (500 µm)²…
+Reading /design/runs/fixture/57-magic-streamout/SPM_example.magic.gds ..
+Reading /design/runs/fixture/58-klayout-streamout/SPM_example.klayout.gds ..
+--- Running XOR for layer 122/16 ---
+"input" in: xor.drc:109
+    Polygons (raw): 89023 (flat)  55 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+"input" in: xor.drc:109
+    Polygons (raw): 89023 (flat)  55 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+"^" in: xor.drc:109
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+XOR differences: 0
+"output" in: xor.drc:86
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+--- Running XOR for layer 235/4 ---
+"input" in: xor.drc:109
+    Polygons (raw): 1 (flat)  1 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+"input" in: xor.drc:109
+    Polygons (raw): 1 (flat)  1 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+"^" in: xor.drc:109
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+XOR differences: 0
+"output" in: xor.drc:86
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+--- Running XOR for layer 236/0 ---
+"input" in: xor.drc:109
+    Polygons (raw): 83575 (flat)  50 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+"input" in: xor.drc:109
+    Polygons (raw): 83575 (flat)  50 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+"^" in: xor.drc:109
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+XOR differences: 0
+"output" in: xor.drc:86
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+--- Running XOR for layer 64/16 ---
+"input" in: xor.drc:109
+    Polygons (raw): 89023 (flat)  55 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+"input" in: xor.drc:109
+    Polygons (raw): 89023 (flat)  55 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+"^" in: xor.drc:109
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+XOR differences: 0
+"output" in: xor.drc:86
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+--- Running XOR for layer 64/20 ---
+"input" in: xor.drc:109
+    Polygons (raw): 93799 (flat)  53 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+"input" in: xor.drc:109
+    Polygons (raw): 93799 (flat)  53 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+"^" in: xor.drc:109
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+XOR differences: 0
+"output" in: xor.drc:86
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+--- Running XOR for layer 64/5 ---
+"input" in: xor.drc:109
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+"input" in: xor.drc:109
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+"^" in: xor.drc:109
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+XOR differences: 0
+"output" in: xor.drc:86
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+--- Running XOR for layer 64/59 ---
+"input" in: xor.drc:109
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+"input" in: xor.drc:109
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+"^" in: xor.drc:109
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+XOR differences: 0
+"output" in: xor.drc:86
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+--- Running XOR for layer 65/20 ---
+"input" in: xor.drc:109
+    Polygons (raw): 169563 (flat)  142 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+"input" in: xor.drc:109
+    Polygons (raw): 169563 (flat)  142 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+"^" in: xor.drc:109
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+XOR differences: 0
+"output" in: xor.drc:86
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+--- Running XOR for layer 65/44 ---
+"input" in: xor.drc:109
+    Polygons (raw): 9630 (flat)  2 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+"input" in: xor.drc:109
+    Polygons (raw): 9630 (flat)  2 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+"^" in: xor.drc:109
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+XOR differences: 0
+"output" in: xor.drc:86
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+--- Running XOR for layer 66/15 ---
+"input" in: xor.drc:109
+    Polygons (raw): 338 (flat)  2 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+"input" in: xor.drc:109
+    Polygons (raw): 338 (flat)  2 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+"^" in: xor.drc:109
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+XOR differences: 0
+"output" in: xor.drc:86
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+--- Running XOR for layer 66/20 ---
+"input" in: xor.drc:109
+    Polygons (raw): 173070 (flat)  230 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+"input" in: xor.drc:109
+    Polygons (raw): 173070 (flat)  230 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+"^" in: xor.drc:109
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+XOR differences: 0
+"output" in: xor.drc:86
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+--- Running XOR for layer 66/44 ---
+"input" in: xor.drc:109
+    Polygons (raw): 712773 (flat)  1433 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+"input" in: xor.drc:109
+    Polygons (raw): 712773 (flat)  1433 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+"^" in: xor.drc:109
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+XOR differences: 0
+"output" in: xor.drc:86
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+--- Running XOR for layer 67/16 ---
+"input" in: xor.drc:109
+    Polygons (raw): 11673 (flat)  367 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+"input" in: xor.drc:109
+    Polygons (raw): 11673 (flat)  367 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+"^" in: xor.drc:109
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+XOR differences: 0
+"output" in: xor.drc:86
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+--- Running XOR for layer 67/20 ---
+"input" in: xor.drc:109
+    Polygons (raw): 216063 (flat)  5130 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+"input" in: xor.drc:109
+    Polygons (raw): 216063 (flat)  417 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+"^" in: xor.drc:109
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+XOR differences: 0
+"output" in: xor.drc:86
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+--- Running XOR for layer 67/44 ---
+"input" in: xor.drc:109
+    Polygons (raw): 549714 (flat)  5602 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+"input" in: xor.drc:109
+    Polygons (raw): 549714 (flat)  889 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+"^" in: xor.drc:109
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+XOR differences: 0
+"output" in: xor.drc:86
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+--- Running XOR for layer 67/5 ---
+"input" in: xor.drc:109
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+"input" in: xor.drc:109
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+"^" in: xor.drc:109
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+XOR differences: 0
+"output" in: xor.drc:86
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+--- Running XOR for layer 68/16 ---
+"input" in: xor.drc:109
+    Polygons (raw): 187672 (flat)  110 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+"input" in: xor.drc:109
+    Polygons (raw): 187672 (flat)  110 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+"^" in: xor.drc:109
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+XOR differences: 0
+"output" in: xor.drc:86
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+--- Running XOR for layer 68/20 ---
+"input" in: xor.drc:109
+    Polygons (raw): 194528 (flat)  4942 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+"input" in: xor.drc:109
+    Polygons (raw): 205089 (flat)  4885 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+"^" in: xor.drc:109
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+XOR differences: 0
+"output" in: xor.drc:86
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+--- Running XOR for layer 68/44 ---
+"input" in: xor.drc:109
+    Polygons (raw): 9316 (flat)  9316 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+"input" in: xor.drc:109
+    Polygons (raw): 9316 (flat)  7 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+"^" in: xor.drc:109
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+XOR differences: 0
+"output" in: xor.drc:86
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+--- Running XOR for layer 68/5 ---
+"input" in: xor.drc:109
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+"input" in: xor.drc:109
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+"^" in: xor.drc:109
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+XOR differences: 0
+"output" in: xor.drc:86
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+--- Running XOR for layer 69/16 ---
+"input" in: xor.drc:109
+    Polygons (raw): 489 (flat)  489 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+"input" in: xor.drc:109
+    Polygons (raw): 489 (flat)  489 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+"^" in: xor.drc:109
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+XOR differences: 0
+"output" in: xor.drc:86
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+--- Running XOR for layer 69/20 ---
+"input" in: xor.drc:109
+    Polygons (raw): 3489 (flat)  3489 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+"input" in: xor.drc:109
+    Polygons (raw): 11454 (flat)  4545 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+"^" in: xor.drc:109
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+XOR differences: 0
+"output" in: xor.drc:86
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+--- Running XOR for layer 69/44 ---
+"input" in: xor.drc:109
+    Polygons (raw): 3562 (flat)  3562 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+"input" in: xor.drc:109
+    Polygons (raw): 3562 (flat)  5 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+"^" in: xor.drc:109
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+XOR differences: 0
+"output" in: xor.drc:86
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+--- Running XOR for layer 69/5 ---
+"input" in: xor.drc:109
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+"input" in: xor.drc:109
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+"^" in: xor.drc:109
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+XOR differences: 0
+"output" in: xor.drc:86
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+--- Running XOR for layer 70/16 ---
+"input" in: xor.drc:109
+    Polygons (raw): 118 (flat)  118 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+"input" in: xor.drc:109
+    Polygons (raw): 118 (flat)  118 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+"^" in: xor.drc:109
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+XOR differences: 0
+"output" in: xor.drc:86
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+--- Running XOR for layer 70/20 ---
+"input" in: xor.drc:109
+    Polygons (raw): 988 (flat)  988 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+"input" in: xor.drc:109
+    Polygons (raw): 2964 (flat)  1109 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+"^" in: xor.drc:109
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+XOR differences: 0
+"output" in: xor.drc:86
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+--- Running XOR for layer 70/44 ---
+"input" in: xor.drc:109
+    Polygons (raw): 3408 (flat)  3408 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+"input" in: xor.drc:109
+    Polygons (raw): 3408 (flat)  4 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+"^" in: xor.drc:109
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+XOR differences: 0
+"output" in: xor.drc:86
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+--- Running XOR for layer 70/5 ---
+"input" in: xor.drc:109
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+"input" in: xor.drc:109
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+"^" in: xor.drc:109
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+XOR differences: 0
+"output" in: xor.drc:86
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+--- Running XOR for layer 71/16 ---
+"input" in: xor.drc:109
+    Polygons (raw): 8 (flat)  8 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+"input" in: xor.drc:109
+    Polygons (raw): 8 (flat)  8 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+"^" in: xor.drc:109
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+XOR differences: 0
+"output" in: xor.drc:86
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+--- Running XOR for layer 71/20 ---
+"input" in: xor.drc:109
+    Polygons (raw): 8 (flat)  8 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+"input" in: xor.drc:109
+    Polygons (raw): 868 (flat)  17 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+"^" in: xor.drc:109
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+XOR differences: 0
+"output" in: xor.drc:86
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+--- Running XOR for layer 71/5 ---
+"input" in: xor.drc:109
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+"input" in: xor.drc:109
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+"^" in: xor.drc:109
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+XOR differences: 0
+"output" in: xor.drc:86
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+--- Running XOR for layer 78/44 ---
+"input" in: xor.drc:109
+    Polygons (raw): 94004 (flat)  56 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+"input" in: xor.drc:109
+    Polygons (raw): 94004 (flat)  56 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+"^" in: xor.drc:109
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+XOR differences: 0
+"output" in: xor.drc:86
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+Warning: --- Skipping 81/14… ---
+--- Running XOR for layer 81/23 ---
+"input" in: xor.drc:109
+    Polygons (raw): 4 (flat)  1 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+"input" in: xor.drc:109
+    Polygons (raw): 4 (flat)  1 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+"^" in: xor.drc:109
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+XOR differences: 0
+"output" in: xor.drc:86
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+--- Running XOR for layer 81/4 ---
+"input" in: xor.drc:109
+    Polygons (raw): 93799 (flat)  53 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+"input" in: xor.drc:109
+    Polygons (raw): 93799 (flat)  53 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+"^" in: xor.drc:109
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+XOR differences: 0
+"output" in: xor.drc:86
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+--- Running XOR for layer 83/44 ---
+"input" in: xor.drc:109
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+"input" in: xor.drc:109
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+"^" in: xor.drc:109
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+XOR differences: 0
+"output" in: xor.drc:86
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+--- Running XOR for layer 93/44 ---
+"input" in: xor.drc:109
+    Polygons (raw): 98614 (flat)  54 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+"input" in: xor.drc:109
+    Polygons (raw): 98614 (flat)  54 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+"^" in: xor.drc:109
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+XOR differences: 0
+"output" in: xor.drc:86
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+--- Running XOR for layer 94/20 ---
+"input" in: xor.drc:109
+    Polygons (raw): 98614 (flat)  54 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+"input" in: xor.drc:109
+    Polygons (raw): 98614 (flat)  54 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+"^" in: xor.drc:109
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+XOR differences: 0
+"output" in: xor.drc:86
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+--- Running XOR for layer 95/20 ---
+"input" in: xor.drc:109
+    Polygons (raw): 84004 (flat)  58 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+"input" in: xor.drc:109
+    Polygons (raw): 84004 (flat)  58 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+"^" in: xor.drc:109
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+XOR differences: 0
+"output" in: xor.drc:86
+    Polygons (raw): 0 (flat)  0 (hierarchical)
+    Elapsed: <t>  Memory: <m>
+---
+Total XOR differences: 0
+Writing report database: /design/runs/fixture/62-klayout-xor/xor.xml ..
+Total elapsed: <t>  Memory: <m>
+/design/runs/fixture/57-magic-streamout/SPM_example.magic.gds
+/design/runs/fixture/58-klayout-streamout/SPM_example.klayout.gds
+%OL_METRIC_I design__xor_difference__count 0
