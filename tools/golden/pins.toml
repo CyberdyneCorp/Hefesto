@@ -338,9 +338,11 @@ apt_packages = ["python3-yaml"]  # at base_image.apt_snapshot
 #   commit: the specs' reference 8494d4fe (pyproject version 3.0.17). The tag 3.0.17 is its parent 64ef8080
 #     (GitHub refs API of librelane/librelane; the compare API puts 8494d4fe one commit ahead, "bugfix: crash on
 #     string metrics with spaces"); the image reports the same version string.
-#   pdk: the ciel release of scripts/fetch_pdk.py OPEN_PDKS_PIN with the GitHub release asset digests. LibreLane
-#     3.0.17's own pdk_hashes.yaml names sky130 8afc8346; with --manual-pdk the run uses the pinned release as is
-#     (the difference is what Q-DIGITAL-2 records for a user's run).
+#   pdk: the ciel release of the open_pdks commit LibreLane 3.0.17's own pdk_hashes.yaml names for sky130
+#     (8afc8346), with the GitHub release asset digests. Hefesto's PDK data sets pin 5740c4a8 (scripts/fetch_pdk.py
+#     OPEN_PDKS_PIN), whose libs.tech/librelane/config.tcl already uses the newer CELL_LIBS name: LibreLane 3.0.17
+#     finds no Liberty file there and stops in Yosys.Synthesis ("Missing -liberty", run 47266042866). The fixtures
+#     therefore use the PDK LibreLane 3.0.17 was released against (proposed Q-DIGITAL-36); --manual-pdk is kept.
 #   tested_versions: exactly ["3.0.17"] (Q-DIGITAL-19); a version joins only after the live case DF-RUN-15 passes.
 [tools.librelane]
 repo = "https://github.com/librelane/librelane"
@@ -363,12 +365,13 @@ use = "ci-only"
 family = "sky130"
 variant = "sky130A"
 scl = "sky130_fd_sc_hd"
-release = "sky130-5740c4a81c42f9fe4af5ef2ee258a99151053d28"
+release = "sky130-8afc8346a57fe1ab7934ba5a6056ea8b43078e71"
 pdk_hashes_sky130 = "8afc8346a57fe1ab7934ba5a6056ea8b43078e71"
+hefesto_data_set = "5740c4a81c42f9fe4af5ef2ee258a99151053d28"  # not compatible with 3.0.17 (see above)
 assets = [
-  { name = "common.tar.zst", sha256 = "465dc8ccf2d2e967f05a361a2b5c357f79942b65fc7d5490cdded6d15fd61324" },
-  { name = "sky130_fd_sc_hd.tar.zst", sha256 = "15764abb78a562207db124c756e676fbbd14b9c5c016bb116134fad1ffb8be5a" },
-  { name = "sky130_fd_pr.tar.zst", sha256 = "e4d4a9d0b05c0f8e46e344966d58591eb5b548218dc4e69c355e36270f6dec19" },
+  { name = "common.tar.zst", sha256 = "be8a548341fd9177af9e461ad7b4fdd89afbe03dba68dc42d155321fdc3f86bf" },
+  { name = "sky130_fd_sc_hd.tar.zst", sha256 = "17047505cfff30841bf53960b8cbf9e7c79b2a3bbb2ebec0bb254eb441e4ce1e" },
+  { name = "sky130_fd_pr.tar.zst", sha256 = "0ce4d03701a750ee0d697d03536cb2e3ec89c8c7f4ca37d1a7736d546874fae6" },
   # The PDK's default pad library: LibreLane checks PAD_LEFS, PAD_GDS and PAD_CDLS paths when it loads sky130A.
-  { name = "sky130_fd_io.tar.zst", sha256 = "df37a988fee898802ff314af3bee123e7d70ba528d815141eaea6fe639c05bd8" },
+  { name = "sky130_fd_io.tar.zst", sha256 = "74fb482cba90c464527fc1471651cff796bba37f483c25bdb854dabe6ebd5812" },
 ]

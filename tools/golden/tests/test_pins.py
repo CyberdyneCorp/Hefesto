@@ -191,15 +191,15 @@ class LibreLanePinTest(unittest.TestCase):
         sys.modules[spec.name] = fetch_pdk
         spec.loader.exec_module(fetch_pdk)
         pdk = self.pin["pdk"]
-        self.assertEqual(pdk["release"], f"sky130-{fetch_pdk.OPEN_PDKS_PIN}")
+        # LibreLane 3.0.17's own sky130 commit (pdk_hashes.yaml); Hefesto's data set is recorded beside it.
+        self.assertEqual(pdk["release"], f"sky130-{pdk['pdk_hashes_sky130']}")
+        self.assertEqual(pdk["hefesto_data_set"], fetch_pdk.OPEN_PDKS_PIN)
         self.assertEqual((pdk["variant"], pdk["scl"]), ("sky130A", "sky130_fd_sc_hd"))
         names = [a["name"] for a in pdk["assets"]]
         self.assertEqual(names[0], "common.tar.zst")
         self.assertIn("sky130_fd_sc_hd.tar.zst", names)
         for asset in pdk["assets"]:
             self.assertRegex(asset["sha256"], r"^[0-9a-f]{64}$")
-        signoff = load_pins()["signoff_ref"]["pdk"]["sky130A"]
-        self.assertEqual(pdk["assets"][0]["sha256"], signoff["sha256"])  # the same common.tar.zst
 
 
 if __name__ == "__main__":
