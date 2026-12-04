@@ -209,8 +209,18 @@ def plan_prune(sizes: dict[str, int], cap: int = MAX_RUN_BYTES) -> tuple[list[st
             kept.remove(rel)
             for_cap.append(rel)
             total -= sizes[rel]
+    # Last resort: the largest step logs and reports (final/ and the step JSON files stay).
+    for rel in sorted((r for r in kept if STEP_DIR.match(r) and r.split("/")[-1] not in KEEP_STEP),
+                      key=lambda r: (-sizes[r], r)):
+        if total <= cap:
+            break
+        kept.remove(rel)
+        for_cap.append(rel)
+        total -= sizes[rel]
     if total > cap:
-        raise SystemExit(f"pruned run is {total} bytes, over the {cap}-byte cap after removing {CAP_ORDER}")
+        largest = sorted(kept, key=lambda r: -sizes[r])[:25]
+        raise SystemExit(f"pruned run is {total} bytes, over the {cap}-byte cap; largest kept files:\n"
+                         + "\n".join(f"  {sizes[r]:>12} {r}" for r in largest))
     return kept, by_rule, sorted(for_cap)
 
 

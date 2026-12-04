@@ -77,6 +77,12 @@ class PruneTest(unittest.TestCase):
         with self.assertRaises(SystemExit):
             job.plan_prune({"final/gds/spm.gds": 100}, cap=10)
 
+    def test_cap_then_drops_the_largest_step_logs(self):
+        sizes = {"final/gds/spm.gds": 10, "01-a/a.log": 30, "02-b/reports/b.rpt": 20, "02-b/state_out.json": 5}
+        kept, _, for_cap = job.plan_prune(sizes, cap=36)
+        self.assertEqual(for_cap, ["01-a/a.log"])
+        self.assertIn("02-b/state_out.json", kept)
+
     def test_prune_writes_a_normalized_tree_with_pruned_txt(self):
         with tempfile.TemporaryDirectory() as tmp:
             design, out = Path(tmp) / "spm", Path(tmp) / "out"
