@@ -389,7 +389,7 @@ Round 10 (integration, 2026-11-29, PR #150): Q-SCHEM-73..78 approved; 79 records
 
 ## M11 — AI layout agent
 
-**Capabilities:** `agent-architecture`, `agent-model-providers`, `agent-safety-and-approval`, `agent-natural-language-commands`, `agent-device-and-cell-generation`, `agent-drc-lvs-fix-loop`, `agent-schematic-driven-layout`, `agent-evaluation`, `simulation-optimization-hooks`
+**Capabilities:** `agent-architecture`, `agent-model-providers`, `agent-safety-and-approval`, `agent-natural-language-commands`, `agent-device-and-cell-generation`, `agent-drc-lvs-fix-loop`, `agent-schematic-driven-layout`, `agent-evaluation`, `simulation-optimization-hooks`, `agent-mcp-server`
 
 **Deliverables**
 - **Agent:** the agent with pluggable providers, disabled by default.
