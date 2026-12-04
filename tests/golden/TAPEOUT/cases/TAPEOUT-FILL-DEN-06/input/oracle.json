@@ -1,0 +1,7 @@
+{
+  "m2.pd.1d": {
+    "merged": 0.55,
+    "unmerged": 0.65
+  },
+  "source": "hand oracle: met2 0..450 um and met2fill 350..550 um over a 1000 um boundary"
+}

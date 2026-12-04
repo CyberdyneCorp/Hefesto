@@ -975,6 +975,61 @@ Sources:
 - Recommendation: (a), as drawn on the board. The board's design sign-off stays with the user.
 - Resolution: approved 2026-12-02 with (a).
 
+### Q-TAPEOUT-75: True-window value of a fractional last tile
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-fill` round 1 (COVERAGE).
+- Question: Q-TAPEOUT-5 reports a true-window value next to the reference value, with "the 70 µm tile box as denominator". For the fractional last row or column the tile box extends past the layout extent. Which area is the denominator?
+- Options:
+  - (a) The full 70 µm tile boxes, even past the extent.
+  - (b) The window clipped to the extent: covered area over the window area inside the layout.
+- Recommendation: (b). It matches the reference's `xfrac`/`yfrac` weighting and equals the true density of a layout made of whole tiles.
+- Implemented: (b) (`src/core/src/tapeout/fill/density/stepped_run.cpp`): both the covered area and the window area are taken inside the extent, so paint past `FIXED_BBOX` raises the reference value only.
+- Resolution: approved 2026-12-02 with (b): the true-window covered area and window area are both taken inside the extent (`density/stepped_run.cpp`); spec scenario "True-window value of a fractional column" (sky130 stepped density check); tests in `tests/unit/tapeout/fill/density/stepped_test.cpp`.
+
+### Q-TAPEOUT-76: The sky130 KLayout precheck measures merged area
+- Kind: magic-difference
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-fill` round 1 (GOLDEN); amends the premise of Q-TAPEOUT-10.
+- Question: "Global density" says the sky130 KLayout precheck sums unmerged polygon areas. TAPEOUT-FILL-DEN-06 (mpw_precheck 0941bdc1 `met_min_ca_density.lydrc`, KLayout 0.30.0) measured the merged met2 ∪ met2fill area: 0.55, not the unmerged 0.65.
+- Options:
+  - (a) The spec sentence becomes "the precheck measures merged area"; the unmerged sum stays an informational value, and `TAPEOUT-DENSITY-006` can no longer change a verdict against the deck.
+  - (b) Keep the spec text and the unmerged verdict check as written.
+- Recommendation: (a). The captured deck output is the evidence.
+- Implemented: nothing yet; the global rules land in RULES (6.3, round 2). The spec sentence was amended when the row was approved.
+- Resolution: approved 2026-12-02 with (a): the "Density rule sets" text now says the precheck measures merged area, with spec scenario "Unmerged sum informational"; the unmerged value and `TAPEOUT-DENSITY-006` land with RULES (task 6.3, round 2).
+
+### Q-TAPEOUT-77: gf180mcu density deck has global rules only
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-fill` round 1 (GOLDEN); follows Q-TAPEOUT-7.
+- Question: Q-TAPEOUT-7 and task 4.5 expect window rules from the gf180mcu PDK density deck. TAPEOUT-FILL-DEN-10 (gf180mcu_fd_pv 6290c634, the deck open_pdks 5740c4a8 installs) has none: DCF.1b COMP ≥ 25 %, DCF.1d ≤ 70 %, PL.8 Poly2 ≥ 14 %, M1.4..M5.4 and MT.3 ≥ 30 %, plus the region rule DCF.1a.
+- Options:
+  - (a) The built-in gf180mcu rule set takes these global rules with traces; `gf180mcu-native` fills to at least the global minimums (30 % metal, 25 % COMP, 14 % Poly2) inside its window loop and keeps the per-window target as a recipe value. Task 4.5 folds global rules, not window rules.
+  - (b) Keep looking for window rules in another deck; leave gf180mcu-native provisional.
+- Recommendation: (a).
+- Implemented: nothing yet (task 4.5, round 2).
+- Resolution: approved 2026-12-02 with (a): the spec's recipe table and "Density rule sets" text name the deck's global rules; task 4.5 (round 2) folds the global rules into `assets/tapeout/fill/gf180mcu.json` with traces, and NATIVE (task 8.2, round 3) fills to them.
+
+### Q-TAPEOUT-78: What the TAPEOUT-FILL golden cases compare
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-fill` round 1 (GOLDEN).
+- Question: (1) "Report files" asks for a byte-equal `<top>.check_density.log`, but `check_density.py` interleaves Magic's stdout and stderr in timing order and prints Magic's banner, build date, host `rlim_cur` and the PDK rc's start-up messages. (2) Design D16 lists `stream_hierarchy` plus `stream_geometry` for TAPEOUT-FILL-01/-02.
+- Options:
+  - (a) (1) Equality is defined by the `density-text` comparator: time stamps, build date and `rlim_cur` masked, the run's message lines compared as a multiset, data lines and the report part in order; Hefesto writes the data lines and report part exactly and the Magic-console lines it can reproduce. (2) Commit `stream_hierarchy` only, which already compares each tile's geometry per layer, halving the committed size.
+  - (b) (1) Byte equality of the whole log. (2) Commit both outputs as D16 says.
+- Recommendation: (a). Byte equality of a timing-ordered log is not reproducible even between two Magic runs.
+- Implemented: (a) (`tools/golden/compare/density_text.py`, `tests/golden/TAPEOUT/TAPEOUT-FILL-01`, `-02`).
+- Resolution: approved 2026-12-02 with (a): "Density report" defines equality of `<top>.check_density.log` by the `density-text` comparator rules; `tools/golden/compare/density_text.py`; TAPEOUT-FILL-01/-02 commit `stream_hierarchy` only.
+
+### Q-TAPEOUT-79: Choosing sky130 fill GDS layers from the panel and scripts
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-fill` round 1 (DESIGN); follows Q-TAPEOUT-9.
+- Question: Q-TAPEOUT-9 adds the `gds_layers="x28"` remap set by shuttle profiles, but "Fill and density commands" gives `fillgen run` only `-recipe`, `-keep` and `-o`, so the panel's x/99 / x/28 choice has no console line.
+- Options:
+  - (a) Add `fillgen run -gds_layers x99|x28` and the matching hefesto-cli flag; the default comes from the recipe or shuttle profile.
+  - (b) x/28 only through a project recipe file or a shuttle profile; the panel segment is read-only.
+- Recommendation: (a).
+- Implemented: the board's x/99 / x/28 segment issues `fillgen run -gds_layers x99|x28` (`docs/design/mockups/FillDensity.dc.html`); the command and the CLI flag land with COMMANDS (task 9.1, round 3).
+- Resolution: approved 2026-12-02 with (a): `fillgen run -gds_layers x99|x28` and the matching `hefesto-cli --fill` flag are in "Fill and density commands" (spec scenario "x/28 from the command line"); implemented by COMMANDS (task 9.1, round 3).
+
 ### Q-TAPEOUT-100: Tiny Tapeout tile table of the built-in profiles
 - Kind: ambiguity
 - Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-shuttle` round 1 (GOLDEN, reading the pinned program tools for TAPEOUT-SHUTTLE-02..05).
@@ -1058,3 +1113,58 @@ Sources:
 - Options: (1) (a) refused with TAPEOUT-SHUTTLE-210 like a raw control character (tab still allowed); (b) the added line takes the line end of the line it follows (at the end of an unterminated file, the file's first line end); (c) refused with TAPEOUT-SHUTTLE-110 naming the key; (d) the stem is compared with `top_module` when the key is present, else `tt_um_wokwi_<wokwi_id>`; (e) refused with TAPEOUT-SHUTTLE-220; (f) the listing stops after 4096 `*.json` entries, reported as "more than 4096 files" | (2) copy PyYAML / nlohmann for (a) and (c) (accept the escape; keep the last key)
 - Recommendation: (1). A control character never reaches a file name or Verilog, a CRLF file stays CRLF, both readers refuse ambiguous duplicates, and the GDS check matches the program.
 - Resolution: approved 2026-12-02 as recommended: (1). `meta/yaml/scanner.cpp`, `meta/yaml/document.cpp`, `profile/limit_parser.cpp`, `meta/tinytapeout/info_yaml.cpp`, `profile/sources/project.cpp`; spec scenarios "Escaped control character", "Key added to a CRLF file", "Wokwi project with a top_module key", "Repeated key in a profile"; one regression test each in `tests/unit/tapeout/shuttle/`.
+
+### Q-TAPEOUT-120: Nesting depth of fill recipe and rule-set files
+- Kind: hardening
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: new crafted-input resource limits in both modes are approved with the recommended value). Raised by `m13-tapeout-fill` round 1 (RECIPE). Numbered Q-TAPEOUT-70 on the branch until seal ring's rows 70..74 reached main first.
+- Question: Q-TAPEOUT-46 caps a recipe or rule-set file at 1 MiB, but a 1 MiB file of nested brackets is a deep tree that the JSON parser and its destructor walk; no cap bounds the depth.
+- Options:
+  - (a) Reject a file nested deeper than 64 levels before parsing, with `TAPEOUT-FILLGEN-003` naming the limit and the depth, in both magic-compat modes (the schema needs 5 levels).
+  - (b) No depth cap.
+- Recommendation: (a).
+- Resolution: approved 2026-12-02 with (a): `Limits::max_json_depth = 64`, checked on the raw text (strings skipped) before parsing; tests in `tests/unit/tapeout/fill/recipe_parse_test.cpp`.
+
+### Q-TAPEOUT-121: Count limits inside a data file: stop or reject
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-fill` round 1 (RECIPE). Numbered Q-TAPEOUT-71 on the branch until seal ring's rows 70..74 reached main first.
+- Question: "Fill and density input limits" lists the file size and the recipe, rule and layer counts per file among the limits at which the operation stops with `TAPEOUT-FILLGEN-003`/`TAPEOUT-DENSITY-007`, but also says a value out of range inside a file rejects that file (`-002`) and lookup goes on. Which applies to a project file over 1 MiB or with 300 recipes?
+- Options:
+  - (a) Size, depth and count limits stop the lookup with `-003` (recipes, layers, size, depth) or `-007` (rules); values out of range (sizes, halo, densities, GDS numbers) reject the file with `-002` and lookup goes on with the next file.
+  - (b) Every problem in a file, limits included, rejects that file with `-002` and lookup goes on.
+- Recommendation: (a). It follows the limits table literally and a file that large is almost certainly not a recipe file; (b) would silently fall back to the bundled data.
+- Implemented: (a) (`src/core/src/tapeout/fill/recipe/parse.cpp`, `catalog.cpp`).
+- Resolution: approved 2026-12-02 with (a): "Fill and density input limits" states that size, depth and count limits stop the lookup and out-of-range values reject the file (`recipe/parse.cpp`, `recipe/catalog.cpp`; tests in `recipe_lookup_test.cpp` and `recipe_parse_test.cpp`).
+
+### Q-TAPEOUT-122: gf180mcu density boundary layer
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-fill` round 1 (RECIPE). Numbered Q-TAPEOUT-72 on the branch until seal ring's rows 70..74 reached main first.
+- Question: "Density boundary selection" names gf180mcu `PR_bndry` (0/0 in `gf180mcu-cifout.tech` style gdsii), but the Caravel precheck `comp.density` rule (mpw_precheck 0941bdc1 `gf180mcu_density.lydrc:31`) measures over 235/4.
+- Options:
+  - (a) Boundary list `PR_bndry` 0/0, then 235/4; the report states which was used.
+  - (b) 235/4 only (precheck).
+  - (c) `PR_bndry` only (spec).
+- Recommendation: (a). It keeps the spec's order and still finds the boundary Caravel layouts carry.
+- Implemented: (a) (`assets/tapeout/fill/gf180mcu.json`, rule set `gf180mcu-precheck`).
+- Resolution: approved 2026-12-02 with (a): "Density boundary selection" lists gf180mcu `PR_bndry` 0/0, then 235/4 (spec scenario "gf180mcu Caravel boundary"); the boundary list is in `assets/tapeout/fill/gf180mcu.json`; the selection code lands with RULES (task 6.5, round 2).
+
+### Q-TAPEOUT-123: Provisional window of gf180mcu-native fill
+- Kind: ambiguity
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-fill` round 1 (RECIPE). Numbered Q-TAPEOUT-73 on the branch until seal ring's rows 70..74 reached main first.
+- Question: Q-TAPEOUT-7 makes `gf180mcu-native` the default with a provisional target of 0.50 until TAPEOUT-FILL-DEN-10 captures the gf180mcu density deck, but gives no window size for the native fill before then.
+- Options:
+  - (a) A 100 µm window with a 100 µm step, flagged provisional with the target, replaced by the deck's windows in tasks.md 4.5.
+  - (b) One window over the whole chip (global target only).
+- Recommendation: (a). Local uniformity is what fill is for; 100 µm keeps window counts small on any gf180mcu die.
+- Implemented: (a) (`assets/tapeout/fill/gf180mcu.json`).
+- Resolution: approved 2026-12-02 with (a): the spec's recipe table gives the provisional 0.50 target over 100 µm windows with a 100 µm step (`assets/tapeout/fill/gf180mcu.json`), replaced by the deck's global rules in task 4.5 (Q-TAPEOUT-77).
+
+### Q-TAPEOUT-124: Zero-tile extent in the sky130 stepped check
+- Kind: magic-difference
+- Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-fill` round 1 (COVERAGE). Numbered Q-TAPEOUT-74 on the branch until seal ring's rows 70..74 reached main first.
+- Question: With a zero-width or zero-height `FIXED_BBOX`, `xtiles` or `ytiles` is 0 and `check_density.py` (open_pdks c6df28c1) prints `Failed to read XTILES or YTILES from output.` and exits 1. What does Hefesto report?
+- Options:
+  - (a) Replicate that text when magic-compat is ON; too-small failure when OFF.
+  - (b) Report the too-small failure `TAPEOUT-DENSITY-001` in both modes.
+- Recommendation: (b). The message is an artifact of the script parsing Magic's console output, not density behaviour, and a bounding box can never be 0 × 0.
+- Implemented: (b) (`src/core/src/tapeout/fill/density/stepped.cpp`).
+- Resolution: approved 2026-12-02 with (b): `TAPEOUT-DENSITY-001` in both modes (`density/stepped.cpp`); spec scenario "Zero-height extent"; the regression test "Zero-height extent" in `tests/unit/tapeout/fill/density/stepped_test.cpp` covers both modes.

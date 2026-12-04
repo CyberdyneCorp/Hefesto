@@ -281,6 +281,19 @@ COMPARATORS[svg_shape.NAME] = svg_shape.canonicalize
 PAIRWISE[ps_text.NAME] = ps_text.compare
 PAIRWISE[pnm_image.NAME] = pnm_image.compare
 
+# The M13 fill and density comparators (m13-tapeout-fill design D16, task 4.3); their rules are in each module's
+# docstring: ``density-text`` (the check_density.py log with its time stamps, Magic's build date and
+# ``rlim_cur`` masked: the run's message lines as a multiset, its data lines and the report in order
+# (Q-TAPEOUT-78 (a)); the difference named by report section, density_text.py) and ``density-json[:tol=<abs>]`` (hefesto.density/1
+# reports: exact, or against a KLayout deck's projection within a tolerance, density_json.py), both pairwise.
+from . import density_json, density_text  # noqa: E402
+
+COMPARATORS[density_text.NAME] = density_text.canonicalize
+COMPARATORS[density_json.NAME] = density_json.canonicalize
+_Comparators.PARAMETRIZED[density_json.NAME] = density_json.parametrized
+PAIRWISE[density_text.NAME] = density_text.compare
+PAIRWISE[density_json.NAME] = density_json.compare
+_Pairwise.PARAMETRIZED[density_json.NAME] = density_json.pairwise
 # The M13 sign-off comparators (m13-tapeout-signoff design D12, task 6.2); their rules are in the module docstring:
 # ``signoff-results`` (results JSON with the ``timing`` objects removed, offender sets compared as sets) and
 # ``signoff-results-subset`` (a hand oracle of oracle.json against a run's results.json), both pairwise.

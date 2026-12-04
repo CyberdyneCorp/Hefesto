@@ -1,0 +1,654 @@
+{
+  "schema": 1,
+  "family": "ihp",
+  "recipes": [
+    {
+      "id": "ihp-native",
+      "pdks": [
+        "ihp-sg13g2",
+        "ihp-sg13cmos5l"
+      ],
+      "default": true,
+      "kind": "native",
+      "window_um": 800,
+      "step_um": 400,
+      "rule_set": "ihp-density",
+      "note": "Native lattice fill (Q-TAPEOUT-8, Q-TAPEOUT-52): one square cell and pitch per layer from the IHP fill rules and the filler macro defaults; IHP's filler.py is not ported and equality with it is not claimed. Layers a variant lacks are skipped. The fill-to-drawn spacing key of each layer is to be confirmed against the IHP layout rules by NATIVE (tasks.md 8.1).",
+      "layers": [
+        {
+          "name": "Activ",
+          "gds": [
+            1,
+            22
+          ],
+          "drawn": [
+            1,
+            0
+          ],
+          "target": 0.35,
+          "lattice": {
+            "cell_um": 3.4,
+            "pitch_um": 5.0,
+            "drawn_spacing_um": 1.1,
+            "source": {
+              "file": "ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/sg13g2_tech_default.json",
+              "ref": "IHP-Open-PDK 5e6d592e4002946a4616f798c357f0f3c06cf3b6",
+              "rule": "AFil_size_x = AFil_size_y = 3.4 (cell); pitch = cell + AFil_space 1.6; drawn spacing AFil_c = 1.1"
+            }
+          },
+          "source": {
+            "file": "ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/layers_def.drc",
+            "ref": "IHP-Open-PDK 5e6d592e4002946a4616f798c357f0f3c06cf3b6",
+            "rule": "activ_filler = get_polygons(1, 22); target AFil_g = 0.35"
+          }
+        },
+        {
+          "name": "GatPoly",
+          "gds": [
+            5,
+            22
+          ],
+          "drawn": [
+            5,
+            0
+          ],
+          "target": 0.15,
+          "lattice": {
+            "cell_um": 5.0,
+            "pitch_um": 8.6,
+            "drawn_spacing_um": 1.1,
+            "source": {
+              "file": "ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/sg13g2_tech_default.json",
+              "ref": "IHP-Open-PDK 5e6d592e4002946a4616f798c357f0f3c06cf3b6",
+              "rule": "GFil_size_x = 5.0 (cell, at most GFil_a = 5.0); pitch = cell + GFil_space 3.6; drawn spacing GFil_d = 1.1"
+            }
+          },
+          "source": {
+            "file": "ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/layers_def.drc",
+            "ref": "IHP-Open-PDK 5e6d592e4002946a4616f798c357f0f3c06cf3b6",
+            "rule": "gatpoly_filler = get_polygons(5, 22); target GFil_g = 0.15"
+          }
+        },
+        {
+          "name": "Metal1",
+          "gds": [
+            8,
+            22
+          ],
+          "drawn": [
+            8,
+            0
+          ],
+          "target": 0.35,
+          "lattice": {
+            "cell_um": 2.0,
+            "pitch_um": 3.2,
+            "drawn_spacing_um": 1.0,
+            "source": {
+              "file": "ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/sg13g2_tech_default.json",
+              "ref": "IHP-Open-PDK 5e6d592e4002946a4616f798c357f0f3c06cf3b6",
+              "rule": "square of MFil_a1 = 2.0 (area MFil_a = 4.0); pitch = cell + MFil_space 1.2; drawn spacing MFil_d = 1.0"
+            }
+          },
+          "source": {
+            "file": "ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/layers_def.drc",
+            "ref": "IHP-Open-PDK 5e6d592e4002946a4616f798c357f0f3c06cf3b6",
+            "rule": "metal1_filler = get_polygons(8, 22); target M1_j = 0.35"
+          }
+        },
+        {
+          "name": "Metal2",
+          "gds": [
+            10,
+            22
+          ],
+          "drawn": [
+            10,
+            0
+          ],
+          "target": 0.35,
+          "lattice": {
+            "cell_um": 2.0,
+            "pitch_um": 3.2,
+            "drawn_spacing_um": 1.0,
+            "source": {
+              "file": "ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/sg13g2_tech_default.json",
+              "ref": "IHP-Open-PDK 5e6d592e4002946a4616f798c357f0f3c06cf3b6",
+              "rule": "square of MFil_a1 = 2.0 (area MFil_a = 4.0); pitch = cell + MFil_space 1.2; drawn spacing MFil_d = 1.0"
+            }
+          },
+          "source": {
+            "file": "ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/layers_def.drc",
+            "ref": "IHP-Open-PDK 5e6d592e4002946a4616f798c357f0f3c06cf3b6",
+            "rule": "metal2_filler = get_polygons(10, 22); target Mn_j = 0.35"
+          }
+        },
+        {
+          "name": "Metal3",
+          "gds": [
+            30,
+            22
+          ],
+          "drawn": [
+            30,
+            0
+          ],
+          "target": 0.35,
+          "lattice": {
+            "cell_um": 2.0,
+            "pitch_um": 3.2,
+            "drawn_spacing_um": 1.0,
+            "source": {
+              "file": "ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/sg13g2_tech_default.json",
+              "ref": "IHP-Open-PDK 5e6d592e4002946a4616f798c357f0f3c06cf3b6",
+              "rule": "square of MFil_a1 = 2.0 (area MFil_a = 4.0); pitch = cell + MFil_space 1.2; drawn spacing MFil_d = 1.0"
+            }
+          },
+          "source": {
+            "file": "ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/layers_def.drc",
+            "ref": "IHP-Open-PDK 5e6d592e4002946a4616f798c357f0f3c06cf3b6",
+            "rule": "metal3_filler = get_polygons(30, 22); target Mn_j = 0.35"
+          }
+        },
+        {
+          "name": "Metal4",
+          "gds": [
+            50,
+            22
+          ],
+          "drawn": [
+            50,
+            0
+          ],
+          "target": 0.35,
+          "lattice": {
+            "cell_um": 2.0,
+            "pitch_um": 3.2,
+            "drawn_spacing_um": 1.0,
+            "source": {
+              "file": "ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/sg13g2_tech_default.json",
+              "ref": "IHP-Open-PDK 5e6d592e4002946a4616f798c357f0f3c06cf3b6",
+              "rule": "square of MFil_a1 = 2.0 (area MFil_a = 4.0); pitch = cell + MFil_space 1.2; drawn spacing MFil_d = 1.0"
+            }
+          },
+          "source": {
+            "file": "ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/layers_def.drc",
+            "ref": "IHP-Open-PDK 5e6d592e4002946a4616f798c357f0f3c06cf3b6",
+            "rule": "metal4_filler = get_polygons(50, 22); target Mn_j = 0.35"
+          }
+        },
+        {
+          "name": "Metal5",
+          "gds": [
+            67,
+            22
+          ],
+          "drawn": [
+            67,
+            0
+          ],
+          "target": 0.35,
+          "lattice": {
+            "cell_um": 2.0,
+            "pitch_um": 3.2,
+            "drawn_spacing_um": 1.0,
+            "source": {
+              "file": "ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/sg13g2_tech_default.json",
+              "ref": "IHP-Open-PDK 5e6d592e4002946a4616f798c357f0f3c06cf3b6",
+              "rule": "square of MFil_a1 = 2.0 (area MFil_a = 4.0); pitch = cell + MFil_space 1.2; drawn spacing MFil_d = 1.0"
+            }
+          },
+          "source": {
+            "file": "ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/layers_def.drc",
+            "ref": "IHP-Open-PDK 5e6d592e4002946a4616f798c357f0f3c06cf3b6",
+            "rule": "metal5_filler = get_polygons(67, 22); target Mn_j = 0.35"
+          }
+        },
+        {
+          "name": "TopMetal1",
+          "gds": [
+            126,
+            22
+          ],
+          "drawn": [
+            126,
+            0
+          ],
+          "target": 0.25,
+          "lattice": {
+            "cell_um": 5.0,
+            "pitch_um": 8.0,
+            "drawn_spacing_um": 3.0,
+            "source": {
+              "file": "ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/sg13g2_tech_default.json",
+              "ref": "IHP-Open-PDK 5e6d592e4002946a4616f798c357f0f3c06cf3b6",
+              "rule": "TM1Fil_a = TM1Fil_size_x = 5.0 (cell); pitch = cell + TM1Fil_space 3.0; drawn spacing TM1Fil_c = 3.0"
+            }
+          },
+          "source": {
+            "file": "ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/layers_def.drc",
+            "ref": "IHP-Open-PDK 5e6d592e4002946a4616f798c357f0f3c06cf3b6",
+            "rule": "topmetal1_filler = get_polygons(126, 22); target TM1_c = 0.25"
+          }
+        },
+        {
+          "name": "TopMetal2",
+          "gds": [
+            134,
+            22
+          ],
+          "drawn": [
+            134,
+            0
+          ],
+          "target": 0.25,
+          "lattice": {
+            "cell_um": 5.0,
+            "pitch_um": 8.0,
+            "drawn_spacing_um": 3.0,
+            "source": {
+              "file": "ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/sg13g2_tech_default.json",
+              "ref": "IHP-Open-PDK 5e6d592e4002946a4616f798c357f0f3c06cf3b6",
+              "rule": "TM2Fil_a = TM2Fil_size_x = 5.0 (cell); pitch = cell + TM2Fil_space 3.0; drawn spacing TM2Fil_c = 3.0"
+            }
+          },
+          "source": {
+            "file": "ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/layers_def.drc",
+            "ref": "IHP-Open-PDK 5e6d592e4002946a4616f798c357f0f3c06cf3b6",
+            "rule": "topmetal2_filler = get_polygons(134, 22); target TM2_c = 0.25"
+          }
+        }
+      ],
+      "blockages": [
+        "1/23",
+        "5/23",
+        "8/23",
+        "10/23",
+        "30/23",
+        "50/23",
+        "67/23",
+        "126/23",
+        "134/23",
+        "160/0"
+      ],
+      "source": {
+        "file": "ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/density.drc",
+        "ref": "IHP-Open-PDK 5e6d592e4002946a4616f798c357f0f3c06cf3b6",
+        "rule": "AFil_g_w = MFil_h_w = 800 um window, step 0.5 x window"
+      }
+    }
+  ],
+  "rule_sets": [
+    {
+      "id": "ihp-density",
+      "pdks": [
+        "ihp-sg13g2",
+        "ihp-sg13cmos5l"
+      ],
+      "default": true,
+      "kind": "native",
+      "boundary": [
+        {
+          "name": "prBoundary",
+          "gds": [
+            189,
+            0
+          ]
+        },
+        {
+          "name": "EdgeSeal.boundary",
+          "gds": [
+            39,
+            4
+          ]
+        }
+      ],
+      "note": "Rules of density.drc with the values of sg13g2_tech_default.json; computed natively and labelled native (not sign-off) (Q-TAPEOUT-51). Windows include the deck's backup top row and right column.",
+      "rules": [
+        {
+          "id": "AFil.g",
+          "layer": "1/0 + 1/22 + 1/20",
+          "scope": "global",
+          "min": 0.35,
+          "source": {
+            "file": "ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/density.drc",
+            "ref": "IHP-Open-PDK 5e6d592e4002946a4616f798c357f0f3c06cf3b6",
+            "rule": "AFil.g; AFil_g = 0.35 (sg13g2_tech_default.json)"
+          }
+        },
+        {
+          "id": "AFil.g1",
+          "layer": "1/0 + 1/22 + 1/20",
+          "scope": "global",
+          "max": 0.55,
+          "source": {
+            "file": "ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/density.drc",
+            "ref": "IHP-Open-PDK 5e6d592e4002946a4616f798c357f0f3c06cf3b6",
+            "rule": "AFil.g1; AFil_g1 = 0.55 (sg13g2_tech_default.json)"
+          }
+        },
+        {
+          "id": "AFil.g2",
+          "layer": "1/0 + 1/22 + 1/20",
+          "scope": "window",
+          "window_um": 800,
+          "step_um": 400,
+          "min": 0.25,
+          "source": {
+            "file": "ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/density.drc",
+            "ref": "IHP-Open-PDK 5e6d592e4002946a4616f798c357f0f3c06cf3b6",
+            "rule": "AFil.g2; AFil_g2 = 0.25, AFil_g_w = 800 (sg13g2_tech_default.json)"
+          }
+        },
+        {
+          "id": "AFil.g3",
+          "layer": "1/0 + 1/22 + 1/20",
+          "scope": "window",
+          "window_um": 800,
+          "step_um": 400,
+          "max": 0.65,
+          "source": {
+            "file": "ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/density.drc",
+            "ref": "IHP-Open-PDK 5e6d592e4002946a4616f798c357f0f3c06cf3b6",
+            "rule": "AFil.g3; AFil_g3 = 0.65, AFil_g_w = 800 (sg13g2_tech_default.json)"
+          }
+        },
+        {
+          "id": "GFil.g",
+          "layer": "5/0 + 5/22",
+          "scope": "global",
+          "min": 0.15,
+          "source": {
+            "file": "ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/density.drc",
+            "ref": "IHP-Open-PDK 5e6d592e4002946a4616f798c357f0f3c06cf3b6",
+            "rule": "GFil.g; GFil_g = 0.15 (sg13g2_tech_default.json)"
+          }
+        },
+        {
+          "id": "M1.j",
+          "layer": "8/0 + 8/22 - 8/24",
+          "scope": "global",
+          "min": 0.35,
+          "source": {
+            "file": "ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/density.drc",
+            "ref": "IHP-Open-PDK 5e6d592e4002946a4616f798c357f0f3c06cf3b6",
+            "rule": "M1.j; M1_j = 0.35 (sg13g2_tech_default.json)"
+          }
+        },
+        {
+          "id": "M1.k",
+          "layer": "8/0 + 8/22 - 8/24",
+          "scope": "global",
+          "max": 0.6,
+          "source": {
+            "file": "ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/density.drc",
+            "ref": "IHP-Open-PDK 5e6d592e4002946a4616f798c357f0f3c06cf3b6",
+            "rule": "M1.k; M1_k = 0.6 (sg13g2_tech_default.json)"
+          }
+        },
+        {
+          "id": "M2.j",
+          "layer": "10/0 + 10/22 - 10/24",
+          "scope": "global",
+          "min": 0.35,
+          "source": {
+            "file": "ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/density.drc",
+            "ref": "IHP-Open-PDK 5e6d592e4002946a4616f798c357f0f3c06cf3b6",
+            "rule": "M2.j; Mn_j = 0.35 (sg13g2_tech_default.json)"
+          }
+        },
+        {
+          "id": "M2.k",
+          "layer": "10/0 + 10/22 - 10/24",
+          "scope": "global",
+          "max": 0.6,
+          "source": {
+            "file": "ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/density.drc",
+            "ref": "IHP-Open-PDK 5e6d592e4002946a4616f798c357f0f3c06cf3b6",
+            "rule": "M2.k; Mn_k = 0.6 (sg13g2_tech_default.json)"
+          }
+        },
+        {
+          "id": "M3.j",
+          "layer": "30/0 + 30/22 - 30/24",
+          "scope": "global",
+          "min": 0.35,
+          "source": {
+            "file": "ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/density.drc",
+            "ref": "IHP-Open-PDK 5e6d592e4002946a4616f798c357f0f3c06cf3b6",
+            "rule": "M3.j; Mn_j = 0.35 (sg13g2_tech_default.json)"
+          }
+        },
+        {
+          "id": "M3.k",
+          "layer": "30/0 + 30/22 - 30/24",
+          "scope": "global",
+          "max": 0.6,
+          "source": {
+            "file": "ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/density.drc",
+            "ref": "IHP-Open-PDK 5e6d592e4002946a4616f798c357f0f3c06cf3b6",
+            "rule": "M3.k; Mn_k = 0.6 (sg13g2_tech_default.json)"
+          }
+        },
+        {
+          "id": "M4.j",
+          "layer": "50/0 + 50/22 - 50/24",
+          "scope": "global",
+          "min": 0.35,
+          "source": {
+            "file": "ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/density.drc",
+            "ref": "IHP-Open-PDK 5e6d592e4002946a4616f798c357f0f3c06cf3b6",
+            "rule": "M4.j; Mn_j = 0.35 (sg13g2_tech_default.json)"
+          }
+        },
+        {
+          "id": "M4.k",
+          "layer": "50/0 + 50/22 - 50/24",
+          "scope": "global",
+          "max": 0.6,
+          "source": {
+            "file": "ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/density.drc",
+            "ref": "IHP-Open-PDK 5e6d592e4002946a4616f798c357f0f3c06cf3b6",
+            "rule": "M4.k; Mn_k = 0.6 (sg13g2_tech_default.json)"
+          }
+        },
+        {
+          "id": "M5.j",
+          "layer": "67/0 + 67/22 - 67/24",
+          "scope": "global",
+          "min": 0.35,
+          "source": {
+            "file": "ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/density.drc",
+            "ref": "IHP-Open-PDK 5e6d592e4002946a4616f798c357f0f3c06cf3b6",
+            "rule": "M5.j; Mn_j = 0.35 (sg13g2_tech_default.json)"
+          }
+        },
+        {
+          "id": "M5.k",
+          "layer": "67/0 + 67/22 - 67/24",
+          "scope": "global",
+          "max": 0.6,
+          "source": {
+            "file": "ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/density.drc",
+            "ref": "IHP-Open-PDK 5e6d592e4002946a4616f798c357f0f3c06cf3b6",
+            "rule": "M5.k; Mn_k = 0.6 (sg13g2_tech_default.json)"
+          }
+        },
+        {
+          "id": "M1Fil.h",
+          "layer": "8/0 + 8/22 - 8/24",
+          "scope": "window",
+          "window_um": 800,
+          "step_um": 400,
+          "min": 0.25,
+          "source": {
+            "file": "ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/density.drc",
+            "ref": "IHP-Open-PDK 5e6d592e4002946a4616f798c357f0f3c06cf3b6",
+            "rule": "M1Fil.h; MFil_h = 0.25, MFil_h_w = 800 (sg13g2_tech_default.json)"
+          }
+        },
+        {
+          "id": "M1Fil.k",
+          "layer": "8/0 + 8/22 - 8/24",
+          "scope": "window",
+          "window_um": 800,
+          "step_um": 400,
+          "max": 0.75,
+          "source": {
+            "file": "ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/density.drc",
+            "ref": "IHP-Open-PDK 5e6d592e4002946a4616f798c357f0f3c06cf3b6",
+            "rule": "M1Fil.k; MFil_k = 0.75, MFil_h_w = 800 (sg13g2_tech_default.json)"
+          }
+        },
+        {
+          "id": "M2Fil.h",
+          "layer": "10/0 + 10/22 - 10/24",
+          "scope": "window",
+          "window_um": 800,
+          "step_um": 400,
+          "min": 0.25,
+          "source": {
+            "file": "ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/density.drc",
+            "ref": "IHP-Open-PDK 5e6d592e4002946a4616f798c357f0f3c06cf3b6",
+            "rule": "M2Fil.h; MFil_h = 0.25, MFil_h_w = 800 (sg13g2_tech_default.json)"
+          }
+        },
+        {
+          "id": "M2Fil.k",
+          "layer": "10/0 + 10/22 - 10/24",
+          "scope": "window",
+          "window_um": 800,
+          "step_um": 400,
+          "max": 0.75,
+          "source": {
+            "file": "ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/density.drc",
+            "ref": "IHP-Open-PDK 5e6d592e4002946a4616f798c357f0f3c06cf3b6",
+            "rule": "M2Fil.k; MFil_k = 0.75, MFil_h_w = 800 (sg13g2_tech_default.json)"
+          }
+        },
+        {
+          "id": "M3Fil.h",
+          "layer": "30/0 + 30/22 - 30/24",
+          "scope": "window",
+          "window_um": 800,
+          "step_um": 400,
+          "min": 0.25,
+          "source": {
+            "file": "ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/density.drc",
+            "ref": "IHP-Open-PDK 5e6d592e4002946a4616f798c357f0f3c06cf3b6",
+            "rule": "M3Fil.h; MFil_h = 0.25, MFil_h_w = 800 (sg13g2_tech_default.json)"
+          }
+        },
+        {
+          "id": "M3Fil.k",
+          "layer": "30/0 + 30/22 - 30/24",
+          "scope": "window",
+          "window_um": 800,
+          "step_um": 400,
+          "max": 0.75,
+          "source": {
+            "file": "ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/density.drc",
+            "ref": "IHP-Open-PDK 5e6d592e4002946a4616f798c357f0f3c06cf3b6",
+            "rule": "M3Fil.k; MFil_k = 0.75, MFil_h_w = 800 (sg13g2_tech_default.json)"
+          }
+        },
+        {
+          "id": "M4Fil.h",
+          "layer": "50/0 + 50/22 - 50/24",
+          "scope": "window",
+          "window_um": 800,
+          "step_um": 400,
+          "min": 0.25,
+          "source": {
+            "file": "ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/density.drc",
+            "ref": "IHP-Open-PDK 5e6d592e4002946a4616f798c357f0f3c06cf3b6",
+            "rule": "M4Fil.h; MFil_h = 0.25, MFil_h_w = 800 (sg13g2_tech_default.json)"
+          }
+        },
+        {
+          "id": "M4Fil.k",
+          "layer": "50/0 + 50/22 - 50/24",
+          "scope": "window",
+          "window_um": 800,
+          "step_um": 400,
+          "max": 0.75,
+          "source": {
+            "file": "ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/density.drc",
+            "ref": "IHP-Open-PDK 5e6d592e4002946a4616f798c357f0f3c06cf3b6",
+            "rule": "M4Fil.k; MFil_k = 0.75, MFil_h_w = 800 (sg13g2_tech_default.json)"
+          }
+        },
+        {
+          "id": "M5Fil.h",
+          "layer": "67/0 + 67/22 - 67/24",
+          "scope": "window",
+          "window_um": 800,
+          "step_um": 400,
+          "min": 0.25,
+          "source": {
+            "file": "ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/density.drc",
+            "ref": "IHP-Open-PDK 5e6d592e4002946a4616f798c357f0f3c06cf3b6",
+            "rule": "M5Fil.h; MFil_h = 0.25, MFil_h_w = 800 (sg13g2_tech_default.json)"
+          }
+        },
+        {
+          "id": "M5Fil.k",
+          "layer": "67/0 + 67/22 - 67/24",
+          "scope": "window",
+          "window_um": 800,
+          "step_um": 400,
+          "max": 0.75,
+          "source": {
+            "file": "ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/density.drc",
+            "ref": "IHP-Open-PDK 5e6d592e4002946a4616f798c357f0f3c06cf3b6",
+            "rule": "M5Fil.k; MFil_k = 0.75, MFil_h_w = 800 (sg13g2_tech_default.json)"
+          }
+        },
+        {
+          "id": "TM1.c",
+          "layer": "126/0 + 126/22 - 126/24",
+          "scope": "global",
+          "min": 0.25,
+          "source": {
+            "file": "ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/density.drc",
+            "ref": "IHP-Open-PDK 5e6d592e4002946a4616f798c357f0f3c06cf3b6",
+            "rule": "TM1.c; TM1_c = 0.25 (sg13g2_tech_default.json)"
+          }
+        },
+        {
+          "id": "TM1.d",
+          "layer": "126/0 + 126/22 - 126/24",
+          "scope": "global",
+          "max": 0.7,
+          "source": {
+            "file": "ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/density.drc",
+            "ref": "IHP-Open-PDK 5e6d592e4002946a4616f798c357f0f3c06cf3b6",
+            "rule": "TM1.d; TM1_d = 0.7 (sg13g2_tech_default.json)"
+          }
+        },
+        {
+          "id": "TM2.c",
+          "layer": "134/0 + 134/22 - 134/24",
+          "scope": "global",
+          "min": 0.25,
+          "source": {
+            "file": "ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/density.drc",
+            "ref": "IHP-Open-PDK 5e6d592e4002946a4616f798c357f0f3c06cf3b6",
+            "rule": "TM2.c; TM2_c = 0.25 (sg13g2_tech_default.json)"
+          }
+        },
+        {
+          "id": "TM2.d",
+          "layer": "134/0 + 134/22 - 134/24",
+          "scope": "global",
+          "max": 0.7,
+          "source": {
+            "file": "ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/density.drc",
+            "ref": "IHP-Open-PDK 5e6d592e4002946a4616f798c357f0f3c06cf3b6",
+            "rule": "TM2.d; TM2_d = 0.7 (sg13g2_tech_default.json)"
+          }
+        }
+      ]
+    }
+  ]
+}

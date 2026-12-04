@@ -561,6 +561,16 @@ jobs:
           python3 tools/golden/capture.py --runner container --image hefesto-golden:ci \
             --gl-image "${{ steps.gl.outputs.image }}" --verify --only-captured "${cases[@]}"
 
+      # The TAPEOUT fill and density cases (openspec/changes/m13-tapeout-fill design D16, tasks 4.1 and 4.4): the
+      # smoke of the pinned open_pdks scripts in the image (generate_fill.py -help, check_density.py on an empty
+      # 700 um layout; pins and hashes into the log), then the capture of the selected TAPEOUT-FILL-* cases without
+      # expected/ (Magic through the open_pdks scripts, KLayout through the pinned decks), their expected/ copied
+      # into golden-expected/. It runs before the step below, which then finds them captured.
+      - name: Capture the TAPEOUT fill and density cases (m13-tapeout-fill)
+        if: env.MODE == 'both' || env.MODE == 'capture'
+        shell: bash
+        run: python3 tools/golden/authoring/tapeout_fill_cases.py --ci-capture cases.txt --image hefesto-golden:ci
+
       - name: Capture cases without expected/
         if: env.MODE == 'both' || env.MODE == 'capture'
         shell: bash
