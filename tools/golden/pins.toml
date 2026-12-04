@@ -369,4 +369,6 @@ assets = [
   { name = "common.tar.zst", sha256 = "465dc8ccf2d2e967f05a361a2b5c357f79942b65fc7d5490cdded6d15fd61324" },
   { name = "sky130_fd_sc_hd.tar.zst", sha256 = "15764abb78a562207db124c756e676fbbd14b9c5c016bb116134fad1ffb8be5a" },
   { name = "sky130_fd_pr.tar.zst", sha256 = "e4d4a9d0b05c0f8e46e344966d58591eb5b548218dc4e69c355e36270f6dec19" },
+  # The PDK's default pad library: LibreLane checks PAD_LEFS, PAD_GDS and PAD_CDLS paths when it loads sky130A.
+  { name = "sky130_fd_io.tar.zst", sha256 = "df37a988fee898802ff314af3bee123e7d70ba528d815141eaea6fe639c05bd8" },
 ]
