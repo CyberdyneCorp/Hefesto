@@ -46,7 +46,7 @@ old design artifact. `canvas.json` places them below the M1 boards.
 ## M3 boards (design rule checking)
 
 Design D11 of `openspec/changes/m3-drc`. Drafted here in the M2 board format (shared token `<style>` block, numbered
-annotation pins, "Notes for SHELL"); waiting for the user's review (task 2.1). `DRC-Browser.dc.html` replaces the M1
+annotation pins, "Notes for SHELL"); approved by the user on 2026-11-10 (task 2.1). `DRC-Browser.dc.html` replaces the M1
 drawing of the same board: its later-milestone parts (measured versus required, nets, suggested fix, Fix with agent,
 sign-off) are kept as disabled rows naming M7, M11 or M13. `canvas.json` places both boards below the M2 boards. The
 M1 render `drc-browser.png` shows the old drawing.
@@ -76,8 +76,9 @@ they are re-rendered). Generated-cell suffixes are illustrative.
 ## M10 plot and route boards
 
 Design D17 of `openspec/changes/m10-plot-route` (task 13.1). Drafted in round 3 in the M2–M4 board format (shared
-token `<style>` block, numbered annotation pins, "Notes for SHELL"); the design review sign-off is pending and is
-recorded in `docs/design/m10-plot-route-ui-conformance.md`. `canvas.json` places them below the M4 boards. No PNG
+token `<style>` block, numbered annotation pins, "Notes for SHELL"); signed off 2026-12-04 by the user (delegated; checked
+on the user's M3 Pro: both boards rendered in WebKit in both themes, and the built Export Image dialog and Maze Router panel
+compared with them), recorded in `docs/design/m10-plot-route-ui-conformance.md`. `canvas.json` places them below the M4 boards. No PNG
 renders yet.
 
 | Board | File | Screen states | Renders (`docs/images/ui/`) |
@@ -88,7 +89,8 @@ renders yet.
 ## M13 sign-off board
 
 Design D15 of `openspec/changes/m13-tapeout-signoff` (task 7.1). Drafted in round 1 in the M2–M4/M10 board format (shared
-token `<style>` block, numbered annotation pins, "Notes for SHELL"); the design review sign-off is the user's and is pending,
+token `<style>` block, numbered annotation pins, "Notes for SHELL"); signed off 2026-12-04 by the user (delegated; checked on
+the user's M3 Pro: the board rendered in WebKit in both themes with every D15 state drawn; the panel itself is not built yet),
 recorded in `docs/design/m13-tapeout-signoff-ui-conformance.md`. `canvas.json` places it below the M10 boards. No PNG
 renders yet. iPadOS screens are M14.
 
@@ -99,8 +101,9 @@ renders yet. iPadOS screens are M14.
 ## M13 seal ring board
 
 Design D10 of `openspec/changes/m13-tapeout-sealring` (task 10.1). Drafted in round 1 in the M2–M4 board format (shared
-token `<style>` block, numbered annotation pins, "Notes for SHELL"); the design review sign-off is pending and is
-recorded in `docs/design/m13-tapeout-sealring-ui-conformance.md`. `canvas.json` places it below the M10 boards. No PNG
+token `<style>` block, numbered annotation pins, "Notes for SHELL"); signed off 2026-12-04 by the user (delegated; checked
+on the user's M3 Pro: the board rendered in WebKit in both themes with every D10 state drawn; the dialog itself is not built
+yet), recorded in `docs/design/m13-tapeout-sealring-ui-conformance.md`. `canvas.json` places it below the M10 boards. No PNG
 renders yet.
 
 | Board | File | Screen states | Renders (`docs/images/ui/`) |
@@ -111,8 +114,9 @@ renders yet.
 
 Design D11 of `openspec/changes/m13-tapeout-shuttle` (task 10.1). Drafted in round 1 in the M2–M4/M10 board format
 (shared token `<style>` block, numbered annotation pins, "Notes for SHELL"); the file has a second root with the five
-steps in the light theme. The design review sign-off is pending and is recorded in
-`docs/design/m13-tapeout-shuttle-ui-conformance.md`. `canvas.json` places it below the M10 boards. No PNG renders yet.
+steps in the light theme. Signed off 2026-12-04 by the user (delegated; checked on the user's M3 Pro: the board rendered in
+WebKit in both themes with the five steps, the error states, progress, both summaries, the menu and the console echo drawn;
+the wizard itself is not built yet), recorded in `docs/design/m13-tapeout-shuttle-ui-conformance.md`. `canvas.json` places it below the M10 boards. No PNG renders yet.
 
 | Board | File | Screen states | Renders (`docs/images/ui/`) |
 |---|---|---|---|
@@ -131,8 +135,9 @@ WKWebView snapshot for M3 and M4, the light one with `data-theme="light"` on the
 ## M9 LVS board
 
 Design D23 of `openspec/changes/m9-lvs-simulation` (task 17.1, LVS half). Drafted in round 9 in the M2–M4 board format
-(shared token `<style>` block, numbered annotation pins, "Notes for SHELL"); the design-board sign-off is the user's and
-is pending (recorded in `docs/design/m9-ui-conformance.md`). `canvas.json` places it below the M10 plot and route boards.
+(shared token `<style>` block, numbered annotation pins, "Notes for SHELL"); signed off 2026-12-04 by the user (delegated;
+checked on the user's M3 Pro: the board rendered in WebKit, and the built LVS chip and result browser compared with it after a
+matching and a mismatching `lvs -layout` run of sky130A `inv_1`), recorded in `docs/design/m9-ui-conformance.md`. `canvas.json` places it below the M10 plot and route boards.
 The Waveforms board (`Waveforms.dc.html`) is deferred to a later round. No PNG renders yet.
 
 | Board | File | Screen states | Renders (`docs/images/ui/`) |

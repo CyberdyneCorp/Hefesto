@@ -11,7 +11,7 @@ The `m13-tapeout-signoff` change (`openspec/changes/m13-tapeout-signoff`, capabi
 
 **Status: approved 2026-12-02.** The user's standing rule of 2026-12-02 is to approve every proposed decision row with its recommended option; new crafted-input resource limits are pre-approved with the recommended value (Q-TAPEOUT-63). Each of the 17 entries carries `Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation)` and `Resolution: approved 2026-12-02 with (a)` in `open-questions/TAPEOUT.md` (Q-TAPEOUT-63's Status line adds that input-limit caps are pre-approved). The living spec `openspec/specs/tapeout-signoff-checklist/spec.md` already carries the scenarios of these decisions (DECIDE, task section 1). `check_milestone_readiness.py --milestone M13` reports no entry for `tapeout-signoff-checklist`.
 
-Personal items are not decisions of this table and are not marked approved here: the design-review sign-off of `docs/design/mockups/Signoff.dc.html` stays with the user (`docs/design/m13-tapeout-signoff-ui-conformance.md`, "Sign-off").
+Personal items are not decisions of this table and are not marked approved here. The design-review sign-off of `docs/design/mockups/Signoff.dc.html` was signed off 2026-12-04 by the user (delegated; checked on the user's M3 Pro: the board rendered in WebKit in both themes with every D15 state drawn; the panel is not built yet), recorded in `docs/design/m13-tapeout-signoff-ui-conformance.md`, "Sign-off".
 
 ## Recommendation kinds
 

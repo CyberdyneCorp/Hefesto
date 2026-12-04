@@ -187,7 +187,7 @@ Sources:
 - Resolution: platform — iPadOS offers a "layout essentials" set by default (`libs.tech`, `sky130_fd_pr`, one standard-cell library), with the rest optional; pre-submission App Review guidance is requested together with the X-3 inquiry in M4 (P-13, X-3, D-5, approved 2026-11-07, 2026-11-07).
 ### Q-LEGACY-121: A route after a failed label lookup crashes Magic
 - Kind: bug
-- Status: proposed 2026-11-30 (raised by M10 round 3 IROUTE; implemented as recommended)
+- Status: approved 2026-12-01 (user decision with the recommended option; proposed 2026-11-30, raised by M10 round 3 IROUTE; implemented as recommended). This is a copy; the entry of record, with its `- Resolution:` line, is Q-LEGACY-121 in `LEGACY.md`.
 - Magic behavior: in LEG-MZ-10 the third probe (`iroute route -slabel A -dlabel B` on a cell where A and B are already joined, after `iroute route -foo` and a `-slabel nosuch` lookup that aborted) ends Magic with exit status 139 before any result is printed. The aborted route leaves the mzrouter's global state (start list, marked tiles, estimate plane) to the next `MZInitRoute`; the crash site is not visible from the source alone.
 - Evidence: tests/golden/LEGACY/cases/LEG-MZ-10/expected/exit.txt (139); irouter/irRoute.c:463-480 (the `abort` path), mzrouter/mzMain.c:724-875 (`MZ_ALREADY_ROUTED`), mzrouter/mzStart.c:275
 - Options: fix (each route owns its engine state; the probe reports the already-routed result) | replicate (not possible: a crash)
@@ -204,7 +204,7 @@ Sources:
 
 ### Q-LEGACY-123: `-dRect` corners are ordered by Magic too
 - Kind: ambiguity
-- Status: proposed 2026-11-30 (raised by M10 round 3 IROUTE; implemented as recommended)
+- Status: approved 2026-12-01 (user decision with the recommended option; proposed 2026-11-30, raised by M10 round 3 IROUTE; implemented as recommended). This is a copy; the entry of record, with its `- Resolution:` line, is Q-LEGACY-123 in `LEGACY.md`.
 - Magic behavior: Q-LEGACY-45 assumed `-dRect 10 10 0 0` gives an inverted destination; but `irGetDestRect` passes the rectangle through `GeoTransRect(&EditToRootTransform, ...)`, which orders the corners, so Magic routes to the normalised rectangle.
 - Evidence: irouter/irRoute.c:641-646, utils/geometry.c:205-240
 - Options: replicate (normalise in both modes) | keep Q-LEGACY-45's ON wording (inverted rectangle)
@@ -212,7 +212,7 @@ Sources:
 
 ### Q-LEGACY-124: `*mzroute dumpEstimates` after a route
 - Kind: quirk
-- Status: proposed 2026-11-30 (raised by M10 round 3 IROUTE; implemented as recommended)
+- Status: approved 2026-12-01 (user decision with the recommended option; proposed 2026-11-30, raised by M10 round 3 IROUTE; implemented as recommended). This is a copy; the entry of record, with its `- Resolution:` line, is Q-LEGACY-124 in `LEGACY.md`.
 - Magic behavior: `MZClean` frees the estimate plane after every route, so `*mzroute dumpEstimates` prints `No estimate plane!` (LEG-MZ-13) unless `*iroute debug noclean true` was set, which skips `MZClean`; the dump names each tile by its address (`tile %p`).
 - Evidence: irouter/irRoute.c:474-477, mzrouter/mzEstimate.c:1936-1955, :1979-2020; tests/golden/LEGACY/cases/LEG-MZ-13/expected/stdout.txt
 - Options: replicate the plane lifetime and name tiles by their 1-based position (a memory address is not reproducible) | keep the plane after every route with magic-compat OFF
@@ -220,7 +220,7 @@ Sources:
 
 ### Q-LEGACY-125: `*iroute parms` and `*mzroute parms` details
 - Kind: quirk
-- Status: proposed 2026-11-30 (raised by M10 round 3 IROUTE; implemented as recommended)
+- Status: approved 2026-12-01 (user decision with the recommended option; proposed 2026-11-30, raised by M10 round 3 IROUTE; implemented as recommended). This is a copy; the entry of record, with its `- Resolution:` line, is Q-LEGACY-125 in `LEGACY.md`.
 - Magic behavior: `mzPrintRT` prints a spacing for every type slot below TT_MAXTYPES, the unnamed ones as `(null)`; the bloat and effective-width values are recomputed by each route; `TxMore` waits for RETURN; `*mzroute plane` shows a `__BLOCK` cell's blockage plane and `dumpTags` walks the last route's tiles.
 - Evidence: mzrouter/mzDebug.c:138-146, :227-260, :285-292; mzrouter/mzTestCmd.c; tests/golden/LEGACY/cases/LEG-MZ-31/expected/stdout.txt
 - Options: list the defined types only, as Q-LEGACY-35 for `iroute spacings`; print the pager line without waiting; nothing to show for `plane`/`dumpTags` (the engine keeps no state between calls, design D4) | replicate
@@ -228,7 +228,7 @@ Sources:
 
 ### Q-LEGACY-126: What `iroute route` coordinates Magic actually accepts
 - Kind: ambiguity
-- Status: proposed 2026-11-30 (raised by M10 round 3 IROUTE; implemented as recommended)
+- Status: approved 2026-12-01 (user decision with the recommended option; proposed 2026-11-30, raised by M10 round 3 IROUTE; implemented as recommended). This is a copy; the entry of record, with its `- Resolution:` line, is Q-LEGACY-126 in `LEGACY.md`.
 - Magic behavior: Q-LEGACY-45 said Magic rejects suffixed coordinates; `StrIsNumeric` only asks strtod to read a number at the start of the word, so `1um` or `4i` passes and `cmdParseCoord` converts the suffix (LEG-MZ-24 probes `-spoint 1um 1um` and gets `Can not use box for dest:  No Box.`). Only words strtod cannot start (`x`, `(2+3)`) are refused, and a word cmdParseCoord cannot read after its number is taken as 0 with a warning.
 - Evidence: utils/strdup.c:154-165, irouter/irCommand.c:1545-1660, tests/golden/LEGACY/cases/LEG-MZ-24/expected/stderr.txt
 - Options: keep Q-LEGACY-45 compat as Magic reads it: ON StrIsNumeric then cmdParseCoord; OFF the standard coordinate parser must read the whole word | treat ON as rejecting every suffix
@@ -236,7 +236,7 @@ Sources:
 
 ### Q-LEGACY-127: The engine's `Zero length route!` with magic-compat OFF
 - Kind: quirk
-- Status: proposed 2026-11-30 (raised by M10 round 3 IROUTE; implemented as recommended)
+- Status: approved 2026-12-01 (user decision with the recommended option; proposed 2026-11-30, raised by M10 round 3 IROUTE; implemented as recommended). This is a copy; the entry of record, with its `- Resolution:` line, is Q-LEGACY-127 in `LEGACY.md`.
 - Magic behavior: an already-routed start prints the mzrouter's `Zero length route!` error, then irRoute's `Route Failed.`.
 - Evidence: mzrouter/mzStart.c:275, irouter/irRoute.c:456-462
 - Options: OFF prints only Q-LEGACY-42's information `Already routed.` | OFF prints `Zero length route!` and `Already routed.`

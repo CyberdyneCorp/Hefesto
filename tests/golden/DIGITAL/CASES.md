@@ -1,6 +1,8 @@
 # DIGITAL golden test-case inventory
 
-These cases cover the `digital-flow-*` capabilities (decision P-17). They are not captured by running Magic. Their fixtures come from LibreLane `librelane/librelane` @ `8494d4fea0ddd9bee12ea5e42a38b59438c2b128` (version 3.0.17), run once on Linux through Nix with sky130A (`sky130_fd_sc_hd`) at open_pdks commit `8afc8346a57fe1ab7934ba5a6056ea8b43078e71`, unless a case says otherwise. Fixture runs use the bundled examples `spm` and `spm-user_project_wrapper`. The run directories are stored as fixtures, so most cases need no LibreLane installation.
+These cases cover the `digital-flow-*` capabilities (decision P-17). Most are not captured by running Magic. Their fixtures come from LibreLane `librelane/librelane` @ `8494d4fea0ddd9bee12ea5e42a38b59438c2b128` (version 3.0.17), run in CI only by the `librelane-fixtures` job of `golden-capture.yml` with the official LibreLane 3.0.17 container image pinned by digest in `tools/golden/pins.toml`, on sky130A (`sky130_fd_sc_hd`) from the pinned PDK data set with `--manual-pdk` (Q-DIGITAL-32), unless a case says otherwise. Fixture runs use the bundled examples `spm` and `spm-user_project_wrapper`. The run directories are stored pruned to the files Hefesto reads (no `.odb`, no intermediate step views; at most 24 MiB per run, the removed paths listed in `PRUNED.txt`), so most cases need no LibreLane installation. Cases marked **(magic)** are captured from Magic 8.3.694 (and netgen) by the regular capture job on the same inputs.
+
+Plan and gates: `openspec/changes/m10-digital-flow` (design D16).
 
 Cases marked **(live)** launch LibreLane and run only in the desktop integration test job. Cases marked **(fake)** use a fake `librelane` executable that writes a scripted run directory and exit status, so launch, progress and cancellation can be tested deterministically.
 
@@ -59,3 +61,14 @@ Cases marked **(live)** launch LibreLane and run only in the desktop integration
 | DF-MS-08 | digital-flow-mixed-signal | export with off-grid port; zero-area port | errors; nothing written | Pre-export pin checks |
 | DF-MS-09 | digital-flow-mixed-signal | `ldo` package consumed by `spm-user_project_wrapper` variant (live) | LibreLane run status; Magic DRC and Netgen LVS metrics | Export for top-level digital flows |
 | DF-MS-10 | digital-flow-mixed-signal | LVS with a block on the iPadOS build | same result as desktop | Platform availability |
+| DF-IMP-16 | digital-flow-block-import | (magic) `spm` fixture LEF read in creation mode (`lef read spm.lef`) | abstract cell: box, ports (name, index, direction, use), obstruction paint, `LEFview` | Abstract and full representations; Pin mapping |
+| DF-IMP-17 | digital-flow-block-import | (magic) `gds readonly true; gds read spm.gds; lef read -annotate spm.lef` | full cell: ports, port order, LEF properties, read-only flag of the top and subcells | Abstract and full representations; Pin mapping |
+| DF-IMP-18 | digital-flow-block-import | two blocks sharing `sky130_fd_sc_hd__inv_1` (identical, then one byte changed); a block for `gf180mcuD` in a sky130A project | one shared cell; `DIGITAL-BLOCK-016` and abstract fallback; `DIGITAL-BLOCK-017` | Block cell names and shared subcells |
+| DF-IMP-19 | digital-flow-block-import | project with two blocks, top uses one; `spm.mag` beside block `spm`; 2 MiB manifest | files read; `DIGITAL-BLOCK-012`; `DIGITAL-BLOCK-018` | Block discovery and loading; Block import input limits |
+| DF-RUN-16 | digital-flow-run | login shell printing a `PATH` with `/nix/var/nix/profiles/default/bin`; shell that hangs (fake) | launch environment; `DIGITAL-RUN-024` after 10 s | Launch |
+| DF-RUN-17 | digital-flow-run | fake run detached, app restarted, process alive; PID reused by another process | re-attached progress; run shown as ended, not attached | Cancellation; Hefesto data of a design |
+| DF-RES-14 | digital-flow-results | `spm` captured run | summary and sign-off table against `final/metrics.json` values | Run summary; Metric evaluation |
+| DF-MS-11 | digital-flow-mixed-signal | block with `vccd1`, `vccd2`, `vssd1`, `vssd2`; block with two power and one ground pin | `PDN_MACRO_CONNECTIONS` entries; `DIGITAL-PLACE-031` | Supply hookup |
+| DF-MS-12 | digital-flow-mixed-signal | (magic) `top` with an abstract `spm` (`LEFview`), `extract all; ext2spice hierarchy on` | SPICE netlist compared with Hefesto's | Extraction with blocks |
+| DF-MS-13 | digital-flow-mixed-signal | (magic) netgen `lvs -blackbox` of DF-MS-12's layout netlist against a schematic with an empty `spm` subcircuit, pins swapped | netgen JSON and report compared with Hefesto's | LVS with black-boxed blocks |
+| DF-MS-14 | digital-flow-mixed-signal | (magic) `lef write ldo -hide` of the DF-MS-07 cell | LEF text compared with the package's `lef/ldo.lef` | Export for top-level digital flows |

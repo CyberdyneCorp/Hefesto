@@ -18,6 +18,8 @@ The reference is LibreLane, not Magic: `librelane/librelane` @ `8494d4fea0ddd9be
 - Evidence: librelane/flows/cli.py:426-470, librelane/pdk_hashes.yaml:1-3
 - Options: always `--manual-pdk` with Hefesto's PDK store | let LibreLane/Ciel manage PDKs in its own root | offer both
 - Recommendation: always `--manual-pdk`, so the PDK manager (P-14) is the single source of PDKs and runs never download silently. Warn on a commit mismatch and record both commits.
+- Status: approved 2026-12-03 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m10-digital-flow`)
+- Resolution: always `--manual-pdk`. Hefesto launches LibreLane with `--manual-pdk --pdk-root <store root> --pdk <variant>` (plus `--scl`), so the PDK manager is the only source of PDKs and a run never downloads one. A difference between the store's enabled open_pdks commit and the commit in the installation's `pdk_hashes.yaml` is a warning the user confirms, and both commits are recorded in `hefesto-run.json`. How the root, the enabled version and `pdk_hashes.yaml` are found is Q-DIGITAL-25.
 
 ### Q-DIGITAL-3: The run directory is not a stable interface
 - Kind: ambiguity
@@ -25,6 +27,8 @@ The reference is LibreLane, not Magic: `librelane/librelane` @ `8494d4fea0ddd9be
 - Evidence: librelane/flows/flow.py:720-735, librelane/state/design_format.py:70-110, librelane/steps/step.py:1146-1235
 - Options: parse defensively and pin a tested version set | require a machine-readable progress/report interface upstream
 - Recommendation: parse defensively, with the tested version set of `digital-flow-run`. Propose upstream a stable, versioned run manifest (step list, status, report paths).
+- Status: approved 2026-12-03 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m10-digital-flow`)
+- Resolution: parse defensively. Hefesto reads only the paths of `digital-flow-run` "Run directory layout", tolerates their absence, and declares the tested version set of Q-DIGITAL-19. A stable, versioned run manifest upstream is a suggestion a maintainer may file; Hefesto does not depend on it.
 
 ### Q-DIGITAL-4: Magic DRC report counts rectangles, not errors
 - Kind: quirk
@@ -32,6 +36,8 @@ The reference is LibreLane, not Magic: `librelane/librelane` @ `8494d4fea0ddd9be
 - Evidence: librelane/scripts/magic/drc.tcl:55-95, librelane/steps/magic.py:530-560
 - Options: replicate (one entry per rectangle) | fix (merge touching rectangles of the same rule into one violation) | show both
 - Recommendation: list one entry per distinct rectangle with a multiplicity for exact duplicates (as specified), keep the metric value unchanged for comparison, and consider an optional "merge adjacent" view.
+- Status: approved 2026-12-03 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m10-digital-flow`)
+- Resolution: one entry per distinct rectangle, with a multiplicity for exact duplicates within a rule, as `digital-flow-results` "Magic DRC report" specifies; the metric `magic__drc_error__count` is shown unchanged for comparison. A "merge adjacent" view is not part of `m10-digital-flow`.
 
 ### Q-DIGITAL-5: Blocks without a GDS view
 - Kind: ambiguity
@@ -39,6 +45,8 @@ The reference is LibreLane, not Magic: `librelane/librelane` @ `8494d4fea0ddd9be
 - Evidence: librelane/config/variable.py:172-181
 - Options: refuse import without GDS | import abstract-only and refuse GDS/macro export of any layout containing it | allow export with a warning
 - Recommendation: import abstract-only with a warning (useful for floorplanning), and refuse GDS export and macro export while such a block is present, as specified.
+- Status: approved 2026-12-03 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m10-digital-flow`)
+- Resolution: import abstract-only with a warning (`DIGITAL-BLOCK-004`); GDS export and macro export refuse while such a block is present in the written hierarchy, as `digital-flow-block-import` "Import sources" and `digital-flow-mixed-signal` "Export for top-level digital flows" specify.
 
 ### Q-DIGITAL-6: Bus-bit notation across views
 - Kind: ambiguity
@@ -46,6 +54,8 @@ The reference is LibreLane, not Magic: `librelane/librelane` @ `8494d4fea0ddd9be
 - Evidence: librelane/steps/magic.py:234-270; capability `lef-read`, Requirement "Annotation of existing cells"
 - Options: replicate the single swap | normalize all bus notation to one canonical form internally
 - Recommendation: replicate the LEF-annotation rule for compatibility, and compare names across views by canonical `name[i]` form in the consistency checks.
+- Status: approved 2026-12-03 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m10-digital-flow`)
+- Resolution: replicate the single `[]`/`<>` swap of `lef-read` "Annotation of existing cells" when matching LEF pins to GDS labels, and compare names across views in the canonical `name[i]` form (escapes removed) in the consistency checks.
 
 ### Q-DIGITAL-7: LibreLane's Magic steps and Hefesto
 - Kind: ambiguity
@@ -53,6 +63,8 @@ The reference is LibreLane, not Magic: `librelane/librelane` @ `8494d4fea0ddd9be
 - Evidence: librelane/steps/magic.py:175-183, librelane/scripts/magic/
 - Options: leave Magic in the flow | offer `hefesto-cli` as a drop-in replacement for those steps (through capability `hefesto-magic-compat-mode`) | contribute a Hefesto step plug-in to LibreLane
 - Recommendation: out of scope for the first release. Track it once `hefesto-cli` passes the golden compatibility tests for GDS, LEF, DRC and extraction.
+- Status: approved 2026-12-03 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m10-digital-flow`)
+- Resolution: out of scope for `m10-digital-flow`: LibreLane's Magic steps keep running Magic. Revisit, as its own decision, once `hefesto-cli` passes the golden compatibility tests for GDS, LEF, DRC and extraction.
 
 ### Q-DIGITAL-8: Preserving configuration formatting
 - Kind: ambiguity
@@ -60,6 +72,8 @@ The reference is LibreLane, not Magic: `librelane/librelane` @ `8494d4fea0ddd9be
 - Evidence: librelane/config/config.py:113-125, librelane/config/preprocessor.py:223-300
 - Options: full-fidelity editing (keep whitespace and comments) | key-order and value preservation with normalized formatting | read-only Tcl
 - Recommendation: as specified — preserve key order, untouched values and YAML comments; normalize JSON indentation to four spaces; keep Tcl read-only.
+- Status: approved 2026-12-03 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m10-digital-flow`)
+- Resolution: as specified: preserve key order, the text of every value not edited (preprocessor expressions included) and YAML comments; write JSON with four-space indentation, LF and one trailing LF; legacy Tcl configurations are launchable and read-only. The readers that make this possible are Q-DIGITAL-28.
 
 ### Q-DIGITAL-9: Bundling the flow
 - Kind: ambiguity
@@ -67,6 +81,8 @@ The reference is LibreLane, not Magic: `librelane/librelane` @ `8494d4fea0ddd9be
 - Evidence: License, flake.nix, nix/
 - Options: bundle a pinned flow | drive a user-installed flow | offer a guided installer that runs the official Nix or container install
 - Recommendation: do not bundle (licensing, size, update cadence). Offer a guided installer later, recorded as its own decision.
+- Status: approved 2026-12-03 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m10-digital-flow`)
+- Resolution: do not bundle. Hefesto drives an installation the user provides (native, Nix or container). A guided installer is a later, separate decision and is not part of `m10-digital-flow`.
 
 ### Q-DIGITAL-10: Timing views and static timing analysis
 - Kind: ambiguity
@@ -74,3 +90,279 @@ The reference is LibreLane, not Magic: `librelane/librelane` @ `8494d4fea0ddd9be
 - Evidence: librelane/config/variable.py:107-160
 - Options: keep timing views as attachments only | integrate OpenSTA as an external process | implement STA
 - Recommendation: attachments only for now, as specified; revisit with a product decision if mixed-signal timing sign-off is requested.
+- Status: approved 2026-12-03 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m10-digital-flow`)
+- Resolution: attachments only. `lib`, `spef` and `sdf` views are stored and exported byte for byte; Hefesto performs no static timing analysis.
+
+## Rows raised by `m10-digital-flow` (2026-12-03)
+
+These rows record behaviour the four digital-flow specs left undecided. Each was approved on 2026-12-03 with its recommended option under the user's standing rule of 2026-12-02, and the living specs carry the answers.
+
+### Q-DIGITAL-11: Command names for blocks and the flow
+- Kind: ambiguity
+- Finding: the specs require script and CLI access (the `flow run` scenario of `digital-flow-run`, the agent and headless rules of "Consent and isolation") but name no command set. Magic 8.3.694 has no `block` or `flow` command (`commands/CmdA*.c`..`CmdW*.c`), so both names are free.
+- Options:
+  1. Two native commands: `block` (`import`, `update`, `detach`, `list`, `info`, `representation`, `place`, `halo`, `supply`, `check`, `symbol`, `export`, `pdn`) and `flow` (`install`, `design`, `config`, `macro`, `run`, `resume`, `cancel`, `status`, `runs`, `keep`, `label`, `delete`, `cleanup`, `results`, `report`, `compare`, `open`). Headless: `hefesto-cli --block-import <source> [--name <n>]`, `--flow-run <design dir> --allow-external-flow`, `--macro-export <cell> <dir>`, `--flow-results <run dir> [--json]`.
+  2. One `digital` command with every subcommand.
+  3. Script commands only.
+- Recommendation: (1). Two roots match the capability split (blocks work on every platform, the flow only on the desktop), and keep the spec's `flow run`. CLI exit status 0 on success, 10 when a run ends `failed` or `completed with errors` or a gate fails, 1 for other errors (the `--netlist` convention).
+- Status: approved 2026-12-03 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m10-digital-flow`)
+- Resolution: option (1). Specified in the "Block commands" requirement of `digital-flow-block-import` (with the mixed-signal subcommands listed there) and the "Flow commands" requirement of `digital-flow-run`.
+
+### Q-DIGITAL-12: How blocks are found when a project opens
+- Kind: ambiguity
+- Finding: "Block storage and manifest" says blocks live in `blocks/<name>/` of the project and reload from their views, but not when they are loaded, nor how a `.mag` `use spm u_spm` line finds the block rather than a cell of the same name on the search path.
+- Options:
+  1. Index `blocks/*/block.json` when the project opens (manifest only); load a block's views the first time a cell lookup asks for its name; block names are looked up before the cell search path.
+  2. Load every block eagerly when the project opens.
+  3. Add `blocks/<name>/` to the search path and let normal lookup find a `.mag` written there.
+- Recommendation: (1). Lazy loading keeps project open fast with large blocks, and looking blocks up first makes a project behave the same on every machine. A project cell file with a block's name is ignored with warning `DIGITAL-BLOCK-012` naming both.
+- Status: approved 2026-12-03 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m10-digital-flow`)
+- Resolution: option (1). Specified in `digital-flow-block-import` "Block discovery and loading".
+
+### Q-DIGITAL-13: Block names and stored folder names
+- Kind: ambiguity
+- Finding: the block name becomes a folder name, a cell name, a Verilog module name (`vh`, LibreLane `MACROS` key) and a LEF macro name, but the spec gives no character rules. Two corner keys can also map to one folder (`*_tt` and `__tt` both become `__tt`).
+- Options:
+  1. Require a Verilog simple identifier (`[A-Za-z_][A-Za-z0-9_$]*`, at most 128 bytes, not a Verilog keyword); refuse import otherwise (`DIGITAL-BLOCK-013`); refuse a source whose corner keys collide after the `*` → `_` mapping; corner keys limited to `[A-Za-z0-9_.*-]`.
+  2. Accept any LEF macro name and escape it for the folder.
+  3. Let the user rename the block at import.
+- Recommendation: (1). LibreLane already needs the name as a Verilog module and a `MACROS` key; renaming would break the LEF/GDS/netlist name checks.
+- Status: approved 2026-12-03 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m10-digital-flow`)
+- Resolution: option (1). Specified in `digital-flow-block-import` "Block storage and manifest".
+
+### Q-DIGITAL-14: Block settings that the manifest grammar does not hold
+- Kind: ambiguity
+- Finding: `digital-flow-mixed-signal` stores the placement halo "in the block manifest" and lets the user enable transistor-level extraction per block, and "Name and geometry consistency checks" stores the check results "with the block", but the manifest grammar has none of these fields.
+- Options:
+  1. Add three optional members to manifest version 1, after `views`: `"halo": "<decimal µm>"` (default `"0"`), `"extraction": "abstract" | "transistor"` (default `abstract`), and `"checks": [{"check": <1..5>, "severity": "warning"|"error", "message": <string>}, ...]`. Other unknown members are refused.
+  2. A second file `blocks/<name>/settings.json`.
+  3. Store them as cell properties of the block cell.
+- Recommendation: (1). One file keeps the block self-describing; version 1 has no readers yet, so adding optional members needs no version bump. The halo is a decimal string so it round-trips exactly on the manufacturing grid.
+- Status: approved 2026-12-03 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m10-digital-flow`)
+- Resolution: option (1). The grammar and writing rules of `digital-flow-block-import` "Block storage and manifest" are amended.
+
+### Q-DIGITAL-15: Where per-instance block state is stored
+- Kind: ambiguity
+- Finding: each block instance has a supply map (`digital-flow-mixed-signal` "Supply hookup") and may carry an update warning "until the user acknowledges it" (`digital-flow-block-import` "Block update"). Magic's `.mag` has no per-use properties.
+- Options:
+  1. Two properties of the parent cell: `HEFESTO_BLOCK_SUPPLY` (a Tcl list of `{instance {pin net ...}}`) and `HEFESTO_BLOCK_STALE` (a Tcl list of instance names). Renaming or deleting an instance updates them in the same undo group; entries for missing instances are dropped on load with an information note.
+  2. A sidecar JSON per parent cell.
+  3. Session-only state.
+- Recommendation: (1). Properties travel with the `.mag` file, are undoable and need no new file. Each value is capped at 1 MiB (Q-DIGITAL-18).
+- Status: approved 2026-12-03 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m10-digital-flow`)
+- Resolution: option (1). Specified in `digital-flow-mixed-signal` "Supply hookup" and `digital-flow-block-import` "Block update".
+
+### Q-DIGITAL-16: Subcell name clashes between blocks
+- Kind: ambiguity
+- Finding: blocks hardened with the same standard-cell library contain GDS structures with the same names (for example `sky130_fd_sc_hd__inv_1`). Read-only full representations of two blocks in one layout put both sets in one cell namespace, and GDS output copies each block's structure bytes. The spec does not say what happens when two same-named subcells differ, or when a block subcell has the name of a user cell.
+- Options:
+  1. Share subcells whose GDS structure bytes have the same SHA-256; when they differ, refuse to load the second block's full representation (`DIGITAL-BLOCK-016`, naming the block, the cells and both files) and keep it abstract; import warns when the new block clashes with blocks already in the project or with project cells.
+  2. Rename the second block's differing subcells to `<block>__<cell>` in memory and on output.
+  3. Last read wins, as Magic's `gds read` does.
+- Recommendation: (1). Renaming would break the byte copy of "Read-only block cells" and the LVS names; last-read-wins silently changes a block's contents.
+- Status: approved 2026-12-03 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m10-digital-flow`)
+- Resolution: option (1). Specified in `digital-flow-block-import` "Block cell names and shared subcells".
+
+### Q-DIGITAL-17: Block built for another PDK
+- Kind: ambiguity
+- Finding: the manifest records the block's PDK name and version, but the spec does not say what happens when the project's technology is a different PDK or another version of the same one.
+- Options:
+  1. Different PDK name (or no PDK in the project): placement and loading refused with `DIGITAL-BLOCK-017`; same name, different version: warning on load and placement, recorded in the inspector.
+  2. Warning in both cases.
+  3. No check.
+- Recommendation: (1). A block from another process cannot be manufactured in this one; a version difference is common and usually harmless.
+- Status: approved 2026-12-03 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m10-digital-flow`)
+- Resolution: option (1). Specified in `digital-flow-block-import` "Block cell names and shared subcells".
+
+### Q-DIGITAL-18: Input limits for block views, configurations and run files
+- Kind: resource limit
+- Finding: every view, configuration file and run file is untrusted input (`hefesto-security`), but the specs give no size or count limits except the 64 MiB paged-log threshold.
+- Options:
+  1. Fixed limits in both `magic-compat` modes (table below); at a limit the operation stops with a diagnostic naming the limit and the value and writes nothing.
+  2. Settings-configurable limits.
+  3. No limits beyond the existing readers'.
+- Recommendation: (1), with these values: block manifest 1 MiB; 32 views, 64 files per view and 64 corner keys per view; one copied view file 8 GiB and one block 32 GiB; 200,000 LEF pins per block; LibreLane configuration file 16 MiB, nesting depth 64, 100,000 keys; `MACROS` entries 4,096; `dir::` input files hashed per run 100,000 (globs expanded within the design directory only); `resolved.json`, `state_out.json`, `hefesto-run.json` and `digital.json` 64 MiB each; login-environment output 1 MiB; `metrics.json` 64 MiB and 1,000,000 metrics; step directories per run 10,000; runs listed per design 10,000; `drc.magic.rpt` 1 GiB and 20,000,000 boxes; OpenROAD `.drc` 1 GiB and 10,000,000 records; `antenna.rpt` 256 MiB and 1,000,000 violations; KLayout report databases as the `tapeout-signoff-checklist` reader (512 MiB, 2,000,000 items); `HEFESTO_BLOCK_SUPPLY` and `HEFESTO_BLOCK_STALE` 1 MiB each; exported `.vh` 100,000 ports. The existing GDS, LEF, DEF, SPICE and netgen JSON readers keep their own limits.
+- Status: approved 2026-12-03 (user's standing rule of 2026-12-02: follow the recommendation; input-limit rows are also pre-approved with the recommended value; planned by `openspec/changes/m10-digital-flow`)
+- Resolution: option (1) with the values above. Specified in the "input limits" requirements of `digital-flow-block-import`, `digital-flow-run` and `digital-flow-results`.
+
+### Q-DIGITAL-19: The tested LibreLane version set
+- Kind: ambiguity
+- Finding: "Flow installation" requires a declared set of tested versions without saying what it contains or how versions compare.
+- Options:
+  1. An exact list of version strings compiled into Hefesto, initially `3.0.17`, compared with the trimmed `--bare-version` output byte for byte; a version joins the list only when the live CI case DF-RUN-15 passes with it.
+  2. A range (`>=3.0,<3.1`).
+  3. No list; always warn.
+- Recommendation: (1). The run directory is not a stable interface (Q-DIGITAL-3), so only versions that were actually run are tested.
+- Status: approved 2026-12-03 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m10-digital-flow`)
+- Resolution: option (1). Specified in `digital-flow-run` "Flow installation".
+
+### Q-DIGITAL-20: Where the configuration editor gets variable types and documentation
+- Kind: ambiguity
+- Finding: the spec suggests running the installation's help (`python3 -m librelane.help Classic`). That needs the installation's Python interpreter, which is not known for Nix and container installations, executes the flow's code just to open an editor, and its output format is not a stable interface.
+- Options:
+  1. A bundled variable catalogue per tested version and flow (name, type, default, documentation, deprecated names), generated in CI from the pinned LibreLane by the golden-capture job and committed as `assets/digital/librelane-3.0.17-variables.json`; for an untested version the editor shows no types and does not warn on unknown keys.
+  2. Run the installation's help on demand.
+  3. No variable information.
+- Recommendation: (1). Deterministic, offline, works on iPadOS for read-only viewing, and starts no process when a file is opened.
+- Status: approved 2026-12-03 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m10-digital-flow`)
+- Resolution: option (1). `digital-flow-run` "Configuration editor" amended.
+
+### Q-DIGITAL-21: Total step count for progress
+- Kind: ambiguity
+- Finding: "Progress reporting" shows a fraction over "the total step count of the flow when it is known", but the run directory does not list the flow's steps.
+- Options:
+  1. Bundled step lists per tested version and flow (from the same CI generation as Q-DIGITAL-20); with `--from`, `--to`, `--skip` or `--only` the list is restricted accordingly; with an untested version or an unknown flow the progress is indeterminate (step count and elapsed time only).
+  2. Parse the progress bar LibreLane prints on standard output.
+  3. Use the zero-padding width of `NN` as a bound.
+- Recommendation: (1). The progress bar text is not an interface; the padding only gives the number of digits.
+- Status: approved 2026-12-03 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m10-digital-flow`)
+- Resolution: option (1). `digital-flow-run` "Progress reporting" amended.
+
+### Q-DIGITAL-22: Where Hefesto keeps design data, run data and consent
+- Kind: ambiguity
+- Finding: the specs keep Hefesto's per-run standard output, display labels, the "kept" mark and the gate set out of the run directory, and record consent "per installation version and design directory", but name no location. Consent stored in a project could be forged by whoever wrote the project.
+- Options:
+  1. `<design dir>/.hefesto/digital.json` for the gate set, labels and kept marks; `<design dir>/.hefesto/runs/<tag>/` for `hefesto-stdout.log` and `process.json`; consent and registered installations in the user's application settings only, never in a project or design directory.
+  2. Everything in the application data directory.
+  3. Everything in the design directory.
+- Recommendation: (1). Design data travels with the design (and is browsable on iPadOS), while consent stays with the user.
+- Status: approved 2026-12-03 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m10-digital-flow`)
+- Resolution: option (1). Specified in `digital-flow-run` "Hefesto data of a design" and "Consent and isolation".
+
+### Q-DIGITAL-23: Process model of a run, detaching and re-attaching
+- Kind: ambiguity
+- Finding: a run must survive "keep it running detached" when the app closes and be re-attached later. Pipes to the app break when it exits, and a stored PID can be reused by another process.
+- Options:
+  1. Start the run in a new process group (session) with standard output and error redirected to `<design dir>/.hefesto/runs/<tag>/hefesto-stdout.log` (not pipes); record the PID, the process-group id and the process start time in `process.json`; re-attach only when a process with that PID and start time exists; progress is always read from files.
+  2. Pipes while attached; lose output after detaching.
+  3. A helper daemon that owns runs.
+- Recommendation: (1). Files make detached and attached runs the same, and the start time guards against PID reuse. The process host is an interface of the core (`digital::FlowProcessHost`) implemented with `posix_spawn` in `platform_posix`; the core never spawns.
+- Status: approved 2026-12-03 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m10-digital-flow`)
+- Resolution: option (1). `digital-flow-run` "Progress reporting" and "Cancellation" amended.
+
+### Q-DIGITAL-24: The user's login environment
+- Kind: ambiguity
+- Finding: "Launch" passes "the user's login environment", but a macOS app started from the Dock does not inherit the login shell's `PATH`, and Nix or Docker are often found only there.
+- Options:
+  1. Once per app session, run the user's shell (`$SHELL`, else `/bin/sh`) as `<shell> -l -c 'env -0'` with a 10 s timeout and an empty standard input, and use its environment; on failure use the app's own environment and show warning `DIGITAL-RUN-024`; each installation may add environment overrides.
+  2. Use the app's environment.
+  3. Ask the user for `PATH`.
+- Recommendation: (1). It matches what a terminal user gets; a failure still allows a run.
+- Status: approved 2026-12-03 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m10-digital-flow`)
+- Resolution: option (1). `digital-flow-run` "Launch" amended.
+
+### Q-DIGITAL-25: PDK root, enabled version and `pdk_hashes.yaml`
+- Kind: ambiguity
+- Finding: with `--manual-pdk`, LibreLane reads `<pdk root>/<variant>`. The PDK manager keeps versions in ciel's layout (`<root>/ciel/<family>/versions/<hash>/<variant>`) and links only the enabled one at `<root>/<variant>`. The spec also says `pdk_hashes.yaml` is read "when that file can be found" without saying how.
+- Options:
+  1. Pass the store root; require the chosen variant to be the enabled version (offer to enable it otherwise, `DIGITAL-RUN-025`); the store commit is the enabled hash; find `pdk_hashes.yaml` from the installation's setting, else next to the resolved `librelane` executable (`../lib/python3.*/site-packages/librelane/pdk_hashes.yaml`), else record the expected commit as unknown with an information note (no confirmation).
+  2. Build a private per-run PDK root with a link to any installed version.
+  3. Let LibreLane resolve the version.
+- Recommendation: (1). It uses the layout ciel and LibreLane already share and never changes the store behind the user's back.
+- Status: approved 2026-12-03 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m10-digital-flow`)
+- Resolution: option (1). `digital-flow-run` "PDK selection through the PDK manager" amended.
+
+### Q-DIGITAL-26: Cancelling a containerized run
+- Kind: ambiguity
+- Finding: "Cancellation" says "or stop the container in container mode", but Hefesto does not know the container's name: LibreLane's `--containerized` starts the engine itself.
+- Options:
+  1. Use the same three-stage signal sequence on the `librelane --containerized` process group and rely on the engine's signal forwarding (`docker run` and `podman run` forward signals by default); Hefesto never calls the container engine.
+  2. Find the container by image and stop it with the engine's CLI.
+- Recommendation: (1). Guessing a container could stop the wrong one.
+- Status: approved 2026-12-03 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m10-digital-flow`)
+- Resolution: option (1). `digital-flow-run` "Cancellation" amended.
+
+### Q-DIGITAL-27: Telling "completed with errors" from "failed"
+- Kind: ambiguity
+- Finding: "Run status" uses "flow.log or error.log reports deferred errors", but the wording of LibreLane's messages is not an interface (Q-DIGITAL-3).
+- Options:
+  1. Structural: nonzero exit, `final/metrics.json` present and a non-empty `error.log` give `completed with errors`; any other nonzero exit is `failed`.
+  2. Match the deferred-error message of the tested version.
+- Recommendation: (1). It needs no text matching and holds across versions.
+- Status: approved 2026-12-03 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m10-digital-flow`)
+- Resolution: option (1). `digital-flow-run` "Run status" amended.
+
+### Q-DIGITAL-28: Readers for the configuration editor
+- Kind: ambiguity
+- Finding: editing one value while keeping every other byte needs readers that record source spans. nlohmann/json (already a dependency) does not; the bounded YAML reader of `tapeout-shuttle-packages` (`tapeout/shuttle/meta/yaml`) refuses flow collections, which LibreLane configurations use for lists.
+- Options:
+  1. A span-keeping JSON reader and a YAML reader in `digital/config/` (block mappings and sequences, one-line plain and quoted scalars, one-line flow sequences and mappings of scalars, comments); a file with other constructs opens read-only with `DIGITAL-CONFIG-028` naming the line and the construct, and stays launchable.
+  2. Extend the shuttle reader (another change's area).
+  3. Rewrite the whole file on save.
+- Recommendation: (1). It keeps the areas independent; the two YAML readers may be merged into a shared utility later by agreement of both owners.
+- Status: approved 2026-12-03 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m10-digital-flow`)
+- Resolution: option (1). `digital-flow-run` "Configuration editor" amended.
+
+### Q-DIGITAL-29: Layout comparison before `hefesto-collaboration-and-diff` exists
+- Kind: dependency
+- Finding: "Comparing runs" offers a structural or visual diff of two final layouts "through capability `hefesto-collaboration-and-diff`", a later M10 change that is not started.
+- Options:
+  1. Show the layout comparison action disabled with a notice naming the missing capability until that change lands; the metric, configuration and environment comparisons ship now.
+  2. Build a minimal XOR here.
+  3. Block the results round on the diff change.
+- Recommendation: (1). No duplicate diff engine, no blocked round.
+- Status: approved 2026-12-03 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m10-digital-flow`)
+- Resolution: option (1). `digital-flow-results` "Comparing runs" amended.
+
+### Q-DIGITAL-30: KLayout report database reader
+- Kind: ambiguity
+- Finding: `digital-flow-results` and `tapeout-signoff-checklist` both read `.lyrdb` files; the sign-off change declares `tapeout::signoff::read_lyrdb` with limits.
+- Options:
+  1. Reuse `read_lyrdb` through an adapter in `digital/reports/` (category quotes stripped, `text:` values as descriptions, `edge:`/`edge-pair:` kept); if it is not implemented when the results round starts, the adapter carries a minimal reader that is replaced when it lands.
+  2. A second reader in `digital/`.
+- Recommendation: (1). One reader, one fuzz target.
+- Status: approved 2026-12-03 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m10-digital-flow`)
+- Resolution: option (1). No spec change; design D11 of `m10-digital-flow`.
+
+### Q-DIGITAL-31: `PDN_MACRO_CONNECTIONS` pairing and escaping
+- Kind: ambiguity
+- Finding: each entry names one power and one ground pin, but a block may have several of each (for example `vccd1`, `vccd2`, `vssd1`, `vssd2`), and "regex metacharacters" is not a defined set.
+- Options:
+  1. Pair power and ground pins by their order among the block's power pins and ground pins (the i-th power pin with the i-th ground pin); when the counts differ, pair each remaining pin with the last pin of the other kind and warn (`DIGITAL-PLACE-031`); escape each of `\ . ^ $ * + ? ( ) [ ] { } |` with a backslash.
+  2. Every power pin with every ground pin.
+  3. Ask the user for each pair.
+- Recommendation: (1). It matches how hardened blocks name their domains (`vccd1`/`vssd1`), and the escape set covers both Tcl ARE and Python `re`.
+- Status: approved 2026-12-03 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m10-digital-flow`)
+- Resolution: option (1). `digital-flow-mixed-signal` "Supply hookup" amended.
+
+### Q-DIGITAL-32: Capturing LibreLane fixtures
+- Kind: ambiguity
+- Finding: `tests/golden/DIGITAL/CASES.md` says fixtures come from a LibreLane run "run once on Linux through Nix", which no CI job reproduces. Golden outputs in this project are captured only in CI.
+- Options:
+  1. A `librelane-fixtures` job in `golden-capture.yml` (Linux x86_64) runs the official LibreLane 3.0.17 container image, pinned by digest in `tools/golden/pins.toml`, on the `spm` and `spm-user_project_wrapper` examples with sky130A from the pinned PDK data set and `--manual-pdk`; it stores each run directory pruned to the files Hefesto reads (no `.odb`, no intermediate step views, logs kept) under 24 MiB per run; the same job generates the variable catalogues and step lists (Q-DIGITAL-20, -21) and runs the live cases.
+  2. A Nix job.
+  3. A run on a developer machine, committed by hand.
+- Recommendation: (1). Reproducible, CI-only, and the container carries the exact tool versions of the release.
+- Status: approved 2026-12-03 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m10-digital-flow`)
+- Resolution: option (1). `tests/golden/DIGITAL/CASES.md` header updated; design D16 of `m10-digital-flow`.
+
+### Q-DIGITAL-33: Where the digital-flow screens live on the desktop
+- Kind: ambiguity
+- Finding: the specs require a block library and inspector, placement, supply checks, a configuration editor, run progress, results browsing, run comparison and macro export, but not where they appear.
+- Options:
+  1. A `Digital` menu (Blocks…, Import Block…, Place Block…, Supply Check, Flow Designs…, Runs…, Compare Runs…, Export Macro…), a Blocks side panel with the inspector, and a Runs window with tabs Summary, Metrics, Logs, Violations and Compare; on iPadOS the run, import and export items follow `hefesto-ipad-feature-scope`.
+  2. Spread the items over File, Tools and Window.
+- Recommendation: (1). One place for one workflow; the Blocks panel sits with the other side panels.
+- Status: approved 2026-12-03 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m10-digital-flow`)
+- Resolution: option (1). Design D14 of `m10-digital-flow`; boards in `docs/design/mockups/DigitalFlow.dc.html`.
+
+### Q-DIGITAL-34: Supply straps
+- Kind: ambiguity
+- Finding: "Supply hookup" says Hefesto MAY draw a straight strap from a supply pin to a rail.
+- Options:
+  1. Offer it: `block supply strap <instance> <pin> <layer> <rail point>` and the same action in the supply panel; the strap is the pin's width (at least the layer's minimum width), runs straight from the pin edge to the rail along one axis, is one undoable edit, and is followed by a DRC check of the strap area; a strap that would need a bend is refused (`DIGITAL-PLACE-034`).
+  2. Do not offer it.
+- Recommendation: (1). It is a small addition on existing paint and DRC, and the most common manual step after placing a block.
+- Status: approved 2026-12-03 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m10-digital-flow`)
+- Resolution: option (1). `digital-flow-mixed-signal` "Supply hookup" amended.
+
+### Q-DIGITAL-35: Which inputs the reproducibility record hashes
+- Kind: ambiguity
+- Finding: "Reproducibility record" hashes "every file the configuration names through `dir::`", but LibreLane values are often globs (`dir::src/*.v`), and a `dir::` path may name a directory.
+- Options:
+  1. Expand `*`, `?` and `[...]` within one path component (no `**`) relative to the design directory; hash regular files only; skip paths that leave the design directory, symbolic links and directories (listed as skipped in the record); stop at the input limit of Q-DIGITAL-18.
+  2. Hash only literal paths.
+  3. Hash the whole design directory.
+- Recommendation: (1). It hashes what LibreLane reads in the common cases without following links out of the design.
+- Status: approved 2026-12-03 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m10-digital-flow`)
+- Resolution: option (1). `digital-flow-run` "Reproducibility record" amended.

@@ -31,7 +31,7 @@ Compatibility: native
 - **THEN** the placement SHALL be refused, and the diagnostic SHALL offer (10.000, 0) and (10.005, 0) µm
 
 ### Requirement: Placement halo and keep-out
-Each block SHALL have a placement halo, a non-negative distance in microns stored in the block manifest with default 0. Hefesto SHALL show the halo as an outline around each instance's bounding box and SHALL report, as a warning in DRC results, any paint of the parent cell on a routing layer that lies within the halo and is not connected to one of the block's ports. The block's LEF obstructions SHALL take part in DRC against parent paint when the abstract representation is active; when the full representation is active, the full geometry SHALL be used. Interactions between a block and its parent SHALL be checked; the block's interior SHALL NOT be re-checked, because block cells are read-only (capability `digital-flow-block-import`, Requirement "Read-only block cells").
+Each block SHALL have a placement halo, a non-negative distance in microns stored in the block manifest's `halo` member with default 0 (Q-DIGITAL-14). Hefesto SHALL show the halo as an outline around each instance's bounding box and SHALL report, as a warning in DRC results, any paint of the parent cell on a routing layer that lies within the halo and is not connected to one of the block's ports. The block's LEF obstructions SHALL take part in DRC against parent paint when the abstract representation is active; when the full representation is active, the full geometry SHALL be used. Interactions between a block and its parent SHALL be checked; the block's interior SHALL NOT be re-checked, because block cells are read-only (capability `digital-flow-block-import`, Requirement "Read-only block cells").
 
 Compatibility: native
 
@@ -48,9 +48,11 @@ For each block instance, Hefesto SHALL keep a supply map from each of the block'
 - reports each supply pin that is connected to a parent net other than its mapped net;
 - reports each pair of supply pins with different mapped nets that are connected to each other (a short).
 
-Hefesto MAY offer to draw a straight strap from a supply pin to a user-selected parent rail on a user-selected layer, as one undoable edit followed by a DRC check of the strap area.
+The supply maps of a parent cell SHALL be stored in its property `HEFESTO_BLOCK_SUPPLY`, a Tcl list of `{<instance> {<pin> <net> ...}}` elements holding only the entries that differ from the default mapping. Renaming or deleting an instance SHALL update the property in the same undo group; an entry for an instance that no longer exists SHALL be dropped when the cell loads, with an information note (Q-DIGITAL-15).
 
-Hefesto SHALL be able to write the supply map of a parent cell as LibreLane `PDN_MACRO_CONNECTIONS` entries, one string per instance and supply-pin pair, in the form `<instance regex> <vdd net> <gnd net> <vdd pin> <gnd pin>`, where the instance regex is the instance name with regex metacharacters escaped and anchored with `^` and `$`.
+Hefesto SHALL offer to draw a straight strap from a supply pin to a user-selected point on a parent rail on a user-selected layer (`block supply strap <instance> <pin> <layer> <x> <y>` and the supply panel), as one undoable edit followed by a DRC check of the strap area. The strap SHALL have the pin's width, and at least the layer's minimum width, and SHALL run straight from the pin edge to the rail along one axis; a strap that would need a bend SHALL be refused with `DIGITAL-PLACE-034` (Q-DIGITAL-34).
+
+Hefesto SHALL be able to write the supply map of a parent cell as LibreLane `PDN_MACRO_CONNECTIONS` entries, one string per instance and supply-pin pair, in the form `<instance regex> <vdd net> <gnd net> <vdd pin> <gnd pin>`, where the instance regex is the instance name with each of the characters `\ . ^ $ * + ? ( ) [ ] { } |` preceded by a backslash and anchored with `^` and `$`. Power pins (`USE POWER`) SHALL be paired with ground pins (`USE GROUND`) by their order among the block's power pins and ground pins; when the counts differ, each remaining pin SHALL be paired with the last pin of the other kind and warning `DIGITAL-PLACE-031` SHALL name the instance (Q-DIGITAL-31). Entries SHALL be written in instance-name byte order, then pair order.
 
 Compatibility: native
 
@@ -68,8 +70,18 @@ Compatibility: native
 - **WHEN** the supply map is written for LibreLane
 - **THEN** the entry SHALL be `^u_spm\.0$ vccd1 vssd1 VPWR VGND`
 
+#### Scenario: Two supply domains
+- **GIVEN** instance `u_ctl` of a block with power pins `vccd1`, `vccd2` and ground pins `vssd1`, `vssd2` in that LEF order, each mapped to the parent net of the same name
+- **WHEN** the supply map is written for LibreLane
+- **THEN** the entries SHALL be `^u_ctl$ vccd1 vssd1 vccd1 vssd1` and `^u_ctl$ vccd2 vssd2 vccd2 vssd2`, in that order
+
+#### Scenario: Supply map survives reopening
+- **GIVEN** instance `u_spm` in `top` with `VPWR` mapped to `vdda1`
+- **WHEN** `top` is saved, closed and reopened
+- **THEN** `u_spm/VPWR` SHALL still map to `vdda1`
+
 ### Requirement: Extraction with blocks
-When a layout containing block instances is extracted (capabilities `extract-commands` and `extract-hierarchy`), each block's top cell SHALL be treated as an abstract view, as for a cell whose `LEFview` property is true, regardless of its active representation. Its netlist definition SHALL be a subcircuit whose ports are the block's ports in port index order, with no devices, so that SPICE output (capability `netlist-spice-hierarchy`) writes a subcircuit call for each instance and an empty definition for the block. The user MAY enable transistor-level extraction per block; it SHALL then be extracted from the full representation like any read-only cell, and SHALL be refused with a diagnostic when the block has no GDS view.
+When a layout containing block instances is extracted (capabilities `extract-commands` and `extract-hierarchy`), each block's top cell SHALL be treated as an abstract view, as for a cell whose `LEFview` property is true, regardless of its active representation. Its netlist definition SHALL be a subcircuit whose ports are the block's ports in port index order, with no devices, so that SPICE output (capability `netlist-spice-hierarchy`) writes a subcircuit call for each instance and an empty definition for the block. The user MAY enable transistor-level extraction per block, stored as the block manifest's `extraction` member (`transistor`; capability `digital-flow-block-import`, Q-DIGITAL-14); it SHALL then be extracted from the full representation like any read-only cell, and SHALL be refused with a diagnostic when the block has no GDS view.
 
 Compatibility: native
 

@@ -29,7 +29,9 @@ Hefesto SHALL let the user register one or more LibreLane installations. Each in
 
 When an installation is registered, and again before each run, Hefesto SHALL query its version by running it with `--bare-version` and SHALL record the trimmed standard output as the installation's version. A query that fails, times out after 60 s, or prints an empty string SHALL mark the installation unusable with a diagnostic that includes the command's standard error.
 
-Hefesto SHALL declare a set of tested LibreLane versions. Running with a version outside that set SHALL require the user to confirm a warning once per installation and version.
+Hefesto SHALL declare a set of tested LibreLane versions: an exact list of version strings compiled into Hefesto, initially `3.0.17`, compared byte for byte with the recorded version. A version SHALL be added to the list only when the live CI case DF-RUN-15 passes with it (Q-DIGITAL-19). Running with a version outside that set SHALL require the user to confirm a warning once per installation and version.
+
+Each installation MAY carry environment overrides (name and value pairs added to the launch environment) and the path of its `pdk_hashes.yaml`. Registered installations SHALL be stored in the user's application settings, not in a project or design directory (Q-DIGITAL-22).
 
 Compatibility: native
 
@@ -64,7 +66,7 @@ Compatibility: native
 
 ### Requirement: Configuration editor
 Hefesto SHALL provide a structured editor for JSON and YAML configuration files that:
-- shows each top-level key with its value, and, where the selected installation can describe the flow's variables, the variable's type, default and documentation (obtained by running the installation's help for the selected flow, for example `python3 -m librelane.help Classic`);
+- shows each top-level key with its value, and, when the selected installation's version is in the tested set, the variable's type, default and documentation from Hefesto's bundled variable catalogue for that version and flow (`assets/digital/librelane-<version>-variables.json`, generated in CI from the pinned LibreLane release); no process SHALL be started to describe variables, and for an untested version the editor SHALL show no types and SHALL NOT warn on unknown keys (Q-DIGITAL-20);
 - validates edited values against the known type (number, boolean, string, list, dictionary, path) before saving, and reports unknown keys as warnings, not errors;
 - preserves, byte for byte, the text of every value it does not edit, including LibreLane preprocessor expressions (`dir::`, `pdk_dir::`, `ref::`, `refg::`, `expr::`) and conditional sections keyed `pdk::<glob>` and `scl::<glob>`;
 - preserves the order of keys and inserts new keys at the end of their dictionary;
@@ -72,6 +74,8 @@ Hefesto SHALL provide a structured editor for JSON and YAML configuration files 
 - writes JSON with four-space indentation, LF line endings and one trailing LF.
 
 Hefesto SHALL NOT evaluate preprocessor expressions itself; their effective values are taken from the run's `resolved.json` after a run (capability `digital-flow-results`). See Q-DIGITAL-8.
+
+The editor SHALL accept JSON and a YAML subset: block mappings and block sequences, one-line plain, single-quoted and double-quoted scalars, one-line flow sequences and flow mappings of scalars, and comments. A YAML file with any other construct (anchors, aliases, tags, multi-line scalars, several documents) SHALL open read-only with `DIGITAL-CONFIG-028` naming the line and the construct, and SHALL remain launchable (Q-DIGITAL-28).
 
 Compatibility: native
 
@@ -105,7 +109,9 @@ Compatibility: native
 ### Requirement: PDK selection through the PDK manager
 The PDK for a run SHALL be chosen from the PDKs installed in Hefesto's PDK store (capabilities `hefesto-files-and-pdks` and `hefesto-pdk-manager`, decision P-14). The user SHALL choose the PDK variant (for example `sky130A`, `gf180mcuD`, `ihp-sg13g2`) and MAY choose a standard-cell library; with none chosen, LibreLane's PDK default is used.
 
-Hefesto SHALL launch LibreLane with `--manual-pdk`, `--pdk-root <store root>` and `--pdk <variant>`, plus `--scl <library>` when chosen, so that LibreLane never downloads a PDK itself (see Q-DIGITAL-2). Before launching, Hefesto SHALL compare the store's open_pdks commit for the PDK family with the commit LibreLane expects, read from the installation's `pdk_hashes.yaml` when that file can be found; a difference SHALL be shown as a warning that the user must confirm, and both commits SHALL be recorded with the run.
+Hefesto SHALL launch LibreLane with `--manual-pdk`, `--pdk-root <store root>` and `--pdk <variant>`, plus `--scl <library>` when chosen, so that LibreLane never downloads a PDK itself (see Q-DIGITAL-2). The chosen variant SHALL be the version the store has enabled (linked at `<store root>/<variant>`); when another version is chosen, Hefesto SHALL offer to enable it and SHALL NOT launch until it is enabled (`DIGITAL-RUN-025`). The store's open_pdks commit SHALL be the enabled version's hash.
+
+Before launching, Hefesto SHALL compare the store's open_pdks commit for the PDK family with the commit LibreLane expects, read from the installation's `pdk_hashes.yaml`. The file SHALL be looked for at the path set on the installation, else next to the resolved `librelane` executable at `../lib/python3.*/site-packages/librelane/pdk_hashes.yaml`; when it is not found, the expected commit SHALL be recorded as unknown with an information note and no confirmation (Q-DIGITAL-25). A difference SHALL be shown as a warning that the user must confirm, and both commits SHALL be recorded with the run.
 
 Compatibility: native
 
@@ -132,7 +138,7 @@ A run SHALL be started by creating a process directly from an argument vector, n
 6. `-j <n>` when the user limited parallel jobs;
 7. the absolute path of the configuration file.
 
-The working directory SHALL be the design directory. The environment SHALL be the user's login environment with `PDK_ROOT` set to the store root and `PDK` to the variant. Hefesto SHALL generate the run tag as `RUN_%Y-%m-%d_%H-%M-%S` in local time, the same format LibreLane uses when no tag is given, so that the run directory `<design dir>/runs/<tag>` is known before launch. If that directory already exists, Hefesto SHALL append `_2`, `_3`, … to the tag until it does not, because LibreLane would otherwise resume the existing run.
+The working directory SHALL be the design directory. The environment SHALL be the user's login environment, plus the installation's environment overrides, with `PDK_ROOT` set to the store root and `PDK` to the variant. The login environment SHALL be obtained once per app session by running the user's shell (`$SHELL`, else `/bin/sh`) as `<shell> -l -c 'env -0'` with an empty standard input and a 10 s timeout; when that fails, Hefesto SHALL use its own environment and show warning `DIGITAL-RUN-024` (Q-DIGITAL-24). Hefesto SHALL generate the run tag as `RUN_%Y-%m-%d_%H-%M-%S` in local time, the same format LibreLane uses when no tag is given, so that the run directory `<design dir>/runs/<tag>` is known before launch. If that directory already exists, Hefesto SHALL append `_2`, `_3`, … to the tag until it does not, because LibreLane would otherwise resume the existing run.
 
 The complete argument vector SHALL be shown to the user before the first launch and SHALL be recorded with the run.
 
@@ -196,12 +202,12 @@ Compatibility: native
 
 ### Requirement: Progress reporting
 While a run is active, Hefesto SHALL show:
-- the current step's ordinal, id and elapsed time, and the total step count of the flow when it is known;
+- the current step's ordinal, id and elapsed time, and the total step count of the flow when it is known. The total SHALL come from Hefesto's bundled step list for the installation's version and the flow, restricted by `--from`, `--to`, `--skip` and `--only`; for an untested version or a flow without a bundled list the total is unknown and progress SHALL be shown as indeterminate (Q-DIGITAL-21);
 - a progress fraction equal to (number of step directories containing `state_out.json`) ÷ (total step count); steps the user skipped count as finished;
 - the live tail of `flow.log`, and counts of lines in `warning.log` and `error.log`;
 - metrics as they appear, read from the newest `state_out.json`.
 
-Progress SHALL be derived by watching the run directory and reading the process's standard output and error; Hefesto SHALL NOT require any LibreLane plug-in. Progress updates SHALL NOT block the user interface (capability `hefesto-architecture`, Requirement "Concurrency model"). Standard output and error SHALL also be saved to `hefesto-stdout.log` in Hefesto's per-run data, not in the run directory.
+Progress SHALL be derived by watching the run directory and reading the process's standard output and error; Hefesto SHALL NOT require any LibreLane plug-in. Progress updates SHALL NOT block the user interface (capability `hefesto-architecture`, Requirement "Concurrency model"). The run SHALL be started in a new process group with standard output and error redirected to `hefesto-stdout.log` in Hefesto's per-run data (Requirement "Hefesto data of a design"), not to pipes and not in the run directory, and Hefesto SHALL read that file, so an attached and a detached run report progress the same way (Q-DIGITAL-23).
 
 Compatibility: native
 
@@ -217,7 +223,7 @@ Compatibility: native
 ### Requirement: Run status
 When the process ends, Hefesto SHALL classify the run as exactly one of:
 - **succeeded**: exit status 0 and `final/metrics.json` exists;
-- **completed with errors**: nonzero exit status, `final/` exists, and `flow.log` or `error.log` reports deferred errors (sign-off checks that failed after the final views were saved);
+- **completed with errors**: nonzero exit status, `final/metrics.json` exists, and `error.log` is not empty (sign-off checks that failed after the final views were saved); no message text is matched (Q-DIGITAL-27);
 - **failed**: any other nonzero exit status, or exit status 0 without `final/`;
 - **cancelled**: the user cancelled it (Requirement "Cancellation").
 
@@ -236,11 +242,11 @@ Compatibility: native
 
 ### Requirement: Cancellation
 The user SHALL be able to cancel an active run. Cancellation SHALL:
-1. send an interrupt to the run's process group (or stop the container in container mode);
+1. send an interrupt to the run's process group; in container mode the same sequence is sent to the `librelane --containerized` process group and the container engine forwards it, and Hefesto SHALL NOT call the container engine itself (Q-DIGITAL-26);
 2. if the process has not exited after 10 s, send a termination request;
 3. if it has not exited 10 s after that, kill the process group.
 
-After cancellation the run directory SHALL be kept, the run SHALL be marked cancelled, and it MAY be resumed. Closing the app with an active run SHALL ask whether to cancel the run or keep it running detached; a detached run SHALL be re-attached for progress reporting the next time its design is opened, if its process is still alive.
+After cancellation the run directory SHALL be kept, the run SHALL be marked cancelled, and it MAY be resumed. Closing the app with an active run SHALL ask whether to cancel the run or keep it running detached; a detached run SHALL be re-attached for progress reporting the next time its design is opened, if its process is still alive. At launch Hefesto SHALL record the process id, process-group id and process start time in `process.json` (Requirement "Hefesto data of a design"), and SHALL treat the process as alive only when a process with that id and start time exists (Q-DIGITAL-23).
 
 Compatibility: native
 
@@ -255,7 +261,7 @@ Compatibility: native
 
 ### Requirement: Run directory management
 Hefesto SHALL list the runs of a design by reading `<design dir>/runs/*/`, newest first by directory modification time, showing tag, status, start time, duration, LibreLane version, PDK and disk usage. The user SHALL be able to:
-- rename a run's display label (the directory is not renamed);
+- rename a run's display label (the directory is not renamed; labels and kept marks are stored in `.hefesto/digital.json`, Requirement "Hefesto data of a design");
 - mark a run as kept, which excludes it from cleanup;
 - delete a run, after a confirmation that names the directory and its size;
 - clean up, which proposes deleting all runs that are not kept and are older than a user-chosen number of days, and deletes only after confirmation.
@@ -279,7 +285,7 @@ Before launching, Hefesto SHALL write `hefesto-run.json` into the run directory,
 - `argv`: the complete argument vector;
 - `pdk`: variant, standard-cell library, store open_pdks commit, and the commit expected by LibreLane;
 - `config`: the configuration file's path and SHA-256 at launch;
-- `inputs`: the SHA-256 of every file the configuration names through `dir::` that exists at launch;
+- `inputs`: the SHA-256 of every file the configuration names through `dir::` that exists at launch. Patterns with `*`, `?` and `[...]` SHALL be expanded within one path component (no `**`) relative to the design directory; only regular files SHALL be hashed; paths that leave the design directory, symbolic links and directories SHALL be listed under `skipped` instead (Q-DIGITAL-35);
 - `status`, `exit_status`, `started`, `ended` (ISO 8601 with offset), updated when the run ends.
 
 Hefesto SHALL offer "rerun with the same settings", which launches a new run with the same argument vector except the run tag. It SHALL warn, listing each difference, when the installation version, PDK commit, configuration hash or any input hash differs from the record.
@@ -297,7 +303,7 @@ Compatibility: native
 Running the flow executes third-party programs and design-supplied scripts (for example custom PDN or floorplan scripts named by the configuration). Therefore:
 - opening a project or design SHALL NEVER start a run;
 - the first run of each pair (installation version, design directory) SHALL require consent in a dialog that shows the executable, its version, the argument vector, the design directory, and a statement that the flow runs with the user's permissions and may access the network (nix and container modes may download software);
-- consent SHALL be recorded per installation version and design directory, and SHALL be asked again when either changes;
+- consent SHALL be recorded per installation version and design directory in the user's application settings, never in a project or design directory, and SHALL be asked again when either changes (Q-DIGITAL-22);
 - the AI agent and scripts SHALL be able to start a run only through the same command, and an agent-initiated run SHALL require the user's explicit approval (capability `agent-safety-and-approval`);
 - the headless CLI SHALL run the flow only when given an explicit `--allow-external-flow` option;
 - Hefesto SHALL NOT run the flow with elevated privileges, and SHALL refuse to launch if its own process is running as root;
@@ -317,6 +323,61 @@ Compatibility: native
 #### Scenario: Agent starts a run
 - **WHEN** the AI agent proposes to run the flow on `/w/spm`
 - **THEN** the run SHALL start only after the user explicitly approves that proposal
+
+### Requirement: Hefesto data of a design
+Hefesto SHALL keep its own data about a flow design in the folder `<design dir>/.hefesto/` (Q-DIGITAL-22):
+- `digital.json`: the design's gate set (capability `digital-flow-results`, Requirement "Metric evaluation"), run display labels and kept marks, as UTF-8 JSON with two-space indentation and sorted keys;
+- `runs/<tag>/hefesto-stdout.log`: the run's standard output and error;
+- `runs/<tag>/process.json`: process id, process-group id, process start time and launch time.
+
+LibreLane does not read `.hefesto/`. Consent records and registered installations SHALL NOT be stored there. A missing or unreadable `digital.json` SHALL fall back to the default gates with a warning.
+
+Compatibility: native
+
+(Hefesto decision: docs/decisions/product.md#P-17)
+
+#### Scenario: Label stored with the design
+- **GIVEN** design `spm` with run `RUN_2026-11-06_14-03-09`
+- **WHEN** the user labels that run `baseline`
+- **THEN** `spm/.hefesto/digital.json` SHALL record the label for that tag, and nothing inside `runs/RUN_2026-11-06_14-03-09/` SHALL change
+
+#### Scenario: Consent not taken from a project
+- **GIVEN** a design directory whose `.hefesto/digital.json` contains a member named `consent`
+- **WHEN** the user starts the first run of that design
+- **THEN** the consent dialog SHALL be shown
+
+### Requirement: Flow input limits
+Reading configuration files and run directories SHALL enforce these limits in both `magic-compat` modes (Q-DIGITAL-18). At a limit Hefesto SHALL stop reading that file with `DIGITAL-RUN-018`, naming the limit and the value, and SHALL show the rest of the design or run.
+
+| input | limit |
+|---|---|
+| configuration file | 16 MiB, nesting depth 64, 100,000 keys |
+| `resolved.json`, `state_out.json`, `hefesto-run.json`, `digital.json` | 64 MiB each |
+| step directories per run; runs listed per design | 10,000; 10,000 |
+| `dir::` input files hashed per run | 100,000 |
+| login-environment output | 1 MiB |
+
+Compatibility: native
+
+(Hefesto decision: docs/decisions/product.md#P-17)
+
+#### Scenario: Too many inputs
+- **GIVEN** a configuration whose `VERILOG_FILES` pattern matches 150,000 files
+- **WHEN** the run is prepared
+- **THEN** preparation SHALL stop with `DIGITAL-RUN-018` naming the 100,000-file limit, and no process SHALL be started
+
+### Requirement: Flow commands
+The flow SHALL be available to scripts and the console through the command `flow` (Q-DIGITAL-11): `flow install add|remove|list|check`, `flow design new <dir>`, `flow config get|set <key> [<value>]`, `flow macro add <block> [<instance> <x> <y> <orientation>]`, `flow run <design dir> [-tag <tag>] [-flow <name>] [-from <step>] [-to <step>] [-skip <step>]... [-only <step>] [-j <n>] [-pdk <variant>] [-scl <library>]`, `flow resume <run dir> [-from <step>]`, `flow cancel <run dir>`, `flow status <run dir>`, `flow runs <design dir>`, `flow keep|label|delete <run dir>`, `flow cleanup <design dir> <days>`, and the results subcommands `results`, `report`, `compare` and `open` of capability `digital-flow-results`.
+
+Each subcommand that starts a process SHALL go through Requirement "Consent and isolation". `hefesto-cli --flow-run <design dir> --allow-external-flow [run options]` SHALL run the flow headless and exit with status 0 when the run succeeded, 10 when it ended failed or completed with errors, and 1 for other errors. Results of `list`, `status` and `runs` SHALL be Tcl lists.
+
+Compatibility: native
+
+(Hefesto decision: docs/decisions/product.md#P-17)
+
+#### Scenario: Headless run without the option
+- **WHEN** `hefesto-cli --flow-run spm` runs without `--allow-external-flow`
+- **THEN** it SHALL exit with status 1 and a diagnostic naming the option, and no process SHALL be started
 
 ### Requirement: LibreLane mechanisms (informative)
 Hefesto SHALL treat this requirement as a description of LibreLane, not as a constraint on Hefesto. LibreLane is a Python package (entry point `librelane`) distributed through Nix and PyPI, with an option to re-run itself in a container. Each step invokes its tool as a subprocess; Magic steps run `magic -dnull -noconsole -rcfile <MAGICRC> <wrapper.tcl>` with the step script passed in an environment variable; Netgen LVS runs `lvs` with `-blackbox -json`. Tools report metrics to LibreLane by printing lines `%OL_METRIC`, `%OL_METRIC_I` or `%OL_METRIC_F` followed by a name and value. Hefesto MAY differ from these mechanisms; they are recorded so that Hefesto's parsing and future compatibility work (Q-DIGITAL-7) have a reference.
