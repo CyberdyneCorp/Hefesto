@@ -342,7 +342,7 @@ std::string elide_start(std::string_view text, std::size_t max_chars) {
   constexpr std::string_view kEllipsis = "…";
   const auto is_continuation = [](char c) { return (static_cast<unsigned char>(c) & 0xC0U) == 0x80U; };
   std::size_t chars = 0;
-  for (const char c : text) chars += is_continuation(c) ? 0 : 1;
+  for (const char c : text) chars += is_continuation(c) ? 0U : 1U;
   if (chars <= max_chars) return std::string{text};
   if (max_chars == 0) return {};
   // Keep the last max_chars - 1 characters behind the ellipsis.
