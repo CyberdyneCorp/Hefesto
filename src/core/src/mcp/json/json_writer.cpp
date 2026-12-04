@@ -17,6 +17,8 @@
 #include <string>
 
 #include "hefesto/mcp/json/json.hpp"
+#include "hefesto/mcp/rpc/line_splitter.hpp"
+#include "mcp/json/decimal.hpp"
 
 namespace hefesto::mcp {
 
@@ -55,69 +57,40 @@ void append_control(std::string& out, unsigned char c) {
   }
 }
 
-// The length of the well-formed UTF-8 sequence starting at `s[i]` (a lead
-// byte >= 0x80), or 0 when it is ill-formed.
-std::size_t utf8_sequence(std::string_view s, std::size_t i) {
-  const auto lead = static_cast<unsigned char>(s[i]);
-  std::size_t length = 0;
-  unsigned min_second = 0x80;
-  unsigned max_second = 0xBF;
-  if (lead >= 0xC2 && lead <= 0xDF) {
-    length = 2;
-  } else if (lead >= 0xE0 && lead <= 0xEF) {
-    length = 3;
-    min_second = lead == 0xE0 ? 0xA0 : 0x80;
-    max_second = lead == 0xED ? 0x9F : 0xBF;
-  } else if (lead >= 0xF0 && lead <= 0xF4) {
-    length = 4;
-    min_second = lead == 0xF0 ? 0x90 : 0x80;
-    max_second = lead == 0xF4 ? 0x8F : 0xBF;
+// Appends the character at `s[i]` (a byte >= 0x80) and returns how many
+// bytes it took: U+2028 and U+2029 escaped, an ill-formed byte as U+FFFD.
+std::size_t append_non_ascii(std::string& out, std::string_view s, std::size_t i) {
+  const std::size_t n = rpc::utf8_sequence_length(s, i);
+  if (n == 0) {
+    out += kReplacement;
+    return 1;
+  }
+  if (n == 3 && s.substr(i, 2) == "\xE2\x80" && (s[i + 2] == '\xA8' || s[i + 2] == '\xA9')) {
+    append_hex_escape(out, s[i + 2] == '\xA8' ? 0x2028U : 0x2029U);
   } else {
-    return 0;
+    out.append(s.substr(i, n));
   }
-  if (i + length > s.size()) {
-    return 0;
-  }
-  const auto second = static_cast<unsigned char>(s[i + 1]);
-  if (second < min_second || second > max_second) {
-    return 0;
-  }
-  for (std::size_t k = 2; k < length; ++k) {
-    const auto next = static_cast<unsigned char>(s[i + k]);
-    if (next < 0x80 || next > 0xBF) {
-      return 0;
-    }
-  }
-  return length;
+  return n;
 }
 
 void append_string(std::string& out, std::string_view s) {
   out += '"';
-  for (std::size_t i = 0; i < s.size();) {
+  std::size_t i = 0;
+  while (i < s.size()) {
     const auto c = static_cast<unsigned char>(s[i]);
+    if (c >= 0x80) {
+      i += append_non_ascii(out, s, i);
+      continue;
+    }
     if (c == '"' || c == '\\') {
       out += '\\';
       out += static_cast<char>(c);
-      ++i;
     } else if (c < 0x20 || c == 0x7F) {
       append_control(out, c);
-      ++i;
-    } else if (c < 0x80) {
-      out += static_cast<char>(c);
-      ++i;
     } else {
-      const std::size_t n = utf8_sequence(s, i);
-      if (n == 0) {
-        out += kReplacement;
-        ++i;
-      } else if (n == 3 && s.substr(i, 2) == "\xE2\x80" && (s[i + 2] == '\xA8' || s[i + 2] == '\xA9')) {
-        append_hex_escape(out, s[i + 2] == '\xA8' ? 0x2028U : 0x2029U);
-        i += n;
-      } else {
-        out.append(s.substr(i, n));
-        i += n;
-      }
+      out += static_cast<char>(c);
     }
+    ++i;
   }
   out += '"';
 }
@@ -219,42 +192,6 @@ void append_value(std::string& out, const Json& value) {
   }
 }
 
-// The JSON number grammar of RFC 8259 section 6.
-bool is_json_number(std::string_view t) {
-  std::size_t i = 0;
-  auto digits = [&] {
-    const std::size_t start = i;
-    while (i < t.size() && t[i] >= '0' && t[i] <= '9') {
-      ++i;
-    }
-    return i - start;
-  };
-  if (i < t.size() && t[i] == '-') {
-    ++i;
-  }
-  if (i < t.size() && t[i] == '0') {
-    ++i;
-  } else if (digits() == 0) {
-    return false;
-  }
-  if (i < t.size() && t[i] == '.') {
-    ++i;
-    if (digits() == 0) {
-      return false;
-    }
-  }
-  if (i < t.size() && (t[i] == 'e' || t[i] == 'E')) {
-    ++i;
-    if (i < t.size() && (t[i] == '+' || t[i] == '-')) {
-      ++i;
-    }
-    if (digits() == 0) {
-      return false;
-    }
-  }
-  return i == t.size();
-}
-
 }  // namespace
 
 std::string write_json(const Json& value) {
@@ -270,7 +207,7 @@ std::string write_json_line(const Json& value) {
 }
 
 Json number_from_text(std::string_view text) {
-  if (!is_json_number(text)) {
+  if (!detail::parse_decimal(text)) {  // the JSON number grammar (RFC 8259 section 6)
     return Json(nullptr);
   }
   return Json::binary(Json::binary_t::container_type(text.begin(), text.end()), kNumberTextSubtype);
