@@ -14,15 +14,15 @@ with the ``mcp-transcript`` comparator, then the file checks (checks.py). A case
 an equivalent script (``parity``) runs that script in a copy of the same project first and fills
 the transcript's ``$parity`` values from it.
 
-A case is SKIPPED when the transcript belongs to the fake-clock harness (``"harness": "fake-clock"``,
-run by the unit tests of ``tests/unit/mcp``), when an external input of its fixture is missing
+A transcript of another harness (``"harness": "fake-clock"``, for the unit tests of ``tests/unit/mcp``)
+is reported as OTHER and not run. A case is SKIPPED when an external input of its fixture is missing
 (unless --require-inputs), or when this ``hefesto-cli`` has no ``mcp`` subcommand (its ``--help``
 does not name it; unless --require-mcp, which makes that an error). --output-dir writes each run's
 standard output in the comparator's canonical form as ``<DIR>/<family>/<id>[.compat-off].jsonl``
 for the cross-platform determinism check (design D17).
 
-Exit status: 1 if a case failed; else N (--skip-code, default 0) if a case was skipped; else 0;
-2 on usage errors.
+Exit status: 1 if a case failed; else N (--skip-code, default 0) if a case was skipped (OTHER does not
+count); else 0; 2 on usage errors.
 """
 from __future__ import annotations
 
@@ -52,7 +52,7 @@ FAMILIES = ("proto", "tool", "safe", "e2e")
 class Report:
     case: str
     run: str
-    status: str          # pass, fail, skip
+    status: str          # pass, fail, skip, other (another harness, not run here)
     detail: str = ""
 
 
@@ -148,7 +148,7 @@ def run_case(path: Path, cli: str, output_dir: Path | None, require_inputs: bool
     transcript = mcp_transcript.parse_transcript(path.read_text(encoding="utf-8"))
     header = transcript.header
     if header.get("harness", "cli") != "cli":
-        return [Report(header["id"], "-", "skip", f"{header['harness']} harness (tests/unit/mcp)")]
+        return [Report(header["id"], "-", "other", f"{header['harness']} harness (tests/unit/mcp)")]
     settings = (True, False) if header.get("compat") == "both" else (True,)
     reports = [run_once(path, transcript, cli, setting, output_dir) for setting in settings]
     if require_inputs:
@@ -186,8 +186,9 @@ def main(argv: list[str]) -> int:
     reports = [r for path in cases for r in run_case(path, args.hefesto_cli, args.output_dir, args.require_inputs)]
     for report in reports:
         print(f"{report.status.upper():5} {report.case} {report.run} {report.detail}".rstrip())
-    counts = {s: sum(r.status == s for r in reports) for s in ("pass", "fail", "skip")}
-    print(f"MCP cases: {counts['pass']} passed, {counts['fail']} failed, {counts['skip']} skipped")
+    counts = {s: sum(r.status == s for r in reports) for s in ("pass", "fail", "skip", "other")}
+    print(f"MCP cases: {counts['pass']} passed, {counts['fail']} failed, {counts['skip']} skipped, "
+          f"{counts['other']} for another harness")
     if args.json:
         args.json.write_text(json.dumps([asdict(r) for r in reports], indent=2) + "\n", encoding="utf-8")
     if counts["fail"]:

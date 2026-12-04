@@ -127,9 +127,9 @@ class ClientAgainstStandIn(unittest.TestCase):
                 reports = replay.run_case(path, str(self.cli), None, False)
                 self.assertEqual([(r.status, r.detail) for r in reports], [("pass", "")])
 
-    def test_fake_clock_cases_are_skipped(self):
+    def test_fake_clock_cases_are_left_to_their_harness(self):
         path = workspace.MCP_ROOT / "proto" / "MCP-PROTO-21.jsonl"
-        self.assertEqual([r.status for r in replay.run_case(path, str(self.cli), None, False)], ["skip"])
+        self.assertEqual([r.status for r in replay.run_case(path, str(self.cli), None, False)], ["other"])
 
     def test_a_wrong_reply_fails(self):
         path = workspace.MCP_ROOT / "proto" / "MCP-PROTO-11.jsonl"
