@@ -14,6 +14,7 @@
 #include <string_view>
 
 #include "block/block_fixture.hpp"
+#include "hefesto/db/cell.hpp"
 #include "hefesto/digital/cmd/commands.hpp"
 
 #ifdef HEFESTO_DIGITAL_HAS_CLI
@@ -75,7 +76,13 @@ TEST_CASE("block update without -yes lists the changes and changes nothing", COM
   const std::string summary = s.session.run("block update spm").value.to_string();
   CHECK(summary.find("pins_removed {}") != std::string::npos);
   CHECK(s.session.run("block update spm -yes").ok());
-  CHECK(first_error_code(s.session.run("block detach spm spm_edit")) == "CORE-NOTIMPL-012");  // PLACE workstream
+  // `block detach` is wired to the PLACE workstream's digital::detach: an
+  // editable copy, the block itself unchanged.
+  CHECK(s.session.run("block detach spm spm_edit").ok());
+  const hefesto::db::CellDef* copy = s.editor().cells.find("spm_edit");
+  REQUIRE(copy != nullptr);
+  CHECK_FALSE(copy->flags().no_edit);
+  CHECK(s.editor().cells.find("spm")->flags().no_edit);
 }
 
 TEST_CASE("hefesto-cli --block-import on a hand-made final/ (exit 0 and 1)", COMMANDS) {

@@ -102,7 +102,7 @@ struct Port {
 struct PlaceSession : Session {
   db::CellDef* top = nullptr;
 
-  explicit PlaceSession(bool magic_compat = true) : Session(magic_compat) {
+  explicit PlaceSession(bool magic_compat = true) : Session(magic_compat, /*in_memory=*/true) {
     REQUIRE(services.view().files.write_atomic("/t/place.tech", std::string{kPlaceTech}).ok());
     const auto loaded = run("tech load /t/place.tech -noprompt");
     INFO((loaded.diagnostics.empty() ? std::string{} : loaded.diagnostics.back().text));

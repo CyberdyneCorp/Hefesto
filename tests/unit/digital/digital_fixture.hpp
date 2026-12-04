@@ -32,14 +32,17 @@ namespace hefesto::digital::test {
 
 /// A dispatcher with every command registered and an editor attached.
 struct Session {
-  platform::PortableServices services{platform::PortableOptions{{}, {}, /*in_memory=*/false, /*inline_tasks=*/true}};
+  platform::PortableServices services;
   settings::ProjectSettings project;
   cmd::ScriptSession script{project};
   cmd::CommandRegistry registry;
   editor::EditorState editor;
   std::unique_ptr<cmd::Dispatcher> dispatcher;
 
-  explicit Session(bool magic_compat = true) {
+  /// `in_memory`: the PLACE tests run on an in-memory file system; the block
+  /// tests read the hand-made fixtures from disk.
+  explicit Session(bool magic_compat = true, bool in_memory = false)
+      : services{platform::PortableOptions{{}, {}, in_memory, /*inline_tasks=*/true}} {
     REQUIRE(cmd::register_all_commands(registry));
     dispatcher = std::make_unique<cmd::Dispatcher>(registry, services.view(), project, script);
     dispatcher->set_editor(&editor);
