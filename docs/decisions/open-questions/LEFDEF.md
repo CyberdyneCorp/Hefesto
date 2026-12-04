@@ -960,7 +960,7 @@ Each entry records Magic behavior (commit fc5daa9e) that looks accidental, ambig
 - Options: fix (refuse a generated via above a cut cap)
 - Recommendation: fix in both modes with a cap of 1,000,000 cuts (security.md M6-S2).
 - Resolution: fix — in both modes a generated via whose rows × columns is above 1,000,000 is not generated: `Via "<via>": ROWCOL <r> <c> gives more than 1000000 cuts; the via is not generated.` (DEF-READ-007), and the via keeps only the rectangles read before. Approved 2026-11-19.
-- Note (2026-11-25): Q-LEFDEF-153 (proposed) lowers the cap to 65,536 cuts and 4,096 rows or columns; the code and tests carry it, pending the user.
+- Note (2026-11-25): Q-LEFDEF-153 lowers the cap to 65,536 cuts and 4,096 rows or columns; the code and tests carry it (approved by the user 2026-11-25, see Q-LEFDEF-153).
 
 ### Q-LEFDEF-118: LEF RECT ITERATE and via ROWCOL counts
 - Kind: platform

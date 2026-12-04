@@ -702,7 +702,7 @@ Recorded by INTEGRATION of round 5 (branch `m9-round5`, merging `m9-round5-maps`
 
 #### R5-5: decisions still with the user (not approved here)
 - Status: unchanged, awaiting the user personally
-- Items: the clean-room roster attestation; the outside reviewer of the `hefesto-licensing` mapping table; the Desktop Beta sign-off (task 20.5); R4-1 to R4-4; the `UndoLog::changes_cell_since` addition for the exact LVS stale signal (design O2 (b)).
+- Items: the clean-room roster attestation; the outside reviewer of the `hefesto-licensing` mapping table; the Desktop Beta sign-off (task 20.5); R4-1 to R4-4; the `UndoLog::changes_cell_since` addition for the exact LVS stale signal (design O2 (b)) (approved 2026-12-04, SO-1).
 
 #### R5-6: integration notes
 - Status: recorded 2026-11-30 by INTEGRATION; no decision needed
@@ -852,7 +852,7 @@ Open-questions and review records changed with them: `LVS.md` Q-LVS-2, -3, -11, 
 - The outside reviewer of the `hefesto-licensing` mapping table (`docs/contributing/cleanroom.md`).
 - The Desktop Beta sign-off (task 20.5).
 - R4-1, R4-2, R4-3 and R4-4 (raised 2026-11-28, awaiting the user).
-- The `UndoLog::changes_cell_since` addition for the `layout-undo` owner (design "As landed (LVSFLOW, M9 R4)"), pending.
+- The `UndoLog::changes_cell_since` addition for the `layout-undo` owner (design "As landed (LVSFLOW, M9 R4)"), pending (approved 2026-12-04, SO-1).
 - R6-1 to R6-8 above (raised 2026-11-30, awaiting the user).
 
 ### Round 6 integration records (2026-11-30)
@@ -908,7 +908,7 @@ Recorded by the round 6 fix pass (branch `m9-round6`), on the LVS implementation
   - Resolution: (C) a series-merge `comp.json` capture case is authored and captured (golden-capture.yml); then `netgen-compat` ON copies its `M`, and OFF sums `M` over the records of parallel groups only, a series chain counting once. Until the capture is recorded, ON keeps the sum over all records. `lvs-reports` "JSON file".
 - **Not changed: black-boxed pairs set `flags.placeholder` on the run's cells.** Each `lvs` command reads its two netlists afresh (`commands.cpp` reads them and moves them into the job), and the run already changes its databases in place (flattening, pin reordering, proxies), so no later run sees the flag.
 - **Traceability.** The `lvs/cmp` and `lvs/hier` code comments and the matching tests now cite R6-15 to R6-24 and R6-26.
-- **Still awaiting the user personally (not approved), after this pass:** the clean-room roster attestation; the outside reviewer of the `hefesto-licensing` mapping table; the Desktop Beta sign-off (task 20.5); R4-1 to R4-4; the `UndoLog::changes_cell_since` addition (pending); R6-1 to R6-8; R6-10 to R6-26 (R6-19, R6-22 and R6-23 as amended or extended above); R6-28 (raised 2026-12-01).
+- **Still awaiting the user personally (not approved), after this pass:** the clean-room roster attestation; the outside reviewer of the `hefesto-licensing` mapping table; the Desktop Beta sign-off (task 20.5); R4-1 to R4-4; the `UndoLog::changes_cell_since` addition (pending; approved 2026-12-04, SO-1); R6-1 to R6-8; R6-10 to R6-26 (R6-19, R6-22 and R6-23 as amended or extended above); R6-28 (raised 2026-12-01).
 
 ### User decisions of 2026-12-01 (rounds 4 to 6)
 
@@ -916,7 +916,7 @@ The user approved every pending round-4 and round-6 row with its recommendation 
 
 - To implement (LVS implementation team, both modes as each row says): R4-1 (A), R4-2 (B), R4-3 (A), R4-4 (B), R6-1 (A) (replacing R6-11), R6-4 (A), R6-6 (A), R6-8 (A), R6-14 (ON only), R6-25 (B) with the NG-HIER-07 deviation, R6-2 (A) NG-NAME-03 deviation recorded.
 - Capture cases first (golden-capture.yml), then implement: R6-3, R6-5, R6-7, R6-28.
-- Still awaiting the user personally: the clean-room roster attestation; the outside reviewer of the `hefesto-licensing` mapping table; the Desktop Beta sign-off (task 20.5); the `UndoLog::changes_cell_since` addition.
+- Still awaiting the user personally: the clean-room roster attestation; the outside reviewer of the `hefesto-licensing` mapping table; the Desktop Beta sign-off (task 20.5); the `UndoLog::changes_cell_since` addition (approved 2026-12-04, SO-1).
 
 ## Round 7 (2026-12-01)
 
@@ -947,7 +947,7 @@ Each row: the captured xschem output differs from the as-implemented behaviour o
 - The clean-room roster attestation (`docs/contributing/cleanroom.md` "LVS roster").
 - The outside reviewer of the `hefesto-licensing` mapping table.
 - The Desktop Beta sign-off (task 20.5).
-- The `UndoLog::changes_cell_since` addition for the exact LVS stale signal (design O2 (b)).
+- The `UndoLog::changes_cell_since` addition for the exact LVS stale signal (design O2 (b)) (approved 2026-12-04, SO-1).
 - New this round, proposed: R7-GOLDEN-1 to R7-GOLDEN-3 above. (R4-1 to R4-4 and every R6 row were approved 2026-12-01 and belong to LVS round 8.)
 
 ### Round 7 integration records (2026-12-02)
@@ -994,7 +994,7 @@ Recorded by INTEGRATION of round 7 (branch `m9-round7`), from the reports of the
 - Spec scenarios landed from the round's open items: `simulation-netlist-preparation` "Schematic deck with a file found nowhere", "Analysis inside a kept .control section", "Vector names of a two-instance layout DUT (SIM-NET-03)" and an "As implemented (M9 R7)" paragraph under "Model library resolution"; `simulation-ui-and-crossprobe` "Probe of an instance node (SIM-UI-04)" and "Device-current vector names (SIM-UI-04)".
 
 #### Still awaiting the user personally (never marked approved)
-- The clean-room roster attestation, the outside reviewer of the `hefesto-licensing` mapping table, the Desktop Beta sign-off (task 20.5), the `UndoLog::changes_cell_since` addition.
+- The clean-room roster attestation, the outside reviewer of the `hefesto-licensing` mapping table, the Desktop Beta sign-off (task 20.5), the `UndoLog::changes_cell_since` addition (approved 2026-12-04, SO-1).
 
 #### User decisions of 2026-12-02
 The user asked to follow every recommendation of round 7 ("let's follow all recommendation for the decisions"). Recorded here; nothing above changes its `Resolution:` lines from earlier rounds.
@@ -1002,7 +1002,7 @@ The user asked to follow every recommendation of round 7 ("let's follow all reco
 - R7-GOLDEN-1 to R7-GOLDEN-3: Status: approved 2026-12-02 (the recommended option).
   - Resolution: `xschem-compat` ON copies xschem as captured in SCHEM-SIM-01, -08 and -09 (`raw_read` returns `1`/`0` and unloads on failure without an error; `xschem simulate <callback>` returns empty and loads nothing before the callback; `xschem raw` follows (a) to (f) of R7-GOLDEN-3); OFF keeps the behaviour as implemented (R5-4, R5-7 (a)). One regression test per mode. Implementation is the next SCHEMSIM round's (planner's deferred list: "Re-alignment of R5-4 (c) / R5-7 (a) with xschem-compat ON"); until then both modes behave as OFF, which is the R5-4 (c) interim rule.
 - No new crafted-input limits.
-- Still with the user personally, never marked approved: the clean-room roster attestation, the outside reviewer of the `hefesto-licensing` mapping table, the Desktop Beta sign-off (task 20.5), the `UndoLog::changes_cell_since` addition.
+- Still with the user personally, never marked approved: the clean-room roster attestation, the outside reviewer of the `hefesto-licensing` mapping table, the Desktop Beta sign-off (task 20.5), the `UndoLog::changes_cell_since` addition (approved 2026-12-04, SO-1).
 
 ### Round 7 fix pass (2026-12-02)
 
@@ -1028,7 +1028,7 @@ Recorded by the round-7 fix pass (branch `m9-round7`, PR #163; neither LVS team,
 - Approved 2026-12-02 but not implemented this round: `raw_formats(true)`, `raw_read` and `xschem simulate <callback>` still give the OFF behaviour in both modes. Open item for the next SCHEMSIM round (one regression test per mode).
 
 #### Still with the user personally (never marked approved)
-- The clean-room roster attestation, the outside reviewer of the `hefesto-licensing` mapping table, the Desktop Beta sign-off (task 20.5), the `UndoLog::changes_cell_since` addition.
+- The clean-room roster attestation, the outside reviewer of the `hefesto-licensing` mapping table, the Desktop Beta sign-off (task 20.5), the `UndoLog::changes_cell_since` addition (approved 2026-12-04, SO-1).
 ## Round 8 (2026-12-01)
 
 Recorded by the LVS spec team (Q-LVS-30) on branch `m9-round8-decide`. The session read netgen 1.5.327 behaviour only through pinned raw web fetches at `93dcda14d36349d0b0ca63168d3cbbab20fe2ece` (`base/spice.c`, `base/hash.c`, `base/objlist.c`), nothing saved to disk, and the committed black-box captures under `tests/golden/LVS/cases/*/expected/`. No code, test or golden input changed.
@@ -1036,7 +1036,7 @@ Recorded by the LVS spec team (Q-LVS-30) on branch `m9-round8-decide`. The sessi
 ### Round 8 decision records
 
 - The user's decisions of 2026-12-01 ("approve all recommended") are recorded: each of R4-1 to R4-4, R6-1 to R6-8, the R6-10 to R6-26 block and R6-28 now carries a `- Resolution:` line stating the approved option, next to its unchanged `Status:` line. R6-11 is withdrawn (replaced by R6-1 (A)); R6-12 is subsumed by R6-7 (A).
-- The "Still awaiting the user personally" lists of rounds 5 and 6 and of the round 6 fix pass are history. From 2026-12-01 R4-1 to R4-4, R6-1 to R6-8, R6-10 to R6-26 and R6-28 are no longer awaiting the user. Still with the user personally (never marked approved here): the clean-room roster attestation (`docs/contributing/cleanroom.md` "LVS roster"); the outside reviewer of the `hefesto-licensing` mapping table; the Desktop Beta sign-off (task 20.5); the `UndoLog::changes_cell_since` addition for the `layout-undo` owner.
+- The "Still awaiting the user personally" lists of rounds 5 and 6 and of the round 6 fix pass are history. From 2026-12-01 R4-1 to R4-4, R6-1 to R6-8, R6-10 to R6-26 and R6-28 are no longer awaiting the user. Still with the user personally (never marked approved here): the clean-room roster attestation (`docs/contributing/cleanroom.md` "LVS roster"); the outside reviewer of the `hefesto-licensing` mapping table; the Desktop Beta sign-off (task 20.5); the `UndoLog::changes_cell_since` addition for the `layout-undo` owner (approved 2026-12-04, SO-1).
 - `LVS.md` amendment lines (`Status: approved 2026-12-01` plus a `Resolution (amendment …)` line, no existing `Resolution:` changed): Q-LVS-2 (R4-3, R6-8), Q-LVS-3 (R6-2), Q-LVS-11 (R6-25), Q-LVS-13 (R6-28).
 
 ### Round 8 proposed rows (not approved; for the user)
@@ -1149,7 +1149,7 @@ Still missing (deferred): the cause of NG-REP-04/-07's empty pin table; the file
 - Recommendation: (A), the standing rule. Spec: `lvs-hierarchy` "Pin matching" paragraph "Forced mode".
 - Resolution: (A), as recommended; implemented by INTEGRATION in `lvs/hier/pins.cpp` (ON: twice when each cell is a placeholder or holds no device, which also covers NG-SET-09's empty cells; OFF once); tests "R8-4: ..." in `tests/unit/lvs/hier/round8_test.cpp`. NG-PIN-10 and NG-SET-09 stay in `COMP_DEFERRED` for other differences (the top proxy net `dummy_4`; the pre-match flatten of `blk2`).
 
-Still with the user personally after this round (never marked approved here): the clean-room roster attestation; the outside reviewer of the `hefesto-licensing` mapping table; the Desktop Beta sign-off (task 20.5); the `UndoLog::changes_cell_since` addition. Proposed for the user: R8-1 to R8-4.
+Still with the user personally after this round (never marked approved here): the clean-room roster attestation; the outside reviewer of the `hefesto-licensing` mapping table; the Desktop Beta sign-off (task 20.5); the `UndoLog::changes_cell_since` addition (approved 2026-12-04, SO-1). Proposed for the user: R8-1 to R8-4.
 
 ### Round 8 integration records (2026-12-01)
 
@@ -1216,14 +1216,14 @@ Recorded by INTEGRATION of round 8 (branch `m9-round8`), from the reports of the
 - R8-3 (proposed): the ON sum against a series chain is not implemented (NG-HIER-08 above).
 - Rule-2 pin name pass (`by_name`): linear in both modes (LVSFLOW), the hardening item of the round-6 fix pass is closed.
 
-Still with the user personally (never marked approved here): the clean-room roster attestation; the outside reviewer of the `hefesto-licensing` mapping table; the Desktop Beta sign-off (task 20.5); the `UndoLog::changes_cell_since` addition. Proposed for the user: R8-1 to R8-11.
+Still with the user personally (never marked approved here): the clean-room roster attestation; the outside reviewer of the `hefesto-licensing` mapping table; the Desktop Beta sign-off (task 20.5); the `UndoLog::changes_cell_since` addition (approved 2026-12-04, SO-1). Proposed for the user: R8-1 to R8-11.
 
 ### Round 8 integration records, second pass (2026-12-02)
 
 - The user approved every recommendation of the round-8 decisions on 2026-12-02: R8-1 to R8-11 are approved with option (A) (Status and Resolution lines above). R8-12 was approved on 2026-12-01 under the standing rule. The "Proposed for the user" notes above are superseded.
 - R8-4 (A) is now implemented (`lvs/hier/pins.cpp`; ON lists an unpaired circuit-2 pin twice when each cell of the pair is a placeholder or holds no device, OFF once). R8-3 (A) stays open with `netgen-compat` ON for a series-chain partner (NG-HIER-08), for the LVS implementation team in round 9.
 - `fuzz_lvs_verilog` (CI runs 46815599428 and the nightly fuzz on main 46795825588): in its default-limit mode the harness also lowers the generate-loop iterations to 16384. The seed `timeout_elaborated_bits.v` (a `for` loop whose condition `!i < 3` is always true) took 9.8 s per input in a Debug build with 1048576 elaborated bits; it now takes about 1 s. The reader stays bounded by its limits at their defaults; each iteration costs about 70 µs in a Debug build, which is a performance item for LVSREAD (no new limit).
-- Still with the user personally (never marked approved here): the clean-room roster attestation; the outside reviewer of the `hefesto-licensing` mapping table; the Desktop Beta sign-off (task 20.5); the `UndoLog::changes_cell_since` addition.
+- Still with the user personally (never marked approved here): the clean-room roster attestation; the outside reviewer of the `hefesto-licensing` mapping table; the Desktop Beta sign-off (task 20.5); the `UndoLog::changes_cell_since` addition (approved 2026-12-04, SO-1).
 
 ### Round 8 fix pass (2026-12-02)
 
@@ -1357,4 +1357,29 @@ Each follows the standing rule for behaviour no Q-row covers (`netgen-compat` ON
 - NG-RED-04 and NG-RED-07 (R6-5 ON) still differ: netgen combines the four records of the 2x2 network by the par rule (285.714) where Hefesto's reconciliation first merges the equal series branch (800). Counting `S` as parallel repeats in the par fold fixes NG-RED-07 but breaks NG-REP-06 and -08 (a series pair against one resistor, where netgen sums), so the cause is in the reconciliation order, not the fold; left deferred (capture of NG-RED-04 with tolerance 100 % still proposed).
 
 ### Still with the user personally (never marked approved here)
-The clean-room roster attestation (`docs/contributing/cleanroom.md` "LVS roster"); the outside reviewer of the `hefesto-licensing` mapping table; the Desktop Beta sign-off (task 20.5); the `UndoLog::changes_cell_since` addition; the design-board sign-off of the LVS-Browser board.
+The clean-room roster attestation (`docs/contributing/cleanroom.md` "LVS roster"); the outside reviewer of the `hefesto-licensing` mapping table; the Desktop Beta sign-off (task 20.5); the `UndoLog::changes_cell_since` addition (approved 2026-12-04, SO-1); the design-board sign-off of the LVS-Browser board.
+
+## Sign-offs of 2026-12-04
+
+On 2026-12-04 the user delegated every sign-off still waiting on them. This pass approves the pure decisions with their recommended option and checks the Desktop Beta criteria against main and CI. It never approves an item that needs an outside person, a legal attestation or hardware that is not here; those stay open below.
+
+#### SO-1: `UndoLog::changes_cell_since` for the exact `LVS stale` signal (owner `layout-undo`)
+- Status: approved 2026-12-04 (user delegated the pending sign-offs). Was: pending, with the user personally since M9 round 4 (design "As landed (LVSFLOW, M9 R4)", O2 (b)).
+- Resolution: (A). `layout-undo` adds `UndoLog::changes_cell_since(const StepMark& mark, const db::CellDef& def) const`, true when a step done or replayed since `mark` holds an event whose `references(def)` is true; a mark from an earlier generation (a cleared log) or one the history limit dropped past counts as a change. `shell::LvsEditWatch` then asks it for each document's layout cells instead of treating every moved mark as an edit of the edit cell. Not implemented on main (2026-12-04, `dc857f0c7`): `src/core/include/hefesto/undo/undo_log.hpp` has `StepMark`, `mark()`, `merge_since()` and `Event::references()`, but no `changes_cell_since`; `LvsEditWatch::note_update(const undo::StepMark&, std::string_view edit_cell)` (`src/shell/desktop/src/lvs_status.cpp`) still uses the moved mark. Task 12.4 of `openspec/changes/m9-lvs-simulation/tasks.md` carries the work.
+- Question: the moved undo mark is coarser than a layout edit (a `sim` testbench edit or a box change also marks LVS results stale). Should the undo log expose which cells a step changed?
+- Options: (A) add the read-only query above to `UndoLog` (additive; built on `Event::references()`, which every cell-touching event already implements for `cell_deleted`), and switch `LvsEditWatch` to it; (B) keep the coarse moved-mark signal, so any step marks every document that read the edit cell as stale.
+- Recommendation: (A). The query is additive and const, reuses `references()`, and removes false `LVS stale` states once runs fill `layout_cells`.
+
+#### SO-2: Desktop Beta sign-off (task 20.5; Q-SIM-27, J-4): not recorded
+Checked on 2026-12-04 against main (`dc857f0c7`) and the latest CI runs. The objective criteria are not all met, so the sign-off is not recorded and task 20.5 stays open.
+- Met on Linux x86_64 only: the `ci.yml` job `beta-e2e` ("Desktop Beta e2e (LVS)", `ubuntu-24.04`) passed on main in run 47212693129 (`f9376c438`, job 144634802624: 15 of 15 `e2e.beta.{sky130,gf180mcu,ihp}.{layout,schematic,extract,lvs-sch,lvs-broken}` pass) and run 47261443934 (`dc857f0c7`, job 144804007424). Per PDK that covers `beta_inv.sch` drawn in Hefesto, the `beta_inv` layout drawn in Hefesto and clean under Hefesto DRC, GDS, extraction and an LVS match against `beta_inv.sch`.
+- Missing: (1) the FO4 testbench simulation in CI: `e2e.beta.<pdk>.simulate` exists but no CI job runs it (no engine-enabled leg with `HEFESTO_BUILD_NGSPICE=ON` and the `<pdk>-ngspice` sets); (2) the post-layout `rc` simulation of `beta_inv` in the same testbench with `tpd` within 30 % of the schematic run: `run_beta.py` has no such step (tasks 11 and 13.4); (3) the macOS arm64 CI leg: `beta-e2e` runs on Linux only; (4) the IHP `sg13g2_inv_1.sch` cross-check of task 20.2 (the ihp-xschem set has no `sg13g2_inv_1.sch`; the step prints a NOTE); (5) the user's run with real pointer and keyboard input on Linux and macOS, redrawing both cells by hand (task 20.5 itself; it needs a Linux desktop, which is not here).
+- Tasks that remain: 20.1 (the D-28 legal review, due before the Desktop Beta), 20.2 (items 1 to 4, plus the schematic half of the `lvs-broken` cross-probe and the `e2e.beta.ihp.lvs` owner choice), 20.4 (the M9 exit check, scheduled before 20.5), then 20.5.
+
+#### SO-3: other pure decisions approved in this pass
+- Q-CELL-48 (inflate cap on compressed cell files, 1 GiB, `CELL-READ-013`, both modes): approved 2026-12-04 with the recommended option (user delegated the pending sign-offs; it is also a crafted-input limit under the standing rule of 2026-11-25). `Status:` and `- Resolution:` lines in `open-questions/CELL.md`.
+- Q-NETLIST-53, correction of 2026-11-25 (with `magic-compat` ON the cut copies ResSplitX: TiSplitX keeps the left part's diagonal, no `set_type` before the cut, split tiles joined as TiJoinY1 joins them): acknowledged 2026-12-04 as recommended and as the PR #119 fix pass implemented it (user delegated the pending sign-offs). Line in `open-questions/NETLIST.md`.
+- Stale wording fixed, no new approval: the `m10-3d-decision-table.md` round-8 heading "Proposed 2026-11-30 (awaiting the user)" (Q-MISC-115 to 119 were approved on 2026-11-30); the `LEFDEF.md` note that called Q-LEFDEF-153 pending (approved 2026-11-25); the copies of Q-LEGACY-121 to -127 in `open-questions/TAPEOUT.md`, which still read `proposed` (`LEGACY.md` holds the approved entries).
+
+### Still with the user personally (never marked approved here)
+The clean-room roster attestation (`docs/contributing/cleanroom.md` "LVS roster"); the outside reviewer of the `hefesto-licensing` mapping table; the Desktop Beta sign-off (task 20.5; SO-2 lists what is missing); the design-board sign-off of the LVS-Browser board.
