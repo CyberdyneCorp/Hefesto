@@ -160,15 +160,18 @@ TEST_CASE("The marking-site checklist matches the sources", "[cap:drc-engine][re
   REQUIRE(begin != std::string::npos);
   const std::string table = doc.substr(begin, doc.find("\n## ", begin) - begin);
   // Rows: | Magic call site | Hefesto site | Area |; a Hefesto site is a
-  // `path` (with an optional `::function`) or a milestone ("M5", ...).
+  // `path` (with an optional `::function`), a milestone ("M5", ...) or a
+  // "none: ... removed from scope" note.
   const std::regex row(R"(\n\| `([^`]+)` \| ([^|]+) \| ([^|]+) \|)");
   std::size_t sites = 0;
   for (auto it = std::sregex_iterator(table.begin(), table.end(), row); it != std::sregex_iterator(); ++it) {
     const std::string hefesto = (*it)[2].str();
     std::smatch path;
     if (!std::regex_search(hefesto, path, std::regex(R"(`(src/core/src/[^`:]+))"))) {
-      // a later milestone, or an open item of this milestone
-      CHECK((std::regex_search(hefesto, std::regex(R"(M\d+)")) || hefesto.starts_with("open item")));
+      // a later milestone, an open item of this milestone, or a capability
+      // removed from scope (Q-LEGACY-149: the gate-array router, the netlist window)
+      CHECK((std::regex_search(hefesto, std::regex(R"(M\d+)")) || hefesto.starts_with("open item") ||
+             hefesto.find("removed from scope") != std::string::npos));
       continue;
     }
     ++sites;
