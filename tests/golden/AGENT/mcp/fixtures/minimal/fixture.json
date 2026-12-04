@@ -1,0 +1,5 @@
+{
+  "external": [],
+  "tech": "drctest",
+  "note": "The minimal technology of the protocol and safety cases (tools/golden/authoring/drctest.tech)."
+}

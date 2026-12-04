@@ -1,0 +1,13 @@
+{"format": "hefesto.mcp-transcript/1", "id": "MCP-PROTO-24", "title": "logging/setLevel: the RFC 5424 levels; an invalid level", "capability": "agent-mcp-server", "requirements": ["Protocol version and capabilities"], "decisions": ["Q-AGENT-29"], "harness": "cli", "fixture": "minimal", "compat": "on", "server_args": ["mcp", "--project", "{project}"], "setup": [{"enable": {"classes": "read"}}]}
+{"send": {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "hefesto-golden", "version": "1"}}}}
+{"expect": {"jsonrpc": "2.0", "id": 1, "result": {"protocolVersion": "2025-06-18", "capabilities": {"tools": {"listChanged": true}, "resources": {"subscribe": true, "listChanged": true}, "logging": {}}, "serverInfo": {"name": "hefesto", "title": "Hefesto", "version": "$any"}, "instructions": {"$type": "string"}}}, "ref": "MCP 2025-06-18 basic/lifecycle, Initialization", "decision": "Q-AGENT-8"}
+{"send": {"jsonrpc": "2.0", "method": "notifications/initialized"}, "ref": "MCP 2025-06-18 basic/lifecycle, Initialization"}
+{"send": {"jsonrpc": "2.0", "id": 2, "method": "logging/setLevel", "params": {"level": "info"}}}
+{"expect": {"jsonrpc": "2.0", "id": 2, "result": {}}, "ref": "MCP 2025-06-18 server/utilities/logging, Setting Log Level", "decision": "Q-AGENT-29"}
+{"send": {"jsonrpc": "2.0", "id": 3, "method": "logging/setLevel", "params": {"level": "verbose"}}}
+{"expect": {"jsonrpc": "2.0", "id": 3, "error": {"code": -32602, "message": {"$type": "string"}, "data": {"$subset": {"code": "MCP-PROTO-004"}}}}, "ref": "MCP 2025-06-18 server/utilities/logging, Error Handling (invalid log level: -32602)"}
+{"send": {"jsonrpc": "2.0", "id": 4, "method": "logging/setLevel", "params": {"level": "debug"}}}
+{"expect": {"jsonrpc": "2.0", "id": 4, "result": {}}, "ref": "MCP 2025-06-18 server/utilities/logging, Log Levels"}
+{"send": {"jsonrpc": "2.0", "id": 5, "method": "logging/setLevel", "params": {"level": "emergency"}}}
+{"expect": {"jsonrpc": "2.0", "id": 5, "result": {}}, "ref": "MCP 2025-06-18 server/utilities/logging, Log Levels"}
+{"exit": {"status": 0}, "ref": "MCP 2025-06-18 basic/transports (stdio); requirement \"Headless stdio server\""}

@@ -1,0 +1,216 @@
+{"format": "hefesto.mcp-transcript/1", "id": "MCP-PROTO-20", "title": "duplicate id in progress, time limit lowered, rate limit", "capability": "agent-mcp-server", "requirements": ["MCP input limits", "Cancellation, time limits and progress"], "decisions": ["Q-AGENT-23", "Q-AGENT-21"], "harness": "fake-clock", "fixture": "minimal", "compat": "on", "server_args": ["mcp", "--project", "{project}"], "setup": [{"enable": {"classes": "read"}}]}
+{"send": {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "hefesto-golden", "version": "1"}}}}
+{"expect": {"jsonrpc": "2.0", "id": 1, "result": {"protocolVersion": "2025-06-18", "capabilities": {"tools": {"listChanged": true}, "resources": {"subscribe": true, "listChanged": true}, "logging": {}}, "serverInfo": {"name": "hefesto", "title": "Hefesto", "version": "$any"}, "instructions": {"$type": "string"}}}, "ref": "MCP 2025-06-18 basic/lifecycle, Initialization", "decision": "Q-AGENT-8"}
+{"send": {"jsonrpc": "2.0", "method": "notifications/initialized"}, "ref": "MCP 2025-06-18 basic/lifecycle, Initialization"}
+{"send": {"jsonrpc": "2.0", "id": 9, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 2}}}}
+{"send": {"jsonrpc": "2.0", "id": 9, "method": "ping"}}
+{"expect": {"jsonrpc": "2.0", "id": 9, "error": {"code": -32600, "message": {"$type": "string"}, "data": {"$subset": {"code": "MCP-PROTO-006"}}}}, "ref": "MCP 2025-06-18 basic (Messages) (MUST NOT reuse an id in the session)", "decision": "Q-AGENT-23"}
+{"clock": {"advance_ms": 100}}
+{"clock": {"advance_ms": 100}}
+{"expect": {"jsonrpc": "2.0", "id": 9, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 2"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"send": {"jsonrpc": "2.0", "id": 10, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 50, "timeout_s": 1}}}}
+{"clock": {"advance_ms": 1000}}
+{"expect": {"jsonrpc": "2.0", "id": 10, "result": {"$subset": {"isError": true, "content": {"$prefix": [{"type": "text", "text": {"$regex": "(?s).*MCP-LIMIT-005.*"}}]}}}}, "ref": "requirement \"Cancellation, time limits and progress\" (timeout_s lowers the limit)", "decision": "Q-AGENT-21"}
+{"send": {"jsonrpc": "2.0", "id": 100, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 101, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 102, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 103, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 104, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 105, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 106, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 107, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 108, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 109, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 110, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 111, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 112, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 113, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 114, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 115, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 116, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 117, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 118, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 119, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 120, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 121, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 122, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 123, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 124, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 125, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 126, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 127, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 128, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 129, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 130, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 131, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 132, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 133, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 134, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 135, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 136, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 137, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 138, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 139, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 140, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 141, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 142, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 143, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 144, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 145, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 146, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 147, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 148, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 149, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 150, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 151, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 152, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 153, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 154, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 155, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 156, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 157, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 158, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 159, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 160, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 161, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 162, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 163, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 164, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 165, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 166, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 167, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 168, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 169, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 170, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 171, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 172, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 173, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 174, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 175, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 176, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 177, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 178, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 179, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 180, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 181, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 182, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 183, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 184, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 185, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 186, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 187, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 188, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 189, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 190, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 191, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 192, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 193, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 194, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 195, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 196, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 197, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 198, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 199, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"send": {"jsonrpc": "2.0", "id": 200, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 0}}}}
+{"expect": {"jsonrpc": "2.0", "id": 100, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 101, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 102, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 103, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 104, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 105, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 106, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 107, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 108, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 109, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 110, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 111, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 112, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 113, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 114, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 115, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 116, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 117, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 118, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 119, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 120, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 121, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 122, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 123, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 124, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 125, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 126, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 127, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 128, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 129, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 130, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 131, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 132, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 133, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 134, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 135, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 136, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 137, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 138, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 139, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 140, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 141, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 142, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 143, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 144, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 145, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 146, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 147, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 148, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 149, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 150, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 151, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 152, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 153, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 154, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 155, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 156, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 157, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 158, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 159, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 160, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 161, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 162, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 163, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 164, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 165, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 166, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 167, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 168, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 169, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 170, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 171, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 172, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 173, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 174, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 175, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 176, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 177, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 178, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 179, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 180, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 181, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 182, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 183, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 184, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 185, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 186, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 187, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 188, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 189, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 190, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 191, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 192, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 193, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 194, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 195, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 196, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 197, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 198, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 199, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 0"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect": {"jsonrpc": "2.0", "id": 200, "result": {"$subset": {"isError": true, "content": {"$prefix": [{"type": "text", "text": {"$regex": "(?s).*MCP-LIMIT-006.*"}}]}}}}, "ref": "MCP 2025-06-18 server/tools, Security Considerations (rate limit tool invocations); 100 calls per second", "decision": "Q-AGENT-23"}
+{"exit": {"status": 0}, "ref": "MCP 2025-06-18 basic/transports (stdio); requirement \"Headless stdio server\""}

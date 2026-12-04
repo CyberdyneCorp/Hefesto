@@ -1,0 +1,11 @@
+{"format": "hefesto.mcp-transcript/1", "id": "MCP-SAFE-08", "title": "headless --scratch: saves go to .hefesto/mcp/scratch/<session>/", "capability": "agent-mcp-server", "requirements": ["Scratch-session isolation"], "decisions": ["Q-AGENT-20"], "harness": "cli", "fixture": "minimal", "compat": "on", "server_args": ["mcp", "--project", "{project}", "--scratch"], "setup": [{"enable": {"classes": "read,edit"}}], "after": [{"exists": ".hefesto/mcp/scratch/*/lib/c.mag"}, {"absent": "lib/c.mag"}, {"unchanged": "c.mag"}]}
+{"send": {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "hefesto-golden", "version": "1"}}}}
+{"expect": {"jsonrpc": "2.0", "id": 1, "result": {"protocolVersion": "2025-06-18", "capabilities": {"tools": {"listChanged": true}, "resources": {"subscribe": true, "listChanged": true}, "logging": {}}, "serverInfo": {"name": "hefesto", "title": "Hefesto", "version": "$any"}, "instructions": {"$type": "string"}}}, "ref": "MCP 2025-06-18 basic/lifecycle, Initialization", "decision": "Q-AGENT-8"}
+{"send": {"jsonrpc": "2.0", "method": "notifications/initialized"}, "ref": "MCP 2025-06-18 basic/lifecycle, Initialization"}
+{"send": {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "open_cell", "arguments": {"cell": "c"}}}}
+{"expect": {"jsonrpc": "2.0", "id": 2, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$type": "array"}}}}, "ref": "MCP 2025-06-18 server/tools"}
+{"send": {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "paint", "arguments": {"cell": "c", "layer": "metal1", "rects": [[0.02, 0.02, 0.03, 0.03]]}}}}
+{"expect": {"jsonrpc": "2.0", "id": 3, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$type": "array"}}}}, "ref": "MCP 2025-06-18 server/tools"}
+{"send": {"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": {"name": "save_cell", "arguments": {"cell": "c", "path": "lib/c.mag", "overwrite": true}}}}
+{"expect": {"jsonrpc": "2.0", "id": 4, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$type": "array"}}}}, "ref": "requirement \"Scratch-session isolation\"", "decision": "Q-AGENT-20"}
+{"exit": {"status": 0}, "ref": "MCP 2025-06-18 basic/transports (stdio); requirement \"Headless stdio server\""}

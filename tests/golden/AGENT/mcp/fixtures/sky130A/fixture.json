@@ -1,0 +1,36 @@
+{
+  "external": [
+    {
+      "source": "pdk",
+      "path": "sky130A/libs.tech/magic/sky130A.tech",
+      "to": "tech/sky130A.tech"
+    },
+    {
+      "source": "pdk",
+      "path": "sky130A/libs.tech/magic/sky130A-cifout.tech",
+      "to": "tech/sky130A-cifout.tech"
+    },
+    {
+      "source": "pdk",
+      "path": "sky130A/libs.tech/magic/sky130A-cifin.tech",
+      "to": "tech/sky130A-cifin.tech"
+    },
+    {
+      "source": "pdk",
+      "path": "sky130A/libs.tech/magic/sky130A-drc.tech",
+      "to": "tech/sky130A-drc.tech"
+    },
+    {
+      "source": "pdk",
+      "path": "sky130A/libs.tech/magic/sky130A-extract.tech",
+      "to": "tech/sky130A-extract.tech"
+    },
+    {
+      "source": "pdk",
+      "path": "sky130A/libs.ref/sky130_fd_sc_hd/mag/sky130_fd_sc_hd__inv_1.mag",
+      "to": "sky130_fd_sc_hd__inv_1.mag"
+    }
+  ],
+  "tech": "sky130A",
+  "note": "sky130A tech files and the sky130_fd_sc_hd__inv_1 cell, staged from the pinned PDK set."
+}
