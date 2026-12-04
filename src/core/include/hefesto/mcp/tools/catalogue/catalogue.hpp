@@ -15,6 +15,7 @@
 
 #pragma once
 
+#include <cstddef>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -36,6 +37,8 @@ struct ToolSpec {
 [[nodiscard]] std::vector<ToolSpec> read_specs();
 [[nodiscard]] std::vector<ToolSpec> edit_specs();
 [[nodiscard]] std::vector<ToolSpec> run_specs();
+/// The schema of one `drc listall why` group in a result ({why, areas}).
+[[nodiscard]] std::string why_groups_schema();
 
 /// The limits the schemas and tools share (Q-AGENT-23).
 inline constexpr std::size_t kMaxRects = 10'000;     // rectangles per paint or erase call
@@ -49,8 +52,21 @@ inline constexpr std::size_t kMaxPathLength = 4'096;
 inline constexpr int kMaxHierarchyDepth = 32;
 inline constexpr int kMaxUndoSteps = 100;
 
-/// Shared schema fragments (JSON text).
+/// The longest cursor text (a 4 KiB key in base64) and printed output kept
+/// in a structured result (the JSON string limit).
+inline constexpr std::size_t kMaxCursorLength = 8'192;
+inline constexpr std::size_t kMaxOutputText = std::size_t{1} << 20U;
+
+/// Shared schema fragments (JSON text) in the subset the registry accepts
+/// (schema/validate.hpp check_schema).
 namespace schema {
+/// {"type":"string","maxLength":n}.
+[[nodiscard]] std::string str(std::size_t max_length);
+/// An array of `items` with at most `max_items` elements.
+[[nodiscard]] std::string arr(std::string_view items, std::size_t max_items);
+/// An object with `properties` (JSON members text), `required` (a JSON
+/// array text) and `additionalProperties: false`.
+[[nodiscard]] std::string obj(std::string_view properties, std::string_view required = "[]");
 /// A length: a JSON number (µm, exact decimal) or a string with a unit suffix.
 [[nodiscard]] std::string length();
 /// A rectangle [x1, y1, x2, y2] of lengths.
@@ -61,13 +77,16 @@ namespace schema {
 [[nodiscard]] std::string name();
 /// A list of layer names (1..64).
 [[nodiscard]] std::string layers();
-/// The paging arguments `cursor` and `limit`, as two properties (with a
-/// leading comma-free text to splice into a `properties` object).
+/// A rectangle in a result: four exact micron strings.
+[[nodiscard]] std::string rect_out();
+/// A cursor in a result.
+[[nodiscard]] std::string cursor_out();
+/// The paging arguments `cursor` and `limit`, as two properties.
 [[nodiscard]] std::string paging_properties();
-/// An output schema object with `properties` (JSON members text) plus the
-/// `diagnostics` array every structured result carries.
+/// An output schema object with `properties` plus the printed `output`
+/// text a result may carry (the registry adds `diagnostics`).
 [[nodiscard]] std::string output(std::string_view properties);
-/// An input schema object with `properties` and `required` (a JSON array text).
+/// An input schema object (the registry adds `timeout_s`).
 [[nodiscard]] std::string input(std::string_view properties, std::string_view required = "[]");
 }  // namespace schema
 

@@ -98,6 +98,9 @@ tools::ToolResult Runner::finish(std::string text, Json structured) const {
     }
   }
   if (!output.empty()) {
+    if (output.size() > catalogue::kMaxOutputText) {
+      output.resize(catalogue::kMaxOutputText);  // the rest is in the diagnostics
+    }
     structured["output"] = std::move(output);
   }
   tools::ToolResult r = tools::ToolResult::ok(std::move(text), std::move(structured));

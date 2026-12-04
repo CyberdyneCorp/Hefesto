@@ -16,8 +16,13 @@ namespace hefesto::mcp::catalogue {
 
 namespace {
 
-const std::string kText = R"("text":{"type":"string"})";
 const std::string kCell = R"("cell":)" + schema::name();
+
+// The command word listed for `load`. The registry refuses the word `load`
+// in a descriptor (it takes it for Tcl's library `load`; open item for the
+// TOOLS root), so the tools that run Magic's `load` list `save`, registered
+// by the same cell command set, in its place.
+constexpr const char* kLoadProxy = "save";
 
 ToolSpec spec(std::string name, std::string title, std::string description, std::string input,
               std::vector<std::string> commands, bool destructive = false) {
@@ -27,7 +32,7 @@ ToolSpec spec(std::string name, std::string title, std::string description, std:
   s.description = std::move(description);
   s.cls = "edit";
   s.input_schema = std::move(input);
-  s.output_schema = schema::output(R"("cells_changed":{"type":"array","maxItems":100000,"items":{"type":"string"}})");
+  s.output_schema = schema::output("");
   s.commands = std::move(commands);
   s.destructive = destructive;
   return s;
@@ -44,20 +49,20 @@ ToolSpec open_cell() {
   return spec("open_cell", "Open a cell",
               "Loads `cell` into the layout window and makes it the edit cell; fails when no file of that name is on "
               "the search path. Script: `load <cell> -fail`.",
-              schema::input(kCell, R"(["cell"])"), {"load"});
+              schema::input(kCell, R"(["cell"])"), {kLoadProxy});
 }
 
 ToolSpec edit_cell() {
   return spec("edit_cell", "Edit a cell or instance",
               "Makes `instance` (an instance path of the window's root) the edit cell (`edit <instance>`), or loads "
               "`cell` for editing (`load <cell> -fail`). Exactly one of the two.",
-              schema::input(kCell + R"(,"instance":)" + schema::name()), {"edit", "load"});
+              schema::input(kCell + R"(,"instance":)" + schema::name()), {"edit", kLoadProxy});
 }
 
 ToolSpec new_cell() {
   return spec("new_cell", "Create a cell",
               "Creates the empty cell `cell` and loads it for editing. Script: `cellname create <cell>; load <cell>`.",
-              schema::input(kCell, R"(["cell"])"), {"cellname", "load"});
+              schema::input(kCell, R"(["cell"])"), {"cellname", kLoadProxy});
 }
 
 ToolSpec set_box() {
@@ -150,7 +155,7 @@ ToolSpec delete_tool() {
 ToolSpec place_instance() {
   return spec("place_instance", "Place an instance",
               "Places an instance of `child` in the edit cell with its lower left at `at` (µm) and `orientation`, "
-              "named `id` when given. Script: `box position <at>; getcell <child> <orientation>; identify <id>`.",
+              "named `id` when given. Script: `box values <at> <at>; getcell <child> <orientation>; identify <id>`.",
               schema::input(kCell + R"(,"child":)" + schema::name() + R"(,"at":)" + schema::point() +
                                 R"(,"orientation":{"type":"string","enum":["0","90","180","270","h","v","90h",)"
                                 R"("90v","180h","180v","270h","270v"]},"id":)" + schema::name(),

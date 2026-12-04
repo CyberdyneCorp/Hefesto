@@ -25,9 +25,9 @@ ToolSpec drc_check() {
   s.cls = "run";
   s.input_schema = schema::input(R"("cell":)" + schema::name() + R"(,"region":)" + schema::rect() + "," +
                                  schema::paging_properties());
-  s.output_schema = schema::output(
-      R"("count":{"type":"integer"},"errors":{"type":"array","maxItems":10000,"items":{"type":"object"}},)"
-      R"("nextCursor":{"type":"string"})");
+  s.output_schema = schema::output(R"("count":{"type":"integer"},"errors":)" +
+                                   schema::arr(why_groups_schema(), kMaxPage) + R"(,"nextCursor":)" +
+                                   schema::cursor_out());
   s.commands = {"box", "drc"};
   s.idempotent = true;
   return s;
@@ -50,8 +50,8 @@ ToolSpec extract() {
       R"("hierarchy":{"type":"boolean"},"scale":{"type":"boolean"},"lvs":{"type":"boolean"},)"
       R"("subcircuits":{"type":"boolean"},"cthresh":{"type":"number"},"rthresh":{"type":"number"}},)"
       R"("additionalProperties":false})");
-  s.output_schema = schema::output(R"("netlist_path":{"type":"string"},"bytes":{"type":"integer"},)"
-                                   R"("truncated":{"type":"boolean"})");
+  s.output_schema = schema::output(R"("netlist_path":)" + schema::str(kMaxPathLength) +
+                                   R"(,"bytes":{"type":"integer"},"truncated":{"type":"boolean"})");
   s.commands = {"extract", "ext2spice"};
   return s;
 }
