@@ -468,7 +468,18 @@ void update_save_stamps(CellIoContext& ctx, std::span<db::CellDef* const> cells,
   update_timestamps(ctx.library, cells, now, lookup, ctx.magic_compat);
 }
 
+bool is_block_cell(const db::CellDef& def) {
+  const db::PropertyStore& p = def.properties();
+  return p.find(kBlockCellProperty) != nullptr || p.find(kBlockDefCellProperty) != nullptr;
+}
+
 diag::Status save_cell(CellIoContext& ctx, db::CellDef& def, std::string_view path) {
+  if (is_block_cell(def)) {
+    // Hook H2 (m10-digital-flow design D3): a block is reloaded from its stored views.
+    return diag::make(codes::kWriteRefused, "Cell " + def.name() +
+                                                " is an imported block; it is reloaded from its stored views"
+                                                " and is not written as a .mag file.");
+  }
   if (path.size() > 4 && path.ends_with(".tcl")) {
     return save_script(ctx, def, std::string{path});
   }

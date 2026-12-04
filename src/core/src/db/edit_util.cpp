@@ -14,6 +14,7 @@
 #include "hefesto/db/diag_codes.hpp"
 #include "hefesto/db/hierarchy.hpp"
 #include "hefesto/db/labels.hpp"
+#include "hefesto/db/read_only_hook.hpp"
 #include "hefesto/editor/edit_frame.hpp"
 #include "hefesto/editor/editor_state.hpp"
 
@@ -116,6 +117,11 @@ diag::Outcome<Target> paint_target(cmd::CommandContext& ctx, std::string_view no
   }
   editor::EditorState& ed = *s.value().editor;
   if (ed.edit_cell == nullptr || ed.edit_cell->flags().no_edit) {
+    if (ed.edit_cell != nullptr) {
+      if (auto explained = explain_read_only(*ed.edit_cell)) {  // hook H3 (m10-digital-flow)
+        return std::move(*explained);
+      }
+    }
     return diag::make(codes::kNoEditCell, std::string{no_edit_cell});
   }
   auto area = edit_box(s.value());

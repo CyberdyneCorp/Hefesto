@@ -6,4 +6,7 @@
 # Owner: PLACE.
 
 target_sources(hefesto_core PRIVATE
-  ${CMAKE_CURRENT_LIST_DIR}/supply.cpp)
+  ${CMAKE_CURRENT_LIST_DIR}/supply.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/pdn_detail.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/check_detail.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/strap_detail.cpp)

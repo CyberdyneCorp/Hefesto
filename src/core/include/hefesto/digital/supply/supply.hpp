@@ -14,6 +14,7 @@
 
 #pragma once
 
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -51,5 +52,53 @@ struct StrapRequest {
                                                              const db::CellDef& parent);
 [[nodiscard]] std::string escape_instance_regex(std::string_view instance);
 [[nodiscard]] diag::Status draw_strap(editor::EditorState& editor, const StrapRequest& request);
+
+// --- PLACE additions (round 1) ------------------------------------------------
+
+/// The supply pins of block cell `block` in LEF (port index) order.
+struct BlockSupplyPins {
+  std::vector<std::string> power;   // USE POWER
+  std::vector<std::string> ground;  // USE GROUND
+};
+[[nodiscard]] BlockSupplyPins block_supply_pins(const db::CellDef& block);
+
+/// The effective map of instance `instance` of `parent`: every supply pin of
+/// its block, mapped by HEFESTO_BLOCK_SUPPLY or, by default, to the parent
+/// net of the pin's name. Empty when `instance` is not a block instance.
+[[nodiscard]] SupplyMap effective_supply_map(const db::CellDef& parent, std::string_view instance);
+
+/// Sets pins of one instance (`block supply map <instance> <pin> <net> ...`):
+/// unknown pins are refused (DIGITAL-BLOCK-005 naming the pin); entries
+/// equal to the default are dropped from the property.
+[[nodiscard]] diag::Status set_supply_pins(editor::EditorState& editor, db::CellDef& parent, std::string_view instance,
+                                           const SupplyMap& pins);
+
+/// Instance renamed / deleted in `parent`: the property follows in the same
+/// undo step (the caller's command). Nothing when the instance had no entry.
+[[nodiscard]] diag::Status rename_supply_instance(editor::EditorState& editor, db::CellDef& parent,
+                                                  std::string_view old_name, std::string_view new_name);
+[[nodiscard]] diag::Status drop_supply_instance(editor::EditorState& editor, db::CellDef& parent,
+                                                std::string_view instance);
+
+/// At cell load: drops the entries of instances `parent` no longer has and
+/// returns the information note naming them (nullopt when none was stale).
+[[nodiscard]] std::optional<diag::Diagnostic> prune_supply_maps(db::CellDef& parent);
+
+/// PDN_MACRO_CONNECTIONS entries and the DIGITAL-PLACE-031 warnings.
+struct PdnOutput {
+  std::vector<std::string> entries;
+  std::vector<diag::Diagnostic> warnings;
+};
+[[nodiscard]] PdnOutput pdn_output(const editor::EditorState& editor, const db::CellDef& parent);
+
+/// A drawn strap: its box (parent coordinates) and the DRC report of the
+/// box after drawing (one diagnostic per why group).
+struct StrapOutcome {
+  db::Rect area;
+  std::vector<diag::Diagnostic> drc;
+};
+/// draw_strap with its outcome: the strap is painted on the edit cell as
+/// one edit of the command's undo step, then the strap box is DRC-checked.
+[[nodiscard]] diag::Outcome<StrapOutcome> run_strap(editor::EditorState& editor, const StrapRequest& request);
 
 }  // namespace hefesto::digital

@@ -430,7 +430,8 @@ CommandResult save_as(IoSession& s, db::CellDef& def, const std::string& request
     return CommandResult::success();
   }
   const std::string& name = *checked;
-  if (!script && !s.session.declined.contains(def)) {
+  // A declined cell and an imported block (hook H2) stay read-only.
+  if (!script && !s.session.declined.contains(def) && !is_block_cell(def)) {
     def.flags().no_edit = false;  // "save as" writes a new file (Q-CELL-37); a declined cell stays read-only
   }
   if (auto saved = save_cell(s.io, def, name); !saved) {
@@ -574,9 +575,10 @@ void writeall_save(IoSession& s, db::CellDef& def, bool noninteractive) {
 /// internal, including the unavailable ones (a used but undefined GDS or
 /// CIF cell). The write reads an existing file first; with no file
 /// magic-compat ON reads its own empty file, as Magic, and OFF writes an
-/// empty, stamped cell (save_cell; user decision of 2026-11-16).
+/// empty, stamped cell (save_cell; user decision of 2026-11-16). An
+/// imported block's top cell is never visited (hook H2, m10-digital-flow).
 bool writeall_visits(const db::CellDef& def, int option) {
-  return !def.flags().internal && selected_by_flags(def, option);
+  return !def.flags().internal && !is_block_cell(def) && selected_by_flags(def, option);
 }
 
 // One cell; false when the command is aborted.
