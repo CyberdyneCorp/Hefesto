@@ -7,11 +7,12 @@
 // tasks.md 3.3). The input is a recipe file: it is parsed with the default
 // limits and looked up as a project file in front of the bundled sky130
 // file. Checks: no crash, deterministic results, every accepted recipe
-// within the limits of Q-TAPEOUT-46, and the lookup never loses the
-// bundled default recipe.
+// within the limits of Q-TAPEOUT-46, and the lookup always defines
+// sky130-fill (a default recipe for sky130A may legitimately be absent).
 //
 // Owner: RECIPE.
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -34,6 +35,7 @@ void require(bool condition) {
 void check_recipe(const fill::Recipe& recipe, const fill::Limits& limits) {
   require(!recipe.id.empty() && !recipe.pdks.empty() && !recipe.layers.empty());
   require(recipe.layers.size() <= limits.max_layers);
+  require(recipe.x28_map.size() <= limits.max_layers);
   if (recipe.kind == fill::RecipeKind::magic_tiled_style) {
     require(recipe.tile > 0 && recipe.halo >= 0 && recipe.halo * 2 <= recipe.tile);
   } else {
@@ -75,8 +77,13 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
   sources.project_file = "/p/fill.json";
   const auto catalog = fill::load_catalog(sources, limits);
   if (catalog.ok()) {
+    // The id is always defined (project or bundled), but a project file may
+    // redefine every sky130 recipe for other PDKs: no default recipe is then
+    // a valid state (TAPEOUT-FILLGEN-001 at run time), not a crash.
     require(fill::find_recipe(catalog.value(), "sky130-fill") != nullptr);
-    require(fill::default_recipe(catalog.value(), "sky130A") != nullptr);
+    if (const fill::Recipe* recipe = fill::default_recipe(catalog.value(), "sky130A")) {
+      require(std::find(recipe->pdks.begin(), recipe->pdks.end(), "sky130A") != recipe->pdks.end());
+    }
   }
   return 0;
 }

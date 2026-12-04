@@ -204,6 +204,23 @@ TEST_CASE("an oversized project file stops the lookup with TAPEOUT-FILLGEN-003",
   CHECK(catalog.error().code == fill::codes::kFillLimit);
 }
 
+TEST_CASE("a project file can hide every default recipe of a PDK", kRegistry) {
+  // Regression (fuzz_fill_recipe aborted here): redefining both sky130 recipe
+  // ids for another PDK is valid; sky130A then has no default recipe.
+  platform::MemoryFileSystem fs;
+  write(fs, "/proj/fill.json",
+        R"({"schema":1,"family":"x","recipes":[
+            {"id":"sky130-fill","pdks":["x"],"kind":"magic-paint-style","style":"s","layers":[{"name":"a","gds":[1,1]}]},
+            {"id":"sky130-fill-extent","pdks":["x"],"kind":"magic-paint-style","style":"s","layers":[{"name":"a","gds":[1,1]}]}]})");
+  auto s = sources(fs, "sky130A");
+  s.project_file = "/proj/fill.json";
+  const auto catalog = fill::load_catalog(s, fill::Limits{});
+  REQUIRE(catalog.ok());
+  CHECK(catalog.value().rejected.empty());
+  CHECK(fill::find_recipe(catalog.value(), "sky130-fill") != nullptr);
+  CHECK(fill::default_recipe(catalog.value(), "sky130A") == nullptr);
+}
+
 TEST_CASE("an unknown PDK has no recipe", kRegistry) {
   platform::MemoryFileSystem fs;
   const auto catalog = fill::load_catalog(sources(fs, "scmos"), fill::Limits{});
