@@ -618,6 +618,13 @@ jobs:
     env:
       CC: ${{ matrix.cc }}
       CXX: ${{ matrix.cxx }}
+      # Compressed debug sections on the Linux legs. With the M13 fill tests the gcc-latest leg filled its
+      # 120 GB free disk linking fuzz targets ("No space left on device", main run of 79f40f400): every test
+      # and fuzz executable links libhefesto_core.a with full debug info. CMake reads these as the initial
+      # CMAKE_<LANG>_FLAGS and CMAKE_EXE_LINKER_FLAGS; debug info stays complete, only zlib-compressed.
+      CFLAGS: ${{ startsWith(matrix.os, 'ubuntu') && '-gz' || '' }}
+      CXXFLAGS: ${{ startsWith(matrix.os, 'ubuntu') && '-gz' || '' }}
+      LDFLAGS: ${{ startsWith(matrix.os, 'ubuntu') && '-gz' || '' }}
     steps:
       - uses: actions/checkout@v5
 
