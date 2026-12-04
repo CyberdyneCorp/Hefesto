@@ -372,6 +372,11 @@ Round 10 (integration, 2026-11-29, PR #150): Q-SCHEM-73..78 approved; 79 records
 | `openspec validate --all --strict` | met: 178 passed | local run 2026-12-02 |
 | Roadmap status and CHANGELOG | met for round 5 | this section; CHANGELOG "M10: plotting and routing, round 5" |
 
+**Digital flow (2026-12-03): planned (change `openspec/changes/m10-digital-flow`); gate G0 passed; round 1 may start.**
+- Scope: `digital-flow-block-import`, `digital-flow-run`, `digital-flow-results`, `digital-flow-mixed-signal` (desktop-only, P-17). With M12's legacy routers removed (PR #173), this is Hefesto's place-and-route path: Yosys and OpenROAD through LibreLane 3.0.17, which the user installs (Q-DIGITAL-9).
+- Gate G0: Q-DIGITAL-2..10 resolved and Q-DIGITAL-11..35 raised and resolved, all approved 2026-12-03 under the standing rule; the living specs amended (eight requirements added, seventeen amended).
+- Rounds: R1 block import and placement with halo and supply hookup (no LibreLane needed), golden authoring, Magic/netgen captures and the CI-only `librelane-fixtures` job; R2 configuration editor, launch, progress, cancellation; R3 results, extraction and LVS with black-boxed blocks, macro export; R4 live CI cases, performance, exit (design D1, D20).
+
 **Capabilities:** `view-3d`, `hefesto-3d-visualization`, `plot-output`, `hefesto-collaboration-and-diff`, `router-maze`, `router-maze-iroute`, `digital-flow-block-import`, `digital-flow-run`, `digital-flow-results`, `digital-flow-mixed-signal`, `reliability-em-rules`, `reliability-ir-drop`, `reliability-em-check`, `reliability-visualization`
 
 **Deliverables**

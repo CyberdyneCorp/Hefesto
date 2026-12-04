@@ -55,13 +55,22 @@ Compatibility: native
 ### Requirement: Block storage and manifest
 An imported block SHALL be stored in the project as a folder `blocks/<name>/` containing a manifest file `block.json` and a copy of every view. Each view SHALL be stored under `<view id>/`, and corner-keyed views under `<view id>/<corner key>/`, where any `*` in a corner key is stored as `_` in the folder name and kept unchanged in the manifest. Copies SHALL be byte-identical to their sources, including compression.
 
+The block name SHALL be a Verilog simple identifier (`[A-Za-z_][A-Za-z0-9_$]*`, at most 128 bytes, not a Verilog keyword), because it is also the LEF macro name, the cell name, the `MACROS` key and the black-box module name; import SHALL refuse any other name with `DIGITAL-BLOCK-013`. Corner keys SHALL use only `[A-Za-z0-9_.*-]`, and import SHALL refuse a source in which two corner keys of one view map to the same folder name (Q-DIGITAL-13).
+
 The manifest SHALL be UTF-8 JSON with this structure:
 
 ```ebnf
 manifest   = "{" , '"hefesto_block": 1' , "," , '"name": ' , string ,
              "," , '"representation": ' , ( '"abstract"' | '"full"' ) ,
              "," , '"pdk": ' , pdk , "," , '"source": ' , source ,
-             "," , '"views": ' , views , "}" ;
+             "," , '"views": ' , views ,
+             [ "," , '"halo": ' , decimal ] ,
+             [ "," , '"extraction": ' , ( '"abstract"' | '"transistor"' ) ] ,
+             [ "," , '"checks": ' , checks ] , "}" ;
+decimal    = '"' , digit , { digit } , [ "." , digit , { digit } ] , '"' ;   (* microns, non-negative *)
+checks     = "[" , [ check , { "," , check } ] , "]" ;
+check      = '{"check": ' , ( "1" | "2" | "3" | "4" | "5" ) , ', "severity": ' , ( '"warning"' | '"error"' ) ,
+             ', "message": ' , string , "}" ;
 pdk        = '{"name": ' , string , ', "version": ' , string , [ ', "scl": ' , string ] , "}" ;
 source     = '{"kind": ' , ( '"run"' | '"macro"' | '"files"' ) , ', "origin": ' , string ,
              [ ', "librelane_version": ' , string ] , [ ', "run_tag": ' , string ] , "}" ;
@@ -77,7 +86,9 @@ Writing rules:
 - indentation SHALL be two spaces per level, line endings LF, and the file SHALL end with one LF;
 - every `path` SHALL be relative to the block folder, use `/` separators, and SHALL NOT be absolute or contain a `..` segment;
 - `origin` records the source path as given at import time and is informative only;
-- `hefesto_block` is the manifest format version. A reader SHALL refuse a manifest with a higher version than it supports, with a diagnostic naming both versions.
+- `hefesto_block` is the manifest format version. A reader SHALL refuse a manifest with a higher version than it supports, with a diagnostic naming both versions;
+- `halo` is the placement halo of capability `digital-flow-mixed-signal` (default `"0"`), `extraction` the block's extraction mode of Requirement "Extraction with blocks" there (default `abstract`), and `checks` the findings of Requirement "Name and geometry consistency checks" in check order; each is written only when it differs from its default or, for `checks`, is not empty (Q-DIGITAL-14);
+- a reader SHALL refuse a version-1 manifest with a member the grammar does not name, with a diagnostic naming the member.
 
 Because blocks are stored inside the project, a project with blocks SHALL open on any platform without access to the original LibreLane run.
 
@@ -93,6 +104,16 @@ Compatibility: native
 #### Scenario: Manifest path escaping the block folder
 - **WHEN** a project is opened whose `block.json` lists a view with path `../../etc/passwd`
 - **THEN** the block SHALL be rejected with a diagnostic naming the offending path, and no file outside the block folder SHALL be read
+
+#### Scenario: Halo written to the manifest
+- **GIVEN** block `spm` with representation `full` and no stored halo
+- **WHEN** the user sets its halo to 2.5 µm
+- **THEN** `block.json` SHALL gain the member `"halo": "2.5"` after `views`, and no other member SHALL change
+
+#### Scenario: Name that is not an identifier
+- **GIVEN** a LEF whose only macro is named `my-block`
+- **WHEN** it is imported
+- **THEN** import SHALL fail with `DIGITAL-BLOCK-013`, and no folder SHALL be created
 
 ### Requirement: Name and geometry consistency checks
 Before creating the block, import SHALL check that the views describe the same design:
@@ -217,7 +238,7 @@ When a block's source is still reachable, Hefesto SHALL offer to update the bloc
 1. compare each source file's SHA-256 with the manifest and list added, removed and changed views;
 2. compare the new LEF pin list with the current one and list pins that were added, removed, renamed by position, or moved (changed port geometry);
 3. after confirmation, replace the views, rebuild both representations, and keep every instance's transform and instance name;
-4. mark every instance of the block whose connections may have changed (any pin added, removed or moved) with a warning that remains until the user acknowledges it.
+4. mark every instance of the block whose connections may have changed (any pin added, removed or moved) with a warning that remains until the user acknowledges it. The marks SHALL be stored in the parent cell's property `HEFESTO_BLOCK_STALE`, a Tcl list of instance names, so that they survive saving and reopening; acknowledging removes the name, and renaming or deleting an instance updates the list in the same undo group (Q-DIGITAL-15).
 
 The update SHALL be one undoable operation. A failed consistency check that stops import (Requirement "Name and geometry consistency checks") SHALL also stop the update and leave the block unchanged.
 
@@ -243,6 +264,84 @@ Compatibility: native
 - **GIVEN** a `MACROS` entry whose `lef` list is `["refg::$DESIGN_DIR/lef/spm.lef"]`
 - **WHEN** it is imported
 - **THEN** a diagnostic SHALL state that `refg::` is not supported in block import, and the import SHALL fail because no LEF view remains
+
+### Requirement: Block discovery and loading
+When a project opens, Hefesto SHALL index every `blocks/*/block.json` by reading only the manifests, and SHALL load a block's views the first time a cell lookup asks for the block's name. Block names SHALL be looked up before the cell search path, so a `use` of a block in a `.mag` file SHALL resolve to the block on every machine. A project cell file with a block's name SHALL be ignored with warning `DIGITAL-BLOCK-012` naming both files. A manifest that fails to read SHALL leave that block unavailable with a diagnostic, and the rest of the project SHALL open (Q-DIGITAL-12).
+
+Compatibility: native
+
+(Hefesto decision: docs/decisions/product.md#P-17)
+
+#### Scenario: Block loaded on first use
+- **GIVEN** a project with blocks `spm` and `sram` stored under `blocks/`, whose top cell uses only `spm`
+- **WHEN** the project opens and the top cell is displayed
+- **THEN** both manifests SHALL be indexed, the views of `spm` SHALL be read, and no view file of `sram` SHALL be read
+
+#### Scenario: Cell file shadowed by a block
+- **GIVEN** a project with block `spm` and a file `spm.mag` in the project folder
+- **WHEN** a cell uses `spm`
+- **THEN** the block SHALL be used, and warning `DIGITAL-BLOCK-012` SHALL name `spm.mag` and `blocks/spm/block.json`
+
+### Requirement: Block cell names and shared subcells
+Subcells of different blocks with the same name SHALL be shared when the SHA-256 of their GDS structure records is equal. When they differ, Hefesto SHALL refuse to load the full representation of the block read second, SHALL keep that block in its abstract representation, and SHALL report `DIGITAL-BLOCK-016` naming the block, each clashing cell and both GDS files. A block subcell whose name equals an ordinary project cell SHALL be handled the same way. Import SHALL warn when the new block's subcells clash with blocks or cells already in the project (Q-DIGITAL-16).
+
+A block whose manifest PDK name differs from the project technology's PDK, or loaded in a project without a PDK, SHALL NOT be loaded or placed, with `DIGITAL-BLOCK-017`. A block whose PDK name matches but whose version differs SHALL load with a warning that the block inspector also shows (Q-DIGITAL-17).
+
+Compatibility: native
+
+(Hefesto decision: docs/decisions/product.md#P-17)
+
+#### Scenario: Shared standard cells
+- **GIVEN** blocks `spm` and `ctrl`, both hardened with `sky130_fd_sc_hd` from the same PDK version, both containing structure `sky130_fd_sc_hd__inv_1` with identical bytes
+- **WHEN** both are placed in `top` in their full representation
+- **THEN** one cell `sky130_fd_sc_hd__inv_1` SHALL serve both blocks and no diagnostic SHALL be reported
+
+#### Scenario: Differing subcell
+- **GIVEN** blocks `spm` and `ctrl` whose structures `sky130_fd_sc_hd__inv_1` differ
+- **WHEN** `ctrl` is loaded after `spm`
+- **THEN** `ctrl` SHALL stay abstract and `DIGITAL-BLOCK-016` SHALL name `ctrl`, `sky130_fd_sc_hd__inv_1` and both GDS files
+
+#### Scenario: Block for another PDK
+- **GIVEN** a block whose manifest PDK is `gf180mcuD` in a project whose technology is sky130A
+- **WHEN** the user places it
+- **THEN** placement SHALL be refused with `DIGITAL-BLOCK-017`
+
+### Requirement: Block import input limits
+Block import, update and loading SHALL enforce these limits in both `magic-compat` modes (Q-DIGITAL-18). At a limit the operation SHALL stop with `DIGITAL-BLOCK-018`, naming the limit and the value, SHALL write nothing, and SHALL leave any existing block unchanged. The GDS, LEF, DEF and netlist readers keep their own limits.
+
+| input | limit |
+|---|---|
+| `block.json` | 1 MiB |
+| views per block; files per view; corner keys per view | 32; 64; 64 |
+| one copied view file; one block in total | 8 GiB; 32 GiB |
+| LEF pins per block | 200,000 |
+| LibreLane configuration file read for a `MACROS` entry | 16 MiB, nesting depth 64, 100,000 keys, 4,096 `MACROS` entries |
+| `HEFESTO_BLOCK_STALE` property value | 1 MiB |
+
+Compatibility: native
+
+(Hefesto decision: docs/decisions/product.md#P-17)
+
+#### Scenario: Oversized manifest
+- **WHEN** a project is opened whose `blocks/spm/block.json` is 2 MiB
+- **THEN** block `spm` SHALL be unavailable with `DIGITAL-BLOCK-018` naming the 1 MiB limit, and the rest of the project SHALL open
+
+### Requirement: Block commands
+Blocks SHALL be available to scripts and the console through the command `block` (Q-DIGITAL-11):
+- `block import <source> [-macro <name>] [-view <file> <view id>]...` imports from a run's `final/` directory, a configuration file's `MACROS` entry, or loose files;
+- `block update <name> [-yes]`, `block detach <name> <new name>`, `block list`, `block info <name>` and `block representation <name> abstract|full`;
+- the subcommands `place`, `halo`, `supply`, `check`, `symbol`, `export` and `pdn` of capability `digital-flow-mixed-signal`.
+
+`hefesto-cli --block-import <source> [--name <n>]` SHALL import headless, with exit status 0 on success and 1 on failure. Results of `list` and `info` SHALL be Tcl lists. The commands that capability `digital-flow-block-import` or `digital-flow-mixed-signal` makes desktop-only SHALL fail on iPadOS with the diagnostic of Requirement "Platform availability".
+
+Compatibility: native
+
+(Hefesto decision: docs/decisions/product.md#P-17)
+
+#### Scenario: Representation switch from a script
+- **GIVEN** block `spm` in its full representation
+- **WHEN** a script runs `block representation spm abstract`
+- **THEN** `spm` SHALL switch to its abstract representation as one undoable operation, and `block info spm` SHALL report `representation abstract`
 
 ### Requirement: Platform availability
 Importing and updating blocks SHALL be available in the desktop app on Linux and macOS. On iPadOS, import and update SHALL be unavailable, and their controls SHALL follow capability `hefesto-ipad-feature-scope`, Requirement "Graceful handling of desktop-only features". Blocks already stored in a project SHALL load, display, switch representation and be placed on every platform, because they need only file reading. See Q-DIGITAL-1.

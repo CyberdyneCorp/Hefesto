@@ -68,7 +68,7 @@ Hefesto SHALL evaluate these gating metrics, using the aggregate value without d
 | `timing__setup__ws` | < 0 |
 | `timing__hold__ws` | < 0 |
 
-A metric absent from the file SHALL be "not available", not pass. The user MAY add, remove or change gates per design; the gate set SHALL be stored with the design, not in the run directory.
+A metric absent from the file SHALL be "not available", not pass. The user MAY add, remove or change gates per design; the gate set SHALL be stored with the design in `<design dir>/.hefesto/digital.json` (capability `digital-flow-run`, Requirement "Hefesto data of a design"), not in the run directory.
 
 For comparisons, Hefesto SHALL know the preferred direction of these metrics: lower is better for every count above and for `design__instance__area`, `design__instance__count`, `design__die__area`, `route__wirelength__max`, `ir__drop__worst` and `ir__drop__avg`; higher is better for `timing__setup__ws` and `timing__hold__ws`. Other metrics have no direction.
 
@@ -245,7 +245,7 @@ Hefesto SHALL compare two runs of the same design (or of different designs, with
 - **metrics**: every metric present in either run, with both values, the absolute difference and the relative difference (difference ÷ |baseline| as a percentage, or "n/a" when the baseline is 0 or not a number), marked better or worse by the direction of Requirement "Metric evaluation";
 - **configuration**: the top-level keys of the two `resolved.json` files that were added, removed or changed, with both values;
 - **environment**: differences in LibreLane version, PDK commit and standard-cell library from the two `hefesto-run.json` files;
-- **layout**: on request, a structural or visual diff of the two final layouts through capability `hefesto-collaboration-and-diff`.
+- **layout**: on request, a structural or visual diff of the two final layouts through capability `hefesto-collaboration-and-diff`. Until that capability is available, the action SHALL be shown disabled with a notice naming it, and the other comparisons SHALL work (Q-DIGITAL-29).
 
 The user SHALL be able to choose which run is the baseline. Comparing more than two runs SHALL show the metrics table with one column per run.
 
@@ -264,6 +264,26 @@ Compatibility: native
 - **GIVEN** baseline `resolved.json` with `"FP_CORE_UTIL": 45` and the other with `"FP_CORE_UTIL": 40`
 - **WHEN** the runs are compared
 - **THEN** the configuration section SHALL list `FP_CORE_UTIL` as changed from 45 to 40
+
+### Requirement: Results input limits
+Reading run results SHALL enforce these limits in both `magic-compat` modes (Q-DIGITAL-18). At a limit Hefesto SHALL stop reading that file with `DIGITAL-RESULT-018`, naming the limit and the value, SHALL keep what was read before it marked as truncated, and SHALL show the rest of the run.
+
+| input | limit |
+|---|---|
+| `metrics.json` | 64 MiB and 1,000,000 metrics |
+| `drc.magic.rpt` | 1 GiB and 20,000,000 boxes |
+| OpenROAD routing `.drc` | 1 GiB and 10,000,000 records |
+| `antenna.rpt` | 256 MiB and 1,000,000 violations |
+| KLayout report databases | the limits of the `tapeout-signoff-checklist` reader: 512 MiB, 2,000,000 items, 100,000 categories, depth 64 |
+
+Compatibility: native
+
+(Hefesto decision: docs/decisions/product.md#P-17)
+
+#### Scenario: Truncated DRC report
+- **GIVEN** a `drc.magic.rpt` with 25,000,000 box lines
+- **WHEN** the run's results are opened
+- **THEN** the first 20,000,000 boxes SHALL be listed, the report SHALL be marked truncated with `DIGITAL-RESULT-018`, and the other reports and the metrics SHALL be shown
 
 ### Requirement: Untrusted results and platform availability
 All run files SHALL be read as untrusted input (capability `hefesto-security`). A malformed report SHALL produce a diagnostic and SHALL NOT prevent the rest of the run from being shown. Browsing results SHALL never start a process. On iPadOS, results of runs stored in a project SHALL be browsable read-only, including mapping onto the final layout; actions that run or delete runs SHALL be unavailable (capability `hefesto-ipad-feature-scope`). See Q-DIGITAL-1.
