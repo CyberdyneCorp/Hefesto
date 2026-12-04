@@ -82,5 +82,5 @@ The board was rendered at 1440 px in both themes with a WKWebView snapshot (macO
 ## Design review sign-off
 
 - Board drawn: 2026-12-02 (DESIGN, round 1).
-- Design review sign-off: <!-- the user's personal item: reviewer name, date and any board changes asked for -->
+- Design review sign-off: signed off 2026-12-04 by the user (delegated; checked on the user's M3 Pro: `SealRing.dc.html` rendered in a 1440 px WKWebView in both themes, 2660 px tall, nothing clipped; every D10 state drawn: sky130 with the live preview, IHP non-square with the conditional "Magic cell assembly" row, gf180mcu wafer.space, invalid size with the nearest valid size and Generate disabled, "Replace?" with `-force`, the Tiny Tapeout program statement, running with Cancel and the cancelled preview, the console echo, the Tapeout menu and the iPadOS note). No board changes asked for. The dialog itself is not built yet (11.x), so no screen was compared; SHELL may start 11.x.
 - Manual runs on Linux and macOS (SHELL, round 3):

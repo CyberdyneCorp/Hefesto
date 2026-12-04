@@ -45,4 +45,4 @@ The folder-refused and symbolic-link codes on the board are placeholders (`TAPEO
 ## Sign-off
 
 - Board drawn: 2026-12-02 (DESIGN, round 1).
-- Design review sign-off: **pending** (a personal review by the user; not marked approved). The reviewer signs off here (name, date, and any board changes asked for) before SHELL starts 10.2 and 10.3.
+- Design review sign-off: signed off 2026-12-04 by the user (delegated; checked on the user's M3 Pro: `ShuttleExport.dc.html` rendered in a 1440 px WKWebView, 6220 px tall with the dark root and the light second root, nothing clipped; drawn: the five steps (Program with profiles and badges, Design, Metadata, Checks with the stub-port note, Export), the VAPWR, top-mismatch, refused-folder and symbolic-link error states, export progress with Cancel, the not-ready and ready summaries, the File menu entry, the iPadOS note and the console echo). No board changes asked for. The wizard itself is not built yet (10.2, 10.3), so no screen was compared; SHELL may start 10.2 and 10.3.

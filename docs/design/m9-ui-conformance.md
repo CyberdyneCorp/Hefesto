@@ -39,8 +39,26 @@ patterns it reuses (virtual rows, a probe zooms with `box values …; findbox zo
 | Schematic tab Run LVS and the probed wire | schematic-simulation-integration "Schematic-driven LVS command", "Schematic to layout cross-probing" | Keep: top bar button beside Netlist; `schematic hilight wire|instance` in the Schematic tab. |
 | Running state | "Execution model"; the M5 Interrupt card as landed in round 4 | Keep; no new card. |
 
-**Sign-off: pending, the user's personally** (design-board sign-off of the LVS-Browser board). Task 17.1 stays unticked
-until then. No PNG render exists yet (`docs/images/ui/m9-lvs-browser.png`, `-light`): open item.
+**Sign-off:** signed off 2026-12-04 by the user (delegated; checked on the user's M3 Pro: `LVS-Browser.dc.html` rendered in a
+1440 px WKWebView in both themes; on the macos-release build of origin/main dc857f0c, sky130A `inv_1` was extracted and run
+through `lvs -layout sky130_fd_sc_hd__inv_1 <netlist> setup.tcl` against a matching and a mismatching netlist, and the chip
+(`● LVS match`, `■ LVS mismatch (1)`, `▲ LVS stale`), the result browser card (title, Clear highlights, ×, summary with shape,
+Pairs and comp.out tabs, pair rows with status shapes and counts, black-boxed device pairs, the first failing pair opened with
+its net groups by circuit and the pin count) and a probed net (`lvs probe net 1 A` echoed, the view zoomed, the net outlined on
+the highlight layer) were compared with the board). No board changes asked for. Task 17.1 stays unticked for its Waveforms
+half. No PNG render exists yet (`docs/images/ui/m9-lvs-browser.png`, `-light`): open item.
+
+Conformance notes from that check (small deltas, not board changes): the DRC and LVS chips are left out of the top bar at a
+1440 px window (they appear at 1700 px; the board draws them at 1280); the pair names and the Detail column are cut without an
+ellipsis ("sky130_fd_sc_hd__inv_1 vs sky1", "devices" cut to "jevices"); the Status column of a net row shows "ircuit 1 ·
+group 1" cut at the left.
+
+Open gap seen in the same check (task 17.2, not the board): selecting a net row in the browser runs `lvs probe net 1 A` and
+then `box values …; findbox zoom`, which moves the undo mark, and the chip and browser turn to `▲ LVS stale` ("An input of
+sky130_fd_sc_hd__inv_1 changed after this run") although nothing was edited. This is the coarse signal that decision SO-1 (A)
+of `docs/decisions/m9-decision-table.md` (`UndoLog::changes_cell_since`, approved 2026-12-04, not implemented yet) removes. Repro: open sky130A `inv_1`, `extract all;
+ext2spice lvs; ext2spice -o inv.spice`, edit the netlist so a pin differs, `lvs -layout sky130_fd_sc_hd__inv_1 bad.spice
+setup.tcl` (an empty setup file), open the chip's browser, click "Net: A".
 
 ## Top bar
 

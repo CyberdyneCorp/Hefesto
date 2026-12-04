@@ -1382,4 +1382,8 @@ Checked on 2026-12-04 against main (`dc857f0c7`) and the latest CI runs. The obj
 - Stale wording fixed, no new approval: the `m10-3d-decision-table.md` round-8 heading "Proposed 2026-11-30 (awaiting the user)" (Q-MISC-115 to 119 were approved on 2026-11-30); the `LEFDEF.md` note that called Q-LEFDEF-153 pending (approved 2026-11-25); the copies of Q-LEGACY-121 to -127 in `open-questions/TAPEOUT.md`, which still read `proposed` (`LEGACY.md` holds the approved entries).
 
 ### Still with the user personally (never marked approved here)
-The clean-room roster attestation (`docs/contributing/cleanroom.md` "LVS roster"); the outside reviewer of the `hefesto-licensing` mapping table; the Desktop Beta sign-off (task 20.5; SO-2 lists what is missing); the design-board sign-off of the LVS-Browser board.
+The clean-room roster attestation (`docs/contributing/cleanroom.md` "LVS roster"); the outside reviewer of the `hefesto-licensing` mapping table; the Desktop Beta sign-off (task 20.5; SO-2 lists what is missing).
+
+#### SO-4: design-board sign-off of the LVS-Browser board (task 17.1, LVS half)
+- Status: signed off 2026-12-04 by the user (delegated; checked on the user's M3 Pro: the board rendered in WebKit in both themes, and the built LVS chip and result browser compared with it after a matching and a mismatching `lvs -layout` run of sky130A `inv_1`). Recorded in `docs/design/m9-ui-conformance.md`, the board's chip and the mockups README. Task 17.1 stays open for `Waveforms.dc.html`.
+- Seen in the same check: selecting a net row of the browser (`lvs probe net …`, then `box values …; findbox zoom`) turns the chip to `▲ LVS stale` with no edit made. This is the coarse moved-undo-mark signal SO-1 (A) replaces; it stays until `UndoLog::changes_cell_since` lands.

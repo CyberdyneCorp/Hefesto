@@ -73,5 +73,5 @@ The run ids, hashes, file sizes, waiver ids, rule names, coordinates and message
 ## Sign-off
 
 - Board drawn: 2026-12-02 (DESIGN, round 1).
-- Design review sign-off: pending (user). This is the user's personal item and is not recorded as approved here; the reviewer signs off here (name, date, and any board changes asked for) before SHELL starts section 16.
+- Design review sign-off: signed off 2026-12-04 by the user (delegated; checked on the user's M3 Pro: `Signoff.dc.html` rendered in a 1440 px WKWebView in both themes, 3680 px tall, nothing clipped; every D15 state in the table above is drawn: idle, running with per-item progress and Cancel, Window > Sign-off and the DRC panel row, the finished not-ready run beside the canvas with markers, banners, stale item, lapsed waiver and details pane, the waive dialog and the unwaivable refusal, the attach dialog with its three outcomes, the run history and the console echo). No board changes asked for. The panel itself is not built yet (section 16), so no screen was compared; SHELL may start section 16.
 - Manual runs on Linux and macOS (section 16): todo (round R3, SHELL).

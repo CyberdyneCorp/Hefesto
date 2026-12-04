@@ -85,5 +85,5 @@ Appended to `openspec/specs/tapeout-shuttle-packages/spec.md` on 2026-12-02 (sce
 
 | Item | Owner | State |
 |---|---|---|
-| Design sign-off of the "Export for Shuttle" board (`docs/design/mockups/ShuttleExport.dc.html`, task 10.1) | the user | pending |
+| Design sign-off of the "Export for Shuttle" board (`docs/design/mockups/ShuttleExport.dc.html`, task 10.1) | the user | signed off 2026-12-04 by the user (delegated; checked on the user's M3 Pro: the board rendered in WebKit in both themes with every state drawn; the wizard is not built yet); recorded in `docs/design/m13-tapeout-shuttle-ui-conformance.md` |
 | Outside review of the program facts in the built-in profiles (each program's maintainers or a submitter's check) | the user | pending |
