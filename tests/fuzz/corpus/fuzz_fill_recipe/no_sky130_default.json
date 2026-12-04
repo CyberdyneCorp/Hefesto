@@ -1,0 +1,1 @@
+{"schema":1,"family":"x","recipes":[{"id":"sky130-fill","pdks":["x"],"kind":"magic-paint-style","style":"s","layers":[{"name":"a","gds":[1,1]}]},{"id":"sky130-fill-extent","pdks":["x"],"kind":"magic-paint-style","style":"s","layers":[{"name":"a","gds":[1,1]}]}]}

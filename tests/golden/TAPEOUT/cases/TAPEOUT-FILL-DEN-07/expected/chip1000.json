@@ -1,0 +1,378 @@
+{
+  "schema": "hefesto.density/1",
+  "reference": {
+    "tool": "KLayout 0.30.0",
+    "deck": "ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/density.drc",
+    "repo": "https://github.com/IHP-GmbH/IHP-Open-PDK",
+    "commit": "5e6d592e4002946a4616f798c357f0f3c06cf3b6"
+  },
+  "rules": [
+    {
+      "id": "AFil.g",
+      "value": 0.095,
+      "pass": false
+    },
+    {
+      "id": "AFil.g1",
+      "pass": true
+    },
+    {
+      "id": "AFil.g2",
+      "pass": false,
+      "failing_windows": [
+        {
+          "origin": [
+            200.0,
+            0.0
+          ],
+          "size": [
+            800.0,
+            800.0
+          ],
+          "value": 0.105
+        },
+        {
+          "origin": [
+            0.0,
+            200.0
+          ],
+          "size": [
+            800.0,
+            800.0
+          ],
+          "value": 0.085
+        },
+        {
+          "origin": [
+            200.0,
+            200.0
+          ],
+          "size": [
+            800.0,
+            800.0
+          ],
+          "value": 0.105
+        }
+      ]
+    },
+    {
+      "id": "AFil.g3",
+      "pass": true
+    },
+    {
+      "id": "GFil.g",
+      "value": 0.0,
+      "pass": false
+    },
+    {
+      "id": "M1.j",
+      "pass": true
+    },
+    {
+      "id": "M1.k",
+      "value": 0.8,
+      "pass": false
+    },
+    {
+      "id": "M2.j",
+      "value": 0.0,
+      "pass": false
+    },
+    {
+      "id": "M2.k",
+      "pass": true
+    },
+    {
+      "id": "M3.j",
+      "value": 0.0,
+      "pass": false
+    },
+    {
+      "id": "M3.k",
+      "pass": true
+    },
+    {
+      "id": "M4.j",
+      "value": 0.0,
+      "pass": false
+    },
+    {
+      "id": "M4.k",
+      "pass": true
+    },
+    {
+      "id": "M5.j",
+      "value": 0.0,
+      "pass": false
+    },
+    {
+      "id": "M5.k",
+      "pass": true
+    },
+    {
+      "id": "M1Fil.h",
+      "pass": true
+    },
+    {
+      "id": "M1Fil.k",
+      "pass": false,
+      "failing_windows": [
+        {
+          "origin": [
+            200.0,
+            0.0
+          ],
+          "size": [
+            800.0,
+            800.0
+          ],
+          "value": 0.75
+        },
+        {
+          "origin": [
+            0.0,
+            200.0
+          ],
+          "size": [
+            800.0,
+            800.0
+          ],
+          "value": 1.0
+        },
+        {
+          "origin": [
+            200.0,
+            200.0
+          ],
+          "size": [
+            800.0,
+            800.0
+          ],
+          "value": 0.75
+        }
+      ]
+    },
+    {
+      "id": "M2Fil.h",
+      "pass": false,
+      "failing_windows": [
+        {
+          "origin": [
+            200.0,
+            0.0
+          ],
+          "size": [
+            800.0,
+            800.0
+          ],
+          "value": 0.0
+        },
+        {
+          "origin": [
+            0.0,
+            200.0
+          ],
+          "size": [
+            800.0,
+            800.0
+          ],
+          "value": 0.0
+        },
+        {
+          "origin": [
+            200.0,
+            200.0
+          ],
+          "size": [
+            800.0,
+            800.0
+          ],
+          "value": 0.0
+        }
+      ]
+    },
+    {
+      "id": "M2Fil.k",
+      "pass": true
+    },
+    {
+      "id": "M3Fil.h",
+      "pass": false,
+      "failing_windows": [
+        {
+          "origin": [
+            200.0,
+            0.0
+          ],
+          "size": [
+            800.0,
+            800.0
+          ],
+          "value": 0.0
+        },
+        {
+          "origin": [
+            0.0,
+            200.0
+          ],
+          "size": [
+            800.0,
+            800.0
+          ],
+          "value": 0.0
+        },
+        {
+          "origin": [
+            200.0,
+            200.0
+          ],
+          "size": [
+            800.0,
+            800.0
+          ],
+          "value": 0.0
+        }
+      ]
+    },
+    {
+      "id": "M3Fil.k",
+      "pass": true
+    },
+    {
+      "id": "M4Fil.h",
+      "pass": false,
+      "failing_windows": [
+        {
+          "origin": [
+            200.0,
+            0.0
+          ],
+          "size": [
+            800.0,
+            800.0
+          ],
+          "value": 0.0
+        },
+        {
+          "origin": [
+            0.0,
+            200.0
+          ],
+          "size": [
+            800.0,
+            800.0
+          ],
+          "value": 0.0
+        },
+        {
+          "origin": [
+            200.0,
+            200.0
+          ],
+          "size": [
+            800.0,
+            800.0
+          ],
+          "value": 0.0
+        }
+      ]
+    },
+    {
+      "id": "M4Fil.k",
+      "pass": true
+    },
+    {
+      "id": "M5Fil.h",
+      "pass": false,
+      "failing_windows": [
+        {
+          "origin": [
+            200.0,
+            0.0
+          ],
+          "size": [
+            800.0,
+            800.0
+          ],
+          "value": 0.0
+        },
+        {
+          "origin": [
+            0.0,
+            200.0
+          ],
+          "size": [
+            800.0,
+            800.0
+          ],
+          "value": 0.0
+        },
+        {
+          "origin": [
+            200.0,
+            200.0
+          ],
+          "size": [
+            800.0,
+            800.0
+          ],
+          "value": 0.0
+        }
+      ]
+    },
+    {
+      "id": "M5Fil.k",
+      "pass": true
+    },
+    {
+      "id": "TM1.c",
+      "value": 0.0,
+      "pass": false
+    },
+    {
+      "id": "TM1.d",
+      "pass": true
+    },
+    {
+      "id": "TM2.c",
+      "value": 0.0,
+      "pass": false
+    },
+    {
+      "id": "TM2.d",
+      "pass": true
+    },
+    {
+      "id": "LBE.i",
+      "pass": true
+    },
+    {
+      "id": "Slt.i_M1",
+      "pass": true
+    },
+    {
+      "id": "Slt.i_M2",
+      "pass": true
+    },
+    {
+      "id": "Slt.i_M3",
+      "pass": true
+    },
+    {
+      "id": "Slt.i_M4",
+      "pass": true
+    },
+    {
+      "id": "Slt.i_M5",
+      "pass": true
+    },
+    {
+      "id": "Slt.i_TM1",
+      "pass": true
+    },
+    {
+      "id": "Slt.i_TM2",
+      "pass": true
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "layer": "MET1",
+  "window": [
+    0,
+    0
+  ],
+  "reference_value": 0.505,
+  "true_value": 0.49520408163265306,
+  "reference_text": "0.505",
+  "flagged": true,
+  "source": "hand oracle (exact arithmetic; tile (3, 3) holds only a 10 um MET1 square)"
+}

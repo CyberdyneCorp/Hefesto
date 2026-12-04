@@ -32,7 +32,7 @@ The built-in recipes SHALL be:
 | PDK | kind | source |
 |---|---|---|
 | sky130A/B | `magic-tiled-style`, tech `<variant>-GDS.tech`, style `wafflefill(tiled)`, tile 700 µm, halo 1.6 µm | open_pdks `generate_fill.py` |
-| gf180mcuA–D (default, `gf180mcu-native`) | `native`, targeting the PDK density deck's window rules | gf180mcu KLayout density deck (rules only; Q-TAPEOUT-7) |
+| gf180mcuA–D (default, `gf180mcu-native`) | `native`, filling every window to at least the PDK density deck's global minimums (Q-TAPEOUT-77); until those rules are folded in, a provisional 0.50 target over 100 µm windows with a 100 µm step, flagged provisional (Q-TAPEOUT-123) | gf180mcu KLayout density deck (rules only; Q-TAPEOUT-7) |
 | gf180mcuA–D (alternative, `gf180mcu-metfill`) | `magic-paint-style`, style `metfill`, metal fill layers only by default | open_pdks `gf180mcu-cifout.tech` (Q-TAPEOUT-6) |
 | ihp-sg13g2, ihp-sg13cmos5l | `native` | IHP KLayout filler macros (rules only) |
 
@@ -221,7 +221,7 @@ Compatibility: exact
 Hefesto SHALL reproduce open_pdks `check_density.py`. `T` is 70 µm in internal units.
 
 1. The extent is `FIXED_BBOX` of the top cell, or else the box after `select top cell`.
-2. `xtiles = ceil(W/T)` and `ytiles = ceil(H/T)`.
+2. `xtiles = ceil(W/T)` and `ytiles = ceil(H/T)`. When either is 0 (a zero-width or zero-height extent), Hefesto SHALL report the too-small failure of step 5 with `TAPEOUT-DENSITY-001` in both `magic-compat` modes, not the reference's `Failed to read XTILES or YTILES from output.` (Q-TAPEOUT-124).
 3. `xfrac = 1 − (xtiles·T − W)/T` and `yfrac` likewise. A value of exactly 0.0 becomes 1.0.
 4. For each tile, in row-major order (y outer, x inner), flatten the tile box without labels into cell `tile`. Measure D for FOM, POLY, LI1 and MET1 to MET5 over that cell's bounding box (see Q-TAPEOUT-5). Delete the cell.
 5. If `xtiles < 10` or `ytiles < 10`, fail with `Layout is < 700um x 700um;  cannot run density checks.`
@@ -240,7 +240,9 @@ Limits (strict `<` min, else strict `>` max):
 | LI1, MET1–MET4 | 0.35 | 0.60 |
 | MET5 | 0.45 | 0.76 |
 
-POLY is measured and reported but has no limit (see Q-TAPEOUT-16).
+These are the bounds of the bundled rule set `sky130-checkdensity`. The check SHALL take its bounds from the rule set in use (the project's or PDK pack's definition of that id wins, Q-TAPEOUT-45): each layer uses the first `window`-scope rule and the first `global`-scope rule whose layer is its density layer (`fom_all`, `poly_all`, `li_all`, `m1_all` … `m5_all`). A layer with no blocking rule of a scope in that set is measured but not bounded in that scope. The error lines print the bound in use (`NN%`, or the shortest decimal form when the bound is not a whole percentage).
+
+POLY is measured and reported but has no limit (see Q-TAPEOUT-16). The true-window value of Q-TAPEOUT-5 for a window that includes the fractional last row or column SHALL take both the covered area and the window area inside the extent (Q-TAPEOUT-75). The reference prints the local-interconnect layer as `LI` (`LI Density:`, `***Error:  LI Density < 35%`), not `LI1`; the exact output SHALL use `LI`.
 
 Output SHALL be, in this order:
 - `Stepped area density results (total tiles = N):` with N = (ytiles−9)(xtiles−9)
@@ -267,6 +269,21 @@ Compatibility: exact
 - **WHEN** the density check runs
 - **THEN** it SHALL fail with `Layout is < 700um x 700um;  cannot run density checks.`
 
+#### Scenario: Zero-height extent
+- **GIVEN** a top cell whose `FIXED_BBOX` is 800 µm wide and 0 µm high
+- **WHEN** the density check runs, with `magic-compat` ON or OFF
+- **THEN** it SHALL fail with `TAPEOUT-DENSITY-001` (too small), and SHALL NOT print `Failed to read XTILES or YTILES from output.`
+
+#### Scenario: True-window value of a fractional column
+- **GIVEN** a 735 µm × 700 µm layout whose last tile column carries met1 paint beyond the extent
+- **WHEN** the density check runs
+- **THEN** the true-window value of window (1, 0) SHALL count only the covered area inside the extent, divided by the window area inside the extent
+
+#### Scenario: Bounds from the rule set in use
+- **GIVEN** a project rule set `sky130-checkdensity` whose MET1 window and global rules have max 0.65, and a layout whose MET1 windows are all 0.62
+- **WHEN** the density check runs
+- **THEN** no MET1 error SHALL be printed, and a MET1 window above 0.65 SHALL print `***Error:  MET1 Density > 65%`
+
 ### Requirement: Density rule sets
 Each PDK profile SHALL define density rules as data. Each rule has:
 - id
@@ -290,7 +307,7 @@ The built-in rule sets SHALL include:
 | ihp-sg13g2 | MnFil.h/k (n = 1..5) | window 800 µm, step 400 µm | 0.25 ≤ Mn + filler ≤ 0.75 |
 | ihp-sg13g2 | TM1.c/d, TM2.c/d | global | 0.25 ≤ TMn ≤ 0.70 |
 
-Global density SHALL use the merged area of the layer expression. Overlapping shapes are counted once. The sky130 KLayout precheck sums unmerged polygon areas in deep mode. Hefesto SHALL report both values when they differ (see Q-TAPEOUT-10). The IHP window placement SHALL reproduce the deck's "backup" edge windows: an extra top row and an extra right column when the chip is not covered by whole steps. The gf180mcu window rules of the PDK density deck SHALL be added once their values are captured (see Q-TAPEOUT-7).
+Global density SHALL use the merged area of the layer expression. Overlapping shapes are counted once. The sky130 KLayout precheck measures merged area as well (TAPEOUT-FILL-DEN-06; Q-TAPEOUT-76). Hefesto SHALL report the unmerged sum as an informational value when it differs, with `TAPEOUT-DENSITY-006` when it would change the verdict (see Q-TAPEOUT-10). The IHP window placement SHALL reproduce the deck's "backup" edge windows: an extra top row and an extra right column when the chip is not covered by whole steps. The gf180mcu PDK density deck has global rules only (DCF.1b COMP ≥ 0.25, DCF.1d COMP ≤ 0.70, PL.8 Poly2 ≥ 0.14, M1.4..M5.4 and MT.3 ≥ 0.30; TAPEOUT-FILL-DEN-10). They SHALL be added to the gf180mcu rule set with a trace per rule once folded in (see Q-TAPEOUT-7, Q-TAPEOUT-77).
 
 Compatibility: behavioral
 
@@ -306,9 +323,14 @@ Compatibility: behavioral
 - **WHEN** the 800/400 µm Activ window rules run
 - **THEN** windows SHALL start at x = 0 and, because 800 + 0·400 < 1000, a right-edge backup column ending at x = 1000 SHALL also be evaluated
 
+#### Scenario: Unmerged sum informational
+- **GIVEN** a sky130 chip boundary of 1 mm² with merged met2 ∪ met2fill area 0.55 mm² and unmerged sum 0.65 mm²
+- **WHEN** global density rules run
+- **THEN** rule `m2.pd.1d` SHALL pass with density 0.550, and the report SHALL give the unmerged value 0.650 with `TAPEOUT-DENSITY-006`
+
 ### Requirement: Density boundary selection
 The area for global density, and the region that windows tile, SHALL be chosen in this order:
-1. the PDK profile's boundary layer in the top cell (sky130 `prBoundary` 235/4; IHP `prBoundary`, then `EdgeSeal` boundary; gf180mcu `PR_bndry`)
+1. the PDK profile's boundary layer in the top cell (sky130 `prBoundary` 235/4; IHP `prBoundary`, then `EdgeSeal` boundary; gf180mcu `PR_bndry` 0/0, then 235/4 (the Caravel precheck boundary; Q-TAPEOUT-122))
 2. the top cell's `FIXED_BBOX`
 3. the top cell's bounding box
 
@@ -323,11 +345,16 @@ Compatibility: behavioral
 - **WHEN** global density runs
 - **THEN** the cell bounding box SHALL be used, and the report SHALL say so
 
+#### Scenario: gf180mcu Caravel boundary
+- **GIVEN** a gf180mcuD top cell with no `PR_bndry` shape and a 235/4 boundary
+- **WHEN** global density runs
+- **THEN** the 235/4 boundary SHALL be used, and the report SHALL name it
+
 ### Requirement: Density report
 Every density run SHALL produce:
 - a structured report (JSON) with PDK, version, rule set, boundary source, per-rule results (window origin, size, measured value with 3 decimals, bound, pass or fail) and global values
 - a human-readable table
-- for `exact` recipes, the reference text output byte for byte
+- for `exact` recipes, the reference text output, equal to it under the `density-text` comparator rules: time stamps, Magic's build date and `rlim_cur` masked, the run's message lines compared as a multiset, the data lines and the report part in order (Q-TAPEOUT-78)
 - an on-canvas heat map per layer, with failing windows outlined and selectable
 
 The JSON SHALL list windows in row-major order, y then x ascending, so that it is deterministic (capability `hefesto-output-determinism`).
@@ -337,7 +364,7 @@ The files SHALL be written atomically to `<project>/tapeout/density/` (next to t
 #### Scenario: Report files
 - **GIVEN** a sky130A project whose top cell is `chip`
 - **WHEN** `density check` runs
-- **THEN** `tapeout/density/chip.json`, `chip.txt` and `chip.check_density.log` SHALL exist under the project, and the log SHALL equal the reference script's output byte for byte
+- **THEN** `tapeout/density/chip.json`, `chip.txt` and `chip.check_density.log` SHALL exist under the project, and the log SHALL equal the reference script's output under the `density-text` comparator rules (Q-TAPEOUT-78)
 
 Compatibility: native
 
@@ -348,7 +375,7 @@ Compatibility: native
 - **THEN** the view SHALL zoom to that window and show its coverage value
 
 ### Requirement: In-process execution on every platform
-Fill generation and every density rule SHALL run in-process with no external tools. This applies on Linux, macOS and iPadOS. The reference scripts are host mechanics and are informative. Hefesto SHALL NOT invoke a Magic subprocess, Python, Tcl wrapper scripts, `/tmp` files or multiprocessing pools. Long runs SHALL report progress per tile and SHALL be cancellable. Cancelling SHALL leave the previous fill cell unchanged.
+Fill generation and every density rule SHALL run in-process with no external tools. This applies on Linux, macOS and iPadOS. The reference scripts are host mechanics and are informative. Hefesto SHALL NOT invoke a Magic subprocess, Python, Tcl wrapper scripts, `/tmp` files or multiprocessing pools. Long runs SHALL report progress per tile and SHALL be cancellable; the density checks SHALL also report progress and check for cancellation once per window row of each rule. Cancelling SHALL leave the previous fill cell unchanged.
 
 The per-tile GDS streams of the sky130 flow SHALL be held in memory and spilled to the project cache (`<project>/.hefesto/cache/tapeout-fill/`) when together they exceed 512 MiB; the cache files SHALL be removed after the final write. With `-keep`, the tile files SHALL be written next to the output, as the reference does (Q-TAPEOUT-47).
 
@@ -362,7 +389,7 @@ Compatibility: native
 - **THEN** the result SHALL be identical to the result on macOS for the same input
 
 ### Requirement: Fill recipe and rule-set data
-Fill recipes and density rule sets SHALL be JSON files with a `schema` version (Q-TAPEOUT-45). Each file holds the recipes and rule sets of one PDK family. Every rule SHALL carry its source trace (the deck or script and the rule name). Unknown fields, a wrong `schema` value, a missing required field, or a value of the wrong type SHALL reject the whole file with `TAPEOUT-FILLGEN-002` (recipes) or `TAPEOUT-DENSITY-002` (rule sets), naming the file, the JSON path and the problem; a rejected file contributes nothing.
+Fill recipes and density rule sets SHALL be JSON files with a `schema` version (Q-TAPEOUT-45). Each file holds the recipes and rule sets of one PDK family. Every rule SHALL carry its source trace (the deck or script and the rule name). Unknown fields, a wrong `schema` value, a missing required field, or a value of the wrong type SHALL reject the whole file with `TAPEOUT-FILLGEN-002` (recipes) or `TAPEOUT-DENSITY-002` (rule sets), naming the file, the JSON path and the problem; a rejected file contributes nothing. A value that a run could not use SHALL reject the file the same way: a rule's `layer` that is neither a density-style layer name nor GDS terms `L/D` (D a comma list of datatypes and ranges `a-b` with b ≥ a, or `a-*`; numbers 0 to 65535) joined by `+` and `-`; a `step_um` larger than its `window_um`; an `x28_map` that remaps one GDS pair twice.
 
 Lookup SHALL follow this order, and the first file that defines a recipe or rule-set id SHALL win for that id:
 1. the project file named by the project setting `tapeout.fill.recipes`
@@ -378,6 +405,11 @@ Compatibility: native
 - **WHEN** fill is requested
 - **THEN** Hefesto SHALL report `TAPEOUT-FILLGEN-002` naming the file and the path `/recipes/0/tile_sise`, and SHALL use the bundled sky130A recipe
 
+#### Scenario: Malformed layer expression rejected
+- **GIVEN** a project rule-set file whose first rule has the layer `8/0 ++ 8/22`
+- **WHEN** the rule-set file is read
+- **THEN** Hefesto SHALL report `TAPEOUT-DENSITY-002` naming the file and the path `/rule_sets/0/rules/0/layer`, and the file SHALL contribute nothing
+
 #### Scenario: Project override
 - **GIVEN** a project file defining rule set `sky130-checkdensity` with MET1 max 0.65
 - **WHEN** density runs
@@ -385,10 +417,10 @@ Compatibility: native
 
 ### Requirement: Fill and density commands
 Hefesto SHALL provide the native commands `fillgen` and `density` (Q-TAPEOUT-44). The name `fill` stays Magic's paint command.
-- `fillgen run [-recipe <id>] [-keep] [-o <dir>]` generates fill for the window's root cell; `fillgen clear` removes the fill cell in one undo group; `fillgen status` prints `none`, `current` or `stale` (and returns it in list form); `fillgen recipe list|show <id>` prints the recipes; `fillgen nofill add|remove|list [<use>]` edits the "no fill over" marks of the selected or named uses.
+- `fillgen run [-recipe <id>] [-gds_layers x99|x28] [-keep] [-o <dir>]` generates fill for the window's root cell; `fillgen clear` removes the fill cell in one undo group; `fillgen status` prints `none`, `current` or `stale` (and returns it in list form); `fillgen recipe list|show <id>` prints the recipes; `fillgen nofill add|remove|list [<use>]` edits the "no fill over" marks of the selected or named uses.
 - `density check [-rules <id>] [-o <dir>]` runs every rule of the PDK profile and writes the reports; `density rules` lists the rule sets; `density report [json|text]` prints the last report.
 
-`hefesto-cli --fill <layout>` and `hefesto-cli --density <layout>` SHALL run the same operations headless and exit with status 0 when every blocking rule passes, 10 when a density rule fails or fill could not reach a window minimum, and 1 for any other error. `--fill` accepts `-keep` as `generate_fill.py` does.
+`hefesto-cli --fill <layout>` and `hefesto-cli --density <layout>` SHALL run the same operations headless and exit with status 0 when every blocking rule passes, 10 when a density rule fails or fill could not reach a window minimum, and 1 for any other error. `--fill` accepts `-keep` as `generate_fill.py` does, and `-gds_layers x99|x28`. Without `-gds_layers`, the recipe's or the shuttle profile's `gds_layers` value applies (Q-TAPEOUT-79).
 
 Compatibility: native
 
@@ -404,12 +436,17 @@ Compatibility: native
 - **WHEN** the script evaluates `fillgen status`
 - **THEN** the result SHALL be `stale`
 
+#### Scenario: x/28 from the command line
+- **GIVEN** a sky130A project whose recipe leaves `gds_layers` at `x99`
+- **WHEN** `fillgen run -gds_layers x28` runs
+- **THEN** the fill SHALL be written on the x/28 layers, as with the recipe option `gds_layers = "x28"`
+
 ### Requirement: Fill and density input limits
-Fill and density SHALL enforce these limits in both `magic-compat` modes (Q-TAPEOUT-46). At a limit the operation SHALL stop with `TAPEOUT-FILLGEN-003` or `TAPEOUT-DENSITY-007`, naming the limit and the value, and SHALL write nothing and leave the previous fill unchanged. A value out of range inside a recipe or rule-set file SHALL instead reject that file, as Requirement: Fill recipe and rule-set data states.
+Fill and density SHALL enforce these limits in both `magic-compat` modes (Q-TAPEOUT-46). At a limit the operation SHALL stop with `TAPEOUT-FILLGEN-003` or `TAPEOUT-DENSITY-007`, naming the limit and the value, and SHALL write nothing and leave the previous fill unchanged. For a recipe or rule-set file, the size, nesting-depth and count limits stop the lookup the same way (`TAPEOUT-FILLGEN-003` for recipes, layers, `x28_map` rows, size and depth; `TAPEOUT-DENSITY-007` for rules); a value out of range inside the file (sizes, halo, densities, GDS numbers) SHALL instead reject that file, and lookup SHALL go on with the next file, as Requirement: Fill recipe and rule-set data states (Q-TAPEOUT-121).
 
 | input | limit |
 |---|---|
-| recipe or rule-set file | 1 MiB; 256 recipes and 1,024 rules per file; 64 fill layers per recipe |
+| recipe or rule-set file | 1 MiB; nesting depth 64 (Q-TAPEOUT-120); 256 recipes and 1,024 rules per file; 64 fill layers and 64 `x28_map` rows per recipe |
 | tile, window and step sizes | 1 µm to 100 mm; halo at most half the tile |
 | sky130 fill tiles per run | 65,536 |
 | density tiles or windows per rule | 4,194,304 |
@@ -430,6 +467,11 @@ Compatibility: native
 - **GIVEN** a rule with a 1 µm window and step on a 10 mm × 10 mm die
 - **WHEN** density runs
 - **THEN** that rule SHALL stop with `TAPEOUT-DENSITY-007` before any window is measured, and the other rules SHALL still run
+
+#### Scenario: Deeply nested data file
+- **GIVEN** a project recipe file nested 65 levels deep
+- **WHEN** the file is read
+- **THEN** lookup SHALL stop with `TAPEOUT-FILLGEN-003` naming the depth limit 64, and the bundled recipes SHALL NOT be used in its place
 
 ### Requirement: Fill staleness
 At generation, Hefesto SHALL compute a SHA-256 digest of the drawn geometry reachable from the top cell and store it, with the recipe id, as the top cell's property `HEFESTO_FILL_DIGEST` (Q-TAPEOUT-48). The digest covers paint per plane and tile type in a canonical order, and each use's cell, transform and array parameters; it excludes labels, the fill cell and its tiles. Fill status SHALL be:

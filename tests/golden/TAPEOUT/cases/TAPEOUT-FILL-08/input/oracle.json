@@ -1,0 +1,11 @@
+{
+  "nofill_cell": "analog_blk",
+  "instance_box_um": [
+    200.0,
+    200.0,
+    230.0,
+    230.0
+  ],
+  "check": "no Hefesto fill shape intersects instance_box_um",
+  "source": "hand oracle (spec: Analog block protected)"
+}

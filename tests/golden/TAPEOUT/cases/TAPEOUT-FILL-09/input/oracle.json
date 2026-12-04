@@ -1,0 +1,19 @@
+{
+  "steps": [
+    "fillgen run chip.gds",
+    "paint a metal2 wire",
+    "fillgen status",
+    "fillgen run chip.gds",
+    "undo",
+    "fillgen status"
+  ],
+  "expected": [
+    "fill cell chip_fill_pattern and 1 tile",
+    "stale",
+    "chip_fill_pattern replaced in one undo group",
+    "current",
+    "previous fill restored",
+    "stale"
+  ],
+  "source": "hand oracle (spec: Fill output and regeneration, Fill staleness)"
+}

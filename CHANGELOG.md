@@ -27,6 +27,23 @@ release notices.
 - **Their commands answer one message.** `route`, `channels`, `garoute`, `getnode`, `netlist`, `*garoute`, `*groute`, `*seeflags`, the netlist window's commands, `specialopen netlist`, `send netlist` and the Tcl `irsim` helper stay registered and fail with `UI-SCOPE-001`: `<cmd>: not supported in Hefesto (removed from scope 2026-12-03; see docs/roadmap.md M12)`, in both magic-compat modes. `help` now lists them, as Magic's does.
 - **The `router` technology section is checked.** Malformed lines report Magic's messages (`TECH-ROUTER-001`) and never fail the load; technology files load as before.
 
+## Unreleased (M13: fill and density, round 1)
+
+### Added
+
+- **Fill recipes and density rule sets as data.** JSON files with
+  `schema` 1 for sky130, gf180mcu and IHP sg13g2 are bundled; a project
+  file and the PDK pack's `libs.tech/hefesto/fill.json` override them per
+  id. Unknown fields or bad values reject a file with
+  `TAPEOUT-FILLGEN-002`/`TAPEOUT-DENSITY-002`; files over 1 MiB, nested
+  deeper than 64 levels or over the count limits stop the lookup.
+- **Window coverage and the sky130 stepped density check** in the core,
+  following open_pdks `check_density.py` (70 µm tiles, 700 µm windows,
+  POLY reported without a bound), with the true-window value next to the
+  reference value.
+- **`fillgen` and `density` commands registered**; they answer
+  `CORE-NOTIMPL-011` until fill generation and the reports land.
+
 ## Unreleased (M10: plotting and routing, round 5)
 
 ### Changed
