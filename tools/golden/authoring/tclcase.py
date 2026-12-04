@@ -139,7 +139,9 @@ def reference_argv(case: TclCase) -> list[str]:
 
 
 def hefesto_args(case: TclCase) -> list[str]:
-    trust = ["--trust-pdk", case.pdk] if case.pdk else []
+    # Every PDK tree the case uses: a PDK script sourced by the case asks for consent too
+    # (hefesto-security "Consent before implicit script execution").
+    trust = [w for v in ((case.pdk, *case.also_pdks) if case.pdk else ()) for w in ("--trust-pdk", v)]
     script = HEFESTO_SCRIPT if case.hefesto_body is not None else "commands.tcl"
     return ["--no-log", "--diagnostics=magic", *trust, "--magic", *magic_options(case, script)]
 

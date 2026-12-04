@@ -327,6 +327,7 @@ PanelHeader panel_header(const PanelLayout& layout, std::string_view id, std::st
   PanelHeader h;
   h.title = std::string(title);
   if (count) h.count = std::to_string(*count);
+  h.header_name = h.title;  // a panel the layout does not know: its title
   const PanelPlacement* p = layout.find(id);
   if (p == nullptr) return h;
   const std::string name(id);
@@ -342,6 +343,7 @@ PanelHeader panel_header(const PanelLayout& layout, std::string_view id, std::st
     h.buttons.push_back(
         {"dock", "Dock " + h.title, "panel " + name + " dock " + std::string(dock_zone_name(p->home))});
   }
+  h.header_name = h.buttons.front().accessible_name;
   return h;
 }
 

@@ -268,6 +268,11 @@ std::string ellipsize(std::string_view text, float max_width, const TextMeasure&
   return std::string(text.substr(0, starts[lo])) + "…";
 }
 
+std::string table_cell_text(std::string_view text, float column_width, float padding, const TextMeasure& measure) {
+  // One pixel of slack: Raven rounds the clip to whole pixels.
+  return ellipsize(text, std::max(0.0F, column_width - 2.0F * padding - 1.0F), measure);
+}
+
 std::string ellipsize_middle(std::string_view text, float max_width, const TextMeasure& measure) {
   if (measure(text) <= max_width) {
     return std::string(text);
@@ -538,6 +543,13 @@ std::size_t top_bar_hidden_groups(float available, float full_width, const std::
     ++hidden;
   }
   return hidden;
+}
+
+std::vector<float> top_bar_group_widths(const std::vector<TopBarGroupWidth>& groups, float gap) {
+  std::vector<float> out;
+  out.reserve(groups.size());
+  for (const TopBarGroupWidth& g : groups) out.push_back(g.width + gap * static_cast<float>(g.items));
+  return out;
 }
 
 HierarchyRowLayout hierarchy_row_layout(const HierarchyRow& row, float width, const TextMeasure& measure) {

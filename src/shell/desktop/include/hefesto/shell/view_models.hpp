@@ -69,6 +69,13 @@ using TextMeasure = std::function<float(std::string_view)>;
 /// long prefix ("sky130_fd_sc_hd__nand2_1", "…__nor2_1") stay distinct.
 [[nodiscard]] std::string ellipsize_middle(std::string_view text, float max_width, const TextMeasure& measure);
 
+/// What a table cell shows in a column `column_width` wide with `padding`
+/// on each side: `text` ellipsized to the room, since Raven's Table clips a
+/// long cell without an ellipsis (the LVS browser at a 1440 px window cut
+/// "devices" to "jevices"; macOS sign-off 2026-12-04).
+[[nodiscard]] std::string table_cell_text(std::string_view text, float column_width, float padding,
+                                          const TextMeasure& measure);
+
 /// `text` broken into lines of at most `columns` code points, after a space
 /// or a '/' when one falls in the second half of the line, else hard;
 /// continuation lines start with `indent` spaces. Embedded LFs start new lines.
@@ -292,6 +299,18 @@ struct HierarchyRow {
 /// the reference mockups", minimum window size).
 [[nodiscard]] std::size_t top_bar_hidden_groups(float available, float full_width,
                                                 const std::vector<float>& group_widths);
+
+/// One top-bar group that gives way: the width of its items and their count.
+struct TopBarGroupWidth {
+  float width = 0.0F;
+  std::size_t items = 0;
+};
+/// The widths the groups free when hidden (top_bar_hidden_groups'
+/// `group_widths`): their items and one `gap` per item, because Raven's Box
+/// drops the spacing of a collapsed child. Counting the gaps of hidden items
+/// as still taken hid the DRC and LVS chips at a 1440 px window (macOS
+/// sign-off 2026-12-04).
+[[nodiscard]] std::vector<float> top_bar_group_widths(const std::vector<TopBarGroupWidth>& groups, float gap);
 
 /// How a hierarchy row is drawn in `width` (after its indent): the name part,
 /// ellipsized in the middle so that the suffix always shows right after it.

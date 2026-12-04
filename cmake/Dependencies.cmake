@@ -74,10 +74,22 @@ FetchContent_Declare(Catch2
   GIT_PROGRESS FALSE)
 
 # --- Raven v0.2.3 (Apache-2.0), desktop shell only ------------------------
+# Patches carried on top of the pin (third_party/patches/raven/, listed in
+# THIRD_PARTY_NOTICES.md):
+#   0001-cocoa-a11y-expanded-only-when-expandable.patch
+#     The Cocoa accessibility element answered the expanded attribute for
+#     every node, so VoiceOver announced every button and tab as "collapsed"
+#     (macOS sign-off of 2026-12-04); AT-SPI already limits it to expandable
+#     nodes. Drop it when the pin contains an upstream fix.
+cmake_path(SET _raven_patch NORMALIZE
+           "${CMAKE_CURRENT_LIST_DIR}/../third_party/patches/raven/0001-cocoa-a11y-expanded-only-when-expandable.patch")
+set(_raven_apply_patches "${CMAKE_COMMAND}" "-DPATCHES=${_raven_patch}")
+set(_raven_apply_script -P "${CMAKE_CURRENT_LIST_DIR}/ApplyPatches.cmake")
 FetchContent_Declare(raven
   GIT_REPOSITORY https://github.com/oscar-soirey/Raven.git
   GIT_TAG 019ab35d039897ef427dee89092c5602b99f5abf # v0.2.3
-  GIT_PROGRESS FALSE)
+  GIT_PROGRESS FALSE
+  PATCH_COMMAND ${_raven_apply_patches} -DSOURCE_DIR=<SOURCE_DIR> ${_raven_apply_script})
 
 FetchContent_MakeAvailable(hefesto_zlib hefesto_json hefesto_zstd)
 
@@ -190,6 +202,10 @@ if(HEFESTO_BUILD_DESKTOP)
   set(RAVEN_FETCH_VULKAN_HEADERS OFF CACHE BOOL "" FORCE)
   set(RAVEN_REBUILD_SHADERS OFF CACHE BOOL "" FORCE)
   FetchContent_MakeAvailable(raven)
+  # Also on a deps cache populated before a patch was added (ApplyPatches.cmake
+  # skips a patch that is already applied).
+  execute_process(COMMAND ${_raven_apply_patches} "-DSOURCE_DIR=${raven_SOURCE_DIR}" ${_raven_apply_script}
+                  COMMAND_ERROR_IS_FATAL ANY)
 endif()
 
 # --- cgltf v1.15 (MIT), header-only ---------------------------------------

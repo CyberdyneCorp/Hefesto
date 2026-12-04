@@ -375,6 +375,34 @@ TEST_CASE("net from the box corner", BOXSEL) {
   CHECK(area_of(s.selection(), mt.metal2, mt.m2) == 300 - 36);
 }
 
+// Regression (macOS sign-off 2026-12-04): the chunk moves the box to the
+// chunk, and `select box` compared box corners for "the same place", so
+// mazeroute's verifynet (`select more box LAYER,connect` three times) never
+// got past the region and reported a routed net as not connected. Magic
+// compares the command's cursor position (CmdRS.c:1420-1433).
+TEST_CASE("select box cycles chunk, region, net although the chunk moves the box", BOXSEL) {
+  HEFESTO_SELECT_MT(mt);
+  for (const bool compat : {true, false}) {
+    INFO("magic-compat " << compat);
+    Session s(mt);
+    s.project.compat.magic_compat = compat;
+    s.paint({0, 0, 100, 10}, mt.m1);
+    s.paint({40, 10, 50, 30}, mt.m1);  // a branch: the region is larger than the chunk
+    s.paint({90, 0, 200, 10}, mt.m2);
+    s.paint({92, 2, 98, 8}, mt.via1);
+    s.ok("box 20 5 21 6");
+    s.ok("select more box metal1,connect");
+    CHECK(rects_of(s.selection(), mt.metal1, mt.m1) == std::vector<Rect>{{0, 0, 92, 10}});
+    REQUIRE(s.editor.box.has_value());
+    CHECK(s.editor.box->x0 == 0);  // the box moved to the chunk, 20 units away
+    s.ok("select more box metal1,connect");
+    CHECK(area_of(s.selection(), mt.metal1, mt.m1) == 1000 - 36 + 200);  // the contiguous metal1
+    CHECK(area_of(s.selection(), mt.metal2, mt.m2) == 0);
+    s.ok("select more box metal1,connect");
+    CHECK(area_of(s.selection(), mt.metal2, mt.m2) == 1100 - 36);  // the whole net, through the via
+  }
+}
+
 TEST_CASE("box-anchored selection looks one unit down-left for a named layer", BOXSEL) {
   HEFESTO_SELECT_MT(mt);
   Session s(mt);

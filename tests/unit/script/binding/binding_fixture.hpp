@@ -28,6 +28,8 @@
 #include "hefesto/editor/editor_state.hpp"
 #include "hefesto/platform/services.hpp"
 #include "hefesto/script/binding/bind.hpp"
+#include "hefesto/script/pdk/consent.hpp"
+#include "hefesto/script/pdk/trust.hpp"
 #include "hefesto/script/project.hpp"
 #include "hefesto/settings/project_settings.hpp"
 #include "hefesto/tech/technology.hpp"
@@ -54,6 +56,9 @@ struct BindingFixture {
   settings::ProjectSettings project;
   cmd::ScriptSession session{project};
   cmd::CommandRegistry registry;
+  /// The session's consent host: the PDK scripts of the test data run (run
+  /// once; hefesto-security "Consent before implicit script execution").
+  TestConsentHost approve{ConsentDecision::run_once};
   editor::EditorState editor;
   std::unique_ptr<cmd::Dispatcher> dispatcher;
   diag::CollectingSink printed;
@@ -66,6 +71,7 @@ struct BindingFixture {
     REQUIRE(cmd::register_all_commands(registry));
     dispatcher = std::make_unique<cmd::Dispatcher>(registry, services.view(), project, session);
     dispatcher->set_editor(&editor);
+    editor.script.pdk_trust.set_consent_host(&approve);
     dispatcher->set_typed_abbreviations(false);
     REQUIRE(services.view().files.write_atomic("/t/bind.tech", technology_text()).ok());
     const cmd::CommandResult loaded = dispatcher->execute(cmd::Invocation{"tech", {"load", "/t/bind.tech", "-noprompt"}, cmd::Origin::script, std::nullopt});

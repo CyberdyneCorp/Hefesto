@@ -126,6 +126,11 @@ Compatibility: behavioral
 - **WHEN** the user opens the device generator for sky130 nfet
 - **THEN** a dialog SHALL list the generator's parameters with their defaults and checks, and "create" SHALL place the generated cell
 
+#### Scenario: DRC errors the list does not describe
+- **GIVEN** a saved design reopened before `expand`, whose root holds 6 DRC error tiles while `drc listall why` lists none
+- **WHEN** the DRC panel shows the root
+- **THEN** it SHALL say that the errors are not listed and offer to expand or re-check, and SHALL NOT say "No DRC errors" beside the count of 6
+
 ### Requirement: Multiple windows and documents
 Hefesto SHALL support multiple documents and multiple windows per document. Each window has its own view, root cell and expansion state, as in Magic's multiple layout windows. On iPad, this SHALL use iPadOS scenes, including Stage Manager and external displays.
 
@@ -137,9 +142,24 @@ Compatibility: native
 - **WHEN** an iPad is connected to an external display under Stage Manager
 - **THEN** a second layout window SHALL be openable on that display
 
+### Requirement: Secondary windows and keyboard focus
+On the desktop, a secondary window that the user opens (the detached 3D view, the PCell dialog, the Maze Router panel, the Export Image dialog) SHALL come to the front as the key window. When a secondary window closes, the window that had the keyboard before it SHALL become key again: the newest secondary window that is still open, else the main window. The main window's menus SHALL then be in the system menu bar, and the next click on it SHALL reach its controls instead of only activating it.
+
+Compatibility: native
+
+#### Scenario: Detach view comes to the front
+- **GIVEN** a layout open in a 1440 × 900 main window, on the 3D tab
+- **WHEN** the user presses Detach view
+- **THEN** the "· 3D" window SHALL be in front of the main window and SHALL be the key window
+
+#### Scenario: Closing the PCell dialog returns the keyboard
+- **GIVEN** the PCell dialog open over the main window
+- **WHEN** the dialog closes
+- **THEN** the main window SHALL be the key window, with its menus in the menu bar
+
 ### Requirement: Desktop platform integration through Raven
 On the desktop, the shell SHALL use Raven's platform features for these purposes:
-- **Tables:** result and list browsers SHALL use Raven's Table widget with virtual rows, sortable and resizable columns, keyboard and screen-reader support. These include the DRC results, LVS mismatches, cell and library managers, net browser, and simulation measurements.
+- **Tables:** result and list browsers SHALL use Raven's Table widget with virtual rows, sortable and resizable columns, keyboard and screen-reader support. These include the DRC results, LVS mismatches, cell and library managers, net browser, and simulation measurements. A cell text wider than its column SHALL end in an ellipsis rather than be cut.
 - **Menu bar:** on macOS, the application menu SHALL appear in the system menu bar.
 - **Job completion:** when a long job finishes while the window is not focused, Hefesto SHALL post a system notification (macOS Notification Center, freedesktop notifications on Linux). Long jobs include DRC, extraction, LVS, simulation sweeps or Monte Carlo, tapeout packaging, and agent proposals. A setting SHALL turn this off.
 - **Job progress:** a running long job SHALL show its progress on the Dock icon (macOS) or the launcher entry (Linux).
@@ -177,3 +197,7 @@ Compatibility: native
 #### Scenario: VoiceOver on layer palette
 - **WHEN** VoiceOver focuses a layer palette entry
 - **THEN** it SHALL announce the layer name and its visibility state
+
+#### Scenario: VoiceOver on buttons and panel headers
+- **WHEN** VoiceOver reads the main window's buttons, tabs and panel headers on macOS
+- **THEN** only an element that can expand or collapse SHALL be announced with an expanded or collapsed state, and each panel header SHALL be announced by its action ("Collapse DRC", "Expand DRC", "Dock DRC"), with its key hint as the description

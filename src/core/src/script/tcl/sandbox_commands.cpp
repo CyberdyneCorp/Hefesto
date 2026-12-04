@@ -39,6 +39,7 @@
 #include <array>
 #include <cerrno>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <set>
 #include <string>
@@ -142,7 +143,52 @@ struct Guard {
   /// `file link NAME` / `file readlink NAME`: Tcl 8.6.16's TclpObjLink passes
   /// a NULL native path to readlink() when NAME holds a NUL character.
   bool reads_link = false;
+  /// `source`: the policy's SourceGate admits the file first (PDK consent).
+  bool gated = false;
 };
+
+// The file a SourceGate admitted, told when its evaluation ends.
+class AdmittedSource {
+ public:
+  AdmittedSource() = default;
+  AdmittedSource(std::shared_ptr<SourceGate> gate, platform::Path file)
+      : gate_(std::move(gate)), file_(std::move(file)) {}
+  AdmittedSource(const AdmittedSource&) = delete;
+  AdmittedSource& operator=(const AdmittedSource&) = delete;
+  AdmittedSource(AdmittedSource&&) = default;
+  AdmittedSource& operator=(AdmittedSource&&) = default;
+  ~AdmittedSource() {
+    if (gate_ != nullptr) {
+      gate_->finished(file_);
+    }
+  }
+
+ private:
+  std::shared_ptr<SourceGate> gate_;
+  platform::Path file_;
+};
+
+// `source <path>` through the policy's SourceGate (capability hefesto-security
+// "Consent before implicit script execution"): the gate is asked with the
+// path the filesystem layer resolved. A refusal is the Tcl error `refusal`
+// (not a sandbox denial: the user declined, nothing was attempted).
+std::optional<std::string> admit_source(const Guard& guard, int objc, Tcl_Obj* const objv[],
+                                        AdmittedSource& admitted) {
+  const std::shared_ptr<SourceGate>& gate = guard.session->filesystem().policy().source_gate;
+  if (gate == nullptr || objc < 2 || as_view(objv[objc - 1]).empty()) {
+    return std::nullopt;
+  }
+  Tcl_Obj* absolute = Tcl_FSGetNormalizedPath(nullptr, objv[objc - 1]);
+  if (absolute == nullptr || is_embedded_path(as_view(absolute))) {
+    return std::nullopt;
+  }
+  platform::Path file = guard.session->filesystem().check("source", as_view(absolute), "/").normalized;
+  if (auto refusal = gate->admit(file)) {
+    return refusal;
+  }
+  admitted = AdmittedSource{gate, std::move(file)};
+  return std::nullopt;
+}
 
 // True when `text` holds a NUL character: Tcl's string form writes one as the
 // two bytes C0 80 (a `\0` escape), but a NUL byte in the script source stays a
@@ -179,6 +225,14 @@ int guarded_call(ClientData data, Tcl_Interp* interp, int objc, Tcl_Obj* const o
   if (guard.pre != nullptr) {
     if (const auto refusal = guard.pre(guard, objc, objv)) {
       return guard.session->refuse(*refusal);
+    }
+  }
+  AdmittedSource admitted;
+  if (guard.gated) {
+    if (const auto refusal = admit_source(guard, objc, objv, admitted)) {
+      Tcl_SetObjResult(interp, Tcl_NewStringObj(refusal->data(), tcl_length(*refusal)));
+      Tcl_SetErrorCode(interp, "HEFESTO", "TRUST", "SCRIPT-TRUST-001", nullptr);
+      return TCL_ERROR;
     }
   }
   const std::size_t mark = guard.session->pending();
@@ -666,7 +720,7 @@ void install_sandbox_commands(SandboxSession& session, const SandboxPolicy& poli
   guard_command(session, "package", Guard{nullptr, {}, "package", check_package, nullptr, false});
   guard_command(session, "cd", Guard{nullptr, {}, "cd", nullptr, nullptr, false});
   guard_command(session, "glob", Guard{nullptr, {}, "glob", nullptr, nullptr, false});
-  guard_command(session, "source", Guard{nullptr, {}, "source", check_source, nullptr, true});
+  guard_command(session, "source", Guard{nullptr, {}, "source", check_source, nullptr, true, false, true});
   guard_command(session, "::tcl::file::tempfile", Guard{nullptr, {}, "file tempfile", check_tempfile, nullptr, false});
   guard_command(session, "::tcl::file::link", Guard{nullptr, {}, "file link", check_link, nullptr, false, true});
   guard_command(session, "encoding", Guard{nullptr, {}, "encoding", check_encoding, nullptr, false});

@@ -73,6 +73,7 @@ struct StartupSession {
 }  // namespace
 
 TEST_CASE("Startup file sees the gencell toolkit", "[cap:scripting-pdk-integration][req:Script-host startup sequence]") {
+  hefesto::script::TestConsentHost approve{hefesto::script::ConsentDecision::run_once};
   StartupSession s;
   std::string rc =
       "set ::had_gencell [llength [info commands ::magic::gencell]]\n"
@@ -86,6 +87,8 @@ TEST_CASE("Startup file sees the gencell toolkit", "[cap:scripting-pdk-integrati
     // magic::add_toolkit_menu from a window callback and
     // magic::spice2float from its device procedures.
     s.env.pdk_root = std::filesystem::path{HEFESTO_SOURCE_DIR} / ".cache" / "pdks";
+    // The device script is a PDK script: it runs after consent (hefesto-security).
+    s.editor.script.pdk_trust.set_consent_host(&approve);
     rc = "set PDK_ROOT " + variant->parent_path().string() + "\n" + rc + "source $PDK_ROOT/sky130A/libs.tech/magic/sky130A.tcl\n";
   }
   write_file(s.env.working_directory / ".magicrc", rc);
@@ -99,6 +102,7 @@ TEST_CASE("Startup file sees the gencell toolkit", "[cap:scripting-pdk-integrati
   if (variant) {
     CHECK(s.eval("llength [info commands ::sky130::addtechmenu]") == "1");
     CHECK(s.eval("llength [info commands ::magic::spice2float]") == "1");
+    CHECK(approve.requests().size() == 1);
   }
 }
 

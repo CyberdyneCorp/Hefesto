@@ -299,6 +299,9 @@ void MainWindow::arrange_middle() {
   };
   left_->set_dock_side(side(panels_.find("layers")));
   inspector_->set_dock_side(side(panels_.find("inspector")));
+  // Each header is named by what Enter does ("Collapse DRC"); the hint stays
+  // its description (VoiceOver read the hint as the name).
+  for (const auto& f : frames_) f->header->set_accessible_name(panel_header(panels_, f->id, frame_title(f->id)).header_name);
 }
 
 MainWindow::PanelFrame* MainWindow::frame(std::string_view id) {
