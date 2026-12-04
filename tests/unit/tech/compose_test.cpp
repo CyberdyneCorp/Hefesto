@@ -315,3 +315,34 @@ TEST_CASE("connectivity finalization", "[cap:tech-compose-and-connect][req:Conne
   CHECK_FALSE(t->not_connected(kPc).test(kNdc));  // contacts sharing a residue (metal1)
   CHECK(t->not_connected(kNwell).test(kPwell));
 }
+
+// Regression (fuzz_tech_file timeout): every compose section used to refill
+// both tables entry by entry; it now resets the rows written since the last
+// reset. A repeated compose section (Q-TECH-7) must still start from the
+// default tables, so a first section's rules leave no trace.
+TEST_CASE("a repeated compose section starts from the default tables",
+          "[cap:tech-compose-and-connect][req:Default paint and erase rules]") {
+  const auto single = load(tiny());
+  const auto twice = load(with(tiny(), "compose\n",
+                               "compose\n    paint poly ndiff poly\n    erase nfet poly nfet\n"
+                               "    paint m1 m2 m2c\nend\ncompose\n"));
+  REQUIRE(single.ok());
+  REQUIRE(twice.ok());
+  CHECK(twice.has("TECH-SECTION-005"));
+  const auto& a = single.t();
+  const auto& b = twice.t();
+  REQUIRE(a.plane_count() == b.plane_count());
+  std::size_t differing = 0;
+  for (std::size_t p = 0; p < a.plane_count(); ++p) {
+    const auto plane = static_cast<tech::PlaneId>(p);
+    for (std::size_t h = 0; h < tech::kMaxTileTypes; ++h) {
+      for (std::size_t x = 0; x < tech::kMaxTileTypes; ++x) {
+        const auto have = static_cast<TileType>(h);
+        const auto with_type = static_cast<TileType>(x);
+        differing += P(a, plane, have, with_type) != P(b, plane, have, with_type) ? 1U : 0U;
+        differing += E(a, plane, have, with_type) != E(b, plane, have, with_type) ? 1U : 0U;
+      }
+    }
+  }
+  CHECK(differing == 0);
+}

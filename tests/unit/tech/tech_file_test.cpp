@@ -7,6 +7,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <chrono>
 #include <string>
 #include <vector>
 
@@ -309,6 +310,28 @@ TEST_CASE("repeat passes share a budget of read lines", "[cap:tech-file-format][
   CHECK(sink.take().size() == 1);
   // A real PDK's use (ihp-sg13g2-cifout.tech: `repeat 32` over two lines) stays far below.
   CHECK(read("connect\nrepeat 32\nA\nB\nendrepeat\nend\n").sections.at(0).lines.size() == 64);
+}
+
+// Regression (fuzz_tech_file timeout, seed regression-timeout-repeat-sections):
+// a repeat block over the contact ... extract sections re-reads them about
+// 2000 times within the Q-TECH-33 budget, and every compose section refilled
+// both 2^16-entry tables of every plane (0.5 s in a release build, over the
+// fuzzer's 10 s timeout under instrumentation). Now about 50 ms per mode in
+// a release build; the bound leaves room for the Debug ASan job, where the
+// old code took several times longer.
+TEST_CASE("sections repeated thousands of times load quickly", "[cap:tech-file-format][req:repeat directive]") {
+  const std::string seed = tech::test::read_file(std::string{HEFESTO_SOURCE_DIR} +
+                                                 "/tests/fuzz/corpus/fuzz_tech_file/regression-timeout-repeat-sections");
+  REQUIRE(seed.size() > 1);
+  for (const bool compat : {true, false}) {
+    INFO("magic-compat " << compat);
+    const auto start = std::chrono::steady_clock::now();
+    const auto run = load(seed.substr(1), compat);  // the fuzzer's first byte picks the mode
+    const auto elapsed = std::chrono::steady_clock::now() - start;
+    CHECK(run.has("TECH-REPEAT-003"));
+    CHECK(run.count("appears more than once") > 1000);
+    CHECK(elapsed < std::chrono::seconds{5});
+  }
 }
 
 TEST_CASE("located load diagnostics name the section they were reported in",
