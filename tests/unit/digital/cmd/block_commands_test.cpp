@@ -95,7 +95,7 @@ TEST_CASE("hefesto-cli --block-import on a hand-made final/ (exit 0 and 1)", COM
 }
 
 #ifdef HEFESTO_DIGITAL_HAS_CLI
-TEST_CASE("--block-import and --name parse; --name needs --block-import", COMMANDS) {
+TEST_CASE("hefesto-cli parses the block import and name options; name needs block import", COMMANDS) {
   const std::vector<std::string_view> ok{"--block-import", "run/final", "--name", "spm", "--project=/p"};
   const auto parsed = hefesto::cli::parse_args(ok);
   REQUIRE_FALSE(parsed.error);
