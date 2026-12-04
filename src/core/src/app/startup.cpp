@@ -18,6 +18,7 @@
 #include <algorithm>
 
 #include "hefesto/app/diag_codes.hpp"
+#include "hefesto/app/project_file.hpp"
 #include "hefesto/app/recent_projects.hpp"
 #include "hefesto/app/settings_layers.hpp"
 #include "hefesto/cell/fonts.hpp"
@@ -99,6 +100,7 @@ class Startup {
         manager_(fs, host_, *fetcher_, pdk::Catalog::builtin()) {}
 
   StartupResult run() {
+    find_project_folder();
     settings_layers();
     configure_pdk_root();
     configure_paths();
@@ -141,6 +143,19 @@ class Startup {
 
  private:
   void report(std::string_view code, std::string text) { sink_.emit(diag::make(code, std::move(text))); }
+
+  // A session started in a project folder opens that project when the front
+  // end names none (hefesto-pdk-manager "Per-project version pinning"): the
+  // desktop app relaunched where "Pin to project" wrote `hefesto.project`
+  // loads the pinned PDK, as hefesto-cli does.
+  void find_project_folder() {
+    if (env_.project_folder || env_.working_directory.empty()) {
+      return;
+    }
+    if (fs_.exists(env_.working_directory / std::string{kProjectFileName})) {
+      env_.project_folder = env_.working_directory;
+    }
+  }
 
   // Built-in, user preferences, project and session layers; the effective
   // compat settings go to the typed store before any technology loads.

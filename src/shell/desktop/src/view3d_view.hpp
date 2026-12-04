@@ -160,7 +160,9 @@ class View3dView final : public view3d::WindowDisplay, public view::ViewObserver
   // toggle, or closing the 3D window) returns the view to the tab.
   void toggle_separate_window();
   void open_separate_window();
-  void close_separate_window();
+  /// `refocus`: the window that had the keyboard before gets it back (not
+  /// when the view itself goes away with the main window).
+  void close_separate_window(bool refocus = true);
   /// The viewport that shows the frames: the separate window's while it is
   /// open, else the tab's.
   [[nodiscard]] ui::Viewport& shown_viewport() const;

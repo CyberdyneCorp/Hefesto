@@ -140,7 +140,7 @@ Compatibility: behavioral
 
 ### Requirement: Box-anchored chunk, region and net selection
 
-`select [more|less] box|chunk|region|net [LAYERS]` SHALL use the unit square at the box's lower-left corner as the reference area. A box SHALL exist. The type is the first candidate type (in increasing order after the previously used type). `chunk`, `region` and `net` select at exactly that level, with no cycling. `box` follows the point-selection cycling rule. If LAYERS is given and the unit square contains no matching type, the unit square one unit down and to the left SHALL be tried before reporting "No paint of this type under or next to the cursor/box".
+`select [more|less] box|chunk|region|net [LAYERS]` SHALL use the unit square at the box's lower-left corner as the reference area. A box SHALL exist. The type is the first candidate type (in increasing order after the previously used type). `chunk`, `region` and `net` select at exactly that level, with no cycling. `box` follows the point-selection cycling rule; its same-place test compares the command's pointer position (a fixed point for a command with no pointer, such as one from a script), not the box corner, so the box that a chunk selection moves to the chunk does not restart the cycle. If LAYERS is given and the unit square contains no matching type, the unit square one unit down and to the left SHALL be tried before reporting "No paint of this type under or next to the cursor/box".
 
 Compatibility: exact
 
@@ -150,6 +150,11 @@ Compatibility: exact
 - **GIVEN** the box lower-left at (3,3) on a metal1 wire that connects through a via to metal2
 - **WHEN** `select net` is run
 - **THEN** the metal1, the via and the connected metal2 SHALL be selected
+
+#### Scenario: Box cycling after the chunk moved the box
+- **GIVEN** the box lower-left 20 units inside a metal1 wire that connects through a via to metal2
+- **WHEN** a script runs `select more box metal1,connect` three times in a row
+- **THEN** the selection SHALL be the metal1 chunk (the box moves to it), then the contiguous metal1, then the whole net including the metal2
 
 ### Requirement: Chunk selection
 

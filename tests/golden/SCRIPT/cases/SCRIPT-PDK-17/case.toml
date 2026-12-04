@@ -20,7 +20,7 @@ argv = ["magic", "-d", "X11", "-noconsole", "-rcfile", "input/pdk/sky130A/libs.t
 display = "xvfb"
 
 [hefesto]
-args = ["--no-log", "--diagnostics=magic", "--trust-pdk", "sky130A", "--magic", "-d", "X11", "-noconsole", "-rcfile", "input/pdk/sky130A/libs.tech/magic/sky130A.magicrc", "input/commands.tcl"]
+args = ["--no-log", "--diagnostics=magic", "--trust-pdk", "sky130A", "--trust-pdk", "gf180mcuD", "--trust-pdk", "ihp-sg13g2", "--magic", "-d", "X11", "-noconsole", "-rcfile", "input/pdk/sky130A/libs.tech/magic/sky130A.magicrc", "input/commands.tcl"]
 requires_commands = []
 
 [env]

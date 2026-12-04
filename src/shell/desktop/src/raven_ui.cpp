@@ -14,6 +14,7 @@
 #include "hefesto/shell/drag_gesture.hpp"
 #include "hefesto/shell/press_hold.hpp"
 #include "hefesto/shell/text_key_filter.hpp"
+#include "hefesto/shell/view_models.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -1709,11 +1710,28 @@ struct Table::Callbacks {
   std::function<bool(int, std::uint8_t)> key;
   std::string buffer;  // the last cell text handed to Raven (valid until the next call)
   bool quiet = false;  // set_selected(): not a pick
+  bool ellipsize = false;  // set_ellipsize(): cell texts end in "…" where the column cuts them
 
-  static const char* cell(Rid, int row, int column, void* self) {
+  static const char* cell(Rid table, int row, int column, void* self) {
     auto* cb = static_cast<Callbacks*>(self);
     cb->buffer = cb->text ? cb->text(row, column) : std::string();
+    if (cb->ellipsize && !cb->buffer.empty()) cb->buffer = fit(table, column, cb->buffer);
     return cb->buffer.c_str();
+  }
+  // The room Raven's table paints a cell in: the column's shown width less
+  // 0.8 of the padding metric on each side, in the theme font at the
+  // table's font size (Raven's src/widgets/table.c, rvn_table_paint).
+  static std::string fit(Rid table, int column, const std::string& text) {
+    const float size = Rwidget_get_metric(table, R_METRIC_FONT_SIZE);
+    const Rid font = Rtheme_get_font();
+    const auto measure = [size, font](std::string_view s) {
+      float w = 0.0F;
+      float h = 0.0F;
+      Rfont_measure_text(font, size, std::string(s).c_str(), &w, &h);
+      return w;
+    };
+    const float padding = Rwidget_get_metric(table, R_METRIC_PADDING_X) * 0.8F;
+    return table_cell_text(text, Rtable_get_column_width(table, column), padding, measure);
   }
   static void selected(Rid, int row, void* self) {
     auto* cb = static_cast<Callbacks*>(self);
@@ -1781,6 +1799,10 @@ void Table::show_sort(int column, bool descending) {
 
 void Table::set_header_visible(bool visible) {
   Rtable_set_header_visible(id_, visible ? kTrue : kFalse);
+}
+
+void Table::set_ellipsize(bool on) {
+  callbacks_->ellipsize = on;
 }
 
 void Table::on_select(std::function<void(int)> callback) {
@@ -1971,6 +1993,14 @@ void TextInput::set_outline(const std::optional<Rgba>& color) {
 
 bool Window::active() const {
   return id_ != kNoWidget && Rwindow_is_active(id_) != kFalse;
+}
+
+void Window::focus() const {
+  if (valid()) Rwindow_focus(id_);
+}
+
+void focus_window(WidgetId window) {
+  if (window != kNoWidget && Rwindow_is_valid(window) != kFalse) Rwindow_focus(window);
 }
 
 bool Window::set_busy_progress(bool busy) const {

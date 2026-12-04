@@ -39,6 +39,7 @@
 #include <cstdint>
 #include <functional>
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -60,6 +61,24 @@ struct SandboxLimits {
   std::uint64_t command_limit = 0;
   /// Wall time of one top-level evaluation; zero = unlimited.
   std::chrono::milliseconds time_limit{0};
+};
+
+/// Decides whether a file may be evaluated by `source` (capability
+/// hefesto-security "Consent before implicit script execution": a PDK script
+/// that another script sources asks for consent as the PDK's startup file
+/// does). `file` is the absolute path with its links resolved.
+class SourceGate {
+ public:
+  SourceGate() = default;
+  SourceGate(const SourceGate&) = delete;
+  SourceGate& operator=(const SourceGate&) = delete;
+  virtual ~SourceGate() = default;
+
+  /// Before `file` is evaluated by a script's `source` command or by
+  /// Interpreter::source: an engaged result refuses it with that text.
+  [[nodiscard]] virtual std::optional<std::string> admit(const platform::Path& file) = 0;
+  /// After a file that admit() let through was evaluated, whatever the result.
+  virtual void finished(const platform::Path& file) = 0;
 };
 
 struct SandboxPolicy {
@@ -86,6 +105,9 @@ struct SandboxPolicy {
   /// reach of the time limit and the Interrupt (security review S8-04). The
   /// console's project interpreter keeps it.
   bool stdin_readable = true;
+  /// Asked around every `source` (nullptr: none). The project's interpreter
+  /// gets the PDK consent gate (script::make_pdk_source_gate).
+  std::shared_ptr<SourceGate> source_gate;
 };
 
 /// The verdict on one path operation.

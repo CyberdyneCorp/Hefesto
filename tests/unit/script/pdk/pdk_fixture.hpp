@@ -35,6 +35,8 @@
 #include "hefesto/platform/services.hpp"
 #include "hefesto/script/binding/bind.hpp"
 #include "hefesto/script/pdk/commands.hpp"
+#include "hefesto/script/pdk/consent.hpp"
+#include "hefesto/script/pdk/trust.hpp"
 #include "hefesto/script/project.hpp"
 #include "hefesto/settings/project_settings.hpp"
 
@@ -115,6 +117,9 @@ struct PdkSession {
   settings::ProjectSettings project;
   cmd::ScriptSession script_session{project};
   cmd::CommandRegistry registry;
+  /// The session's consent host: the PDK scripts these tests run are
+  /// approved (run once). Consent tests give their own host.
+  TestConsentHost approve{ConsentDecision::run_once};
   editor::EditorState editor;
   std::unique_ptr<cmd::Dispatcher> dispatcher;
   /// Diagnostics of the commands the tests ran directly.
@@ -131,6 +136,7 @@ struct PdkSession {
     }
     dispatcher = std::make_unique<cmd::Dispatcher>(registry, services.view(), project, script_session);
     dispatcher->set_editor(&editor);
+    editor.script.pdk_trust.set_consent_host(&approve);
     open_startup_window();
     SandboxPolicy policy;
     policy.granted_roots = {fs::path{HEFESTO_SOURCE_DIR} / ".cache" / "pdks", fs::temp_directory_path()};

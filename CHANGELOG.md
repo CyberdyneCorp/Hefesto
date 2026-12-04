@@ -4,12 +4,28 @@ User-visible changes to Hefesto, newest first. Milestone details live in
 `openspec/changes/` and `docs/roadmap.md`; this file lists what a user of a
 release notices.
 
-## Unreleased (M10: digital flow, round 1 golden)
+## Unreleased (M10: digital flow, round 1)
 
 ### Added
 
+- **Digital blocks (`block` command).** A hardened LibreLane macro is imported from a run's `final/` folder, a `MACROS` entry of a LibreLane configuration, or loose files into `blocks/<name>/` with a `block.json` manifest; five consistency checks (LEF macro, GDS top, netlist names, GDS box within the LEF box, LEF pins as netlist ports) and size limits run before anything is written. Blocks load on first use, in a full (read-only GDS annotated with the LEF) or abstract (LEF) representation that switches in one undo step; their cells are read-only (edits name the block; `block detach` makes an editable copy), are never saved as `.mag`, and GDS output is refused while a block without GDS, or shown abstract, is in the hierarchy. `block update` lists pin changes before replacing a block. `hefesto-cli --block-import <source> [--name <n>]` imports from the command line.
+- **Placing blocks.** `block place` checks the position against the manufacturing grid (naming the nearest positions) and takes the eight DEF orientations; `block halo` keeps a keep-out ring whose intrusions show in `drc why`; `block supply map|check|strap` maps supply pins to nets, checks them and draws straight straps; `block pdn` writes LibreLane `PDN_MACRO_CONNECTIONS` entries. `block check` reports the attachments (timing, parasitics, netlists) whose hashes changed; a block's DEF opens as a read-only `<block>__def` inspection cell.
+- **Digital menu (desktop).** A Digital menu (Blocks, Import Block…, Place Block…, Supply…, Show Halo) with the Blocks panel, Import Block sheet, Place Block dialog and Supply panel view models; the screens are wired in a later round.
 - **Digital-flow golden cases.** `tests/golden/DIGITAL/cases/` holds all 64 DF cases: hand-made block fixtures with hand-derived oracles for block import and placement, Magic and netgen captures of LEF reads, read-only GDS with LEF annotation, black-box extraction, black-box LVS and `lef write -hide`, and manifests for the later rounds. A new `digital-json` comparator compares JSON with member order and number text kept.
 - **LibreLane fixtures job (CI only).** `golden-capture.yml` can run the official LibreLane 3.0.17 image, pinned by digest, on the `spm` examples and propose the pruned runs plus the bundled variable catalogue and step lists as a capture PR. LibreLane is never bundled with Hefesto.
+
+## Unreleased (macOS sign-off fixes, 2026-12-04)
+
+### Fixed
+
+- **Security: a PDK script reached through `source` asks for consent.** A project `.magicrc` (or any script, `magic::source`, the command line's `source`) that sources a file of an untrusted PDK version, such as the store's `sky130A.magicrc`, now shows the consent prompt first; declined, the file does not run. The files an approved script sources of the same version run without a second question.
+- **A project pinned with "Pin to project" loads its PDK at the next launch.** The desktop app started in a folder holding `hefesto.project` opens that project, its pinned version and (after consent) its rc file, as `hefesto-cli` does.
+- **`select box` keeps cycling chunk → region → net when the chunk moves the box**, as Magic does (it compares the cursor position, not the box). The maze helper's Verify no longer reports a routed net such as `{D E F}` as not connected.
+- **Detach view brings the "· 3D" window to the front with the keyboard**, and the main window is key again after the PCell dialog, the detached 3D window, the Maze Router panel or the Export Image dialog closes (its menus return to the menu bar; the next click is not swallowed).
+- **The Maze Router's netlist label keeps Fence and Sort in the panel** after Load failed…: a long path is shortened at its start ("…/routes.failed"), the whole path is the tooltip.
+- **The DRC panel no longer says "No DRC errors" beside a non-zero error count** (a saved design reopened before `expand`): it reads "Errors not listed" and suggests expanding or Re-check.
+- **VoiceOver:** controls are no longer announced as "collapsed" (only expandable ones carry that state; a carried Raven patch), and each panel's collapse button is named by what it does ("Collapse DRC") instead of its hint.
+- **LVS browser at 1440 px:** the DRC and LVS chips stay in the top bar (hidden groups free their gaps; the "undo off" chip takes room only while shown), and long cells end in "…" instead of being cut.
 
 ## Unreleased (M12 scope cut, 2026-12-03)
 

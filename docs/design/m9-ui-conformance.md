@@ -51,7 +51,7 @@ half. No PNG render exists yet (`docs/images/ui/m9-lvs-browser.png`, `-light`): 
 Conformance notes from that check (small deltas, not board changes): the DRC and LVS chips are left out of the top bar at a
 1440 px window (they appear at 1700 px; the board draws them at 1280); the pair names and the Detail column are cut without an
 ellipsis ("sky130_fd_sc_hd__inv_1 vs sky1", "devices" cut to "jevices"); the Status column of a net row shows "ircuit 1 ·
-group 1" cut at the left.
+group 1" cut at the left. Fixed on branch `signoff-fixes-2026-12-04`: a hidden top-bar group frees its gaps and the "undo off" chip takes room only while shown, so the chips stay at 1440 px; the browser's cells end in "…" where their column cuts them.
 
 Open gap seen in the same check (task 17.2, not the board): selecting a net row in the browser runs `lvs probe net 1 A` and
 then `box values …; findbox zoom`, which moves the undo mark, and the chip and browser turn to `▲ LVS stale` ("An input of

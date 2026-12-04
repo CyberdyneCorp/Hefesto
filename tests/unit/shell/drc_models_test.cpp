@@ -298,20 +298,40 @@ TEST_CASE("200,000 errors are virtual rows of the DRC browser",
 TEST_CASE("the browser state: running, not checked, stale, clean, populated",
           "[cap:hefesto-app-ux][req:Functional parity with Magic's GUI managers]") {
   DrcBrowserModel m;
-  CHECK(drc_browser_state(DrcState::not_run, m, false) == DrcBrowserState::not_checked);
+  CHECK(drc_browser_state(DrcState::not_run, m, false, 0) == DrcBrowserState::not_checked);
   CHECK(m.summary(0) == "◆ 0 error tiles");  // not checked: never the clean shape
-  CHECK(drc_browser_state(DrcState::checking, m, false) == DrcBrowserState::running);
+  CHECK(drc_browser_state(DrcState::checking, m, false, 0) == DrcBrowserState::running);
   m.set_list({group("poly", 1, true)});
-  CHECK(drc_browser_state(DrcState::clean, m, false) == DrcBrowserState::clean);  // ignored only
+  CHECK(drc_browser_state(DrcState::clean, m, false, 1) == DrcBrowserState::clean);  // ignored only
   m.set_list({group("met1", 1)});
-  CHECK(drc_browser_state(DrcState::errors, m, false) == DrcBrowserState::populated);
-  CHECK(drc_browser_state(DrcState::errors, m, true) == DrcBrowserState::stale);
-  CHECK(drc_browser_state(DrcState::checking, m, true) == DrcBrowserState::running);
+  CHECK(drc_browser_state(DrcState::errors, m, false, 1) == DrcBrowserState::populated);
+  CHECK(drc_browser_state(DrcState::errors, m, true, 1) == DrcBrowserState::stale);
+  CHECK(drc_browser_state(DrcState::checking, m, true, 1) == DrcBrowserState::running);
   CHECK(drc_browser_notice(DrcBrowserState::stale, "top", "s")->kind == StatusKind::warning);
   CHECK(drc_browser_notice(DrcBrowserState::clean, "top", "s")->title == "No DRC errors in top");
   CHECK_FALSE(drc_browser_notice(DrcBrowserState::populated, "top", "s"));
   CHECK(recheck_label(DrcBrowserState::not_checked) == "Check");
   CHECK(recheck_label(DrcBrowserState::stale) == "Re-check");
+}
+
+// Regression (macOS sign-off 2026-12-04): a saved design reopened before
+// `expand` showed "6 error tiles · 0 areas" beside "No DRC errors in alpha".
+TEST_CASE("error tiles with an empty list are not reported as clean",
+          "[cap:hefesto-app-ux][req:Functional parity with Magic's GUI managers]") {
+  DrcBrowserModel m;
+  m.set_list({});
+  CHECK(drc_browser_state(DrcState::errors, m, false, 0) == DrcBrowserState::clean);
+  CHECK(drc_browser_state(DrcState::errors, m, false, 6) == DrcBrowserState::unlisted);
+  CHECK(m.summary(6) == "■ 6 error tiles · 0 areas · 0 why-texts");
+  const auto notice = drc_browser_notice(DrcBrowserState::unlisted, "alpha", "drc(full)");
+  REQUIRE(notice);
+  CHECK(notice->kind == StatusKind::warning);
+  CHECK(notice->title == "Errors not listed in alpha");
+  CHECK(notice->title.find("No DRC errors") == std::string::npos);
+  CHECK(recheck_label(DrcBrowserState::unlisted) == "Re-check");
+  // A list built after `expand` describes them: populated.
+  m.set_list({group("Metal1 minimum area", 6)});
+  CHECK(drc_browser_state(DrcState::errors, m, false, 6) == DrcBrowserState::populated);
 }
 
 TEST_CASE("the inspector shows the error area under the box", "[cap:hefesto-app-ux][req:Functional parity with Magic's GUI managers]") {

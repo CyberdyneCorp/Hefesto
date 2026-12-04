@@ -28,6 +28,8 @@ Opening a layout file whose technology triggers automatic loading of a PDK start
 
 Trust SHALL be recorded per PDK and version.
 
+The rule applies to every way a PDK's script is reached, not only to the startup file Hefesto picks itself: a file inside a PDK's `libs.tech/magic` directory that a script sources (a project `.magicrc` sourcing the store's `<pdk>.magicrc`, `magic::source`, the command line's `source`) SHALL run only when its version is trusted or the user approves it in the consent prompt. A declined file SHALL NOT run and its `source` SHALL fail with the SCRIPT-TRUST-001 text. While an approved script of a PDK version runs, the files it sources of that same version SHALL run without asking again.
+
 A layout opened read-only because its PDK's script was declined SHALL use the `minimum` technology even when another technology was loaded, SHALL NOT be written by any command (also after it was made writeable or saved under another name), and SHALL stay read-only when read again with the technology ignored. Asking again ("Review scripts...") and approving SHALL run the script and read the layout again with the PDK's technology, editable.
 
 Compatibility: native
@@ -38,6 +40,11 @@ Compatibility: native
 - **GIVEN** a `.mag` file whose `tech` line names a PDK found in a downloaded folder that is not yet trusted
 - **WHEN** the file is opened
 - **THEN** Hefesto SHALL ask before running that PDK's startup script, and SHALL open the file read-only with the `minimum` tech if the user declines
+
+#### Scenario: Store rc sourced from a project .magicrc
+- **GIVEN** a sky130A version in the PDK store that is not trusted, and a project `.magicrc` that runs `source $PDK_ROOT/sky130A/libs.tech/magic/sky130A.magicrc`
+- **WHEN** the project starts
+- **THEN** Hefesto SHALL ask before the store's rc file runs; if the user declines, neither it nor the device scripts it sources SHALL run; if the user answers Run once, the files it sources of that version SHALL run without a second prompt
 
 #### Scenario: Declined layout is never written
 - **GIVEN** a layout opened read-only because its PDK's script was declined

@@ -196,10 +196,17 @@ TEST_CASE("headers name their state and collapsed docks become edge strips at na
   CHECK(h.buttons[0].accessible_name == "Collapse Layers");
   CHECK(h.buttons[0].command == "panel layers hide");
   CHECK(h.buttons[1].command == "panel layers float");
+  // Regression (macOS sign-off 2026-12-04): VoiceOver read the header's hint
+  // because it had no name; it is named by what Enter does.
+  CHECK(h.header_name == "Collapse Layers");
   (void)run(layout, {"layers", "hide"});
   h = panel_header(layout, "layers", "Layers", 24);
   CHECK(h.accessible_name == "Layers, collapsed");
   CHECK(h.buttons[0].command == "panel layers show");
+  CHECK(h.header_name == "Expand Layers");
+  (void)run(layout, {"layers", "float"});
+  CHECK(panel_header(layout, "layers", "Layers").header_name == "Dock Layers");
+  CHECK(panel_header(layout, "nosuch", "Other").header_name == "Other");
 
   // 1024 px: the right dock collapses to its edge strip first.
   layout = default_panel_layout();

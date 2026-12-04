@@ -29,7 +29,10 @@ cmd::CommandResult run_tech_magicrc(editor::EditorState& editor, const PdkIdenti
     return declined;
   }
   // DBio.c: the result of Tcl_EvalFile is not checked; the file counts as run.
-  static_cast<void>(editor.script.interp->source(rc_file));
+  {
+    const RunningPdkScript running{editor.script.pdk_trust, pdk};
+    static_cast<void>(editor.script.interp->source(rc_file));
+  }
   cmd::CommandResult out = cmd::CommandResult::success();
   out.diagnostics = std::move(decision.diagnostics);
   return out;
