@@ -61,4 +61,4 @@ Raised by the round-1 workstreams (RECIPE, GOLDEN, COVERAGE, DESIGN) and approve
 | Item | Owner | State |
 |---|---|---|
 | File the gf180mcu `metfill` obstruction issue upstream with the PDK maintainers (Q-TAPEOUT-6) | the user (maintainer action) | not done |
-| Design sign-off of the "Fill & Density" board (`docs/design/mockups/FillDensity.dc.html`, task 10.1) | the user | pending |
+| Design sign-off of the "Fill & Density" board (`docs/design/mockups/FillDensity.dc.html`, task 10.1) | the user | signed off 2026-12-04 by the user (delegated; checked on the user's M3 Pro: the board rendered in WebKit in both themes with every state drawn; the panel is not built yet); recorded in `docs/design/m13-tapeout-fill-ui-conformance.md` |
