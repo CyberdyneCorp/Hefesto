@@ -15,7 +15,7 @@ that every dependency declared there is listed here with its pin.
 |---|---|---|---|---|
 | zlib | v1.3.1 | Zlib | all packages (core) | https://github.com/madler/zlib |
 | nlohmann/json | v3.11.3 | MIT | all packages (core, header-only) | https://github.com/nlohmann/json |
-| Raven | v0.2.3, commit `019ab35d039897ef427dee89092c5602b99f5abf` | Apache-2.0 | desktop (Linux, macOS) | https://github.com/oscar-soirey/Raven |
+| Raven | v0.2.3, commit `019ab35d039897ef427dee89092c5602b99f5abf`, patched (see [Raven](#raven)) | Apache-2.0 | desktop (Linux, macOS) | https://github.com/oscar-soirey/Raven |
 | ↳ stb_truetype 1.26, stb_image 2.30 (in Raven) | as bundled by Raven | MIT or Unlicense (public domain) | desktop | https://github.com/nothings/stb |
 | ↳ nanosvg, nanosvgrast (in Raven) | as bundled by Raven | Zlib | desktop | https://github.com/memononen/nanosvg |
 | ↳ Roboto Regular, subset (in Raven) | as bundled by Raven | Apache-2.0 | desktop | https://github.com/googlefonts/roboto |
@@ -431,6 +431,13 @@ Copyright 2026 Oscar Soirey
 This product is licensed under the Apache License, Version 2.0 (see LICENSE).
 It includes third-party components under their own licenses; see THIRD_PARTY.md.
 ```
+
+Hefesto's copy is modified. The patches in `third_party/patches/raven/` are applied to the pinned
+commit at configure time, and each patch file says why it exists:
+
+- `0001-cocoa-a11y-expanded-only-when-expandable.patch` (`src/platform/cocoa/cocoa_platform.m`):
+  the Cocoa accessibility element offers the expanded attribute only for expandable nodes, as
+  Raven's AT-SPI bridge does; VoiceOver announced every control as "collapsed" otherwise.
 
 Raven compiles the following components into the library. Raven marks its own change to
 `stb_truetype.h` with `Raven:` and subsets the fonts; under their licenses these are modified

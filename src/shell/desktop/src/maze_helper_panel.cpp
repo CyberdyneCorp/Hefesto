@@ -78,7 +78,11 @@ bool MazeHelperPanel::sync() {
 }
 
 void MazeHelperPanel::close() {
-  if (window_) window_->destroy();
+  if (window_) {
+    const ui::WidgetId closed = window_->id();
+    window_->destroy();
+    ctx_.closed(closed);  // the layout window gets the keyboard back
+  }
   window_.reset();
   buttons_.clear();
   unrouted_.reset();
@@ -95,6 +99,7 @@ void MazeHelperPanel::build() {
   window_->set_topmost(true);
   window_->set_clear_color(ctx_.tokens().surface1);
   window_->on_close_request([this] { request_close(); });
+  ctx_.opened(*window_);
   ui::Box column = ui::Box::vertical();
   column.set_padding(kPad, kPad, kPad, kPad);
   column.set_spacing(8.0F);
@@ -223,6 +228,8 @@ void MazeHelperPanel::refresh() {
   model_.set_magic_compat(ctx_.core.project().compat.magic_compat);
   view_ = model_.view();
   netlist_->set_text(view_.netlist);
+  netlist_->set_tooltip(view_.netlist_full);
+  netlist_->set_accessible_name("Netlist " + view_.netlist_full);
   unrouted_title_->set_text(list_title("Unrouted", view_.unrouted.size()));
   routed_title_->set_text(list_title("Routed", view_.routed.size()));
   fill_list(*unrouted_, view_.unrouted);

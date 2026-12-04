@@ -193,7 +193,10 @@ struct DrcRow {
 
 /// What the browser body shows (board tiles "Empty · not checked", "Empty ·
 /// clean", "Running", "Stale" and the populated list).
-enum class DrcBrowserState : std::uint8_t { not_checked, clean, running, stale, populated };
+/// `unlisted`: the root holds error tiles but the list has no group for them
+/// (a saved design reopened before `expand`), so the body says so instead of
+/// "No DRC errors" beside a non-zero count (macOS sign-off 2026-12-04).
+enum class DrcBrowserState : std::uint8_t { not_checked, clean, running, stale, populated, unlisted };
 
 /// The DRC results browser: the list of `drc listall why` as virtual rows.
 /// Groups are collapsed until toggled; the ignored groups follow the others
@@ -274,8 +277,10 @@ struct DrcCanvasTag {
                                                          const std::optional<db::Rect>& box);
 
 /// Precedence: running (checker busy) > not checked (no list, or DRC off
-/// without one) > stale > clean (nothing but ignored groups) > populated.
-[[nodiscard]] DrcBrowserState drc_browser_state(DrcState status, const DrcBrowserModel& list, bool stale) noexcept;
+/// without one) > stale > unlisted (`error_tiles` > 0 and no group at all) >
+/// clean (nothing but ignored groups) > populated.
+[[nodiscard]] DrcBrowserState drc_browser_state(DrcState status, const DrcBrowserModel& list, bool stale,
+                                                std::size_t error_tiles) noexcept;
 
 /// The body text of the empty, running and stale states.
 struct DrcBrowserNotice {

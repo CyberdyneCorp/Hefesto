@@ -530,6 +530,20 @@ void log_at_pointer(CommandResult& result, const Context& c, const Parsed& p, co
   result.logged_as = std::move(logged);
 }
 
+/// The point the same-place test compares: the `at` point or the pointer,
+/// and for `select box` also the pointer, not the box corner (Magic tests
+/// the command's cursor position, CmdRS.c:1420-1433). A chunk moves the box
+/// to the chunk, so comparing box corners broke the chunk → region → net
+/// cycle of `select more box LAYERS,connect` run three times (mazeroute.tcl's
+/// verifynet; macOS sign-off 2026-12-04). Without a pointer (a script), every
+/// call compares the same point.
+db::Point cycle_point(const Context& c, const Parsed& p, const Reference& ref) {
+  if (p.option != kBox) {
+    return ref.point;
+  }
+  return c.ed->command_point ? c.ed->command_point->point : db::Point{};
+}
+
 /// Same-place detection (MARGIN 2) and the command counter.
 bool at_same_place(const Context& c, Parsed& p, const Reference& ref) {
   CycleState& cy = c.ed->selection.cycle;
@@ -541,11 +555,12 @@ bool at_same_place(const Context& c, Parsed& p, const Reference& ref) {
   // run it keeps it still, which also counts as "immediately following".
   const bool follows = now == cy.last_command + 1 || now == cy.last_command || p.force_same;
   bool same = p.same_place;
-  if (!db::encloses(cy.last_area, ref.point) || !follows) {
+  const db::Point point = cycle_point(c, p, ref);
+  if (!db::encloses(cy.last_area, point) || !follows) {
     same = false;
     cy.last_use = nullptr;
   }
-  cy.last_area = db::Rect{ref.point.x - 2, ref.point.y - 2, ref.point.x + 2, ref.point.y + 2};
+  cy.last_area = db::Rect{point.x - 2, point.y - 2, point.x + 2, point.y + 2};
   cy.last_command = now;
   return same;
 }

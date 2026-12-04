@@ -442,6 +442,63 @@ TEST_CASE("a project opens with its pinned version, not the enabled one",
   CHECK(s.editor.settings.effective("vdd")->layer == app::SettingLayer::pdk);
 }
 
+// Regression (macOS sign-off 2026-12-04): the desktop relaunched in the
+// folder where "Pin to project" wrote `hefesto.project` started on the
+// minimum technology without the pinned PDK's rc file.
+TEST_CASE("a session started in a project folder opens its pinned version and asks before its rc file",
+          "[cap:hefesto-pdk-manager][req:Per-project version pinning]") {
+  Session s;
+  const auto root = s.dir.path() / "pdks";
+  Session::install(root, kHashA);
+  app::ProjectFile project;
+  project.pdk = app::PdkPin{"sky130", "sky130A", kHashA, {}};
+  REQUIRE(app::save_project(s.fs, s.env.working_directory, project).ok());
+  s.env.pdk_root = root;  // no project_folder: the front end names none
+  hefesto::script::TestConsentHost consent{hefesto::script::ConsentDecision::run_once};
+  s.editor.script.pdk_trust.set_consent_host(&consent);
+  const auto r = s.start({});
+  REQUIRE(r.ok());
+  REQUIRE(r.value().project.has_value());
+  REQUIRE(consent.requests().size() == 1);
+  CHECK(consent.requests().front().pdk == hefesto::script::PdkIdentity{"sky130", "sky130A", kHashA});
+  REQUIRE(s.calls.size() == 1);
+  CHECK(s.calls[0] == "tech load " + (root / "ciel/sky130/versions" / kHashA / "sky130A/libs.tech/magic/sky130A.tech").string());
+  CHECK(s.editor.settings.effective("vdd")->value == "VPWR");
+}
+
+// Regression (macOS sign-off 2026-12-04): a project `.magicrc` that sources
+// the store's rc file ran the untrusted PDK's scripts without the prompt.
+TEST_CASE("a store rc file sourced from a project .magicrc asks for consent",
+          "[cap:hefesto-security][req:Consent before implicit script execution]") {
+  Session s;
+  const auto root = s.dir.path() / "pdks";
+  Session::install(root, kHashA);
+  const auto magic = root / "ciel/sky130/versions" / kHashA / "sky130A/libs.tech/magic";
+  write_file(magic / "sky130A.magicrc", "set VDD VPWR\nsource [file join [file dirname [info script]] sky130A.tcl]\n");
+  write_file(magic / "sky130A.tcl", "set GND VGND\n");
+  write_file(s.env.working_directory / ".magicrc", "source " + (magic / "sky130A.magicrc").string() + "\n");
+  s.env.pdk_root = root;
+  s.env.grant_working_directory = true;
+
+  SECTION("declined: nothing of the PDK runs") {
+    hefesto::script::TestConsentHost consent;  // declines
+    s.editor.script.pdk_trust.set_consent_host(&consent);
+    REQUIRE(s.start({}).ok());
+    REQUIRE(consent.requests().size() == 1);
+    CHECK(consent.requests().front().pdk == hefesto::script::PdkIdentity{"sky130", "sky130A", kHashA});
+    CHECK(s.editor.settings.effective("vdd")->value == "vdd!");
+    CHECK(s.reported("SCRIPT-PDK-001", "was not run (no consent)"));
+  }
+  SECTION("run once: asked once, the files the rc sources run too") {
+    hefesto::script::TestConsentHost consent{hefesto::script::ConsentDecision::run_once};
+    s.editor.script.pdk_trust.set_consent_host(&consent);
+    REQUIRE(s.start({}).ok());
+    CHECK(consent.requests().size() == 1);
+    CHECK(s.editor.settings.effective("vdd")->value == "VPWR");
+    CHECK(s.editor.settings.effective("gnd")->value == "VGND");
+  }
+}
+
 TEST_CASE("a missing pinned version is reported and the minimum technology is kept",
           "[cap:hefesto-pdk-manager][req:Per-project version pinning]") {
   Session s;

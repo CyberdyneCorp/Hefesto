@@ -280,6 +280,9 @@ class Table : public Widget {
   void show_sort(int column, bool descending);
   /// Hides the column headers (M4 console transcript: a log, not a table).
   void set_header_visible(bool visible);
+  /// Cell texts wider than their column end in "…" (table_cell_text) instead
+  /// of being cut where Raven clips them.
+  void set_ellipsize(bool on);
   /// A row picked with the mouse or the arrow keys.
   void on_select(std::function<void(int)> callback);
   /// A row activated (double click, Return).
@@ -703,6 +706,8 @@ class Window {
   [[nodiscard]] std::string window_system() const;
   /// True while the window is the one the user works in (Rwindow_is_active).
   [[nodiscard]] bool active() const;
+  /// Brings the window to the front as the key window (Rwindow_focus).
+  void focus() const;
   /// The Dock (macOS) or launcher (Linux) progress: indeterminate while
   /// `busy`, cleared otherwise. False where the system shows none.
   bool set_busy_progress(bool busy) const;
@@ -741,6 +746,10 @@ class Window {
   struct FileDropHook;
   std::unique_ptr<FileDropHook> file_drop_hook_;
 };
+
+/// Brings the window `window` to the front as the key window, when it still
+/// exists (WindowFocusStack's answers).
+void focus_window(WidgetId window);
 
 // --- M4 (openspec/changes/m4-scripting/design.md D13) -------------------------------
 

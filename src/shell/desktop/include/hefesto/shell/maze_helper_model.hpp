@@ -132,8 +132,20 @@ struct MazeRow {
   friend bool operator==(const MazeRow&, const MazeRow&) = default;
 };
 
+/// The most characters the toolbar's netlist label shows: it fits between
+/// "Load netlist…" and Fence / Sort at the panel's minimum width (480 px).
+inline constexpr std::size_t kMazeNetlistLabelChars = 28;
+
+/// `text` cut to at most `max_chars` characters (UTF-8) by dropping its
+/// start behind "…", so the end of a path (the file name) stays readable.
+[[nodiscard]] std::string elide_start(std::string_view text, std::size_t max_chars);
+
 struct MazeHelperView {
-  std::string netlist;                 // "(no netlist loaded)" or the file name
+  /// "(no netlist loaded)", the file name, or after Load failed… the path as
+  /// given, elided at its start to kMazeNetlistLabelChars (macOS sign-off
+  /// 2026-12-04: the full path pushed Fence and Sort out of the panel).
+  std::string netlist;
+  std::string netlist_full;            // the whole text, the label's tooltip
   std::vector<MazeRow> unrouted;
   std::vector<MazeRow> routed;
   std::string unrouted_empty;          // "Load a .net netlist" when there are no nets

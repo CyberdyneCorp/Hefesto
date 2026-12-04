@@ -68,6 +68,7 @@
 #include "hefesto/shell/key_bindings_sheet.hpp"
 #include "hefesto/shell/label_tool.hpp"
 #include "hefesto/shell/panels_layout.hpp"
+#include "hefesto/shell/window_focus.hpp"
 #include "hefesto/shell/wiring_hud.hpp"
 #include "hefesto/shell/pcell_dialog_model.hpp"
 #include "hefesto/shell/script_consent_model.hpp"
@@ -386,6 +387,7 @@ class MainWindow {
   ScreenContext ctx_;
   ShellOptions options_;
   ui::Window window_;
+  WindowFocusStack focus_stack_{ui::kNoWidget};  // secondary windows and the key window (sign-off 2026-12-04)
   ui::Box root_ = ui::Box::vertical();
   std::vector<std::pair<ui::Panel, const Rgba ThemeTokens::*>> bars_;  // backgrounds re-tinted on theme change
   std::vector<std::unique_ptr<ui::Painted>> painted_;                   // every fixed painted widget
@@ -426,6 +428,7 @@ class MainWindow {
   float top_items_width_ = 0.0F;         // the always-shown buttons
   std::size_t top_item_count_ = 0;
   int top_fit_width_ = -1;               // the window width fit_top_bar last applied
+  float undo_off_width_ = 0.0F;          // the "undo off" chip, counted while shown
 
   std::unique_ptr<LayoutCanvas> canvas_;
   // M10 (task 9.1): the 3D view, shown instead of the canvas while the
