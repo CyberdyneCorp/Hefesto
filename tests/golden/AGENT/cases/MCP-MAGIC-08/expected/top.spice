@@ -1,0 +1,14 @@
+* SPICE3 file created from top.ext - technology: sky130A
+
+.option scale=5m
+
+.subckt sky130_fd_sc_hd__inv_1 A VGND VNB VPB VPWR Y
+X0 Y A VGND VNB sky130_fd_pr__nfet_01v8 ad=6.76n pd=0.364m as=6.76n ps=0.364m w=130 l=30
+X1 Y A VPWR VPB sky130_fd_pr__pfet_01v8_hvt ad=10.4n pd=0.504m as=10.4n ps=0.504m w=200 l=30
+.ends
+
+.subckt top
+Xx0 x0/A x0/VGND SUB x0/VPB x0/VPWR x0/Y sky130_fd_sc_hd__inv_1
+Xx1 x1/A x1/VGND SUB x1/VPB x1/VPWR x1/Y sky130_fd_sc_hd__inv_1
+.ends
+
