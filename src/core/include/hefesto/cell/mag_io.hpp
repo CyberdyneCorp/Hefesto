@@ -22,6 +22,7 @@
 
 #include "hefesto/cell/declined.hpp"
 #include "hefesto/cell/host.hpp"
+#include "hefesto/cell/resolver.hpp"
 #include "hefesto/cell/search_path.hpp"
 #include "hefesto/cell/timestamps.hpp"
 #include "hefesto/db/cell.hpp"
@@ -102,6 +103,9 @@ struct CellIoContext {
   /// too: it would otherwise be editable without the PDK's layers. Empty =
   /// nothing is declined.
   std::function<bool(std::string_view tech)> technology_declined = {};
+  /// Hook H1 (m10-digital-flow design D3): resolvers read_cell asks before
+  /// the cell search path (hefesto/cell/resolver.hpp); nullptr = none.
+  const CellResolvers* resolvers = nullptr;
 };
 
 struct ReadOptions {

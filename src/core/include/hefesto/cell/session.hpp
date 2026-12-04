@@ -19,6 +19,7 @@
 #include <string>
 
 #include "hefesto/cell/declined.hpp"
+#include "hefesto/cell/resolver.hpp"
 #include "hefesto/cell/host.hpp"
 #include "hefesto/cell/timestamps.hpp"
 #include "hefesto/db/cell.hpp"
@@ -80,6 +81,9 @@ struct CellSession {
   /// Cells read read-only with `minimum` because their PDK scripts were
   /// declined (hefesto/cell/declined.hpp); never written.
   DeclinedCells declined;
+  /// Hook H1 (m10-digital-flow design D3): resolvers consulted before the
+  /// cell search path (hefesto/cell/resolver.hpp); empty = none.
+  CellResolvers resolvers;
   /// The host to use: `host` or the local disk.
   [[nodiscard]] FileHost& file_host();
 

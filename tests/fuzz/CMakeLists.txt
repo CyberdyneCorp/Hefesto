@@ -67,6 +67,9 @@ set(HEFESTO_FUZZ_TARGETS
   fuzz_lvs_verilog      # LVS structural Verilog, .sim and legacy .ext netlists (lvs-netlist-input; m9 tasks.md 6.3)
   fuzz_shuttle_profile  # shuttle program profiles read and validated (tapeout-shuttle-packages; m13-tapeout-shuttle design D14)
   fuzz_shuttle_info_yaml  # Tiny Tapeout info.yaml YAML subset, read, validated and round-trip written (tapeout-shuttle-packages; m13-tapeout-shuttle D14)
+  fuzz_block_manifest   # block.json read, written and re-read byte-identical (digital-flow-block-import; m10-digital-flow D17)
+  fuzz_macros_entry     # LibreLane MACROS entries, JSON and the minimal YAML reader, preprocessor prefixes (m10-digital-flow D17)
+  fuzz_block_import     # crafted LEF + GDS pairs through plan_import in memory (digital-flow-block-import; m10-digital-flow D17)
 )
 
 # M13 sign-off checklist (tapeout-signoff-checklist; m13-tapeout-signoff

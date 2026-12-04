@@ -23,4 +23,5 @@ target_sources(hefesto_core PRIVATE
   ${CMAKE_CURRENT_LIST_DIR}/tiles.cpp
   ${CMAKE_CURRENT_LIST_DIR}/vendor.cpp
   ${CMAKE_CURRENT_LIST_DIR}/vendor_oasis.cpp
-  ${CMAKE_CURRENT_LIST_DIR}/write.cpp)
+  ${CMAKE_CURRENT_LIST_DIR}/write.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/validators.cpp)  # hook H4 (m10-digital-flow design D3)

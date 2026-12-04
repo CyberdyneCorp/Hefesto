@@ -1,0 +1,186 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 The Hefesto Authors
+//
+// The abstract and full representations, shared subcells and PDK checks
+// (openspec/changes/m10-digital-flow tasks.md 4.4, 4.7; Q-DIGITAL-16, -17;
+// unit replays of DF-IMP-07 and DF-IMP-18). The representations do not
+// depend on the magic-compat setting (design D5).
+//
+// Owner: IMPORT (core workstream).
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <string>
+#include <vector>
+
+#include "block_fixture.hpp"
+#include "hefesto/db/hierarchy.hpp"
+#include "hefesto/digital/block/properties.hpp"
+#include "hefesto/digital/block/rep/rep.hpp"
+
+namespace db = hefesto::db;
+namespace digital = hefesto::digital;
+using hefesto::digital::test::BlockSession;
+using hefesto::digital::test::read_file;
+using hefesto::digital::test::write_file;
+
+#define REPS "[cap:digital-flow-block-import][req:Abstract and full representations]"
+#define SHARED "[cap:digital-flow-block-import][req:Block cell names and shared subcells]"
+
+namespace {
+
+std::string property_text(const db::CellDef& def, std::string_view name) {
+  const db::PropertyValue* value = def.properties().find(name);
+  const std::string* text = value != nullptr ? std::get_if<std::string>(value) : nullptr;
+  return text != nullptr ? *text : std::string{};
+}
+
+std::vector<std::string> label_texts(const db::CellDef& def) {
+  std::vector<std::string> out;
+  for (const auto& label : def.labels()) {
+    out.push_back(label.text);
+  }
+  std::sort(out.begin(), out.end());
+  return out;
+}
+
+// What both modes must agree on: box, labels, uses and block properties.
+std::string summary(const db::CellDef& def) {
+  std::string out = std::to_string(def.bbox().x0) + "," + std::to_string(def.bbox().y0) + "," +
+                    std::to_string(def.bbox().x1) + "," + std::to_string(def.bbox().y1) + ";";
+  for (const std::string& t : label_texts(def)) {
+    out += t + " ";
+  }
+  out += ";uses " + std::to_string(def.uses().size()) + ";" + property_text(def, "HEFESTO_BLOCK") + ";" +
+         property_text(def, "LEFview");
+  return out;
+}
+
+bool notes_have(const digital::BlockRecord& record, std::string_view code) {
+  return std::any_of(record.notes.begin(), record.notes.end(), [&](const auto& d) { return d.code == code; });
+}
+
+}  // namespace
+
+TEST_CASE("the full representation is the read-only GDS annotated with the LEF (DF-IMP-07)", REPS) {
+  BlockSession s;
+  REQUIRE(s.import_final("spm_final").ok());
+  const db::CellDef* spm = s.editor().cells.find("spm");
+  REQUIRE(spm != nullptr);
+  CHECK(spm->flags().available);
+  CHECK(spm->flags().no_edit);
+  CHECK(property_text(*spm, "HEFESTO_BLOCK") == "spm");
+  CHECK(property_text(*spm, "LEFview") == "TRUE");  // extraction stays abstract
+  CHECK(spm->properties().find("GDS_FILE") != nullptr);
+  CHECK(spm->properties().find("GDS_START") != nullptr);
+  CHECK(spm->uses().size() == 1);
+  const db::CellDef* cell_a = s.editor().cells.find("cell_a");
+  REQUIRE(cell_a != nullptr);
+  CHECK(cell_a->flags().no_edit);  // subcells are read-only too
+  const auto labels = label_texts(*spm);
+  CHECK(std::find(labels.begin(), labels.end(), "a") != labels.end());
+  CHECK(std::find(labels.begin(), labels.end(), "stray") != labels.end());
+}
+
+TEST_CASE("Switching to abstract keeps placement", REPS) {
+  BlockSession s;
+  REQUIRE(s.import_final("spm_final").ok());
+  db::CellDef* spm = s.editor().cells.find("spm");
+  auto top = s.editor().cells.create("top", s.editor().technology->plane_count());
+  REQUIRE(top.ok());
+  top.value()->flags().available = true;
+  db::PlaceOptions options;
+  options.id = "u_spm";
+  options.transform = db::Transform{0, 1, 1000, -1, 0, 2000};
+  auto use = db::place(*top.value(), *spm, options);
+  REQUIRE(use.ok());
+  s.editor().undo.close_step();  // the placement is its own step
+  // The switch is one command (one undo step), as from the console.
+  REQUIRE(s.session.run("block representation spm abstract").ok());
+  CHECK(s.store().find("spm")->active == digital::Representation::abstract);
+  db::CellUse* placed = db::find_use(*top.value(), "u_spm");
+  REQUIRE(placed != nullptr);
+  CHECK(placed->transform == db::Transform{0, 1, 1000, -1, 0, 2000});
+  CHECK(spm->uses().empty());  // only LEF pin and obstruction geometry
+  CHECK(spm->properties().find("GDS_FILE") == nullptr);
+  CHECK(property_text(*spm, "HEFESTO_BLOCK") == "spm");
+  CHECK(read_file(s.project / "blocks" / "spm" / "block.json").find("\"representation\": \"abstract\"") !=
+        std::string::npos);
+  // One undo restores the full representation.
+  REQUIRE(s.session.run("undo").ok());
+  CHECK(s.store().find("spm")->active == digital::Representation::full);
+  CHECK(spm->uses().size() == 1);
+  CHECK(db::find_use(*top.value(), "u_spm")->transform == db::Transform{0, 1, 1000, -1, 0, 2000});
+  REQUIRE(s.session.run("redo").ok());
+  CHECK(s.store().find("spm")->active == digital::Representation::abstract);
+}
+
+TEST_CASE("representations are the same with magic-compat ON and OFF", REPS) {
+  std::vector<std::string> results;
+  for (const bool compat : {true, false}) {
+    BlockSession s{compat};
+    REQUIRE(s.import_final("spm_final").ok());
+    std::string full = summary(*s.editor().cells.find("spm"));
+    REQUIRE(digital::set_representation(s.editor(), "spm", digital::Representation::abstract).ok());
+    results.push_back(full + "|" + summary(*s.editor().cells.find("spm")));
+  }
+  CHECK(results[0] == results[1]);
+}
+
+TEST_CASE("Shared standard cells", SHARED) {
+  BlockSession s;
+  REQUIRE(s.import_final("spm_final").ok());
+  REQUIRE(s.import_final("ctrl_final").ok());
+  const digital::BlockRecord* ctrl = s.store().find("ctrl");
+  REQUIRE(ctrl != nullptr);
+  CHECK(ctrl->active == digital::Representation::full);
+  CHECK(ctrl->notes.empty());  // no diagnostic
+  const db::CellDef* cell_a = s.editor().cells.find("cell_a");
+  REQUIRE(cell_a != nullptr);
+  CHECK(cell_a->instances().size() == 2);  // one cell serves both blocks
+}
+
+TEST_CASE("Differing subcell (DF-IMP-18)", SHARED) {
+  BlockSession s;
+  REQUIRE(s.import_final("spm_final").ok());
+  REQUIRE(s.import_final("ctrl_clash").ok());
+  const digital::BlockRecord* ctrl = s.store().find("ctrl");
+  REQUIRE(ctrl != nullptr);
+  CHECK(ctrl->active == digital::Representation::abstract);
+  REQUIRE(notes_have(*ctrl, "DIGITAL-BLOCK-016"));
+  const auto& note = *std::find_if(ctrl->notes.begin(), ctrl->notes.end(),
+                                   [](const auto& d) { return d.code == "DIGITAL-BLOCK-016"; });
+  CHECK(note.text.find("ctrl") != std::string::npos);
+  CHECK(note.text.find("cell_a") != std::string::npos);
+  CHECK(note.text.find("blocks/spm/gds/spm.gds") != std::string::npos);
+  CHECK(note.text.find("blocks/ctrl/gds/ctrl.gds") != std::string::npos);
+  CHECK(s.store().find("spm")->active == digital::Representation::full);  // the first block keeps its cells
+}
+
+TEST_CASE("Block for another PDK", SHARED) {
+  auto refused = digital::check_pdk({"gf180mcuD", "1", {}}, "sky130A", "1");
+  REQUIRE_FALSE(refused.ok());
+  CHECK(refused.error().code == "DIGITAL-BLOCK-017");
+  auto none = digital::check_pdk({"sky130A", "1", {}}, "minimum", "");
+  REQUIRE_FALSE(none.ok());
+  CHECK(none.error().code == "DIGITAL-BLOCK-017");
+  auto version = digital::check_pdk({"sky130A", "0.9", {}}, "sky130A", "1.0.471");
+  REQUIRE(version.ok());
+  REQUIRE(version.value().size() == 1);
+  CHECK(version.value().front().code == "DIGITAL-BLOCK-017");
+  CHECK(version.value().front().severity == hefesto::diag::Severity::warning);
+
+  // A stored block whose manifest names another PDK is not loaded.
+  BlockSession s;
+  REQUIRE(s.import_final("spm_final").ok());
+  const auto manifest_path = s.project / "blocks" / "spm" / "block.json";
+  std::string text = read_file(manifest_path);
+  text.replace(text.find("\"sky130A\""), 9, "\"gf180mcuD\"");
+  write_file(manifest_path, text);
+  BlockSession reopened;
+  hefesto::digital::test::copy_tree(s.project / "blocks", reopened.project / "blocks");
+  REQUIRE(digital::open_project_blocks(reopened.editor(), reopened.project).empty());
+  auto loaded = reopened.store().load(reopened.editor(), "spm");
+  REQUIRE_FALSE(loaded.ok());
+  CHECK(loaded.error().code == "DIGITAL-BLOCK-017");
+}

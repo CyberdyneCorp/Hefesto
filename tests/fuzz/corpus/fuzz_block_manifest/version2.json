@@ -1,0 +1,22 @@
+{
+  "hefesto_block": 2,
+  "name": "spm",
+  "representation": "full",
+  "pdk": {"name": "sky130A", "version": "0fe599b2", "scl": "sky130_fd_sc_hd"},
+  "source": {"kind": "run", "origin": "/work/spm/final", "librelane_version": "3.0.17", "run_tag": "RUN_1"},
+  "views": {
+    "gds": [
+      {"path": "gds/spm.gds", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bytes": 1024}
+    ],
+    "lib": {
+      "*_tt_025C_1v80": [
+        {"path": "lib/__tt_025C_1v80/spm.lib", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bytes": 5}
+      ]
+    }
+  },
+  "halo": "2.5",
+  "extraction": "transistor",
+  "checks": [
+    {"check": 4, "severity": "warning", "message": "box"}
+  ]
+}

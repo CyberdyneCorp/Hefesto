@@ -352,6 +352,13 @@ class Session {
       log(diag::Severity::info, "session end exit=" + std::to_string(shuttle_status));
       return shuttle_status;
     }
+    if (options_.block_import) {
+      // digital-flow-block-import "Block commands": 0 imported, 1 refused.
+      DispatcherSink block_sink{*dispatcher_};
+      const int block_status = digital::run_cli_block_import(*options_.block_import, editor_, block_sink);
+      log(diag::Severity::info, "session end exit=" + std::to_string(block_status));
+      return block_status;
+    }
     const bool ok = script_session_.quit_requested || run_sources();
     magic_console_.flush();
     cell::end_crash_session(editor_, services_.files());  // normal exit: drop this session's backup and lock

@@ -1,0 +1,16 @@
+# MACROS entry of spm
+DESIGN_NAME: top
+MACROS:
+  spm:
+    gds:
+      - dir::../spm_final/gds/spm.gds
+    lef: [dir::../spm_final/lef/spm.lef]
+    pnl:
+      - "dir::../spm_final/pnl/spm.pnl.v"
+    spef:
+      "nom_*":
+        - dir::../spm_final/spef/nom_*/spm.nom.spef
+    instances:
+      u_spm:
+        location: [10, 20]
+        orientation: R0

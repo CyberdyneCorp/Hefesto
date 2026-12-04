@@ -69,6 +69,10 @@ inline constexpr std::string_view kM9NotImplemented = "CORE-NOTIMPL-009";
 // implemented it (e.g. tapeout/shuttle/not_implemented.hpp). Retired at M13
 // exit by the last of the four.
 inline constexpr std::string_view kTapeoutNotImplemented = "CORE-NOTIMPL-011";
+// Scaffold stubs of the M10 digital area (openspec/changes/m10-digital-flow/
+// design.md D19): a command or function declared before its workstream
+// implemented it (digital/not_implemented.hpp). Retired at the change's exit.
+inline constexpr std::string_view kDigitalNotImplemented = "CORE-NOTIMPL-012";
 // Retired codes keep their table rows (never reused) but have no constant:
 // CLI-TECH-001 (M1: `-T` loads the technology), CORE-NOTIMPL-001 (M1: no stub left),
 // CORE-NOTIMPL-002 (M2: no stub left), CORE-NOTIMPL-003 (M3: every `drc` option

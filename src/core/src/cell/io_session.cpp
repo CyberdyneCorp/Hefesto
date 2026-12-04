@@ -112,6 +112,7 @@ IoSession::IoSession(cmd::CommandContext& cmd_ctx, editor::EditorState& editor)
   };
   io.load_technology = [this](std::string_view name) { return discover_technology(name); };
   io.declined = &session.declined;
+  io.resolvers = &session.resolvers;  // hook H1 (m10-digital-flow design D3)
   io.technology_declined = [this](std::string_view name) {
     return ed.script.pdk_trust.declined_variant(name);
   };

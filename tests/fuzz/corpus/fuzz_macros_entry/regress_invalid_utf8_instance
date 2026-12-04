@@ -1,0 +1,15 @@
+# MACROS entry of spm
+DESIGN_NAME: top
+MACROS:
+  spm:
+    gds:
+      - dir:_ef
+    instanceohienttations:
+  
+    instances:
+      u_spm:
+        orien;tatlocation: [10, 20]
+        orientat: [10, 20]
+        orientation: [10, Ğ20]
+        orientËat: [10, 20]
+        orienttation: R0

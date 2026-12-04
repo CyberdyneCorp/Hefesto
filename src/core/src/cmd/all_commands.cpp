@@ -11,6 +11,7 @@
 #include "hefesto/cmd/units.hpp"
 #include "hefesto/db/commands.hpp"
 #include "hefesto/diag/codes.hpp"
+#include "hefesto/digital/cmd/commands.hpp"
 #include "hefesto/antenna/antenna.hpp"
 #include "hefesto/drc/commands/command.hpp"
 #include "hefesto/extract/command/commands.hpp"
@@ -107,6 +108,7 @@ bool register_all_commands(CommandRegistry& registry, pdk::CommandHosts pdk_host
   ok = tapeout::sealring::register_sealring_commands(registry) && ok;
   // M13 (openspec/changes/m13-tapeout-shuttle/design.md D10): `shuttle`.
   ok = tapeout::shuttle::register_shuttle_command(registry) && ok;
+  ok = digital::register_commands(registry) && ok;  // m10-digital-flow design.md D3: `block`, `flow`
   return ok;
 }
 
