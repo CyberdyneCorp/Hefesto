@@ -24,6 +24,7 @@
 #include "hefesto/diag/codes.hpp"
 #include "hefesto/diag/format.hpp"
 #include "hefesto/diag/sink.hpp"
+#include "hefesto/digital/block/store/store.hpp"
 #include "hefesto/editor/editor_state.hpp"
 #include "hefesto/gui/tk_model.hpp"
 #include "hefesto/gui/wrapper.hpp"
@@ -440,6 +441,20 @@ class Session {
     const auto result = app::run_startup(*dispatcher_, project_, services_.files(), startup, environment(), sink);
     if (!result) {
       dispatcher_->report(result.error());
+    } else if (result.value().project) {
+      open_blocks(sink);
+    }
+  }
+
+  // digital-flow-block-import "Block discovery and loading" (Q-DIGITAL-12):
+  // the opened project's block manifests are indexed when it opens, so
+  // `block` commands and cell lookups use <project>/blocks, not the working
+  // directory's.
+  void open_blocks(diag::DiagnosticSink& sink) {
+    std::error_code ec;
+    const std::filesystem::path folder = options_.project ? *options_.project : std::filesystem::current_path(ec);
+    for (const diag::Diagnostic& d : digital::open_project_blocks(editor_, folder, &services_.files())) {
+      sink.emit(d);
     }
   }
 
