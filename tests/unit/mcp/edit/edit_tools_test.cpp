@@ -63,7 +63,7 @@ TEST_CASE("Unknown layer refused", "[cap:agent-mcp-server][req:Argument units an
   CHECK(has_code(r.value(), codes::kUnknownLayer));
 }
 
-TEST_CASE("Edit not granted", "[cap:agent-mcp-server][req:Tool classes and allowlist]") {
+TEST_CASE("Edit not granted: the paint tool leaves the layout unchanged", "[cap:agent-mcp-server][req:Tool classes and allowlist]") {
   McpSession s;
   s.edit_new("t");
   const std::string before = s.layout();
@@ -117,12 +117,12 @@ TEST_CASE("Command failure is a tool error", "[cap:agent-mcp-server][req:Errors 
   CHECK(r.value().diagnostics.size() >= 2);  // the load diagnostic follows
 }
 
-TEST_CASE("Prompting command", "[cap:agent-mcp-server][req:Tool registry shared with the layout agent]") {
+TEST_CASE("Prompting command: save_cell without overwrite", "[cap:agent-mcp-server][req:Tool registry shared with the layout agent]") {
   const bool compat = GENERATE(true, false);
   McpSession s{compat};
   s.edit_new("inv");
   s.ok("box values 0i 0i 100i 100i; paint metal1; save inv");
-  const auto saved = s.files().read("/work/inv.mag");
+  const auto saved = s.files().read("inv.mag");
   REQUIRE(saved.ok());
   s.ok("box values 200i 0i 300i 100i; paint metal1");  // modified in the session
 
@@ -130,16 +130,16 @@ TEST_CASE("Prompting command", "[cap:agent-mcp-server][req:Tool registry shared 
   REQUIRE(refused.ok());
   CHECK(refused.value().is_error);
   CHECK(has_code(refused.value(), codes::kPromptRefused));
-  CHECK(s.files().read("/work/inv.mag").value() == saved.value());
+  CHECK(s.files().read("inv.mag").value() == saved.value());
 
   (void)s.ok_call("save_cell", R"({"cell":"inv","path":"inv.mag","overwrite":true})");
-  CHECK(s.files().read("/work/inv.mag").value() != saved.value());
+  CHECK(s.files().read("inv.mag").value() != saved.value());
 }
 
 TEST_CASE("save_cell overwrite answers save's question for another file",
           "[cap:agent-mcp-server][req:Tool registry shared with the layout agent]") {
   McpSession s;
-  REQUIRE(s.files().write_atomic("/work/other.mag", "magic\ntech mcptest\ntimestamp 0\n<< end >>\n").ok());
+  REQUIRE(s.files().write_atomic("other.mag", "magic\ntech mcptest\ntimestamp 0\n<< end >>\n").ok());
   s.edit_new("b");
   s.ok("box values 0i 0i 50i 50i; paint metal2");
   const auto refused = s.call("save_cell", R"({"path":"other.mag"})");
@@ -147,7 +147,7 @@ TEST_CASE("save_cell overwrite answers save's question for another file",
   CHECK(has_code(refused.value(), codes::kPromptRefused));
   const auto r = s.ok_call("save_cell", R"({"path":"other.mag","overwrite":true})");
   CHECK(r.cells_changed.empty());
-  CHECK(s.files().read("/work/other.mag").value().find("metal2") != std::string::npos);
+  CHECK(s.files().read("other.mag").value().find("metal2") != std::string::npos);
 }
 
 TEST_CASE("save_cell refuses paths outside the project", "[cap:agent-mcp-server][req:Path sandboxing]") {

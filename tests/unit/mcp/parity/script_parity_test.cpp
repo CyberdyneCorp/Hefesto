@@ -83,7 +83,7 @@ TEST_CASE("Parity of the read tools with their scripts", kReq) {
   SECTION("cell_info children") {
     McpSession a{compat};
     with_child(a);
-    a.ok("box position 0i 0i; getcell c");
+    a.ok("box values 0i 0i 0i 0i; getcell c");
     const auto r = a.ok_call("cell_info", R"({"cell":"t"})");
     CHECK(r.structured.at("children") == hefesto::mcp::Json::array({"c"}));
     CHECK(text_of(r).find("children c") != std::string::npos);
@@ -167,7 +167,7 @@ TEST_CASE("Parity of the edit tools with their scripts", kReq) {
   }
   SECTION("place_instance") {
     check_parity({with_child, "place_instance", R"({"child":"c","at":[1,1],"id":"u1"})",
-                  "box position 100i 100i; getcell c; identify u1"},
+                  "box values 100i 100i 100i 100i; getcell c; identify u1"},
                  compat);
   }
   SECTION("undo and redo") {

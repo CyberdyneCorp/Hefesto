@@ -15,6 +15,8 @@
 
 #include "../parity/mcp_fixture.hpp"
 #include "hefesto/mcp/codes.hpp"
+#include "hefesto/mcp/tools/catalogue/catalogue.hpp"
+#include "hefesto/mcp/tools/catalogue/support.hpp"
 
 namespace {
 
@@ -51,6 +53,22 @@ TEST_CASE("Tool list of a read grant", "[cap:agent-mcp-server][req:Tool catalogu
   }
   CHECK_FALSE(contains(names, "paint"));
   CHECK_FALSE(contains(names, "drc_check"));
+}
+
+TEST_CASE("Every catalogue spec is accepted by the registry",
+          "[cap:agent-mcp-server][req:Tool registry shared with the layout agent]") {
+  namespace catalogue = hefesto::mcp::catalogue;
+  for (const auto& specs : {catalogue::read_specs(), catalogue::edit_specs(), catalogue::run_specs()}) {
+    for (const catalogue::ToolSpec& spec : specs) {
+      tools::Registry registry;
+      const auto added =
+          registry.add(hefesto::mcp::support::descriptor(spec), [](tools::CallContext&, const Json&) {
+            return tools::ToolResult::ok("");
+          });
+      INFO(spec.name << ": " << (added.ok() ? std::string{} : added.error().code + " " + added.error().text));
+      CHECK(added.ok());
+    }
+  }
 }
 
 TEST_CASE("Every round-1 tool registers and passes the schema self-check",
@@ -91,7 +109,8 @@ TEST_CASE("tech_rules gives the rule table of the loaded style in exact microns"
     return row.at("kind") == "width" && row.at("layer") == "metal2";
   });
   REQUIRE(m2 != rules.end());
-  CHECK(m2->at("value_um") == "0.2");
+  CHECK(m2->at("value") == "0.2");
+  CHECK(m2->at("unit") == "um");
   CHECK(m2->at("value_iu") == 20);
 
   const auto only_m2 = s.ok_call("tech_rules", R"({"layers":["metal2"]})");
@@ -109,7 +128,7 @@ TEST_CASE("query_region lists paint clipped to the region, labels and instances"
   s.ok("box values 0i 0i 10i 10i; paint metal1");
   s.edit_new("t");
   s.ok("box values 0i 0i 200i 50i; paint metal1; box values 0i 100i 50i 300i; paint metal2");
-  s.ok("box values 10i 10i 10i 10i; label A n metal1; box position 500i 500i; getcell c; identify u1");
+  s.ok("box values 10i 10i 10i 10i; label A n metal1; box values 500i 500i 500i 500i; getcell c; identify u1");
   const auto all = s.ok_call("query_region", R"({"cell":"t"})");
   CHECK(text_of(all) ==
         "paint\tmetal1\t0\t0\t2\t0.5\n"
@@ -157,9 +176,9 @@ TEST_CASE("hierarchy follows cellname list children to the depth", "[cap:agent-m
   McpSession s;
   s.edit_new("leaf");
   s.edit_new("mid");
-  s.ok("box position 0i 0i; getcell leaf");
+  s.ok("box values 0i 0i 0i 0i; getcell leaf");
   s.edit_new("top");
-  s.ok("box position 0i 0i; getcell mid");
+  s.ok("box values 0i 0i 0i 0i; getcell mid");
   CHECK(text_of(s.ok_call("hierarchy", R"({"cell":"top"})")) == "top {mid leaf}");
   CHECK(text_of(s.ok_call("hierarchy", R"({"cell":"top","depth":1})")) == "top mid");
 }

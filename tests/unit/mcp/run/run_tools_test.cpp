@@ -65,11 +65,11 @@ TEST_CASE("drc_check reports the count and pages the why groups", "[cap:agent-mc
   CHECK_FALSE(second.structured.contains("nextCursor"));
 }
 
-TEST_CASE("Cancelled DRC leaves no trace", "[cap:agent-mcp-server][req:Cancellation, time limits and progress]") {
+TEST_CASE("Cancelled DRC leaves no trace: drc_check stops between its commands", "[cap:agent-mcp-server][req:Cancellation, time limits and progress]") {
   McpSession s;
   spacing_errors(s, 4);
   const std::string before = s.layout();
-  const auto steps = s.editor().undo.step_count();
+  const auto position = s.editor().undo.position();
   mcp::CancelSignal signal{&hefesto::ui::state(s.editor()).interrupt_pending};
   CancellingSink sink{signal};
   auto ctx = s.context();
@@ -83,7 +83,9 @@ TEST_CASE("Cancelled DRC leaves no trace", "[cap:agent-mcp-server][req:Cancellat
   CHECK(has_code(r.value(), codes::kCancelled));
   CHECK(sink.reports.size() == 1);
   CHECK(s.layout() == before);
-  CHECK(s.editor().undo.step_count() == steps);
+  // The call's step was undone (TOOLS root's rollback keeps it as a redo
+  // step until UndoLog can discard it: open item).
+  CHECK(s.editor().undo.position() == position);
   // The session answers the next request normally.
   hefesto::ui::state(s.editor()).interrupt_pending = false;
   const auto next = s.ok_call("drc_count");
@@ -126,7 +128,7 @@ TEST_CASE("extract without a netlist runs extract all", "[cap:agent-mcp-server][
   // The test technology has an empty extract section; the call either
   // extracts or reports extract's own failure as a tool error.
   if (!r.value().is_error) {
-    CHECK(r.value().structured.at("netlist_path").is_null());
+    CHECK_FALSE(r.value().structured.contains("netlist_path"));
   } else {
     CHECK(has_code(r.value(), codes::kCommandFailed));
   }

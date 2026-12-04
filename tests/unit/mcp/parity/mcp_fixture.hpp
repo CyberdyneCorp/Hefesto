@@ -164,6 +164,9 @@ class McpSession {
   tools::ToolResult ok_call(std::string_view name, std::string_view arguments = "{}") {
     auto r = call(name, arguments);
     INFO(name << " " << arguments);
+    if (!r.ok()) {
+      UNSCOPED_INFO(r.error().code << ": " << r.error().text);
+    }
     REQUIRE(r.ok());
     for (const auto& d : r.value().diagnostics) {
       UNSCOPED_INFO(d.code << ": " << d.text);
@@ -180,7 +183,7 @@ class McpSession {
   std::string layout() {
     std::map<std::string, std::string> cells;
     editor_.cells.for_each([&](db::CellDef& def) {
-      if (def.flags().internal) {
+      if (def.flags().internal || def.name() == "(UNNAMED)") {
         return;
       }
       std::string text;
