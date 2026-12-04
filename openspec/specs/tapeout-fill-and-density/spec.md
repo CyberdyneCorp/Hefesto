@@ -240,6 +240,8 @@ Limits (strict `<` min, else strict `>` max):
 | LI1, MET1–MET4 | 0.35 | 0.60 |
 | MET5 | 0.45 | 0.76 |
 
+These are the bounds of the bundled rule set `sky130-checkdensity`. The check SHALL take its bounds from the rule set in use (the project's or PDK pack's definition of that id wins, Q-TAPEOUT-45): each layer uses the first `window`-scope rule and the first `global`-scope rule whose layer is its density layer (`fom_all`, `poly_all`, `li_all`, `m1_all` … `m5_all`). A layer with no blocking rule of a scope in that set is measured but not bounded in that scope. The error lines print the bound in use (`NN%`, or the shortest decimal form when the bound is not a whole percentage).
+
 POLY is measured and reported but has no limit (see Q-TAPEOUT-16). The true-window value of Q-TAPEOUT-5 for a window that includes the fractional last row or column SHALL take both the covered area and the window area inside the extent (Q-TAPEOUT-75). The reference prints the local-interconnect layer as `LI` (`LI Density:`, `***Error:  LI Density < 35%`), not `LI1`; the exact output SHALL use `LI`.
 
 Output SHALL be, in this order:
@@ -276,6 +278,11 @@ Compatibility: exact
 - **GIVEN** a 735 µm × 700 µm layout whose last tile column carries met1 paint beyond the extent
 - **WHEN** the density check runs
 - **THEN** the true-window value of window (1, 0) SHALL count only the covered area inside the extent, divided by the window area inside the extent
+
+#### Scenario: Bounds from the rule set in use
+- **GIVEN** a project rule set `sky130-checkdensity` whose MET1 window and global rules have max 0.65, and a layout whose MET1 windows are all 0.62
+- **WHEN** the density check runs
+- **THEN** no MET1 error SHALL be printed, and a MET1 window above 0.65 SHALL print `***Error:  MET1 Density > 65%`
 
 ### Requirement: Density rule sets
 Each PDK profile SHALL define density rules as data. Each rule has:
@@ -435,11 +442,11 @@ Compatibility: native
 - **THEN** the fill SHALL be written on the x/28 layers, as with the recipe option `gds_layers = "x28"`
 
 ### Requirement: Fill and density input limits
-Fill and density SHALL enforce these limits in both `magic-compat` modes (Q-TAPEOUT-46). At a limit the operation SHALL stop with `TAPEOUT-FILLGEN-003` or `TAPEOUT-DENSITY-007`, naming the limit and the value, and SHALL write nothing and leave the previous fill unchanged. For a recipe or rule-set file, the size, nesting-depth and count limits stop the lookup the same way (`TAPEOUT-FILLGEN-003` for recipes, layers, size and depth; `TAPEOUT-DENSITY-007` for rules); a value out of range inside the file (sizes, halo, densities, GDS numbers) SHALL instead reject that file, and lookup SHALL go on with the next file, as Requirement: Fill recipe and rule-set data states (Q-TAPEOUT-121).
+Fill and density SHALL enforce these limits in both `magic-compat` modes (Q-TAPEOUT-46). At a limit the operation SHALL stop with `TAPEOUT-FILLGEN-003` or `TAPEOUT-DENSITY-007`, naming the limit and the value, and SHALL write nothing and leave the previous fill unchanged. For a recipe or rule-set file, the size, nesting-depth and count limits stop the lookup the same way (`TAPEOUT-FILLGEN-003` for recipes, layers, `x28_map` rows, size and depth; `TAPEOUT-DENSITY-007` for rules); a value out of range inside the file (sizes, halo, densities, GDS numbers) SHALL instead reject that file, and lookup SHALL go on with the next file, as Requirement: Fill recipe and rule-set data states (Q-TAPEOUT-121).
 
 | input | limit |
 |---|---|
-| recipe or rule-set file | 1 MiB; nesting depth 64 (Q-TAPEOUT-120); 256 recipes and 1,024 rules per file; 64 fill layers per recipe |
+| recipe or rule-set file | 1 MiB; nesting depth 64 (Q-TAPEOUT-120); 256 recipes and 1,024 rules per file; 64 fill layers and 64 `x28_map` rows per recipe |
 | tile, window and step sizes | 1 µm to 100 mm; halo at most half the tile |
 | sky130 fill tiles per run | 65,536 |
 | density tiles or windows per rule | 4,194,304 |

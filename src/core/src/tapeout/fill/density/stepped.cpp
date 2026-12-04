@@ -16,11 +16,14 @@
 #include "hefesto/tapeout/fill/density/stepped.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstdio>
 #include <cstdint>
 #include <limits>
 #include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -133,15 +136,15 @@ bool differs(double reference, double true_value) noexcept {
 class Aggregation {
  public:
   Aggregation(const SteppedShape& s, std::span<const SteppedTile> tiles, const RunControls& controls,
-              std::uint64_t done)
-      : s_(s), tiles_(tiles), controls_(controls), done_(done), total_(stepped_progress_total(s)) {}
+              std::uint64_t done, const SteppedBounds& bounds)
+      : s_(s), tiles_(tiles), controls_(controls), bounds_(bounds), done_(done), total_(stepped_progress_total(s)) {}
 
   diag::Outcome<SteppedResult> run() {
     SteppedResult out;
     out.shape = s_;
-    const auto& layers = stepped_layers();
+    out.bounds = bounds_;
     for (std::size_t l = 0; l < kSteppedLayerCount; ++l) {
-      const diag::Status st = layer(layers[l], columns(tiles_, l), out.layers[l]);
+      const diag::Status st = layer(l, columns(tiles_, l), out.layers[l]);
       if (!st.ok()) {
         return st.error();
       }
@@ -173,20 +176,20 @@ class Aggregation {
     }
   }
 
-  diag::Status layer(const SteppedLayer& layer, const LayerColumns& c, SteppedLayerResult& out) {
+  diag::Status layer(std::size_t l, const LayerColumns& c, SteppedLayerResult& out) {
     out.windows = SteppedWindows(s_);
     out.windows.reserve(static_cast<std::size_t>(s_.window_count()));
     for (std::int64_t y = 0; y + kInner < s_.ytiles; ++y) {
       if (cancelled()) {
         return diag::make(codes::kDensityCancelled, "The density check was cancelled; nothing was reported.");
       }
-      window_row(layer, c, y, out);
+      window_row(bounds_.window[l], c, y, out);
       row_done();
     }
     out.global.reference = global_reference(c.reference, s_);
     out.global.true_value = area_sum(c, tiles_, s_, 0, 0, s_.xtiles, s_.ytiles).value();
     out.global.differs = differs(out.global.reference, out.global.true_value);
-    out.global.check = check_bounds(layer, out.global.reference);
+    out.global.check = check_bounds(bounds_.global[l], out.global.reference);
     out.pass = out.pass && passes(out.global.check);
     return diag::Done{};
   }
@@ -194,9 +197,39 @@ class Aggregation {
   const SteppedShape& s_;
   std::span<const SteppedTile> tiles_;
   const RunControls& controls_;
+  const SteppedBounds& bounds_;
   std::uint64_t done_;
   std::uint64_t total_;
 };
+
+// The first rule of `scope` on density layer `cif_layer`; nullptr if none.
+const DensityRule* rule_for(const RuleSet& rules, std::string_view cif_layer, RuleScope scope) {
+  const auto it = std::find_if(rules.rules.begin(), rules.rules.end(), [&](const DensityRule& r) {
+    return r.scope == scope && r.layer == cif_layer;
+  });
+  return it == rules.rules.end() ? nullptr : &*it;
+}
+
+// `layer` bounded by `rule`; unbounded when there is no blocking rule.
+SteppedLayer bounded_by(SteppedLayer layer, const DensityRule* rule) {
+  const bool bounded = rule != nullptr && rule->blocking;
+  layer.min = bounded ? rule->min : std::nullopt;
+  layer.max = bounded ? rule->max : std::nullopt;
+  return layer;
+}
+
+// A bound as the error lines print it: whole percentages as integers (the
+// script's `33%`), any other value in the shortest form (`65.5%`).
+std::string percent(double fraction) {
+  const double p = fraction * 100.0;
+  const double whole = std::round(p);
+  if (std::fabs(p - whole) < 1e-9) {
+    return std::to_string(static_cast<long long>(whole));
+  }
+  std::array<char, 32> buf{};
+  std::snprintf(buf.data(), buf.size(), "%g", p);
+  return buf.data();
+}
 
 constexpr std::uint8_t kDiffersBit = 4;
 constexpr std::uint8_t kCheckMask = 3;
@@ -207,16 +240,31 @@ const std::array<SteppedLayer, kSteppedLayerCount>& stepped_layers() noexcept {
   // check_density.py lines 449-452 (FOM), 455-480 (POLY, no limit), 509-512
   // (LI), 541-641 (MET1-MET4), 670-673 (MET5).
   static const std::array<SteppedLayer, kSteppedLayerCount> kLayers{{
-      {"FOM", "fom_all", 0.33, 0.57, 33, 57},
-      {"POLY", "poly_all", std::nullopt, std::nullopt, 0, 0},
-      {"LI", "li_all", 0.35, 0.60, 35, 60},
-      {"MET1", "m1_all", 0.35, 0.60, 35, 60},
-      {"MET2", "m2_all", 0.35, 0.60, 35, 60},
-      {"MET3", "m3_all", 0.35, 0.60, 35, 60},
-      {"MET4", "m4_all", 0.35, 0.60, 35, 60},
-      {"MET5", "m5_all", 0.45, 0.76, 45, 76},
+      {"FOM", "fom_all", 0.33, 0.57},
+      {"POLY", "poly_all", std::nullopt, std::nullopt},
+      {"LI", "li_all", 0.35, 0.60},
+      {"MET1", "m1_all", 0.35, 0.60},
+      {"MET2", "m2_all", 0.35, 0.60},
+      {"MET3", "m3_all", 0.35, 0.60},
+      {"MET4", "m4_all", 0.35, 0.60},
+      {"MET5", "m5_all", 0.45, 0.76},
   }};
   return kLayers;
+}
+
+const SteppedBounds& bundled_stepped_bounds() {
+  static const SteppedBounds kBounds{stepped_layers(), stepped_layers(), {}, {}};
+  return kBounds;
+}
+
+SteppedBounds stepped_bounds(const RuleSet& rules) {
+  SteppedBounds out{stepped_layers(), stepped_layers(), rules.id, rules.origin};
+  for (std::size_t l = 0; l < kSteppedLayerCount; ++l) {
+    const std::string_view cif = stepped_layers()[l].cif_layer;
+    out.window[l] = bounded_by(out.window[l], rule_for(rules, cif, RuleScope::window));
+    out.global[l] = bounded_by(out.global[l], rule_for(rules, cif, RuleScope::global));
+  }
+  return out;
 }
 
 BoundCheck check_bounds(const SteppedLayer& layer, double value) noexcept {
@@ -234,10 +282,10 @@ BoundCheck check_bounds(const SteppedLayer& layer, double value) noexcept {
 
 std::string stepped_error_line(const SteppedLayer& layer, BoundCheck check) {
   if (check == BoundCheck::below) {
-    return "***Error:  " + std::string{layer.name} + " Density < " + std::to_string(layer.min_percent) + "%";
+    return "***Error:  " + std::string{layer.name} + " Density < " + percent(*layer.min) + "%";
   }
   if (check == BoundCheck::above) {
-    return "***Error:  " + std::string{layer.name} + " Density > " + std::to_string(layer.max_percent) + "%";
+    return "***Error:  " + std::string{layer.name} + " Density > " + percent(*layer.max) + "%";
   }
   return {};
 }
@@ -338,12 +386,14 @@ std::uint64_t stepped_progress_total(const SteppedShape& shape) noexcept {
 }
 
 diag::Outcome<SteppedResult> aggregate_stepped(const SteppedShape& shape, std::span<const SteppedTile> tiles,
-                                               const RunControls& controls, std::uint64_t done) {
-  return Aggregation(shape, tiles, controls, done).run();
+                                               const RunControls& controls, std::uint64_t done,
+                                               const SteppedBounds& bounds) {
+  return Aggregation(shape, tiles, controls, done, bounds).run();
 }
 
-SteppedResult aggregate_stepped(const SteppedShape& shape, std::span<const SteppedTile> tiles) {
-  diag::Outcome<SteppedResult> out = aggregate_stepped(shape, tiles, RunControls{}, 0);
+SteppedResult aggregate_stepped(const SteppedShape& shape, std::span<const SteppedTile> tiles,
+                                const SteppedBounds& bounds) {
+  diag::Outcome<SteppedResult> out = aggregate_stepped(shape, tiles, RunControls{}, 0, bounds);
   return std::move(out).value();  // never cancelled
 }
 

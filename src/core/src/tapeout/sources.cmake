@@ -5,7 +5,7 @@
 # is shared by the four M13 tapeout changes (protocol of
 # openspec/changes/m13-tapeout-shuttle/design.md D3); each owns one
 # subdirectory, included here only once it exists:
-#   fill/      m13-tapeout-fill      (TAPEOUT-FILLGEN-*, TAPEOUT-DENSITY-*)
+#   fill/      m13-tapeout-fill      (TAPEOUT-FILL-*)
 #   sealring/  m13-tapeout-sealring  (TAPEOUT-SEALRING-*)
 #   signoff/   m13-tapeout-signoff   (TAPEOUT-SIGNOFF-*)
 #   shuttle/   m13-tapeout-shuttle   (TAPEOUT-SHUTTLE-*)

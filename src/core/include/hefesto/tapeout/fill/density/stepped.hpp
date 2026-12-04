@@ -12,7 +12,9 @@
 // - every 700 µm window (10 x 10 tiles, step one tile) and the whole chip
 //   weighted as the script weighs them, in the script's floating-point order;
 // - the script's limits and error lines; POLY measured but never bounded
-//   (Q-TAPEOUT-16);
+//   (Q-TAPEOUT-16); the limits come from the rule set in use (the bundled
+//   `sky130-checkdensity`, or the project's or PDK pack's definition of it,
+//   Q-TAPEOUT-45), the script's own when no rule set is given;
 // - alongside each reference value the true-window density (the covered
 //   area over the window's area inside the extent), flagged where the two
 //   differ by 0.001 or more; the verdict uses the reference values
@@ -37,6 +39,7 @@
 #include "hefesto/db/geometry.hpp"
 #include "hefesto/diag/outcome.hpp"
 #include "hefesto/tapeout/fill/api.hpp"
+#include "hefesto/tapeout/fill/recipe/recipe.hpp"
 
 namespace hefesto::editor {
 struct EditorState;
@@ -57,12 +60,10 @@ struct SteppedLayer {
   std::string_view name;
   /// The `density` output-style layer measured (`fom_all`, …).
   std::string_view cif_layer;
-  /// Bounds: fails when the value is < min, else when > max (strict).
+  /// Bounds: fails when the value is < min, else when > max (strict). The
+  /// error lines print them as percentages (`< 33%`).
   std::optional<double> min;
   std::optional<double> max;
-  /// The bounds as the error lines print them (`< 33%`).
-  int min_percent = 0;
-  int max_percent = 0;
 
   /// POLY: measured and printed, never bounded (Q-TAPEOUT-16).
   [[nodiscard]] bool informational() const noexcept { return !min && !max; }
@@ -70,6 +71,26 @@ struct SteppedLayer {
 
 /// FOM, POLY, LI, MET1..MET5 with the limits of check_density.py.
 [[nodiscard]] const std::array<SteppedLayer, kSteppedLayerCount>& stepped_layers() noexcept;
+
+/// The bounds the check applies: per layer (stepped_layers() order), one set
+/// for the windows and one for the whole chip, and the file they came from.
+struct SteppedBounds {
+  std::array<SteppedLayer, kSteppedLayerCount> window;
+  std::array<SteppedLayer, kSteppedLayerCount> global;
+  /// The rule set's id and origin (the file it was read from); empty for the
+  /// script's own limits.
+  std::string rule_set;
+  std::string origin;
+};
+
+/// The script's own limits, for windows and the whole chip alike.
+[[nodiscard]] const SteppedBounds& bundled_stepped_bounds();
+
+/// The bounds of `rules`: each layer takes the first window-scope and the
+/// first global-scope rule whose `layer` is its density layer (`m1_all`, ...).
+/// A layer the set has no blocking rule for is measured but not bounded, as
+/// POLY is (the rule set in use is the whole definition, Q-TAPEOUT-45).
+[[nodiscard]] SteppedBounds stepped_bounds(const RuleSet& rules);
 
 /// The outcome of one value against its layer's bounds.
 enum class BoundCheck : std::uint8_t { pass, below, above, unbounded };
@@ -174,6 +195,7 @@ struct SteppedResult {
   SteppedShape shape;
   bool fixed_bbox = false;  // the extent came from FIXED_BBOX
   std::array<SteppedLayerResult, kSteppedLayerCount> layers;  // stepped_layers() order
+  SteppedBounds bounds;     // the bounds checked (error lines, the rule set's source)
   bool pass = true;         // the verdict, on the reference values
 };
 
@@ -188,7 +210,7 @@ struct SteppedResult {
 /// window row of each layer.
 [[nodiscard]] std::uint64_t stepped_progress_total(const SteppedShape& shape) noexcept;
 
-/// Steps 6-7 and the limits on measured tiles (`tiles` row-major, one per
+/// Steps 6-7 and the limits (`bounds`) on measured tiles (`tiles` row-major, one per
 /// tile of `shape`; shape checked by check_stepped_shape). The reference
 /// values are summed exactly as CPython >= 3.12 does (builtin sum() of
 /// floats is Neumaier-compensated), so they match the script bit for bit.
@@ -197,9 +219,11 @@ struct SteppedResult {
 /// row, counting on from `done` towards stepped_progress_total().
 [[nodiscard]] diag::Outcome<SteppedResult> aggregate_stepped(const SteppedShape& shape,
                                                              std::span<const SteppedTile> tiles,
-                                                             const RunControls& controls, std::uint64_t done);
+                                                             const RunControls& controls, std::uint64_t done,
+                                                             const SteppedBounds& bounds = bundled_stepped_bounds());
 /// The same, never cancelled and without progress.
-[[nodiscard]] SteppedResult aggregate_stepped(const SteppedShape& shape, std::span<const SteppedTile> tiles);
+[[nodiscard]] SteppedResult aggregate_stepped(const SteppedShape& shape, std::span<const SteppedTile> tiles,
+                                              const SteppedBounds& bounds = bundled_stepped_bounds());
 
 /// CPython's builtin sum() over floats (Neumaier compensation, start 0).
 [[nodiscard]] double python_sum(std::span<const double> values) noexcept;
@@ -214,6 +238,9 @@ struct SteppedRequest {
   std::int64_t step = 0;
   /// The Q-MASK-325 split-tile rule and the flatten's compat behaviour.
   bool magic_compat = true;
+  /// The rule set whose bounds apply (stepped_bounds()); nullptr = the
+  /// script's own limits. Not owned; read during the call only.
+  const RuleSet* rules = nullptr;
   /// cancel (checked before every tile and every window row; set = stop
   /// with TAPEOUT-DENSITY-009), progress (after every tile and window row,
   /// (steps done, stepped_progress_total()), from any worker thread but

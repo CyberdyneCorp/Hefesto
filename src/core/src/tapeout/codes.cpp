@@ -5,7 +5,7 @@
 // the four M13 tapeout changes (openspec/changes/m13-tapeout-shuttle/design.md
 // D3). Each change owns one fragment, compiled in only once it exists:
 //
-//   tapeout/fill/codes.inc      TAPEOUT-FILLGEN-*, TAPEOUT-DENSITY-*  m13-tapeout-fill
+//   tapeout/fill/codes.inc      TAPEOUT-FILL-*      m13-tapeout-fill
 //   tapeout/sealring/codes.inc  TAPEOUT-SEALRING-*  m13-tapeout-sealring
 //   tapeout/signoff/codes.inc   TAPEOUT-SIGNOFF-*   m13-tapeout-signoff
 //   tapeout/shuttle/codes.inc   TAPEOUT-SHUTTLE-*   m13-tapeout-shuttle

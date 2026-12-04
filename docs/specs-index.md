@@ -3,7 +3,7 @@
 Normative specs live in `openspec/specs/`; conventions in `docs/spec-conventions.md`; delivery plan in `docs/roadmap.md`.
 Each area has an open-questions log (`docs/decisions/open-questions/<AREA>.md`) and a golden-case inventory (`tests/golden/<AREA>/CASES.md`).
 
-**Totals:** 162 capabilities, 2003 requirements, 4187 scenarios, 1277 open questions.
+**Totals:** 162 capabilities, 2003 requirements, 4188 scenarios, 1277 open questions.
 
 ## Hefesto product (native)
 
@@ -224,7 +224,7 @@ Open questions: [117](decisions/open-questions/TAPEOUT.md) · Golden cases: [CAS
 
 | Capability | Req | Scen | Purpose |
 |---|---|---|---|
-| [`tapeout-fill-and-density`](../openspec/specs/tapeout-fill-and-density/spec.md) | 18 | 36 | Defines how Hefesto generates metal, poly and diffusion fill and checks layout density before tapeout: - per-PDK fill recipes - density windows and limits - the reports |
+| [`tapeout-fill-and-density`](../openspec/specs/tapeout-fill-and-density/spec.md) | 18 | 37 | Defines how Hefesto generates metal, poly and diffusion fill and checks layout density before tapeout: - per-PDK fill recipes - density windows and limits - the reports |
 | [`tapeout-seal-ring`](../openspec/specs/tapeout-seal-ring/spec.md) | 16 | 24 | Defines how Hefesto generates the die seal ring for each supported PDK and places it around a chip. Where the PDK ships a Magic-based generator, Hefesto reproduces its geometry exa… |
 | [`tapeout-shuttle-packages`](../openspec/specs/tapeout-shuttle-packages/spec.md) | 14 | 35 | Defines how Hefesto exports a design as a submission package for an open shuttle program. A package contains: - the files the program requires, under the required names and folder … |
 | [`tapeout-signoff-checklist`](../openspec/specs/tapeout-signoff-checklist/spec.md) | 26 | 48 | Defines Hefesto's sign-off checklist. It is an ordered, reproducible set of checks that runs on the exact GDS to be submitted. Its result tells the user whether the design is ready… |

@@ -21,6 +21,8 @@
 #include "density_fixture.hpp"
 #include "hefesto/db/property.hpp"
 #include "hefesto/tapeout/fill/density/stepped.hpp"
+#include "hefesto/tapeout/fill/recipe/catalog.hpp"
+#include "hefesto/tapeout/fill/recipe/limits.hpp"
 
 namespace hefesto::tapeout::fill::test {
 
@@ -396,6 +398,89 @@ TEST_CASE("The stepped check is independent of the thread count",
     CHECK(x.global.reference == y.global.reference);
     CHECK(x.global.true_value == y.global.true_value);
   }
+}
+
+namespace {
+
+// A project definition of the bundled rule-set id with MET1 bounded at 0.65
+// (window and whole chip), as the "Project override" scenario has it.
+constexpr const char* kProjectRules = R"({"schema": 1, "family": "sky130", "rule_sets": [
+  {"id": "sky130-checkdensity", "pdks": ["sky130A"], "default": true, "kind": "check-density",
+   "rules": [{"id": "MET1", "layer": "m1_all", "scope": "window", "window_um": 700, "step_um": 70,
+              "min": 0.35, "max": 0.65, "source": {"file": "project", "ref": "local"}},
+             {"id": "MET1.global", "layer": "m1_all", "scope": "global",
+              "min": 0.35, "max": 0.65, "source": {"file": "project", "ref": "local"}}]}]})";
+
+RuleSet project_rules() {
+  diag::Outcome<CatalogFile> file = parse_catalog_json(kProjectRules, "project:fill.json", Limits{});
+  REQUIRE(file.ok());
+  REQUIRE(file.value().rule_sets.size() == 1);
+  return file.value().rule_sets.front();
+}
+
+}  // namespace
+
+TEST_CASE("Project override: the stepped check applies the project bounds", "[cap:tapeout-fill-and-density][req:Fill recipe and rule-set data]") {
+  // Regression: the stepped check used compiled-in bounds and ignored the
+  // rule set, so a project's MET1 max of 0.65 could not apply.
+  const RuleSet rules = project_rules();
+  const SteppedBounds bounds = stepped_bounds(rules);
+  CHECK(bounds.window[kMet1].max == 0.65);
+  CHECK(bounds.global[kMet1].max == 0.65);
+  CHECK(bounds.rule_set == "sky130-checkdensity");
+  CHECK(bounds.origin == "project:fill.json");
+  // The project set is the whole definition: layers it does not bound are
+  // measured only.
+  CHECK(bounds.window[kFom].informational());
+  CHECK(bounds.global[kFom].informational());
+
+  const SteppedShape s = stepped_shape(Rect{0, 0, 700, 700}, kStep, kStep);
+  const std::vector<SteppedTile> tiles = uniform_tiles(s, kMet1, 0.62);
+  const SteppedResult bundled = aggregate_stepped(s, tiles);
+  CHECK(bundled.layers[kMet1].windows[0].check == BoundCheck::above);
+  CHECK_FALSE(bundled.layers[kMet1].pass);
+  CHECK_FALSE(bundled.pass);
+  CHECK(bundled.bounds.origin.empty());
+
+  const SteppedResult project = aggregate_stepped(s, tiles, bounds);
+  CHECK(project.layers[kMet1].windows[0].check == BoundCheck::pass);
+  CHECK(project.layers[kMet1].global.check == BoundCheck::pass);
+  CHECK(project.layers[kMet1].pass);
+  CHECK(project.pass);
+  CHECK(project.bounds.origin == "project:fill.json");
+  CHECK(stepped_error_line(project.bounds.window[kMet1], BoundCheck::above) == "***Error:  MET1 Density > 65%");
+}
+
+TEST_CASE("Bounds from the rule set in use",
+          "[cap:tapeout-fill-and-density][req:sky130 stepped density check]") {
+  RuleSet rules = project_rules();
+  for (DensityRule& r : rules.rules) {
+    r.max = 0.455;  // below the fixture's 0.5
+  }
+  DensityFixture f;
+  db::CellDef& top = f.cell("chip");
+  f.background(top, Rect{0, 0, 700, 700});
+  f.half_metal1(top, Rect{0, 0, 700, 700}, 70);
+  SteppedRequest req = request(f, top);
+  req.rules = &rules;
+  const diag::Outcome<SteppedResult> r = stepped_check(req);
+  REQUIRE(r.ok());
+  const SteppedLayerResult& met1 = r.value().layers[kMet1];
+  CHECK(met1.windows[0].check == BoundCheck::above);
+  CHECK(met1.global.check == BoundCheck::above);
+  CHECK_FALSE(r.value().pass);
+  CHECK(stepped_error_line(r.value().bounds.window[kMet1], BoundCheck::above) ==
+        "***Error:  MET1 Density > 45.5%");
+  // FOM is empty but has no bound in this set.
+  CHECK(r.value().layers[kFom].pass);
+}
+
+TEST_CASE("A non-blocking rule leaves its layer unbounded", "[cap:tapeout-fill-and-density][req:Density rule sets]") {
+  RuleSet rules = project_rules();
+  rules.rules.front().blocking = false;
+  const SteppedBounds bounds = stepped_bounds(rules);
+  CHECK(bounds.window[kMet1].informational());
+  CHECK(bounds.global[kMet1].max == 0.65);
 }
 
 }  // namespace hefesto::tapeout::fill::test

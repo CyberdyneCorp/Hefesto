@@ -299,8 +299,10 @@ diag::Outcome<SteppedResult> stepped_check(const SteppedRequest& request) {
   if (!tiles.ok()) {
     return tiles.error();
   }
+  const SteppedBounds bounds = request.rules != nullptr ? stepped_bounds(*request.rules) : bundled_stepped_bounds();
   diag::Outcome<SteppedResult> result = aggregate_stepped(grid.value().shape, tiles.value(), request.controls,
-                                                         static_cast<std::uint64_t>(grid.value().shape.tile_count()));
+                                                         static_cast<std::uint64_t>(grid.value().shape.tile_count()),
+                                                         bounds);
   if (result.ok()) {
     result.value().fixed_bbox = grid.value().fixed_bbox;
   }
