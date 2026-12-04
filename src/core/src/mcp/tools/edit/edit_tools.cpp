@@ -379,6 +379,15 @@ class SetAside {
   bool kept_ = false;
 };
 
+/// The project-relative `path` save_cell may write: no absolute path or
+/// `..` (lexically), then the host's check with links resolved (Q-AGENT-24).
+diag::Status writable_path(CallContext& ctx, const std::string& path, const std::string& file) {
+  if (diag::Status checked = support::relative_path(path); !checked.ok()) {
+    return checked;
+  }
+  return ctx.check_path ? ctx.check_path(file, true) : diag::Status{diag::Done{}};
+}
+
 ToolResult save_cell(CallContext& ctx, const Json& args) {
   const auto def = support::edit_cell(ctx, args);
   if (!def) {
@@ -388,14 +397,9 @@ ToolResult save_cell(CallContext& ctx, const Json& args) {
   if (path.empty()) {
     return support::error(codes::kSchemaMismatch, "The path is empty.");
   }
-  if (const diag::Status checked = support::relative_path(path); !checked.ok()) {
-    return support::error(checked.error());
-  }
   const std::string file = path.ends_with(".mag") || path.ends_with(".tcl") ? path : path + ".mag";
-  if (ctx.check_path) {
-    if (const diag::Status allowed = ctx.check_path(file, true); !allowed.ok()) {
-      return support::error(allowed.error());  // a link out of the project (Q-AGENT-24)
-    }
+  if (const diag::Status allowed = writable_path(ctx, path, file); !allowed.ok()) {
+    return support::error(allowed.error());
   }
   const bool overwrite = args.value("overwrite", false);
   const bool exists = ctx.files != nullptr && ctx.files->exists(file);
