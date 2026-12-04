@@ -107,7 +107,7 @@ endfunction()
 
 foreach(_area IN ITEMS tech db cell display view pdk app undo select connect ui wiring drc hints
                       script pcell tools gui mask gds cif lef def oasis extflat extract schem view3d
-                      netlist extresist antenna lvs sim plot route tapeout)
+                      netlist extresist antenna lvs sim plot route tapeout digital)
   add_subdirectory(${_area})
 endforeach()
 
