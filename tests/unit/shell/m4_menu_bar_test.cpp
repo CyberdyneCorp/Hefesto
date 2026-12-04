@@ -362,9 +362,10 @@ TEST_CASE("the trusted sky130A startup puts its device menus on the menu bar",
   s.open_trusted_project();
   // Scenario "sky130 menus in a new window", as the desktop's bar shows it.
   const MenuBarView view = session_menu_bar(s.editor, false);
+  // M10 digital flow (Q-DIGITAL-33): the native Digital menu follows Magic's wrapper menus.
   CHECK(menu_titles(view) == std::vector<std::string>{"File", "Edit", "Cell", "Window", "Layers", "Drc", "Options",
-                                                 "Devices 1", "Devices 2"});
-  REQUIRE(view.divider == 7);
+                                                 "Digital", "Devices 1", "Devices 2"});
+  REQUIRE(view.divider == 8);
   const MenuBarMenu& devices1 = menu(view, "Devices 1");
   const MenuBarMenu& devices2 = menu(view, "Devices 2");
   CHECK(devices1.pdk);
@@ -425,6 +426,7 @@ TEST_CASE("declined sky130A scripts leave the bar without device menus",
   REQUIRE(s.run("shell_test_probe").ok());
   const MenuBarView view = session_menu_bar(s.editor, true);
   CHECK(view.divider == view.menus.size());
-  CHECK(menu_titles(view) == std::vector<std::string>{"File", "Edit", "Cell", "Window", "Layers", "Drc", "Options"});
+  CHECK(menu_titles(view) ==
+        std::vector<std::string>{"File", "Edit", "Cell", "Window", "Layers", "Drc", "Options", "Digital"});
   CHECK(s.editor.script.gencell.menus.menus.empty());  // the PDK script never ran
 }
