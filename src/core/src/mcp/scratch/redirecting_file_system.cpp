@@ -68,10 +68,27 @@ std::optional<Path> RedirectingFileSystem::redirect(const Path& path) const {
 }
 
 Path RedirectingFileSystem::read_path(const Path& path) {
-  if (const auto copy = redirect(path); copy && base_.exists(*copy)) {
-    return *copy;
+  const auto copy = redirect(path);
+  if (!copy) {
+    return path;
   }
-  return path;
+  // A project file removed or moved in this session is hidden: the scratch
+  // path (absent) answers for it.
+  return base_.exists(*copy) || is_hidden(*copy) ? *copy : path;
+}
+
+bool RedirectingFileSystem::is_hidden(const Path& copy) const {
+  const std::scoped_lock lock{mutex_};
+  return hidden_.contains(copy);
+}
+
+void RedirectingFileSystem::set_hidden(const Path& copy, bool hidden) {
+  const std::scoped_lock lock{mutex_};
+  if (hidden) {
+    hidden_.insert(copy);
+  } else {
+    hidden_.erase(copy);
+  }
 }
 
 diag::Outcome<Path> RedirectingFileSystem::write_path(const Path& path) {
@@ -82,6 +99,7 @@ diag::Outcome<Path> RedirectingFileSystem::write_path(const Path& path) {
   if (auto made = base_.create_directories(copy->parent_path()); !made) {
     return made.error();
   }
+  set_hidden(*copy, false);
   return *copy;
 }
 
@@ -106,13 +124,14 @@ diag::Status RedirectingFileSystem::write_atomic(const Path& path, std::string_v
 }
 
 diag::Status RedirectingFileSystem::append(const Path& path, std::string_view data) {
+  // Appending to a visible project file appends to its scratch copy, which
+  // starts as the project file's content.
+  const bool copy_first = redirect(path) && read_path(path) == path && base_.exists(path);
   auto target = write_path(path);
   if (!target) {
     return target.error();
   }
-  // Appending to a project file appends to its scratch copy, which starts
-  // as the project file's content.
-  if (target.value() != path && !base_.exists(target.value()) && base_.exists(path)) {
+  if (copy_first) {
     auto original = base_.read(path);
     if (!original) {
       return original.error();
@@ -142,7 +161,14 @@ diag::Outcome<std::vector<Path>> RedirectingFileSystem::list(const Path& directo
   if (!scratch) {
     return listed;
   }
-  std::vector<Path> out = listed ? std::move(listed).value() : std::vector<Path>{};
+  std::vector<Path> out;
+  if (listed) {
+    for (const auto& entry : listed.value()) {
+      if (exists(entry)) {  // not hidden
+        out.push_back(entry);
+      }
+    }
+  }
   for (const auto& entry : scratch.value()) {
     out.push_back(directory / entry.filename());
   }
@@ -162,21 +188,39 @@ diag::Status RedirectingFileSystem::rename(const Path& from, const Path& to) {
     return target.error();
   }
   const Path source = read_path(from);
-  if (source == from && redirect(from)) {
-    // A project file is never moved: its content is copied to the scratch target.
+  const auto from_copy = redirect(from);
+  if (source == from && from_copy) {
+    // A project file is never moved: its content is copied to the scratch
+    // target and the file is hidden from this session.
     auto text = base_.read(from);
     if (!text) {
       return text.error();
     }
-    return base_.write_atomic(target.value(), text.value());
+    diag::Status copied = base_.write_atomic(target.value(), text.value());
+    if (copied) {
+      set_hidden(*from_copy, true);
+    }
+    return copied;
   }
-  return base_.rename(source, target.value());
+  diag::Status moved = base_.rename(source, target.value());
+  if (moved && from_copy) {
+    set_hidden(*from_copy, true);
+  }
+  return moved;
 }
 
 diag::Status RedirectingFileSystem::remove(const Path& path) {
-  // Only the scratch copy is ever removed; the project file stays.
+  // Only the scratch copy is ever removed; the project file stays on disk
+  // and is hidden from this session.
   const auto copy = redirect(path);
-  return base_.remove(copy.value_or(path));
+  if (!copy) {
+    return base_.remove(path);
+  }
+  diag::Status removed = base_.remove(*copy);
+  if (removed) {
+    set_hidden(*copy, true);
+  }
+  return removed;
 }
 
 std::optional<std::filesystem::file_time_type> RedirectingFileSystem::modified_time(const Path& path) {

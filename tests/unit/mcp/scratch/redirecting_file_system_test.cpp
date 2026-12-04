@@ -43,12 +43,15 @@ TEST_CASE("scratch mode never changes or removes a project file",
   scratch::RedirectingFileSystem fs{local, project, "s2"};
   const auto root = fs.root();
 
-  REQUIRE(fs.remove(project / "a.mag").ok());
-  CHECK(std::filesystem::exists(project / "a.mag"));
   REQUIRE(fs.rename(project / "a.mag", project / "b.mag").ok());
   CHECK(read_file(project / "a.mag") == "a\n");
   CHECK_FALSE(std::filesystem::exists(project / "b.mag"));
   CHECK(read_file(root / "b.mag") == "a\n");
+  REQUIRE(fs.remove(project / "b.mag").ok());
+  CHECK_FALSE(std::filesystem::exists(root / "b.mag"));
+  REQUIRE(fs.write_atomic(project / "b.mag", "b\n").ok());
+  REQUIRE(fs.remove(project / "a.mag").ok());
+  CHECK(std::filesystem::exists(project / "a.mag"));
   REQUIRE(fs.append(project / "log.txt", "two\n").ok());
   CHECK(read_file(project / "log.txt") == "one\n");
   CHECK(fs.read(project / "log.txt").value() == "one\ntwo\n");
@@ -56,6 +59,37 @@ TEST_CASE("scratch mode never changes or removes a project file",
   const auto listed = fs.list(project);
   REQUIRE(listed.ok());
   CHECK(std::find(listed.value().begin(), listed.value().end(), project / "b.mag") != listed.value().end());
+}
+
+// Regression: save_cell with overwrite moves the old file aside before
+// `save`; in scratch mode the project file stayed visible, so `save` asked
+// whether to overwrite it and the call failed with MCP-TOOL-007.
+TEST_CASE("a project file moved or removed in scratch mode is hidden from the session",
+          "[cap:agent-mcp-server][req:Scratch-session isolation]") {
+  TestDir dir;
+  const auto project = dir.path() / "p";
+  write_file(project / "lib" / "inv.mag", "original\n");
+  write_file(project / "lib" / "nand.mag", "nand\n");
+  hefesto::platform::LocalFileSystem local;
+  scratch::RedirectingFileSystem fs{local, project, "s4"};
+
+  REQUIRE(fs.rename(project / "lib" / "inv.mag", project / "lib" / "inv.mag.aside").ok());
+  CHECK_FALSE(fs.exists(project / "lib" / "inv.mag"));
+  CHECK_FALSE(fs.read(project / "lib" / "inv.mag").ok());
+  CHECK(fs.read(project / "lib" / "inv.mag.aside").value() == "original\n");
+  REQUIRE(fs.write_atomic(project / "lib" / "inv.mag", "new\n").ok());  // a write shows it again
+  CHECK(fs.read(project / "lib" / "inv.mag").value() == "new\n");
+  CHECK(read_file(project / "lib" / "inv.mag") == "original\n");
+
+  REQUIRE(fs.remove(project / "lib" / "nand.mag").ok());
+  CHECK_FALSE(fs.exists(project / "lib" / "nand.mag"));
+  const auto listed = fs.list(project / "lib");
+  REQUIRE(listed.ok());
+  CHECK(std::find(listed.value().begin(), listed.value().end(), project / "lib" / "nand.mag") ==
+        listed.value().end());
+  CHECK(read_file(project / "lib" / "nand.mag") == "nand\n");  // still on disk
+  REQUIRE(fs.append(project / "lib" / "nand.mag", "fresh\n").ok());
+  CHECK(fs.read(project / "lib" / "nand.mag").value() == "fresh\n");  // not the hidden content
 }
 
 TEST_CASE("scratch mode leaves paths outside the project alone",

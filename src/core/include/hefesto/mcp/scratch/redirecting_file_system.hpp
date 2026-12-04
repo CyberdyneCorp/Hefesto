@@ -7,14 +7,19 @@
 // write under the project folder to
 // `<project>/.hefesto/mcp/scratch/<session id>/<relative path>` and reads a
 // path from there when the scratch folder holds it, so the agent sees what
-// it saved and never changes a project file. Paths outside the project pass
-// through unchanged (the base file system decides on them).
+// it saved and never changes a project file. A project file the session
+// removes or moves away stays on disk and is hidden from the session (a
+// whiteout), so a save that first moves the old file aside sees no file to
+// overwrite. Paths outside the project pass through unchanged (the base file
+// system decides on them).
 //
 // Owner: SCRATCH (design D3; round 1 headless only).
 
 #pragma once
 
+#include <mutex>
 #include <optional>
+#include <set>
 #include <string_view>
 #include <vector>
 
@@ -64,10 +69,16 @@ class RedirectingFileSystem final : public platform::FileSystem {
   [[nodiscard]] platform::Path read_path(const platform::Path& path);
   /// The path a write of `path` uses, with its parent folder created.
   [[nodiscard]] diag::Outcome<platform::Path> write_path(const platform::Path& path);
+  [[nodiscard]] bool is_hidden(const platform::Path& copy) const;
+  void set_hidden(const platform::Path& copy, bool hidden);
 
   platform::FileSystem& base_;
   platform::Path project_;  // absolute, normalized
   platform::Path root_;     // the session's scratch folder
+  mutable std::mutex mutex_;
+  /// Scratch paths of project files removed or moved away in this session:
+  /// the project file stays on disk but the session no longer sees it.
+  std::set<platform::Path> hidden_;
 };
 
 }  // namespace hefesto::mcp::scratch
