@@ -275,6 +275,8 @@ The Desktop Alpha macOS half is still **not signed off**: every 13.6 step now pa
 
 Linux (X11 and Wayland) and the reference-hardware checks: not available on this machine; open.
 
+Re-check on the PR #179 build (branch `desktop-zorder-keycapture` at c050c1a6, which includes main; macos-release, OS-posted pointer and keys, the front application checked before every key): the key-binding capture is signed off 2026-12-04 by the user (delegated; checked on the user's M3 Pro: `panel keys show`, Add binding and the key `m` show "Key: m", the "▲ m is bound to “move”" warning and Replace with the Command field left empty; typed `findbox zoom` and Replace bind `m  findbox zoom` in the sheet and the Keys tab; Reset table restores `m  move`). With it, the **Desktop Alpha macOS half is signed off 2026-12-04 by the user** (delegated; checked on the user's M3 Pro: every 13.6 step and every M2 carry-over check above passes on macOS; checked on the PR #179 build for the key capture, which is not merged yet). The Linux half (X11 and Wayland) stays open, so 13.6 stays unticked. Also seen on that build: Cmd-W closes the PCell dialog and the main window is key again with its menus.
+
 ## Raven gaps and spec/board differences
 
 Reported as open items by SHELL (task 10.6).
