@@ -50,6 +50,17 @@ std::string read_text(const fs::path& path) {
   return s.str();
 }
 
+std::vector<std::string> split_lines(const std::string& text) {
+  std::vector<std::string> lines;
+  std::size_t start = 0;
+  while (start < text.size()) {
+    const auto end = text.find('\n', start);
+    lines.push_back(text.substr(start, end == std::string::npos ? std::string::npos : end - start));
+    start = end == std::string::npos ? text.size() : end + 1;
+  }
+  return lines;
+}
+
 void write_text(const fs::path& path, std::string_view text) {
   fs::create_directories(path.parent_path());
   std::ofstream out{path, std::ios::binary | std::ios::trunc};
@@ -90,13 +101,30 @@ class McpFixture {
     std::string err;
   };
 
-  // Runs `hefesto-cli mcp <args>` in-process with `input` on its standard input.
-  Result run(Args args, std::string_view input = {}) {
-    const fs::path in_path = root_ / "in.txt";
+  // Runs `hefesto-cli mcp <args>` in-process with `input` on its standard
+  // input. With `wait_for`, the input stays open until the output holds it
+  // (the end of input cancels calls still queued, as a client's closing
+  // does).
+  Result run(Args args, std::string_view input = {}, std::string_view wait_for = {}) {
     const fs::path out_path = root_ / "out.txt";
-    write_text(in_path, input);
-    const int in_fd = ::open(in_path.c_str(), O_RDONLY);
+    int pipe_fds[2] = {-1, -1};
+    REQUIRE(::pipe(pipe_fds) == 0);
+    const int in_fd = pipe_fds[0];
     const int out_fd = ::open(out_path.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0600);
+    std::thread feeder{[&, write_fd = pipe_fds[1]] {
+      std::string_view rest = input;
+      while (!rest.empty()) {
+        const ssize_t n = ::write(write_fd, rest.data(), rest.size());
+        if (n <= 0) {
+          break;
+        }
+        rest.remove_prefix(static_cast<std::size_t>(n));
+      }
+      for (int i = 0; i < 800 && !wait_for.empty() && read_text(out_path).find(wait_for) == std::string::npos; ++i) {
+        std::this_thread::sleep_for(std::chrono::milliseconds{25});
+      }
+      ::close(write_fd);
+    }};
     std::FILE* err = std::tmpfile();
     REQUIRE(in_fd >= 0);
     REQUIRE(out_fd >= 0);
@@ -110,6 +138,7 @@ class McpFixture {
     io.handle_signals = false;
     Result result;
     result.status = cli::run_mcp(args, io);
+    feeder.join();
     ::close(in_fd);
     ::close(out_fd);
     result.out = read_text(out_path);
@@ -137,17 +166,6 @@ class McpFixture {
   fs::path root_;
   std::optional<std::string> saved_home_;
 };
-
-std::vector<std::string> split_lines(const std::string& text) {
-  std::vector<std::string> lines;
-  std::size_t start = 0;
-  while (start < text.size()) {
-    const auto end = text.find('\n', start);
-    lines.push_back(text.substr(start, end == std::string::npos ? std::string::npos : end - start));
-    start = end == std::string::npos ? text.size() : end + 1;
-  }
-  return lines;
-}
 
 constexpr std::string_view kInitialize =
     R"({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"test-client","version":"1.0"}}})"
@@ -336,15 +354,60 @@ TEST_CASE("Clean end of input", HEADLESS_TAGS) {
   CHECK(records.find("\"cells_discarded\"") != std::string::npos);
 }
 
-TEST_CASE("Headless scratch save (CLI wiring)", "[cap:agent-mcp-server][req:Scratch-session isolation]") {
+TEST_CASE("Headless scratch save through hefesto-cli mcp", "[cap:agent-mcp-server][req:Scratch-session isolation]") {
   McpFixture f;
-  REQUIRE(f.enable().status == 0);
+  REQUIRE(f.enable("--classes=read,edit").status == 0);
+  write_text(f.project() / "lib" / "inv.mag", "original\n");
   std::string input{kInitialize};
-  input += R"({"jsonrpc":"2.0","id":2,"method":"ping"})" "\n";
-  const auto r = f.run(Args{"--project", f.project().string(), "--scratch"}, input);
+  input += R"({"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"new_cell","arguments":{"cell":"inv"}}})" "\n";
+  input += R"({"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"save_cell","arguments":{"cell":"inv","path":"lib/inv.mag","overwrite":true}}})" "\n";
+  const auto r = f.run(Args{"--project", f.project().string(), "--scratch"}, input, R"("id":3,)");
   CHECK(r.status == 0);
-  // The instructions tell the client that files go to the scratch folder.
-  CHECK(r.out.find("scratch") != std::string::npos);
+  CHECK(r.out.find("scratch") != std::string::npos);  // the instructions say where files go
+  CHECK(read_text(f.project() / "lib" / "inv.mag") == "original\n");
+  std::vector<fs::path> saved;
+  for (const auto& entry : fs::recursive_directory_iterator(f.project() / ".hefesto" / "mcp" / "scratch")) {
+    if (entry.path().filename() == "inv.mag") {
+      saved.push_back(entry.path());
+    }
+  }
+  REQUIRE(saved.size() == 1);
+  CHECK(saved.front().parent_path().filename() == "lib");
+  // The saved cell carries the provenance property of the call that made it.
+  const std::string text = read_text(saved.front());
+  INFO(r.out);
+  CHECK(text.find("string HEFESTO_agent v1:client=test-client;session=") != std::string::npos);
+}
+
+TEST_CASE("the project's narrowing reaches tools/list", OPTIN_TAGS) {
+  McpFixture f;
+  write_text(f.project() / "hefesto.project",
+             R"({"format":"hefesto.project","version":1,"settings":{"mcp-allowed-classes":"read"}})");
+  REQUIRE(f.enable("--classes=read,edit,run").status == 0);
+  std::string input{kInitialize};
+  input += R"({"jsonrpc":"2.0","id":2,"method":"tools/list"})" "\n";
+  input += R"({"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"new_cell","arguments":{"cell":"x"}}})" "\n";
+  const auto r = f.run(Args{"--project", f.project().string()}, input, R"("id":3,)");
+  CHECK(r.status == 0);
+  nlohmann::json list;
+  nlohmann::json call;
+  for (const auto& line : split_lines(r.out)) {
+    const auto message = nlohmann::json::parse(line);
+    if (message.contains("id") && message["id"] == 2) {
+      list = message;
+    } else if (message.contains("id") && message["id"] == 3) {
+      call = message;
+    }
+  }
+  REQUIRE(list.contains("result"));
+  REQUIRE_FALSE(list["result"]["tools"].empty());
+  for (const auto& tool : list["result"]["tools"]) {
+    CHECK(tool["annotations"]["readOnlyHint"] == true);
+    CHECK(tool["name"] != "paint");
+  }
+  REQUIRE(call.contains("result"));
+  CHECK(call["result"]["isError"] == true);
+  CHECK(call["result"]["structuredContent"]["diagnostics"][0]["code"] == "MCP-TOOL-004");
 }
 
 TEST_CASE("the stdio transport reads chunks and wakes on close_input", HEADLESS_TAGS) {
