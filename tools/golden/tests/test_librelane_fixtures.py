@@ -121,6 +121,8 @@ class PruneTest(unittest.TestCase):
         report = b'"invocation": "stat -json -liberty /design/runs/fixture/tmp/a4b36f124510459fafb941676d24eea4.lib "'
         self.assertIn(b"/tmp/<tmp>", job.normalize("06-y/reports/stat.json", report))
         self.assertEqual(job.normalize("final/mag/spm.mag", b"magic\ntimestamp 1796360824\n"), b"magic\ntimestamp 0\n")
+        self.assertEqual(job.stable_name("tmp/6a7ace6a35e64f6d8c4f2c11b0ebb63a.lib"), "tmp/<uuid>.lib")
+        self.assertEqual(job.stable_name("55-s/min/_env_ThreadPoolExecutor-4_2.tcl"), "55-s/min/_env_ThreadPoolExecutor-N.tcl")
 
     def test_gds_dates_are_zeroed(self):
         data = gdsgen.library("spm", [gdsgen.structure("spm", [], created=1764763389)])

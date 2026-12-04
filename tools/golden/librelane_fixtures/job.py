@@ -167,6 +167,14 @@ _LOG_MASKS = (
 )
 # Executor-thread suffixes of scratch file names (removed files listed in PRUNED.txt).
 _THREAD_NAME = re.compile(r"ThreadPoolExecutor-\d+_\d+")
+_SCRATCH_UUID = re.compile(r"(^|/)tmp/[0-9a-f]{32}")
+
+
+def stable_name(rel: str) -> str:
+    """A removed path as PRUNED.txt lists it: executor-thread suffixes and the run's tmp/<uuid> names masked."""
+    return _SCRATCH_UUID.sub(r"\1tmp/<uuid>", _THREAD_NAME.sub("ThreadPoolExecutor-N", rel))
+
+
 TEXT_SUFFIXES = (".log", ".rpt", ".txt", ".spef", ".lib", ".sdf", ".def", ".v", ".vh", ".lef", ".mag", ".spice",
                  ".csv", ".drc", ".tcl", ".sdc", ".json", ".lyrdb", ".yaml")
 
@@ -255,7 +263,7 @@ def prune(run_dir: Path, design_dir: Path, out: Path, cap: int = MAX_RUN_BYTES) 
     lines = ["# Pruned LibreLane run (tools/golden/librelane_fixtures/job.py; openspec/changes/m10-digital-flow "
              "task 6.3).", f"# Run tag {RUN_TAG}; kept {len(kept)} files, {sum(sizes[r] for r in kept)} bytes "
              f"(cap {cap}).", "", "## removed: not read by Hefesto (odb, intermediate step views, scratch files)",
-             *sorted({_THREAD_NAME.sub("ThreadPoolExecutor-N", r) for r in by_rule}), "",
+             *sorted({stable_name(r) for r in by_rule}), "",
              "## removed: over the size cap", *for_cap, "",
              "## normalized: timestamps, durations and memory figures masked; GDS dates zeroed", *normalized, ""]
     (target / "PRUNED.txt").write_text("\n".join(lines), encoding="utf-8")
