@@ -29,7 +29,7 @@ namespace hefesto::mcp::tools {
 
 namespace {
 
-using Int = __int128;
+__extension__ typedef __int128 Int;  // NOLINT(modernize-use-using): __extension__ needs the typedef form
 
 // value = numerator / denominator internal units per unit of the suffix.
 struct Ratio {
