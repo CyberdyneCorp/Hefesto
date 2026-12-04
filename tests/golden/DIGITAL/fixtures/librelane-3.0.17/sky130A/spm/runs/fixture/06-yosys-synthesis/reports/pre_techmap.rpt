@@ -1,0 +1,29 @@
+93. Printing statistics.
+
+=== spm ===
+
+        +----------Local Count, excluding submodules.
+        | 
+      257 wires
+      288 wire bits
+      132 public wires
+      163 public wire bits
+        5 ports
+       36 port bits
+      253 cells
+       62   $_ANDNOT_
+        2   $_AND_
+       64   $_DFF_PN0_
+       31   $_NAND_
+       31   $_OR_
+       31   $_XNOR_
+       32   $_XOR_
+
+   Area for cell type $_ANDNOT_ is unknown!
+   Area for cell type $_AND_ is unknown!
+   Area for cell type $_DFF_PN0_ is unknown!
+   Area for cell type $_NAND_ is unknown!
+   Area for cell type $_OR_ is unknown!
+   Area for cell type $_XNOR_ is unknown!
+   Area for cell type $_XOR_ is unknown!
+

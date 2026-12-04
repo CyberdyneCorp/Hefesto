@@ -1,0 +1,1600 @@
+
+ /----------------------------------------------------------------------------\
+ |  yosys -- Yosys Open SYnthesis Suite                                       |
+ |  Copyright (C) 2012 - 2026  Claire Xenia Wolf <claire@yosyshq.com>         |
+ |  Distributed under an ISC-like license, type "license" to see terms        |
+ \----------------------------------------------------------------------------/
+ Yosys 0.62 (git sha1 7326bb7d6641500ecb285c291a54a662cb1e76cf, clang++ 21.1.2 -fPIC -O3)
+
+1. Executing Liberty frontend: /pdk/sky130A/libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__tt_025C_1v80.lib
+Imported 428 cell types from liberty file.
+[INFO] Using SDC file '/design/runs/fixture/06-yosys-synthesis/synthesis.abc.sdc' for ABC…
+
+2. Executing Verilog-2005 frontend: /design/defines.v
+Parsing SystemVerilog input from `/design/defines.v' to AST representation.
+Successfully finished Verilog frontend.
+
+3. Executing Verilog-2005 frontend: /design/SPM_example.v
+Parsing SystemVerilog input from `/design/SPM_example.v' to AST representation.
+Storing AST representation for module `$abstract\SPM_example'.
+Storing AST representation for module `$abstract\spm'.
+Storing AST representation for module `$abstract\delayed_serial_adder'.
+Successfully finished Verilog frontend.
+
+4. Executing HIERARCHY pass (managing design hierarchy).
+
+5. Executing AST frontend in derive mode using pre-parsed AST for module `\SPM_example'.
+Generating RTLIL representation for module `\SPM_example'.
+
+5.1. Analyzing design hierarchy..
+Top module:  \SPM_example
+
+5.2. Executing AST frontend in derive mode using pre-parsed AST for module `\spm'.
+Generating RTLIL representation for module `\spm'.
+
+5.3. Analyzing design hierarchy..
+Top module:  \SPM_example
+Used module:     \spm
+
+5.4. Executing AST frontend in derive mode using pre-parsed AST for module `\delayed_serial_adder'.
+Generating RTLIL representation for module `\delayed_serial_adder'.
+
+5.5. Analyzing design hierarchy..
+Top module:  \SPM_example
+Used module:     \spm
+Used module:         \delayed_serial_adder
+
+5.6. Analyzing design hierarchy..
+Top module:  \SPM_example
+Used module:     \spm
+Used module:         \delayed_serial_adder
+Removing unused module `$abstract\delayed_serial_adder'.
+Removing unused module `$abstract\spm'.
+Removing unused module `$abstract\SPM_example'.
+Removed 3 unused modules.
+Renaming module SPM_example to SPM_example.
+
+6. Executing ATTRMAP pass (move or copy attributes).
+
+7. Executing TRIBUF pass.
+
+8. Executing HIERARCHY pass (managing design hierarchy).
+
+8.1. Analyzing design hierarchy..
+Top module:  \SPM_example
+Used module:     \spm
+Used module:         \delayed_serial_adder
+
+8.2. Analyzing design hierarchy..
+Top module:  \SPM_example
+Used module:     \spm
+Used module:         \delayed_serial_adder
+Removed 0 unused modules.
+
+9. Executing PROC_CLEAN pass (remove empty switches from decision trees).
+Cleaned up 0 empty switches.
+
+10. Executing PROC_RMDEAD pass (remove dead branches from decision trees).
+Marked 2 switch rules as full_case in process $proc$/design/SPM_example.v:218$69 in module SPM_example.
+Marked 1 switch rules as full_case in process $proc$/design/SPM_example.v:210$68 in module SPM_example.
+Marked 3 switch rules as full_case in process $proc$/design/SPM_example.v:202$63 in module SPM_example.
+Marked 1 switch rules as full_case in process $proc$/design/SPM_example.v:194$62 in module SPM_example.
+Marked 1 switch rules as full_case in process $proc$/design/SPM_example.v:185$60 in module SPM_example.
+Marked 1 switch rules as full_case in process $proc$/design/SPM_example.v:176$37 in module SPM_example.
+Marked 4 switch rules as full_case in process $proc$/design/SPM_example.v:157$18 in module SPM_example.
+Marked 2 switch rules as full_case in process $proc$/design/SPM_example.v:142$12 in module SPM_example.
+Marked 1 switch rules as full_case in process $proc$/design/SPM_example.v:129$8 in module SPM_example.
+Marked 1 switch rules as full_case in process $proc$/design/SPM_example.v:277$77 in module delayed_serial_adder.
+Removed a total of 0 dead cases.
+
+11. Executing PROC_PRUNE pass (remove redundant assignments in processes).
+Removed 4 redundant assignments.
+Promoted 2 assignments to connections.
+
+12. Executing PROC_INIT pass (extract init attributes).
+
+13. Executing PROC_ARST pass (detect async resets in processes).
+Found async reset \rst in `\SPM_example.$proc$/design/SPM_example.v:210$68'.
+Found async reset \rst in `\SPM_example.$proc$/design/SPM_example.v:194$62'.
+Found async reset \rst in `\SPM_example.$proc$/design/SPM_example.v:185$60'.
+Found async reset \rst in `\SPM_example.$proc$/design/SPM_example.v:142$12'.
+Found async reset \rst in `\SPM_example.$proc$/design/SPM_example.v:129$8'.
+Found async reset \rst in `\delayed_serial_adder.$proc$/design/SPM_example.v:277$77'.
+
+14. Executing PROC_ROM pass (convert switches to ROMs).
+Converted 0 switches.
+<suppressed ~16 debug messages>
+
+15. Executing PROC_MUX pass (convert decision trees to multiplexers).
+Creating decoders for process `\SPM_example.$proc$/design/SPM_example.v:218$69'.
+     1/2: $2\ncnt[7:0]
+     2/2: $1\ncnt[7:0]
+Creating decoders for process `\SPM_example.$proc$/design/SPM_example.v:210$68'.
+     1/1: $0\CNT[7:0]
+Creating decoders for process `\SPM_example.$proc$/design/SPM_example.v:202$63'.
+     1/3: $3\nstate[3:0]
+     2/3: $2\nstate[3:0]
+     3/3: $1\nstate[3:0]
+Creating decoders for process `\SPM_example.$proc$/design/SPM_example.v:194$62'.
+     1/1: $0\STATE[3:0]
+Creating decoders for process `\SPM_example.$proc$/design/SPM_example.v:185$60'.
+     1/1: $0\Y0[63:0]
+Creating decoders for process `\SPM_example.$proc$/design/SPM_example.v:176$37'.
+     1/1: $0\wbs_ack_o[0:0]
+Creating decoders for process `\SPM_example.$proc$/design/SPM_example.v:157$18'.
+     1/1: $0\wbs_dat_o[31:0]
+Creating decoders for process `\SPM_example.$proc$/design/SPM_example.v:142$12'.
+     1/1: $0\X[31:0]
+Creating decoders for process `\SPM_example.$proc$/design/SPM_example.v:129$8'.
+     1/1: $0\A[31:0]
+Creating decoders for process `\delayed_serial_adder.$proc$/design/SPM_example.v:277$77'.
+     1/2: $0\y_out[0:0]
+     2/2: $0\last_carry[0:0]
+
+16. Executing PROC_DLATCH pass (convert process syncs to latches).
+No latch inferred for signal `\SPM_example.\ncnt' from process `\SPM_example.$proc$/design/SPM_example.v:218$69'.
+No latch inferred for signal `\SPM_example.\nstate' from process `\SPM_example.$proc$/design/SPM_example.v:202$63'.
+
+17. Executing PROC_DFF pass (convert process syncs to FFs).
+Creating register for signal `\SPM_example.\CNT' using process `\SPM_example.$proc$/design/SPM_example.v:210$68'.
+  created $adff cell `$procdff$135' with positive edge clock and positive level reset.
+Creating register for signal `\SPM_example.\STATE' using process `\SPM_example.$proc$/design/SPM_example.v:194$62'.
+  created $adff cell `$procdff$138' with positive edge clock and positive level reset.
+Creating register for signal `\SPM_example.\Y0' using process `\SPM_example.$proc$/design/SPM_example.v:185$60'.
+  created $adff cell `$procdff$141' with positive edge clock and positive level reset.
+Creating register for signal `\SPM_example.\wbs_ack_o' using process `\SPM_example.$proc$/design/SPM_example.v:176$37'.
+  created $dff cell `$procdff$142' with positive edge clock.
+Creating register for signal `\SPM_example.\wbs_dat_o' using process `\SPM_example.$proc$/design/SPM_example.v:157$18'.
+  created $dff cell `$procdff$143' with positive edge clock.
+Creating register for signal `\SPM_example.\X' using process `\SPM_example.$proc$/design/SPM_example.v:142$12'.
+  created $adff cell `$procdff$146' with positive edge clock and positive level reset.
+Creating register for signal `\SPM_example.\A' using process `\SPM_example.$proc$/design/SPM_example.v:129$8'.
+  created $adff cell `$procdff$149' with positive edge clock and positive level reset.
+Creating register for signal `\delayed_serial_adder.\y_out' using process `\delayed_serial_adder.$proc$/design/SPM_example.v:277$77'.
+  created $adff cell `$procdff$154' with positive edge clock and positive level reset.
+Creating register for signal `\delayed_serial_adder.\last_carry' using process `\delayed_serial_adder.$proc$/design/SPM_example.v:277$77'.
+  created $adff cell `$procdff$159' with positive edge clock and positive level reset.
+
+18. Executing PROC_MEMWR pass (convert process memory writes to cells).
+
+19. Executing PROC_CLEAN pass (remove empty switches from decision trees).
+Found and cleaned up 2 empty switches in `\SPM_example.$proc$/design/SPM_example.v:218$69'.
+Removing empty process `SPM_example.$proc$/design/SPM_example.v:218$69'.
+Removing empty process `SPM_example.$proc$/design/SPM_example.v:210$68'.
+Found and cleaned up 3 empty switches in `\SPM_example.$proc$/design/SPM_example.v:202$63'.
+Removing empty process `SPM_example.$proc$/design/SPM_example.v:202$63'.
+Removing empty process `SPM_example.$proc$/design/SPM_example.v:194$62'.
+Found and cleaned up 1 empty switch in `\SPM_example.$proc$/design/SPM_example.v:185$60'.
+Removing empty process `SPM_example.$proc$/design/SPM_example.v:185$60'.
+Found and cleaned up 2 empty switches in `\SPM_example.$proc$/design/SPM_example.v:176$37'.
+Removing empty process `SPM_example.$proc$/design/SPM_example.v:176$37'.
+Found and cleaned up 5 empty switches in `\SPM_example.$proc$/design/SPM_example.v:157$18'.
+Removing empty process `SPM_example.$proc$/design/SPM_example.v:157$18'.
+Found and cleaned up 2 empty switches in `\SPM_example.$proc$/design/SPM_example.v:142$12'.
+Removing empty process `SPM_example.$proc$/design/SPM_example.v:142$12'.
+Found and cleaned up 1 empty switch in `\SPM_example.$proc$/design/SPM_example.v:129$8'.
+Removing empty process `SPM_example.$proc$/design/SPM_example.v:129$8'.
+Removing empty process `delayed_serial_adder.$proc$/design/SPM_example.v:277$77'.
+Cleaned up 16 empty switches.
+
+20. Executing CHECK pass (checking for obvious problems).
+Checking module SPM_example...
+Checking module spm...
+Checking module delayed_serial_adder...
+Found and reported 0 problems.
+
+21. Executing OPT_EXPR pass (perform const folding).
+Optimizing module SPM_example.
+<suppressed ~9 debug messages>
+Optimizing module spm.
+Optimizing module delayed_serial_adder.
+<suppressed ~4 debug messages>
+
+22. Executing FLATTEN pass (flatten design).
+Deleting now unused module spm.
+Deleting now unused module delayed_serial_adder.
+<suppressed ~33 debug messages>
+
+23. Executing OPT_EXPR pass (perform const folding).
+Optimizing module SPM_example.
+<suppressed ~161 debug messages>
+
+24. Executing OPT_CLEAN pass (remove unused cells and wires).
+Finding unused cells or wires in module \SPM_example..
+Removed 5 unused cells and 373 unused wires.
+<suppressed ~47 debug messages>
+
+25. Executing OPT_EXPR pass (perform const folding).
+Optimizing module SPM_example.
+
+26. Executing OPT_MERGE pass (detect identical cells).
+Finding identical cells in module `\SPM_example'.
+Computing hashes of 280 cells of `\SPM_example'.
+Finding duplicate cells in `\SPM_example'.
+Computing hashes of 254 cells of `\SPM_example'.
+Finding duplicate cells in `\SPM_example'.
+Computing hashes of 244 cells of `\SPM_example'.
+Finding duplicate cells in `\SPM_example'.
+Computing hashes of 241 cells of `\SPM_example'.
+Finding duplicate cells in `\SPM_example'.
+<suppressed ~117 debug messages>
+Removed a total of 39 cells.
+
+27. Executing OPT_MUXTREE pass (detect dead branches in mux trees).
+Running muxtree optimizer on module \SPM_example..
+  Creating internal representation of mux trees.
+  Evaluating internal representation of mux trees.
+      Replacing known input bits on port A of cell $procmux$107: \wbs_ack_o -> 1'0
+  Analyzing evaluation results.
+    dead port 1/2 on $mux $procmux$83.
+    dead port 2/2 on $mux $procmux$92.
+    dead port 2/2 on $mux $procmux$99.
+Removed 3 multiplexer ports.
+<suppressed ~27 debug messages>
+
+28. Executing OPT_REDUCE pass (consolidate $*mux and $reduce_* inputs).
+  Optimizing cells in module \SPM_example.
+Performed a total of 0 changes.
+
+29. Executing OPT_MERGE pass (detect identical cells).
+Finding identical cells in module `\SPM_example'.
+Computing hashes of 238 cells of `\SPM_example'.
+Finding duplicate cells in `\SPM_example'.
+Removed a total of 0 cells.
+
+30. Executing OPT_DFF pass (perform DFF optimizations).
+
+31. Executing OPT_CLEAN pass (remove unused cells and wires).
+Finding unused cells or wires in module \SPM_example..
+Removed 0 unused cells and 42 unused wires.
+<suppressed ~1 debug messages>
+
+32. Executing OPT_EXPR pass (perform const folding).
+Optimizing module SPM_example.
+
+33. Rerunning OPT passes. (Maybe there is more to do…)
+
+34. Executing OPT_MUXTREE pass (detect dead branches in mux trees).
+Running muxtree optimizer on module \SPM_example..
+  Creating internal representation of mux trees.
+  Evaluating internal representation of mux trees.
+  Analyzing evaluation results.
+Removed 0 multiplexer ports.
+<suppressed ~24 debug messages>
+
+35. Executing OPT_REDUCE pass (consolidate $*mux and $reduce_* inputs).
+  Optimizing cells in module \SPM_example.
+Performed a total of 0 changes.
+
+36. Executing OPT_MERGE pass (detect identical cells).
+Finding identical cells in module `\SPM_example'.
+Computing hashes of 238 cells of `\SPM_example'.
+Finding duplicate cells in `\SPM_example'.
+Removed a total of 0 cells.
+
+37. Executing OPT_DFF pass (perform DFF optimizations).
+
+38. Executing OPT_CLEAN pass (remove unused cells and wires).
+Finding unused cells or wires in module \SPM_example..
+
+39. Executing OPT_EXPR pass (perform const folding).
+Optimizing module SPM_example.
+
+40. Executing FSM pass (extract and optimize FSM).
+
+40.1. Executing FSM_DETECT pass (finding FSMs in design).
+Found FSM state register SPM_example.STATE.
+
+40.2. Executing FSM_EXTRACT pass (extracting FSM from design).
+Extracting FSM `\STATE' from module `\SPM_example'.
+  found $adff cell for state register: $procdff$138
+  root of input selection tree: \nstate
+  found reset state: 4'0000 (from async reset)
+  found ctrl input: $eq$/design/SPM_example.v:148$13_Y
+  found ctrl input: $eq$/design/SPM_example.v:99$1_Y
+  found ctrl input: $eq$/design/SPM_example.v:205$67_Y
+  found state code: 4'0001
+  found ctrl input: $logic_and$/design/SPM_example.v:149$17_Y
+  found ctrl output: $eq$/design/SPM_example.v:99$1_Y
+  found ctrl output: $eq$/design/SPM_example.v:148$13_Y
+  ctrl inputs: { $eq$/design/SPM_example.v:205$67_Y $logic_and$/design/SPM_example.v:149$17_Y }
+  ctrl outputs: { $eq$/design/SPM_example.v:148$13_Y $eq$/design/SPM_example.v:99$1_Y \nstate }
+  transition:     4'0000 2'-0 ->     4'0000 6'010000
+  transition:     4'0000 2'-1 ->     4'0001 6'010001
+  transition:     4'0001 2'0- ->     4'0001 6'100001
+  transition:     4'0001 2'1- ->     4'0000 6'100000
+
+40.3. Executing FSM_OPT pass (simple optimizations of FSMs).
+Optimizing FSM `$fsm$\STATE$193' from module `\SPM_example'.
+
+40.4. Executing OPT_CLEAN pass (remove unused cells and wires).
+Finding unused cells or wires in module \SPM_example..
+Removed 6 unused cells and 6 unused wires.
+<suppressed ~7 debug messages>
+
+40.5. Executing FSM_OPT pass (simple optimizations of FSMs).
+Optimizing FSM `$fsm$\STATE$193' from module `\SPM_example'.
+  Removing unused output signal \nstate [0].
+  Removing unused output signal \nstate [1].
+  Removing unused output signal \nstate [2].
+  Removing unused output signal \nstate [3].
+
+40.6. Executing FSM_RECODE pass (re-assigning FSM state encoding).
+Recoding FSM `$fsm$\STATE$193' from module `\SPM_example' using `auto' encoding:
+  mapping auto encoding to `one-hot` for this FSM.
+  0000 -> -1
+  0001 -> 1-
+
+40.7. Executing FSM_INFO pass (dumping all available information on FSM cells).
+
+FSM `$fsm$\STATE$193' from module `SPM_example':
+-------------------------------------
+
+  Information on FSM $fsm$\STATE$193 (\STATE):
+
+  Number of input signals:    2
+  Number of output signals:   2
+  Number of state bits:       2
+
+  Input signals:
+    0: $logic_and$/design/SPM_example.v:149$17_Y
+    1: $eq$/design/SPM_example.v:205$67_Y
+
+  Output signals:
+    0: $eq$/design/SPM_example.v:99$1_Y
+    1: $eq$/design/SPM_example.v:148$13_Y
+
+  State encoding:
+    0:       2'-1  <RESET STATE>
+    1:       2'1-
+
+  Transition Table (state_in, ctrl_in, state_out, ctrl_out):
+      0:     0 2'-0   ->     0 2'01
+      1:     0 2'-1   ->     1 2'01
+      2:     1 2'1-   ->     0 2'10
+      3:     1 2'0-   ->     1 2'10
+
+-------------------------------------
+
+40.8. Executing FSM_MAP pass (mapping FSMs to basic logic).
+Mapping FSM `$fsm$\STATE$193' from module `\SPM_example'.
+
+41. Executing OPT_EXPR pass (perform const folding).
+Optimizing module SPM_example.
+<suppressed ~4 debug messages>
+
+42. Executing OPT_MERGE pass (detect identical cells).
+Finding identical cells in module `\SPM_example'.
+Computing hashes of 241 cells of `\SPM_example'.
+Finding duplicate cells in `\SPM_example'.
+Removed a total of 0 cells.
+
+43. Executing OPT_MUXTREE pass (detect dead branches in mux trees).
+Running muxtree optimizer on module \SPM_example..
+  Creating internal representation of mux trees.
+  Evaluating internal representation of mux trees.
+  Analyzing evaluation results.
+Removed 0 multiplexer ports.
+<suppressed ~20 debug messages>
+
+44. Executing OPT_REDUCE pass (consolidate $*mux and $reduce_* inputs).
+  Optimizing cells in module \SPM_example.
+Performed a total of 0 changes.
+
+45. Executing OPT_MERGE pass (detect identical cells).
+Finding identical cells in module `\SPM_example'.
+Computing hashes of 241 cells of `\SPM_example'.
+Finding duplicate cells in `\SPM_example'.
+Removed a total of 0 cells.
+
+46. Executing OPT_DFF pass (perform DFF optimizations).
+Adding EN signal on $procdff$149 ($adff) from module SPM_example (D = \wbs_dat_i, Q = \A).
+Adding EN signal on $procdff$146 ($adff) from module SPM_example (D = $0\X[31:0], Q = \X).
+Adding EN signal on $procdff$143 ($dff) from module SPM_example (D = $0\wbs_dat_o[31:0], Q = \wbs_dat_o).
+Adding SRST signal on $procdff$142 ($dff) from module SPM_example (D = $procmux$107_Y, Q = \wbs_ack_o, rval = 1'0).
+Adding EN signal on $procdff$141 ($adff) from module SPM_example (D = { \spm.dsa[31].y_out \Y0 [63:1] }, Q = \Y0).
+
+47. Executing OPT_CLEAN pass (remove unused cells and wires).
+Finding unused cells or wires in module \SPM_example..
+Removed 3 unused cells and 10 unused wires.
+<suppressed ~5 debug messages>
+
+48. Executing OPT_EXPR pass (perform const folding).
+Optimizing module SPM_example.
+<suppressed ~2 debug messages>
+
+49. Rerunning OPT passes. (Maybe there is more to do…)
+
+50. Executing OPT_MUXTREE pass (detect dead branches in mux trees).
+Running muxtree optimizer on module \SPM_example..
+  Creating internal representation of mux trees.
+  Evaluating internal representation of mux trees.
+  Analyzing evaluation results.
+Removed 0 multiplexer ports.
+<suppressed ~15 debug messages>
+
+51. Executing OPT_REDUCE pass (consolidate $*mux and $reduce_* inputs).
+  Optimizing cells in module \SPM_example.
+Performed a total of 0 changes.
+
+52. Executing OPT_MERGE pass (detect identical cells).
+Finding identical cells in module `\SPM_example'.
+Computing hashes of 240 cells of `\SPM_example'.
+Finding duplicate cells in `\SPM_example'.
+Removed a total of 0 cells.
+
+53. Executing OPT_DFF pass (perform DFF optimizations).
+
+54. Executing OPT_CLEAN pass (remove unused cells and wires).
+Finding unused cells or wires in module \SPM_example..
+
+55. Executing OPT_EXPR pass (perform const folding).
+Optimizing module SPM_example.
+
+56. Executing WREDUCE pass (reducing word size of cells).
+Removed top 31 bits (of 32) from mux cell SPM_example.$ternary$/design/SPM_example.v:99$2 ($mux).
+Removed top 2 bits (of 32) from port B of cell SPM_example.$eq$/design/SPM_example.v:135$10 ($eq).
+Removed top 2 bits (of 32) from port B of cell SPM_example.$eq$/design/SPM_example.v:149$16 ($eq).
+Removed top 2 bits (of 32) from port B of cell SPM_example.$eq$/design/SPM_example.v:164$27 ($eq).
+Removed top 2 bits (of 32) from port B of cell SPM_example.$eq$/design/SPM_example.v:168$31 ($eq).
+Removed top 2 bits (of 32) from port B of cell SPM_example.$eq$/design/SPM_example.v:171$35 ($eq).
+Removed top 1 bits (of 8) from port B of cell SPM_example.$eq$/design/SPM_example.v:205$67 ($eq).
+Removed top 31 bits (of 32) from port B of cell SPM_example.$add$/design/SPM_example.v:221$72 ($add).
+Removed top 24 bits (of 32) from port Y of cell SPM_example.$add$/design/SPM_example.v:221$72 ($add).
+Removed top 1 bits (of 2) from port A of cell SPM_example.$flatten\spm.\dsa[0].$add$/design/SPM_example.v:275$76 ($add).
+Removed top 24 bits (of 32) from wire SPM_example.$add$/design/SPM_example.v:221$72_Y.
+
+57. Executing PEEPOPT pass (run peephole optimizers).
+
+58. Executing OPT_CLEAN pass (remove unused cells and wires).
+Finding unused cells or wires in module \SPM_example..
+Removed 0 unused cells and 2 unused wires.
+<suppressed ~1 debug messages>
+
+59. Executing ALUMACC pass (create $alu and $macc cells).
+Extracting $alu and $macc cells in module SPM_example:
+  creating $macc model for $add$/design/SPM_example.v:221$72 ($add).
+  creating $macc model for $flatten\spm.\dsa[0].$add$/design/SPM_example.v:275$76 ($add).
+  creating $macc model for $flatten\spm.\dsa[10].$add$/design/SPM_example.v:275$75 ($add).
+  creating $macc model for $flatten\spm.\dsa[10].$add$/design/SPM_example.v:275$76 ($add).
+  creating $macc model for $flatten\spm.\dsa[11].$add$/design/SPM_example.v:275$75 ($add).
+  creating $macc model for $flatten\spm.\dsa[11].$add$/design/SPM_example.v:275$76 ($add).
+  creating $macc model for $flatten\spm.\dsa[12].$add$/design/SPM_example.v:275$75 ($add).
+  creating $macc model for $flatten\spm.\dsa[12].$add$/design/SPM_example.v:275$76 ($add).
+  creating $macc model for $flatten\spm.\dsa[13].$add$/design/SPM_example.v:275$75 ($add).
+  creating $macc model for $flatten\spm.\dsa[13].$add$/design/SPM_example.v:275$76 ($add).
+  creating $macc model for $flatten\spm.\dsa[14].$add$/design/SPM_example.v:275$75 ($add).
+  creating $macc model for $flatten\spm.\dsa[14].$add$/design/SPM_example.v:275$76 ($add).
+  creating $macc model for $flatten\spm.\dsa[15].$add$/design/SPM_example.v:275$75 ($add).
+  creating $macc model for $flatten\spm.\dsa[15].$add$/design/SPM_example.v:275$76 ($add).
+  creating $macc model for $flatten\spm.\dsa[16].$add$/design/SPM_example.v:275$75 ($add).
+  creating $macc model for $flatten\spm.\dsa[16].$add$/design/SPM_example.v:275$76 ($add).
+  creating $macc model for $flatten\spm.\dsa[17].$add$/design/SPM_example.v:275$75 ($add).
+  creating $macc model for $flatten\spm.\dsa[17].$add$/design/SPM_example.v:275$76 ($add).
+  creating $macc model for $flatten\spm.\dsa[18].$add$/design/SPM_example.v:275$75 ($add).
+  creating $macc model for $flatten\spm.\dsa[18].$add$/design/SPM_example.v:275$76 ($add).
+  creating $macc model for $flatten\spm.\dsa[19].$add$/design/SPM_example.v:275$75 ($add).
+  creating $macc model for $flatten\spm.\dsa[19].$add$/design/SPM_example.v:275$76 ($add).
+  creating $macc model for $flatten\spm.\dsa[1].$add$/design/SPM_example.v:275$75 ($add).
+  creating $macc model for $flatten\spm.\dsa[1].$add$/design/SPM_example.v:275$76 ($add).
+  creating $macc model for $flatten\spm.\dsa[20].$add$/design/SPM_example.v:275$75 ($add).
+  creating $macc model for $flatten\spm.\dsa[20].$add$/design/SPM_example.v:275$76 ($add).
+  creating $macc model for $flatten\spm.\dsa[21].$add$/design/SPM_example.v:275$75 ($add).
+  creating $macc model for $flatten\spm.\dsa[21].$add$/design/SPM_example.v:275$76 ($add).
+  creating $macc model for $flatten\spm.\dsa[22].$add$/design/SPM_example.v:275$75 ($add).
+  creating $macc model for $flatten\spm.\dsa[22].$add$/design/SPM_example.v:275$76 ($add).
+  creating $macc model for $flatten\spm.\dsa[23].$add$/design/SPM_example.v:275$75 ($add).
+  creating $macc model for $flatten\spm.\dsa[23].$add$/design/SPM_example.v:275$76 ($add).
+  creating $macc model for $flatten\spm.\dsa[24].$add$/design/SPM_example.v:275$75 ($add).
+  creating $macc model for $flatten\spm.\dsa[24].$add$/design/SPM_example.v:275$76 ($add).
+  creating $macc model for $flatten\spm.\dsa[25].$add$/design/SPM_example.v:275$75 ($add).
+  creating $macc model for $flatten\spm.\dsa[25].$add$/design/SPM_example.v:275$76 ($add).
+  creating $macc model for $flatten\spm.\dsa[26].$add$/design/SPM_example.v:275$75 ($add).
+  creating $macc model for $flatten\spm.\dsa[26].$add$/design/SPM_example.v:275$76 ($add).
+  creating $macc model for $flatten\spm.\dsa[27].$add$/design/SPM_example.v:275$75 ($add).
+  creating $macc model for $flatten\spm.\dsa[27].$add$/design/SPM_example.v:275$76 ($add).
+  creating $macc model for $flatten\spm.\dsa[28].$add$/design/SPM_example.v:275$75 ($add).
+  creating $macc model for $flatten\spm.\dsa[28].$add$/design/SPM_example.v:275$76 ($add).
+  creating $macc model for $flatten\spm.\dsa[29].$add$/design/SPM_example.v:275$75 ($add).
+  creating $macc model for $flatten\spm.\dsa[29].$add$/design/SPM_example.v:275$76 ($add).
+  creating $macc model for $flatten\spm.\dsa[2].$add$/design/SPM_example.v:275$75 ($add).
+  creating $macc model for $flatten\spm.\dsa[2].$add$/design/SPM_example.v:275$76 ($add).
+  creating $macc model for $flatten\spm.\dsa[30].$add$/design/SPM_example.v:275$75 ($add).
+  creating $macc model for $flatten\spm.\dsa[30].$add$/design/SPM_example.v:275$76 ($add).
+  creating $macc model for $flatten\spm.\dsa[31].$add$/design/SPM_example.v:275$75 ($add).
+  creating $macc model for $flatten\spm.\dsa[31].$add$/design/SPM_example.v:275$76 ($add).
+  creating $macc model for $flatten\spm.\dsa[3].$add$/design/SPM_example.v:275$75 ($add).
+  creating $macc model for $flatten\spm.\dsa[3].$add$/design/SPM_example.v:275$76 ($add).
+  creating $macc model for $flatten\spm.\dsa[4].$add$/design/SPM_example.v:275$75 ($add).
+  creating $macc model for $flatten\spm.\dsa[4].$add$/design/SPM_example.v:275$76 ($add).
+  creating $macc model for $flatten\spm.\dsa[5].$add$/design/SPM_example.v:275$75 ($add).
+  creating $macc model for $flatten\spm.\dsa[5].$add$/design/SPM_example.v:275$76 ($add).
+  creating $macc model for $flatten\spm.\dsa[6].$add$/design/SPM_example.v:275$75 ($add).
+  creating $macc model for $flatten\spm.\dsa[6].$add$/design/SPM_example.v:275$76 ($add).
+  creating $macc model for $flatten\spm.\dsa[7].$add$/design/SPM_example.v:275$75 ($add).
+  creating $macc model for $flatten\spm.\dsa[7].$add$/design/SPM_example.v:275$76 ($add).
+  creating $macc model for $flatten\spm.\dsa[8].$add$/design/SPM_example.v:275$75 ($add).
+  creating $macc model for $flatten\spm.\dsa[8].$add$/design/SPM_example.v:275$76 ($add).
+  creating $macc model for $flatten\spm.\dsa[9].$add$/design/SPM_example.v:275$75 ($add).
+  creating $macc model for $flatten\spm.\dsa[9].$add$/design/SPM_example.v:275$76 ($add).
+  merging $macc model for $flatten\spm.\dsa[9].$add$/design/SPM_example.v:275$75 into $flatten\spm.\dsa[9].$add$/design/SPM_example.v:275$76.
+  merging $macc model for $flatten\spm.\dsa[8].$add$/design/SPM_example.v:275$75 into $flatten\spm.\dsa[8].$add$/design/SPM_example.v:275$76.
+  merging $macc model for $flatten\spm.\dsa[7].$add$/design/SPM_example.v:275$75 into $flatten\spm.\dsa[7].$add$/design/SPM_example.v:275$76.
+  merging $macc model for $flatten\spm.\dsa[6].$add$/design/SPM_example.v:275$75 into $flatten\spm.\dsa[6].$add$/design/SPM_example.v:275$76.
+  merging $macc model for $flatten\spm.\dsa[5].$add$/design/SPM_example.v:275$75 into $flatten\spm.\dsa[5].$add$/design/SPM_example.v:275$76.
+  merging $macc model for $flatten\spm.\dsa[4].$add$/design/SPM_example.v:275$75 into $flatten\spm.\dsa[4].$add$/design/SPM_example.v:275$76.
+  merging $macc model for $flatten\spm.\dsa[3].$add$/design/SPM_example.v:275$75 into $flatten\spm.\dsa[3].$add$/design/SPM_example.v:275$76.
+  merging $macc model for $flatten\spm.\dsa[31].$add$/design/SPM_example.v:275$75 into $flatten\spm.\dsa[31].$add$/design/SPM_example.v:275$76.
+  merging $macc model for $flatten\spm.\dsa[30].$add$/design/SPM_example.v:275$75 into $flatten\spm.\dsa[30].$add$/design/SPM_example.v:275$76.
+  merging $macc model for $flatten\spm.\dsa[2].$add$/design/SPM_example.v:275$75 into $flatten\spm.\dsa[2].$add$/design/SPM_example.v:275$76.
+  merging $macc model for $flatten\spm.\dsa[29].$add$/design/SPM_example.v:275$75 into $flatten\spm.\dsa[29].$add$/design/SPM_example.v:275$76.
+  merging $macc model for $flatten\spm.\dsa[28].$add$/design/SPM_example.v:275$75 into $flatten\spm.\dsa[28].$add$/design/SPM_example.v:275$76.
+  merging $macc model for $flatten\spm.\dsa[27].$add$/design/SPM_example.v:275$75 into $flatten\spm.\dsa[27].$add$/design/SPM_example.v:275$76.
+  merging $macc model for $flatten\spm.\dsa[26].$add$/design/SPM_example.v:275$75 into $flatten\spm.\dsa[26].$add$/design/SPM_example.v:275$76.
+  merging $macc model for $flatten\spm.\dsa[25].$add$/design/SPM_example.v:275$75 into $flatten\spm.\dsa[25].$add$/design/SPM_example.v:275$76.
+  merging $macc model for $flatten\spm.\dsa[24].$add$/design/SPM_example.v:275$75 into $flatten\spm.\dsa[24].$add$/design/SPM_example.v:275$76.
+  merging $macc model for $flatten\spm.\dsa[23].$add$/design/SPM_example.v:275$75 into $flatten\spm.\dsa[23].$add$/design/SPM_example.v:275$76.
+  merging $macc model for $flatten\spm.\dsa[22].$add$/design/SPM_example.v:275$75 into $flatten\spm.\dsa[22].$add$/design/SPM_example.v:275$76.
+  merging $macc model for $flatten\spm.\dsa[21].$add$/design/SPM_example.v:275$75 into $flatten\spm.\dsa[21].$add$/design/SPM_example.v:275$76.
+  merging $macc model for $flatten\spm.\dsa[20].$add$/design/SPM_example.v:275$75 into $flatten\spm.\dsa[20].$add$/design/SPM_example.v:275$76.
+  merging $macc model for $flatten\spm.\dsa[1].$add$/design/SPM_example.v:275$75 into $flatten\spm.\dsa[1].$add$/design/SPM_example.v:275$76.
+  merging $macc model for $flatten\spm.\dsa[19].$add$/design/SPM_example.v:275$75 into $flatten\spm.\dsa[19].$add$/design/SPM_example.v:275$76.
+  merging $macc model for $flatten\spm.\dsa[18].$add$/design/SPM_example.v:275$75 into $flatten\spm.\dsa[18].$add$/design/SPM_example.v:275$76.
+  merging $macc model for $flatten\spm.\dsa[17].$add$/design/SPM_example.v:275$75 into $flatten\spm.\dsa[17].$add$/design/SPM_example.v:275$76.
+  merging $macc model for $flatten\spm.\dsa[16].$add$/design/SPM_example.v:275$75 into $flatten\spm.\dsa[16].$add$/design/SPM_example.v:275$76.
+  merging $macc model for $flatten\spm.\dsa[15].$add$/design/SPM_example.v:275$75 into $flatten\spm.\dsa[15].$add$/design/SPM_example.v:275$76.
+  merging $macc model for $flatten\spm.\dsa[14].$add$/design/SPM_example.v:275$75 into $flatten\spm.\dsa[14].$add$/design/SPM_example.v:275$76.
+  merging $macc model for $flatten\spm.\dsa[13].$add$/design/SPM_example.v:275$75 into $flatten\spm.\dsa[13].$add$/design/SPM_example.v:275$76.
+  merging $macc model for $flatten\spm.\dsa[12].$add$/design/SPM_example.v:275$75 into $flatten\spm.\dsa[12].$add$/design/SPM_example.v:275$76.
+  merging $macc model for $flatten\spm.\dsa[11].$add$/design/SPM_example.v:275$75 into $flatten\spm.\dsa[11].$add$/design/SPM_example.v:275$76.
+  merging $macc model for $flatten\spm.\dsa[10].$add$/design/SPM_example.v:275$75 into $flatten\spm.\dsa[10].$add$/design/SPM_example.v:275$76.
+  creating $alu model for $macc $flatten\spm.\dsa[29].$add$/design/SPM_example.v:275$76.
+  creating $alu model for $macc $flatten\spm.\dsa[23].$add$/design/SPM_example.v:275$76.
+  creating $alu model for $macc $flatten\spm.\dsa[31].$add$/design/SPM_example.v:275$76.
+  creating $alu model for $macc $flatten\spm.\dsa[22].$add$/design/SPM_example.v:275$76.
+  creating $alu model for $macc $flatten\spm.\dsa[27].$add$/design/SPM_example.v:275$76.
+  creating $alu model for $macc $flatten\spm.\dsa[21].$add$/design/SPM_example.v:275$76.
+  creating $alu model for $macc $flatten\spm.\dsa[3].$add$/design/SPM_example.v:275$76.
+  creating $alu model for $macc $flatten\spm.\dsa[20].$add$/design/SPM_example.v:275$76.
+  creating $alu model for $macc $flatten\spm.\dsa[2].$add$/design/SPM_example.v:275$76.
+  creating $alu model for $macc $flatten\spm.\dsa[1].$add$/design/SPM_example.v:275$76.
+  creating $alu model for $macc $flatten\spm.\dsa[4].$add$/design/SPM_example.v:275$76.
+  creating $alu model for $macc $flatten\spm.\dsa[19].$add$/design/SPM_example.v:275$76.
+  creating $alu model for $macc $flatten\spm.\dsa[26].$add$/design/SPM_example.v:275$76.
+  creating $alu model for $macc $flatten\spm.\dsa[18].$add$/design/SPM_example.v:275$76.
+  creating $alu model for $macc $flatten\spm.\dsa[5].$add$/design/SPM_example.v:275$76.
+  creating $alu model for $macc $flatten\spm.\dsa[17].$add$/design/SPM_example.v:275$76.
+  creating $alu model for $macc $flatten\spm.\dsa[28].$add$/design/SPM_example.v:275$76.
+  creating $alu model for $macc $flatten\spm.\dsa[16].$add$/design/SPM_example.v:275$76.
+  creating $alu model for $macc $flatten\spm.\dsa[6].$add$/design/SPM_example.v:275$76.
+  creating $alu model for $macc $flatten\spm.\dsa[15].$add$/design/SPM_example.v:275$76.
+  creating $alu model for $macc $flatten\spm.\dsa[25].$add$/design/SPM_example.v:275$76.
+  creating $alu model for $macc $flatten\spm.\dsa[14].$add$/design/SPM_example.v:275$76.
+  creating $alu model for $macc $flatten\spm.\dsa[7].$add$/design/SPM_example.v:275$76.
+  creating $alu model for $macc $flatten\spm.\dsa[13].$add$/design/SPM_example.v:275$76.
+  creating $alu model for $macc $flatten\spm.\dsa[30].$add$/design/SPM_example.v:275$76.
+  creating $alu model for $macc $flatten\spm.\dsa[12].$add$/design/SPM_example.v:275$76.
+  creating $alu model for $macc $flatten\spm.\dsa[8].$add$/design/SPM_example.v:275$76.
+  creating $alu model for $macc $flatten\spm.\dsa[11].$add$/design/SPM_example.v:275$76.
+  creating $alu model for $macc $flatten\spm.\dsa[24].$add$/design/SPM_example.v:275$76.
+  creating $alu model for $macc $flatten\spm.\dsa[10].$add$/design/SPM_example.v:275$76.
+  creating $alu model for $macc $flatten\spm.\dsa[9].$add$/design/SPM_example.v:275$76.
+  creating $alu model for $macc $flatten\spm.\dsa[0].$add$/design/SPM_example.v:275$76.
+  creating $alu model for $macc $add$/design/SPM_example.v:221$72.
+  creating $alu cell for $add$/design/SPM_example.v:221$72: $auto$alumacc.cc:512:replace_alu$229
+  creating $alu cell for $flatten\spm.\dsa[0].$add$/design/SPM_example.v:275$76: $auto$alumacc.cc:512:replace_alu$232
+  creating $alu cell for $flatten\spm.\dsa[9].$add$/design/SPM_example.v:275$76: $auto$alumacc.cc:512:replace_alu$235
+  creating $alu cell for $flatten\spm.\dsa[10].$add$/design/SPM_example.v:275$76: $auto$alumacc.cc:512:replace_alu$238
+  creating $alu cell for $flatten\spm.\dsa[24].$add$/design/SPM_example.v:275$76: $auto$alumacc.cc:512:replace_alu$241
+  creating $alu cell for $flatten\spm.\dsa[11].$add$/design/SPM_example.v:275$76: $auto$alumacc.cc:512:replace_alu$244
+  creating $alu cell for $flatten\spm.\dsa[8].$add$/design/SPM_example.v:275$76: $auto$alumacc.cc:512:replace_alu$247
+  creating $alu cell for $flatten\spm.\dsa[12].$add$/design/SPM_example.v:275$76: $auto$alumacc.cc:512:replace_alu$250
+  creating $alu cell for $flatten\spm.\dsa[30].$add$/design/SPM_example.v:275$76: $auto$alumacc.cc:512:replace_alu$253
+  creating $alu cell for $flatten\spm.\dsa[13].$add$/design/SPM_example.v:275$76: $auto$alumacc.cc:512:replace_alu$256
+  creating $alu cell for $flatten\spm.\dsa[7].$add$/design/SPM_example.v:275$76: $auto$alumacc.cc:512:replace_alu$259
+  creating $alu cell for $flatten\spm.\dsa[14].$add$/design/SPM_example.v:275$76: $auto$alumacc.cc:512:replace_alu$262
+  creating $alu cell for $flatten\spm.\dsa[25].$add$/design/SPM_example.v:275$76: $auto$alumacc.cc:512:replace_alu$265
+  creating $alu cell for $flatten\spm.\dsa[15].$add$/design/SPM_example.v:275$76: $auto$alumacc.cc:512:replace_alu$268
+  creating $alu cell for $flatten\spm.\dsa[6].$add$/design/SPM_example.v:275$76: $auto$alumacc.cc:512:replace_alu$271
+  creating $alu cell for $flatten\spm.\dsa[16].$add$/design/SPM_example.v:275$76: $auto$alumacc.cc:512:replace_alu$274
+  creating $alu cell for $flatten\spm.\dsa[28].$add$/design/SPM_example.v:275$76: $auto$alumacc.cc:512:replace_alu$277
+  creating $alu cell for $flatten\spm.\dsa[17].$add$/design/SPM_example.v:275$76: $auto$alumacc.cc:512:replace_alu$280
+  creating $alu cell for $flatten\spm.\dsa[5].$add$/design/SPM_example.v:275$76: $auto$alumacc.cc:512:replace_alu$283
+  creating $alu cell for $flatten\spm.\dsa[18].$add$/design/SPM_example.v:275$76: $auto$alumacc.cc:512:replace_alu$286
+  creating $alu cell for $flatten\spm.\dsa[26].$add$/design/SPM_example.v:275$76: $auto$alumacc.cc:512:replace_alu$289
+  creating $alu cell for $flatten\spm.\dsa[19].$add$/design/SPM_example.v:275$76: $auto$alumacc.cc:512:replace_alu$292
+  creating $alu cell for $flatten\spm.\dsa[4].$add$/design/SPM_example.v:275$76: $auto$alumacc.cc:512:replace_alu$295
+  creating $alu cell for $flatten\spm.\dsa[1].$add$/design/SPM_example.v:275$76: $auto$alumacc.cc:512:replace_alu$298
+  creating $alu cell for $flatten\spm.\dsa[2].$add$/design/SPM_example.v:275$76: $auto$alumacc.cc:512:replace_alu$301
+  creating $alu cell for $flatten\spm.\dsa[20].$add$/design/SPM_example.v:275$76: $auto$alumacc.cc:512:replace_alu$304
+  creating $alu cell for $flatten\spm.\dsa[3].$add$/design/SPM_example.v:275$76: $auto$alumacc.cc:512:replace_alu$307
+  creating $alu cell for $flatten\spm.\dsa[21].$add$/design/SPM_example.v:275$76: $auto$alumacc.cc:512:replace_alu$310
+  creating $alu cell for $flatten\spm.\dsa[27].$add$/design/SPM_example.v:275$76: $auto$alumacc.cc:512:replace_alu$313
+  creating $alu cell for $flatten\spm.\dsa[22].$add$/design/SPM_example.v:275$76: $auto$alumacc.cc:512:replace_alu$316
+  creating $alu cell for $flatten\spm.\dsa[31].$add$/design/SPM_example.v:275$76: $auto$alumacc.cc:512:replace_alu$319
+  creating $alu cell for $flatten\spm.\dsa[23].$add$/design/SPM_example.v:275$76: $auto$alumacc.cc:512:replace_alu$322
+  creating $alu cell for $flatten\spm.\dsa[29].$add$/design/SPM_example.v:275$76: $auto$alumacc.cc:512:replace_alu$325
+  created 33 $alu and 0 $macc cells.
+
+60. Executing SHARE pass (SAT-based resource sharing).
+
+61. Executing OPT_EXPR pass (perform const folding).
+Optimizing module SPM_example.
+
+62. Executing OPT_MERGE pass (detect identical cells).
+Finding identical cells in module `\SPM_example'.
+Computing hashes of 240 cells of `\SPM_example'.
+Finding duplicate cells in `\SPM_example'.
+Removed a total of 0 cells.
+
+63. Executing OPT_MUXTREE pass (detect dead branches in mux trees).
+Running muxtree optimizer on module \SPM_example..
+  Creating internal representation of mux trees.
+  Evaluating internal representation of mux trees.
+  Analyzing evaluation results.
+Removed 0 multiplexer ports.
+<suppressed ~15 debug messages>
+
+64. Executing OPT_REDUCE pass (consolidate $*mux and $reduce_* inputs).
+  Optimizing cells in module \SPM_example.
+Performed a total of 0 changes.
+
+65. Executing OPT_MERGE pass (detect identical cells).
+Finding identical cells in module `\SPM_example'.
+Computing hashes of 240 cells of `\SPM_example'.
+Finding duplicate cells in `\SPM_example'.
+Removed a total of 0 cells.
+
+66. Executing OPT_DFF pass (perform DFF optimizations).
+
+67. Executing OPT_CLEAN pass (remove unused cells and wires).
+Finding unused cells or wires in module \SPM_example..
+Removed 31 unused cells and 31 unused wires.
+<suppressed ~32 debug messages>
+
+68. Executing OPT_EXPR pass (perform const folding).
+Optimizing module SPM_example.
+
+69. Rerunning OPT passes. (Maybe there is more to do…)
+
+70. Executing OPT_MUXTREE pass (detect dead branches in mux trees).
+Running muxtree optimizer on module \SPM_example..
+  Creating internal representation of mux trees.
+  Evaluating internal representation of mux trees.
+  Analyzing evaluation results.
+Removed 0 multiplexer ports.
+<suppressed ~15 debug messages>
+
+71. Executing OPT_REDUCE pass (consolidate $*mux and $reduce_* inputs).
+  Optimizing cells in module \SPM_example.
+Performed a total of 0 changes.
+
+72. Executing OPT_MERGE pass (detect identical cells).
+Finding identical cells in module `\SPM_example'.
+Computing hashes of 209 cells of `\SPM_example'.
+Finding duplicate cells in `\SPM_example'.
+Removed a total of 0 cells.
+
+73. Executing OPT_DFF pass (perform DFF optimizations).
+
+74. Executing OPT_CLEAN pass (remove unused cells and wires).
+Finding unused cells or wires in module \SPM_example..
+
+75. Executing OPT_EXPR pass (perform const folding).
+Optimizing module SPM_example.
+
+76. Executing MEMORY pass.
+
+76.1. Executing OPT_MEM pass (optimize memories).
+Performed a total of 0 transformations.
+
+76.2. Executing OPT_MEM_PRIORITY pass (removing unnecessary memory write priority relations).
+Performed a total of 0 transformations.
+
+76.3. Executing OPT_MEM_FEEDBACK pass (finding memory read-to-write feedback paths).
+
+76.4. Executing MEMORY_BMUX2ROM pass (converting muxes to ROMs).
+
+76.5. Executing MEMORY_DFF pass (merging $dff cells to $memrd).
+
+76.6. Executing OPT_CLEAN pass (remove unused cells and wires).
+Finding unused cells or wires in module \SPM_example..
+
+76.7. Executing MEMORY_SHARE pass (consolidating $memrd/$memwr cells).
+
+76.8. Executing OPT_MEM_WIDEN pass (optimize memories where all ports are wide).
+Performed a total of 0 transformations.
+
+76.9. Executing OPT_CLEAN pass (remove unused cells and wires).
+Finding unused cells or wires in module \SPM_example..
+
+76.10. Executing MEMORY_COLLECT pass (generating $mem cells).
+
+77. Executing OPT_CLEAN pass (remove unused cells and wires).
+Finding unused cells or wires in module \SPM_example..
+
+78. Executing OPT_EXPR pass (perform const folding).
+Optimizing module SPM_example.
+<suppressed ~4 debug messages>
+
+79. Executing OPT_MERGE pass (detect identical cells).
+Finding identical cells in module `\SPM_example'.
+Computing hashes of 205 cells of `\SPM_example'.
+Finding duplicate cells in `\SPM_example'.
+Removed a total of 0 cells.
+
+80. Executing OPT_DFF pass (perform DFF optimizations).
+
+81. Executing OPT_CLEAN pass (remove unused cells and wires).
+Finding unused cells or wires in module \SPM_example..
+Removed 0 unused cells and 3 unused wires.
+<suppressed ~1 debug messages>
+
+82. Executing MEMORY_MAP pass (converting memories to logic and flip-flops).
+
+83. Executing OPT_EXPR pass (perform const folding).
+Optimizing module SPM_example.
+
+84. Executing OPT_MERGE pass (detect identical cells).
+Finding identical cells in module `\SPM_example'.
+Computing hashes of 205 cells of `\SPM_example'.
+Finding duplicate cells in `\SPM_example'.
+Removed a total of 0 cells.
+
+85. Executing OPT_MUXTREE pass (detect dead branches in mux trees).
+Running muxtree optimizer on module \SPM_example..
+  Creating internal representation of mux trees.
+  Evaluating internal representation of mux trees.
+  Analyzing evaluation results.
+Removed 0 multiplexer ports.
+<suppressed ~10 debug messages>
+
+86. Executing OPT_REDUCE pass (consolidate $*mux and $reduce_* inputs).
+  Optimizing cells in module \SPM_example.
+Performed a total of 0 changes.
+
+87. Executing OPT_MERGE pass (detect identical cells).
+Finding identical cells in module `\SPM_example'.
+Computing hashes of 205 cells of `\SPM_example'.
+Finding duplicate cells in `\SPM_example'.
+Removed a total of 0 cells.
+
+88. Executing OPT_SHARE pass.
+
+89. Executing OPT_DFF pass (perform DFF optimizations).
+
+90. Executing OPT_CLEAN pass (remove unused cells and wires).
+Finding unused cells or wires in module \SPM_example..
+
+91. Executing OPT_EXPR pass (perform const folding).
+Optimizing module SPM_example.
+
+92. Executing TECHMAP pass (map to technology primitives).
+
+92.1. Executing Verilog-2005 frontend: /nix/store/f1q0w7rd0a4ny4hqvfxlhs4cmariidcy-yosys-0.62/bin/../share/yosys/techmap.v
+Parsing Verilog input from `/nix/store/f1q0w7rd0a4ny4hqvfxlhs4cmariidcy-yosys-0.62/bin/../share/yosys/techmap.v' to AST representation.
+Generating RTLIL representation for module `\_90_simplemap_bool_ops'.
+Generating RTLIL representation for module `\_90_simplemap_reduce_ops'.
+Generating RTLIL representation for module `\_90_simplemap_logic_ops'.
+Generating RTLIL representation for module `\_90_simplemap_compare_ops'.
+Generating RTLIL representation for module `\_90_simplemap_various'.
+Generating RTLIL representation for module `\_90_simplemap_registers'.
+Generating RTLIL representation for module `\_90_shift_ops_shr_shl_sshl_sshr'.
+Generating RTLIL representation for module `\_90_shift_shiftx'.
+Generating RTLIL representation for module `\_90_fa'.
+Generating RTLIL representation for module `\_90_lcu_brent_kung'.
+Generating RTLIL representation for module `\_90_alu'.
+Generating RTLIL representation for module `\_90_macc'.
+Generating RTLIL representation for module `\_90_alumacc'.
+Generating RTLIL representation for module `$__div_mod_u'.
+Generating RTLIL representation for module `$__div_mod_trunc'.
+Generating RTLIL representation for module `\_90_div'.
+Generating RTLIL representation for module `\_90_mod'.
+Generating RTLIL representation for module `$__div_mod_floor'.
+Generating RTLIL representation for module `\_90_divfloor'.
+Generating RTLIL representation for module `\_90_modfloor'.
+Generating RTLIL representation for module `\_90_pow'.
+Generating RTLIL representation for module `\_90_pmux'.
+Generating RTLIL representation for module `\_90_demux'.
+Generating RTLIL representation for module `\_90_lut'.
+Generating RTLIL representation for module `$connect'.
+Generating RTLIL representation for module `$input_port'.
+Successfully finished Verilog frontend.
+
+92.2. Continuing TECHMAP pass.
+Using template $paramod$1d1e68f77481583066c6d429218f48ea9d5739b3\_90_alu for cells of type $alu.
+Using template $paramod$c3cd1564c35d873179656addd6052d7ea8b6d991\_90_alu for cells of type $alu.
+Using extmapper simplemap for cells of type $adffe.
+Using extmapper simplemap for cells of type $sdff.
+Using extmapper simplemap for cells of type $reduce_bool.
+Using extmapper simplemap for cells of type $dffe.
+Using extmapper simplemap for cells of type $reduce_or.
+Using extmapper simplemap for cells of type $and.
+Using extmapper simplemap for cells of type $not.
+Using extmapper simplemap for cells of type $adff.
+Using extmapper simplemap for cells of type $logic_and.
+Using extmapper simplemap for cells of type $eq.
+Using extmapper simplemap for cells of type $logic_not.
+Using extmapper simplemap for cells of type $logic_or.
+Using extmapper simplemap for cells of type $mux.
+Using extmapper simplemap for cells of type $pos.
+Using template $paramod\_90_fa\WIDTH=32'00000000000000000000000000001000 for cells of type $fa.
+Using template $paramod\_90_lcu_brent_kung\WIDTH=32'00000000000000000000000000001000 for cells of type $lcu.
+Using extmapper simplemap for cells of type $xor.
+Using template $paramod\_90_fa\WIDTH=32'00000000000000000000000000000010 for cells of type $fa.
+Using template $paramod\_90_lcu_brent_kung\WIDTH=32'00000000000000000000000000000010 for cells of type $lcu.
+Using extmapper simplemap for cells of type $or.
+No more expansions possible.
+<suppressed ~1085 debug messages>
+
+93. Executing OPT_EXPR pass (perform const folding).
+Optimizing module SPM_example.
+<suppressed ~727 debug messages>
+
+94. Executing OPT_MERGE pass (detect identical cells).
+Finding identical cells in module `\SPM_example'.
+Computing hashes of 901 cells of `\SPM_example'.
+Finding duplicate cells in `\SPM_example'.
+Computing hashes of 832 cells of `\SPM_example'.
+Finding duplicate cells in `\SPM_example'.
+Computing hashes of 804 cells of `\SPM_example'.
+Finding duplicate cells in `\SPM_example'.
+Computing hashes of 792 cells of `\SPM_example'.
+Finding duplicate cells in `\SPM_example'.
+Computing hashes of 788 cells of `\SPM_example'.
+Finding duplicate cells in `\SPM_example'.
+Computing hashes of 784 cells of `\SPM_example'.
+Finding duplicate cells in `\SPM_example'.
+<suppressed ~351 debug messages>
+Removed a total of 117 cells.
+
+95. Executing OPT_DFF pass (perform DFF optimizations).
+
+96. Executing OPT_CLEAN pass (remove unused cells and wires).
+Finding unused cells or wires in module \SPM_example..
+Removed 41 unused cells and 1369 unused wires.
+<suppressed ~42 debug messages>
+
+97. Executing OPT_EXPR pass (perform const folding).
+Optimizing module SPM_example.
+
+98. Executing OPT_MERGE pass (detect identical cells).
+Finding identical cells in module `\SPM_example'.
+Computing hashes of 743 cells of `\SPM_example'.
+Finding duplicate cells in `\SPM_example'.
+Removed a total of 0 cells.
+
+99. Executing OPT_DFF pass (perform DFF optimizations).
+
+100. Executing OPT_CLEAN pass (remove unused cells and wires).
+Finding unused cells or wires in module \SPM_example..
+
+101. Executing ABC pass (technology mapping using ABC).
+
+101.1. Extracting gate netlist of module `\SPM_example' to `<abc-temp-dir>/input.blif'..
+
+101.1.1. Executed ABC.
+Extracted 475 gates and 744 wires to a netlist network with 268 inputs and 142 outputs.
+Running ABC script: <abc-temp-dir>/abc.script
+ABC: ======== ABC command line "source <abc-temp-dir>/abc.script"
+ABC: + read_blif <abc-temp-dir>/input.blif 
+ABC: + read_library /tmp/yosys-abc-KwndWD/stdcells.genlib 
+ABC: + strash 
+ABC: + dretime 
+ABC: + map 
+ABC: + write_blif <abc-temp-dir>/output.blif 
+
+101.1.2. Re-integrating ABC results.
+ABC RESULTS:               AND cells:       67
+ABC RESULTS:            ANDNOT cells:       80
+ABC RESULTS:               MUX cells:      128
+ABC RESULTS:              NAND cells:        7
+ABC RESULTS:               NOR cells:        1
+ABC RESULTS:               NOT cells:        1
+ABC RESULTS:                OR cells:       99
+ABC RESULTS:             ORNOT cells:        8
+ABC RESULTS:              XNOR cells:       65
+ABC RESULTS:               XOR cells:        5
+ABC RESULTS:        internal signals:      334
+ABC RESULTS:           input signals:      268
+ABC RESULTS:          output signals:      142
+Removing temp directory.
+Removing global temp directory.
+
+102. Executing OPT pass (performing simple optimizations).
+
+102.1. Executing OPT_EXPR pass (perform const folding).
+Optimizing module SPM_example.
+
+102.2. Executing OPT_MERGE pass (detect identical cells).
+Finding identical cells in module `\SPM_example'.
+Computing hashes of 729 cells of `\SPM_example'.
+Finding duplicate cells in `\SPM_example'.
+Removed a total of 0 cells.
+
+102.3. Executing OPT_DFF pass (perform DFF optimizations).
+
+102.4. Executing OPT_CLEAN pass (remove unused cells and wires).
+Finding unused cells or wires in module \SPM_example..
+Removed 0 unused cells and 600 unused wires.
+<suppressed ~34 debug messages>
+
+102.5. Finished fast OPT passes.
+
+103. Executing HIERARCHY pass (managing design hierarchy).
+
+103.1. Analyzing design hierarchy..
+Top module:  \SPM_example
+
+103.2. Analyzing design hierarchy..
+Top module:  \SPM_example
+Removed 0 unused modules.
+
+104. Executing CHECK pass (checking for obvious problems).
+Checking module SPM_example...
+Found and reported 0 problems.
+
+105. Printing statistics.
+
+=== SPM_example ===
+
+        +----------Local Count, excluding submodules.
+        | 
+      617 wires
+     1534 wire bits
+      290 public wires
+     1145 public wire bits
+       17 ports
+      607 port bits
+      729 cells
+       80   $_ANDNOT_
+       67   $_AND_
+      128   $_DFFE_PP0P_
+       32   $_DFFE_PP_
+       73   $_DFF_PP0_
+        1   $_DFF_PP1_
+      128   $_MUX_
+        7   $_NAND_
+        1   $_NOR_
+        1   $_NOT_
+        8   $_ORNOT_
+       99   $_OR_
+        1   $_SDFF_PP0_
+       65   $_XNOR_
+        5   $_XOR_
+       33   $scopeinfo
+
+106. Executing OPT pass (performing simple optimizations).
+
+106.1. Executing OPT_EXPR pass (perform const folding).
+Optimizing module SPM_example.
+
+106.2. Executing OPT_MERGE pass (detect identical cells).
+Finding identical cells in module `\SPM_example'.
+Computing hashes of 729 cells of `\SPM_example'.
+Finding duplicate cells in `\SPM_example'.
+Removed a total of 0 cells.
+
+106.3. Executing OPT_MUXTREE pass (detect dead branches in mux trees).
+Running muxtree optimizer on module \SPM_example..
+  Creating internal representation of mux trees.
+  No muxes found in this module.
+Removed 0 multiplexer ports.
+
+106.4. Executing OPT_REDUCE pass (consolidate $*mux and $reduce_* inputs).
+  Optimizing cells in module \SPM_example.
+Performed a total of 0 changes.
+
+106.5. Executing OPT_MERGE pass (detect identical cells).
+Finding identical cells in module `\SPM_example'.
+Computing hashes of 729 cells of `\SPM_example'.
+Finding duplicate cells in `\SPM_example'.
+Removed a total of 0 cells.
+
+106.6. Executing OPT_DFF pass (perform DFF optimizations).
+
+106.7. Executing OPT_CLEAN pass (remove unused cells and wires).
+Finding unused cells or wires in module \SPM_example..
+
+106.8. Executing OPT_EXPR pass (perform const folding).
+Optimizing module SPM_example.
+
+106.9. Finished fast OPT passes. (There is nothing left to do.)
+
+107. Executing OPT_CLEAN pass (remove unused cells and wires).
+Finding unused cells or wires in module \SPM_example..
+Removed 33 unused cells and 106 unused wires.
+<suppressed ~139 debug messages>
+{
+   "creator": "Yosys 0.62 (git sha1 7326bb7d6641500ecb285c291a54a662cb1e76cf, clang++ 21.1.2 -fPIC -O3)",
+   "invocation": "stat -json -liberty /design/runs/fixture/tmp/32265b6a06274066b6d73db797bba73b.lib ",
+   "modules": {
+      "\\SPM_example": {
+         "num_wires":         511,
+         "num_wire_bits":     1272,
+         "num_pub_wires":     184,
+         "num_pub_wire_bits": 883,
+         "num_ports":         17,
+         "num_port_bits":     607,
+         "num_memories":      0,
+         "num_memory_bits":   0,
+         "num_processes":     0,
+         "num_cells":         696,
+         "num_submodules":       0,
+         "num_cells_by_type": {
+            "$_ANDNOT_": 80,
+            "$_AND_": 67,
+            "$_DFFE_PP0P_": 128,
+            "$_DFFE_PP_": 32,
+            "$_DFF_PP0_": 73,
+            "$_DFF_PP1_": 1,
+            "$_MUX_": 128,
+            "$_NAND_": 7,
+            "$_NOR_": 1,
+            "$_NOT_": 1,
+            "$_ORNOT_": 8,
+            "$_OR_": 99,
+            "$_SDFF_PP0_": 1,
+            "$_XNOR_": 65,
+            "$_XOR_": 5
+         }
+      }
+   },
+      "design": {
+         "num_wires":         511,
+         "num_wire_bits":     1272,
+         "num_pub_wires":     184,
+         "num_pub_wire_bits": 883,
+         "num_ports":         17,
+         "num_port_bits":     607,
+         "num_memories":      0,
+         "num_memory_bits":   0,
+         "num_processes":     0,
+         "num_cells":         696,
+         "num_submodules":       0,
+         "num_cells_by_type": {
+            "$_ANDNOT_": 80,
+            "$_AND_": 67,
+            "$_DFFE_PP0P_": 128,
+            "$_DFFE_PP_": 32,
+            "$_DFF_PP0_": 73,
+            "$_DFF_PP1_": 1,
+            "$_MUX_": 128,
+            "$_NAND_": 7,
+            "$_NOR_": 1,
+            "$_NOT_": 1,
+            "$_ORNOT_": 8,
+            "$_OR_": 99,
+            "$_SDFF_PP0_": 1,
+            "$_XNOR_": 65,
+            "$_XOR_": 5
+         }
+      }
+}
+
+108. Printing statistics.
+
+=== SPM_example ===
+
+        +----------Local Count, excluding submodules.
+        | 
+      511 wires
+     1272 wire bits
+      184 public wires
+      883 public wire bits
+       17 ports
+      607 port bits
+      696 cells
+       80   $_ANDNOT_
+       67   $_AND_
+      128   $_DFFE_PP0P_
+       32   $_DFFE_PP_
+       73   $_DFF_PP0_
+        1   $_DFF_PP1_
+      128   $_MUX_
+        7   $_NAND_
+        1   $_NOR_
+        1   $_NOT_
+        8   $_ORNOT_
+       99   $_OR_
+        1   $_SDFF_PP0_
+       65   $_XNOR_
+        5   $_XOR_
+
+   Area for cell type $_ANDNOT_ is unknown!
+   Area for cell type $_AND_ is unknown!
+   Area for cell type $_DFFE_PP0P_ is unknown!
+   Area for cell type $_DFFE_PP_ is unknown!
+   Area for cell type $_DFF_PP0_ is unknown!
+   Area for cell type $_DFF_PP1_ is unknown!
+   Area for cell type $_MUX_ is unknown!
+   Area for cell type $_NAND_ is unknown!
+   Area for cell type $_NOR_ is unknown!
+   Area for cell type $_NOT_ is unknown!
+   Area for cell type $_ORNOT_ is unknown!
+   Area for cell type $_OR_ is unknown!
+   Area for cell type $_SDFF_PP0_ is unknown!
+   Area for cell type $_XNOR_ is unknown!
+   Area for cell type $_XOR_ is unknown!
+
+[INFO] Applying tri-state buffer mapping from '/pdk/sky130A/libs.tech/openlane/sky130_fd_sc_hd/tribuff_map.v'…
+
+109. Executing TECHMAP pass (map to technology primitives).
+
+109.1. Executing Verilog-2005 frontend: /pdk/sky130A/libs.tech/openlane/sky130_fd_sc_hd/tribuff_map.v
+Parsing Verilog input from `/pdk/sky130A/libs.tech/openlane/sky130_fd_sc_hd/tribuff_map.v' to AST representation.
+Generating RTLIL representation for module `$_TBUF_'.
+Successfully finished Verilog frontend.
+
+109.2. Continuing TECHMAP pass.
+No more expansions possible.
+<suppressed ~3 debug messages>
+
+110. Executing SIMPLEMAP pass (map simple cells to gate primitives).
+[INFO] Applying latch mapping from '/pdk/sky130A/libs.tech/openlane/sky130_fd_sc_hd/latch_map.v'…
+
+111. Executing TECHMAP pass (map to technology primitives).
+
+111.1. Executing Verilog-2005 frontend: /pdk/sky130A/libs.tech/openlane/sky130_fd_sc_hd/latch_map.v
+Parsing Verilog input from `/pdk/sky130A/libs.tech/openlane/sky130_fd_sc_hd/latch_map.v' to AST representation.
+Generating RTLIL representation for module `$_DLATCH_P_'.
+Generating RTLIL representation for module `$_DLATCH_N_'.
+Successfully finished Verilog frontend.
+
+111.2. Continuing TECHMAP pass.
+No more expansions possible.
+<suppressed ~4 debug messages>
+
+112. Executing SIMPLEMAP pass (map simple cells to gate primitives).
+
+113. Executing DFFLIBMAP pass (mapping DFF cells to sequential cells from liberty file).
+  cell sky130_fd_sc_hd__dfxtp_2 (noninv, pins=3, area=21.27) is a direct match for cell type $_DFF_P_.
+  cell sky130_fd_sc_hd__dfrtp_2 (noninv, pins=4, area=26.28) is a direct match for cell type $_DFF_PN0_.
+  cell sky130_fd_sc_hd__dfstp_2 (noninv, pins=4, area=26.28) is a direct match for cell type $_DFF_PN1_.
+  cell sky130_fd_sc_hd__dfbbn_2 (noninv, pins=6, area=35.03) is a direct match for cell type $_DFFSR_NNN_.
+  final dff cell mappings:
+    unmapped dff cell: $_DFF_N_
+    \sky130_fd_sc_hd__dfxtp_2 _DFF_P_ (.CLK( C), .D( D), .Q( Q));
+    unmapped dff cell: $_DFF_NN0_
+    unmapped dff cell: $_DFF_NN1_
+    unmapped dff cell: $_DFF_NP0_
+    unmapped dff cell: $_DFF_NP1_
+    \sky130_fd_sc_hd__dfrtp_2 _DFF_PN0_ (.CLK( C), .D( D), .Q( Q), .RESET_B( R));
+    \sky130_fd_sc_hd__dfstp_2 _DFF_PN1_ (.CLK( C), .D( D), .Q( Q), .SET_B( R));
+    unmapped dff cell: $_DFF_PP0_
+    unmapped dff cell: $_DFF_PP1_
+    unmapped dff cell: $_DFFE_NN_
+    unmapped dff cell: $_DFFE_NP_
+    unmapped dff cell: $_DFFE_PN_
+    unmapped dff cell: $_DFFE_PP_
+    \sky130_fd_sc_hd__dfbbn_2 _DFFSR_NNN_ (.CLK_N( C), .D( D), .Q( Q), .Q_N(~Q), .RESET_B( R), .SET_B( S));
+    unmapped dff cell: $_DFFSR_NNP_
+    unmapped dff cell: $_DFFSR_NPN_
+    unmapped dff cell: $_DFFSR_NPP_
+    unmapped dff cell: $_DFFSR_PNN_
+    unmapped dff cell: $_DFFSR_PNP_
+    unmapped dff cell: $_DFFSR_PPN_
+    unmapped dff cell: $_DFFSR_PPP_
+
+113.1. Executing DFFLEGALIZE pass (convert FFs to types supported by the target).
+Mapping DFF cells in module `\SPM_example':
+  mapped 201 $_DFF_PN0_ cells to \sky130_fd_sc_hd__dfrtp_2 cells.
+  mapped 1 $_DFF_PN1_ cells to \sky130_fd_sc_hd__dfstp_2 cells.
+  mapped 33 $_DFF_P_ cells to \sky130_fd_sc_hd__dfxtp_2 cells.
+{
+   "creator": "Yosys 0.62 (git sha1 7326bb7d6641500ecb285c291a54a662cb1e76cf, clang++ 21.1.2 -fPIC -O3)",
+   "invocation": "stat -json -liberty /design/runs/fixture/tmp/32265b6a06274066b6d73db797bba73b.lib ",
+   "modules": {
+      "\\SPM_example": {
+         "num_wires":         874,
+         "num_wire_bits":     1635,
+         "num_pub_wires":     184,
+         "num_pub_wire_bits": 883,
+         "num_ports":         17,
+         "num_port_bits":     607,
+         "num_memories":      0,
+         "num_memory_bits":   0,
+         "num_processes":     0,
+         "num_cells":         1059,
+         "num_submodules":       0,
+         "area":              6009.513600,
+         "sequential_area":    6009.513600,
+         "num_cells_by_type": {
+            "$_ANDNOT_": 80,
+            "$_AND_": 67,
+            "$_MUX_": 289,
+            "$_NAND_": 7,
+            "$_NOR_": 1,
+            "$_NOT_": 203,
+            "$_ORNOT_": 8,
+            "$_OR_": 99,
+            "$_XNOR_": 65,
+            "$_XOR_": 5,
+            "sky130_fd_sc_hd__dfrtp_2": 201,
+            "sky130_fd_sc_hd__dfstp_2": 1,
+            "sky130_fd_sc_hd__dfxtp_2": 33
+         }
+      }
+   },
+      "design": {
+         "num_wires":         874,
+         "num_wire_bits":     1635,
+         "num_pub_wires":     184,
+         "num_pub_wire_bits": 883,
+         "num_ports":         17,
+         "num_port_bits":     607,
+         "num_memories":      0,
+         "num_memory_bits":   0,
+         "num_processes":     0,
+         "num_cells":         1059,
+         "num_submodules":       0,
+         "area":              6009.513600,
+         "sequential_area":    6009.513600,
+         "num_cells_by_type": {
+            "$_ANDNOT_": 80,
+            "$_AND_": 67,
+            "$_MUX_": 289,
+            "$_NAND_": 7,
+            "$_NOR_": 1,
+            "$_NOT_": 203,
+            "$_ORNOT_": 8,
+            "$_OR_": 99,
+            "$_XNOR_": 65,
+            "$_XOR_": 5,
+            "sky130_fd_sc_hd__dfrtp_2": 201,
+            "sky130_fd_sc_hd__dfstp_2": 1,
+            "sky130_fd_sc_hd__dfxtp_2": 33
+         }
+      }
+}
+
+114. Printing statistics.
+
+=== SPM_example ===
+
+        +----------Local Count, excluding submodules.
+        |        +-Local Area, excluding submodules.
+        |        | 
+      874        - wires
+     1635        - wire bits
+      184        - public wires
+      883        - public wire bits
+       17        - ports
+      607        - port bits
+     1059 6.01E+03 cells
+       80        -   $_ANDNOT_
+       67        -   $_AND_
+      289        -   $_MUX_
+        7        -   $_NAND_
+        1        -   $_NOR_
+      203        -   $_NOT_
+        8        -   $_ORNOT_
+       99        -   $_OR_
+       65        -   $_XNOR_
+        5        -   $_XOR_
+      201 5.28E+03   sky130_fd_sc_hd__dfrtp_2
+        1   26.275   sky130_fd_sc_hd__dfstp_2
+       33  701.923   sky130_fd_sc_hd__dfxtp_2
+
+   Area for cell type $_ANDNOT_ is unknown!
+   Area for cell type $_AND_ is unknown!
+   Area for cell type $_MUX_ is unknown!
+   Area for cell type $_NAND_ is unknown!
+   Area for cell type $_NOR_ is unknown!
+   Area for cell type $_NOT_ is unknown!
+   Area for cell type $_ORNOT_ is unknown!
+   Area for cell type $_OR_ is unknown!
+   Area for cell type $_XNOR_ is unknown!
+   Area for cell type $_XOR_ is unknown!
+
+   Chip area for module '\SPM_example': 6009.513600
+     of which used for sequential elements: 6009.513600 (100.00%)
+
+[INFO] Using generated ABC script '/design/runs/fixture/06-yosys-synthesis/AREA_0.abc'…
+
+115. Executing ABC pass (technology mapping using ABC).
+
+115.1. Extracting gate netlist of module `\SPM_example' to `/tmp/yosys-abc-JcPAUu/input.blif'..
+
+115.1.1. Executed ABC.
+Extracted 824 gates and 1128 wires to a netlist network with 303 inputs and 437 outputs.
+Running ABC script: /tmp/yosys-abc-JcPAUu/abc.script
+ABC: ======== ABC command line "source /tmp/yosys-abc-JcPAUu/abc.script"
+ABC: + read_blif /tmp/yosys-abc-JcPAUu/input.blif 
+ABC: + read_lib -w /design/runs/fixture/tmp/32265b6a06274066b6d73db797bba73b.lib 
+ABC: Parsing finished successfully.  Parsing time =     0.04 sec
+ABC: Scl_LibertyReadGenlib() skipped sequential cell "sky130_fd_sc_hd__dfbbn_2".
+ABC: Scl_LibertyReadGenlib() skipped sequential cell "sky130_fd_sc_hd__dfrbp_2".
+ABC: Scl_LibertyReadGenlib() skipped sequential cell "sky130_fd_sc_hd__dfrtp_2".
+ABC: Scl_LibertyReadGenlib() skipped sequential cell "sky130_fd_sc_hd__dfrtp_4".
+ABC: Scl_LibertyReadGenlib() skipped sequential cell "sky130_fd_sc_hd__dfsbp_2".
+ABC: Scl_LibertyReadGenlib() skipped sequential cell "sky130_fd_sc_hd__dfstp_2".
+ABC: Scl_LibertyReadGenlib() skipped sequential cell "sky130_fd_sc_hd__dfstp_4".
+ABC: Scl_LibertyReadGenlib() skipped sequential cell "sky130_fd_sc_hd__dfxbp_2".
+ABC: Scl_LibertyReadGenlib() skipped sequential cell "sky130_fd_sc_hd__dfxtp_2".
+ABC: Scl_LibertyReadGenlib() skipped sequential cell "sky130_fd_sc_hd__dfxtp_4".
+ABC: Scl_LibertyReadGenlib() skipped sequential cell "sky130_fd_sc_hd__dlxtn_1".
+ABC: Scl_LibertyReadGenlib() skipped sequential cell "sky130_fd_sc_hd__dlxtn_2".
+ABC: Scl_LibertyReadGenlib() skipped sequential cell "sky130_fd_sc_hd__dlxtn_4".
+ABC: Scl_LibertyReadGenlib() skipped sequential cell "sky130_fd_sc_hd__dlxtp_1".
+ABC: Scl_LibertyReadGenlib() skipped three-state cell "sky130_fd_sc_hd__ebufn_2".
+ABC: Scl_LibertyReadGenlib() skipped three-state cell "sky130_fd_sc_hd__ebufn_4".
+ABC: Scl_LibertyReadGenlib() skipped three-state cell "sky130_fd_sc_hd__ebufn_8".
+ABC: Library "sky130_fd_sc_hd__tt_025C_1v80" from "/design/runs/fixture/tmp/32265b6a06274066b6d73db797bba73b.lib" has 175 cells (17 skipped: 14 seq; 3 tri-state; 0 no func; 0 dont_use; 0 with 2 outputs; 0 with 3+ outputs).  Time =     0.06 sec
+ABC: Memory =    <m>. Time =     0.06 sec
+ABC: Warning: Detected 2 multi-output cells (for example, "sky130_fd_sc_hd__fa_1").
+ABC: + read_constr -v /design/runs/fixture/06-yosys-synthesis/synthesis.abc.sdc 
+ABC: Setting driving cell to be "sky130_fd_sc_hd__inv_2".
+ABC: Setting output load to be 33.442001.
+ABC: + source /design/runs/fixture/06-yosys-synthesis/AREA_0.abc 
+ABC: Error: The network is combinational.
+ABC: WireLoad = "none"  Gates =    717 ( 29.0 %)   Cap = 19.5 ff (  7.0 %)   Area =     5833.09 ( 57.6 %)   Delay =  3360.60 ps  ( 45.0 %)               
+ABC: Path  0 --     270 : 0  202 pi                     A =   0.00  Df =2865.5-1463.6 ps  S =4194.6 ps  Cin =  0.0 ff  Cout = 937.7 ff  Cmax =   0.0 ff  G =    0  
+ABC: Path  1 --     746 : 1    1 sky130_fd_sc_hd__inv_2 A =   3.75  Df =3360.6-1279.5 ps  S = 693.7 ps  Cin =  4.5 ff  Cout =  33.4 ff  Cmax = 331.4 ff  G =  749  
+ABC: Start-point = pi269 (\wb_rst_i).  End-point = po202 ($auto$rtlil.cc:3574:NotGate$2593).
+ABC: netlist                       : i/o =  303/  437  lat =    0  nd =   717  edge =   1817  area =5832.90  delay = 6.00  lev = 6
+ABC: + write_blif /tmp/yosys-abc-JcPAUu/output.blif 
+
+115.1.2. Re-integrating ABC results.
+ABC RESULTS:   sky130_fd_sc_hd__a21bo_2 cells:       31
+ABC RESULTS:   sky130_fd_sc_hd__a21o_2 cells:       83
+ABC RESULTS:   sky130_fd_sc_hd__a21oi_2 cells:        5
+ABC RESULTS:   sky130_fd_sc_hd__a221o_2 cells:       44
+ABC RESULTS:   sky130_fd_sc_hd__a22o_2 cells:       21
+ABC RESULTS:   sky130_fd_sc_hd__a311o_2 cells:        1
+ABC RESULTS:   sky130_fd_sc_hd__a31o_2 cells:        1
+ABC RESULTS:   sky130_fd_sc_hd__and2_2 cells:       13
+ABC RESULTS:   sky130_fd_sc_hd__and2b_2 cells:        2
+ABC RESULTS:   sky130_fd_sc_hd__and3_2 cells:       35
+ABC RESULTS:   sky130_fd_sc_hd__and3b_2 cells:        4
+ABC RESULTS:   sky130_fd_sc_hd__and4b_2 cells:        1
+ABC RESULTS:   sky130_fd_sc_hd__and4bb_2 cells:        2
+ABC RESULTS:   sky130_fd_sc_hd__inv_2 cells:      208
+ABC RESULTS:   sky130_fd_sc_hd__mux2_1 cells:       96
+ABC RESULTS:   sky130_fd_sc_hd__nand2_2 cells:       31
+ABC RESULTS:   sky130_fd_sc_hd__nand3_2 cells:       31
+ABC RESULTS:   sky130_fd_sc_hd__nor2_2 cells:        8
+ABC RESULTS:   sky130_fd_sc_hd__nor3_2 cells:        3
+ABC RESULTS:   sky130_fd_sc_hd__o21a_2 cells:        1
+ABC RESULTS:   sky130_fd_sc_hd__o21ai_2 cells:        6
+ABC RESULTS:   sky130_fd_sc_hd__o221a_2 cells:        1
+ABC RESULTS:   sky130_fd_sc_hd__o22a_2 cells:       31
+ABC RESULTS:   sky130_fd_sc_hd__o311a_2 cells:        1
+ABC RESULTS:   sky130_fd_sc_hd__or2_2 cells:        2
+ABC RESULTS:   sky130_fd_sc_hd__or3_2 cells:        4
+ABC RESULTS:   sky130_fd_sc_hd__or3b_2 cells:        1
+ABC RESULTS:   sky130_fd_sc_hd__or4_2 cells:       13
+ABC RESULTS:   sky130_fd_sc_hd__or4b_2 cells:        5
+ABC RESULTS:   sky130_fd_sc_hd__or4bb_2 cells:        1
+ABC RESULTS:   sky130_fd_sc_hd__xnor2_2 cells:       31
+ABC RESULTS:        internal signals:      388
+ABC RESULTS:           input signals:      303
+ABC RESULTS:          output signals:      437
+Removing temp directory.
+Removing global temp directory.
+
+116. Executing SETUNDEF pass (replace undef values with defined constants).
+
+117. Executing HILOMAP pass (mapping to constant drivers).
+
+118. Executing SPLITNETS pass (splitting up multi-bit signals).
+
+119. Executing OPT_CLEAN pass (remove unused cells and wires).
+Finding unused cells or wires in module \SPM_example..
+Removed 0 unused cells and 1298 unused wires.
+<suppressed ~3 debug messages>
+
+120. Executing INSBUF pass (insert buffer cells for connected wires).
+Add SPM_example/$auto$insbuf.cc:97:execute$4374: \wb_rst_i -> \io_oeb [0]
+Add SPM_example/$auto$insbuf.cc:97:execute$4375: \wb_rst_i -> \io_oeb [1]
+Add SPM_example/$auto$insbuf.cc:97:execute$4376: \wb_rst_i -> \io_oeb [2]
+Add SPM_example/$auto$insbuf.cc:97:execute$4377: \wb_rst_i -> \io_oeb [3]
+Add SPM_example/$auto$insbuf.cc:97:execute$4378: \wb_rst_i -> \io_oeb [4]
+Add SPM_example/$auto$insbuf.cc:97:execute$4379: \wb_rst_i -> \io_oeb [5]
+Add SPM_example/$auto$insbuf.cc:97:execute$4380: \wb_rst_i -> \io_oeb [6]
+Add SPM_example/$auto$insbuf.cc:97:execute$4381: \wb_rst_i -> \io_oeb [7]
+Add SPM_example/$auto$insbuf.cc:97:execute$4382: \wb_rst_i -> \io_oeb [8]
+Add SPM_example/$auto$insbuf.cc:97:execute$4383: \wb_rst_i -> \io_oeb [9]
+Add SPM_example/$auto$insbuf.cc:97:execute$4384: \wb_rst_i -> \io_oeb [10]
+Add SPM_example/$auto$insbuf.cc:97:execute$4385: \wb_rst_i -> \io_oeb [11]
+Add SPM_example/$auto$insbuf.cc:97:execute$4386: \wb_rst_i -> \io_oeb [12]
+Add SPM_example/$auto$insbuf.cc:97:execute$4387: \wb_rst_i -> \io_oeb [13]
+Add SPM_example/$auto$insbuf.cc:97:execute$4388: \wb_rst_i -> \io_oeb [14]
+Add SPM_example/$auto$insbuf.cc:97:execute$4389: \wb_rst_i -> \io_oeb [15]
+Add SPM_example/$auto$insbuf.cc:97:execute$4390: \wb_rst_i -> \io_oeb [16]
+Add SPM_example/$auto$insbuf.cc:97:execute$4391: \wb_rst_i -> \io_oeb [17]
+Add SPM_example/$auto$insbuf.cc:97:execute$4392: \wb_rst_i -> \io_oeb [18]
+Add SPM_example/$auto$insbuf.cc:97:execute$4393: \wb_rst_i -> \io_oeb [19]
+Add SPM_example/$auto$insbuf.cc:97:execute$4394: \wb_rst_i -> \io_oeb [20]
+Add SPM_example/$auto$insbuf.cc:97:execute$4395: \wb_rst_i -> \io_oeb [21]
+Add SPM_example/$auto$insbuf.cc:97:execute$4396: \wb_rst_i -> \io_oeb [22]
+Add SPM_example/$auto$insbuf.cc:97:execute$4397: \wb_rst_i -> \io_oeb [23]
+Add SPM_example/$auto$insbuf.cc:97:execute$4398: \wb_rst_i -> \io_oeb [24]
+Add SPM_example/$auto$insbuf.cc:97:execute$4399: \wb_rst_i -> \io_oeb [25]
+Add SPM_example/$auto$insbuf.cc:97:execute$4400: \wb_rst_i -> \io_oeb [26]
+Add SPM_example/$auto$insbuf.cc:97:execute$4401: \wb_rst_i -> \io_oeb [27]
+Add SPM_example/$auto$insbuf.cc:97:execute$4402: \wb_rst_i -> \io_oeb [28]
+Add SPM_example/$auto$insbuf.cc:97:execute$4403: \wb_rst_i -> \io_oeb [29]
+Add SPM_example/$auto$insbuf.cc:97:execute$4404: \wb_rst_i -> \io_oeb [30]
+Add SPM_example/$auto$insbuf.cc:97:execute$4405: \wb_rst_i -> \io_oeb [31]
+Add SPM_example/$auto$insbuf.cc:97:execute$4406: \wb_rst_i -> \io_oeb [32]
+Add SPM_example/$auto$insbuf.cc:97:execute$4407: \wb_rst_i -> \io_oeb [33]
+Add SPM_example/$auto$insbuf.cc:97:execute$4408: \wb_rst_i -> \io_oeb [34]
+Add SPM_example/$auto$insbuf.cc:97:execute$4409: \wb_rst_i -> \io_oeb [35]
+Add SPM_example/$auto$insbuf.cc:97:execute$4410: \wb_rst_i -> \io_oeb [36]
+Add SPM_example/$auto$insbuf.cc:97:execute$4411: \wb_rst_i -> \io_oeb [37]
+
+121. Executing CHECK pass (checking for obvious problems).
+Checking module SPM_example...
+Found and reported 0 problems.
+{
+   "creator": "Yosys 0.62 (git sha1 7326bb7d6641500ecb285c291a54a662cb1e76cf, clang++ 21.1.2 -fPIC -O3)",
+   "invocation": "stat -json -liberty /design/runs/fixture/tmp/32265b6a06274066b6d73db797bba73b.lib ",
+   "modules": {
+      "\\SPM_example": {
+         "num_wires":         936,
+         "num_wire_bits":     1526,
+         "num_pub_wires":     291,
+         "num_pub_wire_bits": 881,
+         "num_ports":         17,
+         "num_port_bits":     607,
+         "num_memories":      0,
+         "num_memory_bits":   0,
+         "num_processes":     0,
+         "num_cells":         1159,
+         "num_submodules":       0,
+         "area":              12667.148800,
+         "sequential_area":    6009.513600,
+         "num_cells_by_type": {
+            "sky130_fd_sc_hd__a21bo_2": 31,
+            "sky130_fd_sc_hd__a21o_2": 83,
+            "sky130_fd_sc_hd__a21oi_2": 5,
+            "sky130_fd_sc_hd__a221o_2": 44,
+            "sky130_fd_sc_hd__a22o_2": 21,
+            "sky130_fd_sc_hd__a311o_2": 1,
+            "sky130_fd_sc_hd__a31o_2": 1,
+            "sky130_fd_sc_hd__and2_2": 13,
+            "sky130_fd_sc_hd__and2b_2": 2,
+            "sky130_fd_sc_hd__and3_2": 35,
+            "sky130_fd_sc_hd__and3b_2": 4,
+            "sky130_fd_sc_hd__and4b_2": 1,
+            "sky130_fd_sc_hd__and4bb_2": 2,
+            "sky130_fd_sc_hd__buf_2": 38,
+            "sky130_fd_sc_hd__conb_1": 169,
+            "sky130_fd_sc_hd__dfrtp_2": 201,
+            "sky130_fd_sc_hd__dfstp_2": 1,
+            "sky130_fd_sc_hd__dfxtp_2": 33,
+            "sky130_fd_sc_hd__inv_2": 208,
+            "sky130_fd_sc_hd__mux2_1": 96,
+            "sky130_fd_sc_hd__nand2_2": 31,
+            "sky130_fd_sc_hd__nand3_2": 31,
+            "sky130_fd_sc_hd__nor2_2": 8,
+            "sky130_fd_sc_hd__nor3_2": 3,
+            "sky130_fd_sc_hd__o21a_2": 1,
+            "sky130_fd_sc_hd__o21ai_2": 6,
+            "sky130_fd_sc_hd__o221a_2": 1,
+            "sky130_fd_sc_hd__o22a_2": 31,
+            "sky130_fd_sc_hd__o311a_2": 1,
+            "sky130_fd_sc_hd__or2_2": 2,
+            "sky130_fd_sc_hd__or3_2": 4,
+            "sky130_fd_sc_hd__or3b_2": 1,
+            "sky130_fd_sc_hd__or4_2": 13,
+            "sky130_fd_sc_hd__or4b_2": 5,
+            "sky130_fd_sc_hd__or4bb_2": 1,
+            "sky130_fd_sc_hd__xnor2_2": 31
+         }
+      }
+   },
+      "design": {
+         "num_wires":         936,
+         "num_wire_bits":     1526,
+         "num_pub_wires":     291,
+         "num_pub_wire_bits": 881,
+         "num_ports":         17,
+         "num_port_bits":     607,
+         "num_memories":      0,
+         "num_memory_bits":   0,
+         "num_processes":     0,
+         "num_cells":         1159,
+         "num_submodules":       0,
+         "area":              12667.148800,
+         "sequential_area":    6009.513600,
+         "num_cells_by_type": {
+            "sky130_fd_sc_hd__a21bo_2": 31,
+            "sky130_fd_sc_hd__a21o_2": 83,
+            "sky130_fd_sc_hd__a21oi_2": 5,
+            "sky130_fd_sc_hd__a221o_2": 44,
+            "sky130_fd_sc_hd__a22o_2": 21,
+            "sky130_fd_sc_hd__a311o_2": 1,
+            "sky130_fd_sc_hd__a31o_2": 1,
+            "sky130_fd_sc_hd__and2_2": 13,
+            "sky130_fd_sc_hd__and2b_2": 2,
+            "sky130_fd_sc_hd__and3_2": 35,
+            "sky130_fd_sc_hd__and3b_2": 4,
+            "sky130_fd_sc_hd__and4b_2": 1,
+            "sky130_fd_sc_hd__and4bb_2": 2,
+            "sky130_fd_sc_hd__buf_2": 38,
+            "sky130_fd_sc_hd__conb_1": 169,
+            "sky130_fd_sc_hd__dfrtp_2": 201,
+            "sky130_fd_sc_hd__dfstp_2": 1,
+            "sky130_fd_sc_hd__dfxtp_2": 33,
+            "sky130_fd_sc_hd__inv_2": 208,
+            "sky130_fd_sc_hd__mux2_1": 96,
+            "sky130_fd_sc_hd__nand2_2": 31,
+            "sky130_fd_sc_hd__nand3_2": 31,
+            "sky130_fd_sc_hd__nor2_2": 8,
+            "sky130_fd_sc_hd__nor3_2": 3,
+            "sky130_fd_sc_hd__o21a_2": 1,
+            "sky130_fd_sc_hd__o21ai_2": 6,
+            "sky130_fd_sc_hd__o221a_2": 1,
+            "sky130_fd_sc_hd__o22a_2": 31,
+            "sky130_fd_sc_hd__o311a_2": 1,
+            "sky130_fd_sc_hd__or2_2": 2,
+            "sky130_fd_sc_hd__or3_2": 4,
+            "sky130_fd_sc_hd__or3b_2": 1,
+            "sky130_fd_sc_hd__or4_2": 13,
+            "sky130_fd_sc_hd__or4b_2": 5,
+            "sky130_fd_sc_hd__or4bb_2": 1,
+            "sky130_fd_sc_hd__xnor2_2": 31
+         }
+      }
+}
+
+122. Printing statistics.
+
+=== SPM_example ===
+
+        +----------Local Count, excluding submodules.
+        |        +-Local Area, excluding submodules.
+        |        | 
+      936        - wires
+     1526        - wire bits
+      291        - public wires
+      881        - public wire bits
+       17        - ports
+      607        - port bits
+     1159 1.27E+04 cells
+       31  310.298   sky130_fd_sc_hd__a21bo_2
+       83  726.947   sky130_fd_sc_hd__a21o_2
+        5   43.792   sky130_fd_sc_hd__a21oi_2
+       44  495.475   sky130_fd_sc_hd__a221o_2
+       21  210.202   sky130_fd_sc_hd__a22o_2
+        1   11.261   sky130_fd_sc_hd__a311o_2
+        1    8.758   sky130_fd_sc_hd__a31o_2
+       13   97.594   sky130_fd_sc_hd__and2_2
+        2   17.517   sky130_fd_sc_hd__and2b_2
+       35  262.752   sky130_fd_sc_hd__and3_2
+        4   40.038   sky130_fd_sc_hd__and3b_2
+        1   11.261   sky130_fd_sc_hd__and4b_2
+        2   25.024   sky130_fd_sc_hd__and4bb_2
+       38  190.182   sky130_fd_sc_hd__buf_2
+      169  634.358   sky130_fd_sc_hd__conb_1
+      201 5.28E+03   sky130_fd_sc_hd__dfrtp_2
+        1   26.275   sky130_fd_sc_hd__dfstp_2
+       33  701.923   sky130_fd_sc_hd__dfxtp_2
+      208  780.749   sky130_fd_sc_hd__inv_2
+       96 1.08E+03   sky130_fd_sc_hd__mux2_1
+       31  193.936   sky130_fd_sc_hd__nand2_2
+       31  310.298   sky130_fd_sc_hd__nand3_2
+        8   50.048   sky130_fd_sc_hd__nor2_2
+        3   30.029   sky130_fd_sc_hd__nor3_2
+        1    8.758   sky130_fd_sc_hd__o21a_2
+        6    52.55   sky130_fd_sc_hd__o21ai_2
+        1   11.261   sky130_fd_sc_hd__o221a_2
+       31  310.298   sky130_fd_sc_hd__o22a_2
+        1   11.261   sky130_fd_sc_hd__o311a_2
+        2   12.512   sky130_fd_sc_hd__or2_2
+        4   30.029   sky130_fd_sc_hd__or3_2
+        1    8.758   sky130_fd_sc_hd__or3b_2
+       13  113.859   sky130_fd_sc_hd__or4_2
+        5   50.048   sky130_fd_sc_hd__or4b_2
+        1   12.512   sky130_fd_sc_hd__or4bb_2
+       31  504.234   sky130_fd_sc_hd__xnor2_2
+
+   Chip area for module '\SPM_example': 12667.148800
+     of which used for sequential elements: 6009.513600 (47.44%)
+
+123. Executing Verilog backend.
+Dumping module `\SPM_example'.
+
+124. Executing JSON backend.
