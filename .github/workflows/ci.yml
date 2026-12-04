@@ -620,13 +620,14 @@ jobs:
     env:
       CC: ${{ matrix.cc }}
       CXX: ${{ matrix.cxx }}
-      # Compressed debug sections on the Linux legs. With the M13 fill tests the gcc-latest leg filled its
-      # 120 GB free disk linking fuzz targets ("No space left on device", main run of 79f40f400): every test
-      # and fuzz executable links libhefesto_core.a with full debug info. CMake reads these as the initial
-      # CMAKE_<LANG>_FLAGS and CMAKE_EXE_LINKER_FLAGS; debug info stays complete, only zlib-compressed.
-      CFLAGS: ${{ startsWith(matrix.os, 'ubuntu') && '-gz' || '' }}
-      CXXFLAGS: ${{ startsWith(matrix.os, 'ubuntu') && '-gz' || '' }}
-      LDFLAGS: ${{ startsWith(matrix.os, 'ubuntu') && '-gz' || '' }}
+      # Split DWARF on the Linux legs. With the M13 fill tests the gcc-latest leg filled its 120 GB free
+      # disk linking fuzz targets ("No space left on device", main run of 79f40f400): every test and fuzz
+      # executable linked a full copy of libhefesto_core.a's debug info. With -gsplit-dwarf the debug info
+      # stays once per object in a .dwo file and executables keep a skeleton, so links are smaller and
+      # faster (-gz, tried first, made the x64 runners slow and unresponsive). CMake reads CFLAGS and
+      # CXXFLAGS as the initial CMAKE_<LANG>_FLAGS.
+      CFLAGS: ${{ startsWith(matrix.os, 'ubuntu') && '-gsplit-dwarf' || '' }}
+      CXXFLAGS: ${{ startsWith(matrix.os, 'ubuntu') && '-gsplit-dwarf' || '' }}
     steps:
       - uses: actions/checkout@v5
 
