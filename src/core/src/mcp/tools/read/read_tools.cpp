@@ -94,15 +94,22 @@ ToolResult list_cells(CallContext& ctx, const Json& args) {
   return run.finish(support::tcl_list(cells), std::move(out));
 }
 
-/// The `bbox ... ports ... children ...` dict text of cell_info.
-std::string cell_dict(const Json& info, const cmd::Value& children) {
-  cmd::Value::List bbox;
-  for (const Json& c : info.at("bbox")) {
-    bbox.emplace_back(c.get<std::string>());
+/// The `bbox ... ports ... children ...` dict text of cell_info, as its
+/// equivalent script prints it (Q-AGENT-44): the bbox as `box values` gives
+/// it after `select top cell` (internal units) and one name per port index in
+/// index order (`port first`, `port <i> next`); structuredContent has µm.
+std::string cell_dict(const db::CellDef& def, const cmd::Value& children) {
+  const db::Rect& b = def.bbox();
+  cmd::Value::List bbox{std::to_string(b.x0), std::to_string(b.y0), std::to_string(b.x1), std::to_string(b.y1)};
+  std::map<std::uint32_t, std::string> by_index;
+  for (const db::Label& l : def.labels()) {
+    if (l.is_port()) {
+      by_index.try_emplace(l.port_index, l.text);
+    }
   }
   cmd::Value::List ports;
-  for (const Json& p : info.at("ports")) {
-    ports.emplace_back(p.at("name").get<std::string>());
+  for (const auto& [index, name] : by_index) {
+    ports.emplace_back(name);
   }
   const cmd::Value dict{cmd::Value::List{"bbox", cmd::Value{std::move(bbox)}, "ports", cmd::Value{std::move(ports)},
                                          "children", children}};
@@ -120,7 +127,7 @@ ToolResult cell_info(CallContext& ctx, const Json& args) {
   }
   Json info = cell_json(*ctx.editor, *def.value(), support::units(ctx));
   info["children"] = support::value_strings(run.value());
-  std::string text = cell_dict(info, run.value());
+  std::string text = cell_dict(*def.value(), run.value());
   return run.finish(std::move(text), std::move(info));
 }
 

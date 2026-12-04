@@ -76,7 +76,8 @@ std::string property_out() {
 ToolSpec cell_info() {
   return spec("cell_info", "Cell information",
               "Bounding box (µm), ports, labels, properties and child cells of `cell`. Text: a Tcl list `bbox {x1 y1 "
-              "x2 y2} ports {...} children {...}`; children is the result of `cellname list children <cell>`.",
+              "x2 y2} ports {...} children {...}` as its script prints it: the bbox of `box values` (internal units), "
+              "one port name per index, and `cellname list children <cell>`.",
               schema::input(R"("cell":)" + schema::name(), R"(["cell"])"),
               schema::output(R"("cell":)" + schema::name() + R"(,"bbox":)" + schema::rect_out() + R"(,"children":)" +
                              names_out() + R"(,"ports":)" + arr(port_out(), kMaxItems) +
@@ -143,8 +144,8 @@ ToolSpec list_labels() {
   const std::string label = obj(R"("text":)" + str(kMaxText) + R"(,"layer":)" + schema::name() + R"(,"rect":)" +
                                 schema::rect_out() + R"(,"port":{"type":"boolean"},"index":{"type":"integer"})");
   return spec("list_labels", "List labels",
-              "The labels of `cell` (optionally touching `region`), paged. Text: one Tcl list element {text layer "
-              "{x1 y1 x2 y2}} per label, coordinates in µm.",
+              "The labels of `cell` (optionally touching `region`), paged, with their rectangles in µm. Text: the "
+              "label part of `what -list`, one {text layer {}} element per label.",
               schema::input(R"("cell":)" + schema::name() + R"(,"region":)" + schema::rect() + "," +
                                 schema::paging_properties(),
                             R"(["cell"])"),

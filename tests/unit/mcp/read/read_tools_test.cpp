@@ -154,18 +154,20 @@ TEST_CASE("query_region lists paint clipped to the region, labels and instances"
   CHECK(wrong.value().is_error);
 }
 
-TEST_CASE("list_labels and cell_info report labels and ports in microns",
+TEST_CASE("list_labels and cell_info: script text, structured microns",
           "[cap:agent-mcp-server][req:Argument units and coordinates]") {
   McpSession s;
   s.edit_new("t");
   s.ok("box values 0i 0i 200i 50i; paint metal1; box values 10i 10i 10i 10i; label A n metal1; port A make 3");
   const auto labels = s.ok_call("list_labels", R"({"cell":"t"})");
-  CHECK(text_of(labels) == "{A metal1 {0.1 0.1 0.1 0.1}}");
+  CHECK(text_of(labels) == "{A metal1 {}}");  // the label part of `what -list`
+  CHECK(labels.structured.at("labels").at(0).at("rect") == Json::array({"0.1", "0.1", "0.1", "0.1"}));
   CHECK(labels.structured.at("labels").at(0).at("index") == 3);
   const auto info = s.ok_call("cell_info", R"({"cell":"t"})");
   CHECK(info.structured.at("bbox") == Json::array({"0", "0", "2", "0.5"}));
   CHECK(info.structured.at("ports").at(0).at("name") == "A");
-  CHECK(text_of(info) == "bbox {0 0 2 0.5} ports A children {}");
+  // `select top cell; box values` and the port enumeration (Q-AGENT-44).
+  CHECK(text_of(info) == "bbox {0 0 200 50} ports A children {}");
   const auto missing = s.call("cell_info", R"({"cell":"nosuch"})");
   REQUIRE(missing.ok());
   CHECK(missing.value().is_error);

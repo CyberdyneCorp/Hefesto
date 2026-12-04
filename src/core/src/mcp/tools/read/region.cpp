@@ -182,11 +182,9 @@ tools::ToolResult list_labels(tools::CallContext& ctx, const Json& args) {
   for (std::size_t i = begin; i < end; ++i) {
     const db::Label& l = *labels[i];
     const Json rect = support::rect_json(l.rect, units);
-    cmd::Value::List r;
-    for (const Json& c : rect) {
-      r.emplace_back(c.get<std::string>());
-    }
-    tcl.emplace_back(cmd::Value::List{l.text, std::string{t.type_name(l.type)}, cmd::Value{std::move(r)}});
+    // The label part of `what -list`: {text layer use}, the use empty for
+    // the cell's own labels (design D9); the rectangle is in structuredContent.
+    tcl.emplace_back(cmd::Value::List{l.text, std::string{t.type_name(l.type)}, cmd::Value{cmd::Value::List{}}});
     list.push_back(Json{{"text", l.text}, {"layer", std::string{t.type_name(l.type)}}, {"rect", rect},
                         {"port", l.is_port()}, {"index", l.port_index}});
   }
