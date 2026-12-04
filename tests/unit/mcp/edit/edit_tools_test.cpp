@@ -32,7 +32,7 @@ std::string rects_json(int n) {
 
 }  // namespace
 
-TEST_CASE("Decimal read exactly", "[cap:agent-mcp-server][req:Argument units and coordinates]") {
+TEST_CASE("Decimal read exactly: paint covers the exact rectangle", "[cap:agent-mcp-server][req:Argument units and coordinates]") {
   const bool compat = GENERATE(true, false);
   McpSession s{compat};
   s.edit_new("t");
@@ -40,7 +40,7 @@ TEST_CASE("Decimal read exactly", "[cap:agent-mcp-server][req:Argument units and
   CHECK(s.layout() == "cell t\npaint metal1 0 0 10 46\n");
 }
 
-TEST_CASE("Off-grid value refused", "[cap:agent-mcp-server][req:Argument units and coordinates]") {
+TEST_CASE("Off-grid value refused: paint changes nothing", "[cap:agent-mcp-server][req:Argument units and coordinates]") {
   const bool compat = GENERATE(true, false);
   McpSession s{compat};
   s.edit_new("t");
