@@ -13,12 +13,12 @@
 #include <string>
 #include <vector>
 
-#include "hefesto/cmd/prompt.hpp"
 #include "hefesto/db/cell.hpp"
 #include "hefesto/editor/editor_state.hpp"
 #include "hefesto/mcp/codes.hpp"
 #include "hefesto/mcp/tools/catalogue/catalogue.hpp"
 #include "hefesto/mcp/tools/catalogue/support.hpp"
+#include "hefesto/platform/file_system.hpp"
 
 namespace hefesto::mcp::edit {
 
@@ -328,9 +328,10 @@ ToolResult place_instance(CallContext& ctx, const Json& args) {
   if (args.contains("orientation")) {
     getcell.push_back(support::string_arg(args, "orientation"));
   }
+  const std::string x = support::iu_arg(at.value().x);
+  const std::string y = support::iu_arg(at.value().y);
   support::Runner run{ctx};
-  bool ok = run.run("box", {"position", support::iu_arg(at.value().x), support::iu_arg(at.value().y)}) &&
-            run.run("getcell", getcell);
+  bool ok = run.run("box", {"values", x, y, x, y}) && run.run("getcell", getcell);
   if (ok && args.contains("id")) {
     (void)run.run("identify", {support::string_arg(args, "id")});
   }
@@ -346,54 +347,37 @@ ToolResult undo_redo(CallContext& ctx, const Json& args, const std::string& comm
 ToolResult undo(CallContext& ctx, const Json& args) { return undo_redo(ctx, args, "undo"); }
 ToolResult redo(CallContext& ctx, const Json& args) { return undo_redo(ctx, args, "redo"); }
 
-/// Answers `yes` to `save`'s "File ... already exists. Overwrite it" while
-/// a save_cell with `overwrite` true runs (the explicit argument that answers
-/// the question, Q-AGENT-14); every other question goes to the host that
-/// was installed before.
-class OverwriteAnswer final : public cmd::PromptHost {
+/// The existing file a save_cell with `overwrite` replaces, moved aside
+/// before `save` runs so that `save` has no question to ask (an agent's
+/// command cannot be answered, hook H1), and put back when the save fails:
+/// the old file is never lost.
+class SetAside {
  public:
-  explicit OverwriteAnswer(editor::EditorState& editor) : editor_(editor), previous_(editor.prompt) {
-    editor_.prompt = this;
+  SetAside(platform::FileSystem& files, std::string file) : files_(files), file_(std::move(file)) {}
+  ~SetAside() {
+    if (moved_) {
+      (void)(kept_ ? files_.remove(aside()) : files_.rename(aside(), file_));
+    }
   }
-  ~OverwriteAnswer() override { editor_.prompt = previous_; }
-  OverwriteAnswer(const OverwriteAnswer&) = delete;
-  OverwriteAnswer& operator=(const OverwriteAnswer&) = delete;
+  SetAside(const SetAside&) = delete;
+  SetAside& operator=(const SetAside&) = delete;
 
-  [[nodiscard]] std::size_t ask(std::string_view question, std::span<const std::string> answers,
-                                std::size_t default_answer) override {
-    return try_ask(question, answers, default_answer).value_or(default_answer);
+  [[nodiscard]] diag::Status move() {
+    diag::Status moved = files_.rename(file_, aside());
+    moved_ = moved.ok();
+    return moved;
   }
-  [[nodiscard]] std::optional<std::size_t> try_ask(std::string_view question, std::span<const std::string> answers,
-                                                   std::size_t default_answer) override {
-    if (question.find("already exists") != std::string_view::npos) {
-      for (std::size_t i = 0; i < answers.size(); ++i) {
-        if (answers[i] == "yes") {
-          return i;
-        }
-      }
-    }
-    if (previous_ == nullptr) {
-      return std::nullopt;
-    }
-    return previous_->try_ask(question, answers, default_answer);
-  }
+  /// The save succeeded: the old file is dropped.
+  void keep_new() noexcept { kept_ = true; }
 
  private:
-  editor::EditorState& editor_;
-  cmd::PromptHost* previous_;
-};
+  [[nodiscard]] std::string aside() const { return file_ + ".mcp-replaced"; }
 
-/// `file` (project-relative) as `save` resolves it: in the session's working
-/// directory, the project folder of `hefesto-cli mcp`.
-platform::Path in_working_directory(CallContext& ctx, const std::string& file) {
-  if (ctx.editor != nullptr && ctx.editor->cell_session.host != nullptr) {
-    const platform::Path cwd = ctx.editor->cell_session.host->current_directory();
-    if (!cwd.empty()) {
-      return cwd / file;
-    }
-  }
-  return file;
-}
+  platform::FileSystem& files_;
+  std::string file_;
+  bool moved_ = false;
+  bool kept_ = false;
+};
 
 ToolResult save_cell(CallContext& ctx, const Json& args) {
   const auto def = support::edit_cell(ctx, args);
@@ -409,16 +393,22 @@ ToolResult save_cell(CallContext& ctx, const Json& args) {
   }
   const bool overwrite = args.value("overwrite", false);
   const std::string file = path.ends_with(".mag") || path.ends_with(".tcl") ? path : path + ".mag";
-  if (!overwrite && ctx.files != nullptr && ctx.files->exists(in_working_directory(ctx, file))) {
+  const bool exists = ctx.files != nullptr && ctx.files->exists(file);
+  if (exists && !overwrite) {
     return support::error(codes::kPromptRefused, "File " + file + " already exists; save_cell replaces it only with "
                                                  "\"overwrite\": true.");
   }
-  std::optional<OverwriteAnswer> answer;
-  if (overwrite && ctx.editor != nullptr) {
-    answer.emplace(*ctx.editor);
+  std::optional<SetAside> old_file;
+  if (exists) {
+    old_file.emplace(*ctx.files, file);
+    if (diag::Status moved = old_file->move(); !moved.ok()) {
+      return support::error(codes::kCommandFailed, "Cannot replace " + file, {moved.error()});
+    }
   }
   support::Runner run{ctx};
-  (void)run.run("save", {path});
+  if (run.run("save", {path}) && old_file) {
+    old_file->keep_new();
+  }
   // Saving changes no layout: no cell is reported as changed, so the
   // provenance hook does not modify the cell that was just written.
   return run.finish_with_last();

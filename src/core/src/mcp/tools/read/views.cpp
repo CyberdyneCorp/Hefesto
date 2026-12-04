@@ -48,18 +48,27 @@ Json contacts_json(const tech::Technology& t) {
   return contacts;
 }
 
-Json property_json(const db::PropertyValue& value) {
+/// A property value as text: a string as it is, a list of numbers as its
+/// numbers separated by spaces, a plane value as `plane`.
+std::string value_text(const db::PropertyValue& value) {
   if (const auto* s = std::get_if<std::string>(&value)) {
     return *s;
   }
+  const auto join = [](const auto& values) {
+    std::string out;
+    for (const auto v : values) {
+      out += (out.empty() ? "" : " ") + std::to_string(v);
+    }
+    return out;
+  };
   if (const auto* list = std::get_if<db::IntegerList>(&value)) {
-    return list->values;
+    return join(list->values);
   }
   if (const auto* dims = std::get_if<db::DimensionList>(&value)) {
-    return dims->values;
+    return join(dims->values);
   }
   if (const auto* doubles = std::get_if<db::DoubleList>(&value)) {
-    return doubles->values;
+    return join(doubles->values);
   }
   return "plane";
 }
@@ -126,10 +135,12 @@ Json rules_json(const editor::EditorState& editor, std::span<const tech::TileTyp
   for (const RuleRow& row : table.rows) {
     const bool area = row.kind == "area";
     const auto value = exact_microns(row.value_iu, units, area);
+    const char* unit = value ? (area ? "um2" : "um") : (area ? "i2" : "i");
     rows.push_back(Json{{"kind", row.kind},
                         {"layer", row.layer},
                         {"other", row.other},
-                        {area ? "value_um2" : "value_um", value ? Json(*value) : Json(nullptr)},
+                        {"value", value ? *value : std::to_string(row.value_iu)},
+                        {"unit", unit},
                         {"value_iu", row.value_iu},
                         {"why", row.why}});
   }
@@ -157,9 +168,10 @@ std::vector<std::string> children_of(const db::CellDef& def) {
 }
 
 Json cell_json(const editor::EditorState& editor, const db::CellDef& def, const cmd::CoordinateUnits& units) {
-  Json properties = Json::object();
-  def.properties().for_each(
-      [&](std::string_view name, const db::PropertyValue& value) { properties[std::string{name}] = property_json(value); });
+  Json properties = Json::array();
+  def.properties().for_each([&](std::string_view name, const db::PropertyValue& value) {
+    properties.push_back(Json{{"name", std::string{name}}, {"value", value_text(value)}});
+  });
   Json info{{"cell", def.name()},
             {"bbox", support::rect_json(def.bbox(), units)},
             {"children", children_of(def)},

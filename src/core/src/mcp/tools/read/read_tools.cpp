@@ -130,8 +130,9 @@ struct HierarchyWalk {
   std::size_t budget = catalogue::kMaxPage;
   bool cut = false;
 
-  std::optional<cmd::Value> node(const std::string& cell, std::int64_t depth, Json& tree) {
-    tree = Json::object();
+  Json edges = Json::array();
+
+  std::optional<cmd::Value> node(const std::string& cell, std::int64_t depth, std::int64_t level = 1) {
     if (depth <= 0) {
       return cmd::Value{cell};
     }
@@ -145,13 +146,12 @@ struct HierarchyWalk {
         break;
       }
       --budget;
-      Json sub;
-      auto v = node(child, depth - 1, sub);
+      edges.push_back(Json{{"parent", cell}, {"child", child}, {"depth", level}});
+      auto v = node(child, depth - 1, level + 1);
       if (!v) {
         return std::nullopt;
       }
       list.push_back(std::move(*v));
-      tree[child] = std::move(sub);
     }
     return cmd::Value{std::move(list)};
   }
@@ -164,13 +164,12 @@ ToolResult hierarchy(CallContext& ctx, const Json& args) {
   }
   support::Runner run{ctx};
   HierarchyWalk walk{run};
-  Json tree;
   const std::string& name = def.value()->name();
-  const auto value = walk.node(name, support::int_arg(args, "depth", 8), tree);
+  const auto value = walk.node(name, support::int_arg(args, "depth", 8));
   if (!value) {
     return run.finish({});
   }
-  ToolResult r = run.finish(tools::tcl_result_text(*value), Json{{"tree", Json{{name, std::move(tree)}}}});
+  ToolResult r = run.finish(tools::tcl_result_text(*value), Json{{"cell", name}, {"edges", std::move(walk.edges)}});
   if (walk.cut) {
     support::add_diagnostic(r, warning(codes::kResultCut, "The hierarchy is cut after 10000 cells."));
   }

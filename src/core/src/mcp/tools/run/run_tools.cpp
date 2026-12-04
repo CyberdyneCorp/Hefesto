@@ -82,16 +82,20 @@ ToolResult drc_check(CallContext& ctx, const Json& args) {
     return support::error(page.error());
   }
   support::Runner run{ctx};
-  bool ok = run.run("box", support::box_args(region)) && run.run("drc", {"check"});
-  progress(ctx, 1, "drc check");
-  ok = ok && run.run("drc", {"catchup"});
-  progress(ctx, 2, "drc catchup");
-  if (!ok || !run.run("drc", {"list", "count", "total"})) {
+  // Progress is reported after each command that succeeded.
+  const auto step = [&](std::vector<std::string> words, double done, const char* message) {
+    if (!run.run("drc", std::move(words))) {
+      return false;
+    }
+    progress(ctx, done, message);
+    return true;
+  };
+  if (!run.run("box", support::box_args(region)) || !step({"check"}, 1, "drc check") ||
+      !step({"catchup"}, 2, "drc catchup") || !step({"list", "count", "total"}, 3, "drc count")) {
     return run.finish({});
   }
   const auto* n = std::get_if<std::int64_t>(&run.value().data());
   const std::int64_t count = n != nullptr ? *n : 0;
-  progress(ctx, 3, "drc count");
   if (!run.run("drc", {"listall", "why"})) {
     return run.finish({});
   }
@@ -138,7 +142,7 @@ ToolResult extract(CallContext& ctx, const Json& args) {
   }
   progress(ctx, 2, "extract all");
   if (support::string_arg(args, "netlist", "spice") == "none") {
-    return run.finish_with_last(Json{{"netlist_path", nullptr}});
+    return run.finish_with_last();
   }
   for (std::vector<std::string> words : spice_options(args.value("options", Json::object()))) {
     if (!run.run("ext2spice", std::move(words))) {
