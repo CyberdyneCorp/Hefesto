@@ -10,6 +10,8 @@
 #include "hefesto/editor/editor_state.hpp"
 #include "hefesto/gui/wrapper.hpp"
 #include "hefesto/script/interp.hpp"
+#include "hefesto/shell/digital_halo_overlay.hpp"
+#include "hefesto/shell/digital_menu.hpp"
 #include "hefesto/shell/pcell_dialog_model.hpp"
 
 namespace hefesto::shell {
@@ -226,6 +228,11 @@ MenuBarView session_menu_bar(const editor::EditorState& editor, bool scripts_dec
   MenuBarView view =
       menu_bar_view(gui::wrapper_menus(".layout1", true), editor.script.menu_model, editor.script.gencell.menus, inputs);
   add_export_image_item(view);
+  // M10 digital flow (task 7.2, Q-DIGITAL-33): the Digital menu; Show Halo's
+  // option also switches the halo overlay (read here, as every check item).
+  const bool halo = inputs.option(digital::kDigitalHaloVariable).value_or(false);
+  digital::set_halo_shown(halo);
+  digital::add_digital_menu(view, digital::DigitalMenuInputs{.ipad = false, .halo_shown = halo, .has_blocks = true});
   return view;
 }
 

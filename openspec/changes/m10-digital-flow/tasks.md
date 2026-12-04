@@ -60,9 +60,12 @@ How this plan runs:
 
 ## 7. DESIGN and SHELL: blocks (R1)
 
-- [ ] 7.1 (DESIGN) `docs/design/mockups/DigitalBlocks.dc.html` with the forge components (design D14: Blocks panel, Block Inspector, Import Block sheet, Place Block dialog, Supply panel, halo overlay, iPad-width note), rows in `docs/design/mockups/README.md` and `canvas.json`, the blocks section of `docs/design/m10-digital-flow-ui-conformance.md`. Verify the board renders in the design canvas; sign-off is the user's.
+- [x] 7.1 (DESIGN) `docs/design/mockups/DigitalBlocks.dc.html` with the forge components (design D14: Blocks panel, Block Inspector, Import Block sheet, Place Block dialog, Supply panel, halo overlay, iPad-width note), rows in `docs/design/mockups/README.md` and `canvas.json`, the blocks section of `docs/design/m10-digital-flow-ui-conformance.md`. Verify the board renders in the design canvas; sign-off is the user's.
+  As landed (R1, `m10-digital-flow-round1-shell`): `DigitalBlocks.dc.html` (1440 × 3080, 12 pins) checked in a WKWebView snapshot in both themes; README section and `canvas.json` entry appended; conformance blocks section written. Design sign-off pending (the user's).
 - [ ] 7.2 (SHELL) View models and screens: Blocks panel and inspector (`digital_blocks_model`, `digital_block_inspector_model`), Import Block sheet with view correction and check results, through the desktop job host off the UI thread with cancel and progress; the `Digital` menu (Q-DIGITAL-33). Verify view-model tests in `tests/unit/digital/shell/` and a desktop smoke run on Linux and macOS CI legs.
+  As landed (R1, not ticked): toolkit-free view models over `shell::digital::DigitalBlockService` (`digital_blocks_model`, `digital_block_inspector_model`, `digital_import_model`), `DigitalJobHost` (worker thread, UI-thread poll, cancel), the Digital menu in `session_menu_bar`; 26 headless test cases in `tests/unit/digital/shell/`. Open: Raven screens and main-window wiring, the core adapter, the desktop smoke run.
 - [ ] 7.3 (SHELL) Place Block dialog (grid refusal text, orientation picker), Supply panel (map editing, check results, strap action), the halo overlay registration in `canvas_overlay.cpp`. Verify view-model tests and the conformance rows for these screens.
+  As landed (R1, not ticked): `digital_place_model` (grid refusal with nearest-position buttons, DEF orientations and MACROS aliases), `digital_supply_model` (one request per Apply, strap), halo provider and `halo_overlay_pixels` in `canvas_overlay.cpp`; conformance rows filled. Open: Raven screens, the canvas paint call, the core adapter.
 
 ## 8. CONFIG: configuration editor (R2)
 
