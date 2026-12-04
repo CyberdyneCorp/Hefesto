@@ -111,6 +111,10 @@ TEST_CASE("No script path can be registered", REGISTRY_TAGS) {
   CHECK_FALSE(registry.add(test::descriptor("Bad-Name", tools::ToolClass::read), nothing).ok());
   REQUIRE(registry.add(test::descriptor("ok_tool", tools::ToolClass::read), nothing).ok());
   CHECK_FALSE(registry.add(test::descriptor("ok_tool", tools::ToolClass::read), nothing).ok());  // duplicate
+  // Magic's cell-loading `load` is a layout command, not Tcl's library load.
+  tools::ToolDescriptor loads = test::descriptor("loads_cell", tools::ToolClass::edit);
+  loads.commands = {"load"};
+  CHECK(registry.add(loads, nothing).ok());
 }
 
 TEST_CASE("Schemas outside the subset are refused at registration",

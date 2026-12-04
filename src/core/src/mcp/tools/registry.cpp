@@ -35,9 +35,11 @@ struct Registry::Entry {
 
 namespace {
 
-// Tcl evaluators: a tool running one of them would be a script path.
-constexpr std::array<std::string_view, 10> kEvaluators = {"eval",  "uplevel", "interp", "namespace", "subst",
-                                                          "apply", "after",   "source", "load",      "package"};
+// Tcl evaluators: a tool running one of them would be a script path. Tcl's
+// library `load` is not listed: the sandbox removes it, and `load` here is
+// Magic's cell-loading command.
+constexpr std::array<std::string_view, 9> kEvaluators = {"eval",  "uplevel", "interp", "namespace", "subst",
+                                                         "apply", "after",   "source", "package"};
 
 constexpr std::array<std::string_view, 14> kScriptToolNames = {
     "eval",    "evaluate", "exec",        "execute", "script",  "run_script", "tcl",

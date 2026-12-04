@@ -18,12 +18,6 @@ namespace {
 
 const std::string kCell = R"("cell":)" + schema::name();
 
-// The command word listed for `load`. The registry refuses the word `load`
-// in a descriptor (it takes it for Tcl's library `load`; open item for the
-// TOOLS root), so the tools that run Magic's `load` list `save`, registered
-// by the same cell command set, in its place.
-constexpr const char* kLoadProxy = "save";
-
 ToolSpec spec(std::string name, std::string title, std::string description, std::string input,
               std::vector<std::string> commands, bool destructive = false) {
   ToolSpec s;
@@ -49,20 +43,20 @@ ToolSpec open_cell() {
   return spec("open_cell", "Open a cell",
               "Loads `cell` into the layout window and makes it the edit cell; fails when no file of that name is on "
               "the search path. Script: `load <cell> -fail`.",
-              schema::input(kCell, R"(["cell"])"), {kLoadProxy});
+              schema::input(kCell, R"(["cell"])"), {"load"});
 }
 
 ToolSpec edit_cell() {
   return spec("edit_cell", "Edit a cell or instance",
               "Makes `instance` (an instance path of the window's root) the edit cell (`edit <instance>`), or loads "
               "`cell` for editing (`load <cell> -fail`). Exactly one of the two.",
-              schema::input(kCell + R"(,"instance":)" + schema::name()), {"edit", kLoadProxy});
+              schema::input(kCell + R"(,"instance":)" + schema::name()), {"edit", "load"});
 }
 
 ToolSpec new_cell() {
   return spec("new_cell", "Create a cell",
               "Creates the empty cell `cell` and loads it for editing. Script: `cellname create <cell>; load <cell>`.",
-              schema::input(kCell, R"(["cell"])"), {"cellname", kLoadProxy});
+              schema::input(kCell, R"(["cell"])"), {"cellname", "load"});
 }
 
 ToolSpec set_box() {
