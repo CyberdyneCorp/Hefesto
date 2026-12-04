@@ -60,20 +60,6 @@ db::CellDef* cell_named(editor::EditorState& ed, std::string_view name) {
   return ed.edit_cell != nullptr ? ed.edit_cell : ed.edit_root;
 }
 
-/// The block cell `name`, loaded through the block store on first use.
-db::CellDef* block_cell(editor::EditorState& ed, std::string_view name) {
-  db::CellDef* def = ed.cells.find(name);
-  if (def == nullptr && block_store(ed).find(name) != nullptr) {
-    (void)block_store(ed).load(ed, name);
-    def = ed.cells.find(name);
-  }
-  return def != nullptr && block_name_of(*def) ? def : nullptr;
-}
-
-diag::Diagnostic no_block(std::string_view name) {
-  return diag::make(codes::kBadName, "No block named \"" + std::string{name} + "\" is loaded.");
-}
-
 Value findings_value(CommandContext& ctx, const std::vector<diag::Diagnostic>& findings) {
   Value::List out;
   for (const diag::Diagnostic& d : findings) {
@@ -133,13 +119,19 @@ CommandResult place_cmd(CommandContext& ctx, const Invocation& inv) {
   if (parent == nullptr || parent->flags().no_edit) {
     return fail(diag::make(db::codes::kNoEditCell, "No editable cell to place the block in."));
   }
-  db::CellDef* block = block_cell(*ed, args->block);
-  if (block == nullptr) {
-    return fail(no_block(args->block));
+  // The load's refusal (DIGITAL-BLOCK-017 for another PDK) and its notes
+  // (the Q-DIGITAL-17 version warning on placement) are reported.
+  std::vector<diag::Diagnostic> notes;
+  auto block = loaded_block_cell(*ed, args->block, &notes);
+  if (!block) {
+    return fail(block.error());
   }
-  auto placed = place_block(*ed, *parent, *block, args->at, args->orientation, args->name);
+  auto placed = place_block(*ed, *parent, *block.value(), args->at, args->orientation, args->name);
   if (!placed) {
     return fail(placed.error());
+  }
+  for (const diag::Diagnostic& note : notes) {
+    ctx.emit(note);
   }
   return CommandResult::success(Value{placed.value()->id});
 }

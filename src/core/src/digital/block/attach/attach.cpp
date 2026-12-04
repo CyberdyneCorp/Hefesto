@@ -130,7 +130,7 @@ struct DefSource {
 diag::Outcome<DefSource> def_source(BlockStore& store, std::string_view block, const DefViewOptions& options) {
   const BlockRecord* record = store.find(block);
   if (record == nullptr || !record->manifest) {
-    return diag::make(codes::kBadManifest, "No block named \"" + std::string{block} + "\" is available.");
+    return diag::make(codes::kBadName, "No block named \"" + std::string{block} + "\" is available.");
   }
   const ViewEntry* view = record->manifest->view("def");
   const FileList* files = view == nullptr ? nullptr

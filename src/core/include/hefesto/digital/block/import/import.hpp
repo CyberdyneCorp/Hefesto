@@ -142,7 +142,13 @@ using ImportProgress = std::function<bool(std::uint64_t done, std::uint64_t tota
                                          const ImportProgress& progress = {});
 
 /// The project view of `editor`'s session over `fs` (PDK and grid from the
-/// technology, the store's project folder and platform).
+/// technology, the store's project folder and platform). The manufacturing
+/// grid is placement_grid()'s (Q-DIGITAL-48).
 [[nodiscard]] ProjectView project_view(editor::EditorState& editor, platform::FileSystem& fs);
+
+/// The text of a view file, gzip inflated, stopping with DIGITAL-BLOCK-018
+/// once it would pass `max` bytes (a small .gz may inflate without bound).
+[[nodiscard]] diag::Outcome<std::string> read_view_text(platform::FileSystem& fs, const platform::Path& path,
+                                                        std::uint64_t max);
 
 }  // namespace hefesto::digital

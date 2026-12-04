@@ -355,29 +355,46 @@ const LefMacro* LefSummary::macro(std::string_view name) const {
   return nullptr;
 }
 
+namespace {
+
+diag::Status scan_macro(Tokens& tokens, LefSummary& summary, std::size_t& pins, const Limits& limits) {
+  auto name = tokens.next();
+  LefMacro macro;
+  macro.name = name ? std::string{*name} : std::string{};
+  if (auto read = read_macro(tokens, macro, pins, limits); !read) {
+    return read;
+  }
+  summary.macros.push_back(std::move(macro));
+  return diag::Done{};
+}
+
+// Skips a named section (LAYER x ... END x) or one statement.
+void skip_other(Tokens& tokens, std::string_view word) {
+  if (is_named_section(word)) {
+    auto name = tokens.next();
+    tokens.skip_section(section_end_name(word, name ? *name : std::string_view{}));
+  } else if (word != ";") {
+    tokens.skip_statement();
+  }
+}
+
+}  // namespace
+
 diag::Outcome<LefSummary> scan_lef(std::string_view text, const Limits& limits) {
   LefSummary summary;
   Tokens tokens{text};
   std::size_t pins = 0;
   for (auto t = tokens.next(); t; t = tokens.next()) {
     if (*t == "MACRO") {
-      auto name = tokens.next();
-      LefMacro macro;
-      macro.name = name ? std::string{*name} : std::string{};
-      if (auto read = read_macro(tokens, macro, pins, limits); !read) {
+      if (auto read = scan_macro(tokens, summary, pins, limits); !read) {
         return read.error();
       }
-      summary.macros.push_back(std::move(macro));
     } else if (*t == "END") {
-      auto what = tokens.next();
-      if (what && *what == "LIBRARY") {
+      if (auto what = tokens.next(); what && *what == "LIBRARY") {
         break;
       }
-    } else if (is_named_section(*t)) {
-      auto name = tokens.next();
-      tokens.skip_section(section_end_name(*t, name ? *name : std::string_view{}));
-    } else if (*t != ";") {
-      tokens.skip_statement();
+    } else {
+      skip_other(tokens, *t);
     }
   }
   return summary;

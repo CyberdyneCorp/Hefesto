@@ -237,9 +237,9 @@ diag::Outcome<db::CellUse*> place_block(editor::EditorState& editor, db::CellDef
 
 diag::Outcome<std::vector<db::CellUse*>> place_macro_instances(editor::EditorState& editor, db::CellDef& parent,
                                                                db::CellDef& block,
-                                                               const std::vector<MacroInstance>& list) {
+                                                               const std::vector<MacroPlacement>& list) {
   std::vector<db::CellUse*> out;
-  for (const MacroInstance& inst : list) {
+  for (const MacroPlacement& inst : list) {
     const auto orientation = orientation_from_macros(inst.orientation.empty() ? "N" : inst.orientation);
     if (!orientation) {
       return diag::make(codes::kBadOrientation, "Unknown orientation \"" + inst.orientation + "\" of instance " +
@@ -268,19 +268,19 @@ diag::Status set_block_halo(editor::EditorState& editor, std::string_view block,
   BlockStore& store = block_store(editor);
   BlockRecord* record = store.find(block);
   if (record == nullptr || !record->manifest) {
-    return diag::make(codes::kBadManifest, "No block named \"" + std::string{block} + "\" is available.");
+    return diag::make(codes::kBadName, "No block named \"" + std::string{block} + "\" is available.");
   }
-  record->manifest->halo = place_detail::format_microns(*v, 0);
-  if (record->dir.empty()) {
-    return diag::Done{};
+  // The manifest on disk is written first; the record changes only after
+  // the write succeeded, so memory and disk never disagree.
+  Manifest updated = *record->manifest;
+  updated.halo = place_detail::format_microns(*v, 0);
+  if (!record->dir.empty()) {
+    const auto written = store.files().write_atomic(record->dir / std::string{kManifestFile}, write_manifest(updated));
+    if (!written) {
+      return diag::make(codes::kBadManifest, "Could not write the manifest of block " + std::string{block} + ".");
+    }
   }
-  const std::string text = write_manifest(*record->manifest);
-  if (text.empty()) {
-    return diag::Done{};  // the writer has not landed yet (scaffold)
-  }
-  if (auto written = store.files().write_atomic(record->dir / std::string{kManifestFile}, text); !written) {
-    return diag::make(codes::kBadManifest, "Could not write the manifest of block " + std::string{block} + ".");
-  }
+  record->manifest = std::move(updated);
   return diag::Done{};
 }
 
@@ -292,9 +292,17 @@ struct HaloSet {
   std::vector<std::string> halos;
 };
 
-HaloSet halo_set(const editor::EditorState& editor, const db::CellDef& parent) {
-  // The store is reached through the session (created on first use).
+// The halo of `block` from an existing store (a DRC provider never creates
+// the store or installs its hooks); "0" without one.
+std::string existing_halo(const editor::EditorState& editor, const std::string& block) {
+  // find_block_store only looks the store up (NOLINT: it takes the session non-const).
   auto& session = const_cast<editor::EditorState&>(editor);  // NOLINT(cppcoreguidelines-pro-type-const-cast)
+  const BlockStore* store = find_block_store(session);
+  const BlockRecord* record = store != nullptr ? store->find(block) : nullptr;
+  return record != nullptr && record->manifest ? record->manifest->halo : std::string{"0"};
+}
+
+HaloSet halo_set(const editor::EditorState& editor, const db::CellDef& parent) {
   const PlacementGrid grid = placement_grid(editor);
   HaloSet out;
   for (const auto& use : parent.uses()) {
@@ -302,7 +310,7 @@ HaloSet halo_set(const editor::EditorState& editor, const db::CellDef& parent) {
     if (!block) {
       continue;
     }
-    std::string halo = block_halo(session, *block);
+    std::string halo = existing_halo(editor, *block);
     const auto units = length_to_internal(halo, grid);
     if (units && units.value() > 0) {
       const db::Rect box = db::apply(use->transform, placement_box(*use->def));

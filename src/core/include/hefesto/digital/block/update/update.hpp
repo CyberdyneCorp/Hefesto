@@ -53,7 +53,15 @@ struct UpdatePlan {
 /// The pin diff between two LEF macros (positions in LEF PIN order).
 [[nodiscard]] PinDiff diff_pins(const LefMacro& before, const LefMacro& after);
 
+/// Plans an update from the recorded source; a block imported from loose
+/// files cannot be updated (DIGITAL-BLOCK-014, proposed Q-DIGITAL-55).
 [[nodiscard]] diag::Outcome<UpdatePlan> plan_update(editor::EditorState& editor, std::string_view block);
-[[nodiscard]] diag::Status commit_update(editor::EditorState& editor, const UpdatePlan& plan);
+/// Commits a plan. The result lists the warnings to show: the rebuilt
+/// block's load notes and any HEFESTO_BLOCK_STALE value that was malformed
+/// (DIGITAL-BLOCK-002) or over its limit (DIGITAL-BLOCK-018) and ignored
+/// (Q-DIGITAL-46). A rebuild that fails puts the old block back and fails
+/// with DIGITAL-BLOCK-014.
+[[nodiscard]] diag::Outcome<std::vector<diag::Diagnostic>> commit_update(editor::EditorState& editor,
+                                                                         const UpdatePlan& plan);
 
 }  // namespace hefesto::digital

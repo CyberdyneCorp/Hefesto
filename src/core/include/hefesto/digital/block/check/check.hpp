@@ -73,7 +73,10 @@ struct GdsSummary {
 };
 
 /// Scans a GDS stream (plain bytes; gzip already inflated by the source).
-[[nodiscard]] diag::Outcome<GdsSummary> scan_gds(gds::ByteSource& source);
+/// More than `max_references` SREF/AREF records stop the scan with
+/// DIGITAL-BLOCK-018 (Q-DIGITAL-18).
+[[nodiscard]] diag::Outcome<GdsSummary> scan_gds(gds::ByteSource& source,
+                                                 std::size_t max_references = Limits{}.gds_references);
 
 /// What the checks read.
 struct CheckInputs {

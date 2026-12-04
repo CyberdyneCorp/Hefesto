@@ -109,6 +109,13 @@ class BlockStore {
 [[nodiscard]] BlockStore& block_store(editor::EditorState& editor);
 /// The session's block store, or nullptr when none was created.
 [[nodiscard]] BlockStore* find_block_store(editor::EditorState& editor);
+/// The top cell of block `name`, loaded on first use (also over a
+/// placeholder cell of that name). The block's load notes (the Q-DIGITAL-17
+/// version warning, DIGITAL-BLOCK-004, -016) are appended to `notes` when
+/// given. Fails with the load's diagnostic (DIGITAL-BLOCK-017 for another
+/// PDK, ...) or, when no block of that name exists, DIGITAL-BLOCK-013.
+[[nodiscard]] diag::Outcome<db::CellDef*> loaded_block_cell(editor::EditorState& editor, std::string_view name,
+                                                            std::vector<diag::Diagnostic>* notes = nullptr);
 /// Project open: indexes `<project>/blocks` in the session's store (over
 /// `fs`, nullptr for the local disk) and registers its resolver.
 std::vector<diag::Diagnostic> open_project_blocks(editor::EditorState& editor, const platform::Path& project,

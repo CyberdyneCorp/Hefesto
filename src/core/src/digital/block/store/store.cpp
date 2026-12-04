@@ -164,7 +164,7 @@ std::vector<std::string> BlockStore::names() const {
 diag::Status BlockStore::load(editor::EditorState& editor, std::string_view name) {
   BlockRecord* record = find(name);
   if (record == nullptr) {
-    return diag::make(codes::kBadManifest, "no block named " + std::string{name} + " in the project");
+    return diag::make(codes::kBadName, "no block named " + std::string{name} + " in the project");
   }
   if (record->error) {
     return *record->error;
@@ -236,7 +236,13 @@ class BlockResolver final : public cell::CellResolver {
       return std::nullopt;
     }
     warn_shadowed(ctx, def.name());
-    return store_.load(editor_, def.name());
+    diag::Status loaded = store_.load(editor_, def.name());
+    if (const BlockRecord* record = store_.find(def.name()); loaded && record != nullptr) {
+      for (const diag::Diagnostic& note : record->notes) {
+        ctx.sink.emit(note);  // Q-DIGITAL-17 version warning, DIGITAL-BLOCK-004, -016
+      }
+    }
+    return loaded;
   }
 
   BlockStore& store() noexcept { return store_; }
@@ -291,6 +297,24 @@ BlockStore& block_store(editor::EditorState& editor) {
 BlockStore* find_block_store(editor::EditorState& editor) {
   BlockResolver* existing = find_resolver(editor);
   return existing != nullptr ? &existing->store() : nullptr;
+}
+
+diag::Outcome<db::CellDef*> loaded_block_cell(editor::EditorState& editor, std::string_view name,
+                                              std::vector<diag::Diagnostic>* notes) {
+  BlockStore& store = block_store(editor);
+  if (const BlockRecord* record = store.find(name)) {
+    if (auto loaded = store.load(editor, name); !loaded) {
+      return loaded.error();
+    }
+    if (notes != nullptr) {
+      notes->insert(notes->end(), record->notes.begin(), record->notes.end());
+    }
+  }
+  db::CellDef* def = editor.cells.find(name);
+  if (def == nullptr || def->properties().find(kBlockProperty) == nullptr) {
+    return diag::make(codes::kBadName, "No block named \"" + std::string{name} + "\" is loaded.");
+  }
+  return def;
 }
 
 std::vector<diag::Diagnostic> open_project_blocks(editor::EditorState& editor, const platform::Path& project,

@@ -14,6 +14,8 @@ spm_final/   a LibreLane-style run `final/` folder of block `spm`:
              def/spm.def, pnl/spm.pnl.v, spef/nom_*/spm.nom.spef, metrics.json
 ctrl_final/  block `ctrl` sharing `cell_a` byte for byte with spm
 ctrl_clash/  block `ctrl` whose `cell_a` differs from spm's
+pth_final/   block `pth` whose top also has a PATH of negative width (read
+             only with magic-compat OFF, Q-MASK-115) reaching past the LEF box
 macros/      config.json / config.yaml with MACROS entries over spm_final
 
 Units: GDS database unit 1e-9 m (1 nm, required by read-only reads), so 100 µm = 100000 database units.
@@ -83,11 +85,17 @@ def text(layer, texttype, x, y, label):
         0x11, 0)
 
 
+def path(layer, datatype, width, points):
+    xy = [c for point in points for c in point]
+    return rec(0x09, 0) + i2(0x0D, [layer]) + i2(0x0E, [datatype]) + i4(0x0F, [width]) + i4(0x10, xy) + rec(
+        0x11, 0)
+
+
 def sref(name, x, y):
     return rec(0x0A, 0) + string(0x12, name) + i4(0x10, [x, y]) + rec(0x11, 0)
 
 
-def block_gds(name, cell_a_size=100, extra_width=0):
+def block_gds(name, cell_a_size=100, extra_width=0, extra=()):
     cell_a = structure("cell_a", [boundary(68, 20, 0, 0, cell_a_size * 10, cell_a_size * 10)])
     top = structure(name, [
         boundary(69, 20, 0, 0, 100000 + extra_width, 80000),
@@ -95,7 +103,7 @@ def block_gds(name, cell_a_size=100, extra_width=0):
         text(68, 5, 1000, 11000, "a"),
         text(68, 5, 1000, 31000, "data<3>"),
         text(68, 5, 50000, 50000, "stray"),
-    ])
+    ] + list(extra))
     return library([cell_a, top])
 
 
@@ -177,8 +185,8 @@ def write(path, data):
         fh.write(data)
 
 
-def run_final(folder, name, cell_a_size=100):
-    write(os.path.join(folder, "gds", name + ".gds"), block_gds(name, cell_a_size))
+def run_final(folder, name, cell_a_size=100, extra=()):
+    write(os.path.join(folder, "gds", name + ".gds"), block_gds(name, cell_a_size, extra=extra))
     write(os.path.join(folder, "lef", name + ".lef"), LEF.format(name=name))
     if name != "spm":
         return
@@ -229,6 +237,7 @@ def main():
     run_final(os.path.join(base, "spm_final"), "spm")
     run_final(os.path.join(base, "ctrl_final"), "ctrl")
     run_final(os.path.join(base, "ctrl_clash"), "ctrl", cell_a_size=200)
+    run_final(os.path.join(base, "pth_final"), "pth", extra=[path(68, 20, -2000, [(50000, 1000), (50000, 90000)])])
     macros(os.path.join(base, "macros"))
 
 

@@ -10,13 +10,17 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
+#include <filesystem>
 #include <string>
 #include <vector>
 
 #include "block_fixture.hpp"
+#include "hefesto/cell/mag_io.hpp"
 #include "hefesto/db/hierarchy.hpp"
 #include "hefesto/digital/block/properties.hpp"
 #include "hefesto/digital/block/rep/rep.hpp"
+#include "hefesto/digital/place/place.hpp"
 
 namespace db = hefesto::db;
 namespace digital = hefesto::digital;
@@ -200,4 +204,166 @@ TEST_CASE("Block for another PDK", SHARED) {
   auto loaded = reopened.store().load(reopened.editor(), "spm");
   REQUIRE_FALSE(loaded.ok());
   CHECK(loaded.error().code == "DIGITAL-BLOCK-017");
+}
+
+namespace {
+
+// A session over a copy of `from`'s blocks, with an editable cell `top` as
+// the edit cell.
+void reopen_with_top(BlockSession& from, BlockSession& to) {
+  hefesto::digital::test::copy_tree(from.project / "blocks", to.project / "blocks");
+  REQUIRE(digital::open_project_blocks(to.editor(), to.project).empty());
+  auto top = to.editor().cells.create("top", to.editor().technology->plane_count());
+  REQUIRE(top.ok());
+  top.value()->flags().available = true;
+  to.editor().edit_cell = top.value();
+  to.editor().edit_root = top.value();
+}
+
+void replace_in(const std::filesystem::path& path, const std::string& from, const std::string& to) {
+  std::string text = read_file(path);
+  const auto at = text.find(from);
+  REQUIRE(at != std::string::npos);
+  write_file(path, text.replace(at, from.size(), to));
+}
+
+bool has_code(const hefesto::cmd::CommandResult& r, std::string_view code, hefesto::diag::Severity severity) {
+  return std::any_of(r.diagnostics.begin(), r.diagnostics.end(),
+                     [&](const auto& d) { return d.code == code && d.severity == severity; });
+}
+
+}  // namespace
+
+// Regression: `block place` dropped the load's status and reported "no block
+// named" (DIGITAL-BLOCK-013) instead of the PDK refusal, also over a
+// placeholder cell of the block's name.
+TEST_CASE("placing a block for another PDK is refused with DIGITAL-BLOCK-017", SHARED) {
+  BlockSession s;
+  REQUIRE(s.import_final("spm_final").ok());
+  replace_in(s.project / "blocks" / "spm" / "block.json", "\"sky130A\"", "\"gf180mcuD\"");
+  for (const bool placeholder : {false, true}) {
+    BlockSession reopened;
+    reopen_with_top(s, reopened);
+    if (placeholder) {
+      REQUIRE(reopened.editor().cells.create("spm", reopened.editor().technology->plane_count()).ok());
+    }
+    const auto r = reopened.session.run("block place spm 0 0");
+    REQUIRE_FALSE(r.ok());
+    CHECK(hefesto::digital::test::first_error_code(r) == "DIGITAL-BLOCK-017");
+  }
+}
+
+// Regression: the load notes were dropped when a block was loaded through
+// the H1 lookup or by `block place`, so the Q-DIGITAL-17 version warning
+// never showed on load and placement.
+TEST_CASE("the PDK version warning is shown on load and on placement", SHARED) {
+  BlockSession s;
+  REQUIRE(s.import_final("spm_final").ok());
+  replace_in(s.project / "blocks" / "spm" / "block.json", "\"1.0.471\"", "\"0.9\"");
+  {
+    BlockSession reopened;
+    reopen_with_top(s, reopened);
+    const auto loaded = reopened.session.run("load spm");
+    CHECK(has_code(loaded, "DIGITAL-BLOCK-017", hefesto::diag::Severity::warning));
+  }
+  BlockSession reopened;
+  reopen_with_top(s, reopened);
+  const auto placed = reopened.session.run("block place spm 0 0");
+  REQUIRE(placed.ok());
+  CHECK(has_code(placed, "DIGITAL-BLOCK-017", hefesto::diag::Severity::warning));
+}
+
+// Regression (Q-DIGITAL-43): the GDS read of the full representation took
+// magic-compat from the session, so a PATH of negative width (dropped with
+// magic-compat ON, Q-MASK-115) was painted in an OFF session.
+TEST_CASE("the full representation reads the GDS with magic-compat ON in both modes", REPS) {
+  std::vector<std::string> results;
+  for (const bool compat : {true, false}) {
+    BlockSession s{compat};
+    REQUIRE(s.import_final("pth_final").ok());
+    REQUIRE(s.store().find("pth")->active == digital::Representation::full);
+    results.push_back(summary(*s.editor().cells.find("pth")));
+    CHECK(s.editor().drc.compat_settings().magic_compat == compat);  // the session setting is restored
+  }
+  CHECK(results[0] == results[1]);
+  CHECK(results[0].starts_with("0,0,10000,8000;"));  // the path is not painted
+}
+
+// Regression: a rebuild that failed left the block's cell editable, and one
+// that failed after the cell was cleared also lost HEFESTO_BLOCK, so the
+// empty cell would be saved as spm.mag.
+TEST_CASE("a failed rebuild leaves the block cell read-only and never saved", REPS) {
+  BlockSession s;
+  REQUIRE(s.import_final("spm_final").ok());
+  REQUIRE(s.session.run("block representation spm abstract").ok());
+  db::CellDef* spm = s.editor().cells.find("spm");
+  const std::string abstract = summary(*spm);
+  const auto block = s.project / "blocks" / "spm";
+  std::filesystem::remove(block / "gds" / "spm.gds");
+  REQUIRE_FALSE(s.session.run("block representation spm full").ok());
+  CHECK(spm->flags().no_edit);
+  CHECK(hefesto::cell::is_block_cell(*spm));
+  CHECK(summary(*spm) == abstract);  // the missing view is found before the cell is cleared
+  CHECK(s.store().find("spm")->active == digital::Representation::abstract);
+  // A LEF view without the block's MACRO fails after the cell was cleared.
+  write_file(block / "lef" / "spm.lef", "VERSION 5.7 ;\nEND LIBRARY\n");
+  REQUIRE_FALSE(s.session.run("block representation spm abstract").ok());
+  CHECK(spm->flags().no_edit);
+  CHECK(hefesto::cell::is_block_cell(*spm));
+  CHECK(property_text(*spm, "HEFESTO_BLOCK") == "spm");
+}
+
+// Regression: detaching a full block copied the uses of its subcells,
+// read-only GDS cells that are never saved, so the saved copy referenced
+// cells that do not exist after reopening.
+TEST_CASE("detaching a full block flattens its subcells into the copy",
+          "[cap:digital-flow-block-import][req:Read-only block cells]") {
+  BlockSession s;
+  REQUIRE(s.import_final("spm_final").ok());
+  REQUIRE(s.session.run("block detach spm spm_edit").ok());
+  db::CellDef* copy = s.editor().cells.find("spm_edit");
+  REQUIRE(copy != nullptr);
+  CHECK(copy->uses().empty());
+  CHECK_FALSE(copy->flags().no_edit);
+  // cell_a (1 µm of metal1 at (5, 5) µm; 10 nm units) is painted into the copy.
+  const auto metal1 = s.editor().technology->find_type("metal1");
+  REQUIRE(metal1.ok());
+  hefesto::tech::TypeMask mask;
+  mask.set(*metal1.id);
+  std::int64_t area = 0;
+  const db::Rect cell_a{500, 500, 600, 600};
+  copy->plane(*s.editor().technology->home_plane(*metal1.id)).enumerate(cell_a, mask, [&](const db::TileView& t) {
+    const std::int64_t w = std::min(t.area.x1, cell_a.x1) - std::max(t.area.x0, cell_a.x0);
+    const std::int64_t h = std::min(t.area.y1, cell_a.y1) - std::max(t.area.y0, cell_a.y0);
+    area += w > 0 && h > 0 ? w * h : 0;
+    return true;
+  });
+  CHECK(area == 100 * 100);
+  // The saved copy names no subcell.
+  copy->flags().modified = true;
+  const auto saved = s.scratch.dir / "spm_edit.mag";
+  s.editor().edit_cell = copy;
+  s.editor().edit_root = copy;
+  REQUIRE(s.session.run("save " + saved.generic_string()).ok());
+  const std::string text = read_file(saved);
+  CHECK(text.find("\nuse ") == std::string::npos);
+  CHECK(text.find("<< metal1 >>") != std::string::npos);
+}
+
+// Regression: set_block_halo changed the manifest in memory before writing
+// it, so a failed write left memory and disk disagreeing.
+TEST_CASE("a halo whose manifest cannot be written is not set",
+          "[cap:digital-flow-mixed-signal][req:Placement halo and keep-out]") {
+  BlockSession s;
+  REQUIRE(s.import_final("spm_final").ok());
+  REQUIRE(digital::set_block_halo(s.editor(), "spm", "2").ok());
+  CHECK(digital::block_halo(s.editor(), "spm") == "2");
+  // A folder in place of block.json makes the atomic write fail.
+  const auto manifest = s.project / "blocks" / "spm" / "block.json";
+  const std::string text = read_file(manifest);
+  std::filesystem::remove(manifest);
+  std::filesystem::create_directories(manifest / "x");
+  CHECK_FALSE(digital::set_block_halo(s.editor(), "spm", "5").ok());
+  CHECK(digital::block_halo(s.editor(), "spm") == "2");
+  CHECK(text.find("\"halo\": \"2\"") != std::string::npos);
 }

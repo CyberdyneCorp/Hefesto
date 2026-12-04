@@ -262,3 +262,30 @@ TEST_CASE("views, files and corner keys per view are limited", LIMITS) {
   REQUIRE_FALSE(files.ok());
   CHECK(files.error().code == "DIGITAL-BLOCK-018");
 }
+
+// Regression: a block folder whose path cannot be resolved (here a symlink
+// loop) made every manifest path count as inside, skipping the symlink check.
+TEST_CASE("an unresolvable block folder refuses every manifest path", STORAGE) {
+  Scratch scratch;
+  fs::create_directory_symlink(scratch.dir / "loop", scratch.dir / "loop");
+  const fs::path block = scratch.dir / "loop" / "spm";
+  std::error_code ec;
+  (void)fs::weakly_canonical(block, ec);
+  REQUIRE(ec);  // the folder cannot be resolved
+  auto status = digital::check_manifest_paths(parsed(canonical_text()), block);
+  REQUIRE_FALSE(status.ok());
+  CHECK(status.error().code == "DIGITAL-BLOCK-003");
+}
+
+// Regression: "." and ".." were valid corner keys, so a corner folder could
+// be the view folder or the block folder itself.
+TEST_CASE("corner keys made only of dots are refused", STORAGE) {
+  for (const std::string dots : {".", "..", "..."}) {
+    INFO(dots);
+    CHECK_FALSE(digital::is_corner_key(dots));
+    auto status = digital::check_corner_keys("lib", {dots});
+    REQUIRE_FALSE(status.ok());
+    CHECK(status.error().code == "DIGITAL-BLOCK-013");
+  }
+  CHECK(digital::is_corner_key("nom.1"));
+}

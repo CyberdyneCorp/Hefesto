@@ -620,7 +620,10 @@ diag::Status check_block_name(std::string_view name) {
 }
 
 bool is_corner_key(std::string_view key) noexcept {
-  return !key.empty() && std::all_of(key.begin(), key.end(), [](char c) {
+  // A key made only of dots ("." or "..") would name the view folder or its
+  // parent as the corner folder.
+  const bool dots = std::all_of(key.begin(), key.end(), [](char c) { return c == '.'; });
+  return !key.empty() && !dots && std::all_of(key.begin(), key.end(), [](char c) {
     return is_alpha(c) || is_digit(c) || c == '.' || c == '*' || c == '-';
   });
 }
@@ -636,7 +639,7 @@ diag::Status check_corner_keys(std::string_view view, const std::vector<std::str
   for (const std::string& key : keys) {
     if (!is_corner_key(key)) {
       return diag::make(codes::kBadName, "corner key \"" + key + "\" of view " + std::string{view} +
-                                             " uses characters outside [A-Za-z0-9_.*-]");
+                                             " uses characters outside [A-Za-z0-9_.*-] or only dots");
     }
     const auto [it, fresh] = folders.emplace(corner_folder(key), key);
     if (!fresh) {
@@ -668,8 +671,10 @@ diag::Status check_manifest_paths(const Manifest& manifest, const platform::Path
   std::error_code root_error;
   const platform::Path root = std::filesystem::weakly_canonical(block_dir, root_error);
   for (const ViewFile* file : manifest.all_files()) {
+    // A block folder that cannot be resolved refuses every path: the
+    // symlink check is never skipped (task 3.2, checked before any read).
     const bool lexical = is_safe_relative_path(file->path);
-    const bool inside = lexical && (root_error || resolves_inside(root, block_dir / file->path));
+    const bool inside = lexical && !root_error && resolves_inside(root, block_dir / file->path);
     if (!inside) {
       return diag::make(codes::kPathOutside, "block " + manifest.name + ": manifest path \"" + file->path +
                                                  "\" is absolute, contains '..' or leaves the block folder");

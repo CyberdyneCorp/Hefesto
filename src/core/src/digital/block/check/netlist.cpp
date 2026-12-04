@@ -206,6 +206,22 @@ std::vector<std::string> module_ports(const std::vector<std::string>& t, std::si
   return out;
 }
 
+// The whitespace-separated words of one line.
+std::vector<std::string> line_words(std::string_view line) {
+  std::vector<std::string> words;
+  const auto space = [](char c) { return std::isspace(static_cast<unsigned char>(c)) != 0; };
+  std::size_t i = 0;
+  while (i < line.size()) {
+    const auto start = std::find_if_not(line.begin() + static_cast<std::ptrdiff_t>(i), line.end(), space);
+    const auto end = std::find_if(start, line.end(), space);
+    if (start != end) {
+      words.emplace_back(start, end);
+    }
+    i = static_cast<std::size_t>(end - line.begin());
+  }
+  return words;
+}
+
 // SPICE/CDL statements with `+` continuations joined, lower-cased keyword
 // detection only.
 std::vector<std::vector<std::string>> spice_statements(std::string_view text) {
@@ -213,22 +229,8 @@ std::vector<std::vector<std::string>> spice_statements(std::string_view text) {
   std::size_t pos = 0;
   while (pos < text.size()) {
     const std::size_t eol = std::min(text.find('\n', pos), text.size());
-    std::string_view line = text.substr(pos, eol - pos);
+    std::vector<std::string> words = line_words(text.substr(pos, eol - pos));
     pos = eol + 1;
-    std::vector<std::string> words;
-    std::size_t i = 0;
-    while (i < line.size()) {
-      while (i < line.size() && std::isspace(static_cast<unsigned char>(line[i])) != 0) {
-        ++i;
-      }
-      const std::size_t start = i;
-      while (i < line.size() && std::isspace(static_cast<unsigned char>(line[i])) == 0) {
-        ++i;
-      }
-      if (i > start) {
-        words.emplace_back(line.substr(start, i - start));
-      }
-    }
     if (words.empty() || words[0].front() == '*') {
       continue;
     }
@@ -282,25 +284,41 @@ std::optional<std::string> declared_design(std::string_view view, std::string_vi
   return std::nullopt;
 }
 
+namespace {
+
+// The port list of Verilog module `name`.
+std::vector<std::string> verilog_ports(std::string_view text, std::string_view name) {
+  const auto t = verilog_tokens(verilog_code(text));
+  for (std::size_t i = 0; i + 1 < t.size(); ++i) {
+    if (t[i] == "module" && t[i + 1] == name) {
+      return module_ports(t, i + 1);
+    }
+  }
+  return {};
+}
+
+// The nodes of `.subckt name` up to its first parameter.
+std::vector<std::string> spice_ports(std::string_view text, std::string_view name) {
+  std::vector<std::string> out;
+  for (const auto& words : spice_statements(text)) {
+    if (words.size() > 1 && is_subckt(words[0]) && words[1] == name) {
+      const auto params = std::find_if(words.begin() + 2, words.end(),
+                                       [](const std::string& w) { return w.find('=') != std::string::npos; });
+      out.assign(words.begin() + 2, params);
+      break;
+    }
+  }
+  return out;
+}
+
+}  // namespace
+
 std::vector<std::string> netlist_ports(std::string_view view, std::string_view text, std::string_view name) {
   std::vector<std::string> out;
   if (is_verilog(view)) {
-    const auto t = verilog_tokens(verilog_code(text));
-    for (std::size_t i = 0; i + 1 < t.size(); ++i) {
-      if (t[i] == "module" && t[i + 1] == name) {
-        out = module_ports(t, i + 1);
-        break;
-      }
-    }
+    out = verilog_ports(text, name);
   } else if (is_spice(view)) {
-    for (const auto& words : spice_statements(text)) {
-      if (words.size() > 1 && is_subckt(words[0]) && words[1] == name) {
-        for (std::size_t i = 2; i < words.size() && words[i].find('=') == std::string::npos; ++i) {
-          out.push_back(words[i]);
-        }
-        break;
-      }
-    }
+    out = spice_ports(text, name);
   }
   for (std::string& port : out) {
     port = canonical_pin_name(port);

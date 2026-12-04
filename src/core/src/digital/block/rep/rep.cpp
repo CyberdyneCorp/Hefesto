@@ -12,8 +12,12 @@
 // placeholder cell is cleared and filled, never renamed), annotation mode
 // after the GDS read of the full representation. Both readers run with
 // magic-compat ON, Magic's frame, whatever the session setting, so the
-// representations are the same in both modes (design D5); the readers'
-// console messages are not forwarded (the block load reports its own).
+// representations are the same in both modes (design D5, Q-DIGITAL-43):
+// the LEF reader is given the default settings, the GDS read runs inside a
+// MagicCompatScope. The readers' console messages are not forwarded (the
+// block load reports its own). The view files are checked before the cell
+// is cleared; a rebuild that fails after it leaves the cell read-only and
+// marked as the block (protect_top), so it is never saved as a .mag file.
 //
 // Owner: IMPORT.
 
@@ -132,6 +136,32 @@ diag::Status read_lef_view(editor::EditorState& editor, BlockStore& store, const
   return diag::Done{};
 }
 
+// True when subcell `name` of `gds` clashes with a loaded cell of other
+// content; a cell loaded by a block from identical bytes is shared.
+bool clashes(editor::EditorState& editor, const BlockStore& store, const GdsSummary& gds, const std::string& name) {
+  const db::CellDef* existing = editor.cells.find(name);
+  if (existing == nullptr || !existing->flags().available) {
+    return false;
+  }
+  const BlockStore::SubcellOrigin* origin = store.subcell(name);
+  return origin == nullptr || origin->sha256 != gds.find(name)->sha256;
+}
+
+// Where the loaded cell `name` came from: a block GDS, its file, or the project.
+std::string clash_source(editor::EditorState& editor, const BlockStore& store, const std::string& name) {
+  if (const BlockStore::SubcellOrigin* origin = store.subcell(name)) {
+    return origin->gds_file;
+  }
+  const std::string file = editor.cells.find(name)->file_path().generic_string();
+  return file.empty() ? std::string{"a project cell"} : file;
+}
+
+void append_once(std::string& list, const std::string& item) {
+  if (list.find(item) == std::string::npos) {
+    list += (list.empty() ? "" : ", ") + item;
+  }
+}
+
 // The DIGITAL-BLOCK-016 note when a subcell of `gds` clashes with a cell
 // already in the session (Q-DIGITAL-16); nullopt when every one is shared.
 std::optional<diag::Diagnostic> subcell_clash(editor::EditorState& editor, const BlockStore& store,
@@ -140,18 +170,9 @@ std::optional<diag::Diagnostic> subcell_clash(editor::EditorState& editor, const
   std::string cells;
   std::string others;
   for (const std::string& name : gds.hierarchy(record.name)) {
-    const db::CellDef* existing = editor.cells.find(name);
-    if (name == record.name || existing == nullptr || !existing->flags().available) {
-      continue;
-    }
-    const BlockStore::SubcellOrigin* origin = store.subcell(name);
-    if (origin != nullptr && origin->sha256 == gds.find(name)->sha256) {
-      continue;  // identical structure: shared
-    }
-    cells += (cells.empty() ? "" : ", ") + name;
-    const std::string other = origin != nullptr ? origin->gds_file : existing->file_path().generic_string();
-    if (others.find(other) == std::string::npos) {
-      others += (others.empty() ? "" : ", ") + (other.empty() ? std::string{"a project cell"} : other);
+    if (name != record.name && clashes(editor, store, gds, name)) {
+      cells += (cells.empty() ? "" : ", ") + name;
+      append_once(others, clash_source(editor, store, name));
     }
   }
   if (cells.empty()) {
@@ -176,34 +197,59 @@ gds::GdsReadOptions block_gds_options(const editor::EditorState& editor, BlockSt
   return options;
 }
 
-// The full representation; false when a subcell clash keeps it abstract.
-diag::Outcome<bool> build_full(editor::EditorState& editor, BlockStore& store, BlockRecord& record, db::CellDef& top) {
-  const platform::Path path = record.dir / first_file(*record.manifest, "gds")->path;
+// Magic's frame for the GDS read of a block (Q-DIGITAL-43, design D5): the
+// GDS reader takes magic-compat from the session's DRC settings, so they are
+// replaced by the defaults (magic-compat ON) for the read and restored after.
+class MagicCompatScope {
+ public:
+  explicit MagicCompatScope(editor::EditorState& editor) : editor_(editor), saved_(editor.drc.compat) {
+    editor_.drc.compat = &magic_;
+  }
+  ~MagicCompatScope() { editor_.drc.compat = saved_; }
+  MagicCompatScope(const MagicCompatScope&) = delete;
+  MagicCompatScope& operator=(const MagicCompatScope&) = delete;
+
+ private:
+  editor::EditorState& editor_;
+  const compat::CompatSettings* saved_;
+  const compat::CompatSettings magic_{};
+};
+
+// The structure scan of the block's GDS view, which must define the block.
+diag::Outcome<GdsSummary> scan_block_gds(BlockStore& store, const BlockRecord& record, const platform::Path& path) {
   store.note_read(path);
   auto source = gds::open_source(store.files(), path);
   if (!source) {
     return source.error();
   }
-  auto summary = scan_gds(*source.value());
-  if (!summary) {
-    return summary.error();
-  }
-  if (summary.value().find(record.name) == nullptr) {
+  auto summary = scan_gds(*source.value(), store.limits().gds_references);
+  if (summary && summary.value().find(record.name) == nullptr) {
     return diag::make(codes::kNoGdsTop, "block " + record.name + ": the GDS view has no structure " + record.name);
   }
-  if (auto clash = subcell_clash(editor, store, record, summary.value(), path.generic_string())) {
-    record.notes.push_back(*clash);
-    return false;
-  }
-  // Read-only cells ignore property writes (db::set_property): the block's
-  // cells are writable while they are rebuilt, and read-only again after.
-  for (const std::string& name : summary.value().hierarchy(record.name)) {
-    if (db::CellDef* cell = editor.cells.find(name)) {
-      cell->flags().no_edit = false;
+  return summary;
+}
+
+// Read-only cells ignore property writes (db::set_property): the block's
+// cells are writable while they are rebuilt, and read-only again after
+// (the top is finished by finish_top, or by protect_top after a failure).
+void set_no_edit(editor::EditorState& editor, const std::vector<std::string>& cells, const std::string& top,
+                 bool no_edit) {
+  for (const std::string& name : cells) {
+    db::CellDef* cell = editor.cells.find(name);
+    if (cell != nullptr && (!no_edit || name != top)) {
+      cell->flags().no_edit = no_edit;
     }
   }
+}
+
+// The GDS read (in Magic's frame) and the LEF annotation of the full representation.
+diag::Status read_full(editor::EditorState& editor, BlockStore& store, const BlockRecord& record, db::CellDef& top,
+                       const platform::Path& path) {
   clear_cell(top);
-  const cmd::CommandResult read = gds::read(editor, path, block_gds_options(editor, store, path));
+  const cmd::CommandResult read = [&] {
+    const MagicCompatScope magic{editor};
+    return gds::read(editor, path, block_gds_options(editor, store, path));
+  }();
   if (!read.ok() || !top.flags().available) {
     std::string why;
     for (const diag::Diagnostic& d : read.diagnostics) {
@@ -214,13 +260,29 @@ diag::Outcome<bool> build_full(editor::EditorState& editor, BlockStore& store, B
     return diag::make(codes::kNoGdsTop, "block " + record.name + ": the GDS read of " + path.generic_string() +
                                             " did not define " + record.name + why);
   }
-  if (auto annotated = read_lef_view(editor, store, record, top, /*annotate=*/true); !annotated) {
-    return annotated.error();
+  return read_lef_view(editor, store, record, top, /*annotate=*/true);
+}
+
+// The full representation; false when a subcell clash keeps it abstract.
+diag::Outcome<bool> build_full(editor::EditorState& editor, BlockStore& store, BlockRecord& record, db::CellDef& top) {
+  const platform::Path path = record.dir / first_file(*record.manifest, "gds")->path;
+  auto summary = scan_block_gds(store, record, path);
+  if (!summary) {
+    return summary.error();
   }
-  for (const std::string& name : summary.value().hierarchy(record.name)) {
-    db::CellDef* cell = editor.cells.find(name);
-    if (cell != nullptr && name != record.name) {  // the top is finished by finish_top
-      cell->flags().no_edit = true;
+  if (auto clash = subcell_clash(editor, store, record, summary.value(), path.generic_string())) {
+    record.notes.push_back(*clash);
+    return false;
+  }
+  const std::vector<std::string> cells = summary.value().hierarchy(record.name);
+  set_no_edit(editor, cells, record.name, false);
+  const diag::Status read = read_full(editor, store, record, top, path);
+  set_no_edit(editor, cells, record.name, true);
+  if (!read) {
+    return read.error();
+  }
+  for (const std::string& name : cells) {
+    if (name != record.name && editor.cells.find(name) != nullptr) {
       store.note_subcell(name, {summary.value().find(name)->sha256, path.generic_string(), record.name});
     }
   }
@@ -323,6 +385,60 @@ diag::Outcome<std::vector<diag::Diagnostic>> check_pdk(const PdkInfo& block, std
   return warnings;
 }
 
+namespace {
+
+// A failed rebuild leaves the block's cell read-only and marked as the
+// block, whatever it holds, so hook H2 never saves it.
+void protect_top(const BlockRecord& record, db::CellDef& top) {
+  top.flags().no_edit = false;
+  db::set_property(top, kBlockProperty, db::PropertyValue{record.name});
+  top.flags().available = true;
+  top.flags().no_edit = true;
+}
+
+// The view files `active` reads exist; checked before the cell is cleared,
+// so a missing file leaves the current representation in place.
+diag::Status check_view_files(BlockStore& store, const BlockRecord& record, Representation active) {
+  const ViewFile* lef = first_file(*record.manifest, "lef");
+  if (lef == nullptr) {
+    return diag::make(codes::kNoLef, "block " + record.name + " has no LEF view");
+  }
+  const ViewFile* gds = active == Representation::full ? first_file(*record.manifest, "gds") : nullptr;
+  for (const ViewFile* file : {lef, gds}) {
+    if (file != nullptr && !store.files().exists(record.dir / file->path)) {
+      return diag::make(codes::kUpdateStopped, "block " + record.name + " is unchanged: its stored view " +
+                                                   (record.dir / file->path).generic_string() + " is missing");
+    }
+  }
+  return diag::Done{};
+}
+
+// Builds the cells of `want` (abstract after a subcell clash or without a
+// GDS view); the representation built.
+diag::Outcome<Representation> build_cells(editor::EditorState& editor, BlockStore& store, BlockRecord& record,
+                                          db::CellDef& top, Representation want) {
+  Representation active = available_representation(record, want);
+  if (auto files = check_view_files(store, record, active); !files) {
+    return files.error();
+  }
+  if (active == Representation::full) {
+    auto full = build_full(editor, store, record, top);
+    if (!full) {
+      return full.error();
+    }
+    active = full.value() ? Representation::full : Representation::abstract;
+  }
+  if (active == Representation::abstract) {
+    clear_cell(top);
+    if (auto lef = read_lef_view(editor, store, record, top, /*annotate=*/false); !lef) {
+      return lef.error();
+    }
+  }
+  return active;
+}
+
+}  // namespace
+
 diag::Status build_representation(editor::EditorState& editor, BlockRecord& record, Representation want) {
   if (!record.manifest) {
     return record.error ? *record.error : diag::make(codes::kBadManifest, "block " + record.name + " is unavailable");
@@ -338,24 +454,15 @@ diag::Status build_representation(editor::EditorState& editor, BlockRecord& reco
     return made.error();
   }
   db::CellDef* top = made.value();
-  top->flags().no_edit = false;  // set again by finish_top
+  top->flags().no_edit = false;  // set again by finish_top or protect_top
   const undo::ScopedSuspend unrecorded(&editor.undo);
-  Representation active = available_representation(record, want);
-  if (active == Representation::full) {
-    auto full = build_full(editor, store, record, *top);
-    if (!full) {
-      return full.error();
-    }
-    active = full.value() ? Representation::full : Representation::abstract;
+  auto active = build_cells(editor, store, record, *top, want);
+  if (!active) {
+    protect_top(record, *top);
+    return active.error();
   }
-  if (active == Representation::abstract) {
-    clear_cell(*top);
-    if (auto lef = read_lef_view(editor, store, record, *top, /*annotate=*/false); !lef) {
-      return lef.error();
-    }
-  }
-  finish_top(editor, record, *top, active);
-  record.active = active;
+  finish_top(editor, record, *top, active.value());
+  record.active = active.value();
   return diag::Done{};
 }
 
@@ -363,7 +470,7 @@ diag::Status set_representation(editor::EditorState& editor, std::string_view bl
   BlockStore& store = block_store(editor);
   BlockRecord* record = store.find(block);
   if (record == nullptr) {
-    return diag::make(codes::kBadManifest, "no block named " + std::string{block} + " in the project");
+    return diag::make(codes::kBadName, "no block named " + std::string{block} + " in the project");
   }
   if (record->error) {
     return *record->error;

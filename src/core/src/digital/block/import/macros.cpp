@@ -168,9 +168,9 @@ diag::Outcome<Json> yaml_scalar(std::string_view s, std::size_t line) {
   return array;
 }
 
-// The key and value text of `key: value` (key may be quoted); nullopt when
-// the line is not a mapping entry.
-std::optional<std::pair<std::string, std::string>> split_key(std::string_view text) {
+// The offset of the `: ` (or final `:`) that ends a mapping key, outside
+// quotes; npos when there is none.
+std::size_t key_colon(std::string_view text) {
   char quote = 0;
   for (std::size_t i = 0; i < text.size(); ++i) {
     const char c = text[i];
@@ -179,14 +179,24 @@ std::optional<std::pair<std::string, std::string>> split_key(std::string_view te
     } else if (c == '"' || c == '\'') {
       quote = c;
     } else if (c == ':' && (i + 1 == text.size() || text[i + 1] == ' ')) {
-      std::string key = trimmed(text.substr(0, i));
-      if (key.size() >= 2 && (key.front() == '"' || key.front() == '\'') && key.back() == key.front()) {
-        key = key.substr(1, key.size() - 2);
-      }
-      return std::pair{std::move(key), trimmed(text.substr(i + 1))};
+      return i;
     }
   }
-  return std::nullopt;
+  return std::string_view::npos;
+}
+
+// The key and value text of `key: value` (key may be quoted); nullopt when
+// the line is not a mapping entry.
+std::optional<std::pair<std::string, std::string>> split_key(std::string_view text) {
+  const std::size_t colon = key_colon(text);
+  if (colon == std::string_view::npos) {
+    return std::nullopt;
+  }
+  std::string key = trimmed(text.substr(0, colon));
+  if (key.size() >= 2 && (key.front() == '"' || key.front() == '\'') && key.back() == key.front()) {
+    key = key.substr(1, key.size() - 2);
+  }
+  return std::pair{std::move(key), trimmed(text.substr(colon + 1))};
 }
 
 class YamlReader {
@@ -286,6 +296,18 @@ std::size_t json_depth(std::string_view text) noexcept {
   return deepest;
 }
 
+// The object members of a parsed JSON document, all levels (its depth is
+// already within the limit).
+std::size_t count_keys(const Json& json) {
+  std::size_t count = json.is_object() ? json.size() : 0;
+  if (json.is_object() || json.is_array()) {
+    for (const Json& child : json) {
+      count += count_keys(child);
+    }
+  }
+  return count;
+}
+
 diag::Outcome<Json> parse_config(std::string_view text, ConfigSyntax syntax, const Limits& limits) {
   if (text.size() > limits.config_bytes) {
     return limit_error("file size in bytes", text.size(), limits.config_bytes);
@@ -303,6 +325,9 @@ diag::Outcome<Json> parse_config(std::string_view text, ConfigSyntax syntax, con
   Json json = Json::parse(text, nullptr, /*allow_exceptions=*/false);
   if (json.is_discarded()) {
     return parse_error("not JSON");
+  }
+  if (const std::size_t keys = count_keys(json); keys > limits.config_keys) {
+    return limit_error("key count", keys, limits.config_keys);  // as the YAML reader (Q-DIGITAL-18)
   }
   return json;
 }

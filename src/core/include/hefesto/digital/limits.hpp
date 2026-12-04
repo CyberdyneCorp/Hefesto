@@ -43,6 +43,10 @@ struct Limits {
   std::size_t config_keys = 100'000;
   std::size_t macros_entries = 4'096;
   std::uint64_t stale_property_bytes = 1 * kMiB;  // HEFESTO_BLOCK_STALE value
+  // The inflated text of a LEF view read for the checks, the pin map and
+  // update (a small .lef.gz may inflate far beyond view_file_bytes).
+  std::uint64_t lef_text_bytes = 1 * kGiB;
+  std::size_t gds_references = 20'000'000;  // SREF/AREF records kept by the GDS scan
 
   friend bool operator==(const Limits&, const Limits&) = default;
 };

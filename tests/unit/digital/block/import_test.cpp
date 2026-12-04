@@ -19,6 +19,7 @@
 #include "hefesto/digital/block/manifest/manifest.hpp"
 #include "hefesto/digital/block/rep/rep.hpp"
 #include "hefesto/digital/block/update/update.hpp"
+#include "hefesto/digital/place/place.hpp"
 
 namespace digital = hefesto::digital;
 namespace fs = std::filesystem;
@@ -338,4 +339,85 @@ TEST_CASE("a MACROS instance field with invalid UTF-8 does not throw", UNTRUSTED
   REQUIRE(entry.value().instances.size() == 1);
   CHECK(entry.value().instances.front().x == "1");
   CHECK_FALSE(entry.value().instances.front().orientation.empty());
+}
+
+// Regression: a corner key ".." stored a corner file at the block root
+// (lib/../x.lib), and the manifest written then failed the path check.
+TEST_CASE("a MACROS corner key \"..\" is refused", STORAGE) {
+  BlockSession s;
+  const fs::path config = s.fixture("macros") / "dots.json";
+  write_file(config, "{\"MACROS\": {\"spm\": {\"lef\": [\"dir::../spm_final/lef/spm.lef\"], "
+                     "\"lib\": {\"..\": [\"dir::x.lib\"]}}}}\n");
+  digital::ImportSource source;
+  source.kind = digital::ImportKind::macro;
+  source.path = config;
+  auto plan = digital::plan_import(source, s.view(), s.store().limits());
+  REQUIRE_FALSE(plan.ok());
+  CHECK(plan.error().code == "DIGITAL-BLOCK-013");
+  CHECK_FALSE(fs::exists(s.project / "blocks"));
+}
+
+// Regression: two files of one view with the same file name were planned to
+// the same stored path; the second copy overwrote the first and the manifest
+// listed two hashes for one file.
+TEST_CASE("two files of one view with the same name are refused", STORAGE) {
+  BlockSession s;
+  const fs::path src = s.fixture("spm_final");
+  const fs::path other = s.scratch.dir / "other" / "spm.lef";
+  write_file(other, read_file(src / "lef" / "spm.lef"));
+  digital::ImportSource source;
+  source.kind = digital::ImportKind::files;
+  source.files = {src / "gds" / "spm.gds", src / "lef" / "spm.lef", other};
+  auto plan = digital::plan_import(source, s.view(), s.store().limits());
+  REQUIRE_FALSE(plan.ok());
+  CHECK(plan.error().code == "DIGITAL-BLOCK-013");
+  CHECK(plan.error().text.find("lef/spm.lef") != std::string::npos);
+}
+
+// Regression: the LEF read for the checks was capped only by the 8 GiB
+// view-file limit, so a small .lef.gz could inflate to gigabytes.
+TEST_CASE("the inflated LEF text and the GDS references are limited", LIMITS) {
+  BlockSession s;
+  digital::Limits limits;
+  limits.lef_text_bytes = 256;
+  digital::ImportSource source;
+  source.kind = digital::ImportKind::run_final;
+  source.path = s.fixture("spm_final");
+  auto plan = digital::plan_import(source, s.view(), limits);
+  REQUIRE_FALSE(plan.ok());
+  CHECK(plan.error().code == "DIGITAL-BLOCK-018");
+  CHECK(plan.error().text.find("256") != std::string::npos);
+  limits = {};
+  limits.gds_references = 0;  // spm.gds has one SREF
+  auto refs = digital::plan_import(source, s.view(), limits);
+  REQUIRE_FALSE(refs.ok());
+  CHECK(refs.error().code == "DIGITAL-BLOCK-018");
+  CHECK(refs.error().text.find("reference") != std::string::npos);
+  CHECK_FALSE(fs::exists(s.project / "blocks"));
+}
+
+// Regression: JSON configurations were not held to the key-count limit the
+// YAML reader enforces.
+TEST_CASE("a JSON MACROS configuration is held to the key-count limit", LIMITS) {
+  BlockSession s;
+  digital::Limits limits;
+  limits.config_keys = 3;
+  auto entry = digital::parse_macros_entry(read_file(s.fixture("macros") / "config.json"), digital::ConfigSyntax::json,
+                                           "/cfg", "spm", limits);
+  REQUIRE_FALSE(entry.ok());
+  CHECK(entry.error().code == "DIGITAL-BLOCK-018");
+  CHECK(entry.error().text.find("key count") != std::string::npos);
+}
+
+// Regression (Q-DIGITAL-48): check 4 took the grid from the first cifoutput
+// style scaled by its expander while placement took the current style's
+// gridlimit as written; a centimicron style made them differ tenfold.
+TEST_CASE("check 4 and placement use the same manufacturing grid",
+          "[cap:digital-flow-block-import][req:Name and geometry consistency checks]") {
+  std::string tech{hefesto::digital::test::kBlockTech};
+  const std::string nm = "style gds\n  scalefactor 10 nanometers\n  gridlimit 5\n";
+  tech.replace(tech.find(nm), nm.size(), "style gds\n  scalefactor 1\n  gridlimit 5\n");
+  BlockSession s{true, tech};
+  CHECK(s.view().manufacturing_grid_nm == 5);
+  CHECK(s.view().manufacturing_grid_nm == digital::placement_grid(s.editor()).manufacturing_nm);
 }

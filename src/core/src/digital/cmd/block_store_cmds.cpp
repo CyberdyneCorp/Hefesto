@@ -172,7 +172,7 @@ CommandResult run_list(cmd::CommandContext& ctx, const cmd::Invocation& inv) {
 diag::Outcome<BlockRecord*> named_block(cmd::CommandContext& ctx, editor::EditorState& editor, const std::string& name) {
   BlockRecord* record = session_store(ctx, editor).find(name);
   if (record == nullptr) {
-    return diag::make(codes::kBadManifest, "no block named " + name + " in the project");
+    return diag::make(codes::kBadName, "no block named " + name + " in the project");
   }
   return record;
 }
@@ -248,12 +248,15 @@ CommandResult run_update(cmd::CommandContext& ctx, const cmd::Invocation& inv) {
     return detail::fail(plan.error());
   }
   CommandResult result = CommandResult::success(cmd::Value{update_summary(plan.value())});
+  result = with_notes(std::move(result), plan.value().import.warnings);
   if (yes) {
-    if (auto committed = commit_update(*editor.value(), plan.value()); !committed) {
+    auto committed = commit_update(*editor.value(), plan.value());
+    if (!committed) {
       return detail::fail(committed.error());
     }
+    result = with_notes(std::move(result), committed.value());
   }
-  return with_notes(std::move(result), plan.value().import.warnings);
+  return result;
 }
 
 CommandResult run_detach(cmd::CommandContext& ctx, const cmd::Invocation& inv) {

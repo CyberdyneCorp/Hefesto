@@ -87,7 +87,12 @@ struct Element {
 
 class Scanner {
  public:
+  explicit Scanner(std::size_t max_references) : max_references_(max_references) {}
+
   GdsSummary summary;
+
+  /// True once more references than the limit were seen (the rest are dropped).
+  [[nodiscard]] bool over_limit() const noexcept { return over_limit_; }
 
   void record(const gds::Record& r) {
     if (r.type == type_of(RecordType::units)) {
@@ -138,6 +143,8 @@ class Scanner {
   void element_field(const gds::Record& r);
   void end_element();
 
+  std::size_t max_references_;
+  bool over_limit_ = false;
   bool in_structure_ = false;
   pdk::Sha256 hash_;
   std::optional<Element> element_;
@@ -174,7 +181,9 @@ void Scanner::end_element() {
   }
   Element& e = *element_;
   const std::int64_t unit = summary.db_unit_pm;
-  if (is_reference(e.kind)) {
+  if (is_reference(e.kind) && summary.refs.size() >= max_references_) {
+    over_limit_ = true;
+  } else if (is_reference(e.kind)) {
     current().children.push_back(e.ref.child);
     e.ref.parent = current().name;
     e.ref.xy = std::move(e.xy);
@@ -333,6 +342,20 @@ void check_box(const CheckInputs& in, std::vector<CheckFinding>& out) {
   }
 }
 
+// The LEF pins of `macro` that are not in `ports` of netlist `view`, comma
+// separated; the unpowered netlist `nl` has no supply ports (Q-DIGITAL-41).
+std::string missing_ports(const LefMacro& macro, const std::vector<std::string>& ports, const std::string& view) {
+  std::string missing;
+  for (const LefPin& pin : macro.pins) {
+    const bool supply = pin.use == PinUse::power || pin.use == PinUse::ground;
+    if ((supply && view == "nl") || std::find(ports.begin(), ports.end(), canonical_pin_name(pin.name)) != ports.end()) {
+      continue;
+    }
+    missing += (missing.empty() ? "" : ", ") + pin.name;
+  }
+  return missing;
+}
+
 void check_ports(const CheckInputs& in, std::vector<CheckFinding>& out) {
   const LefMacro* macro = in.lef->macro(in.name);
   if (macro == nullptr) {
@@ -346,14 +369,7 @@ void check_ports(const CheckInputs& in, std::vector<CheckFinding>& out) {
     if (ports.empty()) {
       continue;  // no module/subcircuit of that name: check 3 reports it
     }
-    std::string missing;
-    for (const LefPin& pin : macro->pins) {
-      const bool supply = pin.use == PinUse::power || pin.use == PinUse::ground;
-      if ((supply && view == "nl") || std::find(ports.begin(), ports.end(), canonical_pin_name(pin.name)) != ports.end()) {
-        continue;  // the unpowered netlist has no supply ports
-      }
-      missing += (missing.empty() ? "" : ", ") + pin.name;
-    }
+    const std::string missing = missing_ports(*macro, ports, view);
     if (!missing.empty()) {
       out.push_back({5, false, "LEF pins " + missing + " are not ports of " + in.name + " in view " + view});
     }
@@ -402,9 +418,9 @@ std::vector<std::string> GdsSummary::hierarchy(std::string_view name) const {
   return out;
 }
 
-diag::Outcome<GdsSummary> scan_gds(gds::ByteSource& source) {
+diag::Outcome<GdsSummary> scan_gds(gds::ByteSource& source, std::size_t max_references) {
   gds::RecordReader reader{source};
-  Scanner scanner;
+  Scanner scanner{max_references};
   for (;;) {
     auto next = reader.next();
     if (!next) {
@@ -414,6 +430,10 @@ diag::Outcome<GdsSummary> scan_gds(gds::ByteSource& source) {
       break;
     }
     scanner.record(*next.value());
+    if (scanner.over_limit()) {
+      return diag::make(codes::kBlockLimit, "GDS reference (SREF/AREF) count exceeds the limit of " +
+                                                std::to_string(max_references));
+    }
   }
   auto& structures = scanner.summary.structures;
   structures.erase(std::remove_if(structures.begin(), structures.end(),

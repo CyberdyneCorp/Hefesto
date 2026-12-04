@@ -89,8 +89,9 @@ struct Finding {
 /// is not such a decimal.
 [[nodiscard]] diag::Outcome<db::Coord> length_to_internal(std::string_view um, const PlacementGrid& grid);
 
-/// One placement of a LibreLane MACROS entry's `instances`.
-struct MacroInstance {
+/// One placement of a LibreLane MACROS entry's `instances` (the parsed form
+/// of import's MacroInstance; a distinct name, as both are in this namespace).
+struct MacroPlacement {
   std::string name;
   DecimalPoint location;    // microns
   std::string orientation;  // DEF name or R0/MY/R90/MXR90/R180/MX/R270/MYR90
@@ -111,7 +112,7 @@ struct MacroInstance {
 [[nodiscard]] diag::Outcome<std::vector<db::CellUse*>> place_macro_instances(editor::EditorState& editor,
                                                                              db::CellDef& parent,
                                                                              db::CellDef& block,
-                                                                             const std::vector<MacroInstance>& list);
+                                                                             const std::vector<MacroPlacement>& list);
 
 /// The halo of block `block` from its manifest ("0" when the block is not
 /// in the store).

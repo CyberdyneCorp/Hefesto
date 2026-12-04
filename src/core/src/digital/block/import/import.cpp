@@ -17,7 +17,9 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <set>
 #include <string>
+#include <type_traits>
 #include <utility>
 
 #include "hefesto/diag/codes.hpp"
@@ -26,6 +28,7 @@
 #include "hefesto/digital/block/pins/pins.hpp"
 #include "hefesto/digital/block/store/store.hpp"
 #include "hefesto/digital/codes.hpp"
+#include "hefesto/digital/place/place.hpp"
 #include "hefesto/editor/editor_state.hpp"
 #include "hefesto/gds/stream/io.hpp"
 #include "hefesto/pdk/sha256.hpp"
@@ -101,6 +104,36 @@ diag::Status gather_corners(platform::FileSystem& fs, const platform::Path& fold
   return diag::Done{};
 }
 
+// The block name a source implies: the stem of its first LEF file.
+void name_from_lef(Gathered& out) {
+  for (const SourceFile& f : out.files) {
+    if (f.view == "lef" && out.name.empty()) {
+      out.name = stem_of(f.path);
+    }
+  }
+}
+
+// One entry of a run's final/ folder: metrics.json, a view folder or
+// (skipped) anything else.
+diag::Status gather_run_entry(platform::FileSystem& fs, const platform::Path& entry, Gathered& out) {
+  const std::string name = entry.filename().string();
+  if (name == "metrics.json") {
+    out.files.push_back({"metrics", "", entry});
+    return diag::Done{};
+  }
+  if (std::find(kFinalViews.begin(), kFinalViews.end(), name) == kFinalViews.end()) {
+    return diag::Done{};
+  }
+  if (is_corner_view(name)) {
+    return gather_corners(fs, entry, name, out);
+  }
+  auto files = fs.list(entry);
+  for (const platform::Path& file : files ? files.value() : std::vector<platform::Path>{}) {
+    out.files.push_back({name, "", file});
+  }
+  return diag::Done{};
+}
+
 diag::Status gather_run(platform::FileSystem& fs, const ImportSource& source, Gathered& out) {
   out.kind = SourceKind::run;
   auto entries = fs.list(source.path);
@@ -108,30 +141,11 @@ diag::Status gather_run(platform::FileSystem& fs, const ImportSource& source, Ga
     return entries.error();
   }
   for (const platform::Path& entry : entries.value()) {
-    const std::string name = entry.filename().string();
-    if (name == "metrics.json") {
-      out.files.push_back({"metrics", "", entry});
-      continue;
-    }
-    if (std::find(kFinalViews.begin(), kFinalViews.end(), name) == kFinalViews.end()) {
-      continue;
-    }
-    if (is_corner_view(name)) {
-      if (auto done = gather_corners(fs, entry, name, out); !done) {
-        return done;
-      }
-      continue;
-    }
-    auto files = fs.list(entry);
-    for (const platform::Path& file : files ? files.value() : std::vector<platform::Path>{}) {
-      out.files.push_back({name, "", file});
+    if (auto done = gather_run_entry(fs, entry, out); !done) {
+      return done;
     }
   }
-  for (const SourceFile& f : out.files) {
-    if (f.view == "lef" && out.name.empty()) {
-      out.name = stem_of(f.path);
-    }
-  }
+  name_from_lef(out);
   return diag::Done{};
 }
 
@@ -185,11 +199,7 @@ diag::Status gather_files(const ImportSource& source, Gathered& out) {
     }
     out.files.push_back({*view, is_corner_view(*view) ? "*" : "", path});
   }
-  for (const SourceFile& f : out.files) {
-    if (f.view == "lef" && out.name.empty()) {
-      out.name = stem_of(f.path);
-    }
-  }
+  name_from_lef(out);
   return diag::Done{};
 }
 
@@ -207,6 +217,45 @@ diag::Status gather(platform::FileSystem& fs, const ImportSource& source, const 
 
 // --- planning --------------------------------------------------------------------
 
+// Every planned file of a view: its plain files, then each corner's.
+template <typename View>
+auto planned_files(View& view) {
+  using File = std::conditional_t<std::is_const_v<View>, const PlannedFile, PlannedFile>;
+  std::vector<File*> out;
+  for (File& f : view.files) {
+    out.push_back(&f);
+  }
+  for (auto& corner : view.corners) {
+    for (File& f : corner.second) {
+      out.push_back(&f);
+    }
+  }
+  return out;
+}
+
+// The file and corner counts of one view (Q-DIGITAL-18).
+diag::Status check_counts(const std::string& id, const PlannedView& view, const ManifestLimits& limits) {
+  if (view.files.size() > limits.files_per_view || view.corners.size() > limits.corners_per_view) {
+    return limit("view " + id + " file or corner count", std::max(view.files.size(), view.corners.size()),
+                 std::min(limits.files_per_view, limits.corners_per_view));
+  }
+  for (const auto& corner : view.corners) {
+    if (corner.second.size() > limits.files_per_view) {
+      return limit("view " + id + " file count", corner.second.size(), limits.files_per_view);
+    }
+  }
+  return diag::Done{};
+}
+
+// The size of one planned file, within the view-file limit.
+diag::Outcome<std::uint64_t> checked_size(platform::FileSystem& fs, const PlannedFile& f, const Limits& limits) {
+  auto size = fs.size(f.source);
+  if (size && size.value() > limits.view_file_bytes) {
+    return limit("view file " + f.source.generic_string() + " size in bytes", size.value(), limits.view_file_bytes);
+  }
+  return size;
+}
+
 diag::Status check_limits(platform::FileSystem& fs, const std::map<std::string, PlannedView>& views,
                           const Limits& limits) {
   if (views.size() > limits.manifest.views) {
@@ -214,30 +263,13 @@ diag::Status check_limits(platform::FileSystem& fs, const std::map<std::string, 
   }
   std::uint64_t total = 0;
   for (const auto& [id, view] : views) {
-    if (view.files.size() > limits.manifest.files_per_view || view.corners.size() > limits.manifest.corners_per_view) {
-      return limit("view " + id + " file or corner count", std::max(view.files.size(), view.corners.size()),
-                   std::min(limits.manifest.files_per_view, limits.manifest.corners_per_view));
+    if (auto counts = check_counts(id, view, limits.manifest); !counts) {
+      return counts;
     }
-    std::vector<const PlannedFile*> files;
-    for (const PlannedFile& f : view.files) {
-      files.push_back(&f);
-    }
-    for (const auto& corner : view.corners) {
-      if (corner.second.size() > limits.manifest.files_per_view) {
-        return limit("view " + id + " file count", corner.second.size(), limits.manifest.files_per_view);
-      }
-      for (const PlannedFile& f : corner.second) {
-        files.push_back(&f);
-      }
-    }
-    for (const PlannedFile* f : files) {
-      auto size = fs.size(f->source);
+    for (const PlannedFile* f : planned_files(view)) {
+      auto size = checked_size(fs, *f, limits);
       if (!size) {
         return size.error();
-      }
-      if (size.value() > limits.view_file_bytes) {
-        return limit("view file " + f->source.generic_string() + " size in bytes", size.value(),
-                     limits.view_file_bytes);
       }
       total += size.value();
     }
@@ -278,6 +310,27 @@ diag::Status check_corners(const std::map<std::string, PlannedView>& views) {
   return diag::Done{};
 }
 
+// Every stored path is a safe relative path inside the block folder, and
+// no two planned files share one (two files of one view with the same file
+// name would overwrite each other).
+diag::Status check_stored_paths(const std::map<std::string, PlannedView>& views) {
+  std::set<std::string> stored;
+  for (const auto& [id, view] : views) {
+    for (const PlannedFile* f : planned_files(view)) {
+      if (!is_safe_relative_path(f->stored)) {
+        return diag::make(codes::kPathOutside, "view " + id + " file " + f->source.generic_string() +
+                                                   " would be stored outside its view folder as \"" + f->stored +
+                                                   "\"");
+      }
+      if (!stored.insert(f->stored).second) {
+        return diag::make(codes::kBadName, "view " + id + " has two files stored as \"" + f->stored +
+                                               "\"; files of one view (or corner) need distinct names");
+      }
+    }
+  }
+  return diag::Done{};
+}
+
 diag::Outcome<std::string> read_text(platform::FileSystem& fs, const platform::Path& path, std::uint64_t max) {
   auto source = gds::open_source(fs, path);  // inflates gzip
   if (!source) {
@@ -300,19 +353,6 @@ diag::Outcome<std::string> read_text(platform::FileSystem& fs, const platform::P
   }
 }
 
-std::vector<platform::Path> files_of(const PlannedView& view) {
-  std::vector<platform::Path> out;
-  for (const PlannedFile& f : view.files) {
-    out.push_back(f.source);
-  }
-  for (const auto& corner : view.corners) {
-    for (const PlannedFile& f : corner.second) {
-      out.push_back(f.source);
-    }
-  }
-  return out;
-}
-
 // "Pin mapping": LEF pins without a GDS label (DIGITAL-BLOCK-015) are
 // reported at import, as the full representation will make their ports from
 // the LEF geometry.
@@ -327,10 +367,48 @@ void add_pin_warnings(const LefSummary& lef, const GdsSummary* gds, ImportPlan& 
   }
 }
 
+// The GDS view's structure scan; nullopt for an abstract-only block.
+diag::Outcome<std::optional<GdsSummary>> plan_gds_summary(platform::FileSystem& fs, const ImportPlan& plan,
+                                                          const Limits& limits) {
+  const auto it = plan.views.find("gds");
+  if (it == plan.views.end()) {
+    return std::optional<GdsSummary>{};
+  }
+  auto source = gds::open_source(fs, it->second.files.front().source);
+  if (!source) {
+    return source.error();
+  }
+  auto summary = scan_gds(*source.value(), limits.gds_references);
+  if (!summary) {
+    return summary.error();
+  }
+  return std::optional<GdsSummary>{std::move(summary).value()};
+}
+
+// The DEF and netlist texts of checks 3 and 5; a text that cannot be read
+// within kMaxCheckText is not checked, with a DIGITAL-BLOCK-007 warning.
+void read_check_texts(platform::FileSystem& fs, ImportPlan& plan, CheckInputs& inputs) {
+  for (const std::string_view view : {"def", "vh", "nl", "pnl", "spice", "cdl"}) {
+    const auto it = plan.views.find(std::string{view});
+    if (it == plan.views.end() || it->second.files.empty()) {
+      continue;
+    }
+    auto text = read_text(fs, it->second.files.front().source, kMaxCheckText);
+    if (text) {
+      inputs.texts[std::string{view}] = std::move(text).value();
+      continue;
+    }
+    diag::Diagnostic skipped = diag::make(codes::kMismatch, "checks 3 and 5 skipped for view " + std::string{view} +
+                                                                ": " + text.error().text);
+    skipped.severity = diag::Severity::warning;
+    plan.warnings.push_back(std::move(skipped));
+  }
+}
+
 // Checks 1-5 over the planned views; error findings stop the import.
 diag::Status run_view_checks(platform::FileSystem& fs, ImportPlan& plan, const ProjectView& project,
                              const Limits& limits) {
-  auto lef_text = read_text(fs, plan.views.at("lef").files.front().source, limits.view_file_bytes);
+  auto lef_text = read_text(fs, plan.views.at("lef").files.front().source, limits.lef_text_bytes);
   if (!lef_text) {
     return lef_text.error();
   }
@@ -338,26 +416,13 @@ diag::Status run_view_checks(platform::FileSystem& fs, ImportPlan& plan, const P
   if (!lef) {
     return lef.error();
   }
-  std::optional<GdsSummary> gds;
-  if (const auto it = plan.views.find("gds"); it != plan.views.end()) {
-    auto source = gds::open_source(fs, it->second.files.front().source);
-    if (!source) {
-      return source.error();
-    }
-    auto summary = scan_gds(*source.value());
-    if (!summary) {
-      return summary.error();
-    }
-    gds = std::move(summary).value();
+  auto gds = plan_gds_summary(fs, plan, limits);
+  if (!gds) {
+    return gds.error();
   }
-  CheckInputs inputs{plan.name, &lef.value(), gds ? &*gds : nullptr, {}, project.manufacturing_grid_nm};
-  for (const std::string_view view : {"def", "vh", "nl", "pnl", "spice", "cdl"}) {
-    if (const auto it = plan.views.find(std::string{view}); it != plan.views.end() && !it->second.files.empty()) {
-      if (auto text = read_text(fs, it->second.files.front().source, kMaxCheckText)) {
-        inputs.texts[std::string{view}] = std::move(text).value();
-      }
-    }
-  }
+  const GdsSummary* summary = gds.value() ? &*gds.value() : nullptr;
+  CheckInputs inputs{plan.name, &lef.value(), summary, {}, project.manufacturing_grid_nm};
+  read_check_texts(fs, plan, inputs);
   plan.manifest.checks = run_checks(inputs);
   const auto diagnostics = check_diagnostics(plan.manifest.checks);
   for (std::size_t i = 0; i < diagnostics.size(); ++i) {
@@ -366,22 +431,13 @@ diag::Status run_view_checks(platform::FileSystem& fs, ImportPlan& plan, const P
     }
     plan.warnings.push_back(diagnostics[i]);
   }
-  add_pin_warnings(lef.value(), gds ? &*gds : nullptr, plan);
+  add_pin_warnings(lef.value(), summary, plan);
   return diag::Done{};
 }
 
 diag::Status hash_files(platform::FileSystem& fs, ImportPlan& plan) {
   for (auto& [id, view] : plan.views) {
-    std::vector<PlannedFile*> files;
-    for (PlannedFile& f : view.files) {
-      files.push_back(&f);
-    }
-    for (auto& corner : view.corners) {
-      for (PlannedFile& f : corner.second) {
-        files.push_back(&f);
-      }
-    }
-    for (PlannedFile* f : files) {
+    for (PlannedFile* f : planned_files(view)) {
       auto data = fs.read(f->source);
       if (!data) {
         return data.error();
@@ -467,16 +523,7 @@ diag::Status copy_views(platform::FileSystem& fs, const ImportPlan& plan, const 
   }
   std::uint64_t done = 0;
   for (const auto& [id, view] : plan.views) {
-    std::vector<const PlannedFile*> files;
-    for (const PlannedFile& f : view.files) {
-      files.push_back(&f);
-    }
-    for (const auto& corner : view.corners) {
-      for (const PlannedFile& f : corner.second) {
-        files.push_back(&f);
-      }
-    }
-    for (const PlannedFile* f : files) {
+    for (const PlannedFile* f : planned_files(view)) {
       if (progress && !progress(done, total)) {
         return diag::make(kCancelled, "block import cancelled; nothing was written");
       }
@@ -519,15 +566,39 @@ bool accepts_gzip(std::string_view view) noexcept {
   return view == "gds" || view == "lef" || view == "vh" || view == "lib" || view == "spef";
 }
 
-diag::Outcome<ImportPlan> plan_import(const ImportSource& source, const ProjectView& project, const Limits& limits,
-                                      std::vector<diag::Diagnostic>* refused_warnings) {
-  if (project.platform != HostPlatform::desktop) {
-    return diag::make(codes::kDesktopOnly, "block import is available only in the desktop app");
+namespace {
+
+// The LEF view is required; without it the gathered warnings explain why.
+diag::Status require_lef(const ImportPlan& plan, std::vector<diag::Diagnostic>* refused_warnings) {
+  if (plan.views.count("lef") != 0 && !plan.views.at("lef").files.empty()) {
+    return diag::Done{};
   }
-  Gathered gathered;
-  if (auto ok = gather(project.fs, source, limits, gathered); !ok) {
-    return ok.error();
+  std::string why;
+  for (const diag::Diagnostic& w : plan.warnings) {
+    why += " (" + w.text + ")";
   }
+  if (refused_warnings != nullptr) {
+    refused_warnings->insert(refused_warnings->end(), plan.warnings.begin(), plan.warnings.end());
+  }
+  return diag::make(codes::kNoLef, "block " + plan.name + ": a LEF view is required (a macro needs a GDS and a "
+                                                          "LEF file); nothing was imported" + why);
+}
+
+diag::Status check_gzip(const ImportPlan& plan) {
+  for (const auto& [id, view] : plan.views) {
+    for (const PlannedFile* f : planned_files(view)) {
+      if (ends_with(lower(f->source.filename().string()), ".gz") && !accepts_gzip(id)) {
+        return diag::make(diag::codes::kCmdUsage, "view " + id + " does not accept gzip: " +
+                                                      f->source.generic_string());
+      }
+    }
+  }
+  return diag::Done{};
+}
+
+// The plan's name, views and folder from what was gathered.
+diag::Outcome<ImportPlan> initial_plan(Gathered& gathered, const ImportSource& source, const ProjectView& project,
+                                       std::vector<diag::Diagnostic>* refused_warnings) {
   ImportPlan plan;
   plan.warnings = std::move(gathered.warnings);
   plan.instances = gathered.instances;
@@ -536,23 +607,8 @@ diag::Outcome<ImportPlan> plan_import(const ImportSource& source, const ProjectV
     return name.error();
   }
   plan.views = plan_views(gathered);
-  if (plan.views.count("lef") == 0 || plan.views.at("lef").files.empty()) {
-    std::string why;
-    for (const diag::Diagnostic& w : plan.warnings) {
-      why += " (" + w.text + ")";
-    }
-    if (refused_warnings != nullptr) {
-      refused_warnings->insert(refused_warnings->end(), plan.warnings.begin(), plan.warnings.end());
-    }
-    return diag::make(codes::kNoLef, "block " + plan.name + ": a LEF view is required (a macro needs a GDS and a "
-                                                            "LEF file); nothing was imported" + why);
-  }
-  for (const auto& [id, view] : plan.views) {
-    for (const platform::Path& p : files_of(view)) {
-      if (ends_with(lower(p.filename().string()), ".gz") && !accepts_gzip(id)) {
-        return diag::make(diag::codes::kCmdUsage, "view " + id + " does not accept gzip: " + p.generic_string());
-      }
-    }
+  if (auto lef = require_lef(plan, refused_warnings); !lef) {
+    return lef.error();
   }
   plan.block_dir = block_dir(project.project, plan.name);
   plan.abstract_only = plan.views.count("gds") == 0;
@@ -562,23 +618,57 @@ diag::Outcome<ImportPlan> plan_import(const ImportSource& source, const ProjectV
                                                                  "and GDS and macro export are refused while it is "
                                                                  "present"));
   }
-  if (auto ok = check_corners(plan.views); !ok) {
+  return plan;
+}
+
+// The checks that read no view: gzip, corner keys, stored paths, limits and
+// the target folder.
+diag::Status check_plan(const ImportPlan& plan, const ImportSource& source, const ProjectView& project,
+                        const Limits& limits) {
+  diag::Status ok = check_gzip(plan);
+  if (ok) {
+    ok = check_corners(plan.views);
+  }
+  if (ok) {
+    ok = check_stored_paths(plan.views);
+  }
+  if (ok) {
+    ok = check_limits(project.fs, plan.views, limits);
+  }
+  if (ok && !source.replace) {
+    ok = check_target(project.fs, plan);
+  }
+  return ok;
+}
+
+}  // namespace
+
+diag::Outcome<ImportPlan> plan_import(const ImportSource& source, const ProjectView& project, const Limits& limits,
+                                      std::vector<diag::Diagnostic>* refused_warnings) {
+  if (project.platform != HostPlatform::desktop) {
+    return diag::make(codes::kDesktopOnly, "block import is available only in the desktop app");
+  }
+  Gathered gathered;
+  if (auto ok = gather(project.fs, source, limits, gathered); !ok) {
     return ok.error();
   }
-  if (auto ok = check_limits(project.fs, plan.views, limits); !ok) {
-    return ok.error();
+  auto planned = initial_plan(gathered, source, project, refused_warnings);
+  if (!planned) {
+    return planned.error();
   }
-  if (auto ok = source.replace ? diag::Status{diag::Done{}} : check_target(project.fs, plan); !ok) {
-    return ok.error();
+  ImportPlan& plan = planned.value();
+  diag::Status ok = check_plan(plan, source, project, limits);
+  if (ok) {
+    ok = run_view_checks(project.fs, plan, project, limits);
   }
-  if (auto ok = run_view_checks(project.fs, plan, project, limits); !ok) {
-    return ok.error();
+  if (ok) {
+    ok = hash_files(project.fs, plan);
   }
-  if (auto ok = hash_files(project.fs, plan); !ok) {
+  if (!ok) {
     return ok.error();
   }
   fill_manifest(plan, gathered, source, project);
-  return plan;
+  return std::move(planned).value();
 }
 
 diag::Status write_block(platform::FileSystem& fs, const ImportPlan& plan, const ImportProgress& progress) {
@@ -626,11 +716,13 @@ ProjectView project_view(editor::EditorState& editor, platform::FileSystem& fs) 
   if (editor.technology) {
     view.pdk_name = editor.technology->name();
     view.pdk_version = project_pdk_version(editor);
-    if (const auto& grid = editor.technology->cif_output_grid(); grid && grid->expander > 0) {
-      view.manufacturing_grid_nm = grid->grid_limit * 10 / grid->expander;
-    }
+    view.manufacturing_grid_nm = placement_grid(editor).manufacturing_nm;  // Q-DIGITAL-48, as placement
   }
   return view;
+}
+
+diag::Outcome<std::string> read_view_text(platform::FileSystem& fs, const platform::Path& path, std::uint64_t max) {
+  return read_text(fs, path, max);
 }
 
 }  // namespace hefesto::digital

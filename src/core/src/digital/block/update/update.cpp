@@ -5,9 +5,12 @@
 // planned from the recorded source with the import planner (a stopping
 // check stops the update with DIGITAL-BLOCK-014, nothing changed), written
 // to `blocks/.<name>.new/` and swapped in, keeping the old folder as
-// `blocks/.<name>.undo/`. One undo event swaps the folders back, rebuilds
-// the block and restores the parents' HEFESTO_BLOCK_STALE values; instance
-// transforms and names are never touched (the cell is rebuilt in place).
+// `blocks/.<name>.undo/` until the next update (Q-DIGITAL-47). One undo
+// event swaps the folders back, rebuilds the block and restores the
+// parents' HEFESTO_BLOCK_STALE values, only when both folders hold the
+// versions it expects; instance transforms and names are never touched (the
+// cell is rebuilt in place). A rebuild that fails after the swap puts the
+// old folder back.
 //
 // Owner: IMPORT.
 
@@ -27,7 +30,6 @@
 #include "hefesto/digital/block/store/store.hpp"
 #include "hefesto/digital/codes.hpp"
 #include "hefesto/editor/editor_state.hpp"
-#include "hefesto/gds/stream/io.hpp"
 #include "hefesto/undo/undo_log.hpp"
 
 namespace hefesto::digital {
@@ -38,53 +40,34 @@ diag::Diagnostic stopped(const std::string& block, const std::string& why) {
   return diag::make(codes::kUpdateStopped, "block " + block + " update stopped, the block is unchanged: " + why);
 }
 
-ImportSource source_of(const BlockRecord& record) {
+// The import source an update re-plans from: a run's final/ folder or a
+// MACROS entry. A block imported from loose files records only its first
+// file (`origin`), not where each file came from, so it cannot be updated
+// (proposed Q-DIGITAL-55): it is imported again instead.
+diag::Outcome<ImportSource> source_of(const BlockRecord& record) {
   const Manifest& m = *record.manifest;
+  if (m.source.kind == SourceKind::files) {
+    return stopped(record.name, "it was imported from loose files, whose source paths are not recorded; import "
+                                "the new files again with block import after removing the block");
+  }
   ImportSource source;
   source.name = record.name;
   source.replace = true;
   source.librelane_version = m.source.librelane_version;
   source.run_tag = m.source.run_tag;
-  const platform::Path origin{m.source.origin};
-  if (m.source.kind == SourceKind::run) {
-    source.kind = ImportKind::run_final;
-    source.path = origin;
-  } else if (m.source.kind == SourceKind::macro) {
-    source.kind = ImportKind::macro;
-    source.path = origin;
+  source.path = platform::Path{m.source.origin};
+  source.kind = m.source.kind == SourceKind::run ? ImportKind::run_final : ImportKind::macro;
+  if (source.kind == ImportKind::macro) {
     source.macro_key = record.name;
-  } else {
-    source.kind = ImportKind::files;
-    for (const auto& [view, entry] : m.views) {
-      for (const ViewFile& f : entry.files) {
-        source.overrides.push_back({origin.parent_path() / platform::Path{f.path}.filename(), view, {}});
-      }
-      for (const auto& [corner, files] : entry.corners) {
-        for (const ViewFile& f : files) {
-          source.overrides.push_back({origin.parent_path() / platform::Path{f.path}.filename(), view, corner});
-        }
-      }
-    }
   }
   return source;
 }
 
-std::string lef_text(platform::FileSystem& fs, const platform::Path& path) {
-  auto source = gds::open_source(fs, path);
-  if (!source) {
-    return {};
-  }
-  std::string out;
-  std::array<std::byte, 65536> buffer{};
-  for (auto n = source.value()->read(buffer); n && n.value() > 0; n = source.value()->read(buffer)) {
-    out.append(reinterpret_cast<const char*>(buffer.data()), n.value());
-  }
-  return out;
-}
-
+// The LEF macro `name` of a LEF view, read within the inflated-LEF limit.
 std::optional<LefMacro> macro_of(platform::FileSystem& fs, const platform::Path& path, const std::string& name,
                                  const Limits& limits) {
-  auto summary = scan_lef(lef_text(fs, path), limits);
+  auto text = read_view_text(fs, path, limits.lef_text_bytes);
+  auto summary = text ? scan_lef(text.value(), limits) : diag::Outcome<LefSummary>{text.error()};
   if (!summary) {
     return std::nullopt;
   }
@@ -137,6 +120,23 @@ void remove_tree(platform::FileSystem& fs, const platform::Path& path) {
   (void)fs.remove(path);
 }
 
+// The identity of a stored block version: every view file's path and
+// SHA-256 (the representation and halo members may change in between).
+std::string version_key(const Manifest& manifest) {
+  std::string key;
+  for (const ViewFile* f : manifest.all_files()) {
+    key += f->path + " " + f->sha256 + "\n";
+  }
+  return key;
+}
+
+// The version key of the block stored in `dir`; empty when unreadable.
+std::string stored_version(BlockStore& store, const platform::Path& dir) {
+  auto text = store.files().read_at_most(dir / std::string{kManifestFile}, store.limits().manifest.manifest_bytes + 1);
+  auto manifest = text ? parse_manifest(text.value(), store.limits().manifest) : diag::Outcome<Manifest>{text.error()};
+  return manifest ? version_key(manifest.value()) : std::string{};
+}
+
 // Swaps the block folder with `blocks/.<name>.undo/` (both ways).
 diag::Status swap_folders(platform::FileSystem& fs, const BlockRecord& record) {
   const platform::Path undo = sibling(record, ".undo");
@@ -153,10 +153,32 @@ diag::Status swap_folders(platform::FileSystem& fs, const BlockRecord& record) {
 
 using StaleValues = std::map<db::CellDef*, std::optional<std::string>>;
 
+// The instances already marked in `parent` (its value as stored, or as
+// already updated in `after`); a malformed (DIGITAL-BLOCK-002) or oversized
+// (DIGITAL-BLOCK-018) value is reported in `notes` and ignored (Q-DIGITAL-46).
+StaleInstances current_stale(const db::CellDef& parent, const std::optional<std::string>& updated,
+                             std::uint64_t max_bytes, std::vector<diag::Diagnostic>& notes) {
+  if (updated) {
+    auto names = decode_stale(*updated, max_bytes);
+    return names ? names.value() : StaleInstances{};
+  }
+  const auto* value = parent.properties().find(kStaleProperty);
+  const std::string* text = value != nullptr ? std::get_if<std::string>(value) : nullptr;
+  auto names = decode_stale(text != nullptr ? *text : std::string{}, max_bytes);
+  if (names) {
+    return names.value();
+  }
+  diag::Diagnostic note = names.error();
+  note.severity = diag::Severity::warning;
+  note.text = "cell " + parent.name() + ": " + std::string{kStaleProperty} + " ignored: " + note.text;
+  notes.push_back(std::move(note));
+  return {};
+}
+
 // The parents' HEFESTO_BLOCK_STALE values, with every instance of `block`
 // added; `before` receives the old values.
 StaleValues marked_stale(editor::EditorState& editor, const std::string& block, StaleValues& before,
-                         std::uint64_t max_bytes) {
+                         std::uint64_t max_bytes, std::vector<diag::Diagnostic>& notes) {
   StaleValues after;
   db::CellDef* def = editor.cells.find(block);
   if (def == nullptr) {
@@ -171,8 +193,7 @@ StaleValues marked_stale(editor::EditorState& editor, const std::string& block, 
     const std::string* text = value != nullptr ? std::get_if<std::string>(value) : nullptr;
     before.try_emplace(parent, text != nullptr ? std::optional<std::string>{*text} : std::nullopt);
     auto& slot = after[parent];
-    auto stale = decode_stale(slot ? *slot : (text != nullptr ? *text : std::string{}), max_bytes);
-    StaleInstances names = stale ? stale.value() : StaleInstances{};
+    StaleInstances names = current_stale(*parent, slot, max_bytes, notes);
     names.insert(use->id);
     slot = encode_stale(names);
   }
@@ -200,28 +221,64 @@ void rebuild(editor::EditorState& editor, const std::string& block) {
   }
 }
 
+// The two block versions an update event swaps: the one it replaced and
+// the one it wrote.
+struct UpdateVersions {
+  std::string replaced;
+  std::string written;
+};
+
+// One update, undone and redone by swapping the block folder with
+// `blocks/.<name>.undo/`. The folder is kept only until the next update of
+// the block (Q-DIGITAL-47), so the swap is made only when both folders hold
+// the versions this update expects; otherwise (an earlier update, whose
+// kept version a later update replaced) nothing changes and the block's
+// notes say why.
 class UpdateEvent final : public undo::Event {
  public:
-  UpdateEvent(std::string block, StaleValues before, StaleValues after)
-      : block_(std::move(block)), before_(std::move(before)), after_(std::move(after)) {}
+  UpdateEvent(std::string block, UpdateVersions versions, StaleValues before, StaleValues after)
+      : block_(std::move(block)), versions_(std::move(versions)), before_(std::move(before)), after_(std::move(after)) {}
 
-  void undo(editor::EditorState& editor) override { swap(editor, before_); }
-  void redo(editor::EditorState& editor) override { swap(editor, after_); }
+  void undo(editor::EditorState& editor) override { swap(editor, versions_.written, versions_.replaced, before_); }
+  void redo(editor::EditorState& editor) override { swap(editor, versions_.replaced, versions_.written, after_); }
   [[nodiscard]] std::string describe() const override { return "block update " + block_; }
 
  private:
-  void swap(editor::EditorState& editor, const StaleValues& stale) const {
+  void swap(editor::EditorState& editor, const std::string& current, const std::string& kept,
+            const StaleValues& stale) const {
     BlockStore& store = block_store(editor);
-    if (const BlockRecord* record = store.find(block_); record != nullptr && swap_folders(store.files(), *record)) {
+    BlockRecord* record = store.find(block_);
+    if (record == nullptr) {
+      return;
+    }
+    if (stored_version(store, record->dir) != current || stored_version(store, sibling(*record, ".undo")) != kept) {
+      record->notes.push_back(stopped(block_, "the version this undo step restores was replaced by a later "
+                                              "update; the block keeps its current version"));
+      return;
+    }
+    if (swap_folders(store.files(), *record)) {
       rebuild(editor, block_);
     }
     apply_stale(stale);
   }
 
   std::string block_;
+  UpdateVersions versions_;
   StaleValues before_;
   StaleValues after_;
 };
+
+// Undoes a written update whose rebuild failed: the old folder and manifest
+// come back and the old representation is rebuilt.
+void roll_back(editor::EditorState& editor, BlockRecord& record, const Manifest& old, const platform::Path& staged) {
+  platform::FileSystem& fs = block_store(editor).files();
+  if (fs.rename(record.dir, staged)) {
+    (void)fs.rename(sibling(record, ".undo"), record.dir);
+  }
+  remove_tree(fs, staged);
+  record.manifest = old;
+  (void)build_representation(editor, record, record.active);
+}
 
 }  // namespace
 
@@ -262,9 +319,13 @@ diag::Outcome<UpdatePlan> plan_update(editor::EditorState& editor, std::string_v
   BlockRecord* record = store.find(block);
   if (record == nullptr || !record->manifest) {
     return record != nullptr && record->error ? *record->error
-                                              : diag::make(codes::kBadManifest, "no block named " + std::string{block});
+                                              : diag::make(codes::kBadName, "no block named " + std::string{block});
   }
-  const ImportSource source = source_of(*record);
+  auto found = source_of(*record);
+  if (!found) {
+    return found.error();
+  }
+  const ImportSource& source = found.value();
   if (!source.path.empty() && !store.files().exists(source.path)) {
     return stopped(record->name, "its source " + source.path.generic_string() + " is not reachable");
   }
@@ -290,11 +351,11 @@ diag::Outcome<UpdatePlan> plan_update(editor::EditorState& editor, std::string_v
   return plan;
 }
 
-diag::Status commit_update(editor::EditorState& editor, const UpdatePlan& plan) {
+diag::Outcome<std::vector<diag::Diagnostic>> commit_update(editor::EditorState& editor, const UpdatePlan& plan) {
   BlockStore& store = block_store(editor);
   BlockRecord* record = store.find(plan.name);
-  if (record == nullptr) {
-    return diag::make(codes::kBadManifest, "no block named " + plan.name);
+  if (record == nullptr || !record->manifest) {
+    return diag::make(codes::kBadName, "no block named " + plan.name);
   }
   platform::FileSystem& fs = store.files();
   ImportPlan staged = plan.import;
@@ -302,7 +363,7 @@ diag::Status commit_update(editor::EditorState& editor, const UpdatePlan& plan) 
   remove_tree(fs, staged.block_dir);
   remove_tree(fs, sibling(*record, ".undo"));
   if (auto written = write_block(fs, staged); !written) {
-    return written;
+    return written.error();
   }
   // The new folder becomes the block; the old one is kept for undo.
   auto moved = fs.rename(record->dir, sibling(*record, ".undo"));
@@ -312,23 +373,29 @@ diag::Status commit_update(editor::EditorState& editor, const UpdatePlan& plan) 
   if (!moved) {
     (void)fs.rename(sibling(*record, ".undo"), record->dir);
     remove_tree(fs, staged.block_dir);
-    return moved;
+    return moved.error();
   }
+  const Manifest old = *record->manifest;
   StaleValues before;
   StaleValues after;
+  std::vector<diag::Diagnostic> notes;
   {
     const undo::ScopedSuspend unrecorded(&editor.undo);
     record->manifest = plan.import.manifest;
-    if (record->loaded) {
-      (void)build_representation(editor, *record, record->active);
+    if (auto built = record->loaded ? build_representation(editor, *record, record->active) : diag::Status{diag::Done{}};
+        !built) {
+      roll_back(editor, *record, old, staged.block_dir);
+      return stopped(plan.name, built.error().code + ": " + built.error().text);
     }
+    notes = record->notes;
     if (plan.pins.changes_connections()) {
-      after = marked_stale(editor, plan.name, before, store.limits().stale_property_bytes);
+      after = marked_stale(editor, plan.name, before, store.limits().stale_property_bytes, notes);
       apply_stale(after);
     }
   }
-  editor.undo.record(std::make_unique<UpdateEvent>(plan.name, std::move(before), std::move(after)));
-  return diag::Done{};
+  UpdateVersions versions{version_key(old), version_key(plan.import.manifest)};
+  editor.undo.record(std::make_unique<UpdateEvent>(plan.name, std::move(versions), std::move(before), std::move(after)));
+  return notes;
 }
 
 }  // namespace hefesto::digital

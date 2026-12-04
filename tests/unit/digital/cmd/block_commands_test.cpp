@@ -49,7 +49,7 @@ TEST_CASE("block list and info answer Tcl lists; errors are coded", COMMANDS) {
   const std::string info = s.session.run("block info ctrl").value.to_string();
   CHECK(info.find("pdk sky130A") != std::string::npos);
   CHECK(info.find("views {gds lef}") != std::string::npos);
-  CHECK(first_error_code(s.session.run("block info nope")) == "DIGITAL-BLOCK-002");
+  CHECK(first_error_code(s.session.run("block info nope")) == "DIGITAL-BLOCK-013");  // no block of that name
   CHECK(first_error_code(s.session.run("block representation spm sideways")) == "CMD-USAGE-001");
   CHECK(first_error_code(s.session.run("block import")) == "CMD-USAGE-001");
   CHECK(first_error_code(s.session.run("block list extra")) == "CMD-USAGE-001");

@@ -8,6 +8,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <filesystem>
 #include <string>
 
@@ -118,4 +119,91 @@ TEST_CASE("an unreachable source stops the update", UPDATE) {
   REQUIRE_FALSE(plan.ok());
   CHECK(plan.error().code == "DIGITAL-BLOCK-014");
   CHECK(plan.error().text.find("not reachable") != std::string::npos);
+}
+
+namespace {
+
+void remove_pin(const fs::path& final_dir, const std::string& pin) {
+  const fs::path lef = final_dir / "lef" / "spm.lef";
+  std::string text = read_file(lef);
+  const auto begin = text.find("  PIN " + pin + "\n");
+  const auto end = text.find("  END " + pin + "\n");
+  REQUIRE(begin != std::string::npos);
+  text.erase(begin, end + pin.size() + 7 - begin);
+  write_file(lef, text);
+}
+
+void update(BlockSession& s) {
+  auto plan = digital::plan_update(s.editor(), "spm");
+  REQUIRE(plan.ok());
+  REQUIRE(digital::commit_update(s.editor(), plan.value()).ok());
+  s.editor().undo.close_step();
+}
+
+}  // namespace
+
+// Regression: the update's undo folder holds only the version the latest
+// update replaced (Q-DIGITAL-47); undoing an earlier update swapped that
+// folder in anyway and restored the newest version instead of the oldest.
+TEST_CASE("undoing an update whose kept version was replaced changes nothing", UPDATE) {
+  BlockSession s;
+  REQUIRE(s.import_final("spm_final").ok());
+  const fs::path stored_lef = s.project / "blocks" / "spm" / "lef" / "spm.lef";
+  remove_pin(s.fixture("spm_final"), "b");
+  update(s);  // v0 -> v1 (no pin b)
+  remove_pin(s.fixture("spm_final"), "y");
+  update(s);  // v1 -> v2 (no pin y)
+  REQUIRE(read_file(stored_lef).find("PIN y\n") == std::string::npos);
+  REQUIRE(s.session.run("undo").ok());  // back to v1
+  CHECK(read_file(stored_lef).find("PIN y\n") != std::string::npos);
+  CHECK(read_file(stored_lef).find("PIN b\n") == std::string::npos);
+  (void)s.session.run("undo");  // v0 is gone: the block stays v1
+  CHECK(read_file(stored_lef).find("PIN y\n") != std::string::npos);
+  CHECK(read_file(stored_lef).find("PIN b\n") == std::string::npos);
+  const auto& notes = s.store().find("spm")->notes;
+  CHECK(std::any_of(notes.begin(), notes.end(), [](const auto& d) { return d.code == "DIGITAL-BLOCK-014"; }));
+}
+
+// Regression: an update of a block imported from loose files rebuilt every
+// source path from the first file's folder, so files from other folders
+// were missed or replaced by same-named files (proposed Q-DIGITAL-55).
+TEST_CASE("a block imported from loose files is not updated", UPDATE) {
+  BlockSession s;
+  const fs::path src = s.fixture("spm_final");
+  digital::ImportSource source;
+  source.kind = digital::ImportKind::files;
+  source.files = {src / "gds" / "spm.gds", src / "lef" / "spm.lef"};
+  auto planned = digital::plan_import(source, s.view(), s.store().limits());
+  REQUIRE(planned.ok());
+  REQUIRE(digital::commit_import(s.editor(), planned.value()).ok());
+  auto plan = digital::plan_update(s.editor(), "spm");
+  REQUIRE_FALSE(plan.ok());
+  CHECK(plan.error().code == "DIGITAL-BLOCK-014");
+  CHECK(plan.error().text.find("loose files") != std::string::npos);
+}
+
+// Regression (Q-DIGITAL-46): a malformed HEFESTO_BLOCK_STALE value was
+// silently replaced; it is now reported with DIGITAL-BLOCK-002.
+TEST_CASE("a malformed HEFESTO_BLOCK_STALE value is reported by the update", UPDATE) {
+  BlockSession s;
+  REQUIRE(s.import_final("spm_final").ok());
+  db::CellDef* spm = s.editor().cells.find("spm");
+  auto top = s.editor().cells.create("top", s.editor().technology->plane_count());
+  REQUIRE(top.ok());
+  top.value()->flags().available = true;
+  db::PlaceOptions options;
+  options.id = "u_spm";
+  REQUIRE(db::place(*top.value(), *spm, options).ok());
+  db::set_property(*top.value(), "HEFESTO_BLOCK_STALE", db::PropertyValue{std::string{"{unbalanced"}});
+  s.editor().undo.close_step();
+  remove_pin(s.fixture("spm_final"), "b");
+  auto plan = digital::plan_update(s.editor(), "spm");
+  REQUIRE(plan.ok());
+  auto committed = digital::commit_update(s.editor(), plan.value());
+  REQUIRE(committed.ok());
+  const auto& notes = committed.value();
+  CHECK(std::any_of(notes.begin(), notes.end(), [](const auto& d) {
+    return d.code == "DIGITAL-BLOCK-002" && d.text.find("HEFESTO_BLOCK_STALE") != std::string::npos;
+  }));
+  CHECK(stale_of(*top.value()) == "u_spm");
 }

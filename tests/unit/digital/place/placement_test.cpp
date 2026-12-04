@@ -162,7 +162,7 @@ TEST_CASE("MACROS instances are placed with their aliases",
           "[cap:digital-flow-mixed-signal][req:Placing block instances][golden:DF-MS-01]") {
   PlaceSession s;
   db::CellDef* spm = s.block("spm_macros", db::Rect{0, 0, 20000, 16000}, digital::test::spm_ports());
-  const std::vector<digital::MacroInstance> list{{"u_a", {"100", "50"}, "R180"}, {"u_b", {"0", "0"}, "R90"}};
+  const std::vector<digital::MacroPlacement> list{{"u_a", {"100", "50"}, "R180"}, {"u_b", {"0", "0"}, "R90"}};
   const auto placed = digital::place_macro_instances(s.editor, *s.top, *spm, list);
   REQUIRE(placed.ok());
   REQUIRE(placed.value().size() == 2);

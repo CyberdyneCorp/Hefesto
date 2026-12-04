@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 The Hefesto Authors
 //
-// Detach a block to editable cells (digital/block/rep/detach.hpp).
+// Detach a block to editable cells (digital/block/rep/detach.hpp). The copy
+// is one ordinary cell holding the block's paint, its subcells' paint
+// flattened in (the subcells are read-only GDS cells that are never saved,
+// so a copy that kept their uses would lose them after saving and
+// reopening), the top cell's labels and its properties less the block ones.
 //
 // Owner: PLACE (m10-digital-flow round 1, task 4.6).
 
@@ -32,18 +36,30 @@ bool stripped(std::string_view name) {
          rep_detail::kDetachStripped.end();
 }
 
-db::CellDef* loaded_block(editor::EditorState& editor, std::string_view block) {
-  db::CellDef* def = editor.cells.find(block);
-  if (def == nullptr && block_store(editor).find(block) != nullptr) {
-    (void)block_store(editor).load(editor, block);
-    def = editor.cells.find(block);
+// Paints `from` and, through every use and array element, its subcells
+// into `to` under `t`: the block's subcells are read-only GDS cells that are
+// never saved, so the editable copy holds their geometry itself.
+diag::Status flatten_paint(const tech::Technology& tech, const db::CellDef& from, const db::Transform& t,
+                           db::CellDef& to) {
+  if (auto copied = db::copy_paint(from, db::expand(from.bbox(), 1), t, to, tech); !copied) {
+    return copied;
   }
-  return def != nullptr && block_name_of(*def) ? def : nullptr;
+  for (const auto& use : from.uses()) {
+    const db::ArrayInfo& a = use->array;
+    for (std::int32_t x = std::min(a.xlo, a.xhi); x <= std::max(a.xlo, a.xhi); ++x) {
+      for (std::int32_t y = std::min(a.ylo, a.yhi); y <= std::max(a.ylo, a.yhi); ++y) {
+        const db::Transform element = db::compose(t, db::element_transform(*use, x, y));
+        if (auto copied = flatten_paint(tech, *use->def, element, to); !copied) {
+          return copied;
+        }
+      }
+    }
+  }
+  return diag::Done{};
 }
 
 diag::Status copy_contents(editor::EditorState& editor, const db::CellDef& from, db::CellDef& to) {
-  const db::Rect all = db::expand(from.bbox(), 1);
-  if (auto copied = db::copy_paint(from, all, db::kIdentity, to, *editor.technology); !copied) {
+  if (auto copied = flatten_paint(*editor.technology, from, db::kIdentity, to); !copied) {
     return copied;
   }
   to.labels() = from.labels();
@@ -52,26 +68,17 @@ diag::Status copy_contents(editor::EditorState& editor, const db::CellDef& from,
       db::set_property(to, name, value);  // keeps the FIXED_BBOX flag in step
     }
   });
-  for (const auto& use : from.uses()) {
-    db::PlaceOptions options;
-    options.id = use->id;
-    options.transform = use->transform;
-    options.array = use->array;
-    options.locked = use->locked;
-    if (auto placed = db::place(to, *use->def, options); !placed) {
-      return placed.error();
-    }
-  }
   return diag::Done{};
 }
 
 }  // namespace
 
 diag::Status detach(editor::EditorState& editor, std::string_view block, std::string_view new_name) {
-  db::CellDef* from = loaded_block(editor, block);
-  if (from == nullptr) {
-    return diag::make(codes::kBadName, "No block named \"" + std::string{block} + "\" is loaded.");
+  auto loaded = loaded_block_cell(editor, block);
+  if (!loaded) {
+    return loaded.error();
   }
+  const db::CellDef* from = loaded.value();
   if (new_name.empty() || editor.cells.find(new_name) != nullptr) {
     return diag::make(codes::kBadName, "Cannot detach block " + std::string{block} + " as \"" +
                                            std::string{new_name} + "\": that cell name is taken.");
