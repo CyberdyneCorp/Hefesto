@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "id": "DF-MS-11",
+  "pdk": {
+    "name": "sky130A",
+    "version": "5740c4a81c42f9fe4af5ef2ee258a99151053d28",
+    "scl": "sky130_fd_sc_hd"
+  },
+  "steps": [
+    {
+      "name": "two supply domains",
+      "mode": "unit",
+      "operation": {
+        "instance": "u_ctl",
+        "power_pins": [
+          "vccd1",
+          "vccd2"
+        ],
+        "ground_pins": [
+          "vssd1",
+          "vssd2"
+        ],
+        "map": "same names"
+      },
+      "expect": {
+        "entries": [
+          "^u_ctl$ vccd1 vssd1 vccd1 vssd1",
+          "^u_ctl$ vccd2 vssd2 vccd2 vssd2"
+        ]
+      }
+    },
+    {
+      "name": "two power pins, one ground pin",
+      "mode": "unit",
+      "operation": {
+        "instance": "u_two",
+        "power_pins": [
+          "vccd1",
+          "vccd2"
+        ],
+        "ground_pins": [
+          "vssd1"
+        ],
+        "map": "same names"
+      },
+      "expect": {
+        "entries": [
+          "^u_two$ vccd1 vssd1 vccd1 vssd1",
+          "^u_two$ vccd2 vssd1 vccd2 vssd1"
+        ],
+        "warnings": [
+          {
+            "code": "DIGITAL-PLACE-031",
+            "contains": [
+              "u_two"
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "facts": {
+    "pairing": "power and ground pins pair by their order; the extra power pin vccd2 pairs with the last ground pin vssd1 and DIGITAL-PLACE-031 names the instance (Q-DIGITAL-31)"
+  }
+}

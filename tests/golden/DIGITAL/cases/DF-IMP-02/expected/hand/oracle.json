@@ -1,0 +1,64 @@
+{
+  "schema": 1,
+  "id": "DF-IMP-02",
+  "pdk": {
+    "name": "sky130A",
+    "version": "5740c4a81c42f9fe4af5ef2ee258a99151053d28",
+    "scl": "sky130_fd_sc_hd"
+  },
+  "steps": [
+    {
+      "name": "import the MACROS entry",
+      "mode": "cli",
+      "args": [
+        "--no-log",
+        "--diagnostics=json",
+        "--project=project",
+        "-c",
+        "block import design/config.json -macro spm"
+      ],
+      "expect": {
+        "files": {
+          "project/blocks/spm/gds/spm.gds.gz": {
+            "sha256": "9d8a3f5cb1ef9fe001f1f9922b8709432d3d4151a271dce674e16ff92b1d8a3b",
+            "bytes": 430
+          },
+          "project/blocks/spm/lef/spm.lef.gz": {
+            "sha256": "78c1965241ab6e6611beae032a8aa35f02084fea6d5690329bbb2d5d9e9aee78",
+            "bytes": 323
+          },
+          "project/blocks/spm/pnl/spm.pnl.v": {
+            "sha256": "9bf1072eb69017b4302d0a5a852c598708f16034a673305350c16169cfb1673f",
+            "bytes": 105
+          },
+          "project/blocks/spm/spef/nom__/spm.nom.spef": {
+            "sha256": "a3bd682d001c12e2452579801f445236aa16b1878d31e1f558685cf61be812bf",
+            "bytes": 236
+          },
+          "project/blocks/spm/vh/spm.vh": {
+            "sha256": "afcc462310dc81e16dd89c9aa0f1beef585fb405e32e9563677affbb9afa3c50",
+            "bytes": 180
+          }
+        },
+        "json": {
+          "project/blocks/spm/block.json": {
+            "expected": "expected/hand/block.json",
+            "comparator": "digital-json",
+            "ignore": [
+              "source.origin"
+            ]
+          }
+        },
+        "absent": [
+          "project/blocks/spm/instances",
+          "project/blocks/spm/gds/spm.gds"
+        ]
+      }
+    }
+  ],
+  "facts": {
+    "stored copies": "byte-identical to the sources, compression kept (gds and lef stay .gz)",
+    "views": "gds, lef, pnl, spef (corner key nom_* in folder nom__), vh; instances ignored by import",
+    "representation": "full, because a GDS view exists"
+  }
+}

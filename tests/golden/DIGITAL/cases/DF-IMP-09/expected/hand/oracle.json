@@ -1,0 +1,52 @@
+{
+  "schema": 1,
+  "id": "DF-IMP-09",
+  "pdk": {
+    "name": "sky130A",
+    "version": "5740c4a81c42f9fe4af5ef2ee258a99151053d28",
+    "scl": "sky130_fd_sc_hd"
+  },
+  "steps": [
+    {
+      "name": "paint into the block cell",
+      "mode": "unit",
+      "operation": {
+        "edit": "spm",
+        "commands": [
+          "box 10um 10um 11um 11um",
+          "paint metal1"
+        ]
+      },
+      "expect": {
+        "diagnostics": [
+          {
+            "code": "DIGITAL-BLOCK-008",
+            "contains": [
+              "spm"
+            ]
+          }
+        ],
+        "block_unchanged": true
+      }
+    },
+    {
+      "name": "detach",
+      "mode": "unit",
+      "operation": {
+        "commands": [
+          "block detach spm spm_edit"
+        ]
+      },
+      "expect": {
+        "new_cell": "spm_edit",
+        "editable": true,
+        "same_geometry_and_ports_as": "spm",
+        "block_unchanged": true,
+        "block_read_only": true
+      }
+    }
+  ],
+  "facts": {
+    "rule": "block cells are read-only (Read-only block cells); detach copies them as ordinary cells"
+  }
+}

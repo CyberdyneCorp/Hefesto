@@ -4,6 +4,13 @@ User-visible changes to Hefesto, newest first. Milestone details live in
 `openspec/changes/` and `docs/roadmap.md`; this file lists what a user of a
 release notices.
 
+## Unreleased (M10: digital flow, round 1 golden)
+
+### Added
+
+- **Digital-flow golden cases.** `tests/golden/DIGITAL/cases/` holds all 64 DF cases: hand-made block fixtures with hand-derived oracles for block import and placement, Magic and netgen captures of LEF reads, read-only GDS with LEF annotation, black-box extraction, black-box LVS and `lef write -hide`, and manifests for the later rounds. A new `digital-json` comparator compares JSON with member order and number text kept.
+- **LibreLane fixtures job (CI only).** `golden-capture.yml` can run the official LibreLane 3.0.17 image, pinned by digest, on the `spm` examples and propose the pruned runs plus the bundled variable catalogue and step lists as a capture PR. LibreLane is never bundled with Hefesto.
+
 ## Unreleased (M12 scope cut, 2026-12-03)
 
 ### Changed

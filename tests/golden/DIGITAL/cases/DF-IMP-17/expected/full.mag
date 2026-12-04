@@ -1,0 +1,69 @@
+file spm
+magic
+tech sky130A
+timestamp 1976091092
+<< checkpaint >>
+rect -630 -630 10630 8630
+<< locali >>
+rect 0 0 10000 8000
+<< metal1 >>
+rect 0 7600 200 7800
+rect 0 4000 100 4100
+rect 9900 4000 10000 4100
+rect 0 3000 100 3100
+rect 500 500 9500 600
+rect 0 200 200 400
+use sky130_fd_sc_hd__inv_1  sky130_fd_sc_hd__inv_1_0
+timestamp 614437936
+transform 1 0 2500 0 1 1000
+box 0 -24 46 296
+use sky130_fd_sc_hd__inv_1  sky130_fd_sc_hd__inv_1_1
+timestamp 614437936
+transform 1 0 2000 0 1 1000
+box 0 -24 46 296
+use sky130_fd_sc_hd__inv_1  sky130_fd_sc_hd__inv_1_2
+timestamp 614437936
+transform 1 0 1500 0 1 1000
+box 0 -24 46 296
+use sky130_fd_sc_hd__inv_1  sky130_fd_sc_hd__inv_1_3
+timestamp 614437936
+transform 1 0 1000 0 1 1000
+box 0 -24 46 296
+<< labels >>
+rlabel metal1 s 0 7600 200 7800 4 VPWR
+port 0 nsew
+rlabel metal1 s 0 200 200 400 4 VGND
+port 1 nsew
+rlabel metal1 s 0 3000 100 3100 4 a
+port 2 nsew
+rlabel metal1 s 0 4000 100 4100 4 b
+port 3 nsew
+rlabel metal1 s 9900 4000 10000 4100 4 y
+port 4 nsew
+<< properties >>
+string GDS_END 1498
+string GDS_FILE input/spm.gds
+string GDS_START 348
+<< end >>
+file sky130_fd_sc_hd__inv_1
+magic
+tech sky130A
+timestamp 614437936
+<< checkpaint >>
+rect -630 -654 676 926
+<< locali >>
+rect 0 0 46 272
+<< metal1 >>
+rect 0 248 46 296
+rect 0 -24 46 24
+<< properties >>
+string GDS_END 312
+string GDS_FILE input/spm.gds
+string GDS_START 116
+<< end >>
+file (UNNAMED)
+magic
+tech sky130A
+timestamp 0
+<< end >>
+end spm

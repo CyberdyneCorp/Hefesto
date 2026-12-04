@@ -1,0 +1,29 @@
+{
+  "hefesto_block": 1,
+  "name": "sram",
+  "representation": "full",
+  "pdk": {
+    "name": "sky130A",
+    "version": "5740c4a81c42f9fe4af5ef2ee258a99151053d28"
+  },
+  "source": {
+    "kind": "files",
+    "origin": "sram (DF fixture)"
+  },
+  "views": {
+    "gds": [
+      {
+        "path": "gds/sram.gds",
+        "sha256": "cd5e8eeac45b1d883e123531cec04ca08eef4d556b8aca8c4ac41ebf60d3b18b",
+        "bytes": 2048
+      }
+    ],
+    "lef": [
+      {
+        "path": "lef/sram.lef",
+        "sha256": "5d016ea4a3ae593514dae0e84c1e064feeafa6ccf1060f90e5e0fa37e0e2b969",
+        "bytes": 860
+      }
+    ]
+  }
+}

@@ -1,0 +1,83 @@
+{
+  "schema": 1,
+  "id": "DF-IMP-18",
+  "pdk": {
+    "name": "sky130A",
+    "version": "5740c4a81c42f9fe4af5ef2ee258a99151053d28",
+    "scl": "sky130_fd_sc_hd"
+  },
+  "steps": [
+    {
+      "name": "identical subcells",
+      "mode": "unit",
+      "operation": {
+        "project": "shared",
+        "place": [
+          "spm",
+          "ctrl"
+        ],
+        "representation": "full"
+      },
+      "expect": {
+        "cells_named": {
+          "sky130_fd_sc_hd__inv_1": 1
+        },
+        "diagnostics": []
+      }
+    },
+    {
+      "name": "differing subcell",
+      "mode": "unit",
+      "operation": {
+        "project": "clash",
+        "load_order": [
+          "spm",
+          "ctrl"
+        ]
+      },
+      "expect": {
+        "diagnostics": [
+          {
+            "code": "DIGITAL-BLOCK-016",
+            "contains": [
+              "ctrl",
+              "sky130_fd_sc_hd__inv_1",
+              "blocks/spm/gds/spm.gds",
+              "blocks/ctrl/gds/ctrl.gds"
+            ]
+          }
+        ],
+        "representation": {
+          "spm": "full",
+          "ctrl": "abstract"
+        }
+      }
+    },
+    {
+      "name": "block for another PDK",
+      "mode": "unit",
+      "operation": {
+        "project": "otherpdk",
+        "place": [
+          "gfblk"
+        ]
+      },
+      "expect": {
+        "diagnostics": [
+          {
+            "code": "DIGITAL-BLOCK-017",
+            "contains": [
+              "gf180mcuD"
+            ]
+          }
+        ],
+        "placed": false
+      }
+    }
+  ],
+  "facts": {
+    "shared": "sky130_fd_sc_hd__inv_1 has the same structure bytes in spm.gds and ctrl.gds (SHA-256 equal)",
+    "clash": "one coordinate of sky130_fd_sc_hd__inv_1 differs in the clash project's ctrl.gds (one byte)",
+    "pdk": "gfblk's manifest names gf180mcuD in a sky130A project (Q-DIGITAL-17)"
+  }
+}

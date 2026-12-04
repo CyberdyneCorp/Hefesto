@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The Hefesto Authors
+# Written by tools/golden/authoring/digital_cases.py; do not edit.
+schema = 1
+id = "DF-IMP-01"
+area = "DIGITAL"
+capability = "digital-flow-block-import"
+requirements = ["Import sources", "Block storage and manifest"]
+status = "fixture-g1-ll"
+round = "R1"
+gate = "G1-LL"
+reference = "hand oracle on the spm run fixture (manifest, stored views and corner folders)"
+comparators = ["digital-json", "file hashes"]
+replay = "none"
+requires_commands = []
+note = "Reads tests/golden/DIGITAL/fixtures/librelane-3.0.17/sky130A/spm/ once the librelane-fixtures capture PR is merged; the oracle is then derived from the fixture's final/ listing."

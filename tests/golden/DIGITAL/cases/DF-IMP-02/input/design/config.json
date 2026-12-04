@@ -1,0 +1,33 @@
+{
+    "DESIGN_NAME": "top",
+    "MACROS": {
+        "spm": {
+            "gds": [
+                "dir::macros/spm/gds/spm.gds.gz"
+            ],
+            "lef": [
+                "dir::macros/spm/lef/spm.lef.gz"
+            ],
+            "vh": [
+                "dir::macros/spm/vh/spm.vh"
+            ],
+            "pnl": [
+                "dir::macros/spm/pnl/spm.pnl.v"
+            ],
+            "spef": {
+                "nom_*": [
+                    "dir::macros/spm/spef/spm.nom.spef"
+                ]
+            },
+            "instances": {
+                "u_spm": {
+                    "location": [
+                        100,
+                        50
+                    ],
+                    "orientation": "S"
+                }
+            }
+        }
+    }
+}

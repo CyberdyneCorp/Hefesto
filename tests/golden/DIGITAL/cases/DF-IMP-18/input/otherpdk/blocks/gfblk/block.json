@@ -1,0 +1,29 @@
+{
+  "hefesto_block": 1,
+  "name": "gfblk",
+  "representation": "full",
+  "pdk": {
+    "name": "gf180mcuD",
+    "version": "5740c4a81c42f9fe4af5ef2ee258a99151053d28"
+  },
+  "source": {
+    "kind": "files",
+    "origin": "gfblk (DF fixture)"
+  },
+  "views": {
+    "gds": [
+      {
+        "path": "gds/gfblk.gds",
+        "sha256": "e2ccc9c666e0c1e3b6ead512fabb584e7bd7a5658f1f21e79c27fa88af5c766e",
+        "bytes": 2048
+      }
+    ],
+    "lef": [
+      {
+        "path": "lef/gfblk.lef",
+        "sha256": "96fffef6a8eb6808ca76a9ad0abc9925a854944dc1083f5ce7ac5408dae37415",
+        "bytes": 863
+      }
+    ]
+  }
+}

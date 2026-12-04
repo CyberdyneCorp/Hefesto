@@ -1,0 +1,9 @@
+magic
+tech sky130A
+magscale 1 2
+timestamp 0
+use spm u_spm
+timestamp 0
+transform 1 0 0 0 1 0
+box 0 0 20000 16000
+<< end >>
