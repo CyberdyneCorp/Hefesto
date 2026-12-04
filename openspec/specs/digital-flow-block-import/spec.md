@@ -55,7 +55,7 @@ Compatibility: native
 ### Requirement: Block storage and manifest
 An imported block SHALL be stored in the project as a folder `blocks/<name>/` containing a manifest file `block.json` and a copy of every view. Each view SHALL be stored under `<view id>/`, and corner-keyed views under `<view id>/<corner key>/`, where any `*` in a corner key is stored as `_` in the folder name and kept unchanged in the manifest. Copies SHALL be byte-identical to their sources, including compression.
 
-The block name SHALL be a Verilog simple identifier (`[A-Za-z_][A-Za-z0-9_$]*`, at most 128 bytes, not a Verilog keyword), because it is also the LEF macro name, the cell name, the `MACROS` key and the black-box module name; import SHALL refuse any other name with `DIGITAL-BLOCK-013`. Corner keys SHALL use only `[A-Za-z0-9_.*-]`, and import SHALL refuse a source in which two corner keys of one view map to the same folder name (Q-DIGITAL-13).
+The block name SHALL be a Verilog simple identifier (`[A-Za-z_][A-Za-z0-9_$]*`, at most 128 bytes, not a Verilog keyword), because it is also the LEF macro name, the cell name, the `MACROS` key and the black-box module name; import SHALL refuse any other name with `DIGITAL-BLOCK-013`. Corner keys SHALL use only `[A-Za-z0-9_.*-]` and SHALL NOT consist only of dots, and import SHALL refuse a source in which two corner keys of one view map to the same folder name (Q-DIGITAL-13). Import SHALL also refuse, with `DIGITAL-BLOCK-013`, a source in which two files of one view (or of one corner) have the same file name, since both would be stored at the same path.
 
 The manifest SHALL be UTF-8 JSON with this structure:
 
@@ -115,12 +115,22 @@ Compatibility: native
 - **WHEN** it is imported
 - **THEN** import SHALL fail with `DIGITAL-BLOCK-013`, and no folder SHALL be created
 
+#### Scenario: Corner key made of dots
+- **GIVEN** a `MACROS` entry whose `lib` view has the corner key `..`
+- **WHEN** it is imported
+- **THEN** import SHALL fail with `DIGITAL-BLOCK-013`, and no folder SHALL be created
+
+#### Scenario: Two files with one name
+- **GIVEN** loose files `a/spm.lef` and `b/spm.lef`, both of view `lef`
+- **WHEN** they are imported together
+- **THEN** import SHALL fail with `DIGITAL-BLOCK-013` naming `lef/spm.lef`
+
 ### Requirement: Name and geometry consistency checks
 Before creating the block, import SHALL check that the views describe the same design:
 1. The LEF SHALL contain a `MACRO` whose name equals the block name. When the LEF holds several macros and none matches, the user SHALL choose one.
 2. The GDS SHALL contain a structure named like the block that is not referenced by any other structure in the file (a top structure).
 3. When present, the DEF `DESIGN` name, the module name in `vh`, `nl` and `pnl`, and the top `.subckt` name in `spice`/`cdl` SHALL equal the block name.
-4. The bounding box of the GDS top structure SHALL lie within the LEF macro box (`ORIGIN` and `SIZE`), allowing one manufacturing grid of tolerance on each side. The manufacturing grid comes from the PDK technology (capability `tech-loading-and-scaling`).
+4. The bounding box of the GDS top structure SHALL lie within the LEF macro box (`ORIGIN` and `SIZE`), allowing one manufacturing grid of tolerance on each side. The manufacturing grid comes from the PDK technology (capability `tech-loading-and-scaling`): the current `cifoutput` style's `gridlimit` in nanometres as written, 1 nm when absent, the same grid placement uses (Q-DIGITAL-48).
 5. Every LEF `PIN` SHALL be found in each netlist view's port list, after the bus-bit mapping of "Pin mapping".
 
 A failure of check 1 or 2 SHALL stop the import. Failures of checks 3 to 5 SHALL be reported as warnings that list every mismatch, and the user MAY proceed. The result of the checks SHALL be stored with the block and shown in the block inspector.
@@ -142,7 +152,7 @@ Compatibility: native
 ### Requirement: Abstract and full representations
 Each block SHALL have two representations of one cell named after the block, and exactly one SHALL be active at a time:
 - **Abstract.** Built by reading the LEF view in creation mode (capability `lef-read`): the macro box, ports from `PIN` geometry, obstruction geometry from `OBS`, and the `LEFview` property. Downstream capabilities treat it as an abstract view.
-- **Full.** Built by reading the GDS view in read-only mode (capability `gds-read`, Requirement "Read-only vendor views"), then annotating the top cell with the LEF view in annotation mode (capability `lef-read`, Requirement "Annotation of existing cells") so that ports, port order and LEF properties match the abstract. Subcells of the GDS, such as standard cells, SHALL also be read-only.
+- **Full.** Built by reading the GDS view in read-only mode (capability `gds-read`, Requirement "Read-only vendor views"), then annotating the top cell with the LEF view in annotation mode (capability `lef-read`, Requirement "Annotation of existing cells") so that ports, port order and LEF properties match the abstract. Subcells of the GDS, such as standard cells, SHALL also be read-only. Both reads SHALL run with `magic-compat` ON whatever the session setting, so both modes build the same cells (Q-DIGITAL-43).
 
 Switching the active representation SHALL NOT change any instance's placement, transform, instance name or connections, and SHALL be recorded as one undoable operation. The default SHALL be `full` when a GDS view exists and `abstract` otherwise. The representation is chosen per block, not per instance, because both representations share one cell definition. GDS output (capability `gds-write`) SHALL be refused with error `DIGITAL-BLOCK-004` naming the block while a block that has a GDS view is shown abstract in the written hierarchy, because its cell then holds only LEF geometry (Q-DIGITAL-45).
 
@@ -192,7 +202,9 @@ The cells of an imported block (the top cell and all its subcells) SHALL be read
 - writing GDS that contains a full-representation block SHALL copy the block's original GDS structure bytes (capability `gds-write`);
 - saving the project SHALL NOT write `.mag` files for block cells; the block is reloaded from its stored views.
 
-The user MAY detach a block, which creates an editable copy as ordinary cells under a new name and leaves the block unchanged.
+The user MAY detach a block, which creates an editable copy as ordinary cells under a new name and leaves the block unchanged. The copy SHALL be one cell holding the block's geometry with its subcells' geometry flattened in (the subcells are read-only cells that are never saved), the top cell's labels, and its properties except the block ones (Q-DIGITAL-56).
+
+When the block's cell cannot be rebuilt (a stored view is missing or unreadable), the cell SHALL stay read-only and marked as the block, so it is never saved as a `.mag` file; a missing view file SHALL be found before the cell is changed.
 
 Compatibility: native
 
@@ -206,6 +218,16 @@ Compatibility: native
 #### Scenario: Detach a block
 - **WHEN** the user detaches block `spm` as `spm_edit`
 - **THEN** an editable cell `spm_edit` with the same geometry and ports SHALL be created, and block `spm` SHALL remain read-only and unchanged
+
+#### Scenario: Detach a full block with subcells
+- **GIVEN** block `spm` in its full representation, whose GDS places subcell `cell_a`
+- **WHEN** the user detaches it as `spm_edit` and saves `spm_edit`
+- **THEN** `spm_edit` SHALL hold `cell_a`'s geometry and no instance, and its `.mag` file SHALL name no subcell
+
+#### Scenario: Stored view missing on a rebuild
+- **GIVEN** block `spm` shown abstract whose stored `gds/spm.gds` was deleted
+- **WHEN** the user switches it to full
+- **THEN** the command SHALL fail, and `spm` SHALL keep its abstract geometry, stay read-only and keep `HEFESTO_BLOCK`
 
 ### Requirement: Attached views
 Views that Hefesto does not interpret for layout (`lib`, `spef`, `sdf`, `sdc`, `odb`, `json_h`, `nl`, `vh`, `metrics` and secondary GDS variants) SHALL be kept as attachments of the block:
@@ -245,7 +267,7 @@ When a block's source is still reachable, Hefesto SHALL offer to update the bloc
 3. after confirmation, replace the views, rebuild both representations, and keep every instance's transform and instance name;
 4. mark every instance of the block whose connections may have changed (any pin added, removed or moved) with a warning that remains until the user acknowledges it. The marks SHALL be stored in the parent cell's property `HEFESTO_BLOCK_STALE`, a Tcl list of instance names, so that they survive saving and reopening; acknowledging removes the name, and renaming or deleting an instance updates the list in the same undo group (Q-DIGITAL-15).
 
-The update SHALL be one undoable operation. A failed consistency check that stops import (Requirement "Name and geometry consistency checks") SHALL also stop the update and leave the block unchanged.
+The update SHALL be one undoable operation. A failed consistency check that stops import (Requirement "Name and geometry consistency checks") SHALL also stop the update and leave the block unchanged. The replaced views are kept only until the next update of the block (Q-DIGITAL-47): undoing an earlier update whose kept views a later update replaced SHALL leave the block unchanged and SHALL record `DIGITAL-BLOCK-014` in the block's notes. A block imported from loose files records no source path per file, so its update SHALL stop with `DIGITAL-BLOCK-014` (Q-DIGITAL-55). A `HEFESTO_BLOCK_STALE` value that is malformed or over its limit SHALL be reported (`DIGITAL-BLOCK-002`, `DIGITAL-BLOCK-018`) and replaced (Q-DIGITAL-46).
 
 Compatibility: native
 
@@ -255,6 +277,11 @@ Compatibility: native
 - **GIVEN** block `spm` with pins `a`, `b`, `y`, placed twice in `top`
 - **WHEN** it is updated from a new run whose LEF has pins `a` and `y` only
 - **THEN** the confirmation SHALL list `b` as removed, both instances SHALL keep their transforms, and both SHALL carry a connection-change warning after the update
+
+#### Scenario: Undo of an earlier update
+- **GIVEN** block `spm` updated from version 0 to 1 and then from 1 to 2
+- **WHEN** the user undoes both updates
+- **THEN** the first undo SHALL restore version 1, and the second SHALL leave version 1 in place with `DIGITAL-BLOCK-014` in the block's notes
 
 ### Requirement: Untrusted block views
 Every view SHALL be read through the untrusted-input rules of capability `hefesto-security`. Importing a block SHALL NOT execute any script, configuration hook or command found in its views or in the LibreLane configuration it came from. A `MACROS` entry is read as data only; LibreLane preprocessor expressions other than `dir::` (for example `ref::`, `refg::`, `expr::` and `pdk_dir::`) SHALL be reported as unsupported in import and the affected view SHALL be skipped with a warning.
@@ -290,7 +317,7 @@ Compatibility: native
 ### Requirement: Block cell names and shared subcells
 Subcells of different blocks with the same name SHALL be shared when the SHA-256 of their GDS structure records is equal. When they differ, Hefesto SHALL refuse to load the full representation of the block read second, SHALL keep that block in its abstract representation, and SHALL report `DIGITAL-BLOCK-016` naming the block, each clashing cell and both GDS files. A block subcell whose name equals an ordinary project cell SHALL be handled the same way. Import SHALL warn when the new block's subcells clash with blocks or cells already in the project (Q-DIGITAL-16).
 
-A block whose manifest PDK name differs from the project technology's PDK, or loaded in a project without a PDK, SHALL NOT be loaded or placed, with `DIGITAL-BLOCK-017`. A block whose PDK name matches but whose version differs SHALL load with a warning that the block inspector also shows (Q-DIGITAL-17).
+A block whose manifest PDK name differs from the project technology's PDK, or loaded in a project without a PDK, SHALL NOT be loaded or placed, with `DIGITAL-BLOCK-017`. A block whose PDK name matches but whose version differs SHALL load with a warning that the block inspector also shows (Q-DIGITAL-17); the warning, and the load notes `DIGITAL-BLOCK-004` and `DIGITAL-BLOCK-016`, SHALL be reported however the block is loaded (by a cell lookup, by `block place` or by a block command), and again on each placement.
 
 Compatibility: native
 
@@ -320,8 +347,10 @@ Block import, update and loading SHALL enforce these limits in both `magic-compa
 | views per block; files per view; corner keys per view | 32; 64; 64 |
 | one copied view file; one block in total | 8 GiB; 32 GiB |
 | LEF pins per block | 200,000 |
-| LibreLane configuration file read for a `MACROS` entry | 16 MiB, nesting depth 64, 100,000 keys, 4,096 `MACROS` entries |
+| LibreLane configuration file read for a `MACROS` entry (JSON or YAML) | 16 MiB, nesting depth 64, 100,000 keys, 4,096 `MACROS` entries |
 | `HEFESTO_BLOCK_STALE` property value | 1 MiB |
+| LEF view text, after gzip inflation, read for the checks, the pin map and update | 1 GiB |
+| GDS references (`SREF`/`AREF`) in the structure scan of a block's GDS view | 20,000,000 |
 
 Compatibility: native
 

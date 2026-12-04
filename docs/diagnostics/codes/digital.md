@@ -61,7 +61,7 @@ the area-contract functions report `CORE-NOTIMPL-012`
 | `DIGITAL-BLOCK-010` | warning | A MACROS entry path uses a LibreLane preprocessor expression other than `dir::`; the view is skipped. |
 | `DIGITAL-BLOCK-011` | error | Importing and updating blocks, and writing PDN_MACRO_CONNECTIONS entries, are available only in the desktop app on Linux and macOS. |
 | `DIGITAL-BLOCK-012` | warning | A project cell file has the name of a block; the block is used and the file is ignored. |
-| `DIGITAL-BLOCK-013` | error | The block name is not a Verilog identifier of at most 128 bytes, or a corner key is invalid or collides with another after the folder mapping. |
+| `DIGITAL-BLOCK-013` | error | The block name is not a Verilog identifier of at most 128 bytes, names no block of the project, or names a block that already exists; or a corner key or stored file name is invalid or collides with another. |
 | `DIGITAL-BLOCK-014` | error | A block update was stopped (a consistency check failed or the source is unreachable); the block is unchanged. |
 | `DIGITAL-BLOCK-015` | warning | A LEF pin has no matching GDS label; its port labels were created from the LEF port geometry. |
 | `DIGITAL-BLOCK-016` | warning | A block subcell clashes with a same-named cell of different content; the block stays in its abstract representation. |
@@ -84,7 +84,7 @@ the area-contract functions report `CORE-NOTIMPL-012`
 | `DIGITAL-PLACE-005` | error | A supply pin of a block instance is connected to another net than its supply map names. |
 | `DIGITAL-PLACE-006` | error | Two supply nets are shorted through a block instance's supply pins. |
 | `DIGITAL-PLACE-007` | warning | The connections of a block instance may have changed after a block update (pins added, removed or moved). |
-| `DIGITAL-PLACE-031` | warning | A block instance has unequal numbers of power and ground pins; its PDN_MACRO_CONNECTIONS entries cannot be paired. |
+| `DIGITAL-PLACE-031` | warning | A block instance has unequal numbers of power and ground pins; each extra pin is paired with the last pin of the other kind in its PDN_MACRO_CONNECTIONS entries. |
 | `DIGITAL-PLACE-034` | error | A supply strap would need a bend; only straight straps are drawn. |
 | `DIGITAL-RESULT-001` | error | A run report is malformed; it is shown as unavailable and the other reports still load. |
 | `DIGITAL-RESULT-002` | warning | A report coordinate is off the manufacturing grid; it was rounded (one warning per report). |

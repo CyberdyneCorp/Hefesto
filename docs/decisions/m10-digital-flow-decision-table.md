@@ -78,6 +78,8 @@ The **Implemented by** column names the round of design D1 and the workstream of
 | Q-DIGITAL-52 | DEF inspection cell naming and PDK lookup | Rename the `DESIGN` statement to `<block>__def` while reading; find the PDK store through the PDK manager (`PDK_ROOT`, else `~/.ciel`, enabled variant equal to the manifest's `pdk.name`). | approved 2026-12-04 | R1 place |
 | Q-DIGITAL-53 | Digital menu position and the halo toggle | After Magic's wrapper menus and before the PDK toolkit divider; Show Halo is a check item backed by `::Hefesto(digital_halo)`. | approved 2026-12-04 | R1 shell |
 | Q-DIGITAL-54 | Cancelling an import plan | A cancel restores the sheet exactly, including undoing the view correction that started the plan; nothing is committed. | approved 2026-12-04 | R1 shell |
+| Q-DIGITAL-55 | Updating a block imported from loose files | Refuse the update with `DIGITAL-BLOCK-014` (no source path is recorded per file); recording one is a later manifest-grammar change. | approved 2026-12-04 | R1 core (fix pass) |
+| Q-DIGITAL-56 | Detaching a block whose full representation has subcells | Flatten the subcells' geometry into the one editable copy. | approved 2026-12-04 | R1 core (fix pass) |
 
 ## Round 1 summary
 
@@ -88,3 +90,4 @@ The **Implemented by** column names the round of design D1 and the workstream of
 - **Deferred to R2:** Q-DIGITAL-2, -8, -22, -23, -24, -25, -26, -28, -35, and the configuration and run limits of -18.
 - **Deferred to R3:** Q-DIGITAL-3, -4, -10, -27 (its run status lands with R2 RUN), -29, -30.
 - **Raised by round 1 (Q-DIGITAL-36 to -54):** behaviours no earlier row covered, approved 2026-12-04 under the standing rule and implemented in round 1 (Q-DIGITAL-36's install offer lands with R2 RUN task 9.2).
+- **Raised by the round 1 review fix pass (Q-DIGITAL-55, -56):** approved 2026-12-04 under the standing rule and implemented; Q-DIGITAL-18 gained two block-side input limits (inflated LEF text 1 GiB, GDS references 20,000,000) under the input-limit pre-approval.

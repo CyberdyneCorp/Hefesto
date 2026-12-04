@@ -183,7 +183,7 @@ These rows record behaviour the four digital-flow specs left undecided. Each was
   3. No limits beyond the existing readers'.
 - Recommendation: (1), with these values: block manifest 1 MiB; 32 views, 64 files per view and 64 corner keys per view; one copied view file 8 GiB and one block 32 GiB; 200,000 LEF pins per block; LibreLane configuration file 16 MiB, nesting depth 64, 100,000 keys; `MACROS` entries 4,096; `dir::` input files hashed per run 100,000 (globs expanded within the design directory only); `resolved.json`, `state_out.json`, `hefesto-run.json` and `digital.json` 64 MiB each; login-environment output 1 MiB; `metrics.json` 64 MiB and 1,000,000 metrics; step directories per run 10,000; runs listed per design 10,000; `drc.magic.rpt` 1 GiB and 20,000,000 boxes; OpenROAD `.drc` 1 GiB and 10,000,000 records; `antenna.rpt` 256 MiB and 1,000,000 violations; KLayout report databases as the `tapeout-signoff-checklist` reader (512 MiB, 2,000,000 items); `HEFESTO_BLOCK_SUPPLY` and `HEFESTO_BLOCK_STALE` 1 MiB each; exported `.vh` 100,000 ports. The existing GDS, LEF, DEF, SPICE and netgen JSON readers keep their own limits.
 - Status: approved 2026-12-03 (user's standing rule of 2026-12-02: follow the recommendation; input-limit rows are also pre-approved with the recommended value; planned by `openspec/changes/m10-digital-flow`)
-- Resolution: option (1) with the values above. Specified in the "input limits" requirements of `digital-flow-block-import`, `digital-flow-run` and `digital-flow-results`.
+- Resolution: option (1) with the values above. Specified in the "input limits" requirements of `digital-flow-block-import`, `digital-flow-run` and `digital-flow-results`. Added 2026-12-04 by the round 1 review fix pass (input-limit rows are pre-approved with the recommended value): the LEF view text after gzip inflation, read for the checks, the pin map and update, 1 GiB (the 8 GiB view-file limit counts compressed bytes); SREF/AREF records kept by the block GDS scan, 20,000,000; the JSON `MACROS` configuration is held to the 100,000-key limit as the YAML one is.
 
 ### Q-DIGITAL-19: The tested LibreLane version set
 - Kind: ambiguity
@@ -558,3 +558,24 @@ These rows record behaviour the four digital-flow specs left undecided. Each was
 - Recommendation: (1).
 - Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; raised by m10-digital-flow round 1)
 - Resolution: option (1). `digital_import_model.cpp`.
+
+### Q-DIGITAL-55: Updating a block imported from loose files
+- Kind: ambiguity
+- Finding: `block update` re-plans from the recorded source. A block imported from loose files records only its first file as `origin`, so the update rebuilt every source path from that file's folder; files from other folders were missed or replaced by same-named files there.
+- Options:
+  1. Refuse the update with `DIGITAL-BLOCK-014` ("imported from loose files, whose source paths are not recorded"); the user imports the new files again.
+  2. Record each file's source path in the manifest (an optional `source` member, a manifest grammar change) and update from those paths.
+- Recommendation: (1) now; (2) is a data-model change for a later round.
+- Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; raised by the m10-digital-flow round 1 review fix pass)
+- Resolution: option (1). `digital/block/update` `source_of`; `digital-flow-block-import` "Block update".
+
+### Q-DIGITAL-56: Detaching a block whose full representation has subcells
+- Kind: ambiguity
+- Finding: Detach copied the uses of the block's subcells. Those are read-only GDS cells that are never saved, so a saved and reopened copy referenced cells that no longer exist.
+- Options:
+  1. Flatten the subcells' geometry into the one editable copy (top labels and properties as before).
+  2. Copy every subcell as an ordinary cell under a new name.
+  3. Refuse detach while the block is full.
+- Recommendation: (1). One self-contained cell; (2) duplicates every standard cell under new names.
+- Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; raised by the m10-digital-flow round 1 review fix pass)
+- Resolution: option (1). `digital/block/rep/detach.cpp`; `digital-flow-block-import` "Read-only block cells".
