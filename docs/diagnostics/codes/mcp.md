@@ -63,7 +63,6 @@ matches its document and prefix` fails when the two disagree.
 | `MCP-ENDPOINT-004` | error | Too many connections to the session (4). |
 | `MCP-ENDPOINT-005` | error | No running desktop session to attach to (or several, and none named). |
 | `MCP-ENDPOINT-006` | error | The desktop endpoint is not available on this platform. |
-| `MCP-GROUP-NNN` | severity | One-line summary. |
 | `MCP-LIMIT-001` | error | The message is longer than 4 MiB; it was discarded up to its newline. |
 | `MCP-LIMIT-002` | error | JSON nesting deeper than 64 levels. |
 | `MCP-LIMIT-003` | error | A string longer than 1 MiB, an array of more than 100,000 elements or an object of more than 10,000 members. |
