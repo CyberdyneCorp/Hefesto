@@ -82,6 +82,7 @@ struct ServerConfig {
   Limits limits;
   std::string session_id;
   std::string client_name;               // set from clientInfo.name when empty
+  std::string client_version;            // clientInfo.version, for the audit log
   std::string server_version;            // serverInfo.version; empty: Hefesto's version
 };
 

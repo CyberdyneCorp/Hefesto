@@ -165,6 +165,9 @@ void write_audit(CallContext& context, const ToolDescriptor& d, const Json& argu
     record.codes.push_back(diagnostic.code);
   }
   record.cells_changed = result.cells_changed;
+  if (!context.client_version.empty()) {
+    record.extra = Json{{"clientVersion", context.client_version}};
+  }
   record.duration =
       std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start);
   if (diag::Status written = context.audit->append(record); !written.ok() && d.cls != ToolClass::read) {

@@ -87,6 +87,9 @@ TEST_CASE("A tool call answers with its result", "[cap:agent-mcp-server][req:Too
   CHECK(h.audit.records()[1].tool == "paint");
   CHECK(h.audit.records()[1].outcome == "ok");
   CHECK(h.audit.records()[1].client == "claude-code");
+  // "Record of a paint": the client's name and version are in both records.
+  CHECK(h.audit.records()[0].extra["clientVersion"] == "1");
+  CHECK(h.audit.records()[1].extra["clientVersion"] == "1");
 }
 
 TEST_CASE("Schema mismatch", "[cap:agent-mcp-server][req:Errors and diagnostic codes]") {

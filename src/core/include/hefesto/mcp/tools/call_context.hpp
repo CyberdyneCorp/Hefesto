@@ -55,6 +55,7 @@ struct CallContext {
   Clock* clock = nullptr;  // null: steady_clock()
   const Limits* limits = nullptr;  // null: the defaults
   std::string client;      // clientInfo.name, in the undo step name
+  std::string client_version;  // clientInfo.version, for the audit log
   std::string session_id;
   std::string request_id;  // the JSON text of the request id
   Approver* approver = nullptr;   // null: allow

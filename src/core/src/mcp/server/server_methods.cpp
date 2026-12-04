@@ -68,6 +68,15 @@ diag::Outcome<std::optional<Cursor>> read_cursor(const Json& params, CursorKind 
   return std::optional<Cursor>{std::move(cursor).value()};
 }
 
+// clientInfo.<key> of initialize params when it is a string; "" otherwise.
+std::string client_info(const Json& params, const char* key) {
+  if (!params.is_object() || !params.contains("clientInfo")) {
+    return {};
+  }
+  const Json& info = params["clientInfo"];
+  return info.is_object() && info.contains(key) && info[key].is_string() ? info[key].get<std::string>() : std::string{};
+}
+
 Json resource_json(const Resource& r) {
   Json out = Json::object();
   out["uri"] = r.uri;
@@ -177,11 +186,10 @@ void Server::Impl::on_initialize(const rpc::Message& message) {
   if (params.is_object() && params.contains("protocolVersion") && params["protocolVersion"].is_string()) {
     requested = params["protocolVersion"].get<std::string>();
   }
-  if (config_.client_name.empty() && params.is_object() && params.contains("clientInfo") &&
-      params["clientInfo"].is_object() && params["clientInfo"].contains("name") &&
-      params["clientInfo"]["name"].is_string()) {
-    config_.client_name = params["clientInfo"]["name"].get<std::string>();
+  if (config_.client_name.empty()) {
+    config_.client_name = client_info(params, "name");
   }
+  config_.client_version = client_info(params, "version");
   AuditRecord record;
   record.kind = "initialize";
   record.session_id = config_.session_id;
@@ -191,6 +199,9 @@ void Server::Impl::on_initialize(const rpc::Message& message) {
   record.extra = Json::object();
   record.extra["requestedProtocolVersion"] = requested;
   record.extra["protocolVersion"] = std::string{kProtocolVersion};
+  if (!config_.client_version.empty()) {
+    record.extra["clientVersion"] = config_.client_version;
+  }
   (void)audit_.append(record);  // a failed write stops edit and run calls (AuditSink::writable)
   send(rpc::make_result(*message.id, initialize_result(config_)));
   state_.store(State::initialized_pending);
@@ -341,6 +352,7 @@ void Server::Impl::run_tool_call(const rpc::RequestId& id, const Json& params,
   context.clock = &clock();
   context.limits = &config_.limits;
   context.client = config_.client_name;
+  context.client_version = config_.client_version;
   context.session_id = config_.session_id;
   context.request_id = write_json(id.to_json());
   context.approver = host_.approver;
