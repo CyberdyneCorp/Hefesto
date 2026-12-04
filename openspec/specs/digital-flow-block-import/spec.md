@@ -144,7 +144,7 @@ Each block SHALL have two representations of one cell named after the block, and
 - **Abstract.** Built by reading the LEF view in creation mode (capability `lef-read`): the macro box, ports from `PIN` geometry, obstruction geometry from `OBS`, and the `LEFview` property. Downstream capabilities treat it as an abstract view.
 - **Full.** Built by reading the GDS view in read-only mode (capability `gds-read`, Requirement "Read-only vendor views"), then annotating the top cell with the LEF view in annotation mode (capability `lef-read`, Requirement "Annotation of existing cells") so that ports, port order and LEF properties match the abstract. Subcells of the GDS, such as standard cells, SHALL also be read-only.
 
-Switching the active representation SHALL NOT change any instance's placement, transform, instance name or connections, and SHALL be recorded as one undoable operation. The default SHALL be `full` when a GDS view exists and `abstract` otherwise. The representation is chosen per block, not per instance, because both representations share one cell definition.
+Switching the active representation SHALL NOT change any instance's placement, transform, instance name or connections, and SHALL be recorded as one undoable operation. The default SHALL be `full` when a GDS view exists and `abstract` otherwise. The representation is chosen per block, not per instance, because both representations share one cell definition. GDS output (capability `gds-write`) SHALL be refused with error `DIGITAL-BLOCK-004` naming the block while a block that has a GDS view is shown abstract in the written hierarchy, because its cell then holds only LEF geometry (Q-DIGITAL-45).
 
 Compatibility: native
 
@@ -154,6 +154,11 @@ Compatibility: native
 - **GIVEN** block `spm` in full representation, placed in cell `top` as instance `u_spm` with transform `(0 1 1000 / -1 0 2000)`
 - **WHEN** the user switches `spm` to the abstract representation
 - **THEN** `u_spm` SHALL keep the same transform and instance name, `spm` SHALL show only LEF pin and obstruction geometry, and one undo SHALL restore the full representation
+
+#### Scenario: GDS output of a block shown abstract
+- **GIVEN** block `spm` with a GDS view, switched to the abstract representation and placed in cell `top`
+- **WHEN** the user writes GDS for `top`
+- **THEN** the write SHALL be refused with error `DIGITAL-BLOCK-004` naming `spm` and `block representation spm full`, no file SHALL be written, and after switching back to full the write SHALL succeed
 
 ### Requirement: Pin mapping
 Block ports SHALL be derived from the LEF `PIN` statements:

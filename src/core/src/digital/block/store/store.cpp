@@ -14,6 +14,9 @@
 #include "hefesto/digital/block/store/store.hpp"
 
 #include <map>
+#include <optional>
+#include <string>
+#include <variant>
 #include <set>
 #include <utility>
 #include <vector>
@@ -290,6 +293,43 @@ std::vector<diag::Diagnostic> open_project_blocks(editor::EditorState& editor, c
   return store.index(project);
 }
 
+namespace {
+
+diag::Diagnostic write_refusal(std::string_view code, const std::string& text) {
+  diag::Diagnostic refusal = diag::make(code, "GDS output refused: " + text);
+  refusal.severity = diag::Severity::error;
+  return refusal;
+}
+
+// Why `def` may not be written: an abstract-only block (Q-DIGITAL-5), a block
+// with a GDS view shown abstract, whose cell holds only LEF geometry
+// (Q-DIGITAL-45), or a DEF inspection cell (DEF view inspection).
+std::optional<diag::Diagnostic> write_refusal_for(const BlockStore& store, const db::CellDef& def) {
+  if (const db::PropertyValue* of = def.properties().find(cell::kBlockDefCellProperty)) {
+    const std::string* block = std::get_if<std::string>(of);
+    return write_refusal(codes::kBlockEdit, def.name() + " is the DEF inspection cell of block " +
+                                                (block != nullptr ? *block : std::string{"?"}) +
+                                                " and is never written to GDS");
+  }
+  const BlockRecord* record = def.properties().find(kBlockProperty) != nullptr ? store.find(def.name()) : nullptr;
+  if (record == nullptr || !record->manifest) {
+    return std::nullopt;
+  }
+  if (record->manifest->view("gds") == nullptr) {
+    return write_refusal(codes::kAbstractOnly,
+                         "block " + record->name + " in the written hierarchy has no GDS view (abstract-only)");
+  }
+  if (record->active == Representation::abstract) {
+    return write_refusal(codes::kAbstractOnly, "block " + record->name +
+                                                   " in the written hierarchy is shown abstract; use \"block "
+                                                   "representation " +
+                                                   record->name + " full\" first");
+  }
+  return std::nullopt;
+}
+
+}  // namespace
+
 diag::Status check_gds_write(editor::EditorState& editor, const db::CellDef& root) {
   BlockStore* store = find_block_store(editor);
   if (store == nullptr) {
@@ -303,13 +343,8 @@ diag::Status check_gds_write(editor::EditorState& editor, const db::CellDef& roo
     if (!seen.insert(def).second) {
       continue;
     }
-    const BlockRecord* record = def->properties().find(kBlockProperty) != nullptr ? store->find(def->name()) : nullptr;
-    if (record != nullptr && record->manifest && record->manifest->view("gds") == nullptr) {
-      diag::Diagnostic refusal = diag::make(codes::kAbstractOnly, "GDS output refused: block " + record->name +
-                                                                      " in the written hierarchy has no GDS view "
-                                                                      "(abstract-only)");
-      refusal.severity = diag::Severity::error;
-      return refusal;
+    if (auto refusal = write_refusal_for(*store, *def)) {
+      return *std::move(refusal);
     }
     for (const auto& use : def->uses()) {
       stack.push_back(use->def);

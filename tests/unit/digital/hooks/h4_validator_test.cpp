@@ -11,10 +11,12 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <filesystem>
 #include <string>
 
 #include "block/block_fixture.hpp"
+#include "hefesto/db/cell.hpp"
 #include "hefesto/db/hierarchy.hpp"
 #include "hefesto/digital/block/import/import.hpp"
 #include "hefesto/gds/write/validators.hpp"
@@ -98,4 +100,47 @@ TEST_CASE("GDS output with a full block is written", SOURCES) {
   const fs::path out = s.scratch.dir / "top.gds";
   CHECK(s.session.run("gds write " + out.string()).ok());
   CHECK(fs::exists(out));
+}
+
+// Regression (Q-DIGITAL-45): a block with a GDS view switched to the abstract
+// representation holds only LEF geometry; writing it would put the abstract
+// into the GDS, so the write is refused until it is full again.
+TEST_CASE("GDS output of a block shown abstract",
+          "[cap:digital-flow-block-import][req:Abstract and full representations]") {
+  BlockSession s;
+  REQUIRE(s.import_final("spm_final").ok());
+  REQUIRE(s.session.run("block representation spm abstract").ok());
+  place_in_top(s, "spm");
+  const fs::path out = s.scratch.dir / "top.gds";
+  const auto result = s.session.run("gds write " + out.string());
+  REQUIRE_FALSE(result.ok());
+  const auto refusal = std::find_if(result.diagnostics.begin(), result.diagnostics.end(),
+                                    [](const auto& d) { return d.code == "DIGITAL-BLOCK-004"; });
+  REQUIRE(refusal != result.diagnostics.end());
+  CHECK(refusal->text.find("block representation spm full") != std::string::npos);
+  CHECK_FALSE(fs::exists(out));
+  REQUIRE(s.session.run("block representation spm full").ok());
+  CHECK(s.session.run("gds write " + out.string()).ok());
+}
+
+// Regression: the DEF inspection cell <block>__def is never used for GDS
+// output ("DEF view inspection").
+TEST_CASE("GDS output of a DEF inspection cell is refused",
+          "[cap:digital-flow-block-import][req:DEF view inspection]") {
+  BlockSession s;
+  REQUIRE(s.import_final("spm_final").ok());
+  auto def_cell = s.editor().cells.create("spm__def", s.editor().technology->plane_count());
+  REQUIRE(def_cell.ok());
+  def_cell.value()->flags().available = true;
+  db::set_property(*def_cell.value(), "HEFESTO_BLOCK_DEF", db::PropertyValue{std::string{"spm"}});
+  REQUIRE(s.editor().windows.open_frame(nullptr).ok());
+  REQUIRE(s.session.run("load spm__def").ok());
+  const fs::path out = s.scratch.dir / "spm__def.gds";
+  const auto result = s.session.run("gds write " + out.string());
+  REQUIRE_FALSE(result.ok());
+  const auto refusal = std::find_if(result.diagnostics.begin(), result.diagnostics.end(),
+                                    [](const auto& d) { return d.code == "DIGITAL-BLOCK-008"; });
+  REQUIRE(refusal != result.diagnostics.end());
+  CHECK(refusal->text.find("DEF inspection cell of block spm") != std::string::npos);
+  CHECK_FALSE(fs::exists(out));
 }
