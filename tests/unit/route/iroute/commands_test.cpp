@@ -13,8 +13,10 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <array>
+#include <cstdint>
 #include <cstdio>
 #include <filesystem>
+#include <limits>
 #include <memory>
 #include <sstream>
 #include <string>
@@ -28,6 +30,7 @@
 #include "hefesto/editor/editor_state.hpp"
 #include "hefesto/platform/services.hpp"
 #include "hefesto/route/iroute/commands.hpp"
+#include "hefesto/route/iroute/session.hpp"
 #include "hefesto/settings/project_settings.hpp"
 #include "hefesto/ui/line.hpp"
 
@@ -195,6 +198,68 @@ TEST_CASE("the first iroute with the derived style prints its notice once", DERI
   CHECK(s.run("iroute version").out ==
         "Using the irouter style derived from the technology's lef section.\n\tIrouter version 1.0\n");
   CHECK(s.run("iroute version").out == "\tIrouter version 1.0\n");
+}
+
+TEST_CASE("the derived style's window is scaled to the technology's pitch", DERIVED_REQ) {
+  // Q-LEGACY-147: metal1 pitch 3 + 3 is scmos's, so Magic's window first;
+  // `scalegrid 1 10` makes it 60, ten times scmos's.
+  Session s(false);
+  s.load("", "\nlef\n    routing m1 MET1\n    routing m2 MET2\n    cut m2c VIA12\nend\n");
+  REQUIRE(s.style().derived);
+  CHECK(s.style().window_rate == 500);
+  CHECK(s.style().window_width == 10000);
+  REQUIRE(s.run("scalegrid 1 10").ok());
+  CHECK(s.style().window_rate == 5000);
+  CHECK(s.style().window_width == 100000);
+}
+
+TEST_CASE("a written irouter style keeps Magic's window after a rescale", DERIVED_REQ) {
+  for (const bool compat : {true, false}) {
+    INFO("magic-compat " << compat);
+    Session s(compat);
+    s.load();
+    REQUIRE(s.run("scalegrid 1 10").ok());
+    CHECK(s.style().window_rate == 500);
+    CHECK(s.style().window_width == 10000);
+  }
+}
+
+TEST_CASE("derived window scale: smallest positive active pitch over scmos's", DERIVED_REQ) {
+  route::MazeStyle style;
+  const auto layer = [](tech::TileType type, int width, int spacing, bool active) {
+    route::RouteLayer l;
+    l.route.type = type;
+    l.route.width = width;
+    l.route.active = active;
+    l.route.spacing.assign(8, 0);
+    l.route.spacing[type] = spacing;
+    return l;
+  };
+  CHECK(route::derived_window_scale(style) == 1);  // no layer
+  style.layers.push_back(layer(1, 0, 0, true));      // pitch 0 (sky130A's metalrdl): skipped
+  CHECK(route::derived_window_scale(style) == 1);
+  style.layers.push_back(layer(2, 28, 28, true));  // sky130A's metal1: 56 / 6, rounded
+  CHECK(route::derived_window_scale(style) == 9);
+  style.layers.push_back(layer(3, 2, 2, false));  // inactive: skipped
+  CHECK(route::derived_window_scale(style) == 9);
+  style.layers.push_back(layer(4, 34, 34, true));  // larger: the smallest wins
+  CHECK(route::derived_window_scale(style) == 9);
+}
+
+TEST_CASE("derived window scale sums a width near INT_MAX without overflow", DERIVED_REQ) {
+  // A rescale saturates a width at INT_MAX (scaled_value); width + spacing
+  // overflowed an int before, the wrapped pitch was skipped and the scale
+  // was 1. The scale only applies to a derived style (magic-compat OFF).
+  route::MazeStyle style;
+  route::RouteLayer l;
+  l.route.type = 1;
+  l.route.width = std::numeric_limits<int>::max() - 2;
+  l.route.active = true;
+  l.route.spacing.assign(8, 0);
+  l.route.spacing[1] = 10;
+  style.layers.push_back(l);
+  const std::int64_t pitch = std::int64_t{std::numeric_limits<int>::max()} + 8;
+  CHECK(route::derived_window_scale(style) == (pitch + route::kScmosIrouterPitch / 2) / route::kScmosIrouterPitch);
 }
 
 // ------------------------------------------------------------------ tables

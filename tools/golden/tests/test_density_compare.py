@@ -7,6 +7,7 @@ cap:tapeout-fill-and-density req:Density report
 """
 from __future__ import annotations
 
+import io
 import json
 import unittest
 
@@ -194,6 +195,24 @@ class DensityJsonToleranceTest(unittest.TestCase):
         self.assertNotIn("density-json:tol=-1", PAIRWISE)
         self.assertNotIn("density-json:abs=0.1", PAIRWISE)
         self.assertIn(self.NAME, PAIRWISE)
+
+
+class SelfTestChainTest(unittest.TestCase):
+    """--self-test runs every comparator family's pairs once, each with its own summary line.
+
+    Regression: the density wrapper and the sign-off wrapper both saved the previous self_test in the module global
+    ``_plot_self_test``; the second assignment made the density wrapper call itself (RecursionError).
+    """
+
+    def test_each_summary_line_once(self):
+        from compare import __main__ as compare_main
+
+        out = io.StringIO()
+        self.assertEqual(compare_main.self_test(out), 0, out.getvalue())
+        text = out.getvalue()
+        for summary in ("density self-test: 8/8 passed", "signoff self-test:"):
+            self.assertEqual(text.count(summary), 1, text)
+        self.assertEqual(text.count("\nself-test:") + text.startswith("self-test:"), 1, text)
 
 
 if __name__ == "__main__":

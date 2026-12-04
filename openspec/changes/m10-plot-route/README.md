@@ -11,4 +11,4 @@ Collaboration and diff, the EM/IR reliability capabilities and the digital flow 
 
 Sections 2–15 of `tasks.md` may start (design D1).
 
-**Rounds (2026-12-02):** rounds 0 to 3 merged (PRs #131, #149, #158); round 4 (the walled-in destination fix, the desktop screens, the benchmarks and the exit check of task 15.4) in progress. The exit table is in `docs/roadmap.md`, M10 section. The archive (15.5) runs after the round-4 PR merges.
+**Rounds (2026-12-03):** rounds 0 to 4 merged (PRs #131, #149, #158, #164); round 5 (maze-router performance, task 14.2; the agent route; the desktop off-UI-thread job host, 13.2; the PNM height, Q-MISC-136) in PR #172; 14.2 and 15.4 wait for the 2 s agent-route run on the M3 Pro (user). The exit table is in `docs/roadmap.md`, M10 section. The archive (15.5) runs after task 14.2 is met and the round-5 PR merges.

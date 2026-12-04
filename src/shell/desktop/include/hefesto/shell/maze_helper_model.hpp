@@ -30,6 +30,14 @@
 //     its `goto`s and final box are Magic's, and OFF looks each tied net up
 //     once and restores the box (Q-LEGACY-141).
 //
+// A Route run is one job of a PlotRouteJobHost (route_job, JobMazeHost):
+// its commands run on the command thread one by one, a frame is drawn
+// between them and while one reports, so the panel's Interrupt takes a
+// click during the run. While a run goes the model takes no other action
+// (Load, Sort, Fence, selection, Rip up, Verify, Save/Load failed): as in
+// Magic, whose `routenet` holds the Tcl event loop, nothing but Interrupt
+// changes the lists mid-run.
+//
 // Toolkit-free and unit-tested (tests/unit/shell/maze_helper_model_test.cpp).
 // Not on iPadOS (hefesto-ipad-feature-scope).
 //
@@ -46,7 +54,10 @@
 #include <string_view>
 #include <vector>
 
+#include <functional>
+
 #include "hefesto/cmd/command.hpp"
+#include "hefesto/shell/plot_route_job_host.hpp"
 #include "hefesto/tools/mazeroute.hpp"
 
 namespace hefesto::shell {
@@ -75,6 +86,31 @@ class MazeHelperHost : public tools::CommandRunner {
  public:
   virtual void print(const std::string& text, bool error) = 0;
   [[nodiscard]] virtual bool interrupt_requested() { return false; }
+};
+
+/// The panel's host: each command one command of the running job of
+/// `jobs` (a frame is drawn after it when due and while it reports), the
+/// line issued through `run` (the window's run_script_action, which echoes
+/// and logs it); notes through `print`. The panel's Interrupt is the job's
+/// Stop (PlotRouteJobHost::request_cancel). Outside a job the commands just
+/// run.
+class JobMazeHost final : public MazeHelperHost {
+ public:
+  using Run = std::function<cmd::CommandResult(const std::string& line)>;
+  using Print = std::function<void(const std::string& text, bool error)>;
+
+  JobMazeHost(PlotRouteJobHost& jobs, Run run, Print print);
+  cmd::CommandResult run(const std::vector<std::string>& words) override;
+  void print(const std::string& text, bool error) override;
+  [[nodiscard]] bool interrupt_requested() override;
+
+  /// Called before each command (the panel shows the pair being routed).
+  std::function<void()> before;
+
+ private:
+  PlotRouteJobHost& jobs_;
+  Run run_;
+  Print print_;
 };
 
 /// What a Route run did.
@@ -167,6 +203,11 @@ class MazeHelperModel {
   void sort(MazeHelperHost& host);
   /// `buildfence`: paints a fence ring around the top cell, or erases it.
   void fence(MazeHelperHost& host);
+
+  /// Route as one job of `jobs` ("Routing N nets"): Interrupt (the job's
+  /// Stop) ends the run after the current route (Q-LEGACY-139). A job that
+  /// cannot start (another one runs) routes nothing.
+  MazeRouteReport route_job(PlotRouteJobHost& jobs, MazeHelperHost& host);
 
   [[nodiscard]] bool running() const noexcept { return running_; }
   [[nodiscard]] bool fenced() const noexcept { return fenced_; }

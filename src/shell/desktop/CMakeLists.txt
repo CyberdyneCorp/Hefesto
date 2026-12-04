@@ -136,7 +136,8 @@ target_sources(hefesto_shell_desktop PRIVATE
   src/maze_helper_window.cpp
   src/plot_export_dialog.cpp
   src/plot_export_model.cpp
-  src/plot_export_window.cpp)
+  src/plot_export_window.cpp
+  src/plot_route_job_host.cpp)
 
 # POSIX host services (fcntl locks, file ownership/ctime, process liveness,
 # posix_spawn process runner): hefesto::platform_posix, and the HTTPS Fetcher

@@ -177,6 +177,17 @@ class AgentRoute(unittest.TestCase):
         self.assertEqual(len(bench.agent_failures(self.row(0.5, memory=256 << 20), 2.0)), 1)
         self.assertEqual(len(bench.agent_failures(self.row(0.5, routes=0), 2.0)), 1)
 
+    def test_the_engine_search_memory_is_gated_when_printed(self):
+        workload = bench.agent_workload(self.mag)
+        self.assertTrue(workload.operation.startswith("iroute verbosity 2\n"))
+        row = self.row(0.5, memory=300 << 20)
+        row["search_memory"] = 91_386_144
+        self.assertEqual(bench.agent_failures(row, 2.0), [])
+        row["search_memory"] = 256 << 20
+        self.assertEqual(len(bench.agent_failures(row, 2.0)), 1)
+        self.assertIn("search memory 87.2 MiB", bench.summary_line("agent-route", {"hefesto": dict(
+            self.row(0.5), search_memory=91_386_144)}))
+
     def test_time_is_information_off_the_m3_pro(self):
         args = argparse.Namespace(agent_time_information=True, agent_max_s=2.0)
         self.assertEqual(bench.row_failures("agent-route", {"hefesto": self.row(5.0)}, args), [])

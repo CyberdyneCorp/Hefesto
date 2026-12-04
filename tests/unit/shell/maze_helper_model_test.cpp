@@ -285,12 +285,11 @@ TEST_CASE("the panel's Interrupt ends the run after the current route", HELPER_R
   ScriptedHost host;
   MazeHelperModel model;
   model.load_netlist_text(" h\na\nb\nc\n\nd\ne\n", "f.net", host);
-  bool pressed = false;
-  host.interrupt = [&pressed] { return pressed; };
+  // Pressed during the first route of each run (once a route was issued).
+  host.interrupt = [&host] { return host.count("iroute route") > 0; };
   host.answers.clear();
   host.answer("iroute route -slabel a -dlabel b -timeout 3", cmd::Value{"Route interrupted"});
   model.select_all(MazeList::unrouted);
-  pressed = true;  // pressed during the first route
   host.lines.clear();
   // The first route fails (`Route interrupted`): the net is put back, the run ends.
   MazeRouteReport report = model.route(host);
