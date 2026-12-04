@@ -53,7 +53,11 @@ inline constexpr std::uint64_t kMaxInflatedCellBytes = std::uint64_t{1} << 30U;
 /// skips it, so no `.mag` file is ever written for it.
 inline constexpr std::string_view kBlockCellProperty = "HEFESTO_BLOCK";
 
-/// True when `def` carries kBlockCellProperty.
+/// The property of a block's DEF inspection cell (`<block>__def`, digital-flow-
+/// block-import "DEF view inspection"): read-only and never saved either.
+inline constexpr std::string_view kBlockDefCellProperty = "HEFESTO_BLOCK_DEF";
+
+/// True when `def` carries kBlockCellProperty or kBlockDefCellProperty.
 [[nodiscard]] bool is_block_cell(const db::CellDef& def);
 
 /// The newest extension schema version this build understands.

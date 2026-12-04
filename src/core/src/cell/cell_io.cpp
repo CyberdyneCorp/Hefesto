@@ -450,7 +450,8 @@ void update_save_stamps(CellIoContext& ctx, std::span<db::CellDef* const> cells,
 }
 
 bool is_block_cell(const db::CellDef& def) {
-  return def.properties().find(kBlockCellProperty) != nullptr;
+  const db::PropertyStore& p = def.properties();
+  return p.find(kBlockCellProperty) != nullptr || p.find(kBlockDefCellProperty) != nullptr;
 }
 
 diag::Status save_cell(CellIoContext& ctx, db::CellDef& def, std::string_view path) {
