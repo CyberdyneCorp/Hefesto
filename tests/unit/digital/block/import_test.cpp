@@ -286,3 +286,15 @@ TEST_CASE("Block in a project opened on iPad (DF-IMP-15)", PLATFORM) {
   REQUIRE_FALSE(update.ok());
   CHECK(update.error().code == "DIGITAL-BLOCK-011");
 }
+
+// Regression (fuzz_macros_entry, CI 47272171627): a non-string instance
+// field holding invalid UTF-8 made the JSON text conversion throw.
+TEST_CASE("a MACROS instance field with invalid UTF-8 does not throw", UNTRUSTED) {
+  const std::string yaml = "MACROS:\n  spm:\n    lef: [dir::spm.lef]\n    instances:\n      u_spm:\n"
+                           "        location: [1, 2]\n        orientation: [\"\xff\xfe\"]\n";
+  auto entry = digital::parse_macros_entry(yaml, digital::ConfigSyntax::yaml, "/cfg", "spm", {});
+  REQUIRE(entry.ok());
+  REQUIRE(entry.value().instances.size() == 1);
+  CHECK(entry.value().instances.front().x == "1");
+  CHECK_FALSE(entry.value().instances.front().orientation.empty());
+}

@@ -56,6 +56,25 @@ void extend(std::optional<PicoRect>& box, std::int64_t x0, std::int64_t y0, std:
   box->y1 = std::max(box->y1, y1);
 }
 
+// One database unit in picometres, clamped to [1 pm, 1 µm] so that an int32
+// coordinate times the unit (and the boxes built from it) fit an int64
+// whatever the UNITS record says; a missing value is 1 nm.
+std::int64_t db_unit_picometres(std::optional<double> meters) {
+  if (!meters) {
+    return 1000;
+  }
+  const double pm = *meters * 1e12;
+  if (!(pm >= 1.0)) {  // also NaN
+    return 1;
+  }
+  return pm >= 1e6 ? 1'000'000 : std::llround(pm);
+}
+
+// `delta * (n - 1) / n` without overflow (an AREF's last element offset).
+std::int64_t scaled_offset(std::int64_t delta, std::int32_t n) {
+  return static_cast<std::int64_t>(static_cast<long double>(delta) * (n - 1) / n);
+}
+
 // The element being read.
 struct Element {
   std::uint8_t kind = 0;
@@ -73,7 +92,7 @@ class Scanner {
   void record(const gds::Record& r) {
     if (r.type == type_of(RecordType::units)) {
       const auto meters = gds::r8_at(r.data, 1);
-      summary.db_unit_pm = meters ? std::max<std::int64_t>(1, std::llround(*meters * 1e12)) : 1000;
+      summary.db_unit_pm = db_unit_picometres(meters);
       return;
     }
     if (r.type == type_of(RecordType::bgnstr)) {
@@ -193,10 +212,10 @@ std::vector<std::pair<std::int64_t, std::int64_t>> origins(const GdsRef& ref, st
   const std::int64_t oy = ref.xy[1] * unit;
   std::vector<std::pair<std::int64_t, std::int64_t>> out{{ox, oy}};
   if (ref.xy.size() >= 6) {
-    const std::int64_t cx = (ref.xy[2] * unit - ox) * (ref.cols - 1) / ref.cols;
-    const std::int64_t cy = (ref.xy[3] * unit - oy) * (ref.cols - 1) / ref.cols;
-    const std::int64_t rx = (ref.xy[4] * unit - ox) * (ref.rows - 1) / ref.rows;
-    const std::int64_t ry = (ref.xy[5] * unit - oy) * (ref.rows - 1) / ref.rows;
+    const std::int64_t cx = scaled_offset(ref.xy[2] * unit - ox, ref.cols);
+    const std::int64_t cy = scaled_offset(ref.xy[3] * unit - oy, ref.cols);
+    const std::int64_t rx = scaled_offset(ref.xy[4] * unit - ox, ref.rows);
+    const std::int64_t ry = scaled_offset(ref.xy[5] * unit - oy, ref.rows);
     out.insert(out.end(), {{ox + cx, oy + cy}, {ox + rx, oy + ry}, {ox + cx + rx, oy + cy + ry}});
   }
   return out;

@@ -348,7 +348,8 @@ std::vector<platform::Path> path_list(const Json& value, const platform::Path& d
 }
 
 std::string scalar_text(const Json& value) {
-  return value.is_string() ? value.get<std::string>() : value.dump();
+  // A YAML scalar is not UTF-8 checked: invalid bytes are replaced, never thrown.
+  return value.is_string() ? value.get<std::string>() : value.dump(-1, ' ', false, Json::error_handler_t::replace);
 }
 
 std::vector<MacroInstance> read_instances(const Json& value) {

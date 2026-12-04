@@ -9,7 +9,11 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
+#include <cstddef>
+#include <initializer_list>
 #include <string>
+#include <vector>
 
 #include "block_fixture.hpp"
 #include "hefesto/digital/block/check/check.hpp"
@@ -207,4 +211,58 @@ TEST_CASE("a LEF pin without a GDS label is reported (DIGITAL-BLOCK-015, DF-IMP-
   CHECK(map.warnings.front().text.find("LEF pin b") != std::string::npos);
   CHECK(map.find("b")->port_name == "b");
   CHECK_FALSE(map.find("b")->labelled);
+}
+
+namespace {
+
+std::vector<std::uint8_t> record(std::uint8_t type, std::uint8_t data_type, const std::vector<std::uint8_t>& payload) {
+  std::vector<std::uint8_t> out{static_cast<std::uint8_t>((payload.size() + 4) >> 8U),
+                                static_cast<std::uint8_t>((payload.size() + 4) & 0xFFU), type, data_type};
+  out.insert(out.end(), payload.begin(), payload.end());
+  return out;
+}
+
+std::vector<std::uint8_t> int4s(std::initializer_list<std::int32_t> values) {
+  std::vector<std::uint8_t> out;
+  for (const std::int32_t v : values) {
+    const auto u = static_cast<std::uint32_t>(v);
+    out.insert(out.end(), {static_cast<std::uint8_t>(u >> 24U), static_cast<std::uint8_t>(u >> 16U),
+                           static_cast<std::uint8_t>(u >> 8U), static_cast<std::uint8_t>(u)});
+  }
+  return out;
+}
+
+}  // namespace
+
+// Regression (fuzz_block_import, CI 47272171627): a huge UNITS database unit
+// times a large coordinate overflowed int64 (UBSan); the unit is clamped to
+// [1 pm, 1 um] and AREF offsets are scaled without overflow.
+TEST_CASE("the GDS scan bounds the database unit and AREF arithmetic", CHECKS) {
+  constexpr std::int32_t kMax = 2147483647;
+  std::vector<std::uint8_t> gds;
+  const auto add = [&](const std::vector<std::uint8_t>& r) { gds.insert(gds.end(), r.begin(), r.end()); };
+  // UNITS: user unit 1e-3, database unit about 1e30 m.
+  add(record(0x03, 5, {0x3E, 0x41, 0x89, 0x37, 0x4B, 0xC6, 0xA7, 0xF0, 0x5F, 0x0C, 0x9F, 0x2C, 0x9C, 0xD0, 0x46, 0x75}));
+  add(record(0x05, 2, std::vector<std::uint8_t>(24, 0)));
+  add(record(0x06, 6, {'l', 'f'}));
+  add(record(0x08, 0, {}));
+  add(record(0x10, 3, int4s({0, 0, kMax, 0, kMax, kMax, 0, kMax, 0, 0})));
+  add(record(0x11, 0, {}));
+  add(record(0x07, 0, {}));
+  add(record(0x05, 2, std::vector<std::uint8_t>(24, 0)));
+  add(record(0x06, 6, {'t', 'p'}));
+  add(record(0x0B, 0, {}));
+  add(record(0x12, 6, {'l', 'f'}));
+  add(record(0x13, 2, {0x7F, 0xFF, 0x7F, 0xFF}));
+  add(record(0x10, 3, int4s({-kMax, -kMax, kMax, -kMax, -kMax, kMax})));
+  add(record(0x11, 0, {}));
+  add(record(0x07, 0, {}));
+  add(record(0x04, 0, {}));
+  std::vector<std::byte> bytes(gds.size());
+  std::transform(gds.begin(), gds.end(), bytes.begin(), [](std::uint8_t b) { return std::byte{b}; });
+  hefesto::gds::MemorySource source{std::move(bytes)};
+  auto summary = digital::scan_gds(source);
+  REQUIRE(summary.ok());
+  CHECK(summary.value().db_unit_pm == 1'000'000);
+  CHECK(summary.value().bbox("tp").has_value());
 }
