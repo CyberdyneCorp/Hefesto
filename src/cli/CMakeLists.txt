@@ -39,3 +39,7 @@ install(DIRECTORY "${PROJECT_SOURCE_DIR}/assets/schematic" DESTINATION assets)
 # PLATFORM (m9-lvs-simulation task 5.3): the POSIX worker host
 # (platform::WorkerHost; hefesto-architecture "Long-lived worker processes").
 target_sources(hefesto_cli_lib PRIVATE worker_host_posix.cpp)
+
+# CLI (m11-agent-mcp-server task 10.2, design D13): `hefesto-cli mcp`, the
+# headless MCP server.
+target_sources(hefesto_cli_lib PRIVATE mcp_command.cpp mcp_stdio.cpp)
