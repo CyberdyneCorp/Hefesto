@@ -145,31 +145,48 @@ void declaration(const std::vector<std::string>& t, std::size_t& i,
   }
 }
 
+using Declarations = std::vector<std::pair<std::string, std::optional<std::pair<long, long>>>>;
+
+// Moves `i` past a `#( ... )` parameter list at t[i], if any.
+void skip_parameters(const std::vector<std::string>& t, std::size_t& i) {
+  if (i >= t.size() || t[i] != "#") {
+    return;
+  }
+  for (int depth = 0; ++i < t.size();) {
+    depth += t[i] == "(" ? 1 : t[i] == ")" ? -1 : 0;
+    if (depth == 0 && t[i] == ")") {
+      ++i;
+      return;
+    }
+  }
+}
+
+// The `( ... )` port list at t[i]: plain names into `header`, ANSI
+// declarations into `decls`; `i` moves to the closing parenthesis.
+void port_list(const std::vector<std::string>& t, std::size_t& i, std::vector<std::string>& header,
+               Declarations& decls) {
+  if (i >= t.size() || t[i] != "(") {
+    return;
+  }
+  for (++i; i < t.size() && t[i] != ")";) {
+    if (is_direction(t[i])) {
+      declaration(t, i, decls);
+      continue;
+    }
+    if (t[i] != ",") {
+      header.push_back(t[i]);
+    }
+    ++i;
+  }
+}
+
 std::vector<std::string> module_ports(const std::vector<std::string>& t, std::size_t i) {
   // t[i] is the module name; the header list follows in parentheses.
   std::vector<std::string> header;
-  std::vector<std::pair<std::string, std::optional<std::pair<long, long>>>> decls;
-  if (++i < t.size() && t[i] == "#") {
-    for (int depth = 0; ++i < t.size();) {  // skip a parameter list
-      depth += t[i] == "(" ? 1 : t[i] == ")" ? -1 : 0;
-      if (depth == 0 && t[i] == ")") {
-        ++i;
-        break;
-      }
-    }
-  }
-  if (i < t.size() && t[i] == "(") {
-    for (++i; i < t.size() && t[i] != ")";) {
-      if (is_direction(t[i])) {
-        declaration(t, i, decls);
-      } else {
-        if (t[i] != ",") {
-          header.push_back(t[i]);
-        }
-        ++i;
-      }
-    }
-  }
+  Declarations decls;
+  ++i;
+  skip_parameters(t, i);
+  port_list(t, i, header, decls);
   for (; i < t.size() && t[i] != "endmodule"; ++i) {
     if (is_direction(t[i])) {
       declaration(t, i, decls);

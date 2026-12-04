@@ -52,33 +52,9 @@ CommandResult with_notes(CommandResult result, const std::vector<diag::Diagnosti
 
 // --- import ----------------------------------------------------------------------
 
-diag::Outcome<ImportSource> import_source(const cmd::Invocation& inv) {
-  ImportSource source;
-  std::vector<std::string> positional;
-  for (std::size_t i = 1; i < inv.args.size(); ++i) {
-    const std::string& word = inv.args[i];
-    const bool has_value = i + 1 < inv.args.size();
-    if (word == "-macro" && has_value) {
-      source.macro_key = inv.args[++i];
-    } else if (word == "-name" && has_value) {
-      source.name = inv.args[++i];
-    } else if (word == "-view" && i + 2 < inv.args.size()) {
-      source.overrides.push_back({inv.args[i + 1], inv.args[i + 2], {}});
-      i += 2;
-    } else if (!word.empty() && word.front() == '-') {
-      return diag::make(hefesto::diag::codes::kCmdUsage, "block import: unknown or incomplete option \"" + word + "\"");
-    } else {
-      positional.push_back(word);
-    }
-  }
-  if (positional.size() > 1 || (positional.empty() && source.overrides.empty())) {
-    return diag::make(hefesto::diag::codes::kCmdUsage,
-                      "Usage: block import <source> [-macro <name>] [-view <file> <view id>]... [-name <n>]");
-  }
-  if (positional.empty()) {
-    return source;
-  }
-  const std::filesystem::path path{positional.front()};
+// The kind of a positional source: a folder (run final/), a configuration
+// file (MACROS entry) or a loose file.
+void classify_source(const std::filesystem::path& path, ImportSource& source) {
   std::error_code ec;
   if (std::filesystem::is_directory(path, ec)) {
     source.kind = ImportKind::run_final;
@@ -88,6 +64,43 @@ diag::Outcome<ImportSource> import_source(const cmd::Invocation& inv) {
     source.path = path;
   } else {
     source.files.push_back(path);
+  }
+}
+
+// One `-macro <name>`, `-name <n>` or `-view <file> <view id>` option at
+// args[i] (`i` moves past its values); false when unknown or incomplete.
+bool import_option(const std::vector<std::string>& args, std::size_t& i, ImportSource& source) {
+  const std::string& word = args[i];
+  const std::size_t left = args.size() - i - 1;
+  if ((word == "-macro" || word == "-name") && left >= 1) {
+    (word == "-macro" ? source.macro_key : source.name) = args[++i];
+    return true;
+  }
+  if (word == "-view" && left >= 2) {
+    source.overrides.push_back({args[i + 1], args[i + 2], {}});
+    i += 2;
+    return true;
+  }
+  return false;
+}
+
+diag::Outcome<ImportSource> import_source(const cmd::Invocation& inv) {
+  ImportSource source;
+  std::vector<std::string> positional;
+  for (std::size_t i = 1; i < inv.args.size(); ++i) {
+    const std::string& word = inv.args[i];
+    if (word.empty() || word.front() != '-') {
+      positional.push_back(word);
+    } else if (!import_option(inv.args, i, source)) {
+      return diag::make(hefesto::diag::codes::kCmdUsage, "block import: unknown or incomplete option \"" + word + "\"");
+    }
+  }
+  if (positional.size() > 1 || (positional.empty() && source.overrides.empty())) {
+    return diag::make(hefesto::diag::codes::kCmdUsage,
+                      "Usage: block import <source> [-macro <name>] [-view <file> <view id>]... [-name <n>]");
+  }
+  if (!positional.empty()) {
+    classify_source(positional.front(), source);
   }
   return source;
 }

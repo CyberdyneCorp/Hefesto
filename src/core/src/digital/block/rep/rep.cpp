@@ -244,6 +244,25 @@ void finish_top(editor::EditorState& editor, const BlockRecord& record, db::Cell
   editor.windows.area_changed(top, top.bbox(), std::nullopt);
 }
 
+// The block's cell: the placeholder of the lookup, or a new cell.
+diag::Outcome<db::CellDef*> top_cell(editor::EditorState& editor, const std::string& name) {
+  if (db::CellDef* existing = editor.cells.find(name)) {
+    return existing;
+  }
+  return editor.cells.create(name, editor.technology->plane_count());
+}
+
+// `want`, or abstract (with the DIGITAL-BLOCK-004 note) without a GDS view.
+Representation available_representation(BlockRecord& record, Representation want) {
+  if (want == Representation::full && first_file(*record.manifest, "gds") == nullptr) {
+    record.notes.push_back(diag::make(codes::kAbstractOnly, "block " + record.name +
+                                                                " has no GDS view: abstract only; GDS and macro "
+                                                                "export are refused while it is present"));
+    return Representation::abstract;
+  }
+  return want;
+}
+
 // Records the active representation as the manifest's (the block folder's
 // block.json is rewritten atomically; other members keep their text).
 diag::Status persist_representation(BlockStore& store, BlockRecord& record) {
@@ -319,23 +338,14 @@ diag::Status build_representation(editor::EditorState& editor, BlockRecord& reco
   }
   record.notes = std::move(pdk).value();
   BlockStore& store = block_store(editor);
-  db::CellDef* top = editor.cells.find(record.name);
-  if (top == nullptr) {
-    auto made = editor.cells.create(record.name, editor.technology->plane_count());
-    if (!made) {
-      return made.error();
-    }
-    top = made.value();
+  auto made = top_cell(editor, record.name);
+  if (!made) {
+    return made.error();
   }
+  db::CellDef* top = made.value();
   top->flags().no_edit = false;  // set again by finish_top
   const undo::ScopedSuspend unrecorded(&editor.undo);
-  Representation active = want;
-  if (want == Representation::full && first_file(*record.manifest, "gds") == nullptr) {
-    active = Representation::abstract;
-    record.notes.push_back(diag::make(codes::kAbstractOnly, "block " + record.name +
-                                                                " has no GDS view: abstract only; GDS and macro "
-                                                                "export are refused while it is present"));
-  }
+  Representation active = available_representation(record, want);
   if (active == Representation::full) {
     auto full = build_full(editor, store, record, *top);
     if (!full) {
