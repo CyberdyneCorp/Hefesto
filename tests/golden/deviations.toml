@@ -1817,4 +1817,4 @@ reason = "needs the PDK ngspice data sets on a ci.yml replay leg (only golden-ca
 [DF-MS-13]
 deferred = "M10"
 outputs = ["stdout.txt", "comp.out", "comp.json"]
-reason = "netgen black-box LVS of a block (spm with no devices on either side): Hefesto's LVS reports device counts and does not yet treat both spm cells as black boxes with unmatched pin in2; LVS with black-boxed blocks is m10-digital-flow round 3, task 12.2"
+reason = "netgen black-box LVS of a block (spm with no devices on either side): Hefesto prints device-count and black-box lines that netgen 1.5 does not print here, and names the unmatched pin in2 in comp.json where netgen writes (no matching pin); LVS with black-boxed blocks is m10-digital-flow round 3, task 12.2"
