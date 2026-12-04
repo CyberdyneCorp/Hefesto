@@ -327,18 +327,27 @@ std::vector<FillLayer> fill_layers(const json& recipe, const std::string& path, 
   return out;
 }
 
-std::vector<GdsRemap> remap_table(const json& recipe, const std::string& path) {
+// One row per fill layer at most, so the table is capped like the layers
+// (Q-TAPEOUT-46); duplicates are found through a set, not a scan per row.
+std::vector<GdsRemap> remap_table(const json& recipe, const std::string& path, const Limits& limits) {
   std::vector<GdsRemap> out;
   const json* value = field(recipe, "x28_map");
   if (value == nullptr) {
     return out;
   }
   const std::string at = child(path, "x28_map");
-  for (std::size_t i = 0; i < array_at(*value, at).size(); ++i) {
+  const std::size_t rows = array_at(*value, at).size();
+  if (rows > limits.max_layers) {
+    fail_limit(codes::kFillLimit, at,
+               "x28_map rows per recipe: " + std::to_string(rows) + " exceeds the limit of " +
+                   std::to_string(limits.max_layers));
+  }
+  std::set<std::pair<int, int>> seen;
+  for (std::size_t i = 0; i < rows; ++i) {
     const std::string row = child(at, i);
     object_at((*value)[i], row, {"from", "to"});
     const GdsPair from = gds_pair(required((*value)[i], row, "from"), child(row, "from"));
-    if (std::any_of(out.begin(), out.end(), [&](const GdsRemap& r) { return r.from == from; })) {
+    if (!seen.emplace(from.layer, from.datatype).second) {
       fail(child(row, "from"), "GDS " + std::to_string(from.layer) + "/" + std::to_string(from.datatype) +
                                    " is remapped twice");
     }
@@ -437,7 +446,7 @@ Recipe parse_recipe(const json& value, const std::string& path, const Limits& li
   out.step = optional_size(value, path, "step_um", limits).value_or(0);
   out.layers = fill_layers(value, path, limits);
   out.blockages = string_list(value, path, "blockages", false);
-  out.x28_map = remap_table(value, path);
+  out.x28_map = remap_table(value, path, limits);
   out.x28_source = optional_trace(value, path, "x28_source");
   out.options = recipe_options(value, path);
   out.rule_set = optional_string(value, path, "rule_set");

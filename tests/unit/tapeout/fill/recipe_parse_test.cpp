@@ -262,3 +262,31 @@ TEST_CASE("an x28_map that remaps one GDS pair twice rejects the file", kData) {
     "layers": [{"name": "difffill", "gds": [22, 4]}]}]})";
   check_rejected(text, fill::codes::kInvalidRecipeFile, "/recipes/0/x28_map/1/from");
 }
+
+namespace {
+
+// A magic-paint-style recipe whose x28_map has `rows` distinct rows.
+std::string remap_file(int rows) {
+  std::string map;
+  for (int i = 0; i < rows; ++i) {
+    map += std::string{i == 0 ? "" : ", "} + "{\"from\": [" + std::to_string(i) + ", 99], \"to\": [" +
+           std::to_string(i) + ", 28]}";
+  }
+  return R"({"schema": 1, "family": "t", "recipes": [{"id": "m", "pdks": ["p"],
+    "kind": "magic-paint-style", "style": "metfill", "x28_map": [)" +
+         map + R"(], "layers": [{"name": "difffill", "gds": [22, 4]}]}]})";
+}
+
+}  // namespace
+
+TEST_CASE("an x28_map longer than the fill-layer limit stops the load with TAPEOUT-FILLGEN-003", kLimits) {
+  // Regression: the table had no count cap and each row was compared with
+  // every earlier one, so a crafted 1 MiB file cost ~10^9 comparisons.
+  const auto ok = fill::parse_catalog_json(remap_file(64), "f", limits());
+  REQUIRE(ok.ok());
+  CHECK(ok.value().recipes.front().x28_map.size() == 64);
+  const auto over = fill::parse_catalog_json(remap_file(65), "f", limits());
+  REQUIRE_FALSE(over.ok());
+  CHECK(over.error().code == fill::codes::kFillLimit);
+  CHECK(over.error().text.find("/recipes/0/x28_map") != std::string::npos);
+}
