@@ -56,7 +56,7 @@ std::optional<diag::Diagnostic> verify_one(BlockStore& store, std::string_view b
     return diag::make(codes::kAttachmentHash, "Attachment " + a.path + " of block " + std::string{block} +
                                                   " is larger than the view-file limit; its hash was not checked.");
   }
-  const auto data = fs.read_at_most(a.reveal_path, static_cast<std::size_t>(limit));
+  const auto data = fs.read_at_most(a.reveal_path, limit);
   if (!data) {
     return diag::make(codes::kAttachmentHash, "Attachment " + a.path + " of block " + std::string{block} +
                                                   " cannot be read: " + data.error().text);

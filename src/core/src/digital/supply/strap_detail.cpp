@@ -26,7 +26,7 @@ Span widened(db::Coord lo, db::Coord hi, db::Coord width) {
   }
   const std::int64_t extra = width - have;
   const auto before = static_cast<db::Coord>(extra / 2);
-  return {static_cast<db::Coord>(lo - before), static_cast<db::Coord>(hi + (extra - before))};
+  return {static_cast<db::Coord>(std::int64_t{lo} - before), static_cast<db::Coord>(hi + (extra - before))};
 }
 
 /// From the pin's edge on the side of `to` to `to`.
