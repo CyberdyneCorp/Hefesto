@@ -1811,3 +1811,10 @@ outputs = ["chain.raw", "exit.csv"]
 reason = "needs the PDK ngspice data sets on a ci.yml replay leg (only golden-capture.yml fetches them) and the replay driver; no Hefesto-side writer of the compared files yet: hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' (task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 round-4 open item (2))"
 
 # --- END SIM deferrals ---
+
+# --- DIGITAL (m10-digital-flow) ---------------------------------------------
+
+[DF-MS-13]
+deferred = "M10"
+outputs = ["stdout.txt", "comp.out", "comp.json"]
+reason = "netgen black-box LVS of a block (spm with no devices on either side): Hefesto's LVS reports device counts and does not yet treat both spm cells as black boxes with unmatched pin in2; LVS with black-boxed blocks is m10-digital-flow round 3, task 12.2"

@@ -43,6 +43,8 @@ REPO = HERE.parents[1]
 CASES = REPO / "tests" / "golden" / "DIGITAL" / "cases"
 SKIP_MARKERS = ("CMD-DISPATCH-001", "CORE-NOTIMPL-012", "unknown option '--block-import'",
                 "unknown option \"--block-import\"")
+# The oracle's pinned PDK version is not installed under the PDK root (APP-PIN-001): the case cannot run here.
+PDK_MISSING = "APP-PIN-001"
 SKIP = 77
 
 
@@ -145,13 +147,18 @@ def _check_json(case_dir: Path, work: Path, expect: dict) -> list[str]:
     return problems
 
 
-def run_step(cli: Path, pdk_root: Path | None, work: Path, step: dict, timeout: int) -> tuple[int, str]:
-    args = [str(cli), *([f"--pdk-root={pdk_root}"] if pdk_root else []), *step["args"]]
+def run_step(cli: Path, pdk_root: Path | None, work: Path, step: dict, timeout: int,
+             trust: str | None = None) -> tuple[int, str]:
+    """``trust``: the oracle's PDK variant, passed as ``--trust-pdk`` so a batch run sources its startup file."""
+    args = [str(cli), *([f"--pdk-root={pdk_root}"] if pdk_root else []),
+            *(["--trust-pdk", trust] if trust else []), *step["args"]]
     env = {**os.environ, "TZ": "UTC", "LC_ALL": "C"}
     done = subprocess.run(args, cwd=work, env=env, capture_output=True, timeout=timeout, check=False)
     output = done.stdout.decode("utf-8", "replace") + "\n" + done.stderr.decode("utf-8", "replace")
     if any(marker in output for marker in SKIP_MARKERS):
         raise Skip(f"step '{step['name']}': hefesto-cli lacks the digital commands")
+    if PDK_MISSING in output:
+        raise Skip(f"step '{step['name']}': the oracle's PDK is not installed under the PDK root")
     return done.returncode, output
 
 
@@ -176,7 +183,7 @@ def replay_case(cli: Path, case_dir: Path, pdk_root: Path | None = None, timeout
         problems: list[str] = []
         try:
             for step in steps:
-                returncode, output = run_step(cli, pdk_root, work, step, timeout)
+                returncode, output = run_step(cli, pdk_root, work, step, timeout, oracle.get("pdk", {}).get("name"))
                 problems += check_step(case_dir, work, step, returncode, output)
         except Skip as skipped:
             return "SKIP", [str(skipped)]
