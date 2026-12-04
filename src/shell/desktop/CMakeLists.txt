@@ -214,3 +214,18 @@ target_sources(hefesto_shell_desktop PRIVATE
   src/lvs_panel.cpp
   src/lvs_probe.cpp
   src/lvs_window.cpp)
+
+# M10 (openspec/changes/m10-digital-flow tasks 7.2, 7.3, SHELL): the digital-flow
+# block screens' view models (Blocks panel, Block Inspector, Import Block sheet,
+# Place Block dialog, Supply panel), the digital job host, the Digital menu and
+# the halo overlay's provider.
+target_sources(hefesto_shell_desktop PRIVATE
+  src/digital_block_inspector_model.cpp
+  src/digital_block_service.cpp
+  src/digital_blocks_model.cpp
+  src/digital_halo_overlay.cpp
+  src/digital_import_model.cpp
+  src/digital_job_host.cpp
+  src/digital_menu.cpp
+  src/digital_place_model.cpp
+  src/digital_supply_model.cpp)
