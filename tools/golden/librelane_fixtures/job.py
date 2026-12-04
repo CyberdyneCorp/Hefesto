@@ -74,9 +74,10 @@ def fetch_pdk(out: Path, p: dict | None = None) -> Path:
         if _sha256_file(target) != asset["sha256"]:
             raise SystemExit(f"{asset['name']}: SHA-256 differs from pins.toml")
         subprocess.run(["tar", "--zstd", "-xf", str(target), "-C", str(out)], check=True)
-    config = out / pdk["variant"] / "libs.tech" / "librelane" / "config.tcl"
-    if not config.is_file():
-        raise SystemExit(f"{config}: missing; the ciel release has no LibreLane configuration")
+    # open_pdks names the flow configuration folder libs.tech/openlane before 2025 and libs.tech/librelane after.
+    tech = out / pdk["variant"] / "libs.tech"
+    if not any((tech / folder / "config.tcl").is_file() for folder in ("librelane", "openlane")):
+        raise SystemExit(f"{tech}: no librelane/ or openlane/ config.tcl; the ciel release has no flow configuration")
     shutil.rmtree(download)
     return out / pdk["variant"]
 
