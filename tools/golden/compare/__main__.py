@@ -8,6 +8,7 @@ Usage (from tools/golden):
 
 --self-test runs the plot comparators (ps-text, pnm-image, svg-shape; m10-plot-route task 2.3) on
 hand-made pairs (identical, one byte off, one pixel off, different size) and checks each verdict.
+It also runs the density comparators (density-text, density-json; m13-tapeout-fill task 4.3) on theirs.
 
 Exit status: 0 equivalent (self-test passed), 1 different (self-test failed), 2 usage error.
 """
@@ -58,6 +59,45 @@ def self_test(stream=sys.stdout) -> int:
         print(f"{'ok  ' if ok else 'FAIL'} {comparator} {label}: {verdict}", file=stream)
     print(f"self-test: {len(SELF_TEST_PAIRS) - failures}/{len(SELF_TEST_PAIRS)} passed", file=stream)
     return 1 if failures else 0
+
+
+# The density comparators (m13-tapeout-fill task 4.3): density-text (check_density.py report text) and
+# density-json[:tol=<abs>] (hefesto.density/1 reports, exact or against a KLayout deck's projection).
+_DENSITY = (b"Started reading GDS: 12/02/26 10:00:00\nEnded: 12/02/26 10:00:09\n"
+            b"Stepped area density results (total tiles = 1):\n\nMET1 Density:\nTile (0, 0):   0.500\n")
+_REPORT = (b'{"schema": "hefesto.density/1", "rules": [{"id": "MET1", "windows": '
+           b'[{"origin": [0, 0], "value": 0.5, "pass": true}]}]}')
+_DECK = b'{"schema": "hefesto.density/1", "rules": [{"id": "MET1", "failing_windows": []}]}'
+DENSITY_SELF_TEST_PAIRS = (
+    ("density-text", "identical", _DENSITY, _DENSITY, True),
+    ("density-text", "other time stamps", _DENSITY, _DENSITY.replace(b"10:00:09", b"11:30:00"), True),
+    ("density-text", "one window off", _DENSITY, _DENSITY.replace(b"0.500", b"0.501"), False),
+    ("density-json", "identical", _REPORT, _REPORT, True),
+    ("density-json", "value off", _REPORT, _REPORT.replace(b"0.5,", b"0.5004,"), False),
+    ("density-json:tol=0.001", "value within tolerance", _REPORT, _REPORT.replace(b"0.5,", b"0.5004,"), True),
+    ("density-json:tol=0.001", "deck projection", _DECK, _REPORT, True),
+    ("density-json:tol=0.001", "deck window missing", _DECK, _REPORT.replace(b"true", b"false"), False),
+)
+
+
+# The density pairs run after the plot pairs, with their own summary line (the plot summary is unchanged).
+# A name of its own, so a later wrapper of self_test does not rebind the one this calls.
+_self_test_before_density = self_test
+
+
+def self_test(stream=sys.stdout) -> int:
+    """Run SELF_TEST_PAIRS, then DENSITY_SELF_TEST_PAIRS; 0 when every verdict is the expected one, else 1."""
+    status = _self_test_before_density(stream)
+    failures = 0
+    for comparator, label, expected, actual, should_match in DENSITY_SELF_TEST_PAIRS:
+        result = compare_bytes(expected, actual, comparator)
+        ok = result.equal == should_match
+        failures += not ok
+        verdict = "equivalent" if result.equal else f"different: {result.detail}"
+        print(f"{'ok  ' if ok else 'FAIL'} {comparator} {label}: {verdict}", file=stream)
+    total = len(DENSITY_SELF_TEST_PAIRS)
+    print(f"density self-test: {total - failures}/{total} passed", file=stream)
+    return 1 if failures or status else 0
 
 
 def main(argv: list[str]) -> int:

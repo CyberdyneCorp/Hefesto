@@ -1,0 +1,41 @@
+{
+  "schema": "hefesto.density/1",
+  "reference": {
+    "tool": "KLayout 0.30.0",
+    "deck": "checks/drc_checks/klayout/met_min_ca_density.lydrc",
+    "repo": "https://github.com/efabless/mpw_precheck",
+    "commit": "0941bdc1b62b5c3f99c8683bd11199d330af2ef3"
+  },
+  "rules": [
+    {
+      "id": "li1.pd.1d",
+      "value": 0.3,
+      "pass": true
+    },
+    {
+      "id": "m1.pd.1d",
+      "value": 0.7,
+      "pass": false
+    },
+    {
+      "id": "m2.pd.1d",
+      "value": 0.55,
+      "pass": true
+    },
+    {
+      "id": "m3.pd.1d",
+      "value": 0.5,
+      "pass": true
+    },
+    {
+      "id": "m4.pd.1d",
+      "value": 0.5,
+      "pass": true
+    },
+    {
+      "id": "m5.pd.1d",
+      "value": 0.8,
+      "pass": false
+    }
+  ]
+}

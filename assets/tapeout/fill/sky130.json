@@ -1,0 +1,119 @@
+{
+  "schema": 1,
+  "family": "sky130",
+  "recipes": [
+    {
+      "id": "sky130-fill",
+      "pdks": ["sky130A", "sky130B"],
+      "default": true,
+      "kind": "magic-tiled-style",
+      "tech": "<variant>-GDS.tech",
+      "style": "wafflefill",
+      "variant": "tiled",
+      "tile_um": 700,
+      "halo_um": 1.6,
+      "options": { "clamp": "reference", "gds_layers": "x99" },
+      "rule_set": "sky130-checkdensity",
+      "layers": [
+        { "name": "fomfill", "gds": [65, 99], "source": { "file": "sky130A/libs.tech/magic/sky130A-GDS.tech", "ref": "open_pdks 5740c4a81c42f9fe4af5ef2ee258a99151053d28", "rule": "style wafflefill: calma 65 99", "lines": "1090" } },
+        { "name": "polyfill", "gds": [66, 99], "source": { "file": "sky130A/libs.tech/magic/sky130A-GDS.tech", "ref": "open_pdks 5740c4a81c42f9fe4af5ef2ee258a99151053d28", "rule": "style wafflefill: calma 66 99", "lines": "1097" } },
+        { "name": "lifill", "gds": [67, 99], "source": { "file": "sky130A/libs.tech/magic/sky130A-GDS.tech", "ref": "open_pdks 5740c4a81c42f9fe4af5ef2ee258a99151053d28", "rule": "style wafflefill: calma 67 99", "lines": "1163" } },
+        { "name": "met1fill", "gds": [68, 99], "source": { "file": "sky130A/libs.tech/magic/sky130A-GDS.tech", "ref": "open_pdks 5740c4a81c42f9fe4af5ef2ee258a99151053d28", "rule": "style wafflefill: calma 68 99", "lines": "1221" } },
+        { "name": "met2fill", "gds": [69, 99], "source": { "file": "sky130A/libs.tech/magic/sky130A-GDS.tech", "ref": "open_pdks 5740c4a81c42f9fe4af5ef2ee258a99151053d28", "rule": "style wafflefill: calma 69 99", "lines": "1278" } },
+        { "name": "met3fill", "gds": [70, 99], "source": { "file": "sky130A/libs.tech/magic/sky130A-GDS.tech", "ref": "open_pdks 5740c4a81c42f9fe4af5ef2ee258a99151053d28", "rule": "style wafflefill: calma 70 99", "lines": "1340" } },
+        { "name": "met4fill", "gds": [71, 99], "source": { "file": "sky130A/libs.tech/magic/sky130A-GDS.tech", "ref": "open_pdks 5740c4a81c42f9fe4af5ef2ee258a99151053d28", "rule": "style wafflefill: calma 71 99", "lines": "1410" } },
+        { "name": "met5fill", "gds": [72, 99], "source": { "file": "sky130A/libs.tech/magic/sky130A-GDS.tech", "ref": "open_pdks 5740c4a81c42f9fe4af5ef2ee258a99151053d28", "rule": "style wafflefill: calma 72 99", "lines": "1440" } }
+      ],
+      "blockages": ["fillblock", "obsm1", "obsm2", "obsm3", "obsm4", "obsm5"],
+      "x28_map": [
+        { "from": [65, 99], "to": [23, 28] },
+        { "from": [66, 99], "to": [28, 28] },
+        { "from": [67, 99], "to": [56, 28] },
+        { "from": [68, 99], "to": [36, 28] },
+        { "from": [69, 99], "to": [41, 28] },
+        { "from": [70, 99], "to": [34, 28] },
+        { "from": [71, 99], "to": [51, 28] },
+        { "from": [72, 99], "to": [59, 28] }
+      ],
+      "x28_source": { "file": "sky130A/libs.tech/magic/sky130A-GDS.tech", "ref": "open_pdks 5740c4a81c42f9fe4af5ef2ee258a99151053d28", "rule": "style wafflefill: the commented calma x 28 lines beside each calma x 99", "lines": "1089-1440" },
+      "source": { "file": "sky130/custom/scripts/generate_fill.py", "ref": "open_pdks c6df28c1fccb05c286aa0a15e9c4c7dcd8502607", "rule": "tile 700 um, halo 1.6 um, wafflefill(tiled)", "lines": "180-376" }
+    },
+    {
+      "id": "sky130-fill-extent",
+      "pdks": ["sky130A", "sky130B"],
+      "kind": "magic-tiled-style",
+      "tech": "<variant>-GDS.tech",
+      "style": "wafflefill",
+      "variant": "tiled",
+      "tile_um": 700,
+      "halo_um": 1.6,
+      "options": { "clamp": "extent", "gds_layers": "x99" },
+      "rule_set": "sky130-checkdensity",
+      "note": "sky130-fill with the tile clamp to the extent (Q-TAPEOUT-4).",
+      "layers": [
+        { "name": "fomfill", "gds": [65, 99], "source": { "file": "sky130A/libs.tech/magic/sky130A-GDS.tech", "ref": "open_pdks 5740c4a81c42f9fe4af5ef2ee258a99151053d28", "rule": "style wafflefill: calma 65 99", "lines": "1090" } },
+        { "name": "polyfill", "gds": [66, 99], "source": { "file": "sky130A/libs.tech/magic/sky130A-GDS.tech", "ref": "open_pdks 5740c4a81c42f9fe4af5ef2ee258a99151053d28", "rule": "style wafflefill: calma 66 99", "lines": "1097" } },
+        { "name": "lifill", "gds": [67, 99], "source": { "file": "sky130A/libs.tech/magic/sky130A-GDS.tech", "ref": "open_pdks 5740c4a81c42f9fe4af5ef2ee258a99151053d28", "rule": "style wafflefill: calma 67 99", "lines": "1163" } },
+        { "name": "met1fill", "gds": [68, 99], "source": { "file": "sky130A/libs.tech/magic/sky130A-GDS.tech", "ref": "open_pdks 5740c4a81c42f9fe4af5ef2ee258a99151053d28", "rule": "style wafflefill: calma 68 99", "lines": "1221" } },
+        { "name": "met2fill", "gds": [69, 99], "source": { "file": "sky130A/libs.tech/magic/sky130A-GDS.tech", "ref": "open_pdks 5740c4a81c42f9fe4af5ef2ee258a99151053d28", "rule": "style wafflefill: calma 69 99", "lines": "1278" } },
+        { "name": "met3fill", "gds": [70, 99], "source": { "file": "sky130A/libs.tech/magic/sky130A-GDS.tech", "ref": "open_pdks 5740c4a81c42f9fe4af5ef2ee258a99151053d28", "rule": "style wafflefill: calma 70 99", "lines": "1340" } },
+        { "name": "met4fill", "gds": [71, 99], "source": { "file": "sky130A/libs.tech/magic/sky130A-GDS.tech", "ref": "open_pdks 5740c4a81c42f9fe4af5ef2ee258a99151053d28", "rule": "style wafflefill: calma 71 99", "lines": "1410" } },
+        { "name": "met5fill", "gds": [72, 99], "source": { "file": "sky130A/libs.tech/magic/sky130A-GDS.tech", "ref": "open_pdks 5740c4a81c42f9fe4af5ef2ee258a99151053d28", "rule": "style wafflefill: calma 72 99", "lines": "1440" } }
+      ],
+      "blockages": ["fillblock", "obsm1", "obsm2", "obsm3", "obsm4", "obsm5"],
+      "x28_map": [
+        { "from": [65, 99], "to": [23, 28] },
+        { "from": [66, 99], "to": [28, 28] },
+        { "from": [67, 99], "to": [56, 28] },
+        { "from": [68, 99], "to": [36, 28] },
+        { "from": [69, 99], "to": [41, 28] },
+        { "from": [70, 99], "to": [34, 28] },
+        { "from": [71, 99], "to": [51, 28] },
+        { "from": [72, 99], "to": [59, 28] }
+      ],
+      "x28_source": { "file": "sky130A/libs.tech/magic/sky130A-GDS.tech", "ref": "open_pdks 5740c4a81c42f9fe4af5ef2ee258a99151053d28", "rule": "style wafflefill: the commented calma x 28 lines beside each calma x 99", "lines": "1089-1440" },
+      "source": { "file": "sky130/custom/scripts/generate_fill.py", "ref": "open_pdks c6df28c1fccb05c286aa0a15e9c4c7dcd8502607", "rule": "tile 700 um, halo 1.6 um, wafflefill(tiled); clamp to the extent (Q-TAPEOUT-4)", "lines": "180-376" }
+    }
+  ],
+  "rule_sets": [
+    {
+      "id": "sky130-checkdensity",
+      "pdks": ["sky130A", "sky130B"],
+      "default": true,
+      "kind": "check-density",
+      "boundary": [{ "name": "prBoundary", "gds": [235, 4] }],
+      "rules": [
+        { "id": "FOM", "layer": "fom_all", "scope": "window", "window_um": 700, "step_um": 70, "min": 0.33, "max": 0.57, "source": { "file": "sky130A/libs.tech/magic/check_density.py", "ref": "open_pdks 5740c4a81c42f9fe4af5ef2ee258a99151053d28", "rule": "FOM Density < 33% / > 57%", "lines": "449-451" } },
+        { "id": "POLY", "layer": "poly_all", "scope": "window", "window_um": 700, "step_um": 70, "blocking": false, "note": "measured and reported, no limit (Q-TAPEOUT-16)", "source": { "file": "sky130A/libs.tech/magic/check_density.py", "ref": "open_pdks 5740c4a81c42f9fe4af5ef2ee258a99151053d28", "rule": "POLY Density (printed, no limit)", "lines": "455-480" } },
+        { "id": "LI1", "layer": "li_all", "scope": "window", "window_um": 700, "step_um": 70, "min": 0.35, "max": 0.60, "source": { "file": "sky130A/libs.tech/magic/check_density.py", "ref": "open_pdks 5740c4a81c42f9fe4af5ef2ee258a99151053d28", "rule": "LI1 Density < 35% / > 60%", "lines": "509-511" } },
+        { "id": "MET1", "layer": "m1_all", "scope": "window", "window_um": 700, "step_um": 70, "min": 0.35, "max": 0.60, "source": { "file": "sky130A/libs.tech/magic/check_density.py", "ref": "open_pdks 5740c4a81c42f9fe4af5ef2ee258a99151053d28", "rule": "MET1 Density < 35% / > 60%", "lines": "541-543" } },
+        { "id": "MET2", "layer": "m2_all", "scope": "window", "window_um": 700, "step_um": 70, "min": 0.35, "max": 0.60, "source": { "file": "sky130A/libs.tech/magic/check_density.py", "ref": "open_pdks 5740c4a81c42f9fe4af5ef2ee258a99151053d28", "rule": "MET2 Density < 35% / > 60%", "lines": "573-575" } },
+        { "id": "MET3", "layer": "m3_all", "scope": "window", "window_um": 700, "step_um": 70, "min": 0.35, "max": 0.60, "source": { "file": "sky130A/libs.tech/magic/check_density.py", "ref": "open_pdks 5740c4a81c42f9fe4af5ef2ee258a99151053d28", "rule": "MET3 Density < 35% / > 60%", "lines": "605-607" } },
+        { "id": "MET4", "layer": "m4_all", "scope": "window", "window_um": 700, "step_um": 70, "min": 0.35, "max": 0.60, "source": { "file": "sky130A/libs.tech/magic/check_density.py", "ref": "open_pdks 5740c4a81c42f9fe4af5ef2ee258a99151053d28", "rule": "MET4 Density < 35% / > 60%", "lines": "638-640" } },
+        { "id": "MET5", "layer": "m5_all", "scope": "window", "window_um": 700, "step_um": 70, "min": 0.45, "max": 0.76, "source": { "file": "sky130A/libs.tech/magic/check_density.py", "ref": "open_pdks 5740c4a81c42f9fe4af5ef2ee258a99151053d28", "rule": "MET5 Density < 45% / > 76%", "lines": "670-672" } },
+        { "id": "FOM.global", "layer": "fom_all", "scope": "global", "min": 0.33, "max": 0.57, "source": { "file": "sky130A/libs.tech/magic/check_density.py", "ref": "open_pdks 5740c4a81c42f9fe4af5ef2ee258a99151053d28", "rule": "Whole-chip FOM Density", "lines": "693-695" } },
+        { "id": "POLY.global", "layer": "poly_all", "scope": "global", "blocking": false, "note": "measured and reported, no limit (Q-TAPEOUT-16)", "source": { "file": "sky130A/libs.tech/magic/check_density.py", "ref": "open_pdks 5740c4a81c42f9fe4af5ef2ee258a99151053d28", "rule": "Whole-chip POLY Density (printed, no limit)", "lines": "698-705" } },
+        { "id": "LI1.global", "layer": "li_all", "scope": "global", "min": 0.35, "max": 0.60, "source": { "file": "sky130A/libs.tech/magic/check_density.py", "ref": "open_pdks 5740c4a81c42f9fe4af5ef2ee258a99151053d28", "rule": "Whole-chip LI1 Density", "lines": "725-727" } },
+        { "id": "MET1.global", "layer": "m1_all", "scope": "global", "min": 0.35, "max": 0.60, "source": { "file": "sky130A/libs.tech/magic/check_density.py", "ref": "open_pdks 5740c4a81c42f9fe4af5ef2ee258a99151053d28", "rule": "Whole-chip MET1 Density", "lines": "743-745" } },
+        { "id": "MET2.global", "layer": "m2_all", "scope": "global", "min": 0.35, "max": 0.60, "source": { "file": "sky130A/libs.tech/magic/check_density.py", "ref": "open_pdks 5740c4a81c42f9fe4af5ef2ee258a99151053d28", "rule": "Whole-chip MET2 Density", "lines": "761-763" } },
+        { "id": "MET3.global", "layer": "m3_all", "scope": "global", "min": 0.35, "max": 0.60, "source": { "file": "sky130A/libs.tech/magic/check_density.py", "ref": "open_pdks 5740c4a81c42f9fe4af5ef2ee258a99151053d28", "rule": "Whole-chip MET3 Density", "lines": "779-781" } },
+        { "id": "MET4.global", "layer": "m4_all", "scope": "global", "min": 0.35, "max": 0.60, "source": { "file": "sky130A/libs.tech/magic/check_density.py", "ref": "open_pdks 5740c4a81c42f9fe4af5ef2ee258a99151053d28", "rule": "Whole-chip MET4 Density", "lines": "797-799" } },
+        { "id": "MET5.global", "layer": "m5_all", "scope": "global", "min": 0.45, "max": 0.76, "source": { "file": "sky130A/libs.tech/magic/check_density.py", "ref": "open_pdks 5740c4a81c42f9fe4af5ef2ee258a99151053d28", "rule": "Whole-chip MET5 Density", "lines": "815-817" } }
+      ]
+    },
+    {
+      "id": "sky130-precheck",
+      "pdks": ["sky130A", "sky130B"],
+      "kind": "native",
+      "boundary": [{ "name": "prBoundary", "gds": [235, 4] }],
+      "rules": [
+        { "id": "li1.pd.1d", "layer": "67/0-4,6-9,11-43,45-* + 56/28", "scope": "global", "max": 0.60, "source": { "file": "checks/drc_checks/klayout/met_min_ca_density.lydrc", "ref": "mpw_precheck 0941bdc1b62b5c3f99c8683bd11199d330af2ef3", "rule": "li1.pd.1d: 0.4 min li1 ca pattern density", "lines": "75-81" } },
+        { "id": "m1.pd.1d", "layer": "68/0-4,6-9,11-43,45-* + 36/28", "scope": "global", "max": 0.60, "source": { "file": "checks/drc_checks/klayout/met_min_ca_density.lydrc", "ref": "mpw_precheck 0941bdc1b62b5c3f99c8683bd11199d330af2ef3", "rule": "m1.pd.1d: 0.4 min m1 ca pattern density", "lines": "85-91" } },
+        { "id": "m2.pd.1d", "layer": "69/0-4,6-9,11-43,45-* + 41/28", "scope": "global", "max": 0.60, "source": { "file": "checks/drc_checks/klayout/met_min_ca_density.lydrc", "ref": "mpw_precheck 0941bdc1b62b5c3f99c8683bd11199d330af2ef3", "rule": "m2.pd.1d: 0.4 min m2 ca pattern density", "lines": "95-101" } },
+        { "id": "m3.pd.1d", "layer": "70/0-4,6-9,11-43,45-* + 34/28", "scope": "global", "max": 0.60, "source": { "file": "checks/drc_checks/klayout/met_min_ca_density.lydrc", "ref": "mpw_precheck 0941bdc1b62b5c3f99c8683bd11199d330af2ef3", "rule": "m3.pd.1d: 0.4 min m3 ca pattern density", "lines": "105-111" } },
+        { "id": "m4.pd.1d", "layer": "71/0-4,6-9,11-43,45-* + 51/28", "scope": "global", "max": 0.60, "source": { "file": "checks/drc_checks/klayout/met_min_ca_density.lydrc", "ref": "mpw_precheck 0941bdc1b62b5c3f99c8683bd11199d330af2ef3", "rule": "m4.pd.1d: 0.4 min m4 ca pattern density", "lines": "115-121" } },
+        { "id": "m5.pd.1d", "layer": "72/0-4,6-9,11-43,45-* + 59/28", "scope": "global", "max": 0.76, "source": { "file": "checks/drc_checks/klayout/met_min_ca_density.lydrc", "ref": "mpw_precheck 0941bdc1b62b5c3f99c8683bd11199d330af2ef3", "rule": "m5.pd.1d: 0.24 min m5 ca pattern density", "lines": "125-131" } }
+      ]
+    }
+  ]
+}

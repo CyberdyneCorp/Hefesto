@@ -1,0 +1,9 @@
+# The KLayout deck run of this case (input/klayout_density.py, a copy of
+# tools/golden/authoring/tapeout_fill_klayout.py).
+schema = 1
+deck = "mpw-precheck"
+mode = "projection"
+
+[[layouts]]
+gds = "input/chip.gds"
+top = "chip"

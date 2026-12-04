@@ -1,0 +1,8 @@
+{
+  "layer_maps": [
+    "x99",
+    "x28"
+  ],
+  "check": "tt precheck layer check",
+  "source": "deck run on Hefesto output (round 3)"
+}
