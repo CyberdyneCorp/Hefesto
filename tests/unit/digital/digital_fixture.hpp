@@ -32,7 +32,7 @@ namespace hefesto::digital::test {
 
 /// A dispatcher with every command registered and an editor attached.
 struct Session {
-  platform::PortableServices services{platform::PortableOptions{{}, {}, true, true}};
+  platform::PortableServices services{platform::PortableOptions{{}, {}, /*in_memory=*/false, /*inline_tasks=*/true}};
   settings::ProjectSettings project;
   cmd::ScriptSession script{project};
   cmd::CommandRegistry registry;

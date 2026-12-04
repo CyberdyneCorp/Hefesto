@@ -46,10 +46,22 @@ struct GdsStructure {
   GdsLabels labels;
 };
 
+/// One SREF or AREF, in database units.
+struct GdsRef {
+  std::string parent;
+  std::string child;
+  bool reflect = false;    // STRANS bit 0 (reflection about the x axis, before rotation)
+  int quarter_turns = 0;   // ANGLE / 90 (other angles are taken as 0)
+  std::vector<std::int32_t> xy;
+  std::int32_t cols = 1;   // AREF COLROW
+  std::int32_t rows = 1;
+};
+
 /// The structure scan of one GDS stream.
 struct GdsSummary {
   std::int64_t db_unit_pm = 1000;  // one database unit in picometres
   std::vector<GdsStructure> structures;
+  std::vector<GdsRef> refs;
 
   [[nodiscard]] const GdsStructure* find(std::string_view name) const;
   /// True when no structure references `name`.

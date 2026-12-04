@@ -1,0 +1,12 @@
+{
+    "MACROS": {
+        "spm": {
+            "gds": [
+                "dir::../spm_final/gds/spm.gds"
+            ],
+            "lef": [
+                "refg::$DESIGN_DIR/lef/spm.lef"
+            ]
+        }
+    }
+}
