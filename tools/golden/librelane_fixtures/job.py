@@ -46,8 +46,11 @@ CIEL = "https://github.com/fossi-foundation/ciel-releases/releases/download"
 KEEP_TOP = ("resolved.json", "flow.log", "warning.log", "error.log")
 KEEP_STEP = ("config.json", "state_in.json", "state_out.json", "runtime.txt")
 STEP_DIR = re.compile(r"^\d+-")
-# Removed, in this order, while a run is over the cap: secondary GDS variants and views Hefesto only attaches.
-CAP_ORDER = ("final/klayout_gds/", "final/mag_gds/", "final/mag/", "final/sdf/", "final/spef/", "final/lib/")
+# Removed, in this order, while a run is over the cap: secondary GDS variants and views Hefesto only attaches,
+# then the unpowered netlist, the JSON header, the extracted SPICE and the DEF (spm-user_project_wrapper: the
+# final/ GDS, powered netlist and DEF alone are about 30 MB).
+CAP_ORDER = ("final/klayout_gds/", "final/mag_gds/", "final/mag/", "final/sdf/", "final/spef/", "final/lib/",
+             "final/nl/", "final/json_h/", "final/spice/", "final/def/")
 GDS_DATE_RECORDS = (0x0102, 0x0502)  # BGNLIB, BGNSTR: 12 date shorts after the header
 
 
