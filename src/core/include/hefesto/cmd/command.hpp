@@ -21,7 +21,12 @@ namespace hefesto::cmd {
 /// `internal`: issued by Hefesto itself, not by the user (e.g. the crash
 /// backup timer's `crash save`); written to the session log but kept out of
 /// the command history, so a replay never repeats it.
-enum class Origin { cli, script, gui, key, touch, plugin, internal };
+/// `agent`: run by a tool of the MCP server or the in-app agent (capability
+/// agent-mcp-server "Tool registry shared with the layout agent",
+/// Q-AGENT-14): it sees the sandboxed file system as `script` does, never
+/// asks the user a question (PromptHost refusal, MCP-TOOL-007) and is
+/// refused the side-channel commands of refuse_for_agent (MCP-TOOL-008).
+enum class Origin { cli, script, gui, key, touch, plugin, internal, agent };
 
 [[nodiscard]] std::string_view origin_name(Origin origin) noexcept;
 
