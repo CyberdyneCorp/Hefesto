@@ -1,0 +1,10 @@
+{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"fuzz","version":"1"}}}
+{"jsonrpc":"2.0","method":"notifications/initialized"}
+{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"edit","arguments":{"steps":3}}}
+{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":9}}
+{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":0}}
+{"jsonrpc":"2.0","id":10,"method":"logging/setLevel","params":{"level":"debug"}}
+{"jsonrpc":"2.0","id":11,"method":"resources/read","params":{"uri":"hefesto://cell/x"}}
+{"jsonrpc":"2.0","id":12,"method":"resources/list","params":{"cursor":"AQ=="}}
+{"jsonrpc":"2.0","id":13,"method":"resources/templates/list"}
+{"jsonrpc":"2.0","id":14,"method":"resources/subscribe","params":{"uri":"hefesto://session"}}
