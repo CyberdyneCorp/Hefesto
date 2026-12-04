@@ -3,10 +3,10 @@
 set ::mcp_r {}
 catch {cellname create top}
 catch {load top}
-catch {box position 0um 0um}
+catch {box values 0um 0um 0um 0um}
 catch {getcell sky130_fd_sc_hd__inv_1 0}
 catch {identify x0}
-catch {box position 5um 0um}
+catch {box values 5um 0um 5um 0um}
 catch {getcell sky130_fd_sc_hd__inv_1 0}
 catch {identify x1}
 if {[catch {proc ::mcp_h {c d} {set out [list $c]; if {$d > 0} {foreach ch [cellname list children $c] {lappend out [::mcp_h $ch [expr {$d - 1}]]}}; return $out}} msg]} {puts stderr "parity: $msg"}

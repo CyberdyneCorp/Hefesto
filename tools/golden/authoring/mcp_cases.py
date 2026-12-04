@@ -523,7 +523,9 @@ def _shift(args: dict, verb: str) -> list[str]:
 
 def _place(args: dict) -> list[str]:
     x, y = args["at"]
-    return [f"box position {um(x)} {um(y)}", f"getcell {args['child']} {args.get('orientation', '0')}",
+    # `box values` with four values creates the box when there is none (Magic's `box position` and `getcell`
+    # need an existing box: "Box tool must be present", CmdAB.c:798; first MCP-MAGIC-04 capture).
+    return [f"box values {um(x)} {um(y)} {um(x)} {um(y)}",f"getcell {args['child']} {args.get('orientation', '0')}",
             f"identify {args['id']}"]
 
 

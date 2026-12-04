@@ -3,7 +3,7 @@
 set ::mcp_r {}
 catch {cellname create t}
 catch {load t}
-if {[catch {box position 2um 0um} msg]} {puts stderr "parity: $msg"}
+if {[catch {box values 2um 0um 2um 0um} msg]} {puts stderr "parity: $msg"}
 if {[catch {getcell sky130_fd_sc_hd__inv_1 90} msg]} {puts stderr "parity: $msg"}
 if {[catch {set ::mcp_r [identify u1]} msg]} {puts stderr "parity: $msg"}
 catch {save t}
