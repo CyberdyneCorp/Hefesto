@@ -33,13 +33,13 @@
 #include "hefesto/diag/sink.hpp"
 #include "hefesto/editor/editor_state.hpp"
 #include "hefesto/mcp/codes.hpp"
-#include "hefesto/mcp/not_implemented.hpp"
+#include "hefesto/mcp/resources/catalogue.hpp"
 #include "hefesto/mcp/safety/audit_log.hpp"
 #include "hefesto/mcp/safety/provenance.hpp"
 #include "hefesto/mcp/scratch/redirecting_file_system.hpp"
 #include "hefesto/mcp/server/call_queue.hpp"
-#include "hefesto/mcp/server/resource_provider.hpp"
 #include "hefesto/mcp/server/server.hpp"
+#include "hefesto/mcp/tools/builtin.hpp"
 #include "hefesto/mcp/tools/registry.hpp"
 #include "hefesto/pdk/commands.hpp"
 #include "hefesto/pdk/manager.hpp"
@@ -55,10 +55,6 @@
 #include "hefesto/script/project.hpp"
 #include "hefesto/ui/bindings.hpp"
 #include "worker_host_posix.hpp"
-
-#if defined(HEFESTO_MCP_BUILTIN_TOOLS)
-#include "hefesto/mcp/tools/builtin.hpp"
-#endif
 
 namespace hefesto::cli {
 
@@ -494,18 +490,6 @@ mcp::ServerConfig server_config(const McpOptions& options, const McpProject& pro
   return config;
 }
 
-void register_tools(mcp::tools::Registry& registry, std::vector<diag::Diagnostic>& notes) {
-#if defined(HEFESTO_MCP_BUILTIN_TOOLS)
-  mcp::tools::register_builtin_tools(registry);
-  static_cast<void>(notes);
-#else
-  // Round 1 integration: the TOOLS workstream's register_builtin_tools is
-  // not in this build yet; the server runs with an empty catalogue.
-  static_cast<void>(registry);
-  notes.push_back(mcp::not_implemented("the built-in MCP tools (register_builtin_tools)"));
-#endif
-}
-
 // The `exit` audit record: the cells whose unsaved changes are discarded
 // (Q-AGENT-18).
 void record_exit(safety::AuditLog& audit, const std::string& session_id, std::vector<std::string> discarded,
@@ -528,11 +512,11 @@ struct Served {
 Served serve(const McpOptions& options, const McpIo& io, const McpProject& project, McpSession& session,
              safety::AuditLog& audit, const std::string& session_id, StdioTransport& transport) {
   mcp::tools::Registry registry;
-  std::vector<diag::Diagnostic> notes = session.startup_diagnostics();
-  register_tools(registry, notes);
-  mcp::EmptyResourceProvider resources;  // RES's Catalogue joins at the round-1 integration
+  mcp::tools::register_builtin_tools(registry);
+  mcp::ServerConfig config = server_config(options, project, session_id);
+  mcp::resources::Catalogue resources{session.editor(), {project.folder.string(), config.grant}};
   mcp::CallQueue queue{mcp::CallQueue::Mode::worker};
-  mcp::Server server{server_config(options, project, session_id), registry, resources, queue, audit};
+  mcp::Server server{std::move(config), registry, resources, queue, audit};
   mcp::SessionHost host;
   host.dispatcher = &session.dispatcher();
   host.editor = &session.editor();
@@ -542,7 +526,7 @@ Served serve(const McpOptions& options, const McpIo& io, const McpProject& proje
   if (project.optin_warning) {
     server.log(*project.optin_warning);
   }
-  for (const auto& note : notes) {
+  for (const auto& note : session.startup_diagnostics()) {
     server.log(note);
   }
   const SignalScope signals{transport, io.handle_signals};
