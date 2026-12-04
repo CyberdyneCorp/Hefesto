@@ -137,3 +137,14 @@ The Waveforms board (`Waveforms.dc.html`) is deferred to a later round. No PNG r
 | Board | File | Screen states | Renders (`docs/images/ui/`) |
 |---|---|---|---|
 | LVS results browser | `LVS-Browser.dc.html` | top bar with the six-state LVS chip (activating it opens the browser); browser card over the canvas with pairs in queue order (status, device and net counts, flattened / black-boxed markers), mismatch groups (net and device fragments by circuit), pin table, property errors, the raw `comp.out` tab, Clear highlights; a probed net outlined on the canvas; not run / running / stale body states; the Schematic tab's Run LVS and the probed wire | none yet |
+
+## M10 digital-flow boards
+
+Design D14 of `openspec/changes/m10-digital-flow` (task 7.1; Q-DIGITAL-33). Drafted in round 1 in the M2–M4/M10 board
+format (shared token `<style>` block, numbered annotation pins, "Notes for SHELL"); the design review sign-off is the
+user's and is pending, recorded in `docs/design/m10-digital-flow-ui-conformance.md`. `canvas.json` places it below the
+M9 LVS board. `DigitalFlowRun.dc.html` (R2) and `DigitalResults.dc.html` (R3) follow. No PNG renders yet.
+
+| Board | File | Screen states | Renders (`docs/images/ui/`) |
+|---|---|---|---|
+| Digital blocks | `DigitalBlocks.dc.html` | Blocks side panel (representation chip, PDK, warnings, abstract-only and other-PDK rows); Block Inspector (views and attachments with size and hash, pins with direction and use, supply pins, checks, metrics); Import Block sheet (source picker run `final/` / `MACROS` entry / loose files, inferred views with correction, check results, abstract-only warning, progress with Cancel); Place Block dialog (µm position, the eight DEF orientations, instance name, grid refusal with nearest positions); Supply panel (per-instance map, check results, strap action); halo overlay; the Digital menu and the iPad-width note (import disabled, DIGITAL-BLOCK-011); console echo | none yet |
