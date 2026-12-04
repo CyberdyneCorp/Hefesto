@@ -3,12 +3,12 @@
 ## Purpose
 Defines pointer tools and the default input bindings:
 - the tool registry and the `tool` command
-- button semantics of the `box`, `wiring`, `netlist` and `rsim` tools, and the Tcl `pick` tool
+- button semantics of the `box`, `wiring` and `netlist` tools, and the Tcl `pick` tool (Magic's `rsim` tool exists only in its non-Tcl build)
 - cursor glyph selection and the `cursor` command
 - the default key and button binding table installed by the system startup file
 - how Hefesto maps these to touch input on iPadOS (decision X-5; the gesture vocabulary is owned by `hefesto-input-and-touch`)
 
-Macro mechanics and key-name syntax are in `ui-command-dispatch`. The box commands are owned by `cmd-box`. Wire operations are owned by `wiring-tool`. Netlist operations are owned by `netlist-window`. Rsim is owned by `irsim-interface`.
+Macro mechanics and key-name syntax are in `ui-command-dispatch`. The box commands are owned by `cmd-box`. Wire operations are owned by `wiring-tool`. The netlist window and the IRSIM interface were removed from Hefesto's scope on 2026-12-03 (Q-LEGACY-149): the netlist tool's actions fail with UI-SCOPE-001 (`ui-command-dispatch`, "Commands of removed capabilities").
 
 ## Requirements
 
@@ -19,7 +19,7 @@ The system SHALL keep at most 10 tools. Each tool SHALL have:
 - a button handler, which may be absent for tools created by `macro copy`
 - a cursor glyph index
 
-Tools SHALL be registered in this order: `box` (cursor 0), `wiring` (cursor 19), `netlist` (cursor 18, only with the netlist module) and `rsim` (cursor 21, only with the rsim module). `box` SHALL be current at startup. Registering an 11th tool SHALL report `Can't add tool "T":  no space in button handler` and SHALL be ignored.
+Tools SHALL be registered in this order: `box` (cursor 0), `wiring` (cursor 19), `netlist` (cursor 18, only with the netlist module) and `rsim` (cursor 21, only with the rsim module). Hefesto registers `box`, `wiring` and `netlist`, as Magic's Tcl build does; the netlist tool's actions fail with UI-SCOPE-001 (see ui-command-dispatch "Commands of removed capabilities"), and Magic's Tcl build has no rsim module. `box` SHALL be current at startup. Registering an 11th tool SHALL report `Can't add tool "T":  no space in button handler` and SHALL be ignored.
 
 In layout windows, button presses and releases SHALL go to the current tool's handler. Key macros SHALL be looked up in the current tool's macro table (see ui-command-dispatch).
 
@@ -96,6 +96,8 @@ The other tools SHALL be button-macro tables with the following defaults, as in 
 | box | `box move bl cursor` | `paint cursor` | `box corner ur cursor` | `box corner bl cursor` | `erase cursor` | `box move ur cursor` | scroll up/down 0.05 w |
 | wiring | trackwire pick | trackwire done | trackwire cancel | `wire incr type ; wire show` | `wire switch` | `wire decr type ; wire show` | `wire incr width ; wire show` / `wire decr width ; wire show` |
 | nettool | `netlist select` | `netlist join` | `netlist terminal` | (none) | (none) | (none) | scroll up/down 0.05 w |
+
+The `nettool` actions run the layout `netlist` command, which fails with UI-SCOPE-001 in Hefesto (see ui-command-dispatch "Commands of removed capabilities").
 | pick | keep selection | start pick-drag | cancel selection | `box corner bl cursor` | start copy-drag | `box move ur cursor` | scroll up/down 0.05 w |
 
 For the box tool, Control_Button1, Control_Button2 and Control_Button3 are `box move bl cursor`, `paint cursor` and `box corner ur cursor`. Control_Button1 is `trackwire current` in wiring.

@@ -30,7 +30,7 @@ The built-in clients SHALL be:
 | `*window` | hidden: names starting with `*` are never listed or opened by users | global window commands |
 | `layout` | visible | default client |
 | `color` | visible | color-map editor |
-| `netlist` | visible, optional module | netlist menu |
+| `netlist` | visible, optional module; its capability was removed from scope, so it cannot be opened and commands sent to it fail with UI-SCOPE-001 (Requirement "Commands of removed capabilities") | netlist menu |
 | `wind3d` | visible, optional module | 3-D view |
 
 A client name typed by a user SHALL be accepted as any unique prefix of a registered name, matched case-sensitively. When the system lists window types (for usage messages), it SHALL list every non-hidden client name, one per line, each preceded by a tab.
@@ -461,3 +461,30 @@ Compatibility: informative
 - **GIVEN** Hefesto running on iPadOS
 - **WHEN** the user types `zoom 2` into the in-app command console
 - **THEN** the command SHALL be dispatched exactly as from Magic's terminal
+
+### Requirement: Commands of removed capabilities
+The capabilities `router-channel`, `router-gate-array`, `router-net2ir`, `netlist-window`, `irsim-interface`, `scheme-interpreter` and `openaccess` were removed from Hefesto's scope on 2026-12-03 (Q-LEGACY-149; `docs/roadmap.md`, M12). Every command of theirs that Magic's Tcl build registers SHALL stay registered in the same table, so that scripts find it and `magic::<cmd>` exists (capability `scripting-api`, Requirement "Command registration in the magic namespace"):
+- in the `layout` table: `*garoute`, `*groute`, `*seeflags`, `channels`, `garoute`, `getnode`, `netlist` (the netlist tool's `netlist select|join|terminal`) and `route`
+- in the `netlist` table: `add`, `cleanup`, `cull`, `dnet`, `dterm`, `extract`, `find`, `flush`, `joinnets`, `netlist`, `print`, `pushbutton`, `ripup`, `savenetlist`, `shownet`, `showterms`, `trace`, `verify` and `writeall`
+
+When run, each SHALL do nothing and fail with UI-SCOPE-001 and the message `<cmd>: not supported in Hefesto (removed from scope 2026-12-03; see docs/roadmap.md M12)`, where `<cmd>` is the command name. The failure is the same in both `magic-compat` modes and with any arguments. It is reported like any failed command, and it is a script error only where a failed command is one (strict mode).
+
+The same message, with `<cmd>` as shown, SHALL answer:
+- `specialopen netlist` (capability `ui-windows-and-views`), as `specialopen netlist`
+- `send netlist …`, as `send netlist`
+- the Tcl `irsim` helper (capability `scripting-api`, Requirement "Generic Tcl helpers defined at startup"), as `irsim`
+
+Magic's `rsim`, `startrsim` and `simcmd` exist only in its non-Tcl build and SHALL NOT be registered. The Scheme interpreter and OpenAccess register no command in Magic's Tcl build.
+
+Compatibility: native
+
+(Hefesto decision: docs/decisions/open-questions/LEGACY.md#Q-LEGACY-151)
+
+#### Scenario: route in either mode
+- **GIVEN** a layout window, with `magic-compat` ON or OFF
+- **WHEN** `route` is executed
+- **THEN** the command SHALL fail with `UI-SCOPE-001` and the message `route: not supported in Hefesto (removed from scope 2026-12-03; see docs/roadmap.md M12)`, and the layout SHALL be unchanged
+
+#### Scenario: Netlist window
+- **WHEN** `specialopen netlist` is executed
+- **THEN** no window SHALL open, and the command SHALL fail with `UI-SCOPE-001` and the message `specialopen netlist: not supported in Hefesto (removed from scope 2026-12-03; see docs/roadmap.md M12)`

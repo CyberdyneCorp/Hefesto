@@ -13,8 +13,9 @@ The contents of most sections are owned by other capabilities:
 - `drc`: see the `drc-*` capabilities.
 - `extract`: see the `extract-*` capabilities.
 - `lef`: see the `lef-*` capabilities.
-- `mzrouter`, `router`, `wiring`, `plowing` and `plot`: see the router, wiring, plow and plot capabilities.
+- `mzrouter`, `wiring`, `plowing` and `plot`: see the maze router, wiring, plow and plot capabilities.
   The `plot` and `mzrouter` sections are interpreted (capabilities `plot-output` and `router-maze`), not only kept as raw lines; their raw lines stay available to the readers.
+- `router`: this capability (Requirement "Router technology section grammar"). The channel router that used it was removed from scope on 2026-12-03 (Q-LEGACY-149); the section is checked and kept as raw lines.
 
 How files are located, loaded, reloaded and scaled is specified in capability `tech-loading-and-scaling`.
 
@@ -214,7 +215,7 @@ Compatibility: exact
 | 13 | `lef` | types, planes | optional | lef-* |
 | 14 | `extract` | types, connect | required | extract-* |
 | 15 | `wiring` | types | optional | wiring capability |
-| 16 | `router` | types | optional | router capabilities |
+| 16 | `router` | types | optional | this capability (Requirement "Router technology section grammar") |
 | 17 | `plowing` | types, connect, contact | optional | plow capability |
 | 18 | `plot` | types | optional | plot capability |
 
@@ -535,3 +536,49 @@ Loading this file gives the following results. The planes, types, contacts and p
 - **WHEN** it is loaded
 - **THEN** the load succeeds with the results listed above
 - **AND** `tech layers` lists the types 9..18 and the built-ins magnet, fence, rotate (see capability `tech-command`)
+
+### Requirement: Router technology section grammar
+The technology file `router` section SHALL be parsed with the following grammar, each statement on one line, keywords compared case-sensitively by exact string match:
+
+```ebnf
+router_section = "router" , NL , { router_stmt , NL } , "end" ;
+router_stmt    = layer_stmt | contacts_stmt | grid_stmt ;
+layer_stmt     = ( "layer1" | "layer2" ) , type_name , width , { obstacle_types , separation } ;
+contacts_stmt  = "contacts" , type_name , width , [ metal_surround , poly_surround ] ;
+grid_stmt      = "gridspacing" , integer ;
+obstacle_types = type_list ;      (* comma-separated type names / aliases, as in other tech sections *)
+width          = integer ;        (* > 0 *)
+separation     = integer ;        (* >= 0 *)
+metal_surround = integer ;        (* >= 0, must be an integer literal *)
+poly_surround  = integer ;        (* >= 0, must be an integer literal *)
+```
+
+The channel and gate-array routers that used this section were removed from Hefesto's scope on 2026-12-03 (Q-LEGACY-149), but technology files keep it. Every line SHALL therefore be checked as Magic checks it, in both `magic-compat` modes, and SHALL be kept with the technology as written. The PostScript label offset reads the `layer1` and `layer2` widths (capability `plot-output`, Requirement "PostScript labels"; 2 when absent or not positive). The values Magic derives at the end of the section (contact offset, per-type paint separations, subcell separations, and their rescaling by `scalegrid`) SHALL NOT be computed: only the removed `route tech` command printed them (Q-LEGACY-150).
+
+Each error SHALL be reported at its line as TECH-ROUTER-001. Processing then continues, and the load SHALL NOT fail because of it. Numbers are read as C `atoi` reads them:
+- wrong field count: `Wrong number of arguments in router %s statement.` This covers `layer1`/`layer2` with fewer than three fields, or with an odd trailing field (all complete type/separation pairs are checked first); `contacts` with other than three or five fields; and `gridspacing` with other than two.
+- non-positive width: `Layer1 width must be positive; %d is illegal.`, `Layer2 width must be positive; %d is illegal.`, `Contact width must be positive; %d is illegal.`
+- negative separation: `Layer1 obstacle separation must be positive; %d is illegal.` or `Layer2 obstacle separation must be positive: %d is illegal.` (with a colon, as Magic prints it)
+- surround: `Metal contact surround "%s" isn't integral.`, `Metal contact surround "%s" mustn't be negative.` and the same two for `Poly`
+- non-positive grid spacing: `Gridspacing must be positive; %d is illegal.`
+- any other keyword: `Unknown router statement "%s".`
+
+An unknown or ambiguous type name or type list SHALL report the usual type-name message of the technology reader. That message does not fail the load either.
+
+Compatibility: exact
+(Magic ref: router/rtrTech.c:70-330, scmos/scmos.tech.in router section)
+
+#### Scenario: scmos router section
+- **GIVEN** the section `layer1 metal1 3 allMetal1 3` / `layer2 metal2 3 allMetal2 4 allPoly,allDiff 1` / `contacts m2contact 4` / `gridspacing 8`
+- **WHEN** the technology is loaded, in either `magic-compat` mode
+- **THEN** no router message is reported, the load succeeds and the four lines are kept with the technology
+
+#### Scenario: Negative separation ignored
+- **GIVEN** `layer1 metal1 3 poly -1`
+- **WHEN** the line is parsed
+- **THEN** the error `Layer1 obstacle separation must be positive; -1 is illegal.` is reported and the technology still loads
+
+#### Scenario: PDK technology files
+- **GIVEN** the sky130A, gf180mcuD or ihp-sg13g2 technology file, whose `router` section is empty
+- **WHEN** it is loaded in either `magic-compat` mode
+- **THEN** no router message is reported and the load succeeds

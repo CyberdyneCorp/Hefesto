@@ -189,7 +189,10 @@ class LoadClient final : public SectionClient {
     s_.d.raw_sections.push_back(RawSection{section_name(section), {}});
   }
 
-  bool raw_line(int /*section*/, const TechLine& line) {
+  bool raw_line(int section, const TechLine& line) {
+    if (section == kSecRouter) {
+      router_line(s_, Tokens{line.tokens});  // RtrTechLine's messages; never rejects the line
+    }
     s_.d.raw_sections.back().lines.push_back(RawLine{line.tokens, line.where.file, line.where.line});
     return true;
   }

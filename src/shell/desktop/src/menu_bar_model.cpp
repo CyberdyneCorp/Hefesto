@@ -51,6 +51,9 @@ MenuBarItem from_wrapper(const gui::WrapperMenuItem& w, const MenuBarInputs& inp
   if (const auto later = later_milestone(w.command)) {
     item.enabled = false;
     item.tooltip = item.label + ": arrives in " + std::string{*later};
+  } else if (removed_from_scope(w.command)) {
+    item.enabled = false;
+    item.tooltip = item.label + ": not supported in Hefesto (removed from scope 2026-12-03)";
   } else if (inputs.layout_read_only && saves_layout(w.command)) {
     item.enabled = false;
     item.tooltip = item.label + ": off, the layout is read-only";
@@ -181,9 +184,12 @@ bool saves_layout(std::string_view command) {
   return command == "magic::promptsave magic" || command == "magic::prompt_dialog save";
 }
 
-std::optional<std::string_view> later_milestone(std::string_view command) {
-  if (command == "magic::specialopen netlist") return "M12";
-  return std::nullopt;
+std::optional<std::string_view> later_milestone(std::string_view /*command*/) {
+  return std::nullopt;  // none left: 3D Display arrived in M10; the netlist window was removed from scope
+}
+
+bool removed_from_scope(std::string_view command) {
+  return command == "magic::specialopen netlist";
 }
 
 MenuBarView menu_bar_view(const gui::WrapperMenuModel& wrapper, const script::MenuModel& pdk_menus,

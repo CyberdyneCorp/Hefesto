@@ -2,43 +2,45 @@
 
 Cases to be captured later by running Magic 8.3.694 (commit fc5daa9e) headless (`magic -dnull -noconsole`). Unless stated, the technology is `scmos` (`scmos/scmos.tech.in`, which has `router`, `mzrouter`, `plowing` and `wiring` sections) and coordinates are internal units. Capture files go next to this document under `<ID>/`.
 
+Retired 2026-12-03 (user decision, Q-LEGACY-149): the cases of the capabilities removed from scope — LEG-CH-01..26 (`router-channel`), LEG-GA-01..07 (`router-gate-array`), LEG-N2I-01..02 (`router-net2ir`), LEG-NL-01..10 (`netlist-window`) and LEG-SIM-01..07 (`irsim-interface`). They were never authored, so they have no inputs, captures, `deviations.toml` entries or replay wiring; their rows stay below for the record and their ids are never reused. The commands they exercised now fail with UI-SCOPE-001 (unit tests `tests/unit/ui/removed_commands_test.cpp`), and the `router` section grammar of LEG-CH-02 is covered by `tests/unit/tech/router_section_test.cpp`.
+
 | ID | capability | input description (tech, layout, commands) | what to capture | requirement(s) covered |
 |---|---|---|---|---|
-| LEG-CH-01 | router-channel | scmos; empty cell; `route tech`, `route settings` | stdout text | Derived router technology values; route command dispatch and parameters |
-| LEG-CH-02 | router-channel | tech with `router` section having odd trailing field, negative separation, bad gridspacing | tech-load error messages; `route tech` | Router technology section grammar |
-| LEG-CH-03 | router-channel | empty cell, box (0,0)-(40,24), origin 0; `channels` | feedback list (`feedback save`) | Routing area rounding; channels command |
-| LEG-CH-04 | router-channel | one subcell bbox (16,16)-(32,32) in box (-4,-4)-(76,76); `channels` | saved feedback rectangles | Channel decomposition |
-| LEG-CH-05 | router-channel | 3×2 array of identical subcells with gaps; `channels` | saved feedback rectangles | Channel decomposition (array elements, corner choice) |
-| LEG-CH-06 | router-channel | two subcells with labels `a`,`b` on metal1, netlist {u0/a,u1/a}; `route` | resulting `.mag` paint of edit cell; stdout | Routing flow; Global routing; Greedy channel router; Channel paint-back geometry; Stem paint geometry |
-| LEG-CH-07 | router-channel | same as 06 with `route metal` toggled off | `.mag` | Metal maximization |
-| LEG-CH-08 | router-channel | same as 06 with `route vias 0` and `route vias 10` | `.mag` (two runs) | Metal maximization |
-| LEG-CH-09 | router-channel | 6 nets crossing one channel with density > tracks | feedback list, stdout error count | Greedy channel router (density error, end connection errors) |
-| LEG-CH-10 | router-channel | metal1 obstacle (10,10)-(13,13) inside channel origin (-8,-8); `route` with net around it | `.mag`, feedback | Channel obstacle map; Hazards |
-| LEG-CH-11 | router-channel | terminal on ndiff with mazestems off, then on | feedback text; `.mag` | Terminal stems outside channels |
-| LEG-CH-12 | router-channel | routed cell from LEG-CH-06; `route viamin` | stdout count; `.mag` | Via minimization |
-| LEG-CH-13 | router-channel | `route end 2.5`, `route jog 3`, `route obstacle 0.5`, `route steady 2`, then route LEG-CH-06 layout | `.mag` | Greedy channel router (parameters) |
-| LEG-CH-14 | router-channel | `route s`, `route bogus`, `route vias x` | stderr text | route command dispatch and parameters |
-| LEG-CH-15 | router-channel | channel file (`route *file`) W=4 L=6: left pin 2 and right pin 2 net 1, no obstacles | ASCII result dump; painted wiring | Greedy router: column sequence; Greedy router: extension and end of channel |
-| LEG-CH-16 | router-channel | channel file W=6: top pin net a and bottom pin net b in the same column with only track 3 free (others occupied); repeat with only track 2 free | result dump; error messages | Greedy router: feasible top and bottom connections |
-| LEG-CH-17 | router-channel | channel file W=6: nets split on tracks (1,3) and (4,6) with no remaining pins | result dump | Greedy router: collapsing split nets |
-| LEG-CH-18 | router-channel | channel file W=7 with split net on 2 and 6; `route jog 1` vs `route jog 3` | result dumps | Greedy router: reducing the range of split nets |
-| LEG-CH-19 | router-channel | channel file with rising net (pin on top 3 columns ahead); `route steady 1` vs `route steady 5` | result dumps | Greedy router: rising and falling runs; Greedy router: vacating tracks |
-| LEG-CH-20 | router-channel | channel file with 3 right pins on one net; `route end 0.5`, `1.0`, `5.0` | result dumps; error counts | Greedy router: nets, end distance and density; Greedy router: uncollapse near the end; Q-LEGACY-77 |
-| LEG-CH-21 | router-channel | channel file with layer-1-only, layer-2-only and both-layer obstacle letters | result dump including contacts | Greedy router: column flags; Greedy router: extension and end of channel |
-| LEG-CH-22 | router-channel | layout routed with `route` where the first attempt has errors: channel taller than wide | `.mag` paint; feedback list | Greedy router: orientation and retry |
-| LEG-CH-23 | router-channel | 3 nets with equal bounding-box half-perimeter; `route` | order of routed nets (paint and segment ids via `*seeflags`); `.mag` | Priority heap ordering; Global routing |
-| LEG-CH-24 | router-channel | two subcells forming a corridor whose column density saturates; `route` with 4 nets | `.mag`; feedback | Global router channel map; Global router path search |
-| LEG-CH-25 | router-channel | crossing near an obstacle (hazard) with alternative clean crossing; `route` | chosen crossing (paint) | Global router crossing adjustment and cost |
-| LEG-CH-26 | router-channel | L-shaped arrangement of three subcells with corner gaps of 8 vs 16; `channels` | saved feedback rectangles | Channel decomposition (xDist/yDist ties, Q-LEGACY-78) |
-| LEG-GA-01 | router-gate-array | `garoute channel 0 0 40 24`, `garoute channel 16 16 80 80` | stdout/stderr | Channel definition and alignment |
-| LEG-GA-02 | router-gate-array | gate-array layout with cell rows; `garoute generate h gen.cmd`, `garoute generate v gen2.cmd` | generated files | Channel definition generation |
-| LEG-GA-03 | router-gate-array | `garoute route` with no channels; with no `garouter` style (modified tech) | stderr | Gate-array routing flow |
-| LEG-GA-04 | router-gate-array | gate-array layout + generated channels + netlist; `garoute route` | `.mag`, feedback, stdout | Gate-array routing flow; Channel initialization; Internal stem grid line selection; Internal stem pin checks; Simple stems |
-| LEG-GA-05 | router-gate-array | as 04 with `garoute warn` vs `nowarn` and an unreachable terminal | feedback lists | Terminal classification for stems |
-| LEG-GA-06 | router-gate-array | terminals A,B on same grid line in an h river channel | `.mag` | Internal stem pin checks |
-| LEG-GA-07 | router-gate-array | `route mazestems` on, LEG-CH-06 layout with pin buried under obstacles | `.mag`, feedback | Maze-routed stems |
-| LEG-N2I-01 | router-net2ir | feedback file from `find` + `feedback save`, netlist with 2-, 3- and 1-terminal nets and a comment line | stdout and stderr of `net2ir` | Feedback file parsing; Netlist conversion output |
-| LEG-N2I-02 | router-net2ir | wrong arg count; missing file | stderr, exit status | net2ir invocation |
+| LEG-CH-01 | router-channel — **retired 2026-12-03** (Q-LEGACY-149) | scmos; empty cell; `route tech`, `route settings` | stdout text | Derived router technology values; route command dispatch and parameters |
+| LEG-CH-02 | router-channel — **retired 2026-12-03** (Q-LEGACY-149) | tech with `router` section having odd trailing field, negative separation, bad gridspacing | tech-load error messages; `route tech` | Router technology section grammar |
+| LEG-CH-03 | router-channel — **retired 2026-12-03** (Q-LEGACY-149) | empty cell, box (0,0)-(40,24), origin 0; `channels` | feedback list (`feedback save`) | Routing area rounding; channels command |
+| LEG-CH-04 | router-channel — **retired 2026-12-03** (Q-LEGACY-149) | one subcell bbox (16,16)-(32,32) in box (-4,-4)-(76,76); `channels` | saved feedback rectangles | Channel decomposition |
+| LEG-CH-05 | router-channel — **retired 2026-12-03** (Q-LEGACY-149) | 3×2 array of identical subcells with gaps; `channels` | saved feedback rectangles | Channel decomposition (array elements, corner choice) |
+| LEG-CH-06 | router-channel — **retired 2026-12-03** (Q-LEGACY-149) | two subcells with labels `a`,`b` on metal1, netlist {u0/a,u1/a}; `route` | resulting `.mag` paint of edit cell; stdout | Routing flow; Global routing; Greedy channel router; Channel paint-back geometry; Stem paint geometry |
+| LEG-CH-07 | router-channel — **retired 2026-12-03** (Q-LEGACY-149) | same as 06 with `route metal` toggled off | `.mag` | Metal maximization |
+| LEG-CH-08 | router-channel — **retired 2026-12-03** (Q-LEGACY-149) | same as 06 with `route vias 0` and `route vias 10` | `.mag` (two runs) | Metal maximization |
+| LEG-CH-09 | router-channel — **retired 2026-12-03** (Q-LEGACY-149) | 6 nets crossing one channel with density > tracks | feedback list, stdout error count | Greedy channel router (density error, end connection errors) |
+| LEG-CH-10 | router-channel — **retired 2026-12-03** (Q-LEGACY-149) | metal1 obstacle (10,10)-(13,13) inside channel origin (-8,-8); `route` with net around it | `.mag`, feedback | Channel obstacle map; Hazards |
+| LEG-CH-11 | router-channel — **retired 2026-12-03** (Q-LEGACY-149) | terminal on ndiff with mazestems off, then on | feedback text; `.mag` | Terminal stems outside channels |
+| LEG-CH-12 | router-channel — **retired 2026-12-03** (Q-LEGACY-149) | routed cell from LEG-CH-06; `route viamin` | stdout count; `.mag` | Via minimization |
+| LEG-CH-13 | router-channel — **retired 2026-12-03** (Q-LEGACY-149) | `route end 2.5`, `route jog 3`, `route obstacle 0.5`, `route steady 2`, then route LEG-CH-06 layout | `.mag` | Greedy channel router (parameters) |
+| LEG-CH-14 | router-channel — **retired 2026-12-03** (Q-LEGACY-149) | `route s`, `route bogus`, `route vias x` | stderr text | route command dispatch and parameters |
+| LEG-CH-15 | router-channel — **retired 2026-12-03** (Q-LEGACY-149) | channel file (`route *file`) W=4 L=6: left pin 2 and right pin 2 net 1, no obstacles | ASCII result dump; painted wiring | Greedy router: column sequence; Greedy router: extension and end of channel |
+| LEG-CH-16 | router-channel — **retired 2026-12-03** (Q-LEGACY-149) | channel file W=6: top pin net a and bottom pin net b in the same column with only track 3 free (others occupied); repeat with only track 2 free | result dump; error messages | Greedy router: feasible top and bottom connections |
+| LEG-CH-17 | router-channel — **retired 2026-12-03** (Q-LEGACY-149) | channel file W=6: nets split on tracks (1,3) and (4,6) with no remaining pins | result dump | Greedy router: collapsing split nets |
+| LEG-CH-18 | router-channel — **retired 2026-12-03** (Q-LEGACY-149) | channel file W=7 with split net on 2 and 6; `route jog 1` vs `route jog 3` | result dumps | Greedy router: reducing the range of split nets |
+| LEG-CH-19 | router-channel — **retired 2026-12-03** (Q-LEGACY-149) | channel file with rising net (pin on top 3 columns ahead); `route steady 1` vs `route steady 5` | result dumps | Greedy router: rising and falling runs; Greedy router: vacating tracks |
+| LEG-CH-20 | router-channel — **retired 2026-12-03** (Q-LEGACY-149) | channel file with 3 right pins on one net; `route end 0.5`, `1.0`, `5.0` | result dumps; error counts | Greedy router: nets, end distance and density; Greedy router: uncollapse near the end; Q-LEGACY-77 |
+| LEG-CH-21 | router-channel — **retired 2026-12-03** (Q-LEGACY-149) | channel file with layer-1-only, layer-2-only and both-layer obstacle letters | result dump including contacts | Greedy router: column flags; Greedy router: extension and end of channel |
+| LEG-CH-22 | router-channel — **retired 2026-12-03** (Q-LEGACY-149) | layout routed with `route` where the first attempt has errors: channel taller than wide | `.mag` paint; feedback list | Greedy router: orientation and retry |
+| LEG-CH-23 | router-channel — **retired 2026-12-03** (Q-LEGACY-149) | 3 nets with equal bounding-box half-perimeter; `route` | order of routed nets (paint and segment ids via `*seeflags`); `.mag` | Priority heap ordering; Global routing |
+| LEG-CH-24 | router-channel — **retired 2026-12-03** (Q-LEGACY-149) | two subcells forming a corridor whose column density saturates; `route` with 4 nets | `.mag`; feedback | Global router channel map; Global router path search |
+| LEG-CH-25 | router-channel — **retired 2026-12-03** (Q-LEGACY-149) | crossing near an obstacle (hazard) with alternative clean crossing; `route` | chosen crossing (paint) | Global router crossing adjustment and cost |
+| LEG-CH-26 | router-channel — **retired 2026-12-03** (Q-LEGACY-149) | L-shaped arrangement of three subcells with corner gaps of 8 vs 16; `channels` | saved feedback rectangles | Channel decomposition (xDist/yDist ties, Q-LEGACY-78) |
+| LEG-GA-01 | router-gate-array — **retired 2026-12-03** (Q-LEGACY-149) | `garoute channel 0 0 40 24`, `garoute channel 16 16 80 80` | stdout/stderr | Channel definition and alignment |
+| LEG-GA-02 | router-gate-array — **retired 2026-12-03** (Q-LEGACY-149) | gate-array layout with cell rows; `garoute generate h gen.cmd`, `garoute generate v gen2.cmd` | generated files | Channel definition generation |
+| LEG-GA-03 | router-gate-array — **retired 2026-12-03** (Q-LEGACY-149) | `garoute route` with no channels; with no `garouter` style (modified tech) | stderr | Gate-array routing flow |
+| LEG-GA-04 | router-gate-array — **retired 2026-12-03** (Q-LEGACY-149) | gate-array layout + generated channels + netlist; `garoute route` | `.mag`, feedback, stdout | Gate-array routing flow; Channel initialization; Internal stem grid line selection; Internal stem pin checks; Simple stems |
+| LEG-GA-05 | router-gate-array — **retired 2026-12-03** (Q-LEGACY-149) | as 04 with `garoute warn` vs `nowarn` and an unreachable terminal | feedback lists | Terminal classification for stems |
+| LEG-GA-06 | router-gate-array — **retired 2026-12-03** (Q-LEGACY-149) | terminals A,B on same grid line in an h river channel | `.mag` | Internal stem pin checks |
+| LEG-GA-07 | router-gate-array — **retired 2026-12-03** (Q-LEGACY-149) | `route mazestems` on, LEG-CH-06 layout with pin buried under obstacles | `.mag`, feedback | Maze-routed stems |
+| LEG-N2I-01 | router-net2ir — **retired 2026-12-03** (Q-LEGACY-149) | feedback file from `find` + `feedback save`, netlist with 2-, 3- and 1-terminal nets and a comment line | stdout and stderr of `net2ir` | Feedback file parsing; Netlist conversion output |
+| LEG-N2I-02 | router-net2ir — **retired 2026-12-03** (Q-LEGACY-149) | wrong arg count; missing file | stderr, exit status | net2ir invocation |
 | LEG-MZ-01 | router-maze | scmos; `iroute saveParameters p.ir` | file content | saveParameters file format; Width and spacing derivation from DRC |
 | LEG-MZ-02 | router-maze | tech variants: statement before `style`, duplicate plane layer, bad contact line | tech-load messages; `iroute layers`, `iroute contacts` | mzrouter section grammar |
 | LEG-MZ-03 | router-maze-iroute | two metal1 labels A,B 100 apart, no obstacles; `iroute route -slabel A -dlabel B` | `.mag`, stdout | Route results; Segment and contact cost model; Path to paint conversion |
@@ -104,27 +106,27 @@ Cases to be captured later by running Magic 8.3.694 (commit fc5daa9e) headless (
 | LEG-WR-05 | wiring-tool | `wire increment layer`, `wire decrement width 2`, `wire values`, `wire width` | stdout | Contact placement; wire show, values and width |
 | LEG-WR-06 | wiring-tool | `wire segment metal1 4 0 0 20 0`, with `-noendcap`, 45° path `0 0 20 20 40 20`, file form | `.mag` | wire segment |
 | LEG-WR-07 | wiring-tool | `wire bogus`; `wire segment metal1 x 0 0 1 1`; `wire leg` before any `wire type` | stderr, `.mag` | wire command dispatch; Wire legs (Q-LEGACY-51) |
-| LEG-NL-01 | netlist-window | read example `.net` (header, comments, separators, duplicate terminal); `savenetlist out` | `out.net`, stderr | Netlist file grammar; Netlist file writing; Netlist enumeration order |
-| LEG-NL-02 | netlist-window | 200 terminal names in 40 nets (forces hash table growth); `savenetlist` | `.net` file | Netlist enumeration order |
-| LEG-NL-03 | netlist-window | bad header file; missing file | stderr | Netlist file grammar; Netlist selection and file lookup |
-| LEG-NL-04 | netlist-window | `add`, `dterm`, `dnet`, `joinnets`, `print`, undo/redo sequence | stdout, saved file | Netlist editing operations |
-| LEG-NL-05 | netlist-window | partially wired layout with an open and a short; `verify` | stdout/stderr, feedback list | Verify |
-| LEG-NL-06 | netlist-window | same layout; `cull` | stdout, saved netlist | Cull |
-| LEG-NL-07 | netlist-window | `extract` over a wire touching 3 subcell labels, one already in a net | stdout, netlist | Extract, ripup, trace and show |
-| LEG-NL-08 | netlist-window | `find in` under box; `feedback save` | feedback file | Extract, ripup, trace and show (find) |
-| LEG-NL-09 | netlist-window | `ripup`, `ripup netlist` | `.mag` | Extract, ripup, trace and show |
-| LEG-NL-10 | netlist-window | routing netlist build for LEG-CH-06 with a single-terminal net and missing terminal | stderr, feedback | Netlist resolution for routing |
-| LEG-SIM-01 | irsim-interface | hierarchical cell: top with label `out`, subcell node `u1/n1` connected; select wire; `getnode` | stdout | getnode command forms; Hierarchical node names; Node name preference order |
-| LEG-SIM-02 | irsim-interface | as 01 with `getnode alias on` | stdout (alias lines) | Hierarchical node names |
-| LEG-SIM-03 | irsim-interface | net labelled `vdd!` in two subcells; `getnode` with globals on and off | stdout | Node name preference order; Hierarchical node names |
-| LEG-SIM-04 | irsim-interface | select transistor gate poly and source diff; `getnode fast` | stdout (`@=g`, `@=s` names) | Fast node names |
-| LEG-SIM-05 | irsim-interface | `getnode abort vdd!` then getnode on vdd net | stdout | Abort names |
-| LEG-SIM-06 | irsim-interface | unlabelled node in subcell (generated `#` names) vs labelled alias | stdout | Node name preference order |
-| LEG-SIM-07 | irsim-interface | `getnode bogus`, `getnode alias`, `getnode globals` | stdout/stderr | getnode command forms |
+| LEG-NL-01 | netlist-window — **retired 2026-12-03** (Q-LEGACY-149) | read example `.net` (header, comments, separators, duplicate terminal); `savenetlist out` | `out.net`, stderr | Netlist file grammar; Netlist file writing; Netlist enumeration order |
+| LEG-NL-02 | netlist-window — **retired 2026-12-03** (Q-LEGACY-149) | 200 terminal names in 40 nets (forces hash table growth); `savenetlist` | `.net` file | Netlist enumeration order |
+| LEG-NL-03 | netlist-window — **retired 2026-12-03** (Q-LEGACY-149) | bad header file; missing file | stderr | Netlist file grammar; Netlist selection and file lookup |
+| LEG-NL-04 | netlist-window — **retired 2026-12-03** (Q-LEGACY-149) | `add`, `dterm`, `dnet`, `joinnets`, `print`, undo/redo sequence | stdout, saved file | Netlist editing operations |
+| LEG-NL-05 | netlist-window — **retired 2026-12-03** (Q-LEGACY-149) | partially wired layout with an open and a short; `verify` | stdout/stderr, feedback list | Verify |
+| LEG-NL-06 | netlist-window — **retired 2026-12-03** (Q-LEGACY-149) | same layout; `cull` | stdout, saved netlist | Cull |
+| LEG-NL-07 | netlist-window — **retired 2026-12-03** (Q-LEGACY-149) | `extract` over a wire touching 3 subcell labels, one already in a net | stdout, netlist | Extract, ripup, trace and show |
+| LEG-NL-08 | netlist-window — **retired 2026-12-03** (Q-LEGACY-149) | `find in` under box; `feedback save` | feedback file | Extract, ripup, trace and show (find) |
+| LEG-NL-09 | netlist-window — **retired 2026-12-03** (Q-LEGACY-149) | `ripup`, `ripup netlist` | `.mag` | Extract, ripup, trace and show |
+| LEG-NL-10 | netlist-window — **retired 2026-12-03** (Q-LEGACY-149) | routing netlist build for LEG-CH-06 with a single-terminal net and missing terminal | stderr, feedback | Netlist resolution for routing |
+| LEG-SIM-01 | irsim-interface — **retired 2026-12-03** (Q-LEGACY-149) | hierarchical cell: top with label `out`, subcell node `u1/n1` connected; select wire; `getnode` | stdout | getnode command forms; Hierarchical node names; Node name preference order |
+| LEG-SIM-02 | irsim-interface — **retired 2026-12-03** (Q-LEGACY-149) | as 01 with `getnode alias on` | stdout (alias lines) | Hierarchical node names |
+| LEG-SIM-03 | irsim-interface — **retired 2026-12-03** (Q-LEGACY-149) | net labelled `vdd!` in two subcells; `getnode` with globals on and off | stdout | Node name preference order; Hierarchical node names |
+| LEG-SIM-04 | irsim-interface — **retired 2026-12-03** (Q-LEGACY-149) | select transistor gate poly and source diff; `getnode fast` | stdout (`@=g`, `@=s` names) | Fast node names |
+| LEG-SIM-05 | irsim-interface — **retired 2026-12-03** (Q-LEGACY-149) | `getnode abort vdd!` then getnode on vdd net | stdout | Abort names |
+| LEG-SIM-06 | irsim-interface — **retired 2026-12-03** (Q-LEGACY-149) | unlabelled node in subcell (generated `#` names) vs labelled alias | stdout | Node name preference order |
+| LEG-SIM-07 | irsim-interface — **retired 2026-12-03** (Q-LEGACY-149) | `getnode bogus`, `getnode alias`, `getnode globals` | stdout/stderr | getnode command forms |
 
 ## Authoring status
 
 Case directories under `cases/` hold the inputs; `expected/` comes from the CI capture (golden-capture.yml).
 Generated by `tools/golden/authoring/legacy_cases.py` (M10, 33; openspec/changes/m10-plot-route design D19, task 2.5): LEG-MZ-01..33. scmos comes from Magic's `scmos.tech.in` as an `[[external]]` generated input; LEG-MZ-02 loads a small Hefesto-authored technology with the `mzrouter` grammar errors, LEG-MZ-32 and -33 (added by the round 0 review) two variants of it with an explicit `spacing` statement and with two `style irouter` blocks, and LEG-MZ-27 runs on sky130A. Routed cells are saved and compared as `.mag` files (timestamp masked). LEG-MZ-28 runs under `timeout -s KILL 120` and records its exit status (`exit.txt`; 137 is the outcome "hang" of Q-LEGACY-40) and collects `routed.mag` only when the route ends; LEG-MZ-11 `source`s the `saveParameters` file in Magic's Tcl build (Q-LEGACY-44). `legacy_cases.py --deviations` writes their deferral block of `deviations.toml` (INTEGRATION applies it); LEG-MZ-29 keeps Q-LEGACY-38 after it replays.
 
-Not authored: the LEG-CH, LEG-GA, LEG-N2I, LEG-PL, LEG-WR, LEG-NL and LEG-SIM cases (later milestones).
+Not authored: the LEG-PL and LEG-WR cases (later milestones). LEG-CH, LEG-GA, LEG-N2I, LEG-NL and LEG-SIM are retired (see above).

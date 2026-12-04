@@ -24,6 +24,9 @@ inline constexpr std::string_view kMacroName = "UI-MACRO-001";
 inline constexpr std::string_view kMacroTable = "UI-MACRO-002";
 inline constexpr std::string_view kUnmatchedQuote = "UI-PARSE-001";
 inline constexpr std::string_view kReport = "UI-REPORT-001";
+/// A command of a capability removed from scope on 2026-12-03
+/// (hefesto/ui/removed_scope.hpp).
+inline constexpr std::string_view kRemovedFromScope = "UI-SCOPE-001";
 inline constexpr std::string_view kSource = "UI-SOURCE-001";
 inline constexpr std::string_view kStack = "UI-STACK-001";
 inline constexpr std::string_view kSuspend = "UI-SUSPEND-001";

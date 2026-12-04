@@ -199,11 +199,11 @@ TEST_CASE("Generic helpers", "[cap:scripting-api][req:Generic Tcl helpers define
   f.take_printed();
   CHECK(f.value("netgen -batch lvs") == "");
   CHECK(f.value("xcircuit") == "");
-  CHECK(f.value("irsim") == "");
+  CHECK(f.value("irsim") == "");  // irsim-interface removed from scope: reported, no script error
   const std::string printed = f.take_printed();
   CHECK(printed.find("\"lvs\"") != std::string::npos);
   CHECK(printed.find("\"xcircuit\" is not available") != std::string::npos);
-  CHECK(printed.find("\"irsim\"") != std::string::npos);
+  CHECK(printed.find("irsim: not supported in Hefesto (removed from scope 2026-12-03") != std::string::npos);
   CHECK(f.value("list $UsingIRSIM $UsingXCircuit $UsingNetgen") == "0 0 0");
   CHECK(f.value("magic::drcstate busy") == "");
   CHECK(f.value("namespace origin drcstate") == "::magic::drcstate");

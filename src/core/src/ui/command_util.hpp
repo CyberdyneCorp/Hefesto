@@ -88,5 +88,6 @@ bool register_macro_commands(cmd::CommandRegistry& registry);
 bool register_tool_commands(cmd::CommandRegistry& registry);
 bool register_stack_commands(cmd::CommandRegistry& registry);
 bool register_measure_commands(cmd::CommandRegistry& registry);
+bool register_removed_commands(cmd::CommandRegistry& registry);
 
 }  // namespace hefesto::ui::detail

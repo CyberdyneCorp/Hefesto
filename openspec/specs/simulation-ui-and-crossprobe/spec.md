@@ -104,8 +104,8 @@ Compatibility: native
 - **THEN** the panel SHALL span 5 ns to 15 ns, and the y range SHALL be unchanged
 
 ### Requirement: Probing a layout net
-Selecting a net in the layout and choosing "probe" SHALL resolve the net to a simulation vector and add it as a trace. Selection works as in `getnode` (capability `irsim-interface`); this and the naming rule below apply on every platform, including iPadOS, where the IRSIM interface itself is unavailable (capability `hefesto-ipad-feature-scope`). Resolution SHALL work as follows:
-1. Compute the selected node's hierarchical name relative to the root cell of the layout window, as specified by capability `irsim-interface`, Requirement "Hierarchical node names", including the handling of global names. This is the naming of plain `getnode`: the positional `@=` names of `getnode fast` (Requirement "Fast node names") SHALL NOT be used, in both `magic-compat` modes. Each element of the use path SHALL exist; an instance or array element that does not exist, including an array element outside the array's index range, SHALL fail the probe with `no instance <element> in cell <cell>` (`SIM-PROBE-003`), without clamping or wrapping the index.
+Selecting a net in the layout and choosing "probe" SHALL resolve the net to a simulation vector and add it as a trace. The selection names the node under the selected paint; this and the naming rule below apply on every platform, including iPadOS. Resolution SHALL work as follows:
+1. Compute the selected node's hierarchical name relative to the root cell of the layout window, as specified by Requirement "Hierarchical node names", including the handling of global names. The positional `@=` names of Magic's `getnode fast` SHALL NOT be used, in both `magic-compat` modes. Each element of the use path SHALL exist; an instance or array element that does not exist, including an array element outside the array's index range, SHALL fail the probe with `no instance <element> in cell <cell>` (`SIM-PROBE-003`), without clamping or wrapping the index.
 2. If the root cell is not the DUT cell of the selected job, fail with `Layout window shows <root>, but job simulated <dut>`.
 3. Find the job's net-name map entry (capability `simulation-netlist-preparation`, Requirement "Net name map") whose `layoutName` equals that name. If there is none, find the entry whose layout point lies on the selected node, following the node's connectivity through the extracted hierarchy. Names SHALL NOT be compared in any other way: the netlist name chosen by the netlister and the hierarchical node name can differ (a case-collision rename, a node named by a transistor terminal, a different preferred label), and both resolve the same node. The entry gives `simName`. If no entry is found, the probe fails with `Net <name> is not in the netlist of this run`.
 4. Find the vector whose name equals `simName` case-insensitively in the job's plot. If none, the probe fails with `Net <name> was not saved in this run`. Hefesto SHALL then offer to add `simName` to the testbench's saved vectors and run again.
@@ -137,7 +137,7 @@ Compatibility: native
 #### Scenario: Probe uses the normal node name
 - **GIVEN** a completed job of DUT `inv`, a layout window rooted at `inv`, and an unlabelled node that is the drain of a transistor in `inv`
 - **WHEN** the user selects that node's paint and probes it
-- **THEN** the probe SHALL name the node with the extractor's generated name, as plain `getnode` prints it, and not with an `@=d<x>,<y>` or `@=s<x>,<y>` name, in both `magic-compat` modes
+- **THEN** the probe SHALL name the node with the extractor's generated name (Requirement "Hierarchical node names"), and not with an `@=d<x>,<y>` or `@=s<x>,<y>` name, in both `magic-compat` modes
 
 #### Scenario: Array element outside the array
 - **GIVEN** a layout window rooted at `top`, which holds an array `u` of cell `inv` with elements `u[0]` to `u[3]`
@@ -209,7 +209,7 @@ Compatibility: native
 - **THEN** nothing SHALL be highlighted, and the warning `SIM-PROBE-011` `No layout net for @m.xdut.m1[id]` SHALL be shown
 
 ### Requirement: Operating-point annotation
-After an `op` analysis, or at cursor A of a transient or DC plot, Hefesto SHALL be able to annotate the layout with each mapped net's voltage. Each value is drawn as a temporary label on the net in the form `<value><prefix>V` with 3 significant digits, for example `1.20V` or `650mV`. Annotations SHALL NOT be stored in the cell, SHALL NOT be written to any file, and SHALL NOT affect extraction or DRC. They SHALL be removed by clearing them or when the job is closed. This replaces the `RSIM=` temporary labels of capability `irsim-interface` for analog results.
+After an `op` analysis, or at cursor A of a transient or DC plot, Hefesto SHALL be able to annotate the layout with each mapped net's voltage. Each value is drawn as a temporary label on the net in the form `<value><prefix>V` with 3 significant digits, for example `1.20V` or `650mV`. Annotations SHALL NOT be stored in the cell, SHALL NOT be written to any file, and SHALL NOT affect extraction or DRC. They SHALL be removed by clearing them or when the job is closed. This takes the place of the `RSIM=` temporary labels of Magic's IRSIM interface, which Hefesto does not provide (removed from scope on 2026-12-03, Q-LEGACY-149).
 
 Compatibility: native
 
@@ -313,7 +313,7 @@ Compatibility: native
 - **THEN** the panel SHALL show the placeholder `missing: v(out) [j1]`
 
 ### Requirement: Probe names without length limits
-The hierarchical node names that probes use (Requirement "Probing a layout net") SHALL be computed without any fixed-size buffer, on every platform and in both `magic-compat` modes, whatever the hierarchy depth or label length. The naming function SHALL be available without the IRSIM interface, which is not part of this capability.
+The hierarchical node names that probes use (Requirement "Probing a layout net") SHALL be computed without any fixed-size buffer, on every platform and in both `magic-compat` modes, whatever the hierarchy depth or label length. The naming function SHALL be available on every platform; it does not depend on any simulator interface.
 
 Compatibility: native
 
@@ -335,3 +335,49 @@ Compatibility: native
 - **GIVEN** an install from which `hefesto-simd` was removed
 - **WHEN** the editor starts
 - **THEN** the Simulate button SHALL be disabled with the tooltip `simulation engine unavailable: hefesto-simd not found`, and layout editing, DRC, extraction and LVS SHALL work
+
+### Requirement: Hierarchical node names
+The name of a layout node SHALL be computed as follows. The node is followed through the layout hierarchy with every subcell expanded, collecting all paint connected to the selected paint. In each cell where connected paint is found, a candidate name is formed:
+- The cell is reached through the use path `u1/u2/.../uk/`. The instance ids are printed as the database prints them, including array subscripts such as `u[1,2]`. The top-level cell contributes no prefix.
+- The local node name is the extractor's node name for the connected region of that cell (capability `extract-nodes-and-labels`). This is the region's preferred label text if the region is labeled. Otherwise it is the generated name of the form the extractor uses, for example `<cellname>_<x>_<y>#`.
+- The candidate is `path + localname`.
+
+The node's name is the best candidate under Requirement "Node name preference order".
+
+After the search, if globals are on (the default) and the best name ends in `!`, the path prefix SHALL be stripped (only the text after the last `/` is kept) and the trailing `!` SHALL be removed.
+
+Positional `@=` names (Magic's `getnode fast`) are never produced. This naming is used by Requirement "Probing a layout net" and by the net-name map of capability `simulation-netlist-preparation`, on every platform. The rule comes from Magic's `getnode`. Hefesto does not provide that command: it was removed with the IRSIM interface on 2026-12-03 (Q-LEGACY-152) and fails with UI-SCOPE-001 (capability `ui-command-dispatch`, "Commands of removed capabilities").
+
+Compatibility: exact
+(Magic ref: sim/SimExtract.c:723-846, sim/SimSelect.c:129-182, sim/SimDBstuff.c:780-800)
+
+#### Scenario: Global name stripped
+- **GIVEN** connected paint whose best name is `u1/u2/vdd!` and globals on
+- **WHEN** the node is named
+- **THEN** the name is `vdd`
+
+#### Scenario: Node inside an instance
+- **GIVEN** an unlabelled top cell and a labelled region `n1` inside instance `u1`, connected to the selected paint
+- **WHEN** the node is named
+- **THEN** the name is `u1/n1`
+
+### Requirement: Node name preference order
+Between two candidate names a and b, a SHALL be preferred iff the first applicable rule holds:
+1. a starts with `@=` → a; else b starts with `@=` → b.
+2. If globals are on: if both end in `!`, prefer fewer `/` characters, then shorter length, then the lexicographically GREATER string (`strcmp(a,b) > 0`); else the one ending in `!`.
+3. A name not ending in `#` beats one ending in `#` (labels beat generated names).
+4. Fewer `/` characters; then shorter length; then lexicographically greater (`strcmp(a,b) > 0`).
+Lengths are measured excluding the final character (equivalent to full length comparison). The first candidate becomes best; later candidates replace it when preferred.
+
+Compatibility: exact
+(Magic ref: sim/SimDBstuff.c:431-540, sim/SimDBstuff.c:120-135)
+
+#### Scenario: Fewer path components win
+- **GIVEN** candidates `u1/net3` and `top_net`
+- **WHEN** the preference is evaluated
+- **THEN** `top_net` is chosen
+
+#### Scenario: Lexicographic tie-break
+- **GIVEN** candidates `u1/b` and `u1/a`
+- **WHEN** the preference is evaluated
+- **THEN** `u1/b` is chosen (greater string wins)

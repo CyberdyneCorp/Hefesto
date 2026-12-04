@@ -55,6 +55,8 @@ constexpr std::array kTechCodes = {
     CodeInfo{"TECH-REPEAT-002", error, "A `repeat` block crosses an include file boundary; the load fails."},
     CodeInfo{"TECH-REPEAT-003", warning,
              "`repeat` blocks read more than 100000 lines; the rest of the file is read once (Q-TECH-33)."},
+    CodeInfo{"TECH-ROUTER-001", error,
+             "A `router` section statement is malformed (Magic's RtrTechLine messages); it or its bad value is ignored and the load goes on."},
     CodeInfo{"TECH-SECTION-001", warning,
              "Bad section header line or unrecognized section name; lines are skipped to the next `end`."},
     CodeInfo{"TECH-SECTION-002", warning, "A stray `end` outside any section was ignored (magic-compat off)."},

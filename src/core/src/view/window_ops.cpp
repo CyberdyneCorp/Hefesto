@@ -15,6 +15,7 @@
 #include <optional>
 
 #include "hefesto/cell/commands.hpp"
+#include "hefesto/ui/removed_scope.hpp"
 #include "hefesto/view/color_window.hpp"
 #include "hefesto/view/diag_codes.hpp"
 #include "hefesto/view3d/client/commands.hpp"
@@ -93,7 +94,8 @@ CommandResult openwindow_cmd(CommandContext& ctx, const Invocation& inv) {
 
 /// Magic's window clients in WindPrintClientList order (each WindAddClient
 /// prepends; the hidden "*window" client was added first). `netlist` is
-/// netlist-window (M12) and stays unavailable. The 3D window client
+/// listed and matched, but its capability was removed from scope on
+/// 2026-12-03: `specialopen netlist` fails with UI-SCOPE-001. The 3D window client
 /// (`wind3d`, view3d::kWind3dClient) is matched apart and not listed: the
 /// golden reference is a Magic built without 3D support, whose list this is.
 constexpr std::array<std::string_view, 4> kClients = {"netlist", "color", "layout", "*window"};
@@ -203,7 +205,7 @@ CommandResult specialopen_cmd(CommandContext& ctx, const Invocation& inv) {
   }
   const ScreenRect frame = coords ? explicit_frame(a, ed.windows) : create_frame();
   if (*client != kLayoutClient) {
-    return fail(codes::kClient, "The " + std::string(kClients[*client]) + " window is not available in this version.");
+    return ui::removed_from_scope_result("specialopen " + std::string(kClients[*client]));  // only `netlist`
   }
   return open_layout(ctx, ed, frame, std::vector<std::string>(a.begin() + static_cast<std::ptrdiff_t>(first) + 1, a.end()));
 }

@@ -122,6 +122,11 @@ struct TypeList {
 // --- section handlers ----------------------------------------------------
 // Handlers are called with at least one token.
 
+/// RtrTechLine's checks of one `router` line (router_section.cpp): Magic's
+/// messages as TECH-ROUTER-001 (and the name lookups' TECH-LINE-001); the
+/// line is never rejected and nothing is stored.
+void router_line(BuildState& s, Tokens tokens);
+
 void tech_init(BuildState& s);
 bool tech_line(BuildState& s, Tokens tokens);
 bool version_line(BuildState& s, Tokens tokens);

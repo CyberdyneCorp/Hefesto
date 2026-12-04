@@ -60,7 +60,6 @@ Wherever Magic's output order, or a choice that changes a result, comes from ite
 - LEF `-tech` LAYER blocks, PROPERTYDEFINITIONS keys, SITE blocks and the magic-type-to-LEF-layer winner (capability `lef-write`)
 - DEF `VIAS`, `NONDEFAULTRULES` and BLOCKAGES order (capability `def-write`)
 - `.ext` subcell and array `merge` groups (capability `extract-file-format`)
-- `.net` netlist files and router net order (capability `netlist-window`)
 
 The only exceptions are the name-keyed records listed in requirement "Deterministic order where Magic's order is arbitrary", whose order never affects any result.
 

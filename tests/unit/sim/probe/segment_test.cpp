@@ -86,7 +86,7 @@ std::chrono::nanoseconds time_zigzag(int strips) {
 }  // namespace
 
 TEST_CASE("A point with two paints is named on the first plane's without a hint",
-          "[cap:irsim-interface][req:Hierarchical node names]") {
+          "[cap:simulation-ui-and-crossprobe][req:Hierarchical node names]") {
   Layout l;
   const db::CellDef& top = two_paints(l);
   CHECK(l.name(l.select(top, {}, {5, 1})) == "p");
