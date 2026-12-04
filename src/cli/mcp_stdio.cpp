@@ -6,6 +6,7 @@
 
 #include "mcp_stdio.hpp"
 
+#include <atomic>
 #include <cerrno>
 #include <chrono>
 #include <csignal>
@@ -14,6 +15,7 @@
 #include <mutex>
 #include <random>
 #include <system_error>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -66,13 +68,21 @@ using platform::Path;
 
 // ---- the stdio transport -------------------------------------------------
 
-// The transport a SIGTERM/SIGINT closes (one server per process).
+// The transport a SIGTERM/SIGINT closes (one server per process), and the
+// number of stop handlers running: ~SignalScope waits for it to drop to zero,
+// so a handler that started before the scope ended has finished writing to
+// the transport's wake pipe before the transport is destroyed (thread
+// sanitizer: the handler may run on another thread than the server's).
 std::atomic<StdioTransport*> g_signal_transport{nullptr};
+std::atomic<int> g_handlers_running{0};
+static_assert(std::atomic<int>::is_always_lock_free, "used from a signal handler");
 
 extern "C" void on_stop_signal(int /*signal*/) {
+  g_handlers_running.fetch_add(1);
   if (StdioTransport* transport = g_signal_transport.load()) {
     transport->close_input();
   }
+  g_handlers_running.fetch_sub(1);
 }
 
 // Installs the stop handlers for the scope of one server run.
@@ -100,6 +110,9 @@ class SignalScope {
       sigaction(SIGINT, &old_int_, nullptr);
       sigaction(SIGPIPE, &old_pipe_, nullptr);
       g_signal_transport.store(nullptr);
+      while (g_handlers_running.load() != 0) {
+        std::this_thread::yield();
+      }
     }
   }
   SignalScope(const SignalScope&) = delete;
