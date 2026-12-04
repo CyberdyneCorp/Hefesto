@@ -215,7 +215,7 @@ Compatibility: native
 For every tool, the result of a call SHALL equal the result of its equivalent script, the commands of its catalogue row with the same arguments, run as a Tcl script through `hefesto-cli` on the same session state:
 - The first content block SHALL be a `text` block whose text is, byte for byte, the Tcl result string of the script's last command, or the concatenation the tool's description states for tools of several commands.
 - `structuredContent` SHALL conform to the tool's `outputSchema`: the typed decoding of the same values (lists as arrays, coordinates as in requirement "Argument units and coordinates") and a `diagnostics` array of every diagnostic the commands emitted (code, severity, message, location).
-- After an `edit` or `run` call, the session's layout SHALL equal the layout after the script: the `.mag` files that `save` writes for every cell SHALL be byte-identical except for the `timestamp` line.
+- After an `edit` or `run` call, the session's layout SHALL equal the layout after the script: the `.mag` files that `save` writes for every cell SHALL be byte-identical except for the `timestamp` lines and the `HEFESTO_agent` property that requirement "Audit log and provenance" adds to the cells a call changed.
 
 See Q-AGENT-16.
 
@@ -226,7 +226,7 @@ Compatibility: native
 #### Scenario: Paint parity
 - **GIVEN** sky130A and an empty cell `t` loaded for editing
 - **WHEN** the client calls `paint` with `{"cell":"t","layer":"metal1","rects":[[0,0,2,0.5]]}` and, in a second session, the script `box values 0um 0um 2um 0.5um; paint metal1` runs on the same cell
-- **THEN** the text of the tool result SHALL equal the script's Tcl result, and the saved `t.mag` files of both sessions SHALL be byte-identical except for `timestamp`
+- **THEN** the text of the tool result SHALL equal the script's Tcl result, and the saved `t.mag` files of both sessions SHALL be byte-identical except for `timestamp` and the `HEFESTO_agent` property
 
 #### Scenario: DRC count parity
 - **GIVEN** a cell with 3 metal1 spacing violations
