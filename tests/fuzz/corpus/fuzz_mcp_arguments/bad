@@ -1,0 +1,5 @@
+{"layer":"metal1","rects":[[0,0,0.0012,1]]}
+{"rect":[0,0,1e300,1]}
+{"cell":"../x"}
+{"path":"/etc/x"}
+{"options":{"format":"cdl","lvs":true,"cthresh":1.5}}
