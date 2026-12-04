@@ -9,6 +9,7 @@
 #include <utility>
 
 #include "hefesto/cmd/host_access.hpp"
+#include "hefesto/cmd/prompt.hpp"
 #include "hefesto/diag/codes.hpp"
 #include "hefesto/drc/engine/engine.hpp"
 #include "hefesto/editor/editor_state.hpp"
@@ -280,7 +281,10 @@ CommandResult Dispatcher::execute(const Invocation& invocation) {
     result = quiet_ambiguity(invocation);
   } else if (found.status == LookupStatus::found) {
     resolved.name = found.spec->name;
-    result = run_handler(*found.spec, resolved, reported);
+    // Hook H1 (m11-agent-mcp-server design D12): the side channels refused
+    // to agents.
+    std::optional<CommandResult> refused = refuse_for_agent(resolved);
+    result = refused ? std::move(*refused) : run_handler(*found.spec, resolved, reported);
   } else {
     result = lookup_failure(found.status, invocation, registry_, client);
   }
@@ -352,11 +356,26 @@ CommandResult Dispatcher::run_handler(const CommandSpec& spec, const Invocation&
   }
   CommandResult result;
   running_.push_back(Running{&collected, 0});
+  // Hook H1: a command of an agent asks nobody (Q-AGENT-14); a question it
+  // would have asked fails it with MCP-TOOL-007.
+  std::optional<AgentPromptScope> agent_prompts;
+  if (editor_ != nullptr && invocation.origin == Origin::agent) {
+    agent_prompts.emplace(editor_->prompt);
+  }
   try {
     result = spec.handler(context, invocation);
   } catch (const std::exception& e) {
     result = CommandResult::failure(diag::make(diag::codes::kCmdInternal,
                                                "command '" + invocation.name + "' failed internally: " + e.what()));
+  }
+  if (agent_prompts) {
+    for (const std::string& question : agent_prompts->questions()) {
+      result.status = Status::failed;
+      result.diagnostics.push_back(diag::make(
+          kAgentPromptRefused, "The command would ask \"" + question + "\"; an agent cannot answer it, so the "
+                               "default answer was taken."));
+    }
+    agent_prompts.reset();
   }
   reported = running_.back().reported;
   running_.pop_back();

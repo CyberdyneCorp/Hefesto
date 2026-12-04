@@ -82,5 +82,7 @@ namespace hefesto::diag::area_codes {
 // M13 tapeout area, shared by the four tapeout changes
 // (openspec/changes/m13-tapeout-shuttle/design.md D3).
 [[nodiscard]] std::span<const CodeInfo> tapeout() noexcept;
+// M11 MCP server area (openspec/changes/m11-agent-mcp-server/design.md D3).
+[[nodiscard]] std::span<const CodeInfo> mcp() noexcept;
 
 }  // namespace hefesto::diag::area_codes
