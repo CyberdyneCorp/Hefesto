@@ -34,7 +34,7 @@ constexpr CodeInfo kRows[] = {
     CodeInfo{"DIGITAL-BLOCK-008", error, "An edit of a cell of an imported block was refused: block cells are read-only."},
     CodeInfo{"DIGITAL-BLOCK-009", warning, "A stored block view no longer matches the SHA-256 recorded in its manifest."},
     CodeInfo{"DIGITAL-BLOCK-010", warning, "A MACROS entry path uses a LibreLane preprocessor expression other than `dir::`; the view is skipped."},
-    CodeInfo{"DIGITAL-BLOCK-011", error, "Importing and updating blocks are available only in the desktop app on Linux and macOS."},
+    CodeInfo{"DIGITAL-BLOCK-011", error, "Importing and updating blocks, and writing PDN_MACRO_CONNECTIONS entries, are available only in the desktop app on Linux and macOS."},
     CodeInfo{"DIGITAL-BLOCK-012", warning, "A project cell file has the name of a block; the block is used and the file is ignored."},
     CodeInfo{"DIGITAL-BLOCK-013", error, "The block name is not a Verilog identifier of at most 128 bytes, or a corner key is invalid or collides with another after the folder mapping."},
     CodeInfo{"DIGITAL-BLOCK-014", error, "A block update was stopped (a consistency check failed or the source is unreachable); the block is unchanged."},
@@ -50,7 +50,7 @@ constexpr CodeInfo kRows[] = {
     CodeInfo{"DIGITAL-PLACE-005", error, "A supply pin of a block instance is connected to another net than its supply map names."},
     CodeInfo{"DIGITAL-PLACE-006", error, "Two supply nets are shorted through a block instance's supply pins."},
     CodeInfo{"DIGITAL-PLACE-007", warning, "The connections of a block instance may have changed after a block update (pins added, removed or moved)."},
-    CodeInfo{"DIGITAL-PLACE-031", error, "A block instance has unequal numbers of power and ground pins; its PDN_MACRO_CONNECTIONS entries cannot be paired."},
+    CodeInfo{"DIGITAL-PLACE-031", warning, "A block instance has unequal numbers of power and ground pins; its PDN_MACRO_CONNECTIONS entries cannot be paired."},
     CodeInfo{"DIGITAL-PLACE-034", error, "A supply strap would need a bend; only straight straps are drawn."},
     // CONFIG (capability digital-flow-run).
     CodeInfo{"DIGITAL-CONFIG-001", error, "A LibreLane configuration file cannot be parsed."},

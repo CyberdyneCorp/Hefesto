@@ -64,6 +64,15 @@ TEST_CASE("every DIGITAL code of design D19 is declared", "[m10-digital-scaffold
   CHECK(diag::find_code_area("digital")->codes.size() == 57);
 }
 
+// Regression: the table row said error while the spec and the emit site say
+// "warning DIGITAL-PLACE-031" (Q-DIGITAL-31).
+TEST_CASE("DIGITAL-PLACE-031 is a warning in the code table",
+          "[cap:digital-flow-mixed-signal][req:Supply hookup]") {
+  const auto code = diag::find_code(codes::kPdnPairing);
+  REQUIRE(code.has_value());
+  CHECK(code->severity == diag::Severity::warning);
+}
+
 TEST_CASE("block and flow are registered once with the subcommands of Q-DIGITAL-11", BLOCK_COMMANDS) {
   hefesto::cmd::CommandRegistry registry;
   REQUIRE(digital::register_commands(registry));
