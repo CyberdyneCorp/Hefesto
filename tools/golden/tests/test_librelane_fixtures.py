@@ -109,6 +109,19 @@ class PruneTest(unittest.TestCase):
             job.prune(design / "runs" / "fixture", design, Path(tmp) / "again")
             self.assertEqual(job.sums(Path(tmp) / "again"), first)
 
+    def test_run_to_run_noise_is_masked(self):
+        """The differences seen between runs 47271057091 and 47271060836."""
+        log = (b"[INFO DRT-0267] cpu time = 00:00:07, elapsed time = 00:00:01, memory = 151.35 (MB), peak = 151.00 (MB)\n"
+               b"    Elapsed: 0.01s  Memory: 484.00M\n- Verilator: Walltime 0.031 s (elab=0.006); alloced 28.035 MB\n"
+               b"ABC: + read_library /tmp/yosys-abc-tfpXGk/stdcells.genlib\n")
+        self.assertEqual(job.normalize("a.log", log),
+                         b"[INFO DRT-0267] cpu time = <t>:00:00, elapsed time = <t>:00:00, memory = <m>, peak = <m>\n"
+                         b"    Elapsed: <t>  Memory: <m>\n- Verilator: Walltime <t> (elab=<t>); alloced <m>\n"
+                         b"ABC: + read_library /tmp/<tmp>/stdcells.genlib\n")
+        report = b'"invocation": "stat -json -liberty /design/runs/fixture/tmp/a4b36f124510459fafb941676d24eea4.lib "'
+        self.assertIn(b"/tmp/<tmp>", job.normalize("06-y/reports/stat.json", report))
+        self.assertEqual(job.normalize("final/mag/spm.mag", b"magic\ntimestamp 1796360824\n"), b"magic\ntimestamp 0\n")
+
     def test_gds_dates_are_zeroed(self):
         data = gdsgen.library("spm", [gdsgen.structure("spm", [], created=1764763389)])
         fixed = job.normalize_gds(data)

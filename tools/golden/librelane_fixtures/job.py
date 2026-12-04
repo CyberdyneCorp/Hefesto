@@ -153,14 +153,20 @@ _DATE_MASKS = (
                 rb"\d{2}:\d{2}:\d{2}(?: [A-Z]{3,4})? \d{4}\b"), b"Thu Jan  1 00:00:00 1970"),
     (re.compile(rb'(\*DATE ")[^"]*(")'), rb"\1<date>\2"),
     (re.compile(rb'(\bdate *: *")[^"]*(")'), rb"\1<date>\2"),
+    # Scratch files of the tools (yosys-abc-XXXXXX, tempfile names, <run>/tmp/<uuid>.lib), named anew on every run.
+    (re.compile(rb"/tmp/[A-Za-z0-9_.-]+"), b"/tmp/<tmp>"),
 )
 # Logs only: clock times, durations and memory figures, which change from run to run.
 _LOG_MASKS = (
     (re.compile(rb"\b\d{1,3}:\d{2}:\d{2}(?:\.\d+)?\b"), b"00:00:00"),
     (re.compile(rb"(?i)\b(cpu time|elapsed time|elapsed|runtime|wall time)( *[=:] *)[\d.]+ ?(?:s|sec|seconds|ms)?(?![\w.])"),
      rb"\1\2<t>"),
-    (re.compile(rb"(?i)\b(peak memory|memory|mem|rss|peak)( *[=:]? *)[\d.]+ ?(?:[kmg]i?b)\b"), rb"\1\2<m>"),
+    (re.compile(rb"(?i)\b(peak memory|memory|mem|rss|peak|alloced)( *[=:]? *)[\d.]+ ?(?:\((?:[kmg]i?b)\)|[kmg]i?b|[kmg]\b)"),
+     rb"\1\2<m>"),
+    (re.compile(rb"(?i)\b(walltime|cpu|elab|cvt|bld)( *[=:]? *)[\d.]+(?: ?s\b)?"), rb"\1\2<t>"),
 )
+# Executor-thread suffixes of scratch file names (removed files listed in PRUNED.txt).
+_THREAD_NAME = re.compile(r"ThreadPoolExecutor-\d+_\d+")
 TEXT_SUFFIXES = (".log", ".rpt", ".txt", ".spef", ".lib", ".sdf", ".def", ".v", ".vh", ".lef", ".mag", ".spice",
                  ".csv", ".drc", ".tcl", ".sdc", ".json", ".lyrdb", ".yaml")
 
@@ -189,6 +195,8 @@ def normalize(rel: str, data: bytes) -> bytes:
         return normalize_gds(data)
     if rel.endswith("runtime.txt"):
         return b"0:00:00.000\n"
+    if rel.endswith(".mag"):
+        data = re.sub(rb"(?m)^timestamp \d+$", b"timestamp 0", data)
     if rel.endswith(TEXT_SUFFIXES) and b"\0" not in data[:8192]:
         return normalize_text(data, log=rel.endswith(".log"))
     return data
@@ -247,7 +255,8 @@ def prune(run_dir: Path, design_dir: Path, out: Path, cap: int = MAX_RUN_BYTES) 
     lines = ["# Pruned LibreLane run (tools/golden/librelane_fixtures/job.py; openspec/changes/m10-digital-flow "
              "task 6.3).", f"# Run tag {RUN_TAG}; kept {len(kept)} files, {sum(sizes[r] for r in kept)} bytes "
              f"(cap {cap}).", "", "## removed: not read by Hefesto (odb, intermediate step views, scratch files)",
-             *by_rule, "", "## removed: over the size cap", *for_cap, "",
+             *sorted({_THREAD_NAME.sub("ThreadPoolExecutor-N", r) for r in by_rule}), "",
+             "## removed: over the size cap", *for_cap, "",
              "## normalized: timestamps, durations and memory figures masked; GDS dates zeroed", *normalized, ""]
     (target / "PRUNED.txt").write_text("\n".join(lines), encoding="utf-8")
     return {"kept": len(kept), "bytes": sum(sizes[r] for r in kept), "removed": len(by_rule) + len(for_cap)}
