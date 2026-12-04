@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <array>
+#include <optional>
 #include <set>
 
 #include "hefesto/cell/diag_codes.hpp"
@@ -26,6 +27,21 @@ namespace {
 constexpr std::string_view kMag = ".mag";
 /// A declined cell cannot be written (script/pdk/codes.inc).
 constexpr std::string_view kDeclinedWrite = "SCRIPT-TRUST-005";
+
+// Hook H1 (m10-digital-flow design D3): the first resolver that claims
+// `def` reads it; nullopt when none does (no resolver: always).
+std::optional<diag::Status> resolve_before_search(CellIoContext& ctx, db::CellDef& def, const ReadOptions& options) {
+  if (ctx.resolvers == nullptr) {
+    return std::nullopt;
+  }
+  const CellResolvers resolvers = *ctx.resolvers;  // a resolver may register another
+  for (const auto& resolver : resolvers) {
+    if (auto resolved = resolver->resolve(ctx, def, options)) {
+      return resolved;
+    }
+  }
+  return std::nullopt;
+}
 
 void emit(const CellIoContext& ctx, std::string_view code, std::string text) {
   ctx.sink.emit(diag::make(code, std::move(text)));
@@ -332,6 +348,9 @@ std::string load_definition_name(std::string_view name) {
 diag::Status read_cell(CellIoContext& ctx, db::CellDef& def, const ReadOptions& options) {
   if (def.flags().available) {
     return diag::Done{};
+  }
+  if (auto resolved = resolve_before_search(ctx, def, options)) {
+    return *resolved;  // hook H1: a resolver read the cell
   }
   LookupContext lookup{ctx.fs, ctx.paths, ctx.vars, ctx.sink};
   const bool deref = options.lookup_dereferenced && def.flags().dereference;
