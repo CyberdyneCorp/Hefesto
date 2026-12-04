@@ -1,0 +1,29 @@
+{
+  "hefesto_block": 1,
+  "name": "ctrl",
+  "representation": "full",
+  "pdk": {
+    "name": "sky130A",
+    "version": "5740c4a81c42f9fe4af5ef2ee258a99151053d28"
+  },
+  "source": {
+    "kind": "files",
+    "origin": "ctrl (DF fixture)"
+  },
+  "views": {
+    "gds": [
+      {
+        "path": "gds/ctrl.gds",
+        "sha256": "ccf2263afab52db0a7a37ae4d8101f05d2f36ad18ca053f276362e2ff5ecbe47",
+        "bytes": 2048
+      }
+    ],
+    "lef": [
+      {
+        "path": "lef/ctrl.lef",
+        "sha256": "6f018b22bdeebc9859790887e6fc769a136318120955277ade63530661d8bfe5",
+        "bytes": 860
+      }
+    ]
+  }
+}

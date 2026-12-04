@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "id": "DF-IMP-15",
+  "pdk": {
+    "name": "sky130A",
+    "version": "5740c4a81c42f9fe4af5ef2ee258a99151053d28",
+    "scl": "sky130_fd_sc_hd"
+  },
+  "steps": [
+    {
+      "name": "open on iPadOS",
+      "mode": "unit",
+      "operation": {
+        "platform": "ipados",
+        "commands": [
+          "block info spm",
+          "block import x",
+          "block update spm"
+        ]
+      },
+      "expect": {
+        "loaded": true,
+        "representation": "full",
+        "diagnostics": [
+          {
+            "code": "DIGITAL-BLOCK-011",
+            "contains": [
+              "import"
+            ]
+          },
+          {
+            "code": "DIGITAL-BLOCK-011",
+            "contains": [
+              "update"
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "facts": {
+    "rule": "stored blocks load on every platform; import and update are desktop-only (Q-DIGITAL-1)"
+  }
+}

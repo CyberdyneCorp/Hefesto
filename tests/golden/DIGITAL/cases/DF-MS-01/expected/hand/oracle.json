@@ -1,0 +1,116 @@
+{
+  "schema": 1,
+  "id": "DF-MS-01",
+  "pdk": {
+    "name": "sky130A",
+    "version": "5740c4a81c42f9fe4af5ef2ee258a99151053d28",
+    "scl": "sky130_fd_sc_hd"
+  },
+  "steps": [
+    {
+      "name": "place with orientation S",
+      "mode": "unit",
+      "operation": {
+        "block_bbox_internal": [
+          0,
+          0,
+          20000,
+          16000
+        ],
+        "unit_um": 0.005,
+        "grid_um": "0.005",
+        "at_um": [
+          "100",
+          "50"
+        ],
+        "orientation": "S"
+      },
+      "expect": {
+        "transform": [
+          -1,
+          0,
+          40000,
+          0,
+          -1,
+          26000
+        ],
+        "bbox": [
+          20000,
+          10000,
+          40000,
+          26000
+        ],
+        "instance": "u_spm"
+      }
+    },
+    {
+      "name": "off-grid position",
+      "mode": "unit",
+      "operation": {
+        "grid_um": "0.005",
+        "at_um": [
+          "10.0025",
+          "0"
+        ]
+      },
+      "expect": {
+        "diagnostics": [
+          {
+            "code": "DIGITAL-PLACE-001",
+            "contains": [
+              "10.000",
+              "10.005"
+            ]
+          }
+        ],
+        "placed": false
+      }
+    },
+    {
+      "name": "MACROS orientations",
+      "mode": "unit",
+      "operation": {
+        "names": [
+          "R0",
+          "MY",
+          "R90",
+          "MXR90",
+          "R180",
+          "MX",
+          "R270",
+          "MYR90"
+        ]
+      },
+      "expect": {
+        "def": [
+          "N",
+          "FN",
+          "W",
+          "FW",
+          "S",
+          "FS",
+          "E",
+          "FE"
+        ]
+      }
+    },
+    {
+      "name": "default instance names",
+      "mode": "unit",
+      "operation": {
+        "existing": [
+          "u_spm",
+          "u_spm_1"
+        ],
+        "block": "spm"
+      },
+      "expect": {
+        "instance": "u_spm_2"
+      }
+    }
+  ],
+  "facts": {
+    "S": "rotation by 180: (x, y) -> (-x, -y); bbox (-20000,-16000)-(0,0); translated so its lower-left is (100, 50) um = (20000, 10000) internal: offset (40000, 26000)",
+    "grid": "10.0025 / 0.005 = 2000.5, not an integer: nearest grid positions 10.000 and 10.005"
+  }
+}

@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The Hefesto Authors
+# Written by tools/golden/authoring/digital_cases.py; do not edit.
+schema = 1
+id = "DF-MS-12"
+area = "DIGITAL"
+capability = "digital-flow-mixed-signal"
+requirements = ["Extraction with blocks"]
+status = "magic-g1"
+round = "R3"
+gate = "G1-MAGIC"
+reference = "Magic `extract all; ext2spice hierarchy on` with an abstract spm"
+comparators = ["spice_canonical"]
+replay = "capture"
+requires_commands = []
+note = "Captured in round 1 (G1-MAGIC); replayed against Hefesto's extraction in round 3."
+
+[[outputs]]
+path = "expected/top.spice"
+comparator = "spice-canonical"
+masks = []

@@ -1,0 +1,52 @@
+{
+  "hefesto_block": 1,
+  "name": "spm",
+  "representation": "full",
+  "pdk": {
+    "name": "sky130A",
+    "version": "5740c4a81c42f9fe4af5ef2ee258a99151053d28"
+  },
+  "source": {
+    "kind": "macro",
+    "origin": "design/config.json"
+  },
+  "views": {
+    "gds": [
+      {
+        "path": "gds/spm.gds.gz",
+        "sha256": "9d8a3f5cb1ef9fe001f1f9922b8709432d3d4151a271dce674e16ff92b1d8a3b",
+        "bytes": 430
+      }
+    ],
+    "lef": [
+      {
+        "path": "lef/spm.lef.gz",
+        "sha256": "78c1965241ab6e6611beae032a8aa35f02084fea6d5690329bbb2d5d9e9aee78",
+        "bytes": 323
+      }
+    ],
+    "pnl": [
+      {
+        "path": "pnl/spm.pnl.v",
+        "sha256": "9bf1072eb69017b4302d0a5a852c598708f16034a673305350c16169cfb1673f",
+        "bytes": 105
+      }
+    ],
+    "spef": {
+      "nom_*": [
+        {
+          "path": "spef/nom__/spm.nom.spef",
+          "sha256": "a3bd682d001c12e2452579801f445236aa16b1878d31e1f558685cf61be812bf",
+          "bytes": 236
+        }
+      ]
+    },
+    "vh": [
+      {
+        "path": "vh/spm.vh",
+        "sha256": "afcc462310dc81e16dd89c9aa0f1beef585fb405e32e9563677affbb9afa3c50",
+        "bytes": 180
+      }
+    ]
+  }
+}

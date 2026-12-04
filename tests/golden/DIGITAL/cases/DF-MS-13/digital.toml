@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The Hefesto Authors
+# Written by tools/golden/authoring/digital_cases.py; do not edit.
+schema = 1
+id = "DF-MS-13"
+area = "DIGITAL"
+capability = "digital-flow-mixed-signal"
+requirements = ["LVS with black-boxed blocks"]
+status = "magic-g1"
+round = "R3"
+gate = "G1-MAGIC"
+reference = "netgen `lvs -blackbox`"
+comparators = ["lvs_canonical"]
+replay = "capture"
+requires_commands = []
+note = "Captured in round 1 (G1-MAGIC); replayed against Hefesto's black-box LVS in round 3."
+
+[[outputs]]
+path = "expected/comp.out"
+comparator = "lvs-canonical"
+masks = []
+
+[[outputs]]
+path = "expected/comp.json"
+comparator = "lvs-canonical"
+masks = []

@@ -1,0 +1,82 @@
+{
+  "schema": 1,
+  "id": "DF-IMP-06",
+  "pdk": {
+    "name": "sky130A",
+    "version": "5740c4a81c42f9fe4af5ef2ee258a99151053d28",
+    "scl": "sky130_fd_sc_hd"
+  },
+  "steps": [
+    {
+      "name": "GDS wider than the LEF box",
+      "mode": "cli",
+      "args": [
+        "--no-log",
+        "--diagnostics=json",
+        "--project=wide",
+        "--block-import",
+        "runs/wide/final"
+      ],
+      "expect": {
+        "exit": 0,
+        "diagnostics": [
+          {
+            "code": "DIGITAL-BLOCK-007",
+            "contains": [
+              "0.2",
+              "right"
+            ]
+          }
+        ],
+        "json_subset": {
+          "wide/blocks/spm/block.json": {
+            "checks": [
+              {
+                "check": 4,
+                "severity": "warning"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "pnl module renamed",
+      "mode": "cli",
+      "args": [
+        "--no-log",
+        "--diagnostics=json",
+        "--project=renamed",
+        "--block-import",
+        "runs/renamed/final"
+      ],
+      "expect": {
+        "exit": 0,
+        "diagnostics": [
+          {
+            "code": "DIGITAL-BLOCK-007",
+            "contains": [
+              "pnl",
+              "spm_top"
+            ]
+          }
+        ],
+        "json_subset": {
+          "renamed/blocks/spm/block.json": {
+            "checks": [
+              {
+                "check": 3,
+                "severity": "warning"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "facts": {
+    "check 4": "GDS top bbox (0,0)-(100.2,80) um vs LEF box (0,0)-(100,80) um, grid 0.005 um: 0.2 um beyond on the right (tolerance one grid)",
+    "check 3": "pnl declares module spm_top, not spm",
+    "checks member": "the warnings are stored in check order; the message text is the core's (not compared)"
+  }
+}

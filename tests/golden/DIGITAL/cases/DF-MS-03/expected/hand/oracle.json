@@ -1,0 +1,99 @@
+{
+  "schema": 1,
+  "id": "DF-MS-03",
+  "pdk": {
+    "name": "sky130A",
+    "version": "5740c4a81c42f9fe4af5ef2ee258a99151053d28",
+    "scl": "sky130_fd_sc_hd"
+  },
+  "steps": [
+    {
+      "name": "supply pin on the wrong net",
+      "mode": "unit",
+      "operation": {
+        "instance": "u_spm",
+        "map": {
+          "VPWR": "vccd1",
+          "VGND": "vssd1"
+        },
+        "connected": {
+          "VPWR": "vdda1",
+          "VGND": "vssd1"
+        }
+      },
+      "expect": {
+        "report": [
+          {
+            "code": "DIGITAL-PLACE-005",
+            "contains": [
+              "u_spm/VPWR",
+              "vdda1",
+              "vccd1"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "shorted supplies",
+      "mode": "unit",
+      "operation": {
+        "instance": "u_spm",
+        "map": {
+          "VPWR": "vccd1",
+          "VGND": "vssd1"
+        },
+        "connected": {
+          "VPWR": "vccd1",
+          "VGND": "vccd1"
+        }
+      },
+      "expect": {
+        "report": [
+          {
+            "code": "DIGITAL-PLACE-006",
+            "contains": [
+              "VPWR",
+              "VGND"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "PDN_MACRO_CONNECTIONS",
+      "mode": "unit",
+      "operation": {
+        "instance": "u_spm.0",
+        "map": {
+          "VPWR": "vccd1",
+          "VGND": "vssd1"
+        }
+      },
+      "expect": {
+        "entries": [
+          "^u_spm\\.0$ vccd1 vssd1 VPWR VGND"
+        ]
+      }
+    },
+    {
+      "name": "supply map property",
+      "mode": "unit",
+      "operation": {
+        "parent": "top",
+        "instance": "u_spm",
+        "map": {
+          "VPWR": "vdda1",
+          "VGND": "VGND"
+        }
+      },
+      "expect": {
+        "HEFESTO_BLOCK_SUPPLY": "{u_spm {VPWR vdda1}}"
+      }
+    }
+  ],
+  "facts": {
+    "escape": "the '.' of u_spm.0 is escaped and the name anchored (Q-DIGITAL-31)",
+    "property": "only entries that differ from the default mapping are stored (VGND -> VGND is the default when the parent has net VGND)"
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "id": "DF-IMP-04",
+  "pdk": {
+    "name": "sky130A",
+    "version": "5740c4a81c42f9fe4af5ef2ee258a99151053d28",
+    "scl": "sky130_fd_sc_hd"
+  },
+  "steps": [
+    {
+      "name": "import a wildcard corner",
+      "mode": "cli",
+      "args": [
+        "--no-log",
+        "--diagnostics=json",
+        "--project=project",
+        "-c",
+        "block import design/config.json -macro spm"
+      ],
+      "expect": {
+        "files": {
+          "project/blocks/spm/lib/__tt_025C_1v80/spm.lib": {
+            "sha256": "d21e24fab373ab480a3f8044095b520ca7bb36f64e8a4749da1e29c26116abb0",
+            "bytes": 172
+          }
+        },
+        "json": {
+          "project/blocks/spm/block.json": {
+            "expected": "expected/hand/block.json",
+            "comparator": "digital-json",
+            "ignore": [
+              "source.origin"
+            ]
+          }
+        },
+        "absent": [
+          "project/blocks/spm/lib/*_tt_025C_1v80"
+        ]
+      }
+    }
+  ],
+  "facts": {
+    "folder": "* stored as _: lib/__tt_025C_1v80/spm.lib",
+    "manifest key": "*_tt_025C_1v80, unchanged"
+  }
+}
