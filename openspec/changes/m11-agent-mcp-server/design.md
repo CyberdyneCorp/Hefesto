@@ -231,8 +231,8 @@ The commands each tool runs and the equivalent script used by the parity goldens
 | `query_region` | R1 | `cell`, `region`, `layers`, `include`, `cursor`, `limit` | none; parity is with the saved `.mag`'s `rect`, `rlabel` and `use` records inside the region | TSV of type and rectangle |
 | `list_labels` | R1 | `cell`, `region`, `cursor` | `select area labels`; `what -list` | the label part of `what -list` |
 | `get_selection` | R1 | — | `what -list` | its result |
-| `drc_why` | R1 | `cell`, `region` | `box values <r>; drc why` | its result |
-| `drc_count` | R1 | `cell` | `drc count total` | its result |
+| `drc_why` | R1 | `cell`, `region` | `box values <r>; drc listall why` (as landed, Q-AGENT-40) | its result |
+| `drc_count` | R1 | `cell` | `drc list count total` (as landed, Q-AGENT-40) | its result |
 | `open_cell` | R1 | `cell` | `load <cell>` | its result |
 | `edit_cell` | R1 | `cell` or `instance` | `edit` or `load` | its result |
 | `new_cell` | R1 | `cell` | `cellname create <cell>; load <cell>` | the result of `load` |
@@ -244,10 +244,10 @@ The commands each tool runs and the equivalent script used by the parity goldens
 | `delete` | R1 | `cell`, `select` | `select ...; delete` | its result |
 | `label` | R1 | `cell`, `text`, `rect`, `layer`, `justify`, `font`, `size`, `rotate`, `offset` | `box values <r>; label <text> ...` | its result |
 | `port` | R1 | `cell`, `label`, `index`, `class`, `use`, `direction` | `port make ...` | its result |
-| `place_instance` | R1 | `cell`, `child`, `at`, `orientation`, `id` | `box position <at>; getcell <child> <orientation>; identify <id>` | the result of `identify` |
+| `place_instance` | R1 | `cell`, `child`, `at`, `orientation`, `id` | `box values <x> <y> <x> <y>; getcell <child> <orientation>; identify <id>` (as landed, Q-AGENT-42: `getcell` needs a box in the edit cell's window) | the result of `identify` |
 | `undo`, `redo` | R1 | `steps` ≤ 100 | `undo <n>`, `redo <n>` | its result |
 | `save_cell` | R1 | `cell`, `path`, `overwrite` | `save <path>` | its result |
-| `drc_check` | R1 | `cell`, `region`, `limit`, `cursor` | `drc check; drc catchup; drc count total; drc listall why` | the `drc listall why` page |
+| `drc_check` | R1 | `cell`, `region`, `limit`, `cursor` | `box values <r>; drc check; drc catchup; drc list count total; drc listall why` (as landed, Q-AGENT-40) | the `drc listall why` page |
 | `extract` | R1 | `cell`, `netlist` (spice/none), `options` | `extract all; ext2spice <options>` | the netlist text (≤ 1 MiB) |
 | `lvs` | R3 | `layout_cell`, `netlist`, `setup` | `lvs ...` | its result |
 | `simulate` | R3 | `netlist`, `analysis`, `measures` | `sim ...` | its result |

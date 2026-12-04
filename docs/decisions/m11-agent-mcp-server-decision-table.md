@@ -7,7 +7,7 @@ The change `openspec/changes/m11-agent-mcp-server` (capability `agent-mcp-server
 | The user's request (P-25) | 1 |
 | Entries cited by the specs before the plan (Q-AGENT-2, -5) | 2 |
 | New entries raised by the plan (Q-AGENT-7 to -31) | 25 |
-| Entries raised during round 1 (reserved Q-AGENT-32 to -57) | filled at the round-1 integration |
+| Entries raised during round 1 (Q-AGENT-32 to -43, -50 to -55) | 18 |
 | Personal items (not decided here) | 3 |
 
 **Status: approved 2026-12-04.** P-25 is the user's own decision of 2026-12-04 (their request: "start the MCP server change, the idea is to let other agents help you design a chip"), recorded in `docs/decisions/product.md`. Every Q-AGENT row below was approved on 2026-12-04 with its recommended option under the user's standing rule of 2026-12-02 ("follow the recommendation"); Q-AGENT-23 also under the standing rule for crafted-input resource limits in both modes, with the recommended values. Each entry carries `Status: approved 2026-12-04 (...)` and a `- Resolution:` line in `docs/decisions/open-questions/AGENT.md`. Q-AGENT-1, -3, -4 and -6 belong to the in-app agent, are not cited by `agent-mcp-server` and stay open (Q-AGENT-4 needs the user's legal review).
@@ -53,13 +53,28 @@ Rounds and workstreams are those of design D1 and D3. Round 1 (R1) workstreams: 
 
 ## Rows raised in round 1
 
-Placeholder. The round-1 workstreams raise rows for behaviour no decision above covers, under these reserved numbers, approved under the same standing rule and listed here at the round-1 integration with their `- Resolution:` lines in `docs/decisions/open-questions/AGENT.md`:
+Raised by the round-1 workstreams and the integration for behaviour no row above covers, implemented with the recommended option and approved under the same standing rule; their `- Resolution:` lines are in `docs/decisions/open-questions/AGENT.md`. Numbers 44 to 49, 56 and 57 were reserved and are unused.
 
-| Reserved numbers | Workstream |
-|---|---|
-| Q-AGENT-32 to -39 | CORE (protocol core, call queue, lifecycle) |
-| Q-AGENT-40 to -49 | TOOLS (registry, schemas, arguments, read, edit, DRC, extraction and resource tools) |
-| Q-AGENT-50 to -57 | SAFETY-CLI (opt-in, grant, sandbox, audit log, `hefesto-cli mcp`) |
+| Row | Question | Approved option | Status | Spec requirement | Implemented by |
+|---|---|---|---|---|---|
+| Q-AGENT-32 | Scope of the `tech` refusal | (1) Refuse only the subcommands that change the technology: `load`, `revert`, `locked`, `unlocked`, including abbreviations. | approved 2026-12-04 (user's standing rule: follow the recommendation) | "Tool classes and allowlist" (Technology reload is not a tool) | R1 CORE (hook H1) |
+| Q-AGENT-33 | Scope of the `pdk` refusal | (1) Refuse every `pdk` subcommand except `root`, `list` and `info`. | approved 2026-12-04 (user's standing rule: follow the recommendation) | "Tool classes and allowlist" | R1 CORE (hook H1) |
+| Q-AGENT-34 | Off-grid unit strings | (1) Convert strings with `i`, `l`, `nm`, `um`, `mm` and `cm` exactly and refuse off-grid values with `MCP-ARG-002`; only `g` goes through `cmd::parse_distance`. | approved 2026-12-04 (user's standing rule: follow the recommendation) | "Argument units and coordinates" | R1 CORE (task 4.4) |
+| Q-AGENT-35 | Queue-full answer to `resources/*` requests | (1) A JSON-RPC -32603 error with `data.code` `MCP-LIMIT-006`. | approved 2026-12-04 (user's standing rule: follow the recommendation) | "MCP input limits" | R1 CORE (task 3.5) |
+| Q-AGENT-36 | Framing leniency | (1) Ignore blank or whitespace-only lines, and process an unterminated last line at end of input as a message. | approved 2026-12-04 (user's standing rule: follow the recommendation) | "Protocol version and capabilities" | R1 CORE (task 3.2) |
+| Q-AGENT-37 | Request ids written as non-integer numbers | (1) Refuse them with -32600 and `MCP-PROTO-002`. | approved 2026-12-04 (user's standing rule: follow the recommendation) | "Protocol version and capabilities" | R1 CORE (task 3.3) |
+| Q-AGENT-38 | Tcl initialization for result text | (1) `tcl_result_text` calls `Tcl_FindExecutable` once when no interpreter exists yet (idempotent). | approved 2026-12-04 (user's standing rule: follow the recommendation) | "Tool results equal script results" | R1 CORE (task 4.3) |
+| Q-AGENT-39 | `setting set` from an agent command | (1) Refuse `setting set` to origin `agent` with `MCP-TOOL-008`; `setting` and `setting get` stay available. | approved 2026-12-04 (user's standing rule: follow the recommendation) | "Tool classes and allowlist" | R1 integration (hook H1 condition) |
+| Q-AGENT-40 | List forms for the DRC read tools | (1) `drc_count`, `drc_why` and `drc_check` use `drc list count total` and `drc listall why` as their equivalent scripts. | approved 2026-12-04 (user's standing rule: follow the recommendation) | "Tool results equal script results" | R1 TOOLS (tasks 5.3, 7.1) |
+| Q-AGENT-41 | Which cell an edit tool works on | (1) The `cell` argument must name the edit cell; otherwise `MCP-TOOL-010` asks the agent to call `edit_cell` first. | approved 2026-12-04 (user's standing rule: follow the recommendation) | "Tool catalogue" | R1 TOOLS (task 6) |
+| Q-AGENT-42 | `place_instance` placement | (1) Use `box values x y x y` in the edit cell's window as the equivalent script. | approved 2026-12-04 (user's standing rule: follow the recommendation) | "Tool results equal script results" | R1 TOOLS (task 6.3) and GOLDEN (task 14.4) |
+| Q-AGENT-43 | `save_cell` and provenance | (1) A save reports no changed cell. | approved 2026-12-04 (user's standing rule: follow the recommendation) | "Audit log and provenance" | R1 TOOLS (task 6.4) |
+| Q-AGENT-50 | A folder without `hefesto.project` | (1) Accept any existing folder: it is the sandbox's working directory and the opt-in is keyed by its canonical path. | approved 2026-12-04 (user's standing rule: follow the recommendation) | "Headless stdio server" | R1 SAFETY-CLI (task 10.2) |
+| Q-AGENT-51 | Which settings layers may narrow the server | (1) Every non-built-in layer narrows: `confidential` or `mcp-disabled` on in any layer wins, and `mcp-allowed-classes` is intersected across layers, so a session `--setting` cannot widen anything. | approved 2026-12-04 (user's standing rule: follow the recommendation) | "Disabled by default, per-project opt-in" | R1 SAFETY-CLI (task 9.2) |
+| Q-AGENT-52 | Format of the `HEFESTO_agent` property | (1) `v1:client=<percent-encoded>;session=<id>;time=<UTC ms>;provider=;model=`, one word in the `.mag` file. | approved 2026-12-04 (user's standing rule: follow the recommendation) | "Audit log and provenance" | R1 SAFETY-CLI (task 9.4) |
+| Q-AGENT-53 | A project file removed or moved in a scratch session | (1) The file stays on disk but is hidden from the session until the session writes that path again. | approved 2026-12-04 (user's standing rule: follow the recommendation) | "Scratch-session isolation" | R1 SAFETY-CLI (task 10.4) |
+| Q-AGENT-54 | Standard output while serving | (1) fd 1 goes to `/dev/null` (to standard error with `--log-level debug`) and Tcl `puts` from startup files goes to the debug stream. | approved 2026-12-04 (user's standing rule: follow the recommendation) | "Headless stdio server" | R1 SAFETY-CLI (task 10.2) |
+| Q-AGENT-55 | Clearing the confidential acknowledgment | (1) Store it only while the project is confidential and clear it at start when the project is no longer confidential. | approved 2026-12-04 (user's standing rule: follow the recommendation) | "Confidential projects" | R1 SAFETY-CLI (task 9.2) |
 
 GOLDEN-DECIDE raised no row in round 1. The oracle conventions it fixed for the golden cases (the transcript format, the fixture project layout, the `query_region` and `tech_rules` oracle forms) are described in `tests/golden/AGENT/mcp/README.md`; they are test conventions, not product behaviour.
 
