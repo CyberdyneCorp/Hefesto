@@ -6,6 +6,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <optional>
 #include <vector>
 
 #include "hefesto/shell/window_focus.hpp"
@@ -36,4 +37,37 @@ TEST_CASE("closing one of several secondary windows returns to the newest one st
   CHECK(focus.opened(9) == 9);
   CHECK(focus.opened(9) == 9);  // opened twice is listed once
   CHECK(focus.open() == std::vector<WindowFocusStack::Id>{9});
+}
+
+// Regression (macOS re-check of 2026-12-04, after PR #177): the detached 3D
+// window was key but still behind the main window. Detach view opens it from
+// the main window's mouse press, and the window server orders the clicked
+// window to the front once the press has been handled; the main window
+// brings the window forward on the next frame instead (take_pending).
+TEST_CASE("the window to bring forward is applied once, after the event that opened or closed it", FOCUS_REQ) {
+  using Pending = std::optional<WindowFocusStack::Id>;
+  WindowFocusStack focus{1};
+  CHECK_FALSE(focus.take_pending().has_value());  // nothing opened: the frame changes nothing
+  (void)focus.opened(7);                          // Detach view, inside the click
+  CHECK(focus.take_pending() == Pending{7});      // the next frame: in front, key
+  CHECK_FALSE(focus.take_pending().has_value());  // once: later frames leave the order to the user
+  (void)focus.opened(9);
+  (void)focus.closed(9);  // opened and closed before a frame: the last answer wins
+  CHECK(focus.take_pending() == Pending{7});
+  (void)focus.closed(7);
+  CHECK(focus.take_pending() == Pending{1});
+}
+
+TEST_CASE("Cmd-W closes the key secondary window, Ctrl-W off macOS", FOCUS_REQ) {
+  using hefesto::shell::closes_secondary_window;
+  using hefesto::shell::kModCtrl;
+  using hefesto::shell::kModShift;
+  using hefesto::shell::kModSuper;
+  CHECK(closes_secondary_window('W', kModSuper, true));
+  CHECK(closes_secondary_window('W', kModCtrl, false));
+  CHECK_FALSE(closes_secondary_window('W', kModCtrl, true));  // Ctrl-W is not the macOS chord
+  CHECK_FALSE(closes_secondary_window('W', kModSuper, false));
+  CHECK_FALSE(closes_secondary_window('W', 0, true));  // a plain w (a macro key in the 3D view)
+  CHECK_FALSE(closes_secondary_window('W', kModSuper | kModShift, true));
+  CHECK_FALSE(closes_secondary_window('Q', kModSuper, true));
 }

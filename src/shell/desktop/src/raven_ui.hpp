@@ -653,7 +653,8 @@ class Window {
   /// AppKit's function-key text, retypes a held key's text on macOS
   /// (TextKeyFilter), and offers each key press to `shortcut(key,
   /// modifiers)` (Raven key codes, kMod* bits), which consumes it by
-  /// returning true (F6 focus cycling).
+  /// returning true (F6 focus cycling): a consumed press types nothing, its
+  /// text and its repeats included (TextKeyFilter::consume).
   void install_key_hook(std::function<bool(int, std::uint8_t)> shortcut);
   /// After install_key_hook: `release(x, y)` (window units) when the left
   /// button comes up during an in-application drag, before Raven ends it.
@@ -708,6 +709,9 @@ class Window {
   [[nodiscard]] bool active() const;
   /// Brings the window to the front as the key window (Rwindow_focus).
   void focus() const;
+  /// Asks to close the window as its close button does (Rwindow_close):
+  /// the on_close_request callback decides.
+  void request_close() const;
   /// The Dock (macOS) or launcher (Linux) progress: indeterminate while
   /// `busy`, cleared otherwise. False where the system shows none.
   bool set_busy_progress(bool busy) const;

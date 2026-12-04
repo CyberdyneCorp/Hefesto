@@ -143,7 +143,7 @@ Compatibility: native
 - **THEN** a second layout window SHALL be openable on that display
 
 ### Requirement: Secondary windows and keyboard focus
-On the desktop, a secondary window that the user opens (the detached 3D view, the PCell dialog, the Maze Router panel, the Export Image dialog) SHALL come to the front as the key window. When a secondary window closes, the window that had the keyboard before it SHALL become key again: the newest secondary window that is still open, else the main window. The main window's menus SHALL then be in the system menu bar, and the next click on it SHALL reach its controls instead of only activating it.
+On the desktop, a secondary window that the user opens (the detached 3D view, the PCell dialog, the Maze Router panel, the Export Image dialog) SHALL come to the front as the key window. When a secondary window closes, the window that had the keyboard before it SHALL become key again: the newest secondary window that is still open, else the main window. The main window's menus SHALL then be in the system menu bar, and the next click on it SHALL reach its controls instead of only activating it. Cmd-W on macOS (Ctrl-W elsewhere) SHALL close the key secondary window as its close button does.
 
 Compatibility: native
 
@@ -151,6 +151,11 @@ Compatibility: native
 - **GIVEN** a layout open in a 1440 × 900 main window, on the 3D tab
 - **WHEN** the user presses Detach view
 - **THEN** the "· 3D" window SHALL be in front of the main window and SHALL be the key window
+
+#### Scenario: Cmd-W closes the detached window
+- **GIVEN** the detached "· 3D" window open and key, in front of the main window
+- **WHEN** the user presses Cmd-W (Ctrl-W on Linux)
+- **THEN** the "· 3D" window SHALL close, the view SHALL return to the 3D tab, and the main window SHALL be the key window
 
 #### Scenario: Closing the PCell dialog returns the keyboard
 - **GIVEN** the PCell dialog open over the main window
