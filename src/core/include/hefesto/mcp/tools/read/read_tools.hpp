@@ -45,7 +45,7 @@ void register_read_tools(tools::Registry& registry);
 /// `hefesto://tech/rules`); null when no DRC style is loaded.
 [[nodiscard]] Json rules_json(const editor::EditorState& editor, std::span<const tech::TileType> layers = {});
 /// The cell names of the session in the order of `cellname list allcells`
-/// (the cell table's order, internal cells left out).
+/// (natural name order, internal cells left out).
 [[nodiscard]] std::vector<std::string> cell_names(const editor::EditorState& editor);
 /// Bounding box, ports, label count, children and properties of `def`
 /// (cell_info, `hefesto://cell/{name}`).

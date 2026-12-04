@@ -6,6 +6,7 @@
 // and cell information.
 // Owner: TOOLS round 1 (openspec/changes/m11-agent-mcp-server design D3).
 
+#include <algorithm>
 #include <string>
 #include <variant>
 #include <vector>
@@ -18,6 +19,7 @@
 #include "hefesto/mcp/tools/read/read_tools.hpp"
 #include "hefesto/mcp/tools/read/rule_table.hpp"
 #include "hefesto/tech/technology.hpp"
+#include "hefesto/util/record_order.hpp"
 
 namespace hefesto::mcp::read {
 
@@ -154,6 +156,9 @@ std::vector<std::string> cell_names(const editor::EditorState& editor) {
       names.push_back(def.name());
     }
   });
+  // `cellname list allcells` sorts by natural name order (strcmpbynum).
+  std::sort(names.begin(), names.end(),
+            [](const std::string& a, const std::string& b) { return util::compare_natural(a, b) < 0; });
   return names;
 }
 

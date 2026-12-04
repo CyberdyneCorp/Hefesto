@@ -102,6 +102,17 @@ TEST_CASE("hefesto://cells pages with a cursor", "[cap:agent-mcp-server][req:Res
   CHECK(second.at("cells").at(0) == all.at("cells").at(1));
 }
 
+TEST_CASE("hefesto://cells lists the cells in list_cells' order", "[cap:agent-mcp-server][req:Resources]") {
+  McpSession s;
+  for (const char* name : {"t10", "b", "t9", "a"}) {
+    s.edit_new(name);
+  }
+  res::Catalogue c{s.editor(), {"/work", hefesto::mcp::tools::Grant::read_only()}};
+  Json tool = s.ok_call("list_cells").structured;
+  tool.erase("diagnostics");
+  CHECK(read_json(c, "hefesto://cells") == tool);
+}
+
 TEST_CASE("Resource templates", "[cap:agent-mcp-server][req:Resources]") {
   McpSession s;
   res::Catalogue c{s.editor(), {"/work", hefesto::mcp::tools::Grant::all()}};
