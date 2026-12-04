@@ -14,7 +14,9 @@
 #include "hefesto/digital/block/store/store.hpp"
 
 #include <map>
+#include <set>
 #include <utility>
+#include <vector>
 
 #include "hefesto/cell/mag_io.hpp"
 #include "hefesto/cell/resolver.hpp"
@@ -22,13 +24,16 @@
 #include "hefesto/diag/sink.hpp"
 #include "hefesto/digital/block/rep/rep.hpp"
 #include "hefesto/digital/codes.hpp"
+#include "hefesto/digital/block/properties.hpp"
 #include "hefesto/editor/editor_state.hpp"
+#include "hefesto/gds/write/validators.hpp"
 
 namespace hefesto::digital {
 
 namespace {
 
 constexpr std::string_view kResolverId = "digital.blocks";
+constexpr std::string_view kWriteValidatorId = "digital.abstract-only-blocks";
 
 platform::Path manifest_path(const platform::Path& dir) {
   return dir / std::string{kManifestFile};
@@ -254,6 +259,7 @@ BlockResolver* find_resolver(editor::EditorState& editor) {
 }
 
 BlockResolver& install_resolver(editor::EditorState& editor, platform::FileSystem* fs) {
+  gds::register_pre_write_validator(std::string{kWriteValidatorId}, check_gds_write);  // hook H4
   auto& resolvers = editor.cell_session.resolvers;
   std::erase_if(resolvers, [](const auto& r) { return r && r->id() == kResolverId; });
   auto made = std::make_shared<BlockResolver>(editor, fs);
@@ -282,6 +288,34 @@ std::vector<diag::Diagnostic> open_project_blocks(editor::EditorState& editor, c
   const bool same_files = existing != nullptr && (fs == nullptr || &existing->store().files() == fs);
   BlockStore& store = same_files ? existing->store() : install_resolver(editor, fs).store();
   return store.index(project);
+}
+
+diag::Status check_gds_write(editor::EditorState& editor, const db::CellDef& root) {
+  BlockStore* store = find_block_store(editor);
+  if (store == nullptr) {
+    return diag::Done{};
+  }
+  std::set<const db::CellDef*> seen;
+  std::vector<const db::CellDef*> stack{&root};
+  while (!stack.empty()) {
+    const db::CellDef* def = stack.back();
+    stack.pop_back();
+    if (!seen.insert(def).second) {
+      continue;
+    }
+    const BlockRecord* record = def->properties().find(kBlockProperty) != nullptr ? store->find(def->name()) : nullptr;
+    if (record != nullptr && record->manifest && record->manifest->view("gds") == nullptr) {
+      diag::Diagnostic refusal = diag::make(codes::kAbstractOnly, "GDS output refused: block " + record->name +
+                                                                      " in the written hierarchy has no GDS view "
+                                                                      "(abstract-only)");
+      refusal.severity = diag::Severity::error;
+      return refusal;
+    }
+    for (const auto& use : def->uses()) {
+      stack.push_back(use->def);
+    }
+  }
+  return diag::Done{};
 }
 
 platform::Path block_dir(const platform::Path& project, std::string_view name) {

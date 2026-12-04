@@ -29,6 +29,9 @@
 #include "hefesto/digital/platform.hpp"
 #include "hefesto/platform/file_system.hpp"
 
+namespace hefesto::db {
+class CellDef;
+}
 namespace hefesto::editor {
 struct EditorState;
 }
@@ -110,6 +113,12 @@ class BlockStore {
 /// `fs`, nullptr for the local disk) and registers its resolver.
 std::vector<diag::Diagnostic> open_project_blocks(editor::EditorState& editor, const platform::Path& project,
                                                   platform::FileSystem* fs = nullptr);
+
+/// The GDS pre-write check (hook H4, Q-DIGITAL-5): refuses the write while a
+/// block without a GDS view is in `root`'s hierarchy (DIGITAL-BLOCK-004 as an
+/// error naming the block). Registered with gds::register_pre_write_validator
+/// when a session first creates its store.
+[[nodiscard]] diag::Status check_gds_write(editor::EditorState& editor, const db::CellDef& root);
 
 /// The `blocks/<name>` folder of `project`.
 [[nodiscard]] platform::Path block_dir(const platform::Path& project, std::string_view name);
