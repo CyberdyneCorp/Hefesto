@@ -69,6 +69,7 @@ mindmap
       Device and cell generation
       DRC and LVS fix loop
       Schematic-driven layout
+      mcp["MCP server for external agents (headless, hefesto-cli mcp)"]
     Platforms
       Linux and macOS desktop
       iPad with touch and Pencil
