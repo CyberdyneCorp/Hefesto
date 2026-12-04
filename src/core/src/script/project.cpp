@@ -7,6 +7,7 @@
 
 #include "hefesto/editor/editor_state.hpp"
 #include "hefesto/schem/cmd/commands.hpp"
+#include "hefesto/script/pdk/trust.hpp"
 #include "hefesto/script/tcl/tcl_interpreter.hpp"
 
 namespace hefesto::script {
@@ -21,6 +22,11 @@ ProjectInterpreter::~ProjectInterpreter() {
 
 Interpreter& open_project_interpreter(editor::EditorState& editor, SandboxPolicy policy) {
   close_project_interpreter(editor);
+  if (policy.source_gate == nullptr) {
+    // hefesto-security "Consent before implicit script execution": a PDK's
+    // script sourced from any script (a project `.magicrc`) asks first.
+    policy.source_gate = make_pdk_source_gate(editor);
+  }
   editor.script.sandbox = std::move(policy);
   editor.script.interp = create_project_interpreter(editor, editor.script.sandbox);
   // M8 (openspec/changes/m8-schematic/design.md D12): the `xschem` Tcl

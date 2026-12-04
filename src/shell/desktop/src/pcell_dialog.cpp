@@ -69,7 +69,11 @@ void PCellDialogWindow::sync() {
   }
   const pcell::DialogModel* m = model();
   if (m == nullptr) {
-    if (window_) window_->destroy();
+    if (window_) {
+      const ui::WidgetId closed = window_->id();
+      window_->destroy();
+      ctx_.closed(closed);  // the layout window gets the keyboard back
+    }
     window_.reset();
     shown_.reset();
     edits_.clear();
@@ -90,6 +94,7 @@ void PCellDialogWindow::build(const pcell::DialogModel& m) {
     window_->set_min_size(380, 320);
     window_->set_topmost(true);  // a utility window above the layout window (board note 5)
     window_->on_close_request([this] { close_requested_ = true; });
+    ctx_.opened(*window_);
   }
   window_->set_clear_color(ctx_.tokens().surface1);
   inputs_.clear();

@@ -338,6 +338,22 @@ std::string one_pin_note(const MazeNet& net) {
   return "Net " + net_text(net.pins) + " has fewer than two pins; left unrouted.";
 }
 
+std::string elide_start(std::string_view text, std::size_t max_chars) {
+  constexpr std::string_view kEllipsis = "…";
+  const auto is_continuation = [](char c) { return (static_cast<unsigned char>(c) & 0xC0U) == 0x80U; };
+  std::size_t chars = 0;
+  for (const char c : text) chars += is_continuation(c) ? 0U : 1U;
+  if (chars <= max_chars) return std::string{text};
+  if (max_chars == 0) return {};
+  // Keep the last max_chars - 1 characters behind the ellipsis.
+  std::size_t start = text.size();
+  for (std::size_t kept = 0; start > 0 && kept < max_chars - 1;) {
+    --start;
+    if (!is_continuation(text[start])) ++kept;
+  }
+  return std::string{kEllipsis} + std::string{text.substr(start)};
+}
+
 std::vector<std::vector<std::string>> parse_netlist(std::string_view text, tools::NetLineRules rules) {
   std::vector<std::vector<std::string>> nets;
   std::vector<std::string> current;
@@ -361,7 +377,8 @@ const std::vector<MazeNet>& MazeHelperModel::nets(MazeList which) const noexcept
 
 MazeHelperView MazeHelperModel::view() const {
   MazeHelperView v;
-  v.netlist = label_;
+  v.netlist = elide_start(label_, kMazeNetlistLabelChars);
+  v.netlist_full = label_;
   v.unrouted = rows(unrouted_);
   v.routed = rows(routed_);
   if (unrouted_.empty()) v.unrouted_empty = loaded_ ? "No unrouted nets" : "Load a .net netlist";

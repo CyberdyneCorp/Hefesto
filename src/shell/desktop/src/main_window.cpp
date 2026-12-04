@@ -64,7 +64,7 @@ class MainWindow::DialogPromptHost final : public cmd::PromptHost {
 };
 
 MainWindow::MainWindow(ui::Runtime& runtime, const ShellOptions& options, std::mutex& queue_mutex, CoreSession& core)
-    : ctx_{runtime, core, options.theme, {}, {}, {}, {}, {}},
+    : ctx_{runtime, core, options.theme, {}, {}, {}, {}, {}, {}, {}},
       options_(options),
       window_("Hefesto", options.width, options.height),
       command_bar_(ui::CommandBar::create("Type a command (help)")),
@@ -92,7 +92,12 @@ MainWindow::MainWindow(ui::Runtime& runtime, const ShellOptions& options, std::m
   capture_window_ = options.capture_window;
   ctx_.echo = [this](const std::string& command, const std::string& result) { append_console(command, result); };
   ctx_.prompt = [this](const std::string& text) { show_prompt(text); };
-  ctx_.menu = [this](const std::string& title, const std::vector<MenuEntry>& entries, float x, float y) {
+  // A secondary window comes to the front as the key window; when it closes
+  // the previous key window (finally this one) gets the keyboard back.
+  focus_stack_ = WindowFocusStack{window_.id()};
+  ctx_.window_opened = [this](ui::WidgetId id) { ui::focus_window(focus_stack_.opened(id)); };
+  ctx_.window_closed = [this](ui::WidgetId id) { ui::focus_window(focus_stack_.closed(id)); };
+  ctx_.menu =[this](const std::string& title, const std::vector<MenuEntry>& entries, float x, float y) {
     open_menu(title, entries, x, y);
   };
   capture_mode_ = !options.capture.empty() || options.smoke_frames > 0 || options.bench_frames > 0;
@@ -407,9 +412,13 @@ void MainWindow::fit_top_bar() {
   const int width = window_.logical_width();
   if (width <= 0 || width == top_fit_width_) return;
   top_fit_width_ = width;
-  std::vector<float> widths;
-  for (const TopBarGroup& g : top_groups_) widths.push_back(g.width);
-  const std::size_t hidden = top_bar_hidden_groups(static_cast<float>(width), top_full_width_, widths);
+  std::vector<TopBarGroupWidth> groups;
+  for (const TopBarGroup& g : top_groups_) groups.push_back({g.width, g.widgets.size()});
+  // The "undo off" chip takes room only while it is shown (refit_top_bar).
+  const bool undo_off = undo_off_chip_ != nullptr && !undo_state_.recording;
+  const float full = top_full_width_ + (undo_off ? undo_off_width_ + kGap : 0.0F);
+  const std::size_t hidden =
+      top_bar_hidden_groups(static_cast<float>(width), full, top_bar_group_widths(groups, kGap));
   for (std::size_t i = 0; i < top_groups_.size(); ++i) {
     for (ui::Widget* w : top_groups_[i].widgets) w->set_visible(i >= hidden);
   }
@@ -1219,9 +1228,9 @@ void MainWindow::add_undo_buttons(ui::Box& row) {
   chip->set_visible(false);
   row.add_centered(*chip);
   undo_off_chip_ = chip.get();
-  // Counted as always shown, so that the top bar keeps room for it.
-  top_items_width_ += paint::chip_width(ctx_.runtime, off);
-  ++top_item_count_;
+  // Counted only while shown (fit_top_bar): reserving its room hid the DRC
+  // and LVS chips at 1440 px; when it appears the bar is fitted again.
+  undo_off_width_ = paint::chip_width(ctx_.runtime, off);
   painted_.push_back(std::move(chip));
 }
 
@@ -1384,8 +1393,10 @@ void MainWindow::clear_problems() {
 
 void MainWindow::refresh_feedback() {
   std::vector<FeedbackRow> rows = feedback_rows(ctx_.editor(), canvas_->unit_scale());
+  const bool was_recording = undo_state_.recording;
   undo_state_ = undo_affordance(ctx_.editor());
   if (undo_off_chip_ != nullptr) undo_off_chip_->set_visible(!undo_state_.recording);
+  if (was_recording != undo_state_.recording) top_fit_width_ = -1;  // the "undo off" chip came or went: fit again
   for (ui::Painted* b : {undo_button_, redo_button_}) {
     if (b == nullptr) continue;
     const std::string step = next_undo_step(ctx_.editor().undo, b == redo_button_);

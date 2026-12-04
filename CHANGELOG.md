@@ -4,6 +4,19 @@ User-visible changes to Hefesto, newest first. Milestone details live in
 `openspec/changes/` and `docs/roadmap.md`; this file lists what a user of a
 release notices.
 
+## Unreleased (macOS sign-off fixes, 2026-12-04)
+
+### Fixed
+
+- **Security: a PDK script reached through `source` asks for consent.** A project `.magicrc` (or any script, `magic::source`, the command line's `source`) that sources a file of an untrusted PDK version, such as the store's `sky130A.magicrc`, now shows the consent prompt first; declined, the file does not run. The files an approved script sources of the same version run without a second question.
+- **A project pinned with "Pin to project" loads its PDK at the next launch.** The desktop app started in a folder holding `hefesto.project` opens that project, its pinned version and (after consent) its rc file, as `hefesto-cli` does.
+- **`select box` keeps cycling chunk → region → net when the chunk moves the box**, as Magic does (it compares the cursor position, not the box). The maze helper's Verify no longer reports a routed net such as `{D E F}` as not connected.
+- **Detach view brings the "· 3D" window to the front with the keyboard**, and the main window is key again after the PCell dialog, the detached 3D window, the Maze Router panel or the Export Image dialog closes (its menus return to the menu bar; the next click is not swallowed).
+- **The Maze Router's netlist label keeps Fence and Sort in the panel** after Load failed…: a long path is shortened at its start ("…/routes.failed"), the whole path is the tooltip.
+- **The DRC panel no longer says "No DRC errors" beside a non-zero error count** (a saved design reopened before `expand`): it reads "Errors not listed" and suggests expanding or Re-check.
+- **VoiceOver:** controls are no longer announced as "collapsed" (only expandable ones carry that state; a carried Raven patch), and each panel's collapse button is named by what it does ("Collapse DRC") instead of its hint.
+- **LVS browser at 1440 px:** the DRC and LVS chips stay in the top bar (hidden groups free their gaps; the "undo off" chip takes room only while shown), and long cells end in "…" instead of being cut.
+
 ## Unreleased (M12 scope cut, 2026-12-03)
 
 ### Changed

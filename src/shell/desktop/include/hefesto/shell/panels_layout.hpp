@@ -160,6 +160,11 @@ struct PanelHeader {
   std::string title;
   std::string count;  // "24" (empty: no count)
   std::string accessible_name;
+  /// The header widget's own accessible name: what activating it (Enter)
+  /// does, the first button's name ("Collapse Layers", "Expand Layers", "Dock
+  /// Layers"). Its hint is the description, never the name (VoiceOver read the
+  /// hint for a header without a name; macOS sign-off 2026-12-04).
+  std::string header_name;
   std::vector<PanelHeaderButton> buttons;
   bool floating = false;
 };

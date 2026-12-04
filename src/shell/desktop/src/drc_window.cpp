@@ -172,7 +172,7 @@ void MainWindow::refresh_drc_panel(const db::CellDef* root) {
   DrcPanelState s;
   s.status = drc_view_;
   const bool stale = drc_panel_->model().has_list() && drc_link_->stamp() != list_stamp_;
-  s.browser = drc_browser_state(drc_view_.state, drc_panel_->model(), stale);
+  s.browser = drc_browser_state(drc_view_.state, drc_panel_->model(), stale, drc_errors_);
   s.error_tiles = drc_errors_;
   s.stepper = DrcStepper{last_find_ ? std::optional<std::int64_t>(last_find_->index) : std::nullopt, drc_errors_};
   s.cell = root != nullptr ? root->name() : std::string();

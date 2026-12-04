@@ -57,6 +57,7 @@ std::string error_line(const StartupFile& file, std::string_view message) {
 // without an error.
 bool run_one(editor::EditorState& editor, const StartupPlan& plan, const StartupFile& file,
              cmd::CommandResult& out) {
+  std::optional<RunningPdkScript> running;
   if (file.pdk) {
     auto consent = request_consent(editor.script.pdk_trust, editor.script.events, plan.consent, *file.pdk, file.path,
                                    false);
@@ -64,6 +65,7 @@ bool run_one(editor::EditorState& editor, const StartupPlan& plan, const Startup
     if (!consent.run) {
       return false;
     }
+    running.emplace(editor.script.pdk_trust, *file.pdk);
   }
   const auto result = editor.script.interp->source(file.path);
   if (!result.ok()) {

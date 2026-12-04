@@ -20,7 +20,7 @@ script = "input/commands.tcl"
 argv = ["magic", "-dnull", "-noconsole", "-norc", "input/commands.tcl"]
 
 [hefesto]
-args = ["--no-log", "--diagnostics=magic", "--trust-pdk", "sky130A", "--magic", "-dnull", "-noconsole", "-norc", "input/commands.tcl"]
+args = ["--no-log", "--diagnostics=magic", "--trust-pdk", "sky130A", "--trust-pdk", "ihp-sg13g2", "--magic", "-dnull", "-noconsole", "-norc", "input/commands.tcl"]
 requires_commands = []
 
 [env]

@@ -508,10 +508,7 @@ class Session {
     env.grant_working_directory = true;  // a batch run's files live in its working directory (S-11 limits it)
     env.display_available = false;       // NULL graphics unless -d names a display
     env.script_limits.time_limit = std::chrono::seconds{options_.script_time_limit};  // S-14
-    env.project_folder = options_.project;
-    if (!env.project_folder && services_.files().exists(env.working_directory / std::string{app::kProjectFileName})) {
-      env.project_folder = env.working_directory;
-    }
+    env.project_folder = options_.project;  // else app::run_startup opens the working directory's project
     env.pdk_root = options_.pdk_root;
     env.user_preferences = platform::default_storage_dir() / "preferences.json";
     env.recent_projects = platform::default_storage_dir() / "recent-projects.json";

@@ -57,7 +57,11 @@ void PlotExportDialog::request_close() {
 void PlotExportDialog::sync() {
   if (!close_requested_ || job_.running()) return;
   close_requested_ = false;
-  if (window_) window_->destroy();
+  if (window_) {
+    const ui::WidgetId closed = window_->id();
+    window_->destroy();
+    ctx_.closed(closed);  // the layout window gets the keyboard back
+  }
   window_.reset();
   format_buttons_.clear();
   labels_.clear();
@@ -77,6 +81,7 @@ void PlotExportDialog::build() {
   window_->set_topmost(true);
   window_->set_clear_color(ctx_.tokens().surface1);
   window_->on_close_request([this] { request_close(); });
+  ctx_.opened(*window_);
   ui::Box column = ui::Box::vertical();
   column.set_padding(kPad, kPad, kPad, kPad);
   column.set_spacing(10.0F);

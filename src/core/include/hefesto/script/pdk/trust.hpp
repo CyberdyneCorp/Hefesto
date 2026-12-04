@@ -19,6 +19,7 @@
 #pragma once
 
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <optional>
 #include <set>
@@ -42,10 +43,15 @@ namespace hefesto::cmd {
 class CommandContext;
 }
 
+namespace hefesto::editor {
+struct EditorState;
+}
+
 namespace hefesto::script {
 
 class ConsentHost;
 class ScriptEvents;
+class SourceGate;
 
 /// Where trust is persisted (the PDK store's provenance records).
 class TrustBackend {
@@ -106,6 +112,13 @@ class TrustStore {
   [[nodiscard]] bool declined_variant(std::string_view variant) const;
   [[nodiscard]] const std::set<PdkIdentity>& declined_entries() const noexcept { return declined_; }
 
+  /// The PDK versions whose approved scripts are being evaluated (nested
+  /// count): a file such a script sources of the same version runs without
+  /// a second question (the PDK source gate, make_pdk_source_gate).
+  void enter_running(const PdkIdentity& pdk) { ++running_[pdk]; }
+  void leave_running(const PdkIdentity& pdk);
+  [[nodiscard]] bool running(const PdkIdentity& pdk) const { return running_.contains(pdk); }
+
   void set_backend(std::unique_ptr<TrustBackend> backend) noexcept { backend_ = std::move(backend); }
   [[nodiscard]] TrustBackend* backend() const noexcept { return backend_.get(); }
   /// The host asked when a script of an untrusted version would run; not
@@ -116,8 +129,26 @@ class TrustStore {
  private:
   std::set<PdkIdentity> trusted_;
   std::set<PdkIdentity> declined_;
+  std::map<PdkIdentity, int> running_;
   std::unique_ptr<TrustBackend> backend_;
   ConsentHost* host_ = nullptr;
+};
+
+/// Marks `pdk` as running for its lifetime: the host evaluates a script of
+/// that version after consent (startup, technology discovery), so the files
+/// it sources of the same version are not asked about again.
+class RunningPdkScript {
+ public:
+  RunningPdkScript(TrustStore& store, PdkIdentity pdk) : store_(store), pdk_(std::move(pdk)) {
+    store_.enter_running(pdk_);
+  }
+  ~RunningPdkScript() { store_.leave_running(pdk_); }
+  RunningPdkScript(const RunningPdkScript&) = delete;
+  RunningPdkScript& operator=(const RunningPdkScript&) = delete;
+
+ private:
+  TrustStore& store_;
+  PdkIdentity pdk_;
 };
 
 /// The outcome of asking for consent.
@@ -134,6 +165,16 @@ struct ConsentOutcome {
 /// version" is recorded in `store` and its backend. No host declines.
 [[nodiscard]] ConsentOutcome request_consent(TrustStore& store, ScriptEvents& events, ConsentHost* host,
                                              const PdkIdentity& pdk, const platform::Path& script, bool implicit);
+
+/// The `source` gate of a project's interpreter (SandboxPolicy::source_gate;
+/// capability hefesto-security "Consent before implicit script execution"):
+/// a script that sources a file of a PDK (pdk_identity_of), such as a project
+/// `.magicrc` sourcing the store's `sky130A.magicrc`, gets the consent rule
+/// of request_consent unless a script of that version approved earlier is
+/// running (its own `source` of `sky130A.tcl`); a declined file is refused
+/// with SCRIPT-TRUST-001's text. Files outside a PDK pass. `editor` must
+/// outlive the gate (it is held by its own interpreter's policy).
+[[nodiscard]] std::shared_ptr<SourceGate> make_pdk_source_gate(editor::EditorState& editor);
 
 /// The PDK a script file belongs to, from its path. In the ciel and volare
 /// layouts (`.../<family>/versions/<hash>/<variant>/libs.tech/magic/<file>`)

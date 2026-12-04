@@ -264,9 +264,16 @@ When a project is opened, Hefesto SHALL load the technology from `ciel/<family>/
 
 On desktop, scripts and child processes that Hefesto starts for a project SHALL receive `PDK_ROOT=<root>` and `PDK=<variant>`. When the pinned version is not the enabled one, they SHALL receive a private view instead (see Q-TAPEOUT-14).
 
+A session (the desktop app or `hefesto-cli`) started in a folder that holds `hefesto.project`, with no project named otherwise, SHALL open that project: "Pin to project" writes the pin there, so the next launch in that folder loads the pinned version and runs its startup file after consent (capability `hefesto-security`).
+
 Compatibility: native
 
 (Hefesto decision: docs/decisions/product.md#P-14)
+
+#### Scenario: Pinned project relaunched in its folder
+- **GIVEN** the PDK panel's "Pin to project" pinned sky130A `5740c4a…` in the folder the app runs in, and that version is not trusted
+- **WHEN** the desktop app is launched again in that folder, with or without a cell
+- **THEN** the technology SHALL be loaded from `ciel/sky130/versions/5740c4a…/sky130A` after the consent prompt for `sky130A.magicrc`, not the `minimum` technology without a prompt
 
 #### Scenario: Pinned version differs from enabled
 - **GIVEN** project P pins sky130A `aaaa…`, and `current` for sky130 is `bbbb…`

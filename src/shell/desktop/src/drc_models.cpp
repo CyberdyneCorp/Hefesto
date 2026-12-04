@@ -462,10 +462,12 @@ std::string DrcBrowserModel::summary(std::size_t error_tiles) const {
   return out;
 }
 
-DrcBrowserState drc_browser_state(DrcState status, const DrcBrowserModel& list, bool stale) noexcept {
+DrcBrowserState drc_browser_state(DrcState status, const DrcBrowserModel& list, bool stale,
+                                  std::size_t error_tiles) noexcept {
   if (status == DrcState::checking) return DrcBrowserState::running;
   if (!list.has_list()) return DrcBrowserState::not_checked;
   if (stale) return DrcBrowserState::stale;
+  if (error_tiles > 0 && list.groups().empty()) return DrcBrowserState::unlisted;
   return list.why_count() == 0 ? DrcBrowserState::clean : DrcBrowserState::populated;
 }
 
@@ -488,6 +490,11 @@ std::optional<DrcBrowserNotice> drc_browser_notice(DrcBrowserState state, std::s
       return DrcBrowserNotice{StatusKind::warning, "Out of date",
                               "The layout changed after this list was built. It refreshes when checking finishes; "
                               "with DRC off, use Re-check."};
+    case DrcBrowserState::unlisted:
+      return DrcBrowserNotice{StatusKind::warning, "Errors not listed" + in_cell,
+                              "The cell holds DRC error tiles that drc listall why does not describe yet, such as "
+                              "errors saved with the layout before its subcells are expanded. Expand the cell, or "
+                              "use Re-check, to list them."};
     case DrcBrowserState::populated: return std::nullopt;
   }
   return std::nullopt;

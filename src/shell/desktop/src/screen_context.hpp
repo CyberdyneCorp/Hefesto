@@ -40,6 +40,18 @@ struct ScreenContext {
   std::function<void(const std::string& title, const std::vector<MenuEntry>& entries, float x, float y)> menu;
   /// The layer palette's active paint layer (empty: none).
   std::string paint_layer;
+  /// A secondary window opened at the user's request (it comes to the front
+  /// as the key window) or closed (the window that had the keyboard before
+  /// it gets it back); WindowFocusStack. Set by the main window.
+  std::function<void(ui::WidgetId)> window_opened;
+  std::function<void(ui::WidgetId)> window_closed;
+
+  void opened(const ui::Window& window) const {
+    if (window_opened) window_opened(window.id());
+  }
+  void closed(ui::WidgetId window) const {
+    if (window_closed) window_closed(window);
+  }
 
   [[nodiscard]] const ThemeTokens& tokens() const noexcept { return theme_tokens(mode); }
   [[nodiscard]] editor::EditorState& editor() noexcept { return core.editor(); }

@@ -369,3 +369,48 @@ TEST_CASE("run_tech_magicrc reports a declined script", "[cap:scripting-pdk-inte
   CHECK(script::run_tech_magicrc(bare, {"x", "x", ""}, dir.path() / "x.magicrc", &host).diagnostics.front().code ==
         "SCRIPT-PDK-008");
 }
+
+// Regression (macOS sign-off 2026-12-04): a PDK's script reached through
+// `source` (a project `.magicrc`, `magic::source`, the command line's
+// `source`) ran without the consent prompt.
+TEST_CASE("a PDK script sourced by a script or the host asks for consent",
+          "[cap:hefesto-security][req:Consent before implicit script execution]") {
+  PdkSession s;
+  TempDir dir;
+  const auto magic = dir.path() / "ciel/sky130/versions/abc/sky130A/libs.tech/magic";
+  write_file(magic / "sky130A.magicrc", "set ::pdk_rc ran\nsource [file join [file dirname [info script]] sky130A.tcl]\n");
+  write_file(magic / "sky130A.tcl", "set ::pdk_tcl ran\n");
+  write_file(dir.path() / "other.tcl", "set ::other ran\n");
+  const PdkIdentity pdk{"sky130", "sky130A", "abc"};
+  script::TestConsentHost host;  // declines
+  s.editor.script.pdk_trust.set_consent_host(&host);
+
+  // A file outside any PDK is not asked about.
+  CHECK(s.tcl().source(dir.path() / "other.tcl").ok());
+  CHECK(host.requests().empty());
+
+  // Declined: neither the script's `source` nor the host's runs it.
+  const auto by_script = s.tcl().evaluate("source " + (magic / "sky130A.magicrc").string());
+  REQUIRE_FALSE(by_script.ok());
+  CHECK(by_script.diagnostics.front().text.find("was not run (no consent)") != std::string::npos);
+  const auto by_host = s.tcl().source(magic / "sky130A.magicrc");
+  REQUIRE_FALSE(by_host.ok());
+  CHECK(by_host.diagnostics.front().code == "SCRIPT-TRUST-001");
+  CHECK(s.eval("info exists ::pdk_rc") == "0");
+  CHECK(host.requests().size() == 1);  // a declined version is asked once per session
+
+  // Run once: asked once; what the approved script sources of the same
+  // version runs without a second question. The next top-level source asks again.
+  s.editor.script.pdk_trust.forget_decline(pdk);
+  host.push_answer(ConsentDecision::run_once);
+  s.eval("source " + (magic / "sky130A.magicrc").string());
+  CHECK(s.eval("set ::pdk_tcl") == "ran");
+  CHECK(host.requests().size() == 2);
+  CHECK_FALSE(s.editor.script.pdk_trust.running(pdk));
+  host.push_answer(ConsentDecision::trust_version);
+  s.eval("source " + (magic / "sky130A.tcl").string());
+  CHECK(host.requests().size() == 3);
+  // Trusted: no more questions.
+  s.eval("source " + (magic / "sky130A.magicrc").string());
+  CHECK(host.requests().size() == 3);
+}

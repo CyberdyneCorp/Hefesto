@@ -108,7 +108,7 @@ View3dView::View3dView(ScreenContext& ctx, std::mutex& queue_mutex, std::functio
 }
 
 View3dView::~View3dView() {
-  close_separate_window();  // its viewport wraps the target's images
+  close_separate_window(false);  // its viewport wraps the target's images
   if (ctx_.editor().view3d.display == this) ctx_.editor().view3d.display = nullptr;
   ctx_.editor().windows.remove_observer(*this);
   worker_.reset();  // cancels and joins: no callback runs after this
@@ -1215,18 +1215,22 @@ void View3dView::open_separate_window() {
   connect_viewport(*separate_viewport_, true);
   separate_window_->set_content(*separate_viewport_);
   viewport_->show_vulkan_image(0, 0, 0);  // the tab shows a note meanwhile
+  // In front of the main window, with the keyboard (it opened behind it).
+  ctx_.opened(*separate_window_);
   separate_viewport_->focus();
   dirty_ = true;
   repaint();
 }
 
-void View3dView::close_separate_window() {
+void View3dView::close_separate_window(bool refocus) {
   separate_close_requested_ = false;
   if (!separate_window_) return;
   separate_viewport_->show_vulkan_image(0, 0, 0);
+  const ui::WidgetId closed = separate_window_->id();
   separate_window_->destroy();  // returns once Raven no longer renders it
   separate_window_.reset();
   separate_viewport_.reset();
+  if (refocus) ctx_.closed(closed);
   pixels_ = viewport_->pixel_size();
   if (target_ && pixels_.first > 0 && pixels_.second > 0) target_->resize(pixels_.first, pixels_.second);
   dirty_ = true;

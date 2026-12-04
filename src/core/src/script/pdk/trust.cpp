@@ -118,6 +118,52 @@ void TrustStore::revoke(const PdkIdentity& pdk) {
   trusted_.erase(pdk);
 }
 
+void TrustStore::leave_running(const PdkIdentity& pdk) {
+  const auto found = running_.find(pdk);
+  if (found != running_.end() && --found->second <= 0) {
+    running_.erase(found);
+  }
+}
+
+namespace {
+
+// The consent rule for a PDK file that a script sources (make_pdk_source_gate).
+class PdkSourceGate final : public SourceGate {
+ public:
+  explicit PdkSourceGate(editor::EditorState& editor) : editor_(editor) {}
+
+  [[nodiscard]] std::optional<std::string> admit(const platform::Path& file) override {
+    const auto pdk = pdk_identity_of(file);
+    if (!pdk) {
+      return std::nullopt;
+    }
+    TrustStore& store = editor_.script.pdk_trust;
+    if (!store.running(*pdk)) {
+      const auto consent = request_consent(store, editor_.script.events, nullptr, *pdk, file, false);
+      if (!consent.run) {
+        return consent.diagnostics.empty() ? std::string{"source: no consent"} : consent.diagnostics.front().text;
+      }
+    }
+    store.enter_running(*pdk);
+    return std::nullopt;
+  }
+
+  void finished(const platform::Path& file) override {
+    if (const auto pdk = pdk_identity_of(file)) {
+      editor_.script.pdk_trust.leave_running(*pdk);
+    }
+  }
+
+ private:
+  editor::EditorState& editor_;
+};
+
+}  // namespace
+
+std::shared_ptr<SourceGate> make_pdk_source_gate(editor::EditorState& editor) {
+  return std::make_shared<PdkSourceGate>(editor);
+}
+
 ConsentOutcome request_consent(TrustStore& store, ScriptEvents& events, ConsentHost* host, const PdkIdentity& pdk,
                                const platform::Path& script, bool implicit) {
   ConsentOutcome out;

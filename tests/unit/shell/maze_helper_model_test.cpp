@@ -253,6 +253,29 @@ TEST_CASE("the maze helper routes a chain, verifies it and rips it up on scmos",
   CHECK_FALSE(s.has_paint_between_pins());
 }
 
+// Regression (macOS sign-off 2026-12-04): Select all, Route, Select all
+// (Routed), Verify reported {D E F} as not connected: the net selection from
+// D's metal1 stopped where the route's m2contact abuts it.
+TEST_CASE("Verify passes every net Route just connected through contacts", HELPER_REQ) {
+  const fs::path tech = scmos_tech();
+  if (tech.empty()) SKIP("no scmos technology ($HEFESTO_SCMOS_TECH or the reference build)");
+  for (const bool compat : {true, false}) {
+    INFO("magic-compat " << compat);
+    ScmosSession s{tech, compat};
+    SessionHost host{s.core};
+    MazeHelperModel model{compat};
+    REQUIRE(model.load_netlist(data("maze_helper.net"), host));
+    model.select_all(MazeList::unrouted);
+    (void)model.route(host);
+    REQUIRE(texts(model.nets(MazeList::routed)) == std::vector<std::string>{"{A B}", "{D E F}"});
+    model.select_all(MazeList::routed);
+    host.printed.clear();
+    model.verify(host);
+    CHECK(host.printed == std::vector<std::pair<std::string, bool>>{{"VERIFIED", false}, {"VERIFIED", false}});
+    CHECK(texts(model.nets(MazeList::routed)) == std::vector<std::string>{"{A B}", "{D E F}"});
+  }
+}
+
 // --- the script's command sequences ---------------------------------------------------------
 
 TEST_CASE("a failed net goes back where the selection started, first pin last", HELPER_REQ) {
@@ -469,12 +492,27 @@ TEST_CASE("Save failed… and Load failed… write and read the unrouted nets", 
   REQUIRE(other.load_failed(dir / "inv", host));  // the .failed fallback
   CHECK(texts(other.nets(MazeList::unrouted)) == texts(model.nets(MazeList::unrouted)));
   CHECK(other.netlist_label() == (dir / "inv").string());
+  // Regression (macOS sign-off 2026-12-04): the label showed the whole path
+  // and pushed Fence and Sort out of the panel; it keeps the path's end.
+  const MazeHelperView shown = other.view();
+  CHECK(shown.netlist_full == (dir / "inv").string());
+  CHECK(shown.netlist.starts_with("…"));
+  CHECK(shown.netlist.ends_with("/inv"));
+  CHECK(shown.netlist.size() <= kMazeNetlistLabelChars + 2);  // "…" is three bytes
   CHECK_FALSE(other.load_failed(dir / "nothere", host));
   CHECK(host.printed.back() == std::make_pair("Can't read file of failed routes " + (dir / "nothere").string(), true));
   CHECK_FALSE(model.save_failed(dir / "no" / "such" / "dir.failed", host));
   CHECK(host.printed.back().first.starts_with("Can't write file of failed routes "));
   std::error_code ec;
   fs::remove_all(dir, ec);
+}
+
+TEST_CASE("the netlist label is elided at its start, by characters", HELPER_REQ) {
+  CHECK(elide_start("maze_helper.net", kMazeNetlistLabelChars) == "maze_helper.net");
+  CHECK(elide_start("/a/b/c/d.net", 8) == "…c/d.net");
+  CHECK(elide_start("/a/b/c/d.net", 12) == "/a/b/c/d.net");
+  CHECK(elide_start("/x/ação/net.failed", 14) == "…ão/net.failed");  // a character is not split
+  CHECK(elide_start("abc", 0).empty());
 }
 
 TEST_CASE("netlist files over the size limit are refused", HELPER_REQ) {

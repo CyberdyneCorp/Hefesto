@@ -40,10 +40,12 @@
 #include <cstddef>
 #include <cstdint>
 #include <exception>
+#include <filesystem>
 #include <memory>
 #include <mutex>
 #include <stdexcept>
 #include <string>
+#include <system_error>
 #include <utility>
 
 #include "hefesto/diag/diagnostic.hpp"
@@ -209,6 +211,27 @@ class TclInterpreter final : public Interpreter {
   }
 
   cmd::CommandResult source(const platform::Path& path) override {
+    // The policy's SourceGate admits the file first, as for a script's own
+    // `source` (the `source` command of a front end's command line comes
+    // here; the PDK consent rule applies to both).
+    const std::shared_ptr<SourceGate>& gate = session_->filesystem().policy().source_gate;
+    if (gate == nullptr) {
+      return source_file(path);
+    }
+    std::error_code error;
+    platform::Path admitted = std::filesystem::weakly_canonical(path, error);
+    if (error) {
+      admitted = path;
+    }
+    if (auto refusal = gate->admit(admitted)) {
+      return cmd::CommandResult::failure(diag::make("SCRIPT-TRUST-001", std::move(*refusal)));
+    }
+    auto result = source_file(path);
+    gate->finished(admitted);
+    return result;
+  }
+
+  cmd::CommandResult source_file(const platform::Path& path) {
     Evaluation evaluation{*this, cmd::Origin::script, path.string()};
     Tcl_Obj* file = new_string(path.string());
     Tcl_IncrRefCount(file);

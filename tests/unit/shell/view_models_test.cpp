@@ -504,3 +504,30 @@ TEST_CASE("the top bar hides groups only as far as needed",
   CHECK(top_bar_hidden_groups(600.0F, 1500.0F, groups) == 3);  // never more than the groups
   CHECK(top_bar_hidden_groups(1024.0F, 1024.0F, groups) == 0);
 }
+
+// Regression (macOS sign-off 2026-12-04): at a 1440 px window the DRC and
+// LVS chips were hidden although they fit, because a hidden group's gaps
+// stayed counted. Widths measured on macOS at 1440 px: the bar without the
+// hidden "undo off" chip, deferred actions (5 items), chips (2), view tabs (1).
+TEST_CASE("a hidden top-bar group frees its gaps too",
+          "[cap:hefesto-design-system][req:Screen patterns follow the reference mockups]") {
+  const std::vector<TopBarGroupWidth> groups = {{415.25F, 5}, {314.0F, 2}, {302.5F, 1}};
+  const std::vector<float> freed = top_bar_group_widths(groups, 16.0F);
+  CHECK(freed == std::vector<float>{495.25F, 346.0F, 318.5F});
+  const float full = 1898.5F;
+  CHECK(top_bar_hidden_groups(1440.0F, full, freed) == 1);  // only the deferred actions give way
+  CHECK(top_bar_hidden_groups(1280.0F, full, freed) == 2);
+  CHECK(top_bar_hidden_groups(1700.0F, full, freed) == 1);
+  CHECK(top_bar_hidden_groups(1900.0F, full, freed) == 0);
+}
+
+// Regression (macOS sign-off 2026-12-04): the LVS browser's cells were cut
+// without an ellipsis at a 1440 px window ("devices" became "jevices").
+TEST_CASE("table cells that do not fit their column end in an ellipsis", "[cap:hefesto-app-ux][req:Main window layout]") {
+  // 10 px per code point, a 120 px column with 6 px of padding on each side.
+  CHECK(table_cell_text("devices", 120.0F, 6.0F, monospace) == "devices");
+  CHECK(table_cell_text("sky130_fd_sc_hd__inv_1 vs sky130_fd_sc_hd__inv_1", 120.0F, 6.0F, monospace) ==
+        "sky130_fd…");
+  CHECK(table_cell_text("circuit 1 · group 1", 110.0F, 6.0F, monospace) == "circuit …");
+  CHECK(table_cell_text("x", 0.0F, 6.0F, monospace) == "…");
+}

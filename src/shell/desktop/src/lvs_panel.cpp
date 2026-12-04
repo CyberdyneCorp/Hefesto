@@ -119,6 +119,7 @@ void LvsPanel::build_body() {
   table_->add_column("Pair / object", 200.0F, 1.0F, false);
   table_->add_column("Status", 110.0F, 0.0F, false);
   table_->add_column("Detail", 120.0F, 0.0F, false);
+  table_->set_ellipsize(true);  // long pair names and details end in "…" (1440 px window)
   table_->set_accessible_name("LVS pairs in queue order");
   table_->on_select([this](int row) { on_row_selected(row); });
   table_->on_activate([this](int row) { on_row_activated(row); });
