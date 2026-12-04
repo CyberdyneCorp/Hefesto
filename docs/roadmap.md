@@ -396,6 +396,7 @@ Round 10 (integration, 2026-11-29, PR #150): Q-SCHEM-73..78 approved; 79 records
 - **Approval:** the propose-and-approve flow with visual diff.
 - **Abilities:** all four (natural-language commands, device and cell generation, the DRC/LVS fix loop, schematic-driven layout).
 - **Benchmarks:** the benchmark suite with CI replay.
+- **MCP server (pulled forward 2026-12-04, P-25):** `agent-mcp-server`, planned by `openspec/changes/m11-agent-mcp-server` (four rounds; decisions Q-AGENT-2, -5, -7..31 approved 2026-12-04). A headless `hefesto-cli mcp` over stdio and an opt-in desktop endpoint let external agents (Claude Code and other MCP clients) drive Hefesto through the command API before the in-app agent exists; its tool registry is the one the in-app agent will use. The capability joins the line above when round 1 syncs its spec delta.
 
 **Exit criteria**
 - The common exit criteria.

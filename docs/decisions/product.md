@@ -259,3 +259,13 @@ Open decisions found by the spec audit are listed in `docs/decisions/audit/DECIS
   - **Visualization:** 2D and 3D heat maps through the `hefesto-3d-visualization` overlays, a violation browser, and cross-probing to layout, waveforms and schematics.
 - Hefesto makes no lifetime prediction beyond comparing currents to the PDK limits. Thermal (self-heating) analysis is out of scope.
 - Capabilities: `reliability-em-rules`, `reliability-ir-drop`, `reliability-em-check`, `reliability-visualization`. Open questions: `docs/decisions/open-questions/RELIABILITY.md`.
+
+## P-25: MCP server for external agents
+
+- Status: decided (2026-12-04, the user's request: "start the MCP server change, the idea is to let other agents help you design a chip")
+- Decision: Hefesto SHALL serve the Model Context Protocol so that external agents (Claude Code and other MCP clients) can help design a chip, before and alongside the M11 in-app agent:
+  - pulled forward from M11 as capability `agent-mcp-server` (change `openspec/changes/m11-agent-mcp-server`)
+  - a headless server over stdio (`hefesto-cli mcp`), one project per process, and an opt-in local endpoint attached to a running desktop session
+  - tools map to the command API through the same registry the in-app agent will use (P-10); edits are undo steps and, on the desktop, shown to the user for approval
+  - disabled by default with a per-project opt-in; no network access and no model calls in Hefesto for this capability
+- Open questions: Q-AGENT-7 to Q-AGENT-31 in `docs/decisions/open-questions/AGENT.md`.
