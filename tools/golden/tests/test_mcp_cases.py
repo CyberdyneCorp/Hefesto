@@ -83,12 +83,25 @@ class Workspace(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             mag = Path(tmp) / "c.mag"
-            mag.write_text("magic\ntech sky130A\nmagscale 1 2\ntimestamp 1\n<< metal1 >>\nrect 0 0 200 200\n"
-                           "rect 220 0 420 200\n<< end >>\n", encoding="utf-8")
+            mag.write_text("magic\ntech sky130A\nmagscale 1 2\ntimestamp 1\n<< checkpaint >>\nrect 0 0 420 200\n"
+                           "<< metal1 >>\nrect 0 0 200 200\nrect 220 0 420 200\n<< end >>\n", encoding="utf-8")
             from decimal import Decimal
 
             self.assertEqual(checks.mag_records(mag, [100, 0, 300, 600], Decimal("0.005")),
-                             "metal1\t0.5\t0\t1\t1\nmetal1\t1.1\t0\t1.5\t1")
+                             "paint\tmetal1\t0.5\t0\t1\t1\npaint\tmetal1\t1.1\t0\t1.5\t1\n")
+
+    def test_mag_equal_ignores_the_agent_property_section(self):
+        from mcp_client import checks
+
+        with tempfile.TemporaryDirectory() as tmp:
+            plain, agent = Path(tmp) / "a.mag", Path(tmp) / "b.mag"
+            plain.write_text("magic\ntimestamp 1\n<< metal1 >>\nrect 0 0 1 1\n<< end >>\n", encoding="utf-8")
+            agent.write_text("magic\ntimestamp 2\n<< metal1 >>\nrect 0 0 1 1\n<< properties >>\n"
+                             "string HEFESTO_agent v1:client=x\n<< end >>\n", encoding="utf-8")
+            self.assertEqual(checks._mag_lines(plain), checks._mag_lines(agent))
+            agent.write_text("magic\n<< properties >>\nstring HEFESTO_agent v1\nstring FIXED_BBOX 0 0 1 1\n"
+                             "<< end >>\n", encoding="utf-8")
+            self.assertIn("<< properties >>", checks._mag_lines(agent))
 
 
 @unittest.skipIf(os.name == "nt", "the stand-in server is started through a POSIX shell wrapper")

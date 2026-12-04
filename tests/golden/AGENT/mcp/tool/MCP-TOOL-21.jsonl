@@ -6,7 +6,7 @@
 {"expect": {"jsonrpc": "2.0", "id": 2, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$type": "array"}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools (setup)"}
 {"send": {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "paint", "arguments": {"cell": "t", "layer": "metal1", "rects": [[0, 0, 1, 1]]}}}}
 {"expect": {"jsonrpc": "2.0", "id": 3, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$type": "array"}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools (setup)"}
-{"send": {"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": {"name": "copy", "arguments": {"cell": "t", "select": {"rect": [0, 0, 1, 1], "layers": ["metal1"]}, "by": [2, 0]}}}}
+{"send": {"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": {"name": "copy", "arguments": {"cell": "t", "select": {"mode": "area", "rect": [0, 0, 1, 1], "layers": ["metal1"]}, "by": [2, 0]}}}}
 {"expect": {"jsonrpc": "2.0", "id": 4, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": {"$parity": "text"}}]}}}}, "ref": "MCP 2025-06-18 server/tools, Tool Result; requirement \"Tool results equal script results\"", "decision": "Q-AGENT-16"}
 {"send": {"jsonrpc": "2.0", "id": 90, "method": "tools/call", "params": {"name": "save_cell", "arguments": {"cell": "t", "path": "t.mag", "overwrite": true}}}}
 {"expect": {"jsonrpc": "2.0", "id": 90, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$type": "array"}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools (save for the layout comparison)", "decision": "Q-AGENT-16"}

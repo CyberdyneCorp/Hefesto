@@ -3,7 +3,8 @@
 set ::mcp_r {}
 catch {cellname create t}
 catch {load t}
-if {[catch {set ::mcp_r [box values 0.005um 0.01um 0.46um 2.72um]} msg]} {puts stderr "parity: $msg"}
+if {[catch {box values 0.01um 0.02um 0.46um 2.72um} msg]} {puts stderr "parity: $msg"}
+if {[catch {set ::mcp_r [box values]} msg]} {puts stderr "parity: $msg"}
 puts "@@MCP-PARITY text@@"
 puts $::mcp_r
 puts "@@MCP-PARITY-END@@"

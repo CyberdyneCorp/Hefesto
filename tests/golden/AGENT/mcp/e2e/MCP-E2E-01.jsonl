@@ -7,7 +7,7 @@
 {"send": {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "new_cell", "arguments": {"cell": "strap"}}}}
 {"expect": {"jsonrpc": "2.0", "id": 3, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "$any"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools", "decision": "Q-AGENT-16"}
 {"send": {"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": {"name": "tech_rules", "arguments": {"layers": ["metal1"]}}}}
-{"expect": {"jsonrpc": "2.0", "id": 4, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": {"$regex": "(?s)(.*\\n)?metal1\\t.*0\\.14.*"}}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools", "decision": "Q-AGENT-16"}
+{"expect": {"jsonrpc": "2.0", "id": 4, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": {"$regex": "(?s)(.*\\n)?width\\tmetal1\\t.*0\\.14.*"}}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools", "decision": "Q-AGENT-16"}
 {"send": {"jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": {"name": "paint", "arguments": {"cell": "strap", "layer": "metal1", "rects": [[0, 0, 10, 0.14]]}}}}
 {"expect": {"jsonrpc": "2.0", "id": 5, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": {"$parity": "paint"}}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools", "decision": "Q-AGENT-16"}
 {"send": {"jsonrpc": "2.0", "id": 6, "method": "tools/call", "params": {"name": "save_cell", "arguments": {"cell": "strap", "path": "strap.mag", "overwrite": true}}}}

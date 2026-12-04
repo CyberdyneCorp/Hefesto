@@ -16,7 +16,7 @@ catch {paint metal1}
 catch {box values 1.1um 4um 2.1um 5um}
 catch {paint metal1}
 if {[catch {box values 0.9um 0um 1.2um 1um} msg]} {puts stderr "parity: $msg"}
-if {[catch {set ::mcp_r [drc why]} msg]} {puts stderr "parity: $msg"}
+if {[catch {set ::mcp_r [drc listall why]} msg]} {puts stderr "parity: $msg"}
 puts "@@MCP-PARITY text@@"
 puts $::mcp_r
 puts "@@MCP-PARITY-END@@"

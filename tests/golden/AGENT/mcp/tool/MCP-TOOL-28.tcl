@@ -6,7 +6,7 @@ if {[catch {load sky130_fd_sc_hd__inv_1} msg]} {puts stderr "parity: $msg"}
 if {[catch {select top cell} msg]} {puts stderr "parity: $msg"}
 if {[catch {drc check} msg]} {puts stderr "parity: $msg"}
 if {[catch {drc catchup} msg]} {puts stderr "parity: $msg"}
-if {[catch {drc count total} msg]} {puts stderr "parity: $msg"}
+if {[catch {drc list count total} msg]} {puts stderr "parity: $msg"}
 if {[catch {set ::mcp_r [drc listall why]} msg]} {puts stderr "parity: $msg"}
 puts "@@MCP-PARITY text@@"
 puts $::mcp_r

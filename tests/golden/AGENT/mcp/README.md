@@ -46,7 +46,7 @@ For the CORE workstream's unit tests in `tests/unit/mcp/`: the server runs over 
 
 - Each tool's arguments in these cases follow design D9; the input schemas of the code (task 4.3) are reviewed against them, and a renamed argument is followed by regenerating the cases.
 - Equivalent scripts print each value between `@@MCP-PARITY <name>@@` and `@@MCP-PARITY-END@@`; the text after `puts` minus its last newline is the value.
-- `query_region` (MCP-TOOL-07, design D9: parity with the saved `.mag` records): the text is one line per paint record of the saved cell that intersects the region, clipped to it, in the file's order, `<type>\t<x1>\t<y1>\t<x2>\t<y2>` in microns as exact decimals.
-- `tech_rules` (MCP-TOOL-06): the text holds a `metal1` row (tab-separated) with `0.14`; the table form is Q-AGENT-2's.
+- `query_region` (MCP-TOOL-07, design D9: parity with the saved `.mag` records): the text is one line per paint record of the saved cell that intersects the region, clipped to it, in the file's order, `paint\t<type>\t<x1>\t<y1>\t<x2>\t<y2>\n` in microns as exact decimals (the `.mag` file unit of sky130A is 0.01 µm; the `checkpaint` section is not paint).
+- `tech_rules` (MCP-TOOL-06): the text holds a `width` row of `metal1` (tab-separated: `kind`, `layer`, `other`, `value_um`, `why`) with `0.14`; the table form is Q-AGENT-2's.
 - Resources (MCP-TOOL-34..36): the resource's JSON text equals the matching tool's `structuredContent` without `diagnostics` (design D11, one implementation).
 - Saved cells are compared without `timestamp` lines and without the `HEFESTO_agent` property line (requirement "Audit log and provenance" adds it to cells an agent changed).

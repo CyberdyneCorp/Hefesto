@@ -119,26 +119,31 @@ def _um(value: int, scale: Decimal) -> str:
 
 
 def mag_records(path: Path, region: list[int], scale: Decimal) -> str:
-    """Paint records of a saved ``.mag`` inside ``region`` (internal units), clipped, in file order,
-    as ``<type>\\t<x1>\\t<y1>\\t<x2>\\t<y2>`` lines in microns (exact decimals)."""
+    """Paint records of a saved ``.mag`` inside ``region`` (file units, ``scale`` µm each), clipped, in
+    file order, as ``paint\\t<type>\\t<x1>\\t<y1>\\t<x2>\\t<y2>`` lines in microns (exact decimals), each
+    ending in a newline; the ``checkpaint`` section is not paint."""
     rx1, ry1, rx2, ry2 = region
     layer, out = None, []
     for line in path.read_text(encoding="utf-8").splitlines():
         if line.startswith("<< ") and line.endswith(" >>"):
-            layer = line[3:-3]
+            layer = None if line == "<< checkpaint >>" else line[3:-3]
         elif line.startswith("rect ") and layer is not None:
             x1, y1, x2, y2 = (int(v) for v in line.split()[1:5])
             cx1, cy1, cx2, cy2 = max(x1, rx1), max(y1, ry1), min(x2, rx2), min(y2, ry2)
             if cx1 < cx2 and cy1 < cy2:
-                out.append("\t".join([layer, *(_um(v, scale) for v in (cx1, cy1, cx2, cy2))]))
-    return "\n".join(out)
+                out.append("\t".join(["paint", layer, *(_um(v, scale) for v in (cx1, cy1, cx2, cy2))]) + "\n")
+    return "".join(out)
 
 
 # ---- checks after the run --------------------------------------------------------------------
 
 def _mag_lines(path: Path) -> list[str]:
-    return [line for line in path.read_text(encoding="utf-8").splitlines()
-            if not line.startswith("timestamp ") and not line.startswith("string HEFESTO_agent ")]
+    """The cell's lines without ``timestamp`` and the ``HEFESTO_agent`` property; a ``<< properties >>``
+    section left empty by that is dropped too (the property is often the cell's only one)."""
+    lines = [line for line in path.read_text(encoding="utf-8").splitlines()
+             if not line.startswith("timestamp ") and not line.startswith("string HEFESTO_agent ")]
+    return [line for i, line in enumerate(lines)
+            if not (line == "<< properties >>" and (i + 1 == len(lines) or lines[i + 1].startswith("<< ")))]
 
 
 def _audit_records(project: Path) -> list[dict]:

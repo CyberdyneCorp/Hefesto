@@ -8,6 +8,6 @@
 {"expect": {"jsonrpc": "2.0", "id": 3, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$type": "array"}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools (setup)"}
 {"send": {"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": {"name": "place_instance", "arguments": {"cell": "top", "child": "sky130_fd_sc_hd__inv_1", "at": [5, 0], "orientation": "0", "id": "x1"}}}}
 {"expect": {"jsonrpc": "2.0", "id": 4, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$type": "array"}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools (setup)"}
-{"send": {"jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": {"name": "edit_cell", "arguments": {"cell": "top", "instance": "x0"}}}}
+{"send": {"jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": {"name": "edit_cell", "arguments": {"instance": "x0"}}}}
 {"expect": {"jsonrpc": "2.0", "id": 5, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": {"$parity": "text"}}]}}}}, "ref": "MCP 2025-06-18 server/tools, Tool Result; requirement \"Tool results equal script results\"", "decision": "Q-AGENT-16"}
 {"exit": {"status": 0}, "ref": "MCP 2025-06-18 basic/transports (stdio); requirement \"Headless stdio server\""}

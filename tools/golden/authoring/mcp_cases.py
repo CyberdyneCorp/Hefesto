@@ -539,7 +539,7 @@ SCRIPTS = {
     "open_cell": lambda a: [f"load {a['cell']}"],
     "new_cell": lambda a: [f"cellname create {a['cell']}", f"load {a['cell']}"],
     "edit_cell": lambda a: [f"select cell {a['instance']}", "edit"] if "instance" in a else [f"load {a['cell']}"],
-    "set_box": lambda a: [box(a["rect"])],
+    "set_box": lambda a: [box(a["rect"]), "box values"],  # the text is the box read back (design D9)
     "select": _select,
     "paint": _paint,
     "erase": _erase,
@@ -552,6 +552,7 @@ SCRIPTS = {
     "undo": lambda a: [f"undo {a['steps']}"],
     "redo": lambda a: [f"redo {a['steps']}"],
     "save_cell": lambda a: [f"save {Path(a['path']).with_suffix('').as_posix()}"],
+    "drc_check": lambda a: ["select top cell", "drc check", "drc catchup"],
     "extract": lambda a: ["extract all", *(["ext2spice " + " ".join(a.get("options", []))] if a.get("netlist") ==
                                           "spice" else [])],
 }
@@ -644,7 +645,7 @@ CELL_INFO = ["load {c}", "select top cell", "set bb [box values]", "set ports {}
              "set ::mcp_r [dict create bbox $bb ports $ports children [cellname list children {c}]]"]
 HIERARCHY = ["proc ::mcp_h {c d} {set out [list $c]; if {$d > 0} {foreach ch [cellname list children $c] "
              "{lappend out [::mcp_h $ch [expr {$d - 1}]]}}; return $out}", "set ::mcp_r [::mcp_h top 2]"]
-RULE_TEXT = {"$regex": r"(?s)(.*\n)?metal1\t.*0\.14.*"}
+RULE_TEXT = {"$regex": r"(?s)(.*\n)?width\tmetal1\t.*0\.14.*"}
 
 
 def _read_tool_cases() -> list[ToolCase]:
@@ -664,7 +665,7 @@ def _read_tool_cases() -> list[ToolCase]:
         ToolCase("MCP-TOOL-07", "query_region against the saved .mag paint records", "query_region",
                  {"cell": SP, "region": [0.5, 0, 1.5, 3], "include": ["paint"]},
                  ["save sp3"], setup=SP_SETUP, parity_kind="mag_records",
-                 parity_extra={"cell_file": "sp3.mag", "region_iu": [100, 0, 300, 600], "um_per_iu": "0.005"}),
+                 parity_extra={"cell_file": "sp3.mag", "region_iu": [50, 0, 150, 300], "um_per_iu": "0.01"}),
         ToolCase("MCP-TOOL-08", "list_labels in a region", "list_labels", {"cell": T, "region": [0, 0, 2, 1]},
                  [box([0, 0, 2, 1]), "select clear", "select area labels", "set ::mcp_r [lindex [what -list] 1]"],
                  setup=LABELS_SETUP),
@@ -672,24 +673,25 @@ def _read_tool_cases() -> list[ToolCase]:
                  ["set ::mcp_r [what -list]"],
                  setup=[*LABELS_SETUP, ("select", {"mode": "area", "rect": [0, 0, 1, 1], "layers": ["metal1"]})]),
         ToolCase("MCP-TOOL-10", "drc_why over a spacing error", "drc_why", {"cell": SP, "region": [0.9, 0, 1.2, 1]},
-                 [box([0.9, 0, 1.2, 1]), "set ::mcp_r [drc why]"], setup=SP_SETUP),
-        ToolCase("MCP-TOOL-11", "drc_count", "drc_count", {"cell": SP},
-                 ["select top cell", "drc check", "drc catchup", "set ::mcp_r [drc count total]"], setup=SP_SETUP),
+                 [box([0.9, 0, 1.2, 1]), "set ::mcp_r [drc listall why]"], setup=SP_SETUP),
+        ToolCase("MCP-TOOL-11", "drc_count after a drc_check", "drc_count", {"cell": SP},
+                 ["select top cell", "drc check", "drc catchup", "set ::mcp_r [drc list count total]"],
+                 setup=[*SP_SETUP, ("drc_check", {"cell": SP})]),
     ]
 
 
 def _edit_tool_cases() -> list[ToolCase]:
     edit = ["Tool results equal script results", "Edits are named undo steps", "Argument units and coordinates"]
-    sel = {"rect": [0, 0, 1, 1], "layers": ["metal1"]}
+    sel = {"mode": "area", "rect": [0, 0, 1, 1], "layers": ["metal1"]}
     painted = [_new(T), _paint_setup(T, [[0, 0, 1, 1]])]
     save = [("save_cell", {"cell": T, "path": "t.mag", "overwrite": True})]
     mag = [{"mag_equal": {"mcp": "t.mag", "parity": "t.mag"}}]
     return [
         ToolCase("MCP-TOOL-12", "open_cell", "open_cell", {"cell": INV}, requirements=edit),
-        ToolCase("MCP-TOOL-13", "edit_cell of an instance", "edit_cell", {"cell": TOP, "instance": "x0"},
+        ToolCase("MCP-TOOL-13", "edit_cell of an instance", "edit_cell", {"instance": "x0"},
                  setup=TOP_SETUP, requirements=edit),
         ToolCase("MCP-TOOL-14", "new_cell", "new_cell", {"cell": "n1"}, requirements=edit),
-        ToolCase("MCP-TOOL-15", "set_box with exact decimals", "set_box", {"rect": [0.005, 0.01, 0.46, 2.72]},
+        ToolCase("MCP-TOOL-15", "set_box with exact decimals", "set_box", {"rect": [0.01, 0.02, 0.46, 2.72]},
                  setup=[_new(T)], requirements=edit),
         ToolCase("MCP-TOOL-16", "select an area", "select", {"mode": "area", "rect": [0, 0, 1, 1],
                  "layers": ["metal1"]}, setup=painted, requirements=edit),
@@ -741,8 +743,8 @@ def _save_tail() -> list[str]:
 
 def _run_tool_cases() -> list[ToolCase]:
     run = ["Tool results equal script results", "Tool catalogue"]
-    drc = ["select top cell", "drc check", "drc catchup", "drc count total", "set ::mcp_r [drc listall why]"]
-    paged = ok(4, {"$subset": {"isError": {"$optional": False},
+    drc = ["select top cell", "drc check", "drc catchup", "drc list count total", "set ::mcp_r [drc listall why]"]
+    paged = ok(5, {"$subset": {"isError": {"$optional": False},
                                "structuredContent": {"$subset": {"nextCursor": {"$type": "string"}}}}})
     netlist = ["extract all", "ext2spice", "set f [open top.spice]", "set ::mcp_r [read $f]", "close $f"]
     return [
@@ -751,7 +753,9 @@ def _run_tool_cases() -> list[ToolCase]:
         ToolCase("MCP-TOOL-29", "drc_check with three metal1 spacing errors", "drc_check", {"cell": SP}, drc,
                  setup=SP_SETUP, requirements=run),
         ToolCase("MCP-TOOL-30", "drc_check paged with limit and cursor", "drc_check", {"cell": SP, "limit": 1},
-                 text={"$type": "string"}, setup=SP_SETUP, requirements=[*run, LIMIT_REQ],
+                 # A width error besides the spacing errors: two why groups, so a page of one has a next cursor.
+                 text={"$type": "string"}, setup=[*SP_SETUP, _paint_setup(SP, [[0.5, 6, 0.6, 7]])],
+                 requirements=[*run, LIMIT_REQ],
                  decisions=["Q-AGENT-23"], result=paged),
         ToolCase("MCP-TOOL-31", "extract a flat cell to SPICE", "extract", {"cell": INV, "netlist": "spice"},
                  [f"load {INV}", "extract all", "ext2spice", f"set f [open {INV}.spice]", "set ::mcp_r [read $f]",
@@ -1030,7 +1034,7 @@ def magic_specs() -> list[Spec]:
     cells = [("new_cell", {"cell": "top"}),
              *[("place_instance", {"cell": "top", "child": INV, "at": [6 * i, 0], "orientation": o, "id": f"x{i}"})
                for i, o in enumerate(orients)]]
-    sel = {"rect": [0, 0, 1, 1], "layers": ["metal1"]}
+    sel = {"mode": "area", "rect": [0, 0, 1, 1], "layers": ["metal1"]}
     shift = [*t, _paint_setup("t", [[0, 0, 1, 1], [0, 2, 1, 3]]), ("copy", {"cell": "t", "select": sel, "by": [2, 0]}),
              ("move", {"cell": "t", "select": {"rect": [0, 2, 1, 3], "layers": ["metal1"]}, "to": [4, 4]}),
              ("delete", {"cell": "t", "select": {"rect": [2, 0, 3, 1], "layers": ["metal1"]}})]
