@@ -16,6 +16,16 @@
 #include "hefesto/tech/tech_file.hpp"
 #include "tech_fixture.hpp"
 
+// The timing bound of the repeated-sections test is checked on every leg except
+// ThreadSanitizer, which runs the load about ten times slower (8.6 s on CI).
+#if defined(__SANITIZE_THREAD__)
+#define HEFESTO_UNDER_TSAN 1
+#elif defined(__has_feature)
+#if __has_feature(thread_sanitizer)
+#define HEFESTO_UNDER_TSAN 1
+#endif
+#endif
+
 namespace tech = hefesto::tech;
 namespace platform = hefesto::platform;
 using tech::test::load;
@@ -330,7 +340,11 @@ TEST_CASE("sections repeated thousands of times load quickly", "[cap:tech-file-f
     const auto elapsed = std::chrono::steady_clock::now() - start;
     CHECK(run.has("TECH-REPEAT-003"));
     CHECK(run.count("appears more than once") > 1000);
-    CHECK(elapsed < std::chrono::seconds{5});
+#if !defined(HEFESTO_UNDER_TSAN)
+    CHECK(elapsed < std::chrono::seconds{5});  // ThreadSanitizer runs it about 10x slower
+#else
+    static_cast<void>(elapsed);
+#endif
   }
 }
 
