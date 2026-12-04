@@ -366,3 +366,195 @@ These rows record behaviour the four digital-flow specs left undecided. Each was
 - Recommendation: (1). It hashes what LibreLane reads in the common cases without following links out of the design.
 - Status: approved 2026-12-03 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m10-digital-flow`)
 - Resolution: option (1). `digital-flow-run` "Reproducibility record" amended.
+
+### Q-DIGITAL-36: PDK commit of the LibreLane fixtures and of user runs
+- Kind: ambiguity
+- Finding: LibreLane 3.0.17's `pdk_hashes.yaml` names sky130 open_pdks commit 8afc8346; Hefesto's pinned PDK data set is 5740c4a8, whose `libs.tech/librelane/config.tcl` already uses `CELL_LIBS`, so LibreLane 3.0.17 stops in `Yosys.Synthesis` with "Missing -liberty" (run 47266042866). Under Q-DIGITAL-2 a user whose store holds 5740c4a8 cannot run LibreLane 3.0.17.
+- Options:
+  1. The `librelane-fixtures` job uses the ciel release of the `pdk_hashes.yaml` commit (8afc8346), still with `--manual-pdk`; in R2 a `pdk_hashes.yaml` mismatch warns and also offers to install that commit into the Hefesto PDK store (still `--manual-pdk`).
+  2. Use Hefesto's 5740c4a8 everywhere and patch the PDK's LibreLane configuration.
+  3. Warn only (Q-DIGITAL-2 as written).
+- Recommendation: (1). It is the PDK LibreLane was released against, and the offer keeps the PDK store the single source of PDKs.
+- Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; raised by m10-digital-flow round 1)
+- Resolution: option (1). Fixtures: `tools/golden/pins.toml` `[tools.librelane]` (round 1). The install offer extends Q-DIGITAL-2 and lands with RUN task 9.2 in R2, which amends `digital-flow-run` "PDK selection".
+
+### Q-DIGITAL-37: Residual nondeterminism of LibreLane fixture runs
+- Kind: ambiguity
+- Finding: After normalization two runs still differ in `config.json`/`resolved.json` (the PDK's Tcl `glob` lists `CELL_LEFS` in file-system order) and in the logs of steps that run corners in parallel; every `final/` file, every `state_out.json`, the reports and both catalogue assets are byte-identical.
+- Options:
+  1. Accept; replays and the determinism check compare `final/`, metrics, reports and `state_out.json` only.
+  2. Sort `CELL_LEFS` and the parallel logs in the normalizer.
+- Recommendation: (1). The differing files are not Hefesto inputs that a golden checks byte for byte.
+- Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; raised by m10-digital-flow round 1)
+- Resolution: option (1). Task 6.3 as-landed note; replays of the LibreLane fixtures compare `final/`, metrics, reports and `state_out.json` only.
+
+### Q-DIGITAL-38: PDK recorded for an imported block
+- Kind: ambiguity
+- Finding: Round-1 import sources (a run's `final/`, a `MACROS` entry, loose files) carry no PDK name or version, but the manifest's `pdk` member needs one.
+- Options:
+  1. Record the project's PDK name and version; in R2 read `resolved.json` next to a run's `final/` when present.
+  2. Leave `pdk` empty until R2.
+- Recommendation: (1).
+- Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; raised by m10-digital-flow round 1)
+- Resolution: option (1). `digital/block/import`; R2 adds the `resolved.json` source.
+
+### Q-DIGITAL-39: Corner of a loose corner-view file
+- Kind: ambiguity
+- Finding: A loose `lib`, `spef` or `sdf` file given without a corner has no corner key.
+- Options:
+  1. Corner key `*`.
+  2. Refuse the file.
+- Recommendation: (1). `*` is LibreLane's wildcard corner.
+- Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; raised by m10-digital-flow round 1)
+- Resolution: option (1). `digital/block/import` loose sources.
+
+### Q-DIGITAL-40: Unprefixed `MACROS` paths
+- Kind: ambiguity
+- Finding: A `MACROS` path with no `dir::`/`pdk_dir::` prefix is relative; LibreLane resolves it from its working directory, which Hefesto does not know at import time.
+- Options:
+  1. Resolve it relative to the configuration file's folder.
+  2. Refuse unprefixed paths.
+- Recommendation: (1). LibreLane is normally started from the design directory, which holds the configuration.
+- Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; raised by m10-digital-flow round 1)
+- Resolution: option (1). `digital/block/import/macros.cpp`.
+
+### Q-DIGITAL-41: Consistency check 5 and supply pins of the `nl` view
+- Kind: ambiguity
+- Finding: The `nl` (unpowered) netlist has no supply ports, so check 5 (LEF pins are netlist ports) would always fail on `USE POWER`/`USE GROUND` pins.
+- Options:
+  1. Skip supply pins when the checked netlist is `nl`.
+  2. Report them as warnings.
+- Recommendation: (1).
+- Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; raised by m10-digital-flow round 1)
+- Resolution: option (1). `digital/block/check`.
+
+### Q-DIGITAL-42: LEF box of consistency check 4
+- Kind: ambiguity
+- Finding: Check 4 compares the GDS box with the LEF box; the spec does not say how `ORIGIN` enters.
+- Options:
+  1. The LEF box is (-ORIGIN, SIZE-ORIGIN) in the LEF geometry frame (LibreLane always writes `ORIGIN 0 0`).
+  2. Ignore `ORIGIN`.
+- Recommendation: (1).
+- Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; raised by m10-digital-flow round 1)
+- Resolution: option (1). `digital/block/check`.
+
+### Q-DIGITAL-43: magic-compat setting and the block representations
+- Kind: ambiguity
+- Finding: The LEF and GDS readers have `magic-compat` differences (Q-LEFDEF-11, -12); a block's representation would differ with the session setting.
+- Options:
+  1. Build block representations with magic-compat ON (Magic's LEF frame) whatever the session setting, so both modes give the same cells (design D5).
+  2. Follow the session setting.
+- Recommendation: (1). A stored block must look the same in every session.
+- Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; raised by m10-digital-flow round 1)
+- Resolution: option (1). `digital/block/rep/rep.cpp`; a unit test checks ON and OFF give identical results.
+
+### Q-DIGITAL-44: Importing a name that already exists
+- Kind: ambiguity
+- Finding: The spec covers `block update` but not an import whose block name is already in the project.
+- Options:
+  1. Refuse the import; `block update` is the path.
+  2. Replace silently.
+- Recommendation: (1).
+- Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; raised by m10-digital-flow round 1)
+- Resolution: option (1). `digital/block/import`.
+
+### Q-DIGITAL-45: GDS output of a block shown abstract
+- Kind: ambiguity
+- Finding: A block that has a GDS view but is in the abstract representation holds only LEF pin and obstruction geometry; `gds write` would write that abstract as the block's layout. Q-DIGITAL-5 covers only blocks without a GDS view.
+- Options:
+  1. Refuse the write (`DIGITAL-BLOCK-004`, naming the block and `block representation <b> full`) while such a block is in the written hierarchy.
+  2. Switch the block to the full representation's GDS bytes for output.
+  3. Write the abstract geometry.
+- Recommendation: (1). Writing an abstract into tapeout data is never intended; the refusal is one command away from a correct write and needs no second output path.
+- Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; raised by m10-digital-flow round 1)
+- Resolution: option (1). Hook H4 validator `digital::check_gds_write`; `digital-flow-block-import` "Abstract and full representations" gains the scenario "GDS output of a block shown abstract". The same validator refuses the DEF inspection cell `<b>__def` with `DIGITAL-BLOCK-008` ("DEF view inspection").
+
+### Q-DIGITAL-46: Malformed per-instance block properties
+- Kind: ambiguity
+- Finding: A `HEFESTO_BLOCK_SUPPLY` or `HEFESTO_BLOCK_STALE` value that is not a valid Tcl list of the expected shape has no code.
+- Options:
+  1. Report it with `DIGITAL-BLOCK-002` and ignore the value.
+  2. A new code.
+- Recommendation: (1).
+- Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; raised by m10-digital-flow round 1)
+- Resolution: option (1). `digital/block/properties.hpp` codec.
+
+### Q-DIGITAL-47: Lifetime of the update's undo folder
+- Kind: ambiguity
+- Finding: `block update` keeps the old block as `blocks/.<name>.undo/` so undo can restore it.
+- Options:
+  1. Keep it until the next update of that block.
+  2. Drop it with its undo record.
+- Recommendation: (1). Undo records do not own files.
+- Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; raised by m10-digital-flow round 1)
+- Resolution: option (1). `digital/block/update`.
+
+### Q-DIGITAL-48: Manufacturing grid source
+- Kind: ambiguity
+- Finding: Placement (`DIGITAL-PLACE-001`) and check 4 need the manufacturing grid; the technology has no single field for it.
+- Options:
+  1. The current cifoutput style's `gridlimit`, in nanometres (the sky130, gf180 and IHP nanometre styles write it that way), taken as written; 1 nm when absent.
+  2. `MANUFACTURINGGRID` of the technology LEF (the LEF reader ignores it today).
+- Recommendation: (1).
+- Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; raised by m10-digital-flow round 1)
+- Resolution: option (1). `digital/place`, `digital/block/check`.
+
+### Q-DIGITAL-49: Supply map default without a same-name net
+- Kind: ambiguity
+- Finding: "Supply hookup" maps a supply pin by default to the parent net of the same name; the parent may have no such net.
+- Options:
+  1. Treat the pin as mapped to its own name; the check and the PDN output use it; entries equal to the pin name are not stored.
+  2. Leave it unmapped.
+- Recommendation: (1).
+- Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; raised by m10-digital-flow round 1)
+- Resolution: option (1). `digital/supply`.
+
+### Q-DIGITAL-50: Halo region
+- Kind: ambiguity
+- Finding: The spec does not say where the halo starts or how a non-integral halo rounds.
+- Options:
+  1. The ring between the placed LEF box (`FIXED_BBOX`) and that box grown by the halo; paint wholly inside the block box is left to DRC with the obstructions; a halo that is not a whole number of internal units rounds up.
+  2. The grown box including the block interior.
+- Recommendation: (1).
+- Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; raised by m10-digital-flow round 1)
+- Resolution: option (1). `digital/place` halo check (hook H5).
+
+### Q-DIGITAL-51: Strap end and width
+- Kind: ambiguity
+- Finding: Q-DIGITAL-34 says a straight strap from the pin to the rail.
+- Options:
+  1. The strap runs from the pin edge to the user's point and is the larger of the pin width and the LEF route `WIDTH` (left unfilled with magic-compat ON on a 1:1 grid, as Magic leaves it); a point inside the pin is refused with `DIGITAL-PLACE-034`.
+  2. Always the route minimum width.
+- Recommendation: (1).
+- Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; raised by m10-digital-flow round 1)
+- Resolution: option (1). `digital/supply` strap.
+
+### Q-DIGITAL-52: DEF inspection cell naming and PDK lookup
+- Kind: ambiguity
+- Finding: The DEF's `DESIGN` is the block name, so reading it would touch the block cell.
+- Options:
+  1. Rename the `DESIGN` statement to `<block>__def` while reading; find the PDK store through the PDK manager (`PDK_ROOT`, else `~/.ciel`, enabled variant equal to the manifest's `pdk.name`).
+  2. Read into a scratch session.
+- Recommendation: (1).
+- Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; raised by m10-digital-flow round 1)
+- Resolution: option (1). `digital/block/attach`.
+
+### Q-DIGITAL-53: Digital menu position and the halo toggle
+- Kind: ambiguity
+- Finding: Q-DIGITAL-33 places a Digital menu but not where in the bar, nor how the halo overlay is toggled.
+- Options:
+  1. After Magic's wrapper menus and before the PDK toolkit divider; Show Halo is a check item backed by `::Hefesto(digital_halo)`.
+  2. At the end of the bar.
+- Recommendation: (1).
+- Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; raised by m10-digital-flow round 1)
+- Resolution: option (1). `menu_bar_model.cpp` `add_digital_menu`.
+
+### Q-DIGITAL-54: Cancelling an import plan
+- Kind: ambiguity
+- Finding: The Import Block sheet re-plans after a view correction; a cancel could leave the corrected request.
+- Options:
+  1. A cancel restores the sheet exactly, including undoing the view correction that started the plan; nothing is committed.
+  2. Keep the corrected request.
+- Recommendation: (1).
+- Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; raised by m10-digital-flow round 1)
+- Resolution: option (1). `digital_import_model.cpp`.

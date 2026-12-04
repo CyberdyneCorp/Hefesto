@@ -6,7 +6,8 @@ The M10 digital-flow change (`openspec/changes/m10-digital-flow`: `digital-flow-
 |---|---|
 | Entries cited by the four specs before this plan (Q-DIGITAL-2 to -10; Q-DIGITAL-1 was resolved on 2026-11-07) | 9 |
 | New entries raised by this plan (Q-DIGITAL-11 to -35) | 25 |
-| Total rows below | 34 |
+| New entries raised by round 1 (Q-DIGITAL-36 to -54; approved 2026-12-04) | 19 |
+| Total rows below | 53 |
 
 **Status: approved 2026-12-03.** Every row was approved with its recommended option on 2026-12-03 under the user's standing rule of 2026-12-02 (follow the recommendation). Q-DIGITAL-18 is also an input-limit row, which the user's standing rule for crafted-input resource limits pre-approves with the recommended values in both `magic-compat` modes. Each entry carries `Status: approved 2026-12-03 (user's standing rule of 2026-12-02: follow the recommendation; ...)` and a `- Resolution:` line in `docs/decisions/open-questions/DIGITAL.md`; the living specs carry the answers (G0, design D1). `python3 scripts/check_milestone_readiness.py --milestone M10` reports no `digital-flow-*` entry.
 
@@ -58,6 +59,25 @@ The **Implemented by** column names the round of design D1 and the workstream of
 | Q-DIGITAL-33 | Where the digital-flow screens live on the desktop | A Digital menu, a Blocks side panel and a Runs window. | approved 2026-12-03 | R1 shell (Blocks panel, Digital menu); R3 shell (Runs window) |
 | Q-DIGITAL-34 | Supply straps | Offer straight supply straps. | approved 2026-12-03 | R1 place |
 | Q-DIGITAL-35 | Which inputs the reproducibility record hashes | Expand single-component globs inside the design directory only; symlinks and outside paths listed as skipped. | approved 2026-12-03 | R2 RUN |
+| Q-DIGITAL-36 | PDK commit of the LibreLane fixtures and of user runs | The `librelane-fixtures` job uses the ciel release of the `pdk_hashes.yaml` commit (8afc8346), still with `--manual-pdk`; in R2 a `pdk_hashes.yaml` mismatch warns and also offers to install that commit into the Hefesto PDK store (still `--manual-pdk`). | approved 2026-12-04 | R1 golden |
+| Q-DIGITAL-37 | Residual nondeterminism of LibreLane fixture runs | Accept; replays and the determinism check compare `final/`, metrics, reports and `state_out.json` only. | approved 2026-12-04 | R1 golden |
+| Q-DIGITAL-38 | PDK recorded for an imported block | Record the project's PDK name and version; in R2 read `resolved.json` next to a run's `final/` when present. | approved 2026-12-04 | R1 core |
+| Q-DIGITAL-39 | Corner of a loose corner-view file | Corner key `*`. | approved 2026-12-04 | R1 core |
+| Q-DIGITAL-40 | Unprefixed `MACROS` paths | Resolve it relative to the configuration file's folder. | approved 2026-12-04 | R1 core |
+| Q-DIGITAL-41 | Consistency check 5 and supply pins of the `nl` view | Skip supply pins when the checked netlist is `nl`. | approved 2026-12-04 | R1 core |
+| Q-DIGITAL-42 | LEF box of consistency check 4 | The LEF box is (-ORIGIN, SIZE-ORIGIN) in the LEF geometry frame (LibreLane always writes `ORIGIN 0 0`). | approved 2026-12-04 | R1 core |
+| Q-DIGITAL-43 | magic-compat setting and the block representations | Build block representations with magic-compat ON (Magic's LEF frame) whatever the session setting, so both modes give the same cells (design D5). | approved 2026-12-04 | R1 core |
+| Q-DIGITAL-44 | Importing a name that already exists | Refuse the import; `block update` is the path. | approved 2026-12-04 | R1 core |
+| Q-DIGITAL-45 | GDS output of a block shown abstract | Refuse the write (`DIGITAL-BLOCK-004`, naming the block and `block representation <b> full`) while such a block is in the written hierarchy. | approved 2026-12-04 | R1 integration |
+| Q-DIGITAL-46 | Malformed per-instance block properties | Report it with `DIGITAL-BLOCK-002` and ignore the value. | approved 2026-12-04 | R1 core |
+| Q-DIGITAL-47 | Lifetime of the update's undo folder | Keep it until the next update of that block. | approved 2026-12-04 | R1 core |
+| Q-DIGITAL-48 | Manufacturing grid source | The current cifoutput style's `gridlimit`, in nanometres (the sky130, gf180 and IHP nanometre styles write it that way), taken as written; 1 nm when absent. | approved 2026-12-04 | R1 place |
+| Q-DIGITAL-49 | Supply map default without a same-name net | Treat the pin as mapped to its own name; the check and the PDN output use it; entries equal to the pin name are not stored. | approved 2026-12-04 | R1 place |
+| Q-DIGITAL-50 | Halo region | The ring between the placed LEF box (`FIXED_BBOX`) and that box grown by the halo; paint wholly inside the block box is left to DRC with the obstructions; a halo that is not a whole number of internal units rounds up. | approved 2026-12-04 | R1 place |
+| Q-DIGITAL-51 | Strap end and width | The strap runs from the pin edge to the user's point and is the larger of the pin width and the LEF route `WIDTH` (left unfilled with magic-compat ON on a 1:1 grid, as Magic leaves it); a point inside the pin is refused with `DIGITAL-PLACE-034`. | approved 2026-12-04 | R1 place |
+| Q-DIGITAL-52 | DEF inspection cell naming and PDK lookup | Rename the `DESIGN` statement to `<block>__def` while reading; find the PDK store through the PDK manager (`PDK_ROOT`, else `~/.ciel`, enabled variant equal to the manifest's `pdk.name`). | approved 2026-12-04 | R1 place |
+| Q-DIGITAL-53 | Digital menu position and the halo toggle | After Magic's wrapper menus and before the PDK toolkit divider; Show Halo is a check item backed by `::Hefesto(digital_halo)`. | approved 2026-12-04 | R1 shell |
+| Q-DIGITAL-54 | Cancelling an import plan | A cancel restores the sheet exactly, including undoing the view correction that started the plan; nothing is committed. | approved 2026-12-04 | R1 shell |
 
 ## Round 1 summary
 
@@ -67,3 +87,4 @@ The **Implemented by** column names the round of design D1 and the workstream of
 - **R1 shell:** Q-DIGITAL-33.
 - **Deferred to R2:** Q-DIGITAL-2, -8, -22, -23, -24, -25, -26, -28, -35, and the configuration and run limits of -18.
 - **Deferred to R3:** Q-DIGITAL-3, -4, -10, -27 (its run status lands with R2 RUN), -29, -30.
+- **Raised by round 1 (Q-DIGITAL-36 to -54):** behaviours no earlier row covered, approved 2026-12-04 under the standing rule and implemented in round 1 (Q-DIGITAL-36's install offer lands with R2 RUN task 9.2).
