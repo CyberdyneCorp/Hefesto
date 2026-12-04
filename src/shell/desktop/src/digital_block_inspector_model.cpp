@@ -66,8 +66,8 @@ std::string size_text(std::uint64_t bytes) {
     ++unit;
   }
   std::array<char, 32> buf{};
-  const char* fmt = (unit == 0 || value >= 10.0) ? "%.0f %s" : "%.1f %s";
-  std::snprintf(buf.data(), buf.size(), fmt, value, kUnits[unit].data());
+  const int decimals = (unit == 0 || value >= 10.0) ? 0 : 1;
+  std::snprintf(buf.data(), buf.size(), "%.*f %s", decimals, value, kUnits[unit].data());
   return buf.data();
 }
 
