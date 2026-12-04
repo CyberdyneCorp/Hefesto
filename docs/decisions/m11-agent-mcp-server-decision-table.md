@@ -7,7 +7,7 @@ The change `openspec/changes/m11-agent-mcp-server` (capability `agent-mcp-server
 | The user's request (P-25) | 1 |
 | Entries cited by the specs before the plan (Q-AGENT-2, -5) | 2 |
 | New entries raised by the plan (Q-AGENT-7 to -31) | 25 |
-| Entries raised during round 1 (Q-AGENT-32 to -43, -50 to -55) | 18 |
+| Entries raised during round 1 (Q-AGENT-32 to -47, -50 to -55) | 22 |
 | Personal items (not decided here) | 3 |
 
 **Status: approved 2026-12-04.** P-25 is the user's own decision of 2026-12-04 (their request: "start the MCP server change, the idea is to let other agents help you design a chip"), recorded in `docs/decisions/product.md`. Every Q-AGENT row below was approved on 2026-12-04 with its recommended option under the user's standing rule of 2026-12-02 ("follow the recommendation"); Q-AGENT-23 also under the standing rule for crafted-input resource limits in both modes, with the recommended values. Each entry carries `Status: approved 2026-12-04 (...)` and a `- Resolution:` line in `docs/decisions/open-questions/AGENT.md`. Q-AGENT-1, -3, -4 and -6 belong to the in-app agent, are not cited by `agent-mcp-server` and stay open (Q-AGENT-4 needs the user's legal review).
@@ -53,7 +53,7 @@ Rounds and workstreams are those of design D1 and D3. Round 1 (R1) workstreams: 
 
 ## Rows raised in round 1
 
-Raised by the round-1 workstreams and the integration for behaviour no row above covers, implemented with the recommended option and approved under the same standing rule; their `- Resolution:` lines are in `docs/decisions/open-questions/AGENT.md`. Numbers 44 to 49, 56 and 57 were reserved and are unused.
+Raised by the round-1 workstreams and the integration for behaviour no row above covers, implemented with the recommended option and approved under the same standing rule; their `- Resolution:` lines are in `docs/decisions/open-questions/AGENT.md`. Q-AGENT-39 and -44 to -47 came from the integration's replay of the golden cases; 48, 49, 56 and 57 are unused.
 
 | Row | Question | Approved option | Status | Spec requirement | Implemented by |
 |---|---|---|---|---|---|
@@ -69,6 +69,10 @@ Raised by the round-1 workstreams and the integration for behaviour no row above
 | Q-AGENT-41 | Which cell an edit tool works on | (1) The `cell` argument must name the edit cell; otherwise `MCP-TOOL-010` asks the agent to call `edit_cell` first. | approved 2026-12-04 (user's standing rule: follow the recommendation) | "Tool catalogue" | R1 TOOLS (task 6) |
 | Q-AGENT-42 | `place_instance` placement | (1) Use `box values x y x y` in the edit cell's window as the equivalent script. | approved 2026-12-04 (user's standing rule: follow the recommendation) | "Tool results equal script results" | R1 TOOLS (task 6.3) and GOLDEN (task 14.4) |
 | Q-AGENT-43 | `save_cell` and provenance | (1) A save reports no changed cell. | approved 2026-12-04 (user's standing rule: follow the recommendation) | "Audit log and provenance" | R1 TOOLS (task 6.4) |
+| Q-AGENT-44 | Text of `cell_info` and `list_labels` | (1) The text is what the equivalent script prints (bbox in internal units, one port name per index in index order, the label part of `what -list`); the µm rectangles stay in `structuredContent`. | approved 2026-12-04 (user's standing rule: follow the recommendation) | "Tool results equal script results" | R1 integration (TOOLS code) |
+| Q-AGENT-45 | Kind column in `query_region` text | (1) Every line starts with its kind (`paint`, `label`, `instance`), then the name and the rectangle in µm. | approved 2026-12-04 (user's standing rule: follow the recommendation) | "Tool catalogue" | R1 TOOLS; oracle aligned at integration |
+| Q-AGENT-46 | `drc_count` runs no check | (1) `drc_count` reports the count of the last check (`drc list count total`) and runs none; `drc_check` (class `run`) checks. | approved 2026-12-04 (user's standing rule: follow the recommendation) | "Tool catalogue" | R1 TOOLS |
+| Q-AGENT-47 | Default region of `drc_check` | (1) Grow the default region by the DRC style's halo (the largest rule distance), in the tool and in its equivalent script, so every counted error is listed. | approved 2026-12-04 (user's standing rule: follow the recommendation) | "Tool catalogue" | not implemented in round 1 (needs the parity scripts of MCP-TOOL-28..30 and MCP-MAGIC-06 changed and re-captured); round 2 |
 | Q-AGENT-50 | A folder without `hefesto.project` | (1) Accept any existing folder: it is the sandbox's working directory and the opt-in is keyed by its canonical path. | approved 2026-12-04 (user's standing rule: follow the recommendation) | "Headless stdio server" | R1 SAFETY-CLI (task 10.2) |
 | Q-AGENT-51 | Which settings layers may narrow the server | (1) Every non-built-in layer narrows: `confidential` or `mcp-disabled` on in any layer wins, and `mcp-allowed-classes` is intersected across layers, so a session `--setting` cannot widen anything. | approved 2026-12-04 (user's standing rule: follow the recommendation) | "Disabled by default, per-project opt-in" | R1 SAFETY-CLI (task 9.2) |
 | Q-AGENT-52 | Format of the `HEFESTO_agent` property | (1) `v1:client=<percent-encoded>;session=<id>;time=<UTC ms>;provider=;model=`, one word in the `.mag` file. | approved 2026-12-04 (user's standing rule: follow the recommendation) | "Audit log and provenance" | R1 SAFETY-CLI (task 9.4) |

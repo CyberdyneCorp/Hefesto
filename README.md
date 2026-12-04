@@ -314,7 +314,7 @@ Forge tokens: graphite UI chrome, one ember accent, Inter and JetBrains Mono. La
 | M7 | Extraction and netlisting (complete) | |
 | M8 | Schematic capture (in progress; implementation complete, exit met except the outside clean-room review, Gate G1) | |
 | M9 | LVS and simulation, including advanced analog (in progress; `lvs` compares SPICE netlist files, extracted layout cells and `.sch` schematics with netgen setup files, headless or in the desktop app, with a result browser and layout/schematic cross-probing; the `sim` command runs testbenches on netlists, layout cells and schematics, sweeps, corners and Monte Carlo) | Desktop Beta |
-| M10–M12 | 3D (in progress), plotting and routing (in progress), EM/IR, digital flow, AI agent, plowing (M12, after M11; Magic's channel and gate-array routers, `net2ir`, netlist window, IRSIM, Scheme and OpenAccess were removed from scope on 2026-12-03, see the roadmap) | |
+| M10–M12 | 3D (in progress), plotting and routing (in progress), EM/IR, digital flow, AI agent (in progress: the MCP server for external agents, headless `hefesto-cli mcp` with 29 typed tools, round 1), plowing (M12, after M11; Magic's channel and gate-array routers, `net2ir`, netlist window, IRSIM, Scheme and OpenAccess were removed from scope on 2026-12-03, see the roadmap) | |
 | M13 | Tapeout readiness, plugins, operations (in progress: `sealring generate` writes sky130 seal rings; shuttle export round 1: the seven built-in program profiles for Tiny Tapeout, ChipFoundry, wafer.space and IHP, project profiles, and Tiny Tapeout `info.yaml` reading, editing and checks; the `shuttle` command and `hefesto-cli --shuttle` are registered, and writing packages comes next) | Desktop 1.0 |
 | M14 | iPad app | iPad 1.0 |
 

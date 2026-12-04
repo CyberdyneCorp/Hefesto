@@ -319,7 +319,7 @@ Rows Q-AGENT-7 to Q-AGENT-31 were raised by `openspec/changes/m11-agent-mcp-serv
 
 ## MCP server, rows raised in round 1 (2026-12-04)
 
-Rows Q-AGENT-32 to Q-AGENT-55 were raised by the round-1 workstreams of `openspec/changes/m11-agent-mcp-server` for behaviour no earlier row covers (CORE 32 to 38, integration 39, TOOLS 40 to 43, SAFETY-CLI 50 to 55; 44 to 49, 56 and 57 are unused). Each was implemented with its recommended option and approved on 2026-12-04 under the user's standing rule of 2026-12-02 (follow the recommendation). They are listed in `docs/decisions/m11-agent-mcp-server-decision-table.md`.
+Rows Q-AGENT-32 to Q-AGENT-55 were raised by the round-1 workstreams of `openspec/changes/m11-agent-mcp-server` for behaviour no earlier row covers (CORE 32 to 38, TOOLS 40 to 43, SAFETY-CLI 50 to 55, the integration 39 and 44 to 47; 48, 49, 56 and 57 are unused). Each was implemented with its recommended option and approved on 2026-12-04 under the user's standing rule of 2026-12-02 (follow the recommendation). They are listed in `docs/decisions/m11-agent-mcp-server-decision-table.md`.
 
 ### Q-AGENT-32: Scope of the `tech` refusal
 - Kind: ambiguity
@@ -500,3 +500,43 @@ Rows Q-AGENT-32 to Q-AGENT-55 were raised by the round-1 workstreams of `openspe
 - Recommendation: (1).
 - Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; raised by round 1 of `openspec/changes/m11-agent-mcp-server`)
 - Resolution: option (1). Implemented in `check_start` in `src/core/src/mcp/safety/optin.cpp`; unit tests of the start checks.
+
+### Q-AGENT-44: Text of `cell_info` and `list_labels`
+- Kind: ambiguity
+- Finding: The round-1 tool printed the bbox and label rectangles in µm while the equivalent scripts (`select top cell; box values`, the port enumeration, `what -list`) print internal units, unique ports and `{text layer use}`; Q-AGENT-16 makes the text the script's result.
+- Options:
+  1. The text is what the equivalent script prints (bbox in internal units, one port name per index in index order, the label part of `what -list`); the µm rectangles stay in `structuredContent`.
+  2. Print µm in the text and change the equivalent scripts to print µm.
+- Recommendation: (1). It keeps Q-AGENT-16 literal and matches Magic's scripts.
+- Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; raised by round 1 of `openspec/changes/m11-agent-mcp-server`)
+- Resolution: option (1). Implemented in `src/core/src/mcp/tools/read/` (integration commit); unit test "list_labels and cell_info: script text, structured microns"; MCP-TOOL-03, -08.
+
+### Q-AGENT-45: Kind column in `query_region` text
+- Kind: ambiguity
+- Finding: `query_region` returns paint, labels and instances; the golden oracle wrote paint records without a kind.
+- Options:
+  1. Every line starts with its kind (`paint`, `label`, `instance`), then the name and the rectangle in µm.
+  2. A kind column only when more than one kind is asked for.
+- Recommendation: (1). One line format whatever `include` says.
+- Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; raised by round 1 of `openspec/changes/m11-agent-mcp-server`)
+- Resolution: option (1). Implemented in `src/core/src/mcp/tools/read/region.cpp`; MCP-TOOL-07 oracle (`tools/golden/mcp_client/checks.py` `mag_records`).
+
+### Q-AGENT-46: `drc_count` runs no check
+- Kind: ambiguity
+- Finding: `drc_count` is a `read` tool; `drc list count total` counts the errors found by the last check.
+- Options:
+  1. `drc_count` reports the count of the last check (`drc list count total`) and runs none; `drc_check` (class `run`) checks.
+  2. `drc_count` runs `drc check; drc catchup` first.
+- Recommendation: (1). Read tools change nothing, and a check can take long.
+- Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; raised by round 1 of `openspec/changes/m11-agent-mcp-server`)
+- Resolution: option (1). Implemented in `src/core/src/mcp/tools/read/read_tools.cpp`; MCP-TOOL-11 (after a `drc_check`).
+
+### Q-AGENT-47: Default region of `drc_check`
+- Kind: ambiguity
+- Finding: `drc_check` without `region` checks the cell's bounding box (`select top cell` in its script). The error markers of a shape on the cell's edge can lie outside the bounding box (a 0.1 µm metal1 strip at the right edge gives a width marker 0.04 µm beyond it), so `drc list count total` counts them while `drc listall why` over the box does not list them.
+- Options:
+  1. Grow the default region by the DRC style's halo (the largest rule distance), in the tool and in its equivalent script, so every counted error is listed.
+  2. Keep the bounding box and document that `region` must be given to see edge markers.
+- Recommendation: (1). An agent fixing DRC errors needs every counted error listed.
+- Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; raised by round 1 of `openspec/changes/m11-agent-mcp-server`)
+- Resolution: option (1). Not implemented in round 1: the default region changes the equivalent scripts of MCP-TOOL-28..30 and the MCP-MAGIC-06 capture; scheduled for round 2 (tasks.md 7.1 note). Until then a client passes `region` to list edge markers.

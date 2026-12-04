@@ -37,7 +37,7 @@ Sizes are given in requirements, not dates. Each milestone's work is planned as 
 | M8 | Schematic capture (xschem-compatible) | 6 | 101 |  |
 | M9 | LVS, simulation and advanced analog simulation | 17 | 184 | **Desktop Beta** |
 | M10 | 3D, plotting, diff, routing, EM/IR, digital flow | 14 | 150 |  |
-| M11 | AI layout agent | 9 | 36 |  |
+| M11 | AI layout agent | 10 | 59 |  |
 | M12 | Plowing (lower priority, after M11; scope cut 2026-12-03) | 1 | 27 |  |
 | M13 | Tapeout, plugins, operations and Desktop 1.0 hardening | 11 | 106 | **Desktop 1.0** |
 | M14 | iPadOS app (feature scope plus iPad parts of earlier capabilities) | 1 | 4 | **iPad 1.0** |
@@ -396,7 +396,7 @@ Round 10 (integration, 2026-11-29, PR #150): Q-SCHEM-73..78 approved; 79 records
 - **Approval:** the propose-and-approve flow with visual diff.
 - **Abilities:** all four (natural-language commands, device and cell generation, the DRC/LVS fix loop, schematic-driven layout).
 - **Benchmarks:** the benchmark suite with CI replay.
-- **MCP server (pulled forward 2026-12-04, P-25):** `agent-mcp-server`, planned by `openspec/changes/m11-agent-mcp-server` (four rounds; decisions Q-AGENT-2, -5, -7..31 approved 2026-12-04). A headless `hefesto-cli mcp` over stdio and an opt-in desktop endpoint let external agents (Claude Code and other MCP clients) drive Hefesto through the command API before the in-app agent exists; its tool registry is the one the in-app agent will use. The capability joins the line above when round 1 syncs its spec delta.
+- **MCP server (pulled forward 2026-12-04, P-25):** `agent-mcp-server`, planned by `openspec/changes/m11-agent-mcp-server` (four rounds; decisions Q-AGENT-2, -5, -7..31 approved 2026-12-04). A headless `hefesto-cli mcp` over stdio and an opt-in desktop endpoint let external agents (Claude Code and other MCP clients) drive Hefesto through the command API before the in-app agent exists; its tool registry is the one the in-app agent will use. Round 1 (2026-12-04) delivers the headless server: `hefesto-cli mcp` with 29 typed tools (read, edit, DRC and extraction), the `hefesto://` resources, the opt-in, grant, sandbox, audit log and scratch mode; the desktop endpoint, LVS, simulation, routing and image tools follow in rounds 2 and 3.
 
 **Exit criteria**
 - The common exit criteria.
