@@ -41,9 +41,5 @@ install(DIRECTORY "${PROJECT_SOURCE_DIR}/assets/schematic" DESTINATION assets)
 target_sources(hefesto_cli_lib PRIVATE worker_host_posix.cpp)
 
 # CLI (m11-agent-mcp-server task 10.2, design D13): `hefesto-cli mcp`, the
-# headless MCP server. The built-in tools join when the TOOLS workstream's
-# register_builtin_tools exists in the core (round-1 integration).
+# headless MCP server.
 target_sources(hefesto_cli_lib PRIVATE mcp_command.cpp mcp_stdio.cpp)
-if(EXISTS "${PROJECT_SOURCE_DIR}/src/core/src/mcp/tools/builtin.cpp")
-  target_compile_definitions(hefesto_cli_lib PRIVATE HEFESTO_MCP_BUILTIN_TOOLS=1)
-endif()
