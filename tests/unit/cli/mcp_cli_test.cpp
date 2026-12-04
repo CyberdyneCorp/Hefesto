@@ -30,6 +30,7 @@
 #include <unistd.h>
 
 #include "app.hpp"
+#include "hefesto/script/tcl/tcl_interpreter.hpp"
 #include "mcp_command.hpp"
 #include "mcp_stdio.hpp"
 #include "options.hpp"
@@ -454,7 +455,12 @@ TEST_CASE("SIGTERM ends the server with status 0", HEADLESS_TAGS) {
   io.handle_signals = true;
   const std::string project = f.project().string();
   int status = -1;
-  std::thread server{[&] { status = cli::run_mcp(Args{"--project", project}, io); }};
+  std::thread server{[&] {
+    status = cli::run_mcp(Args{"--project", project}, io);
+    // The session's interpreter lived on this thread (hefesto-cli runs it on
+    // the main thread, whose Tcl data Tcl frees itself).
+    hefesto::script::release_thread_tcl_state();
+  }};
   const std::string init{kInitialize};
   REQUIRE(::write(in[1], init.data(), init.size()) == static_cast<ssize_t>(init.size()));
   for (int i = 0; i < 400 && read_text(out_path).empty(); ++i) {
