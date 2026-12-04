@@ -10,10 +10,12 @@
 
 #include <optional>
 #include <string>
+#include <utility>
 
 #include "hefesto/cell/diag_codes.hpp"
 #include "hefesto/cell/hier.hpp"
 #include "hefesto/db/diag_codes.hpp"
+#include "hefesto/db/read_only_hook.hpp"
 #include "io_session.hpp"
 
 namespace hefesto::cell::detail {
@@ -105,6 +107,9 @@ CommandResult edit_cmd(cmd::CommandContext& ctx, const cmd::Invocation& inv) {
     db::CellDef& def = *c.ref->use->def;
     if (!def.flags().available) {
       reader_for(s)(def);
+    }
+    if (auto explained = db::explain_read_only(def)) {  // hook H3 (m10-digital-flow)
+      return CommandResult::failure(std::move(*explained));
     }
     if (def.flags().no_edit) {
       return fail(codes::kReadOnly, "File " + def.file_path().generic_string() + " is not writeable.  Edit not set.");
