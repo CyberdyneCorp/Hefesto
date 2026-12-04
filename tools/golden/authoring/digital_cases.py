@@ -851,10 +851,10 @@ def df_ms_12(row: Row) -> DigitalCase:
                 *_wire("-10", "76", "1", "78", "vccd1"), *_wire("-10", "2", "1", "4", "vssd1"),
                 *_wire("-10", "30", "0.5", "31", "in1"), *_wire("-10", "40", "0.5", "41", "in2"),
                 *_wire("99.5", "40", "110", "41", "out1"),
-                "extract all", "ext2spice hierarchy on", "ext2spice format ngspice", "ext2spice top"]
+                "extract all", "ext2spice hierarchy on", "ext2spice blackbox on", "ext2spice format ngspice", "ext2spice top"]
     tcl = _magic("DF-MS-12", row, p(*commands), {"spm.lef": lef_text("spm")}, ["top.spice"],
                  {"top.spice": "spice-canonical"}, {"top.spice": []})
-    return DigitalCase("DF-MS-12", "magic-g1", "R3", "Magic `extract all; ext2spice hierarchy on` with an abstract spm",
+    return DigitalCase("DF-MS-12", "magic-g1", "R3", "Magic `extract all; ext2spice hierarchy on; ext2spice blackbox on` with an abstract spm",
                        ["spice_canonical"], "capture", gate="G1-MAGIC", tcl=tcl,
                        outputs=[("expected/top.spice", "spice-canonical", [])],
                        note="Captured in round 1 (G1-MAGIC); replayed against Hefesto's extraction in round 3.")

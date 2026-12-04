@@ -30,6 +30,7 @@ probe {paint metal1}
 probe {label out1 c metal1}
 probe {extract all}
 probe {ext2spice hierarchy on}
+probe {ext2spice blackbox on}
 probe {ext2spice format ngspice}
 probe {ext2spice top}
 } scriptError]} {

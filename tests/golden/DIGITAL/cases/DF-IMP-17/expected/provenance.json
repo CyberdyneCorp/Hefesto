@@ -1,0 +1,47 @@
+{
+  "schema": 1,
+  "case": "DF-IMP-17",
+  "area": "DIGITAL",
+  "tool": "magic",
+  "tool_repo": "https://github.com/RTimothyEdwards/magic",
+  "tool_version": "8.3.694",
+  "tool_commit": "fc5daa9e2856b89a0a3056f296ded1fd4474e39e",
+  "runner": "container",
+  "reference_captured": true,
+  "image": "hefesto-golden:ci",
+  "image_id": "sha256:1fd61f2f9eb47e1ea4f58b20dedb9a4a1472f7605d2b84ee1a3f9a95925a36de",
+  "image_repo_digests": [],
+  "image_manifest": {
+    "schema": 1,
+    "glibc": {
+      "ldd_version": "ldd (Debian GLIBC 2.41-12+deb13u4) 2.41",
+      "gnu_libc_version": "2.41",
+      "getconf": "glibc 2.41"
+    },
+    "magic": {
+      "commit": "fc5daa9e2856b89a0a3056f296ded1fd4474e39e"
+    },
+    "extcheck": {
+      "build": "unavailable",
+      "reason": "tcl-tree: link failed: 152 undefined symbols, e.g. CIFCurStyle CIFGetContactSize CIFReadTechFinal CIFReadTechInit CIFReadTechLine CIFReadTechStyleInit CIFTechFinal CIFTechInit ;tcl-free: link failed: 147 undefined symbols, e.g. CIFCurStyle CIFGetContactSize CIFReadTechFinal CIFReadTechInit CIFReadTechLine CIFReadTechStyleInit CIFTechFinal CIFTechInit "
+    }
+  },
+  "command": [
+    "magic",
+    "-dnull",
+    "-noconsole",
+    "-rcfile",
+    "input/pdk/sky130A/libs.tech/magic/sky130A.magicrc",
+    "input/commands.tcl"
+  ],
+  "environment": {
+    "TZ": "UTC",
+    "LC_ALL": "C"
+  },
+  "captured_at": "2026-12-04T04:16:41Z",
+  "outputs": {
+    "full.mag": "e8de47ae4fc82f2186efbcff2b4b1ea66a94e235efaf227bda258312f95350dd",
+    "stderr.txt": "61f86dbd852f07f7095c928ecdaddb22607d0e7e2d6b9d7e78064aceacdacf99",
+    "stdout.txt": "1a5c98cd251b7bee4eaa55caa0b57fb74b4b9fcd42b28e5a790ecca0cfa067b0"
+  }
+}

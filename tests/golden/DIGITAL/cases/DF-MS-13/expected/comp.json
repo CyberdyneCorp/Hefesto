@@ -1,0 +1,55 @@
+[
+  {
+   "pins": [
+      [
+        "VPWR",
+        "VGND",
+        "a",
+        "b",
+        "y"
+      ], [
+        "VPWR",
+        "VGND",
+        "a",
+        "b",
+        "y"
+      ]
+   ]
+  },
+  {
+   "name": [
+      "top",
+      "top"
+   ],
+   "devices": [
+       [
+         ["spm", 1 ]
+       ], [
+         ["spm", 1 ]
+       ]
+   ],
+   "nets": [
+    5,
+    5
+   ],
+   "badnets": [
+   ],
+   "badelements": [
+   ],
+   "pins": [
+      [
+        "vccd1",
+        "vssd1",
+        "in2",
+        "in1",
+        "out1"
+      ], [
+        "vccd1",
+        "vssd1",
+        "(no matching pin)",
+        "(no matching pin)",
+        "out1"
+      ]
+   ]
+  }
+]
