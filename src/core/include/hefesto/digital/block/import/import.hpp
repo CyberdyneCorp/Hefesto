@@ -64,6 +64,8 @@ struct ImportSource {
   /// run_final: the run's LibreLane version and tag, when known.
   std::optional<std::string> librelane_version;
   std::optional<std::string> run_tag;
+  /// Block update: an existing block of the same name is not a refusal.
+  bool replace = false;
 };
 
 /// A MACROS `instances` placement, handed to PLACE as data.

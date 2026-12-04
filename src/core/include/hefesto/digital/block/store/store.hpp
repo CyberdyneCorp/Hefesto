@@ -82,6 +82,15 @@ class BlockStore {
   [[nodiscard]] HostPlatform platform() const noexcept;
   void set_platform(HostPlatform platform) noexcept;
 
+  /// Where a subcell loaded by a block came from (Q-DIGITAL-16 sharing).
+  struct SubcellOrigin {
+    std::string sha256;    // of its GDS structure records
+    std::string gds_file;  // the block GDS it was read from
+    std::string block;
+  };
+  [[nodiscard]] const SubcellOrigin* subcell(std::string_view name) const;
+  void note_subcell(const std::string& name, SubcellOrigin origin);
+
   /// Every view file the store opened, in order (tests check that a block
   /// that is never used is never read: "Block loaded on first use").
   [[nodiscard]] const std::vector<platform::Path>& files_read() const noexcept;
