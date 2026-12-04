@@ -117,6 +117,14 @@ TEST_CASE("Unsupported preprocessor expression", UNTRUSTED) {
   REQUIRE(entry.value().warnings.size() == 1);
   CHECK(entry.value().warnings.front().code == "DIGITAL-BLOCK-010");
   CHECK(entry.value().warnings.front().text.find("refg:: is not supported in block import") != std::string::npos);
+  // Regression (golden DF-IMP-14): the refused import also reports the skip
+  // itself as its own DIGITAL-BLOCK-010 warning, not only inside the 001 text.
+  std::vector<hefesto::diag::Diagnostic> refused;
+  REQUIRE_FALSE(digital::plan_import(source, s.view(), s.store().limits(), &refused).ok());
+  CHECK(std::any_of(refused.begin(), refused.end(), [](const auto& d) { return d.code == "DIGITAL-BLOCK-010"; }));
+  const auto result = s.session.run("block import " + source.path.string() + " -macro spm");
+  CHECK(std::any_of(result.diagnostics.begin(), result.diagnostics.end(),
+                    [](const auto& d) { return d.code == "DIGITAL-BLOCK-010"; }));
 }
 
 TEST_CASE("a MACROS entry imports from JSON and YAML with its instances", SOURCES) {
@@ -262,6 +270,39 @@ TEST_CASE("importing an existing block name is refused", STORAGE) {
   auto again = s.import_final("spm_final");
   REQUIRE_FALSE(again.ok());
   CHECK(again.error().text.find("already exists") != std::string::npos);
+}
+
+// Regression (golden DF-IMP-08): map_pins was never called on import, so a
+// LEF pin without a GDS label was not reported (DIGITAL-BLOCK-015).
+TEST_CASE("an import reports LEF pins without a GDS label",
+          "[cap:digital-flow-block-import][req:Pin mapping]") {
+  BlockSession s;
+  digital::ImportSource source;
+  source.kind = digital::ImportKind::run_final;
+  source.path = s.fixture("spm_final");
+  auto plan = digital::plan_import(source, s.view(), s.store().limits());
+  REQUIRE(plan.ok());
+  const auto& w = plan.value().warnings;
+  CHECK(std::any_of(w.begin(), w.end(), [](const auto& d) {
+    return d.code == "DIGITAL-BLOCK-015" && d.text.find("LEF pin b") != std::string::npos;
+  }));
+}
+
+// Regression (Q-DIGITAL-38, golden DF-IMP-02): the manifest recorded the
+// technology's version line instead of the project's pinned PDK commit, so a
+// block imported in a pinned sky130A project did not carry the store version.
+TEST_CASE("the manifest records the project's pinned PDK version", STORAGE) {
+  BlockSession s;
+  const std::string pin = "5740c4a81c42f9fe4af5ef2ee258a99151053d28";
+  write_file(s.project / "hefesto.project",
+             R"({"format":"hefesto.project","pdk":{"family":"sky130","libraries":["sky130_fd_sc_hd"],)"
+             R"("variant":"sky130A","version":")" +
+                 pin + R"("},"version":1})");
+  REQUIRE(s.import_final("spm_final").ok());
+  const std::string manifest = read_file(s.project / "blocks" / "spm" / "block.json");
+  CHECK(manifest.find(R"("version": ")" + pin + "\"") != std::string::npos);
+  const auto& notes = s.store().find("spm")->notes;
+  CHECK(std::none_of(notes.begin(), notes.end(), [](const auto& d) { return d.code == "DIGITAL-BLOCK-017"; }));
 }
 
 TEST_CASE("Block in a project opened on iPad (DF-IMP-15)", PLATFORM) {

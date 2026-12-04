@@ -83,6 +83,23 @@ TEST_CASE("Cell file shadowed by a block", DISCOVERY) {
   CHECK(s.editor().cells.find("spm")->properties().find("HEFESTO_BLOCK") != nullptr);  // the block is used
 }
 
+// Regression (golden DF-IMP-19): a spm.mag in the project folder was only
+// noticed when the project folder was on the cell search path; the scenario
+// names "a file spm.mag in the project folder".
+TEST_CASE("Cell file shadowed by a block when the project folder is not on the search path", DISCOVERY) {
+  BlockSession s;
+  stored_project(s);
+  write_file(s.project / "spm.mag", "magic\ntech sky130A\ntimestamp 1\n<< end >>\n");
+  REQUIRE(digital::open_project_blocks(s.editor(), s.project).empty());
+  s.editor().search_paths.path = {s.scratch.dir.string()};
+  const auto result = s.session.run("load spm");
+  REQUIRE(result.ok());
+  const auto shadow = std::find_if(result.diagnostics.begin(), result.diagnostics.end(),
+                                   [](const auto& d) { return d.code == "DIGITAL-BLOCK-012"; });
+  REQUIRE(shadow != result.diagnostics.end());
+  CHECK(shadow->text.find("spm.mag") != std::string::npos);
+}
+
 TEST_CASE("an unreadable manifest leaves only that block unavailable (DF-IMP-19)", DISCOVERY) {
   BlockSession s;
   stored_project(s);

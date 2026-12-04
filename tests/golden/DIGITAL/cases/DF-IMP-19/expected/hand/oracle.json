@@ -39,7 +39,7 @@
         "--diagnostics=json",
         "--project=shadow",
         "-c",
-        "load top"
+        "load shadow/top"
       ],
       "expect": {
         "diagnostics": [

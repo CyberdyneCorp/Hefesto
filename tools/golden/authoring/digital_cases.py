@@ -721,7 +721,7 @@ def df_imp_19() -> DigitalCase:
                        {"manifests_read": ["blocks/spm/block.json", "blocks/sram/block.json"],
                         "views_read": ["blocks/spm/gds/spm.gds", "blocks/spm/lef/spm.lef"],
                         "not_read": ["blocks/sram/gds/sram.gds", "blocks/sram/lef/sram.lef"]}),
-             cli_step("cell file shadowed by a block", ["--project=shadow", "-c", "load top"],
+             cli_step("cell file shadowed by a block", ["--project=shadow", "-c", "load shadow/top"],
                       {"diagnostics": [diag("DIGITAL-BLOCK-012", "spm.mag", "blocks/spm/block.json")]}),
              cli_step("oversized manifest", ["--project=big", "-c", "block list"],
                       {"diagnostics": [diag("DIGITAL-BLOCK-018", "1 MiB")]})]

@@ -114,9 +114,16 @@ class BlockStore {
 std::vector<diag::Diagnostic> open_project_blocks(editor::EditorState& editor, const platform::Path& project,
                                                   platform::FileSystem* fs = nullptr);
 
-/// The GDS pre-write check (hook H4, Q-DIGITAL-5): refuses the write while a
-/// block without a GDS view is in `root`'s hierarchy (DIGITAL-BLOCK-004 as an
-/// error naming the block). Registered with gds::register_pre_write_validator
+/// The project's PDK version recorded in imported manifests and compared at
+/// load (Q-DIGITAL-17, -38): the opened project's `hefesto.project` pin when
+/// it pins the technology's variant (the PDK store's commit hash), else the
+/// technology's first `version` line; empty without a technology.
+[[nodiscard]] std::string project_pdk_version(editor::EditorState& editor);
+
+/// The GDS pre-write check (hook H4, Q-DIGITAL-5, -45): refuses the write
+/// while a block without a GDS view, a block with one shown abstract, or a
+/// DEF inspection cell is in `root`'s hierarchy (DIGITAL-BLOCK-004 or -008
+/// as an error naming the block). Registered with gds::register_pre_write_validator
 /// when a session first creates its store.
 [[nodiscard]] diag::Status check_gds_write(editor::EditorState& editor, const db::CellDef& root);
 

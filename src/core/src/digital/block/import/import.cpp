@@ -313,6 +313,20 @@ std::vector<platform::Path> files_of(const PlannedView& view) {
   return out;
 }
 
+// "Pin mapping": LEF pins without a GDS label (DIGITAL-BLOCK-015) are
+// reported at import, as the full representation will make their ports from
+// the LEF geometry.
+void add_pin_warnings(const LefSummary& lef, const GdsSummary* gds, ImportPlan& plan) {
+  const LefMacro* macro = lef.macro(plan.name);
+  const GdsStructure* top = gds != nullptr ? gds->find(plan.name) : nullptr;
+  if (macro == nullptr || top == nullptr) {
+    return;
+  }
+  for (diag::Diagnostic& w : map_pins(*macro, top->labels, /*full=*/true).warnings) {
+    plan.warnings.push_back(std::move(w));
+  }
+}
+
 // Checks 1-5 over the planned views; error findings stop the import.
 diag::Status run_view_checks(platform::FileSystem& fs, ImportPlan& plan, const ProjectView& project,
                              const Limits& limits) {
@@ -352,6 +366,7 @@ diag::Status run_view_checks(platform::FileSystem& fs, ImportPlan& plan, const P
     }
     plan.warnings.push_back(diagnostics[i]);
   }
+  add_pin_warnings(lef.value(), gds ? &*gds : nullptr, plan);
   return diag::Done{};
 }
 
@@ -504,7 +519,8 @@ bool accepts_gzip(std::string_view view) noexcept {
   return view == "gds" || view == "lef" || view == "vh" || view == "lib" || view == "spef";
 }
 
-diag::Outcome<ImportPlan> plan_import(const ImportSource& source, const ProjectView& project, const Limits& limits) {
+diag::Outcome<ImportPlan> plan_import(const ImportSource& source, const ProjectView& project, const Limits& limits,
+                                      std::vector<diag::Diagnostic>* refused_warnings) {
   if (project.platform != HostPlatform::desktop) {
     return diag::make(codes::kDesktopOnly, "block import is available only in the desktop app");
   }
@@ -524,6 +540,9 @@ diag::Outcome<ImportPlan> plan_import(const ImportSource& source, const ProjectV
     std::string why;
     for (const diag::Diagnostic& w : plan.warnings) {
       why += " (" + w.text + ")";
+    }
+    if (refused_warnings != nullptr) {
+      refused_warnings->insert(refused_warnings->end(), plan.warnings.begin(), plan.warnings.end());
     }
     return diag::make(codes::kNoLef, "block " + plan.name + ": a LEF view is required (a macro needs a GDS and a "
                                                             "LEF file); nothing was imported" + why);
@@ -606,8 +625,7 @@ ProjectView project_view(editor::EditorState& editor, platform::FileSystem& fs) 
   ProjectView view{fs, store.project(), {}, {}, 0, store.platform()};
   if (editor.technology) {
     view.pdk_name = editor.technology->name();
-    const auto& lines = editor.technology->version().version_lines;
-    view.pdk_version = lines.empty() ? std::string{} : lines.front();
+    view.pdk_version = project_pdk_version(editor);
     if (const auto& grid = editor.technology->cif_output_grid(); grid && grid->expander > 0) {
       view.manufacturing_grid_nm = grid->grid_limit * 10 / grid->expander;
     }

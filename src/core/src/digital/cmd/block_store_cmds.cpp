@@ -115,9 +115,10 @@ CommandResult run_import(cmd::CommandContext& ctx, const cmd::Invocation& inv) {
     return detail::fail(source.error());
   }
   BlockStore& store = session_store(ctx, *editor.value());
-  auto plan = plan_import(source.value(), project_view(*editor.value(), store.files()), store.limits());
+  std::vector<diag::Diagnostic> refused;
+  auto plan = plan_import(source.value(), project_view(*editor.value(), store.files()), store.limits(), &refused);
   if (!plan) {
-    return detail::fail(plan.error());
+    return with_notes(detail::fail(plan.error()), refused);
   }
   if (auto committed = commit_import(*editor.value(), plan.value()); !committed) {
     return with_notes(detail::fail(committed.error()), plan.value().warnings);
@@ -188,7 +189,10 @@ CommandResult run_info(cmd::CommandContext& ctx, const cmd::Invocation& inv) {
   if (!record) {
     return detail::fail(record.error());
   }
-  return CommandResult::success(cmd::Value{info_of(*record.value())});
+  // "Attached views": the inspector's data verifies the attachment hashes
+  // (DIGITAL-BLOCK-009 warnings; the block itself stays usable).
+  return with_notes(CommandResult::success(cmd::Value{info_of(*record.value())}),
+                    verify_block_attachments(block_store(*editor.value()), inv.args[1]));
 }
 
 CommandResult run_representation(cmd::CommandContext& ctx, const cmd::Invocation& inv) {
@@ -301,8 +305,12 @@ int run_cli_block_import(const CliBlockImportOptions& options, editor::EditorSta
     return 1;
   }
   BlockStore& store = block_store(editor);
-  auto plan = plan_import(source.value(), project_view(editor, store.files()), store.limits());
+  std::vector<diag::Diagnostic> refused;
+  auto plan = plan_import(source.value(), project_view(editor, store.files()), store.limits(), &refused);
   if (!plan) {
+    for (const diag::Diagnostic& d : refused) {
+      sink.emit(d);
+    }
     sink.emit(plan.error());
     return 1;
   }

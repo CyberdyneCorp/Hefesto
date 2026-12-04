@@ -51,13 +51,6 @@ std::string project_pdk(const editor::EditorState& editor) {
   return editor.technology ? editor.technology->name() : std::string{};
 }
 
-std::string project_pdk_version(const editor::EditorState& editor) {
-  if (!editor.technology || editor.technology->version().version_lines.empty()) {
-    return {};
-  }
-  return editor.technology->version().version_lines.front();
-}
-
 const ViewFile* first_file(const Manifest& manifest, std::string_view view) {
   const ViewEntry* entry = manifest.view(view);
   if (entry == nullptr || entry->cornered || entry->files.empty()) {

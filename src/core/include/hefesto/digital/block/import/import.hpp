@@ -126,9 +126,13 @@ using ImportProgress = std::function<bool(std::uint64_t done, std::uint64_t tota
 /// True for the views gzip is accepted for (gds, lef, vh, lib, spef).
 [[nodiscard]] bool accepts_gzip(std::string_view view) noexcept;
 
-/// Reads and checks `source` (no file written).
+/// Reads and checks `source` (no file written). When the import is refused
+/// and `refused_warnings` is set, the warnings gathered before the refusal
+/// (for example the DIGITAL-BLOCK-010 skips behind DIGITAL-BLOCK-001) are
+/// appended to it.
 [[nodiscard]] diag::Outcome<ImportPlan> plan_import(const ImportSource& source, const ProjectView& project,
-                                                    const Limits& limits);
+                                                    const Limits& limits,
+                                                       std::vector<diag::Diagnostic>* refused_warnings = nullptr);
 /// Copies the views through the temporary folder, writes the manifest,
 /// renames the folder into place (no session change).
 [[nodiscard]] diag::Status write_block(platform::FileSystem& fs, const ImportPlan& plan,

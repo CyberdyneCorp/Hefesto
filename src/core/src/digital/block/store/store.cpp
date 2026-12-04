@@ -21,6 +21,7 @@
 #include <utility>
 #include <vector>
 
+#include "hefesto/app/project_file.hpp"
 #include "hefesto/cell/mag_io.hpp"
 #include "hefesto/cell/resolver.hpp"
 #include "hefesto/cell/search_path.hpp"
@@ -241,13 +242,20 @@ class BlockResolver final : public cell::CellResolver {
   BlockStore& store() noexcept { return store_; }
 
  private:
-  // "Cell file shadowed by a block": a project cell file of the block's name.
-  static void warn_shadowed(cell::CellIoContext& ctx, const std::string& name) {
+  // "Cell file shadowed by a block": a cell file of the block's name on the
+  // cell search path or in the project folder.
+  void warn_shadowed(cell::CellIoContext& ctx, const std::string& name) const {
     diag::CollectingSink quiet;
     cell::LookupContext lookup{ctx.fs, ctx.paths, ctx.vars, quiet};
-    const auto found = cell::find_cell_file(lookup, name, "", false);
-    if (found) {
-      ctx.sink.emit(diag::make(codes::kShadowed, "cell file " + found->path.filename().generic_string() +
+    std::optional<platform::Path> path;
+    if (const auto found = cell::find_cell_file(lookup, name, "", false)) {
+      path = found->path;
+    } else if (const platform::Path in_project = store_.project() / (name + ".mag");
+               !store_.project().empty() && ctx.fs.exists(in_project)) {
+      path = in_project;
+    }
+    if (path) {
+      ctx.sink.emit(diag::make(codes::kShadowed, "cell file " + path->filename().generic_string() +
                                                      " is ignored: " + name + " is the block " +
                                                      relative_manifest(name)));
     }
@@ -351,6 +359,20 @@ diag::Status check_gds_write(editor::EditorState& editor, const db::CellDef& roo
     }
   }
   return diag::Done{};
+}
+
+std::string project_pdk_version(editor::EditorState& editor) {
+  if (!editor.technology) {
+    return {};
+  }
+  if (BlockStore* store = find_block_store(editor); store != nullptr && !store->project().empty()) {
+    auto file = app::load_project(store->files(), store->project());
+    if (file.ok() && file.value().pdk && file.value().pdk->variant == editor.technology->name()) {
+      return file.value().pdk->version;
+    }
+  }
+  const auto& lines = editor.technology->version().version_lines;
+  return lines.empty() ? std::string{} : lines.front();
 }
 
 platform::Path block_dir(const platform::Path& project, std::string_view name) {
