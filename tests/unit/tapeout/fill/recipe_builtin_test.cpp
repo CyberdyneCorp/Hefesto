@@ -142,6 +142,29 @@ TEST_CASE("the Caravel gf180mcu COMP rule", kRules) {
   CHECK(comp->max == 0.70);
 }
 
+TEST_CASE("the gf180mcu boundary is PR_bndry 0/0, then 235/4", "[cap:tapeout-fill-and-density][req:Density boundary selection]") {
+  // Q-TAPEOUT-122: the PDK's own boundary first, the Caravel precheck's second.
+  const fill::CatalogFile file = bundled("gf180mcu");
+  const auto set = std::find_if(file.rule_sets.begin(), file.rule_sets.end(),
+                                [](const auto& rs) { return rs.id == "gf180mcu-precheck"; });
+  REQUIRE(set != file.rule_sets.end());
+  REQUIRE(set->boundary.size() == 2);
+  CHECK(set->boundary[0].name == "PR_bndry");
+  CHECK(set->boundary[0].gds == fill::GdsPair{0, 0});
+  CHECK(set->boundary[1].gds == fill::GdsPair{235, 4});
+}
+
+TEST_CASE("gf180mcu-native uses a provisional 100 um window and step", "[cap:tapeout-fill-and-density][req:Native fill for KLayout-only PDKs]") {
+  // Q-TAPEOUT-123: provisional until task 4.5 retargets it (Q-TAPEOUT-77).
+  const fill::CatalogFile file = bundled("gf180mcu");
+  const auto recipe = std::find_if(file.recipes.begin(), file.recipes.end(),
+                                   [](const auto& r) { return r.id == "gf180mcu-native"; });
+  REQUIRE(recipe != file.recipes.end());
+  CHECK(recipe->window == 100'000);
+  CHECK(recipe->step == 100'000);
+  CHECK(recipe->provisional);
+}
+
 TEST_CASE("the IHP density rules", kRules) {
   const fill::CatalogFile file = bundled("ihp");
   struct Expect {
