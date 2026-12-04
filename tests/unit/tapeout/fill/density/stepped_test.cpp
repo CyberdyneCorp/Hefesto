@@ -119,6 +119,28 @@ TEST_CASE("Too small", "[cap:tapeout-fill-and-density][req:sky130 stepped densit
   CHECK(r.error().code == "TAPEOUT-DENSITY-001");
 }
 
+// Q-TAPEOUT-124 (b): check_density.py prints "Failed to read XTILES or YTILES
+// from output." for a zero-tile extent; Hefesto reports the too-small failure
+// in both magic-compat modes.
+TEST_CASE("Zero-height extent", "[cap:tapeout-fill-and-density][req:sky130 stepped density check]") {
+  const SteppedShape s = stepped_shape(Rect{0, 0, 800, 0}, kStep, kStep);
+  CHECK(s.ytiles == 0);
+  const diag::Status st = check_stepped_shape(s);
+  REQUIRE_FALSE(st.ok());
+  CHECK(st.error().code == "TAPEOUT-DENSITY-001");
+  CHECK(st.error().text.find("XTILES") == std::string::npos);
+
+  for (const bool on : {true, false}) {
+    DensityFixture f(on);
+    db::CellDef& top = f.cell("chip");
+    f.background(top, Rect{0, 0, 800, 800});
+    db::set_property(top, "FIXED_BBOX", db::DimensionList{{0, 0, 800, 0}});
+    const diag::Outcome<SteppedResult> r = stepped_check(request(f, top, on));
+    REQUIRE_FALSE(r.ok());
+    CHECK(r.error().code == "TAPEOUT-DENSITY-001");
+  }
+}
+
 TEST_CASE("The extent comes from FIXED_BBOX when set", "[cap:tapeout-fill-and-density][req:sky130 stepped density check]") {
   DensityFixture f;
   db::CellDef& top = f.cell("chip");
