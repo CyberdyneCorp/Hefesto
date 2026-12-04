@@ -2,6 +2,6 @@
 # Copyright 2026 The Hefesto Authors
 #
 # Unit tests of digital/place. Owner: PLACE. Every *_test.cpp here is
-# compiled into hefesto_digital_place_tests (none: nothing is built).
+# compiled into hefesto_digital_tests (none: nothing is built).
 
 hefesto_digital_add_tests(place)
