@@ -17,6 +17,8 @@
   - compile DRC styles into a compact rule table (width, spacing, enclosure, area per layer)
   - add PDK-specific design guidance documents as retrieval context
 - Recommendation: compiled rule table always; guidance documents optional, per PDK.
+- Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m11-agent-mcp-server`)
+- Resolution: compiled rule table always; guidance documents optional, per PDK. The table is generated from the loaded DRC style: one row per layer (and per contact) with minimum width, minimum spacing to itself, enclosure by and of each other layer, and minimum area, in microns as exact decimals, plus the rule's why-text; rules that are not one of those four kinds are listed with their kind, layers, value and why-text. It is the `tech_rules` tool and the `hefesto://tech/rules` resource of `agent-mcp-server`, shared with the in-app agent's grounding context (`agent-architecture` "Grounding context"). PDK guidance documents are an optional per-PDK resource added later; none is required.
 
 ### Q-AGENT-3: On-device models on iPad
 - Kind: platform
@@ -32,8 +34,285 @@
 - Kind: ambiguity
 - Question: Some PDKs and designs are NDA-restricted or export-controlled. Should Hefesto block cloud providers when a PDK is marked confidential?
 - Recommendation: add a per-PDK flag `confidential` that restricts the agent to on-prem or offline providers.
+- Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m11-agent-mcp-server`)
+- Resolution: a per-PDK flag `confidential` restricts the agent to on-prem or offline providers. A project is confidential when its PDK carries the flag (set by the user in the PDK manager, per user) or when its project setting `confidential` is true (a team can pin it in the project). For a confidential project the in-app agent offers only on-prem and offline providers (`agent-model-providers` "Disabled by default, per-project opt-in"), and the MCP server, which cannot know where its client sends data, starts only with the explicit acknowledgment of Q-AGENT-28.
 
 ### Q-AGENT-6: Default limits
 - Kind: ambiguity
 - Question: What are the default cost, time and iteration limits per task type?
 - Recommendation: calibrate them from the benchmark suite.
+
+## MCP server (`agent-mcp-server`, planned 2026-12-04)
+
+Rows Q-AGENT-7 to Q-AGENT-31 were raised by `openspec/changes/m11-agent-mcp-server` for behaviour the specs leave undecided. Each was approved on 2026-12-04 with its recommended option under the user's standing rule of 2026-12-02 (follow the recommendation); input-limit rows are also pre-approved with the recommended value.
+
+### Q-AGENT-7: Command form and lifecycle of the headless server
+- Kind: ambiguity
+- Finding: the user asked for a headless `hefesto mcp` over stdio. The headless tool is `hefesto-cli` (flag-based, `hefesto-architecture` "Headless command-line tool"); `hefesto` is the desktop app. Nothing says how the server is started, which project it serves, or how it ends.
+- Options:
+  1. A subcommand word: `hefesto-cli mcp --project <dir> [--allow <classes>] [--scratch] [--log-level <level>]`, one project and one editor session per process; the technology comes from the project. `hefesto-cli mcp enable|disable|status --project <dir> [--classes <list>]` manage the opt-in (Q-AGENT-11). `hefesto-cli mcp --attach [--project <dir>]` bridges stdio to a running desktop session (Q-AGENT-9). The server exits 0 when standard input reaches end of file (after the call in progress is cancelled as by `notifications/cancelled`), and on SIGTERM or SIGINT the same way; exit 2 when it refuses to start (not enabled, confidential without acknowledgment, audit log unwritable), with one line on standard error naming the reason and the command that fixes it; exit 1 for other startup errors. Unsaved changes are discarded at exit and the audit log records which cells were modified and not saved.
+  2. A flag `hefesto-cli --mcp`.
+  3. `hefesto mcp` on the desktop binary, starting without windows.
+- Recommendation: (1). The CLI already owns headless sessions; a subcommand groups the server, its opt-in and the desktop bridge; MCP clients launch it with one command line.
+- Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m11-agent-mcp-server`)
+- Resolution: option (1). Specified in `agent-mcp-server` "Headless stdio server".
+
+### Q-AGENT-8: Protocol version and optional MCP features
+- Kind: ambiguity
+- Finding: MCP 2025-06-18 lets a server choose its capabilities and the versions it accepts; that version removed JSON-RPC batching.
+- Options:
+  1. Support exactly `2025-06-18`: answer `initialize` with it whatever version the client asks (the client disconnects if it cannot use it) and log the requested version; reject a JSON array (batch) with -32600; declare `tools` (`listChanged: true`), `resources` (`subscribe: true`, `listChanged: true`) and `logging`; no `prompts` and no `completions`; never send `sampling/createMessage`, `elicitation/create` or `roots/list` requests; give a short `instructions` text (units, tool classes, how to find cells). A later protocol version joins only with its conformance cases.
+  2. Also accept `2025-03-26` with batching.
+  3. Add prompts and completions now.
+- Recommendation: (1). One version keeps the conformance suite exact; Hefesto makes no model calls, so sampling is excluded, and approval stays in Hefesto's own UI rather than elicitation.
+- Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m11-agent-mcp-server`)
+- Resolution: option (1). Specified in `agent-mcp-server` "Protocol version and capabilities".
+
+### Q-AGENT-9: Transport of the desktop endpoint
+- Kind: platform
+- Finding: the desktop endpoint attaches an agent to a running session. `hefesto-security` "No remote command server by default" requires explicit enabling, localhost only and an authentication token, and no such feature on iPadOS. Hefesto targets Linux, macOS and iPadOS only, so named pipes (Windows) do not apply.
+- Options:
+  1. A Unix domain socket in a per-user directory (`$XDG_RUNTIME_DIR/hefesto/mcp/` on Linux, falling back to `~/.cache/hefesto/mcp/`; `~/Library/Caches/hefesto/mcp/` on macOS), directory mode 0700, socket 0600, named `<pid>.sock`, with a 256-bit random token in `<pid>.json` (0600, also naming the project and the socket). The peer's user id is checked (`SO_PEERCRED` / `getpeereid`) and the first frame must carry the token. MCP clients connect through `hefesto-cli mcp --attach`, a stdio bridge that reads the token, so any stdio client works. No TCP and no HTTP. The endpoint exists only while the user has it enabled in the session; it is removed when disabled or at exit, and a stale `<pid>.json` whose process is gone is deleted at the next start.
+  2. MCP Streamable HTTP on 127.0.0.1 with a bearer token.
+  3. Both.
+- Recommendation: (1). No port is opened at all, file permissions and the peer check confine it to the user, and the bridge reuses the stdio transport.
+- Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m11-agent-mcp-server`)
+- Resolution: option (1). Specified in `agent-mcp-server` "Desktop endpoint".
+
+### Q-AGENT-10: Several agents on one desktop session
+- Kind: ambiguity
+- Finding: the user's goal is to let other agents help; nothing says whether several clients may attach at once.
+- Options:
+  1. Up to 4 concurrent connections per session, each with its own client name, grant and audit identity; their tool calls run one at a time in arrival order on the session; a fifth connection is refused with `MCP-ENDPOINT-004`.
+  2. One connection at a time.
+  3. Unlimited.
+- Recommendation: (1). A few agents can cooperate while edits stay serial and attributable.
+- Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m11-agent-mcp-server`)
+- Resolution: option (1). Specified in `agent-mcp-server` "Desktop endpoint" and "Call ordering and concurrency".
+
+### Q-AGENT-11: Where the per-project opt-in is stored
+- Kind: ambiguity
+- Finding: the server is disabled by default with a per-project opt-in (`agent-model-providers` "Disabled by default, per-project opt-in"). A project folder comes from others (a repository, an archive); an opt-in read from it would let a downloaded project enable itself.
+- Options:
+  1. The opt-in (enabled, granted classes, denied tools, "approve without asking", confidential acknowledgment) is stored in the user's settings keyed by the project's canonical path, never read from a project file; the project settings may only narrow it (`mcp-allowed-classes`, `mcp-disabled`), so a team can forbid it.
+  2. A project setting.
+  3. A global user setting for all projects.
+- Recommendation: (1). Consent stays with the user, as Q-DIGITAL-22 does for flow runs, and teams can still restrict.
+- Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m11-agent-mcp-server`)
+- Resolution: option (1). Specified in `agent-mcp-server` "Disabled by default, per-project opt-in".
+
+### Q-AGENT-12: Tool classes and the default grant
+- Kind: ambiguity
+- Finding: the allowlist has read-only, edit and run classes; the specs do not say where saves and file exports go or what an opt-in grants by default.
+- Options:
+  1. `read` (queries and resources; no change to the session other than caches), `edit` (anything that changes the layout in memory, the edit cell, the box or the selection, undo and redo, and every tool that writes a file: save, exports), `run` (DRC, extraction, LVS, simulation, routing; they may write their own output files in the project's output folders). Enabling grants `read` only; `edit` and `run` are granted separately. `--allow` on the command line may only narrow the grant. A per-tool deny list in the opt-in removes single tools.
+  2. A fourth `write` class for files.
+  3. Grant everything on enable.
+- Recommendation: (1). Three classes match the request; file writes are edits the user sees and can review in the audit log.
+- Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m11-agent-mcp-server`)
+- Resolution: option (1). Specified in `agent-mcp-server` "Tool classes and allowlist".
+
+### Q-AGENT-13: Shape of the tool set and where the registry lives
+- Kind: ambiguity
+- Finding: `agent-architecture` "Tools map to the command API" requires typed wrappers over commands and forbids other paths; the M11 in-app agent does not exist yet.
+- Options:
+  1. Typed tools only, each a wrapper over one or more command-API commands with a JSON Schema for its arguments and for its structured result; no tool evaluates Tcl or runs an arbitrary command name. The registry is transport-free (`hefesto/mcp/tools/`, no JSON-RPC types in its interface) so the in-app agent links it unchanged. A tool whose commands are not registered in the session (for example `place_block` before the digital flow lands) is not listed.
+  2. Typed tools plus a generic `command` tool.
+  3. A sandboxed Tcl `eval` tool.
+- Recommendation: (1). A generic command or Tcl tool would bypass the class checks and the argument limits, which `agent-architecture` rules out.
+- Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m11-agent-mcp-server`)
+- Resolution: option (1). Specified in `agent-mcp-server` "Tool registry shared with the layout agent" and "Tool catalogue"; `agent-architecture` "Tools map to the command API" amended.
+
+### Q-AGENT-14: Origin of the commands a tool runs, and prompts
+- Kind: ambiguity
+- Finding: every command carries an origin (`cli`, `script`, `gui`, …) used by the command log and the file sandbox. Some commands prompt; Q-SCRIPT-48 makes an unanswerable confirmation count as yes in Magic's Tcl build, which is unsafe for an agent.
+- Options:
+  1. A new origin `agent`: logged as such in the command and session logs; commands see the sandboxed file system as `script` does; a command that would prompt does not prompt and the tool fails with `MCP-TOOL-007` naming the question, unless the tool has an explicit argument for it (for example `overwrite: true` on `save_cell`).
+  2. Reuse origin `script`.
+  3. Answer prompts with their defaults.
+- Recommendation: (1). The logs show what an agent did, and no hidden confirmation is given on the user's behalf.
+- Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m11-agent-mcp-server`)
+- Resolution: option (1). Specified in `agent-mcp-server` "Tool registry shared with the layout agent".
+
+### Q-AGENT-15: Units of tool arguments and results
+- Kind: ambiguity
+- Finding: commands accept coordinates in the current units (`cmd-coordinates-and-units`); JSON numbers are binary doubles in most parsers.
+- Options:
+  1. Coordinates and lengths in arguments are microns: a JSON number read from its source text as an exact decimal (never through a double), or a string with a Magic unit suffix (`10i`, `2l`, `0.5um`, `3g`) converted by the command layer's rules; values that are not on the internal grid are refused with `MCP-ARG-002` (no silent rounding). Structured results give microns as exact decimal strings and internal units as integers.
+  2. Internal units only.
+  3. Lambda.
+- Recommendation: (1). Agents reason in microns; exact decimals keep results reproducible.
+- Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m11-agent-mcp-server`)
+- Resolution: option (1). Specified in `agent-mcp-server` "Argument units and coordinates".
+
+### Q-AGENT-16: What "tool results equal script results" means
+- Kind: ambiguity
+- Finding: tool results must equal the results of the same operations run as Tcl scripts, but a tool returns MCP content while a script gets a Tcl string.
+- Options:
+  1. The first `text` content block of a tool result is, byte for byte, the Tcl result string of the tool's equivalent script (the result of its last command, or the concatenation the tool's catalogue entry states); `structuredContent` is the typed decoding of the same values per the tool's `outputSchema`, plus the diagnostics the commands emitted; the layout after the call equals the layout after the script (saved `.mag` files byte-equal except `timestamp`).
+  2. Structured content only.
+  3. Text only.
+- Recommendation: (1). The text equality makes parity testable against the command API directly; structured content serves clients.
+- Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m11-agent-mcp-server`)
+- Resolution: option (1). Specified in `agent-mcp-server` "Tool results equal script results".
+
+### Q-AGENT-17: Error reporting
+- Kind: ambiguity
+- Finding: MCP separates protocol errors (JSON-RPC `error`) from tool execution errors (`isError: true`); Hefesto has structured diagnostic codes.
+- Options:
+  1. JSON-RPC errors for protocol faults: -32700 parse error, -32600 invalid request (also a batch array), -32601 unknown method, -32602 unknown tool or arguments that do not match the input schema, -32002 unknown resource, -32603 internal error; `error.data` carries `{"code": "<Hefesto code>"}`. Everything that happens while a tool runs (a command failure, a sandbox denial, an ungranted class, an approval denied or timed out, a limit) is a result with `isError: true`, its text naming the Hefesto code and message, and `structuredContent.diagnostics` listing every diagnostic (code, severity, message, location).
+  2. JSON-RPC errors for everything.
+- Recommendation: (1). It follows MCP 2025-06-18 and lets the model read and react to tool failures.
+- Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m11-agent-mcp-server`)
+- Resolution: option (1). Specified in `agent-mcp-server` "Errors and diagnostic codes".
+
+### Q-AGENT-18: Undo steps and saving
+- Kind: ambiguity
+- Finding: on the desktop every mutating call is one named undo step; the headless server has an undo log too, and the specs do not say when files are written.
+- Options:
+  1. In both transports each `edit`-class call is one undo step named `MCP <tool> (<client name>)`, made by merging the steps its commands closed; `undo` and `redo` tools (edit class) act on the session's log; no tool writes a file implicitly: cells are written only by `save_cell` (and exports by their tools); at exit the headless server discards unsaved changes (Q-AGENT-7).
+  2. Autosave after every edit.
+  3. No undo for agent edits.
+- Recommendation: (1). An agent's work stays reversible and nothing reaches disk without an explicit call.
+- Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m11-agent-mcp-server`)
+- Resolution: option (1). Specified in `agent-mcp-server` "Edits are named undo steps".
+
+### Q-AGENT-19: Approval of edits on the desktop
+- Kind: ambiguity
+- Finding: on the desktop an edit-class call needs the user's approval unless the project grants it; the form is not specified.
+- Options:
+  1. A non-modal approval card above the canvas for each `edit` or `run` call: client name, tool, a one-line summary of the arguments (cell, layers, region in µm, counts), Allow once, Allow this tool for this connection, Deny; no answer within 120 s denies (`MCP-TOOL-006`); while a card is open further calls of that session wait in order. With "approve without asking" granted for the project, no card is shown; every call still appears in the MCP activity panel and the region it touched is highlighted briefly on the canvas. `read` calls never ask.
+  2. A modal dialog per call.
+  3. No approval; activity only.
+- Recommendation: (1). It keeps a human in the loop, as MCP advises, without blocking the user's own work.
+- Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m11-agent-mcp-server`)
+- Resolution: option (1). Specified in `agent-mcp-server` "Desktop approval and activity".
+
+### Q-AGENT-20: The scratch-session option
+- Kind: ambiguity
+- Finding: `agent-architecture` "Scratch session isolation" puts agent work in a scratch session; for MCP it is an option. A structural diff needs `hefesto-collaboration-and-diff`, not built yet.
+- Options:
+  1. Headless `--scratch`: the session reads the project normally, but `save_cell` and exports write under `<project>/.hefesto/mcp/scratch/<session id>/`, never over project files. Desktop scratch: the connection gets its own editor session on the same technology with copies of the cells it edits; the user's cells, files and undo history are unchanged until the user chooses "Apply to my layout", which copies the changed cells in as one undo step (`agent-safety-and-approval` "Accept is a single undo step"); until the diff capability lands, the review lists the changed cells with their bounding boxes and opens each beside the original.
+  2. Scratch only on the desktop.
+  3. No scratch option.
+- Recommendation: (1). The user can let an agent experiment freely and bring back only what they want.
+- Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m11-agent-mcp-server`)
+- Resolution: option (1). Specified in `agent-mcp-server` "Scratch-session isolation".
+
+### Q-AGENT-21: Cancellation and time limits
+- Kind: ambiguity
+- Finding: MCP cancellation is a notification; the specs do not say what happens to a half-done edit or how long a call may run.
+- Options:
+  1. `notifications/cancelled` for a running call sets the session's interrupt flag, so the command stops at its next check (the path of the Interrupt of `hefesto-scripting`); the edits the call made are undone (its merged step is reverted and not kept for redo) and no response is sent; a cancellation for an unknown or finished request is ignored; a queued call is removed. Time limits: `read` and `edit` calls 30 s, `run` calls 600 s; a tool's `timeout_s` argument may lower its limit, never raise it; at the limit the call is stopped the same way and answers `isError` with `MCP-LIMIT-005`.
+  2. Keep the partial edits.
+  3. No time limits.
+- Recommendation: (1). A cancelled call leaves no trace, as `agent-architecture` "Cancel leaves no trace" asks of agent tasks.
+- Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m11-agent-mcp-server`)
+- Resolution: option (1). Specified in `agent-mcp-server` "Cancellation, time limits and progress".
+
+### Q-AGENT-22: Progress notifications
+- Kind: ambiguity
+- Finding: long jobs report progress; MCP sends `notifications/progress` only for requests that carry `_meta.progressToken`.
+- Options:
+  1. When the request has a progress token, send `notifications/progress` at most every 250 ms while the call runs, from the command's progress reports (DRC areas done, extraction cells, simulation time, routing passes), with `progress` strictly increasing, `total` when known and a short `message`; none after the response. Without a token, none.
+  2. Progress as log messages.
+- Recommendation: (1). It follows the MCP rules and reuses the existing progress reports.
+- Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m11-agent-mcp-server`)
+- Resolution: option (1). Specified in `agent-mcp-server` "Cancellation, time limits and progress".
+
+### Q-AGENT-23: Input limits of the MCP server
+- Kind: resource limit
+- Finding: every message and argument is untrusted input (`hefesto-security` "Untrusted input handling"); MCP requires servers to validate inputs and rate-limit tool calls. No limits are specified.
+- Options:
+  1. Fixed limits in both `magic-compat` modes; at a limit the message or call fails with the named code, nothing is changed, and the server keeps running: one message 4 MiB (a longer line is discarded up to its newline and answered with -32700 and `MCP-LIMIT-001`); JSON nesting depth 64; one string 1 MiB; one array 100,000 elements; members of one object 10,000; request ids up to 256 bytes; 64 requests queued or running per connection (`MCP-LIMIT-006`); 100 tool calls per second per connection, over a sliding 1 s window (`MCP-LIMIT-006`); rectangles per `paint` or `erase` call 10,000; labels per call 1,000; coordinates within the database's coordinate range (`MCP-ARG-003`); items per page of a listing or query 1,000 by default and 10,000 at most, continued with a cursor (`MCP-LIMIT-008`, a warning); text of one result 8 MiB (longer text is cut and ends with a resource link to the rest); image results 4,096 pixels per side and 16 MiB of PNG; an extracted netlist returned inline 1 MiB; audit log file 64 MiB before rotation; desktop connections 4 (Q-AGENT-10).
+  2. Settings-configurable limits.
+  3. No limits beyond the command layer's.
+- Recommendation: (1), with the values above.
+- Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; input-limit rows are also pre-approved with the recommended value; planned by `openspec/changes/m11-agent-mcp-server`)
+- Resolution: option (1) with the values above. Specified in `agent-mcp-server` "MCP input limits".
+
+### Q-AGENT-24: File paths in tool arguments
+- Kind: ambiguity
+- Finding: tools that load, save or export take paths; MCP clients may announce `roots`.
+- Options:
+  1. Paths are relative to the project folder (absolute paths allowed when inside a granted root); every path goes through the project's script sandbox policy (`script::SandboxedFileSystem`: project folder writable, PDK store and install assets read-only, the session's temporary area), so the rules of Tcl scripts apply, links resolved; `file://` URIs are accepted only for paths the same check allows; client roots are never used to widen access.
+  2. Client roots as the granted roots.
+  3. Any path the user can read.
+- Recommendation: (1). One sandbox for scripts and agents.
+- Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m11-agent-mcp-server`)
+- Resolution: option (1). Specified in `agent-mcp-server` "Path sandboxing".
+
+### Q-AGENT-25: Resources and their URIs
+- Kind: ambiguity
+- Finding: the server exposes the technology, layers, the cell list and DRC/LVS results as resources; no URIs are defined.
+- Options:
+  1. A `hefesto:` scheme: `hefesto://session` (project, technology, edit cell, units, limits), `hefesto://tech` (technology summary), `hefesto://tech/layers`, `hefesto://tech/rules` (Q-AGENT-2 table), `hefesto://cells` (paged), and the templates `hefesto://cell/{name}` (bounding box, ports, label count, children, properties), `hefesto://drc/{cell}` (last DRC results), `hefesto://lvs/{cell}` (last LVS report summary), `hefesto://diagnostics/{code}` (the code's text); all `application/json` except the code text (`text/plain`). Subscriptions send `notifications/resources/updated` when a subscribed cell or result changes (coalesced to one per URI per 500 ms); `notifications/resources/list_changed` when cells are created, deleted or renamed.
+  2. `file://` URIs for cell files.
+  3. No resources; tools only.
+- Recommendation: (1). The data is the session's, not files; a scheme keeps URIs independent of the disk layout.
+- Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m11-agent-mcp-server`)
+- Resolution: option (1). Specified in `agent-mcp-server` "Resources".
+
+### Q-AGENT-26: Image results
+- Kind: ambiguity
+- Finding: plots, view images and 3D views are returned as MCP image content; sizes and renderers are not specified.
+- Options:
+  1. PNG only, base64 in an `image` content block: 2D views through the GPU-free view export of `hefesto-rendering` "View export to SVG and PNG" (default 1,024 pixels wide, at most 4,096 per side), `plot` through `plot-output`'s PNM path converted to PNG; 3D through the 3D view's offscreen render when a renderer is available in the session, else `isError` with `MCP-TOOL-011`; an optional `path` argument also writes the file (the call is then edit class). The text content gives the pixel size and the region in µm.
+  2. SVG too.
+  3. Files only, returned as resource links.
+- Recommendation: (1). Every MCP client that shows images takes PNG; the 2D export works headless without a GPU.
+- Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m11-agent-mcp-server`)
+- Resolution: option (1). Specified in `agent-mcp-server` "Image results".
+
+### Q-AGENT-27: The audit log
+- Kind: ambiguity
+- Finding: `agent-safety-and-approval` "Provenance" keeps the task log with the project; for MCP the format, place and retention are open.
+- Options:
+  1. JSON Lines in `<project>/.hefesto/mcp/audit/<YYYY-MM-DD>.jsonl`, one record per message handled: UTC time, connection id, client name and version, transport, method, tool, arguments (each string cut at 4 KiB, the record at 64 KiB), class, approval decision, outcome, diagnostic codes, duration, cells changed, undo step name; rotated at 64 MiB; kept 90 days by default (user setting `mcp-audit-retention-days`); the server refuses to start if it cannot write it (`MCP-SAFETY-004`). The desktop activity panel reads it and exports a range. Cells changed by MCP edits get the `HEFESTO_agent` property with the client name, the session id and the time (provider and model left empty: the server cannot know them).
+  2. Session log only.
+  3. User data folder instead of the project.
+- Recommendation: (1). It matches the provenance rules and needs no network.
+- Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m11-agent-mcp-server`)
+- Resolution: option (1). Specified in `agent-mcp-server` "Audit log and provenance".
+
+### Q-AGENT-28: Confidential projects and the MCP server
+- Kind: ambiguity
+- Finding: Q-AGENT-5 restricts the in-app agent to on-prem or offline providers for confidential PDKs. An MCP client sends what it reads to whatever model it uses; Hefesto cannot see or restrict that.
+- Options:
+  1. For a confidential project the server starts only when the user's opt-in carries an explicit acknowledgment ("layout and PDK data will be readable by the connected client and may leave this computer"), given in the desktop MCP sheet or with `hefesto-cli mcp enable --acknowledge-confidential`; without it the server refuses (`MCP-SAFETY-002`, exit 2). The acknowledgment is per user and project and is cleared when the project's confidential state changes.
+  2. Never allowed for confidential projects.
+  3. No check.
+- Recommendation: (1). The user decides with the risk stated, and a team can still forbid MCP with `mcp-disabled`.
+- Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m11-agent-mcp-server`)
+- Resolution: option (1). Specified in `agent-mcp-server` "Confidential projects".
+
+### Q-AGENT-29: Logging and standard error
+- Kind: ambiguity
+- Finding: with stdio, standard output carries only MCP messages; MCP offers a `logging` capability.
+- Options:
+  1. Diagnostics emitted outside a tool result (startup, technology load, background DRC) go to the client as `notifications/message` at or above the level set by `logging/setLevel` (default `warning`; Hefesto error → `error`, warning → `warning`, info → `info`); standard error gets one line per startup refusal and, with `--log-level debug`, the session log; nothing else is written to standard output.
+  2. Standard error only.
+- Recommendation: (1).
+- Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m11-agent-mcp-server`)
+- Resolution: option (1). Specified in `agent-mcp-server` "Protocol version and capabilities".
+
+### Q-AGENT-30: Reference client for the conformance cases
+- Kind: ambiguity
+- Finding: besides the hand-derived transcripts, an independent MCP implementation should drive the server; the MCP project publishes the Inspector (Node) and official SDKs.
+- Options:
+  1. The official Python SDK (`mcp` on PyPI, version pinned in `tools/golden/pins.toml` `[tools.mcp-python-sdk]`) as a scripted client in an `mcp-sdk` job of `golden-capture.yml`, run in CI only (scheduled, on demand, and on pull requests that change `src/core/**/mcp/**`); nothing is installed on developer machines and no SDK code enters Hefesto.
+  2. The MCP Inspector CLI (Node).
+  3. Both.
+- Recommendation: (1). Python is already the CI tooling language; one reference implementation is enough to catch interoperability faults.
+- Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m11-agent-mcp-server`)
+- Resolution: option (1). Specified in `openspec/changes/m11-agent-mcp-server/design.md` D16 (golden plan).
+
+### Q-AGENT-31: Where the MCP controls live in the desktop app
+- Kind: ambiguity
+- Finding: the desktop needs an enable control, connection information, grants, approvals and activity; no board or menu place exists.
+- Options:
+  1. An `Agent` menu (created by this change; the M11 in-app agent adds its items later) with "MCP Server…", opening a sheet (enable for this project, granted classes, approve without asking, scratch mode, confidential acknowledgment, the `hefesto-cli mcp --attach` line to copy, connected clients with Disconnect); an "MCP Activity" side panel (calls with time, client, tool, class, outcome, approval; filter; export); the approval card of Q-AGENT-19; a status-bar chip with the endpoint state and the number of connected clients. Boards first in the forge design system (`docs/design/mockups/AgentMCP.dc.html`), reusing the `Agent-Review.dc.html` patterns.
+  2. Settings window only.
+- Recommendation: (1).
+- Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m11-agent-mcp-server`)
+- Resolution: option (1). Specified in `agent-mcp-server` "Desktop approval and activity"; boards in round 2.
