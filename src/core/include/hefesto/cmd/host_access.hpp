@@ -63,7 +63,7 @@ inline constexpr std::string_view kAgentCommandRefused = "MCP-TOOL-008";
 /// m11-agent-mcp-server design D12): `shell`, `source`, `crash`, `quit`,
 /// `exit`; `tech` when its first word names (or abbreviates) `load`,
 /// `revert`, `locked` or `unlocked`; `pdk` except `root`, `list` and
-/// `info`. `name` is the resolved command name.
+/// `info`; `setting set`. `name` is the resolved command name.
 [[nodiscard]] bool refused_for_agent(std::string_view name, const std::vector<std::string>& args);
 
 /// A failure with MCP-TOOL-008 when `invocation` has origin `agent` and

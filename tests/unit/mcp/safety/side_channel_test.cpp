@@ -55,6 +55,14 @@ TEST_CASE("commands that change the technology or the PDKs are refused to agents
   CHECK_FALSE(refused_for_agent("paint", {"metal1"}));
 }
 
+TEST_CASE("Project settings cannot be changed by an agent command", CLASSES_TAGS) {
+  using hefesto::cmd::refused_for_agent;
+  CHECK(refused_for_agent("setting", {"set", "magic-compat", "off"}));
+  CHECK(refused_for_agent("::magic::setting", {"set", "magic-compat", "on"}));
+  CHECK_FALSE(refused_for_agent("setting", {"get", "magic-compat"}));
+  CHECK_FALSE(refused_for_agent("setting", {}));
+}
+
 namespace {
 
 // A file system whose appends fail once `fail` is set.

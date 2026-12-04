@@ -84,6 +84,9 @@ bool refused_for_agent(std::string_view name, const std::vector<std::string>& ar
   if (bare == "tech") {
     return refused_tech(args);
   }
+  if (bare == "setting") {
+    return first_word(args) == "set";  // project settings are the user's (Q-AGENT-39)
+  }
   return bare == "pdk" && refused_pdk(args);
 }
 
