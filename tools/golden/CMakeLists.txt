@@ -73,3 +73,12 @@ foreach(_manifest IN LISTS _golden_manifests)
   set_tests_properties(golden.${_case_id} PROPERTIES
     LABELS ${_golden_label} SKIP_RETURN_CODE 77 ENVIRONMENT "${_golden_env}")
 endforeach()
+
+# The hand-oracle DIGITAL cases (m10-digital-flow task 6.1, tools/golden/digital_replay.py):
+# the cli steps of tests/golden/DIGITAL/cases/*/expected/hand/oracle.json; 77 (Skipped) while
+# `block` is missing or answers CORE-NOTIMPL-012.
+add_test(NAME golden-digital.replay
+  COMMAND Python3::Interpreter digital_replay.py --hefesto-cli $<TARGET_FILE:hefesto-cli>
+  WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+set_tests_properties(golden-digital.replay PROPERTIES
+  LABELS golden SKIP_RETURN_CODE 77 ENVIRONMENT "${_golden_env}")
