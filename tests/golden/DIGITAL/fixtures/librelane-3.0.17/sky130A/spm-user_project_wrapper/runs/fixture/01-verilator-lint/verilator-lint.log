@@ -1,0 +1,77 @@
+%Warning-WIDTHEXPAND: /design/SPM_example.v:120:24: Operator ASSIGNW expects 128 bits on the Assign RHS, but Assign RHS's REPLICATE generates 127 bits.
+                                                  : ... note: In instance 'SPM_example'
+  120 |     assign la_data_out = {(127){1'b0}};
+      |                        ^
+                      ... For warning description see https://verilator.org/warn/WIDTHEXPAND?v=5.044
+                      ... Use "/* verilator lint_off WIDTHEXPAND */" and lint_on around source to disable this message.
+%Warning-WIDTHEXPAND: /design/SPM_example.v:172:21: Operator ASSIGNDLY expects 32 bits on the Assign RHS, but Assign RHS's VARREF 'status' generates 1 bits.
+                                                  : ... note: In instance 'SPM_example'
+  172 |           wbs_dat_o <= status;
+      |                     ^~
+%Warning-UNUSEDSIGNAL: /design/SPM_example.v:65:20: Signal is not used: 'la_data_in'
+                                                  : ... note: In instance 'SPM_example'
+   65 |     input  [127:0] la_data_in,
+      |                    ^~~~~~~~~~
+                       ... For warning description see https://verilator.org/warn/UNUSEDSIGNAL?v=5.044
+                       ... Use "/* verilator lint_off UNUSEDSIGNAL */" and lint_on around source to disable this message.
+%Warning-UNUSEDSIGNAL: /design/SPM_example.v:67:20: Bits of signal are not used: 'la_oenb'[127:64,31:0]
+                                                  : ... note: In instance 'SPM_example'
+   67 |     input  [127:0] la_oenb,
+      |                    ^~~~~~~
+%Warning-UNUSEDSIGNAL: /design/SPM_example.v:70:37: Signal is not used: 'io_in'
+                                                  : ... note: In instance 'SPM_example'
+   70 |     input  wire [(19   + 19  )-1:0] io_in,
+      |                                     ^~~~~
+%Warning-UNUSEDSIGNAL: /design/SPM_example.v:81:17: Signal is not driven, nor used: 'rdata'
+                                                  : ... note: In instance 'SPM_example'
+   81 |     wire [31:0] rdata; 
+      |                 ^~~~~
+%Warning-UNUSEDSIGNAL: /design/SPM_example.v:82:17: Signal is not used: 'wdata'
+                                                  : ... note: In instance 'SPM_example'
+   82 |     wire [31:0] wdata;
+      |                 ^~~~~
+%Warning-UNUSEDSIGNAL: /design/SPM_example.v:83:21: Signal is not driven, nor used: 'count'
+                                                  : ... note: In instance 'SPM_example'
+   83 |     wire [BITS-1:0] count;
+      |                     ^~~~~
+%Warning-UNUSEDSIGNAL: /design/SPM_example.v:86:16: Signal is not used: 'wstrb'
+                                                  : ... note: In instance 'SPM_example'
+   86 |     wire [3:0] wstrb;
+      |                ^~~~~
+%Warning-UNUSEDSIGNAL: /design/SPM_example.v:87:17: Signal is not used: 'la_write'
+                                                  : ... note: In instance 'SPM_example'
+   87 |     wire [31:0] la_write;
+      |                 ^~~~~~~~
+%Warning-UNUSEDPARAM: /design/SPM_example.v:92:32: Parameter is not used: 'S2'
+                                                 : ... note: In instance 'SPM_example'
+   92 |     localparam S0 = 0, S1 = 1, S2 = 2, S3 = 3;
+      |                                ^~
+                      ... For warning description see https://verilator.org/warn/UNUSEDPARAM?v=5.044
+                      ... Use "/* verilator lint_off UNUSEDPARAM */" and lint_on around source to disable this message.
+%Warning-UNUSEDPARAM: /design/SPM_example.v:92:40: Parameter is not used: 'S3'
+                                                 : ... note: In instance 'SPM_example'
+   92 |     localparam S0 = 0, S1 = 1, S2 = 2, S3 = 3;
+      |                                        ^~
+%Warning-UNUSEDSIGNAL: /design/SPM_example.v:103:15: Signal is not driven, nor used: 'WB_address'
+                                                   : ... note: In instance 'SPM_example'
+  103 |     reg [7:0] WB_address;
+      |               ^~~~~~~~~~
+%Warning-UNUSEDSIGNAL: /design/SPM_example.v:104:9: Signal is not driven, nor used: 'WB_Read'
+                                                  : ... note: In instance 'SPM_example'
+  104 |     reg WB_Read, WB_Write;
+      |         ^~~~~~~
+%Warning-UNUSEDSIGNAL: /design/SPM_example.v:104:18: Signal is not driven, nor used: 'WB_Write'
+                                                   : ... note: In instance 'SPM_example'
+  104 |     reg WB_Read, WB_Write;
+      |                  ^~~~~~~~
+%Warning-COMBDLY: /design/SPM_example.v:220:26: Non-blocking assignment '<=' in combinational logic process
+                                              : ... This will be executed as a blocking assignment '='!
+  220 |         if(CNT==64) ncnt <=0;
+      |                          ^~
+                  ... For warning description see https://verilator.org/warn/COMBDLY?v=5.044
+                  ... Use "/* verilator lint_off COMBDLY */" and lint_on around source to disable this message.
+                  *** See https://verilator.org/warn/COMBDLY?v=5.044 before disabling this,
+                  else you may end up with different sim results.
+- V e r i l a t i o n   R e p o r t: Verilator 5.044 2026-01-01 rev v5.040
+- Verilator: Built from 0.538 MB sources in 450 modules, into 0.090 MB in 3 C++ files needing 0.000 MB
+- Verilator: Walltime <t> (elab=<t>, cvt=<t>, bld=<t>); cpu <t> on 1 threads; alloced <m>

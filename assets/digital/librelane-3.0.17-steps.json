@@ -1,0 +1,1651 @@
+{
+  "schema": 1,
+  "tool": "librelane",
+  "version": "3.0.17",
+  "commit": "8494d4fea0ddd9bee12ea5e42a38b59438c2b128",
+  "image": "ghcr.io/librelane/librelane@sha256:24640bd645ae992fa22d4a3e18fde10d728763c78fb140184f9975aa6c7d3e5e",
+  "tested_versions": [
+    "3.0.17"
+  ],
+  "generated_by": "tools/golden/librelane_fixtures/catalogue.py",
+  "flows": {
+    "Chip": {
+      "count": 83,
+      "steps": [
+        {
+          "ordinal": 1,
+          "id": "Verilator.Lint",
+          "name": "Verilator Lint",
+          "gated_by": [
+            "RUN_LINTER"
+          ]
+        },
+        {
+          "ordinal": 2,
+          "id": "Checker.LintTimingConstructs",
+          "name": "Lint Timing Error Checker",
+          "gated_by": [
+            "RUN_LINTER"
+          ]
+        },
+        {
+          "ordinal": 3,
+          "id": "Checker.LintErrors",
+          "name": "Lint Errors Checker",
+          "gated_by": [
+            "RUN_LINTER"
+          ]
+        },
+        {
+          "ordinal": 4,
+          "id": "Checker.LintWarnings",
+          "name": "Lint Warnings Checker",
+          "gated_by": [
+            "RUN_LINTER"
+          ]
+        },
+        {
+          "ordinal": 5,
+          "id": "Yosys.JsonHeader",
+          "name": "Generate JSON Header",
+          "gated_by": []
+        },
+        {
+          "ordinal": 6,
+          "id": "Yosys.Synthesis",
+          "name": "Synthesis",
+          "gated_by": []
+        },
+        {
+          "ordinal": 7,
+          "id": "Checker.YosysUnmappedCells",
+          "name": "Unmapped Cells Checker",
+          "gated_by": []
+        },
+        {
+          "ordinal": 8,
+          "id": "Checker.YosysSynthChecks",
+          "name": "Yosys Synth Checks",
+          "gated_by": []
+        },
+        {
+          "ordinal": 9,
+          "id": "Checker.NetlistAssignStatements",
+          "name": "Netlist Assign Statement Checker",
+          "gated_by": []
+        },
+        {
+          "ordinal": 10,
+          "id": "OpenROAD.CheckSDCFiles",
+          "name": "Check SDC Files",
+          "gated_by": []
+        },
+        {
+          "ordinal": 11,
+          "id": "OpenROAD.CheckMacroInstances",
+          "name": "Check Macro Instances",
+          "gated_by": []
+        },
+        {
+          "ordinal": 12,
+          "id": "OpenROAD.STAPrePNR",
+          "name": "STA (Pre-PnR)",
+          "gated_by": []
+        },
+        {
+          "ordinal": 13,
+          "id": "OpenROAD.Floorplan",
+          "name": "Floorplan Init",
+          "gated_by": []
+        },
+        {
+          "ordinal": 14,
+          "id": "OpenROAD.DumpRCValues",
+          "name": "Dump RC Values",
+          "gated_by": []
+        },
+        {
+          "ordinal": 15,
+          "id": "Odb.CheckMacroAntennaProperties",
+          "name": "Check Antenna Properties of Macros Pins in Their LEF Views",
+          "gated_by": []
+        },
+        {
+          "ordinal": 16,
+          "id": "Odb.SetPowerConnections",
+          "name": "Set Power Connections",
+          "gated_by": []
+        },
+        {
+          "ordinal": 17,
+          "id": "OpenROAD.PadRing",
+          "name": "Pad Ring Generation",
+          "gated_by": []
+        },
+        {
+          "ordinal": 18,
+          "id": "Odb.ManualMacroPlacement",
+          "name": "Manual Macro Placement",
+          "gated_by": []
+        },
+        {
+          "ordinal": 19,
+          "id": "OpenROAD.CutRows",
+          "name": "Cut Rows",
+          "gated_by": []
+        },
+        {
+          "ordinal": 20,
+          "id": "OpenROAD.TapEndcapInsertion",
+          "name": "Tap/Decap Insertion",
+          "gated_by": [
+            "RUN_TAP_ENDCAP_INSERTION"
+          ]
+        },
+        {
+          "ordinal": 21,
+          "id": "Odb.AddPDNObstructions",
+          "name": "Add PDN obstructions",
+          "gated_by": []
+        },
+        {
+          "ordinal": 22,
+          "id": "OpenROAD.GeneratePDN",
+          "name": "Generate PDN",
+          "gated_by": []
+        },
+        {
+          "ordinal": 23,
+          "id": "Odb.RemovePDNObstructions",
+          "name": "Remove PDN obstructions",
+          "gated_by": []
+        },
+        {
+          "ordinal": 24,
+          "id": "Odb.AddRoutingObstructions",
+          "name": "Add Obstructions",
+          "gated_by": []
+        },
+        {
+          "ordinal": 25,
+          "id": "OpenROAD.GlobalPlacementSkipIO",
+          "name": "Global Placement Skip IO",
+          "gated_by": []
+        },
+        {
+          "ordinal": 26,
+          "id": "Odb.ApplyDEFTemplate",
+          "name": "Apply DEF Template",
+          "gated_by": []
+        },
+        {
+          "ordinal": 27,
+          "id": "OpenROAD.GlobalPlacement",
+          "name": "Global Placement",
+          "gated_by": []
+        },
+        {
+          "ordinal": 28,
+          "id": "Odb.WriteVerilogHeader",
+          "name": "Write Verilog Header",
+          "gated_by": []
+        },
+        {
+          "ordinal": 29,
+          "id": "Checker.PowerGridViolations",
+          "name": "Power Grid Violation Checker",
+          "gated_by": []
+        },
+        {
+          "ordinal": 30,
+          "id": "OpenROAD.STAMidPNR",
+          "name": "STA (Mid-PnR)",
+          "gated_by": []
+        },
+        {
+          "ordinal": 31,
+          "id": "OpenROAD.RepairDesignPostGPL",
+          "name": "Repair Design (Post-Global Placement)",
+          "gated_by": [
+            "RUN_POST_GPL_DESIGN_REPAIR"
+          ]
+        },
+        {
+          "ordinal": 32,
+          "id": "Odb.ManualGlobalPlacement",
+          "name": "Manual Global Placement",
+          "gated_by": []
+        },
+        {
+          "ordinal": 33,
+          "id": "OpenROAD.DetailedPlacement",
+          "name": "Detailed Placement",
+          "gated_by": []
+        },
+        {
+          "ordinal": 34,
+          "id": "OpenROAD.CTS",
+          "name": "Clock Tree Synthesis",
+          "gated_by": [
+            "RUN_CTS"
+          ]
+        },
+        {
+          "ordinal": 35,
+          "id": "OpenROAD.STAMidPNR-1",
+          "name": "STA (Mid-PnR)",
+          "gated_by": []
+        },
+        {
+          "ordinal": 36,
+          "id": "OpenROAD.ResizerTimingPostCTS",
+          "name": "Resizer Timing Optimizations (Post-Clock Tree Synthesis)",
+          "gated_by": [
+            "RUN_POST_CTS_RESIZER_TIMING"
+          ]
+        },
+        {
+          "ordinal": 37,
+          "id": "OpenROAD.STAMidPNR-2",
+          "name": "STA (Mid-PnR)",
+          "gated_by": []
+        },
+        {
+          "ordinal": 38,
+          "id": "OpenROAD.GlobalRouting",
+          "name": "Global Routing",
+          "gated_by": []
+        },
+        {
+          "ordinal": 39,
+          "id": "OpenROAD.CheckAntennas",
+          "name": "Check Antennas",
+          "gated_by": []
+        },
+        {
+          "ordinal": 40,
+          "id": "OpenROAD.RepairDesignPostGRT",
+          "name": "Repair Design (Post-Global Routing)",
+          "gated_by": [
+            "RUN_POST_GRT_DESIGN_REPAIR"
+          ]
+        },
+        {
+          "ordinal": 41,
+          "id": "Odb.DiodesOnPorts",
+          "name": "Diodes on Ports",
+          "gated_by": []
+        },
+        {
+          "ordinal": 42,
+          "id": "Odb.HeuristicDiodeInsertion",
+          "name": "Heuristic Diode Insertion",
+          "gated_by": [
+            "RUN_HEURISTIC_DIODE_INSERTION"
+          ]
+        },
+        {
+          "ordinal": 43,
+          "id": "OpenROAD.RepairAntennas",
+          "name": "Antenna Repair",
+          "gated_by": [
+            "RUN_ANTENNA_REPAIR"
+          ]
+        },
+        {
+          "ordinal": 44,
+          "id": "OpenROAD.ResizerTimingPostGRT",
+          "name": "Resizer Timing Optimizations (Post-Global Routing)",
+          "gated_by": [
+            "RUN_POST_GRT_RESIZER_TIMING"
+          ]
+        },
+        {
+          "ordinal": 45,
+          "id": "OpenROAD.STAMidPNR-3",
+          "name": "STA (Mid-PnR)",
+          "gated_by": []
+        },
+        {
+          "ordinal": 46,
+          "id": "OpenROAD.DetailedRouting",
+          "name": "Detailed Routing",
+          "gated_by": [
+            "RUN_DRT"
+          ]
+        },
+        {
+          "ordinal": 47,
+          "id": "Odb.RemoveRoutingObstructions",
+          "name": "Remove Obstructions",
+          "gated_by": []
+        },
+        {
+          "ordinal": 48,
+          "id": "OpenROAD.CheckAntennas-1",
+          "name": "Check Antennas",
+          "gated_by": []
+        },
+        {
+          "ordinal": 49,
+          "id": "Checker.TrDRC",
+          "name": "Routing DRC Checker",
+          "gated_by": [
+            "RUN_DRT"
+          ]
+        },
+        {
+          "ordinal": 50,
+          "id": "Odb.ReportDisconnectedPins",
+          "name": "Report Disconnected Pins",
+          "gated_by": []
+        },
+        {
+          "ordinal": 51,
+          "id": "Checker.DisconnectedPins",
+          "name": "Disconnected Pins Checker",
+          "gated_by": []
+        },
+        {
+          "ordinal": 52,
+          "id": "Odb.ReportWireLength",
+          "name": "Report Wire Length",
+          "gated_by": []
+        },
+        {
+          "ordinal": 53,
+          "id": "Checker.WireLength",
+          "name": "Wire Length Threshold Checker",
+          "gated_by": []
+        },
+        {
+          "ordinal": 54,
+          "id": "OpenROAD.FillInsertion",
+          "name": "Fill Insertion",
+          "gated_by": [
+            "RUN_FILL_INSERTION"
+          ]
+        },
+        {
+          "ordinal": 55,
+          "id": "Odb.CellFrequencyTables",
+          "name": "Generate Cell Frequency Tables",
+          "gated_by": []
+        },
+        {
+          "ordinal": 56,
+          "id": "OpenROAD.RCX",
+          "name": "Parasitics (RC) Extraction",
+          "gated_by": [
+            "RUN_SPEF_EXTRACTION"
+          ]
+        },
+        {
+          "ordinal": 57,
+          "id": "OpenROAD.STAPostPNR",
+          "name": "STA (Post-PnR)",
+          "gated_by": [
+            "RUN_MCSTA"
+          ]
+        },
+        {
+          "ordinal": 58,
+          "id": "OpenROAD.IRDropReport",
+          "name": "IR Drop Report",
+          "gated_by": [
+            "RUN_IRDROP_REPORT"
+          ]
+        },
+        {
+          "ordinal": 59,
+          "id": "Magic.StreamOut",
+          "name": "GDSII Stream Out (Magic)",
+          "gated_by": [
+            "RUN_MAGIC_STREAMOUT"
+          ]
+        },
+        {
+          "ordinal": 60,
+          "id": "KLayout.StreamOut",
+          "name": "GDSII Stream Out (KLayout)",
+          "gated_by": [
+            "RUN_KLAYOUT_STREAMOUT"
+          ]
+        },
+        {
+          "ordinal": 61,
+          "id": "KLayout.Render",
+          "name": "Render Image (w/ KLayout)",
+          "gated_by": []
+        },
+        {
+          "ordinal": 62,
+          "id": "KLayout.XOR",
+          "name": "KLayout vs. Magic XOR",
+          "gated_by": [
+            "RUN_KLAYOUT_XOR",
+            "RUN_MAGIC_STREAMOUT",
+            "RUN_KLAYOUT_STREAMOUT"
+          ]
+        },
+        {
+          "ordinal": 63,
+          "id": "Checker.XOR",
+          "name": "XOR Difference Checker",
+          "gated_by": [
+            "RUN_KLAYOUT_XOR",
+            "RUN_MAGIC_STREAMOUT",
+            "RUN_KLAYOUT_STREAMOUT"
+          ]
+        },
+        {
+          "ordinal": 64,
+          "id": "KLayout.Antenna",
+          "name": "Antenna Check",
+          "gated_by": []
+        },
+        {
+          "ordinal": 65,
+          "id": "Checker.KLayoutAntenna",
+          "name": "KLayout Antenna Checker",
+          "gated_by": []
+        },
+        {
+          "ordinal": 66,
+          "id": "KLayout.SealRing",
+          "name": "Seal Ring Generation",
+          "gated_by": []
+        },
+        {
+          "ordinal": 67,
+          "id": "KLayout.Filler",
+          "name": "Filler Generation",
+          "gated_by": []
+        },
+        {
+          "ordinal": 68,
+          "id": "KLayout.Density",
+          "name": "Density Check",
+          "gated_by": []
+        },
+        {
+          "ordinal": 69,
+          "id": "Checker.KLayoutDensity",
+          "name": "KLayout Density Checker",
+          "gated_by": []
+        },
+        {
+          "ordinal": 70,
+          "id": "Magic.DRC",
+          "name": "DRC",
+          "gated_by": [
+            "RUN_MAGIC_DRC"
+          ]
+        },
+        {
+          "ordinal": 71,
+          "id": "KLayout.DRC",
+          "name": "Design Rule Check (KLayout)",
+          "gated_by": [
+            "RUN_KLAYOUT_DRC"
+          ]
+        },
+        {
+          "ordinal": 72,
+          "id": "Checker.MagicDRC",
+          "name": "Magic DRC Checker",
+          "gated_by": [
+            "RUN_MAGIC_DRC"
+          ]
+        },
+        {
+          "ordinal": 73,
+          "id": "Checker.KLayoutDRC",
+          "name": "KLayout DRC Checker",
+          "gated_by": [
+            "RUN_KLAYOUT_DRC"
+          ]
+        },
+        {
+          "ordinal": 74,
+          "id": "Magic.SpiceExtraction",
+          "name": "SPICE Extraction",
+          "gated_by": []
+        },
+        {
+          "ordinal": 75,
+          "id": "Checker.IllegalOverlap",
+          "name": "Illegal Overlap Checker",
+          "gated_by": []
+        },
+        {
+          "ordinal": 76,
+          "id": "Netgen.LVS",
+          "name": "Netgen LVS",
+          "gated_by": [
+            "RUN_LVS"
+          ]
+        },
+        {
+          "ordinal": 77,
+          "id": "Checker.LVS",
+          "name": "LVS Error Checker",
+          "gated_by": [
+            "RUN_LVS"
+          ]
+        },
+        {
+          "ordinal": 78,
+          "id": "Yosys.EQY",
+          "name": "Equivalence Check",
+          "gated_by": [
+            "RUN_EQY"
+          ]
+        },
+        {
+          "ordinal": 79,
+          "id": "Checker.SetupViolations",
+          "name": "Setup Timing Violations Checker",
+          "gated_by": []
+        },
+        {
+          "ordinal": 80,
+          "id": "Checker.HoldViolations",
+          "name": "Hold Timing Violations Checker",
+          "gated_by": []
+        },
+        {
+          "ordinal": 81,
+          "id": "Checker.MaxSlewViolations",
+          "name": "Max Slew Violations Checker",
+          "gated_by": []
+        },
+        {
+          "ordinal": 82,
+          "id": "Checker.MaxCapViolations",
+          "name": "Max Cap Violations Checker",
+          "gated_by": []
+        },
+        {
+          "ordinal": 83,
+          "id": "Misc.ReportManufacturability",
+          "name": "Report Manufacturability",
+          "gated_by": []
+        }
+      ]
+    },
+    "Classic": {
+      "count": 80,
+      "steps": [
+        {
+          "ordinal": 1,
+          "id": "Verilator.Lint",
+          "name": "Verilator Lint",
+          "gated_by": [
+            "RUN_LINTER"
+          ]
+        },
+        {
+          "ordinal": 2,
+          "id": "Checker.LintTimingConstructs",
+          "name": "Lint Timing Error Checker",
+          "gated_by": [
+            "RUN_LINTER"
+          ]
+        },
+        {
+          "ordinal": 3,
+          "id": "Checker.LintErrors",
+          "name": "Lint Errors Checker",
+          "gated_by": [
+            "RUN_LINTER"
+          ]
+        },
+        {
+          "ordinal": 4,
+          "id": "Checker.LintWarnings",
+          "name": "Lint Warnings Checker",
+          "gated_by": [
+            "RUN_LINTER"
+          ]
+        },
+        {
+          "ordinal": 5,
+          "id": "Yosys.JsonHeader",
+          "name": "Generate JSON Header",
+          "gated_by": []
+        },
+        {
+          "ordinal": 6,
+          "id": "Yosys.Synthesis",
+          "name": "Synthesis",
+          "gated_by": []
+        },
+        {
+          "ordinal": 7,
+          "id": "Checker.YosysUnmappedCells",
+          "name": "Unmapped Cells Checker",
+          "gated_by": []
+        },
+        {
+          "ordinal": 8,
+          "id": "Checker.YosysSynthChecks",
+          "name": "Yosys Synth Checks",
+          "gated_by": []
+        },
+        {
+          "ordinal": 9,
+          "id": "Checker.NetlistAssignStatements",
+          "name": "Netlist Assign Statement Checker",
+          "gated_by": []
+        },
+        {
+          "ordinal": 10,
+          "id": "OpenROAD.CheckSDCFiles",
+          "name": "Check SDC Files",
+          "gated_by": []
+        },
+        {
+          "ordinal": 11,
+          "id": "OpenROAD.CheckMacroInstances",
+          "name": "Check Macro Instances",
+          "gated_by": []
+        },
+        {
+          "ordinal": 12,
+          "id": "OpenROAD.STAPrePNR",
+          "name": "STA (Pre-PnR)",
+          "gated_by": []
+        },
+        {
+          "ordinal": 13,
+          "id": "OpenROAD.Floorplan",
+          "name": "Floorplan Init",
+          "gated_by": []
+        },
+        {
+          "ordinal": 14,
+          "id": "OpenROAD.DumpRCValues",
+          "name": "Dump RC Values",
+          "gated_by": []
+        },
+        {
+          "ordinal": 15,
+          "id": "Odb.CheckMacroAntennaProperties",
+          "name": "Check Antenna Properties of Macros Pins in Their LEF Views",
+          "gated_by": []
+        },
+        {
+          "ordinal": 16,
+          "id": "Odb.SetPowerConnections",
+          "name": "Set Power Connections",
+          "gated_by": []
+        },
+        {
+          "ordinal": 17,
+          "id": "Odb.ManualMacroPlacement",
+          "name": "Manual Macro Placement",
+          "gated_by": []
+        },
+        {
+          "ordinal": 18,
+          "id": "OpenROAD.CutRows",
+          "name": "Cut Rows",
+          "gated_by": []
+        },
+        {
+          "ordinal": 19,
+          "id": "OpenROAD.TapEndcapInsertion",
+          "name": "Tap/Decap Insertion",
+          "gated_by": [
+            "RUN_TAP_ENDCAP_INSERTION"
+          ]
+        },
+        {
+          "ordinal": 20,
+          "id": "Odb.AddPDNObstructions",
+          "name": "Add PDN obstructions",
+          "gated_by": []
+        },
+        {
+          "ordinal": 21,
+          "id": "OpenROAD.GeneratePDN",
+          "name": "Generate PDN",
+          "gated_by": []
+        },
+        {
+          "ordinal": 22,
+          "id": "Odb.RemovePDNObstructions",
+          "name": "Remove PDN obstructions",
+          "gated_by": []
+        },
+        {
+          "ordinal": 23,
+          "id": "Odb.AddRoutingObstructions",
+          "name": "Add Obstructions",
+          "gated_by": []
+        },
+        {
+          "ordinal": 24,
+          "id": "OpenROAD.GlobalPlacementSkipIO",
+          "name": "Global Placement Skip IO",
+          "gated_by": []
+        },
+        {
+          "ordinal": 25,
+          "id": "OpenROAD.IOPlacement",
+          "name": "I/O Placement",
+          "gated_by": []
+        },
+        {
+          "ordinal": 26,
+          "id": "Odb.CustomIOPlacement",
+          "name": "Custom I/O Placement",
+          "gated_by": []
+        },
+        {
+          "ordinal": 27,
+          "id": "Odb.ApplyDEFTemplate",
+          "name": "Apply DEF Template",
+          "gated_by": []
+        },
+        {
+          "ordinal": 28,
+          "id": "OpenROAD.GlobalPlacement",
+          "name": "Global Placement",
+          "gated_by": []
+        },
+        {
+          "ordinal": 29,
+          "id": "Odb.WriteVerilogHeader",
+          "name": "Write Verilog Header",
+          "gated_by": []
+        },
+        {
+          "ordinal": 30,
+          "id": "Checker.PowerGridViolations",
+          "name": "Power Grid Violation Checker",
+          "gated_by": []
+        },
+        {
+          "ordinal": 31,
+          "id": "OpenROAD.STAMidPNR",
+          "name": "STA (Mid-PnR)",
+          "gated_by": []
+        },
+        {
+          "ordinal": 32,
+          "id": "OpenROAD.RepairDesignPostGPL",
+          "name": "Repair Design (Post-Global Placement)",
+          "gated_by": [
+            "RUN_POST_GPL_DESIGN_REPAIR"
+          ]
+        },
+        {
+          "ordinal": 33,
+          "id": "Odb.ManualGlobalPlacement",
+          "name": "Manual Global Placement",
+          "gated_by": []
+        },
+        {
+          "ordinal": 34,
+          "id": "OpenROAD.DetailedPlacement",
+          "name": "Detailed Placement",
+          "gated_by": []
+        },
+        {
+          "ordinal": 35,
+          "id": "OpenROAD.CTS",
+          "name": "Clock Tree Synthesis",
+          "gated_by": [
+            "RUN_CTS"
+          ]
+        },
+        {
+          "ordinal": 36,
+          "id": "OpenROAD.STAMidPNR-1",
+          "name": "STA (Mid-PnR)",
+          "gated_by": []
+        },
+        {
+          "ordinal": 37,
+          "id": "OpenROAD.ResizerTimingPostCTS",
+          "name": "Resizer Timing Optimizations (Post-Clock Tree Synthesis)",
+          "gated_by": [
+            "RUN_POST_CTS_RESIZER_TIMING"
+          ]
+        },
+        {
+          "ordinal": 38,
+          "id": "OpenROAD.STAMidPNR-2",
+          "name": "STA (Mid-PnR)",
+          "gated_by": []
+        },
+        {
+          "ordinal": 39,
+          "id": "OpenROAD.GlobalRouting",
+          "name": "Global Routing",
+          "gated_by": []
+        },
+        {
+          "ordinal": 40,
+          "id": "OpenROAD.CheckAntennas",
+          "name": "Check Antennas",
+          "gated_by": []
+        },
+        {
+          "ordinal": 41,
+          "id": "OpenROAD.RepairDesignPostGRT",
+          "name": "Repair Design (Post-Global Routing)",
+          "gated_by": [
+            "RUN_POST_GRT_DESIGN_REPAIR"
+          ]
+        },
+        {
+          "ordinal": 42,
+          "id": "Odb.DiodesOnPorts",
+          "name": "Diodes on Ports",
+          "gated_by": []
+        },
+        {
+          "ordinal": 43,
+          "id": "Odb.HeuristicDiodeInsertion",
+          "name": "Heuristic Diode Insertion",
+          "gated_by": [
+            "RUN_HEURISTIC_DIODE_INSERTION"
+          ]
+        },
+        {
+          "ordinal": 44,
+          "id": "OpenROAD.RepairAntennas",
+          "name": "Antenna Repair",
+          "gated_by": [
+            "RUN_ANTENNA_REPAIR"
+          ]
+        },
+        {
+          "ordinal": 45,
+          "id": "OpenROAD.ResizerTimingPostGRT",
+          "name": "Resizer Timing Optimizations (Post-Global Routing)",
+          "gated_by": [
+            "RUN_POST_GRT_RESIZER_TIMING"
+          ]
+        },
+        {
+          "ordinal": 46,
+          "id": "OpenROAD.STAMidPNR-3",
+          "name": "STA (Mid-PnR)",
+          "gated_by": []
+        },
+        {
+          "ordinal": 47,
+          "id": "OpenROAD.DetailedRouting",
+          "name": "Detailed Routing",
+          "gated_by": [
+            "RUN_DRT"
+          ]
+        },
+        {
+          "ordinal": 48,
+          "id": "Odb.RemoveRoutingObstructions",
+          "name": "Remove Obstructions",
+          "gated_by": []
+        },
+        {
+          "ordinal": 49,
+          "id": "OpenROAD.CheckAntennas-1",
+          "name": "Check Antennas",
+          "gated_by": []
+        },
+        {
+          "ordinal": 50,
+          "id": "Checker.TrDRC",
+          "name": "Routing DRC Checker",
+          "gated_by": [
+            "RUN_DRT"
+          ]
+        },
+        {
+          "ordinal": 51,
+          "id": "Odb.ReportDisconnectedPins",
+          "name": "Report Disconnected Pins",
+          "gated_by": []
+        },
+        {
+          "ordinal": 52,
+          "id": "Checker.DisconnectedPins",
+          "name": "Disconnected Pins Checker",
+          "gated_by": []
+        },
+        {
+          "ordinal": 53,
+          "id": "Odb.ReportWireLength",
+          "name": "Report Wire Length",
+          "gated_by": []
+        },
+        {
+          "ordinal": 54,
+          "id": "Checker.WireLength",
+          "name": "Wire Length Threshold Checker",
+          "gated_by": []
+        },
+        {
+          "ordinal": 55,
+          "id": "OpenROAD.FillInsertion",
+          "name": "Fill Insertion",
+          "gated_by": [
+            "RUN_FILL_INSERTION"
+          ]
+        },
+        {
+          "ordinal": 56,
+          "id": "Odb.CellFrequencyTables",
+          "name": "Generate Cell Frequency Tables",
+          "gated_by": []
+        },
+        {
+          "ordinal": 57,
+          "id": "OpenROAD.RCX",
+          "name": "Parasitics (RC) Extraction",
+          "gated_by": [
+            "RUN_SPEF_EXTRACTION"
+          ]
+        },
+        {
+          "ordinal": 58,
+          "id": "OpenROAD.STAPostPNR",
+          "name": "STA (Post-PnR)",
+          "gated_by": [
+            "RUN_MCSTA"
+          ]
+        },
+        {
+          "ordinal": 59,
+          "id": "OpenROAD.IRDropReport",
+          "name": "IR Drop Report",
+          "gated_by": [
+            "RUN_IRDROP_REPORT"
+          ]
+        },
+        {
+          "ordinal": 60,
+          "id": "Magic.StreamOut",
+          "name": "GDSII Stream Out (Magic)",
+          "gated_by": [
+            "RUN_MAGIC_STREAMOUT"
+          ]
+        },
+        {
+          "ordinal": 61,
+          "id": "KLayout.StreamOut",
+          "name": "GDSII Stream Out (KLayout)",
+          "gated_by": [
+            "RUN_KLAYOUT_STREAMOUT"
+          ]
+        },
+        {
+          "ordinal": 62,
+          "id": "KLayout.Render",
+          "name": "Render Image (w/ KLayout)",
+          "gated_by": []
+        },
+        {
+          "ordinal": 63,
+          "id": "Magic.WriteLEF",
+          "name": "Write LEF (Magic)",
+          "gated_by": [
+            "RUN_MAGIC_WRITE_LEF"
+          ]
+        },
+        {
+          "ordinal": 64,
+          "id": "Odb.CheckDesignAntennaProperties",
+          "name": "Check Antenna Properties of Pins in The Generated Design LEF view",
+          "gated_by": []
+        },
+        {
+          "ordinal": 65,
+          "id": "KLayout.XOR",
+          "name": "KLayout vs. Magic XOR",
+          "gated_by": [
+            "RUN_KLAYOUT_XOR",
+            "RUN_MAGIC_STREAMOUT",
+            "RUN_KLAYOUT_STREAMOUT"
+          ]
+        },
+        {
+          "ordinal": 66,
+          "id": "Checker.XOR",
+          "name": "XOR Difference Checker",
+          "gated_by": [
+            "RUN_KLAYOUT_XOR",
+            "RUN_MAGIC_STREAMOUT",
+            "RUN_KLAYOUT_STREAMOUT"
+          ]
+        },
+        {
+          "ordinal": 67,
+          "id": "Magic.DRC",
+          "name": "DRC",
+          "gated_by": [
+            "RUN_MAGIC_DRC"
+          ]
+        },
+        {
+          "ordinal": 68,
+          "id": "KLayout.DRC",
+          "name": "Design Rule Check (KLayout)",
+          "gated_by": [
+            "RUN_KLAYOUT_DRC"
+          ]
+        },
+        {
+          "ordinal": 69,
+          "id": "Checker.MagicDRC",
+          "name": "Magic DRC Checker",
+          "gated_by": [
+            "RUN_MAGIC_DRC"
+          ]
+        },
+        {
+          "ordinal": 70,
+          "id": "Checker.KLayoutDRC",
+          "name": "KLayout DRC Checker",
+          "gated_by": [
+            "RUN_KLAYOUT_DRC"
+          ]
+        },
+        {
+          "ordinal": 71,
+          "id": "Magic.SpiceExtraction",
+          "name": "SPICE Extraction",
+          "gated_by": []
+        },
+        {
+          "ordinal": 72,
+          "id": "Checker.IllegalOverlap",
+          "name": "Illegal Overlap Checker",
+          "gated_by": []
+        },
+        {
+          "ordinal": 73,
+          "id": "Netgen.LVS",
+          "name": "Netgen LVS",
+          "gated_by": [
+            "RUN_LVS"
+          ]
+        },
+        {
+          "ordinal": 74,
+          "id": "Checker.LVS",
+          "name": "LVS Error Checker",
+          "gated_by": [
+            "RUN_LVS"
+          ]
+        },
+        {
+          "ordinal": 75,
+          "id": "Yosys.EQY",
+          "name": "Equivalence Check",
+          "gated_by": [
+            "RUN_EQY"
+          ]
+        },
+        {
+          "ordinal": 76,
+          "id": "Checker.SetupViolations",
+          "name": "Setup Timing Violations Checker",
+          "gated_by": []
+        },
+        {
+          "ordinal": 77,
+          "id": "Checker.HoldViolations",
+          "name": "Hold Timing Violations Checker",
+          "gated_by": []
+        },
+        {
+          "ordinal": 78,
+          "id": "Checker.MaxSlewViolations",
+          "name": "Max Slew Violations Checker",
+          "gated_by": []
+        },
+        {
+          "ordinal": 79,
+          "id": "Checker.MaxCapViolations",
+          "name": "Max Cap Violations Checker",
+          "gated_by": []
+        },
+        {
+          "ordinal": 80,
+          "id": "Misc.ReportManufacturability",
+          "name": "Report Manufacturability",
+          "gated_by": []
+        }
+      ]
+    },
+    "OpenInKLayout": {
+      "count": 1,
+      "steps": [
+        {
+          "ordinal": 1,
+          "id": "KLayout.OpenGUI",
+          "name": "Open In GUI",
+          "gated_by": []
+        }
+      ]
+    },
+    "OpenInMagic": {
+      "count": 1,
+      "steps": [
+        {
+          "ordinal": 1,
+          "id": "Magic.OpenGUI",
+          "name": "Open In GUI",
+          "gated_by": []
+        }
+      ]
+    },
+    "OpenInOpenROAD": {
+      "count": 1,
+      "steps": [
+        {
+          "ordinal": 1,
+          "id": "OpenROAD.OpenGUI",
+          "name": "Open In GUI",
+          "gated_by": []
+        }
+      ]
+    },
+    "VHDLClassic": {
+      "count": 72,
+      "steps": [
+        {
+          "ordinal": 1,
+          "id": "Yosys.VHDLSynthesis",
+          "name": "Synthesis (VHDL)",
+          "gated_by": []
+        },
+        {
+          "ordinal": 2,
+          "id": "Checker.YosysUnmappedCells",
+          "name": "Unmapped Cells Checker",
+          "gated_by": []
+        },
+        {
+          "ordinal": 3,
+          "id": "Checker.YosysSynthChecks",
+          "name": "Yosys Synth Checks",
+          "gated_by": []
+        },
+        {
+          "ordinal": 4,
+          "id": "Checker.NetlistAssignStatements",
+          "name": "Netlist Assign Statement Checker",
+          "gated_by": []
+        },
+        {
+          "ordinal": 5,
+          "id": "OpenROAD.CheckSDCFiles",
+          "name": "Check SDC Files",
+          "gated_by": []
+        },
+        {
+          "ordinal": 6,
+          "id": "OpenROAD.CheckMacroInstances",
+          "name": "Check Macro Instances",
+          "gated_by": []
+        },
+        {
+          "ordinal": 7,
+          "id": "OpenROAD.STAPrePNR",
+          "name": "STA (Pre-PnR)",
+          "gated_by": []
+        },
+        {
+          "ordinal": 8,
+          "id": "OpenROAD.Floorplan",
+          "name": "Floorplan Init",
+          "gated_by": []
+        },
+        {
+          "ordinal": 9,
+          "id": "OpenROAD.DumpRCValues",
+          "name": "Dump RC Values",
+          "gated_by": []
+        },
+        {
+          "ordinal": 10,
+          "id": "Odb.CheckMacroAntennaProperties",
+          "name": "Check Antenna Properties of Macros Pins in Their LEF Views",
+          "gated_by": []
+        },
+        {
+          "ordinal": 11,
+          "id": "Odb.ManualMacroPlacement",
+          "name": "Manual Macro Placement",
+          "gated_by": []
+        },
+        {
+          "ordinal": 12,
+          "id": "OpenROAD.CutRows",
+          "name": "Cut Rows",
+          "gated_by": []
+        },
+        {
+          "ordinal": 13,
+          "id": "OpenROAD.TapEndcapInsertion",
+          "name": "Tap/Decap Insertion",
+          "gated_by": [
+            "RUN_TAP_ENDCAP_INSERTION"
+          ]
+        },
+        {
+          "ordinal": 14,
+          "id": "Odb.AddPDNObstructions",
+          "name": "Add PDN obstructions",
+          "gated_by": []
+        },
+        {
+          "ordinal": 15,
+          "id": "OpenROAD.GeneratePDN",
+          "name": "Generate PDN",
+          "gated_by": []
+        },
+        {
+          "ordinal": 16,
+          "id": "Odb.RemovePDNObstructions",
+          "name": "Remove PDN obstructions",
+          "gated_by": []
+        },
+        {
+          "ordinal": 17,
+          "id": "Odb.AddRoutingObstructions",
+          "name": "Add Obstructions",
+          "gated_by": []
+        },
+        {
+          "ordinal": 18,
+          "id": "OpenROAD.GlobalPlacementSkipIO",
+          "name": "Global Placement Skip IO",
+          "gated_by": []
+        },
+        {
+          "ordinal": 19,
+          "id": "OpenROAD.IOPlacement",
+          "name": "I/O Placement",
+          "gated_by": []
+        },
+        {
+          "ordinal": 20,
+          "id": "Odb.CustomIOPlacement",
+          "name": "Custom I/O Placement",
+          "gated_by": []
+        },
+        {
+          "ordinal": 21,
+          "id": "Odb.ApplyDEFTemplate",
+          "name": "Apply DEF Template",
+          "gated_by": []
+        },
+        {
+          "ordinal": 22,
+          "id": "OpenROAD.GlobalPlacement",
+          "name": "Global Placement",
+          "gated_by": []
+        },
+        {
+          "ordinal": 23,
+          "id": "Checker.PowerGridViolations",
+          "name": "Power Grid Violation Checker",
+          "gated_by": []
+        },
+        {
+          "ordinal": 24,
+          "id": "OpenROAD.STAMidPNR",
+          "name": "STA (Mid-PnR)",
+          "gated_by": []
+        },
+        {
+          "ordinal": 25,
+          "id": "OpenROAD.RepairDesignPostGPL",
+          "name": "Repair Design (Post-Global Placement)",
+          "gated_by": [
+            "RUN_POST_GPL_DESIGN_REPAIR"
+          ]
+        },
+        {
+          "ordinal": 26,
+          "id": "Odb.ManualGlobalPlacement",
+          "name": "Manual Global Placement",
+          "gated_by": []
+        },
+        {
+          "ordinal": 27,
+          "id": "OpenROAD.DetailedPlacement",
+          "name": "Detailed Placement",
+          "gated_by": []
+        },
+        {
+          "ordinal": 28,
+          "id": "OpenROAD.CTS",
+          "name": "Clock Tree Synthesis",
+          "gated_by": [
+            "RUN_CTS"
+          ]
+        },
+        {
+          "ordinal": 29,
+          "id": "OpenROAD.STAMidPNR-1",
+          "name": "STA (Mid-PnR)",
+          "gated_by": []
+        },
+        {
+          "ordinal": 30,
+          "id": "OpenROAD.ResizerTimingPostCTS",
+          "name": "Resizer Timing Optimizations (Post-Clock Tree Synthesis)",
+          "gated_by": [
+            "RUN_POST_CTS_RESIZER_TIMING"
+          ]
+        },
+        {
+          "ordinal": 31,
+          "id": "OpenROAD.STAMidPNR-2",
+          "name": "STA (Mid-PnR)",
+          "gated_by": []
+        },
+        {
+          "ordinal": 32,
+          "id": "OpenROAD.GlobalRouting",
+          "name": "Global Routing",
+          "gated_by": []
+        },
+        {
+          "ordinal": 33,
+          "id": "OpenROAD.CheckAntennas",
+          "name": "Check Antennas",
+          "gated_by": []
+        },
+        {
+          "ordinal": 34,
+          "id": "OpenROAD.RepairDesignPostGRT",
+          "name": "Repair Design (Post-Global Routing)",
+          "gated_by": [
+            "RUN_POST_GRT_DESIGN_REPAIR"
+          ]
+        },
+        {
+          "ordinal": 35,
+          "id": "Odb.DiodesOnPorts",
+          "name": "Diodes on Ports",
+          "gated_by": []
+        },
+        {
+          "ordinal": 36,
+          "id": "Odb.HeuristicDiodeInsertion",
+          "name": "Heuristic Diode Insertion",
+          "gated_by": [
+            "RUN_HEURISTIC_DIODE_INSERTION"
+          ]
+        },
+        {
+          "ordinal": 37,
+          "id": "OpenROAD.RepairAntennas",
+          "name": "Antenna Repair",
+          "gated_by": [
+            "RUN_ANTENNA_REPAIR"
+          ]
+        },
+        {
+          "ordinal": 38,
+          "id": "OpenROAD.ResizerTimingPostGRT",
+          "name": "Resizer Timing Optimizations (Post-Global Routing)",
+          "gated_by": [
+            "RUN_POST_GRT_RESIZER_TIMING"
+          ]
+        },
+        {
+          "ordinal": 39,
+          "id": "OpenROAD.STAMidPNR-3",
+          "name": "STA (Mid-PnR)",
+          "gated_by": []
+        },
+        {
+          "ordinal": 40,
+          "id": "OpenROAD.DetailedRouting",
+          "name": "Detailed Routing",
+          "gated_by": [
+            "RUN_DRT"
+          ]
+        },
+        {
+          "ordinal": 41,
+          "id": "Odb.RemoveRoutingObstructions",
+          "name": "Remove Obstructions",
+          "gated_by": []
+        },
+        {
+          "ordinal": 42,
+          "id": "OpenROAD.CheckAntennas-1",
+          "name": "Check Antennas",
+          "gated_by": []
+        },
+        {
+          "ordinal": 43,
+          "id": "Checker.TrDRC",
+          "name": "Routing DRC Checker",
+          "gated_by": [
+            "RUN_DRT"
+          ]
+        },
+        {
+          "ordinal": 44,
+          "id": "Odb.ReportDisconnectedPins",
+          "name": "Report Disconnected Pins",
+          "gated_by": []
+        },
+        {
+          "ordinal": 45,
+          "id": "Checker.DisconnectedPins",
+          "name": "Disconnected Pins Checker",
+          "gated_by": []
+        },
+        {
+          "ordinal": 46,
+          "id": "Odb.ReportWireLength",
+          "name": "Report Wire Length",
+          "gated_by": []
+        },
+        {
+          "ordinal": 47,
+          "id": "Checker.WireLength",
+          "name": "Wire Length Threshold Checker",
+          "gated_by": []
+        },
+        {
+          "ordinal": 48,
+          "id": "OpenROAD.FillInsertion",
+          "name": "Fill Insertion",
+          "gated_by": [
+            "RUN_FILL_INSERTION"
+          ]
+        },
+        {
+          "ordinal": 49,
+          "id": "Odb.CellFrequencyTables",
+          "name": "Generate Cell Frequency Tables",
+          "gated_by": []
+        },
+        {
+          "ordinal": 50,
+          "id": "OpenROAD.RCX",
+          "name": "Parasitics (RC) Extraction",
+          "gated_by": [
+            "RUN_SPEF_EXTRACTION"
+          ]
+        },
+        {
+          "ordinal": 51,
+          "id": "OpenROAD.STAPostPNR",
+          "name": "STA (Post-PnR)",
+          "gated_by": [
+            "RUN_MCSTA"
+          ]
+        },
+        {
+          "ordinal": 52,
+          "id": "OpenROAD.IRDropReport",
+          "name": "IR Drop Report",
+          "gated_by": [
+            "RUN_IRDROP_REPORT"
+          ]
+        },
+        {
+          "ordinal": 53,
+          "id": "Magic.StreamOut",
+          "name": "GDSII Stream Out (Magic)",
+          "gated_by": [
+            "RUN_MAGIC_STREAMOUT"
+          ]
+        },
+        {
+          "ordinal": 54,
+          "id": "KLayout.StreamOut",
+          "name": "GDSII Stream Out (KLayout)",
+          "gated_by": [
+            "RUN_KLAYOUT_STREAMOUT"
+          ]
+        },
+        {
+          "ordinal": 55,
+          "id": "KLayout.Render",
+          "name": "Render Image (w/ KLayout)",
+          "gated_by": []
+        },
+        {
+          "ordinal": 56,
+          "id": "Magic.WriteLEF",
+          "name": "Write LEF (Magic)",
+          "gated_by": [
+            "RUN_MAGIC_WRITE_LEF"
+          ]
+        },
+        {
+          "ordinal": 57,
+          "id": "Odb.CheckDesignAntennaProperties",
+          "name": "Check Antenna Properties of Pins in The Generated Design LEF view",
+          "gated_by": []
+        },
+        {
+          "ordinal": 58,
+          "id": "KLayout.XOR",
+          "name": "KLayout vs. Magic XOR",
+          "gated_by": [
+            "RUN_KLAYOUT_XOR",
+            "RUN_MAGIC_STREAMOUT",
+            "RUN_KLAYOUT_STREAMOUT"
+          ]
+        },
+        {
+          "ordinal": 59,
+          "id": "Checker.XOR",
+          "name": "XOR Difference Checker",
+          "gated_by": [
+            "RUN_KLAYOUT_XOR",
+            "RUN_MAGIC_STREAMOUT",
+            "RUN_KLAYOUT_STREAMOUT"
+          ]
+        },
+        {
+          "ordinal": 60,
+          "id": "Magic.DRC",
+          "name": "DRC",
+          "gated_by": [
+            "RUN_MAGIC_DRC"
+          ]
+        },
+        {
+          "ordinal": 61,
+          "id": "KLayout.DRC",
+          "name": "Design Rule Check (KLayout)",
+          "gated_by": [
+            "RUN_KLAYOUT_DRC"
+          ]
+        },
+        {
+          "ordinal": 62,
+          "id": "Checker.MagicDRC",
+          "name": "Magic DRC Checker",
+          "gated_by": [
+            "RUN_MAGIC_DRC"
+          ]
+        },
+        {
+          "ordinal": 63,
+          "id": "Checker.KLayoutDRC",
+          "name": "KLayout DRC Checker",
+          "gated_by": [
+            "RUN_KLAYOUT_DRC"
+          ]
+        },
+        {
+          "ordinal": 64,
+          "id": "Magic.SpiceExtraction",
+          "name": "SPICE Extraction",
+          "gated_by": []
+        },
+        {
+          "ordinal": 65,
+          "id": "Checker.IllegalOverlap",
+          "name": "Illegal Overlap Checker",
+          "gated_by": []
+        },
+        {
+          "ordinal": 66,
+          "id": "Netgen.LVS",
+          "name": "Netgen LVS",
+          "gated_by": [
+            "RUN_LVS"
+          ]
+        },
+        {
+          "ordinal": 67,
+          "id": "Checker.LVS",
+          "name": "LVS Error Checker",
+          "gated_by": [
+            "RUN_LVS"
+          ]
+        },
+        {
+          "ordinal": 68,
+          "id": "Checker.SetupViolations",
+          "name": "Setup Timing Violations Checker",
+          "gated_by": []
+        },
+        {
+          "ordinal": 69,
+          "id": "Checker.HoldViolations",
+          "name": "Hold Timing Violations Checker",
+          "gated_by": []
+        },
+        {
+          "ordinal": 70,
+          "id": "Checker.MaxSlewViolations",
+          "name": "Max Slew Violations Checker",
+          "gated_by": []
+        },
+        {
+          "ordinal": 71,
+          "id": "Checker.MaxCapViolations",
+          "name": "Max Cap Violations Checker",
+          "gated_by": []
+        },
+        {
+          "ordinal": 72,
+          "id": "Misc.ReportManufacturability",
+          "name": "Report Manufacturability",
+          "gated_by": []
+        }
+      ]
+    }
+  }
+}
