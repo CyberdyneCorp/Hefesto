@@ -1456,6 +1456,7 @@ jobs:
               ".librelane/work/$example" "$FIXTURES/$example" | tee "prune-$example.json"
           done
       - name: Variable catalogue and step lists
+        if: ${{ !cancelled() && env.IMAGE_REF != '' }}
         shell: bash
         run: |
           commit="$(python3 -c 'import tomllib; print(tomllib.load(open("tools/golden/pins.toml", "rb"))["tools"]["librelane"]["commit"])')"
