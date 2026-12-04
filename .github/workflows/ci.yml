@@ -618,6 +618,9 @@ jobs:
     env:
       CC: ${{ matrix.cc }}
       CXX: ${{ matrix.cxx }}
+      # GCC's debug info in every statically linked test and fuzz executable filled the gcc-latest Debug
+      # desktop leg's disk at link time (m11-agent-mcp-server round 1 added six executables): compress it.
+      CXXFLAGS: ${{ matrix.name == 'linux-x64-gcc-latest' && '-gz' || '' }}
     steps:
       - uses: actions/checkout@v5
 
