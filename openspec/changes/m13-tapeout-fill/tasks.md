@@ -15,6 +15,7 @@ How this plan runs:
 
 - [x] 1.1 Resolve Q-TAPEOUT-4..10 and -16 and raise and resolve Q-TAPEOUT-44..52 with options and recommendations, recorded as approved 2026-12-02 under the user's standing rule. Verify `check_milestone_readiness.py --milestone M13` lists no `tapeout-fill-and-density` entry.
 - [x] 1.2 Amend the living spec with the answers (six MODIFIED, five ADDED requirements), set `skip_specs: true`, regenerate `docs/specs-index.md`. Verify `openspec validate --all --strict`.
+  - Note (round 1 integration, 2026-12-03): the rows the round-1 workstreams raised, Q-TAPEOUT-75..79 and -121..124, are approved 2026-12-02 under the standing rule with `- Resolution:` lines (Q-TAPEOUT-120 already was). The living spec now carries them: merged precheck area (76), gf180mcu global deck rules (77) and provisional native window (123), `density-text` log equality (78), `fillgen run -gds_layers` (79), nesting depth and the stop/reject split (120, 121), the gf180mcu 235/4 boundary fallback (122), the zero-tile extent (124) and the clipped true-window value (75), each with a scenario. `docs/decisions/m13-tapeout-fill-decision-table.md` lists all 27 rows. The Q-TAPEOUT-6 upstream issue and the 10.1 design sign-off stay with the user. A second scaffold built from main in this run (branch `m13-fill-round1-scaffold`) duplicated 2.2 and 10.1 under other file names; it was not merged, only its decision table was taken.
 
 ## 2. SCAFFOLD (R1)
 
