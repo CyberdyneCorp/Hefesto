@@ -572,8 +572,10 @@ jobs:
     needs: reference-data
     runs-on: ${{ matrix.os }}
     # macOS legs build, test and replay the golden cases in 18-50 minutes
-    # depending on runner load; 90 leaves headroom as the suite grows.
-    timeout-minutes: 90
+    # depending on runner load. The Linux desktop legs take 60-90 minutes with
+    # a warm ccache and longer on a cold one (a compiler-flag change misses
+    # every object: 92 minutes on gcc-latest, 2026-12-04); 120 leaves headroom.
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
