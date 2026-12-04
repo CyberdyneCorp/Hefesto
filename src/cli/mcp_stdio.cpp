@@ -416,9 +416,15 @@ class McpSession {
         app::install_root_for_executable(local_, platform_posix::executable_dir()));
     env.home = install_host_->home_directory();
     env.working_directory = project_.folder;
-    env.grant_working_directory = false;  // the project folder is granted as the project's
     env.display_available = false;
-    env.project_folder = project_.folder;
+    // The folder is the sandbox's granted root either way: as the project's
+    // folder when it has a hefesto.project, else as the working directory
+    // (a plain folder of cells, as Magic users keep them).
+    if (local_.exists(project_.folder / std::string{app::kProjectFileName})) {
+      env.project_folder = project_.folder;
+    } else {
+      env.grant_working_directory = true;
+    }
     env.pdk_root = options_.pdk_root;
     env.user_preferences = project_.preferences;
     env.configure_interpreter = [this](script::Interpreter& interp) { route_puts(interp); };

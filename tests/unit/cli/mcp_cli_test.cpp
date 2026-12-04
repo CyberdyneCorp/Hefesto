@@ -320,6 +320,8 @@ TEST_CASE("Clean end of input", HEADLESS_TAGS) {
     CHECK(message["jsonrpc"] == "2.0");
   }
   CHECK(r.out.find("noise") == std::string::npos);
+  // A plain folder of cells (no hefesto.project) is a project too.
+  CHECK(r.out.find("APP-PROJECT-002") == std::string::npos);
   const auto init = nlohmann::json::parse(lines.front());
   CHECK(init["id"] == 1);
   CHECK(init["result"]["protocolVersion"] == "2025-06-18");
