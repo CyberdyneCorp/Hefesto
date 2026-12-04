@@ -105,6 +105,10 @@ struct ParsedArgs {
 /// True for a word that names a layout file rather than a script.
 [[nodiscard]] bool is_layout_file(std::string_view word);
 
+/// True when the first word is `mcp`: the rest is `hefesto-cli mcp`'s own
+/// command line (agent-mcp-server "Headless stdio server", hook H3).
+[[nodiscard]] bool is_mcp_command(std::span<const std::string_view> args) noexcept;
+
 /// The --help text.
 [[nodiscard]] std::string usage_text();
 
