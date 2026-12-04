@@ -36,6 +36,10 @@ struct SplitEvent {
 /// nothing above U+10FFFF).
 [[nodiscard]] bool is_valid_utf8(std::string_view text) noexcept;
 
+/// The length of the well-formed UTF-8 sequence that starts at `text[at]`
+/// (1 for ASCII), or 0 when the bytes there are not one.
+[[nodiscard]] std::size_t utf8_sequence_length(std::string_view text, std::size_t at) noexcept;
+
 class LineSplitter {
  public:
   explicit LineSplitter(std::size_t max_line = std::size_t{4} << 20U) : max_line_(max_line) {}
