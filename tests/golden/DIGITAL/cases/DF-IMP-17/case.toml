@@ -51,13 +51,13 @@ to = "FreeMono.pt3"
 name = "stdout.txt"
 source = "stdout"
 comparator = "magic-console"
-masks = ["magic-stamp-note", "magic-tech-sections"]
+masks = ["magic-stamp-note", "magic-undo-note", "magic-tech-sections"]
 
 [[outputs]]
 name = "stderr.txt"
 source = "stderr"
 comparator = "magic-console"
-masks = ["magic-stamp-note", "magic-tech-sections"]
+masks = ["magic-stamp-note", "magic-undo-note", "magic-tech-sections"]
 
 [[outputs]]
 name = "full.mag"

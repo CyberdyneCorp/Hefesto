@@ -817,7 +817,9 @@ def _magic(case_id: str, row: Row, body: str, files: dict, outputs: list[str], c
     return TclCase(id=case_id, capability=row.capability, requirements=row.requirements,
                    description=f"{row.inputs}: {row.captures}".replace("(magic) ", ""), body=body, files=files,
                    outputs=outputs, output_comparators=comparators, output_masks=masks, pdk="sky130A", fonts=FONTS,
-                   driver=DRIVER, golden_area=AREA, notes=[MAGIC_NOTE])
+                   driver=DRIVER, golden_area=AREA, notes=[MAGIC_NOTE],
+                   # `lef read` prints "This action cannot be undone."; Hefesto's read is undoable (Q-LEFDEF-22).
+                   stream_masks=["magic-undo-note"] if "lef read" in body else [])
 
 
 def df_imp_16(row: Row) -> DigitalCase:
@@ -832,7 +834,7 @@ def df_imp_16(row: Row) -> DigitalCase:
 
 def df_imp_17(row: Row) -> DigitalCase:
     body = "\n".join([p("drc off", "lef datestamp 100", "gds readonly true", "gds read input/spm.gds",
-                        "lef read -annotate input/spm.lef", "cellname list writeable spm",
+                        "lef read input/spm.lef -annotate", "cellname list writeable spm",
                         f"cellname list writeable {INV}", "cellname list property spm",
                         "archive writeall full.mag")])
     tcl = _magic("DF-IMP-17", row, body, {"spm.lef": lef_text("spm"), "spm.gds": block_gds("spm")}, ["full.mag"],

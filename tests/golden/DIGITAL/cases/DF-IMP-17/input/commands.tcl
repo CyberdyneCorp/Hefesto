@@ -11,7 +11,7 @@ probe {drc off}
 probe {lef datestamp 100}
 probe {gds readonly true}
 probe {gds read input/spm.gds}
-probe {lef read -annotate input/spm.lef}
+probe {lef read input/spm.lef -annotate}
 probe {cellname list writeable spm}
 probe {cellname list writeable sky130_fd_sc_hd__inv_1}
 probe {cellname list property spm}
