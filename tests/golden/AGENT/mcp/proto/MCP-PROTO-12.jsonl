@@ -1,0 +1,9 @@
+{"format": "hefesto.mcp-transcript/1", "id": "MCP-PROTO-12", "title": "unknown notifications are ignored", "capability": "agent-mcp-server", "requirements": ["Protocol version and capabilities"], "decisions": ["Q-AGENT-8"], "harness": "cli", "fixture": "minimal", "compat": "on", "server_args": ["mcp", "--project", "{project}"], "setup": [{"enable": {"classes": "read"}}]}
+{"send": {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "hefesto-golden", "version": "1"}}}}
+{"expect": {"jsonrpc": "2.0", "id": 1, "result": {"protocolVersion": "2025-06-18", "capabilities": {"tools": {"listChanged": true}, "resources": {"subscribe": true, "listChanged": true}, "logging": {}}, "serverInfo": {"name": "hefesto", "title": "Hefesto", "version": "$any"}, "instructions": {"$type": "string"}}}, "ref": "MCP 2025-06-18 basic/lifecycle, Initialization", "decision": "Q-AGENT-8"}
+{"send": {"jsonrpc": "2.0", "method": "notifications/initialized"}, "ref": "MCP 2025-06-18 basic/lifecycle, Initialization"}
+{"send": {"jsonrpc": "2.0", "method": "notifications/hefesto_unknown", "params": {}}, "ref": "JSON-RPC 2.0 section 4.1 (Notification)"}
+{"send": {"jsonrpc": "2.0", "method": "notifications/roots/list_changed"}, "ref": "Q-AGENT-24 (client roots never widen access)"}
+{"send": {"jsonrpc": "2.0", "id": 2, "method": "ping"}}
+{"expect": {"jsonrpc": "2.0", "id": 2, "result": {}}, "ref": "MCP 2025-06-18 basic/utilities/ping"}
+{"exit": {"status": 0}, "ref": "MCP 2025-06-18 basic/transports (stdio); requirement \"Headless stdio server\""}

@@ -1,0 +1,30 @@
+magic
+tech sky130A
+timestamp 1796409517
+<< checkpaint >>
+rect -649 -654 3787 926
+use sky130_fd_sc_hd__inv_1  x0 input
+timestamp 814078161
+transform 1 0 0 0 1 0
+box -19 -24 157 296
+use sky130_fd_sc_hd__inv_1  x1
+timestamp 814078161
+transform 0 1 600 -1 0 138
+box -19 -24 157 296
+use sky130_fd_sc_hd__inv_1  x2
+timestamp 814078161
+transform -1 0 1338 0 -1 272
+box -19 -24 157 296
+use sky130_fd_sc_hd__inv_1  x3
+timestamp 814078161
+transform 0 -1 2072 1 0 0
+box -19 -24 157 296
+use sky130_fd_sc_hd__inv_1  x4
+timestamp 814078161
+transform -1 0 2538 0 1 0
+box -19 -24 157 296
+use sky130_fd_sc_hd__inv_1  x5
+timestamp 814078161
+transform 1 0 3000 0 -1 272
+box -19 -24 157 296
+<< end >>

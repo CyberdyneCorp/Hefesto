@@ -4,6 +4,12 @@ User-visible changes to Hefesto, newest first. Milestone details live in
 `openspec/changes/` and `docs/roadmap.md`; this file lists what a user of a
 release notices.
 
+## Unreleased (M11: MCP server for external agents, round 1)
+
+### Added
+
+- **`hefesto-cli mcp`: an MCP server for external agents.** Claude Code and other Model Context Protocol clients (MCP 2025-06-18, stdio) can open a project, read cells, layers and the compiled DRC rule table, edit cells, run DRC and extraction, undo and save, through typed tools whose results equal the same commands run as a Tcl script. Off until `hefesto-cli mcp enable --project <dir>` (which grants `read` only; `--classes read,edit,run` widens it); confidential projects need `--acknowledge-confidential`. Every edit call is one undo step, paths stay inside the project sandbox, `--scratch` keeps saves out of the project files, and every call is written to `<project>/.hefesto/mcp/audit/`. Hefesto opens no network connection and calls no model for it (`agent-mcp-server`; the desktop endpoint and approval card follow in round 2).
+
 ## Unreleased (macOS sign-off fixes, 2026-12-04)
 
 ### Fixed

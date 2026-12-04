@@ -1,0 +1,19 @@
+{"format": "hefesto.mcp-transcript/1", "id": "MCP-PROTO-22", "title": "cancellation of a queued, an unknown, a finished request and of initialize", "capability": "agent-mcp-server", "requirements": ["Cancellation, time limits and progress", "Call ordering and concurrency"], "decisions": ["Q-AGENT-21"], "harness": "fake-clock", "fixture": "minimal", "compat": "on", "server_args": ["mcp", "--project", "{project}"], "setup": [{"enable": {"classes": "read"}}]}
+{"send": {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "hefesto-golden", "version": "1"}}}}
+{"expect": {"jsonrpc": "2.0", "id": 1, "result": {"protocolVersion": "2025-06-18", "capabilities": {"tools": {"listChanged": true}, "resources": {"subscribe": true, "listChanged": true}, "logging": {}}, "serverInfo": {"name": "hefesto", "title": "Hefesto", "version": "$any"}, "instructions": {"$type": "string"}}}, "ref": "MCP 2025-06-18 basic/lifecycle, Initialization", "decision": "Q-AGENT-8"}
+{"send": {"jsonrpc": "2.0", "method": "notifications/initialized"}, "ref": "MCP 2025-06-18 basic/lifecycle, Initialization"}
+{"send": {"jsonrpc": "2.0", "id": 10, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 2}}}}
+{"send": {"jsonrpc": "2.0", "id": 11, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 1}}}}
+{"send": {"jsonrpc": "2.0", "method": "notifications/cancelled", "params": {"requestId": 11}}, "ref": "MCP 2025-06-18 basic/utilities/cancellation (queued request)"}
+{"send": {"jsonrpc": "2.0", "method": "notifications/cancelled", "params": {"requestId": 999}}, "ref": "MCP 2025-06-18 basic/utilities/cancellation (unknown id: ignore)"}
+{"send": {"jsonrpc": "2.0", "method": "notifications/cancelled", "params": {"requestId": 1}}, "ref": "MCP 2025-06-18 basic/utilities/cancellation (initialize MUST NOT be cancelled: ignore)"}
+{"clock": {"advance_ms": 100}}
+{"clock": {"advance_ms": 100}}
+{"expect": {"jsonrpc": "2.0", "id": 10, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 2"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"send": {"jsonrpc": "2.0", "id": 12, "method": "ping"}}
+{"expect": {"jsonrpc": "2.0", "id": 12, "result": {}}, "ref": "MCP 2025-06-18 basic/utilities/ping"}
+{"send": {"jsonrpc": "2.0", "method": "notifications/cancelled", "params": {"requestId": 10}}, "ref": "MCP 2025-06-18 basic/utilities/cancellation (finished request: ignore)"}
+{"send": {"jsonrpc": "2.0", "id": 13, "method": "ping"}}
+{"expect": {"jsonrpc": "2.0", "id": 13, "result": {}}, "ref": "MCP 2025-06-18 basic/utilities/ping"}
+{"expect_none": {"$subset": {"id": 11}}, "ref": "MCP 2025-06-18 basic/utilities/cancellation", "decision": "Q-AGENT-21"}
+{"exit": {"status": 0}, "ref": "MCP 2025-06-18 basic/transports (stdio); requirement \"Headless stdio server\""}

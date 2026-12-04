@@ -73,3 +73,18 @@ foreach(_manifest IN LISTS _golden_manifests)
   set_tests_properties(golden.${_case_id} PROPERTIES
     LABELS ${_golden_label} SKIP_RETURN_CODE 77 ENVIRONMENT "${_golden_env}")
 endforeach()
+
+# The MCP transcripts, script-parity, safety and end-to-end cases (openspec/changes/m11-agent-mcp-server
+# design D16, task 14.3), replayed through `hefesto-cli mcp` by the scripted client (mcp_client/replay.py).
+# 77 (Skipped) while this hefesto-cli has no `mcp` subcommand, or when a case's PDK inputs are missing;
+# once src/cli/mcp_command.cpp exists, a hefesto-cli without `mcp` fails (--require-mcp).
+set(_golden_mcp_require)
+if(EXISTS ${PROJECT_SOURCE_DIR}/src/cli/mcp_command.cpp)
+  set(_golden_mcp_require --require-mcp)
+endif()
+add_test(NAME golden-mcp.replay
+  COMMAND Python3::Interpreter -m mcp_client --hefesto-cli $<TARGET_FILE:hefesto-cli>
+          --skip-code 77 ${_golden_mcp_require}
+  WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+set_tests_properties(golden-mcp.replay PROPERTIES
+  LABELS golden SKIP_RETURN_CODE 77 TIMEOUT 3600 ENVIRONMENT "${_golden_env}")

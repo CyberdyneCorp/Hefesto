@@ -1,0 +1,22 @@
+{"format": "hefesto.mcp-transcript/1", "id": "MCP-PROTO-23", "title": "progress: with a token (throttled, increasing, before the response), without one", "capability": "agent-mcp-server", "requirements": ["Cancellation, time limits and progress"], "decisions": ["Q-AGENT-22"], "harness": "fake-clock", "fixture": "minimal", "compat": "on", "server_args": ["mcp", "--project", "{project}"], "setup": [{"enable": {"classes": "read"}}]}
+{"send": {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "hefesto-golden", "version": "1"}}}}
+{"expect": {"jsonrpc": "2.0", "id": 1, "result": {"protocolVersion": "2025-06-18", "capabilities": {"tools": {"listChanged": true}, "resources": {"subscribe": true, "listChanged": true}, "logging": {}}, "serverInfo": {"name": "hefesto", "title": "Hefesto", "version": "$any"}, "instructions": {"$type": "string"}}}, "ref": "MCP 2025-06-18 basic/lifecycle, Initialization", "decision": "Q-AGENT-8"}
+{"send": {"jsonrpc": "2.0", "method": "notifications/initialized"}, "ref": "MCP 2025-06-18 basic/lifecycle, Initialization"}
+{"send": {"jsonrpc": "2.0", "id": 20, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 6}, "_meta": {"progressToken": "p"}}}}
+{"clock": {"advance_ms": 100}}
+{"clock": {"advance_ms": 100}}
+{"clock": {"advance_ms": 100}}
+{"clock": {"advance_ms": 100}}
+{"clock": {"advance_ms": 100}}
+{"clock": {"advance_ms": 100}}
+{"expect": {"jsonrpc": "2.0", "id": 20, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 6"}]}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools"}
+{"expect_progress": {"token": "p", "for": 20, "min": 1, "max": 3}, "ref": "MCP 2025-06-18 basic/utilities/progress (progress MUST increase; at most one per 250 ms, Q-AGENT-22)", "decision": "Q-AGENT-22"}
+{"send": {"jsonrpc": "2.0", "id": 21, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 2}}}}
+{"clock": {"advance_ms": 100}}
+{"clock": {"advance_ms": 100}}
+{"expect": {"jsonrpc": "2.0", "id": 21, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 2"}]}}}}, "ref": "MCP 2025-06-18 basic/utilities/progress (no token: none)"}
+{"send": {"jsonrpc": "2.0", "id": 22, "method": "tools/call", "params": {"name": "test_wait", "arguments": {"ticks": 1}, "_meta": {"progressToken": 5}}}}
+{"clock": {"advance_ms": 100}}
+{"expect": {"jsonrpc": "2.0", "id": 22, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": "waited 1"}]}}}}, "ref": "MCP 2025-06-18 basic/utilities/progress (integer token)"}
+{"expect_progress": {"token": 5, "for": 22, "min": 0, "max": 1}, "ref": "MCP 2025-06-18 basic/utilities/progress"}
+{"exit": {"status": 0}, "ref": "MCP 2025-06-18 basic/transports (stdio); requirement \"Headless stdio server\""}

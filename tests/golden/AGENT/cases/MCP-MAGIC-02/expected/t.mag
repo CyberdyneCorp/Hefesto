@@ -1,0 +1,10 @@
+magic
+tech sky130A
+timestamp 1796407945
+<< metal1 >>
+rect 0 0 200 100
+<< labels >>
+rlabel metal1 20 20 40 40 1 A
+rlabel metal1 140 40 160 60 5 Y
+rlabel metal1 100 50 100 50 0 B
+<< end >>

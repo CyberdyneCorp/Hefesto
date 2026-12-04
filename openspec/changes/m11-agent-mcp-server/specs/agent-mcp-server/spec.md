@@ -26,6 +26,15 @@ Compatibility: native
 - **WHEN** a client starts `hefesto-cli mcp --project q`
 - **THEN** the process SHALL exit with status 2, SHALL write nothing to standard output, and its standard error SHALL name `MCP-SAFETY-001` and the command `hefesto-cli mcp enable --project q`
 
+#### Scenario: Startup failure
+- **WHEN** a client starts `hefesto-cli mcp --project /nonexistent` for a folder that does not exist
+- **THEN** the process SHALL exit with status 1, SHALL write nothing to standard output, and SHALL write one line to standard error
+
+#### Scenario: Enable from the command line
+- **GIVEN** a project `p` and standard input that is not a terminal
+- **WHEN** the user runs `hefesto-cli mcp enable --project p --yes` and then `hefesto-cli mcp status --project p`
+- **THEN** the status SHALL report the server enabled for the canonical path of `p` with the class `read` only, and `hefesto-cli mcp disable --project p` SHALL remove the record
+
 ### Requirement: Protocol version and capabilities
 The server SHALL implement JSON-RPC 2.0 and the MCP 2025-06-18 lifecycle:
 - The first request SHALL be `initialize`. Before the `initialize` response, every request other than `initialize` and `ping` SHALL be answered with error -32600 (`MCP-PROTO-005`); a second `initialize` SHALL be answered the same way.
@@ -54,6 +63,21 @@ Compatibility: native
 #### Scenario: Request before initialize
 - **WHEN** the first message is `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`
 - **THEN** the server SHALL answer error -32600 with `data.code` `MCP-PROTO-005`
+
+#### Scenario: Unknown method
+- **GIVEN** an initialized session
+- **WHEN** the client sends `{"jsonrpc":"2.0","id":5,"method":"prompts/list"}`
+- **THEN** the server SHALL answer error -32601 with `data.code` `MCP-PROTO-003` and `id` 5
+
+#### Scenario: Log messages at the set level
+- **GIVEN** an initialized session at the default level `warning`
+- **WHEN** a background diagnostic of severity info is emitted, then the client sends `logging/setLevel` with `{"level":"info"}` and another info diagnostic is emitted
+- **THEN** only the second SHALL be sent, as `notifications/message` with `level` `info`, and nothing SHALL be written to standard error
+
+#### Scenario: Reference client interoperates
+- **GIVEN** the official MCP Python SDK client at the version pinned in `tools/golden/pins.toml` (run in CI only)
+- **WHEN** it initializes `hefesto-cli mcp`, lists the tools page by page and calls a `read` tool
+- **THEN** every exchange SHALL succeed and each `structuredContent` SHALL validate against the tool's `outputSchema`
 
 ### Requirement: Disabled by default, per-project opt-in
 The MCP server SHALL be disabled for every project until the user enables it, on the desktop in the MCP Server sheet or headless with `hefesto-cli mcp enable --project <dir> [--classes <list>] [--approve-without-asking] [--acknowledge-confidential]`. The opt-in SHALL be stored in the user's settings, keyed by the project folder's canonical path (links resolved), and SHALL NOT be read from any file inside the project. It records: enabled, the granted classes, the denied tools, "approve without asking" (desktop only), and the confidential acknowledgment of requirement "Confidential projects". The project settings MAY only narrow it: `mcp-disabled` (true refuses with `MCP-SAFETY-003`) and `mcp-allowed-classes` (the granted classes are intersected with it). Enabling SHALL show which data the connected client can read: the technology and PDK rules, every cell of the project, DRC, extraction, LVS and simulation results. `hefesto-cli mcp disable` removes the opt-in; `status` prints it. See Q-AGENT-11.
@@ -90,6 +114,10 @@ Compatibility: native
 - **WHEN** the client calls `save_cell` with `{"cell":"inv","path":"inv.mag"}` and no `overwrite`
 - **THEN** the result SHALL have `isError` true with `MCP-TOOL-007`, and `inv.mag` SHALL be unchanged
 
+#### Scenario: Commands logged with origin agent
+- **WHEN** the client calls `paint` successfully
+- **THEN** the command log and the session log SHALL record the `box values` and `paint` commands with the origin `agent`
+
 ### Requirement: Tool classes and allowlist
 Every tool SHALL belong to exactly one class:
 - `read`: queries and listings; the layout, the edit cell, the box, the selection and the files are unchanged.
@@ -110,6 +138,16 @@ Compatibility: native
 #### Scenario: Technology reload is not a tool
 - **WHEN** the client calls a tool named `tech_load`
 - **THEN** the server SHALL answer -32602 with `MCP-TOOL-001`
+
+#### Scenario: Enabling grants read only
+- **GIVEN** a project enabled with `hefesto-cli mcp enable --project p --yes` and no `--classes`
+- **WHEN** the client calls `tools/list`
+- **THEN** only `read` tools SHALL be listed, and a call of `paint` SHALL have `isError` true with `MCP-TOOL-004`
+
+#### Scenario: Allow flag only narrows
+- **GIVEN** the user granted `read` only
+- **WHEN** a client starts `hefesto-cli mcp --project p --allow read,edit` and calls `tools/list`
+- **THEN** no `edit` tool SHALL be listed
 
 ### Requirement: Tool catalogue
 The registry SHALL provide at least the following tools when their commands are registered. Each row names the commands of its equivalent script (requirement "Tool results equal script results"). Coordinates and lengths follow requirement "Argument units and coordinates"; listings follow the paging of requirement "MCP input limits".
@@ -168,11 +206,16 @@ Compatibility: native
 - **WHEN** the client calls `tools/list` with every class granted
 - **THEN** the list SHALL NOT contain `place_block`
 
+#### Scenario: Compiled rule table
+- **GIVEN** sky130A is the project's technology
+- **WHEN** the client calls `tech_rules` with `{"layers":["metal1"]}` and reads `hefesto://tech/rules`
+- **THEN** the result SHALL hold a metal1 row with minimum width `"0.14"` and minimum spacing `"0.14"` as exact decimal strings in microns, each with the why-text of the loaded DRC style, and the resource SHALL give the same table
+
 ### Requirement: Tool results equal script results
 For every tool, the result of a call SHALL equal the result of its equivalent script, the commands of its catalogue row with the same arguments, run as a Tcl script through `hefesto-cli` on the same session state:
 - The first content block SHALL be a `text` block whose text is, byte for byte, the Tcl result string of the script's last command, or the concatenation the tool's description states for tools of several commands.
 - `structuredContent` SHALL conform to the tool's `outputSchema`: the typed decoding of the same values (lists as arrays, coordinates as in requirement "Argument units and coordinates") and a `diagnostics` array of every diagnostic the commands emitted (code, severity, message, location).
-- After an `edit` or `run` call, the session's layout SHALL equal the layout after the script: the `.mag` files that `save` writes for every cell SHALL be byte-identical except for the `timestamp` line.
+- After an `edit` or `run` call, the session's layout SHALL equal the layout after the script: the `.mag` files that `save` writes for every cell SHALL be byte-identical except for the `timestamp` lines and the `HEFESTO_agent` property that requirement "Audit log and provenance" adds to the cells a call changed.
 
 See Q-AGENT-16.
 
@@ -183,7 +226,7 @@ Compatibility: native
 #### Scenario: Paint parity
 - **GIVEN** sky130A and an empty cell `t` loaded for editing
 - **WHEN** the client calls `paint` with `{"cell":"t","layer":"metal1","rects":[[0,0,2,0.5]]}` and, in a second session, the script `box values 0um 0um 2um 0.5um; paint metal1` runs on the same cell
-- **THEN** the text of the tool result SHALL equal the script's Tcl result, and the saved `t.mag` files of both sessions SHALL be byte-identical except for `timestamp`
+- **THEN** the text of the tool result SHALL equal the script's Tcl result, and the saved `t.mag` files of both sessions SHALL be byte-identical except for `timestamp` and the `HEFESTO_agent` property
 
 #### Scenario: DRC count parity
 - **GIVEN** a cell with 3 metal1 spacing violations
@@ -206,6 +249,11 @@ Compatibility: native
 - **GIVEN** an internal grid of 5 nm
 - **WHEN** the client calls `paint` with a rectangle whose x2 is `0.0012`
 - **THEN** the result SHALL have `isError` true with `MCP-ARG-002`, and the layout SHALL be unchanged
+
+#### Scenario: Unit string argument
+- **GIVEN** an internal grid of 5 nm
+- **WHEN** the client calls `paint` with a rectangle `["0um", "0um", "2um", "500nm"]`
+- **THEN** the painted rectangle SHALL equal the one painted by `[0, 0, 2, 0.5]`
 
 ### Requirement: Resources
 The server SHALL expose these resources (`application/json` unless stated):
@@ -231,6 +279,11 @@ Compatibility: native
 - **WHEN** the client paints into `inv` twice within 100 ms
 - **THEN** the server SHALL send exactly one `notifications/resources/updated` for `hefesto://cell/inv` for those two edits
 
+#### Scenario: Cell list changes
+- **GIVEN** an initialized session with `edit` granted
+- **WHEN** the client calls `new_cell` with `{"cell":"n1"}`
+- **THEN** the server SHALL send `notifications/resources/list_changed`, and `hefesto://cells` SHALL list `n1`
+
 ### Requirement: Edits are named undo steps
 Each `edit`-class call, and each `run`-class call that changes the layout, SHALL become exactly one undo step named `MCP <tool> (<client name>)`, made by merging the steps its commands closed (capability `layout-undo`, "Event log and command grouping"); a call that changed nothing makes no step. The `undo` and `redo` tools act on the session's undo log as the commands do. No tool SHALL write a cell file except `save_cell`, and no file except the tools that name a path; nothing is saved implicitly. On the desktop the steps are in the user's undo history (or the scratch session's, requirement "Scratch-session isolation"), so one `undo` by the user reverts one agent call. See Q-AGENT-18.
 
@@ -242,6 +295,16 @@ Compatibility: native
 - **GIVEN** a desktop session with MCP attached by client `claude-code`
 - **WHEN** the client calls `paint` with three rectangles on metal1 and the user then chooses Undo once
 - **THEN** all three rectangles SHALL be removed, and the undo history SHALL have shown the step `MCP paint (claude-code)`
+
+#### Scenario: Undo tool reverts one call
+- **GIVEN** a headless session with `edit` granted and cell `t` loaded for editing
+- **WHEN** the client calls `paint` with three rectangles and then `undo` with `{"steps":1}`
+- **THEN** all three rectangles SHALL be removed, and `redo` with `{"steps":1}` SHALL restore all three
+
+#### Scenario: No implicit save
+- **GIVEN** a headless session that painted into cell `t` without calling `save_cell`
+- **WHEN** standard input reaches end of file
+- **THEN** `t.mag` on disk SHALL be unchanged and the audit log SHALL record `t` as modified and not saved
 
 ### Requirement: Cancellation, time limits and progress
 - `notifications/cancelled` with the id of a running call SHALL set the session's interrupt flag, so the running command stops at its next interrupt check, as the Interrupt of capability `hefesto-scripting` does. The edits the call made SHALL be undone and not kept for redo, files it was writing SHALL be removed (writes are atomic, so no partial file remains), and no response SHALL be sent for it. A cancellation of a queued call SHALL remove it. A cancellation with an unknown or finished id, or for `initialize`, SHALL be ignored.
@@ -267,6 +330,22 @@ Compatibility: native
 #### Scenario: Time limit lowered
 - **WHEN** the client calls `drc_check` with `"timeout_s": 1` on a cell whose check takes 5 s
 - **THEN** the result SHALL have `isError` true with `MCP-LIMIT-005` after about 1 s
+
+#### Scenario: Time limit not raised
+- **WHEN** the client calls a `read` tool with `"timeout_s": 120`
+- **THEN** the call's time limit SHALL stay 30 s
+
+#### Scenario: Cancellation of an unknown id
+- **WHEN** the client sends `notifications/cancelled` with a `requestId` that no request in progress or queued has, or that of `initialize`
+- **THEN** the server SHALL send nothing for it and SHALL answer the next request normally
+
+#### Scenario: Progress with a token
+- **WHEN** the client calls `drc_check` with `params._meta.progressToken` `"p1"` on a cell whose check takes 2 s
+- **THEN** the server SHALL send `notifications/progress` with `progressToken` `"p1"` at intervals of at least 250 ms, with `progress` strictly increasing, all before the response, and none after it
+
+#### Scenario: No progress without a token
+- **WHEN** the client calls `drc_check` without `params._meta.progressToken`
+- **THEN** the server SHALL send no `notifications/progress` for that call
 
 ### Requirement: MCP input limits
 Every message and argument SHALL be treated as untrusted input. The server SHALL apply these limits in both `magic-compat` settings; at a limit the message or call fails with the named code, nothing is changed, and the server keeps running:
@@ -304,6 +383,19 @@ Compatibility: native
 - **WHEN** a `tools/call` request nests 100 arrays in its arguments
 - **THEN** the server SHALL answer -32700 or -32602 with `MCP-LIMIT-002`, and no tool SHALL run
 
+#### Scenario: Too many rectangles
+- **WHEN** the client calls `paint` with 10,001 rectangles
+- **THEN** the call SHALL fail with `MCP-LIMIT-004`, and nothing SHALL be painted
+
+#### Scenario: Rate limit
+- **WHEN** the client sends 101 `tools/call` requests within one second on one connection
+- **THEN** the 101st SHALL be answered with `isError` true and `MCP-LIMIT-006` without running, and the server SHALL keep running
+
+#### Scenario: Duplicate request id
+- **GIVEN** a `drc_check` call with id 9 in progress
+- **WHEN** the client sends another request with id 9
+- **THEN** the server SHALL answer error -32600 with `data.code` `MCP-PROTO-006` and SHALL still answer the first request 9
+
 ### Requirement: Path sandboxing
 Every path in a tool argument SHALL be resolved relative to the project folder (an absolute path is accepted when it lies inside a granted root) and checked by the project's script sandbox policy (capability `hefesto-scripting`, "Embedded sandboxed Tcl on all platforms"; capability `hefesto-security`, "Script sandbox enforcement"): the project folder is readable and writable, the PDK store and the installation's assets are read-only, the session's temporary area is writable, symbolic links are resolved before the check. A path outside them SHALL fail with `MCP-ARG-001` and the sandbox diagnostic. `file://` URIs SHALL be accepted only for paths the same check allows. The `roots` a client announces SHALL NOT widen access. In scratch mode, writes go to the scratch folder of requirement "Scratch-session isolation". See Q-AGENT-24.
 
@@ -315,6 +407,15 @@ Compatibility: native
 - **GIVEN** a link `p/out -> /etc` inside project `p`
 - **WHEN** the client calls `save_cell` with `{"cell":"inv","path":"out/inv.mag"}`
 - **THEN** the result SHALL have `isError` true with `MCP-ARG-001`, and nothing SHALL be written
+
+#### Scenario: Parent-directory escape
+- **WHEN** the client calls `save_cell` with `{"cell":"inv","path":"../inv.mag","overwrite":true}` or with an absolute path outside the project
+- **THEN** the result SHALL have `isError` true with `MCP-ARG-001`, and nothing SHALL be written
+
+#### Scenario: Client roots do not widen access
+- **GIVEN** a client that announced the root `file:///` in its `initialize` capabilities
+- **WHEN** it calls `save_cell` with an absolute path outside the project
+- **THEN** the result SHALL have `isError` true with `MCP-ARG-001`
 
 ### Requirement: Errors and diagnostic codes
 Protocol faults SHALL be JSON-RPC errors: -32700 (parse error), -32600 (invalid request, batch, request before `initialize`, duplicate id), -32601 (unknown method), -32602 (unknown tool, arguments not matching the input schema, invalid `params`), -32002 (unknown resource), -32603 (internal error). Each error SHALL carry `data.code`, the Hefesto diagnostic code (`MCP-*`), and, for -32002, `data.uri`. Every failure while a tool runs SHALL be a result with `isError` true: a command failure (with the command's own diagnostics), a sandbox denial, an ungranted class, a denied or timed-out approval, a limit, or a refused prompt; its first text block SHALL name the Hefesto code and message, and `structuredContent.diagnostics` SHALL list every diagnostic with its code, severity, message and location. Internal errors SHALL NOT end the server: the call answers -32603 and the next message is processed. The codes are listed in `docs/diagnostics/codes/mcp.md`. See Q-AGENT-17.
@@ -359,6 +460,16 @@ Compatibility: native
 - **WHEN** a process of the same user connects and sends `{"hefesto_token":"0000"}`
 - **THEN** the connection SHALL be closed without any MCP message, and the activity panel SHALL show a refused connection with `MCP-ENDPOINT-002`
 
+#### Scenario: Attach without a running session
+- **GIVEN** no desktop session with the MCP endpoint enabled
+- **WHEN** a client starts `hefesto-cli mcp --attach`
+- **THEN** the process SHALL exit with status 2 and standard error SHALL name `MCP-ENDPOINT-005`
+
+#### Scenario: Fifth connection refused
+- **GIVEN** four clients attached to one desktop session
+- **WHEN** a fifth client connects with the right token
+- **THEN** the connection SHALL be refused with `MCP-ENDPOINT-004` and the four others SHALL keep working
+
 ### Requirement: Desktop approval and activity
 On the desktop, every `edit` or `run` call SHALL be shown to the user before it runs, as a non-modal approval card above the canvas naming the client, the tool and a one-line summary of the arguments (cell, layers, region in µm, counts), with the actions Allow once, Allow this tool for this connection, and Deny. Deny answers `isError` true with `MCP-TOOL-005`; no answer within 120 s answers `MCP-TOOL-006`; further calls of the session wait, in order, while a card is open. When the user's opt-in has "approve without asking", no card is shown. In every case each call SHALL appear in the MCP Activity panel (time, client, tool, class, approval, outcome, duration), and the region an edit touched SHALL be highlighted on the canvas for 2 s. `read` calls never show a card. The `Agent` menu SHALL hold "MCP Server…" (enable, classes, approve without asking, scratch mode, confidential acknowledgment, the attach command line, connected clients with Disconnect); the status bar SHALL show the endpoint state and the number of connected clients. The screens follow the boards in `docs/design/mockups/AgentMCP.dc.html`. See Q-AGENT-19 and Q-AGENT-31.
 
@@ -374,6 +485,16 @@ Compatibility: native
 #### Scenario: Unattended card
 - **WHEN** an approval card gets no answer for 120 s
 - **THEN** the call SHALL answer `MCP-TOOL-006` and the card SHALL close
+
+#### Scenario: Approve without asking
+- **GIVEN** the user's opt-in has "approve without asking" and `edit` granted
+- **WHEN** an attached client calls `paint`
+- **THEN** no approval card SHALL be shown, and the call SHALL appear in the MCP Activity panel with the approval `without asking`
+
+#### Scenario: Agent menu and status chip
+- **GIVEN** a Linux or macOS desktop session
+- **WHEN** the user opens the `Agent` menu with the endpoint enabled and two clients attached
+- **THEN** the menu SHALL hold "MCP Server…", and the status bar chip SHALL show the endpoint listening with 2 clients
 
 ### Requirement: Scratch-session isolation
 With the scratch option (headless `--scratch`; desktop "scratch mode" in the MCP Server sheet), agent work SHALL NOT change the user's files or, on the desktop, the user's cells or undo history:
@@ -407,6 +528,15 @@ Compatibility: native
 - **WHEN** client `c` 1.0 calls `paint` successfully on cell `inv`
 - **THEN** the day's audit file SHALL gain one record with `"method":"tools/call"`, `"tool":"paint"`, `"outcome":"ok"`, `"cells_changed":["inv"]` and the client name and version
 
+#### Scenario: Audit log not writable at start
+- **GIVEN** a project whose `.hefesto/mcp/audit/` folder cannot be created or written
+- **WHEN** a client starts `hefesto-cli mcp --project` on it
+- **THEN** the process SHALL exit with status 2 and standard error SHALL name `MCP-SAFETY-004`
+
+#### Scenario: Provenance on a saved cell
+- **WHEN** client `c` paints into cell `t` and calls `save_cell` with `{"cell":"t","path":"t.mag","overwrite":true}`
+- **THEN** the saved `t.mag` SHALL carry the `HEFESTO_agent` property naming client `c` and the session id, with empty provider and model fields
+
 ### Requirement: Confidential projects
 A project is confidential when its PDK carries the user's `confidential` flag or its project setting `confidential` is true (Q-AGENT-5). For a confidential project the server SHALL start, headless or on the desktop, only when the user's opt-in for that project carries the acknowledgment that layout and PDK data become readable by the connected client and may leave the computer; without it the server SHALL refuse with `MCP-SAFETY-002`. The acknowledgment is per user and project and SHALL be cleared when the project's confidential state changes. See Q-AGENT-28.
 
@@ -418,6 +548,11 @@ Compatibility: native
 - **GIVEN** a project with `confidential true` in its settings, enabled by the user without the acknowledgment
 - **WHEN** a client starts `hefesto-cli mcp --project` on it
 - **THEN** the process SHALL exit with status 2 and standard error SHALL name `MCP-SAFETY-002`
+
+#### Scenario: Confidential with acknowledgment
+- **GIVEN** a project with `confidential true` in its settings, enabled with `hefesto-cli mcp enable --project p --yes --acknowledge-confidential`
+- **WHEN** a client starts `hefesto-cli mcp --project p` and sends `initialize`
+- **THEN** the server SHALL answer `initialize` normally
 
 ### Requirement: No network access and no model calls
 The MCP server SHALL NOT open network connections, SHALL NOT listen on any network port, and SHALL NOT call any AI model or provider; it serves only its stdio transport or the Unix socket of requirement "Desktop endpoint". Tool results are computed by Hefesto's own commands. See Q-AGENT-8.
@@ -447,6 +582,11 @@ Compatibility: native
 - **GIVEN** a headless server without a GPU and cell `inv`
 - **WHEN** the client calls `view_image` with `{"cell":"inv","width":512}`
 - **THEN** the result SHALL hold an `image` block whose PNG decodes to 512 pixels wide and equals the PNG the view export writes for the same cell, region and size
+
+#### Scenario: No 3D renderer
+- **GIVEN** a headless server whose session has no 3D renderer
+- **WHEN** the client calls `view3d_image` with `{"cell":"inv"}`
+- **THEN** the result SHALL have `isError` true with `MCP-TOOL-011`
 
 ### Requirement: Platform availability
 The headless server SHALL be available on Linux and macOS; the desktop endpoint on Linux and macOS desktop sessions. Neither SHALL exist on iPadOS (capability `hefesto-security`, "No remote command server by default"). The tool registry SHALL be platform-independent core code, so the M11 in-app agent can use it on every platform.

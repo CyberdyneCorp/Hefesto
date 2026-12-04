@@ -1,0 +1,12 @@
+magic
+tech sky130A
+timestamp 1796407947
+<< checkpaint >>
+rect -230 930 1130 1130
+rect -630 -230 1130 930
+rect -630 -430 930 -230
+rect -430 -630 930 -430
+<< metal1 >>
+rect 400 400 500 500
+rect 0 0 100 100
+<< end >>

@@ -1,0 +1,2 @@
+tech load tech/sky130A -noprompt
+drc off
