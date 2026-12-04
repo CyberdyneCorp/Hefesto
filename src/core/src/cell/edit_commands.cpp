@@ -92,6 +92,18 @@ CommandResult xload_cmd(cmd::CommandContext& ctx, const cmd::Invocation& inv) {
 
 // --- edit -------------------------------------------------------------------------
 
+// The refusal of `edit` on a read-only cell: a registered explainer's
+// diagnostic (hook H3, m10-digital-flow), else Magic's text.
+std::optional<CommandResult> edit_refusal(const db::CellDef& def) {
+  if (auto explained = db::explain_read_only(def)) {
+    return CommandResult::failure(std::move(*explained));
+  }
+  if (def.flags().no_edit) {
+    return fail(codes::kReadOnly, "File " + def.file_path().generic_string() + " is not writeable.  Edit not set.");
+  }
+  return std::nullopt;
+}
+
 CommandResult edit_cmd(cmd::CommandContext& ctx, const cmd::Invocation& inv) {
   if (inv.args.size() > 1) {
     return edit_usage();
@@ -108,11 +120,8 @@ CommandResult edit_cmd(cmd::CommandContext& ctx, const cmd::Invocation& inv) {
     if (!def.flags().available) {
       reader_for(s)(def);
     }
-    if (auto explained = db::explain_read_only(def)) {  // hook H3 (m10-digital-flow)
-      return CommandResult::failure(std::move(*explained));
-    }
-    if (def.flags().no_edit) {
-      return fail(codes::kReadOnly, "File " + def.file_path().generic_string() + " is not writeable.  Edit not set.");
+    if (auto refused = edit_refusal(def)) {
+      return std::move(*refused);
     }
     EditFrame frame{&def, nullptr, c.ref->to_root};
     if (c.by_path && s.io.magic_compat) {
