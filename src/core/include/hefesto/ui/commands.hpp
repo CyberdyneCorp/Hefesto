@@ -10,7 +10,9 @@
 //   send, history, source, *bypass, pushbox, popbox, peekbox, pushstack,
 //   popstack, clearstack, suspendall, resumeall, ruler, measure, unmeasure,
 //   genkey, autoincr, the pick tool helpers keepselect,
-//   startselect, cancelselect, plus `netlist` (unavailable until M12).
+//   startselect, cancelselect, plus the commands of the capabilities
+//   removed from scope on 2026-12-03 (`route`, `garoute`, `getnode`,
+//   `netlist`, ...: hefesto/ui/removed_scope.hpp, UI-SCOPE-001).
 // `echo` stays the M0 built-in (Magic's Tcl build has no echo command).
 //
 // Owner: DISPATCH (openspec/changes/m2-interactive-editing/design.md D2).

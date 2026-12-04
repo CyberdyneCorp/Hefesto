@@ -54,7 +54,7 @@ Hefesto SHALL NOT be required to match the layout client's wizard commands; they
 | `*tilestats [file]` | prints tile-use statistics |
 | `*watch [plane] [demo] [types]` | tile-structure overlay (see Requirement: Tile structure overlay) |
 
-With the router modules, these are added: `*garoute`, `*groute`, `*iroute`, `*mzroute` and `*seeflags` (owned by the router capabilities).
+With the router modules, these are added: `*garoute`, `*groute`, `*iroute`, `*mzroute` and `*seeflags`. `*iroute` and `*mzroute` are owned by the maze-router capabilities; `*garoute`, `*groute` and `*seeflags` belong to the channel and gate-array routers, which were removed from scope, and fail with UI-SCOPE-001 (capability `ui-command-dispatch`, "Commands of removed capabilities").
 
 Compatibility: informative
 (Magic ref: dbwind/DBWcommands.c:200-230, dbwind/DBWcommands.c:670-720, commands/CmdWizard.c:86-1300)

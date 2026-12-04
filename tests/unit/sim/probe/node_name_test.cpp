@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 The Hefesto Authors
 //
-// sim::node_name: irsim-interface "Hierarchical node names" and "Node name
+// sim::node_name: simulation-ui-and-crossprobe "Hierarchical node names" and "Node name
 // preference order" brought forward for probes (Q-SIM-24 (a); task 14.2
 // naming portion), with no length limit (simulation-ui-and-crossprobe
 // "Probe names without length limits").
@@ -20,18 +20,18 @@ namespace sim = hefesto::sim;
 namespace db = hefesto::db;
 using hefesto::test::simprobe::Layout;
 
-TEST_CASE("Fewer path components win", "[cap:irsim-interface][req:Node name preference order]") {
+TEST_CASE("Fewer path components win", "[cap:simulation-ui-and-crossprobe][req:Node name preference order]") {
   CHECK(sim::prefer_node_name("top_net", "u1/net3", true));
   CHECK_FALSE(sim::prefer_node_name("u1/net3", "top_net", true));
 }
 
-TEST_CASE("Lexicographic tie-break", "[cap:irsim-interface][req:Node name preference order]") {
+TEST_CASE("Lexicographic tie-break", "[cap:simulation-ui-and-crossprobe][req:Node name preference order]") {
   CHECK(sim::prefer_node_name("u1/b", "u1/a", true));
   CHECK_FALSE(sim::prefer_node_name("u1/a", "u1/b", true));
 }
 
 TEST_CASE("Preference rules: terminal names, globals, labels over generated names",
-          "[cap:irsim-interface][req:Node name preference order]") {
+          "[cap:simulation-ui-and-crossprobe][req:Node name preference order]") {
   // Rule 1: an `@=` name wins against anything.
   CHECK(sim::prefer_node_name("@=g100,50", "vdd!", true));
   CHECK_FALSE(sim::prefer_node_name("vdd!", "@=g100,50", true));
@@ -48,7 +48,7 @@ TEST_CASE("Preference rules: terminal names, globals, labels over generated name
   CHECK(sim::prefer_node_name("ab", "abc", true));
 }
 
-TEST_CASE("A labelled node is named by its label", "[cap:irsim-interface][req:Hierarchical node names]") {
+TEST_CASE("A labelled node is named by its label", "[cap:simulation-ui-and-crossprobe][req:Hierarchical node names]") {
   Layout l;
   db::CellDef& top = l.cell("top");
   l.paint(top, "metal1", {0, 0, 10, 2});
@@ -57,7 +57,7 @@ TEST_CASE("A labelled node is named by its label", "[cap:irsim-interface][req:Hi
 }
 
 TEST_CASE("An unlabelled node gets the extractor's generated name",
-          "[cap:irsim-interface][req:Hierarchical node names]") {
+          "[cap:simulation-ui-and-crossprobe][req:Hierarchical node names]") {
   Layout l;
   db::CellDef& top = l.cell("top");
   l.paint(top, "metal1", {0, 0, 10, 2});
@@ -66,7 +66,7 @@ TEST_CASE("An unlabelled node gets the extractor's generated name",
   CHECK(name.ends_with("#"));
 }
 
-TEST_CASE("The preferred label of a region names it", "[cap:irsim-interface][req:Hierarchical node names]") {
+TEST_CASE("The preferred label of a region names it", "[cap:simulation-ui-and-crossprobe][req:Hierarchical node names]") {
   Layout l;
   db::CellDef& top = l.cell("top");
   l.paint(top, "metal1", {0, 0, 10, 2});
@@ -76,7 +76,7 @@ TEST_CASE("The preferred label of a region names it", "[cap:irsim-interface][req
   CHECK(l.name(l.select(top, {}, {5, 1})) == "b");  // shortest, then greater
 }
 
-TEST_CASE("A node inside an instance takes the instance path", "[cap:irsim-interface][req:Hierarchical node names]") {
+TEST_CASE("A node inside an instance takes the instance path", "[cap:simulation-ui-and-crossprobe][req:Hierarchical node names]") {
   Layout l;
   db::CellDef& inv = l.cell("inv");
   l.paint(inv, "metal1", {0, 0, 10, 2});
@@ -87,7 +87,7 @@ TEST_CASE("A node inside an instance takes the instance path", "[cap:irsim-inter
 }
 
 TEST_CASE("Candidates across the hierarchy: fewer components, labels over generated names",
-          "[cap:irsim-interface][req:Hierarchical node names]") {
+          "[cap:simulation-ui-and-crossprobe][req:Hierarchical node names]") {
   Layout l;
   db::CellDef& inv = l.cell("inv");
   l.paint(inv, "metal1", {0, 0, 10, 2});
@@ -107,7 +107,7 @@ TEST_CASE("Candidates across the hierarchy: fewer components, labels over genera
   }
 }
 
-TEST_CASE("Global name stripped", "[cap:irsim-interface][req:Hierarchical node names]") {
+TEST_CASE("Global name stripped", "[cap:simulation-ui-and-crossprobe][req:Hierarchical node names]") {
   Layout l;
   db::CellDef& leaf = l.cell("leaf");
   l.paint(leaf, "metal1", {0, 0, 10, 2});
@@ -124,7 +124,7 @@ TEST_CASE("Global name stripped", "[cap:irsim-interface][req:Hierarchical node n
   CHECK(l.name(l.select(top, {}, {1, 1}, false)) == "out");
 }
 
-TEST_CASE("Array elements are named with their subscripts", "[cap:irsim-interface][req:Hierarchical node names]") {
+TEST_CASE("Array elements are named with their subscripts", "[cap:simulation-ui-and-crossprobe][req:Hierarchical node names]") {
   Layout l;
   db::CellDef& bit = l.cell("bit");
   l.paint(bit, "metal1", {0, 0, 10, 2});
@@ -142,7 +142,7 @@ TEST_CASE("Array elements are named with their subscripts", "[cap:irsim-interfac
 }
 
 TEST_CASE("A node name longer than 256 bytes is returned whole in both magic-compat modes",
-          "[cap:irsim-interface][req:Hierarchical node names]"
+          "[cap:simulation-ui-and-crossprobe][req:Hierarchical node names]"
           "[cap:simulation-ui-and-crossprobe][req:Probe names without length limits]") {
   // Regression: Magic's SimGetNodeName builds the name in 256-byte static
   // buffers (sim/SimExtract.c:734-767) and overflows them on a longer path
@@ -171,7 +171,7 @@ TEST_CASE("A node name longer than 256 bytes is returned whole in both magic-com
   }
 }
 
-TEST_CASE("Naming errors are diagnostics", "[cap:irsim-interface][req:Hierarchical node names]") {
+TEST_CASE("Naming errors are diagnostics", "[cap:simulation-ui-and-crossprobe][req:Hierarchical node names]") {
   Layout l;
   db::CellDef& top = l.cell("top");
   l.paint(top, "metal1", {0, 0, 10, 2});

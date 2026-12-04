@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines Magic's maze router ("mzrouter"): the `mzrouter` technology section (styles, route layers, route contacts, spacings, search parameters, widths), the derivation of widths and spacings from DRC rules, the blockage-plane model, hint/fence/rotate layers, the cost model, the windowed best-first search with blooming, estimation, termination/result codes, and conversion of the found path into paint. The engine is used by the interactive router (`iroute`, capability `router-maze-iroute`), by gate-array and maze stems (`router-gate-array`), and by the `*mzroute` diagnostics. Because the search is a heuristic whose exact visit order determines the result, Hefesto must replicate the ordering rules described here to obtain identical routes.
+Defines Magic's maze router ("mzrouter"): the `mzrouter` technology section (styles, route layers, route contacts, spacings, search parameters, widths), the derivation of widths and spacings from DRC rules, the blockage-plane model, hint/fence/rotate layers, the cost model, the windowed best-first search with blooming, estimation, termination/result codes, and conversion of the found path into paint. The engine is used by the interactive router (`iroute`, capability `router-maze-iroute`), by the `mazeroute` netlist script (`scripting-auxiliary-tools`) and by the `*mzroute` diagnostics. Magic's gate-array router also used it for maze-routed stems through a `garouter` style; that router was removed from Hefesto's scope on 2026-12-03 (Q-LEGACY-149), and a `garouter` style is read like any other. Because the search is a heuristic whose exact visit order determines the result, Hefesto must replicate the ordering rules described here to obtain identical routes.
 
 ## Requirements
 
@@ -137,7 +137,7 @@ Before each route the engine SHALL compute:
 - In both `magic-compat` settings a route type's width, length and spacings above 2^25 (33554432) are taken as 2^25, so these quantities (bloats, `2 * contextRadius`, `30 * pitch` and the plane's shrink) fit an int: a rescale saturates a width or spacing at the largest int, and Magic's int arithmetic then overflows (undefined behavior). No real design rule comes near the cap.
 
 Enumeration orders (these determine tie-breaking everywhere below):
-- *Layer order*, *contact order* and *type order* = the order of the `layer` / `contact` statements in the style (style copies made for `iroute`/`garoute` preserve it).
+- *Layer order*, *contact order* and *type order* = the order of the `layer` / `contact` statements in the style (style copies made for `iroute` preserve it).
 - *Active layer order* and *active type order* = the REVERSE of the layer / type order, restricted to active entries.
 - *Contacts of a layer* = the contacts naming that layer, in REVERSE contact order, including inactive ones (callers skip inactive contacts where stated).
 

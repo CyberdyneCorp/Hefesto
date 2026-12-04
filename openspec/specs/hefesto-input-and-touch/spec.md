@@ -8,7 +8,7 @@ Defines how mouse, keyboard, trackpad, touch and Apple Pencil input map onto Mag
 ### Requirement: Desktop input parity with Magic
 On Linux and macOS, input SHALL arrive through Raven's input events (mouse, keyboard, trackpad scroll and pinch, pen). With a mouse and keyboard, the following SHALL behave as specified by capability `ui-tools-and-input`:
 - the default key bindings
-- the button bindings of each tool (box, wiring, netlist, rsim)
+- the button bindings of each tool (box, wiring, netlist, pick)
 - user macros
 
 Compatibility: behavioral

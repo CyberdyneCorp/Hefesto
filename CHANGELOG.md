@@ -4,6 +4,14 @@ User-visible changes to Hefesto, newest first. Milestone details live in
 `openspec/changes/` and `docs/roadmap.md`; this file lists what a user of a
 release notices.
 
+## Unreleased (M12 scope cut, 2026-12-03)
+
+### Changed
+
+- **M12 is now "Plowing" only.** Magic's channel router (`route`, `channels`), gate-array router (`garoute`), `net2ir`, netlist window, IRSIM interface, Scheme interpreter and OpenAccess stub are out of scope. Routing comes from the maze router, `iroute`, `mazeroute` and the digital flow; simulation from embedded ngspice; netlist checking from LVS (`docs/roadmap.md`, M12; Q-LEGACY-149).
+- **Their commands answer one message.** `route`, `channels`, `garoute`, `getnode`, `netlist`, `*garoute`, `*groute`, `*seeflags`, the netlist window's commands, `specialopen netlist`, `send netlist` and the Tcl `irsim` helper stay registered and fail with `UI-SCOPE-001`: `<cmd>: not supported in Hefesto (removed from scope 2026-12-03; see docs/roadmap.md M12)`, in both magic-compat modes. `help` now lists them, as Magic's does.
+- **The `router` technology section is checked.** Malformed lines report Magic's messages (`TECH-ROUTER-001`) and never fail the load; technology files load as before.
+
 ## Unreleased (M10: plotting and routing, round 5)
 
 ### Changed

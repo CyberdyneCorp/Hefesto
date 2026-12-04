@@ -6,8 +6,8 @@
 // map editing state (the "unsaved color map" that `quit` and `load` protect
 // through cmd::PromptHost), the RGB/HSV conversion, the button actions
 // (press-only, Q-UI-37) and the client's commands `color`, `load`, `save`
-// and `pushbutton`. `specialopen color [OCTAL]` opens one (VIEW-CLIENT-001
-// stays for `netlist`).
+// and `pushbutton`. `specialopen color [OCTAL]` opens one (`specialopen
+// netlist` answers UI-SCOPE-001: netlist-window was removed from scope).
 //
 // The commands are returned by color_client_commands() for the `color`
 // client's table (DISPATCH, task 7.1): they are not in the global registry

@@ -174,8 +174,8 @@ area is in the cell's coordinates; `checksubcell` sites mark the parent.
 | `lef/lefRead.c` | M6 | the macro's bounding box |
 | `plow/PlowMain.c, PlowTest.c` | M12 (plow) | the changed area |
 | `irouter/irRoute.c` | M10 (`iroute`) | the routed area |
-| `garouter/gaMain.c, gaMaze.c` | M12 (gate-array router) | the routed area |
-| `netmenu/NMwiring.c` | M12 (netlist window) | the wired area |
+| `garouter/gaMain.c, gaMaze.c` | none: the gate-array router was removed from scope on 2026-12-03 (Q-LEGACY-149) | the routed area |
+| `netmenu/NMwiring.c` | none: the netlist window was removed from scope on 2026-12-03 (Q-LEGACY-149) | the wired area |
 
 Magic 8.3.694 does not enqueue a cell when a `.mag` file with a
 `<< checkpaint >>` section is read (the call in `dbCellReadDef` is

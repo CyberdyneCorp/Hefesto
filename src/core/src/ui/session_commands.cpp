@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 The Hefesto Authors
 //
-// help, send, *bypass, source, sleep, history, logcommands and netlist
+// help, send, *bypass, source, sleep, history and logcommands
 // (ui-command-dispatch "help command", "sleep, echo and send", "Script files
 // and source", "Command history", "Command logging"; ui-wizard-and-debug
 // "Wizard command visibility", `*bypass`). Owner: DISPATCH.
@@ -25,6 +25,7 @@
 #include "hefesto/ui/state.hpp"
 #include "ui/command_util.hpp"
 #include "hefesto/ui/magic_help.hpp"
+#include "hefesto/ui/removed_scope.hpp"
 #include "view/command_util.hpp"
 
 namespace hefesto::ui::detail {
@@ -167,7 +168,7 @@ CommandResult help(CommandContext& ctx, const Invocation& inv) {
   return CommandResult::success();
 }
 
-// --- send, *bypass, netlist --------------------------------------------------
+// --- send, *bypass --------------------------------------------------
 
 CommandResult send(CommandContext& ctx, const Invocation& inv) {
   if (inv.args.size() < 2) {
@@ -178,8 +179,7 @@ CommandResult send(CommandContext& ctx, const Invocation& inv) {
     return CommandResult::failure(client.error());
   }
   if (!client_available(*client.value())) {
-    return CommandResult::failure(diag::make(
-        codes::kModuleUnavailable, "the " + std::string{client.value()->name} + " window type is not available yet"));
+    return removed_from_scope_result("send " + std::string{client.value()->name});  // only `netlist` (Q-LEGACY-151)
   }
   editor::EditorState* editor = ctx.editor();
   std::string saved{cmd::kLayoutClient};
@@ -195,41 +195,6 @@ CommandResult send(CommandContext& ctx, const Invocation& inv) {
 
 CommandResult bypass(CommandContext& ctx, const Invocation& inv) {
   return run_nested(ctx, inv.args, inv.origin);
-}
-
-CommandResult netlist(CommandContext& /*ctx*/, const Invocation& /*inv*/) {
-  return CommandResult::failure(
-      diag::make(codes::kModuleUnavailable, "netlist: the netlist module is not available yet (netlist-window, M12)"));
-}
-
-// The commands of Magic's netlist window client (netmenu/NMmain.c NMinit),
-// which arrives with netlist-window (M12). They exist as Tcl commands, as in
-// Magic's Tcl build, so a script that names one from a layout window gets
-// Magic's quiet dispatch failure (`magic::shownet` is an error with an empty
-// result) rather than an unknown command.
-constexpr std::array<std::string_view, 19> kNetlistWindowCommands = {
-    "add",   "cleanup", "cull",       "dnet",        "dterm",   "extract",  "find",
-    "flush", "joinnets", "netlist",   "print",       "pushbutton", "ripup", "savenetlist",
-    "shownet", "showterms", "trace",  "verify",      "writeall"};
-
-bool register_netlist_window_commands(cmd::CommandRegistry& registry) {
-  bool ok = true;
-  for (const std::string_view name : kNetlistWindowCommands) {
-    if (registry.find(name, "netlist") != nullptr) {
-      continue;
-    }
-    const std::string text = std::string{name} + ": the netlist window is not available yet (netlist-window, M12)";
-    cmd::Handler handler = [text](CommandContext& /*ctx*/, const Invocation& /*inv*/) {
-      return CommandResult::failure(diag::make(codes::kModuleUnavailable, text));
-    };
-    ok = !registry
-              .add({std::string{name}, std::string{name}, "Netlist window command (netlist-window, M12): not available yet.",
-                    std::move(handler)},
-                   "netlist")
-              .has_value() &&
-         ok;
-  }
-  return ok;
 }
 
 // --- source ----------------------------------------------------------------
@@ -484,10 +449,6 @@ bool register_session_commands(cmd::CommandRegistry& registry) {
   ok = add(registry, "logcommands", "logcommands ?start|stop|update|suspend|resume? ?filename?",
            "Starts, stops, suspends or resumes the command log, or toggles its display-update mode.", logcommands) &&
        ok;
-  ok = add(registry, "netlist", "netlist option ?args?",
-           "Netlist tool actions (netlist-window, M12): reports that the netlist module is unavailable.", netlist) &&
-       ok;
-  ok = register_netlist_window_commands(registry) && ok;
   return ok;
 }
 

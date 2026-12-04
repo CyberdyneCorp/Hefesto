@@ -3,7 +3,7 @@
 ## Purpose
 Defines how Hefesto embeds the ngspice circuit simulator as a library so that SPICE simulation works on Linux, macOS and iPadOS (decision P-7). It covers how ngspice is built and linked, the boundary between the Hefesto core and ngspice, initialisation, the engine lifecycle and threading model, error recovery, crash containment, running several simulations, dynamic model loading (OSDI / Verilog-A and XSPICE code models) and the iPadOS constraints.
 
-IRSIM stays the legacy switch-level path on desktop (capability `irsim-interface`). Netlist generation is in capability `simulation-netlist-preparation`, analyses and result storage in `simulation-analyses-and-results`, viewing and probing in `simulation-ui-and-crossprobe`, and the user-visible commands in `simulation-command`.
+Magic's switch-level IRSIM interface is not provided: it was removed from scope on 2026-12-03 (Q-LEGACY-149). Netlist generation is in capability `simulation-netlist-preparation`, analyses and result storage in `simulation-analyses-and-results`, viewing and probing in `simulation-ui-and-crossprobe`, and the user-visible commands in `simulation-command`.
 
 ngspice reference: release ngspice-47, SourceForge `ngspice` tag commit `a80f6e3e` (Q-SIM-7; re-checked 2026-11-22, the specs were first written from master `7aa47164`). `(ngspice ref: ...)` paths are relative to that tree. "The ngspice API" means the shared-library interface declared in `src/include/ngspice/sharedspice.h`.
 

@@ -2,6 +2,8 @@
 
 Area LEGACY covers the routers (`router-channel`, `router-gate-array`, `router-maze`, `router-maze-iroute`, `router-net2ir`), plowing (`plow`), the wiring tool (`wiring-tool`), netlists (`netlist-window`), simulator interface and node naming (`irsim-interface`), and the informative `scheme-interpreter` and `openaccess` capabilities.
 
+On 2026-12-03 the user removed `router-channel`, `router-gate-array`, `router-net2ir`, `netlist-window`, `irsim-interface`, `scheme-interpreter` and `openaccess` from scope (Q-LEGACY-149). Their entries are kept, as this file is append-only; those that concern only removed capabilities carry a `Moot:` line.
+
 Each entry records a Magic behavior (at commit fc5daa9e) that looks accidental, undocumented, or host-specific. The Hefesto team decides whether to replicate or fix it. IDs are stable; gaps in numbering are intentional (ranges are reserved per sub-area: 1–19 channel router, 20–29 gate-array/net2ir, 30–49 maze router, 50–69 plow/wiring, 70–89 netlist/simulator).
 
 ### Q-LEGACY-1: Channel decomposition marks bottom edges using the area top
@@ -10,6 +12,7 @@ Each entry records a Magic behavior (at commit fc5daa9e) that looks accidental, 
 - Evidence: router/rtrDcmpose.c:516-521 (`if (BOTTOM(tile) == area->r_ytop)`)
 - Options: replicate (needed for identical channel sets) | fix (compare with r_ybot)
 - Recommendation: replicate for `route` compatibility; the router is legacy and golden comparisons depend on it.
+- Moot: capability removed 2026-12-03 (Q-LEGACY-149).
 
 ### Q-LEGACY-2: Vertical split copies NE flag into SE slot
 - Kind: bug
@@ -17,6 +20,7 @@ Each entry records a Magic behavior (at commit fc5daa9e) that looks accidental, 
 - Evidence: router/rtrDcmpose.c:735-738
 - Options: replicate | fix (clear SE)
 - Recommendation: replicate; affects only decomposition tie cases.
+- Moot: capability removed 2026-12-03 (Q-LEGACY-149).
 
 ### Q-LEGACY-3: Obstacle map uses grid-up for columns but grid-down for rows
 - Kind: quirk
@@ -24,6 +28,7 @@ Each entry records a Magic behavior (at commit fc5daa9e) that looks accidental, 
 - Evidence: router/rtrChannel.c:470-485
 - Options: replicate | fix (use gridDown for both)
 - Recommendation: replicate.
+- Moot: capability removed 2026-12-03 (Q-LEGACY-149).
 
 ### Q-LEGACY-4: Hazard marking over horizontal obstacle covers only rows bot-1..bot+1
 - Kind: bug
@@ -31,6 +36,7 @@ Each entry records a Magic behavior (at commit fc5daa9e) that looks accidental, 
 - Evidence: router/rtrHazards.c:520-523
 - Options: replicate | fix (use rt+1)
 - Recommendation: replicate (changes routing results).
+- Moot: capability removed 2026-12-03 (Q-LEGACY-149).
 
 ### Q-LEGACY-5: Stem tip search tests the upper candidate with >= instead of <=
 - Kind: bug
@@ -38,6 +44,7 @@ Each entry records a Magic behavior (at commit fc5daa9e) that looks accidental, 
 - Evidence: router/rtrStem.c:395-400
 - Options: replicate | fix
 - Recommendation: replicate for identical routes; document as a known Magic defect.
+- Moot: capability removed 2026-12-03 (Q-LEGACY-149).
 
 ### Q-LEGACY-6: Net ordering ties depend on heap implementation
 - Kind: ambiguity
@@ -47,6 +54,7 @@ Each entry records a Magic behavior (at commit fc5daa9e) that looks accidental, 
 - Options: replicate Magic's heap exactly | define stable order (netlist order on ties)
 - Recommendation: replicate Magic's heap (sift-up/down) to keep golden results; record in implementation notes.
 - Resolution: replicate — Hefesto ports Magic's binary heap (`utils/heap.c`: sift-up, sift-down and its lazy ordering), so equal keys come out in Magic's order in both modes; the maze router's heaps use it (`router-maze` "Heap ordering"; approved 2026-11-25).
+- Moot: capability removed 2026-12-03 (Q-LEGACY-149).
 
 ### Q-LEGACY-7: Global router penalties scaled only once per session
 - Kind: quirk
@@ -54,6 +62,7 @@ Each entry records a Magic behavior (at commit fc5daa9e) that looks accidental, 
 - Evidence: grouter/grouteCrss.c:780-795
 - Options: replicate | fix (scale per route)
 - Recommendation: fix (compute penalties from current G each run); difference only visible after a tech reload in the same session.
+- Moot: capability removed 2026-12-03 (Q-LEGACY-149).
 
 ### Q-LEGACY-8: Greedy router column-contact skip condition precedence
 - Kind: quirk
@@ -61,6 +70,7 @@ Each entry records a Magic behavior (at commit fc5daa9e) that looks accidental, 
 - Evidence: gcr/gcrUnsplit.c:575-579
 - Options: replicate | fix to match the comment
 - Recommendation: replicate.
+- Moot: capability removed 2026-12-03 (Q-LEGACY-149).
 
 ### Q-LEGACY-20: garoute continues routing when the netlist has no nets
 - Kind: quirk
@@ -68,6 +78,7 @@ Each entry records a Magic behavior (at commit fc5daa9e) that looks accidental, 
 - Evidence: garouter/gaMain.c:218-221, garouter/gaMain.c:440-447
 - Options: replicate | fix (abort with "Couldn't route at all.")
 - Recommendation: fix; observable difference is only that channel definitions are consumed.
+- Moot: capability removed 2026-12-03 (Q-LEGACY-149).
 
 ### Q-LEGACY-21: Simple-stem terminal-contact check overwritten
 - Kind: bug
@@ -76,6 +87,7 @@ Each entry records a Magic behavior (at commit fc5daa9e) that looks accidental, 
 - Options: replicate (AND of checks performed last) | fix (logical AND of both checks; false when unassigned)
 - Recommendation: fix to AND of both checks and treat unassigned as "not OK"; document possible routing differences.
 - Resolution: fix — compute the terminal-contact clearance flag as the AND of both layer checks and treat an unassigned flag as "not OK", instead of reading an uninitialised value (X-2 tier 1, 2026-11-07).
+- Moot: capability removed 2026-12-03 (Q-LEGACY-149).
 
 ### Q-LEGACY-22: Channel type keyword matched by first character only
 - Kind: quirk
@@ -83,6 +95,7 @@ Each entry records a Magic behavior (at commit fc5daa9e) that looks accidental, 
 - Evidence: router/rtrCmd.c:340-350, router/rtrCmd.c:378-386
 - Options: replicate | fix (require h/v or unique prefix of hriver/vriver)
 - Recommendation: replicate (harmless, keeps scripts working).
+- Moot: capability removed 2026-12-03 (Q-LEGACY-149).
 
 ### Q-LEGACY-24: net2ir leaves an unterminated command for a net with one located terminal
 - Kind: bug
@@ -90,6 +103,7 @@ Each entry records a Magic behavior (at commit fc5daa9e) that looks accidental, 
 - Evidence: net2ir/net2ir.c:150-175
 - Options: replicate | fix (suppress or terminate the fragment)
 - Recommendation: fix (emit nothing for nets with fewer than two located terminals) and warn.
+- Moot: capability removed 2026-12-03 (Q-LEGACY-149).
 
 ### Q-LEGACY-25: net2ir treats comment lines as terminal names
 - Kind: quirk
@@ -97,6 +111,7 @@ Each entry records a Magic behavior (at commit fc5daa9e) that looks accidental, 
 - Evidence: net2ir/net2ir.c:136-150
 - Options: replicate | fix (skip comment lines as the netlist reader does)
 - Recommendation: fix.
+- Moot: capability removed 2026-12-03 (Q-LEGACY-149).
 
 ### Q-LEGACY-30: Fence semantics differ from documentation
 - Kind: doc-mismatch
@@ -324,6 +339,7 @@ Each entry records a Magic behavior (at commit fc5daa9e) that looks accidental, 
 - Options: replicate the LP64/signed-char variant exactly | write nets in a stable order (e.g. file order)
 - Recommendation: replicate the 64-bit, signed-char behaviour (the common Linux x86-64 build) so golden files match; document that order is otherwise not semantically significant.
 - Resolution: compat — the `.net` netlist order is name-keyed hash order and is reproduced exactly with Magic's string hash table and signed key bytes on every platform (X-1 "Name-keyed hash-table order", as amended by D-1, 2026-11-07).
+- Moot: capability removed 2026-12-03 (Q-LEGACY-149).
 
 ### Q-LEGACY-71: [platform] Simulator and helper processes on iPadOS
 - Kind: platform
@@ -332,6 +348,7 @@ Each entry records a Magic behavior (at commit fc5daa9e) that looks accidental, 
 - Options: platform alternative — link a simulator engine in-process (e.g. IRSIM core as a library) or connect to a remote simulation service; on Linux/macOS a child-process backend may also be offered
 - Recommendation: define a simulator-backend interface in Hefesto; ship an in-process backend for iPadOS and allow a child-process backend on desktop. Node naming (exact) is shared by all backends.
 - Resolution: decided by X-4 and P-13 (2026-11-06). IRSIM and the Scheme interpreter are desktop-only; on iPadOS embedded ngspice (P-7) provides simulation. Tcl is available on every platform (X-3), but sandboxed, so no process is spawned from scripts.
+- Moot: capability removed 2026-12-03 (Q-LEGACY-149).
 
 ### Q-LEGACY-72: verify/cull short-circuit feedback text ends with a newline
 - Kind: quirk
@@ -339,6 +356,7 @@ Each entry records a Magic behavior (at commit fc5daa9e) that looks accidental, 
 - Evidence: netmenu/NMwiring.c:986-990, netmenu/NMwiring.c:1162-1165
 - Options: replicate | fix (drop the newline)
 - Recommendation: fix in UI text; feedback text is informative.
+- Moot: capability removed 2026-12-03 (Q-LEGACY-149).
 
 ### Q-LEGACY-73: getnode documentation vs. option words
 - Kind: doc-mismatch
@@ -347,6 +365,7 @@ Each entry records a Magic behavior (at commit fc5daa9e) that looks accidental, 
 - Options: replicate | tighten parsing
 - Recommendation: replicate (lenient parsing) and document.
 - Resolution: n/a — spec follows Magic's code; documentation is wrong (X-2 tier 3, 2026-11-07).
+- Moot: capability removed 2026-12-03 (Q-LEGACY-149).
 
 ### Q-LEGACY-74: Greedy router collapse evaluation reuses a stale split-distance cache
 - Kind: bug
@@ -354,6 +373,7 @@ Each entry records a Magic behavior (at commit fc5daa9e) that looks accidental, 
 - Evidence: gcr/gcrColl.c:142-290 (gcrInitCollapse, gcrEvalPat, gcrNextSplit), gcr/gcrRoute.c:95
 - Options: replicate | fix (recompute the best pattern's split distances on every comparison)
 - Recommendation: replicate for golden compatibility; record the cache as explicit router state.
+- Moot: capability removed 2026-12-03 (Q-LEGACY-149).
 
 ### Q-LEGACY-75: Reduce-range downward scan tests the wrong track for "clear"
 - Kind: bug
@@ -361,6 +381,7 @@ Each entry records a Magic behavior (at commit fc5daa9e) that looks accidental, 
 - Evidence: gcr/gcrColl.c:368-372
 - Options: replicate | fix (test track W+1-i)
 - Recommendation: replicate (changes jog choices near obstacles).
+- Moot: capability removed 2026-12-03 (Q-LEGACY-149).
 
 ### Q-LEGACY-76: Vacate step uses a different "near the end" definition
 - Kind: quirk
@@ -368,6 +389,7 @@ Each entry records a Magic behavior (at commit fc5daa9e) that looks accidental, 
 - Evidence: gcr/gcrUnsplit.c:73, gcr/gcr.h:239
 - Options: replicate | fix (use the common definition)
 - Recommendation: replicate.
+- Moot: capability removed 2026-12-03 (Q-LEGACY-149).
 
 ### Q-LEGACY-77: Right-edge wanted tracks never marked when E > L
 - Kind: quirk
@@ -375,6 +397,7 @@ Each entry records a Magic behavior (at commit fc5daa9e) that looks accidental, 
 - Evidence: gcr/gcrRoute.c:171-173
 - Options: replicate | fix (always mark at the first near-end column)
 - Recommendation: replicate; large end constants on short channels change results.
+- Moot: capability removed 2026-12-03 (Q-LEGACY-149).
 
 ### Q-LEGACY-78: Downward corner distance one unit longer in channel decomposition
 - Kind: bug
@@ -382,6 +405,7 @@ Each entry records a Magic behavior (at commit fc5daa9e) that looks accidental, 
 - Evidence: router/rtrDcmpose.c:849-940 (rtrYDist)
 - Options: replicate | fix (reset to the tile bottom as for the other stop reasons)
 - Recommendation: replicate (channel shapes are golden-tested).
+- Moot: capability removed 2026-12-03 (Q-LEGACY-149).
 
 ### Q-LEGACY-79: River tiles blocked only when both sides are full
 - Kind: doc-mismatch
@@ -390,6 +414,7 @@ Each entry records a Magic behavior (at commit fc5daa9e) that looks accidental, 
 - Options: replicate | fix (block when either side is full)
 - Recommendation: replicate.
 - Resolution: n/a — spec follows Magic's code; the source comment is wrong (X-2 tier 3, 2026-11-07).
+- Moot: capability removed 2026-12-03 (Q-LEGACY-149).
 
 ### Q-LEGACY-80: Density-blockage scan reads one entry past the density vector
 - Kind: bug
@@ -398,6 +423,7 @@ Each entry records a Magic behavior (at commit fc5daa9e) that looks accidental, 
 - Options: fix (check the bound first)
 - Recommendation: fix; no observable change.
 - Resolution: fix — check the index bound before reading the density vector; geometry is unchanged (X-2 tier 1, 2026-11-07).
+- Moot: capability removed 2026-12-03 (Q-LEGACY-149).
 
 ### Q-LEGACY-81: Uncollapse "connect to existing track" jog uses the wrong net
 - Kind: bug
@@ -405,6 +431,7 @@ Each entry records a Magic behavior (at commit fc5daa9e) that looks accidental, 
 - Evidence: gcr/gcrEdge.c:235-240, gcr/gcrLib.c:115-118
 - Options: replicate | fix (pass want[i])
 - Recommendation: replicate pending golden evidence; flag in tests.
+- Moot: capability removed 2026-12-03 (Q-LEGACY-149).
 
 ### Q-LEGACY-82: Top/bottom conflict priority differs from "shorter connection wins"
 - Kind: quirk
@@ -412,6 +439,7 @@ Each entry records a Magic behavior (at commit fc5daa9e) that looks accidental, 
 - Evidence: gcr/gcrFeas.c:145-160
 - Options: replicate | fix (compare jog lengths directly)
 - Recommendation: replicate.
+- Moot: capability removed 2026-12-03 (Q-LEGACY-149).
 
 ### Q-LEGACY-83: Vacate search accepts occupied tracks above
 - Kind: quirk
@@ -419,6 +447,7 @@ Each entry records a Magic behavior (at commit fc5daa9e) that looks accidental, 
 - Evidence: gcr/gcrUnsplit.c:145-260 (gcrLook)
 - Options: replicate | fix (require empty upward candidates)
 - Recommendation: replicate.
+- Moot: capability removed 2026-12-03 (Q-LEGACY-149).
 
 ### Q-LEGACY-84: Global search recursion into split pieces uses the original tile for crossings
 - Kind: quirk
@@ -426,6 +455,7 @@ Each entry records a Magic behavior (at commit fc5daa9e) that looks accidental, 
 - Evidence: grouter/grouteMaze.c:365-470 (glMazeTile), grouter/grouteCrss.c:292-370 (glCrossEnum)
 - Options: replicate | fix (use the piece adjacent to the far tile)
 - Recommendation: replicate; only matters for density-saturated channels.
+- Moot: capability removed 2026-12-03 (Q-LEGACY-149).
 
 ### Q-LEGACY-85: Initial LR contact uses an inverted length test
 - Kind: bug
@@ -816,3 +846,39 @@ Each entry records a Magic behavior (at commit fc5daa9e) that looks accidental, 
 - Options: (a) cap each width, length and spacing once when the style is loaded | (b) saturate every sum in the engine | (c) replicate
 - Recommendation: (a) with `kMaxRouteDistance` = 2^25 (a `static_assert` checks that 30 x the pitch fits an int); (b) costs about 16k instructions per route and broke the instruction gate on LEG-MZ-07 and -29.
 - Resolution: approved 2026-12-03 as recommended: (a), in `load_style` (src/core/src/route/maze/), both magic-compat modes; `route::derived_window_scale` sums the pitch in 64 bits. Regression tests in tests/unit/route/maze/ fail without the fix.
+
+### Q-LEGACY-149: M12 scope cut: remove the legacy tools no Hefesto feature needs
+- Kind: scope
+- Status: approved 2026-12-03 (user decision)
+- Magic behavior: Magic 8.3.694 ships a channel router (`route`, `channels`), a gate-array router (`garoute`), the `net2ir` converter, a netlist window and tool, an IRSIM/rsim interface (`getnode`, `rsim`, `irsim`), an optional Scheme interpreter and an OpenAccess stub. Roadmap M12 "Legacy tools" planned all of them with `plow`.
+- Evidence: router/, garouter/, grouter/, gcr/, net2ir/, netmenu/, sim/, lisp/, oa/; `docs/roadmap.md` M12 (before 2026-12-03)
+- Options: (a) remove `router-channel`, `router-gate-array`, `router-net2ir`, `netlist-window`, `irsim-interface`, `scheme-interpreter` and `openaccess` from scope, keep `plow`, and move the parts working features use to the specs that own them | (b) keep M12 as planned
+- Recommendation: (a). Nothing is lost: digital place-and-route comes from M10's digital flow (LibreLane/OpenROAD); analog and netlist routing from the maze router, `iroute` and the `mazeroute` netlist script; simulation from M9's ngspice; netlist checking from LVS.
+- Resolution: approved 2026-12-03 (user decision): (a). M12 becomes "Plowing" only, with lower priority, scheduled after M11; `straighten` is unchanged. OpenSpec change `m12-legacy-scope` deletes the seven capabilities, retires golden cases LEG-CH-01..26, LEG-GA-01..07, LEG-N2I-01..02, LEG-NL-01..10 and LEG-SIM-01..07 (ids never reused) and marks the entries above that concern only removed capabilities `Moot`. The `.net` format that `mazeroute` reads is specified in `scripting-auxiliary-tools` ("Netlist file format for maze routing"). `docs/reference/magic/*` stays as informative reference.
+
+### Q-LEGACY-150: The `router` technology section without the channel router
+- Kind: scope
+- Status: approved 2026-12-03 (user decision)
+- Magic behavior: RtrTechLine checks every `router` line and reports malformed ones without failing the load; RtrTechFinal then derives the contact offset and the paint and subcell separations, which only the router and `route tech` use. Plot reads the `layer1`/`layer2` widths for the PostScript label offset.
+- Evidence: router/rtrTech.c:70-445, plot/plotPS.c (RtrMetalWidth, RtrPolyWidth)
+- Options: (a) keep parsing and checking the section with Magic's messages in both modes, keep the raw lines, drop the derived values | (b) keep the derived values too | (c) skip the section silently
+- Recommendation: (a): technology files keep loading with the same messages, and nothing reads the derived values once `route tech` is gone.
+- Resolution: approved 2026-12-03 (user decision): (a). "Router technology section grammar" moves to `tech-file-format`; `src/core/src/tech/router_section.cpp` reports TECH-ROUTER-001 (and the type-name lookup's TECH-LINE-001) and never rejects a line, in both magic-compat modes. Test `tests/unit/tech/router_section_test.cpp` (messages, both modes, the reference PDK tech files and `scmos.tech`).
+
+### Q-LEGACY-151: Magic commands of the removed capabilities
+- Kind: scope
+- Status: approved 2026-12-03 (user decision)
+- Magic behavior: Magic's Tcl build registers `route`, `channels`, `garoute`, `getnode`, `netlist`, `*garoute`, `*groute` and `*seeflags` in the layout client, 19 commands in the netlist client (`add` … `writeall`), opens a netlist window with `specialopen netlist`, and defines the Tcl `irsim` helper. `rsim`, `startrsim` and `simcmd` exist only in the non-Tcl build (`--disable-rsim` is forced with Tcl).
+- Evidence: dbwind/DBWcommands.c:398, 613-627, 671-699; netmenu/NMmain.c:480-548; tcltk/magic.tcl.in:94-106; scripts/configure.in:1288-1303
+- Options: (a) keep every Tcl-build command registered and fail with one new code and one message in both modes | (b) unregister them | (c) keep the earlier per-command stubs (UI-CLIENT-002, VIEW-CLIENT-001, SCRIPT-BIND-005)
+- Recommendation: (a): scripts find the commands, `magic::<cmd>` registration stays as in Magic, and the message names the decision.
+- Resolution: approved 2026-12-03 (user decision): (a). UI-SCOPE-001, `<cmd>: not supported in Hefesto (removed from scope 2026-12-03; see docs/roadmap.md M12)`, for the eight layout commands, the netlist client's 19 commands, `specialopen netlist`, `send netlist` and `irsim`; `rsim`, `startrsim` and `simcmd` are not registered. A netlist-client command run from a layout window keeps Magic's quiet dispatch failure (scripting-api, SCRIPT-API-06). VIEW-CLIENT-001 and SCRIPT-BIND-005 are retired. Requirement `ui-command-dispatch` "Commands of removed capabilities"; tests `tests/unit/ui/removed_commands_test.cpp` and the updated `redisplay_test`, `tools_test`, `output_test`.
+
+### Q-LEGACY-152: Node naming without the IRSIM interface
+- Kind: scope
+- Status: approved 2026-12-03 (user decision)
+- Magic behavior: `getnode` prints the hierarchical node names of the selected paint (SimGetNodeName, efPreferredName); Hefesto's simulation probes and net-name map use the same naming rule (Q-SIM-24), but `getnode` itself was never implemented.
+- Evidence: sim/SimExtract.c:723-846, sim/SimDBstuff.c:431-540, commands/CmdFI.c:1152-1270; `src/core/include/hefesto/sim/probe/probe.hpp`
+- Options: (a) move "Hierarchical node names" and "Node name preference order" to `simulation-ui-and-crossprobe` and remove `getnode` with the rest of `irsim-interface` | (b) keep `getnode` and move it too
+- Recommendation: (a): `getnode` is not implemented, so removing it breaks nothing; the naming that probes use is kept as specified.
+- Resolution: approved 2026-12-03 (user decision): (a). The two requirements move to `simulation-ui-and-crossprobe` (without the alias output and the `getnode` command wording); "Fast node names", "Abort names" and the `getnode` command are removed, and `getnode` fails with UI-SCOPE-001 (Q-LEGACY-151). The `sim::node_name` tests are retagged.

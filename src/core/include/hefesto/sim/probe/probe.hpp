@@ -3,13 +3,14 @@
 //
 // Layout node naming and probes (openspec/changes/m9-lvs-simulation
 // design.md D4, D13, "Area contracts" SIMPROBE; Q-SIM-24, approved
-// 2026-11-22; capabilities irsim-interface "Hierarchical node names",
-// simulation-ui-and-crossprobe "Probing a layout net", "Probe names without
-// length limits").
+// 2026-11-22; capability simulation-ui-and-crossprobe "Hierarchical node
+// names", "Node name preference order", "Probing a layout net", "Probe names
+// without length limits"; the naming rules came from irsim-interface, removed
+// from scope on 2026-12-03, Q-LEGACY-152).
 //
-// node_name brings the irsim-interface naming rule forward from M12 with no
-// length limit in either magic-compat mode; the `getnode` command itself is
-// not implemented. resolve_probe looks the name up in the net-name map's
+// node_name implements the naming rule with no length limit in either
+// magic-compat mode; the `getnode` command is not implemented (it answers
+// UI-SCOPE-001). resolve_probe looks the name up in the net-name map's
 // `layout_name` index and falls back to connectivity: the entry whose point
 // lies on the selected node.
 //
@@ -18,8 +19,8 @@
 //     connect::search_hierarchical, names the node's region in each cell it
 //     reaches with the extractor's node regions and labels (extract/node:
 //     RegionFinder, attach_labels, node_name), prefixes the instance path,
-//     keeps the best candidate by prefer_node_name (irsim-interface "Node
-//     name preference order") and strips a global name's path and `!`.
+//     keeps the best candidate by prefer_node_name ("Node name
+//     preference order") and strips a global name's path and `!`.
 //     Names are std::string throughout: Magic's 256-byte buffers
 //     (SimGetNodeName, sim/SimExtract.c:734-767) overflow on long names, a
 //     crash fixed in both magic-compat modes. The positional `@=` names of
@@ -176,7 +177,7 @@ using OnSelectedNode = std::function<bool(const LayoutPoint& point)>;
 /// at the point.
 [[nodiscard]] diag::Outcome<std::string> node_name(const LayoutSelection& selection);
 
-/// Added in M9 R1: irsim-interface "Node name preference order"
+/// Added in M9 R1: simulation-ui-and-crossprobe "Node name preference order"
 /// (efPreferredName): true when `a` is preferred to `b`.
 [[nodiscard]] bool prefer_node_name(std::string_view a, std::string_view b, bool globals) noexcept;
 

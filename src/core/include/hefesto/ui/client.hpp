@@ -31,8 +31,8 @@ struct ClientInfo {
   std::string_view name;
   /// Names starting with `*` are never listed nor opened by users.
   bool hidden = false;
-  /// An optional module: reports unavailability until its milestone
-  /// (`netlist` M12; `wind3d` arrived in M10).
+  /// A client Hefesto does not provide: `netlist`, whose capability was
+  /// removed from scope on 2026-12-03 (UI-SCOPE-001; `wind3d` arrived in M10).
   bool optional_module = false;
 };
 

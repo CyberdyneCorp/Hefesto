@@ -17,7 +17,7 @@ fails when the two disagree.
 | Code | Default severity | Meaning |
 |---|---|---|
 | `UI-CLIENT-001` | error | A window type (client) name is unknown, ambiguous or hidden; the valid window types are listed. |
-| `UI-CLIENT-002` | error | The command needs an optional module that is not available yet (`netlist` until M12, `rsim`). |
+| `UI-CLIENT-002` | error | The command needs an optional module that this build does not provide (the M4 `ext2spice` without the M7 netlisters). |
 | `UI-DISPATCH-001` | error | The command word is an ambiguous abbreviation (`That command abbreviation is ambiguous.`); nothing was run. |
 | `UI-HISTORY-001` | error | A command-history expansion (`!...`, `^old^new`) names no matching event or word. |
 | `UI-INTERRUPT-001` | warning | The command was interrupted (`[Interrupted]`). |
@@ -27,6 +27,7 @@ fails when the two disagree.
 | `UI-MACRO-002` | error | `macro` cannot find the macro table of the window or name it was given; the known tables are listed. |
 | `UI-PARSE-001` | warning | A command line has an unmatched quote; parsing continues as if it were closed at the end. |
 | `UI-REPORT-001` | info | A dispatch, macro or tool command prints a note (Magic's TxPrintf text). |
+| `UI-SCOPE-001` | error | The command belongs to a Magic capability removed from Hefesto's scope on 2026-12-03 (`route`, `channels`, `garoute`, `getnode`, `irsim`, the netlist window and tool; see docs/roadmap.md M12); it does nothing. |
 | `UI-SOURCE-001` | error | `source` cannot read the script file (`Couldn't read from FILE.`). |
 | `UI-STACK-001` | error | A box or edit stack command found no stack, an empty stack or no cell to push; the script error is raised. |
 | `UI-SUSPEND-001` | error | `resumeall` was called without a matching `suspendall` (`resume called without suspend`). |

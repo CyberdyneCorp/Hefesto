@@ -132,7 +132,8 @@ TEST_CASE("mazeroute reports a netlist file it cannot read and answers 1",
 }
 
 TEST_CASE("mazeroute throws the first line away, even a terminal",
-          "[cap:scripting-auxiliary-tools][req:Netlist maze-routing script]") {
+          "[cap:scripting-auxiliary-tools][req:Netlist maze-routing script]"
+          "[req:Netlist file format for maze routing]") {
   ScriptedRunner runner{{}};
   CHECK(route_text("a\nb\nc\n", runner).routes == 1);
   CHECK(runner.calls == std::vector<Words>{{"iroute", "route", "-dlabel", "b", "-slabel", "c", "-timeout", "3"}});
@@ -144,7 +145,8 @@ TEST_CASE("mazeroute throws the first line away, even a terminal",
 }
 
 TEST_CASE("mazeroute separates nets at empty lines and reads Tcl's line ends",
-          "[cap:scripting-auxiliary-tools][req:Netlist maze-routing script]") {
+          "[cap:scripting-auxiliary-tools][req:Netlist maze-routing script]"
+          "[req:Netlist file format for maze routing]") {
   // Several empty lines, CRLF and CR line ends, a last line with no line end.
   ScriptedRunner runner{{}};
   const auto summary = route_text("h\r\na\r\nb\r\n\r\n\r\n\rc\rd\n\ne\nf", runner);
