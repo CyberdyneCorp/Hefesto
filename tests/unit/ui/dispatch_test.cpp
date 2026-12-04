@@ -251,7 +251,10 @@ TEST_CASE("wizard commands are dispatched but listed only by help wizard",
   CHECK(plain.find("*bypass") == std::string::npos);
   const std::string wizard = UiSession::printed(s.run("help wizard"));
   CHECK(wizard.find("\nWizard Global Commands\n----------------------\n") != std::string::npos);
-  CHECK(wizard.find("\nWizard Layout Commands\n----------------------\n*watch") != std::string::npos);
+  // The removed routers' `*garoute`, `*groute` and `*seeflags` sort before `*watch` (Q-LEGACY-151).
+  const auto layout = wizard.find("\nWizard Layout Commands\n----------------------\n*garoute");
+  CHECK(layout != std::string::npos);
+  CHECK(wizard.find("\n*watch", layout) != std::string::npos);
   CHECK(wizard.find("*bypass") != std::string::npos);
   CHECK(s.run("*watch x").value.to_string() == "*watch x");
 }

@@ -13,7 +13,7 @@
 namespace hefesto::view::codes {
 
 inline constexpr std::string_view kBox = "VIEW-BOX-001";
-inline constexpr std::string_view kClient = "VIEW-CLIENT-001";
+// VIEW-CLIENT-001: retired 2026-12-03 (`specialopen netlist` answers UI-SCOPE-001).
 inline constexpr std::string_view kColorRange = "VIEW-COLOR-001";
 inline constexpr std::string_view kNoColorWindow = "VIEW-COLOR-002";
 inline constexpr std::string_view kColorFile = "VIEW-COLOR-003";

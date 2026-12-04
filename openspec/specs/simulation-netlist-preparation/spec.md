@@ -124,7 +124,7 @@ Compatibility: native
 
 ### Requirement: Net name map
 Every DUT generation SHALL also produce a net-name map with one entry per SPICE node of the DUT netlist. Each entry has four fields:
-- `layoutName`: the node's hierarchical layout name as computed by capability `irsim-interface`, Requirement "Hierarchical node names", relative to the DUT cell. Only that naming rule is used; it applies on every platform, including iPadOS, where the IRSIM interface itself is unavailable (capability `hefesto-ipad-feature-scope`)
+- `layoutName`: the node's hierarchical layout name as computed by capability `simulation-ui-and-crossprobe`, Requirement "Hierarchical node names", relative to the DUT cell. Only that naming rule is used; it applies on every platform, including iPadOS
 - `spiceName`: the node name as written in the netlist
 - `simName`: the ngspice vector name of that node once it is instantiated as `Xdut`
 - `point`: a hierarchical use path and a point on the node in the layout, from the netlister's name map

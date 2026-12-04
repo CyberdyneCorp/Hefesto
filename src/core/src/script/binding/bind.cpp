@@ -27,6 +27,7 @@
 #include "hefesto/script/pdk/helper_origins.hpp"
 #include "hefesto/script/tcl/sandbox.hpp"
 #include "hefesto/ui/line.hpp"
+#include "hefesto/ui/removed_scope.hpp"
 
 namespace hefesto::script {
 
@@ -36,7 +37,6 @@ using detail::Binding;
 
 constexpr std::string_view kNetgenCode = "SCRIPT-BIND-003";
 constexpr std::string_view kXcircuitCode = "SCRIPT-BIND-004";
-constexpr std::string_view kIrsimCode = "SCRIPT-BIND-005";
 
 // magic.tcl.in before the import: the background-DRC hook, the console
 // stubs of batch mode (added separately), the cross-application flags, the
@@ -338,8 +338,11 @@ void define_tclmagic_commands(const Binding& b) {
   }
 }
 
-// `irsim`, `xcircuit`, `netgen` (decision D-34): diagnostics, no file is
-// sourced (the packages load native libraries, which the sandbox denies).
+// `xcircuit`, `netgen` (decision D-34): diagnostics, no file is sourced (the
+// packages load native libraries, which the sandbox denies). `irsim` belongs
+// to irsim-interface, removed from scope on 2026-12-03: it fails with
+// UI-SCOPE-001 as a dispatched command does (reported; a script error only
+// in strict mode).
 // SCRIPT-API-04 (magic-compat ON): Tcl 8.6's error for `load <file>` when
 // dlopen() cannot open it, as Magic's reference build on Linux reports it.
 // The sandbox never opens the file, so the text is the same for every path
@@ -358,11 +361,10 @@ void define_application_helpers(const Binding& b) {
     std::string_view code;
     std::string_view text;
   };
-  constexpr std::array<Helper, 3> kHelpers{{
+  constexpr std::array<Helper, 2> kHelpers{{
       {"::netgen", kNetgenCode,
        "\"netgen\" is not available in Hefesto; use the built-in \"lvs\" command to compare netlists."},
       {"::xcircuit", kXcircuitCode, "\"xcircuit\" is not available in Hefesto."},
-      {"::irsim", kIrsimCode, "\"irsim\" is not available here (desktop only, capability irsim-interface)."},
   }};
   for (const Helper& h : kHelpers) {
     b.interp.define_command(h.name, [b, h](const cmd::Invocation&) {
@@ -370,6 +372,11 @@ void define_application_helpers(const Binding& b) {
       return cmd::CommandResult::success();
     });
   }
+  b.interp.define_command("::irsim", [b](const cmd::Invocation&) {
+    const diag::Diagnostic removed = ui::removed_from_scope("irsim");
+    b.dispatcher.report(removed);
+    return b.dispatcher.session().strict ? cmd::CommandResult::failure(removed) : cmd::CommandResult::success();
+  });
   b.interp.define_command("::hefesto::_tcl_load_text", [b](const cmd::Invocation& call) {
     return cmd::CommandResult::success(cmd::Value{b.magic_compat() ? tcl_load_failure(call.args) : std::string{}});
   });

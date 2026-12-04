@@ -170,6 +170,7 @@ These capabilities are `native` and have no Magic counterpart. "Evidence" theref
 - Options: no switch-level simulation on iPad | embed IRSIM as a library (it is not designed for that) | map `.sim` to an XSPICE digital netlist.
 - Recommendation: defer. Decide together with Q-LEGACY-71.
 - Resolution: platform — no switch-level simulation on iPadOS; IRSIM is desktop-only and embedded ngspice provides simulation on every platform (same answer as Q-LEGACY-71) (X-4, P-13, 2026-11-07).
+- Moot: capability removed 2026-12-03 (Q-LEGACY-149).
 
 ### Q-SIM-19: [platform] Background execution on iPadOS
 - Kind: platform
@@ -251,6 +252,7 @@ These capabilities are `native` and have no Magic counterpart. "Evidence" theref
 - Recommendation: (a). Probing needs only the names. The command belongs with the rest of the IRSIM interface, which stays M12 (UI-CLIENT-002 is not retired).
 - Resolution: platform — option (a): the hierarchical node-naming function is brought forward into M9, tagged to `irsim-interface` "Hierarchical node names", with no length limit in both `magic-compat` modes (X-2 tier 1); the net name map gets a `layoutName` field computed with that function at each entry's layout point, and a layout probe looks up `layoutName` first and falls back to connectivity when the names differ; `getnode`, `rsim`, `startrsim` and `simcmd` stay in M12. Approved by the user 2026-11-22.
 - Resolution (amendment, approved 2026-11-27): the probe uses `getnode`'s normal naming (preferred label, else the extractor's generated name), never the positional `@=` names of `getnode fast`; a use-path array element outside the array's range fails with `SIM-PROBE-003` `no instance <element> in cell <cell>`; both in both `magic-compat` modes. `simulation-ui-and-crossprobe` "Probing a layout net", scenarios "Probe uses the normal node name" and "Array element outside the array". Approved by the user 2026-11-27.
+- Note (2026-12-03): `irsim-interface` was removed from scope (Q-LEGACY-149); the naming requirements this entry brought forward now live in `simulation-ui-and-crossprobe` ("Hierarchical node names", "Node name preference order"), and `getnode` fails with UI-SCOPE-001 (Q-LEGACY-152). The resolution still governs the probe naming.
 
 ### Q-SIM-25: Simulation input and transport limits
 - Kind: bug

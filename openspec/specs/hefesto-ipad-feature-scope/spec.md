@@ -32,12 +32,10 @@ Compatibility: native
 ### Requirement: Desktop-only features
 These features SHALL be desktop-only in the first iPadOS release:
 - running the digital flow (`digital-flow-run`), which runs external tools, and importing or updating hardened blocks (`digital-flow-block-import`)
-- the channel and gate-array routers and `net2ir` (`router-channel`, `router-gate-array`, `router-net2ir`)
 - plowing (`plow`)
-- the netlist window (`netlist-window`)
-- IRSIM (`irsim-interface`)
-- the Scheme interpreter (`scheme-interpreter`) and OpenAccess (`openaccess`), if they are ever implemented. Both capabilities are informative and Hefesto does not implement them on any platform (roadmap M12), so they are listed here only to keep them off iPadOS.
 - git integration (the git parts of `hefesto-collaboration-and-diff`)
+
+The channel and gate-array routers, `net2ir`, the netlist window, IRSIM, the Scheme interpreter and OpenAccess are not on this list: they were removed from Hefesto's scope on every platform on 2026-12-03 (Q-LEGACY-149), and their Magic commands fail with UI-SCOPE-001 (capability `ui-command-dispatch`, "Commands of removed capabilities").
 
 The `shell` command is not on this list: it runs no process on any platform (capability `cmd-misc-edit` "Shell command").
 

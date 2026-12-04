@@ -66,7 +66,7 @@ Open decisions found by the spec audit are listed in `docs/decisions/audit/DECIS
 
 - Status: decided (2026-11-05)
 - Decision: Hefesto SHALL embed ngspice as a library, so that simulation works on every platform, including iPadOS.
-- IRSIM support remains the legacy desktop path.
+- IRSIM support remains the legacy desktop path. (Superseded 2026-12-03: the IRSIM interface was removed from scope, Q-LEGACY-149; ngspice is the only simulator.)
 
 ## P-8: Collaboration and diff
 
@@ -149,7 +149,7 @@ Open decisions found by the spec audit are listed in `docs/decisions/audit/DECIS
   - the AI agent
 - These are desktop-only at first:
   - the digital flow integration
-  - the legacy tools: channel and gate-array routers, plow, netlist window, IRSIM
+  - the legacy tools: plow (the channel and gate-array routers, the netlist window and IRSIM were removed from scope on 2026-12-03, Q-LEGACY-149)
   - shell commands and git integration
 - The authoritative list is capability `hefesto-ipad-feature-scope`.
 

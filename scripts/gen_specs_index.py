@@ -39,7 +39,9 @@ AREAS = [
     ("UI, display, startup", "UI", ["ui-command", "ui-windows", "ui-tools", "ui-color", "ui-feedback", "ui-wizard", "display-", "app-"]),
     ("Scripting, PCells, Tcl tools", "SCRIPT", ["scripting-", "pcell-", "ui-box", "ui-gui", "readspice"]),
     ("Antenna, mask hints, fonts, 3D, plot", "MISC", ["antenna-", "mask-hints", "font-", "view-", "plot-"]),
-    ("Legacy: routers, plow, wiring, netlist window, IRSIM", "LEGACY", ["router-", "plow", "wiring-", "netlist-window", "irsim-", "scheme-", "openaccess"]),
+    # The channel and gate-array routers, net2ir, the netlist window, IRSIM, the Scheme
+    # interpreter and OpenAccess were removed from scope on 2026-12-03 (Q-LEGACY-149).
+    ("Legacy: maze router, plow, wiring", "LEGACY", ["router-", "plow", "wiring-"]),
 ]
 
 

@@ -22,7 +22,7 @@ Magic implements this as the shared library `tclmagic` loaded into `tclsh`/`wish
 - **THEN** both SHALL return status ok with result `0 0 10 20`
 
 ### Requirement: Command registration in the magic namespace
-For every command of every window client (layout, window-manager, color, netlist, 3D and the others), the system SHALL register a script command named `magic::<fullname>`. `<fullname>` is the first whitespace-delimited word of the command-table entry, for example `magic::box`, `magic::*bypass`, `magic::*flags`. Registration SHALL happen after the layout engine has finished its core initialization. The commands of a window client Hefesto does not provide yet are registered too: the netlist window's `add`, `cleanup`, `cull`, `dnet`, `dterm`, `extract`, `find`, `flush`, `joinnets`, `netlist`, `print`, `pushbutton`, `ripup`, `savenetlist`, `shownet`, `showterms`, `trace`, `verify` and `writeall` (netlist-window, M12), so that from a layout window they fail quietly as in Magic (`magic::shownet` is an error with an empty result) and in a netlist window they report UI-CLIENT-002. Only full names SHALL be registered. Abbreviated command names SHALL NOT be callable as script commands.
+For every command of every window client (layout, window-manager, color, netlist, 3D and the others), the system SHALL register a script command named `magic::<fullname>`. `<fullname>` is the first whitespace-delimited word of the command-table entry, for example `magic::box`, `magic::*bypass`, `magic::*flags`. Registration SHALL happen after the layout engine has finished its core initialization. The commands of capabilities removed from Hefesto's scope are registered too (see ui-command-dispatch "Commands of removed capabilities"): the layout window's `route`, `channels`, `garoute`, `getnode`, `netlist`, `*garoute`, `*groute` and `*seeflags`, and the netlist window's `add`, `cleanup`, `cull`, `dnet`, `dterm`, `extract`, `find`, `flush`, `joinnets`, `netlist`, `print`, `pushbutton`, `ripup`, `savenetlist`, `shownet`, `showterms`, `trace`, `verify` and `writeall`. When run, they fail with UI-SCOPE-001. From a layout window, the netlist window's commands fail quietly as in Magic (`magic::shownet` is an error with an empty result), because they are not layout commands. Only full names SHALL be registered. Abbreviated command names SHALL NOT be callable as script commands.
 Compatibility: exact
 
 The following script commands SHALL also exist:
@@ -168,7 +168,7 @@ Compatibility: exact
 
 #### Scenario: Command for another window type
 - **GIVEN** only a layout window exists
-- **WHEN** a script runs `magic::shownet` (a netlist-window command)
+- **WHEN** a script runs `magic::shownet` (a command of the netlist window client)
 - **THEN** status SHALL be error with an empty message
 
 ### Requirement: Post-command bookkeeping
@@ -477,7 +477,7 @@ Compatibility: exact
 ### Requirement: Generic Tcl helpers defined at startup
 The startup script SHALL define these globally:
 - `echo args`: equivalent to `puts stdout $args`.
-- `irsim`, `xcircuit`, `netgen`: in Magic each sources `$CAD_ROOT/irsim/tcl/irsim.tcl`, the highest-sorted `$CAD_ROOT/xcircuit*/xcircuit.tcl`, or `$CAD_ROOT/netgen/tcl/netgen.tcl` respectively, and prints a multi-line stderr help when the script is missing. Those packages load native libraries, which the sandbox denies, so Hefesto defines them as follows (decision D-34): `netgen` prints a diagnostic that names Hefesto's built-in `lvs` command (capability `lvs-command`) and does not emulate netgen; `irsim` behaves as capability `irsim-interface` specifies (desktop only); `xcircuit` prints a "not available" diagnostic. None of them sources a file.
+- `irsim`, `xcircuit`, `netgen`: in Magic each sources `$CAD_ROOT/irsim/tcl/irsim.tcl`, the highest-sorted `$CAD_ROOT/xcircuit*/xcircuit.tcl`, or `$CAD_ROOT/netgen/tcl/netgen.tcl` respectively, and prints a multi-line stderr help when the script is missing. Those packages load native libraries, which the sandbox denies, so Hefesto defines them as follows (decision D-34): `netgen` prints a diagnostic that names Hefesto's built-in `lvs` command (capability `lvs-command`) and does not emulate netgen; `irsim` fails with UI-SCOPE-001, because the IRSIM interface was removed from scope (see ui-command-dispatch "Commands of removed capabilities"); `xcircuit` prints a "not available" diagnostic. None of them sources a file.
 - `magic::drcstate {option}`: a no-op, redefined by the GUI.
 - `UsingIRSIM`, `UsingXCircuit`, `UsingNetgen`: set to 1 when the namespaces `::irsim`, `::xcircuit` or `::netgen` already exist.
 

@@ -203,8 +203,8 @@ TEST_CASE("the wiring, nettool and pick tables override the box buttons",
   CHECK(text("pick", "Shift_Button2") == "startselect %W copy");
   CHECK(text("pick", "Shift_Button3") == "box move ur cursor");
   CHECK(ui::substitute_window("keepselect %W", ".layout0") == "keepselect .layout0");
-  // Netlist actions report the missing module.
-  CHECK(UiSession::first_error(s.run("netlist select")).starts_with("UI-CLIENT-002:"));
+  // Netlist actions: the netlist tool's capability was removed from scope (Q-LEGACY-151).
+  CHECK(UiSession::first_error(s.run("netlist select")).starts_with("UI-SCOPE-001:"));
   // The pick tool helpers: box gestures outside a drag, drag start and end.
   s.run(ui::substitute_window(text("pick", "Button1"), "0"));
   CHECK(s.calls_of("box").back() == "box move bl cursor");

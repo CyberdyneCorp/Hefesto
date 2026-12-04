@@ -18,7 +18,7 @@ These decisions affect many capabilities. Per-area items are tracked in `open-qu
     - LEF `-tech` layer blocks, PROPERTYDEFINITIONS, SITE blocks and the layer-map winner (`lef-write`)
     - DEF vias, non-default rules and blockages (`def-write`)
     - `.ext` subcell and array `merge` groups (`extract-file-format`)
-    - `.net` netlist files (`netlist-window`)
+    - `.net` netlist files: none since 2026-12-03, because `netlist-window` was removed from scope (Q-LEGACY-149) and Hefesto writes no `.net` file
   - **Memory-address order, and name-keyed order that never affects results.** Hefesto SHALL write these records in a documented deterministic order (sorted by name, then by coordinates). Golden comparison SHALL canonicalize both outputs before comparing. Affected records:
     - `.ext` `cap` records and coupling-capacitor terminal order (address-keyed)
     - flat coupling capacitors and resistor networks (Q-NETLIST-1, -26, -45)
@@ -68,7 +68,7 @@ These decisions affect many capabilities. Per-area items are tracked in `open-qu
   - file coordination
   - app autosave
   - settings instead of environment variables
-- **Desktop-only exceptions:** on iPadOS, `irsim-interface` and `shell` are unavailable. Embedded ngspice provides simulation on every platform.
+- **Desktop-only exceptions:** on iPadOS, `shell` is unavailable (`irsim-interface` was removed from scope on every platform on 2026-12-03, Q-LEGACY-149). Embedded ngspice provides simulation on every platform.
 
 ## X-5: Rendering fidelity
 

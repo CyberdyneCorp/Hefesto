@@ -93,9 +93,14 @@ struct MenuBarInputs {
 [[nodiscard]] std::string collapse_spaces(std::string_view label);
 
 /// The milestone that enables a wrapper command, for the items present but
-/// disabled until a later milestone (Netlist Window: M12; 3D Display is
-/// live since M10); nullopt for the others.
+/// disabled until a later milestone (none left: 3D Display is live since
+/// M10); nullopt for the others.
 [[nodiscard]] std::optional<std::string_view> later_milestone(std::string_view command);
+
+/// True for the wrapper commands of capabilities removed from scope on
+/// 2026-12-03 (Options > Netlist Window, `magic::specialopen netlist`,
+/// Q-LEGACY-151): present but disabled, with a tooltip saying so.
+[[nodiscard]] bool removed_from_scope(std::string_view command);
 
 /// True for the wrapper commands that write the layout (File › Save…, Save as…).
 [[nodiscard]] bool saves_layout(std::string_view command);

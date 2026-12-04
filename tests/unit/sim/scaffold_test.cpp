@@ -136,7 +136,7 @@ TEST_CASE("a waveform measurement of an empty plot fails",
         "SIM-RESULT-005");  // task 13.3 (M9 R2)
 }
 
-TEST_CASE("node_name needs a layout, a technology and a style", "[cap:irsim-interface][req:Hierarchical node names]") {
+TEST_CASE("node_name needs a layout, a technology and a style", "[cap:simulation-ui-and-crossprobe][req:Hierarchical node names]") {
   // Task 14.2 (naming portion) replaced the stub; tests/unit/sim/probe/ covers the naming.
   const auto name = sim::node_name(sim::LayoutSelection{});
   REQUIRE_FALSE(name.ok());

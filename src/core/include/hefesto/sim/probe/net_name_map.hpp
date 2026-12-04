@@ -7,7 +7,7 @@
 // simulation-netlist-preparation "Net name map").
 //
 // One entry per SPICE node of the DUT netlist with four fields: the
-// `layoutName` computed by the irsim-interface naming rule at the entry's
+// `layoutName` computed by the hierarchical naming rule at the entry's
 // point, the netlist's `spiceName`, the ngspice `simName`, and the point.
 // The netlister's name and the hierarchical node name can differ (a
 // case-collision rename, a transistor-terminal name); they are reconciled by
@@ -50,7 +50,7 @@ struct LayoutPoint {
 };
 
 struct NetNameEntry {
-  std::string layout_name;  // `layoutName` (irsim-interface "Hierarchical node names")
+  std::string layout_name;  // `layoutName` (simulation-ui-and-crossprobe "Hierarchical node names")
   std::string spice_name;   // `spiceName`, as written in the netlist
   std::string sim_name;     // `simName`, e.g. "xdut.xinv_0.mid"
   LayoutPoint point;        // `point`, from the netlister's name map

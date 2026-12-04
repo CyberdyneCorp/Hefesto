@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 The Hefesto Authors
 //
-// Hierarchical node names brought forward from irsim-interface (Q-SIM-24
-// (a); design D4 "Two namings, one node", D13; task 14.2 naming portion):
-// "Hierarchical node names", "Node name preference order" and
-// simulation-ui-and-crossprobe "Probe names without length limits".
+// Hierarchical node names (Q-SIM-24 (a); design D4 "Two namings, one node",
+// D13; task 14.2 naming portion): simulation-ui-and-crossprobe "Hierarchical
+// node names", "Node name preference order" (moved from irsim-interface on
+// 2026-12-03, Q-LEGACY-152) and "Probe names without length limits".
 //
 // The selected node is followed through the hierarchy with
 // connect::search_hierarchical (every cell expanded, as getnode's

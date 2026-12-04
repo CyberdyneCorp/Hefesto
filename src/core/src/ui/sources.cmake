@@ -22,6 +22,7 @@ target_sources(hefesto_core PRIVATE
   ${CMAKE_CURRENT_LIST_DIR}/macro_file.cpp
   ${CMAKE_CURRENT_LIST_DIR}/macros.cpp
   ${CMAKE_CURRENT_LIST_DIR}/measure_commands.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/removed_commands.cpp
   ${CMAKE_CURRENT_LIST_DIR}/session_commands.cpp
   ${CMAKE_CURRENT_LIST_DIR}/stack_commands.cpp
   ${CMAKE_CURRENT_LIST_DIR}/tool_commands.cpp

@@ -38,7 +38,7 @@ Sizes are given in requirements, not dates. Each milestone's work is planned as 
 | M9 | LVS, simulation and advanced analog simulation | 17 | 184 | **Desktop Beta** |
 | M10 | 3D, plotting, diff, routing, EM/IR, digital flow | 14 | 150 |  |
 | M11 | AI layout agent | 9 | 36 |  |
-| M12 | Legacy tools | 8 | 102 |  |
+| M12 | Plowing (lower priority, after M11; scope cut 2026-12-03) | 1 | 27 |  |
 | M13 | Tapeout, plugins, operations and Desktop 1.0 hardening | 11 | 106 | **Desktop 1.0** |
 | M14 | iPadOS app (feature scope plus iPad parts of earlier capabilities) | 1 | 4 | **iPad 1.0** |
 
@@ -397,14 +397,35 @@ Round 10 (integration, 2026-11-29, PR #150): Q-SCHEM-73..78 approved; 79 records
 - A qualified provider meets the pass-rate threshold on the AGENT benchmark.
 - The open questions Q-AGENT-1 (analog routing) and Q-AGENT-5 (confidential PDKs) are resolved.
 
-## M12 — Legacy tools
+## M12 — Plowing
 
-**Capabilities:** `router-channel`, `router-gate-array`, `router-net2ir`, `plow`, `netlist-window`, `irsim-interface`, `scheme-interpreter`, `openaccess`
+**Capabilities:** `plow`
+
+**Priority:** lower than the other milestones. It is scheduled after M11.
 
 **Deliverables**
-- **Routers and plow:** the channel router and gate-array router, `net2ir`, and plow.
-- **Netlists and simulation:** the netlist window, and IRSIM on desktop.
-- **Informative-only items:** the Scheme interpreter and OpenAccess are specified as informative. Implement them only if users need them.
+- **Plow:** the `plow` command and its plowing engine (box and selection plows, jogs, the boundary, straightening), the `plowing` technology section, and the `straighten` command's algorithm. `straighten`'s command surface is already in place (`cmd-misc-edit`).
+
+**Exit criteria**
+- The common exit criteria.
+- LEG-PL-01..25 pass, and UI-G-005's `plow` deferral is removed.
+
+**Scope cut (user decision 2026-12-03, Q-LEGACY-149).** M12 was "Legacy tools". These capabilities were removed from scope, because no Hefesto feature needs them:
+
+| Removed | Covered by |
+|---|---|
+| `router-channel` (`route`, `channels`), `router-gate-array` (`garoute`) | digital place-and-route: the M10 digital flow (LibreLane/OpenROAD); analog and netlist routing: the maze router, `iroute` and the `mazeroute` netlist script |
+| `router-net2ir` | `mazeroute`, which routes a `.net` netlist with `iroute` directly |
+| `netlist-window` | `mazeroute` and its maze helper for routing a netlist; LVS for netlist checking |
+| `irsim-interface` | M9's embedded ngspice |
+| `scheme-interpreter`, `openaccess` | nothing needed: both were informative and never planned |
+
+The parts that working features use moved to the specs that own them (OpenSpec change `m12-legacy-scope`):
+- the `router` technology section grammar moved to `tech-file-format`, without the derived values (Q-LEGACY-150);
+- the `.net` format read by `mazeroute` is specified in `scripting-auxiliary-tools`;
+- the hierarchical node naming used by simulation probes moved to `simulation-ui-and-crossprobe` (Q-LEGACY-152).
+
+Every command of the removed capabilities that Magic's Tcl build registers stays registered and fails with UI-SCOPE-001 in both magic-compat modes (Q-LEGACY-151): `route`, `channels`, `garoute`, `getnode`, `netlist`, `*garoute`, `*groute`, `*seeflags`, the netlist window's commands, `specialopen netlist`, `send netlist` and the Tcl `irsim` helper. Their golden cases LEG-CH, LEG-GA, LEG-N2I, LEG-NL and LEG-SIM are retired. Magic's behaviour stays described in `docs/reference/magic/`.
 
 ## M13 — Tapeout, plugins, operations and Desktop 1.0
 

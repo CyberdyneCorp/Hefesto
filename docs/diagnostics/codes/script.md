@@ -103,9 +103,12 @@ through the dispatcher's sinks; Tcl errors of bound commands carry
   than `scale`, `lambda`, `istyle`, `ostyle` and `help`; the M5 scaffold
   moved `cif` to `src/core/src/cif/command/`, where an option not yet
   implemented answers `CORE-NOTIMPL-005`.
-- `SCRIPT-BIND-003`, `SCRIPT-BIND-004`, `SCRIPT-BIND-005` (info): the
-  startup helpers `netgen`, `xcircuit` and `irsim` (decision D-34): Hefesto
-  sources no package; `netgen` names the built-in `lvs` command.
+- `SCRIPT-BIND-003`, `SCRIPT-BIND-004` (info): the startup helpers
+  `netgen` and `xcircuit` (decision D-34): Hefesto sources no package;
+  `netgen` names the built-in `lvs` command.
+- `SCRIPT-BIND-005` (info): retired 2026-12-03. It was the `irsim` helper's
+  note; `irsim` now fails with `UI-SCOPE-001`, because the IRSIM interface
+  was removed from scope (Q-LEGACY-151).
 
 The cross-PDK redefinition warning of a `magic::` procedure (Q-SCRIPT-41)
 is PDKINT's `SCRIPT-PDK-003`; the binding installs its hook and reports it.
@@ -197,7 +200,7 @@ fails when the two disagree.
 | `SCRIPT-BIND-002` | error | Retired in M5, never reused. Was: a `cif` option that needed the CIF reader and writer (the M5 scaffold moved `cif` to cif/command/; unimplemented options answer CORE-NOTIMPL-005). |
 | `SCRIPT-BIND-003` | info | `netgen` is not available; Hefesto's built-in `lvs` command compares netlists. |
 | `SCRIPT-BIND-004` | info | `xcircuit` is not available in Hefesto. |
-| `SCRIPT-BIND-005` | info | `irsim` is not available on this host or in this milestone. |
+| `SCRIPT-BIND-005` | info | Retired 2026-12-03, never reused. Was: `irsim` is not available on this host or in this milestone; `irsim` now fails with UI-SCOPE-001 (irsim-interface removed from scope). |
 | `SCRIPT-PDK-001` | error | A startup file raised a Tcl error; Magic's `Error parsing ...` text, the rest of that file is skipped. |
 | `SCRIPT-PDK-002` | info | A local startup file failed; startup continues without it (Magic's `Bad local startup file`). |
 | `SCRIPT-PDK-003` | warning | A `magic::` procedure defined by one PDK's script was redefined by another PDK's script. |

@@ -182,7 +182,7 @@ Compatibility: exact (caption text)
 
 Bad usage SHALL print `Usage: specialopen [leftx bottomy rightx topy] type [args]` and `Valid window types are:` on standard output and each visible client name, after a tab, on standard error (`netlist`, `color`, `layout`, in that order). The `netlist` client SHALL allow only one window (`Sorry, can't have more than one netlist menu at a time.`).
 
-Hefesto: until the `color` client (capability `ui-color-window`) and the `netlist` client (capability `netlist-window`) exist, `specialopen` of either SHALL fail with VIEW-CLIENT-001 and open nothing; the type names are still listed and matched.
+Hefesto: the `netlist` client's capability was removed from scope on 2026-12-03, so `specialopen netlist` SHALL fail with UI-SCOPE-001 and open nothing, in both `magic-compat` modes (see ui-command-dispatch "Commands of removed capabilities"). The type name is still listed and matched.
 
 Other window commands:
 - `over` SHALL move the pointed window to the front of the stacking order.

@@ -96,7 +96,7 @@ struct LayoutBackend {
   /// Brings extraction (and, in mode rc, resistance extraction) up to date
   /// and netlists the cell.
   std::function<diag::Outcome<DutNetlist>(const LayoutRequest&)> netlist;
-  /// irsim-interface "Hierarchical node names" of the node at `point` of
+  /// simulation-ui-and-crossprobe "Hierarchical node names" of the node at `point` of
   /// `cell` (sim::node_name); `hint` picks the paint (M9 R7).
   std::function<diag::Outcome<std::string>(std::string_view cell, const LayoutPoint& point, const NodeHint& hint)>
       layout_name;

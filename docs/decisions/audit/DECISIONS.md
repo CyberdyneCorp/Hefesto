@@ -366,6 +366,7 @@ Entries are ordered by priority, then by milestone.
 - **Recommendation:** `netgen` prints a diagnostic that names the built-in `lvs` command, and does not emulate it. `irsim` follows `irsim-interface` (desktop-only). `xcircuit` gives a "not available" diagnostic.
 - **Priority:** blocks M4.
 - **Status:** resolved (2026-11-11): as recommended — `netgen` prints a diagnostic naming the built-in `lvs` and does not emulate netgen, `irsim` follows `irsim-interface` (desktop only), `xcircuit` gives a "not available" diagnostic; specified in `scripting-api` "Generic Tcl helpers defined at startup".
+- **Update (2026-12-03):** `irsim-interface` was removed from scope (Q-LEGACY-149); `irsim` now fails with UI-SCOPE-001 (Q-LEGACY-151). The `netgen` and `xcircuit` parts are unchanged.
 
 ### D-35: `getnode` on iPadOS
 
@@ -374,6 +375,7 @@ Entries are ordered by priority, then by milestone.
 - **Options:** (a) move `getnode` and the naming requirements into an always-available capability, such as `extract-nodes-and-labels`, and include it on iPad; (b) keep `getnode` desktop-only.
 - **Recommendation:** (a).
 - **Priority:** blocks M12 (and M14 scope).
+- **Moot:** capability removed 2026-12-03 (Q-LEGACY-149). The naming requirements moved to `simulation-ui-and-crossprobe`, which is available on every platform, and `getnode` is not provided on any platform (Q-LEGACY-152).
 
 ### D-36: `quit -noprompt` from a PDK rc script on iPadOS
 

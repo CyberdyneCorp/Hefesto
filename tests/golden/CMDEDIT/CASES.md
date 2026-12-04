@@ -21,7 +21,8 @@ Every command name registered for the layout client is either covered by a CMDED
 | `cif`, `calma`, `gds` | elsewhere: MASK area |
 | `lef`, `def`, `antennacheck` | elsewhere: LEFDEF / antenna agent |
 | `tech` | elsewhere: tech-loading-and-scaling |
-| `plot`, `plow` (algorithm for `straighten`), `route`, `iroute`, `garoute`, `channels`, `wire`, `netlist`, `getnode`, `rsim`, `simcmd`, `startrsim`, `*garoute`, `*groute`, `*iroute`, `*mzroute`, `*seeflags` | elsewhere: plot/plow/routing/netlist/sim agents |
+| `plot`, `plow` (algorithm for `straighten`), `iroute`, `wire`, `*iroute`, `*mzroute` | elsewhere: plot/plow/routing agents |
+| `route`, `garoute`, `channels`, `netlist`, `getnode`, `*garoute`, `*groute`, `*seeflags` (and the non-Tcl `rsim`, `simcmd`, `startrsim`) | none: capabilities removed from scope 2026-12-03 (Q-LEGACY-149); the Tcl-build commands fail with UI-SCOPE-001 (ui-command-dispatch "Commands of removed capabilities") |
 | `tool` (non-Tcl build only) | elsewhere: ui-* |
 
 Window-client commands (`window`, `view`, `zoom`, `macro`, `undo`, `redo`, …) are not registered in DBWcommands.c and are owned by ui-*.

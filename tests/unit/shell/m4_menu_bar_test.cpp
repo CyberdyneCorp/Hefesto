@@ -132,8 +132,12 @@ TEST_CASE("menu bar items issue the wrapper's commands", "[cap:ui-gui-managers][
 TEST_CASE("later-milestone menu items are present and disabled", "[cap:ui-gui-managers][req:Wrapper menus]") {
   const MenuBarView view = menu_bar_view(gui::wrapper_menus(".layout1"), {}, {}, {});
   // Read GDS and Write GDS arrived in M5 (m5_gds_menu_test.cpp).
+  // The netlist window was removed from scope on 2026-12-03 (Q-LEGACY-151).
   CHECK_FALSE(item(menu(view, "Options"), "Netlist Window")->enabled);
-  CHECK(item(menu(view, "Options"), "Netlist Window")->tooltip == "Netlist Window: arrives in M12");
+  CHECK(item(menu(view, "Options"), "Netlist Window")->tooltip ==
+        "Netlist Window: not supported in Hefesto (removed from scope 2026-12-03)");
+  CHECK(removed_from_scope("magic::specialopen netlist"));
+  CHECK(later_milestone("magic::specialopen netlist") == std::nullopt);
   // 3D Display (`magic::render3d`) arrived in M10 (view3d_models_test.cpp).
   CHECK(item(menu(view, "Options"), "Cell Manager")->enabled);
   CHECK(later_milestone("magic::flush") == std::nullopt);

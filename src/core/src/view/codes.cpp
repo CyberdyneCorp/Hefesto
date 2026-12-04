@@ -18,7 +18,7 @@ using enum Severity;
 // Keep sorted by code. Never renumber or reuse a code once released.
 constexpr std::array kViewCodes = {
     CodeInfo{"VIEW-BOX-001", error, "A view command needs the box and there is none, or the box is in another cell than the window's root."},
-    CodeInfo{"VIEW-CLIENT-001", error, "`specialopen` names a window client that is not available yet (`netlist` arrives with netlist-window)."},
+    CodeInfo{"VIEW-CLIENT-001", error, "Retired 2026-12-03, never reused. Was: `specialopen` names a window client that is not available yet (`netlist`); `specialopen netlist` now fails with UI-SCOPE-001 (netlist-window removed from scope)."},
     CodeInfo{"VIEW-COLOR-001", error, "A color window command names a color index outside the color map (`The colormap only has values from 0 to N (decimal).`)."},
     CodeInfo{"VIEW-COLOR-002", error, "A color window command was run with no color window open or pointed at."},
     CodeInfo{"VIEW-COLOR-003", error, "The color window's `load` or `save` could not read or write the color map file."},
