@@ -1,0 +1,8 @@
+hefesto://cell/%zz
+hefesto://cells?cursor=AQRi
+hefesto://cells?limit=99999
+file:///etc/passwd
+hefesto://
+AQQB
+====
+hefesto://cells?limit=1&cursor=%
