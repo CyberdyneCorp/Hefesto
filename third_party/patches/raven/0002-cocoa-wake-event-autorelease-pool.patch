@@ -1,0 +1,33 @@
+cocoa: release the wake-up event on the thread that makes it
+
+Backport of Raven commit 824be7d0 (PR #306, in Raven v0.3.1).
+rvn_cocoa_wake() makes an autoreleased NSEvent on the calling thread. Only
+the UI thread drains an autorelease pool, so on the render thread (which
+wakes the loop after every frame) and on any thread that calls Rwake_up()
+or Rtask_post(), the event was never released: one NSEvent, about 0.7 KB,
+kept per frame rendered. The body now runs in an autorelease pool of its
+own.
+
+Affects Raven v0.2.3 (019ab35d) and v0.3.0 (c34466db). Carried by Hefesto
+until the pin includes the fix; see cmake/Dependencies.cmake.
+
+--- a/src/platform/cocoa/cocoa_platform.m
++++ b/src/platform/cocoa/cocoa_platform.m
+@@ -1199,8 +1199,15 @@ something arrived (an input or a wake), drain what is already
+     [g_cocoa.pool drain]; g_cocoa.pool = [[NSAutoreleasePool alloc] init];
+ }
+ static void rvn_cocoa_wake(void) {
+-    NSEvent* event = [NSEvent otherEventWithType:NSEventTypeApplicationDefined location:NSZeroPoint modifierFlags:0 timestamp:0 windowNumber:0 context:nil subtype:0 data1:0 data2:0];
+-    [NSApp postEvent:event atStart:YES];
++    /* Called from any thread: the render thread after every frame, worker
++       threads through Rtask_post, the application through Rwake_up. The event
++       is autoreleased on the calling thread, and only the UI thread drains a
++       pool (the pump): without one here, a thread that has none keeps every
++       event for good. */
++    @autoreleasepool {
++        NSEvent* event = [NSEvent otherEventWithType:NSEventTypeApplicationDefined location:NSZeroPoint modifierFlags:0 timestamp:0 windowNumber:0 context:nil subtype:0 data1:0 data2:0];
++        [NSApp postEvent:event atStart:YES];
++    }
+ }
+
+ /* ---------------------------------------------------------------------------

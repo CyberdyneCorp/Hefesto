@@ -80,10 +80,18 @@ FetchContent_Declare(Catch2
 #     The Cocoa accessibility element answered the expanded attribute for
 #     every node, so VoiceOver announced every button and tab as "collapsed"
 #     (macOS sign-off of 2026-12-04); AT-SPI already limits it to expandable
-#     nodes. Drop it when the pin contains an upstream fix.
-cmake_path(SET _raven_patch NORMALIZE
-           "${CMAKE_CURRENT_LIST_DIR}/../third_party/patches/raven/0001-cocoa-a11y-expanded-only-when-expandable.patch")
-set(_raven_apply_patches "${CMAKE_COMMAND}" "-DPATCHES=${_raven_patch}")
+#     nodes. Still needed at v0.3.0. Drop it when the pin contains an upstream fix.
+#   0002-cocoa-wake-event-autorelease-pool.patch
+#     Backport of Raven 824be7d0 (in v0.3.1): the wake-up NSEvent the render
+#     thread posts after every frame was autoreleased on a thread with no
+#     pool, so about 0.7 KB leaked per frame. Drop it with a pin >= v0.3.1.
+# Raven v0.3.0 notes for Hefesto (docs/decisions/raven-go-no-go.md, "Pin bump
+# to v0.3.0"): R_BACKEND_DEFAULT is Metal on macOS when compiled in, so Metal
+# is left out below; Raven Script and the PDF, Chart, MapView and Carousel
+# widgets are always compiled in and add no dependency.
+cmake_path(SET _raven_patch_dir NORMALIZE "${CMAKE_CURRENT_LIST_DIR}/../third_party/patches/raven")
+set(_raven_patches "${_raven_patch_dir}/0001-cocoa-a11y-expanded-only-when-expandable.patch|${_raven_patch_dir}/0002-cocoa-wake-event-autorelease-pool.patch")
+set(_raven_apply_patches "${CMAKE_COMMAND}" "-DPATCHES=${_raven_patches}")
 set(_raven_apply_script -P "${CMAKE_CURRENT_LIST_DIR}/ApplyPatches.cmake")
 FetchContent_Declare(raven
   GIT_REPOSITORY https://github.com/oscar-soirey/Raven.git

@@ -438,6 +438,9 @@ commit at configure time, and each patch file says why it exists:
 - `0001-cocoa-a11y-expanded-only-when-expandable.patch` (`src/platform/cocoa/cocoa_platform.m`):
   the Cocoa accessibility element offers the expanded attribute only for expandable nodes, as
   Raven's AT-SPI bridge does; VoiceOver announced every control as "collapsed" otherwise.
+- `0002-cocoa-wake-event-autorelease-pool.patch` (`src/platform/cocoa/cocoa_platform.m`): a
+  backport of Raven commit 824be7d0 (Raven v0.3.1); the wake-up event posted from the render
+  thread is released in an autorelease pool of its own instead of leaking once per frame.
 
 Raven compiles the following components into the library. Raven marks its own changes to
 `stb_truetype.h` with `Raven:` (three since v0.3.0: the CFF table read within its length,
