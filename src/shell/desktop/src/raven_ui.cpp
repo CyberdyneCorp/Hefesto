@@ -1246,13 +1246,6 @@ struct Window::KeyHook {
   std::function<bool(int, std::uint8_t)> shortcut;
   std::function<void(float, float)> drag_release;
 
-  explicit KeyHook(bool repeat_text) : filter(repeat_text) {}
-
-  static bool text_focus(Rid window) {
-    const Rid focus = Rwindow_get_focused_widget(window);
-    return focus != kNoWidget && Rwidget_get_type(focus) == R_WIDGET_TEXT_INPUT;
-  }
-
   static int on_event(Rid window, const REvent* e, void* user) {
     auto* self = static_cast<KeyHook*>(user);
     switch (e->type) {
@@ -1267,17 +1260,16 @@ struct Window::KeyHook {
         }
         return kFalse;
       case R_EVENT_KEY_DOWN:
-        return self->key_down(window, *e) ? kTrue : kFalse;
+        return self->key_down(*e) ? kTrue : kFalse;
       default:
         return kFalse;
     }
   }
 
   // True: the press is consumed (a shortcut took it, or it repeats one that was).
-  bool key_down(Rid window, const REvent& e) {
-    const std::string again = filter.key_down(static_cast<int>(e.key), e.repeat != 0, text_focus(window));
+  bool key_down(const REvent& e) {
+    filter.key_down(static_cast<int>(e.key), e.repeat != 0);
     if (filter.consumed()) return true;  // a repeat of a press a shortcut took
-    if (!again.empty()) Rwindow_inject_text(window, again.c_str());
     if (!shortcut || e.repeat != 0) return false;
     if (!shortcut(static_cast<int>(e.key), static_cast<std::uint8_t>(e.modifiers))) return false;
     // Its text follows as a text event: it must not reach the widget the
@@ -1288,7 +1280,7 @@ struct Window::KeyHook {
 };
 
 void Window::install_key_hook(std::function<bool(int, std::uint8_t)> shortcut) {
-  key_hook_ = std::make_unique<KeyHook>(window_system() == "cocoa");
+  key_hook_ = std::make_unique<KeyHook>();
   key_hook_->shortcut = std::move(shortcut);
   Rwindow_set_event_hook(id_, &KeyHook::on_event, key_hook_.get());
 }

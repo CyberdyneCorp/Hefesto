@@ -649,9 +649,8 @@ class Window {
  public:
   Window(std::string_view title, int width, int height);
   [[nodiscard]] WidgetId id() const noexcept { return id_; }
-  /// Sees every key before the widgets (Raven's window event hook): drops
-  /// AppKit's function-key text, retypes a held key's text on macOS
-  /// (TextKeyFilter), and offers each key press to `shortcut(key,
+  /// Sees every key before the widgets (Raven's window event hook) and
+  /// offers each key press to `shortcut(key,
   /// modifiers)` (Raven key codes, kMod* bits), which consumes it by
   /// returning true (F6 focus cycling): a consumed press types nothing, its
   /// text and its repeats included (TextKeyFilter::consume).
