@@ -82,5 +82,7 @@ namespace hefesto::diag::area_codes {
 // M13 tapeout area, shared by the four tapeout changes
 // (openspec/changes/m13-tapeout-shuttle/design.md D3).
 [[nodiscard]] std::span<const CodeInfo> tapeout() noexcept;
+// M10 digital flow (openspec/changes/m10-digital-flow/design.md D3).
+[[nodiscard]] std::span<const CodeInfo> digital() noexcept;
 
 }  // namespace hefesto::diag::area_codes

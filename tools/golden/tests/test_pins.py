@@ -21,6 +21,9 @@ SHA256 = r"^[0-9a-f]{64}$"
 # Tools installed from a package, a wheel (m6-lef-def-oasis design D18) or a binary release
 # (OpenVAF, m9-lvs-simulation design D19) instead of built.
 INSTALLED = ("klayout", "gdstk", "openvaf")
+# Tools that run from their own pinned image in a CI job, not from the capture image's Containerfile
+# (LibreLane: the librelane-fixtures job, m10-digital-flow task 6.3).
+OWN_IMAGE = ("librelane",)
 NGSPICE_DIR = Path(__file__).resolve().parents[3] / "third_party" / "ngspice"
 NGSPICE_COPY = CONTAINERFILE.parent / "ngspice"
 
@@ -36,7 +39,7 @@ class PinsTest(unittest.TestCase):
 
     def test_tool_commits_are_full_shas_and_match(self):
         for tool, pin in self.pins["tools"].items():
-            if tool in INSTALLED:
+            if tool in INSTALLED or tool in OWN_IMAGE:
                 continue
             with self.subTest(tool=tool):
                 self.assertRegex(pin["commit"], FULL_SHA)
@@ -151,6 +154,52 @@ class PinsTest(unittest.TestCase):
                 if tool in INSTALLED:
                     self.assertNotIn("commit", pin)  # nothing is built from a commit
                     self.assertTrue(pin["version"])
+
+
+class LibreLanePinTest(unittest.TestCase):
+    """[tools.librelane]: the image of the librelane-fixtures job (m10-digital-flow task 6.3; Q-DIGITAL-32, -19)."""
+
+    def setUp(self):
+        self.pin = load_pins()["tools"]["librelane"]
+
+    def test_image_pinned_by_digest(self):
+        self.assertEqual(self.pin["image"], "ghcr.io/librelane/librelane")
+        self.assertEqual(self.pin["image_tag"], self.pin["version"])
+        for key in ("image_digest", "image_digest_amd64"):
+            self.assertRegex(self.pin[key], r"^sha256:[0-9a-f]{64}$")
+        self.assertNotEqual(self.pin["image_digest"], self.pin["image_digest_amd64"])
+        self.assertEqual(self.pin["platform"], "linux/amd64")
+
+    def test_version_commit_and_tested_set(self):
+        self.assertEqual(self.pin["version"], "3.0.17")
+        self.assertEqual(self.pin["commit"], "8494d4fea0ddd9bee12ea5e42a38b59438c2b128")  # the specs' reference
+        self.assertRegex(self.pin["tag_commit"], FULL_SHA)
+        self.assertEqual(self.pin["tested_versions"], ["3.0.17"])  # exact list (Q-DIGITAL-19)
+        self.assertEqual(self.pin["use"], "ci-only")  # never bundled (Q-DIGITAL-9)
+        self.assertEqual(self.pin["licence"], "Apache-2.0")
+
+    def test_examples_and_cap(self):
+        self.assertEqual(self.pin["examples"], ["spm", "spm-user_project_wrapper"])
+        self.assertEqual(self.pin["max_run_bytes"], 24 * 1024 * 1024)
+
+    def test_pdk_is_the_pinned_ciel_release(self):
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location("fetch_pdk_for_pins", Path(__file__).resolve().parents[3]
+                                                      / "scripts" / "fetch_pdk.py")
+        fetch_pdk = importlib.util.module_from_spec(spec)
+        sys.modules[spec.name] = fetch_pdk
+        spec.loader.exec_module(fetch_pdk)
+        pdk = self.pin["pdk"]
+        # LibreLane 3.0.17's own sky130 commit (pdk_hashes.yaml); Hefesto's data set is recorded beside it.
+        self.assertEqual(pdk["release"], f"sky130-{pdk['pdk_hashes_sky130']}")
+        self.assertEqual(pdk["hefesto_data_set"], fetch_pdk.OPEN_PDKS_PIN)
+        self.assertEqual((pdk["variant"], pdk["scl"]), ("sky130A", "sky130_fd_sc_hd"))
+        names = [a["name"] for a in pdk["assets"]]
+        self.assertEqual(names[0], "common.tar.zst")
+        self.assertIn("sky130_fd_sc_hd.tar.zst", names)
+        for asset in pdk["assets"]:
+            self.assertRegex(asset["sha256"], r"^[0-9a-f]{64}$")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The Hefesto Authors
+# Written by tools/golden/authoring/digital_cases.py; do not edit.
+schema = 1
+id = "DF-IMP-05"
+area = "DIGITAL"
+capability = "digital-flow-block-import"
+requirements = ["Block storage and manifest", "Untrusted block views"]
+status = "hand-r1"
+round = "R1"
+gate = ""
+reference = "hand oracle (rejection diagnostics; no read outside the block)"
+comparators = ["diagnostics list"]
+replay = "cli"
+requires_commands = ["block"]
+note = "A unit test also checks, through a recording file system, that nothing outside blocks/spm/ is read."
+
+[[outputs]]
+path = "expected/hand/oracle.json"
+comparator = "digital-json"
+masks = []

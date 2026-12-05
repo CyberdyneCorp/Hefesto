@@ -1,0 +1,99 @@
+Reading timing models for corner max_tt_025C_1v80…
+Reading timing library for the 'max_tt_025C_1v80' corner at '/pdk/sky130A/libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__tt_025C_1v80.lib'…
+Reading timing models for corner min_ss_100C_1v60…
+Reading timing library for the 'min_ss_100C_1v60' corner at '/pdk/sky130A/libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__ss_100C_1v60.lib'…
+Reading timing models for corner nom_tt_025C_1v80…
+Reading timing library for the 'nom_tt_025C_1v80' corner at '/pdk/sky130A/libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__tt_025C_1v80.lib'…
+[WARNING STA-1140] /pdk/sky130A/libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__tt_025C_1v80.lib line 1, library sky130_fd_sc_hd__tt_025C_1v80 already exists.
+Reading timing models for corner max_ff_n40C_1v95…
+Reading timing library for the 'max_ff_n40C_1v95' corner at '/pdk/sky130A/libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__ff_n40C_1v95.lib'…
+Reading timing models for corner nom_ff_n40C_1v95…
+Reading timing library for the 'nom_ff_n40C_1v95' corner at '/pdk/sky130A/libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__ff_n40C_1v95.lib'…
+[WARNING STA-1140] /pdk/sky130A/libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__ff_n40C_1v95.lib line 1, library sky130_fd_sc_hd__ff_n40C_1v95 already exists.
+Reading timing models for corner max_ss_100C_1v60…
+Reading timing library for the 'max_ss_100C_1v60' corner at '/pdk/sky130A/libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__ss_100C_1v60.lib'…
+[WARNING STA-1140] /pdk/sky130A/libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__ss_100C_1v60.lib line 1, library sky130_fd_sc_hd__ss_100C_1v60 already exists.
+Reading timing models for corner min_tt_025C_1v80…
+Reading timing library for the 'min_tt_025C_1v80' corner at '/pdk/sky130A/libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__tt_025C_1v80.lib'…
+[WARNING STA-1140] /pdk/sky130A/libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__tt_025C_1v80.lib line 1, library sky130_fd_sc_hd__tt_025C_1v80 already exists.
+Reading timing models for corner nom_ss_100C_1v60…
+Reading timing library for the 'nom_ss_100C_1v60' corner at '/pdk/sky130A/libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__ss_100C_1v60.lib'…
+[WARNING STA-1140] /pdk/sky130A/libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__ss_100C_1v60.lib line 1, library sky130_fd_sc_hd__ss_100C_1v60 already exists.
+Reading timing models for corner min_ff_n40C_1v95…
+Reading timing library for the 'min_ff_n40C_1v95' corner at '/pdk/sky130A/libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__ff_n40C_1v95.lib'…
+[WARNING STA-1140] /pdk/sky130A/libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__ff_n40C_1v95.lib line 1, library sky130_fd_sc_hd__ff_n40C_1v95 already exists.
+Reading OpenROAD database at '/design/runs/fixture/35-openroad-cts/SPM_example.odb'…
+Reading design constraints file at '/nix/store/1pkfh3p98m8i3jp642n3bznpjfq65i6m-python3-3.13.9-env/lib/python3.13/site-packages/librelane/scripts/base.sdc'…
+[INFO] Using clock wb_clk_i…
+[INFO] Setting output delay to: 5.0
+[INFO] Setting input delay to: 5.0
+[INFO] Setting load to: 0.033442
+[INFO] Setting clock uncertainty to: 0.25
+[INFO] Setting clock transition to: 0.1499999999999999944488848768742172978818416595458984375
+[INFO] Setting timing derate to: 5.0%
++ repair_timing -verbose -setup -setup_margin 0.05000000000000000277555756156289135105907917022705078125 -max_buffer_percent 50.0
+[INFO RSZ-0100] Repair move sequence: UnbufferMove SizeUpMove SwapPinsMove BufferMove CloneMove SplitLoadMove 
+[INFO RSZ-0098] No setup violations found
++ repair_timing -verbose -hold -setup_margin 0.05000000000000000277555756156289135105907917022705078125 -hold_margin 0.1000000000000000055511151231257827021181583404541015625 -max_buffer_percent 50.0
+[INFO RSZ-0046] Found 216 endpoints with hold violations.
+Iteration | Resized | Buffers | Cloned Gates |   Area   |   WNS   |   TNS   | Endpoint
+--------------------------------------------------------------------------------------
+        0 |       0 |       0 |            0 |    +0.0% |   0.011 |   0.000 | _1397_/D
+       10 |       0 |       9 |            0 |    +0.5% |   0.017 |   0.000 | _1515_/D
+       20 |       0 |      19 |            0 |    +1.2% |   0.020 |   0.000 | _1411_/D
+       30 |       0 |      30 |            0 |    +1.8% |   0.030 |   0.000 | _1369_/D
+       40 |       0 |      46 |            0 |    +2.8% |   0.039 |   0.000 | _1371_/D
+       50 |       0 |      60 |            0 |    +3.7% |   0.042 |   0.000 | _1425_/D
+       60 |       0 |      72 |            0 |    +4.4% |   0.044 |   0.000 | _1383_/D
+       70 |       0 |      87 |            0 |    +5.3% |   0.045 |   0.000 | _1395_/D
+       80 |       0 |     100 |            0 |    +6.1% |   0.047 |   0.000 | _1525_/D
+       90 |       0 |     113 |            0 |    +6.9% |   0.050 |   0.000 | _1399_/D
+      100 |       0 |     124 |            0 |    +7.6% |   0.054 |   0.000 | _1465_/D
+      110 |       0 |     136 |            0 |    +8.3% |   0.056 |   0.000 | _1480_/D
+      120 |       0 |     147 |            0 |    +9.0% |   0.058 |   0.000 | _1459_/D
+      130 |       0 |     155 |            0 |    +9.5% |   0.059 |   0.000 | _1468_/D
+      140 |       0 |     164 |            0 |   +10.0% |   0.061 |   0.000 | _1537_/D
+      150 |       0 |     169 |            0 |   +10.3% |   0.065 |   0.000 | _1552_/D
+      160 |       0 |     178 |            0 |   +10.9% |   0.069 |   0.000 | _1563_/D
+      170 |       0 |     181 |            0 |   +11.0% |   0.076 |   0.000 | _1578_/D
+      180 |       0 |     184 |            0 |   +11.2% |   0.077 |   0.000 | _1365_/D
+      190 |       0 |     194 |            0 |   +11.8% |   0.079 |   0.000 | _1593_/D
+      200 |       0 |     203 |            0 |   +12.4% |   0.079 |   0.000 | _1571_/D
+      210 |       0 |     212 |            0 |   +12.9% |   0.083 |   0.000 | _1587_/D
+    final |       0 |     216 |            0 |   +13.2% |   0.100 |   0.000 | _1534_/D
+--------------------------------------------------------------------------------------
+[INFO RSZ-0032] Inserted 216 hold buffers.
++ detailed_placement -max_displacement  500 100 
+Placement Analysis
+---------------------------------
+total displacement        535.6 u
+average displacement        0.1 u
+max displacement            5.0 u
+original HPWL           65613.3 u
+legalized HPWL          67351.2 u
+delta HPWL                    3 %
+
+[INFO DPL-0020] Mirrored 793 instances
+[INFO DPL-0021] HPWL before           67351.2 u
+[INFO DPL-0022] HPWL after            65560.9 u
+[INFO DPL-0023] HPWL delta               -2.7 %
+Setting global connections for newly added cells…
+[INFO] Setting global connections...
+[INFO ODB-0403] 864 connections made, 0 conflicts skipped.
+Updating metrics…
+Cell type report:                       Count       Area
+  Fill cell                               424    1591.53
+  Tap cell                               4815    6024.53
+  Buffer                                   38     190.18
+  Clock buffer                             59     755.72
+  Timing Repair Buffer                    527    5084.88
+  Inverter                                208     780.75
+  Clock inverter                            4      48.80
+  Sequential cell                         235    6009.51
+  Multi-Input combinational cell          678    5692.96
+  Total                                  6988   26178.86
+Writing OpenROAD database to '/design/runs/fixture/37-openroad-resizertimingpostcts/SPM_example.odb'…
+Writing netlist to '/design/runs/fixture/37-openroad-resizertimingpostcts/SPM_example.nl.v'…
+Writing powered netlist to '/design/runs/fixture/37-openroad-resizertimingpostcts/SPM_example.pnl.v'…
+Writing layout to '/design/runs/fixture/37-openroad-resizertimingpostcts/SPM_example.def'…
+Writing timing constraints to '/design/runs/fixture/37-openroad-resizertimingpostcts/SPM_example.sdc'…

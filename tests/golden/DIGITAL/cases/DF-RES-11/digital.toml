@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The Hefesto Authors
+# Written by tools/golden/authoring/digital_cases.py; do not edit.
+schema = 1
+id = "DF-RES-11"
+area = "DIGITAL"
+capability = "digital-flow-results"
+requirements = ["Mapping results to layout"]
+status = "pending-r3"
+round = "R3"
+gate = ""
+reference = "hand-made report files (spec grammars) plus the captured reports"
+comparators = ["digital-json"]
+replay = "none"
+requires_commands = []

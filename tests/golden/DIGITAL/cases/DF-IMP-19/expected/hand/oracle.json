@@ -1,0 +1,92 @@
+{
+  "schema": 1,
+  "id": "DF-IMP-19",
+  "pdk": {
+    "name": "sky130A",
+    "version": "5740c4a81c42f9fe4af5ef2ee258a99151053d28",
+    "scl": "sky130_fd_sc_hd"
+  },
+  "steps": [
+    {
+      "name": "block loaded on first use",
+      "mode": "unit",
+      "operation": {
+        "project": "lazy",
+        "commands": [
+          "load top"
+        ]
+      },
+      "expect": {
+        "manifests_read": [
+          "blocks/spm/block.json",
+          "blocks/sram/block.json"
+        ],
+        "views_read": [
+          "blocks/spm/gds/spm.gds",
+          "blocks/spm/lef/spm.lef"
+        ],
+        "not_read": [
+          "blocks/sram/gds/sram.gds",
+          "blocks/sram/lef/sram.lef"
+        ]
+      }
+    },
+    {
+      "name": "cell file shadowed by a block",
+      "mode": "cli",
+      "args": [
+        "--no-log",
+        "--diagnostics=json",
+        "--project=shadow",
+        "-c",
+        "load shadow/top"
+      ],
+      "expect": {
+        "diagnostics": [
+          {
+            "code": "DIGITAL-BLOCK-012",
+            "contains": [
+              "spm.mag",
+              "blocks/spm/block.json"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "oversized manifest",
+      "mode": "cli",
+      "args": [
+        "--no-log",
+        "--diagnostics=json",
+        "--project=big",
+        "-c",
+        "block list"
+      ],
+      "expect": {
+        "diagnostics": [
+          {
+            "code": "DIGITAL-BLOCK-018",
+            "contains": [
+              "1 MiB"
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "facts": {
+    "lazy": "both manifests are indexed; only spm's views are read when top uses spm (Q-DIGITAL-12)",
+    "shadow": "blocks are found before the cell search path; spm.mag is ignored with a warning",
+    "big": "block.json of 2 MiB > the 1 MiB limit: spm unavailable, the project opens (Q-DIGITAL-18)"
+  },
+  "generated": [
+    {
+      "path": "big/blocks/spm/block.json",
+      "from": "big/blocks/spm/block.json.src",
+      "pad_to": 2097152,
+      "recipe": "the source without its final '}\\n', spaces, then '}\\n'",
+      "sha256": "7b8b174cbfbe779388128f3cf3382e3d1b522e5d517de015de44fab926c36155"
+    }
+  ]
+}

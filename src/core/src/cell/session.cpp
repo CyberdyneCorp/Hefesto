@@ -10,6 +10,15 @@ namespace hefesto::cell {
 CellSession::CellSession() = default;
 CellSession::~CellSession() = default;
 
+CellResolver* find_resolver(const CellResolvers& resolvers, std::string_view id) noexcept {
+  for (const auto& resolver : resolvers) {
+    if (resolver && resolver->id() == id) {
+      return resolver.get();
+    }
+  }
+  return nullptr;
+}
+
 FileHost& CellSession::file_host() {
   if (host) {
     return *host;

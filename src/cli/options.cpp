@@ -28,6 +28,7 @@ class ArgParser {
     }
     check_shuttle();
     check_netlist();
+    check_block_import();
     return std::move(result_);
   }
 
@@ -85,7 +86,7 @@ class ArgParser {
     } else if (is_option(arg, "--strip-reflibs")) {
       set_value(arg, "--strip-reflibs",
                 [this](std::string_view v) { result_.options.strip_reflibs = std::filesystem::path{v}; });
-    } else if (!parse_netlist_option(arg) && !parse_shuttle_option(arg)) {
+    } else if (!parse_netlist_option(arg) && !parse_shuttle_option(arg) && !parse_block_import_option(arg)) {
       fail("unknown option '" + std::string{arg} + "'");
     }
   }
@@ -239,6 +240,43 @@ class ArgParser {
     }
   }
 
+  // --block-import <source> and --name <n> (m10-digital-flow task 5.6);
+  // false when `arg` is neither.
+  bool parse_block_import_option(std::string_view arg) {
+    if (is_option(arg, "--block-import")) {
+      set_value(arg, "--block-import", [this](std::string_view v) { block_import_.source = std::string{v}; });
+      block_import_given_ = true;
+    } else if (is_option(arg, "--name")) {
+      set_value(arg, "--name", [this](std::string_view v) { block_import_.name = std::string{v}; });
+    } else {
+      return false;
+    }
+    return true;
+  }
+
+  // --block-import takes no scripts, layout files, --magic, --netlist or
+  // --shuttle; --name needs --block-import.
+  void check_block_import() {
+    if (result_.error) {
+      return;
+    }
+    const auto& o = result_.options;
+    if (!block_import_given_) {
+      if (block_import_.name) {
+        fail("--name needs --block-import");
+      }
+      return;
+    }
+    if (netlist_given_ || shuttle_given_ || !o.sources.empty() || !o.files.empty() || o.magic_mode) {
+      fail("--block-import takes no scripts, layout files, --magic, --netlist or --shuttle");
+      return;
+    }
+    block_import_.project = o.project ? o.project->string() : std::string{};
+    result_.options.block_import = block_import_;
+  }
+
+  bool block_import_given_ = false;
+  digital::CliBlockImportOptions block_import_;
   std::span<const std::string_view> args_;
   std::size_t index_ = 0;
   bool options_ended_ = false;
@@ -271,6 +309,7 @@ std::string usage_text() {
          "       hefesto-cli [options] --netlist <file.sch> [-o <out>] [--lvs] [--pdk <name>]\n"
          "       hefesto-cli [options] --shuttle <profile> -o <folder> [--top <cell>] [--slot <name>]\n"
          "                   [--zip <file>] [--draft]\n"
+         "       hefesto-cli [options] --block-import <source> [--name <n>]\n"
          "\n"
          "Runs Hefesto command scripts headless. Startup (settings, technology,\n"
          "layout files) runs first; then scripts and -c commands run in\n"
@@ -307,6 +346,10 @@ std::string usage_text() {
          "                            --top <cell>, --slot <name>, --zip <file>, --draft\n"
          "                            as `shuttle export`; exits 0 written and ready,\n"
          "                            1 written but not ready, 2 nothing written\n"
+         "  --block-import <source>   import a hardened block (a run's final/ folder, a\n"
+         "                            configuration's MACROS entry, or a LEF/GDS file)\n"
+         "                            into the project's blocks/; --name <n> names it;\n"
+         "                            exits 0 imported, 1 refused\n"
          "  --strip-reflibs <dir>     remove the GDS_START/GDS_END lines of every .mag\n"
          "                            file in <dir> (reference-library stripper) and exit\n"
          "  --log-dir=<dir>           session log directory (default: app storage)\n"

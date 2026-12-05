@@ -16,6 +16,7 @@
 
 #include "hefesto/diag/format.hpp"
 #include "hefesto/tapeout/shuttle/cmd/commands.hpp"
+#include "hefesto/digital/cmd/commands.hpp"
 
 namespace hefesto::cli {
 
@@ -85,6 +86,10 @@ struct Options {
   /// (tapeout-shuttle-packages "Shuttle export command"). --project is the
   /// global option.
   std::optional<tapeout::shuttle::CliShuttleOptions> shuttle;
+  /// --block-import <source> [--name <n>]: import a hardened block into the
+  /// project (--project or the current folder) and exit 0, or 1 on failure
+  /// (digital-flow-block-import "Block commands", Q-DIGITAL-11).
+  std::optional<digital::CliBlockImportOptions> block_import;
   diag::Format diagnostics = diag::Format::text;
   std::optional<std::filesystem::path> log_dir;
   bool no_log = false;

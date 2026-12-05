@@ -1,0 +1,18 @@
+{
+    "DESIGN_NAME": "top",
+    "MACROS": {
+        "spm": {
+            "gds": [
+                "dir::macros/spm/spm.gds"
+            ],
+            "lef": [
+                "dir::macros/spm/spm.lef"
+            ],
+            "lib": {
+                "*_tt_025C_1v80": [
+                    "dir::macros/spm/spm.lib"
+                ]
+            }
+        }
+    }
+}

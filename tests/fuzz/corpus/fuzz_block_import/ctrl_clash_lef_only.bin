@@ -1,0 +1,57 @@
+WVERSION 5.7 ;
+BUSBITCHARS "[]" ;
+MACRO blk
+  CLASS BLOCK ;
+  ORIGIN 0 0 ;
+  SIZE 100 BY 80 ;
+  PIN a
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER metal1 ;
+        RECT 0 10 2 12 ;
+    END
+  END a
+  PIN b
+    DIRECTION INPUT ;
+    PORT
+      LAYER metal1 ;
+        RECT 0 20 2 22 ;
+    END
+  END b
+  PIN y
+    DIRECTION OUTPUT ;
+    PORT
+      LAYER metal1 ;
+        RECT 98 10 100 12 ;
+    END
+  END y
+  PIN data[3]
+    DIRECTION INPUT ;
+    PORT
+      LAYER metal1 ;
+        RECT 0 30 2 32 ;
+    END
+  END data[3]
+  PIN VPWR
+    DIRECTION INOUT ;
+    USE POWER ;
+    PORT
+      LAYER metal2 ;
+        RECT 0 78 100 80 ;
+    END
+  END VPWR
+  PIN VGND
+    DIRECTION INOUT ;
+    USE GROUND ;
+    PORT
+      LAYER metal2 ;
+        RECT 0 0 100 2 ;
+    END
+  END VGND
+  OBS
+    LAYER metal2 ;
+      RECT 10 10 90 70 ;
+  END
+END blk
+END LIBRARY

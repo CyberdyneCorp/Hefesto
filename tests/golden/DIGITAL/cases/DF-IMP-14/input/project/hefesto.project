@@ -1,0 +1,12 @@
+{
+  "format": "hefesto.project",
+  "pdk": {
+    "family": "sky130",
+    "libraries": [
+      "sky130_fd_sc_hd"
+    ],
+    "variant": "sky130A",
+    "version": "5740c4a81c42f9fe4af5ef2ee258a99151053d28"
+  },
+  "version": 1
+}

@@ -2,6 +2,7 @@
 // Copyright 2026 The Hefesto Authors
 
 #include "hefesto/shell/canvas_overlay.hpp"
+#include "hefesto/shell/digital_halo_overlay.hpp"
 
 #include <algorithm>
 #include <array>
@@ -551,3 +552,15 @@ std::vector<PixelSpan> nonzero_spans(const std::vector<std::vector<PixelPoint>>&
 }
 
 }  // namespace hefesto::shell
+
+// --- M10 digital flow (openspec/changes/m10-digital-flow task 7.3, SHELL): the halo overlay ----
+
+namespace hefesto::shell::digital {
+
+std::vector<HaloPixels> halo_overlay_pixels(const render::Camera& camera, double pixel_ratio) {
+  std::vector<HaloPixels> out;
+  for (const HaloOutline& h : visible_halos()) out.push_back({h.instance, world_to_pixels(camera, h.halo, pixel_ratio)});
+  return out;
+}
+
+}  // namespace hefesto::shell::digital

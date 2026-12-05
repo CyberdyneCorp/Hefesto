@@ -1,0 +1,48 @@
+VERSION 5.7 ;
+NAMESCASESENSITIVE ON ;
+BUSBITCHARS "[]" ;
+DIVIDERCHAR "/" ;
+MACRO dbus
+  CLASS BLOCK ;
+  FOREIGN dbus ;
+  ORIGIN 0 0 ;
+  SIZE 20 BY 20 ;
+  PIN VPWR
+    DIRECTION INOUT ;
+    USE POWER ;
+    PORT
+      LAYER met1 ;
+        RECT 0 18 2 20 ;
+    END
+  END VPWR
+  PIN VGND
+    DIRECTION INOUT ;
+    USE GROUND ;
+    PORT
+      LAYER met1 ;
+        RECT 0 0 2 2 ;
+    END
+  END VGND
+  PIN data[3]
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER met1 ;
+        RECT 0 8 1 9 ;
+    END
+  END data[3]
+  PIN en
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER met1 ;
+        RECT 19 8 20 9 ;
+    END
+  END en
+  OBS
+    LAYER met1 ;
+      RECT 5 5 15 15 ;
+  END
+END dbus
+
+END LIBRARY

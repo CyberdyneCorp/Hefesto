@@ -1,0 +1,37 @@
+
+Magic 8.3 revision 694 - Compiled on Fri Dec  4 10:45:52 UTC 2026.
+Starting magic under Tcl interpreter
+Using the terminal as the console.
+WARNING: RLIMIT_NOFILE is above 1024 and Tcl_Version<9 this may cause runtime issues [rlim_cur=65536]
+Using NULL graphics device.
+Processing system .magicrc file
+Switching to WIRING tool.
+Switching to NETLIST tool.
+Switching to PICK tool.
+Switching to BOX tool.
+Sourcing design .magicrc for technology sky130A ...
+2 Magic internal units = 1 Lambda
+Input style sky130(): scaleFactor=2, multiplier=2
+The following types are not handled by extraction and will be treated as non-electrical types:
+    ubm 
+Scaled tech values by 2 / 1 to match internal grid scaling
+Loading sky130A Device Generator Menu ...
+Loading "input/commands.tcl" from command line.
+0 {}
+0 {}
+0 {}
+Warning: Calma reading is not undoable!  I hope that's OK.
+Library written using GDS-II Release 6.0
+Library name: spm
+Reading "sky130_fd_sc_hd__inv_1".
+Reading "spm".
+0 {}
+Reading LEF data from file input/spm.lef.
+This action cannot be undone.
+LEF read: Processed 58 lines.
+0 {}
+0 writeable
+0 writeable
+0 {{LEFclass BLOCK} {FIXED_BBOX 0 0 20000 16000} {GDS_FILE input/spm.gds} {GDS_END 1498} {GDS_START 348}}
+Created database archive file full.mag
+0 {}

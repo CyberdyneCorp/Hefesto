@@ -979,3 +979,17 @@ TEST_CASE("the executable folder comes from the operating system",
   std::filesystem::current_path(saved);
   CHECK(after == before);
 }
+
+// Regression (m10-digital-flow round 1, Q-DIGITAL-12): `block` commands used
+// the working directory's blocks/ even when --project named another folder;
+// the opened project's block manifests are now indexed when it opens.
+TEST_CASE("the opened project's blocks are indexed at startup",
+          "[cap:digital-flow-block-import][req:Block discovery and loading]") {
+  ScratchDir dir;
+  write_file(dir.path() / "hefesto.project", R"({"format":"hefesto.project","version":1})");
+  std::filesystem::create_directories(dir.path() / "blocks" / "bad");
+  write_file(dir.path() / "blocks" / "bad" / "block.json", "{");
+  const Run r = run_cli({"--no-log", "--project=" + dir.str(), "-c", "block list"});
+  INFO(r.err);
+  CHECK(r.err.find("DIGITAL-BLOCK-002") != std::string::npos);  // the unreadable manifest is isolated and reported
+}

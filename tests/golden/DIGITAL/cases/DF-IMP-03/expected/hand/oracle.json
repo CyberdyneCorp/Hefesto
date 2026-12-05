@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "id": "DF-IMP-03",
+  "pdk": {
+    "name": "sky130A",
+    "version": "5740c4a81c42f9fe4af5ef2ee258a99151053d28",
+    "scl": "sky130_fd_sc_hd"
+  },
+  "steps": [
+    {
+      "name": "import an entry without LEF",
+      "mode": "cli",
+      "args": [
+        "--no-log",
+        "--diagnostics=json",
+        "--project=project",
+        "-c",
+        "block import design/config.json -macro sram"
+      ],
+      "expect": {
+        "diagnostics": [
+          {
+            "code": "DIGITAL-BLOCK-001",
+            "contains": [
+              "LEF"
+            ]
+          }
+        ],
+        "absent": [
+          "project/blocks/sram"
+        ]
+      }
+    }
+  ],
+  "facts": {
+    "rule": "a source with no LEF view is refused (Import sources); nothing is created"
+  }
+}

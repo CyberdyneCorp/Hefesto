@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The Hefesto Authors
+# Written by tools/golden/authoring/digital_cases.py; do not edit.
+schema = 1
+id = "DF-MS-04"
+area = "DIGITAL"
+capability = "digital-flow-mixed-signal"
+requirements = ["Extraction with blocks"]
+status = "pending-r3"
+round = "R3"
+gate = ""
+reference = "hand oracle, and DF-MS-12"
+comparators = ["spice_canonical"]
+replay = "none"
+requires_commands = []

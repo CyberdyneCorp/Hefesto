@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The Hefesto Authors
+# Written by tools/golden/authoring/digital_cases.py; do not edit.
+schema = 1
+id = "DF-MS-09"
+area = "DIGITAL"
+capability = "digital-flow-mixed-signal"
+requirements = ["Export for top-level digital flows"]
+status = "live-r4"
+round = "R4"
+gate = ""
+reference = "ldo package in a spm-user_project_wrapper variant (librelane-fixtures job)"
+comparators = ["LibreLane status", "Magic DRC and Netgen LVS metrics 0"]
+replay = "none"
+requires_commands = []
+note = "Live case (task 6.5)."

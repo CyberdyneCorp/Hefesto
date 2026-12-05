@@ -1,0 +1,40 @@
+{
+  "schema": 1,
+  "id": "DF-IMP-10",
+  "pdk": {
+    "name": "sky130A",
+    "version": "5740c4a81c42f9fe4af5ef2ee258a99151053d28",
+    "scl": "sky130_fd_sc_hd"
+  },
+  "steps": [
+    {
+      "name": "GDS write with the full block",
+      "mode": "unit",
+      "operation": {
+        "top": "top",
+        "place": {
+          "block": "spm",
+          "instance": "u_spm"
+        },
+        "commands": [
+          "gds write out.gds"
+        ]
+      },
+      "expect": {
+        "structures_copied": {
+          "spm": {
+            "sha256": "3171a8206136b868e4a1f24f42a5bcd42a2c64ce89effb703ad93585c8ba45af",
+            "bytes": 1186
+          },
+          "sky130_fd_sc_hd__inv_1": {
+            "sha256": "233053e18db147b5863fbcbca2b036da88c6bec15305996a1e397ae75996164f",
+            "bytes": 250
+          }
+        }
+      }
+    }
+  ],
+  "facts": {
+    "rule": "the spm and sky130_fd_sc_hd__inv_1 structures of out.gds are the BGNSTR..ENDSTR bytes of blocks/spm/gds/spm.gds (Read-only block cells; gds-write)"
+  }
+}
