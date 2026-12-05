@@ -455,15 +455,16 @@ class Painted : public Widget {
 
 /// Where a drag started by Painted::on_drag can be dropped: `widget` and its
 /// children (a deeper DropZone takes precedence). Raven highlights the zone
-/// while the callback accepts; the callback stays installed while the
-/// DropZone lives.
+/// while the callback accepts, unless the zone is `quiet` (the application
+/// draws its own: Rdrop_set_highlight_rect with no size, Raven v0.3.0); the
+/// callback stays installed while the DropZone lives.
 class DropZone {
  public:
   enum class Phase : unsigned char { enter, move, leave, drop };
   /// Gets the phase, the pointer in window units, the drag's type and data;
   /// returns whether a drop there is accepted.
   using Callback = std::function<bool(Phase, float x, float y, std::string_view type, std::string_view data)>;
-  DropZone(const Widget& widget, Callback callback);
+  DropZone(const Widget& widget, Callback callback, bool quiet = false);
   ~DropZone();
   DropZone(const DropZone&) = delete;
   DropZone& operator=(const DropZone&) = delete;
@@ -663,12 +664,6 @@ class Window {
   /// returning true (F6 focus cycling): a consumed press types nothing, its
   /// text and its repeats included (TextKeyFilter::consume).
   void install_key_hook(std::function<bool(int, std::uint8_t)> shortcut);
-  /// After install_key_hook: `release(x, y)` (window units) when the left
-  /// button comes up during an in-application drag, before Raven ends it.
-  /// The panel header drag drops through it, so that its drop zones can
-  /// refuse Raven's drop (and its whole-widget highlight) and draw the
-  /// board's band instead.
-  void on_drag_release(std::function<void(float, float)> release);
   /// Closes every open menu and popup.
   void close_popups();
   ~Window();

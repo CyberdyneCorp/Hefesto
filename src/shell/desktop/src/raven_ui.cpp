@@ -957,6 +957,7 @@ void Painted::invalidate() {
 struct DropZone::State {
   Rid widget = kNoWidget;
   Callback callback;
+  bool quiet = false;  // accepted without Raven's highlight
 
   static int on_drop(Rid /*target*/, const RDropEvent* e, void* self) {
     auto* state = static_cast<State*>(self);
@@ -969,13 +970,18 @@ struct DropZone::State {
       default: break;
     }
     const std::string_view data = e->text != nullptr ? std::string_view(e->text) : std::string_view();
-    return state->callback(phase, e->x, e->y, e->drag_type, data) ? kTrue : kFalse;
+    const bool accepted = state->callback(phase, e->x, e->y, e->drag_type, data);
+    if (accepted && state->quiet && (phase == Phase::enter || phase == Phase::move)) {
+      Rdrop_set_highlight_rect(0.0F, 0.0F, 0.0F, 0.0F);  // accepted, nothing drawn by Raven
+    }
+    return accepted ? kTrue : kFalse;
   }
 };
 
-DropZone::DropZone(const Widget& widget, Callback callback) : state_(std::make_unique<State>()) {
+DropZone::DropZone(const Widget& widget, Callback callback, bool quiet) : state_(std::make_unique<State>()) {
   state_->widget = widget.id();
   state_->callback = std::move(callback);
+  state_->quiet = quiet;
   Rwidget_set_drop_callback(state_->widget, &State::on_drop, state_.get());
 }
 
@@ -1253,20 +1259,14 @@ bool Popup::is_open() const {
 struct Window::KeyHook {
   TextKeyFilter filter;
   std::function<bool(int, std::uint8_t)> shortcut;
-  std::function<void(float, float)> drag_release;
 
-  static int on_event(Rid window, const REvent* e, void* user) {
+  static int on_event(Rid /*window*/, const REvent* e, void* user) {
     auto* self = static_cast<KeyHook*>(user);
     switch (e->type) {
       case R_EVENT_TEXT:
         return self->filter.text(e->codepoint) ? kFalse : kTrue;
       case R_EVENT_KEY_UP:
         self->filter.key_up(static_cast<int>(e->key));
-        return kFalse;
-      case R_EVENT_MOUSE_UP:
-        if (e->button == R_MOUSE_LEFT && self->drag_release && Rdrag_is_active(window) != kFalse) {
-          self->drag_release(e->x, e->y);
-        }
         return kFalse;
       case R_EVENT_KEY_DOWN:
         return self->key_down(*e) ? kTrue : kFalse;
@@ -1292,10 +1292,6 @@ void Window::install_key_hook(std::function<bool(int, std::uint8_t)> shortcut) {
   key_hook_ = std::make_unique<KeyHook>();
   key_hook_->shortcut = std::move(shortcut);
   Rwindow_set_event_hook(id_, &KeyHook::on_event, key_hook_.get());
-}
-
-void Window::on_drag_release(std::function<void(float, float)> release) {
-  if (key_hook_) key_hook_->drag_release = std::move(release);
 }
 
 void Window::close_popups() {

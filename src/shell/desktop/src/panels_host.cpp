@@ -148,9 +148,9 @@ void MainWindow::build_panels() {
   };
   for (const ui::Widget* zone : {static_cast<const ui::Widget*>(&side_docks_[0]),
                                  static_cast<const ui::Widget*>(&side_docks_[1]), static_cast<const ui::Widget*>(&center_)}) {
-    drop_zones_.push_back(std::make_unique<ui::DropZone>(*zone, drop));
+    drop_zones_.push_back(std::make_unique<ui::DropZone>(*zone, drop, true));
   }
-  for (const auto& strip : strips_) drop_zones_.push_back(std::make_unique<ui::DropZone>(*strip, drop));
+  for (const auto& strip : strips_) drop_zones_.push_back(std::make_unique<ui::DropZone>(*strip, drop, true));
   // The saved layout of the last session (first launch: the default).
   const platform::Path file = platform::default_storage_dir() / std::string(kPanelLayoutFile);
   RestoredLayout restored = restore_panel_layout(ctx_.core.files(), file);
@@ -462,19 +462,27 @@ std::optional<ui::Painted::DragData> MainWindow::begin_panel_drag(const std::str
   return ui::Painted::DragData{std::string(kPanelDragType), id, frame_title(id)};
 }
 
-// Raven's drop zones only report where the pointer is: they refuse the
-// drop, so Raven draws no highlight of its own (it would tint the whole dock
-// or canvas column) and the band is the board's; the release ends the drag
-// through the window hook (end_panel_drag).
+// The drop zones accept the drag quietly (Raven draws no highlight of its
+// own: it would tint the whole dock or canvas column, Raven #95/#104 since
+// the v0.3.0 pin), so the band is the board's and the drop ends the drag
+// (end_panel_drag).
 bool MainWindow::panel_drop(ui::DropZone::Phase phase, float x, float y, std::string_view type) {
   if (type != kPanelDragType || !panel_drag_) return false;
   drop_band_->invalidate();
   if (phase == ui::DropZone::Phase::leave) {  // no band until the pointer is over a zone again
     panel_drag_->cancel();
-  } else {
-    (void)panel_drag_->move(x, y, dock_geometry());
+    return false;
   }
-  return false;
+  (void)panel_drag_->move(x, y, dock_geometry());
+  if (phase == ui::DropZone::Phase::drop) end_panel_drag();
+  return true;
+}
+
+// A panel drag released outside every drop zone ends without a drop.
+void MainWindow::forget_ended_panel_drag() {
+  if (!panel_drag_ || window_.drag_active()) return;
+  panel_drag_.reset();
+  drop_band_->invalidate();
 }
 
 void MainWindow::end_panel_drag() {
@@ -511,7 +519,6 @@ void MainWindow::build_drop_band() {
   drop_band_->set_hit_testable(false);
   window_root_.add(root_);
   window_root_.add(*drop_band_);
-  window_.on_drag_release([this](float, float) { end_panel_drag(); });
 }
 
 void MainWindow::paint_drop_band(ui::Painter& p) const {
