@@ -16,7 +16,7 @@
 #   hefesto::curl                   libcurl 8.23.0, static, HTTPS with the system OpenSSL
 #                                   (Linux only; macOS uses URLSession, hefesto-licensing D-13)
 #   Catch2::Catch2WithMain          Catch2 v3.7.1             (HEFESTO_BUILD_TESTS)
-#   raven::raven                    Raven v0.2.3              (HEFESTO_BUILD_DESKTOP; desktop shell only)
+#   raven::raven                    Raven v0.3.0              (HEFESTO_BUILD_DESKTOP; desktop shell only)
 #   hefesto::cgltf                  cgltf v1.15, header-only (glTF writer of view3d/export)
 #
 # When adding a dependency, also add its notice to THIRD_PARTY_NOTICES.md
@@ -73,7 +73,7 @@ FetchContent_Declare(Catch2
   GIT_TAG fa43b77429ba76c462b1898d6cd2f2d7a9416b14 # v3.7.1
   GIT_PROGRESS FALSE)
 
-# --- Raven v0.2.3 (Apache-2.0), desktop shell only ------------------------
+# --- Raven v0.3.0 (Apache-2.0), desktop shell only ------------------------
 # Patches carried on top of the pin (third_party/patches/raven/, listed in
 # THIRD_PARTY_NOTICES.md):
 #   0001-cocoa-a11y-expanded-only-when-expandable.patch
@@ -87,7 +87,7 @@ set(_raven_apply_patches "${CMAKE_COMMAND}" "-DPATCHES=${_raven_patch}")
 set(_raven_apply_script -P "${CMAKE_CURRENT_LIST_DIR}/ApplyPatches.cmake")
 FetchContent_Declare(raven
   GIT_REPOSITORY https://github.com/oscar-soirey/Raven.git
-  GIT_TAG 019ab35d039897ef427dee89092c5602b99f5abf # v0.2.3
+  GIT_TAG c34466db536219f5ed0e026c4286a1ce27887b57 # v0.3.0
   GIT_PROGRESS FALSE
   PATCH_COMMAND ${_raven_apply_patches} -DSOURCE_DIR=<SOURCE_DIR> ${_raven_apply_script})
 
@@ -197,7 +197,14 @@ if(HEFESTO_BUILD_DESKTOP)
   set(RAVEN_BUILD_TESTS OFF CACHE BOOL "" FORCE)
   set(RAVEN_BUILD_TOOLS OFF CACHE BOOL "" FORCE)
   set(RAVEN_BUILD_WEB OFF CACHE BOOL "" FORCE)
+  # v0.3.0 builds the SDK installer only on request; keep it off explicitly.
+  set(RAVEN_BUILD_INSTALLER OFF CACHE BOOL "" FORCE)
   set(RAVEN_BACKEND_VULKAN ON CACHE BOOL "" FORCE)
+  # Since v0.3.0, R_BACKEND_DEFAULT picks Metal on macOS when it is compiled in.
+  # Hefesto renders the canvas through Vulkan (MoltenVK on macOS) and asks for
+  # R_BACKEND_VULKAN itself (raven_ui.cpp); leaving Metal out of the build keeps
+  # a default-backend window from silently changing renderer.
+  set(RAVEN_BACKEND_METAL OFF CACHE BOOL "" FORCE)
   # Use the Vulkan SDK that enabled the desktop build; never download headers.
   set(RAVEN_FETCH_VULKAN_HEADERS OFF CACHE BOOL "" FORCE)
   set(RAVEN_REBUILD_SHADERS OFF CACHE BOOL "" FORCE)
