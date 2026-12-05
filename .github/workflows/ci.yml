@@ -572,8 +572,10 @@ jobs:
     needs: reference-data
     runs-on: ${{ matrix.os }}
     # macOS legs build, test and replay the golden cases in 18-50 minutes
-    # depending on runner load; 90 leaves headroom as the suite grows.
-    timeout-minutes: 90
+    # depending on runner load. The Linux desktop legs take 60-90 minutes with
+    # a warm ccache and longer on a cold one (a compiler-flag change misses
+    # every object: 92 minutes on gcc-latest, 2026-12-04); 120 leaves headroom.
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
@@ -618,6 +620,14 @@ jobs:
     env:
       CC: ${{ matrix.cc }}
       CXX: ${{ matrix.cxx }}
+      # Split DWARF on the Linux legs. With the M13 fill tests the gcc-latest leg filled its 120 GB free
+      # disk linking fuzz targets ("No space left on device", main run of 79f40f400): every test and fuzz
+      # executable linked a full copy of libhefesto_core.a's debug info. With -gsplit-dwarf the debug info
+      # stays once per object in a .dwo file and executables keep a skeleton, so links are smaller and
+      # faster (-gz, tried first, made the x64 runners slow and unresponsive). CMake reads CFLAGS and
+      # CXXFLAGS as the initial CMAKE_<LANG>_FLAGS.
+      CFLAGS: ${{ startsWith(matrix.os, 'ubuntu') && '-gsplit-dwarf' || '' }}
+      CXXFLAGS: ${{ startsWith(matrix.os, 'ubuntu') && '-gsplit-dwarf' || '' }}
     steps:
       - uses: actions/checkout@v5
 
