@@ -365,3 +365,78 @@ TEST_CASE("Calls run one at a time in arrival order", ORDER_TAGS) {
   CHECK_FALSE(overlapped);
   CHECK(order == std::vector<int>{1, 2, 3, 4, 5, 6, 7, 8, 9, 10});
 }
+
+TEST_CASE("Cancellation after the call committed", CANCEL_TAGS) {
+  // Regression: a cancel that came after the edit was merged into its undo
+  // step (here: while the audit record is written) dropped the response
+  // although the edit stayed applied.
+  test::ServerHarness h{CallQueue::Mode::immediate};
+  add_echo_tool(h);
+  h.audit.on_append = [&h](const AuditRecord& r) {
+    if (r.kind == "tool" && r.request_id == "5") {
+      CHECK(h.queue->cancel(h.server->connection(), "i:5") == CallQueue::CancelResult::signalled);
+    }
+  };
+  h.start();
+  h.initialize();
+  h.send(call(5, "paint", R"({"layer":"metal1"})"));
+  h.send(R"({"jsonrpc":"2.0","id":6,"method":"ping"})");
+  h.lines(3);
+  h.finish();
+  const Json answered = response(h.all(), Json(5));
+  REQUIRE_FALSE(answered.is_null());
+  CHECK(answered["result"]["isError"] == false);
+  CHECK(answered["result"]["content"][0]["text"] == "metal1");
+}
+
+TEST_CASE("A late cancel does not interrupt the next command", CANCEL_TAGS) {
+  // Regression: a cancel that raised the interrupt flag after the call had
+  // lowered it left the flag raised for the next agent command.
+  std::atomic<bool> interrupt{false};
+  CallQueue queue{CallQueue::Mode::immediate};
+  CallQueue::Job job;
+  job.connection = 1;
+  job.id_key = "i:1";
+  job.cancel = std::make_shared<CancelSignal>(&interrupt);
+  job.run = [&queue] { CHECK(queue.cancel(1, "i:1") == CallQueue::CancelResult::signalled); };
+  REQUIRE(queue.push(std::move(job)).ok());
+  CHECK_FALSE(interrupt.load());
+}
+
+TEST_CASE("A committed call ignores a later stop", CANCEL_TAGS) {
+  std::atomic<bool> interrupt{false};
+  CancelSignal signal{&interrupt};
+  REQUIRE(signal.commit());
+  CHECK(signal.committed());
+  signal.request(StopReason::cancelled);
+  CHECK_FALSE(signal.stopped());
+  CHECK(signal.reason() == StopReason::none);
+  CHECK_FALSE(interrupt.load());
+  CHECK(signal.commit());  // idempotent
+  CancelSignal stopped_first;
+  stopped_first.request(StopReason::deadline);
+  CHECK_FALSE(stopped_first.commit());
+  CHECK(stopped_first.reason() == StopReason::deadline);
+}
+
+TEST_CASE("Duplicate id on a method answered inline", LIMIT_TAGS) {
+  // Regression: a ping, tools/list or logging/setLevel with the id of a
+  // queued call was answered, so two responses carried that id.
+  test::ServerHarness h{CallQueue::Mode::manual};
+  add_echo_tool(h);
+  h.start();
+  h.initialize();
+  h.send(call(9, "paint"));
+  h.send(R"({"jsonrpc":"2.0","id":9,"method":"ping"})");
+  h.send(R"({"jsonrpc":"2.0","id":9,"method":"tools/list"})");
+  auto out = h.lines(3);
+  for (std::size_t i = 1; i < 3; ++i) {
+    CHECK(out[i]["id"] == 9);
+    CHECK(out[i]["error"]["code"] == -32600);
+    CHECK(out[i]["error"]["data"]["code"] == "MCP-PROTO-006");
+  }
+  CHECK(h.queue->run_next());
+  out = h.lines(4);
+  CHECK(out[3]["id"] == 9);
+  CHECK(out[3].contains("result"));
+}

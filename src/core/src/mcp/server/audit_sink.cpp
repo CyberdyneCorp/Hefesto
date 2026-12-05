@@ -17,6 +17,9 @@ diag::Status MemoryAuditSink::append(const AuditRecord& record) {
     return diag::make(codes::kAuditNotWritable, "The audit log cannot be written (test sink set to fail).");
   }
   records_.push_back(record);
+  if (on_append) {
+    on_append(record);
+  }
   return diag::Done{};
 }
 

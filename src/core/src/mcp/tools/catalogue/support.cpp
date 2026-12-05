@@ -322,6 +322,34 @@ std::optional<std::string> next_cursor(CursorKind kind, std::size_t next, std::s
   return Cursor{kind, std::to_string(next)}.encode();
 }
 
+WhyPage why_page(const cmd::Value& value, const Page& page) {
+  WhyPage why;
+  const auto* list = std::get_if<cmd::Value::List>(&value.data());
+  if (list == nullptr) {
+    return why;
+  }
+  why.groups = list->size() / 2;
+  const std::size_t end = std::min(why.groups, page.offset + page.limit);
+  for (std::size_t g = std::min(page.offset, end); g < end; ++g) {
+    const cmd::Value& text = (*list)[2 * g];
+    const cmd::Value& areas = (*list)[2 * g + 1];
+    why.tcl.push_back(text);
+    why.tcl.push_back(areas);
+    why.errors.push_back(Json{{"why", tools::tcl_result_text(text)}, {"areas", value_strings(areas)}});
+  }
+  return why;
+}
+
+Json why_page_json(WhyPage& why, const Page& page, Json extra) {
+  Json out = std::move(extra);
+  out["errors"] = std::move(why.errors);
+  const std::size_t next = std::min(why.groups, page.offset + page.limit);
+  if (auto cursor = next_cursor(CursorKind::drc, next, why.groups)) {
+    out["nextCursor"] = *cursor;
+  }
+  return out;
+}
+
 // --- arguments ---------------------------------------------------------------
 
 std::string string_arg(const Json& args, std::string_view key, std::string fallback) {

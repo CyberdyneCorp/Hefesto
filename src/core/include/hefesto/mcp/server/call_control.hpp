@@ -60,24 +60,42 @@ enum class StopReason : std::uint8_t { none, cancelled, deadline, shutdown };
 /// deadline, a signal handler's thread at shutdown). It also raises the
 /// session's interrupt flag (`ui::state(editor).interrupt_pending`), so the
 /// running command stops at its next interrupt check as an Interrupt would.
-/// Tools check stopped() between the commands they run.
+/// Tools check stopped() between the commands they run. Once commit()
+/// succeeded the call's edits are kept and its result is sent: a later
+/// request() is ignored (Q-AGENT-21).
 class CancelSignal {
  public:
   CancelSignal() = default;
   explicit CancelSignal(std::atomic<bool>* interrupt_flag) noexcept : interrupt_(interrupt_flag) {}
 
-  /// Records `reason` unless one is set; raises the interrupt flag.
+  /// Records `reason` unless one is set or the call committed; raises the
+  /// interrupt flag.
   void request(StopReason reason) noexcept;
-  [[nodiscard]] bool stopped() const noexcept { return reason_.load() != StopReason::none; }
-  [[nodiscard]] StopReason reason() const noexcept { return reason_.load(); }
+  /// Marks the call committed unless a stop was requested first; false when
+  /// one was (the caller then rolls the call back).
+  [[nodiscard]] bool commit() noexcept;
+  [[nodiscard]] bool committed() const noexcept { return reason_.load() == kCommitted; }
+  [[nodiscard]] bool stopped() const noexcept {
+    const StopReason r = reason_.load();
+    return r != StopReason::none && r != kCommitted;
+  }
+  [[nodiscard]] StopReason reason() const noexcept {
+    const StopReason r = reason_.load();
+    return r == kCommitted ? StopReason::none : r;
+  }
   /// The interrupt flag raised by request() (may be null).
   void set_interrupt_flag(std::atomic<bool>* flag) noexcept { interrupt_.store(flag); }
   /// True when request() raised the interrupt flag; the call's runner
   /// lowers it again once the call returned, so a late request does not
   /// interrupt the next command.
   [[nodiscard]] bool raised_interrupt() const noexcept { return raised_.load(); }
+  /// Lowers the interrupt flag when request() raised it.
+  void lower_interrupt() noexcept;
 
  private:
+  // The internal state after commit(); never returned by reason().
+  static constexpr auto kCommitted = static_cast<StopReason>(0xff);
+
   std::atomic<StopReason> reason_{StopReason::none};
   std::atomic<std::atomic<bool>*> interrupt_{nullptr};
   std::atomic<bool> raised_{false};

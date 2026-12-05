@@ -232,6 +232,17 @@ diag::Outcome<McpProject> load_mcp_project(const Path& folder, const Path& prefe
   return project;
 }
 
+diag::Status require_tool_sandbox(const platform::FileSystem* script_files) {
+  if (script_files != nullptr) {
+    return diag::Done{};
+  }
+  // Without it agent commands would use the plain file system (the
+  // dispatcher swaps in the sandbox only when one is installed).
+  return diag::make(diag::codes::kCmdInternal,
+                    "the project's sandboxed file system is not installed (the script prelude failed); the MCP "
+                    "server does not start");
+}
+
 namespace {
 
 void error_line(std::FILE* err, const diag::Diagnostic& d) {
@@ -397,6 +408,17 @@ class McpSession {
     return scratch_.get();
   }
 
+  /// Where the absolute project path `path` is on disk: its scratch copy
+  /// with --scratch when that exists.
+  [[nodiscard]] Path real_path(const Path& path) const {
+    if (scratch_ != nullptr) {
+      if (auto copy = scratch_->redirect(path); copy && std::filesystem::exists(*copy)) {
+        return *copy;
+      }
+    }
+    return path;
+  }
+
   /// The names of the cells with unsaved changes (discarded at exit).
   [[nodiscard]] std::vector<std::string> unsaved_cells() const {
     std::vector<std::string> names;
@@ -541,6 +563,9 @@ Served serve(const McpOptions& options, const McpIo& io, const McpProject& proje
                                               write ? safety::PathAccess::write : safety::PathAccess::read);
     return resolved ? diag::Status{diag::Done{}} : diag::Status{resolved.error()};
   };
+  host.file_uri = [&session, folder = project.folder](std::string_view path) {
+    return safety::file_uri(session.real_path(folder / std::string{path}));
+  };
   server.set_host(std::move(host));
   if (project.optin_warning) {
     server.log(*project.optin_warning);
@@ -579,6 +604,10 @@ int run_mcp_server(const McpOptions& options, const McpIo& io, McpProject& proje
   McpSession session{options, project, io.err};
   if (auto started = session.start(); !started) {
     error_line(io.err, started.error());
+    return kExitFailure;
+  }
+  if (auto sandboxed = require_tool_sandbox(session.editor().script.script_files.get()); !sandboxed) {
+    error_line(io.err, sandboxed.error());
     return kExitFailure;
   }
   StdioTransport transport{io.in_fd, guard.mcp_fd()};

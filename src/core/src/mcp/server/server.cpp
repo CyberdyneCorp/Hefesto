@@ -109,8 +109,12 @@ void Server::Impl::log(const diag::Diagnostic& diagnostic) {
     return;
   }
   if (state_.load() == State::awaiting_initialize) {
+    // Bounded: a client streaming lines before `initialize` cannot grow
+    // memory; the overflow is dropped (as at startup, mcp_stdio.cpp).
     const std::lock_guard lock{calls_mutex_};
-    pending_logs_.push_back(diagnostic);
+    if (pending_logs_.size() < kMaxPendingLogs) {
+      pending_logs_.push_back(diagnostic);
+    }
     return;
   }
   Json data = Json::object();

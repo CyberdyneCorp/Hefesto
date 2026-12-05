@@ -10,10 +10,15 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
+#include <chrono>
+#include <functional>
 #include <string>
+#include <string_view>
+#include <utility>
 
 #include "../parity/mcp_fixture.hpp"
 #include "hefesto/mcp/codes.hpp"
+#include "hefesto/mcp/server/call_control.hpp"
 
 namespace {
 
@@ -30,7 +35,79 @@ std::string rects_json(int n) {
   return text + "]";
 }
 
+/// A clock that jumps an hour ahead once `jumped` says so: a call's
+/// deadline passes at the moment something it did becomes visible.
+class JumpClock final : public hefesto::mcp::Clock {
+ public:
+  explicit JumpClock(std::function<bool()> jumped) : jumped_(std::move(jumped)) {}
+  [[nodiscard]] time_point now() const override {
+    return jumped_() ? time_point{} + std::chrono::hours(1) : time_point{};
+  }
+
+ private:
+  std::function<bool()> jumped_;
+};
+
+/// tools/call of `name` whose deadline passes once `jumped` is true.
+hefesto::diag::Outcome<tools::ToolResult> call_until(McpSession& s, std::string_view name, std::string_view arguments,
+                                                    std::function<bool()> jumped) {
+  JumpClock clock{std::move(jumped)};
+  hefesto::mcp::CancelSignal cancel;
+  tools::CallContext ctx = s.context();
+  ctx.clock = &clock;
+  ctx.cancel = &cancel;
+  auto args = hefesto::mcp::parse_json(arguments);
+  REQUIRE(args.ok());
+  return s.tools().call(name, args.value(), ctx);
+}
+
 }  // namespace
+
+TEST_CASE("Cancelled save_cell keeps the old file", "[cap:agent-mcp-server][req:Cancellation, time limits and progress]") {
+  // Regression: a stop after `save` wrote the file dropped the set-aside
+  // original and kept the new file while the call answered "its edits were
+  // undone".
+  const bool compat = GENERATE(true, false);
+  McpSession s{compat};
+  s.edit_new("inv");
+  s.ok("box values 0i 0i 100i 100i; paint metal1; save inv");
+  const std::string saved = s.files().read("inv.mag").value();
+  s.ok("box values 200i 0i 300i 100i; paint metal1");
+  auto& files = s.files();
+  const auto r = call_until(s, "save_cell", R"({"cell":"inv","path":"inv.mag","overwrite":true})", [&files, saved] {
+    const auto now = files.read("inv.mag");
+    return now.ok() && now.value() != saved;  // the new file is written
+  });
+  REQUIRE(r.ok());
+  CHECK(r.value().is_error);
+  CHECK(has_code(r.value(), codes::kTimeLimit));
+  CHECK(s.files().read("inv.mag").value() == saved);
+  CHECK_FALSE(s.files().exists("inv.mag.mcp-replaced"));
+
+  // A file that did not exist before is removed.
+  const auto fresh = call_until(s, "save_cell", R"({"cell":"inv","path":"fresh.mag"})",
+                                [&files] { return files.exists("fresh.mag"); });
+  REQUIRE(fresh.ok());
+  CHECK(has_code(fresh.value(), codes::kTimeLimit));
+  CHECK_FALSE(s.files().exists("fresh.mag"));
+}
+
+TEST_CASE("undo and redo are not cancellable once started", "[cap:agent-mcp-server][req:Cancellation, time limits and progress]") {
+  // Regression: a stop during `undo` left the log moved back while the
+  // call answered "its edits were undone" (the rollback merged nothing).
+  McpSession s;
+  s.edit_new("t");
+  (void)s.ok_call("paint", R"({"layer":"metal1","rects":[[0,0,1,1]]})");
+  auto& undo = s.editor().undo;
+  const auto before = undo.position();
+  const auto r = call_until(s, "undo", "{}", [&undo, before] { return undo.position() < before; });
+  REQUIRE(r.ok());
+  CHECK_FALSE(r.value().is_error);
+  CHECK(undo.position() == before - 1);
+  CHECK(s.layout() == "cell t\n");
+  (void)s.ok_call("redo");  // the undone step is still there to redo
+  CHECK(s.layout().find("paint metal1") != std::string::npos);
+}
 
 TEST_CASE("Decimal read exactly: paint covers the exact rectangle", "[cap:agent-mcp-server][req:Argument units and coordinates]") {
   const bool compat = GENERATE(true, false);

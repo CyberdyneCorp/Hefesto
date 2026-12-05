@@ -56,11 +56,11 @@ std::string undo_step_name(std::string_view tool, std::string_view client) {
 ToolResult run_with_undo_step(CallContext& context, std::string_view tool, const std::function<ToolResult()>& fn) {
   if (context.editor == nullptr) {
     ToolResult result = fn();
-    return context.stopped() ? stopped_result(context.stop_reason(), std::move(result)) : result;
+    return context.commit() ? result : stopped_result(context.stop_reason(), std::move(result));
   }
   const undo::StepMark mark = context.editor->undo.mark();
   ToolResult result = fn();
-  if (context.stopped()) {
+  if (!context.commit()) {
     // The interrupt that stopped the call must not stop the rollback.
     ui::state(*context.editor).interrupt_pending.store(false);
     roll_back(context, mark);

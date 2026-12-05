@@ -27,37 +27,6 @@ namespace {
 using tools::CallContext;
 using tools::ToolResult;
 
-/// One page of `drc listall why`'s value (pairs of why-text and area list).
-struct WhyPage {
-  cmd::Value::List tcl;
-  Json errors = Json::array();
-  std::size_t groups = 0;
-};
-
-WhyPage why_page(const cmd::Value& value, std::size_t offset, std::size_t limit) {
-  WhyPage page;
-  const auto* list = std::get_if<cmd::Value::List>(&value.data());
-  if (list == nullptr) {
-    return page;
-  }
-  page.groups = list->size() / 2;
-  const std::size_t end = std::min(page.groups, offset + limit);
-  for (std::size_t g = std::min(offset, end); g < end; ++g) {
-    const cmd::Value& why = (*list)[2 * g];
-    const cmd::Value& areas = (*list)[2 * g + 1];
-    page.tcl.push_back(why);
-    page.tcl.push_back(areas);
-    Json rects = Json::array();
-    if (const auto* a = std::get_if<cmd::Value::List>(&areas.data())) {
-      for (const cmd::Value& r : *a) {
-        rects.push_back(tools::tcl_result_text(r));
-      }
-    }
-    page.errors.push_back(Json{{"why", tools::tcl_result_text(why)}, {"areas", std::move(rects)}});
-  }
-  return page;
-}
-
 void progress(CallContext& ctx, double step, const char* message) {
   if (ctx.progress != nullptr) {
     ctx.progress->report(step, 4.0, message);
@@ -99,13 +68,11 @@ ToolResult drc_check(CallContext& ctx, const Json& args) {
   if (!run.run("drc", {"listall", "why"})) {
     return run.finish({});
   }
-  WhyPage why = why_page(run.value(), page.value().offset, page.value().limit);
-  Json out{{"count", count}, {"errors", std::move(why.errors)}};
-  const std::size_t next = std::min(why.groups, page.value().offset + page.value().limit);
-  if (auto cursor = support::next_cursor(CursorKind::drc, next, why.groups)) {
-    out["nextCursor"] = *cursor;
-  }
-  return run.finish(tools::tcl_result_text(cmd::Value{std::move(why.tcl)}), std::move(out));
+  support::WhyPage why = support::why_page(run.value(), page.value());
+  Json out = support::why_page_json(why, page.value(), Json{{"count", count}});
+  ToolResult r = run.finish(tools::tcl_result_text(cmd::Value{std::move(why.tcl)}), std::move(out));
+  r.rest_uri = "hefesto://drc/" + root.value()->name();
+  return r;
 }
 
 /// `ext2spice <option> <value>` words of the `options` argument, in a fixed order.
@@ -166,7 +133,7 @@ ToolResult extract(CallContext& ctx, const Json& args) {
   const bool cut = bytes > catalogue::kMaxInlineNetlist;
   ToolResult r = run.finish({}, Json{{"netlist_path", path}, {"bytes", bytes}, {"truncated", cut}});
   if (cut) {
-    text.resize(catalogue::kMaxInlineNetlist);
+    text.resize(tools::utf8_prefix(text, catalogue::kMaxInlineNetlist));
     diag::Diagnostic cut_note = diag::make(codes::kResultCut, "The netlist is " + std::to_string(bytes) +
                                                                   " bytes; the first 1 MiB is inline, the rest is in " +
                                                                   path);
@@ -174,8 +141,8 @@ ToolResult extract(CallContext& ctx, const Json& args) {
     support::add_diagnostic(r, std::move(cut_note));
   }
   support::set_text(r, std::move(text));
-  if (cut) {
-    support::add_resource_link(r, "file:" + path, path, "text/plain");
+  if (cut && ctx.file_uri) {
+    support::add_resource_link(r, ctx.file_uri(path), path, "text/plain");
   }
   return r;
 }

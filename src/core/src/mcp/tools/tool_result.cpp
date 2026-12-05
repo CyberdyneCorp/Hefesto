@@ -10,6 +10,7 @@
 #include <utility>
 #include <variant>
 
+#include "hefesto/mcp/codes.hpp"
 #include "hefesto/mcp/server/cursor.hpp"
 
 namespace hefesto::mcp::tools {
@@ -55,7 +56,69 @@ Json location_json(const diag::Location& location) {
   return nullptr;
 }
 
+diag::Diagnostic cut_note(std::string text) {
+  diag::Diagnostic note = diag::make(codes::kResultCut, std::move(text));
+  note.severity = diag::Severity::warning;
+  return note;
+}
+
+// Cuts the text blocks of `result` to `max` bytes in total; true when cut.
+bool cap_text(ToolResult& result, std::size_t max) {
+  std::size_t left = max;
+  bool cut = false;
+  for (Content& c : result.content) {
+    if (c.kind != Content::Kind::text) {
+      continue;
+    }
+    if (c.text.size() > left) {
+      c.text.resize(utf8_prefix(c.text, left));
+      cut = true;
+    }
+    left -= c.text.size();
+  }
+  return cut;
+}
+
 }  // namespace
+
+std::size_t utf8_prefix(std::string_view text, std::size_t max) noexcept {
+  if (text.size() <= max) {
+    return text.size();
+  }
+  std::size_t end = max;
+  // Back off over continuation bytes (10xxxxxx) to the start of the
+  // sequence the cut falls in, which is then left out whole.
+  while (end > 0 && (static_cast<unsigned char>(text[end]) & 0xC0U) == 0x80U) {
+    --end;
+  }
+  return end;
+}
+
+bool cap_result(ToolResult& result, std::size_t max) {
+  const bool text_cut = cap_text(result, max);
+  const bool structured_cut = result.structured.is_object() && !result.structured.empty() &&
+                              write_json(result.structured).size() > max;
+  if (structured_cut) {
+    result.structured = Json::object();
+  }
+  if (!text_cut && !structured_cut) {
+    return false;
+  }
+  const std::string limit = std::to_string(max) + " bytes";
+  const std::string rest = result.rest_uri.empty() ? std::string{"; page it with cursor and limit"}
+                                                   : "; the whole result is " + result.rest_uri;
+  if (text_cut) {
+    result.diagnostics.push_back(cut_note("The text of the result was cut at " + limit + rest + "."));
+  }
+  if (structured_cut) {
+    result.diagnostics.push_back(
+        cut_note("The structured content of the result is longer than " + limit + " and was left out" + rest + "."));
+  }
+  if (!result.rest_uri.empty()) {
+    result.content.push_back(Content::make_link(result.rest_uri, "rest of the result", "application/json"));
+  }
+  return true;
+}
 
 Content Content::make_text(std::string text) {
   Content c;

@@ -367,7 +367,8 @@ int run_action(const McpOptions& options, const McpIo& io) {
   auto project = load_mcp_project(*options.project, preferences_path(io));
   if (!project) {
     error_line(io.err, project.error());
-    return kExitFailure;
+    // A missing or unresolvable project folder is a usage error (status 2).
+    return project.error().code == diag::codes::kCliUsage ? kExitUsage : kExitFailure;
   }
   McpProject& p = project.value();
   switch (options.action) {

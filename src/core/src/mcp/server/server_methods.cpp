@@ -138,6 +138,13 @@ void Server::Impl::dispatch(rpc::Message message) {
 // The method switch (design D6; cognitive complexity up to 25 allowed).
 void Server::Impl::handle_request(const rpc::Message& message) {
   const std::string& method = message.method;
+  if (in_flight(message.id->key())) {
+    // Any request, also one answered inline, while a call with its id is
+    // queued or running: two responses would carry the same id.
+    send_error(message.id, diag::make(codes::kDuplicateId, "The request id " + write_json(message.id->to_json()) +
+                                                               " is still in progress."));
+    return;
+  }
   if (method == "ping") {
     send(rpc::make_result(*message.id, Json::object()));
     return;
@@ -267,6 +274,11 @@ bool Server::Impl::rate_limited() {
   return false;
 }
 
+bool Server::Impl::in_flight(const std::string& id_key) {
+  const std::lock_guard lock{calls_mutex_};
+  return in_flight_.contains(id_key);
+}
+
 void Server::Impl::finish_call(const std::string& id_key) {
   const std::lock_guard lock{calls_mutex_};
   in_flight_.erase(id_key);
@@ -359,6 +371,7 @@ void Server::Impl::run_tool_call(const rpc::RequestId& id, const Json& params,
   context.audit = &audit_;
   context.provenance = host_.provenance;
   context.check_path = host_.check_path;
+  context.file_uri = host_.file_uri;
   if (const tools::ToolDescriptor* descriptor = registry_.find(name)) {
     context.deadline = tools::call_deadline(*descriptor, arguments, config_.limits, context.clock->now());
     queue_.arm_deadline(connection_, key, context.deadline);

@@ -35,6 +35,10 @@ bool CallContext::stopped() {
   return cancel->stopped();
 }
 
+bool CallContext::commit() {
+  return !stopped() && (cancel == nullptr || cancel->commit());
+}
+
 StopReason CallContext::stop_reason() const noexcept {
   return cancel != nullptr ? cancel->reason() : StopReason::none;
 }

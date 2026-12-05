@@ -5,6 +5,7 @@
 
 #include "hefesto/mcp/safety/paths.hpp"
 
+#include <cctype>
 #include <optional>
 #include <string>
 
@@ -72,6 +73,23 @@ std::optional<platform::Path> file_uri_path(std::string_view uri) {
     return std::nullopt;
   }
   return platform::Path{*decoded};
+}
+
+std::string file_uri(const platform::Path& path) {
+  constexpr std::string_view kHex = "0123456789ABCDEF";
+  std::string out = "file://";
+  for (const char ch : path.generic_string()) {
+    const auto byte = static_cast<unsigned char>(ch);
+    const bool plain = std::isalnum(byte) != 0 || ch == '/' || ch == '-' || ch == '.' || ch == '_' || ch == '~';
+    if (plain && byte < 0x80U) {
+      out += ch;
+    } else {
+      out += '%';
+      out += kHex[byte >> 4U];
+      out += kHex[byte & 0x0FU];
+    }
+  }
+  return out;
 }
 
 diag::Outcome<platform::Path> resolve_tool_path(std::string_view argument, const platform::Path& project,

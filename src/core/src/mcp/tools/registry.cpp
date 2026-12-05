@@ -364,6 +364,7 @@ diag::Outcome<ToolResult> Registry::call(std::string_view name, const Json& argu
     return diag::make(diag::codes::kCmdInternal, "Tool '" + d.name + "' failed internally: " + e.what());
   }
   lower_interrupt(context);
+  (void)cap_result(result, context.effective_limits().max_result_text);  // Q-AGENT-23, Q-AGENT-60
   write_audit(context, d, args, result, start);
   return result;
 }

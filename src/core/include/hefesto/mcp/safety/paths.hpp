@@ -34,4 +34,9 @@ enum class PathAccess { read, write };
 /// accepts (another host, a relative path, a bad escape, a NUL byte).
 [[nodiscard]] std::optional<platform::Path> file_uri_path(std::string_view uri);
 
+/// The `file:///` URI of the absolute path `path` (bytes other than
+/// unreserved characters and `/` percent-encoded); file_uri_path() reads it
+/// back.
+[[nodiscard]] std::string file_uri(const platform::Path& path);
+
 }  // namespace hefesto::mcp::safety

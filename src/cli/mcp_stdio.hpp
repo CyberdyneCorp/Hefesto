@@ -21,6 +21,7 @@
 #include "hefesto/diag/outcome.hpp"
 #include "hefesto/mcp/rpc/transport.hpp"
 #include "hefesto/mcp/safety/optin.hpp"
+#include "hefesto/platform/file_system.hpp"
 #include "mcp_command.hpp"
 
 namespace hefesto::cli {
@@ -77,6 +78,11 @@ class StdioTransport final : public mcp::rpc::Transport {
 
 /// Runs the server for `project` until the end of input or a signal.
 /// Returns the exit status (0; 2 refused to start; 1 other startup failure).
+/// Done when the sandboxed script file system agent commands use is
+/// installed; CMD-INTERNAL-001 otherwise (the server then exits 1 rather than
+/// let agent commands reach the plain file system).
+[[nodiscard]] diag::Status require_tool_sandbox(const platform::FileSystem* script_files);
+
 [[nodiscard]] int run_mcp_server(const McpOptions& options, const McpIo& io, McpProject& project);
 
 }  // namespace hefesto::cli

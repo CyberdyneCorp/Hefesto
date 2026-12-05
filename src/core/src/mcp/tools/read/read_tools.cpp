@@ -227,19 +227,6 @@ ToolResult get_selection(CallContext& ctx, const Json&) {
 }
 
 /// `drc listall why`'s value as [{why, areas}] (areas as their Tcl texts).
-Json why_groups(const cmd::Value& value) {
-  Json errors = Json::array();
-  const auto* list = std::get_if<cmd::Value::List>(&value.data());
-  if (list == nullptr) {
-    return errors;
-  }
-  for (std::size_t i = 0; i + 1 < list->size(); i += 2) {
-    errors.push_back(
-        Json{{"why", tools::tcl_result_text((*list)[i])}, {"areas", support::value_strings((*list)[i + 1])}});
-  }
-  return errors;
-}
-
 /// Restores the box when a read tool that had to move it ends.
 class BoxKeeper {
  public:
@@ -266,12 +253,22 @@ ToolResult drc_why(CallContext& ctx, const Json& args) {
   if (!region) {
     return support::error(region.error());
   }
+  const auto page = support::page_arg(ctx, args, CursorKind::drc);
+  if (!page) {
+    return support::error(page.error());
+  }
   const BoxKeeper keep{*ctx.editor};
   support::Runner run{ctx};
   if (!run.run("box", support::box_args(region.value())) || !run.run("drc", {"listall", "why"})) {
     return run.finish({});
   }
-  return run.finish_with_last(Json{{"errors", why_groups(run.value())}});
+  // Paged by why-text group as drc_check is (Q-AGENT-60); one page of the
+  // default size is the whole `drc listall why` result.
+  support::WhyPage why = support::why_page(run.value(), page.value());
+  Json out = support::why_page_json(why, page.value());
+  ToolResult r = run.finish(tools::tcl_result_text(cmd::Value{std::move(why.tcl)}), std::move(out));
+  r.rest_uri = "hefesto://drc/" + root.value()->name();
+  return r;
 }
 
 ToolResult drc_count(CallContext& ctx, const Json& args) {
