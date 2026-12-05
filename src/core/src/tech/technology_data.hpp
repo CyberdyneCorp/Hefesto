@@ -93,6 +93,9 @@ struct Technology::Data {
   std::size_t table_planes = 0;          // planes stored in the tables below
   std::vector<std::uint8_t> paint;       // [p][t][h]
   std::vector<std::uint8_t> erase;       // [p][t][h]
+  // Rows [p][t] of either table written since compose_init last reset them,
+  // so a repeated compose section resets only those.
+  std::vector<std::uint8_t> touched_rows;  // [p][t]
   std::array<TypeMask, kMaxTileTypes> not_default_paint{};
   std::array<TypeMask, kMaxTileTypes> not_default_erase{};
   std::array<PlaneMask, kMaxTileTypes> paint_planes{};
@@ -130,11 +133,13 @@ struct Technology::Data {
   void set_paint(TileType h, TileType t, std::size_t p, TileType r) noexcept {
     if (p < table_planes) {
       paint[index(p, t, h)] = static_cast<std::uint8_t>(r);
+      touched_rows[p * kMaxTileTypes + t] = 1;
     }
   }
   void set_erase(TileType h, TileType t, std::size_t p, TileType r) noexcept {
     if (p < table_planes) {
       erase[index(p, t, h)] = static_cast<std::uint8_t>(r);
+      touched_rows[p * kMaxTileTypes + t] = 1;
     }
   }
   /// SETPAINT / SETERASE of DBtpaint2.c: only default entries of types on the plane.
