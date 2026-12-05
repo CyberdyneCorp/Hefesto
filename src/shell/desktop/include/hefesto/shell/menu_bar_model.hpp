@@ -116,6 +116,19 @@ struct MenuBarInputs {
 /// the check items' values from the project interpreter.
 [[nodiscard]] MenuBarView session_menu_bar(const editor::EditorState& editor, bool scripts_declined);
 
+/// How an item reads in the bar: its label, with "  (PDK)" after a PDK item
+/// inside one of Magic's menus (a toolkit menu is all PDK), and its
+/// accelerator as display-only shortcut text (Raven's
+/// Rmenu_item_set_shortcut_text since the v0.3.0 pin: shown, never bound,
+/// so the key still reaches the canvas's own macros and text fields).
+struct MenuBarRow {
+  std::string label;
+  std::string shortcut;  // empty: none
+
+  friend bool operator==(const MenuBarRow&, const MenuBarRow&) = default;
+};
+[[nodiscard]] MenuBarRow menu_bar_row(const MenuBarMenu& menu, const MenuBarItem& item);
+
 /// The script choosing `item` runs: a command item its command; a check
 /// item first sets its variable to the toggled value (Tk's checkbutton
 /// -variable), then runs its command.

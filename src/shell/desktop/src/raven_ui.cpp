@@ -2053,7 +2053,20 @@ Rid add_menu_entry(Rid menu, const MenuBarEntry& entry) {
   }
   Rwidget_set_enabled(item, entry.enabled ? kTrue : kFalse);
   if (!entry.description.empty()) Rwidget_set_accessible_description(item, entry.description.c_str());
+  if (!entry.shortcut.empty()) Rmenu_item_set_shortcut_text(item, entry.shortcut.c_str());
   return item;
+}
+
+// A menu of the bar with its divider, title tint and caption row.
+Rid add_bar_menu(Rid bar, const MenuBarMenuSpec& spec) {
+  if (spec.divider_before) (void)Rmenu_bar_add_divider(bar);
+  const Rid menu = Rmenu_add_menu(bar, spec.title.c_str());
+  if (spec.title_color) {
+    const Rgba& c = *spec.title_color;
+    Rmenu_set_title_color(menu, c.r, c.g, c.b, c.a);
+  }
+  if (!spec.header.empty()) (void)Rmenu_add_header(menu, spec.header.c_str());
+  return menu;
 }
 
 }  // namespace
@@ -2064,7 +2077,7 @@ void MenuBar::set_menus(const std::vector<MenuBarMenuSpec>& menus,
   state_->slots.clear();
   state_->on_choose = std::move(on_choose);
   for (std::size_t m = 0; m < menus.size(); ++m) {
-    const Rid menu = Rmenu_add_menu(id_, menus[m].title.c_str());
+    const Rid menu = add_bar_menu(id_, menus[m]);
     for (std::size_t e = 0; e < menus[m].entries.size(); ++e) {
       const MenuBarEntry& entry = menus[m].entries[e];
       if (entry.separator) {

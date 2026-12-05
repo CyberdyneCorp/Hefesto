@@ -764,11 +764,15 @@ struct MenuBarEntry {
   bool checked = false;
   bool enabled = true;
   std::string description;  // accessible description (the item's command)
+  std::string shortcut;     // display-only key text ("d", "^L"); binds nothing
 };
 
 struct MenuBarMenuSpec {
   std::string title;
   std::vector<MenuBarEntry> entries;
+  bool divider_before = false;       // a divider before the title (in-window bar only)
+  std::optional<Rgba> title_color;   // the title's tint (in-window bar only)
+  std::string header;                // a caption row at the top of the menu; empty: none
 };
 
 /// Raven's MenuBar: the system menu bar on macOS (the first MenuBar of the

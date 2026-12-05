@@ -35,6 +35,8 @@
 #include "hefesto/settings/project_settings.hpp"
 #include "hefesto/shell/gui_script.hpp"
 #include "hefesto/shell/menu_bar_model.hpp"
+#include "hefesto/ui/input.hpp"
+#include "hefesto/ui/macros.hpp"
 #include "reference_data.hpp"
 
 using namespace hefesto;
@@ -166,6 +168,41 @@ TEST_CASE("accelerators are shown only for an exact key macro match", "[cap:ui-g
   CHECK(item(menu(view, "Edit"), "Delete")->accelerator == "d");
   CHECK(item(menu(view, "Window"), "Zoom In")->accelerator.empty());
   CHECK(item(menu(view, "Window"), "Redraw")->accelerator == "^L");
+}
+
+// Raven v0.3.0 pin (Raven #94/#103): the bar shows the accelerator as
+// display-only key text next to the label, which binds no key, so `d` still
+// reaches the canvas's macros and text fields. Before it the bar showed none.
+TEST_CASE("menu rows show their accelerator as key text and mark PDK items", "[cap:ui-gui-managers][req:Wrapper menus]") {
+  gui::WrapperMenuModel wrapper = gui::wrapper_menus(".layout1");
+  gui::apply_accelerators(wrapper, {{"delete", "d"}, {"magic::redraw", "Control_L"}});
+  const MenuBarView view = menu_bar_view(wrapper, sky130_edits(), sky130_toolkit(), {});
+  const MenuBarMenu& edit = menu(view, "Edit");
+  CHECK(menu_bar_row(edit, *item(edit, "Delete")) == MenuBarRow{"Delete", "d"});
+  const MenuBarMenu& window = menu(view, "Window");
+  CHECK(menu_bar_row(window, *item(window, "Redraw")) == MenuBarRow{"Redraw", "^L"});
+  CHECK(menu_bar_row(window, *item(window, "Zoom In")).shortcut.empty());
+  // A PDK item inside Magic's File menu says so; a toolkit menu's items do not.
+  const MenuBarMenu& file = menu(view, "File");
+  CHECK(menu_bar_row(file, *item(file, "Import SPICE")).label == "Import SPICE  (PDK)");
+  const MenuBarMenu& devices = menu(view, "Devices 1");
+  CHECK(menu_bar_row(devices, *item(devices, "nmos (MOSFET)")).label == "nmos (MOSFET)");
+}
+
+// The desktop bar applies the wrapper's accelerators from the layout
+// window's key macros (it showed none before the Raven v0.3.0 pin gave it
+// display-only key text).
+TEST_CASE("the session's menu bar takes its accelerators from the key macros", "[cap:ui-gui-managers][req:Wrapper menus]") {
+  editor::EditorState editor;
+  const std::string table = ui::macro_table_for(editor, "layout");
+  editor.macros.define(table, ui::parse_key_name("d").value(), "delete", std::nullopt, false);
+  editor.macros.define(table, ui::parse_key_name("Control_L").value(), "magic::redraw", std::nullopt, false);
+  const MenuBarView view = session_menu_bar(editor, false);
+  const MenuBarMenu& edit = menu(view, "Edit");
+  CHECK(menu_bar_row(edit, *item(edit, "Delete")).shortcut == "d");
+  const MenuBarMenu& window = menu(view, "Window");
+  CHECK(item(window, "Redraw")->accelerator == "^L");
+  CHECK(item(window, "Zoom In")->accelerator.empty());
 }
 
 TEST_CASE("PDK widget edits land in the wrapper menus",
