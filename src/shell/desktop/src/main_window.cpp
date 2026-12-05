@@ -97,9 +97,12 @@ MainWindow::MainWindow(ui::Runtime& runtime, const ShellOptions& options, std::m
   focus_stack_ = WindowFocusStack{window_.id()};
   // Applied on the next frame (on_frame): a window ordered to the front
   // inside the click that opened it went behind the clicked window again.
+  // Owned by this window where the window system can (Raven's
+  // Rwindow_set_owner: X11, not Cocoa or Wayland at Raven 0.3.0).
   ctx_.window_opened = [this](ui::WidgetId id) {
     focus_stack_.opened(id);
     window_.request_redraw();
+    return ui::own_window(id, window_.id());
   };
   ctx_.window_closed = [this](ui::WidgetId id) {
     focus_stack_.closed(id);

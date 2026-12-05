@@ -1215,7 +1215,8 @@ void View3dView::open_separate_window() {
   connect_viewport(*separate_viewport_, true);
   separate_window_->set_content(*separate_viewport_);
   viewport_->show_vulkan_image(0, 0, 0);  // the tab shows a note meanwhile
-  // In front of the main window, with the keyboard (it opened behind it).
+  // In front of the main window, with the keyboard (it opened behind it);
+  // owned by it where the window system can (X11).
   ctx_.opened(*separate_window_);
   separate_viewport_->focus();
   dirty_ = true;

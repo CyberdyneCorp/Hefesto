@@ -78,10 +78,9 @@ ui::Label PlotExportDialog::row_key(std::string_view text) const {
 void PlotExportDialog::build() {
   window_ = std::make_unique<ui::Window>("Export Image", kDialogWidth, kDialogHeight);
   window_->set_min_size(440, 420);
-  window_->set_topmost(true);
   window_->set_clear_color(ctx_.tokens().surface1);
   window_->on_close_request([this] { request_close(); });
-  ctx_.opened(*window_);
+  if (!ctx_.opened(*window_)) window_->set_topmost(true);  // owned by the main window where possible
   ui::Box column = ui::Box::vertical();
   column.set_padding(kPad, kPad, kPad, kPad);
   column.set_spacing(10.0F);

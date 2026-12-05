@@ -2041,6 +2041,15 @@ void focus_window(WidgetId window) {
   if (window != kNoWidget && Rwindow_is_valid(window) != kFalse) Rwindow_focus(window);
 }
 
+bool own_window(WidgetId window, WidgetId owner) {
+  if (window == kNoWidget || owner == kNoWidget || Rwindow_is_valid(window) == kFalse) return false;
+  if (Rwindow_set_owner(window, owner) != kFalse) return true;
+  // Raven still records the owner (and would destroy the window with it):
+  // keep the window independent, as before the v0.3.0 pin.
+  (void)Rwindow_set_owner(window, kNoWidget);
+  return false;
+}
+
 bool Window::set_busy_progress(bool busy) const {
   if (id_ == kNoWidget) return false;
   return Rwindow_set_taskbar_progress(id_, busy ? R_TASKBAR_PROGRESS_INDETERMINATE : R_TASKBAR_PROGRESS_NONE, 0.0F) !=

@@ -757,6 +757,13 @@ class Window {
 /// exists (WindowFocusStack's answers).
 void focus_window(WidgetId window);
 
+/// Makes `owner` own `window` (Rwindow_set_owner, Raven v0.3.0): it stays
+/// above its owner only, has no taskbar entry of its own and is destroyed
+/// with it. False where the window system cannot keep it with its owner
+/// (Raven 0.3.0: only X11 and Windows can; not Cocoa or Wayland): the
+/// window is then left independent and the caller keeps it topmost.
+bool own_window(WidgetId window, WidgetId owner);
+
 // --- M4 (openspec/changes/m4-scripting/design.md D13) -------------------------------
 
 /// One item of a MenuBar menu.

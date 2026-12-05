@@ -92,9 +92,10 @@ void PCellDialogWindow::build(const pcell::DialogModel& m) {
   if (!window_) {
     window_ = std::make_unique<ui::Window>("Device parameters", kDialogWidth, kDialogHeight);
     window_->set_min_size(380, 320);
-    window_->set_topmost(true);  // a utility window above the layout window (board note 5)
     window_->on_close_request([this] { close_requested_ = true; });
-    ctx_.opened(*window_);
+    // A utility window above the layout window (board note 5): owned by it
+    // where the window system can (X11), else topmost (macOS, Wayland).
+    if (!ctx_.opened(*window_)) window_->set_topmost(true);
   }
   window_->set_clear_color(ctx_.tokens().surface1);
   inputs_.clear();
