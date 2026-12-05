@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The Hefesto Authors
+# Written by tools/golden/authoring/digital_cases.py; do not edit.
+schema = 1
+id = "DF-RUN-15"
+area = "DIGITAL"
+capability = "digital-flow-run"
+requirements = ["Launch", "Run status"]
+status = "live-r4"
+round = "R4"
+gate = ""
+reference = "LibreLane Classic flow on spm in the capture image (librelane-fixtures job)"
+comparators = ["status succeeded", "digital-json:tol (hefesto-output-determinism)"]
+replay = "none"
+requires_commands = []
+note = "Live case (task 6.5)."

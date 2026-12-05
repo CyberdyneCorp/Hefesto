@@ -1,0 +1,57 @@
+{
+  "schema": 1,
+  "id": "DF-MS-02",
+  "pdk": {
+    "name": "sky130A",
+    "version": "5740c4a81c42f9fe4af5ef2ee258a99151053d28",
+    "scl": "sky130_fd_sc_hd"
+  },
+  "steps": [
+    {
+      "name": "paint inside the halo",
+      "mode": "unit",
+      "operation": {
+        "block": "spm",
+        "halo_um": "2",
+        "instance_bbox_um": [
+          0,
+          0,
+          100,
+          80
+        ],
+        "parent_paint": {
+          "type": "metal2",
+          "rect_um": [
+            101,
+            10,
+            120,
+            10.5
+          ]
+        },
+        "connected_to_port": false,
+        "commands": [
+          "drc check"
+        ]
+      },
+      "expect": {
+        "warnings": [
+          {
+            "code": "DIGITAL-PLACE-003",
+            "at_um": [
+              101,
+              10,
+              120,
+              10.5
+            ]
+          }
+        ],
+        "manifest_member": {
+          "halo": "2"
+        }
+      }
+    }
+  ],
+  "facts": {
+    "rule": "the wire starts 1 um right of the block edge, inside the 2 um halo, on a routing layer and unconnected: one halo warning at the wire (hook H5)"
+  }
+}

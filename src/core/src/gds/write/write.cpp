@@ -29,6 +29,7 @@
 #include "hefesto/db/use_index.hpp"
 #include "hefesto/editor/editor_state.hpp"
 #include "hefesto/gds/stream/io.hpp"
+#include "hefesto/gds/write/validators.hpp"
 #include "hefesto/mask/gen/throttle.hpp"
 #include "writer.hpp"
 
@@ -301,6 +302,10 @@ diag::Outcome<PreparedWrite> prepare_write(editor::EditorState& editor, db::Cell
   const SubtreeResult loaded = load_subtree(root, options.loader, !options.settings.allow_undefined, prepared.compat);
   if (!loaded.ok()) {
     return subtree_error(loaded);
+  }
+  // Hook H4 (m10-digital-flow design D3): validators refuse before any file opens.
+  if (diag::Status valid = run_pre_write_validators(editor, root); !valid.ok()) {
+    return valid.error();
   }
   // A finer-grid read while loading rescales the styles: take the style now.
   prepared.style = editor.mask.output_styles.current_shared();

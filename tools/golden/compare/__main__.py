@@ -135,6 +135,17 @@ def self_test(stream=sys.stdout) -> int:  # noqa: F811
     return _plot_self_test(stream) | signoff_results.self_test(stream)
 
 
+# The digital-flow comparator (m10-digital-flow task 6.2) checks its own pairs after the sign-off ones
+# (compare/digital_json.py SELF_TEST_PAIRS).
+from . import digital_json  # noqa: E402
+
+_signoff_self_test = self_test
+
+
+def self_test(stream=sys.stdout) -> int:  # noqa: F811
+    return _signoff_self_test(stream) | digital_json.self_test(stream)
+
+
 # The MCP transcript comparator (m11-agent-mcp-server task 14.1) checks its own pairs after the others,
 # with its own summary line (compare/mcp_transcript.py SELF_TEST_PAIRS).
 from . import mcp_transcript  # noqa: E402

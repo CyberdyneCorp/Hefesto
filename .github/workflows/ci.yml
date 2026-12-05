@@ -1156,7 +1156,7 @@ jobs:
     runs-on: ubuntu-24.04
     # The suite takes about 28 minutes on a fast runner and passed 45 on slow
     # ones (6,600+ tests at ~1 s each under ASan); 75 leaves headroom.
-    timeout-minutes: 75
+    timeout-minutes: 120  # build plus about 60-75 min of tests (76 min on 2026-12-05, cancelled at 75)
     env:
       CC: clang-18
       CXX: clang++-18
@@ -1188,7 +1188,7 @@ jobs:
   tsan:
     name: linux-tsan (Clang, ThreadSanitizer)
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 120  # build, tests and the desktop shell pass (cancelled at 90 on 2026-12-05)
     env:
       CC: clang-18
       CXX: clang++-18

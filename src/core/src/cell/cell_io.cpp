@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <array>
+#include <optional>
 #include <set>
 
 #include "hefesto/cell/diag_codes.hpp"
@@ -26,6 +27,21 @@ namespace {
 constexpr std::string_view kMag = ".mag";
 /// A declined cell cannot be written (script/pdk/codes.inc).
 constexpr std::string_view kDeclinedWrite = "SCRIPT-TRUST-005";
+
+// Hook H1 (m10-digital-flow design D3): the first resolver that claims
+// `def` reads it; nullopt when none does (no resolver: always).
+std::optional<diag::Status> resolve_before_search(CellIoContext& ctx, db::CellDef& def, const ReadOptions& options) {
+  if (ctx.resolvers == nullptr) {
+    return std::nullopt;
+  }
+  const CellResolvers resolvers = *ctx.resolvers;  // a resolver may register another
+  for (const auto& resolver : resolvers) {
+    if (auto resolved = resolver->resolve(ctx, def, options)) {
+      return resolved;
+    }
+  }
+  return std::nullopt;
+}
 
 void emit(const CellIoContext& ctx, std::string_view code, std::string text) {
   ctx.sink.emit(diag::make(code, std::move(text)));
@@ -333,6 +349,9 @@ diag::Status read_cell(CellIoContext& ctx, db::CellDef& def, const ReadOptions& 
   if (def.flags().available) {
     return diag::Done{};
   }
+  if (auto resolved = resolve_before_search(ctx, def, options)) {
+    return *resolved;  // hook H1: a resolver read the cell
+  }
   LookupContext lookup{ctx.fs, ctx.paths, ctx.vars, ctx.sink};
   const bool deref = options.lookup_dereferenced && def.flags().dereference;
   const auto found = find_cell_file(lookup, def.name(), def.file_path().generic_string(), deref);
@@ -449,7 +468,18 @@ void update_save_stamps(CellIoContext& ctx, std::span<db::CellDef* const> cells,
   update_timestamps(ctx.library, cells, now, lookup, ctx.magic_compat);
 }
 
+bool is_block_cell(const db::CellDef& def) {
+  const db::PropertyStore& p = def.properties();
+  return p.find(kBlockCellProperty) != nullptr || p.find(kBlockDefCellProperty) != nullptr;
+}
+
 diag::Status save_cell(CellIoContext& ctx, db::CellDef& def, std::string_view path) {
+  if (is_block_cell(def)) {
+    // Hook H2 (m10-digital-flow design D3): a block is reloaded from its stored views.
+    return diag::make(codes::kWriteRefused, "Cell " + def.name() +
+                                                " is an imported block; it is reloaded from its stored views"
+                                                " and is not written as a .mag file.");
+  }
   if (path.size() > 4 && path.ends_with(".tcl")) {
     return save_script(ctx, def, std::string{path});
   }

@@ -1,0 +1,59 @@
+{
+   "creator": "Yosys 0.62 (git sha1 7326bb7d6641500ecb285c291a54a662cb1e76cf, clang++ 21.1.2 -fPIC -O3)",
+   "invocation": "stat -json -liberty /design/runs/fixture/tmp/<tmp> ",
+   "modules": {
+      "\\spm": {
+         "num_wires":         226,
+         "num_wire_bits":     257,
+         "num_pub_wires":     132,
+         "num_pub_wire_bits": 163,
+         "num_ports":         5,
+         "num_port_bits":     36,
+         "num_memories":      0,
+         "num_memory_bits":   0,
+         "num_processes":     0,
+         "num_cells":         222,
+         "num_submodules":       0,
+         "area":              3294.409600,
+         "sequential_area":    1681.612800,
+         "num_cells_by_type": {
+            "sky130_fd_sc_hd__a21bo_2": 31,
+            "sky130_fd_sc_hd__a21o_2": 31,
+            "sky130_fd_sc_hd__a21oi_2": 1,
+            "sky130_fd_sc_hd__and3_2": 1,
+            "sky130_fd_sc_hd__dfrtp_2": 64,
+            "sky130_fd_sc_hd__nand2_2": 31,
+            "sky130_fd_sc_hd__nand3_2": 31,
+            "sky130_fd_sc_hd__nor2_2": 1,
+            "sky130_fd_sc_hd__xnor2_2": 31
+         }
+      }
+   },
+      "design": {
+         "num_wires":         226,
+         "num_wire_bits":     257,
+         "num_pub_wires":     132,
+         "num_pub_wire_bits": 163,
+         "num_ports":         5,
+         "num_port_bits":     36,
+         "num_memories":      0,
+         "num_memory_bits":   0,
+         "num_processes":     0,
+         "num_cells":         222,
+         "num_submodules":       0,
+         "area":              3294.409600,
+         "sequential_area":    1681.612800,
+         "num_cells_by_type": {
+            "sky130_fd_sc_hd__a21bo_2": 31,
+            "sky130_fd_sc_hd__a21o_2": 31,
+            "sky130_fd_sc_hd__a21oi_2": 1,
+            "sky130_fd_sc_hd__and3_2": 1,
+            "sky130_fd_sc_hd__dfrtp_2": 64,
+            "sky130_fd_sc_hd__nand2_2": 31,
+            "sky130_fd_sc_hd__nand3_2": 31,
+            "sky130_fd_sc_hd__nor2_2": 1,
+            "sky130_fd_sc_hd__xnor2_2": 31
+         }
+      }
+}
+

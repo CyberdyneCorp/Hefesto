@@ -160,11 +160,51 @@ struct WhyOptions {
   const IgnoreList* filter = nullptr;
   /// Empty: the ScopedRecheck in force, else engine_recheck().
   RecheckFn recheck;
+  /// Hook H5: append the supplementary findings (below) after the rule
+  /// groups. `drc find` turns it off; it never applies with only_filtered.
+  bool supplementary = true;
 };
 
+// --- Supplementary findings (hook H5 of openspec/changes/m10-digital-flow
+// design D3) -----------------------------------------------------------------
+//
+// Areas other than DRC report warnings in DRC results through a provider
+// list (the digital area's halo intrusions, digital-flow-mixed-signal
+// "Placement halo and keep-out"). Each finding becomes a WhyGroup with why
+// index 0 ("no text", never a rule's) after the rule groups, grouped by
+// text in first-report order. With no provider registered, or none
+// reporting, the results are unchanged.
+
+/// One warning a provider reports: its diagnostic code, the group text
+/// (conventionally ending in "(<code>)" so drc_rule_tag finds it) and the
+/// area in root coordinates.
+struct SupplementaryFinding {
+  std::string code;
+  std::string text;
+  db::Rect area;
+
+  friend bool operator==(const SupplementaryFinding&, const SupplementaryFinding&) = default;
+};
+
+/// A provider: the findings over `area` (root coordinates) of `root`.
+using SupplementaryProvider = std::function<std::vector<SupplementaryFinding>(
+    editor::EditorState& editor, const db::CellDef& root, const db::Rect& area)>;
+
+/// Registers `provider` under `key`, replacing an earlier one of that key
+/// (registration is idempotent). Thread-safe.
+void set_supplementary_provider(std::string key, SupplementaryProvider provider);
+
+/// Removes the provider of `key` (tests). Thread-safe.
+void clear_supplementary_provider(std::string_view key);
+
+/// Every registered provider's findings, providers in key byte order.
+[[nodiscard]] std::vector<SupplementaryFinding> supplementary_findings(editor::EditorState& editor,
+                                                                       const db::CellDef& root, const db::Rect& area);
+
 /// DRCWhy / DRCWhyAll over `area` (root coordinates) of `root`: the groups
-/// in first-discovery order; empty when nothing was reported ("No errors
-/// found." is the command's text).
+/// in first-discovery order, then the supplementary groups (hook H5);
+/// empty when nothing was reported ("No errors found." is the command's
+/// text).
 [[nodiscard]] std::vector<WhyGroup> why_errors(editor::EditorState& editor, const db::CellDef& root,
                                                const db::Rect& area, const WhyOptions& options = {});
 

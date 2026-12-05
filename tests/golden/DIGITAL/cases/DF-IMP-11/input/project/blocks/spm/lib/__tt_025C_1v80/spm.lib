@@ -1,0 +1,8 @@
+library (spm_tt_025C_1v80) {
+  delay_model : table_lookup ;
+  cell (spm) {
+    area : 8001 ;
+    pin (a) { direction : input ; }
+    pin (y) { direction : output ; }
+  }
+}

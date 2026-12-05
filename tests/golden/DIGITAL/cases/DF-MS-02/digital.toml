@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The Hefesto Authors
+# Written by tools/golden/authoring/digital_cases.py; do not edit.
+schema = 1
+id = "DF-MS-02"
+area = "DIGITAL"
+capability = "digital-flow-mixed-signal"
+requirements = ["Placement halo and keep-out"]
+status = "hand-r1"
+round = "R1"
+gate = ""
+reference = "hand oracle (halo warning)"
+comparators = ["unit replay"]
+replay = "unit"
+requires_commands = ["block"]
+
+[[outputs]]
+path = "expected/hand/oracle.json"
+comparator = "digital-json"
+masks = []

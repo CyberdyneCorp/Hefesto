@@ -323,6 +323,16 @@ COMPARATORS[package_tree.NAME] = package_tree.canonicalize
 COMPARATORS[package_tree.VERDICTS_NAME] = package_tree.canonicalize_verdicts
 PAIRWISE[package_tree.NAME] = package_tree.compare
 
+# The M10 digital-flow comparator (openspec/changes/m10-digital-flow design D16, task 6.2); its rules are in
+# digital_json.py's docstring: ``digital-json[:keys][,tol=<rel>/<abs>]`` (JSON compared by value with member order
+# kept and numbers as their source text, pairwise; ``keys`` ignores member order, ``tol=`` is for the live cases).
+from . import digital_json  # noqa: E402
+
+COMPARATORS[digital_json.NAME] = digital_json.canonicalize
+_Comparators.PARAMETRIZED[digital_json.NAME] = digital_json.parametrized
+PAIRWISE[digital_json.NAME] = digital_json.pairwise(digital_json.NAME)
+_Pairwise.PARAMETRIZED[digital_json.NAME] = digital_json.pairwise
+
 # The MCP transcript comparator (m11-agent-mcp-server design D16, task 14.1); its rules are in the module
 # docstring: ``mcp-transcript`` (a server's standard output against a hefesto.mcp-transcript/1 transcript:
 # canonical JSON per line, serverInfo.version, durations and times masked, the order the MCP 2025-06-18 text

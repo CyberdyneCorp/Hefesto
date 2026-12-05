@@ -1,0 +1,19 @@
+[WARNING ORD-0039] .openroad ignored with -python
+[INFO ODB-0227] LEF file: /pdk/sky130A/libs.ref/sky130_fd_sc_hd/techlef/sky130_fd_sc_hd__nom.tlef, created 14 layers, 25 vias
+[WARNING ODB-0220] WARNING (LEFPARS-2008): NOWIREEXTENSIONATPIN statement is obsolete in version 5.6 or later.
+The NOWIREEXTENSIONATPIN statement will be ignored. See file /pdk/sky130A/libs.ref/sky130_fd_sc_hd/lef/sky130_fd_sc_hd.lef at line 2.
+
+[INFO ODB-0227] LEF file: /pdk/sky130A/libs.ref/sky130_fd_sc_hd/lef/sky130_fd_sc_hd.lef, created 437 library cells
+[WARNING ODB-0220] WARNING (LEFPARS-2008): NOWIREEXTENSIONATPIN statement is obsolete in version 5.6 or later.
+The NOWIREEXTENSIONATPIN statement will be ignored. See file /pdk/sky130A/libs.ref/sky130_fd_sc_hd/lef/sky130_ef_sc_hd.lef at line 2.
+
+[INFO ODB-0227] LEF file: /pdk/sky130A/libs.ref/sky130_fd_sc_hd/lef/sky130_ef_sc_hd.lef, created 8 library cells
+[WARNING ODB-0220] WARNING (LEFPARS-2008): NOWIREEXTENSIONATPIN statement is obsolete in version 5.6 or later.
+The NOWIREEXTENSIONATPIN statement will be ignored. See file /design/runs/fixture/60-magic-writelef/SPM_example.lef at line 2.
+
+[INFO ODB-0227] LEF file: /design/runs/fixture/60-magic-writelef/SPM_example.lef, created 1 library cells
+[INFO ODB-0127] Reading DEF file: /tmp/<tmp>
+[INFO ODB-0128] Design: empty
+[INFO ODB-0134] Finished DEF file: /tmp/<tmp>
+[WARNING] Cell 'SPM_example' has (298) input pin(s) without antenna gate information. They might not be connected to a gate.
+[WARNING] Cell 'SPM_example' has (169) output pin(s) without antenna diffusion information. They might not be driven.

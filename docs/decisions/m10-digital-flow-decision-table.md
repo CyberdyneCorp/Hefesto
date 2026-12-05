@@ -1,0 +1,93 @@
+# M10 decision table: digital flow
+
+The M10 digital-flow change (`openspec/changes/m10-digital-flow`: `digital-flow-block-import`, `digital-flow-run`, `digital-flow-results`, `digital-flow-mixed-signal`) could not start until every open question its specs cite had a `Resolution:` line. This table lists those questions, the option taken and the round and workstream that implement each one.
+
+| Group | Count |
+|---|---|
+| Entries cited by the four specs before this plan (Q-DIGITAL-2 to -10; Q-DIGITAL-1 was resolved on 2026-11-07) | 9 |
+| New entries raised by this plan (Q-DIGITAL-11 to -35) | 25 |
+| New entries raised by round 1 (Q-DIGITAL-36 to -54; approved 2026-12-04) | 19 |
+| Total rows below | 53 |
+
+**Status: approved 2026-12-03.** Every row was approved with its recommended option on 2026-12-03 under the user's standing rule of 2026-12-02 (follow the recommendation). Q-DIGITAL-18 is also an input-limit row, which the user's standing rule for crafted-input resource limits pre-approves with the recommended values in both `magic-compat` modes. Each entry carries `Status: approved 2026-12-03 (user's standing rule of 2026-12-02: follow the recommendation; ...)` and a `- Resolution:` line in `docs/decisions/open-questions/DIGITAL.md`; the living specs carry the answers (G0, design D1). `python3 scripts/check_milestone_readiness.py --milestone M10` reports no `digital-flow-*` entry.
+
+## Rounds and workstreams
+
+The **Implemented by** column names the round of design D1 and the workstream of design D3 that implements the row:
+- **R1 core**: SCAFFOLD, BLOCK, IMPORT (tasks 2 to 4);
+- **R1 place**: PLACE (task 5);
+- **R1 golden**: GOLDEN authoring, Magic captures and the `librelane-fixtures` job (tasks 6.1 to 6.3);
+- **R1 shell**: DESIGN and SHELL for blocks (task 7);
+- **R2**: CONFIG and RUN (tasks 8 to 10); **R3**: RESULTS and MIXED (tasks 11 to 13);
+- **policy**: a scope or process decision recorded here with no code.
+
+## Decision table
+
+| ID | Question | Recommended option (approved) | Status | Implemented by |
+|---|---|---|---|---|
+| Q-DIGITAL-2 | Who provisions the PDK for a run | Always launch with `--manual-pdk` and the Hefesto PDK store; a commit mismatch is a warning the user confirms; both commits recorded. | approved 2026-12-03 | R2 RUN |
+| Q-DIGITAL-3 | The run directory is not a stable interface | Parse the run directory defensively with a tested version set; an upstream run manifest is optional. | approved 2026-12-03 | R3 RESULTS |
+| Q-DIGITAL-4 | Magic DRC report counts rectangles, not errors | One entry per distinct rectangle with a multiplicity count; the metric shown unchanged; no merge view in this change. | approved 2026-12-03 | R3 RESULTS |
+| Q-DIGITAL-5 | Blocks without a GDS view | Import abstract-only with a warning; GDS and macro export refused while such a block is present. | approved 2026-12-03 | R1 core |
+| Q-DIGITAL-6 | Bus-bit notation across views | Replicate the LEF single `[]`/`<>` swap; compare names in canonical `name[i]` form. | approved 2026-12-03 | R1 core |
+| Q-DIGITAL-7 | LibreLane's Magic steps and Hefesto | Replacing LibreLane's Magic steps is out of scope; revisit after hefesto-cli passes the golden tests. | approved 2026-12-03 | policy (R1 golden records it; no code) |
+| Q-DIGITAL-8 | Preserving configuration formatting | Keep key order, untouched values and YAML comments; JSON with four-space indentation; Tcl configurations read-only. | approved 2026-12-03 | R2 CONFIG |
+| Q-DIGITAL-9 | Bundling the flow | Never bundle LibreLane; a guided installer is a later decision. | approved 2026-12-03 | policy (R1 golden: LibreLane runs only in the CI `librelane-fixtures` job; no code) |
+| Q-DIGITAL-10 | Timing views and static timing analysis | Timing views are attachments only; no STA. | approved 2026-12-03 | R3 RESULTS |
+| Q-DIGITAL-11 | Command names for blocks and the flow | `block` and `flow` commands; CLI flags `--block-import`, `--flow-run --allow-external-flow`, `--macro-export`, `--flow-results`; exit status 0/10/1. | approved 2026-12-03 | R1 core (SCAFFOLD registers the commands; later rounds fill the subcommands) |
+| Q-DIGITAL-12 | How blocks are found when a project opens | Index block manifests when the project opens and load a block on first lookup; blocks are found before the cell search path. | approved 2026-12-03 | R1 core |
+| Q-DIGITAL-13 | Block names and stored folder names | Block names are Verilog identifiers (128 bytes at most); corner keys limited to a character set; keys that collide after the folder mapping are refused. | approved 2026-12-03 | R1 core |
+| Q-DIGITAL-14 | Block settings that the manifest grammar does not hold | Optional `halo`, `extraction` and `checks` members in manifest version 1; unknown members refused. | approved 2026-12-03 | R1 core |
+| Q-DIGITAL-15 | Where per-instance block state is stored | Parent-cell properties `HEFESTO_BLOCK_SUPPLY` and `HEFESTO_BLOCK_STALE`. | approved 2026-12-03 | R1 core |
+| Q-DIGITAL-16 | Subcell name clashes between blocks | Subcells with identical structure SHA-256 are shared; on a differing clash the second block stays abstract (`DIGITAL-BLOCK-016`). | approved 2026-12-03 | R1 core |
+| Q-DIGITAL-17 | Block built for another PDK | A block for another PDK is refused; a different version of the same PDK gives a warning. | approved 2026-12-03 | R1 core |
+| Q-DIGITAL-18 | Input limits for block views, configurations and run files | Fixed limits with the recommended values in both modes (manifest 1 MiB, view file 8 GiB, block 32 GiB, configuration 16 MiB, run JSON files 64 MiB, `drc.magic.rpt` 1 GiB / 20 M boxes, ...); also pre-approved as an input-limit row. | approved 2026-12-03 | R1 core (block-side limits, `DIGITAL-BLOCK-018`); R2 RUN and CONFIG (configuration and run limits, `DIGITAL-RUN-018`); R3 RESULTS (`DIGITAL-RESULT-018`) |
+| Q-DIGITAL-19 | The tested LibreLane version set | Exact list, initially `3.0.17`; a version joins only after the live CI case DF-RUN-15 passes with it. | approved 2026-12-03 | R1 golden (the `librelane-fixtures` job and the pinned image; the list itself in R2 RUN) |
+| Q-DIGITAL-20 | Where the configuration editor gets variable types and documentation | A variable catalogue generated in CI and bundled; no process started to describe variables. | approved 2026-12-03 | R1 golden (`assets/digital/librelane-3.0.17-variables.json` from the `librelane-fixtures` job; read by R2 CONFIG) |
+| Q-DIGITAL-21 | Total step count for progress | Bundled step lists give the progress total; progress is indeterminate otherwise. | approved 2026-12-03 | R1 golden (`assets/digital/librelane-3.0.17-steps.json`; read by R2 RUN) |
+| Q-DIGITAL-22 | Where Hefesto keeps design data, run data and consent | Design and run data in `<design dir>/.hefesto/`; consent and installations only in the user's settings. | approved 2026-12-03 | R2 RUN |
+| Q-DIGITAL-23 | Process model of a run, detaching and re-attaching | Own process group, output to files (not pipes); `process.json` records PID, process group and start time; re-attach checks PID and start time. | approved 2026-12-03 | R2 RUN |
+| Q-DIGITAL-24 | The user's login environment | Capture once per session with `$SHELL -l -c 'env -0'` and a 10 s timeout; fall back to the app's environment with a warning. | approved 2026-12-03 | R2 RUN |
+| Q-DIGITAL-25 | PDK root, enabled version and `pdk_hashes.yaml` | Pass the store root; the chosen PDK version must be the enabled one; find `pdk_hashes.yaml` in a fixed order, else record the expected commit as unknown. | approved 2026-12-03 | R2 RUN |
+| Q-DIGITAL-26 | Cancelling a containerized run | Same signal sequence in container mode; Hefesto never calls the container engine. | approved 2026-12-03 | R2 RUN |
+| Q-DIGITAL-27 | Telling "completed with errors" from "failed" | Decided structurally: nonzero exit, `final/metrics.json` present and a non-empty `error.log`. | approved 2026-12-03 | R2 RUN (status), R3 RESULTS (summary) |
+| Q-DIGITAL-28 | Readers for the configuration editor | Own span-keeping JSON and YAML readers in `digital/config`; YAML outside the subset opens read-only. | approved 2026-12-03 | R2 CONFIG |
+| Q-DIGITAL-29 | Layout comparison before `hefesto-collaboration-and-diff` exists | Layout comparison of runs disabled until that capability lands. | approved 2026-12-03 | R3 RESULTS |
+| Q-DIGITAL-30 | KLayout report database reader | Reuse `tapeout::signoff::read_lyrdb` through an adapter. | approved 2026-12-03 | R3 RESULTS |
+| Q-DIGITAL-31 | `PDN_MACRO_CONNECTIONS` pairing and escaping | Pair power and ground pins by order; escape the fixed set `\ . ^ $ * + ? ( ) [ ] { } \|`. | approved 2026-12-03 | R1 place |
+| Q-DIGITAL-32 | Capturing LibreLane fixtures | CI-only `librelane-fixtures` job with the pinned container image; each run pruned to 24 MiB or less. | approved 2026-12-03 | R1 golden |
+| Q-DIGITAL-33 | Where the digital-flow screens live on the desktop | A Digital menu, a Blocks side panel and a Runs window. | approved 2026-12-03 | R1 shell (Blocks panel, Digital menu); R3 shell (Runs window) |
+| Q-DIGITAL-34 | Supply straps | Offer straight supply straps. | approved 2026-12-03 | R1 place |
+| Q-DIGITAL-35 | Which inputs the reproducibility record hashes | Expand single-component globs inside the design directory only; symlinks and outside paths listed as skipped. | approved 2026-12-03 | R2 RUN |
+| Q-DIGITAL-36 | PDK commit of the LibreLane fixtures and of user runs | The `librelane-fixtures` job uses the ciel release of the `pdk_hashes.yaml` commit (8afc8346), still with `--manual-pdk`; in R2 a `pdk_hashes.yaml` mismatch warns and also offers to install that commit into the Hefesto PDK store (still `--manual-pdk`). | approved 2026-12-04 | R1 golden |
+| Q-DIGITAL-37 | Residual nondeterminism of LibreLane fixture runs | Accept; replays and the determinism check compare `final/`, metrics, reports and `state_out.json` only. | approved 2026-12-04 | R1 golden |
+| Q-DIGITAL-38 | PDK recorded for an imported block | Record the project's PDK name and version; in R2 read `resolved.json` next to a run's `final/` when present. | approved 2026-12-04 | R1 core |
+| Q-DIGITAL-39 | Corner of a loose corner-view file | Corner key `*`. | approved 2026-12-04 | R1 core |
+| Q-DIGITAL-40 | Unprefixed `MACROS` paths | Resolve it relative to the configuration file's folder. | approved 2026-12-04 | R1 core |
+| Q-DIGITAL-41 | Consistency check 5 and supply pins of the `nl` view | Skip supply pins when the checked netlist is `nl`. | approved 2026-12-04 | R1 core |
+| Q-DIGITAL-42 | LEF box of consistency check 4 | The LEF box is (-ORIGIN, SIZE-ORIGIN) in the LEF geometry frame (LibreLane always writes `ORIGIN 0 0`). | approved 2026-12-04 | R1 core |
+| Q-DIGITAL-43 | magic-compat setting and the block representations | Build block representations with magic-compat ON (Magic's LEF frame) whatever the session setting, so both modes give the same cells (design D5). | approved 2026-12-04 | R1 core |
+| Q-DIGITAL-44 | Importing a name that already exists | Refuse the import; `block update` is the path. | approved 2026-12-04 | R1 core |
+| Q-DIGITAL-45 | GDS output of a block shown abstract | Refuse the write (`DIGITAL-BLOCK-004`, naming the block and `block representation <b> full`) while such a block is in the written hierarchy. | approved 2026-12-04 | R1 integration |
+| Q-DIGITAL-46 | Malformed per-instance block properties | Report it with `DIGITAL-BLOCK-002` and ignore the value. | approved 2026-12-04 | R1 core |
+| Q-DIGITAL-47 | Lifetime of the update's undo folder | Keep it until the next update of that block. | approved 2026-12-04 | R1 core |
+| Q-DIGITAL-48 | Manufacturing grid source | The current cifoutput style's `gridlimit`, in nanometres (the sky130, gf180 and IHP nanometre styles write it that way), taken as written; 1 nm when absent. | approved 2026-12-04 | R1 place |
+| Q-DIGITAL-49 | Supply map default without a same-name net | Treat the pin as mapped to its own name; the check and the PDN output use it; entries equal to the pin name are not stored. | approved 2026-12-04 | R1 place |
+| Q-DIGITAL-50 | Halo region | The ring between the placed LEF box (`FIXED_BBOX`) and that box grown by the halo; paint wholly inside the block box is left to DRC with the obstructions; a halo that is not a whole number of internal units rounds up. | approved 2026-12-04 | R1 place |
+| Q-DIGITAL-51 | Strap end and width | The strap runs from the pin edge to the user's point and is the larger of the pin width and the LEF route `WIDTH` (left unfilled with magic-compat ON on a 1:1 grid, as Magic leaves it); a point inside the pin is refused with `DIGITAL-PLACE-034`. | approved 2026-12-04 | R1 place |
+| Q-DIGITAL-52 | DEF inspection cell naming and PDK lookup | Rename the `DESIGN` statement to `<block>__def` while reading; find the PDK store through the PDK manager (`PDK_ROOT`, else `~/.ciel`, enabled variant equal to the manifest's `pdk.name`). | approved 2026-12-04 | R1 place |
+| Q-DIGITAL-53 | Digital menu position and the halo toggle | After Magic's wrapper menus and before the PDK toolkit divider; Show Halo is a check item backed by `::Hefesto(digital_halo)`. | approved 2026-12-04 | R1 shell |
+| Q-DIGITAL-54 | Cancelling an import plan | A cancel restores the sheet exactly, including undoing the view correction that started the plan; nothing is committed. | approved 2026-12-04 | R1 shell |
+| Q-DIGITAL-55 | Updating a block imported from loose files | Refuse the update with `DIGITAL-BLOCK-014` (no source path is recorded per file); recording one is a later manifest-grammar change. | approved 2026-12-04 | R1 core (fix pass) |
+| Q-DIGITAL-56 | Detaching a block whose full representation has subcells | Flatten the subcells' geometry into the one editable copy. | approved 2026-12-04 | R1 core (fix pass) |
+
+## Round 1 summary
+
+- **R1 core:** Q-DIGITAL-5, -6, -11, -12, -13, -14, -15, -16, -17 and the block-side limits of -18.
+- **R1 place:** Q-DIGITAL-31, -34.
+- **R1 golden:** Q-DIGITAL-19, -20, -21, -32; the policy rows Q-DIGITAL-7 and -9 are recorded with no code.
+- **R1 shell:** Q-DIGITAL-33.
+- **Deferred to R2:** Q-DIGITAL-2, -8, -22, -23, -24, -25, -26, -28, -35, and the configuration and run limits of -18.
+- **Deferred to R3:** Q-DIGITAL-3, -4, -10, -27 (its run status lands with R2 RUN), -29, -30.
+- **Raised by round 1 (Q-DIGITAL-36 to -54):** behaviours no earlier row covered, approved 2026-12-04 under the standing rule and implemented in round 1 (Q-DIGITAL-36's install offer lands with R2 RUN task 9.2).
+- **Raised by the round 1 review fix pass (Q-DIGITAL-55, -56):** approved 2026-12-04 under the standing rule and implemented; Q-DIGITAL-18 gained two block-side input limits (inflated LEF text 1 GiB, GDS references 20,000,000) under the input-limit pre-approval.

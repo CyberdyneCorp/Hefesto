@@ -22,6 +22,7 @@
 
 #include "hefesto/cell/declined.hpp"
 #include "hefesto/cell/host.hpp"
+#include "hefesto/cell/resolver.hpp"
 #include "hefesto/cell/search_path.hpp"
 #include "hefesto/cell/timestamps.hpp"
 #include "hefesto/db/cell.hpp"
@@ -45,6 +46,20 @@ inline constexpr std::string_view kExtensionPrefix = "HEFESTO_";
 /// is held in memory, so the cap is fixed rather than a ratio of the
 /// compressed size. Magic has no cap; real cells are tens of MiB at most.
 inline constexpr std::uint64_t kMaxInflatedCellBytes = std::uint64_t{1} << 30U;
+
+/// The property carried by the top cell of an imported digital block
+/// (digital-flow-block-import "Read-only block cells"; hook H2 of
+/// openspec/changes/m10-digital-flow design D3). Such a cell is reloaded
+/// from the block's stored views: save_cell() refuses it and `writeall`
+/// skips it, so no `.mag` file is ever written for it.
+inline constexpr std::string_view kBlockCellProperty = "HEFESTO_BLOCK";
+
+/// The property of a block's DEF inspection cell (`<block>__def`, digital-flow-
+/// block-import "DEF view inspection"): read-only and never saved either.
+inline constexpr std::string_view kBlockDefCellProperty = "HEFESTO_BLOCK_DEF";
+
+/// True when `def` carries kBlockCellProperty or kBlockDefCellProperty.
+[[nodiscard]] bool is_block_cell(const db::CellDef& def);
 
 /// The newest extension schema version this build understands.
 inline constexpr int kExtensionVersion = 1;
@@ -102,6 +117,9 @@ struct CellIoContext {
   /// too: it would otherwise be editable without the PDK's layers. Empty =
   /// nothing is declined.
   std::function<bool(std::string_view tech)> technology_declined = {};
+  /// Hook H1 (m10-digital-flow design D3): resolvers read_cell asks before
+  /// the cell search path (hefesto/cell/resolver.hpp); nullptr = none.
+  const CellResolvers* resolvers = nullptr;
 };
 
 struct ReadOptions {

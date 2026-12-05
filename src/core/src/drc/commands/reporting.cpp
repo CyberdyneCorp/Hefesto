@@ -21,7 +21,9 @@
 #include <array>
 #include <cstdio>
 #include <functional>
+#include <iterator>
 #include <map>
+#include <mutex>
 #include <utility>
 
 #include "db/command_util.hpp"
@@ -347,12 +349,43 @@ Located locate(const std::vector<db::Rect>& tiles, std::int64_t index) {
   return Located{index, tiles[static_cast<std::size_t>(index - 1)]};
 }
 
+// --- supplementary findings (hook H5) -----------------------------------------------
+
+struct ProviderList {
+  std::mutex mutex;
+  std::map<std::string, SupplementaryProvider, std::less<>> by_key;
+};
+
+ProviderList& providers() {
+  static ProviderList list;
+  return list;
+}
+
+/// Each finding as a why-0 group, grouped by text in first-report order.
+void append_supplementary(std::vector<WhyGroup>& groups, const std::vector<SupplementaryFinding>& findings) {
+  std::map<std::string, std::size_t, std::less<>> by_text;
+  for (const SupplementaryFinding& f : findings) {
+    const auto [it, added] = by_text.emplace(f.text, groups.size());
+    if (added) {
+      groups.push_back(WhyGroup{f.text, 0, {}});
+    }
+    groups[it->second].areas.push_back(f.area);
+  }
+}
+
+/// `drc find` steps through the error plane only.
+WhyOptions no_supplementary() {
+  WhyOptions options;
+  options.supplementary = false;
+  return options;
+}
+
 /// The state of one `drc find` loop.
 struct FindSearch {
   std::int64_t nth = 0;      // drc_nth
   bool incremental = false;  // no index given: step (and wrap)
   IgnoreList searched;       // `drc find <text>`: the matching why indices
-  WhyOptions options;
+  WhyOptions options = no_supplementary();
 };
 
 /// DRCFind of error `nth`; a stepping search past the end wraps to the first.
@@ -508,11 +541,49 @@ void engine_recheck(editor::EditorState& editor, const db::CellDef& cell, const 
   (void)interaction_check(editor, cell, area, area, sink);
 }
 
+void set_supplementary_provider(std::string key, SupplementaryProvider provider) {
+  ProviderList& list = providers();
+  const std::lock_guard lock{list.mutex};
+  list.by_key.insert_or_assign(std::move(key), std::move(provider));
+}
+
+void clear_supplementary_provider(std::string_view key) {
+  ProviderList& list = providers();
+  const std::lock_guard lock{list.mutex};
+  if (const auto it = list.by_key.find(key); it != list.by_key.end()) {
+    list.by_key.erase(it);
+  }
+}
+
+std::vector<SupplementaryFinding> supplementary_findings(editor::EditorState& editor, const db::CellDef& root,
+                                                         const db::Rect& area) {
+  std::vector<SupplementaryProvider> copy;
+  {
+    ProviderList& list = providers();
+    const std::lock_guard lock{list.mutex};
+    for (const auto& entry : list.by_key) {
+      copy.push_back(entry.second);
+    }
+  }
+  std::vector<SupplementaryFinding> out;
+  for (const SupplementaryProvider& provider : copy) {
+    if (provider) {
+      std::vector<SupplementaryFinding> found = provider(editor, root, area);
+      out.insert(out.end(), std::make_move_iterator(found.begin()), std::make_move_iterator(found.end()));
+    }
+  }
+  return out;
+}
+
 std::vector<WhyGroup> why_errors(editor::EditorState& editor, const db::CellDef& root, const db::Rect& area,
                                  const WhyOptions& options) {
   WhyCollector collector(editor, options);
   collector.check(root, area, db::kIdentity);
-  return collector.take();
+  std::vector<WhyGroup> groups = collector.take();
+  if (options.supplementary && !options.only_filtered) {
+    append_supplementary(groups, supplementary_findings(editor, root, area));
+  }
+  return groups;
 }
 
 FindResult find_error(editor::EditorState& editor, const db::CellDef& root, std::optional<std::string_view> argument,

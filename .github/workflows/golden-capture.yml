@@ -79,6 +79,14 @@ on:
         description: "m13-tapeout-shuttle tasks 5.4, 5.5: also run the shuttle-validate job on these TAPEOUT-SHUTTLE case directories ('all' = every capture-r1 case; empty = off)"
         type: string
         default: ""
+      librelane-fixtures:
+        description: "m10-digital-flow task 6.3: also run the librelane-fixtures job (LibreLane 3.0.17 runs of spm and spm-user_project_wrapper, variable catalogue, step lists; artifact librelane-fixtures)"
+        type: boolean
+        default: false
+      librelane-fixtures-pr:
+        description: "With librelane-fixtures: push the outputs to capture/librelane-fixtures-<run id> and open the capture PR (gate G1-LL)"
+        type: boolean
+        default: false
   pull_request:
     paths:
       - tools/golden/container/**
@@ -1397,3 +1405,126 @@ jobs:
             versions.tsv
           if-no-files-found: ignore
           retention-days: 30
+
+  # m10-digital-flow task 6.3 (Q-DIGITAL-32, -19, -20, -21; design D2, D16; gate G1-LL): the LibreLane fixtures. CI
+  # only, Linux x86_64; LibreLane is never bundled (Q-DIGITAL-9). tools/golden/librelane_fixtures/job.py pulls the
+  # official LibreLane 3.0.17 image pinned by digest (pins.toml [tools.librelane]), unpacks sky130A from the pinned
+  # ciel release into a private PDK root, runs the examples spm and spm-user_project_wrapper with --manual-pdk in the
+  # image (--network=none), and prunes each run to the files Hefesto reads (at most 24 MiB, the rest listed in
+  # PRUNED.txt) with timestamps, durations and GDS dates normalized, so a second dispatch gives the same SHA256SUMS.
+  # catalogue.py, run with the image's Python, writes assets/digital/librelane-3.0.17-{variables,steps}.json (data
+  # only). Artifact librelane-fixtures: tests/golden/DIGITAL/fixtures/, assets/digital/ and the sums. With
+  # librelane-fixtures-pr the job pushes them to capture/librelane-fixtures-<run id> and opens the capture PR against
+  # the dispatched branch (never merged by the job). The DIGITAL Magic and netgen cases (DF-IMP-16, -17, DF-MS-12..14,
+  # gate G1-MAGIC) need no job of their own: they are case.toml cases of the regular capture job
+  # (python3 -I tools/golden/authoring/digital_cases.py --dispatch). Dispatch this job with, to keep the rest short,
+  # mode verify on one small case:
+  #   gh workflow run golden-capture.yml --ref <branch> -f mode=verify \
+  #     -f cases=tests/golden/NETLIST/cases/NL-CHK-01 -f librelane-fixtures=true
+  librelane-fixtures:
+    name: LibreLane fixtures (m10-digital-flow task 6.3)
+    if: github.event_name == 'workflow_dispatch' && inputs.librelane-fixtures
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      FIXTURES: tests/golden/DIGITAL/fixtures/librelane-3.0.17/sky130A
+      OPEN_PR: ${{ inputs.librelane-fixtures-pr && 'true' || 'false' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Self-tests (authored DIGITAL cases up to date, fixture tools)
+        run: |
+          python3 -I tools/golden/authoring/digital_cases.py --check
+          cd tools/golden && python3 -m unittest tests.test_librelane_fixtures tests.test_digital_json -v
+      - name: Free disk space for the image (about 1.5 GB compressed)
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+          df -h /
+      - name: Pull the pinned LibreLane image
+        shell: bash
+        run: |
+          ref="$(python3 tools/golden/librelane_fixtures/job.py image-ref)"
+          docker pull "$ref"
+          docker image inspect --format '{{json .RepoDigests}} {{.Os}}/{{.Architecture}}' "$ref" | tee image.txt
+          version="$(docker run --rm --network=none "$ref" librelane --bare-version)"
+          echo "librelane --bare-version: $version" | tee -a image.txt
+          test "$version" = "3.0.17"
+          echo "IMAGE_REF=$ref" >> "$GITHUB_ENV"
+      - name: Install sky130A from the pinned ciel release
+        run: python3 tools/golden/librelane_fixtures/job.py fetch-pdk --out .librelane/pdk
+      - name: Run spm and spm-user_project_wrapper
+        shell: bash
+        run: |
+          status=0
+          python3 tools/golden/librelane_fixtures/job.py run --pdk-root .librelane/pdk --work .librelane/work ||
+            status=$?
+          sudo chown -R "$(id -u):$(id -g)" .librelane/work
+          for log in .librelane/work/*/runs/fixture/error.log; do
+            [ -s "$log" ] && { echo "::warning::$log"; tail -n 40 "$log"; }
+          done
+          exit "$status"
+      - name: Prune and normalize the runs
+        shell: bash
+        run: |
+          for example in spm spm-user_project_wrapper; do
+            python3 -I tools/golden/librelane_fixtures/job.py prune ".librelane/work/$example/runs/fixture" \
+              ".librelane/work/$example" "$FIXTURES/$example" | tee "prune-$example.json"
+          done
+      - name: Variable catalogue and step lists
+        if: ${{ !cancelled() && env.IMAGE_REF != '' }}
+        shell: bash
+        run: |
+          commit="$(python3 -c 'import tomllib; print(tomllib.load(open("tools/golden/pins.toml", "rb"))["tools"]["librelane"]["commit"])')"
+          mkdir -p assets/digital
+          docker run --rm --network=none -v "$PWD:/work" -w /tmp "$IMAGE_REF" \
+            python3 /work/tools/golden/librelane_fixtures/catalogue.py --out /work/assets/digital \
+              --commit "$commit" --image "$IMAGE_REF"
+          sudo chown -R "$(id -u):$(id -g)" assets/digital
+      - name: Sums and summary
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          { python3 -I tools/golden/librelane_fixtures/job.py sums tests/golden/DIGITAL/fixtures
+            python3 -I tools/golden/librelane_fixtures/job.py sums assets/digital | sed 's#  #  assets/digital/#'
+          } > librelane-SHA256SUMS || true
+          {
+            echo '### LibreLane fixtures (m10-digital-flow task 6.3)'
+            echo '```'; cat image.txt prune-*.json 2>/dev/null || true; echo '```'
+            echo "SHA-256 of the sums file: $(sha256sum librelane-SHA256SUMS | cut -d' ' -f1)"
+            du -sh "$FIXTURES"/* assets/digital 2>/dev/null | sed 's/^/    /'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: librelane-fixtures
+          path: |
+            tests/golden/DIGITAL/fixtures/
+            assets/digital/
+            librelane-SHA256SUMS
+            image.txt
+            .librelane/work/*/runs/fixture/flow.log
+            .librelane/work/*/runs/fixture/error.log
+          if-no-files-found: ignore
+          retention-days: 30
+      - name: Propose the capture PR (gate G1-LL)
+        if: env.OPEN_PR == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          branch="capture/librelane-fixtures-${GITHUB_RUN_ID}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git add tests/golden/DIGITAL/fixtures assets/digital
+          git commit -q -m "golden: LibreLane 3.0.17 fixtures, variable catalogue and step lists (G1-LL)" \
+            -m "Captured by golden-capture.yml librelane-fixtures, run ${GITHUB_RUN_ID}, image ${IMAGE_REF}."
+          git push origin "$branch"
+          gh pr create --base "$GITHUB_REF_NAME" --head "$branch" \
+            --title "golden: LibreLane 3.0.17 fixtures and catalogue (G1-LL, run ${GITHUB_RUN_ID})" \
+            --body "Outputs of the librelane-fixtures job (m10-digital-flow task 6.3, Q-DIGITAL-32): the pruned spm and spm-user_project_wrapper runs on sky130A (PRUNED.txt in each run), assets/digital/librelane-3.0.17-{variables,steps}.json, from ${IMAGE_REF}. SHA256SUMS are in the run's artifact; a second dispatch must give the same sums. Review only; merged by a maintainer."

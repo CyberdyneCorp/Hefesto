@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "id": "DF-IMP-05",
+  "pdk": {
+    "name": "sky130A",
+    "version": "5740c4a81c42f9fe4af5ef2ee258a99151053d28",
+    "scl": "sky130_fd_sc_hd"
+  },
+  "steps": [
+    {
+      "name": "manifest path outside the block",
+      "mode": "cli",
+      "args": [
+        "--no-log",
+        "--diagnostics=json",
+        "--project=escape",
+        "-c",
+        "block info spm"
+      ],
+      "expect": {
+        "diagnostics": [
+          {
+            "code": "DIGITAL-BLOCK-003",
+            "contains": [
+              "../../etc/passwd"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "manifest of a newer version",
+      "mode": "cli",
+      "args": [
+        "--no-log",
+        "--diagnostics=json",
+        "--project=newer",
+        "-c",
+        "block info spm"
+      ],
+      "expect": {
+        "diagnostics": [
+          {
+            "code": "DIGITAL-BLOCK-002",
+            "contains": [
+              "2",
+              "1"
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "facts": {
+    "escape": "a path with a .. segment is refused before any read (Untrusted block views)",
+    "version": "hefesto_block 2 > supported 1: refused naming both versions"
+  }
+}

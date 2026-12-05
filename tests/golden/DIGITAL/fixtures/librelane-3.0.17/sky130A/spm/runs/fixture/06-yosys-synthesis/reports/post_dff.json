@@ -1,0 +1,55 @@
+{
+   "creator": "Yosys 0.62 (git sha1 7326bb7d6641500ecb285c291a54a662cb1e76cf, clang++ 21.1.2 -fPIC -O3)",
+   "invocation": "stat -json -liberty /design/runs/fixture/tmp/<tmp> ",
+   "modules": {
+      "\\spm": {
+         "num_wires":         257,
+         "num_wire_bits":     288,
+         "num_pub_wires":     132,
+         "num_pub_wire_bits": 163,
+         "num_ports":         5,
+         "num_port_bits":     36,
+         "num_memories":      0,
+         "num_memory_bits":   0,
+         "num_processes":     0,
+         "num_cells":         253,
+         "num_submodules":       0,
+         "area":              1681.612800,
+         "sequential_area":    1681.612800,
+         "num_cells_by_type": {
+            "$_ANDNOT_": 62,
+            "$_AND_": 2,
+            "$_NAND_": 31,
+            "$_OR_": 31,
+            "$_XNOR_": 31,
+            "$_XOR_": 32,
+            "sky130_fd_sc_hd__dfrtp_2": 64
+         }
+      }
+   },
+      "design": {
+         "num_wires":         257,
+         "num_wire_bits":     288,
+         "num_pub_wires":     132,
+         "num_pub_wire_bits": 163,
+         "num_ports":         5,
+         "num_port_bits":     36,
+         "num_memories":      0,
+         "num_memory_bits":   0,
+         "num_processes":     0,
+         "num_cells":         253,
+         "num_submodules":       0,
+         "area":              1681.612800,
+         "sequential_area":    1681.612800,
+         "num_cells_by_type": {
+            "$_ANDNOT_": 62,
+            "$_AND_": 2,
+            "$_NAND_": 31,
+            "$_OR_": 31,
+            "$_XNOR_": 31,
+            "$_XOR_": 32,
+            "sky130_fd_sc_hd__dfrtp_2": 64
+         }
+      }
+}
+

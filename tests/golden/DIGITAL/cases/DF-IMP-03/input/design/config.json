@@ -1,0 +1,11 @@
+{
+    "DESIGN_NAME": "top",
+    "MACROS": {
+        "sram": {
+            "gds": [
+                "dir::gds/sram.gds"
+            ],
+            "lef": []
+        }
+    }
+}

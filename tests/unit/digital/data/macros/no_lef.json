@@ -1,0 +1,10 @@
+{
+    "MACROS": {
+        "sram": {
+            "gds": [
+                "dir::gds/sram.gds"
+            ],
+            "lef": []
+        }
+    }
+}

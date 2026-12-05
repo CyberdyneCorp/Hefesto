@@ -1,0 +1,79 @@
+{
+  "schema": 1,
+  "id": "DF-IMP-08",
+  "pdk": {
+    "name": "sky130A",
+    "version": "5740c4a81c42f9fe4af5ef2ee258a99151053d28",
+    "scl": "sky130_fd_sc_hd"
+  },
+  "steps": [
+    {
+      "name": "import",
+      "mode": "cli",
+      "args": [
+        "--no-log",
+        "--diagnostics=json",
+        "--project=project",
+        "--block-import",
+        "runs/dbus/final"
+      ],
+      "expect": {
+        "exit": 0,
+        "diagnostics": [
+          {
+            "code": "DIGITAL-BLOCK-015",
+            "contains": [
+              "en"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "port table of the full representation",
+      "mode": "unit",
+      "operation": {
+        "block": "dbus",
+        "representation": "full"
+      },
+      "expect": {
+        "ports": [
+          {
+            "index": 1,
+            "name": "VPWR",
+            "direction": "inout",
+            "use": "power"
+          },
+          {
+            "index": 2,
+            "name": "VGND",
+            "direction": "inout",
+            "use": "ground"
+          },
+          {
+            "index": 3,
+            "name": "data<3>",
+            "lef_name": "data[3]",
+            "direction": "input",
+            "use": "signal"
+          },
+          {
+            "index": 4,
+            "name": "en",
+            "direction": "input",
+            "use": "signal",
+            "label_from": "LEF port geometry"
+          }
+        ],
+        "supply_pins": [
+          "VPWR",
+          "VGND"
+        ]
+      }
+    }
+  ],
+  "facts": {
+    "bus bit": "LEF data[3] matches GDS label data<3> (single []/<> swap, Q-DIGITAL-6); the port keeps the GDS name and the LEF index 3",
+    "missing label": "en has no GDS label: a port label is made from its LEF rectangle (19,8)-(20,9) um and DIGITAL-BLOCK-015 names it"
+  }
+}

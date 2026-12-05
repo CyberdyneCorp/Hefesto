@@ -1,0 +1,35 @@
+{
+  "schema": 1,
+  "id": "DF-IMP-11",
+  "pdk": {
+    "name": "sky130A",
+    "version": "5740c4a81c42f9fe4af5ef2ee258a99151053d28",
+    "scl": "sky130_fd_sc_hd"
+  },
+  "steps": [
+    {
+      "name": "reopen with an edited attachment",
+      "mode": "cli",
+      "args": [
+        "--no-log",
+        "--diagnostics=json",
+        "--project=project",
+        "-c",
+        "block info spm"
+      ],
+      "expect": {
+        "diagnostics": [
+          {
+            "code": "DIGITAL-BLOCK-009",
+            "contains": [
+              "lib/__tt_025C_1v80/spm.lib"
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "facts": {
+    "rule": "the stored spm.lib no longer matches the manifest SHA-256: a warning names the file and the block still loads (Attached views)"
+  }
+}

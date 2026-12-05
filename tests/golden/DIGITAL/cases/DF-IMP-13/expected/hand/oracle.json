@@ -1,0 +1,93 @@
+{
+  "schema": 1,
+  "id": "DF-IMP-13",
+  "pdk": {
+    "name": "sky130A",
+    "version": "5740c4a81c42f9fe4af5ef2ee258a99151053d28",
+    "scl": "sky130_fd_sc_hd"
+  },
+  "steps": [
+    {
+      "name": "update with pin b removed",
+      "mode": "unit",
+      "operation": {
+        "place": [
+          {
+            "parent": "top",
+            "instance": "u_spm",
+            "transform": [
+              1,
+              0,
+              0,
+              0,
+              1,
+              0
+            ]
+          },
+          {
+            "parent": "top",
+            "instance": "u_spm_1",
+            "transform": [
+              1,
+              0,
+              40000,
+              0,
+              1,
+              0
+            ]
+          }
+        ],
+        "commands": [
+          "block update spm -yes"
+        ],
+        "source": "runs/new/final"
+      },
+      "expect": {
+        "changes": {
+          "views_changed": [
+            "gds",
+            "lef",
+            "pnl"
+          ],
+          "pins_removed": [
+            "b"
+          ],
+          "pins_added": [],
+          "pins_renamed": [],
+          "pins_moved": []
+        },
+        "transforms_kept": true,
+        "warnings": [
+          {
+            "code": "DIGITAL-PLACE-007",
+            "contains": [
+              "u_spm"
+            ]
+          },
+          {
+            "code": "DIGITAL-PLACE-007",
+            "contains": [
+              "u_spm_1"
+            ]
+          }
+        ],
+        "parent_property": {
+          "HEFESTO_BLOCK_STALE": "u_spm u_spm_1"
+        },
+        "after_undo": {
+          "pins": [
+            "VPWR",
+            "VGND",
+            "a",
+            "b",
+            "y"
+          ],
+          "HEFESTO_BLOCK_STALE": null
+        }
+      }
+    }
+  ],
+  "facts": {
+    "rule": "Block update steps 1-4; the stale list is a Tcl list in instance order (Q-DIGITAL-15); the update is one undo group"
+  }
+}

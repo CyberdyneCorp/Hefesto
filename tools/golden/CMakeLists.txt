@@ -74,6 +74,16 @@ foreach(_manifest IN LISTS _golden_manifests)
     LABELS ${_golden_label} SKIP_RETURN_CODE 77 ENVIRONMENT "${_golden_env}")
 endforeach()
 
+# The hand-oracle DIGITAL cases (m10-digital-flow task 6.1, tools/golden/digital_replay.py):
+# the cli steps of tests/golden/DIGITAL/cases/*/expected/hand/oracle.json; 77 (Skipped) while
+# `block` is missing or answers CORE-NOTIMPL-012, or the oracles' sky130A pin is not in the PDK
+# cache (.cache/pdks, scripts/fetch_pdk.py sky130).
+add_test(NAME golden-digital.replay
+  COMMAND Python3::Interpreter digital_replay.py --hefesto-cli $<TARGET_FILE:hefesto-cli>
+          --pdk-root ${PROJECT_SOURCE_DIR}/.cache/pdks
+  WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+set_tests_properties(golden-digital.replay PROPERTIES
+  LABELS golden SKIP_RETURN_CODE 77 ENVIRONMENT "${_golden_env}")
 # The MCP transcripts, script-parity, safety and end-to-end cases (openspec/changes/m11-agent-mcp-server
 # design D16, task 14.3), replayed through `hefesto-cli mcp` by the scripted client (mcp_client/replay.py).
 # 77 (Skipped) while this hefesto-cli has no `mcp` subcommand, or when a case's PDK inputs are missing;

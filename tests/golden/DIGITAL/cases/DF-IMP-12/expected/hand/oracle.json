@@ -1,0 +1,63 @@
+{
+  "schema": 1,
+  "id": "DF-IMP-12",
+  "pdk": {
+    "name": "sky130A",
+    "version": "5740c4a81c42f9fe4af5ef2ee258a99151053d28",
+    "scl": "sky130_fd_sc_hd"
+  },
+  "steps": [
+    {
+      "name": "open the DEF view",
+      "mode": "unit",
+      "operation": {
+        "block": "spm",
+        "commands": [
+          "block info spm"
+        ],
+        "open_def": true,
+        "pdk_lefs": [
+          "sky130_fd_sc_hd__nom.tlef",
+          "sky130_fd_sc_hd.lef"
+        ]
+      },
+      "expect": {
+        "cell": "spm__def",
+        "read_only": true,
+        "labels": [
+          {
+            "text": "a",
+            "type": "metal1",
+            "at_um": [
+              5.5,
+              30.5
+            ],
+            "at_internal": [
+              1100,
+              6100
+            ]
+          },
+          {
+            "text": "y",
+            "type": "metal1",
+            "at_um": [
+              55.5,
+              40.5
+            ],
+            "at_internal": [
+              11100,
+              8100
+            ]
+          }
+        ],
+        "block_unchanged": true,
+        "gds_output": "spm__def is never written"
+      }
+    }
+  ],
+  "facts": {
+    "label rule": "def-read 'Route painting and net labels': the first rectangle of each ROUTED statement gets the net name at its centre; for a straight met1 segment the centre is the segment midpoint whatever the end extension",
+    "a": "( 1000 30500 ) ( 10000 30500 ) -> (5.5, 30.5) um = (1100, 6100) internal",
+    "y": "( 12000 40500 ) ( 99000 40500 ) -> (55.5, 40.5) um = (11100, 8100) internal"
+  }
+}

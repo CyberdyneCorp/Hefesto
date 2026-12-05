@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The Hefesto Authors
+# Written by tools/golden/authoring/digital_cases.py; do not edit.
+schema = 1
+id = "DF-IMP-12"
+area = "DIGITAL"
+capability = "digital-flow-block-import"
+requirements = ["DEF view inspection"]
+status = "hand-r1"
+round = "R1"
+gate = ""
+reference = "hand oracle (labels at the DEF net coordinates)"
+comparators = ["mag_backup of spm__def"]
+replay = "unit"
+requires_commands = ["block"]
+
+[[outputs]]
+path = "expected/hand/oracle.json"
+comparator = "digital-json"
+masks = []

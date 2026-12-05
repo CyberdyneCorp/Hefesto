@@ -24,6 +24,7 @@
 #include "hefesto/diag/codes.hpp"
 #include "hefesto/diag/format.hpp"
 #include "hefesto/diag/sink.hpp"
+#include "hefesto/digital/block/store/store.hpp"
 #include "hefesto/editor/editor_state.hpp"
 #include "hefesto/gui/tk_model.hpp"
 #include "hefesto/gui/wrapper.hpp"
@@ -353,6 +354,13 @@ class Session {
       log(diag::Severity::info, "session end exit=" + std::to_string(shuttle_status));
       return shuttle_status;
     }
+    if (options_.block_import) {
+      // digital-flow-block-import "Block commands": 0 imported, 1 refused.
+      DispatcherSink block_sink{*dispatcher_};
+      const int block_status = digital::run_cli_block_import(*options_.block_import, editor_, block_sink);
+      log(diag::Severity::info, "session end exit=" + std::to_string(block_status));
+      return block_status;
+    }
     const bool ok = script_session_.quit_requested || run_sources();
     magic_console_.flush();
     cell::end_crash_session(editor_, services_.files());  // normal exit: drop this session's backup and lock
@@ -434,6 +442,20 @@ class Session {
     const auto result = app::run_startup(*dispatcher_, project_, services_.files(), startup, environment(), sink);
     if (!result) {
       dispatcher_->report(result.error());
+    } else if (result.value().project) {
+      open_blocks(sink);
+    }
+  }
+
+  // digital-flow-block-import "Block discovery and loading" (Q-DIGITAL-12):
+  // the opened project's block manifests are indexed when it opens, so
+  // `block` commands and cell lookups use <project>/blocks, not the working
+  // directory's.
+  void open_blocks(diag::DiagnosticSink& sink) {
+    std::error_code ec;
+    const std::filesystem::path folder = options_.project ? *options_.project : std::filesystem::current_path(ec);
+    for (const diag::Diagnostic& d : digital::open_project_blocks(editor_, folder, &services_.files())) {
+      sink.emit(d);
     }
   }
 

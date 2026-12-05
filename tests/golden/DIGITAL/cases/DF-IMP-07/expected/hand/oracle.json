@@ -1,0 +1,53 @@
+{
+  "schema": 1,
+  "id": "DF-IMP-07",
+  "pdk": {
+    "name": "sky130A",
+    "version": "5740c4a81c42f9fe4af5ef2ee258a99151053d28",
+    "scl": "sky130_fd_sc_hd"
+  },
+  "steps": [
+    {
+      "name": "switch full -> abstract -> undo",
+      "mode": "unit",
+      "operation": {
+        "block": "spm",
+        "place": {
+          "parent": "top",
+          "instance": "u_spm",
+          "transform": [
+            0,
+            1,
+            1000,
+            -1,
+            0,
+            2000
+          ]
+        },
+        "commands": [
+          "block representation spm abstract",
+          "block info spm",
+          "undo"
+        ]
+      },
+      "expect": {
+        "transform_after_switch": [
+          0,
+          1,
+          1000,
+          -1,
+          0,
+          2000
+        ],
+        "instance": "u_spm",
+        "representation_after_switch": "abstract",
+        "info": "representation abstract",
+        "abstract_geometry": "LEF pins and OBS only",
+        "representation_after_undo": "full"
+      }
+    }
+  ],
+  "facts": {
+    "rule": "a representation switch changes no instance; one undo restores (Abstract and full representations; Block commands)"
+  }
+}

@@ -1,0 +1,58 @@
+VERSION 5.7 ;
+NAMESCASESENSITIVE ON ;
+BUSBITCHARS "[]" ;
+DIVIDERCHAR "/" ;
+MACRO ctrl
+  CLASS BLOCK ;
+  FOREIGN ctrl ;
+  ORIGIN 0 0 ;
+  SIZE 100 BY 80 ;
+  PIN VPWR
+    DIRECTION INOUT ;
+    USE POWER ;
+    PORT
+      LAYER met1 ;
+        RECT 0 76 2 78 ;
+    END
+  END VPWR
+  PIN VGND
+    DIRECTION INOUT ;
+    USE GROUND ;
+    PORT
+      LAYER met1 ;
+        RECT 0 2 2 4 ;
+    END
+  END VGND
+  PIN a
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER met1 ;
+        RECT 0 30 1 31 ;
+    END
+  END a
+  PIN b
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER met1 ;
+        RECT 0 40 1 41 ;
+    END
+  END b
+  PIN y
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER met1 ;
+        RECT 99 40 100 41 ;
+    END
+  END y
+  OBS
+    LAYER met1 ;
+      RECT 5 5 95 75 ;
+    LAYER li1 ;
+      RECT 0 0 100 80 ;
+  END
+END ctrl
+
+END LIBRARY
