@@ -16,7 +16,9 @@
 // Copyright (C) 1985, 1990 Regents of the University of California
 // (see THIRD_PARTY_NOTICES.md).
 
+#include <algorithm>
 #include <array>
+#include <cstddef>
 #include <optional>
 #include <string>
 #include <vector>
@@ -44,6 +46,46 @@ std::size_t home_of(const Data& d, TileType t) noexcept {
 }
 
 // --- initialization (DBTechInitCompose) ---------------------------------
+
+// The default paint and erase rows: painting or erasing a type over h
+// leaves h, so every row [p][t] is 0, 1, ..., kMaxTileTypes - 1.
+const std::array<std::uint8_t, kMaxTileTypes>& default_row() {
+  static const auto row = [] {
+    std::array<std::uint8_t, kMaxTileTypes> r{};
+    for (std::size_t h = 0; h < r.size(); ++h) {
+      r[h] = static_cast<std::uint8_t>(h);
+    }
+    return r;
+  }();
+  return row;
+}
+
+void reset_row(Data& d, std::size_t row) {
+  const auto& def = default_row();
+  const auto at = static_cast<std::ptrdiff_t>(row * kMaxTileTypes);
+  std::copy(def.begin(), def.end(), d.paint.begin() + at);
+  std::copy(def.begin(), def.end(), d.erase.begin() + at);
+  d.touched_rows[row] = 0;
+}
+
+// Puts every entry of the paint and erase tables back to its default. A
+// repeated compose section (Q-TECH-7) on unchanged planes resets only the
+// rows written since the last reset: a crafted file repeating compose
+// thousands of times stays fast (fuzz_tech_file timeout).
+void reset_tables(Data& d) {
+  const std::size_t rows = d.num_planes() * kMaxTileTypes;
+  d.table_planes = d.num_planes();
+  if (d.touched_rows.size() != rows) {  // first compose section, or the planes changed
+    d.paint.resize(rows * kMaxTileTypes);
+    d.erase.resize(rows * kMaxTileTypes);
+    d.touched_rows.assign(rows, 1);
+  }
+  for (std::size_t row = 0; row < rows; ++row) {
+    if (d.touched_rows[row] != 0) {
+      reset_row(d, row);
+    }
+  }
+}
 
 void init_home_plane_rules(Data& d) {
   for (std::size_t s = 0; s < d.num_types; ++s) {
@@ -591,16 +633,7 @@ void lock_finalized_contacts(Data& d) {
 
 void compose_init(BuildState& s) {
   Data& d = s.d;
-  d.table_planes = d.num_planes();
-  d.paint.assign(d.table_planes * kMaxTileTypes * kMaxTileTypes, 0);
-  for (std::size_t p = 0; p < d.table_planes; ++p) {
-    for (std::size_t t = 0; t < kMaxTileTypes; ++t) {
-      for (std::size_t h = 0; h < kMaxTileTypes; ++h) {
-        d.paint[Data::index(p, tt(t), tt(h))] = static_cast<std::uint8_t>(h);
-      }
-    }
-  }
-  d.erase = d.paint;
+  reset_tables(d);
   d.not_default_paint.fill(TypeMask{});
   d.not_default_erase.fill(TypeMask{});
   d.saved_rules.clear();  // Q-TECH-19: cleared at every compose section

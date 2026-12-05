@@ -17,6 +17,7 @@
 #include "hefesto/shell/core_command_sink.hpp"
 #include "hefesto/shell/screen_models.hpp"
 #include "hefesto/shell/theme_tokens.hpp"
+#include "hefesto/shell/window_focus.hpp"
 #include "raven_ui.hpp"
 
 namespace hefesto::shell {
@@ -46,7 +47,15 @@ struct ScreenContext {
   std::function<void(ui::WidgetId)> window_opened;
   std::function<void(ui::WidgetId)> window_closed;
 
-  void opened(const ui::Window& window) const {
+  /// Also gives the window Cmd-W (Ctrl-W off macOS): it closes as with its
+  /// close button (closes_secondary_window).
+  void opened(ui::Window& window) const {
+    const bool macos = window.window_system() == "cocoa";
+    window.install_key_hook([&window, macos](int key, std::uint8_t modifiers) {
+      if (!closes_secondary_window(key, modifiers, macos)) return false;
+      window.request_close();
+      return true;
+    });
     if (window_opened) window_opened(window.id());
   }
   void closed(ui::WidgetId window) const {

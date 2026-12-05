@@ -90,3 +90,39 @@ TEST_CASE("a held key repeats its text where the platform does not",
     CHECK(filter.key_down('A', true, true).empty());
   }
 }
+
+// Regression (macOS re-check of 2026-12-04): `panel keys show`, Add binding,
+// press `m`. The capture took the press and focused the Command field, and
+// the press's text then typed `m` there, so Replace bound `m` to `m`. The
+// window's key hook marks a press its shortcut takes (consume): nothing of
+// it reaches a widget.
+TEST_CASE("a key press taken by a shortcut types nothing in the field it focused",
+          "[cap:ui-tools-and-input][req:Default key bindings]") {
+  SECTION("the capture's key: its text is dropped, the next press types") {
+    TextKeyFilter filter(true);
+    CHECK(filter.key_down('M', false, true).empty());
+    CHECK_FALSE(filter.consumed());
+    filter.consume();  // the key-binding capture took `m`
+    CHECK(filter.consumed());
+    CHECK_FALSE(filter.text('m'));                    // not typed in the Command field
+    CHECK(filter.key_down('M', true, true).empty());  // held: no repeat text either
+    CHECK(filter.consumed());                         // the hook swallows the repeat itself
+    CHECK_FALSE(filter.text('m'));                    // X11 and Wayland send the repeat's text
+    filter.key_up('M');
+    CHECK_FALSE(filter.consumed());
+    CHECK(filter.key_down('F', false, true).empty());  // the user types the command
+    CHECK(filter.text('f'));
+    CHECK(filter.key_down('F', true, true) == "f");
+  }
+  SECTION("a new press ends the consumed one without its release") {
+    TextKeyFilter filter(false);
+    CHECK(filter.key_down('M', false, true).empty());
+    filter.consume();
+    CHECK_FALSE(filter.text('m'));
+    CHECK(filter.key_down('X', false, true).empty());
+    CHECK_FALSE(filter.consumed());
+    CHECK(filter.text('x'));
+    CHECK(filter.key_down('M', true, true).empty());  // an older key's repeat is not the consumed press
+    CHECK_FALSE(filter.consumed());
+  }
+}
