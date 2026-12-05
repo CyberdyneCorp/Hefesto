@@ -95,8 +95,16 @@ MainWindow::MainWindow(ui::Runtime& runtime, const ShellOptions& options, std::m
   // A secondary window comes to the front as the key window; when it closes
   // the previous key window (finally this one) gets the keyboard back.
   focus_stack_ = WindowFocusStack{window_.id()};
-  ctx_.window_opened = [this](ui::WidgetId id) { ui::focus_window(focus_stack_.opened(id)); };
-  ctx_.window_closed = [this](ui::WidgetId id) { ui::focus_window(focus_stack_.closed(id)); };
+  // Applied on the next frame (on_frame): a window ordered to the front
+  // inside the click that opened it went behind the clicked window again.
+  ctx_.window_opened = [this](ui::WidgetId id) {
+    focus_stack_.opened(id);
+    window_.request_redraw();
+  };
+  ctx_.window_closed = [this](ui::WidgetId id) {
+    focus_stack_.closed(id);
+    window_.request_redraw();
+  };
   ctx_.menu =[this](const std::string& title, const std::vector<MenuEntry>& entries, float x, float y) {
     open_menu(title, entries, x, y);
   };
@@ -714,6 +722,8 @@ void MainWindow::on_frame() {
   refresh_m4b();
   refresh_tools();
   refresh_wiring();
+  // After the event that opened or closed a secondary window was handled.
+  if (const auto key = focus_stack_.take_pending()) ui::focus_window(*key);
 }
 
 // Work that finished off the event loop: a PDK install, the minimap, the
