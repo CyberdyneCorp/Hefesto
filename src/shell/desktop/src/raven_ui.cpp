@@ -1266,16 +1266,24 @@ struct Window::KeyHook {
           self->drag_release(e->x, e->y);
         }
         return kFalse;
-      case R_EVENT_KEY_DOWN: {
-        const std::string again = self->filter.key_down(static_cast<int>(e->key), e->repeat != 0, text_focus(window));
-        if (!again.empty()) Rwindow_inject_text(window, again.c_str());
-        const bool used = self->shortcut && e->repeat == 0 &&
-                          self->shortcut(static_cast<int>(e->key), static_cast<std::uint8_t>(e->modifiers));
-        return used ? kTrue : kFalse;
-      }
+      case R_EVENT_KEY_DOWN:
+        return self->key_down(window, *e) ? kTrue : kFalse;
       default:
         return kFalse;
     }
+  }
+
+  // True: the press is consumed (a shortcut took it, or it repeats one that was).
+  bool key_down(Rid window, const REvent& e) {
+    const std::string again = filter.key_down(static_cast<int>(e.key), e.repeat != 0, text_focus(window));
+    if (filter.consumed()) return true;  // a repeat of a press a shortcut took
+    if (!again.empty()) Rwindow_inject_text(window, again.c_str());
+    if (!shortcut || e.repeat != 0) return false;
+    if (!shortcut(static_cast<int>(e.key), static_cast<std::uint8_t>(e.modifiers))) return false;
+    // Its text follows as a text event: it must not reach the widget the
+    // shortcut may have focused (the key-binding capture).
+    filter.consume();
+    return true;
   }
 };
 
@@ -1997,6 +2005,10 @@ bool Window::active() const {
 
 void Window::focus() const {
   if (valid()) Rwindow_focus(id_);
+}
+
+void Window::request_close() const {
+  if (valid()) Rwindow_close(id_);
 }
 
 void focus_window(WidgetId window) {
