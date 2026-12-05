@@ -230,6 +230,29 @@ TEST_CASE("mcp usage errors and --attach exit 2", HEADLESS_TAGS) {
   CHECK(r.out.find("hefesto-cli mcp enable --project <dir>") != std::string::npos);
 }
 
+TEST_CASE("a missing project folder is a usage error (status 2)", HEADLESS_TAGS) {
+  // Regression: --project on a folder that does not exist exited 1 although
+  // the usage text says 2 for a usage error.
+  McpFixture f;
+  const std::string missing = (f.project() / "nonexistent").string();
+  for (Args args : {Args{"--project", missing}, Args{"status", "--project", missing}}) {
+    const auto r = f.run(args);
+    CHECK(r.status == 2);
+    CHECK(r.err.find("CLI-USAGE-001") != std::string::npos);
+    CHECK(r.out.empty());
+  }
+}
+
+TEST_CASE("the server does not start without the sandboxed file system", HEADLESS_TAGS) {
+  // Regression: when the script prelude failed the sandbox was never
+  // installed and agent commands used the plain file system.
+  const auto refused = cli::require_tool_sandbox(nullptr);
+  REQUIRE_FALSE(refused.ok());
+  CHECK(refused.error().code == "CMD-INTERNAL-001");
+  hefesto::platform::MemoryFileSystem files;
+  CHECK(cli::require_tool_sandbox(&files).ok());
+}
+
 TEST_CASE("Not enabled", HEADLESS_TAGS) {
   McpFixture f;
   const std::string project = f.project().string();
@@ -277,9 +300,9 @@ TEST_CASE("mcp enable, status and disable", OPTIN_TAGS) {
   r = f.run(Args{"status", "--project", project});
   CHECK(r.out.find("mcp: disabled") != std::string::npos);
   CHECK(r.out.find("MCP-SAFETY-001") != std::string::npos);
-  // A missing project folder is a startup error (status 1).
+  // A missing project folder is a usage error (status 2, as the usage text says).
   r = f.run(Args{"status", "--project", (f.project() / "nope").string()});
-  CHECK(r.status == 1);
+  CHECK(r.status == 2);
 }
 
 TEST_CASE("Confidential without acknowledgment (CLI)",
