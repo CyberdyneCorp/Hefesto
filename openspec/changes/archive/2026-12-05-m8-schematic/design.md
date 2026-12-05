@@ -382,6 +382,15 @@ M8 exit table (round 10 integration, 2026-11-29; branch `m8-round10`: DECIDE, CO
 
 Exit met except Gate G1. `m8-schematic` is not archived; Gate G1 stays the user's. At the exit, after G1: the Q-SCHEM-77 options move to `CORE-NOTIMPL-009`, and the code of `export pdf|png` after `CORE-NOTIMPL-007` retires is chosen.
 
+M8 exit (2026-12-05). It replaces the Gate G1 row of the round-10 table:
+
+| Item | Result | Evidence | Holds | Owner of what is open |
+|---|---|---|---|---|
+| Gate G1 (outside reviewer of `cleanroom.md`, second spec signature; also the round-8 and round-9 paraphrase reviews' second signature) | accepted by user decision 2026-12-05: the user confirms they are the outside process reviewer who signed the mapping table on 2026-11-20, and accepts an agent spec-team session as the second spec reviewer of the paraphrase review, including the round-8 and round-9 reviews | tasks 1.1, 1.2, 14.3; `docs/contributing/cleanroom.md` roster; `docs/decisions/m8-paraphrase-review.md` "Sign-off" | yes | — |
+| Legal counsel review of the process and of the interface table | not an M8 exit item | `docs/roadmap.md` M13 | open | M13 (Desktop 1.0) |
+
+Every M8 exit item holds; `m8-schematic` is archived. The follow-ups named above (the Q-SCHEM-77 options moving to `CORE-NOTIMPL-009`, and the code of `export pdf|png`) are code changes left for a later change.
+
 ## Area contracts
 
 ### FORMAT: `hefesto/schem/file/`

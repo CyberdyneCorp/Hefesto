@@ -2,7 +2,7 @@
 
 This page holds two clean rooms under the same requirement: xschem for the schematic editor (M8, the sections below) and netgen for LVS (M9, section [netgen clean room for LVS (M9)](#netgen-clean-room-for-lvs-m9)). The two rosters are separate: being on one team of one clean room says nothing about the other.
 
-Hefesto's schematic editor (M8) is compatible with xschem, which is licensed GPL-2.0-or-later. Hefesto is Apache-2.0 and must not contain xschem's code. The schematic specs were written by reading xschem's source, so the work is split between two teams that never mix (decision J-1 of `docs/decisions/m8-decision-table.md`; capability `hefesto-licensing`, Requirement "Two-team clean-room process for specs written from GPL source"; design D2 of `openspec/changes/m8-schematic`).
+Hefesto's schematic editor (M8) is compatible with xschem, which is licensed GPL-2.0-or-later. Hefesto is Apache-2.0 and must not contain xschem's code. The schematic specs were written by reading xschem's source, so the work is split between two teams that never mix (decision J-1 of `docs/decisions/m8-decision-table.md`; capability `hefesto-licensing`, Requirement "Two-team clean-room process for specs written from GPL source"; design D2 of `openspec/changes/archive/2026-12-05-m8-schematic`).
 
 This page is the process. Read it before you take any M8 task. The general rule for all GPL tools (netgen, KLayout, xschem) is in [the clean-room rule](README.md#clean-room-rule).
 
@@ -45,7 +45,7 @@ Every implementation session, human or agent, follows these rules. Agent session
 5. **When the spec does not say, ask.** Raise a spec issue (below). Do not fill a gap by guessing at xschem's code, by asking someone what the code does, or by reading code that quotes it.
 6. **Golden inputs are yours or the PDK's.** Inputs under `tests/golden/SCHEM/` are written from the specs, or taken from the Apache-2.0 PDK data sets of `scripts/fetch_pdk.py`. Each `case.toml` names its `provenance` (`"hefesto"`, or `"pdk:<set>:<path>"`). Never commit a file from xschem's distribution (`xschem_library`, its `tests` or `examples`). Three IHP PDK files carry xschem's GPL header and must not be committed either: `sg13g2_pr/inductor.sym`, `sg13g2_pr/inductor3.sym` and `sg13g2_tests_xyce/portsource.sym` (found 2026-11-17).
 7. **Draw the system symbols yourself.** DEVLIB takes file names, pins and netlisting properties from the interface table of `schematic-symbols-and-libraries` "System library" only, and draws the graphics independently.
-8. **Do not take spec tasks.** A task marked "(spec team)" in `openspec/changes/m8-schematic/tasks.md` is not for you.
+8. **Do not take spec tasks.** A task marked "(spec team)" in `openspec/changes/archive/2026-12-05-m8-schematic/tasks.md` is not for you.
 
 Instruction block for implementation agent sessions:
 
@@ -91,10 +91,10 @@ Roles, not names; agent sessions are listed by role.
 |---|---|---|
 | Spec | Spec authors | the sessions that wrote the six `schematic-*` specs and `SCHEM.md` (2026-11-06 to 2026-11-13) |
 | Spec | M8 gate work | the spec-team session of tasks 1.1–1.5 and 2.1–2.5 (branch `m8-gates`, 2026-11-17) |
-| Spec | Second paraphrase reviewer | second spec-team agent session (branch `m8-paraphrase-review-2`, 2026-11-20), assigned by the maintainer |
+| Spec | Second paraphrase reviewer | second spec-team agent session (branch `m8-paraphrase-review-2`, 2026-11-20), assigned by the maintainer; accepted by the user on 2026-12-05 as the second spec reviewer, including the round-8 and round-9 reviews |
 | Spec | SPEC workstream (tasks 3.6, 4.1–4.3) and spec-issue answers | spec-team sessions, assigned per task |
 | Implementation | One session per workstream (SCAFFOLD, COMPAT, FORMAT, SYMLIB, DEVLIB, NETLIST, EDIT, CMD, SIMINT, GOLDEN inputs, DESIGN, SHELL) | implementation-team sessions, each started with the instruction block above |
-| Outside both | Clean-room process reviewer (task 1.1) | the maintainer (has not read xschem's source, writes no schematic code), signed 2026-11-20 |
+| Outside both | Clean-room process reviewer (task 1.1) | the maintainer (has not read xschem's source, writes no schematic code), signed 2026-11-20; the user confirmed on 2026-12-05 that they are this reviewer (Gate G1 accepted, M8 closed) |
 | Outside both | Security reviewer (task 12.1) | *to be assigned* |
 | Outside both | Legal counsel (M13) | *to be assigned* |
 

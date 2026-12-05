@@ -485,7 +485,7 @@ release notices.
   `sim run`; probing a schematic net finds its vector instead of answering
   "not implemented".
 
-## Unreleased (M8: schematic capture, in progress)
+## Unreleased (M8: schematic capture, complete)
 
 ### Added
 

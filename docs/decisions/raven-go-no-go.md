@@ -298,6 +298,8 @@ The median target (16.7 ms) still holds on the M3 Pro in a Debug build under loa
 
 **Still open (manual):** the M1 frame-rate run; Linux x86_64 with a mid-range discrete GPU under X11 and Wayland (frame rate and live mouse, keyboard and trackpad input); Orca; an audible VoiceOver run. Filing the issues below: done on 2026-11-12 (see "Filed upstream (2026-11-12)").
 
+User decision 2026-12-05: the Desktop Alpha is signed off (Linux on CI's X11 window tests and captures). Live Linux X11/Wayland input and Orca move to the Desktop Beta checks (`openspec/changes/m9-lvs-simulation/tasks.md` 20.5); the M1 and Linux discrete-GPU frame-rate runs and an audible VoiceOver run stay open (m4-scripting task 11.1).
+
 ### Raven issues to file (drafts, not filed)
 
 Issues 1-5 of "M2 round 3" above are still current at the pin and ready to paste into https://github.com/oscar-soirey/Raven/issues. Issue 3 is restated with the M4 detail, and three are added (7 on 2026-11-11, user decision on the PCell dialog window; 8 by the SHELL closing round):

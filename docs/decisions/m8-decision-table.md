@@ -154,11 +154,11 @@ These counts cover the decision table above only. The later sections add Q-SCHEM
 
 ## Decisions of 2026-11-18
 
-Raised by the spec team from the golden captures of run 44239093096 (task 3.6 of `openspec/changes/m8-schematic`) and approved by the user on 2026-11-18:
+Raised by the spec team from the golden captures of run 44239093096 (task 3.6 of `openspec/changes/archive/2026-12-05-m8-schematic`) and approved by the user on 2026-11-18:
 
 1. **Q-SCHEM-30 (fix, new row above).** `./`, `../` and the search-path element `.` resolve against the containing schematic's folder in both modes, with the warning `SCHEM-LIB-001` `Relative symbol reference <reference> resolved against the schematic folder <folder>; xschem resolves it against its start folder`. Spec: `schematic-symbols-and-libraries` "Symbol references" (step 5, paragraph "Working folder", scenario "Relative reference resolved against the schematic folder") and "Library search path" (scenario "Dot element is the schematic folder"). SCHEM-PR-05 has an approved deviation (`stdout.txt`, `stderr.txt`) in `tests/golden/deviations.toml`.
 2. **Q-SCHEM-21 amendment (compat, row amended above).** With `xschem-compat` OFF a template LF followed by optional blanks and `+` is kept; every other LF still becomes a space; ON unchanged. Spec: `schematic-netlisting` "Subcircuit definitions", scenario "Template continuation lines, xschem-compat OFF".
-3. **SCHEM-SIM-01/02 simulation results move to M9.** Both cases are deferred to M9 in `tests/golden/deviations.toml` (and marked in `tests/golden/SCHEM/CASES.md`); their current captures (SIM-01's deck, SIM-02's `@spice_get_*` texts with no simulation loaded) are kept. SIM-01's deck is the same `dc_lv_nmos.spice` that SCHEM-NL-07 checks in M8. Recorded in `openspec/changes/m8-schematic` tasks.md and design D21 (exit criteria) and in the roadmap's M8 exit criteria.
+3. **SCHEM-SIM-01/02 simulation results move to M9.** Both cases are deferred to M9 in `tests/golden/deviations.toml` (and marked in `tests/golden/SCHEM/CASES.md`); their current captures (SIM-01's deck, SIM-02's `@spice_get_*` texts with no simulation loaded) are kept. SIM-01's deck is the same `dc_lv_nmos.spice` that SCHEM-NL-07 checks in M8. Recorded in `openspec/changes/archive/2026-12-05-m8-schematic` tasks.md and design D21 (exit criteria) and in the roadmap's M8 exit criteria.
 
 `python3 scripts/check_milestone_readiness.py --milestone M8` no longer reports Q-SCHEM-30.
 
@@ -174,7 +174,7 @@ Approved by the user on 2026-11-21 (H1 to H3), recorded in `SCHEM.md` with `Stat
 
 ## Decisions of 2026-11-22
 
-Approved by the user on 2026-11-22, each with the recommended option, recorded in `SCHEM.md` with `Status: approved 2026-11-22` and a `Resolution:` line, and, for the caps and the unknown-command rule, in `docs/contributing/security.md` "Schematic input". Q-SCHEM-38 was drafted by the spec team on 2026-11-21; Q-SCHEM-42, -40 and -41 are the input limits M8-D1 to M8-D3 proposed by round 2 of `openspec/changes/m8-schematic`. Their implementation lands in M8 round 3 (NETLIST, SYMLIB), one regression test per limit.
+Approved by the user on 2026-11-22, each with the recommended option, recorded in `SCHEM.md` with `Status: approved 2026-11-22` and a `Resolution:` line, and, for the caps and the unknown-command rule, in `docs/contributing/security.md` "Schematic input". Q-SCHEM-38 was drafted by the spec team on 2026-11-21; Q-SCHEM-42, -40 and -41 are the input limits M8-D1 to M8-D3 proposed by round 2 of `openspec/changes/archive/2026-12-05-m8-schematic`. Their implementation lands in M8 round 3 (NETLIST, SYMLIB), one regression test per limit.
 
 | ID | Question | Kind | Status | Resolution | Spec |
 |---|---|---|---|---|---|

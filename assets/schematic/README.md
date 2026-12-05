@@ -1,7 +1,7 @@
 # Schematic system library
 
 `xschem_library/devices/` is Hefesto's clean-room system symbol library (capability
-`schematic-symbols-and-libraries`, Requirement "System library"; `openspec/changes/m8-schematic` design D8).
+`schematic-symbols-and-libraries`, Requirement "System library"; `openspec/changes/archive/2026-12-05-m8-schematic` design D8).
 It is reference-compatible with xschem's `devices` library: the same file names, pin names, order and
 positions, and netlisting properties, taken only from the spec's interface tables
 (`tests/data/schem/devices_interface.json`). The graphics are drawn for Hefesto.

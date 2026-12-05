@@ -279,6 +279,8 @@ Every carried item is now **done** (captured and compared, differences listed in
 
 User decision 2026-11-12: the Raven limits recorded in this file (the rows marked so above: custom cursor images, key caps in tooltips, anchored popovers and themed menus, list arrow keys, accessible states and VoiceOver press on custom-drawn controls, the window-modal sheet) are **accepted for M4 (user decision 2026-11-12), closes with the Raven fix**. The issues are in `docs/decisions/raven-go-no-go.md`, still to be filed.
 
+User decision 2026-12-05: the board differences left from this round (Raven issues 9–14 and the control density) are **accepted as they are**. They come back if Raven fixes those bugs. Live Linux X11/Wayland input and Orca move to the Desktop Beta (M9) checks; an audible VoiceOver run stays open (m4-scripting task 11.1).
+
 ### Wiring capture check (M4 follow-up, 2026-11-12)
 
 In one desktop capture of `m4-carry-wiring-hud.png` the wire leg went south instead of east, and it did not happen again. Checked on branch `m4-followup`, build `build/m4` (macos-debug, `-Werror`, desktop on), the same command line as the table above, with a temporary trace (not committed) of each `*bypass wire show`, the box, the pointer's layout point and the HUD text:

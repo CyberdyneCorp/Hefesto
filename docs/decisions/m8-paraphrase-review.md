@@ -3,7 +3,7 @@
 
 # M8 paraphrase review of the schematic specs
 
-Task 1.2 of `openspec/changes/m8-schematic` (design D2, "Paraphrase review"; capability `hefesto-licensing`, Requirement "Two-team clean-room process for specs written from GPL source", rule "Spec review for paraphrase"). The six `schematic-*` specs and `docs/decisions/open-questions/SCHEM.md` were written by reading xschem's GPL source. Before an implementation workstream starts, their text must describe behaviour, not code.
+Task 1.2 of `openspec/changes/archive/2026-12-05-m8-schematic` (design D2, "Paraphrase review"; capability `hefesto-licensing`, Requirement "Two-team clean-room process for specs written from GPL source", rule "Spec review for paraphrase"). The six `schematic-*` specs and `docs/decisions/open-questions/SCHEM.md` were written by reading xschem's GPL source. Before an implementation workstream starts, their text must describe behaviour, not code.
 
 ## Scope and method
 
@@ -134,3 +134,4 @@ No `Resolution:` line changed in meaning; Q-SCHEM-20's was reworded with the mai
 | Spec team, round-6 review (PR-13 to PR-21) | spec-team agent session of M8 round 6 (branch `m8-round6-decide`) | 2026-11-26 | done: one amendment (PR-16); a second spec-team signature of the round-6 part is open |
 | Spec team, round-8 review (PR-22 to PR-27) | spec-team agent session of M8 round 8 (branch `m8-round8-decide`) | 2026-11-28 | done: no amendment; a second spec-team signature of the round-8 part is open |
 | Spec team, round-9 review (PR-28 to PR-31) | spec-team agent session of M8 round 9 (branch `m8-round9-decide`) | 2026-11-28 | done: one amendment made while drafting (PR-28); a second spec-team signature of the round-9 part is open |
+| Second spec reviewer, accepted (Gate G1) | the user (project owner), by user decision 2026-12-05 | 2026-12-05 | accepted: an agent spec-team session counts as the second spec reviewer of this review, including the round-8 and round-9 parts, which had no second signature |

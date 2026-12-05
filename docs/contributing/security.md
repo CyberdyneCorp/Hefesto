@@ -280,7 +280,7 @@ When you change an extraction pass, a netlister or extresist's reader, replay th
 
 ## Schematic input (M8, in progress)
 
-The M8 readers (`src/core/src/schem/`) treat every `.sch`, `.sym` and `xschemrc` file as hostile input (design D19 of `openspec/changes/m8-schematic/`). The review itself comes later in M8; this section collects what round 1 put in place. Caps that change behaviour are proposals until the user decides them. **User decisions of 2026-11-21:** the input limits below marked "approved" (H2, `docs/decisions/open-questions/SCHEM.md` Q-SCHEM-32) apply in both modes of `xschem-compat`, each with a message and a regression test; the specs state them where they apply. The fuzzing schedule (H3, Q-SCHEM-33) is under "Fuzz targets". **User decisions of 2026-11-22:** three more caps (M8-D1 to M8-D3: Q-SCHEM-42 flat netlist, Q-SCHEM-40 bytes of a schematic used as a symbol, Q-SCHEM-41 total bus expansion) and the `xschemrc` unknown-command rule of Q-SCHEM-38 (option (a)) are approved, in both modes, and implemented in M8 round 3 (NETLIST for Q-SCHEM-41 and -42, SYMLIB for Q-SCHEM-38 and -40), each with a regression test.
+The M8 readers (`src/core/src/schem/`) treat every `.sch`, `.sym` and `xschemrc` file as hostile input (design D19 of `openspec/changes/archive/2026-12-05-m8-schematic/`). The review itself comes later in M8; this section collects what round 1 put in place. Caps that change behaviour are proposals until the user decides them. **User decisions of 2026-11-21:** the input limits below marked "approved" (H2, `docs/decisions/open-questions/SCHEM.md` Q-SCHEM-32) apply in both modes of `xschem-compat`, each with a message and a regression test; the specs state them where they apply. The fuzzing schedule (H3, Q-SCHEM-33) is under "Fuzz targets". **User decisions of 2026-11-22:** three more caps (M8-D1 to M8-D3: Q-SCHEM-42 flat netlist, Q-SCHEM-40 bytes of a schematic used as a symbol, Q-SCHEM-41 total bus expansion) and the `xschemrc` unknown-command rule of Q-SCHEM-38 (option (a)) are approved, in both modes, and implemented in M8 round 3 (NETLIST for Q-SCHEM-41 and -42, SYMLIB for Q-SCHEM-38 and -40), each with a regression test.
 
 | Concern | State | Where |
 |---|---|---|
@@ -306,7 +306,7 @@ The M8 readers (`src/core/src/schem/`) treat every `.sch`, `.sym` and `xschemrc`
 
 ### Script review (task 12.1, 2026-11-24)
 
-The review of task 12.1 of `openspec/changes/m8-schematic` (design D14) checked every path by which a schematic, a symbol library or a PDK runs Tcl against hefesto-security "Script sandbox enforcement" and "Schematic script permission model". It was run on macOS arm64 (macos-debug) by the SECURITY workstream, which neither writes specs nor reads xschem source. The paths:
+The review of task 12.1 of `openspec/changes/archive/2026-12-05-m8-schematic` (design D14) checked every path by which a schematic, a symbol library or a PDK runs Tcl against hefesto-security "Script sandbox enforcement" and "Schematic script permission model". It was run on macOS arm64 (macos-debug) by the SECURITY workstream, which neither writes specs nor reads xschem source. The paths:
 
 | Path | Runs | Interpreter and policy | Bounds |
 |---|---|---|---|
@@ -339,7 +339,7 @@ The review of task 12.1 of `openspec/changes/m8-schematic` (design D14) checked 
 
 ### Fuzz targets
 
-`fuzz_sch_reader` (`.sch`/`.sym` read then written), `fuzz_schem_props` (property and brace strings), `fuzz_schem_bus` (bus notation and net naming) and `fuzz_schem_expr` (`expr` and format substitution) live in `tests/fuzz/` with seed corpora under `tests/fuzz/corpus/`. CI runs each for 60 s (`fuzz` job) and replays the seeds on every leg (`fuzz-seeds.*`). **Decided 2026-11-21 (H3, Q-SCHEM-33):** pull-request CI keeps 60 s per fuzz target, and a scheduled nightly workflow runs each fuzz target for 10 minutes; that nightly run satisfies the 10-minute run of task 6.4 of `openspec/changes/m8-schematic`. The workflow is `.github/workflows/fuzz-nightly.yml` (M8 round 2, FORMAT): every `tests/fuzz` target, found by its seed corpus, runs 600 s with the `linux-fuzz` build, split over four shards; crashes and the grown corpora are uploaded as artifacts (`workflow_dispatch` takes another duration).
+`fuzz_sch_reader` (`.sch`/`.sym` read then written), `fuzz_schem_props` (property and brace strings), `fuzz_schem_bus` (bus notation and net naming) and `fuzz_schem_expr` (`expr` and format substitution) live in `tests/fuzz/` with seed corpora under `tests/fuzz/corpus/`. CI runs each for 60 s (`fuzz` job) and replays the seeds on every leg (`fuzz-seeds.*`). **Decided 2026-11-21 (H3, Q-SCHEM-33):** pull-request CI keeps 60 s per fuzz target, and a scheduled nightly workflow runs each fuzz target for 10 minutes; that nightly run satisfies the 10-minute run of task 6.4 of `openspec/changes/archive/2026-12-05-m8-schematic`. The workflow is `.github/workflows/fuzz-nightly.yml` (M8 round 2, FORMAT): every `tests/fuzz` target, found by its seed corpus, runs 600 s with the `linux-fuzz` build, split over four shards; crashes and the grown corpora are uploaded as artifacts (`workflow_dispatch` takes another duration).
 
 ## Layout input: GDS, CIF and the mask sections (M5 review, 2026-11-15)
 

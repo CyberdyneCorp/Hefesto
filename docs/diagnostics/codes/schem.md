@@ -4,7 +4,7 @@ Codes `SCHEM-<TOPIC>-<NNN>` emitted by `src/core/src/schem/` (xschem-compatible
 schematic capture: the `.sch`/`.sym` file format, symbols and libraries with
 `tcleval`, SPICE netlisting, schematic editing, the `schematic` and `xschem`
 commands and the schematic circuit source;
-`openspec/changes/m8-schematic/design.md` D3). Conventions and the renderings
+`openspec/changes/archive/2026-12-05-m8-schematic/design.md` D3). Conventions and the renderings
 are described in [../codes.md](../codes.md).
 
 The area's table is assembled by `src/core/src/schem/codes.cpp` (owner:

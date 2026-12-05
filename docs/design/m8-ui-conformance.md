@@ -1,6 +1,6 @@
 # M8 UI conformance
 
-How the M8 desktop items match the forge design system (`openspec/specs/hefesto-design-system/spec.md`, decision P-23) and the schematic board `docs/design/mockups/Schematic.dc.html` (`openspec/changes/m8-schematic/design.md` D15). M8 enables the Schematic tab of the top bar (disabled since M1, [m1-ui-conformance.md](m1-ui-conformance.md), top bar) and relabels the Waveforms tab "Waveforms: arrive in M9". Same format and rules as [m7-ui-conformance.md](m7-ui-conformance.md).
+How the M8 desktop items match the forge design system (`openspec/specs/hefesto-design-system/spec.md`, decision P-23) and the schematic board `docs/design/mockups/Schematic.dc.html` (`openspec/changes/archive/2026-12-05-m8-schematic/design.md` D15). M8 enables the Schematic tab of the top bar (disabled since M1, [m1-ui-conformance.md](m1-ui-conformance.md), top bar) and relabels the Waveforms tab "Waveforms: arrive in M9". Same format and rules as [m7-ui-conformance.md](m7-ui-conformance.md).
 
 Every row names one element, how the shell implements it, and any gap with its reason. Where Raven cannot match the board, the shell does the closest faithful thing and the gap is recorded here; a gap that needs a Raven change is also reported as an open item (proposed upstream, never patched locally). An element missing from the board is drawn by DESIGN first (M2–M7 rule) and the row says so.
 
