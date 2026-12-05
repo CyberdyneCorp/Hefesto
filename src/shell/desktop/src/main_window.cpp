@@ -726,8 +726,14 @@ void MainWindow::on_frame() {
   refresh_tools();
   refresh_wiring();
   forget_ended_panel_drag();
-  // After the event that opened or closed a secondary window was handled.
-  if (const auto key = focus_stack_.take_pending()) ui::focus_window(*key);
+  bring_key_window_forward();
+}
+
+// After the event that opened or closed a secondary window was handled, and
+// once more a moment later (WindowFocusStack::take_pending).
+void MainWindow::bring_key_window_forward() {
+  if (const auto key = focus_stack_.take_pending(WindowFocusStack::Clock::now())) ui::focus_window(*key);
+  if (focus_stack_.waiting()) window_.request_redraw();  // frames until the repeat is due
 }
 
 // Work that finished off the event loop: a PDK install, the minimap, the
