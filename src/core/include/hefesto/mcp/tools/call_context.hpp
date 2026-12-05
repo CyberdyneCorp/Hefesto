@@ -16,7 +16,9 @@
 
 #pragma once
 
+#include <functional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "hefesto/cmd/command.hpp"
@@ -62,12 +64,19 @@ struct CallContext {
   AuditSink* audit = nullptr;     // null: no audit record
   ProvenanceHook provenance;      // null: no provenance property
   PathCheck check_path;           // null: the lexical check only (provenance.hpp)
+  /// The `file:///` URI of a project-relative file a tool wrote (its
+  /// scratch copy in scratch mode); null: no file link is given.
+  std::function<std::string(std::string_view path)> file_uri;
 
   /// True when the call was cancelled or its deadline passed (which is
   /// then recorded as the stop reason). Tools check it between commands.
   [[nodiscard]] bool stopped();
   /// The stop reason (StopReason::none while running).
   [[nodiscard]] StopReason stop_reason() const noexcept;
+  /// Commits the call unless it was stopped first (false then): from here
+  /// on a cancel or deadline is ignored, its edits are kept and its result
+  /// is sent (Q-AGENT-21). Idempotent.
+  [[nodiscard]] bool commit();
 
   /// Runs one command with origin `agent` through the dispatcher. Without
   /// a session it fails with CMD-SESSION-001; after a stop it fails with

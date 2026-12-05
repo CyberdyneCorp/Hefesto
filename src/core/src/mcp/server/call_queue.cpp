@@ -103,7 +103,11 @@ void CallQueue::run_job(Job job) {
   }
   job.run();
   {
+    // Under the lock, so no cancel or deadline can raise the flag again
+    // between lowering it and forgetting the call: a request that came
+    // after the call returned must not interrupt the next command.
     const std::lock_guard lock{mutex_};
+    job.cancel->lower_interrupt();
     running_.reset();
   }
   idle_.notify_all();

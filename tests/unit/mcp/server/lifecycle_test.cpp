@@ -205,3 +205,23 @@ TEST_CASE("Cursors are opaque and checked", "[cap:agent-mcp-server][req:MCP inpu
   CHECK(base64_encode("hefesto") == "aGVmZXN0bw==");
   CHECK(base64_decode("aGVmZXN0bw==") == "hefesto");
 }
+
+TEST_CASE("Logs before initialize are bounded", "[cap:agent-mcp-server][req:MCP input limits]") {
+  // Regression: every message logged while the server waited for
+  // `initialize` was kept, so a client streaming response-shaped lines
+  // with --log-level info grew memory without bound.
+  test::ServerHarness h;
+  h.config.level = LogLevel::info;
+  h.start();
+  for (int i = 0; i < 1500; ++i) {
+    h.send(R"({"jsonrpc":"2.0","id":1,"result":{}})");  // a response: logged at info
+  }
+  h.initialize();
+  h.send(R"({"jsonrpc":"2.0","id":2,"method":"ping"})");
+  h.finish();
+  std::size_t logged = 0;
+  for (const Json& line : h.all()) {
+    logged += line.value("method", "") == "notifications/message" ? 1U : 0U;
+  }
+  CHECK(logged == 1000);  // the 1,000 kept before initialize; the overflow is dropped
+}

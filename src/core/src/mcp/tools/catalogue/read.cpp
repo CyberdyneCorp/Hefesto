@@ -164,10 +164,14 @@ std::string why_out() {
 
 ToolSpec drc_why() {
   return spec("drc_why", "Why DRC errors",
-              "The DRC errors in `region` of the cell shown in the layout window and their why-texts; the box is "
-              "restored afterwards. Text: the result of `box values <region>; drc listall why`.",
-              schema::input(R"("cell":)" + schema::name() + R"(,"region":)" + schema::rect(), R"(["region"])"),
-              schema::output(R"("errors":)" + arr(why_out(), kMaxItems)), {"box", "drc"});
+              "The DRC errors in `region` of the cell shown in the layout window and their why-texts, paged by "
+              "why-text group; the box is restored afterwards. Text: the page of the result of `box values "
+              "<region>; drc listall why`.",
+              schema::input(R"("cell":)" + schema::name() + R"(,"region":)" + schema::rect() + "," +
+                                schema::paging_properties(),
+                            R"(["region"])"),
+              schema::output(R"("errors":)" + arr(why_out(), kMaxPage) + R"(,"nextCursor":)" + schema::cursor_out()),
+              {"box", "drc"});
 }
 
 ToolSpec drc_count() {

@@ -29,6 +29,7 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -95,6 +96,7 @@ struct SessionHost {
   Approver* approver = nullptr;           // null: allow (headless)
   ProvenanceHook provenance;
   PathCheck check_path;                   // null: the lexical check only
+  std::function<std::string(std::string_view)> file_uri;  // CallContext::file_uri
   Clock* clock = nullptr;
 };
 

@@ -10,6 +10,7 @@
 #pragma once
 
 #include <atomic>
+#include <cstddef>
 #include <cstdint>
 #include <deque>
 #include <memory>
@@ -25,6 +26,9 @@
 #include "hefesto/mcp/server/server.hpp"
 
 namespace hefesto::mcp {
+
+/// Log messages kept while the server waits for `initialize`.
+inline constexpr std::size_t kMaxPendingLogs = 1'000;
 
 class Server::Impl {
  public:
@@ -63,6 +67,8 @@ class Server::Impl {
   void queue_call(const rpc::Message& message, std::function<void(const std::shared_ptr<CancelSignal>&)> body,
                   bool tool_call);
   void finish_call(const std::string& id_key);
+  /// True when a queued or running call has the id `id_key`.
+  [[nodiscard]] bool in_flight(const std::string& id_key);
   void send_tool_result(const rpc::RequestId& id, const Json& result);
 
   enum class State : std::uint8_t { awaiting_initialize, initialized_pending, operating };
@@ -84,7 +90,7 @@ class Server::Impl {
   std::mutex calls_mutex_;
   std::set<std::string> in_flight_;          // id keys of queued or running calls
   std::deque<Clock::time_point> call_times_;  // the rate window
-  std::vector<diag::Diagnostic> pending_logs_;
+  std::vector<diag::Diagnostic> pending_logs_;  // at most kMaxPendingLogs
 };
 
 }  // namespace hefesto::mcp

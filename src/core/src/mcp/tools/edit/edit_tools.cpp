@@ -338,9 +338,14 @@ ToolResult place_instance(CallContext& ctx, const Json& args) {
   return changed(run.finish_with_last(), def.value());
 }
 
+// Committed before it runs, so not cancellable once started: undo and redo
+// move the log position, which the call's rollback (merging the steps made
+// since the call began) cannot revert.
 ToolResult undo_redo(CallContext& ctx, const Json& args, const std::string& command) {
   support::Runner run{ctx};
-  (void)run.run(command, {std::to_string(support::int_arg(args, "steps", 1))});
+  if (ctx.commit()) {
+    (void)run.run(command, {std::to_string(support::int_arg(args, "steps", 1))});
+  }
   return run.finish_with_last();
 }
 
@@ -388,6 +393,20 @@ diag::Status writable_path(CallContext& ctx, const std::string& path, const std:
   return ctx.check_path ? ctx.check_path(file, true) : diag::Status{diag::Done{}};
 }
 
+/// After a successful save: commits the call and drops the old file, or,
+/// when the call was stopped first, removes the file just written and lets
+/// `old_file` put the previous one back (its edits are undone, so nothing
+/// it wrote may stay).
+void keep_or_undo_save(CallContext& ctx, const std::string& file, std::optional<SetAside>& old_file) {
+  if (ctx.commit()) {
+    if (old_file) {
+      old_file->keep_new();
+    }
+  } else if (ctx.files != nullptr) {
+    (void)ctx.files->remove(file);
+  }
+}
+
 ToolResult save_cell(CallContext& ctx, const Json& args) {
   const auto def = support::edit_cell(ctx, args);
   if (!def) {
@@ -415,8 +434,8 @@ ToolResult save_cell(CallContext& ctx, const Json& args) {
     }
   }
   support::Runner run{ctx};
-  if (run.run("save", {path}) && old_file) {
-    old_file->keep_new();
+  if (run.run("save", {path})) {
+    keep_or_undo_save(ctx, file, old_file);
   }
   // Saving changes no layout: no cell is reported as changed, so the
   // provenance hook does not modify the cell that was just written.

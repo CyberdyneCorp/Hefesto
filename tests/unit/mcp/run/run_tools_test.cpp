@@ -65,6 +65,27 @@ TEST_CASE("drc_check reports the count and pages the why groups", "[cap:agent-mc
   CHECK_FALSE(second.structured.contains("nextCursor"));
 }
 
+TEST_CASE("drc_why pages the why groups as drc_check does", "[cap:agent-mcp-server][req:MCP input limits]") {
+  // Regression: drc_why returned every why group with every area, so a
+  // cell with many errors gave an unbounded result.
+  McpSession s;
+  spacing_errors(s, 2);
+  s.ok("box values 0i 0i 500i 500i; paint metal2; box values 0i 600i 10i 610i; paint metal2");
+  (void)s.ok_call("drc_check", "{}");
+  const std::string region = R"("region":[-1,-1,7,7])";
+  const auto all = s.ok_call("drc_why", "{" + region + "}");
+  REQUIRE(all.structured.at("errors").size() == 2);
+  CHECK_FALSE(all.structured.contains("nextCursor"));
+  const auto first = s.ok_call("drc_why", "{" + region + R"(,"limit":1})");
+  REQUIRE(first.structured.at("errors").size() == 1);
+  CHECK(first.structured.at("errors").at(0) == all.structured.at("errors").at(0));
+  const std::string cursor = first.structured.at("nextCursor").get<std::string>();
+  const auto second = s.ok_call("drc_why", "{" + region + R"(,"limit":1,"cursor":")" + cursor + R"("})");
+  REQUIRE(second.structured.at("errors").size() == 1);
+  CHECK(second.structured.at("errors").at(0) == all.structured.at("errors").at(1));
+  CHECK_FALSE(second.structured.contains("nextCursor"));
+}
+
 TEST_CASE("Cancelled DRC leaves no trace: drc_check stops between its commands", "[cap:agent-mcp-server][req:Cancellation, time limits and progress]") {
   McpSession s;
   spacing_errors(s, 4);

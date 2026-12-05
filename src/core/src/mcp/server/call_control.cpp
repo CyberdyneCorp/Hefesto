@@ -40,6 +40,20 @@ void CancelSignal::request(StopReason reason) noexcept {
   }
 }
 
+bool CancelSignal::commit() noexcept {
+  StopReason expected = StopReason::none;
+  return reason_.compare_exchange_strong(expected, kCommitted) || expected == kCommitted;
+}
+
+void CancelSignal::lower_interrupt() noexcept {
+  if (!raised_.load()) {
+    return;
+  }
+  if (std::atomic<bool>* flag = interrupt_.load(); flag != nullptr) {
+    flag->store(false);
+  }
+}
+
 Deadline Deadline::after(Clock::time_point start, std::chrono::seconds limit, std::optional<double> timeout_s) {
   Deadline deadline{start + limit};
   if (timeout_s && std::isfinite(*timeout_s) && *timeout_s >= 0.0 &&

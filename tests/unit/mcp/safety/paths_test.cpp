@@ -97,3 +97,12 @@ TEST_CASE("file URIs pass the same check and client roots never widen it",
   CHECK_FALSE(safety::file_uri_path("file:///a%00b").has_value());
   CHECK(safety::file_uri_path("file://localhost/tmp/x") == hefesto::platform::Path{"/tmp/x"});
 }
+
+TEST_CASE("file URIs of written files are absolute and read back", "[cap:agent-mcp-server][req:MCP input limits]") {
+  // Regression: the cut netlist was linked as "file:" plus a relative path,
+  // which is not a file URI.
+  const hefesto::platform::Path path{"/p/a b/inv#1%.spice"};
+  const std::string uri = safety::file_uri(path);
+  CHECK(uri == "file:///p/a%20b/inv%231%25.spice");
+  CHECK(safety::file_uri_path(uri) == path);
+}

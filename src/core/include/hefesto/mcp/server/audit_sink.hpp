@@ -13,6 +13,7 @@
 #pragma once
 
 #include <chrono>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -61,6 +62,9 @@ class MemoryAuditSink final : public AuditSink {
 
   /// Makes later appends fail (tests of MCP-SAFETY-004).
   void fail_from_now() noexcept { failing_ = true; }
+  /// Called with each record after it was stored (a test hook: the window
+  /// between a call's commit and its response).
+  std::function<void(const AuditRecord&)> on_append;
   [[nodiscard]] const std::vector<AuditRecord>& records() const noexcept { return records_; }
 
  private:

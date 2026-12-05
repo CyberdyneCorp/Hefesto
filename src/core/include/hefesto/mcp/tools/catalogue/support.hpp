@@ -21,6 +21,7 @@
 
 #include "hefesto/cmd/command.hpp"
 #include "hefesto/cmd/coordinates.hpp"
+#include "hefesto/cmd/value.hpp"
 #include "hefesto/db/geometry.hpp"
 #include "hefesto/diag/diagnostic.hpp"
 #include "hefesto/diag/outcome.hpp"
@@ -143,6 +144,20 @@ struct Page {
 /// The cursor of the page that starts after `next` items, or nullopt when
 /// all `total` items were listed.
 [[nodiscard]] std::optional<std::string> next_cursor(CursorKind kind, std::size_t next, std::size_t total);
+
+/// One page of `drc listall why`'s value (pairs of why-text and area
+/// list): the Tcl pairs of the page, their JSON form and the number of
+/// groups in all.
+struct WhyPage {
+  cmd::Value::List tcl;
+  Json errors = Json::array();
+  std::size_t groups = 0;
+};
+/// The why-text groups of `value` from `page.offset`, at most `page.limit`.
+[[nodiscard]] WhyPage why_page(const cmd::Value& value, const Page& page);
+/// The structured result of a why page: {"errors":[...]} plus `nextCursor`
+/// (kind drc) when groups follow; members of `extra` come first.
+[[nodiscard]] Json why_page_json(WhyPage& why, const Page& page, Json extra = Json::object());
 
 /// The string member `key` of `args`, or `fallback`.
 [[nodiscard]] std::string string_arg(const Json& args, std::string_view key, std::string fallback = {});

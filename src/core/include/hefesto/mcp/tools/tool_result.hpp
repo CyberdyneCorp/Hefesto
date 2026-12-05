@@ -12,8 +12,10 @@
 
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "hefesto/diag/diagnostic.hpp"
@@ -41,6 +43,9 @@ struct ToolResult {
   bool is_error = false;
   std::vector<diag::Diagnostic> diagnostics;
   std::vector<std::string> cells_changed;
+  /// The resource that holds the whole result (e.g. hefesto://drc/<cell>);
+  /// cap_result() links it when it cuts the result. Not sent itself.
+  std::string rest_uri;
 
   /// A successful result whose first block is `text`.
   [[nodiscard]] static ToolResult ok(std::string text, Json structured = Json::object());
@@ -52,6 +57,18 @@ struct ToolResult {
 /// A diagnostic as {"code","severity","message"} plus "location" when it
 /// has one ({"file","line"} or {"cell","x","y"} in internal units).
 [[nodiscard]] Json diagnostic_json(const diag::Diagnostic& diagnostic);
+
+/// The longest prefix of `text` of at most `max` bytes that does not end
+/// inside a UTF-8 sequence.
+[[nodiscard]] std::size_t utf8_prefix(std::string_view text, std::size_t max) noexcept;
+
+/// Holds `result` to `max` bytes (Q-AGENT-23 "Text of one result", 8 MiB):
+/// text blocks longer in total are cut at a UTF-8 boundary, structured
+/// content whose JSON text is longer is left out (no output schema requires
+/// a member), and each cut adds an MCP-LIMIT-008 warning; the result then
+/// ends with a resource link to `rest_uri` when it has one. True when it
+/// cut something.
+bool cap_result(ToolResult& result, std::size_t max);
 
 /// The MCP CallToolResult: {"content":[...],"structuredContent":{...,
 /// "diagnostics":[...]},"isError":bool}.

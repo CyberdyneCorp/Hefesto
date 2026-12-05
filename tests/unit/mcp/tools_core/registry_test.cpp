@@ -276,7 +276,10 @@ TEST_CASE("Run with undo step without an editor", UNDO_TAGS) {
   c.cancel = &cancel;
   const auto ok = tools::run_with_undo_step(c, "x", [] { return tools::ToolResult::ok("done"); });
   CHECK(ok.content[0].text == "done");
-  cancel.request(StopReason::cancelled);
+  CHECK(cancel.committed());  // a signal belongs to one call: the next gets its own
+  CancelSignal second;
+  c.cancel = &second;
+  second.request(StopReason::cancelled);
   const auto stopped = tools::run_with_undo_step(c, "x", [] { return tools::ToolResult::ok("done"); });
   CHECK(first_code(stopped) == codes::kCancelled);
   CHECK(tools::undo_step_name("paint", "") == "MCP paint (client)");
@@ -296,4 +299,56 @@ TEST_CASE("Tool results as CallToolResult", "[cap:agent-mcp-server][req:Errors a
   CHECK(j["content"][2]["type"] == "resource_link");
   CHECK(j["structuredContent"]["diagnostics"].size() == 2);
   CHECK(j["structuredContent"]["diagnostics"][1]["location"] == Json{{"cell", "t"}, {"x", 1}, {"y", 2}});
+}
+
+#define LIMIT_TAGS "[cap:agent-mcp-server][req:MCP input limits]"
+
+TEST_CASE("UTF-8 prefixes never end inside a sequence", LIMIT_TAGS) {
+  const std::string text = "a\xC3\xA9" "b\xE2\x82\xAC";  // a é b €
+  CHECK(tools::utf8_prefix(text, 100) == text.size());
+  CHECK(tools::utf8_prefix(text, 1) == 1);
+  CHECK(tools::utf8_prefix(text, 2) == 1);  // inside é
+  CHECK(tools::utf8_prefix(text, 3) == 3);
+  CHECK(tools::utf8_prefix(text, 5) == 4);  // inside €
+  CHECK(tools::utf8_prefix(text, 6) == 4);
+}
+
+TEST_CASE("Result text over the limit", LIMIT_TAGS) {
+  // Regression: the 8 MiB result-text limit was only advertised; nothing
+  // cut a result.
+  tools::Registry registry;
+  REQUIRE(registry
+              .add(test::descriptor("big", tools::ToolClass::read),
+                   [](tools::CallContext&, const Json&) {
+                     tools::ToolResult r = tools::ToolResult::ok(std::string(10, 'x') + "\xE2\x82\xAC" + "tail");
+                     r.structured = Json{{"output", std::string(64, 'y')}};
+                     r.rest_uri = "hefesto://drc/top";
+                     return r;
+                   })
+              .ok());
+  REQUIRE(registry.add(test::descriptor("small", tools::ToolClass::read), nothing).ok());
+  Limits limits;
+  limits.max_result_text = 12;
+  tools::CallContext c;
+  c.grant = tools::Grant::all();
+  c.limits = &limits;
+  const auto result = registry.call("big", Json::object(), c);
+  REQUIRE(result.ok());
+  const tools::ToolResult& r = result.value();
+  CHECK_FALSE(r.is_error);
+  CHECK(r.content.front().text == std::string(10, 'x'));  // cut before the euro sign
+  CHECK(r.structured.empty());                            // longer than the limit: left out
+  REQUIRE(r.diagnostics.size() == 2);
+  CHECK(r.diagnostics[0].code == codes::kResultCut);
+  CHECK(r.diagnostics[0].severity == diag::Severity::warning);
+  CHECK(r.diagnostics[1].code == codes::kResultCut);
+  REQUIRE(r.content.size() == 2);
+  CHECK(r.content.back().kind == tools::Content::Kind::resource_link);
+  CHECK(r.content.back().uri == "hefesto://drc/top");
+  CHECK(tools::to_json(r)["content"][1]["uri"] == "hefesto://drc/top");
+
+  const auto small = registry.call("small", Json::object(), c);
+  REQUIRE(small.ok());
+  CHECK(small.value().diagnostics.empty());
+  CHECK(small.value().content.size() == 1);
 }
