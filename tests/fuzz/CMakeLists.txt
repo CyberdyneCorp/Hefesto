@@ -86,6 +86,16 @@ foreach(_signoff_fuzz IN ITEMS fuzz_signoff_profile fuzz_signoff_results fuzz_si
   endif()
 endforeach()
 
+# The MCP server's input (m11-agent-mcp-server design D17). fuzz_mcp_arguments
+# and fuzz_mcp_uri are written by the TOOLS and RES workstreams and join once
+# their sources exist.
+list(APPEND HEFESTO_FUZZ_TARGETS fuzz_mcp_framing fuzz_mcp_json fuzz_mcp_messages)
+foreach(_mcp_fuzz IN ITEMS fuzz_mcp_arguments fuzz_mcp_uri)
+  if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${_mcp_fuzz}.cpp")
+    list(APPEND HEFESTO_FUZZ_TARGETS ${_mcp_fuzz})
+  endif()
+endforeach()
+
 if(HEFESTO_BUILD_FUZZ)
   include(CheckCXXSourceCompiles)
   set(CMAKE_REQUIRED_FLAGS "-fsanitize=fuzzer")
@@ -157,4 +167,14 @@ endforeach()
 # mask and lef section targets do (m7 design D22).
 if(TARGET fuzz_extract_section)
   target_include_directories(fuzz_extract_section PRIVATE "${PROJECT_SOURCE_DIR}/tests/unit/common")
+endif()
+
+# The MCP-PROTO transcripts (tests/golden/AGENT/mcp/proto, GOLDEN workstream)
+# are replayed as extra seeds of the MCP message targets when they exist.
+if(NOT HEFESTO_BUILD_FUZZ AND IS_DIRECTORY "${PROJECT_SOURCE_DIR}/tests/golden/AGENT/mcp/proto")
+  foreach(target IN ITEMS fuzz_mcp_framing fuzz_mcp_json fuzz_mcp_messages)
+    add_test(NAME fuzz-seeds.${target}.mcp-proto
+             COMMAND ${target} "${PROJECT_SOURCE_DIR}/tests/golden/AGENT/mcp/proto")
+    set_tests_properties(fuzz-seeds.${target}.mcp-proto PROPERTIES LABELS "unit;fuzz-seeds" TIMEOUT 120)
+  endforeach()
 endif()

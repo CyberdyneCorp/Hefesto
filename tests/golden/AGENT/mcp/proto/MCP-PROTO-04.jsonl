@@ -1,0 +1,8 @@
+{"format": "hefesto.mcp-transcript/1", "id": "MCP-PROTO-04", "title": "a request before initialize: -32600 MCP-PROTO-005; ping is allowed", "capability": "agent-mcp-server", "requirements": ["Protocol version and capabilities"], "decisions": ["Q-AGENT-8"], "harness": "cli", "fixture": "minimal", "compat": "on", "server_args": ["mcp", "--project", "{project}"], "setup": [{"enable": {"classes": "read"}}]}
+{"send": {"jsonrpc": "2.0", "id": 1, "method": "tools/list"}}
+{"expect": {"jsonrpc": "2.0", "id": 1, "error": {"code": -32600, "message": {"$type": "string"}, "data": {"$subset": {"code": "MCP-PROTO-005"}}}}, "ref": "MCP 2025-06-18 basic/lifecycle, Initialization (requests before the initialize response); {RPC_ERROR}", "decision": "Q-AGENT-8"}
+{"send": {"jsonrpc": "2.0", "id": 2, "method": "ping"}}
+{"expect": {"jsonrpc": "2.0", "id": 2, "result": {}}, "ref": "MCP 2025-06-18 basic/lifecycle, Initialization (ping allowed); MCP 2025-06-18 basic/utilities/ping"}
+{"send": {"jsonrpc": "2.0", "id": 3, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "hefesto-golden", "version": "1"}}}}
+{"expect": {"jsonrpc": "2.0", "id": 3, "result": {"protocolVersion": "2025-06-18", "capabilities": {"tools": {"listChanged": true}, "resources": {"subscribe": true, "listChanged": true}, "logging": {}}, "serverInfo": {"name": "hefesto", "title": "Hefesto", "version": "$any"}, "instructions": {"$type": "string"}}}, "ref": "MCP 2025-06-18 basic/lifecycle, Initialization"}
+{"exit": {"status": 0}, "ref": "MCP 2025-06-18 basic/transports (stdio); requirement \"Headless stdio server\""}

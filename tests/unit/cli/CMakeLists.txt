@@ -89,3 +89,12 @@ add_custom_command(TARGET hefesto_cli_tests POST_BUILD
   COMMAND ${CMAKE_COMMAND} -E copy_directory
           "${PROJECT_SOURCE_DIR}/assets/schematic" "$<TARGET_FILE_DIR:hefesto_cli_tests>/assets/schematic"
   VERBATIM)
+
+# CLI (m11-agent-mcp-server tasks 10.1-10.4): `hefesto-cli mcp` in-process,
+# and through pipes with a printing startup file (only MCP lines on stdout).
+target_sources(hefesto_cli_tests PRIVATE mcp_cli_test.cpp)
+add_test(NAME "hefesto-cli: mcp writes only MCP lines to stdout"
+         COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/mcp_stdio_smoke.sh" "$<TARGET_FILE:hefesto-cli>"
+                 "${CMAKE_CURRENT_BINARY_DIR}/mcp-smoke")
+set_tests_properties("hefesto-cli: mcp writes only MCP lines to stdout" PROPERTIES
+  LABELS "unit;cli")

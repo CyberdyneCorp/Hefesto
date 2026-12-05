@@ -332,3 +332,12 @@ COMPARATORS[digital_json.NAME] = digital_json.canonicalize
 _Comparators.PARAMETRIZED[digital_json.NAME] = digital_json.parametrized
 PAIRWISE[digital_json.NAME] = digital_json.pairwise(digital_json.NAME)
 _Pairwise.PARAMETRIZED[digital_json.NAME] = digital_json.pairwise
+
+# The MCP transcript comparator (m11-agent-mcp-server design D16, task 14.1); its rules are in the module
+# docstring: ``mcp-transcript`` (a server's standard output against a hefesto.mcp-transcript/1 transcript:
+# canonical JSON per line, serverInfo.version, durations and times masked, the order the MCP 2025-06-18 text
+# fixes), pairwise.
+from . import mcp_transcript  # noqa: E402
+
+COMPARATORS[mcp_transcript.NAME] = mcp_transcript.canonicalize
+PAIRWISE[mcp_transcript.NAME] = mcp_transcript.compare

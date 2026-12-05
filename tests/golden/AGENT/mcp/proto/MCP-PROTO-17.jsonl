@@ -1,0 +1,11 @@
+{"format": "hefesto.mcp-transcript/1", "id": "MCP-PROTO-17", "title": "arguments that do not match the schema; missing tool name", "capability": "agent-mcp-server", "requirements": ["Errors and diagnostic codes"], "decisions": ["Q-AGENT-17"], "harness": "cli", "fixture": "minimal", "compat": "on", "server_args": ["mcp", "--project", "{project}"], "setup": [{"enable": {"classes": "read,edit"}}]}
+{"send": {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "hefesto-golden", "version": "1"}}}}
+{"expect": {"jsonrpc": "2.0", "id": 1, "result": {"protocolVersion": "2025-06-18", "capabilities": {"tools": {"listChanged": true}, "resources": {"subscribe": true, "listChanged": true}, "logging": {}}, "serverInfo": {"name": "hefesto", "title": "Hefesto", "version": "$any"}, "instructions": {"$type": "string"}}}, "ref": "MCP 2025-06-18 basic/lifecycle, Initialization", "decision": "Q-AGENT-8"}
+{"send": {"jsonrpc": "2.0", "method": "notifications/initialized"}, "ref": "MCP 2025-06-18 basic/lifecycle, Initialization"}
+{"send": {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "paint", "arguments": {"layer": 5}}}}
+{"expect": {"jsonrpc": "2.0", "id": 2, "error": {"code": -32602, "message": {"$type": "string"}, "data": {"$subset": {"code": "MCP-TOOL-002"}}}}, "ref": "MCP 2025-06-18 server/tools, Error Handling (invalid arguments)", "decision": "Q-AGENT-17"}
+{"send": {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "session_info", "arguments": {"bogus": 1}}}}
+{"expect": {"jsonrpc": "2.0", "id": 3, "error": {"code": -32602, "message": {"$type": "string"}, "data": {"$subset": {"code": "MCP-TOOL-002"}}}}, "ref": "design D8 (additionalProperties false)", "decision": "Q-AGENT-23"}
+{"send": {"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": {"arguments": {}}}}
+{"expect": {"jsonrpc": "2.0", "id": 4, "error": {"code": -32602, "message": {"$type": "string"}, "data": {"$subset": {"code": "MCP-PROTO-004"}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools (name required); JSON-RPC 2.0 section 5.1 (Error object)"}
+{"exit": {"status": 0}, "ref": "MCP 2025-06-18 basic/transports (stdio); requirement \"Headless stdio server\""}

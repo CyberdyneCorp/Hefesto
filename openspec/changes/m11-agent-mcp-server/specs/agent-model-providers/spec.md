@@ -17,3 +17,8 @@ Compatibility: native
 - **GIVEN** the user marked the installed sky130A as `confidential` and a project uses it
 - **WHEN** the user opens the provider choice for that project
 - **THEN** only on-prem and offline providers SHALL be offered
+
+#### Scenario: Confidential project setting
+- **GIVEN** a project whose settings say `confidential true` and whose chosen provider is a cloud provider
+- **WHEN** an agent task starts in that project
+- **THEN** Hefesto SHALL refuse the provider with a diagnostic naming the `confidential` setting, and SHALL send no data

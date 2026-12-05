@@ -316,3 +316,227 @@ Rows Q-AGENT-7 to Q-AGENT-31 were raised by `openspec/changes/m11-agent-mcp-serv
 - Recommendation: (1).
 - Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m11-agent-mcp-server`)
 - Resolution: option (1). Specified in `agent-mcp-server` "Desktop approval and activity"; boards in round 2.
+
+## MCP server, rows raised in round 1 (2026-12-04)
+
+Rows Q-AGENT-32 to Q-AGENT-55 were raised by the round-1 workstreams of `openspec/changes/m11-agent-mcp-server` for behaviour no earlier row covers (CORE 32 to 38, TOOLS 40 to 43, SAFETY-CLI 50 to 55, the integration 39 and 44 to 47; 48, 49, 56 and 57 are unused). Each was implemented with its recommended option and approved on 2026-12-04 under the user's standing rule of 2026-12-02 (follow the recommendation). They are listed in `docs/decisions/m11-agent-mcp-server-decision-table.md`.
+
+### Q-AGENT-32: Scope of the `tech` refusal
+- Kind: ambiguity
+- Finding: Design D12 refuses `tech` to agents, but `session_info` and `list_layers` run `tech name` and `tech layers`.
+- Options:
+  1. Refuse only the subcommands that change the technology: `load`, `revert`, `locked`, `unlocked`, including abbreviations.
+  2. Refuse every `tech` and give those tools non-command implementations.
+- Recommendation: (1).
+- Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; raised by round 1 of `openspec/changes/m11-agent-mcp-server`)
+- Resolution: option (1). Implemented in `cmd::refused_for_agent` (`src/core/src/cmd/host_access.cpp`); unit test "commands that change the technology or the PDKs are refused to agents".
+
+### Q-AGENT-33: Scope of the `pdk` refusal
+- Kind: ambiguity
+- Finding: Design D12 names `pdk install`, `remove` and `enable`; `uninstall`, `remove-library`, `pin`, `import`, `export`, `trust`, `untrust` and `updates` are side channels too.
+- Options:
+  1. Refuse every `pdk` subcommand except `root`, `list` and `info`.
+  2. Refuse only the three named subcommands.
+- Recommendation: (1).
+- Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; raised by round 1 of `openspec/changes/m11-agent-mcp-server`)
+- Resolution: option (1). Implemented in `cmd::refused_for_agent`; the same unit test.
+
+### Q-AGENT-34: Off-grid unit strings
+- Kind: ambiguity
+- Finding: Typed commands round a distance; Q-AGENT-15 refuses off-grid values. Unit strings could follow either rule.
+- Options:
+  1. Convert strings with `i`, `l`, `nm`, `um`, `mm` and `cm` exactly and refuse off-grid values with `MCP-ARG-002`; only `g` goes through `cmd::parse_distance`.
+  2. Round unit strings as typed commands do.
+- Recommendation: (1).
+- Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; raised by round 1 of `openspec/changes/m11-agent-mcp-server`)
+- Resolution: option (1). Implemented in `src/core/src/mcp/tools/args/`; unit tests "Off-grid value refused" and the unit-string cases.
+
+### Q-AGENT-35: Queue-full answer to `resources/*` requests
+- Kind: ambiguity
+- Finding: `tools/call` gets an `isError` result with `MCP-LIMIT-006` when the queue is full; a resource request has no tool result.
+- Options:
+  1. A JSON-RPC -32603 error with `data.code` `MCP-LIMIT-006`.
+  2. -32600.
+- Recommendation: (1).
+- Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; raised by round 1 of `openspec/changes/m11-agent-mcp-server`)
+- Resolution: option (1). Implemented in `src/core/src/mcp/server/`; unit test of the queue limit.
+
+### Q-AGENT-36: Framing leniency
+- Kind: ambiguity
+- Finding: Blank lines and an unterminated last line are not covered by the stdio framing rules.
+- Options:
+  1. Ignore blank or whitespace-only lines, and process an unterminated last line at end of input as a message.
+  2. Answer -32700 to blank lines and drop an unterminated tail.
+- Recommendation: (1).
+- Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; raised by round 1 of `openspec/changes/m11-agent-mcp-server`)
+- Resolution: option (1). Implemented in `LineSplitter`; unit tests of the framing.
+
+### Q-AGENT-37: Request ids written as non-integer numbers
+- Kind: ambiguity
+- Finding: MCP request ids are strings or integers; `1.0` or `1e0` are valid JSON numbers.
+- Options:
+  1. Refuse them with -32600 and `MCP-PROTO-002`.
+  2. Accept integral decimals.
+- Recommendation: (1).
+- Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; raised by round 1 of `openspec/changes/m11-agent-mcp-server`)
+- Resolution: option (1). Implemented in `src/core/src/mcp/rpc/`; unit test of the id forms.
+
+### Q-AGENT-38: Tcl initialization for result text
+- Kind: ambiguity
+- Finding: `tcl_result_text` converts Tcl objects; a test or tool may use it before any project interpreter exists.
+- Options:
+  1. `tcl_result_text` calls `Tcl_FindExecutable` once when no interpreter exists yet (idempotent).
+  2. Require an interpreter first.
+- Recommendation: (1).
+- Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; raised by round 1 of `openspec/changes/m11-agent-mcp-server`)
+- Resolution: option (1). Implemented in `src/core/src/mcp/tools/`; the Tcl result text unit tests.
+
+### Q-AGENT-39: `setting set` from an agent command
+- Kind: ambiguity
+- Finding: `setting set` changes project settings such as `magic-compat`; it was not on the side-channel list, so a future tool could change them for the user.
+- Options:
+  1. Refuse `setting set` to origin `agent` with `MCP-TOOL-008`; `setting` and `setting get` stay available.
+  2. Leave it allowed.
+- Recommendation: (1). Settings are the user's; Q-AGENT-11 already keeps the MCP settings out of agents' reach.
+- Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; raised by round 1 of `openspec/changes/m11-agent-mcp-server`)
+- Resolution: option (1). Implemented in `cmd::refused_for_agent`; unit test "Project settings cannot be changed by an agent command" (added at the round-1 integration).
+
+### Q-AGENT-40: List forms for the DRC read tools
+- Kind: ambiguity
+- Finding: `drc count total` and `drc why` print their result and return an empty Tcl result, so a first text block equal to the D9 script would be empty.
+- Options:
+  1. `drc_count`, `drc_why` and `drc_check` use `drc list count total` and `drc listall why` as their equivalent scripts.
+  2. Keep the D9 scripts and put the printed text only in `structuredContent.output`.
+- Recommendation: (1).
+- Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; raised by round 1 of `openspec/changes/m11-agent-mcp-server`)
+- Resolution: option (1). Implemented in `src/core/src/mcp/tools/read/` and `run/`; parity tests of `drc_count`, `drc_why`, `drc_check`; design D9 rows updated.
+
+### Q-AGENT-41: Which cell an edit tool works on
+- Kind: ambiguity
+- Finding: Edit tools take a `cell` argument; it may differ from the edit cell.
+- Options:
+  1. The `cell` argument must name the edit cell; otherwise `MCP-TOOL-010` asks the agent to call `edit_cell` first.
+  2. The tool loads `cell` itself, changing the edit cell as a side effect.
+- Recommendation: (1).
+- Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; raised by round 1 of `openspec/changes/m11-agent-mcp-server`)
+- Resolution: option (1). Implemented in `src/core/src/mcp/tools/edit/`; unit test of the edit-cell-only rule.
+
+### Q-AGENT-42: `place_instance` placement
+- Kind: ambiguity
+- Finding: `box position` keeps the box in its previous root cell, so `getcell` failed with `DB-CMD-002` when the box was in another cell; Magic's `getcell` also places nothing without a box (MCP-MAGIC-04 and -08 captures).
+- Options:
+  1. Use `box values x y x y` in the edit cell's window as the equivalent script.
+  2. Keep `box position` and fail.
+- Recommendation: (1).
+- Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; raised by round 1 of `openspec/changes/m11-agent-mcp-server`)
+- Resolution: option (1). Implemented in `src/core/src/mcp/tools/edit/`; parity test of `place_instance`; MCP-MAGIC-04 and -08; design D9 row updated.
+
+### Q-AGENT-43: `save_cell` and provenance
+- Kind: ambiguity
+- Finding: The provenance hook marks changed cells with `HEFESTO_agent`; reporting the saved cell as changed would mark it modified again right after the save.
+- Options:
+  1. A save reports no changed cell.
+  2. Report the saved cell.
+- Recommendation: (1).
+- Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; raised by round 1 of `openspec/changes/m11-agent-mcp-server`)
+- Resolution: option (1). Implemented in `src/core/src/mcp/tools/edit/`; unit tests of `save_cell`.
+
+### Q-AGENT-50: A folder without `hefesto.project`
+- Kind: ambiguity
+- Finding: Magic users keep plain cell folders; the specs speak of projects.
+- Options:
+  1. Accept any existing folder: it is the sandbox's working directory and the opt-in is keyed by its canonical path.
+  2. Require `hefesto.project` and exit 1 otherwise.
+- Recommendation: (1).
+- Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; raised by round 1 of `openspec/changes/m11-agent-mcp-server`)
+- Resolution: option (1). Implemented in `src/cli/mcp_command.cpp`; CLI regression test with a plain folder (no APP-PROJECT-002).
+
+### Q-AGENT-51: Which settings layers may narrow the server
+- Kind: ambiguity
+- Finding: Settings are layered (built-in, user, project, session); Q-AGENT-11 says project settings may only narrow.
+- Options:
+  1. Every non-built-in layer narrows: `confidential` or `mcp-disabled` on in any layer wins, and `mcp-allowed-classes` is intersected across layers, so a session `--setting` cannot widen anything.
+  2. Only the effective value counts.
+- Recommendation: (1).
+- Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; raised by round 1 of `openspec/changes/m11-agent-mcp-server`)
+- Resolution: option (1). Implemented in `compute_grant` in `src/core/src/mcp/safety/optin.cpp`; unit tests of the grant.
+
+### Q-AGENT-52: Format of the `HEFESTO_agent` property
+- Kind: ambiguity
+- Finding: Q-AGENT-27 lists the fields but not their encoding in a `.mag` file.
+- Options:
+  1. `v1:client=<percent-encoded>;session=<id>;time=<UTC ms>;provider=;model=`, one word in the `.mag` file.
+  2. A JSON value.
+- Recommendation: (1).
+- Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; raised by round 1 of `openspec/changes/m11-agent-mcp-server`)
+- Resolution: option (1). Implemented in `agent_provenance_hook` in `src/core/src/mcp/safety/`; CLI end-to-end scratch save test.
+
+### Q-AGENT-53: A project file removed or moved in a scratch session
+- Kind: ambiguity
+- Finding: The headless scratch file system redirects writes; removals and moves are not covered.
+- Options:
+  1. The file stays on disk but is hidden from the session until the session writes that path again.
+  2. It stays visible.
+- Recommendation: (1). `save_cell` with `overwrite` needs it.
+- Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; raised by round 1 of `openspec/changes/m11-agent-mcp-server`)
+- Resolution: option (1). Implemented in `src/core/src/mcp/scratch/`; regression test of the redirecting file system.
+
+### Q-AGENT-54: Standard output while serving
+- Kind: ambiguity
+- Finding: Startup files may print with Tcl `puts`; with stdio, standard output carries only MCP messages.
+- Options:
+  1. fd 1 goes to `/dev/null` (to standard error with `--log-level debug`) and Tcl `puts` from startup files goes to the debug stream.
+  2. Send such output as `notifications/message`.
+- Recommendation: (1), per Q-AGENT-29.
+- Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; raised by round 1 of `openspec/changes/m11-agent-mcp-server`)
+- Resolution: option (1). Implemented in `src/cli/mcp_stdio.cpp`; CTest "hefesto-cli: mcp writes only MCP lines to stdout".
+
+### Q-AGENT-55: Clearing the confidential acknowledgment
+- Kind: ambiguity
+- Finding: Q-AGENT-28 clears the acknowledgment when the project's confidential state changes; the stored form is open.
+- Options:
+  1. Store it only while the project is confidential and clear it at start when the project is no longer confidential.
+  2. Store a digest of the confidential state with it.
+- Recommendation: (1).
+- Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; raised by round 1 of `openspec/changes/m11-agent-mcp-server`)
+- Resolution: option (1). Implemented in `check_start` in `src/core/src/mcp/safety/optin.cpp`; unit tests of the start checks.
+
+### Q-AGENT-44: Text of `cell_info` and `list_labels`
+- Kind: ambiguity
+- Finding: The round-1 tool printed the bbox and label rectangles in µm while the equivalent scripts (`select top cell; box values`, the port enumeration, `what -list`) print internal units, unique ports and `{text layer use}`; Q-AGENT-16 makes the text the script's result.
+- Options:
+  1. The text is what the equivalent script prints (bbox in internal units, one port name per index in index order, the label part of `what -list`); the µm rectangles stay in `structuredContent`.
+  2. Print µm in the text and change the equivalent scripts to print µm.
+- Recommendation: (1). It keeps Q-AGENT-16 literal and matches Magic's scripts.
+- Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; raised by round 1 of `openspec/changes/m11-agent-mcp-server`)
+- Resolution: option (1). Implemented in `src/core/src/mcp/tools/read/` (integration commit); unit test "list_labels and cell_info: script text, structured microns"; MCP-TOOL-03, -08.
+
+### Q-AGENT-45: Kind column in `query_region` text
+- Kind: ambiguity
+- Finding: `query_region` returns paint, labels and instances; the golden oracle wrote paint records without a kind.
+- Options:
+  1. Every line starts with its kind (`paint`, `label`, `instance`), then the name and the rectangle in µm.
+  2. A kind column only when more than one kind is asked for.
+- Recommendation: (1). One line format whatever `include` says.
+- Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; raised by round 1 of `openspec/changes/m11-agent-mcp-server`)
+- Resolution: option (1). Implemented in `src/core/src/mcp/tools/read/region.cpp`; MCP-TOOL-07 oracle (`tools/golden/mcp_client/checks.py` `mag_records`).
+
+### Q-AGENT-46: `drc_count` runs no check
+- Kind: ambiguity
+- Finding: `drc_count` is a `read` tool; `drc list count total` counts the errors found by the last check.
+- Options:
+  1. `drc_count` reports the count of the last check (`drc list count total`) and runs none; `drc_check` (class `run`) checks.
+  2. `drc_count` runs `drc check; drc catchup` first.
+- Recommendation: (1). Read tools change nothing, and a check can take long.
+- Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; raised by round 1 of `openspec/changes/m11-agent-mcp-server`)
+- Resolution: option (1). Implemented in `src/core/src/mcp/tools/read/read_tools.cpp`; MCP-TOOL-11 (after a `drc_check`).
+
+### Q-AGENT-47: Default region of `drc_check`
+- Kind: ambiguity
+- Finding: `drc_check` without `region` checks the cell's bounding box (`select top cell` in its script). The error markers of a shape on the cell's edge can lie outside the bounding box (a 0.1 µm metal1 strip at the right edge gives a width marker 0.04 µm beyond it), so `drc list count total` counts them while `drc listall why` over the box does not list them.
+- Options:
+  1. Grow the default region by the DRC style's halo (the largest rule distance), in the tool and in its equivalent script, so every counted error is listed.
+  2. Keep the bounding box and document that `region` must be given to see edge markers.
+- Recommendation: (1). An agent fixing DRC errors needs every counted error listed.
+- Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; raised by round 1 of `openspec/changes/m11-agent-mcp-server`)
+- Resolution: option (1). Not implemented in round 1: the default region changes the equivalent scripts of MCP-TOOL-28..30 and the MCP-MAGIC-06 capture; scheduled for round 2 (tasks.md 7.1 note). Until then a client passes `region` to list edge markers.

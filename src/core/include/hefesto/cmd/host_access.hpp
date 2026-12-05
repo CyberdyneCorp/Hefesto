@@ -10,7 +10,9 @@
 // script's or a script file is on the Tcl stack, and the evaluation's own
 // origin otherwise (a line typed in the console, a GUI action); see
 // script/binding/dispatch.cpp. Key macros can be defined by scripts, so they
-// count as scripts here.
+// count as scripts here, and so do the commands of an agent's tools (origin
+// `agent`; capability agent-mcp-server, hook H1 of
+// openspec/changes/m11-agent-mcp-server design D3).
 //
 // `shell` is refused for every origin, typed lines included: Hefesto runs no
 // external process (X-3; user decision 2026-11-11 on finding S-01).
@@ -22,14 +24,16 @@
 #include <cstdint>
 #include <optional>
 #include <string_view>
+#include <vector>
 
 #include "hefesto/cmd/command.hpp"
 
 namespace hefesto::cmd {
 
 /// True when a command from `origin` may run processes or change trust:
-/// typed lines, GUI actions and the command line, not scripts, key macros
-/// or plugins.
+/// typed lines, GUI actions and the command line, not scripts, key macros,
+/// plugins or agents. The dispatcher also gives the commands of the other
+/// origins the sandboxed file system (Dispatcher::set_script_files).
 [[nodiscard]] bool may_reach_host(Origin origin) noexcept;
 
 /// What a refused command would have done.
@@ -48,5 +52,22 @@ enum class HostAccess : std::uint8_t {
 /// external process (SCRIPT-SANDBOX-001), raised as a Tcl error whatever the
 /// strict mode.
 [[nodiscard]] CommandResult refuse_process_execution(std::string_view what);
+
+/// The Hefesto codes of the agent refusals, declared in the mcp area's
+/// table (docs/diagnostics/codes/mcp.md).
+inline constexpr std::string_view kAgentPromptRefused = "MCP-TOOL-007";
+inline constexpr std::string_view kAgentCommandRefused = "MCP-TOOL-008";
+
+/// The side channels refused to origin `agent` as a second line behind the
+/// tool catalogue (capability agent-mcp-server "Tool classes and allowlist";
+/// m11-agent-mcp-server design D12): `shell`, `source`, `crash`, `quit`,
+/// `exit`; `tech` when its first word names (or abbreviates) `load`,
+/// `revert`, `locked` or `unlocked`; `pdk` except `root`, `list` and
+/// `info`; `setting set`. `name` is the resolved command name.
+[[nodiscard]] bool refused_for_agent(std::string_view name, const std::vector<std::string>& args);
+
+/// A failure with MCP-TOOL-008 when `invocation` has origin `agent` and
+/// refused_for_agent(); nullopt otherwise.
+[[nodiscard]] std::optional<CommandResult> refuse_for_agent(const Invocation& invocation);
 
 }  // namespace hefesto::cmd

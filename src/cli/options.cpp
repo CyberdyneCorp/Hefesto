@@ -299,6 +299,10 @@ bool is_layout_file(std::string_view word) {
   return ext == ".mag" || ext == ".lef" || ext == ".def" || ext == ".cif" || ext == ".gds";
 }
 
+bool is_mcp_command(std::span<const std::string_view> args) noexcept {
+  return !args.empty() && args.front() == "mcp";
+}
+
 ParsedArgs parse_args(std::span<const std::string_view> args) {
   return ArgParser{args}.run();
 }
@@ -310,6 +314,8 @@ std::string usage_text() {
          "       hefesto-cli [options] --shuttle <profile> -o <folder> [--top <cell>] [--slot <name>]\n"
          "                   [--zip <file>] [--draft]\n"
          "       hefesto-cli [options] --block-import <source> [--name <n>]\n"
+         "       hefesto-cli mcp [enable|disable|status] --project <dir> ...\n"
+         "                   MCP server for external agents ('hefesto-cli mcp --help')\n"
          "\n"
          "Runs Hefesto command scripts headless. Startup (settings, technology,\n"
          "layout files) runs first; then scripts and -c commands run in\n"

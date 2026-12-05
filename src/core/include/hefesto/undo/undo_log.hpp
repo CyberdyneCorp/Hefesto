@@ -155,6 +155,11 @@ class UndoLog {
   /// Forgets every step, the open one included.
   void clear();
 
+  /// Drops the undone steps (the redo list) now instead of at the next
+  /// record(): a rolled-back agent call is not kept for redo
+  /// (agent-mcp-server "Cancellation and time limits").
+  void discard_redo() { discard_undone(); }
+
   /// The current point of the log, for merge_since().
   [[nodiscard]] StepMark mark() const noexcept;
   /// Closes the open step, then merges the done steps made since `mark`

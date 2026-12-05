@@ -1,0 +1,17 @@
+{"format": "hefesto.mcp-transcript/1", "id": "MCP-TOOL-09", "title": "get_selection after an area selection", "capability": "agent-mcp-server", "requirements": ["Tool results equal script results", "Tool catalogue"], "decisions": ["Q-AGENT-16", "Q-AGENT-13"], "harness": "cli", "fixture": "sky130A", "compat": "both", "server_args": ["mcp", "--project", "{project}"], "setup": [{"enable": {"classes": "read,edit,run"}}], "parity": {"script": "MCP-TOOL-09.tcl", "compare": "text"}}
+{"send": {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "hefesto-golden", "version": "1"}}}}
+{"expect": {"jsonrpc": "2.0", "id": 1, "result": {"protocolVersion": "2025-06-18", "capabilities": {"tools": {"listChanged": true}, "resources": {"subscribe": true, "listChanged": true}, "logging": {}}, "serverInfo": {"name": "hefesto", "title": "Hefesto", "version": "$any"}, "instructions": {"$type": "string"}}}, "ref": "MCP 2025-06-18 basic/lifecycle, Initialization", "decision": "Q-AGENT-8"}
+{"send": {"jsonrpc": "2.0", "method": "notifications/initialized"}, "ref": "MCP 2025-06-18 basic/lifecycle, Initialization"}
+{"send": {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "new_cell", "arguments": {"cell": "t"}}}}
+{"expect": {"jsonrpc": "2.0", "id": 2, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$type": "array"}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools (setup)"}
+{"send": {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "paint", "arguments": {"cell": "t", "layer": "metal1", "rects": [[0, 0, 2, 1]]}}}}
+{"expect": {"jsonrpc": "2.0", "id": 3, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$type": "array"}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools (setup)"}
+{"send": {"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": {"name": "label", "arguments": {"cell": "t", "text": "A", "rect": [0.2, 0.2, 0.4, 0.4], "layer": "metal1", "justify": "n"}}}}
+{"expect": {"jsonrpc": "2.0", "id": 4, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$type": "array"}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools (setup)"}
+{"send": {"jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": {"name": "label", "arguments": {"cell": "t", "text": "Y", "rect": [1.4, 0.4, 1.6, 0.6], "layer": "metal1", "justify": "s"}}}}
+{"expect": {"jsonrpc": "2.0", "id": 5, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$type": "array"}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools (setup)"}
+{"send": {"jsonrpc": "2.0", "id": 6, "method": "tools/call", "params": {"name": "select", "arguments": {"mode": "area", "rect": [0, 0, 1, 1], "layers": ["metal1"]}}}}
+{"expect": {"jsonrpc": "2.0", "id": 6, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$type": "array"}}}}, "ref": "MCP 2025-06-18 server/tools, Calling Tools (setup)"}
+{"send": {"jsonrpc": "2.0", "id": 7, "method": "tools/call", "params": {"name": "get_selection", "arguments": {}}}}
+{"expect": {"jsonrpc": "2.0", "id": 7, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$prefix": [{"type": "text", "text": {"$parity": "text"}}]}}}}, "ref": "MCP 2025-06-18 server/tools, Tool Result; requirement \"Tool results equal script results\"", "decision": "Q-AGENT-16"}
+{"exit": {"status": 0}, "ref": "MCP 2025-06-18 basic/transports (stdio); requirement \"Headless stdio server\""}

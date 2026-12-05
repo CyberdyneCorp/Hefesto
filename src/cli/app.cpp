@@ -52,6 +52,7 @@
 #include "worker_host_posix.hpp"
 #include "hefesto/view3d/client/face_log.hpp"
 #include "interactive.hpp"
+#include "mcp_command.hpp"
 #include "options.hpp"
 #include "tcl_lines.hpp"
 
@@ -925,6 +926,9 @@ std::optional<app::StartupOptions> startup_options(const Options& options, const
 }  // namespace
 
 int run(std::span<const std::string_view> args, std::FILE* out, std::FILE* err) {
+  if (is_mcp_command(args)) {
+    return run_mcp(args.subspan(1), err);  // agent-mcp-server hook H3: `hefesto-cli mcp ...`
+  }
   const ParsedArgs parsed = parse_args(args);
   if (parsed.error) {
     return report_usage_error(*parsed.error, err);

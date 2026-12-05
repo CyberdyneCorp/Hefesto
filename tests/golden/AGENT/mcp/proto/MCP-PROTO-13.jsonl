@@ -1,0 +1,27 @@
+{"format": "hefesto.mcp-transcript/1", "id": "MCP-PROTO-13", "title": "request id forms: valid and invalid ids, jsonrpc member, duplicate keys", "capability": "agent-mcp-server", "requirements": ["MCP input limits", "Errors and diagnostic codes"], "decisions": ["Q-AGENT-23", "Q-AGENT-17"], "harness": "cli", "fixture": "minimal", "compat": "on", "server_args": ["mcp", "--project", "{project}"], "setup": [{"enable": {"classes": "read"}}]}
+{"send": {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "hefesto-golden", "version": "1"}}}}
+{"expect": {"jsonrpc": "2.0", "id": 1, "result": {"protocolVersion": "2025-06-18", "capabilities": {"tools": {"listChanged": true}, "resources": {"subscribe": true, "listChanged": true}, "logging": {}}, "serverInfo": {"name": "hefesto", "title": "Hefesto", "version": "$any"}, "instructions": {"$type": "string"}}}, "ref": "MCP 2025-06-18 basic/lifecycle, Initialization", "decision": "Q-AGENT-8"}
+{"send": {"jsonrpc": "2.0", "method": "notifications/initialized"}, "ref": "MCP 2025-06-18 basic/lifecycle, Initialization"}
+{"send": {"jsonrpc": "2.0", "id": 0, "method": "ping"}}
+{"expect": {"jsonrpc": "2.0", "id": 0, "result": {}}, "ref": "MCP 2025-06-18 basic (Messages): id is a string or an integer"}
+{"send": {"jsonrpc": "2.0", "id": -5, "method": "ping"}}
+{"expect": {"jsonrpc": "2.0", "id": -5, "result": {}}, "ref": "MCP 2025-06-18 basic (Messages): id is a string or an integer"}
+{"send": {"jsonrpc": "2.0", "id": 9007199254740991, "method": "ping"}}
+{"expect": {"jsonrpc": "2.0", "id": 9007199254740991, "result": {}}, "ref": "MCP 2025-06-18 basic (Messages): id is a string or an integer"}
+{"send": {"jsonrpc": "2.0", "id": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", "method": "ping"}}
+{"expect": {"jsonrpc": "2.0", "id": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", "result": {}}, "ref": "MCP 2025-06-18 basic (Messages): id is a string or an integer"}
+{"send": {"jsonrpc": "2.0", "id": 9007199254740992, "method": "ping"}}
+{"expect": {"jsonrpc": "2.0", "id": null, "error": {"code": -32600, "message": {"$type": "string"}, "data": {"$subset": {"code": "MCP-PROTO-002"}}}}, "ref": "MCP 2025-06-18 basic (Messages): id MUST NOT be null; JSON-RPC 2.0 section 5.1 (Error object)", "decision": "Q-AGENT-23"}
+{"send": {"jsonrpc": "2.0", "id": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy", "method": "ping"}}
+{"expect": {"jsonrpc": "2.0", "id": null, "error": {"code": -32600, "message": {"$type": "string"}, "data": {"$subset": {"code": "MCP-PROTO-002"}}}}, "ref": "MCP 2025-06-18 basic (Messages): id MUST NOT be null; JSON-RPC 2.0 section 5.1 (Error object)", "decision": "Q-AGENT-23"}
+{"send": {"jsonrpc": "2.0", "id": null, "method": "ping"}}
+{"expect": {"jsonrpc": "2.0", "id": null, "error": {"code": -32600, "message": {"$type": "string"}, "data": {"$subset": {"code": "MCP-PROTO-002"}}}}, "ref": "MCP 2025-06-18 basic (Messages): id MUST NOT be null; JSON-RPC 2.0 section 5.1 (Error object)", "decision": "Q-AGENT-23"}
+{"send": {"jsonrpc": "2.0", "id": 1.5, "method": "ping"}}
+{"expect": {"jsonrpc": "2.0", "id": null, "error": {"code": -32600, "message": {"$type": "string"}, "data": {"$subset": {"code": "MCP-PROTO-002"}}}}, "ref": "MCP 2025-06-18 basic (Messages): id MUST NOT be null; JSON-RPC 2.0 section 5.1 (Error object)", "decision": "Q-AGENT-23"}
+{"send": {"jsonrpc": "2.0", "id": true, "method": "ping"}}
+{"expect": {"jsonrpc": "2.0", "id": null, "error": {"code": -32600, "message": {"$type": "string"}, "data": {"$subset": {"code": "MCP-PROTO-002"}}}}, "ref": "MCP 2025-06-18 basic (Messages): id MUST NOT be null; JSON-RPC 2.0 section 5.1 (Error object)", "decision": "Q-AGENT-23"}
+{"send": {"id": 40, "method": "ping"}}
+{"expect": {"jsonrpc": "2.0", "id": {"$in": [40, null]}, "error": {"code": {"$in": [-32600]}, "message": {"$type": "string"}, "data": {"$subset": {"code": "MCP-PROTO-002"}}}}, "ref": "JSON-RPC 2.0 section 4 (Request object) (jsonrpc MUST be exactly \"2.0\")"}
+{"send_text": "{\"jsonrpc\":\"2.0\",\"id\":7,\"id\":8,\"method\":\"ping\"}"}
+{"expect": {"jsonrpc": "2.0", "id": {"$in": [7, 8, null]}, "error": {"code": {"$in": [-32600]}, "message": {"$type": "string"}, "data": {"$subset": {"code": {"$regex": "MCP-PROTO-00[2-6]"}}}}}, "ref": "design D6 (duplicate object keys refused)"}
+{"exit": {"status": 0}, "ref": "MCP 2025-06-18 basic/transports (stdio); requirement \"Headless stdio server\""}

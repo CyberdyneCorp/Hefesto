@@ -1,0 +1,18 @@
+{"format": "hefesto.mcp-transcript/1", "id": "MCP-E2E-04", "title": "cancel a running DRC: progress seen, no response, the session answers next", "capability": "agent-mcp-server", "requirements": ["Cancellation, time limits and progress", "Call ordering and concurrency"], "decisions": ["Q-AGENT-21", "Q-AGENT-22"], "harness": "cli", "fixture": "sky130A", "compat": "on", "server_args": ["mcp", "--project", "{project}"], "setup": [{"enable": {"classes": "read,edit,run"}}], "after": [{"audit_contains": {"$subset": {"tool": "drc_check", "outcome": "cancelled"}}}], "generate": [{"kind": "m1_grid", "cell": "grid", "tech": "sky130A", "count": 300}], "timeout_s": 300}
+{"send": {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "hefesto-golden", "version": "1"}}}}
+{"expect": {"jsonrpc": "2.0", "id": 1, "result": {"protocolVersion": "2025-06-18", "capabilities": {"tools": {"listChanged": true}, "resources": {"subscribe": true, "listChanged": true}, "logging": {}}, "serverInfo": {"name": "hefesto", "title": "Hefesto", "version": "$any"}, "instructions": {"$type": "string"}}}, "ref": "MCP 2025-06-18 basic/lifecycle, Initialization", "decision": "Q-AGENT-8"}
+{"send": {"jsonrpc": "2.0", "method": "notifications/initialized"}, "ref": "MCP 2025-06-18 basic/lifecycle, Initialization"}
+{"send": {"jsonrpc": "2.0", "id": 2, "method": "tools/list"}}
+{"expect": {"jsonrpc": "2.0", "id": 2, "result": {"$subset": {"tools": {"$contains": [{"$subset": {"name": "tech_rules"}}, {"$subset": {"name": "paint"}}, {"$subset": {"name": "drc_check"}}, {"$subset": {"name": "extract"}}, {"$subset": {"name": "save_cell"}}], "$excludes": []}}}}, "ref": "MCP 2025-06-18 server/tools, Listing Tools", "decision": "Q-AGENT-12"}
+{"send": {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "open_cell", "arguments": {"cell": "grid"}}}}
+{"expect": {"jsonrpc": "2.0", "id": 3, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$type": "array"}}}}, "ref": "MCP 2025-06-18 server/tools"}
+{"send": {"jsonrpc": "2.0", "id": 50, "method": "tools/call", "params": {"name": "drc_check", "arguments": {"cell": "grid"}, "_meta": {"progressToken": "drc"}}}}
+{"await": {"$subset": {"method": "notifications/progress", "params": {"$subset": {"progressToken": "drc"}}}}, "ref": "MCP 2025-06-18 basic/utilities/progress"}
+{"send": {"jsonrpc": "2.0", "method": "notifications/cancelled", "params": {"requestId": 50, "reason": "golden"}}, "ref": "MCP 2025-06-18 basic/utilities/cancellation"}
+{"send": {"jsonrpc": "2.0", "id": 51, "method": "ping"}}
+{"expect": {"jsonrpc": "2.0", "id": 51, "result": {}}, "ref": "MCP 2025-06-18 basic/utilities/ping"}
+{"send": {"jsonrpc": "2.0", "id": 52, "method": "tools/call", "params": {"name": "get_selection", "arguments": {}}}}
+{"expect": {"jsonrpc": "2.0", "id": 52, "result": {"$subset": {"isError": {"$optional": false}, "content": {"$type": "array"}}}}, "ref": "MCP 2025-06-18 server/tools (the session answers after a cancelled call)"}
+{"expect_none": {"$subset": {"id": 50}}, "ref": "MCP 2025-06-18 basic/utilities/cancellation", "decision": "Q-AGENT-21"}
+{"expect_progress": {"token": "drc", "for": 50, "min": 1}, "ref": "MCP 2025-06-18 basic/utilities/progress", "decision": "Q-AGENT-22"}
+{"exit": {"status": 0}, "ref": "MCP 2025-06-18 basic/transports (stdio); requirement \"Headless stdio server\""}

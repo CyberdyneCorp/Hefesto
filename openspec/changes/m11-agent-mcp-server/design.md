@@ -175,6 +175,17 @@ platform::Path scratch_path(const platform::Path& project, std::string_view sess
 
 Every reader takes its limits and returns a diagnostic at a limit. No function writes outside the sandboxed file system it is given.
 
+**As landed (round 1, branch `m11-agent-mcp-server-round1-core`).** Deviations from the sketch above, all additive, so that the workstreams' files stay disjoint (D3):
+- `Json` is `nlohmann::ordered_json`; a non-integer number read from a message is kept as its source text in a binary value (subtype `N`), read through `number_text`, `is_number`, `number_as_double`; nlohmann/json is linked PUBLIC by the area. All Q-AGENT-23 limits are one `Limits` struct (`hefesto/mcp/limits.hpp`) with `JsonLimits` inside.
+- `Transport` has `read_chunk()` instead of `read_line()`: the server runs every transport's bytes through `LineSplitter`, so the line limit is enforced in one place.
+- `Server(ServerConfig, tools::Registry&, ResourceProvider&, CallQueue&, AuditSink&)` plus `set_host(SessionHost)` (dispatcher, editor, sandboxed files, approver, provenance hook, clock; all optional). `ServerConfig` carries the grant, scratch flag, log level, limits, session id, client name and server version.
+- In `mcp/server/`, so that SAFETY and RES plug in without the core depending on them: the abstract `AuditSink` (`append(AuditRecord) -> Status`, `writable()`; called synchronously before each `tools/call` response; while not writable, `edit` and `run` calls answer `MCP-SAFETY-004`; `MemoryAuditSink` for tests) implemented by SAFETY's `AuditLog`; the abstract `Approver` with `AlwaysAllowApprover` (headless) and `kApprovalTimeout`; `ProvenanceHook` (a `std::function` taking the call context and the changed cells, called inside the call's merged undo step); the abstract `ResourceProvider` (`list(after, limit)`, `read(uri)`, `templates()`; `EmptyResourceProvider`) implemented by RES's `Catalogue`, whose subscriptions join in round 2.
+- `CallQueue` has three modes: `worker` (headless thread and deadline watchdog), `manual` (`run_next()`, for the desktop command thread) and `immediate` (transcripts, fuzzing); `CancelSignal`, `Deadline`, `ProgressSink`, `Clock`/`FakeClock` are in `mcp/server/call_control.hpp`; `Cursor` with `CursorKind` and base64 in `mcp/server/cursor.hpp`.
+- `CallContext` holds pointers (no session in tests and fuzzing), the grant by value, the clock, limits, approver, audit sink and provenance hook, and has `run(name, args)` (origin `agent`) and `stopped()` (also checks the deadline). `Registry::listed` has an overload without the command check; `Registry::describe`, `self_check` and the free `call_deadline` are added; `register_builtin_tools` is declared in `tools/builtin.hpp` and defined by TOOLS in `tools/builtin.cpp`.
+- `run_with_undo_step(CallContext&, std::string_view tool, const std::function<ToolResult()>&)` is in `tools/undo_step.hpp` (the TOOLS root), not `tools/edit/`; the registry wraps every `edit` and `run` call in it.
+- `decode_length/point/rect` take `cmd::CoordinateUnits` (from `editor::coordinate_units`) rather than the technology, because unit strings need the grid and default unit too; `decode_layers` takes the technology.
+- Hook H1's refusal list is `cmd::refuse_for_agent()` in `cmd/host_access` (data in the command layer, which does not include the mcp area); SAFETY's `refused_for_agent` of the area contract is that function.
+
 ### D5. Compatibility branch points
 
 `agent-mcp-server` is native: no requirement has a `magic-compat` branch. The tools run commands, which keep their own branches; parity tests (MCP-TOOL) run once with `magic-compat` ON and once OFF and compare each tool with its script under the same setting. The Magic captures (MCP-MAGIC) replay with it ON.
@@ -220,8 +231,8 @@ The commands each tool runs and the equivalent script used by the parity goldens
 | `query_region` | R1 | `cell`, `region`, `layers`, `include`, `cursor`, `limit` | none; parity is with the saved `.mag`'s `rect`, `rlabel` and `use` records inside the region | TSV of type and rectangle |
 | `list_labels` | R1 | `cell`, `region`, `cursor` | `select area labels`; `what -list` | the label part of `what -list` |
 | `get_selection` | R1 | — | `what -list` | its result |
-| `drc_why` | R1 | `cell`, `region` | `box values <r>; drc why` | its result |
-| `drc_count` | R1 | `cell` | `drc count total` | its result |
+| `drc_why` | R1 | `cell`, `region` | `box values <r>; drc listall why` (as landed, Q-AGENT-40) | its result |
+| `drc_count` | R1 | `cell` | `drc list count total` (as landed, Q-AGENT-40) | its result |
 | `open_cell` | R1 | `cell` | `load <cell>` | its result |
 | `edit_cell` | R1 | `cell` or `instance` | `edit` or `load` | its result |
 | `new_cell` | R1 | `cell` | `cellname create <cell>; load <cell>` | the result of `load` |
@@ -233,10 +244,10 @@ The commands each tool runs and the equivalent script used by the parity goldens
 | `delete` | R1 | `cell`, `select` | `select ...; delete` | its result |
 | `label` | R1 | `cell`, `text`, `rect`, `layer`, `justify`, `font`, `size`, `rotate`, `offset` | `box values <r>; label <text> ...` | its result |
 | `port` | R1 | `cell`, `label`, `index`, `class`, `use`, `direction` | `port make ...` | its result |
-| `place_instance` | R1 | `cell`, `child`, `at`, `orientation`, `id` | `box position <at>; getcell <child> <orientation>; identify <id>` | the result of `identify` |
+| `place_instance` | R1 | `cell`, `child`, `at`, `orientation`, `id` | `box values <x> <y> <x> <y>; getcell <child> <orientation>; identify <id>` (as landed, Q-AGENT-42: `getcell` needs a box in the edit cell's window) | the result of `identify` |
 | `undo`, `redo` | R1 | `steps` ≤ 100 | `undo <n>`, `redo <n>` | its result |
 | `save_cell` | R1 | `cell`, `path`, `overwrite` | `save <path>` | its result |
-| `drc_check` | R1 | `cell`, `region`, `limit`, `cursor` | `drc check; drc catchup; drc count total; drc listall why` | the `drc listall why` page |
+| `drc_check` | R1 | `cell`, `region`, `limit`, `cursor` | `box values <r>; drc check; drc catchup; drc list count total; drc listall why` (as landed, Q-AGENT-40) | the `drc listall why` page |
 | `extract` | R1 | `cell`, `netlist` (spice/none), `options` | `extract all; ext2spice <options>` | the netlist text (≤ 1 MiB) |
 | `lvs` | R3 | `layout_cell`, `netlist`, `setup` | `lvs ...` | its result |
 | `simulate` | R3 | `netlist`, `analysis`, `measures` | `sim ...` | its result |

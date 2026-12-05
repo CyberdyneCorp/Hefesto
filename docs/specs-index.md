@@ -3,7 +3,7 @@
 Normative specs live in `openspec/specs/`; conventions in `docs/spec-conventions.md`; delivery plan in `docs/roadmap.md`.
 Each area has an open-questions log (`docs/decisions/open-questions/<AREA>.md`) and a golden-case inventory (`tests/golden/<AREA>/CASES.md`).
 
-**Totals:** 162 capabilities, 2003 requirements, 4195 scenarios, 1323 open questions.
+**Totals:** 163 capabilities, 2026 requirements, 4268 scenarios, 1345 open questions.
 
 ## Hefesto product (native)
 
@@ -192,15 +192,16 @@ Open questions: [30](decisions/open-questions/SIM.md) · Golden cases: [CASES.md
 
 ## AI layout agent (AGENT)
 
-Open questions: [31](decisions/open-questions/AGENT.md) · Golden cases: [CASES.md](../tests/golden/AGENT/CASES.md)
+Open questions: [53](decisions/open-questions/AGENT.md) · Golden cases: [CASES.md](../tests/golden/AGENT/CASES.md)
 
 | Capability | Req | Scen | Purpose |
 |---|---|---|---|
-| [`agent-architecture`](../openspec/specs/agent-architecture/spec.md) | 5 | 5 | Defines how Hefesto's AI layout agent is structured. The agent is a planner driven by an AI model. It can act on a layout only by calling tools, and every tool maps to the command … |
+| [`agent-architecture`](../openspec/specs/agent-architecture/spec.md) | 5 | 6 | Defines how Hefesto's AI layout agent is structured. The agent is a planner driven by an AI model. It can act on a layout only by calling tools, and every tool maps to the command … |
 | [`agent-device-and-cell-generation`](../openspec/specs/agent-device-and-cell-generation/spec.md) | 3 | 4 | Lets the agent build devices and cells from a description or from a SPICE subcircuit. Examples: "nfet W=2 µm L=0.15 µm with 4 fingers", "a 1 pF MIM capacitor", "an inverter cell ma… |
 | [`agent-drc-lvs-fix-loop`](../openspec/specs/agent-drc-lvs-fix-loop/spec.md) | 3 | 4 | Lets the agent repair layout by iterating. It reads DRC errors and LVS mismatches, proposes edits, re-runs the checks, and repeats until the checks are clean or a limit is reached.… |
 | [`agent-evaluation`](../openspec/specs/agent-evaluation/spec.md) | 3 | 3 | Defines how agent quality is measured and kept from regressing. A benchmark suite of layout tasks is scored by Hefesto's own verification gates. The cases are listed in `tests/gold… |
-| [`agent-model-providers`](../openspec/specs/agent-model-providers/spec.md) | 4 | 4 | Defines the pluggable interface through which the layout agent reaches an AI model, and the confidentiality rules for layout data. Layouts and PDK data are often confidential, and … |
+| [`agent-mcp-server`](../openspec/specs/agent-mcp-server/spec.md) | 23 | 70 | Defines the Model Context Protocol (MCP) server through which external agents, such as Claude Code and other MCP clients, help design a chip with Hefesto (decision P-25). Hefesto s… |
+| [`agent-model-providers`](../openspec/specs/agent-model-providers/spec.md) | 4 | 6 | Defines the pluggable interface through which the layout agent reaches an AI model, and the confidentiality rules for layout data. Layouts and PDK data are often confidential, and … |
 | [`agent-natural-language-commands`](../openspec/specs/agent-natural-language-commands/spec.md) | 2 | 3 | Lets users describe layout operations in natural language, for example "make a 2 µm wide metal2 strap from pin A to pin B". The agent translates the request into a reviewable seque… |
 | [`agent-safety-and-approval`](../openspec/specs/agent-safety-and-approval/spec.md) | 5 | 5 | Defines how the layout agent operates under human approval. The agent proposes changes, the user reviews them as a visual and structural diff, and only an explicit accept applies t… |
 | [`agent-schematic-driven-layout`](../openspec/specs/agent-schematic-driven-layout/spec.md) | 4 | 4 | Lets the agent turn a schematic netlist into a verified layout. It generates the devices (capability `agent-device-and-cell-generation`), places them, routes the nets, and closes t… |

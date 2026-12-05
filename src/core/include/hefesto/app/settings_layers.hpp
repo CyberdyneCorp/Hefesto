@@ -37,11 +37,27 @@ inline constexpr std::string_view kPdkRoot = "pdk-root";
 /// on/off: the automatic PDK update check (hefesto-pdk-manager "Updates"); built-in on.
 inline constexpr std::string_view kPdkUpdateCheck = "pdk-update-check";
 
+// agent-mcp-server (hook H2; Q-AGENT-11, -12, -27, -28). Project-layer names
+// that may only narrow the MCP server: `mcp-disabled` (on/off; on refuses
+// with MCP-SAFETY-003), `mcp-allowed-classes` (comma-separated subset of
+// read, edit, run) and `confidential` (on/off; Q-AGENT-5). They are not
+// typed project settings, so `setting` neither lists nor changes them.
+inline constexpr std::string_view kMcpDisabled = "mcp-disabled";
+inline constexpr std::string_view kMcpAllowedClasses = "mcp-allowed-classes";
+inline constexpr std::string_view kConfidential = "confidential";
+/// User-layer names (the preferences file only): `mcp-optins` is a JSON map
+/// from canonical project path to the opt-in record, never read from any
+/// other layer; `mcp-audit-retention-days` is the audit-log retention
+/// (built-in 90).
+inline constexpr std::string_view kMcpOptins = "mcp-optins";
+inline constexpr std::string_view kMcpAuditRetentionDays = "mcp-audit-retention-days";
+inline constexpr std::string_view kMcpAuditRetentionDefault = "90";
+
 /// Built-in layer: the typed project settings at their defaults
 /// (settings::setting_names(): the three compat settings on,
 /// portable-netlist-paths off, script-strict off),
 /// vdd `vdd!`, gnd `gnd!` (Magic's system startup file values), no globals,
-/// pdk-update-check on.
+/// pdk-update-check on, mcp-audit-retention-days 90.
 void install_builtin_defaults(SettingsStack& stack);
 
 /// Project layer from a project file (typed settings as on/off, other

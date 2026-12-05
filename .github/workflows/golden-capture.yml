@@ -571,6 +571,16 @@ jobs:
         shell: bash
         run: python3 tools/golden/authoring/tapeout_fill_cases.py --ci-capture cases.txt --image hefesto-golden:ci
 
+      # The MCP-MAGIC cases (openspec/changes/m11-agent-mcp-server design D16, task 14.4; gate G1-MAGIC): Magic
+      # 8.3.694 runs the equivalent Tcl scripts of MCP tool sequences (paint/erase, labels, ports, getcell, copy,
+      # move, delete, DRC listing, extraction). The selected MCP-MAGIC-* cases without expected/ are captured, their
+      # expected/ copied into golden-expected/ and the sha256 of every captured file written to the step summary,
+      # so repeated runs can be compared. It runs before the step below, which then finds them captured.
+      - name: Capture the MCP-MAGIC cases (m11-agent-mcp-server)
+        if: env.MODE == 'both' || env.MODE == 'capture'
+        shell: bash
+        run: python3 tools/golden/authoring/mcp_cases.py --ci-capture cases.txt --image hefesto-golden:ci
+
       - name: Capture cases without expected/
         if: env.MODE == 'both' || env.MODE == 'capture'
         shell: bash
