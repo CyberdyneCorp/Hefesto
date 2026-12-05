@@ -3,7 +3,7 @@
 Normative specs live in `openspec/specs/`; conventions in `docs/spec-conventions.md`; delivery plan in `docs/roadmap.md`.
 Each area has an open-questions log (`docs/decisions/open-questions/<AREA>.md`) and a golden-case inventory (`tests/golden/<AREA>/CASES.md`).
 
-**Totals:** 162 capabilities, 2003 requirements, 4189 scenarios, 1277 open questions.
+**Totals:** 162 capabilities, 2003 requirements, 4189 scenarios, 1302 open questions.
 
 ## Hefesto product (native)
 
@@ -192,7 +192,7 @@ Open questions: [30](decisions/open-questions/SIM.md) · Golden cases: [CASES.md
 
 ## AI layout agent (AGENT)
 
-Open questions: [6](decisions/open-questions/AGENT.md) · Golden cases: [CASES.md](../tests/golden/AGENT/CASES.md)
+Open questions: [31](decisions/open-questions/AGENT.md) · Golden cases: [CASES.md](../tests/golden/AGENT/CASES.md)
 
 | Capability | Req | Scen | Purpose |
 |---|---|---|---|

@@ -1,0 +1,12 @@
+# m11-agent-mcp-server
+
+An MCP (Model Context Protocol, version 2025-06-18) server so that external agents, such as Claude Code and other MCP clients, can help design a chip with Hefesto: capability `agent-mcp-server`, pulled forward from M11 at the user's request of 2026-12-04 (decision P-25). Two transports: a headless `hefesto-cli mcp` over stdio, one project per process, and an opt-in per-user Unix socket attached to a running desktop session, where every edit is one named undo step shown to the user for approval. The tools are typed wrappers over the command API from one registry that the M11 in-app agent will share; each tool's result equals the result of the same commands run as a Tcl script. Hefesto makes no network access and no model calls for this capability.
+
+Round 1 delivers the protocol core (JSON-RPC framing, lifecycle, tools, resources, cancellation, progress, errors with Hefesto diagnostic codes), the stdio CLI, the read and edit tools, DRC and extraction, the safety layer (opt-in, classes, sandboxed paths, input limits, audit log), fuzz targets and an end-to-end test with a scripted MCP client. Later rounds add the desktop endpoint with its approval UI and boards (R2), LVS, simulation, routing, block placement and image tools and the user guide (R3), then performance and the exit (R4). Golden cases (`tests/golden/AGENT/CASES.md`, MCP rows) compare against hand-derived MCP and JSON-RPC transcripts, the command API's own results for the same operations run as Tcl scripts, Magic 8.3.694 for tool sequences that build layout, and the official Python SDK as a client; Magic and SDK runs happen in CI only.
+
+**Status: plan drafted 2026-12-04; decisions approved 2026-12-04; gate G0 passed 2026-12-04.**
+- Q-AGENT-2 and -5 (cited by the amended agent specs) and the 25 rows this plan raised (Q-AGENT-7..31) were approved with the recommended option under the user's standing rule of 2026-12-02 (follow the recommendation); each has a `Resolution:` line in `docs/decisions/open-questions/AGENT.md`.
+- The spec changes are carried as deltas in `specs/`: `agent-mcp-server` (new, 23 requirements), `agent-architecture` (two requirements modified), `agent-model-providers` (one modified). Task 15.1 syncs them when round 1 merges.
+- Q-AGENT-1, -3, -4 and -6 belong to the in-app agent and are not cited here; Q-AGENT-4 needs the user's legal review.
+
+Round 1 (tasks sections 2–10, 14.1–14.4, 15 and 16.1–16.2) may start.
