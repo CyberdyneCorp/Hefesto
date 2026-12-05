@@ -13,12 +13,25 @@
 #include "hefesto/shell/digital_halo_overlay.hpp"
 #include "hefesto/shell/digital_menu.hpp"
 #include "hefesto/shell/pcell_dialog_model.hpp"
+#include "hefesto/ui/input.hpp"
+#include "hefesto/ui/macros.hpp"
 
 namespace hefesto::shell {
 
 namespace {
 
 using Kind = MenuBarItem::Kind;
+
+/// The layout window's key macros as `macro list -reverse` gives them: each
+/// (text, key name) up to the first deleted entry, as Magic lists them.
+std::vector<std::pair<std::string, std::string>> reverse_layout_macros(const editor::EditorState& editor) {
+  std::vector<std::pair<std::string, std::string>> reverse;
+  for (const auto& [key, macro] : editor.macros.entries(ui::macro_table_for(editor, "layout"))) {
+    if (macro == nullptr) break;
+    reverse.emplace_back(macro->text, ui::key_display_name(key));
+  }
+  return reverse;
+}
 
 bool same_title(std::string_view a, std::string_view b) {
   return a.size() == b.size() && std::equal(a.begin(), a.end(), b.begin(), [](char x, char y) {
@@ -168,6 +181,10 @@ std::string file_name(std::string_view path) {
 
 }  // namespace
 
+MenuBarRow menu_bar_row(const MenuBarMenu& menu, const MenuBarItem& item) {
+  return MenuBarRow{item.pdk && !menu.pdk ? item.label + "  (PDK)" : item.label, item.accelerator};
+}
+
 std::string MenuBarItem::description() const {
   if (kind == Kind::separator) return {};
   return script.empty() ? label : label + " · " + script;
@@ -224,9 +241,15 @@ MenuBarView session_menu_bar(const editor::EditorState& editor, bool scripts_dec
     if (!value) return std::nullopt;
     return tcl_true(value->to_string());
   };
+  // The accelerators of Magic's wrapper (gui::wrapper_menu_model): the key
+  // whose macro is the item's command, while Opts(autobuttontext) is on.
+  // Shown as display-only key text since the Raven v0.3.0 pin (menu_bar_row).
+  gui::WrapperMenuModel wrapper = gui::wrapper_menus(".layout1", true);
+  if (interp == nullptr || inputs.option("Opts(autobuttontext)").value_or(false)) {
+    gui::apply_accelerators(wrapper, reverse_layout_macros(editor));
+  }
   // M10 (tasks 13.2, 13.3): Options > Maze Router and File > Export Image….
-  MenuBarView view =
-      menu_bar_view(gui::wrapper_menus(".layout1", true), editor.script.menu_model, editor.script.gencell.menus, inputs);
+  MenuBarView view = menu_bar_view(wrapper, editor.script.menu_model, editor.script.gencell.menus, inputs);
   add_export_image_item(view);
   // M10 digital flow (task 7.2, Q-DIGITAL-33): the Digital menu; Show Halo's
   // option also switches the halo overlay (read here, as every check item).

@@ -111,6 +111,22 @@ TEST_CASE("console lines keep their kind by shape and the transcript is capped",
   CHECK(ConsoleTranscript::kDefaultLimit == 10'000);
 }
 
+// Gap G-4 (Raven #97), closed with the Raven v0.3.0 pin: the transcript
+// colors each line by kind beside its glyph; before it every line had the
+// same color.
+TEST_CASE("console lines are told by glyph and color", "[cap:scripting-auxiliary-tools][req:Console integration]") {
+  CHECK(console_line_tone(ConsoleLineKind::err) == ConsoleTone::warning);
+  CHECK(console_line_prefix(ConsoleLineKind::err) == "▲ ");
+  CHECK(console_line_tone(ConsoleLineKind::error) == ConsoleTone::danger);
+  CHECK(console_line_prefix(ConsoleLineKind::error) == "■ ");
+  CHECK(console_line_tone(ConsoleLineKind::result) == ConsoleTone::secondary);
+  CHECK(console_line_tone(ConsoleLineKind::banner) == ConsoleTone::muted);
+  CHECK(console_line_tone(ConsoleLineKind::info) == ConsoleTone::muted);
+  CHECK(console_line_tone(ConsoleLineKind::input) == ConsoleTone::plain);
+  CHECK(console_line_tone(ConsoleLineKind::continuation) == ConsoleTone::plain);
+  CHECK(console_line_tone(ConsoleLineKind::out) == ConsoleTone::plain);
+}
+
 TEST_CASE("Return runs only a complete command; Shift-Return inserts a line",
           "[cap:scripting-auxiliary-tools][req:Console integration]") {
   FakeEvaluator evaluator;

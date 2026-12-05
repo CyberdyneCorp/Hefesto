@@ -315,6 +315,8 @@ class MainWindow {
   [[nodiscard]] std::optional<ui::Painted::DragData> begin_panel_drag(const std::string& id, float x, float y);
   bool panel_drop(ui::DropZone::Phase phase, float x, float y, std::string_view type);
   void end_panel_drag();
+  void forget_ended_panel_drag();
+  void bring_key_window_forward();
   void report_panel_rects() const;
   void build_drop_band();
   void paint_drop_band(ui::Painter& p) const;

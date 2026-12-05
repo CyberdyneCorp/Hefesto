@@ -19,10 +19,18 @@
 // the press ended up behind the main window again (re-check of 2026-12-04).
 // A frame runs after the event has been handled. Cmd-W (Ctrl-W elsewhere)
 // closes the key secondary window (closes_secondary_window).
+//
+// The answer is applied once more kRepeatDelay later (Raven v0.3.0 pin
+// check, 2026-12-05): after a session that had used the native menu bar and
+// dragged panels, the first Detach view still ended behind the main window
+// (1 press in 12, reproduced in 3 sessions of 4) although the next-frame
+// answer had run; a second Rwindow_focus 300 ms later brought it to the
+// front in 9 sessions of 9. A newer answer replaces a waiting repeat.
 
 #pragma once
 
 #include <algorithm>
+#include <chrono>
 #include <cstdint>
 #include <optional>
 #include <vector>
@@ -55,14 +63,29 @@ class WindowFocusStack {
     return *pending_;
   }
 
+  using Clock = std::chrono::steady_clock;
+  /// How long after the first answer the same answer is applied again.
+  static constexpr std::chrono::milliseconds kRepeatDelay{300};
+
   /// The window to bring to the front as the key window now that the event
-  /// that opened or closed a window has been handled (the next frame), once;
-  /// nothing when no window opened or closed since the last call.
-  [[nodiscard]] std::optional<Id> take_pending() noexcept {
-    const std::optional<Id> key = pending_;
-    pending_.reset();
+  /// that opened or closed a window has been handled (the next frame), and
+  /// the same window once more at `now` >= that frame + kRepeatDelay;
+  /// nothing otherwise.
+  [[nodiscard]] std::optional<Id> take_pending(Clock::time_point now) noexcept {
+    if (pending_) {
+      repeat_ = pending_;
+      repeat_at_ = now + kRepeatDelay;
+      pending_.reset();
+      return repeat_;
+    }
+    if (!repeat_ || now < repeat_at_) return std::nullopt;
+    const std::optional<Id> key = repeat_;
+    repeat_.reset();
     return key;
   }
+  /// True while an answer or its repeat is still to be taken (the caller
+  /// keeps frames coming).
+  [[nodiscard]] bool waiting() const noexcept { return pending_.has_value() || repeat_.has_value(); }
 
   [[nodiscard]] Id main() const noexcept { return main_; }
   [[nodiscard]] const std::vector<Id>& open() const noexcept { return open_; }
@@ -73,6 +96,8 @@ class WindowFocusStack {
   Id main_;
   std::vector<Id> open_;
   std::optional<Id> pending_;
+  std::optional<Id> repeat_;      // the last answer, applied again at repeat_at_
+  Clock::time_point repeat_at_{};
 };
 
 /// Cmd-W on macOS, Ctrl-W elsewhere, with no other modifier: closes the

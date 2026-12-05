@@ -143,7 +143,7 @@ Compatibility: native
 - **THEN** a second layout window SHALL be openable on that display
 
 ### Requirement: Secondary windows and keyboard focus
-On the desktop, a secondary window that the user opens (the detached 3D view, the PCell dialog, the Maze Router panel, the Export Image dialog) SHALL come to the front as the key window. When a secondary window closes, the window that had the keyboard before it SHALL become key again: the newest secondary window that is still open, else the main window. The main window's menus SHALL then be in the system menu bar, and the next click on it SHALL reach its controls instead of only activating it. Cmd-W on macOS (Ctrl-W elsewhere) SHALL close the key secondary window as its close button does.
+On the desktop, a secondary window that the user opens (the detached 3D view, the PCell dialog, the Maze Router panel, the Export Image dialog) SHALL come to the front as the key window. When a secondary window closes, the window that had the keyboard before it SHALL become key again: the newest secondary window that is still open, else the main window. The main window's menus SHALL then be in the system menu bar, and the next click on it SHALL reach its controls instead of only activating it. Cmd-W on macOS (Ctrl-W elsewhere) SHALL close the key secondary window as its close button does. Where the window system lets a window have an owner (Raven's `Rwindow_set_owner`: X11), these secondary windows SHALL be owned by the main window, so that they stay above it but not above other applications; elsewhere a utility window (the PCell dialog, the Maze Router panel, the Export Image dialog) SHALL stay above other windows.
 
 Compatibility: native
 
@@ -202,6 +202,11 @@ Compatibility: native
 #### Scenario: VoiceOver on layer palette
 - **WHEN** VoiceOver focuses a layer palette entry
 - **THEN** it SHALL announce the layer name and its visibility state
+
+#### Scenario: VoiceOver presses a custom-drawn control
+- **GIVEN** VoiceOver on macOS, with a tool rail button such as Select focused
+- **WHEN** the user presses it with VO-Space (the accessibility press action)
+- **THEN** it SHALL act as a click: the Select tool SHALL become current
 
 #### Scenario: VoiceOver on buttons and panel headers
 - **WHEN** VoiceOver reads the main window's buttons, tabs and panel headers on macOS

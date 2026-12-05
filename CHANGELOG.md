@@ -4,6 +4,22 @@ User-visible changes to Hefesto, newest first. Milestone details live in
 `openspec/changes/` and `docs/roadmap.md`; this file lists what a user of a
 release notices.
 
+## Unreleased (Raven 0.3.0, 2026-12-05)
+
+### Changed
+
+- **The desktop shell uses Raven 0.3.0** (was 0.2.3), still rendering through Vulkan (MoltenVK on macOS); Raven's new Metal backend is not built.
+- **Menus show their keys.** Magic's menu items show the key bound to their command (`d` beside Delete, `^L` beside Redraw) on the macOS menu bar and the in-window bar; the keys still go to the canvas and text fields, not to the menu. The PDK's device menus follow a divider, in the accent color, with their source as the first row.
+- **The Tcl console colors its lines:** stderr in the warning color, errors in red, results dimmer, beside their ▲ / ■ marks.
+- **Reorder layers selects several rows** (Cmd/Ctrl- and Shift-click); "Group selected" and "Delete layer" act on all of them.
+- **On Linux (X11) the PCell dialog, Maze Router panel, Export Image dialog and detached 3D view stay above the Hefesto window only**, not above other applications. macOS and Wayland keep them above every window, as before.
+
+### Fixed
+
+- **VoiceOver can press the custom-drawn controls** (tool rail, panel headers, chips, the 3D side panel): VO-Space acts like a click.
+- **Detach view no longer opens the "· 3D" window behind the main window** on the first press after the menu bar or panel drags were used.
+- **macOS: no memory growth per rendered frame** from Raven's wake-up event (a backport of Raven's fix).
+
 ## Unreleased (M10: digital flow, round 1)
 
 ### Added

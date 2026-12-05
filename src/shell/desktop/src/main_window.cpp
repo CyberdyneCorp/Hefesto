@@ -97,9 +97,12 @@ MainWindow::MainWindow(ui::Runtime& runtime, const ShellOptions& options, std::m
   focus_stack_ = WindowFocusStack{window_.id()};
   // Applied on the next frame (on_frame): a window ordered to the front
   // inside the click that opened it went behind the clicked window again.
+  // Owned by this window where the window system can (Raven's
+  // Rwindow_set_owner: X11, not Cocoa or Wayland at Raven 0.3.0).
   ctx_.window_opened = [this](ui::WidgetId id) {
     focus_stack_.opened(id);
     window_.request_redraw();
+    return ui::own_window(id, window_.id());
   };
   ctx_.window_closed = [this](ui::WidgetId id) {
     focus_stack_.closed(id);
@@ -722,8 +725,15 @@ void MainWindow::on_frame() {
   refresh_m4b();
   refresh_tools();
   refresh_wiring();
-  // After the event that opened or closed a secondary window was handled.
-  if (const auto key = focus_stack_.take_pending()) ui::focus_window(*key);
+  forget_ended_panel_drag();
+  bring_key_window_forward();
+}
+
+// After the event that opened or closed a secondary window was handled, and
+// once more a moment later (WindowFocusStack::take_pending).
+void MainWindow::bring_key_window_forward() {
+  if (const auto key = focus_stack_.take_pending(WindowFocusStack::Clock::now())) ui::focus_window(*key);
+  if (focus_stack_.waiting()) window_.request_redraw();  // frames until the repeat is due
 }
 
 // Work that finished off the event loop: a PDK install, the minimap, the

@@ -16,7 +16,7 @@
 #   hefesto::curl                   libcurl 8.23.0, static, HTTPS with the system OpenSSL
 #                                   (Linux only; macOS uses URLSession, hefesto-licensing D-13)
 #   Catch2::Catch2WithMain          Catch2 v3.7.1             (HEFESTO_BUILD_TESTS)
-#   raven::raven                    Raven v0.2.3              (HEFESTO_BUILD_DESKTOP; desktop shell only)
+#   raven::raven                    Raven v0.3.0              (HEFESTO_BUILD_DESKTOP; desktop shell only)
 #   hefesto::cgltf                  cgltf v1.15, header-only (glTF writer of view3d/export)
 #
 # When adding a dependency, also add its notice to THIRD_PARTY_NOTICES.md
@@ -73,21 +73,29 @@ FetchContent_Declare(Catch2
   GIT_TAG fa43b77429ba76c462b1898d6cd2f2d7a9416b14 # v3.7.1
   GIT_PROGRESS FALSE)
 
-# --- Raven v0.2.3 (Apache-2.0), desktop shell only ------------------------
+# --- Raven v0.3.0 (Apache-2.0), desktop shell only ------------------------
 # Patches carried on top of the pin (third_party/patches/raven/, listed in
 # THIRD_PARTY_NOTICES.md):
 #   0001-cocoa-a11y-expanded-only-when-expandable.patch
 #     The Cocoa accessibility element answered the expanded attribute for
 #     every node, so VoiceOver announced every button and tab as "collapsed"
 #     (macOS sign-off of 2026-12-04); AT-SPI already limits it to expandable
-#     nodes. Drop it when the pin contains an upstream fix.
-cmake_path(SET _raven_patch NORMALIZE
-           "${CMAKE_CURRENT_LIST_DIR}/../third_party/patches/raven/0001-cocoa-a11y-expanded-only-when-expandable.patch")
-set(_raven_apply_patches "${CMAKE_COMMAND}" "-DPATCHES=${_raven_patch}")
+#     nodes. Still needed at v0.3.0. Drop it when the pin contains an upstream fix.
+#   0002-cocoa-wake-event-autorelease-pool.patch
+#     Backport of Raven 824be7d0 (in v0.3.1): the wake-up NSEvent the render
+#     thread posts after every frame was autoreleased on a thread with no
+#     pool, so about 0.7 KB leaked per frame. Drop it with a pin >= v0.3.1.
+# Raven v0.3.0 notes for Hefesto (docs/decisions/raven-go-no-go.md, "Pin bump
+# to v0.3.0"): R_BACKEND_DEFAULT is Metal on macOS when compiled in, so Metal
+# is left out below; Raven Script and the PDF, Chart, MapView and Carousel
+# widgets are always compiled in and add no dependency.
+cmake_path(SET _raven_patch_dir NORMALIZE "${CMAKE_CURRENT_LIST_DIR}/../third_party/patches/raven")
+set(_raven_patches "${_raven_patch_dir}/0001-cocoa-a11y-expanded-only-when-expandable.patch|${_raven_patch_dir}/0002-cocoa-wake-event-autorelease-pool.patch")
+set(_raven_apply_patches "${CMAKE_COMMAND}" "-DPATCHES=${_raven_patches}")
 set(_raven_apply_script -P "${CMAKE_CURRENT_LIST_DIR}/ApplyPatches.cmake")
 FetchContent_Declare(raven
   GIT_REPOSITORY https://github.com/oscar-soirey/Raven.git
-  GIT_TAG 019ab35d039897ef427dee89092c5602b99f5abf # v0.2.3
+  GIT_TAG c34466db536219f5ed0e026c4286a1ce27887b57 # v0.3.0
   GIT_PROGRESS FALSE
   PATCH_COMMAND ${_raven_apply_patches} -DSOURCE_DIR=<SOURCE_DIR> ${_raven_apply_script})
 
@@ -197,7 +205,14 @@ if(HEFESTO_BUILD_DESKTOP)
   set(RAVEN_BUILD_TESTS OFF CACHE BOOL "" FORCE)
   set(RAVEN_BUILD_TOOLS OFF CACHE BOOL "" FORCE)
   set(RAVEN_BUILD_WEB OFF CACHE BOOL "" FORCE)
+  # v0.3.0 builds the SDK installer only on request; keep it off explicitly.
+  set(RAVEN_BUILD_INSTALLER OFF CACHE BOOL "" FORCE)
   set(RAVEN_BACKEND_VULKAN ON CACHE BOOL "" FORCE)
+  # Since v0.3.0, R_BACKEND_DEFAULT picks Metal on macOS when it is compiled in.
+  # Hefesto renders the canvas through Vulkan (MoltenVK on macOS) and asks for
+  # R_BACKEND_VULKAN itself (raven_ui.cpp); leaving Metal out of the build keeps
+  # a default-backend window from silently changing renderer.
+  set(RAVEN_BACKEND_METAL OFF CACHE BOOL "" FORCE)
   # Use the Vulkan SDK that enabled the desktop build; never download headers.
   set(RAVEN_FETCH_VULKAN_HEADERS OFF CACHE BOOL "" FORCE)
   set(RAVEN_REBUILD_SHADERS OFF CACHE BOOL "" FORCE)

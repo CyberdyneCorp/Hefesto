@@ -844,6 +844,13 @@ struct Painted::Callbacks {
            (e.key == R_KEY_MENU || (e.key == R_KEY_F10 && (e.modifiers & static_cast<Ruint>(R_MOD_SHIFT)) != 0U));
   }
 
+  // A screen reader's press (VoiceOver VO-Space, AXPress; AT-SPI DoAction):
+  // the same click as Enter or Space. Raven skips it for a disabled widget.
+  static void on_accessible_press(Rid /*widget*/, void* self) {
+    auto* cb = static_cast<Callbacks*>(self);
+    if (cb->click) cb->click(-1.0F, -1.0F);
+  }
+
   static void on_paint(Rid /*widget*/, RPainter* painter, float width, float height, void* self) {
     auto* cb = static_cast<Callbacks*>(self);
     if (!cb->paint) return;
@@ -909,6 +916,8 @@ void Painted::on_click(std::function<void(float, float)> callback) {
   callbacks_->click = std::move(callback);
   Rwidget_set_focusable(id_, kTrue);
   Rwidget_set_cursor(id_, R_CURSOR_HAND);
+  // Pressable from a screen reader (Raven #91, PR #102, since the v0.3.0 pin).
+  Rwidget_set_accessible_action(id_, callbacks_->click ? &Callbacks::on_accessible_press : nullptr, callbacks_.get());
 }
 
 void Painted::on_context(std::function<void(float, float)> callback) {
@@ -948,6 +957,7 @@ void Painted::invalidate() {
 struct DropZone::State {
   Rid widget = kNoWidget;
   Callback callback;
+  bool quiet = false;  // accepted without Raven's highlight
 
   static int on_drop(Rid /*target*/, const RDropEvent* e, void* self) {
     auto* state = static_cast<State*>(self);
@@ -960,13 +970,18 @@ struct DropZone::State {
       default: break;
     }
     const std::string_view data = e->text != nullptr ? std::string_view(e->text) : std::string_view();
-    return state->callback(phase, e->x, e->y, e->drag_type, data) ? kTrue : kFalse;
+    const bool accepted = state->callback(phase, e->x, e->y, e->drag_type, data);
+    if (accepted && state->quiet && (phase == Phase::enter || phase == Phase::move)) {
+      Rdrop_set_highlight_rect(0.0F, 0.0F, 0.0F, 0.0F);  // accepted, nothing drawn by Raven
+    }
+    return accepted ? kTrue : kFalse;
   }
 };
 
-DropZone::DropZone(const Widget& widget, Callback callback) : state_(std::make_unique<State>()) {
+DropZone::DropZone(const Widget& widget, Callback callback, bool quiet) : state_(std::make_unique<State>()) {
   state_->widget = widget.id();
   state_->callback = std::move(callback);
+  state_->quiet = quiet;
   Rwidget_set_drop_callback(state_->widget, &State::on_drop, state_.get());
 }
 
@@ -1244,16 +1259,8 @@ bool Popup::is_open() const {
 struct Window::KeyHook {
   TextKeyFilter filter;
   std::function<bool(int, std::uint8_t)> shortcut;
-  std::function<void(float, float)> drag_release;
 
-  explicit KeyHook(bool repeat_text) : filter(repeat_text) {}
-
-  static bool text_focus(Rid window) {
-    const Rid focus = Rwindow_get_focused_widget(window);
-    return focus != kNoWidget && Rwidget_get_type(focus) == R_WIDGET_TEXT_INPUT;
-  }
-
-  static int on_event(Rid window, const REvent* e, void* user) {
+  static int on_event(Rid /*window*/, const REvent* e, void* user) {
     auto* self = static_cast<KeyHook*>(user);
     switch (e->type) {
       case R_EVENT_TEXT:
@@ -1261,23 +1268,17 @@ struct Window::KeyHook {
       case R_EVENT_KEY_UP:
         self->filter.key_up(static_cast<int>(e->key));
         return kFalse;
-      case R_EVENT_MOUSE_UP:
-        if (e->button == R_MOUSE_LEFT && self->drag_release && Rdrag_is_active(window) != kFalse) {
-          self->drag_release(e->x, e->y);
-        }
-        return kFalse;
       case R_EVENT_KEY_DOWN:
-        return self->key_down(window, *e) ? kTrue : kFalse;
+        return self->key_down(*e) ? kTrue : kFalse;
       default:
         return kFalse;
     }
   }
 
   // True: the press is consumed (a shortcut took it, or it repeats one that was).
-  bool key_down(Rid window, const REvent& e) {
-    const std::string again = filter.key_down(static_cast<int>(e.key), e.repeat != 0, text_focus(window));
+  bool key_down(const REvent& e) {
+    filter.key_down(static_cast<int>(e.key), e.repeat != 0);
     if (filter.consumed()) return true;  // a repeat of a press a shortcut took
-    if (!again.empty()) Rwindow_inject_text(window, again.c_str());
     if (!shortcut || e.repeat != 0) return false;
     if (!shortcut(static_cast<int>(e.key), static_cast<std::uint8_t>(e.modifiers))) return false;
     // Its text follows as a text event: it must not reach the widget the
@@ -1288,13 +1289,9 @@ struct Window::KeyHook {
 };
 
 void Window::install_key_hook(std::function<bool(int, std::uint8_t)> shortcut) {
-  key_hook_ = std::make_unique<KeyHook>(window_system() == "cocoa");
+  key_hook_ = std::make_unique<KeyHook>();
   key_hook_->shortcut = std::move(shortcut);
   Rwindow_set_event_hook(id_, &KeyHook::on_event, key_hook_.get());
-}
-
-void Window::on_drag_release(std::function<void(float, float)> release) {
-  if (key_hook_) key_hook_->drag_release = std::move(release);
 }
 
 void Window::close_popups() {
@@ -1716,6 +1713,7 @@ struct Table::Callbacks {
   std::function<void(int)> activate;
   std::function<void(int, bool)> sort;
   std::function<bool(int, std::uint8_t)> key;
+  std::function<std::optional<Rgba>(int)> row_color;
   std::string buffer;  // the last cell text handed to Raven (valid until the next call)
   bool quiet = false;  // set_selected(): not a pick
   bool ellipsize = false;  // set_ellipsize(): cell texts end in "…" where the column cuts them
@@ -1752,6 +1750,16 @@ struct Table::Callbacks {
   static void sorted(Rid, int column, int descending, void* self) {
     auto* cb = static_cast<Callbacks*>(self);
     if (cb->sort) cb->sort(column, descending != kFalse);
+  }
+  static int color(Rid, int row, int /*column*/, float* r, float* g, float* b, float* a, void* self) {
+    const auto* cb = static_cast<Callbacks*>(self);
+    const std::optional<Rgba> c = cb->row_color ? cb->row_color(row) : std::nullopt;
+    if (!c) return kFalse;
+    *r = c->r;
+    *g = c->g;
+    *b = c->b;
+    *a = c->a;
+    return kTrue;
   }
   static int event(Rid, const REvent* e, void* self) {
     auto* cb = static_cast<Callbacks*>(self);
@@ -1827,6 +1835,24 @@ void Table::on_sort(std::function<void(int, bool)> callback) {
 
 void Table::on_key(std::function<bool(int, std::uint8_t)> callback) {
   callbacks_->key = std::move(callback);
+}
+
+void Table::set_row_color(std::function<std::optional<Rgba>(int)> color) {
+  callbacks_->row_color = std::move(color);
+  Rtable_set_cell_color_callback(id_, callbacks_->row_color ? &Callbacks::color : nullptr, callbacks_.get());
+}
+
+void Table::set_multi_select(bool on) {
+  Rtable_set_multi_select(id_, on ? kTrue : kFalse);
+}
+
+std::vector<int> Table::selection() const {
+  std::vector<int> rows;
+  const int count = Rtable_get_selection_count(id_);
+  for (int i = 0; i < count; ++i) {
+    if (const int row = Rtable_get_selection(id_, i); row >= 0) rows.push_back(row);
+  }
+  return rows;
 }
 
 // --- M4 SHELL-B: console input, file dialogs, frames -----------------------------
@@ -2015,6 +2041,15 @@ void focus_window(WidgetId window) {
   if (window != kNoWidget && Rwindow_is_valid(window) != kFalse) Rwindow_focus(window);
 }
 
+bool own_window(WidgetId window, WidgetId owner) {
+  if (window == kNoWidget || owner == kNoWidget || Rwindow_is_valid(window) == kFalse) return false;
+  if (Rwindow_set_owner(window, owner) != kFalse) return true;
+  // Raven still records the owner (and would destroy the window with it):
+  // keep the window independent, as before the v0.3.0 pin.
+  (void)Rwindow_set_owner(window, kNoWidget);
+  return false;
+}
+
 bool Window::set_busy_progress(bool busy) const {
   if (id_ == kNoWidget) return false;
   return Rwindow_set_taskbar_progress(id_, busy ? R_TASKBAR_PROGRESS_INDETERMINATE : R_TASKBAR_PROGRESS_NONE, 0.0F) !=
@@ -2061,7 +2096,20 @@ Rid add_menu_entry(Rid menu, const MenuBarEntry& entry) {
   }
   Rwidget_set_enabled(item, entry.enabled ? kTrue : kFalse);
   if (!entry.description.empty()) Rwidget_set_accessible_description(item, entry.description.c_str());
+  if (!entry.shortcut.empty()) Rmenu_item_set_shortcut_text(item, entry.shortcut.c_str());
   return item;
+}
+
+// A menu of the bar with its divider, title tint and caption row.
+Rid add_bar_menu(Rid bar, const MenuBarMenuSpec& spec) {
+  if (spec.divider_before) (void)Rmenu_bar_add_divider(bar);
+  const Rid menu = Rmenu_add_menu(bar, spec.title.c_str());
+  if (spec.title_color) {
+    const Rgba& c = *spec.title_color;
+    Rmenu_set_title_color(menu, c.r, c.g, c.b, c.a);
+  }
+  if (!spec.header.empty()) (void)Rmenu_add_header(menu, spec.header.c_str());
+  return menu;
 }
 
 }  // namespace
@@ -2072,7 +2120,7 @@ void MenuBar::set_menus(const std::vector<MenuBarMenuSpec>& menus,
   state_->slots.clear();
   state_->on_choose = std::move(on_choose);
   for (std::size_t m = 0; m < menus.size(); ++m) {
-    const Rid menu = Rmenu_add_menu(id_, menus[m].title.c_str());
+    const Rid menu = add_bar_menu(id_, menus[m]);
     for (std::size_t e = 0; e < menus[m].entries.size(); ++e) {
       const MenuBarEntry& entry = menus[m].entries[e];
       if (entry.separator) {

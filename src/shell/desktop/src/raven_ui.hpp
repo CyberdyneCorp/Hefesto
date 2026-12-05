@@ -293,6 +293,14 @@ class Table : public Widget {
   /// keys (Raven's widget event callback): `callback(key, modifiers)` (Raven
   /// key codes, kMod* bits) returns true to consume it.
   void on_key(std::function<bool(int key, std::uint8_t modifiers)> callback);
+  /// The text color of each shown row (nullopt: the theme's), asked for as
+  /// Raven draws it (Rtable_set_cell_color_callback, Raven v0.3.0).
+  void set_row_color(std::function<std::optional<Rgba>(int row)> color);
+  /// Cmd/Ctrl-click toggles a row and Shift-click selects a range
+  /// (Rtable_set_multi_select, Raven v0.3.0); selected() stays the anchor.
+  void set_multi_select(bool on);
+  /// Every selected row, top to bottom.
+  [[nodiscard]] std::vector<int> selection() const;
 
  private:
   explicit Table(WidgetId id);
@@ -400,8 +408,8 @@ class Painter {
 
 /// A widget painted by the shell: chips, tool and action buttons, layer
 /// rows, hierarchy rows, rulers, minimap, status bar. Clickable and
-/// focusable when given a click handler (Enter / Space click it); draw the
-/// focus ring with `focused()`.
+/// focusable when given a click handler (Enter / Space and a screen
+/// reader's press click it); draw the focus ring with `focused()`.
 class Painted : public Widget {
  public:
   using PaintFn = std::function<void(Painter&, float width, float height)>;
@@ -447,15 +455,16 @@ class Painted : public Widget {
 
 /// Where a drag started by Painted::on_drag can be dropped: `widget` and its
 /// children (a deeper DropZone takes precedence). Raven highlights the zone
-/// while the callback accepts; the callback stays installed while the
-/// DropZone lives.
+/// while the callback accepts, unless the zone is `quiet` (the application
+/// draws its own: Rdrop_set_highlight_rect with no size, Raven v0.3.0); the
+/// callback stays installed while the DropZone lives.
 class DropZone {
  public:
   enum class Phase : unsigned char { enter, move, leave, drop };
   /// Gets the phase, the pointer in window units, the drag's type and data;
   /// returns whether a drop there is accepted.
   using Callback = std::function<bool(Phase, float x, float y, std::string_view type, std::string_view data)>;
-  DropZone(const Widget& widget, Callback callback);
+  DropZone(const Widget& widget, Callback callback, bool quiet = false);
   ~DropZone();
   DropZone(const DropZone&) = delete;
   DropZone& operator=(const DropZone&) = delete;
@@ -649,19 +658,12 @@ class Window {
  public:
   Window(std::string_view title, int width, int height);
   [[nodiscard]] WidgetId id() const noexcept { return id_; }
-  /// Sees every key before the widgets (Raven's window event hook): drops
-  /// AppKit's function-key text, retypes a held key's text on macOS
-  /// (TextKeyFilter), and offers each key press to `shortcut(key,
+  /// Sees every key before the widgets (Raven's window event hook) and
+  /// offers each key press to `shortcut(key,
   /// modifiers)` (Raven key codes, kMod* bits), which consumes it by
   /// returning true (F6 focus cycling): a consumed press types nothing, its
   /// text and its repeats included (TextKeyFilter::consume).
   void install_key_hook(std::function<bool(int, std::uint8_t)> shortcut);
-  /// After install_key_hook: `release(x, y)` (window units) when the left
-  /// button comes up during an in-application drag, before Raven ends it.
-  /// The panel header drag drops through it, so that its drop zones can
-  /// refuse Raven's drop (and its whole-widget highlight) and draw the
-  /// board's band instead.
-  void on_drag_release(std::function<void(float, float)> release);
   /// Closes every open menu and popup.
   void close_popups();
   ~Window();
@@ -755,6 +757,13 @@ class Window {
 /// exists (WindowFocusStack's answers).
 void focus_window(WidgetId window);
 
+/// Makes `owner` own `window` (Rwindow_set_owner, Raven v0.3.0): it stays
+/// above its owner only, has no taskbar entry of its own and is destroyed
+/// with it. False where the window system cannot keep it with its owner
+/// (Raven 0.3.0: only X11 and Windows can; not Cocoa or Wayland): the
+/// window is then left independent and the caller keeps it topmost.
+bool own_window(WidgetId window, WidgetId owner);
+
 // --- M4 (openspec/changes/m4-scripting/design.md D13) -------------------------------
 
 /// One item of a MenuBar menu.
@@ -765,11 +774,15 @@ struct MenuBarEntry {
   bool checked = false;
   bool enabled = true;
   std::string description;  // accessible description (the item's command)
+  std::string shortcut;     // display-only key text ("d", "^L"); binds nothing
 };
 
 struct MenuBarMenuSpec {
   std::string title;
   std::vector<MenuBarEntry> entries;
+  bool divider_before = false;       // a divider before the title (in-window bar only)
+  std::optional<Rgba> title_color;   // the title's tint (in-window bar only)
+  std::string header;                // a caption row at the top of the menu; empty: none
 };
 
 /// Raven's MenuBar: the system menu bar on macOS (the first MenuBar of the

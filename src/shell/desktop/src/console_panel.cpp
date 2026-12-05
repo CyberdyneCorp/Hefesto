@@ -5,6 +5,7 @@
 
 #include "console_panel.hpp"
 
+#include <optional>
 #include <utility>
 
 #include "hefesto/shell/extract_button.hpp"
@@ -24,6 +25,17 @@ constexpr float kCardWidth = 380.0F;
 constexpr float kCardHeight = 64.0F;
 constexpr float kCardButtonWidth = 108.0F;
 
+std::optional<Rgba> tone_color(ConsoleTone tone, const ThemeTokens& t) {
+  switch (tone) {
+    case ConsoleTone::secondary: return t.text_secondary;
+    case ConsoleTone::muted: return t.text_tertiary;
+    case ConsoleTone::warning: return t.warning;
+    case ConsoleTone::danger: return t.danger;
+    case ConsoleTone::plain: break;
+  }
+  return std::nullopt;
+}
+
 bool shift_only(std::uint8_t modifiers) {
   return modifiers == kModShift;
 }
@@ -41,6 +53,13 @@ ConsolePanel::ConsolePanel(ScreenContext& ctx, TclConsole& console, SavePath sav
   transcript_->set_header_visible(false);
   transcript_->set_font(ctx_.runtime.mono_font());
   transcript_->set_accessible_name("Tcl console transcript");
+  // Glyph plus color per line kind (board note 2).
+  transcript_->set_row_color([this](int row) -> std::optional<Rgba> {
+    const auto& lines = console_.transcript().lines();
+    const auto r = static_cast<std::size_t>(row);
+    if (r >= rows_.size() || rows_[r] >= lines.size()) return std::nullopt;
+    return tone_color(console_line_tone(lines[rows_[r]].kind), ctx_.tokens());
+  });
   root_.add(*transcript_, 1.0F);
   build_input();
   card_ = make_interactive(ctx_, [this](ui::Painter& p, float w, float h, const ThemeTokens& t, bool hov, bool foc) {

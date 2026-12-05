@@ -69,6 +69,17 @@ struct ConsoleLine {
 
 /// The glyph that starts a line of `kind` ("% ", "> ", "▲ ", "■ ", "" …).
 [[nodiscard]] std::string_view console_line_prefix(ConsoleLineKind kind) noexcept;
+/// The text color of a line beside its glyph (board note 2: shape plus
+/// color). Raven's Table colors rows since the v0.3.0 pin (Raven #97, PRs
+/// #107/#163); the transcript told the kinds by their glyph only before.
+enum class ConsoleTone : std::uint8_t {
+  plain,      // the theme's text color: input, continuation, stdout
+  secondary,  // command results
+  muted,      // the banner and the console's own notes
+  warning,    // ▲ stderr
+  danger,     // ■ Tcl errors
+};
+[[nodiscard]] ConsoleTone console_line_tone(ConsoleLineKind kind) noexcept;
 /// The line as shown and saved: prefix + text.
 [[nodiscard]] std::string console_line_text(const ConsoleLine& line);
 

@@ -6,7 +6,7 @@ them, so VoiceOver announces every button, tab and group as "collapsed"
 (Hefesto's macOS sign-off of 2026-12-04). Allow the expanded getter and
 setter only for nodes with RVN_A11Y_EXPANDABLE, as the AT-SPI bridge does.
 
-Affects Raven v0.2.3 (019ab35d). Carried by Hefesto until upstream ships a
+Affects Raven v0.2.3 (019ab35d) and v0.3.0 (c34466db). Carried by Hefesto until upstream ships a
 fix; see cmake/Dependencies.cmake.
 
 --- a/src/platform/cocoa/cocoa_platform.m

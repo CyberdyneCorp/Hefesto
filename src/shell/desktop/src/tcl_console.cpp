@@ -119,6 +119,20 @@ std::string_view console_line_prefix(ConsoleLineKind kind) noexcept {
   return {};
 }
 
+ConsoleTone console_line_tone(ConsoleLineKind kind) noexcept {
+  switch (kind) {
+    case ConsoleLineKind::result: return ConsoleTone::secondary;
+    case ConsoleLineKind::banner:
+    case ConsoleLineKind::info: return ConsoleTone::muted;
+    case ConsoleLineKind::err: return ConsoleTone::warning;
+    case ConsoleLineKind::error: return ConsoleTone::danger;
+    case ConsoleLineKind::input:
+    case ConsoleLineKind::continuation:
+    case ConsoleLineKind::out: break;
+  }
+  return ConsoleTone::plain;
+}
+
 std::string console_line_text(const ConsoleLine& line) {
   if (line.kind == ConsoleLineKind::input && line.text.ends_with('>')) return line.text;  // a bare window prompt
   return std::string{console_line_prefix(line.kind)} + line.text;

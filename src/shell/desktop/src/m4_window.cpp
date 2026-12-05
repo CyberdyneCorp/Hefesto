@@ -23,14 +23,25 @@ namespace {
 
 constexpr float kMenuBarHeight = 30.0F;  // board note 1 (Linux)
 
-std::vector<ui::MenuBarMenuSpec> menu_specs(const MenuBarView& view) {
+// The toolkit menus follow a divider, with the ember title tint and their
+// "Devices 1 · pdk1" source row (board M4-Menu-Bar; Raven #96, since the
+// v0.3.0 pin). The native macOS bar shows the source row and the key text
+// but no divider or tint.
+std::vector<ui::MenuBarMenuSpec> menu_specs(const MenuBarView& view, const ThemeTokens& tokens) {
   std::vector<ui::MenuBarMenuSpec> specs;
-  for (const MenuBarMenu& menu : view.menus) {
-    ui::MenuBarMenuSpec spec{menu.title, {}};
+  for (std::size_t m = 0; m < view.menus.size(); ++m) {
+    const MenuBarMenu& menu = view.menus[m];
+    ui::MenuBarMenuSpec spec;
+    spec.title = menu.title;
+    spec.divider_before = m == view.divider && m > 0;
+    if (menu.pdk) spec.title_color = tokens.accent;
+    spec.header = menu.source;
     for (const MenuBarItem& item : menu.items) {
       ui::MenuBarEntry entry;
       entry.separator = item.kind == MenuBarItem::Kind::separator;
-      entry.label = item.pdk && !menu.pdk ? item.label + "  (PDK)" : item.label;
+      MenuBarRow row = menu_bar_row(menu, item);
+      entry.label = std::move(row.label);
+      entry.shortcut = std::move(row.shortcut);
       entry.checkable = item.kind == MenuBarItem::Kind::check;
       entry.checked = item.checked;
       entry.enabled = item.enabled;
@@ -177,7 +188,7 @@ void MainWindow::refresh_menu_bar() {
   menu_signature_ = signature;
   menu_built_ = true;
   menu_quiet_frames_ = 0;
-  menu_bar_->set_menus(menu_specs(menu_view_), [this](std::size_t menu, std::size_t entry) {
+  menu_bar_->set_menus(menu_specs(menu_view_, ctx_.tokens()), [this](std::size_t menu, std::size_t entry) {
     choose_menu_item(menu, entry);
   });
 }

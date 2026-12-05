@@ -15,7 +15,7 @@ that every dependency declared there is listed here with its pin.
 |---|---|---|---|---|
 | zlib | v1.3.1 | Zlib | all packages (core) | https://github.com/madler/zlib |
 | nlohmann/json | v3.11.3 | MIT | all packages (core, header-only) | https://github.com/nlohmann/json |
-| Raven | v0.2.3, commit `019ab35d039897ef427dee89092c5602b99f5abf`, patched (see [Raven](#raven)) | Apache-2.0 | desktop (Linux, macOS) | https://github.com/oscar-soirey/Raven |
+| Raven | v0.3.0, commit `c34466db536219f5ed0e026c4286a1ce27887b57`, patched (see [Raven](#raven)) | Apache-2.0 | desktop (Linux, macOS) | https://github.com/oscar-soirey/Raven |
 | ↳ stb_truetype 1.26, stb_image 2.30 (in Raven) | as bundled by Raven | MIT or Unlicense (public domain) | desktop | https://github.com/nothings/stb |
 | ↳ nanosvg, nanosvgrast (in Raven) | as bundled by Raven | Zlib | desktop | https://github.com/memononen/nanosvg |
 | ↳ Roboto Regular, subset (in Raven) | as bundled by Raven | Apache-2.0 | desktop | https://github.com/googlefonts/roboto |
@@ -438,10 +438,22 @@ commit at configure time, and each patch file says why it exists:
 - `0001-cocoa-a11y-expanded-only-when-expandable.patch` (`src/platform/cocoa/cocoa_platform.m`):
   the Cocoa accessibility element offers the expanded attribute only for expandable nodes, as
   Raven's AT-SPI bridge does; VoiceOver announced every control as "collapsed" otherwise.
+- `0002-cocoa-wake-event-autorelease-pool.patch` (`src/platform/cocoa/cocoa_platform.m`): a
+  backport of Raven commit 824be7d0 (Raven v0.3.1); the wake-up event posted from the render
+  thread is released in an autorelease pool of its own instead of leaking once per frame.
 
-Raven compiles the following components into the library. Raven marks its own change to
-`stb_truetype.h` with `Raven:` and subsets the fonts; under their licenses these are modified
-versions.
+Raven compiles the following components into the library. Raven marks its own changes to
+`stb_truetype.h` with `Raven:` (three since v0.3.0: the CFF table read within its length,
+composite-glyph points clamped, and color-bitmap fonts opened for their metrics), changes
+`nanosvgrast.h` (v0.3.0, Raven PR #184: paths of many points rasterized in n log n) and subsets the
+fonts; under their licenses these are modified versions.
+
+Since v0.3.0 Raven also compiles its own PDF writer and viewer, Chart, MapView, Carousel and the
+Raven Script language into the library. They are Raven's code under Raven's Apache-2.0 license and
+bring no third-party component (Raven's `THIRD_PARTY.md` lists the same components as at v0.2.3).
+Hefesto builds Raven without its Metal backend, web pages, SDK installer, examples, tests,
+bindings and tools (`cmake/Dependencies.cmake`); MapView reads map tiles only from local files or
+an application callback (it opens no network connection), and Hefesto uses none of these widgets.
 
 ### stb_truetype and stb_image
 

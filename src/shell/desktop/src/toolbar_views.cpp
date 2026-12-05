@@ -82,6 +82,14 @@ std::vector<ReorderRow> ReorderModel::rows() const {
   return out;
 }
 
+std::set<std::size_t> reorder_selection(const std::vector<std::size_t>& shown, const std::vector<int>& selected) {
+  std::set<std::size_t> layers;
+  for (const int row : selected) {
+    if (row >= 0 && static_cast<std::size_t>(row) < shown.size()) layers.insert(shown[static_cast<std::size_t>(row)]);
+  }
+  return layers;
+}
+
 std::vector<std::size_t> ReorderModel::filtered(std::string_view search) const {
   const std::string needle = lower(search);
   std::vector<std::size_t> out;
@@ -122,6 +130,11 @@ bool ReorderModel::group_selected() {
   selection_.clear();
   for (std::size_t i = 0; i < chosen.size(); ++i) selection_.insert(head_index + i);
   return true;
+}
+
+bool ReorderModel::group_selection() {
+  if (selection_.size() == 1 && *selection_.begin() > 0) selection_.insert(*selection_.begin() - 1);
+  return group_selected();
 }
 
 bool ReorderModel::delete_selected() {

@@ -44,18 +44,44 @@ TEST_CASE("closing one of several secondary windows returns to the newest one st
 // the main window's mouse press, and the window server orders the clicked
 // window to the front once the press has been handled; the main window
 // brings the window forward on the next frame instead (take_pending).
-TEST_CASE("the window to bring forward is applied once, after the event that opened or closed it", FOCUS_REQ) {
+TEST_CASE("the window to bring forward is applied after the event that opened or closed it", FOCUS_REQ) {
   using Pending = std::optional<WindowFocusStack::Id>;
+  const WindowFocusStack::Clock::time_point t0{};
   WindowFocusStack focus{1};
-  CHECK_FALSE(focus.take_pending().has_value());  // nothing opened: the frame changes nothing
-  (void)focus.opened(7);                          // Detach view, inside the click
-  CHECK(focus.take_pending() == Pending{7});      // the next frame: in front, key
-  CHECK_FALSE(focus.take_pending().has_value());  // once: later frames leave the order to the user
+  CHECK_FALSE(focus.take_pending(t0).has_value());  // nothing opened: the frame changes nothing
+  CHECK_FALSE(focus.waiting());
+  (void)focus.opened(7);                         // Detach view, inside the click
+  CHECK(focus.take_pending(t0) == Pending{7});   // the next frame: in front, key
   (void)focus.opened(9);
   (void)focus.closed(9);  // opened and closed before a frame: the last answer wins
-  CHECK(focus.take_pending() == Pending{7});
+  CHECK(focus.take_pending(t0) == Pending{7});
   (void)focus.closed(7);
-  CHECK(focus.take_pending() == Pending{1});
+  CHECK(focus.take_pending(t0) == Pending{1});
+}
+
+// Regression (Raven v0.3.0 pin check, 2026-12-05): after the native menu bar
+// and panel drags had been used, the first Detach view of the session still
+// ended behind the main window once in 12 presses. The answer is applied
+// again kRepeatDelay later, once; later frames leave the order to the user.
+TEST_CASE("the window to bring forward is applied again once, a moment later", FOCUS_REQ) {
+  using Pending = std::optional<WindowFocusStack::Id>;
+  using std::chrono::milliseconds;
+  const WindowFocusStack::Clock::time_point t0{};
+  WindowFocusStack focus{1};
+  (void)focus.opened(7);
+  CHECK(focus.take_pending(t0) == Pending{7});
+  CHECK(focus.waiting());
+  CHECK_FALSE(focus.take_pending(t0 + milliseconds(100)).has_value());  // too early
+  CHECK(focus.take_pending(t0 + WindowFocusStack::kRepeatDelay) == Pending{7});
+  CHECK_FALSE(focus.waiting());
+  CHECK_FALSE(focus.take_pending(t0 + milliseconds(900)).has_value());  // once
+  // A newer answer replaces a waiting repeat.
+  (void)focus.opened(9);
+  CHECK(focus.take_pending(t0) == Pending{9});
+  (void)focus.closed(9);
+  CHECK(focus.take_pending(t0 + milliseconds(50)) == Pending{7});
+  CHECK(focus.take_pending(t0 + milliseconds(50) + WindowFocusStack::kRepeatDelay) == Pending{7});
+  CHECK_FALSE(focus.waiting());
 }
 
 TEST_CASE("Cmd-W closes the key secondary window, Ctrl-W off macOS", FOCUS_REQ) {
