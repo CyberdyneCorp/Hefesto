@@ -618,9 +618,10 @@ jobs:
     env:
       CC: ${{ matrix.cc }}
       CXX: ${{ matrix.cxx }}
-      # GCC's debug info in every statically linked test and fuzz executable filled the gcc-latest Debug
-      # desktop leg's disk at link time (m11-agent-mcp-server round 1 added six executables): compress it.
-      CXXFLAGS: ${{ matrix.name == 'linux-x64-gcc-latest' && '-gz' || '' }}
+      # GCC's debug info in every statically linked test and fuzz executable filled the gcc-latest desktop
+      # leg's disk at link time (m11-agent-mcp-server round 1 added six executables): the linker compresses
+      # it in the executables. Compiling with -gz instead made the leg's build overrun its 90 minutes.
+      LDFLAGS: ${{ matrix.name == 'linux-x64-gcc-latest' && '-Wl,--compress-debug-sections=zlib' || '' }}
     steps:
       - uses: actions/checkout@v5
 
