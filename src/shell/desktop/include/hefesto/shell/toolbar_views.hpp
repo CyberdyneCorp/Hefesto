@@ -55,6 +55,13 @@ struct ReorderRow {
   friend bool operator==(const ReorderRow&, const ReorderRow&) = default;
 };
 
+/// The layers (indices into ReorderModel::rows()) of the table rows
+/// `selected` of the filtered list `shown` (ReorderModel::filtered); rows
+/// outside it are skipped. Raven's Table selects several rows since the
+/// v0.3.0 pin (Raven #97, PR #107).
+[[nodiscard]] std::set<std::size_t> reorder_selection(const std::vector<std::size_t>& shown,
+                                                      const std::vector<int>& selected);
+
 /// The "Reorder layers" dialog (Layers › Reorder layers…).
 class ReorderModel {
  public:
@@ -79,6 +86,9 @@ class ReorderModel {
   /// Group selected: the selected layers join the first one's toolbar row
   /// and become adjacent after it. False with fewer than two selected.
   bool group_selected();
+  /// The dialog's Group selected: with several layers selected, as
+  /// group_selected(); with one, it joins the layer above it.
+  bool group_selection();
   /// Delete layer: removes the selected layers from the order.
   bool delete_selected();
   /// Load: replaces the order with a preset's layers (gui::load_toolbar_preset).

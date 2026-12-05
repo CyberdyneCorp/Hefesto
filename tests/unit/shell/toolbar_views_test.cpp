@@ -66,6 +66,34 @@ TEST_CASE("the reorder dialog moves, groups and deletes layers",
   CHECK_FALSE(dialog.delete_selected());  // nothing selected
 }
 
+// Gap G-3 (Raven #97), closed with the Raven v0.3.0 pin: the dialog's table
+// selects several rows, and Group selected / Delete layer act on all of
+// them through the search filter. Before it one row at a time was grouped
+// with the row above it.
+TEST_CASE("the reorder dialog groups and deletes several selected rows",
+          "[cap:ui-gui-managers][req:Toolbar order presets file]") {
+  ReorderModel dialog({"locali", "metal1", "mcon", "poly", "ndiff", "metal2"}, {"current_toolbar"});
+  // Search "met" shows metal1 and metal2; both rows are selected.
+  const std::vector<std::size_t> shown = dialog.filtered("met");
+  REQUIRE(shown == std::vector<std::size_t>{1, 5});
+  CHECK(reorder_selection(shown, {0, 1}) == std::set<std::size_t>{1, 5});
+  CHECK(reorder_selection(shown, {-1, 1, 7}) == std::set<std::size_t>{5});  // out of the list: skipped
+  dialog.set_selection(reorder_selection(shown, {0, 1}));
+  CHECK(dialog.group_selection());
+  CHECK(dialog.layers() == std::vector<std::string>{"locali", "metal1", "metal2", "mcon", "poly", "ndiff"});
+  CHECK(dialog.rows()[2] == ReorderRow{"metal2", 2});
+  // One selected row still joins the row above it.
+  dialog.set_selection({4});
+  CHECK(dialog.group_selection());
+  CHECK(dialog.rows()[4] == ReorderRow{"poly", 3});
+  dialog.set_selection({0});
+  CHECK_FALSE(dialog.group_selection());  // nothing above the first row
+  // Delete layer removes every selected row.
+  dialog.set_selection(reorder_selection(dialog.filtered(""), {3, 5}));
+  CHECK(dialog.delete_selected());
+  CHECK(dialog.layers() == std::vector<std::string>{"locali", "metal1", "metal2", "poly"});
+}
+
 TEST_CASE("Save rewrites the presets file's current_toolbar line, as data",
           "[cap:ui-gui-managers][req:Toolbar order presets file]") {
   ReorderModel dialog({"m1", "m2"}, {"current_toolbar", "mine"});

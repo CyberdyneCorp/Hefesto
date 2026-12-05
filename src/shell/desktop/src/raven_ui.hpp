@@ -293,6 +293,14 @@ class Table : public Widget {
   /// keys (Raven's widget event callback): `callback(key, modifiers)` (Raven
   /// key codes, kMod* bits) returns true to consume it.
   void on_key(std::function<bool(int key, std::uint8_t modifiers)> callback);
+  /// The text color of each shown row (nullopt: the theme's), asked for as
+  /// Raven draws it (Rtable_set_cell_color_callback, Raven v0.3.0).
+  void set_row_color(std::function<std::optional<Rgba>(int row)> color);
+  /// Cmd/Ctrl-click toggles a row and Shift-click selects a range
+  /// (Rtable_set_multi_select, Raven v0.3.0); selected() stays the anchor.
+  void set_multi_select(bool on);
+  /// Every selected row, top to bottom.
+  [[nodiscard]] std::vector<int> selection() const;
 
  private:
   explicit Table(WidgetId id);

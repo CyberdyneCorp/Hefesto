@@ -333,6 +333,7 @@ void ReorderWindow::build() {
   table_->add_column("Layer", 160.0F, 1.0F, false);
   table_->add_column("Toolbar row", 90.0F, 0.0F, false);
   table_->set_accessible_name("Toolbar order");
+  table_->set_multi_select(true);
   // The table with the edit buttons in a column at its right.
   ui::Box middle = ui::Box::horizontal();
   middle.set_spacing(8.0F);
@@ -356,15 +357,14 @@ void ReorderWindow::build() {
   };
   add_wide(edit, "Move up", [this] { move_selected(-1); });
   add_wide(edit, "Move down", [this] { move_selected(1); });
-  add_wide(edit, "Group with above", [this] {
-    const auto at = selected_layer();
-    if (!at || *at == 0) return;
-    model_->set_selection({*at - 1, *at});
-    model_->group_selected();
+  // Several rows can be selected (Cmd/Ctrl and Shift clicks; Raven #97).
+  add_wide(edit, "Group selected", [this] {
+    model_->set_selection(reorder_selection(rows_, table_->selection()));
+    model_->group_selection();
     reset_rows();
   });
   add_wide(edit, "Delete layer", [this] {
-    if (const auto at = selected_layer()) model_->set_selection({*at});
+    model_->set_selection(reorder_selection(rows_, table_->selection()));
     model_->delete_selected();
     reset_rows();
   });

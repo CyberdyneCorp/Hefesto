@@ -1708,6 +1708,7 @@ struct Table::Callbacks {
   std::function<void(int)> activate;
   std::function<void(int, bool)> sort;
   std::function<bool(int, std::uint8_t)> key;
+  std::function<std::optional<Rgba>(int)> row_color;
   std::string buffer;  // the last cell text handed to Raven (valid until the next call)
   bool quiet = false;  // set_selected(): not a pick
   bool ellipsize = false;  // set_ellipsize(): cell texts end in "…" where the column cuts them
@@ -1744,6 +1745,16 @@ struct Table::Callbacks {
   static void sorted(Rid, int column, int descending, void* self) {
     auto* cb = static_cast<Callbacks*>(self);
     if (cb->sort) cb->sort(column, descending != kFalse);
+  }
+  static int color(Rid, int row, int /*column*/, float* r, float* g, float* b, float* a, void* self) {
+    const auto* cb = static_cast<Callbacks*>(self);
+    const std::optional<Rgba> c = cb->row_color ? cb->row_color(row) : std::nullopt;
+    if (!c) return kFalse;
+    *r = c->r;
+    *g = c->g;
+    *b = c->b;
+    *a = c->a;
+    return kTrue;
   }
   static int event(Rid, const REvent* e, void* self) {
     auto* cb = static_cast<Callbacks*>(self);
@@ -1819,6 +1830,24 @@ void Table::on_sort(std::function<void(int, bool)> callback) {
 
 void Table::on_key(std::function<bool(int, std::uint8_t)> callback) {
   callbacks_->key = std::move(callback);
+}
+
+void Table::set_row_color(std::function<std::optional<Rgba>(int)> color) {
+  callbacks_->row_color = std::move(color);
+  Rtable_set_cell_color_callback(id_, callbacks_->row_color ? &Callbacks::color : nullptr, callbacks_.get());
+}
+
+void Table::set_multi_select(bool on) {
+  Rtable_set_multi_select(id_, on ? kTrue : kFalse);
+}
+
+std::vector<int> Table::selection() const {
+  std::vector<int> rows;
+  const int count = Rtable_get_selection_count(id_);
+  for (int i = 0; i < count; ++i) {
+    if (const int row = Rtable_get_selection(id_, i); row >= 0) rows.push_back(row);
+  }
+  return rows;
 }
 
 // --- M4 SHELL-B: console input, file dialogs, frames -----------------------------
