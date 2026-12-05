@@ -7,8 +7,8 @@
 
 It is **data-compatible with [Magic VLSI](https://github.com/RTimothyEdwards/magic)**. Hefesto reads and writes the same files as Magic, and produces the same DRC results, GDS and netlists. So the open PDKs, sky130, gf180mcu and IHP sg13g2, work unchanged.
 
-> **Status: M0 to M7 complete (M5, M6 and M7 archived); M8 (schematic capture), M9 (LVS and simulation) and M10 (3D view, plotting and routing, digital flow) in progress. The Desktop Alpha (M4) awaits the user's sign-off.**
-> - **Specs:** 169 capabilities in [`openspec/specs/`](openspec/specs/); every milestone's readiness and requirement coverage are checked in CI ([`docs/roadmap.md`](docs/roadmap.md) has the per-milestone status).
+> **Status (2026-12-05): M0 to M7 complete (M5, M6 and M7 archived). In progress: M8 (schematic capture, waiting only on the outside clean-room review), M9 (LVS and simulation), M10 (3D view, plotting and routing, digital flow), M11's MCP server for external agents and M13's tapeout tools (both pulled forward). Not started: the in-app AI agent (M11), plowing (M12), the rest of M13 (plugins, operations, onboarding, packaging) and the iPad app (M14). The Desktop Alpha (M4) awaits the user's sign-off. What is left per release is under [What's missing](#whats-missing).**
+> - **Specs:** 163 capabilities in [`openspec/specs/`](openspec/specs/); every milestone's readiness and requirement coverage are checked in CI ([`docs/roadmap.md`](docs/roadmap.md) has the per-milestone status).
 > - **Layout, DRC and scripting (M1 to M4):** Magic technology files, the corner-stitched database, `.mag` read and write (all 441 sky130 standard cells round-trip byte-identical), Magic's editing command set with undo, connectivity and the wiring tool, Magic's DRC with the background checker, an embedded sandboxed Tcl that runs the sky130A, gf180mcuD and ihp-sg13g2 startup and device scripts unchanged, PCells (Tcl and native C++ generators) and the cell, library and technology managers.
 > - **Interchange (M5, M6):** mask generation with every cifoutput/cifinput operator, GDS and CIF read and write, LEF/DEF and OASIS; every golden case matches Magic or carries an approved deviation.
 > - **Extraction (M7):** `extract` (nodes, capacitance, lumped resistance, devices, substrate, hierarchy), `ext2spice`, `ext2sim`, `extcheck`, `extresist` and antenna checking, with the top bar's Extract button. The PDK standard-cell extractions and netlists of sky130, gf180mcu and sg13g2 match Magic (one approved deviation); `extract` runs under its interim instruction gate (1.33x Magic's count, the target stays at or below Magic).
@@ -17,9 +17,27 @@ It is **data-compatible with [Magic VLSI](https://github.com/RTimothyEdwards/mag
 > - **3D (M10):** the 3D tab with layout-layer and mask-layer modes, picking and net highlighting, cross-sections and glTF/STL export (phases 1 and 2 of 3); phase 3 has started with the overlay dropdown, the capacitance heat map and coupling markers from the `.ext` file, and resistance networks with values from `extresist`; phase 2's exit check passed, and the current-density overlay is bound to a finished simulation run of the rendered layout cell, read through M9's overlay feed (a run without a layout net-name map shows a notice; IR-drop/EM overlays wait for the reliability analyses).
 > - **Plotting and routing (M10, in progress):** `plot postscript`, `plot pnm` and `plot svg` (PostScript and PNM byte-identical to Magic), SVG and PNG view export, the maze router with `iroute route`, `*iroute`/`*mzroute` and `mazeroute`; in the desktop, File > Export Image… and the maze helper panel (Options > Maze Router). Round 5 brings the maze engine under Magic's instruction count (0.52-0.97x on the routed LEG-MZ cases and `mazeroute`), makes the 200 um sky130A agent route finish (about 1.2 s on the CI runner), sizes `plot pnm` images as Magic does, and lets Stop and Interrupt take a click while an export or helper route runs; the exit waits on the agent-route time on the M3 Pro and the user's design review and manual desktop runs.
 > - **Digital flow (M10, round 1 of 4):** hardened LibreLane macros as read-only blocks: `block import` from a run's `final/` folder, a `MACROS` entry or loose files (and `hefesto-cli --block-import`), with consistency checks, full and abstract representations, `block update` with a pin diff, `block place` on the manufacturing grid with DEF orientations, a halo whose intrusions show in `drc why`, supply maps, checks and straps, and `PDN_MACRO_CONNECTIONS` output. LibreLane is never bundled; running it (round 2) uses the user's own installation.
-> - **Tapeout (M13, pulled forward, in progress):** `sealring generate` writes sky130 seal rings (`advSeal_6um_gen` GDS and abstract views) the way open_pdks' generator does; IHP sg13g2, gf180mcu, wrapping a chip and the Seal Ring dialog follow. Fill and density (round 1): the JSON fill recipes and density rule sets for sky130, gf180mcu and IHP, window coverage and the sky130 stepped density check of open_pdks' `check_density.py` in the core, and 15 reference cases captured from the open_pdks scripts and the PDK KLayout decks; the `fillgen` and `density` commands are registered, and fill generation, the reports and the Fill & Density panel follow.
+> - **MCP server for external agents (M11, pulled forward, round 1 of 4):** `hefesto-cli mcp --project <dir>` speaks the Model Context Protocol (2025-06-18) over stdio, so Claude Code and other MCP clients can help design a chip. 29 typed tools on the command API (read the layout and technology, edit with one undo step per call, DRC and extraction) give the same results as the equivalent Tcl script; `hefesto://` resources expose the session, technology, compiled rule table, cells and DRC/LVS results. It is off until enabled per project (`hefesto-cli mcp enable`), the grant is limited to read, edit or run classes, files go through the script sandbox, every call is written to an audit log, and `--scratch` works on a copy. Hefesto makes no network or model calls for it.
+> - **Tapeout (M13, pulled forward, in progress):** `sealring generate` writes sky130 seal rings (`advSeal_6um_gen` GDS and abstract views) the way open_pdks' generator does; IHP sg13g2, gf180mcu, wrapping a chip and the Seal Ring dialog follow. Fill and density (round 1): the JSON fill recipes and density rule sets for sky130, gf180mcu and IHP, window coverage and the sky130 stepped density check of open_pdks' `check_density.py` in the core, and 15 reference cases captured from the open_pdks scripts and the PDK KLayout decks; the `fillgen` and `density` commands are registered, and fill generation, the reports and the Fill & Density panel follow. Sign-off checklist (round 1 of 4): checklist profiles for sky130, gf180mcu and IHP sg13g2, run folders, staleness and the results.json/.md/.xml reports, with the structural checks; the `signoff` command runs from round 2. Shuttle export (round 1): the seven built-in program profiles (Tiny Tapeout, ChipFoundry, wafer.space, IHP), project profiles and Tiny Tapeout `info.yaml` reading, editing and checks; writing packages comes in round 2.
 > - **Raven go/no-go:** GO (2026-11-10). See [`docs/decisions/raven-go-no-go.md`](docs/decisions/raven-go-no-go.md). Build instructions: [`docs/building.md`](docs/building.md).
 > - **Screenshots:** the running app [at M10](#screenshots-running-app-m10-3d) (3D tab, capacitance heat map, current density), [at M9](#screenshots-running-app-m9) (LVS status chip), [at M8](#screenshots-running-app-m8) (Schematic tab), [at M7](#screenshots-running-app-m7) (Extract running and cancelled), [at M4](#screenshots-running-app-m4) (PCells, place device, wiring, managers, Tcl console), [at M3](#screenshots-running-app-m3) (DRC) and [at M2](#screenshots-running-app-m2) (editor), then the [design mockups](#screenshots-design-mockups); the 3D tab is under [3D inspection](#3d-inspection).
+
+## What's missing
+
+What each release still needs (details and task lists in [`docs/roadmap.md`](docs/roadmap.md) and `openspec/changes/`):
+
+- **Desktop Alpha (M4):** the user's sign-off, and the confirmation checks that need hardware this project's Mac is not: Linux X11/Wayland live input, Orca and the M1 Mac frame-rate run.
+- **Schematic capture (M8):** the outside clean-room review (Gate G1). Export to PDF and PNG moved past M8.
+- **Desktop Beta (M9):** the waveform viewer, the post-layout Beta run, the advanced analog (SIMADV) cases, netgen's console output for the NG cases, and the outside reviewer and clean-room roster attestation.
+- **M10:**
+  - 3D: the IR-drop and EM overlays, which wait for the reliability analyses (not started); the "Detach view" sign-off (the detached window still misses the front on an occasional first press).
+  - Plotting and routing: the design sign-off and the Linux manual desktop run, then the archive.
+  - Digital flow: rounds 2 to 4 (the LibreLane configuration editor, launching the user's own LibreLane with progress and cancel, results browsing, LVS with black boxes, macro export).
+  - Not started: collaboration and layout diff, and the EM/IR reliability analyses.
+- **M11 (AI layout agent):** the in-app agent is not started (model providers, the propose-and-approve flow, the four abilities, the benchmark suite; Q-AGENT-1, -3, -4, -6 and Q-SIMADV-12 are still open). MCP server rounds 2 to 4: the desktop endpoint with an approval prompt, LVS, simulation, routing and export tools, a guide for connecting clients, and the performance targets.
+- **M12 (plowing):** not started.
+- **Desktop 1.0 (M13):** seal rings for IHP and gf180mcu, chip wrapping and the Seal Ring dialog; fill generation, density reports and the Fill & Density panel; sign-off rounds 2 to 4; shuttle package writing; plugins and the SDK; crash reporting, telemetry and updates; onboarding and tutorials; the Linux packages and the signed macOS app; the performance targets; and the legal counsel review of the clean-room processes.
+- **iPad 1.0 (M14):** not started.
 
 ## Features
 
@@ -34,6 +52,8 @@ mindmap
     Layout editing
       Box, paint, select, wire
       Hierarchy and arrays
+      Maze router and iroute
+      Plot to PostScript, PNM and SVG
       Labels, ports, properties
       Undo and redo
     Schematic capture
@@ -66,6 +86,7 @@ mindmap
       Seal ring
       Shuttle packages
     AI layout agent
+      MCP server for external agents
       Natural-language commands
       Device and cell generation
       DRC and LVS fix loop
@@ -315,8 +336,10 @@ Forge tokens: graphite UI chrome, one ember accent, Inter and JetBrains Mono. La
 | M7 | Extraction and netlisting (complete) | |
 | M8 | Schematic capture (in progress; implementation complete, exit met except the outside clean-room review, Gate G1) | |
 | M9 | LVS and simulation, including advanced analog (in progress; `lvs` compares SPICE netlist files, extracted layout cells and `.sch` schematics with netgen setup files, headless or in the desktop app, with a result browser and layout/schematic cross-probing; the `sim` command runs testbenches on netlists, layout cells and schematics, sweeps, corners and Monte Carlo) | Desktop Beta |
-| M10–M12 | 3D (in progress), plotting and routing (in progress), EM/IR, digital flow (in progress: round 1, block import and placement), AI agent (in progress: the MCP server for external agents, headless `hefesto-cli mcp` with 29 typed tools, round 1), plowing (M12, after M11; Magic's channel and gate-array routers, `net2ir`, netlist window, IRSIM, Scheme and OpenAccess were removed from scope on 2026-12-03, see the roadmap) | |
-| M13 | Tapeout readiness, plugins, operations (in progress: `sealring generate` writes sky130 seal rings; shuttle export round 1: the seven built-in program profiles for Tiny Tapeout, ChipFoundry, wafer.space and IHP, project profiles, and Tiny Tapeout `info.yaml` reading, editing and checks; the `shuttle` command and `hefesto-cli --shuttle` are registered, and writing packages comes next) | Desktop 1.0 |
+| M10 | 3D, plotting and routing, digital flow, EM/IR, collaboration (in progress: 3D phases 1 and 2 done and phase 3 overlays started; plotting and the maze router meet Magic's output and speed; digital flow round 1, block import and placement; EM/IR and collaboration not started) | |
+| M11 | AI layout agent (in progress: the MCP server for external agents, headless `hefesto-cli mcp` with 29 typed tools, round 1 of 4; the in-app agent not started) | |
+| M12 | Plowing (not started; Magic's channel and gate-array routers, `net2ir`, netlist window, IRSIM, Scheme and OpenAccess were removed from scope on 2026-12-03, see the roadmap) | |
+| M13 | Tapeout readiness, plugins, operations (in progress, round 1 of each tapeout tool: sky130 seal rings with `sealring generate`; fill recipes and the sky130 stepped density check; the sign-off checklist model and reports; shuttle program profiles and Tiny Tapeout `info.yaml`; plugins, operations, onboarding and packaging not started) | Desktop 1.0 |
 | M14 | iPad app | iPad 1.0 |
 
 Details, gates and the de-risking schedule are in [`docs/roadmap.md`](docs/roadmap.md).
@@ -332,7 +355,7 @@ Details, gates and the de-risking schedule are in [`docs/roadmap.md`](docs/roadm
 
   Each requirement also traces to the Magic source or to a product decision. See [`docs/spec-conventions.md`](docs/spec-conventions.md).
 - Decisions are recorded in [`docs/decisions/`](docs/decisions/):
-  - product decisions P-1 to P-23
+  - product decisions P-1 to P-25
   - cross-cutting decisions X-1 to X-6
   - audit decisions
   - open questions per area, each with a `Resolution:` line
