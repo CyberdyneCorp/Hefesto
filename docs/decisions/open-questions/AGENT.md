@@ -319,7 +319,7 @@ Rows Q-AGENT-7 to Q-AGENT-31 were raised by `openspec/changes/m11-agent-mcp-serv
 
 ## MCP server, rows raised in round 1 (2026-12-04)
 
-Rows Q-AGENT-32 to Q-AGENT-55 were raised by the round-1 workstreams of `openspec/changes/m11-agent-mcp-server` for behaviour no earlier row covers (CORE 32 to 38, TOOLS 40 to 43, SAFETY-CLI 50 to 55, the integration 39 and 44 to 47; 48, 49, 56 and 57 are unused). Each was implemented with its recommended option and approved on 2026-12-04 under the user's standing rule of 2026-12-02 (follow the recommendation). They are listed in `docs/decisions/m11-agent-mcp-server-decision-table.md`.
+Rows Q-AGENT-32 to Q-AGENT-55 were raised by the round-1 workstreams of `openspec/changes/m11-agent-mcp-server` for behaviour no earlier row covers (CORE 32 to 38, TOOLS 40 to 43, SAFETY-CLI 50 to 55, the integration 39 and 44 to 47; 48, 49, 56 and 57 are unused). Each was implemented with its recommended option and approved on 2026-12-04 under the user's standing rule of 2026-12-02 (follow the recommendation). They are listed in `docs/decisions/m11-agent-mcp-server-decision-table.md`. Rows Q-AGENT-58 to Q-AGENT-62 were raised by the round-1 review fixes and approved on 2026-12-05 under the same rule.
 
 ### Q-AGENT-32: Scope of the `tech` refusal
 - Kind: ambiguity
@@ -540,3 +540,53 @@ Rows Q-AGENT-32 to Q-AGENT-55 were raised by the round-1 workstreams of `openspe
 - Recommendation: (1). An agent fixing DRC errors needs every counted error listed.
 - Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; raised by round 1 of `openspec/changes/m11-agent-mcp-server`)
 - Resolution: option (1). Not implemented in round 1: the default region changes the equivalent scripts of MCP-TOOL-28..30 and the MCP-MAGIC-06 capture; scheduled for round 2 (tasks.md 7.1 note). Until then a client passes `region` to list edge markers.
+
+### Q-AGENT-58: Per-PDK `confidential` mark not available yet
+- Kind: ambiguity
+- Finding: Q-AGENT-5 and the spec make a project confidential when its PDK carries the user's `confidential` flag, but the PDK manager keeps no per-user mark and a headless project names no PDK before its session runs its startup scripts.
+- Options:
+  1. Defer the per-PDK mark (task 9.6): until the PDK manager keeps it, only the project setting `confidential` makes a project confidential; the spec says so.
+  2. Add a user setting listing confidential PDK names now and match it against the technology the startup loads, refusing after the session started.
+- Recommendation: (1). The match in (2) happens after project files were already read, and the PDK manager is the place the M11 providers work will add the mark.
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; raised by the round-1 review fixes of `openspec/changes/m11-agent-mcp-server`)
+- Resolution: option (1). Spec "Confidential projects" amended in both copies (deferral sentence); tasks.md 9.2 corrected and 9.6 added. Personal check: the user should confirm that confidential PDK data is acceptable to protect with the project setting only until round 2.
+
+### Q-AGENT-59: `save_cell` to another file name renames the cell
+- Kind: ambiguity
+- Finding: Magic's `save <name>` renames the cell to the file's name (`CmdSubrs.c:764`). With Q-AGENT-43 (a save reports no changed cell) the rename is invisible to the client and to a later `list_changed`.
+- Options:
+  1. Keep the rename (the command's own behaviour, Q-AGENT-16 parity) and send `notifications/resources/list_changed` for it with the round-2 subscriptions (task 8.4).
+  2. Refuse `save_cell` with a path whose name differs from the cell's.
+- Recommendation: (1). Parity with the equivalent script; the notification belongs to the subscription work.
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; raised by the round-1 review fixes of `openspec/changes/m11-agent-mcp-server`)
+- Resolution: option (1). No code change in round 1; round 2 task 8.4 sends `list_changed` on the rename.
+
+### Q-AGENT-60: Results over the 8 MiB text limit
+- Kind: ambiguity
+- Finding: Q-AGENT-23 limits the text of one result to 8 MiB and says longer text is cut and ends with a resource link to the rest; it does not say what happens to structured content of the same size, or which tools are paged.
+- Options:
+  1. The registry cuts the text blocks at a UTF-8 boundary, leaves out structured content whose JSON text is longer than the limit (no output schema requires a member), adds an `MCP-LIMIT-008` warning per cut and ends with a link to the resource holding the whole result when the tool names one (`hefesto://drc/<cell>` for the DRC tools); `drc_why` is paged by why-text group as `drc_check` is.
+  2. Answer an over-limit result as an error with `MCP-LIMIT-008`.
+- Recommendation: (1). The client keeps the part that fits and is told how to get the rest.
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; raised by the round-1 review fixes of `openspec/changes/m11-agent-mcp-server`)
+- Resolution: option (1). `tools::cap_result` in `src/core/src/mcp/tools/tool_result.cpp`, applied in `Registry::call`; `drc_why` paged (`support::why_page`); unit tests "Result text over the limit", "drc_why pages the why groups as drc_check does".
+
+### Q-AGENT-61: Cancelling `undo` and `redo`
+- Kind: ambiguity
+- Finding: A call is rolled back by merging the steps made since it began and undoing them; `undo` and `redo` move the log position instead, so a stopped `undo` call could not be rolled back.
+- Options:
+  1. `undo` and `redo` commit before they run: once started they are not cancellable and are answered normally.
+  2. Remember the log position and undo or redo back to it on a stop.
+- Recommendation: (1). Undo and redo are fast; (2) adds a second rollback path for no practical gain.
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; raised by the round-1 review fixes of `openspec/changes/m11-agent-mcp-server`)
+- Resolution: option (1). `undo_redo` in `src/core/src/mcp/tools/edit/edit_tools.cpp`; unit test "undo and redo are not cancellable once started".
+
+### Q-AGENT-62: A cancellation that arrives after the call committed
+- Kind: ambiguity
+- Finding: Q-AGENT-21 rolls back a cancelled call and sends no response. A cancel can arrive after the edits were merged into the call's undo step but before the response was written.
+- Options:
+  1. The call is finished once committed: the cancel is ignored, the result is sent, and the interrupt flag it might have raised is lowered before the next call (MCP 2025-06-18 lets the receiver ignore a cancel for a request already processed).
+  2. Roll back committed calls too.
+- Recommendation: (1). A committed result is consistent with the layout; rolling back after the commit would race with the response.
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; raised by the round-1 review fixes of `openspec/changes/m11-agent-mcp-server`)
+- Resolution: option (1). `CancelSignal::commit` (`call_control`), `CallContext::commit`, `run_with_undo_step`, `save_cell`; `CallQueue::run_job` lowers the flag; unit tests "Cancellation after the call committed", "A late cancel does not interrupt the next command", "Cancelled save_cell keeps the old file".

@@ -307,7 +307,7 @@ Compatibility: native
 - **THEN** `t.mag` on disk SHALL be unchanged and the audit log SHALL record `t` as modified and not saved
 
 ### Requirement: Cancellation, time limits and progress
-- `notifications/cancelled` with the id of a running call SHALL set the session's interrupt flag, so the running command stops at its next interrupt check, as the Interrupt of capability `hefesto-scripting` does. The edits the call made SHALL be undone and not kept for redo, files it was writing SHALL be removed (writes are atomic, so no partial file remains), and no response SHALL be sent for it. A cancellation of a queued call SHALL remove it. A cancellation with an unknown or finished id, or for `initialize`, SHALL be ignored.
+- `notifications/cancelled` with the id of a running call SHALL set the session's interrupt flag, so the running command stops at its next interrupt check, as the Interrupt of capability `hefesto-scripting` does. The edits the call made SHALL be undone and not kept for redo, files it was writing SHALL be removed (writes are atomic, so no partial file remains), and no response SHALL be sent for it. A call that already committed (its edits merged into its undo step, or a `save_cell` whose file was written and kept) is finished: a later cancellation SHALL be ignored, its result SHALL be sent, and the interrupt flag SHALL NOT stay raised for the next command (Q-AGENT-62). `undo` and `redo` calls commit before they run, so they are not cancellable once started (Q-AGENT-61). A cancellation of a queued call SHALL remove it. A cancellation with an unknown or finished id, or for `initialize`, SHALL be ignored.
 - Time limits: 30 s for `read` and `edit` calls and 600 s for `run` calls; a call's `timeout_s` argument MAY lower its limit and SHALL NOT raise it. At the limit the call is stopped as a cancelled one and answers `isError` true with `MCP-LIMIT-005`.
 - When a request carries `params._meta.progressToken`, the server SHALL send `notifications/progress` with that token while the call runs, at most every 250 ms, from the commands' progress reports, with `progress` strictly increasing, `total` when known and a short `message`; it SHALL send none after the response. Without a token it sends none.
 
@@ -326,6 +326,16 @@ Compatibility: native
 - **GIVEN** a `paint` call with 10,000 rectangles in progress
 - **WHEN** it is cancelled after some rectangles were painted
 - **THEN** the cell SHALL be as before the call, and the undo log SHALL have no step for it
+
+#### Scenario: Cancelled save_cell keeps the old file
+- **GIVEN** `inv.mag` on disk and a `save_cell` call with `"overwrite": true` for it
+- **WHEN** the call is cancelled, or reaches its time limit, after the save wrote the new file but before the call committed
+- **THEN** `inv.mag` SHALL hold its previous content, no `inv.mag.mcp-replaced` SHALL remain, and the call SHALL be answered as stopped (no response when cancelled, `MCP-LIMIT-005` at the time limit)
+
+#### Scenario: Cancellation after the call committed
+- **GIVEN** a `paint` call with id 5 whose edits were merged into its undo step
+- **WHEN** `notifications/cancelled` for id 5 arrives before the response was written
+- **THEN** the server SHALL send the result of id 5, the paint SHALL stay applied, and the next command SHALL NOT be interrupted
 
 #### Scenario: Time limit lowered
 - **WHEN** the client calls `drc_check` with `"timeout_s": 1` on a cell whose check takes 5 s
@@ -363,7 +373,7 @@ Every message and argument SHALL be treated as untrusted input. The server SHALL
 | Rectangles per `paint` or `erase` call | 10,000 | `MCP-LIMIT-004` |
 | Labels per call | 1,000 | `MCP-LIMIT-004` |
 | Items per page of a listing or query | 1,000 by default, `limit` up to 10,000, continued with `cursor` | `MCP-LIMIT-008` (warning) |
-| Text of one result | 8 MiB; longer text is cut and ends with a resource link to the rest | `MCP-LIMIT-008` (warning) |
+| Text of one result | 8 MiB; longer text is cut at a UTF-8 boundary and ends with a resource link to the rest when a resource holds it; structured content longer than 8 MiB is left out (Q-AGENT-60); `drc_why` and `drc_check` are paged by why-text group | `MCP-LIMIT-008` (warning) |
 | Image result | 4,096 pixels per side, 16 MiB of PNG | `MCP-LIMIT-007` |
 | Netlist returned inline by `extract` | 1 MiB; the rest by resource link | `MCP-LIMIT-008` (warning) |
 | Audit log file | 64 MiB, then rotated | none |
@@ -395,6 +405,15 @@ Compatibility: native
 - **GIVEN** a `drc_check` call with id 9 in progress
 - **WHEN** the client sends another request with id 9
 - **THEN** the server SHALL answer error -32600 with `data.code` `MCP-PROTO-006` and SHALL still answer the first request 9
+
+#### Scenario: Duplicate id on a method answered inline
+- **GIVEN** a `drc_check` call with id 9 in progress
+- **WHEN** the client sends `{"jsonrpc":"2.0","id":9,"method":"ping"}`
+- **THEN** the server SHALL answer error -32600 with `data.code` `MCP-PROTO-006`, not the ping's empty result, and SHALL still answer the first request 9
+
+#### Scenario: Result text over the limit
+- **WHEN** a tool's result text is longer than 8 MiB
+- **THEN** the text SHALL be cut to at most 8 MiB at a UTF-8 boundary, the result SHALL carry an `MCP-LIMIT-008` warning, and it SHALL end with a resource link when a resource holds the whole result (`hefesto://drc/<cell>` for the DRC tools)
 
 ### Requirement: Path sandboxing
 Every path in a tool argument SHALL be resolved relative to the project folder (an absolute path is accepted when it lies inside a granted root) and checked by the project's script sandbox policy (capability `hefesto-scripting`, "Embedded sandboxed Tcl on all platforms"; capability `hefesto-security`, "Script sandbox enforcement"): the project folder is readable and writable, the PDK store and the installation's assets are read-only, the session's temporary area is writable, symbolic links are resolved before the check. A path outside them SHALL fail with `MCP-ARG-001` and the sandbox diagnostic. `file://` URIs SHALL be accepted only for paths the same check allows. The `roots` a client announces SHALL NOT widen access. In scratch mode, writes go to the scratch folder of requirement "Scratch-session isolation". See Q-AGENT-24.
@@ -538,7 +557,7 @@ Compatibility: native
 - **THEN** the saved `t.mag` SHALL carry the `HEFESTO_agent` property naming client `c` and the session id, with empty provider and model fields
 
 ### Requirement: Confidential projects
-A project is confidential when its PDK carries the user's `confidential` flag or its project setting `confidential` is true (Q-AGENT-5). For a confidential project the server SHALL start, headless or on the desktop, only when the user's opt-in for that project carries the acknowledgment that layout and PDK data become readable by the connected client and may leave the computer; without it the server SHALL refuse with `MCP-SAFETY-002`. The acknowledgment is per user and project and SHALL be cleared when the project's confidential state changes. See Q-AGENT-28.
+A project is confidential when its project setting `confidential` is true, or when its PDK carries the user's `confidential` flag (Q-AGENT-5). The per-PDK flag is deferred: the PDK manager keeps no such per-user mark yet, so until it does (task 9.6) only the project setting makes a project confidential. For a confidential project the server SHALL start, headless or on the desktop, only when the user's opt-in for that project carries the acknowledgment that layout and PDK data become readable by the connected client and may leave the computer; without it the server SHALL refuse with `MCP-SAFETY-002`. The acknowledgment is per user and project and SHALL be cleared when the project's confidential state changes. See Q-AGENT-28.
 
 Compatibility: native
 
