@@ -844,6 +844,13 @@ struct Painted::Callbacks {
            (e.key == R_KEY_MENU || (e.key == R_KEY_F10 && (e.modifiers & static_cast<Ruint>(R_MOD_SHIFT)) != 0U));
   }
 
+  // A screen reader's press (VoiceOver VO-Space, AXPress; AT-SPI DoAction):
+  // the same click as Enter or Space. Raven skips it for a disabled widget.
+  static void on_accessible_press(Rid /*widget*/, void* self) {
+    auto* cb = static_cast<Callbacks*>(self);
+    if (cb->click) cb->click(-1.0F, -1.0F);
+  }
+
   static void on_paint(Rid /*widget*/, RPainter* painter, float width, float height, void* self) {
     auto* cb = static_cast<Callbacks*>(self);
     if (!cb->paint) return;
@@ -909,6 +916,8 @@ void Painted::on_click(std::function<void(float, float)> callback) {
   callbacks_->click = std::move(callback);
   Rwidget_set_focusable(id_, kTrue);
   Rwidget_set_cursor(id_, R_CURSOR_HAND);
+  // Pressable from a screen reader (Raven #91, PR #102, since the v0.3.0 pin).
+  Rwidget_set_accessible_action(id_, callbacks_->click ? &Callbacks::on_accessible_press : nullptr, callbacks_.get());
 }
 
 void Painted::on_context(std::function<void(float, float)> callback) {

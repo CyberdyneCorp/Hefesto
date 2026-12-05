@@ -408,8 +408,8 @@ class Painter {
 
 /// A widget painted by the shell: chips, tool and action buttons, layer
 /// rows, hierarchy rows, rulers, minimap, status bar. Clickable and
-/// focusable when given a click handler (Enter / Space click it); draw the
-/// focus ring with `focused()`.
+/// focusable when given a click handler (Enter / Space and a screen
+/// reader's press click it); draw the focus ring with `focused()`.
 class Painted : public Widget {
  public:
   using PaintFn = std::function<void(Painter&, float width, float height)>;
