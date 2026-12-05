@@ -164,7 +164,7 @@ Desktop Alpha history: macOS was checked 2026-12-04 by delegation on the user's 
 **Desktop Alpha:** open, edit, DRC-check and place PCells in real PDK designs on Linux and macOS.
 
 **Carried from M2** (user decision 2026-11-10; details in `docs/design/m2-ui-conformance.md` and the notes of m2-interactive-editing tasks 10.1 and 10.3-10.8):
-- Raven confirmation checks (`docs/decisions/raven-go-no-go.md`, "Decision (2026-11-10)"): the frame-rate run on the reference M1 Mac and on Linux with a discrete GPU (M0 task 3.6), live mouse, keyboard and trackpad input on Linux under X11 and Wayland, Orca on Linux, and filing the Raven issues upstream (function-key text, key repeat, custom-widget accessibility press and state, anchored popover).
+- Raven confirmation checks (`docs/decisions/raven-go-no-go.md`, "Decision (2026-11-10)"): the frame-rate run on the reference M1 Mac and on Linux with a discrete GPU (M0 task 3.6), live mouse, keyboard and trackpad input on Linux under X11 and Wayland, Orca on Linux, and filing the Raven issues upstream (function-key text, key repeat, custom-widget accessibility press and state, anchored popover). The issues were filed on 2026-11-12 as Raven #89–#97; on 2026-12-05 all but #93 (owned tool window) were closed upstream, with Raven v0.3.0 released 2026-11-18 (Hefesto pins v0.2.3).
 - Floating panels and drag-to-dock, with panel headers, the drop-zone highlight and collapsed edge strips (the shell moved onto Raven's dock area).
 - The panel layout (dock, size, collapsed, floating) saved per user in the settings and restored at launch.
 - The modal key-binding sheet: key capture, a conflict warning with Replace, Reset table and Load file.
