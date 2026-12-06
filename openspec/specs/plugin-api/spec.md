@@ -401,3 +401,160 @@ Compatibility: native
 #### Scenario: Plugin command in batch
 - **WHEN** `hefesto-cli --plugin org.example.viafix -T sky130A -c "load top; viafix::stitch; save top; quit"` is run
 - **THEN** the command SHALL run, `top.mag` SHALL be written, and the tool SHALL exit 0
+
+### Requirement: Provisional API before Desktop 1.0
+Until the Desktop 1.0 release (the M13 exit), `hefesto/plugin.h` SHALL define `HF_API_VERSION_MAJOR 1`, `HF_API_VERSION_MINOR 0`, `HF_API_PROVISIONAL 1` and `HF_API_BUILD_ID`, a 64-bit hash of the header text. While the API is provisional:
+- struct layouts and function tables MAY change between Hefesto builds without a version change
+- a plugin SHALL pass back the `HF_API_BUILD_ID` it was compiled with in `hf_plugin_api`, and the host SHALL load it only if that value equals its own; otherwise it SHALL refuse with `PLUGIN-LOAD-001` and text naming both build ids and the word `provisional`
+- the deprecation policy and the support window SHALL NOT apply
+
+At the M13 exit, `HF_API_PROVISIONAL` SHALL become 0, the build-id check SHALL be removed, and the 1.0 headers SHALL become the baseline of the release ABI comparison (capability `plugin-sdk`, Requirement "Header guarantees").
+
+Compatibility: native
+
+(Hefesto decision: docs/decisions/product.md#P-20) (See Q-PLUGIN-9.)
+
+#### Scenario: Plugin built from another provisional header
+- **GIVEN** a provisional host whose `HF_API_BUILD_ID` is `0x1a2b3c4d5e6f7081`
+- **WHEN** a plugin built against a header with build id `0x99aabbccddeeff00` is loaded
+- **THEN** the load SHALL be refused with `PLUGIN-LOAD-001`, the text SHALL name both build ids and the word `provisional`, and no plugin callback SHALL be called after `hf_plugin_entry`
+
+### Requirement: Command thread identity
+The command thread SHALL be the thread that owns the session's command dispatcher. The host SHALL record its identity when the session starts, and every `command-thread` host function SHALL compare the calling thread against it. Plugins SHALL NOT assume that the command thread and the UI thread are different threads, or that they are the same.
+
+Compatibility: native
+
+(Hefesto decision: docs/decisions/product.md#P-20, docs/decisions/product.md#P-1) (See Q-PLUGIN-11.)
+
+#### Scenario: Wrong thread checked against the dispatcher
+- **GIVEN** `hefesto-cli` running a session whose dispatcher runs on the main thread
+- **WHEN** a plugin calls `host->run_command` from a thread it created
+- **THEN** the call SHALL return `HF_E_WRONG_THREAD` and run no command
+
+### Requirement: Plugin command arguments and results
+Plugin command arguments SHALL be written as `-<name> <value>` pairs, in any order. The host SHALL fail the command with `PLUGIN-CMD-002`, naming the argument, without calling the plugin, for: an unknown name, a repeated name, a name without a value (also for `bool`), a missing required argument, and a value that does not parse as its type. The types parse as follows:
+
+| Type | Accepted values |
+|---|---|
+| `int` | a decimal integer that fits in 64 bits |
+| `double` | a finite decimal or exponent number; `inf` and `nan` are refused |
+| `string` | any UTF-8 text without NUL |
+| `bool` | a Tcl boolean: `1 0 true false yes no on off`, case-insensitive |
+| `coord` | the coordinate syntax of the `box` command, converted to internal units |
+| `layer` | the name of a layer type of the current technology |
+| `cell` | the name of a loaded cell |
+| `enum(...)` | exactly one of the declared values |
+
+Defaults SHALL be applied before the call. Results SHALL be shown to Tcl, the console and `hefesto-cli` as: `none` the empty string; `int` in decimal; `double` as the shortest text that reads back to the same value, with `.0` appended to an integral value; `string` unchanged; a list as a Tcl list with Tcl's quoting. The command log SHALL record `<prefix>::<name>` followed by every argument, given or defaulted, as `-<name> <value>` in schema order, with values in the result format and Tcl-quoted when needed.
+
+Compatibility: native
+
+(Hefesto decision: docs/decisions/product.md#P-20, docs/decisions/cross-cutting.md#X-3) (See Q-PLUGIN-12, Q-PLUGIN-13.)
+
+#### Scenario: Defaulted argument is logged
+- **GIVEN** `viafix::stitch` with arguments `pitch double default 0.34` and `layer layer required`
+- **WHEN** a script runs `viafix::stitch -layer metal1`
+- **THEN** the command log SHALL contain `viafix::stitch -pitch 0.34 -layer metal1`
+
+#### Scenario: Repeated argument
+- **WHEN** a script runs `viafix::stitch -layer metal1 -layer metal2`
+- **THEN** the command SHALL fail with `PLUGIN-CMD-002` naming `layer`, and the plugin handler SHALL NOT be called
+
+#### Scenario: Double result
+- **GIVEN** a plugin command that returns the double 2.0
+- **WHEN** it is run from Tcl
+- **THEN** the Tcl result SHALL be `2.0`
+
+### Requirement: Import and export commands
+Hefesto SHALL provide two native top-level commands for plugin formats:
+- `import -format <id> <file>` and `import -list`
+- `export -format <id> [-cell <name>] <file>` and `export -list`
+
+They SHALL accept plugin format ids only. Built-in formats keep their own commands, and the desktop's open, import and export dialogs SHALL list both kinds. `-list` SHALL print one line per plugin format, sorted by id: the id, the display name, the extensions and the data kind, separated by tabs. An exporter's snapshot SHALL be the cell named by `-cell`, or the edit cell, with its hierarchy.
+
+Streams: an importer's input stream SHALL offer reading, seeking and the total size; an exporter's output stream SHALL offer writing only. The host SHALL refuse an import whose input is larger than the setting `plugins.import.maxBytes` (default 4 GiB) with `PLUGIN-IO-003` before calling the plugin, and SHALL fail an export whose output exceeds `plugins.export.maxBytes` (default 16 GiB) with `PLUGIN-IO-004`.
+
+Output: an export SHALL write to `<file>.hf-tmp` in the same directory and rename it over `<file>` only when the exporter returns `HF_OK`. On failure, the host SHALL remove the temporary file and SHALL leave an existing `<file>` unchanged. Files SHALL be opened through the platform file services, and the plugin SHALL NOT receive a path.
+
+Compatibility: native
+
+(Hefesto decision: docs/decisions/product.md#P-20) (See Q-PLUGIN-14, Q-PLUGIN-15.)
+
+#### Scenario: Failed export keeps the old file
+- **GIVEN** an existing `top.csv` and an exporter that writes 10 bytes and returns `HF_E_INTERNAL`
+- **WHEN** `export -format example.rect-csv top.csv` is run
+- **THEN** `top.csv` SHALL be byte-identical to before, and no `top.csv.hf-tmp` SHALL remain
+
+#### Scenario: Built-in format id refused
+- **WHEN** `import -format gds top.gds` is run and no plugin format has id `gds`
+- **THEN** the command SHALL fail with `PLUGIN-IO-001` naming the unknown format, and the text SHALL point to `gds read`
+
+### Requirement: Plugin input limits
+Manifests and every value a plugin passes to the host SHALL be treated as untrusted input, with these caps, identical with `magic-compat` ON and OFF:
+
+| Input | Cap | Past the cap |
+|---|---|---|
+| `plugin.json` | 1 MiB, JSON nesting 32, no duplicate keys, `provides` 7 unique, `permissions` 64, `dependencies` 64, `authors` 32 of 256 characters | `PLUGIN-MAN-002` naming the key |
+| Registrations per plugin | 1024 commands, 64 importers, 64 exporters, 256 checks, 64 panels, 64 overlays, 256 PDK items | `HF_E_LIMIT`, `PLUGIN-REG-004` |
+| Command schema | 32 arguments; 256 `enum` values of at most 64 bytes | `HF_E_LIMIT`, `PLUGIN-REG-004` |
+| Descriptor strings | 4 KiB; help text 64 KiB | `HF_E_LIMIT`, `PLUGIN-REG-004` |
+| One string argument | 1 MiB | `PLUGIN-CMD-002` |
+| One result | 1 000 000 list elements, 64 MiB of text | the call fails, `PLUGIN-CMD-004` |
+| Diagnostics per callback | 10 000 | the rest dropped; one `PLUGIN-DIAG-002` with the count |
+| Commands run by one callback | 1 000 000 | `HF_E_LIMIT`, `PLUGIN-CMD-005` |
+
+Compatibility: native
+
+(Hefesto decision: docs/decisions/product.md#P-20) (See Q-PLUGIN-16.)
+
+#### Scenario: Too many commands
+- **GIVEN** a plugin whose `init` registers 1025 commands
+- **WHEN** it is initialized
+- **THEN** the first 1024 SHALL be registered, the 1025th registration SHALL return `HF_E_LIMIT` with `PLUGIN-REG-004`, and the plugin SHALL become active
+
+#### Scenario: Duplicate manifest key
+- **WHEN** a manifest contains the key `prefix` twice
+- **THEN** it SHALL be refused with `PLUGIN-MAN-002` naming `prefix`
+
+### Requirement: Diagnostics from plugins
+Every diagnostic a plugin emits SHALL carry the plugin id and version as its origin. Its code SHALL match `<PREFIX>-<WORD>-<nnn>`, where `<PREFIX>` is the manifest prefix upper-cased, `<WORD>` matches `[A-Z][A-Z0-9]{0,15}`, and `<nnn>` is three digits. The host SHALL replace a code that does not match with `PLUGIN-DIAG-001`, keeping the severity and putting the original code in the text. A severity other than `info`, `warning` or `error` SHALL be recorded as `error`.
+
+Compatibility: native
+
+(Hefesto decision: docs/decisions/product.md#P-20) (See Q-PLUGIN-17.)
+
+#### Scenario: Plugin imitates a host code
+- **GIVEN** plugin `viafix` emitting a warning with code `DRC-RULE-001`
+- **WHEN** the diagnostic is recorded
+- **THEN** its code SHALL be `PLUGIN-DIAG-001`, its severity `warning`, its text SHALL contain `DRC-RULE-001`, and its origin SHALL name `org.example.viafix`
+
+### Requirement: Fault counter and breadcrumbs
+The host SHALL keep one consecutive-error counter per plugin, across all its callbacks. A callback that returns `HF_E_INTERNAL`, or a status outside the documented set, SHALL increment it; any other return SHALL reset it to 0. At 5, the plugin SHALL be disabled for the session with `PLUGIN-FAULT-001`. The user MAY enable it again in the same session, which resets the counter and re-runs `init`. This disabled state SHALL NOT be stored.
+
+On desktop and in `hefesto-cli`, the breadcrumb SHALL be a 4 KiB file `<app state>/plugins/breadcrumb`, mapped once at startup. Before each native plugin callback the host SHALL write the plugin id, version, callback kind and a sequence number into it and mark it open; after the callback it SHALL mark it closed. A clean exit SHALL mark the file `clean`. At launch, an open breadcrumb without `clean` SHALL trigger the prompt of Requirement "Fault handling". The plugin area SHALL expose the last breadcrumb to the crash reporter (capability `hefesto-product-operations`) through one function, and SHALL NOT write crash reports itself.
+
+Compatibility: native
+
+(Hefesto decision: docs/decisions/product.md#P-20) (See Q-PLUGIN-20, Q-PLUGIN-21.)
+
+#### Scenario: Success resets the counter
+- **GIVEN** a plugin whose callbacks return `HF_E_INTERNAL` four times, then `HF_OK`, then `HF_E_INTERNAL` four times
+- **WHEN** those nine callbacks have run
+- **THEN** the plugin SHALL still be active and no `PLUGIN-FAULT-001` SHALL have been emitted
+
+#### Scenario: Re-enable after faults
+- **GIVEN** a plugin disabled with `PLUGIN-FAULT-001`
+- **WHEN** the user runs `plugin enable <id>` in the same session
+- **THEN** `init` SHALL run again, and the plugin SHALL be active with its counter at 0
+
+### Requirement: Snapshot paint enumeration
+A plugin SHALL read paint by pulling batches of rectangles: it opens an iterator for a cell, a layer type and an optional clip area, calls the next-batch function with its own buffer until the host returns zero rectangles, and releases the iterator. The rectangles SHALL be the tiles of that layer in the cell's own paint (not flattened), clipped to the area, in the canonical tile enumeration order of the plane, so that the same snapshot always gives the same sequence. An iterator SHALL be valid only for the lifetime of its snapshot.
+
+Compatibility: native
+
+(Hefesto decision: docs/decisions/product.md#P-20) (See Q-PLUGIN-28, Q-PLUGIN-1.)
+
+#### Scenario: Batches cover the paint once
+- **GIVEN** cell `inv` with 1000 metal1 tiles and a plugin buffer of 64 rectangles
+- **WHEN** the plugin enumerates metal1 with no clip area
+- **THEN** it SHALL receive 16 batches (15 of 64 and one of 40), then a batch of 0, and the rectangles SHALL equal the tiles of the metal1 plane in enumeration order

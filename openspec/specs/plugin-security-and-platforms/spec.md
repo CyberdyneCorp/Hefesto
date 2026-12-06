@@ -200,3 +200,82 @@ Compatibility: native
 #### Scenario: Plain HTTP refused
 - **WHEN** a plugin with `network:api.example.org` requests `http://api.example.org/`
 - **THEN** the request SHALL fail with `HF_E_PERMISSION` and the text `only https is allowed`
+
+### Requirement: Native library dependency resolution
+The core SHALL NOT map libraries itself: the desktop shell and `hefesto-cli` SHALL provide the loader. Before mapping a native plugin, the host SHALL read the library's dependency list (ELF `DT_NEEDED`, `DT_RPATH` and `DT_RUNPATH`; Mach-O `LC_LOAD_DYLIB` and `LC_RPATH`) with a bounded reader, and SHALL accept each dependency only if it is:
+- a file in the plugin's own `bin/<platform>/` directory, which the host SHALL map first, by absolute path; or
+- on the host's system-library allow list (Linux: the glibc, libstdc++, libgcc_s and libm sonames; macOS: paths under `/usr/lib/` and `/System/Library/`).
+
+The host SHALL refuse, with `PLUGIN-LOAD-006` naming the dependency, any other dependency, any run path other than `$ORIGIN`, and any `@executable_path` reference. Libraries SHALL be mapped by absolute path with immediate binding and local symbol scope.
+
+Compatibility: native
+
+(Hefesto decision: docs/decisions/product.md#P-20) (See Q-PLUGIN-10.)
+
+#### Scenario: Dependency outside the plugin
+- **GIVEN** a native plugin whose library has `DT_NEEDED libgeom.so`, with no `libgeom.so` in its `bin/linux-x86_64/`
+- **WHEN** it is loaded with `LD_LIBRARY_PATH` pointing at a directory that contains `libgeom.so`
+- **THEN** the load SHALL be refused with `PLUGIN-LOAD-006` naming `libgeom.so`, and the planted library SHALL NOT be mapped
+
+### Requirement: Built-in command classes for plugins
+Every built-in command SHALL have a plugin class in a table owned by the plugin area:
+
+| Class | Needed permission |
+|---|---|
+| `read` | `layout.read` |
+| `mutate` | `layout.write` |
+| `file-write` (the writers, such as `save`, `writeall`, `gds write`, `cif write`, `lef write`, `def write`, `plot`, `ext2spice`) | `project.write`, and the target SHALL lie in the project folder |
+| `denied` (such as `quit`, `exit`, `shell`, `source`, `plugin`, `crash`, `mcp`, the `*`-prefixed test commands, and `setting set` of security settings) | never allowed to plugins |
+
+A command missing from the table SHALL be treated as `mutate`. A command run by a plugin without the needed permission SHALL fail with `HF_E_PERMISSION` and `PLUGIN-SEC-001`. If a command of class `read` opens an undo step or modifies a cell, the host SHALL roll it back, fail it with `HF_E_PERMISSION` and `PLUGIN-SEC-001`, and emit an internal-error diagnostic naming the misclassified command.
+
+Compatibility: native
+
+(Hefesto decision: docs/decisions/product.md#P-20) (See Q-PLUGIN-18.)
+
+#### Scenario: Plugin cannot quit
+- **GIVEN** a plugin granted every permission
+- **WHEN** it calls `host->run_command("quit")`
+- **THEN** the call SHALL return `HF_E_PERMISSION`, `PLUGIN-SEC-001` SHALL be emitted, and the session SHALL continue
+
+#### Scenario: Save outside the project
+- **GIVEN** a plugin granted `project.write`, in a project at `/work/chip`
+- **WHEN** it runs `gds write /tmp/out.gds`
+- **THEN** the call SHALL fail with `HF_E_PERMISSION`, and no file SHALL be written
+
+### Requirement: Grant and state store
+Grants, enabled states and pinned versions SHALL be stored in `<app data>/plugins/state.json` (schema 1, at most 4 MiB, written atomically). A grant SHALL record the sorted permission set, the signing key id or `unsigned`, the kind and the date. The file SHALL NOT be synced between devices.
+
+A plugin from an extra root SHALL load only with developer mode on (desktop) or `--developer-mode` (`hefesto-cli`). In `hefesto-cli`, its grants SHALL be exactly the declared permissions listed in `--yes-permissions`; if a declared permission is not listed, the load SHALL fail with `PLUGIN-SEC-004` naming it. On the desktop, the consent sheet SHALL be shown as for any other plugin.
+
+Compatibility: native
+
+(Hefesto decision: docs/decisions/product.md#P-20) (See Q-PLUGIN-19.)
+
+#### Scenario: Development root without permissions
+- **WHEN** `hefesto-cli --developer-mode --plugin-path ./build/plugins -c "hello::greet -name ada"` is run for a plugin that declares `layout.read`, without `--yes-permissions`
+- **THEN** the plugin SHALL NOT load, `PLUGIN-SEC-004` SHALL name `layout.read`, and the command SHALL fail as unknown
+
+### Requirement: Built-in plugin table
+Built-in plugins SHALL be listed at build time in `HEFESTO_BUILTIN_PLUGINS`, which is empty in Desktop 1.0 release builds. Each listed plugin's entry point SHALL be renamed to `hf_plugin_entry_<prefix>` and registered in a generated static table. Built-in plugins SHALL go through the same manifest validation, lifecycle and permission checks as other plugins, with trust level `hefesto`.
+
+Compatibility: native
+
+(Hefesto decision: docs/decisions/product.md#P-20) (See Q-PLUGIN-26.)
+
+#### Scenario: Two built-ins in one binary
+- **GIVEN** a test host built with `HEFESTO_BUILTIN_PLUGINS="hello-c;hello-cpp"`
+- **WHEN** it starts
+- **THEN** both plugins SHALL be active, and `hello::greet -name ada` and `hellocpp::greet -name ada` SHALL both return results
+
+### Requirement: Script plugin memory accounting
+The memory limit of a script plugin SHALL be measured as the bytes allocated through Tcl's allocator while that plugin's callbacks run, minus the bytes they freed. When the total passes the limit, the interpreter SHALL be stopped at the next command boundary, the call SHALL fail with `plugin memory limit exceeded`, and the interpreter SHALL be deleted and recreated, with the plugin's `init` run again.
+
+Compatibility: native
+
+(Hefesto decision: docs/decisions/product.md#P-20, docs/decisions/cross-cutting.md#X-3) (See Q-PLUGIN-27.)
+
+#### Scenario: Runaway allocation
+- **GIVEN** a script plugin with a 64 MiB limit whose command appends to a string in a loop
+- **WHEN** the command runs
+- **THEN** it SHALL fail with `plugin memory limit exceeded`, the host SHALL stay responsive, and a following call to another of the plugin's commands SHALL run in a fresh interpreter

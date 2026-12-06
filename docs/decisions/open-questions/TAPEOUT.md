@@ -1,6 +1,6 @@
 # Open questions: TAPEOUT
 
-Covers capabilities `hefesto-pdk-manager`, `tapeout-fill-and-density`, `tapeout-seal-ring`, `tapeout-signoff-checklist` and `tapeout-shuttle-packages`.
+Covers capabilities `hefesto-pdk-manager`, `tapeout-fill-and-density`, `tapeout-seal-ring`, `tapeout-signoff-checklist` and `tapeout-shuttle-packages`, and the M13 operations rows (Q-TAPEOUT-125 onward) for `hefesto-product-operations`, `hefesto-onboarding-and-help` and packaging.
 
 Sources:
 - open_pdks @ `c6df28c1`
@@ -1168,3 +1168,320 @@ Sources:
 - Recommendation: (b). The message is an artifact of the script parsing Magic's console output, not density behaviour, and a bounding box can never be 0 × 0.
 - Implemented: (b) (`src/core/src/tapeout/fill/density/stepped.cpp`).
 - Resolution: approved 2026-12-02 with (b): `TAPEOUT-DENSITY-001` in both modes (`density/stepped.cpp`); spec scenario "Zero-height extent"; the regression test "Zero-height extent" in `tests/unit/tapeout/fill/density/stepped_test.cpp` covers both modes.
+
+## Operations, onboarding and packaging (change `m13-operations`)
+
+Rows Q-TAPEOUT-125 to -155 were raised on 2026-12-06 by the plan `openspec/changes/m13-operations` for capabilities `hefesto-product-operations`, `hefesto-onboarding-and-help` and the M13 packaging deliverable (`hefesto-build-and-distribution`, "Packaging per platform"). Neither spec cited an open question before the plan; these rows record every behaviour the specs left undecided. Decision table: `docs/decisions/m13-operations-decision-table.md`.
+
+### Q-TAPEOUT-125: Code area and ownership of operations and onboarding
+- Kind: platform
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation)
+- Question: Where do crash reporting, telemetry, updates, system checks, the new-project wizard, templates, tutorials and structured command help live, given that tapeout, plugins, MCP, digital flow and M9 run in parallel?
+- Options:
+  - (a) One new core area `ops` (`src/core/{include/hefesto,src}/ops/`) with subdirectories `consent`, `crash`, `telemetry`, `update`, `sysreq`, `net`, `project`, `templates`, `tutorial`, `help`; codes `OPS-<SUB>-NNN` in `docs/diagnostics/codes/ops.md`; platform code (signal handler, system probes) in a new `src/platform_ops/`; desktop screens in `src/shell/desktop/src/ops_*.cpp` and `onboarding_*.cpp`; packaging in `packaging/` and `.github/workflows/package.yml`; tests in `tests/unit/ops/`.
+  - (b) Spread the code over `app/`, `pdk/`, `ui/` and `cmd/`.
+- Recommendation: (a). It gives the change one area no parallel effort touches; shared files get append-only edits.
+- Resolution: approved 2026-12-06 with (a): area `ops`, codes `OPS-<SUB>-NNN`, `src/platform_ops/`, the `ops_*`/`onboarding_*` desktop files, `packaging/`, `package.yml`, `tests/unit/ops/` (design D3 of `m13-operations`).
+
+### Q-TAPEOUT-126: Consent and update settings
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation)
+- Question: The specs require opt-in reporting and disableable update checks but name no setting, default, layer or sync rule.
+- Options:
+  - (a) Keys `privacy.crash-reports` = `ask` (default) | `always` | `never`; `privacy.telemetry` = `off` (default) | `on`; `updates.check` = `on` (default) | `off`; `updates.channel` = `stable` (default) | `beta`. They are read from the user layer only; the site (administrator) layer may force `never`/`off` but can never turn sending on; a project file never sets them; preference sync never carries them.
+  - (b) Project settings.
+  - (c) One switch for everything.
+- Recommendation: (a). Consent is personal and per machine; an administrator may restrict but not enable.
+- Resolution: approved 2026-12-06 with (a): spec `hefesto-product-operations`, requirement "Operations settings and consent".
+
+### Q-TAPEOUT-127: First-launch privacy and updates sheet
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation)
+- Question: When does the user first see the data categories and choices?
+- Options:
+  - (a) At the first desktop launch, a non-blocking "Privacy and updates" sheet shows the three choices with their defaults (crash reports: ask; telemetry: off; update checks: on) and the data categories of each; closing it keeps the defaults. No network request of any kind is made before the sheet is answered or closed. The CLI never shows it and never sends anything unless the settings say so.
+  - (b) No sheet; Settings only.
+- Recommendation: (a).
+- Resolution: approved 2026-12-06 with (a): spec requirement "Operations settings and consent", scenario "No request before the first-launch sheet".
+
+### Q-TAPEOUT-128: Crash report content and format
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation)
+- Question: The spec lists what a report contains and must not contain, but not its format or how stack frames are named.
+- Options:
+  - (a) A JSON document `hefesto-crash/1`: random report id (UUID v4), UTC time, app version, commit, build type, OS name and version, CPU architecture, GPU device and driver version, process (`hefesto`, `hefesto-cli`, `hefesto-simd`), signal or exception kind, uptime, peak memory, the faulting thread's frames as `{module basename, offset, symbol}` where the symbol is filled only for Hefesto's own binaries, and the last 32 diagnostic codes as `{code, severity}` only, never their messages or arguments. No paths (module basenames only), environment, arguments, command lines, file or cell names.
+  - (b) Platform minidumps (for example Crashpad). They carry memory regions, which can hold layout data.
+- Recommendation: (a).
+- Resolution: approved 2026-12-06 with (a): spec requirement "Crash report storage and preview"; the field list is the schema `assets/ops/schemas/crash-report-1.json`.
+
+### Q-TAPEOUT-129: Crash capture mechanism and covered processes
+- Kind: platform
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation)
+- Question: How are crashes caught on Linux and macOS without a new heavy dependency, and in which processes?
+- Options:
+  - (a) An in-process, async-signal-safe handler in `src/platform_ops/`: `sigaction` for SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT and SIGTRAP on an alternate signal stack, plus a `std::terminate` hook; it writes a fixed-size raw record (signal, `backtrace()` addresses, module load addresses, the diagnostic-code ring buffer) to a file opened at startup, then restores the previous handler and re-raises, so the OS crash reporter and the cell crash backup still run. The JSON report is built from the raw record at the next launch (symbols through `dladdr`). Installed in `hefesto`, `hefesto-cli` and `hefesto-simd`; a worker crash that the desktop already contains is reported as a `hefesto-simd` report.
+  - (b) Crashpad as an out-of-process handler (new dependency, minidumps).
+  - (c) Only the operating system's crash reporter.
+- Recommendation: (a).
+- Resolution: approved 2026-12-06 with (a) (design D6 of `m13-operations`).
+
+### Q-TAPEOUT-130: Crash report storage and retention
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation)
+- Question: Where are reports kept and for how long?
+- Options:
+  - (a) In the app state folder of decision D-8 (`~/Library/Application Support/Hefesto/CrashReports/` on macOS, `$XDG_STATE_HOME/hefesto/CrashReports/` on Linux): `pending/<id>.raw` and `pending/<id>.json`; at most 20 pending reports (the oldest are deleted first), each at most 256 KiB; a sent report is deleted and only its id is kept in `sent.log` for 90 days; Settings > Privacy has "Delete all crash reports".
+  - (b) Keep every report until the user deletes it.
+- Recommendation: (a).
+- Resolution: approved 2026-12-06 with (a): spec requirement "Crash report storage and preview".
+
+### Q-TAPEOUT-131: Next-launch prompt and the CLI
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation)
+- Question: What does "offer to show the pending report and to send it once" look like, and what does the headless CLI do?
+- Options:
+  - (a) With `privacy.crash-reports = ask`, the next desktop launch shows "Hefesto quit unexpectedly" with Show Report (the exact bytes that would be sent), Send Once, Always Send and Don't Send. With `always` it sends in the background and lists the report in Settings; with `never` it keeps the report locally only. The CLI never prompts; it offers `hefesto-cli --crash-reports list|show <id>|send <id>|delete <id|all>` and the `crashreport` command with the same subcommands.
+  - (b) Prompt in the CLI too.
+- Recommendation: (a).
+- Resolution: approved 2026-12-06 with (a): spec requirement "Crash report storage and preview".
+
+### Q-TAPEOUT-132: Enforcing "no design data"
+- Kind: hardening
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation)
+- Question: How is the exclusion of design data guaranteed rather than hoped for?
+- Options:
+  - (a) Allow-list by construction: report and telemetry builders take only typed fields; the only free strings are OS and GPU strings, Hefesto's own symbol names and module basenames, and registered command and dialog ids. A test opens a design with cell `secret_adc`, net `secret_net` and a project path containing `secret_dir`, crashes a child process on purpose, and asserts that neither the raw record, nor the JSON, nor the telemetry queue contains any of those strings or the user name.
+  - (b) Scrub free text with patterns.
+- Recommendation: (a).
+- Resolution: approved 2026-12-06 with (a): the scenario "No design data in crash reports" is the test `tests/unit/ops/crash/no_design_data_test.cpp`.
+
+### Q-TAPEOUT-133: Telemetry records and queue
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation)
+- Question: What is a telemetry record, how are commands named, and is there an identifier?
+- Options:
+  - (a) One aggregate record per UTC day: random record id (for de-duplication only), day, app version, OS family, counts per registered built-in command name (user procedures, macros and aliases are counted as `user-defined`), counts per dialog id, and bucketed histograms of the `hefesto-performance` metric ids. No install id, no per-event timestamps. The queue keeps at most 64 records and 1 MiB; it is sent at most once a day when telemetry is on.
+  - (b) A per-event stream with an install id.
+- Recommendation: (a).
+- Resolution: approved 2026-12-06 with (a): spec requirement "Telemetry record format and queue".
+
+### Q-TAPEOUT-134: Viewing, disabling and deleting telemetry
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation)
+- Question: What does "View pending data" show, and what happens to the queue on disable?
+- Options:
+  - (a) "Telemetry → View pending data" shows the queued records as indented JSON, byte for byte what would be sent (also `hefesto-cli --telemetry show`). Disabling stops collection at once and asks "Delete queued data?" with Delete selected; "Delete queued data" is also a separate button.
+  - (b) Disable keeps the queue silently.
+- Recommendation: (a).
+- Resolution: approved 2026-12-06 with (a): spec requirement "Telemetry record format and queue".
+
+### Q-TAPEOUT-135: Endpoints, upload transport and no data leaving tests or CI
+- Kind: platform
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation)
+- Question: Which servers receive reports, telemetry and update checks, and how is it guaranteed that tests and CI send nothing?
+- Options:
+  - (a) Endpoints are settings (`ops.crash-endpoint`, `ops.telemetry-endpoint`, `updates.feed-url`; https only) whose compiled defaults come from CMake cache variables `HEFESTO_OPS_CRASH_URL`, `HEFESTO_OPS_TELEMETRY_URL` and `HEFESTO_UPDATE_FEED_URL`. They are empty in source builds and in every CI build; only the release job sets them, from repository variables the user provides. An empty endpoint means nothing is sent even with consent. Uploads use the platform HTTPS client (`src/platform_net`, an append-only POST addition: URLSession on macOS, libcurl on Linux). Tests use a local fake server (`tools/ops/fake_ops_server.py` on 127.0.0.1) and an ops transport that refuses any non-loopback host when built with `HEFESTO_OPS_TEST=ON`; a test proves that a non-loopback URL is refused.
+  - (b) Endpoints hard-coded in the source.
+- Recommendation: (a).
+- Resolution: approved 2026-12-06 with (a): spec requirement "Operations endpoints and offline operation".
+
+### Q-TAPEOUT-136: Update manifest and signature format
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation)
+- Question: What does the app download to learn about an update, and what exactly is signed?
+- Options:
+  - (a) One JSON manifest per channel, `<feed>/channels/<stable|beta>.json` (format `hefesto-update/1`: `channel`, `version` (SemVer 2.0; beta builds `-beta.N`), `published` (UTC, RFC 3339), `minimum_os` per platform, `artifacts[]` of `{platform, arch, kind (macos-zip | appimage | deb), url (https), size, sha256}`, `notes_url`, `key_id`), and a detached `<channel>.json.sig`: one line holding the `key_id`, a space and the base64 Ed25519 signature of the exact manifest bytes. The signature is checked before the manifest is parsed; an artifact is accepted only if its size and SHA-256 equal the signed values.
+  - (b) minisign files.
+  - (c) The Update Framework (TUF).
+- Recommendation: (a). It reuses the Ed25519 and SHA-256 services of D-13; TUF is more than 1.0 needs.
+- Resolution: approved 2026-12-06 with (a): spec requirement "Update manifest and verification".
+
+### Q-TAPEOUT-137: Release keys, the test key and rotation
+- Kind: platform
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation)
+- Question: Where do the public keys come from, how do tests sign, and how is a key replaced?
+- Options:
+  - (a) Up to four public release keys with ids are embedded at configure time from `assets/ops/release-keys.json`; the private release key is never in the repository (the user holds it as a release secret). A test key pair in `tests/data/ops/keys/` (marked TEST ONLY) is accepted only by builds configured with `HEFESTO_OPS_TEST_KEYS=ON`, which the packaging jobs never set. A new key ships inside an app update signed with the current key before any manifest uses it.
+  - (b) Keys fetched online.
+- Recommendation: (a).
+- Resolution: approved 2026-12-06 with (a): spec requirement "Update manifest and verification".
+
+### Q-TAPEOUT-138: Update policy: downgrade, freshness and downloads
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation)
+- Question: Which manifests are accepted, how often is the feed checked, and may the app download before the user confirms?
+- Options:
+  - (a) Check at most once per 24 hours and on demand (Help > Check for Updates…). Refuse a manifest whose `version` is not newer than the installed one, or whose `published` is older than the last accepted manifest of that channel (rollback and freeze protection). Nothing is downloaded until the user chooses "Download and Install"; installation then asks once more ("Restart to Install"). Switching from beta to stable offers the newest stable build only when it is newer than the installed beta.
+  - (b) Download in the background, install on confirmation.
+- Recommendation: (a). No silent download or install.
+- Resolution: approved 2026-12-06 with (a): spec requirement "Update manifest and verification".
+
+### Q-TAPEOUT-139: Install mechanism per package
+- Kind: platform
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation)
+- Question: How does each package apply an update?
+- Options:
+  - (a) macOS: download the notarized `.zip`, verify Ed25519 and SHA-256, unpack into a staging folder on the same volume, check the code signature against Hefesto's Developer ID team (`SecStaticCodeCheckValidity` with a designated requirement), and swap the bundle at quit through the helper `Contents/Helpers/hefesto-updater`, then relaunch. AppImage: the AppImage carries zsync update information for external AppImage updaters; the app itself downloads the full new AppImage next to the running one, verifies it, and renames it over the old one on confirmation. `.deb`: the app only notifies and names the package manager.
+  - (b) Notify only, on every platform.
+- Recommendation: (a).
+- Resolution: approved 2026-12-06 with (a) (design D9 of `m13-operations`).
+
+### Q-TAPEOUT-140: Linux build environment and AppImage
+- Kind: platform
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation)
+- Question: The Linux packages must run on glibc 2.31; the CI runners have glibc 2.35 and newer.
+- Options:
+  - (a) Build the packages in an AlmaLinux 8 container pinned by digest (glibc 2.28) with `gcc-toolset-13`, on `ubuntu-24.04` (x86_64) and `ubuntu-24.04-arm` (aarch64), as Magic's own EL8 AppImage recipe does. The AppImage is made with linuxdeploy and appimagetool at pinned releases; the Vulkan loader, the GPU drivers, X11, Wayland and glibc come from the host and are not bundled. A smoke test runs `hefesto-cli --version` and a headless DRC from the AppImage in `debian:11`, `ubuntu:20.04`, `ubuntu:22.04`, `ubuntu:24.04` and `fedora:40` containers.
+  - (b) Build on the runners' Ubuntu 22.04 (glibc 2.35), which misses the requirement.
+- Recommendation: (a).
+- Resolution: approved 2026-12-06 with (a): spec `hefesto-build-and-distribution`, requirement "Release packaging pipeline".
+
+### Q-TAPEOUT-141: Native Linux package format
+- Kind: platform
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation)
+- Question: Which native package satisfies "at least one native package format"?
+- Options:
+  - (a) A `.deb` made from the same EL8 build tree: files under `/usr/lib/hefesto/`, `hefesto` and `hefesto-cli` links in `/usr/bin`, a `.desktop` file and icons; `Depends` lists only libraries the host must provide (Vulkan loader, X11, xkbcommon, Wayland client), checked by installing it with `apt-get install ./…deb` in `debian:11`, `ubuntu:20.04`, `ubuntu:22.04` and `ubuntu:24.04` and running the smoke test; lintian runs and is informative.
+  - (b) `.deb` and `.rpm`.
+- Recommendation: (a) for Desktop 1.0; an `.rpm` can follow from the same tree.
+- Resolution: approved 2026-12-06 with (a): requirement "Release packaging pipeline".
+
+### Q-TAPEOUT-142: TLS library in the Linux packages
+- Kind: platform
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation)
+- Question: The pinned libcurl links OpenSSL 3, but Debian 11 and Ubuntu 20.04 (glibc 2.31) ship OpenSSL 1.1.
+- Options:
+  - (a) Link OpenSSL 3.0 LTS statically, pinned, in the packaging build only (Apache-2.0; listed in `THIRD_PARTY_NOTICES.md`); certificates come from the host trust store, found by probing the distribution CA paths at run time; no CA bundle is shipped.
+  - (b) Depend on the host's `libssl3`, which excludes the glibc 2.31 distributions.
+- Recommendation: (a).
+- Resolution: approved 2026-12-06 with (a): requirement "Release packaging pipeline".
+
+### Q-TAPEOUT-143: macOS bundle layout and MoltenVK
+- Kind: platform
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation)
+- Question: How are MoltenVK and the Vulkan loader bundled, and where do the helper executables go?
+- Options:
+  - (a) `Hefesto.app/Contents/MacOS/{hefesto,hefesto-cli,hefesto-simd}`; `Contents/Frameworks/` holds `libMoltenVK.dylib` from the pinned KhronosGroup MoltenVK release (Apache-2.0, SHA-256 pinned), `libvulkan.1.dylib` built from pinned Vulkan-Loader sources (Apache-2.0), and the ngspice library and adapter of Q-SIM-20; `Contents/Resources/vulkan/icd.d/MoltenVK_icd.json` with a relative `library_path`; the bundled technologies, display styles and fonts in `Contents/Resources/`. `LSMinimumSystemVersion` 14.0, arm64 only. "Install Command-Line Tool…" links `hefesto-cli` into `/usr/local/bin` on request.
+  - (b) Copy Homebrew's dylibs (unpinned, absolute install names).
+- Recommendation: (a).
+- Resolution: approved 2026-12-06 with (a): requirement "Release packaging pipeline".
+
+### Q-TAPEOUT-144: Code signing and notarization without the user's secrets
+- Kind: platform
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation)
+- Question: The Apple Developer account belongs to the user. What do the packaging jobs do with and without it?
+- Options:
+  - (a) Signing steps run only when every secret exists (`MACOS_CERT_P12`, `MACOS_CERT_PASSWORD`, `NOTARY_KEY_ID`, `NOTARY_ISSUER_ID`, `NOTARY_KEY_P8`): Developer ID Application, hardened runtime, secure timestamp, per-executable entitlements (`hefesto-simd` keeps its existing `src/simd/hefesto-simd.entitlements` of Q-SIM-20; `hefesto` and `hefesto-cli` take `packaging/macos/entitlements/*.plist`, with nothing beyond the hardened runtime until Q-PLUGIN-3 is resolved), `xcrun notarytool submit --wait`, `xcrun stapler staple`, then `spctl -a -vv` and `stapler validate`. Without the secrets the job produces an artifact named `…-unsigned` (only the linker's ad-hoc signature, never presented as signed), writes a notice, and passes. The same rule applies to the update-manifest signing key (`HEFESTO_UPDATE_SIGNING_KEY`).
+  - (b) Fail the job without the secrets.
+- Recommendation: (a). Nothing is ever faked.
+- Resolution: approved 2026-12-06 with (a): requirement "Release packaging pipeline".
+
+### Q-TAPEOUT-145: When packages are built and published
+- Kind: platform
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation)
+- Question: When does `package.yml` run, and who publishes a release?
+- Options:
+  - (a) It runs on pull requests that touch `packaging/` or `package.yml` (unsigned artifacts, kept 7 days), on manual dispatch and on `v*` tags. Publishing a GitHub Release and the channel manifests is a separate manual `publish` job behind a GitHub environment `release` whose required reviewer is the user; nothing is published automatically.
+  - (b) Publish on every tag.
+- Recommendation: (a).
+- Resolution: approved 2026-12-06 with (a): requirement "Release packaging pipeline".
+
+### Q-TAPEOUT-146: System requirement checks
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation)
+- Question: How are the published requirements checked, and how is the published table kept equal to what the app checks?
+- Options:
+  - (a) One data table, `assets/ops/system-requirements.json`, read by the core check `ops::check_system(const SystemProbe&)` and rendered into `docs/user/system-requirements.md` by a script whose `--check` mode runs in CI. Probes: OS version, architecture, glibc version, physical memory, a Vulkan 1.2 device (checked by the desktop before the main window is created). Below a minimum: the desktop shows one message naming each missing item, with Quit and Open Documentation, and does not crash; the CLI prints a warning and keeps working (`hefesto-cli --check-system` prints the full report). Below a recommendation: one dismissible notice. The installers use their native checks (`LSMinimumSystemVersion`, arm64-only binaries, `.deb` dependencies, an AppImage `AppRun` glibc check).
+  - (b) Separate checks in each front end.
+- Recommendation: (a).
+- Resolution: approved 2026-12-06 with (a): spec requirement "Minimum system requirements" (unchanged) and design D10 of `m13-operations`.
+
+### Q-TAPEOUT-147: New-project wizard flow and command
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation)
+- Question: The spec lists what the wizard sets but not its steps, name rules, atomicity, or a scriptable equivalent.
+- Options:
+  - (a) Steps Template, PDK (installed versions from the PDK manager, with Install for a missing one), Location (name `[A-Za-z][A-Za-z0-9_]{0,63}`, also the top cell name; the folder must be absent or empty), Settings (units, `magic-compat` ON by default, agent provider `none` by default), Review (the files to be written and the equivalent command). The project is written into a temporary sibling folder and renamed into place. The same is available as `project new -template <id> -pdk <name>[@<version>] [-units <u>] [-magic-compat on|off] <folder>` and `hefesto-cli --new-project <folder> --template <id> --pdk <name>[@<version>]`.
+  - (b) Desktop only.
+- Recommendation: (a).
+- Resolution: approved 2026-12-06 with (a): spec `hefesto-onboarding-and-help`, requirement "New-project command and atomic creation".
+
+### Q-TAPEOUT-148: Template format and input limits
+- Kind: hardening
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02 for crafted-input resource limits in both modes: approved with the recommended values)
+- Question: What is a template on disk, and what limits apply to user templates?
+- Options:
+  - (a) A folder with `template.json` (format `hefesto-template/1`: `id`, `title`, `description`, `kind` (`empty-layout` | `analog-block` | `std-cell` | `shuttle`), `pdk` family and variants, `files[]` of `{source, dest, substitute}`, `top_cell`, settings defaults, `shuttle_program` for shuttle templates). Built-in templates in `assets/templates/<pdk>/<id>/`, user templates in `<user config>/templates/<id>/`. Placeholders `{name}`, `{pdk}` and `{pdk_version}` only, in destination names and in files marked `substitute`. Templates are data: nothing in them runs. Limits, both modes: `template.json` 64 KiB and depth 16, 256 files, 16 MiB in total, 255-byte path segments, 1 024-byte paths, no absolute path, `..`, empty segment or symbolic link; a template over a limit is refused with an `OPS-TEMPLATE` code naming it.
+  - (b) Templates as Tcl scripts.
+- Recommendation: (a).
+- Resolution: approved 2026-12-06 with (a): requirement "Template format and limits".
+
+### Q-TAPEOUT-149: Built-in template set
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation)
+- Question: Which PDK variants and programs do the four template kinds cover, and what is in each?
+- Options:
+  - (a) sky130A, gf180mcuD and ihp-sg13g2. Empty layout: an empty top cell. Analog block: a top schematic and symbol using the PDK's xschem symbols, an empty top layout cell with the matching ports, and a testbench schematic with the PDK's corner model include and an `.op`/`.tran` control block. Standard-cell style cell: a cell with the row height, power rails, well and tap layout of the PDK's own standard-cell library (`sky130_fd_sc_hd`, `gf180mcu_fd_sc_mcu7t5v0`, `sg13g2_stdcell`). Shuttle submission: one template per built-in shuttle profile of that PDK (the Tiny Tapeout profiles for all three; ChipFoundry Caravel for sky130A; wafer.space for gf180mcuD; Open-Silicon-MPW for ihp-sg13g2), with the files the profile's package list requires, read from `tapeout/shuttle/profile` without changing it.
+  - (b) sky130A only for 1.0.
+- Recommendation: (a).
+- Resolution: approved 2026-12-06 with (a): requirement "Templates and example designs" (unchanged) and design D12 of `m13-operations`.
+
+### Q-TAPEOUT-150: Example designs and the oracle that keeps them clean
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation)
+- Question: Which examples ship, and which DRC and LVS decide that they are "clean"?
+- Options:
+  - (a) An inverter, a current mirror and a five-transistor OTA for each of the three PDKs (nine designs, each with schematic, layout and testbench) in `assets/examples/<pdk>/<design>/`. Gating oracles, captured only in CI by `golden-capture.yml`: Magic 8.3.694 DRC with the PDK's full style reports 0 errors and netgen with the PDK's setup file reports a unique match; for gf180mcuD and ihp-sg13g2 the PDK's KLayout DRC deck also reports 0 (P-18). Hefesto's own DRC and LVS must agree in `ci.yml`. They are re-run whenever a PDK pin changes.
+  - (b) Hefesto's own DRC and LVS only.
+- Recommendation: (a). The examples are checked by the tools the fabs use, not only by Hefesto.
+- Resolution: approved 2026-12-06 with (a): design D13 of `m13-operations` (golden cases OPS-EX-*).
+
+### Q-TAPEOUT-151: Tutorial format, checking and technology
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation)
+- Question: How are tutorials written and checked, and which technology do they use?
+- Options:
+  - (a) Data files `assets/tutorials/<id>/tutorial.json` (format `hefesto-tutorial/1`): each step has text, an optional command hint and one check from a fixed set (`paint_rect` with layer, size and tolerance, `cell_exists`, `selection_count`, `box_equals`, `drc_count`, `lvs_result`, `command_ran`, `file_exists`). Checks run on the editor state after each command, so mouse, keyboard, touch and typed commands are treated alike; a failed check gives a generated explanation ("Your rectangle is 2 × 3 µm; this step asks for 2 × 2 µm") and the step does not advance. The Magic-derived series (basics, selection and cells, hierarchy, DRC, extraction, routing) runs on the bundled `scmos` technology with cells adapted from Magic's `doc/tutcells` (Magic's licence permits it; notice in `THIRD_PARTY_NOTICES.md`); the new subjects (schematics and simulation, LVS, 3D, tapeout, AI agent) run on sky130A. Text is kept by string id for localisation. Limits, both modes: 256 KiB per file, depth 16, 200 steps.
+  - (b) Tutorials as Tcl scripts.
+- Recommendation: (a).
+- Resolution: approved 2026-12-06 with (a): requirement "Tutorial format".
+
+### Q-TAPEOUT-152: Structured command help and `help` in both modes
+- Kind: magic-difference
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation)
+- Question: Magic's `help [pattern]` prints synopsis lines and is covered by golden cases; the spec asks `help <command>` for structured help generated from the dispatcher's metadata.
+- Options:
+  - (a) `cmd::CommandSpec` gains an optional `CommandHelp` (synopsis forms, options with values and defaults, examples, related commands), filled from tables in `ops/help/` keyed by command name and attached when a command is registered; the dispatcher's usage errors and the command bar's completion hints read it. With `magic-compat` ON, `help [pattern]` prints Magic's output unchanged; `help -full <command>` prints the structured help in both modes; with `magic-compat` OFF, `help <exact command name>` prints the structured help. `hefesto-cli --help <command>` and the Help browser print the same text. A coverage test fails when a registered command has no entry, an entry names no registered command, or an example fails to run in a scratch session.
+  - (b) A separate documentation set.
+- Recommendation: (a).
+- Resolution: approved 2026-12-06 with (a): requirement "Command help in magic-compat mode".
+
+### Q-TAPEOUT-153: Operations input limits
+- Kind: hardening
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02 for crafted-input resource limits in both modes: approved with the recommended values)
+- Question: Which limits apply to every file and network response the operations code reads?
+- Options:
+  - (a) Both modes: crash raw record exactly its fixed size (other sizes discarded); crash JSON 256 KiB; telemetry queue 1 MiB and 64 records; update manifest 64 KiB, JSON depth 8, 32 artifacts; signature file 512 bytes; artifact downloads at most the signed `size` (a longer body is aborted); system-requirements table 64 KiB; endpoint URLs 2 048 bytes, https (loopback http only in test builds); `sent.log` 1 MiB. Templates and tutorials as in Q-TAPEOUT-148 and -151. Each limit has a unit test and a diagnostic naming it.
+  - (b) No limits.
+- Recommendation: (a).
+- Resolution: approved 2026-12-06 with (a): spec requirement "Operations input limits".
+
+### Q-TAPEOUT-154: Ed25519 and SHA-256 service shared with plugins
+- Kind: platform
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation)
+- Question: Update verification needs Ed25519 (CryptoKit on macOS, libsodium on Linux; D-13), and the plugin change needs the same service. No implementation exists yet.
+- Options:
+  - (a) A new platform module `src/platform_crypto/` behind the core header `hefesto/platform/signature.hpp` (`verify_ed25519(public_key, message, signature) -> bool`, one-shot and streaming SHA-256): a small Swift file with `@_cdecl` exports for CryptoKit on macOS, pinned libsodium (ISC) on Linux. Whichever of `m13-operations` and the plugin change lands first creates it; the other reuses it unchanged. Tests run the RFC 8032 Ed25519 vectors on every platform.
+  - (b) Each change has its own verifier.
+- Recommendation: (a).
+- Resolution: approved 2026-12-06 with (a) (design D7 of `m13-operations`).
+
+### Q-TAPEOUT-155: iPadOS parts of both capabilities
+- Kind: platform
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation)
+- Question: Both specs have iPadOS requirements (App Store updates, system crash reporting, privacy disclosure, the iPad wizard scenario, template downloads). Are they in this change?
+- Options:
+  - (a) Deferred to M14 (`hefesto-ipad-feature-scope`): this change builds the core models and view models with no desktop-only types, so the iPad screens reuse them; the iPad requirements stay M14's in the coverage report.
+  - (b) Build them now.
+- Recommendation: (a). There is no iPad shell before M14.
+- Resolution: approved 2026-12-06 with (a): the coverage report lists the iPadOS requirements as M14.

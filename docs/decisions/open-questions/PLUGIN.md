@@ -6,24 +6,30 @@ These capabilities are `native`. Magic has no plugin API: it is extended through
 
 ### Q-PLUGIN-1: Stable C ABI versus a C++ API
 - Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m13-plugins`)
 - Magic behavior: none. Magic exposes Tcl commands only, and Tcl extensions use Tcl's own C stubs ABI.
 - Evidence: openspec/specs/plugin-api/spec.md (Requirements "Stable C ABI", "Header-only C++20 wrapper")
 - Options: (a) a stable C ABI plus a header-only C++20 wrapper (specified); (b) a C++20 API with an exported vtable ABI, which ties plugins to one compiler and standard library per platform; (c) out-of-process plugins speaking a message protocol (JSON-RPC or Cap'n Proto) over pipes.
 - Recommendation: (a). C++ ABI stability across GCC/libstdc++, Clang/libc++ and Apple Clang releases cannot be guaranteed, and Hefesto would have to freeze its toolchain. A C ABI with `struct_size` versioning is the proven pattern (Vulkan, OpenFX, CLAP, Tcl stubs). Keep (c) in mind for Q-PLUGIN-2. Confirm with a prototype that the wrapper adds no measurable cost on the paint-iteration path (snapshot rectangle queries on 10⁷ tiles).
+- Resolution: approved 2026-12-06 with (a): the stable C ABI `hefesto/plugin.h` with `struct_size` versioning plus the header-only C++20 wrapper `hefesto/plugin.hpp`, as specified. The wrapper-cost prototype is task 4.5 of `m13-plugins` (snapshot paint enumeration over 10^7 rectangles through the C ABI and through the wrapper, design D16), and the paint query shape is Q-PLUGIN-28.
 
 ### Q-PLUGIN-2: [platform] Crash isolation for native plugins
 - Kind: platform
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m13-plugins`)
 - Magic behavior: a crash in a Tcl extension loaded into Magic terminates Magic.
 - Evidence: openspec/specs/plugin-api/spec.md (Requirement "Fault handling")
 - Options: (a) in process, with breadcrumbs and safe mode (specified); (b) an optional out-of-process host for native plugins on desktop (a `hefesto-plugin-host` helper with shared-memory snapshots), selectable per plugin; (c) a WebAssembly runtime for "portable native" plugins, which would also run on iPadOS if App Review accepts it.
 - Recommendation: (a) for 1.0. Prototype (b) for checks and importers, the extension points with the largest inputs and the highest crash risk. Evaluate (c) once the WASI component model and an embeddable runtime with a permissive license are stable.
+- Resolution: approved 2026-12-06 with (a) for Desktop 1.0: native plugins run in process with breadcrumbs, crash attribution at the next launch and safe mode (`plugin-api` "Fault handling"; breadcrumb file Q-PLUGIN-21). The out-of-process host (b) for checks and importers is a non-shipping spike in round 4 of `m13-plugins` (task 19.4); WebAssembly (c) is re-evaluated after Desktop 1.0.
 
 ### Q-PLUGIN-3: [platform] macOS hardened runtime and library validation
 - Kind: platform
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m13-plugins`)
 - Magic behavior: none. Magic is not distributed as a notarized app.
 - Evidence: openspec/specs/plugin-security-and-platforms/spec.md (Requirement "Native plugin hardening on desktop"); openspec/specs/hefesto-build-and-distribution/spec.md (signed and notarized macOS bundle)
 - Options: (a) ship the notarized app with the `com.apple.security.cs.disable-library-validation` entitlement, and require plugin dylibs to be code-signed (any Developer ID) and notarized by their publisher; (b) keep library validation and load only plugins signed by Hefesto's team ID, which means Hefesto counter-signs registry plugins; (c) native plugins only in an out-of-process host (Q-PLUGIN-2 b) that carries the entitlement, while the main app keeps library validation.
 - Recommendation: (a) for direct downloads, with the package signature (Ed25519) as Hefesto's own integrity check. If a Mac App Store build is ever planned, it must use (b) or (c), and that build is then likely limited to script plugins.
+- Resolution: approved 2026-12-06 with (a): the notarized direct-download macOS app carries `com.apple.security.cs.disable-library-validation`; plugin dylibs must carry a valid code signature (any Developer ID), checked before mapping, and the Ed25519 package signature stays Hefesto's own integrity check. A Mac App Store build, if ever planned, uses (b) or (c) and is then limited to script plugins. The entitlement in the release build and the release signing with the Developer ID certificate are the user's (Apple account).
 
 ### Q-PLUGIN-4: [platform] User-installed script plugins on iPadOS and App Review
 - Kind: platform
@@ -35,28 +41,282 @@ These capabilities are `native`. Magic has no plugin API: it is extended through
 
 ### Q-PLUGIN-5: Plugin licensing and GPL plugins
 - Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m13-plugins`)
 - Magic behavior: none.
 - Evidence: openspec/specs/hefesto-licensing/spec.md (Apache-2.0, clean-room rule for GPL sources); openspec/specs/plugin-sdk/spec.md (Requirement "SDK contents and license")
 - Options: (a) allow any license, including GPL-3.0 (compatible with Apache-2.0 in that direction), and never bundle GPL plugins with Hefesto; (b) allow only permissive licenses in the official catalog; (c) no restriction at all.
 - Recommendation: (a). The official catalog requires an SPDX expression and displays it. Plugins bundled in the app, or as built-in iPad plugins, must be Apache-2.0-compatible and must not be GPL, because of App Store distribution. Get legal review on whether a GPL plugin that links the Apache-2.0 SDK headers creates obligations for Hefesto. It should not, because the headers flow into the plugin and not the reverse.
+- Resolution: approved 2026-12-06 with (a): any license, including GPL-3.0, is allowed for third-party plugins; the official catalog requires and shows an SPDX expression; plugins bundled with Hefesto (built-in, iPad, samples) must be Apache-2.0-compatible and not GPL. The legal review of whether a GPL plugin linking the Apache-2.0 SDK headers creates obligations for Hefesto stays open as a user item (counsel), joined to the M13 counsel review; it does not block implementation.
 
 ### Q-PLUGIN-6: Expressiveness of declarative panels
 - Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m13-plugins`)
 - Magic behavior: Magic's Tk GUI lets scripts build arbitrary Tk widgets (capability `ui-gui-managers`).
 - Evidence: openspec/specs/plugin-api/spec.md (Requirement "Panels and views")
 - Options: (a) the fixed node set (specified), extended in minor API versions; (b) add a `canvas` node with a host-defined 2D drawing list (lines, rectangles, text), so plugins can draw custom views without platform APIs; (c) allow native desktop widgets through Raven, which breaks iPad parity and the Raven confinement rule.
 - Recommendation: (a) now, and (b) in API 1.1 if sample authors need it. Reject (c).
+- Resolution: approved 2026-12-06 with (a): the fixed node set of `plugin-api` "Panels and views" for API 1.0; a `canvas` node (b) is considered for API 1.1 only if sample authors need it; (c) is rejected.
 
 ### Q-PLUGIN-7: Catalog governance and hosting
 - Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m13-plugins`)
 - Magic behavior: none.
 - Evidence: openspec/specs/plugin-packaging-and-distribution/spec.md (Requirement "Plugin catalog")
 - Options: (a) an official catalog run by the Hefesto project, with conformance-suite gating and manual review for native plugins; (b) a federated model in which anyone can host a signed catalog and users add catalogs by URL; (c) both.
 - Recommendation: (c). The official catalog stays disabled until the user enables it, as P-20 says. Define key rotation and revocation (a signed revocation list inside `index.json`) before the first public catalog.
+- Resolution: approved 2026-12-06 with (c): an official catalog (conformance-gated, manual review for native plugins) and user-added signed catalogs by URL. The official catalog stays disabled until the user enables it. Key rotation and the signed revocation list inside `index.json` are specified in `m13-plugins` round 4 (task 23.2) before any public catalog; generating and keeping the official catalog key is the user's.
 
 ### Q-PLUGIN-8: Access to the `magic::` Tcl namespace from script plugins
 - Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m13-plugins`)
 - Magic behavior: Magic Tcl scripts call `magic::<cmd>` directly.
 - Evidence: openspec/specs/plugin-api/spec.md (Requirement "Script plugins"); openspec/specs/hefesto-scripting/spec.md
 - Options: (a) script plugins reach Magic commands only through `hefesto::plugin::run_command` (specified), so that every call goes through the permission check; (b) expose `magic::` directly in the plugin interpreter, wrapped with permission checks per command.
 - Recommendation: (a) for 1.0, because it gives one audited path. Revisit (b) if porting existing Magic Tcl utilities as plugins proves too cumbersome. Each `magic::` command would need a read-only or mutating classification.
+- Resolution: approved 2026-12-06 with (a): script plugins reach Magic commands only through `hefesto::plugin::run_command`, so every call passes the permission check and the built-in command classes of Q-PLUGIN-18. (b) is revisited after Desktop 1.0 if porting Magic Tcl utilities proves too cumbersome.
+
+### Q-PLUGIN-9: Plugin API version while Hefesto is before Desktop 1.0
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation; raised by `openspec/changes/m13-plugins`)
+- Magic behavior: none.
+- Evidence: openspec/specs/plugin-api/spec.md (Requirements "API versioning", "Deprecation policy"); openspec/specs/plugin-sdk/spec.md (Requirement "Header guarantees": release CI compares each release's headers with the previous release of the same major)
+- Question: The spec fixes the rules for a published API, but the ABI is built over four implementation rounds and will need layout changes before Desktop 1.0. What version does the header carry until then, and when does the ABI check start?
+- Options:
+  - (a) The header carries `HF_API_VERSION_MAJOR 1`, `HF_API_VERSION_MINOR 0` and `HF_API_PROVISIONAL 1` until the M13 exit. While provisional, struct layouts and tables may change between rounds; the host loads only plugins built against the same header (it compares `HF_API_BUILD_ID`, a hash of the header text that the plugin passes back in `hf_plugin_api`) and refuses others with `PLUGIN-LOAD-001` naming the provisional build. At the M13 exit `HF_API_PROVISIONAL` becomes 0, the build-id check is dropped, and the 1.0 headers become the ABI-check baseline.
+  - (b) Publish 1.0 in round 1 and add later functions as minors 1.1, 1.2, ... during the rounds.
+  - (c) Use major 0 during development and switch to 1 at the exit.
+- Recommendation: (a). The 1.0 layout is the first one users see; minors during development would freeze early mistakes for 24 months, and a major 0 to 1 switch would change every sample's manifest at the exit.
+- Resolution: approved 2026-12-06 with (a): `plugin-api` Requirement "Provisional API before Desktop 1.0" (ADDED); `m13-plugins` design D5, tasks 3.1 and 28.3.
+
+### Q-PLUGIN-10: How native plugin libraries and their dependencies are loaded
+- Kind: platform
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation; raised by `openspec/changes/m13-plugins`)
+- Magic behavior: Tcl `load` uses the platform loader with the process's search paths.
+- Evidence: openspec/specs/plugin-security-and-platforms/spec.md (Requirement "Native plugin hardening on desktop": search paths restricted to `bin/<platform>/` and the system libraries; `LD_LIBRARY_PATH` and `DYLD_*` SHALL NOT affect loading); openspec/specs/hefesto-architecture/spec.md (Requirement "Platform-independent core": no process or loader headers in the core)
+- Question: The core may not call `dlopen`, and on Linux the dynamic linker reads `LD_LIBRARY_PATH` once at process start, so unsetting it later does not stop it from resolving a plugin's `DT_NEEDED` entries. How is the rule met?
+- Options:
+  - (a) The core declares a `plugin::NativeLoader` interface; `hefesto-cli` and the desktop shell implement it (`src/cli/plugin_loader_posix.cpp`, shared with the desktop). Before mapping, a bounded reader in the core lists the library's dependencies (ELF `DT_NEEDED`, `DT_RPATH`/`DT_RUNPATH`; Mach-O `LC_LOAD_DYLIB`, `LC_RPATH`). Each dependency is either a file in the plugin's own `bin/<platform>/` (mapped first, by absolute path, depth-first) or a name on the host's system-library allow list (Linux: the glibc, libstdc++, libgcc_s and libm sonames; macOS: paths under `/usr/lib/` and `/System/Library/`). Anything else, any `RPATH`/`RUNPATH` entry other than `$ORIGIN`, and `@executable_path` are refused with `PLUGIN-LOAD-006`, naming the dependency. Mapping uses `RTLD_NOW | RTLD_LOCAL` with an absolute path. On macOS the hardened runtime also ignores `DYLD_*` variables.
+  - (b) Re-execute the host with a cleaned environment when `LD_LIBRARY_PATH` or `DYLD_*` is set.
+  - (c) Require plugins to be statically linked except for libc.
+- Recommendation: (a). It enforces the rule exactly and keeps the core free of loader headers; (b) changes the environment of every tool Hefesto runs, and (c) is not possible with libstdc++ on every distribution.
+- Resolution: approved 2026-12-06 with (a): `plugin-security-and-platforms` Requirement "Native library dependency resolution" (ADDED); `m13-plugins` design D7, tasks 6.4 and 6.5.
+
+### Q-PLUGIN-11: Which thread is the command thread
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation; raised by `openspec/changes/m13-plugins`)
+- Magic behavior: Magic is single-threaded; Tcl commands run on the interpreter's thread.
+- Evidence: openspec/specs/plugin-api/spec.md (Requirement "Threading rules"); openspec/specs/hefesto-architecture/spec.md (Requirement "Concurrency model": one writer at a time, which is the command thread)
+- Question: Hefesto's dispatcher runs on the main thread in `hefesto-cli` and on the desktop's UI thread today. Is "the command thread" a separate thread, and what does `HF_E_WRONG_THREAD` compare against?
+- Options:
+  - (a) The command thread is the thread that owns the session's command dispatcher, whichever it is; the plugin bridge records its id when the session starts and every `command-thread` host function compares against it. On the desktop that is the UI thread today, so panel callbacks and command handlers run on the same thread; plugins may not rely on that.
+  - (b) Introduce a dedicated command thread for plugins now.
+- Recommendation: (a). It matches the architecture as built and keeps the spec's contract, which never promises that the two threads differ.
+- Resolution: approved 2026-12-06 with (a): `plugin-api` Requirement "Command thread identity" (ADDED); `m13-plugins` design D9, task 8.1.
+
+### Q-PLUGIN-12: Argument syntax of plugin commands
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation; raised by `openspec/changes/m13-plugins`)
+- Magic behavior: Magic commands parse their own positional arguments; there is no common option syntax.
+- Evidence: openspec/specs/plugin-api/spec.md (Requirement "Plugin commands in the command API": an ordered schema of name, type, required flag and default; examples `viafix::stitch -pitch abc`, `hello::greet -name ada`)
+- Question: How are arguments written on a command line, and how is each type parsed?
+- Options:
+  - (a) Named only: `-<name> <value>` pairs in any order. An unknown name, a repeated name, a missing value, a missing required argument and a value that does not parse are `PLUGIN-CMD-002`, naming the argument. Types: `int` is a decimal 64-bit integer; `double` a finite decimal or exponent number (no `inf` or `nan`); `string` any UTF-8 without NUL; `bool` a Tcl boolean (`1 0 true false yes no on off`); `coord` the coordinate syntax of the `box` command (internal units, or a value with a unit suffix such as `0.5um`), converted to internal units; `layer` must name a layer type of the current technology; `cell` must name a loaded cell; `enum` must equal one of its values. Defaults are applied before the call. A bare `-<name>` with no value is an error, also for `bool`.
+  - (b) Positional in schema order, with optional `-name value` for the rest.
+  - (c) Both positional and named.
+- Recommendation: (a). One form is easier to validate, log and document; the command log writes every argument by name, so a logged line replays the same way after a plugin adds an argument.
+- Resolution: approved 2026-12-06 with (a): `plugin-api` Requirement "Plugin command arguments and results" (ADDED); `m13-plugins` design D10, task 8.2.
+
+### Q-PLUGIN-13: How plugin command results and log lines are written
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation; raised by `openspec/changes/m13-plugins`)
+- Magic behavior: Magic's Tcl commands set the interpreter result as a string or list.
+- Evidence: openspec/specs/plugin-api/spec.md (Requirement "Plugin commands in the command API": result `none`, `int`, `double`, `string` or a list; recorded in the command log with its arguments)
+- Question: How is a result shown to Tcl, the console and `hefesto-cli`, and what exact line goes into the command log?
+- Options:
+  - (a) Result: `none` is the empty string; `int` decimal; `double` the shortest text that reads back to the same value (`std::to_chars`), with `.0` appended to integral values; `string` as is; a list becomes a Tcl list of its elements with Tcl's quoting. Log line: `<prefix>::<name>` followed by every argument, the given ones and the defaulted ones, each as `-<name> <value>` in schema order, values in the result format above and Tcl-quoted when needed.
+  - (b) JSON results everywhere.
+- Recommendation: (a). It is what a Tcl caller expects, and logging defaulted arguments makes a logged line replay identically if a later plugin version changes a default.
+- Resolution: approved 2026-12-06 with (a): `plugin-api` Requirement "Plugin command arguments and results" (ADDED); `m13-plugins` design D10, task 8.3.
+
+### Q-PLUGIN-14: The `import` and `export` commands
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation; raised by `openspec/changes/m13-plugins`)
+- Magic behavior: Magic has no `import` or `export` command; each format has its own (`gds read`, `cif write`, `lef read`, ...).
+- Evidence: openspec/specs/plugin-api/spec.md (Requirement "Importers and exporters": reachable through `import -format <id> <file>` and `export -format <id> <file>`; an exporter receives a read-only snapshot)
+- Question: Are `import` and `export` new top-level commands, do they also accept built-in formats, what does an exporter's snapshot contain, and how is the output file written?
+- Options:
+  - (a) Two new Hefesto-native top-level commands. `import -format <id> <file>` and `export -format <id> [-cell <name>] <file>` accept plugin format ids only; `import -list` and `export -list` print the plugin formats (id, name, extensions, data kind), one per line in id order. Built-in formats keep their own commands; the desktop's open, import and export dialogs list both kinds. `-cell` defaults to the edit cell; the exporter's snapshot is that cell and its hierarchy. Output goes to `<file>.hf-tmp` in the same directory and is renamed over `<file>` only when the exporter returns `HF_OK`; on failure the temporary file is removed and an existing `<file>` is unchanged. Files are opened through the platform file services (sandbox-scoped on iPadOS), so the plugin never sees a path.
+  - (b) `import`/`export` also dispatch the built-in formats (`-format gds` and so on).
+- Recommendation: (a). Duplicating every built-in format behind a second command adds aliases with their own option rules for no gain; the dialogs already unify the two for users.
+- Resolution: approved 2026-12-06 with (a): `plugin-api` Requirement "Import and export commands" (ADDED); `m13-plugins` design D11, task 9.3.
+
+### Q-PLUGIN-15: Host byte streams for importers and exporters
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation; raised by `openspec/changes/m13-plugins`)
+- Magic behavior: none.
+- Evidence: openspec/specs/plugin-api/spec.md (Requirement "Importers and exporters": input as a host byte stream; the importer bounds its allocations); openspec/specs/hefesto-security/spec.md (file readers bound their allocations)
+- Question: What can a plugin do with a stream, and what bound does the host itself enforce?
+- Options:
+  - (a) Input streams offer `read(buf, cap, *n)`, `size()` (known for files) and `seek(offset)`; output streams offer `write(buf, n)` only. The host refuses an import whose input is larger than the setting `plugins.import.maxBytes` (default 4 GiB) with `PLUGIN-IO-003` before calling the plugin, and fails an export whose output passes `plugins.export.maxBytes` (default 16 GiB) with `PLUGIN-IO-004`. Commands run by an importer count against the per-call command budget of Q-PLUGIN-16.
+  - (b) Hand the plugin the whole file as one memory buffer.
+- Recommendation: (a). Streams keep memory flat for large inputs, and the host caps stop a runaway plugin even if it ignores its own bounds.
+- Resolution: approved 2026-12-06 with (a): `plugin-api` Requirement "Import and export commands" (ADDED); `m13-plugins` design D11, task 9.1.
+
+### Q-PLUGIN-16: Input limits for manifests, registrations and plugin-provided values
+- Kind: platform
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation; input-limit caps are pre-approved with the recommended value; raised by `openspec/changes/m13-plugins`)
+- Magic behavior: none.
+- Evidence: openspec/specs/plugin-packaging-and-distribution/spec.md (Requirement "Manifest format"); openspec/specs/plugin-api/spec.md (registrations, command results, diagnostics); openspec/specs/hefesto-security/spec.md (bounded readers)
+- Question: The manifest and the values a plugin passes back across the ABI are untrusted input. Which caps apply, and what happens at a cap?
+- Options:
+  - (a) Manifest: file ≤ 1 MiB, JSON nesting ≤ 32, duplicate keys refused (`PLUGIN-MAN-002` naming the key), `provides` ≤ 7 unique entries, `permissions` ≤ 64, `dependencies` ≤ 64, `authors` ≤ 32 of ≤ 256 characters, `platforms` and `entry` keys from the platform list only. Registrations per plugin: ≤ 1024 commands, ≤ 64 importers, ≤ 64 exporters, ≤ 256 checks, ≤ 64 panels, ≤ 64 overlays, ≤ 256 PDK items; ≤ 32 arguments per command, ≤ 256 `enum` values of ≤ 64 bytes; descriptor strings ≤ 4 KiB (help text ≤ 64 KiB). Per call: a string argument ≤ 1 MiB; a result ≤ 1 000 000 list elements and ≤ 64 MiB of text; ≤ 10 000 diagnostics, after which one `PLUGIN-DIAG-002` gives the number dropped; ≤ 1 000 000 commands run through `run_command` by one plugin callback (`PLUGIN-CMD-005` past it). A registration past a count cap fails with `HF_E_LIMIT` and `PLUGIN-REG-004`; a result past a cap fails the call with `PLUGIN-CMD-004`. Every cap is identical in both `magic-compat` modes.
+  - (b) No host caps; rely on the conformance suite.
+- Recommendation: (a). Native plugins can still crash the process, but caps make script plugins and honest-but-buggy native plugins fail with a diagnostic instead of exhausting memory.
+- Resolution: approved 2026-12-06 with (a): `plugin-api` Requirement "Plugin input limits" (ADDED); `m13-plugins` design D14, tasks 5.3, 8.4 and 9.5.
+
+### Q-PLUGIN-17: Diagnostic codes that plugins emit
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation; raised by `openspec/changes/m13-plugins`)
+- Magic behavior: none.
+- Evidence: openspec/specs/plugin-api/spec.md (Requirement "Stable C ABI": details through `host->emit_diagnostic`; Requirement "Checks": codes `<PREFIX>-<CHECK>-<nnn>`); openspec/specs/hefesto-diagnostics/spec.md
+- Question: Which codes may a plugin emit outside checks, and how is a diagnostic attributed?
+- Options:
+  - (a) Every plugin diagnostic code SHALL match `<PREFIX>-<WORD>-<nnn>`, with `<PREFIX>` the manifest prefix upper-cased, `<WORD>` matching `[A-Z][A-Z0-9]{0,15}` and three digits. A code that does not match is replaced by `PLUGIN-DIAG-001` with the same severity and the original code kept in the text. Every record carries the plugin id and version as its origin, and a severity outside `info`, `warning` and `error` is mapped to `error`.
+  - (b) Free-form codes.
+- Recommendation: (a). It stops a plugin from emitting `DRC-...` or `PLUGIN-SEC-...` codes that look like host findings, and keeps diagnostics filterable per plugin.
+- Resolution: approved 2026-12-06 with (a): `plugin-api` Requirement "Diagnostics from plugins" (ADDED); `m13-plugins` design D12, task 3.4.
+
+### Q-PLUGIN-18: Which built-in commands a plugin may run, and with which permission
+- Kind: platform
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation; raised by `openspec/changes/m13-plugins`)
+- Magic behavior: none; Magic scripts can run every command.
+- Evidence: openspec/specs/plugin-security-and-platforms/spec.md (Requirement "Permissions": `layout.write` covers `run_command` and `post_command` with commands that change design data; `project.write` covers the project file)
+- Question: The command registry does not record whether a built-in command changes design data, writes files or affects the session. How does `run_command` decide the permission?
+- Options:
+  - (a) A table owned by the plugin area classifies built-in commands: `read` (needs `layout.read`), `mutate` (needs `layout.write`), `file-write` (`save`, `writeall`, `gds write`, `cif write`, `lef write`, `def write`, `plot`, `ext2spice` and the other writers: needs `project.write`, and the target path must lie in the project folder), and `denied` (`quit`, `exit`, `shell`, `source`, `plugin`, `setting set` of security settings, `crash`, the `*`-prefixed test commands, `mcp`). A command not in the table is `mutate`. As a second guard, if a `read` command opened an undo step or modified a cell, the host rolls it back and fails with `HF_E_PERMISSION`, `PLUGIN-SEC-001` and an internal-error diagnostic naming the misclassified command. A test lists every registered command and fails when one is missing from the table, so new commands get classified.
+  - (b) Classify only by observing undo events after the fact.
+  - (c) Let `layout.write` allow every command.
+- Recommendation: (a). File writes and session commands do not show up in the undo log, so observation alone (b) cannot enforce `project.write` or stop `quit`; (c) gives one permission far too much.
+- Resolution: approved 2026-12-06 with (a): `plugin-security-and-platforms` Requirement "Built-in command classes for plugins" (ADDED); `m13-plugins` design D13, task 7.3.
+
+### Q-PLUGIN-19: Where grants and enabled states are stored, and grants for development roots
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation; raised by `openspec/changes/m13-plugins`)
+- Magic behavior: none.
+- Evidence: openspec/specs/plugin-security-and-platforms/spec.md (Requirement "Consent UI": grants stored per plugin id, permission set and signing key id); openspec/specs/plugin-packaging-and-distribution/spec.md (Requirements "Uninstall and disable", "Command-line management": `--yes-permissions`); openspec/specs/hefesto-settings/spec.md (Requirement "Preference sync")
+- Question: Where are grants and enabled states kept, are they synced, and what grants does a plugin loaded from an extra root (`--plugin-path`, developer mode) get?
+- Options:
+  - (a) One file `<app data>/plugins/state.json` (schema 1, ≤ 4 MiB, written atomically) holds per plugin id the enabled state, the pinned version if any, and the grants as (sorted permission set, key id or `unsigned`, kind, date). It is never synced (preference sync excludes it), because a grant is a local trust decision. A plugin from an extra root is loaded only with developer mode on (desktop) or `--developer-mode` (`hefesto-cli`). In `hefesto-cli` its grants are exactly the declared permissions that `--yes-permissions` lists, and a missing one fails the load with `PLUGIN-SEC-004`, as for installation; on the desktop the consent sheet is shown as for any plugin, marked `unsigned` when unsigned. The test harness grants the declared permissions.
+  - (b) Store grants in the layered settings, with sync.
+- Recommendation: (a). A grant follows the machine and the key, not the user's preferences.
+- Resolution: approved 2026-12-06 with (a): `plugin-security-and-platforms` Requirement "Grant and state store" (ADDED); `m13-plugins` design D13, tasks 6.6 and 7.2.
+
+### Q-PLUGIN-20: The consecutive-error rule
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation; raised by `openspec/changes/m13-plugins`)
+- Magic behavior: none.
+- Evidence: openspec/specs/plugin-api/spec.md (Requirement "Fault handling": 5 consecutive `HF_E_INTERNAL` returns disable the plugin for the session)
+- Question: Are the 5 counted per callback or per plugin, what resets the count, and can the user enable the plugin again in the same session?
+- Options:
+  - (a) One counter per plugin across all its callbacks. Any callback that returns another status (including `HF_OK` or a non-internal error) resets it; a status outside the documented set counts as `HF_E_INTERNAL`. After `PLUGIN-FAULT-001` the plugin is `disabled` for the session; the user may enable it again (counter reset to 0), which re-runs `init`. The disabled state is not stored, so the next launch loads the plugin again.
+  - (b) A counter per callback kind.
+- Recommendation: (a). It matches "consecutive callbacks" literally and keeps one explainable rule.
+- Resolution: approved 2026-12-06 with (a): `plugin-api` Requirement "Fault counter and breadcrumbs" (ADDED); `m13-plugins` design D15, task 12.3.
+
+### Q-PLUGIN-21: The crash breadcrumb file
+- Kind: platform
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation; raised by `openspec/changes/m13-plugins`)
+- Magic behavior: none.
+- Evidence: openspec/specs/plugin-api/spec.md (Requirement "Fault handling": a breadcrumb before each native callback; the next launch names the plugin; crash reports include the plugin id and version); openspec/specs/hefesto-product-operations/spec.md (Requirement "Opt-in crash reporting")
+- Question: How is the breadcrumb recorded cheaply on every callback, and how does the crash reporter of the operations plan read it?
+- Options:
+  - (a) A 4 KiB file `<app state>/plugins/breadcrumb`, mapped once at startup (desktop and `hefesto-cli`; the iPadOS static-table build keeps it in memory only). Before each native callback the bridge writes plugin id, version, callback kind and a sequence number into the mapping and sets an `open` byte; after the callback it clears the byte. A clean exit writes `clean`. At launch, `open` without `clean` means the previous session ended inside that plugin: the host shows the prompt of "Fault handling" and hands the record to the crash reporter through `plugin::last_breadcrumb()`. The operations change calls only that function; it owns the crash report format.
+  - (b) A write and fsync per callback.
+  - (c) A signal handler that writes the plugin name at crash time.
+- Recommendation: (a). A store into a shared mapping costs nanoseconds and survives a crash; (b) costs a system call per callback, and (c) is not async-signal-safe in general.
+- Resolution: approved 2026-12-06 with (a): `plugin-api` Requirement "Fault counter and breadcrumbs" (ADDED); `m13-plugins` design D15, task 12.4.
+
+### Q-PLUGIN-22: Plugin management inside the command language
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation; raised by `openspec/changes/m13-plugins`)
+- Magic behavior: none.
+- Evidence: openspec/specs/plugin-packaging-and-distribution/spec.md (Requirement "Command-line management": `hefesto-cli plugin ...` subcommands)
+- Question: Are the `plugin` subcommands only `hefesto-cli` argv modes, or also a command in the command language that scripts and the console can run?
+- Options:
+  - (a) Both. `hefesto-cli plugin <sub>` is an argv mode that runs without opening a session. A `plugin` command in the command language offers `list [-json]`, `info <id>`, `enable <id>`, `disable <id>` and `verify <id|file>`; `install`, `remove` and `update` are argv-mode and GUI only, because they need consent. The `plugin` command is `denied` to plugins (Q-PLUGIN-18) and refused from PDK and project scripts in the sandbox, so only the user's console, startup file and `-c` lines can enable a plugin.
+  - (b) Argv mode only.
+- Recommendation: (a). Users need to toggle plugins from the console and batch scripts, while installation stays behind consent.
+- Resolution: approved 2026-12-06 with (a): `plugin-packaging-and-distribution` Requirement "Plugin command" (ADDED); `m13-plugins` design D8, tasks 6.7 and 20.6.
+
+### Q-PLUGIN-23: The desktop plugin manager screen
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation; raised by `openspec/changes/m13-plugins`)
+- Magic behavior: none.
+- Evidence: openspec/specs/plugin-security-and-platforms/spec.md (Requirements "Consent UI", "Developer mode"); openspec/specs/plugin-packaging-and-distribution/spec.md (Requirements "Installation", "Updates", "Uninstall and disable", "Plugin catalog"); openspec/specs/hefesto-design-system/spec.md (Requirement "Screen patterns follow the reference mockups")
+- Question: What does the desktop offer for plugins, and where?
+- Options:
+  - (a) A Plugin Manager window from Options > Plugins… (and the macOS app menu): an installed list (name, version, kind, trust, state, "not available" reasons) with search; a details pane (manifest facts, provides, permissions in the consent wording, grants with Revoke, dependencies and dependents, diagnostics of the last load); Install from File…, Enable/Disable, Uninstall (with "remove data"), Check for Updates; a Catalogs tab (add by URL, enable the official catalog, browse, install); developer mode with extra roots and Reload for script plugins. Modal sheets: the consent sheet, the post-crash "start with this plugin disabled" prompt and the update-consent sheet. The developer-mode indicator is a status-bar segment. A toolkit-free view model in `plugin/view/`; the board `docs/design/mockups/Plugins.dc.html` is drawn in round 2 and signed off by delegation (user's rule of 2026-12-04); iPadOS screens are M14.
+  - (b) A page inside a general Settings window.
+- Recommendation: (a). Plugins have enough state (trust, grants, versions, catalogs) for their own window, and it follows the pattern of the PDK manager.
+- Resolution: approved 2026-12-06 with (a): `m13-plugins` design D18, tasks 17.1 and 24.1-24.4; the `hefesto-design-system` bullet is added with the board (task 17.1).
+
+### Q-PLUGIN-24: Reading and writing `.hfplugin` ZIP archives
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation; raised by `openspec/changes/m13-plugins`)
+- Magic behavior: none.
+- Evidence: openspec/specs/plugin-packaging-and-distribution/spec.md (Requirement "Package format"); openspec/specs/plugin-sdk/spec.md (Requirement "Packaging tool": reproducible `pack`)
+- Question: The core has tar and zlib but no ZIP code. Which ZIP features are read, which header wins, and how is `pack` made byte-identical?
+- Options:
+  - (a) A ZIP reader and writer in the plugin area over zlib. The central directory is authoritative; each local header must agree with it (name, method, sizes, CRC), otherwise `PLUGIN-PKG-003`. Accepted: methods 0 and 8, data descriptors, ZIP64 only when a size or offset needs it. Refused with `PLUGIN-PKG-001`: encryption, other methods, multi-disk archives, overlapping entries, a comment over 64 KiB, and data before the first local header. Names must be valid UTF-8 (flag bit 11, or pure ASCII). CRC-32 is checked on extraction. The writer sorts entries by byte-wise path, stores the DOS time 1980-01-01 00:00:00, writes no extra fields, uses deflate level 9 unless stored is smaller, and sets external attributes 0644 (0755 for `bin/` entries).
+  - (b) Use a third-party ZIP library (minizip-ng or libzip).
+- Recommendation: (a). The subset is small, the strict rules are what make it safe, and the reader must be fuzzed in the core anyway; a library brings features the spec forbids.
+- Resolution: approved 2026-12-06 with (a): `plugin-packaging-and-distribution` Requirement "Package archive rules" (ADDED); `m13-plugins` design D17, tasks 20.1 and 21.1.
+
+### Q-PLUGIN-25: Where SHA-256 and Ed25519 come from
+- Kind: platform
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation; raised by `openspec/changes/m13-plugins`)
+- Magic behavior: none.
+- Evidence: openspec/specs/plugin-packaging-and-distribution/spec.md (Requirement "Package signatures": CryptoKit on macOS and iPadOS, libsodium on Linux); docs/decisions/audit/DECISIONS.md#D-13; src/core/include/hefesto/pdk/sha256.hpp (the core's portable SHA-256, a recorded deviation); Q-TAPEOUT-154 (`m13-operations`: one shared Ed25519 and SHA-256 module for updates and plugins)
+- Question: The core cannot link libsodium or CryptoKit, and CryptoKit is a Swift API. How is D-13 met for plugin signatures, given that Q-TAPEOUT-154 already decided a shared module for update verification?
+- Options:
+  - (a) Use the shared platform module of Q-TAPEOUT-154: `src/platform_crypto/` behind the core header `hefesto/platform/signature.hpp` (Ed25519 verify, one-shot and streaming SHA-256; a Swift file with `@_cdecl` exports for CryptoKit on Apple platforms, pinned libsodium on Linux), created by whichever of `m13-operations` and `m13-plugins` lands first and reused unchanged by the other. The plugin area calls it through a thin `plugin::Crypto` adapter so that unit tests can substitute a test service. Signing and key generation, which only the SDK tool `hefesto-plugin` needs, are a separate header `hefesto/platform/signing.hpp` in the same module, added by this change (append-only; the verify API is not touched). Without the module, verification fails with `PLUGIN-SIG-005`; there is no core fallback. The RFC 8032 vectors and PLUGIN-SIG-02 run on every platform.
+  - (b) A plugin-only crypto service in the hosts (`src/cli/crypto_*`), separate from the update verifier.
+  - (c) A portable Ed25519 in the core, like the PDK's SHA-256.
+- Recommendation: (a). One audited implementation for both consumers, following D-13 and Q-TAPEOUT-154. If the Swift shim cannot be built in the macOS CI, the fallback (libsodium on macOS too) is a D-13 deviation for the user, decided once for both changes.
+- Resolution: approved 2026-12-06 with (a): `plugin-packaging-and-distribution` Requirement "Signature and digest providers" (ADDED); `m13-plugins` design D17, task 20.2; aligned with Q-TAPEOUT-154 (`m13-operations` design D7).
+
+### Q-PLUGIN-26: Built-in plugins in Hefesto's own builds
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation; raised by `openspec/changes/m13-plugins`)
+- Magic behavior: none.
+- Evidence: openspec/specs/plugin-security-and-platforms/spec.md (Requirement "No runtime code loading on iPadOS": built-in plugins through a static table with renamed entry points); docs/decisions/product.md#P-20
+- Question: Does Desktop 1.0 ship any built-in plugin, and how is the static table tested before the iPadOS app exists?
+- Options:
+  - (a) Desktop 1.0 ships no built-in plugin. The static table is generated by CMake from `HEFESTO_BUILTIN_PLUGINS` (empty by default) and exercised by a test host that links `hello-c` and `hello-cpp` with renamed entries (`hf_plugin_entry_hello`, `hf_plugin_entry_hellocpp`) on Linux and macOS (PLUGIN-PLAT-04). The iPadOS app (M14) uses the same mechanism.
+  - (b) Ship the samples as built-ins in release builds.
+- Recommendation: (a). Built-ins are app code and need a product reason; the mechanism is tested without shipping anything.
+- Resolution: approved 2026-12-06 with (a): `plugin-security-and-platforms` Requirement "Built-in plugin table" (ADDED); `m13-plugins` design D7, task 6.8.
+
+### Q-PLUGIN-27: Measuring a script plugin's memory
+- Kind: platform
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation; raised by `openspec/changes/m13-plugins`)
+- Magic behavior: none.
+- Evidence: openspec/specs/plugin-security-and-platforms/spec.md (Requirement "Script plugin sandbox": 512 MiB per interpreter by default; on excess the call fails and the interpreter is reset); cmake/Tcl.cmake (Tcl is built in-tree with carried patches)
+- Question: Tcl has no per-interpreter memory limit. How is the limit measured?
+- Options:
+  - (a) A carried patch to the in-tree Tcl build routes `Tcl_Alloc`, `Tcl_Realloc` and `Tcl_Free` through counting wrappers that charge a thread-local "current interpreter" account, which the plugin bridge sets around each script-plugin callback. Bytes are charged at allocation and credited at free (blocks carry their size). When an account passes its limit, the allocation still succeeds, the interpreter is asked to stop at the next command boundary (as the time limit does), and the call fails with `plugin memory limit exceeded`; the interpreter is then deleted and recreated, and the plugin's `init` re-run.
+  - (b) Only a process-wide limit.
+- Recommendation: (a). It meets the per-plugin rule with a small patch to code Hefesto already builds and patches.
+- Resolution: approved 2026-12-06 with (a): `plugin-security-and-platforms` Requirement "Script plugin memory accounting" (ADDED); `m13-plugins` design D19, task 13.3.
+
+### Q-PLUGIN-28: Shape of the snapshot paint query
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation; raised by `openspec/changes/m13-plugins`)
+- Magic behavior: none (Magic's `DBSrPaintArea` calls a C function per tile).
+- Evidence: openspec/specs/plugin-api/spec.md (Requirement "Layout access": paint per layer as rectangles, clipped to an optional area); Q-PLUGIN-1 (no measurable wrapper cost on 10^7 tiles)
+- Question: Does the host call the plugin once per rectangle, or does the plugin pull rectangles in batches, and in which order?
+- Options:
+  - (a) Pull in batches: `hf_snapshot_paint_begin(snap, cell, layer, area, &iter)`, then `hf_paint_iter_next(iter, hf_rect* out, uint32_t cap, uint32_t* n)` until `*n` is 0, then `release(iter)`. Rectangles are the cell's own paint of that layer (not flattened) as the plane's tiles, in the plane's canonical tile enumeration order, which is deterministic for a given database. A flattened variant can come in a later minor.
+  - (b) A callback per rectangle.
+- Recommendation: (a). One ABI crossing per batch keeps the cost near the core's own iteration, and pulling avoids re-entering the plugin from inside a host lock.
+- Resolution: approved 2026-12-06 with (a): `plugin-api` Requirement "Snapshot paint enumeration" (ADDED); `m13-plugins` design D16, task 9.4.

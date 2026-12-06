@@ -319,3 +319,46 @@ Compatibility: native
 #### Scenario: Non-interactive install needs explicit permissions
 - **WHEN** `hefesto-cli plugin install viafix.hfplugin` is run for a plugin declaring `layout.write`
 - **THEN** it SHALL exit non-zero with `PLUGIN-SEC-004`, which names the permissions that `--yes-permissions` must list
+
+### Requirement: Plugin command
+The command language SHALL provide a `plugin` command with the subcommands `list [-json]`, `info <id>`, `enable <id>`, `disable <id>` and `verify <id|file>`, with the same effects and diagnostics as the `hefesto-cli plugin` subcommands of the same names. Installing, removing and updating SHALL be available only from the `hefesto-cli plugin` argv mode and the desktop, because they need consent. The `plugin` command SHALL be refused when run by a plugin and when run from a PDK or project script in the sandbox.
+
+Compatibility: native
+
+(Hefesto decision: docs/decisions/product.md#P-20, docs/decisions/cross-cutting.md#X-3) (See Q-PLUGIN-22.)
+
+#### Scenario: PDK script cannot enable a plugin
+- **GIVEN** a PDK startup script that contains `plugin enable org.example.viafix`
+- **WHEN** the technology is loaded
+- **THEN** the line SHALL fail with a sandbox diagnostic naming the script and line, and viafix SHALL stay disabled
+
+### Requirement: Package archive rules
+The host SHALL read `.hfplugin` archives with these rules:
+- The central directory is authoritative. Each local header SHALL agree with its central entry in name, method, sizes and CRC-32, otherwise the package SHALL be refused with `PLUGIN-PKG-003`.
+- Methods 0 (stored) and 8 (deflate), data descriptors, and ZIP64 fields where a size or offset needs them SHALL be accepted.
+- Encryption, other methods, multi-disk archives, overlapping entries, data before the first local header, and an archive comment over 64 KiB SHALL be refused with `PLUGIN-PKG-001`.
+- Names SHALL be valid UTF-8 (flag bit 11 set, or pure ASCII).
+- CRC-32 SHALL be checked on extraction.
+
+`hefesto-plugin pack` SHALL write entries sorted by byte-wise path, with the DOS time 1980-01-01 00:00:00, no extra fields, deflate at level 9 unless storing is smaller, and external attributes 0644, or 0755 under `bin/`.
+
+Compatibility: native
+
+(Hefesto decision: docs/decisions/product.md#P-20) (See Q-PLUGIN-24.)
+
+#### Scenario: Local header disagrees with the central directory
+- **GIVEN** a `.hfplugin` whose local header names `scripts/a.tcl` while its central entry names `scripts/b.tcl`
+- **WHEN** it is installed
+- **THEN** installation SHALL fail with `PLUGIN-PKG-003`, and nothing SHALL be written outside the staging directory
+
+### Requirement: Signature and digest providers
+The core SHALL use SHA-256 and Ed25519 through the platform crypto module shared with update verification (`hefesto/platform/signature.hpp`, Q-TAPEOUT-154): libsodium on Linux, and CryptoKit, called through a Swift shim, on macOS and iPadOS. Signing and key generation, used only by the SDK's packaging tool, SHALL be a separate interface of the same module. The core SHALL have no fallback implementation for plugin signatures; without the service, verification SHALL fail with `PLUGIN-SIG-005`. Every implementation SHALL produce the same results on the shared test vectors (golden case PLUGIN-SIG-02 and the RFC 8032 vectors).
+
+Compatibility: native
+
+(Hefesto decision: docs/decisions/product.md#P-20, docs/decisions/audit/DECISIONS.md#D-13) (See Q-PLUGIN-25.)
+
+#### Scenario: Same verdict on Linux and macOS
+- **GIVEN** the PLUGIN-SIG-02 package and key
+- **WHEN** it is verified on linux-x86_64 and on macos-arm64
+- **THEN** both SHALL compute the same canonical byte string and SHA-256 digests, and both SHALL accept the signature

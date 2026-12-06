@@ -1,0 +1,12 @@
+# m13-plugins
+
+The M13 plugin system (decision P-20), pulled forward from M13 so that a user can extend Hefesto on the way to a fab: the stable, versioned C ABI `hefesto/plugin.h` with the header-only C++20 SDK `hefesto/plugin.hpp` over it (`plugin-api`, `plugin-sdk`), the extension points (commands in the single command API, panels and views, importers and exporters, checks, overlays, PDK adapters), loading, lifecycle and fault handling, capability permissions with the consent model (`plugin-security-and-platforms`), signed `.hfplugin` packages with installation, catalogs, revocation and updates (`plugin-packaging-and-distribution`), the desktop Plugin Manager, and the iPadOS rules (no runtime native code; script plugins or curated mode).
+
+The tapeout changes (`m13-tapeout-fill`, `-sealring`, `-signoff`, `-shuttle`) and the operations plan are parallel M13 efforts. This change touches them only through two small seams: plugin checks register as optional sign-off checklist items through the sign-off change's registry (design D21), and the crash reporter of the operations plan reads the last plugin breadcrumb through one function (design D15).
+
+**Status: plan drafted 2026-12-06; decisions approved 2026-12-06; gate G0 passed 2026-12-06.**
+- The rows the specs cited (Q-PLUGIN-1, -2, -3, -5, -6, -7, -8) and the 20 rows this plan raised (Q-PLUGIN-9 to Q-PLUGIN-28) are approved with their recommended option under the user's standing rule of 2026-12-02; each carries a `Resolution:` line in `docs/decisions/open-questions/PLUGIN.md`. Q-PLUGIN-4 was resolved on 2026-11-07. The decision record is `docs/decisions/m13-plugins-decision-table.md`.
+- The spec amendments the approved rows imply are in the living specs (16 ADDED requirements across `plugin-api`, `plugin-security-and-platforms` and `plugin-packaging-and-distribution`; no existing text changed); `skip_specs: true` is set. `check_milestone_readiness.py --milestone M13` reports no `plugin-*` entry.
+- User items that do not block the rounds: the counsel review of GPL plugins against the Apache-2.0 SDK (Q-PLUGIN-5), the App Review inquiry (Q-PLUGIN-4, `docs/decisions/app-review-inquiry.md`), the Developer ID signing and the library-validation entitlement of the release build (Q-PLUGIN-3), and custody of the official catalog key (Q-PLUGIN-7).
+
+Round 1 (design D1) is SCAFFOLD, ABI, SDK, MANIFEST, LOADER, PERM, CMD, IO, the round-1 samples and golden cases (tasks sections 2–11).

@@ -83,3 +83,23 @@ Compatibility: native
 #### Scenario: Fresh macOS install
 - **WHEN** the notarized app is opened on macOS 14 for the first time
 - **THEN** it SHALL start without Gatekeeper warnings and offer the bundled technologies
+
+### Requirement: Release packaging pipeline
+The packages of requirement "Packaging per platform" SHALL be built by a CI workflow:
+- **Linux:** an AppImage and a `.deb`, for x86_64 and aarch64, built from one build tree in a container with glibc 2.28 pinned by digest. The Vulkan loader, the GPU drivers, X11, Wayland and glibc SHALL come from the host. OpenSSL SHALL be linked statically, and certificates SHALL come from the host trust store. The AppImage SHALL carry zsync update information. A smoke test SHALL run each package on Debian 11 and on Ubuntu 20.04, 22.04 and 24.04, and the AppImage also on Fedora 40.
+- **macOS:** an arm64 app bundle with the pinned MoltenVK library, the Vulkan loader and the MoltenVK ICD file inside the bundle, and the helper executables in the bundle.
+
+Code signing, notarization, stapling and update-manifest signing SHALL run only when the signing secrets the project owner provides are present. Without them, the workflow SHALL produce artifacts marked unsigned and SHALL NOT present them as signed. Publishing a release SHALL be a separate manual step that the project owner approves.
+
+Compatibility: native
+
+(Hefesto decision: docs/decisions/open-questions/TAPEOUT.md#Q-TAPEOUT-140, docs/decisions/open-questions/TAPEOUT.md#Q-TAPEOUT-141, docs/decisions/open-questions/TAPEOUT.md#Q-TAPEOUT-142, docs/decisions/open-questions/TAPEOUT.md#Q-TAPEOUT-143, docs/decisions/open-questions/TAPEOUT.md#Q-TAPEOUT-144, docs/decisions/open-questions/TAPEOUT.md#Q-TAPEOUT-145)
+
+#### Scenario: No signing secrets
+- **GIVEN** a pull request run without the signing secrets
+- **WHEN** the packaging workflow runs
+- **THEN** it SHALL produce the macOS bundle and the Linux packages with names marked unsigned, SHALL skip signing and notarization with a notice, and SHALL pass
+
+#### Scenario: AppImage on the oldest supported glibc
+- **WHEN** the x86_64 AppImage runs `hefesto-cli --version` in a Debian 11 container (glibc 2.31)
+- **THEN** it SHALL print the version and exit with status 0
