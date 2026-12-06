@@ -10,3 +10,5 @@ Fill and density (`m13-tapeout-fill`), the sign-off checklist (`m13-tapeout-sign
 - `check_milestone_readiness.py --milestone M13` reports no `tapeout-seal-ring` entry.
 
 Sections 2–15 of `tasks.md` may start (design D1).
+
+**Round 2 (2026-12-06):** IHP cells and assembly (tasks 6.1, 6.3), `sealring wrap` and `sealring find` (8.2; 8.1 for sky130 and IHP), the Seal Ring dialog's view model (11.1), Q-TAPEOUT-33 verified (fix) and -71 implemented, Q-TAPEOUT-190 raised and approved; the KLayout captures (2.5) were dispatched; the gf180mcu generator (7.1) and the Raven dialog (11.2) moved to round 3.
