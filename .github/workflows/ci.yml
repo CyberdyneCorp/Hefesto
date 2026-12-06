@@ -1162,6 +1162,13 @@ jobs:
       CXX: clang++-18
     steps:
       - uses: actions/checkout@v5
+      # Since M10 digital-flow round 2 the instrumented build runs out of disk while linking the last fuzz
+      # targets ("No space left on device"); drop the preinstalled toolchains the job does not use.
+      - name: Free disk space
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          df -h /
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ env.PYTHON_VERSION }}
@@ -1237,7 +1244,8 @@ jobs:
   fuzz:
     name: fuzz (libFuzzer, 60 s per target)
     runs-on: ubuntu-24.04
-    timeout-minutes: 120  # 41 targets x 60 s (about 42 min), plus a build of up to an hour
+    # About 70 targets x 60 s since M10 digital-flow round 2 (71 min), plus a build of up to 75 min on a slow runner.
+    timeout-minutes: 180
     env:
       FUZZ_SECONDS: "60"
     steps:
