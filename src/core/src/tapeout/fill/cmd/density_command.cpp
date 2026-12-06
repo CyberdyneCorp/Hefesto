@@ -136,7 +136,7 @@ diag::Outcome<Target> read_layout(cmd::CommandContext& ctx, editor::EditorState&
   if (top == nullptr) {
     return diag::make(codes::kNoRuleSet, "No top cell '" + stem_of(path) + "' after reading " + word + ".");
   }
-  return Target{top, word, path.parent_path() / "tapeout" / "density"};
+  return Target{top, path.filename().string(), path.parent_path() / "tapeout" / "density"};
 }
 
 diag::Outcome<Target> root_target(const editor::EditorState& editor) {
@@ -227,11 +227,14 @@ CommandResult density_rules(cmd::CommandContext& ctx, const editor::EditorState&
   const std::string name = words.positional.empty() ? pdk_variant(editor) : words.positional.front();
   const bool is_pdk = !family_of(name).empty();
   const std::string variant = is_pdk ? name : pdk_variant(editor);
+  const std::optional<std::string> json = words.value("-json");
+  if (!json && family_of(variant).empty()) {
+    return CommandResult::success(cmd::Value{cmd::Value::List{}});  // a PDK without fill data: no rule sets
+  }
   diag::Outcome<RecipeCatalog> catalog = catalog_for(ctx, editor, variant);
   if (!catalog.ok()) {
     return fail(diag::make(codes::kNoRuleSet, catalog.error().text));
   }
-  const std::optional<std::string> json = words.value("-json");
   if (json) {
     const RuleSet* set = is_pdk ? default_rule_set(catalog.value(), name) : find_rule_set(catalog.value(), name);
     if (set == nullptr) {
