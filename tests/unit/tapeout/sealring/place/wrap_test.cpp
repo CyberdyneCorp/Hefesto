@@ -11,6 +11,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <filesystem>
 #include <string>
 #include <string_view>
 
@@ -48,6 +49,18 @@ const db::CellUse* use_of(const db::CellDef& parent, std::string_view child) {
   return nullptr;
 }
 
+namespace platform_files {
+
+// A captured golden output copied into the console's file system.
+void copy_golden(test::Console& c, std::string_view case_id, std::string_view file, const std::string& to) {
+  const auto text = test::golden_expected(case_id, file);
+  REQUIRE(text.has_value());
+  REQUIRE(c.fs().create_directories(std::filesystem::path{to}.parent_path()).ok());
+  REQUIRE(c.fs().write_atomic(to, *text).ok());
+}
+
+}  // namespace platform_files
+
 db::Coord nm_units(const test::Console& c, double nm) {
   return static_cast<db::Coord>(nm / place::nm_per_unit(c.editor));
 }
@@ -78,6 +91,24 @@ TEST_CASE("Wrap chip", "[cap:tapeout-seal-ring][req:sky130 seal ring placement][
 }
 
 TEST_CASE("Ring from the reference script", "[cap:tapeout-seal-ring][req:Seal ring recognition]") {
+  // The abstract view open_pdks sky130_gen_sealring.py wrote for 1000 x 1000
+  // µm (TAPEOUT-SEAL-01's captured output), placed in a top cell.
+  test::Console c;
+  platform_files::copy_golden(c, "TAPEOUT-SEAL-01", "out__advSeal_6um_gen.mag", "/ref/advSeal_6um_gen.mag");
+  platform_files::copy_golden(c, "TAPEOUT-SEAL-01", "out__seal_ring_corner_abstract.mag",
+                              "/ref/seal_ring_corner_abstract.mag");
+  REQUIRE(c.run("load top").ok());
+  const auto placed = c.run("getcell /ref/advSeal_6um_gen child 0 0 parent 0 0");
+  INFO(test::first_code(placed) << ": " << test::first_text(placed));
+  REQUIRE(placed.ok());
+  const auto found = place::find_seal_ring(c.editor, *c.editor.cells.find("top"));
+  REQUIRE(found.has_value());
+  CHECK(found->recipe == "sky130A");
+  CHECK(found->outer == db::Rect{0, 0, nm_units(c, 1'012'000), nm_units(c, 1'012'000)});
+  CHECK(found->inner == db::Rect{nm_units(c, 6000), nm_units(c, 6000), nm_units(c, 1'006'000), nm_units(c, 1'006'000)});
+}
+
+TEST_CASE("sealring find on Hefesto's own ring", "[cap:tapeout-seal-ring][req:Seal ring recognition]") {
   // `sealring find` returns {recipe instance {outer} {inner}} in µm.
   test::Console c;
   make_chip(c, 1000, 1000);
@@ -98,6 +129,25 @@ TEST_CASE("no ring is found in a cell without one", "[cap:tapeout-seal-ring][req
   CHECK(r.value.to_string().empty());
   CHECK_FALSE(place::find_seal_ring(c.editor, *c.editor.cells.find("chip")).has_value());
   CHECK(test::first_code(c.run("sealring find nosuchcell")) == "TAPEOUT-SEALRING-001");
+}
+
+TEST_CASE("gf180mcu ring read from GDS", "[cap:tapeout-seal-ring][req:Seal ring recognition]") {
+  // Q-TAPEOUT-190 (a), both modes: the gf180mcuD technology keeps no 167/5
+  // shapes, so the ring is the `sealring` cell the reference script writes.
+  for (const bool compat : {true, false}) {
+    INFO("magic-compat " << compat);
+    test::Console c{"gf180mcuD", false};
+    c.compat(compat);
+    REQUIRE(c.run("load sealring").ok());
+    REQUIRE(c.run("property FIXED_BBOX \"0 0 1000 1000\"").ok());
+    REQUIRE(c.run("load chip_top").ok());
+    REQUIRE(c.run("getcell sealring child 0 0 parent 0 0").ok());
+    const auto found = place::find_seal_ring(c.editor, *c.editor.cells.find("chip_top"));
+    REQUIRE(found.has_value());
+    CHECK(found->recipe == "gf180mcuD");
+    CHECK(found->outer == db::Rect{0, 0, 1000, 1000});
+    CHECK_FALSE(place::find_seal_ring(c.editor, *c.editor.cells.find("sealring")).has_value());
+  }
 }
 
 TEST_CASE("an existing <top>_sealed needs -force, in both modes", "[cap:tapeout-seal-ring][req:Wrap chip for every recipe]") {
