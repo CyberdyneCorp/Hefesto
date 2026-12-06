@@ -98,9 +98,15 @@ struct ExportResult {
   std::vector<std::string> summary;  // summary_lines()
 };
 
-/// The package top a request names: `top`, else the profile's literal
-/// default or `top.default`; empty when the profile has no default.
+/// The profile's default top: a literal rule's first name, else
+/// `top.default`; empty when the profile has none.
 [[nodiscard]] std::string default_top(const ProgramProfile& profile);
+
+/// The top an export of `request` uses: `top`, else default_top(), else
+/// the Tiny Tapeout `info.yaml` `top_module` (the target's, else the
+/// project's), else the IHP repository name of the target folder without
+/// `IHP__`; empty when none is known.
+[[nodiscard]] std::string proposed_top(const ExportRequest& request);
 
 [[nodiscard]] diag::Outcome<ExportResult> export_package(const ExportRequest& request, editor::EditorState& editor);
 

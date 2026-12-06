@@ -270,11 +270,7 @@ diag::Outcome<std::string> resolve_slot(const ExportRequest& request) {
 }
 
 diag::Outcome<std::string> resolve_top(const ExportRequest& request) {
-  std::string top = request.top.empty() ? default_top(request.profile) : request.top;
-  if (top.empty() && is_ihp(request.profile)) {
-    const auto [abbrev, digits] = split_name(request.folder.filename().string());
-    top = request.ihp.abbrev.empty() ? abbrev + digits : request.ihp.abbrev + request.ihp.digits;
-  }
+  const std::string top = proposed_top(request);
   if (top.empty()) {
     return diag::make(codes::kTopRule, "profile " + request.profile.id + " has no default top; name one with -top");
   }
@@ -434,3 +430,27 @@ diag::Outcome<std::vector<PackageFile>> produce_files(const ExportRequest& reque
 }
 
 }  // namespace hefesto::tapeout::shuttle::detail
+
+namespace hefesto::tapeout::shuttle {
+
+std::string proposed_top(const ExportRequest& request) {
+  if (!request.top.empty()) {
+    return request.top;
+  }
+  if (std::string top = default_top(request.profile); !top.empty()) {
+    return top;
+  }
+  if (detail::is_tt(request.profile)) {
+    if (auto doc = yaml::parse(detail::metadata_text(request).value_or(std::string{}))) {
+      return tt::InfoYaml::from(doc.value()).top_module;
+    }
+    return {};
+  }
+  if (detail::is_ihp(request.profile)) {
+    const auto [abbrev, digits] = detail::split_name(request.folder.filename().string());
+    return request.ihp.abbrev.empty() ? abbrev + digits : request.ihp.abbrev + request.ihp.digits;
+  }
+  return {};
+}
+
+}  // namespace hefesto::tapeout::shuttle
