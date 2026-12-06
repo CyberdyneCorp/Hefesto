@@ -95,13 +95,22 @@ struct RunOutcome {
   hefesto::cmd::CommandResult result;
 };
 
-/// Decides whether a plugin may run `invocation` (the command class check
-/// of PERM, Q-PLUGIN-18); nullopt: allowed.
-using ClassCheck = std::function<std::optional<hefesto::diag::Diagnostic>(const hefesto::cmd::Invocation& invocation)>;
+/// The command-class verdict on one invocation (PERM, Q-PLUGIN-18).
+struct ClassVerdict {
+  std::optional<hefesto::diag::Diagnostic> refusal;  // set: refused (HF_E_PERMISSION)
+  bool read = false;  // a `read`-class command: run under the undo guard
+};
+
+/// Decides whether a plugin may run `invocation`.
+using ClassCheck = std::function<ClassVerdict(const hefesto::cmd::Invocation& invocation)>;
 
 /// `host->run_command(line)` (design D9): checked against the command
 /// thread, the nesting depth, the callback's command budget and `check`,
-/// then run through the session's dispatcher with Origin::plugin.
-[[nodiscard]] RunOutcome run_command(Session& session, std::string_view line, const ClassCheck& check = {});
+/// then run through the session's dispatcher with Origin::plugin. A
+/// `read`-class command that changed the design is rolled back
+/// (`magic_compat` for the undo replay) and answers `denied` with
+/// PLUGIN-SEC-005 (perm::ReadGuard).
+[[nodiscard]] RunOutcome run_command(Session& session, std::string_view line, const ClassCheck& check = {},
+                                     bool magic_compat = true);
 
 }  // namespace hefesto::plugin::bridge

@@ -17,6 +17,7 @@
 #include "hefesto/plugin/bridge/args.hpp"
 #include "hefesto/plugin/bridge/codes.hpp"
 #include "hefesto/plugin/bridge/result.hpp"
+#include "hefesto/plugin/perm/command_class.hpp"
 #include "hefesto/ui/line.hpp"
 #include "hefesto/undo/undo_log.hpp"
 
@@ -125,9 +126,31 @@ std::optional<hefesto::cmd::Invocation> single_command(std::string_view line) {
   return invocation;
 }
 
+// Runs `invocation`; a read-class command runs under perm::ReadGuard and is
+// rolled back (denied) when it changed the design.
+RunOutcome execute(Session& session, const hefesto::cmd::Invocation& invocation, bool read, bool magic_compat) {
+  hefesto::cmd::Dispatcher& dispatcher = *session.dispatcher();
+  editor::EditorState* editor = session.editor();
+  std::optional<perm::ReadGuard> guard;
+  std::optional<undo::StepMark> mark;
+  if (read && editor != nullptr) {
+    guard.emplace(editor->undo);
+    mark = editor->undo.mark();
+  }
+  const Session::Level level{session};
+  RunOutcome outcome;
+  outcome.result = dispatcher.execute(invocation);
+  outcome.status = outcome.result.ok() ? RunStatus::ok : RunStatus::failed;
+  if (guard && guard->violated(editor->undo)) {
+    roll_back_since(*editor, *mark, magic_compat);
+    return RunOutcome{RunStatus::denied, hefesto::cmd::CommandResult::failure(perm::misclassified(invocation.name))};
+  }
+  return outcome;
+}
+
 }  // namespace
 
-RunOutcome run_command(Session& session, std::string_view line, const ClassCheck& check) {
+RunOutcome run_command(Session& session, std::string_view line, const ClassCheck& check, bool magic_compat) {
   if (!session.on_command_thread()) {
     return refuse(RunStatus::wrong_thread, codes::kWrongThread,
                   "run_command was called from a thread other than the command thread; nothing ran");
@@ -150,20 +173,15 @@ RunOutcome run_command(Session& session, std::string_view line, const ClassCheck
     return RunOutcome{RunStatus::not_found, hefesto::cmd::CommandResult::failure(hefesto::diag::make(
                                                  codes::kRunRefused, hefesto::cmd::invalid_command_name(invocation->name)))};
   }
-  if (check) {
-    if (std::optional<hefesto::diag::Diagnostic> refused = check(*invocation)) {
-      return RunOutcome{RunStatus::denied, hefesto::cmd::CommandResult::failure(std::move(*refused))};
-    }
+  const ClassVerdict verdict = check ? check(*invocation) : ClassVerdict{};
+  if (verdict.refusal) {
+    return RunOutcome{RunStatus::denied, hefesto::cmd::CommandResult::failure(*verdict.refusal)};
   }
   if (!session.take_command()) {
     return refuse(RunStatus::limit, codes::kTooManyCommands,
                   "the callback ran more than 1000000 commands; nothing more runs");
   }
-  const Session::Level level{session};
-  RunOutcome outcome;
-  outcome.result = dispatcher->execute(*invocation);
-  outcome.status = outcome.result.ok() ? RunStatus::ok : RunStatus::failed;
-  return outcome;
+  return execute(session, *invocation, verdict.read, magic_compat);
 }
 
 }  // namespace hefesto::plugin::bridge

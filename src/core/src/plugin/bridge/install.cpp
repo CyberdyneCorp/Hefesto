@@ -22,6 +22,7 @@
 #include "hefesto/plugin/bridge/result.hpp"
 #include "hefesto/plugin/bridge/services.hpp"
 #include "hefesto/plugin/bridge/values.hpp"
+#include "hefesto/plugin/perm/command_class.hpp"
 
 namespace hefesto::plugin::bridge {
 
@@ -152,6 +153,22 @@ void hand_out_text(abi::PluginSlot& slot, std::string text, hf_str* result, hf_b
   *owner = reinterpret_cast<hf_buffer>(held);  // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast)
 }
 
+// PERM's verdict for `slot` (perm::admit; read-class commands guarded).
+ClassCheck class_check(abi::PluginSlot& slot, const Services& services) {
+  if (services.class_check) {
+    return services.class_check;
+  }
+  return [&slot, &services](const hefesto::cmd::Invocation& invocation) {
+    ClassVerdict verdict;
+    if (auto admitted = perm::admit(slot, invocation, services.project_root); !admitted.ok()) {
+      verdict.refusal = admitted.error();
+      return verdict;
+    }
+    verdict.read = perm::classify(invocation) == perm::CommandClass::read;
+    return verdict;
+  };
+}
+
 hf_status run_command_impl(hf_ctx ctx, hf_str line, hf_str* result, hf_buffer* owner) {
   abi::PluginSlot& slot = *abi::slot_of(ctx);
   Services* services = services_of(slot);
@@ -165,7 +182,8 @@ hf_status run_command_impl(hf_ctx ctx, hf_str line, hf_str* result, hf_buffer* o
   if (!text.ok()) {
     return services->session->on_command_thread() ? refuse(slot, text.error()) : HF_E_WRONG_THREAD;
   }
-  RunOutcome outcome = run_command(*services->session, text.value(), services->class_check);
+  RunOutcome outcome =
+      run_command(*services->session, text.value(), class_check(slot, *services), slot.compat.magic_compat);
   if (outcome.status == RunStatus::wrong_thread) {
     return HF_E_WRONG_THREAD;  // no side effect from a foreign thread
   }

@@ -276,3 +276,15 @@ TEST_CASE("Result list and text caps", "[cap:plugin-api][req:Plugin input limits
   text.s = hf_str{"a\0b", 3};
   CHECK_FALSE(bridge::from_plugin_value(&text, "x").ok());
 }
+
+TEST_CASE("run_command applies the command classes", "[cap:plugin-security-and-platforms][req:Built-in command classes for plugins]") {
+  const bool compat = GENERATE(true, false);
+  AbiSession s{compat};
+  s.session.edit_new("inv");
+  CHECK(s.host().run_command(s.ctx(), str("quit"), nullptr, nullptr) == HF_E_PERMISSION);
+  CHECK(s.slot.count("PLUGIN-SEC-001") == 1);
+  s.slot->granted = hefesto::plugin::perm::PermissionSet{};  // no layout.write
+  const std::string before = s.session.paint("inv");
+  CHECK(s.host().run_command(s.ctx(), str("paint metal1"), nullptr, nullptr) == HF_E_PERMISSION);
+  CHECK(s.session.paint("inv") == before);
+}

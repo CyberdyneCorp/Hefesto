@@ -11,6 +11,7 @@
 
 #pragma once
 
+#include "hefesto/platform/file_system.hpp"
 #include "hefesto/plugin/bridge/handler.hpp"
 #include "hefesto/plugin/bridge/session.hpp"
 
@@ -32,8 +33,10 @@ struct Services {
   Session* session = nullptr;                    // the command bridge (dispatcher, command thread)
   hefesto::cmd::CommandRegistry* commands = nullptr;  // where plugin commands are registered
   io::FormatRegistry* formats = nullptr;         // where importers and exporters are registered
-  /// The command-class check of `run_command` (PERM, Q-PLUGIN-18); empty:
-  /// every command is allowed (only until PERM's classify() is wired).
+  /// The project folder `file-write` targets must stay in (PERM, Q-PLUGIN-18).
+  platform::Path project_root;
+  /// Overrides the command-class check of `run_command`; empty: PERM's
+  /// perm::admit() against `project_root`, read-class commands guarded.
   ClassCheck class_check;
 };
 

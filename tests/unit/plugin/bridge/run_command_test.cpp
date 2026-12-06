@@ -86,11 +86,12 @@ TEST_CASE("run_command takes one known command", "[cap:plugin-api][req:Threading
   CHECK(bridge::run_command(s.session(), "").status == RunStatus::refused);
   CHECK(bridge::run_command(s.session(), "box; box").status == RunStatus::refused);
   CHECK(bridge::run_command(s.session(), "nosuchcommand").status == RunStatus::not_found);
-  const auto refusal = [](const hefesto::cmd::Invocation& inv) -> std::optional<hefesto::diag::Diagnostic> {
+  const auto refusal = [](const hefesto::cmd::Invocation& inv) {
+    hefesto::plugin::bridge::ClassVerdict verdict;
     if (inv.name == "quit") {
-      return hefesto::diag::make("PLUGIN-SEC-001", "quit is denied");
+      verdict.refusal = hefesto::diag::make("PLUGIN-SEC-001", "quit is denied");
     }
-    return std::nullopt;
+    return verdict;
   };
   CHECK(bridge::run_command(s.session(), "quit", refusal).status == RunStatus::denied);
   hefesto::plugin::bridge::Session detached;
