@@ -78,6 +78,15 @@
 #   route-bench  The maze-route instruction gate (design D21, task 14.2): the routed LEG-MZ cases and a
 #                20-net `mazeroute` workload against Magic (bench/route/route_gate.py), plus the agent
 #                route timing (information on the runner; gated on the M3 Pro). Artifact "route-bench".
+#   mcp-bench    The MCP server workloads (openspec/changes/m11-agent-mcp-server design D20, task 19.1):
+#                bench/mcp/mcp_bench.py drives a GCC 14 Release hefesto-cli mcp on a sky130A project with
+#                a pipelined stdio client (start to initialize, tools/list, set_box overhead, paint calls in
+#                bursts within the Q-AGENT-23 limits (Q-AGENT-64), one paint of 10,000 rectangles against
+#                the script, query_region over a 1,000,000-tile cell, cancel latency of drc_check and
+#                extract, peak RSS against the same session without MCP); bench/mcp/mcp_gate.py checks
+#                the D20 targets (bench/mcp/gates.json; the start-up row gates on the M3 Pro only) and
+#                lists the rows still pending (view_image, desktop, callgrind drc_check). Artifact
+#                "mcp-bench"; the numbers go to bench/mcp/baseline.json (mcp_gate.py --record).
 #
 # `plan` picks the jobs: on pull requests the DRC jobs (drc-bench, drc-profile, golden-slow) run
 # only when a DRC path changed, the GDS jobs only when a GDS, mask, CIF or use-index path
@@ -153,6 +162,9 @@ on:
       - src/core/src/tools/**
       - bench/plot/**
       - bench/route/**
+      - src/core/include/hefesto/mcp/**
+      - src/core/src/mcp/**
+      - bench/mcp/**
       - .github/workflows/perf.yml
   pull_request:
     paths:
@@ -215,6 +227,9 @@ on:
       - src/core/src/tools/**
       - bench/plot/**
       - bench/route/**
+      - src/core/include/hefesto/mcp/**
+      - src/core/src/mcp/**
+      - bench/mcp/**
       - .github/workflows/perf.yml
   schedule:
     - cron: "41 3 * * 2"
@@ -2359,5 +2374,109 @@ jobs:
         with:
           name: route-bench
           path: route-bench
+          if-no-files-found: ignore
+          retention-days: 90
+
+  mcp-bench:
+    name: MCP server workloads (m11-agent-mcp-server D20)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Select
+        id: select
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          run=true
+          if [ "$EVENT" = "pull_request" ]; then
+            run=false
+            if git diff --name-only "$BASE_SHA...$HEAD_SHA" | grep -Eq \
+              '^(src/core/(include/hefesto|src)/mcp/|src/cli/mcp|bench/mcp/|tools/golden/mcp_client/workspace\.py|\.github/workflows/perf\.yml)'; then
+              run=true
+            fi
+          fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+          echo "::notice::mcp-bench: $run"
+
+      - uses: actions/setup-python@v5
+        if: steps.select.outputs.run == 'true'
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install CMake, Ninja and the OpenSSL headers
+        if: steps.select.outputs.run == 'true'
+        run: |
+          python3 -m pip install "cmake==${CMAKE_VERSION}" "ninja==${NINJA_VERSION}"
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* && sudo apt-get update && sudo apt-get install -y --no-install-recommends libssl-dev
+
+      - name: Unit tests of the bench scripts
+        if: steps.select.outputs.run == 'true'
+        run: python3 -m unittest discover -s bench/mcp/tests -v
+
+      - name: Cache keys of the reference data
+        if: steps.select.outputs.run == 'true'
+        id: keys
+        run: python3 scripts/fetch_pdk.py --cache-info >> "$GITHUB_OUTPUT"
+      - name: Restore sky130
+        if: steps.select.outputs.run == 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ steps.keys.outputs.sky130_path }}
+          key: ${{ steps.keys.outputs.sky130_key }}
+      - uses: actions/cache/restore@v4
+        if: steps.select.outputs.run == 'true'
+        with:
+          path: .cache/deps
+          key: deps-perf-${{ hashFiles('cmake/Dependencies.cmake', 'cmake/Tcl.cmake', 'third_party/patches/**') }}
+          restore-keys: deps-perf-
+
+      - name: Build hefesto-cli, GCC 14 (Release)
+        if: steps.select.outputs.run == 'true'
+        run: |
+          cmake --preset linux-release -DHEFESTO_BUILD_DESKTOP=OFF -DHEFESTO_BUILD_TESTS=OFF
+          cmake --build --preset linux-release --target hefesto-cli
+
+      - name: Fetch or verify sky130
+        if: steps.select.outputs.run == 'true'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 scripts/fetch_pdk.py sky130 --cli build/linux-release/src/cli/hefesto-cli
+
+      - name: Workloads
+        if: steps.select.outputs.run == 'true'
+        shell: bash
+        timeout-minutes: 45
+        run: |
+          mkdir -p mcp-bench
+          status=0
+          python3 bench/mcp/mcp_bench.py --hefesto-cli build/linux-release/src/cli/hefesto-cli --machine runner \
+            --json mcp-bench/mcp-bench.json | tee mcp-bench/workloads.txt || status=$?
+          {
+            echo "## MCP server workloads"
+            echo
+            echo "Runner: $(nproc) CPUs, $(lscpu | sed -n 's/^Model name: *//p'); commit $(git rev-parse --short HEAD)"
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+
+      - name: D20 gates
+        if: always() && steps.select.outputs.run == 'true'
+        shell: bash
+        run: |
+          cp bench/mcp/baseline.json mcp-bench/baseline.json
+          python3 bench/mcp/mcp_gate.py mcp-bench/mcp-bench.json --summary "$GITHUB_STEP_SUMMARY" \
+            --record "$GITHUB_RUN_ID" --commit "$(git rev-parse --short HEAD)" --baseline mcp-bench/baseline.json
+
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.select.outputs.run == 'true'
+        with:
+          name: mcp-bench
+          path: mcp-bench
           if-no-files-found: ignore
           retention-days: 90
