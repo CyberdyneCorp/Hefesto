@@ -177,7 +177,8 @@ PluginSession::PluginSession(const PluginCliOptions& options, platform::FileSyst
 
 PluginSession::~PluginSession() = default;
 
-void PluginSession::start() {
+void PluginSession::start(hefesto::cmd::Dispatcher& dispatcher, const std::filesystem::path& project_root) {
+  runtime_->attach(dispatcher, project_root);
   runtime_->start();
 }
 

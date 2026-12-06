@@ -16,6 +16,7 @@
 #include "hefesto/cmd/registry.hpp"
 #include "hefesto/plugin/abi/host_installers.hpp"
 #include "hefesto/plugin/abi/negotiate.hpp"
+#include "hefesto/plugin/bridge/services.hpp"
 #include "hefesto/plugin/loader/codes.hpp"
 #include "hefesto/plugin/loader/entry.hpp"
 #include "hefesto/plugin/registry/codes.hpp"
@@ -50,6 +51,11 @@ class NativeInstance final : public Instance {
  public:
   NativeInstance(std::unique_ptr<abi::PluginSlot> slot, hefesto::cmd::CommandRegistry* commands)
       : slot_(std::move(slot)), commands_(commands) {}
+  NativeInstance(const NativeInstance&) = delete;
+  NativeInstance& operator=(const NativeInstance&) = delete;
+  NativeInstance(NativeInstance&&) = delete;
+  NativeInstance& operator=(NativeInstance&&) = delete;
+  ~NativeInstance() override { bridge::bind(*slot_, nullptr); }
 
   hefesto::diag::Status init() override {
     abi::PluginSlot& s = *slot_;
@@ -83,6 +89,9 @@ class NativeInstance final : public Instance {
     if (commands_ != nullptr) {
       remove_commands(*commands_, s.prefix);
     }
+    if (const bridge::Services* services = bridge::services_of(s); services != nullptr && services->formats != nullptr) {
+      services->formats->remove(s.prefix);
+    }
     s.registrations = {};
     s.allocations.release_all();
     s.state = abi::SlotState::disabled;
@@ -111,6 +120,9 @@ std::unique_ptr<abi::PluginSlot> make_slot(const LoadRequest& request, Runtime* 
     slot->granted = std::move(granted).value();
   }
   slot->runtime = runtime;
+  if (runtime != nullptr) {
+    bridge::bind(*slot, &runtime->bridge_services());  // CMD/IO host functions (design D4)
+  }
   slot->emitter.bind(slot->id, slot->version, slot->prefix);
   hefesto::diag::DiagnosticSink* sink = &request.sink;
   slot->emitter.set_sink([sink](const diag::PluginDiagnostic& d) { sink->emit(d.diagnostic); });

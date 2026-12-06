@@ -78,6 +78,11 @@ Runtime* runtime_for(const hefesto::cmd::CommandRegistry& registry) noexcept {
 }
 
 Runtime::Runtime(Services services, Options options) : services_(std::move(services)), options_(std::move(options)) {
+  bridge_services_.session = &bridge_session_;
+  bridge_services_.commands = services_.commands;
+  bridge_services_.formats = &formats_;
+  io_services_.formats = &formats_;
+  io_services_.session = &bridge_session_;
   if (!services_.factory) {
     services_.factory = default_factory();
   }
@@ -97,6 +102,25 @@ Runtime::~Runtime() {
     const std::scoped_lock lock{link_mutex()};
     links().erase(services_.commands);
   }
+  detach();
+}
+
+void Runtime::attach(hefesto::cmd::Dispatcher& dispatcher, platform::Path project_root) {
+  detach();
+  bridge_session_.attach(dispatcher);
+  bridge_services_.project_root = std::move(project_root);
+  attached_editor_ = bridge_session_.editor();
+  if (attached_editor_ != nullptr) {
+    io_cmd::attach(*attached_editor_, &io_services_);
+  }
+}
+
+void Runtime::detach() noexcept {
+  if (attached_editor_ != nullptr) {
+    io_cmd::attach(*attached_editor_, nullptr);
+    attached_editor_ = nullptr;
+  }
+  bridge_session_.detach();
 }
 
 void Runtime::report(const hefesto::diag::Diagnostic& d) const {

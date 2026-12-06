@@ -45,6 +45,10 @@
 #include "hefesto/diag/outcome.hpp"
 #include "hefesto/diag/sink.hpp"
 #include "hefesto/platform/file_system.hpp"
+#include "hefesto/plugin/bridge/services.hpp"
+#include "hefesto/plugin/bridge/session.hpp"
+#include "hefesto/plugin/cmd/io_commands.hpp"
+#include "hefesto/plugin/io/format_registry.hpp"
 #include "hefesto/plugin/loader/builtin_table.hpp"
 #include "hefesto/plugin/loader/native_loader.hpp"
 #include "hefesto/plugin/registry/discovery.hpp"
@@ -52,6 +56,7 @@
 
 namespace hefesto::cmd {
 class CommandRegistry;
+class Dispatcher;
 }
 
 namespace hefesto::plugin::registry {
@@ -175,6 +180,21 @@ class Runtime {
   /// The active version of `id`, else its newest version.
   [[nodiscard]] std::optional<PluginInfo> info(std::string_view id) const;
 
+  /// Attaches the session's dispatcher, on the thread that runs it (design
+  /// D4, Q-PLUGIN-11): that thread becomes the command thread, plugin
+  /// commands run through the dispatcher, `import`/`export` see this
+  /// runtime's formats, and `file-write` commands a plugin runs must stay
+  /// inside `project_root` (Q-PLUGIN-18). Before start() in a session.
+  void attach(hefesto::cmd::Dispatcher& dispatcher, platform::Path project_root);
+  /// Undoes attach(); host functions that need the session then answer
+  /// HF_E_STATE. The destructor detaches.
+  void detach() noexcept;
+
+  /// The command bridge and format registry bound to every plugin slot
+  /// this runtime creates (bridge::bind, before the plugin's entry runs).
+  [[nodiscard]] bridge::Services& bridge_services() noexcept { return bridge_services_; }
+  [[nodiscard]] io::FormatRegistry& formats() noexcept { return formats_; }
+
   [[nodiscard]] const Options& options() const noexcept { return options_; }
   /// The session's command registry (where plugin commands are added).
   [[nodiscard]] hefesto::cmd::CommandRegistry* commands() const noexcept { return services_.commands; }
@@ -198,6 +218,13 @@ class Runtime {
 
   Services services_;
   Options options_;
+  // Before records_: the slots' commands and formats refer to these, and
+  // the slots are destroyed first.
+  bridge::Session bridge_session_;
+  io::FormatRegistry formats_;
+  bridge::Services bridge_services_;
+  io_cmd::IoServices io_services_;
+  const editor::EditorState* attached_editor_ = nullptr;
   std::vector<std::unique_ptr<Record>> records_;  // discovery order
   std::vector<Record*> load_order_;               // as loaded, for shutdown
   std::set<std::string, std::less<>> disabled_;   // disabled in this session

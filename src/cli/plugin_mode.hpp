@@ -88,8 +88,10 @@ class PluginSession {
   PluginSession(const PluginSession&) = delete;
   PluginSession& operator=(const PluginSession&) = delete;
 
-  /// Discovers, resolves, loads and initializes the enabled plugins.
-  void start();
+  /// Attaches the session's dispatcher (the command thread, Q-PLUGIN-11;
+  /// `project_root` bounds plugin file writes, Q-PLUGIN-18), then
+  /// discovers, resolves, loads and initializes the enabled plugins.
+  void start(hefesto::cmd::Dispatcher& dispatcher, const std::filesystem::path& project_root);
   [[nodiscard]] plugin::Runtime* runtime() noexcept { return runtime_.get(); }
 
  private:

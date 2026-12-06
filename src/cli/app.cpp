@@ -339,7 +339,7 @@ class Session {
       const auto display = app::resolve_display(startup.display_type, false);
       wrapper_display_ = display.ok() && !display.value().headless;
     }
-    plugins_.start();  // m13-plugins design D4: plugins are initialized before the first document
+    start_plugins();  // m13-plugins design D4: plugins are initialized before the first document
     run_startup(startup);
     if (options_.netgen_mode) {
       print_netgen_banner();
@@ -453,6 +453,14 @@ class Session {
   // the opened project's block manifests are indexed when it opens, so
   // `block` commands and cell lookups use <project>/blocks, not the working
   // directory's.
+  // m13-plugins design D4: the plugin runtime runs plugin commands through
+  // this session's dispatcher; plugin file writes stay in the project folder.
+  void start_plugins() {
+    std::error_code ec;
+    const std::filesystem::path folder = options_.project ? *options_.project : std::filesystem::current_path(ec);
+    plugins_.start(*dispatcher_, folder);
+  }
+
   void open_blocks(diag::DiagnosticSink& sink) {
     std::error_code ec;
     const std::filesystem::path folder = options_.project ? *options_.project : std::filesystem::current_path(ec);
