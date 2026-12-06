@@ -25,6 +25,7 @@
 #include "hefesto/oasis/command/command.hpp"
 #include "hefesto/pcell/framework/gencell.hpp"
 #include "hefesto/pdk/commands.hpp"
+#include "hefesto/plugin/cmd/io_commands.hpp"
 #include "hefesto/plot/cmd/commands.hpp"
 #include "hefesto/route/diag/commands.hpp"
 #include "hefesto/route/iroute/commands.hpp"
@@ -114,6 +115,8 @@ bool register_all_commands(CommandRegistry& registry, pdk::CommandHosts pdk_host
   ok = tapeout::shuttle::register_shuttle_command(registry) && ok;
   ok = digital::register_commands(registry) && ok;  // m10-digital-flow design.md D3: `block`, `flow`
   ok = plugin::register_plugin_command(registry) && ok;  // m13-plugins design D4: `plugin`
+  ok = plugin::io_cmd::register_import_command(registry) && ok;  // m13-plugins design D4: `import`
+  ok = plugin::io_cmd::register_export_command(registry) && ok;  // m13-plugins design D4: `export`
   return ok;
 }
 

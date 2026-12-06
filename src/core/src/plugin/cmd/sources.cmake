@@ -6,4 +6,6 @@
 # SCAFFOLD. Add this module's files here; never edit plugin/sources.cmake.
 
 target_sources(hefesto_core PRIVATE
-  ${CMAKE_CURRENT_LIST_DIR}/install.cpp)
+  ${CMAKE_CURRENT_LIST_DIR}/install.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/io_commands.cpp
+)
