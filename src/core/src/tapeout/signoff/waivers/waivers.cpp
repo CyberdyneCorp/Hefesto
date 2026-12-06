@@ -321,6 +321,9 @@ diag::Outcome<WaiverEvaluation> evaluate(const WaiverStore& store, const RunResu
     ItemWaivers result = evaluate_item(mine, item);
     out.active.insert(out.active.end(), result.active.begin(), result.active.end());
     out.lapsed.insert(out.lapsed.end(), result.lapsed.begin(), result.lapsed.end());
+    if (!result.lapsed.empty()) {
+      out.lapsed_items.push_back(item.id);
+    }
     if (result.covered) {
       out.covered.push_back(item.id);
     }

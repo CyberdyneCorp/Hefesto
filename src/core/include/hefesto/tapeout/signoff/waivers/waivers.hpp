@@ -62,6 +62,7 @@ struct WaiverEvaluation {
   std::vector<std::string> lapsed;   // waiver ids
   std::vector<std::string> refused;  // waiver ids on unwaivable items
   std::vector<std::string> active;   // waiver ids that match
+  std::vector<std::string> lapsed_items;  // item ids with a lapsed waiver, in run order
 
   [[nodiscard]] bool covers(std::string_view item_id) const noexcept;
 };
