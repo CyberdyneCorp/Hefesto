@@ -58,6 +58,8 @@ option(HEFESTO_TEST_DESKTOP_WINDOW
   "Register desktop smoke tests that open a window through Raven (needs a display; CI X11/Wayland legs)" OFF)
 set(HEFESTO_SANITIZERS "" CACHE STRING
   "Comma-separated list passed to -fsanitize= for every target (e.g. address,undefined)")
+option(HEFESTO_PACKAGING
+  "Release packaging build: also build the packaging-only dependencies (Vulkan-Loader for the macOS bundle; packaging/)" OFF)
 
 if(HEFESTO_IS_IOS AND HEFESTO_BUILD_DESKTOP)
   message(WARNING "Hefesto: the desktop shell is not available on iOS; forcing HEFESTO_BUILD_DESKTOP=OFF")
