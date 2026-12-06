@@ -139,10 +139,29 @@ void MainWindow::show_waveforms(bool on) {
   window_.request_redraw();
 }
 
+// A stored job (`sim import`, or one of an earlier session) when the job
+// manager holds none: its vectors are read once from the result store.
+void MainWindow::load_stored_job() {
+  const sim::Session& session = ctx_.editor().sim;
+  const std::optional<sim::JobId> id = latest_stored_job(session);
+  if (!id || *id == waveform_job_ || session.results.files == nullptr) return;
+  const auto plot = session.results.read_raw(session.results.root / *id / "result.raw");
+  waveform_job_ = *id;
+  waveform_viewer_->clear();
+  waveform_stored_ = plot.ok() ? plot.value().vectors : std::vector<sim::Vector>{};
+  waveform_notice_ = plot.ok() ? "Stored results" : plot.error().text;
+  for (std::size_t i = 1; i < waveform_stored_.size() && waveform_viewer_->size() < kAutoTraces; ++i) {
+    (void)waveform_viewer_->add(*id, "", waveform_stored_, waveform_stored_[i].name);
+  }
+}
+
 void MainWindow::load_latest_job() {
   const sim::Session& session = ctx_.editor().sim;
   const std::optional<sim::JobId> id = latest_job(session);
-  if (!id) return;
+  if (!id) {
+    load_stored_job();
+    return;
+  }
   const sim::JobRecord* record = session.jobs.record(*id);
   const bool running = record->job.state == sim::JobState::running || record->job.state == sim::JobState::paused;
   if (*id == waveform_job_) {
@@ -177,7 +196,11 @@ void MainWindow::select_waveform_trace(std::size_t trace) {
   const WaveformTrace& t = waveform_viewer_->traces()[trace];
   const sim::JobRecord* record = ed.sim.jobs.record(t.job);
   const view::LayoutWindow* win = ed.windows.current();
-  if (record == nullptr || win == nullptr || win->root() == nullptr || ed.technology == nullptr) return;
+  if (record == nullptr) {
+    set_message(StatusKind::warning, "No layout net for " + t.vector + " (stored results have no net-name map)");
+    return;
+  }
+  if (win == nullptr || win->root() == nullptr || ed.technology == nullptr) return;
   const TraceHighlight h = trace_layout_highlight(record->job, t.vector, *win->root(), *ed.technology,
                                                   ed.drc.compat_settings().magic_compat);
   const db::CellDef* old_root = sim_highlight_->root();
@@ -197,9 +220,10 @@ void MainWindow::select_waveform_trace(std::size_t trace) {
 
 void MainWindow::add_probed_vectors(const std::vector<std::string>& vectors) {
   const sim::JobRecord* record = ctx_.editor().sim.jobs.record(waveform_job_);
-  if (record == nullptr) return;
+  const std::vector<sim::Vector>& plot = record != nullptr ? record->vectors : waveform_stored_;
+  const std::string corner = record != nullptr ? record->options.corner : std::string{};
   for (const std::string& v : vectors) {
-    const WaveformViewer::Added added = waveform_viewer_->add(waveform_job_, record->options.corner, record->vectors, v);
+    const WaveformViewer::Added added = waveform_viewer_->add(waveform_job_, corner, plot, v);
     waveform_notice_ = added.index ? "Probed " + v : added.error;
   }
   refresh_waveforms();

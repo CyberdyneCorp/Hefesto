@@ -63,6 +63,9 @@ TEST_CASE("The Simulate button opens the testbench panel", BUTTON_REQ) {
 }
 
 TEST_CASE("No job is shown before a run", "[cap:simulation-ui-and-crossprobe][req:Waveform viewer layout]") {
-  const sim::Session session;
+  sim::Session session;
   CHECK_FALSE(latest_job(session));
+  CHECK_FALSE(latest_stored_job(session));
+  session.stored_jobs = {"20261205-120000-import", "20261205-120100-import"};  // `sim import`
+  CHECK(latest_stored_job(session) == std::optional<sim::JobId>{"20261205-120100-import"});
 }

@@ -515,9 +515,10 @@ TEST_CASE("changes_cell_since names the cells of the steps made since a mark",
     CHECK(log.changes_cell_since(mark, *inv));
   }
   SECTION("a mark dropped by the history limit") {
-    cell_step(log, trace, 0, nullptr);
+    // The first step made since the mark is dropped: what it changed is
+    // unknown, so it counts as a change.
     const undo::StepMark mark = log.mark();
-    for (int i = 1; i <= 1000; ++i) {
+    for (int i = 0; i <= 1000; ++i) {
       cell_step(log, trace, i, nullptr);
     }
     REQUIRE(log.step_count() == 1000);

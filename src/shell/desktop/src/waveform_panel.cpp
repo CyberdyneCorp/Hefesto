@@ -21,10 +21,10 @@ namespace {
 
 constexpr float kPadX = 14.0F;
 constexpr float kCardWidth = 640.0F;  // the board's viewer card
-constexpr float kCardHeight = 520.0F;
+constexpr float kCardHeight = 440.0F;  // fits the canvas of a 1440 x 900 window with the Console open
 constexpr float kTitleHeight = 36.0F;
 constexpr float kLineHeight = 22.0F;
-constexpr float kPlotHeight = 240.0F;
+constexpr float kPlotHeight = 180.0F;
 constexpr float kAxisHeight = 20.0F;
 constexpr float kPlotPad = 8.0F;
 constexpr int kTicks = 5;

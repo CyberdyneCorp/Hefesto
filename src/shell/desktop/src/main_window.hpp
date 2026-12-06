@@ -196,6 +196,7 @@ class MainWindow {
   void show_testbench_panel(bool on);
   void refresh_waveforms();
   void load_latest_job();
+  void load_stored_job();
   void select_waveform_trace(std::size_t trace);
   void probe_waveform_net();
   void add_probed_vectors(const std::vector<std::string>& vectors);
@@ -552,6 +553,7 @@ class MainWindow {
   bool testbench_visible_ = false;
   std::string waveform_job_;     // the job whose traces the viewer shows
   std::string waveform_notice_;  // the card's line under the title
+  std::vector<sim::Vector> waveform_stored_;  // the vectors of a stored job shown (no manager record)
   std::unique_ptr<TclConsole> tcl_console_;
   std::unique_ptr<ConsolePanel> console_panel_;
   std::unique_ptr<ManagerPanels> managers_;

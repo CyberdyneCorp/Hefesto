@@ -74,4 +74,9 @@ struct TestbenchPanelView {
 /// paused (live traces), or ended with vectors; nullopt when none.
 [[nodiscard]] std::optional<sim::JobId> latest_job(const sim::Session& session);
 
+/// The newest stored job of `session` (`sim import`, or a job stored in an
+/// earlier session) that the job manager does not hold; nullopt when none.
+/// Its vectors are read from `<results root>/<id>/result.raw`.
+[[nodiscard]] std::optional<sim::JobId> latest_stored_job(const sim::Session& session);
+
 }  // namespace hefesto::shell

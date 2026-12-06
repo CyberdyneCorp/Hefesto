@@ -101,6 +101,13 @@ TestbenchPanelView testbench_panel_view(const sim::Session& session, bool schema
   return view;
 }
 
+std::optional<sim::JobId> latest_stored_job(const sim::Session& session) {
+  for (auto it = session.stored_jobs.rbegin(); it != session.stored_jobs.rend(); ++it) {
+    if (session.jobs.record(*it) == nullptr) return *it;
+  }
+  return std::nullopt;
+}
+
 std::optional<sim::JobId> latest_job(const sim::Session& session) {
   const std::vector<sim::JobId> ids = session.jobs.ids();
   for (auto it = ids.rbegin(); it != ids.rend(); ++it) {
