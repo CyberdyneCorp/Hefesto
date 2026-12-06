@@ -136,7 +136,7 @@ void infer_ihp(const ProgramProfile& profile, const fs::path& folder, ValidateOp
     }
   }
   if (o.repository.empty()) {
-    o.repository = folder.filename().empty() ? folder.parent_path().filename().string() : folder.filename().string();
+    o.repository = std::string{ihp::kRepositoryPrefix} + info.value().name;
   }
 }
 

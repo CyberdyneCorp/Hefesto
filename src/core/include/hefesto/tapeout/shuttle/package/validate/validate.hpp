@@ -50,7 +50,7 @@ struct ValidateOptions {
   std::string top;
   std::string slot;
   std::string option;      // identification option ("cob"); empty = none selected
-  std::string repository;  // IHP repository name; empty = the folder's name
+  std::string repository;  // IHP repository name; empty = IHP__<doc/info.json name>
   std::map<std::string, std::string, std::less<>> extra;  // {version}, {trl_kind}, {netlist_ext}
   std::optional<std::string> layout_format;
 };

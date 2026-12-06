@@ -118,13 +118,18 @@ InfoJson view_of(const Json& json) {
 }
 
 /// The defaults gen_structure.py writes for `input`, in its key order.
-Json generator_defaults(const MergeInput& input, const Json& profile_defaults) {
+Json generator_defaults(const MergeInput& input, const Json& profile_defaults, const Json& existing) {
   const auto pick = [&profile_defaults](const char* key, Json fallback) {
     const auto it = profile_defaults.is_object() ? profile_defaults.find(key) : profile_defaults.end();
     return it != profile_defaults.end() ? *it : fallback;
   };
   const std::string name = input.abbrev + input.digits;
-  const std::string version = pick("release_version", "v.1.0.0").get<std::string>();
+  // The release paths follow the version the file already names.
+  const auto release = existing.find("release");
+  const bool named = release != existing.end() && release->is_object() && release->contains("version") &&
+                     (*release)["version"].is_string();
+  const std::string version = named ? (*release)["version"].get<std::string>()
+                                    : pick("release_version", "v.1.0.0").get<std::string>();
   Json out = Json::object();
   out["name"] = name;
   out["design_type"] = input.design_type;
@@ -230,7 +235,7 @@ diag::Outcome<InfoJson> merge(std::string_view existing, const MergeInput& input
     }
     target = std::move(parsed).value();
   }
-  set_defaults(target, generator_defaults(input, extra_member(profile, "info_json_defaults")));
+  set_defaults(target, generator_defaults(input, extra_member(profile, "info_json_defaults"), target));
   target["technology"] = "IHP";
   if (!input.pdk_version.empty()) {
     target["pdk_version"] = input.pdk_version;
