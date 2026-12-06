@@ -1,0 +1,4 @@
+{
+  "comment": "Results of bench/mcp/mcp_bench.py recorded by bench/mcp/mcp_gate.py --record (m11-agent-mcp-server design D20, task 19.1): machines.runner is the perf.yml mcp-bench run on ubuntu-24.04 (GCC 14 Release); machines.m3pro the user's M3 Pro (task 19.2; run by delegation of 2026-12-04 for the headless rows). A record is evidence for D20/D21; the gates are bench/mcp/gates.json and a record never loosens them.",
+  "machines": {}
+}
