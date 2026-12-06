@@ -245,3 +245,7 @@ target_sources(hefesto_shell_desktop PRIVATE
   src/ops_settings_model.cpp
   src/ops_settings_window.cpp
   src/ops_window_support.cpp)
+
+# M13 operations (openspec/changes/m13-operations task 5.2, SHELL part): the
+# desktop installs the crash handler and the operations services in main().
+target_link_libraries(hefesto PRIVATE hefesto::platform_ops)
