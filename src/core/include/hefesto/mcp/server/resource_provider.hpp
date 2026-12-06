@@ -8,11 +8,23 @@
 // a read whose diagnostic is MCP-RES-001 answers -32002 with `data.uri`.
 // Calls run on the session's call queue, one at a time with tool calls.
 //
+// Subscriptions (task 8.4; "Subscribed cell changes", "Cell list changes"):
+// a provider reports changes of the session to its listeners (one per
+// connection, the server's Subscriptions) after every command, on the
+// thread that ran it: the cells whose contents changed, as canonical
+// `hefesto://cell/<name>` URIs, and whether the list of cells changed
+// (a cell created or deleted). At the end of a coalescing window the
+// server asks refresh(), on the session's call queue, for the subscribed
+// URIs whose contents differ from the fingerprints it kept and for cell
+// renames, which no per-command check sees.
+//
 // Owner: PROTO (m11-agent-mcp-server design D3, D4 as landed).
 
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
+#include <map>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -53,6 +65,32 @@ struct ResourceContents {
   std::string text;
 };
 
+/// Receives a provider's change reports (see above). Called on the session's
+/// command thread, possibly while it holds the database lock: a listener
+/// only records what it is told and returns.
+class ResourceListener {
+ public:
+  ResourceListener() = default;
+  ResourceListener(const ResourceListener&) = delete;
+  ResourceListener& operator=(const ResourceListener&) = delete;
+  virtual ~ResourceListener() = default;
+
+  /// After every command: the canonical URIs whose contents it changed
+  /// (empty when none) and whether it created or deleted a cell.
+  virtual void resources_changed(const std::vector<std::string>& uris, bool list_changed) = 0;
+};
+
+/// What one listener's refresh() compares against: the content fingerprint
+/// of each subscribed URI (canonical form) as last reported.
+struct RefreshState {
+  std::map<std::string, std::uint64_t, std::less<>> fingerprints;
+};
+
+struct RefreshResult {
+  std::vector<std::string> changed;  // canonical URIs among the subscribed ones
+  bool list_changed = false;         // a cell was renamed since the last refresh
+};
+
 class ResourceProvider {
  public:
   ResourceProvider() = default;
@@ -68,6 +106,27 @@ class ResourceProvider {
   [[nodiscard]] virtual diag::Outcome<std::vector<ResourceContents>> read(std::string_view uri) = 0;
   /// Every template, in a fixed order.
   [[nodiscard]] virtual std::vector<ResourceTemplate> templates() = 0;
+
+  /// resources/subscribe of `uri`: its canonical form, with its current
+  /// fingerprint stored in `state`. MCP-RES-001 for an unknown resource,
+  /// MCP-RES-002 for one that cannot be subscribed to. The default
+  /// subscribes nothing (MCP-RES-002).
+  [[nodiscard]] virtual diag::Outcome<std::string> subscribe(std::string_view uri, RefreshState& state);
+  /// The canonical form of `uri` (the key subscriptions are kept under);
+  /// the default is `uri` itself.
+  [[nodiscard]] virtual std::string canonical_uri(std::string_view uri) { return std::string{uri}; }
+  /// Listeners are not owned; each is removed before it is destroyed.
+  virtual void add_listener(ResourceListener& listener) { (void)listener; }
+  virtual void remove_listener(ResourceListener& listener) { (void)listener; }
+  /// The end of a coalescing window of `self` (called on the session's call
+  /// queue): which of the URIs in `state` changed since their fingerprints
+  /// (updated), and whether a cell was renamed, which is also reported to
+  /// every other listener as a list change.
+  [[nodiscard]] virtual RefreshResult refresh(RefreshState& state, ResourceListener* self) {
+    (void)state;
+    (void)self;
+    return {};
+  }
 };
 
 /// A provider with no resources (tests, and sessions before RES lands).

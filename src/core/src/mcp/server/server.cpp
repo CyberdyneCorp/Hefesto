@@ -14,6 +14,7 @@
 #include "hefesto/mcp/codes.hpp"
 #include "hefesto/mcp/rpc/transport.hpp"
 #include "hefesto/mcp/server/call_queue.hpp"
+#include "hefesto/mcp/server/resource_provider.hpp"
 #include "mcp/server/server_impl.hpp"
 
 namespace hefesto::mcp {
@@ -173,11 +174,88 @@ void Server::Impl::handle_event(rpc::SplitEvent event) {
   }
 }
 
+void Server::Impl::start_notifications() {
+  if (!subscriptions_) {
+    subscriptions_ = std::make_unique<Subscriptions>(clock());
+  }
+  resources_.add_listener(*subscriptions_);
+  listening_ = true;
+  if (config_.notify_poll.count() <= 0) {
+    return;
+  }
+  {
+    const std::lock_guard lock{ticker_mutex_};
+    ticker_stop_ = false;
+  }
+  ticker_ = std::thread([this] {
+    std::unique_lock lock{ticker_mutex_};
+    while (!ticker_stop_) {
+      ticker_wake_.wait_for(lock, config_.notify_poll);
+      if (ticker_stop_) {
+        break;
+      }
+      lock.unlock();
+      poll_notifications();
+      lock.lock();
+    }
+  });
+}
+
+void Server::Impl::stop_notifications() {
+  {
+    const std::lock_guard lock{ticker_mutex_};
+    ticker_stop_ = true;
+  }
+  ticker_wake_.notify_all();
+  if (ticker_.joinable()) {
+    ticker_.join();
+  }
+  if (listening_) {
+    resources_.remove_listener(*subscriptions_);
+    listening_ = false;
+  }
+}
+
+void Server::Impl::poll_notifications() {
+  if (!subscriptions_ || stopping_.load() || !operating() || !subscriptions_->due()) {
+    return;
+  }
+  if (refresh_queued_.exchange(true)) {
+    return;
+  }
+  CallQueue::Job job;
+  job.connection = connection_;
+  job.id_key = "n:resources";  // request id keys start with "s:" or "i:"
+  job.cancel = std::make_shared<CancelSignal>();
+  job.run = [this] { run_refresh(); };
+  job.on_dropped = [this] { refresh_queued_.store(false); };
+  if (!queue_.push(std::move(job)).ok()) {
+    refresh_queued_.store(false);  // the queue is full: the next poll tries again
+  }
+}
+
+// On the session's call queue: what changed since the window opened, then
+// at most one notification per subscribed URI (Q-AGENT-25).
+void Server::Impl::run_refresh() {
+  const RefreshResult found = resources_.refresh(subscriptions_->refresh_state(), subscriptions_.get());
+  const Subscriptions::Batch batch = subscriptions_->take(found.changed, found.list_changed);
+  refresh_queued_.store(false);
+  if (batch.list_changed) {
+    send(rpc::make_notification("notifications/resources/list_changed", nullptr));
+  }
+  for (const std::string& uri : batch.updated) {
+    Json params = Json::object();
+    params["uri"] = uri;
+    send(rpc::make_notification("notifications/resources/updated", std::move(params)));
+  }
+}
+
 void Server::Impl::run(rpc::Transport& transport) {
   {
     const std::lock_guard lock{write_mutex_};
     transport_ = &transport;
   }
+  start_notifications();
   rpc::LineSplitter splitter{config_.limits.json.max_message};
   bool input_open = true;
   while (input_open && !stopping_.load()) {
@@ -195,6 +273,7 @@ void Server::Impl::run(rpc::Transport& transport) {
       handle_event(std::move(*event));
     }
   }
+  stop_notifications();
   queue_.close_connection(connection_);
   const std::lock_guard lock{write_mutex_};
   transport_ = nullptr;
@@ -209,7 +288,9 @@ Server::Server(ServerConfig config, tools::Registry& registry, ResourceProvider&
                AuditSink& audit)
     : impl_(std::make_unique<Impl>(std::move(config), registry, resources, queue, audit)) {}
 
-Server::~Server() = default;
+Server::~Server() {
+  impl_->stop_notifications();  // run() did already when it returned; harmless again
+}
 
 void Server::set_host(SessionHost host) {
   impl_->host_ = std::move(host);
@@ -229,6 +310,10 @@ void Server::log(const diag::Diagnostic& diagnostic) {
 
 std::uint64_t Server::connection() const noexcept {
   return impl_->connection_;
+}
+
+void Server::poll_notifications() {
+  impl_->poll_notifications();
 }
 
 }  // namespace hefesto::mcp
