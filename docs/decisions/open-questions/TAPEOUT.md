@@ -1561,7 +1561,7 @@ Rows Q-TAPEOUT-125 to -155 were raised on 2026-12-06 by the plan `openspec/chang
 - Recommendation: (a). The user's comments and fields survive (Q-TAPEOUT-23), and `hefesto-cli --shuttle <profile> -o <folder>` works in a project as the scenario "Headless export in CI" runs it.
 - Resolution: approved 2026-12-06 as recommended: (a). `package/export_files.cpp` (`tt_document`, `proposed_top`); spec scenario "Export from a project without a template clone"; tests `export_test.cpp` "Export into template clone" and `shuttle_command_test.cpp` "Headless export in CI".
 
-<!-- Q-TAPEOUT-190..197: raised by m13-tapeout-signoff round 2 (2026-12-06). The range 145..154 the round plan assigned was taken on origin/main by m13-operations (Q-TAPEOUT-130..155), so the rows start at 190 to stay clear of the other tapeout round-2 workstreams; integration may renumber. -->
+<!-- Q-TAPEOUT-190..197: raised by m13-tapeout-signoff round 2 (2026-12-06). The range 145..154 the round plan assigned was taken on origin/main by m13-operations (Q-TAPEOUT-130..155), so the rows start at 190 to stay clear of the other tapeout round-2 workstreams; integration kept these numbers and moved the seal ring row to Q-TAPEOUT-198. -->
 
 ### Q-TAPEOUT-190: How the export-dependent findings appear in a run
 - Kind: ambiguity
