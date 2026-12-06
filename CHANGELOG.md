@@ -4,6 +4,14 @@ User-visible changes to Hefesto, newest first. Milestone details live in
 `openspec/changes/` and `docs/roadmap.md`; this file lists what a user of a
 release notices.
 
+## Unreleased (M13: plugins, round 1)
+
+### Added
+
+- **Plugin SDK (provisional API 1.0).** `hefesto/plugin.hpp` is a header-only C++20 wrapper over the plugin C ABI `hefesto/plugin.h`. It provides `hf::Plugin`, `hf::CommandBuilder`, `hf::Result`, RAII snapshots and paint iterators, host streams and `HF_PLUGIN`. The wrapper exports no symbol, needs no RTTI, works with exceptions off, and turns an escaping exception into an error status with its text as a diagnostic. The CMake package `find_package(HefestoPluginSDK 1.0)` provides `hefesto_add_plugin`, which builds a plugin that exports only `hf_plugin_entry`, stages it in installed form and adds an export-check test. pkg-config is supported too, and `cmake --install <build> --component PluginSDK` installs the SDK. While the API is provisional, a plugin must be rebuilt against the same Hefesto build.
+- **Sample plugins.** `hello-c` (C11), `hello-cpp` (the C++ wrapper) and `rect-csv-io`, an importer and exporter of `layer,x1,y1,x2,y2` rectangles (`import`/`export -format example.rect-csv`). `rect-csv-io` is bounded to 1 000 000 rows and 4 KiB lines, and every refusal carries an `EXAMPLE-CSV-nnn` code. All three are Apache-2.0 and build against an installed SDK alone. `docs/contributing/plugins.md` explains how to write, build, run and test a plugin.
+- **Plugin golden cases.** `tests/golden/PLUGIN/cases/` holds the 38 round-1 cases. Six of them compare a plugin's `.mag` with Magic running the same built-in commands, captured in CI. The other 32 carry hand oracles.
+
 ## Unreleased (Raven 0.3.0, 2026-12-05)
 
 ### Changed

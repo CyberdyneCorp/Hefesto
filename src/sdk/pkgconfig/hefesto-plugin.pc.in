@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The Hefesto Authors
+# pkg-config file of the Hefesto plugin SDK (capability plugin-sdk, requirement "SDK contents and license").
+# A plugin built without CMake must still export only hf_plugin_entry: compile with hidden visibility and link
+# with an export list (macOS: -exported_symbols_list with _hf_plugin_entry) or a version script (Linux).
+prefix=${pcfiledir}/../..
+includedir=${prefix}/include
+
+Name: hefesto-plugin
+Description: Hefesto plugin SDK: the C ABI hefesto/plugin.h and the header-only C++20 wrapper hefesto/plugin.hpp
+Version: @HEFESTO_PLUGIN_SDK_VERSION@
+Cflags: -I${includedir} -fvisibility=hidden

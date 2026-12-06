@@ -1,0 +1,13 @@
+{
+  "case": "PLUGIN-ABI-03",
+  "reference": "CI toolchain facts (nm, compiler warnings; design D22)",
+  "steps": [],
+  "expected": [
+    "both load, register and run",
+    "`nm -D` shows no shared C++ symbol between them"
+  ],
+  "replayed_by": "CI job of LOADER task 6.5 (Linux only)",
+  "requirements": [
+    "Header-only C++20 wrapper"
+  ]
+}
