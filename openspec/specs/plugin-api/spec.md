@@ -58,7 +58,7 @@ The contract between the host and native plugins SHALL be a C ABI declared in th
    ```
    The host resolves every other function through function-pointer tables, never by symbol lookup.
 2. **Types.** Only fixed-width integers (`int32_t`, `uint64_t` and so on), `double`, `bool` (C11 `_Bool`), opaque handle types (`typedef struct hf_cell_s* hf_cell;`), plain structs of these, and function pointers cross the boundary. No C++ types, no `long`, no `size_t` in structs (use `uint64_t`), no bit-fields, and no `enum` types in structs: enumerations are `int32_t` with `#define` or `enum` constants.
-3. **Struct versioning.** Every struct that crosses the boundary SHALL begin with `uint32_t struct_size`. The receiver SHALL read only fields that lie entirely within `struct_size`. Fields beyond it take their documented default (zero unless stated). New fields SHALL be added only at the end.
+3. **Struct versioning.** Every struct that crosses the boundary SHALL begin with `uint32_t struct_size`, except `hf_str` (rule 4), a two-field value type that is frozen and never extended (Q-PLUGIN-30). The receiver SHALL read only fields that lie entirely within `struct_size`. Fields beyond it take their documented default (zero unless stated). New fields SHALL be added only at the end.
 4. **Strings.** Strings are UTF-8 `hf_str {const char* data; uint64_t len;}`. They are not required to be NUL-terminated. Embedded NUL bytes SHALL be rejected with `HF_E_INVALID_ARG`.
 5. **Ownership.** Memory is freed by the side that allocated it. Host-returned buffers are released with `host->release(handle)`. Plugin-returned buffers are released through the plugin's `release` callback. Borrowed pointers are valid only until the callback that received them returns, unless the API names a longer lifetime.
 6. **Errors.** Every function returns `hf_status` (`int32_t`). `HF_OK` is 0, and errors are negative. Details are attached as diagnostic records through `host->emit_diagnostic`. No C++ exception, `longjmp` or signal SHALL cross the boundary.
@@ -80,6 +80,11 @@ Compatibility: native
 - **GIVEN** a native plugin compiled with exceptions enabled, whose command handler throws `std::runtime_error` and does not catch it
 - **WHEN** the handler is built with the C++20 wrapper
 - **THEN** the wrapper SHALL catch it and return `HF_E_INTERNAL` with the exception's `what()` text as a diagnostic, and no exception SHALL reach host code
+
+#### Scenario: String value without struct_size
+- **GIVEN** the API 1.0 header
+- **WHEN** a C11 and a C++20 translation unit check `sizeof(hf_str)` and `offsetof(hf_str, len)` on an LP64 target
+- **THEN** both SHALL be 16 and 8, and `hf_str` SHALL have no `struct_size` field (Q-PLUGIN-30)
 
 #### Scenario: Exception that is not a std::exception
 - **GIVEN** a C++20-wrapper plugin with prefix `thrower` whose command handler throws an `int`, and another whose handler throws `std::runtime_error("boom")`
@@ -464,6 +469,16 @@ Compatibility: native
 #### Scenario: Repeated argument
 - **WHEN** a script runs `viafix::stitch -layer metal1 -layer metal2`
 - **THEN** the command SHALL fail with `PLUGIN-CMD-002` naming `layer`, and the plugin handler SHALL NOT be called
+
+#### Scenario: Commands a plugin runs are not logged twice
+- **GIVEN** `viafix::stitch`, whose handler runs `box` and `paint` through `run_command`
+- **WHEN** a script runs `viafix::stitch -layer metal1 -count 2`
+- **THEN** the command history SHALL gain exactly one line, `viafix::stitch -pitch 0.34 -layer metal1 -count 2`, so replaying the history runs the work once (Q-PLUGIN-13)
+
+#### Scenario: Logged coordinate replays exactly
+- **GIVEN** a plugin command `viafix::at` with a `coord` argument `x`, after `scalegrid 1 2` (1 lambda = 2 internal units)
+- **WHEN** a script runs `viafix::at -x 10`
+- **THEN** the command log SHALL contain `viafix::at -x 20i`, and replaying that line SHALL pass 20 internal units again (Q-PLUGIN-31)
 
 #### Scenario: Double result
 - **GIVEN** a plugin command that returns the double 2.0

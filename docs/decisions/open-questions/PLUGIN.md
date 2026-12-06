@@ -332,3 +332,171 @@ These capabilities are `native`. Magic has no plugin API: it is extended through
   - (b) An empty code, which the host rewrites to `PLUGIN-DIAG-001`, so the text gets the original code prepended.
 - Recommendation: (a). The text stays exactly `what()`, as the scenario reads, and the code names the plugin.
 - Resolution: approved 2026-12-06 with (a): `plugin-api` Requirement "Stable C ABI", ADDED scenario "Exception that is not a std::exception"; `hefesto/plugin.hpp` (`hf::Plugin::guard`); test `tests/sdk/wrapper_test.cpp` "Exception at the boundary" (PLUGIN-ABI-04).
+
+### Q-PLUGIN-30: `hf_str` layout and the struct-versioning rule
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation; raised by `m13-plugins` round 1)
+- Magic behavior: none (native capability).
+- Evidence: openspec/specs/plugin-api/spec.md (Requirement "Stable C ABI": rule 3 says every boundary struct starts with `struct_size`; rule 4 gives `hf_str {const char* data; uint64_t len;}`); src/sdk/include/hefesto/plugin.h
+- Question: Rule 3 and rule 4 contradict each other for `hf_str`. Does `hf_str` carry `struct_size`?
+- Options:
+  - (a) `hf_str` is the one frozen exception: a two-field value type, never extended; rule 3 reads "except `hf_str`".
+  - (b) Add `struct_size` to `hf_str`, enlarging every string field and making string literals awkward to write.
+- Recommendation: (a). Strings are values, not extensible records, and every plugin builds them inline.
+- Resolution: approved 2026-12-06 with (a): `plugin-api` "Stable C ABI" rule 3 amended, scenario "String value without struct_size"; `src/sdk/include/hefesto/plugin.h` (static LP64 asserts); raised by the CORE workstream.
+
+### Q-PLUGIN-31: Units of logged `coord` arguments
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation; raised by `m13-plugins` round 1)
+- Magic behavior: none (native capability).
+- Evidence: openspec/specs/plugin-api/spec.md (Requirement "Plugin command arguments and results": `coord` converted to internal units; the log line uses the result format)
+- Question: A `coord` argument is converted to internal units before the call. How does the log line write it so that it replays to the same value?
+- Options:
+  - (a) Internal units with the `i` suffix (`-x 20i`), which `cmd::parse_distance` reads back exactly whatever the session's units.
+  - (b) The value as typed, which replays differently when the units setting changed in between.
+- Recommendation: (a). A bare number replays in lambda and does not repeat the call; this was a real bug in round 1, fixed with a regression test.
+- Resolution: approved 2026-12-06 with (a): `plugin-api` "Plugin command arguments and results", scenario "Logged coordinate replays exactly"; `bridge::canonical_log_line`; test "Logged coordinates replay under other units" (tests/unit/plugin/bridge/handler_test.cpp).
+
+### Q-PLUGIN-32: Command table of plugin commands
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation; raised by `m13-plugins` round 1)
+- Magic behavior: none (native capability).
+- Evidence: openspec/specs/plugin-api/spec.md (Requirement "Plugin commands in the command API": commands are `<prefix>::<name>`); src/core/include/hefesto/cmd/registry.hpp (layout client table with unique-prefix abbreviation; exact-name script table)
+- Question: Which command table holds plugin commands, and may they be abbreviated?
+- Options:
+  - (a) The exact-name table (`cmd::kScriptClient`): never abbreviated, no registry change, Tcl errors always raise; `help` does not list them yet.
+  - (b) The layout client table, where unique prefixes resolve (`viafix::st`), and the class table would see abbreviated names.
+- Recommendation: (a). Abbreviation of namespaced plugin commands would change meaning whenever another plugin command is added.
+- Resolution: approved 2026-12-06 with (a): `bridge::register_plugin_command`; test "Abbreviated names never match plugin commands". Listing plugin commands in `help` is left to R2 (HARNESS).
+
+### Q-PLUGIN-33: Undo group for commands declared `mutates: false`
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation; raised by `m13-plugins` round 1)
+- Magic behavior: none (native capability).
+- Evidence: openspec/specs/plugin-api/spec.md (Requirement "Plugin commands in the command API": a plugin command is one undo step, rolled back on failure)
+- Question: Does a command that declares `mutates: false` also get the undo group and rollback?
+- Options:
+  - (a) Yes: every plugin command runs inside one undo group, rolled back on an error status, whatever it declares.
+  - (b) No group for `mutates: false`; a misdeclared command could then leave half its edits.
+- Recommendation: (a). The declaration is the plugin's claim; the host does not rely on it for rollback.
+- Resolution: approved 2026-12-06 with (a): `bridge::make_command_handler`; tests "Plugin command is one undo step", "Failure rolls back".
+
+### Q-PLUGIN-34: Status `run_command` returns for a failed command
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation; raised by `m13-plugins` round 1)
+- Magic behavior: none (native capability).
+- Evidence: openspec/specs/plugin-api/spec.md (Requirement "Threading rules"; Requirement "Stable C ABI" status list)
+- Question: Which `hf_status` does `run_command` return when the built-in command fails, is unknown, or is refused by its class?
+- Options:
+  - (a) A failed command `HF_E_INVALID_ARG`, an unknown command `HF_E_NOT_FOUND`, a refused class `HF_E_PERMISSION`; the diagnostics travel with the result.
+  - (b) One status (`HF_E_INTERNAL`) for every failure.
+- Recommendation: (a). Plugins can tell a typo from a permission problem without parsing text.
+- Resolution: approved 2026-12-06 with (a): `bridge/install.cpp` `run_status`; tests "run_command takes one known command", "run_command applies the command classes".
+
+### Q-PLUGIN-35: Resolution of `layer` arguments
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation; raised by `m13-plugins` round 1)
+- Magic behavior: none (native capability).
+- Evidence: openspec/specs/plugin-api/spec.md (Requirement "Plugin command arguments and results": `layer` is the name of a layer type of the current technology)
+- Question: Is a `layer` argument matched exactly, or like `paint` (unique prefix and aliases), and how is it logged?
+- Options:
+  - (a) Resolved like `paint` (unique prefix or alias), passed to the plugin and logged by its long name.
+  - (b) Exact long names only.
+- Recommendation: (a). It matches what users type everywhere else, and the log stays exact.
+- Resolution: approved 2026-12-06 with (a): `bridge::parse_args`; test "Defaulted argument is logged" (`-layer m1` logged as `metal1`).
+
+### Q-PLUGIN-36: Caps on format extensions and list nesting
+- Kind: platform
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation; raised by `m13-plugins` round 1)
+- Magic behavior: none (native capability).
+- Evidence: openspec/specs/plugin-api/spec.md (Requirement "Plugin input limits"); user's standing rule on crafted-input limits
+- Question: How many extensions may one format declare, and how deep may a list result nest?
+- Options:
+  - (a) 32 extensions per format (PLUGIN-IO-050 past it); list results nested at most 32 deep (PLUGIN-CMD-004 past it), each tested at and one past the cap in both magic-compat modes.
+  - (b) No caps.
+- Recommendation: (a). Pre-approved under the input-limit rule.
+- Resolution: approved 2026-12-06 with (a): `io::read_format_desc`, `bridge::from_plugin_value`; cap tests in tests/unit/plugin/io and tests/unit/plugin/bridge.
+
+### Q-PLUGIN-37: Name rules for commands, arguments, formats and extensions
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation; raised by `m13-plugins` round 1)
+- Magic behavior: none (native capability).
+- Evidence: openspec/specs/plugin-api/spec.md (Requirements "Plugin commands in the command API", "Importers and exporters")
+- Question: Which characters may command, argument and format names and file extensions use?
+- Options:
+  - (a) Command and argument names `[a-z][a-z0-9_]{0,47}`; format names `[a-z][a-z0-9_-]{0,47}` after the prefix; extensions a dot plus 1-16 of `[a-z0-9_-]`.
+  - (b) Any UTF-8 text without whitespace.
+- Recommendation: (a). Names stay valid Tcl words and file-dialog filters without quoting.
+- Resolution: approved 2026-12-06 with (a): `bridge::read_command_desc`, `io::read_format_desc`; refusal tests in tests/unit/plugin/bridge and io.
+
+### Q-PLUGIN-38: What a snapshot holds
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation; raised by `m13-plugins` round 1)
+- Magic behavior: none (native capability).
+- Evidence: openspec/specs/plugin-api/spec.md (Requirements "Layout access", "Snapshot paint enumeration")
+- Question: Does `snapshot_open` copy the whole library, and how are contacts and split tiles reported?
+- Options:
+  - (a) The edit cell's hierarchy plus the selection; contacts listed from their home plane only; a split (non-Manhattan) tile reported as its bounding rectangle once per side.
+  - (b) Every loaded cell.
+- Recommendation: (a). It bounds the copy to what a command works on and keeps paint enumeration exact once.
+- Resolution: approved 2026-12-06 with (a): `snapshot::take`; tests "Snapshot isolation", "Batches cover the paint once".
+
+### Q-PLUGIN-39: Output of `import -list` and `export -list`
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation; raised by `m13-plugins` round 1)
+- Magic behavior: none (native capability).
+- Evidence: openspec/specs/plugin-api/spec.md (Requirement "Import and export commands": `-list` lists the plugin formats)
+- Question: In which form do `-list` results come?
+- Options:
+  - (a) One line per format, `<id>\t<name>\t<extensions>`, extensions space-separated, lines joined by newlines in the command result.
+  - (b) A Tcl list of dicts.
+- Recommendation: (a). Readable in the console and easy to split in scripts.
+- Resolution: approved 2026-12-06 with (a): `io_cmd` list formatting; test "import -list and export -list" (tests/unit/plugin/cmd).
+
+### Q-PLUGIN-40: How a plugin command's undo group is rolled back
+- Kind: platform
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation; raised by `m13-plugins` round 1)
+- Magic behavior: none (native capability).
+- Evidence: openspec/changes/m13-plugins/design.md D4/D10 (named shared addition `UndoLog::abort_open_step`); src/core/src/editor (post_command closes each nested command's step); src/core/src/mcp/tools/undo_step.cpp
+- Question: Nested commands a plugin runs close their own undo steps, so no step is open when the plugin returns. How is the group made and rolled back?
+- Options:
+  - (a) A step mark taken before the call; success merges the steps since the mark into one labelled step (`UndoLog::merge_since`), failure merges, undoes and discards the redo entry (`discard_redo`), as the MCP undo-step tool already does. `undo/` is unchanged.
+  - (b) Add `UndoLog::abort_open_step` and stop `post_command` from closing steps of nested plugin commands (a change to the shared editor dispatch).
+- Recommendation: (a). It reuses existing undo primitives and touches no shared file; the UNDO owner should still review it.
+- Resolution: approved 2026-12-06 with (a): `bridge::roll_back_since`; tests "Plugin command is one undo step", "Failure rolls back" (both modes, no redo entry left). Design D4/D10 wording updated in the as-landed notes.
+
+### Q-PLUGIN-41: Startup when the enabled set does not resolve
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation; raised by `m13-plugins` round 1)
+- Magic behavior: none (native capability).
+- Evidence: openspec/specs/plugin-api/spec.md (Requirement "Plugin lifecycle"); openspec/specs/plugin-packaging-and-distribution/spec.md (Requirement "Dependency and version compatibility")
+- Question: When the whole enabled set has no solution at startup, what loads, and in which state are dependents of a plugin that did not become active?
+- Options:
+  - (a) The largest set that resolves, adding plugins in id order; one PLUGIN-DEP diagnostic per refused plugin. A dependent whose dependency is not active stays `verified` and gets PLUGIN-LOAD-004 naming it.
+  - (b) Load nothing and report the conflict.
+- Recommendation: (a). One bad plugin does not take every other plugin down, and the order is deterministic.
+- Resolution: approved 2026-12-06 with (a): `registry::Runtime::start_set`; tests in tests/unit/plugin/registry (DEP-01/02, init failure leaves dependents verified).
+
+### Q-PLUGIN-42: The `plugin` command in a user's own script files
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation; raised by `m13-plugins` round 1)
+- Magic behavior: none (native capability).
+- Evidence: openspec/specs/plugin-packaging-and-distribution/spec.md (Requirement "Plugin command": refused from plugins and sandboxed scripts); src/core/src/cmd/host_access.cpp (origins that may reach the host)
+- Question: `hefesto-cli file.tcl` runs the file with origin `script`, the same origin as PDK and project scripts. Is `plugin` refused there too?
+- Options:
+  - (a) Refused for every origin that may not reach the host (script, key, plugin, agent) with SCRIPT-SANDBOX-008; `-c` lines and typed lines may use it.
+  - (b) Allow it in the top-level script named on the command line, which needs a new origin.
+- Recommendation: (a). It needs no new origin, and the argv mode `hefesto-cli plugin ...` covers batch use.
+- Resolution: approved 2026-12-06 with (a): `registry/plugin_command.cpp`; test PLUGIN-CLI-03.
+
+### Q-PLUGIN-43: Project folder of plugin file writes in hefesto-cli, and the output path of `export`
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation; raised by `m13-plugins` round 1)
+- Magic behavior: none (native capability).
+- Evidence: openspec/specs/plugin-security-and-platforms/spec.md (Requirement "Built-in command classes for plugins": `file-write` targets must stay in the project folder); src/cli/app.cpp (`--project`, else the working directory, as block discovery does)
+- Question: hefesto-cli has no open-project concept for the class check, and `export` puts its file after a variable number of options. What is the project folder, and how is `export`'s target found?
+- Options:
+  - (a) The `--project` folder, else the working directory; the class table gains a 'last argument' target (`kTargetLastArg`) used by `export`, and `import -list` / `export -list` are `read`.
+  - (b) Refuse every plugin `file-write` in hefesto-cli, and list `export` as denied.
+- Recommendation: (a). Plugins can write their own formats inside the project, and the rule matches block discovery.
+- Resolution: approved 2026-12-06 with (a): `Runtime::attach`, `cli::Session::start_plugins`, `perm/command_class_table.inc`; test "Plugin export writes only inside the project".
