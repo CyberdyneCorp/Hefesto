@@ -214,6 +214,34 @@ TEST_CASE("Same result from the wizard and the CLI", kNewTag) {
   }
 }
 
+// Regression (review of PR #189, finding 6): the wizard issues `-agent
+// <provider>` from its Settings step, which `project new` rejected as an
+// unknown option. Native: the same in both magic-compat modes.
+TEST_CASE("project new takes the wizard's -agent provider into the project settings", kNewTag) {
+  TempDir tmp;
+  const fs::path root = fake_root(tmp.path());
+  for (const char* mode : {"on", "off"}) {
+    CAPTURE(mode);
+    hefesto::ops::project::NewProjectRequest request;
+    request.template_id = "analog-block";
+    request.pdk = "sky130A";
+    request.agent_provider = "offline";
+    request.folder = tmp.path() / (std::string{"amp_"} + mode);
+    const std::string line = hefesto::ops::project::command_line(request);
+    const Run r = run_cli({"--pdk-root", root.string(), "-c",
+                           std::string{"setting set magic-compat "} + mode + "; magic::" + line + "; quit"});
+    INFO(r.text);
+    REQUIRE(r.status == 0);
+    CHECK(r.text.find("unknown option") == std::string::npos);
+    CHECK(read_file(request.folder / "hefesto.project").find("\"agent-provider\"") != std::string::npos);
+  }
+  const Run bad = run_cli({"--pdk-root", root.string(), "-c",
+                           "magic::project new -template analog-block -pdk sky130A -agent {a b} " +
+                               (tmp.path() / "bad").string() + "; quit"});
+  CHECK(bad.text.find("OPS-PROJECT-") != std::string::npos);
+  CHECK_FALSE(fs::exists(tmp.path() / "bad"));
+}
+
 TEST_CASE("Folder not empty, from the CLI and from a script in both modes", kNewTag) {
   TempDir tmp;
   const fs::path root = fake_root(tmp.path());

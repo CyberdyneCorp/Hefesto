@@ -6,7 +6,7 @@
 // "Template format and limits"; openspec/changes/m13-operations design D12,
 // Q-TAPEOUT-147, -148):
 //   project new -template <id> -pdk <name>[@<version>] [-units <units>]
-//               [-magic-compat on|off] <folder>
+//               [-magic-compat on|off] [-agent <provider>] <folder>
 //   project templates [<pdk>]
 //   hefesto-cli --new-project <folder> --template <id> --pdk <name>[@<version>] [--pdk-root <dir>]
 // The PDK root is the session's `pdk-root` setting (the CLI's --pdk-root),

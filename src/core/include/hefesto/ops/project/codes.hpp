@@ -18,7 +18,7 @@ inline constexpr std::string_view kParentMissing = "OPS-PROJECT-003";   // the p
 inline constexpr std::string_view kNoTemplate = "OPS-PROJECT-004";      // no such template for the PDK
 inline constexpr std::string_view kPdkMissing = "OPS-PROJECT-005";      // PDK not installed (install command)
 inline constexpr std::string_view kPdkVersion = "OPS-PROJECT-006";      // version not installed or ambiguous
-inline constexpr std::string_view kSetting = "OPS-PROJECT-007";         // bad -units or -magic-compat value
+inline constexpr std::string_view kSetting = "OPS-PROJECT-007";         // bad -units, -magic-compat or -agent value
 inline constexpr std::string_view kWriteFailed = "OPS-PROJECT-008";     // creation failed; nothing left behind
 inline constexpr std::string_view kCreated = "OPS-PROJECT-009";         // info: project created
 

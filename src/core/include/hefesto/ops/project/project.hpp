@@ -99,8 +99,12 @@ struct CreateHooks {
 
 /// The command line the wizard issues for `request` (and Review shows):
 /// `project new -template <id> -pdk <pdk>[@<version>] [-units <u>]
-/// [-magic-compat on|off] <folder>`, each word Tcl-quoted when needed.
+/// [-magic-compat on|off] [-agent <provider>] <folder>`, each word
+/// Tcl-quoted when needed; `-agent` only for a provider other than "none".
 [[nodiscard]] std::string command_line(const NewProjectRequest& request);
+
+/// An agent provider name `project new -agent` accepts: [a-z][a-z0-9-]{0,31}.
+[[nodiscard]] bool valid_agent_provider(std::string_view name) noexcept;
 
 /// The `hefesto.project` contents create() writes for project `name` (no
 /// file system access): the PDK pin, the template's setting defaults, then

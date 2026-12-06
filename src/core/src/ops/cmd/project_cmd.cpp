@@ -36,7 +36,8 @@ namespace {
 using hefesto::cmd::CommandResult;
 
 constexpr std::string_view kNewUsage =
-    "project new -template <id> -pdk <name>[@<version>] [-units <units>] [-magic-compat on|off] <folder>";
+    "project new -template <id> -pdk <name>[@<version>] [-units <units>] [-magic-compat on|off] [-agent <provider>] "
+    "<folder>";
 constexpr std::string_view kTemplatesUsage = "project templates [<pdk>]";
 
 /// Options and positionals of one `project` invocation.
@@ -51,7 +52,7 @@ diag::Diagnostic usage(std::string text) {
 }
 
 bool is_option(std::string_view word) {
-  static constexpr std::string_view kOptions[] = {"-template", "-pdk", "-units", "-magic-compat"};
+  static constexpr std::string_view kOptions[] = {"-template", "-pdk", "-units", "-magic-compat", "-agent"};
   return std::find(std::begin(kOptions), std::end(kOptions), word) != std::end(kOptions);
 }
 
@@ -95,6 +96,13 @@ diag::Outcome<project::NewProjectRequest> new_request(const Words& words) {
       return diag::make(project::codes::kSetting, "project new: -magic-compat " + *compat + " is not on or off");
     }
     request.magic_compat = *value;
+  }
+  if (const auto agent = option(words, "-agent")) {
+    if (!project::valid_agent_provider(*agent)) {
+      return diag::make(project::codes::kSetting,
+                        "project new: -agent " + *agent + " is not a provider name ([a-z][a-z0-9-]{0,31})");
+    }
+    request.agent_provider = *agent;
   }
   return request;
 }

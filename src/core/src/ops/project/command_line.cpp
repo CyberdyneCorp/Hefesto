@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "hefesto/ops/project/project.hpp"
@@ -76,6 +77,12 @@ class ManagerPdks final : public PdkVersions {
 
 }  // namespace
 
+bool valid_agent_provider(std::string_view name) noexcept {
+  const auto rest_ok = [](char c) { return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-'; };
+  return !name.empty() && name.size() <= 32 && name.front() >= 'a' && name.front() <= 'z' &&
+         std::all_of(name.begin(), name.end(), rest_ok);
+}
+
 std::string command_line(const NewProjectRequest& request) {
   std::vector<std::string> words = {"project", "new", "-template", request.template_id, "-pdk",
                                     request.pdk + (request.pdk_version ? "@" + *request.pdk_version : "")};
@@ -84,6 +91,9 @@ std::string command_line(const NewProjectRequest& request) {
   }
   if (request.magic_compat) {
     words.insert(words.end(), {"-magic-compat", *request.magic_compat ? "on" : "off"});
+  }
+  if (!request.agent_provider.empty() && request.agent_provider != "none") {
+    words.insert(words.end(), {"-agent", request.agent_provider});
   }
   words.push_back(request.folder.generic_string());
   std::string out;

@@ -252,4 +252,13 @@ TEST_CASE("the wizard's command line quotes what needs quoting", "[cap:hefesto-o
         "project new -template analog-block -pdk sky130A@5740c4a -units microns -magic-compat off work/amp");
   request.folder = "a{b";
   CHECK(project::command_line(request).ends_with(" a\\{b"));
+  request.folder = "work/amp";
+  request.agent_provider = "offline";
+  CHECK(project::command_line(request) ==
+        "project new -template analog-block -pdk sky130A@5740c4a -units microns -magic-compat off -agent offline "
+        "work/amp");
+  CHECK(project::valid_agent_provider("offline"));
+  CHECK_FALSE(project::valid_agent_provider("none;rm"));
+  CHECK_FALSE(project::valid_agent_provider("Offline"));
+  CHECK_FALSE(project::valid_agent_provider(std::string(33, 'a')));
 }

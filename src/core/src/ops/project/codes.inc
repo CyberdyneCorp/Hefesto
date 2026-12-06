@@ -14,6 +14,6 @@ HEFESTO_OPS_CODE("OPS-PROJECT-003", error, "The parent folder of the project fol
 HEFESTO_OPS_CODE("OPS-PROJECT-004", error, "No template with that id is offered for the PDK; `project templates <pdk>` lists them.")
 HEFESTO_OPS_CODE("OPS-PROJECT-005", error, "The PDK, or the PDK version, is not installed; the message gives the `pdk install` command.")
 HEFESTO_OPS_CODE("OPS-PROJECT-006", error, "The PDK version is ambiguous: several versions are installed and none is enabled, or the version prefix matches several.")
-HEFESTO_OPS_CODE("OPS-PROJECT-007", error, "A project setting has a bad value (`-units`, `-magic-compat`, or a template's setting default).")
+HEFESTO_OPS_CODE("OPS-PROJECT-007", error, "A project setting has a bad value (`-units`, `-magic-compat`, `-agent`, or a template's setting default).")
 HEFESTO_OPS_CODE("OPS-PROJECT-008", error, "Writing the project failed; the temporary folder was removed and nothing was left behind.")
 HEFESTO_OPS_CODE("OPS-PROJECT-009", info, "A project was created: the folder, the template and the PDK version.")
