@@ -1168,3 +1168,46 @@ Sources:
 - Recommendation: (b). The message is an artifact of the script parsing Magic's console output, not density behaviour, and a bounding box can never be 0 × 0.
 - Implemented: (b) (`src/core/src/tapeout/fill/density/stepped.cpp`).
 - Resolution: approved 2026-12-02 with (b): `TAPEOUT-DENSITY-001` in both modes (`density/stepped.cpp`); spec scenario "Zero-height extent"; the regression test "Zero-height extent" in `tests/unit/tapeout/fill/density/stepped_test.cpp` covers both modes.
+### Q-TAPEOUT-235: Region rules of a density deck
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: every proposed decision row is approved with its recommended option). Raised by `m13-tapeout-fill` round 2 (RECIPE, task 4.5). Numbered in 235..238 because the range given to this round (135..144) was taken on main by `m13-operations`.
+- Question: TAPEOUT-FILL-DEN-10 captured, besides the global rules of Q-TAPEOUT-77, the gf180mcu deck rule DCF.1a ("all area between COMP polygons spaced 20 µm or more must be filled with dummy COMP"), which bounds no density. The rule-set schema has only `global` and `window` scopes. How is DCF.1a carried?
+- Options:
+  - (a) A third scope `region`: listed in the rule set with its trace, never measured natively, never blocking; reports show it as "not checked (region rule)".
+  - (b) Leave DCF.1a out of the rule set.
+- Recommendation: (a). The rule set stays a complete copy of the deck's rule list (the DEN-10 replay checks every id) without claiming a native check Hefesto does not do.
+- Implemented: (a) (`recipe/parse.cpp` scope `region` with no window or step, `assets/tapeout/fill/gf180mcu.json` DCF.1a, `density/check.cpp` `RuleResult::checked = false`, `report/report.cpp`). Same in both magic-compat modes.
+- Resolution: approved 2026-12-06 with (a): scope `region` in the rule-set data, DCF.1a in `gf180mcu-precheck`, reported unchecked and non-blocking; spec scenario "Region rule listed, not measured" (Density rule sets); tests in `tests/unit/tapeout/fill/recipe_gf180_deck_test.cpp` and `density/check_test.cpp`.
+
+### Q-TAPEOUT-236: What a GDS layer term of a density rule measures
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: every proposed decision row is approved with its recommended option). Raised by `m13-tapeout-fill` round 2 (RULES, task 6.3).
+- Question: Native rules name GDS layers (`8/0 + 8/22 - 8/24`), but Hefesto's layout holds Magic paint types, not GDS layers. Which geometry does a GDS term measure?
+- Options:
+  - (a) The geometry the layout writes to that GDS layer: the session's current output style generated flat over the boundary, and every non-temporary style layer whose `calma` pair the term matches; a term no layer matches measures zero. A style-layer name measures that layer.
+  - (b) Keep the GDS layers of read GDS files beside the paint and measure those only.
+- Recommendation: (a). It measures what the PDK deck would see in the GDS Hefesto writes, works for drawn layouts as for read ones, and needs no second geometry store.
+- Implemented: (a) (`density/rules.cpp` `parse_layer_expression`, `resolve_terms`; `density/check.cpp` generation). Same in both magic-compat modes; non-Manhattan tiles count their triangle (native rules are not Magic's coverage).
+- Resolution: approved 2026-12-06 with (a): GDS terms resolve against the current output style's `calma` numbers; spec text and scenario "GDS terms measure the written layers" (Density rule sets); tests in `density/rules_test.cpp`, `density/check_test.cpp`; TAPEOUT-FILL-DEN-06 replays against the KLayout precheck deck.
+
+### Q-TAPEOUT-237: `density check` on named layouts, and where reports go without a project
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: every proposed decision row is approved with its recommended option). Raised by `m13-tapeout-fill` round 2 (COMMANDS, task 9.1).
+- Question: The spec's `density check [-rules <id>] [-o <dir>]` checks the window's root cell, but scripts and the golden cases check a layout file the way `check_density.py <file>` does, and Hefesto has no project folder in the core session. Which syntax, which top cell, which report folder, and what does the reference text's first line name?
+- Options:
+  - (a) `density check [<layout>...] [-rules <id>] [-o <dir>]`: each named layout is read into the session (`gds read` for GDS files, else `load`) and its top cell is the cell named after the file, as `check_density.py` names it; without a layout, the root cell. Reports go to `-o <dir>`, else `tapeout/density/` beside the layout. The reference text names the layout by its file name (the reference runs from the layout's folder). `density rules [<pdk>|<rule-set>] [-json <file>]` writes a rule set as a `hefesto.density/1` rule list. `hefesto-cli --density <layout> [--rules <id>] [-o <dir>]`.
+  - (b) Root cell only; scripts read the layout first.
+- Recommendation: (a). One command covers the script and CLI use, the replay of TAPEOUT-FILL-DEN-02..06 needs it, and the reports stay next to the layout as Q-TAPEOUT-50 says for the no-project case.
+- Implemented: (a) (`cmd/density_command.cpp`, `src/cli/options.cpp`, `app.cpp`). Same in both magic-compat modes.
+- Resolution: approved 2026-12-06 with (a): the spec's "Fill and density commands" gives the extended syntax with scenario "Density check of a named layout"; tests in `tests/unit/tapeout/fill/cmd/commands_test.cpp` and `tests/unit/cli/fill_density_cli_test.cpp`.
+
+### Q-TAPEOUT-238: Magic's console lines in `<top>.check_density.log`
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: every proposed decision row is approved with its recommended option). Raised by `m13-tapeout-fill` round 2 (REPORT, task 6.6); refines Q-TAPEOUT-78 (1).
+- Question: Q-TAPEOUT-78 compares the run's message lines of `check_density.py`'s text as a multiset, while Hefesto writes only "the Magic-console lines it can reproduce". The message lines are Magic's banner, the PDK rc's start-up messages, the GDS read's messages and blank lines from a second Magic process; Hefesto runs the check in-process and cannot reproduce them, so no replay could pass. What does the comparator compare?
+- Options:
+  - (a) The script's first line, the run's data lines in order (XTILES, YTILES, XFRAC, YFRAC, the per-tile header and coverage lines), the exit line and the report part byte for byte; Magic's console lines are not compared.
+  - (b) Keep the multiset and make Hefesto print Magic's start-up and read messages into the log.
+- Recommendation: (a). Every value the script computes and prints is still compared exactly; the console lines are host mechanics (P-15) whose order differs even between two Magic runs.
+- Implemented: (a) (`tools/golden/compare/density_text.py`, `tools/golden/tests/test_density_compare.py`; `report/report.cpp` writes the first line, the data lines, `Magic exited with status 0` and the report part).
+- Resolution: approved 2026-12-06 with (a): "Density report" states the comparison; TAPEOUT-FILL-DEN-02, -03 and -05 replay (local replay 2026-12-06: 9 of the 15 captured fill cases pass).
