@@ -17,6 +17,7 @@
 #include "hefesto/diag/format.hpp"
 #include "hefesto/tapeout/shuttle/cmd/commands.hpp"
 #include "hefesto/digital/cmd/commands.hpp"
+#include "plugin_mode.hpp"
 
 namespace hefesto::cli {
 
@@ -90,6 +91,9 @@ struct Options {
   /// project (--project or the current folder) and exit 0, or 1 on failure
   /// (digital-flow-block-import "Block commands", Q-DIGITAL-11).
   std::optional<digital::CliBlockImportOptions> block_import;
+  /// Plugin flags (--no-plugins, --plugin, --plugin-path, --developer-mode,
+  /// --safe-mode, --yes-permissions; m13-plugins task 6.6, plugin_mode.hpp).
+  PluginCliOptions plugins;
   diag::Format diagnostics = diag::Format::text;
   std::optional<std::filesystem::path> log_dir;
   bool no_log = false;
