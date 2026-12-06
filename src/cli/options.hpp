@@ -17,6 +17,7 @@
 #include "hefesto/diag/format.hpp"
 #include "hefesto/tapeout/shuttle/cmd/commands.hpp"
 #include "hefesto/digital/cmd/commands.hpp"
+#include "hefesto/digital/run/cli.hpp"
 
 namespace hefesto::cli {
 
@@ -90,6 +91,12 @@ struct Options {
   /// project (--project or the current folder) and exit 0, or 1 on failure
   /// (digital-flow-block-import "Block commands", Q-DIGITAL-11).
   std::optional<digital::CliBlockImportOptions> block_import;
+  /// --flow-run <design dir> --allow-external-flow [-tag <tag>] [-flow <name>]
+  /// [-from <step>] [-to <step>] [-skip <step>]... [-only <step>] [-j <n>]
+  /// [-pdk <variant>] [-scl <library>] [-install <name>] [-rerun <tag>] [-resume <tag>]: run
+  /// the user's LibreLane installation headless and exit 0 (succeeded), 10
+  /// (failed or completed with errors) or 1 (digital-flow-run "Flow commands").
+  std::optional<digital::run::CliFlowRunOptions> flow_run;
   diag::Format diagnostics = diag::Format::text;
   std::optional<std::filesystem::path> log_dir;
   bool no_log = false;
