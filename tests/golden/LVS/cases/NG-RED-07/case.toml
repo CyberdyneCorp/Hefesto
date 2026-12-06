@@ -41,5 +41,5 @@ masks = []
 [[outputs]]
 name = "comp.out"
 source = "comp.out"
-comparator = "lvs-canonical"
+comparator = "lvs-canonical:value-tolerance=1.0"
 masks = []

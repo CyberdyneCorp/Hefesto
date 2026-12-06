@@ -99,6 +99,12 @@ struct Session {
   /// outside the console, so a desktop or headless run always reads its
   /// netlists.
   std::map<std::string, Circuit, std::less<>> loaded;
+  /// M9 R10 (proposed row R10-LVS-5): the next netlist file number of the
+  /// console's session database with netgen-compat ON. Each netlist file
+  /// the console reads takes the next number (netgen's numbering across the
+  /// session: NG-RED-03's second run reads c.spice as file 2, `Class top
+  /// (2)`); a reused file keeps its number.
+  FileNumber next_file = 0;
 };
 
 }  // namespace hefesto::lvs

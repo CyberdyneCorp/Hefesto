@@ -139,6 +139,36 @@ def comp_json(devices1, devices2, nets=(4, 4), pins=(["A", "Y"], ["A", "Y"])) ->
     return json.dumps([pair], indent=2).encode()
 
 
+class LvsCanonicalValueTolerance(unittest.TestCase):
+    """M9 R10 (decision table R10-BETA-2): ``lvs-canonical:value-tolerance=<t>`` for NG-RED-07."""
+
+    NAME = "lvs-canonical:value-tolerance=1.0"
+
+    @staticmethod
+    def report(value: str, delta: str, verdict: str = "Netlists match uniquely with property errors.") -> bytes:
+        return ("r:1 vs. r:1:\n"
+                f" value circuit1: {value}   circuit2: 1000   (delta={delta}, cutoff=1%)\n\n"
+                f"{verdict}\n").encode()
+
+    def test_registered(self):
+        self.assertIn(self.NAME, COMPARATORS)
+        self.assertIn(self.NAME, PAIRWISE)
+        self.assertNotIn("lvs-canonical:value-tolerance=x", PAIRWISE)
+
+    def test_value_within_the_tolerance_passes(self):
+        self.assertTrue(compare_bytes(self.report("285.714", "111%"), self.report("800", "22.2%"), self.NAME).equal)
+
+    def test_value_beyond_the_tolerance_fails(self):
+        tight = "lvs-canonical:value-tolerance=0.5"
+        self.assertFalse(compare_bytes(self.report("285.714", "111%"), self.report("800", "22.2%"), tight).equal)
+
+    def test_other_lines_stay_exact(self):
+        changed = self.report("800", "22.2%", verdict="Netlists match uniquely.")
+        self.assertFalse(compare_bytes(self.report("285.714", "111%"), changed, self.NAME).equal)
+        other_key = self.report("800", "22.2%").replace(b" value ", b" w ")
+        self.assertFalse(compare_bytes(self.report("285.714", "111%"), other_key, self.NAME).equal)
+
+
 class LvsCanonicalJson(unittest.TestCase):
     D1 = [["nfet", 3], ["pfet", 2]]
 

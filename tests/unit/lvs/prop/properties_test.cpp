@@ -556,6 +556,31 @@ TEST_CASE("R6-3: groups of series branches in parallel are read as a circuit wit
   CHECK(reported(result, " value circuit1: 1200   circuit2: 1000   (delta=16.7%, cutoff=1%)"));
 }
 
+TEST_CASE("R6-5: the verification-time check folds series branches in parallel by the parallel rule",
+          "[cap:lvs-property-matching][req:Series/parallel network reconciliation]") {
+  // R6-5 (A) ON, M9 R10 (NG-RED-04, NG-RED-08): (1k + 1k) || (1k + 1k)
+  // against one 1k. The verification-time check of netgen-compat ON
+  // (PropertySettings::fold_series_parallel, set by lvs/cmp) folds the four
+  // records by the parallel rule, 250 against 1000, which fails even with a
+  // tolerance of 100 % (NG-RED-08); the report check reconciles to 1k and
+  // prints nothing, so the pair keeps the property-error result with no
+  // detail line. Fails without the M9 R10 fold (the check matched).
+  const auto network = device("r:1", {{{"_tag", ")"}, {"_tag", "("}, {"value", "1000"}},
+                                      {{"_tag", "+"}, {"value", "1000"}},
+                                      {{"_tag", "("}, {"value", "1000"}},
+                                      {{"_tag", "+"}, {"value", "1000"}}});
+  const auto one_k = device("r:1", {{{"value", "1000"}}});
+  Check check{fet({def("value", lvs::PropertyType::real, 1.0, rule::kParallelPar | rule::kSeriesAdd)})};
+  check.settings.netgen_compat = true;
+  CHECK(check.run(network, one_k).outcome == lvs::PropertyOutcome::match);  // the report check
+  check.settings.fold_series_parallel = true;
+  CHECK(check.run(network, one_k).outcome == lvs::PropertyOutcome::mismatch);
+  CHECK(check.run(one_k, network).outcome == lvs::PropertyOutcome::mismatch);
+  // A plain series chain against one record is summed, not folded (NG-REP-06).
+  const auto chain = device("r:1", {{{"value", "1000"}}, {{"_tag", "+"}, {"value", "1000"}}});
+  CHECK(check.run(chain, device("r:1", {{{"value", "2000"}}})).outcome == lvs::PropertyOutcome::match);
+}
+
 TEST_CASE("Critical width is not folded (verify against netgen)",
           "[cap:lvs-property-matching][req:Series/parallel network reconciliation]") {
   const Check check{fet({def("w", lvs::PropertyType::real, 0.01, rule::kParallelAdd | rule::kParallelCritical),

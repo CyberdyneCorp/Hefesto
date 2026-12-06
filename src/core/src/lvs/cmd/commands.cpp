@@ -268,9 +268,19 @@ diag::Outcome<Circuit> LvsCommand::read_circuit(const NetlistName& name, const R
   Circuit circuit;
   circuit.source = detected.value().source;
   circuit.format = detected.value().format;
-  auto read = read_source(std::move(circuit), name, options);
+  // R10-LVS-5: the console's session database numbers its files across the
+  // session with netgen-compat ON (the first run's files stay 0 and 1).
+  Session& state = session();
+  const bool numbered = state.console && options.netgen_compat;
+  ReadOptions numbered_options = options;
+  const FileNumber number = std::max(state.next_file, options.file_number.value_or(0));
+  if (numbered) {
+    numbered_options.file_number = number;
+  }
+  auto read = read_source(std::move(circuit), name, numbered_options);
   if (read) {
     stamps_.push_back(stamp_input(files_, name.file));
+    state.next_file = numbered ? number + 1 : state.next_file;
   }
   return read;
 }

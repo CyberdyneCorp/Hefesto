@@ -10,6 +10,7 @@
 
 #include "hefesto/lvs/prop/properties.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <optional>
 #include <string>
@@ -73,6 +74,10 @@ class Checker {
       check_missing_records(one, two);
       return std::move(out_);
     }
+    if (fold_series_parallel(one, two)) {
+      compare_with_retry(std::move(one), std::move(two));
+      return std::move(out_);
+    }
     if ((one.size() > 1 || two.size() > 1) && fold_as_circuits(one, two)) {
       compare_with_retry(std::move(one), std::move(two));
       return std::move(out_);
@@ -94,6 +99,35 @@ class Checker {
   }
 
  private:
+  /// Series chains joined in parallel: several records, at least one
+  /// joined in series to the record before it (a series marker with no
+  /// group marker) and at least two that start a chain.
+  static bool series_parallel(const Network& network) {
+    const auto joined = [](const Record& record) {
+      return !record.tag.empty() && record.tag.find_first_of("()") == std::string::npos;
+    };
+    const auto chained = static_cast<std::size_t>(std::count_if(network.begin(), network.end(), joined));
+    return chained > 0 && network.size() - chained > 1;
+  }
+
+  /// R6-5 (A) ON, verification-time check (PropertySettings::
+  /// fold_series_parallel): a series/parallel network against one record is
+  /// folded by the parallel rule, every record at once.
+  bool fold_series_parallel(Network& one, Network& two) const {
+    if (!settings_.fold_series_parallel) {
+      return false;
+    }
+    if (two.size() == 1 && series_parallel(one)) {
+      prop::fold(one, keys_, false, settings_);
+      return true;
+    }
+    if (one.size() == 1 && series_parallel(two)) {
+      prop::fold(two, keys_, false, settings_);
+      return true;
+    }
+    return false;
+  }
+
   /// R6-3 (A), approved 2026-12-01: with netgen-compat OFF each network is
   /// read as the circuit its markers describe (NG-HIER-08's circuit 2 is
   /// 1k + (2k || 1k), 1666.67) before any record is merged, and the folded
