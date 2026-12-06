@@ -287,8 +287,8 @@ def main(argv: list[str]) -> int:
 
     with tempfile.TemporaryDirectory(prefix="mcp-bench-") as tmp:
         try:
-            ws = Workspace(args.hefesto_cli, Path(tmp))
-        except (golden_ws.InputsUnavailable, subprocess.CalledProcessError) as error:
+            ws = Workspace(str(Path(args.hefesto_cli).resolve()), Path(tmp))  # the processes run in the project
+        except (golden_ws.InputsUnavailable, subprocess.SubprocessError, OSError) as error:
             print(f"mcp_bench: setup failed: {error}", file=sys.stderr)
             return 2
         results = run_all(ws, args)
