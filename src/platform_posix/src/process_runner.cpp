@@ -6,6 +6,12 @@
 #include <fcntl.h>
 #include <poll.h>
 #include <spawn.h>
+
+// glibc < 2.29 headers (the EL8 packaging container) lack this declaration;
+// the packages need glibc >= 2.31 at run time, where the weak reference binds.
+#if defined(__GLIBC__) && !__GLIBC_PREREQ(2, 29)
+extern "C" int posix_spawn_file_actions_addchdir_np(posix_spawn_file_actions_t*, const char*) __attribute__((weak));
+#endif
 #include <sys/wait.h>
 #include <unistd.h>
 
