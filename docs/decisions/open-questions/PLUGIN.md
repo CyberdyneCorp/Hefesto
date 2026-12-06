@@ -320,3 +320,15 @@ These capabilities are `native`. Magic has no plugin API: it is extended through
   - (b) A callback per rectangle.
 - Recommendation: (a). One ABI crossing per batch keeps the cost near the core's own iteration, and pulling avoids re-entering the plugin from inside a host lock.
 - Resolution: approved 2026-12-06 with (a): `plugin-api` Requirement "Snapshot paint enumeration" (ADDED); `m13-plugins` design D16, task 9.4.
+
+### Q-PLUGIN-29: Diagnostic code of an exception caught by the C++ wrapper
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation; raised by `m13-plugins` round 1, SDK workstream)
+- Magic behavior: none (native capability).
+- Evidence: openspec/specs/plugin-api/spec.md (Requirement "Stable C ABI", scenario "Exception at the boundary": `HF_E_INTERNAL` "with the exception's `what()` text as a diagnostic"; Requirement "Diagnostics from plugins": codes `<PREFIX>-<WORD>-<nnn>`, others rewritten to `PLUGIN-DIAG-001` with the original code in the text)
+- Question: Which code and text does `hefesto/plugin.hpp` give the diagnostic it emits when an exception escapes a plugin callback, and what for an exception that is not a `std::exception`?
+- Options:
+  - (a) Code `<PREFIX>-EXCEPTION-001` with the manifest prefix (the wrapper takes it in `hf::Plugin`'s constructor), severity `error`, text exactly `what()`, or `unknown exception` for any other thrown object. The code is valid under Q-PLUGIN-17, so the host keeps it.
+  - (b) An empty code, which the host rewrites to `PLUGIN-DIAG-001`, so the text gets the original code prepended.
+- Recommendation: (a). The text stays exactly `what()`, as the scenario reads, and the code names the plugin.
+- Resolution: approved 2026-12-06 with (a): `plugin-api` Requirement "Stable C ABI", ADDED scenario "Exception that is not a std::exception"; `hefesto/plugin.hpp` (`hf::Plugin::guard`); test `tests/sdk/wrapper_test.cpp` "Exception at the boundary" (PLUGIN-ABI-04).

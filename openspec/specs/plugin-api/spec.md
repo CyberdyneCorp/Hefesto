@@ -81,6 +81,11 @@ Compatibility: native
 - **WHEN** the handler is built with the C++20 wrapper
 - **THEN** the wrapper SHALL catch it and return `HF_E_INTERNAL` with the exception's `what()` text as a diagnostic, and no exception SHALL reach host code
 
+#### Scenario: Exception that is not a std::exception
+- **GIVEN** a C++20-wrapper plugin with prefix `thrower` whose command handler throws an `int`, and another whose handler throws `std::runtime_error("boom")`
+- **WHEN** each handler runs
+- **THEN** each call SHALL return `HF_E_INTERNAL` with one `error` diagnostic of code `THROWER-EXCEPTION-001`, whose text is `unknown exception` for the `int` and exactly `boom` for the `std::runtime_error` (Q-PLUGIN-29)
+
 ### Requirement: Header-only C++20 wrapper
 The SDK SHALL provide `hefesto/plugin.hpp`, a header-only C++20 layer over the C ABI. It SHALL:
 - depend only on `hefesto/plugin.h` and the C++20 standard library
