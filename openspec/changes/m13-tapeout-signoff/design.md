@@ -52,6 +52,8 @@ The decisions were approved before planning finished, so the spec amendments wen
 
 Rounds 3 and 4 may merge into one round if the parallel changes have landed by then.
 
+**As landed in round 2 (2026-12-06), and what moved.** Every R2 workstream landed, and HOSTS' POSIX `ExternalToolRunner` came forward from R3 (the CLI needs it for the KLayout items, which run in CI only, P-18). The Sign-off panel landed as a view model only; its Raven view, marker overlay and menu entries stay with SHELL in **R3**, with PERF. The review fix added Q-TAPEOUT-244 (pin reader limits, `fuzz_signoff_pins`) and TAPEOUT-SIGNOFF-605 (report writes that fail are reported).
+
 ### D2. Licence boundary
 
 - **Program prechecks** (tt-support-tools, mpw_precheck, gf180mcu-precheck, Apache-2.0) are read-only references. The spec's messages and the Magic DRC report layout follow them; no code is copied. The golden `signoff-ref` step (D12) runs their check functions in the capture image only, as a reference, never in Hefesto.

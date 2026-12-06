@@ -1662,7 +1662,7 @@ Rows Q-TAPEOUT-125 to -155 were raised on 2026-12-06 by the plan `openspec/chang
   - (a) The geometry the layout writes to that GDS layer: the session's current output style generated flat over the boundary, and every non-temporary style layer whose `calma` pair the term matches; a term no layer matches measures zero. A style-layer name measures that layer.
   - (b) Keep the GDS layers of read GDS files beside the paint and measure those only.
 - Recommendation: (a). It measures what the PDK deck would see in the GDS Hefesto writes, works for drawn layouts as for read ones, and needs no second geometry store.
-- Implemented: (a) (`density/rules.cpp` `parse_layer_expression`, `resolve_terms`; `density/check.cpp` generation). Same in both magic-compat modes; non-Manhattan tiles count their triangle (native rules are not Magic's coverage).
+- Implemented: (a) (`density/rules.cpp` `parse_layer_expression`, `resolve_terms`; `density/check.cpp` generation). Same in both magic-compat modes; non-Manhattan tiles count their triangle, clipped exactly to each window it crosses (`AreaGrid::add_triangle`, since the round-2 review fix; native rules are not Magic's coverage).
 - Resolution: approved 2026-12-06 with (a): GDS terms resolve against the current output style's `calma` numbers; spec text and scenario "GDS terms measure the written layers" (Density rule sets); tests in `density/rules_test.cpp`, `density/check_test.cpp`; TAPEOUT-FILL-DEN-06 replays against the KLayout precheck deck.
 
 ### Q-TAPEOUT-237: `density check` on named layouts, and where reports go without a project
@@ -1696,4 +1696,63 @@ Rows Q-TAPEOUT-125 to -155 were raised on 2026-12-06 by the plan `openspec/chang
   - (b) Also read the 167/5 shapes from the GDS file behind a GDS-backed vendor view (`GDS_FILE`), when the ring cell is one
 - Recommendation: (a). Magic drops the marker on input, so the session never has it; (b) re-reads GDS for one query and still misses rings that are not vendor views. Sign-off's structural pass reads the GDS records itself (Q-TAPEOUT-58), where the marker is present.
 - Implemented: (a) (`place::find_seal_ring` matches the technology's recipes' top cell names; gf180mcu's is `sealring`).
-- Resolution: approved 2026-12-06 with (a): a gf180mcu ring is recognised by its `sealring` instance; "Seal ring recognition" amended with scenario "gf180mcu ring read from GDS"; unit test "no ring is found in a cell without one" and the gf180mcu recognition test of round 3 (with the generator, task 7.1).
+- Resolution: approved 2026-12-06 with (a): a gf180mcu ring is recognised by its `sealring` instance; "Seal ring recognition" amended with scenario "gf180mcu ring read from GDS"; unit tests "no ring is found in a cell without one" and "gf180mcu ring read from GDS" (both modes, `tests/unit/tapeout/sealring/place/wrap_test.cpp`).
+
+<!-- Q-TAPEOUT-240..244: raised by the M13 tapeout round-2 review fix (2026-12-06). Numbered from 240 to stay clear of the fill rows 235..238 and of the ranges the parallel m13-operations and m13-plugins plans may take. -->
+
+### Q-TAPEOUT-240: Forbidden layers of a shuttle profile without GDS numbers
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: every proposed decision row is approved with its recommended option). Raised by the round-2 review fix (`m13-tapeout-shuttle`, PACKAGE). Same in both modes (no Magic behaviour).
+- Finding: every built-in Tiny Tapeout profile listed its forbidden layers by name only (`met5.drawing`, `Metal5`, `TopMetal2.drawing`, ...), and `validate_package` checked an entry only when it had a layer number, so a package with met5 validated clean against design D8 ("forbidden layers absent from the written GDS") and "met5 SHALL be forbidden". An entry with a layer number and no datatype was checked for datatype 0 only.
+- Options:
+  - (a) Give the built-in profiles' forbidden layers their GDS numbers (sky130A met5 72/20, 72/16, 72/5; gf180mcuD Metal5 81/0, Metal5_Label 81/10; IHP TopMetal2 134/0, 134/2, 134/25 and TopMetal1 126/0, 126/2, 126/25, from the pinned PDKs' GDS layer tables); a layer number without a datatype forbids every datatype of the layer; an entry with a name only is reported as not checkable (TAPEOUT-SHUTTLE-330, warning) instead of skipped.
+  - (b) Resolve the names through the PDK's `.lyp` at validation time (needs the PDK, which `shuttle validate` does not otherwise read).
+  - (c) Keep skipping name-only entries.
+- Recommendation: (a). The numbers are profile data like the tile table, validation needs no PDK, and nothing passes silently.
+- Implemented: (a) (`assets/tapeout/shuttle/profiles/tinytapeout-*.json`, `package/validate/validate.cpp` `check_forbidden`).
+- Resolution: approved 2026-12-06 with (a): "Program profile format" states the forbidden-layer form; scenarios "met5 in a Tiny Tapeout package" and "Forbidden layer without numbers"; tests `tests/unit/tapeout/shuttle/package/validate_test.cpp` "Tiny Tapeout forbidden layers are checked in the written GDS".
+
+### Q-TAPEOUT-241: Limits of the package GDS scan
+- Kind: input-limit
+- Status: approved 2026-12-06 (user's standing rule for crafted-input resource limits in both modes: the recommended values). Raised by the round-2 review fix (`m13-tapeout-shuttle`, PACKAGE).
+- Finding: `shuttle validate` read a package GDS of up to 4 GiB whole, copied it again, inflated a `.gds.gz` up to another 4 GiB and stored every SNAME as a string, so a small gzip bomb or an SNAME flood in a folder needed well over 10 GiB.
+- Options:
+  - (a) Stream the records: a plain file of at most 4 GiB read from disk as it is scanned; a `.gz` file of at most 1 GiB held compressed and inflated as it is scanned, at most 4 GiB; references counted per name; a structure table of at most 256 MiB; over a limit, TAPEOUT-SHUTTLE-331 naming it. Both modes.
+  - (b) Keep the whole-file read with a lower size cap.
+- Recommendation: (a). Peak memory is bounded by the compressed size plus the table, and real packages (Tiny Tapeout tiles to a wafer.space die) stay far below every limit.
+- Implemented: (a) (`package/validate/gds_scan.cpp` `scan_gds_file`, `scan_gds(ByteSource&)`).
+- Resolution: approved 2026-12-06 with (a): "Package input limits" lists the scan limits; scenario "Package GDS over a scan limit"; tests `validate_test.cpp` "the package GDS scan counts references and stops at its table limit" and "a gzip package GDS over 1 GiB is refused before it is read".
+
+### Q-TAPEOUT-242: `density check` of a layout under 700 µm
+- Kind: magic-difference
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: magic-compat ON copies the reference, OFF does the intended thing; no row covered it). Raised by the round-2 review fix (`m13-tapeout-fill`, COVERAGE/REPORT), from TAPEOUT-FILL-DEN-04.
+- Finding: `check_density.py` measures every 70 µm tile in Magic and prints its coverage, and only after Magic exits does it check the grid size and print `Layout is < 700um x 700um;  cannot run density checks.` (exit 1). `density check` stopped with TAPEOUT-DENSITY-001 before measuring and wrote no log, so TAPEOUT-FILL-DEN-04 could not replay.
+- Options:
+  - (a) magic-compat ON: measure the tiles, write `<top>.check_density.log` with the first line, the data lines, `Magic exited with status 0` and the too-small line (no JSON or table, as the script writes only its text), then fail with TAPEOUT-DENSITY-001; a grid with no tile in x or y still fails at once (Q-TAPEOUT-124). OFF: fail before measuring, nothing written.
+  - (b) Both modes as OFF (keep the deferral).
+- Recommendation: (a), the standing rule.
+- Implemented: (a) (`density/stepped_run.cpp` `grid_of`, `stepped_check`; `density/check.cpp`; `report/report.cpp`; `cmd/density_command.cpp`).
+- Resolution: approved 2026-12-06 with (a): scenario "Too small" amended for both modes; tests `tests/unit/tapeout/fill/density/stepped_test.cpp` "Too small" and `check_test.cpp` "Too small, end to end" (both modes), `report/report_test.cpp` "TAPEOUT-FILL-DEN-04 replay: a too-small layout's log"; TAPEOUT-FILL-DEN-04 leaves the deferral list (replayed in CI).
+
+### Q-TAPEOUT-243: IHP density deck results that the native rules do not produce
+- Kind: divergence
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation). Raised by the round-2 review fix (`m13-tapeout-fill`, RULES), from TAPEOUT-FILL-DEN-07.
+- Finding: the captured IHP KLayout density deck reports rules `LBE.i` and `Slt.i_*` that the spec's IHP rule table does not list, and on the 1000 µm chip it reports no (0, 0) window where the native placement measures one. The reference is a KLayout deck, not Magic, so the magic-compat setting does not choose; the deck source is only read in CI (P-18).
+- Options:
+  - (a) Follow the deck in both modes: add `LBE.i` and `Slt.i_*` to the IHP rule set and place windows as the deck does, once its source is read in CI (round 3, with the gf180/IHP deck work); until then TAPEOUT-FILL-DEN-07 stays deferred with this row named.
+  - (b) Keep the spec's table and placement and record the difference as permanent.
+- Recommendation: (a). The native results are labelled "native (not sign-off)" but should still agree with the deck they mirror.
+- Implemented: not yet (round 3); `tests/golden/deviations.toml` TAPEOUT-FILL-DEN-07 names this row.
+- Resolution: approved 2026-12-06 with (a); implementation in round 3 (fill design D1).
+
+### Q-TAPEOUT-244: Limits of the sign-off pin reader
+- Kind: input-limit
+- Status: approved 2026-12-06 (user's standing rule for crafted-input resource limits in both modes: the recommended values). Raised by the round-2 review fix (`m13-tapeout-signoff`, PINS).
+- Finding: the `-lef` and pin-template DEF files were tokenised whole into memory with no size cap and no fuzz target.
+- Options:
+  - (a) Lex as the parse goes (one token of lookahead); a file of at most 256 MiB as read (gzip inflates within the GDS reader's cap); at most 1 048 576 pins and pin shapes; over a limit, TAPEOUT-SIGNOFF-460. Both modes. A fuzz target `fuzz_signoff_pins`.
+  - (b) A token-count cap on the whole-file tokenisation.
+- Recommendation: (a). Memory no longer grows with the tokens outside the pins, and the limits are far above a Tiny Tapeout or Caravel LEF.
+- Implemented: (a) (`pins/pins.cpp` `Cursor`, `parse_file`; `tests/fuzz/fuzz_signoff_pins.cpp`).
+- Resolution: approved 2026-12-06 with (a): "Sign-off input safety and limits" lists the pin limits; scenario "Pin input over a limit"; tests `tests/unit/tapeout/signoff/pins/pins_test.cpp` "pin inputs over a limit are refused" and "a LEF RECT with a MASK number reads its four coordinates".
+

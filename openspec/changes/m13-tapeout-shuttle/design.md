@@ -52,6 +52,8 @@ What is particular to this change:
 
 An adapter whose parallel change is not on main by R4 stays a stub at exit, and the exit table records it (D16); the stub can never make a package `ready`, so this is safe to ship.
 
+**As landed in round 2 (2026-12-06), and what moved.** PACKAGE, META (IHP) and CMD landed (`shuttle profiles|export|validate|metadata`, `hefesto-cli --shuttle`). The golden SHUTTLE replays of the package cases (TAPEOUT-SHUTTLE-06..12, -15) moved to **R3**: the capture image needs the program tools' package steps first. The Export for Shuttle dialog stays with SHELL in R3. The review fix added Q-TAPEOUT-240 (Tiny Tapeout forbidden layers carry GDS numbers and are checked) and Q-TAPEOUT-241 (streamed package GDS scan with limits).
+
 ### D2. Licence boundary
 
 - **No program tool is linked, vendored or executed by Hefesto.** tt-support-tools, cf-precheck, gf180mcu-precheck, Open-Silicon-MPW's `gen_structure.py`, KLayout and Magic run only inside the CI capture image (D13), as `oasis-validate` and `plot-validate` run third-party tools today. Each is recorded in `tools/golden/pins.toml` with its licence.

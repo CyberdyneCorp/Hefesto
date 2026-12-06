@@ -88,7 +88,7 @@ void tt_folder(const fs::path& folder, int layer, int datatype) {
 }  // namespace
 
 TEST_CASE("Tiny Tapeout forbidden layers are checked in the written GDS",
-          "[cap:tapeout-shuttle-packages][req:Reproduced program prechecks]") {
+          "[cap:tapeout-shuttle-packages][req:Built-in program profiles]") {
   const Scratch s;
   const auto tt = builtin("tinytapeout-sky130A");
   for (const auto& ref : tt.layers.forbidden) {
@@ -119,7 +119,7 @@ TEST_CASE("Tiny Tapeout forbidden layers are checked in the written GDS",
 }
 
 TEST_CASE("the package GDS scan counts references and stops at its table limit",
-          "[cap:tapeout-shuttle-packages][req:Reproduced program prechecks]") {
+          "[cap:tapeout-shuttle-packages][req:Package input limits]") {
   RawGds same;
   same.begin("top");
   for (int i = 0; i < 20000; ++i) {
@@ -149,7 +149,7 @@ TEST_CASE("the package GDS scan counts references and stops at its table limit",
 }
 
 TEST_CASE("a gzip package GDS over 1 GiB is refused before it is read",
-          "[cap:tapeout-shuttle-packages][req:Reproduced program prechecks]") {
+          "[cap:tapeout-shuttle-packages][req:Package input limits]") {
   const Scratch s;
   const fs::path big = s / "gds/tt_um_x.gds.gz";
   fs::create_directories(big.parent_path());

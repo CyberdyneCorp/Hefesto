@@ -282,7 +282,7 @@ The "wrap chip" action of requirement "sky130 seal ring placement" SHALL be offe
 - ihp-sg13g2: the lower-left corner of the padframe inside `sealring_complete`, as the assembly of requirement "IHP seal ring assembly" places it
 - gf180mcu: the ring width on each side (26 µm for wafer.space)
 
-The extent of `<top>_sealed` SHALL be the ring's outer extent. An existing `<top>_sealed` SHALL NOT be replaced unless forced. The action SHALL be one undo step.
+The extent of `<top>_sealed` SHALL be the ring's outer extent. An existing `<top>_sealed` SHALL NOT be replaced unless forced; when forced, it SHALL be deleted only after the ring has been generated, and its deletion SHALL be part of the wrap's undo step. The action SHALL be one undo step. A wrap that fails SHALL leave the session as it was: no cell deleted, no cell made, nothing recorded.
 
 Compatibility: behavioral
 
@@ -297,6 +297,16 @@ Compatibility: behavioral
 - **GIVEN** a wrapped sky130 chip
 - **WHEN** the user undoes once
 - **THEN** `chip_sealed` and the ring cell created by the wrap SHALL no longer exist, and files written to disk SHALL be left in place
+
+#### Scenario: Undo a forced wrap
+- **GIVEN** a sky130 chip wrapped once, whose `chip_sealed` the user then edited
+- **WHEN** `sealring wrap -force` runs and the user undoes once
+- **THEN** the new `chip_sealed` SHALL be gone and the user's edited `chip_sealed` SHALL be back with its content, in both `magic-compat` modes
+
+#### Scenario: Failed forced wrap
+- **GIVEN** a wrapped sky130 chip and a seal ring generator whose templates are missing
+- **WHEN** `sealring wrap -force` runs
+- **THEN** it SHALL fail, the existing `chip_sealed` SHALL be kept unchanged, and no undo step SHALL be recorded
 
 ### Requirement: Seal ring command
 Hefesto SHALL provide the console command `sealring`, available in Tcl, in the desktop console and in `hefesto-cli` scripts:

@@ -224,7 +224,7 @@ Hefesto SHALL reproduce open_pdks `check_density.py`. `T` is 70 µm in internal 
 2. `xtiles = ceil(W/T)` and `ytiles = ceil(H/T)`. When either is 0 (a zero-width or zero-height extent), Hefesto SHALL report the too-small failure of step 5 with `TAPEOUT-DENSITY-001` in both `magic-compat` modes, not the reference's `Failed to read XTILES or YTILES from output.` (Q-TAPEOUT-124).
 3. `xfrac = 1 − (xtiles·T − W)/T` and `yfrac` likewise. A value of exactly 0.0 becomes 1.0.
 4. For each tile, in row-major order (y outer, x inner), flatten the tile box without labels into cell `tile`. Measure D for FOM, POLY, LI1 and MET1 to MET5 over that cell's bounding box (see Q-TAPEOUT-5). Delete the cell.
-5. If `xtiles < 10` or `ytiles < 10`, fail with `Layout is < 700um x 700um;  cannot run density checks.`
+5. If `xtiles < 10` or `ytiles < 10`, fail with `Layout is < 700um x 700um;  cannot run density checks.` (after step 4's tiles with `magic-compat` ON; before them with OFF, Q-TAPEOUT-242)
 6. For each window origin `(x, y)`, with `0 ≤ x ≤ xtiles−10` and `0 ≤ y ≤ ytiles−10`:
    - `fx = xfrac` if `x = xtiles−10`, else 1. `fy` likewise.
    - `A = 81 + 9·fx + 9·fy + fx·fy`.
@@ -267,7 +267,7 @@ Compatibility: exact
 #### Scenario: Too small
 - **GIVEN** a 500 µm × 900 µm layout
 - **WHEN** the density check runs
-- **THEN** it SHALL fail with `Layout is < 700um x 700um;  cannot run density checks.`
+- **THEN** it SHALL fail with `Layout is < 700um x 700um;  cannot run density checks.` With `magic-compat` ON it SHALL first measure every tile and write `<top>.check_density.log` with the per-tile coverage lines, `Magic exited with status 0` and then that line, as `check_density.py` prints them (no JSON or table report); with `magic-compat` OFF it SHALL fail before measuring and write nothing (Q-TAPEOUT-242)
 
 #### Scenario: Zero-height extent
 - **GIVEN** a top cell whose `FIXED_BBOX` is 800 µm wide and 0 µm high
@@ -337,6 +337,11 @@ Compatibility: behavioral
 - **GIVEN** a sky130 layout whose output style writes met2 as 69/20 and met2 fill as 41/28
 - **WHEN** rule `m2.pd.1d` (`69/0-4,6-9,11-43,45-* + 41/28`) runs
 - **THEN** it SHALL measure the merged met2 and met2 fill geometry the layout would write to those GDS layers (Q-TAPEOUT-236)
+
+#### Scenario: Split tile across a window edge
+- **GIVEN** a native window rule and a non-Manhattan shape whose triangle crosses the edge between two windows
+- **WHEN** the rule runs
+- **THEN** each window SHALL count exactly the part of the triangle inside it, not half of the triangle's bounding rectangle (Q-TAPEOUT-236)
 
 ### Requirement: Density boundary selection
 The area for global density, and the region that windows tile, SHALL be chosen in this order:

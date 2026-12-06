@@ -88,6 +88,7 @@ Raised by `m13-tapeout-signoff` round 2 (2026-12-06) and recorded in `docs/decis
 | Q-TAPEOUT-195 | Power pins in the pin item; ground pins | ambiguity | (a) power pins are not extra pins; `GND`/`VSS` names need `USE GROUND`. | Pin and power-pin checks ("Power pins are not extra pins") | R2 PINS | approved 2026-12-06: (a) |
 | Q-TAPEOUT-196 | Children a deck leaves behind; `klayout -v` | platform | (a) SIGKILL to the group after every run; 60 s for `klayout -v`. | KLayout deck invocation and report import ("Deck child processes") | R2 HOSTS | approved 2026-12-06: (a) |
 | Q-TAPEOUT-197 | New input limits of round 2 | input-limit | (a) sidecar 1 MiB, depth 64 (309); `signoff` 64 words of 4 096 bytes (602). Pre-approved. | Sign-off input safety and limits ("Oversized command word") | R2 KLAYOUT, CMD | approved 2026-12-06: (a) |
+| Q-TAPEOUT-244 | Limits of the pin reader (review fix) | input-limit | (a) streamed tokens; files ≤ 256 MiB, ≤ 1 048 576 pins and shapes (460); fuzz target. Pre-approved. | Sign-off input safety and limits ("Pin input over a limit") | R2 review fix (PINS) | approved 2026-12-06: (a) |
 
 ## Cited entries already resolved
 

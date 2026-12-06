@@ -239,6 +239,11 @@ Compatibility: behavioral
 - **WHEN** sign-off runs
 - **THEN** the pin item SHALL NOT report `VGND` or `VDPWR` as extra pins, and the power-pin item SHALL require `USE GROUND` for `VGND` and `USE POWER` for `VDPWR` (see Q-TAPEOUT-195)
 
+#### Scenario: LEF rectangle with a mask number
+- **GIVEN** a LEF pin port `RECT MASK 2 0.850 1.500 1.150 2.500 ;`
+- **WHEN** the pin item reads it
+- **THEN** the shape SHALL be 0.850 1.500 1.150 2.500 µm; the mask number SHALL NOT be read as a coordinate
+
 ### Requirement: Magic DRC sign-off run
 The Magic DRC item SHALL run Hefesto's DRC engine (capability `drc-engine`) on the submitted GDS. The GDS is read back with mask hints enabled. The run loads the top cell expanded, with Euclidean distance on and DRC style `drc(full)`, and performs a complete check of the whole cell. The result SHALL be the list of (rule text, error rectangles) of `drc listall why` (capability `drc-commands`). A text report SHALL be produced in this format:
 
@@ -599,9 +604,21 @@ The command-line tool SHALL accept `--signoff <file> [--profile <id|file>] [--ou
 - 2 on a usage or input error
 - 3 when the run could not complete
 
+`delete <run-id>` SHALL remove a symbolic link inside the run folder (or the run folder itself, when it is one) without following it. When a run's `profile.json`, or the reports rewritten after `waive` or `unwaive`, cannot be written, the command SHALL still succeed and SHALL report TAPEOUT-SIGNOFF-605 (a warning) naming the file.
+
 Compatibility: native
 
 (Hefesto decision: docs/decisions/product.md#P-15; see Q-TAPEOUT-67)
+
+#### Scenario: Delete a run folder holding a link
+- **GIVEN** a run folder that holds a symbolic link to a folder outside it
+- **WHEN** `signoff delete <run-id>` runs
+- **THEN** the run folder SHALL be removed and the link's target and its files SHALL be left untouched
+
+#### Scenario: Reports that cannot be rewritten
+- **GIVEN** a completed run whose `results.md` cannot be written
+- **WHEN** `signoff waive <item> -reason <text>` runs
+- **THEN** the waiver SHALL be stored, and the command SHALL succeed with TAPEOUT-SIGNOFF-605 instead of leaving `results.*` stale silently
 
 #### Scenario: Unknown profile
 - **WHEN** `hefesto-cli --signoff top.gds --profile no-such-profile` runs
@@ -642,12 +659,18 @@ Every file and argument the checklist reads SHALL be checked against these limit
 - provider result files, and `results.json` read back: at most 256 MiB each, and `results.json` nesting depth 64
 - run ids: at most 64 characters of `[0-9A-Za-z-]`
 - KLayout logs: the last 1 MiB of stdout and of stderr
+- pin inputs (`-lef`, the pin template DEF): at most 256 MiB each as read, lexed as they are parsed, and at most 1 048 576 pins and pin shapes (Q-TAPEOUT-244)
 
 A file or input over a limit SHALL fail the item or be refused, with a diagnostic code that names the limit. It SHALL NOT crash, hang or truncate silently.
 
 Compatibility: native
 
 (Hefesto decision: docs/decisions/product.md#P-15; see Q-TAPEOUT-63, Q-TAPEOUT-91, Q-TAPEOUT-95)
+
+#### Scenario: Pin input over a limit
+- **GIVEN** a pin template DEF with more than 1 048 576 pins, or a `-lef` file larger than 256 MiB
+- **WHEN** the pin item runs, with `magic-compat` ON or OFF
+- **THEN** the item SHALL fail with TAPEOUT-SIGNOFF-460 naming the limit, without holding the file's tokens in memory (Q-TAPEOUT-244)
 
 #### Scenario: Entity expansion in a report
 - **GIVEN** a `.lyrdb` file with a DTD that defines nested entities

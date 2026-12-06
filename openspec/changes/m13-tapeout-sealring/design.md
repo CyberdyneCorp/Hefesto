@@ -53,6 +53,8 @@ Reference sources (read-only, never executed by Hefesto): open_pdks `c6df28c1` (
 
 Two to four rounds: if R1 and R2 land fully, R3 and R4 merge into one round.
 
+**As landed in round 2 (2026-12-06), and what moved.** IHP (cells, assembly), WRAP (`sealring wrap`, `sealring find`) and CMD for sky130 and IHP landed, with the Seal Ring dialog's view model. GF (the gf180mcu generator, task 7.1) moved to **R3**: G1-KL is not met, since TAPEOUT-SEAL-07's PCell comes out empty in batch KLayout and SEAL-08/-16 are captured but not committed (their size is a user decision). The Seal Ring dialog's Raven view, menu entry and delegated board sign-off stay with SHELL in R3, and the IHP/gf180 golden SEAL replays wait for those captures (R3). The review fix made a forced wrap delete the old `<top>_sealed` only after the ring is generated, inside the same undo step.
+
 **Parallel efforts.** M9 rounds 7 (simulation) and 8 (LVS), M10 plot/route round 4, `m13-tapeout-fill`, `m13-tapeout-signoff` and `m13-tapeout-shuttle` run at the same time. This change owns no module of theirs; the shared files are:
 
 | Shared file | Other edits expected | This change's edit | Owner here |

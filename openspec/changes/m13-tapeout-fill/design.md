@@ -50,6 +50,8 @@ What is particular to this change:
 
 R1 starts at once. The unit tests of R1 need no capture; the replay checks wait for G1. If the R1 capture lands early, R2 and R3 may merge into one round.
 
+**As landed in round 2 (2026-12-06), and what moved.** Round 2 took COMMANDS and CLI (9) from R3 (`density check|rules|report`, `fillgen status|recipe|nofill`, `--density`, `--fill` parsing), because the density replays need them, and landed RULES and REPORT (6.3–6.6). SKYFILL (5.1–5.3), GFFILL (5.4) and FILLCELL (7) moved to **R3**: the round's time went to the density path and its replays, and `fillgen run`/`clear` and `hefesto-cli --fill` generation still answer CORE-NOTIMPL-011 (`fillgen_command.cpp`) until they land. The Fill & Density panel (SHELL 10.2–10.4) stays in R3. The review fix added Q-TAPEOUT-242 (TAPEOUT-FILL-DEN-04 replays) and Q-TAPEOUT-243 (TAPEOUT-FILL-DEN-07 stays deferred until the IHP deck source is read, R3 with NATIVE 8).
+
 ### D2. Licence boundary
 
 - **open_pdks** (Apache-2.0): `generate_fill.py`, `generate_fill_mag.py`, `check_density.py` and the `wafflefill`/`metfill`/`density` styles. The flow logic is ported to C++ from the spec; the styles are read from the PDK's own tech files at run time and are not bundled. `THIRD_PARTY_NOTICES.md` gains a row for the ported open_pdks logic.

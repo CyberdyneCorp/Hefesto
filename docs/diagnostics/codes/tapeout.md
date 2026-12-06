@@ -74,7 +74,8 @@ there).
 
 - `TAPEOUT-DENSITY-001`: the layout is smaller than the stepped check's
   window; the text is the reference's `Layout is < 700um x 700um;  cannot
-  run density checks.`
+  run density checks.` With magic-compat ON it follows the log's per-tile
+  lines, as the reference prints them first (Q-TAPEOUT-242).
 - `TAPEOUT-DENSITY-002`: a rule-set file is invalid (as
   `TAPEOUT-FILLGEN-002`, for a path under `/rule_sets`).
 - `TAPEOUT-DENSITY-003` (info): no boundary layer was found; global density
@@ -338,6 +339,7 @@ Pin and power-pin items (`pins/`).
 | `TAPEOUT-SIGNOFF-457` | A required power or ground pin is not a port of the Verilog top module. |
 | `TAPEOUT-SIGNOFF-458` | A required power or ground pin is not a pin of the LEF. |
 | `TAPEOUT-SIGNOFF-459` | <pin> does not have a corresponding 'USE GROUND ;' (or 'USE POWER ;') in the LEF. |
+| `TAPEOUT-SIGNOFF-460` | A LEF or DEF pin input is over a limit: larger than 256 MiB, or more than 1 048 576 pins and pin shapes (Q-TAPEOUT-244). |
 
 ### WAIVE
 
@@ -375,6 +377,7 @@ The `signoff` command and `hefesto-cli --signoff` (`cmd/`).
 | `TAPEOUT-SIGNOFF-602` | The signoff command got more than 64 words, or a word longer than 4 096 bytes or holding a NUL byte (Q-TAPEOUT-63). |
 | `TAPEOUT-SIGNOFF-603` | No sign-off run: latest.json names none, the run id has no results.json, or the run folder has no profile.json. |
 | `TAPEOUT-SIGNOFF-604` | A sign-off run folder cannot be deleted. |
+| `TAPEOUT-SIGNOFF-605` | (warning) A sign-off run's profile.json, or its reports rewritten after a waiver change, could not be written; the results files may be stale. |
 
 ### VIEW
 
@@ -889,6 +892,7 @@ fails when the two disagree.
 | `TAPEOUT-SIGNOFF-457` | error | A required power or ground pin is not a port of the Verilog top module. |
 | `TAPEOUT-SIGNOFF-458` | error | A required power or ground pin is not a pin of the LEF. |
 | `TAPEOUT-SIGNOFF-459` | error | <pin> does not have a corresponding 'USE GROUND ;' (or 'USE POWER ;') in the LEF. |
+| `TAPEOUT-SIGNOFF-460` | error | A LEF or DEF pin input is over a limit: larger than 256 MiB, or more than 1 048 576 pins and pin shapes (Q-TAPEOUT-244). |
 | `TAPEOUT-SIGNOFF-501` | error | signoff/waivers.json is larger than 16 MiB (Q-TAPEOUT-63); it is refused. |
 | `TAPEOUT-SIGNOFF-502` | error | signoff/waivers.json has more than 100 000 entries, or a new waiver would pass that limit (Q-TAPEOUT-63). |
 | `TAPEOUT-SIGNOFF-503` | error | A waiver has an empty reason or one longer than 4 096 bytes; it is refused. |
@@ -905,4 +909,5 @@ fails when the two disagree.
 | `TAPEOUT-SIGNOFF-602` | error | The signoff command got more than 64 words, or a word longer than 4 096 bytes or holding a NUL byte (Q-TAPEOUT-63). |
 | `TAPEOUT-SIGNOFF-603` | error | No sign-off run: latest.json names none, the run id has no results.json, or the run folder has no profile.json. |
 | `TAPEOUT-SIGNOFF-604` | error | A sign-off run folder cannot be deleted. |
+| `TAPEOUT-SIGNOFF-605` | warning | A sign-off run's profile.json, or its reports rewritten after a waiver change, could not be written; the results files may be stale. |
 <!-- END DIAGNOSTIC CODES -->
