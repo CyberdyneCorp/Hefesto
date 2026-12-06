@@ -195,29 +195,36 @@ class FakeHost {
                        host->iters_.end());
     return HF_OK;
   }
-  // snapshot_tech: LIST [ LIST [ STRING layer ... ] ] (layers first, in technology order).
+  // snapshot_tech as the core answers it: LIST [ LIST [ STRING name, STRING plane ] ... ] in technology order.
   static hf_status snapshot_tech(hf_ctx ctx, hf_snapshot, hf_value* out, hf_buffer* owner) {
     FakeHost* host = self(ctx);
-    host->tech_names_.clear();
-    for (const auto& layer : host->paint_layers) {
-      hf_value v{};
-      v.struct_size = sizeof v;
-      v.kind = HF_VALUE_STRING;
-      v.s = hf_str{layer.first.data(), layer.first.size()};
-      host->tech_names_.push_back(v);
+    static const std::string plane = "plane";
+    host->tech_fields_.assign(host->paint_layers.size() * 2, hf_value{});
+    host->tech_layers_.assign(host->paint_layers.size(), hf_value{});
+    for (std::size_t i = 0; i < host->paint_layers.size(); ++i) {
+      hf_value* fields = &host->tech_fields_[2 * i];
+      fields[0] = string_field(host->paint_layers[i].first);
+      fields[1] = string_field(plane);
+      hf_value& layer = host->tech_layers_[i];
+      layer.struct_size = sizeof(hf_value);
+      layer.kind = HF_VALUE_LIST;
+      layer.items = fields;
+      layer.count = 2;
     }
-    host->tech_layers_ = hf_value{};
-    host->tech_layers_.struct_size = sizeof(hf_value);
-    host->tech_layers_.kind = HF_VALUE_LIST;
-    host->tech_layers_.items = host->tech_names_.data();
-    host->tech_layers_.count = host->tech_names_.size();
     *out = hf_value{};
     out->struct_size = sizeof(hf_value);
     out->kind = HF_VALUE_LIST;
-    out->items = &host->tech_layers_;
-    out->count = 1;
+    out->items = host->tech_layers_.data();
+    out->count = host->tech_layers_.size();
     *owner = nullptr;
     return HF_OK;
+  }
+  static hf_value string_field(const std::string& text) {
+    hf_value v{};
+    v.struct_size = sizeof v;
+    v.kind = HF_VALUE_STRING;
+    v.s = hf_str{text.data(), text.size()};
+    return v;
   }
   static hf_status snapshot_paint_begin(hf_ctx ctx, hf_snapshot, hf_cell, hf_str layer, const hf_rect*,
                                         hf_paint_iter* out) {
@@ -335,8 +342,8 @@ class FakeHost {
     std::size_t next = 0;
   };
   std::vector<std::unique_ptr<Iter>> iters_;
-  std::vector<hf_value> tech_names_;
-  hf_value tech_layers_{};
+  std::vector<hf_value> tech_fields_;
+  std::vector<hf_value> tech_layers_;
   hf_host_api api_{};
   hf_plugin_api plugin_{};
   bool in_init_ = false;

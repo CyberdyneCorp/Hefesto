@@ -29,14 +29,13 @@ hf::Diagnostic diagnostic(std::string_view code, std::string text) {
   return hf::Diagnostic{hf::Severity::error, std::string(code), std::move(text)};
 }
 
-// The layer-type names of a snapshot's technology value, in technology order. The value is a LIST whose
-// first item is the LIST of layers; a layer is its name (STRING) or a LIST that starts with its name.
+// The layer-type names of a snapshot's technology value, in technology order. snapshot_tech answers a LIST
+// with one item per layer type, `[name plane type contact]` (a layer given as a bare STRING is accepted too).
 std::vector<std::string> layer_names(const hf_value& tech) {
   std::vector<std::string> names;
-  if (tech.kind != HF_VALUE_LIST || tech.count == 0) return names;
-  const hf_value& layers = tech.items[0].kind == HF_VALUE_LIST ? tech.items[0] : tech;
-  for (std::uint64_t i = 0; i < layers.count; ++i) {
-    const hf_value& layer = layers.items[i];
+  if (tech.kind != HF_VALUE_LIST) return names;
+  for (std::uint64_t i = 0; i < tech.count; ++i) {
+    const hf_value& layer = tech.items[i];
     const hf_value* name = layer.kind == HF_VALUE_LIST && layer.count > 0 ? &layer.items[0] : &layer;
     if (name->kind == HF_VALUE_STRING) names.emplace_back(hf::view(name->s));
   }
