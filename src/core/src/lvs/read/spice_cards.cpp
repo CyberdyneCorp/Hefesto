@@ -318,8 +318,15 @@ diag::Status SpiceReader::add_call(FileState& file, const std::string& name, con
                                    const std::vector<std::string>& nodes, PropertyRecord parameters) {
   auto class_id = db().find_cell(class_name, file_number());
   if (!class_id) {
-    warn(file, codes::kUndefinedCell, "Call to undefined subcircuit " + class_name);
-    warn(file, codes::kUndefinedCell, "Creating placeholder cell definition.");
+    // netgen-compat ON: the two lines are not counted as warnings, so they
+    // add no `File <f> read with <n> warnings.` summary (no NG-* capture
+    // prints one; proposed row R10-LVS-2). OFF counts them.
+    const auto report = [&](std::string text) {
+      options_.netgen_compat ? note(file, codes::kUndefinedCell, std::move(text))
+                             : warn(file, codes::kUndefinedCell, std::move(text));
+    };
+    report("Call to undefined subcircuit " + class_name);
+    report("Creating placeholder cell definition.");
     class_id = new_cell(class_name, DeviceClass::module);
     shape_placeholder(cell(*class_id), nodes.size());
   }

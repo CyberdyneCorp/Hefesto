@@ -53,7 +53,7 @@ constexpr std::array<OptionRow, 38> kOptions{{
               "sweep add <var> dec|oct <start> <stop> <m> | sweep add <var> list <v...> | sweep delete <var> | "
               "sweep clear | sweep list"},
     {"doe", "doe <full|oat|lhs|random> [-points <n>] [-seed <s>] <factor\xE2\x80\xA6> | doe clear"},
-    {"runset", "runset run [-keep all|failing|none] [-wait] | runset status [<id>] | runset pause|resume|cancel <id> "
+    {"runset", "runset run [-keep all|failing|none|measured] [-wait] | runset status [<id>] | runset pause|resume|cancel <id> "
                "| runset list [<testbench>] | runset points <id> | runset rerun <id> <index>"},
     {"mc", "mc [off] | mc set -mode process|mismatch|both [-runs <n>] [-seed <b>] [-nominal on|off] [-stop <h>] "
            "[-failed fail|exclude] | mc param <name> <dist> <args...> [-mismatch] | mc param delete <name> | "
@@ -67,9 +67,9 @@ constexpr std::array<OptionRow, 38> kOptions{{
     {"vectors", "vectors <job> <plot>"},
     {"vector", "vector <job> <plot> <name> [-mode re|im|mag|db|phase]"},
     {"measure", "measure <job> <plot> <kind> <vector> <args...>"},
-    {"meas", "meas <subcommand> ..."},
-    {"spec", "spec <subcommand> ..."},
-    {"stats", "stats <subcommand> ..."},
+    {"meas", "meas add <name> <plot> <kind> <vector> <args...> [-from <a>] [-to <b>] | meas expr <name> <expression> | meas delete <name> | meas list | meas eval <job>"},
+    {"spec", "spec add <measurement> min <lo>|max <hi>|range <lo> <hi>|target <t> <tol> [-scale <x>] [-corners <globs>] | spec override <measurement> <glob> <limit...> | spec delete <measurement> | spec list"},
+    {"stats", "stats <run set id> [<measurement>] [-group <g>] | stats yield <run set id> | stats corr <run set id> <col1> <col2> [-spearman] | stats export <run set id> <file> [-format points|statistics|matrix|json]"},
     {"opt", "opt <subcommand> ..."},
     {"export", "export <job> <file> [-format raw|rawascii|csv] [-plot <p>] [-mode reim|dbphase] [<vector...>]"},
     {"import", "import <file> [-cell <cell>]"},

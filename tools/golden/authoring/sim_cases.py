@@ -318,10 +318,14 @@ def hef_raw(tb: str, deck: str, exports: list[str] | None = None, extra: list[st
 
 
 # Reasons a case does not replay yet (deviations.toml, deferred = "M9").
-WRITERS = ("hefesto.tcl's 'sim export' of the job's raw file and a values.csv/exit.csv writer from 'sim vector' "
-           "(task 14.1 replay driver, SIMCMD), and hefesto-simd beside hefesto-cli in the build tree (task 14.1 "
-           "round-4 open item (2))")
-WHOLE = "no Hefesto-side writer of the compared files yet: " + WRITERS
+# M9 R10: hefesto-cli now finds hefesto-simd in the build tree (src/cli/worker_host_posix.cpp
+# resolve_worker_program, task 14.1 round-4 open item (2)) and hefesto.tcl writes the raw files with
+# 'sim export'; what is left is a replay leg whose build has the engine.
+WRITERS = ("the golden legs of ci.yml build without HEFESTO_BUILD_NGSPICE, so 'sim run' has no engine there; "
+           "replays on the engine-enabled leg (ci.yml engine-boundary-release, beta-exit open item of M9 R10), "
+           "where hefesto.tcl's 'sim export' writes the raw files and its values.csv/exit.csv rows still need a "
+           "check against a first engine replay")
+WHOLE = "needs an engine-enabled replay leg: " + WRITERS
 LAYOUT = ("the layout DUT path needs the 13.4/14.2 layout netlister fixes of round 7 (extresist w=, rnode names) and "
           "the replay driver of the compared files (task 14.1); " + WHOLE)
 PDKSET = ("needs the PDK ngspice data sets on a ci.yml replay leg (only golden-capture.yml fetches them) and the "

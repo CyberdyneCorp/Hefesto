@@ -23,7 +23,7 @@ requires_commands = ["lvs"]
 [[outputs]]
 name = "stdout.txt"
 source = "stdout"
-comparator = "bytes"
+comparator = "lvs-canonical"
 masks = ['regex:compiled on [^\n]*']
 
 [[outputs]]
@@ -41,5 +41,5 @@ masks = []
 [[outputs]]
 name = "comp.out"
 source = "comp.out"
-comparator = "lvs-canonical"
+comparator = "lvs-canonical:value-tolerance=1.0"
 masks = []

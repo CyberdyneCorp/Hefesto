@@ -21,6 +21,7 @@
 #include "hefesto/version.hpp"
 #include "hefesto/platform_posix/process_runner.hpp"
 #include "hefesto/shell/gui_script.hpp"
+#include "worker_host_posix.hpp"
 
 namespace hefesto::shell {
 
@@ -68,6 +69,9 @@ platform::SessionLog open_session_log(platform::PortableServices& services, cons
 pdk::SessionPdk install_pdk_services(platform::PortableServices& services, const HostServices& host) {
   if (!host.posix) return {};
   services.set_process_runner(std::make_unique<platform_posix::PosixProcessRunner>());
+  // hefesto-architecture "Long-lived worker processes" (m9 task 5.3, M9 R10): the
+  // simulation worker host, as hefesto-cli installs it.
+  services.set_worker_host(std::make_unique<cli::PosixWorkerHost>());
   // hefesto-licensing D-13: in-process HTTPS (URLSession on macOS, libcurl on Linux).
   platform_net::HttpFetcherOptions fetch;
   fetch.github_token = pdk::make_local_install_host()->environment("GITHUB_TOKEN");

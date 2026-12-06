@@ -349,6 +349,22 @@ TEST_CASE("Same results with one or four workers", "[cap:simulation-sweeps][req:
   CHECK(same_vectors(runs[0], runs[1]));
 }
 
+// M9 R10 (task 15.1, design D9): a worker runs point after point; a
+// 12-point run set starts no more engines than the pool has workers.
+TEST_CASE("Run-set points reuse the pool's workers", "[cap:simulation-sweeps][req:Run set execution]") {
+  for (const std::uint32_t workers : {1U, parallel_workers()}) {
+    Host host;
+    sim::JobManager jobs = manager(host, workers);
+    sim::RunSet rs = sweep_run_set({list_dim("param:wn", {1, 2, 3, 4}), list_dim("temp", {-40, 27, 125})});
+    sim::RunSetRunner runner(rs, jobs);
+    REQUIRE(runner.start().ok());
+    run_to_end(jobs, runner);
+    CHECK(runner.state() == sim::RunSetState::completed);
+    CHECK(host.engines <= workers);
+    CHECK(host.engines >= 1);
+  }
+}
+
 TEST_CASE("A cancelled run set resumes exactly the points without a result and equals an uninterrupted run",
           "[cap:simulation-sweeps][req:Run set execution]") {
   Host host;

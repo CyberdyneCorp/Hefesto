@@ -265,6 +265,7 @@ fails when the two disagree.
 | `LVS-CMD-009` | warning | Retired (M9 R3): a setup file that does not exist ends the run with LVS-SETUP-002 (lvs-setup-file "Setup file evaluation"). |
 | `LVS-CMD-010` | error | A `-noflatten` entry is longer than 4096 bytes, or the list has more than 65536 entries (crafted-input limit, both netgen-compat modes). |
 | `LVS-CMD-011` | error | The result object, or its matched partner, has no layout counterpart in this run (`no layout counterpart`; `lvs probe`, cross-probing). |
+| `LVS-CMD-012` | warning | A `.sch` side of `lvs` uses symbols that were not found (`Symbol not found: <ref>`): its netlist leaves those instances out (usually no `schematic pdk <variant>` was run). The run goes on. |
 | `LVS-CMP-001` | error | A compared circuit has no devices or no nets (`Circuit <c> contains no devices.`, `... no nets.`); the comparison stops. |
 | `LVS-CMP-002` | warning | The comparison was cancelled between refinement rounds; the partition is kept, so reports can still be written, and the result is marked cancelled. |
 | `LVS-CMP-003` | warning | Refinement stopped at its round limit (twice the vertex count) without converging; the partition is kept (a Hefesto guard against a cycling partition). |

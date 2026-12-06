@@ -393,3 +393,15 @@ Behaviours no Q-row covered, raised by the SHELL workstream of M9 round 9 (`docs
 ### R9-SHELL-1 to R9-SHELL-3: the LVS result browser
 - Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation)
 - Resolution: the browser is a card floating over the canvas, top right (R9-SHELL-1); one probe highlights at most 65536 tiles and says `first 65536` beyond that (R9-SHELL-2); a probe place in a subcell pair is not drawn while another root cell is shown, the status reads `not in the shown layout` (R9-SHELL-3). Fix pass: a top-pair place is withheld the same way when the shown root is not the run's top layout cell.
+
+## Round 10 rows (M9 Waveforms viewer, 2026-12-05)
+
+Behaviours no Q-row covered, raised by the waveforms workstream of M9 round 10 and recorded at the round-10 integration under the user's standing rules. No compat branch.
+
+### R10-SHELL-1, R10-SHELL-3: the Waveforms viewer's job and the testbench panel
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; recorded at the round-10 integration). Question and options in `docs/decisions/m9-decision-table.md` "Rows of round 10 recorded at integration".
+- Resolution: (A) for both. R10-SHELL-1: without a job in the job manager the viewer shows the newest stored job (`sim import` or an earlier session's job); its traces have no net-name map (`No layout net for <vector>`). R10-SHELL-3: the testbench panel runs its actions with `-wait`; revisit when the shell polls jobs for live traces.
+
+### R10-SHELL-2: streamed points per vector
+- Status: approved 2026-12-05 under the standing rule of 2026-11-25 for crafted-input limits (both modes, the recommended value; recorded at the round-10 integration).
+- Resolution: `shell::LiveTraces` keeps at most 4 000 000 streamed points per vector; further points are dropped and counted. Not wired until SIMENG keeps a running job's streamed points.

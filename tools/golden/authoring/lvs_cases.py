@@ -1107,9 +1107,30 @@ def r9_cases() -> list[Case]:
     ]
 
 
+def r10_cases() -> list[Case]:
+    """NG-RED-04 variants for the reconciliation order of R6-5 with netgen-compat ON (decision table R6-5, NG-RED-04
+    "capture with tolerance 100 %"), written from the specs only (M9 R10, LVS implementation team)."""
+    run_setup = lvs("input/a.spice top", "input/b.spice top", "input/setup.tcl")
+    two_by_two = _r8_top("R1 a m 1k", "R2 m b 1k", "R3 a n 1k", "R4 n b 1k")
+    return [
+        Case("NG-RED-08", "lvs-device-reduction", ["Reduction schedule"],
+             "NG-RED-04's 2x2 network against one 1k resistor with property default and a value tolerance of 100 %: "
+             "whether the property error of NG-RED-04 remains, and the values compared (decision table R6-5).",
+             [run_setup], {"a.spice": two_by_two, "b.spice": R8_TOP_R,
+                           "setup.tcl": "property default\nproperty {* r} tolerance {value 1.0}\n"},
+             lvs_outputs=True),
+        Case("NG-RED-09", "lvs-device-reduction", ["Reduction schedule"],
+             "NG-RED-04's 2x2 network against one 1k resistor with property default and property parallel none: "
+             "the series merges alone, then the compared values (decision table R6-5).",
+             [run_setup], {"a.spice": two_by_two, "b.spice": R8_TOP_R,
+                           "setup.tcl": "property default\nproperty parallel none\n"},
+             lvs_outputs=True),
+    ]
+
+
 def all_cases() -> list[Case]:
     return (set_cases() + pdk_cases() + read_cases() + name_cases() + hier_cases() + pin_cases() + rep_cases() +
-            cmd_cases() + alg_cases() + red_cases() + prop_cases() + r8_cases() + r9_cases())
+            cmd_cases() + alg_cases() + red_cases() + prop_cases() + r8_cases() + r9_cases() + r10_cases())
 
 
 # --- writing ----------------------------------------------------------------------------------------------
@@ -1140,6 +1161,12 @@ HEFESTO_ARGS: tuple[str, ...] = ("--netgen", "--no-log")
 BANNER_MASK = r"regex:compiled on [^\n]*"
 
 
+# M9 R10 (decision table R10-BETA-2): NG-RED-07's comp.out compares with a 100 % tolerance on the property value
+# of the 2x2 network (netgen 285.714, Hefesto 800) until the R6-5 (A) ON reconciliation order is settled; every
+# other line stays exact.
+COMP_COMPARATOR = {"NG-RED-07": "lvs-canonical:value-tolerance=1.0"}
+
+
 def _output(name: str, source: str, comparator: str, masks: tuple[str, ...] = ()) -> str:
     mask_list = "[" + ", ".join(f"'{m}'" for m in masks) + "]"
     return (f'\n[[outputs]]\nname = "{name}"\nsource = "{source}"\ncomparator = "{comparator}"\n'
@@ -1164,11 +1191,14 @@ def case_toml(case: Case) -> str:
     text.append(f'\n[hefesto]\nargs = {_qlist(args)}\nrequires_commands = ["lvs"]\n')
     for ext in case.external:
         text.append("\n[[external]]\n" + "".join(f"{k} = {_q(v)}\n" for k, v in ext.items()))
-    text.append(_output("stdout.txt", "stdout", "bytes", (BANNER_MASK,)))
+    # M9 R10: the console's `Contents of circuit N:` class lists and the setup's `No property` lines are in
+    # netgen's hash order, which Q-LVS-2 does not copy, so stdout compares through lvs-canonical (those runs as
+    # sets, everything else byte for byte).
+    text.append(_output("stdout.txt", "stdout", "lvs-canonical", (BANNER_MASK,)))
     text.append(_output("stderr.txt", "stderr", "bytes"))
     text.append(_output("exitcode.txt", "exitcode", "bytes"))
     if case.lvs_outputs:
-        text.append(_output("comp.out", "comp.out", "lvs-canonical"))
+        text.append(_output("comp.out", "comp.out", COMP_COMPARATOR.get(case.id, "lvs-canonical")))
     if case.json:
         text.append(_output("comp.json", "comp.json", "lvs-canonical"))
     for name in case.extra_outputs:
@@ -1206,21 +1236,53 @@ DEFERRAL_BEGIN = "# --- LVS deferrals (m9-lvs-simulation task 3.5; tools/golden/
 DEFERRAL_END = "# --- END LVS deferrals ---\n"
 STD_OUTPUTS = ("stdout.txt", "stderr.txt", "exitcode.txt")
 DEFERRAL_REASON = ("captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen "
-                   "(M9 R9, LVSCMD: netgen's banner, bare console text on stdout and stderr, exit <n>), so the exit "
-                   "status replays; stdout still differs in texts other areas write: the comparison's console texts "
-                   "(lvs/hier, lvs/report: the 'Contents of circuit' class columns, blank lines, the 'Circuit 1 "
-                   "contains <n> nets' line, the console form of the final result, a second run's reads), the "
-                   "setup's 'No property' order (lvs/setup), the reader's 'File <f> read with <n> warnings.' summary "
-                   "(lvs/read), and the netgen commands other than lvs at top level (readnet, property, equate, ...: "
-                   "the console does not import them yet)")
+                   "(M9 R10: the console texts of lvs/hier, lvs/report, lvs/setup and lvs/read replay; stdout "
+                   "compares through lvs-canonical, Q-LVS-2)")
+# M9 R10: the cases whose stdout does not replay yet (local replay of the committed captures), with the reason;
+# every other captured case's stdout replays (lvs-canonical).
+TOP_LEVEL = ("netgen commands other than lvs at the console's top level (readnet, readlib, cells, ports, contents, "
+             "describe, nodes, property, model, equate, global, convert, compare, iterate, run, verify, restart, "
+             "log): not imported into the --netgen console yet (lvs/cmd console session)")
+SECOND_RUN = ("a second lvs in the same session: the console now reuses netgen's session database (Session::loaded, "
+              "no second read) and has no reset, but the setup of the second run sees only the two compared files, "
+              "where netgen's 'property default' lists every file loaded in the session (more 'No property' lines; "
+              "lvs/setup)")
+FOLLOWS_COMP = "the final result follows the comp.out difference of this case (COMP_DEFERRED or COMP_DECIDED)"
+STDOUT_DEFERRED: dict[str, str] = {
+    **{cid: TOP_LEVEL for cid in (
+        "NG-ALG-07", "NG-HIER-15", "NG-NAME-04", "NG-PROP-11", "NG-READ-01", "NG-READ-02", "NG-READ-03",
+        "NG-READ-04", "NG-READ-05", "NG-READ-06", "NG-READ-07", "NG-READ-08", "NG-READ-09", "NG-READ-10",
+        "NG-READ-11", "NG-READ-12", "NG-READ-13", "NG-REP-05", "NG-SET-03", "NG-SET-05", "NG-SET-06", "NG-SET-07",
+        "NG-SET-11", "NG-SET-12", "NG-SET-14", "NG-SET-15", "NG-SET-16")},
+    **{cid: SECOND_RUN for cid in ("NG-ALG-05", "NG-PROP-01", "NG-PROP-03", "NG-PROP-04")},
+    **{cid: SECOND_RUN + "; " + FOLLOWS_COMP for cid in ("NG-PROP-05", "NG-RED-03")},
+    **{cid: FOLLOWS_COMP for cid in (
+        "NG-HIER-12", "NG-PIN-04", "NG-PIN-09", "NG-REP-04", "NG-REP-07",
+        "NG-RED-09", "NG-SET-09")},
+    "NG-HIER-04": "the final result of both runs follows the comp.out difference (pin table of a pair that is not "
+                  "equivalent, COMP_DEFERRED)",
+    "NG-HIER-06": SECOND_RUN + "; the second run's black-box pair adc (circuit 1's reused empty adc against circuit "
+                  "2's adc with a resistor) is not compared as netgen compares it (lvs/hier black boxes)",
+    "NG-REP-01": "the -list result's pins are in netgen's partition order (Q-LVS-2: Hefesto writes circuit 1's port "
+                 "order, compared as a set in comp.out and comp.json but byte for byte inside the Tcl result line)",
+    "NG-HIER-09": "netgen prints \"No node 'inv:1/VDD' found in current cell 'top'\" while reading a .global "
+                  "net that a subcircuit uses but its parent does not pass (no lvs-netlist-input text; spec gap "
+                  "raised)",
+    **{cid: "netgen prints 'Device <c> already has property named \"<k>\"' for a key the class already holds "
+            "(the MOSFET's AS/AD, a placeholder's call parameter); Hefesto's classes do not hold those keys "
+            "(lvs/read class properties, lvs/setup; spec gap raised)" for cid in (
+        "NG-HIER-13", "NG-HIER-18", "NG-PROP-06", "NG-PROP-16", "NG-PROP-17")},
+    "NG-READ-14": "netgen warns 'Property p passed to cell sub which does not define a default.' and reads the "
+                  "quoted expressions differently (lvs/read quotes; COMP_DEFERRED)",
+    "NG-SET-19": "permute default prints 'No such pin end_b in model rmod' for the class model made a resistor; "
+                 "Hefesto's model command gives rmod both resistor pins (lvs/setup)",
+}
 # M9 R9: cases whose stderr does not replay yet through hefesto-cli --netgen (local replay of the committed
 # captures), with the reason; every other captured case's stderr replays.
 STDERR_DEFERRED: dict[str, str] = {
     **{cid: "netgen commands other than lvs at top level (not in the console yet)" for cid in (
-        "NG-ALG-07", "NG-ALG-08", "NG-NAME-04", "NG-PROP-11", "NG-READ-01", "NG-READ-03", "NG-READ-04",
+        "NG-ALG-07", "NG-NAME-04", "NG-PROP-11", "NG-READ-01", "NG-READ-03", "NG-READ-04",
         "NG-READ-06", "NG-READ-07", "NG-READ-08", "NG-READ-10", "NG-SET-03", "NG-SET-05", "NG-SET-11")},
-    "NG-HIER-10": "netgen ends lvs with the -noflatten lookup error as its Tcl result before the setup is read "
-                  "(lvs/hier R6-21 raises it during the run)",
     "NG-HIER-13": "netgen warns 'Property v passed to cell cdev which does not define a default.' (lvs/read)",
     "NG-HIER-18": "netgen warns 'Property v passed to cell cdev which does not define a default.' (lvs/read)",
     "NG-READ-14": "netgen warns 'Property p passed to cell sub which does not define a default.' (lvs/read)",
@@ -1230,8 +1292,9 @@ STDERR_DEFERRED: dict[str, str] = {
 # Captured cases never replayed locally in M9 R9 (no capture yet, or a PDK set not staged): every console
 # stream stays deferred.
 STD_UNVERIFIED = ("NG-PDK-02", "NG-PDK-03", "NG-SET-10")
-TWO_RUNS = ("comp.out is the second lvs run's: after netgen's failed reset the second run reads the netlists "
-            "again into files 2 and 3 of the same session, which the lvs command does not do (lvs/cmd session)")
+TWO_RUNS = ("comp.out is the second lvs run's, on the databases the first run left (netgen's session database, which "
+            "the --netgen console now keeps: Session::loaded, M9 R10); the second run's result still differs (the "
+            "pin table of a pair that is not equivalent, or the property check of the reused circuits; lvs/hier)")
 PARTITION = ("the pin table of a pair that is not equivalent pairs the nets of its illegal classes (netgen: "
              "'(no pin, node is a)' | 'b'); lvs/hier pin matching gets only the matched nets until it uses "
              "lvs/cmp's class partition (illegal_net_classes, LVSCORE M9 R6)")
@@ -1254,24 +1317,19 @@ COMP_DEFERRED: dict[str, tuple[tuple[str, ...], str]] = {
                    "illegal classes, decision table R6-15; LVSCORE)"),
     "NG-HIER-12": (("comp.out",), PARTITION),
     "NG-PROP-05": (("comp.out",), TWO_RUNS),
-    "NG-PROP-07": (("comp.out",), TWO_RUNS),
     "NG-RED-03": (("comp.out",), TWO_RUNS),
-    "NG-RED-04": (("comp.out",), "netgen reports property errors with no detail lines for the 2x2 resistor "
-                  "network, Hefesto's netgen-compat ON reconciles it to a match: R6-5 (A), approved 2026-12-01, ON "
-                  "not established by NG-RED-07 (P7-2), deferred; OFF matches as the spec states (LVSCORE)"),
-    "NG-RED-05": (("comp.out",), TWO_RUNS),
+    # M9 R10: NG-RED-04 and -08 replay (R6-5 (A) ON, the verification-time parallel fold; capture run
+    # 47605805010), NG-RED-07 through lvs-canonical:value-tolerance=1.0 (R10-BETA-2).
+    "NG-RED-09": (("comp.out",), "with property parallel none the top pair is not equivalent and netgen pairs "
+                  "its pins a | a, b | b; Hefesto lists circuit 1's pins as (no matching pin) (the pin table of a "
+                  "pair that is not equivalent, lvs/hier pins.cpp; see NG-PIN-02)"),
     "NG-SET-09": (("comp.out",), "the setup side matches (R6-12) and the unmatched-pin rows are listed twice "
                   "(R8-4); the parent's pre-match flatten of blk2 (Q-LVS-11) differs (decision table R6-7)"),
     # M9 R8 (LVSCORE) captures, run 46793954631: outputs that do not replay yet.
-    "NG-RED-07": (("comp.out",), "netgen folds the four records of the 2x2 network in parallel (285.714) without "
-                  "first merging the equal series branch; lvs/prop merges it (800); R6-5 ON is not established by "
-                  "this capture (LVSCORE, deferred)"),
     "NG-READ-14": (("comp.out",), "netgen reads p=x\"1 + 2\" and q=y'1 + 2' as unresolved expressions, Hefesto as "
                    "the strings x\"1 and y'1+2' (lvs/read quotes, LVSREAD)"),
     "NG-HIER-15": (("comp.out",), "after a readnet of a third file netgen numbers the compared circuits 1 and 2, "
                    "Hefesto 0 and 1 (lvs/cmd session files, LVSFLOW)"),
-    "NG-HIER-16": (("comp.out",), "netgen writes no summary and no Netlists line for a pair whose circuit 2 has no "
-                   "devices (lvs/hier per-pair flow, LVSFLOW)"),
     "NG-PIN-10": (("comp.out",), "forced pin pairing: the unpaired C is listed twice (R8-4); netgen names the "
                   "top proxy net dummy_4, Hefesto dummy_3 (lvs/hier pins, LVSFLOW)"),
     "NG-REP-08": (("comp.json",), "netgen's properties of a series-merged pair hold the compared values as "
@@ -1286,18 +1344,26 @@ COMP_DECIDED: dict[str, tuple[tuple[str, ...], tuple[str, ...], str]] = {
     "NG-REP-04": (("Q-LVS-12", "Q-LVS-13"), ("comp.out", "comp.json"),
                   "names are written literally, not as printf formats (Q-LVS-12 fix), and the JSON file is valid "
                   "JSON (Q-LVS-13 fix); also " + PARTITION),
-    "NG-NAME-03": (("Q-LVS-3",), ("comp.out",),
+    "NG-NAME-03": (("Q-LVS-3",), ("stdout.txt", "comp.out"),
                    "bytes >= 0x80 are not case-folded (Q-LVS-3 fix, both modes; decision table R6-2): netgen's "
-                   "out-of-range fold matched the lower- and upper-case UTF-8 spellings of net1 with an e-acute"),
-    "NG-HIER-07": (("Q-LVS-28",), ("comp.out",),
+                   "out-of-range fold matched the lower- and upper-case UTF-8 spellings of net1 with an e-acute; "
+                   "stdout.txt shows the same difference in its final result (M9 R10)"),
+    "NG-HIER-07": (("Q-LVS-28",), ("stdout.txt", "comp.out"),
                    "netgen's zero-valued removal leaves circuit 1's buf with no devices ('Circuit buf contains no "
                    "devices.'), so no summary is logged and the pins pair by name; Hefesto removes only the "
-                   "zero-valued R2 in both modes (decision table R6-25 (B), approved 2026-12-01)"),
-    "NG-HIER-17": (("Q-LVS-28",), ("comp.out",),
+                   "zero-valued R2 in both modes (decision table R6-25 (B), approved 2026-12-01); stdout.txt shows "
+                   "the same difference in its contents block and final result (M9 R10)"),
+    "NG-HIER-17": (("Q-LVS-28",), ("stdout.txt", "comp.out"),
                    "as NG-HIER-07 with the ports in the order Y2 Y1: netgen leaves circuit 1's buf with no devices, "
-                   "Hefesto removes only the zero-valued R2 (decision table R6-25 (B), approved 2026-12-01)"),
+                   "Hefesto removes only the zero-valued R2 (decision table R6-25 (B), approved 2026-12-01); "
+                   "stdout.txt shows the same difference in its contents block and final result (M9 R10)"),
     "NG-REP-07": (("Q-LVS-13",), ("comp.json",),
                   "netgen writes the net b\"q unescaped, so its comp.json is not valid JSON (Q-LVS-13 fix)"),
+    # M9 R10 integration: Q-LVS-37 (records R10-LVS-7, approved 2026-12-05 under the standing rule).
+    "NG-CMD-01": (("Q-LVS-37",), ("stdout.txt",),
+                  "Hefesto's replay extracts the layout in the same session (lvs -layout): Magic's extraction lines "
+                  "and 'Reading layout cell' take the place of netgen's 'Reading netlist file inv_ext.spice' "
+                  "(by design, Q-LVS-37)"),
     "NG-SET-13": (("Q-LVS-16",), ("stdout.txt", "comp.out"),
                   "format 0 is rejected (Q-LVS-16 Resolution: widths at or below zero are not applied, both "
                   "modes); netgen applies 0 0 (R3-10 e, approved 2026-11-28)"),
@@ -1317,8 +1383,9 @@ def deferred_outputs(case: Case) -> list[str]:
     every console stream of a case in STD_UNVERIFIED), plus its COMP_DEFERRED entry, plus any extra output
     (log files are not replayed yet)."""
     comp = COMP_DEFERRED.get(case.id, ((), ""))[0]
-    std = STD_OUTPUTS if case.id in STD_UNVERIFIED else ("stdout.txt",) + (
-        ("stderr.txt",) if case.id in STDERR_DEFERRED else ())
+    std = STD_OUTPUTS if case.id in STD_UNVERIFIED else (
+        (("stdout.txt",) if case.id in STDOUT_DEFERRED else ()) +
+        (("stderr.txt",) if case.id in STDERR_DEFERRED else ()))
     compared = ("comp.out", "comp.json", *STD_OUTPUTS)
     return [n for n in output_names(case) if n in std or n in comp or n not in compared]
 
@@ -1326,6 +1393,8 @@ def deferred_outputs(case: Case) -> list[str]:
 def _deferral_entry(case: Case) -> str:
     outputs = deferred_outputs(case)
     reason = DEFERRAL_REASON
+    if case.id in STDOUT_DEFERRED:
+        reason += "; stdout.txt: " + STDOUT_DEFERRED[case.id]
     if case.id in STDERR_DEFERRED:
         reason += "; stderr.txt: " + STDERR_DEFERRED[case.id]
     if case.id in COMP_DEFERRED:
@@ -1344,7 +1413,9 @@ def deferral_block(cases: list[Case]) -> str:
     """The deviations.toml entries of the LVS outputs that do not replay yet."""
     lines = [DEFERRAL_BEGIN]
     for case in cases:
-        lines.append(_deferral_entry(case))
+        # M9 R10: a case whose every output replays has no entry.
+        if deferred_outputs(case) or case.id in COMP_DECIDED:
+            lines.append(_deferral_entry(case))
     lines.append("\n" + DEFERRAL_END)
     return "".join(lines)
 

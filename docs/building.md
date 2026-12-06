@@ -376,6 +376,35 @@ stat_param_as_func` restores the ngspice-47 behaviour). The golden capture
 image builds the same series from its synced copy
 (`tools/golden/container/ngspice/`).
 
+### OpenVAF and the compiled-in OSDI models
+
+OpenVAF-reloaded is a build-time tool only (GPL-3.0, never shipped; `THIRD_PARTY_NOTICES.md`). It
+compiles the six IHP sg13g2 Verilog-A models of the `ihp-ngspice` data set
+(`libs.tech/verilog-a`) to OSDI objects that `third_party/ngspice/tools/osdi_static.py` registers
+statically; configure the library with `-DHEFESTO_NGSPICE_OSDI_DIR=<dir>` to link them
+(`third_party/ngspice/README.md`, "OSDI modules"; `ngspice.yml` job `openvaf`). Without it the
+library has no built-in sg13g2 models and IHP decks that need them fail to load.
+
+### Desktop Beta steps and the M9 benchmarks
+
+The Beta chain of task 20.2 runs per PDK as CTests `e2e.beta.<pdk>.<step>` (`tests/e2e/beta/run_beta.py`):
+`layout`, `schematic`, `simulate`, `extract`, `lvs`, `lvs-sch`, `lvs-broken` and `postlayout` (the drawn
+`beta_inv` with `rc` parasitics in the FO4 testbench, `tpd` within 30 % of the schematic run). `simulate`
+and `postlayout` need an engine build (`-DHEFESTO_BUILD_NGSPICE=ON`, targets `hefesto-simd` and
+`hefesto-ngspice-adapter`) and the `<pdk>-ngspice` sets; a step whose engine or data set is missing
+exits 77 (skipped):
+
+```sh
+python3 scripts/fetch_pdk.py sky130 gf180mcu ihp sky130-xschem gf180mcu-xschem ihp-xschem \
+    gf180mcu-netgen ihp-netgen sky130-ngspice gf180mcu-ngspice ihp-ngspice --cli build/macos-debug/src/cli/hefesto-cli
+ctest --test-dir build/macos-debug -L beta --output-on-failure
+```
+
+`bench/lvs/lvs_bench.py` (LVS instruction counts against netgen, callgrind, x86_64 runner) and
+`bench/sim/sim_bench.py` (simulation overhead against ngspice's `rusage`, Monte Carlo scaling,
+`measured` storage) are the M9 benchmarks (design D21); `perf.yml` jobs `lvs-bench` and `sim-bench`
+run them, and their scripts say how to run them locally.
+
 ### Replacing the ngspice library
 
 The library is replaceable by the user (`hefesto-licensing`; design D2 of

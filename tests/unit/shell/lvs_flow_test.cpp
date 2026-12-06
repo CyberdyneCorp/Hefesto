@@ -15,11 +15,13 @@
 
 #include <atomic>
 #include <chrono>
+#include <memory>
 #include <optional>
 #include <string>
 #include <thread>
 #include <vector>
 
+#include "hefesto/db/cell.hpp"
 #include "hefesto/editor/editor_state.hpp"
 #include "hefesto/lvs/cmd/lvs_command.hpp"
 #include "hefesto/lvs/cmd/run_host.hpp"
@@ -27,6 +29,7 @@
 #include "hefesto/platform/task_executor.hpp"
 #include "hefesto/shell/lvs_job_host.hpp"
 #include "hefesto/shell/lvs_status.hpp"
+#include "hefesto/undo/undo_log.hpp"
 
 using namespace hefesto;
 using namespace hefesto::shell;
@@ -288,22 +291,69 @@ TEST_CASE("Run LVS's schematic lvs during a run asks to replace it", "[cap:lvs-c
 
 // ------------------------------------------------------------ the chip
 
+namespace {
+
+// An undo event of `cell` (nullptr: a step that changes no cell, such as a
+// box change or a testbench edit).
+class CellEvent final : public undo::Event {
+ public:
+  explicit CellEvent(const db::CellDef* cell) : cell_(cell) {}
+  void undo(editor::EditorState&) override {}
+  void redo(editor::EditorState&) override {}
+  [[nodiscard]] std::string describe() const override { return "cell event"; }
+  [[nodiscard]] bool references(const db::CellDef& def) const override { return &def == cell_; }
+
+ private:
+  const db::CellDef* cell_;
+};
+
+void cell_step(undo::UndoLog& log, const db::CellDef* cell) {
+  log.record(std::make_unique<CellEvent>(cell));
+  REQUIRE(log.close_step());
+}
+
+}  // namespace
+
 TEST_CASE("The LVS chip turns stale after an edit and clears on a rerun", "[cap:lvs-command][req:LVS status chip]") {
   GatedExecutor tasks{true};
+  editor::EditorState editor;
+  db::CellDef* inv = editor.cells.create("inv", 4).value();
+  db::CellDef* other = editor.cells.create("other", 4).value();
   lvs::Session session;
   LvsEditWatch watch{session};
-  CHECK(watch.note_update(undo::StepMark{0, 0, 0}, "inv") == 0);  // takes the mark
+  CHECK(watch.note_update(editor.undo, inv) == 0);  // takes the mark
   REQUIRE(lvs::run_job(tasks, session, job_for("inv", {"inv"}), {}).ok());
   CHECK(lvs_chip(lvs::layout_chip(session, "inv", nullptr)) == StatusChip{StatusKind::success, "LVS match"});
-  CHECK(watch.note_update(undo::StepMark{0, 0, 0}, "inv") == 0);  // no edit (a view command)
-  CHECK(watch.note_update(undo::StepMark{0, 0, 1}, "other") == 0);  // an edit of another cell
+  CHECK(watch.note_update(editor.undo, inv) == 0);  // no edit (a view command)
+  cell_step(editor.undo, other);
+  CHECK(watch.note_update(editor.undo, other) == 0);  // an edit of another cell
   CHECK(lvs::layout_chip(session, "inv", nullptr).text == "LVS match");
-  CHECK(watch.note_update(undo::StepMark{0, 0, 2}, "inv") == 1);  // paint metal1 in inv
+  cell_step(editor.undo, inv);
+  CHECK(watch.note_update(editor.undo, inv) == 1);  // paint metal1 in inv
   CHECK(lvs_chip(lvs::layout_chip(session, "inv", nullptr)) == StatusChip{StatusKind::warning, "LVS stale"});
   REQUIRE(lvs::run_job(tasks, session, job_for("inv", {"inv"}), {}).ok());
   CHECK(lvs::layout_chip(session, "inv", nullptr).text == "LVS match");
-  CHECK(watch.note_update(undo::StepMark{0, 0, 1}, "inv") == 1);  // an undo is an edit too
+  REQUIRE(editor.undo.undo(editor).ok());
+  CHECK(watch.note_update(editor.undo, inv) == 1);  // an undo is an edit too
   CHECK(lvs::layout_chip(session, "inv", nullptr).text == "LVS stale");
+}
+
+TEST_CASE("A step that changes no cell leaves the LVS result current", "[cap:lvs-command][req:LVS status chip]") {
+  // Decision SO-1 (A), approved 2026-12-04: a box change, a `sim` testbench
+  // edit or an `lvs probe` from the result browser moves the undo log but
+  // names no cell, so the run stays current (it turned stale before M9 R10).
+  GatedExecutor tasks{true};
+  editor::EditorState editor;
+  db::CellDef* inv = editor.cells.create("inv", 4).value();
+  lvs::Session session;
+  LvsEditWatch watch{session};
+  CHECK(watch.note_update(editor.undo, inv) == 0);
+  REQUIRE(lvs::run_job(tasks, session, job_for("inv", {"inv"}), {}).ok());
+  cell_step(editor.undo, nullptr);  // a box change
+  CHECK(watch.note_update(editor.undo, inv) == 0);
+  REQUIRE(editor.undo.undo(editor).ok());  // undo of the box change
+  CHECK(watch.note_update(editor.undo, inv) == 0);
+  CHECK(lvs::layout_chip(session, "inv", nullptr).text == "LVS match");
 }
 
 TEST_CASE("The LVS chip's six states", "[cap:lvs-command][req:LVS status chip]") {

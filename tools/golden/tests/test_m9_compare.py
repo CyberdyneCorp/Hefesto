@@ -115,12 +115,58 @@ class LvsCanonical(unittest.TestCase):
     def test_final_result_block_is_byte_for_byte(self):
         self.assertFalse(lvs_equal(report(BASE_ROWS), report(BASE_ROWS).replace(b"do not match", b"match")))
 
+    def test_console_class_lists_and_property_messages_are_sets(self):
+        # M9 R10, rule 6: the console's class lists and the setup's `No property` lines (Q-LVS-2).
+        console = (b"No property as found for device pmos\nNo property as found for device nmos\ndone\n"
+                   b"Contents of circuit 1:  Circuit: 'inv'\nCircuit inv contains 2 device instances.\n"
+                   b"  Class: pmos                  instances:   1\n  Class: nmos                  instances:   1\n"
+                   b"Circuit contains 4 nets.\n")
+        swapped = (console.replace(b"device pmos\nNo property as found for device nmos",
+                                   b"device nmos\nNo property as found for device pmos")
+                   .replace(b"pmos                  instances:   1\n  Class: nmos",
+                            b"nmos                  instances:   1\n  Class: pmos"))
+        self.assertNotEqual(console, swapped)
+        self.assertTrue(lvs_equal(console, swapped))
+        self.assertFalse(lvs_equal(console, console.replace(b"instances:   1\n  Class: nmos", b"instances:   2\n"
+                                                                                                b"  Class: nmos")))
+        self.assertFalse(lvs_equal(console, console.replace(b"done", b"Done")))
+
 
 def comp_json(devices1, devices2, nets=(4, 4), pins=(["A", "Y"], ["A", "Y"])) -> bytes:
     pair = {"name": ["inv2", "inv2"], "devices": [devices1, devices2], "nets": list(nets),
             "badnets": [[[["A", [["nfet", "gate", 1], ["pfet", "gate", 1]]]], [["A", [["pfet", "gate", 2]]]]]],
             "badelements": [], "pins": [list(pins[0]), list(pins[1])]}
     return json.dumps([pair], indent=2).encode()
+
+
+class LvsCanonicalValueTolerance(unittest.TestCase):
+    """M9 R10 (decision table R10-BETA-2): ``lvs-canonical:value-tolerance=<t>`` for NG-RED-07."""
+
+    NAME = "lvs-canonical:value-tolerance=1.0"
+
+    @staticmethod
+    def report(value: str, delta: str, verdict: str = "Netlists match uniquely with property errors.") -> bytes:
+        return ("r:1 vs. r:1:\n"
+                f" value circuit1: {value}   circuit2: 1000   (delta={delta}, cutoff=1%)\n\n"
+                f"{verdict}\n").encode()
+
+    def test_registered(self):
+        self.assertIn(self.NAME, COMPARATORS)
+        self.assertIn(self.NAME, PAIRWISE)
+        self.assertNotIn("lvs-canonical:value-tolerance=x", PAIRWISE)
+
+    def test_value_within_the_tolerance_passes(self):
+        self.assertTrue(compare_bytes(self.report("285.714", "111%"), self.report("800", "22.2%"), self.NAME).equal)
+
+    def test_value_beyond_the_tolerance_fails(self):
+        tight = "lvs-canonical:value-tolerance=0.5"
+        self.assertFalse(compare_bytes(self.report("285.714", "111%"), self.report("800", "22.2%"), tight).equal)
+
+    def test_other_lines_stay_exact(self):
+        changed = self.report("800", "22.2%", verdict="Netlists match uniquely.")
+        self.assertFalse(compare_bytes(self.report("285.714", "111%"), changed, self.NAME).equal)
+        other_key = self.report("800", "22.2%").replace(b" value ", b" w ")
+        self.assertFalse(compare_bytes(self.report("285.714", "111%"), other_key, self.NAME).equal)
 
 
 class LvsCanonicalJson(unittest.TestCase):

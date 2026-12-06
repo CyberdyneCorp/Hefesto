@@ -113,6 +113,18 @@ Compatibility: native
 - **WHEN** the 1 000-device `rc` deck is run in `sim-bench`
 - **THEN** the job's wall time minus ngspice's analysis time SHALL be at most 10 % of ngspice's analysis time
 
+#### Scenario: LVS benchmark isolates the comparison
+- **GIVEN** a workload of `bench/lvs/lvs_bench.py` and its base script, which only starts the tool and quits, and its op script, which runs `lvs` on the workload's two netlists
+- **WHEN** both scripts run under callgrind in Hefesto and in netgen
+- **THEN** each tool's count SHALL be its op count minus its base count, with no per-function filter
+
+#### Scenario: Monte Carlo scaling
+- **GIVEN** a runner with `p` physical cores
+- **WHEN** `sim-bench` runs the 1 000-sample Monte Carlo deck with 1 worker and with `w` workers for each `w` from 2 to `min(4, p − 1)`
+- **THEN** each run with `w` workers SHALL take at most 1 / (0.6 × `w`) of the one-worker time
+
+As implemented (M9 R10; rows R10-PERF-1 and R10-PERF-2, approved 2026-12-05): `perf.yml` jobs `lvs-bench` and `sim-bench`. Hefesto has no command that only reads netlists, so the LVS base script starts and quits the tool and both tools' op counts include reading the netlists and evaluating the (empty) setup. Until a pinned data set holds the SPICE netlist of `sky130_fd_sc_hd`, the library workload is a generated library of 400 standard-cell-like subcircuits compared cell by cell. The 1M-device workload runs on the weekly schedule and on dispatch. ngspice's analysis time is taken from the pinned ngspice executable of the same build (`rusage all` (its `Total analysis time`)) on the same deck, and Hefesto's job time is the wall time of the script that runs the job minus that of the same script without it; the inverter deck uses built-in level-1 models.
+
 ### Requirement: Plot and maze-route throughput
 Plotting and maze routing SHALL meet these gates, tracked in CI (`perf.yml` jobs `plot-bench` and `route-bench`):
 - **Plot.** On the Linux x86_64 runner, `plot postscript` and `plot pnm <file> 4000` of the `block` workload of `bench/drc/drc_bench.py` (every `sky130_fd_sc_hd` cell placed once, in rows) SHALL each take at most Magic 8.3.694's callgrind instruction count for the same command, measured by subtraction (the script with the plot minus the same script without it). Once Hefesto's count for a command is recorded as its baseline, the command SHALL take at most that baseline + 2 %. Peak memory of `plot pnm` SHALL stay within `pnmmaxmem` plus 64 MiB.

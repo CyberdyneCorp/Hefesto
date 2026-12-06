@@ -25,10 +25,14 @@ namespace hefesto::lvs {
 
 /// A piece of the run's output, written as is (it carries its own line
 /// ends). `console_only` text never reaches the log ("Log and console
-/// routing").
+/// routing"). `echoed` log text also reaches the console while the log is
+/// open: the texts netgen's `lvs` writes to both (`  Continuing with
+/// black-boxed subcircuits <a> <b>`, `  Flattening non-matched subcircuits
+/// <a> <b>`; added in M9 R10).
 struct OutputText {
   std::string text;
   bool console_only = false;
+  bool echoed = false;
 
   friend bool operator==(const OutputText&, const OutputText&) = default;
 };

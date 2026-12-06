@@ -1,0 +1,13 @@
+* SIMADV-MC-12 reference deck tb: input/tb.cir plus its control block
+* SPDX-License-Identifier: Apache-2.0
+* Copyright 2026 The Hefesto Authors
+.param rload=10k
+V1 in 0 1
+R1 in out 10k
+R2 out 0 {rload}
+.op
+.control
+set numdgt=12
+run
+.endc
+.end

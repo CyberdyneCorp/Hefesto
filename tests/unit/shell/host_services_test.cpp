@@ -82,4 +82,16 @@ TEST_CASE("without host services the session stays hermetic", "[cap:hefesto-file
                                              .inline_tasks = true});
   CHECK(core.install_host() == nullptr);
   CHECK_FALSE(core.services().processes.supported());
+  CHECK_FALSE(core.services().workers.supported());
+}
+
+TEST_CASE("a desktop session installs the POSIX worker host",
+          "[cap:hefesto-architecture][req:Long-lived worker processes]") {
+  // m9 task 5.3 (M9 R10): the desktop shell starts simulation workers as hefesto-cli does; before, it kept the
+  // core's unsupported host, so the Simulate button could never start hefesto-simd.
+  TempDir dir;
+  CoreSession core(platform::PortableOptions{.storage_root = dir.path / "storage", .pdk_roots = {}, .in_memory = false,
+                                             .inline_tasks = true},
+                   std::nullopt, HostServices{true, dir.path / "pdks"});
+  CHECK(core.services().workers.supported());
 }

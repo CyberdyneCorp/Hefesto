@@ -73,7 +73,7 @@ masks = []
 [[outputs]]
 name = "lvs.out"
 source = "out/lvs.out"
-comparator = "bytes"
+comparator = "lvs-canonical"
 masks = []
 
 [[outputs]]

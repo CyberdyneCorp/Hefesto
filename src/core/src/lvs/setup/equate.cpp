@@ -121,6 +121,29 @@ cmd::CommandResult classes(Runtime& runtime, std::span<const std::string> args, 
 
 cmd::CommandResult pin_lists(Runtime& runtime, std::span<const std::string> args);
 
+namespace {
+
+/// `equate nodes` and `equate elements` while the setup file is evaluated,
+/// before any comparison graph exists: netgen's messages on stderr and no
+/// Tcl error (lvs-comparison-algorithm "Forced equivalences", paragraph "In
+/// a setup file"; NG-ALG-08; M9 R10).
+cmd::CommandResult before_comparison(Runtime& runtime, bool nodes, std::span<const std::string> rest) {
+  if (nodes) {
+    runtime.print_error("Cell has no nodes.");
+    return cmd::CommandResult::success();
+  }
+  // `equate elements <cell1> <e1> <cell2> <e2>` or `equate elements <e1> <e2>`.
+  if (rest.size() != 5 && rest.size() != 3) {
+    return wrong_args("equate elements [<cell1>] <element1> [<cell2>] <element2>");
+  }
+  const std::string& first = rest.size() == 5 ? rest[2] : rest[1];
+  const std::string& second = rest.size() == 5 ? rest[4] : rest[2];
+  runtime.print_error("Equate elements:  cell " + first + " and/or " + second + " has no elements.");
+  return cmd::CommandResult::success();
+}
+
+}  // namespace
+
 cmd::CommandResult equate_command(Runtime& runtime, const Words& words) {
   const bool unique = !words.empty() && words[0] == "-unique";
   const std::span<const std::string> rest{words.begin() + (unique ? 1 : 0), words.end()};
@@ -130,6 +153,9 @@ cmd::CommandResult equate_command(Runtime& runtime, const Words& words) {
   const auto kind = match_keyword(rest[0], kKinds);
   if (!kind) {
     return command_error(bad_option("option", rest[0], kKinds));
+  }
+  if (*kind == 0 || *kind == 1) {
+    return before_comparison(runtime, *kind == 0, rest);
   }
   if (*kind != 2) {
     return command_error("equate " + std::string{kKinds.at(*kind)} +

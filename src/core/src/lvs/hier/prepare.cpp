@@ -333,7 +333,7 @@ bool prematch_round(RunState& state, CellId cell1, CellId cell2, bool top) {
 
 }  // namespace
 
-void prepare_pair(RunState& state, CellId cell1, CellId cell2, bool top) {
+bool prepare_pair(RunState& state, CellId cell1, CellId cell2, bool top) {
   log_lines(state, remove_duplicate_ports(state.db1, cell1), true);
   log_lines(state, remove_duplicate_ports(state.db2, cell2), true);
   log_lines(state, declare_shorted_ports(state.db1, cell1), true);
@@ -341,22 +341,32 @@ void prepare_pair(RunState& state, CellId cell1, CellId cell2, bool top) {
   convert_globals(state.db1, cell1);
   convert_globals(state.db2, cell2);
   if (black_boxes(state, cell1, cell2)) {
-    return;
+    // The console shows the contents of a black-boxed pair of defined cells
+    // (NG-HIER-06's empty `adc`), not of two placeholders (NG-PDK-01).
+    const bool placeholders = state.db1.cells[cell1].flags.placeholder && state.db2.cells[cell2].flags.placeholder;
+    if (!placeholders) {
+      print_contents(state, cell1, cell2);
+    }
+    return placeholders;
   }
   flatten_unmatched(state, true, cell1);
   flatten_unmatched(state, false, cell2);
   for (std::size_t round = 0; round <= state.options.hierarchy_depth * 4; ++round) {
+    // Each compare attempt shows both circuits' contents on the console
+    // before pre-matching (NG-HIER-14, M9 R10).
+    print_contents(state, cell1, cell2);
     begin_attempt(state, cell1, cell2);
     if (state.halted() || !prematch_round(state, cell1, cell2, top)) {
-      return;
+      return false;
     }
     state.log("Making another compare attempt.");
-    state.console("Flattened mismatched instances and attempting compare again.");
+    state.text("\nFlattened mismatched instances and attempting compare again.\n", true);
     flatten_unmatched(state, true, cell1);
     flatten_unmatched(state, false, cell2);
   }
   state.result.diagnostics.push_back(diag::make(
       hier_codes::kFlattenRounds, "Pre-match flattening of " + state.db1.cells[cell1].name + " stopped."));
+  return false;
 }
 
 }  // namespace hefesto::lvs::hier_detail

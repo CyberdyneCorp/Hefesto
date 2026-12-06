@@ -152,6 +152,7 @@ target_link_libraries(hefesto_shell_desktop
   PRIVATE
     hefesto::platform_posix
     hefesto::platform_net
+    hefesto_worker_host_posix
     raven::raven
     nlohmann_json::nlohmann_json)
 hefesto_set_warnings(hefesto_shell_desktop)
@@ -229,3 +230,13 @@ target_sources(hefesto_shell_desktop PRIVATE
   src/digital_menu.cpp
   src/digital_place_model.cpp
   src/digital_supply_model.cpp)
+
+# M9 R10 (openspec/changes/m9-lvs-simulation task 17.2, Waveforms half, SHELL): the
+# waveform viewer model, waveform cross-probing, the Simulate button and testbench
+# panel, and the main window's Waveforms tab wiring.
+target_sources(hefesto_shell_desktop PRIVATE
+  src/sim_simulate.cpp
+  src/waveform_model.cpp
+  src/waveform_panel.cpp
+  src/waveform_probe.cpp
+  src/waveform_window.cpp)

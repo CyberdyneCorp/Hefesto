@@ -1,0 +1,9 @@
+* SIMADV-MEAS-09 deck p7 (Hefesto-authored, tools/golden/authoring/simadv_cases.py)
+* SPDX-License-Identifier: Apache-2.0
+* Copyright 2026 The Hefesto Authors
+.param r2=1700
+V1 in 0 1.8
+R1 in out 1k
+R2 out 0 {r2}
+.op
+.end

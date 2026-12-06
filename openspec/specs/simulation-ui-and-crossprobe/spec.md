@@ -63,6 +63,8 @@ Compatibility: native
 - **WHEN** the readout is shown
 - **THEN** it SHALL show ΔX = 10n s and 1/ΔX = 100M Hz
 
+As implemented (M9 R10, task 17.2): the desktop viewer is one panel (a card over the layout canvas, the Waveforms tab or `tab waveforms`); after each command it loads the newest job that is running or ended with vectors, whose first 8 vectors (the scale excepted) become traces; others are added by probing. A trace already shown (same job and vector) is replaced. The legend adds ` (<mode>)` to a complex trace. Click places cursor A, secondary click cursor B. The view-model is `shell::WaveformViewer` (toolkit-free); the `sim view`, `sim cursor` and `sim probe -selection` commands attach to it in a later round (SIMCMD), so these viewer actions are not yet recorded as commands.
+
 ### Requirement: Waveform rendering performance
 The viewer SHALL draw through the shared rendering interface (Metal on Apple platforms, Vulkan on Linux). When a trace has more samples than the panel has device pixels in its visible x range, it SHALL be drawn decimated: for each pixel column, the minimum and maximum of all samples in that column are drawn as a vertical span, and these spans are joined to the neighbouring columns. Peaks SHALL therefore never disappear at any zoom level. With 10 traces of 1 000 000 points each, pan and zoom SHALL keep the interactive frame rate of capability `hefesto-performance`.
 
@@ -191,12 +193,16 @@ Compatibility: native
 - **WHEN** the min-tech primitive `M1000` of `inv_0` in `buf` and the sky130 wrapped device `X1` (`sky130_fd_pr__nfet_01v8`) are probed
 - **THEN** the vectors SHALL be `i(@m.xdut.xinv_0.m1000[id])` and `i(@m.x1.msky130_fd_pr__nfet_01v8[id])`, with `[ib]`, `[ig]` and `[is]` beside `[id]`
 
+As implemented (M9 R10, task 17.2): the desktop's Probe takes the paint at the centre of the box in the current window and names the node on the selected paint's tile type at that point (LayoutSelection `type`; the first plane's paint when nothing selected covers it).
+
 ### Requirement: Highlighting the layout net of a trace
 Selecting a trace whose vector maps back to a net through the net-name map SHALL highlight that net's connected geometry in every layout window rooted at the DUT cell. The highlight uses the net-highlight mechanism of capability `hefesto-3d-visualization` in 3D views, and the selection highlight in 2D views. A trace with no net (a current, or a vector from a raw deck) SHALL highlight nothing and SHALL show `No layout net for <vector>`.
 
 Compatibility: native
 
 (Hefesto decision: docs/decisions/product.md#P-7)
+
+As implemented (M9 R10, task 17.2): the highlight is drawn by the highlight-layer client `sim-probe` (outline highlights, as the LVS probe) in the current window when its root is the job's DUT; a window rooted at another cell shows `Net <net> of <dut> is not in the shown layout <root>` and highlights nothing.
 
 #### Scenario: Trace to layout
 - **GIVEN** a trace of `out` from a job of DUT `inv`
@@ -325,7 +331,9 @@ Compatibility: native
 - **THEN** the full 600-byte name SHALL be resolved through the net name map, and the trace SHALL be added
 
 ### Requirement: Simulate button
-On desktop, the top bar's Simulate button SHALL open the testbench panel of the active document. When no engine can run, the button SHALL be disabled and its tooltip SHALL read `simulation engine unavailable: <reason>`. Examples are a missing `hefesto-simd` or `libngspice-hefesto`, or a worker that fails its handshake. Every other feature SHALL keep working.
+On desktop, the top bar's Simulate button SHALL open the testbench panel of the active document.
+
+As implemented (M9 R10, task 17.2; board `Waveforms.dc.html`): the button is enabled while the engine status is `unknown` or `available`; the panel lists the session's testbenches (DUT, PDK, corner, analysis cards) and offers Run (`sim run -wait`), Run corners (`sim run -all -wait`) and, with a schematic open, Simulate schematic (`schematic simulate -wait`), typed as command lines; when the run ends the Waveforms tab shows its traces. Without a testbench the panel says `No testbench: sim testbench new <name>, or open a schematic testbench`. When no engine can run, the button SHALL be disabled and its tooltip SHALL read `simulation engine unavailable: <reason>`. Examples are a missing `hefesto-simd` or `libngspice-hefesto`, or a worker that fails its handshake. Every other feature SHALL keep working.
 
 Compatibility: native
 

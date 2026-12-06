@@ -1457,3 +1457,103 @@ Branch `m9-round9-lvs` merges `m9-round9-lvs-cmd`, `-core`, `-schem` and `-shell
 - **Open items applied.** The `.sch` side of `lvs` is netlisted with `lvs_ignore` on (round-7 LVSCMD item; regression test "an LVS .sch side leaves out lvs_ignore instances", fails without the fix); Run LVS issues SCHEM's `schematic lvs -layout <cell>`; `ci.yml` job `beta-e2e` runs the Beta layout, schematic, extract, lvs-sch and lvs-broken steps on Linux with the netgen sets.
 - **Left open** (notes under tasks 12.1, 16.3, 17.2 and 20.2): `lvs probe` against the browser's shown document; the shared device-name rule in `probe.hpp`; missing-symbol warning for a Magic-mode `.sch` side; schematic places of an in-memory `.sch`; descending to another schematic file from the browser; the LVS browser capture step; `e2e.beta.ihp.lvs` (`mm_ok`).
 - **Fix pass (review of PR #169).** The desktop's R3-11 interception (`shell::is_lvs_line`) no longer matches `lvs probe` (a browser row or Clear highlights during a run neither asks nor cancels) and now matches `schematic lvs` other than `-tolayout`/`-toschematic` (Run LVS during a run asks to replace it). `lvs/prop`: the `M` x `S` fold of R8-3 ON and the parallel `M` sum saturate at the int64 range (`prop::count_product`, `count_sum`; a crafted `M=2^32 S=2^32` overflowed). `lvs probe` remembers failed (section, suffix) lookups per probed name and builds the section list once (a name whose instances match two prefix sections was exponential). `ProbeResult::layout_top` (additive) names the run's top layout cell and the desktop draws top-pair places only on it (R9-SHELL-3 amended). `schem::schematic_lvs_view` pairs a result only with the maps recorded with it (`Session::name_maps`), not `names1/names2`. The desktop matches a probed schematic by its normalised path (`shell::same_schematic`), not its file name. `run_beta.py` no longer passes a failing `lvs probe`; the schematic-place NOTE sits behind `SCHEMATIC_PROBE_KNOWN_GAP`. R8-13's "holds no device" is worded "holds no instance" as the code does (proposed row R9-CORE-2). Each bug fix has a regression test.
+
+## As landed (SIMADV/SIMMEAS, M9 R10)
+
+Branch `m9-round10-simadv` (team: either).
+
+- **SIMMEAS (task 15.4).** `sim/meas/` replaces the 22-line scaffold: `meas.hpp` (`Measurement`, `parse_measurement`, `measure`, `evaluate_point`, `check_measurements`, the debug-build `.meas` cross-check `kMeasCrossCheck`/`cross_check`/`ngspice_measure_values`, `plots_of`; the scaffold's `evaluate_measurements`/`statistics` now work), `expr.hpp` (recursive-descent parser of the spec grammar, binary64 evaluator with no-value reasons), `import.hpp` (`.meas`/`.control meas` mapping table, `+` continuations, unsupported forms `SIM-MEAS-005`), `stats.hpp` (`CompensatedSum` (Neumaier, point-index order), spec outcomes and margins over `verdict.hpp`'s limits, `describe`, percentiles, `wilson_yield`, `capability` with the normality note, Sturges histograms with shared edges, Pearson/Spearman, `format_g17`), `export.hpp` (points.csv, statistics.csv, JSON), `runset_eval.hpp` (a run set's values, specification outcomes at each point's corner, counted points, groups per corner then `all`, yield, the corner matrix). Codes `SIM-MEAS-001`..`010`. The waveform viewer (17.2) reads `runset_eval.hpp`; the headers are additive.
+- **Commands.** `sim meas add|expr|delete|list|eval`, `sim spec add|override|delete|list` and `sim stats <rs> [<m>] [-group]|yield|corr|export` (`sim/cmd/meas_cmds.cpp`); definitions live in `TestbenchExtras::measurements`/`specs`, are saved in testbench.json (`measurements` with each `meas add` text, `specs`) and undo as one step per command; values come from stored vectors (job record, else `sim/<job>/result.raw`), so no command re-runs a simulation and a point without waveforms is `stale`. `sim corners matrix` and `sim corners rerun` use the specifications (the interim completion verdict of 15.2 is gone).
+- **Run-set storage (task 15.1).** `runset run -wait`, and `runset status` once every point is final, write `simulations/<tb>/<id>/` (runset.json with `keep`, base.spice, points.csv with the measurements, `p<index>/` with log.txt, deck.spice, job.json and result.raw as `keep` allows); `-keep` accepts `measured` (`retained_vectors` now matches `v(<node>)` and case). Test "Run-set points reuse the pool's workers".
+- **Worker program (task 14.1 open item (2)).** `cli::resolve_worker_program` tries `<exe dir>/../simd/<program>` when `<exe dir>/<program>` does not exist (test in `tests/unit/platform/worker_host_test.cpp`).
+- **Golden (task 3.6/3.7 SIMADV half).** `tools/golden/authoring/simadv_cases.py` writes the 40 M9 cases (tests `tools/golden/tests/test_simadv_cases.py`); SW-07, MC-13 and the MC-04 iPadOS leg are deferred to M14; MC-01, MC-09, MEAS-01..03, SW-09 and CO-06 need no engine and are not deferred; the rest wait for an engine-enabled replay leg. `sim_cases.py`'s deferral reasons now name that leg as the blocker.
+- **Captures.** SIMADV `expected/` from golden-capture runs 47604209992 (36 cases) and 47606659226 (CO-04, CO-06, MEAS-03, MEAS-04); all 40 verified on a fresh image build by run 47614114795. Seven cases replay on the golden leg (CO-06, MC-01, MC-09, MEAS-01..03, SW-09).
+- **Crafted-input limits (R10-SIM-1).** Expression 4 096 bytes and 64 nesting levels, 10 000 measurements per testbench, 10 000 imported `.meas` statements per deck, 1 000 histogram bins; `fuzz_sim_meas` covers expressions, import and the kinds.
+- **Decisions raised** (standing rules; for the DECIDE workstream): R10-SIM-1 to R10-SIM-9 (in the PR body and the workstream report).
+
+## As landed (SHELL/SCHEMSIM, M9 R10)
+
+Branch `m9-round10-waveforms` (2026-12-05; DESIGN, SHELL and SCHEMSIM, on neither LVS team, no netgen reader; schem/** in the
+M8 xschem clean room, from the specs and the captured `expected/` files only).
+
+- **`db/undo` (task 12.4, SO-1 (A), approved 2026-12-04).** `UndoLog::changes_cell_since(const StepMark&, const db::CellDef&)`:
+  every closed step gets an id; a journal keeps the ids of the last `kStepJournalLimit` (1024) steps closed, undone or redone,
+  and `StepMark::journal` (additive field) is the journal count at the mark. The query is true when a journaled step since the
+  mark holds an event whose `references()` names the cell; a mark of an earlier generation, one whose position the history
+  limit dropped, one older than the journal, or a journaled step no longer in the log (discarded after an undo) counts as a
+  change. `merge_since` keeps the first step's id and renames the merged steps' journal entries. New requirement
+  `layout-undo` "Per-cell change query". `shell::LvsEditWatch::note_update(const UndoLog&, const db::CellDef*)` uses it, so a
+  box change, a testbench edit or a browser probe (`lvs probe` and its `box values …; findbox zoom`) leaves the run current
+  (the round-9 sign-off gap).
+- **SCHEMSIM (task 16.2, R7-GOLDEN-1..3, approved 2026-12-02).** `RawFormats::xschem_texts` (`raw_formats(true)`): one dataset
+  per plot, `No raw file loaded`, `Wrong command`, empty or `0` out of range, `%.8g` for `raw value`, `%.16g ` per value for
+  `raw values`; `raw_load_lines` and `kRawUnloadLine` give the stderr lines, printed by the `xschem` command with
+  `xschem-compat` ON and no editor (`ScriptSession::write_stderr`). `xschem raw_read` ON unloads first and returns `1`/`0`
+  without an error; `xschem simulate` ON prints `Simulation started: execution ID: <n>` (`write_stdout`), loads nothing and
+  returns empty (R10-SCHEM-1: also without a callback). OFF unchanged. Spec amendments in `schematic-simulation-integration`
+  (Q-SCHEM-80, -81). Unit tests run the SCHEM-SIM-08 captured raw file in both modes. SCHEM-SIM-08/09 stay deferred:
+  `replay.hef` reads `out/<case>.raw`, which the Hefesto side does not simulate yet.
+- **DESIGN (task 17.1).** `docs/design/mockups/Waveforms.dc.html`; README and `canvas.json` entries; board review and the
+  delegated sign-off in `docs/design/m9-ui-conformance.md`.
+- **SHELL (task 17.2, Waveforms half).** Toolkit-free models: `waveform_model.hpp` (`WaveformViewer`, `decimate`, `si_label`,
+  `ComplexMode`, `LiveTraces`), `sim_simulate.hpp` (`simulate_button_view`, `testbench_panel_view`, `latest_job`),
+  `waveform_probe.hpp` (`trace_layout_highlight` over `sim::trace_highlight` and `lvs_probe_areas`, `trace_schematic_lines`,
+  `selected_paint_type`, `layout_probe_target`). Raven cards `WaveformPanel` and `TestbenchPanel` (`waveform_panel.cpp`);
+  main-window glue in `waveform_window.cpp` (Waveforms tab, `tab waveforms`, Simulate button, highlight client `sim-probe`).
+  Stale "arrives in M9" labels corrected. `show_lvs_schematic` opens a probed place's other schematic first
+  (`schematic_open_line`).
+- **Left open.** Live points of a running job (the job manager keeps none; SIMENG); the viewer commands `sim view`, `sim
+  cursor`, `sim probe -selection` (SIMCMD attach hook); stacked panels and pan/zoom input; run-set, corner, Monte Carlo and
+  yield views (SIMMEAS); a trace's schematic net below the top level; the CI capture step (ci.yml); `lvs probe` against the
+  browser's document and the shared device-name rule in `probe.hpp` (LVS workstream).
+
+## As landed (LVS, M9 R10)
+
+Branch `m9-round10-lvs`, LVS implementation team (Q-LVS-30 clean room: no netgen source read; sources were the living `lvs-*` specs, the decision table and the committed captures under `tests/golden/LVS/cases/*/expected/`). `scripts/check_cleanroom.py` is clean.
+
+Interfaces, additive:
+- **`lvs/prop/properties.hpp`**: `PropertySettings::fold_series_parallel` (R6-5 (A) ON, set only by the verification-time check in `lvs/cmp/verify.cpp`).
+- **`lvs/session.hpp`**: `Session::console`, `loaded` (the `--netgen` console's session database) and `next_file` (its file numbering).
+- **`lvs/cmd/probe.hpp`**: `device_name_matches` (the probe's device-name rule, `nfet:1000` and `/1000` against `M1000`); the `lvs probe` command takes `-document <doc>` and probes that document's run instead of `Session::last_document`. **`lvs/hier/run.hpp`**: `noflatten_lookup_error`, `noflatten_hits`, `run_lvs_in_place`. **`lvs/net/circuit.hpp`**: `Circuit::warnings`. Code `LVS-CMD-012`.
+
+Behaviour:
+- **Console texts (12.1).** lvs/hier and lvs/report write the console-only texts of the NG-* captures: a Contents block per compare attempt (class columns, disconnected pins), the device and net count lines with `*** MISMATCH ***`, the no-devices line of an empty pair, the echoed flatten and black-box notes, and `Final result: ` written with log-put semantics. stdout of the NG-* cases compares through `lvs-canonical` (class lists and `No property` lines as sets, Q-LVS-2).
+- **Session database.** With netgen-compat ON the `--netgen` console keeps each netlist file a run read (`Session::loaded`; a second `lvs` reuses it without reading or announcing it), numbers its files across the session, and has no Magic `reset` (`invalid command name "reset"`); OFF reads every file again and keeps Magic's `reset` (proposed row R10-LVS-5).
+- **R6-5 (A) ON.** The verification-time check folds a series/parallel network against one record by the parallel rule; the report check is unchanged, so a pair that fails only there keeps the property-error result with no detail line (NG-RED-04, NG-RED-08 with a 100 % tolerance). NG-RED-07's value line compares with `lvs-canonical:value-tolerance=1.0` (R10-BETA-2).
+- **Pin-row order (16.3 LVS half).** No change: Q-LVS-2 compares pin rows as a set; SCHEM-LVS-01's `lvs.out` equals its capture under `lvs-canonical`.
+- **Probe.** A schematic object without a layout partner shows its own place with the note `no layout counterpart` (R10-LVS-6); a top net of an in-memory `.sch` resolves in its cell's section. A `.sch` side whose symbols are not found warns with LVS-CMD-012 and the run goes on.
+- **Reader and setup.** With netgen-compat ON the undefined-cell and case-sensitivity notes go to stdout and are not counted as warnings (R10-LVS-2); `equate nodes|elements` in a setup file print netgen's messages; `-noflatten` is checked before the setup file and each prohibited cell is announced.
+- **Proposed decision rows** (no Q- or R-row covers them; ON copies the captures, OFF the intended behaviour): R10-LVS-2 reader notes on stdout and uncounted; R10-LVS-4 the reconciliation completion line only when both networks hold several records and one a series marker; R10-LVS-5 the console's session database, numbering and no `reset`; R10-LVS-6 schematic places of an unpartnered schematic object; R10-LVS-7 NG-CMD-01's stdout as a decided deviation (Hefesto extracts in the same session).
+- **Left open.** The D-34 `netgen` namespace commands other than `lvs` at the console's top level (27 NG cases' stdout, 13 stderr); the setup of a second run listing `No property` lines for every loaded file; pin tables of pairs that are not equivalent; `Device <c> already has property named` lines.
+- **Golden.** NG-RED-08/-09 captured by golden-capture run 47605805010. LVS replay through `hefesto-cli --netgen`: 51 pass, 0 fail, 64 deviation, 2 skip (NG-PDK-02/-03 locally).
+- **Complexity.** clang-tidy `readability-function-cognitive-complexity` (threshold 15) reports nothing in the changed `lvs/**` files and `src/cli/app.cpp`.
+
+## As landed (INTEGRATION/BETA, M9 R10)
+
+BETA-EXIT workstream of round 10 (branch `m9-round10-beta-exit`; INTEGRATION, DECIDE, SECURITY, PERF), on neither LVS team; no netgen or xschem source read (netgen runs only as a black box in `lvs-bench`).
+
+- **Beta chain (20.2).** `run_beta.py --step postlayout` and CTests `e2e.beta.<pdk>.postlayout`: the schematic run of `beta_tb` (the simulate step), the `beta_inv` layout, then one Magic-mode session on a PDK root that joins the Magic set's `magic` folder and the whole ngspice set: `sim dut layout beta_inv -parasitics rc`, the DUT call of `beta_tb.spice` turned into port bindings (by port name), the four FO4 loads kept as the schematic inverter (`beta_inv_sch`, its block copied from `beta_tb.spice`), `.tran` as the analysis and the sources and measurements as extra lines; `tpd` within 30 % of the schematic run. Locally on macOS arm64 (debug build, engine on): sky130 ratio 1.021, gf180mcu 1.114. IHP `simulate` and `postlayout` skip (77) when the library has no compiled-in sg13g2 OSDI models (`Unknown model type psp103va`): the local and the CI builds have none (OpenVAF is built only by `ngspice.yml` job `openvaf`). `e2e.beta.<pdk>.lvs` compares against the LVS-mode netlist (R10-BETA-1) and passes on IHP. Fix: the simulate step's measurement pattern never matched a real job log (`O stdout tpd = ...`). `ci.yml` `beta-e2e` is a two-leg matrix (Linux x86_64, macOS arm64) on `HEFESTO_BUILD_NGSPICE=ON` running every step, with a check that no step skipped other than the IHP OSDI one. Still open: the IHP OSDI build in that job, the PDK `sg13g2_inv_1.sch` cross-check (no pinned set holds it; NOTE kept) and the schematic half of the broken-variant cross-probe (LVS workstream; NOTE kept while `SCHEMATIC_PROBE_KNOWN_GAP` is true).
+- **Security review (18.1, D22).** `docs/contributing/security.md` "M9 review"; `tests/unit/security/` (`hefesto_security_tests`, `hefesto_security_confinement_tests`). Confinement fixes in `src/simd/sandbox/` (R10-SEC-1 to -4): no socket of any family on Linux, signals only to the worker itself (Linux and macOS), Linux confinement fails for a read-only root inside the job directory, io_uring refused. R10-SEC-5 (more forbidden control commands) is SIMDECK's.
+- **Benches (19.1, 19.2, D21).** `bench/lvs/lvs_bench.py` (workloads `cells`, `flat50k`, `hier1m`; R10-PERF-1) and `bench/sim/sim_bench.py` (R10-PERF-2), `perf.yml` jobs `lvs-bench` and `sim-bench`.
+- **Licensing (20.1).** The ngspice row names `47-hefesto2` and patches 0001 to 0005; `check_third_party_notices.py` now requires a patched pin's built version.
+
+### M9 exit table (design D25), as of round 10 (2026-12-05; updated 2026-12-06)
+
+| Exit item | Status | Evidence |
+|---|---|---|
+| LVS, SIM and SIMADV (M9 part) goldens pass under D19's comparators | not met | SIM/SIMADV captures of tasks 3.6/3.7 and the remaining LVS deferrals are the simadv and lvs workstreams' this round; NG-RED-04/-07 wait for R10-BETA-2's deviation entry |
+| SCHEM-SIM-01/02, the D17 SCHEM-SIM cases, SCHEM-LVS-01 | not met | SCHEM-LVS-01's `lvs.out` pin-row order (16.3) is the lvs workstream's |
+| Requirement coverage of the 17 capabilities and the M9 part of `schematic-simulation-integration` | partly met | `check_requirement_coverage.py --milestone M9`: 76 of 76 exact and behavioral requirements covered; with native and informative classes 185 of 212 (uncovered: 11 `simulation-measurements-and-statistics` (15.4), 8 `simulation-ui-and-crossprobe` (waveform viewer, 17.2), 6 `simulation-engine-embedding` (2 iPadOS-only, deferred to M14) and 2 informative); `schematic-simulation-integration` 7 of 7 |
+| Unit, property and fuzz tests green; three-platform identity and tolerance (D20) | met on this branch | `ci.yml` run 47616515717 (commit 01157196d): every job green, `cross-platform determinism` included; re-check after the round's integration merge |
+| Each `netgen-compat` branch point tested in both modes | met for the rows recorded so far | per-row tests named in the decision table; this round's rows have no compat branch |
+| `check_engine_boundary.py` | met | locally on the engine-enabled debug build; `ci.yml` `engine-boundary-release` |
+| `check_cleanroom.py` | met | `check_cleanroom: clean` |
+| `check_third_party_notices.py` | met | `9 dependencies checked, 0 problems` |
+| Legal review of the desktop ngspice linking (D-28, Q-SIM-20; PSP103 and `mosvar` terms) | not met | the user's (counsel); never signed by an agent |
+| Security sign-off (D22) | met (agent review) | reviewed 2026-12-05 by the BETA-EXIT workstream, an agent reviewer outside both LVS teams (task 18.1); macOS locally, Linux in `ci.yml` run 47616515717 (`linux-asan`, 21 of 21 security tests). D22 names "a reviewer outside both LVS teams" without requiring a person; if the user wants a human reviewer, that is theirs |
+| PERF gates (D21) | not met | `lvs-bench` baselines `cells` (0.59 x netgen) and `hier1m` (0.82 x) from Performance run 47605196291; `flat50k` 5.10 x netgen (1 836.8e9 against 360.5e9 instructions, run 47614325569), not met; `sim-bench` M3 Pro baseline (`bench/sim/baselines/m3-pro.json`): sweep overhead 5.3 % and MC scaling met, single-run inverter (52 %) and `rc1000` (40 %) overhead not met; `measured` storage not reachable at this revision |
+| Retirement of `CORE-NOTIMPL-009` | not met | still answered by `sim meas`, `sim spec`, `sim stats` (15.4), `sim opt` (M11) and `sim::evaluate_measurements`/`sim::statistics` |
+| `openspec validate --all --strict` | met | 177 passed, 0 failed |
+| Desktop Beta e2e on Linux x86_64 and macOS arm64 | partly met | `ci.yml` run 47616515717 `beta-e2e`: 22 of 24 steps pass on each of Linux x86_64 and macOS arm64; IHP simulate/postlayout skip without the compiled-in sg13g2 OSDI models; `sg13g2_inv_1.sch` cross-check and the schematic half of the broken-variant cross-probe open |
+| Clean-room roster attestation and outside licensing reviewer (2.1) | not met | the user's |
+| The user's Desktop Beta sign-off (20.5), incl. live Linux X11/Wayland input and Orca | not met | the user's |
