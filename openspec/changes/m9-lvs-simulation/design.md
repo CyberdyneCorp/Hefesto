@@ -1474,7 +1474,7 @@ BETA-EXIT workstream of round 10 (branch `m9-round10-beta-exit`; INTEGRATION, DE
 | LVS, SIM and SIMADV (M9 part) goldens pass under D19's comparators | not met | SIM/SIMADV captures of tasks 3.6/3.7 and the remaining LVS deferrals are the simadv and lvs workstreams' this round; NG-RED-04/-07 wait for R10-BETA-2's deviation entry |
 | SCHEM-SIM-01/02, the D17 SCHEM-SIM cases, SCHEM-LVS-01 | not met | SCHEM-LVS-01's `lvs.out` pin-row order (16.3) is the lvs workstream's |
 | Requirement coverage of the 17 capabilities and the M9 part of `schematic-simulation-integration` | partly met | `check_requirement_coverage.py --milestone M9`: 76 of 76 exact and behavioral requirements covered; with native and informative classes 185 of 212 (uncovered: 11 `simulation-measurements-and-statistics` (15.4), 8 `simulation-ui-and-crossprobe` (waveform viewer, 17.2), 6 `simulation-engine-embedding` (2 iPadOS-only, deferred to M14) and 2 informative); `schematic-simulation-integration` 7 of 7 |
-| Unit, property and fuzz tests green; three-platform identity and tolerance (D20) | pending CI | `ci.yml` run of this branch (see tasks.md 20.4) |
+| Unit, property and fuzz tests green; three-platform identity and tolerance (D20) | met on this branch | `ci.yml` run 47616515717 (commit 01157196d): every job green, `cross-platform determinism` included; re-check after the round's integration merge |
 | Each `netgen-compat` branch point tested in both modes | met for the rows recorded so far | per-row tests named in the decision table; this round's rows have no compat branch |
 | `check_engine_boundary.py` | met | locally on the engine-enabled debug build; `ci.yml` `engine-boundary-release` |
 | `check_cleanroom.py` | met | `check_cleanroom: clean` |
