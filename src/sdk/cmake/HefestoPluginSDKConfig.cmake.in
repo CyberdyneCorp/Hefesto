@@ -14,7 +14,7 @@
 @PACKAGE_INIT_CODE@
 
 if(NOT TARGET Hefesto::PluginSDK)
-  add_library(Hefesto::PluginSDK INTERFACE IMPORTED)
+  add_library(Hefesto::PluginSDK INTERFACE IMPORTED GLOBAL)
   set_target_properties(Hefesto::PluginSDK PROPERTIES
     INTERFACE_INCLUDE_DIRECTORIES "${HEFESTO_PLUGIN_SDK_INCLUDE_DIRS}")
 endif()

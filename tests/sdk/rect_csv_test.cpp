@@ -58,7 +58,7 @@ const char* mode() { return GENERATE("magic-compat ON", "magic-compat OFF"); }
 
 TEST_CASE("rect-csv: rows, header, comments, blank lines, CRLF and spaces", "[cap:plugin-sdk][req:Sample plugins]") {
   const std::string text = "Layer,X1,Y1,X2,Y2\r\n# a comment\n\n polysilicon , 0, 0, 10, 10\r\nmetal1,-20,+0,30,10\nm2,1,2,3,4";
-  for (std::size_t chunk : {0, 1, 3, 7}) {
+  for (std::size_t chunk : {std::size_t{0}, std::size_t{1}, std::size_t{3}, std::size_t{7}}) {
     const Parsed p = parse(text, chunk);
     REQUIRE(p.ok);
     REQUIRE(p.rows.size() == 3);

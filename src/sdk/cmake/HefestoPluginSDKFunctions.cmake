@@ -24,8 +24,6 @@
 
 include_guard(GLOBAL)
 
-set(_HEFESTO_PLUGIN_SDK_CMAKE_DIR "${CMAKE_CURRENT_LIST_DIR}")
-
 # hefesto_plugin_platform(<out-var>): this build's platform name in manifest form.
 function(hefesto_plugin_platform out)
   string(TOLOWER "${CMAKE_SYSTEM_PROCESSOR}" _cpu)
@@ -135,7 +133,7 @@ function(hefesto_add_plugin target)
   if(COMMAND add_test)
     add_test(NAME ${target}_check_exports
              COMMAND "${CMAKE_COMMAND}" -DLIBRARY=$<TARGET_FILE:${target}> -DNM=${CMAKE_NM} -DAPPLE=${APPLE}
-                     -P "${_HEFESTO_PLUGIN_SDK_CMAKE_DIR}/HefestoCheckExports.cmake")
+                     -P "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/HefestoCheckExports.cmake")
     set_tests_properties(${target}_check_exports PROPERTIES LABELS "plugin-sdk")
   endif()
 endfunction()
