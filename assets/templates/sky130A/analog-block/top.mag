@@ -11,7 +11,7 @@ rect 3000 0 3200 200
 flabel metal1 s 0 0 200 200 0 FreeSans 400 0 0 0 IN
 port 1 nsew signal input
 flabel metal1 s 1000 0 1200 200 0 FreeSans 400 0 0 0 OUT
-port 2 nsew signal output
+port 2 nsew signal bidirectional
 flabel metal1 s 2000 0 2200 200 0 FreeSans 400 0 0 0 VDD
 port 3 nsew power bidirectional
 flabel metal1 s 3000 0 3200 200 0 FreeSans 400 0 0 0 VSS
