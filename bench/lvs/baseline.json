@@ -1,4 +1,17 @@
 {
   "comment": "Hefesto's callgrind instructions per lvs-bench workload (op minus base, bench/lvs/lvs_bench.py) on the x86_64 runner, GCC 14 Release with -g -fno-omit-frame-pointer. Each workload is gated at or below netgen's count (the reference image's netgen, run as a black box) until its baseline is recorded here, then at the baseline + 2 % (m9-lvs-simulation design D21, Q-LVS-35). Recorded with lvs_bench.py --gate <dir> --record <run> --commit <sha>. Entry: {\"instructions\": N, \"netgen\": <netgen's count>, \"run\": <Performance run id>, \"commit\": <sha>}.",
-  "workloads": {}
+  "workloads": {
+    "cells": {
+      "instructions": 3767903726,
+      "netgen": 6340012393,
+      "run": "47605196291",
+      "commit": "c20ecb4f8"
+    },
+    "hier1m": {
+      "instructions": 2492783614,
+      "netgen": 3028601077,
+      "run": "47605196291",
+      "commit": "c20ecb4f8"
+    }
+  }
 }
