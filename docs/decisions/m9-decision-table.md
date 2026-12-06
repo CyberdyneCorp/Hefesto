@@ -1387,3 +1387,61 @@ The clean-room roster attestation (`docs/contributing/cleanroom.md` "LVS roster"
 #### SO-4: design-board sign-off of the LVS-Browser board (task 17.1, LVS half)
 - Status: signed off 2026-12-04 by the user (delegated; checked on the user's M3 Pro: the board rendered in WebKit in both themes, and the built LVS chip and result browser compared with it after a matching and a mismatching `lvs -layout` run of sky130A `inv_1`). Recorded in `docs/design/m9-ui-conformance.md`, the board's chip and the mockups README. Task 17.1 stays open for `Waveforms.dc.html`.
 - Seen in the same check: selecting a net row of the browser (`lvs probe net …`, then `box values …; findbox zoom`) turns the chip to `▲ LVS stale` with no edit made. This is the coarse moved-undo-mark signal SO-1 (A) replaces; it stays until `UndoLog::changes_cell_since` lands.
+
+## Round 10 (2026-12-05)
+
+Recorded by the BETA-EXIT workstream of M9 round 10 (branch `m9-round10-beta-exit`: INTEGRATION, DECIDE, SECURITY, PERF), which is on neither LVS team and read no netgen or xschem source; netgen runs only as a black box in `perf.yml`'s `lvs-bench`. Rows that the parallel lvs, simadv and waveforms workstreams raise this round are recorded at integration after their branches land.
+
+### Rows of round 10
+
+#### R10-BETA-1: the reference netlist of `e2e.beta.<pdk>.lvs`
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation).
+- Resolution: (A): the `lvs` step compares the extracted `beta_inv` against `beta_inv_lvs.spice`, the LVS-mode netlist of `beta_inv.sch` (`schematic netlist beta_inv_lvs.spice -lvs -topsubckt`), not the simulation netlist `beta_inv.spice`. Same in both modes (the step runs no compat branch). `e2e.beta.ihp.lvs` passes locally on macOS arm64 with it (it failed on origin/main, M9 R9 notes).
+- Question: `beta_inv.spice` of the schematic step is a simulation netlist; on IHP its sg13 devices carry `mm_ok=1`, which the IHP netgen setup file does not delete, so the step reports property errors (exit 1). Which netlist is the step's reference?
+- Options: (A) point the step at the LVS-mode netlist (`-lvs`), as `lvs-sch` already compares in memory; (B) make the schematic netlister drop `mm_ok` from simulation netlists; (C) delete `mm_ok` in the setup file of the step.
+- Recommendation: (A): the simulation netlist keeps what a simulation needs (`mm_ok` is the Monte Carlo mismatch switch of the sg13 models), and LVS compares the LVS view, as xschem's own LVS flow does. Test: `e2e.beta.ihp.lvs` (and the sky130 and gf180mcu steps, which take the same path).
+
+#### R10-BETA-2: the NG-RED-04 capture compared with a tolerance of 100 %
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation). Was: proposed in the round-9 findings ("capture of NG-RED-04 with tolerance 100 % still proposed").
+- Resolution: (A): until the reconciliation order of R6-5 (A) ON is settled, NG-RED-04 and NG-RED-07 are replayed with a 100 % tolerance on the compared property value of the 2x2 network (netgen 285.714, Hefesto 800 for NG-RED-07; the exit status, the match verdict and every other line still compared exactly). Implementation is the LVS replay owner's (`tests/golden/deviations.toml`, an approved-deviation entry naming this row); open item of this round.
+- Options: (A) tolerance 100 % on that value only, the case otherwise exact; (B) keep both cases in `COMP_DEFERRED`; (C) re-author the network so that both tools fold it the same way.
+- Recommendation: (A): the cases replay again and guard every other line; the value difference stays visible in the deviation entry.
+
+#### R10-SEC-1: the confined Linux worker creates no socket of any family
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02; a confinement fix of the M9 security review, task 18.1).
+- Resolution: the seccomp filter of `hefesto-simd` refuses `socket()` for every family, `AF_UNIX` included (`EACCES`), as the macOS profile's `(deny system-socket)` already does. A deck could otherwise reach a local service through its socket file (a display server, a session bus, a container daemon). Test: "Confined worker: TCP, UDP and Unix sockets are denied" (`tests/unit/security/m9_confinement_test.cpp`; fails on Linux without the fix).
+
+#### R10-SEC-2: the confined worker signals only itself
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02; M9 security review).
+- Resolution: Linux: `kill`, `tgkill`, `rt_sigqueueinfo` and `rt_tgsigqueueinfo` only with the worker's own process id, `tkill` and `pidfd_send_signal` refused (`EPERM`); macOS: `(deny signal)` then `(allow signal (target self))`. Before, a deck could signal any process of the user (`kill(-1, SIGKILL)` included). Test: "Confined worker: a signal to another process is denied, to itself allowed" (fails on macOS without the fix, checked locally).
+
+#### R10-SEC-3: a read-only root inside the job directory (Linux)
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02; M9 security review).
+- Resolution: Landlock can allow writes beneath a directory but never deny a part of it again, so a read-only root (the PDK store) at or below the job directory stayed writable on Linux. Linux confinement now fails with `read-only root <root> lies inside the job directory <dir>` (the worker exits with its start-up error); macOS keeps the profile's last-rule denial. Hefesto itself never starts the worker that way (the session passes no job directory and the PDK store roots, `sim/cmd/job_store.cpp`). Test: "Confined worker: a PDK store inside the job directory stays read-only".
+
+#### R10-SEC-4: io_uring in the confined Linux worker
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02; M9 security review).
+- Resolution: `io_uring_setup`, `io_uring_enter` and `io_uring_register` are refused (`EPERM`): io_uring operations (socket, connect) are not seen by the seccomp filter. No test opens a ring (the denial is the filter rule; reviewed).
+
+#### R10-SEC-5: ngspice's other process-starting control commands
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; a hardening of Q-SIM-9's list, implementation is SIMDECK's).
+- Resolution: (A): `edit`, `aspice`, `rspice`, `gnuplot`, `hardcopy` and `set unixcom` (which makes ngspice run unknown commands through the shell) join Q-SIM-9's forbidden control commands (`SIM-DECK-004`), and a control line with an output redirection (`>`, `>>`) outside the job folder is refused. Until SIMDECK lands it (open item with the exact edit), the worker's confinement denies what they would do: process creation, network and writes outside the job directory.
+- Options: (A) extend the list; (B) rely on the confinement alone.
+- Recommendation: (A): defence in depth; the review found them by checking ngspice's documented command set, not its source.
+
+#### R10-PERF-1: the `cells` workload of `lvs-bench`
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation).
+- Resolution: (A): until a pinned data set holds the SPICE netlist of `sky130_fd_sc_hd`, `lvs-bench`'s library workload is a generated library of 400 standard-cell-like subcircuits (2 to 60 transistors each) compared cell by cell under one top cell (`bench/lvs/lvs_bench.py`); the other two workloads are the generated 50k-transistor flat block and the 1M-transistor hierarchical block of D21. Hefesto has no separate netlist-read command, so the base script only starts and quits the tool, and reading and the (empty) setup evaluation are inside the op count for both tools.
+- Options: (A) as above; (B) add a `sky130-spice` data set to `fetch_pdk.py` first; (C) extract the library GDS with Hefesto and compare the extracted netlists.
+- Recommendation: (A) now, (B) when the data set exists.
+
+#### R10-PERF-2: the analysis-time reference of `sim-bench`
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation).
+- Resolution: (A): the overhead's reference is the pinned ngspice executable of the same build (`third_party/ngspice`, `HEFESTO_NGSPICE_EXECUTABLE=ON`) running the same deck with `rusage totalanalysis`; Hefesto's job time is the wall time of the script that runs the job minus that of the same script without it (the sandboxed Tcl has no clock). The adapter does not send `rusage` after each analysis (design D21's wording), because an extra line in every job log would change the SIM goldens' logs.
+- Options: (A) as above; (B) the adapter sends `rusage` after each analysis and reports it as a job event (adapter and frame change).
+- Recommendation: (A); (B) if a later round adds an analysis-time event to the frames.
+
+### Findings for other workstreams (no decision needed)
+- `measured` retention (D-24) is not reachable from the command line: `sim runset run -keep` accepts `all`, `failing` and `none` only (`sim/cmd/runset_cmds.cpp`), so `sim-bench` reports the `measured` storage as not available. Open item for SIMADV.
+- `CORE-NOTIMPL-009` is still answered by `sim meas`, `sim spec`, `sim stats` (SIMMEAS task 15.4) and `sim opt` (M11), and by `sim::evaluate_measurements` and `sim::statistics` (`sim/meas/meas.cpp`).
+- The Beta `simulate` step never matched a real job log (`O stdout tpd = ...`; it looked for `O tpd = ...`); fixed in `run_beta.py` this round.

@@ -37,7 +37,7 @@ class Verdict(unittest.TestCase):
                 "scaling": {"1": {"speedup": 1.0, "required": 0.6}, "2": {"speedup": speedup, "required": 1.2}}}
 
     def test_gates(self):
-        self.assertEqual(BENCH.overhead(1.0, 0.95), 0.050000000000000044)
+        self.assertAlmostEqual(BENCH.overhead(1.05, 1.0), 0.05)
         self.assertEqual(BENCH.verdict(self.report(0.05, 1.5)), 0)
         self.assertEqual(BENCH.verdict(self.report(0.2, 1.5)), 1)
         self.assertEqual(BENCH.verdict(self.report(0.05, 1.0)), 1)

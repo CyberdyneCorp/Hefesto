@@ -13,7 +13,9 @@ totalanalysis` gives ngspice's own analysis time:
   sweep     the RC ladder's input resistor swept over 1 000 points: in Hefesto a 1 000-point run set
             (`sim sweep`, one worker, so worker reuse between points is inside the time); in ngspice
             a `.control` loop of 1 000 `alter` + `run`
-The overhead is (Hefesto job time - ngspice analysis time) / Hefesto job time, gated at 10 % (D21).
+The overhead is (Hefesto job time - ngspice analysis time) / ngspice analysis time, gated at 10 %
+(hefesto-performance "LVS and simulation throughput"). The inverter uses built-in level-1 models and
+the decks need no PDK set (row R10-PERF-2).
 
 Monte Carlo scaling: 1 000 samples of the RC deck (`sim mc set -mode process -runs 1000`, a user
 `agauss` parameter on the resistor) with w = 1 and w = 2..W workers (`sim engine workers`), W = min(4,
@@ -94,18 +96,19 @@ def ngspice_time(ngspice: str, work: Path, name: str) -> float | None:
 
 # ------------------------------------------------------------------ Hefesto
 
-def hefesto_script(name: str, workers: int, keep: str = "") -> str:
+def hefesto_script(name: str, workers: int, keep: str = "", run: bool = True) -> str:
+    """The Tcl script of one measurement; without `run` the same setup and no job (the base script whose
+    wall time is subtracted: the sandboxed Tcl has no clock)."""
     lines = [f"sim engine workers {workers}", "sim testbench new bench", f"sim dut none {name}.cir"]
     if name == "sweep":
-        lines += [f"sim sweep add rin lin 1k {1000 + POINTS - 1} -points {POINTS}",
-                  "set t0 [clock microseconds]", "sim runset run -keep none -wait"]
+        lines += [f"sim sweep add param:rin lin 1000 {1000 + POINTS - 1} -points {POINTS}"]
+        job = "sim runset run -keep none -wait"
     elif name == "mc":
-        lines += [f"sim mc set -mode process -runs {SAMPLES}", "sim mc param rin agauss 1k 100 3",
-                  "set t0 [clock microseconds]", f"sim runset run -keep {keep or 'none'} -wait"]
+        lines += [f"sim mc set -mode process -runs {SAMPLES}", "sim mc param rin agauss 1k 100 3"]
+        job = f"sim runset run -keep {keep or 'none'} -wait"
     else:
-        lines += ["sim run -wait", "set t0 [clock microseconds]", "sim run -wait"]  # the second run: a warm worker
-    lines += ['puts "BENCH us [expr {[clock microseconds] - $t0}]"', "quit"]
-    return "\n".join(lines) + "\n"
+        job = "sim run -wait"
+    return "\n".join(lines + ([job] if run else []) + ["quit"]) + "\n"
 
 
 def write_deck(work: Path, name: str) -> None:
@@ -115,17 +118,28 @@ def write_deck(work: Path, name: str) -> None:
     (work / f"{name}.cir").write_text(text + ".end\n", encoding="utf-8")
 
 
-def hefesto_time(cli: str, work: Path, name: str, workers: int = 1, keep: str = "") -> float | None:
-    write_deck(work, name)
-    script = work / f"run_{name}_{workers}{keep}.tcl"
-    script.write_text(hefesto_script(name, workers, keep), encoding="utf-8")
+def wall_time(cli: str, work: Path, script: Path) -> float | None:
+    started = time.perf_counter()
     proc = subprocess.run([cli, "--no-log", str(script)], cwd=work, capture_output=True, text=True, timeout=7200,
                           check=False)
-    match = re.search(r"^BENCH us (\d+)", proc.stdout, re.MULTILINE)
-    if not match:
+    elapsed = time.perf_counter() - started
+    if proc.returncode != 0:
         print(proc.stdout[-2000:] + proc.stderr[-2000:], file=sys.stderr)
         return None
-    return int(match.group(1)) / 1e6
+    return elapsed
+
+
+def hefesto_time(cli: str, work: Path, name: str, workers: int = 1, keep: str = "") -> float | None:
+    """The whole job time: the op script's wall time minus the base script's (start-up, setup, quit)."""
+    write_deck(work, name)
+    times = []
+    for run in (False, True):
+        script = work / f"run_{name}_{workers}{keep}_{'op' if run else 'base'}.tcl"
+        script.write_text(hefesto_script(name, workers, keep, run), encoding="utf-8")
+        times.append(wall_time(cli, work, script))
+    if None in times:
+        return None
+    return max(times[1] - times[0], 0.0)
 
 
 def directory_bytes(path: Path) -> int:
@@ -135,9 +149,9 @@ def directory_bytes(path: Path) -> int:
 # ------------------------------------------------------------------ report
 
 def overhead(job: float | None, analysis: float | None) -> float | None:
-    if job is None or analysis is None or job <= 0:
+    if job is None or analysis is None or analysis <= 0:
         return None
-    return (job - analysis) / job
+    return (job - analysis) / analysis
 
 
 def measure_overheads(args: argparse.Namespace) -> dict:
@@ -162,10 +176,11 @@ def measure_storage(args: argparse.Namespace) -> dict:
     for keep in ("all", "measured"):
         sim_dir = args.work / "sim"
         before = directory_bytes(sim_dir)
-        hefesto_time(args.cli, args.work, "mc", 1, keep)
-        sizes[keep] = directory_bytes(sim_dir) - before
-    return {"all_bytes": sizes["all"], "measured_bytes": sizes["measured"],
-            "ratio": sizes["measured"] / sizes["all"] if sizes["all"] else None}
+        ran = hefesto_time(args.cli, args.work, "mc", 1, keep) is not None
+        # `-keep measured` is refused while `sim runset run` offers only all, failing and none (open item).
+        sizes[keep] = directory_bytes(sim_dir) - before if ran else None
+    ratio = sizes["measured"] / sizes["all"] if sizes["all"] and sizes["measured"] is not None else None
+    return {"all_bytes": sizes["all"], "measured_bytes": sizes["measured"], "ratio": ratio}
 
 
 def verdict(report: dict) -> int:
