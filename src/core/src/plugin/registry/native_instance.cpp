@@ -130,8 +130,15 @@ std::unique_ptr<abi::PluginSlot> make_slot(const LoadRequest& request, Runtime* 
   return slot;
 }
 
+// The entry of a mapped library. A struct, not the bare function pointer:
+// GCC's -Wshadow flags Outcome<T>'s constructor parameter `value` against
+// value() when T is a function pointer type.
+struct MappedEntry {
+  loader::EntryFunction entry = nullptr;
+};
+
 // Maps the library (local dependencies first) and finds its entry.
-hefesto::diag::Outcome<loader::EntryFunction> map_native(const LoadRequest& request, platform::FileSystem& files,
+hefesto::diag::Outcome<MappedEntry> map_native(const LoadRequest& request, platform::FileSystem& files,
                                                          NativeLoader& native) {
   const auto& m = request.plugin.manifest;
   const auto entry = m.native_entry.find(native.platform());
@@ -154,7 +161,7 @@ hefesto::diag::Outcome<loader::EntryFunction> map_native(const LoadRequest& requ
   if (!symbol) {
     return symbol.error();
   }
-  return reinterpret_cast<loader::EntryFunction>(symbol.value());  // NOLINT: dlsym's object-to-function cast
+  return MappedEntry{reinterpret_cast<loader::EntryFunction>(symbol.value())};  // NOLINT: dlsym's object-to-function cast
 }
 
 }  // namespace
@@ -172,7 +179,7 @@ InstanceFactory Runtime::default_factory() const {
       if (!mapped) {
         return mapped.error();
       }
-      entry = mapped.value();
+      entry = mapped.value().entry;
     }
     if (entry == nullptr) {
       return hefesto::diag::make(loader::codes::kLoadNoLoader,
