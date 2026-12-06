@@ -73,6 +73,10 @@ The board was rendered at 1440 px in both themes with a WKWebView snapshot (macO
 | Console echo | "Scripting and PDK screens": stdout, results and errors kept apart, shape plus color | pin 8 | | |
 | Tapeout menu | Hefesto-native menu (native on macOS, in the window on Linux) | pin 9 | | |
 
+## Shell status (round 2, 2026-12-06)
+
+The dialog's view model is built (`src/shell/desktop/src/sealring_dialog_model.{hpp,cpp}`, task 11.1) and tested headless (`tests/unit/shell/sealring_dialog_test.cpp`): the state behind R2–R8, R10–R13, R15, R16, S1, S2, L1 and L2. The Raven dialog, its preview canvas and the Tapeout menu entry (task 11.2) are not built, so every Screenshot and Status cell above stays empty and no GUI check is recorded; they move to round 3. With "Wrap chip after generating" the model issues one `sealring wrap <recipe>` (Q-TAPEOUT-74, approved with the board's drawing), so the first open point below is settled.
+
 ## Open points for later rounds
 
 - “Wrap chip after generating” (pin 2): `sealring wrap` generates the ring itself from the top cell's boundary and has no `-dir`, so the board shows the dialog issuing a single `sealring wrap <recipe>` with the size taken from the boundary, not `generate` followed by `wrap` (which would hit `TAPEOUT-SEALRING-020` on the files `generate` just wrote). This is reported as a proposed decision for the round; SHELL follows its outcome.

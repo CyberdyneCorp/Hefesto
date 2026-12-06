@@ -177,7 +177,9 @@ diag::Outcome<RingRequest> validate(const Recipe& recipe, const RingRequest& req
 
 std::vector<diag::Diagnostic> request_warnings(const Recipe& recipe, const RingRequest& request) {
   std::vector<diag::Diagnostic> out;
-  if (recipe.kind != Kind::sky130_quadrant || !request.exact) {
+  // Q-TAPEOUT-71 (approved 2026-12-02): an on-grid size can round the two
+  // ways too (1000.005), so the warning is given with and without -exact.
+  if (recipe.kind != Kind::sky130_quadrant) {
     return out;
   }
   const sky130::Sky130Dims dims =
@@ -193,7 +195,8 @@ std::vector<diag::Diagnostic> request_warnings(const Recipe& recipe, const RingR
     what += (what.empty() ? "" : ", ") + std::string{"dheight "} + std::to_string(dims.dheight) + " != 2*sheight " +
             std::to_string(dims.sheight);
   }
-  out.push_back(diag::make(codes::kMisaligned, "-exact size " + request.width.to_string() + " x " +
+  out.push_back(diag::make(codes::kMisaligned, std::string{request.exact ? "-exact size " : "size "} +
+                                                   request.width.to_string() + " x " +
                                                    request.height.to_string() + " µm: " + what +
                                                    ": the mirrored seal ring quadrants are misaligned by 5 nm "
                                                    "(as the reference generator's)"));
