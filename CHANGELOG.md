@@ -4,6 +4,18 @@ User-visible changes to Hefesto, newest first. Milestone details live in
 `openspec/changes/` and `docs/roadmap.md`; this file lists what a user of a
 release notices.
 
+## Unreleased (M9 round 10: Beta exit, 2026-12-05)
+
+### Added
+
+- **Post-layout Beta step.** `e2e.beta.<pdk>.postlayout` simulates the hand-drawn inverter with RC parasitics in its FO4 testbench and checks the delay against the schematic run; the Beta chain runs on Linux and macOS with the simulation engine in CI.
+- **LVS and simulation benchmarks** (`bench/lvs`, `bench/sim`, `perf.yml`): LVS instruction counts against netgen, simulation overhead against ngspice's own analysis time, Monte Carlo scaling.
+
+### Fixed
+
+- **The simulation worker is confined further:** on Linux it can no longer open Unix sockets or use io_uring, on Linux and macOS it can signal only itself, and a read-only PDK folder inside the job folder is refused on Linux instead of staying writable.
+- The Beta `lvs` step compares with the schematic's LVS netlist (the IHP step no longer reports property errors from simulation-only parameters).
+
 ## Unreleased (Raven 0.3.0, 2026-12-05)
 
 ### Changed
