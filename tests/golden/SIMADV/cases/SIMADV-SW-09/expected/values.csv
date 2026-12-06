@@ -1,0 +1,4 @@
+name,value
+too_many,Run set has 1000000 points; the limit is 100000
+pulse,Sweep source:Vin: only dc stimuli can be swept; use a parameter
+jobs,0

@@ -1,0 +1,22 @@
+Title: tri
+Date: Thu Jan  1 00:00:00 2026
+Plotname: Transient Analysis
+Flags: real
+No. Variables: 2
+No. Points: 4
+Variables:
+	0	time	time
+	1	v(y)	voltage
+Values:
+ 0	0.00000000000000000e+00
+	0.00000000000000000e+00
+
+ 1	1.00000000000000000e+00
+	4.00000000000000000e+00
+
+ 2	2.00000000000000000e+00
+	-2.00000000000000000e+00
+
+ 3	3.00000000000000000e+00
+	0.00000000000000000e+00
+

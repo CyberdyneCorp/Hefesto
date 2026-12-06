@@ -1,0 +1,8 @@
+* SIMADV-MC-02 deck tb (Hefesto-authored, tools/golden/authoring/simadv_cases.py)
+* SPDX-License-Identifier: Apache-2.0
+* Copyright 2026 The Hefesto Authors
+.param p='agauss(0,1,1)'
+V1 a 0 {p}
+R1 a 0 1k
+.op
+.end
