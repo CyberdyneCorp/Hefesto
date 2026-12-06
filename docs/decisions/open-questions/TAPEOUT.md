@@ -380,6 +380,7 @@ Sources:
 - Recommendation: verify with the capture (TAPEOUT-SEAL-10, a square 1000 µm frame). If Magic's `sealring_complete` shows the gap or the extra height, fix it in both `magic-compat` modes (a ring with a gap is not a seal ring) and record the case as a documented deviation; if it does not, replicate.
 - Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation)
 - Resolution: verify, as a conditional rule: fix in both modes, with a documented TAPEOUT-SEAL-10 deviation, if the capture shows the gap or the taller ring; replicate otherwise. The outcome is recorded here as a `Verified` line with the capture run id (`openspec/changes/m13-tapeout-sealring`, task 2.6, design D6).
+- Verified 2026-12-06 (task 2.6): the capture shows the gap. TAPEOUT-SEAL-10 (`generate_seal.py 1000`, Magic) was captured by golden-capture runs 46914302611 (committed expected/), 46919627609 and 46919635295 (identical): `sealring_complete.ring.txt` reads `layer 1/0 components 2 gap 10800` on every metal and the extent is 206440 x 208600 internal units, i.e. the ring is open and taller than wide. So the fix applies in both magic-compat modes: Hefesto's square frame uses `u2i(H) + separation` (`ihp::square_height`, `ihp::kSquareHeightFixed`), its ring is closed and 206440 x 206440 units, and TAPEOUT-SEAL-10 carries the decided deviation in `tests/golden/deviations.toml` (tests "the square frame's height, both branches" and "a square IHP frame is closed in both modes").
 
 ### Q-TAPEOUT-34: `generate_seal.py` decides "square" by comparing the argument strings
 - Kind: quirk
@@ -950,6 +951,7 @@ Sources:
 - Options: (a) issue the TAPEOUT-SEALRING-004 warning on the default path too, in both modes; the geometry stays the reference's | (b) no warning | (c) refuse such sizes
 - Recommendation: (a).
 - Resolution: approved 2026-12-02 with (a); implementation in round 2.
+- Implemented 2026-12-06 (round 2): `request_warnings` gives `TAPEOUT-SEALRING-004` with and without `-exact` (text `size <w> x <h> µm: ...` on the default path), the same in both modes; tests "an on-grid size whose quadrants misalign warns too" and "an on-grid misaligned size warns without -exact (both modes)".
 
 ### Q-TAPEOUT-72: `sealring generate` writes files only
 - Kind: ambiguity
@@ -958,6 +960,7 @@ Sources:
 - Options: (a) amend the spec: `generate` only writes the files and `wrap` loads them | (b) load the cell in `generate` and accept the deviation
 - Recommendation: (a).
 - Resolution: approved 2026-12-02 with (a); the spec text follows in round 2.
+- Implemented 2026-12-06 (round 2): "Seal ring command" now says `generate` writes the files and `wrap` reads the ring cell into the session.
 
 ### Q-TAPEOUT-73: Default `-dir` of `sealring generate`
 - Kind: ambiguity
@@ -1168,3 +1171,14 @@ Sources:
 - Recommendation: (b). The message is an artifact of the script parsing Magic's console output, not density behaviour, and a bounding box can never be 0 × 0.
 - Implemented: (b) (`src/core/src/tapeout/fill/density/stepped.cpp`).
 - Resolution: approved 2026-12-02 with (b): `TAPEOUT-DENSITY-001` in both modes (`density/stepped.cpp`); spec scenario "Zero-height extent"; the regression test "Zero-height extent" in `tests/unit/tapeout/fill/density/stepped_test.cpp` covers both modes.
+
+### Q-TAPEOUT-190: Recognising a gf180mcu ring without a Magic layer for GUARD_RING_MK
+- Kind: platform
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-sealring` round 2 (WRAP). Numbered outside the round's assigned range Q-TAPEOUT-125..134, which `m13-operations` took on main first; renumber at integration if needed.
+- Question: "Seal ring recognition" also recognises a gf180mcu ring "as shapes on `GUARD_RING_MK` (167/5)". The gf180mcuD Magic technology has no layer for 167/5: `gf180mcuD-cifin.tech` maps it to `SCRIBE` and `ignore`s it (open_pdks 5740c4a8), so a ring read from GDS into the session keeps no marker shapes to find. How is a gf180mcu ring recognised?
+- Options:
+  - (a) By the reference top cell name only (`sealring`, the cell the pinned `sealring.py` writes and Hefesto's generator names), in both magic-compat modes; a flat ring without that cell is not recognised, and the result says no ring
+  - (b) Also read the 167/5 shapes from the GDS file behind a GDS-backed vendor view (`GDS_FILE`), when the ring cell is one
+- Recommendation: (a). Magic drops the marker on input, so the session never has it; (b) re-reads GDS for one query and still misses rings that are not vendor views. Sign-off's structural pass reads the GDS records itself (Q-TAPEOUT-58), where the marker is present.
+- Implemented: (a) (`place::find_seal_ring` matches the technology's recipes' top cell names; gf180mcu's is `sealring`).
+- Resolution: approved 2026-12-06 with (a): a gf180mcu ring is recognised by its `sealring` instance; "Seal ring recognition" amended with scenario "gf180mcu ring read from GDS"; unit test "no ring is found in a cell without one" and the gf180mcu recognition test of round 3 (with the generator, task 7.1).
