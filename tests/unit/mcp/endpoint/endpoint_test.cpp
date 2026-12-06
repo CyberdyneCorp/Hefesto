@@ -152,6 +152,11 @@ TEST_CASE("MCP-DESK-02: a connection with the right token is served on the comma
   const auto r = client->response(1);
   REQUIRE(r);
   CHECK_FALSE(r->at("result").value("isError", false));
+  // The answer is written from inside the call, so it can arrive before the
+  // queue counts the call as finished.
+  for (int i = 0; i < 2000 && host.endpoint().pending() != 0; ++i) {
+    std::this_thread::sleep_for(std::chrono::milliseconds{1});
+  }
   CHECK(host.endpoint().pending() == 0);
   CHECK(host.approver().asked().empty());  // read calls never show a card
 }
