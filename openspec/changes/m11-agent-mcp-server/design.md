@@ -267,7 +267,7 @@ As Q-AGENT-25. Reads use the same functions as the read tools (no second impleme
 
 ### D12. Safety (SAFETY) and the desktop approval flow
 
-- Opt-in store: user settings key `mcp-optins`, a JSON map from canonical project path to the OptIn record (D4), written only by `hefesto-cli mcp enable|disable` and the desktop sheet. `check_start` gives `MCP-SAFETY-001` (no record or disabled), `-002` (confidential without acknowledgment), `-003` (project `mcp-disabled`). The confidential state is the project setting `confidential` (task 9.2) and, once the PDK manager stores the user's per-PDK `confidential` mark (M11 providers work), that mark too.
+- Opt-in store: user settings key `mcp-optins`, a JSON map from canonical project path to the OptIn record (D4), written only by `hefesto-cli mcp enable|disable` and the desktop sheet. `check_start` gives `MCP-SAFETY-001` (no record or disabled), `-002` (confidential without acknowledgment), `-003` (project `mcp-disabled`). The confidential state is the project setting `confidential` (task 9.2) or the user's per-PDK `confidential` mark, stored per Q-AGENT-63: user settings key `pdk-confidential` (JSON map PDK name to boolean, 64 KiB cap, a malformed record counts as no mark and gives a warning), set by `pdk confidential <name> [on|off]` (refused for origin `agent`), matched against the PDK named by the project's settings (technology entry) before the session starts (task 9.6).
 - Grant: opt-in classes ∩ project `mcp-allowed-classes` (absent: all) ∩ `--allow` (absent: all) minus denied tools.
 - No side channels: the catalogue has no tool for `tech load`, settings, PDK install or provider configuration; the H1 origin check (`cmd::refused_for_agent`) also refuses, from origin `agent` (`MCP-TOOL-008`), as a second line behind the catalogue: the `tech` subcommands that change the technology (`load`, `revert`, `locked`, `unlocked`, abbreviations included; Q-AGENT-32), every `pdk` subcommand except `root`, `list` and `info` (Q-AGENT-33), `setting set` (Q-AGENT-39), and `shell`, `source`, `crash`, `quit` and `exit`.
 - Approval (desktop): an `Approver` that posts the card (Q-AGENT-19) and waits on a condition variable with the 120 s timeout; "Allow this tool for this connection" adds the tool to a connection-scoped allow set. Headless `Approver` always allows: the MCP client is the human-in-the-loop there, and the grant still applies.
@@ -347,6 +347,24 @@ Boards first in the forge design system (Q-AGENT-31): `docs/design/mockups/Agent
 | Desktop: approval card shown after the request arrives | latency | ≤ 1 frame |
 
 A gate that is not met blocks the exit; recording a baseline does not waive it. The M3 Pro rows are run by the user; M1 numbers are recorded, not gated.
+
+As landed (round 2, DOCS; task 19.1): `bench/mcp/mcp_bench.py` measures every row above except `drc_check` under callgrind, `view_image` and the two desktop rows (pending in `bench/mcp/gates.json`). The paint-throughput and `set_box` rows run within the Q-AGENT-23 limits (Q-AGENT-64): bursts of 60 pipelined calls paced to 100 calls per second, throughput = calls / summed burst times. The cancel probe interrupts `drc_check` on the 300 x 300 metal1 grid after its first progress and `extract` on the 1,000,000-tile grid one second after the send (its first progress follows `extract all`); the all-cells block is not used. Latencies include the Python client's own time.
+
+Headless rows run 2026-12-05 on the user's M3 Pro (delegated, task 19.2; macOS Release build; `bench/mcp/baseline.json` `machines.m3pro`):
+
+| Row | Measured | Gate |
+|---|---|---|
+| start to `initialize` | 0.073 s, 0.95 x plain startup | met |
+| `tools/list` | 0.86 ms | met |
+| `set_box` overhead | median 0.209 ms, p99 2.08 ms | **missed** |
+| `paint` calls | 1,334 calls/s (service rate in bursts) | **missed** |
+| one `paint` of 10,000 rectangles | 0.67 s, 0.97 x the script | met |
+| `query_region`, 1,000,000 tiles, 10,000 items | 54 ms | met |
+| cancel latency `drc_check` | median 2.8 s, max 3.5 s | **missed** (the running `drc catchup` does not stop at the interrupt) |
+| cancel latency `extract` | median 24 s, max 37 s | **missed** (`extract all` runs to its end) |
+| peak RSS over the same session without MCP | -3.7 MiB | met |
+
+The misses are not waived: they block D21's PERF item until fixed (cancellation inside `drc catchup` and `extract all`, the per-call path). Runner rows, `perf.yml` run 47605460148 (ubuntu-24.04, GCC 14 Release; `baseline.json` `machines.runner`): start to `initialize` 0.096 s (0.95 x, information on the runner), `tools/list` 0.49 ms, `set_box` median 0.066 ms and p99 0.41 ms, `paint` 7,675 calls/s, one `paint` of 10,000 rectangles 0.99 x the script, peak RSS +10 MiB: met. **Missed**: `query_region` over 1,000,000 tiles 129 ms, cancel latency of `drc_check` (max 3.9 s) and `extract` (max 27.7 s). The job fails on these misses until they are fixed.
 
 ### D21. Exit list
 

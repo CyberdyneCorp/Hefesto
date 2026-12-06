@@ -549,7 +549,7 @@ Rows Q-AGENT-32 to Q-AGENT-55 were raised by the round-1 workstreams of `openspe
   2. Add a user setting listing confidential PDK names now and match it against the technology the startup loads, refusing after the session started.
 - Recommendation: (1). The match in (2) happens after project files were already read, and the PDK manager is the place the M11 providers work will add the mark.
 - Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; raised by the round-1 review fixes of `openspec/changes/m11-agent-mcp-server`)
-- Resolution: option (1). Spec "Confidential projects" amended in both copies (deferral sentence); tasks.md 9.2 corrected and 9.6 added. Personal check: the user should confirm that confidential PDK data is acceptable to protect with the project setting only until round 2.
+- Resolution: option (1). Spec "Confidential projects" amended in both copies (deferral sentence); tasks.md 9.2 corrected and 9.6 added. Personal check: the user should confirm that confidential PDK data is acceptable to protect with the project setting only until round 2. Superseded in round 2 by Q-AGENT-63, which fixes where the mark is stored and how the project's PDK is found (task 9.6).
 
 ### Q-AGENT-59: `save_cell` to another file name renames the cell
 - Kind: ambiguity
@@ -590,3 +590,26 @@ Rows Q-AGENT-32 to Q-AGENT-55 were raised by the round-1 workstreams of `openspe
 - Recommendation: (1). A committed result is consistent with the layout; rolling back after the commit would race with the response.
 - Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; raised by the round-1 review fixes of `openspec/changes/m11-agent-mcp-server`)
 - Resolution: option (1). `CancelSignal::commit` (`call_control`), `CallContext::commit`, `run_with_undo_step`, `save_cell`; `CallQueue::run_job` lowers the flag; unit tests "Cancellation after the call committed", "A late cancel does not interrupt the next command", "Cancelled save_cell keeps the old file".
+
+### Q-AGENT-63: Where the per-PDK `confidential` mark lives and how a project's PDK is found
+- Kind: ambiguity
+- Finding: Q-AGENT-5 and the spec "Confidential projects" make a project confidential when its PDK carries the user's `confidential` mark; Q-AGENT-58 deferred the mark because the PDK manager keeps no per-user mark and a headless project names its PDK only once its startup scripts run. Task 9.6 (round 2) needs a store and a way to find the project's PDK before the session starts.
+- Options:
+  1. A per-user mark in the USER settings layer, key `pdk-confidential` (JSON map PDK name to boolean, 64 KiB cap; a malformed or oversized record is treated as unmarked, with a warning naming the key), set by `pdk confidential <name> [on|off]` (refused for origin `agent` by the existing `pdk` refusal list); the project's PDK read from its settings (technology entry) before the session starts; `is_confidential` true when the project setting or the mark is on.
+  2. A flag file inside each installed PDK folder.
+  3. Keep deferring (project setting only).
+- Recommendation: (1). The mark stays the user's (never read from a downloaded PDK or project, like the opt-in of Q-AGENT-11), the check runs before any project file is read, and the 64 KiB cap follows the standing rule for crafted-input limits.
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; raised by the round-2 plan of `openspec/changes/m11-agent-mcp-server`, task 9.6)
+- Resolution: option (1). Spec "Confidential projects" amended in both copies (scenarios "Project whose PDK the user marked confidential", "Malformed confidential mark record"); design D12 updated; implemented by round 2 ENDPOINT, task 9.6. Magic has no MCP server, so no per-mode regression test applies.
+
+### Q-AGENT-64: How the D20 paint-throughput row is measured under the call limits
+- Kind: ambiguity
+- Finding: Design D20 asks for 10,000 sequential `paint` calls over a pipelined stdio client at 2,000 calls per second or more, but Q-AGENT-23 limits a connection to 64 queued or running requests and to 100 tool calls per sliding 1 s window (`MCP-LIMIT-006`), so no client can reach 2,000 calls per second of wall time, and a client that pipelines all 10,000 calls is refused after the 64th.
+- Options:
+  1. Measure the service rate within the limits: the bench pipelines bursts of at most 64 calls, paces them to at most 100 calls per window, and gates calls ÷ the summed burst times (first send to last response of each burst) at 2,000 per second; the paced wall time is recorded as information. The same pacing applies to the 10,000 `set_box` calls of the overhead row.
+  2. Add a bench-only switch that lifts the limits in `hefesto-cli mcp`.
+  3. Lower the D20 target to the rate limit (100 calls per second).
+- Recommendation: (1). It measures what the target is about (how fast the server serves calls) without a switch that weakens a crafted-input limit, and keeps the limits of Q-AGENT-23 as they are.
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; raised by the round-2 DOCS workstream of `openspec/changes/m11-agent-mcp-server`, task 19.1)
+- Resolution: option (1). `bench/mcp/mcp_bench.py` (`Pacer`, `paint_calls`, `set_box_overhead`), gate in `bench/mcp/gates.json`; design D20 notes the method. No product behaviour changes, so no spec scenario or per-mode test applies.
+
