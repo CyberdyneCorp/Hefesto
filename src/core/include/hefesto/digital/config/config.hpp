@@ -102,7 +102,7 @@ struct ConfigNode {
   [[nodiscard]] static ConfigNode string(std::string text);
   [[nodiscard]] static ConfigNode list(std::vector<ConfigNode> items = {});
   [[nodiscard]] static ConfigNode mapping();
-  /// Appends (or replaces, when the key exists) a mapping member.
+  /// Appends (or replaces, when the key exists: its last occurrence) a mapping member.
   ConfigNode& set_member(std::string name, ConfigNode value);
 };
 

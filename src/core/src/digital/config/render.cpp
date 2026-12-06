@@ -79,10 +79,11 @@ ConfigNode ConfigNode::mapping() {
 
 ConfigNode& ConfigNode::set_member(std::string name, ConfigNode value) {
   value.key = std::move(name);
-  for (ConfigNode& item : items) {
-    if (item.key == value.key) {
-      item = std::move(value);
-      return item;
+  // The last occurrence of a repeated key is the one read (member(), Q-DIGITAL-62).
+  for (auto it = items.rbegin(); it != items.rend(); ++it) {
+    if (it->key == value.key) {
+      *it = std::move(value);
+      return *it;
     }
   }
   items.push_back(std::move(value));

@@ -143,6 +143,19 @@ TEST_CASE("a repeated key: reads and edits act on its last occurrence", EDITOR) 
   CHECK(json.get({"A"})->text == "2");
 }
 
+TEST_CASE("a repeated key of a flow mapping rewritten in block style keeps its last occurrence", EDITOR) {
+  // fuzz-nightly 47636886301 (fuzz_flow_config): the rewrite set the first occurrence while reads see the last.
+  auto doc = parsed("{A, B, A}\n", cfg::ConfigFormat::yaml);
+  require_ok(doc.set({"A"}, cfg::ConfigNode::list({cfg::ConfigNode::string("x")})));
+  const cfg::ConfigNode* a = doc.get({"A"});
+  REQUIRE(a != nullptr);
+  CHECK(a->kind == cfg::NodeKind::list);
+  auto again = cfg::ConfigDocument::parse(doc.to_text(), cfg::ConfigFormat::yaml);
+  REQUIRE(again.ok());
+  CHECK(again.value().get({"A"})->kind == cfg::NodeKind::list);
+  CHECK(again.value().root()->items.front().kind == cfg::NodeKind::null);
+}
+
 TEST_CASE("edits under a missing key or a non-dictionary are refused", EDITOR) {
   auto doc = parsed("A: 1\n", cfg::ConfigFormat::yaml);
   CHECK(doc.set({"X", "Y"}, cfg::ConfigNode::number("1")).error().code == "DIGITAL-CONFIG-057");
