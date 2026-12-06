@@ -97,8 +97,7 @@ TEST_CASE("the operations flags exclude one another and scripts", CLI_TAGS) {
 }
 
 TEST_CASE("not-yet-implemented operations flags exit 2 with OPS-NOTIMPL-001", CLI_TAGS) {
-  for (const Args& args : {Args{"--new-project", "p", "--template", "empty-layout", "--pdk", "sky130A"},
-                           Args{"--telemetry", "show"}, Args{"--check-system"}}) {
+  for (const Args& args : {Args{"--telemetry", "show"}, Args{"--check-system"}}) {
     INFO(args.front());
     const Run r = run_cli(args);
     CHECK(r.status == 2);

@@ -1,0 +1,29 @@
+{
+  "format": "hefesto-template/1",
+  "id": "empty-layout",
+  "title": "Empty layout",
+  "description": "An empty top layout cell for sky130A.",
+  "kind": "empty-layout",
+  "pdk": {
+    "family": "sky130",
+    "variants": [
+      "sky130A"
+    ]
+  },
+  "top_cell": "{name}",
+  "files": [
+    {
+      "source": "README.md",
+      "dest": "README.md",
+      "substitute": true
+    },
+    {
+      "source": "top.mag",
+      "dest": "{name}.mag",
+      "substitute": false
+    }
+  ],
+  "settings": {
+    "magic-compat": "on"
+  }
+}

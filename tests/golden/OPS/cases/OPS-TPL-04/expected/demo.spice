@@ -1,0 +1,8 @@
+** sch_path: /work/input/demo.sch
+**.subckt demo IN OUT VDD VSS
+*.ipin IN
+*.iopin OUT
+*.iopin VDD
+*.iopin VSS
+**.ends
+.end

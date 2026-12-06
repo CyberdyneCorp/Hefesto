@@ -1,0 +1,33 @@
+** sch_path: /work/input/tb_demo.sch
+**.subckt tb_demo
+x1 IN OUT VDD 0 demo
+VDD VDD 0 1.2
+VIN IN 0 pulse(0 1.2 0 1n 1n 10n 20n)
+**** begin user architecture code
+
+.lib cornerMOSlv.lib mos_tt
+
+
+
+.control
+save all
+op
+tran 0.1n 40n
+write tb_demo.raw
+.endc
+
+
+**** end user architecture code
+**.ends
+
+* expanding   symbol:  demo.sym # of pins=4
+** sym_path: /work/input/demo.sym
+** sch_path: /work/input/demo.sch
+.subckt demo IN OUT VDD VSS
+*.ipin IN
+*.iopin OUT
+*.iopin VDD
+*.iopin VSS
+.ends
+
+.end

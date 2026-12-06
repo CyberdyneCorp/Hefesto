@@ -1,0 +1,29 @@
+J{
+  "format": "hefesto-template/1",
+  "id": "empty-layout",
+  "title": "Empty layout",
+  "description": "An empty top layout cell for ihp-sg13g2.",
+  "kind": "empty-layout",
+  "pdk": {
+    "family": "ihp-sg13",
+    "variants": [
+      "ihp-sg13g2"
+    ]
+  },
+  "top_cell": "{name}",
+  "files": [
+    {
+      "source": "README.md",
+      "dest": "README.md",
+      "substitute": true
+    },
+    {
+      "source": "top.mag",
+      "dest": "{name}.mag",
+      "substitute": false
+    }
+  ],
+  "settings": {
+    "magic-compat": "on"
+  }
+}
