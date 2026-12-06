@@ -171,7 +171,9 @@ diag::Diagnostic read_only_error(std::size_t line, const std::string& construct)
 std::size_t line_of(std::string_view text, std::size_t offset) noexcept {
   std::size_t line = 1;
   for (std::size_t i = 0; i < offset && i < text.size(); ++i) {
-    line += text[i] == '\n' ? 1 : 0;
+    if (text[i] == '\n') {
+      ++line;
+    }
   }
   return line;
 }

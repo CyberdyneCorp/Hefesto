@@ -111,7 +111,9 @@ class ScriptedHost final : public run::FlowProcessHost {
   [[nodiscard]] std::size_t flow_starts() const {
     std::size_t n = 0;
     for (const run::FlowLaunch& l : starts) {
-      n += std::find(l.argv.begin(), l.argv.end(), "--run-tag") != l.argv.end() ? 1 : 0;
+      if (std::find(l.argv.begin(), l.argv.end(), "--run-tag") != l.argv.end()) {
+        ++n;
+      }
     }
     return n;
   }

@@ -196,7 +196,8 @@ CommandResult cancel_cmd(CommandContext& ctx, const Invocation& inv) {
   }
   Value::List sent;
   for (const run::SentSignal& s : cancelled.value().sent) {
-    sent.emplace_back(Value::List{std::string{run::signal_name(s.signal)}, static_cast<std::int64_t>(s.at.count())});
+    const std::int64_t at_ms = s.at.count();  // milliseconds (no cast: the rep is int64_t or long long)
+    sent.emplace_back(Value::List{std::string{run::signal_name(s.signal)}, at_ms});
   }
   return CommandResult::success(Value::List{"status", "cancelled", "signals", sent});
 }

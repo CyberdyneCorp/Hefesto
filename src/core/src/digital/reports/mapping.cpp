@@ -74,7 +74,9 @@ bool exponent_part(std::string_view text, std::size_t pos, int& out) {
   }
   ++pos;  // 'e' / 'E' (detail::is_number checked the shape)
   const bool negative = text[pos] == '-';
-  pos += (text[pos] == '-' || text[pos] == '+') ? 1 : 0;
+  if (text[pos] == '-' || text[pos] == '+') {
+    ++pos;
+  }
   int value = 0;
   for (; pos < text.size(); ++pos) {
     value = value * 10 + (text[pos] - '0');

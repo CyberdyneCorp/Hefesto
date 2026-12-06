@@ -379,7 +379,8 @@ std::optional<std::pair<std::size_t, std::string>> parse_step_dir(std::string_vi
   if (!all_digits(number)) {
     return std::nullopt;
   }
-  return std::pair{static_cast<std::size_t>(std::stoul(std::string{number})), std::string{name.substr(dash + 1)}};
+  const std::size_t ordinal = std::stoul(std::string{number});
+  return std::pair{ordinal, std::string{name.substr(dash + 1)}};
 }
 
 std::optional<std::int64_t> parse_runtime(std::string_view text) {

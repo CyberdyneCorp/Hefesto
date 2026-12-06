@@ -116,8 +116,8 @@ bool DigitalFlowInstallationsModel::check_version() {
         checking_.reset();
         if (cancelled || !pending->has_value()) return;
         const Installation& got = **pending;
-        for (Installation& i : installs_) {
-          if (i.id == got.id) i = got;
+        for (Installation& install : installs_) {
+          if (install.id == got.id) install = got;
         }
       });
 }

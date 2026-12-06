@@ -251,7 +251,9 @@ diag::Outcome<std::vector<LogLine>> LogView::page(std::uint64_t first, std::size
     const auto i = static_cast<std::size_t>(n);
     const std::size_t begin = starts_[i];
     std::size_t end = i + 1 < starts_.size() ? starts_[i + 1] - 1 : whole_.size();
-    end -= end > begin && whole_[end - 1] == '\r' ? 1 : 0;
+    if (end > begin && whole_[end - 1] == '\r') {
+      --end;
+    }
     out.push_back(make_line(n, whole_.substr(begin, end - begin)));
   }
   return out;
