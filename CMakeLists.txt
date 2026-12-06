@@ -137,6 +137,11 @@ if(HEFESTO_BUILD_SCHEM_BENCH AND NOT HEFESTO_IS_IOS)
   add_subdirectory(bench/schem)  # PERF, m8-schematic task 14.1
 endif()
 
+option(HEFESTO_BUILD_PLUGIN_BENCH "Build the plugin benchmarks bench/plugin (core only)" OFF)
+if(HEFESTO_BUILD_PLUGIN_BENCH AND NOT HEFESTO_IS_IOS)
+  add_subdirectory(bench/plugin)  # m13-plugins task 4.5 (paint enumeration)
+endif()
+
 # hefesto-simd, the simulation worker, and the hefesto-ngspice-adapter plugin
 # (SIMD, m9-lvs-simulation task 5.4; the plugin needs HEFESTO_BUILD_NGSPICE).
 # HEFESTO_DEVELOPER_BUILD alone builds the in-process developer engine host
