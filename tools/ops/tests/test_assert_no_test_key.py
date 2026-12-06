@@ -79,10 +79,12 @@ class AssertNoTestKeyTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("release-keys.json: base64", out)
 
-    def test_missing_key_file_is_a_notice(self) -> None:
+    def test_missing_key_file_is_an_error(self) -> None:
+        # Regression (review of PR #189, finding 12): a missing key file
+        # passed with a notice, so a moved key turned the check off.
         code, out = self._run(None)
-        self.assertEqual(code, 0)
-        self.assertIn("::notice::", out)
+        self.assertEqual(code, 2)
+        self.assertIn("::error::", out)
 
     def test_malformed_key_file_is_an_error(self) -> None:
         code, out = self._run(b"not a key")

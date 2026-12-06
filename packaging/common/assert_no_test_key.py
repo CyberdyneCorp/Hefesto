@@ -94,9 +94,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("paths", type=Path, nargs="+")
     args = parser.parse_args(argv)
     if not args.key.exists():
-        print(f"::notice::{args.key} does not exist yet (CRYPTO task 3.4); "
-              "the test-key absence check is skipped. TODO: it runs once the key is on main.")
-        return 0
+        # A moved or renamed key file must not turn the check off silently.
+        print(f"::error::{args.key} does not exist; the test-key absence check cannot run")
+        return 2
     try:
         key = read_key(args.key)
     except KeyFormatError as err:
