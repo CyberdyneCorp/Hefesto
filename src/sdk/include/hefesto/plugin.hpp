@@ -351,7 +351,9 @@ class PaintIter {
   // The next batch, at most buffer.size() rectangles; empty at the end.
   Result<std::span<hf_rect>> next(std::span<hf_rect> buffer) {
     if (buffer.empty()) return Status::invalid_arg;
-    for (hf_rect& r : buffer) r.struct_size = sizeof(hf_rect);
+    // The host reads the element stride from the first element and writes
+    // struct_size into every element it fills.
+    buffer.front().struct_size = sizeof(hf_rect);
     std::uint32_t count = 0;
     const auto capacity = static_cast<std::uint32_t>(buffer.size() > UINT32_MAX ? UINT32_MAX : buffer.size());
     const hf_status s = api_->paint_iter_next(ctx_, iter_, buffer.data(), capacity, &count);
