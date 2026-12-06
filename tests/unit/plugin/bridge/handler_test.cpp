@@ -111,6 +111,23 @@ TEST_CASE("Defaulted argument is logged", "[cap:plugin-api][req:Plugin command a
   CHECK(s.log().history().back() == "viafix::stitch -pitch 2.0 -layer metal1");
 }
 
+TEST_CASE("Commands a plugin runs are not replayed twice", "[cap:plugin-api][req:Plugin command arguments and results]") {
+  // Regression: the nested `box`/`paint` a plugin runs through run_command
+  // were written to the history after the plugin's own canonical line, so a
+  // replayed history ran the work twice.
+  const bool compat = GENERATE(true, false);
+  PluginSession s{compat};
+  s.edit_new("inv");
+  int calls = 0;
+  s.add(stitch_desc(), stitch(s, &calls));
+  const auto before = s.log().history().size();
+  s.ok("viafix::stitch -layer metal1 -count 2");
+  CHECK(calls == 1);
+  const auto history = s.log().history();
+  REQUIRE(history.size() == before + 1);
+  CHECK(history.back() == "viafix::stitch -pitch 0.34 -layer metal1 -count 2");
+}
+
 TEST_CASE("Double result", "[cap:plugin-api][req:Plugin command arguments and results]") {
   const bool compat = GENERATE(true, false);
   PluginSession s{compat};
