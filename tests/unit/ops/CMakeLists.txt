@@ -10,7 +10,8 @@
 # build their own executable when their targets exist:
 #   cli/       hefesto_ops_cli_tests       (hefesto_cli_lib: the CLI flags)
 #   platform/  hefesto_ops_platform_tests  (hefesto_cli_lib and platform_ops:
-#                                           forked-child crash tests)
+#                                           forked-child crash tests; also
+#                                           crash/no_design_data_test.cpp)
 # support/ holds the scripted port doubles (header-only).
 #
 # Every tests/unit/ops test also compiles each public ops header alone (one
@@ -19,7 +20,7 @@
 # Owner: SCAFFOLD. Never edit for new tests.
 
 file(GLOB_RECURSE _ops_test_sources CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/*_test.cpp")
-list(FILTER _ops_test_sources EXCLUDE REGEX "/ops/(cli|platform)/")
+list(FILTER _ops_test_sources EXCLUDE REGEX "/ops/(cli|platform)/|/no_design_data_test\\.cpp$")
 list(SORT _ops_test_sources)
 
 # One translation unit per public header of hefesto/ops/: each must compile alone.
@@ -72,7 +73,8 @@ if(TARGET hefesto_cli_lib)
 endif()
 
 if(TARGET hefesto_cli_lib AND TARGET hefesto_platform_ops)
-  file(GLOB_RECURSE _ops_platform_sources CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/platform/*_test.cpp")
+  file(GLOB_RECURSE _ops_platform_sources CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/platform/*_test.cpp"
+       "${CMAKE_CURRENT_SOURCE_DIR}/crash/no_design_data_test.cpp")
   if(_ops_platform_sources)
     list(SORT _ops_platform_sources)
     hefesto_add_unit_test(hefesto_ops_platform_tests SOURCES ${_ops_platform_sources}

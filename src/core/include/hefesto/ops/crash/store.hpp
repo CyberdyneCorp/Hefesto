@@ -52,8 +52,9 @@ class Store {
   /// Builds a report from each raw record but `own_id`'s (this process's
   /// open record): a valid record becomes <id>.json and its raw file is
   /// deleted; an invalid one is deleted with its OPS-CRASH code; an empty
-  /// one (a process that is still running, or was killed) is left alone. Then
-  /// applies the cap of 20. Returns the diagnostics.
+  /// one (a process that is still running, or was killed) is left alone
+  /// until it is a day old. Then applies the cap of 20. Returns the
+  /// diagnostics.
   [[nodiscard]] std::vector<diag::Diagnostic> process_pending(const BuildInfo& build, const Symbolizer& symbolizer,
                                                               std::string_view own_id);
 
@@ -78,6 +79,7 @@ class Store {
   [[nodiscard]] platform::Path pending_dir() const;
   [[nodiscard]] platform::Path report_path(std::string_view id) const;
   [[nodiscard]] std::vector<diag::Diagnostic> enforce_cap();
+  void remove_if_stale(const platform::Path& path);
   [[nodiscard]] diag::Outcome<std::vector<ReportSummary>> summaries();
 
   platform::FileSystem& fs_;
