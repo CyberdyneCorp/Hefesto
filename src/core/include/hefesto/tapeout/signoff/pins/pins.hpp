@@ -6,8 +6,12 @@
 // m13-tapeout-signoff/design.md D10, Q-TAPEOUT-69).
 //
 // The template DEF and the submitted LEF are tokenized with Hefesto's
-// LEF/DEF lexer (lef/lex/lexer.hpp) and their PINS / PIN statements read
-// into PinRecords (rectangles in integer nm; DEF shapes moved by their
+// LEF/DEF lexer (lef/lex/lexer.hpp), token by token as they are parsed,
+// and their PINS / PIN statements read into PinRecords (a LEF `RECT MASK n`
+// skips the mask number). Limits (Q-TAPEOUT-244, TAPEOUT-SIGNOFF-460): a
+// file of at most kMaxPinFileBytes as read (a gzip file inflates within
+// the gds reader's cap), and at most kMaxPinRecords pins and pin shapes.
+// PinRecords (rectangles in integer nm; DEF shapes moved by their
 // PLACED point and orientation). The Verilog top-module ports come from the
 // M9 netlist reader (lvs/read/reader.hpp), read-only.
 //
@@ -60,6 +64,9 @@ struct PinShape {
   std::int64_t y2 = 0;
   friend bool operator==(const PinShape&, const PinShape&) = default;
 };
+
+inline constexpr std::uint64_t kMaxPinFileBytes = std::uint64_t{256} << 20U;
+inline constexpr std::size_t kMaxPinRecords = std::size_t{1} << 20U;
 
 struct PinRecord {
   std::string name;

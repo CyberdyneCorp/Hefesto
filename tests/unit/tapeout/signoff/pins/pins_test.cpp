@@ -10,6 +10,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <filesystem>
+#include <fstream>
 #include <string>
 
 #include "hefesto/platform/file_system.hpp"
@@ -150,4 +151,43 @@ TEST_CASE("missing pin inputs follow Q-TAPEOUT-69", "[cap:tapeout-signoff-checkl
   CHECK(so::check_power_pins(files, profile, so::PinInputs{}).result == so::Result::not_applicable);
   CHECK(so::check_pins(files, profile, so::PinInputs{"/none.def", "/none.lef", std::nullopt}).messages.front().code ==
         "TAPEOUT-SIGNOFF-452");
+}
+
+TEST_CASE("a LEF RECT with a MASK number reads its four coordinates",
+          "[cap:tapeout-signoff-checklist][req:Pin and power-pin checks]") {
+  hefesto::platform::MemoryFileSystem files;
+  REQUIRE(files.write_atomic("/m.lef", "MACRO t\n  PIN a\n    PORT\n      LAYER met4 ;\n"
+                                       "        RECT MASK 2 0.850 1.500 1.150 2.500 ;\n    END\n  END a\nEND t\n")
+              .ok());
+  auto pins = so::read_lef_pins(files, "/m.lef");
+  REQUIRE(pins.ok());
+  REQUIRE(pins.value().size() == 1);
+  REQUIRE(pins.value()[0].shapes.size() == 1);
+  CHECK(pins.value()[0].shapes[0] == so::PinShape{"met4", 850, 1500, 1150, 2500});
+}
+
+TEST_CASE("pin inputs over a limit are refused", "[cap:tapeout-signoff-checklist][req:Sign-off input safety and limits]") {
+  // Q-TAPEOUT-244: more pins and pin shapes than kMaxPinRecords.
+  std::string def = "UNITS DISTANCE MICRONS 1000 ;\nPINS 1 ;\n";
+  def.reserve(def.size() + (so::kMaxPinRecords + 1) * 6);
+  for (std::size_t i = 0; i <= so::kMaxPinRecords; ++i) {
+    def += "- a ;\n";
+  }
+  hefesto::platform::MemoryFileSystem files;
+  REQUIRE(files.write_atomic("/flood.def", def).ok());
+  auto flood = so::read_def_pins(files, "/flood.def");
+  REQUIRE_FALSE(flood.ok());
+  CHECK(flood.error().code == "TAPEOUT-SIGNOFF-460");
+  // A file larger than kMaxPinFileBytes is refused before it is read.
+  const fs::path big = fs::temp_directory_path() / "hefesto-pins-big.lef";
+  {
+    std::ofstream out(big, std::ios::binary);
+    out.seekp(static_cast<std::streamoff>(so::kMaxPinFileBytes));  // sparse
+    out.put('\n');
+  }
+  hefesto::platform::LocalFileSystem local;
+  auto refused = so::read_lef_pins(local, big);
+  fs::remove(big);
+  REQUIRE_FALSE(refused.ok());
+  CHECK(refused.error().code == "TAPEOUT-SIGNOFF-460");
 }

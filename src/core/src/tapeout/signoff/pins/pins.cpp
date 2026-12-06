@@ -11,6 +11,8 @@
 #include <algorithm>
 #include <charconv>
 #include <cmath>
+#include <deque>
+#include <optional>
 #include <set>
 #include <string>
 #include <utility>
@@ -28,8 +30,6 @@ namespace hefesto::tapeout::signoff {
 
 namespace {
 
-using Tokens = std::vector<std::string>;
-
 std::string upper(std::string_view text) {
   std::string out{text};
   std::transform(out.begin(), out.end(), out.begin(), [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
@@ -46,51 +46,98 @@ std::optional<double> number(std::string_view text) {
 
 std::int64_t nm(double value, double per_nm) { return static_cast<std::int64_t>(std::llround(value * per_nm)); }
 
-diag::Outcome<Tokens> tokenize(platform::FileSystem& files, const platform::Path& path) {
-  auto source = gds::open_source(files, path);
-  if (!source.ok()) {
-    return diag::make(pin_codes::kUnreadable, "cannot read " + path.generic_string() + ": " + source.error().text);
-  }
-  lef::Lexer lexer{*source.value()};
-  Tokens tokens;
-  while (true) {
-    auto token = lexer.next();
-    if (!token.ok()) {
-      return diag::make(pin_codes::kUnreadable, "cannot read " + path.generic_string() + ": " + token.error().text);
-    }
-    if (!token.value()) {
-      return tokens;
-    }
-    tokens.push_back(std::move(token.value()->text));
-  }
+diag::Diagnostic over_limit(const platform::Path& path, const std::string& what) {
+  return diag::make(pin_codes::kInputLimit, path.generic_string() + " " + what);
 }
 
-// A cursor over tokens.
+// A cursor over the tokens of a LEF or DEF file, lexed as they are taken
+// (one token of lookahead), so a large file is never held as tokens. It
+// also counts the pins and pin shapes read against kMaxPinRecords.
 class Cursor {
  public:
-  explicit Cursor(const Tokens& tokens) : tokens_(tokens) {}
-  [[nodiscard]] bool done() const noexcept { return i_ >= tokens_.size(); }
-  [[nodiscard]] const std::string& peek(std::size_t ahead = 0) const {
+  explicit Cursor(lef::Lexer& lexer) : lexer_(&lexer) {}
+  [[nodiscard]] bool done() { return !fill(1); }
+  [[nodiscard]] const std::string& peek(std::size_t ahead = 0) {
     static const std::string kEmpty;
-    return i_ + ahead < tokens_.size() ? tokens_[i_ + ahead] : kEmpty;
+    return fill(ahead + 1) ? buffer_[ahead] : kEmpty;
   }
-  const std::string& take() {
-    const std::string& t = peek();
-    ++i_;
+  std::string take() {
+    if (!fill(1)) {
+      return {};
+    }
+    std::string t = std::move(buffer_.front());
+    buffer_.pop_front();
     return t;
   }
   void skip_statement() {
     while (!done() && take() != ";") {
     }
   }
+  /// Counts one pin or pin shape; false once over the limit (the cursor then ends).
+  bool count_record() {
+    if (++records_ > kMaxPinRecords) {
+      over_ = true;
+      ended_ = true;
+      buffer_.clear();
+    }
+    return !over_;
+  }
+  [[nodiscard]] bool over_limit() const noexcept { return over_; }
+  [[nodiscard]] const std::optional<diag::Diagnostic>& error() const noexcept { return error_; }
 
  private:
-  const Tokens& tokens_;
-  std::size_t i_ = 0;
+  bool fill(std::size_t n) {
+    while (buffer_.size() < n && !ended_) {
+      auto token = lexer_->next();
+      if (!token.ok()) {
+        error_ = token.error();
+        ended_ = true;
+      } else if (!token.value()) {
+        ended_ = true;
+      } else {
+        buffer_.push_back(std::move(token.value()->text));
+      }
+    }
+    return buffer_.size() >= n;
+  }
+
+  lef::Lexer* lexer_;
+  std::deque<std::string> buffer_;
+  std::optional<diag::Diagnostic> error_;
+  std::size_t records_ = 0;
+  bool ended_ = false;
+  bool over_ = false;
 };
 
-// LEF: "RECT x1 y1 x2 y2" in microns, after the RECT keyword.
+// Opens `path` (plain or gzip) within kMaxPinFileBytes and parses it with
+// `parse(cursor)`; the lexer's error or the record limit replaces the result.
+template <typename Parse>
+diag::Outcome<std::vector<PinRecord>> parse_file(platform::FileSystem& files, const platform::Path& path, Parse parse) {
+  if (auto size = files.size(path); size.ok() && size.value() > kMaxPinFileBytes) {
+    return over_limit(path, "is larger than " + std::to_string(kMaxPinFileBytes >> 20U) + " MiB");
+  }
+  auto source = gds::open_source(files, path);
+  if (!source.ok()) {
+    return diag::make(pin_codes::kUnreadable, "cannot read " + path.generic_string() + ": " + source.error().text);
+  }
+  lef::Lexer lexer{*source.value()};
+  Cursor cursor{lexer};
+  std::vector<PinRecord> pins = parse(cursor);
+  if (cursor.error()) {
+    return diag::make(pin_codes::kUnreadable, "cannot read " + path.generic_string() + ": " + cursor.error()->text);
+  }
+  if (cursor.over_limit()) {
+    return over_limit(path, "has more than " + std::to_string(kMaxPinRecords) + " pins and pin shapes");
+  }
+  return pins;
+}
+
+// LEF: "RECT [MASK n] x1 y1 x2 y2" in microns, after the RECT keyword.
 std::optional<PinShape> lef_rect(Cursor& c, const std::string& layer) {
+  if (upper(c.peek()) == "MASK") {
+    c.take();
+    c.take();  // the mask number is not a coordinate
+  }
   std::vector<double> v;
   while (!c.done() && c.peek() != ";" && v.size() < 4) {
     if (auto n = number(c.take())) {
@@ -120,7 +167,7 @@ PinRecord lef_pin(Cursor& c) {
     } else if (keyword == "LAYER") {
       layer = c.take();
     } else if (keyword == "RECT") {
-      if (auto shape = lef_rect(c, layer)) {
+      if (auto shape = lef_rect(c, layer); shape && c.count_record()) {
         pin.shapes.push_back(std::move(*shape));
       }
     }
@@ -197,8 +244,7 @@ PinRecord def_pin(Cursor& c, double per_nm) {
   return pin;
 }
 
-std::vector<PinRecord> def_pins_of(const Tokens& tokens) {
-  Cursor c{tokens};
+std::vector<PinRecord> def_pins_of(Cursor& c) {
   double per_nm = 1.0;  // DEF database units per nm: 1000 / UNITS DISTANCE MICRONS
   std::vector<PinRecord> pins;
   bool in_pins = false;
@@ -214,7 +260,7 @@ std::vector<PinRecord> def_pins_of(const Tokens& tokens) {
       c.skip_statement();
     } else if (keyword == "END" && upper(c.peek()) == "PINS") {
       break;
-    } else if (in_pins && keyword == "-") {
+    } else if (in_pins && keyword == "-" && c.count_record()) {
       pins.push_back(def_pin(c, per_nm));
     }
   }
@@ -316,26 +362,19 @@ void check_power_pin(ItemResult& item, const std::string& pin, const std::vector
 }  // namespace
 
 diag::Outcome<std::vector<PinRecord>> read_lef_pins(platform::FileSystem& files, const platform::Path& path) {
-  auto tokens = tokenize(files, path);
-  if (!tokens.ok()) {
-    return tokens.error();
-  }
-  Cursor c{tokens.value()};
-  std::vector<PinRecord> pins;
-  while (!c.done()) {
-    if (upper(c.take()) == "PIN") {
-      pins.push_back(lef_pin(c));
+  return parse_file(files, path, [](Cursor& c) {
+    std::vector<PinRecord> pins;
+    while (!c.done()) {
+      if (upper(c.take()) == "PIN" && c.count_record()) {
+        pins.push_back(lef_pin(c));
+      }
     }
-  }
-  return pins;
+    return pins;
+  });
 }
 
 diag::Outcome<std::vector<PinRecord>> read_def_pins(platform::FileSystem& files, const platform::Path& path) {
-  auto tokens = tokenize(files, path);
-  if (!tokens.ok()) {
-    return tokens.error();
-  }
-  return def_pins_of(tokens.value());
+  return parse_file(files, path, [](Cursor& c) { return def_pins_of(c); });
 }
 
 ItemResult check_pins(platform::FileSystem& files, const ChecklistProfile& profile, const PinInputs& inputs) {

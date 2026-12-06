@@ -20,4 +20,5 @@ inline constexpr std::string_view kLayer = "TAPEOUT-SIGNOFF-456";
 inline constexpr std::string_view kVerilogMissing = "TAPEOUT-SIGNOFF-457";
 inline constexpr std::string_view kLefMissing = "TAPEOUT-SIGNOFF-458";
 inline constexpr std::string_view kUse = "TAPEOUT-SIGNOFF-459";
+inline constexpr std::string_view kInputLimit = "TAPEOUT-SIGNOFF-460";
 }  // namespace hefesto::tapeout::signoff::pin_codes

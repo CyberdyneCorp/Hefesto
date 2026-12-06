@@ -18,3 +18,4 @@ HEFESTO_TAPEOUT_CODE("TAPEOUT-SIGNOFF-456", error, "A pin shape of the LEF is no
 HEFESTO_TAPEOUT_CODE("TAPEOUT-SIGNOFF-457", error, "A required power or ground pin is not a port of the Verilog top module.")
 HEFESTO_TAPEOUT_CODE("TAPEOUT-SIGNOFF-458", error, "A required power or ground pin is not a pin of the LEF.")
 HEFESTO_TAPEOUT_CODE("TAPEOUT-SIGNOFF-459", error, "<pin> does not have a corresponding 'USE GROUND ;' (or 'USE POWER ;') in the LEF.")
+HEFESTO_TAPEOUT_CODE("TAPEOUT-SIGNOFF-460", error, "A LEF or DEF pin input is over a limit: larger than 256 MiB, or more than 1 048 576 pins and pin shapes (Q-TAPEOUT-244).")
