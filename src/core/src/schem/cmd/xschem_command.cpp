@@ -22,6 +22,7 @@
 #include <algorithm>
 #include <array>
 #include <charconv>
+#include <cstdint>
 #include <iterator>
 #include <map>
 #include <memory>
@@ -156,6 +157,7 @@ struct XschemState {
   std::string netlist_name;    // `xschem set netlist_name`, used by the next `xschem netlist`
   std::string last_descended;  // the instance of the last `xschem descend`
   std::optional<RawResults> raw;  // M9 R5: the loaded simulation results
+  std::int64_t executions = 0;    // M9 R10: `xschem simulate` runs (xschem's execution ID)
 };
 
 class Xschem {
@@ -265,8 +267,32 @@ class Xschem {
 
   cmd::CommandResult raw_clear(Args args) {
     if (!args.empty()) return wrong_args("raw_clear");
-    state_.raw.reset();
+    unload_raw();
     return done();
+  }
+
+  // M9 R10 (R7-GOLDEN-1..3): xschem's console lines, with xschem-compat ON
+  // and no editor (as the driver-check report).
+  [[nodiscard]] bool xschem_console() const {
+    return session_compat(session_) && session_.script != nullptr && !editor_attached();
+  }
+  void console_stderr(std::string_view text) {
+    if (!text.empty() && xschem_console() && session_.script->write_stderr) session_.script->write_stderr(text);
+  }
+  void console_stdout(std::string_view text) {
+    if (xschem_console() && session_.script->write_stdout) session_.script->write_stdout(text);
+  }
+
+  // Unloads the results (with xschem-compat ON, `free_rawfile(): clearing
+  // data` when something was loaded).
+  void unload_raw() {
+    if (state_.raw) console_stderr(kRawUnloadLine);
+    state_.raw.reset();
+  }
+
+  void load_raw(RawResults loaded) {
+    console_stderr(raw_load_lines(loaded, raw_formats(session_compat(session_))));
+    state_.raw = std::move(loaded);
   }
 
   // The raw file `name`: absolute as given; relative in the netlist folder,
@@ -283,34 +309,52 @@ class Xschem {
   }
 
   // `xschem raw_read <file> [<type>]`: the loaded results become the first
-  // plot of the file (of analysis `<type>` when given); on failure the
-  // results loaded before are kept and the call raises SCHEM-SIM-006.
+  // plot of the file (of analysis `<type>` when given). xschem-compat OFF:
+  // on failure the results loaded before are kept and the call raises
+  // SCHEM-SIM-006. ON (R7-GOLDEN-1, approved 2026-12-02; M9 R10): the
+  // results loaded before are unloaded first, the result is 1 when the
+  // file was loaded and 0 otherwise, without an error (no file named: 0).
   cmd::CommandResult raw_read(Args args) {
-    if (args.empty() || args.size() > 2) return wrong_args("raw_read");
+    const bool compat = session_compat(session_);
+    if (args.size() > 2 || (args.empty() && !compat)) return wrong_args("raw_read");
+    if (compat) return raw_read_compat(args);
     auto loaded = read_raw_results(session_files(session_), raw_file(args[0]), args.size() == 2 ? args[1] : "");
     if (!loaded.ok()) return fail(loaded.error());
-    state_.raw = std::move(loaded).value();
+    load_raw(std::move(loaded).value());
     return done();
   }
 
-  // `xschem simulate [<callback>]`: `schematic simulate -wait`; the job's
-  // stored result becomes the loaded results, then `<callback>` runs at the
-  // global level. The result is the job id.
+  cmd::CommandResult raw_read_compat(Args args) {
+    unload_raw();
+    if (args.empty()) return done(0);
+    const platform::Path file = raw_file(args[0]);
+    if (!session_files(session_).exists(file)) {
+      console_stderr("raw_read(): failed to open file " + file.generic_string() + " for reading\n");
+      return done(0);
+    }
+    auto loaded = read_raw_results(session_files(session_), file, args.size() == 2 ? args[1] : "");
+    if (!loaded.ok()) return done(0);
+    load_raw(std::move(loaded).value());
+    return done(1);
+  }
+
+  // `xschem simulate [<callback>]`: `schematic simulate -wait`, then
+  // `<callback>` runs at the global level. xschem-compat OFF: the job's
+  // stored result becomes the loaded results before the callback, and the
+  // result is the job id. ON (R7-GOLDEN-2, approved 2026-12-02; M9 R10):
+  // `Simulation started: execution ID: <n>` on stdout, nothing is loaded
+  // (the callback loads the results with `xschem raw_read`), and the result
+  // is empty (R10-SCHEM-1: also without a callback).
   cmd::CommandResult simulate(Args args) {
     if (args.size() > 1) return wrong_args("simulate");
     cmd::CommandResult job = schematic({"simulate", "-wait"});
     if (!job.ok()) return job;
     const std::string id = job.value.to_string();
-    // Fix pass (review of PR #155): the job's stored result, where the
-    // store wrote it; when it could not be stored nothing is loaded; a
-    // result that cannot be read raises SCHEM-SIM-006 before the callback,
-    // and the results loaded before are kept.
-    if (session_.last_simulation_result.empty()) {
-      state_.raw.reset();
-    } else {
-      auto loaded = read_raw_results(session_files(session_), session_.last_simulation_result, "");
-      if (!loaded.ok()) return fail(loaded.error());
-      state_.raw = std::move(loaded).value();
+    const bool compat = session_compat(session_);
+    if (compat) {
+      console_stdout("Simulation started: execution ID: " + std::to_string(state_.executions++) + "\n");
+    } else if (cmd::CommandResult loaded = load_stored_result(); !loaded.ok()) {
+      return loaded;
     }
     if (args.size() == 1 && !args[0].empty()) {
       cmd::CommandResult callback = interp_.evaluate(args[0]);
@@ -319,7 +363,22 @@ class Xschem {
         return callback;
       }
     }
-    return done(id);
+    return compat ? done() : done(id);
+  }
+
+  // Fix pass (review of PR #155): the job's stored result, where the store
+  // wrote it; when it could not be stored nothing is loaded; a result that
+  // cannot be read raises SCHEM-SIM-006 before the callback, and the
+  // results loaded before are kept.
+  cmd::CommandResult load_stored_result() {
+    if (session_.last_simulation_result.empty()) {
+      state_.raw.reset();
+      return done();
+    }
+    auto loaded = read_raw_results(session_files(session_), session_.last_simulation_result, "");
+    if (!loaded.ok()) return fail(loaded.error());
+    state_.raw = std::move(loaded).value();
+    return done();
   }
 
   // ---- property helpers ----------------------------------------------------
