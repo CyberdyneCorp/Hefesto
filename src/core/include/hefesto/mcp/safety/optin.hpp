@@ -28,6 +28,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "hefesto/app/settings_stack.hpp"
 #include "hefesto/diag/diagnostic.hpp"
@@ -85,9 +86,22 @@ struct LoadedOptIn {
 /// `read,edit,run` order.
 [[nodiscard]] std::string class_list(const std::set<tools::ToolClass>& classes);
 
+/// The per-user `confidential` mark of the project's PDK (Q-AGENT-5,
+/// Q-AGENT-63; task 9.6), known before any session starts.
+struct PdkMark {
+  std::optional<bool> marked;               // nullopt: the project names no PDK
+  std::optional<diag::Diagnostic> warning;  // the marks setting is malformed or over 64 KiB
+};
+
+/// Whether one of `pdk_names` (the variant and family of the project's
+/// `hefesto.project` PDK pin; empty for a folder without one) is marked
+/// confidential in the user layer of `stack` (pdk::kConfidentialMarks; no
+/// other layer is read). A malformed marks setting marks nothing and warns.
+[[nodiscard]] PdkMark pdk_confidential_mark(const app::SettingsStack& stack, const std::vector<std::string>& pdk_names);
+
 /// Confidential (Q-AGENT-5): `confidential` on in any settings layer, or the
-/// PDK manager's per-user mark of the project's PDK (`pdk_mark`; nullopt
-/// while the PDK manager keeps no such mark).
+/// PDK manager's per-user mark of the project's PDK (`pdk_mark`, see
+/// pdk_confidential_mark(); nullopt when the project names no PDK).
 [[nodiscard]] bool is_confidential(const app::SettingsStack& stack, std::optional<bool> pdk_mark = std::nullopt);
 
 /// The granted classes and tools: opt-in classes ∩ every layer's
