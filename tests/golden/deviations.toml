@@ -1951,11 +1951,6 @@ deferred = "M9"
 outputs = ["values.csv", "exit.csv"]
 reason = "its Hefesto side runs a run set, so it needs the simulation engine: the golden legs of ci.yml build without HEFESTO_BUILD_NGSPICE; replays on the engine-enabled leg (ci.yml engine-boundary-release, beta-exit open item of M9 R10)"
 
-[SIMADV-MC-09]
-deferred = "M9"
-outputs = ["exit.csv", "messages.txt"]
-reason = "its Hefesto side runs a run set, so it needs the simulation engine: the golden legs of ci.yml build without HEFESTO_BUILD_NGSPICE; replays on the engine-enabled leg (ci.yml engine-boundary-release, beta-exit open item of M9 R10)"
-
 [SIMADV-MC-10]
 deferred = "M9"
 outputs = ["values.csv", "exit.csv"]
