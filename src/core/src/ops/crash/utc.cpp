@@ -64,7 +64,7 @@ std::string utc_timestamp(std::int64_t unix_seconds) {
   const std::int64_t days = floor_div(unix_seconds, 86400);
   const std::int64_t secs = unix_seconds - days * 86400;
   const Civil c = civil_from_days(days);
-  std::array<char, 40> buffer{};
+  std::array<char, 128> buffer{};  // room for any int64 fields (GCC -Wformat-truncation)
   std::snprintf(buffer.data(), buffer.size(), "%04lld-%02u-%02uT%02lld:%02lld:%02lldZ",
                 static_cast<long long>(c.year), c.month, c.day, static_cast<long long>(secs / 3600),
                 static_cast<long long>((secs / 60) % 60), static_cast<long long>(secs % 60));

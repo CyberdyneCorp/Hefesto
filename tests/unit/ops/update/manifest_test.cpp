@@ -225,8 +225,9 @@ TEST_CASE("the test key is in the key ring only with HEFESTO_OPS_TEST_KEYS=ON", 
 
 #if defined(HEFESTO_OPS_HAVE_PLATFORM_CRYPTO) && defined(HEFESTO_OPS_TEST_KEYS_ON)
 TEST_CASE("a manifest signed by sign_manifest.py verifies with the real Ed25519 service", UPDATE_TAGS) {
-  const update::KeyRing ring{std::vector<update::PublicKey>(update::builtin_key_ring().keys().begin(),
-                                                            update::builtin_key_ring().keys().end()),
+  // One ring: begin() and end() of two temporaries read past the first one (ASan).
+  const update::KeyRing builtin = update::builtin_key_ring();
+  const update::KeyRing ring{std::vector<update::PublicKey>(builtin.keys().begin(), builtin.keys().end()),
                              ops::CryptoPort{
                                  [](std::span<const std::uint8_t, 32> k, std::span<const std::uint8_t> m,
                                     std::span<const std::uint8_t, 64> s) noexcept {

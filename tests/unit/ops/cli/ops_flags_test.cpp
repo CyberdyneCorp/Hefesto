@@ -105,7 +105,7 @@ TEST_CASE("not-yet-implemented operations flags exit 2 with OPS-NOTIMPL-001", CL
   }
 }
 
-TEST_CASE("--help lists the operations flags", CLI_TAGS) {
+TEST_CASE("hefesto-cli --help lists the operations flags", CLI_TAGS) {
   const std::string usage = cli::usage_text();
   for (const std::string_view flag : {"--new-project", "--crash-reports", "--telemetry", "--check-system",
                                       "--check-updates"}) {

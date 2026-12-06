@@ -180,7 +180,7 @@ void install_signals() noexcept {
   (void)sigaltstack(&stack, nullptr);
   struct sigaction action {};
   action.sa_sigaction = &on_signal;
-  action.sa_flags = SA_SIGINFO | SA_ONSTACK | SA_RESETHAND;
+  action.sa_flags = static_cast<int>(SA_SIGINFO | SA_ONSTACK | SA_RESETHAND);  // unsigned on glibc
   sigemptyset(&action.sa_mask);
   for (std::size_t i = 0; i < kSignals.size(); ++i) {
     sigaction(kSignals[i], &action, &g_previous[i]);
@@ -198,6 +198,23 @@ class CodeSink final : public diag::DiagnosticSink {
   }
 };
 
+// The record stays open for the life of the process. It is moved above the
+// descriptors Magic's `*files` reports (0-19; golden UI-G-081) and those
+// scripts usually see, so the handler changes no visible descriptor number.
+constexpr int kFirstRecordFd = 256;
+
+int high_descriptor(int fd) noexcept {
+  if (fd < 0 || fd >= kFirstRecordFd) {
+    return fd;
+  }
+  const int high = fcntl(fd, F_DUPFD_CLOEXEC, kFirstRecordFd);
+  if (high < 0) {
+    return fd;  // a low descriptor still works; only *files would show it
+  }
+  close(fd);
+  return high;
+}
+
 }  // namespace
 
 void install_crash_handler(ProcessKind kind, const CrashConfig& config) noexcept {
@@ -209,7 +226,7 @@ void install_crash_handler(ProcessKind kind, const CrashConfig& config) noexcept
     std::filesystem::create_directories(config.pending_dir, ec);
     g_id = config.report_id.empty() ? random_id() : config.report_id;
     g_path = (config.pending_dir / (g_id + ".raw")).string();
-    g_fd = open(g_path.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
+    g_fd = high_descriptor(open(g_path.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600));
     if (g_fd < 0) {
       g_installed.store(false);
       g_id.clear();

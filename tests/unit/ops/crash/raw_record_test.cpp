@@ -43,7 +43,9 @@ TEST_CASE("a crash raw record is exactly 16 KiB", LIMIT_TAGS) {
   for (const std::size_t size : {std::size_t{0}, std::size_t{1}, std::size_t{16383}, std::size_t{16385}}) {
     INFO(size);
     std::vector<std::byte> other(size);
-    std::memcpy(other.data(), good.data(), std::min(size, good.size()));
+    if (size > 0) {
+      std::memcpy(other.data(), good.data(), std::min(size, good.size()));  // data() is null when empty (UBSan)
+    }
     CHECK(code_of(other) == crash::codes::kRawSize);
   }
   const auto r = crash::validate_raw(std::vector<std::byte>(16385));

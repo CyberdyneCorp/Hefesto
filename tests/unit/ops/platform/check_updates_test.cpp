@@ -62,7 +62,7 @@ Run check(const std::string& manifest) {
 
 }  // namespace
 
-TEST_CASE("--check-updates verifies script-signed manifests with the real Ed25519 service", UPDATE_TAGS) {
+TEST_CASE("hefesto-cli --check-updates verifies script-signed manifests with the real Ed25519 service", UPDATE_TAGS) {
   const auto root = std::filesystem::temp_directory_path() / ("hefesto-ops-real-" + std::to_string(::getpid()));
   std::filesystem::remove_all(root);
   ::setenv("HEFESTO_STATE_DIR", root.c_str(), 1);
