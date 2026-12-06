@@ -179,8 +179,11 @@ FirstLaunchState read_first_launch(std::optional<std::string_view> text, std::ve
   }
   const auto json = text->size() > kSiteFileLimit ? nlohmann::json(nlohmann::json::value_t::discarded)
                                                   : nlohmann::json::parse(text->begin(), text->end(), nullptr, false);
+  // Member types are checked before reading: json.value() throws on a
+  // wrong-typed member, and this runs outside the dispatcher at launch.
   const bool well_formed = !json.is_discarded() && json.is_object() && json.contains("answered") &&
-                           json["answered"].is_boolean() && json.value("version", 0) == 1;
+                           json["answered"].is_boolean() && json.contains("version") &&
+                           json["version"].is_number_integer() && json["version"] == 1;
   if (!well_formed) {
     warnings.push_back(diag::make(codes::kFirstLaunchMalformed, "first-launch state is malformed"));
     return {};

@@ -131,7 +131,9 @@ TEST_CASE("the update state keeps the last accepted manifest per channel", UPDAT
   CHECK(warnings.empty());
   CHECK(read.last_published == state.last_published);
   for (const std::string_view bad : {"[]", "{\"version\":2,\"last_published\":{}}",
-                                     "{\"version\":1,\"last_published\":{\"stable\":\"yesterday\"}}"}) {
+                                     "{\"version\":1,\"last_published\":{\"stable\":\"yesterday\"}}",
+                                     // Regression (review of PR #189, finding 2): a wrong-typed version threw.
+                                     "{\"version\":\"1\",\"last_published\":{}}", "{\"version\":[1],\"last_published\":{}}"}) {
     INFO(bad);
     std::vector<hefesto::diag::Diagnostic> w;
     CHECK(update::read_update_state(bad, w).last_published.empty());

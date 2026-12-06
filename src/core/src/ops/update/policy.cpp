@@ -77,8 +77,9 @@ UpdateState read_update_state(std::optional<std::string_view> text, std::vector<
   }
   const auto json = text->size() > 64 * 1024 ? nlohmann::json(nlohmann::json::value_t::discarded)
                                              : nlohmann::json::parse(text->begin(), text->end(), nullptr, false);
-  bool shaped = json.is_object() && json.value("version", 0) == 1 && json.contains("last_published") &&
-                      json["last_published"].is_object();
+  // Member types are checked before reading (json.value() throws on a wrong-typed member).
+  bool shaped = json.is_object() && json.contains("version") && json["version"].is_number_integer() &&
+                json["version"] == 1 && json.contains("last_published") && json["last_published"].is_object();
   if (shaped) {
     for (const auto& [channel, published] : json["last_published"].items()) {
       if ((channel == "stable" || channel == "beta") && published.is_string() &&

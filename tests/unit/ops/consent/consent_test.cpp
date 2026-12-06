@@ -175,7 +175,11 @@ TEST_CASE("the headless CLI never shows the sheet and follows the settings", CON
 
 TEST_CASE("a malformed first-launch file counts as not answered", CONSENT_TAGS) {
   for (const std::string_view bad : {"", "{}", "{\"answered\":\"yes\",\"version\":1}", "{\"answered\":true}",
-                                     "{\"answered\":true,\"version\":2}"}) {
+                                     "{\"answered\":true,\"version\":2}",
+                                     // Regression (review of PR #189, finding 2): a wrong-typed member threw
+                                     // nlohmann::type_error out of the desktop's constructor.
+                                     "{\"answered\":true,\"version\":\"1\"}", "{\"answered\":true,\"version\":null}",
+                                     "{\"answered\":true,\"version\":1.5}"}) {
     INFO(bad);
     std::vector<diag::Diagnostic> warnings;
     CHECK_FALSE(consent::read_first_launch(bad, warnings).answered);
