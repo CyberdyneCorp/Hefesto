@@ -22,6 +22,9 @@ Output (every file is generated; regenerating gives no difference, ``--check`` v
 ``tests/golden/AGENT/mcp/run/MCP-RUN-NN.{jsonl,tcl}``
     The round-3 tools (tasks 13.1-13.5, 14.7): lvs, simulate, route (Magic's LEG-MZ captures), place_block
     and the image tools, against their equivalent scripts; images by size and PNG equality.
+``tests/golden/AGENT/mcp/desk/MCP-DESK-NN.jsonl``, ``tests/golden/AGENT/mcp/safe/MCP-SAFE-11..14.jsonl``
+    The desktop endpoint's hand oracles (task 14.6), written by tools/golden/mcp_client/desk.py and included
+    here byte for byte so ``--check`` covers every file under tests/golden/AGENT/mcp/.
 ``tests/golden/AGENT/mcp/fixtures/{minimal,sky130A,scmos}/``
     The fixture projects (``fixture.json`` lists the PDK inputs staged at replay time).
 ``tests/golden/AGENT/cases/MCP-MAGIC-NN/``
@@ -40,6 +43,7 @@ import argparse
 import base64
 import filecmp
 import hashlib
+import importlib.util
 import json
 import os
 import re
@@ -1265,12 +1269,21 @@ def all_cases() -> list[Case]:
     return [*proto_cases(), *tool_cases(), *safe_cases(), *e2e_cases(), *run_cases()]
 
 
+def desk_files() -> dict[str, str]:
+    """MCP-DESK-01..10 and MCP-SAFE-11..14, as tools/golden/mcp_client/desk.py writes them."""
+    spec = importlib.util.spec_from_file_location("mcp_desk_cases", REPO / "tools" / "golden" / "mcp_client" / "desk.py")
+    desk = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(desk)
+    return {path.relative_to(desk.MCP_DIR).as_posix(): text for path, text in desk.files().items()}
+
+
 def case_files() -> dict[str, str]:
     files = fixture_files()
     for case in all_cases():
         files[f"{case.family}/{case.id}.jsonl"] = case.transcript()
         if case.script:
             files[f"{case.family}/{case.id}.tcl"] = case.script
+    files.update(desk_files())
     return files
 
 

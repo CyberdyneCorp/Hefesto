@@ -11,7 +11,8 @@ The cases are hand oracles written here and replayed by the C++ test ``hefesto_m
 test host: a session without a window, ``McpEndpoint`` on a real per-user Unix socket, a fake UI loop that
 drains agent calls between user commands, a fake approver (the approval card) whose 120 s timeout follows a
 fake clock, and the audit log on the session's in-memory file system. Nothing needs Magic or the MCP SDK.
-``tools/golden/mcp_client/replay.py`` reports these files as another harness (``"harness": "desk"``).
+``tools/golden/mcp_client/replay.py`` reports these files as another harness (``"harness": "desk"``), and
+``tools/golden/authoring/mcp_cases.py`` writes and checks them too (``desk_files``), byte for byte.
 
 Format: ``hefesto.mcp-transcript/1`` (tests/golden/AGENT/mcp/README.md). The header's ``setup`` holds
 ``user`` (commands typed before the endpoint starts), ``classes`` (the opt-in), ``approve_without_asking``,

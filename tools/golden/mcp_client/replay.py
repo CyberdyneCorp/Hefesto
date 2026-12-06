@@ -49,7 +49,7 @@ from compare import mcp_transcript  # noqa: E402
 from . import checks, driver, workspace  # noqa: E402
 from .client import McpClient  # noqa: E402
 
-FAMILIES = ("proto", "tool", "safe", "e2e")
+FAMILIES = ("proto", "tool", "safe", "e2e", "run", "desk")
 
 
 @dataclass
