@@ -86,5 +86,7 @@ namespace hefesto::diag::area_codes {
 [[nodiscard]] std::span<const CodeInfo> digital() noexcept;
 // M11 MCP server area (openspec/changes/m11-agent-mcp-server/design.md D3).
 [[nodiscard]] std::span<const CodeInfo> mcp() noexcept;
+// M13 operations area (openspec/changes/m13-operations/design.md D3).
+[[nodiscard]] std::span<const CodeInfo> ops() noexcept;
 
 }  // namespace hefesto::diag::area_codes

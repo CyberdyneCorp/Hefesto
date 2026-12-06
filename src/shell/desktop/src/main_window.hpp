@@ -86,6 +86,7 @@
 #include "manager_panels.hpp"
 #include "utility_windows.hpp"
 #include "pdk_panel.hpp"
+#include "ops_desktop_screens.hpp"
 #include "raven_ui.hpp"
 #include "screen_context.hpp"
 #include "side_panels.hpp"
@@ -502,6 +503,8 @@ class MainWindow {
   bool menu_native_ = false;  // the system shows the bar (macOS)
   ScriptEventCollector script_events_;
   std::unique_ptr<PCellDialogWindow> pcell_dialog_;
+  // m13-operations 15.1-15.3: first-launch sheet, Privacy & Updates, New Project wizard.
+  std::unique_ptr<operations::OpsDesktopScreens> ops_screens_;
   // The Place device popover (a Raven popup, ui::Popup): title, filter, list.
   std::optional<ui::Panel> place_card_;
   std::optional<ui::Panel> place_inner_;

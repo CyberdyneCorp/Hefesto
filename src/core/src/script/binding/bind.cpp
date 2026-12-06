@@ -225,9 +225,13 @@ bool is_procedure(const cmd::CommandRegistry& registry, const std::string& name)
 
 // Magic's library procedures defined in the global namespace (`proc readspice` in
 // readspice.tcl, `proc mazeroute` in mazeroute.tcl): scripts call them unqualified.
-// They are also in `magic::`, like every registered command.
+// They are also in `magic::`, like every registered command. Hefesto's
+// operations commands (m13-operations, Q-TAPEOUT-147; `project`, `crashreport`,
+// `telemetry`, `updates`, `preferences`) are registered in the exact-name script table so they
+// never change Magic's abbreviations, and are global for the same reason.
 bool is_global_procedure(std::string_view name) {
-  return name == "readspice" || name == "mazeroute";
+  return name == "readspice" || name == "mazeroute" || name == "project" || name == "crashreport" ||
+         name == "telemetry" || name == "updates" || name == "preferences";
 }
 
 // The Tcl name of a registry command: `::magic::<name>`, except Hefesto's

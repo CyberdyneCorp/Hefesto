@@ -229,3 +229,23 @@ target_sources(hefesto_shell_desktop PRIVATE
   src/digital_menu.cpp
   src/digital_place_model.cpp
   src/digital_supply_model.cpp)
+
+# M13 operations (openspec/changes/m13-operations tasks 15.1-15.3, SHELL): the
+# first-launch Privacy and updates sheet and the network gate, Settings >
+# Privacy & Updates with the preview sheet, the New Project wizard, and their
+# menu items; view models core-free, tested in tests/unit/shell.
+target_sources(hefesto_shell_desktop PRIVATE
+  src/onboarding_menu.cpp
+  src/onboarding_wizard_model.cpp
+  src/onboarding_wizard_window.cpp
+  src/ops_desktop_screens.cpp
+  src/ops_first_launch_model.cpp
+  src/ops_first_launch_sheet.cpp
+  src/ops_menu.cpp
+  src/ops_settings_model.cpp
+  src/ops_settings_window.cpp
+  src/ops_window_support.cpp)
+
+# M13 operations (openspec/changes/m13-operations task 5.2, SHELL part): the
+# desktop installs the crash handler and the operations services in main().
+target_link_libraries(hefesto PRIVATE hefesto::platform_ops)
