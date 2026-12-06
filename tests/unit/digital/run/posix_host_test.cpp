@@ -68,9 +68,8 @@ void wait_for_file(const fs::path& path) {
 
 }  // namespace
 
-#define POSIX_TAGS(req) "[cap:digital-flow-run][req:" req "][posix]"
 
-TEST_CASE("POSIX host: output to a file, /dev/null input, exit status", POSIX_TAGS("Progress reporting")) {
+TEST_CASE("POSIX host: output to a file, /dev/null input, exit status", "[cap:digital-flow-run][req:Progress reporting][posix]") {
   Scratch s;
   PosixFlowProcessHost host;
   auto h = host.start(sh(s.dir, "echo out; echo err >&2; read x || echo eof; pwd; echo \"$PDK\"; exit 3"));
@@ -87,7 +86,7 @@ TEST_CASE("POSIX host: output to a file, /dev/null input, exit status", POSIX_TA
   CHECK(out.find(fs::canonical(s.dir).string()) != std::string::npos);
 }
 
-TEST_CASE("POSIX host: program looked up on the launch PATH", POSIX_TAGS("Launch")) {
+TEST_CASE("POSIX host: program looked up on the launch PATH", "[cap:digital-flow-run][req:Launch][posix]") {
   Scratch s;
   PosixFlowProcessHost host;
   write_file(s.dir / "bin" / "fakell", "#!/bin/sh\necho \"$@\"\n");
@@ -103,7 +102,7 @@ TEST_CASE("POSIX host: program looked up on the launch PATH", POSIX_TAGS("Launch
   CHECK(host.start(l).error().code == "DIGITAL-RUN-002");
 }
 
-TEST_CASE("POSIX host: signals reach the whole process group", POSIX_TAGS("Cancellation")) {
+TEST_CASE("POSIX host: signals reach the whole process group", "[cap:digital-flow-run][req:Cancellation][posix]") {
   Scratch s;
   PosixFlowProcessHost host;
   // The shell ignores INT; its child (sleep in the background) is in the same group.
@@ -121,7 +120,7 @@ TEST_CASE("POSIX host: signals reach the whole process group", POSIX_TAGS("Cance
   CHECK(::kill(child, 0) != 0);  // the grandchild was killed too
 }
 
-TEST_CASE("POSIX host: the cancellation sequence on a real group", POSIX_TAGS("Cancellation")) {
+TEST_CASE("POSIX host: the cancellation sequence on a real group", "[cap:digital-flow-run][req:Cancellation][posix]") {
   Scratch s;
   PosixFlowProcessHost host;
   auto h = host.start(sh(s.dir, "trap 'echo int >> sig.log' INT; trap 'echo term >> sig.log; exit 143' TERM; "
@@ -139,7 +138,7 @@ TEST_CASE("POSIX host: the cancellation sequence on a real group", POSIX_TAGS("C
   CHECK(read_file(s.dir / "sig.log") == "int\nterm\n");
 }
 
-TEST_CASE("POSIX host: re-attach by PID and start time, PID-reuse guard", POSIX_TAGS("Cancellation")) {
+TEST_CASE("POSIX host: re-attach by PID and start time, PID-reuse guard", "[cap:digital-flow-run][req:Cancellation][posix]") {
   Scratch s;
   PosixFlowProcessHost host;
   auto h = host.start(sh(s.dir, "sleep 30"));
@@ -161,7 +160,7 @@ TEST_CASE("POSIX host: re-attach by PID and start time, PID-reuse guard", POSIX_
   CHECK_FALSE(restarted.signal(run::ProcessHandle{run::ProcessRecord{1, 1, "x", ""}, false}, run::Signal::kill).ok());
 }
 
-TEST_CASE("POSIX host: refuses to start as root", POSIX_TAGS("Consent and isolation")) {
+TEST_CASE("POSIX host: refuses to start as root", "[cap:digital-flow-run][req:Consent and isolation][posix]") {
   Scratch s;
   PosixFlowProcessHost host;
   host.set_elevated_for_test(true);
@@ -171,7 +170,7 @@ TEST_CASE("POSIX host: refuses to start as root", POSIX_TAGS("Consent and isolat
 }
 
 #ifdef HEFESTO_SOURCE_DIR
-TEST_CASE("hefesto-cli --flow-run against the fake librelane", POSIX_TAGS("Flow commands")) {
+TEST_CASE("hefesto-cli --flow-run against the fake librelane", "[cap:digital-flow-run][req:Flow commands][posix]") {
   Scratch s;
   const fs::path fake = fs::path{HEFESTO_SOURCE_DIR} / "tools" / "golden" / "fake_librelane" / "fake_librelane.py";
   REQUIRE(fs::exists(fake));

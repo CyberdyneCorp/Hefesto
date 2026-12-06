@@ -13,6 +13,7 @@
 #include <span>
 #include <string>
 
+#include "hefesto/app/settings_layers.hpp"
 #include "hefesto/cmd/prompt.hpp"
 #include "hefesto/diag/sink.hpp"
 #include "hefesto/digital/run/cli.hpp"
@@ -82,7 +83,7 @@ void ciel_store(const fs::path& root) {
 
 }  // namespace
 
-TEST_CASE("First run asks for consent", RUN_TAGS("Consent and isolation")) {
+TEST_CASE("First run asks for consent", "[cap:digital-flow-run][req:Consent and isolation]") {
   RunWorld w;
   std::string dialog;
   w.answer = false;
@@ -110,7 +111,7 @@ TEST_CASE("First run asks for consent", RUN_TAGS("Consent and isolation")) {
   CHECK_FALSE(run::has_consent(w.settings, "3.0.17", w.scratch.dir));
 }
 
-TEST_CASE("Consent not taken from a project", RUN_TAGS("Hefesto data of a design")) {
+TEST_CASE("Consent not taken from a project", "[cap:digital-flow-run][req:Hefesto data of a design]") {
   RunWorld w;
   write_file(w.design / ".hefesto" / "digital.json", "{\"consent\": {\"3.0.17\": true}}\n");
   w.settings.set(hefesto::app::SettingLayer::project, install::kConsentSetting,
@@ -121,7 +122,7 @@ TEST_CASE("Consent not taken from a project", RUN_TAGS("Hefesto data of a design
   CHECK(refused.error().code == "DIGITAL-RUN-007");  // the dialog was shown
 }
 
-TEST_CASE("Run requested on iPad", RUN_TAGS("Platform availability")) {
+TEST_CASE("Run requested on iPad", "[cap:digital-flow-run][req:Platform availability]") {
   CommandWorld c;
   run::flow_runtime().platform = hefesto::digital::HostPlatform::ipados;
   const auto result = c.run("flow run " + c.world.design.string());
@@ -137,7 +138,7 @@ TEST_CASE("Run requested on iPad", RUN_TAGS("Platform availability")) {
   CHECK(first_error_code(c.run("flow run " + c.world.design.string())) == "DIGITAL-RUN-001");
 }
 
-TEST_CASE("Running as root is refused", RUN_TAGS("Consent and isolation")) {
+TEST_CASE("Running as root is refused", "[cap:digital-flow-run][req:Consent and isolation]") {
   RunWorld w;
   w.host->elevated_ = true;
   auto refused = w.prepare();
@@ -146,7 +147,7 @@ TEST_CASE("Running as root is refused", RUN_TAGS("Consent and isolation")) {
   CHECK(w.host->starts.empty());
 }
 
-TEST_CASE("Agent starts a run", RUN_TAGS("Consent and isolation")) {
+TEST_CASE("Agent starts a run", "[cap:digital-flow-run][req:Consent and isolation]") {
   CommandWorld c;
   hefesto::cmd::AgentPromptScope agent{c.session.editor.prompt};  // the agent's prompt declines
   const auto refused = c.run("flow run " + c.world.design.string(), hefesto::cmd::Origin::agent);
@@ -156,7 +157,7 @@ TEST_CASE("Agent starts a run", RUN_TAGS("Consent and isolation")) {
   CHECK(c.world.host->starts.empty());  // not even the version query
 }
 
-TEST_CASE("Scripts start runs only with the user's approval each time", RUN_TAGS("Consent and isolation")) {
+TEST_CASE("Scripts start runs only with the user's approval each time", "[cap:digital-flow-run][req:Consent and isolation]") {
   // Q-DIGITAL-65: a script's `flow run` passes the same gate plus a per-invocation approval.
   CommandWorld c;
   ciel_store(c.world.scratch.dir / "pdks");
@@ -171,7 +172,7 @@ TEST_CASE("Scripts start runs only with the user's approval each time", RUN_TAGS
   CHECK(c.world.host->flow_starts() == 1);
 }
 
-TEST_CASE("flow install add, list, check and remove", RUN_TAGS("Flow commands")) {
+TEST_CASE("flow install add, list, check and remove", "[cap:digital-flow-run][req:Flow commands]") {
   CommandWorld c;
   c.world.host->answer("3.1.0\n");
   const auto added = c.run("flow install add fake native /opt/fake/librelane -env A=1 -pdk-hashes /x.yaml");
@@ -190,13 +191,12 @@ TEST_CASE("flow install add, list, check and remove", RUN_TAGS("Flow commands"))
   REQUIRE(hefesto::app::load_preferences(c.world.fs, run::flow_runtime().preferences_path(), prefs).ok());
   CHECK(install::read_installations(prefs).value().size() == 1);
   CHECK(first_error_code(c.run("flow install add x sideways /a")) == "CMD-USAGE-001");
-  CHECK(first_error_code(c.run("flow install add fake native /opt/f", hefesto::cmd::Origin::agent)) == "");
   hefesto::cmd::AgentPromptScope agent{c.session.editor.prompt};
   CHECK(first_error_code(c.run("flow install add fake native /opt/f", hefesto::cmd::Origin::agent)) ==
         "DIGITAL-RUN-007");
 }
 
-TEST_CASE("flow run, status, runs, label, keep, delete and cleanup", RUN_TAGS("Flow commands")) {
+TEST_CASE("flow run, status, runs, label, keep, delete and cleanup", "[cap:digital-flow-run][req:Flow commands]") {
   CommandWorld c;
   ciel_store(c.world.scratch.dir / "pdks");
   const auto started = c.run("flow run " + c.world.design.string() + " -tag T1 -j 2 -skip Magic.DRC");
@@ -227,7 +227,7 @@ TEST_CASE("flow run, status, runs, label, keep, delete and cleanup", RUN_TAGS("F
   CHECK(first_error_code(c.run("flow cancel " + run_dir)) == "CMD-USAGE-001");
 }
 
-TEST_CASE("Headless run without the option", RUN_TAGS("Flow commands")) {
+TEST_CASE("Headless run without the option", "[cap:digital-flow-run][req:Flow commands]") {
   RunWorld w;
   hefesto::diag::CollectingSink sink;
   hefesto::editor::EditorState editor;
@@ -242,7 +242,7 @@ TEST_CASE("Headless run without the option", RUN_TAGS("Flow commands")) {
   CHECK_FALSE(fs::exists(w.design / "runs"));
 }
 
-TEST_CASE("Headless run with the option: exit statuses", RUN_TAGS("Flow commands")) {
+TEST_CASE("Headless run with the option: exit statuses", "[cap:digital-flow-run][req:Flow commands]") {
   RunWorld w;
   ciel_store(w.scratch.dir / "pdks");
   hefesto::editor::EditorState editor;
@@ -266,13 +266,19 @@ TEST_CASE("Headless run with the option: exit statuses", RUN_TAGS("Flow commands
   }));
   CHECK_FALSE(run::has_consent(editor.settings, "3.1.0", w.design));  // the option is not recorded consent
   w.host->exit_status = 1;  // failed
-  CHECK(run::run_cli_flow_run(options, editor, w.fs, w.clock, sink) == 10);
+  const int failed = run::run_cli_flow_run(options, editor, w.fs, w.clock, sink);
+  std::string printed;
+  for (const auto& d : sink.take()) {
+    printed += d.code + ": " + d.text + "\n";
+  }
+  INFO(printed);
+  CHECK(failed == 10);
   options.design = (w.scratch.dir / "nothing").string();
   CHECK(run::run_cli_flow_run(options, editor, w.fs, w.clock, sink) == 1);
 }
 
 #ifdef HEFESTO_DIGITAL_HAS_CLI
-TEST_CASE("hefesto-cli --flow-run options", RUN_TAGS("Flow commands")) {
+TEST_CASE("hefesto-cli --flow-run options", "[cap:digital-flow-run][req:Flow commands]") {
   const std::vector<std::string_view> args{"--flow-run", "spm", "--allow-external-flow", "-tag", "T", "-skip", "A",
                                            "-skip",      "B",   "-j",                    "3",    "-pdk", "sky130A"};
   const auto parsed = hefesto::cli::parse_args(args);

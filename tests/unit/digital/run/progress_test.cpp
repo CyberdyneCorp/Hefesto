@@ -35,7 +35,7 @@ std::string padded(int n) {
 
 }  // namespace
 
-TEST_CASE("Step directory naming", RUN_TAGS("Run directory layout")) {
+TEST_CASE("Step directory naming", "[cap:digital-flow-run][req:Run directory layout]") {
   CHECK(run::step_slug("OpenROAD.GlobalRouting") == "openroad-globalrouting");
   CHECK(run::step_slug("OpenROAD.STAMidPNR-1") == "openroad-stamidpnr-1");
   CHECK(run::step_slug("Odb.Add PDN  Obstructions") == "odb-add-pdn-obstructions");
@@ -64,7 +64,7 @@ TEST_CASE("Step directory naming", RUN_TAGS("Run directory layout")) {
   CHECK(p.finished == 38);
 }
 
-TEST_CASE("Progress fraction", RUN_TAGS("Progress reporting")) {
+TEST_CASE("Progress fraction", "[cap:digital-flow-run][req:Progress reporting]") {
   const run::StepList* classic = run::bundled_steps("3.0.17", "Classic");
   REQUIRE(classic != nullptr);
   run::RunDirSnapshot snap;
@@ -91,7 +91,7 @@ TEST_CASE("Progress fraction", RUN_TAGS("Progress reporting")) {
   CHECK(run::read_progress(run::RunDirSnapshot{}, classic, range).total == 8U);
 }
 
-TEST_CASE("Indeterminate progress without a bundled step list", RUN_TAGS("Progress reporting")) {
+TEST_CASE("Indeterminate progress without a bundled step list", "[cap:digital-flow-run][req:Progress reporting]") {
   CHECK(run::bundled_steps("3.1.0", "Classic") == nullptr);
   CHECK(run::bundled_steps("3.0.17", "NoSuchFlow") == nullptr);
   run::RunDirSnapshot snap;
@@ -102,7 +102,7 @@ TEST_CASE("Indeterminate progress without a bundled step list", RUN_TAGS("Progre
   CHECK(p.finished == 1);
 }
 
-TEST_CASE("Gated-off steps count as skipped", RUN_TAGS("Progress reporting")) {
+TEST_CASE("Gated-off steps count as skipped", "[cap:digital-flow-run][req:Progress reporting]") {
   // Q-DIGITAL-66: a step whose gating flag is false in resolved.json never
   // gets a directory (the spm fixture run has 76 of the Classic flow's 80).
   const run::StepList* classic = run::bundled_steps("3.0.17", "Classic");
@@ -126,7 +126,7 @@ TEST_CASE("Gated-off steps count as skipped", RUN_TAGS("Progress reporting")) {
   CHECK(p.fraction == 1.0);
 }
 
-TEST_CASE("Snapshots stop at the step-directory limit", RUN_TAGS("Flow input limits")) {
+TEST_CASE("Snapshots stop at the step-directory limit", "[cap:digital-flow-run][req:Flow input limits]") {
   RunWorld w;
   const auto dir = w.design / "runs" / "RUN_1";
   for (int i = 1; i <= 3; ++i) {
@@ -138,7 +138,7 @@ TEST_CASE("Snapshots stop at the step-directory limit", RUN_TAGS("Flow input lim
   CHECK(run::take_snapshot(w.fs, w.design / "runs" / "none").value().steps.empty());  // not created yet
 }
 
-TEST_CASE("Watcher: log tail, counts, live metrics and step time", RUN_TAGS("Progress reporting")) {
+TEST_CASE("Watcher: log tail, counts, live metrics and step time", "[cap:digital-flow-run][req:Progress reporting]") {
   RunWorld w;
   const auto dir = w.design / "runs" / "RUN_1";
   write_file(dir / "flow.log", "Starting…\n");

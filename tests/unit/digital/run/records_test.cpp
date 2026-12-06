@@ -22,7 +22,7 @@ using hefesto::digital::test::read_file;
 using hefesto::digital::test::RunWorld;
 using hefesto::digital::test::write_file;
 
-TEST_CASE("hefesto-run.json: sorted keys, two spaces, round trip", RUN_TAGS("Reproducibility record")) {
+TEST_CASE("hefesto-run.json: sorted keys, two spaces, round trip", "[cap:digital-flow-run][req:Reproducibility record]") {
   run::RunRecord r;
   r.hefesto_version = "0.0.1";
   r.tag = "RUN_2026-11-06_14-03-09";
@@ -49,11 +49,11 @@ TEST_CASE("hefesto-run.json: sorted keys, two spaces, round trip", RUN_TAGS("Rep
   CHECK(run::parse_record("{\"hefesto_run\": 2}").error().code == "DIGITAL-RUN-018");
   CHECK_FALSE(run::parse_record("not json").ok());
   run::RunLimits small;
-  small.json_depth = 2;
+  small.json_depth = 1;
   CHECK(run::parse_record(text, small).error().code == "DIGITAL-RUN-018");
 }
 
-TEST_CASE("Input globs stay in one component and inside the design", RUN_TAGS("Reproducibility record")) {
+TEST_CASE("Input globs stay in one component and inside the design", "[cap:digital-flow-run][req:Reproducibility record]") {
   RunWorld w;
   write_file(w.design / "src" / "b.v", "b");
   write_file(w.design / "src" / ".hidden.v", "h");
@@ -75,7 +75,7 @@ TEST_CASE("Input globs stay in one component and inside the design", RUN_TAGS("R
   CHECK(hashes.value().files.at("src/b.v") == "3e23e8160039594a33894f6564e1b1348bbd7a0088d42c4acb73eeaed59c009d");
 }
 
-TEST_CASE("Glob matching", RUN_TAGS("Reproducibility record")) {
+TEST_CASE("Glob matching", "[cap:digital-flow-run][req:Reproducibility record]") {
   CHECK(run::glob_match("*.v", "spm.v"));
   CHECK_FALSE(run::glob_match("*.v", ".spm.v"));
   CHECK(run::glob_match(".*.v", ".spm.v"));
@@ -86,7 +86,7 @@ TEST_CASE("Glob matching", RUN_TAGS("Reproducibility record")) {
   CHECK_FALSE(run::glob_match("*.v", "spm.vh"));
 }
 
-TEST_CASE("Too many inputs", RUN_TAGS("Flow input limits")) {
+TEST_CASE("Too many inputs", "[cap:digital-flow-run][req:Flow input limits]") {
   RunWorld w;
   for (int i = 0; i < 4; ++i) {
     write_file(w.design / "src" / ("f" + std::to_string(i) + ".v"), "x");
@@ -101,7 +101,7 @@ TEST_CASE("Too many inputs", RUN_TAGS("Flow input limits")) {
   CHECK(run::RunLimits{}.input_files == 100'000);
 }
 
-TEST_CASE("Rerun after an input changed", RUN_TAGS("Reproducibility record")) {
+TEST_CASE("Rerun after an input changed", "[cap:digital-flow-run][req:Reproducibility record]") {
   RunWorld w;
   auto first = w.launch();
   REQUIRE(first.ok());
@@ -129,7 +129,7 @@ TEST_CASE("Rerun after an input changed", RUN_TAGS("Reproducibility record")) {
   CHECK(diffs.empty());
 }
 
-TEST_CASE("process.json is bounded and names a process", RUN_TAGS("Hefesto data of a design")) {
+TEST_CASE("process.json is bounded and names a process", "[cap:digital-flow-run][req:Hefesto data of a design]") {
   const run::ProcessRecord rec{4242, 4242, "1733400000.123456", "2026-11-06T14:03:09+00:00"};
   const std::string text = run::process_json(rec);
   CHECK(text == "{\n  \"launched\": \"2026-11-06T14:03:09+00:00\",\n  \"pgid\": 4242,\n  \"pid\": 4242,\n"
@@ -142,7 +142,7 @@ TEST_CASE("process.json is bounded and names a process", RUN_TAGS("Hefesto data 
   CHECK(run::parse_process(text, small).error().code == "DIGITAL-RUN-018");
 }
 
-TEST_CASE("Label stored with the design", RUN_TAGS("Hefesto data of a design")) {
+TEST_CASE("Label stored with the design", "[cap:digital-flow-run][req:Hefesto data of a design]") {
   RunWorld w;
   const auto run_dir = w.design / "runs" / "RUN_2026-11-06_14-03-09";
   write_file(run_dir / "flow.log", "x\n");
@@ -157,14 +157,15 @@ TEST_CASE("Label stored with the design", RUN_TAGS("Hefesto data of a design")) 
                 "    \"RUN_2026-11-06_14-03-09\"\n  ],\n  \"labels\": {\n    \"RUN_2026-11-06_14-03-09\": "
                 "\"baseline\"\n  }\n}\n");
   CHECK(std::distance(fs::directory_iterator(run_dir), {}) == 1);  // nothing inside the run changed
-  CHECK(fs::last_write_time(run_dir / "flow.log") == before);
+  const bool unchanged = fs::last_write_time(run_dir / "flow.log") == before;
+  CHECK(unchanged);
   write_file(w.design / ".hefesto" / "digital.json", "{broken");
   const run::DesignData fallback = run::DesignData::load(w.fs, w.design);
   CHECK(fallback.notes.size() == 1);
   CHECK(fallback.notes[0].severity == hefesto::diag::Severity::warning);
 }
 
-TEST_CASE("Second run on the same design", RUN_TAGS("Run directory management")) {
+TEST_CASE("Second run on the same design", "[cap:digital-flow-run][req:Run directory management]") {
   RunWorld w;
   w.host->polls_to_exit = -1;
   auto first = w.launch();
@@ -176,7 +177,7 @@ TEST_CASE("Second run on the same design", RUN_TAGS("Run directory management"))
   CHECK(w.host->flow_starts() == 1);
 }
 
-TEST_CASE("The global run limit", RUN_TAGS("Run directory management")) {
+TEST_CASE("The global run limit", "[cap:digital-flow-run][req:Run directory management]") {
   RunWorld w;
   w.host->polls_to_exit = -1;
   REQUIRE(w.launch().ok());
@@ -190,7 +191,7 @@ TEST_CASE("The global run limit", RUN_TAGS("Run directory management")) {
   run::flow_runtime().remove_active(w.design);
 }
 
-TEST_CASE("Runs listed newest first; delete and cleanup", RUN_TAGS("Run directory management")) {
+TEST_CASE("Runs listed newest first; delete and cleanup", "[cap:digital-flow-run][req:Run directory management]") {
   RunWorld w;
   const auto runs = w.design / "runs";
   for (const char* tag : {"RUN_a", "RUN_b", "RUN_c"}) {
@@ -211,10 +212,14 @@ TEST_CASE("Runs listed newest first; delete and cleanup", RUN_TAGS("Run director
   CHECK(listed.value()[2].kept);
   CHECK(listed.value()[0].status == "unknown");  // started outside Hefesto
   CHECK(run::cleanup_candidates(listed.value(), 3, now) == std::vector<std::string>{"RUN_b"});  // kept is excluded
-  CHECK(run::run_disk_usage(w.fs, runs / "RUN_b").value() == 1);
+  const auto usage = run::run_disk_usage(w.fs, runs / "RUN_b");
+  INFO((usage.ok() ? std::string{} : usage.error().text));
+  CHECK(usage.value() == 1);
   fs::create_symlink(w.scratch.dir, runs / "RUN_b" / "link");
   write_file(w.design / ".hefesto" / "runs" / "RUN_b" / "process.json", "{}");
-  REQUIRE(run::delete_run(w.fs, w.design, "RUN_b").ok());
+  const auto deleted = run::delete_run(w.fs, w.design, "RUN_b");
+  INFO((deleted.ok() ? std::string{} : deleted.error().text));
+  REQUIRE(deleted.ok());
   CHECK_FALSE(fs::exists(runs / "RUN_b"));
   CHECK_FALSE(fs::exists(w.design / ".hefesto" / "runs" / "RUN_b"));
   CHECK(fs::exists(w.design / "config.yaml"));

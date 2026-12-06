@@ -23,7 +23,7 @@ using hefesto::digital::test::RunWorld;
 using hefesto::digital::test::ScriptedHost;
 using hefesto::digital::test::write_file;
 
-TEST_CASE("Version recorded", RUN_TAGS("Flow installation")) {
+TEST_CASE("Version recorded", "[cap:digital-flow-run][req:Flow installation]") {
   RunWorld w;
   w.host->answer("3.0.17\n");
   auto version = install::query_version(*w.host, w.fs, *w.pacer, digital::test::native_install(), {},
@@ -35,7 +35,7 @@ TEST_CASE("Version recorded", RUN_TAGS("Flow installation")) {
   CHECK(w.host->starts[0].stderr_path.has_value());
 }
 
-TEST_CASE("Version query failures mark the installation unusable", RUN_TAGS("Flow installation")) {
+TEST_CASE("Version query failures mark the installation unusable", "[cap:digital-flow-run][req:Flow installation]") {
   RunWorld w;
   w.host->answer("", "Traceback: no module named librelane\n");
   auto empty = install::query_version(*w.host, w.fs, *w.pacer, digital::test::native_install(), {}, w.scratch.dir);
@@ -52,7 +52,7 @@ TEST_CASE("Version query failures mark the installation unusable", RUN_TAGS("Flo
   CHECK(w.host->signals.back() == run::Signal::kill);
 }
 
-TEST_CASE("Untested version", RUN_TAGS("Flow installation")) {
+TEST_CASE("Untested version", "[cap:digital-flow-run][req:Flow installation]") {
   RunWorld w;
   w.host->answer("3.1.0\n");
   REQUIRE(w.launch().ok());
@@ -63,8 +63,8 @@ TEST_CASE("Untested version", RUN_TAGS("Flow installation")) {
   REQUIRE(w.launch().ok());  // confirmed once per installation and version
   CHECK(std::count(w.asked.begin(), w.asked.end(), "DIGITAL-RUN-003") == 0);
 
-  w.answer = false;  // a declined confirmation starts nothing
-  RunWorld other;
+  run::flow_runtime().remove_active(w.design);
+  RunWorld other;  // a declined confirmation starts nothing
   other.answer = false;
   other.host->answer("3.2.0\n");
   auto refused = other.prepare();
@@ -75,14 +75,14 @@ TEST_CASE("Untested version", RUN_TAGS("Flow installation")) {
   CHECK(other.host->flow_starts() == 0);
 }
 
-TEST_CASE("The tested set compares byte for byte", RUN_TAGS("Flow installation")) {
+TEST_CASE("The tested set compares byte for byte", "[cap:digital-flow-run][req:Flow installation]") {
   CHECK(install::is_tested("3.0.17"));
   CHECK_FALSE(install::is_tested("3.0.17 "));
   CHECK_FALSE(install::is_tested("v3.0.17"));
   CHECK(install::tested_versions() == std::vector<std::string_view>{"3.0.17"});
 }
 
-TEST_CASE("Installations live in the user layer only", RUN_TAGS("Flow installation")) {
+TEST_CASE("Installations live in the user layer only", "[cap:digital-flow-run][req:Flow installation]") {
   hefesto::app::SettingsStack stack;
   install::Installation nix{"n", install::LaunchMode::nix, "github:librelane/librelane/3.0.17", {{"A", "1"}}, "", ""};
   install::write_installations(stack, {digital::test::native_install(), nix});
@@ -102,7 +102,7 @@ TEST_CASE("Installations live in the user layer only", RUN_TAGS("Flow installati
   CHECK(install::read_installations(stack, small).error().code == "DIGITAL-RUN-018");
 }
 
-TEST_CASE("Installations persist to the preferences file", RUN_TAGS("Flow installation")) {
+TEST_CASE("Installations persist to the preferences file", "[cap:digital-flow-run][req:Flow installation]") {
   RunWorld w;
   const auto prefs = w.scratch.dir / "p" / "preferences.json";
   write_file(prefs, "{\"units\": \"microns\"}\n");
@@ -113,7 +113,7 @@ TEST_CASE("Installations persist to the preferences file", RUN_TAGS("Flow instal
   CHECK(install::read_installations(loaded).value().size() == 1);
 }
 
-TEST_CASE("Launch prefixes of the three modes", RUN_TAGS("Launch")) {
+TEST_CASE("Launch prefixes of the three modes", "[cap:digital-flow-run][req:Launch]") {
   install::Installation inst = digital::test::native_install();
   CHECK(install::launch_prefix(inst, {"/w"}) == std::vector<std::string>{"/opt/ll/bin/librelane"});
   inst.mode = install::LaunchMode::nix;
@@ -127,7 +127,7 @@ TEST_CASE("Launch prefixes of the three modes", RUN_TAGS("Launch")) {
                                  "--containerized"});
 }
 
-TEST_CASE("pdk_hashes.yaml discovery and parsing", RUN_TAGS("PDK selection through the PDK manager")) {
+TEST_CASE("pdk_hashes.yaml discovery and parsing", "[cap:digital-flow-run][req:PDK selection through the PDK manager]") {
   RunWorld w;
   const auto exe = w.scratch.dir / "venv" / "bin" / "librelane";
   write_file(exe, "#!/bin/sh\n");
@@ -135,7 +135,9 @@ TEST_CASE("pdk_hashes.yaml discovery and parsing", RUN_TAGS("PDK selection throu
                       "pdk_hashes.yaml";
   write_file(hashes, "# expected PDKs\nsky130: 8afc8346a57fe1ab7934ba5a6056ea8b43078e71\ngf180mcu: 'abc1234'\n");
   install::Installation inst = digital::test::native_install(exe.string());
-  REQUIRE(install::find_pdk_hashes(inst, w.fs) == hashes);
+  const auto found = install::find_pdk_hashes(inst, w.fs);
+  REQUIRE(found.has_value());
+  CHECK(std::filesystem::equivalent(*found, hashes));
   const auto parsed = install::parse_pdk_hashes(w.fs.read(hashes).value());
   CHECK(parsed.at("sky130") == "8afc8346a57fe1ab7934ba5a6056ea8b43078e71");
   CHECK(parsed.at("gf180mcu") == "abc1234");
@@ -146,7 +148,7 @@ TEST_CASE("pdk_hashes.yaml discovery and parsing", RUN_TAGS("PDK selection throu
   CHECK_FALSE(install::find_pdk_hashes(inst, w.fs).has_value());
 }
 
-TEST_CASE("Login environment from env -0, fallback with DIGITAL-RUN-024", RUN_TAGS("Launch")) {
+TEST_CASE("Login environment from env -0, fallback with DIGITAL-RUN-024", "[cap:digital-flow-run][req:Launch]") {
   RunWorld w;
   static constexpr char kEnv[] = "PATH=/nix/var/nix/profiles/default/bin:/usr/bin\0HOME=/home/u\0";
   w.host->answer(std::string{kEnv, sizeof kEnv - 1});
@@ -169,7 +171,7 @@ TEST_CASE("Login environment from env -0, fallback with DIGITAL-RUN-024", RUN_TA
         "DIGITAL-RUN-018");
 }
 
-TEST_CASE("The runtime falls back to its own environment", RUN_TAGS("Launch")) {
+TEST_CASE("The runtime falls back to its own environment", "[cap:digital-flow-run][req:Launch]") {
   RunWorld w;
   run::FlowRuntime runtime;
   runtime.set_host(w.host);

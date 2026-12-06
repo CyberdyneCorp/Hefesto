@@ -36,7 +36,7 @@ run::RunRequest spm_request() {
 
 }  // namespace
 
-TEST_CASE("Argument vector for a native run", RUN_TAGS("Launch")) {
+TEST_CASE("Argument vector for a native run", "[cap:digital-flow-run][req:Launch]") {
   auto launch = run::build_launch(digital::test::native_install(), spm_request(), sky130_choice(),
                                   run::Environment{{"PATH", "/usr/bin"}});
   REQUIRE(launch.ok());
@@ -50,7 +50,7 @@ TEST_CASE("Argument vector for a native run", RUN_TAGS("Launch")) {
   CHECK(launch.value().environment.at("PATH") == "/usr/bin");
 }
 
-TEST_CASE("Argument vector order with flow, steps, jobs and overrides", RUN_TAGS("Launch")) {
+TEST_CASE("Argument vector order with flow, steps, jobs and overrides", "[cap:digital-flow-run][req:Launch]") {
   install::Installation inst = digital::test::native_install();
   inst.overrides = {{"PATH", "/opt/ll/bin"}, {"OPENLANE_X", "1"}};
   run::RunRequest r = spm_request();
@@ -76,7 +76,7 @@ TEST_CASE("Argument vector order with flow, steps, jobs and overrides", RUN_TAGS
   CHECK_FALSE(run::build_launch(inst, r, pdk, {}).ok());
 }
 
-TEST_CASE("Container mounts: design, PDK root and outside macro folders only", RUN_TAGS("Consent and isolation")) {
+TEST_CASE("Container mounts: design, PDK root and outside macro folders only", "[cap:digital-flow-run][req:Consent and isolation]") {
   install::Installation inst = digital::test::native_install();
   inst.mode = install::LaunchMode::container;
   run::RunRequest r = spm_request();
@@ -89,7 +89,7 @@ TEST_CASE("Container mounts: design, PDK root and outside macro folders only", R
                                          "--containerized"});
 }
 
-TEST_CASE("Tag collision", RUN_TAGS("Launch")) {
+TEST_CASE("Tag collision", "[cap:digital-flow-run][req:Launch]") {
   RunWorld w;
   const auto runs = w.design / "runs";
   CHECK(run::next_tag(w.clock, runs, w.fs).value() == "RUN_2026-11-06_14-03-09");
@@ -102,7 +102,7 @@ TEST_CASE("Tag collision", RUN_TAGS("Launch")) {
   CHECK(run::next_tag(w.clock, runs, w.fs, small).error().code == "DIGITAL-RUN-018");
 }
 
-TEST_CASE("PDK version mismatch", RUN_TAGS("PDK selection through the PDK manager")) {
+TEST_CASE("PDK version mismatch", "[cap:digital-flow-run][req:PDK selection through the PDK manager]") {
   const run::PdkInventory store = digital::test::sky130_store("/pdks", "0fe599b2afb6708d281543108caf8310912f54af");
   const std::map<std::string, std::string> hashes{{"sky130", "8afc8346a57fe1ab7934ba5a6056ea8b43078e71"}};
   auto selected = run::select_pdk(store, "sky130A", "", "", hashes);
@@ -134,7 +134,7 @@ TEST_CASE("PDK version mismatch", RUN_TAGS("PDK selection through the PDK manage
   CHECK(prepared.value().record.pdk.expected_commit == "8afc8346a57fe1ab7934ba5a6056ea8b43078e71");
 }
 
-TEST_CASE("PDK not installed", RUN_TAGS("PDK selection through the PDK manager")) {
+TEST_CASE("PDK not installed", "[cap:digital-flow-run][req:PDK selection through the PDK manager]") {
   const run::PdkInventory store = digital::test::sky130_store("/pdks");
   auto missing = run::select_pdk(store, "gf180mcuD", "", "", std::nullopt);
   REQUIRE_FALSE(missing.ok());
@@ -154,7 +154,7 @@ TEST_CASE("PDK not installed", RUN_TAGS("PDK selection through the PDK manager")
   CHECK(w.host->flow_starts() == 0);
 }
 
-TEST_CASE("Unknown expected commit is an information note", RUN_TAGS("PDK selection through the PDK manager")) {
+TEST_CASE("Unknown expected commit is an information note", "[cap:digital-flow-run][req:PDK selection through the PDK manager]") {
   auto selected = run::select_pdk(digital::test::sky130_store("/pdks"), "sky130A", "", "", std::nullopt);
   REQUIRE(selected.ok());
   CHECK(selected.value().confirm.empty());

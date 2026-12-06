@@ -30,7 +30,6 @@
 #include "hefesto/platform/clock.hpp"
 #include "hefesto/platform/file_system.hpp"
 
-#define RUN_TAGS(req) "[cap:digital-flow-run][req:" req "]"
 
 namespace hefesto::digital::test {
 
@@ -71,7 +70,8 @@ class ScriptedHost final : public run::FlowProcessHost {
       on_start(launch);
     }
     const std::int64_t pid = next_pid++;
-    processes[pid] = Process{launch, 0, false, exit_status};
+    const bool flow = std::find(launch.argv.begin(), launch.argv.end(), "--run-tag") != launch.argv.end();
+    processes[pid] = Process{launch, 0, false, flow ? exit_status : 0};  // queries succeed
     return run::ProcessHandle{run::ProcessRecord{pid, pid, "start-" + std::to_string(pid), ""}, true};
   }
 

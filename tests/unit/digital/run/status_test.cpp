@@ -30,7 +30,7 @@ run::RunDirSnapshot snapshot(bool final_metrics, std::uint64_t error_bytes) {
 
 }  // namespace
 
-TEST_CASE("Sign-off check fails", RUN_TAGS("Run status")) {
+TEST_CASE("Sign-off check fails", "[cap:digital-flow-run][req:Run status]") {
   CHECK(run::classify(1, snapshot(true, 40), false) == run::RunStatus::completed_with_errors);
   CHECK(run::classify(0, snapshot(true, 0), false) == run::RunStatus::succeeded);
   CHECK(run::classify(0, snapshot(false, 0), false) == run::RunStatus::failed);  // exit 0 without final/
@@ -41,14 +41,14 @@ TEST_CASE("Sign-off check fails", RUN_TAGS("Run status")) {
   CHECK(run::parse_status("completed with errors") == run::RunStatus::completed_with_errors);
 }
 
-TEST_CASE("A re-attached run's status comes from its directory", RUN_TAGS("Run status")) {
+TEST_CASE("A re-attached run's status comes from its directory", "[cap:digital-flow-run][req:Run status]") {
   // Q-DIGITAL-67: the exit status of a process that is not our child is unknown.
   CHECK(run::classify(std::nullopt, snapshot(true, 0), false) == run::RunStatus::succeeded);
   CHECK(run::classify(std::nullopt, snapshot(true, 5), false) == run::RunStatus::completed_with_errors);
   CHECK(run::classify(std::nullopt, snapshot(false, 0), false) == run::RunStatus::failed);
 }
 
-TEST_CASE("Cancel during routing", RUN_TAGS("Cancellation")) {
+TEST_CASE("Cancel during routing", "[cap:digital-flow-run][req:Cancellation]") {
   RunWorld w;
   w.host->polls_to_exit = -1;  // ignores the interrupt and the termination request
   auto active = w.launch();
@@ -68,7 +68,7 @@ TEST_CASE("Cancel during routing", RUN_TAGS("Cancellation")) {
   CHECK_FALSE(run::flow_runtime().active_on(w.design).has_value());
 }
 
-TEST_CASE("Cancellation stops when the interrupt is honoured", RUN_TAGS("Cancellation")) {
+TEST_CASE("Cancellation stops when the interrupt is honoured", "[cap:digital-flow-run][req:Cancellation]") {
   RunWorld w;
   w.host->polls_to_exit = -1;
   w.host->ends_on = [](run::Signal) { return true; };
@@ -82,7 +82,7 @@ TEST_CASE("Cancellation stops when the interrupt is honoured", RUN_TAGS("Cancell
         "CMD-USAGE-001");  // nothing left to cancel
 }
 
-TEST_CASE("Resume a cancelled run", RUN_TAGS("Resuming a run")) {
+TEST_CASE("Resume a cancelled run", "[cap:digital-flow-run][req:Resuming a run]") {
   RunWorld w;
   w.host->polls_to_exit = -1;
   auto first = w.launch();
@@ -117,7 +117,7 @@ TEST_CASE("Resume a cancelled run", RUN_TAGS("Resuming a run")) {
   CHECK(w.prepare(missing).error().code == "CMD-USAGE-001");
 }
 
-TEST_CASE("Resume with another version asks first", RUN_TAGS("Resuming a run")) {
+TEST_CASE("Resume with another version asks first", "[cap:digital-flow-run][req:Resuming a run]") {
   RunWorld w;
   auto first = w.launch();
   REQUIRE(first.ok());
@@ -134,7 +134,7 @@ TEST_CASE("Resume with another version asks first", RUN_TAGS("Resuming a run")) 
   CHECK(w.host->flow_starts() == 1);
 }
 
-TEST_CASE("Detached run re-attached by PID and start time", RUN_TAGS("Cancellation")) {
+TEST_CASE("Detached run re-attached by PID and start time", "[cap:digital-flow-run][req:Cancellation]") {
   RunWorld w;
   w.host->polls_to_exit = -1;
   auto active = w.launch();
@@ -163,7 +163,7 @@ TEST_CASE("Detached run re-attached by PID and start time", RUN_TAGS("Cancellati
   CHECK_FALSE(run::active_tag(run::flow_runtime(), w.fs, w.design).has_value());
 }
 
-TEST_CASE("Watching a run until it ends", RUN_TAGS("Progress reporting")) {
+TEST_CASE("Watching a run until it ends", "[cap:digital-flow-run][req:Progress reporting]") {
   RunWorld w;
   w.host->polls_to_exit = 4;
   w.host->on_start = [](const run::FlowLaunch& l) {
