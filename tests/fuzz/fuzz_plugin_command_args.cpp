@@ -33,6 +33,7 @@
 #include "hefesto/platform/services.hpp"
 #include "hefesto/plugin/bridge/args.hpp"
 #include "hefesto/plugin/bridge/codes.hpp"
+#include "hefesto/plugin/bridge/descriptor.hpp"
 #include "hefesto/plugin/bridge/result.hpp"
 #include "hefesto/settings/project_settings.hpp"
 #include "hefesto/ui/line.hpp"
@@ -145,12 +146,27 @@ bool parse_spec(std::string_view token, bridge::ArgSpec& spec) {
   return parse_type(rest, spec);
 }
 
+// Registration (read_command_desc) refuses an argument name outside
+// [a-z][a-z0-9_]{0,47} or declared twice (PLUGIN-REG-002/-005), so such a
+// schema never reaches the parser; the harness drops those arguments too.
+bool registrable(const bridge::Schema& schema, const bridge::ArgSpec& spec) {
+  if (!bridge::valid_command_name(spec.name)) {
+    return false;
+  }
+  for (const bridge::ArgSpec& other : schema.args) {
+    if (other.name == spec.name) {
+      return false;
+    }
+  }
+  return true;
+}
+
 bridge::Schema parse_schema(std::string_view line) {
   bridge::Schema schema;
   while (!line.empty() && schema.args.size() < kMaxArgs) {
     const std::size_t blank = line.find(' ');
     bridge::ArgSpec spec;
-    if (parse_spec(line.substr(0, blank), spec)) {
+    if (parse_spec(line.substr(0, blank), spec) && registrable(schema, spec)) {
       schema.args.push_back(std::move(spec));
     }
     line = blank == std::string_view::npos ? std::string_view{} : line.substr(blank + 1);
