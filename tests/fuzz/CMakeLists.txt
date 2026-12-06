@@ -67,6 +67,7 @@ set(HEFESTO_FUZZ_TARGETS
   fuzz_lvs_verilog      # LVS structural Verilog, .sim and legacy .ext netlists (lvs-netlist-input; m9 tasks.md 6.3)
   fuzz_fill_recipe      # fill recipe data files and their lookup (tapeout-fill-and-density; m13-tapeout-fill design D17)
   fuzz_density_rules    # density rule-set data files and window caps (tapeout-fill-and-density; m13-tapeout-fill design D17)
+  fuzz_fill_commands    # crafted fillgen and density command lines (tapeout-fill-and-density; m13-tapeout-fill design D17)
   fuzz_shuttle_profile  # shuttle program profiles read and validated (tapeout-shuttle-packages; m13-tapeout-shuttle design D14)
   fuzz_shuttle_info_yaml  # Tiny Tapeout info.yaml YAML subset, read, validated and round-trip written (tapeout-shuttle-packages; m13-tapeout-shuttle D14)
   fuzz_block_manifest   # block.json read, written and re-read byte-identical (digital-flow-block-import; m10-digital-flow D17)
