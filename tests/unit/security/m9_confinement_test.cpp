@@ -31,6 +31,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <atomic>
 #include <cerrno>
 #include <cstring>
@@ -74,6 +75,18 @@ class TempDir {
 
 std::string denied(int error) { return std::string{"denied ("} + std::strerror(error) + ")"; }
 
+// In the child: confines it, then runs `attempt`.
+std::string confined_report(const Confinement& confinement, const std::function<std::string()>& attempt) {
+  const auto result = hefesto::simd::confine(confinement);
+  if (!result.ok) {
+    return "confine failed: " + result.error;
+  }
+  const bool writes_unconfined = std::any_of(result.notes.begin(), result.notes.end(), [](const std::string& note) {
+    return note.find("Landlock unavailable") != std::string::npos;
+  });
+  return (writes_unconfined ? std::string{kNoWriteConfinement} : std::string{}) + attempt();
+}
+
 // Runs `attempt` in a child confined by `confinement`; returns what it
 // reported, prefixed with kNoWriteConfinement when file writes are not
 // confined, or "confine failed: <why>".
@@ -84,18 +97,7 @@ std::string in_confined_child(const Confinement& confinement, const std::functio
   REQUIRE(pid >= 0);
   if (pid == 0) {
     ::close(fds[0]);
-    const auto result = hefesto::simd::confine(confinement);
-    std::string text;
-    if (!result.ok) {
-      text = "confine failed: " + result.error;
-    } else {
-      for (const std::string& note : result.notes) {
-        if (note.find("Landlock unavailable") != std::string::npos) {
-          text = kNoWriteConfinement;
-        }
-      }
-      text += attempt();
-    }
+    const std::string text = confined_report(confinement, attempt);
     (void)!::write(fds[1], text.data(), text.size());
     ::_exit(0);
   }
