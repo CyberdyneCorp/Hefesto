@@ -54,19 +54,34 @@ bool valid_prerelease(const std::vector<std::string_view>& ids) {
   });
 }
 
+int three_way(std::string_view a, std::string_view b) {
+  const int c = a.compare(b);
+  return (c > 0) - (c < 0);
+}
+
 int compare_identifier(std::string_view a, std::string_view b) {
   const bool an = is_digits(a);
   const bool bn = is_digits(b);
-  if (an && bn) {
-    if (a.size() != b.size()) {
-      return a.size() < b.size() ? -1 : 1;
-    }
-    return a.compare(b) < 0 ? -1 : (a == b ? 0 : 1);
-  }
   if (an != bn) {
     return an ? -1 : 1;  // numeric identifiers have lower precedence
   }
-  return a.compare(b) < 0 ? -1 : (a == b ? 0 : 1);
+  if (an && a.size() != b.size()) {
+    return a.size() < b.size() ? -1 : 1;  // no leading zeros: longer is larger
+  }
+  return three_way(a, b);
+}
+
+/// Part `i` of a dotted version (0 past its end); nullopt when not digits.
+std::optional<std::uint64_t> dotted_part(const std::vector<std::string_view>& parts, std::size_t i) {
+  if (i >= parts.size()) {
+    return 0;
+  }
+  if (!is_digits(parts[i])) {
+    return std::nullopt;
+  }
+  std::uint64_t value = 0;
+  (void)std::from_chars(parts[i].data(), parts[i].data() + parts[i].size(), value);
+  return value;
 }
 
 }  // namespace
@@ -131,22 +146,13 @@ std::optional<int> compare_dotted(std::string_view a, std::string_view b) {
   const auto pb = split(b, '.');
   const std::size_t n = std::max(pa.size(), pb.size());
   for (std::size_t i = 0; i < n; ++i) {
-    std::uint64_t x = 0;
-    std::uint64_t y = 0;
-    if (i < pa.size()) {
-      if (!is_digits(pa[i])) {
-        return std::nullopt;
-      }
-      (void)std::from_chars(pa[i].data(), pa[i].data() + pa[i].size(), x);
+    const auto x = dotted_part(pa, i);
+    const auto y = dotted_part(pb, i);
+    if (!x || !y) {
+      return std::nullopt;
     }
-    if (i < pb.size()) {
-      if (!is_digits(pb[i])) {
-        return std::nullopt;
-      }
-      (void)std::from_chars(pb[i].data(), pb[i].data() + pb[i].size(), y);
-    }
-    if (x != y) {
-      return x < y ? -1 : 1;
+    if (*x != *y) {
+      return *x < *y ? -1 : 1;
     }
   }
   return 0;
