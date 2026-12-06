@@ -130,6 +130,20 @@
           "bytes": 10543104,
           "mcp_bytes": 87560192,
           "script_bytes": 77017088
+        },
+        "view-image-inv": {
+          "status": "ok",
+          "seconds": 0.03073697700028788,
+          "max_s": 0.033072903999709524,
+          "run": "perf.yml run 47693233361 (ubuntu-24.04, GCC 14 Release)",
+          "commit": "55d784831"
+        },
+        "view-image-1m": {
+          "status": "ok",
+          "seconds": 0.06530942799963668,
+          "max_s": 0.06960911299984218,
+          "run": "perf.yml run 47693233361 (ubuntu-24.04, GCC 14 Release)",
+          "commit": "55d784831"
         }
       }
     }
