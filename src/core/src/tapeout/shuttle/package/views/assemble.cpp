@@ -165,6 +165,33 @@ bool port_available(const auto& port) {
   return port != nullptr && port->available();
 }
 
+/// Which required steps a port runs; a step whose port is unavailable is
+/// passed by an existing cell, skipped in a draft, or the error.
+diag::Outcome<PortSteps> plan_steps(const AssemblyRequest& request, const std::map<std::string, int>& cells,
+                                    const std::string& design_name, AssemblyResult& result) {
+  const Requires& r = request.profile.requirements;
+  PortSteps steps;
+  steps.seal = r.seal_ring && port_available(request.ports.seal_ring);
+  steps.fill = r.fill && port_available(request.ports.fill);
+  if (r.seal_ring && !steps.seal) {
+    auto step = unavailable_step("seal ring", codes::kSealRingUnavailable, r.seal_ring_cell, request, cells,
+                                 design_name, result.warnings);
+    if (step.error) {
+      return *step.error;
+    }
+    result.seal_ring_skipped = step.skipped;
+  }
+  if (r.fill && !steps.fill) {
+    auto step =
+        unavailable_step("fill", codes::kFillUnavailable, r.fill_cell, request, cells, design_name, result.warnings);
+    if (step.error) {
+      return *step.error;
+    }
+    result.fill_skipped = step.skipped;
+  }
+  return steps;
+}
+
 }  // namespace
 
 bool glob_match(std::string_view pattern, std::string_view name) noexcept {
@@ -198,33 +225,14 @@ diag::Outcome<AssemblyResult> assemble_top(const AssemblyRequest& request, edito
   if (design == nullptr) {
     return diag::make(pcodes::kTopMissing, "cell " + design_name + " is not in the layout");
   }
-  const Requires& r = request.profile.requirements;
   const std::map<std::string, int> cells = uses_below(*design);
   AssemblyResult result;
   result.assembled_top = design_name;
-  PortSteps steps;
-  if (r.seal_ring) {
-    steps.seal = port_available(request.ports.seal_ring);
-    if (!steps.seal) {
-      auto step = unavailable_step("seal ring", codes::kSealRingUnavailable, r.seal_ring_cell, request, cells,
-                                   design_name, result.warnings);
-      if (step.error) {
-        return *step.error;
-      }
-      result.seal_ring_skipped = step.skipped;
-    }
+  auto planned = plan_steps(request, cells, design_name, result);
+  if (!planned) {
+    return planned.error();
   }
-  if (r.fill) {
-    steps.fill = port_available(request.ports.fill);
-    if (!steps.fill) {
-      auto step = unavailable_step("fill", codes::kFillUnavailable, r.fill_cell, request, cells, design_name,
-                                   result.warnings);
-      if (step.error) {
-        return *step.error;
-      }
-      result.fill_skipped = step.skipped;
-    }
-  }
+  const PortSteps steps = planned.value();
   if (auto ids = check_identification(request, cells); !ids) {
     return ids.error();
   }
