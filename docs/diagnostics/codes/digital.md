@@ -72,6 +72,8 @@ the area-contract functions report `CORE-NOTIMPL-012`
 | `DIGITAL-CONFIG-003` | error | A configuration value has the wrong type for its variable. |
 | `DIGITAL-CONFIG-004` | warning | A configuration key is not a variable of the tested LibreLane version. |
 | `DIGITAL-CONFIG-028` | warning | The configuration uses a construct outside the supported YAML subset (or is Tcl); it opens read-only and stays launchable. |
+| `DIGITAL-CONFIG-057` | error | The configuration has no such key (`flow config get`, or a missing parent of an edited key). |
+| `DIGITAL-CONFIG-058` | error | A new flow design was refused: the folder already holds a configuration file. |
 | `DIGITAL-EXPORT-001` | error | The cell contains a block without a GDS view; macro export is refused. |
 | `DIGITAL-EXPORT-002` | error | A pre-export pin check failed; nothing was exported. |
 | `DIGITAL-EXPORT-003` | error | The cell has no non-supply ports; a macro needs at least one. |

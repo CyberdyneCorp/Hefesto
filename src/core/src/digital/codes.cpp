@@ -58,6 +58,8 @@ constexpr CodeInfo kRows[] = {
     CodeInfo{"DIGITAL-CONFIG-003", error, "A configuration value has the wrong type for its variable."},
     CodeInfo{"DIGITAL-CONFIG-004", warning, "A configuration key is not a variable of the tested LibreLane version."},
     CodeInfo{"DIGITAL-CONFIG-028", warning, "The configuration uses a construct outside the supported YAML subset (or is Tcl); it opens read-only and stays launchable."},
+    CodeInfo{"DIGITAL-CONFIG-057", error, "The configuration has no such key (`flow config get`, or a missing parent of an edited key)."},
+    CodeInfo{"DIGITAL-CONFIG-058", error, "A new flow design was refused: the folder already holds a configuration file."},
     // RUN (capability digital-flow-run).
     CodeInfo{"DIGITAL-RUN-001", error, "Running the flow is available only in the desktop app on Linux and macOS."},
     CodeInfo{"DIGITAL-RUN-002", error, "The LibreLane installation is unusable (not found, not executable, or its version query failed)."},
