@@ -468,6 +468,8 @@ Every command of the removed capabilities that Magic's Tcl build registers stays
 
 **Status (shuttle export packages, round 1, 2026-12-02):** `m13-tapeout-shuttle` round 1 created the shared `tapeout` core area (`CORE-NOTIMPL-011` for unimplemented paths) and landed the sign-off, seal-ring and fill ports with stubs that never report a package ready, the seven built-in program profiles with verification records, project profiles, the bounded `info.yaml` reader, round-trip writer and Tiny Tapeout checks, the program-tool golden stage with the TAPEOUT-SHUTTLE-02..06, 13 and 14 captures, and the Export for Shuttle board. Q-TAPEOUT-100..103 are approved under the standing rule. Package writing, the IHP metadata and the real `shuttle` command follow in round 2.
 
+**Operations, onboarding and packaging (pulled forward, plan 2026-12-06):** OpenSpec change `openspec/changes/m13-operations` plans `hefesto-product-operations` (opt-in crash reports and telemetry with a local preview, signed stable and beta update channels, system requirement checks), `hefesto-onboarding-and-help` (new-project wizard and `project new`, templates and example designs for sky130A, gf180mcuD and ihp-sg13g2, tutorials, structured command help) and the packaging deliverable (AppImage and `.deb`, macOS `.app` with MoltenVK; signing and notarization run only with the user's secrets). Q-TAPEOUT-125..155 are approved under the user's standing rule of 2026-12-02; the specs are amended (`docs/decisions/m13-operations-decision-table.md`). Implementation rounds 1–4 follow its design D1.
+
 ## M14 — iPadOS app → iPad 1.0
 
 Starts after Desktop 1.0, or earlier only if the desktop core's golden suite has been stable for a full milestone (P-11).

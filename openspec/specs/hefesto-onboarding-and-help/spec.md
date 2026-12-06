@@ -72,7 +72,7 @@ Compatibility: native
 
 ### Requirement: Command help
 Every command of the command API SHALL have structured help: a synopsis, its options with defaults, examples, and links to related commands. The same help text SHALL be available in each of these places:
-- through `help <command>`
+- through `help <command>`, in the modes stated by requirement "Command help in magic-compat mode"
 - in the command bar, as completion hints
 - in a searchable help browser
 - in `hefesto-cli --help <command>`
@@ -86,3 +86,71 @@ Compatibility: native
 #### Scenario: Help matches behavior
 - **WHEN** a new option is added to the `box` command's metadata
 - **THEN** it SHALL appear in `help box` and in the help browser without any separate documentation change
+
+### Requirement: New-project command and atomic creation
+The new-project wizard SHALL have these steps: Template, PDK, Location, Settings and Review. The Review step SHALL list the files to be written and the equivalent command. The project name SHALL match `[A-Za-z][A-Za-z0-9_]{0,63}`; it SHALL also be the top cell name. The project folder SHALL be absent or empty. The defaults SHALL be `magic-compat` ON and the agent provider `none`.
+
+The wizard SHALL issue the command `project new -template <id> -pdk <name>[@<version>] [-units <units>] [-magic-compat on|off] <folder>`, which is also available to scripts and as `hefesto-cli --new-project <folder> --template <id> --pdk <name>[@<version>]`. The project SHALL be written into a temporary sibling folder and renamed into place, so that a failed or cancelled creation leaves no partial project.
+
+Compatibility: native
+
+(Hefesto decision: docs/decisions/open-questions/TAPEOUT.md#Q-TAPEOUT-147)
+
+#### Scenario: Folder not empty
+- **GIVEN** a folder that holds a file
+- **WHEN** `project new -template analog-block -pdk sky130A <folder>` runs
+- **THEN** the command SHALL fail with an `OPS-PROJECT` diagnostic naming the folder, and nothing SHALL be written
+
+#### Scenario: Same result from the wizard and the CLI
+- **WHEN** the same template, PDK, version and settings are chosen in the wizard and given to `hefesto-cli --new-project`
+- **THEN** the two project folders SHALL be byte-identical
+
+### Requirement: Template format and limits
+A template SHALL be a folder holding `template.json` in the format `hefesto-template/1`, and the files it lists. `template.json` SHALL give the template id, title, description, kind (`empty-layout`, `analog-block`, `std-cell` or `shuttle`), the PDK family and variants, the files with their destinations, the top cell, the settings defaults, and for a shuttle template the shuttle program. Built-in templates are bundled; user templates are read from the user configuration folder.
+
+The only placeholders SHALL be `{name}`, `{pdk}` and `{pdk_version}`, in destination names and in files marked for substitution. Templates are data: Hefesto SHALL NOT run anything they contain.
+
+With `magic-compat` ON or OFF, a template SHALL be refused, with an `OPS-TEMPLATE` diagnostic naming the limit, if `template.json` exceeds 64 KiB or nesting depth 16, the template lists more than 256 files or more than 16 MiB in total, or a path is absolute, contains `..` or an empty segment, has a segment over 255 bytes or a length over 1 024 bytes, or passes through a symbolic link.
+
+Compatibility: native
+
+(Hefesto decision: docs/decisions/open-questions/TAPEOUT.md#Q-TAPEOUT-148, docs/decisions/open-questions/TAPEOUT.md#Q-TAPEOUT-149)
+
+#### Scenario: Path traversal in a user template
+- **GIVEN** a user template whose file list has the destination `../../.profile`
+- **WHEN** the templates are listed
+- **THEN** the template SHALL be refused with an `OPS-TEMPLATE` diagnostic naming the path, and SHALL NOT be offered by the wizard
+
+### Requirement: Tutorial format
+A tutorial SHALL be a data file in the format `hefesto-tutorial/1`. Each step SHALL have text, an optional command hint and one check from this set: `paint_rect` (layer, size and tolerance), `cell_exists`, `selection_count`, `box_equals`, `drc_count`, `lvs_result`, `command_ran` and `file_exists`. Checks SHALL run on the editor state after each command, so that desktop input, touch and typed commands are treated alike. When a check fails, the tutorial SHALL explain the difference between the expected and the actual state.
+
+The tutorials adapted from Magic's series SHALL use the bundled `scmos` technology; the other tutorials SHALL use sky130A. Tutorial text SHALL be kept by string id, for localization. With `magic-compat` ON or OFF, a tutorial file over 256 KiB, deeper than 16 levels or with more than 200 steps SHALL be refused with an `OPS-TUTORIAL` diagnostic naming the limit.
+
+Compatibility: native
+
+(Hefesto decision: docs/decisions/open-questions/TAPEOUT.md#Q-TAPEOUT-151)
+
+#### Scenario: Same check for typed and drawn input
+- **GIVEN** a step that asks for a 2×2 µm metal1 square
+- **WHEN** the user types `box 0 0 2um 2um` and `paint metal1` instead of drawing
+- **THEN** the step SHALL pass
+
+### Requirement: Command help in magic-compat mode
+The structured help of each command SHALL be attached to the command's registration, and the dispatcher's usage errors and the command bar's completion hints SHALL read it.
+
+With `magic-compat` ON, `help [pattern]` SHALL print Magic's output unchanged. `help -full <command>` SHALL print the structured help with `magic-compat` ON or OFF. With `magic-compat` OFF, `help <command>`, where `<command>` is the exact name of a command, SHALL print the structured help. `hefesto-cli --help <command>` and the help browser SHALL show the same text.
+
+A test SHALL fail when a registered command has no help entry, when a help entry names a command that is not registered, or when an example in a help entry fails to run in a scratch session.
+
+Compatibility: native
+
+(Hefesto decision: docs/decisions/open-questions/TAPEOUT.md#Q-TAPEOUT-152)
+
+#### Scenario: Magic help unchanged
+- **GIVEN** `magic-compat` ON
+- **WHEN** `help box` runs
+- **THEN** the output SHALL equal Magic 8.3.694's output for the same command
+
+#### Scenario: Structured help in both modes
+- **WHEN** `help -full box` runs with `magic-compat` ON or OFF
+- **THEN** it SHALL print the synopsis, the options with their defaults, the examples and the related commands of `box`
