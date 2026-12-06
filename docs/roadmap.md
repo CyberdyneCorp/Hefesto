@@ -472,6 +472,17 @@ Every command of the removed capabilities that Magic's Tcl build registers stays
 
 **Plugins (pulled forward, plan 2026-12-06):** OpenSpec change `openspec/changes/m13-plugins` plans `plugin-api`, `plugin-sdk`, `plugin-packaging-and-distribution` and `plugin-security-and-platforms` in four rounds: R1 the provisional 1.0 C ABI and loader, the C++20 SDK, plugin commands, importers and exporters with the `hello-c`, `hello-cpp` and `rect-csv-io` samples, the manifest and permission model, and fuzzing; R2 threads, faults, script plugins, panels, overlays, the harness and the Plugins board; R3 checks, PDK adapters, signed packages, the `hefesto-plugin` tool and project requirements; R4 catalogs and updates, the Plugin Manager screens, the iPadOS rules, SDK docs, performance and the ABI freeze. Q-PLUGIN-1..3 and -5..8 resolved and Q-PLUGIN-9..28 raised, all approved 2026-12-06 under the user's standing rule (`docs/decisions/m13-plugins-decision-table.md`); 16 ADDED requirements in the living specs. User items, not blocking: counsel review of GPL plugins (Q-PLUGIN-5), App Review inquiry (Q-PLUGIN-4), release signing (Q-PLUGIN-3), official catalog key (Q-PLUGIN-7).
 
+**Status (plugins round 1, SDK workstream, 2026-12-06; branch `m13-plugins-round1-sdk`, merged into the round's single PR at integration):** The workstream delivered:
+- the header-only C++20 wrapper `hefesto/plugin.hpp`, with no exported symbol, no RTTI and exceptions optional;
+- the CMake package with `hefesto_add_plugin` and pkg-config, and the install component `PluginSDK`;
+- the samples `hello-c`, `hello-cpp` and `rect-csv-io`, plus seven test fixtures;
+- the SDK tests: PLUGIN-ABI-04, PLUGIN-SDK-01 (out-of-tree build), PLUGIN-SDK-02 (header matrix) and every rect-csv-io bound;
+- `fuzz_plugin_rect_csv`;
+- the 38 round-1 PLUGIN golden cases (`tools/golden/authoring/plugin_cases.py`) and the `plugin` step of `golden-capture.yml`;
+- `docs/contributing/plugins.md`.
+
+Q-PLUGIN-29 (the code of the wrapper's exception diagnostic) is approved under the standing rule. Gate G1, the three Magic captures of PLUGIN-CMD-01/-02, -IO-01, -DB-02, -CLI-01 and -ARG-01, runs in CI; the replay of the R1 cases follows at integration.
+
 ## M14 — iPadOS app → iPad 1.0
 
 Starts after Desktop 1.0, or earlier only if the desktop core's golden suite has been stable for a full milestone (P-11).
