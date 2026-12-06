@@ -24,6 +24,9 @@ INSTALLED = ("klayout", "gdstk", "openvaf")
 # Tools that run from their own pinned image in a CI job, not from the capture image's Containerfile
 # (LibreLane: the librelane-fixtures job, m10-digital-flow task 6.3).
 OWN_IMAGE = ("librelane",)
+# CI-only clients installed from a pinned wheel in their own job, outside the capture image (the MCP Python
+# SDK: the mcp-sdk job, m11-agent-mcp-server task 14.5).
+CI_CLIENTS = ("mcp-python-sdk",)
 NGSPICE_DIR = Path(__file__).resolve().parents[3] / "third_party" / "ngspice"
 NGSPICE_COPY = CONTAINERFILE.parent / "ngspice"
 
@@ -39,7 +42,7 @@ class PinsTest(unittest.TestCase):
 
     def test_tool_commits_are_full_shas_and_match(self):
         for tool, pin in self.pins["tools"].items():
-            if tool in INSTALLED or tool in OWN_IMAGE:
+            if tool in INSTALLED or tool in OWN_IMAGE or tool in CI_CLIENTS:
                 continue
             with self.subTest(tool=tool):
                 self.assertRegex(pin["commit"], FULL_SHA)
@@ -151,7 +154,7 @@ class PinsTest(unittest.TestCase):
         for tool, pin in self.pins["tools"].items():
             with self.subTest(tool=tool):
                 self.assertTrue(pin["repo"].startswith("https://"))
-                if tool in INSTALLED:
+                if tool in INSTALLED or tool in CI_CLIENTS:
                     self.assertNotIn("commit", pin)  # nothing is built from a commit
                     self.assertTrue(pin["version"])
 
@@ -200,6 +203,28 @@ class LibreLanePinTest(unittest.TestCase):
         self.assertIn("sky130_fd_sc_hd.tar.zst", names)
         for asset in pdk["assets"]:
             self.assertRegex(asset["sha256"], r"^[0-9a-f]{64}$")
+
+
+class McpSdkPinTest(unittest.TestCase):
+    """[tools.mcp-python-sdk]: the CI-only client of the mcp-sdk job (m11-agent-mcp-server task 14.5, design D2)."""
+
+    def setUp(self):
+        self.pin = load_pins()["tools"]["mcp-python-sdk"]
+
+    def test_wheel_pinned_by_url_and_hash(self):
+        self.assertEqual(self.pin["source"], "wheel")
+        self.assertRegex(self.pin["version"], r"^\d+\.\d+\.\d+$")  # an exact release, no range
+        self.assertTrue(self.pin["url"].startswith("https://files.pythonhosted.org/"))
+        self.assertTrue(self.pin["url"].endswith(f"/mcp-{self.pin['version']}-py3-none-any.whl"))
+        self.assertRegex(self.pin["sha256"], SHA256)
+        self.assertRegex(self.pin["upstream_commit"], FULL_SHA)
+
+    def test_licence_and_use(self):
+        self.assertEqual(self.pin["licence"], "MIT")
+        self.assertEqual(self.pin["use"], "ci-only")  # never shipped: no THIRD_PARTY_NOTICES row (design D2)
+
+    def test_not_in_the_capture_image(self):
+        self.assertNotIn("MCP", CONTAINERFILE.read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":
