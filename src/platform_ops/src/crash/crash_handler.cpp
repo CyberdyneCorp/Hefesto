@@ -120,7 +120,11 @@ void write_record(int sig) noexcept {
   }
   copy_codes(body);
   if (g_fd >= 0) {
-    (void)pwrite(g_fd, &g_record, sizeof g_record, 0);
+    // A failed write leaves an empty record; nothing else is safe here. The
+    // result is tested because glibc's warn_unused_result ignores a (void) cast.
+    if (pwrite(g_fd, &g_record, sizeof g_record, 0) < 0) {
+      return;
+    }
   }
 }
 
