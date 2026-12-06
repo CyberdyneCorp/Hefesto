@@ -116,14 +116,14 @@ async def sdk_03(ctx: Ctx) -> None:
 
 
 async def sdk_04(ctx: Ctx) -> None:
-    """open_cell, paint, undo one step, paint, save_cell; the file is written inside the project."""
+    """open_cell, paint, undo one step, paint, save_cell over c.mag; the saved cell carries HEFESTO_agent."""
     rects = [[0.02, 0.02, 0.03, 0.03]]
     await call_ok(ctx, "open_cell", {"cell": "c"})
     await call_ok(ctx, "paint", {"cell": "c", "layer": "metal1", "rects": rects})
     await call_ok(ctx, "undo", {"steps": 1})
     await call_ok(ctx, "paint", {"cell": "c", "layer": "metal1", "rects": rects})
-    await call_ok(ctx, "save_cell", {"cell": "c", "path": "out/c.mag", "overwrite": True})
-    check((ctx.project / "out" / "c.mag").is_file(), "out/c.mag not written")
+    await call_ok(ctx, "save_cell", {"cell": "c", "path": "c.mag", "overwrite": True})
+    check("HEFESTO_agent" in (ctx.project / "c.mag").read_text(encoding="utf-8"), "c.mag saved without HEFESTO_agent")
 
 
 def _argument_free_read(tool: types.Tool) -> bool:
