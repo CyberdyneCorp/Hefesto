@@ -54,8 +54,9 @@ class ResultBudget {
 [[nodiscard]] std::string format_result(const cmd::Value& value);
 
 /// The Tcl text of one argument value as the log line writes it (before
-/// Tcl quoting): `coord` in internal units, `bool` as 1 or 0, `double` as
-/// a result double.
+/// Tcl quoting): `coord` in internal units with the `i` suffix (so the line
+/// replays the same under any `units`/`snap` setting), `bool` as 1 or 0,
+/// `double` as a result double.
 [[nodiscard]] std::string format_arg(const ArgValue& value);
 
 /// The canonical invocation the command log records for a call

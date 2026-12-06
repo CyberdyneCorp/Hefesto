@@ -43,6 +43,11 @@ std::string format_result(const cmd::Value& value) {
 }
 
 std::string format_arg(const ArgValue& value) {
+  if (value.type == ArgType::coord) {
+    // Internal units with the `i` suffix, so the logged line replays the
+    // same whatever `units` and `snap` say when it is replayed.
+    return std::to_string(std::get<std::int64_t>(value.data)) + "i";
+  }
   return std::visit(
       [](const auto& v) -> std::string {
         using T = std::decay_t<decltype(v)>;

@@ -220,3 +220,26 @@ TEST_CASE("A result past its cap fails and rolls back", "[cap:plugin-api][req:Pl
   CHECK(has_code(r, codes::kResultTooLarge));
   CHECK(s.paint("inv") == before);
 }
+
+TEST_CASE("Logged coordinates replay under other units", "[cap:plugin-api][req:Plugin command arguments and results]") {
+  // Regression: a coord was logged as a bare number of internal units,
+  // which a replay read in the default unit (lambda).
+  const bool compat = GENERATE(true, false);
+  PluginSession s{compat};
+  s.edit_new("inv");
+  s.ok("scalegrid 1 2");  // 1 lambda = 2 internal units
+  std::vector<std::int64_t> seen;
+  CommandDesc desc{"viafix", "at", "", "", false, {}};
+  desc.schema.args = {ArgSpec{"x", ArgType::coord, true, std::nullopt, {}}};
+  s.add(desc, [&seen](const ArgList& args, CommandContext&) {
+    seen.push_back(std::get<std::int64_t>(args[0]->data));
+    return reply_ok();
+  });
+  s.ok("viafix::at -x 10");  // 10 lambda
+  const std::string logged = s.log().history().back();
+  CHECK(logged == "viafix::at -x 20i");
+  s.ok(logged);
+  REQUIRE(seen.size() == 2);
+  CHECK(seen[0] == 20);
+  CHECK(seen[1] == 20);
+}
