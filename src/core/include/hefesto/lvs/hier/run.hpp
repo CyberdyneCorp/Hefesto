@@ -138,4 +138,35 @@ struct LvsResult {
 [[nodiscard]] LvsResult run_lvs(Circuit first, Circuit second, const SetupState& setup, const RunOptions& options,
                                 ProgressSink& progress);
 
+/// run_lvs on circuits the caller keeps: they hold the run's flattened and
+/// reduced databases afterwards (added in M9 R10 for the console's session
+/// database, Session::loaded).
+[[nodiscard]] LvsResult run_lvs_in_place(Circuit& first, Circuit& second, const SetupState& setup,
+                                         const RunOptions& options, ProgressSink& progress);
+
+/// Added in M9 R10 for the `lvs` command, which checks `-noflatten` right
+/// after the reads, before the setup file, as netgen's console does
+/// (NG-HIER-10, NG-PIN-07): netgen-compat ON, the LVS-HIER-007 error of an
+/// entry that matches a cell of either netlist only as a pattern (run_lvs
+/// gives the same error); nullopt otherwise.
+[[nodiscard]] std::optional<diag::Diagnostic> noflatten_lookup_error(const NetlistDb& db1, const NetlistDb& db2,
+                                                                     const RunOptions& options);
+
+/// One cell a `-noflatten` entry prohibits: its circuit (1 or 2), its name
+/// and the name of the netlist file it was read from.
+struct NoFlattenHit {
+  int circuit = 1;
+  std::string cell;
+  std::string file;
+
+  friend bool operator==(const NoFlattenHit&, const NoFlattenHit&) = default;
+};
+
+/// The cells `options.noflatten` prohibits (R6-8: with netgen-compat ON the
+/// first match in each netlist's read order, OFF every match), entry by
+/// entry, circuit 1's cell before circuit 2's. The `lvs` command prints
+/// `Will not flatten instances of <cell> in file <file>` for each.
+[[nodiscard]] std::vector<NoFlattenHit> noflatten_hits(const NetlistDb& db1, const NetlistDb& db2,
+                                                       const RunOptions& options);
+
 }  // namespace hefesto::lvs

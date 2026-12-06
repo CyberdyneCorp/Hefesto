@@ -32,6 +32,13 @@ contents are compared as sets (multisets, so a duplicated line still counts):
 5. *Merge and flatten message runs.* A maximal run of consecutive lines that start with ``Flatten``,
    ``Merg`` or ``Remov`` is sorted.
 
+6. *Console class lists and setup messages* (M9 R10: the same canonicalizer compares the console stream
+   ``stdout.txt`` of the NG-* cases, whose ``Contents of circuit N:`` class lists netgen writes in its hash
+   order, Q-LVS-2): a maximal run of lines that start with ``  Class: `` is sorted, and so is a maximal run
+   of ``No property <p> found for device <d>`` lines (the setup's property messages, printed per cell in
+   netgen's hash order and by Hefesto in the cells' read order, ``lvs-setup-file``). Neither line occurs in
+   ``comp.out``.
+
 The column position L of a section is taken from its header row (the ``|`` after ``Circuit 1: ...``), so
 any ``format`` widths work.
 
@@ -60,6 +67,7 @@ _PROPERTY_BLOCK = re.compile(r"^\S.* vs\. \S.*:$")
 _PROPERTY_END = ("Netlists ", "Circuits ", "Cell ", "Subcircuit ", "Final result", "Result", "NET mismatches",
                  "DEVICE mismatches")
 _MESSAGE = re.compile(r"^(Flatten|Merg|Remov)")
+_CONSOLE_RUN = (re.compile(r"^  Class: "), re.compile(r"^No property \S+ found for device "))
 _ABSENT = {"(no matching net)", "(no matching instance)", "(no matching element)", ""}
 
 
@@ -174,6 +182,14 @@ def _message_run(lines: list[str], index: int) -> int:
     return end
 
 
+def _console_run(lines: list[str], index: int, pattern: re.Pattern[str]) -> int:
+    end = index
+    while end < len(lines) and pattern.match(lines[end]):
+        end += 1
+    lines[index:end] = sorted(lines[index:end])
+    return end
+
+
 def canonical_report(text: str) -> str:
     """``comp.out`` with its order-insensitive sections in canonical order (module docstring)."""
     lines = text.split("\n")
@@ -190,6 +206,8 @@ def canonical_report(text: str) -> str:
             index = _property_run(lines, index)
         elif _MESSAGE.match(line):
             index = _message_run(lines, index)
+        elif console := next((p for p in _CONSOLE_RUN if p.match(line)), None):
+            index = _console_run(lines, index, console)
         else:
             index += 1
     return "\n".join(lines)

@@ -88,6 +88,17 @@ struct Session {
   /// counter that every probe and clear increments so the shell redraws.
   std::optional<ProbeResult> probe;
   std::uint64_t probe_generation = 0;
+
+  /// M9 R10: set by the explicit LVS console (`hefesto-cli --netgen`).
+  bool console = false;
+  /// M9 R10: with `console` and netgen-compat ON, the netlist files each run
+  /// read, as the run left them (flattened and reduced), keyed by the file
+  /// name as written: netgen's session database, which `lvs` reuses instead
+  /// of reading a loaded file again (NG-HIER-04, NG-RED-03: a second `lvs`
+  /// after netgen's failed `reset`; proposed row R10-LVS-5). Never filled
+  /// outside the console, so a desktop or headless run always reads its
+  /// netlists.
+  std::map<std::string, Circuit, std::less<>> loaded;
 };
 
 }  // namespace hefesto::lvs

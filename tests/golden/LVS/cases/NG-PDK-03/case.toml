@@ -29,7 +29,7 @@ to = "ihp-sg13g2_setup.tcl"
 [[outputs]]
 name = "stdout.txt"
 source = "stdout"
-comparator = "bytes"
+comparator = "lvs-canonical"
 masks = ['regex:compiled on [^\n]*']
 
 [[outputs]]

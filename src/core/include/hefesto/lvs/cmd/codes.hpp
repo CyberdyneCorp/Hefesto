@@ -23,5 +23,6 @@ inline constexpr std::string_view kBusy = "LVS-CMD-008";
 inline constexpr std::string_view kNoSetup = "LVS-CMD-009";  // retired (M9 R3): LVS-SETUP-002 instead
 inline constexpr std::string_view kNoFlattenLimit = "LVS-CMD-010";
 inline constexpr std::string_view kNoCounterpart = "LVS-CMD-011";
+inline constexpr std::string_view kMissingSymbols = "LVS-CMD-012";  // M9 R10
 
 }  // namespace hefesto::lvs::cmd_codes

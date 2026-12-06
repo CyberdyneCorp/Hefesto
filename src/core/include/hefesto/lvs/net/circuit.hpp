@@ -15,7 +15,9 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <vector>
 
+#include "hefesto/diag/diagnostic.hpp"
 #include "hefesto/lvs/net/netlist_db.hpp"
 #include "hefesto/lvs/read/source.hpp"
 
@@ -35,6 +37,10 @@ struct Circuit {
   std::shared_ptr<const netlist::NameMap> names;
   NetlistDb db;
   std::optional<CellId> top;  // set once the source is read
+  /// Added in M9 R10: warnings of building the side, which the `lvs`
+  /// command prints before reading it (a `.sch` side whose symbols were not
+  /// found: LVS-CMD-012).
+  std::vector<diag::Diagnostic> warnings;
 };
 
 }  // namespace hefesto::lvs

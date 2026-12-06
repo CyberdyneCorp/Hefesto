@@ -114,17 +114,24 @@ std::optional<std::size_t> device_entry(const PairReport& report, int circuit, s
   return std::nullopt;
 }
 
-// ---- Name maps ---------------------------------------------------------------
+}  // namespace
 
-/// A database device name matches a map device entry (see the file comment).
-bool device_matches(std::string_view entry, std::string_view name) {
-  name = without_slash(name);
-  if (entry == name || iequal(entry, name)) {
+bool device_name_matches(std::string_view map_name, std::string_view db_name) {
+  db_name = without_slash(db_name);
+  if (map_name == db_name || iequal(map_name, db_name)) {
     return true;
   }
-  const auto colon = name.rfind(':');
-  const std::string_view suffix = colon == std::string_view::npos ? name : name.substr(colon + 1);
-  return entry.size() > 1 && !suffix.empty() && iequal(entry.substr(1), suffix);
+  const auto colon = db_name.rfind(':');
+  const std::string_view suffix = colon == std::string_view::npos ? db_name : db_name.substr(colon + 1);
+  return map_name.size() > 1 && !suffix.empty() && iequal(map_name.substr(1), suffix);
+}
+
+namespace {
+
+// ---- Name maps ---------------------------------------------------------------
+
+bool device_matches(std::string_view entry, std::string_view name) {
+  return device_name_matches(entry, name);
 }
 
 std::vector<const netlist::DeviceEntry*> devices_in(const netlist::NameMap& map, std::string_view section,

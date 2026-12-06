@@ -78,7 +78,14 @@ class Checker {
       return std::move(out_);
     }
     if (one.size() > 1 || two.size() > 1) {
-      if (prop::reconcile(one, two, keys_, settings_) > 1) {
+      // netgen-compat ON prints the completion line only when both networks
+      // held several records and one of them a series marker (the NG-*
+      // captures: NG-HIER-08 and NG-PROP-19 to -23 print it; NG-RED-01 and
+      // NG-PROP-12, parallel records only, and NG-REP-06, a chain against
+      // one record, do not; proposed row R10-LVS-4). OFF: whenever more
+      // than one round ran.
+      const bool both = one.size() > 1 && two.size() > 1 && (sum1_ || sum2_);
+      if (prop::reconcile(one, two, keys_, settings_) > 1 && (both || !settings_.netgen_compat)) {
         out_.console.emplace_back("No more changes can be made to series/parallel networks.");
       }
     }

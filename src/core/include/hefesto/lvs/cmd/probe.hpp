@@ -71,6 +71,14 @@ struct Partner {
   friend bool operator==(const Partner&, const Partner&) = default;
 };
 
+/// Whether the device `db_name` of an LVS database (`<model>:<n>`,
+/// `/<n>` or the netlist word itself) is the netlist device `map_name` of a
+/// name map (`M1000`): equal names (exact or without case), or `map_name`
+/// without its first letter equal to the part of `db_name` after its last
+/// `:` (or its leading `/`), without case. `nfet:1000` and `/1000` match
+/// `M1000`. Added in M9 R10 so the schematic side (SCHEM) shares the rule.
+[[nodiscard]] bool device_name_matches(std::string_view map_name, std::string_view db_name);
+
 /// The pair (index in LvsResult::reports) whose circuit-`circuit` cell is
 /// `cell`; an empty `cell` names the top pair (the last one compared).
 [[nodiscard]] std::optional<std::size_t> find_pair(const LvsResult& result, int circuit, std::string_view cell);

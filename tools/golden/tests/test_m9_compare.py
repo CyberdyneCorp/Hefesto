@@ -115,6 +115,22 @@ class LvsCanonical(unittest.TestCase):
     def test_final_result_block_is_byte_for_byte(self):
         self.assertFalse(lvs_equal(report(BASE_ROWS), report(BASE_ROWS).replace(b"do not match", b"match")))
 
+    def test_console_class_lists_and_property_messages_are_sets(self):
+        # M9 R10, rule 6: the console's class lists and the setup's `No property` lines (Q-LVS-2).
+        console = (b"No property as found for device pmos\nNo property as found for device nmos\ndone\n"
+                   b"Contents of circuit 1:  Circuit: 'inv'\nCircuit inv contains 2 device instances.\n"
+                   b"  Class: pmos                  instances:   1\n  Class: nmos                  instances:   1\n"
+                   b"Circuit contains 4 nets.\n")
+        swapped = (console.replace(b"device pmos\nNo property as found for device nmos",
+                                   b"device nmos\nNo property as found for device pmos")
+                   .replace(b"pmos                  instances:   1\n  Class: nmos",
+                            b"nmos                  instances:   1\n  Class: pmos"))
+        self.assertNotEqual(console, swapped)
+        self.assertTrue(lvs_equal(console, swapped))
+        self.assertFalse(lvs_equal(console, console.replace(b"instances:   1\n  Class: nmos", b"instances:   2\n"
+                                                                                                b"  Class: nmos")))
+        self.assertFalse(lvs_equal(console, console.replace(b"done", b"Done")))
+
 
 def comp_json(devices1, devices2, nets=(4, 4), pins=(["A", "Y"], ["A", "Y"])) -> bytes:
     pair = {"name": ["inv2", "inv2"], "devices": [devices1, devices2], "nets": list(nets),

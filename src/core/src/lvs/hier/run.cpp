@@ -71,16 +71,96 @@ std::uint64_t connected_nets(const Cell& cell) {
   return n;
 }
 
-/// The console-only `Contents of circuit N:` block.
-std::string contents(const NetlistDb& db, CellId id, int circuit) {
+/// The net counts of a `Contents of circuit N:` block: the cell's nets
+/// other than those of disconnected ports, and the disconnected ports
+/// (ports whose net reaches no device pin; proxy ports left out). The NG-*
+/// captures count a net no device reaches when it is no port (NG-SET-08's
+/// `m`, NG-PROP-12's drain left by a parallel merge).
+struct NetCounts {
+  std::uint64_t nets = 0;
+  std::uint64_t loose_pins = 0;
+};
+
+NetCounts net_counts(const Cell& cell) {
+  std::vector<bool> used(cell.nets.size() + 1, false);
+  for (const auto& instance : cell.instances) {
+    for (const NetId net : instance.connections) {
+      if (net != kNoNet && net < used.size()) {
+        used[net] = true;
+      }
+    }
+  }
+  NetCounts counts;
+  std::vector<bool> loose(cell.nets.size() + 1, false);
+  for (const auto& port : cell.ports) {
+    if (port.proxy || (port.net != kNoNet && port.net < used.size() && used[port.net])) {
+      continue;
+    }
+    ++counts.loose_pins;
+    if (port.net != kNoNet && port.net < loose.size()) {
+      loose[port.net] = true;
+    }
+  }
+  const auto loose_nets = static_cast<std::uint64_t>(std::count(loose.begin(), loose.end(), true));
+  counts.nets = cell.nets.size() - loose_nets;
+  return counts;
+}
+
+/// `text` padded with spaces to `width` (longer text is kept whole).
+std::string padded(std::string text, std::size_t width) {
+  if (text.size() < width) {
+    text.append(width - text.size(), ' ');
+  }
+  return text;
+}
+
+/// `n` right-aligned in `width` columns.
+std::string right_aligned(std::uint64_t n, std::size_t width) {
+  std::string text = std::to_string(n);
+  return text.size() < width ? std::string(width - text.size(), ' ') + text : text;
+}
+
+/// The console-only `Contents of circuit N:` block (lvs-reports "Log and
+/// console routing", scenario "Contents block text"; the column widths and
+/// the disconnected-pin count are the NG-* captures', M9 R10).
+std::string contents(const NetlistDb& db, CellId id, int circuit, bool netgen_compat) {
   const Cell& cell = db.cells[id];
   std::string text = "Contents of circuit " + std::to_string(circuit) + ":  Circuit: '" + cell.name + "'\n";
   text += "Circuit " + cell.name + " contains " + std::to_string(cell.instances.size()) + " device instances.\n";
   for (const auto& entry : class_counts(db, id)) {
-    text += "  Class: " + entry.name + " instances: " + std::to_string(entry.count) + "\n";
+    text += "  Class: " + padded(entry.name, 21) + " instances: " + right_aligned(entry.count, 3) + "\n";
   }
-  return text + "Circuit contains " + std::to_string(connected_nets(cell)) + " nets.\n";
+  const NetCounts counts = net_counts(cell);
+  text += "Circuit contains " + std::to_string(counts.nets) + " nets";
+  // No disconnected pins for a black box (NG-HIER-06's `adc` under
+  // -blackbox), nor with netgen-compat ON for a cell read from structural
+  // Verilog, whose disconnected nodes are not logged either (R6-26).
+  const bool quiet = is_black_box(cell) || (netgen_compat && cell.flags.verilog);
+  const auto loose = quiet ? 0 : counts.loose_pins;
+  if (loose > 0) {
+    text += ", and " + std::to_string(loose) + (loose == 1 ? " disconnected pin" : " disconnected pins");
+  }
+  return text + ".\n";
 }
+
+/// The two counts of a pair once reduced: `Circuit 1 contains <a> <what>,`
+/// then circuit 2's, and ` *** MISMATCH ***` when they differ.
+std::string count_line(std::uint64_t a, std::uint64_t b, std::string_view what, std::string_view gap) {
+  std::string line = "Circuit 1 contains " + std::to_string(a) + " " + std::string{what} + "," + std::string{gap} +
+                     "Circuit 2 contains " + std::to_string(b) + " " + std::string{what} + ".";
+  return a == b ? line : line + " *** MISMATCH ***";
+}
+
+}  // namespace
+
+void print_contents(RunState& state, CellId cell1, CellId cell2) {
+  const bool compat = state.options.netgen_compat;
+  state.text("\n" + contents(state.db1, cell1, 1, compat) + contents(state.db2, cell2, 2, compat), true);
+}
+
+namespace {
+
+std::string file_name(const NetlistDb& db, CellId cell);
 
 class PairRun {
  public:
@@ -103,6 +183,7 @@ class PairRun {
   void decide_flattening();
   void pins(const Comparison& comparison);
   void flatten_pair();
+  void console_files(const std::string& what);
   void fill_references();
   void add_reference(int circuit, ObjectReference::Kind kind, const std::string& name);
   template <typename Fragment>
@@ -118,12 +199,11 @@ class PairRun {
   bool equivalent_ = true;
   int unique_ = -1;
   bool to_flatten_ = false;
+  bool black_box_pair_ = false;
 };
 
 bool PairRun::reduce_pair() {
   const ReduceOptions options{state_.options.netgen_compat, state_.options.parallel_open, state_.options.cancel};
-  state_.text(contents(state_.db1, c1_, 1), true);
-  state_.text(contents(state_.db2, c2_, 2), true);
   bool modified = false;
   for (const bool one : {true, false}) {
     const auto summary = reduce(state_.db(one), one ? c1_ : c2_, options);
@@ -138,13 +218,22 @@ bool PairRun::reduce_pair() {
     }
     modified = modified || summary.modified();
   }
-  if (modified) {
-    state_.text("Circuit was modified by parallel/series device merging.\nNew circuit summary:\n" +
-                    contents(state_.db1, c1_, 1) + contents(state_.db2, c2_, 2),
-                true);
+  // A pair with an empty circuit stops at the comparison's `Circuit <c>
+  // contains no devices.` (lvs-comparison-algorithm "Comparison graph"),
+  // which the console shows after an empty line (NG-HIER-16).
+  if (first().instances.empty() || second().instances.empty()) {
+    if (!black_box_pair_) {
+      state_.console("");
+    }
+    return true;
   }
-  state_.console("Circuit 1 contains " + std::to_string(first().instances.size()) + " devices, Circuit 2 contains " +
-                 std::to_string(second().instances.size()) + " devices.");
+  if (modified) {
+    state_.text("\nCircuit was modified by parallel/series device merging.\nNew circuit summary:\n", true);
+    print_contents(state_, c1_, c2_);
+  }
+  state_.text("\n" + count_line(first().instances.size(), second().instances.size(), "devices", " ") + "\n" +
+                  count_line(connected_nets(first()), connected_nets(second()), "nets", "    ") + "\n\n",
+              true);
   return true;
 }
 
@@ -180,8 +269,10 @@ void PairRun::summary() {
   }
   report_.nets1 = connected_nets(first());
   report_.nets2 = connected_nets(second());
-  if (first().instances.empty() && second().instances.empty()) {
-    return;  // two cells without devices log no summary section (NG-PROP-08)
+  if (first().instances.empty() || second().instances.empty()) {
+    // lvs-reports "Pairs without devices": no summary when either circuit
+    // holds no devices (NG-PROP-08 both, NG-HIER-16 circuit 2 alone).
+    return;
   }
   state_.text(summary_section(first().name, second().name, rows, report_, state_.options.widths), false);
 }
@@ -256,7 +347,8 @@ void PairRun::decide_flattening() {
     to_flatten_ = true;  // R6-8 ON: a cell a pattern prohibited is not flattened (may_flatten)
     return;
   }
-  state_.log("  Continuing with black-boxed subcircuits " + first().name + " " + second().name);
+  state_.echo("  Continuing with black-boxed subcircuits " + first().name + " " + second().name);
+  console_files("Will not flatten instances of ");
   state_.result.failed_subcells.push_back(cell_label(first()));
   state_.result.failed_subcells.push_back(cell_label(second()));
   p1[c1_] = true;
@@ -305,11 +397,20 @@ void PairRun::pins(const Comparison& comparison) {
   }
 }
 
+/// After an empty line, `<what><cell> in file <file>` for each circuit
+/// (console only; the NG-HIER-04, NG-PIN-07 captures, M9 R10).
+void PairRun::console_files(const std::string& what) {
+  state_.console("");
+  state_.console(what + first().name + " in file " + file_name(state_.db1, c1_));
+  state_.console(what + second().name + " in file " + file_name(state_.db2, c2_));
+}
+
 void PairRun::flatten_pair() {
   if (!to_flatten_) {
     return;
   }
-  state_.log("  Flattening non-matched subcircuits " + first().name + " " + second().name);
+  state_.echo("  Flattening non-matched subcircuits " + first().name + " " + second().name);
+  console_files("Flattening instances of ");
   for (const bool one : {true, false}) {
     const NetlistDb& db = state_.db(one);
     for (CellId parent = 0; parent < db.cells.size() && !state_.halted(); ++parent) {
@@ -355,7 +456,7 @@ void PairRun::fill_references() {
 }
 
 bool PairRun::run(std::optional<Comparison>& top_comparison, int& top_unique) {
-  prepare_pair(state_, c1_, c2_, top_);
+  black_box_pair_ = prepare_pair(state_, c1_, c2_, top_);
   if (state_.halted()) {
     return false;
   }
@@ -408,6 +509,15 @@ std::string file_name(const NetlistDb& db, CellId cell) {
   return db.cells[cell].name;
 }
 
+/// A text that the `lvs` command writes with `log put`: logged, and
+/// followed on the console by a console-only line end (lvs-reports "Log and
+/// console routing", `put`; the NG-* captures show `Final result: ` on a
+/// line of its own; M9 R10).
+void put(RunState& state, const std::string& text) {
+  state.text(text, false);
+  state.console("");
+}
+
 /// `verify only` on the top pair after `Final result: `. A console-only
 /// first line (the symmetry verdict with netgen-compat ON, Q-LVS-20) leaves
 /// the log ending with `Final result: `.
@@ -417,18 +527,14 @@ void write_verdict(RunState& state, Comparison& top, const std::string& title, C
     // which after the reads is circuit 2's netlist file (NG-PROP-10,
     // NG-SET-08, NG-PIN-04; row R6-24). Compat OFF names the cell
     // (lvs/cmp's text).
-    state.text(title + "Verify:  cell " + file_name(state.db2, top2) + " has no elements and/or nodes.  Not checked.\n",
-               false);
+    put(state, title);
+    state.text("Verify:  cell " + file_name(state.db2, top2) + " has no elements and/or nodes.  Not checked.\n", false);
     return;
   }
   const auto verify = top.verify(VerifyOption::only, false);
-  if (verify.lines.empty() || verify.lines.front().console_only) {
-    state.text(title, false);
-  }
-  for (std::size_t i = 0; i < verify.lines.size(); ++i) {
-    const auto& line = verify.lines[i];
-    const bool joined = i == 0 && !line.console_only;
-    state.text((joined ? title : std::string{}) + line.text + "\n", line.console_only);
+  put(state, title);
+  for (const auto& line : verify.lines) {
+    state.text(line.text + "\n", line.console_only);
   }
 }
 
@@ -456,10 +562,13 @@ void final_result(RunState& state, Comparison& top, int top_unique, CellId top2)
   result.final_output = result.output.size();
   const std::string title = "\nFinal result: ";
   if (result.top_pin_mismatch || !result.failed_subcells.empty()) {
-    std::string text = title;
-    text += result.failed_subcells.empty() ? "" : "Subcell(s) failed matching.\n";
-    text += result.top_pin_mismatch ? "Top level cell failed pin matching.\n" : "";
-    state.text(text, false);
+    put(state, title);
+    if (!result.failed_subcells.empty()) {
+      put(state, "Subcell(s) failed matching.\n");
+    }
+    if (result.top_pin_mismatch) {
+      put(state, "Top level cell failed pin matching.\n");
+    }
   } else {
     write_verdict(state, top, title, top2);
   }
@@ -468,7 +577,7 @@ void final_result(RunState& state, Comparison& top, int top_unique, CellId top2)
     for (std::size_t i = 0; i < names.size(); ++i) {
       body += (i == 0 ? "" : "\n ") + names[i];
     }
-    state.text(body + "\n", false);
+    put(state, body + "\n");
   };
   if (!result.property_error_cells.empty()) {
     list("The following cells had property errors:", result.property_error_cells);
@@ -559,8 +668,12 @@ std::pair<bool, bool> pattern_hits(const NetlistDb& db, const std::string& patte
 /// first, so with ON a surviving entry names a cell of either netlist
 /// literally or matches nothing; its first match in read order may still
 /// be another cell when the entry holds pattern characters.
+}  // namespace
+}  // namespace hier_detail
+
 std::optional<diag::Diagnostic> noflatten_lookup_error(const NetlistDb& db1, const NetlistDb& db2,
                                                        const RunOptions& options) {
+  using hier_detail::pattern_hits;
   if (!options.netgen_compat) {
     return std::nullopt;
   }
@@ -573,6 +686,28 @@ std::optional<diag::Diagnostic> noflatten_lookup_error(const NetlistDb& db1, con
   }
   return std::nullopt;
 }
+
+std::vector<NoFlattenHit> noflatten_hits(const NetlistDb& db1, const NetlistDb& db2, const RunOptions& options) {
+  std::vector<NoFlattenHit> hits;
+  for (const auto& pattern : options.noflatten) {
+    RunOptions one = options;
+    one.noflatten = {pattern};
+    for (const int circuit : {1, 2}) {
+      const NetlistDb& db = circuit == 1 ? db1 : db2;
+      std::vector<bool> prohibited(db.cells.size(), false);
+      hier_detail::prohibit_noflatten(db, one, prohibited);
+      for (CellId id = 0; id < prohibited.size(); ++id) {
+        if (prohibited[id]) {
+          hits.push_back(NoFlattenHit{circuit, db.cells[id].name, hier_detail::file_name(db, id)});
+        }
+      }
+    }
+  }
+  return hits;
+}
+
+namespace hier_detail {
+namespace {
 
 /// The cell to compare of `circuit`, or LVS-HIER-002.
 diag::Outcome<CellId> top_cell(const Circuit& circuit, int index) {
@@ -647,8 +782,13 @@ diag::Outcome<Tops> find_tops(const Circuit& first, const Circuit& second, const
 }  // namespace
 }  // namespace hier_detail
 
-LvsResult run_lvs(Circuit first, Circuit second, const SetupState& /*setup*/, const RunOptions& options,
+LvsResult run_lvs(Circuit first, Circuit second, const SetupState& setup, const RunOptions& options,
                   ProgressSink& progress) {
+  return run_lvs_in_place(first, second, setup, options, progress);
+}
+
+LvsResult run_lvs_in_place(Circuit& first, Circuit& second, const SetupState& /*setup*/, const RunOptions& options,
+                           ProgressSink& progress) {
   // The setup file's state reaches the run through `options` (lvs/cmd maps
   // SetupState onto RunOptions) and through the databases it wrote into.
   LvsResult result;
@@ -657,7 +797,7 @@ LvsResult run_lvs(Circuit first, Circuit second, const SetupState& /*setup*/, co
   if (!tops) {
     return hier_detail::input_error(std::move(result), tops.error());
   }
-  if (auto error = hier_detail::noflatten_lookup_error(first.db, second.db, options)) {
+  if (auto error = noflatten_lookup_error(first.db, second.db, options)) {
     return hier_detail::input_error(std::move(result), std::move(*error));
   }
   const auto& t = tops.value();
