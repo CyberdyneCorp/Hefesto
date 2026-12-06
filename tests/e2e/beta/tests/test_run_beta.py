@@ -22,9 +22,9 @@ def touch(root: Path, rel: str) -> Path:
 
 
 class EngineBin(unittest.TestCase):
-    def test_engine_library_is_linked_beside_the_adapter(self):
-        # Regression (M9 R10): the adapter's runpath is $ORIGIN-relative, so its copy in <work>/bin
-        # failed to load libngspice-hefesto on Linux (worker exit status 4) until the library was linked too.
+    def test_engine_keeps_the_adapter_runpath_layout(self):
+        # Regression (M9 R10): the adapter's Linux runpath is $ORIGIN/../../third_party/ngspice, so a copy
+        # of the adapter in a flat <work>/bin could not load libngspice-hefesto (worker exit status 4).
         with tempfile.TemporaryDirectory() as tmp:
             build = Path(tmp) / "build"
             cli = touch(build, "src/cli/hefesto-cli")
@@ -32,9 +32,22 @@ class EngineBin(unittest.TestCase):
             touch(build, "src/simd/hefesto-ngspice-adapter.so")
             touch(build, "third_party/ngspice/libngspice-hefesto.so.47")
             work = Path(tmp) / "work"
-            self.assertIsNotNone(BETA.engine_cli(str(cli), work))
-            for name in ("hefesto-cli", "hefesto-simd", "hefesto-ngspice-adapter.so", "libngspice-hefesto.so.47"):
-                self.assertTrue((work / "bin" / name).is_file(), name)
+            runner = BETA.engine_cli(str(cli), work)
+            self.assertIsNotNone(runner)
+            for name in ("hefesto-cli", "hefesto-simd", "hefesto-ngspice-adapter.so"):
+                self.assertTrue((runner.parent / name).is_file(), name)
+            runpath = runner.parent / ".." / ".." / "third_party" / "ngspice" / "libngspice-hefesto.so.47"
+            self.assertTrue(runpath.is_file())
+
+    def test_install_layout_keeps_the_library_beside_the_adapter(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            prefix = Path(tmp) / "prefix"
+            cli = touch(prefix, "bin/hefesto-cli")
+            touch(prefix, "bin/hefesto-simd")
+            touch(prefix, "lib/hefesto-ngspice-adapter.so")
+            touch(prefix, "lib/libngspice-hefesto.so.47")
+            runner = BETA.engine_cli(str(cli), Path(tmp) / "work")
+            self.assertTrue((runner.parent / "libngspice-hefesto.so.47").is_file())
 
     def test_no_engine_no_bin(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -218,19 +218,22 @@ ADAPTERS = ("hefesto-ngspice-adapter.so", "hefesto-ngspice-adapter.dylib")
 
 
 def bin_from_build(build: Path, folder: Path) -> Path:
-    """hefesto-cli, hefesto-simd and the adapter of a build tree linked into `folder` (the worker host
-    starts hefesto-simd next to hefesto-cli; the adapter finds libngspice-hefesto through its run path)."""
-    folder.mkdir(parents=True, exist_ok=True)
-    sources = [build / "src" / "cli" / "hefesto-cli", build / "src" / "simd" / "hefesto-simd"]
-    sources += [build / "src" / "simd" / name for name in ADAPTERS if (build / "src" / "simd" / name).is_file()]
-    # The adapter's build runpath is $ORIGIN-relative: its copy finds libngspice-hefesto only beside it.
-    sources += sorted((build / "third_party" / "ngspice").glob("libngspice-hefesto.*"))
-    for src in sources:
-        target = folder / src.name
+    """hefesto-cli, hefesto-simd and the adapter of a build tree linked into `folder`/src/simd (the worker
+    host starts hefesto-simd next to hefesto-cli), and libngspice-hefesto into `folder`/third_party/ngspice:
+    the adapter's Linux build runpath is $ORIGIN/../../third_party/ngspice, so the copy keeps that layout."""
+    simd = build / "src" / "simd"
+    sources = [build / "src" / "cli" / "hefesto-cli", simd / "hefesto-simd"]
+    sources += [simd / name for name in ADAPTERS if (simd / name).is_file()]
+    targets = [(src, folder / "src" / "simd") for src in sources]
+    targets += [(src, folder / "third_party" / "ngspice")
+                for src in sorted((build / "third_party" / "ngspice").glob("libngspice-hefesto.*"))]
+    for src, place in targets:
+        place.mkdir(parents=True, exist_ok=True)
+        target = place / src.name
         if target.exists() or target.is_symlink():
             target.unlink()
         os.link(src, target)
-    return folder / "hefesto-cli"
+    return folder / "src" / "simd" / "hefesto-cli"
 
 
 def default_workers() -> int:

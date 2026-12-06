@@ -59,8 +59,10 @@ class Runs(unittest.TestCase):
             for rel in files:
                 (build / rel).parent.mkdir(parents=True, exist_ok=True)
                 (build / rel).write_text("x", encoding="utf-8")
-            BENCH.bin_from_build(build, Path(tmp) / "bin")
-            self.assertTrue((Path(tmp) / "bin" / "libngspice-hefesto.so.47").is_file())
+            cli = BENCH.bin_from_build(build, Path(tmp) / "bin")
+            self.assertTrue((cli.parent / "hefesto-ngspice-adapter.so").is_file())
+            # Regression (M9 R10): the adapter's Linux runpath is $ORIGIN/../../third_party/ngspice.
+            self.assertTrue((cli.parent / ".." / ".." / "third_party" / "ngspice" / "libngspice-hefesto.so.47").is_file())
 
 
 if __name__ == "__main__":

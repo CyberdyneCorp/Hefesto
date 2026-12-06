@@ -22,7 +22,7 @@ model include of the PDK descriptor (`sim pdk <variant>`; the ngspice set of fet
 <pdk>-ngspice is the PDK root). Passes when the job completes and its log (sim/<job>/log.txt) has
 the measurements tpd_hl, tpd_lh and tpd. The engine is hefesto-simd with the ngspice adapter
 (HEFESTO_BUILD_NGSPICE); hefesto-cli starts the worker next to its own executable, so the step links
-the three files into <work>/bin. Skipped without the engine or the ngspice set.
+the three files into <work>/engine. Skipped without the engine or the ngspice set.
 
 extract: the layout step, then `extract all` and `ext2spice lvs` with the PDK's rc file. Passes when
 beta_inv_ext.spice has the `.subckt beta_inv` with ports A, Y, VDD, VSS and exactly the PDK's two
@@ -304,27 +304,45 @@ def link_into(src: Path, folder: Path) -> Path:
 
 
 def engine_cli(cli: str, work: Path) -> Path | None:
-    """hefesto-cli, hefesto-simd and the adapter side by side in <work>/bin (the worker host starts
+    """hefesto-cli, hefesto-simd and the adapter side by side under <work>/engine (the worker host starts
     `hefesto-simd` next to its own executable); None when the build has no engine."""
     engine = find_engine(Path(cli))
     if engine is None:
         return None
-    folder = work / "bin"
-    folder.mkdir(parents=True, exist_ok=True)
-    for src in (*engine, *engine_libraries(Path(cli), engine[1])):
+    libraries = engine_library_folder(Path(cli), engine[1])
+    folder, library_target = engine_layout(engine[1], libraries, work)
+    for src in engine:
         link_into(src, folder)
+    found = sorted(libraries.glob("libngspice-hefesto.*")) if libraries else []
+    if found:
+        library_target.mkdir(parents=True, exist_ok=True)
+    for src in found:
+        link_into(src, library_target)
     return link_into(Path(cli), folder)
 
 
-def engine_libraries(cli: Path, adapter: Path) -> list[Path]:
-    """libngspice-hefesto (and its soname links) for the adapter's runpath, which is $ORIGIN-relative:
-    the copy in <work>/bin finds the library only next to itself (M9 R10 fix: Linux worker exit 4)."""
-    folders = (adapter.parent, cli.resolve().parents[2] / "third_party" / "ngspice")
-    for folder in folders:
-        found = sorted(folder.glob("libngspice-hefesto.*"))
-        if found:
-            return found
-    return []
+def engine_library_folder(cli: Path, adapter: Path) -> Path | None:
+    """The folder of libngspice-hefesto: beside the adapter (install layout) or the build tree's
+    third_party/ngspice."""
+    for folder in (adapter.parent, cli.resolve().parents[2] / "third_party" / "ngspice"):
+        if any(folder.glob("libngspice-hefesto.*")):
+            return folder
+    return None
+
+
+def engine_layout(adapter: Path, libraries: Path | None, work: Path) -> tuple[Path, Path]:
+    """The folders under <work>/engine for the executables with the adapter, and for the library. On
+    Linux the adapter's runpath is relative to it ($ORIGIN/../../third_party/ngspice in a build tree),
+    so the copy keeps the build tree's relative placement (M9 R10 fix: Linux worker exit status 4)."""
+    root = work / "engine"
+    if libraries is None or libraries.resolve() == adapter.parent.resolve():
+        root.mkdir(parents=True, exist_ok=True)
+        return root, root
+    here, there = adapter.parent.resolve(), libraries.resolve()
+    common = Path(os.path.commonpath([here, there]))
+    folder = root / here.relative_to(common)
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder, root / there.relative_to(common)
 
 
 # A measurement line of the job log: `O stdout tpd = 5.89e-11` (the stream tag since the R7 job log;
