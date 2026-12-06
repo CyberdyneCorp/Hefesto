@@ -188,6 +188,44 @@ TEST_CASE("the POSIX runner stops a deck and its children on timeout and on canc
   }
 }
 
+TEST_CASE("the POSIX runner reports a tool it cannot wait for instead of spinning to the timeout",
+          "[cap:tapeout-signoff-checklist][req:KLayout deck invocation and report import]") {
+  // Under SIGCHLD = SIG_IGN (a host may set it) the child is reaped by the
+  // kernel, so waiting fails with ECHILD: an error at once, never exit 0.
+  ScratchDir dir{"echild"};
+  PosixExternalToolRunner runner{std::chrono::milliseconds{200}};
+  const std::atomic<bool> cancel{false};
+  struct sigaction ignore{};
+  struct sigaction saved{};
+  ignore.sa_handler = SIG_IGN;
+  sigemptyset(&ignore.sa_mask);
+  REQUIRE(::sigaction(SIGCHLD, &ignore, &saved) == 0);
+  const auto started = std::chrono::steady_clock::now();
+  auto ran = runner.run(shell(dir.path, "exit 0"), cancel, std::chrono::seconds{5});
+  const auto took = std::chrono::steady_clock::now() - started;
+  REQUIRE(::sigaction(SIGCHLD, &saved, nullptr) == 0);
+  REQUIRE_FALSE(ran.ok());
+  CHECK(ran.error().code == "TAPEOUT-SIGNOFF-314");
+  CHECK(took < std::chrono::seconds{4});
+}
+
+TEST_CASE("the POSIX runner kills a child the tool leaves behind when it exits",
+          "[cap:tapeout-signoff-checklist][req:KLayout deck invocation and report import]") {
+  ScratchDir dir{"orphan"};
+  PosixExternalToolRunner runner;
+  const std::atomic<bool> cancel{false};
+  auto ran = runner.run(shell(dir.path, "sleep 60 & echo $! > child.pid; exit 0"), cancel, std::chrono::seconds{30});
+  REQUIRE(ran.ok());
+  CHECK(ran.value().exit_code == 0);
+  const pid_t child = std::stoi(read_file(dir.path / "child.pid"));
+  bool gone = false;
+  for (int i = 0; i < 100 && !gone; ++i) {
+    gone = ::kill(child, 0) != 0 && errno == ESRCH;
+    std::this_thread::sleep_for(std::chrono::milliseconds{20});
+  }
+  CHECK(gone);
+}
+
 TEST_CASE("hefesto-cli --signoff parses with --profile and --out and refuses other modes",
           "[cap:tapeout-signoff-checklist][req:Sign-off command and headless mode]") {
   const std::vector<std::string_view> args = {"--signoff", "top.gds", "--profile", "generic-sky130", "--out=o"};

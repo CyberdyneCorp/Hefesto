@@ -89,20 +89,34 @@ int exit_code_of(int status) {
   return WIFSIGNALED(status) ? 128 + WTERMSIG(status) : -1;
 }
 
-// SIGTERM to the group, SIGKILL after `grace`; returns the leader's status.
-int stop_group(pid_t pid, std::chrono::milliseconds grace) {
+// 1 when the leader has exited, 0 while it runs, -1 when it cannot be
+// waited for (ECHILD: reaped elsewhere, e.g. under SIGCHLD = SIG_IGN).
+// WNOWAIT leaves it a zombie, so its pid and process group id stay reserved
+// until reap() sends the group SIGKILL.
+int leader_exited(pid_t pid) {
+  siginfo_t info{};
+  if (::waitid(P_PID, static_cast<id_t>(pid), &info, WEXITED | WNOHANG | WNOWAIT) != 0) {
+    return errno == EINTR ? 0 : -1;
+  }
+  return info.si_pid == pid ? 1 : 0;
+}
+
+// SIGTERM to the group, then up to `grace` for the leader to exit.
+void stop_group(pid_t pid, std::chrono::milliseconds grace) {
   (void)::kill(-pid, SIGTERM);
-  int status = 0;
   const auto deadline = Clock::now() + grace;
-  while (Clock::now() < deadline) {
-    if (::waitpid(pid, &status, WNOHANG) == pid) {
-      (void)::kill(-pid, SIGKILL);  // children that ignored SIGTERM
-      return status;
-    }
+  while (Clock::now() < deadline && leader_exited(pid) == 0) {
     std::this_thread::sleep_for(kPoll);
   }
+}
+
+// SIGKILL to what is left of the group (no child of the tool outlives it),
+// sent while the leader is not yet reaped; then the leader's status.
+int reap(pid_t pid) {
   (void)::kill(-pid, SIGKILL);
-  (void)::waitpid(pid, &status, 0);
+  int status = 0;
+  while (::waitpid(pid, &status, 0) < 0 && errno == EINTR) {
+  }
   return status;
 }
 
@@ -158,17 +172,21 @@ diag::Outcome<so::ToolOutcome> PosixExternalToolRunner::run(const so::ToolReques
   }
   so::ToolOutcome outcome;
   const auto deadline = Clock::now() + timeout;
-  int status = 0;
-  while (::waitpid(s.pid, &status, WNOHANG) != s.pid) {
+  for (int exited = leader_exited(s.pid); exited == 0; exited = leader_exited(s.pid)) {
     outcome.cancelled = cancel.load();
     outcome.timed_out = !outcome.cancelled && Clock::now() >= deadline;
     if (outcome.cancelled || outcome.timed_out) {
-      status = stop_group(s.pid, grace_);
+      stop_group(s.pid, grace_);
       break;
     }
     std::this_thread::sleep_for(kPoll);
   }
-  (void)::kill(-s.pid, SIGKILL);  // no child of the tool outlives it
+  if (leader_exited(s.pid) < 0) {
+    const int error = errno;
+    (void)::kill(-s.pid, SIGKILL);
+    return diag::make("TAPEOUT-SIGNOFF-314", "cannot wait for " + request.program + ": " + std::strerror(error));
+  }
+  const int status = reap(s.pid);
   outcome.exit_code = exit_code_of(status);
   outcome.stdout_tail = tail_of(request.stdout_path);
   outcome.stderr_tail = tail_of(request.stderr_path);
