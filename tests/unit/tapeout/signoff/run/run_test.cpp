@@ -220,7 +220,7 @@ TEST_CASE("results are on disk after every item, as an interrupted run", kIsolat
     for (const auto& i : on_disk.value().run.items) {
       seen.push_back(std::string{so::to_string(i.result)});
     }
-    return so::ItemOutcome{so::Result::pass, {}, {}, 0, {}, {}};
+    return so::ItemOutcome{so::Result::pass, {}, {}, 0, {}, {}, {}};
   };
   const auto run = so::run_signoff(f.request, f.context);
   REQUIRE(run.ok());
@@ -471,7 +471,7 @@ so::RunResult run_with_failing_writes(FailingWrites& files) {
     const bool last = spec.id == order.back().id;
     context.evaluators[std::string{so::item_kind(spec.id)}] = [&files, last](so::ItemContext&) {
       files.armed = files.armed || last;
-      return so::ItemOutcome{so::Result::pass, {}, {}, 0, {}, {}};
+      return so::ItemOutcome{so::Result::pass, {}, {}, 0, {}, {}, {}};
     };
   }
   auto run = so::run_signoff(request, context);
