@@ -87,6 +87,12 @@ endif()
 if(APPLE AND NOT HEFESTO_IS_IOS)
   enable_language(OBJCXX)
 endif()
+# The macOS crypto service bridges to CryptoKit in Swift (src/platform_crypto).
+if(APPLE AND NOT HEFESTO_IS_IOS)
+  enable_language(Swift)
+  # Executables that link the bridge keep the C++ linker (its objects autolink the Swift libraries).
+  set(CMAKE_Swift_LINKER_PREFERENCE_PROPAGATES 0)
+endif()
 
 include(CompilerWarnings)
 include(Sanitizers)
@@ -100,6 +106,7 @@ add_subdirectory(src/core)
 if(NOT HEFESTO_IS_IOS)
   add_subdirectory(src/platform_posix)  # POSIX host services for the CLI and desktop
   add_subdirectory(src/platform_net)    # HTTPS Fetcher: URLSession (macOS) or libcurl (Linux)
+  add_subdirectory(src/platform_crypto) # Ed25519 and SHA-256: CryptoKit (macOS) or libsodium (Linux)
   add_subdirectory(src/cli)
   add_subdirectory(src/platform_ops)    # crash handler and operations services (m13-operations D3)
   # Install tree: the CLI and the standalone extcheck (m7-extraction D20).
