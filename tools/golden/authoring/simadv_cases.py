@@ -825,6 +825,18 @@ def decade_points() -> list[float]:
         return [float(decimal.Decimal(10) ** (decimal.Decimal(i) / 100)) for i in range(801)]
 
 
+def pole_response(x: float, poles: int) -> complex:
+    """1000 / (1 + jx) ** poles (1 or 3) in single float operations: CPython's complex arithmetic may be
+    compiled with fused multiply-adds (macOS arm64) or without (Linux x86-64), which changes the last bit."""
+    if poles == 1:
+        a, b = 1.0, x
+    else:
+        x2 = x * x
+        a, b = 1.0 - 3.0 * x2, 3.0 * x - x2 * x
+    d = a * a + b * b
+    return complex(1000.0 * a / d, -(1000.0 * b) / d)
+
+
 def ascii_raw(title: str, plotname: str, scale: tuple[str, str], vectors: list[tuple[str, str]],
               columns: list[list[complex]], complex_: bool = False) -> str:
     """An ngspice ASCII raw file (the format of simulation-analyses-and-results "Raw file format")."""
@@ -890,8 +902,8 @@ row("tf", cross(RX, RY, 0.1, -1) - cross(RX, RY, 0.9, -1))
     # 10 ** (i / 100) through decimal: libm's pow differs in the last bit between platforms, so the generated
     # ac.raw would not be the same file on Linux and macOS.
     freqs = decade_points()
-    h1 = [1000 / complex(1, f / 1e3) for f in freqs]
-    h3 = [1000 / complex(1, f / 1e3) ** 3 for f in freqs]
+    h1 = [pole_response(f / 1e3, 1) for f in freqs]
+    h3 = [pole_response(f / 1e3, 3) for f in freqs]
     c = Case("SIMADV-MEAS-02", ME, ["Measurement definitions"],
              "AC vector H(f) = 1000/(1+jf/1k) at 100 points per decade, 1 Hz - 100 MHz, and a 3-pole vector: dcgain, "
              "ugbw, bw3db, phase_margin and gain_margin against input/ref.py (log-f interpolation).",
