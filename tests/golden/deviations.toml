@@ -1519,11 +1519,6 @@ deferred = "M13"
 outputs = ["sealed.gds"]
 reason = "staged in round 2 (task 2.5): the KLayout capture is dispatched in golden-capture.yml; the gf180mcu generator (task 7.1) is deferred to round 3, so sealring wrap gf180mcuD answers CORE-NOTIMPL-011"
 
-[TAPEOUT-SEAL-17]
-deferred = "M13"
-outputs = ["stdout.txt", "stderr.txt"]
-reason = "captured with the KLayout cases (task 2.5, golden-capture.yml dispatch of round 2); no expected output in the branch yet"
-
 [TAPEOUT-SEAL-18]
 deferred = "M13"
 outputs = ["stdout.txt", "stderr.txt"]
