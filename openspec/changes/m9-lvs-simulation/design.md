@@ -1500,3 +1500,39 @@ BETA-EXIT workstream of round 10 (branch `m9-round10-beta-exit`; INTEGRATION, DE
 | Desktop Beta e2e on Linux x86_64 and macOS arm64 | partly met | `ci.yml` run 47616515717 `beta-e2e`: 22 of 24 steps pass on each of Linux x86_64 and macOS arm64; IHP simulate/postlayout skip without the compiled-in sg13g2 OSDI models; `sg13g2_inv_1.sch` cross-check and the schematic half of the broken-variant cross-probe open |
 | Clean-room roster attestation and outside licensing reviewer (2.1) | not met | the user's |
 | The user's Desktop Beta sign-off (20.5), incl. live Linux X11/Wayland input and Orca | not met | the user's |
+
+## As landed (SHELL/SCHEMSIM, M9 R10)
+
+Branch `m9-round10-waveforms` (2026-12-05; DESIGN, SHELL and SCHEMSIM, on neither LVS team, no netgen reader; schem/** in the
+M8 xschem clean room, from the specs and the captured `expected/` files only).
+
+- **`db/undo` (task 12.4, SO-1 (A), approved 2026-12-04).** `UndoLog::changes_cell_since(const StepMark&, const db::CellDef&)`:
+  every closed step gets an id; a journal keeps the ids of the last `kStepJournalLimit` (1024) steps closed, undone or redone,
+  and `StepMark::journal` (additive field) is the journal count at the mark. The query is true when a journaled step since the
+  mark holds an event whose `references()` names the cell; a mark of an earlier generation, one whose position the history
+  limit dropped, one older than the journal, or a journaled step no longer in the log (discarded after an undo) counts as a
+  change. `merge_since` keeps the first step's id and renames the merged steps' journal entries. New requirement
+  `layout-undo` "Per-cell change query". `shell::LvsEditWatch::note_update(const UndoLog&, const db::CellDef*)` uses it, so a
+  box change, a testbench edit or a browser probe (`lvs probe` and its `box values …; findbox zoom`) leaves the run current
+  (the round-9 sign-off gap).
+- **SCHEMSIM (task 16.2, R7-GOLDEN-1..3, approved 2026-12-02).** `RawFormats::xschem_texts` (`raw_formats(true)`): one dataset
+  per plot, `No raw file loaded`, `Wrong command`, empty or `0` out of range, `%.8g` for `raw value`, `%.16g ` per value for
+  `raw values`; `raw_load_lines` and `kRawUnloadLine` give the stderr lines, printed by the `xschem` command with
+  `xschem-compat` ON and no editor (`ScriptSession::write_stderr`). `xschem raw_read` ON unloads first and returns `1`/`0`
+  without an error; `xschem simulate` ON prints `Simulation started: execution ID: <n>` (`write_stdout`), loads nothing and
+  returns empty (R10-SCHEM-1: also without a callback). OFF unchanged. Spec amendments in `schematic-simulation-integration`
+  (Q-SCHEM-80, -81). Unit tests run the SCHEM-SIM-08 captured raw file in both modes. SCHEM-SIM-08/09 stay deferred:
+  `replay.hef` reads `out/<case>.raw`, which the Hefesto side does not simulate yet.
+- **DESIGN (task 17.1).** `docs/design/mockups/Waveforms.dc.html`; README and `canvas.json` entries; board review and the
+  delegated sign-off in `docs/design/m9-ui-conformance.md`.
+- **SHELL (task 17.2, Waveforms half).** Toolkit-free models: `waveform_model.hpp` (`WaveformViewer`, `decimate`, `si_label`,
+  `ComplexMode`, `LiveTraces`), `sim_simulate.hpp` (`simulate_button_view`, `testbench_panel_view`, `latest_job`),
+  `waveform_probe.hpp` (`trace_layout_highlight` over `sim::trace_highlight` and `lvs_probe_areas`, `trace_schematic_lines`,
+  `selected_paint_type`, `layout_probe_target`). Raven cards `WaveformPanel` and `TestbenchPanel` (`waveform_panel.cpp`);
+  main-window glue in `waveform_window.cpp` (Waveforms tab, `tab waveforms`, Simulate button, highlight client `sim-probe`).
+  Stale "arrives in M9" labels corrected. `show_lvs_schematic` opens a probed place's other schematic first
+  (`schematic_open_line`).
+- **Left open.** Live points of a running job (the job manager keeps none; SIMENG); the viewer commands `sim view`, `sim
+  cursor`, `sim probe -selection` (SIMCMD attach hook); stacked panels and pan/zoom input; run-set, corner, Monte Carlo and
+  yield views (SIMMEAS); a trace's schematic net below the top level; the CI capture step (ci.yml); `lvs probe` against the
+  browser's document and the shared device-name rule in `probe.hpp` (LVS workstream).

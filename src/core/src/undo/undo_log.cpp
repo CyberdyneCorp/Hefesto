@@ -61,10 +61,50 @@ bool UndoLog::close_step(std::string_view label) {
   discard_undone();
   steps_.push_back(std::move(open_));
   labels_.emplace_back(label);
+  ids_.push_back(next_id_++);
+  journal_step(ids_.back());
   open_.clear();
   position_ = steps_.size();
   apply_limit();
   return true;
+}
+
+void UndoLog::journal_step(std::uint64_t id) {
+  journal_.push_back(JournalEntry{journal_count_++, id});
+  while (journal_.size() > kStepJournalLimit) {
+    journal_.pop_front();
+  }
+}
+
+const UndoLog::Step* UndoLog::find_step(std::uint64_t id) const {
+  const auto it = std::lower_bound(ids_.begin(), ids_.end(), id);
+  if (it == ids_.end() || *it != id) {
+    return nullptr;
+  }
+  return &steps_[static_cast<std::size_t>(it - ids_.begin())];
+}
+
+bool UndoLog::changes_cell_since(const StepMark& mark, const db::CellDef& def) const {
+  if (mark.generation != generation_ || dropped_ - mark.dropped > mark.position) {
+    return true;
+  }
+  if (mark.journal >= journal_count_) {
+    return false;
+  }
+  if (journal_.empty() || journal_.front().serial > mark.journal) {
+    return true;  // older than the journal window
+  }
+  const auto refers = [&](const auto& event) { return event->references(def); };
+  for (const JournalEntry& entry : journal_) {
+    if (entry.serial < mark.journal) {
+      continue;
+    }
+    const Step* step = find_step(entry.step);
+    if (step == nullptr || std::any_of(step->begin(), step->end(), refers)) {
+      return true;  // a step gone since (discarded, merged): counted as a change
+    }
+  }
+  return false;
 }
 
 void UndoLog::discard_undone() {
@@ -72,6 +112,7 @@ void UndoLog::discard_undone() {
   while (steps_.size() > position_) {
     steps_.pop_back();
     labels_.pop_back();
+    ids_.pop_back();
   }
 }
 
@@ -80,6 +121,7 @@ void UndoLog::apply_limit() {
   while (steps_.size() > limit_) {
     steps_.pop_front();
     labels_.pop_front();
+    ids_.pop_front();
     ++dropped_;
     if (position_ > 0) {
       --position_;
@@ -101,6 +143,7 @@ diag::Outcome<ReplayResult> UndoLog::undo(editor::EditorState& editor, std::size
   while (result.steps < steps && position_ > 0) {
     --position_;
     replay(editor, steps_[position_], true);
+    journal_step(ids_[position_]);
     ++result.steps;
   }
   end_replay(editor, magic_compat);
@@ -115,6 +158,7 @@ ReplayResult UndoLog::redo(editor::EditorState& editor, std::size_t steps, bool 
   begin_replay(editor);
   while (result.steps < steps && position_ < steps_.size()) {
     replay(editor, steps_[position_], false);
+    journal_step(ids_[position_]);
     ++position_;
     ++result.steps;
   }
@@ -248,13 +292,15 @@ std::string UndoLog::step_label(std::size_t index) const {
 void UndoLog::clear() {
   steps_.clear();
   labels_.clear();
+  ids_.clear();
+  journal_.clear();
   open_.clear();
   position_ = 0;
   ++generation_;
 }
 
 StepMark UndoLog::mark() const noexcept {
-  return StepMark{generation_, dropped_, position_};
+  return StepMark{generation_, dropped_, position_, journal_count_};
 }
 
 std::size_t UndoLog::merge_since(const StepMark& mark, std::string_view label) {
@@ -280,6 +326,17 @@ std::size_t UndoLog::merge_since(const StepMark& mark, std::string_view label) {
   steps_.erase(begin + 1, end);
   labels_.erase(labels_.begin() + static_cast<std::ptrdiff_t>(first) + 1,
                 labels_.begin() + static_cast<std::ptrdiff_t>(position_));
+  // The merged step keeps the first step's id; the journal entries of the
+  // others name it from now on (changes_cell_since).
+  const auto ids_begin = ids_.begin() + static_cast<std::ptrdiff_t>(first);
+  const auto ids_end = ids_.begin() + static_cast<std::ptrdiff_t>(position_);
+  const std::uint64_t first_id = *ids_begin;
+  for (JournalEntry& entry : journal_) {
+    if (std::binary_search(ids_begin, ids_end, entry.step)) {
+      entry.step = first_id;
+    }
+  }
+  ids_.erase(ids_begin + 1, ids_end);
   steps_[first] = std::move(merged);
   labels_[first] = std::string{label};
   position_ = first + 1;

@@ -207,7 +207,8 @@ TEST_CASE("later-milestone controls are present, disabled and labelled", "[cap:h
   REQUIRE(deferred_view_tabs().size() == 3);
   REQUIRE(deferred_actions().size() == 3);
   for (const DeferredControl& c : deferred_actions()) {
-    if (c.label != "Extract") CHECK(c.tooltip.find("arrives in M") != std::string_view::npos);  // M7: live
+    // Extract (M7) and Simulate (M9 R10) are live; their tooltips are their views'.
+    if (c.label != "Extract" && c.label != "Simulate") CHECK(c.tooltip.find("arrives in M") != std::string_view::npos);
   }
   const auto& tools = tool_rail();
   REQUIRE(tools.size() == 8);

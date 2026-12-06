@@ -1668,6 +1668,11 @@ DECIDED: dict[str, tuple[list[str], list[str], str]] = {
 SIM_RESULTS_REASON = ("captured with simulation results loaded (m9-lvs-simulation task 3.9); the Hefesto side needs "
                       "m9 task 16.2 (operating-point annotation, embedded graphs, results interchange with xschem, "
                       "tabulate/to_eng pinned from these captures)")
+SIM_GOLDEN_REASON = ("captured with simulation results loaded (m9-lvs-simulation task 3.9); xschem-compat ON copies the "
+                     "xschem raw, raw_read and simulate results of the capture (R7-GOLDEN-1..3, M9 R10; unit tests on "
+                     "the captured raw file), but replay.hef reads out/<case>.raw, which the Hefesto side does not "
+                     "simulate yet (the deck through the embedded engine), and stderr adds xschem's exit-time "
+                     "free_rawfile line")
 LATER: dict[str, tuple[str, str]] = {
     # m9-lvs-simulation task 3.9: SCHEM-SIM-02 and the new SCHEM-SIM cases are captured with simulation results
     # loaded; the Hefesto side (operating-point annotation, embedded graphs, results interchange) is task 16.2.
@@ -1675,7 +1680,11 @@ LATER: dict[str, tuple[str, str]] = {
                            "ngspice run with the sky130-ngspice models, then the @spice_get_voltage/@spice_get_current "
                            "texts and ngspice::get_voltage; operating-point annotation is m9 task 16.2"),
     **{case_id: ("M9", SIM_RESULTS_REASON) for case_id in (
-        "SCHEM-SIM-04", "SCHEM-SIM-05", "SCHEM-SIM-06", "SCHEM-SIM-07", "SCHEM-SIM-08", "SCHEM-SIM-09", "SCHEM-SIM-10")},
+        "SCHEM-SIM-04", "SCHEM-SIM-05", "SCHEM-SIM-06", "SCHEM-SIM-07", "SCHEM-SIM-10")},
+    # M9 R10 (R7-GOLDEN-1..3): xschem-compat ON copies these captures' xschem raw, raw_read and simulate results,
+    # checked by unit tests on the captured raw file (tests/unit/schem/sim/simulate_test.cpp); the replay still
+    # needs the Hefesto side to run the deck through its engine first (replay.hef reads out/<case>.raw).
+    **{case_id: ("M9", SIM_GOLDEN_REASON) for case_id in ("SCHEM-SIM-08", "SCHEM-SIM-09")},
     # Q-SCHEM-39, approved 2026-11-22.
     "SCHEM-LVS-01": ("M9", "schematic-driven LVS (lvs.out, the match result and the cross-probe map) needs the lvs-* "
                            "capabilities, which m8-schematic design D13 places in M9 (Q-SCHEM-39, approved 2026-11-22); "

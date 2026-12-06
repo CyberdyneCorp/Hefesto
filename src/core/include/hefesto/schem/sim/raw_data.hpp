@@ -90,16 +90,32 @@ struct RawResults {
 [[nodiscard]] diag::Status write_raw_results(platform::FileSystem& files, const platform::Path& path,
                                              const RawResults& loaded, bool ascii = false);
 
-/// Added in M9 R7: the result formats of `xschem raw` that the task 3.9
-/// captures may pin differently for `xschem-compat` ON (R5-4 (c), approved
-/// 2026-12-01 as interim). The one place a per-mode difference goes: until
-/// the captures exist both modes give Hefesto's formats.
+/// Added in M9 R7: the result formats of `xschem raw` per `xschem-compat`
+/// mode (R5-4 (c) interim). Since M9 R10 (R7-GOLDEN-3, approved 2026-12-02)
+/// `xschem-compat` ON copies the SCHEM-SIM-01/-08 captures (`xschem_texts`):
+///   - one dataset per plot (a nested `dc` sweep is one dataset); a dataset
+///     other than 0 (or -1, every point, for `values`) is out of range;
+///   - with nothing loaded every query but `loaded` raises `No raw file
+///     loaded`; an unknown query raises `Wrong command`;
+///   - out of range: `points`, `values` give an empty result, `value` gives
+///     `0`; an unknown vector gives an empty result for `value`, `values`;
+///   - `value` prints 8 significant digits (`%.8g`), `values` each value as
+///     `%.16g` followed by a space, as one string.
+/// OFF keeps the interim formats of the file comment.
 struct RawFormats {
   std::int64_t loaded = 0;       // `raw loaded` with results loaded
   std::int64_t not_loaded = -1;  // `raw loaded` with nothing loaded
+  bool xschem_texts = false;     // M9 R10: the captures' formats (xschem-compat ON)
 
   friend bool operator==(const RawFormats&, const RawFormats&) = default;
 };
+
+/// M9 R10 (R7-GOLDEN-3): the console lines xschem prints on stderr when
+/// results are loaded (`Raw file data read: <file>` and `points=<n>,
+/// vars=<n>, datasets=<n> sim_type=<type>`, each ending in a newline) and
+/// unloaded (`free_rawfile(): clearing data`), for `xschem-compat` ON.
+[[nodiscard]] std::string raw_load_lines(const RawResults& loaded, const RawFormats& formats);
+inline constexpr std::string_view kRawUnloadLine = "free_rawfile(): clearing data\n";
 
 /// The formats of `xschem raw` for the session's `xschem-compat` setting.
 [[nodiscard]] RawFormats raw_formats(bool xschem_compat);

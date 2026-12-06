@@ -6,9 +6,9 @@
 // sim::prepare and the editor's job manager (a fake engine here: an `.op`
 // deck gives `out` = 1.2 V); the launchers' `simulate` runs; `xschem
 // simulate`, `xschem raw_read`, `xschem raw` and `xschem raw_clear` over the
-// loaded results. Both modes of `xschem-compat` behave the same (proposed
-// row of M9 R5: the result formats are Hefesto's until the task 3.9
-// captures pin xschem's).
+// loaded results. Since M9 R10 `xschem-compat` ON copies the SCHEM-SIM-01,
+// -08 and -09 captures (R7-GOLDEN-1..3, approved 2026-12-02); OFF keeps the
+// formats of M9 R5/R7.
 //
 // Owner: SCHEMSIM.
 
@@ -184,10 +184,11 @@ TEST_CASE("a deck the preparation refuses starts no job", TABLE SOURCE) {
   CHECK(b.host.loads == 0);
 }
 
+// xschem-compat OFF (R7-GOLDEN-2 keeps it): the job's result is loaded
+// before the callback and the result is the job id.
 TEST_CASE("xschem simulate loads the job's results and runs its callback", XSCHEM LAUNCHERS) {
-  for (const bool compat : {true, false}) {
-    CAPTURE(compat);
-    Bench b(kOp, compat);
+  {
+    Bench b(kOp, false);
     CHECK(b.tcl("xschem raw loaded") == "-1");
     const std::string id = b.tcl("xschem simulate {set ::called [xschem raw sim_type]}");
     REQUIRE(b.record(id) != nullptr);
@@ -212,9 +213,8 @@ TEST_CASE("xschem simulate loads the job's results and runs its callback", XSCHE
 // store wrote it; the path was hard-coded to `sim/<id>/result.raw`, so a
 // store rooted elsewhere left the callback on the results loaded before.
 TEST_CASE("xschem simulate reads the result under the session's result root", XSCHEM LAUNCHERS) {
-  for (const bool compat : {true, false}) {
-    CAPTURE(compat);
-    Bench b(kOp, compat);
+  {
+    Bench b(kOp, false);
     b.s.editor().sim.results.root = b.s.folder().path() / "elsewhere";
     const std::string id = b.tcl("xschem simulate {set ::called [xschem raw loaded]}");
     CHECK(std::filesystem::exists(b.s.folder().path() / "elsewhere" / id / "result.raw"));
@@ -230,9 +230,8 @@ TEST_CASE("xschem simulate reads the result under the session's result root", XS
 // fails (`the run produced no plot`), so `xschem simulate` raises before
 // the callback.
 TEST_CASE("xschem simulate without a stored result leaves nothing loaded", XSCHEM LAUNCHERS) {
-  for (const bool compat : {true, false}) {
-    CAPTURE(compat);
-    Bench b(kOp, compat);
+  {
+    Bench b(kOp, false);
     (void)b.tcl("xschem simulate");
     REQUIRE(b.tcl("xschem raw loaded") == "0");
     b.s.folder().write("blocker", "a file, so no result folder can be made under it\n");
@@ -256,7 +255,7 @@ TEST_CASE("xschem simulate without a stored result leaves nothing loaded", XSCHE
 }
 
 TEST_CASE("xschem raw_read loads a plot of a raw file by analysis", XSCHEM) {
-  Bench b(kOp);
+  Bench b(kOp, false);  // xschem-compat OFF; ON: "xschem raw formats with xschem-compat ON"
   const sim::Plot op{"Operating Point", {sim::Vector{"v(out)", "voltage", false, {1.5}, {}}}};
   // A nested DC sweep: the scale goes back to 0 for the second outer step.
   const sim::Plot dc{"DC transfer characteristic",
@@ -291,7 +290,7 @@ TEST_CASE("xschem raw_read loads a plot of a raw file by analysis", XSCHEM) {
 }
 
 TEST_CASE("xschem raw rejects wrong arguments", XSCHEM) {
-  Bench b(kOp);
+  Bench b(kOp, false);
   CHECK(b.caught("xschem raw") == "1 {xschem raw: a query is required}");
   CHECK(b.caught("xschem raw nope") == "1 {xschem raw: unknown query \"nope\"}");
   CHECK(b.caught("xschem raw loaded 1") == "1 {xschem raw loaded: wrong number of arguments}");
@@ -316,7 +315,7 @@ TEST_CASE("a launcher's simulate starts a job", LAUNCHERS) {
   for (const auto& d : result.diagnostics) CHECK(d.code != "SCHEM-SIM-003");
   CHECK(b.s.editor().sim.jobs.ids().size() == 2);
   CHECK(b.tcl("set ::after") == "1");
-  CHECK(b.tcl("xschem raw loaded") == "0");
+  CHECK(b.tcl("xschem raw loaded") == "-1");  // xschem-compat ON: `xschem simulate` loads nothing (R7-GOLDEN-2)
 }
 
 // "Simulate an IHP testbench", with the fake engine: IHP dc_lv_nmos.sch's
@@ -379,30 +378,135 @@ TEST_CASE("Simulate an IHP testbench", SOURCE) {
   CHECK_FALSE(jobs.record(id.value())->vectors.empty());
 }
 
-// R5-4 (c), approved 2026-12-01 as interim: the `xschem raw` formats are
-// Hefesto's in both modes of `xschem-compat` until the task 3.9 captures
-// pin xschem's; raw_formats() is the one place a difference for ON goes.
-TEST_CASE("Raw query formats are the same in both modes until the captures", XSCHEM) {
-  CHECK(schem::raw_formats(true) == schem::raw_formats(false));
-  for (const bool compat : {true, false}) {
-    CAPTURE(compat);
-    Bench b(kOp, compat);
-    CHECK(b.tcl("xschem raw loaded") == "-1");
-    CHECK(b.tcl("xschem raw sim_type").empty());
-    CHECK(b.tcl("xschem raw datasets") == "0");
-    const sim::Plot dc{"DC transfer characteristic",
-                       {sim::Vector{"v-sweep", "voltage", false, {0, 1, 0, 1}, {}},
-                        sim::Vector{"v(out)", "voltage", false, {0, 1, 2, 3}, {}}}};
-    sim::RawWriteOptions options;
-    options.binary = false;
-    options.date = "Mon Nov 30 12:00:00 2026";
-    b.s.folder().write("w/dc.raw", sim::render_raw({dc}, options).value());
-    CHECK(b.tcl("xschem raw_read dc.raw").empty());
-    CHECK(b.tcl("xschem raw loaded") == "0");
-    CHECK(b.tcl("xschem raw datasets") == "2");
-    CHECK(b.tcl("xschem raw values OUT 1") == "2.0 3.0");
-    CHECK(b.tcl("xschem raw index v(OUT)") == "1");
-  }
+// R5-4 (c) interim, kept for xschem-compat OFF: Hefesto's formats (a
+// nested sweep's outer steps are datasets, values as numbers, errors coded).
+TEST_CASE("xschem raw formats with xschem-compat OFF", XSCHEM) {
+  CHECK_FALSE(schem::raw_formats(false).xschem_texts);
+  Bench b(kOp, false);
+  CHECK(b.tcl("xschem raw loaded") == "-1");
+  CHECK(b.tcl("xschem raw sim_type").empty());
+  CHECK(b.tcl("xschem raw datasets") == "0");
+  const sim::Plot dc{"DC transfer characteristic",
+                     {sim::Vector{"v-sweep", "voltage", false, {0, 1, 0, 1}, {}},
+                      sim::Vector{"v(out)", "voltage", false, {0, 1, 2, 3}, {}}}};
+  sim::RawWriteOptions options;
+  options.binary = false;
+  options.date = "Mon Nov 30 12:00:00 2026";
+  b.s.folder().write("w/dc.raw", sim::render_raw({dc}, options).value());
+  CHECK(b.tcl("xschem raw_read dc.raw").empty());
+  CHECK(b.tcl("xschem raw loaded") == "0");
+  CHECK(b.tcl("xschem raw datasets") == "2");
+  CHECK(b.tcl("xschem raw values OUT 1") == "2.0 3.0");
+  CHECK(b.tcl("xschem raw index v(OUT)") == "1");
+  CHECK(b.caught("xschem raw frob") == "1 {xschem raw: unknown query \"frob\"}");
+}
+
+namespace {
+
+// Golden case SCHEM-SIM-08's raw file (captured from the image's ngspice):
+// an op plot, then a nested dc sweep of 9 points.
+void stage_sim08(Bench& b) {
+  const std::filesystem::path raw = hefesto::test::sim::kGolden / "SCHEM-SIM-08/expected/sim08.raw";
+  if (!std::filesystem::exists(raw)) SKIP("SCHEM-SIM-08 capture not present");
+  std::filesystem::copy_file(raw, b.s.folder().path() / "w/sim08.raw");
+}
+
+}  // namespace
+
+// R7-GOLDEN-3 (approved 2026-12-02; M9 R10): xschem-compat ON copies the
+// `xschem raw` results of SCHEM-SIM-08's stdout.txt (and SCHEM-SIM-01's
+// `raw values` of one point).
+TEST_CASE("xschem raw formats with xschem-compat ON", XSCHEM) {
+  CHECK(schem::raw_formats(true).xschem_texts);
+  Bench b(kOp, true);
+  stage_sim08(b);
+  CHECK(b.caught("xschem raw loaded") == "0 -1");
+  CHECK(b.caught("xschem raw rawfile") == "1 {No raw file loaded}");
+  CHECK(b.caught("xschem raw vars") == "1 {No raw file loaded}");
+  CHECK(b.caught("xschem raw value v(out) 0") == "1 {No raw file loaded}");
+  CHECK(b.caught("xschem raw_read sim08.raw dc") == "0 1");
+  CHECK(b.caught("xschem raw loaded") == "0 0");
+  CHECK(b.caught("xschem raw sim_type") == "0 dc");
+  CHECK(b.caught("xschem raw vars") == "0 6");
+  CHECK(b.caught("xschem raw datasets") == "0 1");  // the nested sweep is one dataset
+  CHECK(b.caught("xschem raw points") == "0 9");
+  CHECK(b.caught("xschem raw points 0") == "0 9");
+  CHECK(b.caught("xschem raw index v(out)") == "0 3");
+  CHECK(b.caught("xschem raw index out") == "0 3");
+  CHECK(b.caught("xschem raw index nosuch") == "0 -1");
+  CHECK(b.caught("xschem raw points 1") == "0 {}");
+  const std::string all = "{0 0.2857142857142858 0.5714285714285715 0.07142857142857144 0.3571428571428572 "
+                          "0.6428571428571429 0.1428571428571429 0.4285714285714286 0.7142857142857143 }";
+  CHECK(b.caught("xschem raw values v(out)") == "0 " + all);
+  CHECK(b.caught("xschem raw values v(out) 1") == "0 {}");
+  CHECK(b.caught("xschem raw values v(out) -1") == "0 " + all);
+  CHECK(b.caught("xschem raw value v(out) 2") == "0 0.57142857");
+  CHECK(b.caught("xschem raw value v(out) 2 1") == "0 0");
+  CHECK(b.caught("xschem raw value V(OUT) 4") == "0 0.35714286");
+  CHECK(b.caught("xschem raw value v(out) 99") == "0 0");
+  CHECK(b.caught("xschem raw value nosuch 0") == "0 {}");
+  CHECK(b.caught("xschem raw frob") == "1 {Wrong command}");
+  CHECK(b.caught("xschem raw_read sim08.raw op") == "0 1");
+  CHECK(b.caught("xschem raw sim_type") == "0 op");
+  CHECK(b.caught("xschem raw points") == "0 1");
+  CHECK(b.caught("xschem raw value v(out) 0") == "0 1.0285714");
+}
+
+// R7-GOLDEN-1 (approved 2026-12-02; M9 R10): with xschem-compat ON,
+// `xschem raw_read` unloads first and returns 1 or 0 without an error; the
+// load and unload lines go to stderr (SCHEM-SIM-08's stderr.txt). OFF keeps
+// the error and the results loaded before.
+TEST_CASE("xschem raw_read with xschem-compat ON", XSCHEM) {
+  Bench b(kOp, true);
+  stage_sim08(b);
+  std::string err;
+  b.s.script().write_stderr = [&](std::string_view text) { err += text; };
+  const std::string raw = b.s.folder().str("w/sim08.raw");
+  CHECK(b.caught("xschem raw_read sim08.raw dc") == "0 1");
+  CHECK(b.caught("xschem raw_read") == "0 0");  // no file: unloads
+  CHECK(b.caught("xschem raw loaded") == "0 -1");
+  CHECK(b.caught("xschem raw_read sim08.raw op") == "0 1");
+  CHECK(b.caught("xschem raw_read sim08.raw") == "0 1");
+  CHECK(b.caught("xschem raw_read missing.raw") == "0 0");
+  CHECK(b.caught("xschem raw loaded") == "0 -1");
+  CHECK(b.caught("xschem raw_clear") == "0 {}");
+  CHECK(err == "Raw file data read: " + raw + "\npoints=9, vars=6, datasets=1 sim_type=dc\n"
+               "free_rawfile(): clearing data\n"
+               "Raw file data read: " + raw + "\npoints=1, vars=5, datasets=1 sim_type=op\n"
+               "free_rawfile(): clearing data\n"
+               "Raw file data read: " + raw + "\npoints=1, vars=5, datasets=1 sim_type=op\n"
+               "free_rawfile(): clearing data\n"
+               "raw_read(): failed to open file missing.raw for reading\n");
+}
+
+TEST_CASE("xschem raw_read with xschem-compat OFF keeps the results on failure", XSCHEM) {
+  Bench b(kOp, false);
+  stage_sim08(b);
+  std::string err;
+  b.s.script().write_stderr = [&](std::string_view text) { err += text; };
+  CHECK(b.caught("xschem raw_read sim08.raw dc") == "0 {}");
+  CHECK(b.caught("xschem raw_read missing.raw").starts_with("1 {xschem raw_read: cannot read missing.raw"));
+  CHECK(b.caught("xschem raw sim_type") == "0 dc");
+  CHECK(err.empty());
+}
+
+// R7-GOLDEN-2 (approved 2026-12-02; M9 R10): with xschem-compat ON,
+// `xschem simulate <callback>` loads nothing before the callback (which
+// loads the results itself) and returns empty (SCHEM-SIM-09).
+TEST_CASE("xschem simulate with xschem-compat ON loads nothing before the callback", XSCHEM LAUNCHERS) {
+  Bench b(kOp, true);
+  std::string out;
+  b.s.script().write_stdout = [&](std::string_view text) { out += text; };
+  CHECK(b.caught("xschem simulate {set ::called [xschem raw loaded]}") == "0 {}");
+  CHECK(b.tcl("set ::called") == "-1");
+  CHECK(b.tcl("xschem raw loaded") == "-1");
+  CHECK(b.s.editor().sim.jobs.ids().size() == 1);
+  CHECK(out == "Simulation started: execution ID: 0\n");
+  const std::string stored = b.s.schem().last_simulation_result.generic_string();
+  CHECK(b.caught("xschem simulate {set ::read [xschem raw_read " + stored + "]}") == "0 {}");
+  CHECK(b.tcl("set ::read") == "1");
+  CHECK(b.tcl("xschem raw value out 0") == "1.2");
+  CHECK(out.ends_with("Simulation started: execution ID: 1\n"));
 }
 
 // R5-4 (d), approved 2026-12-01: `-corner` only labels the job; the deck
@@ -426,9 +530,8 @@ TEST_CASE("Simulate with a corner label", TABLE) {
 // file stops the launcher (a Tcl error, SCHEM-SIM-006), not a skipped
 // command.
 TEST_CASE("Unreadable raw file stops the launcher", LAUNCHERS) {
-  for (const bool compat : {true, false}) {
-    CAPTURE(compat);
-    Bench b(kOp, compat);
+  {
+    Bench b(kOp, false);  // xschem-compat ON: raw_read returns 0 (R7-GOLDEN-1, "xschem raw_read with xschem-compat ON")
     schem::LauncherPermission permission;
     const schem::ConfirmLauncher ask = [](std::string_view) { return true; };
     const auto result = schem::run_launcher(*b.s.editor().script.interp, permission, 1,

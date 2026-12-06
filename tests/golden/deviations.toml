@@ -558,12 +558,12 @@ reason = "captured with simulation results loaded (m9-lvs-simulation task 3.9); 
 [SCHEM-SIM-08]
 deferred = "M9"
 outputs = ["sim08.raw", "ngspice.txt", "stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured with simulation results loaded (m9-lvs-simulation task 3.9); the Hefesto side needs m9 task 16.2 (operating-point annotation, embedded graphs, results interchange with xschem, tabulate/to_eng pinned from these captures)"
+reason = "captured with simulation results loaded (m9-lvs-simulation task 3.9); xschem-compat ON copies the xschem raw, raw_read and simulate results of the capture (R7-GOLDEN-1..3, M9 R10; unit tests on the captured raw file), but replay.hef reads out/<case>.raw, which the Hefesto side does not simulate yet (the deck through the embedded engine), and stderr adds xschem's exit-time free_rawfile line"
 
 [SCHEM-SIM-09]
 deferred = "M9"
 outputs = ["ngspice.txt", "stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured with simulation results loaded (m9-lvs-simulation task 3.9); the Hefesto side needs m9 task 16.2 (operating-point annotation, embedded graphs, results interchange with xschem, tabulate/to_eng pinned from these captures)"
+reason = "captured with simulation results loaded (m9-lvs-simulation task 3.9); xschem-compat ON copies the xschem raw, raw_read and simulate results of the capture (R7-GOLDEN-1..3, M9 R10; unit tests on the captured raw file), but replay.hef reads out/<case>.raw, which the Hefesto side does not simulate yet (the deck through the embedded engine), and stderr adds xschem's exit-time free_rawfile line"
 
 [SCHEM-SIM-10]
 deferred = "M9"

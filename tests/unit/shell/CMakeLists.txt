@@ -242,3 +242,10 @@ endif()
 target_sources(hefesto_shell_tests PRIVATE
   lvs_browser_test.cpp
   lvs_probe_test.cpp)
+
+# M9 R10 waveform viewer model, cross-probing and the Simulate button
+# (openspec/changes/m9-lvs-simulation task 17.2, Waveforms half, SHELL).
+target_sources(hefesto_shell_tests PRIVATE
+  sim_simulate_test.cpp
+  waveform_model_test.cpp
+  waveform_probe_test.cpp)
