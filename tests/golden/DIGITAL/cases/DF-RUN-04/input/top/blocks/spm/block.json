@@ -1,0 +1,45 @@
+{
+  "hefesto_block": 1,
+  "name": "spm",
+  "representation": "full",
+  "pdk": {
+    "name": "sky130A",
+    "version": "5740c4a81c42f9fe4af5ef2ee258a99151053d28"
+  },
+  "source": {
+    "kind": "files",
+    "origin": "spm (DF fixture)"
+  },
+  "views": {
+    "def": [
+      {
+        "path": "def/spm.def",
+        "sha256": "3073b74efcc6c53ad1fb2e60691e24b776211dbe605f44e38665f64fa5388735",
+        "bytes": 663
+      }
+    ],
+    "gds": [
+      {
+        "path": "gds/spm.gds",
+        "sha256": "2f8f16057c8b47752ee48eb33fdd153d0a48d5c661aa79259ba0ad810beb1437",
+        "bytes": 2048
+      }
+    ],
+    "lef": [
+      {
+        "path": "lef/spm.lef",
+        "sha256": "39987504b6e708f4c66834190499ff03808958748c82bea43f03dd1d06ccc7cb",
+        "bytes": 857
+      }
+    ],
+    "lib": {
+      "*_tt_025C_1v80": [
+        {
+          "path": "lib/__tt_025C_1v80/spm.lib",
+          "sha256": "d21e24fab373ab480a3f8044095b520ca7bb36f64e8a4749da1e29c26116abb0",
+          "bytes": 172
+        }
+      ]
+    }
+  }
+}

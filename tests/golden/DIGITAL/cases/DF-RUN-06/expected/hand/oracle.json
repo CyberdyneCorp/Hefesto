@@ -1,0 +1,91 @@
+{
+  "schema": 1,
+  "id": "DF-RUN-06",
+  "steps": [
+    {
+      "name": "register the fake installation",
+      "mode": "cli",
+      "args": [
+        "--no-log",
+        "--diagnostics=json",
+        "-c",
+        "flow install add fake native {fake} -env FAKE_LIBRELANE_SCENARIO={work}/scenario.json"
+      ],
+      "expect": {
+        "exit": 0
+      }
+    },
+    {
+      "name": "launch",
+      "mode": "cli",
+      "args": [
+        "--no-log",
+        "--diagnostics=json",
+        "--pdk-root={work}/pdks",
+        "--flow-run",
+        "design",
+        "--allow-external-flow",
+        "-tag",
+        "RUN_2026-11-06_14-03-09"
+      ],
+      "expect": {
+        "exit": 0,
+        "json_subset": {
+          "design/runs/RUN_2026-11-06_14-03-09/fake-argv.json": {
+            "argv": [
+              "--manual-pdk",
+              "--pdk-root",
+              "{work}/pdks",
+              "--pdk",
+              "sky130A",
+              "--run-tag",
+              "RUN_2026-11-06_14-03-09",
+              "{work}/design/config.json"
+            ],
+            "cwd": "{work}/design",
+            "PDK_ROOT": "{work}/pdks",
+            "PDK": "sky130A"
+          }
+        }
+      }
+    },
+    {
+      "name": "same tag again: collision suffix",
+      "mode": "cli",
+      "args": [
+        "--no-log",
+        "--diagnostics=json",
+        "--pdk-root={work}/pdks",
+        "--flow-run",
+        "design",
+        "--allow-external-flow",
+        "-tag",
+        "RUN_2026-11-06_14-03-09"
+      ],
+      "expect": {
+        "exit": 0,
+        "json_subset": {
+          "design/runs/RUN_2026-11-06_14-03-09_2/fake-argv.json": {
+            "cwd": "{work}/design"
+          }
+        }
+      }
+    },
+    {
+      "name": "tag from the injected clock",
+      "mode": "unit",
+      "operation": {
+        "test": "Argument vector for a native run; Tag collision"
+      },
+      "expect": {
+        "tag": "RUN_2026-11-06_14-03-09",
+        "collision": "RUN_2026-11-06_14-03-09_2"
+      }
+    }
+  ],
+  "facts": {
+    "argument vector": "<exe> --manual-pdk --pdk-root <root> --pdk <variant> [--scl] --run-tag <tag> <config>",
+    "working directory": "the design directory",
+    "environment": "login environment + PDK_ROOT, PDK"
+  }
+}

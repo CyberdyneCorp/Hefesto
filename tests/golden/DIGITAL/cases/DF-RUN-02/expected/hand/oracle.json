@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "id": "DF-RUN-02",
+  "steps": [
+    {
+      "name": "new flow design",
+      "mode": "cli",
+      "args": [
+        "--no-log",
+        "--diagnostics=json",
+        "-c",
+        "flow design new {work}/counter -verilog src/counter.v -clock clk -period 10 -format json"
+      ],
+      "expect": {
+        "exit": 0,
+        "files": {
+          "counter/config.json": {
+            "sha256": "24db2a772fdc10650c4ec04c5f2d9442a20f5b55c45c364ef51fdf42eb3894cd",
+            "bytes": 141
+          }
+        }
+      }
+    }
+  ],
+  "facts": {
+    "text": "four keys, VERILOG_FILES with dir::, JSON four spaces, one LF (Q-DIGITAL-8)"
+  }
+}

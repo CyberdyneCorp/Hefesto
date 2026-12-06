@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "id": "DF-RUN-17",
+  "steps": [
+    {
+      "name": "Detached run re-attached by PID and start time",
+      "mode": "unit",
+      "operation": {
+        "test": "Detached run re-attached by PID and start time"
+      },
+      "expect": {
+        "alive": "re-attached, running",
+        "pid reused": "ended, not attached"
+      }
+    }
+  ],
+  "facts": {
+    "record": "process.json: pid, pgid, start time (Q-DIGITAL-23); also the POSIX host test 'POSIX host: re-attach by PID and start time, PID-reuse guard'"
+  }
+}
