@@ -12,3 +12,4 @@ HEFESTO_OPS_CODE("OPS-CONSENT-001", warning, "An operations setting (privacy.*, 
 HEFESTO_OPS_CODE("OPS-CONSENT-002", warning, "An operations setting has a value outside its allowed set; the default (or the site restriction) is used.")
 HEFESTO_OPS_CODE("OPS-CONSENT-003", warning, "The first-launch state file is unreadable or malformed; the Privacy and updates sheet counts as not answered and no network request is made.")
 HEFESTO_OPS_CODE("OPS-CONSENT-004", warning, "The site (administrator) settings file is malformed or larger than 64 KiB; every operations setting is restricted to never/off until it is fixed.")
+HEFESTO_OPS_CODE("OPS-CONSENT-005", error, "Usage: preferences set <key> <value> | firstlaunch done | preview crash-report|telemetry|update-check (only the four consent settings, with an allowed value).")

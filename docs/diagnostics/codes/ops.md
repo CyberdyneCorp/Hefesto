@@ -58,6 +58,11 @@ Settings `privacy.crash-reports`, `privacy.telemetry`, `updates.check` and
   larger than 64 KiB. Every operations setting is restricted (crash reports
   `never`, telemetry and update checks `off`, channel `stable`) until it is
   fixed.
+- `OPS-CONSENT-005`: usage of `preferences` (the desktop's first-launch sheet
+  and Privacy & Updates panes issue it): `set` takes one of the four consent
+  settings and an allowed value, `firstlaunch done` records the answered
+  sheet in `<app state>/ops/first-launch.json`, `preview` takes
+  `crash-report`, `telemetry` or `update-check`.
 
 ## CRASH
 
@@ -227,6 +232,7 @@ The table below is generated; regenerate it with
 | `OPS-CONSENT-002` | warning | An operations setting has a value outside its allowed set; the default (or the site restriction) is used. |
 | `OPS-CONSENT-003` | warning | The first-launch state file is unreadable or malformed; the Privacy and updates sheet counts as not answered and no network request is made. |
 | `OPS-CONSENT-004` | warning | The site (administrator) settings file is malformed or larger than 64 KiB; every operations setting is restricted to never/off until it is fixed. |
+| `OPS-CONSENT-005` | error | Usage: preferences set <key> <value> | firstlaunch done | preview crash-report|telemetry|update-check (only the four consent settings, with an allowed value). |
 | `OPS-CRASH-001` | warning | A crash raw record is not exactly 16384 bytes (limit: the fixed record size); it is discarded. |
 | `OPS-CRASH-002` | warning | A crash raw record does not start with the record magic; it is discarded. |
 | `OPS-CRASH-003` | warning | A crash raw record has an unsupported version, process or count (over 128 frames, 64 modules or 32 codes); it is discarded. |

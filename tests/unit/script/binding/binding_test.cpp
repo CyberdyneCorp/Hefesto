@@ -77,7 +77,7 @@ TEST_CASE("Operations commands are global", "[cap:hefesto-onboarding-and-help][r
   BindingFixture f;
   // Regression: `project new ...` in a script failed with "invalid command
   // name project" because exact-name script commands lived in magic:: only.
-  for (const char* name : {"project", "crashreport", "telemetry", "updates"}) {
+  for (const char* name : {"project", "crashreport", "telemetry", "updates", "preferences"}) {
     CAPTURE(name);
     CHECK(f.value(std::string{"info commands ::"} + name) == std::string{"::"} + name);
     CHECK(f.value(std::string{"info commands ::magic::"} + name) == std::string{"::magic::"} + name);

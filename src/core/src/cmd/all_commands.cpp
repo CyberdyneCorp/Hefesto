@@ -119,6 +119,7 @@ bool register_all_commands(CommandRegistry& registry, pdk::CommandHosts pdk_host
   ok = ops::cmd::register_crashreport_command(registry) && ok;
   ok = ops::cmd::register_telemetry_command(registry) && ok;
   ok = ops::cmd::register_update_command(registry) && ok;
+  ok = ops::cmd::register_preferences_command(registry) && ok;
   return ok;
 }
 

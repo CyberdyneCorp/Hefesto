@@ -6,6 +6,7 @@
 //   crashreport list | show <id> | send <id> | delete <id>|all   (CRASH)
 //   telemetry show | delete | status                            (TELEMETRY, round 2)
 //   updates check [<manifest file>] | status | channel [stable|beta] (UPDATE)
+//   preferences set <key> <value> | firstlaunch done | preview <category> (CONSENT)
 // The update command is `updates`: in Magic `update` abbreviates
 // `updatedisplay`, which keeps that meaning in both magic-compat modes.
 // `project` is in cmd/project.hpp. cmd::register_all_commands calls each
@@ -23,5 +24,7 @@ namespace hefesto::ops::cmd {
 [[nodiscard]] bool register_crashreport_command(hefesto::cmd::CommandRegistry& registry);
 [[nodiscard]] bool register_telemetry_command(hefesto::cmd::CommandRegistry& registry);
 [[nodiscard]] bool register_update_command(hefesto::cmd::CommandRegistry& registry);
+/// `preferences set|firstlaunch done|preview` (CONSENT; the desktop's consent screens).
+[[nodiscard]] bool register_preferences_command(hefesto::cmd::CommandRegistry& registry);
 
 }  // namespace hefesto::ops::cmd
