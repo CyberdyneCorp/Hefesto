@@ -9,9 +9,10 @@
 // round 2 on; a change is stated in the round PR.
 //
 // Definitions: generate() dispatches in fill/api.cpp (SCAFFOLD); apply() and
-// status() are FILLCELL's (fill/cell/), check() is RULES' (fill/density/;
-// the scaffold stub lives in fill/api.cpp until RULES moves it), and
-// write_reports() is REPORT's (fill/report/).
+// status() are FILLCELL's (fill/cell/), check() is RULES' (fill/density/
+// check.cpp), and write_reports() is REPORT's (fill/report/).
+// Round 2 added fields to RuleResult and DensityReport (additive; the four
+// function signatures are unchanged).
 //
 // Owner: SCAFFOLD (declarations).
 
@@ -21,6 +22,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -135,11 +137,16 @@ struct RuleResult {
   std::optional<double> max;
   std::vector<DensityWindow> windows;    // row-major, y then x ascending
   std::optional<double> global_value;    // merged area (global scope)
-  std::optional<double> unmerged_value;  // reported when it changes the verdict (Q-TAPEOUT-10)
+  std::optional<double> global_true_window;  // sky130: the whole chip's true value (Q-TAPEOUT-5)
+  std::optional<double> unmerged_value;  // reported when it differs from the merged value (Q-TAPEOUT-10)
   bool native_not_signoff = false;       // KLayout-defined rule (Q-TAPEOUT-51)
+  bool checked = true;                   // false: a region rule, not measured natively (Q-TAPEOUT-135)
+  bool blocking = true;                  // a failing non-blocking rule does not fail the report
   bool pass = true;
   std::optional<diag::Diagnostic> stopped;  // e.g. TAPEOUT-DENSITY-007; the other rules still run
 };
+
+struct SteppedResult;  // fill/density/stepped.hpp
 
 /// The density report (design D4, D11).
 struct DensityReport {
@@ -148,9 +155,21 @@ struct DensityReport {
   std::string rule_set;
   std::string rule_set_origin;           // the file the rule set came from
   std::string boundary_source;           // boundary layer name, "FIXED_BBOX" or "bbox"
-  db::Rect boundary;
+  db::Rect boundary;                     // internal units, as every window rect
   std::vector<RuleResult> rules;
   bool pass = true;
+  /// Micrometres per internal unit (the JSON and the table print µm).
+  double um_per_unit = 0.0;
+  /// The layout the run read, as the reference text names it (the file
+  /// name; empty: the top cell's name).
+  std::string layout_file;
+  /// Diagnostics of the run, in order: boundary fallback (-003), IHP
+  /// boundary layers (-004), violations (-005), unmerged verdict (-006),
+  /// native results (-008), rules stopped at a limit (-007).
+  std::vector<diag::Diagnostic> notes;
+  /// The sky130 stepped check behind a check-density rule set, for the
+  /// reference text (REPORT); nullptr for native rule sets.
+  std::shared_ptr<const SteppedResult> stepped;
 };
 
 /// Runs every rule of `request.rules` (RULES).

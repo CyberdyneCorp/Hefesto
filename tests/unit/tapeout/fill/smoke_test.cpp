@@ -146,7 +146,7 @@ TEST_CASE("the fill command stubs answer CORE-NOTIMPL-011",
   CHECK(none.diagnostics.front().code == diag::codes::kCmdUsage);
 }
 
-TEST_CASE("the fill API stubs answer CORE-NOTIMPL-011 or their documented values",
+TEST_CASE("the fill API answers CORE-NOTIMPL-011 where unimplemented, else its documented errors",
           "[cap:tapeout-fill-and-density][req:Fill and density commands][m13-tapeout-fill-scaffold]") {
   fill::Recipe recipe;
   for (const auto kind : {fill::RecipeKind::magic_tiled_style, fill::RecipeKind::magic_paint_style,
@@ -161,12 +161,13 @@ TEST_CASE("the fill API stubs answer CORE-NOTIMPL-011 or their documented values
   const auto no_recipe = fill::generate(fill::FillRequest{});
   REQUIRE_FALSE(no_recipe.ok());
   CHECK(no_recipe.error().code == fill::codes::kNoRecipe);
+  // Round 2: check() and write_reports() are implemented (RULES, REPORT).
   const auto density = fill::check(fill::DensityRequest{});
   REQUIRE_FALSE(density.ok());
-  CHECK(density.error().code == kNotImplemented);
+  CHECK(density.error().code == fill::codes::kNoRuleSet);
   const auto reports = fill::write_reports(fill::DensityReport{}, fill::ReportPaths{});
   REQUIRE_FALSE(reports.ok());
-  CHECK(reports.error().code == kNotImplemented);
+  CHECK(reports.error().code == fill::codes::kDensityWrite);
   CHECK(fill::run_cli_fill(fill::CliFillOptions{}) == fill::kCliError);
   CHECK(fill::run_cli_density(fill::CliDensityOptions{}) == fill::kCliError);
 }

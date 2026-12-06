@@ -33,5 +33,7 @@ inline constexpr std::string_view kUnmergedVerdict = "TAPEOUT-DENSITY-006";
 inline constexpr std::string_view kDensityLimit = "TAPEOUT-DENSITY-007";
 inline constexpr std::string_view kNativeNotSignoff = "TAPEOUT-DENSITY-008";
 inline constexpr std::string_view kDensityCancelled = "TAPEOUT-DENSITY-009";
+inline constexpr std::string_view kDensityWrite = "TAPEOUT-DENSITY-010";
+inline constexpr std::string_view kNoRuleSet = "TAPEOUT-DENSITY-011";
 
 }  // namespace hefesto::tapeout::fill::codes
