@@ -50,9 +50,10 @@ diag::Status walk(platform::FileSystem& fs, const platform::Path& dir, std::size
     return detail::limit_reached(dir.string(), "entries", limits.tree_entries);
   }
   --budget;
-  const bool folder = !is_link(dir) && fs.list(dir).ok();
+  const auto entries = is_link(dir) ? diag::Outcome<std::vector<platform::Path>>{diag::make(codes::kRunLimit, "a symbolic link")} : fs.list(dir);
+  const bool folder = entries.ok();
   if (folder) {
-    for (const platform::Path& child : fs.list(dir).value()) {
+    for (const platform::Path& child : entries.value()) {
       if (auto done = walk(fs, child, budget, visit, limits); !done) {
         return done;
       }
