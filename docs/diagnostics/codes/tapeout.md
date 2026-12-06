@@ -123,17 +123,20 @@ typed (or as snapped to the grid). The texts:
 - `TAPEOUT-SEALRING-004` (warning): `-exact size <w> x <h> µm: dwidth <d>
   != 2*swidth <s>: the mirrored seal ring quadrants are misaligned by 5 nm
   (as the reference generator's)`, with `dheight`/`sheight` when the height
-  disagrees (Q-TAPEOUT-12). Generation continues.
+  disagrees (Q-TAPEOUT-12); without `-exact` the text starts `size <w> x <h>
+  µm:` (an on-grid size such as 1000.005 µm, Q-TAPEOUT-71). Generation
+  continues.
 - `TAPEOUT-SEALRING-010`: `seal ring template missing: <path>`, or
   `seal ring templates not found: the technology <tech> was not loaded
   from a PDK's libs.tech/magic folder` (Q-TAPEOUT-35).
-- `TAPEOUT-SEALRING-011`: `the IHP seal ring scripts of this PDK version
-  differ from the checked ones and PDK scripts cannot run here` (round 2,
-  Q-TAPEOUT-36).
+- `TAPEOUT-SEALRING-011`: `the IHP seal ring scripts in <dir> are missing
+  or differ from the checked digests, and they may not be run here`
+  (Q-TAPEOUT-36; round 2 runs no Tcl fallback, so a desktop session with
+  another IHP version reports it too).
 - `TAPEOUT-SEALRING-020`: `<path> already exists; use -force to replace
   it` (Q-TAPEOUT-39).
 - `TAPEOUT-SEALRING-021`: `cell <top>_sealed already exists; use -force
-  to replace it` (round 2).
+  to replace it` (`sealring wrap`, Q-TAPEOUT-39).
 - `TAPEOUT-SEALRING-030`: `the <program> program supplies its own seal
   ring; none is generated`.
 - `TAPEOUT-SEALRING-040`: `die side <s> µm exceeds the 50 000 µm limit`,
@@ -143,10 +146,13 @@ typed (or as snapped to the grid). The texts:
   limits as typed: `die side <text> µm exceeds the 50 000 µm limit` for a
   width or height, `separation <text> µm is outside 0..1000 µm` for
   `-separation`.
-- `TAPEOUT-SEALRING-050`: `cannot write <path>: <reason>`, and `seal ring
-  GDS generation failed: <code>: <text>` when the private generation
+- `TAPEOUT-SEALRING-050`: `cannot write <path>: <reason>`, `seal ring
+  GDS generation failed: <code>: <text>` when the sky130 private generation
   session fails (its `sky130seal_ring.tech` load or a `generate_gds.tcl`
-  step; the inner code and text are kept).
+  step; the inner code and text are kept), `IHP seal ring generation
+  failed: <code>: <text>` for the IHP session (its technology load or a
+  `generate_seal.tcl` step), and `seal ring wrap: <command>: <code>:
+  <text>` when a placement step of `sealring wrap` fails.
 
 An interrupted generation (Ctrl-C, the Interrupt card or the progress
 card's Cancel) writes nothing and fails with the session's
@@ -514,9 +520,9 @@ fails when the two disagree.
 | `TAPEOUT-SEALRING-001` | error | `sealring` usage error: an unknown subcommand or option, an option that does not apply to the recipe, or a missing or extra argument; nothing is written. |
 | `TAPEOUT-SEALRING-002` | error | Unknown seal ring recipe for the loaded technology, or the technology has no seal ring recipe; nothing is written. |
 | `TAPEOUT-SEALRING-003` | error | A seal ring size is not a positive finite decimal with at most 6 fractional digits and 32 characters, or is below the recipe's minimum (stated); nothing is written. |
-| `TAPEOUT-SEALRING-004` | warning | With `-exact`, the sky130 half and full sizes disagree (dwidth != 2*swidth or dheight != 2*sheight): the mirrored quadrants are misaligned by 5 nm, as the reference generator's (Q-TAPEOUT-12). |
+| `TAPEOUT-SEALRING-004` | warning | The sky130 half and full sizes disagree (dwidth != 2*swidth or dheight != 2*sheight), with or without `-exact`: the mirrored quadrants are misaligned by 5 nm, as the reference generator's (Q-TAPEOUT-12, -71). |
 | `TAPEOUT-SEALRING-010` | error | A seal ring template or technology file of the pinned PDK is missing (named); nothing is written (Q-TAPEOUT-35). |
-| `TAPEOUT-SEALRING-011` | error | The IHP seal ring scripts differ from the checked digests and PDK scripts may not run here (curated-pack mode); nothing is written (Q-TAPEOUT-36). |
+| `TAPEOUT-SEALRING-011` | error | The IHP seal ring scripts are missing or differ from the checked digests and PDK scripts may not run here; nothing is written (Q-TAPEOUT-36). |
 | `TAPEOUT-SEALRING-020` | error | A seal ring output file exists and `-force` was not given (named); nothing is written (Q-TAPEOUT-39). |
 | `TAPEOUT-SEALRING-021` | error | Cell `<top>_sealed` exists and `-force` was not given; the chip is not wrapped (Q-TAPEOUT-39). |
 | `TAPEOUT-SEALRING-030` | error | The current program profile supplies its own seal ring (named); no ring is generated or wrapped. |

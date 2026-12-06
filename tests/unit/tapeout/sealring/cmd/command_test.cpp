@@ -308,3 +308,19 @@ TEST_CASE("the job host's Cancel stops generate and writes nothing", "[cap:tapeo
   CHECK_FALSE(c.exists("/out/advSeal_6um_gen.gds"));
   CHECK_FALSE(c.exists("/out/advSeal_6um_gen.mag"));
 }
+
+TEST_CASE("an on-grid misaligned size warns without -exact (both modes)", "[cap:tapeout-seal-ring][req:Seal ring input validation]") {
+  // Q-TAPEOUT-71 (a): 1000.005 is on the grid and still rounds the two ways;
+  // the ring is written as the reference writes it, with the warning.
+  for (const bool compat : {true, false}) {
+    INFO("magic-compat " << compat);
+    test::Console c;
+    c.compat(compat);
+    const cmd::CommandResult r = c.run("sealring generate sky130A 1000.005 1000 -dir /out");
+    REQUIRE(r.ok());
+    REQUIRE(r.diagnostics.size() == 1);
+    CHECK(r.diagnostics[0].code == "TAPEOUT-SEALRING-004");
+    CHECK(r.diagnostics[0].text.starts_with("size 1000.005 x 1000 µm: "));
+    CHECK(c.exists("/out/advSeal_6um_gen.gds"));
+  }
+}
