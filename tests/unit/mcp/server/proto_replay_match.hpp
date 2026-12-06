@@ -268,30 +268,57 @@ inline std::vector<Json> relevant(const std::vector<Json>& messages, const Json&
 
 inline Json token_of(const Json& m) { return m.contains("params") ? m["params"].value("progressToken", Json()) : Json(); }
 
-inline Difference check_token(const Json& spec, const std::vector<Json>& messages) {
+/// Indices of the progress notifications carrying `token`.
+inline std::vector<std::size_t> progress_positions(const Json& token, const std::vector<Json>& messages) {
   std::vector<std::size_t> positions;
   for (std::size_t i = 0; i < messages.size(); ++i) {
-    if (is_progress(messages[i]) && token_of(messages[i]) == spec["token"]) {
+    if (is_progress(messages[i]) && token_of(messages[i]) == token) {
       positions.push_back(i);
     }
   }
-  const std::string name = "progress " + spec["token"].dump();
-  const auto count = static_cast<long long>(positions.size());
-  if (count < spec.value("min", 0LL) || (spec.contains("max") && count > spec["max"].get<long long>())) {
-    return name + ": " + std::to_string(count) + " notifications, outside min..max";
-  }
+  return positions;
+}
+
+inline bool count_in_range(const Json& spec, std::size_t found) {
+  const auto count = static_cast<long long>(found);
+  return count >= spec.value("min", 0LL) && (!spec.contains("max") || count <= spec["max"].get<long long>());
+}
+
+inline bool strictly_increasing(const std::vector<std::size_t>& positions, const std::vector<Json>& messages) {
   for (std::size_t k = 0; k < positions.size(); ++k) {
     const Json& value = messages[positions[k]]["params"].value("progress", Json());
     if (!value.is_number() || (k > 0 && value <= messages[positions[k - 1]]["params"]["progress"])) {
-      return name + ": progress not strictly increasing";
+      return false;
     }
   }
+  return true;
+}
+
+inline bool is_response_to(const Json& m, const Json& id) {
+  return m.contains("id") && m["id"] == id && (m.contains("result") || m.contains("error"));
+}
+
+/// True when a notification at `positions` follows the response to `id`.
+inline bool after_response(const std::vector<std::size_t>& positions, const std::vector<Json>& messages, const Json& id) {
   for (std::size_t i = 0; i < messages.size() && !positions.empty(); ++i) {
-    const bool response = messages[i].contains("id") && messages[i]["id"] == spec["for"] &&
-                          (messages[i].contains("result") || messages[i].contains("error"));
-    if (response && positions.back() > i) {
-      return name + ": notification after the response to id " + spec["for"].dump();
+    if (is_response_to(messages[i], id) && positions.back() > i) {
+      return true;
     }
+  }
+  return false;
+}
+
+inline Difference check_token(const Json& spec, const std::vector<Json>& messages) {
+  const std::vector<std::size_t> positions = progress_positions(spec["token"], messages);
+  const std::string name = "progress " + spec["token"].dump();
+  if (!count_in_range(spec, positions.size())) {
+    return name + ": " + std::to_string(positions.size()) + " notifications, outside min..max";
+  }
+  if (!strictly_increasing(positions, messages)) {
+    return name + ": progress not strictly increasing";
+  }
+  if (after_response(positions, messages, spec["for"])) {
+    return name + ": notification after the response to id " + spec["for"].dump();
   }
   return std::nullopt;
 }

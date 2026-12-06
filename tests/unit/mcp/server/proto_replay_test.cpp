@@ -52,10 +52,8 @@ struct Transcript {
   std::vector<Json> steps;
 };
 
-Transcript load(const std::string& id) {
-  const std::string path = std::string{HEFESTO_SOURCE_DIR} + "/tests/golden/AGENT/mcp/proto/" + id + ".jsonl";
-  std::ifstream in{path};
-  REQUIRE(in.good());
+/// The non-blank lines of `in`, parsed: the header first, then the steps.
+Transcript parse_lines(std::istream& in) {
   Transcript t;
   std::string line;
   while (std::getline(in, line)) {
@@ -69,6 +67,14 @@ Transcript load(const std::string& id) {
       t.steps.push_back(std::move(value));
     }
   }
+  return t;
+}
+
+Transcript load(const std::string& id) {
+  const std::string path = std::string{HEFESTO_SOURCE_DIR} + "/tests/golden/AGENT/mcp/proto/" + id + ".jsonl";
+  std::ifstream in{path};
+  REQUIRE(in.good());
+  Transcript t = parse_lines(in);
   REQUIRE(t.header.value("format", "") == "hefesto.mcp-transcript/1");
   REQUIRE(t.header.value("harness", "") == "fake-clock");
   return t;
@@ -125,12 +131,20 @@ class Replay {
     } else if (step.contains("clock")) {
       tick(std::chrono::milliseconds(step["clock"].value("advance_ms", 0)));
     } else if (step.contains("close") || step.contains("exit")) {
-      CHECK(step.value("exit", Json::object()).value("status", 0) == 0);
-      stop();
+      close(step);
     } else {
-      // expect_progress and expect_none are checked on the whole output.
-      CHECK((step.contains("expect_progress") || step.contains("expect_none")));
+      check_whole_output_step(step);
     }
+  }
+
+  void close(const Json& step) {
+    CHECK(step.value("exit", Json::object()).value("status", 0) == 0);
+    stop();
+  }
+
+  // expect_progress and expect_none are checked on the whole output.
+  static void check_whole_output_step(const Json& step) {
+    CHECK((step.contains("expect_progress") || step.contains("expect_none")));
   }
 
   void send(const Json& message) {
@@ -266,28 +280,46 @@ TEST_CASE("MCP-PROTO-23 fake-clock replay: progress with and without a token",
   check_replay("MCP-PROTO-23");
 }
 
-TEST_CASE("The fake-clock comparator finds differences", "[cap:agent-mcp-server][req:Cancellation, time limits and progress]") {
-  using test::replay::compare;
-  const Json ignore = Json::array({"notifications/message"});
-  const Json pong = Json::parse(R"({"jsonrpc":"2.0","id":2,"result":{}})");
-  const Json call = Json::parse(R"({"jsonrpc":"2.0","id":7,"result":{"content":[{"type":"text","text":"waited 3"}]}})");
-  const auto progress = [](int value) {
-    return Json::parse(R"({"jsonrpc":"2.0","method":"notifications/progress","params":{"progressToken":"p","progress":)" +
-                       std::to_string(value) + "}}");
-  };
-  const std::vector<Json> expect_pong{Json{{"expect", pong}}};
-  CHECK_FALSE(compare(expect_pong, {pong}, ignore).has_value());
-  CHECK(compare(expect_pong, {pong, pong}, ignore).has_value());  // extra message
-  CHECK(compare(expect_pong, {}, ignore).has_value());            // missing message
-  const std::vector<Json> none7{Json{{"expect_none", Json::parse(R"({"$subset":{"id":7}})")}}, Json{{"expect", pong}}};
-  CHECK_FALSE(compare(none7, {pong}, ignore).has_value());
-  CHECK(compare(none7, {call, pong}, ignore).has_value());
+namespace {
+
+const Json kIgnore = Json::array({"notifications/message"});
+const Json kPong = Json::parse(R"({"jsonrpc":"2.0","id":2,"result":{}})");
+const Json kCall = Json::parse(R"({"jsonrpc":"2.0","id":7,"result":{"content":[{"type":"text","text":"waited 3"}]}})");
+
+Json progress(int value) {
+  return Json::parse(R"({"jsonrpc":"2.0","method":"notifications/progress","params":{"progressToken":"p","progress":)" +
+                     std::to_string(value) + "}}");
+}
+
+bool differs(const std::vector<Json>& steps, const std::vector<Json>& messages) {
+  return test::replay::compare(steps, messages, kIgnore).has_value();
+}
+
+}  // namespace
+
+TEST_CASE("The fake-clock comparator finds missing and extra messages",
+          "[cap:agent-mcp-server][req:Cancellation, time limits and progress]") {
+  const std::vector<Json> expect_pong{Json{{"expect", kPong}}};
+  CHECK_FALSE(differs(expect_pong, {kPong}));
+  CHECK(differs(expect_pong, {kPong, kPong}));  // extra message
+  CHECK(differs(expect_pong, {}));              // missing message
+  const std::vector<Json> none7{Json{{"expect_none", Json::parse(R"({"$subset":{"id":7}})")}}, Json{{"expect", kPong}}};
+  CHECK_FALSE(differs(none7, {kPong}));
+  CHECK(differs(none7, {kCall, kPong}));
+}
+
+TEST_CASE("The fake-clock comparator checks progress notifications",
+          "[cap:agent-mcp-server][req:Cancellation, time limits and progress]") {
   const std::vector<Json> prog{Json{{"expect_progress", Json::parse(R"({"token":"p","for":7,"min":1,"max":2})")}},
                                Json{{"expect", Json::parse(R"({"$subset":{"id":7}})")}}};
-  CHECK_FALSE(compare(prog, {progress(1), progress(2), call}, ignore).has_value());
-  CHECK(compare(prog, {progress(1), call, progress(2)}, ignore).has_value());   // after the response
-  CHECK(compare(prog, {progress(2), progress(2), call}, ignore).has_value());   // not increasing
-  CHECK(compare(prog, {progress(1), progress(2), progress(3), call}, ignore).has_value());  // too many
+  CHECK_FALSE(differs(prog, {progress(1), progress(2), kCall}));
+  CHECK(differs(prog, {progress(1), kCall, progress(2)}));               // after the response
+  CHECK(differs(prog, {progress(2), progress(2), kCall}));               // not increasing
+  CHECK(differs(prog, {progress(1), progress(2), progress(3), kCall}));  // too many
+}
+
+TEST_CASE("The fake-clock comparator matches $regex patterns",
+          "[cap:agent-mcp-server][req:Cancellation, time limits and progress]") {
   const Json regex = Json::parse(R"({"$regex":"(?s).*MCP-LIMIT-005.*"})");
   CHECK_FALSE(test::replay::match(regex, Json("MCP-LIMIT-005: line one\nline two")).has_value());
   CHECK(test::replay::match(regex, Json("MCP-LIMIT-006")).has_value());
