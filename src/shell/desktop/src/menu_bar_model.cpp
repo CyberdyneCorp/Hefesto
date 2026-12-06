@@ -15,6 +15,7 @@
 #include "hefesto/shell/pcell_dialog_model.hpp"
 #include "hefesto/ui/input.hpp"
 #include "hefesto/ui/macros.hpp"
+#include "ops_menu.hpp"
 
 namespace hefesto::shell {
 
@@ -256,6 +257,7 @@ MenuBarView session_menu_bar(const editor::EditorState& editor, bool scripts_dec
   const bool halo = inputs.option(digital::kDigitalHaloVariable).value_or(false);
   digital::set_halo_shown(halo);
   digital::add_digital_menu(view, digital::DigitalMenuInputs{.ipad = false, .halo_shown = halo, .has_blocks = true});
+  operations::add_ops_menu_items(view);  // M13 operations (tasks 15.2, 15.3): New Project…, Privacy & Updates…
   return view;
 }
 
