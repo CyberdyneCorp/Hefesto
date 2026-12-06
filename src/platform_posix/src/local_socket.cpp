@@ -158,14 +158,16 @@ std::optional<std::uint32_t> peer_uid(int fd) {
   if (::getsockopt(fd, SOL_SOCKET, SO_PEERCRED, &credentials, &size) != 0) {
     return std::nullopt;
   }
-  return static_cast<std::uint32_t>(credentials.uid);
+  const std::uint32_t uid = credentials.uid;
+  return uid;
 #else
   uid_t uid = 0;
   gid_t gid = 0;
   if (::getpeereid(fd, &uid, &gid) != 0) {
     return std::nullopt;
   }
-  return static_cast<std::uint32_t>(uid);
+  const std::uint32_t peer = uid;
+  return peer;
 #endif
 }
 
@@ -366,7 +368,7 @@ void LocalSocketListener::stop() {
 void LocalSocketListener::accept_loop() {
   while (true) {
     std::array<pollfd, 2> fds{pollfd{listen_fd_, POLLIN, 0}, pollfd{wake_[0], POLLIN, 0}};
-    if (::poll(fds.data(), static_cast<nfds_t>(fds.size()), -1) < 0) {
+    if (::poll(fds.data(), 2, -1) < 0) {  // fds holds two entries
       if (errno == EINTR) {
         continue;
       }

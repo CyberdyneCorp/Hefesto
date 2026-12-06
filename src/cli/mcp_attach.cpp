@@ -151,7 +151,7 @@ class Bridge {
  private:
   // Blocks until one side is readable; false on a poll error.
   static bool wait(std::array<pollfd, 2>& fds) {
-    while (::poll(fds.data(), static_cast<nfds_t>(fds.size()), -1) < 0) {
+    while (::poll(fds.data(), 2, -1) < 0) {  // fds holds two entries
       if (errno != EINTR) {
         return false;
       }

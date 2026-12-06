@@ -200,7 +200,8 @@ std::string mode_text(const std::filesystem::path& path) {
     return "missing";
   }
   std::array<char, 8> text{};
-  std::snprintf(text.data(), text.size(), "%04o", static_cast<unsigned>(info.st_mode & 0777));
+  const unsigned bits = info.st_mode & 0777U;
+  std::snprintf(text.data(), text.size(), "%04o", bits);
   return text.data();
 }
 
