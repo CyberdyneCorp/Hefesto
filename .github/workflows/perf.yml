@@ -2457,7 +2457,7 @@ jobs:
           mkdir -p mcp-bench
           status=0
           python3 bench/mcp/mcp_bench.py --hefesto-cli build/linux-release/src/cli/hefesto-cli --machine runner \
-            --json mcp-bench/mcp-bench.json | tee mcp-bench/workloads.txt || status=$?
+            --json mcp-bench/mcp-bench.json 2>&1 | tee mcp-bench/workloads.txt || status=$?
           {
             echo "## MCP server workloads"
             echo
