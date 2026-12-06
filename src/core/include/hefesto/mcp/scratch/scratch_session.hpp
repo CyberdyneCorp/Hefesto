@@ -76,6 +76,10 @@ struct ApplyOptions {
   std::chrono::system_clock::time_point time = std::chrono::system_clock::now();
   /// The undo step's name (hefesto-app-ux "Undo history").
   std::string label = "Apply agent changes";
+  /// The cells to apply (the scratch review's checked rows); empty: every
+  /// changed cell. Names that are not changed are ignored; the changed
+  /// cells left out stay changed for a later apply.
+  std::vector<std::string> cells;
 };
 
 class ScratchSession {
@@ -97,9 +101,9 @@ class ScratchSession {
   /// apply, sorted by name.
   [[nodiscard]] std::vector<std::string> changed_cells() const;
 
-  /// Copies the changed cells into the user's session as one undo step and
-  /// returns their names (empty: nothing changed, no step). The scratch
-  /// cells then count as unchanged again. CMD-INTERNAL-001 after discard().
+  /// Copies the changed cells (or those of `options.cells`) into the user's
+  /// session as one undo step and returns their names (empty: nothing
+  /// changed, no step). The applied scratch cells then count as unchanged. CMD-INTERNAL-001 after discard().
   [[nodiscard]] diag::Outcome<std::vector<std::string>> apply(const ApplyOptions& options);
 
   /// "Discard" while the connection stays: every changed cell gets the

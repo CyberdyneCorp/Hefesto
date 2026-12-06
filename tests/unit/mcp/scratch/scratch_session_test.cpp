@@ -119,6 +119,31 @@ TEST_CASE("Apply as one undo step", SCRATCH_TAGS "[cap:layout-undo][req:Native u
   CHECK(user.layout() == agent);
 }
 
+TEST_CASE("an apply of the checked cells leaves the others changed", SCRATCH_TAGS) {
+  DeskSession user;
+  user_cell_a(user);
+  const std::size_t steps = user.editor().undo.step_count();
+  auto s = make_scratch(user);
+  agent_edits(*s);  // changes `a`, creates `b`
+
+  scratch::ApplyOptions options;
+  options.client = "claude-code";
+  options.cells = {"b", "not-changed"};
+  auto applied = s->apply(options);
+  REQUIRE(applied.ok());
+  CHECK(applied.value() == std::vector<std::string>{"b"});
+  CHECK(user.editor().undo.step_count() == steps + 1);
+  CHECK(user.editor().cells.find("b") != nullptr);
+  CHECK(user.editor().cells.find("a")->properties().find(hefesto::mcp::safety::kAgentProperty) == nullptr);
+  CHECK(s->changed_cells() == std::vector<std::string>{"a"});
+
+  options.cells = {"not-changed"};
+  auto none = s->apply(options);
+  REQUIRE(none.ok());
+  CHECK(none.value().empty());
+  CHECK(user.editor().undo.step_count() == steps + 1);
+}
+
 TEST_CASE("an apply with nothing changed records no step", SCRATCH_TAGS) {
   DeskSession user;
   user_cell_a(user);

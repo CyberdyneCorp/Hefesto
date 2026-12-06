@@ -255,6 +255,16 @@ struct ScratchSession::State {
     editor.undo.clear();
   }
 
+  // After an apply: the applied cells count as unchanged, the others stay.
+  void mark_unchanged(const std::vector<std::string>& names) {
+    for (const std::string& name : names) {
+      if (db::CellDef* def = editor.cells.find(name)) {
+        def->flags().modified = false;
+        baseline.insert(name);
+      }
+    }
+  }
+
   void mark_all_unchanged() {
     baseline.clear();
     editor.cells.for_each([&](db::CellDef& def) {
@@ -314,6 +324,10 @@ diag::Outcome<std::vector<std::string>> ScratchSession::apply(const ApplyOptions
     return diag::make(diag::codes::kCmdInternal, "the scratch session was discarded");
   }
   std::vector<std::string> names = changed_cells();
+  if (!options.cells.empty()) {
+    const std::set<std::string> chosen{options.cells.begin(), options.cells.end()};
+    std::erase_if(names, [&](const std::string& name) { return !chosen.contains(name); });
+  }
   if (names.empty()) {
     return names;
   }
@@ -343,7 +357,7 @@ diag::Outcome<std::vector<std::string>> ScratchSession::apply(const ApplyOptions
   user.undo.close_step();  // whatever the user's open step holds stays its own step
   user.undo.record(std::make_unique<ApplyEvent>(std::move(applied)));
   user.undo.close_step(options.label);
-  state_->mark_all_unchanged();
+  state_->mark_unchanged(names);
   return names;
 }
 
