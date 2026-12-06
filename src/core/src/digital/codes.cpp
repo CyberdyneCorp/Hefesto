@@ -73,6 +73,7 @@ constexpr CodeInfo kRows[] = {
     CodeInfo{"DIGITAL-RUN-018", error, "A flow input limit was reached; the operation stopped."},
     CodeInfo{"DIGITAL-RUN-024", warning, "The login environment could not be captured; the app's environment is used."},
     CodeInfo{"DIGITAL-RUN-025", error, "The chosen PDK version is not the enabled version in the PDK store."},
+    CodeInfo{"DIGITAL-RUN-012", info, "A note about a flow run: its tag and directory at launch, its steps and status in a headless run, or a warning confirmed by `--allow-external-flow`."},
     // RESULT (capability digital-flow-results).
     CodeInfo{"DIGITAL-RESULT-001", error, "A run report is malformed; it is shown as unavailable and the other reports still load."},
     CodeInfo{"DIGITAL-RESULT-002", warning, "A report coordinate is off the manufacturing grid; it was rounded (one warning per report)."},
