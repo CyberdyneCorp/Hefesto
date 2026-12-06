@@ -106,6 +106,9 @@ KL_DECK_EXTERNAL = (_kl("ihp-sealring", "ihp-sg13g2", "tech/drc"), _kl("gf180mcu
 SKY_ENV = {"PDK_ROOT": "{work}/input/pdk", "PDK": "sky130A"}
 IHP_ENV = {"PDK_ROOT": "{work}/input/pdk", "PDK": "ihp-sg13g2", "MAGTYPE": "mag"}
 GF_ENV = {"PDK_ROOT": "{work}/input/pdk", "PDK": "gf180mcuD"}
+# sg13g2_pycell_lib reads its UTF-8 JSON tech files with the locale's encoding, which is ASCII in the capture
+# image: KLayout's Python runs in UTF-8 mode for SEAL-07.
+KL_UTF8_ENV = {"PYTHONUTF8": "1", "LC_ALL": "C.UTF-8"}
 
 GDS_MASKS = ("gds-dates",)
 MAG_MASKS = ("mag-timestamp",)
@@ -685,7 +688,7 @@ def seal_07() -> SealCase:
                            "post.tcl": tcl(case_id, "extent and GDS of sealring_complete", IHP_POST),
                            "ihp_pcell.py": IHP_PCELL_PY, "xor_layers.py": XOR_LAYERS_PY,
                            "hefesto.tcl": tcl(case_id, "Hefesto's default IHP ring for the 2 x 2 mm die", hef)},
-                    external=[IHP_EXTERNAL, *kl_externals(IHP_KL_EXTERNAL)], env=dict(IHP_ENV),
+                    external=[IHP_EXTERNAL, *kl_externals(IHP_KL_EXTERNAL)], env={**IHP_ENV, **KL_UTF8_ENV},
                     capture_blocked=blocked(BLOCKED_SETS),
                     notes=["Dies: the PCell gets the real width and height (sealring.py `length` is X, `width` is "
                            "Y, as LibreLane passes them: no swap); it draws its EdgeSeal boundary at the die edge "

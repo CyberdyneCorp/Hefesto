@@ -28,6 +28,8 @@ requires_commands = ["sealring"]
 PDK_ROOT = "{work}/input/pdk"
 PDK = "ihp-sg13g2"
 MAGTYPE = "mag"
+PYTHONUTF8 = "1"
+LC_ALL = "C.UTF-8"
 
 [[external]]
 source = "pdk"
