@@ -8,9 +8,10 @@ The change `openspec/changes/m13-tapeout-shuttle` (capability `tapeout-shuttle-p
 | New entries raised by the plan (Q-TAPEOUT-18 to -31) | 14 |
 | Entries raised by round 1 (Q-TAPEOUT-100 to -103) | 4 |
 | Entries raised by the round-1 review fix (Q-TAPEOUT-104 to -108) | 5 |
+| Entries raised by round 2 (Q-TAPEOUT-156 to -164) | 9 |
 | Personal items (not decided here) | 2 |
 
-**Status: approved 2026-12-02.** Every row was approved on 2026-12-02 with its recommended option, under the user's standing rule of 2026-12-02 ("follow the recommendation"); Q-TAPEOUT-24 under the standing rule for crafted-input resource limits in both modes, with the recommended values. Each entry carries `Status: approved 2026-12-02 (...)` and a `- Resolution:` line in `docs/decisions/open-questions/TAPEOUT.md`. `python3 scripts/check_milestone_readiness.py --milestone M13` reports no `tapeout-shuttle-packages` entry (checked 2026-12-02, round 1).
+**Status: approved 2026-12-02; the round-2 rows (Q-TAPEOUT-156 to -164) approved 2026-12-06.** Every row was approved on 2026-12-02 with its recommended option, under the user's standing rule of 2026-12-02 ("follow the recommendation"); Q-TAPEOUT-24 under the standing rule for crafted-input resource limits in both modes, with the recommended values. Each entry carries `Status: approved 2026-12-02 (...)` and a `- Resolution:` line in `docs/decisions/open-questions/TAPEOUT.md`. `python3 scripts/check_milestone_readiness.py --milestone M13` reports no `tapeout-shuttle-packages` entry (checked 2026-12-02, round 1).
 
 ## Method and sources
 
@@ -51,6 +52,15 @@ Rounds and workstreams are those of design D1 and D3: R1 = SCAFFOLD, PROFILE, ME
 | Q-TAPEOUT-106 | Two profiles with the same id in one source | (a) the higher version wins, the other is ignored with TAPEOUT-SHUTTLE-117; equal versions keep the first file | approved 2026-12-02 (standing rule) | Q-TAPEOUT-22 applied inside one source. | R1 fix (`profile/sources/source.cpp`) | Built-in program profiles |
 | Q-TAPEOUT-107 | wafer.space default top and alternative layout formats | (a) optional `top.default` (`chip_top`); the layout format is chosen by the export in round 2 | approved 2026-12-02 (standing rule) | Additive model field `TopRule::default_name`. | R1 fix (model, reader, validator, profile); R2 PACKAGE (formats, task 6.1) | Program profile format; Built-in program profiles |
 | Q-TAPEOUT-108 | Reader and writer edge cases found by the review | (1) escaped control characters refused; CRLF kept on added lines; repeated JSON keys refused; Wokwi GDS stem follows `top_module` when present; `set` refuses control characters; listing bounded at 4096 entries | approved 2026-12-02 (standing rule) | Same in both modes; one regression test each. | R1 fix (META, PROFILE) | Tiny Tapeout metadata; Program profile format; Package input limits |
+| Q-TAPEOUT-156 | The earlier MANIFEST.sha256 during a re-export | (a) removed before the first file is written; the new one written last | approved 2026-12-06 (standing rule) | An interrupted re-export or a `shuttle metadata set` leaves no manifest naming partial content. | R2 PACKAGE (task 6.2) | Package layout templates |
+| Q-TAPEOUT-157 | Name of the assembled top when a port adds geometry | (a) a scratch cell with the package top name holding the design cell (`-cell`); TAPEOUT-SHUTTLE-328 when the design cell has that name | approved 2026-12-06 (standing rule) | User cells never renamed or changed; revisit with the adapters (task 11.1). | R2 PACKAGE (task 7.1) | Final layout assembly |
+| Q-TAPEOUT-158 | Width of a bus in the black-box Verilog | (a) exactly the layout's bits, `[max:0]`, bits from 0 required; lone `ua[0]` is `[0:0]` | approved 2026-12-06 (standing rule) | Settles the R1 GOLDEN note on TAPEOUT-SHUTTLE-07. | R2 PACKAGE (task 7.4) | Generated companion views |
+| Q-TAPEOUT-159 | A placeholder value that holds `/` | (a) refused with TAPEOUT-SHUTTLE-300; the expanded path is checked too | approved 2026-12-06 (standing rule for crafted-input limits) | Both modes. | R2 PACKAGE (task 6.1) | Package input limits |
+| Q-TAPEOUT-160 | Power pins of the ChipFoundry gate-level check | (a) `vccd1`/`vssd1` required, the other six supplies optional in the profile; `USE_POWER_PINS` defined | approved 2026-12-06 (standing rule) | Matches the TAPEOUT-SHUTTLE-09/-10 oracles; profile version unchanged. | R2 PACKAGE (task 7.4); profile data | Generated companion views |
+| Q-TAPEOUT-161 | Which path components the symbolic-link rule checks | (a) the target folder and every component below it, final file and temporary file included; not its ancestors | approved 2026-12-06 (standing rule) | Both modes. | R2 PACKAGE (task 6.2) | Package input limits |
+| Q-TAPEOUT-162 | Dates in the package GDS | (a) every date 1970-01-01 00:00:00 UTC in both modes | approved 2026-12-06 (standing rule) | Byte-identical packages and archives. | R2 PACKAGE (task 7.2) | Final layout assembly |
+| Q-TAPEOUT-163 | Where a copied package file comes from | (a) `netlist` = `-netlist`, bundled templates, the project, then the target (a clone's own file kept); missing required stops (325), optional skipped (326) | approved 2026-12-06 (standing rule) | IHP TRL templates bundled at configure time. | R2 PACKAGE (task 8.5) | Package layout templates |
+| Q-TAPEOUT-164 | Which info.yaml a Tiny Tapeout export edits | (a) the target's, else the project's, else generated; only differing values set; the top defaults to its `top_module` | approved 2026-12-06 (standing rule) | Makes "Headless export in CI" work without `--top`. | R2 PACKAGE (task 8.5) | Tiny Tapeout metadata; Shuttle export command |
 
 Q-TAPEOUT-100 and -101 were first numbered -70 and -71 on the GOLDEN branch; INTEGRATION renumbered them because the parallel `m13-tapeout-fill` round-1 branch takes -70 to -73 and `m13-tapeout-signoff` takes -80 to -93. Q-TAPEOUT-100 to -103 leave room for both.
 
@@ -81,9 +91,26 @@ Appended to `openspec/specs/tapeout-shuttle-packages/spec.md` on 2026-12-02 (sce
 | Tiny Tapeout pin template selection | Tile with no template DEF | Q-TAPEOUT-105 |
 | Reproduced program prechecks | ChipFoundry names from the program code | Q-TAPEOUT-104 |
 
+## Spec scenarios added in round 2
+
+Added to `openspec/specs/tapeout-shuttle-packages/spec.md` on 2026-12-06; "Package layout templates" also gains the profile-defined placeholders `{version}`, `{trl_kind}` and `{netlist_ext}` (Q-TAPEOUT-102). `openspec validate --all --strict` passes.
+
+| Requirement | Scenario | Decision |
+|---|---|---|
+| Package layout templates | Interrupted re-export | Q-TAPEOUT-156 |
+| Package layout templates | Missing required source | Q-TAPEOUT-163 |
+| Final layout assembly | Seal ring placed by an available port | Q-TAPEOUT-157 |
+| Final layout assembly | Repeated export | Q-TAPEOUT-162 |
+| Generated companion views | Lone analog pin | Q-TAPEOUT-158 |
+| Generated companion views | Gate-level netlist without vccd1 | Q-TAPEOUT-160 |
+| Tiny Tapeout metadata | Export from a project without a template clone | Q-TAPEOUT-164 |
+| Package input limits | Placeholder value with a slash | Q-TAPEOUT-159 |
+| Package input limits | Symbolic link on the package path | Q-TAPEOUT-161 |
+
 ## Personal items (pending; never marked approved here)
 
 | Item | Owner | State |
 |---|---|---|
 | Design sign-off of the "Export for Shuttle" board (`docs/design/mockups/ShuttleExport.dc.html`, task 10.1) | the user | signed off 2026-12-04 by the user (delegated; checked on the user's M3 Pro: the board rendered in WebKit in both themes with every state drawn; the wizard is not built yet); recorded in `docs/design/m13-tapeout-shuttle-ui-conformance.md` |
 | Outside review of the program facts in the built-in profiles (each program's maintainers or a submitter's check) | the user | pending |
+| The shuttle facts check by a person before exit (task 13.1 re-verification of every built-in profile against its sources) | the user | pending (not signable by delegation) |

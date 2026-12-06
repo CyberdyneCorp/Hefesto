@@ -1477,47 +1477,37 @@ reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed 
 
 # --- END LVS deferrals ---
 
-# --- BEGIN TAPEOUT-SEAL (m13-tapeout-sealring; round 1 entries, task 2.6 completes the block in round 2) ---
+# --- BEGIN TAPEOUT-SEAL (m13-tapeout-sealring; rounds 1 and 2, task 2.6) ---
 
 [TAPEOUT-SEAL-04]
 decisions = ["Q-TAPEOUT-39"]
 outputs = ["messages_noforce.txt"]
 reason = "Q-TAPEOUT-39 (a), both modes: an existing target fails once with TAPEOUT-SEALRING-020 naming the first file ('out/advSeal_6um_gen.gds already exists; use -force to replace it'); sky130_gen_sealring.py prints one 'ERROR: <file> already exists at target!' line per file. The files left unchanged and the -force replacement match"
 
-[TAPEOUT-SEAL-05]
-deferred = "M13"
-outputs = ["chip_sealed.mag", "chip.mag", "extent.txt"]
-reason = "sealring wrap answers CORE-NOTIMPL-011 in round 1; wrap_chip and seal_into arrive with m13-tapeout-sealring tasks 8.1-8.2 (round 2)"
-
 [TAPEOUT-SEAL-10]
-deferred = "M13"
-outputs = ["sealring_complete.mag", "sealring_side.mag", "sealring_corner.mag", "sealring_complete.gds", "sealring_complete.hier.gds", "sealring_complete.ring.txt", "extent.txt"]
-reason = "sealring generate ihp-sg13g2 answers CORE-NOTIMPL-011 in round 1; the generate_seal.py assembly arrives with m13-tapeout-sealring task 6.3 (round 2), where the capture's open, taller square ring (Q-TAPEOUT-33 fix branch) becomes a decided deviation (task 2.6)"
+decisions = ["Q-TAPEOUT-33"]
+outputs = ["sealring_complete.mag", "sealring_complete.gds", "sealring_complete.hier.gds", "sealring_complete.ring.txt", "extent.txt"]
+reason = "Q-TAPEOUT-33 (fix, both modes; Verified from this capture): generate_seal.py adds the separation twice to a square frame's height, so Magic's ring has a 10.8 um gap between each vertical side and its north corner (two components on every layer, extent 206440 x 208600 units); Hefesto uses u2i(H) + separation and writes a closed, square ring (extent 206440 x 206440). sealring_side.mag and sealring_corner.mag match"
 
 [TAPEOUT-SEAL-11]
-deferred = "M13"
+decisions = ["Q-TAPEOUT-34", "Q-TAPEOUT-33"]
 outputs = ["cells.mag.txt", "sealring_complete.mag"]
-reason = "sealring generate ihp-sg13g2 answers CORE-NOTIMPL-011 in round 1; the generate_seal.py assembly arrives with m13-tapeout-sealring tasks 6.3-6.4 (round 2)"
-
-[TAPEOUT-SEAL-12]
-deferred = "M13"
-outputs = ["sealring_complete.mag", "sealring_side_topbottom.mag", "sealring_side_leftright.mag", "sealring_corner.mag", "sealring_complete.gds", "sealring_complete.hier.gds", "sealring_complete.ring.txt", "extent.txt"]
-reason = "sealring generate ihp-sg13g2 answers CORE-NOTIMPL-011 in round 1; the generate_seal.py assembly arrives with m13-tapeout-sealring task 6.3 (round 2)"
+reason = "Q-TAPEOUT-34 (fix, both modes): generate_seal.py compares the argument strings, so `1000 1000.0` gives sealring_side_topbottom and sealring_side_leftright; Hefesto compares internal units and uses the single sealring_side. The frame is square, so its north corners also follow Q-TAPEOUT-33's fix"
 
 [TAPEOUT-SEAL-07]
 deferred = "M13"
 outputs = ["xor_2000x2000.txt", "xor_1000x3000.txt", "sq__pcell.gds", "sq__pcell.hier.gds", "rect__pcell.gds", "rect__pcell.hier.gds", "sq__sealring_complete.gds", "sq__sealring_complete.hier.gds", "rect__sealring_complete.gds", "rect__sealring_complete.hier.gds"]
-reason = "capture-blocked: goldenlib/external.py PDK_SETS does not list the ihp-sealring set yet, so the KLayout PCell cannot be staged, and sealring generate ihp-sg13g2 answers CORE-NOTIMPL-011 in round 1 (m13-tapeout-sealring tasks 2.5, 6.3, round 2); no expected output, so it covers no requirement yet"
+reason = "staged in round 2 (task 2.5): the KLayout capture is dispatched in golden-capture.yml; Q-TAPEOUT-13's Verified line and Hefesto's default IHP ring wait for it (task 2.6), so no expected output yet"
 
 [TAPEOUT-SEAL-08]
 deferred = "M13"
 outputs = ["ring_3932x5122.gds", "ring_1936x5122.gds", "ring_3932x2531.gds", "ring_1936x2531.gds", "ring_500x500.gds"]
-reason = "capture-blocked: the gf180mcu-sealring set is not in goldenlib/external.py PDK_SETS yet, and sealring generate gf180mcuD answers CORE-NOTIMPL-011 in round 1 (m13-tapeout-sealring tasks 2.5, 7.1, round 2); no expected output, so it covers no requirement yet"
+reason = "staged in round 2 (task 2.5; the driver supplies a click stand-in): the KLayout capture is dispatched in golden-capture.yml, and sealring generate gf180mcuD still answers CORE-NOTIMPL-011 (task 7.1 deferred to round 3)"
 
 [TAPEOUT-SEAL-14]
 deferred = "M13"
 outputs = ["rules_sky130A.txt", "rules_ihp-sg13g2.txt", "rules_gf180mcuD.txt"]
-reason = "capture-blocked: the KLayout DRC decks of the seal ring sets are not staged by goldenlib/external.py yet (m13-tapeout-sealring tasks 2.5, 2.7, round 2); no expected output, so it covers no requirement yet"
+reason = "capture-blocked: the sky130 deck sky130A_mr.drc is in no data set yet and sealring-validate (task 2.7) has no golden-capture.yml step yet; no expected output, so it covers no requirement yet"
 
 [TAPEOUT-SEAL-15]
 deferred = "M13"
@@ -1527,17 +1517,12 @@ reason = "the replay loads sky130A, whose recipe list has no sky130B ('unknown s
 [TAPEOUT-SEAL-16]
 deferred = "M13"
 outputs = ["sealed.gds"]
-reason = "capture-blocked: the gf180mcu-sealring set is not staged by goldenlib/external.py yet, and the gf180mcu generator and wrap answer CORE-NOTIMPL-011 in round 1 (m13-tapeout-sealring tasks 2.5, 7.1, 8.x, round 2); no expected output, so it covers no requirement yet"
-
-[TAPEOUT-SEAL-17]
-deferred = "M13"
-outputs = ["stdout.txt", "stderr.txt"]
-reason = "not captured in round 1: Magic DRC on a reference-sealed chip is captured with the KLayout cases (m13-tapeout-sealring task 2.5, round 2); no expected output, so it covers no requirement yet"
+reason = "staged in round 2 (task 2.5): the KLayout capture is dispatched in golden-capture.yml; the gf180mcu generator (task 7.1) is deferred to round 3, so sealring wrap gf180mcuD answers CORE-NOTIMPL-011"
 
 [TAPEOUT-SEAL-18]
 deferred = "M13"
 outputs = ["stdout.txt", "stderr.txt"]
-reason = "capture-blocked: the gf180mcu reference ring needs the gf180mcu-sealring set staged by goldenlib/external.py (m13-tapeout-sealring task 2.5, round 2); no expected output, so it covers no requirement yet"
+reason = "staged in round 2 (task 2.5): the reference ring's capture is dispatched in golden-capture.yml; Hefesto's side needs the gf180mcu generator (task 7.1, round 3)"
 
 # --- END TAPEOUT-SEAL ---
 
@@ -1824,56 +1809,31 @@ reason = "netgen black-box LVS of a block (spm with no devices on either side): 
 [TAPEOUT-FILL-01]
 deferred = "M13"
 outputs = ["fill_pattern.gds"]
-reason = "captured from the reference (m13-tapeout-fill design D16, gate G1); hefesto-cli answers CORE-NOTIMPL-011 for fillgen and density until SKYFILL, RULES, REPORT and COMMANDS land (tasks 5, 6.3-6.6, 9): the owning workstream drops this deferral when the case replays"
+reason = "captured from the reference (m13-tapeout-fill design D16, gate G1); fillgen run answers CORE-NOTIMPL-011 until the sky130 tiled fill flow lands (tasks 5.1-5.3, 7.1, 7.3)"
 
 [TAPEOUT-FILL-02]
 deferred = "M13"
 outputs = ["fill_pattern.gds"]
-reason = "captured from the reference (m13-tapeout-fill design D16, gate G1); hefesto-cli answers CORE-NOTIMPL-011 for fillgen and density until SKYFILL, RULES, REPORT and COMMANDS land (tasks 5, 6.3-6.6, 9): the owning workstream drops this deferral when the case replays"
+reason = "captured from the reference (m13-tapeout-fill design D16, gate G1); fillgen run answers CORE-NOTIMPL-011 until the sky130 tiled fill flow lands (tasks 5.1-5.3, 7.1, 7.3)"
 
 [TAPEOUT-FILL-04]
 deferred = "M13"
 outputs = ["fill_pattern.gds"]
-reason = "captured from the reference (m13-tapeout-fill design D16, gate G1); hefesto-cli answers CORE-NOTIMPL-011 for fillgen and density until SKYFILL, RULES, REPORT and COMMANDS land (tasks 5, 6.3-6.6, 9): the owning workstream drops this deferral when the case replays"
+reason = "captured from the reference (m13-tapeout-fill design D16, gate G1); fillgen run answers CORE-NOTIMPL-011 until the sky130 tiled fill flow lands (tasks 5.1-5.3, 7.1, 7.3)"
 
 [TAPEOUT-FILL-08]
 deferred = "M13"
 outputs = ["fill_pattern.gds"]
-reason = "captured from the reference (m13-tapeout-fill design D16, gate G1); hefesto-cli answers CORE-NOTIMPL-011 for fillgen and density until SKYFILL, RULES, REPORT and COMMANDS land (tasks 5, 6.3-6.6, 9): the owning workstream drops this deferral when the case replays"
-
-[TAPEOUT-FILL-DEN-02]
-deferred = "M13"
-outputs = ["chip.check_density.log"]
-reason = "captured from the reference (m13-tapeout-fill design D16, gate G1); hefesto-cli answers CORE-NOTIMPL-011 for fillgen and density until SKYFILL, RULES, REPORT and COMMANDS land (tasks 5, 6.3-6.6, 9): the owning workstream drops this deferral when the case replays"
-
-[TAPEOUT-FILL-DEN-03]
-deferred = "M13"
-outputs = ["chip.check_density.log"]
-reason = "captured from the reference (m13-tapeout-fill design D16, gate G1); hefesto-cli answers CORE-NOTIMPL-011 for fillgen and density until SKYFILL, RULES, REPORT and COMMANDS land (tasks 5, 6.3-6.6, 9): the owning workstream drops this deferral when the case replays"
+reason = "captured from the reference (m13-tapeout-fill design D16, gate G1); fillgen run answers CORE-NOTIMPL-011 until the sky130 tiled fill flow lands (tasks 5.1-5.3, 7.1, 7.3)"
 
 [TAPEOUT-FILL-DEN-04]
 deferred = "M13"
 outputs = ["chip.check_density.log", "exitcode.txt"]
-reason = "captured from the reference (m13-tapeout-fill design D16, gate G1); hefesto-cli answers CORE-NOTIMPL-011 for fillgen and density until SKYFILL, RULES, REPORT and COMMANDS land (tasks 5, 6.3-6.6, 9): the owning workstream drops this deferral when the case replays"
-
-[TAPEOUT-FILL-DEN-05]
-deferred = "M13"
-outputs = ["chip.check_density.log"]
-reason = "captured from the reference (m13-tapeout-fill design D16, gate G1); hefesto-cli answers CORE-NOTIMPL-011 for fillgen and density until SKYFILL, RULES, REPORT and COMMANDS land (tasks 5, 6.3-6.6, 9): the owning workstream drops this deferral when the case replays"
-
-[TAPEOUT-FILL-DEN-06]
-deferred = "M13"
-outputs = ["chip.json"]
-reason = "captured from the reference (m13-tapeout-fill design D16, gate G1); hefesto-cli answers CORE-NOTIMPL-011 for fillgen and density until SKYFILL, RULES, REPORT and COMMANDS land (tasks 5, 6.3-6.6, 9): the owning workstream drops this deferral when the case replays"
+reason = "captured from the reference; for a layout under 700 um check_density.py still prints every tile's coverage before its too-small line, while density check stops with TAPEOUT-DENSITY-001 before measuring, so no log is written (round 3)"
 
 [TAPEOUT-FILL-DEN-07]
 deferred = "M13"
 outputs = ["chip1000.json", "chip1700.json"]
-reason = "captured from the reference (m13-tapeout-fill design D16, gate G1); hefesto-cli answers CORE-NOTIMPL-011 for fillgen and density until SKYFILL, RULES, REPORT and COMMANDS land (tasks 5, 6.3-6.6, 9): the owning workstream drops this deferral when the case replays"
-
-[TAPEOUT-FILL-DEN-10]
-deferred = "M13"
-outputs = ["rules.json"]
-reason = "captured from the reference (m13-tapeout-fill design D16, gate G1); hefesto-cli answers CORE-NOTIMPL-011 for fillgen and density until SKYFILL, RULES, REPORT and COMMANDS land (tasks 5, 6.3-6.6, 9): the owning workstream drops this deferral when the case replays"
+reason = "captured from the reference; the IHP deck reports rules LBE.i and Slt.i_* that the spec's IHP rule table does not list, and on the 1000 um chip it reports no (0, 0) window while the native placement measures it (round 3, with the deck source)"
 
 # --- END M13 TAPEOUT fill deferrals ---

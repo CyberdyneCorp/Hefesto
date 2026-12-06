@@ -492,12 +492,22 @@ def hefesto_fill_tcl(case_id: str, layout: str, extra: tuple[str, ...] = ()) -> 
         "quit -noprompt"]) + "\n"
 
 
-def hefesto_density_tcl(case_id: str, layout: str, output: str) -> str:
+# The sky130A technology the reference's magicrc loads, staged by PDK_MAGIC.
+SKY_TECH_LOAD = "tech load input/pdk/sky130A/libs.tech/magic/sky130A.tech -noprompt"
+
+
+def hefesto_density_tcl(case_id: str, layout: str, output: str, setup: tuple[str, ...] = (),
+                        options: str = "") -> str:
+    """``density check input/<layout>... [options] -o .`` (task 9.1 syntax, Q-TAPEOUT-137) after ``setup``.
+
+    hefesto-cli runs in the work directory and its commands resolve paths there (a Tcl ``cd`` does not move
+    them), so the inputs are named under input/ and the reports go to the work directory."""
+    layouts = " ".join(f"input/{name}" for name in layout.split())
     return "\n".join([
-        f"# {case_id}, Hefesto side (provisional: COMMANDS, m13-tapeout-fill task 9.1, fixes the syntax).",
+        f"# {case_id}, Hefesto side (m13-tapeout-fill task 9.1 syntax).",
         f"# density check of the input; the report files go to the work directory ({output}).",
-        *gate("density", "density rules"), "cd [file join [file dirname [info script]]]",
-        f"density check {layout} -o ..", "quit -noprompt"]) + "\n"
+        *gate("density", "density rules"), *setup,
+        f"density check {layouts}{' ' + options if options else ''} -o .", "quit -noprompt"]) + "\n"
 
 
 def deck_toml(deck: str, layouts: list[dict], mode: str = "projection", extent: Rect | None = None) -> str:
@@ -581,7 +591,8 @@ def density_script_case(case_id: str, description: str, layout: bytes, requireme
     return Case(case_id, requirements or [REQ_STEPPED, "Density report"], description, reference=reference,
                 outputs=outputs, externals=[dict(PDK_MAGIC)], env=dict(SKY_ENV),
                 files={"chip.gds": layout, "reference.sh": density_reference(case_id),
-                       "hefesto.tcl": hefesto_density_tcl(case_id, "chip.gds", "chip.check_density.log"),
+                       "hefesto.tcl": hefesto_density_tcl(case_id, "chip.gds", "chip.check_density.log",
+                                                          (SKY_TECH_LOAD,)),
                        **(files or {})},
                 hefesto={"args": HEFESTO_TCL_ARGS, "requires_commands": ["density"]})
 
@@ -602,15 +613,26 @@ def density_script_cases() -> list[Case]:
     ]
 
 
+# The Hefesto side of a deck case: the technology to load and the rule set (Q-TAPEOUT-137). The sky130
+# precheck case loads the sky130A technology staged by PDK_MAGIC; the others have no PDK input yet.
+IHP_MAGIC = {"source": "pdk", "set": "ihp", "path": "ihp-sg13g2/libs.tech/magic", "to": "pdk/ihp-sg13g2/libs.tech/magic"}
+IHP_TECH_LOAD = "tech load input/pdk/ihp-sg13g2/libs.tech/magic/ihp-sg13g2.tech -noprompt"
+DECK_SETUP = {"mpw-precheck": ((SKY_TECH_LOAD,), "-rules sky130-precheck", [PDK_MAGIC]),
+              "ihp": ((IHP_TECH_LOAD,), "", [IHP_MAGIC])}
+
+
 def klayout_case(case_id: str, requirements: list[str], description: str, deck: str, layouts: dict[str, bytes],
                  outputs: list[str], files=None, mode: str = "projection", extent=None, blocked: str = "") -> Case:
     entries = [{"gds": f"input/{name}", "top": name.split(".", 1)[0]} for name in layouts]
     comparator = "density-json:tol=0.001"
+    setup, options, externals = DECK_SETUP.get(deck, ((), "", []))
     return Case(case_id, requirements, description, reference=dict(KLAYOUT_REFERENCE),
                 outputs=[(name, name, comparator, []) for name in outputs],
                 files={**layouts, **harness_files(), "deck.toml": deck_toml(deck, entries, mode, extent),
                        **(files or {}),
-                       "hefesto.tcl": hefesto_density_tcl(case_id, " ".join(layouts), ", ".join(outputs))},
+                       "hefesto.tcl": hefesto_density_tcl(case_id, " ".join(layouts), ", ".join(outputs), setup,
+                                                          options)},
+                externals=[dict(e) for e in externals],
                 hefesto={"args": HEFESTO_TCL_ARGS, "requires_commands": ["density"]}, capture_blocked=blocked)
 
 
@@ -622,10 +644,10 @@ def gf_rules_case() -> Case:
     case.files = {"steps.gds": gf_density_tops(), **harness_files(),
                   "deck.toml": deck_toml("gf180mcu", layouts, "rules", (0.0, 0.0, GF_SIDE, GF_SIDE)),
                   "hefesto.tcl": "\n".join([
-                      "# TAPEOUT-FILL-DEN-10, Hefesto side (provisional: COMMANDS, task 9.1, fixes the syntax).",
+                      "# TAPEOUT-FILL-DEN-10, Hefesto side (m13-tapeout-fill task 9.1 syntax).",
                       "# The built-in gf180mcu rule set as a hefesto.density/1 rule list.",
-                      *gate("density", "density rules"), "cd [file join [file dirname [info script]]]",
-                      "density rules gf180mcuD -json ../rules.json",
+                      *gate("density", "density rules"),
+                      "density rules gf180mcuD -json rules.json",
                       "quit -noprompt"]) + "\n"}
     case.notes = ["Task 4.5 (RECIPE) folds rules.json into assets/tapeout/fill/gf180mcu.json."]
     return case
@@ -832,8 +854,12 @@ MILESTONE = "M13"
 DEV_REASON = ("captured from the reference (m13-tapeout-fill design D16, gate G1); hefesto-cli answers "
               "CORE-NOTIMPL-011 for fillgen and density until SKYFILL, RULES, REPORT and COMMANDS land "
               "(tasks 5, 6.3-6.6, 9): the owning workstream drops this deferral when the case replays")
-# Captured cases whose replay passes. The Tcl cases (FILL-03, -05, -06, DEN-01) replay since round 1.
-REPLAYED: set[str] = {"TAPEOUT-FILL-03", "TAPEOUT-FILL-05", "TAPEOUT-FILL-06", "TAPEOUT-FILL-DEN-01"}
+# Captured cases whose replay passes. The Tcl cases (FILL-03, -05, -06, DEN-01) replay since round 1;
+# the stepped-check cases DEN-02, -03, -05 (Q-TAPEOUT-138), the precheck case DEN-06 and the gf180mcu
+# rule list DEN-10 since round 2 (RULES, REPORT, COMMANDS).
+REPLAYED: set[str] = {"TAPEOUT-FILL-03", "TAPEOUT-FILL-05", "TAPEOUT-FILL-06", "TAPEOUT-FILL-DEN-01",
+                      "TAPEOUT-FILL-DEN-02", "TAPEOUT-FILL-DEN-03", "TAPEOUT-FILL-DEN-05", "TAPEOUT-FILL-DEN-06",
+                      "TAPEOUT-FILL-DEN-10"}
 
 
 def deferred_cases() -> list[Case]:
@@ -841,10 +867,26 @@ def deferred_cases() -> list[Case]:
     return [c for c in all_cases() if not c.capture_blocked and c.id not in REPLAYED]
 
 
+# Why a captured case still does not replay (round 2); DEV_REASON for the others.
+FILL_FLOWS = ("captured from the reference (m13-tapeout-fill design D16, gate G1); fillgen run answers "
+              "CORE-NOTIMPL-011 until the sky130 tiled fill flow lands (tasks 5.1-5.3, 7.1, 7.3)")
+CASE_REASONS = {
+    "TAPEOUT-FILL-01": FILL_FLOWS, "TAPEOUT-FILL-02": FILL_FLOWS, "TAPEOUT-FILL-04": FILL_FLOWS,
+    "TAPEOUT-FILL-08": FILL_FLOWS,
+    "TAPEOUT-FILL-DEN-04": ("captured from the reference; for a layout under 700 um check_density.py still prints "
+                            "every tile's coverage before its too-small line, while density check stops with "
+                            "TAPEOUT-DENSITY-001 before measuring, so no log is written (round 3)"),
+    "TAPEOUT-FILL-DEN-07": ("captured from the reference; the IHP deck reports rules LBE.i and Slt.i_* that the "
+                            "spec's IHP rule table does not list, and on the 1000 um chip it reports no (0, 0) "
+                            "window while the native placement measures it (round 3, with the deck source)"),
+}
+
+
 def deviation_entry(case: Case) -> str:
     outputs = ", ".join(f'"{name}"' for name, _source, _comparator, _masks in case.outputs)
+    reason = CASE_REASONS.get(case.id, DEV_REASON)
     return "\n".join([f"[{case.id}]", f'deferred = "{MILESTONE}"', f"outputs = [{outputs}]",
-                      f'reason = "{DEV_REASON}"']) + "\n"
+                      f'reason = "{reason}"']) + "\n"
 
 
 def deviation_block() -> str:

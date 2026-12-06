@@ -13,7 +13,6 @@ capability = "tapeout-seal-ring"
 requirements = ["Seal ring DRC cleanliness"]
 tool = "magic"
 description = "gf180mcuD: Magic DRC of a 200 x 200 um test chip sealed by the reference ring for a 252 x 252 um die (gds read)"
-capture_blocked = "goldenlib/external.py PDK_SETS does not list the gf180mcu-sealring and ihp-sealring data sets yet, so the KLayout trees cannot be staged (m13-tapeout-sealring task 2.5, round 2); the capture image's KLayout Python has no click, which the gf180mcu sealring.py imports (Containerfile: python3-click of the APT snapshot)"
 
 [reference]
 script = "input/reference.sh"
@@ -32,6 +31,18 @@ source = "pdk"
 set = "gf180mcu"
 path = "gf180mcuD/libs.tech/magic"
 to = "pdk/gf180mcuD/libs.tech/magic"
+
+[[external]]
+source = "pdk"
+set = "gf180mcu-sealring"
+path = "gf180mcuD/libs.tech/klayout/tech/scripts"
+to = "pdk/gf180mcuD/libs.tech/klayout/tech/scripts"
+
+[[external]]
+source = "pdk"
+set = "gf180mcu-sealring"
+path = "gf180mcuD/libs.tech/klayout/tech/pymacros/sealring_cells"
+to = "pdk/gf180mcuD/libs.tech/klayout/tech/pymacros/sealring_cells"
 
 [[outputs]]
 name = "stdout.txt"

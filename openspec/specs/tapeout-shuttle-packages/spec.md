@@ -169,6 +169,11 @@ Compatibility: behavioral
 - **WHEN** the GDS `tt_um_custom.gds` is checked
 - **THEN** the GDS stem check SHALL pass, because the program's precheck compares the stem with `top_module` when that key is present and with `tt_um_wokwi_<wokwi_id>` only otherwise (Q-TAPEOUT-108)
 
+#### Scenario: Export from a project without a template clone
+- **GIVEN** an empty target folder and a project folder holding `info.yaml` with `top_module: "tt_um_x"`
+- **WHEN** `hefesto-cli --shuttle tinytapeout-sky130A -o out/` runs without `--top`
+- **THEN** the top SHALL be `tt_um_x`, the project's `info.yaml` SHALL be written to the package with only the values that differ changed, and with no `info.yaml` in the target or the project a yaml_version 6 file SHALL be generated (Q-TAPEOUT-164)
+
 ### Requirement: Tiny Tapeout pin template selection
 For Tiny Tapeout, the pin template DEF SHALL be chosen as the program's tools choose it. `def_root` is `tech/<pdk>/def`.
 - **Analog** (`analog_pins > 0`): use `<def_root>/analog/tt_analog_<tiles>`.
@@ -199,7 +204,7 @@ Compatibility: behavioral
 - **THEN** `tiles` SHALL be accepted, and the template selection SHALL fail with TAPEOUT-SHUTTLE-115 naming the missing file, so the export stops before any file is written (Q-TAPEOUT-105)
 
 ### Requirement: Package layout templates
-A profile's `package` SHALL list each output path, using placeholders `{top}`, `{pdk}` and `{slot}`, together with:
+A profile's `package` SHALL list each output path, using placeholders `{top}`, `{pdk}` and `{slot}`, and the profile-defined `{version}`, `{trl_kind}` and `{netlist_ext}` of the IHP profile (Q-TAPEOUT-102), together with:
 - its generator: `gds`, `gds.gz`, `oas`, `lef`, `def`, `mag`, `verilog-blackbox`, `verilog-gl`, `metadata` or `copy`
 - whether it is required
 
@@ -213,6 +218,16 @@ Compatibility: native
 - **GIVEN** a clone of the Tiny Tapeout analog template that contains `.github/` workflows
 - **WHEN** the package is exported into it
 - **THEN** `info.yaml`, `gds/tt_um_x.gds`, `lef/tt_um_x.lef` and `src/project.v` SHALL be written, and `.github/` SHALL be unchanged
+
+#### Scenario: Interrupted re-export
+- **GIVEN** a folder holding an earlier Hefesto export and its `MANIFEST.sha256`
+- **WHEN** a new export into it is cancelled after its first file is written
+- **THEN** the folder SHALL hold no `MANIFEST.sha256` and no temporary file, because the earlier manifest is removed before the first file is written and the new one is written last (Q-TAPEOUT-156)
+
+#### Scenario: Missing required source
+- **GIVEN** a ChipFoundry export whose `verilog/rtl/user_defines.v` is neither in the project folder nor in the target folder
+- **WHEN** the package is exported
+- **THEN** export SHALL stop with TAPEOUT-SHUTTLE-325 naming the source, and nothing SHALL be written; a missing optional source SHALL be skipped with TAPEOUT-SHUTTLE-326 (Q-TAPEOUT-163)
 
 ### Requirement: Final layout assembly
 Before writing the package GDS, Hefesto SHALL assemble the final top cell in this order:
@@ -234,6 +249,16 @@ Compatibility: native
 - **WHEN** the package is exported
 - **THEN** export SHALL fail, naming the missing cell
 
+#### Scenario: Seal ring placed by an available port
+- **GIVEN** a wafer.space export of the design cell `chip_core` with the package top `chip_top`, and a seal-ring port that is available
+- **WHEN** the package is assembled
+- **THEN** a scratch cell `chip_top` holding one instance of `chip_core` SHALL receive the seal ring, `chip_core` SHALL be unchanged, and the scratch cell SHALL be removed after the views are written; when the design cell is itself named `chip_top`, export SHALL stop with TAPEOUT-SHUTTLE-328 (Q-TAPEOUT-157)
+
+#### Scenario: Repeated export
+- **GIVEN** one layout exported twice with the same options, with `magic-compat` ON or OFF
+- **WHEN** the two packages are compared
+- **THEN** the GDS files, the manifests and the `.zip` archives SHALL be byte-identical, every GDS date being 1970-01-01 00:00:00 UTC (Q-TAPEOUT-162)
+
 ### Requirement: Generated companion views
 For profiles that require them, Hefesto SHALL generate:
 - the LEF abstract of the top cell (capability `lef-write`), with pins on the profile's pin layers and power pins marked `USE POWER` or `USE GROUND`
@@ -250,6 +275,16 @@ Compatibility: native
 - **GIVEN** an analog Tiny Tapeout top with ports `ua[0]`, `ui_in[7:0]`, `uo_out[7:0]`, `VGND` and `VDPWR`
 - **WHEN** the package is exported
 - **THEN** `src/project.v` SHALL declare `module tt_um_x` with exactly those ports
+
+#### Scenario: Lone analog pin
+- **GIVEN** a Tiny Tapeout top whose only analog port is `ua[0]`
+- **WHEN** `src/project.v` is generated
+- **THEN** it SHALL declare `inout wire [0:0] ua`; a bus whose bits from 0 to its highest bit are not all present SHALL stop the export with TAPEOUT-SHUTTLE-317 naming the missing bits (Q-TAPEOUT-158)
+
+#### Scenario: Gate-level netlist without vccd1
+- **GIVEN** a ChipFoundry `verilog/gl/user_project_wrapper.v` whose module has no `vccd1` and no `vssd1` port
+- **WHEN** the package is exported
+- **THEN** export SHALL stop with TAPEOUT-SHUTTLE-318 naming `vccd1` and `vssd1`; the other six Caravel supplies are optional power pins (Q-TAPEOUT-160)
 
 ### Requirement: Reproduced program prechecks
 For each program profile, Hefesto SHALL run the program's precheck items through the sign-off checklist, under the program's own check names and in the program's order. For example:
@@ -411,3 +446,13 @@ Compatibility: native
 - **GIVEN** a project folder `shuttle/profiles/` holding 65 profile files
 - **WHEN** the profiles are listed
 - **THEN** the first 64 files in file-name order SHALL be read and the rest SHALL be ignored with one warning naming the limit (design D12 of `m13-tapeout-shuttle`)
+
+#### Scenario: Placeholder value with a slash
+- **GIVEN** an export whose top name is `a/b`
+- **WHEN** the package paths are expanded, with `magic-compat` ON or OFF
+- **THEN** export SHALL stop with TAPEOUT-SHUTTLE-300 naming the placeholder, because a placeholder value fills part of one path segment (Q-TAPEOUT-159)
+
+#### Scenario: Symbolic link on the package path
+- **GIVEN** a template clone whose `gds` folder is a symbolic link to another folder
+- **WHEN** the package is exported, with `magic-compat` ON or OFF
+- **THEN** export SHALL stop with TAPEOUT-SHUTTLE-303 before any file is written, and nothing SHALL be written in the other folder; the target folder and every component below it are checked, its ancestors are not (Q-TAPEOUT-161)

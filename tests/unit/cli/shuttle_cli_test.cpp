@@ -2,11 +2,11 @@
 // Copyright 2026 The Hefesto Authors
 //
 // hefesto-cli --shuttle (capability tapeout-shuttle-packages "Shuttle export
-// command"; openspec/changes/m13-tapeout-shuttle tasks.md 2.4): option
-// parsing, and the scaffold stub that answers CORE-NOTIMPL-011 with exit
-// status 2 (nothing written) until CMD lands the export.
+// command"; openspec/changes/m13-tapeout-shuttle tasks.md 2.4, 9.2): option
+// parsing, and exit status 2 with nothing written when the export cannot
+// run (the end-to-end export is tested in tests/unit/tapeout/shuttle/cmd/).
 //
-// Owner: SCAFFOLD (CMD replaces the stub checks).
+// Owner: CMD.
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -96,13 +96,14 @@ TEST_CASE("hefesto-cli --shuttle usage errors", SHUTTLE_TAGS) {
   CHECK(run_cli(Args{"--no-log", "--shuttle", "x"}).status == cli::kExitUsage);
 }
 
-TEST_CASE("hefesto-cli --shuttle x -o y exits 2 with CORE-NOTIMPL-011 and writes nothing", SHUTTLE_TAGS) {
+TEST_CASE("hefesto-cli --shuttle x -o y exits 2 for an unknown profile and writes nothing", SHUTTLE_TAGS) {
   std::random_device rd;
   const auto folder =
       std::filesystem::temp_directory_path() / ("hefesto-cli-shuttle-" + std::to_string(rd()) + std::to_string(rd()));
   const std::string folder_text = folder.string();
   const Run r = run_cli(Args{"--no-log", "--shuttle", "x", "-o", folder_text});
   CHECK(r.status == 2);
-  CHECK(r.err.find("CORE-NOTIMPL-011") != std::string::npos);
+  CHECK(r.err.find("TAPEOUT-SHUTTLE-113") != std::string::npos);
+  CHECK(r.err.find("CORE-NOTIMPL-011") == std::string::npos);
   CHECK_FALSE(std::filesystem::exists(folder));
 }

@@ -67,8 +67,12 @@ set(HEFESTO_FUZZ_TARGETS
   fuzz_lvs_verilog      # LVS structural Verilog, .sim and legacy .ext netlists (lvs-netlist-input; m9 tasks.md 6.3)
   fuzz_fill_recipe      # fill recipe data files and their lookup (tapeout-fill-and-density; m13-tapeout-fill design D17)
   fuzz_density_rules    # density rule-set data files and window caps (tapeout-fill-and-density; m13-tapeout-fill design D17)
+  fuzz_fill_commands    # crafted fillgen and density command lines (tapeout-fill-and-density; m13-tapeout-fill design D17)
   fuzz_shuttle_profile  # shuttle program profiles read and validated (tapeout-shuttle-packages; m13-tapeout-shuttle design D14)
   fuzz_shuttle_info_yaml  # Tiny Tapeout info.yaml YAML subset, read, validated and round-trip written (tapeout-shuttle-packages; m13-tapeout-shuttle D14)
+  fuzz_shuttle_ihp_info_json  # IHP doc/info.json read, merged, set and validated (tapeout-shuttle-packages; m13-tapeout-shuttle D14)
+  fuzz_shuttle_manifest  # MANIFEST.sha256 read back, rewritten and archived (tapeout-shuttle-packages; m13-tapeout-shuttle D14)
+  fuzz_shuttle_paths    # package path templates with placeholders and layout formats (tapeout-shuttle-packages; m13-tapeout-shuttle D14)
   fuzz_block_manifest   # block.json read, written and re-read byte-identical (digital-flow-block-import; m10-digital-flow D17)
   fuzz_macros_entry     # LibreLane MACROS entries, JSON and the minimal YAML reader, preprocessor prefixes (m10-digital-flow D17)
   fuzz_block_import     # crafted LEF + GDS pairs through plan_import in memory (digital-flow-block-import; m10-digital-flow D17)
@@ -81,6 +85,13 @@ set(HEFESTO_FUZZ_TARGETS
 # corpus/<target>/ without editing this file.
 foreach(_signoff_fuzz IN ITEMS fuzz_signoff_profile fuzz_signoff_results fuzz_signoff_gds_scan
                                fuzz_signoff_oasis_scan)
+  if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${_signoff_fuzz}.cpp")
+    list(APPEND HEFESTO_FUZZ_TARGETS ${_signoff_fuzz})
+  endif()
+endforeach()
+# Round 2 of the sign-off checklist: LAYERS, KLAYOUT, WAIVE, PROVIDERS, CMD.
+foreach(_signoff_fuzz IN ITEMS fuzz_signoff_xml fuzz_signoff_lyp fuzz_signoff_lyrdb fuzz_signoff_waivers
+                               fuzz_signoff_provider_files fuzz_signoff_command)
   if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${_signoff_fuzz}.cpp")
     list(APPEND HEFESTO_FUZZ_TARGETS ${_signoff_fuzz})
   endif()

@@ -1,0 +1,6 @@
+waive
+magic-drc
+-marker
+1
+-reason
+foundry ok

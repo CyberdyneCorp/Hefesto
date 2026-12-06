@@ -32,7 +32,7 @@ The built-in recipes SHALL be:
 | PDK | kind | source |
 |---|---|---|
 | sky130A/B | `magic-tiled-style`, tech `<variant>-GDS.tech`, style `wafflefill(tiled)`, tile 700 µm, halo 1.6 µm | open_pdks `generate_fill.py` |
-| gf180mcuA–D (default, `gf180mcu-native`) | `native`, filling every window to at least the PDK density deck's global minimums (Q-TAPEOUT-77); until those rules are folded in, a provisional 0.50 target over 100 µm windows with a 100 µm step, flagged provisional (Q-TAPEOUT-123) | gf180mcu KLayout density deck (rules only; Q-TAPEOUT-7) |
+| gf180mcuA–D (default, `gf180mcu-native`) | `native`, filling every 100 µm window (100 µm step; Q-TAPEOUT-123) to the PDK density deck's global minimum of its layer: COMP 0.25 (DCF.1b), Poly2 0.14 (PL.8), Metal1–5 0.30 (M1.4–M5.4) (Q-TAPEOUT-77) | gf180mcu KLayout density deck (rules only; Q-TAPEOUT-7) |
 | gf180mcuA–D (alternative, `gf180mcu-metfill`) | `magic-paint-style`, style `metfill`, metal fill layers only by default | open_pdks `gf180mcu-cifout.tech` (Q-TAPEOUT-6) |
 | ihp-sg13g2, ihp-sg13cmos5l | `native` | IHP KLayout filler macros (rules only) |
 
@@ -288,7 +288,7 @@ Compatibility: exact
 Each PDK profile SHALL define density rules as data. Each rule has:
 - id
 - layer expression (drawn ∪ fill datatypes)
-- scope: `global` over the chip boundary, or `window` with a size and a step
+- scope: `global` over the chip boundary, `window` with a size and a step, or `region` for a deck rule that bounds no density (gf180mcu DCF.1a), which is listed with its trace but not measured natively and never blocks (Q-TAPEOUT-235)
 - min and/or max (inclusive bounds; a violation is strictly outside)
 - the source deck rule name
 
@@ -307,7 +307,7 @@ The built-in rule sets SHALL include:
 | ihp-sg13g2 | MnFil.h/k (n = 1..5) | window 800 µm, step 400 µm | 0.25 ≤ Mn + filler ≤ 0.75 |
 | ihp-sg13g2 | TM1.c/d, TM2.c/d | global | 0.25 ≤ TMn ≤ 0.70 |
 
-Global density SHALL use the merged area of the layer expression. Overlapping shapes are counted once. The sky130 KLayout precheck measures merged area as well (TAPEOUT-FILL-DEN-06; Q-TAPEOUT-76). Hefesto SHALL report the unmerged sum as an informational value when it differs, with `TAPEOUT-DENSITY-006` when it would change the verdict (see Q-TAPEOUT-10). The IHP window placement SHALL reproduce the deck's "backup" edge windows: an extra top row and an extra right column when the chip is not covered by whole steps. The gf180mcu PDK density deck has global rules only (DCF.1b COMP ≥ 0.25, DCF.1d COMP ≤ 0.70, PL.8 Poly2 ≥ 0.14, M1.4..M5.4 and MT.3 ≥ 0.30; TAPEOUT-FILL-DEN-10). They SHALL be added to the gf180mcu rule set with a trace per rule once folded in (see Q-TAPEOUT-7, Q-TAPEOUT-77).
+A layer expression is style-layer names or GDS terms `L/D` joined by `+` and `-`, applied left to right. A GDS term SHALL measure the geometry the layout writes to that GDS layer: every non-temporary layer of the session's current output style whose GDS layer and datatype the term matches, generated flat over the boundary; a term that no style layer matches measures zero (Q-TAPEOUT-236). Global density SHALL use the merged area of the layer expression. Overlapping shapes are counted once. The sky130 KLayout precheck measures merged area as well (TAPEOUT-FILL-DEN-06; Q-TAPEOUT-76). Hefesto SHALL report the unmerged sum as an informational value when it differs, with `TAPEOUT-DENSITY-006` when it would change the verdict (see Q-TAPEOUT-10). The IHP window placement SHALL reproduce the deck's "backup" edge windows: an extra top row and an extra right column when the chip is not covered by whole steps. The gf180mcu PDK density deck has global rules only (DCF.1b COMP ≥ 0.25, DCF.1d COMP ≤ 0.70, PL.8 Poly2 ≥ 0.14, M1.4..M5.4 and MT.3 ≥ 0.30; TAPEOUT-FILL-DEN-10). They SHALL be added to the gf180mcu rule set with a trace per rule once folded in (see Q-TAPEOUT-7, Q-TAPEOUT-77).
 
 Compatibility: behavioral
 
@@ -327,6 +327,16 @@ Compatibility: behavioral
 - **GIVEN** a sky130 chip boundary of 1 mm² with merged met2 ∪ met2fill area 0.55 mm² and unmerged sum 0.65 mm²
 - **WHEN** global density rules run
 - **THEN** rule `m2.pd.1d` SHALL pass with density 0.550, and the report SHALL give the unmerged value 0.650 with `TAPEOUT-DENSITY-006`
+
+#### Scenario: Region rule listed, not measured
+- **GIVEN** the bundled gf180mcuD rule set
+- **WHEN** density rules run
+- **THEN** rule DCF.1a SHALL be listed with scope `region` and its deck trace, reported as not checked, and SHALL NOT fail the report (Q-TAPEOUT-235)
+
+#### Scenario: GDS terms measure the written layers
+- **GIVEN** a sky130 layout whose output style writes met2 as 69/20 and met2 fill as 41/28
+- **WHEN** rule `m2.pd.1d` (`69/0-4,6-9,11-43,45-* + 41/28`) runs
+- **THEN** it SHALL measure the merged met2 and met2 fill geometry the layout would write to those GDS layers (Q-TAPEOUT-236)
 
 ### Requirement: Density boundary selection
 The area for global density, and the region that windows tile, SHALL be chosen in this order:
@@ -354,7 +364,7 @@ Compatibility: behavioral
 Every density run SHALL produce:
 - a structured report (JSON) with PDK, version, rule set, boundary source, per-rule results (window origin, size, measured value with 3 decimals, bound, pass or fail) and global values
 - a human-readable table
-- for `exact` recipes, the reference text output, equal to it under the `density-text` comparator rules: time stamps, Magic's build date and `rlim_cur` masked, the run's message lines compared as a multiset, the data lines and the report part in order (Q-TAPEOUT-78)
+- for `exact` recipes, the reference text output, equal to it under the `density-text` comparator rules: time stamps, Magic's build date and `rlim_cur` masked; the script's first line, the run's data lines (XTILES, YTILES, XFRAC, YFRAC, the per-tile header and coverage lines) in order, the exit line and the report part compared; Magic's own console lines (banner, start-up and read messages) not compared, since Hefesto runs the check in-process (Q-TAPEOUT-78, Q-TAPEOUT-238)
 - an on-canvas heat map per layer, with failing windows outlined and selectable
 
 The JSON SHALL list windows in row-major order, y then x ascending, so that it is deterministic (capability `hefesto-output-determinism`).
@@ -418,9 +428,9 @@ Compatibility: native
 ### Requirement: Fill and density commands
 Hefesto SHALL provide the native commands `fillgen` and `density` (Q-TAPEOUT-44). The name `fill` stays Magic's paint command.
 - `fillgen run [-recipe <id>] [-gds_layers x99|x28] [-keep] [-o <dir>]` generates fill for the window's root cell; `fillgen clear` removes the fill cell in one undo group; `fillgen status` prints `none`, `current` or `stale` (and returns it in list form); `fillgen recipe list|show <id>` prints the recipes; `fillgen nofill add|remove|list [<use>]` edits the "no fill over" marks of the selected or named uses.
-- `density check [-rules <id>] [-o <dir>]` runs every rule of the PDK profile and writes the reports; `density rules` lists the rule sets; `density report [json|text]` prints the last report.
+- `density check [<layout>...] [-rules <id>] [-o <dir>]` runs every rule of the PDK profile and writes the reports, for the window's root cell or for each named layout: a GDS file is read into the session first and its top cell is the cell named after the file, as `check_density.py` names it; the reports go to `-o <dir>`, else to the project's `tapeout/density/` (beside the layout without a project), and the reference text names the layout by its file name (Q-TAPEOUT-237). `density rules [<pdk>|<rule-set>] [-json <file>]` lists the rule sets as Tcl lists, or writes one as a `hefesto.density/1` rule list; `density report [json|text]` prints the last report.
 
-`hefesto-cli --fill <layout>` and `hefesto-cli --density <layout>` SHALL run the same operations headless and exit with status 0 when every blocking rule passes, 10 when a density rule fails or fill could not reach a window minimum, and 1 for any other error. `--fill` accepts `-keep` as `generate_fill.py` does, and `-gds_layers x99|x28`. Without `-gds_layers`, the recipe's or the shuttle profile's `gds_layers` value applies (Q-TAPEOUT-79).
+`hefesto-cli --fill <layout>` and `hefesto-cli --density <layout> [--rules <id>] [-o <dir>]` SHALL run the same operations headless and exit with status 0 when every blocking rule passes, 10 when a density rule fails or fill could not reach a window minimum, and 1 for any other error. `--fill` accepts `-keep` as `generate_fill.py` does, and `-gds_layers x99|x28`. Without `-gds_layers`, the recipe's or the shuttle profile's `gds_layers` value applies (Q-TAPEOUT-79).
 
 Compatibility: native
 
@@ -430,6 +440,11 @@ Compatibility: native
 - **GIVEN** a sky130A layout whose MET2 window density is 0.62
 - **WHEN** `hefesto-cli --density chip.gds` runs
 - **THEN** it SHALL exit with status 10 and write the reports
+
+#### Scenario: Density check of a named layout
+- **GIVEN** a session on the sky130A technology and the file `chip.gds`
+- **WHEN** `density check chip.gds -o out` runs
+- **THEN** the top cell `chip` SHALL be checked, `out/chip.json`, `out/chip.txt` and `out/chip.check_density.log` SHALL be written, the log's first line SHALL name `chip.gds`, and the result SHALL be `pass` or `fail` (Q-TAPEOUT-237)
 
 #### Scenario: Fill status in a script
 - **GIVEN** fill was generated and a met2 wire was then painted

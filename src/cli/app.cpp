@@ -350,9 +350,31 @@ class Session {
     if (options_.shuttle) {
       // tapeout-shuttle-packages "Shuttle export command": 0, 1 or 2.
       DispatcherSink shuttle_sink{*dispatcher_};
-      const int shuttle_status = tapeout::shuttle::run_cli_shuttle(*options_.shuttle, editor_, shuttle_sink);
+      const auto load_cell = [this](std::string_view cell) {
+        return dispatcher_->execute(cmd::Invocation{"load", {std::string{cell}}, cmd::Origin::cli, std::nullopt}).ok();
+      };
+      cmd::CommandContext shuttle_ctx(services_.view(), project_, script_session_, shuttle_sink, registry_, &editor_);
+      const int shuttle_status = tapeout::shuttle::run_cli_shuttle(*options_.shuttle, editor_, shuttle_sink, load_cell,
+                                                                   gds::command_subtree_loader(shuttle_ctx, editor_));
       log(diag::Severity::info, "session end exit=" + std::to_string(shuttle_status));
       return shuttle_status;
+    }
+    if (options_.signoff) {
+      // tapeout-signoff-checklist "Sign-off command and headless mode": 0, 1, 2 or 3.
+      DispatcherSink signoff_sink{*dispatcher_};
+      std::ostringstream signoff_out;
+      const int signoff_status = run_signoff_mode(*options_.signoff, services_.view(), project_.compat.magic_compat,
+                                                  klayout_settings(options_.settings), signoff_sink, signoff_out);
+      std::fputs(signoff_out.str().c_str(), out_);
+      log(diag::Severity::info, "session end exit=" + std::to_string(signoff_status));
+      return signoff_status;
+    }
+    install_cli_signoff_host(klayout_settings(options_.settings));  // `signoff run` in scripts
+    if (options_.density || options_.fill) {
+      // tapeout-fill-and-density "Fill and density commands": 0, 10 or 1.
+      const int fill_status = run_fill_density();
+      log(diag::Severity::info, "session end exit=" + std::to_string(fill_status));
+      return fill_status;
     }
     if (options_.block_import) {
       // digital-flow-block-import "Block commands": 0 imported, 1 refused.
@@ -672,6 +694,25 @@ class Session {
     }
     const bool netlist_failed = !result.diagnostics.empty() && result.diagnostics.back().code == "SCHEM-CMD-005";
     return netlist_failed ? kExitNetlistFailed : kExitFailure;
+  }
+
+  // `--density` and `--fill`: `density check <layout>`, or `gds read
+  // <layout>` then `fillgen run`; 0, 10 (a rule fails, a window stays below
+  // its minimum) or 1 (tapeout::fill::cli_status).
+  int run_fill_density() {
+    std::vector<std::string> words;
+    if (options_.density) {
+      words = tapeout::fill::cli_density_words(*options_.density);
+    } else {
+      const std::string layout = options_.fill->layout.string();
+      if (!dispatcher_->execute({"gds", {"read", layout}, cmd::Origin::script, std::nullopt}).ok()) {
+        return kExitFailure;
+      }
+      words = tapeout::fill::cli_fill_words(*options_.fill);
+    }
+    const std::string name = words.front();
+    words.erase(words.begin());
+    return tapeout::fill::cli_status(dispatcher_->execute({name, std::move(words), cmd::Origin::script, std::nullopt}));
   }
 
   // Runs every source in order; stops at an aborted script or `quit`.

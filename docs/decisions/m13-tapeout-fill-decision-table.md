@@ -7,6 +7,7 @@ The change `openspec/changes/m13-tapeout-fill` (capability `tapeout-fill-and-den
 | Entries cited by the spec before the plan (Q-TAPEOUT-4 to -10, -16) | 8 |
 | New entries raised by the plan (Q-TAPEOUT-44 to -52) | 9 |
 | Entries raised during round 1 (Q-TAPEOUT-75..79, -120..124) | 10 |
+| Entries raised during round 2 (Q-TAPEOUT-235..238) | 4 |
 | Personal items (not decided here) | 2 |
 
 **Status: approved 2026-12-02.** Every row was approved on 2026-12-02 with its recommended option, under the user's standing rule of 2026-12-02 ("follow the recommendation"); Q-TAPEOUT-46 also under the standing rule for crafted-input resource limits in both modes, with the recommended values. Each entry carries `Status: approved 2026-12-02 (...)` and a `- Resolution:` line in `docs/decisions/open-questions/TAPEOUT.md`, and the living spec `openspec/specs/tapeout-fill-and-density/spec.md` carries the answers (six requirements modified, five added at plan time).
@@ -55,6 +56,17 @@ Raised by the round-1 workstreams (RECIPE, GOLDEN, COVERAGE, DESIGN) and approve
 | Q-TAPEOUT-122 | gf180mcu density boundary layer | (a) `PR_bndry` 0/0, then 235/4 | R1 RECIPE (`gf180mcu.json`); R2 RULES (task 6.5) | Density boundary selection |
 | Q-TAPEOUT-123 | Provisional window of gf180mcu-native fill | (a) 100 µm window, 100 µm step, flagged provisional | R1 RECIPE (`gf180mcu.json`) | Fill recipe registry |
 | Q-TAPEOUT-124 | Zero-tile extent in the sky130 stepped check | (b) `TAPEOUT-DENSITY-001` in both modes | R1 COVERAGE (`density/stepped.cpp`; regression test "Zero-height extent") | sky130 stepped density check |
+
+## Rows raised during round 2
+
+Raised by the round-2 workstream (RECIPE 4.5, RULES, REPORT, COMMANDS) and approved 2026-12-06 under the user's standing rule of 2026-12-02 (every proposed row with its recommended option). Numbered 235..238 because the range given to the round (135..144) was taken on main by `m13-operations`. None differs between the magic-compat modes. Each has its `- Resolution:` line in `docs/decisions/open-questions/TAPEOUT.md`.
+
+| Row | Topic | Approved option | Status | Implemented by | Spec requirement |
+|---|---|---|---|---|---|
+| Q-TAPEOUT-235 | Region rules of a density deck (gf180mcu DCF.1a) | (a) scope `region`: listed with its trace, not measured, never blocking | approved 2026-12-06 | R2 RECIPE (`recipe/parse.cpp`, `gf180mcu.json`); R2 RULES (`density/check.cpp`) | Density rule sets |
+| Q-TAPEOUT-236 | What a GDS layer term measures | (a) the layers the current output style writes to that GDS pair, generated flat over the boundary | approved 2026-12-06 | R2 RULES (`density/rules.cpp`, `density/check.cpp`) | Density rule sets |
+| Q-TAPEOUT-237 | `density check` on named layouts; reports without a project | (a) `density check [<layout>...]`, top named after the file, reports to `-o` or `tapeout/density/` beside the layout, file name in the reference text; `density rules ... -json`; `--density`, `--rules` | approved 2026-12-06 | R2 COMMANDS (`cmd/density_command.cpp`, `src/cli/`) | Fill and density commands |
+| Q-TAPEOUT-238 | Magic's console lines in the reference text | (a) compare the first line, the data lines, the exit line and the report part; console lines not compared | approved 2026-12-06 | R2 REPORT (`report/report.cpp`); GOLDEN (`tools/golden/compare/density_text.py`) | Density report |
 
 ## Personal items (pending; never marked approved here)
 

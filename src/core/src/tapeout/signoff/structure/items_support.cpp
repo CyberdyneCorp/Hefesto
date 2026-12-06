@@ -14,6 +14,8 @@
 
 #include "hefesto/tapeout/signoff/structure/items.hpp"
 
+#include "hefesto/tapeout/signoff/layers/layers.hpp"
+
 namespace hefesto::tapeout::signoff::structure {
 
 namespace {
@@ -32,8 +34,6 @@ constexpr std::array<NamedLayer, 4> kBoundaryNames{{
     {"sg13cmos5l", "prBoundary.boundary", {189, 4}},
     {"gf180mcu", "PR_bndry", {0, 0}},
 }};
-
-constexpr std::array<std::string_view, 4> kFiveNanometreFamilies{"sky130", "gf180mcu", "ihp-sg13g2", "sg13cmos5l"};
 
 std::optional<std::uint64_t> number(std::string_view text) {
   std::uint64_t v = 0;
@@ -64,12 +64,8 @@ std::string file_stem(std::string_view path) {
 }
 
 std::optional<double> builtin_grid_nm(std::string_view family) noexcept {
-  for (const std::string_view f : kFiveNanometreFamilies) {
-    if (f == family) {
-      return 5.0;
-    }
-  }
-  return std::nullopt;
+  const auto grid = grid_for(family);  // the LAYERS table of Q-TAPEOUT-60
+  return grid ? std::optional<double>{static_cast<double>(*grid)} : std::nullopt;
 }
 
 std::optional<double> grid_nm_for(const ChecklistProfile& profile) noexcept {

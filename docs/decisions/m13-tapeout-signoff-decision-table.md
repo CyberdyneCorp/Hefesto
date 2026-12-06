@@ -74,6 +74,21 @@ Round 1 (CORE, STRUCT, GOLDEN) met behaviours no entry covered. Each was impleme
 | Q-TAPEOUT-95 | Structural pass limits on references, list repetitions and messages | input-limit | (a) referenced names count against 1e6 structures; lists past 16 instances summarised; 1e9 list instances per pass (TAPEOUT-SIGNOFF-105); 1e5 listed messages per item. Pre-approved. | Sign-off input safety and limits ("Modal list repetition reused by many elements") | R1 fix pass | approved 2026-12-02: (a) |
 | Q-TAPEOUT-96 | Final reports cannot be written | ambiguity | (a) run `incomplete`, reason `write-failed`; never `latest.json`; exit 3. | Run folders and report details ("Final reports cannot be written") | R1 fix pass | approved 2026-12-02: (a) |
 
+## Entries raised by round 2
+
+Raised by `m13-tapeout-signoff` round 2 (2026-12-06) and recorded in `docs/decisions/open-questions/TAPEOUT.md`. The plan reserved Q-TAPEOUT-145..154, which `m13-operations` took on origin/main first (Q-TAPEOUT-130..155), so the rows are 190..197; integration may renumber them. Each was approved under the user's standing rule of 2026-12-02 (follow the recommendation); Q-TAPEOUT-197 is a new input limit, pre-approved.
+
+| ID | Question | Kind | Approved option | Spec | Implemented by | Status |
+|---|---|---|---|---|---|---|
+| Q-TAPEOUT-190 | Where the export-dependent findings appear | ambiguity | (a) messages of `layers`, `cell-names` and `magic-drc`; a listing finding is a `warning` that turns a pass into `warning`. | Export-dependent findings ("A renamed cell turns a passing item into a warning") | R2 LAYERS | approved 2026-12-06: (a) |
+| Q-TAPEOUT-191 | The `signoff` command's PDK, run selection and stored profile | ambiguity | (a) `-pdk`, `-slot`, `-run`, `-out` on every subcommand; PDK from the PDK store; `profile.json` in the run folder. | Sign-off command and headless mode ("Status of a run uses the profile it ran with") | R2 CMD | approved 2026-12-06: (a) |
+| Q-TAPEOUT-192 | Technology without `drc(full)` | magic-difference | (a) keep the current style, as Magic does, with note TAPEOUT-SIGNOFF-256. | Magic DRC sign-off run ("Technology without drc(full)") | R2 ENGINE | approved 2026-12-06: (a) |
+| Q-TAPEOUT-193 | Unique match read from the LVS JSON file | ambiguity | (a) equal devices and nets, empty bad lists and properties, equal pins; no pair is no match. | LVS item ("LVS file without pairs") | R2 PROVIDERS | approved 2026-12-06: (a) |
+| Q-TAPEOUT-194 | `.lyrdb` items with several values or none | ambiguity | (a) first geometric value; an item without geometry is still a marker. | KLayout deck invocation and report import ("Report item without geometry") | R2 KLAYOUT | approved 2026-12-06: (a) |
+| Q-TAPEOUT-195 | Power pins in the pin item; ground pins | ambiguity | (a) power pins are not extra pins; `GND`/`VSS` names need `USE GROUND`. | Pin and power-pin checks ("Power pins are not extra pins") | R2 PINS | approved 2026-12-06: (a) |
+| Q-TAPEOUT-196 | Children a deck leaves behind; `klayout -v` | platform | (a) SIGKILL to the group after every run; 60 s for `klayout -v`. | KLayout deck invocation and report import ("Deck child processes") | R2 HOSTS | approved 2026-12-06: (a) |
+| Q-TAPEOUT-197 | New input limits of round 2 | input-limit | (a) sidecar 1 MiB, depth 64 (309); `signoff` 64 words of 4 096 bytes (602). Pre-approved. | Sign-off input safety and limits ("Oversized command word") | R2 KLAYOUT, CMD | approved 2026-12-06: (a) |
+
 ## Cited entries already resolved
 
 | ID | Question | Decision | Design sections | Status |

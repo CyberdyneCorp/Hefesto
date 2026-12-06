@@ -8,7 +8,7 @@ rule sets", "Fill recipe and rule-set data"; decisions Q-TAPEOUT-4..10,
 | File | Serves | Recipes | Rule sets |
 |---|---|---|---|
 | `sky130.json` | sky130A, sky130B | `sky130-fill` (default), `sky130-fill-extent` | `sky130-checkdensity` (default, exact), `sky130-precheck` |
-| `gf180mcu.json` | gf180mcuA..D | `gf180mcu-native` (default, provisional), `gf180mcu-metfill` | `gf180mcu-precheck` |
+| `gf180mcu.json` | gf180mcuA..D | `gf180mcu-native` (default), `gf180mcu-metfill` | `gf180mcu-precheck` |
 | `ihp.json` | ihp-sg13g2, ihp-sg13cmos5l | `ihp-native` | `ihp-density` |
 
 The build embeds these files in the core
@@ -30,10 +30,13 @@ values come from:
 - IHP-Open-PDK 5e6d592e (Apache-2.0): `density.drc`, `layers_def.drc` and
   `sg13g2_tech_default.json`.
 
-`gf180mcu-native` is provisional (target 0.50 per layer, 100 µm window and
-step; Q-TAPEOUT-123) until tasks.md 4.5 folds in the gf180mcu density deck's
-global rules (DCF.1b, PL.8, M1.4–M5.4, MT.3; Q-TAPEOUT-77), captured in
-TAPEOUT-FILL-DEN-10. The deck has no window rules (Q-TAPEOUT-7).
+`gf180mcu-precheck` holds the gf180mcu density deck's rules as
+TAPEOUT-FILL-DEN-10 captured them (gf180mcu_fd_pv 6290c634; tasks.md 4.5):
+global rules DCF.1b, DCF.1d, PL.8, M1.4–M5.4 and MT.3, and the region rule
+DCF.1a, listed but not measured natively (Q-TAPEOUT-235). The deck has no
+window rules (Q-TAPEOUT-7, Q-TAPEOUT-77), so `gf180mcu-native` fills each
+100 µm window (Q-TAPEOUT-123) to the global minimum of its layer (COMP 0.25,
+Poly2 0.14, Metal1–5 0.30).
 
 ## Format (schema 1)
 
@@ -58,7 +61,7 @@ recipe:     id, pdks[], default?, kind (magic-tiled-style | magic-paint-style | 
 layer:      name, paint_type? (magic-paint-style), gds [layer, datatype], drawn?, target? (native),
             lattice? {cell_um, pitch_um, drawn_spacing_um?, source} (native), on_request?, source?
 rule set:   id, pdks[], default?, kind (check-density | native), boundary[{name, gds}]?, rules[<rule>]
-rule:       id, layer, scope (global | window), window_um, step_um (window), min?, max?,
+rule:       id, layer, scope (global | window | region), window_um, step_um (window), min?, max?,
             blocking? (default: true when a bound is given), source
 source:     {file, ref, rule?, lines?}
 ```
