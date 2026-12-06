@@ -75,6 +75,32 @@ TEST_CASE("flow config needs -config when the design has several files", COMMAND
         "DIGITAL-CONFIG-028");
 }
 
+// Regression (round 2 integration, DF-RUN-03): the key word was always one
+// top-level key, so a value in a `pdk::` section could not be read or edited.
+TEST_CASE("flow config get|set a key in a pdk:: section (Q-DIGITAL-72)", COMMANDS) {
+  for (const bool compat : {true, false}) {
+    INFO(compat);
+    BlockSession s{compat};
+    const fs::path file = s.scratch.dir / "spm" / "config.yaml";
+    const std::string source =
+        "DESIGN_NAME: spm\nFP_CORE_UTIL: 50\npdk::sky130*:\n  FP_CORE_UTIL: 45 # sky130\n  CLOCK_PERIOD: 10.0\n";
+    write_file(file, source);
+    const std::string config = " -config " + file.string();
+    CHECK(s.session.run("flow config get pdk::sky130*.FP_CORE_UTIL" + config).value.to_string() == "45");
+    const auto set = s.session.run("flow config set pdk::sky130*.FP_CORE_UTIL 40" + config);
+    REQUIRE(set.ok());
+    CHECK(set.value.to_string() == "40");
+    std::string expected = source;
+    expected.replace(expected.find("45 # sky130"), 2, "40");
+    CHECK(read_file(file) == expected);
+    // The section's variable is checked against its catalogue type.
+    CHECK(first_error_code(s.session.run("flow config set pdk::sky130*.CLOCK_PERIOD fast" + config)) ==
+          "DIGITAL-CONFIG-003");
+    CHECK(first_error_code(s.session.run("flow config get pdk::gf180*.FP_CORE_UTIL" + config)) ==
+          "DIGITAL-CONFIG-057");
+  }
+}
+
 TEST_CASE("flow macro add writes the block's MACROS entry", COMMANDS) {
   BlockSession s;
   REQUIRE(s.import_final("spm_final").ok());

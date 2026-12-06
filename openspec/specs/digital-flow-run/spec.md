@@ -55,9 +55,11 @@ Compatibility: native
 - **THEN** after 60 s its process group SHALL be killed and the installation SHALL be marked unusable with `DIGITAL-RUN-002`
 
 ### Requirement: Design directory and configuration file
-A flow design SHALL be a directory that contains one LibreLane configuration file, `config.json`, `config.yaml` or `config.yml`. A directory with more than one of these SHALL require the user to pick one. Legacy `config.tcl` files SHALL be launchable but SHALL be read-only in the editor. Run directories SHALL be created by LibreLane under `<design dir>/runs/`.
+A flow design SHALL be a directory that contains one LibreLane configuration file, `config.json`, `config.yaml`, `config.yml` or a legacy `config.tcl`; a directory with more than one of these (a `config.tcl` next to a JSON or YAML file counts, Q-DIGITAL-61) SHALL require the user to pick one (`DIGITAL-CONFIG-002` listing them). Legacy `config.tcl` files SHALL be launchable but SHALL be read-only in the editor. Run directories SHALL be created by LibreLane under `<design dir>/runs/`.
 
 Hefesto SHALL offer a "new flow design" action that creates the directory with a minimal configuration holding `DESIGN_NAME`, `VERILOG_FILES`, `CLOCK_PORT` and `CLOCK_PERIOD`, with `VERILOG_FILES` written using the `dir::` prefix.
+
+With no values given, a new flow design SHALL use the folder name as `DESIGN_NAME`, `dir::src/<name>.v`, `clk` and 10 ns, written as JSON unless YAML is asked for; it SHALL be refused with `DIGITAL-CONFIG-058` when the folder already holds a configuration file, and nothing SHALL be written (Q-DIGITAL-58).
 
 Compatibility: native
 
@@ -68,6 +70,11 @@ Compatibility: native
 #### Scenario: New flow design
 - **WHEN** the user creates a flow design `counter` with Verilog file `src/counter.v`, clock port `clk` and period 10 ns, in JSON
 - **THEN** `config.json` SHALL contain `"DESIGN_NAME": "counter"`, `"VERILOG_FILES": ["dir::src/counter.v"]`, `"CLOCK_PORT": "clk"` and `"CLOCK_PERIOD": 10`
+
+#### Scenario: New flow design in a folder with a configuration
+- **GIVEN** a folder holding `config.yaml`
+- **WHEN** the user creates a flow design there
+- **THEN** it SHALL fail with `DIGITAL-CONFIG-058` and `config.yaml` SHALL be unchanged
 
 ### Requirement: Configuration editor
 Hefesto SHALL provide a structured editor for JSON and YAML configuration files that:
@@ -81,6 +88,8 @@ Hefesto SHALL provide a structured editor for JSON and YAML configuration files 
 Hefesto SHALL NOT evaluate preprocessor expressions itself; their effective values are taken from the run's `resolved.json` after a run (capability `digital-flow-results`). See Q-DIGITAL-8.
 
 The editor SHALL accept JSON and a YAML subset: block mappings and block sequences, one-line plain, single-quoted and double-quoted scalars, one-line flow sequences and flow mappings of scalars, and comments. A YAML file with any other construct (anchors, aliases, tags, multi-line scalars, several documents) SHALL open read-only with `DIGITAL-CONFIG-028` naming the line and the construct, and SHALL remain launchable (Q-DIGITAL-28).
+
+YAML scalars SHALL resolve as PyYAML (YAML 1.1) resolves them, and a repeated key SHALL be read and edited at its last occurrence (Q-DIGITAL-62). A new YAML key SHALL go right after the last line of its mapping's last entry, and collections SHALL be written in block style so the file stays inside the subset (Q-DIGITAL-63).
 
 Compatibility: native
 
@@ -97,8 +106,15 @@ Compatibility: native
 - **WHEN** the user enters `fast` for `CLOCK_PERIOD`, whose type is a number
 - **THEN** the editor SHALL refuse to save and SHALL report the expected type
 
+#### Scenario: YAML boolean words
+- **GIVEN** a `config.yaml` with `PDN_SKIPTRIM: yes`
+- **WHEN** it is opened
+- **THEN** `PDN_SKIPTRIM` SHALL be the boolean true, and setting a string `yes` elsewhere SHALL write `"yes"`
+
 ### Requirement: Macros in the configuration
 Hefesto SHALL let the user add an imported block (capability `digital-flow-block-import`) to the configuration's `MACROS` dictionary. The entry SHALL be keyed by the block name and SHALL list the block's views in the fields `gds`, `lef`, `vh`, `nl`, `pnl`, `spice`, `lib`, `spef`, `sdf` and `json_h`, omitting fields with no files. Each path SHALL be written relative to the design directory with the `dir::` prefix when the file lies inside the design directory, and as an absolute path otherwise. Instance placements MAY be added under `instances` as `{"<instance>": {"location": [x, y], "orientation": "<N|S|E|W|FN|FS|FE|FW>"}}`, with `x` and `y` in microns.
+
+Orientations SHALL be LibreLane's names (`DIGITAL-PLACE-002` otherwise), locations SHALL be numbers (`DIGITAL-CONFIG-003`), an entry of the same block SHALL be replaced in place, and `MACROS` SHALL be created at the end of the top level when missing (Q-DIGITAL-64).
 
 Compatibility: native
 
@@ -403,6 +419,8 @@ The flow SHALL be available to scripts and the console through the command `flow
 
 Each subcommand that starts a process SHALL go through Requirement "Consent and isolation". `hefesto-cli --flow-run <design dir> --allow-external-flow [run options]` (the options of `flow run`, plus `-resume <tag>`) SHALL run the flow headless and exit with status 0 when the run succeeded, 10 when it ended failed or completed with errors, and 1 for other errors. Results of `list`, `status` and `runs` SHALL be Tcl lists.
 
+`flow config` and `flow macro` act on `-design <dir>` (default: the current folder) or `-config <file>`; `flow config get` of a missing key fails with `DIGITAL-CONFIG-057`; `flow config set` reads its value by the key's catalogue type for `-version <v>` (default: the newest tested version) (Q-DIGITAL-57, -59). A dot in the key separates a path into a section: `pdk::sky130*.FP_CORE_UTIL` names `FP_CORE_UTIL` in the `pdk::sky130*` section, checked against that variable's type (Q-DIGITAL-72).
+
 Compatibility: native
 
 (Hefesto decision: docs/decisions/product.md#P-17)
@@ -419,6 +437,15 @@ Compatibility: native
 #### Scenario: Delete from a script
 - **WHEN** a headless script runs `flow delete spm/runs/RUN_1` without `-yes`
 - **THEN** nothing SHALL be deleted and the command SHALL fail naming the directory; with `-yes` the directory SHALL be deleted (Q-DIGITAL-71)
+
+#### Scenario: Get a missing key
+- **WHEN** `flow config get NOPE -design d` runs on a design without `NOPE`
+- **THEN** it SHALL fail with `DIGITAL-CONFIG-057`
+
+#### Scenario: Set a key in a PDK section
+- **GIVEN** a `config.yaml` whose `pdk::sky130*` section holds `FP_CORE_UTIL: 45`
+- **WHEN** `flow config set pdk::sky130*.FP_CORE_UTIL 40 -config config.yaml` runs
+- **THEN** only that value SHALL change to 40
 
 ### Requirement: LibreLane mechanisms (informative)
 Hefesto SHALL treat this requirement as a description of LibreLane, not as a constraint on Hefesto. LibreLane is a Python package (entry point `librelane`) distributed through Nix and PyPI, with an option to re-run itself in a container. Each step invokes its tool as a subprocess; Magic steps run `magic -dnull -noconsole -rcfile <MAGICRC> <wrapper.tcl>` with the step script passed in an environment variable; Netgen LVS runs `lvs` with `-blackbox -json`. Tools report metrics to LibreLane by printing lines `%OL_METRIC`, `%OL_METRIC_I` or `%OL_METRIC_F` followed by a name and value. Hefesto MAY differ from these mechanisms; they are recorded so that Hefesto's parsing and future compatibility work (Q-DIGITAL-7) have a reference.

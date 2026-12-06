@@ -150,6 +150,20 @@ CommandResult design_new(cmd::CommandContext& ctx, const cmd::Invocation& inv) {
 
 // --- flow config get|set -----------------------------------------------------------------
 
+// The key word as a path: `pdk::sky130*.FP_CORE_UTIL` names FP_CORE_UTIL in
+// the `pdk::sky130*` section (LibreLane variable names hold no dot;
+// Q-DIGITAL-72).
+cfg::ConfigPath key_path(const std::string& key) {
+  cfg::ConfigPath path;
+  std::size_t from = 0;
+  for (std::size_t dot = key.find('.'); dot != std::string::npos; dot = key.find('.', from)) {
+    path.push_back(key.substr(from, dot - from));
+    from = dot + 1;
+  }
+  path.push_back(key.substr(from));
+  return path;
+}
+
 CommandResult config_get(cmd::CommandContext& ctx, const Words& w) {
   auto path = chosen_config(ctx.services().files, w);
   if (!path) {
@@ -162,7 +176,7 @@ CommandResult config_get(cmd::CommandContext& ctx, const Words& w) {
   if (doc.value().read_only()) {
     return failed(*doc.value().read_only_reason());
   }
-  const cfg::ConfigNode* node = doc.value().get({w.positional[1]});
+  const cfg::ConfigNode* node = doc.value().get(key_path(w.positional[1]));
   if (node == nullptr) {
     return failed(diag::make(cfg::kConfigNoKey, path.value().string() + " has no key " + w.positional[1]));
   }
@@ -180,19 +194,19 @@ CommandResult config_set(cmd::CommandContext& ctx, const Words& w) {
   }
   const std::string version = w.value("-version", std::string{cfg::kNewestTestedVersion});
   const cfg::VariableCatalogue* catalogue = cfg::load_catalogue(version, cfg::config_flow(doc.value()));
-  const std::string& key = w.positional[1];
-  auto value = cfg::value_from_word(w.positional[2], catalogue != nullptr ? catalogue->find(key) : nullptr);
+  const cfg::ConfigPath key = key_path(w.positional[1]);
+  auto value = cfg::value_from_word(w.positional[2], catalogue != nullptr ? catalogue->find(key.back()) : nullptr);
   if (!value) {
     return failed(value.error());
   }
-  auto warnings = cfg::set_variable(doc.value(), {key}, value.value(), catalogue);
+  auto warnings = cfg::set_variable(doc.value(), key, value.value(), catalogue);
   if (!warnings) {
     return failed(warnings.error());
   }
   if (auto saved = cfg::save_config(ctx.services().files, path.value(), doc.value()); !saved) {
     return failed(saved.error());
   }
-  return with_notes(CommandResult::success(cmd::Value{cfg::tcl_text(*doc.value().get({key}))}), warnings.value());
+  return with_notes(CommandResult::success(cmd::Value{cfg::tcl_text(*doc.value().get(key))}), warnings.value());
 }
 
 CommandResult config_command(cmd::CommandContext& ctx, const cmd::Invocation& inv) {
