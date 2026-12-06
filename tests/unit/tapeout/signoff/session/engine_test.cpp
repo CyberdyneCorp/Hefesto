@@ -3,7 +3,7 @@
 //
 // The sign-off session, the Magic DRC item and the antenna item
 // (openspec/changes/m13-tapeout-signoff tasks.md 9.1-9.3; design D7,
-// Q-TAPEOUT-57, -59, -145). The PDK-backed tests read the pinned sky130A and
+// Q-TAPEOUT-57, -59, -192). The PDK-backed tests read the pinned sky130A and
 // gf180mcuD technology from .cache/pdks (scripts/fetch_pdk.py) and SKIP
 // without it; they replay TAPEOUT-SIGNOFF-09 and -12 against the captured
 // Magic outputs.

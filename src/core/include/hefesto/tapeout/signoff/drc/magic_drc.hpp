@@ -7,7 +7,7 @@
 //
 // collect_magic_drc runs, in the session (top loaded by load_top): `drc
 // style drc(full)` (a technology without that style keeps its current one
-// and the item notes it, TAPEOUT-SIGNOFF-256, Q-TAPEOUT-145), `drc
+// and the item notes it, TAPEOUT-SIGNOFF-256, Q-TAPEOUT-192), `drc
 // euclidean on`, the forced recheck of the whole top cell, the checker
 // until it is idle (polling `cancel` between squares; a cancel is
 // TAPEOUT-SIGNOFF-255), then the `drc listall why` groups. run_magic_drc

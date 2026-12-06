@@ -3,7 +3,7 @@
 //
 // The `signoff` command (capability tapeout-signoff-checklist "Sign-off
 // command and headless mode"; openspec/changes/m13-tapeout-signoff/design.md
-// D3 CMD, Q-TAPEOUT-67, -146):
+// D3 CMD, Q-TAPEOUT-67, -191, -197):
 //   signoff run [-profile <id|file>] [-out <dir>] [-lef <f>] [-verilog <f>]
 //               [-netlist <f>] [-pdk <variant>] [-slot <name>] <file>
 //   signoff status [<run-id>] [-out <dir>]

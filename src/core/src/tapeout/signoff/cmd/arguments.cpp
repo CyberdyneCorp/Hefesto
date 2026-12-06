@@ -2,7 +2,7 @@
 // Copyright 2026 The Hefesto Authors
 //
 // Argument parsing of the `signoff` command (see
-// hefesto/tapeout/signoff/cmd/command.hpp; Q-TAPEOUT-67, -146).
+// hefesto/tapeout/signoff/cmd/command.hpp; Q-TAPEOUT-67, -191, -197).
 //
 // Owner: CMD.
 

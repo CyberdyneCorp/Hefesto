@@ -14,7 +14,7 @@
 // - add_export_findings wraps the `cell-names` evaluator with the
 //   renamed-name finding.
 // - append_finding adds a finding's messages to an item: a `warning`
-//   finding turns a passing item into `warning` (Q-TAPEOUT-145).
+//   finding turns a passing item into `warning` (Q-TAPEOUT-190).
 //
 // Owner: LAYERS.
 

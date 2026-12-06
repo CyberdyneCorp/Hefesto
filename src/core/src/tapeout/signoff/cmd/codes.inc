@@ -4,7 +4,7 @@
 // TAPEOUT-SIGNOFF-600..649: the `signoff` command and `hefesto-cli
 // --signoff` (cmd/), included by tapeout/signoff/codes.inc
 // (openspec/changes/m13-tapeout-signoff/design.md D3, Q-TAPEOUT-63, -67,
-// -146). Documented in docs/diagnostics/codes/tapeout.md "Sign-off" >
+// -191, -197). Documented in docs/diagnostics/codes/tapeout.md "Sign-off" >
 // "CMD". No include guard: a table fragment.
 //
 // Owner: CMD.

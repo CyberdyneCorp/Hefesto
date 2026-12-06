@@ -15,5 +15,5 @@ HEFESTO_TAPEOUT_CODE("TAPEOUT-SIGNOFF-252", warning, "An item that reads the inp
 HEFESTO_TAPEOUT_CODE("TAPEOUT-SIGNOFF-253", info, "[INFO]: COUNT: <n>, the Magic DRC error count of the tt magic_drc.tcl report.")
 HEFESTO_TAPEOUT_CODE("TAPEOUT-SIGNOFF-254", error, "The Magic DRC text report (magic_drc.txt) cannot be written.")
 HEFESTO_TAPEOUT_CODE("TAPEOUT-SIGNOFF-255", warning, "The Magic DRC or antenna check was stopped because the run was cancelled; the item is not-run.")
-HEFESTO_TAPEOUT_CODE("TAPEOUT-SIGNOFF-256", info, "The technology has no DRC style drc(full); the Magic DRC item used its current style (Q-TAPEOUT-145).")
+HEFESTO_TAPEOUT_CODE("TAPEOUT-SIGNOFF-256", info, "The technology has no DRC style drc(full); the Magic DRC item used its current style (Q-TAPEOUT-192).")
 HEFESTO_TAPEOUT_CODE("TAPEOUT-SIGNOFF-257", info, "The antenna item's summary (violation areas found), or the failure of extract all or antennacheck.")

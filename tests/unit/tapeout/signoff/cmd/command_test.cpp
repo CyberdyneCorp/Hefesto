@@ -2,7 +2,7 @@
 // Copyright 2026 The Hefesto Authors
 //
 // The `signoff` command (openspec/changes/m13-tapeout-signoff tasks.md 14.1;
-// design D3 CMD, Q-TAPEOUT-56, -62, -67, -146): one test per subcommand and
+// design D3 CMD, Q-TAPEOUT-56, -62, -67, -191, -197): one test per subcommand and
 // per argument error, through the dispatcher on an in-memory file system.
 //
 // Owner: CMD.

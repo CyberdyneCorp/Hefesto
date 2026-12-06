@@ -3,7 +3,7 @@
 //
 // `.lyp` reader, grid and path table, layer item and export-dependent
 // findings (openspec/changes/m13-tapeout-signoff tasks.md 8.2-8.4; design
-// D9, Q-TAPEOUT-59, -60, -63, -145). Native: one behaviour in both
+// D9, Q-TAPEOUT-59, -60, -63, -190). Native: one behaviour in both
 // magic-compat modes; the caps are tested at and one past each limit.
 //
 // Owner: LAYERS.
@@ -165,7 +165,7 @@ TEST_CASE("a same-session export lists renamed cells and dropped types",
   CHECK(so::export_findings(context)[0].result == so::Result::pass);
 }
 
-TEST_CASE("a warning finding turns a passing item into a warning (Q-TAPEOUT-145)",
+TEST_CASE("a warning finding turns a passing item into a warning (Q-TAPEOUT-190)",
           "[cap:tapeout-signoff-checklist][req:Export-dependent findings]") {
   so::ItemOutcome outcome;
   outcome.result = so::Result::pass;

@@ -1485,3 +1485,85 @@ Rows Q-TAPEOUT-125 to -155 were raised on 2026-12-06 by the plan `openspec/chang
   - (b) Build them now.
 - Recommendation: (a). There is no iPad shell before M14.
 - Resolution: approved 2026-12-06 with (a): the coverage report lists the iPadOS requirements as M14.
+
+<!-- Q-TAPEOUT-190..197: raised by m13-tapeout-signoff round 2 (2026-12-06). The range 145..154 the round plan assigned was taken on origin/main by m13-operations (Q-TAPEOUT-130..155), so the rows start at 190 to stay clear of the other tapeout round-2 workstreams; integration may renumber. -->
+
+### Q-TAPEOUT-190: How the export-dependent findings appear in a run
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-signoff` round 2 (LAYERS).
+- Question: Q-TAPEOUT-59 defines the three findings (types dropped on export, cells renamed on export, input layers not read) but not where they appear in the 17-item checklist, how a finding changes its item's result, or which reason the dropped-type finding gives for a file this session did not export.
+- Options:
+  - (a) Each finding is reported as messages of the item it belongs to: dropped types on `layers`, renamed cells on `cell-names`, unread input layers on `magic-drc` (whose read-back finds them). A finding that lists something is a `warning`: it turns a passing item into `warning` and leaves a failing one as it is. A finding without its source adds a `not-applicable (<reason>)` message (TAPEOUT-SIGNOFF-225) and changes nothing. The dropped-type finding needs the same-session export first ("file not exported in this session"), then the loaded top cell ("no layout loaded").
+  - (b) Three extra checklist items (`layers:dropped-types`, ...), each with its own result.
+- Recommendation: (a). The profile's item list and the program check names stay as the spec lists them, and a finding can never turn an item into a pass.
+- Resolution: approved 2026-12-06 with (a). `layers/evaluator.cpp` (`append_finding`, `add_export_findings`) and `session/evaluators.cpp`; spec scenario "A renamed cell turns a passing item into a warning" (Requirement "Export-dependent findings"); tests "a warning finding turns a passing item into a warning (Q-TAPEOUT-190)" and "Headless run of a foreign file" in `tests/unit/tapeout/signoff/layers/layers_test.cpp`. Native: one behaviour in both modes.
+
+### Q-TAPEOUT-191: The `signoff` command's PDK, run selection and stored profile
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-signoff` round 2 (CMD).
+- Question: Q-TAPEOUT-67 lists the subcommands but not how `signoff run` finds the pinned PDK, how a variant is chosen when a profile allows several, which run `waive` and `attach` act on, or how a later `status` knows the profile a run used.
+- Options:
+  - (a) `signoff run` takes the extra options `-pdk <variant>` (default: the profile's first variant) and `-slot <name>` (the profile slot); the PDK comes from the session's PDK store (`find_technology(<variant>)`, i.e. `<root>/<variant>/libs.tech/magic/<variant>.tech`), the version hash from a `versions/<hash>/` part of that path. `waive`, `unwaive`, `attach` and `status` act on the run `latest.json` names unless `-run <id>` (or, for `status`, the run id) is given; `-out` (default `signoff`) is accepted by every subcommand. Each run folder keeps the profile text it ran with as `profile.json`. Results: `run` gives `{<run-id> ready|not-ready|incomplete {<blocking>}}`.
+  - (b) Only the spec's options; the PDK from a project setting.
+- Recommendation: (a). It works headless without a project and keeps a run self-describing for later `status`, `waive` and `attach` calls.
+- Resolution: approved 2026-12-06 with (a). `cmd/` (`run_command.cpp`, `support.cpp`, `command.cpp`); spec scenario "Status of a run uses the profile it ran with" (Requirement "Sign-off command and headless mode"); tests in `tests/unit/tapeout/signoff/cmd/command_test.cpp`. Native. Open: the generic gf180mcu profile lists `gf180mcuA` first, so `-pdk gf180mcuD` is needed for the spec's variant until the profile order is changed.
+
+### Q-TAPEOUT-192: A technology without the DRC style `drc(full)`
+- Kind: magic-difference
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation; magic-compat ON copies the reference). Raised by `m13-tapeout-signoff` round 2 (ENGINE).
+- Question: tt's `magic_drc.tcl` runs `drc style drc(full)`. In a technology without that style Magic prints an error and keeps its current style. What does the Magic DRC item do?
+- Options:
+  - (a) Keep the current style, as Magic does, and add the note TAPEOUT-SIGNOFF-256 to the item; the item's result comes from the check as usual. The same in both modes (the note is Hefesto's addition).
+  - (b) Fail the item.
+- Recommendation: (a). It copies the reference run, and the note keeps the substitution visible.
+- Resolution: approved 2026-12-06 with (a). `drc/magic_drc.cpp`; spec scenario "Technology without drc(full)" (Requirement "Magic DRC sign-off run").
+
+### Q-TAPEOUT-193: How the LVS item reads a unique match from the JSON file
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-signoff` round 2 (PROVIDERS).
+- Question: Q-TAPEOUT-64 passes the LVS item "only on the unique-match classification of `lvs-reports`", but the JSON file of `lvs -json` holds the lists, not the classification.
+- Options:
+  - (a) A compared pair is a unique match when its circuit 1 and circuit 2 device lists and net counts are equal, its `badnets`, `badelements` and `properties` lists are empty and its two pin lists are equal; the item passes when every pair is, and fails (or warns, on a warning item) otherwise, with one message per pair; a file with no pair is no match.
+  - (b) Run `lvs` again in list mode and read the classification from the command result.
+- Recommendation: (a). The file is the evidence the item links, and these are the conditions under which netgen prints "Circuits match uniquely." without further lists.
+- Resolution: approved 2026-12-06 with (a). `providers/providers.cpp` (`read_lvs_json`, `lvs_outcome`); spec scenario "LVS file without pairs" (Requirement "LVS item"); test "LVS mismatch".
+
+### Q-TAPEOUT-194: `.lyrdb` items with several values or none
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-signoff` round 2 (KLAYOUT).
+- Question: Q-TAPEOUT-62 makes each `<item>` one marker, but an item can carry several `<value>`s, values without geometry (`float:`) or none at all, and its category path can be quoted (`'M2.b'.'sub'`).
+- Options:
+  - (a) The marker takes the first value with geometry; values without geometry are ignored; an item with none is still a marker (kind `point`, no points), so it still fails the item; a quoted category path is unquoted segment by segment and joined with `.`; a polygon's holes are dropped (its hull is the marker).
+  - (b) One marker per geometric value.
+- Recommendation: (a). The marker count equals KLayout's item count, which is what the program's precheck counts.
+- Resolution: approved 2026-12-06 with (a). `klayout/lyrdb.cpp`; spec scenario "Report item without geometry" (Requirement "KLayout deck invocation and report import"); test "read_lyrdb maps categories, cells and every value kind to database units".
+
+### Q-TAPEOUT-195: Power pins in the pin item, and which power pins are ground
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-signoff` round 2 (PINS).
+- Question: the pin item fails on "extra pins", but a Tiny Tapeout template has no power pins while the LEF must have them; and the power-pin item needs to know which pins must be `USE GROUND`.
+- Options:
+  - (a) LEF pins with `USE POWER`/`USE GROUND`, or named in the profile's power pins, are not extra pins; a power pin whose name holds `GND` or `VSS` must be `USE GROUND`, any other `USE POWER` (tt's `VGND`, `VDPWR`, `VAPWR`).
+  - (b) Power pins listed in the template only.
+- Recommendation: (a). It matches tt's `pin_check.py` and `power_pin_check` on the program's own templates (TAPEOUT-SIGNOFF-08).
+- Resolution: approved 2026-12-06 with (a). `pins/pins.cpp`; spec scenario "Power pins are not extra pins" (Requirement "Pin and power-pin checks"); test "TAPEOUT-SIGNOFF-08 replay: missing and moved template pins".
+
+### Q-TAPEOUT-196: Children a deck leaves behind, and the version probe
+- Kind: platform
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-signoff` round 2 (HOSTS).
+- Question: Q-TAPEOUT-61 stops the deck's process group on timeout and cancel. What about children still running when the deck exits normally, and how long may `klayout -v` take?
+- Options:
+  - (a) After every run the runner sends SIGKILL to the deck's process group, so no child outlives it; `klayout -v` has a 60 s timeout, and a failure there makes the deck items `not-run` with the "needs a desktop with KLayout" note.
+  - (b) Leave such children running.
+- Recommendation: (a). A sign-off run must not leave processes behind, and a hanging `klayout -v` must not hold the run.
+- Resolution: approved 2026-12-06 with (a). `src/cli/external_tool_runner_posix.cpp`, `klayout/evaluator.cpp`; spec scenario "Deck child processes" (Requirement "KLayout deck invocation and report import"); test "the POSIX runner stops a deck and its children on timeout and on cancel".
+
+### Q-TAPEOUT-197: New input limits of round 2
+- Kind: input-limit
+- Status: approved 2026-12-06 (pre-approved: new crafted-input resource limits in both modes take the recommended value). Raised by `m13-tapeout-signoff` round 2.
+- Question: two inputs had no cap: the report sidecar `<report>.meta.json` an attach reads, and the words of the `signoff` command.
+- Options:
+  - (a) A sidecar is at most 1 MiB and nested at most 64 levels (TAPEOUT-SIGNOFF-309); `signoff` reads at most 64 words of at most 4 096 bytes each, with no NUL byte (TAPEOUT-SIGNOFF-602). Both modes.
+  - (b) No caps.
+- Recommendation: (a). Real sidecars are a hundred bytes and real command lines a dozen words.
+- Resolution: approved 2026-12-06 with (a). Spec scenario "Oversized command word" (Requirement "Sign-off input safety and limits"); tests "sidecars round-trip and malformed sidecars are refused" and "signoff argument errors".
