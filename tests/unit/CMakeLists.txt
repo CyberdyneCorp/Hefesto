@@ -119,6 +119,10 @@ if(TARGET hefesto_platform_net)
   add_subdirectory(net)  # INTEGRATION: the HTTPS Fetcher (URLSession, libcurl)
 endif()
 
+if(TARGET hefesto_platform_crypto)
+  add_subdirectory(platform/crypto)  # CRYPTO (m13-operations 3.3): Ed25519 and SHA-256
+endif()
+
 if(HEFESTO_BUILD_DESKTOP)
   foreach(_area IN ITEMS render shell)
     if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${_area}/CMakeLists.txt")
