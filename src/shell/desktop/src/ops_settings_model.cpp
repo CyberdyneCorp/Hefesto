@@ -44,14 +44,8 @@ std::vector<CrashReportRow> parse_crash_report_list(std::string_view text) {
   for (std::string line; std::getline(in, line);) {
     std::vector<std::string> words = words_of(line);
     if (words.size() < kMinListWords) continue;
-    CrashReportRow row;
-    row.id = words.front();
-    row.process = words.back();
-    for (std::size_t i = 1; i + 1 < words.size(); ++i) {
-      if (!row.time.empty()) row.time += ' ';
-      row.time += words[i];
-    }
-    rows.push_back(std::move(row));
+    // `crashreport list`: `<id> <UTC time> <process> <crash kind>`.
+    rows.push_back(CrashReportRow{words[0], words[1], words[2]});
   }
   return rows;
 }

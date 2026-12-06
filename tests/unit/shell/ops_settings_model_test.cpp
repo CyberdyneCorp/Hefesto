@@ -73,14 +73,16 @@ TEST_CASE("Site layer cannot enable sending: an unset user value shows the defau
 
 TEST_CASE("Crash report list parses `crashreport list` and issues Show and Delete", STORAGE_REQ) {
   const std::string text =
-      "5f0c2a9e-7d41-4b8e-9a63-0e2f1c7b9d04 2026-12-06 14:03 hefesto\n"
+      // Regression: the core prints `<id> <time> <process> <kind>`; the
+      // kind was read as the process.
+      "5f0c2a9e-7d41-4b8e-9a63-0e2f1c7b9d04 2026-12-06T14:03:00Z hefesto SIGSEGV\n"
       "\n"
-      "a81d4410-0000-4000-8000-000000000001 2026-12-01 09:47 hefesto-simd\n"
+      "a81d4410-0000-4000-8000-000000000001 2026-12-01T09:47:00Z hefesto-simd uncaught-exception\n"
       "bad line\n";
   CrashReportListModel list;
   list.set_rows(parse_crash_report_list(text));
   REQUIRE(list.rows().size() == 2);
-  CHECK(list.rows()[0] == CrashReportRow{"5f0c2a9e-7d41-4b8e-9a63-0e2f1c7b9d04", "2026-12-06 14:03", "hefesto"});
+  CHECK(list.rows()[0] == CrashReportRow{"5f0c2a9e-7d41-4b8e-9a63-0e2f1c7b9d04", "2026-12-06T14:03:00Z", "hefesto"});
   const CrashReportListView view = list.view();
   CHECK(view.rows[1].short_id == "a81d4410");
   CHECK(view.rows[1].process == "hefesto-simd");

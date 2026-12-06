@@ -63,8 +63,8 @@ struct CrashReportRow {
 };
 
 /// Rows from the text `crashreport list` printed: one report per line,
-/// "<id> <time...> <process>" (the id first, the process last, the time in
-/// between); blank lines and lines with fewer than three words are skipped.
+/// "<id> <UTC time> <process> <crash kind>" (ops::crash::Store::list); blank
+/// lines and lines with fewer than three words are skipped.
 [[nodiscard]] std::vector<CrashReportRow> parse_crash_report_list(std::string_view text);
 
 struct PrivacyPaneView {
