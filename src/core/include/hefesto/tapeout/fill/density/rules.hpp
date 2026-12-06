@@ -36,6 +36,7 @@
 
 #include "hefesto/db/cell.hpp"
 #include "hefesto/db/geometry.hpp"
+#include "hefesto/db/plane.hpp"
 #include "hefesto/diag/diagnostic.hpp"
 #include "hefesto/diag/outcome.hpp"
 #include "hefesto/mask/style/style.hpp"
@@ -100,16 +101,23 @@ struct BackupEdges {
                                                     BackupEdges backup = {});
 
 /// Areas over a grid of cells, summed in prefix sums, so the area under any
-/// rectangle whose edges are grid lines costs O(1). Areas are kept doubled
-/// in 64-bit integers so a split tile's half is exact.
+/// rectangle whose edges are grid lines costs O(1). Rectangle areas are kept
+/// doubled in 64-bit integers (exact); the triangles of split tiles are
+/// clipped exactly to each cell they overlap and kept apart in doubles
+/// (their clipped areas are rational).
 class AreaGrid {
  public:
   /// Grid lines (sorted and deduplicated here).
   AreaGrid(std::vector<db::Coord> xs, std::vector<db::Coord> ys);
 
-  /// Adds `rect` (a split tile: half of it, spread over the cells it
-  /// overlaps in proportion to the overlap). Call before finish().
-  void add(const db::Rect& rect, bool half = false);
+  /// Adds `rect`. Call before finish().
+  void add(const db::Rect& rect);
+  /// Adds the triangle of the split tile `tile` on the `right_side` of its
+  /// `diagonal` (db::TileView's convention), each cell getting exactly the
+  /// part of the triangle inside it. Call before finish().
+  void add_triangle(const db::Rect& tile, db::Diagonal diagonal, bool right_side);
+  /// Adds a solid tile of a plane: its rectangle or its triangle.
+  void add(const db::TileView& tile);
   /// Builds the prefix sums; add() must not follow.
   void finish();
   /// The area (not doubled) under `area`, whose edges must be grid lines;
@@ -117,14 +125,21 @@ class AreaGrid {
   [[nodiscard]] double area(const db::Rect& area) const;
 
  private:
+  /// The cells [x0, x1) x [y0, y1) that `r` (clipped to the grid) overlaps.
+  struct Span {
+    db::Rect clipped;
+    std::size_t x0, x1, y0, y1;
+  };
+  [[nodiscard]] std::optional<Span> span_of(const db::Rect& rect) const;
   [[nodiscard]] std::size_t cell(std::size_t ix, std::size_t iy) const noexcept { return iy * nx_ + ix; }
-  void add_row(const db::Rect& r, std::size_t iy, std::size_t ix0, std::size_t ix1, bool half);
+  void add_row(const db::Rect& r, std::size_t iy, std::size_t ix0, std::size_t ix1);
 
   std::vector<db::Coord> xs_;
   std::vector<db::Coord> ys_;
   std::size_t nx_ = 0;  // cells per row (xs_.size() - 1)
   std::size_t ny_ = 0;
-  std::vector<std::int64_t> sums_;  // (nx_+1) x (ny_+1) after finish(); per cell before
+  std::vector<std::int64_t> sums_;    // (nx_+1) x (ny_+1) after finish(); per cell before
+  std::vector<double> triangles_;     // the same for the split tiles' triangles (not doubled)
   bool finished_ = false;
 };
 

@@ -119,12 +119,43 @@ TEST_CASE("the area grid measures windows from prefix sums", kRules) {
   fill::AreaGrid grid({0, 400, 800, 1000, 200}, {0, 200, 800, 1000});
   grid.add(db::Rect{0, 0, 500, 500});
   grid.add(db::Rect{900, 900, 1100, 1100});  // clipped to the grid
-  grid.add(db::Rect{0, 900, 100, 1000}, true);  // a split tile: half
+  grid.add_triangle(db::Rect{0, 900, 100, 1000}, db::Diagonal::nw_se, false);  // a split tile: half
   grid.finish();
   CHECK(grid.area(db::Rect{0, 0, 800, 800}) == 250'000.0);
   CHECK(grid.area(db::Rect{200, 200, 1000, 1000}) == 300.0 * 300.0 + 100.0 * 100.0);
   CHECK(grid.area(db::Rect{0, 0, 1000, 1000}) == 250'000.0 + 10'000.0 + 5'000.0);
   CHECK(grid.area(db::Rect{0, 0, 801, 800}) == 0.0);  // not on grid lines
+}
+
+TEST_CASE("a split tile crossing window edges counts its triangle in each window", kRules) {
+  // Q-TAPEOUT-236: the triangle (100,100) (100,300) (300,100), below the
+  // `\` diagonal of the 200 x 200 tile, over windows 200 units wide.
+  const std::vector<db::Coord> lines{0, 200, 400};
+  fill::AreaGrid below(lines, lines);
+  below.add_triangle(db::Rect{100, 100, 300, 300}, db::Diagonal::nw_se, false);
+  below.finish();
+  CHECK(below.area(db::Rect{0, 0, 200, 200}) == 10'000.0);  // the whole corner square
+  CHECK(below.area(db::Rect{200, 0, 400, 200}) == 5'000.0);
+  CHECK(below.area(db::Rect{0, 200, 200, 400}) == 5'000.0);
+  CHECK(below.area(db::Rect{200, 200, 400, 400}) == 0.0);  // none of the triangle
+  CHECK(below.area(db::Rect{0, 0, 400, 400}) == 20'000.0);
+  // The other side of `\`, and the right (lower) side of `/`, as plane tiles.
+  fill::AreaGrid above(lines, lines);
+  db::TileView tile;
+  tile.area = db::Rect{100, 100, 300, 300};
+  tile.split = true;
+  tile.diagonal = db::Diagonal::nw_se;
+  tile.right_side = true;
+  above.add(tile);
+  above.finish();
+  CHECK(above.area(db::Rect{200, 200, 400, 400}) == 10'000.0);
+  CHECK(above.area(db::Rect{0, 0, 200, 200}) == 0.0);
+  fill::AreaGrid slash(lines, lines);
+  slash.add_triangle(db::Rect{100, 100, 300, 300}, db::Diagonal::ne_sw, true);
+  slash.finish();
+  CHECK(slash.area(db::Rect{200, 0, 400, 200}) == 10'000.0);
+  CHECK(slash.area(db::Rect{0, 200, 200, 400}) == 0.0);
+  CHECK(slash.area(db::Rect{0, 0, 200, 200}) == 5'000.0);
 }
 
 TEST_CASE("sky130 met2 over-density", kRules) {

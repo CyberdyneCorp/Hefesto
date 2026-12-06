@@ -205,6 +205,53 @@ std::vector<db::Point> window_origins(const db::Rect& region, db::Coord size, db
 
 // ---- AreaGrid -----------------------------------------------------------------
 
+namespace {
+
+/// ∫ (clamp(f(x), lo, hi) - lo) dx over [a, b] for f(x) = y0 + slope * (x - x0):
+/// the area under the line inside the band [lo, hi]. The clamp's corners are
+/// break points, so each piece is a trapezoid.
+double area_below(double a, double b, double x0, double y0, double slope, double lo, double hi) {
+  std::vector<double> points{a, b};
+  if (slope != 0.0) {
+    for (const double level : {lo, hi}) {
+      const double x = x0 + (level - y0) / slope;
+      if (x > a && x < b) {
+        points.push_back(x);
+      }
+    }
+  }
+  std::sort(points.begin(), points.end());
+  const auto height = [&](double x) { return std::clamp(y0 + slope * (x - x0), lo, hi) - lo; };
+  double total = 0.0;
+  for (std::size_t i = 0; i + 1 < points.size(); ++i) {
+    total += (height(points[i]) + height(points[i + 1])) * (points[i + 1] - points[i]) / 2.0;
+  }
+  return total;
+}
+
+/// The part of the triangle of `tile` (right side of `diagonal` when
+/// `right_side`) inside `cell`. `\` (nw_se) runs from the top-left corner
+/// to the bottom-right one and its right side is above it; `/` (ne_sw)
+/// runs from the bottom-left corner to the top-right one and its right
+/// side is below it (db::Plane::type_at).
+double triangle_in(const db::Rect& tile, db::Diagonal diagonal, bool right_side, const db::Rect& cell) {
+  const double a = std::max(tile.x0, cell.x0);
+  const double b = std::min(tile.x1, cell.x1);
+  const double lo = std::max(tile.y0, cell.y0);
+  const double hi = std::min(tile.y1, cell.y1);
+  if (b <= a || hi <= lo) {
+    return 0.0;
+  }
+  const double slope = static_cast<double>(tile.height()) / static_cast<double>(tile.width());
+  const bool nw_se = diagonal == db::Diagonal::nw_se;
+  const double below = nw_se ? area_below(a, b, tile.x0, tile.y1, -slope, lo, hi)
+                             : area_below(a, b, tile.x0, tile.y0, slope, lo, hi);
+  const bool above = nw_se == right_side;
+  return above ? (b - a) * (hi - lo) - below : below;
+}
+
+}  // namespace
+
 AreaGrid::AreaGrid(std::vector<db::Coord> xs, std::vector<db::Coord> ys) : xs_(std::move(xs)), ys_(std::move(ys)) {
   for (std::vector<db::Coord>* lines : {&xs_, &ys_}) {
     std::sort(lines->begin(), lines->end());
@@ -213,35 +260,57 @@ AreaGrid::AreaGrid(std::vector<db::Coord> xs, std::vector<db::Coord> ys) : xs_(s
   nx_ = xs_.size() > 1 ? xs_.size() - 1 : 0;
   ny_ = ys_.size() > 1 ? ys_.size() - 1 : 0;
   sums_.assign(nx_ * ny_, 0);
+  triangles_.assign(nx_ * ny_, 0.0);
 }
 
-void AreaGrid::add_row(const db::Rect& r, std::size_t iy, std::size_t ix0, std::size_t ix1, bool half) {
+std::optional<AreaGrid::Span> AreaGrid::span_of(const db::Rect& rect) const {
+  if (finished_ || nx_ == 0 || ny_ == 0) {
+    return std::nullopt;
+  }
+  const db::Rect r{std::max(rect.x0, xs_.front()), std::max(rect.y0, ys_.front()), std::min(rect.x1, xs_.back()),
+                   std::min(rect.y1, ys_.back())};
+  if (r.x1 <= r.x0 || r.y1 <= r.y0) {
+    return std::nullopt;
+  }
+  return Span{r, index_of(xs_, r.x0 + 1) - 1, index_of(xs_, r.x1), index_of(ys_, r.y0 + 1) - 1, index_of(ys_, r.y1)};
+}
+
+void AreaGrid::add_row(const db::Rect& r, std::size_t iy, std::size_t ix0, std::size_t ix1) {
   const std::int64_t cy0 = std::max<std::int64_t>(r.y0, ys_[iy]);
   const std::int64_t cy1 = std::min<std::int64_t>(r.y1, ys_[iy + 1]);
   for (std::size_t ix = ix0; ix < ix1; ++ix) {
     const std::int64_t cx0 = std::max<std::int64_t>(r.x0, xs_[ix]);
     const std::int64_t cx1 = std::min<std::int64_t>(r.x1, xs_[ix + 1]);
-    const std::int64_t twice = 2 * (cx1 - cx0) * (cy1 - cy0);
-    sums_[cell(ix, iy)] += half ? twice / 2 : twice;
+    sums_[cell(ix, iy)] += 2 * (cx1 - cx0) * (cy1 - cy0);
   }
 }
 
-void AreaGrid::add(const db::Rect& rect, bool half) {
-  if (finished_ || nx_ == 0 || ny_ == 0) {
+void AreaGrid::add(const db::Rect& rect) {
+  if (const auto s = span_of(rect)) {
+    for (std::size_t iy = s->y0; iy < s->y1; ++iy) {
+      add_row(s->clipped, iy, s->x0, s->x1);
+    }
+  }
+}
+
+void AreaGrid::add_triangle(const db::Rect& tile, db::Diagonal diagonal, bool right_side) {
+  const auto s = span_of(tile);
+  if (!s) {
     return;
   }
-  const db::Rect r{std::max(rect.x0, xs_.front()), std::max(rect.y0, ys_.front()), std::min(rect.x1, xs_.back()),
-                   std::min(rect.y1, ys_.back())};
-  if (r.x1 <= r.x0 || r.y1 <= r.y0) {
-    return;
+  for (std::size_t iy = s->y0; iy < s->y1; ++iy) {
+    for (std::size_t ix = s->x0; ix < s->x1; ++ix) {
+      const db::Rect c{xs_[ix], ys_[iy], xs_[ix + 1], ys_[iy + 1]};
+      triangles_[cell(ix, iy)] += triangle_in(tile, diagonal, right_side, c);
+    }
   }
-  // The cells [ix0, ix1) x [iy0, iy1) the rectangle overlaps.
-  const std::size_t ix0 = index_of(xs_, r.x0 + 1) - 1;
-  const std::size_t ix1 = index_of(xs_, r.x1);
-  const std::size_t iy0 = index_of(ys_, r.y0 + 1) - 1;
-  const std::size_t iy1 = index_of(ys_, r.y1);
-  for (std::size_t iy = iy0; iy < iy1; ++iy) {
-    add_row(r, iy, ix0, ix1, half);
+}
+
+void AreaGrid::add(const db::TileView& tile) {
+  if (tile.split) {
+    add_triangle(tile.area, tile.diagonal, tile.right_side);
+  } else {
+    add(tile.area);
   }
 }
 
@@ -249,15 +318,18 @@ void AreaGrid::finish() {
   if (finished_) {
     return;
   }
-  std::vector<std::int64_t> prefix((nx_ + 1) * (ny_ + 1), 0);
   const std::size_t w = nx_ + 1;
+  std::vector<std::int64_t> prefix(w * (ny_ + 1), 0);
+  std::vector<double> tri_prefix(w * (ny_ + 1), 0.0);
   for (std::size_t iy = 0; iy < ny_; ++iy) {
     for (std::size_t ix = 0; ix < nx_; ++ix) {
-      prefix[(iy + 1) * w + ix + 1] =
-          sums_[cell(ix, iy)] + prefix[iy * w + ix + 1] + prefix[(iy + 1) * w + ix] - prefix[iy * w + ix];
+      const std::size_t at = (iy + 1) * w + ix + 1;
+      prefix[at] = sums_[cell(ix, iy)] + prefix[at - w] + prefix[at - 1] - prefix[at - w - 1];
+      tri_prefix[at] = triangles_[cell(ix, iy)] + tri_prefix[at - w] + tri_prefix[at - 1] - tri_prefix[at - w - 1];
     }
   }
   sums_ = std::move(prefix);
+  triangles_ = std::move(tri_prefix);
   finished_ = true;
 }
 
@@ -275,8 +347,10 @@ double AreaGrid::area(const db::Rect& area) const {
     return 0.0;
   }
   const std::size_t w = nx_ + 1;
-  const std::int64_t twice = sums_[iy1 * w + ix1] - sums_[iy0 * w + ix1] - sums_[iy1 * w + ix0] + sums_[iy0 * w + ix0];
-  return static_cast<double>(twice) / 2.0;
+  const auto under = [&](const auto& sums) {
+    return sums[iy1 * w + ix1] - sums[iy0 * w + ix1] - sums[iy1 * w + ix0] + sums[iy0 * w + ix0];
+  };
+  return static_cast<double>(under(sums_)) / 2.0 + under(triangles_);
 }
 
 // ---- boundary -------------------------------------------------------------------

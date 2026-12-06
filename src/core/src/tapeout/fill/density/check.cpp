@@ -387,7 +387,7 @@ class NativeRun {
     const std::vector<db::Coord> ys = axis_origins(region_.y0, region_.y1, size, step_size, true);
     AreaGrid grid(edges(xs, size, region_.x1), edges(ys, size, region_.y1));
     for (const db::TileView& t : merged.solid_tiles()) {
-      grid.add(t.area, t.split);
+      grid.add(t);
     }
     grid.finish();
     for (const db::Coord y : ys) {
