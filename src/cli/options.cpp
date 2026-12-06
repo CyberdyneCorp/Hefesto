@@ -29,6 +29,7 @@ class ArgParser {
     check_shuttle();
     check_netlist();
     check_block_import();
+    check_digital_results();
     return std::move(result_);
   }
 
@@ -86,7 +87,8 @@ class ArgParser {
     } else if (is_option(arg, "--strip-reflibs")) {
       set_value(arg, "--strip-reflibs",
                 [this](std::string_view v) { result_.options.strip_reflibs = std::filesystem::path{v}; });
-    } else if (!parse_netlist_option(arg) && !parse_shuttle_option(arg) && !parse_block_import_option(arg)) {
+    } else if (!parse_netlist_option(arg) && !parse_shuttle_option(arg) && !parse_block_import_option(arg) &&
+               !parse_digital_results_option(arg)) {
       fail("unknown option '" + std::string{arg} + "'");
     }
   }
@@ -275,6 +277,56 @@ class ArgParser {
     result_.options.block_import = block_import_;
   }
 
+  // --flow-results <run dir>, --json and --macro-export <cell> <dir>
+  // (m10-digital-flow tasks 11.9, 12.7); false when `arg` is none of them.
+  bool parse_digital_results_option(std::string_view arg) {
+    if (is_option(arg, "--flow-results")) {
+      set_value(arg, "--flow-results", [this](std::string_view v) { flow_results_.run_dir = std::string{v}; });
+      flow_results_given_ = true;
+    } else if (arg == "--json") {
+      flow_results_.json = true;
+    } else if (is_option(arg, "--macro-export")) {
+      set_value(arg, "--macro-export", [this](std::string_view v) { macro_export_.cell = std::string{v}; });
+      if (index_ < args_.size()) {
+        macro_export_.dir = std::string{args_[index_++]};
+      } else {
+        fail("--macro-export expects <cell> <dir>");
+      }
+      macro_export_given_ = true;
+    } else {
+      return false;
+    }
+    return true;
+  }
+
+  // Each takes no scripts, layout files, --magic or other run modes; --json needs --flow-results.
+  void check_digital_results() {
+    if (result_.error) {
+      return;
+    }
+    const auto& o = result_.options;
+    if (flow_results_.json && !flow_results_given_) {
+      fail("--json needs --flow-results");
+      return;
+    }
+    const bool other_mode = netlist_given_ || shuttle_given_ || block_import_given_ || !o.sources.empty() ||
+                            !o.files.empty() || o.magic_mode;
+    if ((flow_results_given_ || macro_export_given_) && (other_mode || (flow_results_given_ && macro_export_given_))) {
+      fail("--flow-results and --macro-export take no scripts, layout files, --magic or other run modes");
+      return;
+    }
+    if (flow_results_given_) {
+      result_.options.flow_results = flow_results_;
+    }
+    if (macro_export_given_) {
+      result_.options.macro_export = macro_export_;
+    }
+  }
+
+  bool flow_results_given_ = false;
+  digital::results::CliFlowResultsOptions flow_results_;
+  bool macro_export_given_ = false;
+  digital::macro::CliMacroExportOptions macro_export_;
   bool block_import_given_ = false;
   digital::CliBlockImportOptions block_import_;
   std::span<const std::string_view> args_;
