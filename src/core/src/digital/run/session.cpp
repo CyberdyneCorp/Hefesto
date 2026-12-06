@@ -153,7 +153,7 @@ std::optional<std::map<std::string, std::string>> pdk_hashes(platform::FileSyste
   if (!path) {
     return std::nullopt;
   }
-  const auto text = fs.read_at_most(*path, static_cast<std::size_t>(limits.pdk_hashes_bytes));
+  const auto text = fs.read_at_most(*path, to_size(limits.pdk_hashes_bytes));
   return text ? std::optional{install::parse_pdk_hashes(text.value())} : std::nullopt;
 }
 
@@ -178,7 +178,7 @@ diag::Outcome<std::string> read_config(platform::FileSystem& fs, const platform:
   if (size && size.value() > limits.config_bytes) {
     return detail::limit_reached(config.string(), "bytes", limits.config_bytes);
   }
-  auto text = fs.read_at_most(config, static_cast<std::size_t>(limits.config_bytes) + 1);
+  auto text = fs.read_at_most(config, to_size(limits.config_bytes) + 1);
   if (text && text.value().size() > limits.config_bytes) {
     return detail::limit_reached(config.string(), "bytes", limits.config_bytes);
   }

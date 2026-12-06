@@ -215,7 +215,7 @@ diag::Outcome<InputHashes> hash_inputs(std::string_view config_text, const platf
     if (size && size.value() > limits.input_file_bytes) {
       return detail::limit_reached("input " + key, "bytes", limits.input_file_bytes);
     }
-    const auto data = fs.read_at_most(design_dir / rel, static_cast<std::size_t>(limits.input_file_bytes));
+    const auto data = fs.read_at_most(design_dir / rel, to_size(limits.input_file_bytes));
     if (data) {
       out.files.emplace(key, pdk::sha256_hex(data.value()));
     }

@@ -288,7 +288,7 @@ diag::Outcome<run::ProcessHandle> PosixFlowProcessHost::start(const run::FlowLau
 }
 
 run::ProcessState PosixFlowProcessHost::poll(const run::ProcessHandle& handle) {
-  const long pid = static_cast<long>(handle.record.pid);
+  const long pid = handle.record.pid;
   if (!handle.child) {
     const auto now = start_time_of(pid);
     return run::ProcessState{now && *now == handle.record.start_time, std::nullopt};
@@ -310,11 +310,11 @@ run::ProcessState PosixFlowProcessHost::poll(const run::ProcessHandle& handle) {
 }
 
 diag::Status PosixFlowProcessHost::signal(const run::ProcessHandle& handle, run::Signal signal) {
-  const long pgid = static_cast<long>(handle.record.pgid);
+  const long pgid = handle.record.pgid;
   if (pgid <= 1 || handle.record.pid <= 1) {
     return diag::make(digital::codes::kRunLimit, "process.json names no process group; nothing was signalled.");
   }
-  if (!handle.child && start_time_of(static_cast<long>(handle.record.pid)) != handle.record.start_time) {
+  if (!handle.child && start_time_of(handle.record.pid) != handle.record.start_time) {
     return diag::Done{};  // the recorded process is gone; its PID may belong to another process now
   }
   if (::kill(static_cast<pid_t>(-pgid), to_signal(signal)) != 0 && errno != ESRCH) {
@@ -328,7 +328,7 @@ std::optional<run::ProcessHandle> PosixFlowProcessHost::reattach(const run::Proc
   if (record.pid <= 1 || record.pgid <= 1 || record.start_time.empty()) {
     return std::nullopt;
   }
-  const auto now = start_time_of(static_cast<long>(record.pid));
+  const auto now = start_time_of(record.pid);
   if (!now || *now != record.start_time) {
     return std::nullopt;  // ended, or the PID was reused (Q-DIGITAL-23)
   }

@@ -328,7 +328,7 @@ GateSet read_design_gates(platform::FileSystem& files, const platform::Path& des
   if (!files.exists(path)) {
     return default_gates();
   }
-  auto text = files.read_at_most(path, static_cast<std::size_t>(limits.run_json_bytes + 1));
+  auto text = files.read_at_most(path, to_size(limits.run_json_bytes + 1));
   if (!text.ok()) {
     GateSet set = default_gates();
     set.warnings.push_back(gate_warning(path.generic_string() + " cannot be read; the default gates are used."));

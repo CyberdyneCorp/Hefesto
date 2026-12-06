@@ -202,7 +202,7 @@ diag::Outcome<RunRecord> read_record(platform::FileSystem& fs, const platform::P
   if (size.value() > limits.run_json_bytes) {
     return detail::limit_reached(path.string(), "bytes", limits.run_json_bytes);
   }
-  const auto text = fs.read_at_most(path, static_cast<std::size_t>(limits.run_json_bytes) + 1);
+  const auto text = fs.read_at_most(path, to_size(limits.run_json_bytes) + 1);
   if (!text) {
     return text.error();
   }
@@ -256,7 +256,7 @@ diag::Outcome<ProcessRecord> parse_process(std::string_view text, const RunLimit
 
 diag::Outcome<ProcessRecord> read_process(platform::FileSystem& fs, const platform::Path& design_dir,
                                           std::string_view tag, const RunLimits& limits) {
-  const auto text = fs.read_at_most(process_path(design_dir, tag), static_cast<std::size_t>(limits.process_json_bytes) + 1);
+  const auto text = fs.read_at_most(process_path(design_dir, tag), to_size(limits.process_json_bytes) + 1);
   if (!text) {
     return text.error();
   }
@@ -268,7 +268,7 @@ DesignData DesignData::load(platform::FileSystem& fs, const platform::Path& desi
   if (!fs.exists(path)) {
     return {};
   }
-  const auto text = fs.read_at_most(path, static_cast<std::size_t>(limits.run_json_bytes) + 1);
+  const auto text = fs.read_at_most(path, to_size(limits.run_json_bytes) + 1);
   auto parsed = text ? parse(text.value(), limits) : diag::Outcome<DesignData>{text.error()};
   if (parsed) {
     return std::move(parsed).value();

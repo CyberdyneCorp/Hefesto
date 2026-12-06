@@ -80,7 +80,7 @@ std::uint64_t byte_limit(ReportKind kind, const ResultLimits& limits) noexcept {
 diag::Outcome<Report> read_report_file(platform::FileSystem& files, const platform::Path& path, ReportKind kind,
                                        const ResultLimits& limits) {
   const std::uint64_t limit = byte_limit(kind, limits);
-  auto text = files.read_at_most(path, static_cast<std::size_t>(limit + 1));
+  auto text = files.read_at_most(path, to_size(limit + 1));
   if (!text.ok()) {
     return diag::make(codes::kMalformedReport,
                       path.generic_string() + " cannot be read (" + text.error().text + "); the report is unavailable.");

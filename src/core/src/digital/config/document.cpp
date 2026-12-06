@@ -227,9 +227,9 @@ diag::Outcome<ConfigDocument> load_config(platform::FileSystem& fs, const platfo
     return diag::make(codes::kConfigParse, path.string() + " is not a .json, .yaml, .yml or .tcl configuration");
   }
   if (auto size = fs.size(path); size && size.value() > limits.bytes) {
-    return detail::limit_error(limits, "file size in bytes", static_cast<std::size_t>(size.value()), limits.bytes);
+    return detail::limit_error(limits, "file size in bytes", to_size(size.value()), limits.bytes);
   }
-  auto text = fs.read_at_most(path, static_cast<std::size_t>(limits.bytes) + 1);
+  auto text = fs.read_at_most(path, to_size(limits.bytes) + 1);
   if (!text) {
     return text.error();
   }

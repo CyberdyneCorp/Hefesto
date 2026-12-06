@@ -33,12 +33,12 @@ class GeneratedLog final : public results::RangeSource {
   hefesto::diag::Outcome<std::string> read(std::uint64_t offset, std::size_t length) override {
     const std::uint64_t end = std::min<std::uint64_t>(bytes_, offset + length);
     std::string out;
-    out.reserve(static_cast<std::size_t>(end - offset));
+    out.reserve(hefesto::digital::to_size(end - offset));
     for (std::uint64_t at = offset; at < end;) {
       const std::uint64_t line = at / kLine;
       const std::string text = line_text(line);
       const auto from = static_cast<std::size_t>(at % kLine);
-      const auto take = static_cast<std::size_t>(std::min<std::uint64_t>(kLine - from, end - at));
+      const auto take = hefesto::digital::to_size(std::min<std::uint64_t>(kLine - from, end - at));
       out.append(text, from, take);
       at += take;
     }
@@ -110,7 +110,7 @@ TEST_CASE("Following a growing file, in whole and paged mode", "[cap:digital-flo
     std::string text;
     std::uint64_t size() override { return text.size(); }
     hefesto::diag::Outcome<std::string> read(std::uint64_t offset, std::size_t length) override {
-      return offset >= text.size() ? std::string{} : text.substr(static_cast<std::size_t>(offset), length);
+      return offset >= text.size() ? std::string{} : text.substr(hefesto::digital::to_size(offset), length);
     }
   };
   for (const std::uint64_t threshold : {std::uint64_t{1} << 20U, std::uint64_t{4}}) {

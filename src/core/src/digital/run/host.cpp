@@ -12,6 +12,7 @@
 
 #include "hefesto/diag/codes.hpp"
 #include "hefesto/digital/codes.hpp"
+#include "hefesto/digital/limits.hpp"
 
 namespace hefesto::digital::run {
 
@@ -25,7 +26,7 @@ std::string read_output(platform::FileSystem& fs, const platform::Path& path, st
   if (size && size.value() > max_bytes) {
     truncated = true;
   }
-  const auto text = fs.read_at_most(path, static_cast<std::size_t>(max_bytes));
+  const auto text = fs.read_at_most(path, to_size(max_bytes));
   return text ? text.value() : std::string{};
 }
 

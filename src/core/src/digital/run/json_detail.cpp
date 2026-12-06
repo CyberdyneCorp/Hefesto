@@ -8,6 +8,7 @@
 #include <algorithm>
 
 #include "hefesto/digital/codes.hpp"
+#include "hefesto/digital/limits.hpp"
 
 namespace hefesto::digital::run::detail {
 
@@ -57,7 +58,7 @@ diag::Outcome<Json> read_json_file(platform::FileSystem& fs, const platform::Pat
   if (size.value() > max_bytes) {
     return limit_reached(path.string(), "bytes", max_bytes);
   }
-  const auto text = fs.read_at_most(path, static_cast<std::size_t>(max_bytes) + 1);
+  const auto text = fs.read_at_most(path, to_size(max_bytes) + 1);
   if (!text) {
     return text.error();
   }

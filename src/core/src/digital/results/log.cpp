@@ -32,7 +32,10 @@ class FileRange final : public RangeSource {
   std::uint64_t size() override {
     std::error_code ec;
     const auto n = std::filesystem::file_size(path_, ec);
-    return ec ? 0 : static_cast<std::uint64_t>(n);
+    if (ec) {
+      return 0;
+    }
+    return n;
   }
 
   diag::Outcome<std::string> read(std::uint64_t offset, std::size_t length) override {
@@ -60,7 +63,7 @@ class MemoryRange final : public RangeSource {
     if (offset >= bytes_.size()) {
       return std::string{};
     }
-    return bytes_.substr(static_cast<std::size_t>(offset), length);
+    return bytes_.substr(to_size(offset), length);
   }
 
  private:
@@ -101,7 +104,7 @@ diag::Outcome<bool> LogIndex::extend(RangeSource& source, std::uint64_t max_byte
   const std::uint64_t end = source.size();
   std::uint64_t budget = max_bytes;
   while (scanned_ < end && budget > 0) {
-    const auto want = static_cast<std::size_t>(std::min<std::uint64_t>({kChunk, end - scanned_, budget}));
+    const auto want = to_size(std::min<std::uint64_t>({kChunk, end - scanned_, budget}));
     auto chunk = source.read(scanned_, want);
     if (!chunk.ok()) {
       return chunk.error();
@@ -133,11 +136,11 @@ diag::Outcome<std::vector<std::string>> LogIndex::page(RangeSource& source, std:
     return out;
   }
   const std::uint64_t checkpoint = std::min<std::uint64_t>(first / stride_, checkpoints_.size() - 1);
-  std::uint64_t offset = checkpoints_[static_cast<std::size_t>(checkpoint)];
+  std::uint64_t offset = checkpoints_[to_size(checkpoint)];
   std::uint64_t line = checkpoint * stride_;
   std::string pending;
   while (offset < scanned_ && out.size() < count) {
-    auto chunk = source.read(offset, static_cast<std::size_t>(std::min<std::uint64_t>(kChunk, scanned_ - offset)));
+    auto chunk = source.read(offset, to_size(std::min<std::uint64_t>(kChunk, scanned_ - offset)));
     if (!chunk.ok()) {
       return chunk.error();
     }
@@ -209,7 +212,7 @@ diag::Outcome<std::uint64_t> LogView::follow() {
     return index_.lines() - before;
   }
   const std::uint64_t size = source_->size();
-  auto tail = source_->read(whole_.size(), static_cast<std::size_t>(size - std::min<std::uint64_t>(size, whole_.size())));
+  auto tail = source_->read(whole_.size(), to_size(size - std::min<std::uint64_t>(size, whole_.size())));
   if (!tail.ok()) {
     return tail.error();
   }
@@ -248,7 +251,7 @@ diag::Outcome<std::vector<LogLine>> LogView::page(std::uint64_t first, std::size
   }
   const std::uint64_t total = line_count();
   for (std::uint64_t n = first; n < total && out.size() < count; ++n) {
-    const auto i = static_cast<std::size_t>(n);
+    const auto i = to_size(n);
     const std::size_t begin = starts_[i];
     std::size_t end = i + 1 < starts_.size() ? starts_[i + 1] - 1 : whole_.size();
     if (end > begin && whole_[end - 1] == '\r') {

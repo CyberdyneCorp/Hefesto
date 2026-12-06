@@ -59,7 +59,7 @@ std::optional<OrderedJson> read_json_object(platform::FileSystem& files, const p
   if (!files.exists(path)) {
     return std::nullopt;
   }
-  auto text = files.read_at_most(path, static_cast<std::size_t>(limits.run_json_bytes + 1));
+  auto text = files.read_at_most(path, to_size(limits.run_json_bytes + 1));
   if (!text.ok()) {
     diags.push_back(malformed_file(path, "cannot be read"));
     return std::nullopt;
@@ -260,7 +260,7 @@ void read_metrics(platform::FileSystem& files, const ResultLimits& limits, RunRe
   }
   const bool final_file = run.metrics_source == "final/metrics.json";
   const std::uint64_t cap = final_file ? limits.metrics_bytes : limits.run_json_bytes;
-  auto text = files.read_at_most(*source, static_cast<std::size_t>(cap + 1));
+  auto text = files.read_at_most(*source, to_size(cap + 1));
   if (!text.ok()) {
     run.diagnostics.push_back(malformed_file(*source, "cannot be read"));
     return;
@@ -274,7 +274,7 @@ std::optional<std::size_t> line_count(platform::FileSystem& files, const platfor
   if (!files.exists(path)) {
     return std::nullopt;
   }
-  auto text = files.read_at_most(path, static_cast<std::size_t>(limits.log_set_bytes + 1));
+  auto text = files.read_at_most(path, to_size(limits.log_set_bytes + 1));
   if (!text.ok()) {
     return std::nullopt;
   }
@@ -462,7 +462,7 @@ std::vector<HistoryPoint> metric_history(platform::FileSystem& files, const RunR
       continue;
     }
     const auto text =
-        files.read_at_most(run.run_dir / step.dir / "state_out.json", static_cast<std::size_t>(limits.run_json_bytes + 1));
+        files.read_at_most(run.run_dir / step.dir / "state_out.json", to_size(limits.run_json_bytes + 1));
     if (!text.ok()) {
       continue;
     }

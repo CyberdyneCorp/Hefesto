@@ -299,9 +299,9 @@ void RunWatcher::count_lines(const platform::Path& path, std::uint64_t& offset, 
     return;
   }
   // FileSystem reads from the start only; the prefix already counted is skipped.
-  const auto text = fs_.read_at_most(path, static_cast<std::size_t>(size));
+  const auto text = fs_.read_at_most(path, to_size(size));
   if (text && text.value().size() > offset) {
-    lines += count_newlines(std::string_view{text.value()}.substr(static_cast<std::size_t>(offset)));
+    lines += count_newlines(std::string_view{text.value()}.substr(to_size(offset)));
     offset = text.value().size();
   }
 }
@@ -314,14 +314,14 @@ void RunWatcher::update_tail(WatchUpdate& update) {
     tail_.clear();
   }
   if (size > flow_offset_) {
-    const auto text = fs_.read_at_most(path, static_cast<std::size_t>(size));
+    const auto text = fs_.read_at_most(path, to_size(size));
     if (text && text.value().size() > flow_offset_) {
-      tail_ += std::string_view{text.value()}.substr(static_cast<std::size_t>(flow_offset_));
+      tail_ += std::string_view{text.value()}.substr(to_size(flow_offset_));
       flow_offset_ = text.value().size();
     }
   }
   if (tail_.size() > limits_.log_tail_bytes) {
-    tail_.erase(0, tail_.size() - static_cast<std::size_t>(limits_.log_tail_bytes));
+    tail_.erase(0, tail_.size() - to_size(limits_.log_tail_bytes));
   }
   update.log_tail = tail_;
 }
