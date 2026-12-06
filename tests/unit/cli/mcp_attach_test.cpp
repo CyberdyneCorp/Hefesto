@@ -157,7 +157,7 @@ TEST_CASE("hefesto-cli mcp --attach bridges a stdio client to the desktop sessio
   CHECK(host.wait_clients(0));
 }
 
-TEST_CASE("--attach picks the only session without --project", ATTACH_TAGS) {
+TEST_CASE("mcp --attach picks the only session without --project", ATTACH_TAGS) {
   DeskHost host;
   host.enable();
   Bridge bridge{host.options().socket_dir, std::nullopt};
@@ -177,7 +177,7 @@ TEST_CASE("Attach without a running session", ATTACH_TAGS) {
   CHECK(std::count(err.begin(), err.end(), '\n') == 1);  // one line
 }
 
-TEST_CASE("--attach with several sessions names them; --project picks one", ATTACH_TAGS) {
+TEST_CASE("mcp --attach with several sessions names them; --project picks one", ATTACH_TAGS) {
   TempDir dir;
   REQUIRE(posix::prepare_private_dir(dir.path() / "d").ok());
   for (const pid_t pid : {::getpid(), ::getppid()}) {  // two running processes
@@ -206,7 +206,7 @@ TEST_CASE("--attach with several sessions names them; --project picks one", ATTA
   }
 }
 
-TEST_CASE("--attach reports a session that closes the connection without answering", ATTACH_TAGS) {
+TEST_CASE("mcp --attach reports a session that closes the connection without answering", ATTACH_TAGS) {
   DeskHost host;
   host.enable();
   // A descriptor with the wrong token for this session's socket.

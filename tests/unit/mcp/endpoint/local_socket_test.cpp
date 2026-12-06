@@ -47,6 +47,11 @@ struct Listening {
   std::vector<std::unique_ptr<posix::LocalConnection>> accepted;
   std::vector<std::string> refused;
 
+  Listening() = default;
+  ~Listening() { listener.stop(); }  // its thread uses the members below `listener`
+  Listening(const Listening&) = delete;
+  Listening& operator=(const Listening&) = delete;
+
   void start(posix::ListenerOptions options) {
     REQUIRE(listener
                 .start(
@@ -184,6 +189,7 @@ TEST_CASE("Wrong token (listener): closed without a byte, MCP-ENDPOINT-002", SOC
   }
   SocketClient silent{l.listener.path(), std::nullopt};  // nothing within the (shortened) timeout
   CHECK(silent.closed_by_peer(std::chrono::seconds{5}));
+  const std::lock_guard lock{l.mutex};
   CHECK(l.accepted.empty());
 }
 

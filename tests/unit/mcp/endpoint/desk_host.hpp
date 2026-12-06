@@ -31,6 +31,7 @@
 #include <nlohmann/json.hpp>
 
 #include <poll.h>
+#include <sys/socket.h>
 #include <unistd.h>
 
 #include "endpoint/desk_session.hpp"
@@ -38,6 +39,7 @@
 #include "hefesto/mcp/safety/optin.hpp"
 #include "hefesto/mcp/server/approver.hpp"
 #include "hefesto/mcp/server/call_control.hpp"
+#include "hefesto/script/tcl/tcl_interpreter.hpp"
 #include "hefesto/platform_posix/local_socket.hpp"
 #include "hefesto/shell/mcp_endpoint.hpp"
 
@@ -148,7 +150,12 @@ class SocketClient {
 
   void send_raw(std::string_view bytes) const {
     while (!bytes.empty()) {
-      const ssize_t n = ::write(fd_, bytes.data(), bytes.size());
+#if defined(MSG_NOSIGNAL)
+      constexpr int flags = MSG_NOSIGNAL;  // a peer that closed must not kill the test (Linux)
+#else
+      constexpr int flags = 0;  // connect_local set SO_NOSIGPIPE
+#endif
+      const ssize_t n = ::send(fd_, bytes.data(), bytes.size(), flags);
       if (n <= 0) {
         return;
       }
@@ -310,6 +317,7 @@ class DeskHost {
           std::this_thread::sleep_for(std::chrono::milliseconds{1});
         }
       }
+      script::release_thread_tcl_state();  // the tool calls made Tcl objects on this thread
     });
   }
   void stop_loop() {
