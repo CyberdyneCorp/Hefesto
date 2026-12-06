@@ -1591,7 +1591,7 @@ Rows Q-TAPEOUT-125 to -155 were raised on 2026-12-06 by the plan `openspec/chang
   - (a) Keep the current style, as Magic does, and add the note TAPEOUT-SIGNOFF-256 to the item; the item's result comes from the check as usual. The same in both modes (the note is Hefesto's addition).
   - (b) Fail the item.
 - Recommendation: (a). It copies the reference run, and the note keeps the substitution visible.
-- Resolution: approved 2026-12-06 with (a). `drc/magic_drc.cpp`; spec scenario "Technology without drc(full)" (Requirement "Magic DRC sign-off run").
+- Resolution: approved 2026-12-06 with (a). `drc/magic_drc.cpp` checks the style list for `drc(full)` before selecting it (`drc style` copies Magic and succeeds on an unknown style, so its result cannot tell); spec scenario "Technology without drc(full)" (Requirement "Magic DRC sign-off run"); test `tests/unit/tapeout/signoff/session/engine_test.cpp` "Technology without drc(full)" (both modes).
 
 ### Q-TAPEOUT-193: How the LVS item reads a unique match from the JSON file
 - Kind: ambiguity

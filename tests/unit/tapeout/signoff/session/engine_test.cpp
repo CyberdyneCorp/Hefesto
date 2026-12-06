@@ -321,3 +321,53 @@ TEST_CASE("Advisory antenna on gf180", "[cap:tapeout-signoff-checklist][req:Ante
   const auto run = f.run();
   CHECK(DefaultRun::item(run, "klayout:gf180mcu-antenna").result == so::Result::not_run);
 }
+
+namespace {
+
+// tiny.tech with a GDS layer 49/0 for metal1 and DRC rules under
+// `styles` (no drc(full)), on an in-memory /pdk/tiny.
+std::string no_full_style_tech() {
+  std::string tech = read_file(fs::path(HEFESTO_SOURCE_DIR) / "tests/data/tech/tiny.tech");
+  const std::string cif =
+      "cifoutput\nstyle gdsii\n    scalefactor 10\n    layer M1 metal1\n        calma 49 0\nend\n\n"
+      "cifinput\nstyle gdsii\n    scalefactor 10\n    layer m1 M1\n        calma M1 49 0\nend\n\n"
+      "drc\n    style drc variants (fast),(routing)\n    width metal1 3 \"Metal1 width < 3\"\nend\n";
+  const auto begin = tech.find("cifoutput\nend");
+  const auto end = tech.find("drc\nend\n");
+  REQUIRE(begin != std::string::npos);
+  REQUIRE(end != std::string::npos);
+  return tech.replace(begin, end + 8 - begin, cif);
+}
+
+}  // namespace
+
+TEST_CASE("Technology without drc(full)", "[cap:tapeout-signoff-checklist][req:Magic DRC sign-off run]") {
+  for (const bool compat : {true, false}) {
+    INFO("magic-compat " << compat);
+    platform::PortableServices services{platform::PortableOptions{{}, {}, true, true}};
+    auto& files = services.files();
+    REQUIRE(files.create_directories("/pdk/tiny/libs.tech/magic").ok());
+    REQUIRE(files.write_atomic("/pdk/tiny/libs.tech/magic/tiny.tech", no_full_style_tech()).ok());
+    REQUIRE(files.create_directories("/proj").ok());
+    REQUIRE(files.write_atomic("/proj/top.gds", text_of(one_rect_gds("top", 49, 0))).ok());
+    so::RunRequest request;
+    request.input = "/proj/top.gds";
+    request.pdk = so::PdkPin{"tiny", "tiny", ""};
+    request.pdk_root = "/pdk";
+    auto session = so::SignoffSession::open(request, services.view(), so::SessionOptions{compat});
+    REQUIRE(session.ok());
+    REQUIRE(session.value()->load_top("top").ok());
+    const std::string style = session.value()->editor().drc.style;
+    CHECK(style == "drc(fast)");
+    const std::atomic<bool> cancel{false};
+    auto run = so::collect_magic_drc(*session.value(), cancel);
+    REQUIRE(run.ok());
+    CHECK(session.value()->editor().drc.style == style);  // the current style was used
+    REQUIRE(run.value().notes.size() == 1);
+    CHECK(run.value().notes.front().code == "TAPEOUT-SIGNOFF-256");
+    so::ItemSpec spec;
+    spec.id = "magic-drc";
+    const auto outcome = so::magic_drc_outcome(run.value(), spec, "top");
+    CHECK(outcome.messages.front().code == "TAPEOUT-SIGNOFF-256");
+  }
+}

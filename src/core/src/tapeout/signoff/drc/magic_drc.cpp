@@ -65,6 +65,13 @@ std::int64_t integer(const cmd::Value& value) {
   return 0;
 }
 
+// Q-TAPEOUT-192: `drc style` copies Magic and succeeds on an unknown style
+// (it only prints the list), so the style list itself says whether
+// drc(full) can be selected.
+bool has_full_style(const editor::EditorState& editor) {
+  return drc::select_style(editor.drc.styles, "drc(full)").ok();
+}
+
 std::optional<std::pair<Point, Point>> box_of(const cmd::Value& value) {
   const auto* corners = std::get_if<cmd::Value::List>(&value.data());
   if (corners == nullptr || corners->size() != 4) {
@@ -106,7 +113,9 @@ diag::Outcome<MagicDrcRun> collect_magic_drc(SignoffSession& session, const std:
     return diag::make(session_codes::kNoSession, "no top cell is loaded in the sign-off session");
   }
   MagicDrcRun run;
-  if (!session.run("drc style drc(full)").ok()) {
+  if (has_full_style(session.editor())) {
+    (void)session.run("drc style drc(full)");
+  } else {
     run.notes.push_back(Message{std::string{session_codes::kNoFullStyle},
                                 "the technology has no DRC style drc(full); its current style was used", std::nullopt});
   }
