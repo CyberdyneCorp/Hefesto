@@ -77,6 +77,20 @@ class GeneratedCases(unittest.TestCase):
             self.assertTrue((cases / "PLUGIN-IO-01/input/plugins" / plugin_cases.RECTCSV / "1.0.0/plugin.json").is_file())
             self.assertEqual(plugin_cases.check(cases), [], "staged plugins are not generated files")
 
+    def test_stage_takes_plugins_from_several_roots(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            samples, fixture, cases = Path(tmp) / "samples", Path(tmp) / "viafix", Path(tmp) / "cases"
+            for case in plugin_cases.magic_cases():
+                for plugin in case.plugins:
+                    root = fixture if plugin == plugin_cases.VIAFIX else samples
+                    (root / plugin / "1.0.0").mkdir(parents=True, exist_ok=True)
+                    (root / plugin / "1.0.0" / "plugin.json").write_text("{}")
+            staged = plugin_cases.stage([samples, fixture], cases)
+            self.assertEqual(len(staged), 6)
+            for case in plugin_cases.magic_cases():
+                for plugin in case.plugins:
+                    self.assertTrue((cases / case.id / "input" / "plugins" / plugin / "1.0.0" / "plugin.json").is_file())
+
     def test_stage_refuses_a_missing_plugin(self):
         with tempfile.TemporaryDirectory() as tmp:
             with self.assertRaises(FileNotFoundError):

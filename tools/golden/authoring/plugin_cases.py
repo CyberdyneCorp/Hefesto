@@ -73,6 +73,12 @@ def stitch_lines(layer: str, count: int, pitch: float = 0.34) -> list[str]:
     return lines
 
 
+def undo_lines(count: int) -> list[str]:
+    """Magic's undo of ``count`` stitch squares: each ``box`` and each ``paint`` is its own undo unit
+    (DBWUndoBox, DBundo.c), so one plugin undo group is ``undo 2*count`` in Magic."""
+    return [f"undo {2 * count}"]
+
+
 def base_lines(cell: str) -> list[str]:
     """The cell every viafix case starts from: a metal2 bar under the stitch row."""
     return [f"load {cell}", "box 0i -10i 1400i 14i", "paint metal2"]
@@ -126,18 +132,21 @@ def magic_cases() -> list[MagicCase]:
     return [
         MagicCase("PLUGIN-CMD-01", api, cmd_req,
                   "viafix::stitch issues 40 paints; one undo restores the cell (inv.mag); stitched.mag keeps them",
-                  [*base_lines("stitched"), *stitch_lines("metal1", 40), "save stitched", *base_lines("inv"), "save inv"],
+                  [*base_lines("stitched"), *stitch_lines("metal1", 40), "save stitched",
+                   *base_lines("inv"), *stitch_lines("metal1", 40), *undo_lines(40), "save inv"],
                   [*base_lines("stitched"), "viafix::stitch -layer metal1", "save stitched",
                    *base_lines("inv"), "viafix::stitch -layer metal1", "undo", "save inv"],
                   ["inv.mag", "stitched.mag"], [VIAFIX], requires=["viafix::stitch"],
-                  oracle=["inv.mag after one undo equals the cell before the stitch (Magic: never stitched)",
+                  oracle=["inv.mag after one undo equals Magic undoing the 40 box/paint pairs: no metal1, and the "
+                          "undone areas left in `checkpaint` (DBundo.c calls DRCCheckThis on every undone paint)",
                           "stitched.mag equals Magic's 40 built-in box/paint pairs"]),
         MagicCase("PLUGIN-CMD-02", api, cmd_req,
                   "viafix::stitch_fail paints 3 squares and returns HF_E_INTERNAL; the cell is unchanged",
-                  [*base_lines("inv"), "save inv"],
+                  [*base_lines("inv"), *stitch_lines("metal1", 3), *undo_lines(3), "save inv"],
                   [*base_lines("inv"), "viafix::stitch_fail -after 3 -layer metal1", "save inv"],
                   ["inv.mag"], [VIAFIX], requires=["viafix::stitch_fail"],
-                  oracle=["inv.mag byte-identical to the cell before the call (rolled back by abort_open_step)",
+                  oracle=["inv.mag equals Magic undoing the 3 box/paint pairs (rolled back as one group; "
+                          "`checkpaint` keeps the undone areas as in Magic)",
                           "the call fails with the plugin's diagnostic VIAFIX-STITCH-001 (unit test of CMD 8.4)"]),
         MagicCase("PLUGIN-IO-01", api, ["Importers and exporters", "Import and export commands"],
                   "rect-csv-io imports a 3-row CSV into top and exports it back",
@@ -465,17 +474,20 @@ def check(cases_dir: Path = CASES) -> list[str]:
     return problems
 
 
-def stage(staging: Path, cases_dir: Path = CASES) -> list[Path]:
+def stage(staging: Path | list[Path], cases_dir: Path = CASES) -> list[Path]:
     """Copy each Magic-referenced case's plugins (``<staging>/<id>/<version>/``, the installed form that
-    hefesto_add_plugin writes) into ``<case>/input/plugins/``; returns the case directories staged."""
+    hefesto_add_plugin writes) into ``<case>/input/plugins/``; returns the case directories staged.
+    ``staging`` may list several roots (the samples' and each fixture's); the first holding a plugin wins."""
+    roots = [staging] if isinstance(staging, Path) else list(staging)
     staged = []
     for case in magic_cases():
         target = cases_dir / case.id / "input" / "plugins"
         shutil.rmtree(target, ignore_errors=True)
         for plugin in case.plugins:
-            source = staging / plugin
-            if not source.is_dir():
-                raise FileNotFoundError(f"{source}: plugin {plugin} is not built (HEFESTO_BUILD_PLUGIN_SAMPLES)")
+            source = next((root / plugin for root in roots if (root / plugin).is_dir()), None)
+            if source is None:
+                where = ", ".join(str(root / plugin) for root in roots)
+                raise FileNotFoundError(f"{where}: plugin {plugin} is not built (HEFESTO_BUILD_PLUGIN_SAMPLES)")
             shutil.copytree(source, target / plugin)
         staged.append(cases_dir / case.id)
     return staged
@@ -534,8 +546,11 @@ def main(argv: list[str]) -> int:
     action = parser.add_mutually_exclusive_group()
     action.add_argument("--check", action="store_true", help="fail when the committed files differ from a fresh write")
     action.add_argument("--dispatch", action="store_true", help="print the golden-capture.yml dispatch command")
-    action.add_argument("--stage", type=Path, metavar="DIR", help="copy built plugins into the cases' input/plugins")
+    action.add_argument("--stage", type=Path, nargs="+", metavar="DIR",
+                        help="copy built plugins (from the first of these roots holding each) into the cases' input/plugins")
     action.add_argument("--ci-capture", type=Path, metavar="CASES_TXT", help="golden-capture.yml: capture PLUGIN")
+    parser.add_argument("--if-built", action="store_true",
+                        help="with --stage: stage nothing (exit 0) when a plugin is not built; the replays then skip")
     parser.add_argument("--image", default="hefesto-golden:ci")
     args = parser.parse_args(argv)
     if args.check:
@@ -546,7 +561,14 @@ def main(argv: list[str]) -> int:
         print(dispatch_command())
         return 0
     if args.stage:
-        for path in stage(args.stage):
+        try:
+            staged = stage(args.stage)
+        except FileNotFoundError as missing:
+            if not args.if_built:
+                raise
+            print(f"not staged: {missing}")
+            return 0
+        for path in staged:
             print(path.relative_to(REPO))
         return 0
     if args.ci_capture:

@@ -6,5 +6,12 @@ catch {drc off}
 catch {load inv}
 catch {box 0i -10i 1400i 14i}
 catch {paint metal2}
+catch {box 0i 0i 4i 4i}
+catch {paint metal1}
+catch {box 34i 0i 38i 4i}
+catch {paint metal1}
+catch {box 68i 0i 72i 4i}
+catch {paint metal1}
+catch {undo 6}
 catch {save inv}
 quit -noprompt

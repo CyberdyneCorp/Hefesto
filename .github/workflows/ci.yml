@@ -1037,6 +1037,9 @@ jobs:
           # and the LEFDEF-RT round trips and LEFDEF-240 (m6-lef-def-oasis task 15.5) the *-lef sets restored
           # above, so a missing input fails instead of skipping (--require-inputs; a missing case directory
           # is a usage error).
+          # The PLUGIN cases (m13-plugins gate G1) load the built viafix and rect-csv-io plugins.
+          python3 tools/golden/authoring/plugin_cases.py --if-built --stage "build/${{ matrix.preset }}/plugins/samples" \
+            "build/${{ matrix.preset }}/plugins/fixtures/viafix"
           python3 tools/golden/replay.py --hefesto-cli "build/${{ matrix.preset }}/src/cli/hefesto-cli" \
             --json golden-summary.json --output-dir golden-out \
             --require-inputs MASK-RT-sky130_fd_sc_hd,MASK-RT-gf180mcu_fd_sc_mcu7t5v0,MASK-RT-sg13g2_stdcell \

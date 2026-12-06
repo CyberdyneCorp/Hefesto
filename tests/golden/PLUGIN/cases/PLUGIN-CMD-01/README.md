@@ -6,7 +6,7 @@ Reference: Magic 8.3.694 @ fc5daa9e, headless (design D22).
 
 Expected (the oracle):
 
-- inv.mag after one undo equals the cell before the stitch (Magic: never stitched)
+- inv.mag after one undo equals Magic undoing the 40 box/paint pairs: no metal1, and the undone areas left in `checkpaint` (DBundo.c calls DRCCheckThis on every undone paint)
 - stitched.mag equals Magic's 40 built-in box/paint pairs
 
 Checked by: golden replay (replay.py) after `plugin_cases.py --stage`.

@@ -6,7 +6,7 @@ Reference: Magic 8.3.694 @ fc5daa9e, headless (design D22).
 
 Expected (the oracle):
 
-- inv.mag byte-identical to the cell before the call (rolled back by abort_open_step)
+- inv.mag equals Magic undoing the 3 box/paint pairs (rolled back as one group; `checkpaint` keeps the undone areas as in Magic)
 - the call fails with the plugin's diagnostic VIAFIX-STITCH-001 (unit test of CMD 8.4)
 
 Checked by: golden replay (replay.py) after `plugin_cases.py --stage`.
