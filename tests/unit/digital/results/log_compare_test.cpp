@@ -37,7 +37,7 @@ class GeneratedLog final : public results::RangeSource {
     for (std::uint64_t at = offset; at < end;) {
       const std::uint64_t line = at / kLine;
       const std::string text = line_text(line);
-      const auto from = static_cast<std::size_t>(at % kLine);
+      const auto from = hefesto::digital::to_size(at % kLine);
       const auto take = hefesto::digital::to_size(std::min<std::uint64_t>(kLine - from, end - at));
       out.append(text, from, take);
       at += take;
