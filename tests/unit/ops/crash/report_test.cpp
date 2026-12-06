@@ -88,6 +88,20 @@ TEST_CASE("a crash report conforms to assets/ops/schemas/crash-report-1.json", S
   CHECK(report["gpu"]["driver"] == "MoltenVK 1.2.11");
 }
 
+// Regression (review of PR #189, finding 4): a crash of 0.0.0-example
+// reported after an update named the reporting build's version and commit.
+TEST_CASE("a report names the crashed build's version, not the reporting build's", STORE_TAGS) {
+  const EveryFrameSymbolizer symbolizer;
+  const auto report = report_of(crash::synthetic_record(), symbolizer, build_info("9.9.9"));
+  CHECK(report["app"]["version"] == "0.0.0-example");
+  CHECK(report["app"]["commit"] == "");
+  CHECK(report["app"]["build_type"] == "");
+  CHECK(hefesto::ops::test::schema_errors(report, schema()).empty());
+  const auto same = report_of(crash::synthetic_record(), symbolizer);
+  CHECK(same["app"]["version"] == "0.0.0-example");
+  CHECK(same["app"]["build_type"] == "Release");
+}
+
 TEST_CASE("a system frame carries its module basename and offset, never a symbol", STORE_TAGS) {
   const EveryFrameSymbolizer symbolizer;
   const auto report = report_of(crash::synthetic_record(), symbolizer);

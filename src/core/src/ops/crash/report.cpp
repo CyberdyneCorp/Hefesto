@@ -102,6 +102,17 @@ Json frames_json(const RawRecord& record, const BuildInfo& build, const Symboliz
   return frames;
 }
 
+/// The crashed build: its version from the record; commit and build type
+/// only when the reporting build is the same version (they are not in the
+/// record), else empty.
+Json app_json(const RawHeader& h, const BuildInfo& build) {
+  const std::string crashed{h.app_version.data()};
+  const bool same_build = crashed == build.app_version;
+  return Json{{"version", crashed},
+              {"commit", same_build ? build.commit : std::string{}},
+              {"build_type", same_build ? build.build_type : std::string{}}};
+}
+
 Json codes_json(const RawRecord& record) {
   const auto& h = record.body.header;
   const auto table = diag::code_table();
@@ -156,7 +167,7 @@ diag::Outcome<std::string> build_report(const RawRecord& record, const BuildInfo
   report["format"] = "hefesto-crash/1";
   report["id"] = std::string{report_id};
   report["time"] = detail::utc_timestamp(h.time_unix);
-  report["app"] = Json{{"version", build.app_version}, {"commit", build.commit}, {"build_type", build.build_type}};
+  report["app"] = app_json(h, build);
   report["os"] = Json{{"name", build.os_name}, {"version", build.os_version}, {"arch", build.arch}};
   report["gpu"] = Json{{"device", build.gpu_device}, {"driver", build.gpu_driver}};
   report["process"] = std::string{process_name(static_cast<ProcessKind>(h.process <= 2 ? h.process : 0))};
