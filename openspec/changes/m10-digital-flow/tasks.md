@@ -53,6 +53,7 @@ How this plan runs:
   - As landed (R1, core): structure SHA-256 before the full read; identical subcells shared; a differing one keeps the second block abstract with DIGITAL-BLOCK-016 naming both GDS files (DF-IMP-18); another PDK refused, another version warned (DIGITAL-BLOCK-017), the version being the project's `hefesto.project` pin (integration; Q-DIGITAL-38). The import-time clash warning is reported through the block's notes after commit, not during planning.
 - [ ] 4.8 Attachments (hash check at open off the UI thread, inspector data, reveal path) and the DEF inspection cell `<name>__def` (PDK technology and standard-cell LEFs from the store, net annotation, read-only, never written to GDS). Verify "Modified attachment", "Open the DEF of a block", DF-IMP-11 and DF-IMP-12.
   - As landed (R1, place + integration; left open): `block_attachments`, `verify_block_attachments`/`verify_attachments` (read-only, thread-safe, DIGITAL-BLOCK-009) and `open_def_view` (`<b>__def`, DESIGN renamed, PDK LEFs through PdkManager; Q-DIGITAL-52). Integration: `block info` verifies the hashes (DF-IMP-11 replay). Open: the desktop hash check at project open on the job host (with the main-window wiring, 7.2); attachment hashing reads each file whole (streaming hash is a task 15 item).
+  - As landed (R2, shell; desktop part): the attachment hash check at project open runs on the DigitalJobHost off the UI thread (`check_attachment_hashes` over a private BlockStore, so it shares no state with the UI thread); DIGITAL-BLOCK-009 lines reach the console, the Blocks list warning count and the inspector hash column ("Modified attachment" shell test). Inspector data from `block_attachments`-equivalent manifest rows; Reveal file and Open DEF view buttons are not built yet.
 - [x] 4.9 Block update: hash and pin diff (added, removed, renamed by position, moved), replace and rebuild in one undo group, `HEFESTO_BLOCK_STALE` (Q-DIGITAL-15), failed check leaves the block unchanged. Verify "Pin removed by an update" and DF-IMP-13.
   - As landed (R1, core): `plan_update` (view hash and pin diff: added, removed, renamed by position, moved), `commit_update` (folder swap, old kept as `.<name>.undo/` until the next update, Q-DIGITAL-47), HEFESTO_BLOCK_STALE through the codec, one undo step; DIGITAL-BLOCK-014 leaves the block unchanged (DF-IMP-13).
 - [x] 4.10 Platform rules: import and update desktop-only (`DIGITAL-BLOCK-011`), stored blocks load and switch on every platform. Verify "Block in a project opened on iPad" and DF-IMP-15 (core test with the iPadOS platform flag).
@@ -90,10 +91,13 @@ How this plan runs:
 
 - [x] 7.1 (DESIGN) `docs/design/mockups/DigitalBlocks.dc.html` with the forge components (design D14: Blocks panel, Block Inspector, Import Block sheet, Place Block dialog, Supply panel, halo overlay, iPad-width note), rows in `docs/design/mockups/README.md` and `canvas.json`, the blocks section of `docs/design/m10-digital-flow-ui-conformance.md`. Verify the board renders in the design canvas; sign-off is the user's.
   As landed (R1, `m10-digital-flow-round1-shell`): `DigitalBlocks.dc.html` (1440 × 3080, 12 pins) checked in a WKWebView snapshot in both themes; README section and `canvas.json` entry appended; conformance blocks section written. Design sign-off pending (the user's).
+  - Design sign-off (R2): signed off 2026-12-05 by the user (delegated; checked: the board rendered in a 1440 px WKWebView in both themes, every pin drawn, nothing clipped).
 - [ ] 7.2 (SHELL) View models and screens: Blocks panel and inspector (`digital_blocks_model`, `digital_block_inspector_model`), Import Block sheet with view correction and check results, through the desktop job host off the UI thread with cancel and progress; the `Digital` menu (Q-DIGITAL-33). Verify view-model tests in `tests/unit/digital/shell/` and a desktop smoke run on Linux and macOS CI legs.
   As landed (R1, not ticked): toolkit-free view models over `shell::digital::DigitalBlockService` (`digital_blocks_model`, `digital_block_inspector_model`, `digital_import_model`), `DigitalJobHost` (worker thread, UI-thread poll, cancel), the Digital menu in `session_menu_bar`; 26 headless test cases in `tests/unit/digital/shell/`. Open: Raven screens and main-window wiring, the core adapter, the desktop smoke run.
+  - As landed (R2, shell; not ticked): core adapter `CoreDigitalBlockService` (tested against a real session over the block fixtures), the Blocks window with the inspector and the Import Block window (utility windows; docked panel open), main-window wiring of the Digital menu actions. Open: the delegated macOS GUI check (stopped: screen locked), the Linux and macOS desktop smoke CI legs.
 - [ ] 7.3 (SHELL) Place Block dialog (grid refusal text, orientation picker), Supply panel (map editing, check results, strap action), the halo overlay registration in `canvas_overlay.cpp`. Verify view-model tests and the conformance rows for these screens.
   As landed (R1, not ticked): `digital_place_model` (grid refusal with nearest-position buttons, DEF orientations and MACROS aliases), `digital_supply_model` (one request per Apply, strap), halo provider and `halo_overlay_pixels` in `canvas_overlay.cpp`; conformance rows filled. Open: Raven screens, the canvas paint call, the core adapter.
+  - As landed (R2, shell; not ticked): Place Block and Supply windows over the adapter (`block place`, `block supply map`, `block supply strap` through the script action), the halo paint call in `layout_canvas.cpp` (`digital_halo_paint.cpp`); conformance rows updated (partial). Open: the GUI comparison with the board (macOS check stopped: screen locked; Linux), Copy PDN entries, canvas pick.
 
 ## 8. CONFIG: configuration editor (R2)
 
@@ -135,10 +139,14 @@ How this plan runs:
 
 ## 10. DESIGN and SHELL: flow (R2)
 
-- [ ] 10.1 (DESIGN) `docs/design/mockups/DigitalFlowRun.dc.html` (design D14: Flow Designs, configuration editor, installations, launch, consent, progress, cancel and close dialogs), rows in the mockups README and `canvas.json`, conformance rows. Verify the board renders; sign-off is the user's.
-- [ ] 10.2 (SHELL) Flow Designs list and the configuration editor view model (key table, type and documentation, validation, read-only banner). Verify view-model tests.
-- [ ] 10.3 (SHELL) Installations sheet, launch sheet and consent dialog wired to RUN. Verify view-model tests, including that no process starts before consent.
+- [x] 10.1 (DESIGN) `docs/design/mockups/DigitalFlowRun.dc.html` (design D14: Flow Designs, configuration editor, installations, launch, consent, progress, cancel and close dialogs), rows in the mockups README and `canvas.json`, conformance rows. Verify the board renders; sign-off is the user's.
+  - As landed (R2, shell): `DigitalFlowRun.dc.html` (1440 × 3360, 11 pins), README and `canvas.json` rows, conformance rows. Signed off 2026-12-05 by the user (delegated; checked: rendered in a 1440 px WKWebView in both themes, nothing clipped).
+- [x] 10.2 (SHELL) Flow Designs list and the configuration editor view model (key table, type and documentation, validation, read-only banner). Verify view-model tests.
+  - As landed (R2, shell): `DigitalFlowDesignsModel` and `DigitalFlowConfigModel` over `FlowConfigService` (`digital_flow_service.hpp`); tests in `digital_flow_config_test.cpp`. The CONFIG adapter and the Raven screens are round-3 items.
+- [x] 10.3 (SHELL) Installations sheet, launch sheet and consent dialog wired to RUN. Verify view-model tests, including that no process starts before consent.
+  - As landed (R2, shell): `DigitalFlowInstallationsModel` (version query on the job host) and `DigitalFlowLaunchModel` (preview, untested-version warning, consent, start) over `FlowRunService`; tests show no start before consent and none after a decline. The RUN adapter (build_launch, FlowProcessHost::start) and the screens are round-3 items.
 - [ ] 10.4 (SHELL) Progress view on the desktop job host (live fraction or indeterminate, log tail, counts, metrics, Cancel, close-with-active-run dialog, re-attach at design open). Verify view-model tests against the fake and a desktop CI smoke run.
+  - As landed (R2, shell; not ticked): `DigitalFlowWatcher` (long-lived worker, 250 ms) and `DigitalFlowProgressModel` (fraction or indeterminate, log tail, counts, metrics, status, interrupt/terminate/kill on an injected clock, close-with-active-run, re-attach); tests against the fake. Open: the RUN adapter, the screen and the desktop CI smoke run.
 
 ## 11. RESULTS: summary, metrics, logs, reports, mapping, comparison (R3)
 
@@ -182,8 +190,10 @@ How this plan runs:
 
 ## 13. DESIGN and SHELL: results and export (R3)
 
-- [ ] 13.1 (DESIGN) `docs/design/mockups/DigitalResults.dc.html` (design D14: Runs window tabs, Export Macro dialog), mockups README and `canvas.json` rows, conformance rows. Verify the board renders; sign-off is the user's.
-- [ ] 13.2 (SHELL) Runs window: Summary and Metrics tabs. Verify view-model tests.
+- [x] 13.1 (DESIGN) `docs/design/mockups/DigitalResults.dc.html` (design D14: Runs window tabs, Export Macro dialog), mockups README and `canvas.json` rows, conformance rows. Verify the board renders; sign-off is the user's.
+  - As landed (R2, shell): `DigitalResults.dc.html` (1440 × 2900, 6 pins), README and `canvas.json` rows, conformance rows. Signed off 2026-12-05 by the user (delegated; checked: rendered in a 1440 px WKWebView in both themes; two layout defects fixed before sign-off).
+- [x] 13.2 (SHELL) Runs window: Summary and Metrics tabs. Verify view-model tests.
+  - As landed (R2, shell): `DigitalRunsModel` (run list, Summary with the sign-off table, Metrics grouped with dimensions) over `FlowResultsService`, loading on the job host; tests in `digital_runs_test.cpp`. The RESULTS adapter and the Runs window are round-3 items.
 - [ ] 13.3 (SHELL) Logs and Violations tabs (paged log, category filters, zoom to violation through the canvas), Compare tab. Verify view-model tests.
 - [ ] 13.4 (SHELL) Export Macro dialog and the LVS sign-off evidence line in the LVS panel. Verify view-model tests and the conformance table complete.
 

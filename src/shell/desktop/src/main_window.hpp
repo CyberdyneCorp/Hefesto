@@ -75,6 +75,7 @@
 #include "pcell_dialog.hpp"
 #include "plot_export_dialog.hpp"
 #include "maze_helper_panel.hpp"
+#include "digital_screens.hpp"
 #include "console_panel.hpp"
 #include "hefesto/shell/console_session.hpp"
 #include "hefesto/shell/mask_job_host.hpp"
@@ -644,6 +645,14 @@ class MainWindow {
   void set_maze_router_option(bool open);
   std::unique_ptr<PlotExportDialog> plot_export_;
   std::unique_ptr<MazeHelperPanel> maze_helper_;
+
+  // M10 digital flow (openspec/changes/m10-digital-flow tasks 7.2, 7.3, SHELL):
+  // the Digital menu's block screens (digital_window.cpp).
+  void build_m10_digital();
+  void refresh_m10_digital();
+  void teardown_m10_digital();
+  bool choose_m10_digital_item(const MenuBarItem& item);
+  std::unique_ptr<digital::DigitalScreens> digital_screens_;
 };
 
 }  // namespace hefesto::shell
