@@ -28,6 +28,7 @@
 #include "hefesto/pdk/diag_codes.hpp"
 #include "hefesto/pdk/packs.hpp"
 #include "hefesto/pdk/updates.hpp"
+#include "hefesto/platform/session_log.hpp"
 #include "hefesto/script/pdk/trust.hpp"
 
 namespace hefesto::pdk {
@@ -42,7 +43,8 @@ constexpr std::string_view kSynopsis =
     "?-lib NAME ...? ?-accept-license? ?-accept-unverified? ?-enable? ?-progress? | enable FAMILY VERSION | "
     "uninstall FAMILY VERSION ?-force? | remove-library FAMILY VERSION LIBRARY | pin VARIANT ?VERSION? "
     "?-lib NAME ...? ?-project DIR? | info FAMILY VERSION | export FAMILY VERSION ?-to DIR? | import PACK "
-    "?-accept-license? ?-accept-unverified? ?-enable? ?-progress? | trust VARIANT VERSION | untrust VARIANT VERSION  "
+    "?-accept-license? ?-accept-unverified? ?-enable? ?-progress? | trust VARIANT VERSION | untrust VARIANT VERSION | "
+    "confidential NAME ?on|off?  "
     "(common options: -root DIR, -source LOCATION, "
     "-only PREFIX, -unpack-factor N)";
 
@@ -229,6 +231,7 @@ class PdkRun {
         {"pin", &PdkRun::pin},         {"info", &PdkRun::info},       {"remove-library", &PdkRun::remove_library},
         {"updates", &PdkRun::updates}, {"export", &PdkRun::export_},  {"import", &PdkRun::import_},
         {"trust", &PdkRun::trust},     {"untrust", &PdkRun::untrust},
+        {"confidential", &PdkRun::confidential},
     };
     const auto it = kSubcommands.find(sub);
     if (it == kSubcommands.end()) {
@@ -287,6 +290,55 @@ class PdkRun {
   }
 
   CommandResult root() { return CommandResult::success(manager_.root().string()); }
+
+  // `pdk confidential NAME ?on|off?` (agent-mcp-server "Confidential
+  // projects"; Q-AGENT-5, Q-AGENT-63): the user's mark of a PDK family or
+  // variant, kept in the user settings layer (kConfidentialMarks in the
+  // preferences file and the session's stack). Without on|off: the mark.
+  CommandResult confidential() {
+    const auto& words = args_.positional;
+    if (words.size() < 2 || words.size() > 3 || words[1].empty()) {
+      return usage("pdk confidential NAME ?on|off?");
+    }
+    if (words.size() == 2) {
+      const ConfidentialMarks marks = parse_confidential_marks(user_marks_text());
+      return CommandResult::success(marked_confidential(marks, {words[1]}) ? "on" : "off");
+    }
+    const std::optional<bool> on = settings::parse_bool(words[2]);
+    if (!on) {
+      return usage("pdk confidential: expected on or off, got " + words[2]);
+    }
+    return set_confidential(words[1], *on);
+  }
+
+  // The marks of the user layer: the session's stack, else the file.
+  [[nodiscard]] std::string user_marks_text() const {
+    if (const auto* editor = ctx_.editor()) {
+      return editor->settings.value_in(app::SettingLayer::user, kConfidentialMarks).value_or("");
+    }
+    app::SettingsStack file;
+    (void)app::load_preferences(ctx_.services().files, preferences_, file);
+    return file.value_in(app::SettingLayer::user, kConfidentialMarks).value_or("");
+  }
+
+  // Rewrites the preferences file with the new mark (every other user
+  // setting kept) and updates the session's user layer.
+  CommandResult set_confidential(const std::string& name, bool on) {
+    app::SettingsStack file;
+    if (auto loaded = app::load_preferences(ctx_.services().files, preferences_, file); !loaded) {
+      return CommandResult::failure(loaded.error());
+    }
+    const std::string text =
+        with_confidential_mark(file.value_in(app::SettingLayer::user, kConfidentialMarks).value_or(""), name, on);
+    file.set(app::SettingLayer::user, kConfidentialMarks, text);
+    if (auto saved = app::save_preferences(ctx_.services().files, preferences_, file); !saved) {
+      return CommandResult::failure(saved.error());
+    }
+    if (auto* editor = ctx_.editor()) {
+      editor->settings.set(app::SettingLayer::user, kConfidentialMarks, text);
+    }
+    return CommandResult::success(on ? "on" : "off");
+  }
 
   // `pdk trust|untrust VARIANT VERSION` (PDK panel; board M4-Script-Consent
   // note 5): the session's trust store and the store's provenance record.
@@ -601,6 +653,9 @@ class PdkRun {
 
   cmd::CommandContext& ctx_;
   Args args_;
+  // The user preferences file (the user settings layer), where hefesto-cli
+  // and the desktop read it at startup.
+  platform::Path preferences_ = platform::default_storage_dir() / "preferences.json";
   std::unique_ptr<InstallHost> host_;
   std::unique_ptr<Fetcher> fetcher_;
   std::unique_ptr<Decompressor> decompressor_;
@@ -643,11 +698,13 @@ std::optional<InstallProgress> parse_install_progress(const diag::Diagnostic& di
 namespace {
 
 // Security findings S-01 and S-03: the subcommands that download or run a
-// process, and those that change trust or the store, refuse a script.
+// process, and those that change trust or the store, refuse a script; so
+// does `confidential`, which can make a confidential PDK readable by agents.
 std::optional<CommandResult> refuse_from_script(const cmd::Invocation& inv, std::string_view sub) {
   static const std::set<std::string, std::less<>> kProcess = {"install", "remote", "updates", "import"};
   static const std::set<std::string, std::less<>> kTrust = {"trust", "untrust",        "uninstall", "enable",
-                                                            "pin",   "remove-library", "export"};
+                                                            "pin",   "remove-library", "export",
+                                                            "confidential"};
   const std::string what = "pdk " + std::string{sub};
   if (kProcess.contains(sub)) {
     return cmd::refuse_host_access(inv, what, cmd::HostAccess::process);
