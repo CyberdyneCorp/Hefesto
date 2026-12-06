@@ -7,7 +7,10 @@
 
 #include "hefesto/tapeout/shuttle/package/validate/validate.hpp"
 
+#include <climits>
 #include <cmath>
+#include <cstdint>
+#include <set>
 #include <fstream>
 #include <iterator>
 #include <system_error>
@@ -30,6 +33,8 @@ namespace codes = package_codes;
 namespace fs = std::filesystem;
 
 constexpr std::uint64_t kMaxReadBytes = std::uint64_t{4} << 30;
+
+using LayerSet = std::set<std::pair<std::int32_t, std::int32_t>>;
 
 bool regular_file(const fs::path& path) {
   std::error_code ec;
@@ -150,6 +155,33 @@ Placeholders placeholders_of(const ProgramProfile& profile, const ValidateOption
   return p;
 }
 
+/// The pair of `used` that `ref` names: its layer with its datatype, or
+/// with any datatype when the profile gives none.
+std::optional<std::pair<std::int32_t, std::int32_t>> forbidden_use(const LayerRef& ref, const LayerSet& used) {
+  const auto first = used.lower_bound({*ref.layer, ref.datatype.value_or(INT32_MIN)});
+  if (first == used.end() || first->first != *ref.layer || (ref.datatype && first->second != *ref.datatype)) {
+    return std::nullopt;
+  }
+  return *first;
+}
+
+void check_forbidden(const ProgramProfile& profile, const std::string& path, const LayerSet& used,
+                     ValidationReport& report) {
+  for (const LayerRef& ref : profile.layers.forbidden) {
+    if (!ref.layer) {
+      report.messages.push_back(diag::make(codes::kForbiddenUnresolved, "forbidden layer " + ref.name + " of " +
+                                                                            profile.id + " has no GDS layer number; " +
+                                                                            path + " is not checked for it"));
+      continue;
+    }
+    if (const auto pair = forbidden_use(ref, used)) {
+      report.messages.push_back(diag::make(codes::kForbiddenLayer, "layout file " + path + " uses the forbidden layer " +
+                                                                       ref.name + " (" + std::to_string(pair->first) +
+                                                                       "/" + std::to_string(pair->second) + ")"));
+    }
+  }
+}
+
 void check_layout(const ProgramProfile& profile, const fs::path& folder, const PlannedFile& file,
                   const ValidateOptions& o, ValidationReport& report) {
   const std::string stem = fs::path{file.path}.filename().string();
@@ -162,11 +194,7 @@ void check_layout(const ProgramProfile& profile, const fs::path& folder, const P
   if (file.generator == Generator::oas) {
     return;  // the OASIS structure is read by the checklist
   }
-  const auto bytes = read_file(folder / file.path);
-  if (!bytes) {
-    return;  // reported as missing
-  }
-  auto scan = scan_gds(*bytes);
+  auto scan = scan_gds_file(folder / file.path);
   if (!scan) {
     report.messages.push_back(scan.error());
     return;
@@ -185,15 +213,7 @@ void check_layout(const ProgramProfile& profile, const fs::path& folder, const P
                                                                    std::to_string(scan.value().database_unit_m * 1e6) +
                                                                    " um, not 0.001 um"));
   }
-  const auto used = scan.value().all_layers();
-  for (const LayerRef& ref : profile.layers.forbidden) {
-    if (ref.layer && used.contains({*ref.layer, ref.datatype.value_or(0)})) {
-      report.messages.push_back(diag::make(codes::kForbiddenLayer,
-                                           "layout file " + file.path + " uses the forbidden layer " + ref.name + " (" +
-                                               std::to_string(*ref.layer) + "/" +
-                                               std::to_string(ref.datatype.value_or(0)) + ")"));
-    }
-  }
+  check_forbidden(profile, file.path, scan.value().all_layers(), report);
   const Requires& r = profile.requirements;
   const bool wanted = r.identification_option.empty() || o.option == r.identification_option;
   for (const std::string& name : wanted ? r.identification_cells : std::vector<std::string>{}) {

@@ -190,9 +190,21 @@
       "prBoundary.boundary"
     ],
     "forbidden": [
-      "TopMetal1.drawing",
-      "TopMetal1.pin",
-      "TopMetal1.label"
+      {
+        "name": "TopMetal1.drawing",
+        "layer": 126,
+        "datatype": 0
+      },
+      {
+        "name": "TopMetal1.pin",
+        "layer": 126,
+        "datatype": 2
+      },
+      {
+        "name": "TopMetal1.label",
+        "layer": 126,
+        "datatype": 25
+      }
     ],
     "boundary": "prBoundary.boundary",
     "pin_layers": [

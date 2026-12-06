@@ -223,8 +223,16 @@
       ]
     ],
     "forbidden": [
-      "Metal5",
-      "Metal5_Label"
+      {
+        "name": "Metal5",
+        "layer": 81,
+        "datatype": 0
+      },
+      {
+        "name": "Metal5_Label",
+        "layer": 81,
+        "datatype": 10
+      }
     ],
     "boundary": "PR_bndry",
     "pin_layers": [

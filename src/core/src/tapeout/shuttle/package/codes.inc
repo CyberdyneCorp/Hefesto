@@ -36,3 +36,5 @@ HEFESTO_TAPEOUT_CODE("TAPEOUT-SHUTTLE-326", info, "An optional package file was 
 HEFESTO_TAPEOUT_CODE("TAPEOUT-SHUTTLE-327", error, "The export was cancelled; no MANIFEST.sha256 and no temporary file are left.")
 HEFESTO_TAPEOUT_CODE("TAPEOUT-SHUTTLE-328", error, "A port must add geometry but the user's top cell already has the package top name (Q-TAPEOUT-157); rename the design cell or name another top.")
 HEFESTO_TAPEOUT_CODE("TAPEOUT-SHUTTLE-329", error, "The layout format option names a format other than gds, gds.gz or oas, or the profile has no layout entry it can apply to.")
+HEFESTO_TAPEOUT_CODE("TAPEOUT-SHUTTLE-330", warning, "A forbidden layer of the profile has no GDS layer number, so the written GDS cannot be checked for it (Q-TAPEOUT-240).")
+HEFESTO_TAPEOUT_CODE("TAPEOUT-SHUTTLE-331", error, "The package GDS is over a scan limit: a plain file over 4 GiB, a gzip file over 1 GiB, or a structure table over 256 MiB (Q-TAPEOUT-241).")

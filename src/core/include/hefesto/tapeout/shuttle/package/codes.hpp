@@ -43,5 +43,7 @@ inline constexpr std::string_view kOptionalSkipped = "TAPEOUT-SHUTTLE-326";
 inline constexpr std::string_view kCancelled = "TAPEOUT-SHUTTLE-327";
 inline constexpr std::string_view kWrapperName = "TAPEOUT-SHUTTLE-328";
 inline constexpr std::string_view kLayoutFormat = "TAPEOUT-SHUTTLE-329";
+inline constexpr std::string_view kForbiddenUnresolved = "TAPEOUT-SHUTTLE-330";
+inline constexpr std::string_view kScanLimit = "TAPEOUT-SHUTTLE-331";
 
 }  // namespace hefesto::tapeout::shuttle::package_codes

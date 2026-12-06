@@ -37,7 +37,7 @@ A program profile SHALL be a JSON document with these fields:
   - each form MAY carry `"default": NAME`, the name proposed when the user names no top (Q-TAPEOUT-107)
 - `layers`:
   - `valid`, a list of layer/datatype pairs or names resolved through the PDK `.lyp`
-  - `forbidden`
+  - `forbidden`: each entry a layer name with its GDS layer and datatype numbers; a layer number without a datatype forbids every datatype of that layer. An entry with a name only cannot be checked in the written GDS and SHALL be reported when a package is validated (TAPEOUT-SHUTTLE-330, Q-TAPEOUT-240).
   - `boundary` (layer name)
   - `pin_layers`
 - `requires`: flags `seal_ring`, `fill`, `lvs`, `origin_zero`, `dbu_0_001`
@@ -87,6 +87,16 @@ Compatibility: behavioral
 - **GIVEN** a sky130A Tiny Tapeout project with `tiles: "1x1"`
 - **WHEN** the profile is applied
 - **THEN** the required die area SHALL be 0 0 161.000 111.520 µm, and met5 SHALL be forbidden
+
+#### Scenario: met5 in a Tiny Tapeout package
+- **GIVEN** a Tiny Tapeout sky130A package whose GDS holds a shape on 72/20 (`met5.drawing`) or 72/16 (`met5.pin`)
+- **WHEN** the package is validated
+- **THEN** validation SHALL report the forbidden layer with its name and numbers (TAPEOUT-SHUTTLE-322), as every built-in Tiny Tapeout profile gives its forbidden layers with GDS numbers (Q-TAPEOUT-240)
+
+#### Scenario: Forbidden layer without numbers
+- **GIVEN** a project profile whose `forbidden` list names `met5.drawing` with no layer number
+- **WHEN** a package is validated against it
+- **THEN** validation SHALL report that the layer cannot be checked (TAPEOUT-SHUTTLE-330, a warning) instead of skipping it silently
 
 #### Scenario: Caravel area
 - **WHEN** a Caravel project is checked
@@ -415,6 +425,7 @@ Hefesto SHALL bound every file and value that shuttle export reads, in both `mag
 - a `MANIFEST.sha256` read back: at most 1 MiB and 16 384 lines
 - a package path: relative, `/`-separated, with no `..`, `.` or empty segment, no NUL, backslash or colon, at most 255 bytes per segment and 1 024 bytes in all. A profile lists at most 256 package entries.
 - a `.zip` archive: at most 65 535 entries and less than 4 GiB
+- a package GDS read back by validation: a plain file of at most 4 GiB, read from disk record by record; a `.gz` file of at most 1 GiB compressed, inflated as it is read to at most 4 GiB; a structure table (structure names, the distinct names each structure references, layer/datatype pairs) of at most 256 MiB. References to one name are counted, not stored once per reference (Q-TAPEOUT-241).
 
 Export SHALL NOT write through a symbolic link, and SHALL refuse a target whose path to a listed file passes through one. A limit that is exceeded SHALL stop the read or the export with a `TAPEOUT-SHUTTLE` diagnostic that names the limit, and nothing SHALL be written.
 
@@ -431,6 +442,11 @@ Compatibility: native
 - **GIVEN** a project profile larger than 1 MiB, or nested deeper than 32 levels, or holding an array of 4 097 items or a string of 4 097 bytes
 - **WHEN** the profile is loaded, with `magic-compat` ON or OFF
 - **THEN** it SHALL be refused with a `TAPEOUT-SHUTTLE` diagnostic naming the limit, before the value over the limit is added to the profile document, and it SHALL NOT be listed by `shuttle profiles`
+
+#### Scenario: Package GDS over a scan limit
+- **GIVEN** a package folder handed to `shuttle validate` whose `.gds.gz` is larger than 1 GiB, or whose GDS references more distinct names than fit in 256 MiB
+- **WHEN** it is validated, with `magic-compat` ON or OFF
+- **THEN** validation SHALL report TAPEOUT-SHUTTLE-331 naming the limit, without reading the compressed file into memory or growing its table past the limit
 
 #### Scenario: info.yaml over a limit
 - **GIVEN** an `info.yaml` larger than 256 KiB, or with more than 4 096 lines, a line longer than 4 096 bytes, or nesting deeper than 16 levels

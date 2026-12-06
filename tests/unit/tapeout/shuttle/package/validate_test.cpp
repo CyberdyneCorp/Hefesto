@@ -12,7 +12,9 @@
 #include <string>
 #include <vector>
 
+#include "hefesto/gds/stream/io.hpp"
 #include "hefesto/tapeout/shuttle/package/export.hpp"
+#include "hefesto/tapeout/shuttle/package/validate/gds_scan.hpp"
 #include "hefesto/tapeout/shuttle/package/validate/validate.hpp"
 #include "package_fixture.hpp"
 
@@ -51,7 +53,121 @@ shuttle::ExportRequest ws_request(const fs::path& folder) {
   return r;
 }
 
+/// Raw GDSII records: enough framing for the structural scan.
+struct RawGds {
+  std::string bytes;
+
+  RawGds& record(std::uint8_t type, std::uint8_t data_type, std::string_view data) {
+    const std::size_t length = 4 + data.size() + (data.size() % 2);
+    bytes += static_cast<char>(length >> 8U);
+    bytes += static_cast<char>(length & 0xFFU);
+    bytes += static_cast<char>(type);
+    bytes += static_cast<char>(data_type);
+    bytes += data;
+    if (data.size() % 2 != 0) {
+      bytes += '\0';
+    }
+    return *this;
+  }
+  RawGds& int2(std::uint8_t type, int value) {
+    const std::string data{static_cast<char>((value >> 8) & 0xFF), static_cast<char>(value & 0xFF)};
+    return record(type, 0x02, data);
+  }
+  RawGds& begin(std::string_view name) { return record(0x05, 0x02, std::string(24, '\0')).record(0x06, 0x06, name); }
+  RawGds& shape(int layer, int datatype) { return record(0x08, 0, {}).int2(0x0D, layer).int2(0x0E, datatype).record(0x11, 0, {}); }
+  RawGds& sref(std::string_view name) { return record(0x0A, 0, {}).record(0x12, 0x06, name).record(0x11, 0, {}); }
+  RawGds& end() { return record(0x07, 0, {}); }
+  std::string finish() { return record(0x04, 0, {}).bytes; }
+};
+
+/// A Tiny Tapeout sky130A folder whose GDS holds tt_um_x with `layer`/`datatype`.
+void tt_folder(const fs::path& folder, int layer, int datatype) {
+  write_file(folder / "gds/tt_um_x.gds", RawGds{}.begin("tt_um_x").shape(layer, datatype).end().finish());
+}
+
 }  // namespace
+
+TEST_CASE("Tiny Tapeout forbidden layers are checked in the written GDS",
+          "[cap:tapeout-shuttle-packages][req:Reproduced program prechecks]") {
+  const Scratch s;
+  const auto tt = builtin("tinytapeout-sky130A");
+  for (const auto& ref : tt.layers.forbidden) {
+    INFO(ref.name);
+    CHECK(ref.layer.has_value());  // every built-in forbidden layer has its GDS number
+  }
+  shuttle::ValidateOptions top;
+  top.top = "tt_um_x";
+  tt_folder(s / "met5", 72, 20);  // met5.drawing
+  const auto met5 = codes_of(shuttle::validate_package(tt, s / "met5", top));
+  CHECK(met5.contains("TAPEOUT-SHUTTLE-322"));
+  CHECK_FALSE(met5.contains("TAPEOUT-SHUTTLE-330"));
+  tt_folder(s / "met5pin", 72, 16);  // met5.pin
+  CHECK(codes_of(shuttle::validate_package(tt, s / "met5pin", top)).contains("TAPEOUT-SHUTTLE-322"));
+  tt_folder(s / "met1", 68, 20);
+  CHECK_FALSE(codes_of(shuttle::validate_package(tt, s / "met1", top)).contains("TAPEOUT-SHUTTLE-322"));
+  // A layer number with no datatype forbids every datatype of the layer.
+  auto any = tt;
+  any.layers.forbidden = {shuttle::LayerRef{"met5", 72, std::nullopt}};
+  tt_folder(s / "met5fill", 72, 28);
+  CHECK(codes_of(shuttle::validate_package(any, s / "met5fill", top)).contains("TAPEOUT-SHUTTLE-322"));
+  CHECK_FALSE(codes_of(shuttle::validate_package(any, s / "met1", top)).contains("TAPEOUT-SHUTTLE-322"));
+  // A name the validator cannot resolve is reported, not skipped.
+  auto named = tt;
+  named.layers.forbidden = {shuttle::LayerRef{"met5.drawing", std::nullopt, std::nullopt}};
+  const auto report = shuttle::validate_package(named, s / "met5", top);
+  CHECK(codes_of(report).contains("TAPEOUT-SHUTTLE-330"));
+}
+
+TEST_CASE("the package GDS scan counts references and stops at its table limit",
+          "[cap:tapeout-shuttle-packages][req:Reproduced program prechecks]") {
+  RawGds same;
+  same.begin("top");
+  for (int i = 0; i < 20000; ++i) {
+    same.sref("leaf");
+  }
+  const std::string repeated = same.end().begin("leaf").shape(68, 20).end().finish();
+  hefesto::gds::MemorySource repeated_source{
+      std::vector<std::byte>(reinterpret_cast<const std::byte*>(repeated.data()),  // NOLINT(*-reinterpret-cast)
+                             reinterpret_cast<const std::byte*>(repeated.data()) + repeated.size())};  // NOLINT(*-reinterpret-cast)
+  auto scan = shuttle::scan_gds(repeated_source, 4096);  // one name stored once, however often it is used
+  REQUIRE(scan.ok());
+  CHECK(scan.value().reference_count("leaf") == 20000);
+  CHECK(scan.value().tops() == std::vector<std::string>{"top"});
+  RawGds distinct;
+  distinct.begin("top");
+  for (int i = 0; i < 2000; ++i) {
+    distinct.sref("cell_" + std::to_string(i));
+  }
+  const std::string flood = distinct.end().finish();
+  hefesto::gds::MemorySource flood_source{
+      std::vector<std::byte>(reinterpret_cast<const std::byte*>(flood.data()),  // NOLINT(*-reinterpret-cast)
+                             reinterpret_cast<const std::byte*>(flood.data()) + flood.size())};  // NOLINT(*-reinterpret-cast)
+  auto limited = shuttle::scan_gds(flood_source, 4096);
+  REQUIRE_FALSE(limited.ok());
+  CHECK(limited.error().code == "TAPEOUT-SHUTTLE-331");
+  CHECK(shuttle::scan_gds(flood).ok());  // within the default 256 MiB
+}
+
+TEST_CASE("a gzip package GDS over 1 GiB is refused before it is read",
+          "[cap:tapeout-shuttle-packages][req:Reproduced program prechecks]") {
+  const Scratch s;
+  const fs::path big = s / "gds/tt_um_x.gds.gz";
+  fs::create_directories(big.parent_path());
+  {
+    std::ofstream out(big, std::ios::binary);
+    out.write("\x1f\x8b", 2);
+    out.seekp(static_cast<std::streamoff>(shuttle::kMaxScanCompressedBytes));  // sparse: no disk is used
+    out.put('\0');
+  }
+  auto scan = shuttle::scan_gds_file(big);
+  REQUIRE_FALSE(scan.ok());
+  CHECK(scan.error().code == "TAPEOUT-SHUTTLE-331");
+  // A plain file is scanned from disk, record by record.
+  write_file(s / "plain.gds", RawGds{}.begin("a").shape(1, 0).end().finish());
+  auto plain = shuttle::scan_gds_file(s / "plain.gds");
+  REQUIRE(plain.ok());
+  CHECK(plain.value().all_layers().contains({1, 0}));
+}
 
 TEST_CASE("a wafer.space export validates; each structural rule is reported", "[cap:tapeout-shuttle-packages][req:Reproduced program prechecks]") {
   const Scratch s;

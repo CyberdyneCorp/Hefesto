@@ -244,9 +244,21 @@
       "isoNWell.drawing"
     ],
     "forbidden": [
-      "TopMetal2.drawing",
-      "TopMetal2.pin",
-      "TopMetal2.label"
+      {
+        "name": "TopMetal2.drawing",
+        "layer": 134,
+        "datatype": 0
+      },
+      {
+        "name": "TopMetal2.pin",
+        "layer": 134,
+        "datatype": 2
+      },
+      {
+        "name": "TopMetal2.label",
+        "layer": 134,
+        "datatype": 25
+      }
     ],
     "boundary": "prBoundary.boundary",
     "pin_layers": [

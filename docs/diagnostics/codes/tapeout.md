@@ -642,6 +642,11 @@ file.
   (Q-TAPEOUT-157).
 - `TAPEOUT-SHUTTLE-329`: `layout format "<f>" is not gds, gds.gz or oas`, or
   the profile has no layout entry for it (Q-TAPEOUT-107).
+- `TAPEOUT-SHUTTLE-330` (warning): `forbidden layer <name> of <profile> has no
+  GDS layer number; <path> is not checked for it` (Q-TAPEOUT-240).
+- `TAPEOUT-SHUTTLE-331`: `the package GDS <file> is larger than <n> MiB` or
+  `the package GDS structure table needs more than 256 MiB at byte <offset>`
+  (Q-TAPEOUT-241).
 
 ### Command
 
@@ -780,6 +785,8 @@ fails when the two disagree.
 | `TAPEOUT-SHUTTLE-327` | error | The export was cancelled; no MANIFEST.sha256 and no temporary file are left. |
 | `TAPEOUT-SHUTTLE-328` | error | A port must add geometry but the user's top cell already has the package top name (Q-TAPEOUT-157); rename the design cell or name another top. |
 | `TAPEOUT-SHUTTLE-329` | error | The layout format option names a format other than gds, gds.gz or oas, or the profile has no layout entry it can apply to. |
+| `TAPEOUT-SHUTTLE-330` | warning | A forbidden layer of the profile has no GDS layer number, so the written GDS cannot be checked for it (Q-TAPEOUT-240). |
+| `TAPEOUT-SHUTTLE-331` | error | The package GDS is over a scan limit: a plain file over 4 GiB, a gzip file over 1 GiB, or a structure table over 256 MiB (Q-TAPEOUT-241). |
 | `TAPEOUT-SHUTTLE-400` | error | Wrong arguments to `shuttle`; the text gives the usage of the subcommand. |
 | `TAPEOUT-SHUTTLE-401` | error | Unknown `shuttle` subcommand; the subcommands are profiles, export, validate and metadata. |
 | `TAPEOUT-SHUTTLE-402` | error | `shuttle metadata`: the profile has no metadata file, the package folder has none, or the key is not there. |
