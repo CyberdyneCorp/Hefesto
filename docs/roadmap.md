@@ -481,7 +481,7 @@ Every command of the removed capabilities that Magic's Tcl build registers stays
 - the 38 round-1 PLUGIN golden cases (`tools/golden/authoring/plugin_cases.py`) and the `plugin` step of `golden-capture.yml`;
 - `docs/contributing/plugins.md`.
 
-Q-PLUGIN-29 (the code of the wrapper's exception diagnostic) is approved under the standing rule. Gate G1, the three Magic captures of PLUGIN-CMD-01/-02, -IO-01, -DB-02, -CLI-01 and -ARG-01, runs in CI; the replay of the R1 cases follows at integration.
+Q-PLUGIN-29 (the code of the wrapper's exception diagnostic) is approved under the standing rule. For gate G1, Magic captured PLUGIN-CMD-01/-02, -IO-01, -DB-02, -CLI-01 and -ARG-01 three times identically (golden-capture runs 47626233982, 47626236293 and 47626238896, with the `.mag` timestamp masked), and the expected files are committed. The replay of the R1 cases follows at integration.
 
 ## M14 — iPadOS app → iPad 1.0
 
