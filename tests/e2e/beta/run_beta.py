@@ -528,10 +528,10 @@ BROKEN_Y_BOXES = {
     "gf180mcu": [(1.88, 1.60, 2.20, 3.77), (1.50, 3.00, 2.40, 4.22)],
     "ihp": [(1.00, 1.40, 1.26, 2.89), (0.83, 2.20, 1.33, 3.32)],
 }
-# Known gap (open item of M9 R9): `lvs probe net 2 Y` gives no schematic place for a net of an
-# in-memory netlisted .sch. While True, a missing schematic place prints a NOTE; set it to False when
-# the gap is closed so that a missing place fails the step. Every other probe failure always fails.
-SCHEMATIC_PROBE_KNOWN_GAP = True
+# Was a known gap of M9 R9 (`lvs probe net 2 Y` gave no schematic place for a net of an in-memory
+# netlisted .sch); closed in M9 R10, so a missing schematic place fails the step. A net without wires
+# has its first instance with a pin on the net as its origin, so the place may be the nfet or pfet.
+SCHEMATIC_PROBE_KNOWN_GAP = False
 
 
 def joined_pdk_root(source: Path, pdk: str, work: Path) -> tuple[Path, str] | None:
@@ -672,7 +672,7 @@ def schematic_object(sch: Path, kind: str, index: int) -> str:
 
 
 def check_schematic_probe(work: Path, output: str) -> list[str]:
-    """`lvs probe net 2 Y` names an object of beta_inv.sch on net Y: a wire or a label of Y."""
+    """`lvs probe net 2 Y` names an object of beta_inv.sch on net Y: a wire, a label of Y or a device M1/M2."""
     text, error = probe_text(output, 2)
     if error:
         return [f"lvs probe net 2 Y: {error}"]
@@ -688,8 +688,8 @@ def check_schematic_probe(work: Path, output: str) -> list[str]:
         record = schematic_object(work / "beta_inv.sch", kind, int(index))
         if not file.strip("{}").endswith("beta_inv.sch") or not record:
             problems.append(f"schematic place {file} {kind} {index} is not an object of beta_inv.sch")
-        elif kind == "instance" and not re.search(r"\blab=Y\b", record):
-            problems.append(f"schematic place {kind} {index} is not a label of Y: {record}")
+        elif kind == "instance" and not (re.search(r"\blab=Y\b", record) or re.search(r"\bname=M[12]\b", record)):
+            problems.append(f"schematic place {kind} {index} is not a label or device of Y: {record}")
     return problems
 
 

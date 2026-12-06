@@ -1466,7 +1466,7 @@ def lvs_spec() -> Spec:
                 {"inv_1.sch": lvs_inverter(), "extract.tcl": LVS01_TCL}, shell=LVS01_SH,
                 outputs=[netlist_out("inv_1.spice"),
                          ("layout.spice", "out/sky130_fd_sc_hd__inv_1.spice", "bytes", []),
-                         ("lvs.out", "out/lvs.out", "bytes", []),
+                         ("lvs.out", "out/lvs.out", "lvs-canonical", []),
                          # Magic's and netgen's banners carry the image build time and the host's file limit.
                          ("stdout.txt", "stdout", "bytes", ["schem-paths", r"regex:(?i)compiled on [^\n]*",
                                                             r"regex:rlim_cur=\d+"])] + STREAMS[1:],
@@ -1709,13 +1709,9 @@ REPLAYED_OPEN: dict[str, tuple[str, list[str], str]] = {
                      "re-captured with results loaded (m9 task 3.9): the image's ngspice run with the ihp-ngspice "
                      "models and OSDI psp103 (dc_lv_nmos.raw, ngspice.txt) and the xschem raw_read/raw queries on "
                      "it (stdout.txt); the Hefesto side is m9 tasks 16.1/16.2; dc_lv_nmos.spice stays compared"),
-    # M9 R9 (task 16.3): the replay extracts the cell and runs `schematic lvs`; layout.spice and inv_1.spice
-    # match. lvs.out differs only in the order of the top pair's final pin table (the LVS engine's, an open
-    # item for LVSCMD); stdout.txt and stderr.txt are decided (Q-SCHEM-82, records R9-SCHEM-3, DECIDED).
-    "SCHEM-LVS-01": ("M9", ["lvs.out"],
-                     "lvs.out differs only in the order of the top pair's final 'Subcircuit pins' table (netgen "
-                     "lists circuit 2's port order reversed, Hefesto sorts the names): LVS engine (m9 task 16.3, "
-                     "M9 R9)"),
+    # M9 R10 (task 16.3): SCHEM-LVS-01's lvs.out is compared with lvs-canonical (Q-LVS-2: pin rows compare as a
+    # set), so the order of the top pair's final pin table no longer differs; stdout.txt and stderr.txt stay
+    # decided (Q-SCHEM-82, DECIDED).
 }
 
 # Why a case not yet replayed still differs; the others keep M8_REASON. Empty since M8 round 10: SCHEM-NL-05

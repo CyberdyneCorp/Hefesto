@@ -57,3 +57,27 @@ class EngineBin(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SchematicProbe(unittest.TestCase):
+    SCH = "v {xschem version=3.4.5}\nC {nfet.sym} 0 0 0 0 {name=M1 lab=x}\nC {lab_pin.sym} 0 0 0 0 {name=p1 lab=Y}\n" \
+          "C {res.sym} 0 0 0 0 {name=R1}\n"
+
+    def check(self, place: str) -> list[str]:
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "beta_inv.sch").write_text(self.SCH, encoding="utf-8")
+            return BETA.check_schematic_probe(Path(tmp), f"BETA probe2 {place}\n")
+
+    def test_missing_schematic_place_fails_now_the_gap_is_closed(self):
+        # M9 R10: `lvs probe net 2 Y` gives the schematic place of an in-memory .sch, so no place fails.
+        self.assertFalse(BETA.SCHEMATIC_PROBE_KNOWN_GAP)
+        self.assertEqual(self.check("{layout beta_inv 0 0}"), ["lvs probe net 2 Y gave no schematic place"])
+
+    def test_device_with_a_pin_on_the_net_is_accepted(self):
+        self.assertEqual(self.check("{schematic beta_inv.sch instance 0}"), [])
+
+    def test_label_of_the_net_is_accepted(self):
+        self.assertEqual(self.check("{schematic beta_inv.sch instance 1}"), [])
+
+    def test_other_instance_fails(self):
+        self.assertEqual(len(self.check("{schematic beta_inv.sch instance 2}")), 1)
