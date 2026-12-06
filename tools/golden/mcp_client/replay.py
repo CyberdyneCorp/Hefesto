@@ -206,15 +206,35 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
+def usage_problem(args: argparse.Namespace) -> str | None:
+    if not args.hefesto_cli or not shutil.which(args.hefesto_cli):
+        return "--hefesto-cli (or $HEFESTO_CLI) must name an executable"
+    if any(f not in FAMILIES for f in args.family.split(",") if f):
+        return f"--family takes {','.join(FAMILIES)}"
+    return None
+
+
+def summarize(reports: list[Report], json_path: Path | None, skip_code: int) -> int:
+    """Prints the reports and the counts, writes --json; returns the exit status."""
+    for report in reports:
+        print(f"{report.status.upper():5} {report.case} {report.run} {report.detail}".rstrip())
+    counts = {s: sum(r.status == s for r in reports) for s in ("pass", "fail", "skip", "other")}
+    print(f"MCP cases: {counts['pass']} passed, {counts['fail']} failed, {counts['skip']} skipped, "
+          f"{counts['other']} for another harness")
+    if json_path:
+        json_path.write_text(json.dumps([asdict(r) for r in reports], indent=2) + "\n", encoding="utf-8")
+    if counts["fail"]:
+        return 1
+    return skip_code if counts["skip"] else 0
+
+
 def main(argv: list[str]) -> int:
     args = parse_args(argv)
-    if not args.hefesto_cli or not shutil.which(args.hefesto_cli):
-        print("mcp_client: --hefesto-cli (or $HEFESTO_CLI) must name an executable", file=sys.stderr)
+    problem = usage_problem(args)
+    if problem:
+        print(f"mcp_client: {problem}", file=sys.stderr)
         return 2
     families = [f for f in args.family.split(",") if f]
-    if any(f not in FAMILIES for f in families):
-        print(f"mcp_client: --family takes {','.join(FAMILIES)}", file=sys.stderr)
-        return 2
     cases = [p.resolve() for p in args.cases] or discover(families)
     if not has_mcp(args.hefesto_cli):
         print(f"{'ERROR' if args.require_mcp else 'SKIPPED'}: this hefesto-cli has no 'mcp' subcommand "
@@ -223,16 +243,7 @@ def main(argv: list[str]) -> int:
     unit_tests = find_unit_tests(args.hefesto_cli, args.mcp_unit_tests)
     reports = [r for path in cases
                for r in run_case(path, args.hefesto_cli, args.output_dir, args.require_inputs, unit_tests)]
-    for report in reports:
-        print(f"{report.status.upper():5} {report.case} {report.run} {report.detail}".rstrip())
-    counts = {s: sum(r.status == s for r in reports) for s in ("pass", "fail", "skip", "other")}
-    print(f"MCP cases: {counts['pass']} passed, {counts['fail']} failed, {counts['skip']} skipped, "
-          f"{counts['other']} for another harness")
-    if args.json:
-        args.json.write_text(json.dumps([asdict(r) for r in reports], indent=2) + "\n", encoding="utf-8")
-    if counts["fail"]:
-        return 1
-    return args.skip_code if counts["skip"] else 0
+    return summarize(reports, args.json, args.skip_code)
 
 
 if __name__ == "__main__":
