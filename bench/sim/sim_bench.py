@@ -154,11 +154,17 @@ def overhead(job: float | None, analysis: float | None) -> float | None:
     return (job - analysis) / analysis
 
 
+def median_or_none(times) -> float | None:
+    """The median of the runs that finished; None when none did (a failed engine is a verdict-2
+    report, not a traceback)."""
+    done = [t for t in times if t is not None]
+    return statistics.median(done) if done else None
+
+
 def measure_overheads(args: argparse.Namespace) -> dict:
     results = {}
     for name in DECKS:
-        job = statistics.median(t for t in (hefesto_time(args.cli, args.work, name) for _ in range(args.repeat))
-                                if t is not None) if args.repeat else None
+        job = median_or_none(hefesto_time(args.cli, args.work, name) for _ in range(args.repeat))
         analysis = ngspice_time(args.ngspice, args.work, name)
         results[name] = {"job_s": job, "analysis_s": analysis, "overhead": overhead(job, analysis)}
     return results
@@ -217,6 +223,8 @@ def bin_from_build(build: Path, folder: Path) -> Path:
     folder.mkdir(parents=True, exist_ok=True)
     sources = [build / "src" / "cli" / "hefesto-cli", build / "src" / "simd" / "hefesto-simd"]
     sources += [build / "src" / "simd" / name for name in ADAPTERS if (build / "src" / "simd" / name).is_file()]
+    # The adapter's build runpath is $ORIGIN-relative: its copy finds libngspice-hefesto only beside it.
+    sources += sorted((build / "third_party" / "ngspice").glob("libngspice-hefesto.*"))
     for src in sources:
         target = folder / src.name
         if target.exists() or target.is_symlink():

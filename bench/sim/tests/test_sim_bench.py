@@ -44,5 +44,24 @@ class Verdict(unittest.TestCase):
         self.assertEqual(BENCH.verdict(self.report(None, 1.5)), 2)
 
 
+class Runs(unittest.TestCase):
+    def test_median_skips_failed_runs(self):
+        self.assertEqual(BENCH.median_or_none([None, 2.0, 4.0]), 3.0)
+        self.assertIsNone(BENCH.median_or_none([None, None]))
+        self.assertIsNone(BENCH.median_or_none([]))
+
+    def test_bin_from_build_links_the_engine_library(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            build = Path(tmp) / "build"
+            files = ["src/cli/hefesto-cli", "src/simd/hefesto-simd", "src/simd/hefesto-ngspice-adapter.so",
+                     "third_party/ngspice/libngspice-hefesto.so.47"]
+            for rel in files:
+                (build / rel).parent.mkdir(parents=True, exist_ok=True)
+                (build / rel).write_text("x", encoding="utf-8")
+            BENCH.bin_from_build(build, Path(tmp) / "bin")
+            self.assertTrue((Path(tmp) / "bin" / "libngspice-hefesto.so.47").is_file())
+
+
 if __name__ == "__main__":
     unittest.main()

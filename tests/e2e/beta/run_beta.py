@@ -311,9 +311,20 @@ def engine_cli(cli: str, work: Path) -> Path | None:
         return None
     folder = work / "bin"
     folder.mkdir(parents=True, exist_ok=True)
-    for src in engine:
+    for src in (*engine, *engine_libraries(Path(cli), engine[1])):
         link_into(src, folder)
     return link_into(Path(cli), folder)
+
+
+def engine_libraries(cli: Path, adapter: Path) -> list[Path]:
+    """libngspice-hefesto (and its soname links) for the adapter's runpath, which is $ORIGIN-relative:
+    the copy in <work>/bin finds the library only next to itself (M9 R10 fix: Linux worker exit 4)."""
+    folders = (adapter.parent, cli.resolve().parents[2] / "third_party" / "ngspice")
+    for folder in folders:
+        found = sorted(folder.glob("libngspice-hefesto.*"))
+        if found:
+            return found
+    return []
 
 
 # A measurement line of the job log: `O stdout tpd = 5.89e-11` (the stream tag since the R7 job log;
