@@ -613,3 +613,72 @@ Rows Q-AGENT-32 to Q-AGENT-55 were raised by the round-1 workstreams of `openspe
 - Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; raised by the round-2 DOCS workstream of `openspec/changes/m11-agent-mcp-server`, task 19.1)
 - Resolution: option (1). `bench/mcp/mcp_bench.py` (`Pacer`, `paint_calls`, `set_box_overhead`), gate in `bench/mcp/gates.json`; design D20 notes the method. No product behaviour changes, so no spec scenario or per-mode test applies.
 
+### Q-AGENT-65: What the `Agent` menu items do while the MCP server is off
+- Kind: ambiguity
+- Finding: The `Agent` menu (hook H4) registers `hefesto::mcp_server` and `hefesto::mcp_activity` before the main window wires the endpoint; the spec names the items but not what they do while the endpoint is off or not yet wired.
+- Options:
+  1. The items stay enabled; they open the MCP Server sheet (or the activity panel) and answer the endpoint's state ("MCP server: off"); nothing else happens until the user enables the server in the sheet. Until the window sets its actions, the commands answer the state and open nothing (inert but safe).
+  2. Disable the items while the server is off.
+- Recommendation: (1). The sheet is where the user enables the server, so it must open while the server is off; a logged command that only reports the state is safe.
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; raised by the round-2 SHELL workstream of `openspec/changes/m11-agent-mcp-server`, task 17.2; recorded at the round-2 integration)
+- Resolution: option (1). `mcp_agent_menu.cpp` (`register_agent_commands`, `set_agent_actions`, `endpoint_state_text`); scenario "Agent menu while the server is off" in "Desktop approval and activity"; test `tests/unit/mcp/shell/mcp_agent_menu_test.cpp`. Magic has no MCP server, so no per-mode regression test applies.
+
+### Q-AGENT-66: A real-time backstop for the approval wait
+- Kind: ambiguity
+- Finding: The approval card's 120 s timeout (Q-AGENT-19) runs on an injectable clock so tests can drive it; if the UI clock stalls (a hung frame loop), a server thread waiting for the card would wait forever.
+- Options:
+  1. The server-thread wait also ends on a real-time backstop (the timeout plus 5 s of steady-clock time) with `MCP-TOOL-006`, whatever the injectable clock says.
+  2. Trust the injectable clock alone.
+- Recommendation: (1). A stalled UI must not hold an agent call forever; the backstop only fires after the normal timeout would have.
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; raised by the round-2 SHELL workstream, task 17.3; recorded at the round-2 integration)
+- Resolution: option (1). `McpConnectionApprover` (`mcp_desktop_approver.cpp`, `kBackstopSlack`); scenario "Stalled interface clock" in "Desktop approval and activity"; test `tests/unit/mcp/shell/mcp_approval_test.cpp`. Same in both `magic-compat` settings (Magic has no MCP server).
+
+### Q-AGENT-67: Duration and size of the canvas highlight of touched regions
+- Kind: ambiguity
+- Finding: The spec highlights the region an edit touched for 2 s but does not say what happens when one call touches many regions (a 10,000-rectangle `paint`).
+- Options:
+  1. 2 s; above 256 regions the highlight collapses to their one bounding box.
+  2. Draw every region.
+- Recommendation: (1). Bounded drawing cost per frame; the bounding box still shows where the agent worked.
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; raised by the round-2 SHELL workstream, task 17.3; recorded at the round-2 integration)
+- Resolution: option (1). `McpHighlight`, `kMaxHighlightRegions` = 256 (`mcp_highlight.hpp`); scenario "Highlight of a large edit" in "Desktop approval and activity"; test `tests/unit/mcp/shell/mcp_highlight_test.cpp`. Same in both settings.
+
+### Q-AGENT-68: Limits on reading the audit files for the MCP Activity panel
+- Kind: crafted-input limit
+- Finding: The MCP Activity panel reads the project's audit JSONL files, which a downloaded project may carry in any size or shape.
+- Options:
+  1. Read at most the newest 100 files, 64 MiB per file, lines up to 64 KiB + 1 KiB; malformed, too deep or over-long lines are skipped and counted; only the newest 10,000 records are kept (`McpActivityLimits`).
+  2. No limits.
+- Recommendation: (1), the recommended values.
+- Status: approved 2026-12-05 (user's standing rule for new crafted-input resource limits in both modes, recommended value; raised by the round-2 SHELL workstream, task 17.4; recorded at the round-2 integration)
+- Resolution: option (1) in both `magic-compat` settings. `load_activity`, `McpActivityLimits` (`mcp_activity_model.hpp`); rows in the "MCP input limits" table and scenario "Crafted audit file"; test `tests/unit/mcp/shell/mcp_activity_test.cpp`.
+
+### Q-AGENT-69: Subscriptions per connection
+- Kind: crafted-input limit
+- Finding: `resources/subscribe` (task 8.4) keeps a set of URIs per connection; a client could subscribe without bound.
+- Options:
+  1. At most 1,000 subscribed URIs per connection; one more answers -32602 with `MCP-RES-002`.
+  2. No limit.
+- Recommendation: (1), the recommended value.
+- Status: approved 2026-12-05 (user's standing rule for new crafted-input resource limits in both modes, recommended value; raised by the round-2 RUN-RES workstream, task 8.4; recorded at the round-2 integration)
+- Resolution: option (1) in both settings. `mcp::server::kMaxSubscriptions` (`subscriptions.hpp`); row in the "MCP input limits" table, scenario "Too many subscriptions" in "Resources"; tests `tests/unit/mcp/server/subscriptions_test.cpp`.
+
+### Q-AGENT-70: Which resources cannot be subscribed
+- Kind: ambiguity
+- Finding: `hefesto://diagnostics/{code}` never changes during a session, and a paged `hefesto://cells` URI (with `cursor` or `limit`) names a page, not a resource whose change can be reported.
+- Options:
+  1. Both are refused with -32602 `MCP-RES-002`; `hefesto://cells` without paging arguments can be subscribed.
+  2. Accept them and never notify.
+- Recommendation: (1). A subscription that can never fire misleads the client.
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; raised by the round-2 RUN-RES workstream, task 8.4; recorded at the round-2 integration)
+- Resolution: option (1) in both settings. `server_methods.cpp` (subscribe); scenario "Subscription that cannot fire" in "Resources"; tests `tests/unit/mcp/server/subscriptions_test.cpp`.
+
+### Q-AGENT-71: Size of the CSV `simulate` returns inline
+- Kind: crafted-input limit
+- Finding: `simulate` (task 13.2) exports the vectors as CSV, which can be very large; the spec bounds `extract`'s inline netlist (1 MiB) but not the simulation output.
+- Options:
+  1. As `extract`: inline up to 1 MiB with an `MCP-LIMIT-008` warning, the rest by resource link.
+  2. Always inline up to the 8 MiB text limit.
+- Recommendation: (1), the recommended value, consistent with `extract`.
+- Status: approved 2026-12-05 (user's standing rule for new crafted-input resource limits in both modes, recommended value; raised by the round-2 RUN-RES workstream, task 13.2; recorded at the round-2 integration)
+- Resolution: option (1) in both settings. `mcp/tools/run/sim_tool.cpp`; row in the "MCP input limits" table; golden MCP-RUN-06 and `tests/unit/mcp/tools/run` tests.

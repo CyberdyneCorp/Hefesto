@@ -264,11 +264,11 @@ The server SHALL expose these resources (`application/json` unless stated):
 - `hefesto://cells`: the cell list, paged with `nextCursor`.
 - Templates (`resources/templates/list`): `hefesto://cell/{name}` (bounding box, ports, label count, children, properties), `hefesto://drc/{cell}` (the last DRC results of that cell: count, per-rule counts, the first page of error boxes), `hefesto://lvs/{cell}` (the last LVS result summary), `hefesto://diagnostics/{code}` (`text/plain`, the code's text).
 
-`resources/read` of an unknown URI or an unknown cell SHALL be answered with -32002 (`MCP-RES-001`). `resources/subscribe` SHALL accept the URIs above and the template instances; while subscribed, a change of the resource SHALL send `notifications/resources/updated` with its URI at most once per URI every 500 ms. Creating, deleting or renaming a cell SHALL send `notifications/resources/list_changed`. Resources are `read` class and are offered under any grant. See Q-AGENT-25.
+`resources/read` of an unknown URI or an unknown cell SHALL be answered with -32002 (`MCP-RES-001`). `resources/subscribe` SHALL accept the URIs above and the template instances; while subscribed, a change of the resource SHALL send `notifications/resources/updated` with its URI at most once per URI every 500 ms. Creating, deleting or renaming a cell SHALL send `notifications/resources/list_changed`. A connection SHALL hold at most 1,000 subscribed URIs (Q-AGENT-69); `hefesto://diagnostics/{code}` and `hefesto://cells` with paging arguments (`cursor`, `limit`) SHALL NOT be subscribable (Q-AGENT-70); both are answered -32602 with `MCP-RES-002`. Resources are `read` class and are offered under any grant. See Q-AGENT-25.
 
 Compatibility: native
 
-(Hefesto decision: docs/decisions/open-questions/AGENT.md#Q-AGENT-25)
+(Hefesto decision: docs/decisions/open-questions/AGENT.md#Q-AGENT-25; docs/decisions/open-questions/AGENT.md#Q-AGENT-69; docs/decisions/open-questions/AGENT.md#Q-AGENT-70)
 
 #### Scenario: Unknown cell resource
 - **WHEN** the client reads `hefesto://cell/nosuchcell`
@@ -283,6 +283,15 @@ Compatibility: native
 - **GIVEN** an initialized session with `edit` granted
 - **WHEN** the client calls `new_cell` with `{"cell":"n1"}`
 - **THEN** the server SHALL send `notifications/resources/list_changed`, and `hefesto://cells` SHALL list `n1`
+
+#### Scenario: Too many subscriptions
+- **GIVEN** a connection subscribed to 1,000 URIs
+- **WHEN** the client subscribes to one more
+- **THEN** the server SHALL answer -32602 with `data.code` `MCP-RES-002`, and the 1,000 subscriptions SHALL stay
+
+#### Scenario: Subscription that cannot fire
+- **WHEN** the client subscribes to `hefesto://diagnostics/MCP-RES-001` or to `hefesto://cells?limit=10`
+- **THEN** the server SHALL answer -32602 with `data.code` `MCP-RES-002`, and no subscription SHALL be added
 
 ### Requirement: Edits are named undo steps
 Each `edit`-class call, and each `run`-class call that changes the layout, SHALL become exactly one undo step named `MCP <tool> (<client name>)`, made by merging the steps its commands closed (capability `layout-undo`, "Event log and command grouping"); a call that changed nothing makes no step. The `undo` and `redo` tools act on the session's undo log as the commands do. No tool SHALL write a cell file except `save_cell`, and no file except the tools that name a path; nothing is saved implicitly. On the desktop the steps are in the user's undo history (or the scratch session's, requirement "Scratch-session isolation"), so one `undo` by the user reverts one agent call. See Q-AGENT-18.
@@ -376,6 +385,9 @@ Every message and argument SHALL be treated as untrusted input. The server SHALL
 | Text of one result | 8 MiB; longer text is cut at a UTF-8 boundary and ends with a resource link to the rest when a resource holds it; structured content longer than 8 MiB is left out (Q-AGENT-60); `drc_why` and `drc_check` are paged by why-text group | `MCP-LIMIT-008` (warning) |
 | Image result | 4,096 pixels per side, 16 MiB of PNG | `MCP-LIMIT-007` |
 | Netlist returned inline by `extract` | 1 MiB; the rest by resource link | `MCP-LIMIT-008` (warning) |
+| CSV returned inline by `simulate` | 1 MiB; the rest by resource link (Q-AGENT-71) | `MCP-LIMIT-008` (warning) |
+| Subscribed URIs per connection | 1,000 (Q-AGENT-69) | `MCP-RES-002` |
+| Audit files read by the MCP Activity panel | the newest 100 files, 64 MiB per file, lines up to 65 KiB, the newest 10,000 records; malformed, too deep or over-long lines skipped and counted (Q-AGENT-68) | none (the panel shows the count) |
 | Audit log file | 64 MiB, then rotated | none |
 | Desktop connections per session | 4 | `MCP-ENDPOINT-004` |
 
@@ -383,7 +395,7 @@ A duplicate id of a request still in progress SHALL be answered -32600 (`MCP-PRO
 
 Compatibility: native
 
-(Hefesto decision: docs/decisions/open-questions/AGENT.md#Q-AGENT-23)
+(Hefesto decision: docs/decisions/open-questions/AGENT.md#Q-AGENT-23; docs/decisions/open-questions/AGENT.md#Q-AGENT-68; docs/decisions/open-questions/AGENT.md#Q-AGENT-71)
 
 #### Scenario: Oversized line
 - **WHEN** the client sends a 5 MiB line followed by a valid `ping` request
@@ -414,6 +426,11 @@ Compatibility: native
 #### Scenario: Result text over the limit
 - **WHEN** a tool's result text is longer than 8 MiB
 - **THEN** the text SHALL be cut to at most 8 MiB at a UTF-8 boundary, the result SHALL carry an `MCP-LIMIT-008` warning, and it SHALL end with a resource link when a resource holds the whole result (`hefesto://drc/<cell>` for the DRC tools)
+
+#### Scenario: Crafted audit file
+- **GIVEN** a project whose audit folder holds a file with a malformed line, a line nested 5,000 deep and a 70 KiB line among valid records
+- **WHEN** the MCP Activity panel loads the audit files
+- **THEN** the valid records SHALL be listed, the three lines SHALL be skipped and counted, and nothing SHALL be read past the limits
 
 ### Requirement: Path sandboxing
 Every path in a tool argument SHALL be resolved relative to the project folder (an absolute path is accepted when it lies inside a granted root) and checked by the project's script sandbox policy (capability `hefesto-scripting`, "Embedded sandboxed Tcl on all platforms"; capability `hefesto-security`, "Script sandbox enforcement"): the project folder is readable and writable, the PDK store and the installation's assets are read-only, the session's temporary area is writable, symbolic links are resolved before the check. A path outside them SHALL fail with `MCP-ARG-001` and the sandbox diagnostic. `file://` URIs SHALL be accepted only for paths the same check allows. The `roots` a client announces SHALL NOT widen access. In scratch mode, writes go to the scratch folder of requirement "Scratch-session isolation". See Q-AGENT-24.
@@ -490,11 +507,11 @@ Compatibility: native
 - **THEN** the connection SHALL be refused with `MCP-ENDPOINT-004` and the four others SHALL keep working
 
 ### Requirement: Desktop approval and activity
-On the desktop, every `edit` or `run` call SHALL be shown to the user before it runs, as a non-modal approval card above the canvas naming the client, the tool and a one-line summary of the arguments (cell, layers, region in µm, counts), with the actions Allow once, Allow this tool for this connection, and Deny. Deny answers `isError` true with `MCP-TOOL-005`; no answer within 120 s answers `MCP-TOOL-006`; further calls of the session wait, in order, while a card is open. When the user's opt-in has "approve without asking", no card is shown. In every case each call SHALL appear in the MCP Activity panel (time, client, tool, class, approval, outcome, duration), and the region an edit touched SHALL be highlighted on the canvas for 2 s. `read` calls never show a card. The `Agent` menu SHALL hold "MCP Server…" (enable, classes, approve without asking, scratch mode, confidential acknowledgment, the attach command line, connected clients with Disconnect); the status bar SHALL show the endpoint state and the number of connected clients. The screens follow the boards in `docs/design/mockups/AgentMCP.dc.html`. See Q-AGENT-19 and Q-AGENT-31.
+On the desktop, every `edit` or `run` call SHALL be shown to the user before it runs, as a non-modal approval card above the canvas naming the client, the tool and a one-line summary of the arguments (cell, layers, region in µm, counts), with the actions Allow once, Allow this tool for this connection, and Deny. Deny answers `isError` true with `MCP-TOOL-005`; no answer within 120 s answers `MCP-TOOL-006` (also when the interface's clock stalls: a server-thread wait ends at the latest 5 s of real time after the timeout; Q-AGENT-66); further calls of the session wait, in order, while a card is open. When the user's opt-in has "approve without asking", no card is shown. In every case each call SHALL appear in the MCP Activity panel (time, client, tool, class, approval, outcome, duration), and the region an edit touched SHALL be highlighted on the canvas for 2 s (above 256 touched regions, their one bounding box; Q-AGENT-67). `read` calls never show a card. The `Agent` menu SHALL hold "MCP Server…" (enable, classes, approve without asking, scratch mode, confidential acknowledgment, the attach command line, connected clients with Disconnect); the status bar SHALL show the endpoint state and the number of connected clients. While the server is off the menu items still open the sheet and the panel, which show the state ("MCP server: off"); nothing else happens until the user enables the server (Q-AGENT-65). The screens follow the boards in `docs/design/mockups/AgentMCP.dc.html`. See Q-AGENT-19 and Q-AGENT-31.
 
 Compatibility: native
 
-(Hefesto decision: docs/decisions/open-questions/AGENT.md#Q-AGENT-19; docs/decisions/product.md#P-23)
+(Hefesto decision: docs/decisions/open-questions/AGENT.md#Q-AGENT-19; docs/decisions/product.md#P-23; docs/decisions/open-questions/AGENT.md#Q-AGENT-65; docs/decisions/open-questions/AGENT.md#Q-AGENT-66; docs/decisions/open-questions/AGENT.md#Q-AGENT-67)
 
 #### Scenario: User denies a paint
 - **GIVEN** an attached client with `edit` granted and "approve without asking" off
@@ -514,6 +531,20 @@ Compatibility: native
 - **GIVEN** a Linux or macOS desktop session
 - **WHEN** the user opens the `Agent` menu with the endpoint enabled and two clients attached
 - **THEN** the menu SHALL hold "MCP Server…", and the status bar chip SHALL show the endpoint listening with 2 clients
+
+#### Scenario: Agent menu while the server is off
+- **GIVEN** a desktop session whose MCP server is off
+- **WHEN** the user chooses "MCP Server…"
+- **THEN** the MCP Server sheet SHALL open showing "MCP server: off", the command SHALL answer that state, and no socket SHALL be opened
+
+#### Scenario: Stalled interface clock
+- **GIVEN** an approval card waited on by a server thread
+- **WHEN** the interface's clock stops advancing
+- **THEN** the call SHALL answer `MCP-TOOL-006` at the latest 5 s of real time after its timeout, and the card SHALL close
+
+#### Scenario: Highlight of a large edit
+- **WHEN** an attached client's `paint` touches 10,000 rectangles
+- **THEN** the canvas SHALL highlight their one bounding box for 2 s
 
 ### Requirement: Scratch-session isolation
 With the scratch option (headless `--scratch`; desktop "scratch mode" in the MCP Server sheet), agent work SHALL NOT change the user's files or, on the desktop, the user's cells or undo history:
