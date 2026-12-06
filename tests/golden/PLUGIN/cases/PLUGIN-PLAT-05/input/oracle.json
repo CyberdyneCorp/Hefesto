@@ -1,0 +1,14 @@
+{
+  "case": "PLUGIN-PLAT-05",
+  "reference": "hand oracle from the spec text (design D22)",
+  "steps": [],
+  "expected": [
+    "both active",
+    "`hello::greet -name ada` returns `hi ada`",
+    "`hellocpp::greet -name ada` returns `hi ada`"
+  ],
+  "replayed_by": "CTest plugin_builtin_test_host (task 6.8)",
+  "requirements": [
+    "Built-in plugin table"
+  ]
+}

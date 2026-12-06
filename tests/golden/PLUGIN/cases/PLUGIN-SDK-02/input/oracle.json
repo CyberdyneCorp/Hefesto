@@ -1,0 +1,12 @@
+{
+  "case": "PLUGIN-SDK-02",
+  "reference": "CI toolchain facts (nm, compiler warnings; design D22)",
+  "steps": [],
+  "expected": [
+    "zero warnings with -Werror on every available compiler"
+  ],
+  "replayed_by": "CTest plugin.sdk.header_matrix.* (tests/sdk/CMakeLists.txt)",
+  "requirements": [
+    "Header guarantees"
+  ]
+}

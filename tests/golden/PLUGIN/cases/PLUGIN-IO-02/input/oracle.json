@@ -1,0 +1,13 @@
+{
+  "case": "PLUGIN-IO-02",
+  "reference": "Hefesto's built-in writer golden (design D22)",
+  "steps": [],
+  "expected": [
+    "the built-in GDS writer is used: output equals the built-in golden",
+    "FormatRegistry::for_extension(\"gds\") lists the built-in format first"
+  ],
+  "replayed_by": "tests/unit/plugin format registry test (task 9.2)",
+  "requirements": [
+    "Importers and exporters"
+  ]
+}
