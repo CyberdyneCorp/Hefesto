@@ -54,11 +54,12 @@ class Reader {
   }
 
   hefesto::diag::Outcome<hefesto::cmd::Value> string(const hf_str& s) {
-    if (s.len > kMaxResultBytes || !budget_.take_bytes(static_cast<std::size_t>(s.len)) ||
+    const std::size_t length = s.len;  // LP64: no cast (GCC -Wuseless-cast)
+    if (s.len > kMaxResultBytes || !budget_.take_bytes(length) ||
         (s.len > 0 && s.data == nullptr)) {
       return result_too_large(command_);
     }
-    const std::string_view text{s.data, static_cast<std::size_t>(s.len)};
+    const std::string_view text{s.data, length};
     if (!valid_utf8_without_nul(text)) {
       return result_too_large(command_);
     }
@@ -77,7 +78,8 @@ class Reader {
     if (stride < offsetof(hf_value, kind) + sizeof(std::int32_t)) {
       return result_too_large(command_);
     }
-    items.reserve(static_cast<std::size_t>(value.count));
+    const std::size_t count = value.count;  // LP64: no cast (GCC -Wuseless-cast)
+    items.reserve(count);
     const auto* bytes = reinterpret_cast<const unsigned char*>(value.items);  // NOLINT
     for (std::uint64_t k = 0; k < value.count; ++k) {
       if (!budget_.take_element(0)) {

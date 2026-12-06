@@ -88,9 +88,15 @@ enum class Status : std::int32_t {
 inline constexpr hf_status to_c(Status s) noexcept { return static_cast<hf_status>(s); }
 inline constexpr Status from_c(hf_status s) noexcept { return static_cast<Status>(s); }
 
-inline hf_str str(std::string_view s) noexcept { return hf_str{s.data(), static_cast<std::uint64_t>(s.size())}; }
+// No casts between size_t and uint64_t: they are one type on LP64 Linux
+// (GCC -Wuseless-cast) and both 64-bit on every supported target.
+inline hf_str str(std::string_view s) noexcept {
+  const std::uint64_t len = s.size();
+  return hf_str{s.data(), len};
+}
 inline std::string_view view(hf_str s) noexcept {
-  return s.data == nullptr ? std::string_view{} : std::string_view{s.data, static_cast<std::size_t>(s.len)};
+  const std::size_t len = s.len;
+  return s.data == nullptr ? std::string_view{} : std::string_view{s.data, len};
 }
 
 enum class Severity : std::int32_t { info = HF_SEVERITY_INFO, warning = HF_SEVERITY_WARNING, error = HF_SEVERITY_ERROR };
@@ -297,7 +303,8 @@ class IStream {
     std::uint64_t got = 0;
     const hf_status s = api_->istream_read(ctx_, stream_, buffer.data(), buffer.size(), &got);
     if (s != HF_OK) return from_c(s);
-    return buffer.first(static_cast<std::size_t>(got < buffer.size() ? got : buffer.size()));
+    const std::size_t count = got < buffer.size() ? got : buffer.size();
+    return buffer.first(count);
   }
   Result<void> seek(std::uint64_t offset) { return from_c(api_->istream_seek(ctx_, stream_, offset)); }
   Result<std::uint64_t> size() {

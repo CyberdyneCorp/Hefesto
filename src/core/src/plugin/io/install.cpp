@@ -169,7 +169,8 @@ hf_status istream_read_impl(hf_ctx ctx, hf_istream stream, void* buffer, std::ui
   if (stream == nullptr || stream->stream == nullptr || got == nullptr || (capacity > 0 && buffer == nullptr)) {
     return HF_E_INVALID_ARG;
   }
-  const auto n = stream->stream->read(std::span{static_cast<std::byte*>(buffer), static_cast<std::size_t>(capacity)});
+  const std::size_t bytes = capacity;  // LP64: no cast (GCC -Wuseless-cast)
+  const auto n = stream->stream->read(std::span{static_cast<std::byte*>(buffer), bytes});
   if (!n.ok()) {
     abi::slot_of(ctx)->emitter.emit_host(n.error());
     return HF_E_IO;
@@ -206,8 +207,8 @@ hf_status ostream_write_impl(hf_ctx ctx, hf_ostream stream, const void* data, st
   if (stream == nullptr || stream->stream == nullptr || (len > 0 && data == nullptr)) {
     return HF_E_INVALID_ARG;
   }
-  const auto written =
-      stream->stream->write(std::span{static_cast<const std::byte*>(data), static_cast<std::size_t>(len)});
+  const std::size_t bytes = len;  // LP64: no cast (GCC -Wuseless-cast)
+  const auto written = stream->stream->write(std::span{static_cast<const std::byte*>(data), bytes});
   if (!written.ok()) {
     return written.error().code == codes::kOutputTooLarge ? HF_E_LIMIT : HF_E_IO;
   }

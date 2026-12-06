@@ -52,7 +52,8 @@ class CountingSink final : public io::ByteSink {
 std::span<const std::byte> virtual_bytes(std::uint64_t n) {
   // The counting sink never dereferences the data: the span only carries a size.
   static const std::byte one{0};
-  return {&one, static_cast<std::size_t>(n)};
+  const std::size_t size = n;  // LP64: no cast (GCC -Wuseless-cast)
+  return {&one, size};
 }
 
 }  // namespace

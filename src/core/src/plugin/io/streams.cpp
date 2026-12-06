@@ -52,7 +52,8 @@ hefesto::diag::Outcome<std::unique_ptr<FileSource>> FileSource::open(platform::F
 
 hefesto::diag::Outcome<std::size_t> FileSource::read_at(std::uint64_t offset, std::span<std::byte> out) {
   if (!bytes_) {
-    auto read = files_.read_at_most(path_, static_cast<std::size_t>(size_));
+    const std::size_t limit = size_;  // LP64: no cast (GCC -Wuseless-cast)
+    auto read = files_.read_at_most(path_, limit);
     if (!read.ok()) {
       return hefesto::diag::make(codes::kFileError, "cannot read \"" + path_.generic_string() + "\": " + read.error().text);
     }
@@ -61,7 +62,8 @@ hefesto::diag::Outcome<std::size_t> FileSource::read_at(std::uint64_t offset, st
   if (offset >= bytes_->size()) {
     return std::size_t{0};
   }
-  const std::size_t count = std::min(out.size(), bytes_->size() - static_cast<std::size_t>(offset));
+  const std::size_t start = offset;  // LP64: no cast (GCC -Wuseless-cast)
+  const std::size_t count = std::min(out.size(), bytes_->size() - start);
   std::memcpy(out.data(), bytes_->data() + offset, count);
   return count;
 }
