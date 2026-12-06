@@ -14,7 +14,10 @@ SHA-256 of its URL_HASH. Since M9 the vendored sources pinned by a
 third_party/<name>/pin.json (ngspice) are checked the same way: the archive
 file name of their first URL, its SHA-256 and, when the pin names one, the
 upstream commit. A pin.json that is not valid JSON, or has no archive URL or
-SHA-256, is reported as a problem of that file.
+SHA-256, is reported as a problem of that file. Since M9 R10 a pin with a
+``release`` and a ``hefesto_level`` must also be named by its built version
+(``<release>-hefesto<level>``, e.g. ``47-hefesto2``), so that the notices
+follow a new patch level.
 
 Usage:
     check_third_party_notices.py
@@ -100,7 +103,16 @@ def pin_problems(pin_texts: list[str], notices: str, labels: list[str] | None = 
         found += _listed(name, file_name, sha, notices)
         if pin.get("commit") and pin["commit"] not in notices:
             found.append(f"{name}: commit {pin['commit']} not listed in THIRD_PARTY_NOTICES.md")
+        found += version_problems(name, pin, notices)
     return found
+
+
+def version_problems(name: str, pin: dict, notices: str) -> list[str]:
+    """A patched pin (``release`` and ``hefesto_level``) must be named by its built version."""
+    if "release" not in pin or "hefesto_level" not in pin:
+        return []
+    version = f"{pin['release']}-hefesto{pin['hefesto_level']}"
+    return [] if f"`{version}`" in notices else [f"{name}: version {version} not listed in THIRD_PARTY_NOTICES.md"]
 
 
 def problems(cmake_text: str, notices: str, pin_texts: list[str] | None = None,

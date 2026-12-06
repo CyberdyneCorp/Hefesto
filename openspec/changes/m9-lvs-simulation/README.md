@@ -23,3 +23,5 @@ The plan depends on the M7 entry points (`extract::ensure_extracted`, `netlist::
 - The ngspice traces were re-checked against the ngspice-47 pin (task 1.4); finding F1 (`.param` draws) needs a decision on a backport patch; F2 (`setseed` and the `trnoise` pool) is carried by patch 0004, pending approval.
 
 All of these, with the approved option, are in `docs/decisions/m9-decision-table.md`. Sections 2–20 of `tasks.md` start under design D1 once G0 is merged.
+
+**Status (2026-12-05): round 10 (Beta exit).** The M9 exit table (design "As landed (INTEGRATION/BETA, M9 R10)") lists each exit item with its status; the security sign-off is recorded, the post-layout Beta step and the LVS and simulation benches are in place. Still open: the SIM/SIMADV goldens, measurements and statistics (15.4), the waveform viewer (17.2), the PERF baselines, `CORE-NOTIMPL-009`, the IHP Beta simulation, and the user's items (legal review, 2.1, 20.5). Not archived.

@@ -1,0 +1,288 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The Hefesto Authors
+"""sim-bench: simulation overhead, Monte Carlo scaling and `measured` storage (m9-lvs-simulation task 19.2,
+design D21, Q-SIM-28; hefesto-performance "LVS and simulation throughput").
+
+Overhead: three Hefesto-generated decks (built-in models, no PDK set needed) run as raw decks through
+`sim` in hefesto-cli (hefesto-simd and the ngspice adapter) and, for the reference, in the pinned ngspice
+executable of the same build (third_party/ngspice, HEFESTO_NGSPICE_EXECUTABLE=ON) whose `rusage
+all` (its Total analysis time) gives ngspice's own analysis time:
+  inv       a CMOS inverter, `.tran 1p 20n`
+  rc1000    a 1 000-element RC ladder (500 R, 500 C), `.tran 1n 10u`
+  sweep     the RC ladder's input resistor swept over 1 000 points: in Hefesto a 1 000-point run set
+            (`sim sweep`, one worker, so worker reuse between points is inside the time); in ngspice
+            a `.control` loop of 1 000 `alter` + `run`
+The overhead is (Hefesto job time - ngspice analysis time) / ngspice analysis time, gated at 10 %
+(hefesto-performance "LVS and simulation throughput"). The inverter uses built-in level-1 models and
+the decks need no PDK set (row R10-PERF-2).
+
+Monte Carlo scaling: 1 000 samples of the RC deck (`sim mc set -mode process -runs 1000`, a user
+`agauss` parameter on the resistor) with w = 1 and w = 2..W workers (`sim engine workers`), W = min(4,
+physical cores - 1); each speed-up must be at least 0.6 x w.
+
+`measured` storage: the bytes the run set keeps under `-keep measured` against `-keep all` for the MC run
+(D-24 default decision), reported to the user.
+
+  python3 bench/sim/sim_bench.py --cli <hefesto-cli beside hefesto-simd> --ngspice <ngspice> --work <dir>
+         [--host <name>] [--workers W] [--json <report>] [--summary <file>]
+
+Exit status: 0 every gate met, 1 a gate not met, 2 a measurement failed.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import statistics
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+OVERHEAD_LIMIT = 0.10
+SCALING_FACTOR = 0.6
+POINTS = 1000
+SAMPLES = 1000
+
+INV = """* sim-bench inverter
+.model nch nmos level=1 vto=0.5 kp=200u
+.model pch pmos level=1 vto=-0.5 kp=100u
+Vdd vdd 0 1.8
+Vin in 0 pulse(0 1.8 1n 20p 20p 5n 10n)
+Mp out in vdd vdd pch w=2u l=0.15u
+Mn out in 0 0 nch w=1u l=0.15u
+Cl out 0 5f
+.tran 1p 20n
+"""
+
+
+def rc_ladder(rin: str = "1k", save: str = "") -> str:
+    lines = ["* sim-bench rc ladder", "Vin in 0 pulse(0 1 0 1n 1n 5u 10u)", f"Rin in n0 {rin}"]
+    for k in range(500):
+        lines.append(f"R{k} n{k} n{k + 1} 10")
+        lines.append(f"C{k} n{k + 1} 0 1p")
+    lines += [f".save v({save})"] if save else []
+    lines.append(".tran 1n 10u")
+    return "\n".join(lines) + "\n"
+
+
+# The 1 000-run decks (sweep, and mc through write_deck) save only the ladder's end node in both tools
+# (row R10-PERF-3): with every node saved each run holds ~80 MB of vectors, which the host keeps for
+# every point whatever `-keep` says (open item for SIMADV) and ngspice keeps as one plot per run.
+DECKS = {"inv": INV, "rc1000": rc_ladder(), "sweep": rc_ladder("{rin}", save="n500")}
+ANALYSIS = re.compile(r"Total analysis time \(seconds\)\s*=\s*([0-9.eE+-]+)")
+
+
+# ------------------------------------------------------------------ ngspice
+
+def ngspice_deck(name: str) -> str:
+    """The deck with a .control block that runs it (1 000 times for the sweep) and prints rusage."""
+    if name == "sweep":
+        body = DECKS["sweep"].replace("{rin}", "1k")
+        control = (".control\nlet k = 0\nwhile k < {n}\nalter rin = 1k + k\nrun\nlet k = k + 1\nend\n"
+                   "rusage all\n.endc\n").format(n=POINTS)
+    else:
+        body = DECKS[name]
+        control = ".control\nrun\nrusage all\n.endc\n"
+    return body + control + ".end\n"
+
+
+def ngspice_time(ngspice: str, work: Path, name: str) -> float | None:
+    deck = work / f"ref_{name}.cir"
+    deck.write_text(ngspice_deck(name), encoding="utf-8")
+    proc = subprocess.run([ngspice, "-b", str(deck)], cwd=work, capture_output=True, text=True, timeout=3600,
+                          check=False)
+    match = ANALYSIS.search(proc.stdout + proc.stderr)
+    return float(match.group(1)) if match else None
+
+
+# ------------------------------------------------------------------ Hefesto
+
+def hefesto_script(name: str, workers: int, keep: str = "", run: bool = True) -> str:
+    """The Tcl script of one measurement; without `run` the same setup and no job (the base script whose
+    wall time is subtracted: the sandboxed Tcl has no clock)."""
+    lines = [f"sim engine workers {workers}", "sim testbench new bench", f"sim dut none {name}.cir"]
+    if name == "sweep":
+        lines += [f"sim sweep add param:rin lin 1000 {1000 + POINTS - 1} -points {POINTS}"]
+        job = "sim runset run -keep none -wait"
+    elif name == "mc":
+        lines += [f"sim mc set -mode process -runs {SAMPLES}", "sim mc param rin agauss 1k 100 3"]
+        job = f"sim runset run -keep {keep or 'none'} -wait"
+    else:
+        job = "sim run -wait"
+    return "\n".join(lines + ([job] if run else []) + ["quit"]) + "\n"
+
+
+def write_deck(work: Path, name: str) -> None:
+    text = DECKS["sweep" if name == "mc" else name]
+    if "{rin}" in text:
+        text = text.replace("* sim-bench rc ladder", "* sim-bench rc ladder\n.param rin=1k")
+    (work / f"{name}.cir").write_text(text + ".end\n", encoding="utf-8")
+
+
+def wall_time(cli: str, work: Path, script: Path) -> float | None:
+    started = time.perf_counter()
+    proc = subprocess.run([cli, "--no-log", str(script)], cwd=work, capture_output=True, text=True, timeout=7200,
+                          check=False)
+    elapsed = time.perf_counter() - started
+    if proc.returncode != 0:
+        print(proc.stdout[-2000:] + proc.stderr[-2000:], file=sys.stderr)
+        return None
+    return elapsed
+
+
+def hefesto_time(cli: str, work: Path, name: str, workers: int = 1, keep: str = "") -> float | None:
+    """The whole job time: the op script's wall time minus the base script's (start-up, setup, quit)."""
+    write_deck(work, name)
+    times = []
+    for run in (False, True):
+        script = work / f"run_{name}_{workers}{keep}_{'op' if run else 'base'}.tcl"
+        script.write_text(hefesto_script(name, workers, keep, run), encoding="utf-8")
+        times.append(wall_time(cli, work, script))
+    if None in times:
+        return None
+    return max(times[1] - times[0], 0.0)
+
+
+def directory_bytes(path: Path) -> int:
+    return sum(f.stat().st_size for f in path.rglob("*") if f.is_file()) if path.is_dir() else 0
+
+
+# ------------------------------------------------------------------ report
+
+def overhead(job: float | None, analysis: float | None) -> float | None:
+    if job is None or analysis is None or analysis <= 0:
+        return None
+    return (job - analysis) / analysis
+
+
+def median_or_none(times) -> float | None:
+    """The median of the runs that finished; None when none did (a failed engine is a verdict-2
+    report, not a traceback)."""
+    done = [t for t in times if t is not None]
+    return statistics.median(done) if done else None
+
+
+def measure_overheads(args: argparse.Namespace) -> dict:
+    results = {}
+    for name in DECKS:
+        job = median_or_none(hefesto_time(args.cli, args.work, name) for _ in range(args.repeat))
+        analysis = ngspice_time(args.ngspice, args.work, name)
+        results[name] = {"job_s": job, "analysis_s": analysis, "overhead": overhead(job, analysis)}
+    return results
+
+
+def measure_scaling(args: argparse.Namespace) -> dict:
+    times = {w: hefesto_time(args.cli, args.work, "mc", w) for w in range(1, args.workers + 1)}
+    one = times.get(1)
+    return {str(w): {"s": t, "speedup": (one / t) if one and t else None, "required": SCALING_FACTOR * w}
+            for w, t in times.items()}
+
+
+def measure_storage(args: argparse.Namespace) -> dict:
+    sizes = {}
+    for keep in ("all", "measured"):
+        sim_dir = args.work / "sim"
+        before = directory_bytes(sim_dir)
+        ran = hefesto_time(args.cli, args.work, "mc", 1, keep) is not None
+        # `-keep measured` is refused while `sim runset run` offers only all, failing and none (open item).
+        sizes[keep] = directory_bytes(sim_dir) - before if ran else None
+    ratio = sizes["measured"] / sizes["all"] if sizes["all"] and sizes["measured"] is not None else None
+    return {"all_bytes": sizes["all"], "measured_bytes": sizes["measured"], "ratio": ratio}
+
+
+def verdict(report: dict) -> int:
+    values = [r["overhead"] for r in report["overhead"].values()]
+    speedups = [(r["speedup"], r["required"]) for w, r in report["scaling"].items() if w != "1"]
+    if any(v is None for v in values) or any(s is None for s, _ in speedups):
+        return 2
+    ok = all(v <= OVERHEAD_LIMIT for v in values) and all(s >= need for s, need in speedups)
+    return 0 if ok else 1
+
+
+def summary(report: dict) -> str:
+    lines = [f"## sim-bench ({report['host']}, w up to {report['workers']})", "",
+             "| Deck | Hefesto job (s) | ngspice analysis (s) | Overhead | Gate |", "|---|---|---|---|---|"]
+    for name, r in report["overhead"].items():
+        value = f"{r['overhead']:.1%}" if r["overhead"] is not None else "-"
+        lines.append(f"| {name} | {r['job_s']} | {r['analysis_s']} | {value} | <= 10 % |")
+    lines += ["", "| Workers | MC 1 000 samples (s) | Speed-up | Required |", "|---|---|---|---|"]
+    for w, r in report["scaling"].items():
+        speed = f"{r['speedup']:.2f}" if r["speedup"] else "-"
+        lines.append(f"| {w} | {r['s']} | {speed} | {r['required']:.1f} |")
+    s = report["storage"]
+    lines += ["", f"`measured` storage: {s['measured_bytes']} bytes against {s['all_bytes']} for `all` "
+                  f"(ratio {s['ratio']})"]
+    return "\n".join(lines) + "\n"
+
+
+ADAPTERS = ("hefesto-ngspice-adapter.so", "hefesto-ngspice-adapter.dylib")
+
+
+def bin_from_build(build: Path, folder: Path) -> Path:
+    """hefesto-cli, hefesto-simd and the adapter of a build tree linked into `folder`/src/simd (the worker
+    host starts hefesto-simd next to hefesto-cli), and libngspice-hefesto into `folder`/third_party/ngspice:
+    the adapter's Linux build runpath is $ORIGIN/../../third_party/ngspice, so the copy keeps that layout."""
+    simd = build / "src" / "simd"
+    sources = [build / "src" / "cli" / "hefesto-cli", simd / "hefesto-simd"]
+    sources += [simd / name for name in ADAPTERS if (simd / name).is_file()]
+    targets = [(src, folder / "src" / "simd") for src in sources]
+    targets += [(src, folder / "third_party" / "ngspice")
+                for src in sorted((build / "third_party" / "ngspice").glob("libngspice-hefesto.*"))]
+    for src, place in targets:
+        place.mkdir(parents=True, exist_ok=True)
+        target = place / src.name
+        if target.exists() or target.is_symlink():
+            target.unlink()
+        os.link(src, target)
+    return folder / "src" / "simd" / "hefesto-cli"
+
+
+def default_workers() -> int:
+    cores = os.cpu_count() or 2
+    return max(1, min(4, cores - 1))
+
+
+def parse_args(argv: list[str]) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("--cli", help="hefesto-cli with hefesto-simd and the adapter beside it")
+    parser.add_argument("--build-dir", type=Path, help="a build tree: its hefesto-cli, hefesto-simd and adapter "
+                        "are linked side by side into <work>/bin")
+    parser.add_argument("--ngspice", required=True)
+    parser.add_argument("--work", type=Path, required=True)
+    parser.add_argument("--host", default="local")
+    parser.add_argument("--workers", type=int, default=default_workers())
+    parser.add_argument("--repeat", type=int, default=3)
+    parser.add_argument("--json", type=Path)
+    parser.add_argument("--summary", type=Path)
+    return parser.parse_args(argv)
+
+
+def main(argv: list[str]) -> int:
+    args = parse_args(argv)
+    args.work = args.work.resolve()
+    args.ngspice = str(Path(args.ngspice).resolve())  # the runs' working folder is --work
+    args.work.mkdir(parents=True, exist_ok=True)
+    if args.build_dir:
+        args.cli = str(bin_from_build(args.build_dir.resolve(), args.work / "bin"))
+    if not args.cli:
+        print("sim_bench: --cli or --build-dir is required", file=sys.stderr)
+        return 2
+    started = time.time()
+    report = {"host": args.host, "workers": args.workers, "overhead": measure_overheads(args),
+              "scaling": measure_scaling(args), "storage": measure_storage(args)}
+    report["elapsed_s"] = round(time.time() - started, 1)
+    text = summary(report)
+    print(text)
+    if args.json:
+        args.json.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    if args.summary:
+        with args.summary.open("a", encoding="utf-8") as out:
+            out.write(text)
+    return verdict(report)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

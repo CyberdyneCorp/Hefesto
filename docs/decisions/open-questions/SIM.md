@@ -343,3 +343,23 @@ These capabilities are `native` and have no Magic counterpart. "Evidence" theref
 - Recommendation: (a).
 - Spec effect: `simulation-ui-and-crossprobe` "Data feed to 3D overlays", "Probing a layout net", "Probing device currents", "Operating-point annotation" (scenarios owned by SIMLAYOUT in round 7).
 - Resolution: other: (a): (a) a time outside the plot's scale is an error (`SIM-PROBE-006`), never clamped; (b) complex plots (`ac`, `noise`) give no overlay or annotation values (`SIM-PROBE-012`); (c) a node's vector is found as `<simName>` or `v(<simName>)`, ignoring case; (d) resistor edges are the `R` cards at the top level of the DUT subcircuit whose two nodes are map entries, naming nodes by rnode; (e) device-current vectors match `@<letter>.xdut.<path>[<param>]`, with a wrapper-subcircuit form and a raw-deck top-level form; (f) op labels have 3 significant digits with an SI prefix (ASCII `u` for micro) and are view-only records, never database labels. Both `magic-compat` modes. Approved by the user 2026-12-01 with the recommended option (R5-3).
+
+### R10-BETA-1: the reference netlist of the Beta `lvs` step
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation). Question, options and test in `docs/decisions/m9-decision-table.md` "Round 10".
+- Resolution: (A): `e2e.beta.<pdk>.lvs` compares the extracted `beta_inv` against the LVS-mode netlist of `beta_inv.sch` (`schematic netlist -lvs -topsubckt`), not the simulation netlist `beta_inv.spice` (whose sg13 devices carry `mm_ok=1`); both modes.
+
+### R10-SEC-1 to R10-SEC-4: worker confinement fixes of the M9 security review
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02; task 18.1). Details and tests in `docs/decisions/m9-decision-table.md` "Round 10".
+- Resolution: the confined worker creates no socket of any family on Linux (R10-SEC-1), signals only itself on Linux and macOS (R10-SEC-2), Linux confinement fails for a read-only root inside the job directory (R10-SEC-3), and io_uring is refused on Linux (R10-SEC-4). Same in both compat modes (the worker has no compat branch).
+
+### R10-SEC-5: ngspice's other process-starting control commands (Q-SIM-9 hardening)
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation).
+- Resolution: (A): `edit`, `aspice`, `rspice`, `gnuplot`, `hardcopy` and `set unixcom` join the forbidden control commands (`SIM-DECK-004`), and an output redirection (`>`, `>>`) in a control line is refused; implementation is SIMDECK's (open item of round 10); until then the worker's confinement denies their effects.
+
+### R10-PERF-2: the analysis-time reference of `sim-bench` (Q-SIM-28)
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation).
+- Resolution: (A): ngspice's analysis time comes from the pinned ngspice executable's `rusage all` (its `Total analysis time`) on the same deck, and Hefesto's job time from the wall time of the job script minus the same script without the job; the adapter does not send `rusage` (it would add a line to every job log).
+
+### R10-PERF-3: the saved vectors of `sim-bench`'s 1 000-run decks (Q-SIM-28)
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation). Question, options and measurements in `docs/decisions/m9-decision-table.md` "Round 10".
+- Resolution: (A): the 1 000-point sweep and the Monte Carlo deck of `sim-bench` save only `v(n500)` in Hefesto and in ngspice; `rc1000` keeps every node. The host's in-memory retention of every point (`-keep none` included) is an open item for SIMADV.

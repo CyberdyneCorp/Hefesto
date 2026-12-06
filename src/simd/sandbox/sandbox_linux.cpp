@@ -20,6 +20,8 @@
 #include <unistd.h>
 
 #include <cerrno>
+#include <climits>
+#include <cstdlib>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -46,6 +48,11 @@ constexpr std::uint32_t kArch = AUDIT_ARCH_AARCH64;
 #else
 #error "hefesto-simd confinement: unsupported Linux architecture"
 #endif
+
+std::string real_path(const std::string& path) {
+  char resolved[PATH_MAX];  // NOLINT(cppcoreguidelines-avoid-c-arrays)
+  return ::realpath(path.c_str(), resolved) != nullptr ? std::string{resolved} : path;
+}
 
 constexpr std::uint32_t kAllow = SECCOMP_RET_ALLOW;
 constexpr std::uint32_t kKill = SECCOMP_RET_KILL_PROCESS;
@@ -96,7 +103,28 @@ std::vector<sock_filter> seccomp_program() {
 #endif
   deny_unless_arg0(p, SYS_clone, BPF_JSET, CLONE_THREAD, errno_ret(EPERM));
   p.push_back(stmt(BPF_LD | BPF_W | BPF_ABS, kNrOffset));
-  deny_unless_arg0(p, SYS_socket, BPF_JEQ, AF_UNIX, errno_ret(EACCES));
+  // M9 R10 security review: signals only to the worker itself (no kill(-1),
+  // no signal to the host or another process of the user).
+  const auto self = static_cast<std::uint32_t>(::getpid());
+  for (const long nr : {static_cast<long>(SYS_kill), static_cast<long>(SYS_tgkill),
+                        static_cast<long>(SYS_rt_sigqueueinfo), static_cast<long>(SYS_rt_tgsigqueueinfo)}) {
+    deny_unless_arg0(p, nr, BPF_JEQ, self, errno_ret(EPERM));
+    p.push_back(stmt(BPF_LD | BPF_W | BPF_ABS, kNrOffset));
+  }
+  deny(p, SYS_tkill, errno_ret(EPERM));
+#if defined(SYS_pidfd_send_signal)
+  deny(p, SYS_pidfd_send_signal, errno_ret(EPERM));
+#endif
+  // M9 R10 security review: every socket, AF_UNIX too (macOS denies
+  // system-socket for every domain); a Unix socket reaches other local
+  // services (a display server, a session bus, a container daemon).
+  deny(p, SYS_socket, errno_ret(EACCES));
+  // io_uring operations (socket, connect) are not seen by this filter.
+#if defined(SYS_io_uring_setup)
+  deny(p, SYS_io_uring_setup, errno_ret(EPERM));
+  deny(p, SYS_io_uring_enter, errno_ret(EPERM));
+  deny(p, SYS_io_uring_register, errno_ret(EPERM));
+#endif
   p.push_back(stmt(BPF_RET | BPF_K, kAllow));
   return p;
 }
@@ -180,10 +208,31 @@ bool apply_landlock(const Confinement& /*confinement*/, std::string& note, std::
 
 #endif
 
+// A read-only root at or below the job directory: Landlock can only allow
+// writes beneath a directory, never deny a part of it again, so such a root
+// would stay writable. Confinement fails instead (M9 R10 security review).
+std::string nested_readonly_root(const Confinement& confinement) {
+  if (confinement.job_dir.empty()) {
+    return {};
+  }
+  const std::string job = real_path(confinement.job_dir);
+  for (const std::string& root : confinement.readonly_roots) {
+    const std::string real = real_path(root);
+    if (real == job || (real.size() > job.size() && real.compare(0, job.size(), job) == 0 && real[job.size()] == '/')) {
+      return root;
+    }
+  }
+  return {};
+}
+
 }  // namespace
 
 ConfinementResult confine(const Confinement& confinement) {
   ConfinementResult result;
+  if (const std::string nested = nested_readonly_root(confinement); !nested.empty()) {
+    result.error = "read-only root " + nested + " lies inside the job directory " + confinement.job_dir;
+    return result;
+  }
   if (::prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) != 0) {
     result.error = std::string{"PR_SET_NO_NEW_PRIVS failed: "} + std::strerror(errno);
     return result;

@@ -479,14 +479,23 @@ jobs:
   # gf180mcu and ihp (sky130's comes with sky130-xschem), which no build leg stages. e2e.beta.ihp.lvs (the
   # extracted netlist against the simulation netlist, whose sg13 devices carry mm_ok) is left out: an open
   # item of task 20.2. The simulate step needs the engine and is not run here.
+  # m9-lvs-simulation task 20.2 (Q-SIM-27, design D19 "Beta flow inputs"; M9 R10): the whole Desktop Beta chain
+  # per PDK on an engine-enabled build (HEFESTO_BUILD_NGSPICE=ON: hefesto-simd, the adapter plugin and
+  # libngspice-hefesto), on Linux x86_64 and macOS arm64: layout, schematic, simulate (beta_tb, FO4), extract,
+  # lvs (row R10-BETA-1: against the LVS-mode netlist), lvs-sch, lvs-broken and postlayout (the drawn beta_inv
+  # with rc parasitics in beta_tb, tpd within 30 % of the schematic run). The PDK sets are fetched by
+  # scripts/fetch_pdk.py and cached per OS (the reference-data caches are Linux-only archives).
   beta-e2e:
-    name: Desktop Beta e2e (LVS)
-    needs: reference-data
-    runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    name: Desktop Beta e2e (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux-x64, os: ubuntu-24.04, preset: linux-release }
+          - { name: macos-arm64, os: macos-15, preset: macos-release }
     env:
-      CC: gcc-14
-      CXX: g++-14
       CMAKE_C_COMPILER_LAUNCHER: ""
       CMAKE_CXX_COMPILER_LAUNCHER: ""
     steps:
@@ -494,77 +503,60 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ env.PYTHON_VERSION }}
+      - name: Unit tests of run_beta.py
+        run: python3 -m unittest discover -s tests/e2e/beta/tests -v
       - name: Install CMake, Ninja and the OpenSSL headers
+        shell: bash
         run: |
-          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* && sudo apt-get update && sudo apt-get install -y --no-install-recommends libssl-dev
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* && sudo apt-get update && sudo apt-get install -y --no-install-recommends libssl-dev
+            { echo "CC=gcc-14"; echo "CXX=g++-14"; } >> "$GITHUB_ENV"
+          fi
           python3 -m pip install "cmake==${CMAKE_VERSION}" "ninja==${NINJA_VERSION}"
       - uses: actions/cache@v4
         with:
           path: .cache/deps
-          key: deps-beta-e2e-${{ hashFiles('cmake/Dependencies.cmake', 'cmake/Tcl.cmake', 'third_party/patches/**') }}
-          restore-keys: deps-beta-e2e-
-      - name: Cache keys of the netgen sets
-        id: keys
-        run: python3 scripts/fetch_pdk.py --cache-info | grep '_netgen_' >> "$GITHUB_OUTPUT"
-      - name: Restore sky130
-        uses: actions/cache/restore@v4
+          key: deps-beta-e2e-${{ matrix.name }}-${{ hashFiles('cmake/Dependencies.cmake', 'cmake/Tcl.cmake', 'third_party/patches/**', 'third_party/ngspice/pin.json', 'third_party/ngspice/patches/**') }}
+          restore-keys: deps-beta-e2e-${{ matrix.name }}-
+      - uses: actions/cache@v4
         with:
-          path: ${{ needs.reference-data.outputs.sky130_path }}
-          key: ${{ needs.reference-data.outputs.sky130_key }}
-      - name: Restore gf180mcu
-        uses: actions/cache/restore@v4
-        with:
-          path: ${{ needs.reference-data.outputs.gf180mcu_path }}
-          key: ${{ needs.reference-data.outputs.gf180mcu_key }}
-      - name: Restore ihp
-        uses: actions/cache/restore@v4
-        with:
-          path: ${{ needs.reference-data.outputs.ihp_path }}
-          key: ${{ needs.reference-data.outputs.ihp_key }}
-      - name: Restore sky130-xschem
-        uses: actions/cache/restore@v4
-        with:
-          path: ${{ needs.reference-data.outputs.sky130_xschem_path }}
-          key: ${{ needs.reference-data.outputs.sky130_xschem_key }}
-      - name: Restore gf180mcu-xschem
-        uses: actions/cache/restore@v4
-        with:
-          path: ${{ needs.reference-data.outputs.gf180mcu_xschem_path }}
-          key: ${{ needs.reference-data.outputs.gf180mcu_xschem_key }}
-      - name: Restore ihp-xschem
-        uses: actions/cache/restore@v4
-        with:
-          path: ${{ needs.reference-data.outputs.ihp_xschem_path }}
-          key: ${{ needs.reference-data.outputs.ihp_xschem_key }}
-      - name: Cache gf180mcu-netgen
-        uses: actions/cache@v4
-        with:
-          path: ${{ steps.keys.outputs.gf180mcu_netgen_path }}
-          key: ${{ steps.keys.outputs.gf180mcu_netgen_key }}
-      - name: Cache ihp-netgen
-        uses: actions/cache@v4
-        with:
-          path: ${{ steps.keys.outputs.ihp_netgen_path }}
-          key: ${{ steps.keys.outputs.ihp_netgen_key }}
-      - name: Build hefesto-cli
+          path: .cache/pdks
+          key: pdks-beta-e2e-${{ matrix.name }}-${{ hashFiles('scripts/fetch_pdk.py') }}
+          restore-keys: pdks-beta-e2e-${{ matrix.name }}-
+      - name: Build hefesto-cli, hefesto-simd and the ngspice adapter (Release, HEFESTO_BUILD_NGSPICE=ON)
         run: |
-          cmake --preset linux-release -DHEFESTO_BUILD_DESKTOP=OFF
-          cmake --build --preset linux-release --target hefesto-cli
-      - name: Verify or fetch the PDK data sets
+          cmake --preset ${{ matrix.preset }} -DHEFESTO_BUILD_DESKTOP=OFF -DHEFESTO_BUILD_NGSPICE=ON
+          cmake --build --preset ${{ matrix.preset }} --target hefesto-cli hefesto-simd hefesto-ngspice-adapter ngspice-hefesto
+      - name: Verify or fetch the PDK data sets (Magic, xschem, netgen, ngspice)
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           python3 scripts/fetch_pdk.py sky130 gf180mcu ihp sky130-xschem gf180mcu-xschem ihp-xschem \
-            gf180mcu-netgen ihp-netgen --cli build/linux-release/src/cli/hefesto-cli
-      - name: Beta e2e (layout, schematic, extract, lvs-sch, lvs-broken)
+            gf180mcu-netgen ihp-netgen sky130-ngspice gf180mcu-ngspice ihp-ngspice \
+            --cli build/${{ matrix.preset }}/src/cli/hefesto-cli
+      - name: Beta e2e (layout, schematic, simulate, extract, lvs, lvs-sch, lvs-broken, postlayout)
         run: |
-          ctest --test-dir build/linux-release -L beta -R '\.(layout|schematic|extract|lvs-sch|lvs-broken)$' \
+          ctest --test-dir build/${{ matrix.preset }} -L beta \
+            -R '\.(layout|schematic|simulate|extract|lvs|lvs-sch|lvs-broken|postlayout)$' \
             --output-on-failure --no-tests=error
+      - name: No Beta step skipped
+        shell: bash
+        run: |
+          # A missing engine or data set makes a step exit 77 (skipped); in this job every step must run, except
+          # the IHP simulate and postlayout steps while this job's library has no compiled-in sg13g2 OSDI models
+          # (PSP103 needs OpenVAF, HEFESTO_NGSPICE_OSDI_DIR; ngspice.yml job `openvaf` builds them): reported.
+          log="build/${{ matrix.preset }}/Testing/Temporary/LastTest.log"
+          if grep "^SKIP: " "$log" | grep -v "no compiled-in sg13g2 OSDI models"; then
+            echo "::error::a Beta step was skipped"; exit 1
+          fi
+          if grep -q "no compiled-in sg13g2 OSDI models" "$log"; then
+            echo "::warning::IHP simulate and postlayout skipped: no compiled-in sg13g2 OSDI models in this build"
+          fi
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: beta-e2e
-          path: build/linux-release/tests/e2e/beta/
+          name: beta-e2e-${{ matrix.name }}
+          path: build/${{ matrix.preset }}/tests/e2e/beta/
           if-no-files-found: ignore
 
   build:

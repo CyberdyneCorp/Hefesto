@@ -431,3 +431,15 @@ Behaviours no Q-row covered, raised by M9 round 9 (`docs/decisions/m9-decision-t
 - Status: approved 2026-12-03 (user's standing rule of 2026-12-02: follow the recommendation). Was: proposed (M9 round 9 fix pass; implemented as recommended); question, options and tests in `docs/decisions/m9-decision-table.md` "Rows of round 9").
 - Resolution: (A); reopen if the next capture batch shows a cell whose only instances are subcircuit calls doubling its pins.
 - Recommendation: (A): R8-13 doubles the unpaired circuit-2 pins only of cells that hold no instance at all; a cell whose only instances are subcircuit calls lists them once in both modes. A capture of that shape goes into the next capture batch.
+
+### R10-BETA-2: the NG-RED-04 capture compared with a tolerance of 100 %
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation). Was: proposed in the round-9 findings. Options in `docs/decisions/m9-decision-table.md` "Round 10".
+- Resolution: (A): NG-RED-04 and NG-RED-07 replay with a 100 % tolerance on the compared property value of the 2x2 network only (exit status, verdict and every other line exact) until the R6-5 (A) ON reconciliation order is settled; the deviation entry is the LVS replay owner's (open item of round 10).
+
+### R10-PERF-1: the `cells` workload of `lvs-bench` (Q-LVS-35)
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation).
+- Resolution: (A): a generated library of 400 standard-cell-like subcircuits stands in for `sky130_fd_sc_hd` until a pinned data set holds its SPICE netlist; base scripts start and quit the tool, op scripts run `lvs`, so reading and setup evaluation count in both tools' op.
+
+### R10-PERF-4: which `lvs-bench` workload runs only on the schedule (Q-LVS-35)
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation).
+- Resolution: (A): `flat50k` (netgen 1 766 s, Hefesto over 3 h under callgrind) runs only on the schedule and `workflow_dispatch`; `hier1m` (netgen 9 s under callgrind) runs on pull requests that touch LVS. Measurements in `docs/decisions/m9-decision-table.md` "Round 10".

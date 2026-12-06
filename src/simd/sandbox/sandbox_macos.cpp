@@ -43,6 +43,9 @@ std::string profile(const Confinement& confinement) {
       "(deny system-socket)\n"
       "(deny process-fork)\n"
       "(deny process-exec*)\n"
+      // M9 R10 security review: signals only to the worker itself.
+      "(deny signal)\n"
+      "(allow signal (target self))\n"
       "(deny file-write*)\n"
       "(allow file-write* (literal \"/dev/null\") (literal \"/dev/dtracehelper\"))\n";
   if (!confinement.job_dir.empty()) {
