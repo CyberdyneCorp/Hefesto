@@ -229,3 +229,8 @@ target_sources(hefesto_shell_desktop PRIVATE
   src/digital_menu.cpp
   src/digital_place_model.cpp
   src/digital_supply_model.cpp)
+
+# ENDPOINT (m11-agent-mcp-server task 11.2): McpEndpoint (src/mcp_endpoint.cpp),
+# built as hefesto::mcp_endpoint by src/platform_posix/CMakeLists.txt so the
+# headless tests link it without the desktop.
+target_link_libraries(hefesto_shell_desktop PUBLIC hefesto::mcp_endpoint)
