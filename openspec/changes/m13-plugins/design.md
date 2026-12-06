@@ -321,6 +321,49 @@ The core refuses `kind: native` packages on `ipados-arm64` with `PLUGIN-PLAT-001
 ### Later rounds
 THREAD `post_queue`, `TaskBridge`; FAULT `Counter`, `Breadcrumb`, `last_breadcrumb()`; SCRIPT `ScriptPlugin`; PANEL `panel::Tree`; OVERLAY `overlay::Dataset`; CHECK `CheckRunner`; PDKADAPT `AdapterItems`; PACKAGE `ZipReader`, `ZipWriter`, `Signature`, `Installer`, `Crypto`; CATALOG `CatalogIndex`, `Updater`; SHELL `PluginManagerModel`, `ConsentModel`. Each workstream records its as-landed contract in "As-landed scaffold contracts" (added by SCAFFOLD).
 
+## As-landed scaffold contracts
+
+Each workstream fills only its own subsection.
+
+**Scaffold (round 1, SCAFFOLD).**
+- Area `plugin` in `HEFESTO_CORE_AREAS`; `src/core/src/plugin/sources.cmake` includes `<module>/sources.cmake` for every module of D3 that exists (round-1 modules `abi diag manifest registry loader perm bridge cmd io snapshot`; later rounds only add their directory). Each round-1 module has its own `sources.cmake`, `codes.inc` (assembled by `plugin/codes.cpp`, one `#include` line per module) and `install.cpp` defining `void hefesto::plugin::<module>::install_host_functions(abi::HostFunctionTable&)`, a no-op until the owner replaces it.
+- Diagnostic area row `plugin` / prefix `PLUGIN` / `docs/diagnostics/codes/plugin.md`; `CORE-NOTIMPL-014` (`diag::codes::kPluginNotImplemented`) and `hefesto::plugin::not_implemented(what)` in `hefesto/plugin/not_implemented.hpp`.
+- `hefesto::plugin_abi` (INTERFACE, `src/sdk/CMakeLists.txt`) over `src/sdk/include` and the generated `hefesto/plugin_build_id.h`; `hefesto_core` links it PUBLIC; root `add_subdirectory(src/sdk)` before `src/core`.
+- Namespace clash: modules `plugin/diag` and `plugin/cmd` open `hefesto::plugin::diag` and `hefesto::plugin::cmd`, which hide `hefesto::diag` and `hefesto::cmd` inside `hefesto::plugin`. `hefesto/plugin/namespaces.hpp` re-declares the common core names there (`Diagnostic`, `Severity`, `Outcome`, `Status`, `Done`, `make`, `Location`, ...; `Invocation`, `CommandResult`, `CommandContext`, `CommandRegistry`, `Origin`); every header that opens either namespace includes it first; any other core name is written `hefesto::diag::…` / `hefesto::cmd::…`.
+- Tests: `tests/unit/plugin/CMakeLists.txt` builds one `hefesto_plugin_tests` from `<module>/*_test.cpp` for the module directories of D3 plus `scaffold/` and `cli/`; includes resolve from `tests/unit/plugin/`; `fixtures/CMakeLists.txt` and `abi/CMakeLists.txt` are added when present. `abi/test_slot.hpp` gives every workstream a ready `PluginSlot` (viafix, host table built, diagnostics collected).
+- Fuzz: `tests/fuzz/CMakeLists.txt` registers `fuzz_plugin_<name>` for `manifest semver command_args abi_desc rect_csv state_store elf_deps macho_deps` once `tests/fuzz/fuzz_plugin_<name>.cpp` exists; seeds in `tests/fuzz/corpus/fuzz_plugin_<name>/` (required).
+
+### ABI
+
+- `hefesto/plugin.h`: 22 host functions in `HF_FN_*` order (D5's list plus `snapshot_open`); snapshot queries return `HF_VALUE_LIST` trees whose memory the host owns until `release(ctx, owner)`; `hf_value.owner_token` hands plugin-owned results back through `hf_plugin_api.release`; arrays of structs use the first element's `struct_size` as the stride; `hf_str` is the two-field view of rule 4 without `struct_size`.
+- `struct hf_ctx_s { abi::PluginSlot* slot; }`; `abi::PluginSlot` (non-movable, owned by the registry): `id`, `version`, `prefix`, `api_major`, `api_minor_min`, `declared` (`declares(ExtensionKind)`), `state` (`SlotState`), `granted` (`perm::PermissionSet`), `compat`, `plugin_api`, `host_api`, `functions` (`HostFunctionTable`), `allocations` (`HostAllocations::adopt(handle, deleter)`), `emitter` (`diag::Emitter`), `in_init`, `registrations` (`RegistrationCounts[kind]`), `runtime` (`registry::Runtime*`, LOADER), `ctx()`, `origin()`; `slot_of(hf_ctx)`, `release_plugin_buffer(slot, ptr)`.
+- `abi::HostFunctionTable::set<HF_FN_X>(fn)` / `get<HF_FN_X>()` / `implemented(i)`; an implementation has the slot's exact C signature and is only called with a valid ctx, in a loaded state, after the permission check; a throw becomes `HF_E_INTERNAL` with `CMD-INTERNAL-001`. `void hefesto::plugin::<module>::install_host_functions(abi::HostFunctionTable&)` per module, called by `abi::install_all_host_functions` in the order abi, diag, manifest, registry, loader, perm, bridge, cmd, io, snapshot; `const hf_host_api& abi::make_host_table(PluginSlot&, const HostVersion& = HostVersion::current())`. ABI sets `release`, `has_fn`, `host_version`; diag sets `emit_diagnostic`.
+- `abi::read_struct<T>(const void*) -> std::optional<T>`, `read_struct_array<T>(first, count, what) -> Outcome<std::vector<T>>`, `check_str(hf_str, cap, what) -> Outcome<std::string_view>` (`kMaxDescriptorString` 4 KiB, `kMaxHelpText` 64 KiB, `kMaxStringArgument` 1 MiB), `status_of(diagnostic)`.
+- `abi::HostVersion` (`supported` (major, minor) pairs, `provisional`, `build_id`), `ManifestApi{major, minor_min}`, `check_manifest_api`, `check_plugin_api(entry_status, plugin_api, host)`, `negotiate(...)`, all `diag::Status`; codes PLUGIN-LOAD-001 (versions or build ids), -002 (entry status), -003 (short table).
+- `plugin::diag::Emitter`: `bind(id, version, prefix)`, `set_sink(Sink)`, `emit(const hf_diagnostic*)`, `emit_host(Diagnostic)`, `begin_callback()`/`end_callback() -> std::vector<PluginDiagnostic>`; `PluginDiagnostic{diagnostic, origin}`; `CallbackScope` RAII. The bridge wraps every plugin callback in begin/end and attaches the returned records to the command result.
+- `abi::DeprecationRecorder`, `session_deprecations()`, `note_deprecated_call(slot, function, replacement)`.
+- Codes: PLUGIN-REG-001 undeclared, -002 bad name, -003 outside init, -004 limit, -005 malformed (constants in `hefesto/plugin/abi/codes.hpp`); the registration functions themselves belong to CMD (commands) and IO (importers, exporters).
+
+### MANIFEST
+
+### LOADER
+
+### PERM
+
+- `perm::Kind`, `Permission{kind, host, optional}` (`parse`, `text`), `PermissionSet` (`parse(span<const string>)`, `all_fixed()`, `add`, `covers(Kind)`, `covers_host(host)`, `covers(Permission)`, `for_platform(platform)`, `sorted_texts()`), `valid_network_host`; PLUGIN-SEC-006.
+- `diag::Status perm::require(const abi::PluginSlot&, Kind | const Permission&, std::string_view function)` and `hf_status require_or_report(abi::PluginSlot&, ..., function)` (emits PLUGIN-SEC-001 through the slot's emitter); `permission_refused(slot, function, permission)`.
+- `perm::StateStore(platform::FileSystem&, platform::Path app_data)`: `path()`, `load() -> Outcome<State>`, `save(const State&) -> Status`, `kSynced = false`; `State{plugins: id -> PluginState{enabled, pinned_version, grant}}`, `Grant{permissions, key_id, kind, date}::covers(requested, key_id, kind)`, `consent_needed(grant, requested, key_id, kind) -> ConsentReason`, `make_grant`, `parse_state`, `serialize_state`; PLUGIN-SEC-002.
+- `perm::CommandClass {read, mutate, file_write, denied}`, `class_permission(cls)`, `CommandClassTable::builtin()` (`classify(const cmd::Invocation&) -> Classification{cls, entry}`, `listed(name)`, `entries()`), `perm::classify(invocation)`, `admit(slot, invocation, project_root, function = "run_command", table) -> Status` (PLUGIN-SEC-001, -003), `inside_project(target, root)`, `security_setting(key)`; `ReadGuard(const undo::UndoLog&)::violated(log)` and `misclassified(command)` (PLUGIN-SEC-005). The bridge: `admit` before running; for `read`, a `ReadGuard` around the command and, on a violation, `abort_open_step`, `misclassified` and PLUGIN-SEC-001. `invocation.name` must be the name the registry resolved. The rows live in `perm/command_class_table.inc`; a new command needs a row (the enumeration test fails otherwise). `import` is `mutate`; `export` is `file-write` without a static target (refused) until IO asks for a target index.
+- PLUGIN-SEC-004 (development root without `--yes-permissions`) is declared here for LOADER to emit.
+
+### CMD
+
+### IO
+
+### SDK
+
+### SAMPLES
+
 ## Risks / Trade-offs
 
 - **In-process native plugins can crash Hefesto** (Q-PLUGIN-2). Mitigated by breadcrumbs, safe mode and the next-launch prompt; the out-of-process spike in R4 measures the cost of isolation for later.
