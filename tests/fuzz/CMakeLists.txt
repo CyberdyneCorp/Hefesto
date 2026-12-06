@@ -72,6 +72,7 @@ set(HEFESTO_FUZZ_TARGETS
   fuzz_block_manifest   # block.json read, written and re-read byte-identical (digital-flow-block-import; m10-digital-flow D17)
   fuzz_macros_entry     # LibreLane MACROS entries, JSON and the minimal YAML reader, preprocessor prefixes (m10-digital-flow D17)
   fuzz_block_import     # crafted LEF + GDS pairs through plan_import in memory (digital-flow-block-import; m10-digital-flow D17)
+  fuzz_flow_config      # span-keeping JSON and YAML configurations, random edits, untouched bytes kept (digital-flow-run; m10-digital-flow D17)
 )
 
 # M13 sign-off checklist (tapeout-signoff-checklist; m13-tapeout-signoff
