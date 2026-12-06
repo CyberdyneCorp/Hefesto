@@ -562,11 +562,11 @@ Compatibility: native
 - **THEN** the saved `t.mag` SHALL carry the `HEFESTO_agent` property naming client `c` and the session id, with empty provider and model fields
 
 ### Requirement: Confidential projects
-A project is confidential when its project setting `confidential` is true, or when its PDK carries the user's `confidential` flag (Q-AGENT-5). The per-PDK flag is deferred: the PDK manager keeps no such per-user mark yet, so until it does (task 9.6) only the project setting makes a project confidential. For a confidential project the server SHALL start, headless or on the desktop, only when the user's opt-in for that project carries the acknowledgment that layout and PDK data become readable by the connected client and may leave the computer; without it the server SHALL refuse with `MCP-SAFETY-002`. The acknowledgment is per user and project and SHALL be cleared when the project's confidential state changes. See Q-AGENT-28.
+A project is confidential when its project setting `confidential` is true, or when its PDK carries the user's `confidential` mark (Q-AGENT-5). The mark is per user, kept in the user settings layer under the key `pdk-confidential`: a JSON object mapping a PDK name to a boolean, at most 64 KiB; a record that is not such an object, or is larger, SHALL be treated as marking no PDK and SHALL give a warning naming the key. It is set by the command `pdk confidential <name> [on|off]` (without `on` or `off` it prints the mark), which is refused for origin `agent` like the other `pdk` subcommands that change state. The project's PDK SHALL be read from its settings (the technology entry) before the session starts, so the check happens before any project file is read by a tool. See Q-AGENT-63. For a confidential project the server SHALL start, headless or on the desktop, only when the user's opt-in for that project carries the acknowledgment that layout and PDK data become readable by the connected client and may leave the computer; without it the server SHALL refuse with `MCP-SAFETY-002`. The acknowledgment is per user and project and SHALL be cleared when the project's confidential state changes. See Q-AGENT-28.
 
 Compatibility: native
 
-(Hefesto decision: docs/decisions/open-questions/AGENT.md#Q-AGENT-28; docs/decisions/open-questions/AGENT.md#Q-AGENT-5)
+(Hefesto decision: docs/decisions/open-questions/AGENT.md#Q-AGENT-28; docs/decisions/open-questions/AGENT.md#Q-AGENT-5; docs/decisions/open-questions/AGENT.md#Q-AGENT-63)
 
 #### Scenario: Confidential without acknowledgment
 - **GIVEN** a project with `confidential true` in its settings, enabled by the user without the acknowledgment
@@ -577,6 +577,18 @@ Compatibility: native
 - **GIVEN** a project with `confidential true` in its settings, enabled with `hefesto-cli mcp enable --project p --yes --acknowledge-confidential`
 - **WHEN** a client starts `hefesto-cli mcp --project p` and sends `initialize`
 - **THEN** the server SHALL answer `initialize` normally
+
+#### Scenario: Project whose PDK the user marked confidential
+- **GIVEN** a project without the setting `confidential` whose technology entry names PDK `sky130A`, and a user who ran `pdk confidential sky130A on`
+- **WHEN** a client starts `hefesto-cli mcp --project p` on it while the opt-in lacks the acknowledgment
+- **THEN** the process SHALL exit with status 2 and standard error SHALL name `MCP-SAFETY-002`
+- **AND WHEN** the user enables the project again with `--acknowledge-confidential` and the client starts the server and sends `initialize`
+- **THEN** the server SHALL answer `initialize` normally
+
+#### Scenario: Malformed confidential mark record
+- **GIVEN** the user settings key `pdk-confidential` holds a value that is not a JSON object of booleans (for example `[1,2]`), and the project's setting `confidential` is not true
+- **WHEN** a client starts `hefesto-cli mcp --project p` on a project the user enabled without the acknowledgment
+- **THEN** the project SHALL be treated as not confidential, the server SHALL start, and a warning naming `pdk-confidential` SHALL be logged
 
 ### Requirement: No network access and no model calls
 The MCP server SHALL NOT open network connections, SHALL NOT listen on any network port, and SHALL NOT call any AI model or provider; it serves only its stdio transport or the Unix socket of requirement "Desktop endpoint". Tool results are computed by Hefesto's own commands. See Q-AGENT-8.
