@@ -138,7 +138,11 @@ class Bridge {
       if (!wait(fds)) {
         return kExitFailure;
       }
-      if (ready(fds[1]) && !forward_input()) {
+      const Input input = ready(fds[1]) ? forward_input() : Input::more;
+      if (input == Input::session_gone) {
+        return session_spoke_ ? kExitOk : kExitFailure;
+      }
+      if (input == Input::ended) {
         input_open_ = false;
         ::shutdown(socket_, SHUT_WR);  // the session sees the end of input
       }
@@ -149,6 +153,11 @@ class Bridge {
   }
 
  private:
+  // What forwarding the client's input found: more to come, the client's
+  // end of input, or a session that closed before taking the bytes (a
+  // refused token closes without a byte; it is not the client's end).
+  enum class Input { more, ended, session_gone };
+
   // Blocks until one side is readable; false on a poll error.
   static bool wait(std::array<pollfd, 2>& fds) {
     while (::poll(fds.data(), 2, -1) < 0) {  // fds holds two entries
@@ -160,10 +169,13 @@ class Bridge {
   }
   static bool ready(const pollfd& fd) { return fd.fd >= 0 && (fd.revents & (POLLIN | POLLHUP | POLLERR)) != 0; }
 
-  // false at the end of the client's input.
-  bool forward_input() {
+  Input forward_input() {
     const ssize_t n = read_some(in_fd_);
-    return n > 0 && write_all(socket_, std::string_view{buffer_.data(), static_cast<std::size_t>(n)});
+    if (n <= 0) {
+      return Input::ended;
+    }
+    return write_all(socket_, std::string_view{buffer_.data(), static_cast<std::size_t>(n)}) ? Input::more
+                                                                                              : Input::session_gone;
   }
   // false once the session closed (or the client cannot take more).
   bool forward_output() {
@@ -212,11 +224,11 @@ int run_attach(const std::optional<Path>& project, const AttachIo& io) {
   if (write_all(socket, posix::token_line(choice.session->token))) {
     Bridge bridge{io.in_fd, io.out_fd, socket};
     status = bridge.run();
-    if (status != kExitOk) {
-      error_line(io.err, diag::make(mcp::codes::kEndpointToken,
-                                    "the desktop session closed the connection without answering (a refused "
-                                    "token or user, or too many clients: see its MCP Activity panel)"));
-    }
+  }
+  if (status != kExitOk) {
+    error_line(io.err, diag::make(mcp::codes::kEndpointToken,
+                                  "the desktop session closed the connection without answering (a refused "
+                                  "token or user, or too many clients: see its MCP Activity panel)"));
   }
   ::close(socket);
   return status;

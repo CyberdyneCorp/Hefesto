@@ -214,9 +214,15 @@ TEST_CASE("mcp --attach reports a session that closes the connection without ans
   REQUIRE(descriptors.size() == 1);
   descriptors[0].token = "0000";
   REQUIRE(posix::write_descriptor(host.options().socket_dir, descriptors[0]).ok());
-  Bridge bridge{host.options().socket_dir, std::nullopt};
-  bridge.send(kInitialize);
-  CHECK_FALSE(bridge.next());
-  CHECK(bridge.wait() == 1);
-  CHECK(bridge.err().find("closed the connection") != std::string::npos);
+  // Repeated: the session may close before or after the bridge forwards the
+  // client's line, and a forward refused by a closed session once counted as
+  // the client's end of input (exit 0, no message; seen on the ASan leg).
+  for (int round = 0; round < 20; ++round) {
+    INFO("round " << round);
+    Bridge bridge{host.options().socket_dir, std::nullopt};
+    bridge.send(kInitialize);
+    CHECK_FALSE(bridge.next());
+    CHECK(bridge.wait() == 1);
+    CHECK(bridge.err().find("closed the connection") != std::string::npos);
+  }
 }
