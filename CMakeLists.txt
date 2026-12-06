@@ -67,6 +67,8 @@ option(HEFESTO_OPS_TEST_KEYS "Embed the TEST ONLY update key (tests/data/ops/key
 set(HEFESTO_OPS_CRASH_URL "" CACHE STRING "Compiled default of ops.crash-endpoint (release builds only)")
 set(HEFESTO_OPS_TELEMETRY_URL "" CACHE STRING "Compiled default of ops.telemetry-endpoint (release builds only)")
 set(HEFESTO_UPDATE_FEED_URL "" CACHE STRING "Compiled default of updates.feed-url (release builds only)")
+option(HEFESTO_PACKAGING
+  "Release packaging build: also build the packaging-only dependencies (Vulkan-Loader for the macOS bundle; packaging/)" OFF)
 
 if(HEFESTO_IS_IOS AND HEFESTO_BUILD_DESKTOP)
   message(WARNING "Hefesto: the desktop shell is not available on iOS; forcing HEFESTO_BUILD_DESKTOP=OFF")

@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The Hefesto Authors
+# Desktop entry of the Linux packages (AppImage and .deb; Q-TAPEOUT-140, -141).
+[Desktop Entry]
+Type=Application
+Name=Hefesto
+GenericName=VLSI Layout Editor
+Comment=VLSI layout editor, data-compatible with Magic VLSI
+Exec=hefesto %F
+Icon=hefesto
+Terminal=false
+Categories=Development;Electronics;Engineering;
+Keywords=VLSI;layout;Magic;chip;ASIC;
