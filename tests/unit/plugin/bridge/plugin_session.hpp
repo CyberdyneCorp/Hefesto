@@ -85,9 +85,8 @@ class PluginSession {
   explicit PluginSession(bool magic_compat = true) {
     project_.compat.magic_compat = magic_compat;
     (void)cmd::register_all_commands(registry_);
-    if (registry_.find("import") == nullptr) {
-      REQUIRE(io_cmd::register_io_commands(registry_));
-    }
+    REQUIRE(registry_.find("import") != nullptr);
+    REQUIRE(registry_.find("export") != nullptr);
     dispatcher_ = std::make_unique<cmd::Dispatcher>(registry_, services_.view(), project_, script_);
     dispatcher_->set_editor(&editor_);
     dispatcher_->set_typed_abbreviations(false);

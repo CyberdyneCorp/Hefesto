@@ -255,22 +255,24 @@ IoServices* attached(const editor::EditorState* editor) {
   return it == attachments().end() ? nullptr : it->second;
 }
 
-bool register_io_commands(cmd::CommandRegistry& registry) {
-  const bool imported = !registry
-                             .add(cmd::CommandSpec{"import", std::string{kImportSynopsis},
-                                                   "Reads a file with a plugin importer (plugin formats only; "
-                                                   "built-in formats keep their own commands). -list prints the "
-                                                   "plugin import formats: id, name, extensions, data kind.",
-                                                   import_command})
-                             .has_value();
-  const bool exported = !registry
-                             .add(cmd::CommandSpec{"export", std::string{kExportSynopsis},
-                                                   "Writes a cell (default: the edit cell) and its hierarchy with a "
-                                                   "plugin exporter, atomically. -list prints the plugin export "
-                                                   "formats: id, name, extensions, data kind.",
-                                                   export_command})
-                             .has_value();
-  return imported && exported;
+bool register_import_command(cmd::CommandRegistry& registry) {
+  return !registry
+              .add(cmd::CommandSpec{"import", std::string{kImportSynopsis},
+                                    "Reads a file with a plugin importer (plugin formats only; built-in formats "
+                                    "keep their own commands). -list prints the plugin import formats: id, name, "
+                                    "extensions, data kind.",
+                                    import_command})
+              .has_value();
+}
+
+bool register_export_command(cmd::CommandRegistry& registry) {
+  return !registry
+              .add(cmd::CommandSpec{"export", std::string{kExportSynopsis},
+                                    "Writes a cell (default: the edit cell) and its hierarchy with a plugin "
+                                    "exporter, atomically. -list prints the plugin export formats: id, name, "
+                                    "extensions, data kind.",
+                                    export_command})
+              .has_value();
 }
 
 }  // namespace hefesto::plugin::io_cmd

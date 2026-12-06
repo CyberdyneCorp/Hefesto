@@ -51,7 +51,8 @@ struct IoServices {
 void attach(const editor::EditorState& editor, IoServices* services);
 [[nodiscard]] IoServices* attached(const editor::EditorState* editor);
 
-/// Registers `import` and `export`.
-[[nodiscard]] bool register_io_commands(cmd::CommandRegistry& registry);
+/// Register `import` and `export` (one line each in cmd/all_commands.cpp).
+[[nodiscard]] bool register_import_command(cmd::CommandRegistry& registry);
+[[nodiscard]] bool register_export_command(cmd::CommandRegistry& registry);
 
 }  // namespace hefesto::plugin::io_cmd
