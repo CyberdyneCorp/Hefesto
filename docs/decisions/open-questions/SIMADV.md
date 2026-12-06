@@ -129,3 +129,15 @@ These capabilities are `native` and have no Magic counterpart. "Evidence" points
   - (c) A user setting only.
 - Recommendation: (a), plus a user setting that can only lower the count. Results then do not depend on how many workers ran, and a large post-layout deck does not start four copies that exhaust memory.
 - Resolution: platform — option (a): `N = max(1, min(4, physical_cores − 1, ⌊B_total / B_job⌋))` workers, with `B_total` half the physical memory and `B_job` the job's result budget plus an estimate of its prepared deck size, defined once in `simulation-engine-embedding` "Multiple simulations and corner parallelism"; a user setting can only lower `N`, never raise it; results are stored and reported in point-index order, whatever order the jobs finish in. Approved by the user 2026-11-22.
+
+## Round 10 rows (M9 SIMMEAS, 2026-12-05)
+
+Behaviours no Q-row covered, raised by the simadv workstream of M9 round 10 and recorded at the round-10 integration with the recommended option under the user's standing rules. Native capability: no compat branch.
+
+### R10-SIM-1: SIMMEAS crafted-input limits
+- Status: approved 2026-12-05 under the standing rule of 2026-11-25 for crafted-input limits (both modes, the recommended values; recorded at the round-10 integration).
+- Resolution: expressions at most 4 096 bytes and 64 nesting levels (`SIM-MEAS-010`), at most 10 000 measurements per testbench, at most 10 000 imported `.meas` statements per deck (the rest reported once and left to ngspice), at most 1 000 histogram bins.
+
+### R10-SIM-2 to R10-SIM-9: measurement, specification and statistics details
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; recorded at the round-10 integration). Question and options in `docs/decisions/m9-decision-table.md` "Rows of round 10 recorded at integration".
+- Resolution: R10-SIM-2: `sim stats`/`sim meas` return reals in the shortest round-trip form, exports keep `%.17g`. R10-SIM-3: an AC sweep is linear when its steps are equal within relative 1e-6, else logarithmic when every frequency is positive. R10-SIM-4: the debug `.meas` cross-check tolerance is relative 1e-3 with an absolute floor of 1e-15 unless the measurement sets its own. R10-SIM-5: `v(<node>)` also finds `<node>`, names compare case-insensitively, a point without kept waveforms is `stale`. R10-SIM-6: one specification per measurement, a second `sim spec add` replaces the first. R10-SIM-7: deleting a measurement an expression names fails and changes nothing; otherwise its specification is deleted too. R10-SIM-8: the `sim stats` result list (`group all measurement <m> n <n> excluded <k>` then mean ... yield_hi, undefined values empty). R10-SIM-9 (copies ngspice): TRIG/TARG `TD=` delays, a later same-name statement replaces an earlier one, `+` continuations are joined first.

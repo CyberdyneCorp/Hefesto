@@ -94,11 +94,13 @@ class ParseTest(unittest.TestCase):
         self.assertEqual(deviations.classify(at_m8, ["exitcode.txt", "stderr.txt"])[0], "fail")
         self.assertEqual(deviations.classify(at_m8, ["stderr.txt"])[0], "deviation")
 
-    def test_schem_lvs_01_checks_its_netlist_at_the_m8_exit(self):
+    def test_schem_lvs_01_checks_its_netlist_and_lvs_out(self):
+        # M9 R10 (task 16.3): lvs.out compares under lvs-canonical (Q-LVS-2), so only the decided consoles
+        # (Q-SCHEM-82) are listed; inv_1.spice (Q-SCHEM-39, M8) and lvs.out must match.
         dev = deviations.load(GOLDEN_ROOT)["SCHEM-LVS-01"]
-        self.assertEqual(dev.deferred, "M9")
-        self.assertNotIn("inv_1.spice", dev.at_milestone("M8").outputs)
-        self.assertIn("lvs.out", dev.at_milestone("M8").outputs)
+        self.assertEqual(list(dev.decisions), ["Q-SCHEM-82"])
+        self.assertNotIn("inv_1.spice", dev.outputs)
+        self.assertNotIn("lvs.out", dev.outputs)
 
     def test_replay_milestone_filter(self):
         known = deviations.parse('[X-1]\ndeferred = "M8"\noutputs = ["a"]\nreason = "r"\n'

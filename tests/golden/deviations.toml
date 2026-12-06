@@ -897,9 +897,11 @@ outputs = ["stdout.txt", "stderr.txt"]
 reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R10: the console texts of lvs/hier, lvs/report, lvs/setup and lvs/read replay; stdout compares through lvs-canonical, Q-LVS-2); stdout.txt: netgen commands other than lvs at the console's top level (readnet, readlib, cells, ports, contents, describe, nodes, property, model, equate, global, convert, compare, iterate, run, verify, restart, log): not imported into the --netgen console yet (lvs/cmd console session); stderr.txt: netgen commands other than lvs at top level (not in the console yet)"
 
 [NG-CMD-01]
+decisions = ["Q-LVS-37"]
 deferred = "M9"
+deferred_outputs = {  }
 outputs = ["stdout.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R10: the console texts of lvs/hier, lvs/report, lvs/setup and lvs/read replay; stdout compares through lvs-canonical, Q-LVS-2); stdout.txt: Hefesto's replay extracts the layout in the same session (lvs -layout): Magic's extraction lines and 'Reading layout cell' take the place of netgen's 'Reading netlist file inv_ext.spice' (by design)"
+reason = "stdout.txt: Hefesto's replay extracts the layout in the same session (lvs -layout): Magic's extraction lines and 'Reading layout cell' take the place of netgen's 'Reading netlist file inv_ext.spice' (by design, Q-LVS-37); captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R10: the console texts of lvs/hier, lvs/report, lvs/setup and lvs/read replay; stdout compares through lvs-canonical, Q-LVS-2)"
 
 [NG-HIER-04]
 deferred = "M9"

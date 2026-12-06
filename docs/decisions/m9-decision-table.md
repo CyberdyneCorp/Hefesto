@@ -1454,6 +1454,99 @@ Recorded by the BETA-EXIT workstream of M9 round 10 (branch `m9-round10-beta-exi
 - Options: (A) as above; (B) keep `hier1m` as the scheduled one (D21's wording, which assumed the 1M-device run is the long one) and let `flat50k` take up to 6 h on every LVS pull request.
 - Recommendation: (A). Hefesto's `flat50k` time against netgen's is a finding for the LVS workstream (below).
 
+### Rows of round 10 recorded at integration (lvs, simadv, waveforms)
+
+Raised by the lvs, simadv and waveforms workstreams of round 10 (branches `m9-round10-lvs`, `m9-round10-simadv`, `m9-round10-waveforms`), recorded by the round-10 integration (branch `m9-round10`) with the recommended option under the user's standing rules (2026-12-02: follow the recommendation; 2026-11-25: crafted-input limits in both modes with the recommended value; behaviours no row covers: compat ON copies the reference tool, OFF does the intended thing). Every row is implemented on `m9-round10`.
+
+#### R10-LVS-2: reader notes in the `--netgen` console
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; recorded at the round-10 integration).
+- Resolution: (A): with `netgen-compat` ON the reader's `Call to undefined subcircuit <c>` and case-sensitivity notes go to stdout and are not counted in `read with <n> warnings`; OFF keeps them as counted warnings on stderr. Tests: "A SPICE side after a Verilog side stays case-sensitive", "R10-LVS-2: undefined-cell lines are not counted as warnings with netgen-compat ON".
+- Options: (A) as above (no NG-* capture prints the summary); (B) netgen's behaviour in both modes; (C) the spec's behaviour in both modes.
+- Recommendation: (A).
+
+#### R10-LVS-4: when `No more changes can be made to series/parallel networks.` is printed
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; recorded at the round-10 integration).
+- Resolution: (A): ON prints it only when both networks hold several records and one of them carries a series marker (NG-HIER-08 and NG-PROP-19 to -23 print it; NG-RED-01, NG-PROP-12 and NG-REP-06 do not); OFF prints it whenever more than one reconciliation round ran. Tests: "Fingers versus wide device", "R10-LVS-4: a chain against a parallel pair prints the completion line with netgen-compat ON".
+- Options: (A) as above; (B) always; (C) never.
+- Recommendation: (A).
+
+#### R10-LVS-5: the `--netgen` console's session database
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; recorded at the round-10 integration).
+- Resolution: (A): ON keeps every netlist file a run read (no second read, no `Reading netlist file` line), numbers files across the session and has no Magic `reset` (`invalid command name "reset"`, NG-HIER-04); OFF reads every file again in each run (files 0 and 1) and keeps `reset`. Tests: "R10-LVS-5: the console reuses its loaded netlists with netgen-compat ON", "... reads its netlists again with netgen-compat OFF" (`tests/unit/lvs/cmd/round10_test.cpp`) and the per-mode reset check in `cli_lvs_netgen.cmake`.
+- Options: (A) as above; (B) a fresh database per run in both modes; (C) the session database in both modes.
+- Recommendation: (A).
+
+#### R10-LVS-6: probing a schematic object without a layout partner
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; recorded at the round-10 integration).
+- Resolution: (A), both modes: `lvs probe` returns the object's own schematic places with the note `no layout counterpart`; it fails with `LVS-CMD-011` only when there is no place at all. Test: probe_test "Probing a schematic net without a partner shows no layout counterpart" (updated).
+- Options: (A) as above; (B) fail with `LVS-CMD-011` (the round-9 behaviour).
+- Recommendation: (A): it satisfies "SHALL show no layout counterpart" and still highlights the object.
+
+#### R10-LVS-7: NG-CMD-01's stdout (recorded as Q-LVS-37)
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; recorded at the round-10 integration).
+- Resolution: (A): a decided deviation by design (Q-LVS-37 in `open-questions/LVS.md`; the `[NG-CMD-01]` entry of `tests/golden/deviations.toml` names it). Hefesto's replay extracts the layout in the same session (`lvs -layout`), so Magic's extraction lines and `Reading layout cell` take the place of netgen's `Reading netlist file inv_ext.spice`.
+- Options: (A) decided deviation; (B) keep it deferred.
+- Recommendation: (A).
+
+#### R10-BETA-2 as landed
+- NG-RED-07's `comp.out` is compared with the new pairwise comparator `lvs-canonical:value-tolerance=1.0` (`tools/golden/compare/lvs_canonical.py`, registered in `tools/golden/compare/__init__.py`; tests `LvsCanonicalValueTolerance`). NG-RED-04 needs no tolerance: with R6-5 (A) ON implemented it replays exactly, and so does its 100 % variant NG-RED-08.
+
+#### R10-SIM-1: SIMMEAS crafted-input limits (standing rule for crafted-input limits)
+- Status: approved 2026-12-05 under the standing rule of 2026-11-25 (both modes, the recommended values; recorded at the round-10 integration).
+- Resolution: an expression longer than 4 096 bytes or nested deeper than 64 levels (parentheses, unary signs, calls) is refused when defined (`Measure <m>: expression longer than 4096 bytes` / `... nested deeper than 64 levels`, `SIM-MEAS-010`); a testbench holds at most 10 000 measurements; at most 10 000 `.meas` statements of a deck are imported (the rest reported once and left to ngspice); histograms have at most 1 000 bins. Native capability, no compat branch. Fuzz target `fuzz_sim_meas`.
+
+#### R10-SIM-2: number form of `sim stats` and `sim meas` results
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; recorded at the round-10 integration).
+- Resolution: reals are returned in the shortest form that reads back as the same double (`simulation-command` "Return values and errors in scripts"); exported files keep `%.17g`.
+
+#### R10-SIM-3: linear or logarithmic AC sweeps
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; recorded at the round-10 integration).
+- Resolution: an AC sweep counts as linear when its frequency steps are equal within a relative 1e-6; otherwise as logarithmic (dec/oct) when every frequency is positive.
+
+#### R10-SIM-4: tolerance of the debug-build `.meas` cross-check
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; recorded at the round-10 integration).
+- Resolution: relative 1e-3 of the larger magnitude with an absolute floor of 1e-15 unless the measurement sets its own; ngspice's value is read from its job-log line `<name> = <number> ...`.
+
+#### R10-SIM-5: vector name lookup and stale points
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; recorded at the round-10 integration).
+- Resolution: `v(<node>)` also finds the vector named `<node>`; vector names compare case-insensitively. A point whose waveforms were not kept has no value, with reason `stale`, until it is re-run.
+
+#### R10-SIM-6: one specification per measurement
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; recorded at the round-10 integration).
+- Resolution: a second `sim spec add` for the same measurement replaces the first.
+
+#### R10-SIM-7: deleting a measurement
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; recorded at the round-10 integration).
+- Resolution: deleting a measurement that an expression names fails (`sim meas: Measure gbw: unknown name a0`) and changes nothing; deleting one that no expression names also deletes its specification.
+
+#### R10-SIM-8: the `sim stats` result list
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; recorded at the round-10 integration).
+- Resolution: `sim stats <rs> [<m>]` returns `group all measurement <m> n <n> excluded <k>` then mean, std, min, p25, median, p75, max, lsl, usl, cp, cpk, yield, yield_lo and yield_hi, an undefined value being the empty string; without a measurement one such list per measurement; `sim stats corr` returns the empty string when the coefficient is undefined.
+
+#### R10-SIM-9: `.meas` import details (copies ngspice)
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; recorded at the round-10 integration).
+- Resolution: `TD=` in the TARG part of a TRIG...TARG statement delays the target crossing and `TD=` of the TRIG part the trigger; a later statement with the same name (case-insensitive) replaces an earlier one; `+` continuation lines are joined before reading.
+
+#### R10-SCHEM-1: `xschem simulate` without a callback (xschem-compat ON)
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; recorded at the round-10 integration).
+- Resolution: with `xschem-compat` ON, `xschem simulate` without a callback also loads nothing and returns empty, as with a callback (R7-GOLDEN-2 covers only the callback case; the SCHEM-SIM-09 capture shows xschem loads nothing itself), and `Simulation started: execution ID: <n>` goes to stdout, n counting from 0 per interpreter; OFF unchanged. Tests: one per mode in `tests/unit/schem/sim/simulate_test.cpp`.
+
+#### R10-SCHEM-2: `xschem raw` with nothing loaded (xschem-compat ON)
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; recorded at the round-10 integration).
+- Resolution: with ON every `xschem raw` query except `loaded` raises `No raw file loaded` when nothing is loaded (the capture shows rawfile, vars and value; datasets, list, points and index follow the same rule); `raw_read` of a file that exists but cannot be parsed (or has no plot of the asked type) returns 0 without a console line; OFF unchanged.
+
+#### R10-SHELL-1: the Waveforms viewer without a live job
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; recorded at the round-10 integration).
+- Resolution: when the job manager holds no job, the viewer shows the newest stored job (`sim import`, or a job stored in an earlier session); its traces have no net-name map, so selecting one says `No layout net for <vector>`. Tests in `tests/unit/shell/waveform_model_test.cpp` and `waveform_probe_test.cpp`.
+
+#### R10-SHELL-2: streamed points per vector (standing rule for crafted-input limits)
+- Status: approved 2026-12-05 under the standing rule of 2026-11-25 (both modes, the recommended value; recorded at the round-10 integration).
+- Resolution: `shell::LiveTraces` keeps at most 4 000 000 streamed points per vector; further points are dropped and counted. Not wired yet: the job manager does not keep a running job's streamed points (SIMENG open item).
+
+#### R10-SHELL-3: the testbench panel's actions wait
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; recorded at the round-10 integration).
+- Resolution: the panel runs `sim run -wait`, `sim run -all -wait` and `schematic simulate -wait`, because the desktop does not poll the job manager between commands; revisit when the shell polls jobs for live traces.
+
 ### Findings for other workstreams (no decision needed)
 - `lvs-bench` `flat50k` (a flat chain of 25 000 inverters): Hefesto's `lvs` takes 89 s natively on the M3 Pro (128 MB) and 1 836.8e9 instructions under callgrind on the x86_64 runner (Performance run 47614325569), 5.10 x netgen's 360.5e9 (1 785 s under callgrind); both report a unique match. The `lvs-bench` gate for `flat50k` is not met. Open item for the LVS workstream: profile the partition refinement on long chains.
 - `sim runset run -keep none` keeps every point's vectors in `hefesto-cli`'s memory (about 83 MB per point of the 1 000-element ladder with every node saved, linear in the points: 0.89 GB at 10, 3.4 GB at 40); a 1 000-point sweep of that deck needs about 80 GB. Open item for SIMADV: release a point's result once its retention (`-keep`) and its measurements are done (R10-PERF-3).

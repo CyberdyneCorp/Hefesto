@@ -1265,8 +1265,6 @@ STDOUT_DEFERRED: dict[str, str] = {
                   "2's adc with a resistor) is not compared as netgen compares it (lvs/hier black boxes)",
     "NG-REP-01": "the -list result's pins are in netgen's partition order (Q-LVS-2: Hefesto writes circuit 1's port "
                  "order, compared as a set in comp.out and comp.json but byte for byte inside the Tcl result line)",
-    "NG-CMD-01": "Hefesto's replay extracts the layout in the same session (lvs -layout): Magic's extraction lines and "
-                 "'Reading layout cell' take the place of netgen's 'Reading netlist file inv_ext.spice' (by design)",
     "NG-HIER-09": "netgen prints \"No node 'inv:1/VDD' found in current cell 'top'\" while reading a .global "
                   "net that a subcircuit uses but its parent does not pass (no lvs-netlist-input text; spec gap "
                   "raised)",
@@ -1361,6 +1359,11 @@ COMP_DECIDED: dict[str, tuple[tuple[str, ...], tuple[str, ...], str]] = {
                    "stdout.txt shows the same difference in its contents block and final result (M9 R10)"),
     "NG-REP-07": (("Q-LVS-13",), ("comp.json",),
                   "netgen writes the net b\"q unescaped, so its comp.json is not valid JSON (Q-LVS-13 fix)"),
+    # M9 R10 integration: Q-LVS-37 (records R10-LVS-7, approved 2026-12-05 under the standing rule).
+    "NG-CMD-01": (("Q-LVS-37",), ("stdout.txt",),
+                  "Hefesto's replay extracts the layout in the same session (lvs -layout): Magic's extraction lines "
+                  "and 'Reading layout cell' take the place of netgen's 'Reading netlist file inv_ext.spice' "
+                  "(by design, Q-LVS-37)"),
     "NG-SET-13": (("Q-LVS-16",), ("stdout.txt", "comp.out"),
                   "format 0 is rejected (Q-LVS-16 Resolution: widths at or below zero are not applied, both "
                   "modes); netgen applies 0 0 (R3-10 e, approved 2026-11-28)"),
