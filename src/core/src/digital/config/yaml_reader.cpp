@@ -45,15 +45,19 @@ bool is_blank(char c) noexcept {
 // Where a node can start while scanning a line for its comment. A node starts
 // at the content's start, after `: ` or `- `, and inside a flow collection
 // after `[`, `{` or `,`; anything else continues the current scalar, so a
-// quote or bracket inside a plain scalar (`A["`, `x ["y`) is plain text.
+// quote or bracket inside a plain scalar (`A["`, `x ["y`) is plain text, and
+// a `#` where a node starts opens a comment.
 struct LineScan {
   bool at_node = true;
+  bool after_quoted = false;  // only blanks since the end of a quoted scalar
   std::size_t flow_depth = 0;
 };
 
 // Updates `scan` past the non-blank, non-quote character content[i].
 void scan_char(std::string_view content, std::size_t i, LineScan& scan) noexcept {
   const char c = content[i];
+  const bool after_quoted = scan.after_quoted;
+  scan.after_quoted = false;
   // The key and item readers split at `: ` and `- ` with a space (a tab there is not a separator in the
   // subset), so the scan does the same.
   const bool blank_after = i + 1 == content.size() || content[i + 1] == ' ';
@@ -67,8 +71,8 @@ void scan_char(std::string_view content, std::size_t i, LineScan& scan) noexcept
     return;
   }
   const bool in_flow = scan.flow_depth > 0;
-  const bool after_quote = i > 0 && (content[i - 1] == '"' || content[i - 1] == '\'');
-  const bool mapping_colon = c == ':' && (blank_after || (in_flow && after_quote));
+  // In a flow collection a `:` after a quoted key is a value indicator, blanks between them or not.
+  const bool mapping_colon = c == ':' && (blank_after || (in_flow && after_quoted));
   const bool sequence_dash = scan.at_node && !in_flow && c == '-' && blank_after;
   scan.at_node = (in_flow && c == ',') || mapping_colon || sequence_dash;
 }
@@ -95,7 +99,9 @@ std::size_t content_length(std::string_view content) noexcept {
   LineScan scan;
   for (std::size_t i = 0; i < content.size(); ++i) {
     const char c = content[i];
-    if (c == '#' && (i == 0 || is_blank(content[i - 1]))) {
+    // PyYAML skips a comment wherever a token starts, so a `#` where a node starts (`{"b":#c`, `[x,#y`)
+    // opens a comment even without a blank before it.
+    if (c == '#' && (i == 0 || is_blank(content[i - 1]) || scan.at_node)) {
       end = i;
       break;
     }
@@ -106,6 +112,7 @@ std::size_t content_length(std::string_view content) noexcept {
     if (quote) {
       i = skip_quoted(content, i) - 1;
       scan.at_node = false;
+      scan.after_quoted = true;
     } else if (!is_blank(c)) {
       scan_char(content, i, scan);
     }

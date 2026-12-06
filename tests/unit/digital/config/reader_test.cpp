@@ -140,6 +140,26 @@ TEST_CASE("a quote inside a plain scalar does not hide a comment", EDITOR) {
   CHECK(tab.get({"k :\t\"Z"})->kind == cfg::NodeKind::null);
 }
 
+TEST_CASE("a '#' where a flow node starts opens a comment", EDITOR) {
+  // fuzz-nightly 47680147927 (fuzz_flow_config): in `{"b" :#c}` the `#` after the value indicator was read
+  // as the start of a plain value, so a block-style rewrite of the mapping turned it into a comment. PyYAML
+  // skips a comment wherever a token starts, so the comment takes the closing bracket with it.
+  for (const std::string_view text : {std::string_view{"{\"b\" :#c}\n"}, std::string_view{"A: [x,#y]\n"},
+                                      std::string_view{"A: {#k: v}\n"}}) {
+    INFO(text);
+    const auto doc = parsed(text, cfg::ConfigFormat::yaml);
+    REQUIRE(doc.read_only());
+    CHECK(doc.read_only_reason()->text.find("a multi-line flow collection") != std::string::npos);
+    CHECK(doc.to_text() == text);
+  }
+  // Inside a plain scalar a `#` stays text.
+  const auto plain = parsed("A: [x, a#b]\nB: c#d\n", cfg::ConfigFormat::yaml);
+  REQUIRE(plain.get({"A"}) != nullptr);
+  REQUIRE(plain.get({"A"})->items.size() == 2);
+  CHECK(plain.get({"A"})->items[1].text == "a#b");
+  CHECK(plain.get({"B"})->text == "c#d");
+}
+
 TEST_CASE("a plain scalar in a flow mapping ends before trailing tabs", EDITOR) {
   // fuzz-nightly 47662232969 (fuzz_flow_config): the flow value kept its trailing tab, so its text changed
   // when the mapping was rewritten in block style.

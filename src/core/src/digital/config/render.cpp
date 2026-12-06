@@ -297,7 +297,7 @@ std::string yaml_key(const ConfigNode& member, std::string_view source) {
   if (member.sourced && member.key_span.end > member.key_span.begin) {
     const std::string_view raw = span_text(source, member.key_span);
     // A plain key of a flow mapping rewritten in block style must still read
-    // as that key: `#k` after a comma is a key, at a line start a comment.
+    // as that key: `-k` after a comma is a key, at a line start a list item.
     const bool quoted = raw.front() == '"' || raw.front() == '\'';
     if (quoted || plain_shape_safe(raw, false)) {
       return std::string{raw};
