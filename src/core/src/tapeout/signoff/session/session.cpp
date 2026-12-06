@@ -28,8 +28,22 @@ namespace hefesto::tapeout::signoff {
 
 namespace {
 
-// Quotes a path for a command line (braces, as Tcl does).
-std::string quoted(const platform::Path& path) { return "{" + path.generic_string() + "}"; }
+}  // namespace
+
+std::string quote_word(std::string_view word) {
+  std::string out = "\"";
+  for (const char c : word) {
+    if (c == '"' || c == '\\') {
+      out.push_back('\\');
+    }
+    out.push_back(c);
+  }
+  return out + "\"";
+}
+
+namespace {
+
+std::string quoted(const platform::Path& path) { return quote_word(path.generic_string()); }
 
 bool is_oasis(const platform::Path& input) {
   const std::string ext = input.extension().generic_string();
@@ -87,9 +101,14 @@ diag::Outcome<std::unique_ptr<SignoffSession>> SignoffSession::open(const RunReq
   if (!services.files.exists(tech)) {
     return diag::make(session_codes::kTechnology, "technology file " + tech.generic_string() + " not found");
   }
-  if (auto r = session->run("tech load " + quoted(tech) + " -noprompt"); !r.ok()) {
+  platform::Path name = tech;  // `tech load` appends the .tech suffix itself
+  name.replace_extension();
+  if (auto r = session->run("tech load " + quoted(name) + " -noprompt"); !r.ok()) {
     return diag::make(session_codes::kTechnology, "cannot load technology " + tech.generic_string() + ": " +
                                                       (r.diagnostics.empty() ? std::string{} : r.diagnostics.back().text));
+  }
+  if (auto window = session->open_window(); !window.ok()) {
+    return window.error();
   }
   const std::string read = is_oasis(request.input) ? "oasis read " + quoted(request.input)
                                                    : "gds maskhints yes; gds read " + quoted(request.input);
@@ -108,6 +127,23 @@ diag::Outcome<std::unique_ptr<SignoffSession>> SignoffSession::open(const RunReq
   return session;
 }
 
+// A layout window on a scratch cell, as the CLI has one: `gds read` and
+// the box commands act on the window under the default point (Q-UI-43).
+diag::Status SignoffSession::open_window() {
+  if (auto r = run("load signoff_scratch"); !r.ok()) {
+    return diag::make(session_codes::kReadBack, "cannot create the sign-off session's scratch cell");
+  }
+  db::CellDef* scratch = impl_->editor.cells.find("signoff_scratch");
+  if (scratch != nullptr && impl_->editor.windows.size() == 0) {
+    auto frame = impl_->editor.windows.open_frame(scratch);
+    if (!frame.ok()) {
+      return frame.error();
+    }
+  }
+  impl_->dispatcher->set_default_point(db::Point{100, 100});
+  return diag::Done{};
+}
+
 cmd::CommandResult SignoffSession::run(std::string_view line) {
   impl_->last_diagnostics.clear();
   cmd::CommandResult last = cmd::CommandResult::success();
@@ -122,7 +158,7 @@ cmd::CommandResult SignoffSession::run(std::string_view line) {
 }
 
 diag::Outcome<db::CellDef*> SignoffSession::load_top(std::string_view top) {
-  if (auto r = run("load {" + std::string{top} + "}"); !r.ok()) {
+  if (auto r = run("load " + quote_word(top)); !r.ok()) {
     return diag::make(session_codes::kReadBack, "cannot load " + std::string{top} + " in the sign-off session");
   }
   db::CellDef* cell = impl_->editor.cells.find(std::string{top});

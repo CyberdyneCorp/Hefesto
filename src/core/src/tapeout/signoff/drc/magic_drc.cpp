@@ -13,6 +13,7 @@
 #include <string>
 
 #include "hefesto/diag/diagnostic.hpp"
+#include "hefesto/cmd/value.hpp"
 #include "hefesto/drc/check/basic_check.hpp"
 #include "hefesto/drc/commands/reporting.hpp"
 #include "hefesto/drc/engine/engine.hpp"
@@ -54,7 +55,46 @@ bool catch_up(editor::EditorState& editor, const std::atomic<bool>& cancel) {
   return !cancel.load();
 }
 
+std::int64_t integer(const cmd::Value& value) {
+  if (const auto* i = std::get_if<std::int64_t>(&value.data())) {
+    return *i;
+  }
+  if (const auto* d = std::get_if<double>(&value.data())) {
+    return static_cast<std::int64_t>(std::llround(*d));
+  }
+  return 0;
+}
+
+std::optional<std::pair<Point, Point>> box_of(const cmd::Value& value) {
+  const auto* corners = std::get_if<cmd::Value::List>(&value.data());
+  if (corners == nullptr || corners->size() != 4) {
+    return std::nullopt;
+  }
+  return std::pair{Point{integer((*corners)[0]), integer((*corners)[1])},
+                   Point{integer((*corners)[2]), integer((*corners)[3])}};
+}
+
 }  // namespace
+
+DrcWhyList why_list(const cmd::Value& listall) {
+  DrcWhyList out;
+  const auto* list = std::get_if<cmd::Value::List>(&listall.data());
+  if (list == nullptr) {
+    return out;
+  }
+  for (std::size_t i = 0; i + 1 < list->size(); i += 2) {
+    DrcWhy why{(*list)[i].to_string(), {}};
+    if (const auto* boxes = std::get_if<cmd::Value::List>(&(*list)[i + 1].data())) {
+      for (const cmd::Value& b : *boxes) {
+        if (const auto box = box_of(b)) {
+          why.boxes.push_back(*box);
+        }
+      }
+    }
+    out.push_back(std::move(why));
+  }
+  return out;
+}
 
 Result failure_result(const ItemSpec& spec) noexcept {
   return spec.severity == Severity::warning ? Result::warning : Result::fail;
@@ -70,23 +110,21 @@ diag::Outcome<MagicDrcRun> collect_magic_drc(SignoffSession& session, const std:
     run.notes.push_back(Message{std::string{session_codes::kNoFullStyle},
                                 "the technology has no DRC style drc(full); its current style was used", std::nullopt});
   }
+  // tt's magic_drc.tcl: the box of `select top cell` is the area that
+  // `drc check` marks and `drc listall why` rechecks.
   (void)session.run("drc euclidean on");
-  editor::EditorState& editor = session.editor();
-  if (auto s = drc::force_recheck(editor, *root, root->bbox()); !s.ok()) {
-    return s.error();
+  if (auto r = session.run("drc check"); !r.ok()) {
+    return r.diagnostics.empty() ? diag::make(session_codes::kNoSession, "drc check failed") : r.diagnostics.back();
   }
-  if (!catch_up(editor, cancel)) {
+  if (!catch_up(session.editor(), cancel)) {
     return diag::make(session_codes::kCancelled, "the Magic DRC check was stopped (run cancelled)");
   }
-  drc::WhyOptions options;
-  options.all = true;
-  for (const drc::WhyGroup& group : drc::why_errors(editor, *root, root->bbox(), options)) {
-    DrcWhy why{group.text, {}};
-    for (const db::Rect& r : group.areas) {
-      why.boxes.emplace_back(Point{r.x0, r.y0}, Point{r.x1, r.y1});
-    }
-    run.errors.push_back(std::move(why));
+  auto listed = session.run("drc listall why");
+  if (!listed.ok()) {
+    return listed.diagnostics.empty() ? diag::make(session_codes::kNoSession, "drc listall why failed")
+                                      : listed.diagnostics.back();
   }
+  run.errors = why_list(listed.value);
   run.scale = session.output_scale();
   return run;
 }

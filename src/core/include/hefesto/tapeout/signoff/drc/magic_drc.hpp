@@ -29,6 +29,7 @@
 #include <utility>
 #include <vector>
 
+#include "hefesto/cmd/value.hpp"
 #include "hefesto/diag/outcome.hpp"
 #include "hefesto/tapeout/signoff/profile/profile.hpp"
 #include "hefesto/tapeout/signoff/providers/provider.hpp"
@@ -52,6 +53,9 @@ struct MagicDrcRun {
   std::vector<Message> notes;
   double scale = 1.0;  // microns per internal unit
 };
+
+/// The groups of a `drc listall why` result ({text {{x1 y1 x2 y2} ...}} ...).
+[[nodiscard]] DrcWhyList why_list(const cmd::Value& listall);
 
 [[nodiscard]] diag::Outcome<MagicDrcRun> collect_magic_drc(SignoffSession& session, const std::atomic<bool>& cancel);
 

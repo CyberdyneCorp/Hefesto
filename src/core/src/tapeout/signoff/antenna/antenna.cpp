@@ -51,23 +51,32 @@ std::string rule_of(const std::string& text) {
 }  // namespace
 
 ProviderOutcome run_antenna(SignoffSession& session, const ItemSpec& spec, const std::atomic<bool>& cancel) {
+  return run_antenna(session, spec, cancel, platform::Path{});
+}
+
+ProviderOutcome run_antenna(SignoffSession& session, const ItemSpec& spec, const std::atomic<bool>& cancel,
+                            const platform::Path& extract_dir) {
   db::CellDef* root = session.root();
   if (root == nullptr) {
     return stopped(session_codes::kNoSession, "no top cell is loaded in the sign-off session");
+  }
+  if (cancel.load()) {
+    return stopped(session_codes::kCancelled, "the antenna check was stopped (run cancelled)");
+  }
+  // The steps of the TAPEOUT-SIGNOFF-12 reference; the .ext files go to
+  // `extract_dir` (the item's evidence folder), never the working directory.
+  const std::string path = extract_dir.empty() ? std::string{} : "extract path " + quote_word(extract_dir.generic_string()) + "; ";
+  if (auto r = session.run(path + "extract all"); !r.ok()) {
+    return stopped(session_codes::kAntenna, "extract all failed: " +
+                                                (r.diagnostics.empty() ? std::string{} : r.diagnostics.back().text));
   }
   editor::EditorState& editor = session.editor();
   (void)editor.feedback.clear(std::nullopt, &editor.highlights);
   if (cancel.load()) {
     return stopped(session_codes::kCancelled, "the antenna check was stopped (run cancelled)");
   }
-  if (auto r = session.run("extract all"); !r.ok()) {
-    return stopped(session_codes::kAntenna, "extract all failed: " +
-                                                (r.diagnostics.empty() ? std::string{} : r.diagnostics.back().text));
-  }
-  if (cancel.load()) {
-    return stopped(session_codes::kCancelled, "the antenna check was stopped (run cancelled)");
-  }
-  if (auto r = session.run("antennacheck"); !r.ok()) {
+  const std::string ext = extract_dir.empty() ? std::string{} : " " + quote_word((extract_dir / root->name()).generic_string());
+  if (auto r = session.run("antennacheck" + ext); !r.ok()) {
     return stopped(session_codes::kAntenna, "antennacheck failed: " +
                                                 (r.diagnostics.empty() ? std::string{} : r.diagnostics.back().text));
   }

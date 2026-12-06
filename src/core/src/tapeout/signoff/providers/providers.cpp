@@ -191,8 +191,9 @@ ProviderOutcome LvsCommandProvider::run(const ProviderInput& input) {
     (void)input.files->create_directories(input.evidence_dir);
   }
   // A mismatch fails the command too; the JSON file decides the item.
-  (void)input.session->run("lvs -layout {" + input.top + "} {" + input.request.netlist->generic_string() + "} {" +
-                           setup.generic_string() + "} {" + log.generic_string() + "} -json");
+  (void)input.session->run("lvs -layout " + quote_word(input.top) + " " +
+                           quote_word(input.request.netlist->generic_string()) + " " +
+                           quote_word(setup.generic_string()) + " " + quote_word(log.generic_string()) + " -json");
   if (input.files == nullptr || !input.files->exists(json_path)) {
     return with_message(Result::not_run, provider_codes::kNoJson,
                         "not run: lvs wrote no JSON file " + json_path.filename().generic_string());

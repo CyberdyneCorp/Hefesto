@@ -54,7 +54,8 @@ ItemOutcome evaluate_antenna(ItemContext& item, SessionCache& sessions) {
   if (!session.ok()) {
     return session_unavailable(session.error());
   }
-  return run_antenna(*session.value(), item.spec, item.context.cancel);
+  (void)item.context.files.create_directories(item.evidence_dir);
+  return run_antenna(*session.value(), item.spec, item.context.cancel, item.evidence_dir);
 }
 
 }  // namespace

@@ -86,13 +86,13 @@ class LypCollector {
     switch (event.kind) {
       case xml::EventKind::start_element:
         element_ = event.name;
-        if (event.name == "properties") {
+        if (is_entry(event.name)) {
           frames_.emplace_back();
         }
         return diag::Done{};
       case xml::EventKind::end_element:
         element_.clear();
-        return event.name == "properties" ? close() : diag::Status{diag::Done{}};
+        return is_entry(event.name) ? close() : diag::Status{diag::Done{}};
       case xml::EventKind::text:
         text(event.text);
         return diag::Done{};
@@ -105,6 +105,9 @@ class LypCollector {
   std::vector<LypEntry> take() { return std::move(entries_); }
 
  private:
+  // A layer entry: `<properties>`, or a `<group-members>` element of a group.
+  static bool is_entry(std::string_view name) noexcept { return name == "properties" || name == "group-members"; }
+
   void text(const std::string& value) {
     if (frames_.empty()) {
       return;

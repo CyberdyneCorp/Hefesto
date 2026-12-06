@@ -74,8 +74,12 @@ class SignoffSession {
  private:
   struct Impl;
   explicit SignoffSession(std::unique_ptr<Impl> impl);
+  diag::Status open_window();
   std::unique_ptr<Impl> impl_;
 };
+
+/// `word` quoted for SignoffSession::run (double quotes; `"` and `\` escaped).
+[[nodiscard]] std::string quote_word(std::string_view word);
 
 /// The technology file of a request: `<pdk_root>/<variant>/libs.tech/magic/<variant>.tech`.
 [[nodiscard]] platform::Path technology_path(const RunRequest& request);
