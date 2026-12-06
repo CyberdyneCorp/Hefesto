@@ -8,4 +8,5 @@
 
 target_sources(hefesto_core PRIVATE
   ${CMAKE_CURRENT_LIST_DIR}/consent.cpp
-  ${CMAKE_CURRENT_LIST_DIR}/keys.cpp)
+  ${CMAKE_CURRENT_LIST_DIR}/keys.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/preview.cpp)
