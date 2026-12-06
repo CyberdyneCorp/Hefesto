@@ -32,6 +32,56 @@ code that does not follow that form is recorded as `PLUGIN-DIAG-001`.
 - `PLUGIN-LOAD-003`: the `hf_plugin_api` the plugin filled is shorter than
   the API 1.0 size (56 bytes on the 64-bit platforms).
 
+LOADER (registry, 004-099; Requirements "Plugin lifecycle", "Discovery
+locations", "Grant and state store", "Native plugin hardening on desktop"):
+
+- `PLUGIN-LOAD-004`: a plugin was skipped because a dependency is not active
+  (its init failed, or it was not loaded); the plugin stays `verified`, the
+  text names the dependency, and startup continues.
+- `PLUGIN-LOAD-005`: a plugin's `init` returned an error status; the plugin
+  is `failed`, its registrations are removed, and its own diagnostics follow.
+- `PLUGIN-LOAD-006`: Q-PLUGIN-10. A native library's dependency is neither a
+  file in the plugin's `bin/<platform>/` nor on the system allow list
+  (`src/core/src/plugin/loader/system_libs.cpp`: glibc, libstdc++, libgcc_s
+  and libm sonames on Linux; `/usr/lib/` and `/System/Library/` on macOS), a
+  run path is not the library's own directory (`$ORIGIN`, `@loader_path`), or
+  a path uses `@executable_path`. Nothing is mapped.
+- `PLUGIN-LOAD-007`: an unsigned plugin (round 1: every plugin of a user,
+  system or extra root) was not loaded because developer mode is off.
+- `PLUGIN-LOAD-008` (info): safe mode; no third-party plugin is loaded
+  (built-ins, which are app code, still load).
+- `PLUGIN-LOAD-009`: `plugin info|enable|disable` or `--plugin` names an id
+  that is not installed.
+- `PLUGIN-LOAD-010`: a native plugin's `platforms` does not include this
+  platform.
+- `PLUGIN-LOAD-011` (warning): `plugin.json` lies in an `<id>/<version>/`
+  directory whose names differ from its `id` and `version`.
+- `PLUGIN-LOAD-012`: another active plugin already uses the prefix.
+- `PLUGIN-LOAD-014`: the request cannot be served in this state (a session
+  without a plugin runtime, or `hefesto-cli plugin enable|disable` before the
+  state store exists).
+- `PLUGIN-LOAD-016` (warning): a plugin was disabled because a plugin it
+  depends on was disabled.
+- `PLUGIN-LOAD-017` (warning): desktop developer mode granted a
+  development-root plugin its declared permissions without a consent sheet
+  (design D13; removed when the consent sheet lands).
+
+LOADER (loader, 100-199; Requirement "Native library dependency
+resolution"):
+
+- `PLUGIN-LOAD-101`: the file is not a 64-bit little-endian ELF or 64-bit
+  Mach-O library (thin, or a universal file with an arm64 slice), or a header
+  structure lies outside the file.
+- `PLUGIN-LOAD-102`: the host could not map a library (the system's reason,
+  e.g. `dlerror()`), or the path was not absolute.
+- `PLUGIN-LOAD-103`: the library exports no `hf_plugin_entry`.
+- `PLUGIN-LOAD-104`: this host loads no native code (no `NativeLoader`, as on
+  iPadOS).
+- `PLUGIN-LOAD-105`: a dependency-reader cap: 64 MiB of headers read, 256
+  dependencies, 64 run paths, or 256 libraries for one plugin. The caps are
+  the same with `magic-compat` ON and OFF.
+- `PLUGIN-LOAD-106`: a generated built-in table row is invalid.
+
 ### REG: registration (ABI)
 
 `PLUGIN-REG-001` undeclared extension kind (`HF_E_UNDECLARED`), `-002` a
@@ -57,7 +107,33 @@ record closes the callback with the count. Both limits are the same with
 
 ### MAN: manifests (MANIFEST)
 
+- `PLUGIN-MAN-001`: `schema` is newer than this host reads:
+  `plugin manifest schema <n> requires a newer Hefesto`.
+- `PLUGIN-MAN-002`: ``plugin manifest key `<key>`: <reason>``, for a missing
+  required key, a wrong type, a value that breaks the key's rule (including a
+  prefix equal to a built-in command or a Tcl namespace, PLUGIN-CMD-04), or a
+  cap of Q-PLUGIN-16: the file over 1 MiB or not UTF-8 JSON (key
+  `plugin.json`), nesting deeper than 32, a duplicate key (named; a nested
+  one under its top-level key), `provides` over 7 unique entries,
+  `permissions` or `dependencies` over 64, `authors` over 32 or one over 256
+  characters. The caps are the same with `magic-compat` ON and OFF.
+- `PLUGIN-MAN-003` (warning): an unknown top-level key, ignored.
+
 ### DEP: dependency resolution (LOADER)
+
+Resolution (Requirement "Dependency and version compatibility") tries
+installed versions highest first, ids in code-point order, with
+backtracking; nothing changes when it fails.
+
+- `PLUGIN-DEP-001`: no assignment satisfies every range; the text names the
+  plugin and each requirement (`as ^2.0.0 by org.example.a@1.0.0; as ^3.0.0
+  by org.example.b@1.0.0`), or the requirement of a plugin that is not
+  installed.
+- `PLUGIN-DEP-002`: the plugin's `hefesto` range does not contain this
+  Hefesto's version (rule 1).
+- `PLUGIN-DEP-003`: the chosen plugins form a cycle, listed from its smallest
+  id: `dependency cycle: a -> b -> c -> a`.
+- `PLUGIN-DEP-004`: the search tried more than 10 000 candidates.
 
 ### SEC: permissions, grants and command classes (PERM)
 
@@ -88,12 +164,37 @@ record closes the callback with the count. Both limits are the same with
 <!-- BEGIN DIAGNOSTIC CODES (generated by `hefesto-cli --diagnostic-codes=plugin`) -->
 | Code | Default severity | Meaning |
 |---|---|---|
+| `PLUGIN-DEP-001` | error | The plugin set does not resolve: no assignment satisfies every dependency range; the text names each conflicting requirement and nothing changes. |
+| `PLUGIN-DEP-002` | error | A plugin's `hefesto` range does not contain this Hefesto's version; the plugin is not loaded. |
+| `PLUGIN-DEP-003` | error | The chosen plugins form a dependency cycle, listed from its smallest id; nothing changes. |
+| `PLUGIN-DEP-004` | error | Dependency resolution stopped after 10 000 steps; nothing changes. |
 | `PLUGIN-DEPR-001` | info | The plugin called a deprecated function (reported once per plugin, function and session, with the replacement). |
 | `PLUGIN-DIAG-001` | warning | A plugin diagnostic whose code is not `<PREFIX>-<WORD>-<nnn>`; the plugin's severity is kept and its code is in the text. |
 | `PLUGIN-DIAG-002` | warning | More than 10 000 diagnostics in one plugin callback; the rest were dropped (the text gives the count). |
 | `PLUGIN-LOAD-001` | error | The plugin's API version is not supported by this Hefesto, or it was built from another provisional header (the text names both versions or build ids); the plugin is not loaded. |
 | `PLUGIN-LOAD-002` | error | hf_plugin_entry returned an error status; the plugin is not loaded. |
 | `PLUGIN-LOAD-003` | error | hf_plugin_entry returned an hf_plugin_api smaller than the API 1.0 size; the plugin is not loaded. |
+| `PLUGIN-LOAD-004` | error | A plugin was skipped because a plugin it depends on is not active (it failed or was not loaded). |
+| `PLUGIN-LOAD-005` | error | A plugin's init failed; the plugin is `failed` and its registrations are removed. |
+| `PLUGIN-LOAD-006` | error | A native plugin's dependency or run path is refused: not in its bin/<platform>/, not a system library, a run path other than its own directory, or @executable_path. |
+| `PLUGIN-LOAD-007` | warning | An unsigned plugin (user, system or extra root) was not loaded because developer mode is off. |
+| `PLUGIN-LOAD-008` | info | Safe mode: no third-party plugin is loaded. |
+| `PLUGIN-LOAD-009` | error | No plugin with this id is installed. |
+| `PLUGIN-LOAD-010` | error | A native plugin has no library for this platform. |
+| `PLUGIN-LOAD-011` | warning | A manifest's id or version does not match its <id>/<version> directory; it is not loaded. |
+| `PLUGIN-LOAD-012` | error | A plugin's prefix is already used by another active plugin; it is not loaded. |
+| `PLUGIN-LOAD-014` | error | The plugin set cannot do this in the current state (no plugin runtime, or no state store). |
+| `PLUGIN-LOAD-016` | warning | A plugin was disabled because a plugin it depends on was disabled. |
+| `PLUGIN-LOAD-017` | warning | A development-root plugin was granted its declared permissions without a consent sheet (desktop developer mode, until the consent sheet lands). |
+| `PLUGIN-LOAD-101` | error | A native plugin library is malformed, truncated or not a supported ELF or Mach-O library. |
+| `PLUGIN-LOAD-102` | error | A native plugin library could not be mapped; the text gives the system's reason. |
+| `PLUGIN-LOAD-103` | error | A native plugin library exports no hf_plugin_entry. |
+| `PLUGIN-LOAD-104` | error | This host loads no native code (no native loader service). |
+| `PLUGIN-LOAD-105` | error | The dependency reader reached a cap: 64 MiB of headers, 256 dependencies, 64 run paths or 256 libraries. |
+| `PLUGIN-LOAD-106` | error | The built-in plugin table has an invalid row (no entry function or a duplicate prefix). |
+| `PLUGIN-MAN-001` | error | The plugin manifest's schema is newer than this Hefesto supports. |
+| `PLUGIN-MAN-002` | error | The plugin manifest is invalid: a missing key, a wrong type, a broken rule or an input cap; the text names the key. |
+| `PLUGIN-MAN-003` | warning | The plugin manifest has a top-level key this Hefesto does not know; it is ignored. |
 | `PLUGIN-REG-001` | error | A registration of an extension kind the manifest does not declare (HF_E_UNDECLARED). |
 | `PLUGIN-REG-002` | error | A command name or prefix that breaks the naming rules. |
 | `PLUGIN-REG-003` | error | A registration outside init (HF_E_STATE). |

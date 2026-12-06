@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 The Hefesto Authors
 //
-// PLUGIN-* codes of plugin/manifest (code groups MAN; openspec/changes/
-// m13-plugins design D3), included by plugin/codes.cpp. Owner: MANIFEST.
-// A line reads HEFESTO_PLUGIN_CODE("PLUGIN-GROUP-NNN", severity, "Summary.").
-// Never renumber or reuse a released code. After a change regenerate
-// docs/diagnostics/codes/plugin.md with `hefesto-cli --diagnostic-codes=plugin`.
+// Diagnostic codes of the manifest reader (group MAN), included by
+// src/core/src/plugin/codes.cpp. Documented in docs/diagnostics/codes/plugin.md
+// (section MAN).
+// Owner: MANIFEST (m13-plugins design D3).
+
+HEFESTO_PLUGIN_CODE("PLUGIN-MAN-001", error, "The plugin manifest's schema is newer than this Hefesto supports.")
+HEFESTO_PLUGIN_CODE("PLUGIN-MAN-002", error, "The plugin manifest is invalid: a missing key, a wrong type, a broken rule or an input cap; the text names the key.")
+HEFESTO_PLUGIN_CODE("PLUGIN-MAN-003", warning, "The plugin manifest has a top-level key this Hefesto does not know; it is ignored.")
