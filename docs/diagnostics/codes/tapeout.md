@@ -478,6 +478,106 @@ in their order:
   `Invalid value for 'tiles' in 'project' section: <tiles>` (checked against
   the profile's slot names when the profile has slots).
 
+### IHP metadata
+
+Codes of the IHP Open-Silicon-MPW `doc/info.json` reader and validation
+(`tapeout/shuttle/meta/ihp/`; "IHP Open-Silicon-MPW metadata", "Package input
+limits"; Q-TAPEOUT-24, Q-TAPEOUT-31). The same in both `magic-compat` modes.
+
+- `TAPEOUT-SHUTTLE-240`: `doc/info.json is larger than 262144 bytes` or `is
+  nested deeper than 32`.
+- `TAPEOUT-SHUTTLE-241`: `doc/info.json is not a JSON object`.
+- `TAPEOUT-SHUTTLE-242`: `repository name "<name>" is not IHP__<abbrev><NNNN>
+  with an abbreviation of the category table`.
+- `TAPEOUT-SHUTTLE-243`: `doc/info.json top_cell_name "<a>" differs from the
+  layout's top cell "<b>"` (scenario "Top cell mismatch").
+- `TAPEOUT-SHUTTLE-244`: `release.<gds|netlist|doc> "<path>" does not name
+  the folder the export writes (release/<version>/<folder>)`.
+- `TAPEOUT-SHUTTLE-245`: `design_type "<t>" has no TRL template in profile
+  <id>` (design type `P` at the pinned commit).
+- `TAPEOUT-SHUTTLE-246`: `doc/info.json lacks the key "<key>"`.
+
+### Package
+
+Codes of package writing, assembly, companion views and validation
+(`tapeout/shuttle/package/`; "Package layout templates", "Final layout
+assembly", "Generated companion views", "Reproduced program prechecks",
+"Package input limits"; Q-TAPEOUT-24, -26, -28..30, -156..-164). Every limit
+applies in both `magic-compat` modes. Codes 300-329 that stop an export are
+reported before the first file is written (exit status 2), except 304 and
+327, which leave written files but no `MANIFEST.sha256` and no temporary
+file.
+
+- `TAPEOUT-SHUTTLE-300`: an expanded package path breaks a path rule; the
+  text names the path and the rule (also a placeholder value holding `/`,
+  Q-TAPEOUT-159).
+- `TAPEOUT-SHUTTLE-301`: `package path "<p>": placeholder {<name>} is not
+  defined for this profile`, `has no value for this export` or `is not
+  closed`.
+- `TAPEOUT-SHUTTLE-302`: `target folder <f> refused: <reason>`
+  (Q-TAPEOUT-30).
+- `TAPEOUT-SHUTTLE-303`: `<path> is a symbolic link; export does not write
+  through one` (the target folder and every component below it,
+  Q-TAPEOUT-161).
+- `TAPEOUT-SHUTTLE-304`: `cannot write <path>: <reason>`.
+- `TAPEOUT-SHUTTLE-305` (warning): `file <path> of the earlier export is not
+  part of this export; it is kept`.
+- `TAPEOUT-SHUTTLE-306`: `MANIFEST.sha256 is larger than 1048576 bytes`, `has
+  more than 16384 lines` or `line <n>: <reason>`.
+- `TAPEOUT-SHUTTLE-307`, `-308`: the `.zip` would hold more than 65 535
+  entries, or reach 4 GiB (Q-TAPEOUT-28).
+- `TAPEOUT-SHUTTLE-309`: the `.zip` could not be written.
+- `TAPEOUT-SHUTTLE-310`: `cell <name> is not in the layout`.
+- `TAPEOUT-SHUTTLE-311`: `top cell "<top>" breaks the <profile> top rule:
+  expected <rule>`.
+- `TAPEOUT-SHUTTLE-312`: `slot "<s>" is not one of the slots of <profile>`.
+- `TAPEOUT-SHUTTLE-313`: `identification cell <cell> is missing in <top>` or
+  `is used <n> times`; exactly one instance is required (scenario "Missing
+  CoB marker").
+- `TAPEOUT-SHUTTLE-314` (warning): `draft export: <step> ...; the package is
+  never ready` (Q-TAPEOUT-26).
+- `TAPEOUT-SHUTTLE-315`: `cannot write the <GDS|OASIS|LEF|DEF> of <cell>:
+  <writer code> <text>`.
+- `TAPEOUT-SHUTTLE-316` (warning): `port <p> of <module> has no class;
+  written inout` (Q-TAPEOUT-29).
+- `TAPEOUT-SHUTTLE-317`: `bus <b> of <module> has missing bits: <bits>`
+  (bits count from 0, Q-TAPEOUT-158).
+- `TAPEOUT-SHUTTLE-318`: `module <top> of the gate-level netlist lacks power
+  pins: <pins>` (the required pins of the profile, Q-TAPEOUT-160).
+- `TAPEOUT-SHUTTLE-319`: the gate-level netlist cannot be read, or has no
+  module named after the top.
+- `TAPEOUT-SHUTTLE-320`: `required package file <path> is missing`.
+- `TAPEOUT-SHUTTLE-321`: the layout file's stem or top structure is not the
+  package top.
+- `TAPEOUT-SHUTTLE-322`: `layout file <path> uses the forbidden layer <name>
+  (<layer>/<datatype>)`.
+- `TAPEOUT-SHUTTLE-323`: `layout file <path> has a database unit of <u> um,
+  not 0.001 um`.
+- `TAPEOUT-SHUTTLE-324`: the package GDS is malformed or cannot be inflated.
+- `TAPEOUT-SHUTTLE-325`: `the source <s> of package file <p> is not in the
+  project or the target folder` (Q-TAPEOUT-163).
+- `TAPEOUT-SHUTTLE-326` (info): the same for an optional file, which is
+  skipped.
+- `TAPEOUT-SHUTTLE-327`: `export cancelled <where>; no MANIFEST.sha256 and no
+  temporary file are left`.
+- `TAPEOUT-SHUTTLE-328`: `the assembled top <top> needs its own name`
+  (Q-TAPEOUT-157).
+- `TAPEOUT-SHUTTLE-329`: `layout format "<f>" is not gds, gds.gz or oas`, or
+  the profile has no layout entry for it (Q-TAPEOUT-107).
+
+### Command
+
+Codes of the `shuttle` command and `hefesto-cli --shuttle`
+(`tapeout/shuttle/cmd/`; "Shuttle export command").
+
+- `TAPEOUT-SHUTTLE-400`: `usage: <synopsis of the subcommand>`.
+- `TAPEOUT-SHUTTLE-401`: `unknown shuttle subcommand "<s>": profiles, export,
+  validate or metadata`.
+- `TAPEOUT-SHUTTLE-402`: `shuttle metadata`: the profile has no metadata
+  file, the folder's file cannot be read, or the key is not there.
+- `TAPEOUT-SHUTTLE-403` (info): one line of the readiness summary printed by
+  `shuttle export` and `hefesto-cli --shuttle`.
+
 ## Table
 
 The table below is generated from the fragments:
@@ -562,6 +662,47 @@ fails when the two disagree.
 | `TAPEOUT-SHUTTLE-234` | error | The Tiny Tapeout `yaml_version` is missing or is not 6. |
 | `TAPEOUT-SHUTTLE-235` | error | The GDS file stem does not equal the Tiny Tapeout `top_module`. |
 | `TAPEOUT-SHUTTLE-236` | error | The Tiny Tapeout `tiles` value is missing or not one of the profile's tile names. |
+| `TAPEOUT-SHUTTLE-240` | error | doc/info.json is larger than 256 KiB or nested deeper than 32 levels (Q-TAPEOUT-24); the read is refused. |
+| `TAPEOUT-SHUTTLE-241` | error | doc/info.json is not a JSON object. |
+| `TAPEOUT-SHUTTLE-242` | error | The IHP repository name is not IHP__<abbrev><NNNN> with an abbreviation of the profile's category table. |
+| `TAPEOUT-SHUTTLE-243` | error | doc/info.json `top_cell_name` differs from the layout's top cell; the text names both. |
+| `TAPEOUT-SHUTTLE-244` | error | A doc/info.json `release` path does not name the folder the export writes. |
+| `TAPEOUT-SHUTTLE-245` | error | doc/info.json `design_type` has no TRL template in the profile. |
+| `TAPEOUT-SHUTTLE-246` | error | doc/info.json lacks a key the requirement names. |
+| `TAPEOUT-SHUTTLE-300` | error | An expanded package path breaks a path rule of Q-TAPEOUT-24 (absolute, `..`, `.`, empty segment, NUL, backslash, colon or length); nothing is written. |
+| `TAPEOUT-SHUTTLE-301` | error | A package path names a placeholder that is unknown or has no value for this export; nothing is written. |
+| `TAPEOUT-SHUTTLE-302` | error | The target folder is refused: it is not empty, not a clone of the program template and not an earlier Hefesto export (Q-TAPEOUT-30); nothing is written. |
+| `TAPEOUT-SHUTTLE-303` | error | The target folder, or a folder on the path to a package file, is a symbolic link; export does not write through one and nothing is written. |
+| `TAPEOUT-SHUTTLE-304` | error | A package file could not be written (the operating system's reason is named); no manifest is written. |
+| `TAPEOUT-SHUTTLE-305` | warning | A file listed by the earlier MANIFEST.sha256 is not part of this export; it is kept and reported (Q-TAPEOUT-30). |
+| `TAPEOUT-SHUTTLE-306` | error | MANIFEST.sha256 is larger than 1 MiB, has more than 16 384 lines or a malformed line; the folder is not an earlier Hefesto export. |
+| `TAPEOUT-SHUTTLE-307` | error | The `.zip` would hold more than 65 535 entries (Q-TAPEOUT-28); no archive is written. |
+| `TAPEOUT-SHUTTLE-308` | error | The `.zip` would reach 4 GiB (Q-TAPEOUT-28); no archive is written. |
+| `TAPEOUT-SHUTTLE-309` | error | The `.zip` could not be written (compression or file error); no archive is left. |
+| `TAPEOUT-SHUTTLE-310` | error | The top cell of the export is not in the layout. |
+| `TAPEOUT-SHUTTLE-311` | error | The top cell name breaks the profile's top rule (`literal`, `pattern` or `from_field`). |
+| `TAPEOUT-SHUTTLE-312` | error | The slot or tiles name is not one of the profile's slots, or the profile needs one and none was given. |
+| `TAPEOUT-SHUTTLE-313` | error | A program identification cell the profile requires (wafer.space Chip-on-Board) is missing or used more than once. |
+| `TAPEOUT-SHUTTLE-314` | warning | Draft export: a required seal-ring or fill step could not run; the package is written and is never ready. |
+| `TAPEOUT-SHUTTLE-315` | error | A layout view of the package (GDS, OASIS, LEF, DEF or .mag) could not be produced; the writer's own diagnostic follows. |
+| `TAPEOUT-SHUTTLE-316` | warning | A port has no `class`; it is written `inout` in the black-box Verilog (Q-TAPEOUT-29). |
+| `TAPEOUT-SHUTTLE-317` | error | A bus of the black-box Verilog has missing bits (Q-TAPEOUT-29); the text names them. |
+| `TAPEOUT-SHUTTLE-318` | error | The gate-level netlist's top module lacks power pins the profile requires; the text names them. |
+| `TAPEOUT-SHUTTLE-319` | error | The gate-level netlist cannot be read, or has no module named after the top. |
+| `TAPEOUT-SHUTTLE-320` | error | A required package file is missing from the package folder. |
+| `TAPEOUT-SHUTTLE-321` | error | The layout file's top structure or file stem does not equal the package top name. |
+| `TAPEOUT-SHUTTLE-322` | error | The written GDS holds a layer/datatype the profile forbids. |
+| `TAPEOUT-SHUTTLE-323` | error | The written GDS database unit is not 0.001 um, which the profile requires. |
+| `TAPEOUT-SHUTTLE-324` | error | The package layout file cannot be read back (malformed GDS, bad gzip or over the size limit). |
+| `TAPEOUT-SHUTTLE-325` | error | The source of a required copied package file was not found in the project or the target folder; nothing is written. |
+| `TAPEOUT-SHUTTLE-326` | info | An optional package file was skipped because its source was not found. |
+| `TAPEOUT-SHUTTLE-327` | error | The export was cancelled; no MANIFEST.sha256 and no temporary file are left. |
+| `TAPEOUT-SHUTTLE-328` | error | A port must add geometry but the user's top cell already has the package top name (Q-TAPEOUT-157); rename the design cell or name another top. |
+| `TAPEOUT-SHUTTLE-329` | error | The layout format option names a format other than gds, gds.gz or oas, or the profile has no layout entry it can apply to. |
+| `TAPEOUT-SHUTTLE-400` | error | Wrong arguments to `shuttle`; the text gives the usage of the subcommand. |
+| `TAPEOUT-SHUTTLE-401` | error | Unknown `shuttle` subcommand; the subcommands are profiles, export, validate and metadata. |
+| `TAPEOUT-SHUTTLE-402` | error | `shuttle metadata`: the profile has no metadata file, the package folder has none, or the key is not there. |
+| `TAPEOUT-SHUTTLE-403` | info | One line of the shuttle readiness summary or of a validation report. |
 | `TAPEOUT-SIGNOFF-001` | error | Unknown checklist profile: no generic profile, program profile or profile file has this id; no run is started. |
 | `TAPEOUT-SIGNOFF-002` | error | A checklist profile file is larger than 4 MiB (Q-TAPEOUT-63); the profile is refused. |
 | `TAPEOUT-SIGNOFF-003` | error | A checklist profile file is not valid JSON, or nests arrays and objects deeper than 64 levels; the profile is refused. |

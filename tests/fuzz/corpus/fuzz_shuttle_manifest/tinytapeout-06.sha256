@@ -1,0 +1,6 @@
+# hefesto shuttle manifest tinytapeout-sky130A@1
+5d88c23f94c5fcfeff90a5fc80d72de4d280290f22c73ae4352bd2b9a6b0f2f4  docs/info.md
+62de85686534c02ae42699a728bd25f907f34bff8b9f958f0aa7d1d5d74dd8ea  gds/tt_um_hefesto_inv.gds
+62971d3c86dcb1e032d8a31bbea6e204354ebdb9192b107f3c3f892d59235867  info.yaml
+25dfc73665ef146d2a43206d572c8be2a67f5219d9731569d2d3665a74576257  lef/tt_um_hefesto_inv.lef
+6743c7d76e0d0365591e0e76f1f74cd1de572484ce49517ecf41376b75f28ab3  src/project.v

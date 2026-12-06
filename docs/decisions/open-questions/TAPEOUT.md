@@ -1485,3 +1485,75 @@ Rows Q-TAPEOUT-125 to -155 were raised on 2026-12-06 by the plan `openspec/chang
   - (b) Build them now.
 - Recommendation: (a). There is no iPad shell before M14.
 - Resolution: approved 2026-12-06 with (a): the coverage report lists the iPadOS requirements as M14.
+
+### Q-TAPEOUT-156: The earlier MANIFEST.sha256 during a re-export
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-shuttle` round 2 (PACKAGE, task 6.2). Same in both `magic-compat` modes (Magic has no shuttle export).
+- Finding: Q-TAPEOUT-30 writes `MANIFEST.sha256` last so that an interrupted export never leaves a manifest matching partial content, but a re-export into a previous export folder starts with the earlier manifest in place: an export interrupted after its first file would leave the old manifest naming the old bytes of a file already replaced. The same holds for `shuttle metadata ... set`, which rewrites one file of a package.
+- Options: (a) the writer removes the earlier `MANIFEST.sha256` (Hefesto's own file) before it writes the first package file, and writes the new one last; an interrupted re-export or a metadata edit leaves no manifest | (b) keep the earlier manifest until the new one replaces it | (c) rename it to `MANIFEST.sha256.old`
+- Recommendation: (a). A folder then holds a manifest only when that manifest matches every file it names, and nothing the user wrote is deleted.
+- Resolution: approved 2026-12-06 as recommended: (a). `package/fs/atomic_writer.cpp` (`remove_earlier_manifest`); spec scenario "Interrupted re-export"; tests `writing_test.cpp` "an interrupted write leaves no manifest and no temporary file" and `shuttle_command_test.cpp` (metadata edit).
+
+### Q-TAPEOUT-157: Name of the assembled top when a port adds geometry
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-shuttle` round 2 (PACKAGE, task 7.1). Same in both modes.
+- Finding: design D7 assembles the final top "as a new cell in a scratch copy of the hierarchy", but the package top must carry the program's top name (`chip_top` for wafer.space), which the user's own top cell usually already has. No row says which cell takes the name when a seal-ring or fill port is available and adds geometry.
+- Options: (a) the scratch cell takes the package top name and holds one instance of the user's design cell (`-cell <design>`); when the design cell already has that name, the export stops with TAPEOUT-SHUTTLE-328 asking for another name; the scratch cell is removed after the views are written, with undo recording suspended | (b) rename the user's cell to `<top>_core` for the length of the export | (c) flatten the user's top into the scratch cell
+- Recommendation: (a). The user's cells and names are never changed, and the written hierarchy is the user's design under the program's top. Revisit when the adapters land (task 11.1); with the stub ports no geometry is added and the design cell is written directly.
+- Resolution: approved 2026-12-06 as recommended: (a). `package/views/assemble.cpp` (`make_scratch`, `discard_assembly`); code TAPEOUT-SHUTTLE-328; spec scenario "Seal ring placed by an available port"; test `export_test.cpp` "an available port places into a scratch cell, never the user's".
+
+### Q-TAPEOUT-158: Width of a bus in the black-box Verilog
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-shuttle` round 2 (PACKAGE, task 7.4; the R1 GOLDEN note on the Tiny Tapeout analog `ua` bus). Same in both modes.
+- Finding: Q-TAPEOUT-29 collapses `name[i]` bits to `name[msb:lsb]` and stops on missing bits, but does not say where a bus starts nor how wide a lone analog pin is: the Tiny Tapeout analog template declares `inout wire [7:0] ua`, while a tile with one analog pin has only `ua[0]`.
+- Options: (a) exactly the layout's bits: a bus is declared `[max:0]`, every bit from 0 to the highest present must exist (else TAPEOUT-SHUTTLE-317 naming the missing bits), so a lone `ua[0]` is `[0:0]`; power pins without a class are `inout` | (b) widen `ua` to the template's eight bits | (c) declare `[max:min]` with any first bit
+- Recommendation: (a). The spec requires "exactly those ports"; the R1 hand oracle of TAPEOUT-SHUTTLE-07 lists `ua[0:0]`.
+- Resolution: approved 2026-12-06 as recommended: (a). `package/views/verilog.cpp`; spec scenario "Lone analog pin"; tests `views_meta_test.cpp` "Black-box Verilog" and "a bus with a missing bit stops the black box".
+
+### Q-TAPEOUT-159: A placeholder value that holds `/`
+- Kind: ambiguity
+- Status: approved 2026-12-06 (crafted-input rule of the standing rule of 2026-12-02, both modes). Raised by `m13-tapeout-shuttle` round 2 (PACKAGE, task 6.1).
+- Finding: the path rules of Q-TAPEOUT-24 apply to the expanded path, so a top name `a/b` would add a folder level that the profile never listed, and a value `..` would be refused only through the expanded segment.
+- Options: (a) a placeholder value fills part of one segment: a value holding `/` is refused with TAPEOUT-SHUTTLE-300 naming the placeholder; the expanded path is checked against every rule as well | (b) only check the expanded path
+- Recommendation: (a). The profile alone decides the folder layout.
+- Resolution: approved 2026-12-06 as recommended: (a). `package/fs/paths.cpp`; spec scenario "Placeholder value with a slash"; test `writing_test.cpp` "expand_paths refuses every rejected form"; fuzz target `fuzz_shuttle_paths`.
+
+### Q-TAPEOUT-160: Power pins the ChipFoundry gate-level check requires
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-shuttle` round 2 (PACKAGE, task 7.4). Same in both modes (profile data).
+- Finding: the `chipfoundry-caravel` profile lists the eight Caravel supplies (`vdda1`, `vdda2`, `vssa1`, `vssa2`, `vccd1`, `vccd2`, `vssd1`, `vssd2`), all required; the R1 cases TAPEOUT-SHUTTLE-09 (passes with `vccd1`/`vssd1` only) and -10 (expects exactly `vccd1`, `vssd1` missing) assume the digital pair. The program's precheck has no gate-level power-pin check of its own.
+- Options: (a) `vccd1` and `vssd1` required; the other six marked `optional` in the profile (analog and second-domain supplies a digital wrapper may leave out); the check reads the netlist with `USE_POWER_PINS` defined, as the program's flow does | (b) all eight required (cases 09 and 10 re-authored)
+- Recommendation: (a). It matches the authored oracles and the one supply domain every user project wrapper has.
+- Resolution: approved 2026-12-06 as recommended: (a). `assets/tapeout/shuttle/profiles/chipfoundry-caravel.json` (and its fuzz seed copy; profile version unchanged: the program facts did not change); `package/views/verilog.cpp`; spec scenario "Gate-level netlist without vccd1"; test `views_meta_test.cpp` "the gate-level netlist must carry the power pins".
+
+### Q-TAPEOUT-161: Which path components the symbolic-link rule checks
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-shuttle` round 2 (PACKAGE, task 6.2). Same in both modes.
+- Finding: Q-TAPEOUT-30 and "Package input limits" refuse a write through a symbolic link, "`lstat` on each component". The ancestors of a target folder are often links that the user did not make (`/tmp` and `/var` on macOS), so checking them would refuse ordinary folders.
+- Options: (a) `lstat` the target folder itself and every component of each package path below it, including the final file and the writer's temporary file; the target's ancestors are not checked | (b) every component from the file-system root
+- Recommendation: (a). It covers every name the export creates or replaces, which is what a link planted in a template clone could redirect.
+- Resolution: approved 2026-12-06 as recommended: (a). `package/fs/atomic_writer.cpp`, `package/fs/target.cpp`; spec scenario "Symbolic link on the package path"; tests `writing_test.cpp` "the atomic writer never writes through a symbolic link" and "inspect_target refuses a symbolic-link target".
+
+### Q-TAPEOUT-162: Dates in the package GDS
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-shuttle` round 2 (PACKAGE, task 7.2). Same in both modes: the shuttle export has no `magic-compat` branch.
+- Finding: design D14 asks for "no wall clock in any package file"; `gds write` takes the creation date from the cell timestamp and, with `magic-compat` ON, the modification date from the clock (Q-MASK-202), so two exports of one layout differed.
+- Options: (a) the export writes the GDS (and OASIS) with `datestamp 0`, the clock fixed at 0 and the zone `UTC0`, in both modes: every date is 1970-01-01 00:00:00 | (b) the cell's timestamp for both dates | (c) the project's own date setting
+- Recommendation: (a). Packages are byte-identical across runs and platforms, which the `.zip` and the golden replays rely on; the programs ignore GDS dates.
+- Resolution: approved 2026-12-06 as recommended: (a). `package/views/layout.cpp`; spec scenario "Repeated export"; test `export_test.cpp` "the package GDS is read back with the top, 1 nm units and no wall clock".
+
+### Q-TAPEOUT-163: Where a copied package file comes from
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-shuttle` round 2 (PACKAGE, task 8.5). Same in both modes.
+- Finding: profiles name `copy` entries with a `source` (`docs/info.md`, `verilog/rtl/user_defines.v`, `TRL-templates/TRL-<kind>.md`, `netlist`) but no row says where the source is looked up, nor what a missing source does.
+- Options: (a) the source `netlist` is the export's netlist file (`-netlist`); a source bundled with Hefesto (the IHP TRL templates) comes from the bundle; otherwise the project folder, then the target folder, where a template clone's own file at the same path is kept and listed in the manifest without being rewritten; a missing required source stops the export before any file is written (TAPEOUT-SHUTTLE-325), a missing optional one is skipped with TAPEOUT-SHUTTLE-326 | (b) the target folder only | (c) a missing source writes an empty file
+- Recommendation: (a). A template clone keeps the user's own documentation, a project can carry the files, and nothing incomplete is written.
+- Resolution: approved 2026-12-06 as recommended: (a). `package/export_files.cpp` (`copy_file`), `package/templates.hpp` (bundled TRL templates); spec scenario "Missing required source"; tests `validate_test.cpp` "a required copy source that is missing stops the export" and "an IHP export writes the IP repository tree".
+
+### Q-TAPEOUT-164: Which info.yaml a Tiny Tapeout export edits
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-shuttle` round 2 (PACKAGE, task 8.5). Same in both modes.
+- Finding: the spec says Hefesto creates and edits `info.yaml`, but not which file an export starts from when the target is a template clone, a previous export, or empty, nor which top a Tiny Tapeout export takes when `-top` is not given (the profile's top rule is a pattern with no default).
+- Options: (a) the target's `info.yaml`, else the project's, else a generated yaml_version 6 file with every pinout key; the export's metadata settings, `project.top_module` (the package top) and `project.tiles` (the slot) are set only where they differ, so an unchanged file is written back byte-identical; without `-top`, the top is that file's `top_module` | (b) always generate a new file | (c) require `-top`
+- Recommendation: (a). The user's comments and fields survive (Q-TAPEOUT-23), and `hefesto-cli --shuttle <profile> -o <folder>` works in a project as the scenario "Headless export in CI" runs it.
+- Resolution: approved 2026-12-06 as recommended: (a). `package/export_files.cpp` (`tt_document`, `proposed_top`); spec scenario "Export from a project without a template clone"; tests `export_test.cpp` "Export into template clone" and `shuttle_command_test.cpp` "Headless export in CI".

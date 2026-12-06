@@ -299,3 +299,13 @@ All approved 2026-12-02 under the user's standing rule of 2026-12-02 (follow the
 
 ### CMD: `hefesto/tapeout/shuttle/cmd/`
 `register_shuttle_command(cmd::Registry&)`; `run_cli_shuttle(const CliShuttleOptions&, editor::EditorState&) -> int`.
+
+## As landed: round 2 (2026-12-06)
+
+- PACKAGE (tasks 6.1-8.5): `package/fs/` (paths, target, atomic writer), `package/archive/` (manifest, `.zip`), `package/views/` (assembly, in-memory layout views, Verilog), `package/validate/` (GDS scan, validation, sign-off mapping, readiness), `package/export.cpp` and `export_files.cpp`, `package/templates.hpp` (IHP TRL templates embedded at configure time). Codes TAPEOUT-SHUTTLE-300..329.
+- META (task 8.1): `meta/ihp/info_json` with codes 240..246; the merge reproduces the TAPEOUT-SHUTTLE-13 capture of `gen_structure.py` byte for byte.
+- CMD (tasks 9.1, 9.2): the four subcommands with Tcl-dict results and codes 400..403; `run_cli_shuttle` takes a cell loader and the command subtree loader (`app.cpp`).
+- FUZZ (task 9.3): `fuzz_shuttle_ihp_info_json`, `fuzz_shuttle_manifest`, `fuzz_shuttle_paths`.
+- Decisions raised: Q-TAPEOUT-156 to -164 (approved 2026-12-06 under the standing rule). The design changes they make: the earlier manifest is removed before the first write (D9); the assembled top is a scratch cell only when a port adds geometry (D7); every GDS date is the epoch in UTC (D14).
+- Ports: the stubs remain; no adapter was written to the parallel sealring, fill and signoff APIs, which are not on main (task 11.1).
+- Not done in round 2: the Hefesto-package golden captures (task 8.6) and the wizard (tasks 10.2, 10.3, R3).

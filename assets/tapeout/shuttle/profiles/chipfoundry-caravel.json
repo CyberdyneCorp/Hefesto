@@ -34,19 +34,23 @@
     "power_pins": [
       {
         "name": "vdda1",
-        "use": "power"
+        "use": "power",
+        "optional": true
       },
       {
         "name": "vdda2",
-        "use": "power"
+        "use": "power",
+        "optional": true
       },
       {
         "name": "vssa1",
-        "use": "ground"
+        "use": "ground",
+        "optional": true
       },
       {
         "name": "vssa2",
-        "use": "ground"
+        "use": "ground",
+        "optional": true
       },
       {
         "name": "vccd1",
@@ -54,7 +58,8 @@
       },
       {
         "name": "vccd2",
-        "use": "power"
+        "use": "power",
+        "optional": true
       },
       {
         "name": "vssd1",
@@ -62,7 +67,8 @@
       },
       {
         "name": "vssd2",
-        "use": "ground"
+        "use": "ground",
+        "optional": true
       }
     ]
   },

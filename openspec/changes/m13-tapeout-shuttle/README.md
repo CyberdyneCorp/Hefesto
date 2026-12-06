@@ -8,3 +8,5 @@ Shuttle export packages (`tapeout-shuttle-packages`), pulled forward from M13 so
 - The spec amendments are applied directly to `openspec/specs/tapeout-shuttle-packages/spec.md` (`skip_specs: true`): five requirements modified, five added (proposal "Spec changes").
 
 Rounds 1–4 of `tasks.md` may start (design D1). Round 1 is in `tasks.md` sections 2–5.
+
+**Round 2 (2026-12-06):** package writing, assembly, views, IHP metadata, validation, readiness, the `shuttle` command and `hefesto-cli --shuttle` landed (tasks 6.1–9.2); Q-TAPEOUT-156 to -164 approved under the standing rule. Open: golden captures (8.6), fuzz runs (9.3), wizard (10.2, 10.3).
