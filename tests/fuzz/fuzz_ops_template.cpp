@@ -50,7 +50,7 @@ class MemoryTree final : public templates::TemplateTree {
   }
   [[nodiscard]] hefesto::diag::Outcome<std::string> read(std::string_view relative,
                                                          std::uint64_t max_bytes) const override {
-    return text(relative).substr(0, static_cast<std::size_t>(max_bytes));
+    return text(relative).substr(0, max_bytes);
   }
   [[nodiscard]] std::string location() const override { return "fuzz"; }
 
