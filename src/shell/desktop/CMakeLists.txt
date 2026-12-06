@@ -249,3 +249,8 @@ target_sources(hefesto_shell_desktop PRIVATE
   src/digital_flow_progress_model.cpp
   src/digital_flow_service.cpp
   src/digital_runs_model.cpp)
+
+# M10 R2 integration (openspec/changes/m10-digital-flow tasks 10.2, 13.2): the
+# core adapters of the configuration and results services.
+target_sources(hefesto_shell_desktop PRIVATE
+  src/digital_flow_core_service.cpp)

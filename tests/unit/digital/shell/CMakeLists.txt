@@ -16,6 +16,7 @@ if(TARGET hefesto_shell_desktop)
       digital_blocks_test.cpp
       digital_core_service_test.cpp
       digital_flow_config_test.cpp
+      digital_flow_core_service_test.cpp
       digital_flow_launch_test.cpp
       digital_flow_progress_test.cpp
       digital_import_test.cpp
