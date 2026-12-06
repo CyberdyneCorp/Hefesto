@@ -10,7 +10,7 @@ area = "SIMADV"
 capability = "simulation-corners"
 requirements = ["User-defined corners and corner sets"]
 tool = "ngspice"
-description = "User corner set signoff with tuples (ss,125,0.9), (ff,-40,1.1), (tt,27,1.0) for a 1.8 V supply, and a variant with a duplicate tuple: the corner names and the duplicate error the spec fixes."
+description = "User corner sets for a 1.8 V supply stimulus with a duplicate tuple, (tt,27,1.0) twice and (ss,125,0.9) twice: the duplicate errors the spec fixes, which name the corner <section>_<temp>_<supply volts> (ss_125_1v62, tt_27_1v8); the tuple names of a valid set are checked by the unit tests."
 provenance = ["hefesto"]
 
 [reference]

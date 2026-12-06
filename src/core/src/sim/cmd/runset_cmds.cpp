@@ -607,7 +607,8 @@ Result corners_set(Call& call) {
       if (!merged.ok()) {
         return merged.error();
       }
-      auto levels = expand_corner_set(merged.value(), set.value().name, 1.0);
+      // M9 R10: names with the supply stimulus's volts, as the run names them.
+      auto levels = expand_corner_set(merged.value(), set.value().name, nominal_supply(tb));
       if (!levels.ok()) {
         return levels.error();
       }

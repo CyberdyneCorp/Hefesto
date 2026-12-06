@@ -10,7 +10,7 @@ area = "SIMADV"
 capability = "simulation-measurements-and-statistics"
 requirements = ["Measurement expressions"]
 tool = "ngspice"
-description = "Expressions -2^2 + 10/4, a0*fc with a0 = 1000 and fc = 1meg, ln(0) (no value), and the cyclic pair a = b + 1, b = a (definition error 'Measure a: circular reference')."
+description = "Expressions -2^2 + 10/4, a0*fc with a0 = 1000 and fc = 1meg, ln(0) (no value), and a = b + 1 before b exists (definition error 'Measure a: unknown name b'; through the command a cycle cannot be built, so 'circular reference' is checked by the unit tests)."
 provenance = ["hefesto"]
 
 [reference]

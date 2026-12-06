@@ -17,7 +17,7 @@ def row(name, value):
 row("prec", -2 ** 2 + 10 / 4)
 row("gbw", 1000.0 * 1e6)
 row("lnzero", "novalue")
-row("cycle", "Measure a: circular reference")
+row("unknown", "Measure a: unknown name b")
 
 with open('out/values.csv', 'w', encoding='utf-8', newline='\n') as f:
     f.write('name,value\n' + ''.join(r + '\n' for r in ROWS))

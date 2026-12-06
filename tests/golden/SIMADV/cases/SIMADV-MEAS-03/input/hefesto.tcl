@@ -13,9 +13,6 @@ set ev [sim meas eval $job]
 set v [dict get $ev prec]; if {[string match novalue* $v]} { set v novalue }; puts $f "prec,$v"
 set v [dict get $ev gbw]; if {[string match novalue* $v]} { set v novalue }; puts $f "gbw,$v"
 set v [dict get $ev lnzero]; if {[string match novalue* $v]} { set v novalue }; puts $f "lnzero,$v"
-sim meas expr a 1
-sim meas expr b a
-sim meas delete a
-catch {sim meas expr a b + 1} r; puts $f "cycle,$r"
+catch {sim meas expr a b + 1} r; puts $f "unknown,$r"
 close $f
 set e [open out/exit.csv w]; puts $e ref,0; close $e

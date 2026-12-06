@@ -20,9 +20,8 @@ def name(section, temp, scale, vdd=1.8):
     return f"{section}_{t}_{v if 'v' in v else v + 'v'}"
 
 
-for k, (s, t, f) in enumerate((("ss", 125, 0.9), ("ff", -40, 1.1), ("tt", 27, 1.0))):
-    row(f"corner_{k}", name(s, t, f))
-row("duplicate", "Duplicate corner tt_27_1v8 in corner set dup")
+row("dup_tt", f"Duplicate corner {name('tt', 27, 1.0)} in corner set dup")
+row("dup_ss", f"Duplicate corner {name('ss', 125, 0.9)} in corner set dup2")
 
 with open('out/values.csv', 'w', encoding='utf-8', newline='\n') as f:
     f.write('name,value\n' + ''.join(r + '\n' for r in ROWS))

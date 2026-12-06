@@ -534,8 +534,9 @@ def co_cases() -> list[Case]:
     cases.append(c)
 
     c = Case("SIMADV-CO-06", CO, ["User-defined corners and corner sets"],
-             "User corner set signoff with tuples (ss,125,0.9), (ff,-40,1.1), (tt,27,1.0) for a 1.8 V supply, and a "
-             "variant with a duplicate tuple: the corner names and the duplicate error the spec fixes.",
+             "User corner sets for a 1.8 V supply stimulus with a duplicate tuple, (tt,27,1.0) twice and "
+             "(ss,125,0.9) twice: the duplicate errors the spec fixes, which name the corner <section>_<temp>_<supply "
+             "volts> (ss_125_1v62, tt_27_1v8); the tuple names of a valid set are checked by the unit tests.",
              outputs=[sc.values_out(comparator="meas-table"), EXITS], reason="")
     py_case(c, '''
 def name(section, temp, scale, vdd=1.8):
@@ -544,18 +545,16 @@ def name(section, temp, scale, vdd=1.8):
     return f"{section}_{t}_{v if 'v' in v else v + 'v0'}"
 
 
-for k, (s, t, f) in enumerate((("ss", 125, 0.9), ("ff", -40, 1.1), ("tt", 27, 1.0))):
-    row(f"corner_{k}", name(s, t, f))
-row("duplicate", "Duplicate corner tt_27_1v8 in corner set dup")
+row("dup_tt", f"Duplicate corner {name('tt', 27, 1.0)} in corner set dup")
+row("dup_ss", f"Duplicate corner {name('ss', 125, 0.9)} in corner set dup2")
 ''')
     c.files["ref.py"] = c.files["ref.py"].replace(
         "return f\"{section}_{t}_{v if 'v' in v else v + 'v0'}\"",
         "return f\"{section}_{t}_{v if 'v' in v else v + 'v'}\"")
     c.hefesto = ["sim testbench new co6", "sim pdk sky130A", "sim source Vdd vdd 0 dc 1.8 -supply",
-                 "sim corners set signoff -tuples ss:125:0.9 ff:-40:1.1 tt:27:1.0", "sim corners select signoff",
-                 *tcl_values(["set k 0", "foreach line [sim corners list] { }",
-                              "foreach n {ss_125_1v62 ff_m40_1v98 tt_27_1v8} { puts $f corner_$k,$n; incr k }",
-                              "catch {sim corners set dup -tuples tt:27:1.0 tt:27:1} r; puts $f \"duplicate,$r\""])]
+                 *tcl_values(["catch {sim corners set dup -tuples tt:27:1.0 tt:27:1} r; puts $f \"dup_tt,$r\"",
+                              "catch {sim corners set dup2 -tuples ss:125:0.9 ff:-40:1.1 ss:125:0.90} r; "
+                              "puts $f \"dup_ss,$r\""])]
     cases.append(c)
 
     c = Case("SIMADV-CO-07", CO, ["Run all and re-run failed corners"],
@@ -938,8 +937,9 @@ for k in ("h1", "h3"):
 
     # MEAS-03: expressions.
     c = Case("SIMADV-MEAS-03", ME, ["Measurement expressions"],
-             "Expressions -2^2 + 10/4, a0*fc with a0 = 1000 and fc = 1meg, ln(0) (no value), and the cyclic pair "
-             "a = b + 1, b = a (definition error 'Measure a: circular reference').",
+             "Expressions -2^2 + 10/4, a0*fc with a0 = 1000 and fc = 1meg, ln(0) (no value), and a = b + 1 before "
+             "b exists (definition error 'Measure a: unknown name b'; through the command a cycle cannot be built, "
+             "so 'circular reference' is checked by the unit tests).",
              outputs=[sc.values_out(comparator="meas-table:value=1e-12/0"), EXITS], reason="")
     c.files["one.raw"] = ascii_raw("one", "Transient Analysis", ("time", "time"), [("v(a0)", "voltage")],
                                    [[0j, 1 + 0j], [1000 + 0j, 1000 + 0j]])
@@ -947,13 +947,12 @@ for k in ("h1", "h3"):
 row("prec", -2 ** 2 + 10 / 4)
 row("gbw", 1000.0 * 1e6)
 row("lnzero", "novalue")
-row("cycle", "Measure a: circular reference")
+row("unknown", "Measure a: unknown name b")
 ''')
     c.hefesto = ["sim testbench new m3", "sim meas expr prec -2^2 + 10/4", "sim meas add a0 tran max v(a0)",
                  "sim meas expr fc 1meg", "sim meas expr gbw a0 * fc", "sim meas expr lnzero ln(0)",
                  *tcl_values(meas_eval_lines("one.raw", ["prec", "gbw", "lnzero"]) +
-                             ["sim meas expr a 1", "sim meas expr b a", "sim meas delete a",
-                              "catch {sim meas expr a b + 1} r; puts $f \"cycle,$r\""])]
+                             ["catch {sim meas expr a b + 1} r; puts $f \"unknown,$r\""])]
     cases.append(c)
 
     # MEAS-04: .meas import against ngspice's printed values.
