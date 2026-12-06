@@ -250,9 +250,19 @@ inline void opt_in(app::SettingsStack& settings, const std::filesystem::path& pr
 }
 
 /// The headless desktop test host.
+/// Runs Tcl's process-wide initialization once, through an interpreter made
+/// and dropped on the calling thread. tcl_result_text() starts Tcl without
+/// it, and release_thread_tcl_state() frees a thread's Tcl data only after
+/// it, so without this the fake UI loop's tool calls leaked (LSan).
+inline void initialize_tcl_process(editor::EditorState& editor) {
+  static std::once_flag once;
+  std::call_once(once, [&editor] { static_cast<void>(script::create_project_interpreter(editor, {})); });
+}
+
 class DeskHost {
  public:
   DeskHost() : approver_(clock_) {
+    initialize_tcl_process(session_.editor());
     app::install_builtin_defaults(options_.settings);
     options_.project = "/work";
     options_.socket_dir = dir_.path() / "sock";
