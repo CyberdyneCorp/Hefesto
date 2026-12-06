@@ -10,7 +10,10 @@
 // at the origin and the chip at the recipe's inner offset. `wrap_chip`
 // runs them as `seal_into` does (undo recording suspended) and records one
 // undo step that deletes the cells it made (def::detail::CreatedCellEvent,
-// shared with the DEF reader and the digital detach).
+// shared with the DEF reader and the digital detach). With -force the ring
+// is generated first; only then is the old `<top>_sealed` deleted, as an
+// inverted CreatedCellEvent of the same step, so one undo brings it back.
+// A wrap that fails takes back what it did: the session is left unchanged.
 // Owner: WRAP.
 
 #include "hefesto/tapeout/sealring/place/place.hpp"
@@ -87,16 +90,55 @@ std::string coord(db::Coord value) {
   return std::to_string(value) + "i";
 }
 
-// Replaces an existing `<top>_sealed` when forced, refuses it otherwise.
-diag::Status clear_sealed(cmd::CommandContext& ctx, const editor::EditorState& editor, const std::string& sealed,
-                          bool force) {
-  if (editor.cells.find(sealed) == nullptr) {
+// An event run backwards: undo replays the inner event's redo. It records
+// the deletion of a cell as the inverse of its creation.
+class InvertedEvent final : public undo::Event {
+ public:
+  explicit InvertedEvent(std::unique_ptr<undo::Event> inner) : inner_(std::move(inner)) {}
+  void undo(editor::EditorState& editor) override { inner_->redo(editor); }
+  void redo(editor::EditorState& editor) override { inner_->undo(editor); }
+  [[nodiscard]] std::string describe() const override { return "sealring wrap -force: " + inner_->describe(); }
+  [[nodiscard]] bool references(const db::CellDef& def) const override { return inner_->references(def); }
+
+ private:
+  std::unique_ptr<undo::Event> inner_;
+};
+
+// What a wrap did, oldest first: undone newest first when it fails,
+// recorded as the command's undo step when it succeeds.
+using Events = std::vector<std::unique_ptr<undo::Event>>;
+
+void roll_back(editor::EditorState& editor, Events& events) {
+  for (auto it = events.rbegin(); it != events.rend(); ++it) {
+    (*it)->undo(editor);
+  }
+  events.clear();
+}
+
+// Refuses an existing `<top>_sealed` unless forced.
+diag::Status check_sealed(const editor::EditorState& editor, const std::string& sealed, bool force) {
+  if (editor.cells.find(sealed) == nullptr || force) {
     return diag::Done{};
   }
-  if (!force) {
-    return diag::make(codes::kSealedExists, "cell " + sealed + " already exists; use -force to replace it");
+  return diag::make(codes::kSealedExists, "cell " + sealed + " already exists; use -force to replace it");
+}
+
+// Deletes the old `<top>_sealed` (forced), keeping what undo needs.
+diag::Status delete_sealed(editor::EditorState& editor, const std::string& sealed, Events& events) {
+  db::CellDef* old = editor.cells.find(sealed);
+  if (old == nullptr) {
+    return diag::Done{};
   }
-  return run(ctx, "cellname", {"delete", sealed});
+  if (auto removable = editor.cells.check_removable(*old); !removable.ok()) {
+    return diag::make(codes::kWriteFailed, "seal ring wrap: cannot replace " + sealed + ": " + removable.error().text);
+  }
+  auto created = std::make_unique<def::detail::CreatedCellEvent>(*old);
+  created->undo(editor);
+  if (editor.cells.find(sealed) != nullptr) {
+    return diag::make(codes::kWriteFailed, "seal ring wrap: cannot delete " + sealed);
+  }
+  events.push_back(std::make_unique<InvertedEvent>(std::move(created)));
+  return diag::Done{};
 }
 
 // The ring cell's file argument for `getcell`: <dir>/<top> (no extension).
@@ -128,41 +170,13 @@ diag::Status place_cells(cmd::CommandContext& ctx, const Placement& p) {
   return diag::Done{};
 }
 
-diag::Outcome<WrapResult> seal_steps(cmd::CommandContext& ctx, editor::EditorState& editor, const Recipe& recipe,
-                                     const RingRequest& request, const CancelToken& cancel) {
-  if (editor.edit_cell == nullptr) {
-    return diag::make(codes::kUsage, "sealring wrap: no edit cell");
-  }
-  const std::string top = editor.edit_cell->name();
-  const std::string sealed = top + "_sealed";
-  if (auto clear = clear_sealed(ctx, editor, sealed, request.force); !clear) {
-    return clear.error();
-  }
-  sky130::GenerationHost host{ctx.registry(), ctx.services(), ctx.project().compat.magic_compat};
-  auto ring = generate_ring(recipe, request, editor, host, cancel);
-  if (!ring) {
-    return ring.error();
-  }
-  const Placement p{sealed, ring_path(request, ring.value()), top, chip_boundary(*editor.edit_cell),
-                    units(inner_offset_nm(recipe, request), nm_per_unit(editor))};
-  if (auto placed = place_cells(ctx, p); !placed) {
-    return placed.error();
-  }
-  const db::CellDef* cell = editor.cells.find(sealed);
-  auto found = cell == nullptr ? std::nullopt : find_seal_ring(editor, *cell);
-  if (!found) {
-    return diag::make(codes::kWriteFailed, "seal ring wrap: " + sealed + " holds no " + ring.value().top_cell);
-  }
-  return WrapResult{sealed, *found};
-}
-
 std::set<std::string> cell_names(const editor::EditorState& editor) {
   std::set<std::string> names;
   editor.cells.for_each([&](db::CellDef& def) { names.insert(def.name()); });
   return names;
 }
 
-// The cells made since `before` under `root`, children before parents.
+// The cells made since `before`, children before parents.
 void post_order(db::CellDef& def, const std::set<std::string>& before, std::set<const db::CellDef*>& seen,
                 std::vector<db::CellDef*>& out) {
   if (before.contains(def.name()) || !seen.insert(&def).second) {
@@ -176,14 +190,56 @@ void post_order(db::CellDef& def, const std::set<std::string>& before, std::set<
   out.push_back(&def);
 }
 
-std::vector<db::CellDef*> created_cells(const editor::EditorState& editor, const std::set<std::string>& before,
-                                        const std::string& root) {
-  std::vector<db::CellDef*> out;
+void record_created(editor::EditorState& editor, const std::set<std::string>& before, Events& events) {
+  std::vector<db::CellDef*> made;
   std::set<const db::CellDef*> seen;
-  if (db::CellDef* top = editor.cells.find(root); top != nullptr) {
-    post_order(*top, before, seen, out);
+  editor.cells.for_each([&](db::CellDef& def) { post_order(def, before, seen, made); });
+  for (db::CellDef* def : made) {
+    events.push_back(std::make_unique<def::detail::CreatedCellEvent>(*def));
   }
-  return out;
+}
+
+diag::Outcome<WrapResult> placed_result(const editor::EditorState& editor, const std::string& sealed,
+                                        const GeneratedRing& ring) {
+  const db::CellDef* cell = editor.cells.find(sealed);
+  auto found = cell == nullptr ? std::nullopt : find_seal_ring(editor, *cell);
+  if (!found) {
+    return diag::make(codes::kWriteFailed, "seal ring wrap: " + sealed + " holds no " + ring.top_cell);
+  }
+  return WrapResult{sealed, *found};
+}
+
+// The wrap with recording suspended; `events` holds what it did.
+diag::Outcome<WrapResult> seal_steps(cmd::CommandContext& ctx, editor::EditorState& editor, const Recipe& recipe,
+                                     const RingRequest& request, const CancelToken& cancel, Events& events) {
+  if (editor.edit_cell == nullptr) {
+    return diag::make(codes::kUsage, "sealring wrap: no edit cell");
+  }
+  const std::string top = editor.edit_cell->name();
+  const std::string sealed = top + "_sealed";
+  const db::Rect boundary = chip_boundary(*editor.edit_cell);
+  if (auto refused = check_sealed(editor, sealed, request.force); !refused) {
+    return refused.error();
+  }
+  std::set<std::string> before = cell_names(editor);
+  sky130::GenerationHost host{ctx.registry(), ctx.services(), ctx.project().compat.magic_compat};
+  auto ring = generate_ring(recipe, request, editor, host, cancel);
+  if (!ring) {
+    return ring.error();
+  }
+  if (auto deleted = delete_sealed(editor, sealed, events); !deleted) {
+    return deleted.error();
+  }
+  before.merge(cell_names(editor));  // a window left on "(UNNAMED)" by the deletion
+  before.erase(sealed);
+  const Placement p{sealed, ring_path(request, ring.value()), top, boundary,
+                    units(inner_offset_nm(recipe, request), nm_per_unit(editor))};
+  const diag::Status placed = place_cells(ctx, p);
+  record_created(editor, before, events);
+  if (!placed) {
+    return placed.error();
+  }
+  return placed_result(editor, sealed, ring.value());
 }
 
 }  // namespace
@@ -247,19 +303,33 @@ diag::Outcome<GeneratedRing> generate_ring(const Recipe& recipe, const RingReque
 diag::Outcome<WrapResult> seal_into(cmd::CommandContext& ctx, editor::EditorState& editor, const Recipe& recipe,
                                     const RingRequest& request, const CancelToken& cancel) {
   const undo::ScopedSuspend quiet{editor.undo};
-  return seal_steps(ctx, editor, recipe, request, cancel);
+  Events events;
+  auto out = seal_steps(ctx, editor, recipe, request, cancel, events);
+  if (!out) {
+    roll_back(editor, events);
+  }
+  return out;
 }
 
 diag::Outcome<WrapResult> wrap_chip(cmd::CommandContext& ctx, editor::EditorState& editor, const Recipe& recipe,
                                     const RingRequest& request, const CancelToken& cancel) {
-  const std::set<std::string> before = cell_names(editor);
-  auto out = seal_into(ctx, editor, recipe, request, cancel);
-  // One undo step that deletes every cell the wrap made ("Undo a wrap"):
-  // children first, so an undo (newest first) removes `<top>_sealed`
-  // before the ring it holds and a redo (oldest first) makes the ring again
-  // before the cell that places it. The files stay on disk.
-  for (db::CellDef* made : created_cells(editor, before, out ? out.value().sealed_cell : std::string{})) {
-    editor.undo.record(std::make_unique<def::detail::CreatedCellEvent>(*made));
+  Events events;
+  diag::Outcome<WrapResult> out = [&]() -> diag::Outcome<WrapResult> {
+    const undo::ScopedSuspend quiet{editor.undo};
+    return seal_steps(ctx, editor, recipe, request, cancel, events);
+  }();
+  if (!out) {
+    const undo::ScopedSuspend quiet{editor.undo};
+    roll_back(editor, events);
+    return out;
+  }
+  // One undo step ("Undo a wrap"): the old `<top>_sealed` deleted (forced),
+  // then every cell the wrap made, children first, so an undo (newest
+  // first) removes the new `<top>_sealed` before the ring it holds and then
+  // brings the old one back, and a redo (oldest first) replays them in
+  // order. The files stay on disk.
+  for (auto& event : events) {
+    editor.undo.record(std::move(event));
   }
   return out;
 }

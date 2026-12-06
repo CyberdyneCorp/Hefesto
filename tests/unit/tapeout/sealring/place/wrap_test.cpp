@@ -221,3 +221,65 @@ TEST_CASE("wrap an IHP chip at the padframe corner", "[cap:tapeout-seal-ring][re
   // outer: iwidth + 4280 = u2i(300) + 2160 + 4280 = 66440 units (332.2 µm); u2i(400) -> 86440 (432.2 µm).
   CHECK(found->outer == db::Rect{0, 0, nm_units(*c, 332200), nm_units(*c, 432200)});
 }
+
+TEST_CASE("Undo a forced wrap brings the old <top>_sealed back", "[cap:tapeout-seal-ring][req:Wrap chip for every recipe]") {
+  for (const bool compat : {true, false}) {
+    INFO("magic-compat " << compat);
+    test::Console c;
+    c.compat(compat);
+    make_chip(c, 1000, 1000);
+    REQUIRE(c.run("sealring wrap").ok());
+    // The user's own content in the old chip_sealed.
+    REQUIRE(c.run("load chip_sealed").ok());
+    REQUIRE(c.run("cellname create marker").ok());
+    REQUIRE(c.run("getcell marker child 0 0 parent 0 0").ok());
+    REQUIRE(use_of(*c.editor.cells.find("chip_sealed"), "marker") != nullptr);
+    REQUIRE(c.run("load chip").ok());
+    const auto forced = c.run("sealring wrap -force");
+    INFO(test::first_code(forced) << ": " << test::first_text(forced));
+    REQUIRE(forced.ok());
+    const db::CellDef* fresh = c.editor.cells.find("chip_sealed");
+    REQUIRE(fresh != nullptr);
+    CHECK(use_of(*fresh, "marker") == nullptr);
+    CHECK(use_of(*fresh, "advSeal_6um_gen") != nullptr);
+    // One undo takes the forced wrap back: the old cell with the marker.
+    REQUIRE(c.run("undo").ok());
+    const db::CellDef* old = c.editor.cells.find("chip_sealed");
+    REQUIRE(old != nullptr);
+    CHECK(use_of(*old, "marker") != nullptr);
+    CHECK(use_of(*old, "chip") != nullptr);
+    // Redo replaces it again.
+    REQUIRE(c.run("redo").ok());
+    REQUIRE(c.editor.cells.find("chip_sealed") != nullptr);
+    CHECK(use_of(*c.editor.cells.find("chip_sealed"), "marker") == nullptr);
+  }
+}
+
+TEST_CASE("a failed forced wrap leaves the session unchanged", "[cap:tapeout-seal-ring][req:Wrap chip for every recipe]") {
+  for (const bool compat : {true, false}) {
+    INFO("magic-compat " << compat);
+    test::Console c;
+    c.compat(compat);
+    make_chip(c, 1000, 1000);
+    REQUIRE(c.run("sealring wrap").ok());
+    REQUIRE(c.run("load chip").ok());
+    // The templates gone: the ring cannot be generated.
+    const hefesto::platform::Path templates{"/pdk/sky130A/libs.tech/magic/seal_ring_generator"};
+    auto listed = c.fs().list(templates);
+    REQUIRE(listed.ok());
+    for (const auto& file : listed.value()) {
+      REQUIRE(c.fs().remove(file.is_absolute() ? file : templates / file).ok());
+    }
+    const std::size_t steps = c.editor.undo.step_count();
+    const std::size_t position = c.editor.undo.position();
+    const auto failed = c.run("sealring wrap -force");
+    REQUIRE_FALSE(failed.ok());
+    const db::CellDef* kept = c.editor.cells.find("chip_sealed");
+    REQUIRE(kept != nullptr);
+    CHECK(use_of(*kept, "advSeal_6um_gen") != nullptr);
+    CHECK(use_of(*kept, "chip") != nullptr);
+    // The failed wrap recorded nothing.
+    CHECK(c.editor.undo.step_count() == steps);
+    CHECK(c.editor.undo.position() == position);
+  }
+}
