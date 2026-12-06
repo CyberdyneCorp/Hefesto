@@ -14,6 +14,7 @@ namespace {
 std::atomic<CryptoPort::VerifyEd25519> g_verify{nullptr};
 std::atomic<CryptoPort::Sha256> g_sha256{nullptr};
 std::atomic<const SystemProbe*> g_probe{nullptr};
+std::atomic<RefreshModules> g_refresh_modules{nullptr};
 
 }  // namespace
 
@@ -44,6 +45,16 @@ const SystemProbe* system_probe() noexcept {
 
 void set_system_probe(const SystemProbe* probe) noexcept {
   g_probe.store(probe, std::memory_order_release);
+}
+
+void set_module_refresh(RefreshModules refresh) noexcept {
+  g_refresh_modules.store(refresh, std::memory_order_release);
+}
+
+void refresh_crash_modules() noexcept {
+  if (const RefreshModules refresh = g_refresh_modules.load(std::memory_order_acquire)) {
+    refresh();
+  }
 }
 
 }  // namespace hefesto::ops

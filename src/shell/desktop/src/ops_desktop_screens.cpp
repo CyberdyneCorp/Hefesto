@@ -14,6 +14,7 @@
 
 #include "hefesto/editor/editor_state.hpp"
 #include "hefesto/ops/consent/consent.hpp"
+#include "hefesto/ops/ports.hpp"
 #include "hefesto/ops/state.hpp"
 #include "onboarding_menu.hpp"
 
@@ -79,7 +80,12 @@ OpsDesktopScreens::OpsDesktopScreens(ScreenContext& ctx, RunLine run, ReadOpsSta
       first_launch_(
           ctx, run_, [this](const ConsentChoices& choices) { gate_.sheet_finished(choices); },
           [this] { preview_.open(PreviewCategory::crash_report); }),
-      wizard_(ctx, run_, std::move(templates)) {}
+      wizard_(ctx, run_, std::move(templates)) {
+  // The window, and so the Vulkan device with its ICD and GPU driver, exists
+  // now: name their frames in a crash report (they were not loaded when the
+  // crash handler took the module table at startup).
+  ops::refresh_crash_modules();
+}
 
 void OpsDesktopScreens::start() {
   const OpsStartupState state = read_state(read_);

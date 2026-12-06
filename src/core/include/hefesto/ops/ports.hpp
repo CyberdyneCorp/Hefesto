@@ -166,4 +166,13 @@ void set_crypto_port(CryptoPort port) noexcept;
 [[nodiscard]] const SystemProbe* system_probe() noexcept;
 void set_system_probe(const SystemProbe* probe) noexcept;
 
+/// Re-reads the loaded-module table of this process's crash record, so
+/// frames in modules loaded after startup (the Vulkan ICD and GPU driver)
+/// are named. src/platform_ops installs platform_ops::refresh_modules; the
+/// desktop calls refresh_crash_modules() once its Vulkan device exists. A
+/// no-op until a function is installed.
+using RefreshModules = void (*)() noexcept;
+void set_module_refresh(RefreshModules refresh) noexcept;
+void refresh_crash_modules() noexcept;
+
 }  // namespace hefesto::ops

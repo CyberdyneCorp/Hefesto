@@ -14,6 +14,11 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
+#include <array>
+#include <utility>
+#include <cstring>
+#include <chrono>
+#include <fstream>
 #include <csignal>
 #include <filesystem>
 #include <span>
@@ -23,9 +28,12 @@
 #include "hefesto/ops/crash/report.hpp"
 #include "hefesto/ops/crash/store.hpp"
 #include "hefesto/platform/file_system.hpp"
+#include "hefesto/ops/ports.hpp"
 #include "hefesto/platform_ops/crash_handler.hpp"
 #include "hefesto/platform_ops/symbolizer.hpp"
 #include "support/crash_child.hpp"
+
+#include <dlfcn.h>
 
 namespace crash = hefesto::ops::crash;
 namespace optest = hefesto::ops::test;
@@ -91,6 +99,103 @@ TEST_CASE("the next launch turns the raw record into a report with Hefesto symbo
   CHECK(reports.value().front().signal == "SIGSEGV");
   CHECK_FALSE(std::filesystem::exists(child.raw_file));
   std::filesystem::remove_all(child.root);
+  std::filesystem::remove_all(root);
+}
+
+// Regression (review of PR #189, finding 11): the module table was taken
+// once at install, so a module loaded later (the Vulkan ICD, the GPU
+// driver) was missing from the record. refresh_crash_modules() re-reads it.
+TEST_CASE("a module loaded after install is in the record once the modules are refreshed", STORE_TAGS) {
+  // The first system library that is not loaded yet but can be.
+#if defined(__APPLE__)
+  const std::array<std::pair<const char*, std::string_view>, 4> candidates = {{
+      {"/usr/lib/libpcap.A.dylib", "libpcap"},
+      {"/usr/lib/libexslt.dylib", "libexslt"},
+      {"/usr/lib/libedit.3.dylib", "libedit"},
+      {"/usr/lib/libsqlite3.dylib", "libsqlite3"}}};
+#else
+  const std::array<std::pair<const char*, std::string_view>, 4> candidates = {{
+      {"libz.so.1", "libz.so"}, {"libbz2.so.1.0", "libbz2.so"}, {"liblzma.so.5", "liblzma.so"},
+      {"libexpat.so.1", "libexpat.so"}}};
+#endif
+  const char* library = nullptr;
+  std::string_view stem;
+  for (const auto& [path, name] : candidates) {
+    if (::dlopen(path, RTLD_NOW | RTLD_NOLOAD) == nullptr) {
+      library = path;
+      stem = name;
+      break;
+    }
+  }
+  if (library == nullptr) {
+    WARN("every candidate library is already loaded in the test process: nothing to check");
+    return;
+  }
+  const auto root = optest::scratch_root("late-module");
+  const std::string id = "0f1e2d3c4b5a69788796a5b4c3d2e1f0";
+  std::fflush(nullptr);
+  const pid_t pid = ::fork();
+  if (pid == 0) {
+    std::signal(SIGSEGV, SIG_DFL);  // the handler chains to the default action, not to Catch2's reporter
+    hefesto::platform_ops::install_crash_handler(hefesto::ops::ProcessKind::cli,
+                                                 hefesto::ops::CrashConfig{root / "pending", id, "x"});
+    hefesto::ops::set_module_refresh(&hefesto::platform_ops::refresh_modules);
+    if (::dlopen(library, RTLD_NOW) == nullptr) {
+      std::_Exit(3);
+    }
+    hefesto::ops::refresh_crash_modules();
+    ::raise(SIGSEGV);
+    std::_Exit(4);
+  }
+  int status = 0;
+  REQUIRE(::waitpid(pid, &status, 0) == pid);
+  if (WIFEXITED(status) && WEXITSTATUS(status) == 3) {
+    WARN(library << " cannot be loaded here: nothing to check");
+    std::filesystem::remove_all(root);
+    return;
+  }
+  REQUIRE(WIFSIGNALED(status));
+  const std::string bytes = optest::read_file(root / "pending" / (id + ".raw"));
+  const auto record = crash::validate_raw(std::as_bytes(std::span{bytes.data(), bytes.size()}));
+  REQUIRE(record.ok());
+  bool found = false;
+  for (std::uint32_t i = 0; i < record.value().body.header.module_count; ++i) {
+    found = found || std::string_view{record.value().body.modules[i].name.data()}.starts_with(stem);
+  }
+  CHECK(found);
+  std::filesystem::remove_all(root);
+}
+
+// Regression (review of PR #189, finding 3): the handler locks its record,
+// so another launch's Store keeps it however old its mtime is.
+TEST_CASE("a running process's record stays locked and is kept by the store when a day old", STORE_TAGS) {
+  const auto root = optest::scratch_root("held");
+  std::fflush(nullptr);
+  const pid_t pid = ::fork();
+  if (pid == 0) {
+    const std::string id = "ffeeddccbbaa99887766554433221100";
+    const auto raw = root / "pending" / (id + ".raw");
+    hefesto::platform_ops::install_crash_handler(hefesto::ops::ProcessKind::cli,
+                                                 hefesto::ops::CrashConfig{root / "pending", id, "x"});
+    std::filesystem::last_write_time(raw, std::filesystem::file_time_type::clock::now() - std::chrono::hours{48});
+    hefesto::platform::LocalFileSystem fs;
+    crash::Store store{fs, root};
+    store.set_in_use([](const hefesto::platform::Path& path) { return hefesto::platform_ops::record_in_use(path); });
+    const crash::NullSymbolizer none;
+    const bool clean = store.process_pending(crash::BuildInfo{}, none, "").empty();
+    const bool kept = std::filesystem::exists(raw) && hefesto::platform_ops::record_in_use(raw);
+    hefesto::platform_ops::uninstall_crash_handler();
+    std::_Exit(clean && kept ? 0 : 1);
+  }
+  int status = 0;
+  REQUIRE(::waitpid(pid, &status, 0) == pid);
+  CHECK(WIFEXITED(status));
+  CHECK(WEXITSTATUS(status) == 0);
+  // An unlocked file (its owner gone) is not in use.
+  std::filesystem::create_directories(root / "pending");
+  const auto orphan = root / "pending" / "orphan.raw";
+  std::ofstream{orphan};
+  CHECK_FALSE(hefesto::platform_ops::record_in_use(orphan));
   std::filesystem::remove_all(root);
 }
 

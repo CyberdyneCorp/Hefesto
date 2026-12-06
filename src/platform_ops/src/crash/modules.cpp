@@ -7,7 +7,9 @@
 
 #include <algorithm>
 #include <cstring>
+#include <iterator>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #if defined(__APPLE__)
@@ -110,11 +112,26 @@ std::vector<Loaded> loaded_modules() {
 
 #endif
 
+/// The C and C++ runtime, where abort and exception frames end.
+bool is_runtime_module(std::string_view name) {
+  static constexpr std::string_view kRuntime[] = {
+      "libsystem_kernel.dylib", "libsystem_c.dylib", "libsystem_pthread.dylib", "libc++.1.dylib", "libc++abi.dylib",
+      "libdyld.dylib",          "libc.so.6",         "libstdc++.so.6",          "libgcc_s.so.1",  "libm.so.6"};
+  return std::find(std::begin(kRuntime), std::end(kRuntime), name) != std::end(kRuntime);
+}
+
+/// The table holds 64 modules and a macOS process loads hundreds: the
+/// executable, Hefesto's own modules and the runtime first, then the rest
+/// newest first, so modules loaded after startup (the Vulkan ICD, the GPU
+/// driver) are kept when the table is refreshed.
 int priority(const Loaded& m) {
   if (m.main) {
     return 0;
   }
-  return ops::crash::is_hefesto_module(m.name) ? 1 : 2;
+  if (ops::crash::is_hefesto_module(m.name)) {
+    return 1;
+  }
+  return is_runtime_module(m.name) ? 2 : 3;
 }
 
 }  // namespace
@@ -122,6 +139,7 @@ int priority(const Loaded& m) {
 std::size_t capture_modules(std::span<RawModule> out) noexcept {
   try {
     std::vector<Loaded> modules = loaded_modules();
+    std::reverse(modules.begin(), modules.end());  // newest first within a priority
     std::stable_sort(modules.begin(), modules.end(),
                      [](const Loaded& a, const Loaded& b) { return priority(a) < priority(b); });
     const std::size_t n = std::min(out.size(), modules.size());
