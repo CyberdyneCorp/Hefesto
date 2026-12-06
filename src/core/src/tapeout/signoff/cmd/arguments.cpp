@@ -79,6 +79,23 @@ diag::Status check_words(const std::vector<std::string>& args) {
   return diag::Done{};
 }
 
+// The options and positional words after the subcommand.
+diag::Status read_words(const std::vector<std::string>& args, SignoffArguments& out) {
+  for (std::size_t i = 1; i < args.size(); ++i) {
+    const std::string& word = args[i];
+    if (word.size() <= 1 || word.front() != '-') {
+      out.positional.push_back(word);
+      continue;
+    }
+    const OptionName* option = find_option(word);
+    if (option == nullptr || i + 1 >= args.size()) {
+      return usage("signoff " + out.subcommand + ": unknown option or missing value: " + word);
+    }
+    out.*(option->field) = args[++i];
+  }
+  return diag::Done{};
+}
+
 }  // namespace
 
 diag::Outcome<SignoffArguments> parse_signoff_arguments(const std::vector<std::string>& args) {
@@ -92,17 +109,8 @@ diag::Outcome<SignoffArguments> parse_signoff_arguments(const std::vector<std::s
   }
   SignoffArguments out;
   out.subcommand = args.front();
-  for (std::size_t i = 1; i < args.size(); ++i) {
-    const std::string& word = args[i];
-    if (word.size() > 1 && word.front() == '-') {
-      const OptionName* option = find_option(word);
-      if (option == nullptr || i + 1 >= args.size()) {
-        return usage("signoff " + out.subcommand + ": unknown option or missing value: " + word);
-      }
-      out.*(option->field) = args[++i];
-    } else {
-      out.positional.push_back(word);
-    }
+  if (auto s = read_words(args, out); !s.ok()) {
+    return s.error();
   }
   const auto [min, max] = positional_range(out.subcommand);
   if (out.positional.size() < min || out.positional.size() > max) {

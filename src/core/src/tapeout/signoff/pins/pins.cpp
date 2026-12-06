@@ -89,6 +89,21 @@ class Cursor {
   std::size_t i_ = 0;
 };
 
+// LEF: "RECT x1 y1 x2 y2" in microns, after the RECT keyword.
+std::optional<PinShape> lef_rect(Cursor& c, const std::string& layer) {
+  std::vector<double> v;
+  while (!c.done() && c.peek() != ";" && v.size() < 4) {
+    if (auto n = number(c.take())) {
+      v.push_back(*n);
+    }
+  }
+  if (v.size() != 4) {
+    return std::nullopt;
+  }
+  return PinShape{layer, nm(std::min(v[0], v[2]), 1000), nm(std::min(v[1], v[3]), 1000),
+                  nm(std::max(v[0], v[2]), 1000), nm(std::max(v[1], v[3]), 1000)};
+}
+
 // LEF: PIN <name> ... END <name>, with USE and PORT LAYER/RECT.
 PinRecord lef_pin(Cursor& c) {
   PinRecord pin;
@@ -105,15 +120,8 @@ PinRecord lef_pin(Cursor& c) {
     } else if (keyword == "LAYER") {
       layer = c.take();
     } else if (keyword == "RECT") {
-      std::vector<double> v;
-      while (!c.done() && c.peek() != ";" && v.size() < 4) {
-        if (auto n = number(c.take())) {
-          v.push_back(*n);
-        }
-      }
-      if (v.size() == 4) {
-        pin.shapes.push_back(PinShape{layer, nm(std::min(v[0], v[2]), 1000), nm(std::min(v[1], v[3]), 1000),
-                                      nm(std::max(v[0], v[2]), 1000), nm(std::max(v[1], v[3]), 1000)});
+      if (auto shape = lef_rect(c, layer)) {
+        pin.shapes.push_back(std::move(*shape));
       }
     }
   }

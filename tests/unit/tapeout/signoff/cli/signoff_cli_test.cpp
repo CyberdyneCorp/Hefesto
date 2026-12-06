@@ -188,7 +188,7 @@ TEST_CASE("the POSIX runner stops a deck and its children on timeout and on canc
   }
 }
 
-TEST_CASE("--signoff parses with --profile and --out and refuses other modes",
+TEST_CASE("hefesto-cli --signoff parses with --profile and --out and refuses other modes",
           "[cap:tapeout-signoff-checklist][req:Sign-off command and headless mode]") {
   const std::vector<std::string_view> args = {"--signoff", "top.gds", "--profile", "generic-sky130", "--out=o"};
   const auto parsed = hefesto::cli::parse_args(args);
@@ -217,7 +217,7 @@ TEST_CASE("Unknown profile", "[cap:tapeout-signoff-checklist][req:Sign-off comma
   CHECK(headless({dir.path / "missing.gds", "generic-sky130", dir.path / "signoff"}, {}, sink) == 2);
 }
 
-TEST_CASE("--signoff exits 0 when ready, 1 when not ready and 3 when the run cannot complete",
+TEST_CASE("hefesto-cli --signoff exits 0 when ready, 1 when not ready and 3 when the run cannot complete",
           "[cap:tapeout-signoff-checklist][req:Sign-off command and headless mode]") {
   ScratchDir dir{"exits"};
   write_file(dir.path / "top.gds", tiny_gds());
