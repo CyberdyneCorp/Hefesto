@@ -47,11 +47,19 @@ class AssertNoTestKeyTest(unittest.TestCase):
 
     def test_key_formats_are_read(self) -> None:
         for text in (KEY, KEY.hex().encode() + b"\n", base64.b64encode(KEY) + b"\n",
-                     b"ed25519:" + base64.b64encode(KEY) + b"\n"):
+                     b"ed25519:" + base64.b64encode(KEY) + b"\n",
+                     b"hefesto-test-ed25519 " + KEY.hex().encode() + b"\n"):
             with self.subTest(text=text[:12]):
                 path = self.root / "k"
                 path.write_bytes(text)
                 self.assertEqual(check.read_key(path), KEY)
+
+    def test_repository_test_key_is_read(self) -> None:
+        # Regression: the key ring's `<key id> <hex>` file was read as its id.
+        path = REPO / "tests" / "data" / "ops" / "keys" / "test-ed25519.pub"
+        key_id, hex_key = path.read_text(encoding="ascii").split()
+        self.assertEqual(key_id, "hefesto-test-ed25519")
+        self.assertEqual(check.read_key(path), bytes.fromhex(hex_key))
 
     def test_absent_key_passes(self) -> None:
         code, out = self._run(KEY.hex().encode())

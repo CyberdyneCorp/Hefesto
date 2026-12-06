@@ -28,8 +28,7 @@ class KeyFormatError(Exception):
     """The key file holds no recognisable 32-byte public key."""
 
 
-def _decode_text(text: str) -> bytes | None:
-    token = text.strip().split()[0] if text.strip() else ""
+def _decode_token(token: str) -> bytes | None:
     token = token.split(":", 1)[-1]
     for decode in (bytes.fromhex, base64.b64decode):
         try:
@@ -37,6 +36,15 @@ def _decode_text(text: str) -> bytes | None:
         except (ValueError, binascii.Error):
             continue
         if len(raw) == 32:
+            return raw
+    return None
+
+
+def _decode_text(text: str) -> bytes | None:
+    # The key ring's files are `<key id> <64 hex>`; a bare key is one token.
+    for token in text.split():
+        raw = _decode_token(token)
+        if raw is not None:
             return raw
     return None
 
