@@ -42,11 +42,33 @@ bool is_blank(char c) noexcept {
   return c == ' ' || c == '\t' || c == '\r';
 }
 
-// True when a quote at content[i] starts a quoted scalar (after the start,
-// a blank or a flow indicator).
-bool opens_quote(std::string_view content, std::size_t i) noexcept {
-  return i == 0 || content[i - 1] == ' ' || content[i - 1] == '[' || content[i - 1] == '{' ||
-         content[i - 1] == ',';
+// Where a node can start while scanning a line for its comment. A node starts
+// at the content's start, after `: ` or `- `, and inside a flow collection
+// after `[`, `{` or `,`; anything else continues the current scalar, so a
+// quote or bracket inside a plain scalar (`A["`, `x ["y`) is plain text.
+struct LineScan {
+  bool at_node = true;
+  std::size_t flow_depth = 0;
+};
+
+// Updates `scan` past the non-blank, non-quote character content[i].
+void scan_char(std::string_view content, std::size_t i, LineScan& scan) noexcept {
+  const char c = content[i];
+  const bool blank_after = i + 1 == content.size() || is_blank(content[i + 1]);
+  if (scan.at_node && (c == '[' || c == '{')) {
+    ++scan.flow_depth;
+    return;  // still at a node
+  }
+  if (scan.flow_depth > 0 && (c == ']' || c == '}')) {
+    --scan.flow_depth;
+    scan.at_node = false;
+    return;
+  }
+  const bool in_flow = scan.flow_depth > 0;
+  const bool after_quote = i > 0 && (content[i - 1] == '"' || content[i - 1] == '\'');
+  const bool mapping_colon = c == ':' && (blank_after || (in_flow && after_quote));
+  const bool sequence_dash = scan.at_node && !in_flow && c == '-' && blank_after;
+  scan.at_node = (in_flow && c == ',') || mapping_colon || sequence_dash;
 }
 
 // The index just past the quoted scalar opening at content[i], or npos when
@@ -68,17 +90,22 @@ std::size_t skip_quoted(std::string_view content, std::size_t i) noexcept {
 // The length of `content` without its comment and trailing blanks.
 std::size_t content_length(std::string_view content) noexcept {
   std::size_t end = content.size();
+  LineScan scan;
   for (std::size_t i = 0; i < content.size(); ++i) {
     const char c = content[i];
-    if ((c == '"' || c == '\'') && opens_quote(content, i)) {
-      const std::size_t past = skip_quoted(content, i);
-      if (past == std::string_view::npos) {
-        break;  // the scalar reader reports the unterminated quote
-      }
-      i = past - 1;
-    } else if (c == '#' && (i == 0 || is_blank(content[i - 1]))) {
+    if (c == '#' && (i == 0 || is_blank(content[i - 1]))) {
       end = i;
       break;
+    }
+    const bool quote = scan.at_node && (c == '"' || c == '\'');
+    if (quote && skip_quoted(content, i) == std::string_view::npos) {
+      break;  // the scalar reader reports the unterminated quote
+    }
+    if (quote) {
+      i = skip_quoted(content, i) - 1;
+      scan.at_node = false;
+    } else if (!is_blank(c)) {
+      scan_char(content, i, scan);
     }
   }
   while (end > 0 && is_blank(content[end - 1])) {

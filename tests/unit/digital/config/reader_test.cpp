@@ -116,6 +116,26 @@ TEST_CASE("plain scalars resolve as PyYAML resolves them", EDITOR) {
   }
 }
 
+TEST_CASE("a quote inside a plain scalar does not hide a comment", EDITOR) {
+  // CI run 47662449809 (fuzz_flow_config): the `"` after the `[` of the plain key `A["` was read as an
+  // opening quote, so the comment became part of the value.
+  const auto doc = parsed("A[\": #c, [x: \"y\" #d\nB: [\"#\", 'e'] # f\n", cfg::ConfigFormat::yaml);
+  const cfg::ConfigNode* a = doc.get({"A[\""});
+  REQUIRE(a != nullptr);
+  CHECK(a->kind == cfg::NodeKind::null);
+  const cfg::ConfigNode* b = doc.get({"B"});
+  REQUIRE(b != nullptr);
+  REQUIRE(b->items.size() == 2);
+  CHECK(b->items[0].text == "#");
+  CHECK(b->items[1].text == "e");
+  // A bracket after a blank inside a plain key opens no flow collection either.
+  const auto key = parsed("x [\"Z: #c, \"\nC: a - \"b # d\"\n", cfg::ConfigFormat::yaml);
+  REQUIRE(key.get({"x [\"Z"}) != nullptr);
+  CHECK(key.get({"x [\"Z"})->kind == cfg::NodeKind::null);
+  REQUIRE(key.get({"C"}) != nullptr);
+  CHECK(key.get({"C"})->text == "a - \"b");
+}
+
 TEST_CASE("YAML constructs outside the subset open read-only with DIGITAL-CONFIG-028", EDITOR) {
   const std::pair<std::string_view, std::string_view> cases[] = {
       {"A: 1\nB: &x 2\n", "line 2: an anchor"},
