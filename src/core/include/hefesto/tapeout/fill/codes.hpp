@@ -23,6 +23,7 @@ inline constexpr std::string_view kWindowBelowMinimum = "TAPEOUT-FILLGEN-007";
 inline constexpr std::string_view kFillStale = "TAPEOUT-FILLGEN-008";
 inline constexpr std::string_view kFillWrite = "TAPEOUT-FILLGEN-009";
 inline constexpr std::string_view kGfDiffPolyFill = "TAPEOUT-FILLGEN-010";
+inline constexpr std::string_view kNoFillUse = "TAPEOUT-FILLGEN-011";
 
 inline constexpr std::string_view kLayoutTooSmall = "TAPEOUT-DENSITY-001";
 inline constexpr std::string_view kInvalidRuleFile = "TAPEOUT-DENSITY-002";

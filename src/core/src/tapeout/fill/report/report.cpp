@@ -47,7 +47,9 @@ std::string fixed3(double v) {
   return buf.data();
 }
 
-std::string json_string(std::string_view s) {
+}  // namespace
+
+std::string json_quote(std::string_view s) {
   std::string out = "\"";
   for (const char c : s) {
     if (c == '"' || c == '\\') {
@@ -63,6 +65,10 @@ std::string json_string(std::string_view s) {
   }
   return out + "\"";
 }
+
+namespace {
+
+std::string json_string(std::string_view s) { return json_quote(s); }
 
 // A JSON number: finite values only (NaN and infinities become null).
 std::string json_number(double v) { return std::isfinite(v) ? python_repr(v) : std::string{"null"}; }

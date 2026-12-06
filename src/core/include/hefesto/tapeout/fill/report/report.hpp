@@ -37,6 +37,9 @@ inline constexpr std::string_view kDensitySchema = "hefesto.density/1";
 /// not reproduced (Q-TAPEOUT-78).
 [[nodiscard]] std::string to_reference_text(const DensityReport& report);
 
+/// `s` as a JSON string literal (quotes and control characters escaped).
+[[nodiscard]] std::string json_quote(std::string_view s);
+
 /// A double as Python's repr() prints it (shortest round trip, `.0` for
 /// integral values, exponent form below 1e-4 or from 1e16).
 [[nodiscard]] std::string python_repr(double v);

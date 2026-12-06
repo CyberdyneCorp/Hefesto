@@ -28,6 +28,7 @@
 #include "hefesto/tapeout/fill/api.hpp"
 #include "hefesto/tapeout/fill/cmd/commands.hpp"
 #include "hefesto/tapeout/fill/codes.hpp"
+#include "hefesto/tapeout/fill/not_implemented.hpp"
 
 namespace cmd = hefesto::cmd;
 namespace diag = hefesto::diag;
@@ -57,6 +58,9 @@ constexpr std::pair<std::string_view, diag::Severity> kD19[] = {
     {fill::codes::kDensityLimit, diag::Severity::error},
     {fill::codes::kNativeNotSignoff, diag::Severity::info},
     {fill::codes::kDensityCancelled, diag::Severity::error},
+    {fill::codes::kDensityWrite, diag::Severity::error},      // round 2
+    {fill::codes::kNoRuleSet, diag::Severity::error},         // round 2
+    {fill::codes::kNoFillUse, diag::Severity::error},         // round 2
 };
 
 // Runs `name args...` through a dispatcher over `registry` with an editor session.
@@ -124,17 +128,15 @@ TEST_CASE("the full command set registers fillgen and density and keeps Magic's 
   CHECK(registry.find("density") != nullptr);
 }
 
-TEST_CASE("the fill command stubs answer CORE-NOTIMPL-011",
+TEST_CASE("fillgen run and clear still answer CORE-NOTIMPL-011",
           "[cap:tapeout-fill-and-density][req:Fill and density commands][m13-tapeout-fill-scaffold]") {
+  // Round 2: status, recipe, nofill and every density subcommand are
+  // implemented (tests in cmd/commands_test.cpp); run and clear wait for the
+  // fill flows (tasks.md 5, 7.1).
   cmd::CommandRegistry registry;
   REQUIRE(fill::register_commands(registry));
-  for (const char* sub : {"run", "clear", "status", "recipe", "nofill"}) {
+  for (const char* sub : {"run", "clear"}) {
     const auto result = run(registry, "fillgen", {sub});
-    REQUIRE_FALSE(result.ok());
-    CHECK(result.diagnostics.front().code == kNotImplemented);
-  }
-  for (const char* sub : {"check", "rules", "report"}) {
-    const auto result = run(registry, "density", {sub});
     REQUIRE_FALSE(result.ok());
     CHECK(result.diagnostics.front().code == kNotImplemented);
   }
@@ -168,6 +170,5 @@ TEST_CASE("the fill API answers CORE-NOTIMPL-011 where unimplemented, else its d
   const auto reports = fill::write_reports(fill::DensityReport{}, fill::ReportPaths{});
   REQUIRE_FALSE(reports.ok());
   CHECK(reports.error().code == fill::codes::kDensityWrite);
-  CHECK(fill::run_cli_fill(fill::CliFillOptions{}) == fill::kCliError);
-  CHECK(fill::run_cli_density(fill::CliDensityOptions{}) == fill::kCliError);
+  CHECK(fill::cli_status(cmd::CommandResult::failure(fill::not_implemented("x"))) == fill::kCliError);
 }

@@ -31,3 +31,4 @@ HEFESTO_TAPEOUT_CODE("TAPEOUT-DENSITY-008", info, "The result of a KLayout-defin
 HEFESTO_TAPEOUT_CODE("TAPEOUT-DENSITY-009", error, "The density check was cancelled; nothing was reported.")
 HEFESTO_TAPEOUT_CODE("TAPEOUT-DENSITY-010", error, "A density report file could not be written; the reports already written stay.")
 HEFESTO_TAPEOUT_CODE("TAPEOUT-DENSITY-011", error, "No density rule set for the project's PDK, the rule-set id is unknown, or no layout is open.")
+HEFESTO_TAPEOUT_CODE("TAPEOUT-FILLGEN-011", error, "fillgen nofill names a use that is not in the cell, or no use is named or current.")
