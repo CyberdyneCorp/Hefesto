@@ -6,10 +6,16 @@ id = "DF-RUN-16"
 area = "DIGITAL"
 capability = "digital-flow-run"
 requirements = ["Launch"]
-status = "pending-r2"
+status = "fake-r2"
 round = "R2"
 gate = ""
 reference = "fake librelane (tools/golden/fake_librelane/, task 6.4)"
 comparators = ["digital-json", "diagnostics"]
-replay = "none"
-requires_commands = []
+replay = "unit"
+requires_commands = ["flow"]
+note = "Replayed by the RUN unit tests (tests/unit/digital/run/)."
+
+[[outputs]]
+path = "expected/hand/oracle.json"
+comparator = "digital-json"
+masks = []

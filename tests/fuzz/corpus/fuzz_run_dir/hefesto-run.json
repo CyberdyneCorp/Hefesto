@@ -1,0 +1,15 @@
+{
+  "argv": ["/opt/ll/bin/librelane", "--run-tag", "RUN_1", "/w/spm/config.yaml"],
+  "config": {"path": "/w/spm/config.yaml", "sha256": "aa"},
+  "ended": null,
+  "exit_status": null,
+  "hefesto_run": 1,
+  "hefesto_version": "0.0.1",
+  "inputs": {"src/spm.v": "a1"},
+  "installation": {"executable": "/opt/ll/bin/librelane", "mode": "native", "version": "3.0.17"},
+  "pdk": {"expected_commit": null, "family": "sky130", "root": "/pdks", "scl": "", "store_commit": "8afc8346", "variant": "sky130A"},
+  "skipped": [],
+  "started": "2026-11-06T14:03:09+00:00",
+  "status": "running",
+  "tag": "RUN_1"
+}

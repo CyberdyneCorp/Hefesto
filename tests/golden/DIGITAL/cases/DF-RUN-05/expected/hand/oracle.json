@@ -1,0 +1,67 @@
+{
+  "schema": 1,
+  "id": "DF-RUN-05",
+  "steps": [
+    {
+      "name": "register with pdk_hashes.yaml",
+      "mode": "cli",
+      "args": [
+        "--no-log",
+        "--diagnostics=json",
+        "-c",
+        "flow install add fake native {fake} -env FAKE_LIBRELANE_SCENARIO={work}/scenario.json -pdk-hashes {work}/pdk_hashes.yaml"
+      ],
+      "expect": {
+        "exit": 0
+      }
+    },
+    {
+      "name": "launch: the mismatch is shown and recorded",
+      "mode": "cli",
+      "args": [
+        "--no-log",
+        "--diagnostics=json",
+        "--pdk-root={work}/pdks",
+        "--flow-run",
+        "design",
+        "--allow-external-flow",
+        "-tag",
+        "RUN_PDK"
+      ],
+      "expect": {
+        "exit": 0,
+        "diagnostics": [
+          {
+            "code": "DIGITAL-RUN-012",
+            "contains": [
+              "0fe599b2",
+              "8afc8346"
+            ]
+          }
+        ],
+        "json_subset": {
+          "design/runs/RUN_PDK/hefesto-run.json": {
+            "pdk": {
+              "store_commit": "8afc8346a57fe1ab7934ba5a6056ea8b43078e71",
+              "expected_commit": "0fe599b2afb6708d281543108caf8310912f54af"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "the desktop asks before launching",
+      "mode": "unit",
+      "operation": {
+        "test": "PDK version mismatch"
+      },
+      "expect": {
+        "declined": "DIGITAL-RUN-005, no process"
+      }
+    }
+  ],
+  "facts": {
+    "headless": "--allow-external-flow confirms the warning, which is printed (Q-DIGITAL-68)",
+    "both commits": "store commit and the commit LibreLane expects, in hefesto-run.json"
+  }
+}

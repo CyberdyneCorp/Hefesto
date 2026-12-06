@@ -105,6 +105,7 @@ the area-contract functions report `CORE-NOTIMPL-012`
 | `DIGITAL-RUN-009` | error | A headless flow run needs `--allow-external-flow`; no process was started. |
 | `DIGITAL-RUN-010` | error | A run cannot be resumed with another LibreLane version or PDK than it started with. |
 | `DIGITAL-RUN-011` | warning | A rerun differs from the recorded run (inputs, configuration, version or PDK); the differences are listed. |
+| `DIGITAL-RUN-012` | info | A note about a flow run: its tag and directory at launch, its steps and status in a headless run, or a warning confirmed by `--allow-external-flow`. |
 | `DIGITAL-RUN-018` | error | A flow input limit was reached; the operation stopped. |
 | `DIGITAL-RUN-024` | warning | The login environment could not be captured; the app's environment is used. |
 | `DIGITAL-RUN-025` | error | The chosen PDK version is not the enabled version in the PDK store. |

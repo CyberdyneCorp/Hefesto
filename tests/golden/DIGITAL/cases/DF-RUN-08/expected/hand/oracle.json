@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "id": "DF-RUN-08",
+  "steps": [
+    {
+      "name": "register the fake installation",
+      "mode": "cli",
+      "args": [
+        "--no-log",
+        "--diagnostics=json",
+        "-c",
+        "flow install add fake native {fake} -env FAKE_LIBRELANE_SCENARIO={work}/scenario.json"
+      ],
+      "expect": {
+        "exit": 0
+      }
+    },
+    {
+      "name": "run six steps slowly",
+      "mode": "cli",
+      "args": [
+        "--no-log",
+        "--diagnostics=json",
+        "--pdk-root={work}/pdks",
+        "--flow-run",
+        "design",
+        "--allow-external-flow",
+        "-tag",
+        "RUN_P"
+      ],
+      "expect": {
+        "exit": 0,
+        "diagnostics": [
+          {
+            "code": "DIGITAL-RUN-012",
+            "contains": [
+              "step 1 Verilator.Lint"
+            ]
+          },
+          {
+            "code": "DIGITAL-RUN-012",
+            "contains": [
+              "run RUN_P succeeded"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "status after the end",
+      "mode": "cli",
+      "args": [
+        "--no-log",
+        "--diagnostics=json",
+        "-c",
+        "puts [flow status {work}/design/runs/RUN_P]"
+      ],
+      "expect": {
+        "exit": 0,
+        "output": [
+          "status succeeded step Yosys.Synthesis ordinal 6 finished 6 total 80 fraction 0.075 exit 0"
+        ]
+      }
+    }
+  ],
+  "facts": {
+    "fraction": "6 step directories with state_out.json / 80 Classic steps = 0.075",
+    "step naming": "<NN>-<slug>, NN padded to the digits of the step count"
+  }
+}

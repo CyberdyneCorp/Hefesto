@@ -34,6 +34,8 @@ struct Subcommand {
 [[nodiscard]] std::vector<Subcommand> flow_subcommand_table();
 /// flow_config_cmds.cpp (CONFIG, R2): the handler of `flow design`, `flow config` or `flow macro`.
 [[nodiscard]] cmd::Handler flow_config_handler(std::string_view subcommand);
+/// flow_run_cmds.cpp (RUN, R2): the handler of install, run, resume, cancel, status, runs, keep, label, delete, cleanup.
+[[nodiscard]] cmd::Handler flow_run_handler(std::string_view name);
 
 /// A handler answering CORE-NOTIMPL-012 for `<command> <subcommand>`.
 [[nodiscard]] cmd::Handler not_implemented_handler(std::string command, std::string subcommand);

@@ -1,0 +1,67 @@
+{
+  "schema": 1,
+  "id": "DF-RUN-12",
+  "steps": [
+    {
+      "name": "register the fake installation",
+      "mode": "cli",
+      "args": [
+        "--no-log",
+        "--diagnostics=json",
+        "-c",
+        "flow install add fake native {fake} -env FAKE_LIBRELANE_SCENARIO={work}/scenario.json"
+      ],
+      "expect": {
+        "exit": 0
+      }
+    },
+    {
+      "name": "rerun with the same settings",
+      "mode": "cli",
+      "args": [
+        "--no-log",
+        "--diagnostics=json",
+        "--pdk-root={work}/pdks",
+        "--flow-run",
+        "design",
+        "--allow-external-flow",
+        "-tag",
+        "RUN_NEW",
+        "-rerun",
+        "RUN_OLD"
+      ],
+      "expect": {
+        "exit": 0,
+        "diagnostics": [
+          {
+            "code": "DIGITAL-RUN-012",
+            "contains": [
+              "input src/spm.v changed"
+            ]
+          }
+        ],
+        "json_subset": {
+          "design/runs/RUN_NEW/hefesto-run.json": {
+            "inputs": {
+              "src/spm.v": "65d99aeeb1a644f1a372863ea0826b392a9f6ccef1a5fef8c5b06f9aa90d5450"
+            },
+            "status": "succeeded"
+          }
+        }
+      }
+    },
+    {
+      "name": "the desktop asks first",
+      "mode": "unit",
+      "operation": {
+        "test": "Rerun after an input changed"
+      },
+      "expect": {
+        "declined": "DIGITAL-RUN-011 listing the change, no process"
+      }
+    }
+  ],
+  "facts": {
+    "inputs": "dir::src/*.v expands to src/spm.v (Q-DIGITAL-35); its SHA-256 differs from the record"
+  }
+}

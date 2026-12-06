@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "id": "DF-RUN-04",
+  "steps": [
+    {
+      "name": "add the block to MACROS",
+      "mode": "cli",
+      "args": [
+        "--no-log",
+        "--diagnostics=json",
+        "--project=top",
+        "-c",
+        "flow macro add spm u_spm 10 20 N"
+      ],
+      "expect": {
+        "exit": 0,
+        "output": [
+          "\"spm\": {\"instances\": {\"u_spm\": {\"location\": [10, 20], \"orientation\": \"N\"}}, \"gds\": [\"dir::blocks/spm/gds/spm.gds\"], \"lef\": [\"dir::blocks/spm/lef/spm.lef\"]}"
+        ]
+      }
+    }
+  ],
+  "facts": {
+    "entry": "the spec scenario 'Add a block to MACROS'"
+  }
+}

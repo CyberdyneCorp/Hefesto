@@ -46,6 +46,11 @@ Every case has a ``digital.toml``::
   ``input/spm.gds``); the case is re-authored on the fixture once the capture PR of G1-LL is merged.
 * ``fixture-g1-ll``: reads a pruned LibreLane run under ``tests/golden/DIGITAL/fixtures/`` written by the
   ``librelane-fixtures`` job (gate G1-LL). Manifest only until that capture PR lands.
+* ``fake-r2``: round 2 DF-RUN cases. ``input/`` holds a flow design, a PDK store in the ciel layout and the
+  scenario of the fake ``librelane`` (``tools/golden/fake_librelane/``); ``cli`` cases replay through
+  ``hefesto-cli --flow-run`` and ``flow`` command lines (``{work}``, ``{fake}`` placeholders, see
+  ``digital_replay.py``), ``unit`` cases name the RUN unit test that checks them. The configuration cases
+  DF-RUN-02, -03 and -04 skip (77) until the CONFIG commands land.
 * ``pending-r2`` / ``pending-r3``: authored in round 2 (fake ``librelane``, task 6.4) or round 3. Manifest only.
 * ``live-r4``: the live cases of the ``librelane-fixtures`` job (task 6.5). Manifest only.
 
@@ -104,7 +109,7 @@ PDK = {"family": "sky130", "variant": "sky130A", "version": "5740c4a81c42f9fe4af
        "scl": "sky130_fd_sc_hd"}
 GF_PDK = {"name": "gf180mcuD", "version": "5740c4a81c42f9fe4af5ef2ee258a99151053d28"}
 UNIT_UM = 0.005  # one sky130A internal unit in microns (magscale 1 2 of a 0.01 µm lambda)
-STATUSES = ("hand-r1", "magic-g1", "fixture-g1-ll", "pending-r2", "pending-r3", "live-r4")
+STATUSES = ("hand-r1", "magic-g1", "fixture-g1-ll", "fake-r2", "pending-r2", "pending-r3", "live-r4")
 REPLAYS = ("cli", "unit", "capture", "none")
 CLI = ["--no-log", "--diagnostics=json"]
 FIXTURE_RUNS = "tests/golden/DIGITAL/fixtures/librelane-3.0.17/sky130A"
@@ -382,6 +387,33 @@ def hand_case(case_id: str, reference: str, comparators: list[str], replay: str,
 
 def macros_config(entries: dict) -> bytes:
     return jdump({"DESIGN_NAME": "top", "MACROS": entries}, indent=4)
+
+
+def df_imp_01() -> DigitalCase:
+    """The spm run fixture's final/ imported (gate G1-LL met: capture PR #176 merged)."""
+    final = REPO / FIXTURE_RUNS / "spm" / "runs" / "fixture" / "final"
+    copies = {"gds/spm.gds": final / "gds" / "spm.gds", "lef/spm.lef": final / "lef" / "spm.lef",
+              "vh/spm.vh": final / "vh" / "spm.vh", "pnl/spm.pnl.v": final / "pnl" / "spm.pnl.v"}
+    files = {"input/project/hefesto.project": project_file()}
+    expect = {"exit": 0,
+              "files": {f"project/blocks/spm/{rel}": {"sha256": sha256(src.read_bytes()), "bytes": src.stat().st_size}
+                        for rel, src in copies.items()},
+              "json_subset": {"project/blocks/spm/block.json": {"hefesto_block": 1, "name": "spm",
+                                                                "representation": "full"}},
+              "absent": ["project/blocks/spm/render", "project/blocks/.spm.tmp"]}
+    steps = [cli_step("import the fixture's final/",
+                      ["--project=project", "--block-import", "{repo}/" + FIXTURE_RUNS + "/spm/runs/fixture/final"],
+                      expect)]
+    facts = {"source": f"{FIXTURE_RUNS}/spm/runs/fixture/final (LibreLane 3.0.17, sky130A, Classic flow)",
+             "views": "gds primary (klayout_gds and mag_gds attachments), lef, def, mag, nl, pnl, vh, spice, sdc, "
+                      "json_h, lib/sdf/spef corner folders; render/ and metrics.csv are not views",
+             "copies": "byte-identical to the fixture files"}
+    case = hand_case("DF-IMP-01", "hand oracle on the spm run fixture (manifest, stored views and corner folders)",
+                     ["digital-json", "file hashes"], "cli", files, steps, facts,
+                     note=f"Reads {FIXTURE_RUNS}/spm/runs/fixture/final ({{repo}} in the step arguments).")
+    case.status = "fixture-g1-ll"
+    case.gate = "G1-LL"
+    return case
 
 
 def df_imp_02() -> DigitalCase:
@@ -920,6 +952,294 @@ def df_ms_14(row: Row) -> DigitalCase:
                             "in round 1, replayed against Hefesto's macro export in round 3.")
 
 
+FAKE = "fake librelane (tools/golden/fake_librelane/, task 6.4)"
+
+
+# --- R2 DF-RUN cases: the fake librelane (tools/golden/fake_librelane/, task 6.4) -------------------------------
+
+RUN_PDK_HASH = "8afc8346a57fe1ab7934ba5a6056ea8b43078e71"  # LibreLane 3.0.17's pdk_hashes.yaml sky130 entry
+RUN_CONFIG = jdump({"DESIGN_NAME": "spm", "VERILOG_FILES": "dir::src/*.v", "CLOCK_PORT": "clk", "CLOCK_PERIOD": 10},
+                   indent=4)
+RUN_SPM_V = text("module spm(input clk, input a, output y);\nendmodule\n")
+RUN_INSTALL = "flow install add fake native {fake} -env FAKE_LIBRELANE_SCENARIO={work}/scenario.json"
+RUN_PDK_ARG = "--pdk-root={work}/pdks"
+RUN_NOTE = ("Replayed through hefesto-cli against tools/golden/fake_librelane/ (scenario.json); HOME stays in the "
+            "scratch copy, so the registered installation lives there.")
+
+
+def run_store(hash_: str = RUN_PDK_HASH) -> dict[str, bytes]:
+    """sky130A enabled in a ciel layout under input/pdks (what the PDK manager reads)."""
+    variant = f"input/pdks/ciel/sky130/versions/{hash_}/sky130A"
+    return {"input/pdks/ciel/sky130/current": text(hash_ + "\n"),
+            f"{variant}/libs.tech/magic/sky130A.tech": text("tech sky130A (DF fixture)\n"),
+            f"{variant}/libs.ref/sky130_fd_sc_hd/lef/sky130_fd_sc_hd.lef": text("VERSION 5.7 ;\n")}
+
+
+def run_design(scenario: dict, prefix: str = "input/design") -> dict[str, bytes]:
+    return {f"{prefix}/config.json": RUN_CONFIG, f"{prefix}/src/spm.v": RUN_SPM_V,
+            "input/scenario.json": jdump(scenario), **run_store()}
+
+
+def flow_run(tag: str, *options: str) -> list[str]:
+    return [RUN_PDK_ARG, "--flow-run", "design", "--allow-external-flow", "-tag", tag, *options]
+
+
+def install_step(expect: dict | None = None) -> dict:
+    return cli_step("register the fake installation", ["-c", RUN_INSTALL], expect or {"exit": 0})
+
+
+def run_case(case_id: str, replay: str, files: dict[str, bytes], steps: list[dict], facts: dict, *,
+             reference: str = FAKE, comparators: list[str] | None = None, note: str = RUN_NOTE,
+             requires: list[str] | None = None) -> DigitalCase:
+    value = {"schema": 1, "id": case_id, "steps": steps, "facts": facts}
+    all_files = {**files, "expected/hand/oracle.json": jdump(value)}
+    return DigitalCase(case_id, "fake-r2", "R2", reference, comparators or ["digital-json", "diagnostics"], replay,
+                       note=note, requires_commands=requires or ["flow"], files=all_files,
+                       outputs=[("expected/hand/oracle.json", "digital-json", [])])
+
+
+def record_subset(status: str, exit_status: int) -> dict:
+    return {"hefesto_run": 1, "status": status, "exit_status": exit_status,
+            "installation": {"executable": "{fake}", "mode": "native", "version": "3.0.17"},
+            "pdk": {"variant": "sky130A", "store_commit": RUN_PDK_HASH, "root": "{work}/pdks"}}
+
+
+def df_run_01() -> DigitalCase:
+    files = {**run_design({"version": "3.0.17"}), "input/scenario-untested.json": jdump({"version": "3.1.0"})}
+    untested = "flow install add newer native {fake} -env FAKE_LIBRELANE_SCENARIO={work}/scenario-untested.json"
+    steps = [cli_step("register and list", ["-c", RUN_INSTALL + "; puts [flow install list]"],
+                      {"exit": 0, "output": ["name fake mode native target {fake} version 3.0.17 tested 1"]}),
+             cli_step("an untested version is recorded with a warning", ["-c", untested],
+                      {"exit": 0, "diagnostics": [diag("DIGITAL-RUN-003", "3.1.0", "3.0.17")]}),
+             unit_step("the first run asks once per installation and version",
+                       {"test": "Untested version"}, {"asked": ["DIGITAL-RUN-003"], "asked_again": []})]
+    facts = {"version": "the trimmed --bare-version output (3.0.17\\n -> 3.0.17)",
+             "tested set": "exact list {3.0.17} compiled in (Q-DIGITAL-19)"}
+    return run_case("DF-RUN-01", "cli", files, steps, facts)
+
+
+def df_run_05() -> DigitalCase:
+    files = {**run_design({"steps": 2, "step_delay": 0.01}),
+             "input/pdk_hashes.yaml": text("sky130: 0fe599b2afb6708d281543108caf8310912f54af\n")}
+    install = RUN_INSTALL + " -pdk-hashes {work}/pdk_hashes.yaml"
+    steps = [cli_step("register with pdk_hashes.yaml", ["-c", install], {"exit": 0}),
+             cli_step("launch: the mismatch is shown and recorded", flow_run("RUN_PDK"),
+                      {"exit": 0, "diagnostics": [diag("DIGITAL-RUN-012", "0fe599b2", RUN_PDK_HASH[:8])],
+                       "json_subset": {"design/runs/RUN_PDK/hefesto-run.json": {
+                           "pdk": {"store_commit": RUN_PDK_HASH,
+                                   "expected_commit": "0fe599b2afb6708d281543108caf8310912f54af"}}}}),
+             unit_step("the desktop asks before launching", {"test": "PDK version mismatch"},
+                       {"declined": "DIGITAL-RUN-005, no process"})]
+    facts = {"headless": "--allow-external-flow confirms the warning, which is printed (Q-DIGITAL-68)",
+             "both commits": "store commit and the commit LibreLane expects, in hefesto-run.json"}
+    return run_case("DF-RUN-05", "cli", files, steps, facts)
+
+
+def df_run_06() -> DigitalCase:
+    steps = [install_step(),
+             cli_step("launch", flow_run("RUN_2026-11-06_14-03-09"),
+                      {"exit": 0, "json_subset": {"design/runs/RUN_2026-11-06_14-03-09/fake-argv.json": {
+                          "argv": ["--manual-pdk", "--pdk-root", "{work}/pdks", "--pdk", "sky130A", "--run-tag",
+                                   "RUN_2026-11-06_14-03-09", "{work}/design/config.json"],
+                          "cwd": "{work}/design", "PDK_ROOT": "{work}/pdks", "PDK": "sky130A"}}}),
+             cli_step("same tag again: collision suffix", flow_run("RUN_2026-11-06_14-03-09"),
+                      {"exit": 0, "json_subset": {"design/runs/RUN_2026-11-06_14-03-09_2/fake-argv.json": {
+                          "cwd": "{work}/design"}}}),
+             unit_step("tag from the injected clock", {"test": "Argument vector for a native run; Tag collision"},
+                       {"tag": "RUN_2026-11-06_14-03-09", "collision": "RUN_2026-11-06_14-03-09_2"})]
+    facts = {"argument vector": "<exe> --manual-pdk --pdk-root <root> --pdk <variant> [--scl] --run-tag <tag> <config>",
+             "working directory": "the design directory", "environment": "login environment + PDK_ROOT, PDK"}
+    return run_case("DF-RUN-06", "cli", run_design({"steps": 1, "step_delay": 0}), steps, facts)
+
+
+def df_run_07() -> DigitalCase:
+    files = {**run_design({"steps": 4, "step_delay": 0.01, "fail_at": 3}),
+             "input/scenario-resume.json": jdump({"steps": 4, "step_delay": 0.01})}
+    resume_install = "flow install add fake native {fake} -env FAKE_LIBRELANE_SCENARIO={work}/scenario-resume.json"
+    steps = [install_step(),
+             cli_step("first run stops at step 3", flow_run("RUN_R"), {"exit": 10}),
+             cli_step("switch the fake to a scenario that completes", ["-c", resume_install], {"exit": 0}),
+             cli_step("resume with the existing tag",
+                      [RUN_PDK_ARG, "--flow-run", "design", "--allow-external-flow", "-resume", "RUN_R"],
+                      {"exit": 0, "diagnostics": [diag("DIGITAL-RUN-012", "run RUN_R succeeded")],
+                       "absent": ["design/runs/RUN_R_2"],
+                       "json_subset": {"design/runs/RUN_R/fake-argv.json": {
+                           "argv": ["--manual-pdk", "--pdk-root", "{work}/pdks", "--pdk", "sky130A", "--run-tag",
+                                    "RUN_R", "{work}/design/config.json"]}}})]
+    facts = {"resume": "--run-tag <existing tag>; LibreLane continues after the last step with state_out.json",
+             "no new directory": "runs/ keeps RUN_R only"}
+    return run_case("DF-RUN-07", "cli", files, steps, facts)
+
+
+def df_run_08() -> DigitalCase:
+    steps = [install_step(),
+             cli_step("run six steps slowly", flow_run("RUN_P"),
+                      {"exit": 0, "diagnostics": [diag("DIGITAL-RUN-012", "step 1 Verilator.Lint"),
+                                                  diag("DIGITAL-RUN-012", "run RUN_P succeeded")]}),
+             cli_step("status after the end", ["-c", "puts [flow status {work}/design/runs/RUN_P]"],
+                      {"exit": 0, "output": ["status succeeded step Yosys.Synthesis ordinal 6 finished 6 total 80 "
+                                             "fraction 0.075 exit 0"]})]
+    facts = {"fraction": "6 step directories with state_out.json / 80 Classic steps = 0.075",
+             "step naming": "<NN>-<slug>, NN padded to the digits of the step count"}
+    return run_case("DF-RUN-08", "cli", run_design({"steps": 6, "step_delay": 0.6}), steps, facts)
+
+
+def df_run_09() -> DigitalCase:
+    files = {**run_design({"steps": 2, "step_delay": 0}),
+             "input/s-errors.json": jdump({"steps": 2, "step_delay": 0, "exit": 1, "deferred_error": True}),
+             "input/s-failed.json": jdump({"steps": 3, "step_delay": 0, "fail_at": 2})}
+    reinstall = "flow install add fake native {fake} -env FAKE_LIBRELANE_SCENARIO={work}/%s"
+    steps = [install_step(),
+             cli_step("exit 0 with final/: succeeded", flow_run("RUN_OK"),
+                      {"exit": 0, "json_subset": {"design/runs/RUN_OK/hefesto-run.json": record_subset("succeeded", 0)}}),
+             cli_step("deferred error", ["-c", reinstall % "s-errors.json"], {"exit": 0}),
+             cli_step("exit 1 with final/ and error.log: completed with errors", flow_run("RUN_ERR"),
+                      {"exit": 10, "json_subset": {"design/runs/RUN_ERR/hefesto-run.json":
+                                                   record_subset("completed with errors", 1)}}),
+             cli_step("failing run", ["-c", reinstall % "s-failed.json"], {"exit": 0}),
+             cli_step("exit 1 without final/: failed", flow_run("RUN_FAIL"),
+                      {"exit": 10, "json_subset": {"design/runs/RUN_FAIL/hefesto-run.json": record_subset("failed", 1)}})]
+    facts = {"rule": "Q-DIGITAL-27: structural, no message text matched"}
+    return run_case("DF-RUN-09", "cli", files, steps, facts)
+
+
+def df_run_10() -> DigitalCase:
+    steps = [unit_step("cancel a run that ignores interrupt and termination", {"test": "Cancel during routing"},
+                       {"signals": [["interrupt", 0], ["terminate", 10000], ["kill", 20000]], "status": "cancelled",
+                        "run directory": "kept"}),
+             unit_step("the same sequence on a real process group", {"test": "POSIX host: the cancellation sequence "
+                                                                              "on a real group"},
+                       {"signals": ["interrupt", "terminate"], "exit": 143})]
+    facts = {"schedule": "interrupt, 10 s, terminate, 10 s, kill, to the process group (Q-DIGITAL-26)",
+             "fake": "scenario {\"hang_at\": n, \"signals\": {\"SIGINT\": \"ignore\", \"SIGTERM\": \"ignore\"}} logs "
+                     "each signal with a timestamp in fake-events.jsonl"}
+    return run_case("DF-RUN-10", "unit", run_design({"steps": 50, "hang_at": 44,
+                                                     "signals": {"SIGINT": "ignore", "SIGTERM": "ignore"}}),
+                    steps, facts)
+
+
+def df_run_11() -> DigitalCase:
+    files = {**run_design({}), "input/design/runs/RUN_a/flow.log": text("a\n"),
+             "input/design/runs/RUN_b/flow.log": text("b\n"), "input/design/runs/RUN_c/flow.log": text("c\n"),
+             "expected/hand/digital.json": jdump({"kept": ["RUN_a"], "labels": {"RUN_a": "baseline"}})}
+    steps = [cli_step("label and keep", ["-c", "flow label {work}/design/runs/RUN_a baseline; "
+                                               "flow keep {work}/design/runs/RUN_a"],
+                      {"exit": 0, "json": {"design/.hefesto/digital.json": {"expected": "expected/hand/digital.json",
+                                                                             "comparator": "digital-json"}},
+                       "files": {"design/runs/RUN_a/flow.log": {"sha256": sha256(text("a\n")), "bytes": 2}}}),
+             cli_step("delete without confirmation", ["-c", "flow delete {work}/design/runs/RUN_b"],
+                      {"exit": 1, "diagnostics": [diag("CMD-USAGE-001", "nothing was deleted")]}),
+             cli_step("delete confirmed", ["-c", "flow delete {work}/design/runs/RUN_b -yes"],
+                      {"exit": 0, "absent": ["design/runs/RUN_b"]}),
+             cli_step("clean up runs older than 0 days, confirmed", ["-c", "puts [flow cleanup {work}/design 0 -yes]"],
+                      {"exit": 0, "output": ["deleted RUN_c proposed {}"], "absent": ["design/runs/RUN_c"],
+                       "files": {"design/runs/RUN_a/flow.log": {"sha256": sha256(text("a\n")), "bytes": 2}}}),
+             unit_step("second run on the same design", {"test": "Second run on the same design"},
+                       {"diagnostic": "DIGITAL-RUN-006 naming the active run"})]
+    facts = {"labels": "in .hefesto/digital.json, sorted keys, two spaces; nothing in runs/<tag>/ changes",
+             "confirmation": "-yes or the prompt; headless without -yes deletes nothing"}
+    return run_case("DF-RUN-11", "cli", files, steps, facts)
+
+
+def df_run_12() -> DigitalCase:
+    files = run_design({"steps": 1, "step_delay": 0})
+    record = {"argv": [], "config": {"path": "{work}/design/config.json", "sha256": sha256(RUN_CONFIG)},
+              "ended": "2026-11-06T14:10:00+00:00", "exit_status": 0, "hefesto_run": 1, "hefesto_version": "0.0.1",
+              "inputs": {"src/spm.v": "a1" + "0" * 62},
+              "installation": {"executable": "fake", "mode": "native", "version": "3.0.17"},
+              "pdk": {"expected_commit": None, "family": "sky130", "root": "pdks", "scl": "",
+                      "store_commit": RUN_PDK_HASH, "variant": "sky130A"},
+              "skipped": [], "started": "2026-11-06T14:03:09+00:00", "status": "succeeded", "tag": "RUN_OLD"}
+    files["input/design/runs/RUN_OLD/hefesto-run.json"] = jdump(record)
+    steps = [install_step(),
+             cli_step("rerun with the same settings", flow_run("RUN_NEW", "-rerun", "RUN_OLD"),
+                      {"exit": 0, "diagnostics": [diag("DIGITAL-RUN-012", "input src/spm.v changed")],
+                       "json_subset": {"design/runs/RUN_NEW/hefesto-run.json": {
+                           "inputs": {"src/spm.v": sha256(RUN_SPM_V)}, "status": "succeeded"}}}),
+             unit_step("the desktop asks first", {"test": "Rerun after an input changed"},
+                       {"declined": "DIGITAL-RUN-011 listing the change, no process"})]
+    facts = {"inputs": "dir::src/*.v expands to src/spm.v (Q-DIGITAL-35); its SHA-256 differs from the record"}
+    return run_case("DF-RUN-12", "cli", files, steps, facts)
+
+
+def df_run_13() -> DigitalCase:
+    steps = [install_step(),
+             cli_step("headless without --allow-external-flow",
+                      [RUN_PDK_ARG, "--flow-run", "design", "-tag", "RUN_X"],
+                      {"exit": 1, "diagnostics": [diag("DIGITAL-RUN-009", "--allow-external-flow")],
+                       "absent": ["design/runs", "design/.hefesto"]}),
+             cli_step("a command-line run with nobody to ask for consent",
+                      [RUN_PDK_ARG, "-c", "flow run {work}/design"],
+                      {"exit": 1, "diagnostics": [diag("DIGITAL-RUN-007", "your permissions")],
+                       "absent": ["design/runs"]}),
+             unit_step("first run asks for consent; agent needs approval; root refused",
+                       {"test": "First run asks for consent; Agent starts a run; Running as root is refused"},
+                       {"codes": ["DIGITAL-RUN-007", "DIGITAL-RUN-007", "DIGITAL-RUN-008"]})]
+    facts = {"consent": "per (installation version, canonical design path) in user settings (Q-DIGITAL-22)",
+             "headless": "only with --allow-external-flow"}
+    return run_case("DF-RUN-13", "cli", run_design({"steps": 1}), steps, facts)
+
+
+def df_run_unit(case_id: str, test: str, expect: dict, facts: dict) -> DigitalCase:
+    return run_case(case_id, "unit", {}, [unit_step(test, {"test": test}, expect)], facts,
+                    note="Replayed by the RUN unit tests (tests/unit/digital/run/).")
+
+
+def df_run_config(case_id: str, files: dict[str, bytes], steps: list[dict], facts: dict) -> DigitalCase:
+    return run_case(case_id, "cli", files, steps, facts, requires=["flow"],
+                    note="Configuration case: replays once the CONFIG workstream's `flow design|config|macro` "
+                         "commands land (CORE-NOTIMPL-012 until then: skipped, 77).")
+
+
+def df_run_02() -> DigitalCase:
+    expected = text('{\n    "DESIGN_NAME": "counter",\n    "VERILOG_FILES": [\n        "dir::src/counter.v"\n    ],\n'
+                    '    "CLOCK_PORT": "clk",\n    "CLOCK_PERIOD": 10\n}\n')
+    steps = [cli_step("new flow design", ["-c", "flow design new {work}/counter -verilog src/counter.v -clock clk "
+                                                "-period 10 -format json"],
+                      {"exit": 0, "files": {"counter/config.json": {"sha256": sha256(expected), "bytes": len(expected)}}})]
+    return df_run_config("DF-RUN-02", {"input/.keep": b"", "expected/hand/config.json": expected}, steps,
+                         {"text": "four keys, VERILOG_FILES with dir::, JSON four spaces, one LF (Q-DIGITAL-8)"})
+
+
+def df_run_03() -> DigitalCase:
+    source = (REPO / FIXTURE_RUNS / "spm" / "config.yaml").read_bytes()
+    edited = source.replace(b"  FP_CORE_UTIL: 45\n", b"  FP_CORE_UTIL: 40\n", 1)
+    steps = [cli_step("edit one key", ["-c", "flow config set {work}/spm/config.yaml pdk::sky130*.FP_CORE_UTIL 40"],
+                      {"exit": 0, "files": {"spm/config.yaml": {"sha256": sha256(edited), "bytes": len(edited)}}})]
+    return df_run_config("DF-RUN-03", {"input/spm/config.yaml": source, "expected/hand/config.yaml": edited}, steps,
+                         {"diff": "one value 45 -> 40; dir:: values, the pdk::/scl:: sections and comments unchanged"})
+
+
+def df_run_04() -> DigitalCase:
+    entry = text('"spm": {"instances": {"u_spm": {"location": [10, 20], "orientation": "N"}}, '
+                 '"gds": ["dir::blocks/spm/gds/spm.gds"], "lef": ["dir::blocks/spm/lef/spm.lef"]}')
+    steps = [cli_step("add the block to MACROS", ["--project=top", "-c", "flow macro add spm u_spm 10 20 N"],
+                      {"exit": 0, "output": [entry.decode()]})]
+    files = {"input/top/config.json": jdump({"DESIGN_NAME": "top"}, indent=4),
+             **_stored_spm_project("input/top")}
+    return df_run_config("DF-RUN-04", files, steps, {"entry": "the spec scenario 'Add a block to MACROS'"})
+
+
+RUN_CASES = {
+    "DF-RUN-01": df_run_01, "DF-RUN-02": df_run_02, "DF-RUN-03": df_run_03, "DF-RUN-04": df_run_04,
+    "DF-RUN-05": df_run_05, "DF-RUN-06": df_run_06, "DF-RUN-07": df_run_07, "DF-RUN-08": df_run_08,
+    "DF-RUN-09": df_run_09, "DF-RUN-10": df_run_10, "DF-RUN-11": df_run_11, "DF-RUN-12": df_run_12,
+    "DF-RUN-13": df_run_13,
+    "DF-RUN-14": lambda: df_run_unit("DF-RUN-14", "Run requested on iPad",
+                                     {"diagnostic": "DIGITAL-RUN-001", "written": []},
+                                     {"platform": "iPadOS flag on the desktop build (Q-DIGITAL-1)"}),
+    "DF-RUN-16": lambda: df_run_unit("DF-RUN-16", "Login environment from env -0, fallback with DIGITAL-RUN-024",
+                                     {"PATH": "/nix/var/nix/profiles/default/bin:/usr/bin",
+                                      "hang": "DIGITAL-RUN-024 after 10 s (injected pacer)"},
+                                     {"shell": "<shell> -l -c 'env -0', empty standard input, 10 s (Q-DIGITAL-24)"}),
+    "DF-RUN-17": lambda: df_run_unit("DF-RUN-17", "Detached run re-attached by PID and start time",
+                                     {"alive": "re-attached, running", "pid reused": "ended, not attached"},
+                                     {"record": "process.json: pid, pgid, start time (Q-DIGITAL-23); also the POSIX "
+                                                "host test 'POSIX host: re-attach by PID and start time, PID-reuse "
+                                                "guard'"}),
+}
+
+
 # --- the other cases: manifests only -----------------------------------------------------------------------------
 
 def planned(case_id: str, status: str, round_: str, reference: str, comparators: list[str], gate: str = "",
@@ -927,16 +1247,7 @@ def planned(case_id: str, status: str, round_: str, reference: str, comparators:
     return DigitalCase(case_id, status, round_, reference, comparators, "none", gate=gate, note=note)
 
 
-FAKE = "fake librelane (tools/golden/fake_librelane/, task 6.4)"
 PLANNED = {
-    "DF-IMP-01": ("fixture-g1-ll", "R1", "hand oracle on the spm run fixture (manifest, stored views and corner folders)",
-                  ["digital-json", "file hashes"], "G1-LL",
-                  f"Reads {FIXTURE_RUNS}/spm/ once the librelane-fixtures capture PR is merged; the oracle is then "
-                  "derived from the fixture's final/ listing."),
-    **{f"DF-RUN-{n:02d}": ("pending-r2", "R2", FAKE, ["digital-json", "diagnostics"], "", "")
-       for n in (1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 16, 17)},
-    "DF-RUN-03": ("pending-r2", "R2", "byte diff against the source config.yaml of the spm fixture",
-                  ["text diff limited to one value"], "G1-LL", ""),
     "DF-RUN-15": ("live-r4", "R4", "LibreLane Classic flow on spm in the capture image (librelane-fixtures job)",
                   ["status succeeded", "digital-json:tol (hefesto-output-determinism)"], "", "Live case (task 6.5)."),
     **{f"DF-RES-{n:02d}": ("pending-r3", "R3", "the captured LibreLane spm runs (final/metrics.json, lvs.netgen.json)",
@@ -957,11 +1268,12 @@ PLANNED = {
     "DF-MS-10": ("pending-r3", "R3", "DF-MS-13", ["lvs_canonical"], "G1-MAGIC", ""),
 }
 
-HAND = {"DF-IMP-02": df_imp_02, "DF-IMP-03": df_imp_03, "DF-IMP-04": df_imp_04, "DF-IMP-05": df_imp_05,
+HAND = {"DF-IMP-01": df_imp_01, "DF-IMP-02": df_imp_02, "DF-IMP-03": df_imp_03, "DF-IMP-04": df_imp_04, "DF-IMP-05": df_imp_05,
         "DF-IMP-06": df_imp_06, "DF-IMP-07": df_imp_07, "DF-IMP-08": df_imp_08, "DF-IMP-09": df_imp_09,
         "DF-IMP-10": df_imp_10, "DF-IMP-11": df_imp_11, "DF-IMP-12": df_imp_12, "DF-IMP-13": df_imp_13,
         "DF-IMP-14": df_imp_14, "DF-IMP-15": df_imp_15, "DF-IMP-18": df_imp_18, "DF-IMP-19": df_imp_19,
         "DF-MS-01": df_ms_01, "DF-MS-02": df_ms_02, "DF-MS-03": df_ms_03, "DF-MS-11": df_ms_11}
+HAND.update(RUN_CASES)  # round 2: the fake-librelane cases (status fake-r2)
 MAGIC = {"DF-IMP-16": df_imp_16, "DF-IMP-17": df_imp_17, "DF-MS-12": df_ms_12, "DF-MS-13": df_ms_13,
          "DF-MS-14": df_ms_14}
 

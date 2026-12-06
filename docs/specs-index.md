@@ -3,7 +3,7 @@
 Normative specs live in `openspec/specs/`; conventions in `docs/spec-conventions.md`; delivery plan in `docs/roadmap.md`.
 Each area has an open-questions log (`docs/decisions/open-questions/<AREA>.md`) and a golden-case inventory (`tests/golden/<AREA>/CASES.md`).
 
-**Totals:** 163 capabilities, 2026 requirements, 4273 scenarios, 1350 open questions.
+**Totals:** 163 capabilities, 2026 requirements, 4281 scenarios, 1350 open questions.
 
 ## Hefesto product (native)
 
@@ -239,7 +239,7 @@ Open questions: [56](decisions/open-questions/DIGITAL.md) · Golden cases: [CASE
 | [`digital-flow-block-import`](../openspec/specs/digital-flow-block-import/spec.md) | 15 | 31 | Defines how Hefesto imports hardened digital blocks (macros) produced by the open digital flow (LibreLane, formerly OpenLane 2, built on OpenROAD) so that they can be viewed, place… |
 | [`digital-flow-mixed-signal`](../openspec/specs/digital-flow-mixed-signal/spec.md) | 10 | 15 | Defines how hardened digital blocks (capability `digital-flow-block-import`) are used inside analog and top-level layouts in Hefesto: placing block instances, connecting their supp… |
 | [`digital-flow-results`](../openspec/specs/digital-flow-results/spec.md) | 14 | 17 | Defines how Hefesto presents the results of a LibreLane run: the run summary, the metrics, the logs, the sign-off reports (DRC, LVS, antenna) mapped onto layout locations, the fina… |
-| [`digital-flow-run`](../openspec/specs/digital-flow-run/spec.md) | 19 | 25 | Defines how the Hefesto desktop app configures and launches the open digital flow (LibreLane, built on Yosys, OpenROAD, Magic, KLayout and Netgen) as an external process. It covers… |
+| [`digital-flow-run`](../openspec/specs/digital-flow-run/spec.md) | 19 | 33 | Defines how the Hefesto desktop app configures and launches the open digital flow (LibreLane, built on Yosys, OpenROAD, Magic, KLayout and Netgen) as an external process. It covers… |
 
 ## Plugin API (PLUGIN)
 

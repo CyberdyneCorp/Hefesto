@@ -96,6 +96,7 @@ foreach(_mcp_fuzz IN ITEMS fuzz_mcp_arguments fuzz_mcp_uri)
     list(APPEND HEFESTO_FUZZ_TARGETS ${_mcp_fuzz})
   endif()
 endforeach()
+list(APPEND HEFESTO_FUZZ_TARGETS fuzz_run_dir)  # run-directory and .hefesto files (digital-flow-run; m10-digital-flow D17)
 
 if(HEFESTO_BUILD_FUZZ)
   include(CheckCXXSourceCompiles)

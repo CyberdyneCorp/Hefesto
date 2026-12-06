@@ -1,0 +1,5 @@
+{
+  "steps": 4,
+  "step_delay": 0.01,
+  "fail_at": 3
+}
