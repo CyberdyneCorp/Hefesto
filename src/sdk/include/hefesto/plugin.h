@@ -267,7 +267,7 @@ typedef struct hf_format_desc {
   int32_t data_kind;
   hf_str id;
   hf_str display_name;
-  const hf_str* extensions;
+  const hf_str* extensions; /* each a dot plus 1-16 of [a-z0-9_-] (".csv"); at most 32 (Q-PLUGIN-36, -37) */
   uint32_t extension_count;
   uint32_t reserved0;
 } hf_format_desc;

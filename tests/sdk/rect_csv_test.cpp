@@ -153,7 +153,7 @@ TEST_CASE("rect-csv-io: the importer paints each row through run_command, in int
   REQUIRE(host.load(&hf_plugin_entry_example) == HF_OK);
   REQUIRE(host.formats.size() == 2);
   CHECK(host.formats[0].id == "example.rect-csv");
-  CHECK(host.formats[0].extensions == std::vector<std::string>{"csv"});
+  CHECK(host.formats[0].extensions == std::vector<std::string>{".csv"});
   CHECK(host.formats[0].data_kind == HF_DATA_LAYOUT);
 
   REQUIRE(host.import("example.rect-csv",

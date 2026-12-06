@@ -47,7 +47,7 @@ class RectCsv final : public hf::Plugin {
   RectCsv() : hf::Plugin("example") {}
 
   hf::Result<void> init(hf::Host& host) override {
-    const hf::Format format{"example.rect-csv", "Rectangle CSV", {"csv"}, HF_DATA_LAYOUT};
+    const hf::Format format{"example.rect-csv", "Rectangle CSV", {".csv"}, HF_DATA_LAYOUT};
     hf::Result<void> r = add_importer(host, format, &RectCsv::import);
     if (!r.ok()) return r;
     return add_exporter(host, format, &RectCsv::export_cell);
