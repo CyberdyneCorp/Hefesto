@@ -125,12 +125,20 @@ TEST_CASE("Undo a wrap", "[cap:tapeout-seal-ring][req:Wrap chip for every recipe
   const auto undone = c.run("undo");
   INFO(test::first_code(undone) << ": " << test::first_text(undone));
   REQUIRE(undone.ok());
-  const db::CellDef* sealed = c.editor.cells.find("chip_sealed");
-  // The wrap's placements are one undo step: after one undo the sealed cell
-  // holds neither the ring nor the chip; the files stay on disk.
-  CHECK((sealed == nullptr || sealed->uses().empty()));
+  // The wrap is one undo step: after one undo `chip_sealed` and the ring
+  // cells it read are gone, `chip` is kept and the files stay on disk.
+  CHECK(c.editor.cells.find("chip_sealed") == nullptr);
+  CHECK(c.editor.cells.find("advSeal_6um_gen") == nullptr);
+  CHECK(c.editor.cells.find("seal_ring_corner_abstract") == nullptr);
+  CHECK(c.editor.cells.find("chip") != nullptr);
   CHECK(c.exists("advSeal_6um_gen.gds"));
   CHECK(c.exists("advSeal_6um_gen.mag"));
+  // Redo makes them again, the ring and the chip placed as before.
+  REQUIRE(c.run("redo").ok());
+  const db::CellDef* sealed = c.editor.cells.find("chip_sealed");
+  REQUIRE(sealed != nullptr);
+  CHECK(use_of(*sealed, "advSeal_6um_gen") != nullptr);
+  CHECK(use_of(*sealed, "chip") != nullptr);
 }
 
 TEST_CASE("wrap refuses the program's own ring and unknown recipes", "[cap:tapeout-seal-ring][req:Seal ring command]") {

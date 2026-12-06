@@ -8,17 +8,21 @@
 // ring, `getcell` it and the chip into `<top>_sealed`): `cellname create`,
 // `load`, then `getcell ... child <refpoint> parent <point>` for the ring
 // at the origin and the chip at the recipe's inner offset. `wrap_chip`
-// merges the steps into the running command's one undo step; `seal_into`
-// runs them with undo recording suspended.
+// runs them as `seal_into` does (undo recording suspended) and records one
+// undo step that deletes the cells it made (def::detail::CreatedCellEvent,
+// shared with the DEF reader and the digital detach).
 // Owner: WRAP.
 
 #include "hefesto/tapeout/sealring/place/place.hpp"
 
 #include <cmath>
+#include <memory>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
 
+#include "def/read/undo.hpp"
 #include "hefesto/cmd/context.hpp"
 #include "hefesto/cmd/registry.hpp"
 #include "hefesto/db/cell.hpp"
@@ -152,6 +156,36 @@ diag::Outcome<WrapResult> seal_steps(cmd::CommandContext& ctx, editor::EditorSta
   return WrapResult{sealed, *found};
 }
 
+std::set<std::string> cell_names(const editor::EditorState& editor) {
+  std::set<std::string> names;
+  editor.cells.for_each([&](db::CellDef& def) { names.insert(def.name()); });
+  return names;
+}
+
+// The cells made since `before` under `root`, children before parents.
+void post_order(db::CellDef& def, const std::set<std::string>& before, std::set<const db::CellDef*>& seen,
+                std::vector<db::CellDef*>& out) {
+  if (before.contains(def.name()) || !seen.insert(&def).second) {
+    return;
+  }
+  for (const auto& use : std::as_const(def).uses()) {
+    if (use->def != nullptr) {
+      post_order(*use->def, before, seen, out);
+    }
+  }
+  out.push_back(&def);
+}
+
+std::vector<db::CellDef*> created_cells(const editor::EditorState& editor, const std::set<std::string>& before,
+                                        const std::string& root) {
+  std::vector<db::CellDef*> out;
+  std::set<const db::CellDef*> seen;
+  if (db::CellDef* top = editor.cells.find(root); top != nullptr) {
+    post_order(*top, before, seen, out);
+  }
+  return out;
+}
+
 }  // namespace
 
 db::Coord ring_band_nm(const Recipe& recipe) noexcept {
@@ -212,17 +246,21 @@ diag::Outcome<GeneratedRing> generate_ring(const Recipe& recipe, const RingReque
 
 diag::Outcome<WrapResult> seal_into(cmd::CommandContext& ctx, editor::EditorState& editor, const Recipe& recipe,
                                     const RingRequest& request, const CancelToken& cancel) {
-  editor.undo.suspend();
-  auto out = seal_steps(ctx, editor, recipe, request, cancel);
-  editor.undo.resume();
-  return out;
+  const undo::ScopedSuspend quiet{editor.undo};
+  return seal_steps(ctx, editor, recipe, request, cancel);
 }
 
 diag::Outcome<WrapResult> wrap_chip(cmd::CommandContext& ctx, editor::EditorState& editor, const Recipe& recipe,
                                     const RingRequest& request, const CancelToken& cancel) {
-  const undo::StepMark mark = editor.undo.mark();
-  auto out = seal_steps(ctx, editor, recipe, request, cancel);
-  (void)editor.undo.merge_since(mark, "sealring wrap");
+  const std::set<std::string> before = cell_names(editor);
+  auto out = seal_into(ctx, editor, recipe, request, cancel);
+  // One undo step that deletes every cell the wrap made ("Undo a wrap"):
+  // children first, so an undo (newest first) removes `<top>_sealed`
+  // before the ring it holds and a redo (oldest first) makes the ring again
+  // before the cell that places it. The files stay on disk.
+  for (db::CellDef* made : created_cells(editor, before, out ? out.value().sealed_cell : std::string{})) {
+    editor.undo.record(std::make_unique<def::detail::CreatedCellEvent>(*made));
+  }
   return out;
 }
 
