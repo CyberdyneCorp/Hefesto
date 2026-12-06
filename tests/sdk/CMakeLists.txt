@@ -49,7 +49,8 @@ foreach(_row IN LISTS _compilers)
                    -DSOURCES=${CMAKE_CURRENT_SOURCE_DIR}/header_matrix -DSYSROOT=${CMAKE_OSX_SYSROOT}
                    -DOUT=${CMAKE_CURRENT_BINARY_DIR}/header_matrix/${_label}
                    -P "${CMAKE_CURRENT_SOURCE_DIR}/header_matrix.cmake")
-  set_tests_properties(plugin.sdk.header_matrix.${_label} PROPERTIES LABELS "plugin-sdk")
+  set_tests_properties(plugin.sdk.header_matrix.${_label} PROPERTIES LABELS "plugin-sdk"
+                       SKIP_REGULAR_EXPRESSION "SKIP-TOOLCHAIN")
 endforeach()
 
 # ---- task 4.1: no wrapper symbol exported ----------------------------------------------------------------
