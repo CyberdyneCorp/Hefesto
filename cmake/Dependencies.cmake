@@ -18,6 +18,7 @@
 #   Catch2::Catch2WithMain          Catch2 v3.7.1             (HEFESTO_BUILD_TESTS)
 #   raven::raven                    Raven v0.3.0              (HEFESTO_BUILD_DESKTOP; desktop shell only)
 #   hefesto::cgltf                  cgltf v1.15, header-only (glTF writer of view3d/export)
+#   hefesto::sodium                 libsodium 1.0.22, static (Linux only; src/platform_crypto)
 #
 # When adding a dependency, also add its notice to THIRD_PARTY_NOTICES.md
 # (capability hefesto-licensing).
@@ -237,3 +238,42 @@ FetchContent_MakeAvailable(hefesto_cgltf)
 add_library(hefesto_cgltf INTERFACE)
 add_library(hefesto::cgltf ALIAS hefesto_cgltf)
 target_include_directories(hefesto_cgltf SYSTEM INTERFACE "$<BUILD_INTERFACE:${hefesto_cgltf_SOURCE_DIR}>")
+
+# --- libsodium 1.0.22 (ISC), Linux only -----------------------------------
+# Ed25519 verification and SHA-256 of src/platform_crypto on Linux
+# (Q-TAPEOUT-154; m13-operations design D7); macOS uses CryptoKit and must
+# not contain libsodium. The release tarball is fetched at configure time and
+# built static with its own configure script (position-independent, no
+# shared library) into the build tree; hefesto::sodium is the result.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT TARGET hefesto::sodium)
+  FetchContent_Declare(hefesto_sodium
+    URL https://github.com/jedisct1/libsodium/releases/download/1.0.22-RELEASE/libsodium-1.0.22.tar.gz
+    URL_HASH SHA256=adbdd8f16149e81ac6078a03aca6fc03b592b89ef7b5ed83841c086191be3349
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+    ${_hefesto_no_cmake})
+  FetchContent_MakeAvailable(hefesto_sodium)
+  include(ExternalProject)
+  set(_hefesto_sodium_prefix "${CMAKE_BINARY_DIR}/third_party/sodium")
+  set(_hefesto_sodium_lib "${_hefesto_sodium_prefix}/lib/libsodium.a")
+  ExternalProject_Add(hefesto_sodium_build
+    SOURCE_DIR "${hefesto_sodium_SOURCE_DIR}"
+    BINARY_DIR "${CMAKE_BINARY_DIR}/third_party/sodium-build"
+    INSTALL_DIR "${_hefesto_sodium_prefix}"
+    CONFIGURE_COMMAND <SOURCE_DIR>/configure --prefix=<INSTALL_DIR> --libdir=<INSTALL_DIR>/lib
+                      --disable-shared --enable-static --with-pic --disable-dependency-tracking
+                      "CC=${CMAKE_C_COMPILER}"
+    BUILD_COMMAND make -j4
+    INSTALL_COMMAND make install
+    BUILD_BYPRODUCTS "${_hefesto_sodium_lib}"
+    UPDATE_COMMAND ""
+    LOG_CONFIGURE TRUE
+    LOG_BUILD TRUE
+    LOG_INSTALL TRUE
+    LOG_OUTPUT_ON_FAILURE TRUE)
+  file(MAKE_DIRECTORY "${_hefesto_sodium_prefix}/include")
+  add_library(hefesto_sodium STATIC IMPORTED GLOBAL)
+  set_target_properties(hefesto_sodium PROPERTIES IMPORTED_LOCATION "${_hefesto_sodium_lib}")
+  target_include_directories(hefesto_sodium SYSTEM INTERFACE "${_hefesto_sodium_prefix}/include")
+  add_dependencies(hefesto_sodium hefesto_sodium_build)
+  add_library(hefesto::sodium ALIAS hefesto_sodium)
+endif()
