@@ -275,3 +275,39 @@ TEST_CASE("a check-density rule set runs the stepped check", "[cap:tapeout-fill-
   CHECK(r.pdk == "sky130A");
   CHECK_FALSE(r.rules[1].blocking);  // POLY informational (Q-TAPEOUT-16)
 }
+
+TEST_CASE("Too small, end to end", "[cap:tapeout-fill-and-density][req:sky130 stepped density check]") {
+  // Q-TAPEOUT-242: ON reports the measured tiles and the too-small note
+  // (the command writes the log, then fails); OFF fails before measuring.
+  for (const bool on : {true, false}) {
+    INFO("magic-compat " << on);
+    DensityFixture f(on);
+    db::CellDef& top = f.cell("chip");
+    f.background(top, db::Rect{0, 0, 50'000, 90'000});  // 500 x 900 um at 10 nm per unit
+    f.select_density();
+    fill::RuleSet set;
+    set.id = "sky130-checkdensity";
+    set.kind = fill::RuleSetKind::check_density;
+    set.pdks = {"sky130A"};
+    fill::DensityRequest request;
+    request.session = &f.ed;
+    request.top = &top;
+    request.rules = &set;
+    request.controls.threads = 1;
+    const auto report = fill::check(request);
+    if (!on) {
+      REQUIRE_FALSE(report.ok());
+      CHECK(report.error().code == "TAPEOUT-DENSITY-001");
+      continue;
+    }
+    REQUIRE(report.ok());
+    REQUIRE(report.value().stepped != nullptr);
+    CHECK(report.value().stepped->too_small);
+    CHECK(report.value().stepped->tiles.size() == 8 * 13);
+    CHECK_FALSE(report.value().pass);
+    CHECK(report.value().rules.empty());
+    REQUIRE_FALSE(report.value().notes.empty());
+    CHECK(report.value().notes.back().code == "TAPEOUT-DENSITY-001");
+  }
+}
+

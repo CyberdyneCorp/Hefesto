@@ -362,7 +362,11 @@ std::string to_reference_text(const DensityReport& report) {
     out += "Property name \"FIXED_BBOX\" is not defined\n";
   }
   run_part(r, out);
-  out += "Magic exited with status 0\n\n";
+  out += "Magic exited with status 0\n";
+  if (r.too_small) {  // the script's size check runs after Magic (Q-TAPEOUT-242)
+    return out + too_small_error().text + "\n";
+  }
+  out += "\n";
   out += "Stepped area density results (total tiles = " + std::to_string(r.shape.window_count()) + "):\n";
   out += "Side adjustment = " + fixed3(r.shape.xfrac) + "\n";
   out += "Top adjustment = " + fixed3(r.shape.yfrac) + "\n";
@@ -386,8 +390,10 @@ diag::Status write_reports(const DensityReport& report, const ReportPaths& paths
                                              ": " + dir.error().text);
   }
   const std::string base = paths.top.empty() ? std::string{"density"} : paths.top;
-  std::vector<std::pair<std::string, std::string>> files = {{base + ".json", to_json(report)},
-                                                            {base + ".txt", to_table(report)}};
+  std::vector<std::pair<std::string, std::string>> files;
+  if (report.stepped == nullptr || !report.stepped->too_small) {  // a too-small run writes its log only
+    files = {{base + ".json", to_json(report)}, {base + ".txt", to_table(report)}};
+  }
   if (report.stepped != nullptr) {
     files.emplace_back(base + ".check_density.log", to_reference_text(report));
   }

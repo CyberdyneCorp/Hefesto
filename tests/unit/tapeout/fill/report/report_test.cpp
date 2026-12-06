@@ -243,3 +243,50 @@ TEST_CASE("write_reports writes the JSON, the table and, for exact rule sets, th
   REQUIRE(fill::write_reports(exact, paths).ok());
   CHECK(fs.exists("/proj/tapeout/density/chip.check_density.log"));
 }
+
+TEST_CASE("TAPEOUT-FILL-DEN-04 replay: a too-small layout's log", kReport) {
+  // Q-TAPEOUT-242 (magic-compat ON): every tile's coverage, Magic's exit
+  // line, then the script's too-small line; only the log is written.
+  const std::string expected = read_case("TAPEOUT-FILL-DEN-04");
+  fill::SteppedResult r;
+  r.shape = fill::stepped_shape(db::Rect{0, 0, 500, 900}, 70, 70);
+  r.too_small = true;
+  r.pass = false;
+  for (const std::string& line : lines_of(expected)) {
+    if (line.rfind("FOM: ", 0) == 0) {
+      r.tiles.emplace_back();
+    }
+    const std::vector<std::string> names = {"FOM", "POLY", "LI1", "MET1", "MET2", "MET3", "MET4", "MET5"};
+    for (std::size_t l = 0; l < names.size(); ++l) {
+      if (line.rfind(names[l] + ": ", 0) == 0) {
+        r.tiles.back().reference[l] = std::stod(line.substr(names[l].size() + 2));
+      }
+    }
+  }
+  REQUIRE(static_cast<std::int64_t>(r.tiles.size()) == r.shape.tile_count());
+  fill::DensityReport report;
+  report.layout_file = "chip.gds";
+  report.pass = false;
+  report.stepped = std::make_shared<const fill::SteppedResult>(std::move(r));
+  const std::string actual = fill::to_reference_text(report);
+  CHECK(after_exit(actual) == after_exit(expected));
+  std::vector<std::string> want;
+  std::vector<std::string> got;
+  for (const std::string& l : lines_of(expected)) {
+    if (data_line(l)) {
+      want.push_back(l);
+    }
+  }
+  for (const std::string& l : lines_of(actual)) {
+    if (data_line(l)) {
+      got.push_back(l);
+    }
+  }
+  CHECK(got == want);
+  hefesto::platform::MemoryFileSystem fs;
+  REQUIRE(fill::write_reports(report, fill::ReportPaths{"/out", "chip", &fs}).ok());
+  CHECK(fs.exists("/out/chip.check_density.log"));
+  CHECK_FALSE(fs.exists("/out/chip.json"));
+  CHECK_FALSE(fs.exists("/out/chip.txt"));
+}
+

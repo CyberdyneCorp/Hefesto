@@ -113,6 +113,12 @@ diag::Outcome<DensityReport> stepped_report(const DensityRequest& request) {
   report.boundary_source = stepped->fixed_bbox ? "FIXED_BBOX" : "bbox";
   report.boundary = stepped->shape.extent;
   report.um_per_unit = stepped->shape.step_x > 0 ? 70.0 / static_cast<double>(stepped->shape.step_x) : 0.0;
+  if (stepped->too_small) {  // Q-TAPEOUT-242: the tiles only; the command then fails
+    report.pass = false;
+    report.notes.push_back(too_small_error());
+    report.stepped = std::move(stepped);
+    return report;
+  }
   for (std::size_t l = 0; l < kSteppedLayerCount; ++l) {
     report.rules.push_back(stepped_windows(*request.rules, *stepped, l));
   }

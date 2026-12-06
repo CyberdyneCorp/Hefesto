@@ -35,6 +35,7 @@
 #include "hefesto/tapeout/fill/api.hpp"
 #include "hefesto/tapeout/fill/cmd/commands.hpp"
 #include "hefesto/tapeout/fill/codes.hpp"
+#include "hefesto/tapeout/fill/density/stepped.hpp"
 #include "hefesto/tapeout/fill/report/report.hpp"
 #include "hefesto/ui/state.hpp"
 #include "internal.hpp"
@@ -167,6 +168,9 @@ diag::Outcome<std::string> check_target(editor::EditorState& editor, const Targe
   const diag::Status written = write_reports(*shared, paths);
   if (!written.ok()) {
     return written.error();
+  }
+  if (shared->stepped != nullptr && shared->stepped->too_small) {
+    return too_small_error();  // after the log, as check_density.py (Q-TAPEOUT-242)
   }
   return std::string{shared->pass ? "pass" : "fail"};
 }
