@@ -15,7 +15,7 @@ PDK set) through the pipelined client of ``pipeclient.py`` and writes one JSON r
   paint-10k-rects     one ``paint`` call with 10,000 rectangles against the equivalent script
   query-region-1m     ``query_region`` of a 1,000,000-tile cell (cells.py), 10,000-item page
   cancel-drc, cancel-extract  ``notifications/cancelled`` sent to a running ``drc_check`` / ``extract`` on
-                      the 300 x 300 grid; latency = the answer of the next queued call minus the cancel
+                      the 300 x 300 grid (drc_check) and the 1,000,000-tile cell (extract, which finishes too fast on the grid); latency = the answer of the next queued call minus the cancel
   peak-rss            the server's peak resident set over a session (open the 300 x 300 grid, 1,000
                       paints) minus the same commands run as a script without MCP
 
@@ -193,15 +193,25 @@ def query_region_1m(ws: Workspace) -> dict:
     return {"seconds": seconds, "items": items, "open_seconds": load}
 
 
-def _cancel_once(client: Client, tool: str, arguments: dict) -> float:
+def _wait_until_running(client: Client, call: dict, start: int, delay_s: float | None) -> None:
+    """Until the call's first progress notification, or ``delay_s`` after the send (``extract`` reports
+    its first progress only after ``extract all``, the long part)."""
+    if delay_s is not None:
+        time.sleep(delay_s)
+        return
+    token = call["params"]["_meta"]["progressToken"]
+    try:
+        client.wait(lambda b: b.get("method") == "notifications/progress"
+                    and b["params"].get("progressToken") == token, 120, start)
+    except BenchError:
+        raise BenchError(f"{call['params']['name']}: no progress before its end") from None
+
+
+def _cancel_once(client: Client, tool: str, arguments: dict, delay_s: float | None) -> float:
     start = len(client.messages)
     call = client.call_message(tool, arguments, token=f"c{client._next_id + 1}")
     client.send(call)
-    try:
-        client.wait(lambda b: b.get("method") == "notifications/progress"
-                    and b["params"].get("progressToken") == call["params"]["_meta"]["progressToken"], 120, start)
-    except BenchError:
-        raise BenchError(f"{tool}: no progress before its end") from None
+    _wait_until_running(client, call, start, delay_s)
     if json.dumps(call["id"]) in client.responses:
         raise BenchError(f"{tool} finished before the cancel")
     follow = client.call_message("get_selection", {})
@@ -213,10 +223,10 @@ def _cancel_once(client: Client, tool: str, arguments: dict) -> float:
     return latency
 
 
-def cancel_latency(ws: Workspace, tool: str, arguments: dict, repeat: int) -> dict:
+def cancel_latency(ws: Workspace, tool: str, arguments: dict, repeat: int, delay_s: float | None = None) -> dict:
     client = ws.client()
-    client.call("open_cell", {"cell": "grid"}, timeout_s=600)
-    latencies = [_cancel_once(client, tool, arguments) for _ in range(repeat)]
+    client.call("open_cell", {"cell": arguments["cell"]}, timeout_s=600)
+    latencies = [_cancel_once(client, tool, arguments, delay_s) for _ in range(repeat)]
     client.finish()
     return {"median_s": statistics.median(latencies), "max_s": max(latencies)}
 
@@ -242,7 +252,8 @@ WORKLOADS = {
     "paint-10k-rects": lambda ws, a: paint_10k_rects(ws),
     "query-region-1m": lambda ws, a: query_region_1m(ws),
     "cancel-drc": lambda ws, a: cancel_latency(ws, "drc_check", {"cell": "grid"}, a.repeat),
-    "cancel-extract": lambda ws, a: cancel_latency(ws, "extract", {"cell": "grid", "netlist": "none"}, a.repeat),
+    "cancel-extract": lambda ws, a: cancel_latency(ws, "extract", {"cell": "grid1m", "netlist": "none"}, a.repeat,
+                                                   delay_s=1.0),
     "peak-rss": lambda ws, a: peak_rss(ws),
 }
 
