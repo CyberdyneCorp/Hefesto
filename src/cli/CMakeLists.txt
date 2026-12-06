@@ -43,3 +43,5 @@ target_sources(hefesto_cli_lib PRIVATE worker_host_posix.cpp)
 # CLI (m11-agent-mcp-server task 10.2, design D13): `hefesto-cli mcp`, the
 # headless MCP server.
 target_sources(hefesto_cli_lib PRIVATE mcp_command.cpp mcp_stdio.cpp)
+
+target_sources(hefesto_cli_lib PRIVATE signoff_mode.cpp external_tool_runner_posix.cpp)

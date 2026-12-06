@@ -242,6 +242,20 @@ The XML reader, `.lyp`, the layer item and the export-dependent findings (`xml/`
 
 | Code | When |
 |---|---|
+| `TAPEOUT-SIGNOFF-200` | An XML file read by sign-off (.lyp or .lyrdb) is not well-formed: an unterminated construct, a mismatched end tag, text or a second element outside the root, or a bad attribute. |
+| `TAPEOUT-SIGNOFF-201` | An XML file read by sign-off declares a DTD (<!DOCTYPE); it is refused without expanding any entity (Q-TAPEOUT-63). |
+| `TAPEOUT-SIGNOFF-202` | An XML file read by sign-off nests elements deeper than 64 levels (Q-TAPEOUT-63); it is refused. |
+| `TAPEOUT-SIGNOFF-203` | An XML file read by sign-off is not valid UTF-8; it is refused. |
+| `TAPEOUT-SIGNOFF-204` | An XML file read by sign-off uses an entity other than the five predefined ones, or an invalid character reference; it is refused. |
+| `TAPEOUT-SIGNOFF-210` | The PDK's layer properties file (.lyp) was not found or cannot be read, so the layer item is not-run; the message names the path looked for. |
+| `TAPEOUT-SIGNOFF-211` | A .lyp file is larger than 16 MiB (Q-TAPEOUT-63); it is refused. |
+| `TAPEOUT-SIGNOFF-212` | A .lyp file has more than 10 000 layer entries (Q-TAPEOUT-63); it is refused. |
+| `TAPEOUT-SIGNOFF-220` | A layer/datatype or layer/texttype pair used in the input is not in the PDK's valid-layer list. |
+| `TAPEOUT-SIGNOFF-221` | A layer/datatype or layer/texttype pair used in the input is on the profile's forbidden list. |
+| `TAPEOUT-SIGNOFF-222` | A Magic layout type had no GDS mapping in the active output style and was dropped on export. |
+| `TAPEOUT-SIGNOFF-223` | A cell was renamed by the gds write export that produced the input. |
+| `TAPEOUT-SIGNOFF-224` | A GDS layer of the input was not read by the active input style during the sign-off read-back. |
+| `TAPEOUT-SIGNOFF-225` | An export-dependent finding is not-applicable because its source is not available (file not exported in this session, no layout loaded, or the input was not read back). |
 
 ### ENGINE
 
@@ -249,6 +263,14 @@ The sign-off session, the Magic DRC item and the antenna item (`session/`, `drc/
 
 | Code | When |
 |---|---|
+| `TAPEOUT-SIGNOFF-250` | The pinned PDK's Magic technology file (<pdk_root>/<variant>/libs.tech/magic/<variant>.tech) is missing or does not load, so the sign-off session cannot open. |
+| `TAPEOUT-SIGNOFF-251` | The input cannot be read back into the sign-off session (gds read or oasis read failed), or its top cell is not in the read-back. |
+| `TAPEOUT-SIGNOFF-252` | An item that reads the input back is not-run: no sign-off session is available (no session services in this host, no single top cell, or the session failed to open). |
+| `TAPEOUT-SIGNOFF-253` | [INFO]: COUNT: <n>, the Magic DRC error count of the tt magic_drc.tcl report. |
+| `TAPEOUT-SIGNOFF-254` | The Magic DRC text report (magic_drc.txt) cannot be written. |
+| `TAPEOUT-SIGNOFF-255` | The Magic DRC or antenna check was stopped because the run was cancelled; the item is not-run. |
+| `TAPEOUT-SIGNOFF-256` | The technology has no DRC style drc(full); the Magic DRC item used its current style (Q-TAPEOUT-192). |
+| `TAPEOUT-SIGNOFF-257` | The antenna item's summary (violation areas found), or the failure of extract all or antennacheck. |
 
 ### KLAYOUT
 
@@ -256,6 +278,22 @@ KLayout deck invocation, `.lyrdb` import, sidecars and attached reports (`klayou
 
 | Code | When |
 |---|---|
+| `TAPEOUT-SIGNOFF-301` | A KLayout deck item is not-run: this platform runs no external tools, or no klayout executable was found; the check runs on desktop with KLayout or in the program's CI (P-18). |
+| `TAPEOUT-SIGNOFF-302` | The klayout -v output recorded for the run (shown with deck failures). |
+| `TAPEOUT-SIGNOFF-303` | A KLayout deck path is absolute or leaves the PDK variant directory, or the run has no usable top cell for the deck. |
+| `TAPEOUT-SIGNOFF-304` | A KLayout deck ran past signoff.klayout_timeout_s and was stopped; the item is not-run. |
+| `TAPEOUT-SIGNOFF-305` | A KLayout deck was stopped because the run was cancelled; the item is not-run. |
+| `TAPEOUT-SIGNOFF-306` | A KLayout deck exited with a non-zero status; the item fails with the tail of its log. |
+| `TAPEOUT-SIGNOFF-307` | A KLayout deck wrote no report database; the item fails with the tail of its log. |
+| `TAPEOUT-SIGNOFF-308` | Summary of an imported KLayout report: violations, informational markers and categories. |
+| `TAPEOUT-SIGNOFF-309` | A report sidecar (<report>.meta.json) cannot be written, or is not JSON with schema 1, input_sha256 and input_size, or is larger than 1 MiB. |
+| `TAPEOUT-SIGNOFF-310` | A .lyrdb item value has a malformed point list or coordinate, or a coordinate outside the 64-bit database range; the report is refused. |
+| `TAPEOUT-SIGNOFF-311` | A .lyrdb file is larger than 512 MiB (Q-TAPEOUT-63); it is refused. |
+| `TAPEOUT-SIGNOFF-312` | A .lyrdb file has more than 2 000 000 items (Q-TAPEOUT-63); it is refused. |
+| `TAPEOUT-SIGNOFF-313` | A .lyrdb file has more than 100 000 categories (Q-TAPEOUT-63); it is refused. |
+| `TAPEOUT-SIGNOFF-314` | A KLayout deck could not be started; the item fails. |
+| `TAPEOUT-SIGNOFF-315` | An attached KLayout report was accepted (matched by input hash, or matched by top cell and size). |
+| `TAPEOUT-SIGNOFF-316` | An attached KLayout report was refused: its sidecar names another input and its top cell or file size differ from the input's; the reason is given. |
 
 ### PROVIDERS
 
@@ -263,6 +301,12 @@ Provider fallbacks and the LVS adapter (`providers/`).
 
 | Code | When |
 |---|---|
+| `TAPEOUT-SIGNOFF-401` | No provider is registered for this item (density, EM/IR, or LVS without a session); the item is not-run, not available in this build. |
+| `TAPEOUT-SIGNOFF-402` | No LVS reference netlist is set: the LVS item is not-applicable when the profile does not require LVS, and not-run naming the setting when it does (Q-TAPEOUT-92). |
+| `TAPEOUT-SIGNOFF-403` | An LVS JSON result file is larger than 256 MiB (Q-TAPEOUT-63); the LVS item is not-run. |
+| `TAPEOUT-SIGNOFF-404` | An LVS JSON result file is not a JSON array of compared pairs in the lvs-reports format, or nests deeper than 64 levels; the LVS item is not-run. |
+| `TAPEOUT-SIGNOFF-405` | One compared pair of the LVS result: unique match, or what differs (devices, nets, bad nets, bad elements, properties, pins). |
+| `TAPEOUT-SIGNOFF-406` | The lvs command wrote no JSON result file in the item's evidence folder; the LVS item is not-run. |
 
 ### PINS
 
@@ -270,6 +314,16 @@ Pin and power-pin items (`pins/`).
 
 | Code | When |
 |---|---|
+| `TAPEOUT-SIGNOFF-450` | The pin item is not-applicable because the profile has no pin template, or the power-pin item because the profile names no power pins. |
+| `TAPEOUT-SIGNOFF-451` | required file not provided: the profile needs a LEF or Verilog file that the run request does not give. |
+| `TAPEOUT-SIGNOFF-452` | A pin template DEF, LEF or Verilog file cannot be read or parsed. |
+| `TAPEOUT-SIGNOFF-453` | Pin <name> not found in the LEF: a pin of the template is missing. |
+| `TAPEOUT-SIGNOFF-454` | Port <name> has different dimensions in the LEF and the template: another layer or rectangle. |
+| `TAPEOUT-SIGNOFF-455` | The LEF has a signal pin the template does not have. |
+| `TAPEOUT-SIGNOFF-456` | A pin shape of the LEF is not on an allowed pin layer of the profile. |
+| `TAPEOUT-SIGNOFF-457` | A required power or ground pin is not a port of the Verilog top module. |
+| `TAPEOUT-SIGNOFF-458` | A required power or ground pin is not a pin of the LEF. |
+| `TAPEOUT-SIGNOFF-459` | <pin> does not have a corresponding 'USE GROUND ;' (or 'USE POWER ;') in the LEF. |
 
 ### WAIVE
 
@@ -277,6 +331,12 @@ The waiver store (`waivers/`).
 
 | Code | When |
 |---|---|
+| `TAPEOUT-SIGNOFF-501` | signoff/waivers.json is larger than 16 MiB (Q-TAPEOUT-63); it is refused. |
+| `TAPEOUT-SIGNOFF-502` | signoff/waivers.json has more than 100 000 entries, or a new waiver would pass that limit (Q-TAPEOUT-63). |
+| `TAPEOUT-SIGNOFF-503` | A waiver has an empty reason or one longer than 4 096 bytes; it is refused. |
+| `TAPEOUT-SIGNOFF-504` | signoff/waivers.json is not JSON with schema 1 and a waivers array, an entry is malformed, or the file cannot be written. |
+| `TAPEOUT-SIGNOFF-505` | A waiver is refused: the profile marks the item not waivable because the program's precheck enforces it, or the item is not in the run. |
+| `TAPEOUT-SIGNOFF-506` | No waiver has this id (unwaive), or a waiver with the same id already exists. |
 
 ### REPORT
 
@@ -297,6 +357,10 @@ The `signoff` command and `hefesto-cli --signoff` (`cmd/`).
 
 | Code | When |
 |---|---|
+| `TAPEOUT-SIGNOFF-601` | A signoff subcommand got an unknown option, an option without its value, the wrong number of arguments, a -marker that is not a marker of the item, or waive without -reason. |
+| `TAPEOUT-SIGNOFF-602` | The signoff command got more than 64 words, or a word longer than 4 096 bytes or holding a NUL byte (Q-TAPEOUT-63). |
+| `TAPEOUT-SIGNOFF-603` | No sign-off run: latest.json names none, the run id has no results.json, or the run folder has no profile.json. |
+| `TAPEOUT-SIGNOFF-604` | A sign-off run folder cannot be deleted. |
 
 ### VIEW
 
@@ -747,10 +811,74 @@ fails when the two disagree.
 | `TAPEOUT-SIGNOFF-141` | warning | Fill freshness is unknown because no fill provider is registered. |
 | `TAPEOUT-SIGNOFF-142` | error | The profile requires a seal ring and none is found on the records. |
 | `TAPEOUT-SIGNOFF-143` | info | A record-based presence check found its fill or seal ring cell. |
+| `TAPEOUT-SIGNOFF-200` | error | An XML file read by sign-off (.lyp or .lyrdb) is not well-formed: an unterminated construct, a mismatched end tag, text or a second element outside the root, or a bad attribute. |
+| `TAPEOUT-SIGNOFF-201` | error | An XML file read by sign-off declares a DTD (<!DOCTYPE); it is refused without expanding any entity (Q-TAPEOUT-63). |
+| `TAPEOUT-SIGNOFF-202` | error | An XML file read by sign-off nests elements deeper than 64 levels (Q-TAPEOUT-63); it is refused. |
+| `TAPEOUT-SIGNOFF-203` | error | An XML file read by sign-off is not valid UTF-8; it is refused. |
+| `TAPEOUT-SIGNOFF-204` | error | An XML file read by sign-off uses an entity other than the five predefined ones, or an invalid character reference; it is refused. |
+| `TAPEOUT-SIGNOFF-210` | warning | The PDK's layer properties file (.lyp) was not found or cannot be read, so the layer item is not-run; the message names the path looked for. |
+| `TAPEOUT-SIGNOFF-211` | error | A .lyp file is larger than 16 MiB (Q-TAPEOUT-63); it is refused. |
+| `TAPEOUT-SIGNOFF-212` | error | A .lyp file has more than 10 000 layer entries (Q-TAPEOUT-63); it is refused. |
+| `TAPEOUT-SIGNOFF-220` | error | A layer/datatype or layer/texttype pair used in the input is not in the PDK's valid-layer list. |
+| `TAPEOUT-SIGNOFF-221` | error | A layer/datatype or layer/texttype pair used in the input is on the profile's forbidden list. |
+| `TAPEOUT-SIGNOFF-222` | warning | A Magic layout type had no GDS mapping in the active output style and was dropped on export. |
+| `TAPEOUT-SIGNOFF-223` | warning | A cell was renamed by the gds write export that produced the input. |
+| `TAPEOUT-SIGNOFF-224` | warning | A GDS layer of the input was not read by the active input style during the sign-off read-back. |
+| `TAPEOUT-SIGNOFF-225` | info | An export-dependent finding is not-applicable because its source is not available (file not exported in this session, no layout loaded, or the input was not read back). |
+| `TAPEOUT-SIGNOFF-250` | error | The pinned PDK's Magic technology file (<pdk_root>/<variant>/libs.tech/magic/<variant>.tech) is missing or does not load, so the sign-off session cannot open. |
+| `TAPEOUT-SIGNOFF-251` | error | The input cannot be read back into the sign-off session (gds read or oasis read failed), or its top cell is not in the read-back. |
+| `TAPEOUT-SIGNOFF-252` | warning | An item that reads the input back is not-run: no sign-off session is available (no session services in this host, no single top cell, or the session failed to open). |
+| `TAPEOUT-SIGNOFF-253` | info | [INFO]: COUNT: <n>, the Magic DRC error count of the tt magic_drc.tcl report. |
+| `TAPEOUT-SIGNOFF-254` | error | The Magic DRC text report (magic_drc.txt) cannot be written. |
+| `TAPEOUT-SIGNOFF-255` | warning | The Magic DRC or antenna check was stopped because the run was cancelled; the item is not-run. |
+| `TAPEOUT-SIGNOFF-256` | info | The technology has no DRC style drc(full); the Magic DRC item used its current style (Q-TAPEOUT-192). |
+| `TAPEOUT-SIGNOFF-257` | info | The antenna item's summary (violation areas found), or the failure of extract all or antennacheck. |
+| `TAPEOUT-SIGNOFF-301` | warning | A KLayout deck item is not-run: this platform runs no external tools, or no klayout executable was found; the check runs on desktop with KLayout or in the program's CI (P-18). |
+| `TAPEOUT-SIGNOFF-302` | info | The klayout -v output recorded for the run (shown with deck failures). |
+| `TAPEOUT-SIGNOFF-303` | error | A KLayout deck path is absolute or leaves the PDK variant directory, or the run has no usable top cell for the deck. |
+| `TAPEOUT-SIGNOFF-304` | warning | A KLayout deck ran past signoff.klayout_timeout_s and was stopped; the item is not-run. |
+| `TAPEOUT-SIGNOFF-305` | warning | A KLayout deck was stopped because the run was cancelled; the item is not-run. |
+| `TAPEOUT-SIGNOFF-306` | error | A KLayout deck exited with a non-zero status; the item fails with the tail of its log. |
+| `TAPEOUT-SIGNOFF-307` | error | A KLayout deck wrote no report database; the item fails with the tail of its log. |
+| `TAPEOUT-SIGNOFF-308` | info | Summary of an imported KLayout report: violations, informational markers and categories. |
+| `TAPEOUT-SIGNOFF-309` | error | A report sidecar (<report>.meta.json) cannot be written, or is not JSON with schema 1, input_sha256 and input_size, or is larger than 1 MiB. |
+| `TAPEOUT-SIGNOFF-310` | error | A .lyrdb item value has a malformed point list or coordinate, or a coordinate outside the 64-bit database range; the report is refused. |
+| `TAPEOUT-SIGNOFF-311` | error | A .lyrdb file is larger than 512 MiB (Q-TAPEOUT-63); it is refused. |
+| `TAPEOUT-SIGNOFF-312` | error | A .lyrdb file has more than 2 000 000 items (Q-TAPEOUT-63); it is refused. |
+| `TAPEOUT-SIGNOFF-313` | error | A .lyrdb file has more than 100 000 categories (Q-TAPEOUT-63); it is refused. |
+| `TAPEOUT-SIGNOFF-314` | error | A KLayout deck could not be started; the item fails. |
+| `TAPEOUT-SIGNOFF-315` | info | An attached KLayout report was accepted (matched by input hash, or matched by top cell and size). |
+| `TAPEOUT-SIGNOFF-316` | error | An attached KLayout report was refused: its sidecar names another input and its top cell or file size differ from the input's; the reason is given. |
+| `TAPEOUT-SIGNOFF-401` | info | No provider is registered for this item (density, EM/IR, or LVS without a session); the item is not-run, not available in this build. |
+| `TAPEOUT-SIGNOFF-402` | info | No LVS reference netlist is set: the LVS item is not-applicable when the profile does not require LVS, and not-run naming the setting when it does (Q-TAPEOUT-92). |
+| `TAPEOUT-SIGNOFF-403` | error | An LVS JSON result file is larger than 256 MiB (Q-TAPEOUT-63); the LVS item is not-run. |
+| `TAPEOUT-SIGNOFF-404` | error | An LVS JSON result file is not a JSON array of compared pairs in the lvs-reports format, or nests deeper than 64 levels; the LVS item is not-run. |
+| `TAPEOUT-SIGNOFF-405` | info | One compared pair of the LVS result: unique match, or what differs (devices, nets, bad nets, bad elements, properties, pins). |
+| `TAPEOUT-SIGNOFF-406` | warning | The lvs command wrote no JSON result file in the item's evidence folder; the LVS item is not-run. |
+| `TAPEOUT-SIGNOFF-450` | info | The pin item is not-applicable because the profile has no pin template, or the power-pin item because the profile names no power pins. |
+| `TAPEOUT-SIGNOFF-451` | error | required file not provided: the profile needs a LEF or Verilog file that the run request does not give. |
+| `TAPEOUT-SIGNOFF-452` | error | A pin template DEF, LEF or Verilog file cannot be read or parsed. |
+| `TAPEOUT-SIGNOFF-453` | error | Pin <name> not found in the LEF: a pin of the template is missing. |
+| `TAPEOUT-SIGNOFF-454` | error | Port <name> has different dimensions in the LEF and the template: another layer or rectangle. |
+| `TAPEOUT-SIGNOFF-455` | error | The LEF has a signal pin the template does not have. |
+| `TAPEOUT-SIGNOFF-456` | error | A pin shape of the LEF is not on an allowed pin layer of the profile. |
+| `TAPEOUT-SIGNOFF-457` | error | A required power or ground pin is not a port of the Verilog top module. |
+| `TAPEOUT-SIGNOFF-458` | error | A required power or ground pin is not a pin of the LEF. |
+| `TAPEOUT-SIGNOFF-459` | error | <pin> does not have a corresponding 'USE GROUND ;' (or 'USE POWER ;') in the LEF. |
+| `TAPEOUT-SIGNOFF-501` | error | signoff/waivers.json is larger than 16 MiB (Q-TAPEOUT-63); it is refused. |
+| `TAPEOUT-SIGNOFF-502` | error | signoff/waivers.json has more than 100 000 entries, or a new waiver would pass that limit (Q-TAPEOUT-63). |
+| `TAPEOUT-SIGNOFF-503` | error | A waiver has an empty reason or one longer than 4 096 bytes; it is refused. |
+| `TAPEOUT-SIGNOFF-504` | error | signoff/waivers.json is not JSON with schema 1 and a waivers array, an entry is malformed, or the file cannot be written. |
+| `TAPEOUT-SIGNOFF-505` | error | A waiver is refused: the profile marks the item not waivable because the program's precheck enforces it, or the item is not in the run. |
+| `TAPEOUT-SIGNOFF-506` | error | No waiver has this id (unwaive), or a waiver with the same id already exists. |
 | `TAPEOUT-SIGNOFF-550` | error | A sign-off run folder or report file cannot be written: creating the folder, writing the temporary file or renaming it failed; no partial report file is left. |
 | `TAPEOUT-SIGNOFF-551` | error | A run id is empty, longer than 64 characters or has a character outside [0-9A-Za-z-] (Q-TAPEOUT-63); it is refused. |
 | `TAPEOUT-SIGNOFF-552` | error | A results.json or latest.json file read back is larger than 256 MiB (Q-TAPEOUT-63); it is refused. |
 | `TAPEOUT-SIGNOFF-553` | error | A results.json file read back is not valid JSON, has a schema other than 1, or has a field of the wrong type or out of its range; it is refused. |
 | `TAPEOUT-SIGNOFF-554` | error | signoff/latest.json is not valid JSON, has a schema other than 1, or names an invalid run id; it is refused. |
 | `TAPEOUT-SIGNOFF-555` | error | No free run id: the run folder name and its clash suffixes -2 to -999 are all taken. |
+| `TAPEOUT-SIGNOFF-601` | error | A signoff subcommand got an unknown option, an option without its value, the wrong number of arguments, a -marker that is not a marker of the item, or waive without -reason. |
+| `TAPEOUT-SIGNOFF-602` | error | The signoff command got more than 64 words, or a word longer than 4 096 bytes or holding a NUL byte (Q-TAPEOUT-63). |
+| `TAPEOUT-SIGNOFF-603` | error | No sign-off run: latest.json names none, the run id has no results.json, or the run folder has no profile.json. |
+| `TAPEOUT-SIGNOFF-604` | error | A sign-off run folder cannot be deleted. |
 <!-- END DIAGNOSTIC CODES -->

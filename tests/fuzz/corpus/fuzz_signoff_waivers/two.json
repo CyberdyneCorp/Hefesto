@@ -1,0 +1,1 @@
+{"schema": 1, "waivers": [{"id": "0123456789abcdef", "item": "magic-drc", "rule": "met1.1", "marker": {"kind": "box", "points": [[0, 0], [100, 140]], "width": 0, "text": ""}, "reason": "ok", "author": "", "created": "2026-12-06T10:00:00Z"}, {"item": "boundary", "messages_sha256": "aa", "reason": "r"}]}

@@ -88,6 +88,13 @@ foreach(_signoff_fuzz IN ITEMS fuzz_signoff_profile fuzz_signoff_results fuzz_si
     list(APPEND HEFESTO_FUZZ_TARGETS ${_signoff_fuzz})
   endif()
 endforeach()
+# Round 2 of the sign-off checklist: LAYERS, KLAYOUT, WAIVE, PROVIDERS, CMD.
+foreach(_signoff_fuzz IN ITEMS fuzz_signoff_xml fuzz_signoff_lyp fuzz_signoff_lyrdb fuzz_signoff_waivers
+                               fuzz_signoff_provider_files fuzz_signoff_command)
+  if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${_signoff_fuzz}.cpp")
+    list(APPEND HEFESTO_FUZZ_TARGETS ${_signoff_fuzz})
+  endif()
+endforeach()
 
 # The MCP server's input (m11-agent-mcp-server design D17). fuzz_mcp_arguments
 # and fuzz_mcp_uri are written by the TOOLS and RES workstreams and join once
