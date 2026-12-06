@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 The Hefesto Authors
 //
-// Layout views of a package, written in memory (design D7; Q-TAPEOUT-161).
+// Layout views of a package, written in memory (design D7; Q-TAPEOUT-162).
 //
 // Owner: PACKAGE.
 

@@ -3,7 +3,7 @@
 //
 // Companion views and IHP metadata (openspec/changes/m13-tapeout-shuttle
 // tasks.md 7.4, 8.1-8.4): the black-box Verilog (Q-TAPEOUT-29, -157), the
-// gate-level power-pin check (TAPEOUT-SHUTTLE-10's input, Q-TAPEOUT-159),
+// gate-level power-pin check (TAPEOUT-SHUTTLE-10's input, Q-TAPEOUT-160),
 // doc/info.json merged as gen_structure.py writes it (TAPEOUT-SHUTTLE-13's
 // capture), its validation and limits, the sign-off mapping and the
 // readiness summary.
@@ -49,7 +49,7 @@ std::string golden(const std::string& rel) {
 
 }  // namespace
 
-TEST_CASE("Black-box Verilog", PACKAGE_TAGS("Generated companion views")) {
+TEST_CASE("Black-box Verilog", "[cap:tapeout-shuttle-packages][req:Generated companion views]") {
   auto v = shuttle::write_verilog_blackbox("tt_um_x", analog_ports(), kOrder);
   REQUIRE(v.ok());
   CHECK(v.value().warnings.empty());
@@ -69,19 +69,19 @@ TEST_CASE("Black-box Verilog", PACKAGE_TAGS("Generated companion views")) {
                                 "    inout  wire       VDPWR,\n    inout  wire       VGND\n") != std::string::npos);
 }
 
-TEST_CASE("a bus with a missing bit stops the black box", PACKAGE_TAGS("Generated companion views")) {
+TEST_CASE("a bus with a missing bit stops the black box", "[cap:tapeout-shuttle-packages][req:Generated companion views]") {
   std::vector<shuttle::LayoutPort> ports{{"ui_in[0]", shuttle::PortDirection::input, false},
                                          {"ui_in[2]", shuttle::PortDirection::input, false}};
   auto v = shuttle::write_verilog_blackbox("tt_um_x", ports, kOrder);
   REQUIRE_FALSE(v.ok());
   CHECK(v.error().code == "TAPEOUT-SHUTTLE-317");
   CHECK(v.error().text.find("ui_in[1]") != std::string::npos);
-  // Bits count from 0 (Q-TAPEOUT-157): a lone ua[1] misses ua[0].
+  // Bits count from 0 (Q-TAPEOUT-158): a lone ua[1] misses ua[0].
   std::vector<shuttle::LayoutPort> lone{{"ua[1]", shuttle::PortDirection::inout, false}};
   CHECK(shuttle::write_verilog_blackbox("tt_um_x", lone, kOrder).error().text.find("ua[0]") != std::string::npos);
 }
 
-TEST_CASE("a port without class is written inout with a warning", PACKAGE_TAGS("Generated companion views")) {
+TEST_CASE("a port without class is written inout with a warning", "[cap:tapeout-shuttle-packages][req:Generated companion views]") {
   std::vector<shuttle::LayoutPort> ports{{"clk", std::nullopt, false}};
   auto v = shuttle::write_verilog_blackbox("tt_um_x", ports, kOrder);
   REQUIRE(v.ok());
@@ -90,7 +90,7 @@ TEST_CASE("a port without class is written inout with a warning", PACKAGE_TAGS("
   CHECK(v.value().text.find("inout  wire       clk\n") != std::string::npos);
 }
 
-TEST_CASE("layout_ports reads the port labels with their classes", PACKAGE_TAGS("Generated companion views")) {
+TEST_CASE("layout_ports reads the port labels with their classes", "[cap:tapeout-shuttle-packages][req:Generated companion views]") {
   Session session;
   db::CellDef& top = session.tt_top("tt_um_x");
   const auto ports = shuttle::layout_ports(top, builtin("tinytapeout-sky130A").layers.power_pins);
@@ -101,14 +101,14 @@ TEST_CASE("layout_ports reads the port labels with their classes", PACKAGE_TAGS(
   CHECK(ports.back().power);
 }
 
-TEST_CASE("the gate-level netlist must carry the power pins", PACKAGE_TAGS("Generated companion views")) {
+TEST_CASE("the gate-level netlist must carry the power pins", "[cap:tapeout-shuttle-packages][req:Generated companion views]") {
   const auto profile = builtin("chipfoundry-caravel");
   const std::string without = golden("TAPEOUT-SHUTTLE-10/input/verilog/gl/user_project_wrapper.v");
   REQUIRE_FALSE(without.empty());
   auto r = shuttle::check_gl_power_pins(without, "user_project_wrapper", profile.layers.power_pins);
   REQUIRE_FALSE(r.ok());
   CHECK(r.error().code == "TAPEOUT-SHUTTLE-318");
-  // TAPEOUT-SHUTTLE-10's hand oracle: exactly vccd1 and vssd1 (Q-TAPEOUT-159).
+  // TAPEOUT-SHUTTLE-10's hand oracle: exactly vccd1 and vssd1 (Q-TAPEOUT-160).
   CHECK(r.error().text.ends_with("lacks power pins: vccd1, vssd1"));
   const std::string with =
       "module user_project_wrapper (\n`ifdef USE_POWER_PINS\n    inout vccd1,\n    inout vssd1,\n`endif\n"
@@ -118,7 +118,7 @@ TEST_CASE("the gate-level netlist must carry the power pins", PACKAGE_TAGS("Gene
         "TAPEOUT-SHUTTLE-319");
 }
 
-TEST_CASE("doc/info.json is merged as the program's generator writes it", PACKAGE_TAGS("IHP Open-Silicon-MPW metadata")) {
+TEST_CASE("doc/info.json is merged as the program's generator writes it", "[cap:tapeout-shuttle-packages][req:IHP Open-Silicon-MPW metadata]") {
   const auto profile = builtin("ihp-openmpw");
   auto merged = ihp::merge("", ihp::MergeInput{"OPA", "1234", "A", "", ""}, profile);
   REQUIRE(merged.ok());
@@ -138,7 +138,7 @@ TEST_CASE("doc/info.json is merged as the program's generator writes it", PACKAG
   CHECK(ihp::propose_digits([n = 0U]() mutable { return n++ * 7U; }) == "0741");
 }
 
-TEST_CASE("Top cell mismatch", PACKAGE_TAGS("IHP Open-Silicon-MPW metadata")) {
+TEST_CASE("Top cell mismatch", "[cap:tapeout-shuttle-packages][req:IHP Open-Silicon-MPW metadata]") {
   const auto profile = builtin("ihp-openmpw");
   auto info = ihp::merge(R"({"top_cell_name": "OPA4532"})", ihp::MergeInput{"OPA", "4532", "A", "", ""}, profile);
   REQUIRE(info.ok());
@@ -150,7 +150,7 @@ TEST_CASE("Top cell mismatch", PACKAGE_TAGS("IHP Open-Silicon-MPW metadata")) {
   CHECK(ihp::validate(info.value(), "IHP__OPA4532", "OPA4532", profile).empty());
 }
 
-TEST_CASE("IHP repository name, design type and release rules", PACKAGE_TAGS("IHP Open-Silicon-MPW metadata")) {
+TEST_CASE("IHP repository name, design type and release rules", "[cap:tapeout-shuttle-packages][req:IHP Open-Silicon-MPW metadata]") {
   const auto profile = builtin("ihp-openmpw");
   auto info = ihp::merge("", ihp::MergeInput{"OPA", "1234", "A", "", ""}, profile);
   REQUIRE(info.ok());
@@ -171,7 +171,7 @@ TEST_CASE("IHP repository name, design type and release rules", PACKAGE_TAGS("IH
   CHECK_FALSE(partial.value().missing.empty());
 }
 
-TEST_CASE("doc/info.json over its limits is refused", PACKAGE_TAGS("Package input limits")) {
+TEST_CASE("doc/info.json over its limits is refused", "[cap:tapeout-shuttle-packages][req:Package input limits]") {
   for (const bool compat : {true, false}) {
     INFO("magic-compat " << compat);  // both modes
     std::string deep(33, '[');
@@ -183,7 +183,7 @@ TEST_CASE("doc/info.json over its limits is refused", PACKAGE_TAGS("Package inpu
   }
 }
 
-TEST_CASE("Same names as the program", PACKAGE_TAGS("Reproduced program prechecks")) {
+TEST_CASE("Same names as the program", "[cap:tapeout-shuttle-packages][req:Reproduced program prechecks]") {
   const auto profile = builtin("tinytapeout-sky130A");
   // The port answers in another order and under its own ids.
   shuttle::SignoffSummary port;
@@ -219,7 +219,7 @@ TEST_CASE("Same names as the program", PACKAGE_TAGS("Reproduced program precheck
   CHECK(cf_mapped.items.back().program_name == "oeb");
 }
 
-TEST_CASE("Not ready summary", PACKAGE_TAGS("Submission readiness summary")) {
+TEST_CASE("Not ready summary", "[cap:tapeout-shuttle-packages][req:Submission readiness summary]") {
   const auto profile = builtin("tinytapeout-ihp-sg13g2");
   shuttle::SignoffSummary port;
   port.ready = true;
@@ -244,7 +244,7 @@ TEST_CASE("Not ready summary", PACKAGE_TAGS("Submission readiness summary")) {
   CHECK(text.find("KLayout SG13G2 DRC (not-run): the program's CI runs it after the push") != std::string::npos);
 }
 
-TEST_CASE("Sign-off checklist not available", PACKAGE_TAGS("Submission readiness summary")) {
+TEST_CASE("Sign-off checklist not available", "[cap:tapeout-shuttle-packages][req:Submission readiness summary]") {
   for (const char* id : {"tinytapeout-sky130A", "tinytapeout-gf180mcuD", "tinytapeout-ihp-sg13g2",
                          "tinytapeout-ihp-sg13cmos5l", "chipfoundry-caravel", "waferspace-gf180mcu", "ihp-openmpw"}) {
     INFO(id);
@@ -265,7 +265,7 @@ TEST_CASE("Sign-off checklist not available", PACKAGE_TAGS("Submission readiness
   }
 }
 
-TEST_CASE("Unverified IHP area", PACKAGE_TAGS("Program sources and verification")) {
+TEST_CASE("Unverified IHP area", "[cap:tapeout-shuttle-packages][req:Program sources and verification]") {
   const auto profile = builtin("ihp-openmpw");
   shuttle::SignoffSummary ready;
   ready.ready = true;

@@ -34,5 +34,5 @@ HEFESTO_TAPEOUT_CODE("TAPEOUT-SHUTTLE-324", error, "The package layout file cann
 HEFESTO_TAPEOUT_CODE("TAPEOUT-SHUTTLE-325", error, "The source of a required copied package file was not found in the project or the target folder; nothing is written.")
 HEFESTO_TAPEOUT_CODE("TAPEOUT-SHUTTLE-326", info, "An optional package file was skipped because its source was not found.")
 HEFESTO_TAPEOUT_CODE("TAPEOUT-SHUTTLE-327", error, "The export was cancelled; no MANIFEST.sha256 and no temporary file are left.")
-HEFESTO_TAPEOUT_CODE("TAPEOUT-SHUTTLE-328", error, "A port must add geometry but the user's top cell already has the package top name (Q-TAPEOUT-156); rename the design cell or name another top.")
+HEFESTO_TAPEOUT_CODE("TAPEOUT-SHUTTLE-328", error, "A port must add geometry but the user's top cell already has the package top name (Q-TAPEOUT-157); rename the design cell or name another top.")
 HEFESTO_TAPEOUT_CODE("TAPEOUT-SHUTTLE-329", error, "The layout format option names a format other than gds, gds.gz or oas, or the profile has no layout entry it can apply to.")

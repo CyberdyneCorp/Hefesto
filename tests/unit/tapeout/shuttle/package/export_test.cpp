@@ -67,7 +67,7 @@ shuttle::ExportRequest tt_request(const fs::path& folder) {
 
 }  // namespace
 
-TEST_CASE("Export into template clone", PACKAGE_TAGS("Package layout templates")) {
+TEST_CASE("Export into template clone", "[cap:tapeout-shuttle-packages][req:Package layout templates]") {
   for (const bool compat : {true, false}) {
     INFO("magic-compat " << compat);  // no compat branch: the same package in both modes
     const Scratch s;
@@ -102,7 +102,7 @@ TEST_CASE("Export into template clone", PACKAGE_TAGS("Package layout templates")
 }
 
 TEST_CASE("the package GDS is read back with the top, 1 nm units and no wall clock",
-          PACKAGE_TAGS("Final layout assembly")) {
+          "[cap:tapeout-shuttle-packages][req:Final layout assembly]") {
   const Scratch s;
   Session session;
   session.tt_top("tt_um_x");
@@ -116,7 +116,7 @@ TEST_CASE("the package GDS is read back with the top, 1 nm units and no wall clo
   CHECK(scan.value().database_unit_m == 1e-9);
   CHECK(scan.value().all_layers().contains({68, 20}));
   CHECK(scan.value().all_layers().contains({69, 20}));
-  // Byte-identical across exports (dates fixed, Q-TAPEOUT-161), also as .zip.
+  // Byte-identical across exports (dates fixed, Q-TAPEOUT-162), also as .zip.
   make_clone(s / "b");
   auto again = tt_request(s / "b");
   again.zip = s / "b.zip";
@@ -134,7 +134,7 @@ TEST_CASE("the package GDS is read back with the top, 1 nm units and no wall clo
 }
 
 TEST_CASE("the LEF abstract marks the power pins and the black box has the template ports",
-          PACKAGE_TAGS("Generated companion views")) {
+          "[cap:tapeout-shuttle-packages][req:Generated companion views]") {
   const Scratch s;
   Session session;
   session.tt_top("tt_um_x");
@@ -154,7 +154,7 @@ TEST_CASE("the LEF abstract marks the power pins and the black box has the templ
   CHECK(verilog.find("inout  wire       VDPWR\n") != std::string::npos);
 }
 
-TEST_CASE("a cancelled export leaves no manifest and no temporary file", PACKAGE_TAGS("Package layout templates")) {
+TEST_CASE("a cancelled export leaves no manifest and no temporary file", "[cap:tapeout-shuttle-packages][req:Package layout templates]") {
   const Scratch s;
   Session session;
   session.tt_top("tt_um_x");
@@ -178,7 +178,7 @@ TEST_CASE("a cancelled export leaves no manifest and no temporary file", PACKAGE
 }
 
 TEST_CASE("an export into a refused folder or with a bad metadata writes nothing",
-          PACKAGE_TAGS("Shuttle export command")) {
+          "[cap:tapeout-shuttle-packages][req:Shuttle export command]") {
   const Scratch s;
   Session session;
   session.tt_top("tt_um_x");
@@ -204,7 +204,7 @@ TEST_CASE("an export into a refused folder or with a bad metadata writes nothing
   CHECK(shuttle::export_package(missing, session.ed).error().code == "TAPEOUT-SHUTTLE-310");
 }
 
-TEST_CASE("a re-export into a previous export reports files no longer listed", PACKAGE_TAGS("Package layout templates")) {
+TEST_CASE("a re-export into a previous export reports files no longer listed", "[cap:tapeout-shuttle-packages][req:Package layout templates]") {
   const Scratch s;
   Session session;
   session.tt_top("tt_um_x");
@@ -221,7 +221,7 @@ TEST_CASE("a re-export into a previous export reports files no longer listed", P
   CHECK(reported);
 }
 
-TEST_CASE("Missing CoB marker", PACKAGE_TAGS("Final layout assembly")) {
+TEST_CASE("Missing CoB marker", "[cap:tapeout-shuttle-packages][req:Final layout assembly]") {
   Session session;
   db::CellDef& seal = session.cell("gf180mcu_ws_sealring");
   db::CellDef& fill = session.cell("chip_FILL");
@@ -249,7 +249,7 @@ TEST_CASE("Missing CoB marker", PACKAGE_TAGS("Final layout assembly")) {
   CHECK(shuttle::assemble_top(request, session.ed).error().text.find("used 2 times") != std::string::npos);
 }
 
-TEST_CASE("assembly with unavailable ports: existing cells, refusal and draft", PACKAGE_TAGS("Final layout assembly")) {
+TEST_CASE("assembly with unavailable ports: existing cells, refusal and draft", "[cap:tapeout-shuttle-packages][req:Final layout assembly]") {
   Session session;
   db::CellDef& top = session.cell("chip_top");
   shuttle::AssemblyRequest request{builtin("waferspace-gf180mcu"), "chip_top", "", "0p5x1", "", false,
@@ -276,7 +276,7 @@ TEST_CASE("assembly with unavailable ports: existing cells, refusal and draft", 
   CHECK_FALSE(ok.value().scratch);
 }
 
-TEST_CASE("an available port places into a scratch cell, never the user's", PACKAGE_TAGS("Final layout assembly")) {
+TEST_CASE("an available port places into a scratch cell, never the user's", "[cap:tapeout-shuttle-packages][req:Final layout assembly]") {
   Session session;
   db::CellDef& core = session.cell("chip_core");
   session.paint(core, session.m1, db::Rect{0, 0, 100, 100});
@@ -297,7 +297,7 @@ TEST_CASE("an available port places into a scratch cell, never the user's", PACK
   CHECK(core.uses().empty());
   shuttle::discard_assembly(r.value(), session.ed);
   CHECK(session.ed.cells.find("chip_top") == nullptr);
-  // The design cell may not already have the package top name (Q-TAPEOUT-156).
+  // The design cell may not already have the package top name (Q-TAPEOUT-157).
   request.design_cell = "chip_top";
   session.cell("chip_top");
   auto clash = shuttle::assemble_top(request, session.ed);
@@ -305,7 +305,7 @@ TEST_CASE("an available port places into a scratch cell, never the user's", PACK
   CHECK(clash.error().code == "TAPEOUT-SHUTTLE-328");
 }
 
-TEST_CASE("glob_match", PACKAGE_TAGS("Final layout assembly")) {
+TEST_CASE("glob_match", "[cap:tapeout-shuttle-packages][req:Final layout assembly]") {
   CHECK(shuttle::glob_match("tt_um_*", "tt_um_x"));
   CHECK_FALSE(shuttle::glob_match("tt_um_*", "tt_x"));
   CHECK(shuttle::glob_match("*seal_ring*", "my_seal_ring_cell"));
@@ -315,7 +315,7 @@ TEST_CASE("glob_match", PACKAGE_TAGS("Final layout assembly")) {
   CHECK(shuttle::glob_match("**a*", "xxa"));
 }
 
-TEST_CASE("the OASIS, DEF and .mag views are produced in memory", PACKAGE_TAGS("Generated companion views")) {
+TEST_CASE("the OASIS, DEF and .mag views are produced in memory", "[cap:tapeout-shuttle-packages][req:Generated companion views]") {
   Session session;
   db::CellDef& top = session.tt_top("tt_um_x");
   const auto profile = builtin("chipfoundry-caravel");
@@ -332,4 +332,22 @@ TEST_CASE("the OASIS, DEF and .mag views are produced in memory", PACKAGE_TAGS("
   auto mag = shuttle::write_view(session.ed, top, shuttle::Generator::mag, profile);
   REQUIRE(mag.ok());
   CHECK(mag.value().bytes.starts_with("magic\n"));
+}
+
+TEST_CASE("Symbolic link on the package path", "[cap:tapeout-shuttle-packages][req:Package input limits]") {
+  for (const bool compat : {true, false}) {
+    INFO("magic-compat " << compat);  // the same rule in both modes (Q-TAPEOUT-161)
+    const Scratch s;
+    Session session{compat};
+    session.tt_top("tt_um_x");
+    make_clone(s / "clone");
+    fs::create_directories(s / "elsewhere");
+    fs::create_directory_symlink(s / "elsewhere", s / "clone/gds");
+    auto result = shuttle::export_package(tt_request(s / "clone"), session.ed);
+    REQUIRE_FALSE(result.ok());
+    CHECK(result.error().code == "TAPEOUT-SHUTTLE-303");
+    CHECK(tree(s / "elsewhere").empty());
+    CHECK_FALSE(fs::exists(s / "clone/src/project.v"));  // nothing written before the check
+    CHECK(read_file(s / "clone/info.yaml") == kInfoYaml);
+  }
 }

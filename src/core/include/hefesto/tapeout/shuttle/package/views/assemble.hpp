@@ -11,7 +11,7 @@
 // - When a port is available, the assembled top is a scratch cell named
 //   after the package top holding one instance of the design cell; the port
 //   adds its geometry there, so the user's layout is never changed. The
-//   design cell must have another name (TAPEOUT-SHUTTLE-328, Q-TAPEOUT-156).
+//   design cell must have another name (TAPEOUT-SHUTTLE-328, Q-TAPEOUT-157).
 //   discard_assembly removes the scratch cell after the views are written.
 // - Identification cells (wafer.space Chip-on-Board) are checked: each used
 //   exactly once in the hierarchy (TAPEOUT-SHUTTLE-313).

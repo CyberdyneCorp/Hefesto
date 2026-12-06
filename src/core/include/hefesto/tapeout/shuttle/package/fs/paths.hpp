@@ -7,7 +7,7 @@
 // profile-defined `{version}`, `{trl_kind}` and `{netlist_ext}`
 // (Q-TAPEOUT-102) expanded, the layout format option applied (Q-TAPEOUT-107)
 // and every result checked against the path rules. A placeholder value fills
-// part of one segment: a value holding `/` is refused (Q-TAPEOUT-158).
+// part of one segment: a value holding `/` is refused (Q-TAPEOUT-159).
 //
 // Owner: PACKAGE.
 

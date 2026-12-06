@@ -8,7 +8,7 @@
 // Hefesto export (a MANIFEST.sha256 whose first line is Hefesto's header,
 // read within 1 MiB and 16 384 lines); anything else is refused. The target
 // itself must not be a symbolic link; its ancestors are not checked
-// (Q-TAPEOUT-160).
+// (Q-TAPEOUT-161).
 //
 // Owner: PACKAGE.
 

@@ -40,7 +40,6 @@
 #include "hefesto/tapeout/shuttle/profile/sources/source.hpp"
 #include "hefesto/tech/technology.hpp"
 
-#define PACKAGE_TAGS(req) "[cap:tapeout-shuttle-packages][req:" req "]"
 
 namespace shuttle_package_test {
 

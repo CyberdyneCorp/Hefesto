@@ -53,7 +53,7 @@ shuttle::ExportRequest ws_request(const fs::path& folder) {
 
 }  // namespace
 
-TEST_CASE("a wafer.space export validates; each structural rule is reported", PACKAGE_TAGS("Reproduced program prechecks")) {
+TEST_CASE("a wafer.space export validates; each structural rule is reported", "[cap:tapeout-shuttle-packages][req:Reproduced program prechecks]") {
   const Scratch s;
   Session session;
   ws_chip(session, true);
@@ -84,7 +84,7 @@ TEST_CASE("a wafer.space export validates; each structural rule is reported", PA
   CHECK(codes_of(shuttle::validate_package(request.profile, s / "ws", cob)).contains("TAPEOUT-SHUTTLE-320"));
 }
 
-TEST_CASE("validate_package reports the top, the database unit and a malformed GDS", PACKAGE_TAGS("Reproduced program prechecks")) {
+TEST_CASE("validate_package reports the top, the database unit and a malformed GDS", "[cap:tapeout-shuttle-packages][req:Reproduced program prechecks]") {
   const Scratch s;
   Session session;
   ws_chip(session, false);
@@ -108,7 +108,7 @@ TEST_CASE("validate_package reports the top, the database unit and a malformed G
   CHECK(shuttle::check_top_rule(builtin("ihp-openmpw"), "OPA1", "OPA2")->code == "TAPEOUT-SHUTTLE-311");
 }
 
-TEST_CASE("an IHP export writes the IP repository tree", PACKAGE_TAGS("IHP Open-Silicon-MPW metadata")) {
+TEST_CASE("an IHP export writes the IP repository tree", "[cap:tapeout-shuttle-packages][req:IHP Open-Silicon-MPW metadata]") {
   const Scratch s;
   Session session;
   db::CellDef& top = session.cell("OPA1234");
@@ -149,7 +149,7 @@ TEST_CASE("an IHP export writes the IP repository tree", PACKAGE_TAGS("IHP Open-
   CHECK(mismatch.error().code == "TAPEOUT-SHUTTLE-243");
 }
 
-TEST_CASE("a required copy source that is missing stops the export", PACKAGE_TAGS("Package layout templates")) {
+TEST_CASE("a required copy source that is missing stops the export", "[cap:tapeout-shuttle-packages][req:Package layout templates]") {
   const Scratch s;
   Session session;
   session.cell("user_project_wrapper");

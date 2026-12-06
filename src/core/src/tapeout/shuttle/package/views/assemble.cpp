@@ -123,7 +123,7 @@ diag::Outcome<db::CellDef*> make_scratch(const AssemblyRequest& request, db::Cel
                                           editor::EditorState& editor) {
   if (design.name() == request.top || editor.cells.find(request.top) != nullptr) {
     return diag::make(pcodes::kWrapperName, "the assembled top " + request.top + " needs its own name: cell " +
-                                                request.top + " already exists (Q-TAPEOUT-156)");
+                                                request.top + " already exists (Q-TAPEOUT-157)");
   }
   auto made = editor.cells.create(request.top, editor.technology->plane_count());
   if (!made) {

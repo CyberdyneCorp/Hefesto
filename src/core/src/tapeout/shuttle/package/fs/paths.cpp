@@ -50,7 +50,7 @@ diag::Outcome<std::string> substitute(std::string_view text, std::string_view na
   }
   if (value->find('/') != std::string::npos) {
     return diag::make(codes::kPathRule, "package path \"" + std::string{text} + "\": the value \"" + *value +
-                                            "\" of {" + std::string{name} + "} holds '/' (Q-TAPEOUT-158)");
+                                            "\" of {" + std::string{name} + "} holds '/' (Q-TAPEOUT-159)");
   }
   return *value;
 }

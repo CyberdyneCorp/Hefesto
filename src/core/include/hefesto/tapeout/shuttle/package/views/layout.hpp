@@ -2,14 +2,14 @@
 // Copyright 2026 The Hefesto Authors
 //
 // Layout views of a package (capability tapeout-shuttle-packages "Final
-// layout assembly", "Generated companion views"; design D7; Q-TAPEOUT-161):
+// layout assembly", "Generated companion views"; design D7; Q-TAPEOUT-162):
 // the GDS (`gds`, `gds.gz`) and OASIS of the assembled top through the
 // gds-write and oasis-write writers, the LEF abstract with the profile's
 // power pins marked `USE POWER` / `USE GROUND`, and the DEF and `.mag`
 // copies. Every view is produced in memory (a MemoryFileSystem) and returned
 // as bytes, so nothing reaches the package folder before the
 // AtomicPackageWriter writes it. The GDS dates are the epoch in UTC in both
-// `magic-compat` modes (Q-TAPEOUT-161), so two exports of one layout are
+// `magic-compat` modes (Q-TAPEOUT-162), so two exports of one layout are
 // byte-identical; the database unit is the technology's output style's
 // (the profile's dbu rule is checked on the written file).
 //

@@ -51,7 +51,7 @@ shuttle::ProgramProfile one_entry(const std::string& path) {
 
 }  // namespace
 
-TEST_CASE("expand_paths fills {top}, {pdk} and {slot} of a Tiny Tapeout profile", PACKAGE_TAGS("Package layout templates")) {
+TEST_CASE("expand_paths fills {top}, {pdk} and {slot} of a Tiny Tapeout profile", "[cap:tapeout-shuttle-packages][req:Package layout templates]") {
   auto files = shuttle::expand_paths(builtin("tinytapeout-sky130A"), tt_values());
   REQUIRE(files.ok());
   CHECK(paths_of(files.value()) ==
@@ -61,7 +61,7 @@ TEST_CASE("expand_paths fills {top}, {pdk} and {slot} of a Tiny Tapeout profile"
   CHECK(pdk.value() == "tech/sky130A/1x1/tt_um_x.def");
 }
 
-TEST_CASE("expand_paths fills the IHP profile-defined placeholders", PACKAGE_TAGS("Package layout templates")) {
+TEST_CASE("expand_paths fills the IHP profile-defined placeholders", "[cap:tapeout-shuttle-packages][req:Package layout templates]") {
   shuttle::Placeholders p;
   p.top = "OPA1234";
   p.pdk = "ihp-sg13g2";
@@ -81,7 +81,7 @@ TEST_CASE("expand_paths fills the IHP profile-defined placeholders", PACKAGE_TAG
   CHECK(missing.error().text.find("{netlist_ext}") != std::string::npos);
 }
 
-TEST_CASE("expand_paths refuses every rejected form", PACKAGE_TAGS("Package input limits")) {
+TEST_CASE("expand_paths refuses every rejected form", "[cap:tapeout-shuttle-packages][req:Package input limits]") {
   struct Case {
     std::string path;
     std::string top;
@@ -91,7 +91,7 @@ TEST_CASE("expand_paths refuses every rejected form", PACKAGE_TAGS("Package inpu
       {"gds/{nope}.gds", "tt_um_x", "TAPEOUT-SHUTTLE-301"},   // unknown placeholder
       {"gds/{top.gds", "tt_um_x", "TAPEOUT-SHUTTLE-301"},     // unclosed
       {"gds/{top}.gds", "", "TAPEOUT-SHUTTLE-301"},           // no value
-      {"gds/{top}.gds", "a/b", "TAPEOUT-SHUTTLE-300"},        // a value holding '/' (Q-TAPEOUT-158)
+      {"gds/{top}.gds", "a/b", "TAPEOUT-SHUTTLE-300"},        // a value holding '/' (Q-TAPEOUT-159)
       {"{top}/x", "..", "TAPEOUT-SHUTTLE-300"},               // expands to a '..' segment
       {"{top}/x", ".", "TAPEOUT-SHUTTLE-300"},                // expands to a '.' segment
       {"gds/{top}.gds", "a:b", "TAPEOUT-SHUTTLE-300"},        // colon
@@ -111,7 +111,7 @@ TEST_CASE("expand_paths refuses every rejected form", PACKAGE_TAGS("Package inpu
   CHECK(shuttle::expand_paths(one_entry("gds/{top}.gds"), nul).error().code == "TAPEOUT-SHUTTLE-300");
 }
 
-TEST_CASE("the layout format option rewrites the layout entry", PACKAGE_TAGS("Package layout templates")) {
+TEST_CASE("the layout format option rewrites the layout entry", "[cap:tapeout-shuttle-packages][req:Package layout templates]") {
   shuttle::Placeholders p;
   p.top = "chip_top";
   p.pdk = "gf180mcuD";
@@ -132,7 +132,7 @@ TEST_CASE("the layout format option rewrites the layout entry", PACKAGE_TAGS("Pa
 }
 
 TEST_CASE("inspect_target recognises empty, template clone and previous export folders",
-          PACKAGE_TAGS("Package layout templates")) {
+          "[cap:tapeout-shuttle-packages][req:Package layout templates]") {
   const Scratch s;
   const auto profile = builtin("tinytapeout-sky130A");
   CHECK(shuttle::inspect_target(s / "missing", profile).value() == shuttle::TargetKind::empty);
@@ -157,7 +157,7 @@ TEST_CASE("inspect_target recognises empty, template clone and previous export f
   CHECK(shuttle::inspect_target(s / "file", profile).error().code == "TAPEOUT-SHUTTLE-302");
 }
 
-TEST_CASE("a manifest read back over its limits is not a previous export", PACKAGE_TAGS("Package input limits")) {
+TEST_CASE("a manifest read back over its limits is not a previous export", "[cap:tapeout-shuttle-packages][req:Package input limits]") {
   const Scratch s;
   const auto profile = builtin("tinytapeout-sky130A");
   std::string big = "# hefesto shuttle manifest tinytapeout-sky130A@1\n";
@@ -178,7 +178,7 @@ TEST_CASE("a manifest read back over its limits is not a previous export", PACKA
         "TAPEOUT-SHUTTLE-306");
 }
 
-TEST_CASE("inspect_target refuses a symbolic-link target", PACKAGE_TAGS("Package input limits")) {
+TEST_CASE("inspect_target refuses a symbolic-link target", "[cap:tapeout-shuttle-packages][req:Package input limits]") {
   const Scratch s;
   fs::create_directories(s / "real");
   fs::create_directory_symlink(s / "real", s / "link");
@@ -187,7 +187,7 @@ TEST_CASE("inspect_target refuses a symbolic-link target", PACKAGE_TAGS("Package
   CHECK(r.error().code == "TAPEOUT-SHUTTLE-303");
 }
 
-TEST_CASE("the atomic writer writes files, then the sorted manifest last", PACKAGE_TAGS("Package layout templates")) {
+TEST_CASE("the atomic writer writes files, then the sorted manifest last", "[cap:tapeout-shuttle-packages][req:Package layout templates]") {
   const Scratch s;
   {
     shuttle::AtomicPackageWriter w(s / "pkg", shuttle::ManifestHeader{"tinytapeout-sky130A", 1});
@@ -204,7 +204,7 @@ TEST_CASE("the atomic writer writes files, then the sorted manifest last", PACKA
   CHECK(tree(s / "pkg") == std::vector<std::string>{"MANIFEST.sha256", "gds/tt_um_x.gds", "src/project.v"});
 }
 
-TEST_CASE("the atomic writer never writes through a symbolic link", PACKAGE_TAGS("Package input limits")) {
+TEST_CASE("the atomic writer never writes through a symbolic link", "[cap:tapeout-shuttle-packages][req:Package input limits]") {
   for (const bool compat : {true, false}) {
     INFO("magic-compat " << compat);  // the rule is the same in both modes
     const Scratch s;
@@ -225,14 +225,14 @@ TEST_CASE("the atomic writer never writes through a symbolic link", PACKAGE_TAGS
   }
 }
 
-TEST_CASE("an interrupted write leaves no manifest and no temporary file", PACKAGE_TAGS("Package layout templates")) {
+TEST_CASE("an interrupted write leaves no manifest and no temporary file", "[cap:tapeout-shuttle-packages][req:Package layout templates]") {
   const Scratch s;
   write_file(s / "pkg/MANIFEST.sha256", "# hefesto shuttle manifest p@1\n");
   {
     shuttle::AtomicPackageWriter w(s / "pkg", shuttle::ManifestHeader{"p", 1});
     REQUIRE(w.write("a.txt", "a").ok());
     // destroyed before commit_manifest(): the earlier manifest was removed
-    // before the first write (Q-TAPEOUT-155) and no new one is written.
+    // before the first write (Q-TAPEOUT-156) and no new one is written.
   }
   CHECK(tree(s / "pkg") == std::vector<std::string>{"a.txt"});
   // A stale temporary file of an earlier run is replaced, never followed.
@@ -245,7 +245,7 @@ TEST_CASE("an interrupted write leaves no manifest and no temporary file", PACKA
   CHECK(read_file(s / "pkg/b.txt") == "b");
 }
 
-TEST_CASE("keep lists a template clone's own file without rewriting it", PACKAGE_TAGS("Package layout templates")) {
+TEST_CASE("keep lists a template clone's own file without rewriting it", "[cap:tapeout-shuttle-packages][req:Package layout templates]") {
   const Scratch s;
   write_file(s / "pkg/docs/info.md", "# My project\n");
   shuttle::AtomicPackageWriter w(s / "pkg", shuttle::ManifestHeader{"p", 1});
@@ -256,7 +256,7 @@ TEST_CASE("keep lists a template clone's own file without rewriting it", PACKAGE
   CHECK(w.write("MANIFEST.sha256", "x").error().code == "TAPEOUT-SHUTTLE-300");
 }
 
-TEST_CASE("the .zip is byte-identical across runs and extracts to the folder", PACKAGE_TAGS("Package layout templates")) {
+TEST_CASE("the .zip is byte-identical across runs and extracts to the folder", "[cap:tapeout-shuttle-packages][req:Package layout templates]") {
   const std::vector<shuttle::ZipEntry> entries{{"src/project.v", "module x;\nendmodule\n"},
                                                {"MANIFEST.sha256", "# m\n"},
                                                {"gds/tt_um_x.gds", std::string(5000, 'g')},
@@ -289,7 +289,7 @@ TEST_CASE("the .zip is byte-identical across runs and extracts to the folder", P
   CHECK_FALSE(fs::exists(s / "out.zip.hefesto-tmp"));
 }
 
-TEST_CASE("the .zip limits stop the archive before it is written", PACKAGE_TAGS("Package input limits")) {
+TEST_CASE("the .zip limits stop the archive before it is written", "[cap:tapeout-shuttle-packages][req:Package input limits]") {
   for (const bool compat : {true, false}) {
     INFO("magic-compat " << compat);  // limits apply in both modes
     shuttle::ZipLimits limits;

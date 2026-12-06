@@ -69,7 +69,7 @@ std::string first_error(const std::vector<diag::Diagnostic>& diagnostics, diag::
   return {};
 }
 
-// ---- Tiny Tapeout info.yaml (Q-TAPEOUT-163) ----
+// ---- Tiny Tapeout info.yaml (Q-TAPEOUT-164) ----
 
 std::string generated_info_yaml(const std::string& top, const std::string& slot) {
   std::string text =

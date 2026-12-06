@@ -11,7 +11,7 @@
 // - nothing is ever deleted except the writer's own temporary files and the
 //   earlier MANIFEST.sha256, which is removed before the first file is
 //   written so an interrupted re-export never leaves a manifest naming
-//   partial content (Q-TAPEOUT-155);
+//   partial content (Q-TAPEOUT-156);
 // - MANIFEST.sha256 is written last, by commit_manifest(). A writer
 //   destroyed before commit_manifest() removes its temporary files and
 //   leaves no manifest.

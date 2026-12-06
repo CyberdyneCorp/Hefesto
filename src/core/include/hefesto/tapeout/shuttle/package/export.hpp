@@ -17,8 +17,8 @@
 // Copy sources are looked up in the project folder, then in the target
 // folder (a template clone's own file is kept, not rewritten); a missing
 // required source stops the export, a missing optional one is skipped
-// (Q-TAPEOUT-162). The Tiny Tapeout `info.yaml` is the target's, else the
-// project's, else a generated one (Q-TAPEOUT-163).
+// (Q-TAPEOUT-163). The Tiny Tapeout `info.yaml` is the target's, else the
+// project's, else a generated one (Q-TAPEOUT-164).
 //
 // Owner: PACKAGE.
 
@@ -65,7 +65,7 @@ inline constexpr std::string_view kStageArchive = "archive";
 struct ExportRequest {
   ProgramProfile profile;
   std::string top;          // empty = the profile's top rule decides
-  std::string design_cell;  // the user's cell when a port wraps it; empty = top (Q-TAPEOUT-156)
+  std::string design_cell;  // the user's cell when a port wraps it; empty = top (Q-TAPEOUT-157)
   std::string slot;         // slot or tiles name; empty = the metadata's, else the profile's first
   std::string option;       // identification option ("cob")
   std::optional<std::string> layout_format;  // "gds", "gds.gz", "oas" (Q-TAPEOUT-107)

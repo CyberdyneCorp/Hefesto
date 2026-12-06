@@ -282,7 +282,7 @@ TEST_CASE("shuttle validate and metadata work on the written package", COMMAND_T
   CHECK(get.value.to_string() == "Counter");
   REQUIRE(session.run("shuttle metadata tinytapeout-sky130A " + out + " set project.title Inverter").ok());
   CHECK(read_file(s.root / "out/info.yaml").find("title: \"Inverter\"") != std::string::npos);
-  // The edit invalidated the manifest, which is removed (Q-TAPEOUT-155).
+  // The edit invalidated the manifest, which is removed (Q-TAPEOUT-156).
   CHECK_FALSE(fs::exists(s.root / "out/MANIFEST.sha256"));
   const auto missing = session.run("shuttle metadata tinytapeout-sky130A " + out + " get project.nope");
   REQUIRE_FALSE(missing.ok());
