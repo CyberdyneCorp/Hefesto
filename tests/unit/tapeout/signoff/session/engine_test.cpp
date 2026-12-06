@@ -188,6 +188,28 @@ TEST_CASE("TAPEOUT-SIGNOFF-09 replay: the Magic DRC report matches Magic byte fo
   }
 }
 
+TEST_CASE("the sign-off session reads GDS, .gds.gz and OASIS back",
+          "[cap:tapeout-signoff-checklist][req:Sign-off run isolation and execution]") {
+  const auto root = pdk_root("sky130", "sky130A");
+  const fs::path dir = kGolden / "TAPEOUT-SIGNOFF-21/input";
+  if (!root || !fs::exists(dir / "fmt_top.oas")) {
+    SKIP("pinned sky130A or TAPEOUT-SIGNOFF-21 not available");
+  }
+  for (const char* name : {"fmt_top.gds", "fmt_top.gds.gz", "fmt_top.oas"}) {
+    INFO(name);
+    platform::PortableServices services{platform::PortableOptions{{}, {}, false, true}};
+    so::RunRequest request;
+    request.input = dir / name;
+    request.pdk = so::PdkPin{"sky130", "sky130A", ""};
+    request.pdk_root = *root;
+    auto session = so::SignoffSession::open(request, services.view());
+    REQUIRE(session.ok());
+    auto top = session.value()->load_top("fmt_top");
+    REQUIRE(top.ok());
+    CHECK(session.value()->root() == top.value());
+  }
+}
+
 TEST_CASE("a cancel stops the Magic DRC check inside the checker",
           "[cap:tapeout-signoff-checklist][req:Sign-off run isolation and execution]") {
   const auto root = pdk_root("sky130", "sky130A");
