@@ -304,6 +304,26 @@ diag::Status check_names(const std::vector<Measurement>& list, std::map<std::str
   return diag::Done{};
 }
 
+// The measurements an expression measurement names (none for the others).
+diag::Status expression_edges(const Measurement& m, const std::map<std::string, std::size_t>& index,
+                              const std::set<std::string>& dims, std::vector<std::size_t>& edges) {
+  if (m.kind != MeasKind::expression) {
+    return diag::Done{};
+  }
+  auto e = Expression::parse(m.expression);
+  if (!e.ok()) {
+    return diag::make(e.error().code, "Measure " + m.name + ": " + e.error().text);
+  }
+  for (const std::string& n : e.value().names()) {
+    if (const auto it = index.find(n); it != index.end()) {
+      edges.push_back(it->second);
+    } else if (dims.count(n) == 0) {
+      return diag::make("SIM-MEAS-002", "Measure " + m.name + ": unknown name " + n);
+    }
+  }
+  return diag::Done{};
+}
+
 }  // namespace
 
 std::string_view meas_kind_name(MeasKind kind) noexcept {
@@ -412,19 +432,8 @@ diag::Status check_measurements(const std::vector<Measurement>& list, const std:
   }
   std::vector<std::vector<std::size_t>> edges(list.size());
   for (std::size_t i = 0; i < list.size(); ++i) {
-    if (list[i].kind != MeasKind::expression) {
-      continue;
-    }
-    auto e = Expression::parse(list[i].expression);
-    if (!e.ok()) {
-      return diag::make(e.error().code, "Measure " + list[i].name + ": " + e.error().text);
-    }
-    for (const std::string& n : e.value().names()) {
-      if (const auto it = index.find(n); it != index.end()) {
-        edges[i].push_back(it->second);
-      } else if (dims.count(n) == 0) {
-        return diag::make("SIM-MEAS-002", "Measure " + list[i].name + ": unknown name " + n);
-      }
+    if (auto s = expression_edges(list[i], index, dims, edges[i]); !s.ok()) {
+      return s;
     }
   }
   std::vector<int> state(list.size(), 0);
@@ -585,6 +594,41 @@ diag::Outcome<MeasTable> evaluate_measurements(const ResultStore& store, const M
   return table;
 }
 
+namespace {
+
+std::optional<Limit> limit_of(const Specs& specs, const std::string& measurement) {
+  const auto it = std::find_if(specs.limits.begin(), specs.limits.end(),
+                               [&](const SpecLimit& l) { return l.measurement == measurement; });
+  if (it == specs.limits.end() || (!it->min && !it->max)) {
+    return std::nullopt;
+  }
+  if (it->min && it->max) {
+    return Limit{Limit::Kind::range, *it->min, *it->max, std::nullopt};
+  }
+  return it->min ? Limit{Limit::Kind::min, *it->min, 0.0, std::nullopt}
+                 : Limit{Limit::Kind::max, *it->max, 0.0, std::nullopt};
+}
+
+ColumnStatistics column_statistics(const std::string& name, const std::vector<std::optional<double>>& column,
+                                   const std::optional<Limit>& limit) {
+  const Descriptive d = describe(column);
+  ColumnStatistics s;
+  s.measurement = name;
+  s.mean = d.mean.value_or(0.0);
+  s.stddev = d.stddev.value_or(0.0);
+  s.min = d.min.value_or(0.0);
+  s.max = d.max.value_or(0.0);
+  if (limit && !column.empty()) {
+    const auto k = std::count_if(column.begin(), column.end(),
+                                 [&](const std::optional<double>& v) { return check_limit(*limit, v) == SpecResult::pass; });
+    s.yield = static_cast<double>(k) / static_cast<double>(column.size());
+    s.cpk = capability(column, *limit).cpk;
+  }
+  return s;
+}
+
+}  // namespace
+
 diag::Outcome<StatsReport> statistics(const MeasTable& table, const Specs& specs) {
   StatsReport report;
   for (std::size_t c = 0; c < table.columns.size(); ++c) {
@@ -592,31 +636,7 @@ diag::Outcome<StatsReport> statistics(const MeasTable& table, const Specs& specs
     for (const auto& row : table.rows) {
       column.push_back(c < row.size() ? row[c] : std::nullopt);
     }
-    const Descriptive d = describe(column);
-    ColumnStatistics s;
-    s.measurement = table.columns[c];
-    s.mean = d.mean.value_or(0.0);
-    s.stddev = d.stddev.value_or(0.0);
-    s.min = d.min.value_or(0.0);
-    s.max = d.max.value_or(0.0);
-    const auto it = std::find_if(specs.limits.begin(), specs.limits.end(),
-                                 [&](const SpecLimit& l) { return l.measurement == table.columns[c]; });
-    if (it != specs.limits.end() && (it->min || it->max)) {
-      Limit limit;
-      if (it->min && it->max) {
-        limit = Limit{Limit::Kind::range, *it->min, *it->max, std::nullopt};
-      } else {
-        limit = it->min ? Limit{Limit::Kind::min, *it->min, 0.0, std::nullopt}
-                        : Limit{Limit::Kind::max, *it->max, 0.0, std::nullopt};
-      }
-      std::size_t k = 0;
-      for (const auto& v : column) {
-        k += check_limit(limit, v) == SpecResult::pass ? 1U : 0U;
-      }
-      s.yield = column.empty() ? std::optional<double>{} : static_cast<double>(k) / static_cast<double>(column.size());
-      s.cpk = capability(column, limit).cpk;
-    }
-    report.columns.push_back(std::move(s));
+    report.columns.push_back(column_statistics(table.columns[c], column, limit_of(specs, table.columns[c])));
   }
   return report;
 }

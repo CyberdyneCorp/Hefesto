@@ -901,6 +901,38 @@ Result doe_cmd(Call& call) {
   });
 }
 
+Result runset_run(Call& call) {
+  const auto opts = parse_options(call.args, 1, {"keep"}, {"wait"});
+  const auto keep = opts && opts->get("keep")
+                        ? Call::keyword(*opts->get("keep"), {"all", "failing", "none", "measured"})
+                        : std::nullopt;
+  if (!opts || !opts->positional.empty() || (opts->get("keep") && !keep)) {
+    return call.usage();
+  }
+  return start_runset(call, opts->has("wait"),
+                      keep ? std::optional<Retention>{static_cast<Retention>(*keep)} : std::nullopt);
+}
+
+Result runset_status(Call& call) {
+  auto rs = run_set_arg(call, 1);
+  if (!rs.ok()) {
+    return Call::fail(rs.error());
+  }
+  call.jobs().poll();
+  (void)store_run_set_files(call, call.session.run_sets[find_run_set(call.session, rs.value()->spec.id)]);
+  return Result::success(run_set_status(*rs.value(), call.jobs()));
+}
+
+Result runset_list(Call& call) {
+  std::vector<std::string> ids;
+  for (const RunSet& rs : call.session.run_sets) {
+    if (call.args.size() < 2 || rs.context.testbench == call.args[1]) {
+      ids.push_back(rs.spec.id);
+    }
+  }
+  return Result::success(list_value(ids));
+}
+
 Result runset_cmd(Call& call) {
   const Args& a = call.args;
   const auto k = a.empty() ? std::nullopt
@@ -909,38 +941,12 @@ Result runset_cmd(Call& call) {
     return call.usage();
   }
   switch (*k) {
-    case 0: {
-      const auto opts = parse_options(a, 1, {"keep"}, {"wait"});
-      const auto keep = opts && opts->get("keep")
-                            ? Call::keyword(*opts->get("keep"), {"all", "failing", "none", "measured"})
-                            : std::nullopt;
-      if (!opts || !opts->positional.empty() || (opts->get("keep") && !keep)) {
-        return call.usage();
-      }
-      return start_runset(call, opts->has("wait"),
-                          keep ? std::optional<Retention>{static_cast<Retention>(*keep)} : std::nullopt);
-    }
-    case 1: {
-      auto rs = run_set_arg(call, 1);
-      if (!rs.ok()) {
-        return Call::fail(rs.error());
-      }
-      call.jobs().poll();
-      (void)store_run_set_files(call, call.session.run_sets[find_run_set(call.session, rs.value()->spec.id)]);
-      return Result::success(run_set_status(*rs.value(), call.jobs()));
-    }
+    case 0: return runset_run(call);
+    case 1: return runset_status(call);
     case 2:
     case 3:
     case 4: return runset_control(call, *k - 2);
-    case 5: {
-      std::vector<std::string> ids;
-      for (const RunSet& rs : call.session.run_sets) {
-        if (a.size() < 2 || rs.context.testbench == a[1]) {
-          ids.push_back(rs.spec.id);
-        }
-      }
-      return Result::success(list_value(ids));
-    }
+    case 5: return runset_list(call);
     case 6: return runset_points(call);
     default: return runset_rerun(call);
   }

@@ -211,6 +211,16 @@ Result meas_eval(Call& call, const Testbench& tb) {
 
 // --- spec ---
 
+diag::Status check_limit_values(const Limit& l) {
+  if (l.kind == Limit::Kind::range && !(l.a < l.b)) {
+    return diag::make("SIM-MEAS-006", "sim spec: range needs lo < hi");
+  }
+  if (l.kind == Limit::Kind::target && !(l.b > 0.0)) {
+    return diag::make("SIM-MEAS-006", "sim spec: target needs tol > 0");
+  }
+  return kDone;
+}
+
 diag::Outcome<Limit> read_limit(const Args& a, std::size_t i, std::size_t& next) {
   const auto kind = i < a.size() ? Call::keyword(a[i], {"min", "max", "range", "target"}) : std::nullopt;
   const std::size_t want = kind && *kind >= 2 ? 2 : 1;
@@ -226,9 +236,8 @@ diag::Outcome<Limit> read_limit(const Args& a, std::size_t i, std::size_t& next)
   }
   l.a = first.value();
   l.b = second.value();
-  if ((l.kind == Limit::Kind::range && !(l.a < l.b)) || (l.kind == Limit::Kind::target && !(l.b > 0.0))) {
-    return diag::make("SIM-MEAS-006", l.kind == Limit::Kind::range ? "sim spec: range needs lo < hi"
-                                                                   : "sim spec: target needs tol > 0");
+  if (auto s = check_limit_values(l); !s.ok()) {
+    return s.error();
   }
   next = i + 1 + want;
   return l;

@@ -22,32 +22,44 @@ namespace hefesto::sim {
 namespace {
 
 // Words split at blanks and `=`; `'...'` and `{...}` stay one word.
-std::vector<std::string> words_of(std::string_view line) {
-  std::vector<std::string> out;
-  std::string word;
-  char close = 0;
-  for (const char c : line) {
-    if (close != 0) {
-      word.push_back(c);
-      close = c == close ? 0 : close;
-      continue;
-    }
-    if (c == '\'' || c == '{') {
-      close = c == '\'' ? '\'' : '}';
-      word.push_back(c);
+class WordSplitter {
+ public:
+  void feed(char c) {
+    if (close_ != 0) {
+      word_.push_back(c);
+      close_ = c == close_ ? 0 : close_;
+    } else if (c == '\'' || c == '{') {
+      close_ = c == '\'' ? '\'' : '}';
+      word_.push_back(c);
     } else if (std::isspace(static_cast<unsigned char>(c)) != 0 || c == '=') {
-      if (!word.empty()) {
-        out.push_back(std::move(word));
-        word.clear();
-      }
+      flush();
     } else {
-      word.push_back(c);
+      word_.push_back(c);
     }
   }
-  if (!word.empty()) {
-    out.push_back(std::move(word));
+  std::vector<std::string> finish() {
+    flush();
+    return std::move(out_);
   }
-  return out;
+
+ private:
+  void flush() {
+    if (!word_.empty()) {
+      out_.push_back(std::move(word_));
+      word_.clear();
+    }
+  }
+  std::vector<std::string> out_;
+  std::string word_;
+  char close_ = 0;
+};
+
+std::vector<std::string> words_of(std::string_view line) {
+  WordSplitter s;
+  for (const char c : line) {
+    s.feed(c);
+  }
+  return s.finish();
 }
 
 std::string upper(std::string_view s) {
