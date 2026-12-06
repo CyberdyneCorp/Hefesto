@@ -204,6 +204,7 @@ jobs:
 
       - name: Vulkan instance through the bundled MoltenVK
         run: |
+          set -o pipefail
           VK_LOADER_DEBUG=driver "$RUNNER_TEMP/probe/Hefesto.app/Contents/MacOS/hefesto-vk-probe" 2>&1 | tee "$RUNNER_TEMP/probe.log"
           grep -q 'Vulkan instance created' "$RUNNER_TEMP/probe.log"
           grep -q 'Frameworks/libMoltenVK.dylib' "$RUNNER_TEMP/probe.log"
