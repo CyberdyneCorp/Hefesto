@@ -84,10 +84,10 @@ class PluginSession {
  public:
   explicit PluginSession(bool magic_compat = true) {
     project_.compat.magic_compat = magic_compat;
-    (void)cmd::register_all_commands(registry_);
+    (void)hefesto::cmd::register_all_commands(registry_);
     REQUIRE(registry_.find("import") != nullptr);
     REQUIRE(registry_.find("export") != nullptr);
-    dispatcher_ = std::make_unique<cmd::Dispatcher>(registry_, services_.view(), project_, script_);
+    dispatcher_ = std::make_unique<hefesto::cmd::Dispatcher>(registry_, services_.view(), project_, script_);
     dispatcher_->set_editor(&editor_);
     dispatcher_->set_typed_abbreviations(false);
     dispatcher_->add_observer(log_);
@@ -110,8 +110,8 @@ class PluginSession {
   PluginSession& operator=(const PluginSession&) = delete;
 
   /// Runs a `;`-separated command line; the first failing or the last result.
-  cmd::CommandResult run(std::string_view line, cmd::Origin origin = cmd::Origin::script) {
-    cmd::CommandResult last = cmd::CommandResult::success();
+  hefesto::cmd::CommandResult run(std::string_view line, hefesto::cmd::Origin origin = hefesto::cmd::Origin::script) {
+    hefesto::cmd::CommandResult last = hefesto::cmd::CommandResult::success();
     for (auto& r : ui::run_command_line(*dispatcher_, line, origin)) {
       for (const auto& d : r.diagnostics) {
         UNSCOPED_INFO(d.code << ": " << d.text);
@@ -135,7 +135,7 @@ class PluginSession {
       script::Interpreter& opened = script::open_project_interpreter(editor_, {});
       (void)script::bind_registry(opened, registry_, *dispatcher_);
     }
-    const cmd::CommandResult r = editor_.script.interp->evaluate(text);
+    const hefesto::cmd::CommandResult r = editor_.script.interp->evaluate(text);
     if (!r.ok()) {
       return std::nullopt;
     }
@@ -153,9 +153,9 @@ class PluginSession {
   /// The metal1 tiles of `cell` as "x0 y0 x1 y1;" text.
   std::string paint(std::string_view cell, std::string_view layer = "metal1");
 
-  cmd::Dispatcher& dispatcher() { return *dispatcher_; }
-  cmd::CommandRegistry& commands() { return registry_; }
-  cmd::CommandLog& log() { return log_; }
+  hefesto::cmd::Dispatcher& dispatcher() { return *dispatcher_; }
+  hefesto::cmd::CommandRegistry& commands() { return registry_; }
+  hefesto::cmd::CommandLog& log() { return log_; }
   editor::EditorState& editor() { return editor_; }
   platform::FileSystem& files() { return services_.files(); }
   bridge::Session& session() { return session_; }
@@ -164,18 +164,18 @@ class PluginSession {
  private:
   platform::PortableServices services_{platform::PortableOptions{{}, {}, true, true}};
   settings::ProjectSettings project_;
-  cmd::ScriptSession script_{project_};
-  cmd::CommandRegistry registry_;
-  cmd::CommandLog log_;
+  hefesto::cmd::ScriptSession script_{project_};
+  hefesto::cmd::CommandRegistry registry_;
+  hefesto::cmd::CommandLog log_;
   editor::EditorState editor_;
-  std::unique_ptr<cmd::Dispatcher> dispatcher_;
+  std::unique_ptr<hefesto::cmd::Dispatcher> dispatcher_;
   bridge::Session session_;
   io::FormatRegistry formats_;
   io_cmd::IoServices io_;
 };
 
 /// Whether `r` carries a diagnostic with `code`.
-inline bool has_code(const cmd::CommandResult& r, std::string_view code) {
+inline bool has_code(const hefesto::cmd::CommandResult& r, std::string_view code) {
   for (const auto& d : r.diagnostics) {
     if (d.code == code) {
       return true;
@@ -185,7 +185,7 @@ inline bool has_code(const cmd::CommandResult& r, std::string_view code) {
 }
 
 /// A reply of a plugin call.
-inline bridge::PluginReply reply_ok(cmd::Value value = {}) {
+inline bridge::PluginReply reply_ok(hefesto::cmd::Value value = {}) {
   bridge::PluginReply r;
   r.ok = true;
   r.value = std::move(value);
