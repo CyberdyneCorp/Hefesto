@@ -23,8 +23,6 @@ on:
   workflow_dispatch:
   push:
     tags: ["v*"]
-    # TEMPORARY (round-1 verification; workflow_dispatch needs the file on main): removed before integration.
-    branches: [m13-operations-round1-platform]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
