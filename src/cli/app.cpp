@@ -353,8 +353,9 @@ class Session {
       const auto load_cell = [this](std::string_view cell) {
         return dispatcher_->execute(cmd::Invocation{"load", {std::string{cell}}, cmd::Origin::cli, std::nullopt}).ok();
       };
-      const int shuttle_status =
-          tapeout::shuttle::run_cli_shuttle(*options_.shuttle, editor_, shuttle_sink, load_cell);
+      cmd::CommandContext shuttle_ctx(services_.view(), project_, script_session_, shuttle_sink, registry_, &editor_);
+      const int shuttle_status = tapeout::shuttle::run_cli_shuttle(*options_.shuttle, editor_, shuttle_sink, load_cell,
+                                                                   gds::command_subtree_loader(shuttle_ctx, editor_));
       log(diag::Severity::info, "session end exit=" + std::to_string(shuttle_status));
       return shuttle_status;
     }
