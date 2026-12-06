@@ -46,7 +46,7 @@ class MemoryTree final : public templates::TemplateTree {
   explicit MemoryTree(std::string manifest) : manifest_(std::move(manifest)) {}
 
   [[nodiscard]] hefesto::diag::Outcome<std::uint64_t> size(std::string_view relative) const override {
-    return static_cast<std::uint64_t>(text(relative).size());
+    return std::uint64_t{text(relative).size()};
   }
   [[nodiscard]] hefesto::diag::Outcome<std::string> read(std::string_view relative,
                                                          std::uint64_t max_bytes) const override {

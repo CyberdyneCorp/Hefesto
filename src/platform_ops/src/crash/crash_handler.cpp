@@ -59,7 +59,7 @@ std::string g_id;
 std::int64_t now_ms(clockid_t clock) noexcept {
   timespec ts{};
   clock_gettime(clock, &ts);
-  return static_cast<std::int64_t>(ts.tv_sec) * 1000 + ts.tv_nsec / 1000000;
+  return std::int64_t{ts.tv_sec} * 1000 + ts.tv_nsec / 1000000;
 }
 
 CrashKind kind_of(int sig) noexcept {

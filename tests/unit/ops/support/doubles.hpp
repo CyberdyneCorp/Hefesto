@@ -145,7 +145,7 @@ class ScriptedDownloader final : public Downloader {
       bodies_.pop_front();
     }
     if (body.size() > max_bytes) {
-      body.resize(static_cast<std::size_t>(max_bytes));
+      body.resize(max_bytes);
     }
     return body;
   }

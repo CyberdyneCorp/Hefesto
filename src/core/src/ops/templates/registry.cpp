@@ -41,7 +41,7 @@ class DiskTree final : public TemplateTree {
     if (ec) {
       return missing(relative, ec.message());
     }
-    return static_cast<std::uint64_t>(bytes);
+    return std::uint64_t{bytes};  // no cast: uintmax_t is uint64_t on LP64 Linux (GCC -Wuseless-cast)
   }
 
   [[nodiscard]] diag::Outcome<std::string> read(std::string_view relative, std::uint64_t max_bytes) const override {
@@ -54,7 +54,7 @@ class DiskTree final : public TemplateTree {
       return missing(relative, "cannot open");
     }
     std::string bytes;
-    bytes.resize(static_cast<std::size_t>(max_bytes));
+    bytes.resize(max_bytes);  // size_t and uint64_t have the same width; no cast (GCC -Wuseless-cast)
     in.read(bytes.data(), static_cast<std::streamsize>(max_bytes));
     bytes.resize(static_cast<std::size_t>(in.gcount()));
     return bytes;
@@ -119,7 +119,7 @@ class EmbeddedTree final : public TemplateTree {
     if (it == files_.end()) {
       return missing(relative);
     }
-    return static_cast<std::uint64_t>(it->second.size());
+    return std::uint64_t{it->second.size()};
   }
 
   [[nodiscard]] diag::Outcome<std::string> read(std::string_view relative, std::uint64_t max_bytes) const override {
@@ -127,7 +127,7 @@ class EmbeddedTree final : public TemplateTree {
     if (it == files_.end()) {
       return missing(relative);
     }
-    return std::string{it->second.substr(0, static_cast<std::size_t>(max_bytes))};
+    return std::string{it->second.substr(0, max_bytes)};
   }
 
   [[nodiscard]] std::string location() const override { return "built-in " + std::string{folder_}; }
