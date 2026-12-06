@@ -1,0 +1,14 @@
+{
+  "case": "PLUGIN-LIFE-01",
+  "reference": "hand oracle from the spec text (design D22)",
+  "steps": [],
+  "expected": [
+    "A is `failed`",
+    "B is skipped with PLUGIN-LOAD-004 naming A",
+    "startup continues"
+  ],
+  "replayed_by": "tests/unit/plugin lifecycle test (task 6.3)",
+  "requirements": [
+    "Plugin lifecycle"
+  ]
+}

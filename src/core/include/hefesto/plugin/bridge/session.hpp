@@ -1,0 +1,107 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 The Hefesto Authors
+//
+// The command bridge's per-session state (capability plugin-api,
+// requirements "Command thread identity", "Threading rules", "Plugin input
+// limits"; Q-PLUGIN-11, Q-PLUGIN-16): the dispatcher plugin commands run
+// through, the identity of the command thread (the thread that owns that
+// dispatcher, recorded when the session attaches it), the `run_command`
+// nesting depth and the per-callback command budget.
+//
+// One Session per plugin::Runtime (design D4); the Runtime attaches the
+// session's dispatcher once, on the thread that runs it.
+//
+// Owner: CMD (openspec/changes/m13-plugins design D3, D9).
+
+#pragma once
+
+#include <atomic>
+#include <cstddef>
+#include <cstdint>
+#include <string>
+#include <string_view>
+#include <thread>
+#include <vector>
+
+#include "hefesto/cmd/command.hpp"
+
+namespace hefesto::cmd {
+class Dispatcher;
+}
+
+namespace hefesto::editor {
+struct EditorState;
+}
+
+namespace hefesto::plugin::bridge {
+
+/// "Threading rules": `run_command` from a command handler nests at most
+/// 16 levels; the 17th returns HF_E_RECURSION.
+inline constexpr int kMaxRunCommandDepth = 16;
+/// "Plugin input limits": one plugin callback runs at most 1 000 000
+/// commands (HF_E_LIMIT, PLUGIN-CMD-005 past it).
+inline constexpr std::uint64_t kMaxCommandsPerCallback = 1'000'000;
+
+class Session {
+ public:
+  Session() = default;
+  Session(const Session&) = delete;
+  Session& operator=(const Session&) = delete;
+
+  /// Attaches the session's dispatcher and records the calling thread as
+  /// the command thread (Q-PLUGIN-11). Called on the thread that runs the
+  /// dispatcher, when the session starts.
+  void attach(hefesto::cmd::Dispatcher& dispatcher) noexcept;
+  /// Forgets the dispatcher (session end); every command-thread function
+  /// then answers HF_E_STATE.
+  void detach() noexcept;
+
+  [[nodiscard]] hefesto::cmd::Dispatcher* dispatcher() const noexcept { return dispatcher_; }
+  [[nodiscard]] editor::EditorState* editor() const noexcept;
+  /// The calling thread is the command thread.
+  [[nodiscard]] bool on_command_thread() const noexcept;
+
+  /// One plugin callback (a command handler or an importer) on the command
+  /// thread: its command budget, from 0. Callbacks nest when a handler runs
+  /// another plugin command; each has its own budget.
+  class Callback {
+   public:
+    explicit Callback(Session& session) : session_(session) { session_.budgets_.push_back(0); }
+    ~Callback() { session_.budgets_.pop_back(); }
+    Callback(const Callback&) = delete;
+    Callback& operator=(const Callback&) = delete;
+
+   private:
+    Session& session_;
+  };
+
+  /// Takes one command from the innermost callback's budget; false past
+  /// kMaxCommandsPerCallback. Outside any callback (a plugin's `init`)
+  /// nothing is counted.
+  [[nodiscard]] bool take_command() noexcept;
+  /// Commands run so far by the innermost callback.
+  [[nodiscard]] std::uint64_t commands_taken() const noexcept;
+
+  /// The `run_command` calls running now (nesting depth).
+  [[nodiscard]] int depth() const noexcept { return depth_; }
+
+  /// One `run_command` level, for its duration.
+  class Level {
+   public:
+    explicit Level(Session& session) : session_(session) { ++session_.depth_; }
+    ~Level() { --session_.depth_; }
+    Level(const Level&) = delete;
+    Level& operator=(const Level&) = delete;
+
+   private:
+    Session& session_;
+  };
+
+ private:
+  hefesto::cmd::Dispatcher* dispatcher_ = nullptr;
+  std::atomic<std::thread::id> command_thread_{};
+  int depth_ = 0;
+  std::vector<std::uint64_t> budgets_;
+};
+
+}  // namespace hefesto::plugin::bridge

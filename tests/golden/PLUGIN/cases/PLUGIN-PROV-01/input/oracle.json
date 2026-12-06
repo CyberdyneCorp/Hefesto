@@ -1,0 +1,14 @@
+{
+  "case": "PLUGIN-PROV-01",
+  "reference": "hand oracle from the spec text (design D22)",
+  "steps": [],
+  "expected": [
+    "refused with PLUGIN-LOAD-001",
+    "the text names both build ids and the word `provisional`",
+    "no plugin callback runs after hf_plugin_entry"
+  ],
+  "replayed_by": "tests/unit/plugin negotiation test (task 3.3; fixture plugin_fixture_foreign_build_id)",
+  "requirements": [
+    "Provisional API before Desktop 1.0"
+  ]
+}

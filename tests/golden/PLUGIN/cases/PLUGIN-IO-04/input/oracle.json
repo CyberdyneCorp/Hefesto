@@ -1,0 +1,15 @@
+{
+  "case": "PLUGIN-IO-04",
+  "reference": "hand oracle from the spec text (design D22)",
+  "steps": [
+    "catch {export -format example.rect-csv top.csv}"
+  ],
+  "expected": [
+    "top.csv byte-identical to before",
+    "no top.csv.hf-tmp remains"
+  ],
+  "replayed_by": "tests/unit/plugin export command test (task 9.3)",
+  "requirements": [
+    "Import and export commands"
+  ]
+}

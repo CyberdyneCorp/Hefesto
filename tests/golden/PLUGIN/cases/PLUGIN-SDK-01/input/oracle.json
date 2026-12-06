@@ -1,0 +1,13 @@
+{
+  "case": "PLUGIN-SDK-01",
+  "reference": "CI toolchain facts (nm, compiler warnings; design D22)",
+  "steps": [],
+  "expected": [
+    "configures and builds with only the SDK prefix",
+    "`nm` shows only hf_plugin_entry"
+  ],
+  "replayed_by": "CTest plugin.sdk.out_of_tree (tests/sdk/out_of_tree)",
+  "requirements": [
+    "SDK contents and license"
+  ]
+}

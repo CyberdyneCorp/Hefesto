@@ -14,6 +14,9 @@ void CommandLog::on_command(const Invocation& invocation, const CommandResult& r
   if (invocation.origin == Origin::internal) {
     return;  // not issued by the user: not replayed
   }
+  if (invocation.origin == Origin::plugin) {
+    return;  // run by a plugin command, whose own canonical line replays it (m13-plugins Q-PLUGIN-13)
+  }
   const std::scoped_lock lock{mutex_};
   lines_.push_back(std::move(line));
 }

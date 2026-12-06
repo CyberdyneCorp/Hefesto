@@ -1,0 +1,13 @@
+{
+  "case": "PLUGIN-DEP-01",
+  "reference": "hand oracle from the spec text (design D22)",
+  "steps": [],
+  "expected": [
+    "geomkit 2.3.1 is active",
+    "load order geomkit, A, B (ties by id)"
+  ],
+  "replayed_by": "tests/unit/plugin resolution test (task 6.2)",
+  "requirements": [
+    "Dependency and version compatibility"
+  ]
+}

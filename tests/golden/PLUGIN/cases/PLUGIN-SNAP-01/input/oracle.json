@@ -1,0 +1,13 @@
+{
+  "case": "PLUGIN-SNAP-01",
+  "reference": "hand oracle from the spec text (design D22)",
+  "steps": [],
+  "expected": [
+    "16 batches: 15 of 64 and one of 40, then a batch of 0",
+    "the rectangles equal the metal1 plane tiles in enumeration order"
+  ],
+  "replayed_by": "tests/unit/plugin snapshot test (task 9.4)",
+  "requirements": [
+    "Snapshot paint enumeration"
+  ]
+}
