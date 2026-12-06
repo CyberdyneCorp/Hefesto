@@ -31,8 +31,8 @@ names the limit.
 
 ## NOTIMPL
 
-- `OPS-NOTIMPL-001`: a command (`project`, `telemetry`), a `hefesto-cli` flag
-  (`--new-project`, `--telemetry`, `--check-system`) or a subcommand
+- `OPS-NOTIMPL-001`: a command (`telemetry`), a `hefesto-cli` flag
+  (`--telemetry`, `--check-system`) or a subcommand
   (`crashreport send`) declared by the scaffold before its workstream landed
   it. The CLI flags exit with status 2. Retired at the change's exit (design
   D22).
