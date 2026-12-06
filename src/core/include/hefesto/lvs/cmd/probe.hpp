@@ -130,9 +130,11 @@ struct ProbeMaps {
 };
 
 /// The places of `request` and of its partner. LVS-CMD-011 `no layout
-/// counterpart` when no layout place is found (no layout side, an object
-/// without a place, or a schematic object without a matched partner);
-/// LVS-CMD-002 for a pair or circuit that does not exist.
+/// counterpart` when no layout place and no schematic place is found (no
+/// layout side, an object without a place); a schematic object without a
+/// matched partner gives its schematic places with the note `no layout
+/// counterpart` (M9 R10); LVS-CMD-002 for a pair or circuit that does not
+/// exist.
 [[nodiscard]] diag::Outcome<ProbeResult> probe(const LvsResult& result, const ProbeMaps& maps,
                                                const ProbeRequest& request);
 

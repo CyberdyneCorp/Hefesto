@@ -327,7 +327,13 @@ void resolve_names(const LvsResult& result, const netlist::NameMap* map, int cir
   Resolver resolver{*map, section, out};  // a place starts from the pair's cell
   const ObjectRef::Kind kind = request.kind == ObjectRef::Kind::device ? request.kind : ObjectRef::Kind::net;
   for (const auto& name : names) {
-    (void)resolver.resolve_name(kind, Level{section, {}}, name);
+    // M9 R10: a top cell written as a subcircuit of its own (the LVS-mode
+    // netlist of a `.sch` side) keeps its entries in the section of its
+    // name, so a top-pair name that the top level does not hold is looked up
+    // there too.
+    if (!resolver.resolve_name(kind, Level{section, {}}, name) && section.empty()) {
+      (void)resolver.resolve_name(kind, Level{cell, {}}, name);
+    }
   }
 }
 
@@ -415,8 +421,16 @@ diag::Outcome<ProbeResult> probe(const LvsResult& result, const ProbeMaps& maps,
     resolve_names(result, other_map, other_circuit, out.partner->cell, request,
                   partner_names(report, request, *out.partner), out);
   }
-  if (out.layout.empty()) {
+  if (out.layout.empty() && out.schematic.empty()) {
     return no_counterpart("layout");
+  }
+  if (out.layout.empty()) {
+    // M9 R10 (proposed row R10-LVS-6): a schematic object without a layout
+    // partner still shows its own schematic place; `no layout counterpart`
+    // becomes the note (lvs-command "Cross-probing": "SHALL show `no layout
+    // counterpart`").
+    out.note = "no layout counterpart";
+    return out;
   }
   out.layout_top = layout_top(result, maps, request.circuit);
   if ((schematic_map(maps.first) || schematic_map(maps.second)) && out.schematic.empty()) {

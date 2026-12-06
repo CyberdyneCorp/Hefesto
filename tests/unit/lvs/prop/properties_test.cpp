@@ -409,13 +409,34 @@ TEST_CASE("R6-4: a real difference after the exchange is printed in both modes",
 // --------------------------------------------------- reconciliation
 
 TEST_CASE("Fingers versus wide device", "[cap:lvs-property-matching][req:Series/parallel network reconciliation]") {
-  const Check check{fet({def("w", lvs::PropertyType::real, 0.01, rule::kParallelAdd),
-                         def("l", lvs::PropertyType::real, 0.01, rule::kParallelCritical)})};
-  const auto result = check.run(device("M1", {{{"w", "1"}, {"l", "0.15"}}, {{"w", "1"}, {"l", "0.15"}}}),
-                                device("M1", {{{"w", "2"}, {"l", "0.15"}, {"M", "1"}}}));
-  CHECK(result.outcome == lvs::PropertyOutcome::match);
+  // Both modes match. M9 R10 (proposed row R10-LVS-4): with netgen-compat
+  // ON the completion line is left out for parallel fingers against one
+  // device, as NG-RED-01 shows (it was printed before); OFF reads each
+  // network as a circuit (R6-3), so no reconciliation rounds run.
+  for (const bool compat : {true, false}) {
+    Check check{fet({def("w", lvs::PropertyType::real, 0.01, rule::kParallelAdd),
+                     def("l", lvs::PropertyType::real, 0.01, rule::kParallelCritical)})};
+    check.settings.netgen_compat = compat;
+    const auto result = check.run(device("M1", {{{"w", "1"}, {"l", "0.15"}}, {{"w", "1"}, {"l", "0.15"}}}),
+                                  device("M1", {{{"w", "2"}, {"l", "0.15"}, {"M", "1"}}}));
+    CHECK(result.outcome == lvs::PropertyOutcome::match);
+    CHECK(result.console.empty());
+  }
+}
+
+TEST_CASE("R10-LVS-4: a chain against a parallel pair prints the completion line with netgen-compat ON",
+          "[cap:lvs-property-matching][req:Series/parallel network reconciliation]") {
+  // NG-PROP-19: 1k + 1k against 3k || 6k; both networks hold several
+  // records and one carries a series marker.
+  Check check{fet({def("value", lvs::PropertyType::real, 0.01, rule::kParallelPar | rule::kSeriesAdd)})};
+  check.settings.netgen_compat = true;
+  const auto chain = device("r:1", {{{"value", "1000"}}, {{"_tag", "+"}, {"value", "1000"}}});
+  const auto pair = device("r:1", {{{"value", "3000"}}, {{"value", "6000"}}});
+  const auto result = check.run(chain, pair);
   REQUIRE(result.console.size() == 1);
   CHECK(result.console[0] == "No more changes can be made to series/parallel networks.");
+  // NG-REP-06: a chain against one record prints nothing with ON.
+  CHECK(check.run(chain, device("r:1", {{{"value", "2000"}}})).console.empty());
 }
 
 namespace {
