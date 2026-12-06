@@ -135,6 +135,17 @@ Result stats_cmd(Call& call);
 /// `sim corners matrix <run set>`: the matrix rows with the testbench's
 /// specifications (simulation-corners "Corner matrix").
 Result corner_matrix_of(Call& call, const RunSet& rs);
+/// M9 R10 (task 15.1, "Run set storage"): writes `simulations/<testbench>/
+/// <run set id>/` (runset.json, base.spice, points.csv with the
+/// measurements, and `p<index>/` with log.txt, deck.spice, job.json and,
+/// as the run's `keep` allows, result.raw) once every point is final; a
+/// stored run set is not written again. Returns false when a write failed
+/// (the warning SIM-RUNSET-016 is emitted).
+bool store_run_set_files(Call& call, RunSet& rs);
+/// The files of one run-set point in `folder` (job_store.cpp);
+/// `raw_vectors` (nullptr: none) become result.raw.
+bool store_point_files(platform::FileSystem& files, const platform::Path& folder, const JobRecord& rec,
+                       const PreparedDeck& deck, const std::vector<Vector>* raw_vectors);
 /// The corner levels of `rs` whose matrix verdict is fail or error.
 [[nodiscard]] std::vector<std::size_t> failed_corner_levels(Call& call, const RunSet& rs);
 // viewer_cmds.cpp

@@ -65,6 +65,10 @@ struct RunSetLimits {
 };
 [[nodiscard]] diag::Status check_run_set_limits(const RunSetLimits& limits);
 
+/// "Run set storage", "Measured waveform retention" (M9 R3; declared here
+/// since M9 R10 so RunSet can hold the setting).
+enum class Retention : std::uint8_t { all, failing, none, measured };
+
 struct SweepVariable {
   std::string name;
   std::vector<double> values;
@@ -147,6 +151,10 @@ struct RunSet {
   RunPointContext context;
   std::vector<Dimension> dimensions;  // as generated
   std::vector<PointRecord> records;   // by point index
+  // Added in M9 R10 (task 15.1): the run's `-keep` setting (nullopt: the
+  // default of default_retention) and whether its folder is stored.
+  std::optional<Retention> keep;
+  bool stored = false;
 
   /// The points of `spec` in the fixed order; an error above the caps.
   [[nodiscard]] static diag::Outcome<std::vector<RunPoint>> generate(const RunSetSpec& spec);
@@ -219,7 +227,6 @@ class RunSetRunner {
 
 // --- storage ("Run set storage", "Measured waveform retention") ---
 
-enum class Retention : std::uint8_t { all, failing, none, measured };
 [[nodiscard]] std::string_view retention_name(Retention r) noexcept;
 /// `all` up to 100 points, `failing` above (the default stays until the
 /// user approves another after PERF, D-24).
@@ -229,6 +236,8 @@ enum class Retention : std::uint8_t { all, failing, none, measured };
 [[nodiscard]] bool keeps_raw(Retention keep, const RunPoint& p, bool failed, bool failed_spec) noexcept;
 /// `measured`: the scale vector (the first) and the vectors the run set's
 /// measurements reference, at full resolution; every other mode keeps all.
+/// M9 R10: names compare case-insensitively and `v(<node>)` also names the
+/// vector `<node>` (as the measurements find them, R10-SIM-5).
 [[nodiscard]] std::vector<Vector> retained_vectors(Retention keep, const std::vector<Vector>& vectors,
                                                    const std::vector<std::string>& referenced);
 

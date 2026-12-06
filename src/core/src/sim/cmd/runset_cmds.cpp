@@ -240,7 +240,10 @@ Result run_set_result(Call& call, diag::Outcome<RunSet> rs, bool wait) {
   if (!index.ok()) {
     return Call::fail(index.error());
   }
-  const RunSet& set = call.session.run_sets[index.value()];
+  RunSet& set = call.session.run_sets[index.value()];
+  if (wait) {
+    (void)store_run_set_files(call, set);  // M9 R10: "Run set storage" (task 15.1)
+  }
   const std::string state = status_state(set, call.jobs());
   if (wait && state != "completed") {
     return Call::fail(cmd_codes::kRunSet, "sim: run set " + set.spec.id + " " + state);
@@ -248,7 +251,7 @@ Result run_set_result(Call& call, diag::Outcome<RunSet> rs, bool wait) {
   return Result::success(cmd::Value{set.spec.id});
 }
 
-Result start_runset(Call& call, bool wait) {
+Result start_runset(Call& call, bool wait, std::optional<Retention> keep = std::nullopt) {
   auto tb = call.require_testbench();
   if (!tb.ok()) {
     return Call::fail(tb.error());
@@ -261,7 +264,11 @@ Result start_runset(Call& call, bool wait) {
   if (!dims.ok()) {
     return Call::fail(dims.error());
   }
-  return run_set_result(call, make_run_set(call, *tb.value(), std::move(dims.value())), wait);
+  auto rs = make_run_set(call, *tb.value(), std::move(dims.value()));
+  if (rs.ok()) {
+    rs.value().keep = keep;
+  }
+  return run_set_result(call, std::move(rs), wait);
 }
 
 diag::Outcome<const RunSet*> run_set_arg(Call& call, std::size_t i) {
@@ -903,15 +910,23 @@ Result runset_cmd(Call& call) {
   switch (*k) {
     case 0: {
       const auto opts = parse_options(a, 1, {"keep"}, {"wait"});
-      if (!opts || !opts->positional.empty() ||
-          (opts->get("keep") && !Call::keyword(*opts->get("keep"), {"all", "failing", "none"}))) {
+      const auto keep = opts && opts->get("keep")
+                            ? Call::keyword(*opts->get("keep"), {"all", "failing", "none", "measured"})
+                            : std::nullopt;
+      if (!opts || !opts->positional.empty() || (opts->get("keep") && !keep)) {
         return call.usage();
       }
-      return start_runset(call, opts->has("wait"));
+      return start_runset(call, opts->has("wait"),
+                          keep ? std::optional<Retention>{static_cast<Retention>(*keep)} : std::nullopt);
     }
     case 1: {
       auto rs = run_set_arg(call, 1);
-      return rs.ok() ? Result::success(run_set_status(*rs.value(), call.jobs())) : Call::fail(rs.error());
+      if (!rs.ok()) {
+        return Call::fail(rs.error());
+      }
+      call.jobs().poll();
+      (void)store_run_set_files(call, call.session.run_sets[find_run_set(call.session, rs.value()->spec.id)]);
+      return Result::success(run_set_status(*rs.value(), call.jobs()));
     }
     case 2:
     case 3:

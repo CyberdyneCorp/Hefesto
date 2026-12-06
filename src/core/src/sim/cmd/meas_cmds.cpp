@@ -545,6 +545,95 @@ Result stats_cmd(Call& call) {
   }
 }
 
+namespace {
+
+bool all_final(Call& call, const RunSet& rs) {
+  return std::all_of(rs.records.begin(), rs.records.end(), [&](const PointRecord& r) {
+    const auto s = call.jobs().state(r.job);
+    return s && (*s == JobState::completed || *s == JobState::failed || *s == JobState::cancelled);
+  });
+}
+
+std::string run_set_state(const RunSetEvaluation& e) {
+  bool all_completed = true;
+  bool cancelled = false;
+  for (const PointRow& r : e.points.rows) {
+    all_completed = all_completed && r.state == "completed";
+    cancelled = cancelled || r.state == "cancelled";
+  }
+  return all_completed ? "completed" : (cancelled ? "cancelled" : "failed");
+}
+
+std::vector<std::string> measured_vectors(const std::vector<Measurement>& list) {
+  std::vector<std::string> out;
+  for (const Measurement& m : list) {
+    for (std::string& v : referenced_vectors(m)) {
+      out.push_back(std::move(v));
+    }
+  }
+  return out;
+}
+
+// One point folder; result.raw as `keep` allows (measurements were taken
+// from the full vectors first).
+bool store_point(Call& call, const RunSet& rs, std::size_t i, const RunSetEvaluation& e, Retention keep,
+                 const std::vector<std::string>& referenced, const platform::Path& folder) {
+  const JobRecord* rec = call.jobs().record(rs.records[i].job);
+  if (rec == nullptr) {
+    return true;  // never submitted (stopped early)
+  }
+  std::vector<diag::Diagnostic> warnings;
+  auto deck = rs.point_deck(i, warnings);
+  const PreparedDeck point_deck = deck.ok() ? std::move(deck.value()) : rs.context.base;
+  const bool failed = rec->job.state != JobState::completed;
+  const bool failed_spec = !e.points.rows[i].pass && !failed;
+  const std::vector<Vector> kept = retained_vectors(keep, rec->vectors, referenced);
+  const bool raw = keeps_raw(keep, rs.points[i], failed, failed_spec);
+  return store_point_files(call.ctx.services().files, folder / ("p" + std::to_string(i)), *rec, point_deck,
+                           raw ? &kept : nullptr);
+}
+
+}  // namespace
+
+bool store_run_set_files(Call& call, RunSet& rs) {
+  if (rs.stored || !all_final(call, rs)) {
+    return true;
+  }
+  rs.stored = true;
+  const TestbenchExtras& e = extras_for(call, rs);
+  const RunSetEvaluation ev = evaluate(call, rs, e);
+  const Retention keep = rs.keep.value_or(default_retention(rs.points.size()));
+  std::vector<std::string> names;
+  std::vector<PointResult> rows;
+  for (const Measurement& m : e.measurements) {
+    names.push_back(m.name);
+  }
+  for (const PointRow& r : ev.points.rows) {
+    PointResult p{r.index, r.job, r.state, {}};
+    for (const MeasValue& v : r.measurements) {
+      p.measurements.push_back(v.value);
+    }
+    rows.push_back(std::move(p));
+  }
+  RunSetInfo info;
+  info.state = run_set_state(ev);
+  info.keep = keep;
+  info.pdk = rs.context.base.descriptor.pdk;
+  info.descriptor_version = rs.context.base.descriptor.version;
+  const platform::Path folder = platform::Path{"simulations"} / rs.context.testbench / rs.spec.id;
+  platform::FileSystem& files = call.ctx.services().files;
+  bool ok = store_run_set(files, folder, rs, info, names, rows).ok();
+  const std::vector<std::string> referenced = measured_vectors(e.measurements);
+  for (std::size_t i = 0; i < rs.points.size() && i < rs.records.size(); ++i) {
+    ok = store_point(call, rs, i, ev, keep, referenced, folder) && ok;
+  }
+  if (!ok) {
+    call.ctx.emit(diag::make("SIM-RUNSET-016", "sim: run set " + rs.spec.id + " could not be stored in " +
+                                                   folder.generic_string()));
+  }
+  return ok;
+}
+
 std::vector<std::size_t> failed_corner_levels(Call& call, const RunSet& rs) {
   const TestbenchExtras& e = extras_for(call, rs);
   return failed_corners(run_set_matrix(rs, evaluate(call, rs, e), e.measurements, e.specs));

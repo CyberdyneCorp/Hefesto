@@ -53,7 +53,7 @@ constexpr std::array<OptionRow, 38> kOptions{{
               "sweep add <var> dec|oct <start> <stop> <m> | sweep add <var> list <v...> | sweep delete <var> | "
               "sweep clear | sweep list"},
     {"doe", "doe <full|oat|lhs|random> [-points <n>] [-seed <s>] <factor\xE2\x80\xA6> | doe clear"},
-    {"runset", "runset run [-keep all|failing|none] [-wait] | runset status [<id>] | runset pause|resume|cancel <id> "
+    {"runset", "runset run [-keep all|failing|none|measured] [-wait] | runset status [<id>] | runset pause|resume|cancel <id> "
                "| runset list [<testbench>] | runset points <id> | runset rerun <id> <index>"},
     {"mc", "mc [off] | mc set -mode process|mismatch|both [-runs <n>] [-seed <b>] [-nominal on|off] [-stop <h>] "
            "[-failed fail|exclude] | mc param <name> <dist> <args...> [-mismatch] | mc param delete <name> | "

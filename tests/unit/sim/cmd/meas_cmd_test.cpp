@@ -134,3 +134,36 @@ TEST_CASE("Corner verdicts use the specifications", "[cap:simulation-corners][re
   CHECK(matrix.find("{ss_27_1v8 pass ") != std::string::npos);
   CHECK(c.ok({"corners", "rerun", id}).size() > 0);  // the failing tt corner runs again
 }
+
+// M9 R10 (task 15.1): the command writes the run-set folder of "Run set
+// storage" once every point is final, with the measurements in points.csv
+// and result.raw as `-keep` allows.
+TEST_CASE("runset run -wait stores the run-set folder", "[cap:simulation-sweeps][req:Run set storage]") {
+  Console c;
+  c.inverter_testbench();
+  c.ok({"meas", "add", "vmax", "tran", "max", "v(out)"});
+  c.ok({"spec", "add", "vmax", "max", "-1"});  // every point fails its specification
+  c.ok({"sweep", "add", "temp", "list", "-40", "27", "125"});
+  const std::string id = c.ok({"runset", "run", "-keep", "none", "-wait"});
+  const std::string folder = "simulations/inv_tran/" + id + "/";
+  CHECK(c.read(folder + "runset.json").find("\"keep\": \"none\"") != std::string::npos);
+  CHECK(c.read(folder + "points.csv").starts_with("index,job,state,temp,vmax\n0,"));
+  CHECK_FALSE(c.read(folder + "base.spice").empty());
+  for (const char* p : {"p0", "p1", "p2"}) {
+    CHECK(c.services.files().exists(folder + p + "/job.json"));
+    CHECK(c.services.files().exists(folder + p + "/log.txt"));
+  }
+  CHECK(c.services.files().exists(folder + "p0/result.raw"));  // point 0 always keeps it
+  CHECK_FALSE(c.services.files().exists(folder + "p1/result.raw"));
+}
+
+TEST_CASE("Only measured vectors kept by the command", "[cap:simulation-sweeps][req:Measured waveform retention]") {
+  Console c;
+  c.inverter_testbench();
+  c.ok({"meas", "add", "vmax", "tran", "max", "v(out)"});
+  c.ok({"sweep", "add", "temp", "list", "27", "125"});
+  const std::string id = c.ok({"runset", "run", "-keep", "measured", "-wait"});
+  const std::string raw = c.read("simulations/inv_tran/" + id + "/p1/result.raw");
+  CHECK(raw.find("No. Variables: 2") != std::string::npos);  // the scale and out
+  CHECK(c.error({"runset", "run", "-keep", "some"}).starts_with("Usage: sim runset"));
+}
