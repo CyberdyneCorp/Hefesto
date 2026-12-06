@@ -78,6 +78,32 @@ inline CryptoPort fake_crypto() noexcept {
   return CryptoPort{&fake_verify, &fake_sha256};
 }
 
+/// Standard base64 with padding (RFC 4648 section 4).
+inline std::string base64(std::span<const std::uint8_t> bytes) {
+  static constexpr char kAlphabet[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  std::string out;
+  for (std::size_t i = 0; i < bytes.size(); i += 3) {
+    const std::uint32_t b0 = bytes[i];
+    const std::uint32_t b1 = i + 1 < bytes.size() ? bytes[i + 1] : 0U;
+    const std::uint32_t b2 = i + 2 < bytes.size() ? bytes[i + 2] : 0U;
+    const std::uint32_t triple = (b0 << 16U) | (b1 << 8U) | b2;
+    out += kAlphabet[(triple >> 18U) & 63U];
+    out += kAlphabet[(triple >> 12U) & 63U];
+    out += i + 1 < bytes.size() ? kAlphabet[(triple >> 6U) & 63U] : '=';
+    out += i + 2 < bytes.size() ? kAlphabet[triple & 63U] : '=';
+  }
+  return out;
+}
+
+/// The signature line `<key id> <base64>` of `text` under the fake crypto
+/// service, for the public key `key`.
+inline std::string fake_signature_line(std::string_view key_id, std::span<const std::uint8_t, 32> key,
+                                       std::string_view text) {
+  const std::span<const std::uint8_t> message{reinterpret_cast<const std::uint8_t*>(text.data()), text.size()};
+  const auto signature = fake_sign(key, message);
+  return std::string{key_id} + " " + base64(signature) + "\n";
+}
+
 // --- scripted ports ----------------------------------------------------
 
 class ScriptedUploader final : public Uploader {
