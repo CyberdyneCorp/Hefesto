@@ -1,0 +1,376 @@
+# Design: M13 plugins (plugin-api, plugin-sdk, plugin-packaging-and-distribution, plugin-security-and-platforms)
+
+> **Status: decisions approved 2026-12-06; gate G0 passed.** Every decision this design depends on is listed at the end with its approved option.
+
+## Context
+
+Decision P-20 makes Hefesto extensible by third-party plugins through a fixed set of extension points and a stable, versioned C ABI with a header-only C++20 wrapper. The four plugin capabilities are `native`: Magic has no plugin API, so there is no Magic behaviour to port. Magic is the reference only where a plugin's effect on a layout can be expressed with built-in commands (the `.mag` a plugin command produces must equal what Magic writes for the same paint commands).
+
+What the core already offers and this change builds on:
+- **Command API.** `cmd::Registry` (one table per window client, exact and abbreviated lookup), `cmd::Dispatcher` with observers, `cmd::CommandLog`; every built-in command is a `CommandSpec` with a `Handler`. Plugin commands become `CommandSpec`s in the layout client whose handler is the plugin bridge.
+- **Undo.** `undo::UndoLog` with steps closed per user command (`close_step`) and replay. A failed plugin command must roll back its open step without leaving a redo entry; that needs one small function (`abort_open_step`, D4).
+- **Scripting.** The X-3 sandbox (`script/tcl/sandbox.hpp`): removed commands, a filesystem layer with granted roots, evaluation limits. Script plugins get one sandboxed interpreter each (R2).
+- **Platform services.** `platform::FileSystem`, `Storage`, `TaskExecutor`, `ProcessRunner`, `WorkerHost` (interfaces in the core, implemented by the hosts). This change adds interfaces in its own area, in the same style: `plugin::NativeLoader` and `plugin::BreadcrumbStore`, plus `plugin::Crypto`, an adapter over the platform crypto module `hefesto/platform/signature.hpp` that `m13-operations` plans for both changes (Q-TAPEOUT-154).
+- **Readers.** nlohmann/json with the bounded-reading pattern of the MCP server (`mcp/json/json.hpp`), zlib, the PDK manager's safe-unpacking rules and tar reader, `pdk::Sha256`.
+- **Hosts.** `hefesto-cli` (argv modes, `-c` lines, the POSIX worker host) and the Raven desktop shell with dock panels, menu bar model and the 3D view's overlay layer (`view3d/overlay/`).
+
+## Goals / Non-Goals
+
+**Goals**
+- A provisional 1.0 C ABI usable from round 1, frozen as 1.0 at the M13 exit (Q-PLUGIN-9).
+- Every extension point of `plugin-api`, on desktop and in `hefesto-cli`, with the threading, fault and permission rules of the specs.
+- The SDK: headers, CMake package, harness, conformance suite, packaging tool, eight samples, documentation.
+- Signed packages, installation, catalogs, updates and the desktop Plugin Manager.
+- The iPadOS rules in the core, tested in the simulator for script plugins.
+
+**Non-Goals**
+- Out-of-process or WebAssembly plugins (Q-PLUGIN-2; spike only).
+- iPadOS screens (M14), the public catalog service, crash report formats (operations plan).
+
+## Decisions
+
+### D1. Rounds and gates
+
+G0 (decisions approved, spec amended) passed on 2026-12-06. Each round ends with its golden captures run in CI (`golden-capture.yml`, step `plugin`), an integration pass and a merge to main.
+
+| Round | Workstreams (tasks.md sections) | Gate before merge |
+|---|---|---|
+| R1 | SCAFFOLD (2), ABI (3), SDK (4), MANIFEST (5), LOADER (6), PERM (7), CMD (8), IO (9), SAMPLES R1 (10.1–10.4), GOLDEN R1 (11.1–11.3), INTEGRATION (28.1–28.2) | G1: PLUGIN round-1 cases authored; the Magic `.mag` references of PLUGIN-CMD-01/-02, -IO-01, -DB-02 and -CLI-01 captured three times identically; replay passes |
+| R2 | THREAD and FAULT (12), SCRIPT (13), PANEL (14), OVERLAY (15), HARNESS (16), DESIGN (17), SAMPLES R2 (10.5–10.7), GOLDEN R2 (11.4) | G2: round-2 cases replay; the Plugins board signed off (delegated) before SHELL starts |
+| R3 | CHECK (18), PDKADAPT (19), PACKAGE (20), TOOL (21), PROJECT (22), SAMPLES R3 (10.8–10.9), GOLDEN R3 (11.5) | G3: package, signature and conformance cases replay on Linux and macOS |
+| R4 | CATALOG (23), SHELL (24), IPAD (25), DOCS (26), PERF (27), INTEGRATION exit (28) | Exit table D25 |
+
+A round may start workstreams of the next round whose inputs have landed; the gates only stop merges. Spec amendments found during implementation follow the M13 pattern: a new Q-PLUGIN row (fetch origin/main first, take the next free number), approved under the standing rule, an ADDED requirement with a scenario, and a regression test of the same name.
+
+### D2. Licence boundary
+
+All four capabilities are native: no Magic source is read for them, and no GPL code enters the SDK. The SDK headers, samples, harness and tool are Apache-2.0 (Q-PLUGIN-5); third-party plugins may use any licence, and bundled plugins must be Apache-2.0-compatible. libsodium (ISC) comes with the shared crypto module of Q-TAPEOUT-154 and is listed in `THIRD_PARTY_NOTICES.md` by whichever change creates the module. The out-of-tree SDK build test (PLUGIN-SDK-01) proves that a plugin needs nothing but the SDK.
+
+### D3. Layout of the code, workstreams and ownership
+
+New core area `plugin` (diagnostic prefix `PLUGIN-`, `docs/diagnostics/codes/plugin.md`). This change owns `src/core/{include/hefesto,src}/plugin/**`, `src/sdk/**`, `plugins/samples/**`, `tests/unit/plugin/**`, `tests/fuzz/fuzz_plugin_*`, `tests/golden/PLUGIN/**`, `bench/plugin/**`, and the desktop files `src/shell/desktop/src/plugin_*`.
+
+**SDK folder.** `src/sdk/` holds what ships in the SDK archive: `include/hefesto/plugin.h`, `include/hefesto/plugin.hpp`, `cmake/HefestoPluginSDKConfig.cmake.in`, `pkgconfig/hefesto-plugin.pc.in`, `tcl/hefesto-plugin.tcl`, `tools/hefesto-plugin/` (R3), `harness/` (`hefesto-plugin-test`, R2), `docs/` (R4). The core includes `hefesto/plugin.h` through an INTERFACE target `hefesto::plugin_abi` (include directory `src/sdk/include`); `plugin.hpp` is never included by the core, only by samples and fixtures. `check_core_includes.py` needs no change (`hefesto/` headers are allowed; `dlfcn.h` and Mach-O headers stay forbidden in the core, which is why loading is a host service).
+
+**Code groups.** Codes are `PLUGIN-<GROUP>-NNN`; each group has one owner, so workstreams never collide. The groups the specs already use keep their numbers.
+
+| Module | Path (`src/core/{include/hefesto,src}/plugin/…`) | Owner | Code groups |
+|---|---|---|---|
+| Host function tables, struct readers, negotiation, provisional build id, `hf_str` checks | `abi/` | ABI | `LOAD` 001–003, `REG`, `DEPR` |
+| Plugin diagnostics: code rewrite, origin, per-call caps | `diag/` | ABI | `DIAG` |
+| Manifest reader and validation, SemVer and ranges | `manifest/` | MANIFEST | `MAN` |
+| Plugin set, states, discovery of installed-form roots, dependency resolution, load order, safe mode, the `plugin` command | `registry/` | LOADER | `LOAD` 004–099, `DEP` |
+| `NativeLoader` interface, ELF and Mach-O dependency readers, static built-in table | `loader/` | LOADER | `LOAD` 100–199 |
+| Permissions, grants store, built-in command classes | `perm/` | PERM | `SEC` |
+| Plugin command bridge: schema, parsing, undo group, rollback, nesting, results, log line | `bridge/` | CMD | `CMD` |
+| `import` and `export` commands | `cmd/` | IO | `IO` 001–049 |
+| Importer and exporter registry, host streams, atomic output | `io/` | IO | `IO` 050–099 |
+| Read-only snapshots and paint enumeration | `snapshot/` | IO (R1), CHECK (R3: nets) | `SNAP` |
+| Fault counter, breadcrumbs | `fault/` | FAULT | `FAULT` |
+| `post_command`, `submit_task`, worker pool use, long-callback timer | `thread/` | THREAD | `PERF`, `THR` |
+| Script plugin interpreters, `hefesto::plugin` namespace, memory accounting | `script/` | SCRIPT | `SCR` |
+| Panel tree model, variables, callbacks (toolkit-free) | `panel/` | PANEL | `PANEL` |
+| Overlay datasets, legend data, time axis | `overlay/` | OVERLAY | `OVL` |
+| Check registry, background runs, cancellation, sorting, checklist seam | `check/` | CHECK | `CHK` |
+| PDK adapter items, provenance, store seam | `pdk/` | PDKADAPT | `PDK` |
+| ZIP reader and writer, `SIGNATURE`, canonical JSON, install, uninstall, verify, project requirements, data preservation | `package/` | PACKAGE, PROJECT | `PKG`, `SIG`, `INST`, `PRJ` |
+| `Crypto` adapter over `hefesto/platform/signature.hpp`, and the test service | `crypto/` | PACKAGE | `SIG` 100–149 |
+| Catalog index, revocation, updates, `http_request` | `catalog/` | CATALOG | `CAT`, `UPD`, `NET` |
+| Plugin Manager and consent view models | `view/` | SHELL | `VIEW` |
+| iPadOS refusal paths, curated switch | `registry/platform.cpp` | IPAD | `PLAT` |
+
+| Workstream (tasks.md section) | Requirements | Owns (may edit) |
+|---|---|---|
+| DECIDE (1) | — | Q-PLUGIN rows, the living `plugin-*` specs, `docs/specs-index.md` (regenerated), `docs/decisions/m13-plugins-decision-table.md` |
+| SCAFFOLD (2) | — | the `plugin/` skeleton; the shared registrations of D4 (append-only); `docs/diagnostics/codes/plugin.md`; `tests/unit/plugin/` and the fuzz block |
+| ABI (3) | "Stable C ABI", "API versioning", "Provisional API before Desktop 1.0", "Deprecation policy" (mechanism), "Diagnostics from plugins" | `src/sdk/include/hefesto/plugin.h`, `abi/`, `diag/` |
+| SDK (4) | "Header-only C++20 wrapper", "SDK contents and license" (headers, CMake, pkg-config), "Header guarantees" (compile checks) | `src/sdk/include/hefesto/plugin.hpp`, `src/sdk/cmake/`, `src/sdk/pkgconfig/`, `src/sdk/CMakeLists.txt`, `tests/sdk/` (out-of-tree build test) |
+| MANIFEST (5) | "Manifest format", "Plugin input limits" (manifest rows) | `manifest/` |
+| LOADER (6) | "Plugin lifecycle", "Discovery locations", "Dependency and version compatibility", "Plugins in headless runs", "Native plugin hardening on desktop" (location, search paths), "Native library dependency resolution", "Built-in plugin table", "Plugin command" (list, info, enable, disable) | `registry/`, `loader/`, `src/cli/plugin_loader_posix.{hpp,cpp}`, `src/cli/plugin_mode.{hpp,cpp}`, the plugin lines of `src/cli/{options,app}.cpp` |
+| PERM (7) | "Trust model", "Permissions", "Grant and state store", "Built-in command classes for plugins" | `perm/` |
+| CMD (8) | "Plugin commands in the command API", "Plugin command arguments and results", "Command thread identity", "Threading rules" (run_command, nesting), "Plugin input limits" (command rows) | `bridge/`; the named shared addition `undo::UndoLog::abort_open_step` |
+| IO (9) | "Importers and exporters", "Import and export commands", "Layout access", "Snapshot paint enumeration" | `cmd/`, `io/`, `snapshot/` |
+| SAMPLES (10) | "Sample plugins" | `plugins/samples/**`, `tests/unit/plugin/fixtures/**` |
+| GOLDEN (11) | the PLUGIN cases | `tests/golden/PLUGIN/**`, `tools/golden/authoring/plugin_cases.py`, the `plugin` step of `golden-capture.yml` (append-only) |
+| THREAD and FAULT (12) | "Threading rules" (post, tasks, perf warning), "Fault handling", "Fault counter and breadcrumbs" | `thread/`, `fault/`, `src/cli/plugin_breadcrumb_posix.{hpp,cpp}` |
+| SCRIPT (13) | "Script plugins", "Script plugin sandbox", "Script plugin memory accounting" | `script/`, `third_party/patches/tcl/<n>-alloc-accounting.patch` and its `cmake/Tcl.cmake` entry (append-only) |
+| PANEL (14) | "Panels and views", "Plugins in headless runs" (inert panels) | `panel/`, `src/shell/desktop/src/plugin_panel_host.{hpp,cpp}` |
+| OVERLAY (15) | "Overlays" | `overlay/`, `src/shell/desktop/src/plugin_overlay_host.{hpp,cpp}`; the overlay source registration call into `view3d/overlay/` (append-only) |
+| HARNESS (16) | "Test harness" | `src/sdk/harness/` |
+| DESIGN (17) | `hefesto-design-system` patterns | `docs/design/mockups/Plugins.dc.html`, `docs/design/m13-plugins-ui-conformance.md`, the mockups `README.md`/`canvas.json` rows, the "Plugins" bullet of `hefesto-design-system` |
+| CHECK (18) | "Checks", "Layout access" (net queries) | `check/`, `snapshot/net*`; the call into the sign-off registry (append-only) |
+| PDKADAPT (19) | "PDK adapters" | `pdk/` (plugin area); the provenance hook in the PDK store (append-only) |
+| PACKAGE (20) | "Package format", "Package archive rules", "Package signatures", "Signature and digest providers", "Installation", "Uninstall and disable", "Command-line management", "Consent UI" (model), "Developer mode" (core), "Native plugin hardening on desktop" (unsigned, macOS code signature), "Plugin command" (verify) | `package/`, `crypto/`, `src/cli/plugin_cli.{hpp,cpp}`; `hefesto/platform/signing.hpp` and its implementations in `src/platform_crypto/` (append-only); the whole module only if `m13-operations` has not created it (Q-TAPEOUT-154) |
+| TOOL (21) | "Packaging tool", "Conformance suite", "SDK and host version compatibility" | `src/sdk/tools/hefesto-plugin/`, `src/sdk/harness/conformance/` |
+| PROJECT (22) | "Project plugin requirements", "Preservation of plugin data" | `package/project*` |
+| CATALOG (23) | "Plugin catalog", "Updates", "Plugin network and privacy rules" | `catalog/`; `http_request` host implementations in `src/cli/plugin_http_*` and the desktop |
+| SHELL (24) | the Plugin Manager, consent sheets, crash prompt, developer-mode indicator, the safe-mode Shift check | `view/`, `src/shell/desktop/src/plugin_{manager,consent,crash_prompt}*`; Options > Plugins… in `menu_bar_model.cpp` and the status-bar segment (append-only) |
+| IPAD (25) | "Platform matrix", "No runtime code loading on iPadOS", "Script plugins on iPadOS under App Review" | `registry/platform.cpp`, the iPadOS simulator test target for script samples |
+| DOCS (26) | "Documentation", "Header guarantees" (ABI check) | `src/sdk/docs/`, the `sdk-abi` and `sdk-archive` jobs (append-only in `release.yml`) |
+| PERF (27) | D23 targets | `bench/plugin/`, the `plugin-bench` job of `perf.yml` (append-only) |
+| INTEGRATION (28) | exit | `docs/roadmap.md` (M13 plugin lines), `CHANGELOG.md`, `THIRD_PARTY_NOTICES.md`, `docs/contributing/plugins.md` (all append-only) |
+
+**Parallel efforts and their areas (no overlap):**
+
+| Effort | Owns | Contact with this change |
+|---|---|---|
+| M9 round 10 | `src/core/**/lvs/**`, `src/core/**/sim/**` | none |
+| M11 MCP server round 2 | `src/core/**/mcp/**`, `src/cli/mcp_*` | `mcp` is in the `denied` command class (D13); plugin commands are ordinary commands, so an MCP tool that runs commands sees them with no extra code |
+| M10 digital flow round 2 | `src/core/**/digital/**` | none |
+| M13 tapeout round 2 | `src/core/**/tapeout/**` | R3: plugin checks register as optional checklist items through the sign-off registry; until it is on main, CHECK keeps a stub seam in `check/checklist_seam.hpp` |
+| M13 operations (`openspec/changes/m13-operations`) | `src/core/**/ops/**`, `src/platform_ops/`, `src/platform_crypto/` (shared; Q-TAPEOUT-154), packaging and entitlements | R2: its crash reporter reads `plugin::last_breadcrumb()`, and this change writes no crash report; R3: both use `hefesto/platform/signature.hpp`, created by whichever lands first, and this change adds only `signing.hpp`; Q-PLUGIN-3: INTEGRATION asks `m13-operations` to add the library-validation entitlement to its entitlements file |
+
+**Merge protocol for shared files.** Additive edits only, one commit per file, in the workstream that owns the line. Anything more goes to INTEGRATION as an open item.
+
+### D4. Shared interfaces and session state
+
+- **`plugin::Runtime`** (registry/) is owned by the session (`app::Session` or the CLI's session object), created after settings and before the first document. It holds the plugin set, grants, the command bridge and the io registry. The desktop and CLI hand it the host services: `NativeLoader`, `Crypto` (R3), `FileSystem`, `Storage`, `TaskExecutor`, the app-data and app-state directories, and the platform name.
+- **Registration in the command API.** Plugin commands go into the layout client's table through `cmd::Registry::add`; disabling removes them (`Registry::remove`, added if missing as an append-only function). `import`, `export` and `plugin` are registered in `cmd/all_commands.cpp` by one line each.
+- **Undo.** `UndoLog::abort_open_step(editor::EditorState&)` replays the open step backwards and discards it, leaving no redo entry; used only by the bridge to roll back a failed mutating plugin command. This is the one named exception in `undo/` (owner UNDO; reviewed by its owner in the round-1 pull request).
+- **Settings keys** (append-only rows in the settings table): `plugins.developerMode`, `plugins.extraRoots`, `plugins.import.maxBytes`, `plugins.export.maxBytes`, `plugins.script.timeLimitSeconds.<id>`, `plugins.script.memoryLimitMiB.<id>`, `plugins.autoUpdateCheck`, `plugins.catalogs`.
+- **Not-implemented code.** Unimplemented host functions and commands answer `CORE-NOTIMPL-0xx` (the next free number on origin/main at SCAFFOLD; 014 at the time of planning), retired at the exit.
+
+### D5. The C ABI (ABI; Q-PLUGIN-1, -9)
+
+`plugin.h` includes only `<stdint.h>`, `<stddef.h>` and `<stdbool.h>` and compiles as C11 and C++20 without warnings. Content of 1.0 (provisional until the exit):
+- Version macros, `HF_API_PROVISIONAL`, `HF_API_BUILD_ID` (FNV-1a 64 of the header text with the macro line blanked, computed at build time by `cmake/plugin_build_id.cmake` and written into a generated `plugin_build_id.h` that `plugin.h` includes when `HF_API_PROVISIONAL` is 1; removed at the exit).
+- `hf_status` codes: `HF_OK` 0; `HF_E_INVALID_ARG` −1, `HF_E_INTERNAL` −2, `HF_E_STATE` −3, `HF_E_UNDECLARED` −4, `HF_E_PERMISSION` −5, `HF_E_WRONG_THREAD` −6, `HF_E_RECURSION` −7, `HF_E_LIMIT` −8, `HF_E_NOT_FOUND` −9, `HF_E_CANCELLED` −10, `HF_E_UNSUPPORTED` −11, `HF_E_IO` −12.
+- Handles: `hf_ctx`, `hf_snapshot`, `hf_cell`, `hf_paint_iter`, `hf_istream`, `hf_ostream`, `hf_task`, `hf_cancel`, `hf_buffer`.
+- Plain structs, each starting with `uint32_t struct_size`: `hf_str`, `hf_rect`, `hf_point`, `hf_transform`, `hf_diagnostic`, `hf_arg_desc`, `hf_command_desc`, `hf_value` (tagged by an `int32_t` kind), `hf_command_call`, `hf_format_desc`, `hf_importer_desc`, `hf_exporter_desc`; later rounds append `hf_check_desc`, `hf_panel_node`, `hf_overlay_desc`, `hf_pdk_item_desc`, `hf_http_request`.
+- `hf_host_api`: `struct_size`, version, supported majors (array of 4), then function pointers grouped as core (`release`, `emit_diagnostic`, `has_fn`, `host_version`), registration (`register_command`, `register_importer`, `register_exporter`, then later rounds' registrations appended), commands (`run_command`; `post_command` in R2), snapshots (`snapshot_tech`, `snapshot_cell_find`, `snapshot_cell_info`, `snapshot_children`, `snapshot_paint_begin`, `paint_iter_next`, `snapshot_labels`, `snapshot_properties`, `snapshot_selection`), streams (`istream_read`, `istream_seek`, `istream_size`, `ostream_write`). Each pointer's comment gives its thread class, permission and "since" version (the reference docs are generated from these comments, R4).
+- `hf_plugin_api`: `struct_size`, built-against major/minor, `build_id`, `user`, `init(hf_ctx, user)`, `shutdown(hf_ctx, user)`, `release(user, ptr)`.
+- `HF_FN_<name>` indices for `has_fn`.
+- Static size and alignment assertions for each struct on the 64-bit platforms (LP64; both platforms of the matrix).
+
+Host side (`abi/`): `StructReader<T>` copies `min(struct_size, sizeof(T))` bytes into a zeroed `T` (the "fields beyond take their default" rule in one place), string checks (UTF-8, no NUL, length cap), the negotiation function (`negotiate(manifest_api, plugin_api, host) -> Outcome`), and the host table built once per plugin (so `release` and diagnostics know the caller). `PLUGIN-LOAD-003` for a short `hf_plugin_api`. The deprecation mechanism (`HF_DEPRECATED`, one `PLUGIN-DEPR-001` per plugin, function and session) is built in R1 and tested in R2 through a test-only deprecated function compiled under `HF_TESTING`.
+
+### D6. The SDK and the C++20 wrapper (SDK)
+
+`plugin.hpp` gives `hf::Status`, `hf::Result<T>` (value or status plus diagnostics), move-only `hf::Snapshot`, `hf::PaintIter` (a range over batches), `hf::IStream`/`hf::OStream`, `hf::Host` (thin calls over `hf_host_api`), `hf::Plugin` base class with `init`/`shutdown`, `hf::CommandBuilder` (schema), and `HF_PLUGIN(Class)` defining `hf_plugin_entry` (or `hf_plugin_entry_<prefix>` when `HF_BUILTIN_PREFIX` is defined, D7). Every trampoline is `noexcept`, catches `std::exception` and `...` into `HF_E_INTERNAL` with `what()` as a diagnostic, and is compiled without the catch under `-fno-exceptions` (`__cpp_exceptions`). No RTTI. Everything is `inline` or a template.
+
+`hefesto_add_plugin(<target> MANIFEST plugin.json SOURCES …)` builds a `MODULE` library with hidden visibility, an export list (`-exported_symbols_list` on macOS, a version script on Linux) that exports only `hf_plugin_entry`, places the output under `bin/<platform>/` of a staging directory with the manifest, and adds a `<target>_check_exports` test (`nm`) to CTest. The in-tree build adds `plugins/samples/` when `HEFESTO_BUILD_PLUGIN_SAMPLES` is ON (default ON for development and CI presets, OFF for release packaging), using the same CMake package through `HefestoPluginSDK_DIR` pointing at the build tree. `tests/sdk/out_of_tree/` configures a sample against an installed SDK only (PLUGIN-SDK-01).
+
+### D7. Native loading and the built-in table (LOADER; Q-PLUGIN-10, -26)
+
+`plugin::NativeLoader` (core interface): `open(absolute_path) -> Outcome<LibraryHandle>`, `symbol(handle, "hf_plugin_entry")`, `platform()`. `hefesto-cli` and the desktop link `src/cli/plugin_loader_posix.cpp` (dlopen `RTLD_NOW | RTLD_LOCAL`; never `dlclose`, as the lifecycle requires). Before `open`, the registry calls `loader::dependencies(bytes)` (core, bounded: at most 64 MiB of headers read, 256 dependencies, 64 run paths; `PLUGIN-LOAD-105` past a cap) on the file bytes, then resolves each per the ADDED requirement, mapping plugin-local dependencies depth-first by absolute path. The allow lists are data in `loader/system_libs.cpp`. On macOS (R3) the host also checks the code signature (`SecStaticCodeCheckValidity`) before mapping (Q-PLUGIN-3).
+
+Built-in table: CMake reads `HEFESTO_BUILTIN_PLUGINS`, compiles each listed sample with `-DHF_BUILTIN_PREFIX=<prefix>`, embeds its manifest, and generates `builtin_table.cpp` with `{prefix, manifest_json, entry_fn}` rows. The registry treats a built-in like an installed plugin of trust `hefesto` with no file hashes. The test host `plugin_builtin_test_host` links `hello-c` and `hello-cpp` (PLUGIN-PLAT-04).
+
+### D8. Lifecycle, discovery and dependency resolution (LOADER; Q-PLUGIN-22)
+
+States follow the spec (`discovered`, `verified`, `loaded`, `initialized`, `active`, `failed`, `disabled`, `unloaded` for script plugins). Round 1 discovers installed-form roots only (`<root>/<id>/<version>/plugin.json`): the user and system roots, built-ins, and extra roots under developer mode; packages and signatures come in R3, so in R1 a plugin in a user or system root is treated as `unsigned` and loads only with developer mode on (the R3 install flow then makes signed installs the normal path). Resolution implements the five rules of "Dependency and version compatibility" as a deterministic search: candidates per id sorted by version descending, constraints intersected, backtracking bounded by 10 000 steps (`PLUGIN-DEP-004` past it), cycle detection with the cycle listed in id order starting at the smallest id. Load order is a topological sort with ties by id. `init` runs on the main thread before the first document; a failing plugin is `failed` and its dependents are skipped with `PLUGIN-LOAD-004`.
+
+`hefesto-cli` flags: `--no-plugins`, `--plugin <id>[@<range>]` (repeatable; restricts the enabled set), `--plugin-path <dir>` (repeatable; extra root), `--developer-mode`, `--safe-mode`, `--yes-permissions <list>`. The `plugin` command (list, info, enable, disable in R1; verify in R3) and the `hefesto-cli plugin` argv mode (list, enable, disable in R1; install, remove, verify, update in R3/R4).
+
+### D9. Threading (CMD, THREAD; Q-PLUGIN-11)
+
+The bridge records the dispatcher's thread id at session start (Q-PLUGIN-11) and checks it in every `command-thread` function. R1 has only command-thread callbacks (commands, importers) and exporters, which R1 runs on the command thread too, with the snapshot API marked `any-thread` so that R2 can move exporters to a worker without an ABI change. R2 adds `post_command` (a queue drained by the dispatcher between commands; each posted command is its own undo group and is logged with origin `plugin:<id>`), `submit_task` over `platform::TaskExecutor` with progress and a cancellation token, the 2 s long-callback timer (`PLUGIN-PERF-001`, measured with the monotonic clock around each UI- or command-thread callback), and `shutdown` joining (the harness checks that no thread created by the plugin remains, conformance item 8). Nesting: `run_command` from a command handler is allowed to depth 16; the 17th level returns `HF_E_RECURSION`.
+
+### D10. Plugin commands (CMD; Q-PLUGIN-12, -13)
+
+The bridge's handler for `<prefix>::<name>`: parse arguments per D10's grammar (Q-PLUGIN-12) into `hf_value`s, fail with `PLUGIN-CMD-002` before any plugin call, check the 1 MiB string cap, then for `mutates: true` open the undo group (the dispatcher's step for this command; inner `run_command` calls do not close it), call the handler, and on an error status call `abort_open_step` so the layout is unchanged; convert the result (Q-PLUGIN-13) with the caps of Q-PLUGIN-16; write the log line in the Q-PLUGIN-13 form through the command log observer (the bridge rewrites the logged invocation to the canonical form). Abbreviated lookup never matches plugin commands (the registry entry is flagged `exact_only`). `<name>` and prefix rules are checked at registration (`PLUGIN-REG-002`) and installation (PLUGIN-CMD-04).
+
+### D11. Importers, exporters and the import/export commands (IO; Q-PLUGIN-14, -15)
+
+`io::FormatRegistry` keeps plugin formats by id with their extensions and data kind and answers the desktop's "formats for extension" query with built-in formats first, so a built-in stays the default for its extension. `import` opens the file through `platform::FileSystem` as an `hf_istream` (a chunked reader, never a whole-file buffer), checks `plugins.import.maxBytes`, runs the importer on the command thread inside one undo group (rolled back on error), and counts the commands it runs. `export` takes a snapshot of `-cell` or the edit cell, opens `<file>.hf-tmp`, calls the exporter, and renames on `HF_OK` or removes the temporary file on failure; the output cap is checked on each write. The plugin never receives a path.
+
+### D12. Diagnostics (ABI; Q-PLUGIN-17)
+
+`plugin::diag::Emitter` wraps the session's diagnostic sink: it validates or rewrites codes, sets the origin (`plugin:<id>@<version>`), maps severities, counts per callback (10 000 cap, then `PLUGIN-DIAG-002` once), and attaches the result to the command result as `hefesto-diagnostics` requires. Host-emitted plugin codes are listed in `docs/diagnostics/codes/plugin.md` by group, with the owning workstream adding its rows.
+
+### D13. Permissions, grants and command classes (PERM; Q-PLUGIN-18, -19)
+
+`perm::PermissionSet` parses the permission strings (exact grammar of the table, `network:<host>` with an IDNA-free host check: lowercase LDH labels, no wildcard; optional marker `?` for `process.exec?` on iPadOS). Every host function entry calls `require(permission)` first; a refusal returns `HF_E_PERMISSION` and emits `PLUGIN-SEC-001` naming plugin, function and permission. `perm::CommandClassTable` maps every built-in command (and subcommand where the class differs, such as `gds read` versus `gds write`) to a class; a unit test enumerates `cmd::all_commands()` and fails on any unclassified command. `run_command` resolves the command, checks the class, and for `read` runs it under an undo watch (any recorded event or modified cell → roll back, `HF_E_PERMISSION`). `file-write` targets are checked by resolving the command's output path argument against the project root; commands whose output path cannot be determined statically are `denied`.
+
+`perm::StateStore` reads and writes `<app data>/plugins/state.json` (bounded, atomic); grants compare (sorted permission set, key id, kind), so a new permission, key or kind asks again. In R1 the desktop has no consent sheet yet (R4), so the desktop loads plugins only from developer roots with a temporary developer setting that grants the declared permissions and logs a warning; this path is removed when the consent sheet lands (task 24.2).
+
+### D14. Input limits and fuzz targets (Q-PLUGIN-16)
+
+Every reader and every value crossing the ABI has a cap (the ADDED requirement "Plugin input limits"); each cap gets a test at and one past the cap, in both `magic-compat` modes. Fuzz targets (libFuzzer, registered in `tests/fuzz/CMakeLists.txt`, seeds in `tests/fuzz/corpus/fuzz_plugin_*`), each run 10 minutes in CI with no finding before its round merges:
+
+| Round | Target | Input |
+|---|---|---|
+| R1 | `fuzz_plugin_manifest` | `plugin.json` bytes |
+| R1 | `fuzz_plugin_semver` | versions and ranges |
+| R1 | `fuzz_plugin_command_args` | a schema plus a command line |
+| R1 | `fuzz_plugin_abi_desc` | descriptor structs with arbitrary `struct_size`, strings and counts, fed to the registration functions through a fake plugin |
+| R1 | `fuzz_plugin_rect_csv` | bytes into the `rect-csv-io` importer through an in-process host (the sample statically linked) |
+| R1 | `fuzz_plugin_state_store` | `state.json` bytes |
+| R1 | `fuzz_plugin_elf_deps`, `fuzz_plugin_macho_deps` | library headers |
+| R2 | `fuzz_plugin_panel_tree`, `fuzz_plugin_overlay_dataset`, `fuzz_plugin_script_api` | panel trees, datasets, script calls |
+| R3 | `fuzz_plugin_zip`, `fuzz_plugin_signature`, `fuzz_plugin_project_reqs`, `fuzz_plugin_check_results` | archives, `SIGNATURE`, project `plugins` keys, check diagnostics |
+| R4 | `fuzz_plugin_catalog_index` | `index.json` with revocation list |
+
+The harness's `--fuzz-importer <format-id>` (R2) gives plugin authors the same for their own importers (PLUGIN-IO-03).
+
+### D15. Faults (FAULT; Q-PLUGIN-2, -20, -21)
+
+`fault::Counter` per plugin (Q-PLUGIN-20) wraps every callback through one `invoke()` helper in the bridge, which also writes the breadcrumb (`fault::Breadcrumb` over a 4 KiB writable byte span; the core cannot call `mmap`, so the hosts provide the span through a `plugin::BreadcrumbStore` interface: `src/cli/plugin_breadcrumb_posix.cpp`, shared with the desktop, maps `<app state>/plugins/breadcrumb`; the iPadOS host and the unit tests use an in-memory store). At startup, `fault::check_previous_session()` returns the open record, and the shell shows the prompt (R4; `hefesto-cli` prints a warning and, with `--safe-mode` absent, still loads the plugin unless `--no-plugins`). `plugin::last_breadcrumb()` is the seam for the operations change. iPadOS keeps the breadcrumb in memory only.
+
+### D16. Snapshots and the paint query (IO; Q-PLUGIN-28, Q-PLUGIN-1)
+
+A snapshot pins the database version through the existing concurrent-reader mechanism (the same one background DRC uses): `snapshot::take(editor, cell)` returns a reference-counted immutable view, valid until released, while the command thread keeps editing. R1 exposes technology layers, cells (bounding box, children with transforms and arrays), paint enumeration, labels, ports, properties, selection, box and edit cell. Net queries (`net_at`, `net_of_label`) come in R3 with CHECK. Paint enumeration copies plane tiles into the plugin's buffer in batches. Task 4.5 measures it over 10^7 tiles: the C ABI must stay within 1.15× of the core's own plane walk, and the wrapper within 1.02× of the C ABI (D23).
+
+### D17. Packages, signatures, install, catalogs and updates (PACKAGE, CATALOG; Q-PLUGIN-3, -7, -24, -25)
+
+R3: `package::ZipReader` (Q-PLUGIN-24) feeds the safe-unpacking rules of the PDK manager (reused, not copied) into a staging directory inside the target root; `package::Signature` parses `SIGNATURE`, builds the RFC 8785 canonical form of `{alg, keyId, files}` (keys sorted by code point, minimal escaping; a small writer in `package/`, because nlohmann's dump does not guarantee RFC 8785 number and escape rules), checks every file hash and the signature through `plugin::Crypto` (Q-PLUGIN-25), the adapter over the shared module `hefesto/platform/signature.hpp` (Q-TAPEOUT-154); the SDK tool signs through `hefesto/platform/signing.hpp`, which this change adds to that module. Trust levels `hefesto` (keys compiled in, list in `package/keys.cpp`, empty until the user creates the official key), `publisher` (trusted keys in `state.json`) and `unsigned` (developer mode only). Hashes are re-verified at every load before mapping or sourcing. Installation follows the six steps of the spec and is atomic by rename; uninstall and disable follow "Uninstall and disable". The `hefesto-cli plugin` argv mode gets install, remove, verify; `--yes-permissions` is required (`PLUGIN-SEC-004`).
+
+R4: catalogs (`index.json` plus `index.json.sig`, verified with the catalog's key), a signed revocation list inside `index.json` (`revoked: [{keyId, since, reason}]` and `revokedVersions: [{id, version, reason}]`), key rotation (a catalog key list with `validFrom`/`validUntil`, the new key signed by the old), revocation applied at load (a revoked key or version is not loaded; `PLUGIN-CAT-005`), downloads verified against `sha256` and `size`, offline browsing from local files, and updates with the consent rules and rollback (the previous version kept until the new one initializes once). `http_request` (HTTPS only, granted hosts only, session-log lines without bodies, in-flight indicator) uses libcurl on Linux and URLSession on Apple platforms through a host service.
+
+### D18. Desktop (DESIGN, PANEL, OVERLAY, SHELL; Q-PLUGIN-23)
+
+Boards first (R2, DESIGN): `docs/design/mockups/Plugins.dc.html` draws the Plugin Manager (installed list, details, catalogs tab, developer-mode section), the consent sheet (each trust level and kind, warning-styled `process.exec` and unlisted `network:` hosts), the update-consent sheet, the post-crash prompt, the developer-mode status-bar segment, the safe-mode banner, and a plugin panel docked beside the DRC panel with every node type. The conformance table is `docs/design/m13-plugins-ui-conformance.md`. The design review is signed off by delegation under the user's rule of 2026-12-04, recorded as delegated in the conformance file.
+
+R2: the panel host renders `panel::Tree` with Raven widgets in a dock panel (column, row, label, button, fields, toggle, choice, table with cross-probe, image, plot), binds variables, and delivers callbacks on the UI thread; the overlay host draws datasets in the 2D canvas overlay layer and registers them as a source of the 3D view's overlay interface, with the host legend and time cursor. R4 (SHELL): the Plugin Manager window from Options > Plugins… (and the macOS app menu), the sheets, the indicator, the Shift-at-launch safe-mode check; all logic in the toolkit-free view models in `plugin/view/`, tested headless.
+
+### D19. Script plugins (SCRIPT; Q-PLUGIN-8, -27)
+
+Each script plugin gets its own sandboxed interpreter (`script/tcl` sandbox with a policy whose granted roots come from its permissions: `plugin-data`, `user-picked` files of this session, project folders for `project.*`), its own time limit (10 s default, 1–600 s) through the existing interpreter limit mechanism, and the memory accounting patch of Q-PLUGIN-27. The `hefesto::plugin` namespace mirrors the C API one to one (`register_command`, …, `run_command`, `post_command`, `emit_diagnostic`, snapshot queries returning Tcl lists); `magic::` is not visible (Q-PLUGIN-8). Script and native plugins share the bridge, so permission, argument and result rules are identical, which the shared golden cases check (PLUGIN-SCR-01 against PLUGIN-ABI-01's result).
+
+### D20. Panels and overlays as data (PANEL, OVERLAY)
+
+`panel::Tree` is a validated, immutable tree (node count ≤ 10 000, depth ≤ 32, table cells ≤ 100 000, image ≤ 4096 × 4096 pixels or 16 MiB of PNG, plot ≤ 16 series of ≤ 1 000 000 points; PNG decoded by the existing PNG reader of the display export code), replaced whole or updated by variable. Headless runs accept registrations and make panels inert. `overlay::Dataset` (region scalars, markers, edges, net scalars; name, unit, range, colour map from the host palette set; optional time series) is published by the plugin from a worker; datasets are never saved in cells (PLUGIN-OVL-01).
+
+### D21. Checks and PDK adapters (CHECK, PDKADAPT)
+
+Checks run on a worker with a snapshot and a cancellation token; an edit inside the checked cell cancels the run, discards its partial records and restarts on a new snapshot. Records are validated (`<PREFIX>-<CHECK>-<nnn>`, a cell and an area or object) and sorted by (cell name, area lower-left y, x, code). A check that declares a checklist item registers it through the sign-off registry of `m13-tapeout-signoff` (`checklist_seam.hpp` stub until it is on main), with the staleness rules of that capability and `warning` failures unless the program profile marks the item blocking. PDK adapters supply items through the PDK store's validation path with provenance `plugin:<id>@<version>`; the PDK's own file wins unless the project selects the adapter. PLUGIN-PDK-01 needs `emcheck` from the reliability change; until it lands the case is recorded as `blocked` in `tests/golden/PLUGIN/CASES.md` and covered by a unit test on the PDK store lookup.
+
+### D22. Golden cases (GOLDEN)
+
+Cases live in `tests/golden/PLUGIN/cases/<id>/case.toml` (the repository's case format, so `check_requirement_coverage.py` counts them), generated by `tools/golden/authoring/plugin_cases.py`. Captures run only in CI (`golden-capture.yml`, step `plugin`); expected files are committed from three identical captures. References:
+
+| Reference | Cases |
+|---|---|
+| Magic 8.3.694 @ fc5daa9e, headless, running the built-in command sequence the plugin issues (the `.mag` output) | PLUGIN-CMD-01, -CMD-02, -IO-01 (paint of the three CSV rows), -DB-02 (`property viafix:pitch 0.34`), -CLI-01, -OVL-01 (save with no overlay), -ARG-01 (`.mag` after the defaulted call) |
+| Hefesto's built-in writer golden (already captured GDS cases) | PLUGIN-IO-02 |
+| RFC 8032 Ed25519 test vectors, RFC 8785 canonicalization examples, and a libsodium/CryptoKit cross-check run in CI on Linux and macOS | PLUGIN-SIG-02, -SIG-03 |
+| CI toolchain facts (`nm -D`/`nm -gU` symbol lists, compiler warnings, libabigail report) | PLUGIN-ABI-01, -ABI-03, -SDK-01, -SDK-02, -SDK-03 |
+| Hand-derived oracles from the spec text (diagnostic codes, exit codes, states, file trees), written in each case's `README.md` | every other case |
+
+No case needs KLayout or open_pdks: plugins do not change DRC, fill or export behaviour, and PLUGIN-PDK-01 compares the rule source named in `run.json`, not rule results. New cases for the ADDED requirements (appended to `CASES.md` with the existing rows): PLUGIN-PROV-01, -THRD-01, -ARG-01..03, -IO-04, -IO-05, -LIM-01, -LIM-02, -DIAG-01, -FLT-03, -FLT-04, -SNAP-01, -SEC-07..10, -LOAD-06, -PLAT-05, -PKG-03, -CLI-03, -SIG-03.
+
+| Round | Cases |
+|---|---|
+| R1 | ABI-01..04, PROV-01, THRD-01, CMD-01..04, ARG-01..03, IO-01, IO-02, IO-04, IO-05, DB-02 (layout part), LIM-01, LIM-02, DIAG-01, SNAP-01, LIFE-01, LIFE-03, CLI-01, PKG-02, DEP-01, DEP-02, DISC-01, SEC-06, SEC-07, SEC-08, SEC-09, LOAD-06, PLAT-04, PLAT-05, SDK-01, SDK-02 |
+| R2 | LIFE-02, DB-01, UI-01 (desktop part), OVL-01, THR-01..03, FLT-01, FLT-02, FLT-03, FLT-04, SCR-01, SEC-01, SEC-04, SEC-10, VER-03, IO-03 |
+| R3 | CHK-01, CHK-02, PDK-01 (blocked until `emcheck`), PKG-01, PKG-03, SIG-01..03, INST-01, SEC-03, SEC-05, CLI-02, CLI-03, PRJ-01, DB-02 (project part), SDK-03..06 |
+| R4 | CAT-01, UPD-01, UPD-02, SEC-02, PLAT-01..03, UI-01 (iPadOS simulator part), VER-01, VER-02 (through a test host built with a synthetic major 2 table), SDK-07 |
+
+VER-01 and VER-02 need a non-provisional numbering to be meaningful; they run against test hosts built with `HF_TEST_API_VERSION` overrides in R4, after the provisional flag is dropped.
+
+### D23. Performance targets (PERF)
+
+Reference machines: the CI Linux runner (x86-64) and the user's M3 Pro. Benchmarks in `bench/plugin/`, run by the `plugin-bench` job.
+
+| Measure | Target |
+|---|---|
+| Host startup with no plugins installed, versus a build without the plugin area | ≤ +5 ms |
+| Discovery and manifest validation of 100 installed plugins | ≤ 100 ms (warm file cache) |
+| Native load and `init` of `hello-c` | ≤ 5 ms |
+| Plugin command overhead beyond the handler (`hello::greet -name ada`, from Tcl) | median ≤ 10 µs; ≥ 100 000 calls/s |
+| A mutating plugin command issuing 10 000 `paint` commands through `run_command` | ≤ 1.2× the same 10 000 built-in lines from Tcl |
+| Paint enumeration of 10^7 tiles | C ABI ≤ 1.15× the core's plane walk; wrapper ≤ 1.02× the C ABI (Q-PLUGIN-1) |
+| `rect-csv-io`: import of 10^6 rows / export of 10^6 rectangles | ≤ 4 s / ≤ 2 s |
+| Breadcrumb write per callback | ≤ 50 ns |
+| Script plugin command overhead | median ≤ 50 µs |
+| Verify a 100 MiB package (R3) | ≤ 1.5 s |
+| Panel tree of 1 000 nodes rendered (R2) | ≤ 16 ms |
+
+Batch runs with plugins disabled stay no slower than Magic (the M13 performance gate is unaffected because the plugin area does nothing when no plugin is enabled).
+
+### D24. iPadOS (IPAD; Q-PLUGIN-4)
+
+The core refuses `kind: native` packages on `ipados-arm64` with `PLUGIN-PLAT-001` before opening anything under `bin/`, never calls `NativeLoader` there (the iPadOS host provides none), lists native requirements as "not available on iPad (native code)", and supports the curated build switch `HEFESTO_PLUGINS_CURATED` (only built-in plugins and script plugins bundled with the app or curated PDK packs load). `process.exec` must be marked optional on iPadOS. Script samples run in the iPadOS simulator test target (PLUGIN-SDK-07, PLUGIN-UI-01). The App Review inquiry (Q-PLUGIN-4, `docs/decisions/app-review-inquiry.md`) is the user's and decides only whether M14 turns the curated switch on.
+
+### D25. Exit table
+
+| Exit item | How it is shown |
+|---|---|
+| Every requirement of the four capabilities is covered | `check_requirement_coverage.py --capability plugin-api` (and the other three) lists no uncovered requirement |
+| PLUGIN golden cases pass or carry an approved deviation | replay of every R1–R4 case on Linux and macOS; PLUGIN-PDK-01 replays once `emcheck` exists, or is recorded as blocked with the user |
+| All eight samples build and pass their harness tests on Linux and macOS; script samples pass in the iPadOS simulator | PLUGIN-SDK-07 JUnit results in CI |
+| The ABI is frozen | `HF_API_PROVISIONAL` 0, build-id check removed, libabigail baseline committed, `sdk-abi` job green (PLUGIN-SDK-03) |
+| The SDK archive builds out of tree | PLUGIN-SDK-01 in CI on Linux and macOS |
+| Every reader is fuzzed | each D14 target 10 minutes in CI with no finding |
+| Performance targets met | `plugin-bench` results against D23 |
+| Desktop screens built and conformant | the conformance table complete; board signed off (delegated) |
+| No `CORE-NOTIMPL-0xx` of this change remains | grep and the diagnostic-codes check |
+| Docs | SDK reference generated with thread class, permission and "since" for every function; every code example compiled in CI; `docs/contributing/plugins.md` |
+| User items recorded | Q-PLUGIN-5 counsel review, Q-PLUGIN-3 release signing, Q-PLUGIN-7 catalog key, Q-PLUGIN-4 App Review: each recorded with its state in the roadmap; none blocks the plugin exit, and the official catalog stays disabled until the key exists |
+
+## Area contracts
+
+### ABI: `plugin/abi/`, `plugin/diag/`
+`template <class T> T read_struct(const void* p)`, `Outcome<std::string_view> check_str(hf_str, std::size_t cap)`, `Outcome<void> negotiate(const ManifestApi&, const hf_plugin_api&, const HostVersion&)`, `HostTable make_host_table(PluginSlot&)`; `diag::Emitter::emit(const hf_diagnostic&)`.
+
+### MANIFEST: `plugin/manifest/`
+`Outcome<Manifest> parse_manifest(std::string_view bytes, const Limits&)`; `SemVer`, `Range` with `parse`, `contains`, `intersect`; `Manifest` holds every key of the spec with defaults applied.
+
+### LOADER: `plugin/registry/`, `plugin/loader/`
+`Runtime(Services)`, `discover()`, `resolve(const EnableRequest&) -> Outcome<Plan>`, `load_and_init(const Plan&)`, `enable(id)`, `disable(id)`, `state(id)`; `NativeLoader` interface; `Outcome<DependencyList> dependencies(std::span<const std::byte>)`; `BuiltinTable builtin_plugins()`.
+
+### PERM: `plugin/perm/`
+`PermissionSet::parse`, `Grants::covers`, `StateStore::{load,save}`, `CommandClass classify(const cmd::Invocation&)`, `Outcome<void> require(const PluginSlot&, Permission)`.
+
+### CMD: `plugin/bridge/`
+`cmd::Handler make_command_handler(PluginSlot&, CommandDesc)`, `Outcome<std::vector<hf_value>> parse_args(const Schema&, std::span<const std::string>, const ParseContext&)`, `std::string format_result(const hf_value&)`, `std::string canonical_log_line(...)`, `hf_status run_command_from_plugin(PluginSlot&, std::string_view line)`.
+
+### IO: `plugin/cmd/`, `plugin/io/`, `plugin/snapshot/`
+`FormatRegistry::{add,remove,find,for_extension,list}`, `HostIStream`, `HostOStream`, `AtomicOutput`; `Snapshot take(EditorState&, CellRef)`, `PaintIter begin(const Snapshot&, Cell, Layer, std::optional<Rect>)`, `uint32_t next(PaintIter&, std::span<hf_rect>)`.
+
+### Later rounds
+THREAD `post_queue`, `TaskBridge`; FAULT `Counter`, `Breadcrumb`, `last_breadcrumb()`; SCRIPT `ScriptPlugin`; PANEL `panel::Tree`; OVERLAY `overlay::Dataset`; CHECK `CheckRunner`; PDKADAPT `AdapterItems`; PACKAGE `ZipReader`, `ZipWriter`, `Signature`, `Installer`, `Crypto`; CATALOG `CatalogIndex`, `Updater`; SHELL `PluginManagerModel`, `ConsentModel`. Each workstream records its as-landed contract in "As-landed scaffold contracts" (added by SCAFFOLD).
+
+## Risks / Trade-offs
+
+- **In-process native plugins can crash Hefesto** (Q-PLUGIN-2). Mitigated by breadcrumbs, safe mode and the next-launch prompt; the out-of-process spike in R4 measures the cost of isolation for later.
+- **The CryptoKit shim needs Swift in the macOS build.** Shared with `m13-operations` (Q-TAPEOUT-154). If the macOS CI cannot build it, libsodium on macOS is the fallback, a D-13 deviation raised with the user once for both changes.
+- **`abort_open_step` touches undo.** Kept to one function, reviewed by the UNDO owner; covered by PLUGIN-CMD-02 and a unit test that checks no redo entry remains.
+- **Command classification drifts as commands are added.** The enumeration test fails the build until a new command is classified.
+- **Provisional ABI churn breaks out-of-tree plugins during development.** Intended: the build id makes the refusal explicit, and the samples are rebuilt in tree.
+- **Parallel M13 changes.** The sign-off seam is a stub until that change lands; the operations seam is one function.
+
+## Migration Plan
+
+No user data exists for plugins. The settings keys of D4 are new. `state.json` is created on first use. The ABI baseline is created at the exit; there is nothing to migrate before it.
+
+## Open Questions
+
+None. Behaviour found undecided during implementation becomes a new Q-PLUGIN row (D1).
+
+## Decisions this design depends on
+
+| Entry | Approved option | Where |
+|---|---|---|
+| P-20 | Plugin and extension API | all |
+| D-13 | CryptoKit/URLSession on Apple, libsodium/libcurl on Linux | D17 |
+| Q-TAPEOUT-154 | (a) one Ed25519 and SHA-256 module `src/platform_crypto/` for updates and plugins | D17 |
+| X-3 | Sandboxed Tcl on all platforms | D19, D24 |
+| Q-PLUGIN-1 | (a) C ABI plus C++20 wrapper | D5, D6, D16 |
+| Q-PLUGIN-2 | (a) in process, breadcrumbs, safe mode; spike (b) | D15, task 28.4 |
+| Q-PLUGIN-3 | (a) disable library validation; code-signed dylibs | D7, D17 |
+| Q-PLUGIN-4 | resolved 2026-11-07: user-installed script plugins on iPad, curated fallback | D24 |
+| Q-PLUGIN-5 | (a) any licence; bundled plugins Apache-compatible | D2 |
+| Q-PLUGIN-6 | (a) fixed node set | D20 |
+| Q-PLUGIN-7 | (c) official and federated catalogs | D17 |
+| Q-PLUGIN-8 | (a) `run_command` only | D19 |
+| Q-PLUGIN-9 | (a) provisional 1.0 with build id | D5 |
+| Q-PLUGIN-10 | (a) host loader with dependency pre-resolution | D7 |
+| Q-PLUGIN-11 | (a) the dispatcher's thread | D9 |
+| Q-PLUGIN-12 | (a) named arguments only | D10 |
+| Q-PLUGIN-13 | (a) Tcl-form results, canonical log line | D10 |
+| Q-PLUGIN-14 | (a) plugin-only `import`/`export`, atomic output | D11 |
+| Q-PLUGIN-15 | (a) host streams with host caps | D11 |
+| Q-PLUGIN-16 | (a) input caps | D14 |
+| Q-PLUGIN-17 | (a) prefixed codes, `PLUGIN-DIAG-001` rewrite | D12 |
+| Q-PLUGIN-18 | (a) command class table plus undo guard | D13 |
+| Q-PLUGIN-19 | (a) local `state.json`, CLI `--yes-permissions` for dev roots | D13 |
+| Q-PLUGIN-20 | (a) one counter per plugin, re-enable allowed | D15 |
+| Q-PLUGIN-21 | (a) mapped breadcrumb file, `last_breadcrumb()` seam | D15 |
+| Q-PLUGIN-22 | (a) `plugin` command plus argv mode | D8 |
+| Q-PLUGIN-23 | (a) Plugin Manager window | D18 |
+| Q-PLUGIN-24 | (a) strict in-core ZIP | D17 |
+| Q-PLUGIN-25 | (a) shared platform crypto module (Q-TAPEOUT-154) behind an adapter | D17 |
+| Q-PLUGIN-26 | (a) no built-ins in Desktop 1.0; tested table | D7 |
+| Q-PLUGIN-27 | (a) Tcl allocation accounting patch | D19 |
+| Q-PLUGIN-28 | (a) batched pull of paint | D16 |

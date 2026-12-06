@@ -1,0 +1,72 @@
+# M13 decision table: plugins
+
+The `m13-plugins` change (`openspec/changes/m13-plugins`, capabilities `plugin-api`, `plugin-sdk`, `plugin-packaging-and-distribution`, `plugin-security-and-platforms`) resolved the open questions the four capabilities cite and raised Q-PLUGIN-9 to Q-PLUGIN-28 in `docs/decisions/open-questions/PLUGIN.md` for the behaviours the specs left undecided. This table records what was decided, which design sections carry each decision, and which round and workstream implements it.
+
+| Group | Count |
+|---|---|
+| Entries the specs cite, resolved by this plan: Q-PLUGIN-1, -2, -3, -5, -6, -7, -8 | 7 |
+| Entry resolved before: Q-PLUGIN-4 (2026-11-07) | 1 |
+| New entries raised by this plan: Q-PLUGIN-9 to -28 | 20 |
+| Planning questions from the design's "Open Questions" | 0 |
+
+**Status: approved 2026-12-06.** The user's standing rule of 2026-12-02 is to approve every proposed decision row with its recommended option; crafted-input limits are pre-approved with the recommended value (Q-PLUGIN-16). Each of the 27 entries carries `Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation; ...)` and a `Resolution:` line in `open-questions/PLUGIN.md`. The 16 spec amendments the approved rows imply are ADDED requirements in the living specs (`skip_specs: true`). `check_milestone_readiness.py --milestone M13` reports no `plugin-*` entry.
+
+Personal items are not decisions of this table and are not marked approved here:
+- the counsel review of GPL plugins linking the Apache-2.0 SDK headers (Q-PLUGIN-5), joined to the M13 counsel review;
+- the App Review inquiry (Q-PLUGIN-4, `docs/decisions/app-review-inquiry.md`), which decides only whether M14 turns on the curated switch;
+- the release signing with the Developer ID certificate and the library-validation entitlement (Q-PLUGIN-3);
+- generating and keeping the official catalog key (Q-PLUGIN-7); the official catalog stays disabled until it exists.
+
+The Plugins board (task 17.1) is signed off by delegation under the user's rule of 2026-12-04 and recorded as delegated when it is drawn.
+
+## Recommendation kinds
+
+The **Kind** column is the entry's own `- Kind:` line. Every decision here is native behaviour: Magic has no plugin API, so the behaviour is identical with `magic-compat` ON and OFF, and no row needs a per-mode regression test pair (input-limit tests still run in both modes).
+- **ambiguity**: the spec allowed more than one reading; the row picks one.
+- **platform**: a Hefesto platform decision.
+
+## Rounds and workstreams
+
+Design D1 splits the change into rounds R1–R4; the workstreams are the sections of `tasks.md` (ownership table in design D3).
+- **R1**: SCAFFOLD (2), ABI (3), SDK (4), MANIFEST (5), LOADER (6), PERM (7), CMD (8), IO (9), samples `hello-c`, `hello-cpp`, `rect-csv-io` and fixtures (10.1–10.4), GOLDEN (11.1–11.3).
+- **R2**: THREAD and FAULT (12), SCRIPT (13), PANEL (14), OVERLAY (15), HARNESS (16), DESIGN (17), samples (10.5–10.7).
+- **R3**: CHECK (18), PDKADAPT (19), PACKAGE (20), TOOL (21), PROJECT (22), samples (10.8–10.9).
+- **R4**: CATALOG (23), SHELL (24), IPAD (25), DOCS (26), PERF (27), INTEGRATION exit (28).
+
+## Entries the specs cite
+
+| ID | Question | Kind | Approved option | Design sections | Implemented by | Status |
+|---|---|---|---|---|---|---|
+| Q-PLUGIN-1 | Stable C ABI versus a C++ API | ambiguity | (a) C ABI with `struct_size` versioning plus the header-only C++20 wrapper; wrapper-cost prototype on 10^7 tiles. | D5, D6, D16 | R1 ABI, SDK (4.5) | approved 2026-12-06: (a) |
+| Q-PLUGIN-2 | Crash isolation for native plugins | platform | (a) in process with breadcrumbs and safe mode for 1.0; out-of-process host as a non-shipping spike. | D15 | R2 FAULT; R4 spike (28.4) | approved 2026-12-06: (a) |
+| Q-PLUGIN-3 | macOS hardened runtime and library validation | platform | (a) disable library validation in the notarized app; plugin dylibs code-signed and checked before mapping; Ed25519 package signature as Hefesto's check. | D7, D17 | R3 PACKAGE (20.5); release signing is the user's | approved 2026-12-06: (a) |
+| Q-PLUGIN-4 | User-installed script plugins on iPadOS | platform | resolved 2026-11-07: allowed by default, curated build switch as fallback. | D24 | R4 IPAD | resolved 2026-11-07 |
+| Q-PLUGIN-5 | Plugin licensing and GPL plugins | ambiguity | (a) any licence; catalog shows SPDX; bundled plugins Apache-2.0-compatible, not GPL; counsel review stays a user item. | D2 | all rounds | approved 2026-12-06: (a) |
+| Q-PLUGIN-6 | Expressiveness of declarative panels | ambiguity | (a) the fixed node set; `canvas` node only in API 1.1 if needed; native widgets rejected. | D20 | R2 PANEL | approved 2026-12-06: (a) |
+| Q-PLUGIN-7 | Catalog governance and hosting | ambiguity | (c) official and federated catalogs; official disabled until enabled; key rotation and revocation list specified before any public catalog. | D17 | R4 CATALOG (23.2) | approved 2026-12-06: (c) |
+| Q-PLUGIN-8 | `magic::` access from script plugins | ambiguity | (a) only through `hefesto::plugin::run_command`. | D19 | R2 SCRIPT | approved 2026-12-06: (a) |
+
+## Entries raised by this plan
+
+| ID | Question | Kind | Approved option | Spec (ADDED requirement) | Implemented by | Status |
+|---|---|---|---|---|---|---|
+| Q-PLUGIN-9 | API version before Desktop 1.0 | ambiguity | (a) 1.0 with `HF_API_PROVISIONAL 1` and a header build id until the M13 exit, then frozen as the ABI baseline. | plugin-api "Provisional API before Desktop 1.0" | R1 ABI (3.1); exit (28.3) | approved 2026-12-06: (a) |
+| Q-PLUGIN-10 | Loading native libraries and their dependencies | platform | (a) host `NativeLoader`; dependencies pre-resolved from ELF/Mach-O headers: plugin-local or system allow list, else `PLUGIN-LOAD-006`. | plugin-security-and-platforms "Native library dependency resolution" | R1 LOADER (6.4, 6.5) | approved 2026-12-06: (a) |
+| Q-PLUGIN-11 | Which thread is the command thread | ambiguity | (a) the thread that owns the session's dispatcher. | plugin-api "Command thread identity" | R1 CMD (8.1) | approved 2026-12-06: (a) |
+| Q-PLUGIN-12 | Plugin command argument syntax | ambiguity | (a) named `-name value` only, typed parsing, `PLUGIN-CMD-002` before any plugin call. | plugin-api "Plugin command arguments and results" | R1 CMD (8.2) | approved 2026-12-06: (a) |
+| Q-PLUGIN-13 | Results and log lines | ambiguity | (a) Tcl-form results, shortest round-trip doubles, canonical log line with every argument in schema order. | plugin-api "Plugin command arguments and results" | R1 CMD (8.3) | approved 2026-12-06: (a) |
+| Q-PLUGIN-14 | `import` and `export` commands | ambiguity | (a) new native commands for plugin formats only, `-list`, `-cell`, atomic output via `<file>.hf-tmp`. | plugin-api "Import and export commands" | R1 IO (9.3) | approved 2026-12-06: (a) |
+| Q-PLUGIN-15 | Host byte streams | ambiguity | (a) read/seek/size and write-only streams; host caps 4 GiB import, 16 GiB export. | plugin-api "Import and export commands" | R1 IO (9.1) | approved 2026-12-06: (a) |
+| Q-PLUGIN-16 | Input limits for manifests and plugin-provided values | platform | (a) the caps table (manifest, registrations, schema, strings, results, diagnostics, commands per callback). Pre-approved (input limits). | plugin-api "Plugin input limits" | R1 MANIFEST (5.3), CMD (8.4), IO (9.5) | approved 2026-12-06: (a) |
+| Q-PLUGIN-17 | Diagnostic codes plugins emit | ambiguity | (a) `<PREFIX>-<WORD>-<nnn>`; others rewritten to `PLUGIN-DIAG-001`; origin recorded. | plugin-api "Diagnostics from plugins" | R1 ABI (3.4) | approved 2026-12-06: (a) |
+| Q-PLUGIN-18 | Built-in commands a plugin may run | platform | (a) class table `read`/`mutate`/`file-write`/`denied`, default `mutate`, undo guard on `read`, enumeration test. | plugin-security-and-platforms "Built-in command classes for plugins" | R1 PERM (7.3) | approved 2026-12-06: (a) |
+| Q-PLUGIN-19 | Grant and state store; grants for development roots | ambiguity | (a) local unsynced `state.json`; development roots need developer mode, and in the CLI `--yes-permissions`. | plugin-security-and-platforms "Grant and state store" | R1 PERM (7.2), LOADER (6.6) | approved 2026-12-06: (a) |
+| Q-PLUGIN-20 | The consecutive-error rule | ambiguity | (a) one counter per plugin, reset by any other status, re-enable allowed, not stored. | plugin-api "Fault counter and breadcrumbs" | R2 FAULT (12.3) | approved 2026-12-06: (a) |
+| Q-PLUGIN-21 | Crash breadcrumb file | platform | (a) 4 KiB mapped file written around each native callback; `plugin::last_breadcrumb()` for the operations change. | plugin-api "Fault counter and breadcrumbs" | R2 FAULT (12.4) | approved 2026-12-06: (a) |
+| Q-PLUGIN-22 | Plugin management in the command language | ambiguity | (a) `plugin list/info/enable/disable/verify` command plus the argv mode; install/remove/update argv and GUI only; refused from plugins and sandboxed scripts. | plugin-packaging-and-distribution "Plugin command" | R1 LOADER (6.7); R3 PACKAGE (20.6) | approved 2026-12-06: (a) |
+| Q-PLUGIN-23 | Desktop plugin manager screen | ambiguity | (a) Plugin Manager window from Options > Plugins…, consent, update-consent and crash sheets, developer-mode indicator; board in R2, signed off by delegation. | — (design-system bullet with the board) | R2 DESIGN (17.1); R4 SHELL (24.1–24.4) | approved 2026-12-06: (a) |
+| Q-PLUGIN-24 | `.hfplugin` ZIP reading and writing | ambiguity | (a) strict in-core ZIP over zlib, central directory authoritative; reproducible writer. | plugin-packaging-and-distribution "Package archive rules" | R3 PACKAGE (20.1), TOOL (21.1) | approved 2026-12-06: (a) |
+| Q-PLUGIN-25 | Source of SHA-256 and Ed25519 | platform | (a) the platform crypto module shared with updates (Q-TAPEOUT-154: `src/platform_crypto/`, libsodium on Linux, CryptoKit via a Swift shim on Apple) behind a `plugin::Crypto` adapter; signing in a separate header for the SDK tool; no core fallback. | plugin-packaging-and-distribution "Signature and digest providers" | R3 PACKAGE (20.2) | approved 2026-12-06: (a) |
+| Q-PLUGIN-26 | Built-in plugins in Hefesto's builds | ambiguity | (a) none in Desktop 1.0; the static table tested with `hello-c` and `hello-cpp`. | plugin-security-and-platforms "Built-in plugin table" | R1 LOADER (6.8) | approved 2026-12-06: (a) |
+| Q-PLUGIN-27 | Script plugin memory measurement | platform | (a) a Tcl allocation-accounting patch with per-plugin accounts; reset on excess. | plugin-security-and-platforms "Script plugin memory accounting" | R2 SCRIPT (13.3) | approved 2026-12-06: (a) |
+| Q-PLUGIN-28 | Snapshot paint query shape | ambiguity | (a) batched pull into the plugin's buffer, canonical tile order, own paint only. | plugin-api "Snapshot paint enumeration" | R1 IO (9.4) | approved 2026-12-06: (a) |
