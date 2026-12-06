@@ -79,19 +79,19 @@ TEST_CASE("Every round-1 tool registers and passes the schema self-check",
   for (const tools::ToolDescriptor* d : s.tools().all()) {
     all.push_back(d->name);
   }
-  CHECK(all.size() == 29);
+  CHECK(all.size() == 36);  // with the round-3 run and image tools (tasks 13.1-13.5)
   for (const char* tool : {"open_cell", "edit_cell", "new_cell", "set_box", "select", "paint", "erase", "label", "port",
                            "copy", "move", "delete", "place_instance", "undo", "redo", "save_cell", "drc_check",
                            "extract"}) {
     INFO(tool);
     CHECK(contains(all, tool));
   }
-  // Round 3 tools and script paths are absent.
-  for (const char* tool : {"place_block", "lvs", "simulate", "route", "view_image", "eval", "tech_load"}) {
+  // Script paths are absent.
+  for (const char* tool : {"eval", "tech_load"}) {
     CHECK_FALSE(contains(all, tool));
   }
   // Every class is listed with an all grant, and every command is registered.
-  CHECK(listed_names(s, tools::Grant::all()).size() == 29);
+  CHECK(listed_names(s, tools::Grant::all()).size() == 36);
 }
 
 TEST_CASE("tech_rules gives the rule table of the loaded style in exact microns",
