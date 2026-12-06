@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The Hefesto Authors
+"""Unit tests of bench/sim/sim_bench.py (m9-lvs-simulation task 19.2)."""
+import importlib.util
+import sys
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+SPEC = importlib.util.spec_from_file_location("sim_bench", HERE.parent / "sim_bench.py")
+BENCH = importlib.util.module_from_spec(SPEC)
+sys.modules["sim_bench"] = BENCH
+SPEC.loader.exec_module(BENCH)
+
+
+class Decks(unittest.TestCase):
+    def test_rc_ladder_has_1000_elements(self):
+        lines = BENCH.rc_ladder().splitlines()
+        self.assertEqual(sum(1 for line in lines if line[:1] in "RC" and not line.startswith("Rin")), 1000)
+
+    def test_ngspice_deck_prints_rusage(self):
+        for name in BENCH.DECKS:
+            deck = BENCH.ngspice_deck(name)
+            self.assertIn("rusage totalanalysis", deck)
+            self.assertTrue(deck.rstrip().endswith(".end"))
+        self.assertIn("while k < 1000", BENCH.ngspice_deck("sweep"))
+
+    def test_hefesto_scripts(self):
+        self.assertIn("sim runset run -keep none -wait", BENCH.hefesto_script("sweep", 1))
+        self.assertIn("sim engine workers 3", BENCH.hefesto_script("mc", 3))
+        self.assertIn("-keep measured", BENCH.hefesto_script("mc", 1, "measured"))
+
+
+class Verdict(unittest.TestCase):
+    def report(self, overhead, speedup):
+        return {"overhead": {"inv": {"overhead": overhead}},
+                "scaling": {"1": {"speedup": 1.0, "required": 0.6}, "2": {"speedup": speedup, "required": 1.2}}}
+
+    def test_gates(self):
+        self.assertEqual(BENCH.overhead(1.0, 0.95), 0.050000000000000044)
+        self.assertEqual(BENCH.verdict(self.report(0.05, 1.5)), 0)
+        self.assertEqual(BENCH.verdict(self.report(0.2, 1.5)), 1)
+        self.assertEqual(BENCH.verdict(self.report(0.05, 1.0)), 1)
+        self.assertEqual(BENCH.verdict(self.report(None, 1.5)), 2)
+
+
+if __name__ == "__main__":
+    unittest.main()
