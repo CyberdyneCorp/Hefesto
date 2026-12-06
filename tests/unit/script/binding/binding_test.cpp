@@ -73,6 +73,17 @@ TEST_CASE("Unqualified call", "[cap:scripting-api][req:Global import of magic co
   CHECK(f.value("info commands ::mazeroute") == "::mazeroute");
 }
 
+TEST_CASE("Operations commands are global", "[cap:hefesto-onboarding-and-help][req:New-project command and atomic creation]") {
+  BindingFixture f;
+  // Regression: `project new ...` in a script failed with "invalid command
+  // name project" because exact-name script commands lived in magic:: only.
+  for (const char* name : {"project", "crashreport", "telemetry", "updates"}) {
+    CAPTURE(name);
+    CHECK(f.value(std::string{"info commands ::"} + name) == std::string{"::"} + name);
+    CHECK(f.value(std::string{"info commands ::magic::"} + name) == std::string{"::magic::"} + name);
+  }
+}
+
 TEST_CASE("Pre-existing global command wins", "[cap:scripting-api][req:Global import of magic commands]") {
   BindingFixture f;
   // magic.tcl.in defines `echo` before the import: Hefesto's `echo` command
