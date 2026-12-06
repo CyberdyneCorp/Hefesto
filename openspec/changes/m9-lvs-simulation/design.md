@@ -1465,7 +1465,7 @@ Branch `m9-round10-lvs`, LVS implementation team (Q-LVS-30 clean room: no netgen
 Interfaces, additive:
 - **`lvs/prop/properties.hpp`**: `PropertySettings::fold_series_parallel` (R6-5 (A) ON, set only by the verification-time check in `lvs/cmp/verify.cpp`).
 - **`lvs/session.hpp`**: `Session::console`, `loaded` (the `--netgen` console's session database) and `next_file` (its file numbering).
-- **`lvs/cmd/probe.hpp`**: `device_name_matches` (the probe's device-name rule, `nfet:1000` and `/1000` against `M1000`), `ProbeRequest` takes a document (`lvs probe ... -document <doc>`). **`lvs/hier/run.hpp`**: `noflatten_lookup_error`, `noflatten_hits`, `run_lvs_in_place`. **`lvs/net/circuit.hpp`**: `Circuit::warnings`. Code `LVS-CMD-012`.
+- **`lvs/cmd/probe.hpp`**: `device_name_matches` (the probe's device-name rule, `nfet:1000` and `/1000` against `M1000`); the `lvs probe` command takes `-document <doc>` and probes that document's run instead of `Session::last_document`. **`lvs/hier/run.hpp`**: `noflatten_lookup_error`, `noflatten_hits`, `run_lvs_in_place`. **`lvs/net/circuit.hpp`**: `Circuit::warnings`. Code `LVS-CMD-012`.
 
 Behaviour:
 - **Console texts (12.1).** lvs/hier and lvs/report write the console-only texts of the NG-* captures: a Contents block per compare attempt (class columns, disconnected pins), the device and net count lines with `*** MISMATCH ***`, the no-devices line of an empty pair, the echoed flatten and black-box notes, and `Final result: ` written with log-put semantics. stdout of the NG-* cases compares through `lvs-canonical` (class lists and `No property` lines as sets, Q-LVS-2).
