@@ -79,9 +79,65 @@ record closes the callback with the count. Both limits are the same with
 
 ### CMD: plugin commands (CMD)
 
+- `PLUGIN-CMD-001`: the plugin's handler returned an error status (or a
+  plugin that is no longer active was called). A mutating command's undo
+  group is rolled back, so the layout is unchanged and no redo entry is
+  left; the script caller gets an error with the plugin's diagnostics.
+- `PLUGIN-CMD-002`: `<prefix>::<name>: argument -<name>: ...`. An unknown
+  name, a repeated name, a name without a value (also for `bool`), a
+  missing required argument, a value longer than 1 MiB, not UTF-8 without
+  NUL, or not of the argument's type (Q-PLUGIN-12). Decided before any
+  plugin code runs.
+- `PLUGIN-CMD-003`: `run_command` from a thread other than the command
+  thread (the thread that owns the session's dispatcher, Q-PLUGIN-11);
+  `HF_E_WRONG_THREAD`, nothing ran. Not emitted to the plugin (no side
+  effect from a foreign thread); it is the text of the refusal.
+- `PLUGIN-CMD-004`: a result past 1 000 000 list elements, 64 MiB of text or
+  32 levels of list nesting, or a malformed result (unknown kind, a string
+  that is not UTF-8 without NUL); the call fails and is rolled back.
+- `PLUGIN-CMD-005`: one plugin callback ran more than 1 000 000 commands
+  (`HF_E_LIMIT`).
+- `PLUGIN-CMD-006`: `run_command` nested deeper than 16 levels
+  (`HF_E_RECURSION`).
+- `PLUGIN-CMD-007`: `run_command` was given an empty line, several commands
+  or an unknown command (`HF_E_INVALID_ARG`, `HF_E_NOT_FOUND`), or no
+  session is attached (`HF_E_STATE`).
+
+Every cap is the same with `magic-compat` ON and OFF.
+
 ### IO: import, export and streams (IO: 001-049 commands, 050-099 registry and streams)
 
+- `PLUGIN-IO-001`: `import`/`export` with an id no plugin format has. When
+  the id is a built-in format the text names its command (`gds read` for
+  `import -format gds`, `gds write` for `export -format gds`).
+- `PLUGIN-IO-002`: usage: `import -format <id> <file> | -list`,
+  `export -format <id> [-cell <name>] <file> | -list`.
+- `PLUGIN-IO-003`: the input is larger than `plugins.import.maxBytes`
+  (default 4 GiB); checked from the file size before the importer runs.
+- `PLUGIN-IO-004`: the output passed `plugins.export.maxBytes` (default
+  16 GiB); the write that would pass it returns `HF_E_LIMIT` to the
+  exporter, `<file>.hf-tmp` is removed and `<file>` is unchanged.
+- `PLUGIN-IO-005`: the importer or exporter returned an error status; an
+  import is rolled back as one undo group, an export keeps the old file.
+- `PLUGIN-IO-006`: the file could not be opened, read, written or renamed
+  through the platform file services.
+- `PLUGIN-IO-007`: no cell to export (`-cell` names no loaded cell, or there
+  is no edit cell).
+- `PLUGIN-IO-050`: an invalid format descriptor: the id is not
+  `<prefix>.<name>` with the plugin's own prefix and `<name>` matching
+  `[a-z][a-z0-9_-]{0,47}`, the display name is empty or not UTF-8, or an
+  extension is not a dot and 1-16 of `[a-z0-9_-]`.
+- `PLUGIN-IO-051`: a format id already registered for that direction.
+
+Registration caps (64 importers, 64 exporters, 4 KiB strings, 32 extensions
+per format) answer `HF_E_LIMIT` with the ABI group's `PLUGIN-REG-004`.
+
 ### SNAP: snapshots (IO)
+
+- `PLUGIN-SNAP-001`: `snapshot_cell_find` names no cell of the snapshot
+  (`HF_E_NOT_FOUND`).
+- `PLUGIN-SNAP-002`: `snapshot_paint_begin` names no layer of the
+  technology the snapshot was taken with (`HF_E_NOT_FOUND`).
 
 ## Table
 
