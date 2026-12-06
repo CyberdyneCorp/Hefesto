@@ -1034,8 +1034,14 @@ TEST_CASE("hefesto-cli --macro-export writes the macro package",
   ScratchDir dir;
   const std::filesystem::path root{dir.str()};
   {
+    // A one-metal technology with a GDS output style and a LEF routing layer name (found in ".").
+    std::ofstream tech(root / "mextest.tech", std::ios::binary);
+    tech << "tech\n format 35\n mextest\nend\nplanes\n metal1,m1\nend\ntypes\n metal1 metal1,m1\nend\n"
+            "contact\nend\nstyles\n styletype mos\nend\ncompose\nend\nconnect\nend\n"
+            "cifoutput\nstyle gds\n scalefactor 5 nanometers\n gridlimit 5\n layer M1 metal1\n  calma 68 20\nend\n"
+            "cifinput\nend\ndrc\nend\nlef\n routing metal1 met1\nend\nextract\nend\n";
     std::ofstream mag(root / "ldo.mag", std::ios::binary);
-    mag << "magic\ntech minimum\ntimestamp 0\n<< metal1 >>\nrect 0 0 400 200\n<< labels >>\n"
+    mag << "magic\ntech mextest\ntimestamp 0\n<< metal1 >>\nrect 0 0 400 200\n<< labels >>\n"
            "rlabel metal1 s 0 160 40 200 0 vdd\nport 1 nsew power bidirectional\n"
            "rlabel metal1 s 0 0 40 40 0 vss\nport 2 nsew ground bidirectional\n"
            "rlabel metal1 s 0 80 40 120 0 en\nport 3 nsew signal input\n"
@@ -1043,7 +1049,8 @@ TEST_CASE("hefesto-cli --macro-export writes the macro package",
   }
   const auto saved = std::filesystem::current_path();
   std::filesystem::current_path(root);
-  const Run r = run_cli({"--no-log", "--macro-export", "ldo", "out"});
+  // Regression: the cell name was passed to `load` in braces, which the command-line splitter keeps.
+  const Run r = run_cli({"--no-log", "-T", "mextest", "--macro-export", "ldo", "out"});
   std::filesystem::current_path(saved);
   INFO(r.err);
   REQUIRE(r.status == 0);
