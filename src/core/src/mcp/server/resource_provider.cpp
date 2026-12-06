@@ -15,4 +15,9 @@ diag::Outcome<std::vector<ResourceContents>> EmptyResourceProvider::read(std::st
   return diag::make(codes::kUnknownResource, "Unknown resource: " + std::string{uri});
 }
 
+diag::Outcome<std::string> ResourceProvider::subscribe(std::string_view uri, RefreshState& state) {
+  (void)state;
+  return diag::make(codes::kNotSubscribable, "The resource " + std::string{uri} + " cannot be subscribed to.");
+}
+
 }  // namespace hefesto::mcp

@@ -1,0 +1,5 @@
+* MCP-RUN-04: a resistive divider
+.subckt rdiv A Y VGND
+R1 A Y 1k
+R2 Y VGND 1k
+.ends
