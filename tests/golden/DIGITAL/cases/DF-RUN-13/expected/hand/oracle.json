@@ -1,0 +1,90 @@
+{
+  "schema": 1,
+  "id": "DF-RUN-13",
+  "steps": [
+    {
+      "name": "register the fake installation",
+      "mode": "cli",
+      "args": [
+        "--no-log",
+        "--diagnostics=json",
+        "-c",
+        "flow install add fake native {fake} -env FAKE_LIBRELANE_SCENARIO={work}/scenario.json"
+      ],
+      "expect": {
+        "exit": 0
+      }
+    },
+    {
+      "name": "headless without --allow-external-flow",
+      "mode": "cli",
+      "args": [
+        "--no-log",
+        "--diagnostics=json",
+        "--pdk-root={work}/pdks",
+        "--flow-run",
+        "design",
+        "-tag",
+        "RUN_X"
+      ],
+      "expect": {
+        "exit": 1,
+        "diagnostics": [
+          {
+            "code": "DIGITAL-RUN-009",
+            "contains": [
+              "--allow-external-flow"
+            ]
+          }
+        ],
+        "absent": [
+          "design/runs",
+          "design/.hefesto"
+        ]
+      }
+    },
+    {
+      "name": "a command-line run with nobody to ask for consent",
+      "mode": "cli",
+      "args": [
+        "--no-log",
+        "--diagnostics=json",
+        "--pdk-root={work}/pdks",
+        "-c",
+        "flow run {work}/design"
+      ],
+      "expect": {
+        "exit": 1,
+        "diagnostics": [
+          {
+            "code": "DIGITAL-RUN-007",
+            "contains": [
+              "your permissions"
+            ]
+          }
+        ],
+        "absent": [
+          "design/runs"
+        ]
+      }
+    },
+    {
+      "name": "first run asks for consent; agent needs approval; root refused",
+      "mode": "unit",
+      "operation": {
+        "test": "First run asks for consent; Agent starts a run; Running as root is refused"
+      },
+      "expect": {
+        "codes": [
+          "DIGITAL-RUN-007",
+          "DIGITAL-RUN-007",
+          "DIGITAL-RUN-008"
+        ]
+      }
+    }
+  ],
+  "facts": {
+    "consent": "per (installation version, canonical design path) in user settings (Q-DIGITAL-22)",
+    "headless": "only with --allow-external-flow"
+  }
+}

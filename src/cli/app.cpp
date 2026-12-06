@@ -13,6 +13,7 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <sstream>
 #include <string>
 #include <utility>
 
@@ -25,6 +26,10 @@
 #include "hefesto/diag/format.hpp"
 #include "hefesto/diag/sink.hpp"
 #include "hefesto/digital/block/store/store.hpp"
+#include "hefesto/digital/run/cli.hpp"
+#include "hefesto/digital/run/session.hpp"
+#include "hefesto/digital/export/cli.hpp"
+#include "hefesto/digital/results/cli.hpp"
 #include "hefesto/editor/editor_state.hpp"
 #include "hefesto/gui/tk_model.hpp"
 #include "hefesto/gui/wrapper.hpp"
@@ -36,6 +41,7 @@
 #include "hefesto/platform_net/http_fetcher.hpp"
 #include "hefesto/platform_posix/executable.hpp"
 #include "hefesto/platform_posix/file_host.hpp"
+#include "hefesto/platform_posix/flow_process_host.hpp"
 #include "hefesto/platform_posix/lock_service.hpp"
 #include "hefesto/platform_posix/process_runner.hpp"
 #include "hefesto/script/binding/tags.hpp"
@@ -281,6 +287,8 @@ class Session {
     log_warning_ = open_log();
     services_.set_process_runner(std::make_unique<platform_posix::PosixProcessRunner>());
     services_.set_worker_host(std::make_unique<cli::PosixWorkerHost>());
+    // digital-flow-run: the user's LibreLane runs through the POSIX flow host (Q-DIGITAL-23).
+    digital::run::flow_runtime().set_host(std::make_shared<platform_posix::PosixFlowProcessHost>());
     install_pdk_store();
     // cell-io-safety: POSIX locks and the crash-backup file host, before any command.
     editor_.locks = platform_posix::make_lock_service();
@@ -360,6 +368,30 @@ class Session {
       const int block_status = digital::run_cli_block_import(*options_.block_import, editor_, block_sink);
       log(diag::Severity::info, "session end exit=" + std::to_string(block_status));
       return block_status;
+    }
+    if (options_.flow_run) {
+      // digital-flow-run "Flow commands": 0 succeeded, 10 failed or completed with errors, 1 other errors.
+      DispatcherSink flow_sink{*dispatcher_};
+      const int flow_status = digital::run::run_cli_flow_run(*options_.flow_run, editor_, services_.files(),
+                                                             services_.clock(), flow_sink);
+      log(diag::Severity::info, "session end exit=" + std::to_string(flow_status));
+      return flow_status;
+    }
+    if (options_.flow_results) {
+      // digital-flow-results: 0 read, 1 not a readable run directory.
+      DispatcherSink results_sink{*dispatcher_};
+      std::ostringstream text;
+      const int results_status =
+          digital::run_cli_flow_results(*options_.flow_results, services_.files(), text, results_sink);
+      write_raw(out_, text.str());
+      log(diag::Severity::info, "session end exit=" + std::to_string(results_status));
+      return results_status;
+    }
+    if (options_.macro_export) {
+      // digital-flow-mixed-signal "Export for top-level digital flows": 0 written, 1 refused.
+      const int export_status = digital::run_cli_macro_export(*options_.macro_export, editor_, *dispatcher_);
+      log(diag::Severity::info, "session end exit=" + std::to_string(export_status));
+      return export_status;
     }
     const bool ok = script_session_.quit_requested || run_sources();
     magic_console_.flush();

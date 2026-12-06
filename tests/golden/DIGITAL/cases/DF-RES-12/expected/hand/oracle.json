@@ -1,0 +1,80 @@
+{
+  "schema": 1,
+  "id": "DF-RES-12",
+  "pdk": {
+    "name": "sky130A",
+    "version": "5740c4a81c42f9fe4af5ef2ee258a99151053d28",
+    "scl": "sky130_fd_sc_hd"
+  },
+  "steps": [
+    {
+      "name": "metric change",
+      "mode": "unit",
+      "operation": {
+        "baseline": {
+          "design__instance__area": 1200
+        },
+        "other": {
+          "design__instance__area": 1140
+        }
+      },
+      "expect": {
+        "absolute": "-60",
+        "relative": "-5.00 %",
+        "verdict": "better"
+      }
+    },
+    {
+      "name": "configuration change",
+      "mode": "unit",
+      "operation": {
+        "baseline": {
+          "FP_CORE_UTIL": 45
+        },
+        "other": {
+          "FP_CORE_UTIL": 40
+        }
+      },
+      "expect": {
+        "config": [
+          {
+            "key": "FP_CORE_UTIL",
+            "kind": "changed",
+            "from": "45",
+            "to": "40"
+          }
+        ]
+      }
+    },
+    {
+      "name": "three runs, other design, layout diff",
+      "mode": "unit",
+      "operation": {
+        "designs": [
+          "spm",
+          "spm",
+          "counter"
+        ],
+        "baseline": 1
+      },
+      "expect": {
+        "diagnostics": [
+          {
+            "code": "DIGITAL-RESULT-004",
+            "contains": []
+          },
+          {
+            "code": "DIGITAL-RESULT-029",
+            "contains": []
+          }
+        ],
+        "layout_diff_available": false
+      }
+    }
+  ],
+  "facts": {
+    "relative": "(1140 - 1200) / |1200| = -5.00 %; area: lower is better",
+    "layout": "the layout diff waits for hefesto-collaboration-and-diff (Q-DIGITAL-29)",
+    "unit_test": "log_compare_test.cpp 'Metric change', 'Configuration change', 'Comparing more than two runs, a baseline choice, other designs and the disabled layout diff (DF-RES-12)'"
+  }
+}

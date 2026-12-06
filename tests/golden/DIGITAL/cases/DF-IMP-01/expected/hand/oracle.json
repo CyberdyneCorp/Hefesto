@@ -1,0 +1,59 @@
+{
+  "schema": 1,
+  "id": "DF-IMP-01",
+  "pdk": {
+    "name": "sky130A",
+    "version": "5740c4a81c42f9fe4af5ef2ee258a99151053d28",
+    "scl": "sky130_fd_sc_hd"
+  },
+  "steps": [
+    {
+      "name": "import the fixture's final/",
+      "mode": "cli",
+      "args": [
+        "--no-log",
+        "--diagnostics=json",
+        "--project=project",
+        "--block-import",
+        "{repo}/tests/golden/DIGITAL/fixtures/librelane-3.0.17/sky130A/spm/runs/fixture/final"
+      ],
+      "expect": {
+        "exit": 0,
+        "files": {
+          "project/blocks/spm/gds/spm.gds": {
+            "sha256": "44cd0821443b36135aaeccb761e57598b2b7df923de927ebfa18bac585bd680a",
+            "bytes": 702348
+          },
+          "project/blocks/spm/lef/spm.lef": {
+            "sha256": "40ba1fa9b4c64b0a1f9bd2c2069bb211274862418613dd26d27572e70b4d8ccb",
+            "bytes": 9856
+          },
+          "project/blocks/spm/vh/spm.vh": {
+            "sha256": "597db891b4a42e1074f0f6542e482a728fbe1bf37998237083d096cffa65378d",
+            "bytes": 178
+          },
+          "project/blocks/spm/pnl/spm.pnl.v": {
+            "sha256": "c97aaee7e81dec219d3a57ef65b22114f66b198053adae433ce3c3394e1410b3",
+            "bytes": 151579
+          }
+        },
+        "json_subset": {
+          "project/blocks/spm/block.json": {
+            "hefesto_block": 1,
+            "name": "spm",
+            "representation": "full"
+          }
+        },
+        "absent": [
+          "project/blocks/spm/render",
+          "project/blocks/.spm.tmp"
+        ]
+      }
+    }
+  ],
+  "facts": {
+    "source": "tests/golden/DIGITAL/fixtures/librelane-3.0.17/sky130A/spm/runs/fixture/final (LibreLane 3.0.17, sky130A, Classic flow)",
+    "views": "gds primary (klayout_gds and mag_gds attachments), lef, def, mag, nl, pnl, vh, spice, sdc, json_h, lib/sdf/spef corner folders; render/ and metrics.csv are not views",
+    "copies": "byte-identical to the fixture files"
+  }
+}

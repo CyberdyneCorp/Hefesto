@@ -6,10 +6,16 @@ id = "DF-MS-05"
 area = "DIGITAL"
 capability = "digital-flow-mixed-signal"
 requirements = ["LVS with black-boxed blocks"]
-status = "pending-r3"
+status = "hand-r3"
 round = "R3"
 gate = "G1-MAGIC"
-reference = "DF-MS-13"
+reference = "DF-MS-13 (netgen lvs -blackbox capture)"
 comparators = ["lvs_canonical"]
-replay = "none"
+replay = "unit"
 requires_commands = []
+note = "Hand oracle derived from the committed LibreLane 3.0.17 spm fixture and the spec grammars (R3 in R2)."
+
+[[outputs]]
+path = "expected/hand/oracle.json"
+comparator = "digital-json"
+masks = []

@@ -29,6 +29,8 @@ class ArgParser {
     check_shuttle();
     check_netlist();
     check_block_import();
+    check_flow_run();
+    check_digital_results();
     return std::move(result_);
   }
 
@@ -86,7 +88,8 @@ class ArgParser {
     } else if (is_option(arg, "--strip-reflibs")) {
       set_value(arg, "--strip-reflibs",
                 [this](std::string_view v) { result_.options.strip_reflibs = std::filesystem::path{v}; });
-    } else if (!parse_netlist_option(arg) && !parse_shuttle_option(arg) && !parse_block_import_option(arg)) {
+    } else if (!parse_netlist_option(arg) && !parse_shuttle_option(arg) && !parse_block_import_option(arg) &&
+               !parse_flow_run_option(arg) && !parse_digital_results_option(arg)) {
       fail("unknown option '" + std::string{arg} + "'");
     }
   }
@@ -275,6 +278,122 @@ class ArgParser {
     result_.options.block_import = block_import_;
   }
 
+  // --flow-run <design dir>, --allow-external-flow and the run options
+  // (m10-digital-flow task 9.10); false when `arg` is none of them.
+  bool parse_flow_run_option(std::string_view arg) {
+    if (is_option(arg, "--flow-run")) {
+      set_value(arg, "--flow-run", [this](std::string_view v) { flow_run_.design = std::string{v}; });
+      flow_run_given_ = true;
+      return true;
+    }
+    if (arg == "--allow-external-flow") {
+      flow_run_.allow_external_flow = true;
+      flow_run_words_ = true;
+      return true;
+    }
+    static constexpr std::string_view kRunOptions[] = {"-tag", "-flow", "-from", "-to",      "-skip", "-only",
+                                                       "-j",   "-pdk",  "-scl",  "-install", "-rerun", "-resume"};
+    for (const std::string_view name : kRunOptions) {
+      if (arg == name) {
+        if (const auto value = value_of(arg, name)) {
+          flow_run_words_ = true;
+          flow_run_args_.emplace_back(name);
+          flow_run_args_.emplace_back(*value);
+        }
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // The run options need --flow-run, which takes no scripts, layout files or
+  // other modes; they are parsed as `flow run` parses them.
+  void check_flow_run() {
+    if (result_.error) {
+      return;
+    }
+    const auto& o = result_.options;
+    if (!flow_run_given_) {
+      if (flow_run_words_) {
+        fail("--allow-external-flow and the run options need --flow-run");
+      }
+      return;
+    }
+    if (netlist_given_ || shuttle_given_ || block_import_given_ || !o.sources.empty() || !o.files.empty() ||
+        o.magic_mode) {
+      fail("--flow-run takes no scripts, layout files, --magic, --netlist, --shuttle or --block-import");
+      return;
+    }
+    if (parse_run_words()) {
+      result_.options.flow_run = flow_run_;
+    }
+  }
+
+  // The run options, as `flow run` reads them (-resume <tag> resumes that run).
+  bool parse_run_words() {
+    for (std::size_t i = 0; i + 1 < flow_run_args_.size(); i += 2) {
+      if (!digital::run::set_run_option(flow_run_.options, flow_run_args_[i], flow_run_args_[i + 1])) {
+        fail(flow_run_args_[i] + ": bad value '" + flow_run_args_[i + 1] + "'");
+        return false;
+      }
+    }
+    return true;
+  }
+
+  // --flow-results <run dir>, --json and --macro-export <cell> <dir>
+  // (m10-digital-flow tasks 11.9, 12.7); false when `arg` is none of them.
+  bool parse_digital_results_option(std::string_view arg) {
+    if (is_option(arg, "--flow-results")) {
+      set_value(arg, "--flow-results", [this](std::string_view v) { flow_results_.run_dir = std::string{v}; });
+      flow_results_given_ = true;
+    } else if (arg == "--json") {
+      flow_results_.json = true;
+    } else if (is_option(arg, "--macro-export")) {
+      set_value(arg, "--macro-export", [this](std::string_view v) { macro_export_.cell = std::string{v}; });
+      if (index_ < args_.size()) {
+        macro_export_.dir = std::string{args_[index_++]};
+      } else {
+        fail("--macro-export expects <cell> <dir>");
+      }
+      macro_export_given_ = true;
+    } else {
+      return false;
+    }
+    return true;
+  }
+
+  bool flow_run_given_ = false;
+  bool flow_run_words_ = false;
+  std::vector<std::string> flow_run_args_;
+  digital::run::CliFlowRunOptions flow_run_;
+  // Each takes no scripts, layout files, --magic or other run modes; --json needs --flow-results.
+  void check_digital_results() {
+    if (result_.error) {
+      return;
+    }
+    const auto& o = result_.options;
+    if (flow_results_.json && !flow_results_given_) {
+      fail("--json needs --flow-results");
+      return;
+    }
+    const bool other_mode = netlist_given_ || shuttle_given_ || block_import_given_ || !o.sources.empty() ||
+                            !o.files.empty() || o.magic_mode;
+    if ((flow_results_given_ || macro_export_given_) && (other_mode || (flow_results_given_ && macro_export_given_))) {
+      fail("--flow-results and --macro-export take no scripts, layout files, --magic or other run modes");
+      return;
+    }
+    if (flow_results_given_) {
+      result_.options.flow_results = flow_results_;
+    }
+    if (macro_export_given_) {
+      result_.options.macro_export = macro_export_;
+    }
+  }
+
+  bool flow_results_given_ = false;
+  digital::results::CliFlowResultsOptions flow_results_;
+  bool macro_export_given_ = false;
+  digital::macro::CliMacroExportOptions macro_export_;
   bool block_import_given_ = false;
   digital::CliBlockImportOptions block_import_;
   std::span<const std::string_view> args_;
@@ -314,6 +433,7 @@ std::string usage_text() {
          "       hefesto-cli [options] --shuttle <profile> -o <folder> [--top <cell>] [--slot <name>]\n"
          "                   [--zip <file>] [--draft]\n"
          "       hefesto-cli [options] --block-import <source> [--name <n>]\n"
+         "       hefesto-cli [options] --flow-run <design dir> --allow-external-flow [run options]\n"
          "       hefesto-cli mcp [enable|disable|status] --project <dir> ...\n"
          "                   MCP server for external agents ('hefesto-cli mcp --help')\n"
          "\n"
@@ -356,6 +476,12 @@ std::string usage_text() {
          "                            configuration's MACROS entry, or a LEF/GDS file)\n"
          "                            into the project's blocks/; --name <n> names it;\n"
          "                            exits 0 imported, 1 refused\n"
+         "  --flow-run <design dir>   run the user's LibreLane installation on a flow design\n"
+         "                            headless; needs --allow-external-flow; run options\n"
+         "                            as `flow run` (-tag, -flow, -from, -to, -skip, -only,\n"
+         "                            -j, -pdk, -scl, -install, -rerun, -resume <tag>); exits\n"
+         "                            0 succeeded,\n"
+         "                            10 failed or completed with errors, 1 other errors\n"
          "  --strip-reflibs <dir>     remove the GDS_START/GDS_END lines of every .mag\n"
          "                            file in <dir> (reference-library stripper) and exit\n"
          "  --log-dir=<dir>           session log directory (default: app storage)\n"

@@ -1,0 +1,61 @@
+{
+  "schema": 1,
+  "id": "DF-RUN-01",
+  "steps": [
+    {
+      "name": "register and list",
+      "mode": "cli",
+      "args": [
+        "--no-log",
+        "--diagnostics=json",
+        "-c",
+        "flow install add fake native {fake} -env FAKE_LIBRELANE_SCENARIO={work}/scenario.json; puts [flow install list]"
+      ],
+      "expect": {
+        "exit": 0,
+        "output": [
+          "name fake mode native target {fake} version 3.0.17 tested 1"
+        ]
+      }
+    },
+    {
+      "name": "an untested version is recorded with a warning",
+      "mode": "cli",
+      "args": [
+        "--no-log",
+        "--diagnostics=json",
+        "-c",
+        "flow install add newer native {fake} -env FAKE_LIBRELANE_SCENARIO={work}/scenario-untested.json"
+      ],
+      "expect": {
+        "exit": 0,
+        "diagnostics": [
+          {
+            "code": "DIGITAL-RUN-003",
+            "contains": [
+              "3.1.0",
+              "3.0.17"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "the first run asks once per installation and version",
+      "mode": "unit",
+      "operation": {
+        "test": "Untested version"
+      },
+      "expect": {
+        "asked": [
+          "DIGITAL-RUN-003"
+        ],
+        "asked_again": []
+      }
+    }
+  ],
+  "facts": {
+    "version": "the trimmed --bare-version output (3.0.17\\n -> 3.0.17)",
+    "tested set": "exact list {3.0.17} compiled in (Q-DIGITAL-19)"
+  }
+}

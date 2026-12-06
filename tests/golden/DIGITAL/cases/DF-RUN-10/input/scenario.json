@@ -1,0 +1,8 @@
+{
+  "steps": 50,
+  "hang_at": 44,
+  "signals": {
+    "SIGINT": "ignore",
+    "SIGTERM": "ignore"
+  }
+}

@@ -14,6 +14,13 @@ A case is SKIPPED, not failed, while hefesto-cli lacks the digital area: a step 
 ``CMD-DISPATCH-001`` (unknown command), ``CORE-NOTIMPL-012`` (the change's not-implemented code) or an unknown
 ``--block-import`` option. ``unit`` steps are left to the unit tests of tests/unit/digital/.
 
+The DF-RUN cases (round 2) drive the scripted fake ``librelane`` (``fake_librelane/fake_librelane.py``): in step
+arguments and in ``json_subset`` values, ``{work}`` is the scratch copy (symbolic links resolved), ``{fake}`` the
+fake's path and ``{repo}`` the repository. Every step runs with ``HOME`` and ``XDG_STATE_HOME`` inside the
+scratch copy, so the user settings it writes (installations, consent) stay there, and ``SHELL=/bin/sh``.
+``expect.output`` lists texts stdout or stderr must contain; ``expect.wait`` lists paths to wait for (up to 120 s) before the checks, for runs that outlive the command that
+started them. A case is also skipped while hefesto-cli lacks ``--flow-run``.
+
 Usage (from tools/golden):
 
     python3 digital_replay.py --hefesto-cli <path> [--pdk-root <dir>] [CASE_DIR ...]
@@ -31,6 +38,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import tomllib
 from pathlib import Path
 
@@ -42,7 +50,9 @@ from compare import compare_bytes  # noqa: E402
 REPO = HERE.parents[1]
 CASES = REPO / "tests" / "golden" / "DIGITAL" / "cases"
 SKIP_MARKERS = ("CMD-DISPATCH-001", "CORE-NOTIMPL-012", "unknown option '--block-import'",
-                "unknown option \"--block-import\"")
+                "unknown option \"--block-import\"", "unknown option '--flow-run'")
+FAKE_LIBRELANE = HERE / "fake_librelane" / "fake_librelane.py"
+WAIT_SECONDS = 120
 # The oracle's pinned PDK version is not installed under the PDK root (APP-PIN-001): the case cannot run here.
 PDK_MISSING = "APP-PIN-001"
 SKIP = 77
@@ -101,6 +111,24 @@ def _subset_difference(expected, actual, where: str) -> str | None:
     return None if expected == actual and type(expected) is type(actual) else f"{where}: expected {expected!r}, got {actual!r}"
 
 
+def expand(value, work: Path):
+    """``{work}``, ``{fake}`` and ``{repo}`` in strings, recursively."""
+    if isinstance(value, str):
+        return (value.replace("{work}", str(work)).replace("{fake}", str(FAKE_LIBRELANE))
+                .replace("{repo}", str(REPO)))
+    if isinstance(value, list):
+        return [expand(v, work) for v in value]
+    if isinstance(value, dict):
+        return {k: expand(v, work) for k, v in value.items()}
+    return value
+
+
+def wait_for(work: Path, paths: list[str]) -> None:
+    deadline = time.monotonic() + WAIT_SECONDS
+    while time.monotonic() < deadline and not all((work / p).exists() for p in paths):
+        time.sleep(0.2)
+
+
 def _check_diagnostics(output: str, wanted: list[dict]) -> list[str]:
     lines = output.splitlines()
     problems = []
@@ -141,7 +169,7 @@ def _check_json(case_dir: Path, work: Path, expect: dict) -> list[str]:
     for rel, want in expect.get("json_subset", {}).items():
         path = work / rel
         found = f"{rel} missing" if not path.is_file() else _subset_difference(
-            want, json.loads(path.read_text(encoding="utf-8")), rel)
+            expand(want, work), json.loads(path.read_text(encoding="utf-8")), rel)
         if found:
             problems.append(found)
     return problems
@@ -151,8 +179,9 @@ def run_step(cli: Path, pdk_root: Path | None, work: Path, step: dict, timeout: 
              trust: str | None = None) -> tuple[int, str]:
     """``trust``: the oracle's PDK variant, passed as ``--trust-pdk`` so a batch run sources its startup file."""
     args = [str(cli), *([f"--pdk-root={pdk_root}"] if pdk_root else []),
-            *(["--trust-pdk", trust] if trust else []), *step["args"]]
-    env = {**os.environ, "TZ": "UTC", "LC_ALL": "C"}
+            *(["--trust-pdk", trust] if trust else []), *expand(step["args"], work)]
+    env = {**os.environ, "TZ": "UTC", "LC_ALL": "C", "HOME": str(work / ".home"),
+           "XDG_STATE_HOME": str(work / ".state"), "SHELL": "/bin/sh"}
     done = subprocess.run(args, cwd=work, env=env, capture_output=True, timeout=timeout, check=False)
     output = done.stdout.decode("utf-8", "replace") + "\n" + done.stderr.decode("utf-8", "replace")
     if any(marker in output for marker in SKIP_MARKERS):
@@ -164,10 +193,12 @@ def run_step(cli: Path, pdk_root: Path | None, work: Path, step: dict, timeout: 
 
 def check_step(case_dir: Path, work: Path, step: dict, returncode: int, output: str) -> list[str]:
     expect = step["expect"]
+    wait_for(work, expect.get("wait", []))
     problems = []
     if "exit" in expect and returncode != expect["exit"]:
         problems.append(f"exit {returncode}, expected {expect['exit']}")
     problems += _check_diagnostics(output, expect.get("diagnostics", []))
+    problems += [f"output lacks {t!r}" for t in expand(expect.get("output", []), work) if t not in output]
     problems += _check_files(work, expect)
     problems += _check_json(case_dir, work, expect)
     return [f"{step['name']}: {p}" for p in problems]
@@ -177,7 +208,7 @@ def replay_case(cli: Path, case_dir: Path, pdk_root: Path | None = None, timeout
     oracle = json.loads((case_dir / "expected" / "hand" / "oracle.json").read_text(encoding="utf-8"))
     steps = [s for s in oracle["steps"] if s["mode"] == "cli"]
     with tempfile.TemporaryDirectory(prefix=f"{case_dir.name}-") as tmp:
-        work = Path(tmp) / "work"
+        work = Path(tmp).resolve() / "work"
         shutil.copytree(case_dir / "input", work)
         write_generated(work, copy.deepcopy(oracle.get("generated", [])))
         problems: list[str] = []

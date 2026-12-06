@@ -12,7 +12,7 @@ This capability owns block import, the block manifest and block updates. Placing
 ### Requirement: Import sources
 Hefesto SHALL import a hardened block from any one of these sources:
 - **Run output.** The `final/` directory of a LibreLane run (capability `digital-flow-run`). Each view is found in the subfolder named after its view identifier, and multi-corner views in `final/<view>/<corner>/`.
-- **Macro declaration.** One entry of the `MACROS` dictionary of a LibreLane configuration file (`.json`, `.yaml` or `.yml`). The entry key is the block name. Its view fields are lists of paths (`gds`, `lef`, `vh`, `nl`, `pnl`, `spice`), corner-keyed dictionaries of path lists (`lib`, `spef`, `sdf`), or a single path (`json_h`). Paths with the `dir::` prefix SHALL resolve against the directory that holds the configuration file. Instance placements in the entry (`instances`) SHALL be ignored by import and offered to capability `digital-flow-mixed-signal`.
+- **Macro declaration.** One entry of the `MACROS` dictionary of a LibreLane configuration file (`.json`, `.yaml` or `.yml`). The entry key is the block name. Its view fields are lists of paths (`gds`, `lef`, `vh`, `nl`, `pnl`, `spice`), corner-keyed dictionaries of path lists (`lib`, `spef`, `sdf`), or a single path (`json_h`). Paths with the `dir::` prefix SHALL resolve against the directory that holds the configuration file. Instance placements in the entry (`instances`) SHALL be ignored by import and offered to capability `digital-flow-mixed-signal`. The configuration SHALL be read with the readers of the configuration editor (capability `digital-flow-run` "Configuration editor") in read-only mode; a YAML configuration with a construct outside their subset SHALL refuse the import with `DIGITAL-CONFIG-001` naming the line and the construct (Q-DIGITAL-60).
 - **Loose files.** A set of files the user selects. Each file's view is inferred from its extension (table below) and the user SHALL be able to correct the inference before import.
 
 | View id | Extension(s) | Meaning | Required |
@@ -51,6 +51,11 @@ Compatibility: native
 - **GIVEN** a `MACROS` entry `sram` with `"gds": ["dir::gds/sram.gds"]` and an empty `lef` list
 - **WHEN** it is imported
 - **THEN** import SHALL fail with a diagnostic stating that a LEF view is required, and no block SHALL be created
+
+#### Scenario: MACROS entry in YAML outside the supported subset
+- **GIVEN** a `config.yaml` whose `MACROS` entry `m` is written `m: &a` (an anchor) on line 2
+- **WHEN** the entry is imported
+- **THEN** import SHALL fail with `DIGITAL-CONFIG-001` naming line 2 and the anchor, and no block SHALL be created
 
 ### Requirement: Block storage and manifest
 An imported block SHALL be stored in the project as a folder `blocks/<name>/` containing a manifest file `block.json` and a copy of every view. Each view SHALL be stored under `<view id>/`, and corner-keyed views under `<view id>/<corner key>/`, where any `*` in a corner key is stored as `_` in the folder name and kept unchanged in the manifest. Copies SHALL be byte-identical to their sources, including compression.

@@ -1,0 +1,107 @@
+{
+  "schema": 1,
+  "id": "DF-RUN-11",
+  "steps": [
+    {
+      "name": "label and keep",
+      "mode": "cli",
+      "args": [
+        "--no-log",
+        "--diagnostics=json",
+        "-c",
+        "flow label {work}/design/runs/RUN_a baseline; flow keep {work}/design/runs/RUN_a"
+      ],
+      "expect": {
+        "exit": 0,
+        "json": {
+          "design/.hefesto/digital.json": {
+            "expected": "expected/hand/digital.json",
+            "comparator": "digital-json"
+          }
+        },
+        "files": {
+          "design/runs/RUN_a/flow.log": {
+            "sha256": "87428fc522803d31065e7bce3cf03fe475096631e5e07bbd7a0fde60c4cf25c7",
+            "bytes": 2
+          }
+        }
+      }
+    },
+    {
+      "name": "delete without confirmation",
+      "mode": "cli",
+      "args": [
+        "--no-log",
+        "--diagnostics=json",
+        "-c",
+        "flow delete {work}/design/runs/RUN_b"
+      ],
+      "expect": {
+        "exit": 1,
+        "diagnostics": [
+          {
+            "code": "CMD-USAGE-001",
+            "contains": [
+              "nothing was deleted"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "delete confirmed",
+      "mode": "cli",
+      "args": [
+        "--no-log",
+        "--diagnostics=json",
+        "-c",
+        "flow delete {work}/design/runs/RUN_b -yes"
+      ],
+      "expect": {
+        "exit": 0,
+        "absent": [
+          "design/runs/RUN_b"
+        ]
+      }
+    },
+    {
+      "name": "clean up runs older than 0 days, confirmed",
+      "mode": "cli",
+      "args": [
+        "--no-log",
+        "--diagnostics=json",
+        "-c",
+        "puts [flow cleanup {work}/design 0 -yes]"
+      ],
+      "expect": {
+        "exit": 0,
+        "output": [
+          "deleted RUN_c proposed {}"
+        ],
+        "absent": [
+          "design/runs/RUN_c"
+        ],
+        "files": {
+          "design/runs/RUN_a/flow.log": {
+            "sha256": "87428fc522803d31065e7bce3cf03fe475096631e5e07bbd7a0fde60c4cf25c7",
+            "bytes": 2
+          }
+        }
+      }
+    },
+    {
+      "name": "second run on the same design",
+      "mode": "unit",
+      "operation": {
+        "test": "Second run on the same design"
+      },
+      "expect": {
+        "diagnostic": "DIGITAL-RUN-006 naming the active run"
+      }
+    }
+  ],
+  "facts": {
+    "labels": "in .hefesto/digital.json, sorted keys, two spaces; nothing in runs/<tag>/ changes",
+    "confirmation": "-yes or the prompt; headless without -yes deletes nothing"
+  }
+}

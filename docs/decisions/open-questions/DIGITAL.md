@@ -579,3 +579,321 @@ These rows record behaviour the four digital-flow specs left undecided. Each was
 - Recommendation: (1). One self-contained cell; (2) duplicates every standard cell under new names.
 - Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; raised by the m10-digital-flow round 1 review fix pass)
 - Resolution: option (1). `digital/block/rep/detach.cpp`; `digital-flow-block-import` "Read-only block cells".
+
+### Q-DIGITAL-57: Which configuration `flow config` and `flow macro` act on
+- Kind: ambiguity
+- Finding: `digital-flow-run` "Flow commands" gives `flow config get|set <key> [<value>]` and `flow macro add <block> [<instance> <x> <y> <orientation>]` without naming the design they act on, and does not say what `get` answers for a key the configuration lacks.
+- Options:
+  1. `-design <dir>` (default: the current folder, as the `block` commands index the current folder when no project is open) or `-config <file>`; a folder with several configuration files needs `-config` (DIGITAL-CONFIG-002 raised as the error, listing them); `get` of a missing key, and an edit under a missing parent key, fail with a new code DIGITAL-CONFIG-057; results are Tcl words and lists (a list as a Tcl list, a dictionary as a key/value list).
+  2. A session "current design" set by a new `flow design open`.
+  3. The design directory as a required positional argument (changes the Q-DIGITAL-11 synopsis).
+- Recommendation: (1). It keeps the Q-DIGITAL-11 synopsis, mirrors the block commands and needs no hidden session state.
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; raised by m10-digital-flow round 2)
+- Resolution: option (1). `digital/cmd/flow_config_cmds.cpp`, code DIGITAL-CONFIG-057; `digital-flow-run` "Flow commands" (scenario handed to the RUN workstream, owner of that spec this round).
+
+### Q-DIGITAL-58: Defaults of a new flow design, and a folder that already has a configuration
+- Kind: ambiguity
+- Finding: "Design directory and configuration file" lists the four keys of a new flow design but not their defaults when the user gives none, the file format, or what happens in a folder that already holds a configuration file.
+- Options:
+  1. `DESIGN_NAME` the folder name; `VERILOG_FILES` `dir::src/<name>.v` when no file is given; `CLOCK_PORT` `clk`; `CLOCK_PERIOD` 10 (ns, the catalogue default); JSON unless YAML is asked for (`-yaml`); the folder is created when missing; refused with a new code DIGITAL-CONFIG-058 when it holds `config.json`, `config.yaml`, `config.yml` or `config.tcl`, and a clock period that is not a number refused with DIGITAL-CONFIG-003, nothing written in either case.
+  2. Every value required.
+  3. Overwrite an existing configuration.
+- Recommendation: (1). The defaults are LibreLane's own (`CLOCK_PERIOD` default 10) or its examples' conventions, and a configuration is never lost.
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; raised by m10-digital-flow round 2)
+- Resolution: option (1). `digital/config/design.cpp` `new_design`, code DIGITAL-CONFIG-058; `flow design new <dir> [-name <n>] [-verilog <file>]... [-clock-port <port>] [-clock-period <ns>] [-yaml]`.
+
+### Q-DIGITAL-59: How `flow config set` reads its value and which catalogue checks it
+- Kind: ambiguity
+- Finding: a script passes every value as a Tcl word, while a configuration value is typed (number, boolean, string, list, dictionary). The spec checks values "against the known type" of "the selected installation's version", but no installation selection exists in the core until the RUN workstream's installations land, and the command line names none.
+- Options:
+  1. The word is read by the key's catalogue type: a number type takes a JSON number (any other word then fails the type check, DIGITAL-CONFIG-003), `bool` takes true/false/yes/no/on/off/1/0, a list or tuple type a Tcl list, every other type a string; a key with no catalogue type takes a JSON number, `true`/`false` or `null` as such and anything else as a string. The catalogue is the one of `-version <v>`, by default the newest tested version (3.0.17) until the design's selected installation gives the version; the flow is the configuration's `meta.flow`, else `Classic`. An untested version has no catalogue: nothing is checked and no unknown-key warning is given.
+  2. The word is JSON text.
+  3. Every value is a string.
+- Recommendation: (1). Natural Tcl words for the common cases, the spec's type check before saving, and no guess beyond the catalogue.
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; raised by m10-digital-flow round 2)
+- Resolution: option (1). `digital/config/type_check.cpp` `value_from_word`, `digital/config/catalogue.hpp` `kNewestTestedVersion`; the RUN workstream passes the selected installation's version once it exists.
+
+### Q-DIGITAL-60: A `MACROS` entry in a configuration that opens read-only
+- Kind: ambiguity
+- Finding: round 2 replaces the minimal `MACROS` reader of block import with the editor's readers in read-only mode (tasks.md 8.1). A YAML configuration with a construct outside the Q-DIGITAL-28 subset opens read-only in the editor; the spec does not say whether block import may still read an entry from it.
+- Options:
+  1. Refuse the import with DIGITAL-CONFIG-001 naming the line and the construct, as the round 1 reader did; nothing is written.
+  2. Read what the subset allows and skip the rest.
+  3. Accept anchors and aliases for import only.
+- Recommendation: (1). One reader and one subset for both uses; resolving anchors and aliases is what the subset leaves out on purpose.
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; raised by m10-digital-flow round 2)
+- Resolution: option (1). `digital/block/import/macros.cpp`; `digital-flow-block-import` "Import sources" scenario "MACROS entry in YAML outside the supported subset".
+
+### Q-DIGITAL-61: `config.tcl` next to a JSON or YAML configuration
+- Kind: ambiguity
+- Finding: "Design directory and configuration file" makes the user pick when a folder holds more than one of `config.json`, `config.yaml` and `config.yml`, and keeps a legacy `config.tcl` launchable, but does not say whether a `config.tcl` beside one of them is a second configuration.
+- Options:
+  1. It counts: the user picks (DIGITAL-CONFIG-002 lists every file, in the order `config.json`, `config.yaml`, `config.yml`, `config.tcl`).
+  2. JSON or YAML is preferred silently.
+  3. `config.tcl` is ignored when another file exists.
+- Recommendation: (1). LibreLane runs the file it is given; guessing could launch another configuration than the one the user edits.
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; raised by m10-digital-flow round 2)
+- Resolution: option (1). `digital/config/design.cpp` `find_design_config`.
+
+### Q-DIGITAL-62: Resolution of YAML scalars and repeated keys
+- Kind: quirk
+- Finding: whether `yes`, `on`, `1e3` or `~` is a boolean, a number, null or a string depends on the YAML version, and a key may appear twice in one mapping; the editor's type checks and the values it writes depend on both. LibreLane reads YAML with PyYAML (YAML 1.1) and JSON with Python's `json`, which keep the last of repeated keys.
+- Options:
+  1. As LibreLane reads them: PyYAML's resolver (`yes`/`no`/`on`/`off`/`true`/`false` in lower, title or upper case are booleans; integers in decimal, `0x`, `0b` or leading-zero octal with `_` allowed; sexagesimal values such as `1:30` are numbers; floats need a dot and an exponent needs a sign, so `1e3` is a string and `1.0e+3` a float, and `.5` is a float while `-.5` is a string; `.inf`, `.nan`; `~`, `null` and an empty value are null); a written string that would read back as another type is double-quoted; reads and edits of a repeated key act on its last occurrence and the other occurrences are kept byte for byte.
+  2. The YAML 1.2 core schema; repeated keys refused.
+- Recommendation: (1). The editor must show the value LibreLane will use.
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; raised by m10-digital-flow round 2)
+- Resolution: option (1). `digital/config/yaml_reader.cpp` `yaml_plain_kind`, `ConfigNode::member`.
+
+### Q-DIGITAL-63: Where an edit goes in a YAML file
+- Kind: ambiguity
+- Finding: "inserts new keys at the end of their dictionary" does not say where the end is when comments follow the last entry, and a collection value needs a style: flow collections nested in flow collections are outside the Q-DIGITAL-28 subset, so writing one would make the file read-only.
+- Options:
+  1. A new key goes on a new line right after the last line of the mapping's last entry, with the entries' indentation (comments after it stay after it; an empty file gets the key as its last line); scalars and lists of scalars are written inline (a flow list), dictionaries and lists of collections in block style; a value that was a block is replaced from just after its `:`; a flow mapping that receives a collection or a new key is rewritten in block style (only that value changes).
+  2. New keys at the end of the file.
+  3. Flow style for every value.
+- Recommendation: (1). The written file stays inside the subset and editable, and untouched lines keep their bytes.
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; raised by m10-digital-flow round 2)
+- Resolution: option (1). `digital/config/document.cpp`, `digital/config/render.cpp`.
+
+### Q-DIGITAL-64: `MACROS` entries written by `flow macro add`
+- Kind: ambiguity
+- Finding: "Macros in the configuration" gives the fields and the path rule but not which orientations are accepted, how a location is checked, what happens to an existing entry of the same block, how "inside the design directory" treats links, or how a timing view stored without corners is written.
+- Options:
+  1. Orientation one of `N`, `S`, `E`, `W`, `FN`, `FS`, `FE`, `FW` (LibreLane's names; DIGITAL-PLACE-002 otherwise); `x` and `y` JSON numbers of microns written as typed (DIGITAL-CONFIG-003 otherwise); an entry of the same block replaced in place, `MACROS` created at the end of the top level when missing or empty; "inside" judged on the lexically normalized absolute paths, links not followed; a `lib`, `spef` or `sdf` view without corners written under the corner key `*` (Q-DIGITAL-39).
+  2. Also accept PLACE's aliases (`R0`, `MX`, ...) and translate them.
+  3. Refuse when the entry exists.
+- Recommendation: (1). What LibreLane reads, with no alias translation to get wrong; replacing keeps the file's order.
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; raised by m10-digital-flow round 2)
+- Resolution: option (1). `digital/config/design.cpp` `macros_entry_value`, `add_macro`.
+
+### Q-DIGITAL-65: How scripts, key macros, plug-ins and the agent start a run
+- Kind: gap
+- Finding: Scripts are sandboxed from processes (X-3), but the spec lets scripts and the agent start runs through `flow run`.
+- Options:
+  1. The same consent gate plus a per-invocation approval through the prompt host each time; with nobody to ask (headless) refuse with `DIGITAL-RUN-007`; the agent's prompt host always declines, so agent runs need approval in the agent layer.
+  2. Refuse every non-interactive origin with `SCRIPT-SANDBOX-001`.
+- Recommendation: (1). Scripts stay usable without ever starting a process silently.
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; raised by m10-digital-flow round 2)
+- Resolution: option (1); implemented for `flow run`, `flow resume` and `flow install add|check` (`digital/run/consent.cpp`). Tests 'Scripts start runs only with the user's approval each time', 'Agent starts a run'.
+
+### Q-DIGITAL-66: Steps gated off by a false flag in the progress fraction
+- Kind: gap
+- Finding: LibreLane creates no directory for a step whose gating flag is false (the spm fixture has 76 of Classic's 80 steps), so 'finished / total' never reaches 1.
+- Options:
+  1. Count steps gated off by a false flag in `resolved.json` as skipped.
+  2. Keep the bare formula.
+- Recommendation: (1). The fraction reaches 1 on a run that succeeded.
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; raised by m10-digital-flow round 2)
+- Resolution: option (1); `digital/run/progress.cpp`; spec scenario 'Gated-off steps'; test 'Gated-off steps count as skipped'.
+
+### Q-DIGITAL-67: Status of a re-attached run that ended while Hefesto was closed
+- Kind: gap
+- Finding: Its exit status is unknown because the process is not Hefesto's child.
+- Options:
+  1. Decide from the run directory: `final/metrics.json` with an empty `error.log` is succeeded, with a non-empty `error.log` completed with errors, without `final/metrics.json` failed; `exit_status` stays null.
+  2. Always failed.
+  3. A new 'unknown' status.
+- Recommendation: (1). The same structural rule as Q-DIGITAL-27, without the exit status.
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; raised by m10-digital-flow round 2)
+- Resolution: option (1); `digital/run/status.cpp`; spec scenario 'Run that ended while detached'; tests 'A re-attached run's status comes from its directory', 'Detached run re-attached by PID and start time'.
+
+### Q-DIGITAL-68: Warnings in a headless `--flow-run`
+- Kind: gap
+- Finding: Headless `--flow-run` cannot ask anyone to confirm an untested version, a PDK commit mismatch, rerun differences or consent.
+- Options:
+  1. `--allow-external-flow` is the operator's consent for this invocation only; warnings are printed as `DIGITAL-RUN-012` and the run goes on; nothing is stored in the user settings.
+  2. Refuse headless runs that hit any warning.
+- Recommendation: (1). CI and batch use stay possible, and nothing persists from an unattended run.
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; raised by m10-digital-flow round 2)
+- Resolution: option (1); `digital/run/cli.cpp`; spec scenario 'Headless warnings'; test 'Headless run with the option: exit statuses'; DF-RUN-05 and DF-RUN-12.
+
+### Q-DIGITAL-69: A requested `-tag` that names an existing run
+- Kind: gap
+- Finding: LibreLane silently resumes a run when `--run-tag` names an existing directory.
+- Options:
+  1. Apply the `_2`, `_3` suffix rule of generated tags; resume only through `flow resume` or `-resume`.
+  2. Refuse.
+- Recommendation: (1). No silent resume, and the run still starts.
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; raised by m10-digital-flow round 2)
+- Resolution: option (1); `digital/run/launch.cpp`; spec scenario 'Requested tag already used'; DF-RUN-06 step 3.
+
+### Q-DIGITAL-70: Input limits of the run files not in the spec table
+- Kind: input limit
+- Finding: Run files read from a run directory (crafted or corrupted) have no limits in the Q-DIGITAL-18 table.
+- Options:
+  1. In both modes with `DIGITAL-RUN-018`: JSON nesting depth 64; `process.json` 64 KiB; `--bare-version` output 64 KiB; `pdk_hashes.yaml` 1 MiB; one hashed input file 8 GiB; `flow.log` tail 64 KiB; each `flow-*` user setting 1 MiB; 256 installations; 100,000 live metrics; 10,000 tag suffixes; 1,000,000 entries visited when sizing or deleting a run.
+- Recommendation: (1), the values listed (pre-approved under the input-limit rule).
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; raised by m10-digital-flow round 2)
+- Resolution: approved with the recommended values; `digital/run/limits.hpp`; spec paragraph and scenario 'Deeply nested run file'.
+
+### Q-DIGITAL-71: How scripts confirm `flow delete` and `flow cleanup`
+- Kind: gap
+- Finding: The spec asks for a confirmation before deleting runs but scripts have no dialog.
+- Options:
+  1. A `-yes` option is the explicit confirmation; without it the prompt host asks, and with nobody to ask nothing is deleted (cleanup returns the proposal).
+  2. Refuse deletion from scripts.
+- Recommendation: (1).
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; raised by m10-digital-flow round 2)
+- Resolution: option (1); `digital/cmd/flow_run_cmds.cpp`; spec scenario 'Delete from a script'; DF-RUN-11; test 'flow run, status, runs, label, keep, delete and cleanup'.
+
+### Q-DIGITAL-72: How `flow config get|set` names a key inside a `pdk::` or `scl::` section
+- Kind: gap
+- Finding: `flow config get|set <key>` read the key as one top-level name, so a value in a conditional section (`pdk::sky130*` -> `FP_CORE_UTIL`, the DF-RUN-03 edit) could not be read or edited from a script.
+- Options:
+  1. A dot separates the path: `pdk::sky130*.FP_CORE_UTIL` names `FP_CORE_UTIL` in the `pdk::sky130*` section (LibreLane variable names hold no dot); the value is checked against the last name's catalogue type; a missing element is `DIGITAL-CONFIG-057`.
+  2. The key as a Tcl list of names (`{pdk::sky130* FP_CORE_UTIL}`).
+  3. Top-level keys only.
+- Recommendation: (1). Short to type, and no LibreLane key can be mistaken for a path.
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; raised by the m10-digital-flow round 2 integration)
+- Resolution: option (1). `digital/cmd/flow_config_cmds.cpp` `key_path`; test 'flow config get|set a key in a pdk:: section (Q-DIGITAL-72)'; DF-RUN-03.
+
+### Q-DIGITAL-73: Status shown in the run list for a run started outside Hefesto
+- Kind: gap
+- Finding: the run list reads `hefesto-run.json` only (fast, no report parsing); a run started outside Hefesto has no recorded status ("unknown"), but the Runs window's row needs one of the run states.
+- Options:
+  1. List it as `lost` (◆, the state of a run without a recorded end) and show the status decided from its folder once its summary is read (Q-DIGITAL-67's structural rule).
+  2. Read every run's results while listing.
+  3. List it as failed.
+- Recommendation: (1). The list stays fast and never claims a result it has not read.
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; raised by the m10-digital-flow round 2 integration)
+- Resolution: option (1). `src/shell/desktop/src/digital_flow_core_service.cpp` `row_state`; test 'Core results service: status words'.
+
+### Q-DIGITAL-77: LibreLane version of a run without `hefesto-run.json`
+- Kind: ambiguity
+- Finding: The spec scenario says 'unknown', but LibreLane 3.0.17 writes `meta.librelane_version` in `resolved.json`.
+- Options:
+  1. Read it from `resolved.json` when it is a string, else unknown.
+  2. Always unknown.
+- Recommendation: (1).
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; raised by m10-digital-flow round 2)
+- Resolution: option (1); `digital/results/summary.cpp`; scenario amended and 'LibreLane version from resolved.json' added.
+
+### Q-DIGITAL-78: Results limits not in Q-DIGITAL-18
+- Kind: input limit
+- Finding: Several result files have no limit in the spec table.
+- Options:
+  1. In both modes: a run's `lvs.netgen.json` 256 MiB and nesting depth 64; run JSON files (`resolved.json`, `state_out.json`, `hefesto-run.json`, `digital.json`) nesting depth 64; `warning.log` and `error.log` 64 MiB each when counting lines.
+- Recommendation: (1), the values listed (pre-approved under the input-limit rule).
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; raised by m10-digital-flow round 2)
+- Resolution: approved with the recommended values; `digital/results/limits.hpp` and the results spec limits table.
+
+### Q-DIGITAL-79: Form of per-design gates in `digital.json`
+- Kind: gap
+- Finding: The spec allows per-design gates but gives no storage form.
+- Options:
+  1. Member `gates`, an array of `{metric, fails_when: '>'|'<', threshold: number}` that replaces the default table; a bad entry is skipped and a non-array falls back to the defaults, both with a `DIGITAL-RESULT-001` warning.
+  2. A delta list over the defaults.
+- Recommendation: (1).
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; raised by m10-digital-flow round 2)
+- Resolution: option (1); `digital/results/metrics.cpp`; scenario 'Per-design gate'.
+
+### Q-DIGITAL-80: Python's NaN, Infinity and -Infinity in `metrics.json` and `state_out.json`
+- Kind: gap
+- Finding: Python's json module writes these non-JSON constants.
+- Options:
+  1. Read them as numbers without a value, keep the text, and make a gate on them 'not available'.
+  2. Treat the file as malformed.
+- Recommendation: (1).
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; raised by m10-digital-flow round 2)
+- Resolution: option (1); `digital/results/json_scan.cpp`; scenario 'Non-finite metric value'.
+
+### Q-DIGITAL-81: Step status and run duration without `hefesto-run.json`
+- Kind: gap
+- Finding: A run directory not started by Hefesto has no start or end times.
+- Options:
+  1. A step is finished when `state_out.json` exists, started with `state_in.json` or `config.json`, otherwise skipped; with start and end times unknown, the duration is the sum of the `runtime.txt` values (at most 6 hour digits).
+  2. Unknown status and duration.
+- Recommendation: (1).
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; raised by m10-digital-flow round 2)
+- Resolution: option (1); `digital/results/summary.cpp`; Run summary text amended.
+
+### Q-DIGITAL-82: A KLayout report database with a DOCTYPE
+- Kind: security
+- Finding: A `.lyrdb` file is XML; a DOCTYPE can declare entities.
+- Options:
+  1. Refuse it as malformed (`DIGITAL-RESULT-001`) and never expand entities.
+  2. Ignore the DOCTYPE.
+- Recommendation: (1).
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; raised by m10-digital-flow round 2)
+- Resolution: option (1); `digital/reports/klayout_report.cpp`; scenario 'KLayout database with a DOCTYPE'.
+
+### Q-DIGITAL-83: Macro export into a folder that already holds `<cell>/`
+- Kind: gap
+- Finding: The spec does not say what happens when the export target exists.
+- Options:
+  1. Fail with `DIGITAL-EXPORT-005` and leave it unchanged, writing into a temporary folder that is renamed at the end.
+  2. Overwrite.
+- Recommendation: (1).
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; raised by m10-digital-flow round 2)
+- Resolution: option (1); `digital/export/export.cpp`; scenario 'Export folder already exists'.
+
+### Q-DIGITAL-84: Sign-off evidence with some metrics missing
+- Kind: gap
+- Finding: The evidence line lists several metrics; a block's metrics attachment may lack some.
+- Options:
+  1. Show each missing or non-numeric metric as 'not available' and the others with their values; 'no sign-off evidence' only without a metrics attachment.
+  2. 'No sign-off evidence' when any is missing.
+- Recommendation: (1).
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; raised by m10-digital-flow round 2)
+- Resolution: option (1); `digital/netlist/netlist.cpp`; scenario 'Partial sign-off evidence'.
+
+### Q-DIGITAL-89: Which folder the desktop indexes for blocks at startup
+- Kind: gap
+- Finding: The Blocks panel needs a project folder before any explicit project open.
+- Options:
+  1. The startup's project folder (working directory), indexed on the first frame, followed by the attachment hash check on the job host.
+  2. Only after an explicit project open.
+- Recommendation: (1).
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; raised by m10-digital-flow round 2)
+- Resolution: option (1); `src/shell/desktop/digital_screens.cpp` `open_project`.
+
+### Q-DIGITAL-90: Order of the untested-version warning and the consent dialog
+- Kind: gap
+- Finding: Both may appear before the first run.
+- Options:
+  1. Warning first (once per installation and version), then consent, then start.
+  2. One combined dialog.
+- Recommendation: (1).
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; raised by m10-digital-flow round 2)
+- Resolution: option (1); `digital_flow_launch_model.cpp`.
+
+### Q-DIGITAL-91: Answers of the close-with-active-run dialog
+- Kind: gap
+- Finding: The spec offers detaching or cancelling but not staying open.
+- Options:
+  1. Keep running (detach), Cancel run (the window closes once the run ended), Don't close.
+  2. Only Keep running and Cancel run.
+- Recommendation: (1).
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; raised by m10-digital-flow round 2)
+- Resolution: option (1); `digital_flow_progress_model.cpp`.
+
+### Q-DIGITAL-92: When configuration edits are written
+- Kind: gap
+- Finding: The editor could write on every edit or on Save.
+- Options:
+  1. Staged, checked against the type, sent on Save in edit order (one `set_value` per key, then one write; nothing written if any value does not fit or the document refuses).
+  2. Write on every edit.
+- Recommendation: (1).
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; raised by m10-digital-flow round 2)
+- Resolution: option (1); `digital_flow_config_model.cpp`.
+
+### Q-DIGITAL-93: Import Block commit and the command log
+- Kind: gap
+- Finding: Re-running `block import` through the interpreter would re-plan and re-hash on the UI thread.
+- Options:
+  1. Commit the plan made off the UI thread and echo the equivalent `block import` line in the console (not replayed from the command log).
+  2. Run the `block import` line through the interpreter.
+- Recommendation: (1).
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; raised by m10-digital-flow round 2)
+- Resolution: option (1); `digital_core_service.cpp` `commit_import`, `digital_screens.cpp`. The DigitalBlocks board note 12 ('every action replays from the command log') is amended accordingly.
+
+### Q-DIGITAL-94: Unavailable blocks in the Blocks panel
+- Kind: gap
+- Finding: A block whose manifest cannot be read could be hidden or listed.
+- Options:
+  1. Listed with a warning count of 1 and their manifest diagnostic in the inspector.
+  2. Hidden.
+- Recommendation: (1).
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; raised by m10-digital-flow round 2)
+- Resolution: option (1); `digital_core_service.cpp` `list_blocks`, `block_info`.

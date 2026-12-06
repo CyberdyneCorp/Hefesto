@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "id": "DF-RES-04",
+  "pdk": {
+    "name": "sky130A",
+    "version": "5740c4a81c42f9fe4af5ef2ee258a99151053d28",
+    "scl": "sky130_fd_sc_hd"
+  },
+  "steps": [
+    {
+      "name": "300 MiB flow.log",
+      "mode": "unit",
+      "operation": {
+        "bytes": 314572800,
+        "line_bytes": 64,
+        "page": [
+          4911104,
+          3
+        ]
+      },
+      "expect": {
+        "paged": true,
+        "lines": 4915200,
+        "first_line_number": 4911105,
+        "index_bytes_below": 65536,
+        "warning_lines": [
+          1000001,
+          2000001
+        ]
+      }
+    }
+  ],
+  "facts": {
+    "paged": "files above 64 MiB are paged; one 8-byte offset every 4,096 lines (design D10)",
+    "memory": "index of 4,915,200 / 4,096 = 1,200 offsets = 9,600 bytes; the unit test prints it (peak memory)",
+    "unit_test": "log_compare_test.cpp 'Large log'"
+  }
+}

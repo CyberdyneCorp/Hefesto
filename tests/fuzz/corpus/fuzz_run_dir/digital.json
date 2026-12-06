@@ -1,0 +1,6 @@
+{
+  "consent": true,
+  "gates": {"x": 1},
+  "kept": ["RUN_1"],
+  "labels": {"RUN_1": "baseline"}
+}

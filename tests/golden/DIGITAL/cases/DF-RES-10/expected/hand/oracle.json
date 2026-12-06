@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "id": "DF-RES-10",
+  "pdk": {
+    "name": "sky130A",
+    "version": "5740c4a81c42f9fe4af5ef2ee258a99151053d28",
+    "scl": "sky130_fd_sc_hd"
+  },
+  "steps": [
+    {
+      "name": "one unmatched net",
+      "mode": "unit",
+      "operation": {
+        "badnets": [
+          "_123_"
+        ]
+      },
+      "expect": {
+        "unmatched_nets": [
+          "_123_"
+        ],
+        "metric_shown": "design__lvs_error__count"
+      }
+    },
+    {
+      "name": "captured spm run",
+      "mode": "unit",
+      "operation": {
+        "report": "70-netgen-lvs/reports/lvs.netgen.json"
+      },
+      "expect": {
+        "matched": true,
+        "unmatched_nets": [],
+        "metric": {
+          "design__lvs_error__count": "0"
+        }
+      }
+    }
+  ],
+  "facts": {
+    "reader": "the M9 lvs-reports module publishes no JSON reader yet; the results module reads the members the browser lists, limits of Q-DIGITAL-78",
+    "unit_test": "reports_test.cpp 'LVS mismatch in a run', 'lvs.netgen.json of the captured spm run matches (DF-RES-10)'"
+  }
+}
