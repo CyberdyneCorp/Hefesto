@@ -174,9 +174,14 @@ class McpEndpoint {
   /// the scratch option). Command thread only, like the two below: the
   /// scratch state is what that thread's calls change.
   [[nodiscard]] std::vector<std::string> scratch_changed(std::uint64_t connection) const;
-  /// "Apply to my layout": the connection's changed cells copied into the
-  /// session as one undo step (command thread only). The applied names.
-  [[nodiscard]] diag::Outcome<std::vector<std::string>> apply_scratch(std::uint64_t connection);
+  /// The scratch session's state of `connection` (null without one), for
+  /// the scratch review's side-by-side view; command thread only.
+  [[nodiscard]] const editor::EditorState* scratch_state(std::uint64_t connection) const;
+  /// "Apply to my layout": the connection's changed cells (or those of
+  /// `cells`, the review's checked rows) copied into the session as one
+  /// undo step (command thread only). The applied names.
+  [[nodiscard]] diag::Outcome<std::vector<std::string>> apply_scratch(std::uint64_t connection,
+                                                                      const std::vector<std::string>& cells = {});
   /// "Discard": the scratch session of `connection` gets the user's current
   /// cells again (mcp::scratch::ScratchSession::revert; command thread only).
   [[nodiscard]] diag::Status discard_scratch(std::uint64_t connection);

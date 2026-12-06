@@ -35,7 +35,8 @@ target_sources(hefesto_platform_posix PRIVATE ${CMAKE_CURRENT_LIST_DIR}/src/loca
 # links it, and so do the headless test host and `hefesto-cli mcp --attach`'s
 # tests, which build without the desktop.
 add_library(hefesto_mcp_endpoint STATIC
-  ${PROJECT_SOURCE_DIR}/src/shell/desktop/src/mcp_endpoint.cpp)
+  ${PROJECT_SOURCE_DIR}/src/shell/desktop/src/mcp_endpoint.cpp
+  ${PROJECT_SOURCE_DIR}/src/shell/desktop/src/mcp_endpoint_adapter.cpp)
 add_library(hefesto::mcp_endpoint ALIAS hefesto_mcp_endpoint)
 target_include_directories(hefesto_mcp_endpoint PUBLIC
   "$<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/src/shell/desktop/include>")

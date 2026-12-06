@@ -250,7 +250,8 @@ class McpEndpoint::Impl {
   void disconnect(std::uint64_t id);
   void allow_tool(std::uint64_t id, std::string tool);
   [[nodiscard]] std::vector<std::string> scratch_changed(std::uint64_t id) const;
-  diag::Outcome<std::vector<std::string>> apply_scratch(std::uint64_t id);
+  [[nodiscard]] const editor::EditorState* scratch_state(std::uint64_t id) const;
+  diag::Outcome<std::vector<std::string>> apply_scratch(std::uint64_t id, const std::vector<std::string>& cells);
   diag::Status discard_scratch(std::uint64_t id);
 
   [[nodiscard]] bool enabled() const noexcept { return enabled_.load(); }
@@ -638,7 +639,13 @@ std::vector<std::string> McpEndpoint::Impl::scratch_changed(std::uint64_t id) co
   return c && c->scratch ? c->scratch->changed_cells() : std::vector<std::string>{};
 }
 
-diag::Outcome<std::vector<std::string>> McpEndpoint::Impl::apply_scratch(std::uint64_t id) {
+const editor::EditorState* McpEndpoint::Impl::scratch_state(std::uint64_t id) const {
+  const auto c = find(id);
+  return c && c->scratch && !c->scratch->discarded() ? &c->scratch->editor() : nullptr;
+}
+
+diag::Outcome<std::vector<std::string>> McpEndpoint::Impl::apply_scratch(std::uint64_t id,
+                                                                         const std::vector<std::string>& cells) {
   const auto c = find(id);
   if (!c || !c->scratch) {
     return diag::make(diag::codes::kCmdInternal, "connection " + std::to_string(id) + " has no scratch session");
@@ -646,6 +653,7 @@ diag::Outcome<std::vector<std::string>> McpEndpoint::Impl::apply_scratch(std::ui
   mcp::scratch::ApplyOptions apply;
   apply.client = c->client_name();
   apply.session_id = session_id_;
+  apply.cells = cells;
   apply.label = "Apply agent changes (" + (apply.client.empty() ? std::string{"MCP client"} : apply.client) + ")";
   auto applied = c->scratch->apply(apply);
   if (applied && !applied.value().empty()) {
@@ -695,8 +703,12 @@ void McpEndpoint::allow_tool(std::uint64_t connection, std::string tool) {
 std::vector<std::string> McpEndpoint::scratch_changed(std::uint64_t connection) const {
   return impl_->scratch_changed(connection);
 }
-diag::Outcome<std::vector<std::string>> McpEndpoint::apply_scratch(std::uint64_t connection) {
-  return impl_->apply_scratch(connection);
+const editor::EditorState* McpEndpoint::scratch_state(std::uint64_t connection) const {
+  return impl_->scratch_state(connection);
+}
+diag::Outcome<std::vector<std::string>> McpEndpoint::apply_scratch(std::uint64_t connection,
+                                                                   const std::vector<std::string>& cells) {
+  return impl_->apply_scratch(connection, cells);
 }
 diag::Status McpEndpoint::discard_scratch(std::uint64_t connection) {
   return impl_->discard_scratch(connection);
