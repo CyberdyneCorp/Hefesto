@@ -70,8 +70,10 @@ diag::Outcome<ViewBytes> finish(const cmd::CommandResult& result, platform::Memo
   return ViewBytes{std::move(bytes).value(), warnings_of(result.diagnostics)};
 }
 
-gds::GdsWriteOptions stream_options(platform::MemoryFileSystem& fs, const std::string& name) {
+gds::GdsWriteOptions stream_options(platform::MemoryFileSystem& fs, const std::string& name,
+                                    const gds::SubtreeLoader& subtree) {
   gds::GdsWriteOptions options;
+  options.loader = subtree;
   options.typed_name = name;
   options.files = &fs;
   options.time_zone = "UTC0";
@@ -80,23 +82,26 @@ gds::GdsWriteOptions stream_options(platform::MemoryFileSystem& fs, const std::s
   return options;
 }
 
-diag::Outcome<ViewBytes> write_stream(editor::EditorState& editor, db::CellDef& cell, Generator generator) {
+diag::Outcome<ViewBytes> write_stream(editor::EditorState& editor, db::CellDef& cell, Generator generator,
+                                      const gds::SubtreeLoader& subtree) {
   platform::MemoryFileSystem fs;
   if (generator == Generator::oas) {
     const std::string name = cell.name() + ".oas";
     oasis::OasisWriteOptions options;
-    options.prepare = stream_options(fs, name);
+    options.prepare = stream_options(fs, name, subtree);
     return finish(oasis::write(editor, cell, kRoot / name, options), fs, "OASIS", cell);
   }
   const std::string name = cell.name() + ".gds";
-  gds::GdsWriteOptions options = stream_options(fs, name);
+  gds::GdsWriteOptions options = stream_options(fs, name, subtree);
   options.settings.compress = generator == Generator::gds_gz ? 6 : 0;
   return finish(gds::write(editor, cell, kRoot / name, options), fs, "GDS", cell);
 }
 
-diag::Outcome<ViewBytes> write_lef(editor::EditorState& editor, db::CellDef& cell, const ProgramProfile& profile) {
+diag::Outcome<ViewBytes> write_lef(editor::EditorState& editor, db::CellDef& cell, const ProgramProfile& profile,
+                                   const gds::SubtreeLoader& subtree) {
   platform::MemoryFileSystem fs;
   lef::LefWriteOptions options;
+  options.loader = subtree;
   options.typed_name = cell.name();
   options.files = &fs;
   auto view = finish(lef::write(editor, cell, kRoot / cell.name(), options), fs, "LEF", cell);
@@ -227,14 +232,14 @@ std::vector<LayoutPort> layout_ports(const db::CellDef& cell, std::span<const Po
 }
 
 diag::Outcome<ViewBytes> write_view(editor::EditorState& editor, db::CellDef& cell, Generator generator,
-                                    const ProgramProfile& profile) {
+                                    const ProgramProfile& profile, const gds::SubtreeLoader& subtree) {
   switch (generator) {
     case Generator::gds:
     case Generator::gds_gz:
     case Generator::oas:
-      return write_stream(editor, cell, generator);
+      return write_stream(editor, cell, generator, subtree);
     case Generator::lef:
-      return write_lef(editor, cell, profile);
+      return write_lef(editor, cell, profile, subtree);
     case Generator::def:
       return write_def(editor, cell);
     case Generator::mag:

@@ -24,6 +24,7 @@
 
 #include "hefesto/diag/diagnostic.hpp"
 #include "hefesto/diag/outcome.hpp"
+#include "hefesto/gds/write/subtree.hpp"
 #include "hefesto/tapeout/shuttle/package/views/verilog.hpp"
 #include "hefesto/tapeout/shuttle/profile/profile.hpp"
 
@@ -45,8 +46,9 @@ struct ViewBytes {
 
 /// The view of `generator` (gds, gds_gz, oas, lef, def, mag) of `cell`;
 /// TAPEOUT-SHUTTLE-315 with the writer's diagnostic when it fails.
+/// `subtree` reads unavailable subcells for the GDS, OASIS and LEF writers.
 [[nodiscard]] diag::Outcome<ViewBytes> write_view(editor::EditorState& editor, db::CellDef& cell, Generator generator,
-                                                  const ProgramProfile& profile);
+                                                  const ProgramProfile& profile, const gds::SubtreeLoader& subtree = {});
 
 /// `lef` with the `USE` line of every PIN named in `pins` set to POWER or
 /// GROUND (inserted after the PIN line when the pin has none).

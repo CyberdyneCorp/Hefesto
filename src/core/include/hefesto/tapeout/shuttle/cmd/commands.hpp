@@ -34,6 +34,7 @@
 
 #include "hefesto/cmd/registry.hpp"
 #include "hefesto/diag/sink.hpp"
+#include "hefesto/gds/write/subtree.hpp"
 #include "hefesto/tapeout/shuttle/ports/shuttle_ports.hpp"
 
 namespace hefesto::editor {
@@ -69,8 +70,10 @@ using CellLoader = std::function<bool(std::string_view cell)>;
 /// Runs `shuttle export` for the CLI in `editor` (the project already
 /// opened), prints the readiness summary and diagnostics to `sink`, and
 /// returns the exit status (0, 1 or 2). `load` loads the top cell when the
-/// editor does not hold it.
+/// editor does not hold it; `subtree` reads its unavailable subcells for the
+/// layout writers.
 [[nodiscard]] int run_cli_shuttle(const CliShuttleOptions& options, editor::EditorState& editor,
-                                  diag::DiagnosticSink& sink, const CellLoader& load = {});
+                                  diag::DiagnosticSink& sink, const CellLoader& load = {},
+                                  const gds::SubtreeLoader& subtree = {});
 
 }  // namespace hefesto::tapeout::shuttle

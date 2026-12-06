@@ -330,7 +330,7 @@ diag::Outcome<PackageFile> view_file(const ExportRequest& request, const Planned
   if (cell == nullptr) {
     return diag::make(codes::kTopMissing, "cell " + assembled + " is not in the layout");
   }
-  auto view = write_view(editor, *cell, file.generator, request.profile);
+  auto view = write_view(editor, *cell, file.generator, request.profile, request.subtree);
   if (!view) {
     return view.error();
   }

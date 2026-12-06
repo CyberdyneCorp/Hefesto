@@ -34,6 +34,7 @@
 
 #include "hefesto/diag/diagnostic.hpp"
 #include "hefesto/diag/outcome.hpp"
+#include "hefesto/gds/write/subtree.hpp"
 #include "hefesto/tapeout/shuttle/package/fs/target.hpp"
 #include "hefesto/tapeout/shuttle/package/validate/readiness.hpp"
 #include "hefesto/tapeout/shuttle/ports/cancel.hpp"
@@ -80,6 +81,9 @@ struct ExportRequest {
   bool draft = false;
   ShuttlePorts ports;
   CancelToken cancel;
+  /// How the layout writers read unavailable subcells (the command's
+  /// gds::command_subtree_loader); empty: they cannot be read.
+  gds::SubtreeLoader subtree;
   /// Called with each stage name (kStage*) as it starts; may be empty.
   std::function<void(std::string_view stage)> progress;
 };

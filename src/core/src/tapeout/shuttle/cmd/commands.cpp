@@ -236,6 +236,7 @@ cmd::CommandResult export_command(cmd::CommandContext& ctx, const std::vector<st
   }
   std::vector<diag::Diagnostic> notes;
   const CellLoader load = [&ctx](std::string_view cell) { return load_with_command(ctx, cell); };
+  parsed->request.subtree = gds::command_subtree_loader(ctx, *editor.value());
   auto result = run_export(*parsed, *editor.value(), load, notes);
   if (!result) {
     cmd::CommandResult failed = cmd::CommandResult::failure(result.error());
@@ -445,7 +446,7 @@ bool register_shuttle_command(cmd::CommandRegistry& registry) {
 }
 
 int run_cli_shuttle(const CliShuttleOptions& options, editor::EditorState& editor, diag::DiagnosticSink& sink,
-                    const CellLoader& load) {
+                    const CellLoader& load, const gds::SubtreeLoader& subtree) {
   ExportArgs args;
   args.profile = options.profile;
   args.request.folder = options.folder;
@@ -453,6 +454,7 @@ int run_cli_shuttle(const CliShuttleOptions& options, editor::EditorState& edito
   args.request.slot = options.slot.value_or(std::string{});
   args.request.zip = options.zip;
   args.request.draft = options.draft;
+  args.request.subtree = subtree;
   args.project = options.project.value_or(working_directory());
   std::vector<diag::Diagnostic> out;
   auto result = run_export(args, editor, load, out);
