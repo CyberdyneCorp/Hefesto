@@ -70,8 +70,8 @@ constexpr bool is_word(std::string_view part) noexcept {
   return !part.empty() && std::all_of(part.begin(), part.end(), is_upper_alnum);
 }
 
-const std::array<CodeArea, 39>& areas() noexcept {
-  static const std::array<CodeArea, 39> table = {
+const std::array<CodeArea, 40>& areas() noexcept {
+  static const std::array<CodeArea, 40> table = {
       CodeArea{"core", "", "docs/diagnostics/codes.md", kTable},
       CodeArea{"tech", "TECH", "docs/diagnostics/codes/tech.md", area_codes::tech()},
       CodeArea{"db", "DB", "docs/diagnostics/codes/db.md", area_codes::db()},
@@ -123,6 +123,8 @@ const std::array<CodeArea, 39>& areas() noexcept {
       CodeArea{"digital", "DIGITAL", "docs/diagnostics/codes/digital.md", area_codes::digital()},
       // M11 MCP server area (openspec/changes/m11-agent-mcp-server/design.md D3).
       CodeArea{"mcp", "MCP", "docs/diagnostics/codes/mcp.md", area_codes::mcp()},
+      // M13 operations area (openspec/changes/m13-operations/design.md D3).
+      CodeArea{"ops", "OPS", "docs/diagnostics/codes/ops.md", area_codes::ops()},
   };
   return table;
 }
