@@ -9,7 +9,10 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <filesystem>
+#include <fstream>
 #include <string>
+#include <unistd.h>
 #include <vector>
 
 #include "../round2_fixture.hpp"
@@ -187,4 +190,30 @@ TEST_CASE("signoff argument errors", "[cap:tapeout-signoff-checklist][req:Sign-o
   CHECK(first_code(c.signoff(many)) == "TAPEOUT-SIGNOFF-602");
   CHECK(first_code(c.signoff({"report", std::string(4097, 'r')})) == "TAPEOUT-SIGNOFF-602");
   CHECK(so::parse_signoff_arguments({"report", std::string(4096, 'r')}).ok());
+}
+
+TEST_CASE("signoff delete removes a symbolic link in the run folder without following it",
+          "[cap:tapeout-signoff-checklist][req:Sign-off command and headless mode]") {
+  namespace stdfs = std::filesystem;
+  const stdfs::path root = stdfs::temp_directory_path() / ("hefesto-signoff-delete-" + std::to_string(::getpid()));
+  stdfs::remove_all(root);
+  const stdfs::path outside = root / "outside";
+  const stdfs::path run = root / "signoff" / "20260101-000000-abcd";
+  stdfs::create_directories(outside / "deep");
+  stdfs::create_directories(run);
+  std::ofstream(outside / "keep.txt") << "keep";
+  std::ofstream(outside / "deep" / "keep.txt") << "keep";
+  std::ofstream(run / "results.json") << "{}";
+  stdfs::create_directory_symlink(outside, run / "link");
+  stdfs::create_directory_symlink(outside, root / "signoff" / "20260101-000001-abcd");
+  std::ofstream(outside / "results.json") << "{}";  // the linked run folder passes the results.json check
+  platform::LocalFileSystem files;
+  REQUIRE(so::delete_run(files, root / "signoff", "20260101-000000-abcd").ok());
+  CHECK_FALSE(stdfs::exists(run));
+  REQUIRE(so::delete_run(files, root / "signoff", "20260101-000001-abcd").ok());
+  CHECK_FALSE(stdfs::exists(stdfs::symlink_status(root / "signoff" / "20260101-000001-abcd")));
+  CHECK(stdfs::exists(outside / "keep.txt"));
+  CHECK(stdfs::exists(outside / "deep" / "keep.txt"));
+  CHECK(stdfs::exists(outside / "results.json"));
+  stdfs::remove_all(root);
 }

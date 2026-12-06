@@ -9,6 +9,7 @@
 #include "hefesto/tapeout/signoff/cmd/support.hpp"
 
 #include <algorithm>
+#include <filesystem>
 #include <sstream>
 #include <string>
 #include <utility>
@@ -22,7 +23,21 @@ namespace hefesto::tapeout::signoff {
 
 namespace {
 
+// A symbolic link on the local disk: removed itself, never descended into
+// (LocalFileSystem::list follows a link to a directory). An in-memory file
+// system has no links.
+bool is_local_link(platform::FileSystem& files, const platform::Path& path) {
+  if (dynamic_cast<platform::LocalFileSystem*>(&files) == nullptr) {
+    return false;
+  }
+  std::error_code ec;
+  return std::filesystem::is_symlink(std::filesystem::symlink_status(path, ec));
+}
+
 diag::Status remove_tree(platform::FileSystem& files, const platform::Path& path, int depth) {
+  if (is_local_link(files, path)) {
+    return files.remove(path);
+  }
   auto listed = files.list(path);
   if (listed.ok() && depth < 16) {
     for (const platform::Path& child : listed.value()) {
