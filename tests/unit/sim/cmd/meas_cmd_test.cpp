@@ -83,6 +83,9 @@ TEST_CASE("Measurement and specification definitions are stored and undoable",
   c.ok({"meas", "delete", "half"});
   CHECK(c.ok({"spec", "list"}).empty());  // its specification goes with it
   CHECK(c.ok({"meas", "list"}) == "{vmax tran max v(out) -from 1e-09}");
+  c.ok({"spec", "add", "vmax", "max", "100p"});
+  c.ok({"spec", "add", "vmax", "max", "120p"});  // replaces the first (R10-SIM-6)
+  CHECK(c.ok({"spec", "list"}) == "{vmax max 1.2e-10}");
 }
 
 TEST_CASE("meas eval returns each value or its no-value reason",
