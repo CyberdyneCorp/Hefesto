@@ -143,7 +143,7 @@ std::size_t GdsScan::reference_count(std::string_view name) const {
   std::size_t count = 0;
   for (const GdsStructure& s : structures) {
     for (const std::string& r : s.references) {
-      count += r == name ? 1 : 0;
+      count += r == name ? 1U : 0U;
     }
   }
   return count;

@@ -185,7 +185,7 @@ std::vector<db::Coord> axis_origins(db::Coord lo, db::Coord hi, db::Coord size, 
     out.push_back(static_cast<db::Coord>(lo + i * step));
   }
   if (backup && std::int64_t{out.back()} + size < hi) {
-    out.push_back(static_cast<db::Coord>(hi - size));
+    out.push_back(hi - size);
   }
   return out;
 }

@@ -57,7 +57,7 @@ diag::Outcome<std::string> deflate_raw(std::string_view data) {
   if (deflateInit2(&zs, kLevel, Z_DEFLATED, kRawWindow, kMemoryLevel, Z_DEFAULT_STRATEGY) != Z_OK) {
     return diag::make(codes::kZipFailed, "zlib deflateInit2 failed");
   }
-  std::string out(deflateBound(&zs, static_cast<uLong>(data.size())), '\0');
+  std::string out(deflateBound(&zs, data.size()), '\0');
   // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast,cppcoreguidelines-pro-type-const-cast): zlib's C API
   zs.next_in = reinterpret_cast<Bytef*>(const_cast<char*>(data.data()));
   zs.avail_in = static_cast<uInt>(data.size());

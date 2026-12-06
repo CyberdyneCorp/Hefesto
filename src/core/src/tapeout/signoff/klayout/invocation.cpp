@@ -112,7 +112,7 @@ void apply_report(ItemResult& item, const ReportDb& report, const std::vector<st
   item.unlisted_markers = 0;
   std::size_t failing = 0;
   for (const Marker& m : report.markers) {
-    failing += informational_rule(m.rule, informational) ? 0 : 1;
+    failing += informational_rule(m.rule, informational) ? 0U : 1U;
     if (item.markers.size() < max_listed) {
       item.markers.push_back(m);
     } else {
