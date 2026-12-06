@@ -9,12 +9,12 @@
     "query-region-1m": {"target": "<= 100 ms", "checks": [["seconds", "<=", 0.1]]},
     "cancel-drc": {"target": "<= 100 ms", "checks": [["max_s", "<=", 0.1]]},
     "cancel-extract": {"target": "<= 100 ms", "checks": [["max_s", "<=", 0.1]]},
+    "view-image-inv": {"target": "view_image 1,024 px of sky130_fd_sc_hd__inv_1 <= 50 ms", "checks": [["seconds", "<=", 0.05]]},
+    "view-image-1m": {"target": "view_image 1,024 px of the 1,000,000-tile cell <= 500 ms", "checks": [["seconds", "<=", 0.5]]},
     "peak-rss": {"target": "<= 32 MiB above the session without MCP", "checks": [["bytes", "<=", 33554432]]}
   },
   "pending": {
     "drc-check-callgrind": "drc_check on the all-cells block under callgrind against the drc check; drc catchup script + 1 %: needs the drc-bench block and valgrind; not in mcp_bench.py yet",
-    "view-image-inv": "view_image 1,024 px of sky130_fd_sc_hd__inv_1 (<= 50 ms): the tool lands with round 2 RUN-RES (task 13.5)",
-    "view-image-1m": "view_image 1,024 px of a 1,000,000-tile cell (<= 500 ms): the tool lands with round 2 RUN-RES (task 13.5)",
     "desktop-frame-time": "p99 frame time while a client sends 100 read calls per second (<= 16.7 ms): needs the desktop endpoint (round 2 ENDPOINT, SHELL)",
     "desktop-approval-latency": "approval card shown <= 1 frame after the request: needs the desktop endpoint and the approval card (round 2 ENDPOINT, SHELL)"
   }

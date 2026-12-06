@@ -16,14 +16,15 @@ PDK set) through the pipelined client of ``pipeclient.py`` and writes one JSON r
   query-region-1m     ``query_region`` of a 1,000,000-tile cell (cells.py), 10,000-item page
   cancel-drc, cancel-extract  ``notifications/cancelled`` sent to a running ``drc_check`` / ``extract`` on
                       the 300 x 300 grid (drc_check) and the 1,000,000-tile cell (extract, which finishes too fast on the grid); latency = the answer of the next queued call minus the cancel
+  view-image-inv, view-image-1m  ``view_image`` 1,024 px wide of sky130_fd_sc_hd__inv_1 and of the
+                      1,000,000-tile cell (cell already open), median of --repeat calls
   peak-rss            the server's peak resident set over a session (open the 300 x 300 grid, 1,000
                       paints) minus the same commands run as a script without MCP
 
 Bursts (Q-AGENT-64): the server allows 64 queued or running requests per connection and 100 tool calls
 per 1 s window (Q-AGENT-23), so calls are pipelined in bursts of 60 (under the 64) and paced to the window;
 throughput is calls / the summed burst times (service rate), and the paced wall time is recorded too.
-Workloads that need round-2 tools or the desktop (``view_image``, frame time, approval latency) and the
-callgrind ``drc_check`` row are reported as ``pending`` by mcp_gate.py, never measured here.
+Workloads that need the wired desktop window (frame time, approval latency) and the callgrind ``drc_check`` row are reported as ``pending`` by mcp_gate.py, never measured here.
 
   python3 bench/mcp/mcp_bench.py --hefesto-cli build/linux-release/src/cli/hefesto-cli --json mcp-bench.json
 
@@ -231,6 +232,19 @@ def cancel_latency(ws: Workspace, tool: str, arguments: dict, repeat: int, delay
     return {"median_s": statistics.median(latencies), "max_s": max(latencies)}
 
 
+def view_image(ws: Workspace, cell: str, repeat: int) -> dict:
+    client = ws.client()
+    client.call("open_cell", {"cell": cell}, timeout_s=1800)
+    times = []
+    for _ in range(repeat):
+        seconds, body = client.call("view_image", {"cell": cell, "width": 1024}, timeout_s=600)
+        if "error" in body or body["result"].get("isError"):
+            raise BenchError(f"view_image {cell}: {json.dumps(body)[:200]}")
+        times.append(seconds)
+    client.finish()
+    return {"seconds": statistics.median(times), "max_s": max(times)}
+
+
 def peak_rss(ws: Workspace, paints: int = 1000) -> dict:
     client, pacer = ws.client(), Pacer()
     client.call("open_cell", {"cell": "grid"}, timeout_s=600)
@@ -254,6 +268,8 @@ WORKLOADS = {
     "cancel-drc": lambda ws, a: cancel_latency(ws, "drc_check", {"cell": "grid"}, a.repeat),
     "cancel-extract": lambda ws, a: cancel_latency(ws, "extract", {"cell": "grid1m", "netlist": "none"}, a.repeat,
                                                    delay_s=1.0),
+    "view-image-inv": lambda ws, a: view_image(ws, "sky130_fd_sc_hd__inv_1", a.repeat),
+    "view-image-1m": lambda ws, a: view_image(ws, "grid1m", a.repeat),
     "peak-rss": lambda ws, a: peak_rss(ws),
 }
 
