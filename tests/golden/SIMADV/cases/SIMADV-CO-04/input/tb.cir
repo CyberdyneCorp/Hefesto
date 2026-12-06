@@ -1,0 +1,11 @@
+* SIMADV-CO-04 deck tb (Hefesto-authored, tools/golden/authoring/simadv_cases.py)
+* SPDX-License-Identifier: Apache-2.0
+* Copyright 2026 The Hefesto Authors
+.lib "/work/input/pdk/ihp-sg13g2/libs.tech/ngspice/models/cornerMOSlv.lib" mos_ss
+.lib "/work/input/pdk/ihp-sg13g2/libs.tech/ngspice/models/cornerRES.lib" res_typ
+Vdd vdd 0 1.2
+Vin in 0 0
+Xr vdd out rppd w=0.5e-6 l=2e-6
+XM1 out in 0 0 sg13_lv_nmos w=1e-6 l=0.13e-6
+.op
+.end

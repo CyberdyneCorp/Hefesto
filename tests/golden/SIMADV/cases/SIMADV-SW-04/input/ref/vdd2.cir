@@ -1,0 +1,15 @@
+* SIMADV-SW-04 reference deck vdd2: input/vdd2.cir plus its control block
+* SPDX-License-Identifier: Apache-2.0
+* Copyright 2026 The Hefesto Authors
+.param vdd=1.8
+V1 a 0 {vdd}
+R1 a 0 1k
+.param vdd=1.62
+.op
+.control
+set numdgt=12
+run
+let hv_v_vdd2 = v(a)
+echo "CSV v_vdd2,$&hv_v_vdd2"
+.endc
+.end
