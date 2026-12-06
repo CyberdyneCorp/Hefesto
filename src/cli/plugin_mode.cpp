@@ -76,33 +76,54 @@ void print(std::FILE* stream, std::string_view text) {
 
 }  // namespace
 
-bool parse_plugin_option(std::string_view arg, const OptionValue& value, PluginCliOptions& options,
-                         std::optional<std::string>& error) {
+namespace {
+
+// The plugin flags without a value; false when `arg` is none of them.
+bool parse_plugin_flag(std::string_view arg, PluginCliOptions& options) {
   if (arg == "--no-plugins") {
     options.no_plugins = true;
   } else if (arg == "--developer-mode") {
     options.developer_mode = true;
   } else if (arg == "--safe-mode") {
     options.safe_mode = true;
-  } else if (is_value_option(arg, "--plugin-path")) {
-    if (const auto v = value("--plugin-path")) {
-      options.paths.emplace_back(*v);
-    }
-  } else if (is_value_option(arg, "--plugin")) {
-    if (const auto v = value("--plugin")) {
-      if (auto request = parse_request(*v); !request) {
-        error = request.error().text;
-      }
-      options.only.emplace_back(*v);
-    }
-  } else if (is_value_option(arg, "--yes-permissions")) {
-    if (const auto v = value("--yes-permissions")) {
-      options.yes_permissions = split_list(*v);
-    }
   } else {
     return false;
   }
   return true;
+}
+
+void add_plugin_request(std::string_view text, PluginCliOptions& options, std::optional<std::string>& error) {
+  if (auto request = parse_request(text); !request) {
+    error = request.error().text;
+  }
+  options.only.emplace_back(text);
+}
+
+}  // namespace
+
+bool parse_plugin_option(std::string_view arg, const OptionValue& value, PluginCliOptions& options,
+                         std::optional<std::string>& error) {
+  if (parse_plugin_flag(arg, options)) {
+    return true;
+  }
+  for (const std::string_view name : {"--plugin-path", "--plugin", "--yes-permissions"}) {
+    if (!is_value_option(arg, name)) {
+      continue;
+    }
+    const auto v = value(name);
+    if (!v) {
+      return true;  // the missing value is already reported
+    }
+    if (name == "--plugin-path") {
+      options.paths.emplace_back(*v);
+    } else if (name == "--plugin") {
+      add_plugin_request(*v, options, error);
+    } else {
+      options.yes_permissions = split_list(*v);
+    }
+    return true;
+  }
+  return false;
 }
 
 std::string plugin_usage_text() {
