@@ -149,12 +149,63 @@ Endpoints and transport (Q-TAPEOUT-135, -153; `ops/net/`).
 ## PROJECT
 
 `project new` and `--new-project` (Q-TAPEOUT-147; `ops/project/`). Owned by
-the PROJECT workstream.
+the PROJECT workstream. Every check runs before anything is written; a write
+failure removes the temporary sibling folder `.<name>.hefesto-new-<random>`,
+so no partial project is left. The behaviour is the same with `magic-compat`
+ON and OFF.
+
+- `OPS-PROJECT-001`: the project name (the folder's last component) does not
+  match `[A-Za-z][A-Za-z0-9_]{0,63}`.
+- `OPS-PROJECT-002`: the folder exists and is not an empty folder (it holds
+  files, is a file, or is a symbolic link). Scenario "Folder not empty".
+- `OPS-PROJECT-003`: the parent folder does not exist (it is not created).
+- `OPS-PROJECT-004`: no template with that id is offered for the PDK
+  (`project templates <pdk>` lists them; a refused user template is never
+  offered).
+- `OPS-PROJECT-005`: the PDK, or the version given after `@`, is not
+  installed. The message gives the command that installs it, e.g.
+  `pdk install sky130A latest`.
+- `OPS-PROJECT-006`: several versions of the PDK are installed and none is
+  enabled, or a version prefix (at least 7 digits) matches several. Name one
+  with `-pdk <name>@<version>`.
+- `OPS-PROJECT-007`: `-units` is not one of `default`, `internal`, `lambda`,
+  `user`, `microns`, `-magic-compat` is not `on` or `off`, or a template's
+  setting default has a bad value.
+- `OPS-PROJECT-008`: writing the project failed (the message carries the
+  file system's code and text); nothing was left behind.
+- `OPS-PROJECT-009` (info): the project was created; the message names the
+  folder, the template and the PDK version.
 
 ## TEMPLATE
 
 Templates (Q-TAPEOUT-148, -149; `ops/templates/`). Owned by the PROJECT
-workstream.
+workstream. A template that breaks a rule is refused with the code that
+names the limit, with `magic-compat` ON and OFF; a refused user template is
+reported and never offered.
+
+- `OPS-TEMPLATE-001`: `template.json` is larger than 65536 bytes (checked
+  before it is parsed).
+- `OPS-TEMPLATE-002`: `template.json` nests arrays or objects deeper than 16
+  (checked while parsing, so a deep document is never built).
+- `OPS-TEMPLATE-003`: `template.json` is not `hefesto-template/1`: invalid
+  JSON, a missing or mistyped member, another `format`, an unknown `kind`, or
+  an id outside `[A-Za-z0-9][A-Za-z0-9._-]{0,63}`.
+- `OPS-TEMPLATE-004`: more than 256 files are listed.
+- `OPS-TEMPLATE-005`: a `source` or `dest` path is empty, absolute, holds a
+  `..`, `.` or empty segment, a backslash or NUL, a segment over 255 bytes or
+  is longer than 1024 bytes; destinations are checked again after the
+  placeholders are replaced. Scenario "Path traversal in a user template".
+- `OPS-TEMPLATE-006`: a template file, the template folder or a project
+  target path passes through a symbolic link (every component is checked
+  with lstat).
+- `OPS-TEMPLATE-007`: the listed files exceed 16777216 bytes in all.
+- `OPS-TEMPLATE-008`: two files have the same destination, or a destination
+  is `hefesto.project`, which the project writer owns.
+- `OPS-TEMPLATE-009`: a listed file is missing or is not a regular file.
+- `OPS-TEMPLATE-010` (warning): a user template is not offered; the message
+  names the folder and the reason with its code (`project templates`).
+- `OPS-TEMPLATE-011`: a user template uses an id that a built-in or an
+  earlier user template already uses for one of its PDK variants.
 
 ## TUTORIAL
 
@@ -188,6 +239,26 @@ The table below is generated; regenerate it with
 | `OPS-NET-001` | error | An operations endpoint URL is refused: not https, longer than 2048 bytes (limit: endpoint URL), with user information, or, in a test build, a host that is not a loopback address. |
 | `OPS-NET-002` | info | The operations endpoint is empty in this build and settings; nothing is sent. |
 | `OPS-NOTIMPL-001` | error | Not implemented yet: an operations command, command-line flag or function declared by the m13-operations scaffold before its workstream landed it (retired at the change's exit). |
+| `OPS-PROJECT-001` | error | The project name (the folder's last component) does not match `[A-Za-z][A-Za-z0-9_]{0,63}`; nothing is written. |
+| `OPS-PROJECT-002` | error | The project folder exists and is not an empty folder (it holds files, is a file or is a symbolic link); nothing is written. |
+| `OPS-PROJECT-003` | error | The parent folder of the project folder does not exist; nothing is written. |
+| `OPS-PROJECT-004` | error | No template with that id is offered for the PDK; `project templates <pdk>` lists them. |
+| `OPS-PROJECT-005` | error | The PDK, or the PDK version, is not installed; the message gives the `pdk install` command. |
+| `OPS-PROJECT-006` | error | The PDK version is ambiguous: several versions are installed and none is enabled, or the version prefix matches several. |
+| `OPS-PROJECT-007` | error | A project setting has a bad value (`-units`, `-magic-compat`, or a template's setting default). |
+| `OPS-PROJECT-008` | error | Writing the project failed; the temporary folder was removed and nothing was left behind. |
+| `OPS-PROJECT-009` | info | A project was created: the folder, the template and the PDK version. |
+| `OPS-TEMPLATE-001` | error | A template's `template.json` is larger than 64 KiB; the template is refused. |
+| `OPS-TEMPLATE-002` | error | A template's `template.json` nests arrays or objects deeper than 16; the template is refused. |
+| `OPS-TEMPLATE-003` | error | A template's `template.json` is not valid `hefesto-template/1`: a syntax error, a missing or mistyped member, an unknown format or kind, or an invalid id. |
+| `OPS-TEMPLATE-004` | error | A template lists more than 256 files; the template is refused. |
+| `OPS-TEMPLATE-005` | error | A template path breaks a path rule (absolute, `..`, `.` or empty segment, backslash, a segment over 255 bytes or a path over 1 024 bytes), before or after placeholder substitution. |
+| `OPS-TEMPLATE-006` | error | A template file or a project target path passes through a symbolic link; nothing is read or written through it. |
+| `OPS-TEMPLATE-007` | error | The files a template lists exceed 16 MiB in all; the template is refused. |
+| `OPS-TEMPLATE-008` | error | Two template files have the same destination, or a destination is `hefesto.project`, which the project writer owns. |
+| `OPS-TEMPLATE-009` | error | A file a template lists is missing or is not a regular file. |
+| `OPS-TEMPLATE-010` | warning | A user template was refused and is not offered; the message names the reason and its code. |
+| `OPS-TEMPLATE-011` | error | A user template uses an id that another template already uses for one of its PDK variants; the template is refused. |
 | `OPS-UPDATE-001` | error | The update manifest is larger than 64 KiB (limit: update manifest); it is refused and no update is offered. |
 | `OPS-UPDATE-002` | error | The update signature file is larger than 512 bytes (limit: signature file) or is not one line `<key id> <base64 Ed25519 signature>`; the manifest is refused. |
 | `OPS-UPDATE-003` | error | The update signature names a key id that is not in this build's key ring; the manifest is refused. |
