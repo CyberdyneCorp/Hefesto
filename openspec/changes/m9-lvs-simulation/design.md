@@ -1457,3 +1457,39 @@ Branch `m9-round9-lvs` merges `m9-round9-lvs-cmd`, `-core`, `-schem` and `-shell
 - **Open items applied.** The `.sch` side of `lvs` is netlisted with `lvs_ignore` on (round-7 LVSCMD item; regression test "an LVS .sch side leaves out lvs_ignore instances", fails without the fix); Run LVS issues SCHEM's `schematic lvs -layout <cell>`; `ci.yml` job `beta-e2e` runs the Beta layout, schematic, extract, lvs-sch and lvs-broken steps on Linux with the netgen sets.
 - **Left open** (notes under tasks 12.1, 16.3, 17.2 and 20.2): `lvs probe` against the browser's shown document; the shared device-name rule in `probe.hpp`; missing-symbol warning for a Magic-mode `.sch` side; schematic places of an in-memory `.sch`; descending to another schematic file from the browser; the LVS browser capture step; `e2e.beta.ihp.lvs` (`mm_ok`).
 - **Fix pass (review of PR #169).** The desktop's R3-11 interception (`shell::is_lvs_line`) no longer matches `lvs probe` (a browser row or Clear highlights during a run neither asks nor cancels) and now matches `schematic lvs` other than `-tolayout`/`-toschematic` (Run LVS during a run asks to replace it). `lvs/prop`: the `M` x `S` fold of R8-3 ON and the parallel `M` sum saturate at the int64 range (`prop::count_product`, `count_sum`; a crafted `M=2^32 S=2^32` overflowed). `lvs probe` remembers failed (section, suffix) lookups per probed name and builds the section list once (a name whose instances match two prefix sections was exponential). `ProbeResult::layout_top` (additive) names the run's top layout cell and the desktop draws top-pair places only on it (R9-SHELL-3 amended). `schem::schematic_lvs_view` pairs a result only with the maps recorded with it (`Session::name_maps`), not `names1/names2`. The desktop matches a probed schematic by its normalised path (`shell::same_schematic`), not its file name. `run_beta.py` no longer passes a failing `lvs probe`; the schematic-place NOTE sits behind `SCHEMATIC_PROBE_KNOWN_GAP`. R8-13's "holds no device" is worded "holds no instance" as the code does (proposed row R9-CORE-2). Each bug fix has a regression test.
+
+## As landed (SHELL/SCHEMSIM, M9 R10)
+
+Branch `m9-round10-waveforms` (2026-12-05; DESIGN, SHELL and SCHEMSIM, on neither LVS team, no netgen reader; schem/** in the
+M8 xschem clean room, from the specs and the captured `expected/` files only).
+
+- **`db/undo` (task 12.4, SO-1 (A), approved 2026-12-04).** `UndoLog::changes_cell_since(const StepMark&, const db::CellDef&)`:
+  every closed step gets an id; a journal keeps the ids of the last `kStepJournalLimit` (1024) steps closed, undone or redone,
+  and `StepMark::journal` (additive field) is the journal count at the mark. The query is true when a journaled step since the
+  mark holds an event whose `references()` names the cell; a mark of an earlier generation, one whose position the history
+  limit dropped, one older than the journal, or a journaled step no longer in the log (discarded after an undo) counts as a
+  change. `merge_since` keeps the first step's id and renames the merged steps' journal entries. New requirement
+  `layout-undo` "Per-cell change query". `shell::LvsEditWatch::note_update(const UndoLog&, const db::CellDef*)` uses it, so a
+  box change, a testbench edit or a browser probe (`lvs probe` and its `box values …; findbox zoom`) leaves the run current
+  (the round-9 sign-off gap).
+- **SCHEMSIM (task 16.2, R7-GOLDEN-1..3, approved 2026-12-02).** `RawFormats::xschem_texts` (`raw_formats(true)`): one dataset
+  per plot, `No raw file loaded`, `Wrong command`, empty or `0` out of range, `%.8g` for `raw value`, `%.16g ` per value for
+  `raw values`; `raw_load_lines` and `kRawUnloadLine` give the stderr lines, printed by the `xschem` command with
+  `xschem-compat` ON and no editor (`ScriptSession::write_stderr`). `xschem raw_read` ON unloads first and returns `1`/`0`
+  without an error; `xschem simulate` ON prints `Simulation started: execution ID: <n>` (`write_stdout`), loads nothing and
+  returns empty (R10-SCHEM-1: also without a callback). OFF unchanged. Spec amendments in `schematic-simulation-integration`
+  (Q-SCHEM-80, -81). Unit tests run the SCHEM-SIM-08 captured raw file in both modes. SCHEM-SIM-08/09 stay deferred:
+  `replay.hef` reads `out/<case>.raw`, which the Hefesto side does not simulate yet.
+- **DESIGN (task 17.1).** `docs/design/mockups/Waveforms.dc.html`; README and `canvas.json` entries; board review and the
+  delegated sign-off in `docs/design/m9-ui-conformance.md`.
+- **SHELL (task 17.2, Waveforms half).** Toolkit-free models: `waveform_model.hpp` (`WaveformViewer`, `decimate`, `si_label`,
+  `ComplexMode`, `LiveTraces`), `sim_simulate.hpp` (`simulate_button_view`, `testbench_panel_view`, `latest_job`),
+  `waveform_probe.hpp` (`trace_layout_highlight` over `sim::trace_highlight` and `lvs_probe_areas`, `trace_schematic_lines`,
+  `selected_paint_type`, `layout_probe_target`). Raven cards `WaveformPanel` and `TestbenchPanel` (`waveform_panel.cpp`);
+  main-window glue in `waveform_window.cpp` (Waveforms tab, `tab waveforms`, Simulate button, highlight client `sim-probe`).
+  Stale "arrives in M9" labels corrected. `show_lvs_schematic` opens a probed place's other schematic first
+  (`schematic_open_line`).
+- **Left open.** Live points of a running job (the job manager keeps none; SIMENG); the viewer commands `sim view`, `sim
+  cursor`, `sim probe -selection` (SIMCMD attach hook); stacked panels and pan/zoom input; run-set, corner, Monte Carlo and
+  yield views (SIMMEAS); a trace's schematic net below the top level; the CI capture step (ci.yml); `lvs probe` against the
+  browser's document and the shared device-name rule in `probe.hpp` (LVS workstream).
