@@ -152,6 +152,7 @@ target_link_libraries(hefesto_shell_desktop
   PRIVATE
     hefesto::platform_posix
     hefesto::platform_net
+    hefesto_worker_host_posix
     raven::raven
     nlohmann_json::nlohmann_json)
 hefesto_set_warnings(hefesto_shell_desktop)
