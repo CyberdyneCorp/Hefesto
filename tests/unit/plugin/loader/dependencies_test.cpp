@@ -25,10 +25,8 @@ using namespace hefesto::plugin::test;
 
 namespace {
 
-constexpr const char* kTags =
-    "[cap:plugin-security-and-platforms][req:Native library dependency resolution]";
-constexpr const char* kLimitTags =
-    "[cap:plugin-security-and-platforms][req:Native library dependency resolution][limit]";
+constexpr const char* kTags = "[cap:plugin-security-and-platforms][req:Native library dependency resolution]";
+constexpr const char* kLimitTags = "[cap:plugin-security-and-platforms][req:Native library dependency resolution][limit]";
 
 std::vector<std::string> names(std::size_t n, const std::string& stem) {
   std::vector<std::string> out;

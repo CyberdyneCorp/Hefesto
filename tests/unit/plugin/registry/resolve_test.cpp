@@ -21,8 +21,7 @@ using namespace hefesto::plugin::registry;
 namespace {
 
 constexpr const char* kTags = "[cap:plugin-packaging-and-distribution][req:Dependency and version compatibility]";
-constexpr const char* kLimitTags = "[cap:plugin-packaging-and-distribution][req:Dependency and version compatibility]"
-                                   "[limit]";
+constexpr const char* kLimitTags = "[cap:plugin-packaging-and-distribution][req:Dependency and version compatibility][limit]";
 
 manifest::Dependency dep(std::string id, std::string range) {
   return {std::move(id), range, *manifest::Range::parse(range)};
