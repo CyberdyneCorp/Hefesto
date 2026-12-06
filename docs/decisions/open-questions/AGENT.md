@@ -601,3 +601,15 @@ Rows Q-AGENT-32 to Q-AGENT-55 were raised by the round-1 workstreams of `openspe
 - Recommendation: (1). The mark stays the user's (never read from a downloaded PDK or project, like the opt-in of Q-AGENT-11), the check runs before any project file is read, and the 64 KiB cap follows the standing rule for crafted-input limits.
 - Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; raised by the round-2 plan of `openspec/changes/m11-agent-mcp-server`, task 9.6)
 - Resolution: option (1). Spec "Confidential projects" amended in both copies (scenarios "Project whose PDK the user marked confidential", "Malformed confidential mark record"); design D12 updated; implemented by round 2 ENDPOINT, task 9.6. Magic has no MCP server, so no per-mode regression test applies.
+
+### Q-AGENT-64: How the D20 paint-throughput row is measured under the call limits
+- Kind: ambiguity
+- Finding: Design D20 asks for 10,000 sequential `paint` calls over a pipelined stdio client at 2,000 calls per second or more, but Q-AGENT-23 limits a connection to 64 queued or running requests and to 100 tool calls per sliding 1 s window (`MCP-LIMIT-006`), so no client can reach 2,000 calls per second of wall time, and a client that pipelines all 10,000 calls is refused after the 64th.
+- Options:
+  1. Measure the service rate within the limits: the bench pipelines bursts of at most 64 calls, paces them to at most 100 calls per window, and gates calls ÷ the summed burst times (first send to last response of each burst) at 2,000 per second; the paced wall time is recorded as information. The same pacing applies to the 10,000 `set_box` calls of the overhead row.
+  2. Add a bench-only switch that lifts the limits in `hefesto-cli mcp`.
+  3. Lower the D20 target to the rate limit (100 calls per second).
+- Recommendation: (1). It measures what the target is about (how fast the server serves calls) without a switch that weakens a crafted-input limit, and keeps the limits of Q-AGENT-23 as they are.
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; raised by the round-2 DOCS workstream of `openspec/changes/m11-agent-mcp-server`, task 19.1)
+- Resolution: option (1). `bench/mcp/mcp_bench.py` (`Pacer`, `paint_calls`, `set_box_overhead`), gate in `bench/mcp/gates.json`; design D20 notes the method. No product behaviour changes, so no spec scenario or per-mode test applies.
+

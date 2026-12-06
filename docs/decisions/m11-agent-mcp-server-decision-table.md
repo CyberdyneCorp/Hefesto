@@ -10,6 +10,7 @@ The change `openspec/changes/m11-agent-mcp-server` (capability `agent-mcp-server
 | Entries raised during round 1 (Q-AGENT-32 to -47, -50 to -55) | 22 |
 | Entries raised by the round-1 review fixes (Q-AGENT-58 to -62) | 5 |
 | Entries raised by the round-2 plan (Q-AGENT-63) | 1 |
+| Entries raised during round 2 (Q-AGENT-64) | 1 |
 | Personal items (not decided here) | 3 |
 
 **Status: approved 2026-12-04.** P-25 is the user's own decision of 2026-12-04 (their request: "start the MCP server change, the idea is to let other agents help you design a chip"), recorded in `docs/decisions/product.md`. Every Q-AGENT row below was approved on 2026-12-04 with its recommended option under the user's standing rule of 2026-12-02 ("follow the recommendation"); Q-AGENT-23 also under the standing rule for crafted-input resource limits in both modes, with the recommended values. Each entry carries `Status: approved 2026-12-04 (...)` and a `- Resolution:` line in `docs/decisions/open-questions/AGENT.md`. Q-AGENT-1, -3, -4 and -6 belong to the in-app agent, are not cited by `agent-mcp-server` and stay open (Q-AGENT-4 needs the user's legal review).
@@ -87,6 +88,7 @@ Raised by the round-1 workstreams and the integration for behaviour no row above
 | Q-AGENT-61 | Cancelling `undo` and `redo` | (1) They commit before they run and are not cancellable once started. | approved 2026-12-05 (user's standing rule: follow the recommendation) | "Cancellation, time limits and progress" | R1 review fixes |
 | Q-AGENT-62 | A cancellation after the call committed | (1) Ignored; the result is sent and the interrupt flag is lowered. | approved 2026-12-05 (user's standing rule: follow the recommendation) | "Cancellation, time limits and progress" ("Cancellation after the call committed", "Cancelled save_cell keeps the old file") | R1 review fixes |
 | Q-AGENT-63 | Where the per-PDK `confidential` mark lives and how a project's PDK is found | (1) USER settings key `pdk-confidential` (JSON map PDK name to boolean, 64 KiB cap, malformed treated as unmarked with a warning), set by `pdk confidential <name> [on\|off]` (refused for origin `agent`); the project's PDK read from its settings before the session starts; confidential when the project setting or the mark is on. | approved 2026-12-05 (user's standing rule: follow the recommendation) | "Confidential projects" (Project whose PDK the user marked confidential; Malformed confidential mark record) | R2 ENDPOINT (task 9.6) |
+| Q-AGENT-64 | How the D20 paint-throughput row is measured under the call limits | (1) Bursts of at most 64 pipelined calls paced to 100 calls per 1 s window; gate calls ÷ summed burst times at 2,000/s; paced wall time recorded. | approved 2026-12-05 (user's standing rule: follow the recommendation) | none (bench method, design D20) | R2 DOCS (task 19.1) |
 
 GOLDEN-DECIDE raised no row in round 1. The oracle conventions it fixed for the golden cases (the transcript format, the fixture project layout, the `query_region` and `tech_rules` oracle forms) are described in `tests/golden/AGENT/mcp/README.md`; they are test conventions, not product behaviour.
 
