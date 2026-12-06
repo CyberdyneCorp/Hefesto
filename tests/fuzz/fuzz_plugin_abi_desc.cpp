@@ -197,7 +197,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
   hefesto::cmd::CommandRegistry commands;
   hefesto::plugin::io::FormatRegistry formats;
   bridge::Session session;
-  bridge::Services services{&session, &commands, &formats, {}};
+  bridge::Services services{&session, &commands, &formats, {}, {}};
   abi::PluginSlot slot;
   slot.id = "org.example.viafix";
   slot.version = "1.0.0";
