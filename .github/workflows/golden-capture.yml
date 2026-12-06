@@ -1572,6 +1572,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: python3 scripts/fetch_pdk.py sky130 --cli build/linux-release/src/cli/hefesto-cli
       - name: Install the pinned MCP Python SDK (CI only)
+        shell: bash
         run: |
           wheel="$(python3 tools/golden/mcp_sdk/install.py --dest .mcp-sdk/wheel)"
           python3 -m venv .mcp-sdk/venv
