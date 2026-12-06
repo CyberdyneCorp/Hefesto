@@ -30,7 +30,7 @@ target_include_directories(hefesto_plugin_tests PRIVATE
   "${PROJECT_SOURCE_DIR}/tests/unit/common"
   "${CMAKE_CURRENT_SOURCE_DIR}")
 
-foreach(_subdir IN ITEMS fixtures abi)
+foreach(_subdir IN ITEMS fixtures abi cli)
   if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${_subdir}/CMakeLists.txt")
     add_subdirectory(${_subdir})
   endif()

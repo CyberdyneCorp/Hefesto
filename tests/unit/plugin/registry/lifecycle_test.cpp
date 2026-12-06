@@ -156,7 +156,7 @@ TEST_CASE("safe mode is honoured on desktop hosts", kHardening) {
   CHECK(f.loads == 0);
 }
 
-TEST_CASE("--no-plugins loads nothing", kHeadless) {
+TEST_CASE("Flag --no-plugins loads nothing", kHeadless) {
   RuntimeFixture f;
   f.install(kUserRoot, RuntimeFixture::plugin("org.example.viafix", "1.2.0", "viafix"));
   Options options = RuntimeFixture::default_options();
@@ -167,7 +167,7 @@ TEST_CASE("--no-plugins loads nothing", kHeadless) {
   CHECK(runtime->state("org.example.viafix") == State::discovered);
 }
 
-TEST_CASE("--plugin restricts the enabled set to the named plugins and their dependencies", kHeadless) {
+TEST_CASE("Flag --plugin restricts the enabled set to the named plugins and their dependencies", kHeadless) {
   RuntimeFixture f;
   f.install(kUserRoot, RuntimeFixture::plugin("org.example.geomkit", "2.0.0", "geomkit"));
   f.install(kUserRoot, RuntimeFixture::plugin("org.example.viafix", "1.2.0", "viafix", {{"org.example.geomkit", "*"}}));

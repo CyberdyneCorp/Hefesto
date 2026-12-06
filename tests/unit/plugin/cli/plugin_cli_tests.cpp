@@ -155,7 +155,7 @@ TEST_CASE("Development root without permissions", kGrants) {
   CHECK(r.err.find("hello::greet") != std::string::npos);  // the unknown-command error names it
 }
 
-TEST_CASE("--safe-mode and --no-plugins load no plugin from hefesto-cli", kHardening) {
+TEST_CASE("Flags --safe-mode and --no-plugins load no plugin from hefesto-cli", kHardening) {
   ScratchDir dir;
   write_file(dir.path() / "plugins" / "org.example.hello" / "1.0.0" / "plugin.json", hello_manifest(""));
   for (const std::string flag : {"--safe-mode", "--no-plugins"}) {

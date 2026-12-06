@@ -168,3 +168,13 @@ TEST_CASE("descriptor strings are capped at 4 KiB and help texts at 64 KiB", LIM
   CHECK(abi::check_str(hf_str{nullptr, ~std::uint64_t{0}}, abi::kMaxDescriptorString).error().code ==
         "PLUGIN-REG-004");
 }
+
+TEST_CASE("String value without struct_size", ABI_TAGS) {
+  // Q-PLUGIN-30: hf_str is the one boundary type without struct_size (the
+  // C11 side is checked by the header compile matrix's static asserts).
+  static_assert(sizeof(hf_str) == 16);
+  static_assert(offsetof(hf_str, data) == 0);
+  static_assert(offsetof(hf_str, len) == 8);
+  const hf_str s{"abc", 3};
+  CHECK(std::string(s.data, s.len) == "abc");
+}

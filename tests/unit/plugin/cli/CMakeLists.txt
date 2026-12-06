@@ -27,6 +27,26 @@ function(_hefesto_plugin_builtin_test_host)
 endfunction()
 cmake_language(DEFER DIRECTORY "${PROJECT_SOURCE_DIR}" CALL _hefesto_plugin_builtin_test_host)
 
+# Round-1 integration (task 28.1): the fixture plugins' built-in variants
+# loaded by a plugin::Runtime attached to a real dispatcher and editor.
+function(_hefesto_plugin_fixture_test_host)
+  set(_fixtures viafix undeclared many_commands foreign_build_id)
+  foreach(_f IN LISTS _fixtures)
+    if(NOT TARGET plugin_fixture_${_f}_builtin)
+      return()
+    endif()
+  endforeach()
+  list(TRANSFORM _fixtures PREPEND plugin_fixture_)
+  list(TRANSFORM _fixtures APPEND _builtin)
+  hefesto_add_unit_test(plugin_fixture_test_host SOURCES "${HEFESTO_PLUGIN_CLI_TEST_DIR}/fixture_host_tests.cpp"
+                        LIBS hefesto::core ${_fixtures})
+  target_include_directories(plugin_fixture_test_host PRIVATE "${HEFESTO_PLUGIN_CLI_TEST_DIR}/.."
+                                                              "${PROJECT_SOURCE_DIR}/tests/unit/common")
+  target_compile_definitions(plugin_fixture_test_host PRIVATE
+    HEFESTO_PLUGIN_FIXTURE_SOURCE_DIR="${HEFESTO_PLUGIN_CLI_TEST_DIR}/../fixtures")
+endfunction()
+cmake_language(DEFER DIRECTORY "${PROJECT_SOURCE_DIR}" CALL _hefesto_plugin_fixture_test_host)
+
 if(NOT TARGET hefesto_cli_lib)
   return()
 endif()
