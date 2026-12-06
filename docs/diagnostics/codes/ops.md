@@ -63,6 +63,12 @@ Settings `privacy.crash-reports`, `privacy.telemetry`, `updates.check` and
   settings and an allowed value, `firstlaunch done` records the answered
   sheet in `<app state>/ops/first-launch.json`, `preview` takes
   `crash-report`, `telemetry` or `update-check`.
+- `OPS-CONSENT-006`: `preferences set`, `preferences firstlaunch done` or
+  `updates channel <name>` came from a script (a sourced file, a project or
+  PDK startup script), a plugin or an agent. Only the user's own action (a
+  desktop control, the console, a line typed at `hefesto-cli`) changes
+  consent; nothing is saved. Reading (`preferences preview`, `updates
+  channel` with no name) works from every origin.
 
 ## CRASH
 
@@ -174,8 +180,9 @@ ON and OFF.
   enabled, or a version prefix (at least 7 digits) matches several. Name one
   with `-pdk <name>@<version>`.
 - `OPS-PROJECT-007`: `-units` is not one of `default`, `internal`, `lambda`,
-  `user`, `microns`, `-magic-compat` is not `on` or `off`, or a template's
-  setting default has a bad value.
+  `user`, `microns`, `-magic-compat` is not `on` or `off`, `-agent` is not
+  a provider name (`[a-z][a-z0-9-]{0,31}`), or a template's setting default
+  has a bad value.
 - `OPS-PROJECT-008`: writing the project failed (the message carries the
   file system's code and text); nothing was left behind.
 - `OPS-PROJECT-009` (info): the project was created; the message names the
@@ -233,6 +240,7 @@ The table below is generated; regenerate it with
 | `OPS-CONSENT-003` | warning | The first-launch state file is unreadable or malformed; the Privacy and updates sheet counts as not answered and no network request is made. |
 | `OPS-CONSENT-004` | warning | The site (administrator) settings file is malformed or larger than 64 KiB; every operations setting is restricted to never/off until it is fixed. |
 | `OPS-CONSENT-005` | error | Usage: preferences set <key> <value> | firstlaunch done | preview crash-report|telemetry|update-check (only the four consent settings, with an allowed value). |
+| `OPS-CONSENT-006` | error | An operations consent change (preferences set, preferences firstlaunch done, updates channel <name>) came from a script, plugin or agent; only the user's own action in the desktop or at the command prompt changes consent, so nothing is saved. |
 | `OPS-CRASH-001` | warning | A crash raw record is not exactly 16384 bytes (limit: the fixed record size); it is discarded. |
 | `OPS-CRASH-002` | warning | A crash raw record does not start with the record magic; it is discarded. |
 | `OPS-CRASH-003` | warning | A crash raw record has an unsupported version, process or count (over 128 frames, 64 modules or 32 codes); it is discarded. |
@@ -251,7 +259,7 @@ The table below is generated; regenerate it with
 | `OPS-PROJECT-004` | error | No template with that id is offered for the PDK; `project templates <pdk>` lists them. |
 | `OPS-PROJECT-005` | error | The PDK, or the PDK version, is not installed; the message gives the `pdk install` command. |
 | `OPS-PROJECT-006` | error | The PDK version is ambiguous: several versions are installed and none is enabled, or the version prefix matches several. |
-| `OPS-PROJECT-007` | error | A project setting has a bad value (`-units`, `-magic-compat`, or a template's setting default). |
+| `OPS-PROJECT-007` | error | A project setting has a bad value (`-units`, `-magic-compat`, `-agent`, or a template's setting default). |
 | `OPS-PROJECT-008` | error | Writing the project failed; the temporary folder was removed and nothing was left behind. |
 | `OPS-PROJECT-009` | info | A project was created: the folder, the template and the PDK version. |
 | `OPS-TEMPLATE-001` | error | A template's `template.json` is larger than 64 KiB; the template is refused. |
