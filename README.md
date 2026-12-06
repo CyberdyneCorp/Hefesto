@@ -20,7 +20,7 @@ It is **data-compatible with [Magic VLSI](https://github.com/RTimothyEdwards/mag
 > - **MCP server for external agents (M11, pulled forward, round 1 of 4):** `hefesto-cli mcp --project <dir>` speaks the Model Context Protocol (2025-06-18) over stdio, so Claude Code and other MCP clients can help design a chip. 29 typed tools on the command API (read the layout and technology, edit with one undo step per call, DRC and extraction) give the same results as the equivalent Tcl script; `hefesto://` resources expose the session, technology, compiled rule table, cells and DRC/LVS results. It is off until enabled per project (`hefesto-cli mcp enable`), the grant is limited to read, edit or run classes, files go through the script sandbox, every call is written to an audit log, and `--scratch` works on a copy. Hefesto makes no network or model calls for it.
 > - **Tapeout (M13, pulled forward, in progress):** `sealring generate` writes sky130 seal rings (`advSeal_6um_gen` GDS and abstract views) the way open_pdks' generator does; IHP sg13g2, gf180mcu, wrapping a chip and the Seal Ring dialog follow. Fill and density (round 1): the JSON fill recipes and density rule sets for sky130, gf180mcu and IHP, window coverage and the sky130 stepped density check of open_pdks' `check_density.py` in the core, and 15 reference cases captured from the open_pdks scripts and the PDK KLayout decks; the `fillgen` and `density` commands are registered, and fill generation, the reports and the Fill & Density panel follow. Sign-off checklist (round 1 of 4): checklist profiles for sky130, gf180mcu and IHP sg13g2, run folders, staleness and the results.json/.md/.xml reports, with the structural checks; the `signoff` command runs from round 2. Shuttle export (round 1): the seven built-in program profiles (Tiny Tapeout, ChipFoundry, wafer.space, IHP), project profiles and Tiny Tapeout `info.yaml` reading, editing and checks; writing packages comes in round 2.
 > - **Raven go/no-go:** GO (2026-11-10). See [`docs/decisions/raven-go-no-go.md`](docs/decisions/raven-go-no-go.md). Build instructions: [`docs/building.md`](docs/building.md).
-> - **Screenshots:** the running app [at M10](#screenshots-running-app-m10-3d) (3D tab, capacitance heat map, current density), [at M9](#screenshots-running-app-m9) (LVS status chip), [at M8](#screenshots-running-app-m8) (Schematic tab), [at M7](#screenshots-running-app-m7) (Extract running and cancelled), [at M4](#screenshots-running-app-m4) (PCells, place device, wiring, managers, Tcl console), [at M3](#screenshots-running-app-m3) (DRC) and [at M2](#screenshots-running-app-m2) (editor), then the [design mockups](#screenshots-design-mockups); the 3D tab is under [3D inspection](#3d-inspection).
+> - **Screenshots:** the running app [at M10](#screenshots-running-app-m10-3d) (3D tab, capacitance heat map, current density), [at M9](#screenshots-running-app-m9) (LVS status chip, Waveforms tab), [at M8](#screenshots-running-app-m8) (Schematic tab), [at M7](#screenshots-running-app-m7) (Extract running and cancelled), [at M4](#screenshots-running-app-m4) (PCells, place device, wiring, managers, Tcl console), [at M3](#screenshots-running-app-m3) (DRC) and [at M2](#screenshots-running-app-m2) (editor), then the [design mockups](#screenshots-design-mockups); the 3D tab is under [3D inspection](#3d-inspection).
 
 ## What's missing
 
@@ -117,6 +117,10 @@ The current-density overlay (phase 3), captured by the CI window test "3D tab wi
 Captured locally on macOS from the desktop app during M9 round 4 (no CI capture job covers LVS yet): after `lvs layout.spice mismatch.spice` in the command bar, the top bar's LVS status chip reads `LVS mismatch (2)` and the Diagnostics tab holds the run's log. The chip has six states (not run, match, mismatch, error, cancelled, stale); a layout edit after a run turns it to `LVS stale`, and a second `lvs` during a run asks whether to replace it.
 
 ![LVS status chip after a mismatching run](docs/images/app/m9-lvs-chip-mismatch.png)
+
+The Waveforms tab (M9 round 10), captured by CI's "Capture the Waveforms tab" step on Linux (X11, run 47663231933): after `sim import tran.raw` and `tab waveforms`, the viewer card shows the imported job's `v(out)` trace with its time axis, and a press in the plot placed cursor A (readout `A 423.1p s`, the trace table's A column `761.5m V`). The card's Probe, Mode (complex display), Fit and Clear buttons sit in its header. A trace cross-probes to its layout or schematic net when the run has a net-name map; the Simulate button in the top bar runs the testbench.
+
+![Waveforms tab with an imported transient result and cursor A](docs/images/app/m9-waveforms-tab.png)
 
 ## Screenshots (running app, M8)
 
@@ -282,7 +286,7 @@ xschem-compatible schematic with PDK symbols, a testbench code block, ngspice wa
 
 ![Schematic and waveforms](docs/images/ui/schematic.png)
 
-The Schematic tab as built in M8 (CI capture, macOS, round 10, run 46325962819): the symbol library, the testbench drawn at the fit with rotated texts, the netlist bar and the messages panel; the layout docks are hidden while the tab is shown. Waveforms and operating points arrive in M9.
+The Schematic tab as built in M8 (CI capture, macOS, round 10, run 46325962819): the symbol library, the testbench drawn at the fit with rotated texts, the netlist bar and the messages panel; the layout docks are hidden while the tab is shown. M9 adds operating points and the Waveforms tab (under [M9's screenshots](#screenshots-running-app-m9)).
 
 ![Schematic tab, M8 round 10 capture](docs/images/app/m8-schematic-tab.png)
 
