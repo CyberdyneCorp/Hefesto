@@ -32,10 +32,10 @@ std::vector<Subcommand> flow_subcommand_table() {
       {"label", "<run dir> <label>", flow_run_handler("label")},
       {"delete", "<run dir>", flow_run_handler("delete")},
       {"cleanup", "<design dir> <days>", flow_run_handler("cleanup")},
-      {"results", "<run dir>", stub("results")},
-      {"report", "<run dir> <report>", stub("report")},
-      {"compare", "<run dir> <run dir>...", stub("compare")},
-      {"open", "<run dir>", stub("open")},
+      {"results", "<run dir> [-json]", flow_results_handler("results")},
+      {"report", "<run dir> <report>", flow_results_handler("report")},
+      {"compare", "<run dir> <run dir>... [-baseline <n>]", flow_results_handler("compare")},
+      {"open", "<run dir>", flow_results_handler("open")},
   };
 }
 

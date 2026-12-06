@@ -13,6 +13,7 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <sstream>
 #include <string>
 #include <utility>
 
@@ -27,6 +28,8 @@
 #include "hefesto/digital/block/store/store.hpp"
 #include "hefesto/digital/run/cli.hpp"
 #include "hefesto/digital/run/session.hpp"
+#include "hefesto/digital/export/cli.hpp"
+#include "hefesto/digital/results/cli.hpp"
 #include "hefesto/editor/editor_state.hpp"
 #include "hefesto/gui/tk_model.hpp"
 #include "hefesto/gui/wrapper.hpp"
@@ -373,6 +376,22 @@ class Session {
                                                              services_.clock(), flow_sink);
       log(diag::Severity::info, "session end exit=" + std::to_string(flow_status));
       return flow_status;
+    }
+    if (options_.flow_results) {
+      // digital-flow-results: 0 read, 1 not a readable run directory.
+      DispatcherSink results_sink{*dispatcher_};
+      std::ostringstream text;
+      const int results_status =
+          digital::run_cli_flow_results(*options_.flow_results, services_.files(), text, results_sink);
+      write_raw(out_, text.str());
+      log(diag::Severity::info, "session end exit=" + std::to_string(results_status));
+      return results_status;
+    }
+    if (options_.macro_export) {
+      // digital-flow-mixed-signal "Export for top-level digital flows": 0 written, 1 refused.
+      const int export_status = digital::run_cli_macro_export(*options_.macro_export, editor_, *dispatcher_);
+      log(diag::Severity::info, "session end exit=" + std::to_string(export_status));
+      return export_status;
     }
     const bool ok = script_session_.quit_requested || run_sources();
     magic_console_.flush();

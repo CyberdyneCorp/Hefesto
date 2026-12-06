@@ -1,0 +1,55 @@
+{
+  "schema": 1,
+  "id": "DF-RES-02",
+  "pdk": {
+    "name": "sky130A",
+    "version": "5740c4a81c42f9fe4af5ef2ee258a99151053d28",
+    "scl": "sky130_fd_sc_hd"
+  },
+  "steps": [
+    {
+      "name": "corner-qualified metric",
+      "mode": "unit",
+      "operation": {
+        "metrics_json": {
+          "timing__setup__ws": 2.1,
+          "timing__setup__ws__corner:nom_tt_025C_1v80": 3.4,
+          "timing__setup__ws__corner:max_ss_100C_1v60": 2.1
+        }
+      },
+      "expect": {
+        "group": "timing",
+        "row": {
+          "base": "setup__ws",
+          "aggregate": "2.1",
+          "columns": {
+            "nom_tt_025C_1v80": "3.4",
+            "max_ss_100C_1v60": "2.1"
+          }
+        }
+      }
+    },
+    {
+      "name": "source-text precision and other",
+      "mode": "unit",
+      "operation": {
+        "metrics_text": "{\"power__total\": 0.0014847362181171775, \"x\": 1.50, \"w__v\": NaN}"
+      },
+      "expect": {
+        "texts": {
+          "power__total": "0.0014847362181171775",
+          "x": "1.50",
+          "w__v": "NaN"
+        },
+        "last_group": "other",
+        "diagnostics": []
+      }
+    }
+  ],
+  "facts": {
+    "split": "names split at each '__'; 'corner:<value>' is a dimension",
+    "precision": "source text, no rounding",
+    "nan": "Python's NaN/Infinity constants are numbers without a value (Q-DIGITAL-80)",
+    "unit_test": "summary_test.cpp 'Corner-qualified metric', 'Metric names, source-text precision and the other category (DF-RES-02)', 'Non-finite metric value'"
+  }
+}

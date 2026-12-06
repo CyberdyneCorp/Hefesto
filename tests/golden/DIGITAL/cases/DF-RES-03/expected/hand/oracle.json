@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "id": "DF-RES-03",
+  "pdk": {
+    "name": "sky130A",
+    "version": "5740c4a81c42f9fe4af5ef2ee258a99151053d28",
+    "scl": "sky130_fd_sc_hd"
+  },
+  "steps": [
+    {
+      "name": "hold violation",
+      "mode": "unit",
+      "operation": {
+        "metrics_json": {
+          "timing__hold__ws": -0.05,
+          "timing__hold_vio__count": 3
+        }
+      },
+      "expect": {
+        "fail": [
+          "timing__hold__ws",
+          "timing__hold_vio__count"
+        ]
+      }
+    },
+    {
+      "name": "missing KLayout metric",
+      "mode": "unit",
+      "operation": {
+        "metrics_json": {
+          "magic__drc_error__count": 0
+        }
+      },
+      "expect": {
+        "not available": [
+          "klayout__drc_error__count"
+        ],
+        "pass": [
+          "magic__drc_error__count"
+        ]
+      }
+    },
+    {
+      "name": "per-design gate",
+      "mode": "unit",
+      "operation": {
+        "digital_json": {
+          "gates": [
+            {
+              "metric": "timing__setup__ws",
+              "fails_when": "<",
+              "threshold": 0.5
+            }
+          ]
+        },
+        "metrics_json": {
+          "timing__setup__ws": 0.3
+        }
+      },
+      "expect": {
+        "rows": [
+          {
+            "metric": "timing__setup__ws",
+            "state": "fail",
+            "value": "0.3"
+          }
+        ]
+      }
+    }
+  ],
+  "facts": {
+    "absent": "an absent metric is 'not available', never pass",
+    "gates": "digital.json `gates` replaces the default table (Q-DIGITAL-79)",
+    "unit_test": "summary_test.cpp 'Hold violation fails the gate', 'Missing metric', 'Per-design gate'"
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "schema": 1,
+  "id": "DF-RES-05",
+  "pdk": {
+    "name": "sky130A",
+    "version": "5740c4a81c42f9fe4af5ef2ee258a99151053d28",
+    "scl": "sky130_fd_sc_hd"
+  },
+  "steps": [
+    {
+      "name": "open final layout",
+      "mode": "unit",
+      "operation": {
+        "run": "spm fixture final/gds/spm.gds",
+        "pdk": "sky130A"
+      },
+      "expect": {
+        "top": "spm",
+        "read_only": true
+      }
+    },
+    {
+      "name": "run without final/",
+      "mode": "unit",
+      "operation": {
+        "run": "flow.log only"
+      },
+      "expect": {
+        "diagnostics": [
+          {
+            "code": "DIGITAL-RESULT-001",
+            "contains": []
+          }
+        ]
+      }
+    }
+  ],
+  "facts": {
+    "choice": "final/gds/ holds one file, spm.gds: it is opened read-only and closed without saving",
+    "unit_test": "summary_test.cpp 'Open final layout', 'No final layout to open (DF-RES-05)'"
+  }
+}

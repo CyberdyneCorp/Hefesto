@@ -13,4 +13,5 @@ target_sources(hefesto_core PRIVATE
   ${CMAKE_CURRENT_LIST_DIR}/block_export_cmds.cpp
   ${CMAKE_CURRENT_LIST_DIR}/flow_cmds.cpp
   ${CMAKE_CURRENT_LIST_DIR}/flow_config_cmds.cpp
-  ${CMAKE_CURRENT_LIST_DIR}/flow_run_cmds.cpp)
+  ${CMAKE_CURRENT_LIST_DIR}/flow_run_cmds.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/flow_results_cmds.cpp)

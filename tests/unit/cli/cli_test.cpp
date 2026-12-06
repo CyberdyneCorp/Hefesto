@@ -993,3 +993,70 @@ TEST_CASE("the opened project's blocks are indexed at startup",
   INFO(r.err);
   CHECK(r.err.find("DIGITAL-BLOCK-002") != std::string::npos);  // the unreadable manifest is isolated and reported
 }
+
+// m10-digital-flow round 2 (tasks.md 11.9, 12.7): --flow-results on the
+// captured spm run (a copy under tests/unit/digital/data/results/) and
+// --macro-export producing the DF-MS-07 package.
+namespace {
+
+std::filesystem::path digital_data(std::string_view relative) {
+  return std::filesystem::path{__FILE__}.parent_path().parent_path() / "digital" / "data" / std::string{relative};
+}
+
+}  // namespace
+
+TEST_CASE("hefesto-cli --flow-results on the captured spm run", "[cap:digital-flow-results][req:Run summary]") {
+  ScratchDir dir;
+  const std::filesystem::path run = std::filesystem::path{dir.str()} / "spm" / "runs" / "fixture";
+  std::filesystem::create_directories(run.parent_path());
+  std::filesystem::copy(digital_data("results/spm_run/runs/fixture"), run, std::filesystem::copy_options::recursive);
+  const std::string run_dir = run.string();
+  const Run json = run_cli({"--no-log", "--flow-results", run_dir, "--json"});
+  INFO(json.err);
+  CHECK(json.status == 0);
+  CHECK(json.out.find("\"design\": \"spm\"") != std::string::npos);
+  CHECK(json.out.find("\"librelane_version\": \"3.0.17\"") != std::string::npos);
+  CHECK(json.out.find("\"metric\": \"timing__setup__ws\"") != std::string::npos);
+  CHECK(json.out.find("\"state\": \"fail\"") == std::string::npos);
+  const std::string equals = "--flow-results=" + run_dir;
+  const Run text = run_cli({"--no-log", equals});
+  CHECK(text.status == 0);
+  CHECK(text.out.find("signoff magic__drc_error__count pass (0)") != std::string::npos);
+  const std::string nope = (std::filesystem::path{dir.str()} / "nope").string();
+  const Run missing = run_cli({"--no-log", "--flow-results", nope});
+  CHECK(missing.status == 1);
+  CHECK(cli::parse_args(Args{"--json"}).error.has_value());
+  CHECK(cli::parse_args(Args{"--flow-results", "r", "a.mag"}).error.has_value());
+}
+
+TEST_CASE("hefesto-cli --macro-export writes the macro package",
+          "[cap:digital-flow-mixed-signal][req:Export for top-level digital flows]") {
+  ScratchDir dir;
+  const std::filesystem::path root{dir.str()};
+  {
+    // A one-metal technology with a GDS output style and a LEF routing layer name (found in ".").
+    std::ofstream tech(root / "mextest.tech", std::ios::binary);
+    tech << "tech\n format 35\n mextest\nend\nplanes\n metal1,m1\nend\ntypes\n metal1 metal1,m1\nend\n"
+            "contact\nend\nstyles\n styletype mos\nend\ncompose\nend\nconnect\nend\n"
+            "cifoutput\nstyle gds\n scalefactor 5 nanometers\n gridlimit 5\n layer M1 metal1\n  calma 68 20\nend\n"
+            "cifinput\nend\ndrc\nend\nlef\n routing metal1 met1\nend\nextract\nend\n";
+    std::ofstream mag(root / "ldo.mag", std::ios::binary);
+    mag << "magic\ntech mextest\ntimestamp 0\n<< metal1 >>\nrect 0 0 400 200\n<< labels >>\n"
+           "rlabel metal1 s 0 160 40 200 0 vdd\nport 1 nsew power bidirectional\n"
+           "rlabel metal1 s 0 0 40 40 0 vss\nport 2 nsew ground bidirectional\n"
+           "rlabel metal1 s 0 80 40 120 0 en\nport 3 nsew signal input\n"
+           "rlabel metal1 s 360 80 400 120 0 vout\nport 4 nsew signal output\n<< end >>\n";
+  }
+  const auto saved = std::filesystem::current_path();
+  std::filesystem::current_path(root);
+  // Regression: the cell name was passed to `load` in braces, which the command-line splitter keeps.
+  const Run r = run_cli({"--no-log", "-T", "mextest", "--macro-export", "ldo", "out"});
+  std::filesystem::current_path(saved);
+  INFO(r.err);
+  REQUIRE(r.status == 0);
+  for (const char* file : {"gds/ldo.gds", "lef/ldo.lef", "vh/ldo.vh", "macro.json"}) {
+    CHECK(std::filesystem::exists(root / "out" / "ldo" / file));
+  }
+  CHECK_FALSE(std::filesystem::exists(root / "out" / "ldo" / "spice"));
+  CHECK(cli::parse_args(Args{"--macro-export", "ldo"}).error.has_value());
+}

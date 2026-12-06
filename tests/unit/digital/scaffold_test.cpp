@@ -122,6 +122,9 @@ TEST_CASE("an unlanded flow subcommand answers CORE-NOTIMPL-012", FLOW_COMMANDS)
     const std::vector<std::string_view> landed{"install", "run",  "resume", "cancel", "status",
                                                "runs",    "keep", "label",  "delete", "cleanup"};
     for (const std::string_view sub : digital::flow_subcommands()) {
+      if (sub == "results" || sub == "report" || sub == "compare" || sub == "open") {
+        continue;  // landed in round 2 (RESULTS, tests/unit/digital/results/)
+      }
       INFO(sub);
       const auto result = s.run("flow " + std::string{sub});
       CHECK_FALSE(result.ok());
