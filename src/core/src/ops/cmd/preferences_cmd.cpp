@@ -14,6 +14,10 @@
 // Only the four consent settings (privacy.crash-reports, privacy.telemetry,
 // updates.check, updates.channel) can be set here; the site layer still
 // restricts them when they are resolved. Nothing here opens a connection.
+// `set` and `firstlaunch done` change consent, so they run only from the
+// user's own action (origin gui or cli, user_origin()); a sourced script, a
+// project or PDK startup file, a plugin or an agent gets OPS-CONSENT-006 and
+// nothing is saved (Q-TAPEOUT-126, -127).
 //
 // Owner: CONSENT.
 
@@ -115,7 +119,13 @@ Result preview(platform::FileSystem& fs, const app::SettingsStack& settings, std
   return usage();
 }
 
-Result run_preferences(app::SettingsStack& settings, std::span<const std::string> args) {
+Result not_user_origin(std::string_view what) {
+  return Result::failure(diag::make(consent::codes::kNotUserOrigin,
+                                    std::string{what} + " changes operations consent and runs only from the user's own "
+                                                        "action; nothing is saved"));
+}
+
+Result run_preferences(app::SettingsStack& settings, std::span<const std::string> args, hefesto::cmd::Origin origin) {
   if (args.empty()) {
     return usage();
   }
@@ -123,10 +133,10 @@ Result run_preferences(app::SettingsStack& settings, std::span<const std::string
   const std::string& sub = args[0];
   const auto rest = args.subspan(1);
   if (sub == "set") {
-    return set_value(fs, settings, rest);
+    return user_origin(origin) ? set_value(fs, settings, rest) : not_user_origin("preferences set");
   }
   if (sub == "firstlaunch" && rest.size() == 1 && rest[0] == "done") {
-    return first_launch_done(fs);
+    return user_origin(origin) ? first_launch_done(fs) : not_user_origin("preferences firstlaunch done");
   }
   if (sub == "preview" && rest.size() == 1) {
     return preview(fs, settings, rest[0]);
@@ -135,6 +145,10 @@ Result run_preferences(app::SettingsStack& settings, std::span<const std::string
 }
 
 }  // namespace
+
+bool user_origin(hefesto::cmd::Origin origin) noexcept {
+  return origin == hefesto::cmd::Origin::gui || origin == hefesto::cmd::Origin::cli;
+}
 
 bool register_preferences_command(hefesto::cmd::CommandRegistry& registry) {
   hefesto::cmd::CommandSpec spec{
@@ -149,7 +163,7 @@ bool register_preferences_command(hefesto::cmd::CommandRegistry& registry) {
           (void)app::load_preferences(fs, preferences_file(state_dir()), fallback);
         }
         app::SettingsStack& settings = editor ? editor.value()->settings : fallback;
-        return run_preferences(settings, invocation.args);
+        return run_preferences(settings, invocation.args, invocation.origin);
       }};
   return !registry.add(std::move(spec), hefesto::cmd::kScriptClient).has_value();
 }

@@ -31,6 +31,7 @@
 #include "hefesto/editor/editor_state.hpp"
 #include "hefesto/ops/cmd/cli.hpp"
 #include "hefesto/ops/cmd/commands.hpp"
+#include "hefesto/ops/consent/codes.hpp"
 #include "hefesto/ops/consent/consent.hpp"
 #include "hefesto/ops/consent/keys.hpp"
 #include "hefesto/ops/net/codes.hpp"
@@ -169,9 +170,15 @@ UpdateRun status(platform::FileSystem& fs, const app::SettingsStack& settings) {
   return run;
 }
 
-UpdateRun channel(platform::FileSystem& fs, app::SettingsStack& settings, std::span<const std::string> args) {
+UpdateRun channel(platform::FileSystem& fs, app::SettingsStack& settings, std::span<const std::string> args,
+                  hefesto::cmd::Origin origin) {
   if (args.size() > 1 || (args.size() == 1 && !consent::parse_channel(args[0]))) {
     return usage();
+  }
+  if (args.size() == 1 && !user_origin(origin)) {
+    return failed(diag::make(consent::codes::kNotUserOrigin,
+                             "updates channel <name> changes operations consent and runs only from the user's own "
+                             "action; nothing is saved"));
   }
   if (args.size() == 1) {
     settings.set(app::SettingLayer::user, consent::kUpdateChannel, args[0]);
@@ -186,7 +193,7 @@ UpdateRun channel(platform::FileSystem& fs, app::SettingsStack& settings, std::s
   return run;
 }
 
-UpdateRun run_update(app::SettingsStack& settings, std::span<const std::string> args) {
+UpdateRun run_update(app::SettingsStack& settings, std::span<const std::string> args, hefesto::cmd::Origin origin) {
   if (args.empty()) {
     return usage();
   }
@@ -200,7 +207,7 @@ UpdateRun run_update(app::SettingsStack& settings, std::span<const std::string> 
     return status(fs, settings);
   }
   if (sub == "channel") {
-    return channel(fs, settings, rest);
+    return channel(fs, settings, rest, origin);
   }
   return usage();
 }
@@ -233,7 +240,7 @@ bool register_update_command(hefesto::cmd::CommandRegistry& registry) {
         auto editor = hefesto::cmd::require_editor(context);
         app::SettingsStack fallback = editor ? app::SettingsStack{} : preferences_stack();
         app::SettingsStack& settings = editor ? editor.value()->settings : fallback;
-        UpdateRun run = run_update(settings, invocation.args);
+        UpdateRun run = run_update(settings, invocation.args, invocation.origin);
         for (std::size_t i = 0; run.status == kCliOk && i < run.diagnostics.size(); ++i) {
           context.sink().emit(run.diagnostics[i]);
         }
@@ -249,7 +256,7 @@ int run_check_updates_cli(std::span<const std::string> args, const CliIo& io) {
   app::SettingsStack settings = preferences_stack();
   std::vector<std::string> words{"check"};
   words.insert(words.end(), args.begin(), args.end());
-  const UpdateRun run = run_update(settings, words);
+  const UpdateRun run = run_update(settings, words, hefesto::cmd::Origin::cli);
   for (const auto& line : run.lines) {
     io.out(line);
   }

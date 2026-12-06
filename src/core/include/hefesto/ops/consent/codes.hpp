@@ -17,5 +17,6 @@ inline constexpr std::string_view kInvalidValue = "OPS-CONSENT-002";
 inline constexpr std::string_view kFirstLaunchMalformed = "OPS-CONSENT-003";
 inline constexpr std::string_view kSiteMalformed = "OPS-CONSENT-004";
 inline constexpr std::string_view kUsage = "OPS-CONSENT-005";
+inline constexpr std::string_view kNotUserOrigin = "OPS-CONSENT-006";
 
 }  // namespace hefesto::ops::consent::codes

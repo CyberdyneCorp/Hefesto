@@ -27,4 +27,11 @@ namespace hefesto::ops::cmd {
 /// `preferences set|firstlaunch done|preview` (CONSENT; the desktop's consent screens).
 [[nodiscard]] bool register_preferences_command(hefesto::cmd::CommandRegistry& registry);
 
+/// True for the origins of the user's own action (a desktop control or the
+/// console: gui; a line typed at hefesto-cli: cli). Consent changes
+/// (`preferences set`, `preferences firstlaunch done`, `updates channel
+/// <name>`) run only from these; scripts, plugins and agents get
+/// OPS-CONSENT-006.
+[[nodiscard]] bool user_origin(hefesto::cmd::Origin origin) noexcept;
+
 }  // namespace hefesto::ops::cmd

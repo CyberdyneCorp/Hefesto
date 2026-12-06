@@ -176,6 +176,7 @@ TEST_CASE("updates status and updates channel read and set the user preference",
     cmd::Invocation invocation;
     invocation.name = "updates";
     invocation.args = std::move(args);
+    invocation.origin = cmd::Origin::gui;  // the Settings > Privacy & Updates pane
     return dispatcher.execute(invocation);
   };
   const auto status = run({"status"});

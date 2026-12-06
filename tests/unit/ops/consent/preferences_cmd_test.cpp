@@ -56,10 +56,13 @@ struct Fixture {
   Fixture(const Fixture&) = delete;
   Fixture& operator=(const Fixture&) = delete;
 
-  cmd::CommandResult run(std::vector<std::string> args) {
+  // The desktop's consent screens issue these with origin gui.
+  cmd::CommandResult run(std::vector<std::string> args, cmd::Origin origin = cmd::Origin::gui,
+                         std::string name = "preferences") {
     cmd::Invocation invocation;
-    invocation.name = "preferences";
+    invocation.name = std::move(name);
     invocation.args = std::move(args);
+    invocation.origin = origin;
     return dispatcher->execute(invocation);
   }
 
@@ -118,4 +121,41 @@ TEST_CASE("preferences preview prints the bytes of each category", CONSENT_TAGS)
   CHECK(update.value.to_string().empty());
   CHECK(f.run({"preview", "telemetry"}).ok());
   CHECK_FALSE(f.run({"preview", "everything"}).ok());
+}
+
+// Regression (review of PR #189, finding 1): a sourced script, a project or
+// PDK startup file, a plugin or an agent could turn sending on and mark the
+// first-launch sheet answered. Native: the same in both magic-compat modes.
+TEST_CASE("consent changes from a script, plugin or agent are refused and nothing is saved", CONSENT_TAGS) {
+  for (const bool magic_compat : {true, false}) {
+    for (const cmd::Origin origin : {cmd::Origin::script, cmd::Origin::plugin, cmd::Origin::agent,
+                                     cmd::Origin::internal}) {
+      Fixture f;
+      f.project.compat.magic_compat = magic_compat;
+      INFO("magic-compat " << magic_compat << " origin " << cmd::origin_name(origin));
+      const auto crash = f.run({"set", "privacy.crash-reports", "always"}, origin);
+      REQUIRE_FALSE(crash.ok());
+      CHECK(crash.diagnostics.front().code == "OPS-CONSENT-006");
+      CHECK_FALSE(f.run({"set", "privacy.telemetry", "on"}, origin).ok());
+      const auto done = f.run({"firstlaunch", "done"}, origin);
+      REQUIRE_FALSE(done.ok());
+      CHECK(done.diagnostics.front().code == "OPS-CONSENT-006");
+      const auto channel = f.run({"channel", "beta"}, origin, "updates");
+      REQUIRE_FALSE(channel.ok());
+      CHECK(channel.diagnostics.front().code == "OPS-CONSENT-006");
+      CHECK_FALSE(std::filesystem::exists(f.root / "preferences.json"));
+      CHECK_FALSE(std::filesystem::exists(f.root / "ops" / "first-launch.json"));
+      // Reading stays open to every origin.
+      CHECK(f.run({"preview", "crash-report"}, origin).ok());
+      CHECK(f.run({"channel"}, origin, "updates").ok());
+    }
+  }
+}
+
+TEST_CASE("consent changes typed by the user at hefesto-cli are saved", CONSENT_TAGS) {
+  Fixture f;
+  REQUIRE(f.run({"set", "privacy.telemetry", "on"}, cmd::Origin::cli).ok());
+  REQUIRE(f.run({"firstlaunch", "done"}, cmd::Origin::cli).ok());
+  CHECK(std::filesystem::exists(f.root / "preferences.json"));
+  CHECK(std::filesystem::exists(f.root / "ops" / "first-launch.json"));
 }
