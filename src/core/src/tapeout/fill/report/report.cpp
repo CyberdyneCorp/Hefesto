@@ -292,7 +292,7 @@ std::string python_repr(double v) {
   const int exponent = std::atoi(std::string{sci.substr(e + 1)}.c_str());
   std::string out = negative ? "-" : "";
   if (exponent < -4 || exponent >= 16) {
-    std::array<char, 8> exp{};
+    std::array<char, 16> exp{};  // "e-" plus up to 10 digits: GCC -Wformat-truncation sizes it for any int
     std::snprintf(exp.data(), exp.size(), "e%c%02d", exponent < 0 ? '-' : '+', std::abs(exponent));
     return out + digits.substr(0, 1) + (digits.size() > 1 ? "." + digits.substr(1) : "") + exp.data();
   }
