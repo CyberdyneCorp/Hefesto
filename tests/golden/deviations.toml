@@ -1635,11 +1635,6 @@ reason = "captured from the reference (m13-tapeout-fill design D16, gate G1); he
 
 # --- SIMADV deferrals (m9-lvs-simulation task 3.6; tools/golden/authoring/simadv_cases.py) ---
 
-[SIMADV-CO-01]
-deferred = "M9"
-outputs = ["exit.csv", "messages.txt"]
-reason = "its Hefesto side runs a run set, so it needs the simulation engine: the golden legs of ci.yml build without HEFESTO_BUILD_NGSPICE; replays on the engine-enabled leg (ci.yml engine-boundary-release, beta-exit open item of M9 R10), which also needs the PDK ngspice data sets (only golden-capture.yml fetches them)"
-
 [SIMADV-CO-02]
 deferred = "M9"
 outputs = ["exit.csv", "messages.txt"]
@@ -1770,11 +1765,6 @@ reason = "its Hefesto side runs a run set, so it needs the simulation engine: th
 deferred = "M9"
 outputs = ["values.csv", "exit.csv"]
 reason = "its Hefesto side runs a run set, so it needs the simulation engine: the golden legs of ci.yml build without HEFESTO_BUILD_NGSPICE; replays on the engine-enabled leg (ci.yml engine-boundary-release, beta-exit open item of M9 R10), which also needs the PDK ngspice data sets (only golden-capture.yml fetches them)"
-
-[SIMADV-SW-04]
-deferred = "M9"
-outputs = ["values.csv", "exit.csv", "messages.txt"]
-reason = "its Hefesto side runs a run set, so it needs the simulation engine: the golden legs of ci.yml build without HEFESTO_BUILD_NGSPICE; replays on the engine-enabled leg (ci.yml engine-boundary-release, beta-exit open item of M9 R10)"
 
 [SIMADV-SW-05]
 deferred = "M9"

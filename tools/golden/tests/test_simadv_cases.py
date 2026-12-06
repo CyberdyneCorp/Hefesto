@@ -72,11 +72,26 @@ class SimadvCasesTest(unittest.TestCase):
 
     def test_replaying_cases_are_not_deferred(self):
         block = simadv_cases.deferral_block(self.cases)
-        for case_id in simadv_cases.REPLAYS:
+        replaying = simadv_cases.REPLAYS + simadv_cases.ENGINE_REPLAYS
+        for case_id in replaying:
             self.assertNotIn(f"[{case_id}]", block)
         for case in self.cases:
-            if case.id not in simadv_cases.REPLAYS:
+            if case.id not in replaying:
                 self.assertIn(f"[{case.id}]", block)
+
+    def test_engine_cases_require_the_engine(self):
+        # replay.py skips requires_engine cases without --engine: the golden legs of ci.yml have no engine
+        # (M9 R10, engine-boundary-release replays them).
+        for case in self.cases:
+            text = simadv_cases.case_toml(case)
+            data = tomllib.loads(text)
+            wanted = case.id in simadv_cases.ENGINE_REPLAYS or (
+                case.id not in simadv_cases.REPLAYS and simadv_cases.ENGINE in case.reason)
+            self.assertEqual(data["hefesto"].get("requires_engine", False), wanted, case.id)
+        for case_id in simadv_cases.ENGINE_REPLAYS:
+            self.assertTrue(simadv_cases.needs_engine(next(c for c in self.cases if c.id == case_id)))
+        for case_id in simadv_cases.REPLAYS:
+            self.assertFalse(simadv_cases.needs_engine(next(c for c in self.cases if c.id == case_id)))
 
     def test_computed_references_run(self):
         # The independent Python references reproduce the values the spec scenarios fix.

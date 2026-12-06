@@ -295,6 +295,8 @@ A manifest with `gds_rt = true` (the library GDS round trips `MASK-RT-*` of m5-m
 
 A case that lists `[hefesto] requires_commands` is **skipped**, not failed, when hefesto-cli rejects one of those commands with `CMD-DISPATCH-001`. CTest reports the skip through exit code 77.
 
+A case with `[hefesto] requires_engine = true` runs a simulation through the embedded ngspice engine. `replay.py` skips it unless `--engine` says the hefesto-cli it runs was built with the engine (`HEFESTO_BUILD_NGSPICE`). The golden legs of `ci.yml` have no engine; `ci.yml`'s `engine-boundary-release` job replays the SIM and SIMADV cases with `--engine` (m9-lvs-simulation, M9 R10). `simadv_cases.py` sets the flag on every SIMADV case whose Hefesto side runs a run set.
+
 CTest:
 
 ```sh

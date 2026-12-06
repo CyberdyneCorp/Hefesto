@@ -1386,7 +1386,7 @@ jobs:
       - name: Replay the SIM and SIMADV golden cases with the engine
         run: >-
           python3 tools/golden/replay.py --hefesto-cli build/linux-release/src/cli/hefesto-cli
-          --json golden-sim-summary.json --output-dir golden-sim-out
+          --engine --json golden-sim-summary.json --output-dir golden-sim-out
           tests/golden/SIM/cases/* tests/golden/SIMADV/cases/*
       - uses: actions/upload-artifact@v4
         if: always()
