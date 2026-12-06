@@ -66,8 +66,7 @@ TEST_CASE("Missing value fails", "[cap:simulation-measurements-and-statistics][r
 }
 
 TEST_CASE("Five values", "[cap:simulation-measurements-and-statistics][req:Descriptive statistics]") {
-  Values v = kFive;
-  v.insert(v.begin() + 2, std::nullopt);  // excluded, wherever it is
+  const Values v{1.0, 2.0, std::nullopt, 3.0, 4.0, 5.0};  // the no-value is excluded, wherever it is
   const sim::Descriptive d = sim::describe(v);
   CHECK(d.n == 5);
   CHECK(d.excluded == 1);

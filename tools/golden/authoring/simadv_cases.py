@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import argparse
 import cmath
+import decimal
 import math
 import sys
 from pathlib import Path
@@ -817,6 +818,13 @@ S1 = seed_of(1, 1)  # the seed of sample 1 at base seed 1
 
 # --- simulation-measurements-and-statistics ----------------------------------------------------------------
 
+def decade_points() -> list[float]:
+    """1 Hz to 100 MHz at 100 points per decade, computed in decimal (the same bits on every platform)."""
+    with decimal.localcontext() as ctx:
+        ctx.prec = 40
+        return [float(decimal.Decimal(10) ** (decimal.Decimal(i) / 100)) for i in range(801)]
+
+
 def ascii_raw(title: str, plotname: str, scale: tuple[str, str], vectors: list[tuple[str, str]],
               columns: list[list[complex]], complex_: bool = False) -> str:
     """An ngspice ASCII raw file (the format of simulation-analyses-and-results "Raw file format")."""
@@ -879,7 +887,9 @@ row("tf", cross(RX, RY, 0.1, -1) - cross(RX, RY, 0.9, -1))
     cases.append(c)
 
     # MEAS-02: AC.
-    freqs = [10 ** (i / 100) for i in range(801)]
+    # 10 ** (i / 100) through decimal: libm's pow differs in the last bit between platforms, so the generated
+    # ac.raw would not be the same file on Linux and macOS.
+    freqs = decade_points()
     h1 = [1000 / complex(1, f / 1e3) for f in freqs]
     h3 = [1000 / complex(1, f / 1e3) ** 3 for f in freqs]
     c = Case("SIMADV-MEAS-02", ME, ["Measurement definitions"],
@@ -890,7 +900,9 @@ row("tf", cross(RX, RY, 0.1, -1) - cross(RX, RY, 0.9, -1))
                                   [list(map(complex, freqs)), h1, h3], complex_=True)
     py_case(c, f'''
 import cmath
-F = [10 ** (i / 100) for i in range(801)]
+import decimal
+decimal.getcontext().prec = 40
+F = [float(decimal.Decimal(10) ** (decimal.Decimal(i) / 100)) for i in range(801)]
 H = {{"h1": [1000 / complex(1, f / 1e3) for f in F], "h3": [1000 / complex(1, f / 1e3) ** 3 for f in F]}}
 # The raw file holds these values at %.17e; read them back the same way.
 F = [float(f"{{f:.17e}}") for f in F]

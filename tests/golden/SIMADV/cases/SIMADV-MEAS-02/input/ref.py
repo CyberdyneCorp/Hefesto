@@ -54,7 +54,9 @@ def window(x, y, a, b):
     return xs, ys
 
 import cmath
-F = [10 ** (i / 100) for i in range(801)]
+import decimal
+decimal.getcontext().prec = 40
+F = [float(decimal.Decimal(10) ** (decimal.Decimal(i) / 100)) for i in range(801)]
 H = {"h1": [1000 / complex(1, f / 1e3) for f in F], "h3": [1000 / complex(1, f / 1e3) ** 3 for f in F]}
 # The raw file holds these values at %.17e; read them back the same way.
 F = [float(f"{f:.17e}") for f in F]
