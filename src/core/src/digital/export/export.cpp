@@ -25,13 +25,16 @@
 #include "hefesto/lef/write/write.hpp"
 #include "hefesto/version.hpp"
 
+#include "digital/export/bus.hpp"
+
 namespace hefesto::digital::macro {
 
 namespace {
 
-bool is_supply(db::PortUse use) noexcept {
-  return use == db::PortUse::power || use == db::PortUse::ground;
-}
+using detail::Bus;
+using detail::bus_bit;
+using detail::contiguous;
+using detail::is_supply;
 
 std::string_view direction(db::PortClass c) noexcept {
   switch (c) {
@@ -48,48 +51,9 @@ std::string_view direction(db::PortClass c) noexcept {
   return "inout";
 }
 
-// "name[3]" / "name<3>" -> ("name", 3).
-std::optional<std::pair<std::string, long>> bus_bit(const std::string& name) {
-  if (name.size() < 4) {
-    return std::nullopt;
-  }
-  const char close = name.back();
-  const char open = close == ']' ? '[' : (close == '>' ? '<' : '\0');
-  const std::size_t at = open == '\0' ? std::string::npos : name.rfind(open);
-  if (at == std::string::npos || at == 0 || at + 2 > name.size() - 1) {
-    return std::nullopt;
-  }
-  const std::string digits = name.substr(at + 1, name.size() - at - 2);
-  if (digits.empty() || digits.size() > 9 ||
-      !std::all_of(digits.begin(), digits.end(), [](char c) { return c >= '0' && c <= '9'; })) {
-    return std::nullopt;
-  }
-  return std::pair{name.substr(0, at), std::stol(digits)};
-}
-
-struct Bus {
-  std::vector<std::pair<long, const Port*>> bits;
-};
-
-bool contiguous(const Bus& bus) {
-  std::set<long> indices;
-  std::set<db::PortClass> classes;
-  for (const auto& [index, port] : bus.bits) {
-    indices.insert(index);
-    classes.insert(port->port_class);
-  }
-  return indices.size() == bus.bits.size() && classes.size() == 1 &&
-         *indices.rbegin() - *indices.begin() + 1 == static_cast<long>(indices.size());
-}
-
 // The non-supply entries of the module in order of their lowest port index.
 std::vector<std::string> signal_entries(const std::vector<Port>& ports) {
-  std::map<std::string, Bus> buses;
-  for (const Port& p : ports) {
-    if (const auto bit = bus_bit(p.name); bit && !is_supply(p.use)) {
-      buses[bit->first].bits.emplace_back(bit->second, &p);
-    }
-  }
+  std::map<std::string, Bus> buses = detail::signal_buses(ports);
   std::set<std::string> written;
   std::vector<std::string> out;
   for (const Port& p : ports) {
@@ -107,12 +71,7 @@ std::vector<std::string> signal_entries(const std::vector<Port>& ports) {
       continue;
     }
     if (written.insert(bit->first).second) {
-      long msb = bus.bits.front().first;
-      long lsb = msb;
-      for (const auto& b : bus.bits) {
-        msb = std::max(msb, b.first);
-        lsb = std::min(lsb, b.first);
-      }
+      const auto [msb, lsb] = detail::bus_range(bus);
       out.push_back(std::string{direction(p.port_class)} + " [" + std::to_string(msb) + ":" + std::to_string(lsb) +
                     "] " + bit->first);
     }

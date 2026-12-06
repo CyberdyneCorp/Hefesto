@@ -7,7 +7,7 @@
 //
 //   block export <cell> <folder> [-full] [-pinonly] [-spice <file>] [-supply <net>]...
 //                         -> the package folder <folder>/<cell>
-//   block symbol <name>   -> CORE-NOTIMPL-012 (task 12.3, not landed)
+//   block symbol <name>   -> {pins {{<pin> <side>} ...} template <netlist template>}
 //
 // Pre-export warnings are emitted as warnings (DIGITAL-EXPORT-004); an
 // error refuses the export and writes nothing. Desktop only.
@@ -23,7 +23,10 @@
 #include "hefesto/cmd/dispatcher.hpp"
 #include "hefesto/digital/codes.hpp"
 #include "hefesto/digital/export/cli.hpp"
+#include "hefesto/digital/block/store/store.hpp"
 #include "hefesto/digital/export/export.hpp"
+#include "hefesto/digital/export/symbol.hpp"
+#include "hefesto/digital/netlist/netlist.hpp"
 #include "hefesto/editor/editor_state.hpp"
 #include "hefesto/ui/line.hpp"
 
@@ -99,15 +102,57 @@ CommandResult export_cmd(CommandContext& ctx, const Invocation& inv) {
   return CommandResult::success(Value{(platform::Path{args->folder} / args->cell).generic_string()});
 }
 
-std::string braced(const std::string& word) {
-  return "{" + word + "}";
+// The block's schematic symbol (task 12.3). The call order is the black-box
+// port order of LVS when the block's views give one, else port index order.
+CommandResult symbol_cmd(CommandContext& ctx, const Invocation& inv) {
+  if (inv.args.size() != 2) {
+    return usage("Usage: block symbol <name>");
+  }
+  editor::EditorState* ed = ctx.editor();
+  if (ed == nullptr) {
+    return fail(diag::make(codes::kBadName, "No layout session to read block " + inv.args[1] + " in."));
+  }
+  auto cell = loaded_block_cell(*ed, inv.args[1]);
+  if (!cell) {
+    return fail(cell.error());
+  }
+  std::vector<std::string> order;
+  BlockStore& store = block_store(*ed);
+  if (const BlockRecord* record = store.find(inv.args[1])) {
+    if (auto box = netlist::blackbox_ports(store, *record); box.ok()) {
+      order = box.value().ports;
+    }
+  }
+  const macro::Symbol symbol = macro::make_symbol(inv.args[1], macro::cell_ports(*cell.value()), order);
+  Value::List pins;
+  for (const macro::SymbolPin& pin : symbol.pins) {
+    pins.emplace_back(Value::List{Value{pin.name}, Value{std::string{macro::pin_side_name(pin.side)}}});
+  }
+  return CommandResult::success(
+      Value{Value::List{Value{"pins"}, Value{std::move(pins)}, Value{"template"}, Value{symbol.netlist_template}}});
+}
+
+// One word of a command line split with Magic's ParsSplit rules (ui/line.hpp):
+// double-quoted, with `"` and `\` escaped. Braces do not quote there.
+std::string quoted(const std::string& word) {
+  if (!word.empty() && word.find_first_of(" \t\"';\\") == std::string::npos) {
+    return word;
+  }
+  std::string out = "\"";
+  for (const char c : word) {
+    if (c == '"' || c == '\\') {
+      out += '\\';
+    }
+    out += c;
+  }
+  return out + "\"";
 }
 
 }  // namespace
 
 std::vector<Subcommand> block_export_subcommands() {
   return {
-      {"symbol", "<name>", not_implemented_handler("block", "symbol")},
+      {"symbol", "<name>", symbol_cmd},
       {"export", "<cell> <folder> [-full] [-pinonly] [-spice <file>] [-supply <net>]...", export_cmd},
   };
 }
@@ -121,12 +166,16 @@ int run_cli_macro_export(const macro::CliMacroExportOptions& options, editor::Ed
   const auto ok = [](const std::vector<cmd::CommandResult>& results) {
     return !results.empty() && results.back().ok();
   };
+  // Origin::cli: a command-line request reads <cell>.mag from the working
+  // directory. With Origin::script the name was resolved against the last
+  // sourced script's folder, so the cell was not found when $HOME (the
+  // startup file's folder) did not exist (DF-MS-07 replay).
   if (editor.cells.find(options.cell) == nullptr &&
-      !ok(ui::run_command_line(dispatcher, "load " + detail::braced(options.cell), cmd::Origin::script))) {
+      !ok(ui::run_command_line(dispatcher, "load " + detail::quoted(options.cell), cmd::Origin::cli))) {
     return 1;
   }
-  const std::string line = "block export " + detail::braced(options.cell) + " " + detail::braced(options.dir);
-  return ok(ui::run_command_line(dispatcher, line, cmd::Origin::script)) ? 0 : 1;
+  const std::string line = "block export " + detail::quoted(options.cell) + " " + detail::quoted(options.dir);
+  return ok(ui::run_command_line(dispatcher, line, cmd::Origin::cli)) ? 0 : 1;
 }
 
 }  // namespace hefesto::digital
