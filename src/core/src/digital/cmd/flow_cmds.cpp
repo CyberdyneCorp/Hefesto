@@ -15,9 +15,12 @@ std::vector<Subcommand> flow_subcommand_table() {
   const auto stub = [](std::string_view name) { return not_implemented_handler("flow", std::string{name}); };
   return {
       {"install", "add|remove|list|check ...", stub("install")},
-      {"design", "new <dir>", stub("design")},
-      {"config", "get|set <key> [<value>]", stub("config")},
-      {"macro", "add <block> [<instance> <x> <y> <orientation>]", stub("macro")},
+      {"design", "new <dir> [-name <n>] [-verilog <file>]... [-clock-port <port>] [-clock-period <ns>] [-yaml]",
+       flow_config_handler("design")},
+      {"config", "get|set <key> [<value>] [-design <dir> | -config <file>] [-version <v>]",
+       flow_config_handler("config")},
+      {"macro", "add <block> [<instance> <x> <y> <orientation>] [-design <dir> | -config <file>]",
+       flow_config_handler("macro")},
       {"run", "<design dir> [-tag <tag>] [-flow <name>] [-from <step>] [-to <step>] [-skip <step>]... [-only <step>] "
               "[-j <n>] [-pdk <variant>] [-scl <library>]",
        stub("run")},
