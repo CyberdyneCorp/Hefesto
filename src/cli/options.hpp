@@ -17,6 +17,7 @@
 #include "hefesto/diag/format.hpp"
 #include "hefesto/tapeout/shuttle/cmd/commands.hpp"
 #include "hefesto/digital/cmd/commands.hpp"
+#include "signoff_mode.hpp"
 
 namespace hefesto::cli {
 
@@ -90,6 +91,11 @@ struct Options {
   /// project (--project or the current folder) and exit 0, or 1 on failure
   /// (digital-flow-block-import "Block commands", Q-DIGITAL-11).
   std::optional<digital::CliBlockImportOptions> block_import;
+  /// --signoff <file> [--profile <id|file>] [--out <dir>]: run the sign-off
+  /// checklist headless and exit 0 (ready), 1 (not ready), 2 (usage or input
+  /// error) or 3 (incomplete) (tapeout-signoff-checklist "Sign-off command
+  /// and headless mode", Q-TAPEOUT-67).
+  std::optional<SignoffModeOptions> signoff;
   diag::Format diagnostics = diag::Format::text;
   std::optional<std::filesystem::path> log_dir;
   bool no_log = false;

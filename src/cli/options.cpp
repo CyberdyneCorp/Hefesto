@@ -29,6 +29,7 @@ class ArgParser {
     check_shuttle();
     check_netlist();
     check_block_import();
+    check_signoff();
     return std::move(result_);
   }
 
@@ -60,6 +61,9 @@ class ArgParser {
   }
 
   void parse_option(std::string_view arg) {
+    if (parse_signoff_option(arg)) {  // --signoff, --profile, --out
+      return;
+    }
     if (parse_flag(arg)) {
       return;
     }
@@ -122,6 +126,42 @@ class ArgParser {
     } else if (netlist_ != NetlistRequest{}) {
       fail("-o, --lvs and --pdk need --netlist");
     }
+  }
+
+  // --signoff <file>, --profile and --out (tapeout-signoff-checklist "Sign-off
+  // command and headless mode"); false when `arg` is none of them.
+  bool parse_signoff_option(std::string_view arg) {
+    if (is_option(arg, "--signoff")) {
+      set_value(arg, "--signoff", [this](std::string_view v) { signoff_.input = std::filesystem::path{v}; });
+      signoff_given_ = true;
+    } else if (is_option(arg, "--profile")) {
+      set_value(arg, "--profile", [this](std::string_view v) { signoff_.profile = std::string{v}; });
+    } else if (is_option(arg, "--out")) {
+      set_value(arg, "--out", [this](std::string_view v) { signoff_.out = std::filesystem::path{v}; });
+    } else {
+      return false;
+    }
+    return true;
+  }
+
+  // --signoff takes no scripts, layout files or other modes; --profile and
+  // --out need it.
+  void check_signoff() {
+    if (result_.error) {
+      return;
+    }
+    const Options& o = result_.options;
+    if (!signoff_given_) {
+      if (signoff_ != SignoffModeOptions{}) {
+        fail("--profile and --out need --signoff");
+      }
+      return;
+    }
+    if (!o.sources.empty() || !o.files.empty() || o.magic_mode || o.netlist || o.shuttle || o.block_import) {
+      fail("--signoff takes no scripts, layout files, --magic, --netlist, --shuttle or --block-import");
+      return;
+    }
+    result_.options.signoff = signoff_;
   }
 
   // --shuttle, --top, --slot, --zip and --draft; false when `arg` is none
@@ -284,6 +324,8 @@ class ArgParser {
   NetlistRequest netlist_;
   bool shuttle_given_ = false;
   tapeout::shuttle::CliShuttleOptions shuttle_;
+  bool signoff_given_ = false;
+  SignoffModeOptions signoff_;
   ParsedArgs result_;
 };
 
@@ -314,6 +356,7 @@ std::string usage_text() {
          "       hefesto-cli [options] --shuttle <profile> -o <folder> [--top <cell>] [--slot <name>]\n"
          "                   [--zip <file>] [--draft]\n"
          "       hefesto-cli [options] --block-import <source> [--name <n>]\n"
+         "       hefesto-cli [options] --signoff <file> [--profile <id|file>] [--out <dir>]\n"
          "       hefesto-cli mcp [enable|disable|status] --project <dir> ...\n"
          "                   MCP server for external agents ('hefesto-cli mcp --help')\n"
          "\n"
