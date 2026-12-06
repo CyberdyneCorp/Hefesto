@@ -49,6 +49,13 @@ std::vector<std::pair<std::string, platform::Path>> files_with(platform::FileSys
   return out;
 }
 
+/// A string member, or empty when missing or of another type (json.value()
+/// would throw on a wrong-typed member).
+std::string string_or_empty(const nlohmann::json& json, std::string_view key) {
+  const auto it = json.find(key);
+  return it != json.end() && it->is_string() ? it->get<std::string>() : std::string{};
+}
+
 ReportSummary summary_of(std::string id, const diag::Outcome<std::string>& text) {
   ReportSummary s{std::move(id), {}, {}, {}};
   if (!text) {
@@ -56,9 +63,9 @@ ReportSummary summary_of(std::string id, const diag::Outcome<std::string>& text)
   }
   const auto json = nlohmann::json::parse(text.value(), nullptr, false);
   if (json.is_object()) {
-    s.time = json.value("time", std::string{});
-    s.process = json.value("process", std::string{});
-    s.signal = json.value("signal", std::string{});
+    s.time = string_or_empty(json, "time");
+    s.process = string_or_empty(json, "process");
+    s.signal = string_or_empty(json, "signal");
   }
   return s;
 }
@@ -100,9 +107,14 @@ platform::Path Store::pending_dir() const {
   return dir_ / "pending";
 }
 
+void Store::set_in_use(InUse in_use) {
+  in_use_ = std::move(in_use);
+}
+
 void Store::remove_if_stale(const platform::Path& path) {
-  // A record a day old cannot belong to a running process that has not
-  // crashed for a day: it was left by a process killed without a crash.
+  // Reached only for a record no live process holds (in_use_): an empty one
+  // a day old was left by a process killed without a crash. The day also
+  // covers records of builds that did not lock them.
   const auto modified = fs_.modified_time(path);
   if (modified && std::filesystem::file_time_type::clock::now() - *modified > std::chrono::hours{24}) {
     (void)fs_.remove(path);
@@ -113,42 +125,49 @@ platform::Path Store::report_path(std::string_view id) const {
   return pending_dir() / (std::string{id} + std::string{kJsonSuffix});
 }
 
+void Store::process_one(const std::string& id, const platform::Path& path, const BuildInfo& build,
+                        const Symbolizer& symbolizer, std::vector<diag::Diagnostic>& out) {
+  if (in_use_ && in_use_(path)) {
+    return;  // a live process holds it: still running, or writing its crash right now
+  }
+  const auto bytes = fs_.read_at_most(path, kRawRecordSize + 1);
+  if (!bytes || bytes.value().empty()) {
+    remove_if_stale(path);  // a process killed without a crash
+    return;
+  }
+  const auto record = validate_raw(std::as_bytes(std::span{bytes.value().data(), bytes.value().size()}));
+  if (!record) {
+    out.push_back(record.error());
+    (void)fs_.remove(path);
+    return;
+  }
+  const platform::Path retry = pending_dir() / (id + std::string{kRetrySuffix});
+  auto report = build_report(record.value(), build, symbolizer, id);
+  if (!report) {
+    out.push_back(report.error());
+    if (fs_.exists(retry)) {  // kept for one more launch already
+      (void)fs_.remove(path);
+      (void)fs_.remove(retry);
+    } else {
+      (void)fs_.write_atomic(retry, "");
+    }
+    return;
+  }
+  if (auto written = fs_.write_atomic(report_path(id), report.value()); !written) {
+    out.push_back(diag::make(codes::kStoreIo, "crash report not written: " + written.error().text));
+    return;
+  }
+  (void)fs_.remove(path);
+  (void)fs_.remove(retry);
+}
+
 std::vector<diag::Diagnostic> Store::process_pending(const BuildInfo& build, const Symbolizer& symbolizer,
                                                      std::string_view own_id) {
   std::vector<diag::Diagnostic> out;
   for (const auto& [id, path] : files_with(fs_, pending_dir(), kRawSuffix)) {
-    if (id == own_id) {
-      continue;
+    if (id != own_id) {
+      process_one(id, path, build, symbolizer, out);
     }
-    const auto bytes = fs_.read_at_most(path, kRawRecordSize + 1);
-    if (!bytes || bytes.value().empty()) {
-      remove_if_stale(path);  // a running process's record, or one killed without a crash
-      continue;
-    }
-    const auto record = validate_raw(std::as_bytes(std::span{bytes.value().data(), bytes.value().size()}));
-    if (!record) {
-      out.push_back(record.error());
-      (void)fs_.remove(path);
-      continue;
-    }
-    const platform::Path retry = pending_dir() / (id + std::string{kRetrySuffix});
-    auto report = build_report(record.value(), build, symbolizer, id);
-    if (!report) {
-      out.push_back(report.error());
-      if (fs_.exists(retry)) {  // kept for one more launch already
-        (void)fs_.remove(path);
-        (void)fs_.remove(retry);
-      } else {
-        (void)fs_.write_atomic(retry, "");
-      }
-      continue;
-    }
-    if (auto written = fs_.write_atomic(report_path(id), report.value()); !written) {
-      out.push_back(diag::make(codes::kStoreIo, "crash report not written: " + written.error().text));
-      continue;
-    }
-    (void)fs_.remove(path);
-    (void)fs_.remove(retry);
   }
   auto capped = enforce_cap();
   out.insert(out.end(), capped.begin(), capped.end());

@@ -16,6 +16,7 @@
 
 #include <chrono>
 #include <cstddef>
+#include <functional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -49,12 +50,18 @@ class Store {
   /// `crash_dir` is <app state>/CrashReports.
   Store(platform::FileSystem& fs, platform::Path crash_dir);
 
+  /// True when a live process holds the raw record at the path (its crash
+  /// handler keeps an exclusive lock on it: platform_ops::record_in_use).
+  using InUse = std::function<bool(const platform::Path&)>;
+  /// Without it every record counts as not held.
+  void set_in_use(InUse in_use);
+
   /// Builds a report from each raw record but `own_id`'s (this process's
-  /// open record): a valid record becomes <id>.json and its raw file is
-  /// deleted; an invalid one is deleted with its OPS-CRASH code; an empty
-  /// one (a process that is still running, or was killed) is left alone
-  /// until it is a day old. Then applies the cap of 20. Returns the
-  /// diagnostics.
+  /// open record) and those a live process holds (set_in_use): a valid
+  /// record becomes <id>.json and its raw file is deleted; an invalid one
+  /// is deleted with its OPS-CRASH code; an empty one (a process killed
+  /// without a crash) is left alone until it is a day old. Then applies the
+  /// cap of 20. Returns the diagnostics.
   [[nodiscard]] std::vector<diag::Diagnostic> process_pending(const BuildInfo& build, const Symbolizer& symbolizer,
                                                               std::string_view own_id);
 
@@ -80,10 +87,13 @@ class Store {
   [[nodiscard]] platform::Path report_path(std::string_view id) const;
   [[nodiscard]] std::vector<diag::Diagnostic> enforce_cap();
   void remove_if_stale(const platform::Path& path);
+  void process_one(const std::string& id, const platform::Path& path, const BuildInfo& build,
+                   const Symbolizer& symbolizer, std::vector<diag::Diagnostic>& out);
   [[nodiscard]] diag::Outcome<std::vector<ReportSummary>> summaries();
 
   platform::FileSystem& fs_;
   platform::Path dir_;
+  InUse in_use_;
 };
 
 }  // namespace hefesto::ops::crash

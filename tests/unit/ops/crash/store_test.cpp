@@ -14,6 +14,8 @@
 #include <chrono>
 #include <cstdio>
 #include <cstring>
+#include <filesystem>
+#include <fstream>
 #include <string>
 #include <vector>
 
@@ -22,6 +24,8 @@
 #include "hefesto/ops/crash/report.hpp"
 #include "hefesto/ops/crash/store.hpp"
 #include "hefesto/platform/file_system.hpp"
+
+#include <unistd.h>
 
 namespace crash = hefesto::ops::crash;
 namespace platform = hefesto::platform;
@@ -96,6 +100,18 @@ TEST_CASE("show returns the exact stored bytes; delete and delete all remove the
   CHECK(store.list().value().empty());
 }
 
+// Regression (review of PR #189, finding 2): a wrong-typed member of a stored
+// report threw nlohmann::type_error out of `crashreport list`.
+TEST_CASE("a stored report with wrong-typed members lists with empty fields", STORE_TAGS) {
+  platform::MemoryFileSystem fs;
+  crash::Store store{fs, kDir};
+  REQUIRE(store.add(id_of(1), R"({"format":"hefesto-crash/1","time":7,"process":["x"],"signal":null})").empty());
+  const auto reports = store.list();
+  REQUIRE(reports.ok());
+  REQUIRE(reports.value().size() == 1);
+  CHECK(reports.value().front() == crash::ReportSummary{id_of(1), "", "", ""});
+}
+
 TEST_CASE("a sent report is deleted and only its id is kept for 90 days", STORE_TAGS) {
   platform::MemoryFileSystem fs;
   crash::Store store{fs, kDir};
@@ -147,6 +163,29 @@ TEST_CASE("the next launch builds reports from raw records", STORE_TAGS) {
   CHECK(fs.exists(pending / (id_of(4) + ".raw")));
   const crash::NullSymbolizer symbolizer;
   CHECK(store.show(id_of(1)).value() == crash::build_report(crash::synthetic_record(), {}, symbolizer, id_of(1)).value());
+}
+
+// Regression (review of PR #189, finding 3): the empty record of a session
+// open for more than a day was deleted by any other launch, so its crash
+// later went to an unlinked file.
+TEST_CASE("an old empty record a live process holds is kept; an unheld one is removed", STORE_TAGS) {
+  const auto root = std::filesystem::temp_directory_path() / ("hefesto-ops-store-held-" + std::to_string(::getpid()));
+  std::filesystem::remove_all(root);
+  std::filesystem::create_directories(root / "pending");
+  const auto held = root / "pending" / (id_of(1) + ".raw");
+  const auto dead = root / "pending" / (id_of(2) + ".raw");
+  for (const auto& path : {held, dead}) {
+    std::ofstream{path};
+    std::filesystem::last_write_time(path, std::filesystem::file_time_type::clock::now() - std::chrono::hours{48});
+  }
+  platform::LocalFileSystem fs;
+  crash::Store store{fs, root};
+  store.set_in_use([&](const platform::Path& path) { return path == held; });
+  const crash::NullSymbolizer none;
+  CHECK(store.process_pending(crash::BuildInfo{}, none, "").empty());
+  CHECK(std::filesystem::exists(held));
+  CHECK_FALSE(std::filesystem::exists(dead));
+  std::filesystem::remove_all(root);
 }
 
 TEST_CASE("report ids are 32 lower-case hexadecimal digits", STORE_TAGS) {

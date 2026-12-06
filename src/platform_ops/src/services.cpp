@@ -12,6 +12,7 @@
 
 #include "hefesto/ops/crash/report.hpp"
 #include "hefesto/ops/crash/store.hpp"
+#include "hefesto/ops/ports.hpp"
 #include "hefesto/ops/state.hpp"
 #include "hefesto/platform/file_system.hpp"
 #include "hefesto/platform_ops/crash_handler.hpp"
@@ -49,6 +50,7 @@ void build_pending_reports(const platform::Path& state) {
   }
   platform::LocalFileSystem fs;
   ops::crash::Store store{fs, ops::crash_reports_dir(state)};
+  store.set_in_use([](const platform::Path& path) { return record_in_use(path); });
   (void)store.process_pending(build, *make_dladdr_symbolizer(), current_report_id());
   (void)store.prune(std::chrono::system_clock::now());
 }
@@ -68,6 +70,7 @@ void install_process_services(ops::ProcessKind kind) noexcept {
     const platform::Path state = ops::state_dir();
     build_pending_reports(state);
     install_crash_handler(kind, ops::CrashConfig{ops::crash_pending_dir(state), {}, std::string{version()}});
+    ops::set_module_refresh(&refresh_modules);
     std::atexit([] { uninstall_crash_handler(); });
   } catch (...) {
     // Operations services never stop the process from starting.

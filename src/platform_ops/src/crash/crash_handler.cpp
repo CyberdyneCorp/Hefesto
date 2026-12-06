@@ -24,6 +24,7 @@
 
 #include <execinfo.h>
 #include <fcntl.h>
+#include <sys/file.h>
 #include <sys/resource.h>
 #include <unistd.h>
 
@@ -47,6 +48,7 @@ std::array<struct sigaction, kSignals.size()> g_previous{};
 alignas(16) std::array<char, kAltStackSize> g_alt_stack{};
 std::atomic<bool> g_installed{false};
 std::atomic<bool> g_in_handler{false};
+std::atomic<bool> g_record_written{false};
 std::atomic<bool> g_uncaught_exception{false};
 std::atomic<std::uint32_t> g_ring_next{0};
 std::array<std::atomic<std::uint64_t>, ops::crash::kMaxCodes> g_ring{};
@@ -134,10 +136,23 @@ void restore_previous() noexcept {
   }
 }
 
+/// A second thread crashing while the first writes the record waits (at
+/// most about 2 s) before handing its signal on, so the default action does
+/// not end the process in the middle of the first thread's pwrite.
+void wait_for_record() noexcept {
+  const timespec step{0, 10 * 1000 * 1000};
+  for (int i = 0; i < 200 && !g_record_written.load(std::memory_order_acquire); ++i) {
+    nanosleep(&step, nullptr);
+  }
+}
+
 void on_signal(int sig, siginfo_t* /*info*/, void* /*context*/) {
   const int saved_errno = errno;
   if (!g_in_handler.exchange(true)) {
     write_record(sig);
+    g_record_written.store(true, std::memory_order_release);
+  } else {
+    wait_for_record();
   }
   // Hand the signal on: the previous handler (the OS crash reporter, a
   // chained handler) or the default action, so the process dies with it.
@@ -236,6 +251,9 @@ void install_crash_handler(ProcessKind kind, const CrashConfig& config) noexcept
       g_id.clear();
       return;
     }
+    // Held until the process ends (the kernel drops it then): another
+    // launch's Store skips a locked record however old it is.
+    (void)flock(g_fd, LOCK_EX | LOCK_NB);
     prepare_record(kind, config);
     install_signals();
   } catch (...) {
@@ -256,6 +274,16 @@ void uninstall_crash_handler() noexcept {
   }
 }
 
+bool record_in_use(const platform::Path& path) noexcept {
+  const int fd = open(path.c_str(), O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
+  if (fd < 0) {
+    return false;
+  }
+  const bool held = flock(fd, LOCK_EX | LOCK_NB) != 0 && errno == EWOULDBLOCK;
+  close(fd);  // also drops the lock this call may have taken
+  return held;
+}
+
 std::string current_report_id() {
   return g_installed.load() ? g_id : std::string{};
 }
@@ -267,9 +295,16 @@ void note_code(std::uint32_t code_index, diag::Severity severity) noexcept {
 }
 
 void refresh_modules() noexcept {
-  if (g_installed.load()) {
-    g_record.body.header.module_count = static_cast<std::uint32_t>(detail::capture_modules(g_record.body.modules));
+  if (!g_installed.load() || g_in_handler.load()) {
+    return;
   }
+  // A crash during the refresh records no modules rather than a half-written table.
+  auto& header = g_record.body.header;
+  header.module_count = 0;
+  std::atomic_signal_fence(std::memory_order_seq_cst);
+  const auto count = static_cast<std::uint32_t>(detail::capture_modules(g_record.body.modules));
+  std::atomic_signal_fence(std::memory_order_seq_cst);
+  header.module_count = count;
 }
 
 diag::DiagnosticSink& crash_code_sink() noexcept {

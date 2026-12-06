@@ -29,6 +29,7 @@
 #include "hefesto/diag/diagnostic.hpp"
 #include "hefesto/diag/sink.hpp"
 #include "hefesto/ops/ports.hpp"
+#include "hefesto/platform/file_system.hpp"
 
 namespace hefesto::platform_ops {
 
@@ -43,6 +44,11 @@ void install_crash_handler(ProcessKind kind, const CrashConfig& config) noexcept
 /// Clean exit: restores the previous handlers, closes the record file and
 /// deletes it (it is empty).
 void uninstall_crash_handler() noexcept;
+
+/// True when a live process's crash handler holds the raw record at `path`
+/// (it keeps an exclusive flock on its record until it exits); the Store
+/// skips such records (ops::crash::Store::set_in_use).
+[[nodiscard]] bool record_in_use(const platform::Path& path) noexcept;
 
 /// The id of this process's record ("" when no handler is installed).
 [[nodiscard]] std::string current_report_id();
