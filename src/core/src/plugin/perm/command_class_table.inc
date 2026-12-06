@@ -6,7 +6,8 @@
 // differs, sorted by (command, subcommand). Read by perm/command_class.cpp:
 // HEFESTO_COMMAND_CLASS(command, subcommand, class, target) with target the
 // argument index of a file-write command's output path (-1: it cannot be
-// determined statically, so plugins are refused). Commands whose name starts
+// determined statically, so plugins are refused; kTargetLastArg: the last
+// argument). Commands whose name starts
 // with '*' (the test commands) are denied by rule and not listed. A command
 // added to the command API must get a row here: the enumeration test in
 // tests/unit/plugin/perm/command_class_test.cpp fails until it has one.
@@ -85,7 +86,8 @@ HEFESTO_COMMAND_CLASS("element", "", mutate, -1)
 HEFESTO_COMMAND_CLASS("erase", "", mutate, -1)
 HEFESTO_COMMAND_CLASS("exit", "", denied, -1)
 HEFESTO_COMMAND_CLASS("expand", "", mutate, -1)
-HEFESTO_COMMAND_CLASS("export", "", file_write, -1)
+HEFESTO_COMMAND_CLASS("export", "", file_write, kTargetLastArg)
+HEFESTO_COMMAND_CLASS("export", "-list", read, -1)
 HEFESTO_COMMAND_CLASS("export3d", "", file_write, 0)
 HEFESTO_COMMAND_CLASS("ext", "", file_write, -1)
 HEFESTO_COMMAND_CLASS("ext2sim", "", file_write, -1)
@@ -133,6 +135,7 @@ HEFESTO_COMMAND_CLASS("id", "", mutate, -1)
 HEFESTO_COMMAND_CLASS("identify", "", mutate, -1)
 HEFESTO_COMMAND_CLASS("imacro", "", denied, -1)
 HEFESTO_COMMAND_CLASS("import", "", mutate, -1)
+HEFESTO_COMMAND_CLASS("import", "-list", read, -1)
 HEFESTO_COMMAND_CLASS("instance", "", mutate, -1)
 HEFESTO_COMMAND_CLASS("instance", "list", read, -1)
 HEFESTO_COMMAND_CLASS("iroute", "", mutate, -1)

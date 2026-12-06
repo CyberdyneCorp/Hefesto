@@ -60,8 +60,13 @@ struct ClassEntry {
   std::string_view command;
   std::string_view subcommand;  // "" for the command's own row
   CommandClass cls = CommandClass::mutate;
-  int target_arg = -1;  // file-write: index in Invocation::args of the output path; -1: undeterminable
+  int target_arg = -1;  // file-write: index in Invocation::args of the output path; -1: undeterminable;
+                        // kTargetLastArg: the last argument
 };
+
+/// ClassEntry::target_arg of a command whose output path is its last
+/// argument wherever options put it (`export -format <id> [-cell <c>] <file>`).
+inline constexpr int kTargetLastArg = -2;
 
 /// What classify() decided for one invocation.
 struct Classification {

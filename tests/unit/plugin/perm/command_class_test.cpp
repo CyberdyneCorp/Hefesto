@@ -90,6 +90,26 @@ TEST_CASE("Save outside the project", CLASS_TAGS "[PLUGIN-SEC-06]") {
   CHECK(no_grant.error().text.find("project.write") != std::string::npos);
 }
 
+TEST_CASE("Plugin export writes only inside the project", CLASS_TAGS "[PLUGIN-SEC-06]") {
+  // The output path of `export` is its last argument, after any options.
+  test::TestSlot slot;
+  slot->granted.add(perm::Permission{perm::Kind::project_write, {}, false});
+  CHECK(perm::admit(*slot, inv("export", {"-format", "example.rect-csv", "out.csv"}), "/work/chip").ok());
+  CHECK(perm::admit(*slot, inv("export", {"-format", "example.rect-csv", "-cell", "top", "/work/chip/o.csv"}),
+                    "/work/chip")
+            .ok());
+  const auto outside = perm::admit(*slot, inv("export", {"-format", "example.rect-csv", "-cell", "top", "/tmp/o.csv"}),
+                                   "/work/chip");
+  REQUIRE_FALSE(outside.ok());
+  CHECK(outside.error().code == "PLUGIN-SEC-003");
+  CHECK(outside.error().text.find("/tmp/o.csv") != std::string::npos);
+  CHECK(perm::admit(*slot, inv("export", {}), "/work/chip").error().code == "PLUGIN-SEC-003");
+  // `-list` writes nothing.
+  CHECK(perm::classify(inv("export", {"-list"})) == CommandClass::read);
+  CHECK(perm::classify(inv("import", {"-list"})) == CommandClass::read);
+  CHECK(perm::classify(inv("import", {"-format", "example.rect-csv", "a.csv"})) == CommandClass::mutate);
+}
+
 TEST_CASE("inside_project is lexical and refuses the root itself", CLASS_TAGS) {
   CHECK(perm::inside_project("/work/chip/a.gds", "/work/chip"));
   CHECK(perm::inside_project("/work/chip/a.gds", "/work/chip/"));
@@ -149,11 +169,12 @@ TEST_CASE("every registered command has a plugin class", CLASS_TAGS) {
   }
   CHECK(seen > 200);
   CHECK(unclassified.empty());
-  // Every file-write row names a target argument or is refused (-1); every
-  // row's class has a permission except denied.
+  // Every file-write row names a target argument (an index or the last
+  // argument) or is refused (-1); every row's class has a permission except
+  // denied.
   for (const auto& row : table.entries()) {
     INFO(row.command << " " << row.subcommand);
-    CHECK(row.target_arg >= -1);
+    CHECK(row.target_arg >= perm::kTargetLastArg);
     if (row.cls != CommandClass::file_write) {
       CHECK(row.target_arg == -1);
     }

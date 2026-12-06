@@ -85,7 +85,10 @@ hefesto::diag::Diagnostic outside(const abi::PluginSlot& slot, std::string_view 
 
 hefesto::diag::Status check_target(const abi::PluginSlot& slot, const hefesto::cmd::Invocation& invocation,
                                    const ClassEntry* entry, const platform::Path& project_root) {
-  const int index = entry == nullptr ? -1 : entry->target_arg;
+  int index = entry == nullptr ? -1 : entry->target_arg;
+  if (index == kTargetLastArg) {
+    index = static_cast<int>(invocation.args.size()) - 1;
+  }
   if (index < 0 || static_cast<std::size_t>(index) >= invocation.args.size()) {
     return outside(slot, invocation.name, "has no output path that can be checked before it runs");
   }
