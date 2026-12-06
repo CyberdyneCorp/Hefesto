@@ -146,5 +146,21 @@ if(NOT HEFESTO_IS_IOS)
   add_subdirectory(src/simd)
 endif()
 
+# The plugin SDK samples and SDK tests (SDK, m13-plugins design D6, task 4.3): built through the build-tree
+# HefestoPluginSDK package; OFF by default for release builds (the SDK archive ships their sources).
+if(CMAKE_BUILD_TYPE STREQUAL "Release" OR HEFESTO_IS_IOS)
+  set(_hefesto_plugin_samples_default OFF)
+else()
+  set(_hefesto_plugin_samples_default ON)
+endif()
+option(HEFESTO_BUILD_PLUGIN_SAMPLES "Build the plugin SDK samples (plugins/samples) and the SDK tests"
+       ${_hefesto_plugin_samples_default})
+if(HEFESTO_BUILD_PLUGIN_SAMPLES AND TARGET hefesto_plugin_abi AND NOT HEFESTO_IS_IOS)
+  add_subdirectory(plugins/samples)
+  if(HEFESTO_BUILD_TESTS)
+    add_subdirectory(tests/sdk)
+  endif()
+endif()
+
 message(STATUS "Hefesto ${PROJECT_VERSION}: desktop=${HEFESTO_BUILD_DESKTOP} tests=${HEFESTO_BUILD_TESTS} "
                "fuzz=${HEFESTO_BUILD_FUZZ} bench=${HEFESTO_BUILD_BENCH} sanitizers='${HEFESTO_SANITIZERS}'")

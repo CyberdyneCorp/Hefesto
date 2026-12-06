@@ -1,0 +1,12 @@
+{
+  "case": "PLUGIN-SEC-06",
+  "reference": "hand oracle from the spec text (design D22)",
+  "steps": [],
+  "expected": [
+    "the planted library is not loaded"
+  ],
+  "replayed_by": "CTest of LOADER task 6.5 (fixture plugin_fixture_foreign_dep)",
+  "requirements": [
+    "Native plugin hardening on desktop"
+  ]
+}

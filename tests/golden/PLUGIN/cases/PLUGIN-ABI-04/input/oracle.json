@@ -1,0 +1,15 @@
+{
+  "case": "PLUGIN-ABI-04",
+  "reference": "hand oracle from the spec text (design D22)",
+  "steps": [],
+  "expected": [
+    "status HF_E_INTERNAL",
+    "one error diagnostic whose text is `boom`",
+    "the host keeps running"
+  ],
+  "replayed_by": "tests/unit/plugin/sdk_wrapper_test.cpp 'Exception at the boundary' (fixture plugin_fixture_throwing)",
+  "requirements": [
+    "Stable C ABI",
+    "Header-only C++20 wrapper"
+  ]
+}

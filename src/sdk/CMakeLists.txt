@@ -22,3 +22,6 @@ add_library(hefesto::plugin_abi ALIAS hefesto_plugin_abi)
 target_include_directories(hefesto_plugin_abi INTERFACE
   "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>"
   "$<BUILD_INTERFACE:${HEFESTO_PLUGIN_SDK_GENERATED_INCLUDE}>")
+
+# SDK workstream: the build-tree CMake package, pkg-config and the PluginSDK install component.
+include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/HefestoPluginSDKBuild.cmake")

@@ -70,3 +70,9 @@ Design D1 splits the change into rounds R1–R4; the workstreams are the section
 | Q-PLUGIN-26 | Built-in plugins in Hefesto's builds | ambiguity | (a) none in Desktop 1.0; the static table tested with `hello-c` and `hello-cpp`. | plugin-security-and-platforms "Built-in plugin table" | R1 LOADER (6.8) | approved 2026-12-06: (a) |
 | Q-PLUGIN-27 | Script plugin memory measurement | platform | (a) a Tcl allocation-accounting patch with per-plugin accounts; reset on excess. | plugin-security-and-platforms "Script plugin memory accounting" | R2 SCRIPT (13.3) | approved 2026-12-06: (a) |
 | Q-PLUGIN-28 | Snapshot paint query shape | ambiguity | (a) batched pull into the plugin's buffer, canonical tile order, own paint only. | plugin-api "Snapshot paint enumeration" | R1 IO (9.4) | approved 2026-12-06: (a) |
+
+## Entries raised during round 1
+
+| ID | Question | Kind | Approved option | Spec | Implemented by | Status |
+|---|---|---|---|---|---|---|
+| Q-PLUGIN-29 | Code of the wrapper's exception diagnostic | ambiguity | (a) `<PREFIX>-EXCEPTION-001`, severity error, text `what()` or `unknown exception`. | plugin-api "Stable C ABI" (ADDED scenario "Exception that is not a std::exception") | R1 SDK (4.2) | approved 2026-12-06: (a) |

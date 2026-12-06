@@ -321,6 +321,44 @@ The core refuses `kind: native` packages on `ipados-arm64` with `PLUGIN-PLAT-001
 ### Later rounds
 THREAD `post_queue`, `TaskBridge`; FAULT `Counter`, `Breadcrumb`, `last_breadcrumb()`; SCRIPT `ScriptPlugin`; PANEL `panel::Tree`; OVERLAY `overlay::Dataset`; CHECK `CheckRunner`; PDKADAPT `AdapterItems`; PACKAGE `ZipReader`, `ZipWriter`, `Signature`, `Installer`, `Crypto`; CATALOG `CatalogIndex`, `Updater`; SHELL `PluginManagerModel`, `ConsentModel`. Each workstream records its as-landed contract in "As-landed scaffold contracts" (added by SCAFFOLD).
 
+### As landed (R1): SDK
+- `src/sdk/include/hefesto/plugin.hpp`. It provides `hf::Status`, `hf::Result<T>` (with `Result<void>`; a result built from `Status::ok` reports `internal`), `hf::Value` (none/int/double/bool/string/list), the move-only `hf::Snapshot` (owning from `Host::snapshot()`, borrowed in an exporter) and `hf::PaintIter` (with `next(span)` and the range `batches(buffer)`), plus `hf::IStream`, `hf::OStream`, `hf::Host` (`emit`, `run`, `snapshot`, `has`), `hf::Call` (lookup by name), `hf::CommandBuilder` (`arg_<type>(name[, default])`, `mutates`, `help`, `arg_help`, `handler`), `hf::Format`, and `hf::Plugin(prefix)` with `add`, `add_importer` and `add_exporter`. `HF_PLUGIN(Class)` uses plugin.h's `HF_PLUGIN_ENTRY`.
+- **Visibility.** The whole `hf` namespace sits under `#pragma GCC visibility push(hidden)`, so no wrapper symbol is exported even without visibility flags. The CTest `plugin.sdk.no_wrapper_exports` checks this.
+- **Exceptions.** An exception that escapes a callback becomes `HF_E_INTERNAL` with the diagnostic `<PREFIX>-EXCEPTION-001` and the text `what()` (`unknown exception` for a non-`std::exception`). The conversion is compiled out without `__cpp_exceptions`.
+- **One instance per plugin class per process.** Each plugin class gets one instance per process (the library is never unloaded). `init` clears the class's records before registering again.
+- **CMake package.** `src/sdk/cmake/HefestoPluginSDKConfig.cmake.in` defines the IMPORTED INTERFACE target `Hefesto::PluginSDK`. `HefestoPluginSDKFunctions.cmake` provides `hefesto_add_plugin(<target> MANIFEST … SOURCES … [OUTPUT_NAME] [STAGING_DIR])`, which builds a MODULE with C11/C++20 and hidden visibility. The macOS suffix is `.dylib`. The export list (`-exported_symbols_list`) or version script exports only `hf_plugin_entry`. The function reads `id` and `version` from the manifest with `string(JSON)`, stages the plugin in installed form at `<staging>/<id>/<version>/{plugin.json,bin/<platform>/lib<name>.<ext>}`, and stops the configure step if `entry.<platform>` names another file. It adds the test `<target>_check_exports` (`HefestoCheckExports.cmake`: `nm -gU` or `nm -D --defined-only`).
+- **Build and install.** `HefestoPluginSDKBuild.cmake` is included from `src/sdk/CMakeLists.txt`. It writes the build-tree package to `${HEFESTO_PLUGIN_SDK_BUILD_CONFIG_DIR}` (`<build>/sdk/cmake`) and the install component `PluginSDK` (EXCLUDE_FROM_ALL). The SDK version is `HF_API_VERSION_MAJOR.MINOR.0` with SameMajorVersion compatibility. The pkg-config file is `src/sdk/pkgconfig/hefesto-plugin.pc.in`.
+- **Samples option.** `HEFESTO_BUILD_PLUGIN_SAMPLES` defaults to ON, and to OFF for `CMAKE_BUILD_TYPE=Release` and iPadOS. It adds `plugins/samples` and `tests/sdk`.
+- **Tests (`tests/sdk/`).** `fake_host.hpp` is an in-process host-table stand-in. It records diagnostics, registrations and `run_command` lines, serves memory streams, and serves snapshot paint (`snapshot_tech` is `LIST[LIST[name plane]…]`, the core's `[[name plane type contact] …]` shape). On top of it:
+  - `hefesto_plugin_sdk_tests` covers the wrapper, PLUGIN-ABI-04, hello-c and hello-cpp, and rect-csv-io.
+  - `plugin.sdk.header_matrix.<default|gcc|clang>` is PLUGIN-SDK-02. It covers plugin.h as C11 and C++20, and plugin.hpp with exceptions on and off and with `-fno-rtti`, at `-Wall -Wextra -pedantic -Werror`.
+  - `plugin.sdk.out_of_tree` is PLUGIN-SDK-01. It installs the `PluginSDK` component into `<build>/tests/sdk/out_of_tree/sdk-prefix` and builds `samples/hello-cpp` from that prefix alone, with no package registry.
+  - `fuzz_plugin_rect_csv` includes the sample source as a built-in (`HF_BUILTIN_PREFIX=example`) and runs it against the fake host.
+
+### As landed (R1): SAMPLES
+- **Samples.** All three are in `plugins/samples/`; each has a standalone CMakeLists, `plugin.json`, `LICENSE` (Apache-2.0) and `README.md`. They are staged under `${HEFESTO_PLUGIN_SAMPLES_ROOT}` (`<build>/plugins/samples`):
+
+  | Target | Library | Id | Prefix |
+  |---|---|---|---|
+  | `plugin_sample_hello_c` | `libhello` | `org.hefesto.samples.hello-c` | `hello` |
+  | `plugin_sample_hello_cpp` | `libhellocpp` | `org.hefesto.samples.hello-cpp` | `hellocpp` |
+  | `plugin_sample_rect_csv_io` | `librectcsv` | `org.hefesto.samples.rect-csv-io` | `example`; format `example.rect-csv` |
+
+  Each also has a static built-in `plugin_sample_<name>_builtin`, compiled with `HF_BUILTIN_PREFIX` (entry `hf_plugin_entry_hello`, `_hellocpp` or `_example`), for LOADER's `plugin_builtin_test_host`.
+- **rect-csv-io.** `src/rect_csv.hpp` is the host-free bounded reader and writer. The codes are `EXAMPLE-CSV-001` (line > 4096 bytes; a CR before the LF does not count), `-002` (more than 1 000 000 rows, on import and export), `-003` (field count), `-004` (coordinate not a decimal integer within ±10^9), `-005` (empty rectangle), `-006` (layer name not 1–64 bytes of `[A-Za-z0-9_.+-]`) and `-007` (stream error). Rows are painted with `box <x1>i <y1>i <x2>i <y2>i` and `paint <layer>`. The exporter takes layer names from `snapshot_tech`: one item per layer type, `[name plane type contact]` (IO's layout), or a bare STRING.
+- **CLI CTests.** `plugin.sample.hello-c` and `plugin.sample.hello-cpp` run through `hefesto-cli --developer-mode --plugin-path`.
+- **Fixtures.** They are in `tests/unit/plugin/fixtures/`, one plugin root per fixture at `${HEFESTO_PLUGIN_FIXTURE_ROOT}/<name>` (`<build>/plugins/fixtures/<name>`). Each fixture's MODULE target `plugin_fixture_<name>` carries the properties `HEFESTO_PLUGIN_ROOT`, `HEFESTO_PLUGIN_ID` and `HEFESTO_PLUGIN_VERSION`. Its static built-in `plugin_fixture_<name>_builtin` exports `hf_plugin_entry_<prefix>`.
+
+  | Fixture | Id (prefix) | For |
+  |---|---|---|
+  | `viafix` | `org.example.viafix` 1.2.0 (`viafix`) | Commands `stitch`, `stitchn`, `stitch_fail`, `mark`, `double`, `spawn`, `calls`, `diag`, `run`, `recurse` |
+  | `throwing` | `org.example.thrower` (`thrower`) | `boom`, `opaque`, `ok` |
+  | `undeclared` | `org.example.undeclared` (`undecl`) | Registers an importer with only `command` declared; `undecl::status` returns its status |
+  | `many_commands` | `org.example.manycmds` (`many`) | Registers 1025 commands; `c0000` returns the 1025th status, `c0001` the count |
+  | `bad_status` | `org.example.badstatus` (`badstatus`) | `ret -value <int>` returns the value as the status |
+  | `foreign_build_id` | `org.example.foreign` (`foreign`) | Reports `HF_API_BUILD_ID ^ 0x99aabbccddeeff00` |
+  | `foreign_dep` | `org.example.foreigndep` (`foreigndep`) | Links `libgeom`, built into `<fixture root>/planted/` with no run path |
+
 ## As-landed scaffold contracts
 
 Each workstream fills only its own subsection.
