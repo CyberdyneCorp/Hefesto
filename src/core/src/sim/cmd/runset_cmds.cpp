@@ -624,7 +624,8 @@ Result corners_select(Call& call, const Testbench& tb) {
   });
 }
 
-/// `corners rerun`: a new run set of the levels whose point did not complete.
+/// `corners rerun`: a new run set of the levels whose matrix verdict is
+/// fail or error (M9 R10: with the testbench's specifications).
 Result corners_rerun(Call& call, const Testbench& tb) {
   const auto opts = parse_options(call.args, 1, {}, {"regenerate", "wait"});
   if (!opts || opts->positional.size() != 1) {
@@ -639,10 +640,8 @@ Result corners_rerun(Call& call, const Testbench& tb) {
     return Call::fail(diag::make("SIM-RUNSET-018", "sim corners rerun: " + old.spec.id + " is not a corner run set"));
   }
   std::vector<CornerLevel> failed;
-  for (std::size_t i = 0; i < old.points.size(); ++i) {
-    if (call.jobs().state(old.records[i].job) != JobState::completed) {
-      failed.push_back(old.dimensions.front().corners[old.points[i].levels.front()]);
-    }
+  for (const std::size_t level : failed_corner_levels(call, old)) {
+    failed.push_back(old.dimensions.front().corners[level]);
   }
   if (failed.empty()) {
     return Call::fail(diag::make("SIM-RUNSET-018", "sim corners rerun: no corner of " + old.spec.id + " failed"));
@@ -662,16 +661,8 @@ Result corners_matrix(Call& call) {
   if (k >= call.session.run_sets.size()) {
     return Call::fail(cmd_codes::kRunSet, "sim corners: no run set " + call.args[1]);
   }
-  // Without specifications (SIMMEAS, task 15.4) a corner passes when its
-  // point completed; there are no measurement columns.
-  const RunSet& rs = call.session.run_sets[k];
-  cmd::Value::List rows;
-  for (std::size_t i = 0; i < rs.points.size(); ++i) {
-    const bool pass = call.jobs().state(rs.records[i].job) == JobState::completed;
-    const std::string corner = rs.points[i].corner.empty() ? rs.context.corner : rs.points[i].corner;
-    rows.emplace_back(cmd::Value::List{cmd::Value{corner}, cmd::Value{pass ? "pass" : "fail"}});
-  }
-  return Result::success(cmd::Value{std::move(rows)});
+  // M9 R10: the verdicts use the testbench's specifications (SIMMEAS).
+  return corner_matrix_of(call, call.session.run_sets[k]);
 }
 
 // --- mc ---

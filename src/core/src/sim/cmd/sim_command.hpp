@@ -128,6 +128,15 @@ Result doe_cmd(Call& call);
 Result runset_cmd(Call& call);
 Result corners_cmd(Call& call);
 Result mc_cmd(Call& call);
+// meas_cmds.cpp (M9 R10, SIMMEAS task 15.4)
+Result meas_cmd(Call& call);
+Result spec_cmd(Call& call);
+Result stats_cmd(Call& call);
+/// `sim corners matrix <run set>`: the matrix rows with the testbench's
+/// specifications (simulation-corners "Corner matrix").
+Result corner_matrix_of(Call& call, const RunSet& rs);
+/// The corner levels of `rs` whose matrix verdict is fail or error.
+[[nodiscard]] std::vector<std::size_t> failed_corner_levels(Call& call, const RunSet& rs);
 // viewer_cmds.cpp
 Result viewer_cmd(Call& call);
 Result delegated_cmd(Call& call);
