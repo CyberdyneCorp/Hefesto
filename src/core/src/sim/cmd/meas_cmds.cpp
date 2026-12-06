@@ -463,7 +463,9 @@ std::string matrix_csv(const CornerMatrix& m) {
 }
 
 std::string runset_json_text(Call& call, const RunSet& rs) {
-  auto text = call.ctx.services().files.read(platform::Path{"sim"} / rs.spec.id / "runset.json");
+  // The folder of simulation-sweeps "Run set storage", as store_run_set_files writes it.
+  auto text = call.ctx.services().files.read(platform::Path{"simulations"} / rs.context.testbench / rs.spec.id /
+                                             "runset.json");
   return text.ok() ? text.value() : std::string{};
 }
 

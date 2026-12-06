@@ -120,6 +120,21 @@ TEST_CASE("Statistics export and correlation",
   CHECK(c.error({"stats", "nors"}) == "sim stats: no run set nors");
 }
 
+// Regression (M9 R10 integration): the JSON export read runset.json from
+// sim/<id>/ instead of the run-set folder, so `runSet` was always null.
+TEST_CASE("The JSON export carries the stored runset.json",
+          "[cap:simulation-measurements-and-statistics][req:Measurement and statistics command options]") {
+  Console c;
+  c.inverter_testbench();
+  c.ok({"meas", "add", "vmax", "tran", "max", "v(out)"});
+  c.ok({"sweep", "add", "temp", "list", "-40", "27"});
+  const std::string id = c.ok({"runset", "run", "-keep", "none", "-wait"});
+  c.ok({"stats", "export", id, "all.json", "-format", "json"});
+  const std::string json = c.read("all.json");
+  CHECK(json.find("\"runSet\": null") == std::string::npos);
+  CHECK(json.find("\"keep\": \"none\"") != std::string::npos);
+}
+
 TEST_CASE("Corner verdicts use the specifications", "[cap:simulation-corners][req:Pass and fail per corner]") {
   Console c;
   c.inverter_testbench();

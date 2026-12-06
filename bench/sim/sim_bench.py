@@ -184,10 +184,10 @@ def measure_scaling(args: argparse.Namespace) -> dict:
 def measure_storage(args: argparse.Namespace) -> dict:
     sizes = {}
     for keep in ("all", "measured"):
-        sim_dir = args.work / "sim"
+        sim_dir = args.work / "simulations"  # simulation-sweeps "Run set storage"
         before = directory_bytes(sim_dir)
         ran = hefesto_time(args.cli, args.work, "mc", 1, keep) is not None
-        # `-keep measured` is refused while `sim runset run` offers only all, failing and none (open item).
+        # The run-set folder (runset.json, points.csv, p<index>/) grows by what `-keep` retains.
         sizes[keep] = directory_bytes(sim_dir) - before if ran else None
     ratio = sizes["measured"] / sizes["all"] if sizes["all"] and sizes["measured"] is not None else None
     return {"all_bytes": sizes["all"], "measured_bytes": sizes["measured"], "ratio": ratio}
