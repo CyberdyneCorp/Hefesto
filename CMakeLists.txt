@@ -58,6 +58,15 @@ option(HEFESTO_TEST_DESKTOP_WINDOW
   "Register desktop smoke tests that open a window through Raven (needs a display; CI X11/Wayland legs)" OFF)
 set(HEFESTO_SANITIZERS "" CACHE STRING
   "Comma-separated list passed to -fsanitize= for every target (e.g. address,undefined)")
+# M13 operations (openspec/changes/m13-operations design D7, D11;
+# Q-TAPEOUT-135, -137): test builds accept only loopback endpoints and may
+# embed the TEST ONLY update key; both are ON in the test presets and never
+# in packaging. The endpoint defaults are empty except in the release job.
+option(HEFESTO_OPS_TEST "Operations test build: endpoints must be loopback hosts" OFF)
+option(HEFESTO_OPS_TEST_KEYS "Embed the TEST ONLY update key (tests/data/ops/keys) in the key ring" OFF)
+set(HEFESTO_OPS_CRASH_URL "" CACHE STRING "Compiled default of ops.crash-endpoint (release builds only)")
+set(HEFESTO_OPS_TELEMETRY_URL "" CACHE STRING "Compiled default of ops.telemetry-endpoint (release builds only)")
+set(HEFESTO_UPDATE_FEED_URL "" CACHE STRING "Compiled default of updates.feed-url (release builds only)")
 
 if(HEFESTO_IS_IOS AND HEFESTO_BUILD_DESKTOP)
   message(WARNING "Hefesto: the desktop shell is not available on iOS; forcing HEFESTO_BUILD_DESKTOP=OFF")
@@ -78,6 +87,12 @@ endif()
 if(APPLE AND NOT HEFESTO_IS_IOS)
   enable_language(OBJCXX)
 endif()
+# The macOS crypto service bridges to CryptoKit in Swift (src/platform_crypto).
+if(APPLE AND NOT HEFESTO_IS_IOS)
+  enable_language(Swift)
+  # Executables that link the bridge keep the C++ linker (its objects autolink the Swift libraries).
+  set(CMAKE_Swift_LINKER_PREFERENCE_PROPAGATES 0)
+endif()
 
 include(CompilerWarnings)
 include(Sanitizers)
@@ -91,7 +106,9 @@ add_subdirectory(src/core)
 if(NOT HEFESTO_IS_IOS)
   add_subdirectory(src/platform_posix)  # POSIX host services for the CLI and desktop
   add_subdirectory(src/platform_net)    # HTTPS Fetcher: URLSession (macOS) or libcurl (Linux)
+  add_subdirectory(src/platform_crypto) # Ed25519 and SHA-256: CryptoKit (macOS) or libsodium (Linux)
   add_subdirectory(src/cli)
+  add_subdirectory(src/platform_ops)    # crash handler and operations services (m13-operations D3)
   # Install tree: the CLI and the standalone extcheck (m7-extraction D20).
   include(GNUInstallDirs)
   install(TARGETS hefesto-cli hefesto-extcheck RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})

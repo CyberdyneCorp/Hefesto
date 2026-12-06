@@ -1,0 +1,27 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 The Hefesto Authors
+//
+// The operations commands (capability hefesto-product-operations;
+// openspec/changes/m13-operations design D6, D8, D9):
+//   crashreport list | show <id> | send <id> | delete <id>|all   (CRASH)
+//   telemetry show | delete | status                            (TELEMETRY, round 2)
+//   updates check [<manifest file>] | status | channel [stable|beta] (UPDATE)
+// The update command is `updates`: in Magic `update` abbreviates
+// `updatedisplay`, which keeps that meaning in both magic-compat modes.
+// `project` is in cmd/project.hpp. cmd::register_all_commands calls each
+// register function once.
+//
+// Owner: SCAFFOLD (the declarations); each command's workstream (its body).
+
+#pragma once
+
+#include "hefesto/cmd/registry.hpp"
+
+namespace hefesto::ops::cmd {
+
+/// Each adds its command to `registry`; false on a duplicate (CMD-REGISTRY-001).
+[[nodiscard]] bool register_crashreport_command(hefesto::cmd::CommandRegistry& registry);
+[[nodiscard]] bool register_telemetry_command(hefesto::cmd::CommandRegistry& registry);
+[[nodiscard]] bool register_update_command(hefesto::cmd::CommandRegistry& registry);
+
+}  // namespace hefesto::ops::cmd

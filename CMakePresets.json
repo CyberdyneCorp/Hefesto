@@ -50,7 +50,9 @@
       "name": "debug",
       "hidden": true,
       "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Debug"
+        "CMAKE_BUILD_TYPE": "Debug",
+        "HEFESTO_OPS_TEST": "ON",
+        "HEFESTO_OPS_TEST_KEYS": "ON"
       }
     },
     {
@@ -65,7 +67,9 @@
       "hidden": true,
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "RelWithDebInfo",
-        "HEFESTO_WARNINGS_AS_ERRORS": "ON"
+        "HEFESTO_WARNINGS_AS_ERRORS": "ON",
+        "HEFESTO_OPS_TEST": "ON",
+        "HEFESTO_OPS_TEST_KEYS": "ON"
       }
     },
     {
@@ -73,7 +77,9 @@
       "hidden": true,
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug",
-        "HEFESTO_SANITIZERS": "address,undefined"
+        "HEFESTO_SANITIZERS": "address,undefined",
+        "HEFESTO_OPS_TEST": "ON",
+        "HEFESTO_OPS_TEST_KEYS": "ON"
       }
     },
     {
@@ -81,7 +87,9 @@
       "hidden": true,
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug",
-        "HEFESTO_SANITIZERS": "thread"
+        "HEFESTO_SANITIZERS": "thread",
+        "HEFESTO_OPS_TEST": "ON",
+        "HEFESTO_OPS_TEST_KEYS": "ON"
       }
     },
     {
