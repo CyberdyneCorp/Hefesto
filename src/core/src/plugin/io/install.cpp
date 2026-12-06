@@ -104,7 +104,8 @@ hf_status begin(hf_ctx ctx, abi::ExtensionKind kind, std::string_view function, 
   if (services == nullptr || services->formats == nullptr) {
     return HF_E_STATE;
   }
-  const std::uint32_t cap = kind == abi::ExtensionKind::importer ? kMaxImportersPerPlugin : kMaxExportersPerPlugin;
+  const auto cap =
+      static_cast<std::uint32_t>(kind == abi::ExtensionKind::importer ? kMaxImportersPerPlugin : kMaxExportersPerPlugin);
   if (const hf_status status = bridge::begin_registration(slot, kind, cap, function); status != HF_OK) {
     return status;
   }

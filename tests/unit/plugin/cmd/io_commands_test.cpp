@@ -40,7 +40,8 @@ io::ExportFn write_then(std::string text, std::int32_t status) {
 /// An importer painting metal1 at each "x0 y0 x1 y1" line of its input.
 io::ImportFn paint_lines(PluginSession& s, bool fail_at_end = false) {
   return [&s, fail_at_end](io::HostIStream& in, hefesto::cmd::CommandContext&) {
-    std::string text(static_cast<std::size_t>(in.size()), '\0');
+    const std::size_t size = in.size();  // LP64: no cast (GCC -Wuseless-cast)
+    std::string text(size, '\0');
     REQUIRE(in.read(std::as_writable_bytes(std::span{text})).ok());
     std::size_t start = 0;
     while (start < text.size()) {
@@ -74,15 +75,13 @@ TEST_CASE("Successful export replaces the file", "[cap:plugin-api][req:Import an
   s.edit_new("top");
   REQUIRE(s.files().write_atomic("/work/top.csv", "old").ok());
   std::string exported_cell;
-  REQUIRE(s.formats()
-              .add_exporter("example", rect_csv(),
-                            [&](const snapshot::Snapshot& snap, std::uint32_t cell, io::HostOStream& out) {
-                              exported_cell = snap.cell(cell)->name;
-                              const std::string text = "metal1,0,0,10,10\n";
-                              REQUIRE(out.write(std::as_bytes(std::span{text})).ok());
-                              return reply_ok();
-                            })
-              .ok());
+  const auto exporter = [&](const snapshot::Snapshot& snap, std::uint32_t cell, io::HostOStream& out) {
+    exported_cell = snap.cell(cell)->name;
+    const std::string text = "metal1,0,0,10,10\n";
+    REQUIRE(out.write(std::as_bytes(std::span{text})).ok());
+    return reply_ok();
+  };
+  REQUIRE(s.formats().add_exporter("example", rect_csv(), exporter).ok());
   s.ok("export -format example.rect-csv /work/top.csv");
   CHECK(exported_cell == "top");
   CHECK(s.files().read("/work/top.csv").value() == "metal1,0,0,10,10\n");

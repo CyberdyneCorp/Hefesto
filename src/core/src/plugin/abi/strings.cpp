@@ -88,7 +88,8 @@ hefesto::diag::Outcome<std::string_view> check_str(hf_str s, std::size_t cap, st
   if (s.data == nullptr) {
     return malformed(what, "null data with a non-zero length");
   }
-  const std::string_view view{s.data, static_cast<std::size_t>(s.len)};
+  const std::size_t length = s.len;  // LP64: no cast (GCC -Wuseless-cast)
+  const std::string_view view{s.data, length};
   if (view.find('\0') != std::string_view::npos) {
     return malformed(what, "embedded NUL byte");
   }

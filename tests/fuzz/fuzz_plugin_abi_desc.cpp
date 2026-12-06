@@ -118,7 +118,7 @@ hf_status exporter(hf_ctx, void*, hf_snapshot, hf_cell, hf_ostream) {
 hf_value default_value(Bytes& in, Arena& arena) {
   hf_value v{};
   v.struct_size = struct_size(in, sizeof(hf_value));
-  v.kind = static_cast<std::int32_t>(in.byte() % 7);
+  v.kind = in.byte() % 7;
   v.i = in.i64();
   std::int64_t bits = in.i64();
   std::memcpy(&v.d, &bits, sizeof v.d);
@@ -134,7 +134,7 @@ hf_command_desc command(Bytes& in, Arena& arena) {
   d.help = arena.str(in.text());
   std::vector<hf_arg_desc> args(in.byte() % 40);
   for (hf_arg_desc& a : args) {
-    a.type = static_cast<std::int32_t>(in.byte() % 10);
+    a.type = in.byte() % 10;
     a.name = arena.str(in.text());
     a.help = arena.str(in.text());
     a.required = in.byte() & 1U;
@@ -159,7 +159,7 @@ hf_command_desc command(Bytes& in, Arena& arena) {
 hf_format_desc format(Bytes& in, Arena& arena) {
   hf_format_desc f{};
   f.struct_size = struct_size(in, sizeof(hf_format_desc));
-  f.data_kind = static_cast<std::int32_t>(in.byte() % 5) - 1;
+  f.data_kind = in.byte() % 5 - 1;
   f.id = arena.str(in.byte() % 2 == 0 ? "viafix." + in.text() : in.text());
   f.display_name = arena.str(in.text());
   std::vector<hf_str> extensions(in.byte() % 40);
@@ -207,7 +207,9 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
   for (const auto kind : {abi::ExtensionKind::command, abi::ExtensionKind::importer, abi::ExtensionKind::exporter}) {
     slot.declare(kind);
   }
-  const hf_host_api& host = abi::make_host_table(slot);
+  // A pointer: GCC's -Wdangling-reference flags the defaulted HostVersion
+  // temporary, but the table lives in the slot.
+  const hf_host_api* const host = &abi::make_host_table(slot);
   bridge::bind(slot, &services);
   slot.in_init = true;
   Arena arena;
@@ -215,17 +217,17 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
     switch (in.byte() % 3) {
       case 0: {
         const hf_command_desc d = command(in, arena);
-        check(host.register_command(slot.ctx(), &d));
+        check(host->register_command(slot.ctx(), &d));
         break;
       }
       case 1: {
         const auto d = io_desc<hf_importer_desc>(in, arena, &importer);
-        check(host.register_importer(slot.ctx(), &d));
+        check(host->register_importer(slot.ctx(), &d));
         break;
       }
       default: {
         const auto d = io_desc<hf_exporter_desc>(in, arena, &exporter);
-        check(host.register_exporter(slot.ctx(), &d));
+        check(host->register_exporter(slot.ctx(), &d));
         break;
       }
     }
