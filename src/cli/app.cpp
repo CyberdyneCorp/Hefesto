@@ -350,7 +350,11 @@ class Session {
     if (options_.shuttle) {
       // tapeout-shuttle-packages "Shuttle export command": 0, 1 or 2.
       DispatcherSink shuttle_sink{*dispatcher_};
-      const int shuttle_status = tapeout::shuttle::run_cli_shuttle(*options_.shuttle, editor_, shuttle_sink);
+      const auto load_cell = [this](std::string_view cell) {
+        return dispatcher_->execute(cmd::Invocation{"load", {std::string{cell}}, cmd::Origin::cli, std::nullopt}).ok();
+      };
+      const int shuttle_status =
+          tapeout::shuttle::run_cli_shuttle(*options_.shuttle, editor_, shuttle_sink, load_cell);
       log(diag::Severity::info, "session end exit=" + std::to_string(shuttle_status));
       return shuttle_status;
     }
