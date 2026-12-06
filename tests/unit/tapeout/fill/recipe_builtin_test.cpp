@@ -154,15 +154,16 @@ TEST_CASE("the gf180mcu boundary is PR_bndry 0/0, then 235/4", "[cap:tapeout-fil
   CHECK(set->boundary[1].gds == fill::GdsPair{235, 4});
 }
 
-TEST_CASE("gf180mcu-native uses a provisional 100 um window and step", "[cap:tapeout-fill-and-density][req:Native fill for KLayout-only PDKs]") {
-  // Q-TAPEOUT-123: provisional until task 4.5 retargets it (Q-TAPEOUT-77).
+TEST_CASE("gf180mcu-native uses a 100 um window and step, retargeted from the deck", "[cap:tapeout-fill-and-density][req:Native fill for KLayout-only PDKs]") {
+  // Q-TAPEOUT-123 window; task 4.5 retargeted it from the deck's global
+  // minimums (Q-TAPEOUT-77), so it is no longer provisional.
   const fill::CatalogFile file = bundled("gf180mcu");
   const auto recipe = std::find_if(file.recipes.begin(), file.recipes.end(),
                                    [](const auto& r) { return r.id == "gf180mcu-native"; });
   REQUIRE(recipe != file.recipes.end());
   CHECK(recipe->window == 100'000);
   CHECK(recipe->step == 100'000);
-  CHECK(recipe->provisional);
+  CHECK_FALSE(recipe->provisional);
 }
 
 TEST_CASE("the IHP density rules", kRules) {
