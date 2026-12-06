@@ -57,6 +57,20 @@
           "bytes": -3915776,
           "mcp_bytes": 111476736,
           "script_bytes": 115392512
+        },
+        "view-image-inv": {
+          "status": "ok",
+          "seconds": 0.022524959000293165,
+          "max_s": 0.023077500001818407,
+          "run": "local-2026-12-06 (the user's M3 Pro, delegated; macos-release)",
+          "commit": "55d784831"
+        },
+        "view-image-1m": {
+          "status": "ok",
+          "seconds": 0.031094750003830995,
+          "max_s": 0.034346291999099776,
+          "run": "local-2026-12-06 (the user's M3 Pro, delegated; macos-release)",
+          "commit": "55d784831"
         }
       }
     },
