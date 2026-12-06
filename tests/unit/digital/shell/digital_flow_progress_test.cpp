@@ -173,6 +173,26 @@ TEST_CASE("a run that ends after the interrupt gets no further signal", CANCEL_R
   CHECK(m.state() == sd::RunState::cancelled);
 }
 
+TEST_CASE("a snapshot taken before the end does not bring an ended run back", CANCEL_REQ) {
+  // CI run 47662449809 (macos-arm64-latest): the watcher's last "running" snapshot, taken before the
+  // end, was applied after it, so the cancel sequence sent terminate to a run that had ended.
+  FakeFlowRunService s;
+  sd::DigitalFlowWatcher watcher(1ms);
+  FakeClock clock;
+  sd::DigitalFlowProgressModel m(s, watcher, clock.fn());
+  m.attach(kRun);
+  watcher.stop();
+  m.apply(routing());
+  REQUIRE(m.cancel());
+  m.apply(ended(sd::RunState::failed, 130));
+  m.apply(routing());
+  clock.now += 30s;
+  m.pump();
+  CHECK(s.signals.size() == 1);
+  CHECK(m.state() == sd::RunState::cancelled);
+  CHECK_FALSE(m.active());
+}
+
 TEST_CASE("closing with an active run asks; keep running detaches and re-attaches at design open", CANCEL_REQ) {
   FakeFlowRunService s;
   sd::DigitalFlowWatcher watcher(1ms);

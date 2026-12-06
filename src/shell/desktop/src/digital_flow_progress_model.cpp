@@ -123,6 +123,9 @@ void DigitalFlowProgressModel::pump() {
 }
 
 void DigitalFlowProgressModel::apply(const RunSnapshot& snapshot) {
+  // A run that ended stays ended until the next attach: a snapshot the watcher took before the end
+  // must not bring it back to running (and restart the cancel escalation).
+  if (snapshot_.state != RunState::running) return;
   const bool was_active = active();
   snapshot_ = snapshot;
   if (was_active && snapshot_.state != RunState::running) finish();
