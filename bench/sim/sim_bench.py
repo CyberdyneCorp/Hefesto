@@ -7,7 +7,7 @@ design D21, Q-SIM-28; hefesto-performance "LVS and simulation throughput").
 Overhead: three Hefesto-generated decks (built-in models, no PDK set needed) run as raw decks through
 `sim` in hefesto-cli (hefesto-simd and the ngspice adapter) and, for the reference, in the pinned ngspice
 executable of the same build (third_party/ngspice, HEFESTO_NGSPICE_EXECUTABLE=ON) whose `rusage
-totalanalysis` gives ngspice's own analysis time:
+all` (its Total analysis time) gives ngspice's own analysis time:
   inv       a CMOS inverter, `.tran 1p 20n`
   rc1000    a 1 000-element RC ladder (500 R, 500 C), `.tran 1n 10u`
   sweep     the RC ladder's input resistor swept over 1 000 points: in Hefesto a 1 000-point run set
@@ -78,10 +78,10 @@ def ngspice_deck(name: str) -> str:
     if name == "sweep":
         body = DECKS["sweep"].replace("{rin}", "1k")
         control = (".control\nlet k = 0\nwhile k < {n}\nalter rin = 1k + k\nrun\nlet k = k + 1\nend\n"
-                   "rusage totalanalysis\n.endc\n").format(n=POINTS)
+                   "rusage all\n.endc\n").format(n=POINTS)
     else:
         body = DECKS[name]
-        control = ".control\nrun\nrusage totalanalysis\n.endc\n"
+        control = ".control\nrun\nrusage all\n.endc\n"
     return body + control + ".end\n"
 
 
@@ -248,6 +248,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
 def main(argv: list[str]) -> int:
     args = parse_args(argv)
     args.work = args.work.resolve()
+    args.ngspice = str(Path(args.ngspice).resolve())  # the runs' working folder is --work
     args.work.mkdir(parents=True, exist_ok=True)
     if args.build_dir:
         args.cli = str(bin_from_build(args.build_dir.resolve(), args.work / "bin"))

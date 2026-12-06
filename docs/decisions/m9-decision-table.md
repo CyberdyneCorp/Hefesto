@@ -1437,7 +1437,7 @@ Recorded by the BETA-EXIT workstream of M9 round 10 (branch `m9-round10-beta-exi
 
 #### R10-PERF-2: the analysis-time reference of `sim-bench`
 - Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation).
-- Resolution: (A): the overhead's reference is the pinned ngspice executable of the same build (`third_party/ngspice`, `HEFESTO_NGSPICE_EXECUTABLE=ON`) running the same deck with `rusage totalanalysis`; Hefesto's job time is the wall time of the script that runs the job minus that of the same script without it (the sandboxed Tcl has no clock). The adapter does not send `rusage` after each analysis (design D21's wording), because an extra line in every job log would change the SIM goldens' logs.
+- Resolution: (A): the overhead's reference is the pinned ngspice executable of the same build (`third_party/ngspice`, `HEFESTO_NGSPICE_EXECUTABLE=ON`) running the same deck with `rusage all` (its `Total analysis time`); Hefesto's job time is the wall time of the script that runs the job minus that of the same script without it (the sandboxed Tcl has no clock). The adapter does not send `rusage` after each analysis (design D21's wording), because an extra line in every job log would change the SIM goldens' logs.
 - Options: (A) as above; (B) the adapter sends `rusage` after each analysis and reports it as a job event (adapter and frame change).
 - Recommendation: (A); (B) if a later round adds an analysis-time event to the frames.
 

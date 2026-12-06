@@ -21,7 +21,7 @@ class Decks(unittest.TestCase):
     def test_ngspice_deck_prints_rusage(self):
         for name in BENCH.DECKS:
             deck = BENCH.ngspice_deck(name)
-            self.assertIn("rusage totalanalysis", deck)
+            self.assertIn("rusage all", deck)
             self.assertTrue(deck.rstrip().endswith(".end"))
         self.assertIn("while k < 1000", BENCH.ngspice_deck("sweep"))
 

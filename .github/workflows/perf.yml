@@ -2520,7 +2520,7 @@ jobs:
 
   # m9-lvs-simulation design D21, task 19.2 (Q-SIM-28): bench/sim/sim_bench.py on an engine-enabled Release build:
   # Hefesto's overhead on the inverter, 1 000-element RC and 1 000-point sweep decks against the pinned ngspice
-  # executable's `rusage totalanalysis` (gate 10 %), Monte Carlo scaling for w up to min(4, physical cores - 1)
+  # executable's `rusage all` (its `Total analysis time`) (gate 10 %), Monte Carlo scaling for w up to min(4, physical cores - 1)
   # (the 4-vCPU Linux runner checks w up to 3; gate 0.6 x w) and the `measured` storage cost (reported). Artifact
   # "sim-bench".
   sim-bench:

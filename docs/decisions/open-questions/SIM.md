@@ -358,4 +358,4 @@ These capabilities are `native` and have no Magic counterpart. "Evidence" theref
 
 ### R10-PERF-2: the analysis-time reference of `sim-bench` (Q-SIM-28)
 - Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation).
-- Resolution: (A): ngspice's analysis time comes from the pinned ngspice executable's `rusage totalanalysis` on the same deck, and Hefesto's job time from the wall time of the job script minus the same script without the job; the adapter does not send `rusage` (it would add a line to every job log).
+- Resolution: (A): ngspice's analysis time comes from the pinned ngspice executable's `rusage all` (its `Total analysis time`) on the same deck, and Hefesto's job time from the wall time of the job script minus the same script without the job; the adapter does not send `rusage` (it would add a line to every job log).
