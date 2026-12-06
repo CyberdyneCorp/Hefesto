@@ -500,3 +500,15 @@ These capabilities are `native`. Magic has no plugin API: it is extended through
   - (b) Refuse every plugin `file-write` in hefesto-cli, and list `export` as denied.
 - Recommendation: (a). Plugins can write their own formats inside the project, and the rule matches block discovery.
 - Resolution: approved 2026-12-06 with (a): `Runtime::attach`, `cli::Session::start_plugins`, `perm/command_class_table.inc`; test "Plugin export writes only inside the project".
+
+### Q-PLUGIN-44: A struct_size that ends inside a field
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation; raised by `m13-plugins` round 1)
+- Magic behavior: none (native capability).
+- Evidence: openspec/specs/plugin-api/spec.md (Requirement "Stable C ABI", rule 3); the fuzz (nightly) run 47641934962 found a SEGV in `bridge::enum_values` when an `hf_arg_desc` `struct_size` cut through the `enum_values` pointer and `abi::read_struct` copied its low 4 bytes.
+- Question: rule 3 says only fields lying entirely within `struct_size` are read, but the struct reader has no field table. What does the host do with a `struct_size` that ends inside a field?
+- Options:
+  - (a) Every boundary struct is 8-byte aligned (checked by a static assertion in the reader), so every real `struct_size` is a multiple of 8: the host copies `struct_size` rounded down to a multiple of 8, and a cut field reads as its default. `struct_size` itself is kept as written.
+  - (b) Refuse a `struct_size` that is not a multiple of 8 with PLUGIN-REG-005.
+- Recommendation: (a). It needs no new refusal, gives the same result as rule 3 for every size a compiler can produce, and keeps a malformed size from turning into a wild pointer.
+- Resolution: approved 2026-12-06 with (a): `abi::readable_bytes` / `abi::read_struct` in `plugin/abi/struct_reader.hpp`; regression test "A struct_size that cuts through a field leaves the field at its default" and the seed `tests/fuzz/corpus/fuzz_plugin_abi_desc/regression_cut_pointer`.

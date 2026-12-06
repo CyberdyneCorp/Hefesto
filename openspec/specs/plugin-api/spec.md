@@ -58,7 +58,7 @@ The contract between the host and native plugins SHALL be a C ABI declared in th
    ```
    The host resolves every other function through function-pointer tables, never by symbol lookup.
 2. **Types.** Only fixed-width integers (`int32_t`, `uint64_t` and so on), `double`, `bool` (C11 `_Bool`), opaque handle types (`typedef struct hf_cell_s* hf_cell;`), plain structs of these, and function pointers cross the boundary. No C++ types, no `long`, no `size_t` in structs (use `uint64_t`), no bit-fields, and no `enum` types in structs: enumerations are `int32_t` with `#define` or `enum` constants.
-3. **Struct versioning.** Every struct that crosses the boundary SHALL begin with `uint32_t struct_size`, except `hf_str` (rule 4), a two-field value type that is frozen and never extended (Q-PLUGIN-30). The receiver SHALL read only fields that lie entirely within `struct_size`. Fields beyond it take their documented default (zero unless stated). New fields SHALL be added only at the end.
+3. **Struct versioning.** Every struct that crosses the boundary SHALL begin with `uint32_t struct_size`, except `hf_str` (rule 4), a two-field value type that is frozen and never extended (Q-PLUGIN-30). The receiver SHALL read only fields that lie entirely within `struct_size`. Fields beyond it, and a field that `struct_size` ends inside, take their documented default (zero unless stated). Every boundary struct is 8-byte aligned, so the host reads a `struct_size` that is not a multiple of 8 as if rounded down to one (Q-PLUGIN-44). New fields SHALL be added only at the end.
 4. **Strings.** Strings are UTF-8 `hf_str {const char* data; uint64_t len;}`. They are not required to be NUL-terminated. Embedded NUL bytes SHALL be rejected with `HF_E_INVALID_ARG`.
 5. **Ownership.** Memory is freed by the side that allocated it. Host-returned buffers are released with `host->release(handle)`. Plugin-returned buffers are released through the plugin's `release` callback. Borrowed pointers are valid only until the callback that received them returns, unless the API names a longer lifetime.
 6. **Errors.** Every function returns `hf_status` (`int32_t`). `HF_OK` is 0, and errors are negative. Details are attached as diagnostic records through `host->emit_diagnostic`. No C++ exception, `longjmp` or signal SHALL cross the boundary.
@@ -75,6 +75,11 @@ Compatibility: native
 - **AND** a host at API 1.3, whose `hf_check_desc` is 64 bytes, with a field `max_markers` at offset 48
 - **WHEN** the plugin registers a check
 - **THEN** the host SHALL read only the first 48 bytes and SHALL use the default `max_markers` = 0 (no limit)
+
+#### Scenario: Struct size inside a field
+- **GIVEN** a plugin whose `hf_arg_desc` has `struct_size` = 52, which ends 4 bytes into the 8-byte `enum_values` pointer at offset 48
+- **WHEN** the plugin registers the command
+- **THEN** the host SHALL read `enum_count` (offset 44) and SHALL read `enum_values` as null, never as the pointer's low bytes (Q-PLUGIN-44)
 
 #### Scenario: Exception at the boundary
 - **GIVEN** a native plugin compiled with exceptions enabled, whose command handler throws `std::runtime_error` and does not catch it

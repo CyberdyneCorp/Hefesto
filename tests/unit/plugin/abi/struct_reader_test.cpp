@@ -89,6 +89,34 @@ TEST_CASE("read_struct refuses a null pointer and a struct_size below 4 bytes", 
   CHECK(read->x0 == 0);  // beyond struct_size: default
 }
 
+TEST_CASE("A struct_size that cuts through a field leaves the field at its default", ABI_TAGS) {
+  // Regression (fuzz_plugin_abi_desc crash): a struct_size ending inside the
+  // enum_values pointer used to copy its low bytes, giving the host a wild
+  // pointer. The cut field now reads as null, in both magic-compat modes (the
+  // reader takes no mode).
+  const bool compat = GENERATE(true, false);
+  INFO("magic-compat " << compat);
+  const std::array<hf_str, 1> values{hf_str{"fast", 4}};
+  hf_arg_desc arg{};
+  arg.enum_count = 1;
+  arg.enum_values = values.data();
+  const std::size_t offset = offsetof(hf_arg_desc, enum_values);
+  for (std::size_t cut = 1; cut < sizeof(void*); ++cut) {
+    INFO("struct_size " << offset + cut);
+    arg.struct_size = static_cast<std::uint32_t>(offset + cut);
+    const auto read = abi::read_struct<hf_arg_desc>(&arg);
+    REQUIRE(read.has_value());
+    CHECK(read->struct_size == arg.struct_size);
+    CHECK(read->enum_count == 1);
+    CHECK(read->enum_values == nullptr);
+  }
+  arg.struct_size = static_cast<std::uint32_t>(offset + sizeof(void*));
+  CHECK(abi::read_struct<hf_arg_desc>(&arg)->enum_values == values.data());
+  CHECK(abi::readable_bytes<hf_rect>(12) == 8);
+  CHECK(abi::readable_bytes<hf_rect>(4) == 0);
+  CHECK(abi::readable_bytes<hf_rect>(1000) == sizeof(hf_rect));
+}
+
 TEST_CASE("arrays of structs are read with the first element's stride", ABI_TAGS) {
   std::array<hf_point, 3> points{};
   for (std::size_t i = 0; i < points.size(); ++i) {
