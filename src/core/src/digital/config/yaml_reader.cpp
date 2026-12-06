@@ -54,7 +54,9 @@ struct LineScan {
 // Updates `scan` past the non-blank, non-quote character content[i].
 void scan_char(std::string_view content, std::size_t i, LineScan& scan) noexcept {
   const char c = content[i];
-  const bool blank_after = i + 1 == content.size() || is_blank(content[i + 1]);
+  // The key and item readers split at `: ` and `- ` with a space (a tab there is not a separator in the
+  // subset), so the scan does the same.
+  const bool blank_after = i + 1 == content.size() || content[i + 1] == ' ';
   if (scan.at_node && (c == '[' || c == '{')) {
     ++scan.flow_depth;
     return;  // still at a node
@@ -640,7 +642,7 @@ class YamlReader {
       ++p;
     }
     std::size_t end = p;
-    while (end > b && text_[end - 1] == ' ') {
+    while (end > b && is_blank(text_[end - 1])) {  // trailing tabs too, as in block style and PyYAML
       --end;
     }
     out.sourced = true;

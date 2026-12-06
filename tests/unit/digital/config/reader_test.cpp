@@ -134,6 +134,19 @@ TEST_CASE("a quote inside a plain scalar does not hide a comment", EDITOR) {
   CHECK(key.get({"x [\"Z"})->kind == cfg::NodeKind::null);
   REQUIRE(key.get({"C"}) != nullptr);
   CHECK(key.get({"C"})->text == "a - \"b");
+  // `:` before a tab separates nothing in the subset, so the quote after it is plain text too.
+  const auto tab = parsed("k :\t\"Z: #c, \"\n", cfg::ConfigFormat::yaml);
+  REQUIRE(tab.get({"k :\t\"Z"}) != nullptr);
+  CHECK(tab.get({"k :\t\"Z"})->kind == cfg::NodeKind::null);
+}
+
+TEST_CASE("a plain scalar in a flow mapping ends before trailing tabs", EDITOR) {
+  // fuzz-nightly 47662232969 (fuzz_flow_config): the flow value kept its trailing tab, so its text changed
+  // when the mapping was rewritten in block style.
+  auto doc = parsed("{a: b\t, c}\n", cfg::ConfigFormat::yaml);
+  REQUIRE(doc.get({"a"}) != nullptr);
+  CHECK(doc.get({"a"})->text == "b");
+  CHECK(doc.source(*doc.get({"a"})) == "b");
 }
 
 TEST_CASE("YAML constructs outside the subset open read-only with DIGITAL-CONFIG-028", EDITOR) {
