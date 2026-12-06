@@ -502,7 +502,7 @@ limits"; Q-TAPEOUT-24, Q-TAPEOUT-31). The same in both `magic-compat` modes.
 Codes of package writing, assembly, companion views and validation
 (`tapeout/shuttle/package/`; "Package layout templates", "Final layout
 assembly", "Generated companion views", "Reproduced program prechecks",
-"Package input limits"; Q-TAPEOUT-24, -26, -28..30, -155..-163). Every limit
+"Package input limits"; Q-TAPEOUT-24, -26, -28..30, -156..-164). Every limit
 applies in both `magic-compat` modes. Codes 300-329 that stop an export are
 reported before the first file is written (exit status 2), except 304 and
 327, which leave written files but no `MANIFEST.sha256` and no temporary
@@ -510,7 +510,7 @@ file.
 
 - `TAPEOUT-SHUTTLE-300`: an expanded package path breaks a path rule; the
   text names the path and the rule (also a placeholder value holding `/`,
-  Q-TAPEOUT-158).
+  Q-TAPEOUT-159).
 - `TAPEOUT-SHUTTLE-301`: `package path "<p>": placeholder {<name>} is not
   defined for this profile`, `has no value for this export` or `is not
   closed`.
@@ -518,7 +518,7 @@ file.
   (Q-TAPEOUT-30).
 - `TAPEOUT-SHUTTLE-303`: `<path> is a symbolic link; export does not write
   through one` (the target folder and every component below it,
-  Q-TAPEOUT-160).
+  Q-TAPEOUT-161).
 - `TAPEOUT-SHUTTLE-304`: `cannot write <path>: <reason>`.
 - `TAPEOUT-SHUTTLE-305` (warning): `file <path> of the earlier export is not
   part of this export; it is kept`.
@@ -541,9 +541,9 @@ file.
 - `TAPEOUT-SHUTTLE-316` (warning): `port <p> of <module> has no class;
   written inout` (Q-TAPEOUT-29).
 - `TAPEOUT-SHUTTLE-317`: `bus <b> of <module> has missing bits: <bits>`
-  (bits count from 0, Q-TAPEOUT-157).
+  (bits count from 0, Q-TAPEOUT-158).
 - `TAPEOUT-SHUTTLE-318`: `module <top> of the gate-level netlist lacks power
-  pins: <pins>` (the required pins of the profile, Q-TAPEOUT-159).
+  pins: <pins>` (the required pins of the profile, Q-TAPEOUT-160).
 - `TAPEOUT-SHUTTLE-319`: the gate-level netlist cannot be read, or has no
   module named after the top.
 - `TAPEOUT-SHUTTLE-320`: `required package file <path> is missing`.
@@ -555,13 +555,13 @@ file.
   not 0.001 um`.
 - `TAPEOUT-SHUTTLE-324`: the package GDS is malformed or cannot be inflated.
 - `TAPEOUT-SHUTTLE-325`: `the source <s> of package file <p> is not in the
-  project or the target folder` (Q-TAPEOUT-162).
+  project or the target folder` (Q-TAPEOUT-163).
 - `TAPEOUT-SHUTTLE-326` (info): the same for an optional file, which is
   skipped.
 - `TAPEOUT-SHUTTLE-327`: `export cancelled <where>; no MANIFEST.sha256 and no
   temporary file are left`.
 - `TAPEOUT-SHUTTLE-328`: `the assembled top <top> needs its own name`
-  (Q-TAPEOUT-156).
+  (Q-TAPEOUT-157).
 - `TAPEOUT-SHUTTLE-329`: `layout format "<f>" is not gds, gds.gz or oas`, or
   the profile has no layout entry for it (Q-TAPEOUT-107).
 
@@ -697,7 +697,7 @@ fails when the two disagree.
 | `TAPEOUT-SHUTTLE-325` | error | The source of a required copied package file was not found in the project or the target folder; nothing is written. |
 | `TAPEOUT-SHUTTLE-326` | info | An optional package file was skipped because its source was not found. |
 | `TAPEOUT-SHUTTLE-327` | error | The export was cancelled; no MANIFEST.sha256 and no temporary file are left. |
-| `TAPEOUT-SHUTTLE-328` | error | A port must add geometry but the user's top cell already has the package top name (Q-TAPEOUT-156); rename the design cell or name another top. |
+| `TAPEOUT-SHUTTLE-328` | error | A port must add geometry but the user's top cell already has the package top name (Q-TAPEOUT-157); rename the design cell or name another top. |
 | `TAPEOUT-SHUTTLE-329` | error | The layout format option names a format other than gds, gds.gz or oas, or the profile has no layout entry it can apply to. |
 | `TAPEOUT-SHUTTLE-400` | error | Wrong arguments to `shuttle`; the text gives the usage of the subcommand. |
 | `TAPEOUT-SHUTTLE-401` | error | Unknown `shuttle` subcommand; the subcommands are profiles, export, validate and metadata. |
