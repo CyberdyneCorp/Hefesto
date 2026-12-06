@@ -277,3 +277,41 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT TARGET hefesto::sodium)
   add_dependencies(hefesto_sodium hefesto_sodium_build)
   add_library(hefesto::sodium ALIAS hefesto_sodium)
 endif()
+
+# --- Packaging-only dependencies (HEFESTO_PACKAGING=ON) --------------------
+# m13-operations design D17, Q-TAPEOUT-142, -143. Never part of a developer
+# or test build. On Linux the packaging container provides OpenSSL 3.0 LTS
+# built static (packaging/linux/Containerfile.el8, passed with
+# OPENSSL_ROOT_DIR and OPENSSL_USE_STATIC_LIBS); MoltenVK is fetched by
+# packaging/macos/fetch_moltenvk.sh. On macOS the Vulkan loader of the app
+# bundle, libvulkan.1.dylib, is built here from pinned Vulkan-Headers and
+# Vulkan-Loader sources (Apache-2.0) into <build>/third_party/vulkan
+# (target hefesto_vulkan_loader; packaging/macos/make_app.sh copies it).
+if(HEFESTO_PACKAGING AND APPLE AND NOT HEFESTO_IS_IOS)
+  include(ExternalProject)
+  set(_hefesto_vulkan_prefix "${CMAKE_BINARY_DIR}/third_party/vulkan")
+  set(_hefesto_vulkan_args
+    -DCMAKE_BUILD_TYPE=Release
+    "-DCMAKE_INSTALL_PREFIX=${_hefesto_vulkan_prefix}"
+    "-DCMAKE_PREFIX_PATH=${_hefesto_vulkan_prefix}"
+    "-DCMAKE_OSX_ARCHITECTURES=${CMAKE_OSX_ARCHITECTURES}"
+    "-DCMAKE_OSX_DEPLOYMENT_TARGET=${CMAKE_OSX_DEPLOYMENT_TARGET}"
+    "-DCMAKE_C_COMPILER=${CMAKE_C_COMPILER}"
+    "-DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER}")
+  ExternalProject_Add(hefesto_vulkan_headers
+    URL https://github.com/KhronosGroup/Vulkan-Headers/archive/refs/tags/vulkan-sdk-1.4.350.1.tar.gz
+    URL_HASH SHA256=6d1bb65e49520344cc0a48af3dc02e993781efff14c7ebdcb8ae9fa23ddf7e83
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+    CMAKE_ARGS ${_hefesto_vulkan_args} -DVULKAN_HEADERS_ENABLE_TESTS=OFF -DVULKAN_HEADERS_ENABLE_MODULE=OFF
+    UPDATE_COMMAND "")
+  ExternalProject_Add(hefesto_vulkan_loader
+    URL https://github.com/KhronosGroup/Vulkan-Loader/archive/refs/tags/vulkan-sdk-1.4.350.1.tar.gz
+    URL_HASH SHA256=602984a71000981e25e4feb419e6cdd70b18ffe2b8004f60f591706027bca468
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+    DEPENDS hefesto_vulkan_headers
+    CMAKE_ARGS ${_hefesto_vulkan_args} -DBUILD_TESTS=OFF -DUPDATE_DEPS=OFF -DBUILD_WERROR=OFF
+               -DCMAKE_INSTALL_NAME_DIR=@rpath
+               -DSYSCONFDIR=/etc  # no build-machine path among the loader's search folders
+    BUILD_BYPRODUCTS "${_hefesto_vulkan_prefix}/lib/libvulkan.1.dylib"
+    UPDATE_COMMAND "")
+endif()
