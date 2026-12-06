@@ -247,7 +247,9 @@ std::string render_json(const ConfigNode& node, std::string_view source, std::si
 
 namespace {
 
-bool plain_safe(std::string_view s, bool in_flow) {
+// Whether `s` written plain stays one scalar with the same text (its
+// resolved type aside).
+bool plain_shape_safe(std::string_view s, bool in_flow) {
   if (s.empty() || s.front() == ' ' || s.back() == ' ' || s.back() == ':') {
     return false;
   }
@@ -265,7 +267,11 @@ bool plain_safe(std::string_view s, bool in_flow) {
       return false;
     }
   }
-  return yaml_plain_kind(s) == NodeKind::string;
+  return true;
+}
+
+bool plain_safe(std::string_view s, bool in_flow) {
+  return plain_shape_safe(s, in_flow) && yaml_plain_kind(s) == NodeKind::string;
 }
 
 }  // namespace
@@ -288,7 +294,13 @@ std::string yaml_scalar(const ConfigNode& node, std::string_view source, bool in
 
 std::string yaml_key(const ConfigNode& member, std::string_view source) {
   if (member.sourced && member.key_span.end > member.key_span.begin) {
-    return std::string{span_text(source, member.key_span)};
+    const std::string_view raw = span_text(source, member.key_span);
+    // A plain key of a flow mapping rewritten in block style must still read
+    // as that key: `#k` after a comma is a key, at a line start a comment.
+    const bool quoted = raw.front() == '"' || raw.front() == '\'';
+    if (quoted || plain_shape_safe(raw, false)) {
+      return std::string{raw};
+    }
   }
   return plain_safe(member.key, false) ? member.key : json_quote(member.key);
 }

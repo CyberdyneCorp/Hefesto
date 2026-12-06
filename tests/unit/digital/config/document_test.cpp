@@ -100,6 +100,27 @@ TEST_CASE("YAML collections are written in block style within the subset", EDITO
   CHECK(flow.to_text() == "C: {p: 1, q: \"a,b\"} # keep\n");
 }
 
+// Regression (fuzz-nightly, fuzz_flow_config): a flow mapping rewritten in
+// block style copied its plain keys as written, so a key such as `#k` (a key
+// after a comma in flow style) became a comment at a line start and was lost.
+TEST_CASE("a flow mapping rewritten in block style keeps keys that need quotes", EDITOR) {
+  auto doc = parsed("C: {a: 1,#k, b c: 2}\n", cfg::ConfigFormat::yaml);
+  REQUIRE(doc.get({"C"})->items.size() == 3);
+  require_ok(doc.set({"C", "a"}, cfg::ConfigNode::list({cfg::ConfigNode::string("x")})));
+  CHECK(doc.to_text() == "C:\n  a: [x]\n  \"#k\": \n  b c: 2\n");
+  const auto again = parsed(doc.to_text(), cfg::ConfigFormat::yaml);
+  REQUIRE(again.get({"C"})->items.size() == 3);
+  CHECK(again.get({"C", "#k"}) != nullptr);
+  CHECK(again.get({"C", "b c"})->text == "2");
+  // The fuzz input itself: a key with control and non-ASCII bytes.
+  auto fuzz = parsed(std::string{"{a>; 0,#\x1d \x82\xf5\x87\xd3\xdf\x86\xa2}\n"}, cfg::ConfigFormat::yaml);
+  require_ok(fuzz.set({"a>; 0"}, cfg::ConfigNode::list({cfg::ConfigNode::string("x")})));
+  const auto read_back = cfg::ConfigDocument::parse(fuzz.to_text(), cfg::ConfigFormat::yaml);
+  REQUIRE(read_back.ok());
+  REQUIRE_FALSE(read_back.value().read_only());
+  CHECK(read_back.value().root()->items.size() == 2);
+}
+
 TEST_CASE("JSON is written with four spaces and untouched value text kept", EDITOR) {
   const std::string json = "{\"A\":1.50,\"B\" : [ \"dir::x.v\" ],\"C\":\"\\u00e9\",\"D\":{}}";
   auto doc = parsed(json, cfg::ConfigFormat::json);
