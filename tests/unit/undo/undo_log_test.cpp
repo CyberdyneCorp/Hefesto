@@ -463,3 +463,87 @@ TEST_CASE("the undo history names each step after its command", "[cap:hefesto-ap
   editor.undo.clear();
   CHECK(undo::history(editor.undo).empty());
 }
+
+namespace {
+
+// One closed step of an event of `cell` (nullptr: an event of no cell).
+void cell_step(undo::UndoLog& log, std::vector<int>& trace, int id, const db::CellDef* cell) {
+  log.record(std::make_unique<TraceEvent>(trace, id, cell));
+  REQUIRE(log.close_step());
+}
+
+}  // namespace
+
+TEST_CASE("changes_cell_since names the cells of the steps made since a mark",
+          "[cap:layout-undo][req:Per-cell change query]") {
+  EditorState editor;
+  std::vector<int> trace;
+  db::CellDef* inv = editor.cells.create("inv", 4).value();
+  db::CellDef* buf = editor.cells.create("buf", 4).value();
+  undo::UndoLog& log = editor.undo;
+
+  SECTION("paint") {
+    const undo::StepMark mark = log.mark();
+    CHECK_FALSE(log.changes_cell_since(mark, *inv));  // nothing made yet
+    cell_step(log, trace, 1, inv);
+    CHECK(log.changes_cell_since(mark, *inv));
+    CHECK_FALSE(log.changes_cell_since(mark, *buf));  // an event of another cell
+    CHECK_FALSE(log.changes_cell_since(log.mark(), *inv));
+  }
+  SECTION("a step of no cell (a box change, a testbench edit)") {
+    const undo::StepMark mark = log.mark();
+    cell_step(log, trace, 1, nullptr);
+    CHECK_FALSE(log.changes_cell_since(mark, *inv));
+  }
+  SECTION("undo and redo replay the step") {
+    cell_step(log, trace, 1, inv);
+    cell_step(log, trace, 2, nullptr);
+    undo::StepMark mark = log.mark();
+    CHECK(undo_n(editor, 1) == 1);  // undoes the step of no cell
+    CHECK_FALSE(log.changes_cell_since(mark, *inv));
+    mark = log.mark();
+    CHECK(undo_n(editor, 1) == 1);
+    CHECK(log.changes_cell_since(mark, *inv));
+    mark = log.mark();
+    CHECK(log.redo(editor).steps == 1);
+    CHECK(log.changes_cell_since(mark, *inv));
+    CHECK_FALSE(log.changes_cell_since(mark, *buf));
+  }
+  SECTION("clear") {
+    const undo::StepMark mark = log.mark();
+    log.clear();
+    CHECK(log.changes_cell_since(mark, *inv));
+  }
+  SECTION("a mark dropped by the history limit") {
+    cell_step(log, trace, 0, nullptr);
+    const undo::StepMark mark = log.mark();
+    for (int i = 1; i <= 1000; ++i) {
+      cell_step(log, trace, i, nullptr);
+    }
+    REQUIRE(log.step_count() == 1000);
+    CHECK(log.changes_cell_since(mark, *inv));
+  }
+  SECTION("drops by the limit do not make an old mark's later steps edits") {
+    for (int i = 1; i <= 1000; ++i) {
+      cell_step(log, trace, i, nullptr);
+    }
+    const undo::StepMark mark = log.mark();
+    cell_step(log, trace, 1001, nullptr);  // drops the oldest step
+    CHECK_FALSE(log.changes_cell_since(mark, *inv));
+  }
+  SECTION("an undone step discarded by a new command since the mark") {
+    cell_step(log, trace, 1, nullptr);
+    const undo::StepMark mark = log.mark();
+    CHECK(undo_n(editor, 1) == 1);
+    cell_step(log, trace, 2, nullptr);  // discards the undone step
+    CHECK(log.changes_cell_since(mark, *inv));
+  }
+  SECTION("merged steps keep their cells") {
+    const undo::StepMark mark = log.mark();
+    cell_step(log, trace, 1, nullptr);
+    cell_step(log, trace, 2, inv);
+    CHECK(log.merge_since(mark, "script") == 2);
+    CHECK(log.changes_cell_since(mark, *inv));
+    CHECK_FALSE(log.changes_cell_since(mark, *buf));
+  }
+}
