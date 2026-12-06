@@ -34,9 +34,16 @@ struct OpsStartupState {
 };
 using ReadOpsState = std::function<OpsStartupState()>;
 
+/// The state from the core: ops::consent::resolve over the session's
+/// settings stack (its user layer), the site file and the first-launch
+/// state file of the app state folder. A missing or malformed file counts
+/// as absent: the sheet is shown and nothing is sent.
+[[nodiscard]] OpsStartupState read_core_ops_state(const editor::EditorState& editor);
+
 class OpsDesktopScreens {
  public:
-  OpsDesktopScreens(ScreenContext& ctx, RunLine run, ReadOpsState read,
+  /// `read` empty: read_core_ops_state on the session's editor state.
+  OpsDesktopScreens(ScreenContext& ctx, RunLine run, ReadOpsState read = {},
                     onboarding::ListTemplates templates = {});
 
   /// Shows the first-launch sheet when it was never answered.
