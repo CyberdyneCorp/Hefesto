@@ -112,3 +112,28 @@ TEST_CASE("PDK script cannot enable a plugin", kTags) {
   // Plugins may not run it either.
   CHECK(first_code(c.run({"list"}, hefesto::cmd::Origin::plugin)).starts_with("SCRIPT-SANDBOX-"));
 }
+
+TEST_CASE("Plugin command in batch", "[cap:plugin-api][req:Plugins in headless runs]") {
+  // A headless session with --plugin org.example.viafix: the plugin's command
+  // runs through the session dispatcher like a built-in one, other plugins
+  // stay unloaded. (The hefesto-cli run with the viafix fixture and
+  // `save top` is PLUGIN-CLI-01, replayed once the command bridge registers
+  // real plugin commands.)
+  RuntimeFixture f;
+  f.install(kUserRoot, RuntimeFixture::plugin("org.example.viafix", "1.2.0", "viafix"));
+  f.install(kUserRoot, RuntimeFixture::plugin("org.example.other", "1.0.0", "other"));
+  Options options = RuntimeFixture::default_options();
+  options.only = {{"org.example.viafix", manifest::Range{}, "*"}};
+  auto runtime = f.make(options);
+  runtime->start();
+  platform::PortableServices services{platform::PortableOptions{{}, {}, true, true}};
+  settings::ProjectSettings project;
+  hefesto::cmd::ScriptSession script{project};
+  hefesto::cmd::Dispatcher dispatcher{f.commands, services.view(), project, script};
+  const auto r =
+      dispatcher.execute(hefesto::cmd::Invocation{"viafix::greet", {}, hefesto::cmd::Origin::cli, std::nullopt});
+  REQUIRE(r.ok());
+  CHECK(r.value.to_string() == "hi");
+  CHECK_FALSE(
+      dispatcher.execute(hefesto::cmd::Invocation{"other::greet", {}, hefesto::cmd::Origin::cli, std::nullopt}).ok());
+}

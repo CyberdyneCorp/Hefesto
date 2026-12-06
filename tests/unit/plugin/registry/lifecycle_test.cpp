@@ -309,3 +309,15 @@ TEST_CASE("rule 1: a plugin needing a newer API is refused with PLUGIN-LOAD-001"
   REQUIRE(d != nullptr);
   CHECK(d->text.find("plugin requires API 1.99 or later") != std::string::npos);
 }
+
+TEST_CASE("a prefix already used by an active plugin is not loaded twice",
+          "[cap:plugin-api][req:Plugin commands in the command API]") {
+  RuntimeFixture f;
+  f.install(kUserRoot, RuntimeFixture::plugin("org.example.first", "1.0.0", "same"));
+  f.install(kUserRoot, RuntimeFixture::plugin("org.example.second", "1.0.0", "same"));
+  auto runtime = f.make();
+  runtime->start();
+  CHECK(runtime->state("org.example.first") == State::active);  // ids in code-point order
+  CHECK(runtime->state("org.example.second") == State::verified);
+  CHECK(f.has_code(registry::codes::kLoadPrefixTaken));
+}

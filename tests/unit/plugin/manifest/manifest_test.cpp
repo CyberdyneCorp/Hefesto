@@ -10,6 +10,9 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <filesystem>
+#include <fstream>
+#include <sstream>
 #include <string>
 #include <string_view>
 
@@ -423,4 +426,29 @@ TEST_CASE("manifest cap: authors 32 of 256 characters, at and one past", kLimits
     j["authors"] = {repeat("ä", 257)};
     check_json_refused(j, "authors");
   }
+}
+
+TEST_CASE("every sample and fixture manifest of the repository is valid", kFormat) {
+  namespace fs = std::filesystem;
+  std::size_t read = 0;
+  for (const char* dir : {"plugins/samples", "tests/unit/plugin/fixtures"}) {
+    const fs::path root = fs::path{HEFESTO_SOURCE_DIR} / dir;
+    if (!fs::exists(root)) {
+      continue;
+    }
+    for (const auto& entry : fs::directory_iterator(root)) {
+      const fs::path file = entry.path() / "plugin.json";
+      if (!fs::exists(file)) {
+        continue;
+      }
+      std::ifstream in(file, std::ios::binary);
+      std::stringstream text;
+      text << in.rdbuf();
+      INFO(file.string());
+      const auto parsed = parse_manifest(text.str());
+      CHECK(parsed.ok());
+      ++read;
+    }
+  }
+  CHECK(read > 0);
 }

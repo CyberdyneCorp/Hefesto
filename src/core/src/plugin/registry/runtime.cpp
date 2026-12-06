@@ -370,7 +370,9 @@ void Runtime::load_one(Record& record) {
   if (auto status = record.instance->init(); !status) {
     record.instance->shutdown();
     record.state = State::failed;
-    report(record, hefesto::diag::make(registry::codes::kLoadInitFailed, "init of " + label(record.plugin) + " failed"));
+    if (status.error().code != registry::codes::kLoadInitFailed) {
+      report(record, hefesto::diag::make(registry::codes::kLoadInitFailed, "init of " + label(record.plugin) + " failed"));
+    }
     report(record, status.error());
     return;
   }
