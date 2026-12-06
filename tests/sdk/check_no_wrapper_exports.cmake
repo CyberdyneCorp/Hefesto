@@ -23,7 +23,19 @@ set(_demangled "${_raw}")
 if(_cxxfilt)
   file(WRITE "${LIBRARY}.symbols.txt" "${_raw}")
   execute_process(COMMAND "${_cxxfilt}" INPUT_FILE "${LIBRARY}.symbols.txt" OUTPUT_VARIABLE _demangled)
-  string(REGEX MATCHALL "[^\n]*hf::[^\n]*" _wrapper "${_demangled}")
+  # A symbol of the wrapper is one whose own name is in namespace hf: "hf::f(...)", "R hf::f<T>(...)" (a
+  # function template's demangled name starts with its return type) or "vtable for hf::X". A standard-library
+  # template instantiated on an hf type, such as "void std::_Destroy_aux<false>::__destroy<hf::Value*>(...)"
+  # (GCC 11 exports it weak), is the library's code, not the wrapper's.
+  string(REPLACE ";" "\\;" _demangled "${_demangled}")
+  string(REPLACE "\n" ";" _lines "${_demangled}")
+  set(_wrapper "")
+  foreach(_line IN LISTS _lines)
+    string(REGEX REPLACE "^[0-9a-fA-F]* *[A-Za-z] " "" _name "${_line}")
+    if(_name MATCHES "^(hf::|[^ ]+ hf::|.* for hf::)")
+      list(APPEND _wrapper "${_line}")
+    endif()
+  endforeach()
 else()
   string(REGEX MATCHALL "[^\n]*2hf[0-9][^\n]*" _wrapper "${_raw}")
 endif()
