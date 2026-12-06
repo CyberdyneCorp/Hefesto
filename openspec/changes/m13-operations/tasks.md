@@ -79,10 +79,14 @@ How this plan runs:
 
 ## 10. PROJECT: new project and templates (R1: 10.1–10.4; R2: 10.5–10.7)
 
-- [ ] 10.1 Template model and `read_template` with the limits and path rules of Q-TAPEOUT-148 (size before parse, SAX depth, `lstat` on every source and target component). Verify scenario "Path traversal in a user template" and one test per limit, both `magic-compat` modes.
-- [ ] 10.2 Template registry (built-in embedded list plus user folder; refused templates reported and not offered) and instantiation with `{name}`, `{pdk}`, `{pdk_version}` substitution. Verify unit tests on a temporary tree.
-- [ ] 10.3 `project new` and `hefesto-cli --new-project` (Q-TAPEOUT-147): name and folder rules, PDK resolution through `pdk::Manager` (missing PDK returns the install command), atomic creation through a temporary sibling folder, `hefesto.project` written by `app/project_file`. Verify scenarios "Folder not empty" and "Same result from the wizard and the CLI", an interrupted creation (no partial folder), and byte-identical output on the three CI platforms.
-- [ ] 10.4 Built-in empty-layout and analog-block templates for sky130A, gf180mcuD and ihp-sg13g2 (`assets/templates/`, Q-TAPEOUT-149): top cell; top schematic and symbol with PDK symbols; top layout cell with matching ports; testbench with the PDK corner include and an `.op`/`.tran` block. Verify unit tests that each instantiates, loads in Hefesto, netlists through `schematic netlist`, and is DRC-clean in Hefesto; golden replay of OPS-TPL-01..06 after G3.
+- [x] 10.1 Template model and `read_template` with the limits and path rules of Q-TAPEOUT-148 (size before parse, SAX depth, `lstat` on every source and target component). Verify scenario "Path traversal in a user template" and one test per limit, both `magic-compat` modes.
+  - As landed (R1): `ops/templates/template.hpp` (`parse_template`, `check_relative_path`), `registry.hpp` (`load_template`, `read_template`, disk tree with lstat on every component); codes OPS-TEMPLATE-001..011. `tests/unit/ops/templates/template_limits_test.cpp`: the scenario and one test per limit, each running `project new` in both magic-compat modes on the refused template.
+- [x] 10.2 Template registry (built-in embedded list plus user folder; refused templates reported and not offered) and instantiation with `{name}`, `{pdk}`, `{pdk_version}` substitution. Verify unit tests on a temporary tree.
+  - As landed (R1): `Registry::builtin()` (assets embedded at configure time by `ops/templates/sources.cmake`), `add_user_folder` (`<state folder>/templates/`), OPS-TEMPLATE-010 warnings for refused templates, OPS-TEMPLATE-011 for a taken id; `instantiate.hpp` (`substitute`, `plan_files`, `write_files`). `instantiate_test.cpp`.
+- [x] 10.3 `project new` and `hefesto-cli --new-project` (Q-TAPEOUT-147): name and folder rules, PDK resolution through `pdk::Manager` (missing PDK returns the install command), atomic creation through a temporary sibling folder, `hefesto.project` written by `app/project_file`. Verify scenarios "Folder not empty" and "Same result from the wizard and the CLI", an interrupted creation (no partial folder), and byte-identical output on the three CI platforms.
+  - As landed (R1): `ops/project/project.hpp` (`create`, `command_line`, `make_manager_pdks`), `ops/cmd/project_cmd.cpp` (`project new`, `project templates`), `project_cli.cpp`; codes OPS-PROJECT-001..009. Tests `tests/unit/ops/project/` (an injected failure at every write; the digest list `tests/data/ops/project/digests.txt`, compared on every CI leg) and `tests/unit/ops/cli/project_cli_test.cpp`. Tcl scripts reach the command as `magic::project` until the binding exports the ops procedures (open item).
+- [x] 10.4 Built-in empty-layout and analog-block templates for sky130A, gf180mcuD and ihp-sg13g2 (`assets/templates/`, Q-TAPEOUT-149): top cell; top schematic and symbol with PDK symbols; top layout cell with matching ports; testbench with the PDK corner include and an `.op`/`.tran` block. Verify unit tests that each instantiates, loads in Hefesto, netlists through `schematic netlist`, and is DRC-clean in Hefesto; golden replay of OPS-TPL-01..06 after G3.
+  - As landed (R1): `assets/templates/<pdk>/{empty-layout,analog-block}/`; the analog block's OUT pin is bidirectional (an undriven output is an ERC error in xschem and Hefesto). `project_cli_test.cpp` loads each template DRC-clean (4 ports on the analog block) and netlists it when the PDK's xschem set is in `.cache/pdks`.
 - [ ] 10.5 (R2) Standard-cell templates: row height, rails, well and taps from each PDK library's LEF `SITE` at the pin (recorded in `template.json`). Verify the recorded heights against the library LEF in a unit test; OPS-TPL-07..09.
 - [ ] 10.6 (R2) Shuttle templates, one per built-in shuttle profile of each PDK, file list from the profile's `package` entries read through `tapeout/shuttle/profile` (read only). Verify unit tests that every file the profile requires exists after instantiation; OPS-TPL-10..15.
 - [ ] 10.7 (R2) Coverage run for "New-project wizard", "New-project command and atomic creation", "Template format and limits" and the template half of "Templates and example designs" (the iPad scenario "First project on iPad" listed as M14, Q-TAPEOUT-155).
@@ -139,7 +143,8 @@ How this plan runs:
 
 ## 17. GOLDEN (R1: 17.1–17.2; R2: 17.3; R3: 17.4)
 
-- [ ] 17.1 `tools/golden/authoring/ops_cases.py` and `tests/golden/OPS/CASES.md` with OPS-TPL-01..06 (design D19); the OPS manifest entry in `golden-capture.yml` (append-only). Verify the script regenerates the case directories with no diff.
+- [x] 17.1 `tools/golden/authoring/ops_cases.py` and `tests/golden/OPS/CASES.md` with OPS-TPL-01..06 (design D19); the OPS manifest entry in `golden-capture.yml` (append-only). Verify the script regenerates the case directories with no diff.
+  - As landed (R1): six cases (sky130A, gf180mcuD, ihp-sg13g2 x empty-layout, analog-block); `ops_cases.py --check` reports no difference; `project_output_test.cpp` checks that the inputs equal `project new` output. golden-capture.yml needs no new job (a comment entry).
 - [ ] 17.2 Capture OPS-TPL-01..06 (Magic load and DRC count; xschem netlists) in CI, three identical runs (gate G3). Verify the run ids in the task note and the replay on the three CI platforms.
 - [ ] 17.3 (R2) Author and capture OPS-TPL-07..15 (the shuttle cases through the program-tool stage of `m13-tapeout-shuttle`, read only). Verify three identical runs.
 - [ ] 17.4 (R3) Author and capture OPS-EX-01..15, OPS-HELP-01..06 and OPS-TUT-01..11 (with tasks 11.2, 13.4, 12.2–12.3). Verify three identical runs each.
@@ -147,6 +152,7 @@ How this plan runs:
 ## 18. FUZZ (R1: 18.1; R2: 18.2; R3: 18.3)
 
 - [ ] 18.1 `fuzz_ops_manifest`, `fuzz_ops_signature_line`, `fuzz_ops_template`, `fuzz_ops_crash_raw` with seeds (test manifests, built-in templates, a recorded raw record). Verify each runs 10 minutes in the nightly job with no crash, leak or timeout.
+  - As landed (R1, PROJECT part): `fuzz_ops_template`, seeded with every built-in template.json and three paths; the nightly 10-minute run is pending CI.
 - [ ] 18.2 (R2) `fuzz_ops_telemetry_queue`, `fuzz_ops_sysreq_table`, `fuzz_ops_crash_json`. Verify as 18.1.
 - [ ] 18.3 (R3) `fuzz_ops_tutorial`. Verify as 18.1.
 
