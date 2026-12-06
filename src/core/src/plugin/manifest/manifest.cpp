@@ -21,7 +21,7 @@ namespace {
 
 using json = nlohmann::ordered_json;
 using detail::bad_key;
-using Problem = std::optional<diag::Diagnostic>;
+using Problem = std::optional<hefesto::diag::Diagnostic>;
 
 // Code points of valid UTF-8 (the reader has rejected ill-formed text).
 std::size_t chars(std::string_view s) {
@@ -431,7 +431,7 @@ Problem read_schema(const json& root, Manifest& m) {
     return bad_key("schema", "must be a positive integer");
   }
   if (*schema > kManifestSchema) {
-    return diag::make(codes::kManifestSchema,
+    return hefesto::diag::make(codes::kManifestSchema,
                       "plugin manifest schema " + std::to_string(*schema) + " requires a newer Hefesto");
   }
   m.schema = static_cast<int>(*schema);
@@ -504,7 +504,7 @@ bool valid_id(std::string_view id, std::size_t max_chars) {
   return dots >= 2 && !previous_dot;
 }
 
-diag::Outcome<ParsedManifest> parse_manifest(std::string_view bytes, const Limits& limits, const ParseContext& context) {
+hefesto::diag::Outcome<ParsedManifest> parse_manifest(std::string_view bytes, const Limits& limits, const ParseContext& context) {
   auto root = detail::read_bounded_json(bytes, {limits.max_bytes, limits.max_depth, limits.max_bytes});
   if (!root) {
     return root.error();
@@ -526,7 +526,7 @@ diag::Outcome<ParsedManifest> parse_manifest(std::string_view bytes, const Limit
   }
   for (const auto& [key, value] : doc.items()) {
     if (!known_key(key)) {
-      out.warnings.push_back(diag::make(codes::kManifestUnknownKey,
+      out.warnings.push_back(hefesto::diag::make(codes::kManifestUnknownKey,
                                         "plugin manifest key `" + key + "` is not known to this Hefesto; ignored"));
     }
   }

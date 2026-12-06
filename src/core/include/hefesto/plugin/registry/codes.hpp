@@ -25,7 +25,6 @@ inline constexpr std::string_view kLoadUnknownPlugin = "PLUGIN-LOAD-009";
 inline constexpr std::string_view kLoadPlatform = "PLUGIN-LOAD-010";
 inline constexpr std::string_view kLoadDirectory = "PLUGIN-LOAD-011";
 inline constexpr std::string_view kLoadPrefixTaken = "PLUGIN-LOAD-012";
-inline constexpr std::string_view kLoadEntryFailed = "PLUGIN-LOAD-013";
 inline constexpr std::string_view kLoadState = "PLUGIN-LOAD-014";
 inline constexpr std::string_view kLoadDependentDisabled = "PLUGIN-LOAD-016";
 inline constexpr std::string_view kLoadDeveloperGrant = "PLUGIN-LOAD-017";

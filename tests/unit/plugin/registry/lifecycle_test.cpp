@@ -41,7 +41,7 @@ TEST_CASE("Failing init does not block startup", kLife) {
   CHECK(runtime->state("org.example.a") == State::failed);
   CHECK(runtime->state("org.example.b") == State::verified);  // never loaded
   CHECK(runtime->state("org.example.c") == State::active);    // startup went on
-  const diag::Diagnostic* skipped = f.find_code(registry::codes::kLoadDependentSkipped);
+  const hefesto::diag::Diagnostic* skipped = f.find_code(registry::codes::kLoadDependentSkipped);
   REQUIRE(skipped != nullptr);
   CHECK(skipped->text.find("org.example.a") != std::string::npos);
   CHECK(f.has_code(registry::codes::kLoadInitFailed));
@@ -95,7 +95,7 @@ TEST_CASE("disabling a dependency disables its active dependents first", kLife) 
   REQUIRE(runtime->disable("org.example.geomkit").ok());
   CHECK(runtime->state("org.example.viafix") == State::disabled);
   CHECK(runtime->state("org.example.geomkit") == State::disabled);
-  const diag::Diagnostic* d = f.find_code(registry::codes::kLoadDependentDisabled);
+  const hefesto::diag::Diagnostic* d = f.find_code(registry::codes::kLoadDependentDisabled);
   REQUIRE(d != nullptr);
   CHECK(d->text.find("depends on org.example.geomkit") != std::string::npos);
 }
@@ -257,7 +257,7 @@ TEST_CASE("Development root without permissions", kGrants) {
   auto runtime = f.make(options);
   runtime->start();
   CHECK(runtime->state("org.example.hello") == State::discovered);
-  const diag::Diagnostic* d = f.find_code("PLUGIN-SEC-004");
+  const hefesto::diag::Diagnostic* d = f.find_code("PLUGIN-SEC-004");
   REQUIRE(d != nullptr);
   CHECK(d->text.find("layout.read") != std::string::npos);
   CHECK(f.commands.find("hello::greet") == nullptr);  // the command fails as unknown
@@ -282,9 +282,9 @@ TEST_CASE("the desktop policy grants declared permissions with a warning until t
   auto runtime = f.make(options);
   runtime->start();
   CHECK(runtime->state("org.example.hello") == State::active);
-  const diag::Diagnostic* d = f.find_code(registry::codes::kLoadDeveloperGrant);
+  const hefesto::diag::Diagnostic* d = f.find_code(registry::codes::kLoadDeveloperGrant);
   REQUIRE(d != nullptr);
-  CHECK(d->severity == diag::Severity::warning);
+  CHECK(d->severity == hefesto::diag::Severity::warning);
 }
 
 TEST_CASE("rule 1: a plugin outside the host version range is not loaded", kCompat) {
@@ -305,7 +305,7 @@ TEST_CASE("rule 1: a plugin needing a newer API is refused with PLUGIN-LOAD-001"
   f.install(kUserRoot, m);
   auto runtime = f.make();
   runtime->start();
-  const diag::Diagnostic* d = f.find_code("PLUGIN-LOAD-001");
+  const hefesto::diag::Diagnostic* d = f.find_code("PLUGIN-LOAD-001");
   REQUIRE(d != nullptr);
   CHECK(d->text.find("plugin requires API 1.99 or later") != std::string::npos);
 }

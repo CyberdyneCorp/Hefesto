@@ -20,8 +20,8 @@ namespace {
 
 using platform::Path;
 
-diag::Diagnostic refused(std::string_view dependency, std::string_view library, std::string_view why) {
-  return diag::make(codes::kLoadDependencyRefused, "dependency `" + std::string{dependency} + "` of " +
+hefesto::diag::Diagnostic refused(std::string_view dependency, std::string_view library, std::string_view why) {
+  return hefesto::diag::make(codes::kLoadDependencyRefused, "dependency `" + std::string{dependency} + "` of " +
                                                        Path{library}.filename().string() + " refused: " +
                                                        std::string{why});
 }
@@ -44,12 +44,12 @@ class Planner {
   Planner(platform::FileSystem& files, Path bin_dir, std::string_view platform, const DependencyLimits& limits)
       : files_(files), bin_dir_(std::move(bin_dir)), platform_(platform), limits_(limits) {}
 
-  std::optional<diag::Diagnostic> visit(const Path& library) {
+  std::optional<hefesto::diag::Diagnostic> visit(const Path& library) {
     if (!visited_.insert(library.string()).second) {
       return std::nullopt;  // already planned (or on the current path: a cycle maps once)
     }
     if (visited_.size() > kMaxLocalLibraries) {
-      return diag::make(codes::kLoadReaderCap,
+      return hefesto::diag::make(codes::kLoadReaderCap,
                         "plugin maps more than " + std::to_string(kMaxLocalLibraries) + " libraries");
     }
     auto bytes = files_.read_at_most(library, limits_.max_header_bytes + 1);
@@ -76,7 +76,7 @@ class Planner {
   [[nodiscard]] std::vector<Path> take() { return std::move(order_); }
 
  private:
-  std::optional<diag::Diagnostic> check_run_paths(const DependencyList& deps, const Path& library) const {
+  std::optional<hefesto::diag::Diagnostic> check_run_paths(const DependencyList& deps, const Path& library) const {
     for (const auto& rpath : deps.run_paths) {
       if (!accepted_run_path(rpath, deps.format)) {
         return refused(rpath, library.string(), "run path other than the library's own directory");
@@ -99,7 +99,7 @@ class Planner {
     return std::nullopt;
   }
 
-  std::optional<diag::Diagnostic> visit_dependency(std::string_view dep, BinaryFormat format, const Path& library) {
+  std::optional<hefesto::diag::Diagnostic> visit_dependency(std::string_view dep, BinaryFormat format, const Path& library) {
     if (dep.find("@executable_path") != std::string_view::npos) {
       return refused(dep, library.string(), "@executable_path references are not allowed");
     }
@@ -126,7 +126,7 @@ class Planner {
 
 }  // namespace
 
-diag::Outcome<std::vector<Path>> plan_native_load(platform::FileSystem& files, const Path& library,
+hefesto::diag::Outcome<std::vector<Path>> plan_native_load(platform::FileSystem& files, const Path& library,
                                                   std::string_view platform, const DependencyLimits& limits) {
   Planner planner(files, library.parent_path(), platform, limits);
   if (auto error = planner.visit(library)) {

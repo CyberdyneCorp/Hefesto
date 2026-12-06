@@ -111,10 +111,10 @@ struct ParseContext {
 
 struct ParsedManifest {
   Manifest manifest;
-  std::vector<diag::Diagnostic> warnings;  // PLUGIN-MAN-003 per unknown key
+  std::vector<hefesto::diag::Diagnostic> warnings;  // PLUGIN-MAN-003 per unknown key
 };
 
-[[nodiscard]] diag::Outcome<ParsedManifest> parse_manifest(std::string_view bytes, const Limits& limits = {},
+[[nodiscard]] hefesto::diag::Outcome<ParsedManifest> parse_manifest(std::string_view bytes, const Limits& limits = {},
                                                            const ParseContext& context = {});
 
 /// The prefix rule alone (`^[a-z][a-z0-9_]{1,31}$`, not a reserved

@@ -36,34 +36,34 @@ struct FakeBehaviour {
 
 class FakeInstance final : public Instance {
  public:
-  FakeInstance(std::string prefix, cmd::CommandRegistry* registry, FakeBehaviour& behaviour)
+  FakeInstance(std::string prefix, hefesto::cmd::CommandRegistry* registry, FakeBehaviour& behaviour)
       : prefix_(std::move(prefix)), registry_(registry), behaviour_(behaviour) {}
 
-  diag::Status init() override {
+  hefesto::diag::Status init() override {
     ++behaviour_.inits;
     if (registry_ != nullptr) {
-      (void)registry_->add(cmd::CommandSpec{prefix_ + "::greet", "", "",
-                                            [](cmd::CommandContext&, const cmd::Invocation&) {
-                                              return cmd::CommandResult::success("hi");
+      (void)registry_->add(hefesto::cmd::CommandSpec{prefix_ + "::greet", "", "",
+                                            [](hefesto::cmd::CommandContext&, const hefesto::cmd::Invocation&) {
+                                              return hefesto::cmd::CommandResult::success("hi");
                                             }},
-                           cmd::kLayoutClient);
+                           hefesto::cmd::kLayoutClient);
     }
     if (behaviour_.init_fails) {
-      return diag::make("PLUGIN-LOAD-005", "fake init failure (HF_E_INTERNAL)");
+      return hefesto::diag::make("PLUGIN-LOAD-005", "fake init failure (HF_E_INTERNAL)");
     }
-    return diag::Done{};
+    return hefesto::diag::Done{};
   }
 
   void shutdown() override {
     ++behaviour_.shutdowns;
     if (registry_ != nullptr) {
-      (void)registry_->remove(prefix_ + "::greet", cmd::kLayoutClient);
+      (void)registry_->remove(prefix_ + "::greet", hefesto::cmd::kLayoutClient);
     }
   }
 
  private:
   std::string prefix_;
-  cmd::CommandRegistry* registry_;
+  hefesto::cmd::CommandRegistry* registry_;
   FakeBehaviour& behaviour_;
 };
 
@@ -91,21 +91,25 @@ class RuntimeFixture {
     return m;
   }
 
-  std::unique_ptr<Runtime> make(Options options = default_options()) {
+  /// `native`: the default factory over `native` (the C ABI path); null:
+  /// the fake instances.
+  std::unique_ptr<Runtime> make(Options options = default_options(), NativeLoader* native = nullptr) {
     Services services;
     services.files = &files;
-    services.loader = &no_loader;
+    services.loader = native != nullptr ? native : &no_loader;
     services.commands = &commands;
     services.sink = &sink;
     services.platform = "linux-x86_64";
     services.roots = {{registry::RootKind::user, kUserRoot}, {registry::RootKind::system, kSystemRoot}};
     services.builtins = builtins;
     services.host_version = *manifest::SemVer::parse("1.5.0");
-    services.factory = [this](const LoadRequest& request) -> diag::Outcome<std::unique_ptr<Instance>> {
+    if (native == nullptr && !builtin_abi) {
+    services.factory = [this](const LoadRequest& request) -> hefesto::diag::Outcome<std::unique_ptr<Instance>> {
       ++loads;
       return std::unique_ptr<Instance>(std::make_unique<FakeInstance>(request.plugin.manifest.prefix, request.commands,
                                                                       behaviour[request.plugin.manifest.id]));
     };
+    }
     return std::make_unique<Runtime>(std::move(services), std::move(options));
   }
 
@@ -126,7 +130,7 @@ class RuntimeFixture {
     return false;
   }
 
-  [[nodiscard]] const diag::Diagnostic* find_code(std::string_view code) const {
+  [[nodiscard]] const hefesto::diag::Diagnostic* find_code(std::string_view code) const {
     seen = sink.snapshot();
     for (const auto& d : seen) {
       if (d.code == code) {
@@ -138,23 +142,24 @@ class RuntimeFixture {
 
   class NoLoader final : public NativeLoader {
    public:
-    diag::Outcome<LibraryHandle> open(const platform::Path&) override {
-      return diag::make("PLUGIN-LOAD-102", "fake loader maps nothing");
+    hefesto::diag::Outcome<LibraryHandle> open(const platform::Path&) override {
+      return hefesto::diag::make("PLUGIN-LOAD-102", "fake loader maps nothing");
     }
-    diag::Outcome<void*> symbol(LibraryHandle, std::string_view) override {
-      return diag::make("PLUGIN-LOAD-103", "fake loader has no symbols");
+    hefesto::diag::Outcome<void*> symbol(LibraryHandle, std::string_view) override {
+      return hefesto::diag::make("PLUGIN-LOAD-103", "fake loader has no symbols");
     }
     std::string platform() const override { return "linux-x86_64"; }
   };
 
   platform::MemoryFileSystem files;
   NoLoader no_loader;
-  cmd::CommandRegistry commands;
-  diag::CollectingSink sink;
+  hefesto::cmd::CommandRegistry commands;
+  hefesto::diag::CollectingSink sink;
   std::vector<loader::BuiltinEntry> builtins;
   std::map<std::string, FakeBehaviour> behaviour;
   int loads = 0;
-  mutable std::vector<diag::Diagnostic> seen;
+  bool builtin_abi = false;  // built-ins through the C ABI path (default factory)
+  mutable std::vector<hefesto::diag::Diagnostic> seen;
 };
 
 }  // namespace hefesto::plugin::test

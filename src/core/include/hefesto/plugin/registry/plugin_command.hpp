@@ -14,7 +14,7 @@
 // (the hefesto-cli argv mode and the desktop, later rounds). The command is
 // refused, as a sandbox error naming the script line, when run by a plugin
 // or from a sandboxed PDK or project script (any origin that may not reach
-// the host, cmd::may_reach_host); typed lines, `-c` lines and the GUI may
+// the host, hefesto::cmd::may_reach_host); typed lines, `-c` lines and the GUI may
 // use it.
 //
 // Owner: LOADER (m13-plugins design D3).
@@ -32,7 +32,7 @@ class CommandRegistry;
 
 namespace hefesto::plugin {
 
-[[nodiscard]] bool register_plugin_command(cmd::CommandRegistry& registry);
+[[nodiscard]] bool register_plugin_command(hefesto::cmd::CommandRegistry& registry);
 
 /// `plugin list` as text: `<id>\t<version>\t<kind>\t<state>\t<trust>` lines.
 [[nodiscard]] std::string format_list_text(const std::vector<PluginInfo>& plugins);

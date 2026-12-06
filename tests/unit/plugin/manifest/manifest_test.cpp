@@ -28,12 +28,12 @@ namespace {
 constexpr const char* kFormat = "[cap:plugin-packaging-and-distribution][req:Manifest format]";
 constexpr const char* kLimits = "[cap:plugin-api][req:Plugin input limits]";
 
-diag::Outcome<ParsedManifest> parse(const Json& j, const ParseContext& ctx = {}) {
+hefesto::diag::Outcome<ParsedManifest> parse(const Json& j, const ParseContext& ctx = {}) {
   return parse_manifest(j.dump(), Limits{}, ctx);
 }
 
 // The refusal names `key` with PLUGIN-MAN-002.
-void check_refused(const diag::Outcome<ParsedManifest>& r, std::string_view key) {
+void check_refused(const hefesto::diag::Outcome<ParsedManifest>& r, std::string_view key) {
   REQUIRE_FALSE(r.ok());
   CHECK(r.error().code == codes::kManifestInvalid);
   CHECK(r.error().text.find("`" + std::string{key} + "`") != std::string::npos);
@@ -182,7 +182,7 @@ TEST_CASE("key rule: version is SemVer 2.0.0", kFormat) {
 }
 
 TEST_CASE("key rule: prefix matches ^[a-z][a-z0-9_]{1,31}$", kFormat) {
-  for (const std::string_view bad : {"a", "1abc", "_abc", "ab-c", "abC", std::string_view{"abcdefghijabcdefghijabcdefghijabc"}}) {
+  for (const std::string_view bad : {"a", "1abc", "_abc", "ab-c", "abC", "abcdefghijabcdefghijabcdefghijabc"}) {
     auto j = minimal_manifest();
     j["prefix"] = bad;
     check_json_refused(j, "prefix");
@@ -317,7 +317,7 @@ TEST_CASE("an unknown top-level key warns and is ignored", kFormat) {
   REQUIRE(r.ok());
   REQUIRE(r.value().warnings.size() == 1);
   CHECK(r.value().warnings[0].code == codes::kManifestUnknownKey);
-  CHECK(r.value().warnings[0].severity == diag::Severity::warning);
+  CHECK(r.value().warnings[0].severity == hefesto::diag::Severity::warning);
   CHECK(r.value().warnings[0].text.find("futureKey") != std::string::npos);
 }
 

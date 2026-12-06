@@ -15,11 +15,11 @@
 #include "hefesto/plugin/registry/codes.hpp"
 #include "hefesto/plugin/loader/entry.hpp"
 
-namespace hefesto::plugin {
+namespace hefesto::plugin::registry {
 
 namespace {
 
-using registry::Request;
+
 
 // PLUGIN-SEC-004 is declared by PERM (perm/codes.inc): a development-root
 // plugin declares a permission that --yes-permissions does not list.
@@ -41,8 +41,8 @@ std::mutex& link_mutex() {
   return m;
 }
 
-std::map<const cmd::CommandRegistry*, Runtime*>& links() {
-  static std::map<const cmd::CommandRegistry*, Runtime*> map;
+std::map<const hefesto::cmd::CommandRegistry*, Runtime*>& links() {
+  static std::map<const hefesto::cmd::CommandRegistry*, Runtime*> map;
   return map;
 }
 
@@ -53,7 +53,7 @@ struct Runtime::Record {
   State state = State::discovered;
   bool loadable = false;  // passed verify()
   std::vector<std::string> granted;
-  std::vector<diag::Diagnostic> diagnostics;
+  std::vector<hefesto::diag::Diagnostic> diagnostics;
   std::unique_ptr<Instance> instance;  // kept while disabled: the library stays mapped
 };
 
@@ -71,7 +71,7 @@ std::string_view state_name(State state) noexcept {
   return "discovered";
 }
 
-Runtime* runtime_for(const cmd::CommandRegistry& registry) noexcept {
+Runtime* runtime_for(const hefesto::cmd::CommandRegistry& registry) noexcept {
   const std::scoped_lock lock{link_mutex()};
   const auto found = links().find(&registry);
   return found == links().end() ? nullptr : found->second;
@@ -99,13 +99,13 @@ Runtime::~Runtime() {
   }
 }
 
-void Runtime::report(const diag::Diagnostic& d) const {
+void Runtime::report(const hefesto::diag::Diagnostic& d) const {
   if (services_.sink != nullptr) {
     services_.sink->emit(d);
   }
 }
 
-void Runtime::report(Record& record, diag::Diagnostic d) const {
+void Runtime::report(Record& record, hefesto::diag::Diagnostic d) const {
   report(d);
   record.diagnostics.push_back(std::move(d));
 }
@@ -122,7 +122,7 @@ void Runtime::discover() {
   }
   manifest::ParseContext context;
   if (services_.commands != nullptr) {
-    const cmd::CommandRegistry* commands = services_.commands;
+    const hefesto::cmd::CommandRegistry* commands = services_.commands;
     context.is_builtin_command = [commands](std::string_view name) { return commands->find(name) != nullptr; };
   }
   auto found = registry::discover(*services_.files, roots, services_.builtins, context);
@@ -138,7 +138,7 @@ void Runtime::discover() {
   }
 }
 
-std::optional<diag::Diagnostic> Runtime::check_grants(Record& record) const {
+std::optional<hefesto::diag::Diagnostic> Runtime::check_grants(Record& record) const {
   const auto& declared = record.plugin.manifest.permissions;
   if (record.plugin.trust == registry::Trust::hefesto) {
     record.granted = declared;  // built-ins are app code
@@ -147,7 +147,7 @@ std::optional<diag::Diagnostic> Runtime::check_grants(Record& record) const {
   if (!options_.yes_permissions) {
     record.granted = declared;
     if (!declared.empty()) {
-      report(record, diag::make(registry::codes::kLoadDeveloperGrant,
+      report(record, hefesto::diag::make(registry::codes::kLoadDeveloperGrant,
                                 label(record.plugin) + " from a development root is granted its declared permissions "
                                                        "without a consent sheet (developer mode)"));
     }
@@ -168,7 +168,7 @@ std::optional<diag::Diagnostic> Runtime::check_grants(Record& record) const {
   for (const auto& p : missing) {
     list += (list.empty() ? "" : ",") + p;
   }
-  return diag::make(kSecNeedsYesPermissions, label(record.plugin) + " not loaded: --yes-permissions must list " + list);
+  return hefesto::diag::make(kSecNeedsYesPermissions, label(record.plugin) + " not loaded: --yes-permissions must list " + list);
 }
 
 void Runtime::verify(Record& record) {
@@ -181,35 +181,35 @@ void Runtime::verify(Record& record) {
   }
   if (options_.safe_mode && !builtin) {
     if (!safe_mode_reported_) {
-      report(diag::make(registry::codes::kLoadSafeMode, "safe mode: no third-party plugin is loaded"));
+      report(hefesto::diag::make(registry::codes::kLoadSafeMode, "safe mode: no third-party plugin is loaded"));
       safe_mode_reported_ = true;
     }
-    record.diagnostics.push_back(diag::make(registry::codes::kLoadSafeMode, "not loaded in safe mode"));
+    record.diagnostics.push_back(hefesto::diag::make(registry::codes::kLoadSafeMode, "not loaded in safe mode"));
     return;
   }
   if (!m.hefesto.contains(services_.host_version)) {
-    report(record, diag::make(registry::codes::kDepHostVersion,
+    report(record, hefesto::diag::make(registry::codes::kDepHostVersion,
                               label(record.plugin) + " requires Hefesto " + m.hefesto_text + "; this Hefesto is " +
                                   services_.host_version.to_string()));
     return;
   }
   if (m.api.major != loader::kHostApiMajor || m.api.minor_min > loader::kHostApiMinor) {
-    report(record, diag::make(kLoadApi, "plugin requires API " + std::to_string(m.api.major) + "." +
+    report(record, hefesto::diag::make(kLoadApi, "plugin requires API " + std::to_string(m.api.major) + "." +
                                             std::to_string(m.api.minor_min) + " or later; this Hefesto provides " +
                                             std::to_string(loader::kHostApiMajor) + "." + std::to_string(loader::kHostApiMinor)));
     return;
   }
   if (!builtin && m.kind == manifest::Kind::native && !m.supports_platform(services_.platform)) {
-    report(record, diag::make(registry::codes::kLoadPlatform,
+    report(record, hefesto::diag::make(registry::codes::kLoadPlatform,
                               label(record.plugin) + " has no library for " + services_.platform));
     return;
   }
   if (!builtin && m.kind == manifest::Kind::native && services_.loader == nullptr) {
-    report(record, diag::make(loader::codes::kLoadNoLoader, label(record.plugin) + ": this host loads no native code"));
+    report(record, hefesto::diag::make(loader::codes::kLoadNoLoader, label(record.plugin) + ": this host loads no native code"));
     return;
   }
   if (record.plugin.trust == registry::Trust::unsigned_ && !options_.developer_mode) {
-    report(record, diag::make(registry::codes::kLoadUnsigned,
+    report(record, hefesto::diag::make(registry::codes::kLoadUnsigned,
                               label(record.plugin) + " is unsigned (" +
                                   std::string{registry::root_kind_name(record.plugin.root)} +
                                   " root); unsigned plugins load only in developer mode"));
@@ -237,7 +237,7 @@ std::vector<Request> Runtime::active_pins() const {
   return pins;
 }
 
-diag::Outcome<registry::Plan> Runtime::resolve(const std::vector<Request>& requests) const {
+hefesto::diag::Outcome<registry::Plan> Runtime::resolve(const std::vector<Request>& requests) const {
   std::vector<registry::Candidate> candidates;
   for (const auto& r : records_) {
     if (r->loadable) {
@@ -310,7 +310,7 @@ void Runtime::start() {
     const bool known = std::any_of(records_.begin(), records_.end(),
                                    [&r](const auto& rec) { return rec->plugin.manifest.id == r.id; });
     if (!known) {
-      report(diag::make(registry::codes::kLoadUnknownPlugin, "--plugin " + r.id + ": no such plugin is installed"));
+      report(hefesto::diag::make(registry::codes::kLoadUnknownPlugin, "--plugin " + r.id + ": no such plugin is installed"));
     }
   }
   start_set(enabled_requests());
@@ -329,13 +329,13 @@ void Runtime::load_and_init(const registry::Plan& plan) {
       return find_active(d.id) == nullptr;
     });
     if (missing != deps.end()) {
-      report(*record, diag::make(registry::codes::kLoadDependentSkipped,
+      report(*record, hefesto::diag::make(registry::codes::kLoadDependentSkipped,
                                  label(record->plugin) + " not loaded: its dependency " + missing->id +
                                      " is not active"));
       continue;
     }
     if (const Record* holder = prefix_holder(*record); holder != nullptr) {
-      report(*record, diag::make(registry::codes::kLoadPrefixTaken,
+      report(*record, hefesto::diag::make(registry::codes::kLoadPrefixTaken,
                                  label(record->plugin) + " not loaded: prefix `" + record->plugin.manifest.prefix +
                                      "` is used by " + label(holder->plugin)));
       continue;
@@ -356,7 +356,7 @@ const Runtime::Record* Runtime::prefix_holder(const Record& record) const {
 
 void Runtime::load_one(Record& record) {
   if (!record.instance) {
-    static diag::NullSink dropped;
+    static hefesto::diag::NullSink dropped;
     auto made = services_.factory(LoadRequest{record.plugin, record.granted, services_.commands,
                                               services_.sink != nullptr ? *services_.sink : dropped});
     if (!made) {
@@ -370,7 +370,7 @@ void Runtime::load_one(Record& record) {
   if (auto status = record.instance->init(); !status) {
     record.instance->shutdown();
     record.state = State::failed;
-    report(record, diag::make(registry::codes::kLoadInitFailed, "init of " + label(record.plugin) + " failed"));
+    report(record, hefesto::diag::make(registry::codes::kLoadInitFailed, "init of " + label(record.plugin) + " failed"));
     report(record, status.error());
     return;
   }
@@ -386,13 +386,13 @@ void Runtime::shut_down(Record& record) {
 
 // ---- enable and disable ------------------------------------------------------
 
-diag::Status Runtime::enable(std::string_view id) {
+hefesto::diag::Status Runtime::enable(std::string_view id) {
   const Record* shown = find_shown(id);
   if (shown == nullptr) {
-    return diag::make(registry::codes::kLoadUnknownPlugin, "no plugin " + std::string{id} + " is installed");
+    return hefesto::diag::make(registry::codes::kLoadUnknownPlugin, "no plugin " + std::string{id} + " is installed");
   }
   if (shown->state == State::active) {
-    return diag::Done{};
+    return hefesto::diag::Done{};
   }
   auto plan = resolve({Request{std::string{id}, manifest::Range{}, "*"}});
   if (!plan) {
@@ -406,18 +406,18 @@ diag::Status Runtime::enable(std::string_view id) {
   }
   load_and_init(plan.value());
   if (Record* active = find_active(id); active != nullptr) {
-    return diag::Done{};
+    return hefesto::diag::Done{};
   }
   const Record* now = find_shown(id);
   if (now != nullptr && !now->diagnostics.empty()) {
     return now->diagnostics.back();
   }
-  return diag::make(registry::codes::kLoadState, std::string{id} + " could not be enabled");
+  return hefesto::diag::make(registry::codes::kLoadState, std::string{id} + " could not be enabled");
 }
 
-diag::Status Runtime::disable(std::string_view id) {
+hefesto::diag::Status Runtime::disable(std::string_view id) {
   if (find_shown(id) == nullptr) {
-    return diag::make(registry::codes::kLoadUnknownPlugin, "no plugin " + std::string{id} + " is installed");
+    return hefesto::diag::make(registry::codes::kLoadUnknownPlugin, "no plugin " + std::string{id} + " is installed");
   }
   disabled_.insert(std::string{id});
   if (services_.store_enabled) {
@@ -427,7 +427,7 @@ diag::Status Runtime::disable(std::string_view id) {
   }
   Record* target = find_active(id);
   if (target == nullptr) {
-    return diag::Done{};
+    return hefesto::diag::Done{};
   }
   // Dependents first, latest loaded first; each depends (transitively) on id.
   std::set<std::string, std::less<>> gone{std::string{id}};
@@ -440,7 +440,7 @@ diag::Status Runtime::disable(std::string_view id) {
       const bool needs = std::any_of(deps.begin(), deps.end(), [&gone](const auto& d) { return gone.contains(d.id); });
       if (needs && !gone.contains(r->plugin.manifest.id)) {
         gone.insert(r->plugin.manifest.id);
-        report(*r, diag::make(registry::codes::kLoadDependentDisabled,
+        report(*r, hefesto::diag::make(registry::codes::kLoadDependentDisabled,
                               label(r->plugin) + " disabled: it depends on " + std::string{id}));
         shut_down(*r);
         changed = true;
@@ -449,7 +449,7 @@ diag::Status Runtime::disable(std::string_view id) {
     }
   }
   shut_down(*target);
-  return diag::Done{};
+  return hefesto::diag::Done{};
 }
 
 // ---- queries -----------------------------------------------------------------
@@ -496,7 +496,7 @@ std::optional<State> Runtime::state(std::string_view id) const {
 namespace {
 
 PluginInfo make_info(const registry::Discovered& d, State state, const std::vector<std::string>& granted,
-                     const std::vector<diag::Diagnostic>& diagnostics) {
+                     const std::vector<hefesto::diag::Diagnostic>& diagnostics) {
   const auto& m = d.manifest;
   PluginInfo info{m.id, m.version.to_string(), m.name, m.prefix, m.kind, state, d.trust, d.root, d.dir,
                   m.permissions, granted, {}, diagnostics};
@@ -534,4 +534,4 @@ std::optional<PluginInfo> Runtime::info(std::string_view id) const {
   return make_info(r->plugin, r->state, r->granted, r->diagnostics);
 }
 
-}  // namespace hefesto::plugin
+}  // namespace hefesto::plugin::registry

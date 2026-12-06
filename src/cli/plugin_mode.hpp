@@ -72,7 +72,7 @@ using OptionValue = std::function<std::optional<std::string_view>(std::string_vi
 
 /// The Runtime policy of the flags; a bad `--plugin` value fails with
 /// CLI-USAGE-001.
-[[nodiscard]] diag::Outcome<plugin::Options> runtime_options(const PluginCliOptions& options);
+[[nodiscard]] hefesto::diag::Outcome<plugin::Options> runtime_options(const PluginCliOptions& options);
 
 /// Where this platform's user and system roots are (from HOME and, on
 /// Linux, XDG_DATA_HOME, the platform's definition of the data directory).
@@ -82,8 +82,8 @@ using OptionValue = std::function<std::optional<std::string_view>(std::string_vi
 /// started before the first document is opened.
 class PluginSession {
  public:
-  PluginSession(const PluginCliOptions& options, platform::FileSystem& files, cmd::CommandRegistry& registry,
-                diag::DiagnosticSink& sink);
+  PluginSession(const PluginCliOptions& options, platform::FileSystem& files, hefesto::cmd::CommandRegistry& registry,
+                hefesto::diag::DiagnosticSink& sink);
   ~PluginSession();
   PluginSession(const PluginSession&) = delete;
   PluginSession& operator=(const PluginSession&) = delete;

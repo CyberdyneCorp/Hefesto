@@ -57,7 +57,7 @@ class CapHandler {
   }
   // NOLINTEND(readability-identifier-naming)
 
-  [[nodiscard]] std::optional<diag::Diagnostic>& error() noexcept { return error_; }
+  [[nodiscard]] std::optional<hefesto::diag::Diagnostic>& error() noexcept { return error_; }
 
  private:
   struct Frame {
@@ -103,16 +103,16 @@ class CapHandler {
   const JsonCaps& caps_;
   std::vector<Frame> frames_;
   std::string top_key_;
-  std::optional<diag::Diagnostic> error_;
+  std::optional<hefesto::diag::Diagnostic> error_;
 };
 
 }  // namespace
 
-diag::Diagnostic bad_key(std::string_view key, std::string_view reason) {
-  return diag::make(codes::kManifestInvalid, "plugin manifest key `" + std::string{key} + "`: " + std::string{reason});
+hefesto::diag::Diagnostic bad_key(std::string_view key, std::string_view reason) {
+  return hefesto::diag::make(codes::kManifestInvalid, "plugin manifest key `" + std::string{key} + "`: " + std::string{reason});
 }
 
-diag::Outcome<json> read_bounded_json(std::string_view bytes, const JsonCaps& caps) {
+hefesto::diag::Outcome<json> read_bounded_json(std::string_view bytes, const JsonCaps& caps) {
   if (bytes.size() > caps.max_bytes) {
     return bad_key(kWholeFile, "file of " + std::to_string(bytes.size()) + " bytes; at most " +
                                    std::to_string(caps.max_bytes));

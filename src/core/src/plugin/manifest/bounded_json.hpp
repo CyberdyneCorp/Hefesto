@@ -26,9 +26,9 @@ struct JsonCaps {
   std::size_t max_string_bytes = 0;  // any string or key (a backstop; per-key rules are tighter)
 };
 
-[[nodiscard]] diag::Outcome<nlohmann::ordered_json> read_bounded_json(std::string_view bytes, const JsonCaps& caps);
+[[nodiscard]] hefesto::diag::Outcome<nlohmann::ordered_json> read_bounded_json(std::string_view bytes, const JsonCaps& caps);
 
 /// PLUGIN-MAN-002 naming `key`.
-[[nodiscard]] diag::Diagnostic bad_key(std::string_view key, std::string_view reason);
+[[nodiscard]] hefesto::diag::Diagnostic bad_key(std::string_view key, std::string_view reason);
 
 }  // namespace hefesto::plugin::manifest::detail

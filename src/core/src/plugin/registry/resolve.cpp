@@ -225,7 +225,7 @@ std::vector<std::string> load_order(const Graph& graph) {
 
 }  // namespace
 
-diag::Outcome<Plan> resolve(std::span<const Candidate> candidates, std::span<const Request> requests,
+hefesto::diag::Outcome<Plan> resolve(std::span<const Candidate> candidates, std::span<const Request> requests,
                             const ResolveLimits& limits) {
   State root;
   for (const auto& r : requests) {
@@ -234,15 +234,15 @@ diag::Outcome<Plan> resolve(std::span<const Candidate> candidates, std::span<con
   Solver solver(candidates, limits);
   const Verdict verdict = solver.solve(root);
   if (verdict == Verdict::aborted) {
-    return diag::make(codes::kDepSearchCap, "dependency resolution stopped after " + std::to_string(limits.max_steps) +
+    return hefesto::diag::make(codes::kDepSearchCap, "dependency resolution stopped after " + std::to_string(limits.max_steps) +
                                                 " steps; the plugin set was not changed");
   }
   if (verdict == Verdict::failed) {
-    return diag::make(codes::kDepConflict, solver.conflict() + "; the plugin set was not changed");
+    return hefesto::diag::make(codes::kDepConflict, solver.conflict() + "; the plugin set was not changed");
   }
   const Graph graph = chosen_graph(solver.solution());
   if (const auto cycle = CycleFinder(graph).find()) {
-    return diag::make(codes::kDepCycle, "dependency cycle: " + *cycle);
+    return hefesto::diag::make(codes::kDepCycle, "dependency cycle: " + *cycle);
   }
   Plan plan;
   for (const auto& [id, candidate] : solver.solution().assigned) {

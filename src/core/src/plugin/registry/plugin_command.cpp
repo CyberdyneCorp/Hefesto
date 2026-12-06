@@ -33,35 +33,35 @@ std::string join(const std::vector<std::string>& items) {
   return out;
 }
 
-cmd::CommandResult usage() {
-  return cmd::CommandResult::failure(diag::make(diag::codes::kCmdUsage, "usage: " + std::string{kSynopsis}));
+hefesto::cmd::CommandResult usage() {
+  return hefesto::cmd::CommandResult::failure(hefesto::diag::make(hefesto::diag::codes::kCmdUsage, "usage: " + std::string{kSynopsis}));
 }
 
-cmd::CommandResult no_runtime() {
-  return cmd::CommandResult::failure(
-      diag::make(registry::codes::kLoadState, "plugin: this session has no plugin runtime"));
+hefesto::cmd::CommandResult no_runtime() {
+  return hefesto::cmd::CommandResult::failure(
+      hefesto::diag::make(registry::codes::kLoadState, "plugin: this session has no plugin runtime"));
 }
 
-cmd::CommandResult status_result(const diag::Status& status) {
-  return status ? cmd::CommandResult::success() : cmd::CommandResult::failure(status.error());
+hefesto::cmd::CommandResult status_result(const hefesto::diag::Status& status) {
+  return status ? hefesto::cmd::CommandResult::success() : hefesto::cmd::CommandResult::failure(status.error());
 }
 
-cmd::CommandResult run_list(Runtime* runtime, const std::vector<std::string>& args) {
+hefesto::cmd::CommandResult run_list(Runtime* runtime, const std::vector<std::string>& args) {
   const bool json = args.size() == 2 && args[1] == "-json";
   if (args.size() > 2 || (args.size() == 2 && !json)) {
     return usage();
   }
   const std::vector<PluginInfo> plugins = runtime != nullptr ? runtime->list() : std::vector<PluginInfo>{};
-  return cmd::CommandResult::success(json ? format_list_json(plugins) : format_list_text(plugins));
+  return hefesto::cmd::CommandResult::success(json ? format_list_json(plugins) : format_list_text(plugins));
 }
 
-cmd::CommandResult run_on_id(Runtime* runtime, const std::vector<std::string>& args) {
+hefesto::cmd::CommandResult run_on_id(Runtime* runtime, const std::vector<std::string>& args) {
   if (args.size() != 2) {
     return usage();
   }
   const std::string& sub = args[0];
   if (sub == "verify") {
-    return cmd::CommandResult::failure(not_implemented("plugin verify"));
+    return hefesto::cmd::CommandResult::failure(not_implemented("plugin verify"));
   }
   if (runtime == nullptr) {
     return no_runtime();
@@ -74,14 +74,14 @@ cmd::CommandResult run_on_id(Runtime* runtime, const std::vector<std::string>& a
   }
   const auto info = runtime->info(args[1]);
   if (!info) {
-    return cmd::CommandResult::failure(
-        diag::make(registry::codes::kLoadUnknownPlugin, "no plugin " + args[1] + " is installed"));
+    return hefesto::cmd::CommandResult::failure(
+        hefesto::diag::make(registry::codes::kLoadUnknownPlugin, "no plugin " + args[1] + " is installed"));
   }
-  return cmd::CommandResult::success(format_info(*info));
+  return hefesto::cmd::CommandResult::success(format_info(*info));
 }
 
-cmd::CommandResult plugin_handler(cmd::CommandContext& ctx, const cmd::Invocation& invocation) {
-  if (auto refused = cmd::refuse_host_access(invocation, "plugin", cmd::HostAccess::trust)) {
+hefesto::cmd::CommandResult plugin_handler(hefesto::cmd::CommandContext& ctx, const hefesto::cmd::Invocation& invocation) {
+  if (auto refused = hefesto::cmd::refuse_host_access(invocation, "plugin", hefesto::cmd::HostAccess::trust)) {
     return *refused;
   }
   const auto& args = invocation.args;
@@ -134,9 +134,9 @@ std::string format_info(const PluginInfo& p) {
   return out;
 }
 
-bool register_plugin_command(cmd::CommandRegistry& registry) {
+bool register_plugin_command(hefesto::cmd::CommandRegistry& registry) {
   return !registry
-              .add(cmd::CommandSpec{"plugin", std::string{kSynopsis},
+              .add(hefesto::cmd::CommandSpec{"plugin", std::string{kSynopsis},
                                     "List, inspect, enable or disable installed plugins. Installing, removing and "
                                     "updating need consent: use `hefesto-cli plugin` or the desktop's Plugin Manager.",
                                     plugin_handler})

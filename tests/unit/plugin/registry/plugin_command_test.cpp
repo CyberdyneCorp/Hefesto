@@ -34,19 +34,19 @@ struct CommandFixture {
     runtime->start();
   }
 
-  cmd::CommandResult run(std::vector<std::string> args, cmd::Origin origin = cmd::Origin::cli) {
-    return dispatcher.execute(cmd::Invocation{"plugin", std::move(args), origin, std::nullopt});
+  hefesto::cmd::CommandResult run(std::vector<std::string> args, hefesto::cmd::Origin origin = hefesto::cmd::Origin::cli) {
+    return dispatcher.execute(hefesto::cmd::Invocation{"plugin", std::move(args), origin, std::nullopt});
   }
 
   RuntimeFixture f;
   std::unique_ptr<Runtime> runtime;
   platform::PortableServices services{platform::PortableOptions{{}, {}, true, true}};
   settings::ProjectSettings project;
-  cmd::ScriptSession script{project};
-  cmd::Dispatcher dispatcher{f.commands, services.view(), project, script};
+  hefesto::cmd::ScriptSession script{project};
+  hefesto::cmd::Dispatcher dispatcher{f.commands, services.view(), project, script};
 };
 
-std::string first_code(const cmd::CommandResult& r) {
+std::string first_code(const hefesto::cmd::CommandResult& r) {
   return r.diagnostics.empty() ? std::string{} : r.diagnostics.front().code;
 }
 
@@ -100,15 +100,15 @@ TEST_CASE("PDK script cannot enable a plugin", kTags) {
   CommandFixture c;
   REQUIRE(c.run({"disable", "org.example.viafix"}).ok());
   // A PDK startup script line runs with origin `script` (the sandbox).
-  cmd::Invocation line{"plugin", {"enable", "org.example.viafix"}, cmd::Origin::script,
-                       diag::SourceLocation{"/pdk/sky130A/libs.tech/magic/sky130A.magicrc", 12}};
+  hefesto::cmd::Invocation line{"plugin", {"enable", "org.example.viafix"}, hefesto::cmd::Origin::script,
+                       hefesto::diag::SourceLocation{"/pdk/sky130A/libs.tech/magic/sky130A.magicrc", 12}};
   const auto r = c.dispatcher.execute(line);
   REQUIRE_FALSE(r.ok());
   CHECK(first_code(r).starts_with("SCRIPT-SANDBOX-"));
-  const auto* where = std::get_if<diag::SourceLocation>(&r.diagnostics.front().location);
+  const auto* where = std::get_if<hefesto::diag::SourceLocation>(&r.diagnostics.front().location);
   REQUIRE(where != nullptr);  // names the script and line
   CHECK(where->line == 12);
   CHECK(c.runtime->state("org.example.viafix") == State::disabled);
   // Plugins may not run it either.
-  CHECK(first_code(c.run({"list"}, cmd::Origin::plugin)).starts_with("SCRIPT-SANDBOX-"));
+  CHECK(first_code(c.run({"list"}, hefesto::cmd::Origin::plugin)).starts_with("SCRIPT-SANDBOX-"));
 }

@@ -57,7 +57,7 @@ struct Plan {
   std::size_t steps = 0;                                        // candidates tried
 };
 
-[[nodiscard]] diag::Outcome<Plan> resolve(std::span<const Candidate> candidates, std::span<const Request> requests,
+[[nodiscard]] hefesto::diag::Outcome<Plan> resolve(std::span<const Candidate> candidates, std::span<const Request> requests,
                                           const ResolveLimits& limits = {});
 
 }  // namespace hefesto::plugin::registry

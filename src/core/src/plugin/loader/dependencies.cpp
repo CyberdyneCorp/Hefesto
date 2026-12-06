@@ -28,11 +28,11 @@ class ByteView {
   ByteView(std::span<const std::byte> bytes, std::size_t cap) : bytes_(bytes), cap_(cap) {}
 
   [[nodiscard]] bool failed() const noexcept { return error_.has_value(); }
-  [[nodiscard]] diag::Diagnostic take_error() { return std::move(*error_); }
+  [[nodiscard]] hefesto::diag::Diagnostic take_error() { return std::move(*error_); }
 
   bool fail(std::string_view code, std::string text) {
     if (!error_) {
-      error_ = diag::make(code, std::move(text));
+      error_ = hefesto::diag::make(code, std::move(text));
     }
     return false;
   }
@@ -89,7 +89,7 @@ class ByteView {
  private:
   std::span<const std::byte> bytes_;
   std::size_t cap_;
-  std::optional<diag::Diagnostic> error_;
+  std::optional<hefesto::diag::Diagnostic> error_;
 };
 
 class Collector {
@@ -173,7 +173,7 @@ class ElfReader {
  public:
   ElfReader(ByteView& view, const DependencyLimits& limits) : view_(view), limits_(limits) {}
 
-  diag::Outcome<DependencyList> run() {
+  hefesto::diag::Outcome<DependencyList> run() {
     if (view_.uint(4, 1) != 2 || view_.uint(5, 1) != 1) {
       return malformed("only 64-bit little-endian ELF libraries are supported");
     }
@@ -192,7 +192,7 @@ class ElfReader {
   }
 
  private:
-  diag::Diagnostic malformed(std::string text) {
+  hefesto::diag::Diagnostic malformed(std::string text) {
     view_.fail(codes::kLoadMalformed, std::move(text));
     return view_.take_error();
   }
@@ -248,7 +248,11 @@ class ElfReader {
         break;
       }
       switch (tag) {
-        case kDtNeeded: dyn.needed.push_back(value); break;
+        case kDtNeeded:
+          if (dyn.needed.size() <= limits_.max_dependencies) {
+            dyn.needed.push_back(value);  // one past the cap is enough for the collector to report it
+          }
+          break;
         case kDtRpath: dyn.rpaths.push_back(value); break;
         case kDtRunpath: dyn.runpaths.push_back(value); break;
         case kDtStrtab:
@@ -257,9 +261,6 @@ class ElfReader {
           break;
         case kDtStrsz: dyn.strsz = value; break;
         default: break;
-      }
-      if (dyn.needed.size() > limits_.max_dependencies) {
-        break;  // the collector reports the cap
       }
     }
     return dyn;
@@ -322,7 +323,7 @@ class MachOReader {
  public:
   MachOReader(ByteView& view, const DependencyLimits& limits) : view_(view), limits_(limits) {}
 
-  diag::Outcome<DependencyList> run(std::uint32_t magic_be) {
+  hefesto::diag::Outcome<DependencyList> run(std::uint32_t magic_be) {
     std::uint64_t base = 0;
     if (magic_be == kFatMagic || magic_be == kFatMagic64) {
       const auto slice = arm64_slice(magic_be == kFatMagic64);
@@ -343,7 +344,7 @@ class MachOReader {
   }
 
  private:
-  diag::Diagnostic malformed(std::string text) {
+  hefesto::diag::Diagnostic malformed(std::string text) {
     view_.fail(codes::kLoadMalformed, std::move(text));
     return view_.take_error();
   }
@@ -410,11 +411,11 @@ class MachOReader {
 
 }  // namespace
 
-diag::Outcome<DependencyList> dependencies(std::span<const std::byte> bytes, const DependencyLimits& limits) {
+hefesto::diag::Outcome<DependencyList> dependencies(std::span<const std::byte> bytes, const DependencyLimits& limits) {
   ByteView view(bytes, limits.max_header_bytes);
   const std::uint32_t magic_be = view.u32(0, true);
   if (view.failed()) {
-    return diag::make(codes::kLoadMalformed, "file is too short to be a library");
+    return hefesto::diag::make(codes::kLoadMalformed, "file is too short to be a library");
   }
   if (magic_be == 0x7F454C46U) {  // "\x7fELF"
     return ElfReader(view, limits).run();
@@ -422,7 +423,7 @@ diag::Outcome<DependencyList> dependencies(std::span<const std::byte> bytes, con
   if (magic_be == kFatMagic || magic_be == kFatMagic64 || view.u32(0) == kMhMagic64) {
     return MachOReader(view, limits).run(magic_be);
   }
-  return diag::make(codes::kLoadMalformed, "file is not an ELF or Mach-O library");
+  return hefesto::diag::make(codes::kLoadMalformed, "file is not an ELF or Mach-O library");
 }
 
 }  // namespace hefesto::plugin::loader

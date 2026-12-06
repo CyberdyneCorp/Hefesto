@@ -46,7 +46,7 @@ struct DependencyList {
   std::vector<std::string> run_paths;
 };
 
-[[nodiscard]] diag::Outcome<DependencyList> dependencies(std::span<const std::byte> bytes,
+[[nodiscard]] hefesto::diag::Outcome<DependencyList> dependencies(std::span<const std::byte> bytes,
                                                          const DependencyLimits& limits = {});
 
 }  // namespace hefesto::plugin::loader

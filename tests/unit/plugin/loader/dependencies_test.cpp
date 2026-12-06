@@ -160,7 +160,7 @@ void put(platform::MemoryFileSystem& fs, const platform::Path& p, const std::str
   REQUIRE(fs.write_atomic(p, data).ok());
 }
 
-void check_refused(const diag::Outcome<std::vector<platform::Path>>& plan, const std::string& dependency) {
+void check_refused(const hefesto::diag::Outcome<std::vector<platform::Path>>& plan, const std::string& dependency) {
   REQUIRE_FALSE(plan.ok());
   CHECK(plan.error().code == codes::kLoadDependencyRefused);
   CHECK(plan.error().text.find("`" + dependency + "`") != std::string::npos);

@@ -61,7 +61,7 @@ struct Discovered {
 
 struct DiscoveryResult {
   std::vector<Discovered> plugins;            // root order, then id, then version
-  std::vector<diag::Diagnostic> diagnostics;  // manifests refused or warned about
+  std::vector<hefesto::diag::Diagnostic> diagnostics;  // manifests refused or warned about
 };
 
 /// Scans the user and system roots of `roots` in their order, then the

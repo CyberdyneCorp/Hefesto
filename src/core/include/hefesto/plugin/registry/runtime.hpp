@@ -54,7 +54,7 @@ namespace hefesto::cmd {
 class CommandRegistry;
 }
 
-namespace hefesto::plugin {
+namespace hefesto::plugin::registry {
 
 enum class State : std::uint8_t { discovered, verified, loaded, initialized, active, failed, disabled, unloaded };
 
@@ -70,7 +70,7 @@ class Instance {
 
   /// Runs the plugin's init; registrations are accepted only while it runs.
   /// An error is the plugin's failure (its diagnostics in the Diagnostic).
-  [[nodiscard]] virtual diag::Status init() = 0;
+  [[nodiscard]] virtual hefesto::diag::Status init() = 0;
   /// Calls the plugin's shutdown and removes every registration it made.
   virtual void shutdown() = 0;
 };
@@ -79,18 +79,18 @@ class Instance {
 struct LoadRequest {
   const registry::Discovered& plugin;
   const std::vector<std::string>& granted;  // the permissions granted for this session
-  cmd::CommandRegistry* commands = nullptr;
-  diag::DiagnosticSink& sink;
+  hefesto::cmd::CommandRegistry* commands = nullptr;
+  hefesto::diag::DiagnosticSink& sink;
 };
 
-using InstanceFactory = std::function<diag::Outcome<std::unique_ptr<Instance>>(const LoadRequest&)>;
+using InstanceFactory = std::function<hefesto::diag::Outcome<std::unique_ptr<Instance>>(const LoadRequest&)>;
 
 /// Host services (design D4). Pointers are not owned and outlive the Runtime.
 struct Services {
   platform::FileSystem* files = nullptr;
   NativeLoader* loader = nullptr;              // null: this host loads no native code
-  cmd::CommandRegistry* commands = nullptr;    // the session's registry
-  diag::DiagnosticSink* sink = nullptr;        // load-time diagnostics; null: dropped
+  hefesto::cmd::CommandRegistry* commands = nullptr;    // the session's registry
+  hefesto::diag::DiagnosticSink* sink = nullptr;        // load-time diagnostics; null: dropped
   std::string platform;                        // manifests' name of this platform
   std::vector<registry::Root> roots;           // the standard user and system roots
   std::span<const loader::BuiltinEntry> builtins;
@@ -101,7 +101,7 @@ struct Services {
   /// decision stored (enabled by default). Empty: nothing stored.
   std::function<std::optional<bool>(std::string_view id)> stored_enabled;
   /// Records an enable/disable decision; empty: kept for this session only.
-  std::function<diag::Status(std::string_view id, bool enabled)> store_enabled;
+  std::function<hefesto::diag::Status(std::string_view id, bool enabled)> store_enabled;
 };
 
 /// The session's policy (hefesto-cli flags; the desktop settings).
@@ -135,7 +135,7 @@ struct PluginInfo {
   std::vector<std::string> permissions;  // declared
   std::vector<std::string> granted;      // for this session
   std::vector<std::string> dependencies; // "<id> <range>"
-  std::vector<diag::Diagnostic> diagnostics;  // why it is not active
+  std::vector<hefesto::diag::Diagnostic> diagnostics;  // why it is not active
 };
 
 class Runtime {
@@ -157,16 +157,16 @@ class Runtime {
   void discover();
   /// Resolves `requests` over the verified plugins, keeping active plugins
   /// at their versions; changes nothing.
-  [[nodiscard]] diag::Outcome<registry::Plan> resolve(const std::vector<registry::Request>& requests) const;
+  [[nodiscard]] hefesto::diag::Outcome<registry::Plan> resolve(const std::vector<registry::Request>& requests) const;
   /// Loads and initializes the plan's plugins that are not active yet.
   void load_and_init(const registry::Plan& plan);
 
   /// Enables a plugin (and what it needs) now; refused with the resolution
   /// diagnostic, changing nothing, when the set would not resolve.
-  [[nodiscard]] diag::Status enable(std::string_view id);
+  [[nodiscard]] hefesto::diag::Status enable(std::string_view id);
   /// Disables a plugin now: shutdown, registrations removed, library kept
   /// mapped; active dependents are disabled first, each with a diagnostic.
-  [[nodiscard]] diag::Status disable(std::string_view id);
+  [[nodiscard]] hefesto::diag::Status disable(std::string_view id);
 
   /// The state of the active (or newest) version of `id`; nullopt: unknown.
   [[nodiscard]] std::optional<State> state(std::string_view id) const;
@@ -176,6 +176,8 @@ class Runtime {
   [[nodiscard]] std::optional<PluginInfo> info(std::string_view id) const;
 
   [[nodiscard]] const Options& options() const noexcept { return options_; }
+  /// The session's command registry (where plugin commands are added).
+  [[nodiscard]] hefesto::cmd::CommandRegistry* commands() const noexcept { return services_.commands; }
 
  private:
   struct Record;
@@ -183,15 +185,15 @@ class Runtime {
   [[nodiscard]] const Record* find_shown(std::string_view id) const;
   [[nodiscard]] Record* find_version(std::string_view id, const manifest::SemVer& version);
   void verify(Record& record);
-  [[nodiscard]] std::optional<diag::Diagnostic> check_grants(Record& record) const;
+  [[nodiscard]] std::optional<hefesto::diag::Diagnostic> check_grants(Record& record) const;
   void load_one(Record& record);
   [[nodiscard]] const Record* prefix_holder(const Record& record) const;
   void shut_down(Record& record);
   [[nodiscard]] std::vector<registry::Request> enabled_requests() const;
   [[nodiscard]] std::vector<registry::Request> active_pins() const;
   void start_set(std::vector<registry::Request> requests);
-  void report(const diag::Diagnostic& d) const;
-  void report(Record& record, diag::Diagnostic d) const;
+  void report(const hefesto::diag::Diagnostic& d) const;
+  void report(Record& record, hefesto::diag::Diagnostic d) const;
   [[nodiscard]] InstanceFactory default_factory() const;
 
   Services services_;
@@ -204,6 +206,21 @@ class Runtime {
 
 /// The Runtime that owns `registry` (the session the `plugin` command runs
 /// in); nullptr when the session has none (e.g. a test registry).
-[[nodiscard]] Runtime* runtime_for(const cmd::CommandRegistry& registry) noexcept;
+[[nodiscard]] Runtime* runtime_for(const hefesto::cmd::CommandRegistry& registry) noexcept;
 
+}  // namespace hefesto::plugin::registry
+
+// The contract names of design "Area contracts" (plugin::Runtime(Services));
+// the classes live in plugin::registry, where abi::PluginSlot refers to them.
+namespace hefesto::plugin {
+using registry::Instance;
+using registry::InstanceFactory;
+using registry::LoadRequest;
+using registry::Options;
+using registry::PluginInfo;
+using registry::Runtime;
+using registry::runtime_for;
+using registry::Services;
+using registry::State;
+using registry::state_name;
 }  // namespace hefesto::plugin

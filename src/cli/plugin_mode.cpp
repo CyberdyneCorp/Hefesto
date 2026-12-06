@@ -21,7 +21,7 @@ namespace hefesto::cli {
 
 namespace {
 
-namespace codes = diag::codes;
+namespace codes = hefesto::diag::codes;
 
 constexpr int kOk = 0;
 constexpr int kFailure = 1;
@@ -49,13 +49,13 @@ bool is_value_option(std::string_view arg, std::string_view name) {
 }
 
 // `<id>[@<range>]` as a resolution request.
-diag::Outcome<plugin::registry::Request> parse_request(std::string_view text) {
+hefesto::diag::Outcome<plugin::registry::Request> parse_request(std::string_view text) {
   const auto at = text.find('@');
   const std::string id{text.substr(0, at)};
   const std::string range_text = at == std::string_view::npos ? "*" : std::string{text.substr(at + 1)};
   const auto range = plugin::manifest::Range::parse(range_text);
   if (!plugin::manifest::valid_id(id) || !range) {
-    return diag::make(codes::kCliUsage, "--plugin expects <id>[@<range>], got '" + std::string{text} + "'");
+    return hefesto::diag::make(codes::kCliUsage, "--plugin expects <id>[@<range>], got '" + std::string{text} + "'");
   }
   return plugin::registry::Request{id, *range, range_text};
 }
@@ -116,7 +116,7 @@ std::string plugin_usage_text() {
          "                            is not loaded (PLUGIN-SEC-004)\n";
 }
 
-diag::Outcome<plugin::Options> runtime_options(const PluginCliOptions& options) {
+hefesto::diag::Outcome<plugin::Options> runtime_options(const PluginCliOptions& options) {
   plugin::Options out;
   out.plugins = !options.no_plugins;
   out.safe_mode = options.safe_mode;
@@ -138,7 +138,7 @@ std::vector<plugin::registry::Root> host_roots() {
 }
 
 PluginSession::PluginSession(const PluginCliOptions& options, platform::FileSystem& files,
-                             cmd::CommandRegistry& registry, diag::DiagnosticSink& sink)
+                             hefesto::cmd::CommandRegistry& registry, hefesto::diag::DiagnosticSink& sink)
     : loader_(std::make_unique<PosixNativeLoader>()) {
   plugin::Services services;
   services.files = &files;
@@ -169,13 +169,13 @@ int run_plugin_argv(std::span<const std::string_view> args, std::FILE* out, std:
   const bool list = !words.empty() && words[0] == "list" && (words.size() == 1 || (words.size() == 2 && words[1] == "--json"));
   const bool on_id = words.size() == 2 && (words[0] == "info" || words[0] == "enable" || words[0] == "disable");
   if (!list && !on_id) {
-    print(err, diag::format_text(diag::make(codes::kCliUsage,
+    print(err, hefesto::diag::format_text(hefesto::diag::make(codes::kCliUsage,
                                             "usage: hefesto-cli plugin list [--json] | info <id> | enable <id> | "
                                             "disable <id>")));
     return kUsage;
   }
   platform::LocalFileSystem files;
-  diag::CollectingSink sink;
+  hefesto::diag::CollectingSink sink;
   PosixNativeLoader loader;
   plugin::Services services;
   services.files = &files;
@@ -195,7 +195,7 @@ int run_plugin_argv(std::span<const std::string_view> args, std::FILE* out, std:
   if (words[0] == "info") {
     const auto info = runtime.info(words[1]);
     if (!info) {
-      print(err, diag::format_text(diag::make("PLUGIN-LOAD-009", "no plugin " + words[1] + " is installed")));
+      print(err, hefesto::diag::format_text(hefesto::diag::make("PLUGIN-LOAD-009", "no plugin " + words[1] + " is installed")));
       return kFailure;
     }
     print(out, plugin::format_info(*info));
@@ -203,7 +203,7 @@ int run_plugin_argv(std::span<const std::string_view> args, std::FILE* out, std:
   }
   // enable / disable record the decision in the state store (PERM, task 7.2);
   // without it nothing could be recorded, so the command fails.
-  print(err, diag::format_text(diag::make("PLUGIN-LOAD-014", "plugin " + words[0] +
+  print(err, hefesto::diag::format_text(hefesto::diag::make("PLUGIN-LOAD-014", "plugin " + words[0] +
                                                                   ": the plugin state store is not available yet")));
   return kFailure;
 }

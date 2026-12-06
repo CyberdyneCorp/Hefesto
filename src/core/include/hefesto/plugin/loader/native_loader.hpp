@@ -49,9 +49,9 @@ class NativeLoader {
 
   /// Maps the library at an absolute path with immediate binding and local
   /// symbol scope; PLUGIN-LOAD-102 with the system's reason on failure.
-  [[nodiscard]] virtual diag::Outcome<LibraryHandle> open(const platform::Path& absolute_path) = 0;
+  [[nodiscard]] virtual hefesto::diag::Outcome<LibraryHandle> open(const platform::Path& absolute_path) = 0;
   /// The address of an exported symbol; PLUGIN-LOAD-103 when absent.
-  [[nodiscard]] virtual diag::Outcome<void*> symbol(LibraryHandle handle, std::string_view name) = 0;
+  [[nodiscard]] virtual hefesto::diag::Outcome<void*> symbol(LibraryHandle handle, std::string_view name) = 0;
   /// The platform name of the manifests (`linux-x86_64`, `macos-arm64`, ...).
   [[nodiscard]] virtual std::string platform() const = 0;
 };
@@ -70,7 +70,7 @@ namespace loader {
 /// Most libraries one plugin may map (its own and its local dependencies).
 inline constexpr std::size_t kMaxLocalLibraries = 256;
 
-[[nodiscard]] diag::Outcome<std::vector<platform::Path>> plan_native_load(platform::FileSystem& files,
+[[nodiscard]] hefesto::diag::Outcome<std::vector<platform::Path>> plan_native_load(platform::FileSystem& files,
                                                                           const platform::Path& library,
                                                                           std::string_view platform,
                                                                           const DependencyLimits& limits = {});

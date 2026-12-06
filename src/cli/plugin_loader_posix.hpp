@@ -28,8 +28,8 @@ namespace hefesto::cli {
 
 class PosixNativeLoader final : public plugin::NativeLoader {
  public:
-  [[nodiscard]] diag::Outcome<plugin::LibraryHandle> open(const platform::Path& absolute_path) override;
-  [[nodiscard]] diag::Outcome<void*> symbol(plugin::LibraryHandle handle, std::string_view name) override;
+  [[nodiscard]] hefesto::diag::Outcome<plugin::LibraryHandle> open(const platform::Path& absolute_path) override;
+  [[nodiscard]] hefesto::diag::Outcome<void*> symbol(plugin::LibraryHandle handle, std::string_view name) override;
   [[nodiscard]] std::string platform() const override;
 };
 

@@ -18,7 +18,6 @@ HEFESTO_PLUGIN_CODE("PLUGIN-LOAD-009", error, "No plugin with this id is install
 HEFESTO_PLUGIN_CODE("PLUGIN-LOAD-010", error, "A native plugin has no library for this platform.")
 HEFESTO_PLUGIN_CODE("PLUGIN-LOAD-011", warning, "A manifest's id or version does not match its <id>/<version> directory; it is not loaded.")
 HEFESTO_PLUGIN_CODE("PLUGIN-LOAD-012", error, "A plugin's prefix is already used by another active plugin; it is not loaded.")
-HEFESTO_PLUGIN_CODE("PLUGIN-LOAD-013", error, "A plugin's entry point failed or returned an unusable plugin table.")
 HEFESTO_PLUGIN_CODE("PLUGIN-LOAD-014", error, "The plugin set cannot do this in the current state (no plugin runtime, or no state store).")
 HEFESTO_PLUGIN_CODE("PLUGIN-LOAD-016", warning, "A plugin was disabled because a plugin it depends on was disabled.")
 HEFESTO_PLUGIN_CODE("PLUGIN-LOAD-017", warning, "A development-root plugin was granted its declared permissions without a consent sheet (desktop developer mode, until the consent sheet lands).")

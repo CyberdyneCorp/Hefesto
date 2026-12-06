@@ -43,9 +43,9 @@ class Bytes {
 /// A 64-bit little-endian ELF shared object with DT_NEEDED, DT_RPATH and
 /// DT_RUNPATH entries; virtual addresses equal file offsets (one PT_LOAD).
 struct ElfSpec {
-  std::vector<std::string> needed;
-  std::vector<std::string> rpath;    // one DT_RPATH per entry
-  std::vector<std::string> runpath;  // one DT_RUNPATH per entry
+  std::vector<std::string> needed = {};
+  std::vector<std::string> rpath = {};    // one DT_RPATH per entry
+  std::vector<std::string> runpath = {};  // one DT_RUNPATH per entry
   std::size_t strtab_offset = 0;     // 0: right after the dynamic section
   unsigned char elf_class = 2;       // 2: 64-bit
 };

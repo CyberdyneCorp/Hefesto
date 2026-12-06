@@ -72,7 +72,7 @@ class Scanner {
     }
     manifest::Manifest& m = parsed.value().manifest;
     if (m.id != id_name || m.version.to_string() != dir.filename().string()) {
-      report(diag::make(codes::kLoadDirectory, "manifest names " + m.id + " " + m.version.to_string() +
+      report(hefesto::diag::make(codes::kLoadDirectory, "manifest names " + m.id + " " + m.version.to_string() +
                                                    " but lies in " + id_name + "/" + dir.filename().string() +
                                                    "; not loaded"),
              file.string());
@@ -88,8 +88,8 @@ class Scanner {
     }
   }
 
-  void report(diag::Diagnostic d, const std::string& where) {
-    d.location = diag::SourceLocation{where, 0};
+  void report(hefesto::diag::Diagnostic d, const std::string& where) {
+    d.location = hefesto::diag::SourceLocation{where, 0};
     result_.diagnostics.push_back(std::move(d));
   }
 
