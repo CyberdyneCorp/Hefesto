@@ -19,4 +19,5 @@ HEFESTO_LVS_CODE("LVS-CMD-007", error, "The log file or the JSON file of the `lv
 HEFESTO_LVS_CODE("LVS-CMD-008", error, "An LVS run is already in progress for this document.")
 HEFESTO_LVS_CODE("LVS-CMD-009", warning, "Retired (M9 R3): a setup file that does not exist ends the run with LVS-SETUP-002 (lvs-setup-file \"Setup file evaluation\").")
 HEFESTO_LVS_CODE("LVS-CMD-011", error, "The result object, or its matched partner, has no layout counterpart in this run (`no layout counterpart`; `lvs probe`, cross-probing).")
+HEFESTO_LVS_CODE("LVS-CMD-012", warning, "A `.sch` side of `lvs` uses symbols that were not found (`Symbol not found: <ref>`): its netlist leaves those instances out (usually no `schematic pdk <variant>` was run). The run goes on.")
 HEFESTO_LVS_CODE("LVS-CMD-010", error, "A `-noflatten` entry is longer than 4096 bytes, or the list has more than 65536 entries (crafted-input limit, both netgen-compat modes).")

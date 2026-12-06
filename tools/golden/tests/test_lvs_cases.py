@@ -24,7 +24,7 @@ from compare import COMPARATORS  # noqa: E402
 from goldenlib.case import load_case  # noqa: E402
 
 CASES = lvs_cases.all_cases()
-GROUPS = {"SET": 19, "READ": 14, "PROP": 23, "HIER": 18, "ALG": 8, "RED": 7, "PIN": 10, "REP": 8, "NAME": 4,
+GROUPS = {"SET": 19, "READ": 14, "PROP": 23, "HIER": 18, "ALG": 8, "RED": 9, "PIN": 10, "REP": 8, "NAME": 4,
           "PDK": 3, "CMD": 1}
 
 
@@ -76,7 +76,16 @@ class LvsCasesTest(unittest.TestCase):
         self.assertFalse(lvs_cases.write_deferrals(CASES, check=True), "run tools/golden/authoring/lvs_cases.py")
         block = lvs_cases.deferral_block(CASES)
         for case in CASES:
-            self.assertIn(f"[{case.id}]", block)
+            with self.subTest(case=case.id):
+                # M9 R10: only a case with an output that does not replay has an entry.
+                listed = bool(lvs_cases.deferred_outputs(case)) or case.id in lvs_cases.COMP_DECIDED
+                self.assertEqual(f"[{case.id}]" in block, listed)
+
+    def test_stdout_compares_through_lvs_canonical(self):
+        for case in CASES:
+            with self.subTest(case=case.id):
+                self.assertIn('name = "stdout.txt"\nsource = "stdout"\ncomparator = "lvs-canonical"',
+                              lvs_cases.case_toml(case))
 
     def test_scripts_print_every_command_result(self):
         for case in CASES:

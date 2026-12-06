@@ -55,11 +55,17 @@ struct RunState {
   void log(const std::string& line) { result.output.push_back(OutputText{line + "\n", false}); }
   /// A console-only line.
   void console(const std::string& line) { result.output.push_back(OutputText{line + "\n", true}); }
+  /// A log line that also reaches the console while the log is open.
+  void echo(const std::string& line) { result.output.push_back(OutputText{line + "\n", false, true}); }
   /// Text with its own line ends.
   void text(std::string text, bool console_only) {
     result.output.push_back(OutputText{std::move(text), console_only});
   }
 };
+
+/// The console-only `Contents of circuit 1:` and `2:` blocks of a compare
+/// attempt, after an empty line (run.cpp).
+void print_contents(RunState& state, CellId cell1, CellId cell2);
 
 /// Whether `klass` of circuit `first` may be flattened: a subcircuit that is
 /// not a placeholder and not prohibited.
@@ -71,8 +77,10 @@ struct RunState {
 std::optional<std::size_t> flatten_bounded(RunState& state, bool first, CellId parent, CellId klass);
 
 /// "Preparing a cell pair", steps 1 to 5 (duplicate and shorted pins,
-/// globals to ports, black boxes, unmatched subcells, pre-match).
-void prepare_pair(RunState& state, CellId cell1, CellId cell2, bool top);
+/// globals to ports, black boxes, unmatched subcells, pre-match); true when
+/// the black-box check skipped steps 4 and 5 for a pair of placeholders
+/// (whose contents the console does not show).
+bool prepare_pair(RunState& state, CellId cell1, CellId cell2, bool top);
 
 /// Step 4: flattens the unmatched subcircuit instances of `cell`.
 void flatten_unmatched(RunState& state, bool first, CellId cell);

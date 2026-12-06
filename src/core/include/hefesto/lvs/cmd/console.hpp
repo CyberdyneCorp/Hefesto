@@ -49,7 +49,9 @@ enum class ConsoleStream : std::uint8_t { out, err };
 /// the reader's undefined-cell warnings (LVS-READ-016, `Call to undefined
 /// subcircuit <c>` and `Creating placeholder cell definition.`) go to stdout
 /// as netgen prints them (golden captures NG-PROP-02, NG-PDK-01, ...;
-/// decision row R9-CMD-3); OFF they are warnings on stderr.
+/// decision row R9-CMD-3); OFF they are warnings on stderr. M9 R10: the
+/// same holds for the case-sensitivity notes of LVS-READ-018 (NG-NAME-02,
+/// NG-READ-01; proposed row R10-LVS-2).
 [[nodiscard]] ConsoleStream console_stream(const diag::Diagnostic& diagnostic, bool netgen_compat = false) noexcept;
 
 /// The text the console prints for `diagnostic`: the message alone, without

@@ -268,6 +268,9 @@ _Comparators.PARAMETRIZED[meas_table.NAME] = meas_table.parametrized
 PAIRWISE = _Pairwise(PAIRWISE)
 PAIRWISE[raw_tolerance.NAME] = raw_tolerance.compare
 PAIRWISE[meas_table.NAME] = meas_table.pairwise(meas_table.NAME)
+# M9 R10 (R10-BETA-2): ``lvs-canonical:value-tolerance=<t>``, pairwise (lvs_canonical.py).
+_Comparators.PARAMETRIZED[lvs_canonical.NAME] = lvs_canonical.parametrized
+_Pairwise.PARAMETRIZED[lvs_canonical.NAME] = lvs_canonical.pairwise
 
 # The M10 plot comparators (m10-plot-route design D19, task 2.3); their rules are in each module's docstring:
 # ``ps-text`` (PostScript byte for byte, the difference named by file section, ps_text.py), ``pnm-image`` (PNM
