@@ -16,6 +16,7 @@
 
 #include "hefesto/diag/format.hpp"
 #include "hefesto/tapeout/shuttle/cmd/commands.hpp"
+#include "hefesto/tapeout/fill/cmd/commands.hpp"
 #include "hefesto/digital/cmd/commands.hpp"
 
 namespace hefesto::cli {
@@ -90,6 +91,13 @@ struct Options {
   /// project (--project or the current folder) and exit 0, or 1 on failure
   /// (digital-flow-block-import "Block commands", Q-DIGITAL-11).
   std::optional<digital::CliBlockImportOptions> block_import;
+  /// --density <layout> [--rules <id>] [-o <dir>]: run the PDK's density
+  /// rules, write the reports and exit 0 (every blocking rule passes), 10 (a
+  /// rule fails) or 1 (any other error); --fill <layout> [-keep]
+  /// [-gds_layers x99|x28] [-o <dir>]: generate fill, the same statuses
+  /// (tapeout-fill-and-density "Fill and density commands").
+  std::optional<tapeout::fill::CliDensityOptions> density;
+  std::optional<tapeout::fill::CliFillOptions> fill;
   diag::Format diagnostics = diag::Format::text;
   std::optional<std::filesystem::path> log_dir;
   bool no_log = false;
