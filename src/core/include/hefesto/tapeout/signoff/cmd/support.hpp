@@ -46,6 +46,9 @@ struct StoredRun {
 [[nodiscard]] std::vector<std::string> list_runs(platform::FileSystem& files, const platform::Path& base);
 
 /// Removes `<base>/<run_id>/` and everything in it (TAPEOUT-SIGNOFF-604).
+/// TAPEOUT-SIGNOFF-605 (warning): `what` of a run could not be written.
+[[nodiscard]] diag::Diagnostic rewrite_warning(std::string_view what, const diag::Diagnostic& why);
+
 [[nodiscard]] diag::Status delete_run(platform::FileSystem& files, const platform::Path& base, std::string_view run_id);
 
 }  // namespace hefesto::tapeout::signoff

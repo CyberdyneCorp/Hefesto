@@ -131,6 +131,11 @@ std::vector<std::string> list_runs(platform::FileSystem& files, const platform::
   return ids;
 }
 
+diag::Diagnostic rewrite_warning(std::string_view what, const diag::Diagnostic& why) {
+  return diag::make(cmd_codes::kRewrite, "cannot write " + std::string{what} + " of the sign-off run; the results "
+                                         "files may be stale: " + why.text);
+}
+
 diag::Status delete_run(platform::FileSystem& files, const platform::Path& base, std::string_view run_id) {
   if (!is_valid_run_id(run_id) || !files.exists(base / std::string{run_id} / "results.json")) {
     return diag::make(cmd_codes::kNoRun, "no sign-off run " + std::string{run_id.substr(0, 80)});

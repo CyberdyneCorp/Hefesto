@@ -113,6 +113,9 @@ void add_default_evaluators(RunContext& context, const KlayoutSettings& klayout 
 struct RunOutcome {
   RunResult run;
   Readiness readiness;
+  /// TAPEOUT-SIGNOFF-605: profile.json or the reports rewritten for the
+  /// waivers could not be written (the run itself is complete).
+  std::vector<diag::Diagnostic> warnings;
 };
 
 /// Fails (no run folder) on an unknown profile or an unreadable input.

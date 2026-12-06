@@ -64,6 +64,9 @@ CommandResult run_sub(cmd::CommandContext& ctx, const SignoffArguments& args) {
     return CommandResult::failure(outcome.error());
   }
   const RunOutcome& o = outcome.value();
+  for (const diag::Diagnostic& w : o.warnings) {
+    ctx.emit(w);
+  }
   return CommandResult::success(
       Value{Value::List{Value{o.run.run_id}, Value{std::string{state_word(o.run, o.readiness)}}, list_of(o.readiness.blocking)}});
 }
@@ -149,7 +152,10 @@ CommandResult save_and_rewrite(cmd::CommandContext& ctx, const SignoffArguments&
   if (stored) {
     auto evaluated = evaluate(store, stored->run, stored->profile);
     if (evaluated.ok()) {
-      (void)rewrite_reports(files, stored->folder, stored->run, stored->profile, evaluated.value());
+      if (auto written = rewrite_reports(files, stored->folder, stored->run, stored->profile, evaluated.value());
+          !written.ok()) {
+        ctx.emit(rewrite_warning("the reports", written.error()));
+      }
     }
   }
   return CommandResult::success(std::move(value));

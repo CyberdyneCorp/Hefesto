@@ -78,6 +78,9 @@ int run_signoff_mode(const SignoffModeOptions& options, platform::PlatformServic
     sink.emit(outcome.error());
     return is_input_error(outcome.error().code) ? 2 : 3;
   }
+  for (const diag::Diagnostic& w : outcome.value().warnings) {
+    sink.emit(w);
+  }
   print_run(outcome.value(), std::filesystem::path{args.out.value_or("signoff")}, out);
   if (outcome.value().run.state != so::RunState::complete) {
     return 3;

@@ -11,6 +11,7 @@
 #include <memory>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "hefesto/diag/diagnostic.hpp"
 #include "hefesto/tapeout/signoff/cmd/command.hpp"
@@ -107,6 +108,12 @@ void apply_host(RunContext& context, const SignoffHost& host) {
   }
 }
 
+void note_failure(std::vector<diag::Diagnostic>& warnings, const diag::Status& written, std::string_view what) {
+  if (!written.ok()) {
+    warnings.push_back(rewrite_warning(what, written.error()));
+  }
+}
+
 }  // namespace
 
 void set_signoff_host(const SignoffHost* host) noexcept { g_host = host; }
@@ -171,18 +178,21 @@ diag::Outcome<RunOutcome> run_with_arguments(const SignoffArguments& args, platf
     return run.error();
   }
   const platform::Path folder = request.out_base / run.value().run_id;
-  (void)write_file_atomic(services.files, folder / "profile.json", resolved.value().json);
+  std::vector<diag::Diagnostic> warnings;
+  note_failure(warnings, write_file_atomic(services.files, folder / "profile.json", resolved.value().json),
+               "profile.json");
   auto waivers = load_waivers(services.files, request.out_base);
   WaiverEvaluation evaluation;
   if (waivers.ok()) {
     auto evaluated = evaluate(waivers.value(), run.value(), request.profile);
     evaluation = evaluated.ok() ? evaluated.value() : WaiverEvaluation{};
     if (!evaluation.covered.empty() || !evaluation.lapsed.empty()) {
-      (void)rewrite_reports(services.files, folder, run.value(), request.profile, evaluation);
+      note_failure(warnings, rewrite_reports(services.files, folder, run.value(), request.profile, evaluation),
+                   "the reports");
     }
   }
   Readiness readiness = evaluate_ready(run.value(), request.profile, evaluation);
-  return RunOutcome{std::move(run).value(), std::move(readiness)};
+  return RunOutcome{std::move(run).value(), std::move(readiness), std::move(warnings)};
 }
 
 }  // namespace hefesto::tapeout::signoff

@@ -9,6 +9,8 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <string>
@@ -217,3 +219,74 @@ TEST_CASE("signoff delete removes a symbolic link in the run folder without foll
   CHECK(stdfs::exists(outside / "results.json"));
   stdfs::remove_all(root);
 }
+
+namespace {
+
+// A MemoryFileSystem whose writes of a file named `fail_name` (or its
+// `.tmp` temporary) fail.
+class FailingFiles final : public platform::FileSystem {
+ public:
+  std::string fail_name;
+  platform::MemoryFileSystem inner;
+
+  hefesto::diag::Outcome<std::string> read(const platform::Path& p) override { return inner.read(p); }
+  hefesto::diag::Status write_atomic(const platform::Path& p, std::string_view data) override {
+    if (!fail_name.empty() && (p.filename() == fail_name || p.filename() == fail_name + ".tmp")) {
+      return hefesto::diag::make("PLATFORM-IO-001", "cannot write " + p.generic_string() + ": No space left on device");
+    }
+    return inner.write_atomic(p, data);
+  }
+  hefesto::diag::Status append(const platform::Path& p, std::string_view data) override { return inner.append(p, data); }
+  bool exists(const platform::Path& p) override { return inner.exists(p); }
+  hefesto::diag::Outcome<std::uint64_t> size(const platform::Path& p) override { return inner.size(p); }
+  hefesto::diag::Outcome<std::vector<platform::Path>> list(const platform::Path& d) override { return inner.list(d); }
+  hefesto::diag::Status create_directories(const platform::Path& d) override { return inner.create_directories(d); }
+  hefesto::diag::Status rename(const platform::Path& a, const platform::Path& b) override { return inner.rename(a, b); }
+  hefesto::diag::Status remove(const platform::Path& p) override { return inner.remove(p); }
+};
+
+bool has_code(const cmd::CommandResult& r, std::string_view code) {
+  return std::any_of(r.diagnostics.begin(), r.diagnostics.end(), [code](const auto& d) { return d.code == code; });
+}
+
+}  // namespace
+
+TEST_CASE("report writes that fail after a run or a waiver change are reported, not dropped",
+          "[cap:tapeout-signoff-checklist][req:Waivers]") {
+  platform::PortableServices portable{platform::PortableOptions{{}, {}, true, true}};
+  const platform::PlatformServices view = portable.view();
+  FailingFiles files;
+  const platform::PlatformServices services{files,          view.pdks,  view.autosave, view.clock,
+                                            view.logger,    view.tasks, view.processes, view.workers};
+  REQUIRE(files.write_atomic("/p/top.gds", text_of(one_rect_gds())).ok());
+  REQUIRE(files.write_atomic("/p/mine.json", R"({"id": "mine", "version": 1, "pdk": {"family": "sky130", "variants": ["sky130A"]},
+                              "checks": [{"id": "top-cell"}, {"id": "density"}]})").ok());
+  so::SignoffArguments args;
+  args.subcommand = "run";
+  args.positional = {"/p/top.gds"};
+  args.profile = "/p/mine.json";
+  args.out = "/p/s";
+  files.fail_name = "profile.json";
+  auto run = so::run_with_arguments(args, services, true);
+  REQUIRE(run.ok());
+  REQUIRE(run.value().warnings.size() == 1);
+  CHECK(run.value().warnings[0].code == "TAPEOUT-SIGNOFF-605");
+  CHECK(run.value().warnings[0].severity == hefesto::diag::Severity::warning);
+  files.fail_name.clear();
+  REQUIRE(so::run_with_arguments(args, services, true).ok());
+  // `signoff waive` whose report rewrite fails: the waiver is kept, with a warning.
+  hefesto::settings::ProjectSettings project;
+  cmd::ScriptSession script{project};
+  cmd::CommandRegistry registry;
+  REQUIRE(cmd::register_all_commands(registry));
+  cmd::Dispatcher dispatcher{registry, services, project, script};
+  files.fail_name = "results.md";
+  cmd::Invocation inv;
+  inv.name = "signoff";
+  inv.args = {"waive", "density", "-reason", "not in this build", "-out", "/p/s"};
+  const auto waived = dispatcher.execute(inv);
+  REQUIRE(waived.ok());
+  CHECK(has_code(waived, "TAPEOUT-SIGNOFF-605"));
+  CHECK(files.exists("/p/s/waivers.json"));
+}
+
