@@ -1448,7 +1448,14 @@ Recorded by the BETA-EXIT workstream of M9 round 10 (branch `m9-round10-beta-exi
 - Options: (A) one node in the 1 000-run decks; (B) every node, the bench needing ~80 GB until the host frees point results; (C) fewer points.
 - Recommendation: (A): the overhead and the scaling of the job machinery are what D21 measures; the in-memory retention is a separate SIMADV open item (below). With (A) the 40-point sweep peaks at 35 MB.
 
+#### R10-PERF-4: which `lvs-bench` workload runs only on the schedule
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation; D21 "Time budget": measure, then move the workload that does not fit).
+- Resolution: (A): measured in Performance run 47605196291, the 1M-device `hier1m` takes netgen 9 s under callgrind (the whole job 28 min) while the 25 000-inverter chain `flat50k` takes netgen 1 766 s (360.5e9 instructions) and Hefesto over 3 h; `hier1m` runs on pull requests that touch LVS, `flat50k` only on the weekly schedule and `workflow_dispatch` (`perf.yml` job `lvs-bench`).
+- Options: (A) as above; (B) keep `hier1m` as the scheduled one (D21's wording, which assumed the 1M-device run is the long one) and let `flat50k` take up to 6 h on every LVS pull request.
+- Recommendation: (A). Hefesto's `flat50k` time against netgen's is a finding for the LVS workstream (below).
+
 ### Findings for other workstreams (no decision needed)
+- `lvs-bench` `flat50k` (a flat chain of 25 000 inverters): Hefesto's `lvs` takes 89 s natively on the M3 Pro (128 MB) and over 3 h under callgrind on the x86_64 runner, against netgen's 1 766 s under callgrind; the long chain needs many refinement passes. Open item for the LVS workstream: profile the partition refinement on long chains.
 - `sim runset run -keep none` keeps every point's vectors in `hefesto-cli`'s memory (about 83 MB per point of the 1 000-element ladder with every node saved, linear in the points: 0.89 GB at 10, 3.4 GB at 40); a 1 000-point sweep of that deck needs about 80 GB. Open item for SIMADV: release a point's result once its retention (`-keep`) and its measurements are done (R10-PERF-3).
 - `measured` retention (D-24) is not reachable from the command line: `sim runset run -keep` accepts `all`, `failing` and `none` only (`sim/cmd/runset_cmds.cpp`), so `sim-bench` reports the `measured` storage as not available. Open item for SIMADV.
 - `CORE-NOTIMPL-009` is still answered by `sim meas`, `sim spec`, `sim stats` (SIMMEAS task 15.4) and `sim opt` (M11), and by `sim::evaluate_measurements` and `sim::statistics` (`sim/meas/meas.cpp`).

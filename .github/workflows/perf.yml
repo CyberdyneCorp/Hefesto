@@ -2387,10 +2387,11 @@ jobs:
   # bench/lvs/lvs_bench.py writes each workload's netlist pair and the base (start and quit) and op (`lvs`) scripts;
   # Hefesto (GCC 14 Release, debug info, frame pointers) and netgen (the reference image's, run as a black box,
   # no per-function filter) run both under callgrind side by side; the gate is Hefesto's op minus base at or below
-  # netgen's, then the recorded baseline + 2 %. The 1M-device workload `hier1m` runs only on the schedule and
-  # workflow_dispatch (D21 "Time budget": netgen under callgrind is about 20-50 x native time; the job summary
-  # records netgen's callgrind time). Selected on pull requests by its own path filter. Artifact
-  # "lvs-bench-<workload>".
+  # netgen's, then the recorded baseline + 2 %. D21 "Time budget", measured in Performance run 47605196291: the
+  # 1M-device `hier1m` takes 9 s of netgen under callgrind (the whole job 28 min) and runs on pull requests; the
+  # 25 000-inverter chain `flat50k` takes netgen 1 766 s and Hefesto over 3 h under callgrind, so it runs only on
+  # the schedule and workflow_dispatch (row R10-PERF-4). The job summary records netgen's callgrind time.
+  # Selected on pull requests by its own path filter. Artifact "lvs-bench-<workload>".
   lvs-bench:
     name: LVS instruction gate vs netgen (${{ matrix.workload }}, callgrind)
     runs-on: ubuntu-24.04
@@ -2416,7 +2417,7 @@ jobs:
           run=true
           if [ "$EVENT" = "pull_request" ]; then
             run=false
-            if [ "$WORKLOAD" != "hier1m" ] && git diff --name-only "$BASE_SHA...$HEAD_SHA" | grep -Eq \
+            if [ "$WORKLOAD" != "flat50k" ] && git diff --name-only "$BASE_SHA...$HEAD_SHA" | grep -Eq \
               '^(src/core/(include/hefesto|src)/lvs/|bench/lvs/|bench/gds/gds_gate\.py|\.github/workflows/perf\.yml)'; then
               run=true
             fi

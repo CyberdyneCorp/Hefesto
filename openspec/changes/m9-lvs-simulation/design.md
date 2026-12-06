@@ -1467,7 +1467,7 @@ BETA-EXIT workstream of round 10 (branch `m9-round10-beta-exit`; INTEGRATION, DE
 - **Benches (19.1, 19.2, D21).** `bench/lvs/lvs_bench.py` (workloads `cells`, `flat50k`, `hier1m`; R10-PERF-1) and `bench/sim/sim_bench.py` (R10-PERF-2), `perf.yml` jobs `lvs-bench` and `sim-bench`.
 - **Licensing (20.1).** The ngspice row names `47-hefesto2` and patches 0001 to 0005; `check_third_party_notices.py` now requires a patched pin's built version.
 
-### M9 exit table (design D25), as of round 10 (2026-12-05)
+### M9 exit table (design D25), as of round 10 (2026-12-05; updated 2026-12-06)
 
 | Exit item | Status | Evidence |
 |---|---|---|
@@ -1480,10 +1480,10 @@ BETA-EXIT workstream of round 10 (branch `m9-round10-beta-exit`; INTEGRATION, DE
 | `check_cleanroom.py` | met | `check_cleanroom: clean` |
 | `check_third_party_notices.py` | met | `9 dependencies checked, 0 problems` |
 | Legal review of the desktop ngspice linking (D-28, Q-SIM-20; PSP103 and `mosvar` terms) | not met | the user's (counsel); never signed by an agent |
-| Security sign-off (D22) | met (agent review) | reviewed 2026-12-05 by the BETA-EXIT workstream, an agent reviewer outside both LVS teams (task 18.1); Linux confinement tests in CI. D22 names "a reviewer outside both LVS teams" without requiring a person; if the user wants a human reviewer, that is theirs |
-| PERF gates (D21) | not met | `lvs-bench` and `sim-bench` added; no baseline recorded yet (dispatch run in tasks.md 19.1/19.2); `measured` storage not reachable from the CLI |
+| Security sign-off (D22) | met (agent review) | reviewed 2026-12-05 by the BETA-EXIT workstream, an agent reviewer outside both LVS teams (task 18.1); macOS locally, Linux in `ci.yml` run 47616515717 (`linux-asan`, 21 of 21 security tests). D22 names "a reviewer outside both LVS teams" without requiring a person; if the user wants a human reviewer, that is theirs |
+| PERF gates (D21) | not met | `lvs-bench` baselines `cells` (0.59 x netgen) and `hier1m` (0.82 x) from Performance run 47605196291, `flat50k` pending (tasks.md 19.1); `sim-bench` M3 Pro baseline (`bench/sim/baselines/m3-pro.json`): sweep overhead 5.3 % and MC scaling met, single-run inverter (52 %) and `rc1000` (40 %) overhead not met; `measured` storage not reachable at this revision |
 | Retirement of `CORE-NOTIMPL-009` | not met | still answered by `sim meas`, `sim spec`, `sim stats` (15.4), `sim opt` (M11) and `sim::evaluate_measurements`/`sim::statistics` |
 | `openspec validate --all --strict` | met | 177 passed, 0 failed |
-| Desktop Beta e2e on Linux x86_64 and macOS arm64 | partly met | sky130 and gf180mcu chains pass locally (macOS arm64); IHP simulate/postlayout need the OSDI build; CI legs in tasks.md 20.2 |
+| Desktop Beta e2e on Linux x86_64 and macOS arm64 | partly met | `ci.yml` run 47616515717 `beta-e2e`: 22 of 24 steps pass on each of Linux x86_64 and macOS arm64; IHP simulate/postlayout skip without the compiled-in sg13g2 OSDI models; `sg13g2_inv_1.sch` cross-check and the schematic half of the broken-variant cross-probe open |
 | Clean-room roster attestation and outside licensing reviewer (2.1) | not met | the user's |
 | The user's Desktop Beta sign-off (20.5), incl. live Linux X11/Wayland input and Orca | not met | the user's |
