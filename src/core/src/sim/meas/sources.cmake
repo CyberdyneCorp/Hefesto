@@ -6,4 +6,9 @@
 # Owner: SIMMEAS (openspec/changes/m9-lvs-simulation/design.md D3). Add new files here.
 
 target_sources(hefesto_core PRIVATE
-  ${CMAKE_CURRENT_LIST_DIR}/meas.cpp)
+  ${CMAKE_CURRENT_LIST_DIR}/meas.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/kinds.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/expr.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/import.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/stats.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/export.cpp)
