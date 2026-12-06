@@ -45,6 +45,8 @@
 #include "hefesto/wiring/commands.hpp"
 #include "hefesto/tapeout/sealring/cmd/commands.hpp"
 #include "hefesto/tapeout/shuttle/cmd/commands.hpp"
+#include "hefesto/ops/cmd/commands.hpp"
+#include "hefesto/ops/cmd/project.hpp"
 
 namespace hefesto::cmd {
 
@@ -112,6 +114,11 @@ bool register_all_commands(CommandRegistry& registry, pdk::CommandHosts pdk_host
   // M13 (openspec/changes/m13-tapeout-shuttle/design.md D10): `shuttle`.
   ok = tapeout::shuttle::register_shuttle_command(registry) && ok;
   ok = digital::register_commands(registry) && ok;  // m10-digital-flow design.md D3: `block`, `flow`
+  // M13 operations (openspec/changes/m13-operations/design.md D3).
+  ok = ops::cmd::register_project_command(registry) && ok;
+  ok = ops::cmd::register_crashreport_command(registry) && ok;
+  ok = ops::cmd::register_telemetry_command(registry) && ok;
+  ok = ops::cmd::register_update_command(registry) && ok;
   return ok;
 }
 
