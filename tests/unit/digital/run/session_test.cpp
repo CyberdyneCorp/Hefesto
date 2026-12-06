@@ -299,3 +299,24 @@ TEST_CASE("hefesto-cli --flow-run options", "[cap:digital-flow-run][req:Flow com
   CHECK(hefesto::cli::parse_args(bad).error.has_value());
 }
 #endif
+
+// Regression (round 2 integration): the launch looked at config.tcl only when
+// no JSON or YAML file was present, so a design with config.json and
+// config.tcl launched config.json instead of asking (Q-DIGITAL-61).
+TEST_CASE("A config.tcl next to config.json makes the launch ask which one",
+          "[cap:digital-flow-run][req:Design directory and configuration file]") {
+  hefesto::digital::test::Scratch scratch;
+  hefesto::platform::LocalFileSystem files;
+  const fs::path design = scratch.dir / "spm";
+  write_file(design / "config.json", "{\"DESIGN_NAME\": \"spm\"}\n");
+  const auto one = run::find_config(files, design);
+  REQUIRE(one.ok());
+  CHECK(one.value() == design / "config.json");
+  write_file(design / "config.tcl", "set ::env(DESIGN_NAME) spm\n");
+  const auto two = run::find_config(files, design);
+  REQUIRE_FALSE(two.ok());
+  CHECK(two.error().code == "DIGITAL-CONFIG-002");
+  const auto named = run::find_config(files, design / "config.tcl");
+  REQUIRE(named.ok());
+  CHECK(named.value() == design / "config.tcl");
+}

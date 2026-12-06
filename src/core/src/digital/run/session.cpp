@@ -15,6 +15,7 @@
 #include "digital/run/json_detail.hpp"
 #include "hefesto/diag/codes.hpp"
 #include "hefesto/digital/codes.hpp"
+#include "hefesto/digital/config/design.hpp"
 #include "hefesto/digital/run/consent.hpp"
 #include "hefesto/pdk/manager.hpp"
 #include "hefesto/platform/session_log.hpp"
@@ -414,24 +415,21 @@ diag::Outcome<platform::Path> find_config(platform::FileSystem& fs, const platfo
   if (fs.exists(abs) && !fs.list(abs).ok()) {
     return abs;  // a configuration file named directly
   }
-  std::vector<platform::Path> found;
-  for (const char* name : {"config.json", "config.yaml", "config.yml"}) {
-    if (fs.exists(abs / name)) {
-      found.push_back(abs / name);
-    }
+  // CONFIG's design-directory rules: a config.tcl next to a JSON or YAML file
+  // counts as a second configuration, so the user names one (Q-DIGITAL-61).
+  auto design = config::find_design_config(fs, abs);
+  if (!design) {
+    return design.error();
   }
-  if (found.size() > 1) {
-    return diag::make(codes::kConfigSeveral, abs.string() + " holds several configuration files; name the one to "
-                                                            "run (`flow run <design dir>/config.yaml`).");
-  }
-  if (found.empty() && fs.exists(abs / "config.tcl")) {
-    found.push_back(abs / "config.tcl");  // legacy: launchable, read-only in the editor
-  }
-  if (found.empty()) {
+  if (design.value().candidates.empty()) {
     return diag::make(codes::kInstallUnusable, abs.string() + " is not a flow design: it has no config.json, "
                                                               "config.yaml, config.yml or config.tcl.");
   }
-  return found.front();
+  if (!design.value().chosen) {
+    return diag::make(codes::kConfigSeveral, abs.string() + " holds several configuration files; name the one to "
+                                                            "run (`flow run <design dir>/config.yaml`).");
+  }
+  return *design.value().chosen;
 }
 
 diag::Outcome<PreparedRun> prepare_run(FlowRuntime& runtime, PrepareInputs in) {
