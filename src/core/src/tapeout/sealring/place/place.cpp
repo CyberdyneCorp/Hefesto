@@ -1,26 +1,243 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 The Hefesto Authors
 //
-// Scaffold stubs of placement and recognition (until tasks 8.1, 8.2).
+// Placement and recognition of seal rings ("sky130 seal ring placement",
+// "Wrap chip for every recipe", "Seal ring recognition"; design D8, D11;
+// Q-TAPEOUT-38, -39, -42). The chip is sealed with the session's own
+// commands, as the reference flow does in Magic (TAPEOUT-SEAL-05: load the
+// ring, `getcell` it and the chip into `<top>_sealed`): `cellname create`,
+// `load`, then `getcell ... child <refpoint> parent <point>` for the ring
+// at the origin and the chip at the recipe's inner offset. `wrap_chip`
+// merges the steps into the running command's one undo step; `seal_into`
+// runs them with undo recording suspended.
 // Owner: WRAP.
 
 #include "hefesto/tapeout/sealring/place/place.hpp"
 
+#include <cmath>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "hefesto/cmd/context.hpp"
+#include "hefesto/cmd/registry.hpp"
+#include "hefesto/db/cell.hpp"
+#include "hefesto/db/transform.hpp"
+#include "hefesto/editor/coordinate_units.hpp"
+#include "hefesto/editor/editor_state.hpp"
 #include "hefesto/tapeout/sealring/codes.hpp"
+#include "hefesto/tapeout/sealring/gf180/gf180.hpp"
+#include "hefesto/tapeout/sealring/ihp/ihp.hpp"
+#include "hefesto/tech/technology.hpp"
+#include "tapeout/sealring/recipe/geometry.hpp"
 
 namespace hefesto::tapeout::sealring::place {
 
-diag::Outcome<SealRingInfo> seal_into(db::CellDef& /*top*/, const Recipe& /*recipe*/,
-                                      const RingRequest& /*request*/, sky130::GenerationHost& /*host*/) {
-  return not_implemented("seal_into (Wrap chip for every recipe)");
+namespace {
+
+constexpr db::Coord kSky130BandNm = 6000;
+constexpr db::Coord kGf180DrawnBandNm = 16000;
+
+db::Rect inset(const db::Rect& r, db::Coord d) {
+  return db::Rect{r.x0 + d, r.y0 + d, r.x1 - d, r.y1 - d};
 }
 
-diag::Outcome<WrapResult> wrap_chip(editor::EditorState& /*editor*/, const Recipe& /*recipe*/,
-                                    const RingRequest& /*request*/) {
-  return not_implemented("sealring wrap (Wrap chip for every recipe)");
+std::optional<db::Rect> fixed_bbox(const db::CellDef& def) {
+  const db::PropertyValue* value = def.properties().find("FIXED_BBOX");
+  if (value == nullptr) {
+    return std::nullopt;
+  }
+  const auto* dims = std::get_if<db::DimensionList>(value);
+  if (dims == nullptr || dims->values.size() != 4) {
+    return std::nullopt;
+  }
+  const auto& v = dims->values;
+  return db::Rect{v[0], v[1], v[2], v[3]};
 }
 
-std::optional<SealRingInfo> find_seal_ring(const db::CellDef& /*top*/, const tech::Technology& /*technology*/) {
+db::Coord units(double nm, double per_unit) {
+  return static_cast<db::Coord>(std::llround(nm / per_unit));
+}
+
+// One command through its handler: its effects join the running command's
+// undo step (the dispatcher closes a step only after a top-level command).
+diag::Status run(cmd::CommandContext& ctx, std::string name, std::vector<std::string> args) {
+  const cmd::CommandSpec* spec = ctx.registry().find(name);
+  if (spec == nullptr) {
+    return diag::make(codes::kWriteFailed, "seal ring wrap: the " + name + " command is not available");
+  }
+  const cmd::Invocation call{name, std::move(args), cmd::Origin::script, std::nullopt};
+  const cmd::CommandResult result = spec->handler(ctx, call);
+  if (result.ok()) {
+    return diag::Done{};
+  }
+  for (const diag::Diagnostic& d : result.diagnostics) {
+    if (d.severity == diag::Severity::error) {
+      return diag::make(codes::kWriteFailed, "seal ring wrap: " + name + ": " + d.code + ": " + d.text);
+    }
+  }
+  return diag::make(codes::kWriteFailed, "seal ring wrap: " + name + " failed");
+}
+
+std::string coord(db::Coord value) {
+  return std::to_string(value) + "i";
+}
+
+// Replaces an existing `<top>_sealed` when forced, refuses it otherwise.
+diag::Status clear_sealed(cmd::CommandContext& ctx, const editor::EditorState& editor, const std::string& sealed,
+                          bool force) {
+  if (editor.cells.find(sealed) == nullptr) {
+    return diag::Done{};
+  }
+  if (!force) {
+    return diag::make(codes::kSealedExists, "cell " + sealed + " already exists; use -force to replace it");
+  }
+  return run(ctx, "cellname", {"delete", sealed});
+}
+
+// The ring cell's file argument for `getcell`: <dir>/<top> (no extension).
+std::string ring_path(const RingRequest& request, const GeneratedRing& ring) {
+  return (request.dir / ring.top_cell).generic_string();
+}
+
+struct Placement {
+  std::string sealed;
+  std::string ring;
+  std::string top;
+  db::Rect boundary;
+  db::Coord offset = 0;  // internal units
+};
+
+diag::Status place_cells(cmd::CommandContext& ctx, const Placement& p) {
+  const std::vector<std::pair<std::string, std::vector<std::string>>> steps = {
+      {"cellname", {"create", p.sealed}},
+      {"load", {p.sealed}},
+      {"getcell", {p.ring, "child", "0", "0", "parent", "0", "0"}},
+      {"getcell", {p.top, "child", coord(p.boundary.x0), coord(p.boundary.y0), "parent", coord(p.offset),
+                   coord(p.offset)}},
+  };
+  for (const auto& [name, args] : steps) {
+    if (auto ran = run(ctx, name, args); !ran) {
+      return ran.error();
+    }
+  }
+  return diag::Done{};
+}
+
+diag::Outcome<WrapResult> seal_steps(cmd::CommandContext& ctx, editor::EditorState& editor, const Recipe& recipe,
+                                     const RingRequest& request, const CancelToken& cancel) {
+  if (editor.edit_cell == nullptr) {
+    return diag::make(codes::kUsage, "sealring wrap: no edit cell");
+  }
+  const std::string top = editor.edit_cell->name();
+  const std::string sealed = top + "_sealed";
+  if (auto clear = clear_sealed(ctx, editor, sealed, request.force); !clear) {
+    return clear.error();
+  }
+  sky130::GenerationHost host{ctx.registry(), ctx.services(), ctx.project().compat.magic_compat};
+  auto ring = generate_ring(recipe, request, editor, host, cancel);
+  if (!ring) {
+    return ring.error();
+  }
+  const Placement p{sealed, ring_path(request, ring.value()), top, chip_boundary(*editor.edit_cell),
+                    units(inner_offset_nm(recipe, request), nm_per_unit(editor))};
+  if (auto placed = place_cells(ctx, p); !placed) {
+    return placed.error();
+  }
+  const db::CellDef* cell = editor.cells.find(sealed);
+  auto found = cell == nullptr ? std::nullopt : find_seal_ring(editor, *cell);
+  if (!found) {
+    return diag::make(codes::kWriteFailed, "seal ring wrap: " + sealed + " holds no " + ring.value().top_cell);
+  }
+  return WrapResult{sealed, *found};
+}
+
+}  // namespace
+
+db::Coord ring_band_nm(const Recipe& recipe) noexcept {
+  switch (recipe.kind) {
+    case Kind::sky130_quadrant:
+      return kSky130BandNm;
+    case Kind::ihp_side_corner:
+      return static_cast<db::Coord>(kIhpBand * 5);
+    case Kind::native_gf180:
+      return kGf180DrawnBandNm;
+  }
+  return 0;
+}
+
+double nm_per_unit(const editor::EditorState& editor) {
+  // The metric unit suffixes' rule (cmd-coordinates-and-units "Unit
+  // suffixes"): 10*s/e nm per internal unit with the CIF output style's
+  // scale factor s and expander e, kept rescaled with the session's grid.
+  const cmd::CoordinateUnits u = editor::coordinate_units(editor);
+  if (!u.cif_scale || (*u.cif_scale)[1] == 0) {
+    return 10.0 * static_cast<double>(editor.grid.lambda) / static_cast<double>(editor.grid.internal);
+  }
+  return 10.0 * static_cast<double>((*u.cif_scale)[0]) / static_cast<double>((*u.cif_scale)[1]);
+}
+
+db::Rect chip_boundary(const db::CellDef& top) {
+  return fixed_bbox(top).value_or(top.bbox());
+}
+
+db::Coord inner_offset_nm(const Recipe& recipe, const RingRequest& request) {
+  switch (recipe.kind) {
+    case Kind::sky130_quadrant:
+      return kSky130BandNm;
+    case Kind::ihp_side_corner:
+      return static_cast<db::Coord>(ihp::padframe_offset(request) * 5);
+    case Kind::native_gf180:
+      return recipe.ring_per_side_nm;
+  }
+  return 0;
+}
+
+diag::Outcome<GeneratedRing> generate_ring(const Recipe& recipe, const RingRequest& request,
+                                           const editor::EditorState& editor, sky130::GenerationHost& host,
+                                           const CancelToken& cancel) {
+  if (recipe.kind == Kind::native_gf180) {
+    return gf180::generate_gf180(request, *editor.technology, host, cancel);
+  }
+  const sky130::PdkPaths pdk = sky130::pdk_paths_for(*editor.technology);
+  if (pdk.magic_dir.empty()) {
+    return diag::make(codes::kTemplateMissing, "seal ring templates not found: the technology " + pdk.variant +
+                                                   " was not loaded from a PDK's libs.tech/magic folder");
+  }
+  if (recipe.kind == Kind::ihp_side_corner) {
+    return ihp::generate_ihp(request, pdk, host, nullptr, cancel);
+  }
+  return sky130::generate_sky130(request, pdk, host, cancel);
+}
+
+diag::Outcome<WrapResult> seal_into(cmd::CommandContext& ctx, editor::EditorState& editor, const Recipe& recipe,
+                                    const RingRequest& request, const CancelToken& cancel) {
+  editor.undo.suspend();
+  auto out = seal_steps(ctx, editor, recipe, request, cancel);
+  editor.undo.resume();
+  return out;
+}
+
+diag::Outcome<WrapResult> wrap_chip(cmd::CommandContext& ctx, editor::EditorState& editor, const Recipe& recipe,
+                                    const RingRequest& request, const CancelToken& cancel) {
+  const undo::StepMark mark = editor.undo.mark();
+  auto out = seal_steps(ctx, editor, recipe, request, cancel);
+  (void)editor.undo.merge_since(mark, "sealring wrap");
+  return out;
+}
+
+std::optional<SealRingInfo> find_seal_ring(const editor::EditorState& editor, const db::CellDef& top) {
+  const std::vector<Recipe> recipes = recipes_for(*editor.technology);
+  for (const auto& use : top.uses()) {
+    for (const Recipe& recipe : recipes) {
+      if (use->def == nullptr || use->def->name() != recipe.top_cell) {
+        continue;
+      }
+      const db::Rect outer = db::apply(use->transform, fixed_bbox(*use->def).value_or(use->def->bbox()));
+      const db::Coord band = units(ring_band_nm(recipe), nm_per_unit(editor));
+      return SealRingInfo{recipe.name, use->id, outer, inset(outer, band)};
+    }
+  }
   return std::nullopt;
 }
 
