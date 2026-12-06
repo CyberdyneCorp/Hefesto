@@ -61,8 +61,8 @@ TEST_CASE("every DIGITAL code of design D19 is declared", "[m10-digital-scaffold
     INFO(c);
     CHECK(diag::find_code(c).has_value());
   }
-  // 57 of design D19, plus DIGITAL-RUN-012 (round 2, RUN: run notes).
-  CHECK(diag::find_code_area("digital")->codes.size() == 58);
+  // 57 of design D19, plus round 2's DIGITAL-CONFIG-057, -058 (CONFIG) and DIGITAL-RUN-012 (RUN: run notes).
+  CHECK(diag::find_code_area("digital")->codes.size() == 60);
 }
 
 // Regression: the table row said error while the spec and the emit site say
@@ -115,21 +115,16 @@ TEST_CASE("help block and help flow list the subcommands", BLOCK_COMMANDS) {
   }
 }
 
-TEST_CASE("an unlanded flow subcommand answers CORE-NOTIMPL-012", FLOW_COMMANDS) {
+TEST_CASE("every flow subcommand is landed: none answers CORE-NOTIMPL-012", FLOW_COMMANDS) {
   for (const bool compat : {true, false}) {
     Session s{compat};
-    // Landed in round 2 (RUN, tasks.md 9.10): without arguments they answer a usage error.
-    const std::vector<std::string_view> landed{"install", "run",  "resume", "cancel", "status",
-                                               "runs",    "keep", "label",  "delete", "cleanup"};
+    // Round 2 landed them all: CONFIG (design, config, macro; tasks.md 8.3-8.4), RUN (install ... cleanup; 9.10)
+    // and RESULTS (results, report, compare, open; 11.9). Without arguments each answers a usage error.
     for (const std::string_view sub : digital::flow_subcommands()) {
-      if (sub == "results" || sub == "report" || sub == "compare" || sub == "open") {
-        continue;  // landed in round 2 (RESULTS, tests/unit/digital/results/)
-      }
       INFO(sub);
       const auto result = s.run("flow " + std::string{sub});
       CHECK_FALSE(result.ok());
-      const bool is_landed = std::find(landed.begin(), landed.end(), sub) != landed.end();
-      CHECK(hefesto::digital::test::first_error_code(result) == (is_landed ? "CMD-USAGE-001" : "CORE-NOTIMPL-012"));
+      CHECK(hefesto::digital::test::first_error_code(result) == "CMD-USAGE-001");
     }
     const auto bare = s.run("block");
     CHECK_FALSE(bare.ok());

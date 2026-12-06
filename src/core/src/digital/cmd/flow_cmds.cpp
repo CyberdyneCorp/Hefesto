@@ -2,17 +2,16 @@
 // Copyright 2026 The Hefesto Authors
 //
 // The `flow` subcommands (digital-flow-run "Flow commands",
-// digital-flow-results; Q-DIGITAL-11). Scaffold: every subcommand answers
-// CORE-NOTIMPL-012 until rounds 2 and 3 (tasks.md 9.10, 11.9).
+// digital-flow-results; Q-DIGITAL-11): every subcommand landed in round 2
+// (CONFIG tasks.md 8.3-8.4, RUN 9.10, RESULTS 11.9).
 //
-// Owner: CONFIG, RUN, RESULTS (later rounds).
+// Owner: CONFIG, RUN, RESULTS.
 
 #include "digital/cmd/subcommands.hpp"
 
 namespace hefesto::digital::detail {
 
 std::vector<Subcommand> flow_subcommand_table() {
-  const auto stub = [](std::string_view name) { return not_implemented_handler("flow", std::string{name}); };
   return {
       {"install", "add|remove|list|check ...", flow_run_handler("install")},
       {"design", "new <dir> [-name <n>] [-verilog <file>]... [-clock-port <port>] [-clock-period <ns>] [-yaml]",
