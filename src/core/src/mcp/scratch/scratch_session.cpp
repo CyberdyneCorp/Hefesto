@@ -132,17 +132,28 @@ class ApplyEvent final : public undo::Event {
  public:
   explicit ApplyEvent(std::vector<AppliedCell> cells) : cells_(std::move(cells)) {}
 
+  // A cell is reported to the undo log (note_changed keeps its address)
+  // only once it is known to survive the replay: a created cell is emptied
+  // first, so the uses between created cells go, and then deleted.
   void undo(editor::EditorState& editor) override {
     for (const AppliedCell& cell : cells_) {
-      if (db::CellDef* def = editor.cells.find(cell.name); def != nullptr) {
+      db::CellDef* def = editor.cells.find(cell.name);
+      if (def != nullptr) {
         restore(editor.cells, *def, cell.before ? *cell.before : empty_content(), *editor.technology);
+      }
+      if (def != nullptr && cell.before) {
         editor.undo.note_changed(*def, {});
       }
     }
     for (auto it = cells_.rbegin(); it != cells_.rend(); ++it) {
       db::CellDef* def = it->before ? nullptr : editor.cells.find(it->name);
-      if (def != nullptr && removable(editor, *def)) {
+      if (def == nullptr) {
+        continue;
+      }
+      if (removable(editor, *def)) {
         static_cast<void>(editor.cells.remove(*def));
+      } else {
+        editor.undo.note_changed(*def, {});
       }
     }
   }
