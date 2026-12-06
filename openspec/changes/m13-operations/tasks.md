@@ -145,7 +145,8 @@ How this plan runs:
 
 - [x] 17.1 `tools/golden/authoring/ops_cases.py` and `tests/golden/OPS/CASES.md` with OPS-TPL-01..06 (design D19); the OPS manifest entry in `golden-capture.yml` (append-only). Verify the script regenerates the case directories with no diff.
   - As landed (R1): six cases (sky130A, gf180mcuD, ihp-sg13g2 x empty-layout, analog-block); `ops_cases.py --check` reports no difference; `project_output_test.cpp` checks that the inputs equal `project new` output. golden-capture.yml needs no new job (a comment entry).
-- [ ] 17.2 Capture OPS-TPL-01..06 (Magic load and DRC count; xschem netlists) in CI, three identical runs (gate G3). Verify the run ids in the task note and the replay on the three CI platforms.
+- [x] 17.2 Capture OPS-TPL-01..06 (Magic load and DRC count; xschem netlists) in CI, three identical runs (gate G3). Verify the run ids in the task note and the replay on the three CI platforms.
+  - As landed (R1): golden-capture.yml runs 47629447951, 47629454280 and 47629461162 (mode capture, the six OPS-TPL cases), byte-identical artifacts; Magic loads every .mag with no error and reports 0 DRC errors (4 ports on the analog blocks), exit status 0; xschem netlists captured for the three analog blocks. Expected outputs committed from run 47629447951. Local replay on macOS: OPS-TPL-01, -02, -03, -05 pass (-04, -06 skip without the gf180mcu and IHP xschem sets); the three-platform replay is ci.yml's (the existing golden.<case> ctests).
 - [ ] 17.3 (R2) Author and capture OPS-TPL-07..15 (the shuttle cases through the program-tool stage of `m13-tapeout-shuttle`, read only). Verify three identical runs.
 - [ ] 17.4 (R3) Author and capture OPS-EX-01..15, OPS-HELP-01..06 and OPS-TUT-01..11 (with tasks 11.2, 13.4, 12.2–12.3). Verify three identical runs each.
 
