@@ -6,7 +6,9 @@
 // and the 10 000-per-callback cap with PLUGIN-DIAG-002, at and one past the
 // cap in both magic-compat modes. Owner: ABI.
 
+#include <algorithm>
 #include <string>
+#include <variant>
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>

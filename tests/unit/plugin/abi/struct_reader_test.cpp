@@ -6,6 +6,7 @@
 // and one test per refusal of check_str. Owner: ABI.
 
 #include <array>
+#include <cstddef>
 #include <cstring>
 #include <string>
 
