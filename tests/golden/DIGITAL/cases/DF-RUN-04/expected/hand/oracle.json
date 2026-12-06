@@ -10,13 +10,36 @@
         "--diagnostics=json",
         "--project=top",
         "-c",
-        "flow macro add spm u_spm 10 20 N"
+        "puts [flow macro add spm u_spm 10 20 N -design top]"
       ],
       "expect": {
         "exit": 0,
         "output": [
-          "\"spm\": {\"instances\": {\"u_spm\": {\"location\": [10, 20], \"orientation\": \"N\"}}, \"gds\": [\"dir::blocks/spm/gds/spm.gds\"], \"lef\": [\"dir::blocks/spm/lef/spm.lef\"]}"
-        ]
+          "{\"instances\": {\"u_spm\": {\"location\": [10, 20], \"orientation\": \"N\"}}, \"gds\": [\"dir::blocks/spm/gds/spm.gds\"], \"lef\": [\"dir::blocks/spm/lef/spm.lef\"]"
+        ],
+        "json_subset": {
+          "top/config.json": {
+            "MACROS": {
+              "spm": {
+                "instances": {
+                  "u_spm": {
+                    "location": [
+                      10,
+                      20
+                    ],
+                    "orientation": "N"
+                  }
+                },
+                "gds": [
+                  "dir::blocks/spm/gds/spm.gds"
+                ],
+                "lef": [
+                  "dir::blocks/spm/lef/spm.lef"
+                ]
+              }
+            }
+          }
+        }
       }
     }
   ],

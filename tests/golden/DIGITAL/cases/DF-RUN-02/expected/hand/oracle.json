@@ -9,7 +9,7 @@
         "--no-log",
         "--diagnostics=json",
         "-c",
-        "flow design new {work}/counter -verilog src/counter.v -clock clk -period 10 -format json"
+        "flow design new {work}/counter -verilog src/counter.v -clock-port clk -clock-period 10"
       ],
       "expect": {
         "exit": 0,

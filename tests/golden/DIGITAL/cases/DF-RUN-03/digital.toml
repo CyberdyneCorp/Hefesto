@@ -13,7 +13,7 @@ reference = "fake librelane (tools/golden/fake_librelane/, task 6.4)"
 comparators = ["digital-json", "diagnostics"]
 replay = "cli"
 requires_commands = ["flow"]
-note = "Configuration case: replays once the CONFIG workstream's `flow design|config|macro` commands land (CORE-NOTIMPL-012 until then: skipped, 77)."
+note = "Configuration case: replays the CONFIG workstream's `flow design|config|macro` commands."
 
 [[outputs]]
 path = "expected/hand/oracle.json"

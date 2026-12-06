@@ -9,7 +9,7 @@
         "--no-log",
         "--diagnostics=json",
         "-c",
-        "flow config set {work}/spm/config.yaml pdk::sky130*.FP_CORE_UTIL 40"
+        "flow config set pdk::sky130*.FP_CORE_UTIL 40 -config {work}/spm/config.yaml"
       ],
       "expect": {
         "exit": 0,

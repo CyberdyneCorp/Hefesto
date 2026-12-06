@@ -1187,15 +1187,14 @@ def df_run_unit(case_id: str, test: str, expect: dict, facts: dict) -> DigitalCa
 
 def df_run_config(case_id: str, files: dict[str, bytes], steps: list[dict], facts: dict) -> DigitalCase:
     return run_case(case_id, "cli", files, steps, facts, requires=["flow"],
-                    note="Configuration case: replays once the CONFIG workstream's `flow design|config|macro` "
-                         "commands land (CORE-NOTIMPL-012 until then: skipped, 77).")
+                    note="Configuration case: replays the CONFIG workstream's `flow design|config|macro` commands.")
 
 
 def df_run_02() -> DigitalCase:
     expected = text('{\n    "DESIGN_NAME": "counter",\n    "VERILOG_FILES": [\n        "dir::src/counter.v"\n    ],\n'
                     '    "CLOCK_PORT": "clk",\n    "CLOCK_PERIOD": 10\n}\n')
-    steps = [cli_step("new flow design", ["-c", "flow design new {work}/counter -verilog src/counter.v -clock clk "
-                                                "-period 10 -format json"],
+    steps = [cli_step("new flow design", ["-c", "flow design new {work}/counter -verilog src/counter.v -clock-port clk "
+                                                "-clock-period 10"],
                       {"exit": 0, "files": {"counter/config.json": {"sha256": sha256(expected), "bytes": len(expected)}}})]
     return df_run_config("DF-RUN-02", {"input/.keep": b"", "expected/hand/config.json": expected}, steps,
                          {"text": "four keys, VERILOG_FILES with dir::, JSON four spaces, one LF (Q-DIGITAL-8)"})
@@ -1204,17 +1203,22 @@ def df_run_02() -> DigitalCase:
 def df_run_03() -> DigitalCase:
     source = (REPO / FIXTURE_RUNS / "spm" / "config.yaml").read_bytes()
     edited = source.replace(b"  FP_CORE_UTIL: 45\n", b"  FP_CORE_UTIL: 40\n", 1)
-    steps = [cli_step("edit one key", ["-c", "flow config set {work}/spm/config.yaml pdk::sky130*.FP_CORE_UTIL 40"],
+    steps = [cli_step("edit one key", ["-c", "flow config set pdk::sky130*.FP_CORE_UTIL 40 -config {work}/spm/config.yaml"],
                       {"exit": 0, "files": {"spm/config.yaml": {"sha256": sha256(edited), "bytes": len(edited)}}})]
     return df_run_config("DF-RUN-03", {"input/spm/config.yaml": source, "expected/hand/config.yaml": edited}, steps,
                          {"diff": "one value 45 -> 40; dir:: values, the pdk::/scl:: sections and comments unchanged"})
 
 
 def df_run_04() -> DigitalCase:
-    entry = text('"spm": {"instances": {"u_spm": {"location": [10, 20], "orientation": "N"}}, '
-                 '"gds": ["dir::blocks/spm/gds/spm.gds"], "lef": ["dir::blocks/spm/lef/spm.lef"]}')
-    steps = [cli_step("add the block to MACROS", ["--project=top", "-c", "flow macro add spm u_spm 10 20 N"],
-                      {"exit": 0, "output": [entry.decode()]})]
+    # The command prints the entry's value; the stored spm block also has a lib view (the scenario's block has
+    # GDS and LEF only), so the output is checked up to the lef field and config.json by subset.
+    entry = ('{"instances": {"u_spm": {"location": [10, 20], "orientation": "N"}}, '
+             '"gds": ["dir::blocks/spm/gds/spm.gds"], "lef": ["dir::blocks/spm/lef/spm.lef"]')
+    stored = {"MACROS": {"spm": {"instances": {"u_spm": {"location": [10, 20], "orientation": "N"}},
+                                 "gds": ["dir::blocks/spm/gds/spm.gds"], "lef": ["dir::blocks/spm/lef/spm.lef"]}}}
+    steps = [cli_step("add the block to MACROS",
+                      ["--project=top", "-c", "puts [flow macro add spm u_spm 10 20 N -design top]"],
+                      {"exit": 0, "output": [entry], "json_subset": {"top/config.json": stored}})]
     files = {"input/top/config.json": jdump({"DESIGN_NAME": "top"}, indent=4),
              **_stored_spm_project("input/top")}
     return df_run_config("DF-RUN-04", files, steps, {"entry": "the spec scenario 'Add a block to MACROS'"})
