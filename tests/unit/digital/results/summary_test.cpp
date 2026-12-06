@@ -294,6 +294,45 @@ TEST_CASE("Step directories and runtimes", "[cap:digital-flow-results][req:Log v
   CHECK(results::parse_runtime("12:00:00.000") == 43'200'000);
   CHECK_FALSE(results::parse_runtime("1:2:3"));
   CHECK(results::format_runtime(62'500) == "0:01:02.500");
+  // Regression: 9-digit hours let 10,000 crafted runtime.txt files overflow the summed duration (UB).
+  CHECK(results::parse_runtime("999999:59:59.999") == 3'599'999'999'999);
+  CHECK_FALSE(results::parse_runtime("1000000:00:00.000"));
+  CHECK_FALSE(results::parse_runtime("999999999:00:00.000"));
+}
+
+TEST_CASE("Step status from the step directory's files", "[cap:digital-flow-results][req:Run summary]") {
+  // Q-DIGITAL-81: state_out.json finished; state_in.json or config.json started; otherwise skipped.
+  test::Scratch scratch;
+  const fs::path dir = scratch.dir / "d" / "runs" / "RUN_1";
+  test::write_file(dir / "01-a" / "state_in.json", "{}");
+  test::write_file(dir / "01-a" / "runtime.txt", "0:00:01.000\n");
+  test::write_file(dir / "02-b" / "config.json", "{}");
+  test::write_file(dir / "03-c" / "c.log", "");
+  test::write_file(dir / "04-d" / "state_out.json", "{\"metrics\": {}}");
+  test::write_file(dir / "04-d" / "runtime.txt", "0:00:02.500\n");
+  const auto run = read(dir);
+  REQUIRE(run.steps.size() == 4);
+  CHECK(run.steps[0].status == results::StepStatus::started);
+  CHECK(run.steps[1].status == results::StepStatus::started);
+  CHECK(run.steps[2].status == results::StepStatus::skipped);
+  CHECK(run.steps[3].status == results::StepStatus::finished);
+  CHECK(run.summary.duration == "0:00:03.500");  // no start and end time: the sum of the step runtimes
+}
+
+TEST_CASE("The detailed-routing .drc in the step directory is listed",
+          "[cap:digital-flow-results][req:OpenROAD routing DRC report]") {
+  // Regression: LibreLane 3.0.17 writes 44-openroad-detailedrouting/spm.drc beside the step's
+  // state files, not under reports/; only reports/ was searched, so the routing DRC was never offered.
+  test::Scratch scratch;
+  const fs::path dir = scratch.dir / "spm" / "runs" / "RUN_1";
+  test::write_file(dir / "44-openroad-detailedrouting" / "state_out.json", "{}");
+  test::write_file(dir / "44-openroad-detailedrouting" / "spm.drc",
+                   "violation type: Short\n  srcs: net12 net40\n  bbox = (5.1, 7.2) - (5.3, 7.4) on Layer met2\n");
+  const auto run = read(dir);
+  REQUIRE(run.reports.size() == 1);
+  CHECK(run.reports[0].kind == hefesto::digital::reports::ReportKind::openroad_drc);
+  CHECK(run.reports[0].step == "44-openroad-detailedrouting");
+  CHECK(run.reports[0].path.filename() == "spm.drc");
 }
 
 TEST_CASE("Open final layout", "[cap:digital-flow-results][req:Opening the final layout]") {
@@ -332,4 +371,46 @@ TEST_CASE("No final layout to open (DF-RES-05)", "[cap:digital-flow-results][req
   const auto top = results::open_final_layout(s.session.editor, files, run);
   REQUIRE_FALSE(top.ok());
   CHECK(top.error().code == codes::kMalformedReport);
+}
+
+TEST_CASE("Non-finite metric value", "[cap:digital-flow-results][req:Metrics model]") {
+  // Q-DIGITAL-80: NaN and Infinity are numbers without a value; the rest of the file is read.
+  const auto m = metrics(R"({"timing__setup__ws": NaN, "power__total": Infinity, "design__instance__count": 3})");
+  CHECK(m.diagnostics.empty());
+  REQUIRE(m.find("timing__setup__ws") != nullptr);
+  CHECK(m.find("timing__setup__ws")->text == "NaN");
+  CHECK(m.find("power__total")->text == "Infinity");
+  CHECK(m.find("design__instance__count")->number == 3.0);
+  const auto table = results::evaluate_gates(m, results::default_gates());
+  CHECK(gate(table, "timing__setup__ws").state == GateState::not_available);
+}
+
+TEST_CASE("Per-design gate", "[cap:digital-flow-results][req:Metric evaluation]") {
+  // Q-DIGITAL-79: the `gates` member of digital.json replaces the default table.
+  const auto set = results::parse_design_gates(
+      R"({"gates": [{"metric": "timing__setup__ws", "fails_when": "<", "threshold": 0.5}]})");
+  REQUIRE(set.gates.size() == 1);
+  CHECK(set.warnings.empty());
+  const auto table = results::evaluate_gates(metrics(R"({"timing__setup__ws": 0.3})"), set);
+  REQUIRE(table.rows.size() == 1);
+  CHECK(table.rows[0].state == GateState::fail);
+  CHECK(table.rows[0].value == "0.3");
+  // A `gates` member that is not an array: the default table, with a warning.
+  const auto bad = results::parse_design_gates(R"({"gates": {"metric": "x"}})");
+  CHECK(bad.gates.size() == 15);
+  CHECK_FALSE(bad.from_design);
+  REQUIRE(bad.warnings.size() == 1);
+  CHECK(bad.warnings[0].code == codes::kMalformedReport);
+}
+
+TEST_CASE("LibreLane version from resolved.json", "[cap:digital-flow-results][req:Run summary]") {
+  // Q-DIGITAL-77, -81: no hefesto-run.json; the version from resolved.json, steps from their files.
+  const auto run = read(spm_run());
+  CHECK(run.summary.librelane_version == "3.0.17");
+  CHECK(run.summary.version_source == "resolved.json");
+  CHECK(run.summary.started == "unknown");
+  CHECK(run.summary.duration == "0:00:00.000");
+  for (const auto& step : run.steps) {
+    CHECK(step.status == results::StepStatus::finished);  // each pruned step keeps its state_out.json
+  }
 }

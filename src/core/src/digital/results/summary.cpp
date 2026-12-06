@@ -207,6 +207,12 @@ StepInfo read_step(platform::FileSystem& files, const platform::Path& dir, std::
       step.runtime_ms = parse_runtime(*step.runtime);
     }
   }
+  // OpenROAD.DetailedRouting writes <design>.drc in the step directory itself, not under reports/.
+  for (const std::string& name : names) {
+    if (name.ends_with(".drc")) {
+      run.reports.push_back(ReportRef{reports::ReportKind::openroad_drc, dir / name, step.dir});
+    }
+  }
   if (contains(names, "reports")) {
     step.reports = file_names(files, dir / "reports");
     for (const std::string& report : step.reports) {
@@ -390,7 +396,8 @@ std::optional<std::int64_t> parse_runtime(std::string_view text) {
     millis = seconds.substr(dot + 1);
     seconds = seconds.substr(0, dot);
   }
-  const bool shapes = all_digits(hours) && hours.size() <= 9 && minutes.size() == 2 && all_digits(minutes) &&
+  // At most 6 hour digits: the run duration sums up to 10,000 step runtimes without overflow.
+  const bool shapes = all_digits(hours) && hours.size() <= 6 && minutes.size() == 2 && all_digits(minutes) &&
                       seconds.size() == 2 && all_digits(seconds) && all_digits(millis) && millis.size() <= 3;
   if (!shapes) {
     return std::nullopt;
