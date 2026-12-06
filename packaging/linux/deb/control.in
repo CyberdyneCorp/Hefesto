@@ -3,7 +3,7 @@ Version: @VERSION@
 Architecture: @ARCH@
 Maintainer: Hefesto maintainers <maintainers@hefesto.invalid>
 Installed-Size: @INSTALLED_SIZE@
-Depends: libc6 (>= 2.28), libstdc++6, libgcc-s1 | libgcc1, libvulkan1, libx11-6, libxkbcommon0, libwayland-client0
+Depends: libc6 (>= 2.31), libstdc++6, libgcc-s1 | libgcc1, libvulkan1, libx11-6, libxkbcommon0, libwayland-client0
 Section: electronics
 Priority: optional
 Homepage: https://github.com/CyberdyneCorp/Hefesto
