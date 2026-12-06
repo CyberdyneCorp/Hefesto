@@ -19,7 +19,13 @@ Output (every file is generated; regenerating gives no difference, ``--check`` v
     confidential projects), headless.
 ``tests/golden/AGENT/mcp/e2e/MCP-E2E-NN.{jsonl,tcl}``
     End-to-end sessions on sky130A driven by the scripted client (tools/golden/mcp_client/).
-``tests/golden/AGENT/mcp/fixtures/{minimal,sky130A}/``
+``tests/golden/AGENT/mcp/run/MCP-RUN-NN.{jsonl,tcl}``
+    The round-3 tools (tasks 13.1-13.5, 14.7): lvs, simulate, route (Magic's LEG-MZ captures), place_block
+    and the image tools, against their equivalent scripts; images by size and PNG equality.
+``tests/golden/AGENT/mcp/desk/MCP-DESK-NN.jsonl``, ``tests/golden/AGENT/mcp/safe/MCP-SAFE-11..14.jsonl``
+    The desktop endpoint's hand oracles (task 14.6), written by tools/golden/mcp_client/desk.py and included
+    here byte for byte so ``--check`` covers every file under tests/golden/AGENT/mcp/.
+``tests/golden/AGENT/mcp/fixtures/{minimal,sky130A,scmos}/``
     The fixture projects (``fixture.json`` lists the PDK inputs staged at replay time).
 ``tests/golden/AGENT/cases/MCP-MAGIC-NN/``
     Ordinary golden cases (case.toml, input/commands.tcl): the equivalent scripts of tool sequences that
@@ -37,8 +43,10 @@ import argparse
 import base64
 import filecmp
 import hashlib
+import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -535,6 +543,21 @@ def _port(args: dict) -> list[str]:
             f"port {name} use {args['use']}"]
 
 
+def _extract(args: dict) -> list[str]:
+    """extract's script: `extract all`, then with `netlist` spice one `ext2spice <option> <value>` per
+    option (the tool's fixed order) and `ext2spice` (round 1 wrote `ext2spice ` without options)."""
+    if args.get("netlist") != "spice":
+        return ["extract all"]
+    options = args.get("options", {})
+    if not options:
+        return ["extract all", "ext2spice "]
+    lines = ["ext2spice lvs"] if options.get("lvs") else []
+    lines += [f"ext2spice format {options['format']}"] if "format" in options else []
+    lines += [f"ext2spice {k} {'on' if options[k] else 'off'}" for k in ("hierarchy", "scale", "subcircuits")
+              if k in options]
+    return ["extract all", *lines, "ext2spice"]
+
+
 SCRIPTS = {
     "open_cell": lambda a: [f"load {a['cell']}"],
     "new_cell": lambda a: [f"cellname create {a['cell']}", f"load {a['cell']}"],
@@ -553,8 +576,7 @@ SCRIPTS = {
     "redo": lambda a: [f"redo {a['steps']}"],
     "save_cell": lambda a: [f"save {Path(a['path']).with_suffix('').as_posix()}"],
     "drc_check": lambda a: ["select top cell", "drc check", "drc catchup"],
-    "extract": lambda a: ["extract all", *(["ext2spice " + " ".join(a.get("options", []))] if a.get("netlist") ==
-                                          "spice" else [])],
+    "extract": lambda a: _extract(a),
 }
 
 
@@ -999,6 +1021,157 @@ def _e2e_cancel() -> Case:
                      generate=[{"kind": "m1_grid", "cell": "grid", "tech": "sky130A", "count": 300}])
 
 
+# ---- MCP-RUN: the round-3 run and image tools (tasks 13.1-13.5, 14.7) ------------------------
+
+RUN_REQ = ["Tool results equal script results", "Tool catalogue"]
+IMAGE_REQ = ["Image results", "Tool catalogue"]
+LEG_MZ = GOLDEN / "LEGACY" / "cases"
+INV_NETLIST = f"{INV}.spice"
+INV_LVS = {"layout_cell": INV, "netlist": INV_NETLIST, "netlist_cell": INV, "setup": "lvs_setup.tcl"}
+# The fixture's netgen setup (empty: netgen's defaults) and a self-contained netlist for `simulate`.
+LVS_SETUP = "# netgen setup of the MCP-RUN cases: netgen's defaults.\n"
+RDIV = "* MCP-RUN-04: a resistive divider\n.subckt rdiv A Y VGND\nR1 A Y 1k\nR2 Y VGND 1k\n.ends\n"
+INV_EXTRACT = ("extract", {"cell": INV, "netlist": "spice", "options": {"lvs": True}})
+SIM_ARGS = {"netlist": "rdiv.spice", "subckt": "rdiv", "bind": [["A", "in"], ["Y", "out"], ["VGND", "0"]],
+            "sources": [["Vin", "in", "0", "dc", "1.8"]], "analysis": [["op"]]}
+INV_REGION = [0, 0, 1.38, 2.72]   # sky130_fd_sc_hd__inv_1's bounding box in um
+
+
+def _sim_script(args: dict) -> list[str]:
+    """simulate's equivalent script (design D9): the testbench, `sim run -wait`, the CSV export."""
+    lines = ["catch {sim testbench delete mcp}", "sim testbench new mcp",
+             f"sim dut netlist {args['netlist']} {args['subckt']}"]
+    lines += [f"sim pdk {args['pdk']}"] if "pdk" in args else []
+    lines += [f"sim bind {port} {node}" for port, node in args["bind"]]
+    lines += ["sim source " + " ".join(words) for words in args["sources"]]
+    lines += ["sim analysis add " + " ".join(words) for words in args["analysis"]]
+    return [*lines, "set j [lindex [sim run -wait] 0]", "sim export $j mcp.csv -format csv",
+            "set f [open mcp.csv]", "set ::mcp_r [read $f]", "close $f"]
+
+
+def _magic_paint(case_id: str) -> str:
+    """A regex of the paint and labels Magic saved in a LEG-MZ capture (``expected/routed.mag``): every
+    line from the first section to ``<< end >>``, escaped; the MCP-saved cell holds them in that order
+    (its ``HEFESTO_agent`` property section follows the labels)."""
+    lines = (LEG_MZ / case_id / "expected" / "routed.mag").read_text(encoding="utf-8").splitlines()
+    first = next(i for i, line in enumerate(lines) if line.startswith("<< "))
+    body = [line for line in lines[first:] if line != "<< end >>"]
+    return "\n".join(re.escape(line) for line in body) + "\n"
+
+
+def _route_case(cid: str, title: str, cell: str, compat: str, legacy: str | None) -> Case:
+    save = ("save_cell", {"cell": cell, "path": "routed.mag", "overwrite": True})
+    after = [{"mag_equal": {"mcp": "routed.mag", "parity": "routed.mag"}}]
+    if legacy:
+        after.append({"file_contains": {"path": "routed.mag", "regex": _magic_paint(legacy)}})
+    tc = ToolCase(cid, title, "route", {"cell": cell, "from": {"label": "A"}, "to": {"label": "B"}},
+                  ["set ::mcp_r [iroute route -sLabel A -dLabel B]"],
+                  setup=[("open_cell", {"cell": cell})], requirements=[*RUN_REQ, "Edits are named undo steps"],
+                  extra=[send(call(SAVE_RID, *save)),
+                         expect(tool_ok(SAVE_RID), f"{TOOLS}, Calling Tools (save for the layout comparison)",
+                                "Q-AGENT-16")],
+                  script_tail=["catch {save routed}"], after=after)
+    case = tool_case(tc)
+    case.fixture, case.compat = "scmos", compat
+    return case
+
+
+def _image_result(rid, width: int | None, data=None) -> dict:
+    image = {"type": "image", "mimeType": "image/png",
+             "data": data if data is not None else {"$png": {"width": width}}}
+    text = {"type": "text", "text": {"$regex": r"\d+ x \d+ pixels, region \S+ \S+ \S+ \S+ um"}}
+    return ok(rid, {"$subset": {"isError": {"$optional": False}, "content": {"$prefix": [image, text]}}})
+
+
+def _command_error(rid, code: str) -> dict:
+    """A failed command: isError, MCP-TOOL-003 first, the command's own code among the diagnostics."""
+    first = {"type": "text", "text": {"$regex": "(?s)MCP-TOOL-003: .*"}}
+    diagnostics = {"$contains": [{"$subset": {"code": code}}]}
+    return ok(rid, {"$subset": {"isError": True, "content": {"$prefix": [first]},
+                                "structuredContent": {"$subset": {"diagnostics": diagnostics}}}})
+
+
+def _lvs_resource_steps() -> list[dict]:
+    text = {"$regex": r'(?s).*"layout_cell":"' + INV + r'".*"match":true.*'}
+    contents = {"$prefix": [{"$subset": {"uri": f"hefesto://lvs/{INV}", "text": text}}]}
+    return [send(req(SAVE_RID, "resources/read", {"uri": f"hefesto://lvs/{INV}"})),
+            expect(ok(SAVE_RID, {"$subset": {"contents": contents}}), f"{RESOURCES}, Resource Templates",
+                   "Q-AGENT-25")]
+
+
+def _lvs_tool_cases() -> list[ToolCase]:
+    inv = [("open_cell", {"cell": INV}), INV_EXTRACT]
+    match = {"$subset": {"match": True}}
+    return [
+        ToolCase("MCP-RUN-01", "lvs: the inverter against its own extracted netlist (match)", "lvs", INV_LVS,
+                 [f"set ::mcp_r [lvs -layout {INV} {{{INV_NETLIST} {INV}}} lvs_setup.tcl -list]"], setup=inv,
+                 requirements=RUN_REQ, decisions=["Q-AGENT-16", "Q-AGENT-13"],
+                 result=ok(2 + len(inv), {"$subset": {"isError": {"$optional": False},
+                                                      "content": {"$prefix": [{"type": "text",
+                                                                                "text": {"$parity": "text"}}]},
+                                                      "structuredContent": match}})),
+        ToolCase("MCP-RUN-02", "lvs: the inverter against a resistive divider's netlist (mismatch)", "lvs",
+                 {"layout_cell": INV, "netlist": "rdiv.spice", "netlist_cell": "rdiv", "setup": "lvs_setup.tcl"},
+                 [f"set ::mcp_r [lvs -layout {INV} {{rdiv.spice rdiv}} lvs_setup.tcl -list]"],
+                 setup=[("open_cell", {"cell": INV})], requirements=RUN_REQ,
+                 result=ok(3, {"$subset": {"isError": {"$optional": False},
+                                           "content": {"$prefix": [{"type": "text", "text": {"$parity": "text"}}]},
+                                           "structuredContent": {"$subset": {"match": False}}}})),
+        ToolCase("MCP-RUN-03", "lvs: hefesto://lvs/{cell} holds the last summary", "lvs", INV_LVS,
+                 text={"$type": "string"}, setup=inv, requirements=["Resources", "Tool catalogue"],
+                 decisions=["Q-AGENT-25"], extra=_lvs_resource_steps()),
+    ]
+
+
+def _sim_tool_cases() -> list[ToolCase]:
+    both = {**SIM_ARGS, "layout_cell": INV}
+    no_analysis = {k: v for k, v in SIM_ARGS.items() if k != "analysis"}
+    return [
+        ToolCase("MCP-RUN-04", "simulate a resistive divider at its operating point (CSV parity)", "simulate",
+                 SIM_ARGS, _sim_script(SIM_ARGS), requirements=RUN_REQ,
+                 # Without the simulation worker (hefesto-simd) the run fails as `sim run` does.
+                 result={"$in": [tool_ok(2, {"$parity": "text"}), _command_error(2, "SIM-CMD-007")]}),
+        ToolCase("MCP-RUN-05", "simulate refuses two DUTs before any command runs", "simulate", both,
+                 text={"$type": "string"}, requirements=RUN_REQ, result=tool_error(2, "MCP-TOOL-002")),
+        ToolCase("MCP-RUN-06", "simulate without an analysis: schema mismatch", "simulate", no_analysis,
+                 text={"$type": "string"}, requirements=[*RUN_REQ, ERR_REQ], decisions=["Q-AGENT-17"],
+                 result=err(2, -32602, "MCP-TOOL-002")),
+    ]
+
+
+def _image_tool_cases() -> list[ToolCase]:
+    opened = [("open_cell", {"cell": INV})]
+    ppm = ["set f [open mcp.pnm rb]", "set ::mcp_r [binary encode base64 [read $f]]", "close $f"]
+    return [
+        ToolCase("MCP-RUN-09", "place_block of an unknown block fails as `block place` does", "place_block",
+                 {"cell": T, "block": "nosuch", "at": [1, 2], "orientation": "N", "name": "u1"},
+                 text={"$type": "string"}, setup=[_new(T)], requirements=RUN_REQ,
+                 decisions=["Q-AGENT-13", "Q-AGENT-17"], result=_command_error(3, "DIGITAL-BLOCK-013")),
+        ToolCase("MCP-RUN-10", "Headless view image of the inverter, 512 pixels wide", "view_image",
+                 {"cell": INV, "width": 512}, text={"$type": "string"}, setup=opened, requirements=IMAGE_REQ,
+                 decisions=["Q-AGENT-26"], result=_image_result(3, 512)),
+        ToolCase("MCP-RUN-11", "plot_image equals `plot pnm` converted to PNG", "plot_image",
+                 {"cell": INV, "region": INV_REGION, "width": 200},
+                 [box(INV_REGION), "plot pnm mcp.pnm 200", *ppm], setup=opened,
+                 requirements=IMAGE_REQ, decisions=["Q-AGENT-26", "Q-AGENT-16"],
+                 result=_image_result(3, None, {"$png_of_ppm": {"$parity": "text"}})),
+        ToolCase("MCP-RUN-12", "view3d_image without a 3D renderer (headless)", "view3d_image", {"cell": INV},
+                 text={"$type": "string"}, setup=opened, requirements=IMAGE_REQ, decisions=["Q-AGENT-26"],
+                 result=tool_error(3, "MCP-TOOL-011")),
+    ]
+
+
+def run_cases() -> list[Case]:
+    specs = [*_lvs_tool_cases(), *_sim_tool_cases()]
+    cases = [tool_case(tc) for tc in specs]
+    cases += [_route_case("MCP-RUN-07", "route between two labels as Magic does (LEG-MZ-03)", "top", "on",
+                          "LEG-MZ-03"),
+              _route_case("MCP-RUN-08", "route around a metal1 wall (the LEG-MZ-04 layout)", "top4", "both", None)]
+    cases += [tool_case(tc) for tc in _image_tool_cases()]
+    return sorted(cases, key=lambda c: c.id)
+
+
+
 # ---- MCP-MAGIC: equivalent scripts captured from Magic in CI ---------------------------------
 
 MAGIC_REQ = ["Tool results equal script results"]
@@ -1073,6 +1246,8 @@ def fixture_files() -> dict[str, str]:
                "note": "The minimal technology of the protocol and safety cases (tools/golden/authoring/drctest.tech)."}
     sky = {"external": SKY_FIXTURE_EXT, "tech": "sky130A",
            "note": "sky130A tech files and the sky130_fd_sc_hd__inv_1 cell, staged from the pinned PDK set."}
+    scmos = {"external": [{"source": "scmos", "to": "tech/scmos.tech"}], "tech": "scmos",
+             "note": "Magic's scmos technology and the LEG-MZ-03/04 layouts (cells top and top4) of the routing cases."}
     return {
         "fixtures/minimal/fixture.json": json.dumps(minimal, indent=2) + "\n",
         "fixtures/minimal/.magicrc": "tech load tech/drctest -noprompt\ndrc off\n",
@@ -1080,11 +1255,26 @@ def fixture_files() -> dict[str, str]:
         "fixtures/minimal/c.mag": C_MAG,
         "fixtures/sky130A/fixture.json": json.dumps(sky, indent=2) + "\n",
         "fixtures/sky130A/.magicrc": "tech load tech/sky130A -noprompt\ndrc off\n",
+        "fixtures/sky130A/lvs_setup.tcl": LVS_SETUP,
+        "fixtures/sky130A/rdiv.spice": RDIV,
+        # MCP-RUN-07/08: the layouts of LEG-MZ-03 and LEG-MZ-04 (cells top and top4) on Magic's scmos.
+        "fixtures/scmos/fixture.json": json.dumps(scmos, indent=2) + "\n",
+        "fixtures/scmos/.magicrc": "tech load tech/scmos -noprompt\ndrc off\n",
+        "fixtures/scmos/top.mag": (LEG_MZ / "LEG-MZ-03" / "input" / "top.mag").read_text(encoding="utf-8"),
+        "fixtures/scmos/top4.mag": (LEG_MZ / "LEG-MZ-04" / "input" / "top.mag").read_text(encoding="utf-8"),
     }
 
 
 def all_cases() -> list[Case]:
-    return [*proto_cases(), *tool_cases(), *safe_cases(), *e2e_cases()]
+    return [*proto_cases(), *tool_cases(), *safe_cases(), *e2e_cases(), *run_cases()]
+
+
+def desk_files() -> dict[str, str]:
+    """MCP-DESK-01..10 and MCP-SAFE-11..14, as tools/golden/mcp_client/desk.py writes them."""
+    spec = importlib.util.spec_from_file_location("mcp_desk_cases", REPO / "tools" / "golden" / "mcp_client" / "desk.py")
+    desk = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(desk)
+    return {path.relative_to(desk.MCP_DIR).as_posix(): text for path, text in desk.files().items()}
 
 
 def case_files() -> dict[str, str]:
@@ -1093,6 +1283,7 @@ def case_files() -> dict[str, str]:
         files[f"{case.family}/{case.id}.jsonl"] = case.transcript()
         if case.script:
             files[f"{case.family}/{case.id}.tcl"] = case.script
+    files.update(desk_files())
     return files
 
 

@@ -265,9 +265,11 @@ Q-AGENT-15: the SAX handler keeps a number's source text; `decode_length` conver
 
 As Q-AGENT-25. Reads use the same functions as the read tools (no second implementation). Subscriptions keep a per-connection set of URIs; the session's change notifier (the post-command hook's list of changed cells, `editor::post_command`) marks URIs dirty, and a 500 ms coalescing timer sends `notifications/resources/updated`. Cell create, delete and rename send `notifications/resources/list_changed`.
 
+As landed (round 2, RUN-RES; task 8.4): `mcp/server/subscriptions.*` with a `ChangeTracker` in front of the change recorder, reporting from a post-command update handler; the 500 ms window runs on the injectable `Clock` (`ServerConfig::notify_poll`, 25 ms, 0 in tests). At most 1,000 URIs per connection (Q-AGENT-69); diagnostics and paged `hefesto://cells` URIs are refused (Q-AGENT-70). Subscriptions reach the headless CLI and the desktop endpoint through `Server` and `SessionHost`, so neither needed a change.
+
 ### D12. Safety (SAFETY) and the desktop approval flow
 
-- Opt-in store: user settings key `mcp-optins`, a JSON map from canonical project path to the OptIn record (D4), written only by `hefesto-cli mcp enable|disable` and the desktop sheet. `check_start` gives `MCP-SAFETY-001` (no record or disabled), `-002` (confidential without acknowledgment), `-003` (project `mcp-disabled`). The confidential state is the project setting `confidential` (task 9.2) and, once the PDK manager stores the user's per-PDK `confidential` mark (M11 providers work), that mark too.
+- Opt-in store: user settings key `mcp-optins`, a JSON map from canonical project path to the OptIn record (D4), written only by `hefesto-cli mcp enable|disable` and the desktop sheet. `check_start` gives `MCP-SAFETY-001` (no record or disabled), `-002` (confidential without acknowledgment), `-003` (project `mcp-disabled`). The confidential state is the project setting `confidential` (task 9.2) or the user's per-PDK `confidential` mark, stored per Q-AGENT-63: user settings key `pdk-confidential` (JSON map PDK name to boolean, 64 KiB cap, a malformed record counts as no mark and gives a warning), set by `pdk confidential <name> [on|off]` (refused for origin `agent`), matched against the PDK named by the project's settings (technology entry) before the session starts (task 9.6).
 - Grant: opt-in classes ∩ project `mcp-allowed-classes` (absent: all) ∩ `--allow` (absent: all) minus denied tools.
 - No side channels: the catalogue has no tool for `tech load`, settings, PDK install or provider configuration; the H1 origin check (`cmd::refused_for_agent`) also refuses, from origin `agent` (`MCP-TOOL-008`), as a second line behind the catalogue: the `tech` subcommands that change the technology (`load`, `revert`, `locked`, `unlocked`, abbreviations included; Q-AGENT-32), every `pdk` subcommand except `root`, `list` and `info` (Q-AGENT-33), `setting set` (Q-AGENT-39), and `shell`, `source`, `crash`, `quit` and `exit`.
 - Approval (desktop): an `Approver` that posts the card (Q-AGENT-19) and waits on a condition variable with the 120 s timeout; "Allow this tool for this connection" adds the tool to a connection-scoped allow set. Headless `Approver` always allows: the MCP client is the human-in-the-loop there, and the grant still applies.
@@ -286,10 +288,14 @@ As Q-AGENT-25. Reads use the same functions as the read tools (no second impleme
 - `hefesto-cli mcp --attach`: lists descriptors, drops those whose process is gone, picks the one for `--project` (canonical path) or the only one (several: exit 2 naming them), connects, writes the token line, then copies bytes both ways until either side closes.
 - The endpoint runs only while enabled in the session; disabling closes connections (their running call is cancelled) and removes both files.
 
+As landed (round 2, ENDPOINT; integrated in `m11-agent-mcp-server-round2`): `platform_posix/local_socket.*` and `shell/mcp_endpoint.*`, built Vulkan-free as `hefesto_mcp_endpoint` (in `src/platform_posix/CMakeLists.txt`) so the headless desktop test host, `hefesto-cli mcp --attach`'s tests and the desktop shell all link it. The listener refuses an existing socket directory owned by another user or with group or other bits (`MCP-ENDPOINT-001`); `sun_path` is 104 bytes on macOS, with the fallback to `/tmp/hefesto-<uid>/`. Every connection has its own `mcp::Server`, all sharing one `CallQueue` in manual mode; the shell's command loop calls `McpEndpoint::drain_one()` / `pending()` between user commands. The integration adds `shell/mcp_endpoint_adapter.*` (`EndpointPortAdapter`, `ScratchPortAdapter`: the SHELL ports of `mcp_ports.hpp` over `McpEndpoint`), `McpEndpoint::scratch_state` (the side-by-side view) and a `cells` argument of `apply_scratch` (the review's checked rows). Not yet in the main window: constructing the endpoint and the adapters, the drain call in the command loop and the Raven screens (sheet, card, activity frame, scratch review) are round 3 (tasks 17.2-17.4).
+
 ### D15. Scratch sessions (SCRATCH)
 
 - Headless `--scratch`: the sandboxed file system is wrapped by a redirecting file system that maps writes under the project folder to `<project>/.hefesto/mcp/scratch/<session id>/<relative path>`, and reads of a path that exists in the scratch folder to it (so the agent sees what it saved).
 - Desktop: one `EditorState` per scratch connection, created with the session's technology and settings; the cells the agent loads for editing are copied in (`cell copy` semantics, new definitions with the same names), the rest are read-only references. "Apply to my layout" replaces the user's definitions of the changed cells inside one native undo event (`layout-undo` "Native undo events for Hefesto compound operations"); "Discard" destroys the scratch state. The review lists changed cells; the structural diff waits for `hefesto-collaboration-and-diff`.
+
+As landed (round 2, ENDPOINT): `mcp/scratch/scratch_session.*`. Every user cell is copied in at create (under the database lock); copies the agent leaves alone are never applied, which gives the read-only references. Apply is one native `ApplyEvent` named "Apply agent changes (<client>)" that sets `HEFESTO_agent` on each applied cell; undo restores the user's definitions and deletes created cells nothing refers to. "Discard" while the connection stays is `revert` (the scratch cells get the user's content again). Integration: `ApplyOptions::cells` applies only the review's checked cells and leaves the others changed.
 
 ### D16. Golden-case plan (GOLDEN)
 
@@ -327,6 +333,8 @@ Unimplemented paths answer `CORE-NOTIMPL-013` (the next free code after the digi
 
 Boards first in the forge design system (Q-AGENT-31): `docs/design/mockups/AgentMCP.dc.html` with the `Agent` menu, the MCP Server sheet (off, enabled, confidential acknowledgment state, connected clients), the approval card (edit, run, timeout countdown, several queued), the MCP Activity panel (list, filter, detail of one call with arguments and diagnostics, export), the status chip (off, listening, n clients, waiting for approval), the scratch review (changed cells list, side by side, Apply, Discard), and an iPad-width note (not available). View models `mcp_sheet_model`, `mcp_approval_model`, `mcp_activity_model`, `mcp_scratch_model`, tested headless in `tests/unit/mcp/shell/`; conformance table in `docs/design/m11-mcp-ui-conformance.md`. The design review sign-off is the user's.
 
+As landed (round 2, SHELL): the board (1440 x 2600, pins 1-12) signed off 2026-12-05 by the user (delegated; WKWebView render in both themes on the user's M3 Pro); hook H4 (the `Agent` menu, `hefesto::mcp_server` / `hefesto::mcp_activity`, the status chip); the view models over the ports of `mcp_ports.hpp`; `McpConnectionApprover` with the real-time backstop (Q-AGENT-66); `McpHighlight` (2 s, one bounding box above 256 regions, Q-AGENT-67); `load_activity` under `McpActivityLimits` (Q-AGENT-68). The menu items are inert but safe until the window wires them (Q-AGENT-65). The Raven screens and the main-window wiring are round 3.
+
 ### D20. Performance (PERF)
 
 `mcp-bench` in `bench/mcp/`, run in `perf.yml`:
@@ -347,6 +355,24 @@ Boards first in the forge design system (Q-AGENT-31): `docs/design/mockups/Agent
 | Desktop: approval card shown after the request arrives | latency | ≤ 1 frame |
 
 A gate that is not met blocks the exit; recording a baseline does not waive it. The M3 Pro rows are run by the user; M1 numbers are recorded, not gated.
+
+As landed (round 2, DOCS; task 19.1): `bench/mcp/mcp_bench.py` measures every row above except `drc_check` under callgrind, `view_image` and the two desktop rows (pending in `bench/mcp/gates.json`). The paint-throughput and `set_box` rows run within the Q-AGENT-23 limits (Q-AGENT-64): bursts of 60 pipelined calls paced to 100 calls per second, throughput = calls / summed burst times. The cancel probe interrupts `drc_check` on the 300 x 300 metal1 grid after its first progress and `extract` on the 1,000,000-tile grid one second after the send (its first progress follows `extract all`); the all-cells block is not used. Latencies include the Python client's own time.
+
+Headless rows run 2026-12-05 on the user's M3 Pro (delegated, task 19.2; macOS Release build; `bench/mcp/baseline.json` `machines.m3pro`):
+
+| Row | Measured | Gate |
+|---|---|---|
+| start to `initialize` | 0.073 s, 0.95 x plain startup | met |
+| `tools/list` | 0.86 ms | met |
+| `set_box` overhead | median 0.209 ms, p99 2.08 ms | **missed** |
+| `paint` calls | 1,334 calls/s (service rate in bursts) | **missed** |
+| one `paint` of 10,000 rectangles | 0.67 s, 0.97 x the script | met |
+| `query_region`, 1,000,000 tiles, 10,000 items | 54 ms | met |
+| cancel latency `drc_check` | median 2.8 s, max 3.5 s | **missed** (the running `drc catchup` does not stop at the interrupt) |
+| cancel latency `extract` | median 24 s, max 37 s | **missed** (`extract all` runs to its end) |
+| peak RSS over the same session without MCP | -3.7 MiB | met |
+
+The misses are not waived: they block D21's PERF item until fixed (cancellation inside `drc catchup` and `extract all`, the per-call path). Runner rows, `perf.yml` run 47605460148 (ubuntu-24.04, GCC 14 Release; `baseline.json` `machines.runner`): start to `initialize` 0.096 s (0.95 x, information on the runner), `tools/list` 0.49 ms, `set_box` median 0.066 ms and p99 0.41 ms, `paint` 7,675 calls/s, one `paint` of 10,000 rectangles 0.99 x the script, peak RSS +10 MiB: met. **Missed**: `query_region` over 1,000,000 tiles 129 ms, cancel latency of `drc_check` (max 3.9 s) and `extract` (max 27.7 s). The job fails on these misses until they are fixed.
 
 ### D21. Exit list
 

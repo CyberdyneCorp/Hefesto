@@ -6,7 +6,8 @@
 // limits"; design D11, D17; tasks.md 8.3). Every input line is read as a
 // resource URI by the resource catalogue, used as the `after` key of a
 // resources/list page, decoded as a cursor of every listing kind, and passed
-// as the `cursor` of list_cells and query_region. At most kMaxLines lines.
+// as the `cursor` of list_cells and query_region, subscribed to and refreshed
+// (task 8.4). At most kMaxLines lines.
 //
 // The session is fixed: a small technology read from an in-memory file
 // system, one layout window and two cells. Nothing may crash, leak or hang;
@@ -117,6 +118,11 @@ struct Session {
   void line(std::string_view text) {
     (void)catalogue->read(text);
     (void)catalogue->list(std::string{text}, 2);
+    // resources/subscribe of the line, then a refresh of what it subscribed (task 8.4).
+    hefesto::mcp::RefreshState state;
+    (void)catalogue->subscribe(text, state);
+    (void)catalogue->canonical_uri(text);
+    (void)catalogue->refresh(state, nullptr);
     for (std::uint8_t kind = 1; kind <= 8; ++kind) {
       (void)hefesto::mcp::Cursor::decode(text, static_cast<hefesto::mcp::CursorKind>(kind));
     }

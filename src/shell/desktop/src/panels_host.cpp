@@ -34,6 +34,7 @@
 #include "hefesto/cmd/context.hpp"
 #include "hefesto/diag/codes.hpp"
 #include "hefesto/platform/session_log.hpp"
+#include "hefesto/shell/mcp_agent_menu.hpp"
 #include "main_window.hpp"
 
 namespace hefesto::shell {
@@ -167,6 +168,10 @@ void MainWindow::register_panel_command() {
        "floats it over the canvas, or restores the default layout. The layout is saved per user.",
        [this](cmd::CommandContext&, const cmd::Invocation& inv) { return panel_command(inv.args); }});
   if (added) std::fprintf(stderr, "hefesto: the panel command is already registered\n");
+  // M11 MCP server (task 17.2, hook H4): the Agent menu's window commands.
+  if (mcp::register_agent_commands(ctx_.core.registry())) {
+    std::fprintf(stderr, "hefesto: the MCP window commands are already registered\n");
+  }
 }
 
 // --- the `panel` command --------------------------------------------------------------------
@@ -263,6 +268,7 @@ std::string MainWindow::frame_title(const std::string& id) const {
   if (id == "drc") return "DRC";
   if (id == "techmanager") return "Technology";
   if (id == "console" || id == "keys") return id == "keys" ? "Keys" : "Console";
+  if (id == mcp::kMcpActivityPanel) return std::string(mcp::kMcpActivityTitle);  // M11 hook H4
   if (pdk_visible_) return "PDKs";
   if (color_visible_) return "Color";
   return "Inspector";

@@ -4,7 +4,8 @@
 
 Usage (from tools/golden):
     python3 -m mcp_client [--hefesto-cli PATH] [--family proto,tool,safe,e2e] [--output-dir DIR]
-                          [--json FILE] [--skip-code N] [--require-mcp] [--require-inputs] [CASE.jsonl...]
+                          [--json FILE] [--skip-code N] [--require-mcp] [--require-inputs]
+                          [--mcp-unit-tests PATH] [CASE.jsonl...]
 
 Each transcript under ``tests/golden/AGENT/mcp/{proto,tool,safe,e2e}/`` runs in a fresh workspace
 (workspace.py): its fixture project, an isolated ``HOME`` holding the user's opt-in, the setup
@@ -14,8 +15,11 @@ with the ``mcp-transcript`` comparator, then the file checks (checks.py). A case
 an equivalent script (``parity``) runs that script in a copy of the same project first and fills
 the transcript's ``$parity`` values from it.
 
-A transcript of another harness (``"harness": "fake-clock"``, for the unit tests of ``tests/unit/mcp``)
-is reported as OTHER and not run. A case is SKIPPED when an external input of its fixture is missing
+A transcript of the fake-clock harness (``"harness": "fake-clock"``, MCP-PROTO-19..23) is replayed by the
+C++ test ``tests/unit/mcp/server/proto_replay_test.cpp`` (CTest, ``hefesto_mcp_tests``; task 14.8): this
+replay runs that test case through the ``hefesto_mcp_tests`` executable (--mcp-unit-tests, $HEFESTO_MCP_TESTS,
+or ``tests/unit/mcp/hefesto_mcp_tests`` in the build directory of ``hefesto-cli``) and reports its verdict;
+when the executable is not found the case is reported as OTHER (covered by CTest) and not run. A case is SKIPPED when an external input of its fixture is missing
 (unless --require-inputs), or when this ``hefesto-cli`` has no ``mcp`` subcommand (its ``--help``
 does not name it; unless --require-mcp, which makes that an error). --output-dir writes each run's
 standard output in the comparator's canonical form as ``<DIR>/<family>/<id>[.compat-off].jsonl``
@@ -45,7 +49,7 @@ from compare import mcp_transcript  # noqa: E402
 from . import checks, driver, workspace  # noqa: E402
 from .client import McpClient  # noqa: E402
 
-FAMILIES = ("proto", "tool", "safe", "e2e")
+FAMILIES = ("proto", "tool", "safe", "e2e", "run", "desk")
 
 
 @dataclass
@@ -144,9 +148,40 @@ def _write_output(output_dir: Path | None, path: Path, label: str, magic_compat:
     target.write_bytes(mcp_transcript.canonicalize(stdout))
 
 
-def run_case(path: Path, cli: str, output_dir: Path | None, require_inputs: bool) -> list[Report]:
+def find_unit_tests(cli: str, explicit: str | None) -> Path | None:
+    """The ``hefesto_mcp_tests`` executable that holds the fake-clock replay, or None."""
+    if explicit:
+        return Path(explicit) if Path(explicit).is_file() else None
+    build = Path(shutil.which(cli) or cli).resolve().parent.parent.parent
+    for name in ("hefesto_mcp_tests", "hefesto_mcp_tests.exe"):
+        candidate = build / "tests" / "unit" / "mcp" / name
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def run_fake_clock(case_id: str, unit_tests: Path | None) -> Report:
+    """Runs the Catch2 test case ``<id> fake-clock replay*`` of ``proto_replay_test.cpp``."""
+    if unit_tests is None:
+        return Report(case_id, "-", "other", "fake-clock harness: covered by CTest hefesto_mcp_tests")
+    try:
+        proc = subprocess.run([str(unit_tests), f"{case_id} fake-clock replay*"], capture_output=True,
+                              timeout=300, check=False)
+    except (OSError, subprocess.TimeoutExpired) as error:
+        return Report(case_id, "fake-clock", "fail", f"hefesto_mcp_tests: {error}")
+    output = proc.stdout.decode("utf-8", errors="replace")
+    if proc.returncode != 0 or "No test cases matched" in output:
+        tail = " | ".join(output.strip().splitlines()[-6:])
+        return Report(case_id, "fake-clock", "fail", f"hefesto_mcp_tests exit {proc.returncode}: {tail}")
+    return Report(case_id, "fake-clock", "pass", "proto_replay_test.cpp")
+
+
+def run_case(path: Path, cli: str, output_dir: Path | None, require_inputs: bool,
+             unit_tests: Path | None = None) -> list[Report]:
     transcript = mcp_transcript.parse_transcript(path.read_text(encoding="utf-8"))
     header = transcript.header
+    if header.get("harness", "cli") == "fake-clock":
+        return [run_fake_clock(header["id"], unit_tests)]
     if header.get("harness", "cli") != "cli":
         return [Report(header["id"], "-", "other", f"{header['harness']} harness (tests/unit/mcp)")]
     settings = (True, False) if header.get("compat") == "both" else (True,)
@@ -166,34 +201,49 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--skip-code", type=int, default=0)
     parser.add_argument("--require-mcp", action="store_true")
     parser.add_argument("--require-inputs", action="store_true")
+    parser.add_argument("--mcp-unit-tests", default=os.environ.get("HEFESTO_MCP_TESTS"),
+                        help="hefesto_mcp_tests executable for the fake-clock cases (default: next to hefesto-cli)")
     return parser.parse_args(argv)
 
 
-def main(argv: list[str]) -> int:
-    args = parse_args(argv)
+def usage_problem(args: argparse.Namespace) -> str | None:
     if not args.hefesto_cli or not shutil.which(args.hefesto_cli):
-        print("mcp_client: --hefesto-cli (or $HEFESTO_CLI) must name an executable", file=sys.stderr)
-        return 2
-    families = [f for f in args.family.split(",") if f]
-    if any(f not in FAMILIES for f in families):
-        print(f"mcp_client: --family takes {','.join(FAMILIES)}", file=sys.stderr)
-        return 2
-    cases = [p.resolve() for p in args.cases] or discover(families)
-    if not has_mcp(args.hefesto_cli):
-        print(f"{'ERROR' if args.require_mcp else 'SKIPPED'}: this hefesto-cli has no 'mcp' subcommand "
-              f"({len(cases)} MCP case(s) not run)")
-        return 1 if args.require_mcp else args.skip_code
-    reports = [r for path in cases for r in run_case(path, args.hefesto_cli, args.output_dir, args.require_inputs)]
+        return "--hefesto-cli (or $HEFESTO_CLI) must name an executable"
+    if any(f not in FAMILIES for f in args.family.split(",") if f):
+        return f"--family takes {','.join(FAMILIES)}"
+    return None
+
+
+def summarize(reports: list[Report], json_path: Path | None, skip_code: int) -> int:
+    """Prints the reports and the counts, writes --json; returns the exit status."""
     for report in reports:
         print(f"{report.status.upper():5} {report.case} {report.run} {report.detail}".rstrip())
     counts = {s: sum(r.status == s for r in reports) for s in ("pass", "fail", "skip", "other")}
     print(f"MCP cases: {counts['pass']} passed, {counts['fail']} failed, {counts['skip']} skipped, "
           f"{counts['other']} for another harness")
-    if args.json:
-        args.json.write_text(json.dumps([asdict(r) for r in reports], indent=2) + "\n", encoding="utf-8")
+    if json_path:
+        json_path.write_text(json.dumps([asdict(r) for r in reports], indent=2) + "\n", encoding="utf-8")
     if counts["fail"]:
         return 1
-    return args.skip_code if counts["skip"] else 0
+    return skip_code if counts["skip"] else 0
+
+
+def main(argv: list[str]) -> int:
+    args = parse_args(argv)
+    problem = usage_problem(args)
+    if problem:
+        print(f"mcp_client: {problem}", file=sys.stderr)
+        return 2
+    families = [f for f in args.family.split(",") if f]
+    cases = [p.resolve() for p in args.cases] or discover(families)
+    if not has_mcp(args.hefesto_cli):
+        print(f"{'ERROR' if args.require_mcp else 'SKIPPED'}: this hefesto-cli has no 'mcp' subcommand "
+              f"({len(cases)} MCP case(s) not run)")
+        return 1 if args.require_mcp else args.skip_code
+    unit_tests = find_unit_tests(args.hefesto_cli, args.mcp_unit_tests)
+    reports = [r for path in cases
+               for r in run_case(path, args.hefesto_cli, args.output_dir, args.require_inputs, unit_tests)]
+    return summarize(reports, args.json, args.skip_code)
 
 
 if __name__ == "__main__":

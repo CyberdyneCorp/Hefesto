@@ -47,9 +47,9 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "verify (captured cases), capture (cases without expected/), both, d19-timing (m5 task 1.1), ext-inputs or oasis-validate (m6 tasks 1.6, 1.7), sim-refruns (m9 task 3.3), plot-validate (m10-plot-route task 2.8)"
+        description: "verify (captured cases), capture (cases without expected/), both, d19-timing (m5 task 1.1), ext-inputs or oasis-validate (m6 tasks 1.6, 1.7), sim-refruns (m9 task 3.3), plot-validate (m10-plot-route task 2.8), mcp-sdk (m11-agent-mcp-server task 14.5)"
         type: choice
-        options: [both, verify, capture, d19-timing, ext-inputs, oasis-validate, sim-refruns, plot-validate]
+        options: [both, verify, capture, d19-timing, ext-inputs, oasis-validate, sim-refruns, plot-validate, mcp-sdk]
         default: both
       cases:
         description: "Space-separated case directories (e.g. tests/golden/TECH/cases/TECH-G01); empty = all"
@@ -148,7 +148,7 @@ jobs:
         shell: bash
         run: |
           if [ "$MODE" = "d19-timing" ] || [ "$MODE" = "ext-inputs" ] || [ "$MODE" = "oasis-validate" ] ||
-             [ "$MODE" = "sim-refruns" ] || [ "$MODE" = "plot-validate" ]; then
+             [ "$MODE" = "sim-refruns" ] || [ "$MODE" = "plot-validate" ] || [ "$MODE" = "mcp-sdk" ]; then
             { echo "regular=0"; echo "rt_any=false"; echo 'rt_matrix={"include":[]}'; echo 'rt_sets={"include":[]}'; } \
               >> "$GITHUB_OUTPUT"
             exit 0
@@ -1528,3 +1528,67 @@ jobs:
           gh pr create --base "$GITHUB_REF_NAME" --head "$branch" \
             --title "golden: LibreLane 3.0.17 fixtures and catalogue (G1-LL, run ${GITHUB_RUN_ID})" \
             --body "Outputs of the librelane-fixtures job (m10-digital-flow task 6.3, Q-DIGITAL-32): the pruned spm and spm-user_project_wrapper runs on sky130A (PRUNED.txt in each run), assets/digital/librelane-3.0.17-{variables,steps}.json, from ${IMAGE_REF}. SHA256SUMS are in the run's artifact; a second dispatch must give the same sums. Review only; merged by a maintainer."
+
+  # MCP-SDK-01..08 (openspec/changes/m11-agent-mcp-server design D16, task 14.5; gate G1-SDK): hefesto-cli mcp
+  # driven by the reference MCP Python SDK ([tools.mcp-python-sdk] in tools/golden/pins.toml; CI-only, never
+  # shipped: design D2). Runs on the weekly schedule, on dispatch with mode mcp-sdk (or both), and on the pull
+  # requests that run this workflow. MCP-SDK-07 (subscriptions) is skipped with a note while the build answers
+  # resources/subscribe with -32601 (task 8.4 lands with round 2 RUN-RES). MCP-SDK-08 needs the sky130 set.
+  mcp-sdk:
+    name: MCP SDK conformance (m11-agent-mcp-server, G1-SDK)
+    if: >-
+      github.event_name == 'schedule' || github.event_name == 'pull_request' ||
+      (github.event_name == 'workflow_dispatch' && (inputs.mode == 'mcp-sdk' || inputs.mode == 'both'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Self-tests (catalogue, pinned wheel, fake-clock hand-off)
+        run: cd tools/golden && python3 -m unittest discover -s mcp_sdk/tests -t . -v
+      - name: Cache keys of the reference data
+        id: keys
+        run: python3 scripts/fetch_pdk.py --cache-info >> "$GITHUB_OUTPUT"
+      - name: Restore sky130
+        id: sky130
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ steps.keys.outputs.sky130_path }}
+          key: ${{ steps.keys.outputs.sky130_key }}
+      - name: Build hefesto-cli
+        env:
+          CC: gcc-14
+          CXX: g++-14
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* && sudo apt-get update && sudo apt-get install -y --no-install-recommends libssl-dev  # libcurl's TLS
+          python3 -m pip install "cmake==3.31.6" "ninja==1.11.1.4"
+          cmake --preset linux-release -DHEFESTO_BUILD_TESTS=OFF -DHEFESTO_BUILD_DESKTOP=OFF
+          cmake --build --preset linux-release --target hefesto-cli
+      - name: Fetch the sky130 set (cache miss only)
+        if: steps.sky130.outputs.cache-hit != 'true'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 scripts/fetch_pdk.py sky130 --cli build/linux-release/src/cli/hefesto-cli
+      - name: Install the pinned MCP Python SDK (CI only)
+        shell: bash
+        run: |
+          wheel="$(python3 tools/golden/mcp_sdk/install.py --dest .mcp-sdk/wheel)"
+          python3 -m venv .mcp-sdk/venv
+          .mcp-sdk/venv/bin/pip install --quiet "$wheel"
+          .mcp-sdk/venv/bin/pip freeze | tee mcp-sdk-freeze.txt
+      - name: Run MCP-SDK-01..08
+        run: |
+          cd tools/golden
+          ../../.mcp-sdk/venv/bin/python -m mcp_sdk --require-inputs \
+            --hefesto-cli "$GITHUB_WORKSPACE/build/linux-release/src/cli/hefesto-cli" --json "$GITHUB_WORKSPACE/mcp-sdk.json"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: mcp-sdk
+          path: |
+            mcp-sdk.json
+            mcp-sdk-freeze.txt
+          if-no-files-found: ignore
+          retention-days: 30

@@ -1,0 +1,9 @@
+{"format": "hefesto.mcp-transcript/1", "id": "MCP-DESK-06", "title": "approval card: Allow once runs the paint as one named undo step", "capability": "agent-mcp-server", "requirements": ["Desktop approval and activity", "Edits are named undo steps"], "decisions": ["Q-AGENT-19", "Q-AGENT-18"], "harness": "desk", "setup": {"user": ["cellname create top", "load top"], "classes": ["read", "edit"]}}
+{"stub": {"connect": {"name": "claude-code", "initialize": true}}, "client": "a", "ref": "agent-mcp-server \"Desktop endpoint\"", "decision": "Q-AGENT-9"}
+{"send": {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "paint", "arguments": {"layer": "metal1", "rects": [[0, 0, 1, 1]]}}}}
+{"stub": {"await_card": {"count": 1, "card": {"$subset": {"client": "claude-code", "tool": "paint", "class": "edit"}}}}, "ref": "agent-mcp-server \"Desktop approval and activity\"", "decision": "Q-AGENT-19"}
+{"stub": {"state": {"$subset": {"waiting_for_approval": 1}}}, "ref": "agent-mcp-server \"Desktop approval and activity\""}
+{"stub": {"answer": "allow"}}
+{"expect": {"$subset": {"id": 2, "result": {"$subset": {"isError": false}}}}, "ref": "agent-mcp-server \"Desktop approval and activity\""}
+{"stub": {"layout": {"$contains": "metal1"}}, "ref": "agent-mcp-server \"Desktop approval and activity\""}
+{"stub": {"undo": {"added": 1, "label": "MCP paint (claude-code)"}}, "ref": "agent-mcp-server \"Edits are named undo steps\""}
