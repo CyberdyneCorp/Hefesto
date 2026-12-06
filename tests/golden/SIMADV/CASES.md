@@ -60,3 +60,12 @@ Abbreviations:
 | SIMADV-OPT-03 | simulation-optimization-hooks | INV130 candidates at `corners` and `corners+mc` (N = 50, fixed B) | worst-case `f`, minimum margins, yield; identical results across worker counts | Robustness levels; Evaluation interface |
 | SIMADV-OPT-04 | simulation-optimization-hooks | agent task with an evaluation budget of 50; proposal evaluated only at `nominal` | budget error; "unverified" mark; project folder unchanged before acceptance | Budgets, isolation and approval |
 | SIMADV-OPT-05 | simulation-optimization-hooks | 12 evaluations with constraints `gain`, `pm`; `sim opt history -export` | CSV header and row count; `sim opt eval` without a session | Evaluation history; Optimisation command options |
+
+## As authored (M9 R10)
+
+The 40 M9 cases (every row but SIMADV-OPT-*, which M11 authors) are written by `tools/golden/authoring/simadv_cases.py` as `cases/<ID>/`. Differences from the rows above:
+- Run-set references are one reference ngspice deck per point (Hefesto-written), with the point's values; a Monte Carlo sample's deck runs with `setseed s_i` in its `.spiceinit` before the deck loads. Long rows are shortened: SIMADV-MC-04 compares the first 3 samples, SIMADV-CO-03/-05/MEAS-08 the five sky130 process corners at 27 °C, SIMADV-SW-06 12 points.
+- Computed rows (SW-02, SW-05, SW-08, MC-01, MC-10, MC-11, MC-13, MEAS-01..03, MEAS-05..07, CO-06) are computed by `input/ref.py`, an independent binary64 implementation of the spec formulas.
+- SIMADV-MEAS-03 checks the unknown-name definition error: the `sim meas` command checks each name when an expression is defined, so a cycle cannot be built through it ("circular reference" is checked by the unit tests). SIMADV-CO-06 compares the duplicate-tuple errors, whose corner names carry the supply volts.
+- SIMADV-MC-11's synthetic failures need a job-manager test hook; its Hefesto side is the unit test "Early stop at a checkpoint".
+- Deferred (deviations.toml, SIMADV block): SW-07, MC-13 and the MC-04 iPadOS leg to M14 (design D19); every case whose Hefesto side runs a run set to the engine-enabled replay leg. MC-01, MEAS-01..03, SW-09 and CO-06 need no engine and replay on the ci.yml golden legs.
