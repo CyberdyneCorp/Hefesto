@@ -305,6 +305,7 @@ diag::Outcome<SteppedResult> stepped_check(const SteppedRequest& request) {
                                                          bounds);
   if (result.ok()) {
     result.value().fixed_bbox = grid.value().fixed_bbox;
+    result.value().tiles = std::move(tiles).value();
   }
   return result;
 }

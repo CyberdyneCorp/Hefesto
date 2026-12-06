@@ -32,7 +32,7 @@ void require(bool condition) {
 void check_rule(const fill::DensityRule& rule, const fill::Limits& limits) {
   require(!rule.id.empty() && !rule.layer.empty() && !rule.source.file.empty());
   require(!rule.min || !rule.max || *rule.min <= *rule.max);
-  if (rule.scope == fill::RuleScope::global) {
+  if (rule.scope != fill::RuleScope::window) {  // global and region rules (Q-TAPEOUT-235) take no window
     require(rule.window == 0 && rule.step == 0);
     return;
   }

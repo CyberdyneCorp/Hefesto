@@ -197,6 +197,9 @@ struct SteppedResult {
   std::array<SteppedLayerResult, kSteppedLayerCount> layers;  // stepped_layers() order
   SteppedBounds bounds;     // the bounds checked (error lines, the rule set's source)
   bool pass = true;         // the verdict, on the reference values
+  /// The measured tiles, row-major (stepped_check() keeps them for the
+  /// reference text's per-tile lines; aggregate_stepped() leaves it empty).
+  std::vector<SteppedTile> tiles;
 };
 
 /// TAPEOUT-DENSITY-001 with the script's text when the grid has fewer than

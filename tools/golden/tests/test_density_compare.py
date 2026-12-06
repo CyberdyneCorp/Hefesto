@@ -67,15 +67,18 @@ class DensityTextTest(unittest.TestCase):
         self.assertIsNone(self.check(changed(b"Started reading GDS: 12/02/26 10:00:00", b"Started reading GDS: x")))
 
     def test_only_the_documented_fields_are_masked(self):
-        self.assertIn("line 3 (run)", self.check(changed(b"chip.gds", b"chip2.gds")))
-        self.assertIn("line 13 (run)", self.check(changed(b"status 0", b"status 1")))
+        self.assertIn("line 1 (run)", self.check(changed(b"chip.gds", b"chip2.gds")))
+        self.assertIn("line 9 (run)", self.check(changed(b"status 0", b"status 1")))
+        self.assertIn("(run)", self.check(changed(b"XTILES: 10", b"XTILES: 11")))
+
+    def test_magic_console_lines_are_not_compared(self):
+        """Q-TAPEOUT-138: Magic's banner, start-up and read messages are host mechanics."""
         banner = b"Magic 8.3 revision 694 - Compiled on Wed Dec  2 15:42:53 UTC 2026.\n"
         limit = b"WARNING: RLIMIT_NOFILE is above 1024 [rlim_cur=65536]\n"
         with_host = changed(b"Reading", banner + limit + b"Reading")
-        self.assertTrue(compare_bytes(with_host, with_host.replace(b"Dec  2", b"Dec  3")
-                                      .replace(b"65536", b"4096"), density_text.NAME).equal)
-        self.assertFalse(compare_bytes(with_host, with_host.replace(b"revision 694", b"revision 695"),
-                                       density_text.NAME).equal)
+        self.assertIsNone(self.check(with_host))
+        self.assertIsNone(self.check(changed(b'Reading "chip".\n', b"")))
+        self.assertIsNone(self.check(changed(b"Reading", b'CIF output style is now "density"\nReading')))
 
     def test_run_messages_may_interleave_but_data_lines_keep_their_order(self):
         """check_density.py interleaves Magic's stdout and stderr by timing (select loop)."""
@@ -83,7 +86,7 @@ class DensityTextTest(unittest.TestCase):
         self.assertIsNone(self.check(moved))
         swapped = changed(b"FOM: 0.5\nMET1: 0.25\n", b"MET1: 0.25\nFOM: 0.5\n")
         self.assertIn("(tile x=0 y=0)", self.check(swapped))
-        self.assertIn("line", self.check(changed(b'Reading "chip".\n', b"")))
+        self.assertIn("(tile x=0 y=0)", self.check(changed(b"FOM: 0.5\n", b"")))
 
     def test_sections_name_the_part_of_the_report(self):
         self.assertIn("(tile x=0 y=0)", self.check(changed(b"MET1: 0.25", b"MET1: 0.26")))
@@ -101,7 +104,7 @@ class DensityTextTest(unittest.TestCase):
     def test_length_difference(self):
         detail = self.check(REPORT[:-1])
         self.assertIn("length differs", detail)
-        self.assertIn("first missing line 33, global MET1", detail)
+        self.assertIn("first missing line 29, global MET1", detail)
 
     def test_registered_pairwise(self):
         self.assertIn(density_text.NAME, COMPARATORS)

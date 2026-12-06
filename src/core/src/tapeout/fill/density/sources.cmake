@@ -6,6 +6,8 @@
 # Owner: COVERAGE (6.1-6.2), RULES (6.3-6.5) (openspec/changes/m13-tapeout-fill/design.md D3). Add new files here.
 
 target_sources(hefesto_core PRIVATE
+  ${CMAKE_CURRENT_LIST_DIR}/check.cpp
   ${CMAKE_CURRENT_LIST_DIR}/coverage.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/rules.cpp
   ${CMAKE_CURRENT_LIST_DIR}/stepped.cpp
   ${CMAKE_CURRENT_LIST_DIR}/stepped_run.cpp)

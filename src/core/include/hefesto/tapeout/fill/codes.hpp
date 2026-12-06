@@ -23,6 +23,7 @@ inline constexpr std::string_view kWindowBelowMinimum = "TAPEOUT-FILLGEN-007";
 inline constexpr std::string_view kFillStale = "TAPEOUT-FILLGEN-008";
 inline constexpr std::string_view kFillWrite = "TAPEOUT-FILLGEN-009";
 inline constexpr std::string_view kGfDiffPolyFill = "TAPEOUT-FILLGEN-010";
+inline constexpr std::string_view kNoFillUse = "TAPEOUT-FILLGEN-011";
 
 inline constexpr std::string_view kLayoutTooSmall = "TAPEOUT-DENSITY-001";
 inline constexpr std::string_view kInvalidRuleFile = "TAPEOUT-DENSITY-002";
@@ -33,5 +34,7 @@ inline constexpr std::string_view kUnmergedVerdict = "TAPEOUT-DENSITY-006";
 inline constexpr std::string_view kDensityLimit = "TAPEOUT-DENSITY-007";
 inline constexpr std::string_view kNativeNotSignoff = "TAPEOUT-DENSITY-008";
 inline constexpr std::string_view kDensityCancelled = "TAPEOUT-DENSITY-009";
+inline constexpr std::string_view kDensityWrite = "TAPEOUT-DENSITY-010";
+inline constexpr std::string_view kNoRuleSet = "TAPEOUT-DENSITY-011";
 
 }  // namespace hefesto::tapeout::fill::codes

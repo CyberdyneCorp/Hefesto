@@ -67,6 +67,8 @@ there).
 - `TAPEOUT-FILLGEN-010` (warning): gf180mcu `difffill` or `polyfill` is
   enabled; their obstructions are reproduced as the reference writes them
   and the DRC step flags the result (Q-TAPEOUT-6).
+- `TAPEOUT-FILLGEN-011`: `fillgen nofill add|remove` names a use that is not
+  in the root cell, or names none and no use is current (Q-TAPEOUT-49).
 
 ### DENSITY
 
@@ -90,6 +92,12 @@ there).
   native, not sign-off (Q-TAPEOUT-51).
 - `TAPEOUT-DENSITY-009`: the density check was cancelled; no result or
   report is produced.
+- `TAPEOUT-DENSITY-010`: a density report file (`<top>.json`, `<top>.txt`,
+  `<top>.check_density.log`) or a `density rules -json` file could not be
+  written; files already written stay (each is written atomically).
+- `TAPEOUT-DENSITY-011`: no density rule set for the session's PDK, an
+  unknown `-rules` id, no layout to check, or no report yet for `density
+  report`.
 
 ## SEALRING
 
@@ -665,6 +673,8 @@ fails when the two disagree.
 | `TAPEOUT-DENSITY-007` | error | A density input limit was reached; the rule stops before any window is measured. |
 | `TAPEOUT-DENSITY-008` | info | The result of a KLayout-defined density rule is native, not sign-off. |
 | `TAPEOUT-DENSITY-009` | error | The density check was cancelled; nothing was reported. |
+| `TAPEOUT-DENSITY-010` | error | A density report file could not be written; the reports already written stay. |
+| `TAPEOUT-DENSITY-011` | error | No density rule set for the project's PDK, the rule-set id is unknown, or no layout is open. |
 | `TAPEOUT-FILLGEN-001` | error | No fill recipe for the project's PDK, or the recipe id is unknown. |
 | `TAPEOUT-FILLGEN-002` | error | Invalid fill recipe file (JSON, schema, unknown or missing field, type or range); the whole file is rejected. |
 | `TAPEOUT-FILLGEN-003` | error | A fill input limit was reached; nothing was written and the previous fill is unchanged. |
@@ -675,6 +685,7 @@ fails when the two disagree.
 | `TAPEOUT-FILLGEN-008` | info | The fill is stale: the drawn geometry or the recipe changed since fill was generated. |
 | `TAPEOUT-FILLGEN-009` | error | A fill output file could not be written. |
 | `TAPEOUT-FILLGEN-010` | warning | gf180mcu diffusion or poly fill is enabled; its obstructions follow the reference and DRC flags the result. |
+| `TAPEOUT-FILLGEN-011` | error | fillgen nofill names a use that is not in the cell, or no use is named or current. |
 | `TAPEOUT-SEALRING-001` | error | `sealring` usage error: an unknown subcommand or option, an option that does not apply to the recipe, or a missing or extra argument; nothing is written. |
 | `TAPEOUT-SEALRING-002` | error | Unknown seal ring recipe for the loaded technology, or the technology has no seal ring recipe; nothing is written. |
 | `TAPEOUT-SEALRING-003` | error | A seal ring size is not a positive finite decimal with at most 6 fractional digits and 32 characters, or is below the recipe's minimum (stated); nothing is written. |

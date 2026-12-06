@@ -16,6 +16,7 @@
 
 #include "hefesto/diag/format.hpp"
 #include "hefesto/tapeout/shuttle/cmd/commands.hpp"
+#include "hefesto/tapeout/fill/cmd/commands.hpp"
 #include "hefesto/digital/cmd/commands.hpp"
 #include "signoff_mode.hpp"
 
@@ -96,6 +97,13 @@ struct Options {
   /// error) or 3 (incomplete) (tapeout-signoff-checklist "Sign-off command
   /// and headless mode", Q-TAPEOUT-67).
   std::optional<SignoffModeOptions> signoff;
+  /// --density <layout> [--rules <id>] [-o <dir>]: run the PDK's density
+  /// rules, write the reports and exit 0 (every blocking rule passes), 10 (a
+  /// rule fails) or 1 (any other error); --fill <layout> [-keep]
+  /// [-gds_layers x99|x28] [-o <dir>]: generate fill, the same statuses
+  /// (tapeout-fill-and-density "Fill and density commands").
+  std::optional<tapeout::fill::CliDensityOptions> density;
+  std::optional<tapeout::fill::CliFillOptions> fill;
   diag::Format diagnostics = diag::Format::text;
   std::optional<std::filesystem::path> log_dir;
   bool no_log = false;

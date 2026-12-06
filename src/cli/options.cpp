@@ -27,6 +27,7 @@ class ArgParser {
       }
     }
     check_shuttle();
+    check_fill();
     check_netlist();
     check_block_import();
     check_signoff();
@@ -90,7 +91,8 @@ class ArgParser {
     } else if (is_option(arg, "--strip-reflibs")) {
       set_value(arg, "--strip-reflibs",
                 [this](std::string_view v) { result_.options.strip_reflibs = std::filesystem::path{v}; });
-    } else if (!parse_netlist_option(arg) && !parse_shuttle_option(arg) && !parse_block_import_option(arg)) {
+    } else if (!parse_netlist_option(arg) && !parse_shuttle_option(arg) && !parse_block_import_option(arg) &&
+               !parse_fill_option(arg)) {
       fail("unknown option '" + std::string{arg} + "'");
     }
   }
@@ -315,6 +317,62 @@ class ArgParser {
     result_.options.block_import = block_import_;
   }
 
+  // --density, --fill, --rules, -keep and -gds_layers; false when `arg` is
+  // none of them (-o is read by parse_netlist_option and moved here).
+  bool parse_fill_option(std::string_view arg) {
+    if (is_option(arg, "--density")) {
+      set_value(arg, "--density", [this](std::string_view v) { density_.layout = std::filesystem::path{v}; });
+      density_given_ = true;
+    } else if (is_option(arg, "--fill")) {
+      set_value(arg, "--fill", [this](std::string_view v) { fill_.layout = std::filesystem::path{v}; });
+      fill_given_ = true;
+    } else if (is_option(arg, "--rules")) {
+      set_value(arg, "--rules", [this](std::string_view v) { density_.rules = std::string{v}; });
+    } else if (is_option(arg, "-gds_layers")) {
+      set_value(arg, "-gds_layers", [this](std::string_view v) { fill_.gds_layers = std::string{v}; });
+    } else if (arg == "-keep") {
+      fill_.keep = true;
+    } else {
+      return false;
+    }
+    return true;
+  }
+
+  // --density and --fill take no scripts, layout files, --magic, --netlist
+  // or --shuttle, and not each other; --rules needs --density, -keep and
+  // -gds_layers need --fill.
+  void check_fill() {
+    if (result_.error) {
+      return;
+    }
+    if (!density_given_ && !fill_given_) {
+      if (density_.rules || fill_.keep || fill_.gds_layers) {
+        fail("--rules needs --density; -keep and -gds_layers need --fill");
+      }
+      return;
+    }
+    const auto& o = result_.options;
+    if ((density_given_ && fill_given_) || netlist_given_ || shuttle_given_ || !o.sources.empty() ||
+        !o.files.empty() || o.magic_mode) {
+      fail("--density and --fill take no scripts, layout files, --magic, --netlist, --shuttle or each other");
+      return;
+    }
+    const std::optional<std::filesystem::path> out =
+        netlist_.output ? std::optional{std::filesystem::path{*netlist_.output}} : std::nullopt;
+    netlist_.output.reset();
+    if (density_given_) {
+      density_.output_dir = out;
+      result_.options.density = density_;
+    } else {
+      fill_.output_dir = out;
+      result_.options.fill = fill_;
+    }
+  }
+
+  bool density_given_ = false;
+  tapeout::fill::CliDensityOptions density_;
+  bool fill_given_ = false;
+  tapeout::fill::CliFillOptions fill_;
   bool block_import_given_ = false;
   digital::CliBlockImportOptions block_import_;
   std::span<const std::string_view> args_;
@@ -357,6 +415,8 @@ std::string usage_text() {
          "                   [--zip <file>] [--draft]\n"
          "       hefesto-cli [options] --block-import <source> [--name <n>]\n"
          "       hefesto-cli [options] --signoff <file> [--profile <id|file>] [--out <dir>]\n"
+         "       hefesto-cli [options] --density <layout> [--rules <id>] [-o <dir>]\n"
+         "       hefesto-cli [options] --fill <layout> [-keep] [-gds_layers x99|x28] [-o <dir>]\n"
          "       hefesto-cli mcp [enable|disable|status] --project <dir> ...\n"
          "                   MCP server for external agents ('hefesto-cli mcp --help')\n"
          "\n"
@@ -399,6 +459,11 @@ std::string usage_text() {
          "                            configuration's MACROS entry, or a LEF/GDS file)\n"
          "                            into the project's blocks/; --name <n> names it;\n"
          "                            exits 0 imported, 1 refused\n"
+         "  --density <layout>        run the PDK's density rules (--rules <id> picks a rule\n"
+         "                            set) as `density check`, writing the reports to -o <dir>\n"
+         "                            or tapeout/density/; exits 0 pass, 10 a rule fails, 1 error\n"
+         "  --fill <layout>           generate fill as `fillgen run` (-keep, -gds_layers x99|x28,\n"
+         "                            -o <dir>); exits 0, 10 a window stays below its minimum, 1\n"
          "  --strip-reflibs <dir>     remove the GDS_START/GDS_END lines of every .mag\n"
          "                            file in <dir> (reference-library stripper) and exit\n"
          "  --log-dir=<dir>           session log directory (default: app storage)\n"
