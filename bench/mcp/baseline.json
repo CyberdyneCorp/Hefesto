@@ -59,6 +59,65 @@
           "script_bytes": 115392512
         }
       }
+    },
+    "runner": {
+      "run": "47605460148",
+      "commit": "b004953f1",
+      "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
+      "workloads": {
+        "start-initialize": {
+          "status": "ok",
+          "seconds": 0.09621919999995043,
+          "plain_seconds": 0.10112592500001938,
+          "ratio": 0.9514790593997731
+        },
+        "tools-list": {
+          "status": "ok",
+          "seconds": 0.0004902329999936228
+        },
+        "set-box-overhead": {
+          "status": "ok",
+          "median_s": 6.604547107526741e-05,
+          "p99_s": 0.00041407947103080006,
+          "direct_s": 3.902528900016478e-06,
+          "calls": 10000
+        },
+        "paint-calls": {
+          "status": "ok",
+          "calls_per_s": 7674.686647183717,
+          "busy_s": 1.302984794000622,
+          "paced_wall_s": 173.29681886100002,
+          "calls": 10000
+        },
+        "paint-10k-rects": {
+          "status": "ok",
+          "seconds": 0.695620665999968,
+          "script_seconds": 0.7041207320000922,
+          "ratio": 0.9879281128735135
+        },
+        "query-region-1m": {
+          "status": "ok",
+          "seconds": 0.1293978009998682,
+          "items": 10000,
+          "open_seconds": 4.87420707299998
+        },
+        "cancel-drc": {
+          "status": "ok",
+          "median_s": 3.8560646769999494,
+          "max_s": 3.9067438790000324
+        },
+        "cancel-extract": {
+          "status": "ok",
+          "median_s": 27.102311807999968,
+          "max_s": 27.722565343000042
+        },
+        "peak-rss": {
+          "status": "ok",
+          "bytes": 10543104,
+          "mcp_bytes": 87560192,
+          "script_bytes": 77017088
+        }
+      }
     }
   }
 }

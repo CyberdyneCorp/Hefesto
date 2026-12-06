@@ -98,4 +98,4 @@ GOLDEN-DECIDE raised no row in round 1. The oracle conventions it fixed for the 
 |---|---|---|
 | Design review sign-off of `docs/design/mockups/AgentMCP.dc.html` (task 17.1, R2) | the user | not started (boards are round 2) |
 | Manual Claude Code sessions against `hefesto-cli mcp` (headless) and the desktop endpoint (attached), on Linux and macOS (design D21) | the user | not started |
-| M3 Pro performance numbers of design D20 (task 19.2, R4) | the user | not started |
+| M3 Pro performance numbers of design D20 (task 19.2, R4) | the user | headless rows run 2026-12-05 on the user's M3 Pro (delegated; checked: `bench/mcp/mcp_bench.py`, Release build; four rows missed, see design D20); desktop rows wait for the endpoint and shell |
