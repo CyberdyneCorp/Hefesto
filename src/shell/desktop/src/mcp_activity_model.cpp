@@ -196,15 +196,10 @@ ActivityLoad load_activity(platform::FileSystem& fs, const platform::Path& proje
 }
 
 std::string duration_text(std::int64_t ms) {
+  if (ms < 1000) return std::to_string(std::max<std::int64_t>(0, ms)) + " ms";
+  if (ms >= 60'000) return std::to_string(ms / 60'000) + " min " + std::to_string((ms % 60'000) / 1000) + " s";
   std::array<char, 48> buf{};
-  if (ms < 1000) {
-    std::snprintf(buf.data(), buf.size(), "%lld ms", static_cast<long long>(std::max<std::int64_t>(0, ms)));
-  } else if (ms < 60'000) {
-    std::snprintf(buf.data(), buf.size(), "%.1f s", static_cast<double>(ms) / 1000.0);
-  } else {
-    std::snprintf(buf.data(), buf.size(), "%lld min %lld s", static_cast<long long>(ms / 60'000),
-                  static_cast<long long>((ms % 60'000) / 1000));
-  }
+  std::snprintf(buf.data(), buf.size(), "%.1f s", static_cast<double>(ms) / 1000.0);
   return std::string{buf.data()};
 }
 
@@ -254,7 +249,9 @@ std::optional<ActivityDetail> McpActivityModel::detail(std::size_t record) const
 
 std::string McpActivityModel::footer() const {
   std::size_t calls = 0;
-  for (const ActivityRecord& r : load_.records) calls += (r.kind == "tool" || r.kind == "resource") ? 1 : 0;
+  for (const ActivityRecord& r : load_.records) {
+    if (r.kind == "tool" || r.kind == "resource") ++calls;
+  }
   std::string text = std::to_string(calls) + (calls == 1 ? " call" : " calls");
   if (load_.skipped_lines > 0) text += " · " + std::to_string(load_.skipped_lines) + " lines skipped";
   if (load_.capped) text += " · older records not shown";
