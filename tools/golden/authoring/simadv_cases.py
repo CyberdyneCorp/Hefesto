@@ -511,7 +511,7 @@ def co_cases() -> list[Case]:
              "cornerHBT.lib) and gives v(out).", outputs=[VALUES, EXITS], pdks=["ihp"], reason=PDKSET)
     body = (sc.IHP_LIB.format(corner="mos_ss") + "\n"
             '.lib "/work/input/pdk/ihp-sg13g2/libs.tech/ngspice/models/cornerRES.lib" res_typ\n'
-            "Vdd vdd 0 1.2\nVin in 0 0\nXr vdd out rppd w=0.5e-6 l=2e-6\n"
+            "Vdd vdd 0 1.2\nVin in 0 0\nXr vdd out 0 rppd w=0.5e-6 l=2e-6\n"
             "XM1 out in 0 0 sg13_lv_nmos w=1e-6 l=0.13e-6\n.op")
     ng_points(c, [Deck("ss", body, [], raw="-", echoes=[("vout_ss", "v(out)")])], "ihp")
     c.decks.append(Deck("tb", body, [], raw="-"))
@@ -964,7 +964,11 @@ row("unknown", "Measure a: unknown name b")
              "A deck with .meas tran TRIG/TARG, FIND AT, WHEN, AVG FROM/TO and an ERR line (the IHP inv_mc_tb "
              "control-block forms): ngspice's printed values against Hefesto's imported measurements (Q-SIMADV-10).",
              outputs=[VALUES, EXITS], reason=ENGINE)
-    d = Deck("meas", body, [], raw="-", echoes=[(n, n) for n in ("tpd", "vat", "tw", "vavg")])
+    # In batch mode with a .control block the deck's .meas results are not vectors of the plot; the control
+    # block measures the same statements (without the dot) so their values can be echoed.
+    measures = [line[1:] for line in body.splitlines() if line.startswith(".meas") and " ERR " not in line]
+    d = Deck("meas", body, [], raw="-", control=["run", *measures],
+             echoes=[(n, n) for n in ("tpd", "vat", "tw", "vavg")])
     ng_points(c, [d])
     c.hefesto = ["sim testbench new m4", "sim dut none input/meas.cir", "set job [lindex [sim run -wait] 0]",
                  *tcl_values([f"puts $f \"{n},[dict get [sim meas eval $job] {n}]\"" for n in ("tpd", "vat", "tw", "vavg")])]

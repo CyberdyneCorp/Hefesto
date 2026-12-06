@@ -13,6 +13,10 @@ C1 out 0 1p
 .control
 set numdgt=12
 run
+meas tran tpd TRIG v(in) VAL=0.5 RISE=1 TARG v(out) VAL=0.5 RISE=1
+meas tran vat FIND v(out) AT=2n
+meas tran tw WHEN v(out)=0.5 FALL=1
+meas tran vavg AVG v(out) FROM=1n TO=3n
 let hv_tpd = tpd
 echo "CSV tpd,$&hv_tpd"
 let hv_vat = vat
