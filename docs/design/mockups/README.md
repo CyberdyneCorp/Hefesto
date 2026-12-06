@@ -138,11 +138,14 @@ Design D23 of `openspec/changes/m9-lvs-simulation` (task 17.1, LVS half). Drafte
 (shared token `<style>` block, numbered annotation pins, "Notes for SHELL"); signed off 2026-12-04 by the user (delegated;
 checked on the user's M3 Pro: the board rendered in WebKit, and the built LVS chip and result browser compared with it after a
 matching and a mismatching `lvs -layout` run of sky130A `inv_1`), recorded in `docs/design/m9-ui-conformance.md`. `canvas.json` places it below the M10 plot and route boards.
-The Waveforms board (`Waveforms.dc.html`) is deferred to a later round. No PNG renders yet.
+The Waveforms board (`Waveforms.dc.html`, M9 round 10, task 17.1) was drawn in the same format and signed off 2026-12-05
+by the user (delegated; rendered in WKWebView in both themes on the user's M3 Pro, notes in
+`docs/design/m9-ui-conformance.md`); `canvas.json` places it beside the LVS board. No PNG renders in the repository yet.
 
 | Board | File | Screen states | Renders (`docs/images/ui/`) |
 |---|---|---|---|
 | LVS results browser | `LVS-Browser.dc.html` | top bar with the six-state LVS chip (activating it opens the browser); browser card over the canvas with pairs in queue order (status, device and net counts, flattened / black-boxed markers), mismatch groups (net and device fragments by circuit), pin table, property errors, the raw `comp.out` tab, Clear highlights; a probed net outlined on the canvas; not run / running / stale body states; the Schematic tab's Run LVS and the probed wire | none yet |
+| Waveforms viewer and Simulate | `Waveforms.dc.html` | top bar with the live Simulate button and the Waveforms tab; viewer card over the layout canvas (title with the job, Probe, Mode, Fit, Clear, ✕; plot with SI-prefixed x ticks, cursors A and B, the readout line with ΔX and 1/ΔX; trace table Trace / A / B / ΔY, a live trace dashed); a trace's net outlined on the canvas; the engine-unavailable tooltip; testbench panel with Run, Run corners, Simulate schematic; complex display modes; decimated drawing with a glitch; run-set table, corner states, Monte Carlo histogram with the spec limit and yield | none yet |
 
 ## M10 digital-flow boards
 
