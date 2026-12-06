@@ -181,6 +181,22 @@ TEST_CASE("desktop approver on a server thread waits on the condition variable",
   CHECK(model.pending() == 0);
 }
 
+TEST_CASE("Stalled interface clock: the real-time backstop times the card out (Q-AGENT-66)",
+          "[cap:agent-mcp-server][req:Desktop approval and activity]") {
+  McpApprovalModel model;
+  TestClock clock;  // never advanced: the UI clock is stalled
+  // Another connection's card stays in front, so the card below never reaches
+  // the front and its injectable countdown never runs out.
+  static_cast<void>(model.post("c0", paint_request(), clock.now(), hefesto::mcp::kApprovalTimeout));
+  McpConnectionApprover approver{model, clock, "c1"};
+  const auto started = std::chrono::steady_clock::now();
+  // A zero timeout keeps the test short: the backstop is the timeout plus kBackstopSlack.
+  const Decision decision = approver.ask(paint_request(), 0s);
+  CHECK(decision == Decision::timeout);
+  CHECK(std::chrono::steady_clock::now() - started >= McpConnectionApprover::kBackstopSlack);
+  CHECK(model.pending() == 1);  // only the other connection's card is left
+}
+
 TEST_CASE("the card never blocks drawing: the approver pumps frames while it waits",
           "[cap:agent-mcp-server][req:Desktop approval and activity]") {
   // Design D7/D20: on the desktop the call runs on the UI thread between
