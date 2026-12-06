@@ -93,7 +93,8 @@ How this plan runs:
   - As landed (round 1, branch m11-agent-mcp-server-round1-tools): Templates cell/{name}, drc/{cell} (error tiles as last checked, first 1,000 boxes), lvs/{cell} (result null until round 3), diagnostics/{code} (text/plain); unknown URIs, cells, escapes and query parameters answer MCP-RES-001. Test: "Unknown cell resource".
 - [x] 8.3 `fuzz_mcp_uri` (URIs, templates, cursors). Verify a 10-minute local run.
   - As landed (round 1, branch m11-agent-mcp-server-round1-tools): `tests/fuzz/fuzz_mcp_uri.cpp`: each input line read as a URI, used as a resources/list key, decoded as a cursor of every kind and passed as the cursor of list_cells and query_region; seeds in `tests/fuzz/corpus/fuzz_mcp_uri/`. Seed replay and 3,000 mutated inputs ran clean; the 10-minute run is a CI item.
-- [ ] 8.4 (R2) Subscriptions with the 500 ms coalescing and `list_changed` on cell create, delete and rename, driven by the post-command changed-cell list. Verify "Subscribed cell changes".
+- [x] 8.4 (R2) Subscriptions with the 500 ms coalescing and `list_changed` on cell create, delete and rename, driven by the post-command changed-cell list. Verify "Subscribed cell changes".
+  - As landed (round 2, branch m11-agent-mcp-server-round2-runres): no changed-cell list existed after `editor::post_command`, so `resources::ChangeTracker` (owned by the `Catalogue`) sits in front of the library's change recorder (forwarding every change to the undo recorder) and reports, from a `ui::UiState::update_handlers` entry, the cells each command changed and creations/deletions to the connections' `Subscriptions` (`mcp/server/subscriptions.hpp`); a report opens a 500 ms window on the host `Clock`; a ticker (`ServerConfig::notify_poll`, 25 ms; 0 in tests, which call `Server::poll_notifications`) queues a refresh job on the `CallQueue` that compares the subscribed URIs' content fingerprints and the cell names (renames, Q-AGENT-59) under the database's shared lock and sends at most one `notifications/resources/updated` per URI and one `list_changed`. Not subscribable (-32602 `MCP-RES-002`): `hefesto://diagnostics/{code}`, URIs with query parameters, more than 1,000 per connection (new limit); unknown -32002 `MCP-RES-001`. CLI and desktop get it through `Server`/`Catalogue` with no shell or CLI edit. Tests `tests/unit/mcp/server/subscriptions_test.cpp` (fake clock); `fuzz_mcp_uri` subscribes and refreshes each line (seed file `subscribe`).
 
 ## 9. SAFETY: opt-in, grant, limits, audit (R1)
 
@@ -134,11 +135,16 @@ How this plan runs:
 
 ## 13. RUN-B: LVS, simulation, routing, blocks, images (R3)
 
-- [ ] 13.1 `lvs` (results recorded for `hefesto://lvs/{cell}`). Verify MCP-RUN-01..03.
-- [ ] 13.2 `simulate` through `sim` (bounded output, cancellation, progress). Verify MCP-RUN-04..06.
-- [ ] 13.3 `route` through `iroute route`. Verify MCP-RUN-07..08 against the script and the LEG-MZ captures.
-- [ ] 13.4 `place_block` through `block place`, listed only when registered (after PR #178 merges; otherwise deferred with the row kept). Verify MCP-RUN-09.
-- [ ] 13.5 `view_image` (view export PNG), `plot_image` (`plot pnm` to PNG), `view3d_image` (offscreen 3D or `MCP-TOOL-011`), `path` argument as an edit, the 4,096-pixel and 16 MiB limits. Verify "Headless view image" and MCP-RUN-10..12.
+- [x] 13.1 `lvs` (results recorded for `hefesto://lvs/{cell}`). Verify MCP-RUN-01..03.
+  - As landed (round 2, branch m11-agent-mcp-server-round2-runres): `lvs -layout <cell> {<netlist> <netlist_cell>} [<setup>] [-blackbox] -list` through the command API; `match` per pair from the `-list` keys (`run::lvs_pair_matches`); the summary goes to the session's `resources::ResultStore` (found through the editor) and `hefesto://lvs/{cell}` returns it. MCP-RUN-01..03 pass locally on sky130A in both settings.
+- [x] 13.2 `simulate` through `sim` (bounded output, cancellation, progress). Verify MCP-RUN-04..06.
+  - As landed (round 2, branch m11-agent-mcp-server-round2-runres): testbench (replaced when it exists), netlist or layout DUT, binds, `sources` and `analysis` as word lists, `sim run -wait`, `sim export <job> <tb>.csv -format csv` returned like extract's netlist (1 MiB inline, link to the rest), `sim measure` per measure; progress per stage. Unit parity on the fake engine; MCP-RUN-04 accepts the script's CSV or, without `hefesto-simd`, `sim run`'s own SIM-CMD-007 failure.
+- [x] 13.3 `route` through `iroute route`. Verify MCP-RUN-07..08 against the script and the LEG-MZ captures.
+  - As landed (round 2, branch m11-agent-mcp-server-round2-runres): `-sPoint|-sLabel`, `-dRect|-dLabel`, `-sLayers`/`-dLayers` with exact `<iu>i` coordinates. MCP-RUN-07 (LEG-MZ-03 layout on scmos, `magic-compat` on) matches the script and Magic's captured paint; MCP-RUN-08 (LEG-MZ-04 layout) the script in both settings.
+- [x] 13.4 `place_block` through `block place`, listed only when registered (after PR #178 merges; otherwise deferred with the row kept). Verify MCP-RUN-09.
+  - As landed (round 2, branch m11-agent-mcp-server-round2-runres): `block` is registered on origin/main; edit tool `block place <block> <x> <y> [<orientation>] [-name <name>]` with exact micron decimals, no digital header included. MCP-RUN-09 checks the command's own failure for an unknown block (no hardened block in the fixture).
+- [x] 13.5 `view_image` (view export PNG), `plot_image` (`plot pnm` to PNG), `view3d_image` (offscreen 3D or `MCP-TOOL-011`), `path` argument as an edit, the 4,096-pixel and 16 MiB limits. Verify "Headless view image" and MCP-RUN-10..12.
+  - As landed (round 2, branch m11-agent-mcp-server-round2-runres): `mcp/tools/image/`: the view export (`display::build_scene` + `export_png`, every instance expanded, null-display styles headless), `plot pnm` converted by `image::encode_png`, `image::set_view3d_renderer` (none installed: MCP-TOOL-011); results are an image block then the size/region text; `path` needs the edit class (MCP-TOOL-004) and the path checks. Unit tests in `tests/unit/mcp/image/`; MCP-RUN-10..12 pass locally.
 
 ## 14. GOLDEN: transcripts, parity, captures, SDK
 
@@ -154,7 +160,8 @@ How this plan runs:
   - As landed (round 1, branch m11-agent-mcp-server-round1-golden-decide): step "Capture the MCP-MAGIC cases (m11-agent-mcp-server)" (`mcp_cases.py --ci-capture`, digests in the step summary); cases in `tests/golden/AGENT/cases/MCP-MAGIC-01..08`. Runs 47390708553, 47390732324, 47390738430 captured 01..03 and 05..07 identically (apart from the masked build date and timestamps); their getcell placed nothing in 04 and 08 (Magic needs an existing box), so `place_instance`'s script creates it with `box values x y x y` instead of `box position`; runs 47395696641, 47395704122, 47395711324 captured 04 and 08 identically. Gate G1-MAGIC passed 2026-12-04; expected/ committed. Replay (task 7.3) is the golden CTest of each case.
 - [ ] 14.5 (R2) The `mcp-sdk` job: `[tools.mcp-python-sdk]` in `pins.toml` (version and hash, MIT), MCP-SDK-01..08 driving `hefesto-cli mcp` (gate G1-SDK), run on schedule, on demand and on pull requests touching `src/core/**/mcp/**`. Verify `tests/test_pins.py` and a dispatch run.
 - [ ] 14.6 (R2) MCP-DESK-01..10 and MCP-SAFE-11..14. Verify the replay.
-- [ ] 14.7 (R3) MCP-RUN-01..12. Verify the replay.
+- [x] 14.7 (R3) MCP-RUN-01..12. Verify the replay.
+  - As landed (round 2, branch m11-agent-mcp-server-round2-runres): `mcp_cases.py` writes `tests/golden/AGENT/mcp/run/` and the fixtures `scmos` (LEG-MZ-03/04 layouts) and sky130A's `lvs_setup.tcl`, `rdiv.spice`; `mcp_transcript` gains `$png`, `$png_of_ppm` and ignores the resource notifications by default. `python3 -m mcp_client` on the 12 cases: 23 runs passed locally (macOS arm64); CI replay needs `run` in `mcp_client/replay.py` FAMILIES.
 - [ ] 14.8 (R2) The fake-clock replay harness for MCP-PROTO-19..23 (ping during a call, duplicate id, time and rate limits, cancellation, progress; stub tool `test_wait`), so the replay no longer skips them. Verify the replay on the three platforms.
 
 ## 15. INTEGRATION: spec sync (R1)
