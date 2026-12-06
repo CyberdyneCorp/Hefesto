@@ -63,6 +63,11 @@ TEST_CASE("Test build refuses a remote host", ENDPOINT_TAGS) {
   CHECK_FALSE(refused("https://127.0.0.1:8443/crash", true));
   CHECK_FALSE(refused("http://localhost:9000/feed", true));
   CHECK_FALSE(refused("http://[::1]:9000/feed", true));
+  CHECK_FALSE(refused("http://[::1]/feed", true));
+  // Regression (review of PR #189, finding 13): text after the bracket was
+  // not checked, so this host passed as loopback.
+  CHECK(refused("http://[::1]evil.example/", true));
+  CHECK(refused("https://[::1].evil.example:443/", true));
   // A release build accepts the remote https host.
   CHECK_FALSE(refused("https://example.com/", false));
 }

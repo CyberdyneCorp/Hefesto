@@ -63,4 +63,8 @@ TEST_CASE("dotted OS versions compare numerically", UPDATE_TAGS) {
   CHECK(update::compare_dotted("10.0", "9.9") == 1);
   CHECK_FALSE(update::compare_dotted("14.x", "14").has_value());
   CHECK_FALSE(update::compare_dotted("", "14").has_value());
+  // Regression (review of PR #189, finding 13): a part past 64 bits read as 0,
+  // so "99999999999999999999" compared equal to "0".
+  CHECK_FALSE(update::compare_dotted("99999999999999999999", "0").has_value());
+  CHECK_FALSE(update::compare_dotted("14", "14.99999999999999999999").has_value());
 }

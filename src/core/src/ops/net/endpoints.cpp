@@ -25,11 +25,16 @@ bool is_loopback(std::string_view host) {
   return host == "127.0.0.1" || host == "[::1]" || host == "localhost";
 }
 
-// The host of an authority `[userinfo@]host[:port]`, IPv6 literals kept in brackets.
+// The host of an authority `[userinfo@]host[:port]`, IPv6 literals kept in
+// brackets; empty when anything but `:port` follows the closing bracket.
 std::string_view host_of(std::string_view authority) {
   if (authority.starts_with('[')) {
     const auto close = authority.find(']');
-    return close == std::string_view::npos ? std::string_view{} : authority.substr(0, close + 1);
+    if (close == std::string_view::npos) {
+      return {};
+    }
+    const std::string_view after = authority.substr(close + 1);
+    return after.empty() || after.starts_with(':') ? authority.substr(0, close + 1) : std::string_view{};
   }
   return authority.substr(0, authority.find(':'));
 }

@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <charconv>
+#include <system_error>
 
 namespace hefesto::ops::update {
 
@@ -80,8 +81,26 @@ std::optional<std::uint64_t> dotted_part(const std::vector<std::string_view>& pa
     return std::nullopt;
   }
   std::uint64_t value = 0;
-  (void)std::from_chars(parts[i].data(), parts[i].data() + parts[i].size(), value);
+  const auto* end = parts[i].data() + parts[i].size();
+  const auto [ptr, ec] = std::from_chars(parts[i].data(), end, value);
+  if (ec != std::errc{} || ptr != end) {
+    return std::nullopt;  // too large for 64 bits: not comparable
+  }
   return value;
+}
+
+/// SemVer 2.0.0 section 11.4: precedence of two non-empty pre-release lists.
+int compare_prerelease(const std::vector<std::string>& a, const std::vector<std::string>& b) {
+  const std::size_t n = std::min(a.size(), b.size());
+  for (std::size_t i = 0; i < n; ++i) {
+    if (const int c = compare_identifier(a[i], b[i]); c != 0) {
+      return c;
+    }
+  }
+  if (a.size() == b.size()) {
+    return 0;
+  }
+  return a.size() < b.size() ? -1 : 1;
 }
 
 }  // namespace
@@ -129,16 +148,7 @@ int compare(const SemVer& a, const SemVer& b) {
   if (a.prerelease.empty() || b.prerelease.empty()) {
     return a.prerelease.empty() == b.prerelease.empty() ? 0 : (a.prerelease.empty() ? 1 : -1);
   }
-  const std::size_t n = std::min(a.prerelease.size(), b.prerelease.size());
-  for (std::size_t i = 0; i < n; ++i) {
-    if (const int c = compare_identifier(a.prerelease[i], b.prerelease[i]); c != 0) {
-      return c;
-    }
-  }
-  if (a.prerelease.size() == b.prerelease.size()) {
-    return 0;
-  }
-  return a.prerelease.size() < b.prerelease.size() ? -1 : 1;
+  return compare_prerelease(a.prerelease, b.prerelease);
 }
 
 std::optional<int> compare_dotted(std::string_view a, std::string_view b) {
