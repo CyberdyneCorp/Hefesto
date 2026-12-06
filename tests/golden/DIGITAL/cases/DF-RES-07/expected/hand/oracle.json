@@ -1,0 +1,68 @@
+{
+  "schema": 1,
+  "id": "DF-RES-07",
+  "pdk": {
+    "name": "sky130A",
+    "version": "5740c4a81c42f9fe4af5ef2ee258a99151053d28",
+    "scl": "sky130_fd_sc_hd"
+  },
+  "steps": [
+    {
+      "name": "short, spacing and a truncated record",
+      "mode": "unit",
+      "operation": {
+        "report": "violation type: Short\nsrcs: n1 n2\nbbox = (1, 2) - (3, 4) on Layer met1\n\nviolation type: Metal Spacing\nsrcs: n3\nbbox = (0.5, 0.5) - (0.6, 0.6) on Layer met3\nviolation type: Short\nsrcs: n4 n5\nbbox = (1, 2) - on Layer met1\n"
+      },
+      "expect": {
+        "violations": [
+          {
+            "category": "Short",
+            "layer": "met1",
+            "description": "n1 n2",
+            "box_um": [
+              "1",
+              "2",
+              "3",
+              "4"
+            ]
+          },
+          {
+            "category": "Metal Spacing",
+            "layer": "met3",
+            "description": "n3",
+            "box_um": [
+              "0.5",
+              "0.5",
+              "0.6",
+              "0.6"
+            ]
+          }
+        ],
+        "diagnostics": [
+          {
+            "code": "DIGITAL-RESULT-001",
+            "contains": [
+              "line 10"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "report location",
+      "mode": "unit",
+      "operation": {
+        "run": "44-openroad-detailedrouting/spm.drc"
+      },
+      "expect": {
+        "listed": true,
+        "kind": "openroad_drc"
+      }
+    }
+  ],
+  "facts": {
+    "line": "line 10 is the third record's bbox line (empty line 4 skipped after trimming)",
+    "location": "LibreLane 3.0.17 writes <design>.drc in the step directory; the fixture's spm.drc was pruned (PRUNED.txt), so the records are hand-made",
+    "unit_test": "reports_test.cpp 'Short between two nets (verify against OpenROAD)', 'OpenROAD .drc: a truncated record stops with its line number (DF-RES-07)'; summary_test.cpp 'The detailed-routing .drc in the step directory is listed'"
+  }
+}

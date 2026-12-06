@@ -920,6 +920,357 @@ def df_ms_14(row: Row) -> DigitalCase:
                             "in round 1, replayed against Hefesto's macro export in round 3.")
 
 
+# --- R3 hand cases: results and mixed signal (m10-digital-flow round 2, results-mixed workstream) ---------------
+#
+# ``hand-r3``: the DF-RES and DF-MS oracles authored when R3 merged into R2 (design D1; G1-LL met by the capture PR
+# #176). ``cli`` steps run hefesto-cli --flow-results or --macro-export; the fixture run is read in place
+# (``{repo}`` in the step arguments, read-only) and stdout is checked with ``expect.output``. ``unit`` steps are
+# checked by the tests of tests/unit/digital/results/ and tests/unit/digital/mixed/ named in ``facts.unit_test``.
+# These entries take precedence over their PLANNED rows (all_cases looks in HAND first).
+
+STATUSES += ("hand-r3",)  # noqa: PLW0603 (module constant extended by the R3 section)
+SPM_RUN = "{repo}/" + FIXTURE_RUNS + "/spm/runs/fixture"
+R3_NOTE = "Hand oracle derived from the committed LibreLane 3.0.17 spm fixture and the spec grammars (R3 in R2)."
+SPLIT = "-" * 40
+SPM_SIGNOFF = (("magic__drc_error__count", "0"), ("klayout__drc_error__count", "0"), ("route__drc_errors", "0"),
+               ("magic__illegal_overlap__count", "0"), ("design__lvs_error__count", "0"),
+               ("route__antenna_violation__count", "0"), ("design__xor_difference__count", "0"),
+               ("design__power_grid_violation__count", "0"), ("design__critical_disconnected_pin__count", "0"),
+               ("timing__setup_vio__count", "0"), ("timing__hold_vio__count", "0"),
+               ("design__max_slew_violation__count", "0"), ("design__max_cap_violation__count", "0"),
+               ("timing__setup__ws", "3.590931209580248"), ("timing__hold__ws", "0.2531265546592231"))
+
+
+def r3_case(case_id: str, reference: str, comparators: list[str], replay: str, steps: list[dict], facts: dict, *,
+            files: dict[str, bytes] | None = None, gate: str = "", note: str = R3_NOTE,
+            requires: list[str] | None = None) -> DigitalCase:
+    files = dict(files or {})
+    if replay == "cli" and not any(path.startswith("input/") for path in files):
+        # The harness copies input/; these cases read the committed fixture run in place.
+        files["input/FIXTURE.txt"] = text(f"{FIXTURE_RUNS}/spm/runs/fixture is read in place (read-only).\n")
+    all_files = {**files, "expected/hand/oracle.json": oracle(case_id, steps, facts)}
+    return DigitalCase(case_id, "hand-r3", "R3", reference, comparators, replay, gate=gate, note=note,
+                       requires_commands=requires or [], files=all_files,
+                       outputs=[("expected/hand/oracle.json", "digital-json", [])])
+
+
+def df_res_01() -> DigitalCase:
+    out = ['"tag": "fixture"', '"status": "unknown"', '"design": "spm"', '"librelane_version": "3.0.17"',
+           '"version_source": "resolved.json"', '"pdk": "sky130A"', '"scl": "sky130_fd_sc_hd"', '"has_record": false',
+           '"has_final": true', '"warning_lines": 32', '"error_lines": 0', '"metrics_source": "final/metrics.json"',
+           '"metrics": 301', '"steps": 76', '"path": "64-magic-drc/reports/drc.magic.rpt"',
+           '"path": "70-netgen-lvs/reports/lvs.netgen.json"', '"diagnostics": []']
+    steps = [cli_step("summary of a run started outside Hefesto", ["--flow-results", SPM_RUN, "--json"],
+                      {"exit": 0, "output": out})]
+    facts = {"record": "the fixture has no hefesto-run.json (a `librelane config.yaml` run): status unknown",
+             "version": "resolved.json meta.librelane_version = 3.0.17 (Q-DIGITAL-77)",
+             "design": "resolved.json DESIGN_NAME spm, PDK sky130A, STD_CELL_LIBRARY sky130_fd_sc_hd",
+             "counts": "warning.log 32 lines, error.log empty; final/metrics.json 301 members; 76 step directories",
+             "unit_test": "summary_test.cpp 'Run started from the command line', 'LibreLane version from resolved.json'"}
+    return r3_case("DF-RES-01", "the captured LibreLane spm run (resolved.json, final/metrics.json)", ["stdout text"],
+                   "cli", steps, facts, gate="G1-LL")
+
+
+def df_res_02() -> DigitalCase:
+    metrics = {"timing__setup__ws": 2.1, "timing__setup__ws__corner:nom_tt_025C_1v80": 3.4,
+               "timing__setup__ws__corner:max_ss_100C_1v60": 2.1}
+    steps = [unit_step("corner-qualified metric", {"metrics_json": metrics},
+                       {"group": "timing", "row": {"base": "setup__ws", "aggregate": "2.1",
+                                                   "columns": {"nom_tt_025C_1v80": "3.4", "max_ss_100C_1v60": "2.1"}}}),
+             unit_step("source-text precision and other", {"metrics_text": '{"power__total": 0.0014847362181171775, '
+                                                                           '"x": 1.50, "w__v": NaN}'},
+                       {"texts": {"power__total": "0.0014847362181171775", "x": "1.50", "w__v": "NaN"},
+                        "last_group": "other", "diagnostics": []})]
+    facts = {"split": "names split at each '__'; 'corner:<value>' is a dimension", "precision": "source text, no rounding",
+             "nan": "Python's NaN/Infinity constants are numbers without a value (Q-DIGITAL-80)",
+             "unit_test": "summary_test.cpp 'Corner-qualified metric', 'Metric names, source-text precision and the "
+                          "other category (DF-RES-02)', 'Non-finite metric value'"}
+    return r3_case("DF-RES-02", "spec scenario values and the captured metrics.json member names", ["digital-json"],
+                   "unit", steps, facts, gate="G1-LL")
+
+
+def df_res_03() -> DigitalCase:
+    steps = [unit_step("hold violation", {"metrics_json": {"timing__hold__ws": -0.05, "timing__hold_vio__count": 3}},
+                       {"fail": ["timing__hold__ws", "timing__hold_vio__count"]}),
+             unit_step("missing KLayout metric", {"metrics_json": {"magic__drc_error__count": 0}},
+                       {"not available": ["klayout__drc_error__count"], "pass": ["magic__drc_error__count"]}),
+             unit_step("per-design gate", {"digital_json": {"gates": [{"metric": "timing__setup__ws", "fails_when": "<",
+                                                                       "threshold": 0.5}]},
+                                           "metrics_json": {"timing__setup__ws": 0.3}},
+                       {"rows": [{"metric": "timing__setup__ws", "state": "fail", "value": "0.3"}]})]
+    facts = {"absent": "an absent metric is 'not available', never pass", "gates": "digital.json `gates` replaces the "
+             "default table (Q-DIGITAL-79)", "unit_test": "summary_test.cpp 'Hold violation fails the gate', 'Missing "
+             "metric', 'Per-design gate'"}
+    return r3_case("DF-RES-03", "spec scenarios", ["digital-json"], "unit", steps, facts, gate="G1-LL")
+
+
+def df_res_04() -> DigitalCase:
+    steps = [unit_step("300 MiB flow.log", {"bytes": 300 * MIB, "line_bytes": 64, "page": [4911104, 3]},
+                       {"paged": True, "lines": 4915200, "first_line_number": 4911105, "index_bytes_below": 65536,
+                        "warning_lines": [1000001, 2000001]})]
+    facts = {"paged": "files above 64 MiB are paged; one 8-byte offset every 4,096 lines (design D10)",
+             "memory": "index of 4,915,200 / 4,096 = 1,200 offsets = 9,600 bytes; the unit test prints it (peak memory)",
+             "unit_test": "log_compare_test.cpp 'Large log'"}
+    return r3_case("DF-RES-04", "synthetic 300 MiB log (generated in the unit test)", ["digital-json"], "unit", steps,
+                   facts)
+
+
+def df_res_05() -> DigitalCase:
+    steps = [unit_step("open final layout", {"run": "spm fixture final/gds/spm.gds", "pdk": "sky130A"},
+                       {"top": "spm", "read_only": True}),
+             unit_step("run without final/", {"run": "flow.log only"}, {"diagnostics": [diag("DIGITAL-RESULT-001")]})]
+    facts = {"choice": "final/gds/ holds one file, spm.gds: it is opened read-only and closed without saving",
+             "unit_test": "summary_test.cpp 'Open final layout', 'No final layout to open (DF-RES-05)'"}
+    return r3_case("DF-RES-05", "the captured spm run's final/gds/spm.gds", ["digital-json"], "unit", steps, facts,
+                   gate="G1-LL")
+
+
+def _report_case(case_id: str, reference: str, steps: list[dict], facts: dict, gate: str = "") -> DigitalCase:
+    return r3_case(case_id, reference, ["digital-json"], "unit", steps, facts, gate=gate)
+
+
+def df_res_06() -> DigitalCase:
+    text_ = "\n".join(["spm", SPLIT, "[INFO] interleaved", "Metal1 spacing < 0.14um (met1.2)", SPLIT,
+                       " 1.000um 2.000um 1.140um 3.000um", "", " 1.000um 2.000um 1.140um 3.000um", "[INFO] x",
+                       " 5.000um 5.000um 5.500um 5.500um", SPLIT, "Local interconnect width < 0.17um", SPLIT,
+                       " 0.000um 0.000um 0.100um 0.100um", SPLIT, "[INFO] COUNT: 4",
+                       "[INFO] Should be divided by 3 or 4", "", ""])
+    steps = [unit_step("two rules, duplicates, [INFO] lines", {"report": text_},
+                       {"violations": [{"category": "met1.2", "box_um": ["1.000", "2.000", "1.140", "3.000"],
+                                        "multiplicity": 2},
+                                       {"category": "met1.2", "box_um": ["5.000", "5.000", "5.500", "5.500"],
+                                        "multiplicity": 1},
+                                       {"category": "Local interconnect width < 0.17um",
+                                        "box_um": ["0.000", "0.000", "0.100", "0.100"], "multiplicity": 1}],
+                        "diagnostics": []}),
+             unit_step("captured spm report", {"report": "64-magic-drc/reports/drc.magic.rpt"},
+                       {"cell": "spm", "violations": []})]
+    facts = {"duplicates": "identical boxes of one rule are shown once with a count (Q-DIGITAL-4)",
+             "rule id": "the '(layer.rule)' group, else the why-text",
+             "unit_test": "reports_test.cpp 'Parse one rule block', 'Magic DRC report: two rules, duplicate boxes and "
+                          "interleaved [INFO] lines (DF-RES-06)'"}
+    return _report_case("DF-RES-06", "hand-made drc.magic.rpt (spec grammar) and the captured clean report", steps,
+                        facts)
+
+
+def df_res_07() -> DigitalCase:
+    text_ = ("violation type: Short\nsrcs: n1 n2\nbbox = (1, 2) - (3, 4) on Layer met1\n\n"
+             "violation type: Metal Spacing\nsrcs: n3\nbbox = (0.5, 0.5) - (0.6, 0.6) on Layer met3\n"
+             "violation type: Short\nsrcs: n4 n5\nbbox = (1, 2) - on Layer met1\n")
+    steps = [unit_step("short, spacing and a truncated record", {"report": text_},
+                       {"violations": [{"category": "Short", "layer": "met1", "description": "n1 n2",
+                                        "box_um": ["1", "2", "3", "4"]},
+                                       {"category": "Metal Spacing", "layer": "met3", "description": "n3",
+                                        "box_um": ["0.5", "0.5", "0.6", "0.6"]}],
+                        "diagnostics": [diag("DIGITAL-RESULT-001", "line 10")]}),
+             unit_step("report location", {"run": "44-openroad-detailedrouting/spm.drc"},
+                       {"listed": True, "kind": "openroad_drc"})]
+    facts = {"line": "line 10 is the third record's bbox line (empty line 4 skipped after trimming)",
+             "location": "LibreLane 3.0.17 writes <design>.drc in the step directory; the fixture's spm.drc was pruned "
+                         "(PRUNED.txt), so the records are hand-made",
+             "unit_test": "reports_test.cpp 'Short between two nets (verify against OpenROAD)', 'OpenROAD .drc: a "
+                          "truncated record stops with its line number (DF-RES-07)'; summary_test.cpp 'The "
+                          "detailed-routing .drc in the step directory is listed'"}
+    return _report_case("DF-RES-07", "hand-made report files (the captured spm.drc is pruned)", steps, facts)
+
+
+def df_res_08() -> DigitalCase:
+    steps = [unit_step("polygon item", {"category": "'met1.2'", "value": "polygon: (10,20;10.14,20;10.14,21;10,21)"},
+                       {"category": "met1.2", "points_um": [["10", "20"], ["10.14", "20"], ["10.14", "21"],
+                                                            ["10", "21"]]}),
+             unit_step("box, edge-pair and text values", {"values": ["box: (1,2;3,4)", "edge-pair: (0,0;1,0)/(0,1;1,1)",
+                                                                     "text: 'note'"]},
+                       {"located": ["box", "edge-pair"], "description": "note"}),
+             unit_step("DOCTYPE", {"prolog": "<!DOCTYPE x [<!ENTITY a \"aaaa\">]>"},
+                       {"violations": [], "diagnostics": [diag("DIGITAL-RESULT-001")]})]
+    facts = {"adapter": "Q-DIGITAL-30 adapter; tapeout read_lyrdb is still a stub, the adapter carries a minimal "
+                        "reader that refuses a DOCTYPE (Q-DIGITAL-82)",
+             "unit_test": "reports_test.cpp 'Polygon item', 'KLayout database: box, edge-pair, text and nested "
+                          "categories (DF-RES-08)', 'KLayout database with a DOCTYPE is refused, not expanded'"}
+    return _report_case("DF-RES-08", "hand-made .lyrdb and the captured drc.magic.lyrdb", steps, facts)
+
+
+def df_res_09() -> DigitalCase:
+    steps = [unit_step("two violations sorted", {"violations": [{"net": "n1", "partial": 300, "required": 100},
+                                                                {"net": "n2", "partial": 500, "required": 400}]},
+                       {"order": ["n1", "n2"], "ratios": ["3.00", "1.25"]}),
+             unit_step("captured clean report", {"report": "40-openroad-checkantennas/reports/antenna.rpt"},
+                       {"violations": []})]
+    facts = {"order": "decreasing partial / required: 300/100 = 3.00 before 500/400 = 1.25",
+             "unit_test": "reports_test.cpp 'Antenna violations sorted', 'antenna.rpt with three violations, and the "
+                          "captured clean report (DF-RES-09)'"}
+    return _report_case("DF-RES-09", "hand-made antenna.rpt and the captured clean report", steps, facts)
+
+
+def df_res_10() -> DigitalCase:
+    steps = [unit_step("one unmatched net", {"badnets": ["_123_"]},
+                       {"unmatched_nets": ["_123_"], "metric_shown": "design__lvs_error__count"}),
+             unit_step("captured spm run", {"report": "70-netgen-lvs/reports/lvs.netgen.json"},
+                       {"matched": True, "unmatched_nets": [], "metric": {"design__lvs_error__count": "0"}})]
+    facts = {"reader": "the M9 lvs-reports module publishes no JSON reader yet; the results module reads the members "
+                       "the browser lists, limits of Q-DIGITAL-78",
+             "unit_test": "reports_test.cpp 'LVS mismatch in a run', 'lvs.netgen.json of the captured spm run matches "
+                          "(DF-RES-10)'"}
+    return _report_case("DF-RES-10", "the captured lvs.netgen.json and a hand-made mismatch", steps, facts,
+                        gate="G1-LL")
+
+
+def df_res_11() -> DigitalCase:
+    steps = [unit_step("zoom to a DRC violation", {"scale_um": "0.005", "box_um": ["10.000", "20.000", "10.140",
+                                                                                    "21.000"]},
+                       {"area": [2000, 4000, 2028, 4200], "center": [2014, 4100]}),
+             unit_step("antenna net without DEF", {"nets": ["n1", "n2"], "def": None},
+                       {"located": [], "diagnostics": [diag("DIGITAL-RESULT-003", "final DEF is needed to locate nets")]}),
+             unit_step("off-grid coordinate", {"scale_um": "0.005", "x_um": ["0.0125", "-0.0125", "0.0175"]},
+                       {"internal": [3, -3, 4], "diagnostics": [diag("DIGITAL-RESULT-002")]})]
+    facts = {"rounding": "0.0125 / 0.005 = 2.5 -> 3, -2.5 -> -3, 3.5 -> 4 (round half away from zero); one warning "
+                         "per report",
+             "unit_test": "mapping_test.cpp 'Zoom to a DRC violation', 'Antenna net without DEF', 'Off-grid coordinates "
+                          "round half away from zero, warned once per report'"}
+    return _report_case("DF-RES-11", "spec scenarios", steps, facts)
+
+
+def df_res_12() -> DigitalCase:
+    steps = [unit_step("metric change", {"baseline": {"design__instance__area": 1200},
+                                         "other": {"design__instance__area": 1140}},
+                       {"absolute": "-60", "relative": "-5.00 %", "verdict": "better"}),
+             unit_step("configuration change", {"baseline": {"FP_CORE_UTIL": 45}, "other": {"FP_CORE_UTIL": 40}},
+                       {"config": [{"key": "FP_CORE_UTIL", "kind": "changed", "from": "45", "to": "40"}]}),
+             unit_step("three runs, other design, layout diff", {"designs": ["spm", "spm", "counter"], "baseline": 1},
+                       {"diagnostics": [diag("DIGITAL-RESULT-004"), diag("DIGITAL-RESULT-029")],
+                        "layout_diff_available": False})]
+    facts = {"relative": "(1140 - 1200) / |1200| = -5.00 %; area: lower is better",
+             "layout": "the layout diff waits for hefesto-collaboration-and-diff (Q-DIGITAL-29)",
+             "unit_test": "log_compare_test.cpp 'Metric change', 'Configuration change', 'Comparing more than two runs, "
+                          "a baseline choice, other designs and the disabled layout diff (DF-RES-12)'"}
+    return _report_case("DF-RES-12", "spec scenarios on copies of the spm run", steps, facts, gate="G1-LL")
+
+
+def df_res_13() -> DigitalCase:
+    steps = [unit_step("malformed files", {"resolved.json": "{ not json", "final/metrics.json": '{"a__b": 1, "c__d": tru'},
+                       {"design": "unknown", "metrics_read": 1,
+                        "diagnostics": [diag("DIGITAL-RESULT-001"), diag("DIGITAL-RESULT-001")]}),
+             unit_step("iPadOS", {"platform": "ipados"},
+                       {"browse": True, "map_to_layout": True, "rerun": False, "remove": False})]
+    facts = {"isolation": "each malformed file gives one diagnostic; the rest of the run is shown",
+             "unit_test": "summary_test.cpp 'Malformed run files are isolated (DF-RES-13)', 'Results on iPad'"}
+    return _report_case("DF-RES-13", "a copy of the spm run with broken files", steps, facts)
+
+
+def df_res_14() -> DigitalCase:
+    out = ["design: spm", "librelane: 3.0.17", "pdk: sky130A / sky130_fd_sc_hd", "warnings: 32", "errors: 0",
+           "duration: 0:00:00.000"] + [f"signoff {m} pass ({v})" for m, v in SPM_SIGNOFF]
+    steps = [cli_step("sign-off table", ["--flow-results", SPM_RUN], {"exit": 0, "output": out})]
+    facts = {"values": "final/metrics.json: the 13 counts are 0, timing__setup__ws 3.590931209580248 (< 0 fails), "
+                       "timing__hold__ws 0.2531265546592231; all 15 default gates pass",
+             "duration": "no start and end time: the sum of the step runtime.txt files (normalized to 0:00:00.000 by "
+                         "the fixture job; Q-DIGITAL-81)",
+             "unit_test": "summary_test.cpp 'Sign-off table of the captured spm run (DF-RES-14)'"}
+    return r3_case("DF-RES-14", "the captured spm run's final/metrics.json", ["stdout text"], "cli", steps, facts,
+                   gate="G1-LL")
+
+
+# A one-metal technology with a GDS output style and a LEF routing name, found in the working directory.
+MEXTEST_TECH = text("tech\n format 35\n mextest\nend\nplanes\n metal1,m1\nend\ntypes\n metal1 metal1,m1\nend\n"
+                    "contact\nend\nstyles\n styletype mos\nend\ncompose\nend\nconnect\nend\n"
+                    "cifoutput\nstyle gds\n scalefactor 5 nanometers\n gridlimit 5\n layer M1 metal1\n  calma 68 20\n"
+                    "end\ncifinput\nend\ndrc\nend\nlef\n routing metal1 met1\nend\nextract\nend\n")
+LDO_MAG = text("magic\ntech mextest\ntimestamp 0\n<< metal1 >>\nrect 0 0 400 200\n<< labels >>\n"
+               "rlabel metal1 s 0 160 40 200 0 vdd\nport 1 nsew power bidirectional\n"
+               "rlabel metal1 s 0 0 40 40 0 vss\nport 2 nsew ground bidirectional\n"
+               "rlabel metal1 s 0 80 40 120 0 en\nport 3 nsew signal input\n"
+               "rlabel metal1 s 360 80 400 120 0 vout\nport 4 nsew signal output\n<< end >>\n")
+VH_TEMPLATE = ("// Black-box module generated by Hefesto {version} from cell ldo\n(* blackbox *)\nmodule ldo (\n"
+               "`ifdef USE_POWER_PINS\n    inout vdd,\n    inout vss,\n`endif\n    input en,\n    output vout\n);\n"
+               "endmodule\n")
+
+
+def macro_json_text(cell: str, with_spice: bool) -> bytes:
+    entry = {"gds": [f"dir::gds/{cell}.gds"], "lef": [f"dir::lef/{cell}.lef"], "vh": [f"dir::vh/{cell}.vh"]}
+    if with_spice:
+        entry["spice"] = [f"dir::spice/{cell}.spice"]
+    return jdump({cell: entry}, indent=4)
+
+
+def df_ms_05() -> DigitalCase:
+    steps = [unit_step("pin swap at a block", {"layout": "DF-MS-13 input/layout.spice with u_spm/a on out1 and "
+                                                         "u_spm/y on in1", "schematic": "top + LEF-pin stub of spm",
+                                               "command": "lvs layout.spice schematic.spice setup.tcl comp.out -blackbox"},
+                       {"comp.out": ["Circuit 1 cell spm and Circuit 2 cell spm are black boxes.",
+                                     "Final result: Top level cell failed pin matching."]}),
+             unit_step("no sign-off evidence", {"block": "spm without a metrics attachment"},
+                       {"line": "spm: no sign-off evidence"})]
+    facts = {"stub": ".subckt spm VPWR VGND a b y / .ends from the LEF pins in index order",
+             "netgen": "the texts are netgen's (DF-MS-13 capture)",
+             "unit_test": "blackbox_lvs_test.cpp 'Pin swap at a block', 'No sign-off evidence'"}
+    return r3_case("DF-MS-05", "DF-MS-13 (netgen lvs -blackbox capture)", ["lvs_canonical"], "unit", steps, facts,
+                   gate="G1-MAGIC")
+
+
+def df_ms_06() -> DigitalCase:
+    ports = [{"name": f"data[{i}]", "index": i + 1, "direction": "input"} for i in range(8)]
+    ports.append({"name": "y", "index": 9, "direction": "output"})
+    steps = [unit_step("bus pin on a symbol", {"block": "blk", "ports": ports},
+                       {"pins": [{"name": "data[7:0]", "side": "left", "bus": True},
+                                 {"name": "y", "side": "right", "bus": False}],
+                        "template": "X@name @data[0] @data[1] @data[2] @data[3] @data[4] @data[5] @data[6] @data[7] "
+                                    "@y blk"})]
+    facts = {"sides": "inputs left; outputs right, then inouts and analog; power top; ground bottom; each group in "
+                      "port index order",
+             "bus": "data[0..7] contiguous, one direction: one bus pin data[7:0] at the place of index 1",
+             "template": "the call in black-box port order (port index order when no view gives one)",
+             "unit_test": "symbol_test.cpp 'Bus pin on a symbol', 'Symbol pin sides, group order, split buses and the "
+                          "black-box call order (DF-MS-06)'"}
+    return r3_case("DF-MS-06", "hand oracle (pin sides and order)", ["digital-json"], "unit", steps, facts)
+
+
+def df_ms_07() -> DigitalCase:
+    json_ = macro_json_text("ldo", False)
+    steps = [cli_step("export ldo without SPICE", ["-T", "mextest", "--macro-export", "ldo", "out"],
+                      {"exit": 0, "files": {"out/ldo/macro.json": {"sha256": sha256(json_), "bytes": len(json_)}},
+                       "absent": ["out/ldo/spice", "out/.ldo.export-tmp"]}),
+             unit_step("package tree and .vh text", {"cell": "ldo", "hefesto_version": "1.0.0"},
+                       {"paths": ["gds/ldo.gds", "lef/ldo.lef", "vh/ldo.vh", "macro.json"],
+                        "vh": VH_TEMPLATE.format(version="1.0.0")})]
+    facts = {"macro.json": json_.decode(), "vh": "the spec's 'Module text' scenario; the version is masked",
+             "unit_test": "macro_export_test.cpp 'Module text', 'Export an analog block'; cli_test.cpp 'hefesto-cli "
+                          "--macro-export writes the macro package'"}
+    return r3_case("DF-MS-07", "hand oracle (.vh text of the spec, package tree, macro.json)",
+                   ["package_tree", "text equality (version masked)"], "cli", steps, facts,
+                   files={"input/ldo.mag": LDO_MAG, "input/mextest.tech": MEXTEST_TECH})
+
+
+def df_ms_08() -> DigitalCase:
+    steps = [unit_step("port off the manufacturing grid", {"grid_um": "0.010", "port": "en", "x0_um": "0.005"},
+                       {"diagnostics": [diag("DIGITAL-EXPORT-002", "Port en has the coordinate 0.005 um")],
+                        "absent": ["ldo", ".ldo.export-tmp"]}),
+             unit_step("zero-area port and duplicates", {"en": "zero width", "vin": "two indices"},
+                       {"diagnostics": [diag("DIGITAL-EXPORT-002", "Port en has a zero-area label"),
+                                        diag("DIGITAL-EXPORT-002", "both named vin"),
+                                        diag("DIGITAL-EXPORT-004", "Port en does not touch the cell bounding box")]})]
+    facts = {"grid": "1.0025 um at 0.005 um is 200.5 grid steps; the unit test raises the grid to 10 nm so the "
+                     "same arithmetic is representable",
+             "unit_test": "macro_export_test.cpp 'Port off the manufacturing grid', 'Zero-area port, duplicate names, "
+                          "unselected supply and boundary warnings (DF-MS-08)'"}
+    return r3_case("DF-MS-08", "hand oracle (pre-export errors, nothing written)", ["package_tree", "diagnostics"],
+                   "unit", steps, facts)
+
+
+def df_ms_10() -> DigitalCase:
+    steps = [unit_step("LVS with a block on iPad", {"platform": "ipados flag", "block": "spm (LEF view only)"},
+                       {"blackboxes": ".subckt spm VPWR VGND a b y\n.ends\n", "same_as_desktop": True})]
+    facts = {"platform": "the black boxes come from stored views only (Q-DIGITAL-1)",
+             "unit_test": "blackbox_lvs_test.cpp 'LVS with a block on iPad (DF-MS-10)'"}
+    return r3_case("DF-MS-10", "DF-MS-13", ["lvs_canonical"], "unit", steps, facts, gate="G1-MAGIC")
+
+
+RES_MS_CASES = {"DF-RES-01": df_res_01, "DF-RES-02": df_res_02, "DF-RES-03": df_res_03, "DF-RES-04": df_res_04,
+                "DF-RES-05": df_res_05, "DF-RES-06": df_res_06, "DF-RES-07": df_res_07, "DF-RES-08": df_res_08,
+                "DF-RES-09": df_res_09, "DF-RES-10": df_res_10, "DF-RES-11": df_res_11, "DF-RES-12": df_res_12,
+                "DF-RES-13": df_res_13, "DF-RES-14": df_res_14, "DF-MS-05": df_ms_05, "DF-MS-06": df_ms_06, "DF-MS-07": df_ms_07,
+                "DF-MS-08": df_ms_08, "DF-MS-10": df_ms_10}
+
+
 # --- the other cases: manifests only -----------------------------------------------------------------------------
 
 def planned(case_id: str, status: str, round_: str, reference: str, comparators: list[str], gate: str = "",
@@ -964,6 +1315,8 @@ HAND = {"DF-IMP-02": df_imp_02, "DF-IMP-03": df_imp_03, "DF-IMP-04": df_imp_04, 
         "DF-MS-01": df_ms_01, "DF-MS-02": df_ms_02, "DF-MS-03": df_ms_03, "DF-MS-11": df_ms_11}
 MAGIC = {"DF-IMP-16": df_imp_16, "DF-IMP-17": df_imp_17, "DF-MS-12": df_ms_12, "DF-MS-13": df_ms_13,
          "DF-MS-14": df_ms_14}
+
+HAND.update(RES_MS_CASES)  # R3 in R2: the DF-RES and DF-MS hand oracles (status hand-r3)
 
 
 def all_cases(rows: dict[str, Row] | None = None) -> list[tuple[Row, DigitalCase]]:
