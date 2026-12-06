@@ -11,6 +11,7 @@
 #include <array>
 #include <atomic>
 #include <ctime>
+#include <future>
 #include <map>
 #include <mutex>
 #include <set>
@@ -469,12 +470,12 @@ void McpEndpoint::Impl::on_accept(std::unique_ptr<posix::LocalConnection> socket
     }
     emit(McpEndpointEvent{McpEndpointEvent::Kind::client_named, raw->id, std::move(name), std::nullopt, {}});
   });
-  {
-    const std::lock_guard lock{mutex_};
-    connections_[c->id] = c;
-  }
-  emit(McpEndpointEvent{McpEndpointEvent::Kind::connected, c->id, {}, std::nullopt, {}});
-  c->reader = std::thread([this, raw] {
+  // The reader is stored before the connection is published under mutex_,
+  // which reap() takes before it reads `reader`; it starts serving once the
+  // connection is announced, so `disconnected` never precedes `connected`.
+  std::promise<void> announced;
+  c->reader = std::thread([this, raw, go = announced.get_future()] {
+    go.wait();
     raw->server->run(*raw->transport);
     {
       const std::lock_guard lock{raw->mutex};
@@ -483,6 +484,12 @@ void McpEndpoint::Impl::on_accept(std::unique_ptr<posix::LocalConnection> socket
     raw->done.store(true);
     emit(McpEndpointEvent{McpEndpointEvent::Kind::disconnected, raw->id, raw->client_name(), std::nullopt, {}});
   });
+  {
+    const std::lock_guard lock{mutex_};
+    connections_[c->id] = c;
+  }
+  emit(McpEndpointEvent{McpEndpointEvent::Kind::connected, c->id, {}, std::nullopt, {}});
+  announced.set_value();
 }
 
 // Stops one connection: its card is withdrawn, its queued calls dropped,
