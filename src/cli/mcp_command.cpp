@@ -19,6 +19,7 @@
 #include "hefesto/mcp/safety/optin.hpp"
 #include "hefesto/platform/file_system.hpp"
 #include "hefesto/platform/session_log.hpp"
+#include "mcp_attach.hpp"
 #include "mcp_stdio.hpp"
 
 namespace hefesto::cli {
@@ -175,7 +176,11 @@ class McpArgParser {
   // Options that belong to one action only.
   void check_combination() {
     const auto& o = result_.options;
-    if (result_.error || o.show_help || o.attach) {
+    if (result_.error || o.show_help) {
+      return;
+    }
+    if (o.attach) {
+      check_attach();
       return;
     }
     const bool serve = o.action == McpAction::serve;
@@ -187,6 +192,16 @@ class McpArgParser {
       fail("--classes, --approve-without-asking, --acknowledge-confidential and --yes belong to mcp enable");
     } else if (!o.project) {
       fail("mcp needs --project <dir>");
+    }
+  }
+
+  // `--attach [--project <dir>]` takes no other option.
+  void check_attach() {
+    const auto& o = result_.options;
+    const bool server_options = o.allow || o.scratch || o.log_level || !o.trust_pdk.empty() || o.pdk_root;
+    const bool enable_options = o.classes || o.approve_without_asking || o.acknowledge_confidential || o.yes;
+    if (o.action != McpAction::serve || server_options || enable_options) {
+      fail("--attach takes only --project <dir>");
     }
   }
 
@@ -397,10 +412,14 @@ int run_mcp(std::span<const std::string_view> args, const McpIo& io) {
     return kExitOk;
   }
   if (parsed.options.attach) {
-    // Round 2 (design D14): the desktop endpoint does not exist yet.
-    error_line(io.err, diag::make(mcp::codes::kNotImplemented,
-                                  "hefesto-cli mcp --attach: the desktop MCP endpoint is not available in this build"));
-    return kExitUsage;
+    // The stdio bridge to a running desktop session (design D14).
+    AttachIo attach;
+    attach.in_fd = io.in_fd;
+    attach.out_fd = io.out_fd;
+    attach.err = io.err;
+    attach.socket_dir = io.socket_dir;
+    attach.handle_signals = io.handle_signals;
+    return run_attach(parsed.options.project, attach);
   }
   return run_action(parsed.options, io);
 }
@@ -418,6 +437,7 @@ std::string mcp_usage_text() {
          "                       [--acknowledge-confidential] [--yes]\n"
          "       hefesto-cli mcp disable --project <dir>\n"
          "       hefesto-cli mcp status --project <dir>\n"
+         "       hefesto-cli mcp --attach [--project <dir>]\n"
          "\n"
          "Runs a Model Context Protocol server (MCP 2025-06-18) for one project over\n"
          "standard input and output, so an MCP client (an agent) can read the layout,\n"
@@ -440,6 +460,9 @@ std::string mcp_usage_text() {
          "                            needed for a confidential project: its layout and PDK\n"
          "                            data become readable by the client and may leave this computer\n"
          "  --yes                     confirm without asking (needed when stdin is not a terminal)\n"
+         "\n"
+         "--attach connects standard input and output to the MCP endpoint of a running\n"
+         "desktop session (of --project, or the only one; Agent > MCP Server...).\n"
          "\n"
          "exit status: 0 end of input or signal, 1 startup failure, 2 refused to start or usage error\n";
 }
