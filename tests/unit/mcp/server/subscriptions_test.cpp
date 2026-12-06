@@ -48,6 +48,9 @@ struct SubscribedServer {
     h.host.files = &session.files();
     h.start();
     h.initialize();
+    // `notifications/initialized` has no reply: a request answered after it
+    // means the server is operating, so the first tick cannot be dropped.
+    REQUIRE(request("ping", Json::object()).contains("result"));
   }
 
   /// Sends a request and returns its response.
@@ -101,7 +104,7 @@ struct SubscribedServer {
 std::size_t count_method(const std::vector<Json>& lines, std::string_view method) {
   std::size_t n = 0;
   for (const Json& l : lines) {
-    n += l.value("method", "") == method ? 1 : 0;
+    n += l.value("method", "") == method ? 1U : 0U;
   }
   return n;
 }
@@ -109,7 +112,7 @@ std::size_t count_method(const std::vector<Json>& lines, std::string_view method
 std::size_t count_updated(const std::vector<Json>& lines, std::string_view uri) {
   std::size_t n = 0;
   for (const Json& l : lines) {
-    n += l.value("method", "") == "notifications/resources/updated" && l["params"]["uri"] == uri ? 1 : 0;
+    n += l.value("method", "") == "notifications/resources/updated" && l["params"]["uri"] == uri ? 1U : 0U;
   }
   return n;
 }

@@ -108,11 +108,11 @@ diag::Outcome<std::string> encode_png(const Rgb& image) {
     raw += '\0';  // filter type 0
     raw.append(image.pixels, static_cast<std::size_t>(y) * row, row);
   }
-  uLongf packed_size = compressBound(static_cast<uLong>(raw.size()));
+  uLongf packed_size = compressBound(raw.size());
   std::string packed(packed_size, '\0');
   // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
   if (compress2(reinterpret_cast<Bytef*>(packed.data()), &packed_size, reinterpret_cast<const Bytef*>(raw.data()),
-                static_cast<uLong>(raw.size()), 6) != Z_OK) {
+                raw.size(), 6) != Z_OK) {
     return diag::make(codes::kCommandFailed, "zlib failed while compressing the PNG image.");
   }
   packed.resize(packed_size);
