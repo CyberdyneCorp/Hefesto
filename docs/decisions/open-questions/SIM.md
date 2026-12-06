@@ -359,3 +359,7 @@ These capabilities are `native` and have no Magic counterpart. "Evidence" theref
 ### R10-PERF-2: the analysis-time reference of `sim-bench` (Q-SIM-28)
 - Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation).
 - Resolution: (A): ngspice's analysis time comes from the pinned ngspice executable's `rusage all` (its `Total analysis time`) on the same deck, and Hefesto's job time from the wall time of the job script minus the same script without the job; the adapter does not send `rusage` (it would add a line to every job log).
+
+### R10-PERF-3: the saved vectors of `sim-bench`'s 1 000-run decks (Q-SIM-28)
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation). Question, options and measurements in `docs/decisions/m9-decision-table.md` "Round 10".
+- Resolution: (A): the 1 000-point sweep and the Monte Carlo deck of `sim-bench` save only `v(n500)` in Hefesto and in ngspice; `rc1000` keeps every node. The host's in-memory retention of every point (`-keep none` included) is an open item for SIMADV.

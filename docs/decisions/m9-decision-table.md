@@ -1441,7 +1441,15 @@ Recorded by the BETA-EXIT workstream of M9 round 10 (branch `m9-round10-beta-exi
 - Options: (A) as above; (B) the adapter sends `rusage` after each analysis and reports it as a job event (adapter and frame change).
 - Recommendation: (A); (B) if a later round adds an analysis-time event to the frames.
 
+#### R10-PERF-3: the saved vectors of `sim-bench`'s 1 000-run decks
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation).
+- Resolution: (A): the 1 000-point sweep and the Monte Carlo deck save only the ladder's end node (`.save v(n500)`) in both tools; the single-run `rc1000` deck keeps every node. Test: `bench/sim/tests/test_sim_bench.py` `test_thousand_run_decks_save_one_node`.
+- Question: with every node saved, one run of the 1 000-element ladder holds about 83 MB of vectors; `hefesto-cli` kept all of them for every point of a `sim runset run -keep none` (measured on the M3 Pro: 0.89 GB after 10 points, 3.4 GB after 40, 14 GB when stopped during the 1 000-point sweep), and ngspice keeps one plot per `run`. What does the bench save?
+- Options: (A) one node in the 1 000-run decks; (B) every node, the bench needing ~80 GB until the host frees point results; (C) fewer points.
+- Recommendation: (A): the overhead and the scaling of the job machinery are what D21 measures; the in-memory retention is a separate SIMADV open item (below). With (A) the 40-point sweep peaks at 35 MB.
+
 ### Findings for other workstreams (no decision needed)
+- `sim runset run -keep none` keeps every point's vectors in `hefesto-cli`'s memory (about 83 MB per point of the 1 000-element ladder with every node saved, linear in the points: 0.89 GB at 10, 3.4 GB at 40); a 1 000-point sweep of that deck needs about 80 GB. Open item for SIMADV: release a point's result once its retention (`-keep`) and its measurements are done (R10-PERF-3).
 - `measured` retention (D-24) is not reachable from the command line: `sim runset run -keep` accepts `all`, `failing` and `none` only (`sim/cmd/runset_cmds.cpp`), so `sim-bench` reports the `measured` storage as not available. Open item for SIMADV.
 - `CORE-NOTIMPL-009` is still answered by `sim meas`, `sim spec`, `sim stats` (SIMMEAS task 15.4) and `sim opt` (M11), and by `sim::evaluate_measurements` and `sim::statistics` (`sim/meas/meas.cpp`).
 - The Beta `simulate` step never matched a real job log (`O stdout tpd = ...`; it looked for `O tpd = ...`); fixed in `run_beta.py` this round.

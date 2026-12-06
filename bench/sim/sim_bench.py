@@ -58,16 +58,20 @@ Cl out 0 5f
 """
 
 
-def rc_ladder(rin: str = "1k") -> str:
+def rc_ladder(rin: str = "1k", save: str = "") -> str:
     lines = ["* sim-bench rc ladder", "Vin in 0 pulse(0 1 0 1n 1n 5u 10u)", f"Rin in n0 {rin}"]
     for k in range(500):
         lines.append(f"R{k} n{k} n{k + 1} 10")
         lines.append(f"C{k} n{k + 1} 0 1p")
+    lines += [f".save v({save})"] if save else []
     lines.append(".tran 1n 10u")
     return "\n".join(lines) + "\n"
 
 
-DECKS = {"inv": INV, "rc1000": rc_ladder(), "sweep": rc_ladder("{rin}")}
+# The 1 000-run decks (sweep, and mc through write_deck) save only the ladder's end node in both tools
+# (row R10-PERF-3): with every node saved each run holds ~80 MB of vectors, which the host keeps for
+# every point whatever `-keep` says (open item for SIMADV) and ngspice keeps as one plot per run.
+DECKS = {"inv": INV, "rc1000": rc_ladder(), "sweep": rc_ladder("{rin}", save="n500")}
 ANALYSIS = re.compile(r"Total analysis time \(seconds\)\s*=\s*([0-9.eE+-]+)")
 
 

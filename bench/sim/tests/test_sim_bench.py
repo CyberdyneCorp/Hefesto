@@ -25,6 +25,12 @@ class Decks(unittest.TestCase):
             self.assertTrue(deck.rstrip().endswith(".end"))
         self.assertIn("while k < 1000", BENCH.ngspice_deck("sweep"))
 
+    def test_thousand_run_decks_save_one_node(self):
+        # R10-PERF-3: the sweep and mc decks save v(n500) only, in both tools; rc1000 keeps every node.
+        self.assertIn(".save v(n500)", BENCH.DECKS["sweep"])
+        self.assertIn(".save v(n500)", BENCH.ngspice_deck("sweep"))
+        self.assertNotIn(".save", BENCH.DECKS["rc1000"])
+
     def test_hefesto_scripts(self):
         self.assertIn("sim runset run -keep none -wait", BENCH.hefesto_script("sweep", 1))
         self.assertIn("sim engine workers 3", BENCH.hefesto_script("mc", 3))
